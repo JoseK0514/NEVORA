@@ -110,7 +110,7 @@ export function CommandFinder({ role, payroll, context }: { role: UserRole; payr
   const pathname = usePathname(), search = useSearchParams()?.toString();
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const restoreFinder = useRef<(event: PopStateEvent) => void>(() => {});
+  const restoreFinder = useRef<(query: string | null) => void>(() => {});
   const input = useRef<HTMLInputElement>(null);
   const returnTo = useRef<HTMLElement | null>(null);
   const [query, setQuery] = useState("");
@@ -206,8 +206,7 @@ export function CommandFinder({ role, payroll, context }: { role: UserRole; payr
 
   // Bind returns to actual history entries, not the last two pages visited. A query never leaves this shell's memory.
   useEffect(() => {
-    restoreFinder.current = (event: PopStateEvent) => {
-      const restoredQuery = finderJourney.restore(window.location.pathname + window.location.search + window.location.hash, event.state);
+    restoreFinder.current = (restoredQuery: string | null) => {
       if (restoredQuery !== null) open(trigger.current, restoredQuery);
       else close();
     };
@@ -215,7 +214,7 @@ export function CommandFinder({ role, payroll, context }: { role: UserRole; payr
   useEffect(() => {
     // Keep one listener through router commits. Next can synchronously render inside its own popstate listener;
     // removing/readding ours on that render would skip the very event that must restore the query.
-    const restore = (event: PopStateEvent) => restoreFinder.current(event);
+    const restore = (event: PopStateEvent) => restoreFinder.current(finderJourney.restore(window.location.pathname + window.location.search + window.location.hash, event.state));
     const end = () => { finderJourney.reset(); setQuery(""); setRemote({state: "idle", data: null, at: 0}); close(); };
     window.addEventListener("popstate", restore);
     window.addEventListener(PRIVATE_SESSION_ENDED, end);
@@ -223,7 +222,7 @@ export function CommandFinder({ role, payroll, context }: { role: UserRole; payr
   }, []);
   useEffect(() => {
     const restoredQuery = finderJourney.commit(window.location.pathname + window.location.search + window.location.hash, window.history);
-    if (restoredQuery !== null) open(trigger.current, restoredQuery);
+    if (restoredQuery !== null) restoreFinder.current(restoredQuery);
   }, [pathname, search]);
   useEffect(() => () => finderJourney.reset(), []);
 
