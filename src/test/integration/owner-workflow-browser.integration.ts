@@ -134,6 +134,10 @@ it('keeps keyboard focus in the notification preview when a retry replaces the b
         await button.click();
         await panel.getByText('Nothing new',{exact:true}).waitFor();
         expect(await panel.evaluate((el:HTMLElement)=>el.contains(document.activeElement))).toBe(true);
+        await panel.getByRole('button',{name:'Close notifications'}).focus();
+        await page.keyboard.press('Tab');
+        expect(await panel.getByRole('link',{name:'See all'}).evaluate((el:HTMLElement)=>el===document.activeElement)).toBe(true);
+        await page.keyboard.press('Shift+Tab');
         await page.keyboard.press('Escape');
         await panel.waitFor({state:'hidden'});
         expect(await bell.evaluate((el:HTMLElement)=>el===document.activeElement)).toBe(true);

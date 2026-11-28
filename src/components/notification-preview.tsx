@@ -46,20 +46,28 @@ export function NotificationPreview({id, trigger, ready, refreshing, issue, onRe
       if (open) element.querySelector<HTMLButtonElement>('button')?.focus({preventScroll: true});
     };
     const observer = new ResizeObserver(position); observer.observe(element);
-    const escape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || !isPopoverOpen(element)) return;
-      event.preventDefault(); element.hidePopover(); button.focus({preventScroll:true});
+    const keydown = (event: KeyboardEvent) => {
+      if (!isPopoverOpen(element) || event.defaultPrevented) return;
+      if (event.key === 'Escape') {
+        event.preventDefault(); element.hidePopover(); button.focus({preventScroll:true});
+      } else if (event.key === 'Tab' && !event.altKey && !event.metaKey && !event.ctrlKey) {
+        // WebKit may skip links on Tab. Move through the preview's actions and leave both ends open.
+        const actions = Array.from(element.querySelectorAll<HTMLElement>('button:not(:disabled), a[href]'));
+        const current = actions.indexOf(document.activeElement as HTMLElement);
+        const next = actions[current + (event.shiftKey ? -1 : 1)];
+        if (next) {event.preventDefault(); next.focus();}
+      }
     };
     const leave = (event: FocusEvent) => {
       if (event.relatedTarget instanceof Node && !element.contains(event.relatedTarget) && event.relatedTarget !== button && isPopoverOpen(element)) element.hidePopover();
     };
-    element.addEventListener('keydown', escape); element.addEventListener('focusout', leave);
+    element.addEventListener('keydown', keydown); element.addEventListener('focusout', leave);
     element.addEventListener('toggle', toggle);
     window.addEventListener('resize', position); window.addEventListener('scroll', position, true);
     window.visualViewport?.addEventListener('resize', position); window.visualViewport?.addEventListener('scroll', position);
     return () => {
       observer.disconnect(); element.removeEventListener('toggle', toggle);
-      element.removeEventListener('keydown', escape); element.removeEventListener('focusout', leave);
+      element.removeEventListener('keydown', keydown); element.removeEventListener('focusout', leave);
       window.removeEventListener('resize', position); window.removeEventListener('scroll', position, true);
       window.visualViewport?.removeEventListener('resize', position); window.visualViewport?.removeEventListener('scroll', position);
     };
