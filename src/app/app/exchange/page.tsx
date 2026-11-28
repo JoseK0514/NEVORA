@@ -4,7 +4,7 @@ import {ResponsiveEmployeeRequests} from "@/components/employee-mobile/requests"
 import {ResponsiveEmployeeExchange} from "@/components/employee-mobile/exchange";
 import {employeeViewAuthority} from "@/lib/employee-view-authority.server";
 import {randomUUID} from 'node:crypto';
-import { moduleGate } from "@/lib/workspace-presentation/current.server";
+import { moduleEnabled } from "@/lib/workspace-presentation/current.server";
 import {ShiftChangeForm} from '@/components/shift-change-form';
 import {ShiftChangeHistory} from '@/components/shift-change-history';
 import {readShiftChangeHistoryView} from '@/lib/data/shift-change-views';
@@ -73,8 +73,7 @@ export default async function ExchangePage({
     operationId?:string;
   }>;
 }) {
-  const moduleOff = await moduleGate("marketplace");
-  if (moduleOff) return moduleOff;
+  const intakeOpen = await moduleEnabled("marketplace");
 
   const session = await requireSession();
   const workspace = await getWorkspace();
@@ -102,7 +101,7 @@ export default async function ExchangePage({
     listIncomingSwaps(session.id),
     listEmployeeExchangeActivity(session.id),
     listEmployeeCallouts(session.id),
-    listEmployeePublishedShifts(session.id,addDays(today,-1),undefined,true),
+    intakeOpen ? listEmployeePublishedShifts(session.id,addDays(today,-1),undefined,true) : [],
   ]);
 
   const activeView = marketplaceView(params.tab);

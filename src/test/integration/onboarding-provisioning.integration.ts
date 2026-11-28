@@ -32,6 +32,10 @@ it('atomically installs only canonical migrations, a pending Owner without crede
    expect((await appClient.query("SELECT to_regprocedure('owner_advisor_save_memory(text,text,uuid,text,integer,jsonb,jsonb)') IS NOT NULL AS installed")).rows[0].installed).toBe(true);
    await expect(appClient.query('SELECT token_digest FROM onboarding_owner_grants')).rejects.toMatchObject({code:'42501'});
    await expect(appClient.query('UPDATE onboarding_workspace_identity SET incarnation=2')).rejects.toMatchObject({code:'42501'});
+   const ledgerAccess = "SELECT has_table_privilege(current_user,'workspace_time_zone_history','SELECT') AS read,has_table_privilege(current_user,'workspace_time_zone_history','INSERT,UPDATE,DELETE,TRUNCATE') AS write";
+   expect((await appClient.query(ledgerAccess)).rows[0]).toEqual({read:true,write:false});
+   await appClient.query("UPDATE workspaces SET time_zone='America/New_York'");
+   expect((await appClient.query('SELECT time_zone FROM workspace_time_zone_history')).rows).toEqual([{time_zone:'America/New_York'}]);
    expect((await appClient.query("SELECT has_database_privilege(current_user,current_database(),'TEMP') AS temporary")).rows[0].temporary).toBe(false);
    expect((await appClient.query("SELECT has_function_privilege(current_user,'nevora_submit_delegated_time_correction(uuid,text,text,text,text,text,text,text,timestamptz,timestamptz,text,text)','EXECUTE') AS base,has_function_privilege(current_user,'nevora_submit_delegated_time_correction(uuid,text,text,text,text,text,text,text,timestamptz,timestamptz,text,text,uuid,integer)','EXECUTE') AS supersession")).rows[0]).toEqual({base:true,supersession:true});
    expect((await appClient.query(`SELECT has_table_privilege(current_user,'management_time_closes','SELECT') AS read,
@@ -44,6 +48,7 @@ it('atomically installs only canonical migrations, a pending Owner without crede
   }finally{await appClient.end();}
 
   const workerUrl=new URL(db.connectionUrl);workerUrl.username=spec.worker.name;workerUrl.password=spec.worker.password;const workerClient=new Client({connectionString:workerUrl.href});await workerClient.connect();try{
+   expect((await workerClient.query("SELECT has_table_privilege(current_user,'workspace_time_zone_history','SELECT') AS read,has_table_privilege(current_user,'workspace_time_zone_history','INSERT,UPDATE,DELETE,TRUNCATE') AS write")).rows[0]).toEqual({read:true,write:false});
    await expect(workerClient.query("INSERT INTO employee_credentials(employee_id,password_hash,must_change_password) VALUES('OWNER-1','attacker',false)")).rejects.toMatchObject({code:'42501'});
    await expect(workerClient.query("INSERT INTO employee_sessions(token_hash,employee_id,expires_at) VALUES($1,'OWNER-1',clock_timestamp()+interval '1 hour')",['a'.repeat(64)])).rejects.toMatchObject({code:'42501'});
    await expect(workerClient.query("UPDATE employees SET role='EMPLOYEE' WHERE id='OWNER-1'")).rejects.toMatchObject({code:'42501'});

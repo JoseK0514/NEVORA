@@ -292,6 +292,26 @@ async function nativeFixture(options: {
 }
 async function nativeCapture() { const seed = await source(proof, nativePeriod, f.db.executor); return captureNativePayroll(seed, newRun(randomUUID(), nativePeriod, nativePayday), f.db.executor, authority(proof, 'REVIEW')); }
 it('captures finalized recorded facts and exact-only native gross/taxes/net with complete retained context', async () => { await nativeFixture(); const c = await nativeCapture(); expect(c.run.exceptions).toEqual([]); expect(c.run.status).toBe('REVIEW_REQUIRED'); expect(c.run.totals).toMatchObject({ grossMinor: '100000', netMinor: '82085' }); expect(c.run.nativeCalculation?.employees[0].row.employeeDeductions.reduce((n, d) => n + Number(d.amountMinor), 0)).toBe(17915); expect(c.snapshot?.native?.recordedSources?.[0].entries).toHaveLength(5); expect(c.run.coverage).toEqual({ complete: true, locationIds: ['loc-1'] }); });
+it('prepares and approves historical Puerto Rico payroll after the company changes time zone', async () => {
+    await nativeFixture();
+    const before = await nativeCapture();
+    expect(before.run.status).toBe('REVIEW_REQUIRED');
+    const { getWorkspace, saveWorkspaceProfile } = await import('../../lib/data/workspaces');
+    const current = await getWorkspace(f.db.executor);
+    await saveWorkspaceProfile({ name: current.name, timeZone: 'America/New_York', actorEmployeeId: proof.employee.id,
+        expectedUpdatedAt: current.updatedAt, proof }, f.db.executor);
+    const reviewed = await preparedNative();
+    expect(reviewed.payload.exceptions).toEqual([]);
+    expect(reviewed.payload.totals).toEqual(before.run.totals);
+    const approved = await command(proof, { action: 'APPROVE', operationId: randomUUID(), runId: reviewed.payload.id,
+        expectedRevision: reviewed.payload.revision, reviewToken: reviewed.payload.reviewToken }, f.db.executor);
+    expect((await readRun(proof, approved.runId!, f.db.executor)).payload.status).toBe('APPROVED');
+    const zones = await f.q(`SELECT workspace_zone_for_interval(w.id, z.effective_at - interval '1 day', z.effective_at) AS prior,
+        workspace_zone_for_interval(w.id, z.effective_at, z.effective_at + interval '1 day') AS current,
+        workspace_zone_for_interval(w.id, z.effective_at - interval '1 day', z.effective_at + interval '1 day') AS mixed
+        FROM workspaces w JOIN workspace_time_zone_history z ON z.workspace_id=w.id AND z.time_zone='America/New_York'`);
+    expect(zones).toEqual([{ prior: 'America/Puerto_Rico', current: 'America/New_York', mixed: null }]);
+});
 it('blocks missing employee facts and unfinalized context without creating invented zero amounts', async () => { await nativeFixture({ profile: false, finalize: false }); const c = await nativeCapture(); expect(c.run.status).toBe('BLOCKED'); expect(c.run.rows).toBeNull(); expect(c.run.totals).toBeNull(); expect(c.run.exceptions).toContain('WAGE_PROFILE_REQUIRED:c34-a'); });
 it('PREPARE persists a server-calculated native review and exact retry rather than requesting provider amounts', async () => { await nativeFixture(); const c = { action: 'PREPARE', operationId: randomUUID(), period: nativePeriod, payday: nativePayday }; const r = await command(proof, c, f.db.executor); expect(await command(proof, c, f.db.executor)).toEqual(r); const read = await readRun(proof, r.runId!, f.db.executor); expect(read.payload.sourceAuthority).toBe('NATIVE_RECORDED_TIME'); expect(read.payload.status).toBe('REVIEW_REQUIRED'); expect(read.payload.totals?.grossMinor).toBe('100000'); expect(read.snapshot?.native?.recordedSources).toHaveLength(1); });
 async function preparedNative() { const r = await command(proof, { action: 'PREPARE', operationId: randomUUID(), period: nativePeriod, payday: nativePayday }, f.db.executor); return readRun(proof, r.runId!, f.db.executor); }

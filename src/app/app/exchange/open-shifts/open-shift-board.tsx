@@ -28,9 +28,10 @@ function feedback(result: OpenShiftResult, t: ReturnType<typeof exchangeCopy>) {
   }
 }
 
-export function OpenShiftBoard({ actorId, management, postId, shifts, locations, positions }: {
+export function OpenShiftBoard({ actorId, management, intakeOpen = true, postId, shifts, locations, positions }: {
   actorId: string;
   management: boolean;
+  intakeOpen?: boolean;
   postId: string;
   shifts: OpenShiftView[];
   locations: {id: string; name: string}[];
@@ -57,7 +58,7 @@ export function OpenShiftBoard({ actorId, management, postId, shifts, locations,
             <button type="submit" className="b-btn b-btn--ghost rs-act" disabled={pending}>{t.retryLast}</button>
           </form> : undefined}>{feedback(state.result, t)}</BCallout>
       </div></CorpCard> : null}
-      {locations.length > 0 && positions.length > 0 ? <CorpCard id="post-open-shift" label={t.postOpenShift}>
+      {intakeOpen && locations.length > 0 && positions.length > 0 ? <CorpCard id="post-open-shift" label={t.postOpenShift}>
         <form action={action} className={`rs-fields ${styles.post}`} onReset={event => event.currentTarget.querySelectorAll('input[type="date"], input[type="time"]').forEach(input => input.setAttribute('data-empty', ''))}>
           <input type="hidden" name="kind" value="post" />
           <input type="hidden" name="id" value={state.postId} />

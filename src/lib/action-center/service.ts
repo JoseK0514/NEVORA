@@ -4,8 +4,6 @@ import {isOperationalAuthorizationError,readOperationalAuthority} from '../compa
 import {readCompanyResult} from '../company-access/company-result.server';
 import 'server-only';
 import {withActionRequestFacts} from '../data/action-request-facts.server';
-import {readActivePresentation} from '../workspace-presentation/service';
-import {requestTypeAllowed} from '../workspace-presentation/modules';
 import {combineManagerActions,type ActionCenter} from './project';
 import {loadManagerDashboardData} from '../data/manager-dashboard';
 import {readAttendanceReview} from '../data/attendance-review.server';
@@ -42,11 +40,9 @@ async function readActionCenterCore(proof:SessionMutationProof,weekStart:string,
   // Round 5 (Nov 7, 2026): last week's cards still waiting to be approved or finalized are work too (Home's Payday step
   // counted only this week's, so it said "From Mon" while last week waited). Each card keeps its own period in its id.
   const timecards={cards:[...lastWeekCards.cards,...thisWeekCards.cards]};
-  // Company modules (B2): requests in a module that is off are not shown.
-  const modules=(await readActivePresentation(workspace.id,executor)).modules;
   const merged=[...combineManagerActions(scheduling,attendance,corrections,timecards,proof.employee.id),...staffingRepairActions(staffing.items,weekStart)];
   if(merged.length>1000)throw Error('Action source limit');
-  const items=await withActionRequestFacts(proof,workspace,merged.filter(item=>requestTypeAllowed(item.type,modules)),executor);
+  const items=await withActionRequestFacts(proof,workspace,merged,executor);
   const authority=await executor.query<{observedAt:string;remaining:number}>({text:`SELECT clock_timestamp()::text AS "observedAt",floor(LEAST(45000,EXTRACT(epoch FROM (s.expires_at-clock_timestamp()))*1000))::integer AS remaining FROM employee_sessions s JOIN employees e ON e.id=s.employee_id WHERE s.token_hash=$1 AND e.id=$2 AND e.active AND e.role IN ('OWNER','MANAGER') AND s.expires_at>clock_timestamp()`,values:[proof.sessionTokenHash,proof.employee.id]});
   if(!authority[0])return {state:'unavailable',reason:'access_denied'};
   const validForMs=Math.floor(Math.min(authority[0].remaining,attendance.validForMs,corrections.validForMs,thisWeekCards.validForMs,lastWeekCards.validForMs,staffing.validForMs,45000)-(performance.now()-started));if(validForMs<1)throw Error('Sources expired');

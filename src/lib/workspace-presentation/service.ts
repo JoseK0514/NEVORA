@@ -103,7 +103,7 @@ export class ModuleBusy extends Error { constructor(readonly module: ModuleId, r
 /**
  * Saves one section with an expected revision and operation hash. Existing
  * operations replay their settings; new stale commands conflict. PostgreSQL
- * owns final serialization and module-busy checks. Missing results are uncertain
+ * owns final serialization. Older databases can still report a pending-work lock. Missing results are uncertain
  * outcomes: retry the same command rather than generate a new operation ID.
  */
 export async function saveWorkspacePresentation(proof: SessionMutationProof, input: unknown, executor: SqlExecutor = neonNotificationExecutor()) {

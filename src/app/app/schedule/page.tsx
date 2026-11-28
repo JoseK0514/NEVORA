@@ -65,7 +65,7 @@ import {
 addDays,
 formatDayLabel,
 weekDates,
-isValidWeekStart,weekStartFor
+isValidIsoDate,isValidWeekStart,weekStartFor
 } from "@/lib/date-utils";
 import { getWeekSettings } from "@/lib/data/week-settings";
 import {readEmployeeWeeklyReview} from "@/lib/data/employee-weekly-review.server";
@@ -86,6 +86,7 @@ export default async function SchedulePage({
 }: {
   searchParams: Promise<{
     week?: string;
+    planningDate?: string;
     location?: string;
     error?: string;
     availabilityDeadline?: string;
@@ -127,6 +128,11 @@ export default async function SchedulePage({
   const today = businessDate(observedAt, workspace.timeZone);
   const currentWeek = weekStartFor(today);
   const weekStart = validWeek(params.week) ? params.week! : currentWeek;
+  // A planning window can cross two publication weeks. Opening either part keeps
+  // the same planning dates; landing on Schedule starts with the business date.
+  const planningDate = params.planningDate && isValidIsoDate(params.planningDate)
+    && params.planningDate >= addDays(weekStart, -6) && params.planningDate <= addDays(weekStart, 6)
+    ? params.planningDate : weekStart === currentWeek ? today : weekStart;
   // Nov 9, 2026: opened from a staffing repair (approved leave over a published shift). The link names the person and the
   // repair; the note reads them through the authorized staffing read, so these parameters only choose what to show.
   const leaveRepair = manager && params.leaveRepair?.startsWith("LEAVE_STAFFING:") && params.employeeId && params.leaveRepair.length <= 600 && params.employeeId.length <= 200
@@ -353,7 +359,7 @@ export default async function SchedulePage({
     requireSessionMutationProof().then(proof => readWeeklyApprovedAbsences(proof, weekStart)),
     // Publish changes: edits to a published week wait for the Owner; a failed read hides the count, never shows zero.
     requireSessionMutationProof().then(proof => readSchedulePendingChanges(proof, { weekStart })).catch(() => null),
-    reviewDay ? null : requireSessionMutationProof().then(proof => readOperationalPlanningWeek(proof, weekStart)).catch(() => null),
+    reviewDay ? null : requireSessionMutationProof().then(proof => readOperationalPlanningWeek(proof, planningDate)).catch(() => null),
   ]);
   const pending = pendingRead?.state === "ready" && pendingRead.data.hasPendingChanges ? pendingRead.data : null;
   // Every held shift (no list cap), so each edited row says Changed however many there are.
@@ -427,7 +433,7 @@ export default async function SchedulePage({
   const todayLong = longDay(today, lang);
   const todayShort = shortDay(today, lang);
   const costLang = lang;
-  // SCRUM-215: the company's planning week, when it doesn't start on Monday (the window holding the Monday on screen).
+  // The planning window uses the same calendar setting as Company profile and Scheduling rules.
   const planningWindow: PlanningWindow | null = planningRead?.state === "ready" && planningRead.data.startsOn !== 1 ? planningRead.data : null;
   const locationName = selectedLocation === "all" ? t.allLocations : locations.find(location => location.id === selectedLocation)?.shortName ?? "";
   // Publish opens Build and publish (board O-BuildPublish): the week's drafts and one "Publish N drafts".
@@ -517,6 +523,9 @@ export default async function SchedulePage({
     : counts.published === inView.length ? { text: t.published, tone: "ok" as const }
     : counts.published ? { text: t.publishedOf(counts.published, inView.length), tone: "glass" as const }
     : { text: t.notStarted, tone: "glass" as const };
+  const planningCard = (id?: string) => planningWindow ? <PlanningWindowCard id={id} window={planningWindow}
+    locationId={selectedLocation === "all" ? undefined : selectedLocation} viewingWeek={weekStart}
+    owner={session.role === "OWNER"} locationQuery={locationQuery} lang={costLang} /> : null;
   const bSchedule = planningOpen ? undefined : {
     // Gaps G33 (Nov 23, 2026), each fact once on phones, as on the location Manager's Schedule: the day card already names
     // the day ("Today · Mon, Nov 23") and ends with Add shift for that day, so the band has no date line and adds a shift
@@ -540,6 +549,7 @@ export default async function SchedulePage({
         detail: drafted ? t.teamCantSee : t.nothingScheduled, action: drafted ? t.review : t.plan, label: drafted ? t.reviewAndPublish(location.shortName) : t.planLocation(location.shortName) };
     }),
     notes: <>
+      {planningCard("phone-planning-week")}
       {repairNote("b")}
       <ScheduleRouteFeedback lang={lang} error={params.error} warning={params.warning} dismissHref={dismissHref}/>
       {doneMoment ? <div className="b-sched-done b-done-host--flush"><BState kind="done" title={doneMoment.title} line={doneMoment.line}
@@ -583,6 +593,7 @@ export default async function SchedulePage({
       <p className="mws-print-title" aria-hidden="true">{workspace.name} · {formatWeekRange(weekStart)} · {locationName} · {t.timesIn(workspace.timeZone.replaceAll("_", " "))}</p>
       <ManagerIssueFocus prefix="schedule-" />
       {planningOpen ? <FocusOnArrival targetId="schedule-planning" /> : null}
+      {planningCard()}
       <ManagerWeeklyRoster key={`${weekStart}:${selectedLocation}:${reviewDay ?? "all"}`} repairEmployeeId={leaveRepair?.employeeId} employees={roster} dates={dates} today={today} reviewDay={reviewDay} timeZone={workspace.timeZone}
         absences={absences} locationId={selectedLocation === "all" ? undefined : selectedLocation} openShifts={openShifts}
         corp={{ weekLabel: compactWeekRange(weekStart), previousHref: `/app/schedule?week=${previousWeek}${locationQuery}`, nextHref: `/app/schedule?week=${nextWeek}${locationQuery}`, status: weekState, addShiftHref, changedShiftIds,
@@ -612,7 +623,6 @@ export default async function SchedulePage({
                 detail={drafted ? t.teamCantSee : t.nothingScheduled} label={drafted ? t.reviewAndPublish(location.shortName) : t.planLocation(location.shortName)} chevron /></li>;
             })}</CorpRows>
           </CorpCard> : null}
-          {planningWindow ? <PlanningWindowCard window={planningWindow} viewingWeek={weekStart} owner={session.role === "OWNER"} locationQuery={locationQuery} lang={costLang} /> : null}
           {/* SCRUM-214: the Owner's draft labor cost for the locations in view (base scheduled pay, an estimate). */}
           {session.role === "OWNER" && !reviewDay ? <LaborCostCard key={`${workspace.id}:${session.id}:${weekStart}:${selectedLocation}`} preferenceScope={`${workspace.id}:${session.id}`} weekStart={weekStart} lang={costLang}
             locations={inView.map(location => ({ id: location.id, name: location.shortName }))} /> : null}

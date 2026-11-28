@@ -5,14 +5,14 @@ import { WEEKDAYS } from "./weekdays";
 
 /* SCRUM-215 (Nov 19, 2026): "Week starts on" in Scheduling rules. The Owner saves PLANNING_CALENDAR (startsOn 0 Sunday
  * to 6 Saturday, Monday the default) through POST /api/workforce/settings; a Manager reads it. It sets the seven days the
- * planner shows together. Publication weeks, published history and payroll keep their own Monday weeks, so the setting
+ * planner shows together. Publication weeks keep their Monday keys and payroll uses its configured pay periods, so the setting
  * never reinterprets a schedule already published. A lost answer is checked by sending the same command again. */
 
 const words = {
-  en: { label: "Week starts on", help: "The seven days Schedule shows together. Publishing, published schedules and payroll keep their Monday-to-Sunday weeks, so nothing already published changes.",
+  en: { label: "Week starts on", help: "This sets the seven days shown together in Schedule. Build, copy and publish run Monday through Sunday. Payroll follows your pay calendar.",
     save: "Save", saving: "Saving…", saved: "Saved. Schedule shows weeks from this day.", unknown: "Not confirmed yet. Check before you change it again.", check: "Check again",
     conflict: "Someone changed this after you opened the page. Reload to see it.", reload: "Reload", failed: "Not saved. Try again.", readOnly: (owner: string) => `${owner} sets this.` },
-  es: { label: "La semana comienza el", help: "Los siete días que Horario muestra juntos. La publicación, los horarios publicados y la nómina mantienen sus semanas de lunes a domingo, así que nada publicado cambia.",
+  es: { label: "La semana comienza el", help: "Elige los siete días que se muestran juntos en Horario. Los horarios se crean, copian y publican de lunes a domingo. La nómina sigue su calendario de pago.",
     save: "Guardar", saving: "Guardando…", saved: "Guardado. Horario muestra las semanas desde ese día.", unknown: "Sin confirmar. Verifica antes de cambiarlo otra vez.", check: "Verificar de nuevo",
     conflict: "Alguien lo cambió después de que abriste la página. Recarga para verlo.", reload: "Recargar", failed: "No se guardó. Inténtalo de nuevo.", readOnly: (owner: string) => `${owner} lo configura.` },
 };

@@ -19,7 +19,7 @@ rs.mock("react", () => ({
 rs.mock("next/navigation", () => ({ useRouter: () => ({ refresh: rs.fn() }) }));
 rs.mock("@/lib/i18n/portal-lang", () => ({ usePortalLang: () => host.lang }));
 import { FeaturesEditor } from "./features-editor";
-import { ResultB, SwitchRowB } from "@/app/app/settings/settings-b-form";
+import { RadioRowB, ResultB, SwitchRowB } from "@/app/app/settings/settings-b-form";
 
 function visit(children: ReactNode): ReactElement<Record<string, unknown>>[] {
   if (Array.isArray(children)) return children.flatMap(visit);
@@ -42,9 +42,9 @@ it.each(["en", "es"] as const)("keeps time off on and takes the owner to pending
   const send = rs.fn(async () => Response.json({ state: "busy", module: "timeOff", count: 1 }, { status: 409 }));
   rs.stubGlobal("fetch", send);
   const initiallyBlocked = toggle(draw({timeOff: 1}));
-  expect(initiallyBlocked.disabled).toBe(true);
+  expect(initiallyBlocked.disabled).toBe(false);
   expect(initiallyBlocked.checked).toBe(true);
-  expect(initiallyBlocked.description).toMatch(lang === "en" ? /1 request.*first/i : /1 solicitud.*primero/i);
+  expect(initiallyBlocked.description).toMatch(lang === "en" ? /1 open request/i : /1 solicitud abierta/i);
   const open = toggle(draw());
   expect(open.disabled).toBe(false);
   (open.onChange as () => void)();
@@ -59,4 +59,36 @@ it.each(["en", "es"] as const)("keeps time off on and takes the owner to pending
   const action = refusal.props.action as ReactElement<{href?:string, children?:ReactNode}>;
   expect(action.props.href).toBe("/app/requests");
   expect(action.props.children).toBe(lang === "en" ? "Review time-off requests" : "Revisar solicitudes de días libres");
+});
+
+it.each(["en", "es"] as const)("saves vocabulary and pauses intake with waiting requests, without duplicate saves in %s", async lang => {
+  host.lang = lang;
+  rs.useFakeTimers();
+  rs.stubGlobal("window", { setTimeout, clearTimeout, dispatchEvent: rs.fn() });
+  const send = rs.fn(async (_url: string, init: RequestInit) => {
+    const command = JSON.parse(String(init.body));
+    return Response.json({ state: "saved", result: { operationId: command.operationId, revision: command.expectedRevision + 1 } });
+  });
+  rs.stubGlobal("fetch", send);
+  const blockers = { timeOff: 3, marketplace: 2 };
+  const nodes = draw(blockers);
+  const word = nodes.find(n => n.type === RadioRowB && n.props.value === "retail")!;
+  (word.props.onChange as () => void)();
+  (toggle(nodes).onChange as () => void)();
+  draw(blockers);
+  host.effects.forEach(effect => effect());
+  await rs.advanceTimersByTimeAsync(450);
+  const result = draw(blockers);
+  expect(toggle(result).checked).toBe(false);
+  expect(result.find(n => n.type === RadioRowB && n.props.value === "retail")?.props.checked).toBe(true);
+  expect(result.find(n => n.type === SwitchRowB && n.props.id === "module-payStatements")?.props.disabled).toBe(true);
+  expect(result.find(n => n.props.href === "/app/requests?tab=pending")).toBeDefined();
+  expect(result.find(n => n.props.href === "/app/exchange?tab=pending")).toBeDefined();
+  expect(send.mock.calls.map(call => JSON.parse(String(call[1].body)))).toMatchObject([
+    { section: "words", expectedRevision: 1, preset: "retail" },
+    { section: "modules", expectedRevision: 2, disabled: ["timeOff"] },
+  ]);
+  host.effects.forEach(effect => effect());
+  await rs.advanceTimersByTimeAsync(850);
+  expect(send).toHaveBeenCalledTimes(2);
 });

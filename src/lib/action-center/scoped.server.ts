@@ -6,7 +6,6 @@ import { readScopedCoverageActions } from '../data/coverage-repair.server';
 import { listWorkforceLeave } from '../data/requests';
 import { readManagerTimeCorrections } from '../data/time-corrections.server';
 import { assertWorkforcePermission, listWorkforcePermissions } from '../workforce/authority.server';
-import { readActivePresentation } from '../workspace-presentation/service';
 import { isValidWeekStart } from '../date-utils';
 import type { SqlExecutor } from '../notifications/types';
 import type { SessionMutationProof } from '../shift-changes/types';
@@ -25,11 +24,10 @@ export async function readScopedActionCenter(proof: SessionMutationProof, weekSt
 
     const leaveIds = permissions.filter(grant => grant.permission === 'APPROVE_LEAVE').map(grant => grant.locationId);
     const reviewIds = permissions.filter(grant => grant.permission === 'REVIEW_TIME_EXCEPTION').map(grant => grant.locationId);
-    const { modules } = await readActivePresentation(access.workspace.id, executor);
     const [coverage, corrections, leave] = await Promise.all([
       readScopedCoverageActions(proof, weekStart, undefined, executor),
       readManagerTimeCorrections(proof, executor, { allowEmptyWithoutGrant: true, expectedReview: { authority: access.authority, locations: reviewIds } }),
-      modules.timeOff && leaveIds.length ? listWorkforceLeave(proof, 'PENDING', executor) : null,
+      leaveIds.length ? listWorkforceLeave(proof, 'PENDING', executor) : null,
     ]);
     if (coverage.state !== 'ready' || corrections.state !== 'ready' || (leave && leave.state !== 'ready')) {
       return { state: 'unavailable', reason: 'read_failed' };

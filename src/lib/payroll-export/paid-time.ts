@@ -1,5 +1,5 @@
 import {Temporal} from '@js-temporal/polyfill';
-import {periodInstants,projectTimecard} from '../timecards/project';
+import {periodInstants,projectTimecard,timecardDayBoundaries} from '../timecards/project';
 import type {CanonicalPayrollExport} from './model';
 import {PayrollExportReviewError} from './errors';
 
@@ -38,14 +38,17 @@ const overlap=(a:bigint,b:bigint,start:bigint,end:bigint)=>{const left=a>start?a
  * fields and entry provenance remain intact. */
 export function projectPaidPayrollExport(model:CanonicalPayrollExport,input:unknown):CanonicalPayrollExport{
  const paidTime=parsePaidTimeReview(input),treatments=new Map(paidTime.breakTreatments.map(b=>[identity(b),b.treatment])),used=new Set<string>();
- const boundaries=periodInstants(model.period,model.timeZone),start=ns(boundaries.startAt),end=ns(boundaries.endAt);
- const dates:{businessDate:string;start:bigint;end:bigint}[]=[];
- for(let date=Temporal.PlainDate.from(model.period.startDate);Temporal.PlainDate.compare(date,model.period.endDate)<=0;date=date.add({days:1})){
-  const day=periodInstants({startDate:date.toString(),endDate:date.toString()},model.timeZone);
-  dates.push({businessDate:date.toString(),start:ns(day.startAt),end:ns(day.endAt)});
- }
  const rows=model.rows.map(row=>{
-  const validated=projectTimecard({...model.period,employeeId:row.employeeId,employeeName:row.employeeName,timeZone:model.timeZone,pendingCorrections:0,corrections:[],entries:row.entries},boundaries.endAt);
+  const source={...model.period,employeeId:row.employeeId,employeeName:row.employeeName,timeZone:model.timeZone,
+   periodEndTimeZone:row.periodEndTimeZone,periodBoundaries:row.periodBoundaries,pendingCorrections:0,corrections:[],entries:row.entries};
+  // Older receipts have no captured instants and continue to use their original frozen zone.
+  const endAt=row.endAt ?? periodInstants(model.period,model.timeZone,row.periodEndTimeZone).endAt;
+  const validated=projectTimecard(source,endAt);
+  const start=ns(validated.startAt),end=ns(validated.endAt);
+  if ((row.startAt !== undefined && ns(row.startAt)!==start) || ns(endAt)!==end) throw new Error('Invalid finalized period bounds');
+  const midnights=timecardDayBoundaries(model.period,model.timeZone,row.periodBoundaries);
+  const dates=midnights.slice(0,-1).map((day,index)=>({businessDate:day.date,start:ns(day.at),end:ns(midnights[index+1].at)}));
+
   if(validated.issues.length||validated.recordedNanoseconds!==row.recordedNanoseconds||validated.breakNanoseconds!==row.breakNanoseconds)throw new Error('Invalid finalized recorded-break source');
   const entries=validated.entries.map(entry=>({entry,start:ns(entry.startAt),end:ns(entry.endAt!),breaks:entry.breaks.map(b=>{
    const left=ns(b.startAt),right=ns(b.endAt!),key=identity({employeeId:row.employeeId,entryId:entry.id,breakId:b.id});
@@ -72,6 +75,7 @@ export function projectPaidPayrollExport(model:CanonicalPayrollExport,input:unkn
    days.push({businessDate:date.businessDate,recordedNanoseconds:recorded.toString(),breakNanoseconds:breakTime.toString(),paidNanoseconds:paid.toString(),unpaidBreakNanoseconds:unpaid.toString(),paidRestNanoseconds:rest.toString(),
     ...(workedDuringBreak>BigInt(0)?{workedDuringBreakNanoseconds:workedDuringBreak.toString()}:{})});
   }
+  if(totalPaid+totalUnpaid!==BigInt(row.recordedNanoseconds))throw new Error('Daily totals do not cover the finalized period');
   const projected={...row,paidNanoseconds:totalPaid.toString(),unpaidBreakNanoseconds:totalUnpaid.toString(),paidRestNanoseconds:totalRest.toString(),days};
   if(totalWorkedDuringBreak>BigInt(0))projected.workedDuringBreakNanoseconds=totalWorkedDuringBreak.toString();
   else delete projected.workedDuringBreakNanoseconds;

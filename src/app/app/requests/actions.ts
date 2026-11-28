@@ -63,6 +63,7 @@ export async function requestTimeOffAction(formData: FormData) {
     reason: reason || undefined,
     ...(ptoPolicyId ? { ptoPolicyId } : {}),
   }); } catch (error) {
+    if (String(error).includes("feature_intake_closed:timeOff")) redirect("/app/requests?tab=new");
     if (error instanceof Error && ['pto_policy_changed','pto_request_minutes_changed'].includes(error.message)) {
       redirect("/app/requests?error=pto-policy");
     }
@@ -80,7 +81,6 @@ export async function requestTimeOffAction(formData: FormData) {
  */
 export async function reviewTimeOffAction(formData: FormData) {
   const session = await requireRoles(TIME_OFF_REVIEW_ROLES);
-  if (!(await moduleEnabled("timeOff"))) redirect("/app/requests");
   const proof = await requireSessionMutationProof();
   const requestId = String(formData.get("requestId") ?? "");
   const decision = String(formData.get("decision") ?? "");
@@ -138,7 +138,6 @@ import { isManagementAuthorizationError } from '@/lib/data/management-session';
  */
 export async function withdrawTimeOffAction(_previous:WithdrawalActionState, formData:FormData):Promise<WithdrawalActionState> {
   const session=await requireSelfService('/app/requests');
-  if(!(await moduleEnabled('timeOff')))return {outcome:'unavailable'};
   const proof=await requireSessionMutationProof();
   let command;
   try{

@@ -40,7 +40,7 @@ export function PickField({id,name,type,label,value,min,onChange,invalid,describ
  </div>;
 }
 
-export function EmployeeTimeOff({authority,selection,filter}:{authority:string;selection:string;filter:string}){
+export function EmployeeTimeOff({authority,selection,filter,intakeOpen=true}:{authority:string;selection:string;filter:string;intakeOpen?:boolean}){
  const lang=useMobileLang(),t=timeoffCopy[lang],e=t.errors;
  const panel=usePlanning(authority,'timeoff',selection),read=panel.read?.view==='timeoff'?panel.read:null;
  const [draft,setDraft]=useState<Draft>(empty),[operation,setOperation]=useState(()=>new PlanningOperation()),id=useRef<string|null>(null),[withdrawals]=useState(()=>new PlanningOperations());
@@ -61,7 +61,7 @@ export function EmployeeTimeOff({authority,selection,filter}:{authority:string;s
  const denied=panel.state.snapshot?.state==='unavailable'&&panel.state.snapshot.reason==='access_denied';
  // Direction B (phones only): the same page as the B screen. The form, its receipt and the withdraw step stay in this page
  // once (b-keep) and are drawn as that screen's cards.
- const b=<TimeOffB page={isNew?'new':isList?'list':'detail'} filter={filter} enabled={read?read.enabled:null} earlier={!isNew&&(pending||uncertain)} requests={shown} request={row??null} zone={read?.timeZone??'UTC'} waiting={read?read.data.requests.filter(r=>r.status==='PENDING').length:null}
+ const b=<TimeOffB intakeOpen={intakeOpen} page={isNew?'new':isList?'list':'detail'} filter={filter} enabled={read?read.enabled:null} earlier={!isNew&&(pending||uncertain)} requests={shown} request={row??null} zone={read?.timeZone??'UTC'} waiting={read?read.data.requests.filter(r=>r.status==='PENDING').length:null}
   state={read?null:<TimeOffStateB paused={panel.state.paused} denied={denied} refreshing={panel.state.refreshing} onRetry={panel.refresh} failed={panel.state.snapshot?.state==='unavailable'}/>}/>;
  return <PlanningFrame b={b} bTitleId="b-timeoff-title" title={title} sub="" sheet={isNew} back={isList?'/app/requests/hub':isNew?listHref:'/app/requests/hub'} backLabel={t.requests} selection={selection} state={panel.state} ready={!!read} refresh={panel.refresh}>
   {read&&!read.enabled?<p className="c-note" role="status">{t.turnedOff}</p>:read?<>
@@ -109,7 +109,7 @@ export function EmployeeTimeOff({authority,selection,filter}:{authority:string;s
     <nav className="c-seg" aria-label={t.listLabel}><Link href="/app/requests" aria-current={filter!=='decided'?'page':undefined}>{t.waiting}</Link><Link href="/app/requests?filter=decided" aria-current={filter==='decided'?'page':undefined}>{t.decided}</Link></nav>
     <section className="c-card" aria-label={filter==='decided'?t.decidedRequests:t.waitingRequests}>{shown.length?<ul className="c-rows">{shown.map(r=><TimeOffListRow key={r.id} id={'timeoff-'+r.id} lang={lang} request={r} href={'/app/requests?requestId='+encodeURIComponent(r.id)+(filter==='decided'?'&filter=decided':'')}/>)}</ul>
      :<p className="c-empty"><b>{filter==='decided'?t.noDecisions:t.nothingWaiting}</b>{filter==='decided'?t.decidedEmpty:t.waitingEmpty}</p>}</section>
-    <Link className="c-btn c-btn--full tof-new" href="/app/requests?tab=new">{t.newTitle}</Link>
+    {intakeOpen ? <Link className="c-btn c-btn--full tof-new" href="/app/requests?tab=new">{t.newTitle}</Link> : null}
    </>:row?<>
     <TimeOffRequestCard request={row} zone={read.timeZone} lang={lang} headingId={'timeoff-'+row.id+'-dates'}/>
     {row.status==='PENDING'?<Withdrawal key={row.id} request={row} getOperation={()=>withdrawals.for(row.id)} allowed={panel.allowed} send={send} check={check}/>:withdrawals.peek(row.id)?<WithdrawalReceipt key={row.id} operation={withdrawals.peek(row.id)!}/>:null}

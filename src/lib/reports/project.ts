@@ -6,7 +6,7 @@ import type {AttendanceGroup,ComparisonLimitation} from '../attendance/types';
 
 export type ReportHours={id:string;name:string;recordedNanoseconds:string;breakNanoseconds:string};
 export type ReportSchedule={id:string;employeeId:string;locationId:string;locationName:string;positionId:string|null;positionName:string|null;
-  date:string;startTime:string;endTime:string;revisionId:string;revisionNumber:number;isCalloutApproved:boolean};
+  date:string;startTime:string;endTime:string;startZone?:string;endZone?:string;revisionId:string;revisionNumber:number;isCalloutApproved:boolean};
 export type ReportRequest={id:string;kind:'TIME_OFF'|'EXCHANGE'|'CALLOUT';employeeId:string;employeeName:string;status:string;
   date:string;endDate:string;createdAt:string;locationId:string|null};
 export type ReportChange={id:string;requestId:string;requestKind:'EXCHANGE'|'CALLOUT';eventKind:string;requestRevision:number;
@@ -38,6 +38,7 @@ function unique<T extends {id:string}>(v:T[]):T[]{if(new Set(v.map(x=>x.id)).siz
 function schedule(v:unknown):ReportSchedule{
   if(!record(v)||!text(v.id)||!text(v.employeeId)||!text(v.locationId)||!text(v.locationName)||!nullable(v.positionId)||!nullable(v.positionName)||
     !date(v.date)||!text(v.startTime,30)||!text(v.endTime,30)||!text(v.revisionId)||!positive(v.revisionNumber)||typeof v.isCalloutApproved!=='boolean')throw new Error('Invalid schedule report source');
+  if ((v.startZone !== undefined || v.endZone !== undefined) && (!text(v.startZone,100) || !text(v.endZone,100))) throw new Error('Invalid scheduled time zones');
   return v as ReportSchedule;
 }
 function request(v:unknown):ReportRequest{
@@ -57,14 +58,14 @@ function publication(v:unknown):ReportPublication{
   return v as ReportPublication;
 }
 const ns=(v:string)=>Temporal.Instant.from(v).epochNanoseconds;
-function scheduledTime(s:ReportSchedule,zone:string,first:bigint,after:bigint):bigint|null{
+function scheduledTime(s:ReportSchedule,zoneFor:(date:string)=>string,first:bigint,after:bigint):bigint|null{
   try{
     const day=Temporal.PlainDate.from(s.date),start=day.toPlainDateTime(Temporal.PlainTime.from(s.startTime));
     let end=s.endTime.startsWith('24:00')?day.add({days:1}).toPlainDateTime('00:00'):day.toPlainDateTime(Temporal.PlainTime.from(s.endTime));
     if(Temporal.PlainDateTime.compare(end,start)<0)end=end.add({days:1});
     if(Temporal.PlainDateTime.compare(end,start)===0)throw new Error('Invalid scheduled interval');
-    const startNs=start.toZonedDateTime(zone,{disambiguation:'reject'}).toInstant().epochNanoseconds;
-    const endNs=end.toZonedDateTime(zone,{disambiguation:'reject'}).toInstant().epochNanoseconds;
+    const startNs=start.toZonedDateTime(s.startZone ?? zoneFor(start.toPlainDate().toString()),{disambiguation:'reject'}).toInstant().epochNanoseconds;
+    const endNs=end.toZonedDateTime(s.endZone ?? zoneFor(end.toPlainDate().toString()),{disambiguation:'reject'}).toInstant().epochNanoseconds;
     const left=startNs>first?startNs:first,right=endNs<after?endNs:after;
     return right>left?right-left:BigInt(0);
   }catch{return null;}
@@ -92,7 +93,24 @@ export function projectReports(value:unknown):PeriodReports{
   const unpublishedWeeks:string[]=[];
   while(Temporal.PlainDate.compare(week,Temporal.PlainDate.from(period.endDate))<=0){if(!publishedWeeks.includes(week.toString()))unpublishedWeeks.push(week.toString());week=week.add({days:7});}
   const planComplete=unpublishedWeeks.length===0;
-  const bounds=periodInstants(period,value.timeZone),first=ns(bounds.startAt),after=ns(bounds.endAt);
+  const baseZone = value.timeZone;
+  const midnight = new Map<string, {timeZone: string; at: string}>();
+  if (value.calendar !== undefined) {
+    const days = list(value.calendar);
+    const before = Temporal.PlainDate.from(period.startDate).subtract({days: 1});
+    const after = Temporal.PlainDate.from(period.endDate).add({days: 1});
+    if (days.length !== before.until(after).days + 1) throw new Error('Incomplete report calendar');
+    for (const [index, item] of days.entries()) {
+      if (!record(item) || item.date !== before.add({days: index}).toString() || !text(item.timeZone, 100) || !at(item.at)) throw new Error('Invalid report calendar');
+      midnight.set(String(item.date), {timeZone: item.timeZone, at: item.at});
+    }
+    if (midnight.get(period.startDate)?.timeZone !== baseZone) throw new Error('Incorrect report timezone');
+  }
+  const zoneFor = (date: string) => midnight.get(date)?.timeZone ?? baseZone;
+  const dayStart = (date: string) => midnight.get(date)?.at ?? periodInstants({startDate: date, endDate: date}, baseZone).startAt;
+  const nextDay = (date: string) => Temporal.PlainDate.from(date).add({days: 1}).toString();
+  const bounds = {startAt: dayStart(period.startDate), endAt: dayStart(nextDay(period.endDate))};
+  const first=ns(bounds.startAt),after=ns(bounds.endAt);
   const byEmployee=new Map<string,ReportHours>(),byLocation=new Map<string,ReportHours>(),byPosition=new Map<string,ReportHours>();
   let recorded=BigInt(0),breakTime=BigInt(0),entryCount=0;
   for(const item of cards){
@@ -110,15 +128,15 @@ export function projectReports(value:unknown):PeriodReports{
   for(const s of schedules){
     if(s.isCalloutApproved)continue;
     const total=plan.get(s.employeeId)??{nanoseconds:BigInt(0),unresolved:0};
-    const elapsed=scheduledTime(s,value.timeZone,first,after);if(elapsed===null)total.unresolved++;else total.nanoseconds+=elapsed;plan.set(s.employeeId,total);
+    const elapsed=scheduledTime(s,zoneFor,first,after);if(elapsed===null)total.unresolved++;else total.nanoseconds+=elapsed;plan.set(s.employeeId,total);
     // Scheduled periods occupy at most two local calendar dates. Split using
     // actual workplace midnight instants so a DST day keeps its elapsed length.
     const dates=[s.date];
     if(s.endTime<s.startTime&&!/^00:00(?::00(?:\.0+)?)?$/.test(s.endTime))dates.push(Temporal.PlainDate.from(s.date).add({days:1}).toString());
     for(const date of dates){
       if(date<period.startDate||date>period.endDate)continue;
-      const dayBounds=periodInstants({startDate:date,endDate:date},value.timeZone);
-      const dailyElapsed=scheduledTime(s,value.timeZone,ns(dayBounds.startAt),ns(dayBounds.endAt));
+      const dayBounds={startAt: dayStart(date), endAt: dayStart(nextDay(date))};
+      const dailyElapsed=scheduledTime(s,zoneFor,ns(dayBounds.startAt),ns(dayBounds.endAt));
       if(dailyElapsed===BigInt(0))continue;
       const key=JSON.stringify([s.employeeId,date]);
       const day=dailyPlan.get(key)??{employeeId:s.employeeId,date,nanoseconds:BigInt(0),unresolvedScheduleCount:0};

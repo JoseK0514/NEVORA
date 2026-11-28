@@ -117,6 +117,17 @@ it('previews and posts the verified full-time and part-time amounts through the 
     .toEqual([{ count: 4 }]);
 });
 
+it('posts PR accrual from the finalized PR snapshot after a company time zone edit', async () => {
+  const ctx = await setup();
+  const fullTime = await ctx.finalized('target', 9600);
+  await f.q("UPDATE workspaces SET time_zone='America/New_York'");
+  expect(await request('post', ctx, fullTime, ctx.evidence)).toMatchObject({ status: 200, body: { state: 'saved' } });
+  expect(await balances()).toEqual([
+    { employee_id: 'target', policy_code: 'SICK', minutes: 480 },
+    { employee_id: 'target', policy_code: 'VACATION', minutes: 360 },
+  ]);
+});
+
 it('keeps an overtime-only qualifying window and a late downward correction out of both balances', async () => {
   const ctx = await setup();
   const overtime = await ctx.finalized('target', 7800);

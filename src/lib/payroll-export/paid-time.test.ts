@@ -112,3 +112,26 @@ describe('explicit recorded-break paid time projection',()=>{
   expect(()=>mappedPayrollCsv(raw,legacy)).toThrow(/review/i);
  });
 });
+
+it('uses the frozen midnight for each business day and classifies breaks in the extended last day',()=>{
+ const timeZone='America/Puerto_Rico',closing='America/Los_Angeles';
+ const period={startDate:'2026-11-13',endDate:'2026-11-15'};
+ const periodBoundaries=[
+  {date:'2026-11-13',timeZone,at:'2026-11-13T04:00:00Z'},
+  {date:'2026-11-14',timeZone:closing,at:'2026-11-14T08:00:00Z'},
+  {date:'2026-11-15',timeZone:closing,at:'2026-11-15T08:00:00Z'},
+  {date:'2026-11-16',timeZone:closing,at:'2026-11-16T08:00:00Z'},
+ ];
+ const source={...period,timeZone,periodEndTimeZone:closing,periodBoundaries,employeeId:'E',employeeName:'Fictional employee',pendingCorrections:0,corrections:[],entries:[
+  entry('2026-11-14T07:30:00Z','2026-11-14T09:00:00Z'),
+  {...entry('2026-11-16T07:00:00Z','2026-11-16T09:00:00Z',[{id:'meal',startAt:'2026-11-16T07:45:00Z',endAt:'2026-11-16T08:15:00Z'}]),id:'last'},
+ ]};
+ const hash='a'.repeat(32),date='2026-12-01T00:00:00Z';
+ const card={source,sourceHash:hash,revision:1,state:'FINALIZED',history:[{operationId:'11111111-1111-4111-8111-111111111111',revision:1,action:'FINALIZE',occurredAt:date,actorName:'Owner',note:null,sourceHash:hash,snapshot:source}]};
+ const model=canonicalPayrollExport('workspace',date,period,[card],['E'],undefined,{version:1,breakTreatments:[{employeeId:'E',entryId:'last',breakId:'meal',treatment:'UNPAID_RELIEVED_MEAL'}]});
+ expect(model.rows[0]).toMatchObject({recordedNanoseconds:'9000000000000',paidNanoseconds:'8100000000000',breakNanoseconds:'900000000000',periodEndTimeZone:closing});
+ expect(model.rows[0].days?.map(day=>[day.businessDate,day.paidNanoseconds])).toEqual([
+  ['2026-11-13','1800000000000'],['2026-11-14','3600000000000'],['2026-11-15','2700000000000'],
+ ]);
+ expect(projectPaidPayrollExport(model,model.paidTime)).toEqual(model);
+});

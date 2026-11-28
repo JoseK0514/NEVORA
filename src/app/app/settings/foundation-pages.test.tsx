@@ -6,7 +6,10 @@ rs.mock('@/lib/auth/permissions',()=>({requireRoles:async()=>({id:'owner',role:'
 
 
 
-rs.mock('@/lib/data/workspaces',()=>({getWorkspace:async()=>({id:'w',name:'Northside',timeZone:'America/New_York',active:true}),isWorkspaceTimezoneLocked:async()=>true,WorkspaceTimezoneLockedError:class extends Error{constructor(){super('Changing the business timezone requires a separately reviewed conversion because operational records already exist.');}}}));
+rs.mock('next/navigation',()=>({useRouter:()=>({refresh:rs.fn()})}));
+rs.mock('@/lib/auth/session',()=>({requireSessionMutationProof:async()=>({employee:{id:'owner',role:'OWNER'}})}));
+rs.mock('@/lib/workforce/settings.server',()=>({readWorkforceSettings:async()=>({calendar:{startsOn:1,revision:0}})}));
+rs.mock('@/lib/data/workspaces',()=>({getWorkspace:async()=>({id:'w',name:'Northside',timeZone:'America/New_York',active:true,updatedAt:'fixture.123456'})}));
 rs.mock('@/lib/data/employees',()=>({listLocations:async()=>[{id:'east',workspaceId:'w',name:'East Office',shortName:'East',clockerKey:'east-office',active:true},{id:'old',workspaceId:'w',name:'Old Office',shortName:'Old',clockerKey:'old-office',active:false}],listEmployees:async()=>[]}));
 rs.mock('@/lib/data/positions',()=>({listPositions:async()=>[]}));
 rs.mock('@/lib/data/schedule-health',()=>({listLocationStaffingSettings:async()=>[],listCoverageWindows:async()=>[]}));
@@ -16,7 +19,11 @@ import LocationsPage from './locations/page';
 import PositionsPage from './positions/page';
 // Quiet (v4, approved Oct 23): a location is one row (short name, people, status); its setup lives on its own page.
 it('lists a new location as needing setup and keeps inactive locations',async()=>{const html=renderToStaticMarkup(await LocationsPage());expect(html).toContain('Needs setup');expect(html).toContain('<a class="c-row" href="/app/settings/locations/east">');expect(html).toContain('Old');expect(html).toContain('Inactive');expect(html).toContain('href="/app/settings/locations/new"');expect(html).toContain('1 active of 2 locations');});
-it('locked workspace uses a plain explanation, a read-only time zone and an editable name',async()=>{const html=renderToStaticMarkup(await WorkspacePage());expect(html).not.toContain('name="timeZone"');expect(html).toContain('<span class="c-row__value">New York</span>');expect(html).toContain('Time zone is locked because you have shifts and timecards. Contact support to change it.');expect(html).toMatch(/<input[^>]*name="name" value="Northside"\/>/);expect(html).toContain('form="company-profile-form"');expect(html).toContain('>Save</button>');});
+it('offers the business zone and the saved first day of the week',async()=>{
+ const html=renderToStaticMarkup(await WorkspacePage());
+ expect(html).toContain('name="timeZone"');expect(html).toContain('<option value="America/New_York" selected="">Eastern');
+ expect(html).toMatch(/<input[^>]*name="name" value="Northside"\/>/);expect(html).toContain('<option value="1" selected="">Monday</option>');expect(html).toContain('form="company-profile-form"');
+});
 it('empty catalog explicitly allows positionless shifts',async()=>{expect(renderToStaticMarkup(await PositionsPage())).toContain('Shifts can still be added without a position.');});
 
 it('announces position counts independently in Spanish', async () => {

@@ -36,8 +36,8 @@ it('holds the same keys in English and Spanish, and passes unknown lib sentences
 });
 
 it('answers saves and failures in Spanish with the same result shape', async () => {
-  m.workspace.mockResolvedValue(undefined);
-  expect(await saveWorkspaceProfileAction(form({ name: 'Café Fictional' }))).toEqual({ success: 'Perfil de la empresa guardado.' });
+  m.workspace.mockResolvedValue({ updatedAt: "next.123457" });
+  expect(await saveWorkspaceProfileAction(form({ name: 'Café Fictional' }))).toEqual({ success: 'Perfil de la empresa guardado.', updatedAt: 'next.123457' });
   m.location.mockResolvedValueOnce({ id: 'l1' });
   expect(await createLocationAction(form({ name: 'Condado', shortName: 'Condado' }))).toEqual({ success: SETTINGS_ACTIONS_COPY.es.locationAdded });
   m.location.mockRejectedValueOnce(new LocationConcurrencyError());

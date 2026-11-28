@@ -179,3 +179,14 @@ describe("running and finishing", () => {
     expect(finishState(plan, {}, IDLE).complete).toBe(false);
   });
 });
+
+it("includes a submillisecond break in the final hour preserved by the reviewed card", () => {
+  const included = ready(exportSource(1, 1)).included;
+  const card = included[0].card.card;
+  card.endAt = "2026-09-28T07:00:00Z";
+  card.entries[0].breaks[0].startAt = "2026-09-28T06:59:59.999999Z";
+  card.entries[0].breaks[0].endAt = "2026-09-28T07:00:00.000001Z";
+  expect(periodBreaks(included, PERIOD)[0].breaks.map(item => item.breakId)).toEqual([card.entries[0].breaks[0].id]);
+  card.entries[0].breaks[0].startAt = card.endAt;
+  expect(periodBreaks(included, PERIOD)[0].breaks).toEqual([]);
+});

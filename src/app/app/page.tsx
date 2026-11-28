@@ -32,7 +32,6 @@ import {requireSession,requireSessionMutationProof} from '@/lib/auth/session';
 import {homeAuthority} from '@/lib/data/employee-home.server';
 import {isManagerRole} from '@/lib/auth/permissions';
 import {currentPresentation} from '@/lib/workspace-presentation/current.server';
-import {requestTypeAllowed} from '@/lib/workspace-presentation/modules';
 import {addDays,durationMinutes,formatWeekRange,isValidWeekStart,weekDates,weekStartFor} from '@/lib/date-utils';
 import {redirect} from 'next/navigation';
 import {readHomePayrollStatus,readNextPay} from './my-pay/next-pay';
@@ -185,7 +184,7 @@ export default async function DashboardPage({
       coverageIssueCount={dashboard.totalCoverageGaps}
       coverageConfigured={coverageRulesConfigured}
       pendingRequestCount={dashboard.pendingRequestCount}
-      managerActions={managerActions.filter(item=>requestTypeAllowed(item.type,modules))}
+      managerActions={managerActions}
       locations={dashboard.locationReadiness}
       days={daySummaries}
       coverage={coverageMinutes?.all}

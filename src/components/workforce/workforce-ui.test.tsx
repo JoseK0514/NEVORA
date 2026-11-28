@@ -43,7 +43,7 @@ describe('Planning week', () => {
     const html = renderToStaticMarkup(<PlanningWeekFields startsOn={0} revision={2} canEdit owner="An Owner" />);
     expect(html).toContain('Week starts on');
     expect(html).toContain('<option value="0" selected="">Sunday</option>');
-    expect(html).toContain('nothing already published changes');
+    expect(html).toContain('Build, copy and publish run Monday through Sunday. Payroll follows your pay calendar.');
     expect(renderToStaticMarkup(<PlanningWeekFields startsOn={0} revision={2} canEdit={false} owner="An Owner" />)).toContain('An Owner sets this.');
     expect(renderToStaticMarkup(<PlanningWeekFields lang="es" startsOn={0} revision={2} canEdit owner="Un dueño" />)).toContain('La semana comienza el');
   });
@@ -53,7 +53,7 @@ describe('Planning week', () => {
       shifts: [{ date: '2026-11-15', locationId: 'loiza' }, { date: '2026-11-16', locationId: 'loiza' }, { date: '2026-11-16', locationId: 'condado' }], locations: locations.map(({ id, name }) => ({ id, name })), publishLocationIds: ['loiza'] }} />);
     expect(html).toContain('Schedule week Nov 9–15');
     expect(html).toContain('Schedule week Nov 16–22');
-    expect(html).toContain('href="/app/schedule?week=2026-11-09"');
+    expect(html).toContain('href="/app/schedule?week=2026-11-09&amp;planningDate=2026-11-15"');
     expect(html).toContain('2 shifts');
     expect(html).toContain('You can publish: Calle Loíza');
     expect(html).toContain('spans two schedule weeks');

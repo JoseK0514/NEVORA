@@ -18,6 +18,14 @@ NEVORA sends, enters the business, first location and Owner details, waits while
 the workplace is prepared, then chooses the Owner password on the new
 workplace's own address. Sign in there with the sign-in ID shown at the end.
 
+In **Company profile**, save the business time zone or choose the first day of the planning week.
+Shifts keep their scheduled local hours, and recorded punches keep their timestamps.
+**Scheduling rules** shows the same planning week. Building, copying, and publishing schedules use Monday–Sunday weeks.
+
+In **Features and team terms**, you can pause new time-off or shift requests while earlier requests await a decision.
+Use the review links to finish them. Turning intake back on lets employees submit new requests again.
+Company updates and pay statements depend on availability in your workspace.
+
 Settings includes these current destinations:
 
 | Area | What to review |

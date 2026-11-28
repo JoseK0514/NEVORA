@@ -69,6 +69,7 @@ async function runtimeRoles(client:BootstrapClient,spec:PendingCompanySpec){
   if(role===spec.app&&quoted)await client.query(`GRANT SELECT,INSERT,UPDATE,DELETE ON ${quoted} TO ${role.name}`);
   if(role===spec.app){
    await client.query(`GRANT EXECUTE ON FUNCTION public.nevora_submit_delegated_time_correction(uuid,text,text,text,text,text,text,text,timestamptz,timestamptz,text,text), public.nevora_submit_delegated_time_correction(uuid,text,text,text,text,text,text,text,timestamptz,timestamptz,text,text,uuid,integer) TO ${role.name}`);
+   await client.query(`REVOKE INSERT,UPDATE,DELETE,TRUNCATE ON workspace_time_zone_history FROM ${role.name}`);
    await client.query(`REVOKE UPDATE,DELETE,TRUNCATE ON management_time_closes FROM ${role.name}`);
    await client.query(`REVOKE UPDATE,DELETE ON workforce_permission_revisions,planning_calendar_revisions,pto_policy_revisions,pto_ledger,workforce_setting_operations,pto_timecard_accrual_revisions FROM ${role.name};
      REVOKE INSERT,UPDATE,DELETE ON workforce_permissions_current,pto_policies_current FROM ${role.name}`);

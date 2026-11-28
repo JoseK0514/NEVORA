@@ -6,7 +6,6 @@ import {assertManagementProof} from '../data/management-session';
 import {workspaceReadGuard} from '../data/workspaces';
 import {neonNotificationExecutor} from '../data/notification-transactions';
 import {readTimecards} from '../timecards/service';
-import {periodInstants} from '../timecards/project';
 import {assertReviewedPaidProfile,canonicalPayrollExport,mappedPayrollCsv,neutralPaidProfile,neutralProfile,parseExportProfile,requiresPaidTimeReview,type ExportProfile,type CanonicalPayrollExport} from './model';
 import {projectPaidPayrollExport} from './paid-time';
 import {parseExportCommand,type ExportCommand} from './command';
@@ -70,18 +69,24 @@ export async function createPayrollExport(proof:SessionMutationProof,input:unkno
  const receipt=await recover();if(receipt)return receipt;
  let generated:PayrollExportPayload;
  try{
- // A repeated or skipped local midnight can resolve differently in PostgreSQL
- // and Temporal. A finalized snapshot may already have omitted source entries.
- const {startAt,endAt}=periodInstants(command,workspace.timeZone);
- const [boundary]=await executor.query<{aligned:boolean}>({
-  text:`SELECT ($1::date::timestamp AT TIME ZONE $3::text)=$4::timestamptz
-    AND (($2::date+1)::timestamp AT TIME ZONE $3::text)=$5::timestamptz AS aligned`,
-  values:[command.startDate,command.endDate,workspace.timeZone,startAt,endAt],
- });
- if(!boundary?.aligned)throw new PayrollExportReviewError('PERIOD_BOUNDARY_MISMATCH');
  const cards=await readTimecards(proof,command,executor);if(cards.state!=='ready')throw new Error('Timecards unavailable');
- const model=canonicalPayrollExport(workspace.id,cards.observedAt,command,cards.cards,command.cards.map(c=>c.employeeId),cards.paging,command.paidTime);
+ let model=canonicalPayrollExport(workspace.id,cards.observedAt,command,cards.cards,command.cards.map(c=>c.employeeId),cards.paging);
+ // Old snapshots lack PostgreSQL's daily boundary ledger. Compare the original frozen
+ // zones and projected instants before trusting a midnight with more than one interpretation.
+ const legacy=model.rows.filter(row=>!row.periodBoundaries).map(row=>({
+  startZone:model.timeZone,endZone:row.periodEndTimeZone??model.timeZone,startAt:row.startAt,endAt:row.endAt,
+ }));
+ if(legacy.length){
+  const [boundary]=await executor.query<{aligned:boolean}>({
+   text:`SELECT bool_and(($1::date::timestamp AT TIME ZONE dates."startZone")=dates."startAt"
+     AND (($2::date+1)::timestamp AT TIME ZONE dates."endZone")=dates."endAt") AS aligned
+     FROM jsonb_to_recordset($3::jsonb) AS dates("startZone" text,"endZone" text,"startAt" timestamptz,"endAt" timestamptz)`,
+   values:[command.startDate,command.endDate,JSON.stringify(legacy)],
+  });
+  if(!boundary?.aligned)throw new PayrollExportReviewError('PERIOD_BOUNDARY_MISMATCH');
+ }
  if(model.rows.some(r=>{const expected=command.cards.find(c=>c.employeeId===r.employeeId)!;return r.revision!==expected.revision||r.sourceHash!==expected.sourceHash||r.finalizationOperationId!==expected.finalizationOperationId;}))throw new Error('nevora_export_CONFLICT');
+ if(command.paidTime)model=projectPaidPayrollExport(model,command.paidTime);
  let profile=command.paidTime?neutralPaidProfile():neutralProfile();if(command.profileId){const available=await readExportProfiles(proof,executor),selected=available.find(p=>p.id===command.profileId);if(!selected||selected.revision!==command.profileRevision)throw new Error('nevora_export_CONFLICT');profile=selected.profile;}
  const csv=mappedPayrollCsv(model,profile);generated={operationId:command.operationId,model,profile,profileId:command.profileId,profileRevision:command.profileRevision,csv,csvSha256:createHash('sha256').update(csv).digest('hex'),canonicalSha256:digest(model)};
  }catch(error){

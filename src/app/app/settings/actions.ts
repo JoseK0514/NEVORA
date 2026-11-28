@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { requireSessionMutationProof } from "@/lib/auth/session";
 import { requireRoles } from "@/lib/auth/permissions";
-import { getWorkspace, saveWorkspaceProfile } from "@/lib/data/workspaces";
+import { getWorkspace, saveWorkspaceProfile, WorkspaceConcurrencyError } from "@/lib/data/workspaces";
 import { createLocation, updateLocation, LocationConcurrencyError } from "@/lib/data/locations";
 import { LOCATION_RETIREMENT_BLOCKED, LocationRetirementBlockedError, type LocationRetirementBlocker } from "@/lib/data/location-retirement";
 import { createPosition, updatePosition, PositionConcurrencyError } from "@/lib/data/positions";
@@ -38,17 +38,19 @@ export async function saveWorkspaceProfileAction(
   const actor = await requireRoles(["OWNER"]);
   const proof = await requireSessionMutationProof();
   try {
-    const workspace = await getWorkspace();
-    await saveWorkspaceProfile({
+    const expectedUpdatedAt = value(data, "expectedUpdatedAt");
+    if (data.has("timeZone") && !expectedUpdatedAt) throw new WorkspaceConcurrencyError();
+    const workspace = await saveWorkspaceProfile({
       name: value(data, "name"),
       timeZone: data.has("timeZone")
         ? value(data, "timeZone")
-        : workspace.timeZone,
+        : (await getWorkspace()).timeZone,
+      ...(expectedUpdatedAt ? { expectedUpdatedAt } : {}),
       actorEmployeeId: actor.id,
       proof,
     });
     revalidatePath("/app", "layout");
-    return { success: SETTINGS_ACTIONS_COPY[await readPageLang()].profileSaved };
+    return { success: SETTINGS_ACTIONS_COPY[await readPageLang()].profileSaved, updatedAt: workspace.updatedAt };
   } catch (error) {
     return await failure(error);
   }

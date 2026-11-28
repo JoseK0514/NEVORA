@@ -41,11 +41,12 @@ it('refuses an actual interrupted concurrent index without silently dropping or 
 
 it.each([
  ['release 1 indexes', ['0038_read_path_indexes.sql','0039_native_payroll_setup_records.sql']],
- ['Development through 0078', ['0079_timecard_missing_shift_disposition.sql','0080_time_off_decline_note.sql']],
- ['current Development through 0071', ['0072_delegated_time_off.sql','0073_pto_timecard_accrual.sql','0074_puerto_rico_pto.sql','0075_manager_open_shifts.sql','0076_location_addresses.sql']],
- ['published 30-day Development through 0069', ['0070_scheduling_authority_pto.sql','0071_user_language_preferences.sql','0072_delegated_time_off.sql','0073_pto_timecard_accrual.sql','0074_puerto_rico_pto.sql','0075_manager_open_shifts.sql','0076_location_addresses.sql']],
- ['Development through 0067', ['0068_employee_employment_dates.sql','0069_clocker_early_grace.sql','0070_scheduling_authority_pto.sql','0071_user_language_preferences.sql','0072_delegated_time_off.sql','0073_pto_timecard_accrual.sql','0074_puerto_rico_pto.sql','0075_manager_open_shifts.sql','0076_location_addresses.sql']],
- ['workforce installed before the 30-day work', ['0068_employee_employment_dates.sql','0069_clocker_early_grace.sql','0072_delegated_time_off.sql','0073_pto_timecard_accrual.sql','0074_puerto_rico_pto.sql','0075_manager_open_shifts.sql','0076_location_addresses.sql']],
+ ['Owner settings through 0080', ['0081_owner_feature_intake.sql','0082_frozen_period_time_zones.sql','0083_timezone_history.sql']],
+ ['Development through 0078', ['0079_timecard_missing_shift_disposition.sql','0080_time_off_decline_note.sql','0081_owner_feature_intake.sql','0082_frozen_period_time_zones.sql','0083_timezone_history.sql']],
+ ['current Development through 0071', ['0072_delegated_time_off.sql','0073_pto_timecard_accrual.sql','0074_puerto_rico_pto.sql','0075_manager_open_shifts.sql','0076_location_addresses.sql','0081_owner_feature_intake.sql','0082_frozen_period_time_zones.sql','0083_timezone_history.sql']],
+ ['published 30-day Development through 0069', ['0070_scheduling_authority_pto.sql','0071_user_language_preferences.sql','0072_delegated_time_off.sql','0073_pto_timecard_accrual.sql','0074_puerto_rico_pto.sql','0075_manager_open_shifts.sql','0076_location_addresses.sql','0081_owner_feature_intake.sql','0082_frozen_period_time_zones.sql','0083_timezone_history.sql']],
+ ['Development through 0067', ['0068_employee_employment_dates.sql','0069_clocker_early_grace.sql','0070_scheduling_authority_pto.sql','0071_user_language_preferences.sql','0072_delegated_time_off.sql','0073_pto_timecard_accrual.sql','0074_puerto_rico_pto.sql','0075_manager_open_shifts.sql','0076_location_addresses.sql','0081_owner_feature_intake.sql','0082_frozen_period_time_zones.sql','0083_timezone_history.sql']],
+ ['workforce installed before the 30-day work', ['0068_employee_employment_dates.sql','0069_clocker_early_grace.sql','0072_delegated_time_off.sql','0073_pto_timecard_accrual.sql','0074_puerto_rico_pto.sql','0075_manager_open_shifts.sql','0076_location_addresses.sql','0081_owner_feature_intake.sql','0082_frozen_period_time_zones.sql','0083_timezone_history.sql']],
 ] as const)('upgrades %s by exact filename, preserves rows and keeps setup records immutable',async(_label,additions)=>{
  const database=await createDisposableFoundationDatabase({mode:'empty'}),client=new Client({connectionString:database.connectionString});
  try{
@@ -55,12 +56,24 @@ it.each([
   await client.query("INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id) VALUES('R1-OWNER','Fictional','Upgrade','2025550141','OWNER','loc-1')");
   for(const file of FINAL_MIGRATIONS)await client.query(await readFile('db/migrations/'+file,'utf8'));
   const before=(await client.query('SELECT id,name FROM workspaces ORDER BY id')).rows;
+  const paidRun = randomUUID();
+  if (_label === 'Owner settings through 0080') {
+    await client.query("INSERT INTO payroll_runs(workspace_id,id,start_date,end_date) SELECT id,$1,'2026-01-15','2026-01-15' FROM workspaces WHERE singleton", [paidRun]);
+    await client.query(`INSERT INTO payroll_run_revisions(workspace_id,run_id,revision,payload)
+      SELECT id,$1,1,'{"status":"APPROVED"}'::jsonb FROM workspaces WHERE singleton`, [paidRun]);
+  }
   const applied=[...legacy,...FINAL_MIGRATIONS];const missing=missingMigrationFiles([...BASE_MIGRATIONS,...FINAL_MIGRATIONS],applied);expect(missing).toEqual(additions);
   for(const file of missing){await client.query(await readFile('db/migrations/'+file,'utf8'));applied.push(file as typeof applied[number]);}
   expect(missingMigrationFiles([...BASE_MIGRATIONS,...FINAL_MIGRATIONS],applied)).toEqual([]);
   expect((await client.query("SELECT to_regclass('schedule_revision_shifts_employee_date_idx')::text AS idx")).rows)
     .toEqual([{idx:'schedule_revision_shifts_employee_date_idx'}]);
   expect((await client.query('SELECT id,name FROM workspaces ORDER BY id')).rows).toEqual(before);
+  if (_label === 'Owner settings through 0080') {
+    const [{time_zone: priorZone}] = (await client.query('SELECT time_zone FROM workspaces WHERE singleton')).rows;
+    await client.query("UPDATE workspaces SET time_zone='America/Los_Angeles' WHERE singleton");
+    expect((await client.query('SELECT period_time_zone FROM payroll_runs_current WHERE run_id=$1', [paidRun])).rows)
+      .toEqual([{period_time_zone: priorZone}]);
+  }
   expect((await client.query("SELECT address FROM locations WHERE id='loc-1'")).rows).toEqual([{address:null}]);
   expect((await client.query("SELECT active,hire_date,termination_date,birth_date FROM employees WHERE id='R1-OWNER'")).rows).toEqual([{active:true,hire_date:null,termination_date:null,birth_date:null}]);
   expect((await client.query("SELECT count(*)::int AS count FROM clocker_schedule_match_policy")).rows).toEqual([{count:0}]);
@@ -116,7 +129,7 @@ it('upgrades the recorded Development schema and restores both its rollback back
    '0072_delegated_time_off.sql','0073_pto_timecard_accrual.sql',
    '0074_puerto_rico_pto.sql','0075_manager_open_shifts.sql','0076_location_addresses.sql',
    '0077_clocker_face_verification.sql','0078_clocker_picker.sql','0079_timecard_missing_shift_disposition.sql',
-  '0080_time_off_decline_note.sql',
+  '0080_time_off_decline_note.sql','0081_owner_feature_intake.sql','0082_frozen_period_time_zones.sql','0083_timezone_history.sql',
   ]);
   for(const file of additions)await client.query(await readFile('db/migrations/'+file,'utf8'));
   expect(await state(client)).toEqual(before);

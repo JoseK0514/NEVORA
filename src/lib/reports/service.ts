@@ -11,8 +11,14 @@ import {projectReports,type PeriodReports} from './project';
 
 // One statement snapshot across effective/finalized time, published planning,
 // preserved punch context, current request state and immutable change events.
-const reportSql=`WITH cards AS MATERIALIZED (${timecardReadSql}), bounds AS (
- SELECT $4::date::timestamp AT TIME ZONE $6 AS first_at,($5::date+1)::timestamp AT TIME ZONE $6 AS after_at
+const reportSql=`WITH cards AS MATERIALIZED (${timecardReadSql}), calendar AS MATERIALIZED (
+ SELECT day, zone, day::timestamp AT TIME ZONE zone AS at FROM (
+   SELECT $4::date+n AS day, workspace_zone_for_midnight($1, $4::date+n) AS zone
+   FROM generate_series(-1, ($5::date-$4::date)+1) n
+ ) d
+), bounds AS (
+ SELECT (SELECT at FROM calendar WHERE day=$4::date) AS first_at,
+        (SELECT at FROM calendar WHERE day=$5::date+1) AS after_at
 ), latest AS (
  SELECT DISTINCT ON (r.week_start) r.* FROM schedule_publication_revisions r
  WHERE r.week_start <= $5::date AND r.week_start+6 >= $4::date-1
@@ -60,11 +66,13 @@ const reportSql=`WITH cards AS MATERIALIZED (${timecardReadSql}), bounds AS (
  SELECT 1 FROM schedule_publication_revision_shifts sh JOIN locations l ON l.id=sh.location_id
  WHERE sh.revision_id=r.id AND l.workspace_id=$1 AND sh.date BETWEEN $4::date AND $5::date)
 )
-SELECT jsonb_build_object('workspaceId',$1::text,'timeZone',$6::text,'observedAt',c."observedAt",
+SELECT jsonb_build_object('workspaceId',$1::text,'timeZone',(SELECT zone FROM calendar WHERE day=$4::date),'observedAt',c."observedAt",
+ 'calendar',(SELECT jsonb_agg(jsonb_build_object('date',day::text,'timeZone',zone,'at',at::text) ORDER BY day) FROM calendar),
  'period',jsonb_build_object('startDate',$4::text,'endDate',$5::text),'cards',c.cards,
  'publishedWeeks',COALESCE((SELECT jsonb_agg(week_start::text) FROM latest),'[]'::jsonb),
  'schedules',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',id,'employeeId',employee_id,'locationId',location_id,'locationName',location_name,
  'positionId',position_id,'positionName',position_name,'date',date::text,'startTime',start_time::text,'endTime',end_time::text,
+ 'startZone',workspace_zone_for_local_time($1,date+start_time),'endZone',workspace_zone_for_local_time($1,(date+CASE WHEN end_time<start_time THEN 1 ELSE 0 END)+end_time),
  'revisionId',revision_id,'revisionNumber',revision_number,'isCalloutApproved',is_callout_approved) ORDER BY date,start_time,id) FROM plan),'[]'::jsonb),
  'requests',COALESCE((SELECT jsonb_agg(value) FROM requests),'[]'::jsonb),
  'changes',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',id,'requestId',request_id,'requestKind',request_kind,'eventKind',event_kind,
@@ -72,12 +80,12 @@ SELECT jsonb_build_object('workspaceId',$1::text,'timeZone',$6::text,'observedAt
  'outcomeMode',outcome_mode,'kind',workflow_kind) ORDER BY created_at,id) FROM events),'[]'::jsonb),
  'publications',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',id,'revisionNumber',revision_number,'createdAt',created_at::text,'sourceType',source_type)
  ORDER BY created_at,id) FROM revisions),'[]'::jsonb),
- 'attendanceSources',COALESCE((SELECT jsonb_agg(jsonb_build_object('version',1,'workspaceId',$1::text,'employeeId',employee_id,'timeZone',$6::text,
+ 'attendanceSources',COALESCE((SELECT jsonb_agg(jsonb_build_object('version',1,'workspaceId',$1::text,'employeeId',employee_id,'timeZone',(SELECT zone FROM calendar WHERE day=$4::date),
  'observedAt',c."observedAt",'entries',(SELECT jsonb_agg(value) FROM raw_rows rr WHERE rr.employee_id=ids.employee_id),
  'publications',COALESCE((SELECT jsonb_agg(value) FROM historical h WHERE h.employee_id=ids.employee_id),'[]'::jsonb),
  'coverage',jsonb_build_object('entriesComplete',true,'breaksComplete',true,'publicationsComplete',true)))
  FROM (SELECT DISTINCT employee_id FROM raw) ids),'[]'::jsonb)) AS source,
- (SELECT expires_at::text FROM employee_sessions WHERE token_hash=$7) AS "expiresAt" FROM cards c`;
+ (SELECT expires_at::text FROM employee_sessions WHERE token_hash=$6) AS "expiresAt" FROM cards c`;
 export type ReportsResult={state:'ready';source:unknown;report:PeriodReports;validForMs:number}|{state:'unavailable';reason:'access_denied'|'read_failed'|'source_limit'|'schema_missing'};
 async function readReportsCore(proof:SessionMutationProof,requested:Period,executor:SqlExecutor=neonNotificationExecutor()):Promise<ReportsResult>{
  try{assertManagementProof(proof,proof?.employee?.id);}catch{return {state:'unavailable',reason:'access_denied'};}
@@ -86,7 +94,7 @@ async function readReportsCore(proof:SessionMutationProof,requested:Period,execu
  try{
   const workspace=await getWorkspace(executor);
   const guards=[...workspaceReadGuard(workspace),{text:'SELECT e.id FROM employees e JOIN locations l ON l.id=e.primary_location_id WHERE l.workspace_id=$1 ORDER BY e.id FOR SHARE OF e',values:[workspace.id]},...managementSessionStatements(proof,proof.employee.id)];
-  const results=await executor.transaction([...guards,{text:reportSql,values:[workspace.id,true,proof.employee.id,period.startDate,period.endDate,workspace.timeZone,proof.sessionTokenHash]},...managementSessionStatements(proof,proof.employee.id)]);
+  const results=await executor.transaction([...guards,{text:reportSql,values:[workspace.id,true,proof.employee.id,period.startDate,period.endDate,proof.sessionTokenHash]},...managementSessionStatements(proof,proof.employee.id)]);
   const row=results[guards.length]?.[0] as {source:unknown;expiresAt:string}|undefined;
   if(!row)throw new Error('Missing report');
   const report=projectReports(row.source);

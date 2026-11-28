@@ -152,3 +152,14 @@ describe('NVA-001 real export-service validation boundaries',()=>{
 // Current Company/lifecycle/receipt/rollback behavior uses owned real SQL in
 // company-access-period-export.integration.ts; retain real guard assembly here.
 rs.mock('@/lib/company-access/operational-scope.server', ()=>({...rstestOriginal0,assertOperationalAccess:async()=>({workspace,authority:'a'.repeat(64),scope:{mode:'COMPANY',locationIds:[]}})}));
+
+it('checks a finalized card against its original zone when the company moves',async()=>{
+ const currentZone=workspace.timeZone;
+ workspace.timeZone='America/Los_Angeles';
+ try{
+  const f=fixture();
+  await createPayrollExport(proof,command,f.executor);
+  const guard=f.queries.find(query=>query.text.includes('AS aligned'));
+  expect(JSON.parse(String(guard?.values[2]))).toMatchObject([{startZone:'America/Puerto_Rico',endZone:'America/Puerto_Rico'}]);
+ }finally{workspace.timeZone=currentZone;}
+});

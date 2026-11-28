@@ -20,7 +20,9 @@ export type TimecardShiftOutcome = {
   assignmentId: string; locationId: string; date: string;
   status: 'UNRESOLVED' | 'APPROVED_CALLOUT';
 };
+export type TimecardDayBoundary = { date: string; at: string; timeZone: string };
 export type TimecardSource = Period & {
+  periodEndTimeZone?: string; periodBoundaries?: TimecardDayBoundary[];
   employeeId: string; employeeName: string; timeZone: string;
   pendingCorrections: number; entries: TimecardEntry[]; corrections: TimecardCorrection[];
   shiftOutcomes?: TimecardShiftOutcome[];
@@ -48,12 +50,35 @@ export function parsePeriod(startDate: string, endDate: string): Period {
 }
 
 /** Convert inclusive local dates to a half-open instant interval; DST changes its elapsed length. */
-export function periodInstants(period: Period, timeZone: string) {
+export function periodInstants(period: Period, timeZone: string, periodEndTimeZone = timeZone) {
   parsePeriod(period.startDate, period.endDate);
   return {
     startAt: Temporal.PlainDate.from(period.startDate).toZonedDateTime(timeZone).toInstant().toString(),
-    endAt: Temporal.PlainDate.from(period.endDate).add({ days: 1 }).toZonedDateTime(timeZone).toInstant().toString(),
+    endAt: Temporal.PlainDate.from(period.endDate).add({ days: 1 }).toZonedDateTime(periodEndTimeZone).toInstant().toString(),
   };
+}
+
+/** Every civil midnight, including the exclusive end. PostgreSQL chooses the later
+ * instant at an ambiguous midnight. Accept its explicit choice and validate its
+ * date/zone, retaining the original Temporal behavior for older single-zone cards. */
+export function timecardDayBoundaries(period: Period, timeZone: string, supplied?: unknown): TimecardDayBoundary[] {
+  parsePeriod(period.startDate, period.endDate);
+  const first = Temporal.PlainDate.from(period.startDate);
+  const count = first.until(Temporal.PlainDate.from(period.endDate)).days + 2;
+  if (supplied !== undefined && (!Array.isArray(supplied) || supplied.length !== count)) throw new Error('Invalid timecard boundaries');
+  let previous: bigint | undefined;
+  return Array.from({ length: count }, (_, index) => {
+    const day = first.add({ days: index }), date = day.toString();
+    if (!Array.isArray(supplied)) return { date, timeZone, at: day.toZonedDateTime(timeZone).toInstant().toString() };
+    const point: unknown = supplied[index];
+    if (!record(point) || point.date !== date || !text(point.timeZone, 100) || !text(point.at, 100) ||
+        (index === 0 && point.timeZone !== timeZone)) throw new Error('Invalid timecard boundary');
+    const expected = Temporal.ZonedDateTime.from({ timeZone: point.timeZone, year: day.year, month: day.month, day: day.day }, { disambiguation: 'later' }).toInstant();
+    const at = Temporal.Instant.from(point.at);
+    if (!at.equals(expected) || (previous !== undefined && at.epochNanoseconds < previous)) throw new Error('Invalid timecard boundary instant');
+    previous = at.epochNanoseconds;
+    return { date, timeZone: point.timeZone, at: at.toString() };
+  });
 }
 
 function parseBreak(v: unknown): TimecardBreak {
@@ -96,7 +121,11 @@ export function projectTimecard(source: unknown, observedAt: string): Timecard {
       !text(source.startDate) || !text(source.endDate) || !Number.isSafeInteger(source.pendingCorrections) || Number(source.pendingCorrections) < 0 ||
       !Array.isArray(source.entries) || source.entries.length > 10000 || !Array.isArray(source.corrections) || source.corrections.length > 10000) throw new Error('Invalid timecard source');
   const period = parsePeriod(source.startDate,source.endDate);
-  const boundaries = periodInstants(period,source.timeZone);
+  const days = source.periodBoundaries === undefined ? undefined : timecardDayBoundaries(period, source.timeZone, source.periodBoundaries);
+  const closingZone = source.periodEndTimeZone ?? source.timeZone;
+  if (!text(closingZone, 100) || (days && days[days.length-1].timeZone !== closingZone) ||
+      (!days && closingZone !== source.timeZone)) throw new Error('Invalid timecard closing zone');
+  const boundaries = days ? { startAt: days[0].at, endAt: days[days.length-1].at } : periodInstants(period,source.timeZone);
   const observed = ns(instant(observedAt)), start = ns(boundaries.startAt), end = ns(boundaries.endAt);
   const entries = source.entries.map(parseEntry).sort((a,b) => Temporal.Instant.compare(a.startAt,b.startAt) || a.id.localeCompare(b.id));
   if (new Set(entries.map(e => e.id)).size !== entries.length) throw new Error('Duplicate entries');
@@ -139,6 +168,7 @@ export function projectTimecard(source: unknown, observedAt: string): Timecard {
     }
   }
   return { ...period,...boundaries,employeeId:source.employeeId,employeeName:source.employeeName,timeZone:source.timeZone,
+    ...(days ? {periodBoundaries:days} : {}), ...(closingZone !== source.timeZone ? {periodEndTimeZone:closingZone} : {}),
     pendingCorrections:Number(source.pendingCorrections),entries,corrections,...(shiftOutcomes.length?{shiftOutcomes}:{}),observedAt:instant(observedAt),
     recordedNanoseconds:recorded.toString(),breakNanoseconds:breakTime.toString(),issues:[...issues] };
 }

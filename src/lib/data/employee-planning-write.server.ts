@@ -49,7 +49,7 @@ export async function mutateEmployeePlanning(proof:SessionMutationProof,input:un
    if(command.selection==='normal')await replaceAvailability(proof.employee.id,command.windows,proof,executor,guardedBasis);
    else await replaceWeeklyAvailability(proof.employee.id,command.selection,command.windows,command.changedDays,proof,executor,guardedBasis);
   }else{
-   const moduleAdmission=await planningModuleAdmission(workspace.id,guarded);
+   const moduleAdmission=command.kind==='request'?await planningModuleAdmission(workspace.id,guarded):[];
    if(command.kind==='request')await createTimeOffRequest({employeeId:proof.employee.id,proof,requestId:command.requestId,startDate:command.startDate,endDate:command.endDate,startTime:command.startTime??undefined,endTime:command.endTime??undefined,reason:command.note||undefined,ptoPolicyId:command.ptoPolicyId,admission:[...admission,...moduleAdmission]},executor);
    else{
     const receipt=await withdrawTimeOffRequest({requestId:command.requestId,operationId:withdrawalIdentity(command.requestId),employeeId:proof.employee.id,proof,admission:[...admission,...moduleAdmission]},executor);
@@ -63,7 +63,7 @@ export async function mutateEmployeePlanning(proof:SessionMutationProof,input:un
   if(isManagementAuthorizationError(error))return result('denied',command);
   if(error instanceof AvailabilityDeadlineError)return result('locked',command);
   if(error instanceof AvailabilityConcurrencyError||String(error).includes('planning_basis_conflict'))return result('conflict',command);
-  if(String(error).includes('planning_module_disabled'))return result('disabled',command);
+  if(/planning_module_disabled|feature_intake_closed:timeOff/.test(String(error)))return result('disabled',command);
   if(error instanceof Error && ['pto_policy_changed','pto_request_minutes_changed'].includes(error.message))return result('conflict',command);
   if(String(error).includes('Time off request changed'))return result('conflict',command);
   return result('unknown',command);

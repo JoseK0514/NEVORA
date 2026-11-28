@@ -1,3 +1,4 @@
+import { CorpButtonLink, CorpCard } from "@/components/corp/corp";
 import { OwnerOnlyNotice } from "@/components/owner-only-notice";
 import { requireSessionMutationProof } from "@/lib/auth/session";
 import { RequestHub } from "./request-hub";
@@ -26,5 +27,11 @@ export default async function RequestsHubPage() {
     listEmployeeTimeOffRequests(employee.id).catch(() => null),
     getWorkspace().then(workspace => workspace.timeZone).catch(() => "UTC"),
   ]) : [undefined, "UTC"];
-  return <ResponsiveEmployeeRequests mode="hub" authority={employeeViewAuthority(proof,'requests')}><RequestHub modules={modules} requests={requests} timeZone={timeZone} lang={lang} /></ResponsiveEmployeeRequests>;
+  return <><ResponsiveEmployeeRequests mode="hub" authority={employeeViewAuthority(proof,'requests')}><RequestHub modules={modules} requests={requests} timeZone={timeZone} lang={lang} /></ResponsiveEmployeeRequests>
+    {!modules.timeOff || !modules.marketplace ? <CorpCard ariaLabel={lang === "es" ? "Solicitudes existentes" : "Existing requests"}>
+      <div className="c-card__body">
+        {!modules.timeOff ? <CorpButtonLink href="/app/requests" kind="secondary" full>{lang === "es" ? "Ver mis solicitudes de días libres" : "View my time-off requests"}</CorpButtonLink> : null}
+        {!modules.marketplace ? <CorpButtonLink href="/app/exchange?tab=requests" kind="secondary" full>{lang === "es" ? "Ver mis solicitudes de turno" : "View my shift requests"}</CorpButtonLink> : null}
+      </div>
+    </CorpCard> : null}</>;
 }

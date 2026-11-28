@@ -3,7 +3,7 @@ import {employeeViewAuthority} from '@/lib/employee-view-authority.server';
 import {requireSessionMutationProof} from '@/lib/auth/session';
 import { keepWhole } from "@/lib/keep-whole";
 import { TimeOffWithdrawal } from "@/components/time-off-withdrawal";
-import { moduleGate } from "@/lib/workspace-presentation/current.server";
+import { moduleEnabled, moduleGate } from "@/lib/workspace-presentation/current.server";
 import { randomUUID } from "node:crypto";
 import { ManagerTimeOff } from "@/components/manager-time-off";
 import { isTimeOffReviewerRole } from "@/lib/auth/permissions";
@@ -39,18 +39,18 @@ export default async function RequestsPage({
     decided?: string;
   }>;
 }) {
-  const moduleOff = await moduleGate("timeOff");
-  if (moduleOff) return moduleOff;
+  const intakeOpen = await moduleEnabled("timeOff");
 
   const session = await requireSession();
   const manager = isTimeOffReviewerRole(session.role);
   const params = await searchParams;
 
+  if (!intakeOpen && params.tab === "new") return moduleGate("timeOff");
   if (manager) return ManagerTimeOff(params);
 
   const mine = await listEmployeeTimeOffRequests(session.id);
   // ?tab=new (or a failed send) opens the request sheet over the list.
-  const sheetOpen = params.tab === "new" || !!params.error;
+  const sheetOpen = intakeOpen && (params.tab === "new" || !!params.error);
   const view = params.filter === "decided" ? "decided" : "waiting";
   const lang = await readPageLang();
   const t = REQUESTS_COPY[lang];
@@ -69,9 +69,9 @@ export default async function RequestsPage({
   const listHref = view === "decided" ? "/app/requests?filter=decided" : "/app/requests";
 
   const proof = await requireSessionMutationProof();
-  return <ResponsiveEmployeePlanning authority={employeeViewAuthority(proof,'planning')} view="timeoff" selection={sheetOpen?'new':params.requestId??'list'} filter={view}><CorpPage className="tof-desk c-page--narrow" lang={lang === "es" ? "es" : undefined}>
+  return <ResponsiveEmployeePlanning intakeOpen={intakeOpen} authority={employeeViewAuthority(proof,'planning')} view="timeoff" selection={sheetOpen?'new':params.requestId??'list'} filter={view}><CorpPage className="tof-desk c-page--narrow" lang={lang === "es" ? "es" : undefined}>
     {/* Direction B: before the phone's private read starts, its first frame is this page's hero, checking (phones only). */}
-    <TimeOffWaitB selection={sheetOpen ? "new" : params.requestId ?? "list"} filter={view} />
+    <TimeOffWaitB intakeOpen={intakeOpen} selection={sheetOpen ? "new" : params.requestId ?? "list"} filter={view} />
     <CorpNav back={{ href: "/app/requests/hub", label: t.requests }} title={t.title} phoneOnly />
     <CorpTitle title={t.title} wide />
     {status ? <CorpNote><span role="status">{status}</span></CorpNote> : null}
@@ -81,7 +81,7 @@ export default async function RequestsPage({
         ? <section className="c-card tof-withdraw" aria-label={t.withdrawRequest}><TimeOffWithdrawal requestId={detail.id} dateLabel={keepWhole(timeOffDates(shape(detail), lang))} /></section>
         : <CorpNote>{t.contactManager}</CorpNote> : null}
     </> : <CorpNote><span role="status">{t.unavailable}</span></CorpNote> : <>
-      <TimeOffHashLink />
+      {intakeOpen ? <TimeOffHashLink /> : null}
       <CorpSegments label={t.segmentsLabel} items={[
         { href: "/app/requests", label: t.waiting, current: view === "waiting" },
         { href: "/app/requests?filter=decided", label: t.decided, current: view === "decided" },
@@ -91,8 +91,8 @@ export default async function RequestsPage({
           href={`/app/requests?requestId=${encodeURIComponent(request.id)}${view === "decided" ? "&filter=decided" : ""}`} />)}</CorpRows>
           : <p className="c-empty"><b>{view === "decided" ? t.noDecisions : t.nothingWaiting}</b>{view === "decided" ? t.decidedEmpty : mine.length ? t.waitingEmpty : t.noRequests}</p>}
       </section>
-      <CorpButtonLink href="/app/requests?tab=new" full className="tof-new">{t.requestTimeOff}</CorpButtonLink>
+      {intakeOpen ? <CorpButtonLink href="/app/requests?tab=new" full className="tof-new">{t.requestTimeOff}</CorpButtonLink> : null}
     </>}
-    <TimeOffSheet open={sheetOpen} closeHref={listHref} requestId={randomUUID()} draftOwner={session.id} notice={notice} />
+    {intakeOpen ? <TimeOffSheet open={sheetOpen} closeHref={listHref} requestId={randomUUID()} draftOwner={session.id} notice={notice} /> : null}
   </CorpPage></ResponsiveEmployeePlanning>;
 }

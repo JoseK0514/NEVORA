@@ -28,21 +28,21 @@ function day(date: string, locale: string, opts: Intl.DateTimeFormatOptions) {
   return new Intl.DateTimeFormat(locale, { timeZone: "UTC", ...opts }).format(new Date(Date.UTC(y, m - 1, d)));
 }
 
-export function PlanningWindowCard({ window: w, viewingWeek, owner, locationQuery, lang = "en" }: { window: PlanningWindow; viewingWeek: string; owner: boolean; locationQuery: string; lang?: "en" | "es" }) {
+export function PlanningWindowCard({ id = "schedule-planning-week", window: w, viewingWeek, owner, locationQuery, locationId, lang = "en" }: { id?: string; window: PlanningWindow; viewingWeek: string; owner: boolean; locationQuery: string; locationId?: string; lang?: "en" | "es" }) {
   const t = words[lang];
   const range = `${day(w.startDate, t.locale, { weekday: "short", month: "short", day: "numeric" })} – ${day(w.endDate, t.locale, { weekday: "short", month: "short", day: "numeric" })}`;
   const parts = [...new Set(w.days.map(d => d.scheduleWeekStart))];
   const publishable = w.locations.filter(location => w.publishLocationIds.includes(location.id)).map(location => location.shortName || location.name);
-  return <CorpCard id="schedule-planning-week" label={t.title} aside={<span className="pw-range">{range}</span>} lang={lang}><div className="pw-card">
+  return <CorpCard id={id} label={t.title} aside={<span className="pw-range">{range}</span>} lang={lang}><div className="pw-card">
     {parts.length > 1 ? <p className="pw-note">{t.spans}</p> : null}
     <div className="pw-parts">{parts.map(monday => {
       const days = w.days.filter(d => d.scheduleWeekStart === monday);
       const label = t.part(dateRange(monday, addDays(monday, 6), { year: "never", locale: t.locale }));
       return <section key={monday} className="pw-part" aria-label={label}>
         <div className="pw-part__h"><span className="pw-part__t">{label}</span>
-          {monday === viewingWeek ? <BChip tone="teal">{t.viewing}</BChip> : <Link className="pw-open" href={`/app/schedule?week=${monday}${locationQuery}`}>{t.open}</Link>}</div>
+          {monday === viewingWeek ? <BChip tone="teal">{t.viewing}</BChip> : <Link className="pw-open" href={`/app/schedule?week=${monday}${locationQuery}&planningDate=${w.startDate}`}>{t.open}</Link>}</div>
         <ul className="pw-days">{days.map(d => {
-          const count = w.shifts.filter(shift => shift.date === d.date).length;
+          const count = w.shifts.filter(shift => shift.date === d.date && (!locationId || shift.locationId === locationId)).length;
           return <li key={d.date} className="pw-day"><span className="pw-day__w">{WEEKDAYS[lang][new Date(`${d.date}T12:00:00Z`).getUTCDay()].slice(0, 3)}</span>
             <span className="pw-day__d">{day(d.date, t.locale, { day: "numeric" })}</span><span className="pw-day__n">{count ? t.shifts(count) : t.none}</span></li>;
         })}</ul>

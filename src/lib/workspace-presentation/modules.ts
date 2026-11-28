@@ -1,6 +1,6 @@
 /** Company modules (B2). An Owner can turn off features the company doesn't
  * use. A module that is off disappears from navigation, tabs, the finder,
- * Home and the Inbox, and its pages, actions and APIs refuse to work. Turning
+ * Home shortcuts and new requests. Previously opened requests can still be resolved. Turning
  * a module off never deletes anything: switching it back on restores it. */
 export const MODULE_IDS = ["timeOff", "marketplace", "updates", "payStatements", "breaks"] as const;
 export type ModuleId = (typeof MODULE_IDS)[number];
@@ -57,18 +57,11 @@ export const pathEnabled = (path: string, modules: EnabledModules = ALL_MODULES_
   return !id || modules[id];
 };
 
-/** Things still in progress that would be stranded if a module turned off. */
+/** Counts of requests that can be reviewed even when intake is closed. */
 export type ModuleBlockers = Partial<Record<ModuleId, number>>;
 export function blockerText(id: ModuleId, count: number): string {
   const n = count === 1 ? "1 request" : `${count} requests`;
   return id === "timeOff" ? `${n} for time off ${count === 1 ? "is" : "are"} waiting for a decision. Decide ${count === 1 ? "it" : "them"} first.`
     // Round 5 (Nov 7, 2026): the count includes swaps waiting on a teammate and can't-work requests, so the words say so.
     : `${count === 1 ? "1 shift request (swap, cover or can’t work) is" : `${count} shift requests (swaps, cover and can’t work) are`} still open. Let ${count === 1 ? "it" : "them"} finish first.`;
-}
-
-/** Manager request types that belong to a module (Inbox and Home tasks). */
-export function requestTypeAllowed(type: string, modules: EnabledModules = ALL_MODULES_ON): boolean {
-  if (type === "TIME_OFF") return modules.timeOff;
-  if (type === "EXCHANGE" || type === "CALLOUT") return modules.marketplace;
-  return true;
 }

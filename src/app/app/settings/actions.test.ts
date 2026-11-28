@@ -18,6 +18,7 @@ rs.mock("@/lib/auth/permissions", () => ({
 rs.mock("@/lib/data/workspaces", () => ({
   getWorkspace: async () => ({ timeZone: "America/New_York" }),
   saveWorkspaceProfile: mocks.workspace,
+  WorkspaceConcurrencyError: class extends Error { constructor() { super("Workspace configuration changed; reload and try again."); } },
 }));
 rs.mock("@/lib/data/locations",  () => ({
   ...rstestOriginal0,
@@ -46,6 +47,7 @@ const actions = [
 beforeEach(() => {
   rs.clearAllMocks();
   mocks.role = "OWNER";
+  mocks.workspace.mockResolvedValue({ updatedAt: "next.123457" });
   mocks.location.mockResolvedValue({ updatedAt: 'own.123457' });
   mocks.position.mockResolvedValue({ updatedAt: 'own.123457' });
 });
@@ -60,14 +62,14 @@ it.each(["MANAGER", "LEAD", "EMPLOYEE"])(
     expect(mocks.position).not.toHaveBeenCalled();
   },
 );
-it("disabled timezone permits name-only save with authoritative zone and actor", async () => {
+it("older forms permit name-only save with authoritative zone and actor", async () => {
   const data = new FormData();
   data.set("name", "Northside Renamed");
   data.set("workspaceId", "forged");
   data.set("actorEmployeeId", "forged");
   expect(await saveWorkspaceProfileAction(data)).toEqual({
     // B7 wording (glossary: company, not workspace).
-    success: "Company profile saved.",
+    success: "Company profile saved.", updatedAt: "next.123457",
   });
   expect(mocks.workspace).toHaveBeenCalledWith({
     name: "Northside Renamed",
@@ -76,20 +78,15 @@ it("disabled timezone permits name-only save with authoritative zone and actor",
     proof: { employee: {id:"trusted-owner",role:"OWNER"},sessionTokenHash:"a".repeat(64) },
   });
 });
-it("forged enabled timezone still reaches authoritative repository lock", async () => {
-  mocks.workspace.mockRejectedValueOnce(
-    new Error(
-      "Changing the business timezone requires a separately reviewed conversion because operational records already exist.",
-    ),
-  );
+it("requires the reviewed version for a time zone edit and returns the new version", async () => {
   const data = new FormData();
   data.set("name", "Northside");
   data.set("timeZone", "America/Chicago");
-  expect(await saveWorkspaceProfileAction(data)).toHaveProperty(
-    "error",
-    "Changing the business timezone requires a separately reviewed conversion because operational records already exist.",
-  );
-  expect(mocks.workspace.mock.calls[0][0].timeZone).toBe("America/Chicago");
+  expect(await saveWorkspaceProfileAction(data)).toEqual({ error: "Workspace configuration changed; reload and try again." });
+  expect(mocks.workspace).not.toHaveBeenCalled();
+  data.set("expectedUpdatedAt", "reviewed.123456");
+  expect(await saveWorkspaceProfileAction(data)).toEqual({ success: "Company profile saved.", updatedAt: "next.123457" });
+  expect(mocks.workspace.mock.calls[0][0]).toMatchObject({ actorEmployeeId: "trusted-owner", timeZone: "America/Chicago", expectedUpdatedAt: "reviewed.123456" });
 });
 it("validation reports useful name and timezone messages without exposing SQL", async () => {
   for (const message of [

@@ -6,7 +6,8 @@
  * contract's planner (src/lib/payroll-export/batches.ts: whole people per batch, counted in UTF-8 bytes) and each
  * batch's stored body is sent as it is. The period is complete only when the server's own record of it says so. */
 import type { TimecardItem } from "@/lib/timecards/read-model";
-import { periodInstants, type Period } from "@/lib/timecards/project";
+import { Temporal } from "@js-temporal/polyfill";
+import { periodInstants, timecardDayBoundaries, type Period } from "@/lib/timecards/project";
 import { parsePaidTimeReview, type BreakTreatment } from "@/lib/payroll-export/paid-time";
 import type { PaidExportBatchInput, PaidExportBatchPlan } from "@/lib/payroll-export/batches";
 import type { Manifest, Population } from "@/lib/period-close/service";
@@ -79,20 +80,34 @@ export type Decisions = Record<string, Treatment | undefined>;
 // A review applies to the effective interval shown when a choice was made.
 const breakKey = (employeeId: string, entryId: string, breakId: string, startAt: string, endAt: string) =>
   JSON.stringify([employeeId, entryId, breakId, startAt, endAt]);
-const instant = (at: string) => Date.parse(at);
+const instant = (at: string) => Temporal.Instant.from(at).epochNanoseconds;
 
 /** Every recorded break that overlaps the period, by person, in the order it happened. A break is listed by what was
  * recorded (its times, the name it was recorded under, where); none of that decides how it is paid. */
 export function periodBreaks(included: readonly Included[], period: Period): PersonBreaks[] {
   return included.map(person => {
-    const bounds = periodInstants(period, person.card.card.timeZone), start = instant(bounds.startAt), end = instant(bounds.endAt);
-    const breaks = person.card.card.entries.flatMap(entry => entry.breaks.filter(item => item.endAt !== null && Math.min(instant(item.endAt), end) > Math.max(instant(item.startAt), start))
+    const {card, source} = person.card;
+    let startAt: string, endAt: string;
+    if (period.startDate === card.startDate && period.endDate === card.endDate) {
+      ({startAt, endAt} = card);
+    } else if (source?.periodBoundaries) {
+      const boundaries = timecardDayBoundaries(card, card.timeZone, source.periodBoundaries);
+      const startIndex = boundaries.findIndex(day => day.date === period.startDate);
+      const endIndex = boundaries.findIndex(day => day.date === period.endDate);
+      if (startIndex < 0 || !boundaries[endIndex + 1] || endIndex < startIndex) throw new Error('Break review period exceeds the timecard');
+      startAt = boundaries[startIndex].at;
+      endAt = boundaries[endIndex + 1].at;
+    } else {
+      ({startAt, endAt} = periodInstants(period, card.timeZone, period.endDate === card.endDate ? source?.periodEndTimeZone : undefined));
+    }
+    const start = instant(startAt), end = instant(endAt);
+    const breaks = person.card.card.entries.flatMap(entry => entry.breaks.filter(item => item.endAt !== null && instant(item.endAt) > start && instant(item.startAt) < end)
       .map((item): RecordedBreak => ({
         key: breakKey(person.employeeId, entry.id, item.id, item.startAt, item.endAt!), employeeId: person.employeeId, entryId: entry.id, breakId: item.id,
         startAt: item.startAt, endAt: item.endAt!, label: item.name, place: entry.locationName,
         ...(item.rawStartAt !== item.startAt || item.rawEndAt !== item.endAt ? { original: { startAt: item.rawStartAt, endAt: item.rawEndAt } } : {}),
       })))
-      .sort((a, b) => instant(a.startAt) - instant(b.startAt) || (a.key < b.key ? -1 : 1));
+      .sort((a, b) => Temporal.Instant.compare(a.startAt, b.startAt) || (a.key < b.key ? -1 : 1));
     return { employeeId: person.employeeId, name: person.name, breaks };
   });
 }

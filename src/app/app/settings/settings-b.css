@@ -357,3 +357,6 @@
     html:is([data-text-step="150"], [data-text-step="200"]) :is(#c-root, body) .c-page.c-setb > .c-nav > .c-nav__back:not(#nb1):not(#nb2):not(#nb3):not(#nb4):not(#nb5):not(#nb6):not(#nb7):not(#nb8) > svg { display: inline-block !important; vertical-align: middle !important; margin-inline-end: var(--b-space-8) !important; }
   }
 }
+
+.c-setb #profile-week .c-rf-inline { display: grid; gap: 12px; }
+.c-setb #profile-week .c-rf-inline > button { justify-self: start; }

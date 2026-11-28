@@ -79,6 +79,9 @@ export const CURRENT_MIGRATIONS = [
   '0078_clocker_picker.sql',
   '0079_timecard_missing_shift_disposition.sql',
   '0080_time_off_decline_note.sql',
+  '0081_owner_feature_intake.sql',
+  '0082_frozen_period_time_zones.sql',
+  '0083_timezone_history.sql',
 ] as const;
 
 /** This adapter deliberately does not use the application's DATABASE_URL. Every

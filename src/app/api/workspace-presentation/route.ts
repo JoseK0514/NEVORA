@@ -10,8 +10,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /** Owner-only save of one presentation section: the brand (colour and logo),
- * the vocabulary, or the modules. The server re-derives every colour and
- * refuses to turn a module off while its requests are still waiting. */
+ * the vocabulary, or the modules. Older databases can still return the legacy pending-work refusal. */
 export async function POST(request: Request) {
   const boundary = correctionBoundary(request, true, "x-nevora-presentation", 4096);
   if (boundary) return correctionJson({ state: "unavailable" }, boundary);

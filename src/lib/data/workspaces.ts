@@ -64,10 +64,10 @@ const operationalRecords = `EXISTS (SELECT 1 FROM schedules)
  OR EXISTS (SELECT 1 FROM staff_task_templates)`;
 /**
  * Save under an exclusive workspace lock and current Owner session. Once any
- * operational calendar/time record exists, timezone conversion needs a separate
- * reviewed workflow; changing the zone here would reinterpret existing local data.
+ * operational calendar/time record exists, only an Owner who reviewed the current
+ * company profile can change its zone. Onboarding keeps its original write guard.
  */
-export async function saveWorkspaceProfile(input: { name: string; timeZone: string; actorEmployeeId: string; proof: SessionMutationProof }, executor: SqlExecutor = neonNotificationExecutor()): Promise<Workspace> {
+export async function saveWorkspaceProfile(input: { name: string; timeZone: string; expectedUpdatedAt?: string; actorEmployeeId: string; proof: SessionMutationProof }, executor: SqlExecutor = neonNotificationExecutor()): Promise<Workspace> {
   assertManagementProof(input.proof,input.actorEmployeeId);
   const profile = validateWorkspaceProfile(input);
   try {
@@ -77,7 +77,9 @@ export async function saveWorkspaceProfile(input: { name: string; timeZone: stri
       { text: 'SELECT id FROM employees WHERE id=$1 ORDER BY id FOR SHARE', values: [input.actorEmployeeId] },
       { text: `SELECT (CASE WHEN EXISTS (SELECT 1 FROM employees WHERE id=$1 AND active=true AND role='OWNER') THEN '1' ELSE 'workspace_permission_denied' END)::integer`, values: [input.actorEmployeeId] },
       ...managementSessionStatements(input.proof,input.actorEmployeeId,['OWNER']),
-      { text: `SELECT (CASE WHEN EXISTS (SELECT 1 FROM workspaces WHERE singleton=true AND time_zone IS DISTINCT FROM $1) AND (${operationalRecords}) THEN 'workspace_timezone_locked' ELSE '1' END)::integer`, values: [profile.timeZone] },
+      input.expectedUpdatedAt !== undefined
+        ? { text: `SELECT (CASE WHEN EXISTS (SELECT 1 FROM workspaces WHERE singleton=true AND updated_at::text=$1) THEN '1' ELSE 'workspace_version_conflict' END)::integer`, values: [input.expectedUpdatedAt] }
+        : { text: `SELECT (CASE WHEN EXISTS (SELECT 1 FROM workspaces WHERE singleton=true AND time_zone IS DISTINCT FROM $1) AND (${operationalRecords}) THEN 'workspace_timezone_locked' ELSE '1' END)::integer`, values: [profile.timeZone] },
       { text: `UPDATE workspaces SET name=$1,time_zone=$2,updated_at=GREATEST(clock_timestamp(),updated_at+interval '1 microsecond') WHERE singleton=true AND active=true RETURNING ${fields}`, values: [profile.name, profile.timeZone] },
     ];
     const result = await mutationTransaction(executor,[...statements, ...managementSessionStatements(input.proof, input.actorEmployeeId, ['OWNER'])]);
@@ -86,15 +88,10 @@ export async function saveWorkspaceProfile(input: { name: string; timeZone: stri
     return workspace;
   } catch (error) {
     const message = error instanceof Error ? error.message : '';
+    if (message.includes('workspace_version_conflict')) throw new WorkspaceConcurrencyError();
     if (message.includes('workspace_timezone_locked')) throw new WorkspaceTimezoneLockedError();
     if (message.includes('workspace_permission_denied')) throw new WorkspacePermissionError();
     if (message.includes('workspace_unavailable')) throw new WorkspaceUnavailableError();
     throw error;
   }
-}
-
-export async function isWorkspaceTimezoneLocked(executor:SqlExecutor=neonNotificationExecutor()):Promise<boolean> {
-  await getWorkspace(executor);
-  const rows=await executor.query<{locked:boolean}>({text:`SELECT (${operationalRecords}) AS locked`,values:[]});
-  return rows[0]?.locked ?? true;
 }

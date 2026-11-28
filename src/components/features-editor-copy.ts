@@ -96,6 +96,10 @@ const en = {
   modules: null as Partial<Record<ModuleId, string>> | null,
   presets: null as Partial<Record<WordPresetId, string>> | null,
   blocker: blockerText,
+  waiting: (count: number) => `${count === 1 ? "1 open request" : `${count} open requests`}. You can still review existing requests when this feature is off.`,
+  reviewShifts: "Review shift requests",
+  reviewPosts: "Review posted open shifts",
+  reload: "Reload settings",
   signInAgain: 'Sign in again to change features.',
   wordsSaved: 'Words saved. ',
   stillWaiting: 'Requests are still waiting.',
@@ -118,6 +122,10 @@ const en = {
 const es: typeof en = {
   modules: { timeOff: 'Días libres', marketplace: 'Cambios de turno y cubiertas', updates: 'Avisos de la empresa', payStatements: 'Comprobantes de pago', breaks: 'Descansos en el Clocker' },
   presets: { standard: 'Estándar', retail: 'Tiendas', restaurant: 'Restaurante', field: 'Servicios de campo', care: 'Cuidado' },
+  waiting: (count: number) => `${count === 1 ? '1 solicitud abierta' : `${count} solicitudes abiertas`}. Puedes revisar las solicitudes existentes aunque desactives esta función.`,
+  reviewShifts: 'Revisar solicitudes de turno',
+  reviewPosts: 'Revisar turnos abiertos publicados',
+  reload: 'Volver a cargar la configuración',
   blocker: (id: ModuleId, count: number) => {
     const n = count === 1 ? '1 solicitud' : `${count} solicitudes`;
     return id === 'timeOff'

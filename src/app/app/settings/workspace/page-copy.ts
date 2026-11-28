@@ -1,5 +1,9 @@
 export const copy = {
   en: {
+    nativePayrollHelp: "NEVORA can calculate payroll only for periods spent entirely in the Puerto Rico time zone. Use external payroll for periods that cross a zone change.",
+    zoneChangeHelp: "Shifts keep their scheduled local hours in the new time zone. Recorded punches keep their original instants.",
+    moreZones: "Other time zones",
+    calendarUnavailable: "Week start could not load. Reload to try again.",
     // src/app/app/settings/workspace/page.tsx:15
     companyProfile: "Company profile",
     // src/app/app/settings/workspace/page.tsx:32
@@ -26,6 +30,10 @@ export const copy = {
     monday: "Monday",
   },
   es: {
+    nativePayrollHelp: "NEVORA solo puede calcular la nómina de períodos completos en la zona horaria de Puerto Rico. Usa la nómina externa para períodos que abarcan un cambio de zona.",
+    zoneChangeHelp: "Los turnos mantienen su hora local en la nueva zona horaria. Los ponches registrados conservan el momento original.",
+    moreZones: "Otras zonas horarias",
+    calendarUnavailable: "No se pudo cargar el inicio de la semana. Recarga para intentarlo de nuevo.",
     // src/app/app/settings/workspace/page.tsx:15
     companyProfile: "Perfil de la empresa",
     // src/app/app/settings/workspace/page.tsx:32

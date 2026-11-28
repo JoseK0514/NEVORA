@@ -30,7 +30,7 @@ export async function readEmployeeExchange(proof:SessionMutationProof,executor:S
    async query<T>(statement:SqlStatement){const admission=[...guards,...scopeGuards()];const rows=await executor.transaction([...admission,statement,...employeeViewGuards(proof,workspace),...scopeGuards()],signal);return rows[admission.length] as T[];},
    async transaction(statements:SqlStatement[]){const admission=[...guards,...scopeGuards()];const rows=await executor.transaction([...admission,...statements,...employeeViewGuards(proof,workspace),...scopeGuards()],signal);return rows.slice(admission.length,admission.length+statements.length);},
   };
-  const presentation=await readActivePresentation(workspace.id,guarded,{strict:true}),enabled=presentation.modules.marketplace,own=proof.employee.id;
+  const presentation=await readActivePresentation(workspace.id,guarded,{strict:true}),own=proof.employee.id;
   const access=await sqlNotificationStateRepository(guarded,workspace).recipientAccess(own);
   if(!access?.active||access.employeeId!==own||access.role!==proof.employee.role)return {state:'unavailable',reason:'access_denied'};
   locationScope=[...access.allowedLocationIds];
@@ -38,14 +38,14 @@ export async function readEmployeeExchange(proof:SessionMutationProof,executor:S
   const permitted=(row:ExchangeRecord)=>!!exchangeSummary(row,own)&&allowed.has(row.sourceShift.locationId)&&(!row.targetShift||allowed.has(row.targetShift.locationId));
   const permittedCallout=(row:CalloutRecord)=>row.employeeId===own&&allowed.has(row.locationId);
   let incoming:RequestSummary[]|null=selection===null?[]:null,activity:RequestSummary[]|null=selection===null?[]:null,detail:EmployeeRequestDetail|null=null;
-  if(enabled&&selection===null){
+  if(selection===null){
    const [received,mine,reports]=await Promise.all([listIncomingSwaps(own,guarded).catch(()=>null),listEmployeeExchangeActivity(own,guarded).catch(()=>null),listEmployeeCallouts(own,guarded).catch(()=>null)]);
    incoming=received===null?null:received.filter(row=>permitted(row)&&row.targetEmployeeId===own&&row.status==='EMPLOYEE_PENDING').map(row=>exchangeSummary(row,own)!);
    activity=mine===null||reports===null?null:[
     ...mine.filter(row=>permitted(row)&&!(row.targetEmployeeId===own&&row.requestedByEmployeeId!==own&&row.status==='EMPLOYEE_PENDING')).map(row=>exchangeSummary(row,own)!),
     ...reports.filter(permittedCallout).map(row=>calloutSummary(row,own)!),
    ].sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt));
-  }else if(enabled&&selection){
+  }else if(selection){
    const [exchange,report]=await Promise.all([getExchange(selection,guarded),getCallout(selection,guarded,{employeeView:true})]);
    const ownExchange=exchange&&permitted(exchange)?exchange:null,ownReport=report&&permittedCallout(report)?report:null;
    // Jose, 2026-10-31: while the reported shift has held edits, history recorded
@@ -90,6 +90,9 @@ export async function readEmployeeExchange(proof:SessionMutationProof,executor:S
     detail={summary:{id:selection,kind:isReport?'callout':first.requested?'swap':'coverage',viewer:isReport?'reporter':participants?.requesterEmployeeId===own?'requester':'recipient',status:'RECORDED',date:first.offered?.date??first.at.slice(0,10),createdAt:first.at,counterparty:null,revision:null,releaseApplies:isReport?false:null},offered:slot(first.offered),requested:slot(first.requested),history,checks:[],notice:'This request is available as recorded history. No current response can be submitted.',reason:null};
    }
   }
+  // A participant can finish an existing request after intake closes. Keep the
+  // off state for employees who have no permitted requests to review.
+  const enabled = presentation.modules.marketplace || !!detail || !!incoming?.length || !!activity?.length;
   const exchangeCounts=await readEmployeeExchangeCounts(proof,workspace,guarded,enabled);
   const current=await readActivePresentation(workspace.id,guarded,{strict:true});
   if(current.revision!==presentation.revision)throw Error('Modules changed');

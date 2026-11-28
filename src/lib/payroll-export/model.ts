@@ -4,12 +4,12 @@
  * reported separately and is not automatically subtracted to imply paid hours.
  */
 import {parseTimecardsResponse,type TimecardItem} from '../timecards/read-model';
-import {parsePeriod,projectTimecard,type TimecardEntry,type Period} from '../timecards/project';
+import {parsePeriod,projectTimecard,type TimecardEntry,type TimecardSource,type Period} from '../timecards/project';
 import {csvDocument} from '../reports/csv';
 import type {CompleteReadManifest} from '../complete-read-pages';
 import {projectPaidPayrollExport,type PaidTimeReview,type PaidDurations,type DailyPaidTime} from './paid-time';
 import {PayrollExportReviewError} from './errors';
-export type CanonicalPayrollExport={version:1;workspaceId:string;timeZone:string;period:Period;timeBasis:'RECORDED_ELAPSED_INCLUDING_BREAKS';paidTime?:PaidTimeReview;rows:({employeeId:string;employeeName:string;revision:number;sourceHash:string;finalizationOperationId:string;recordedNanoseconds:string;breakNanoseconds:string;entries:(TimecardEntry&{recordedNanoseconds:string;breakNanoseconds:string})[]}&Partial<PaidDurations>&{days?:DailyPaidTime[]})[]};
+export type CanonicalPayrollExport={version:1;workspaceId:string;timeZone:string;period:Period;timeBasis:'RECORDED_ELAPSED_INCLUDING_BREAKS';paidTime?:PaidTimeReview;rows:({startAt?:string;endAt?:string;periodEndTimeZone?:string;periodBoundaries?:TimecardSource['periodBoundaries'];employeeId:string;employeeName:string;revision:number;sourceHash:string;finalizationOperationId:string;recordedNanoseconds:string;breakNanoseconds:string;entries:(TimecardEntry&{recordedNanoseconds:string;breakNanoseconds:string})[]}&Partial<PaidDurations>&{days?:DailyPaidTime[]})[]};
 export type MappingSource='employeeId'|'employeeName'|'providerEmployeeId'|'periodStart'|'periodEnd'|'recordedHours'|'breakHours'|'recordedNanoseconds'|'breakNanoseconds'|'revision'|'sourceHash'|'constant'|'businessDate'|'paidHours'|'unpaidBreakHours'|'paidRestHours'|'paidNanoseconds'|'unpaidBreakNanoseconds'|'paidRestNanoseconds';
 export type ExportColumn={header:string;source:MappingSource;constant?:string};
 export type ExportProfile={version:1;name:string;product:string;format:'CUSTOM_CSV'|'ADP_RUN_GENERIC_V1';dateFormat:'ISO'|'US';hourDecimals:number;precision:'REJECT_INEXACT'|'HALF_UP';verifiedRequirements:string;reviewedTimeBasis:true;columns:ExportColumn[];employeeMappings:{employeeId:string;providerEmployeeId:string}[]};
@@ -30,7 +30,11 @@ export function canonicalPayrollExport(workspaceId:string,observedAt:string,peri
  const selected=employeeIds.map(id=>{const c=parsed.cards.find(c=>c.card.employeeId===id);if(!c)throw new Error('Employee unavailable in this workspace');return c;});
  if(selected.some(c=>c.state!=='FINALIZED'||c.card.issues.length||c.history[0]?.action!=='FINALIZE'||c.history[0].sourceHash!==c.sourceHash))throw new PayrollExportReviewError('FINALIZED_TIMECARDS_REQUIRED');
  const zones=new Set(selected.map(c=>c.card.timeZone));if(zones.size!==1)throw new Error('Inconsistent export timezone');
- const model:CanonicalPayrollExport={version:1,workspaceId,timeZone:selected[0].card.timeZone,period:normalizedPeriod,timeBasis:'RECORDED_ELAPSED_INCLUDING_BREAKS',rows:selected.sort((a,b)=>a.card.employeeId.localeCompare(b.card.employeeId)).map(c=>({employeeId:c.card.employeeId,employeeName:c.card.employeeName,revision:c.revision,sourceHash:c.sourceHash,finalizationOperationId:c.history[0].operationId,recordedNanoseconds:c.card.recordedNanoseconds,breakNanoseconds:c.card.breakNanoseconds,entries:c.card.entries.map(e=>{const single=projectTimecard({...c.source,entries:[e],pendingCorrections:0,corrections:[]},observedAt);return {...e,recordedNanoseconds:single.recordedNanoseconds,breakNanoseconds:single.breakNanoseconds};})}))};
+ const model:CanonicalPayrollExport={version:1,workspaceId,timeZone:selected[0].card.timeZone,period:normalizedPeriod,timeBasis:'RECORDED_ELAPSED_INCLUDING_BREAKS',rows:selected.sort((a,b)=>a.card.employeeId.localeCompare(b.card.employeeId)).map(c=>({
+  startAt:c.card.startAt,endAt:c.card.endAt,
+  ...(c.card.periodEndTimeZone ? {periodEndTimeZone:c.card.periodEndTimeZone} : {}),
+  ...(c.card.periodBoundaries ? {periodBoundaries:c.card.periodBoundaries} : {}),
+  employeeId:c.card.employeeId,employeeName:c.card.employeeName,revision:c.revision,sourceHash:c.sourceHash,finalizationOperationId:c.history[0].operationId,recordedNanoseconds:c.card.recordedNanoseconds,breakNanoseconds:c.card.breakNanoseconds,entries:c.card.entries.map(e=>{const single=projectTimecard({...c.source,entries:[e],pendingCorrections:0,corrections:[]},observedAt);return {...e,recordedNanoseconds:single.recordedNanoseconds,breakNanoseconds:single.breakNanoseconds};})}))};
  return paidTime===undefined?model:projectPaidPayrollExport(model,paidTime);
 }
 export function parseExportProfile(v:unknown):ExportProfile{

@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { parsePeriod, projectTimecard } from './project';
+import { parsePeriod, projectTimecard, timecardDayBoundaries } from './project';
 
 const base = {
   employeeId: 'E1', employeeName: 'Avery Example', timeZone: 'America/Puerto_Rico',
@@ -40,6 +40,14 @@ describe('period timecards', () => {
     const entry = { ...base.entries[0], id: 'A1', sourceKind: 'ADJUSTMENT', adjustmentId: 'A1',
       rawStartAt: null, rawEndAt: null, recordedVersion: null, breaks: [] };
     expect(projectTimecard({ ...base, entries: [entry] }, '2026-10-03T12:00:00Z').entries[0].sourceKind).toBe('ADJUSTMENT');
+  });
+  it('verifies every captured local date, zone and exact midnight', () => {
+    const days = timecardDayBoundaries(base, base.timeZone);
+    days[2]={ date:'2026-10-03',timeZone:'America/Los_Angeles',at:'2026-10-03T07:00:00Z' };
+    expect(projectTimecard({...base,periodEndTimeZone:days[2].timeZone,periodBoundaries:days}, '2026-10-05T00:00Z').endAt).toBe(days[2].at);
+    expect(() => projectTimecard({...base,periodBoundaries:days}, '2026-10-05T00:00Z')).toThrow();
+    expect(() => timecardDayBoundaries(base,base.timeZone,days.slice(0,2))).toThrow();
+    expect(() => timecardDayBoundaries(base,base.timeZone,[days[0],{...days[1],at:'2026-10-02T05:00:00Z'},days[2]])).toThrow();
   });
   it('flags open entries and pending corrections as approval blockers', () => {
     const card = projectTimecard({ ...base, pendingCorrections: 1, entries: [{ ...base.entries[0], endAt: null, rawEndAt: null }] }, '2026-10-03T12:00:00Z');

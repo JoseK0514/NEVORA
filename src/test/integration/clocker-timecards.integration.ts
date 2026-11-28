@@ -65,6 +65,78 @@ async function seedApprovalForCurrentSource() {
     WHERE w.singleton`,[randomUUID(),period.startDate,period.endDate]);
 }
 
+it('can first approve and finalize a punch at the historical period boundary after a company zone change', async () => {
+  await f.q(`INSERT INTO time_entries(id,employee_id,location_id,device_id,clock_in_at,clock_out_at,status,version)
+    VALUES('edge','c34-a','loc-1',$1,'2026-09-21T04:00Z','2026-09-21T05:00Z','CLOCKED_OUT',1)`, [f.devices[0].device.id]);
+  const reviewed = await card();
+  expect(reviewed.card.timeZone).toBe('America/Puerto_Rico');
+  expect(reviewed.card.entries.map(entry=>entry.id)).toContain('edge');
+  await f.q("UPDATE workspaces SET time_zone='America/Los_Angeles'");
+  const after = await card();
+  expect(after.card.entries).toEqual(reviewed.card.entries);
+  expect(after.sourceHash).toBe(reviewed.sourceHash);
+  expect(after.card.recordedNanoseconds).toBe(String(9 * 3600e9));
+  expect((await act('APPROVE')).status).toBe('approved');
+  expect((await act('FINALIZE')).status).toBe('finalized');
+});
+
+it.each([
+  ['America/Puerto_Rico','America/Los_Angeles'],
+  ['America/Los_Angeles','America/Puerto_Rico'],
+])('counts a punch spanning adjacent periods exactly once after moving from %s to %s', async (from,to) => {
+  // Use the real workspace trigger for both moves. Initialize an empty calendar,
+  // then record a real punch so the second zone is effective from this instant.
+  await f.q("DELETE FROM time_entries WHERE id='D3-T'");
+  await f.q("UPDATE workspaces SET time_zone=$1",[from]);
+  await f.q(`INSERT INTO time_entries(id,employee_id,location_id,device_id,clock_in_at,clock_out_at,status)
+    VALUES('anchor','c34-a','loc-1',$1,clock_timestamp()-interval '1 week',clock_timestamp()-interval '6 days','CLOCKED_OUT')`, [f.devices[0].device.id]);
+  await f.q("UPDATE workspaces SET time_zone=$1",[to]);
+  const today=Temporal.Now.plainDateISO('UTC');
+  const start=today.subtract({days:2}), split=today.add({days:2});
+  const boundary=split.toZonedDateTime(to).toInstant();
+  await f.q(`INSERT INTO time_entries(id,employee_id,location_id,device_id,clock_in_at,clock_out_at,status)
+    VALUES('seam','c34-a','loc-1',$1,$2,$3,'CLOCKED_OUT')`,
+    [f.devices[0].device.id,boundary.subtract({hours:1}).toString(),boundary.add({hours:1}).toString()]);
+  const results = await Promise.all([
+    readTimecards(owner,{startDate:start.toString(),endDate:split.subtract({days:1}).toString()},f.db.executor),
+    readTimecards(owner,{startDate:split.toString(),endDate:split.toString()},f.db.executor),
+  ]);
+  const [first,second] = results.map(result => {
+    if(result.state!=='ready')throw Error('Timecard read failed');
+    return result.cards.find(item=>item.card.employeeId==='c34-a')!.card;
+  });
+  expect(first.timeZone).toBe(from);
+  expect(first.periodEndTimeZone).toBe(to);
+  expect(first.periodBoundaries).toHaveLength(5);
+  expect(first.endAt).toBe(boundary.toString());
+  expect(second.startAt).toBe(first.endAt);
+  expect(first.recordedNanoseconds).toBe('3600000000000');
+  expect(second.recordedNanoseconds).toBe('3600000000000');
+  const [application] = await f.q<{zone:string|null}>(`SELECT workspace_zone_for_interval(w.id,$1,$2) AS zone FROM workspaces w`,[first.startAt,first.endAt]);
+  expect(application.zone).toBeNull();
+});
+
+it('reviews a shift that ended after an eastward move on the same business date', async () => {
+  await f.q("DELETE FROM time_entries WHERE id='D3-T'");
+  await f.q("UPDATE workspaces SET time_zone='America/Los_Angeles'");
+  await f.q(`INSERT INTO schedules(id,location_id,week_start,status,created_by)
+    VALUES('shift-zone','loc-1',date_trunc('week',clock_timestamp() AT TIME ZONE 'America/Puerto_Rico')::date,'PUBLISHED','c34-owner')`);
+  await f.q("UPDATE workspaces SET time_zone='America/Puerto_Rico'");
+  // The intentionally short fixture shift starts and ends just after the real
+  // change instant. Using the opening day's LA zone would leave it in the future.
+  const [shift] = await f.q<{day:string}>(`WITH fixture_span AS MATERIALIZED (
+      SELECT clock_timestamp() AT TIME ZONE 'America/Puerto_Rico' AS local_end,
+        (effective_at+interval '1 microsecond') AT TIME ZONE 'America/Puerto_Rico' AS local_start
+        FROM workspace_time_zone_history WHERE effective_at>'-infinity' ORDER BY effective_at DESC LIMIT 1
+    ) INSERT INTO shifts(id,schedule_id,employee_id,date,start_time,end_time)
+      SELECT 'transition-day-shift','shift-zone','c34-a',local_start::date,local_start::time,local_end::time FROM fixture_span
+      RETURNING date::text AS day`);
+  const result=await readTimecards(owner,{startDate:shift.day,endDate:shift.day},f.db.executor);
+  if(result.state!=='ready')throw Error('Timecard read failed');
+  expect(result.cards.find(item=>item.card.employeeId==='c34-a')?.card.shiftOutcomes)
+    .toContainEqual(expect.objectContaining({assignmentId:'legacy:transition-day-shift',status:'UNRESOLVED'}));
+});
+
 describe('BL-20 published shifts with no effective time', () => {
   it.each([['individual','APPROVE'],['individual','FINALIZE'],['batch','APPROVE'],['batch','FINALIZE']] as const)(
   'refuses %s %s on an unresolved shift', async (path,action) => {

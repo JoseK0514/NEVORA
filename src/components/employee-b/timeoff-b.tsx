@@ -44,14 +44,14 @@ export type TimeOffPage = 'list' | 'new' | 'detail';
 const listHref = (filter: string) => filter === 'decided' ? '/app/requests?filter=decided' : '/app/requests';
 
 /** The hero: the list has Waiting and Decided on glass; the form closes with Cancel; a request goes back to Requests. */
-function TimeOffHero({page, filter, tabs, waiting}: {page: TimeOffPage; filter: string; tabs: boolean;
+function TimeOffHero({page, filter, tabs, waiting, intakeOpen = true}: {intakeOpen?: boolean; page: TimeOffPage; filter: string; tabs: boolean;
   /** Phase 4 (EM-023): how many requests wait, for the Waiting tab's count pill; null while the read isn't shown. */
   waiting?: number | null}) {
   const copy = requestsCopy(usePortalLang());
   if (page === 'new') return <BHero back={{href: listHref(filter), label: copy.cancel, close: true}} title={copy.requestTimeOff} titleId="b-timeoff-title"/>;
   // Review B1 (NV-164): Request time off is the band's white action at every width, so it stays even when the list fails.
   return <BHero back={{href: '/app/requests/hub', label: copy.requests}} title={copy.timeOff} titleId="b-timeoff-title"
-    right={page === 'list' ? <BButtonLink href="/app/requests?tab=new" kind="white"><PlusIcon size={16} weight="bold" aria-hidden="true"/>{copy.requestTimeOff}</BButtonLink> : undefined}>
+    right={page === 'list' && intakeOpen ? <BButtonLink href="/app/requests?tab=new" kind="white"><PlusIcon size={16} weight="bold" aria-hidden="true"/>{copy.requestTimeOff}</BButtonLink> : undefined}>
     {page === 'list' && tabs ? <BSeg label={copy.timeOffRequests} items={[
       {key: 'waiting', label: waiting ? <>{copy.waiting}<span className="eb-segn"><span className="b-sr">, </span>{waiting}</span></> : copy.waiting, href: '/app/requests', current: filter !== 'decided'},
       {key: 'decided', label: copy.decided, href: '/app/requests?filter=decided', current: filter === 'decided'},
@@ -85,8 +85,8 @@ function RequestCardB({request, zone}: {request: TimeOffView; zone: string}) {
   </BCard>;
 }
 
-export function TimeOffB({page, filter, state, enabled, earlier, requests, request, zone, waiting}: {
-  page: TimeOffPage; filter: string;
+export function TimeOffB({page, filter, state, intakeOpen = true, enabled, earlier, requests, request, zone, waiting}: {
+  intakeOpen?: boolean; page: TimeOffPage; filter: string;
   /** The planning read's state card while it isn't shown. */
   state: ReactNode;
   /** Time off is on for the company; null while unknown. */
@@ -119,7 +119,7 @@ export function TimeOffB({page, filter, state, enabled, earlier, requests, reque
   </>);
   return <BScreen back>
     {page === 'new' ? <FormMark/> : null}
-    <TimeOffHero page={page} filter={filter} tabs={enabled !== false} waiting={waiting}/>
+    <TimeOffHero page={page} filter={filter} intakeOpen={intakeOpen} tabs={enabled !== false} waiting={waiting}/>
     {stack ? <BStack>{stack}</BStack> : null}
   </BScreen>;
 }
@@ -133,12 +133,12 @@ export function TimeOffStateB({paused, denied, refreshing, onRetry, failed = fal
 }
 
 /** The phone's first frame on Time off, before its private read starts: the page's hero, checking. No private data. */
-export function TimeOffWaitB({selection, filter}: {selection: string; filter: string}) {
+export function TimeOffWaitB({selection, filter, intakeOpen = true}: {intakeOpen?: boolean; selection: string; filter: string}) {
   const page: TimeOffPage = selection === 'new' ? 'new' : selection === 'list' ? 'list' : 'detail';
   const copy = requestsCopy(usePortalLang());
   return <BScreen back>
     {page === 'new' ? <FormMark/> : null}
-    <TimeOffHero page={page} filter={filter} tabs/>
+    <TimeOffHero page={page} filter={filter} intakeOpen={intakeOpen} tabs/>
     <BStack><BCard><p className="b-state" role="status">{copy.loadingTimeOff}</p></BCard></BStack>
   </BScreen>;
 }

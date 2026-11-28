@@ -4,7 +4,7 @@ import { CorpCard, CorpNav, CorpPage, CorpTitle } from '@/components/corp/corp';
 import { BState } from '@/components/owner-b/b-kit';
 import { requireSessionMutationProof } from '@/lib/auth/session';
 import { listClaimableOpenShifts, readManagedOpenShifts } from '@/lib/data/open-shifts.server';
-import { moduleGate } from '@/lib/workspace-presentation/current.server';
+import { moduleEnabled } from '@/lib/workspace-presentation/current.server';
 import { readPortalLanguage } from '@/lib/activation/language.server';
 import { OpenShiftBoard } from './open-shift-board';
 import { exchangeCopy } from '../exchange-copy';
@@ -12,8 +12,7 @@ import { exchangeCopy } from '../exchange-copy';
 export const generateMetadata = routeTitle("openShifts");
 
 export default async function OpenShiftsPage() {
-  const off = await moduleGate('marketplace');
-  if (off) return off;
+  const intakeOpen = await moduleEnabled('marketplace');
   const proof = await requireSessionMutationProof();
   const management = proof.employee.role === 'OWNER' || proof.employee.role === 'MANAGER';
   const data = await (management ? readManagedOpenShifts(proof) :
@@ -27,7 +26,7 @@ export default async function OpenShiftsPage() {
   if (management) return <CorpPage className="c-page--narrow rs rs--c" labelledBy="open-shifts-title" lang={pageLang}>
     <CorpNav back={{href: '/app/schedule', label: t.backSchedule}} title={t.postedOpenShifts} titleId="open-shifts-nav" phoneOnly />
     <CorpTitle id="open-shifts-title" title={t.postedOpenShifts} wide />
-    {data ? <OpenShiftBoard actorId={proof.employee.id} management postId={randomUUID()} {...data} /> :
+    {data ? <OpenShiftBoard actorId={proof.employee.id} management intakeOpen={intakeOpen} postId={randomUUID()} {...data} /> :
       <div className="rs-state"><CorpCard ariaLabel={t.postedOpenShifts}><BState alert kind="failed" title={t.postedLoadFailed} line={t.reloadToTry} /></CorpCard></div>}
   </CorpPage>;
   // Batch nav gate (Nov 23, 2026): an Employee's or Lead's page is in the same corporate frame (band with the back link,

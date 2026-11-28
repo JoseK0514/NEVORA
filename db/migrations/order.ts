@@ -85,6 +85,9 @@ export const BASE_MIGRATIONS = [
   '0078_clocker_picker.sql',
   '0079_timecard_missing_shift_disposition.sql',
   '0080_time_off_decline_note.sql',
+  '0081_owner_feature_intake.sql',
+  '0082_frozen_period_time_zones.sql',
+  '0083_timezone_history.sql',
 ] as const;
 
 /** Applied last, in exactly this order, once the company and Owner exist:

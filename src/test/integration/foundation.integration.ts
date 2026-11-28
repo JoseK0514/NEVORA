@@ -163,7 +163,7 @@ it('closes a connected worker when backend PID lookup fails', async () => {
   } finally { spy.mockRestore(); await db.dispose(); await observer.end(); }
 });
 
-import { getWorkspace, workspaceReadGuard, WorkspaceTimezoneLockedError } from '../../lib/data/workspaces';
+import { getWorkspace, workspaceReadGuard, WorkspaceTimezoneLockedError, WorkspaceConcurrencyError } from '../../lib/data/workspaces';
 import type {SqlExecutor,SqlStatement} from '../../lib/notifications/types';
 import {installFixtureCompanyAccess} from './fixture-company-access';
 async function workspaceFixture() {
@@ -209,6 +209,31 @@ it('workspace profile enforces active Owner and permits normal availability and 
  await q("INSERT INTO schedules(id,location_id,week_start,created_by) VALUES('dated','loc-1','2030-10-07','owner')");
  expect((await saveWorkspaceProfile({name:'Northside Renamed',timeZone:'Asia/Tokyo',actorEmployeeId:'owner'},db.executor)).name).toBe('Northside Renamed');
  }finally{await db.dispose();}
+});
+it('a reviewed Owner edit changes the company zone without rewriting shift hours, publication snapshots or punch instants', async () => {
+ const db=await workspaceFixture();
+ const q=(text:string)=>db.executor.query({text,values:[]});
+ try {
+   const original=await getWorkspace(db.executor);
+   await q(`INSERT INTO schedules(id,location_id,week_start,created_by) VALUES('dated','loc-1','2030-10-07','owner');
+     INSERT INTO shifts(id,schedule_id,employee_id,date,start_time,end_time) VALUES('shift','dated','owner','2030-10-07','08:00','16:00');
+     INSERT INTO schedule_publication_revisions(id,week_start,revision_number,source_type,created_by) VALUES('rev','2030-10-07',1,'PUBLISH','owner');
+     INSERT INTO schedule_publication_revision_shifts(id,revision_id,source_shift_id,schedule_id,location_id,employee_id,date,start_time,end_time) VALUES('snapshot','rev','shift','dated','loc-1','owner','2030-10-07','08:00','16:00');
+     INSERT INTO clocker_devices(id,location_id,name) VALUES('device','loc-1','Fixture');
+     INSERT INTO time_entries(id,employee_id,location_id,device_id,clock_in_at,status) VALUES('entry','owner','loc-1','device','2030-10-07T12:00Z','CLOCKED_IN')`);
+   const hours="SELECT date::text,start_time::text,end_time::text FROM shifts WHERE id='shift'";
+   const snapshot="SELECT * FROM schedule_publication_revision_shifts WHERE id='snapshot'";
+   const punch="SELECT clock_in_at::text FROM time_entries WHERE id='entry'";
+   const before=await Promise.all([q(hours),q(snapshot),q(punch)]);
+   const input={name:'Northside Services',timeZone:'America/Puerto_Rico',expectedUpdatedAt:original.updatedAt,actorEmployeeId:'owner'};
+   await expect(saveWorkspaceProfile({...input,actorEmployeeId:'manager'},db.executor)).rejects.toThrow();
+   const saved=await saveWorkspaceProfile(input,db.executor);
+   expect(saved.timeZone).toBe('America/Puerto_Rico');
+   expect(saved.updatedAt).not.toBe(original.updatedAt);
+   expect(await Promise.all([q(hours),q(snapshot),q(punch)])).toEqual(before);
+   await expect(saveWorkspaceProfile({...input,timeZone:'America/Chicago'},db.executor)).rejects.toBeInstanceOf(WorkspaceConcurrencyError);
+   expect((await getWorkspace(db.executor)).timeZone).toBe('America/Puerto_Rico');
+ } finally {await db.dispose();}
 });
 it.each([
  ['schedule',"INSERT INTO schedules(id,location_id,week_start,created_by) VALUES('dated','loc-1','2030-10-07','owner')"],

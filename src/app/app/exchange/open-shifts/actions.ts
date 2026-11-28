@@ -13,7 +13,7 @@ export async function submitOpenShift(
 ): Promise<{result?: OpenShiftResult; postId: string; retry?: OpenShiftCommand}> {
   const session = await getSession();
   const {postId} = previous;
-  if (!session || session.id !== form.get('actorId') || !await moduleEnabled('marketplace')) {
+  if (!session || session.id !== form.get('actorId') || (form.get('kind') === 'post' && !await moduleEnabled('marketplace'))) {
     return {result: {state: 'forbidden'}, postId};
   }
   const proof = await requireSessionMutationProof();

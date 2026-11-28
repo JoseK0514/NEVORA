@@ -78,3 +78,23 @@ describe('D4 report definitions and provenance',()=>{
     expect(result.state).toBe('ready');if(result.state==='ready')expect(result.groups[0].observations[0].kind).toBe('SCHEDULE_UNMATCHED');
   });
 });
+
+it('splits an overnight shift at the recorded business midnight after a zone change', () => {
+  const calendar = Array.from({length: 9}, (_, index) => {
+    const date = '2026-09-' + String(20 + index);
+    const west = date >= '2026-09-23';
+    return {date, timeZone: west ? 'America/Los_Angeles' : 'America/Puerto_Rico',
+      at: date + (west ? 'T07:00:00Z' : 'T04:00:00Z')};
+  });
+  const report = projectReports({...data, calendar, schedules: [{...data.schedules[0], startTime: '22:00', endTime: '06:00'}]});
+  expect(report.scheduledByDay?.rows.map(row => [row.date, row.scheduledNanoseconds])).toEqual([
+    ['2026-09-22', '18000000000000'], ['2026-09-23', '21600000000000'],
+  ]);
+  expect(report.scheduleVsActual[0].scheduledNanoseconds).toBe('39600000000000');
+});
+
+it('uses the zone at each end of a shift when the company changes it during that day', () => {
+  const report = projectReports({...data, schedules: [{...data.schedules[0], startTime: '06:00', endTime: '14:00',
+    startZone: 'America/Puerto_Rico', endZone: 'America/Los_Angeles'}]});
+  expect(report.scheduleVsActual[0].scheduledNanoseconds).toBe('39600000000000');
+});

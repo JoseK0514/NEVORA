@@ -14,12 +14,13 @@ import {readPeriodClose,savePeriodPopulation,preparePeriodManifest} from '../../
 let f:Awaited<ReturnType<typeof createPunchFixture>>;
 const proof:SessionMutationProof={employee:{id:'c34-owner',role:'OWNER',firstName:'QA',lastName:'Owner',primaryLocationId:'loc-1'},sessionTokenHash:'a'.repeat(64)};
 const period={startDate:'2026-09-21',endDate:'2026-09-27'};
-beforeEach(async()=>{f=await createPunchFixture({companyAccess:true});await f.q("INSERT INTO time_entries(id,employee_id,location_id,device_id,clock_in_at,clock_out_at,status,version) VALUES('D6-T','c34-a','loc-1',$1,'2026-09-22T12:00:00Z','2026-09-22T20:00:00Z','CLOCKED_OUT',1)",[f.devices[0].device.id]);});
+beforeEach(async()=>{f=await createPunchFixture({companyAccess:true});});
 afterEach(async()=>{await f?.db.dispose();});
 async function card(selectedPeriod = period){const r=await readTimecards(proof,selectedPeriod,f.db.executor);if(r.state!=='ready')throw new Error('Unavailable card');return r.cards.find(c=>c.card.employeeId==='c34-a')!;}
 async function finalize(selectedPeriod = period){const c=await card(selectedPeriod);await mutateTimecard(proof,{operationId:randomUUID(),employeeId:'c34-a',...selectedPeriod,expectedRevision:c.revision,expectedSourceHash:c.sourceHash,action:'APPROVE'},f.db.executor);await mutateTimecard(proof,{operationId:randomUUID(),employeeId:'c34-a',...selectedPeriod,expectedRevision:c.revision+1,expectedSourceHash:c.sourceHash,action:'FINALIZE'},f.db.executor);}
 async function command(selectedPeriod = period):Promise<ExportCommand>{const c=await card(selectedPeriod);return {...selectedPeriod,operationId:randomUUID(),profileId:null,profileRevision:0,cards:[{employeeId:'c34-a',revision:c.revision,sourceHash:c.sourceHash,finalizationOperationId:c.history[0].operationId}]};}
 describe('D6 mapping and immutable export protocol',()=>{
+ beforeEach(async()=>{await f.q("INSERT INTO time_entries(id,employee_id,location_id,device_id,clock_in_at,clock_out_at,status,version) VALUES('D6-T','c34-a','loc-1',$1,'2026-09-22T12:00:00Z','2026-09-22T20:00:00Z','CLOCKED_OUT',1)",[f.devices[0].device.id]);});
  it('recovers a concurrently committed identical operation before returning a deterministic finalization refusal',async()=>{
   await finalize();const input=await command(),original=f.db.executor;let interleaved=false,saved:Awaited<ReturnType<typeof createPayrollExport>>|undefined;
   const delayed={...original,transaction:async(statements:Parameters<typeof original.transaction>[0])=>{
@@ -128,21 +129,6 @@ describe('D6 mapping and immutable export protocol',()=>{
   expect((await readOwnPayrollExportReceipt(proof, nextInput.operationId, ex))?.csv).toBe(next.csv);
   expect(await createPayrollExport(proof, firstInput, ex)).toEqual(first);
   expect(await f.q('SELECT count(*)::int AS n FROM payroll_export_receipts')).toEqual([{ n: 2 }]);
- });
- it('refuses a fresh export when PostgreSQL and the payroll projection disagree on a repeated midnight', async () => {
-  await f.q(`UPDATE workspaces SET time_zone='America/Havana' WHERE singleton;
-   UPDATE time_entries SET clock_in_at='2025-11-02T04:15:00Z',clock_out_at='2025-11-02T04:45:00Z' WHERE id='D6-T'`);
-  const repeatedMidnight = { startDate: '2025-11-02', endDate: '2025-11-02' };
-  await finalize(repeatedMidnight);
-  const finalized = await card(repeatedMidnight);
-  expect(finalized.state).toBe('FINALIZED');
-  // The SQL selection starts on the second occurrence and never sees the shift.
-  expect(finalized.card.recordedNanoseconds).toBe('0');
-  const input = await command(repeatedMidnight);
-  await expect(createPayrollExport(proof, { ...input, paidTime: { version: 1, breakTreatments: [] } }, f.db.executor))
-   .rejects.toMatchObject({ reason: 'PERIOD_BOUNDARY_MISMATCH' });
-  expect(await f.q('SELECT count(*)::int AS n FROM payroll_export_receipts')).toEqual([{ n: 0 }]);
-  expect((await card(repeatedMidnight)).history).toEqual(finalized.history);
  });
  // QA A3-03 (Nov 21, 2026): the page clears a generated file when its view expires and a second export is refused, so the
  // stored receipt is how the person gets the same file again: their own only, verified, never regenerated.
@@ -349,3 +335,22 @@ describe('D6 mapping and immutable export protocol',()=>{
  it('rejects mappings to employees outside the current workspace scope',async()=>{await expect(saveExportProfile(proof,{operationId:randomUUID(),id:randomUUID(),expectedRevision:0,profile:{...neutralProfile(),employeeMappings:[{employeeId:'unavailable-employee',providerEmployeeId:'001'}]}},f.db.executor)).rejects.toThrow('SCOPE');});
  it('rejects changed finalized source or mapping revision before receipt generation',async()=>{await finalize();const input=await command();input.cards[0].sourceHash='b'.repeat(32);await expect(createPayrollExport(proof,input,f.db.executor)).rejects.toThrow('CONFLICT');expect(await f.q('SELECT count(*)::int AS count FROM payroll_export_receipts')).toEqual([{count:0}]);});
 });
+
+ it('refuses a fresh export when PostgreSQL and the payroll projection disagree on a repeated midnight', async () => {
+  // Configure Havana before the first punch so the historical source really has a repeated midnight.
+  await f.q("UPDATE workspaces SET time_zone='America/Havana' WHERE singleton");
+  await f.q(`INSERT INTO time_entries(id,employee_id,location_id,device_id,clock_in_at,clock_out_at,status,version)
+    VALUES('D6-T','c34-a','loc-1',$1,'2025-11-02T04:15:00Z','2025-11-02T04:45:00Z','CLOCKED_OUT',1)`,[f.devices[0].device.id]);
+  const repeatedMidnight = { startDate: '2025-11-02', endDate: '2025-11-02' };
+  await finalize(repeatedMidnight);
+  const finalized = await card(repeatedMidnight);
+  expect(finalized.state).toBe('FINALIZED');
+  // The SQL selection starts on the second occurrence and never sees the shift.
+  expect(finalized.card.recordedNanoseconds).toBe('0');
+  await f.q("UPDATE workspaces SET time_zone='America/Puerto_Rico' WHERE singleton");
+  const input = await command(repeatedMidnight);
+  await expect(createPayrollExport(proof, { ...input, paidTime: { version: 1, breakTreatments: [] } }, f.db.executor))
+   .rejects.toMatchObject({ reason: 'PERIOD_BOUNDARY_MISMATCH' });
+  expect(await f.q('SELECT count(*)::int AS n FROM payroll_export_receipts')).toEqual([{ n: 0 }]);
+  expect((await card(repeatedMidnight)).history).toEqual(finalized.history);
+ });

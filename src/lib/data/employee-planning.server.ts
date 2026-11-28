@@ -30,8 +30,9 @@ export async function readEmployeePlanning(proof:SessionMutationProof,executor:S
   const {workspace,guarded}=await planningContext(proof,executor);
   let enabled=true,data:unknown;
   if(view==='timeoff'){
-   const presentation=await readActivePresentation(workspace.id,guarded,{strict:true});enabled=presentation.modules.timeOff;
-   const rows=enabled&&selection!=='new'?await listEmployeeTimeOffRequests(proof.employee.id,guarded,selection==='list'?undefined:selection):[];
+   const presentation=await readActivePresentation(workspace.id,guarded,{strict:true});
+   const rows=selection!=='new'?await listEmployeeTimeOffRequests(proof.employee.id,guarded,selection==='list'?undefined:selection):[];
+   enabled=presentation.modules.timeOff || rows.length > 0;
    const requests:PlanningRequest[]=rows.map(r=>({id:r.id,startDate:r.startDate,endDate:r.endDate,startTime:r.startTime??null,endTime:r.endTime??null,note:r.reason??null,...(r.declineNote?{declineNote:r.declineNote}:{}),status:r.status,createdAt:r.createdAt,reviewedAt:r.reviewedAt??null,reviewer:r.reviewerName??null,...(r.ptoPolicyId?{ptoPolicyId:r.ptoPolicyId,ptoMinutes:r.ptoMinutes}:{}),...(r.cancelledAt?{cancelledAt:r.cancelledAt}:{}),...(r.enteredBy?{enteredBy:r.enteredBy}:{})}));
    if((await readActivePresentation(workspace.id,guarded,{strict:true})).revision!==presentation.revision)throw Error('Modules changed');data={requests};
   }else{

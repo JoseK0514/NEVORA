@@ -328,6 +328,7 @@ export async function executeOpenShift(proof: SessionMutationProof, input: unkno
       if (wasDenied(error)) return { state: 'forbidden' };
       const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
       const message = error instanceof Error ? error.message : '';
+      if (message.includes('feature_intake_closed:marketplace')) return { state: 'forbidden' };
       if (code === '22P02' && message.includes('open_shift_expired')) return { state: 'expired', id };
       const stale = code === '22P02' &&
         /generation_source_conflict|schedule_week_version_conflict|open_shift_state_conflict|workspace_version_conflict/.test(message);

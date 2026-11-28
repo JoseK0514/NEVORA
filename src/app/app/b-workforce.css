@@ -45,7 +45,7 @@
 
 /* The planning week on the schedule (#schedule-planning-week): the seven days grouped by their schedule week. */
 :is(#c-root, html) .app-shell[data-nv-b] .pw-card { display: block; }
-:is(#c-root, html) .app-shell[data-nv-b] #schedule-planning-week .pw-range { font-size: var(--b-fs-meta); line-height: var(--b-lh-meta); font-weight: 600; color: var(--b-ink2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+:is(#c-root, html) .app-shell[data-nv-b] .c-sched .pw-range { font-size: var(--b-fs-meta); line-height: var(--b-lh-meta); font-weight: 600; color: var(--b-ink2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 :is(#c-root, html) .app-shell[data-nv-b] .pw-card .pw-note { margin: 0; padding: var(--b-space-4) var(--b-inset) var(--b-space-8); max-width: 72ch; font-size: var(--b-fs-body-sm); line-height: var(--b-lh-body-sm); color: var(--b-ink2); }
 :is(#c-root, html) .app-shell[data-nv-b] .pw-card .pw-note--foot { padding-top: var(--b-space-8); padding-bottom: var(--b-space-16); color: var(--b-grey); font-size: var(--b-fs-meta); line-height: var(--b-lh-meta); }
 :is(#c-root, html) .app-shell[data-nv-b] .pw-card .pw-parts { display: flex; flex-wrap: wrap; gap: var(--b-space-12); padding: 0 var(--b-inset) var(--b-space-12); }
@@ -97,5 +97,23 @@
     html body .app-shell[data-nv-b] .q-timeoff li.pto-approved { display: grid !important; grid-template-columns: minmax(0, 1fr) auto !important; align-items: center !important; }
     html body .app-shell[data-nv-b] .q-timeoff li.pto-approved > .pto-cancel:not(.pto-cancel--open) { padding: 0 var(--b-inset-wide) 0 var(--b-space-8) !important; }
     html body .app-shell[data-nv-b] .q-timeoff li.pto-approved > .pto-cancel--open { grid-column: 1 / -1 !important; }
+  }
+}
+
+@media (max-width: 767px) {
+  .app-shell[data-nv-b] :is(#phone-planning-week, #schedule-planning-week) > .c-card__head {
+    flex-wrap: wrap;
+    align-content: center;
+    justify-content: flex-start;
+    height: auto;
+    row-gap: var(--b-space-4);
+  }
+  .app-shell[data-nv-b] :is(#phone-planning-week, #schedule-planning-week) > .c-card__head > * {
+    flex: 0 0 100%;
+    min-width: 0;
+    margin-inline: 0;
+  }
+  .app-shell[data-nv-b] :is(#phone-planning-week, #schedule-planning-week) .pw-range {
+    white-space: normal;
   }
 }
