@@ -7,12 +7,12 @@ const company={state:'ready' as const,employeeId:'M1',role:'MANAGER' as const,so
 const labels = (role: Parameters<typeof navigationForRole>[0], context = {}) => sidebarNavigation(role, navigationForRole(role, payroll, {operational:company,...context})).map(item => item.label);
 
 describe("desktop sidebar (D3)", () => {
-  it("gives the Owner nine destinations; the rest stay one step away", () => {
-    // D-4: Requests folds into Inbox, and the people page reads "Team" as on the phone tab.
+  it("gives the Owner a permanent Requests destination; the rest stay one step away", () => {
+    // Owner Requests has a permanent entry; Team keeps its phone label.
     // Clean Manager (v3): Scheduling rules stays for Owners too (shown under Plan), instead of hiding under Settings.
     // Release 1 (corporate board C-Owner): Inbox reads "Things to do" and Timecards reads "Time".
     // Release 1 ("don't overwhelm"): Scheduling rules opens from Schedule's menu, More and Settings, so Schedule holds it.
-    expect(labels("OWNER")).toEqual(["Home", "Things to do", "Schedule", "Updates", "Team", "Time", "Insights", "Payroll", "Settings"]);
+    expect(labels("OWNER")).toEqual(["Home", "Things to do", "Schedule", "Requests", "Updates", "Team", "Time", "Insights", "Payroll", "Settings"]);
     // The full list still drives phones, More menus and the finder.
     expect(navigationForRole("OWNER", payroll).map(item => item.href)).toEqual(expect.arrayContaining(["/app/availability", "/app/exchange", "/app/payroll-export", "/app/schedule/templates", "/app/schedule/settings", "/app/my-pay"]));
   });
@@ -21,19 +21,19 @@ describe("desktop sidebar (D3)", () => {
     // Release 1: Scheduling rules is held by Schedule for an Owner (Schedule's menu and Settings open it).
     expect(labels("OWNER")).not.toContain("Scheduling rules");
     expect(labels("MANAGER")).toContain("Schedule");
-    // Time off turned off: Inbox still holds Availability and Shift requests.
+    // Turning off time-off intake keeps the Requests overview and Schedule holder.
     const items = labels("OWNER", { modules: { ...ALL_MODULES_ON, timeOff: false } });
     expect(items).not.toEqual(expect.arrayContaining(["Availability"]));
     expect(items).not.toContain("Shift requests");
-    expect(items).not.toContain("Requests");
+    expect(items).toContain("Requests");
   });
 
   it("lights the holder for a page whose entry left the sidebar", () => {
     const items = sidebarNavigation("OWNER", navigationForRole("OWNER", payroll));
-    expect(sidebarActiveHref("OWNER", "/app/requests", items, payroll)).toBe("/app/inbox");
-    expect(sidebarActiveHref("OWNER", "/app/requests?tab=pending&requestId=x", items, payroll)).toBe("/app/inbox");
-    expect(sidebarActiveHref("OWNER", "/app/exchange", items, payroll)).toBe("/app/inbox");
-    expect(sidebarActiveHref("OWNER", "/app/availability", items, payroll)).toBe("/app/inbox");
+    expect(sidebarActiveHref("OWNER", "/app/requests", items, payroll)).toBe("/app/requests/hub");
+    expect(sidebarActiveHref("OWNER", "/app/requests?tab=pending&requestId=x", items, payroll)).toBe("/app/requests/hub");
+    expect(sidebarActiveHref("OWNER", "/app/exchange", items, payroll)).toBe("/app/requests/hub");
+    expect(sidebarActiveHref("OWNER", "/app/availability", items, payroll)).toBe("/app/schedule");
     expect(sidebarActiveHref("MANAGER", "/app/requests", sidebarNavigation("MANAGER", navigationForRole("MANAGER", payroll,company)), payroll,{operational:company})).toBe("/app/inbox");
     // Release 1: Time exports and Payroll settings light Payroll (their phone tab); without payroll review, Time.
     expect(sidebarActiveHref("OWNER", "/app/payroll-export", items, payroll)).toBe("/app/payroll");
@@ -64,10 +64,10 @@ describe("desktop sidebar (D3)", () => {
     expect(sidebarNavigation("MANAGER", navigationForRole("MANAGER", undefined, { operational: company })).map(item => item.href)).not.toContain("/app/my-pay");
     const scoped = { ...company, scope: { mode: "LOCATIONS" as const, locationIds: ["L1"] } };
     expect(sidebarNavigation("MANAGER", navigationForRole("MANAGER", own, { operational: scoped as never })).map(item => item.href)).toEqual(["/app", "/app/inbox", "/app/schedule", "/app/employees", "/app/my-pay", "/app/timecards/corrections"]);
-    // The Owner's sidebar is unchanged: the same order and the "More" heading, with both pages one step away.
+    // Owner Requests joins the main group; rules and personal pay remain one step away.
     const owner = managementNavigationGroups(sidebarNavigation("OWNER", navigationForRole("OWNER", payroll)));
     expect(owner.map(group => group.label)).toEqual(["", "More"]);
-    expect(owner[0].items.map(item => item.label)).toEqual(["Home", "Schedule", "Time", "Payroll", "Team", "Things to do"]);
+    expect(owner[0].items.map(item => item.label)).toEqual(["Home", "Schedule", "Requests", "Time", "Payroll", "Team", "Things to do"]);
     expect(owner.flatMap(group => group.items.map(item => item.href))).not.toEqual(expect.arrayContaining(["/app/schedule/settings"]));
   });
 

@@ -5,7 +5,7 @@ import { mutateSchedulingRestrictions, readSchedulingRestrictions } from '../../
 import { businessDate } from '../../lib/business-time';
 import { mutateEmployeePlanning } from '../../lib/data/employee-planning-write.server';
 import { readEmployeePlanning } from '../../lib/data/employee-planning.server';
-import { createTimeOffRequest, listWorkforceLeave, reviewTimeOffRequest } from '../../lib/data/requests';
+import { createTimeOffRequest, listEmployeeTimeOffRequests, listWorkforceLeave, reviewTimeOffRequest } from '../../lib/data/requests';
 import type { SqlExecutor } from '../../lib/notifications/types';
 import type { SessionMutationProof } from '../../lib/shift-changes/types';
 import { applyWorkforceCommand, readPtoAccount, readWorkforceSettings } from '../../lib/workforce/settings.server';
@@ -137,13 +137,32 @@ it('shows saved policy revisions and restores the pinned deduction after an edit
   const command = { ...request(), proof: employee, ptoPolicyId: first.receipt.policyId };
   await createTimeOffRequest(command, f.db.executor);
   const second = await applyWorkforceCommand(f.owner, {
-    ...policy, operationId: randomUUID(), fullDayMinutes: 300, expectedRevision: 1, enabled: false,
+    ...policy, operationId: randomUUID(), label: 'Renamed fictional vacation', fullDayMinutes: 300, expectedRevision: 1, enabled: false,
   }, f.db.executor);
   expect(second).toMatchObject({ state: 'saved', receipt: { revision: 2 } });
   expect((await readWorkforceSettings(f.owner, f.db.executor)).policies).toMatchObject([{ revision: 2, enabled: false }]);
   expect((await readWorkforceSettings(employee, f.db.executor)).policies).toEqual([]);
+  // Every changed read model must keep the request's selected revision and captured charge after today's policy changes.
+  const captured = { id: command.requestId, ptoPolicyId: first.receipt.policyId, ptoMinutes: 480,
+    ptoPolicyLabel: 'Fictional vacation', ptoFullDayMinutes: 480 };
+  expect(await listWorkforceLeave(f.owner, 'PENDING', f.db.executor)).toMatchObject({
+    state: 'ready', data: [{ ...captured, status: 'PENDING' }],
+  });
+  expect(await listEmployeeTimeOffRequests('target', f.db.executor, command.requestId))
+    .toMatchObject([{ ...captured, status: 'PENDING' }]);
+  expect(await readEmployeePlanning(employee, f.db.executor, 'timeoff', command.requestId)).toMatchObject({
+    state: 'ready', data: { requests: [{ ...captured, status: 'PENDING' }] },
+  });
   expect(await decide(f.owner, command.requestId, 'APPROVED')).toBe(true);
   expect(await decide(f.owner, command.requestId, 'APPROVED')).toBe(false);
+  expect(await listWorkforceLeave(f.owner, 'APPROVED', f.db.executor)).toMatchObject({
+    state: 'ready', data: [{ ...captured, status: 'APPROVED' }],
+  });
+  expect(await readEmployeePlanning(employee, f.db.executor, 'timeoff', command.requestId)).toMatchObject({
+    state: 'ready', data: { requests: [{ ...captured, status: 'APPROVED' }] },
+  });
+  expect((await readPtoAccount(employee, undefined, f.db.executor))?.balances)
+    .toMatchObject([{ code: 'VACATION', balanceMinutes: 120 }]);
   const lost: SqlExecutor = {
     ...f.db.executor,
     async transaction(statements) {
@@ -154,6 +173,15 @@ it('shows saved policy revisions and restores the pinned deduction after an edit
   };
   await expect(decide(f.owner, command.requestId, 'CANCELLED', lost)).rejects.toThrow('Lost cancellation response');
   expect(await decide(f.owner, command.requestId, 'CANCELLED')).toBe(true);
+  expect(await listWorkforceLeave(f.owner, 'CANCELLED', f.db.executor)).toMatchObject({
+    state: 'ready', data: [{ ...captured, status: 'CANCELLED' }],
+  });
+  expect(await readEmployeePlanning(employee, f.db.executor, 'timeoff', command.requestId)).toMatchObject({
+    state: 'ready', data: { requests: [{ ...captured, status: 'CANCELLED' }] },
+  });
+  expect(await f.q('SELECT kind,minutes,policy_id FROM pto_ledger WHERE request_id=$1 ORDER BY recorded_at', [command.requestId]))
+    .toEqual([{ kind: 'USAGE', minutes: -480, policy_id: first.receipt.policyId },
+      { kind: 'REVERSAL', minutes: 480, policy_id: first.receipt.policyId }]);
   const account = await readPtoAccount(employee, undefined, f.db.executor);
   expect(account?.balances).toMatchObject([{ code: 'VACATION', balanceMinutes: 600 }]);
   expect(account?.entries).toMatchObject([

@@ -231,7 +231,7 @@ export async function ManagerShiftRequests({ tab, error, requestId, timeZone, la
   // and the three views) and one white card of requests; each row is the kit's row with the same disclosure, decision
   // parts, forms and reads as before.
   return <ScopedReadFrame observation={source}><CorpPage className="c-shreq c-page--narrow" labelledBy="shreq-title" lang={lang === "es" ? lang : undefined}>
-    <CorpNav back={{ href: "/app/inbox", label: c.back }} title={c.title} titleId="shreq-title" phoneOnly />
+    <CorpNav back={proof.employee.role === "OWNER" ? { href: "/app/requests/hub", label: lang === "es" ? "Solicitudes" : "Requests" } : { href: "/app/inbox", label: c.back }} title={c.title} titleId="shreq-title" phoneOnly />
     <CorpTitle title={c.title} wide />
     {/* R12: the kit's segmented control; counts read "Waiting 2" (countLabel). */}
     <CorpSegments label={c.sections} items={tabs.map(item => ({ href: `/app/exchange?tab=${item.id}`, current: selected.id === item.id,

@@ -1,7 +1,8 @@
 import { beforeEach, expect, it, rs } from '@rstest/core';
 import { renderToStaticMarkup } from "react-dom/server";
 
-const mocks = rs.hoisted(() => ({ role: rs.fn(), list: rs.fn(), notFound: rs.fn(() => { throw new Error("not-found"); }) }));
+const mocks = rs.hoisted(() => ({ role: rs.fn(), list: rs.fn(), employees: rs.fn(), notFound: rs.fn(() => { throw new Error("not-found"); }) }));
+rs.mock("@/lib/data/employees", () => ({listEmployees: mocks.employees}));
 rs.mock("@/lib/auth/permissions", () => ({ requireRoles: mocks.role }));
 rs.mock("@/lib/data/locations", () => ({ listLocations: mocks.list }));
 rs.mock("../../actions", () => ({ updateLocationAction: rs.fn() }));
@@ -10,8 +11,20 @@ rs.mock("next/navigation", () => ({ notFound: mocks.notFound }));
 import EditLocationPage from "./page";
 
 const location = { id: "east", workspaceId: "w", name: "East office", shortName: "East", clockerKey: "east-office", active: true };
-beforeEach(() => { rs.clearAllMocks(); mocks.role.mockResolvedValue({ id: "owner", role: "OWNER" }); mocks.list.mockResolvedValue([location]); });
+beforeEach(() => { rs.clearAllMocks(); mocks.employees.mockResolvedValue([]); mocks.role.mockResolvedValue({ id: "owner", role: "OWNER" }); mocks.list.mockResolvedValue([location]); });
 const render = async (id = "east") => renderToStaticMarkup(await EditLocationPage({ params: Promise.resolve({ locationId: id }) }));
+
+it("opens the people counted for this location, including people whose primary location is elsewhere", async () => {
+  mocks.employees.mockResolvedValueOnce([
+    {id:"E1",firstName:"Ana",lastName:"Rivera",active:true,primaryLocationId:"west",eligibleLocationIds:["west","east"]},
+    {id:"E2",firstName:"Luis",lastName:"Díaz",active:true,primaryLocationId:"west",eligibleLocationIds:["west"]},
+    {id:"E3",firstName:"Mia",lastName:"Cruz",active:false,primaryLocationId:"east",eligibleLocationIds:["east"]},
+  ]);
+  const html=await render();
+  expect(html).toMatch(/<summary[^>]*>.*?Who can work here.*?>1<.*?<\/summary>/);
+  expect(html).toContain('href="/app/employees/E1"');
+  expect(html).not.toMatch(/href="\/app\/employees\/(E2|E3)"/);
+});
 
 it("preserves editable fields and the stable Clocker link without accepting a replacement key", async () => {
   const html = await render();

@@ -3,12 +3,13 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, expect, it, rs } from '@rstest/core';
 
 const m = rs.hoisted(() => ({
-  actorRole: "MANAGER",
+  actorRole: "MANAGER", active: true, offboarding: rs.fn(),
   employeeRole: "EMPLOYEE",
   profileUnavailable:false, invitation:rs.fn(), hours:rs.fn(), scoped:rs.fn(), profileOptions:[] as unknown[],
   clockerAccess:rs.fn(), redirected:[] as string[],
   lang: 'en' as 'en' | 'es',
 }));
+rs.mock('@/lib/company-access/offboarding.server', () => ({ readOffboardingWork: m.offboarding }));
 rs.mock('@/lib/i18n/page-lang.server', () => ({ readPageLang: async () => m.lang }));
 
 rs.mock("next/link", () => ({
@@ -45,7 +46,7 @@ rs.mock("@/lib/data/employees", () => {
     primaryLocationId: "loc",
     eligibleLocationIds: ["loc"],
     positionIds: [],
-    active: true,
+    active: m.active,
     updatedAt: "2026-10-05 12:00:00+00",
   });
   return {
@@ -79,6 +80,7 @@ import EmployeeProfilePage from "./page";
 
 beforeEach(() => {
   m.profileUnavailable=false;m.invitation.mockReset().mockResolvedValue({state:'ready',employeeId:'worker',employeeVersion:'2026-10-05 12:00:00+00',eligibility:'INVITABLE',registeredEmailMasked:'s***@example.invalid',invitationRevision:0,invitation:null,delivery:'UNAVAILABLE',deliveryAvailable:true,allowedCommands:['ISSUE'],retryAfterMs:null});
+  m.active = true; m.offboarding.mockReset().mockResolvedValue({ state: "ready", data: { items: [], timeZone: "America/Puerto_Rico" } });
   m.actorRole = "MANAGER";
   m.employeeRole = "EMPLOYEE";
   m.redirected = [];
@@ -309,4 +311,36 @@ it('opens the Clock in at sheet for an Owner and sends anyone else back to the p
  expect(html).toContain('href="/app/employees/worker#clock-in-at"');
  m.clockerAccess.mockRejectedValue(new Error('unavailable'));
  await expect(sheet()).rejects.toThrow('redirect /app/employees/worker');
+});
+
+
+it.each(['en', 'es'] as const)('reopening an inactive person shows their current offboarding work in %s', async lang => {
+  m.actorRole = 'OWNER'; m.active = false; m.lang = lang;
+  m.offboarding.mockResolvedValue({ state: 'ready', data: { timeZone: 'America/Puerto_Rico', items: [
+    { kind: 'shift', id: 'future-other-location', date: '2030-10-10', location: 'Fictional Other' },
+    { kind: 'entry', id: 'old-open-entry', date: '2030-09-04', location: 'Fictional Main' },
+    { kind: 'correction', id: 'pending-correction', date: '2030-09-04', location: null },
+  ] } });
+  const html = renderToStaticMarkup(await EmployeeProfilePage({ params: Promise.resolve({ employeeId: 'worker' }) }));
+  expect(html).toContain('id="person-offboarding"');
+  expect(html).toContain('href="/app/schedule/edit?shiftId=future-other-location"');
+  expect(html).toContain('href="/app/timecards?start=2030-09-02&amp;end=2030-09-08#timecard-worker"');
+  expect(html).toContain('href="/app/timecards/corrections#correction-pending-correction"');
+  expect(html).toContain('Fictional Other');
+  expect(html).toContain(lang === 'es' ? 'Seguimiento de la salida' : 'Offboarding follow-up');
+  expect(m.offboarding).toHaveBeenCalledWith(expect.objectContaining({ employee: expect.objectContaining({ role: 'OWNER' }) }), 'worker');
+});
+it('shows verified empty and unavailable offboarding reads distinctly, only on inactive Owner overviews', async () => {
+  const page = () => EmployeeProfilePage({ params: Promise.resolve({ employeeId: 'worker' }) }).then(renderToStaticMarkup);
+  m.actorRole = 'OWNER'; m.active = false;
+  expect(await page()).toContain('No future assignments');
+  m.offboarding.mockResolvedValue({ state: 'unavailable' });
+  const failed = await page();
+  expect(failed).toContain('Couldn’t check remaining work');
+  expect(failed).not.toContain('No future assignments');
+  m.offboarding.mockClear(); m.active = true;
+  expect(await page()).not.toContain('person-offboarding');
+  m.active = false; m.actorRole = 'MANAGER';
+  expect(await page()).not.toContain('person-offboarding');
+  expect(m.offboarding).not.toHaveBeenCalled();
 });

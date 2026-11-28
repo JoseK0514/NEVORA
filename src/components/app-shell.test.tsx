@@ -108,11 +108,11 @@ it.each(["LEAD"] as const)("gives %s the Employee tabs, with More on the avatar"
 // Corporate (Release 1, approved Oct 26): five tabs and no More tab; More opens from the header avatar. Without payroll
 // review, Inbox takes Payroll's place.
 // Phase 3 (MG-006): a Manager's To do tab is second, as in the Manager's sidebar; the Owner's order is unchanged.
-it.each(["MANAGER", "OWNER"] as const)("gives %s Home, Schedule, Time, Inbox and Team tabs without payroll review", (role) => {
+it.each(["MANAGER", "OWNER"] as const)("renders %s authorized primary tabs without payroll review", (role) => {
   const { html, mobile } = render(role);
   expect([...mobile.matchAll(/href="([^"]+)"/g)].map((match) => match[1])).toEqual(role === "MANAGER"
     ? ["/app", "/app/inbox", "/app/schedule", "/app/timecards", "/app/employees"]
-    : ["/app", "/app/schedule", "/app/timecards", "/app/inbox", "/app/employees"]);
+    : ["/app", "/app/schedule", "/app/requests/hub", "/app/timecards", "/app/employees"]);
   expect(mobile).toContain('<span>Time</span>');
   expect(mobile).not.toContain('<span>More</span>');
   expect(mobile).not.toContain('manager-more-navigation');
@@ -177,7 +177,7 @@ it("preserves configured Fuel customer identity in the sidebar", () => {
 it('groups authorized owner destinations like the phone and provides an accessible sidebar control', () => {
  const {html}=render('OWNER','/app/schedule');
  const sidebar=html.split('aria-label="Primary navigation"')[1].split('</nav>')[0];
- expect([...sidebar.matchAll(/class="nav-label">([^<]+)</g)].map(match=>match[1]).slice(0,4)).toEqual(['Home','Schedule','Time','Team']);
+ expect([...sidebar.matchAll(/class="nav-label">([^<]+)</g)].map(match=>match[1]).slice(0,5)).toEqual(['Home','Schedule','Requests','Time','Team']);
  expect(sidebar).toContain('<span class="nav-label">Things to do</span>');
  // Release 1 ("don't overwhelm"): no Team tools group; each tool opens from Home, Team or Schedule.
  expect(sidebar).toContain('<h2 class="sidebar-group-label">More</h2>');
@@ -187,12 +187,13 @@ it('groups authorized owner destinations like the phone and provides an accessib
  expect(html).toContain('aria-expanded="true"');
 });
 
-it.each(['MANAGER','OWNER'] as const)('gives %s Home, Schedule, Time, Payroll and Team tabs with payroll review', role=>{
+it.each(['MANAGER','OWNER'] as const)('renders %s authorized primary tabs with payroll review', role=>{
  navigationMock.pathname='/app/payroll-export';
  const html=renderToStaticMarkup(<AppShell workspaceName="QA" operationalAuthority={company} payrollCapabilities={{enabled:true,canConfigure:true,canReview:true,canApprove:true,internalCalculatorAvailable:false,bankCompatibility:'UNVERIFIED'}} user={{id:'actor',firstName:'Sam',lastName:'Cruz',role}}>Content</AppShell>);
  const mobile=html.split('aria-label="Mobile navigation"')[1].split('</nav>')[0];
- expect([...mobile.matchAll(/href="([^"]+)"/g)].map(match=>match[1])).toEqual(['/app','/app/schedule','/app/timecards','/app/payroll','/app/employees']);
- expect(mobile).toContain('href="/app/payroll" class="mobile-nav-link active" aria-current="page"');
+ expect([...mobile.matchAll(/href="([^"]+)"/g)].map(match=>match[1])).toEqual(role === 'OWNER' ? ['/app','/app/schedule','/app/requests/hub','/app/timecards','/app/employees'] : ['/app','/app/schedule','/app/timecards','/app/payroll','/app/employees']);
+ if (role === 'MANAGER') expect(mobile).toContain('href="/app/payroll" class="mobile-nav-link active" aria-current="page"');
+ else expect(mobile).not.toContain('aria-current="page"');
 });
 
 it.each(['MANAGER','OWNER'] as const)('opens %s More from the header avatar and keeps Profile out of the sidebar', role=>{
@@ -259,7 +260,7 @@ it.each(['MANAGER','OWNER'] as const)('gives %s one More link (the header avatar
  expect(header).not.toContain('role-chip');
 });
 
-it.each([['MANAGER','/app/exchange','/app/schedule'],['OWNER','/app/availability','/app/schedule'],['OWNER','/app/exchange/open-shifts','/app/schedule'],['MANAGER','/app/inbox','/app/inbox'],['OWNER','/app/requests','/app/inbox'],['MANAGER','/app/employees/AUDIT-E','/app/employees'],['EMPLOYEE','/app/exchange','/app/schedule'],['EMPLOYEE','/app/requests','/app/requests/hub'],['LEAD','/app/availability','/app/schedule']] as const)('lights the %s tab that owns %s',(role,pathname,tab)=>{
+it.each([['MANAGER','/app/exchange','/app/schedule'],['OWNER','/app/availability','/app/schedule'],['OWNER','/app/exchange/open-shifts','/app/schedule'],['MANAGER','/app/inbox','/app/inbox'],['OWNER','/app/requests','/app/requests/hub'],['MANAGER','/app/employees/AUDIT-E','/app/employees'],['EMPLOYEE','/app/exchange','/app/schedule'],['EMPLOYEE','/app/requests','/app/requests/hub'],['LEAD','/app/availability','/app/schedule']] as const)('lights the %s tab that owns %s',(role,pathname,tab)=>{
  const {mobile}=render(role,pathname);
  expect(mobile).toContain(`href="${tab}" class="mobile-nav-link active" aria-current="page"`);
 });
@@ -491,4 +492,13 @@ it.each(['OWNER','MANAGER','EMPLOYEE'] as const)('gives the %s sidebar its scrol
  expect(sidebar).not.toContain('data-more-');
  expect(sidebar.indexOf('sidebar-more--top')).toBeLessThan(sidebar.indexOf('class="nav-link'));
  expect(sidebar.lastIndexOf('class="nav-link')).toBeLessThan(sidebar.indexOf('sidebar-more--bottom'));
+});
+
+// Owner review keeps the same parent and page names in both shell languages.
+it.each([['en', 'Requests', 'Time off'], ['es', 'Solicitudes', 'Días libres']] as const)('Owner request shell is coherent in %s', (lang, parent, page) => {
+ navigationMock.pathname = '/app/requests';
+ const html = renderToStaticMarkup(<PortalLangProvider lang={lang}><AppShell workspaceName="QA" user={{id:'actor',firstName:'Sam',lastName:'Cruz',role:'OWNER'}}>Content</AppShell></PortalLangProvider>);
+ const sidebar = html.split('aria-label="' + (lang === 'es' ? 'Navegación principal' : 'Primary navigation') + '"')[1]?.split('</nav>')[0];
+ expect(sidebar).toContain('href="/app/requests/hub" class="nav-link active" aria-current="true"');
+ expect(html).toContain(`<li><a href="/app/requests/hub">${parent}</a></li><li><span aria-current="page">${page}</span></li></ol>`);
 });

@@ -61,6 +61,7 @@ export default async function RequestsPage({
 
   type Request = (typeof mine)[number];
   const shape = (request: Request): TimeOffView => ({ id: request.id, status: request.status, startDate: request.startDate, endDate: request.endDate, startTime: request.startTime ?? null, endTime: request.endTime ?? null,
+    ptoPolicyId: request.ptoPolicyId, ptoMinutes: request.ptoMinutes, ptoPolicyLabel: request.ptoPolicyLabel, ptoFullDayMinutes: request.ptoFullDayMinutes,
     note: request.reason ?? null, declineNote: request.declineNote, createdAt: request.createdAt ?? null, reviewedAt: request.reviewedAt ?? null, reviewer: request.reviewerName ?? null });
   // Review B2 (NV-140): waiting soonest first; decided most recently decided first.
   const shown = mine.filter(request => view === "decided" ? request.status !== "PENDING" : request.status === "PENDING")

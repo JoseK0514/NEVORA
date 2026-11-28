@@ -1,3 +1,4 @@
+import { RequestPaidDetails, type PaidRequest } from '../time-off-admin/request-paid-details';
 import { DeclineNote } from "../leave-decline-note";
 import {CorpRow} from '../corp/corp';
 import {formatTime} from '@/lib/date-utils';
@@ -8,7 +9,7 @@ import {timeoffPartsCopy} from './copy/timeoff-parts';
 /* Time off on the corporate kit (Release 1, board E-TimeOffDetail): the pieces the phone view (planning snapshot) and the
  * desktop page (server read) both draw, so one request reads the same everywhere. Presentation only. */
 
-export type TimeOffView = {
+export type TimeOffView = PaidRequest & {
  id:string;status:string;startDate:string;endDate:string;startTime?:string|null;endTime?:string|null;
  declineNote?:string;note?:string|null;createdAt?:string|null;reviewedAt?:string|null;reviewer?:string|null;
 };
@@ -67,6 +68,7 @@ export function TimeOffRequestCard({request,zone,headingId,lang='en'}:{request:T
   <div className="c-card__body">
    <h2 className="c-big" id={headingId}>{keepWhole(timeOffDates(request,lang))}</h2>
    <span className="c-line2 tof-what">{keepWhole(timeOffLength(request,lang))}{request.note?' · '+request.note:''}</span>
+   <RequestPaidDetails request={request} lang={lang}/>
   </div>
   <Decision request={request} zone={zone} lang={lang}/>
   {request.declineNote && <div className="c-card__body"><DeclineNote note={request.declineNote} lang={lang} /></div>}

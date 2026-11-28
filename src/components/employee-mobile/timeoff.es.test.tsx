@@ -28,7 +28,7 @@ it('draws the time-off list in Spanish',()=>{
 it('draws the request form in Spanish',()=>{
  fixture.read={view:'timeoff',enabled:true,timeZone:'America/New_York',data:{requests:[]}};
  const html=withoutB(es(<EmployeeTimeOff authority="a" selection="new" filter="waiting"/>));
- for(const value of ['>Todo el día<','>Parte del día<','>Desde<','>Hasta<','Elegir fecha','Motivo (opcional)','Enviar solicitud','Tu gerente tiene que aprobar esta solicitud.'])expect(html).toContain(value);
+ for(const value of ['>Todo el día<','>Parte del día<','>Desde<','>Hasta<','Elegir fecha','Motivo (opcional)','Enviar solicitud','Días libres pagados','Sin usar un balance pagado','name="ptoPolicyId"','Tu gerente tiene que aprobar esta solicitud.'])expect(html).toContain(value);
  for(const value of ['>All day<','Choose date','Reason (optional)','Send request','Your manager needs to approve'])expect(html).not.toContain(value);
 });
 

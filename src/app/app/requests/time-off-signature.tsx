@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { RequestPolicy } from "@/components/time-off-admin/request-policy";
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { EmployeeSubmitButton } from "@/components/employee-submit-button";
@@ -17,12 +18,13 @@ import { REQUESTS_COPY } from "./requests-copy";
  * reason and Send request. Same fields, names, draft memory, failure handling and submit as before (form.nto-form, "Start date"/
  * "End date", "Start time"/"End time"). */
 
-type Draft = { owner: string; partialDay: boolean; startDate: string; endDate: string; startTime: string; endTime: string; reason: string };
+type Draft = { owner: string; partialDay: boolean; startDate: string; endDate: string; startTime: string; endTime: string; reason: string; ptoPolicyId: string };
 let unsent: Draft | null = null;
 
 
 function TimeOffForm({ requestId, draftOwner = "", notice }: { requestId: string; draftOwner?: string; notice?: ReactNode }) {
-  const t = REQUESTS_COPY[usePortalLang()];
+  const lang = usePortalLang();
+  const t = REQUESTS_COPY[lang];
   const kept = draftOwner && unsent?.owner === draftOwner ? unsent : null;
   const [partialDay, setPartialDay] = useState(kept?.partialDay ?? false);
   const [startDate, setStartDate] = useState(kept?.startDate ?? "");
@@ -30,11 +32,12 @@ function TimeOffForm({ requestId, draftOwner = "", notice }: { requestId: string
   const [startTime, setStartTime] = useState(kept?.startTime ?? "");
   const [endTime, setEndTime] = useState(kept?.endTime ?? "");
   const [reason, setReason] = useState(kept?.reason ?? "");
+  const [ptoPolicyId, setPtoPolicyId] = useState(kept?.ptoPolicyId ?? "");
   useEffect(() => {
     if (!draftOwner) return;
-    const empty = !startDate && !endDate && !startTime && !endTime && !reason.trim();
-    unsent = empty ? null : { owner: draftOwner, partialDay, startDate, endDate, startTime, endTime, reason };
-  }, [draftOwner, partialDay, startDate, endDate, startTime, endTime, reason]);
+    const empty = !startDate && !endDate && !startTime && !endTime && !reason.trim() && !ptoPolicyId;
+    unsent = empty ? null : { owner: draftOwner, partialDay, startDate, endDate, startTime, endTime, reason, ptoPolicyId };
+  }, [draftOwner, partialDay, startDate, endDate, startTime, endTime, reason, ptoPolicyId]);
   const timesInvalid = !!startTime && !!endTime && startTime >= endTime;
   const [failed, setFailed] = useState(0);
   const failures = useRef(0);
@@ -68,6 +71,7 @@ function TimeOffForm({ requestId, draftOwner = "", notice }: { requestId: string
         <PickField id="timeoff-start-date" name="startDate" type="date" label={t.from} value={startDate} onChange={setStartDate} />
         <PickField id="timeoff-end-date" name="endDate" type="date" label={t.to} value={endDate} min={startDate || undefined} onChange={setEndDate} />
       </div>}
+      <RequestPolicy value={ptoPolicyId} onChange={setPtoPolicyId} dates={{ startDate, endDate, partial: partialDay, startTime, endTime }} lang={lang} />
       <div className="c-field"><label className="c-field__label" htmlFor="timeoff-note">{t.reasonOptional}</label>
         <input id="timeoff-note" className="c-in" type="text" name="reason" maxLength={250} autoComplete="off" value={reason} onChange={event => setReason(event.target.value)} /></div>
     </fieldset>

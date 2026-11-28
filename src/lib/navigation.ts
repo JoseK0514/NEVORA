@@ -81,7 +81,10 @@ const EMPLOYEE_SIDEBAR_ORDER = ["/app", "/app/schedule", "/app/my-time", "/app/m
 // An Employee's Schedule holds Availability (its title action). A Lead's Schedule and Requests pages have no Availability
 // link, so a Lead keeps the sidebar entry.
 // Direction B for Leads (Jose, Nov 8, 2026): a Lead has the Employee's sidebar, tabs and current-page rules.
-function sidebarHolders(role: UserRole) { return role === "EMPLOYEE" || role === "LEAD" ? EMPLOYEE_SIDEBAR_HOLDERS : SIDEBAR_HOLDERS; }
+const OWNER_SIDEBAR_HOLDERS: Record<string, string> = { ...SIDEBAR_HOLDERS,
+  "/app/requests": "/app/requests/hub", "/app/exchange": "/app/requests/hub", "/app/availability": "/app/schedule",
+};
+function sidebarHolders(role: UserRole) { return role === "EMPLOYEE" || role === "LEAD" ? EMPLOYEE_SIDEBAR_HOLDERS : role === "OWNER" ? OWNER_SIDEBAR_HOLDERS : SIDEBAR_HOLDERS; }
 
 /** The holder that is present: Time exports falls back to Time when there is no Payroll entry. */
 function holderFor(role: UserRole, href: string, present: Set<string>): string | undefined {
@@ -156,7 +159,7 @@ export function teamToolsForRole(role: UserRole, context: NavContext = {}): Navi
 export function managementNavigationGroups(items: NavigationItem[], tools: NavigationItem[] = [], role?: UserRole) {
   const manager = role === "MANAGER";
   const definitions = [
-    {label:'', hrefs:manager?['/app','/app/inbox','/app/schedule','/app/timecards','/app/timecards/corrections','/app/payroll','/app/employees']:['/app','/app/schedule','/app/timecards','/app/payroll','/app/employees','/app/inbox']},
+    {label:'', hrefs:manager?['/app','/app/inbox','/app/schedule','/app/timecards','/app/timecards/corrections','/app/payroll','/app/employees']:['/app','/app/schedule','/app/requests/hub','/app/timecards','/app/payroll','/app/employees','/app/inbox']},
     {label:manager?'':'More', hrefs:['/app/ai-manager','/app/reports','/app/updates','/app/schedule/settings','/app/schedule/templates','/app/availability','/app/exchange','/app/requests','/app/payroll-export','/app/my-pay','/app/settings']},
   ];
   const groups = definitions.map(group=>({label:group.label,items:group.hrefs.flatMap(href=>items.filter(item=>item.href===href))}));
@@ -196,10 +199,19 @@ export function activeNavigationHref(role: UserRole, path: string, payroll?: Pay
   // Release 1 (board O-Activity): Schedule activity is a view of Home's data opened from Schedule.
   if (role !== "EMPLOYEE" && role !== "LEAD" && pathname === "/app" && query.get("view") === "activity" &&
       navigationForRole(role, payroll, context).some(item => item.href === "/app/schedule")) return "/app/schedule";
+  if (role === "OWNER") {
+    const navContext: NavContext = 'state' in context ? { operational: context } : context;
+    if (!pathEnabled(pathname, navContext.modules)) return undefined;
+  }
   // Final polish (Nov 20, 2026): Posted open shifts opens from Schedule and its back link says "Schedule", so an Owner's
   // or Manager's sidebar, rail and phone tab light Schedule there (they lit Things to do and Home).
   if (role !== "EMPLOYEE" && role !== "LEAD" && matches("/app/exchange/open-shifts") &&
       navigationForRole(role, payroll, context).some(item => item.href === "/app/schedule")) return "/app/schedule";
+  // Owner review has one permanent parent; availability and posted open shifts remain Schedule tools.
+  if (role === "OWNER") {
+    if (matches("/app/availability")) return "/app/schedule";
+    if (matches("/app/requests") || matches("/app/exchange")) return "/app/requests/hub";
+  }
   // IS-67: an employee's Timecards belongs to the Hours family, so the Pay or Hours tab stays current on it.
   if ((role === "EMPLOYEE" || role === "LEAD") && matches("/app/timecards")) return "/app/my-time";
   // Account deletion opens from Profile, so Profile's place (More) stays current on it.
@@ -241,6 +253,7 @@ function baseNavigation(role: UserRole, payroll?: PayrollCapabilities, operation
   // Phase 3.5: Owners and Managers have a Profile page too, reached from the account menu and More › My account.
   management.push({ href: "/app/profile", label: "Profile", icon: "employee" });
   if (role === "OWNER") {
+    management.splice(3, 0, { href: "/app/requests/hub", label: "Requests", icon: "requests" });
     return [
       ...management,
       ...(ownerAdvisorEnabled ? [RONDO] : []),
@@ -288,6 +301,14 @@ export function mobileTabsForRole(role: UserRole, payroll?: PayrollCapabilities,
     return [...tabs, { ...requests, owns: requests.owns.filter(href => !shiftPages.includes(href)) }];
   }
   const authorized = new Set(navigationForRole(role, payroll, context).map(item=>item.href));
+  // Owner: Requests is always a primary destination; Payroll stays in the sidebar and authorized More.
+  if (role === "OWNER") return [
+    { ...home, owns: ["/app", "/app/inbox"] },
+    { ...schedule, owns: [...schedule.owns, "/app/availability", "/app/exchange/open-shifts"] },
+    { ...requests, owns: ["/app/requests/hub", "/app/requests", "/app/exchange"] },
+    { href: "/app/timecards", label: "Time", icon: "clock" as const, owns: ["/app/timecards", ...(authorized.has("/app/payroll") ? [] : ["/app/payroll-export"])] },
+    { href: "/app/employees", label: "Team", icon: "employees" as const, owns: ["/app/employees", "/app/account-recovery"] },
+  ].filter(tab => authorized.has(tab.href));
   // Corporate (Release 1, approved Oct 26): Home, Schedule, Time, Payroll and Team; More opens from the header avatar.
   // Things to do (Inbox) opens from Home, so Home stays lit there. Without payroll review Inbox keeps a tab.
   // Review Nov 14 (BR-4): Notifications opens from the bell and is not one of the tabs, so it lights none.

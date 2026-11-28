@@ -3,6 +3,7 @@ import Link from "next/link";
 import { CompactActionLabel } from "../compact-action-label";
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { dateRange, durationTotal } from "@/lib/duration-format";
+import { addDays, isDateInWeek } from "@/lib/date-utils";
 import { CalendarBlankIcon } from "@phosphor-icons/react/dist/ssr/CalendarBlank";
 import { ClockUserIcon } from "@phosphor-icons/react/dist/ssr/ClockUser";
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/ssr/PencilSimple";
@@ -49,6 +50,8 @@ import { ERROR_SCREENS_COPY } from "@/components/error-screens-copy";
 
 export type HomeBWeek = {
   firstName: string;
+  weekStart?: string;
+  locationId?: string;
   /** Shifts per day this week (Mon–Sun), from the dashboard's schedule read. */
   days: { date: string; weekday: string; shiftCount: number }[];
   /** Scheduled hours this week, summed over the dashboard's per-person hours. */
@@ -661,7 +664,12 @@ function ThisWeek({ week, today, w }: { week: HomeBWeek; today?: string; w: Word
   const weekday = (day: { date: string; weekday: string }) => lang === "es" ? fmt(day.date, { weekday: "short" }, locale) : day.weekday;
   const max = Math.max(1, ...week.days.map(day => day.shiftCount));
   const shifts = week.days.reduce((total, day) => total + day.shiftCount, 0);
-  return <BCard title={c.thisWeek} id="b-home-week" link={{ href: "/app/schedule", label: c.schedule }}>
+  const title = week.weekStart && (!today || !isDateInWeek(today, week.weekStart))
+    ? dateRange(week.weekStart, addDays(week.weekStart, 6), {locale}) : c.thisWeek;
+  const params = new URLSearchParams();
+  if (week.weekStart) params.set("week", week.weekStart);
+  if (week.locationId) params.set("location", week.locationId);
+  return <BCard title={title} id="b-home-week" link={{ href: params.size ? `/app/schedule?${params}` : "/app/schedule", label: c.schedule }}>
     {/* Phase 3 (TB-005): two blocks, so a tablet can set the figures beside the bars; stacked everywhere else. */}
     <div className="b-wk">
       <div className="b-wk__a">

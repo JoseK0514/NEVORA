@@ -130,6 +130,7 @@ function progress(value: unknown): WeeklyProgress {
     assignmentsPresent: count(value.assignmentsPresent), assignmentsTotal: count(value.assignmentsTotal), publishedAssignments: count(value.publishedAssignments),
     coverage: value.coverage === null ? null : measure(value.coverage) };
   if (result.assignmentsPresent > result.assignmentsTotal || result.publishedAssignments > result.assignmentsPresent) fail();
+  if (value.weekStart !== undefined) result.weekStart = weeklyMonday(value.weekStart) ? value.weekStart : fail();
   // Optional (Codex, Nov 16, 2026): coverage counts only the locations the reviewed comparison included. Older answers
   // without it stay readable. A changed scope always comes with the "changed" state.
   if (value.coverageScope !== undefined) {

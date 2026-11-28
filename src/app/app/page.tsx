@@ -117,7 +117,7 @@ export default async function DashboardPage({
     const source=await readOperationalSchedule(proof,{weekStart:currentWeek,...(chosen?{locationId:chosen.id}:{})}).catch(()=>null);
     const shifts=source?.state==='ready'&&source.authority===authority.authority?source.data.shifts:null;
     const {modules}=await currentPresentation();
-    const homeB={firstName:session.firstName,place,
+    const homeB={firstName:session.firstName,place,weekStart:currentWeek,locationId:chosen?.id,
       days:weekDates(currentWeek).map(date=>({date,weekday:new Date(`${date}T12:00:00Z`).toLocaleDateString(t.locale,{weekday:'short',timeZone:'UTC'}).replace('.',''),shiftCount:(shifts??[]).filter(shift=>shift.date===date).length})),
       scheduledHours:(shifts??[]).reduce((total,shift)=>total+durationMinutes(shift.startTime,shift.endTime),0)/60,
       people:new Set((shifts??[]).map(shift=>shift.employeeId)).size,

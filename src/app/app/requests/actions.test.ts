@@ -94,3 +94,12 @@ it('keeps confirmed and refused cancellations on the Approved tab with distinct 
   rs.mocked(reviewTimeOffRequest).mockRejectedValueOnce(new LeaveReviewRefusal('leave_scope'));
   await expect(reviewTimeOffAction(data)).rejects.toThrow('redirect:/app/requests?tab=approved&error=leave_scope');
 });
+
+
+it("keeps a decision opened through Owner Requests on the canonical leave list with its result", async () => {
+  rs.mocked(reviewTimeOffRequest).mockResolvedValueOnce(true);
+  const form = new FormData();
+  form.set("requestId", "hub-request"); form.set("decision", "APPROVED"); form.set("returnTo", "requests");
+  await expect(reviewTimeOffAction(form)).rejects.toThrow("redirect:/app/requests?tab=pending&reviewed=1&decided=timeoff-approved");
+  expect(reviewTimeOffRequest).toHaveBeenCalledOnce();
+});

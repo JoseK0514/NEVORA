@@ -1,3 +1,5 @@
+import { readOffboardingWork } from "@/lib/company-access/offboarding.server";
+import { OffboardingReview } from "@/components/team/offboarding-review";
 import {clockerOwnerCopy} from '@/components/clocker-owner-copy';
 import {scopedObservation} from '@/lib/company-access/observation';
 import {readEmployeeClockerPin,type EmployeePinView} from '@/lib/clocker/pins.server';
@@ -139,6 +141,9 @@ export default async function EmployeeProfilePage({
   // opens this person's availability.
   const shiftsHref = primaryLocation?.active ? `/app/schedule?location=${encodeURIComponent(primaryLocation.id)}` : "/app/schedule";
 
+  const offboarding = actor.role === "OWNER" && !employee.active && !editing && !accessView
+    ? await readOffboardingWork(proof, employee.id).catch(() => null) : undefined;
+
   // Release 1, board O-Person: who they are with Call and Message, their work, then one row to Access and sign-in.
   if (!editing && !accessView) return (<ScopedReadFrame observation={scopedObservation(source)}>
     <TeamLiveProvider>
@@ -169,6 +174,7 @@ export default async function EmployeeProfilePage({
           {dial ? <a className="c-person__act" href={`sms:${dial}`} aria-label={t.message(name)}><ChatTextIcon weight="bold" className="c-ic" aria-hidden="true" /></a> : null}
         </div>
       </CorpCard>
+      {offboarding !== undefined ? <OffboardingReview employeeId={employee.id} work={offboarding?.state === "ready" ? offboarding.data : null} lang={lang} /> : null}
       {hours ? <CorpCard id="person-hours" label={t.hours}>
         <CorpRows label={t.hours}>
           <li><CorpRow title={t.scheduledToday} {...scheduled(hours.scheduledTodayMinutes)} valueTone="soft" /></li>

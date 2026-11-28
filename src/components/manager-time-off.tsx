@@ -1,3 +1,4 @@
+import { RequestPaidDetails } from '@/components/time-off-admin/request-paid-details';
 import {ScopedReadFrame} from '@/components/company-access/scoped-read-frame';
 import type { PortalLang } from "@/lib/i18n/portal-lang";
 import { managerTimeOffCopy, timeOffText } from "@/components/manager-time-off-copy";
@@ -46,11 +47,12 @@ type PendingRequest = TimeOffListItem;
 
 /** F6: one request on its own page. Back names where the manager came from;
  * the decision returns there (D-5). Dates, length and the note come first (O1). */
-type Origin = { from: "home" | "inbox"; filter: string; item?: string };
+type Origin = { from: "home" | "inbox" | "requests"; filter: string; item?: string };
 /** IS-P4-11: Back to Inbox keeps the Inbox's selected item (`?item=TIME_OFF:<id>`), as the browser's Back does. */
 const inboxItem = (item?: string) => item && /^[A-Z_]{1,40}:[A-Za-z0-9_.-]{1,120}$/.test(item) ? item : undefined;
 const backTo = ({ from, filter, item }: Origin, lang: PortalLang) => {
   const t = managerTimeOffCopy[lang];
+  if (from === "requests") return { href: "/app/requests/hub", label: lang === "es" ? "Solicitudes" : "Requests" };
   if (from === "home") return { href: "/app", label: t.home };
   const query = new URLSearchParams();
   if (filter !== "all") query.set("filter", filter);
@@ -105,7 +107,7 @@ function sentLabel(createdAt: string | undefined, timeZone: string, lang: Portal
  * returns there (D-5). */
 /* SCRUM-215 (contract: Team Time Off): an approval larger than the person's balance leaves the request waiting. A refused
  * or stale decision names both causes: the request changed, or it reaches a location outside this Manager's grant. */
-function FocusedReview({ request, origin, error, others, timeZone, lang }: { request: PendingRequest; origin: Origin; error?: string; others: DecidedRequest[] | null; timeZone: string; lang: PortalLang }) {
+function FocusedReview({ request, origin, error, others, timeZone, lang, isOwner }: { isOwner: boolean; request: PendingRequest; origin: Origin; error?: string; others: DecidedRequest[] | null; timeZone: string; lang: PortalLang }) {
   const t = managerTimeOffCopy[lang];
   const week = weekStartFor(request.startDate);
   const dates = requestDates(request, lang);
@@ -130,10 +132,12 @@ function FocusedReview({ request, origin, error, others, timeZone, lang }: { req
       <div className="c-request__body">
         <span className="c-big">{dates.title}</span>
         <span className="c-line2">{dates.length}</span>
+        <RequestPaidDetails request={request} lang={lang} />
         {request.reason ? <p className="c-request__note">{`“${request.reason}”`}</p> : <p className="c-line3">{t.noNote}</p>}
         {sent ? <span className="c-line3">{sent}</span> : null}
       </div>
       <CorpRows label={t.week}>
+        {isOwner && request.ptoPolicyId ? <li><CorpRow href={`/app/employees/${encodeURIComponent(request.employeeId)}/time-off`} title={ptoCopy(lang).accountTitle} chevron /></li> : null}
         <li><CorpRow href={`/app/schedule?week=${encodeURIComponent(week)}`} bold title={t.seeSchedule} chevron /></li>
         {offNames ? <li><CorpRow title={offLabel} value={offNames.length ? offNames.join(", ") : t.none} valueTone="soft" /></li> : null}
       </CorpRows>
@@ -179,7 +183,7 @@ function DecidedReview({ origin, decided, timeZone, lang }: { origin: Origin; de
     <QuietList label={t.thisRequest} style={{ marginTop: 16 }}>
       {decided ? <QuietRow avatar={<RequestFace name={decided.request.employeeName} initials={initialsOf(decided.request.employeeName)} />}
         title={<span className="q-decided__name">{decided.request.employeeName}<BChip tone={approved ? "green" : "grey"}>{approved ? t.approvedOne : t.declinedOne}</BChip></span>}
-        detail={<><WholeParts text={whenLabel(decided.request, lang)} />{line ? <span className="q-rt__line"><WholeParts text={line} /></span> : null}<DeclineNote note={decided.request.declineNote} lang={lang} /></>} /> : null}
+        detail={<><WholeParts text={whenLabel(decided.request, lang)} /><RequestPaidDetails request={decided.request} lang={lang} compact />{line ? <span className="q-rt__line"><WholeParts text={line} /></span> : null}<DeclineNote note={decided.request.declineNote} lang={lang} /></>} /> : null}
       <li className="q-decided__back"><BButtonLink href={backTo(origin, lang).href} kind="ghost">{timeOffText(t.backTo, { page: backTo(origin, lang).label })}</BButtonLink></li>
     </QuietList>
     {approved && decided ? <ApprovedLeaveRepairs request={decided.request} lang={lang} /> : null}
@@ -214,12 +218,12 @@ export async function ManagerTimeOff({ tab, error, reviewed, requestId, from, fi
   const observation = {authority, observedAt, validForMs};
 
   const focused = selected.status === "PENDING" && requestId ? requests.find(request => request.id === requestId) : undefined;
-  const origin: Origin = { from: from === "home" ? "home" : "inbox", filter: inboxFilter(filter ?? "requests"), item: inboxItem(item) };
+  const origin: Origin = { from: from === "home" ? "home" : from === "inbox" ? "inbox" : proof.employee.role === "OWNER" ? "requests" : "inbox", filter: inboxFilter(filter ?? "requests"), item: inboxItem(item) };
   if (focused) {
     // Who else is off then: the approved time off this page already reads for its Approved tab, under the same access.
     const approved = await listWorkforceLeave(proof, "APPROVED").catch(() => null);
     return <ScopedReadFrame observation={observation}><FocusedReview request={focused as PendingRequest} origin={origin} error={error}
-      others={approved?.state === "ready" ? approved.data : null} timeZone={zone} lang={lang} /></ScopedReadFrame>;
+      others={approved?.state === "ready" ? approved.data : null} timeZone={zone} lang={lang} isOwner={proof.employee.role === "OWNER"} /></ScopedReadFrame>;
   }
   if (selected.status === "PENDING" && requestId && !error) {
     // Audit NV-AUDIT-05: find the decision in the Approved and Declined lists, under the same access.
@@ -263,6 +267,7 @@ export async function ManagerTimeOff({ tab, error, reviewed, requestId, from, fi
         empty={limited ? { title: words.noReviewableRequests, line: words.scopedReviewDetail } : undefined} requests={requests.map(request => {
         const sent = (request as { createdAt?: string }).createdAt;
         return { id: request.id, employeeName: request.employeeName, avatar: initialsOf(request.employeeName), startDate: request.startDate, endDate: request.endDate,
+          ptoPolicyId: request.ptoPolicyId, ptoPolicyLabel: request.ptoPolicyLabel, ptoMinutes: request.ptoMinutes, ownerReviewRequired: request.ownerReviewRequired,
           when: whenLabel(request, lang), ago: sent ? requestAge(sent, source.observedAt, lang) : undefined,
           aged: sent ? Date.parse(source.observedAt) - Date.parse(sent) >= 86_400_000 : undefined, href: `/app/requests?tab=pending&requestId=${encodeURIComponent(request.id)}` };
       })} />
@@ -272,7 +277,7 @@ export async function ManagerTimeOff({ tab, error, reviewed, requestId, from, fi
           const when = whenLabel(request, lang);
           const line = decisionLine(selected.id === "approved" ? "APPROVED" : "DENIED", request, zone, lang);
           const row = <QuietRow key={request.id} bare={selected.id === "approved"} avatar={<RequestFace name={request.employeeName} initials={initialsOf(request.employeeName)} />} title={request.employeeName}
-            detail={<><WholeParts text={when} />{line ? <span className="q-rt__line"><WholeParts text={line} /></span> : null}<DeclineNote note={request.declineNote} lang={lang} /></>} />;
+            detail={<><WholeParts text={when} /><RequestPaidDetails request={request} lang={lang} compact />{line ? <span className="q-rt__line"><WholeParts text={line} /></span> : null}<DeclineNote note={request.declineNote} lang={lang} /></>} />;
           // PTO screens: an approval can be cancelled; the server gives the paid time back and decides who may do it.
           return selected.id === "approved" ? <li key={request.id} className="pto-approved">{row}<CancelApproval requestId={request.id} name={request.employeeName} when={when} lang={lang} /></li> : row;
         })}</QuietList>

@@ -1,4 +1,5 @@
 "use client";
+import { RequestPaidDetails, type PaidRequest } from './time-off-admin/request-paid-details';
 import { BSpin } from "@/components/owner-b/b-kit";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
@@ -19,7 +20,7 @@ import { usePortalLang } from "@/lib/i18n/portal-lang";
 import { TIME_COPY } from "@/components/time-copy";
 
 /** One waiting request as the server page lays it out. */
-export type WaitingTimeOff = { id: string; employeeName: string; avatar: string; startDate: string; endDate: string; when: string; ago?: string;
+export type WaitingTimeOff = PaidRequest & { id: string; employeeName: string; avatar: string; startDate: string; endDate: string; when: string; ago?: string;
   /** Sent more than a day ago. Phones show the age only then, under the dates (OW-011). */
   aged?: boolean; href: string };
 
@@ -55,7 +56,7 @@ export function TimeOffWaitingList({ requests, result, empty }: { requests: Wait
   if (!requests.length && !kept) return <div className="q-list q-emptycard"><BState kind="empty" title={empty?.title ?? t.allCaughtUp} line={empty?.line ?? t.newShowUpHere} /></div>;
   return <ul className="q-list q-requests" aria-label={t.waitingTimeOff} aria-busy={staffing.status === "loading" || undefined}>{kept ? <li className="q-result">{kept}</li> : null}{requests.map(request => {
     const conflicts = checked.has(request.id) ? conflictsFor(staffing, request.id) : null;
-    const clear = conflicts !== null && conflicts.length === 0;
+    const clear = conflicts !== null && conflicts.length === 0 && !request.ptoPolicyId;
     const note = conflicts?.length ? <span className="b-leave-note" data-tone="amber"><WarningIcon weight="bold" aria-hidden="true" />{t.onSchedule(LEAVE_STAFFING_COPY[lang].shift(conflicts[0]), conflicts.length - 1)}</span>
       // Final polish (confirmations A #13): while the one schedule read is out, the rows stay quiet ("Checking the
       // schedule…" stood under every row at once); the list says it once for screen readers. A check that did not come
@@ -64,7 +65,7 @@ export function TimeOffWaitingList({ requests, result, empty }: { requests: Wait
     return <li key={request.id} id={`request-${request.id}`} tabIndex={-1} className="q-request">
       {/* Phase 8 (a.md #12, #25): the person's own face tint, and no chevron on a row that carries its own buttons (OW-012). */}
       <QuietRow bare avatar={<RequestFace name={request.employeeName} initials={request.avatar} />} title={request.employeeName} href={request.href} chevron={false}
-        detail={<><WholeParts text={request.when} />{request.aged && request.ago ? <span className="q-rt__line b-req-age">{request.ago}</span> : null}</>}
+        detail={<><WholeParts text={request.when} /><RequestPaidDetails request={{...request,status:"PENDING"}} lang={lang} compact />{request.aged && request.ago ? <span className="q-rt__line b-req-age">{request.ago}</span> : null}</>}
         value={request.ago ? <span className="b-req-ago">{request.ago}</span> : undefined} />
       {note ? <p className="q-acts-note">{note}</p> : null}
       <TimeOffDecisionForm className="q-acts-form" checkHref={request.href}>

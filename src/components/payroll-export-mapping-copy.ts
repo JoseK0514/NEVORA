@@ -12,6 +12,7 @@ export const copy = {
     periodLastDay: "Period last day",
     // src/components/payroll-export-mapping.tsx:13
     recordedElapsedHoursIncludesBreaks: "Recorded elapsed hours (includes breaks)",
+    reviewedPaidHours: "Reviewed paid hours",
     // src/components/payroll-export-mapping.tsx:14
     breakHoursSeparate: "Break hours (separate)",
     // src/components/payroll-export-mapping.tsx:14
@@ -31,7 +32,7 @@ export const copy = {
     // src/components/payroll-export-mapping.tsx:29
     productTemplate: "Product & template",
     // src/components/payroll-export-mapping.tsx:30
-    verifyTheExactProductAndCurrentAccountTemplateBeforeSaving: "Verify the exact product and current account template before saving. ADP RUN generic v1 uses published documentation. QuickBooks Time requires your in-account sample; a preset is not available yet.",
+    verifyTheExactProductAndCurrentAccountTemplateBeforeSaving: "Verify your provider’s current template before saving a custom CSV. New ADP layouts aren’t available here. For reviewed paid hours, open Paid time export under Options to download a neutral CSV.",
     // src/components/payroll-export-mapping.tsx:32
     profileName: "Profile name",
     // src/components/payroll-export-mapping.tsx:33
@@ -96,6 +97,7 @@ export const copy = {
     periodLastDay: "Último día del período",
     // src/components/payroll-export-mapping.tsx:13
     recordedElapsedHoursIncludesBreaks: "Horas registradas desde la entrada hasta la salida (incluyen descansos)",
+    reviewedPaidHours: "Horas pagadas revisadas",
     // src/components/payroll-export-mapping.tsx:14
     breakHoursSeparate: "Horas de descanso (por separado)",
     // src/components/payroll-export-mapping.tsx:14
@@ -115,7 +117,7 @@ export const copy = {
     // src/components/payroll-export-mapping.tsx:29
     productTemplate: "Producto y plantilla",
     // src/components/payroll-export-mapping.tsx:30
-    verifyTheExactProductAndCurrentAccountTemplateBeforeSaving: "Antes de guardar, verifica el producto exacto y la plantilla actual de tu cuenta. El formato genérico v1 de ADP RUN usa la documentación publicada. Para QuickBooks Time necesitas la muestra de tu cuenta. Aún no hay un formato predefinido.",
+    verifyTheExactProductAndCurrentAccountTemplateBeforeSaving: "Verifica la plantilla actual de tu proveedor antes de guardar un CSV personalizado. Aquí no se pueden crear formatos ADP. Para revisar las horas pagadas y descargar un CSV neutral, abre Exportar tiempo pagado en Opciones.",
     // src/components/payroll-export-mapping.tsx:32
     profileName: "Nombre del perfil",
     // src/components/payroll-export-mapping.tsx:33

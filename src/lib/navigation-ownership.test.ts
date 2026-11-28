@@ -15,5 +15,5 @@ it('keeps an Employee swap on Schedule and a Lead swap on Requests',()=>{
  expect(activeNavigationHref('LEAD','/app/exchange/swap?sourceShiftId=own')).toBe('/app/schedule');
 });
 it('preserves management owners and does not capture unrelated prefixes',()=>{
- expect(activeNavigationHref('MANAGER','/app/requests',undefined,company)).toBe('/app/requests');expect(activeNavigationHref('OWNER','/app/exchange')).toBe('/app/exchange');expect(activeNavigationHref('EMPLOYEE','/app/requests-other')).toBeUndefined();
+ expect(activeNavigationHref('MANAGER','/app/requests',undefined,company)).toBe('/app/requests');expect(activeNavigationHref('OWNER','/app/exchange')).toBe('/app/requests/hub');expect(activeNavigationHref('EMPLOYEE','/app/requests-other')).toBeUndefined();
 });

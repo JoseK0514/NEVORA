@@ -386,6 +386,11 @@ describe("Direction B phone screen (Owner and Manager Home)", () => {
     expect(out).toMatch(/193\sh 30\smin of 336\sh/);
     expect(out).not.toMatch(/aren’t required|class="cov /);
   });
+  it("opens the exact schedule week and worksite being summarized", () => {
+    const out = phone({ week: {firstName:"Carmen", weekStart:"2026-11-09", locationId:"main", days:[], scheduledHours:0, people:0} });
+    expect(out).toContain(">Nov 9–15</h2>");
+    expect(out).toContain('href="/app/schedule?week=2026-11-09&amp;location=main"');
+  });
   it("draws This week from the page's own hours and shifts per day, today in teal, and nothing estimated", () => {
     const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((weekday, i) => ({ date: `2026-10-${26 + i}`, weekday, shiftCount: i + 1 }));
     const out = phone({ week: { firstName: "Carmen", days, scheduledHours: 112, people: 3 } });

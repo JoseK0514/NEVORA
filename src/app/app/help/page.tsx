@@ -63,6 +63,7 @@ async function howTo(role: UserRole, proof: SessionMutationProof, t: Words): Pro
       // Company-wide work only: a Manager limited to locations has none of these pages.
       if (!has.has("/app/timecards")) return [];
       return [
+        ...(role === "OWNER" ? [{ href: "/app/requests/hub", title: t.reviewRequests }] : []),
         ...(has.has("/app/employees") ? [{ href: "/app/employees", title: t.addTeam }] : []),
         ...(has.has("/app/schedule") ? [{ href: "/app/schedule/publish", title: t.buildPublish }] : []),
         ...(has.has("/app/settings") ? [{ href: "/app/settings/clocker", title: t.setUpClock }] : []),

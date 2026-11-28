@@ -33,6 +33,8 @@ export type TimeOffListItem = {
   cancelledAt?: string;
   ptoPolicyId?: string;
   ptoMinutes?: number;
+  ptoPolicyLabel?: string;
+  ptoFullDayMinutes?: number;
   submittedByEmployeeId?: string;
   enteredBy?: string;
   ownerReviewRequired?: boolean;
@@ -62,6 +64,7 @@ function mapRequest(row: unknown): TimeOffListItem {
     ...(item.entered_by_name ? { enteredBy: String(item.entered_by_name) } : {}),
     ...(item.owner_review_required === true ? { ownerReviewRequired: true } : {}),
     ...(item.pto_policy_id ? { ptoPolicyId: String(item.pto_policy_id), ptoMinutes: Number(item.pto_minutes) } : {}),
+    ...(item.pto_policy_label ? { ptoPolicyLabel: String(item.pto_policy_label), ptoFullDayMinutes: Number(item.pto_full_day_minutes) } : {}),
     ...(item.cancelled_at ? { cancelledAt: new Date(String(item.cancelled_at)).toISOString() } : {}),
     ...(item.reviewed_at ? { reviewedAt: item.reviewed_at instanceof Date ? item.reviewed_at.toISOString() : String(item.reviewed_at) } : {}),
     ...(item.reviewer_name ? { reviewerName: String(item.reviewer_name) } : {}),
@@ -91,6 +94,7 @@ export async function listEmployeeTimeOffRequests(employeeId: string, executor?:
        r.status,
        r.created_at,
        r.decline_note, r.reviewed_at, r.cancelled_at, r.pto_policy_id, r.pto_minutes,
+       policy.label AS pto_policy_label, policy.full_day_minutes AS pto_full_day_minutes,
        to_jsonb(r)->>'requested_by_employee_id' AS requested_by_employee_id,
        CASE WHEN submitter.id<>r.employee_id THEN concat_ws(' ',submitter.first_name,submitter.last_name) END AS entered_by_name,
        (to_jsonb(r)->>'owner_review_required')::boolean AS owner_review_required,
@@ -100,6 +104,7 @@ export async function listEmployeeTimeOffRequests(employeeId: string, executor?:
          THEN rv.first_name || ' ' || rv.last_name END AS reviewer_name
      FROM time_off_requests r
      JOIN employees e ON e.id = r.employee_id
+     LEFT JOIN pto_policy_revisions policy ON policy.id=r.pto_policy_id
      LEFT JOIN employees rv ON rv.id = r.reviewed_by
      LEFT JOIN employees submitter ON submitter.id=to_jsonb(r)->>'requested_by_employee_id'
      WHERE r.employee_id = $1${requestId ? " AND r.id = $2" : ""}
@@ -178,6 +183,7 @@ export async function listWorkforceLeave(
       ...permission,
     ];
     const visibleRequests = `FROM time_off_requests r JOIN employees e ON e.id=r.employee_id JOIN locations home ON home.id=e.primary_location_id
+          LEFT JOIN pto_policy_revisions policy ON policy.id=r.pto_policy_id AND policy.workspace_id=home.workspace_id
           LEFT JOIN employees rv ON rv.id=r.reviewed_by
           LEFT JOIN employees submitter ON submitter.id=to_jsonb(r)->>'requested_by_employee_id'
           WHERE home.workspace_id=$1 AND r.status=$2 AND r.employee_id<>$3 AND submitter.id IS DISTINCT FROM $3
@@ -187,6 +193,7 @@ export async function listWorkforceLeave(
       ...guards,
       {
         text: `SELECT r.*,concat_ws(' ',e.first_name,e.last_name) AS employee_name,
+          policy.label AS pto_policy_label, policy.full_day_minutes AS pto_full_day_minutes,
           CASE WHEN submitter.id<>r.employee_id THEN concat_ws(' ',submitter.first_name,submitter.last_name) END AS entered_by_name,
           CASE WHEN r.reviewed_by<>r.employee_id THEN concat_ws(' ',rv.first_name,rv.last_name) END AS reviewer_name
           ${visibleRequests}

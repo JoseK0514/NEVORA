@@ -18,6 +18,7 @@ const PAGE_KEYWORDS: Record<string, string> = {
   '/app/payroll-export': 'payroll export exports csv',
   // UX7: the words people type for each page.
   '/app/inbox': 'requests decisions approve decline',
+  '/app/requests/hub': 'requests decisions approve decline time off shift swaps cover corrections',
   '/app/schedule': 'roster week shifts plan',
   '/app/employees': 'people staff employees directory',
   '/app/timecards': 'hours punches time sheets timesheets approve',

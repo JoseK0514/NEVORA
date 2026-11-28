@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {describe,expect,it,rs} from '@rstest/core';
 import type {SqlExecutor,SqlStatement} from '../notifications/types';
 import type {SessionMutationProof} from '../shift-changes/types';
-import {neutralProfile} from './model';
+import {adpRunColumns, neutralProfile} from './model';
 import {stableExportJson} from './json';
 import {createPayrollExport,readExportProfiles,saveExportProfile,type ExportCommand} from './service';
 import {PayrollExportReviewError} from './errors';
@@ -162,4 +162,12 @@ it('checks a finalized card against its original zone when the company moves',as
   const guard=f.queries.find(query=>query.text.includes('AS aligned'));
   expect(JSON.parse(String(guard?.values[2]))).toMatchObject([{startZone:'America/Puerto_Rico',endZone:'America/Puerto_Rico'}]);
  }finally{workspace.timeZone=currentZone;}
+});
+
+it('rejects a new recorded-hours ADP starter without writing a mapping revision', async () => {
+ const profile = {...neutralProfile(), format:'ADP_RUN_GENERIC_V1' as const, dateFormat:'US' as const, hourDecimals:2,
+  columns:adpRunColumns('FICTIONAL','W','TEST','TEST'), employeeMappings:[{employeeId:'E',providerEmployeeId:'001'}]};
+ const f=fixture(profile);
+ await expect(saveExportProfile(proof,{operationId,id:profileId,expectedRevision:0,profile},f.executor)).rejects.toMatchObject({reason:'LEGACY_MAPPING_REVIEW_REQUIRED'});
+ expect(f.writes).toHaveLength(0);
 });

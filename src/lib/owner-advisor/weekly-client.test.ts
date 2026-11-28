@@ -72,6 +72,11 @@ describe("saved coverage scope", () => {
   it("keeps the reviewed locations when the scope is unchanged", () => {
     expect(parseWeeklyResult(saved({ coverageScope: { includedLocationIds: ["loc-1"], changed: false } })).progress?.coverageScope).toEqual({ includedLocationIds: ["loc-1"], changed: false });
   });
+  it("keeps the reviewed schedule week and accepts older receipts without it", () => {
+    expect(parseWeeklyResult(saved({weekStart:"2026-11-16"})).progress?.weekStart).toBe("2026-11-16");
+    expect(parseWeeklyResult(saved({})).progress?.weekStart).toBeUndefined();
+    expect(() => parseWeeklyResult(saved({weekStart:"2026-11-17"}))).toThrow();
+  });
   it("reads a changed scope only with the changed state", () => {
     expect(parseWeeklyResult(saved({ state: "changed", coverageScope: { includedLocationIds: ["loc-1"], changed: true } })).progress?.coverageScope?.changed).toBe(true);
     expect(() => parseWeeklyResult(saved({ state: "draft", coverageScope: { includedLocationIds: ["loc-1"], changed: true } }))).toThrow();

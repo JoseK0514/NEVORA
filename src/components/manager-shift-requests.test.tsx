@@ -8,12 +8,12 @@ import { PortalLangProvider } from "@/lib/i18n/portal-lang";
 import type { ExchangeRecord } from "@/lib/data/exchanges";
 import type { CalloutRecord } from "@/lib/data/callouts";
 
-const f = rs.hoisted(() => ({ pending: [] as unknown[], callouts: [] as unknown[], coverage: [] as unknown[], activity: [] as unknown[], history: [] as unknown[], denied: false }));
+const f = rs.hoisted(() => ({ role: "MANAGER", pending: [] as unknown[], callouts: [] as unknown[], coverage: [] as unknown[], activity: [] as unknown[], history: [] as unknown[], denied: false }));
 rs.mock("@/lib/company-access/operational-scope.server", () => ({ isOperationalAuthorizationError: () => false,
   withOperationalCompany: async (_proof: unknown, load: () => Promise<unknown>) => f.denied ? { state: "unavailable", reason: "access_denied" } : { state: "ready", data: await load(), coverage: { kind: "COMPANY", locationIds: [] }, authority: "fixture", observedAt: "2026-10-14T12:00:00Z", validForMs: 15000 } }));
 rs.mock("@/components/company-access/scoped-read-frame", () => ({ ScopedReadFrame: ({ children, unavailable }: { children?: ReactNode; unavailable?: ReactNode }) => children ?? unavailable ?? null }));
-rs.mock("@/lib/auth/session", () => ({ requireSession: async () => ({ id: "reviewer", firstName: "Alex", lastName: "Rivera", role: "MANAGER", primaryLocationId: "loc" }),
-  requireSessionMutationProof: async () => ({ employee: { id: "reviewer", role: "MANAGER" }, sessionTokenHash: "a".repeat(64) }) }));
+rs.mock("@/lib/auth/session", () => ({ requireSession: async () => ({ id: "reviewer", firstName: "Alex", lastName: "Rivera", role: f.role, primaryLocationId: "loc" }),
+  requireSessionMutationProof: async () => ({ employee: { id: "reviewer", role: f.role }, sessionTokenHash: "a".repeat(64) }) }));
 rs.mock("@/lib/data/exchanges", () => ({ listManagerPendingExchanges: async () => f.pending, listManagementCoverage: async () => f.coverage, listTeamExchangeActivity: async () => f.activity }));
 rs.mock("@/lib/data/callouts", () => ({ listPendingCallouts: async () => f.callouts, listTeamCalloutHistory: async () => f.history }));
 rs.mock("@/lib/data/shift-changes", () => ({ readShiftChangeAvailability: async () => ({ allowed: true }) }));
@@ -28,7 +28,7 @@ const swap = { id: "swap", requestRevision: 3, actionable: true, kind: "SWAP", s
 const cover = { ...swap, id: "cover", kind: "COVERAGE", targetShift: undefined } as unknown as ExchangeRecord;
 const callout = { id: "callout", requestRevision: 4, shiftId: "s", employeeId: "e1", employeeName: "Ana Rivera", locationId: "north", locationName: "Condado", weekStart: "2026-12-07", date: "2026-12-07", startTime: "06:00", endTime: "14:00", reasonCode: "ILLNESS", reasonNote: "Fiebre", status: "PENDING", createdAt: "2026-10-14T11:00:00Z" } as unknown as CalloutRecord;
 
-beforeEach(() => { f.pending = []; f.callouts = []; f.coverage = []; f.activity = []; f.history = []; f.denied = false; });
+beforeEach(() => { f.role = "MANAGER"; f.pending = []; f.callouts = []; f.coverage = []; f.activity = []; f.history = []; f.denied = false; });
 const text = (html: string) => html.replace(/<span class="b-when-s">[^<]*<\/span>/g, "").replace(/<[^>]+>/g, " ").replace(/[\s  ]+/g, " ").trim();
 const render = async (lang: "en" | "es" | undefined, tab?: string) => {
   const page = await ManagerShiftRequests({ timeZone: "America/Puerto_Rico", tab, ...(lang ? { lang } : {}) });
@@ -79,4 +79,14 @@ it("stays in English when no language is passed", async () => {
   expect(html).toContain('aria-label="Decline swap request from Ana Rivera"');
   expect(html).toContain('aria-label="Approve the report from Ana Rivera"');
   expect(words).not.toContain("Solicitudes");
+});
+
+
+it.each(["en", "es"] as const)("returns Owner shift review to Requests in %s", async lang => {
+  f.role = "OWNER";
+  for (const tab of ["pending", "coverage", "activity"]) {
+    const html = await render(lang, tab);
+    expect(html).toContain('href="/app/requests/hub"');
+    expect(html).not.toContain('href="/app/inbox"');
+  }
 });

@@ -6,7 +6,7 @@ import { copy } from './payroll-export-mapping-copy';
 import type {Dispatch, SetStateAction} from 'react';
 import {PlusIcon, TrashIcon} from '@phosphor-icons/react/ssr';
 import {CaretRightIcon} from '@phosphor-icons/react/dist/ssr/CaretRight';
-import {adpRunColumns, mappingSources, neutralProfile, type ExportProfile} from '@/lib/payroll-export/model';
+import {mappingSources, neutralProfile, type ExportProfile} from '@/lib/payroll-export/model';
 import type {TimecardItem} from '@/lib/timecards/read-model';
 import { fieldKeys } from './payroll/form-keys';
 import styles from './payroll-export.module.css';
@@ -23,6 +23,7 @@ export function PayrollExportMapping({draft, setDraft, cards, reviewed, setRevie
   const wording = copy[lang];
 const sourceNames: Record<string, string> = {
   employeeId: wording.nevoraEmployeeID, employeeName: wording.employeeName, providerEmployeeId: wording.mappedProviderEmployeeID,
+  paidHours: wording.reviewedPaidHours,
   periodStart: wording.periodFirstDay, periodEnd: wording.periodLastDay, recordedHours: wording.recordedElapsedHoursIncludesBreaks,
   breakHours: wording.breakHoursSeparate, recordedNanoseconds: wording.exactRecordedNanoseconds, breakNanoseconds: wording.exactBreakNanoseconds,
   revision: wording.finalizedRevision, sourceHash: wording.sourceFingerprint, constant: wording.fixedValue,
@@ -37,8 +38,8 @@ const sourceNames: Record<string, string> = {
         <div className={styles.fieldGrid}>
           <label><span>{wording.profileName}</span><input autoComplete="off" value={draft.name} maxLength={120} onChange={e => setDraft({...draft, name: e.target.value})} /></label>
           <label><span>{wording.payrollProductEdition}</span><input autoComplete="off" value={draft.product} maxLength={120} onChange={e => setDraft({...draft, product: e.target.value})} /></label>
-          <label className={styles.wideField}><span>{wording.fileLayout}</span><span className={styles.selectFrame}><select aria-label={wording.fileLayout} value={draft.format} onChange={e => setDraft({...draft, format: e.target.value as ExportProfile['format'], ...(e.target.value === 'ADP_RUN_GENERIC_V1' ? {columns: adpRunColumns(), dateFormat: 'US', hourDecimals: 2} : {columns: neutralProfile().columns})})}>
-            <option value="CUSTOM_CSV">{wording.configurableCSVFromAVerifiedTemplate}</option><option value="ADP_RUN_GENERIC_V1">{wording.adpRUNGenericV1VerifyAccountTemplate}</option>
+          <label className={styles.wideField}><span>{wording.fileLayout}</span><span className={styles.selectFrame}><select aria-label={wording.fileLayout} value={draft.format} onChange={e => { if (e.target.value === 'CUSTOM_CSV') setDraft({...draft, format: 'CUSTOM_CSV', columns: neutralProfile().columns}); }}>
+            <option value="CUSTOM_CSV">{wording.configurableCSVFromAVerifiedTemplate}</option>{draft.format === 'ADP_RUN_GENERIC_V1' ? <option value="ADP_RUN_GENERIC_V1">{wording.adpRUNGenericV1VerifyAccountTemplate}</option> : null}
           </select></span></label>
           <label className={styles.wideField}><span>{wording.verifiedImportRequirementsTemplateReference}</span><textarea aria-label={wording.verifiedImportRequirementsTemplateReference} value={draft.verifiedRequirements} maxLength={600} onChange={e => setDraft({...draft, verifiedRequirements: e.target.value})} /></label>
         </div>
@@ -56,7 +57,7 @@ const sourceNames: Record<string, string> = {
         {draft.columns.map((column, i) => <div className={styles.column} key={i}>
           <span className={styles.columnNumber} aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
           <label><span>{formatPortalCopy(wording.columnNumberHeading, { number: i + 1 })}</span><input autoComplete="off" value={column.header} maxLength={80} onChange={e => setDraft({...draft, columns: draft.columns.map((c, n) => n === i ? {...c, header: e.target.value} : c)})} /></label>
-          <label><span>{formatPortalCopy(wording.valueSourceForColumnNumber, { number: i + 1 })}</span><span className={styles.selectFrame}><select aria-label={formatPortalCopy(wording.valueSourceForColumnNumber, { number: i + 1 })} value={column.source} onChange={e => setDraft({...draft, columns: draft.columns.map((c, n) => n === i ? {header: c.header, source: e.target.value as typeof c.source, ...(e.target.value === 'constant' ? {constant: ''} : {})} : c)})}>{mappingSources.map(source => <option key={source} value={source}>{sourceNames[source]}</option>)}</select></span></label>
+          <label><span>{formatPortalCopy(wording.valueSourceForColumnNumber, { number: i + 1 })}</span><span className={styles.selectFrame}><select aria-label={formatPortalCopy(wording.valueSourceForColumnNumber, { number: i + 1 })} value={column.source} onChange={e => setDraft({...draft, columns: draft.columns.map((c, n) => n === i ? {header: c.header, source: e.target.value as typeof c.source, ...(e.target.value === 'constant' ? {constant: ''} : {})} : c)})}>{(column.source === 'paidHours' ? [...mappingSources, 'paidHours'] : mappingSources).map(source => <option key={source} value={source}>{sourceNames[source]}</option>)}</select></span></label>
           {column.source === 'constant' && <label className={styles.constantField}><span>{formatPortalCopy(wording.fixedValueForColumnNumber, { number: i + 1 })}</span><input autoComplete="off" value={column.constant ?? ''} maxLength={100} onChange={e => setDraft({...draft, columns: draft.columns.map((c, n) => n === i ? {...c, constant: e.target.value} : c)})} /></label>}
           <button type="button" className={`${styles.button} ${styles.iconButton} ${styles.removeColumn}`} aria-label={formatPortalCopy(wording.removeColumnNumber, { number: i + 1 })} disabled={draft.format === 'ADP_RUN_GENERIC_V1' || draft.columns.length === 1} onClick={() => setDraft({...draft, columns: draft.columns.filter((_, n) => n !== i)})}><TrashIcon size={18} weight="bold" aria-hidden="true" /></button>
         </div>)}

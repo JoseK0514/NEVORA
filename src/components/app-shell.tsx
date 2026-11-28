@@ -281,8 +281,10 @@ function AppShellView({
   const homeView = !employee && pathname === "/app" && view && view in HOME_VIEWS ? { href: `/app?view=${view}`, label: HOME_VIEWS[view as keyof typeof HOME_VIEWS] } : undefined;
   // WR4-07: a section tab with no navigation entry of its own (Payroll settings) also ends the trail with its name.
   const currentTab = sectionTabs?.items.find(item => item.href === pathname);
-  const pageItem = activeTool ? (toolHolder ? activeTool : undefined) : homeView ?? (activeItem && activeHref && activeHref !== activeItem.href ? navigation.find(item => item.href === activeHref) : undefined)
-    ?? (activeItem && currentTab && currentTab.href !== activeItem.href ? currentTab : undefined);
+  const ownerNestedPage = user.role === "OWNER" && activeItem && pathname !== activeItem.href
+    ? navigation.filter(item => item.href !== activeHref && item.href !== "/app" && (pathname === item.href || pathname.startsWith(`${item.href}/`))).sort((a, b) => b.href.length - a.href.length)[0] : undefined;
+  const pageItem = ownerNestedPage ?? (activeTool ? (toolHolder ? activeTool : undefined) : homeView ?? (activeItem && activeHref && activeHref !== activeItem.href ? navigation.find(item => item.href === activeHref) : undefined)
+    ?? (activeItem && currentTab && currentTab.href !== activeItem.href ? currentTab : undefined));
 
   // Keep the current page visible in a sidebar that scrolls on short screens,
   // clear of the pinned Workspace group. Phase 8: clear of the edge fades too (40px), and again when the window changes

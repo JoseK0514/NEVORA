@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import {RequestPaidDetails} from '../time-off-admin/request-paid-details';
 import {dateRange} from '@/lib/duration-format';
 import {OwnLeaveNote} from '../leave-staffing/own-leave-note';
 import type {ReactNode} from 'react';
@@ -78,6 +79,7 @@ function RequestCardB({request, zone}: {request: TimeOffView; zone: string}) {
   const pill = timeOffPill(request.status, lang);
   return <BCard id="b-timeoff-request" title={keepWhole(timeOffDates(request, lang))} chip={<BChip tone={bTone(pill.tone)}>{pill.text}</BChip>}>
     <div className="eb-tof-req">
+      <RequestPaidDetails request={request} lang={lang}/>
       <p className="eb-tof-req__l"><Dotted text={[keepWhole(timeOffLength(request, lang)), sent ? keepWhole(copy.sent(sent)) : null, request.note || null].filter(Boolean).join(' · ')}/></p>
     </div>
     <BList><BRow lead={by ? <BAvatar name={by}/> : undefined} title={keepWhole(title)} sub={detail ?? undefined}/></BList>

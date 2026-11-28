@@ -32,7 +32,8 @@ export default async function EditLocationPage({
   // Quiet (v4): the staffing and eligibility rows read what Scheduling rules and Team already hold; a failed read leaves them blank.
   const [staffing, employees] = await Promise.all([listLocationStaffingSettings().catch(() => []), listEmployees().catch(() => null)]);
   const minimum = staffing.find(setting => setting.locationId === location.id)?.minimumStaffPerShift ?? null;
-  const eligible = employees ? employees.filter(employee => employee.active && employee.eligibleLocationIds.includes(location.id)).length : undefined;
+  const eligible = employees?.filter(employee => employee.active && employee.eligibleLocationIds.includes(location.id))
+    .map(employee => ({id: employee.id, name: `${employee.firstName} ${employee.lastName}`}));
   return (
     // Phase 2 (Nov 23, 2026): Settings' Direction B frame. Phones go back to Locations and save from the band (Save shows
     // once something changed); tablets and desktop save from the form card's footer.

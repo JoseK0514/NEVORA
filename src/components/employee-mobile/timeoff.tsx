@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import {RequestPolicy} from '../time-off-admin/request-policy';
 import {useEffect,useId,useRef,useState} from 'react';
 import {PlanningFrame} from './planning-frame';
 import {usePlanning} from './use-planning';
@@ -20,8 +21,8 @@ import {timeoffCopy} from './copy/timeoff';
 /* Employee Time off on the phone, on the corporate kit (Release 1, boards E-TimeOffDetail and E-TimeOffSheet): the list
  * (Waiting / Decided), one request, and the request form. Same planning read, commands, validation and receipts. */
 
-type Draft={startDate:string;endDate:string;partial:boolean;startTime:string;endTime:string;note:string};
-const empty:Draft={startDate:'',endDate:'',partial:false,startTime:'09:00',endTime:'12:00',note:''};
+type Draft={startDate:string;endDate:string;partial:boolean;startTime:string;endTime:string;note:string;ptoPolicyId:string};
+const empty:Draft={startDate:'',endDate:'',partial:false,startTime:'09:00',endTime:'12:00',note:'',ptoPolicyId:''};
 
 /** A date or time field that looks like the board's field ("Thu, Nov 12"), with the real input laid over it. */
 export function PickField({id,name,type,label,value,min,onChange,invalid,describedBy,help,error}:{id:string;name:string;type:'date'|'time';label:string;value:string;min?:string;onChange:(value:string)=>void;invalid?:boolean;describedBy?:string;help?:string;error?:string}){
@@ -71,7 +72,7 @@ export function EmployeeTimeOff({authority,selection,filter,intakeOpen=true}:{au
       quiet={<button className="b-done__quiet" type="button" onClick={()=>{setOperation(new PlanningOperation());id.current=null;setDraft(empty);}}>{t.anotherRequest}</button>}/></section>
     :<form ref={form} className="tof-form b-keep" noValidate aria-busy={pending} onSubmit={event=>{
      event.preventDefault();if(locked||!panel.allowed())return;
-     id.current??=crypto.randomUUID();const command=parsePlanningCommand({kind:'request',requestId:id.current,startDate:draft.startDate,endDate:draft.partial?draft.startDate:draft.endDate,startTime:draft.partial?draft.startTime:null,endTime:draft.partial?draft.endTime:null,note:draft.note.trim()});
+     id.current??=crypto.randomUUID();const command=parsePlanningCommand({kind:'request',requestId:id.current,startDate:draft.startDate,endDate:draft.partial?draft.startDate:draft.endDate,startTime:draft.partial?draft.startTime:null,endTime:draft.partial?draft.endTime:null,note:draft.note.trim(),...(draft.ptoPolicyId?{ptoPolicyId:draft.ptoPolicyId}:{})});
      if(!command){const found:{field:string;message:string}[]=[];
       if(!isValidIsoDate(draft.startDate))found.push({field:'startDate',message:draft.startDate?e.validDate:draft.partial?e.chooseDate:e.chooseStart});
       if(!draft.partial&&!isValidIsoDate(draft.endDate))found.push({field:'endDate',message:draft.endDate?e.validDate:e.chooseEnd});
@@ -95,6 +96,7 @@ export function EmployeeTimeOff({authority,selection,filter,intakeOpen=true}:{au
       <PickField id="tof-from" name="startDate" type="date" label={t.from} value={draft.startDate} {...fieldError('startDate')} onChange={v=>{setDraft(d=>({...d,startDate:v,endDate:!d.endDate||d.endDate<v?v:d.endDate}));setError(null);}}/>
       <PickField id="tof-to" name="endDate" type="date" label={t.to} value={draft.endDate} min={draft.startDate||undefined} {...fieldError('endDate')} onChange={v=>{setDraft(d=>({...d,endDate:v}));setError(null);}}/>
      </div>}
+     <RequestPolicy value={draft.ptoPolicyId} onChange={v=>setDraft(d=>({...d,ptoPolicyId:v}))} dates={draft} lang={lang} disabled={locked}/>
      <div className="c-field"><label className="c-field__label" htmlFor="tof-note">{t.reason}</label><textarea id="tof-note" className="c-in tof-note" name="note" rows={3} maxLength={250} autoComplete="off" aria-invalid={!!errorFor('note')||undefined} aria-describedby={errorFor('note')?errorId+'-note':undefined} value={draft.note} onChange={e=>setDraft(d=>({...d,note:e.target.value}))}/></div>
     </fieldset>
     {errorFor('note')?<p id={errorId+'-note'} className="c-error" role="alert">{errorFor('note')?.message}</p>:null}

@@ -17,6 +17,7 @@ import { readReports } from "@/lib/reports/service";
 import type { SessionMutationProof } from "@/lib/shift-changes/types";
 import { ChartBarIcon } from "@phosphor-icons/react/dist/ssr/ChartBar";
 import { MegaphoneIcon } from "@phosphor-icons/react/dist/ssr/Megaphone";
+import { WalletIcon } from "@phosphor-icons/react/dist/ssr/Wallet";
 import { ReceiptIcon } from "@phosphor-icons/react/dist/ssr/Receipt";
 import { ChatsCircleIcon } from "@phosphor-icons/react/dist/ssr/ChatsCircle";
 import { GearSixIcon } from "@phosphor-icons/react/dist/ssr/GearSix";
@@ -129,7 +130,7 @@ export default async function MorePage() {
   const places = operational.state === "ready" && operational.scope?.mode === "LOCATIONS" ? operational.locations.map(location => location.shortName || location.name) : [];
   // Review B1 (NV-099): every navigation row leads with its Phosphor bold icon (a tinted circle, as Team and Timecards rows
   // do) and ends with its chevron; a row may end in a grey value before the chevron ("24 h this week").
-  const rowIcons: Record<string, ReactNode> = { "/app/reports": <ChartBarIcon weight="bold" />, "/app/updates": <MegaphoneIcon weight="bold" />,
+  const rowIcons: Record<string, ReactNode> = { "/app/payroll": <WalletIcon weight="bold" />, "/app/reports": <ChartBarIcon weight="bold" />, "/app/updates": <MegaphoneIcon weight="bold" />,
     "/app/my-pay": <ReceiptIcon weight="bold" />, "/app/ai-manager": <ChatsCircleIcon weight="bold" />, "/app/settings": <GearSixIcon weight="bold" />,
     "/app/schedule/settings": <SlidersHorizontalIcon weight="bold" />, "/app/help": <QuestionIcon weight="bold" />, "/app/billing": <CreditCardIcon weight="bold" /> };
   const row = (href: string, title: string, value?: ReactNode) =>
@@ -155,8 +156,9 @@ export default async function MorePage() {
         avatar={<CorpAvatar initials={initialsOf(name)} name={name} />} chevron /></li></CorpRows>
     </CorpCard></CorpSection>
     {/* Owner premium R5: each group is a section, 32px from the next (12px inside one); More's groups need no visible label. */}
-    {has("/app/reports") || has("/app/updates") || has("/app/my-pay") || has("/app/ai-manager") ? <CorpSection ariaLabel={W.work}><CorpCard as="div">
+    {(owner && has("/app/payroll")) || has("/app/reports") || has("/app/updates") || has("/app/my-pay") || has("/app/ai-manager") ? <CorpSection ariaLabel={W.work}><CorpCard as="div">
       <CorpRows label={W.work}>
+        {owner && has("/app/payroll") ? row("/app/payroll", label("/app/payroll", "Payroll")) : null}
         {has("/app/reports") ? row("/app/reports", label("/app/reports", "Insights"), <Suspense fallback={null}><WeekHours proof={proof} timeZone={workspace.timeZone} lang={lang} /></Suspense>) : null}
         {has("/app/updates") ? row("/app/updates", label("/app/updates", "Updates")) : null}
         {/* Your own pay: on a phone More is the only way to it (desktop has it in the account menu too). */}

@@ -578,7 +578,7 @@ function Outcome({ result, reviewId, timeZone, locations, onRefresh, onDecline, 
     </CorpCard>
     <div className="wk-acts wk-acts--end wk-acts--page">
       <CorpButtonLink href={WEEKLY_PATH} kind="secondary" size="md" className="b-rowact b-rowact--quiet">{t.planAnother}</CorpButtonLink>
-      <CorpButtonLink href="/app/schedule" kind="primary" size="md">{t.openSchedule}</CorpButtonLink>
+      <CorpButtonLink href={progress?.weekStart ? `/app/schedule?week=${progress.weekStart}` : "/app/schedule"} kind="primary" size="md">{t.openSchedule}</CorpButtonLink>
     </div>
   </>;
 }

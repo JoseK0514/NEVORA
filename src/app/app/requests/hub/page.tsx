@@ -9,6 +9,7 @@ import {ResponsiveEmployeeRequests} from "@/components/employee-mobile/requests"
 import {employeeViewAuthority} from "@/lib/employee-view-authority.server";
 import { readPageLang } from "@/lib/i18n/page-lang.server";
 import { REQUESTS_COPY } from "../requests-copy";
+import { OwnerRequestHub } from "./owner-request-hub";
 
 /** Review B1 (NV-022): the page title in the tab and for screen readers. */
 export async function generateMetadata() { return { title: REQUESTS_COPY[await readPageLang()].requests }; }
@@ -18,6 +19,10 @@ export default async function RequestsHubPage() {
   const { employee } = proof;
   const lang = await readPageLang();
   const t = REQUESTS_COPY[lang];
+  if (employee.role === "OWNER") {
+    const { modules } = await currentPresentation();
+    return <OwnerRequestHub modules={modules} lang={lang} />;
+  }
   // Review B2 (NV-136): no silent redirect; the page says whose it is and where this person's version is.
   if (!["EMPLOYEE", "LEAD"].includes(employee.role)) return <OwnerOnlyNotice state lang={lang} title={t.requests} reason={t.hubClosedReason} help={t.hubClosedHelp} next={{ href: "/app/inbox", label: t.openThingsToDo }} />;
   const { modules } = await currentPresentation();

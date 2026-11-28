@@ -68,14 +68,14 @@ it("words Help for an Employee and opens policies inside their profile", async (
 // Review Nov 14 (BR-12): How to, the jobs each role does most, one line and one link each, only to pages the person can open.
 it("gives an Owner the How to jobs, with payroll only where payroll is on", async () => {
   let out = renderToStaticMarkup(await HelpPage());
-  expect(rowLinks(out, "help-how")).toEqual([["/app/employees", "Add your team"], ["/app/schedule/publish", "Build and publish a week"], ["/app/settings/clocker", "Set up the time clock"], ["/app/timecards", "Approve timecards"]]);
+  expect(rowLinks(out, "help-how")).toEqual([["/app/requests/hub", "Review team requests"], ["/app/employees", "Add your team"], ["/app/schedule/publish", "Build and publish a week"], ["/app/settings/clocker", "Set up the time clock"], ["/app/timecards", "Approve timecards"]]);
   // How to sits between Contact and Common questions.
   expect(out.indexOf('id="help-contact"')).toBeLessThan(out.indexOf('id="help-how"'));
   expect(out.indexOf('id="help-how"')).toBeLessThan(out.indexOf('id="help-questions"'));
   fixture.payroll = true;
   out = renderToStaticMarkup(await HelpPage());
   expect(rowLinks(out, "help-how").at(-1)).toEqual(["/app/payroll", "Prepare payroll"]);
-  expect(rowLinks(out, "help-how")).toHaveLength(5);
+  expect(rowLinks(out, "help-how")).toHaveLength(6);
 });
 it("leaves Owner-only and company-wide jobs out of a Manager's How to", async () => {
   fixture.role = "MANAGER";

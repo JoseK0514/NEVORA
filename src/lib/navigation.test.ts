@@ -88,27 +88,27 @@ describe('phone tabs', () => {
   });
   // Corporate (Release 1, approved Oct 26): Owner and company-wide Manager tabs are Home, Schedule, Time, Payroll and Team.
   // Things to do (Inbox) opens from Home, which stays lit there. Without payroll review, Inbox takes Payroll's place.
-  it.each(['MANAGER','OWNER'] as const)('gives %s Home, Schedule, Time, Payroll and Team when payroll review is on', role => {
+  it.each(['MANAGER','OWNER'] as const)('keeps %s authorized primary tabs when payroll review is on', role => {
     const context={operational:company}, review={...payroll,canReview:true};
-    expect(mobileTabsForRole(role,review,context).map(tab => [tab.label, tab.href])).toEqual([['Home','/app'],['Schedule','/app/schedule'],['Time','/app/timecards'],['Payroll','/app/payroll'],['Team','/app/employees']]);
+    expect(mobileTabsForRole(role,review,context).map(tab => [tab.label, tab.href])).toEqual(role === 'OWNER' ? [['Home','/app'],['Schedule','/app/schedule'],['Requests','/app/requests/hub'],['Time','/app/timecards'],['Team','/app/employees']] : [['Home','/app'],['Schedule','/app/schedule'],['Time','/app/timecards'],['Payroll','/app/payroll'],['Team','/app/employees']]);
     expect(activeMobileTab(role,'/app/inbox',review,context)).toBe('/app');
-    expect(activeMobileTab(role,'/app/requests',review,context)).toBe('/app');
-    expect(activeMobileTab(role,'/app/payroll-export',review,context)).toBe('/app/payroll');
+    expect(activeMobileTab(role,'/app/requests',review,context)).toBe(role === 'OWNER' ? '/app/requests/hub' : '/app');
+    expect(activeMobileTab(role,'/app/payroll-export',review,context)).toBe(role === 'OWNER' ? 'more' : '/app/payroll');
     expect(activeMobileTab(role,'/app/timecards',review,context)).toBe('/app/timecards');
     // Review Nov 14 (BR-4): More, Insights, Settings and its pages, Profile, Notifications, Help and Updates light no tab.
     const tabs = mobileTabsForRole(role,review,context).map(tab => tab.href);
     for (const path of ['/app/more', '/app/reports', '/app/settings', '/app/settings/locations', '/app/profile', '/app/notifications', '/app/help', '/app/updates', '/app/my-pay'])
       expect(tabs).not.toContain(activeMobileTab(role,path,review,context));
     // Payroll settings belongs to Payroll, and Help someone sign in to Team (with or without a prefilled person).
-    expect(activeMobileTab(role,'/app/settings/payroll',{...review,canConfigure:true},context)).toBe('/app/payroll');
+    expect(activeMobileTab(role,'/app/settings/payroll',{...review,canConfigure:true},context)).toBe(role === 'OWNER' ? 'more' : '/app/payroll');
     expect(activeMobileTab(role,'/app/account-recovery?employee=E-1',review,context)).toBe('/app/employees');
     const reachable = [...mobileTabsForRole(role,review,context).flatMap(tab => tab.owns), ...mobileMoreForRole(role,review,context).map(item => item.href)];
     for (const item of navigationForRole(role,review,context)) expect(reachable).toContain(item.href);
   });
-  it.each(['MANAGER','OWNER'] as const)('gives %s Home, Schedule, Time, Inbox and Team without payroll review, with every other destination in More', role => {
+  it.each(['MANAGER','OWNER'] as const)('keeps %s primary tabs without payroll review and every other destination reachable', role => {
     const context={operational:company};
     // Phase 3 (MG-006): a Manager's To do tab is second (Home, To do, Schedule, Time, Team); the Owner's stays fourth.
-    expect(mobileTabsForRole(role,undefined,context).map(tab => tab.href)).toEqual(role==='MANAGER'?['/app','/app/inbox','/app/schedule','/app/timecards','/app/employees']:['/app','/app/schedule','/app/timecards','/app/inbox','/app/employees']);
+    expect(mobileTabsForRole(role,undefined,context).map(tab => tab.href)).toEqual(role==='MANAGER'?['/app','/app/inbox','/app/schedule','/app/timecards','/app/employees']:['/app','/app/schedule','/app/requests/hub','/app/timecards','/app/employees']);
     expect(navigationForRole(role,undefined,context).map(item => item.href).slice(0, 3)).toEqual(['/app','/app/inbox','/app/schedule']);
     const reachable = [...mobileTabsForRole(role,undefined,context).flatMap(tab => tab.owns), ...mobileMoreForRole(role,undefined,context).map(item => item.href)];
     for (const item of navigationForRole(role,undefined,context)) expect(reachable).toContain(item.href);
@@ -211,10 +211,11 @@ describe("phone tab for each section's pages", () => {
   const full: PayrollCapabilities = { ...payroll, canConfigure: true, canReview: true, canApprove: true };
   const schedulePages = ["/app/availability", "/app/availability/agreement", "/app/exchange", "/app/exchange/swap", "/app/exchange/callout", "/app/exchange/open-shifts", "/app/schedule/templates", "/app/schedule/settings", "/app/schedule/publish"];
   it.each([["OWNER", full, {}], ["MANAGER", payroll, { operational: company }], ["LEAD", payroll, {}], ["EMPLOYEE", payroll, {}]] as const)("%s", (role, caps, context) => {
-    for (const path of schedulePages) expect([path, activeMobileTab(role, path, caps, context as never)]).toEqual([path, "/app/schedule"]);
+    for (const path of schedulePages) expect([path, activeMobileTab(role, path, caps, context as never)]).toEqual([path, role === "OWNER" && ["/app/exchange", "/app/exchange/swap", "/app/exchange/callout"].includes(path) ? "/app/requests/hub" : "/app/schedule"]);
   });
-  it("Payroll's exports and settings light Payroll; time off and Things to do light Home", () => {
-    for (const path of ["/app/payroll-export", "/app/payroll-export/paid-time", "/app/settings/payroll"]) expect(activeMobileTab("OWNER", path, full)).toBe("/app/payroll");
-    for (const path of ["/app/requests", "/app/inbox"]) expect(activeMobileTab("OWNER", path, full)).toBe("/app");
+  it("Owner Payroll opens from More, requests from Requests, and Things to do from Home", () => {
+    for (const path of ["/app/payroll-export", "/app/payroll-export/paid-time", "/app/settings/payroll"]) expect(activeMobileTab("OWNER", path, full)).toBe("more");
+    expect(activeMobileTab("OWNER", "/app/requests", full)).toBe("/app/requests/hub");
+    expect(activeMobileTab("OWNER", "/app/inbox", full)).toBe("/app");
   });
 });

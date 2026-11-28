@@ -57,6 +57,13 @@ describe('policies', () => {
     const command = { kind: 'PTO_POLICY' as const, operationId: '00000000-0000-4000-8000-000000000001', code: 'VACATION', label: 'Vacation', enabled: true, fullDayMinutes: 480, earnedMinutesPer100Hours: 0, carryoverCapMinutes: 0, expectedRevision: 2 };
     expect(renderToStaticMarkup(<PoliciesScreen initial={{ load: { state: 'ready', policies: [vacation] }, draft: policyDraft(vacation, 'OTHER', t), custody: { command, status: 'unknown' } }} />)).toContain('Check again');
   });
+  it('explains calendar-day charging without promising automatic accrual', () => {
+    for (const lang of ['en', 'es'] as const) {
+      const html = renderToStaticMarkup(<PoliciesScreen lang={lang} initial={{ load: { state: 'ready', policies: [vacation] }, draft: policyDraft(vacation, 'OTHER', ptoCopy(lang)) }} />);
+      expect(html).toContain(lang === 'en' ? 'including weekends and holidays' : 'incluidos fines de semana y feriados');
+      expect(html).toContain(lang === 'en' ? 'Existing requests keep their recorded charge' : 'Las solicitudes existentes conservan el descuento registrado');
+    }
+  });
   it('has loading, failed and closed states', () => {
     expect(renderToStaticMarkup(<PoliciesScreen initial={{ load: { state: 'loading' } }} />)).toContain('aria-busy="true"');
     expect(renderToStaticMarkup(<PoliciesScreen initial={{ load: { state: 'failed' } }} />)).toContain('Try again');

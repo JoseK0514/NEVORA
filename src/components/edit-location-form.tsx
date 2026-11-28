@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { CaretDownIcon } from "@phosphor-icons/react/ssr";
 import { unstable_rethrow } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { CatalogLocation } from "@/lib/data/locations";
@@ -26,8 +27,7 @@ type Draft = Pick<CatalogLocation, "name" | "shortName" | "active" | "address">;
 export function EditLocationForm({ location, action, readCurrent, words: givenWords, wordPresetId, staffing, eligible }: {
   /** Quiet (v4): "1 per shift", from Scheduling rules. */
   staffing?: string;
-  /** Quiet (v4): how many active people can work here. */
-  eligible?: number;
+  eligible?: {id: string; name: string}[];
   location: CatalogLocation;
   action: (data: FormData) => Promise<LocationSaveResult>;
   readCurrent: () => Promise<CatalogLocation | null>;
@@ -194,7 +194,11 @@ export function EditLocationForm({ location, action, readCurrent, words: givenWo
                 <span className="c-row__trail"><button type="button" className="c-btn c-btn--secondary c-btn--sm c-setb-copy" onClick={copyLink} aria-label={t.copyLink}>{t.copy}</button></span>
               </div> : <CorpRow title={t.clockerLink} value={status.unavailableInactive} valueTone="soft" one />}</li>
               <li><CorpRow href="/app/schedule/settings#coverage-staffing" title={t.staffing} value={staffing ?? t.notSet} valueTone="soft" one chevron /></li>
-              <li><CorpRow href="/app/employees" title={t.whoCanWork} value={eligible === undefined ? undefined : String(eligible)} valueTone="soft" one chevron /></li>
+              <li>{eligible?.length ? <details>
+                <summary className="c-row c-row--one"><span className="c-row__main"><span className="c-row__title">{t.whoCanWork}</span></span>
+                  <span className="c-row__value c-row__value--soft">{eligible.length}</span><CaretDownIcon className="c-chev" weight="bold" aria-hidden="true" /></summary>
+                <CorpRows label={t.whoCanWork}>{eligible.map(person => <li key={person.id}><CorpRow title={person.name} href={`/app/employees/${encodeURIComponent(person.id)}`} one chevron /></li>)}</CorpRows>
+              </details> : <CorpRow title={t.whoCanWork} value={eligible ? '0' : (lang === 'es' ? 'No se pudo cargar' : 'Couldn’t load')} valueTone="soft" one />}</li>
             </CorpRows>
             <p className="c-sr" id="edit-location-active-help">{draft.active ? t.activeHelp : status.inactiveHelp}</p>
           </FieldErrors>

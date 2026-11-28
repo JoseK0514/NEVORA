@@ -14,10 +14,10 @@ import {readShiftChangeAvailability} from '@/lib/data/shift-changes';
 import { listPendingCallouts } from "@/lib/data/callouts";
 
 // Language is a presentation dependency; keep these authorization/workflow fixtures database-free.
-rs.mock('@/lib/activation/language.server',()=>({readPortalLanguage:async()=>({language:'en'})}));
-const access=rs.hoisted(()=>({denied:false}));
+rs.mock('@/lib/activation/language.server',()=>({readPortalLanguage:async()=>({language:access.lang})}));
+const access=rs.hoisted(()=>({denied:false,role:"MANAGER",lang:"en"}));
 rs.mock('@/lib/company-access/operational-scope.server',()=>({isOperationalAuthorizationError:()=>false,readOperationalAuthority:async()=>access.denied?{state:'unavailable',reason:'access_denied'}:{state:'ready',scope:{mode:'COMPANY'},authority:'fixture',locations:[],observedAt:'2026-10-14T12:00:00Z',validForMs:15000},withOperationalCompany:async(_proof:unknown,load:()=>Promise<unknown>)=>access.denied?{state:'unavailable',reason:'access_denied'}:{state:'ready',data:await load(),coverage:{kind:'COMPANY',locationIds:[]},authority:'fixture',observedAt:'2026-10-14T12:00:00Z',validForMs:15000}}));
-rs.mock("@/lib/auth/session", () => ({ requireSession: rs.fn(),requireSessionMutationProof:async()=>({employee:{id:"reviewer",role:"MANAGER"},sessionTokenHash:"a".repeat(64)}) }));
+rs.mock("@/lib/auth/session", () => ({ requireSession: rs.fn(),requireSessionMutationProof:async()=>({employee:{id:"reviewer",role:access.role},sessionTokenHash:"a".repeat(64)}) }));
 rs.mock("@/lib/data/schedule-health", () => ({ listEmployeeHourTargets: rs.fn(async () => []) }));
 rs.mock("@/lib/data/hour-fairness", () => ({ listHourFairness: rs.fn(async () => []) }));
 rs.mock("@/lib/data/schedules", () => ({ getShiftValidationContext: rs.fn() }));
@@ -42,7 +42,7 @@ rs.mock("@/app/app/exchange/callout/actions", () => ({ reviewCalloutAction: rs.f
 rs.mock("next/navigation", () => ({ useRouter:()=>({refresh:()=>{}}), redirect: (path: string) => { throw new Error(`redirect:${path}`); } }));
 rs.mock("next/link", () => ({ useLinkStatus: () => ({ pending: false }), default: ({href,children,prefetch,...props}: ComponentProps<"a"> & { prefetch?: boolean }) => { void prefetch; return createElement("a",{href,...props},children); } }));
 
-beforeEach(() => { access.denied=false;rs.clearAllMocks(); rs.mocked(requireSession).mockResolvedValue({id:"reviewer",firstName:"Alex",lastName:"Rivera",role:"MANAGER",primaryLocationId:"loc"}); });
+beforeEach(() => { access.denied=false;access.role="MANAGER";access.lang="en";rs.clearAllMocks(); rs.mocked(requireSession).mockResolvedValue({id:"reviewer",firstName:"Alex",lastName:"Rivera",role:"MANAGER",primaryLocationId:"loc"}); });
 
 it.each(["EMPLOYEE","LEAD"] as const)("denies %s direct management review before reading team data", async role => {
   rs.mocked(requireSession).mockResolvedValue({id:"viewer",firstName:"Sam",lastName:"Cruz",role,primaryLocationId:"loc"});
@@ -233,4 +233,22 @@ it("Phase 2 (C12): a decided request's history reads in plain words, each shift 
   // The first step's shift is the row's own line, so it isn't repeated; the changed one is said in full.
   expect(html).toContain("Thu, Dec 10 · 9:00 AM – 5:00 PM · Shift lead");
   expect(html).not.toMatch(/revision \d|loc-2|qa-pos2|2026-11-23T|16:00/);
+});
+
+
+it.each(["en", "es"])("keeps Owner leave history and focused reviews connected to Requests in %s", async lang => {
+  access.role = "OWNER"; access.lang = lang;
+  for (const tab of ["pending", "approved", "declined"]) {
+    const html = renderToStaticMarkup(await ManagerTimeOff({ tab }));
+    expect(html).toContain('href="/app/requests/hub"');
+    expect(html).not.toContain('href="/app/inbox');
+  }
+  rs.mocked(listWorkforceLeave).mockResolvedValueOnce({ state: 'ready', data: [{ id: 'hub-request', employeeId: 'e1', employeeName: 'Fictional Person', startDate: '2026-10-29', endDate: '2026-10-30', status: 'PENDING' }], coverage: { kind: 'COMPANY', locationIds: [] }, authority: 'fixture', observedAt: '2026-10-14T12:00:00Z', timeZone: 'America/Puerto_Rico', waitingCount: 1, validForMs: 15000 } as never);
+  const focused = renderToStaticMarkup(await ManagerTimeOff({ tab: "pending", requestId: "hub-request" }));
+  expect(focused).toContain('name="returnTo" value="requests"');
+  expect(focused).toContain('href="/app/requests/hub"');
+  const home = renderToStaticMarkup(await ManagerTimeOff({ from: "home" }));
+  expect(home).toContain('href="/app"');
+  const inbox = renderToStaticMarkup(await ManagerTimeOff({ from: "inbox", filter: "requests" }));
+  expect(inbox).toContain('href="/app/inbox?filter=requests"');
 });
