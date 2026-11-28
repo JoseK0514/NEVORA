@@ -30,8 +30,6 @@
 :is(#c-root, html) .c-photos .c-photos__switch .c-row__detail > span:first-child { white-space: normal; }
 :is(#c-root, html) .c-photos .c-field__help { display: block; font-size: 0.8125rem; line-height: 1.125rem; color: var(--c-grey); }
 :is(#c-root, html) .c-photos .c-field__help strong { font-weight: 600; color: var(--c-ink2); }
-/* Final fixes S2: the FieldB unit ("days") sits inside the field at its right, so the field keeps its 10rem width as a whole. */
-:is(#c-root, html) .c-photos .c-setb-unit { max-width: 10rem; }
 :is(#c-root, html) .c-photos .c-photos__more > summary { list-style: none; cursor: pointer; }
 :is(#c-root, html) .c-photos .c-photos__more > summary::-webkit-details-marker { display: none; }
 :is(#c-root, html) .c-photos .c-photos__more[open] .c-photos__caret { transform: rotate(180deg); }
@@ -53,9 +51,3 @@
   :is(#c-root, html) .c-photos .c-photos__helpactions { flex-direction: row; justify-content: flex-end; }
 }
 @media (prefers-reduced-motion: reduce) { :is(#c-root, html) .c-photos .c-photos__caret { transition: none; } }
-/* Regression sweep Z (Nov 23, 2026): the unit inside the field ("days") grows with the text like the value beside it
- * (the kit draws it at a fixed 15–16px), and stays centred in the field. */
-:is(#c-root, html) .c-photos .c-setb-unit .c-in__suffix { top: 50%; transform: translateY(-50%); font-size: 0.9375rem; line-height: 1.25rem; }
-@media (max-width: 767px) {
-  :is(#c-root, html) .c-photos .c-setb-unit .c-in__suffix { font-size: 1rem; line-height: 1.25rem; }
-}

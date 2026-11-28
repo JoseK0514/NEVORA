@@ -10,6 +10,7 @@ import { BBusyLabel } from "@/components/owner-b/b-kit";
 import { FieldErrors, defaultEntries, formEntries, useFieldError, useFieldErrors, type FieldMessages } from "./wave-c-form";
 import { usePortalLang } from "@/lib/i18n/portal-lang";
 import { SETTINGS_COPY } from "./settings-copy";
+import "./settings-b-quantity.css";
 
 /* Settings in Direction B (Nov 23, 2026): the form pieces, drawn with the corporate kit's classes so the Direction B
  * layers dress them as every other Owner form (outlined 48px fields, labels above, the one error style, the solid teal
@@ -37,11 +38,12 @@ export function FieldB(props: FieldBProps) {
   const shown = error ?? held;
   const helpRef = help ? helpId ?? `${id}-help` : undefined;
   const errorId = shown ? `${id}-error` : undefined;
-  const describedBy = [control["aria-describedby"], errorId, helpRef].filter(Boolean).join(" ") || undefined;
+  const unitId = kind === "input" && unit ? `${id}-unit` : undefined;
+  const describedBy = [control["aria-describedby"], errorId, unitId, helpRef].filter(Boolean).join(" ") || undefined;
   const shared = { ...control, className: className ? `c-in ${className}` : "c-in", "aria-describedby": describedBy, "aria-invalid": shown ? true : undefined, ref: inputRef };
   const element = kind === "select" ? <select {...(shared as SelectHTMLAttributes<HTMLSelectElement>)} />
     : kind === "textarea" ? <textarea {...(shared as TextareaHTMLAttributes<HTMLTextAreaElement>)} />
-      : unit ? <span className="c-in__wrap c-setb-unit"><input {...(shared as InputHTMLAttributes<HTMLInputElement>)} /><span className="c-in__suffix" aria-hidden="true">{unit}</span></span>
+      : unit ? <span className="c-setb-quantity"><input {...(shared as InputHTMLAttributes<HTMLInputElement>)} /><span className="c-setb-quantity__unit" id={unitId}>{unit}</span></span>
         : <input {...(shared as InputHTMLAttributes<HTMLInputElement>)} />;
   return <div className="c-field c-setb-field" data-invalid={shown ? "true" : undefined}>
     <label className="c-field__label" htmlFor={id}>{label}{optional ? <span className="c-setb-opt"> (optional)</span> : null}</label>

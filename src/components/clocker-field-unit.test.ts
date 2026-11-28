@@ -1,14 +1,12 @@
-// Regression sweep Z (Nov 23, 2026): the unit inside Shift matching's and Punch photos' number fields ("minutes", "days")
-// grows with 200% text like the value beside it; the kit draws .c-in__suffix at a fixed 15–16px.
-import {readFileSync} from 'node:fs';
-import {join} from 'node:path';
-import {expect, it} from '@rstest/core';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, it } from '@rstest/core';
 
-it.each([['clocker-schedule-grace.css', 'c-grace'], ['clocker-photo/photo-settings.css', 'c-photos']])('%s sizes its field unit in rem, centred', (file, page) => {
-  const css = readFileSync(join(__dirname, file), 'utf8');
-  const rules = [...css.matchAll(new RegExp(`\\.${page} \\.c-setb-unit \\.c-in__suffix \\{([^}]*)\\}`, 'g'))].map(m => m[1]);
-  expect(rules.join(' ')).toMatch(/font-size: 0\.9375rem/);
-  expect(rules.join(' ')).toMatch(/font-size: 1rem/);
-  expect(rules.join(' ')).toContain('translateY(-50%)');
-  expect(rules.join(' ')).not.toMatch(/font-size: \d+px/);
+it('scales settings units with the text size on desktop and mobile', () => {
+  const css = readFileSync(join(__dirname, '../app/app/settings/settings-b-quantity.css'), 'utf8');
+  const unitRules = [...css.matchAll(/\.c-setb-quantity__unit\s*\{([^}]*)\}/g)].map(match => match[1]);
+  expect(unitRules).toHaveLength(2);
+  expect(unitRules[0]).toContain('font-size: 0.9375rem');
+  expect(unitRules[1]).toContain('font-size: 1rem');
+  expect(css).toMatch(/align-items:\s*center/);
 });

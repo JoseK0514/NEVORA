@@ -1,0 +1,22 @@
+/* Keep the browser's stepper inside the input and the localized unit in its own column. */
+.c-setb-quantity {
+  display: grid;
+  grid-template-columns: minmax(0, 7rem) max-content;
+  align-items: center;
+  column-gap: var(--b-space-12, 12px);
+  max-inline-size: 100%;
+}
+.c-setb-quantity > .c-in {
+  min-inline-size: 0;
+  width: 100%;
+  box-sizing: border-box;
+  font-variant-numeric: tabular-nums;
+}
+.c-setb-quantity__unit {
+  color: var(--c-grey);
+  font-size: 0.9375rem;
+  line-height: 1.25rem;
+}
+@media (max-width: 767px) {
+  .c-setb-quantity__unit { font-size: 1rem; }
+}
