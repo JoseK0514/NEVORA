@@ -547,7 +547,7 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
       const leave = employees.map(employee => ({employee, rows: absencesOn(absences, employee.id, date)})).filter(entry => entry.rows.length);
       return <section className="cm-agenda__day" key={date} aria-label={t.cardDay(date)}>
         <h3><button type="button" className="cm-agenda__heading" onClick={() => setFocus(date)}>
-          <span>{t.cardDay(date)}</span><span>{t.shifts(rows.length)}<CaretRightIcon size={15} aria-hidden="true" /></span>
+          <span>{t.cardDay(date)}</span><span>{t.shifts(rows.length)}<CaretRightIcon size={15} weight="bold" aria-hidden="true" /></span>
         </button></h3>
         {rows.length ? <BList label={t.shiftsOn(t.longWeekday(date))}>{rows.map(row => row.node)}</BList> : null}
         {leave.length ? <BList label={t.approvedTimeOffOn(t.longWeekday(date))}>{leave.map(({employee, rows: off}) =>
@@ -555,7 +555,7 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
       </section>;
     })}
     {absences.state === "unavailable" || employees.some(employee => !absenceKnown(employee.id)) ? <p className="b-state" role="status">{t.timeOffUnavailableReload}</p> : null}
-    {corp && <Link className="b-add" href={withRosterReturn(corp.addShiftHref, weekView)}><PlusIcon size={18} aria-hidden="true" />{t.addShift}</Link>}
+    {corp && <Link className="b-add" href={withRosterReturn(corp.addShiftHref, weekView)}><PlusIcon size={18} weight="bold" aria-hidden="true" />{t.addShift}</Link>}
   </BCard>;
   const bScreen = b && corp ? <BScreen>
     <BHero title={t.schedule} titleId="b-schedule-title" sub={b.sub} right={b.actions}>

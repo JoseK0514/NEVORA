@@ -585,6 +585,28 @@
   }
 }
 
+.cm-agenda__day + .cm-agenda__day { border-block-start: 1px solid var(--b-line); }
+.cm-agenda__day h3 { margin: 0; }
+.cm-agenda__heading {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--b-space-12);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--b-space-8) var(--b-space-16);
+  color: var(--b-ink);
+  background: transparent;
+  border: 0;
+  text-align: start;
+  font: inherit;
+  font-size: var(--b-fs-body-sm);
+  cursor: pointer;
+}
+.cm-agenda__heading > span:last-child { display: inline-flex; align-items: center; gap: var(--b-space-8); color: var(--b-grey); font-weight: 400; }
+.cm-agenda__heading svg { flex: none; }
+
 /* Phase 3 Spanish: keep the approved phone header until its inline space, measured
  * in text-relative units, needs the title/subtitle above Cancelar and Guardar. */
 @layer nv-b {
@@ -781,25 +803,3 @@
     }
   }
 }
-
-.cm-agenda__day + .cm-agenda__day { border-block-start: 1px solid var(--b-line); }
-.cm-agenda__day h3 { margin: 0; }
-.cm-agenda__heading {
-  appearance: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--b-space-12);
-  width: 100%;
-  min-height: 44px;
-  padding: var(--b-space-8) var(--b-space-16);
-  color: var(--b-ink);
-  background: transparent;
-  border: 0;
-  text-align: start;
-  font: inherit;
-  font-size: var(--b-fs-body-sm);
-  cursor: pointer;
-}
-.cm-agenda__heading > span:last-child { display: inline-flex; align-items: center; gap: var(--b-space-8); color: var(--b-grey); font-weight: 400; }
-.cm-agenda__heading svg { flex: none; }

@@ -67,10 +67,7 @@
 }
 
 @media screen and (max-width: 767px) {
-  .c-sched > .c-schedule-pay { display: contents; }
   #schedule-labor-cost { margin: 0 var(--b-gutter) var(--b-space-12); }
-  #schedule-labor-cost .c-row__detail > span { white-space: normal; overflow-wrap: anywhere; }
-
 }
 @media print {
   .c-sched .c-schedule-pay { display: none !important; }
@@ -78,3 +75,13 @@
 #schedule-labor-cost { scroll-margin-block-start: 6rem; white-space: normal; }
 .lc-calculation { margin-block: var(--b-space-8); }
 .lc-calculation dd { margin-inline-start: 0; font-variant-numeric: tabular-nums; }
+@layer nv-b {
+  @media screen and (max-width: 767px) {
+    html body .app-shell[data-nv-b] .c-sched > .c-schedule-pay { display: contents !important; }
+    html body .app-shell[data-nv-b] #schedule-labor-cost .c-card__label,
+    html body .app-shell[data-nv-b] #schedule-labor-cost .c-row__detail,
+    html body .app-shell[data-nv-b] #schedule-labor-cost .c-row__detail > span {
+      white-space: normal !important; overflow: visible !important; line-clamp: unset !important; -webkit-line-clamp: unset !important;
+    }
+  }
+}
