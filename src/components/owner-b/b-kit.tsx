@@ -267,21 +267,21 @@ export function BSpin({ small }: { small?: boolean }) {
 }
 /** Phase 7 (package C): a busy control's words. The label and the busy words share one grid cell (b-shimmer.css), so the
  * control is as wide as the longer of the two before, during and after: nothing shifts. The hidden one is
- * visibility:hidden, which also keeps it out of the accessible name. The spinner exists only while busy. */
-export function BBusyLabel({ busy, busyLabel, children }: { busy: boolean; busyLabel?: ReactNode; children: ReactNode }) {
+ * visibility:hidden, which also keeps it out of the accessible name. The indicator exists only while busy; saves can opt into sequential dots. */
+export function BBusyLabel({ busy, busyLabel, children, indicator = "spin" }: { busy: boolean; busyLabel?: ReactNode; children: ReactNode; indicator?: "spin" | "dots" }) {
   return <span className="b-busy">
     <span className="b-busy__idle" data-b-off={busy ? "" : undefined}>{children}</span>
-    <span className="b-busy__on" data-b-off={busy ? undefined : ""} aria-hidden={busy ? undefined : true}>{busy ? <BSpin small /> : <span className="b-spin-slot" aria-hidden="true" />}{busyLabel ?? children}</span>
+    <span className="b-busy__on" data-b-off={busy ? undefined : ""} aria-hidden={busy ? undefined : true}>{indicator === "dots" ? (busy ? <span className="b-save-dots" aria-hidden="true"><i /><i /><i /></span> : <span className="b-save-dots-slot" aria-hidden="true" />) : (busy ? <BSpin small /> : <span className="b-spin-slot" aria-hidden="true" />)}{busyLabel ?? children}</span>
   </span>;
 }
 /** `busy` (Phase 7, package C): the button is working. It keeps its width and shows the spinner with `busyLabel` (its own
  * label when none is given), sets aria-busy and takes no second press. Leave `busy` out for a button that never waits. */
 /** `keepFocus` (Nov 26, 2026): while busy the button stays focusable (aria-disabled, and presses are ignored) instead of
  * `disabled`, which would drop keyboard focus to the page; for Try again, where focus must stay put if it fails again. */
-export function BButton({ kind = "teal", full, big, children, label, onClick, disabled, type = "button", name, value, busy, busyLabel, keepFocus }: { kind?: BtnKind; full?: boolean; big?: boolean; children: ReactNode; label?: string; onClick?: () => void; disabled?: boolean; type?: "button" | "submit"; name?: string; value?: string; busy?: boolean; busyLabel?: ReactNode; keepFocus?: boolean }) {
+export function BButton({ kind = "teal", full, big, children, label, onClick, disabled, type = "button", name, value, busy, busyLabel, busyIndicator, keepFocus }: { kind?: BtnKind; full?: boolean; big?: boolean; children: ReactNode; label?: string; onClick?: () => void; disabled?: boolean; type?: "button" | "submit"; name?: string; value?: string; busy?: boolean; busyLabel?: ReactNode; busyIndicator?: "spin" | "dots"; keepFocus?: boolean }) {
   const held = keepFocus && busy;
   return <button className={btn(kind, full, big)} type={type} aria-label={label} aria-busy={busy || undefined} aria-disabled={held || undefined} onClick={held ? undefined : onClick} disabled={disabled || (busy && !keepFocus) || undefined} name={name} value={value}>
-    {busy === undefined ? children : <BBusyLabel busy={busy} busyLabel={busyLabel}>{children}</BBusyLabel>}</button>;
+    {busy === undefined ? children : <BBusyLabel busy={busy} busyLabel={busyLabel} indicator={busyIndicator}>{children}</BBusyLabel>}</button>;
 }
 
 /** The dark ink tile for money moments (Home's Payday). */

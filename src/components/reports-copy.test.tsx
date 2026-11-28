@@ -85,3 +85,24 @@ describe('Insights in Spanish (Rondo Spanish, G98)', () => {
     expect(html).toContain('Tu sesión terminó');expect(html).toContain('Iniciar sesión');expect(html).not.toContain('Sign in');
   });
 });
+
+it.each(['en', 'es'] as const)('keeps historical report timecard links bound to source dates in %s', lang => {
+ const html = renderToStaticMarkup(<PortalLangProvider lang={lang}><ReportsView report={report} state="ready" /></PortalLangProvider>);
+ const links = [...html.matchAll(/href="([^"]*\/app\/timecards[^"]*)"/g)].map(match => match[1]);
+ expect(links.length).toBeGreaterThan(0);
+ expect(links.every(href => href === '/app/timecards?start=2026-09-21&amp;end=2026-09-27')).toBe(true);
+});
+
+it.each(['en', 'es'] as const)('offers a selected-period timecard link on the interactive %s report, populated or empty', lang => {
+ const empty = projectReports({workspaceId:'W1',timeZone:report.timeZone,observedAt:report.observedAt,period,cards:[],schedules:[],requests:[],changes:[],publications:[],attendanceSources:[],publishedWeeks:[]});
+ for (const source of [report, empty]) {
+  const html = renderToStaticMarkup(<PortalLangProvider lang={lang}><CorpReportsView report={source} state="ready" /></PortalLangProvider>);
+  expect(html).not.toContain('c-ins-print');
+  expect(html.match(/href="\/app\/timecards\?start=2026-09-21&amp;end=2026-09-27"/g)).toHaveLength(1);
+  expect(html).toContain(REPORTS_COPY[lang].reviewTimecards);
+ }
+ for (const state of ['loading', 'not_allowed', 'access_lost', 'unavailable'] as const) {
+  const html = renderToStaticMarkup(<PortalLangProvider lang={lang}><CorpReportsView report={null} state={state} /></PortalLangProvider>);
+  expect(html).not.toContain('href="/app/timecards');
+ }
+});

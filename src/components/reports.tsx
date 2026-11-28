@@ -25,7 +25,7 @@ import {InfoIcon} from '@phosphor-icons/react/dist/ssr/Info';
 import {Avatar,Card,KitLink,Row,Rows,StatGrid,Status,Tile,type KitTone} from './kit/kit';
 import {keepWhole} from '../lib/keep-whole';
 import {CaretRightIcon} from '@phosphor-icons/react/dist/ssr/CaretRight';
-import { CorpBody,CorpButtonLink,CorpCard,CorpNav,CorpPage,CorpPill,CorpRow,CorpRows,CorpStats,CorpTitle } from './corp/corp';
+import { CorpBody,CorpButtonLink,CorpCard,CorpLink,CorpNav,CorpPage,CorpPill,CorpRow,CorpRows,CorpStats,CorpTitle } from './corp/corp';
 import './reports-corp.css';
 import {scheduledDays} from '@/lib/reports/scheduled-days';
 import {reviewCopy} from './review-details/copy';
@@ -349,7 +349,7 @@ export function CorpReportsView({report,state}:{report:PeriodReports|null;state:
  const unconfirmed=plan?[...plan].filter(([,day])=>day.state==='unconfirmed').map(([date])=>date):[];
  const named=(dates:string[])=>dates.length<=3?dates.map(date=>dayLabel(date,locale)).join(', '):c.days(dates.length);
  return <>
-  <CorpCard id="ins-labor" label={c.hoursWorked} aside={gap!==null&&gap!==BigInt(0)?<CorpPill tone={gap>BigInt(0)?'neutral':'amber'}>{gap>BigInt(0)?c.underPlan(spoken(gap)):c.overPlan(spoken(gap))}</CorpPill>:undefined}>{/* Review B5 (NV-072): over plan is an amber chip */}
+  <CorpCard id="ins-labor" label={c.hoursWorked} footer={<CorpLink href={timecardsHref(report.period)}>{c.reviewTimecards}</CorpLink>} aside={gap!==null&&gap!==BigInt(0)?<CorpPill tone={gap>BigInt(0)?'neutral':'amber'}>{gap>BigInt(0)?c.underPlan(spoken(gap)):c.overPlan(spoken(gap))}</CorpPill>:undefined}>{/* Review B5 (NV-072): over plan is an amber chip */}
    <div className="c-ins__labor"><b className="c-num">{spoken(recorded)}</b>{planned!==null?<span className="c-num">{c.ofPlanned(spoken(planned))}</span>:null}</div>
    {/* Review B5 (NV-072): over plan, the planned part is teal and the excess amber (the bar never looks calm and full). */}
    {planned!==null?gap!==null&&gap<BigInt(0)&&recorded>BigInt(0)

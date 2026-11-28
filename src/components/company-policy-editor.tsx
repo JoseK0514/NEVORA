@@ -6,7 +6,7 @@ import {ArrowCounterClockwiseIcon} from "@phosphor-icons/react/dist/ssr/ArrowCou
 import {ShieldWarningIcon} from "@phosphor-icons/react/dist/ssr/ShieldWarning";
 import {CaretRightIcon} from "@phosphor-icons/react/dist/ssr/CaretRight";
 import {BState} from "./owner-b/b-kit";
-import {CorpFormFooter} from "./corp/corp";
+import {CorpFormFooter,CorpRow} from "./corp/corp";
 import {FieldB,ResultB,SwitchRowB} from "@/app/app/settings/settings-b-form";
 import {formatBusinessDateTimeInput,policyEffectiveInstant} from "@/lib/business-time";
 import type {CompanyPolicyHistory,PolicyScopeHistory,PolicyHistoryRevision} from "@/lib/business-improvements/company-policies/history";
@@ -251,6 +251,10 @@ export function CompanyPolicyEditor({history:initialHistory,locations,timeZone}:
           <div className="c-only-phone c-setb-phoneacts"><button className="c-btn" disabled={busy||conflict||!writable||(!pending&&draft.recoveryFrom!==null&&!reviewed)} type="submit">{busy?"Saving…":pending?"Try saving again":"Save replacement version"}</button></div></>:null}
         </form>
       </>:<p className="c-note q-policy-legal">{t.neverChangePay}</p>}
+      <section className="c-card" aria-label={t.reviewClockIns}>
+        <p className="c-setb-cardnote">{t.reminderScope}</p>
+        <ul className="c-rows"><li><CorpRow href="/app?view=attendance" title={t.reviewClockIns} chevron /></li></ul>
+      </section>
       <section className="c-card" aria-labelledby="policy-records-label">
         <div className="c-card__head"><h2 className="c-card__label" id="policy-records-label">{t.records}</h2></div>
         <ul className="c-rows">{draft?<li className="q-policy-private"><PrivateLaborReview settings={draft.settings} scope={scope} timeZone={timeZone} open={draft.recoveryFrom!==null} t={t}/></li>:null}<li><details className="cp-details"><summary className="c-row c-row--one"><span className="c-row__main"><span className="c-row__title">{t.history}</span></span><span className="c-row__value c-row__value--soft">{current.state==="not_configured"?t.noChangesYet:t.revision(current.expectedRevision)}</span><CaretRightIcon weight="bold" className="c-chev" aria-hidden="true"/></summary><div className="cp-details__body policy-history"><p>{t.historyIntro}</p><ul>{history.revisions.filter(item=>item.locationId===(scope||null)).sort((a,b)=>b.revision-a.revision).map(item=><li key={item.operationId}><strong>{t.revision(item.revision)}</strong> · {when(item.changedAt)}<br/>{item.state==="unavailable"?<span className="policy-history-unavailable">{t.unusableInHistory}</span>:item.revision===current.expectedRevision?t.currentRevision:t.earlierRevision}<br/>{item.changedKeys===null?t.changeDetailsUnavailable:item.changedKeys.map(key=>{const rule=fields.find(([name])=>key.includes(name));return rule?t.fields[rule[0]]:({"labor.compensation":t.compensationReference,"labor.rates":t.employeeRates,"labor.budgets":t.laborBudgets,"labor.calculationMethod":t.calculationReference}[key]??t.policySetting);}).join(", ")||t.noRuleChanges}</li>)}</ul>{!history.revisions.some(item=>item.locationId===(scope||null))?<p>{t.noSavedChanges}</p>:null}

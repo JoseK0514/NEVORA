@@ -194,7 +194,7 @@ export function ClockerSignInView({ device, eligible, reason, t, lang, choice, s
     </div>
     {locked ? <button type="button" className="b-btn b-btn--teal b-btn--full ck-signin__go" onClick={() => window.location.reload()}>{t.signInReload}</button>
       : changed || saving ? <button type="button" className="b-btn b-btn--teal b-btn--full ck-signin__go" aria-busy={saving || undefined} onClick={onSave}>
-        <BBusyLabel busy={saving} busyLabel={t.saving}>{choice === 'NAME_PICKER' ? t.signInTurnOn : t.signInSave}</BBusyLabel></button> : null}
+        <BBusyLabel busy={saving} busyLabel={t.saving} indicator="dots">{choice === 'NAME_PICKER' ? t.signInTurnOn : t.signInSave}</BBusyLabel></button> : null}
   </div>;
 }
 

@@ -196,7 +196,7 @@ export function PoliciesScreen({ lang = "en", initial }: PoliciesScreenProps) {
           : <div className="c-empty c-empty--card"><span className="c-empty__title">{t.emptyTitle}</span><span className="c-empty__body">{t.emptyBody}</span></div>}
         <ul className="c-rows c-setb-adds">{adds.map(add => <li key={add.key}><CorpRow onClick={busy ? undefined : () => open(null, add.kind)} disabled={busy} icon={<PlusIcon weight="bold" />} title={add.label} chevron={false} /></li>)}</ul>
         <p className="c-setb-cardnote">{t.policiesNote}</p>
-        <details className="c-setb-cardnote"><summary>{t.accrualTitle}</summary><p>{t.accrualHelp}</p></details>
+        <p className="c-setb-cardnote">{t.accrualHelp}</p>
       </CorpCard>
     </>;
   }

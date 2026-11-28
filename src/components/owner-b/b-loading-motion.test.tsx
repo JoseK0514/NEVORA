@@ -103,7 +103,7 @@ describe("one shimmer, from the shared placeholder", () => {
     expect(read("components/owner-b/b-loading.tsx")).not.toMatch(/animation|shimmer"/);
   });
   it("is one keyframe that moves a pseudo-element by transform only, slowly, after a wait", () => {
-    expect([...shimmer.matchAll(/@keyframes ([\w-]+)/g)].map(match => match[1])).toEqual(["b-shimmer", "b-arrive"]);
+    expect([...shimmer.matchAll(/@keyframes ([\w-]+)/g)].map(match => match[1])).toEqual(["b-shimmer", "b-arrive", "b-save-dot"]);
     expect(shimmer).toContain("@keyframes b-shimmer { from { transform: translateX(-100%); } to { transform: translateX(var(--b-shimmer-span)); } }");
     expect(readFileSync(join(process.cwd(), 'src/app/b-tokens.css'), 'utf8')).toMatch(/--b-dur-shimmer: 1600ms; --b-delay-shimmer: 300ms; --b-dur-spin: 800ms;/);
     // Before the wait is over the band sits outside its block.
@@ -204,6 +204,21 @@ describe("a busy button", () => {
     expect(shimmer).toMatch(/\.b-busy > \* \{ grid-area: 1 \/ 1;/);
     expect(shimmer).toMatch(/\.b-busy > \[data-b-off\] \{ visibility: hidden; \}/);
     expect(shimmer).toMatch(/\.b-spin-slot \{ display: block; flex: none; width: 16px; height: 16px; \}/);
+  });
+  it("saving can opt into three dots, with an equal reserved slot and no idle animation", () => {
+    const idle = renderToStaticMarkup(<BButton busy={false} busyIndicator="dots" busyLabel="Saving…">Save</BButton>);
+    const busy = renderToStaticMarkup(<BButton busy busyIndicator="dots" busyLabel="Saving…">Save</BButton>);
+    expect(idle).toContain('class="b-save-dots-slot"');
+    expect(idle).not.toContain('class="b-save-dots"');
+    expect(busy).toContain('<span class="b-save-dots" aria-hidden="true"><i></i><i></i><i></i></span>');
+    expect(busy).not.toContain('b-spin');
+    expect(shimmer).toContain(':is(.b-save-dots, .b-save-dots-slot) { display: inline-flex; flex: none; align-items: center; gap: 3px; width: 18px; height: 16px; }');
+    const motion = shimmer.slice(shimmer.indexOf(':is(.b-save-dots, .b-save-dots-slot)'));
+    expect(motion).toContain('@media (prefers-reduced-motion: no-preference)');
+    expect(motion).toContain('animation: b-save-dot var(--b-dur-shimmer) step-end infinite;');
+    expect(motion).toContain('animation-delay: calc(var(--b-dur-shimmer) / 6);');
+    expect(motion).toContain('animation-delay: calc(var(--b-dur-shimmer) / 3);');
+    expect(motion).toContain('@keyframes b-save-dot { 0%, 75%, 100% { opacity: 0.3; } 25%, 74% { opacity: 1; } }');
   });
   it("without busy words it keeps its own label beside the spinner", () => {
     expect(renderToStaticMarkup(<BBusyLabel busy>Approve</BBusyLabel>)).toContain('<span class="b-busy__on"><span class="b-spin b-spin--sm" aria-hidden="true"></span>Approve</span>');

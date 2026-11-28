@@ -1,3 +1,4 @@
+import { balanceFromReviewHref } from '@/components/time-off-admin/review-navigation';
 import { RequestPaidDetails } from '@/components/time-off-admin/request-paid-details';
 import {ScopedReadFrame} from '@/components/company-access/scoped-read-frame';
 import type { PortalLang } from "@/lib/i18n/portal-lang";
@@ -137,7 +138,7 @@ function FocusedReview({ request, origin, error, others, timeZone, lang, isOwner
         {sent ? <span className="c-line3">{sent}</span> : null}
       </div>
       <CorpRows label={t.week}>
-        {isOwner && request.ptoPolicyId ? <li><CorpRow href={`/app/employees/${encodeURIComponent(request.employeeId)}/time-off`} title={ptoCopy(lang).accountTitle} chevron /></li> : null}
+        {isOwner && request.ptoPolicyId ? <li><CorpRow href={balanceFromReviewHref(request.employeeId, request.id, origin)} title={ptoCopy(lang).accountTitle} chevron /></li> : null}
         <li><CorpRow href={`/app/schedule?week=${encodeURIComponent(week)}`} bold title={t.seeSchedule} chevron /></li>
         {offNames ? <li><CorpRow title={offLabel} value={offNames.length ? offNames.join(", ") : t.none} valueTone="soft" /></li> : null}
       </CorpRows>

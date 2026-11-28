@@ -82,7 +82,7 @@ export async function ManagerProfilePage({ proof, lang = 'en' }: { proof: Sessio
         {/* Jose, Nov 26, 2026: the account language, as on the Employee Profile. */}
         <ManagerLanguageRow lang={lang} />
         <li className="pmp-passkeys"><PasskeySection asRow lang={lang} /></li>
-        <AccountPrivacyLinks variant="quiet" quietCopy={profilePrivacyCopy[lang]} />
+        <AccountPrivacyLinks lang={lang} variant="quiet" quietCopy={profilePrivacyCopy[lang]} />
       </>} />
     </div>
   </div>;

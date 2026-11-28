@@ -1,3 +1,5 @@
+import { policyHref } from "@/lib/legal/policy-navigation";
+import type { AuthLang } from "@/lib/auth-copy";
 import Link from "next/link";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/ssr/CaretDown";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/ssr/CaretRight";
@@ -16,15 +18,15 @@ const rows = [
 
 /** Profile, every role: the policies, support and Delete my account. Hidden while the policies are unpublished.
  * `settings` draws it like the employee Profile's Settings list (Signature); the default is the kit card. */
-export function AccountPrivacyLinks({ variant = "card", sectionClassName = "", headingClassName = "", quietCopy }: {
-  variant?: "card" | "settings" | "quiet"; sectionClassName?: string; headingClassName?: string;
+export function AccountPrivacyLinks({ variant = "card", sectionClassName = "", headingClassName = "", quietCopy, lang }: {
+  lang?: AuthLang; variant?: "card" | "settings" | "quiet"; sectionClassName?: string; headingClassName?: string;
   quietCopy?: {heading:string;links:Partial<Record<(typeof rows)[number]["href"],string>>};
 }) {
   if (!policiesVisible()) return null;
   // Quiet (v4): one "Privacy and terms" row that opens to the policies, Support and Delete my account.
   if (variant === "quiet") return (
     <li><details className="q-details account-privacy" id="profile-privacy"><summary className="q-row q-row--one"><span className="q-rt"><b>{quietCopy?.heading ?? "Privacy and terms"}</b></span><CaretDownIcon className="q-chev q-chev--down" weight="bold" aria-hidden="true" /></summary>
-      <ul className="q-list">{rows.map(row => <li key={row.href}><Link className="q-row q-row--one" href={row.href} prefetch={false} style={{ paddingLeft: 36 }}>
+      <ul className="q-list">{rows.map(row => <li key={row.href}><Link className="q-row q-row--one" href={lang ? policyHref(row.href, "/app/profile#profile-privacy", lang) : row.href} prefetch={false} style={{ paddingLeft: 36 }}>
         <span className="q-rt"><b>{quietCopy?.links[row.href] ?? row.title}</b></span><CaretRightIcon weight="bold" className="q-chev" aria-hidden="true" /></Link></li>)}</ul>
     </details></li>
   );
@@ -33,7 +35,7 @@ export function AccountPrivacyLinks({ variant = "card", sectionClassName = "", h
       <h2 id="account-privacy-title" className={headingClassName}>Privacy and your account</h2>
       <div className="profile-settings-list">
         {rows.map(({ href, title, meta, Icon }) => (
-          <Link key={href} className="profile-setting-row" href={href} prefetch={false}>
+          <Link key={href} className="profile-setting-row" href={lang ? policyHref(href, "/app/profile#profile-privacy", lang) : href} prefetch={false}>
             <span className="profile-setting-copy"><Icon size={20} weight="bold" aria-hidden="true" /><span><strong>{title}</strong><small>{meta}</small></span></span>
             <CaretRightIcon className="profile-setting-caret" size={18} weight="bold" aria-hidden="true" />
           </Link>
@@ -47,7 +49,7 @@ export function AccountPrivacyLinks({ variant = "card", sectionClassName = "", h
       <ul className="nv-rows">
         {rows.map(row => (
           <li key={row.href}>
-            <Link className="nv-row" href={row.href} prefetch={false}>
+            <Link className="nv-row" href={lang ? policyHref(row.href, "/app/profile#profile-privacy", lang) : row.href} prefetch={false}>
               <span className="nv-row__text"><span className="nv-row__title">{row.title}</span><span className="nv-row__meta">{row.meta}</span></span>
               <CaretRightIcon className="nv-row__chev" size={18} weight="bold" aria-hidden="true" />
             </Link>

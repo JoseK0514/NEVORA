@@ -226,3 +226,7 @@ html body .app-shell.nevora-portal .page-frame .request-hub .request-hub-group h
 @media (prefers-reduced-motion: reduce) {
   .request-hub-row { transition: none; }
 }
+/* The mobile navigation band already displays the heading on this primary destination. */
+@media (max-width: 767px) {
+  .app-shell[data-nv-b] .owner-request-hub > .c-title--wide { display: none !important; }
+}

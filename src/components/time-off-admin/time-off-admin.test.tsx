@@ -93,6 +93,15 @@ describe('balance', () => {
     const html = renderToStaticMarkup(<AccountScreen {...base} initial={{ load: ready }} />);
     for (const text of ['Time off balance', 'Ana Torres', '32 h', 'Earned · Vacation', '+4 h', 'Time off approved · Vacation', '−8 h', 'Opening balance · Vacation', 'Balance from paper records', 'Adjust balance']) expect(html, text).toContain(text);
   });
+  it('labels the preserved request return distinctly from the employee profile in both languages', () => {
+    const backHref = '/app/requests?tab=pending&requestId=request-42&from=requests&filter=all';
+    for (const lang of ['en', 'es'] as const) {
+      const html = renderToStaticMarkup(<AccountScreen {...base} lang={lang} backHref={backHref} backLabel={ptoCopy(lang).backToRequest} initial={{ load: ready }} />);
+      expect(html).toContain(lang === 'en' ? 'Back to request' : 'Volver a la solicitud');
+      expect(html).toContain('requestId=request-42');
+      expect(html).toContain('id="pto-balances"');
+    }
+  });
   it('validates an adjustment and refuses a negative balance before sending', () => {
     const d = { code: 'VACATION', mode: 'remove' as const, amount: '40', date: '2026-11-20', note: 'Payout' };
     expect(draftDelta(d)).toBe(-2400);

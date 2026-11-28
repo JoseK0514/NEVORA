@@ -68,6 +68,8 @@ describe('every state of "How staff sign in"', () => {
     expect(html).toContain('<fieldset disabled=""');
     expect(html).toContain('class="b-btn b-btn--teal b-btn--full ck-signin__go" aria-busy="true"');
     expect(html).toContain(t.saving); expect(html).toContain('b-busy');
+    expect(html).toContain('<span class="b-save-dots" aria-hidden="true"><i></i><i></i><i></i></span>');
+    expect(draw({ choice: 'NAME_PICKER', status: { kind: 'idle' } })).not.toContain('class="b-save-dots"');
   });
   it('saved: a green kit notice that says what the tablet does now, and nothing left to press', () => {
     const picker = draw({ device: { ...kitchen, signInMode: 'NAME_PICKER', version: 8 }, choice: 'NAME_PICKER', status: { kind: 'saved', mode: 'NAME_PICKER' } });

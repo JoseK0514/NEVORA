@@ -52,6 +52,7 @@ const en = {
   // The fact under the saved title: the policy's name and whether people can use it.
   policySavedLine: (name: string, hours: string, on: boolean) => on ? `${name} is on at ${hours} a day` : `${name} is off; balances and history stay`,
   // Person › Time off balance
+  backToRequest: "Back to request",
   accountTitle: "Time off balance",
   entry: "Time off balance",
   entryLabel: (name: string) => `Time off balance for ${name}`,
@@ -172,6 +173,7 @@ const es: PtoCopy = {
   problems: n => n === 1 ? "1 cosa por corregir arriba" : `${n} cosas por corregir arriba`,
   policySaved: "Se guardó la política",
   policySavedLine: (name, hours, on) => on ? `${name} está activa con ${hours} al día` : `${name} está inactiva; los balances y el historial se quedan`,
+  backToRequest: "Volver a la solicitud",
   accountTitle: "Balance de días libres",
   entry: "Balance de días libres",
   entryLabel: name => `Balance de días libres de ${name}`,

@@ -1,3 +1,4 @@
+import { policyHref } from "@/lib/legal/policy-navigation";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { requireSession, requireSessionMutationProof } from "@/lib/auth/session";
@@ -99,7 +100,7 @@ export default async function HelpPage() {
   const employee = !manager;
   const work = section("Questions about your work"), signIn = section("Signing in"), contact = section("Contact support"), report = section("Reporting content");
   const legal = policiesVisible();
-  const doc = (slug: string) => employee ? `/app/profile/${slug}` : `/${slug}`;
+  const doc = (slug: string) => employee ? `/app/profile/${slug}` : policyHref(`/${slug}`, "/app/help", lang);
   // "Report a problem": what to include (the second Contact paragraph) and how to report content; no unconfirmed facts.
   const reportBlocks = [...(contact?.blocks.slice(1) ?? []), ...(report?.blocks ?? [])];
   return <CorpPage className="c-help c-page--narrow" labelledBy="help-title" lang={lang === "es" ? "es" : undefined}>

@@ -309,3 +309,13 @@ it('a generated result checks launch policy before saving the verified CSV',asyn
 });
 
 it('keeps the loaded payroll view through an online window focus change',async()=>{reads();await mount();windowEvent('blur');windowEvent('focus');await flush();expect(html()).toContain('PRIVATE Payroll Employee');expect(rs.mocked(fetch)).toHaveBeenCalledTimes(2);});
+
+it('returns a completed historical export to the same applied timecard period', async () => {
+ generatedReads(45000);
+ await mount();
+ selectEmployee();
+ click('Create export');
+ await rs.waitFor(()=>expect(html()).toContain('Download CSV'),{interval:1});
+ const back=html().match(/<a\b(?=[^>]*class="c-nav__back")[^>]*>/)?.[0];
+ expect(back).toContain('href="/app/timecards?start=2026-09-21&amp;end=2026-09-27"');
+});

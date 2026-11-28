@@ -46,7 +46,7 @@ describe('first paint', () => {
     expect(html).not.toMatch(/<div class="q-hd"><h1[^>]*>Clocker PIN<\/h1><p>/);
     expect(html).not.toContain('type="password"'); expect(html.match(/type="text" inputMode="numeric" autoComplete="off"/g)).toHaveLength(2);
     expect(html.match(/<label class="ck-field__l" for="(new|confirm)-clocker-pin">/g)).toHaveLength(2);
-    expect(html.match(/b-btn b-btn--teal/g)).toHaveLength(1); expect(html).toMatch(/disabled="">Save PIN</);
+    expect(html.match(/b-btn b-btn--teal/g)).toHaveLength(1); expect(html).toMatch(/disabled=""><span class="b-busy">/); expect(html).toContain('class="b-busy__idle">Save PIN</span>');
   });
   it('reset says the old PIN stops working, and never shows it', () => {
     const html = editor(4);
@@ -91,6 +91,30 @@ describe('saving, driven through the form’s handlers', () => {
     rs.stubGlobal('FormData', FakeFormData); rs.stubGlobal('crypto', {randomUUID: () => '4a9c7ed1-9b42-4dc0-8847-324d7ade7832'});
   });
   afterEach(() => { hooks.on = false; rs.unstubAllGlobals(); });
+
+  it.each(['en', 'es'] as const)('shows three decorative saving dots only while the %s save is outstanding', async (language) => {
+    lang = language;
+    let finish!: (result: PinActionResult) => void;
+    action.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+    const nodes = draw();
+    const dots = () => all(tree).filter(node => node.props.className === 'b-save-dots');
+    expect(dots()).toHaveLength(0);
+    const form = nodes.find(node => node.type === 'form')!;
+    const event = {preventDefault() {}, currentTarget: {fields: {employeeId: 'QA-1', expectedVersion: '0', pin: '2468', confirmPin: '2468'}, reset}};
+    const saving = (form.props.onSubmit as (event: unknown) => Promise<void>)(event);
+    draw();
+    const save = all(tree).find(node => node.type === 'button' && node.props.type === 'submit')!;
+    expect(save.props['aria-busy']).toBe(true); expect(save.props.disabled).toBe(true);
+    expect(dots()).toHaveLength(1); expect(dots()[0].props['aria-hidden']).toBe('true');
+    expect(all(dots()[0]).filter(node => node.type === 'i')).toHaveLength(3);
+    expect(text(all(tree).find(node => node.props.role === 'status'))).toBe(language === 'en' ? 'Saving the PIN.' : 'Guardando el PIN.');
+    expect(words()).not.toContain('2468'); expect(reset).toHaveBeenCalledTimes(1);
+    await (form.props.onSubmit as (event: unknown) => Promise<void>)(event);
+    expect(action).toHaveBeenCalledTimes(1);
+    finish({ok: false, error: 'Try again'}); await saving; draw();
+    expect(dots()).toHaveLength(0);
+    expect(all(tree).find(node => node.type === 'button' && node.props.type === 'submit')?.props['aria-busy']).toBeUndefined();
+  });
 
   it('two different PINs send nothing: the one error style under the second field, which is cleared', async () => {
     draw(); hooks.refs[2] = {current: confirmField};

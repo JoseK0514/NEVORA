@@ -224,3 +224,40 @@ describe("Delete my account", () => {
     expect(html).not.toContain("em-delete-confirm");
   });
 });
+
+
+it.each(['en', 'es'] as const)('keeps policy journeys from Owner Help in %s and returns to role-aware Help', async lang => {
+  const searchParams = Promise.resolve({ returnTo: '/app/help', lang });
+  for (const Page of [PrivacyPage, TermsPage, AccountDeletionPage]) {
+    const html = renderToStaticMarkup(await Page({ searchParams }));
+    expect(html).toContain(`lang="${lang}"`);
+    expect(html).toContain('href="/app/help"');
+    expect(html).toContain(lang === 'es' ? '>Ayuda</a>' : '>Help</a>');
+    // The published document may explain signing in; only the navigation must avoid the detour.
+    const chrome = html.slice(0, html.indexOf('class="q-hd q-doc__hd"'));
+    expect(chrome).not.toContain('href="/login"');
+    expect(html).not.toContain('href="/support"');
+    expect(html).toContain(`returnTo=%2Fapp%2Fhelp&amp;lang=${lang}`);
+    expect(html).toContain(`returnTo=%2Fapp%2Fhelp&amp;lang=${lang === 'es' ? 'en' : 'es'}`);
+  }
+  const deletion = renderToStaticMarkup(await AccountDeletionPage({ searchParams }));
+  expect(deletion).toContain('href="/app/account/delete"');
+});
+
+it('returns personal policies to Profile and carries the safe return through document links', async () => {
+  const html = renderToStaticMarkup(await TermsPage({ searchParams: Promise.resolve({ returnTo: '/app/profile#profile-privacy', lang: 'es' }) }));
+  expect(html).toContain('href="/app/profile#profile-privacy"');
+  expect(html).toContain('>Perfil</a>');
+  expect(html).toContain('href="/privacy?returnTo=%2Fapp%2Fprofile%23profile-privacy&amp;lang=es"');
+  const links = renderToStaticMarkup(<AccountPrivacyLinks variant="quiet" lang="es" />);
+  expect(links).toContain('href="/terms?returnTo=%2Fapp%2Fprofile%23profile-privacy&amp;lang=es"');
+  expect(links).toContain('href="/app/help"');
+});
+
+it.each(['https://evil.invalid', '//evil.invalid', '/app/employees', '/app/help?next=evil', ['/app/help']])('rejects non-allowlisted policy return %j and preserves the public default', async returnTo => {
+  const html = renderToStaticMarkup(await PrivacyPage({ searchParams: Promise.resolve({ returnTo, lang: 'es' }) }));
+  expect(html).toContain('href="/login"');
+  expect(html).toContain('>Sign in</a>');
+  expect(html).not.toContain('evil.invalid');
+  expect(html).toContain('href="/terms"');
+});

@@ -7,12 +7,13 @@ import { CorpCard, CorpNav, CorpPage, CorpRow, CorpRows, CorpSection, CorpTitle 
 import type { EnabledModules } from "@/lib/workspace-presentation/modules";
 import type { PortalLang } from "@/lib/i18n/portal-lang";
 import { ownerHubCopy } from "./owner-hub-copy";
+import "./request-hub.css";
 
 /** Navigation only: decisions, authority checks and receipts stay in the owning feature.
  * Closed intake does not hide existing requests or their history (modules.ts). */
 export function OwnerRequestHub({ modules, lang }: { modules: EnabledModules; lang: PortalLang }) {
   const t = ownerHubCopy[lang];
-  return <CorpPage className="c-page--narrow" labelledBy="owner-requests-title" lang={lang}>
+  return <CorpPage className="c-page--narrow owner-request-hub" label={t.title} lang={lang}>
     <CorpNav back={{ href: "/app", label: t.home }} title={t.title} titleId="owner-requests-nav" phoneOnly />
     <CorpTitle id="owner-requests-title" title={t.title} wide />
     <CorpSection id="owner-request-review" label={t.review}>

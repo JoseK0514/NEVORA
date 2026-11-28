@@ -25,7 +25,7 @@ type Custody = { command: PostCommand; status: "sending" | "unknown" | "checking
 type Issue = "conflict" | "invalid" | "denied" | "signed_out";
 type Problem = "amount" | "below" | "date" | "note";
 
-export type AccountScreenProps = { employeeId: string; name: string; firstName: string; backHref: string; today: string; actors: Record<string, string>; actorId: string;
+export type AccountScreenProps = { employeeId: string; name: string; firstName: string; backHref: string; backLabel?: string; today: string; actors: Record<string, string>; actorId: string;
   lang?: PtoLang; initial?: { load?: Load; step?: Step; draft?: Draft; custody?: Custody; issue?: Issue } };
 const TITLE_ID = "pto-acc-title";
 
@@ -60,7 +60,7 @@ export function entryDetail(entry: PtoEntry, t: PtoCopy, actors: Record<string, 
 }
 
 export function AccountScreen(props: AccountScreenProps) {
-  const { employeeId, name, firstName, backHref, today, actors, actorId, lang: langProp, initial } = props;
+  const { employeeId, name, firstName, backHref, backLabel = firstName, today, actors, actorId, lang: langProp, initial } = props;
   const lang = useViewLang(langProp);
   const t = ptoCopy(lang);
   const [load, setLoad] = useState<Load>(initial?.load ?? { state: "loading" });
@@ -185,7 +185,7 @@ export function AccountScreen(props: AccountScreenProps) {
   else if (load.state !== "ready") body = <div className="rs-state"><CorpCard ariaLabel={t.accountTitle}>{
     load.state === "failed" ? <BState alert kind="failed" title={t.failedTitle} line={t.failedBody} action={{ retry: true, label: t.tryAgain, onClick: () => reload() }} />
     : load.state === "signed_out" ? <BState alert kind="locked" title={t.signedOutTitle} line={t.signedOutBody} action={{ label: t.signIn, href: "/login" }} />
-    : <BState kind="locked" title={t.deniedTitle} line={t.deniedBody} action={{ label: firstName, href: backHref }} />}</CorpCard></div>;
+    : <BState kind="locked" title={t.deniedTitle} line={t.deniedBody} action={{ label: backLabel, href: backHref }} />}</CorpCard></div>;
   else if (step === "edit" && draft) {
     const row = current(draft);
     const set = (patch: Partial<Draft>) => { const next = { ...draft, ...patch }; setDraft(next); if (problems.length) setProblems(draftProblems(next, current(next)?.minutes ?? 0, today)); };
@@ -262,7 +262,7 @@ export function AccountScreen(props: AccountScreenProps) {
   }
 
   return <CorpPage className="c-page--narrow rs rs--c pto" labelledBy={TITLE_ID} lang={lang}>
-    <CorpNav back={{ href: backHref, label: firstName }} title={title} titleId="pto-acc-nav" phoneOnly />
+    <CorpNav back={{ href: backHref, label: backLabel }} title={title} titleId="pto-acc-nav" phoneOnly />
     <CorpTitle id={TITLE_ID} title={title} sub={stepLine ? `${name} · ${stepLine}` : name} wide focusTarget />
     <p className="rs-sr" role="status" aria-live="polite">{said}</p>
     {body}

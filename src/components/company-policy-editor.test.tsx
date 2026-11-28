@@ -1,3 +1,4 @@
+import {PortalLangProvider} from '../lib/i18n/portal-lang';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {describe,it,expect,rs} from '@rstest/core';
 import {projectCompanyPolicyHistory} from '../lib/business-improvements/company-policies/history';
@@ -84,4 +85,13 @@ describe('current rule comparison',()=>{
   const html=renderToStaticMarkup(<CurrentPolicyRules settings={{version:1,attendance:{earlyDeparture:null}}} scope="loc-1" timeZone="America/Puerto_Rico"/>);
   expect(html).toContain('Inherit company default');expect(html).toContain('Disabled');expect(html).not.toContain('After how many minutes');
  });
+});
+
+it('explains that attendance rules do not send reminders and links to their review in both languages', () => {
+  for (const lang of ['en', 'es'] as const) {
+    const html = renderToStaticMarkup(<PortalLangProvider lang={lang}><CompanyPolicyEditor history={projectCompanyPolicyHistory(policyUIRows())} locations={locations} timeZone="America/Puerto_Rico" /></PortalLangProvider>);
+    expect(html).toContain('href="/app?view=attendance"');
+    expect(html).toContain(lang === 'en' ? 'Review clock-ins' : 'Revisar ponches');
+    expect(html).toContain(lang === 'en' ? 'do not send automatic clock-in or clock-out reminders' : 'No envían recordatorios automáticos de ponche de entrada o salida');
+  }
 });

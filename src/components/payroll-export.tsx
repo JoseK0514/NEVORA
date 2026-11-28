@@ -303,7 +303,7 @@ const FILES_READY=wording.filesReadyDownloadTheCSVAndItsTimeRecord;
     </form>
    </details>;
  return <div className={`c-page c-payroll c-pay c-exp c-page--narrow${payroll?'':' c-exp--time'}`} data-nv-page="" data-corp="" aria-labelledby="time-exports-title">
-  <CorpNav back={payroll?{href:'/app/payroll',label:wording.payroll}:{href:'/app/timecards',label:wording.timecards}} title={wording.timeExports} phoneOnly/>
+  <CorpNav back={payroll?{href:'/app/payroll',label:wording.payroll}:{href:timecardsHref,label:wording.timecards}} title={wording.timeExports} phoneOnly/>
   {/* Phase 2 (G8): with Payroll's tabs (from 768) the band names the section and the selected tab names this page, so
     * "Time exports" isn't said twice; a Manager without the tabs keeps "Time exports". The phone band is unchanged. */}
   <CorpTitle id="time-exports-title" title={(payroll ? wording.payroll : wording.timeExports)} wide/>

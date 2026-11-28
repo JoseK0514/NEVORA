@@ -50,3 +50,11 @@ it("keeps the published English response and support-hours link", async () => {
   expect(html).toContain('<p class="eb-help-note">We aim to respond to support and privacy inquiries within two business days. <a');
   expect(html).toMatch(/<a[^>]*href="\/app\/profile\/support"[^>]*>Support hours<\/a>/);
 });
+
+
+it.each(['OWNER', 'MANAGER'])('keeps %s Help policy links in the current language with a fixed Help return', async role => {
+  fixture.role = role;
+  const html = renderToStaticMarkup(await HelpPage());
+  for (const slug of ['privacy', 'terms', 'account-deletion']) expect(html).toContain(`href="/${slug}?returnTo=%2Fapp%2Fhelp&amp;lang=es"`);
+  expect(html).not.toContain('href="/app/profile/privacy"');
+});

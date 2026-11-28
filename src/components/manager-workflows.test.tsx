@@ -252,3 +252,16 @@ it.each(["en", "es"])("keeps Owner leave history and focused reviews connected t
   const inbox = renderToStaticMarkup(await ManagerTimeOff({ from: "inbox", filter: "requests" }));
   expect(inbox).toContain('href="/app/inbox?filter=requests"');
 });
+
+it.each(['OWNER', 'MANAGER'] as const)('offers an authorized balance round-trip only to %s when reviewing paid time', async role => {
+  access.role = role;
+  rs.mocked(requireSession).mockResolvedValue({id:'reviewer',firstName:'Alex',lastName:'Rivera',role,primaryLocationId:'loc'});
+  rs.mocked(listWorkforceLeave).mockResolvedValueOnce({ state: 'ready', data: [{ id: 'paid-request', employeeId: 'e1', employeeName: 'Fictional Person', startDate: '2026-10-29', endDate: '2026-10-30', status: 'PENDING', ptoPolicyId: '11111111-1111-4111-8111-111111111111', ptoMinutes: 960 }], coverage: { kind: 'COMPANY', locationIds: [] }, authority: 'fixture', observedAt: '2026-10-14T12:00:00Z', timeZone: 'America/Puerto_Rico', waitingCount: 1, validForMs: 15000 } as never);
+  const html = renderToStaticMarkup(await ManagerTimeOff({ requestId: 'paid-request', from: 'inbox', filter: 'requests', item: 'TIME_OFF:paid-request' }));
+  if (role === 'OWNER') {
+    expect(html).toContain('/app/employees/e1/time-off?reviewRequest=paid-request');
+    expect(html).toContain('reviewFrom=inbox');
+    expect(html).toContain('reviewFilter=requests');
+    expect(html).toContain('reviewItem=TIME_OFF%3Apaid-request');
+  } else expect(html).not.toContain('/app/employees/e1/time-off');
+});
