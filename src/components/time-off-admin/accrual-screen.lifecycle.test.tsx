@@ -171,6 +171,13 @@ async function recover() {
   await (button.props.onClick as () => Promise<void>)();
   await flush();
 }
+it('places the find and preview submit buttons in actions available at phone widths', async () => {
+  await mount();
+  const actions = all().filter(node => node.props.className === 'pto-accrual-actions');
+  const buttons = actions.flatMap(action => nodes(action.props.children as ReactNode))
+    .filter(node => node.type === 'button' && node.props.type === 'submit');
+  expect(buttons.map(button => button.props.children)).toEqual(['Find finalized timecards', 'Preview accrual']);
+});
 it('automatically reads the authoritative operation after posting instead of leaving not-posted data', async () => {
   await mount();
   await preview();

@@ -1,3 +1,13 @@
 .pto-accrual-fields { border: 0; padding: 16px; margin: 0; min-width: 0; display: grid; gap: 16px; }
 .pto-accrual-fields > label { display: flex; align-items: center; gap: 12px; min-height: 44px; }
 .pto-accrual-fields input[type="checkbox"] { width: 20px; height: 20px; flex-shrink: 0; }
+
+.pto-accrual-actions {
+  display: flex;
+  justify-content: flex-end;
+  border-top: 1px solid var(--c-line);
+  padding-top: var(--b-space-16, 16px);
+}
+@media (max-width: 767px) {
+  .pto-accrual-actions > .c-btn { width: 100%; }
+}

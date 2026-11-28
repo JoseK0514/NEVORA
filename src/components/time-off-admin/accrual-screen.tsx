@@ -3,7 +3,7 @@ import Link from 'next/link';
 import {useEffect, useRef, useState, type FormEvent} from 'react';
 import {CalendarDatePicker} from '@/components/employment-date-picker';
 import {BBusyLabel} from '@/components/owner-b/b-kit';
-import {CorpCard, CorpFormFooter} from '@/components/corp/corp';
+import {CorpCard} from '@/components/corp/corp';
 import {SettingsPageB} from '@/app/app/settings/settings-b';
 import {FieldB} from '@/app/app/settings/settings-b-form';
 import {readPolicies, type PtoPolicy} from '@/lib/workforce/pto-client';
@@ -476,11 +476,11 @@ export function AccrualScreen({
           <fieldset disabled={locked} className="pto-accrual-fields">
             <AccrualDate name="startDate" label={t.start} />
             <AccrualDate name="endDate" label={t.end} />
-            <CorpFormFooter>
+            <div className="pto-accrual-actions">
               <button className="c-btn" type="submit">
                 {busy ? t.pending : t.find}
               </button>
-            </CorpFormFooter>
+            </div>
           </fieldset>
         </form>
         {load?.kind === 'ready' && (
@@ -656,11 +656,11 @@ export function AccrualScreen({
                     }
                   }}
                 />
-                <CorpFormFooter>
+                <div className="pto-accrual-actions">
                   <button type="submit" className="c-btn c-btn--secondary">
                     {busy ? t.pending : t.preview}
                   </button>
-                </CorpFormFooter>
+                </div>
               </fieldset>
             </form>
           )}
