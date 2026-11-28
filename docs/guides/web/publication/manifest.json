@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "date": "2026-11-28",
   "scope": "Development web source only. Module availability and hosted services require separate acceptance. Native and production deployment are separate.",
-  "sourceSha": "b0afb68a4390050ceeb613bb516775a01f58c775",
-  "applicationHash": "d492ef75573701c918be848da002fb1f9824de3e2a8d486fa51f7f12cc039e14",
+  "sourceSha": "8a32fc105609b93fb77914722fc90e315772e980",
+  "applicationHash": "1edce4d56d190a29936ee6d8afcfa1c54613293dab4b02a4f4ee8c578d622353",
   "sourceIndex": {
     "path": "docs/guides/web/sources.json",
     "sha256": "11e7e3865b4f123805c664967ef91d2e050caa3e85fe0fbfe6000a7842176b56"
@@ -119,7 +119,7 @@
         },
         {
           "path": "src/app/app/schedule/edit/page.tsx",
-          "sha256": "52c7bbb3baf11d8079cbfb0a27ab2d7d78b53be2f1fb18961940c357cf1952d6"
+          "sha256": "6a72b10e5573c68471917b03fd97b5c6f75f3cacc83e609a1f0987d9414b6f2c"
         },
         {
           "path": "src/components/company-access/scoped-shift-sheet.tsx",
@@ -264,7 +264,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/owner.pdf",
-        "sha256": "4a44edcaf6bf8701b1e291505a5ce034de00fa133b6b8b7d7aff2b4a18a42c2f",
+        "sha256": "121c3c231779cfbb2a77379dfca0b15e4a021dbd9da024cdab4288ae5f183eaf",
         "pageCount": 9
       }
     },
@@ -298,7 +298,7 @@
         },
         {
           "path": "src/app/app/schedule/new/page.tsx",
-          "sha256": "79788c96a4c7638ce692eb5256005c66429660c6b87fc2b916df12d74dabcfe2"
+          "sha256": "2aed323e05988ccd4776e1405d06ddaf4ba35b2c6a9dd972affcc6955b46fb88"
         },
         {
           "path": "src/app/app/employees/[employeeId]/page.tsx",
@@ -338,7 +338,7 @@
         },
         {
           "path": "src/app/app/schedule/edit/page.tsx",
-          "sha256": "52c7bbb3baf11d8079cbfb0a27ab2d7d78b53be2f1fb18961940c357cf1952d6"
+          "sha256": "6a72b10e5573c68471917b03fd97b5c6f75f3cacc83e609a1f0987d9414b6f2c"
         },
         {
           "path": "src/components/company-access/scoped-shift-sheet.tsx",
@@ -399,7 +399,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/manager-lead.pdf",
-        "sha256": "9f953dbf96e0f7dc93bd83f9facf727d4a4837f53b8a7aec27cef62375f939ab",
+        "sha256": "8e6f66b65593c019ba73ae474af01e7c19c410063ea4366e704834464df21558",
         "pageCount": 4
       }
     },
@@ -518,7 +518,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/employee.pdf",
-        "sha256": "bb8314877703e3224b153223d2eba17d8d5ee89230ee152fdad92da0c64f6587",
+        "sha256": "22a58c0b61bf59372f2202f28ed23d3b94f36ad4cd49c1de1c99f1dfe7ff013e",
         "pageCount": 3
       }
     },
@@ -693,7 +693,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/rondo.pdf",
-        "sha256": "09be97b55d0d31fa68f24291020ec0353873ae163873aaa704a338f4772a462e",
+        "sha256": "74b8b1feb0b991a59a7273f4df4d979b8d3cfc380b4eaebc18d3dd6f6c07222b",
         "pageCount": 5
       }
     },
@@ -956,7 +956,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/developer.pdf",
-        "sha256": "85b1144e9b93026e6e726b2301c2654c8fb4534d7b253be9f2bbd219b6e76df0",
+        "sha256": "7ce1b45a993135bea3083a0d2bc34c11fed17a776bfeade4895793cdc05d8e25",
         "pageCount": 7
       }
     },
@@ -1159,7 +1159,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/operations.pdf",
-        "sha256": "3f9d8ca9fd35b3f4e006be89b9dc6787a1f56b6f19b0ccab5e208451ec6d1ec7",
+        "sha256": "0828466d0a1f0eee3806d55984ae47f85dfeb6dc146cafbf7d2a4267883ae644",
         "pageCount": 7
       }
     }
