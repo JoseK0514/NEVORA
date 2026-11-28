@@ -13,7 +13,7 @@
   html body .app-shell[data-nv-b] .employment-date > .employment-date__trigger:focus-visible { outline: 2px solid var(--b-focus) !important; }
 }
 .employment-date__trigger svg { flex: none; color: var(--b-teal); }
-.employment-calendar { container: calendar / inline-size; width: 100%; box-sizing: border-box; padding: 8px clamp(6px, 2vw, 16px) 16px; font-family: Inter, system-ui, sans-serif; color: var(--b-ink); }
+.employment-calendar { container: calendar / inline-size; font-size: 1rem; width: 100%; box-sizing: border-box; padding: 8px clamp(6px, 2vw, 16px) 16px; font-family: Inter, system-ui, sans-serif; color: var(--b-ink); }
 .employment-calendar header, .employment-calendar__nav { display: flex; align-items: center; gap: 6px; }
 .employment-calendar header { justify-content: space-between; padding-inline: 4px; }
 .employment-calendar h2 { font: 650 1.15rem/1.35 Inter, system-ui, sans-serif; margin: 0; }
