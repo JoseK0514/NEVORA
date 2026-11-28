@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterEach, expect, it, rs } from '@rstest/core';
+import { readAccrualOperations } from '../../lib/workforce/pto-accrual-read.server';
 import { POST } from '../../app/api/workforce/[resource]/[[...selector]]/route';
 import type { SessionMutationProof } from '../../lib/shift-changes/types';
 import { applyWorkforceCommand } from '../../lib/workforce/settings.server';
@@ -143,6 +144,11 @@ it('keeps an overtime-only qualifying window and a late downward correction out 
     status: 200, body: { entries: [{ awardMinutes: 0, changeMinutes: 0 }, { awardMinutes: 0, changeMinutes: 0 }] },
   });
   expect(await balances()).toEqual([]);
+  const zeroReceipt = await readAccrualOperations(f.owner, { operationId: initial }, f.db.executor);
+  expect(zeroReceipt).toMatchObject({state:'ready',operations:[{operationId:initial,receipts:[
+    {policyCode:'SICK',awardMinutes:0,changeMinutes:0,ledgerEntryId:null},
+    {policyCode:'VACATION',awardMinutes:0,changeMinutes:0,ledgerEntryId:null},
+  ]}]});
   const corrected = await ctx.finalized('part-time', 7800, 2);
   expect(await request('post', ctx, corrected, { ...below, regularMinutes: 7800 }))
     .toMatchObject({ status: 200, body: { entries: [{ changeMinutes: 360 }, { changeMinutes: 270 }] } });
@@ -201,6 +207,16 @@ it('posts sick leave on its own during a documented probationary period', async 
     status: 200, body: { state: 'saved', vacationDeferred: true },
   });
   expect(await balances()).toEqual([{ employee_id: 'target', policy_code: 'SICK', minutes: 480 }]);
+  const receipt = await readAccrualOperations(f.owner, { operationId: timecard }, f.db.executor);
+  expect(receipt).toMatchObject({state:'ready',operations:[{operationId:timecard,receipts:[{policyCode:'SICK',awardMinutes:480,evidence:{reference:probation.reference}}]}]});
+  if(receipt.state!=='ready')throw Error('Expected receipt');
+  expect(receipt.operations[0].receipts).toHaveLength(1);
+  const period = receipt.operations[0];
+  expect(await readAccrualOperations(f.owner, {startDate:period.startDate,endDate:period.endDate},f.db.executor)).toMatchObject({state:'ready',operations:[{operationId:timecard}]});
+  await expect(readAccrualOperations(f.manager,{operationId:timecard},f.db.executor)).rejects.toThrow('operational_authorization');
+  // Recovery is historical: later employment edits cannot rerun or alter the recorded award.
+  await f.q("UPDATE employees SET hire_date=NULL WHERE id='target'");
+  expect(await readAccrualOperations(f.owner,{operationId:timecard},f.db.executor)).toEqual(receipt);
 });
 
 it('refuses an accrual if the employment dates change between calculation and posting', async () => {
@@ -221,4 +237,25 @@ it('refuses an accrual if the employment dates change between calculation and po
   expect(await request('post', ctx, timecard, ctx.evidence)).toEqual({ status: 409, body: { state: 'conflict' } });
   expect(changed).toBe(true);
   expect(await balances()).toEqual([]);
+});
+
+
+it('posts only the exact reviewed accrual amounts and rejects a changed preview without writes', async () => {
+  const ctx = await setup();
+  const operation = await ctx.finalized('target', 9600);
+  const preview = await request('preview',ctx,operation,ctx.evidence);
+  const value = preview.body as {entries: Array<Record<string,unknown>>;vacationDeferred:boolean};
+  const post = async (entries: Array<Record<string,unknown>>) => POST(new Request('https://nevora.example.invalid/api/workforce/pto-accrual',{
+    method:'POST',headers:{origin:'https://nevora.example.invalid','content-type':'application/json','x-nevora-workforce':'1'},
+    body:JSON.stringify({action:'post',timecardOperationId:operation,policyIds:ctx.policyIds,evidence:ctx.evidence,
+      expectedVacationDeferred:value.vacationDeferred,expectedEntries:entries}),
+  }),{params:Promise.resolve({resource:'pto-accrual'})});
+  const changed=value.entries.map((entry,index)=>({...entry,awardMinutes:index===0?1:entry.awardMinutes}));
+  expect((await post(changed)).status).toBe(409);
+  expect(await balances()).toEqual([]);
+  expect((await post(value.entries)).status).toBe(200);
+  const receipt=await readAccrualOperations(f.owner,{operationId:operation},f.db.executor);
+  expect(receipt).toMatchObject({state:'ready',operations:[{receipts:[{policyCode:'SICK',awardMinutes:480},{policyCode:'VACATION',awardMinutes:360}]}]});
+  expect((await post(value.entries)).status).toBe(200);
+  expect(await readAccrualOperations(f.owner,{operationId:operation},f.db.executor)).toEqual(receipt);
 });

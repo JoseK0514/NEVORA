@@ -197,6 +197,7 @@ export function PoliciesScreen({ lang = "en", initial }: PoliciesScreenProps) {
         <ul className="c-rows c-setb-adds">{adds.map(add => <li key={add.key}><CorpRow onClick={busy ? undefined : () => open(null, add.kind)} disabled={busy} icon={<PlusIcon weight="bold" />} title={add.label} chevron={false} /></li>)}</ul>
         <p className="c-setb-cardnote">{t.policiesNote}</p>
         <p className="c-setb-cardnote">{t.accrualHelp}</p>
+        <CorpRows><li><CorpRow href="/app/settings/time-off/accrual" title={lang === "es" ? "Revisar acumulación de días libres pagados" : "Review paid time accrual"} chevron /></li></CorpRows>
       </CorpCard>
     </>;
   }

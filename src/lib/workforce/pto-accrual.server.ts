@@ -20,7 +20,8 @@ type AccrualCommand = {
   policyIds: { vacation: string; sick: string };
 };
 
-type StatutoryCommand = AccrualCommand & { action: 'preview' | 'post'; evidence: PuertoRicoAccrualEvidence };
+type PreviewExpectation = { policyCode: 'VACATION' | 'SICK'; policyId: string; qualifyingMinutes: number; awardMinutes: number; changeMinutes: number };
+type StatutoryCommand = AccrualCommand & { action: 'preview' | 'post'; evidence: PuertoRicoAccrualEvidence; expectedEntries?: PreviewExpectation[]; expectedVacationDeferred?: boolean };
 type FinalizedSource = {
   snapshot: unknown; occurredAt: string; employeeId: string; startDate: string; endDate: string;
   asOf: string; statutoryPeriodZone: string | null;
@@ -118,6 +119,11 @@ const postAccrual = `
         AND (SELECT count(*) FROM changes)+(SELECT count(*) FROM prior WHERE NOT $10::boolean OR policy_code='SICK')
           = CASE WHEN $10::boolean THEN 1 ELSE 2 END
         AND NOT EXISTS (SELECT 1 FROM changes WHERE balance+change_minutes NOT BETWEEN 0 AND 2147483647)
+        AND ($12::jsonb IS NULL OR $12::jsonb = (SELECT jsonb_agg(jsonb_build_object(
+          'policyCode',x.policy_code,'policyId',x.policy_id,'qualifyingMinutes',x.qualifying_minutes,
+          'awardMinutes',x.award_minutes,'changeMinutes',x.change_minutes) ORDER BY x.policy_code)
+          FROM (SELECT policy_code,policy_id,qualifying_minutes,award_minutes,change_minutes FROM prior
+            UNION ALL SELECT policy_code,policy_id,$3::integer,award_minutes,change_minutes FROM changes) x))
         AS available
     FROM blocked
   ), journal AS (
@@ -153,13 +159,24 @@ const postAccrual = `
 
 function parseStatutoryCommand(value: unknown): StatutoryCommand | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-  const { action, evidence, timecardOperationId, policyIds } = value as Record<string, unknown>;
+  const { action, evidence, timecardOperationId, policyIds, expectedEntries, expectedVacationDeferred } = value as Record<string, unknown>;
   if ((action !== 'preview' && action !== 'post') || !isWorkforceUuid(timecardOperationId) ||
       !policyIds || typeof policyIds !== 'object' || Array.isArray(policyIds)) return null;
   const { vacation, sick } = policyIds as Record<string, unknown>;
   const parsed = parsePuertoRicoAccrualEvidence(evidence);
+  const hasExpectation = expectedEntries !== undefined || expectedVacationDeferred !== undefined;
+  if (hasExpectation && (action !== 'post' || typeof expectedVacationDeferred !== 'boolean' || !Array.isArray(expectedEntries)
+    || expectedEntries.length !== (expectedVacationDeferred ? 1 : 2)
+    || new Set(expectedEntries.map(e => e?.policyCode)).size !== expectedEntries.length
+    || expectedEntries.some(e => !e || typeof e !== 'object' || !['SICK','VACATION'].includes(e.policyCode)
+      || (expectedVacationDeferred && e.policyCode !== 'SICK') || !isWorkforceUuid(e.policyId)
+      || ![e.qualifyingMinutes,e.awardMinutes,e.changeMinutes].every(Number.isSafeInteger)
+      || e.qualifyingMinutes < 0 || e.awardMinutes < 0))) return null;
   return parsed && isWorkforceUuid(vacation) && isWorkforceUuid(sick) && vacation !== sick
-    ? { action, evidence: parsed, timecardOperationId, policyIds: { vacation, sick } }
+    ? { action, evidence: parsed, timecardOperationId, policyIds: { vacation, sick },
+      ...(hasExpectation ? { expectedVacationDeferred: expectedVacationDeferred as boolean,
+        expectedEntries: (expectedEntries as PreviewExpectation[]).map(({policyCode,policyId,qualifyingMinutes,awardMinutes,changeMinutes}) =>
+          ({policyCode,policyId,qualifyingMinutes,awardMinutes,changeMinutes})).sort((a,b) => a.policyCode.localeCompare(b.policyCode)) } : {}) }
     : null;
 }
 
@@ -206,6 +223,7 @@ async function runTimecardAccrual(proof: SessionMutationProof, command: AccrualC
     Number((recordedNanoseconds - breakNanoseconds) / BigInt(60_000_000_000));
   const evidence = statutory ? JSON.stringify({ ...statutory.evidence, rule: PUERTO_RICO_PTO_RULE }) : null;
   const vacationDeferred = calculation?.vacationDeferred ?? false;
+  if (statutory?.expectedVacationDeferred !== undefined && statutory.expectedVacationDeferred !== vacationDeferred) return { state: 'conflict' } as const;
   const post = statutory?.action !== 'preview';
   const guards = workforceSessionGuards(proof, workspace, true, true);
   const locked = [
@@ -220,7 +238,7 @@ async function runTimecardAccrual(proof: SessionMutationProof, command: AccrualC
       {
         text: postAccrual,
         values: [workspace.id, timecardOperationId, qualifyingMinutes, policyIds.vacation, policyIds.sick, proof.employee.id,
-          calculation?.vacationMinutes ?? null, calculation?.sickMinutes ?? null, evidence, vacationDeferred, post],
+          calculation?.vacationMinutes ?? null, calculation?.sickMinutes ?? null, evidence, vacationDeferred, post, statutory?.expectedEntries ? JSON.stringify(statutory.expectedEntries) : null],
       },
       ...guards.slice(-2),
     ]);

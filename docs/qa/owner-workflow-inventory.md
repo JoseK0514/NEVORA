@@ -76,6 +76,7 @@ The review tracks history separately from the attention list. A record marked ap
 | J7 | Edit location | `/app/settings/locations/[locationId]` | Change the name and short name | Settings. Configuration by company or device |
 | J8 | Positions | `/app/settings/positions` | Add a position and check duplicate-name validation | Settings. Configuration by company or device |
 | J9 | Break types | `/app/settings/breaks` | Inspect rest and meal break types shown on the tablet | Settings. Configuration by company or device |
+| J10a | Paid time accrual | `/app/settings/time-off/accrual` | Owner verifies finalized period evidence, previews, deliberately posts, and recovers immutable receipts including zero awards | Time off policies. Existing statutory review blocks remain enforced |
 | J10 | Time off policies | `/app/settings/time-off` | Add vacation, sick or a custom policy | Settings. Configuration by company or device |
 | J11 | Company policies | `/app/settings/company-policies` | Review company defaults and location overrides | Settings. Configuration by company or device |
 | J12 | Payroll settings | `/app/settings/payroll` | Set pay frequency, first period, payday and reminder window | Settings. Configuration by company or device |

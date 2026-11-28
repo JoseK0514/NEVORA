@@ -1665,6 +1665,15 @@
       "isolatedBehavior": "BOUND_APPLICATION"
     },
     {
+      "path": "src/app/api/workforce/pto-accrual-receipts/route.ts",
+      "tags": [
+        "request-entrypoint"
+      ],
+      "status": "CONVERTED",
+      "reason": "Private same-origin bounded accrual receipt read. Current Owner session and host-bound workspace guards surround the scoped application read transaction; no mutation or statutory recalculation.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
       "path": "src/app/api/workspace-presentation/logo/[assetId]/route.ts",
       "tags": [
         "request-entrypoint"
