@@ -334,11 +334,10 @@ it('keeps all seven dates and the selected location when inspecting shifts on de
           await page.getByRole('link', {name: 'Full week', exact: true}).first().click();
           await fullWeek.waitFor({state: 'visible'});
           expect(new URL(page.url()).searchParams.get('location')).toBe(location ?? null);
-          const menuButton = await page.locator('button:visible[popovertarget]').evaluateAll((buttons: HTMLElement[]) =>
-            buttons.find(button => document.getElementById(button.getAttribute('popovertarget') ?? '')?.querySelector('a[href*="view=activity"]'))?.getAttribute('popovertarget'));
-          expect(menuButton).toBeTruthy();
-          await page.locator('button:visible[popovertarget="' + menuButton + '"]').click();
-          await page.locator('a:visible[href*="view=activity"]').click();
+          await page.waitForURL((url: URL) => url.pathname + url.search === roster);
+          const menuId = phone ? 'b-schedule-more-actions' : 'schedule-more-actions';
+          await page.locator('button[popovertarget="' + menuId + '"]').click();
+          await page.locator('#' + menuId).getByRole('link', {name: 'Activity', exact: true}).click();
           const confirmations = page.locator('#schedule-confirmations');
           await confirmations.waitFor({state: 'visible'});
           expect(await confirmations.innerText()).toContain(location ? '0 of 1 confirmed' : '1 of 2 confirmed');
