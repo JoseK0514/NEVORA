@@ -1,6 +1,6 @@
 "use client";
 
-import { cloneElement, useId, useRef, useState, type FormEvent, type ReactElement } from "react";
+import { cloneElement, useEffect, useId, useRef, useState, type FormEvent, type ReactElement } from "react";
 import { CorpBody, CorpCard } from "@/components/corp/corp";
 import { BButton } from "@/components/owner-b/b-kit";
 import { scheduleCopy } from "@/components/schedule-copy";
@@ -113,16 +113,25 @@ export function SavedTemplate({ template, lang, action }: { template: TemplateDe
   const t = copy[lang], { shiftForm: f, time } = scheduleCopy(lang);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [day, setDay] = useState("all");
-  const [saved, setSaved] = useState(false);
+  const [savedFrom, setSavedFrom] = useState<string | null>(null);
+  const refreshing = savedFrom !== null && template.revision === savedFrom;
+  const locked = editor !== null || refreshing;
   const trigger = useRef<HTMLElement | null>(null), filter = useRef<HTMLSelectElement>(null);
   const begin = (kind: Editor["kind"], shift?: SavedShift) => {
     trigger.current = document.activeElement as HTMLElement;
-    setEditor({ kind, shift, revision: template.revision }); setSaved(false);
+    setEditor({ kind, shift, revision: template.revision }); setSavedFrom(null);
   };
   const close = (didSave: boolean) => {
-    setEditor(null); setSaved(didSave);
-    requestAnimationFrame(() => (trigger.current?.isConnected ? trigger.current : filter.current)?.focus({ preventScroll: true }));
+    setSavedFrom(didSave ? editor?.revision ?? null : null);
+    setEditor(null);
   };
+  // The action result can arrive before the refreshed server props carrying the next edit revision.
+  useEffect(() => {
+    if (locked || !trigger.current) return;
+    const target = trigger.current.isConnected ? trigger.current : filter.current;
+    target?.focus({ preventScroll: true });
+    trigger.current = null;
+  }, [locked]);
   const form = editor && <EditorForm editor={editor} template={template} lang={lang} action={action} day={day === "all" ? 0 : Number(day)} close={close} />;
   const labels = (options: TemplateDetail["positions"]) => new Map(options.map(o => [o.id, o.name]));
   const people = labels(template.employees), places = labels(template.locations), positions = labels(template.positions);
@@ -133,13 +142,13 @@ export function SavedTemplate({ template, lang, action }: { template: TemplateDe
     <CorpCard label={t.shifts} count={template.shifts.length} id="template-details"><CorpBody>
       <p className="tpl-scope">{t.scope}</p>
       <div className="tpl-tools">
-        <Field label={t.day}><select ref={filter} className="c-in" value={day} disabled={!!editor} onChange={e => setDay(e.target.value)}>
+        <Field label={t.day}><select ref={filter} className="c-in" value={day} disabled={locked} onChange={e => setDay(e.target.value)}>
           <option value="all">{t.all}</option>{days.map((name, i) => <option key={name} value={i}>{name}</option>)}</select></Field>
-        <div className="tpl-buttons"><BButton kind="ghost" disabled={!!editor} onClick={() => begin("rename")}>{t.rename}</BButton>
-          <BButton disabled={!!editor} onClick={() => begin("add")}>{f.addShift}</BButton></div>
+        <div className="tpl-buttons"><BButton kind="ghost" disabled={locked} onClick={() => begin("rename")}>{t.rename}</BButton>
+          <BButton disabled={locked} onClick={() => begin("add")}>{f.addShift}</BButton></div>
       </div>
       {!inlineEditor && form}
-      {saved && <p role="status">{t.saved}</p>}
+      {savedFrom !== null && <p role="status">{refreshing ? f.saving : t.saved}</p>}
       {!template.shifts.length && <p>{t.emptyWeek}</p>}
     </CorpBody></CorpCard>
     {days.map((name, index) => {
@@ -154,7 +163,7 @@ export function SavedTemplate({ template, lang, action }: { template: TemplateDe
             <div className="tpl-line"><div><strong>{person}</strong><p>{range}{(row.end < row.start || row.end === "24:00") && ` · ${t.next}`}</p>
               <p>{[places.get(row.location), row.position && positions.get(row.position), row.lead && f.shiftLead].filter(Boolean).join(" · ")}</p>
               {row.notes && <p className="tpl-note">{row.notes}</p>}</div>
-              <BButton kind="quiet" disabled={!!editor} label={`${f.editShift} · ${person} · ${name} · ${range}`} onClick={() => begin("edit", row)}>{f.editShift}</BButton>
+              <BButton kind="quiet" disabled={locked} label={`${f.editShift} · ${person} · ${name} · ${range}`} onClick={() => begin("edit", row)}>{f.editShift}</BButton>
             </div>{editor?.shift?.id === row.id && form}
           </li>;
         })}</ul> : <CorpBody>{t.empty}</CorpBody>}

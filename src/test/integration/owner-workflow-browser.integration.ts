@@ -7,7 +7,7 @@ import { createOwnedNextApp } from './owned-next-app';
 import { withOwnedTestResources } from './owned-test-resources';
 import { startOwnedTlsProxy } from './owned-tls-proxy';
 
-it('lets the Owner dismiss the missing pay rate reminder on the phone and keeps it dismissed on desktop', async () => {
+it('remembers the Owner pay reminder dismissal and uses the refreshed revision for consecutive template edits', async () => {
   const evidence = process.env.NEVORA_OWNER_INBOX_EVIDENCE;
   if (!evidence) throw Error('Select an external Owner browser evidence directory.');
   const runtime = createRequire(resolve('tools/ci-browser-runtime/package.json'))('playwright');
@@ -25,6 +25,7 @@ it('lets the Owner dismiss the missing pay rate reminder on the phone and keeps 
           proxy: { server: proxy.server }, ignoreHTTPSErrors: true, serviceWorkers: 'block',
           viewport: { width: 390, height: 844 }, hasTouch: true,
         });
+        page.setDefaultTimeout(25000);
         await page.goto(OWNED_COLLAB_ORIGIN + '/login');
         await page.getByLabel('Employee ID', { exact: true }).fill('QAOWNER');
         await page.getByLabel('Password', { exact: true }).fill(TEST_PASSWORD);
@@ -40,6 +41,25 @@ it('lets the Owner dismiss the missing pay rate reminder on the phone and keeps 
         await estimate.locator('.lc-sr:not([aria-busy="true"])').waitFor({ state: 'attached' });
         expect(await estimate.isVisible()).toBe(true);
         expect(await dismiss.count()).toBe(0);
+
+        for (const width of [390, 1440]) {
+          await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+          const name = 'Fixture week ' + engine + ' ' + width;
+          await page.goto(OWNED_COLLAB_ORIGIN + '/app/schedule/templates?week=' + fixture.week);
+          await page.locator('#st-template-name').fill(name);
+          await page.locator('#st-save button[type="submit"]').click();
+          await page.getByRole('link', { name: 'View and edit · ' + name }).click();
+          await page.getByRole('button', { name: 'Rename', exact: true }).click();
+          await page.locator('.tpl-editor input[name="name"]').fill(name + ' revised');
+          await page.getByRole('button', { name: 'Save changes' }).click();
+          await page.getByText('Template updated.', { exact: true }).waitFor();
+          await page.getByRole('button', { name: /Edit shift/ }).first().click();
+          await page.locator('.tpl-editor textarea[name="notes"]').fill('Fixture shift note');
+          await page.getByRole('button', { name: 'Save changes' }).click();
+          await page.getByText('Fixture shift note', { exact: true }).waitFor();
+          await page.reload();
+          await page.locator('.tpl-note').filter({hasText:'Fixture shift note'}).first().waitFor();
+        }
       } finally {
         await browser.close();
       }
