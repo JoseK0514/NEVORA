@@ -145,3 +145,28 @@ it('keeps keyboard focus in the notification preview when a retry replaces the b
     }
   });
 }, 600000);
+
+it('keeps the shared number arrows clickable beside a right-aligned quarter-hour value', async () => {
+  const runtime = createRequire(resolve('tools/ci-browser-runtime/package.json'))('playwright');
+  for (const engine of ['chromium', 'webkit', 'firefox']) {
+    const browser = await runtime[engine].launch();
+    try {
+      const page = await browser.newPage();
+      await page.setContent('<label>Target hours <input type="number" min="0" max="168" step="0.25" value="40"></label>');
+      await page.addStyleTag({path: resolve('src/app/globals.css')});
+      await page.addStyleTag({content: 'input { box-sizing: border-box; width: 120px; height: 48px; padding: 0 12px; text-align: right; font: 16px sans-serif; }'});
+      const field = page.getByRole('spinbutton', {name: 'Target hours'});
+      const box = await field.boundingBox();
+      const x = box.x + box.width - 20, y = box.y + box.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.click(x, y - 4);
+      expect(await field.inputValue(), engine).toBe('40.25');
+      await page.mouse.click(x, y + 4);
+      expect(await field.inputValue(), engine).toBe('40');
+      await field.press('ArrowDown');
+      expect(await field.inputValue(), engine).toBe('39.75');
+    } finally {
+      await browser.close();
+    }
+  }
+});
