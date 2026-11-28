@@ -445,8 +445,26 @@ export function hourLabelTouchesNow(hour: Pick<DOMRect, "left" | "right">, now: 
   return hour.left < now.right + 4 && hour.right > now.left - 4;
 }
 
+/** Initial chart position only: never scroll the page, focus a control or animate. */
+export function initialStaffingScroll(viewport: {left: number; width: number; scrollLeft: number; scrollWidth: number}, hour: {left: number; width: number}) {
+  if (viewport.scrollWidth <= viewport.width) return 0;
+  return Math.max(0, Math.min(viewport.scrollWidth - viewport.width,
+    viewport.scrollLeft + hour.left - viewport.left + hour.width / 2 - viewport.width / 2));
+}
+
 function DayChart({ shifts, timeZone, observedAt, w, onSelectHour }: { shifts: TodayShift[]; timeZone: string; observedAt: string; w: Words; onSelectHour: (hour: number) => void }) {
   const labelsRef = useRef<HTMLDivElement>(null);
+  const chartRef = useRef<HTMLDivElement>(null);
+  const positioned = useRef(false);
+  useLayoutEffect(() => {
+    const viewport = chartRef.current;
+    if (!viewport || positioned.current || !viewport.clientWidth) return;
+    positioned.current = true;
+    const current = viewport.querySelector<HTMLElement>('.staff-hour[data-state="now"]');
+    if (!current) return;
+    viewport.scrollLeft = initialStaffingScroll({left: viewport.getBoundingClientRect().left, width: viewport.clientWidth,
+      scrollLeft: viewport.scrollLeft, scrollWidth: viewport.scrollWidth}, current.getBoundingClientRect());
+  }, [shifts, observedAt]);
   useLayoutEffect(() => {
     const axis = labelsRef.current;
     if (!axis) return;
@@ -494,7 +512,7 @@ function DayChart({ shifts, timeZone, observedAt, w, onSelectHour }: { shifts: T
       <div><b className="c-num">{day.peak.people}</b><span>{c.peak(hourText(day.peak.at))}</span></div>
     </div>
     <p className="b-days-cap">{c.byHour}</p>
-    <div className="staff-chart"><div className="staff-chart__in" style={{ "--n": day.hours.length } as CSSProperties}>
+    <div ref={chartRef} className="staff-chart"><div className="staff-chart__in" style={{ "--n": day.hours.length } as CSSProperties}>
     <div className="b-tdy-bars" role="group" style={{ "--n": day.hours.length } as CSSProperties}
       aria-label={c.byHourList(day.hours.map(hour => `${hourText(hour.at)} ${hour.people}`).join(", "))}>
       {day.hours.map(hour => <button key={hour.at} type="button" className="staff-hour" data-state={hour.state} aria-label={`${hourText(hour.at)} · ${hour.people} ${hour.people === 1 ? c.person : c.personMany}`} onClick={() => onSelectHour(hour.at)}><i aria-hidden="true" style={{height: `${Math.max(6, Math.round(hour.people / max * 100))}%`}} /></button>)}
