@@ -7,7 +7,7 @@ import { CalendarBlankIcon } from "@phosphor-icons/react/dist/ssr/CalendarBlank"
 import { CaretDownIcon } from "@phosphor-icons/react/dist/ssr/CaretDown";
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/ssr/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/ssr/CaretRight";
-import { businessDate, businessTime, localDateTimeToInstant } from "@/lib/business-time";
+import { businessDate, businessTime, formatBusinessDateTime, localDateTimeToInstant } from "@/lib/business-time";
 import { zoneAbbreviation } from "@/lib/time-zone-label";
 import { usePortalLang } from "@/lib/i18n/portal-lang";
 import { EMPLOYMENT_DATES_COPY } from "./employment-date-fields-phase3-copy";
@@ -33,8 +33,8 @@ export function PolicyDateTimePicker(props: Props) {
   const lang = usePortalLang();
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
-  const formatted = value && Temporal.PlainDateTime.from(value).toLocaleString(lang === "es" ? "es-PR" : "en-US",
-    { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+  // The stored draft already holds the company's wall time. A neutral zone keeps its date and minute intact.
+  const formatted = value && formatBusinessDateTime(value + "Z", "UTC", lang, {year: true});
   return <div className="c-field pdt-field">
     <label className="c-field__label" htmlFor={id + "-button"} id={id + "-label"}>{label}</label>
     <button type="button" id={id + "-button"} className="pdt-trigger" ref={trigger} disabled={disabled}

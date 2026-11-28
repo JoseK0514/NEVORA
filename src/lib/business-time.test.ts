@@ -16,6 +16,8 @@ describe('workspace business time', () => {
   expect(iso).toBe('2026-10-03T13:00:00.000Z');
   expect(formatBusinessDateTimeInput(iso, 'America/New_York')).toBe('2026-10-03T09:00');
   expect(formatBusinessDateTimeInput(undefined, 'Asia/Tokyo')).toBe('');
+  expect(formatBusinessDateTime('2019-12-31T14:00Z', 'UTC', 'en', {year:true})).toBe('Dec 31, 2019, 2:00 PM');
+  expect(formatBusinessDateTime('2019-12-31T14:00Z', 'UTC', 'es', {year:true})).toBe('31 dic 2019, 2:00\u00a0p.\u00a0m.');
   expect(formatBusinessDateTime(iso, 'America/New_York')).toBe('Oct 3, 9:00 AM');
   expect(formatBusinessDateTime(iso, 'America/New_York', 'es')).toBe('3 oct, 9:00\u00a0a.\u00a0m.');
  });
