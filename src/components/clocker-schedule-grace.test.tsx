@@ -24,7 +24,8 @@ describe('Shift matching', () => {
     const html = render();
     expect(html).toMatch(/<input[^>]*id="clocker-grace-minutes"[^>]*type="number"[^>]*min="0"[^>]*max="30"[^>]*step="1"/);
     const input = html.match(/<input[^>]*id="clocker-grace-minutes"[^>]*>/)?.[0] ?? '';
-    for (const attribute of ['inputMode="numeric"', 'value="0"', 'aria-describedby="clocker-grace-help"', 'name="earlyClockInGraceMinutes"']) expect(input).toContain(attribute);
+    for (const attribute of ['inputMode="numeric"', 'value="0"', 'aria-describedby="clocker-grace-minutes-unit clocker-grace-help"', 'name="earlyClockInGraceMinutes"']) expect(input).toContain(attribute);
+    expect(html).toContain('id="clocker-grace-minutes-unit">minutes</span>');
     // Review 30 (D22): Save appears after a change, as on the other Settings forms.
     expect(html).not.toContain('<button type="submit"');
     expect(html).not.toContain('aria-invalid');

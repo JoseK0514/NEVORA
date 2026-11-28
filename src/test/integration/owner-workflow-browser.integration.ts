@@ -170,3 +170,71 @@ it('keeps the shared number arrows clickable beside a right-aligned quarter-hour
     }
   }
 });
+
+it('keeps the Clocker photo retention unit clear of the native number arrows', async () => {
+  const { createElement } = await import('react');
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { FieldB } = await import('@/app/app/settings/settings-b-form');
+  const { clockerOwnerCopy } = await import('@/components/clocker-owner-copy');
+  const runtime = createRequire(resolve('tools/ci-browser-runtime/package.json'))('playwright');
+  const styles = [
+    'src/app/globals.css', 'src/app/b-tokens.css', 'src/components/corp/corp.css',
+    'src/app/app/b-foundation.css', 'src/app/app/owner-b-settings.css',
+    'src/app/app/settings/settings-b.css', 'src/app/app/settings/settings-b-quantity.css',
+    'src/components/clocker-photo/photo-settings.css',
+  ];
+  for (const engine of ['chromium', 'webkit', 'firefox']) {
+    const browser = await runtime[engine].launch();
+    try {
+      const page = await browser.newPage();
+      for (const lang of ['en', 'es'] as const) {
+        const words = clockerOwnerCopy[lang];
+        const field = renderToStaticMarkup(createElement(FieldB, {
+          label: words.photosKeep, id: 'photo-retention-days', name: 'retentionDays', unit: words.photosDays,
+          type: 'number', defaultValue: 4, min: 1, max: 30, step: 1, inputMode: 'numeric', enterKeyHint: 'done',
+        }));
+        await page.setContent(`<!doctype html><html lang="${lang}"><body>
+          <div class="app-shell" data-nv-clean data-nv-b><main class="page-frame">
+          <section class="c-page c-page--narrow c-setb ck-owner ck-frame ck-photos c-photos">
+          <div class="c-photos__keep c-setb-fields">${field}</div></section></main></div></body></html>`);
+        for (const path of styles) await page.addStyleTag({path: resolve(path)});
+        const input = page.getByRole('spinbutton', {name: words.photosKeep});
+        const unit = page.getByText(words.photosDays, {exact:true});
+        expect((await input.getAttribute('aria-describedby'))?.split(' ')).toContain(await unit.getAttribute('id'));
+        for (const [width, scale] of [[1440, 100], [390, 100], [320, 200]]) {
+          await page.setViewportSize({width, height:900});
+          await page.evaluate((size:number) => {
+            document.documentElement.style.fontSize = size + '%';
+            document.documentElement.dataset.textStep = String(size);
+            document.documentElement.style.setProperty('--nv-text-scale', String(size / 100));
+          }, scale);
+          await input.fill('4');
+          await input.hover();
+          const box = await input.boundingBox(), label = await unit.boundingBox();
+          const context = `${engine} ${lang} ${width}px at ${scale}%`;
+          expect(label.x - (box.x + box.width), context).toBeGreaterThanOrEqual(6);
+          expect(label.x + label.width, context).toBeLessThanOrEqual(width);
+          // The native glyph width varies with engine and text size. Only probe the trailing
+          // edge of the input, which the geometry checks establish is clear of the suffix.
+          const y = box.y + box.height / 2;
+          let stepperX: number | undefined;
+          for (let inset = 4; inset <= Math.min(48, box.width / 2); inset += 2) {
+            const x = box.x + box.width - inset;
+            await page.mouse.click(x, y - 4);
+            if (await input.inputValue() === '5') {
+              stepperX = x;
+              break;
+            }
+          }
+          expect(stepperX, context).toBeDefined();
+          await page.mouse.click(stepperX!, y + 4);
+          expect(await input.inputValue(), context).toBe('4');
+          await input.press('ArrowUp');
+          expect(await input.inputValue(), context).toBe('5');
+        }
+      }
+    } finally {
+      await browser.close();
+    }
+  }
+});
