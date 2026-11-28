@@ -1,10 +1,10 @@
-rs.mock('@/lib/i18n/portal-lang', () => ({ usePortalLang: () => 'en' }));
+rs.mock('@/lib/i18n/portal-lang', () => ({ usePortalLang: () => host.lang }));
 import * as rstestOriginal0 from "react" with { rstest: 'importActual' };
 import type {ReactElement,ReactNode} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {afterEach,beforeEach,expect,it,rs} from '@rstest/core';
 import type {TimecardCommand} from '../lib/timecards/service';
-const host=rs.hoisted(()=>({cursor:0,mounted:false,slots:[] as {value:unknown}[],effects:[] as (()=>void|(()=>void))[]}));
+const host=rs.hoisted(()=>({lang:'en' as 'en'|'es',cursor:0,mounted:false,slots:[] as {value:unknown}[],effects:[] as (()=>void|(()=>void))[]}));
 rs.mock('react',()=>({...rstestOriginal0,
  useState:(initial:unknown)=>{const i=host.cursor++;const slot=host.slots[i]??(host.slots[i]={value:typeof initial==='function'?(initial as ()=>unknown)():initial});return [slot.value,(next:unknown)=>{slot.value=typeof next==='function'?(next as (old:unknown)=>unknown)(slot.value):next;}];},
  useRef:(initial:unknown)=>{const i=host.cursor++;return (host.slots[i]??(host.slots[i]={value:{current:initial}})).value;},
@@ -18,8 +18,9 @@ import {QuietSheet} from './quiet/quiet-sheet';
 const period={startDate:'2026-09-21',endDate:'2026-09-27'};
 function card(id:string){const source={...period,employeeId:id,employeeName:`PRIVATE ${id}`,timeZone:'America/Puerto_Rico',pendingCorrections:0,entries:[],corrections:[]};return {source,state:'DRAFT',revision:0,sourceHash:'a'.repeat(32),history:[]};}
 const ready=(validForMs=45000)=>({state:'ready',observedAt:'2026-09-29T12:00:00Z',validForMs,cards:[card('E1'),card('E2'),card('OWNER')]});
+let viewerIsOwner:boolean|undefined=true;
 let cleanup:void|(()=>void);let commands:TimecardCommand[]=[],actorId='OWNER',manager=true,employeeCorporate=false,payrollStep:'prepare'|'owner'|undefined;
-function render(){host.cursor=0;return Timecards({initialPeriod:period,manager,actorId,employeeCorporate,payrollStep});}
+function render(){host.cursor=0;return Timecards({initialPeriod:period,manager,actorId,employeeCorporate,payrollStep,viewerIsOwner});}
 const html=()=>renderToStaticMarkup(render());
 function nodes(v:ReactNode):ReactElement<Record<string,unknown>>[]{if(Array.isArray(v))return v.flatMap(nodes);if(!v||typeof v!=='object'||!('props'in v))return [];const n=v as ReactElement<Record<string,unknown>>;return [n,...nodes(n.props.children as ReactNode),...nodes(n.props.right as ReactNode),...nodes(n.props.actions as ReactNode),...nodes(n.props.action as ReactNode)];}
 // Release 1 (board G-O-Time): Select sits in the corporate title's actions slot, so the walk also visits `actions`; the
@@ -39,7 +40,7 @@ const retry=()=>(control(n=>n.type==='button'&&(n.props.children==='Check and co
 const row=(name:string,tone:string,word:string)=>`<span class="c-tc-flow__n">${name}</span><span class="c-tc-flow__v" data-tone="${tone}">${word}</span>`;
 async function mount(){render();host.mounted=true;cleanup=host.effects[0]();await flush();}
 function transport(outcome:'success'|'unknown'='success',validForMs=45000){rs.stubGlobal('fetch',async(path:string,init?:RequestInit)=>{if(path==='/api/timecards')return Response.json(ready(validForMs));const c=JSON.parse(String(init?.body)) as TimecardCommand;commands.push(c);if(outcome==='unknown')throw Error('Interrupted');return Response.json({status:'approved',operationId:c.operationId,revision:1});});}
-beforeEach(()=>{actorId='OWNER';manager=true;employeeCorporate=false;payrollStep=undefined;host.cursor=0;host.mounted=false;host.slots=[];host.effects=[];commands=[];rs.useFakeTimers({toFake:['setTimeout','clearTimeout','setInterval','clearInterval','Date','performance']});rs.stubGlobal('window',new EventTarget());rs.stubGlobal('document',Object.assign(new EventTarget(),{visibilityState:'visible'}));rs.stubGlobal('navigator',{onLine:true});});
+beforeEach(()=>{viewerIsOwner=true;host.lang='en';actorId='OWNER';manager=true;employeeCorporate=false;payrollStep=undefined;host.cursor=0;host.mounted=false;host.slots=[];host.effects=[];commands=[];rs.useFakeTimers({toFake:['setTimeout','clearTimeout','setInterval','clearInterval','Date','performance']});rs.stubGlobal('window',new EventTarget());rs.stubGlobal('document',Object.assign(new EventTarget(),{visibilityState:'visible'}));rs.stubGlobal('navigator',{onLine:true});});
 afterEach(()=>{cleanup?.();cleanup=undefined;rs.unstubAllGlobals();rs.useRealTimers();});
 it('shows employee period information and keeps approval controls out of the employee view',async()=>{
  manager=false;employeeCorporate=true;actorId='E1';
@@ -665,4 +666,57 @@ it('preserves a selected timecard on a visible second screen and retires it on o
  expect(html()).toContain('PRIVATE E1');expect(html()).toMatch(/Approve \d+ timecards?\?/);
  Object.assign(navigator,{onLine:false});window.dispatchEvent(new Event('blur'));
  expect(html()).not.toContain('PRIVATE');
+});
+
+const openAccrualPerson=(id:string)=>{
+ const person=nodes(render()).find(n=>n.type==='button'&&n.props.className==='c-tc-person'&&renderToStaticMarkup(n).includes(`PRIVATE ${id}`));
+ if(!person)throw Error('Missing timecard person');
+ (person.props.onClick as ()=>void)();
+};
+const accrualHrefs=()=>nodes(render()).map(n=>n.props.href).filter((href):href is string=>typeof href==='string'&&href.startsWith('/app/settings/time-off/accrual?'));
+it.each(['en','es'] as const)('links the Owner to the displayed finalized operation with a fixed origin (%s)',async(lang)=>{
+ host.lang=lang;
+ const first=finalized('E1',240),second=finalized('E2',60);
+ second.history=second.history.map(h=>({...h,operationId:h.operationId.replace('22222222','33333333')}));
+ rs.stubGlobal('fetch',async()=>Response.json({...ready(),cards:[first,second]}));
+ await mount();expect(accrualHrefs()).toEqual([]);
+ openAccrualPerson('E1');
+ const target=`/app/settings/time-off/accrual?operation=${first.history[0].operationId}&from=timecards`;
+ expect(accrualHrefs().length).toBeGreaterThan(0);expect(new Set(accrualHrefs())).toEqual(new Set([target]));
+ expect(html()).toContain(lang==='en'?'Review paid time accrual':'Revisar acumulación de días libres pagados');
+ openAccrualPerson('E2');expect(new Set(accrualHrefs())).toEqual(new Set([`/app/settings/time-off/accrual?operation=${second.history[0].operationId}&from=timecards`]));
+ window.dispatchEvent(new Event('pagehide'));expect(accrualHrefs()).toEqual([]);
+ expect(commands).toHaveLength(0);
+});
+it.each([false,undefined])('withholds accrual from a Manager or unspecified Owner identity (%s)',async(owner)=>{
+ viewerIsOwner=owner;payrollStep='prepare';
+ rs.stubGlobal('fetch',async()=>Response.json({...ready(),cards:[finalized('E1',60)]}));
+ await mount();openAccrualPerson('E1');expect(accrualHrefs()).toEqual([]);
+});
+it('keeps the historical finalized operation after reopening without linking the reopened revision',async()=>{
+ const previous=finalized('E1',60),reopenId='44444444-4444-4444-8444-444444444444';
+ const reopened={...previous,state:'REOPENED',revision:3,history:[{...previous.history[0],operationId:reopenId,revision:3,action:'REOPEN',note:'Review corrected time'},...previous.history]};
+ rs.stubGlobal('fetch',async()=>Response.json({...ready(),cards:[reopened]}));
+ await mount();openAccrualPerson('E1');
+ expect(accrualHrefs()).toEqual([`/app/settings/time-off/accrual?operation=${previous.history[0].operationId}&from=timecards`]);
+ expect(html()).not.toContain(`operation=${reopenId}`);
+});
+it('withholds accrual on a draft or approved revision and on the employee surface',async()=>{
+ const previous=finalized('E1',60),approved={...previous,state:'APPROVED',revision:1,history:[previous.history[1]]};
+ rs.stubGlobal('fetch',async()=>Response.json({...ready(),cards:[approved,worked('E2',60)]}));
+ await mount();openAccrualPerson('E1');expect(accrualHrefs()).toEqual([]);
+ openAccrualPerson('E2');expect(accrualHrefs()).toEqual([]);
+ manager=false;expect(accrualHrefs()).toEqual([]);
+});
+
+it('separates a corrected finalization from the original finalized receipt',async()=>{
+ const previous=finalized('E1',60),changed=worked('E1',120);
+ const step=(revision:number,action:string)=>({...previous.history[0],revision,action,operationId:`5555555${revision}-5555-4555-8555-555555555555`,snapshot:changed.source,note:action==='REOPEN'?'Correct recorded time':null});
+ const updated={...changed,state:'FINALIZED',revision:5,history:[step(5,'FINALIZE'),step(4,'APPROVE'),step(3,'REOPEN'),...previous.history]};
+ rs.stubGlobal('fetch',async()=>Response.json({...ready(),cards:[updated]}));
+ await mount();openAccrualPerson('E1');
+ const current=`/app/settings/time-off/accrual?operation=${updated.history[0].operationId}&from=timecards`;
+ const historical=`/app/settings/time-off/accrual?operation=${previous.history[0].operationId}&from=timecards`;
+ expect(accrualHrefs()).toEqual([current,current,historical]);
+ actorId='DIFFERENT_OWNER';expect(accrualHrefs()).toEqual([]);
 });

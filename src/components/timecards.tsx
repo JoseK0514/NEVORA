@@ -178,7 +178,7 @@ function TimecardsState({title,message,failed,signIn,onRetry,className,T=TIMECAR
 const originFailure=(response:Response)=>{const code=nevoraFailure(response);return !!code&&failureRecovery(code)==='origin';};
 const ORIGIN_LINE=`${FAILURE_MESSAGES.origin.title}. ${FAILURE_MESSAGES.origin.body}`;
 
-export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCorporate=false,today,signature=false,managementRecoveryScope,payrollStep,viewerIsOwner=true,owners}:{initialPeriod:Period;manager:boolean;actorId:string;employeeCorporate?:boolean;managementRecoveryScope?:string;
+export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCorporate=false,today,signature=false,managementRecoveryScope,payrollStep,viewerIsOwner,owners}:{initialPeriod:Period;manager:boolean;actorId:string;employeeCorporate?:boolean;managementRecoveryScope?:string;
   /** MG-004 / MG-010 (manager view): whether the viewer is an Owner, and the workspace's Owners by name (the team list the
    * viewer already sees), so a Manager's own timecard can say who approves it. Display only. */
   viewerIsOwner?:boolean;owners?:readonly string[];locations?:readonly {id:string;name:string}[];
@@ -501,7 +501,7 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
     // MG-004: the viewer's own timecard is marked "You". They cannot approve it, so once the week closes its row says who
     // does (never "Ready to approve"), and it is left out of the count of cards to approve.
     const isOwn=(item:TimecardItem)=>item.card.employeeId===actorId;
-    const approver=ownApprover(viewerIsOwner,owners??[],T);
+    const approver=ownApprover(viewerIsOwner??true,owners??[],T);
     const ownWaits=(item:TimecardItem)=>isOwn(item)&&!open&&!justSaved(item)&&rowStatus(item).text==='Ready to approve';
     const setSaved=(item:TimecardItem)=>(kept??outcomes)?.find(outcome=>outcome.command.employeeId===item.card.employeeId&&outcome.command.expectedRevision===item.revision&&(outcome.status==='approved'||outcome.status==='finalized')&&item.state!==(outcome.status==='approved'?'APPROVED':'FINALIZED'));
     const statusOf=(item:TimecardItem):{text:string;tone:RowTone}=>setSaved(item)?{text:setSaved(item)?.status==='finalized'?'Finalized':'Ready to finalize',tone:'done'}:justSaved(item)?{text:done?.action==='finalized'?'Finalized':'Ready to finalize',tone:'done'}:ownWaits(item)?{text:approver.row,tone:'neutral'}:rowStatus(item);
@@ -580,6 +580,10 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
     const requestLink=openItem&&!own&&!locked&&!openItem.card.issues.includes('pending_correction')?<Link className={btn('secondary')} href={'/app/timecards/corrections/new/'+encodeURIComponent(openItem.card.employeeId)}>{T.requestCorrection}</Link>:null;
     const approveFoot=!!openItem&&!(justSaved(openItem)||(doneHere&&nextUp))&&!(lost&&pending)&&!(openItem.state==='FINALIZED'||own||(waiting&&!pending&&!outcomes)||blockedWhy)
       &&(openItem.state!=='APPROVED'||allApproved);
+    // Bind the handoff to the captured FINALIZE operation, including older receipts after reopening.
+    // Require explicit Owner identity; never infer it from payroll capability or an omitted presentation prop.
+    const accrualLink=(revision:TimecardItem['history'][number]|undefined)=>viewerIsOwner===true&&!locked&&revision?.action==='FINALIZE'
+      ?<Link className="c-btn c-btn--secondary" href={`/app/settings/time-off/accrual?operation=${encodeURIComponent(revision.operationId)}&from=timecards`}>{T.reviewAccrual}</Link>:null;
     const sheetNode=<QuietSheet open={sheetOpen} modal={!nonModal} labelledBy="cm-tc-sheet-heading cm-tc-sheet-title" onClose={()=>{userClosedSheet.current=true;closeSheet();}}>
       <div className="c-sheet c-tc-sheet" onKeyDown={nonModal?panelKeys:undefined}>
         <div className="c-sheet__nav c-tc-sheet__bar"><span aria-hidden="true"/><h2 className="c-sheet__title" id="cm-tc-sheet-heading">{T.timecard}</h2>
@@ -631,6 +635,7 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
             <span className="c-tc-sheet__donetx"><b>{(done.action==='finalized'?M.cardFinalized:M.cardApproved)(done.name==='This'?'':done.name.trim().split(/\s+/)[0]??'')}</b>
               <span className="c-num">{(done.action==='finalized'?M.batchPartFinalized:M.batchPartApproved)(doneCount(done.action),cards.length)}</span></span></div>:null}
           <div className="c-tc-sheet__actions">
+            {openItem.state==='FINALIZED'?accrualLink(openItem.history.find(h=>h.revision===openItem.revision)):null}
             {/* Nov 14 inspection: the viewer is fixing someone else's time here, so the button says so (same delegated correction). */}
             {/* Jose's review (Nov 23, 2026): with a correction already waiting, the note's "Review correction" is the next step,
               * so a second request isn't offered here. */}
@@ -665,6 +670,7 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
             {openItem.history.map(h=><div key={h.operationId}><h3>{h.action==='APPROVE'?T.historyApproved:h.action==='FINALIZE'?T.historyFinalized:T.historyReopened}</h3>
               <p>{stampShort(h.occurredAt,openItem.card.timeZone,T)} · {h.actorName}{h.note?` · ${h.note}`:''}</p>
               <Details card={{...openItem.card,...h.snapshot}} short T={T}/>
+              {accrualLink(h)}
             </div>)}</details>:null}
         </>:null}
         {/* QA r3: the sheet says only what concerns this card (an action in progress or its result), not the list's count. */}

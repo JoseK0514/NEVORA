@@ -1379,6 +1379,7 @@ const en = {
   clockInsAndFixes: 'Clock-ins and fixes',
   reopen: 'Reopen',
   approveNoHours: 'Approve with no hours', approveTimecard: 'Approve timecard',
+  reviewAccrual: 'Review paid time accrual',
   historyApproved: 'Approved', historyFinalized: 'Finalized', historyReopened: 'Reopened',
   // Select and review
   differentManager: 'A different manager must review', resolveFirst: 'Resolve timecard issues first',
@@ -1581,6 +1582,7 @@ const es: typeof en = {
   clockInsAndFixes: copy.es.clockInsAndFixes,
   reopen: copy.es.reopen,
   approveNoHours: copy.es.approveWithNoHours, approveTimecard: copy.es.approveTimecard,
+  reviewAccrual: 'Revisar acumulación de días libres pagados',
   historyApproved: copy.es.approved, historyFinalized: copy.es.finalized, historyReopened: copy.es.reopened,
   differentManager: copy.es.aDifferentManagerMustReview, resolveFirst: copy.es.resolveTimecardIssuesFirst,
   select: copy.es.select, eachTimecard: copy.es.eachTimecard, selectedReview: copy.es.selectedTimecardReview,
