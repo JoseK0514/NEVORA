@@ -4,6 +4,7 @@ import "./corp.css";
 import {CaretLeftIcon} from "@phosphor-icons/react/dist/ssr/CaretLeft";
 import { NavigationLink } from "../navigation-link";
 import { finderBackLabel, returnToFinder, useFinderReturn } from "../finder-back-link";
+import {AppRouterContext} from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useLayoutEffect, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import { BLoadingScreen, BState } from "../owner-b/b-kit";
@@ -40,10 +41,10 @@ function samePlace(a: string, b: string) {
  * new entry is added (no swipe-back loop) and the browser restores that page's scroll. Otherwise it is an ordinary link. */
 export function CorpBackLink({ href, className, children, label }: { href: string; className?: string; children: ReactNode; label?: string }) {
   const matchesVisit = useContext(BackLinkHistoryMatch);
-  const finderVisit = useFinderReturn(), lang = usePortalLang();
+  const finderVisit = useFinderReturn(), lang = usePortalLang(), router = useContext(AppRouterContext);
   const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    if (finderVisit) { returnToFinder(event); return; }
+    if (finderVisit) { returnToFinder(event, router?.replace); return; }
     let previous: string | null = null;
     try { previous = sessionStorage.getItem(PREV); } catch { previous = null; }
     if (window.history.length < 2 || (!matchesVisit?.(href) && (!previous || !samePlace(previous, href)))) return;

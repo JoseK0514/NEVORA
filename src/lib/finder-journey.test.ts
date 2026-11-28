@@ -60,3 +60,42 @@ it('keeps the query when the router commits the source synchronously before the 
   h.replaceState(origin);journey.commit('/app?view=attendance',h);
   expect(journey.restore('/app?view=attendance',origin)).toBe('Locations');
 });
+it('restores an explicit return after a same-page router refresh removes the destination marker', () => {
+  const journey=createFinderJourney(),h=history();
+  journey.begin('/app/schedule?week=2026-11-23','/app/timecards','Timecards',h);
+  const source=h.state;
+  h.replaceState({__NA:true}); journey.commit('/app/timecards',h);
+  h.replaceState({__NA:true,tree:'refreshed'});
+  journey.commit('/app/timecards',h);
+  expect(journey.canGoBack(h.state)).toBe(false);
+  expect(journey.prepareReturn('/app/timecards',h.state)).toEqual({kind:'replace',href:'/app/schedule?week=2026-11-23'});
+  expect(journey.commit('/app/schedule?week=2026-11-23',h)).toBe('Timecards');
+  expect(h.state.tree).toBe('refreshed');
+  expect(JSON.stringify(h.state)).not.toContain('Timecards');
+  expect(journey.getReturn()).toBe(null);
+  expect(journey.commit('/app/schedule?week=2026-11-23',h)).toBe(null);
+  expect(journey.restore('/app/schedule?week=2026-11-23',source)).toBe('Timecards');
+});
+it('keeps marked native Back and rejects explicit returns from unknown destinations or different entries', () => {
+  const journey=createFinderJourney(),h=history();
+  journey.begin('/app','/app/timecards','Timecards',h);
+  h.replaceState({}); journey.commit('/app/timecards',h);
+  expect(journey.prepareReturn('/app/timecards',h.state)).toEqual({kind:'back'});
+  expect(journey.prepareReturn('/app/other',{})).toBe(null);
+  expect(journey.prepareReturn('/app/timecards?different=1',{})).toBe(null);
+  expect(journey.prepareReturn('/app/timecards',{nevoraFinderTarget:'other-entry'})).toBe(null);
+  expect(journey.commit('/app',h)).toBe(null);
+});
+it('clears a pending explicit query return when the shell ends or a different route commits', () => {
+  const journey=createFinderJourney(),h=history();
+  journey.begin('/app','/app/timecards','Timecards',h);
+  h.replaceState({}); journey.commit('/app/timecards',h);
+  journey.prepareReturn('/app/timecards',{});
+  journey.commit('/app/other',h);
+  expect(journey.commit('/app',h)).toBe(null);
+  journey.begin('/app','/app/timecards','Timecards',h);
+  h.replaceState({}); journey.commit('/app/timecards',h);
+  journey.prepareReturn('/app/timecards',{});
+  journey.reset();
+  expect(journey.commit('/app',h)).toBe(null);
+});

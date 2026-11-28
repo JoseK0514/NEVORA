@@ -222,7 +222,8 @@ export function CommandFinder({ role, payroll, context }: { role: UserRole; payr
     return () => { window.removeEventListener("popstate", restore); window.removeEventListener(PRIVATE_SESSION_ENDED, end); };
   }, []);
   useEffect(() => {
-    finderJourney.commit(window.location.pathname + window.location.search + window.location.hash, window.history);
+    const restoredQuery = finderJourney.commit(window.location.pathname + window.location.search + window.location.hash, window.history);
+    if (restoredQuery !== null) open(trigger.current, restoredQuery);
   }, [pathname, search]);
   useEffect(() => () => finderJourney.reset(), []);
 
