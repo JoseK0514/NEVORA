@@ -408,3 +408,12 @@ it('renders one pay estimate for the Owner and none for a Manager', async () => 
   f.role = 'MANAGER';
   expect(await html()).not.toContain('id="schedule-labor-cost"');
 });
+
+it('reads the generation snapshot only when opening the planning controls', async () => {
+  f.role = 'OWNER';
+  await html();
+  expect(f.managerReads).not.toHaveBeenCalledWith('review');
+  const planning = await SchedulePage({ searchParams: Promise.resolve({ week: '2026-10-05', plan: '1' }) });
+  expect(renderToStaticMarkup(planning)).toContain('Build draft');
+  expect(f.managerReads).toHaveBeenCalledWith('review');
+});

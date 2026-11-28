@@ -335,18 +335,18 @@ export default async function SchedulePage({
     />;
   }
   // Status chips and hour targets are optional context: a failed read hides them, never shows zero.
-  // The week's facts Home used to show (availability received, open shifts, the last publication) come from the
-  // dashboard's existing read, which Schedule now owns (clean Manager v3). A failed read leaves those lines out.
+  // Planning requires the generation snapshot only when the planning controls are open.
+  const planningOpen = params.plan === "1" || !!params.publishCheck;
   const [positions, capturedPositions, generationReview, scheduleStatuses, hourTargets, weekRead, absences, pendingRead, planningRead] = await Promise.all([
     listPositions({ includeInactive: true }),
     listCapturedShiftPositions({
       weekStart,
       shiftIds: visibleShifts.filter(shift => shift.scheduleStatus !== "DRAFT").map(shift => shift.id),
     }),
-    getScheduleGenerationReview({
+    planningOpen ? getScheduleGenerationReview({
       workspaceId: workspace.id, actorEmployeeId: session.id, weekStart,
       locationScope: selectedLocation === "all" ? { kind: "ALL" } : { kind: "SELECTED", locationIds: [selectedLocation] },
-    }).catch((): ScheduleGenerationReview => ({ editable: false, unavailable: true, attempted: 0, needsSetup: 0, coverage: null, exclusions: [] })),
+    }).catch((): ScheduleGenerationReview => ({ editable: false, unavailable: true, attempted: 0, needsSetup: 0, coverage: null, exclusions: [] })) : null,
     listScheduleStatuses(weekStart).catch(() => null),
     listEmployeeHourTargets().catch(() => null),
     requireSessionMutationProof().then(proof => loadScheduleWeekCoverage(weekStart, proof)).catch(() => null),
@@ -517,7 +517,7 @@ export default async function SchedulePage({
     : counts.published === inView.length ? { text: t.published, tone: "ok" as const }
     : counts.published ? { text: t.publishedOf(counts.published, inView.length), tone: "glass" as const }
     : { text: t.notStarted, tone: "glass" as const };
-  const bSchedule = publicationReview || params.publishCheck || params.plan === "1" ? undefined : {
+  const bSchedule = planningOpen ? undefined : {
     // Gaps G33 (Nov 23, 2026), each fact once on phones, as on the location Manager's Schedule: the day card already names
     // the day ("Today · Mon, Nov 23") and ends with Add shift for that day, so the band has no date line and adds a shift
     // only when the roster is empty (the card then offers Go to Team instead). Publish stays while something waits.
@@ -582,7 +582,7 @@ export default async function SchedulePage({
 
       <p className="mws-print-title" aria-hidden="true">{workspace.name} · {formatWeekRange(weekStart)} · {locationName} · {t.timesIn(workspace.timeZone.replaceAll("_", " "))}</p>
       <ManagerIssueFocus prefix="schedule-" />
-      {params.plan === "1" || params.publishCheck ? <FocusOnArrival targetId="schedule-planning" /> : null}
+      {planningOpen ? <FocusOnArrival targetId="schedule-planning" /> : null}
       <ManagerWeeklyRoster key={`${weekStart}:${selectedLocation}:${reviewDay ?? "all"}`} repairEmployeeId={leaveRepair?.employeeId} employees={roster} dates={dates} today={today} reviewDay={reviewDay} timeZone={workspace.timeZone}
         absences={absences} locationId={selectedLocation === "all" ? undefined : selectedLocation} openShifts={openShifts}
         corp={{ weekLabel: compactWeekRange(weekStart), previousHref: `/app/schedule?week=${previousWeek}${locationQuery}`, nextHref: `/app/schedule?week=${nextWeek}${locationQuery}`, status: weekState, addShiftHref, changedShiftIds,
@@ -616,7 +616,7 @@ export default async function SchedulePage({
           {/* SCRUM-214: the Owner's draft labor cost for the locations in view (base scheduled pay, an estimate). */}
           {session.role === "OWNER" && !reviewDay ? <LaborCostCard key={`${workspace.id}:${session.id}:${weekStart}:${selectedLocation}`} preferenceScope={`${workspace.id}:${session.id}`} weekStart={weekStart} lang={costLang}
             locations={inView.map(location => ({ id: location.id, name: location.shortName }))} /> : null}
-          {publicationReview || params.publishCheck || params.plan === "1" ? <section className="c-card c-sched-plan mws-planning manager-issue-target" id="schedule-planning" tabIndex={-1} aria-labelledby="schedule-planning-title">
+          {generationReview ? <section className="c-card c-sched-plan mws-planning manager-issue-target" id="schedule-planning" tabIndex={-1} aria-labelledby="schedule-planning-title">
             <div className="c-card__head"><h2 className="c-card__label" id="schedule-planning-title">{t.buildAndPublish}</h2></div>
             <div className="c-card__body mws-planning-body"><p className="c-sched-plan__intro">{t.planIntro}</p>
               <ScheduleGenerationControls key={`${weekStart}:${selectedLocation}`} weekStart={weekStart} selectedLocation={selectedLocation} review={generationReview} />
