@@ -41,14 +41,15 @@ export async function TeamHoursReview({ week, employee, warning, proof, lang }: 
   const person = rows[0], label = weekRange(week, lang);
   const review = new URLSearchParams({ hoursReturn: current });
   const locationNames = new Map(locations.map(place => [place.id, place.shortName || place.name]));
-  return <ScopedReadFrame observation={scopedObservation(source)}>
+  return <ScopedReadFrame observation={scopedObservation(source)} lang={lang}>
     {summary ? <TeamOverviewCorp weekStart={week} weekLabel={label} previousWeek={addDays(week, -7)} nextWeek={addDays(week, 7)}
       hours={rows} activeEmployees={summary.activeEmployees} availabilitySubmitted={summary.submittedEmployees}
       availabilityEligible={summary.eligibleEmployees} viewerId={proof.employee.id} lang={lang} />
-    : <CorpPage className="c-teamweek c-page--narrow" label={t.shifts} lang={lang}>
-      <CorpNav back={{ href: back, label: t.hoursThisWeek }} />
+    : <CorpPage className="c-person-hours c-page--narrow" label={t.shifts} lang={lang}>
+      <CorpNav back={{ href: back, label: t.hoursThisWeek }} title={person?.employeeName ?? t.shifts} phoneOnly />
+      <p className="c-phone-sub">{label}</p>
+      <CorpTitle title={person?.employeeName ?? t.shifts} sub={label} wide />
       {person ? <>
-        <CorpTitle title={person.employeeName} sub={label} />
         <ScheduleRouteFeedback warning={warning} lang={lang} />
         <CorpCard id="person-week-shifts" label={t.shifts} count={person.shifts.length}
           aside={<CorpLink href={`/app/schedule/new?${new URLSearchParams({ week, employeeId: person.employeeId, hoursReturn: current })}`}>{t.addShift}</CorpLink>}>

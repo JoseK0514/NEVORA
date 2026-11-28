@@ -55,6 +55,7 @@ const en = {
       INVALID_SHIFT_LEAD: 'Only an Owner, Manager or Lead can lead a shift.',
     } as Record<string, string>,
     companyWarnings: {
+      AVAILABILITY_NOT_SUBMITTED: "This week’s availability hasn’t been confirmed. The usual availability was used.",
       OUTSIDE_AVAILABILITY: "Shift saved, but it is outside the employee's submitted availability.",
       WEEKLY_HOURS: 'Shift saved, but the employee is now scheduled for more than 40 hours.',
     } as Record<string, string>,
@@ -239,6 +240,7 @@ const es: AccessCopy = {
       INVALID_SHIFT_LEAD: 'Solo un dueño, un gerente o un líder de turno puede liderar un turno.',
     },
     companyWarnings: {
+      AVAILABILITY_NOT_SUBMITTED: 'La disponibilidad de esta semana está sin confirmar. Se usó la disponibilidad habitual.',
       OUTSIDE_AVAILABILITY: 'Turno guardado, pero está fuera de la disponibilidad que envió el empleado.',
       WEEKLY_HOURS: 'Turno guardado, pero el empleado ahora tiene más de 40 horas programadas.',
     },
