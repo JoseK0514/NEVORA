@@ -13,6 +13,12 @@
 :is(#c-root, html) .c-copy .c-copy__action { display: flex; margin: 4px 0; }
 :is(#c-root, html) .c-copy .c-copy__action > .c-btn { width: 100%; min-height: 44px; height: auto; white-space: nowrap; text-decoration: none; }
 
+/* The previous-week label includes dates and may need a second line at larger text sizes. */
+:is(#c-root, html) .c-copy .c-copy__action--source > .c-btn {
+  box-sizing: border-box; max-width: 100%; min-width: 0; white-space: normal;
+  text-wrap: balance; text-align: center; padding-block: var(--b-space-8);
+}
+
 /* One heading per kind of warning or reason, then its shifts. The icon is centred on the heading's first line. */
 :is(#c-root, html) .c-copy .c-copy__group + .c-copy__group { box-shadow: inset 0 1px 0 var(--c-line); }
 :is(#c-root, html) .c-copy .c-copy__kind { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 12px var(--b-inset, 16px) 4px; font-size: 0.9375rem; line-height: 1.25rem; font-weight: 600; color: var(--c-ink); }

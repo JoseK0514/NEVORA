@@ -32,6 +32,13 @@ it('renders English by default, and the same receipt in Puerto Rico Spanish when
   for (const english of ['Week copied', 'shifts', 'Review schedule', 'warnings', 'AM', 'PM']) expect(es).not.toContain(english);
 });
 
+it.each(['en', 'es'] as const)('names and links the empty source week and preserves the destination in %s', lang => {
+  const empty = renderToStaticMarkup(<CopyReceiptView receipt={receipt([])} lang={lang} />);
+  expect(text(empty)).toContain(lang === 'es' ? 'Abrir semana anterior · 30 nov – 6 dic' : 'Open previous week · Nov 30–Dec 6');
+  expect(empty).toContain('href="/app/schedule?week=2026-11-30"');
+  expect(empty).toContain('href="/app/schedule?week=2026-12-07"');
+});
+
 it('writes Spanish dates and times the voice guide way', () => {
   expect(esWeekday('2026-12-07')).toBe('lun');
   expect(esWeekRange('2026-11-30')).toBe('30 nov – 6 dic');

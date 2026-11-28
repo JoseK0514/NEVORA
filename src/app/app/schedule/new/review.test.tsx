@@ -34,8 +34,11 @@ it("a published week: the Publish change button is the approval and says who wil
   expect(html).not.toContain("Save draft");
 });
 it("shows and submits only the server-reviewed assignment, ignoring forged query prefills", async () => {
-  const html = renderToStaticMarkup(await NewShiftPage({ searchParams: Promise.resolve({ review: "retained-review", employeeId: "FORGED", positionId: "FORGED", locationId: "FORGED", start: "00:00" }) }));
+  const origin = "/app/schedule?week=2030-10-07";
+  const html = renderToStaticMarkup(await NewShiftPage({ searchParams: Promise.resolve({ review: "retained-review", rosterReturn: origin, employeeId: "FORGED", positionId: "FORGED", locationId: "FORGED", start: "00:00" }) }));
   expect(state.read).toHaveBeenCalledWith("retained-review", state.proof);
+  expect(html).toContain(`name="rosterReturn" value="${origin}"`);
+  expect(html).toContain(`rosterReturn=${encodeURIComponent(origin)}`);
   expect(html).toContain('name="coverageRepairReview" value="retained-review"');
   for (const [name, value] of Object.entries({ employeeId: "real-employee", locationId: "real-location", positionId: "real-position", startTime: "20:00", endTime: "24:00", isDesignatedLead: "on" })) expect(html).toContain(`name="${name}" value="${value}"`);
   expect(html).not.toContain("FORGED");

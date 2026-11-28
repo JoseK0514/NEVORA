@@ -45,6 +45,15 @@ it.each([["create", createShiftAction], ["update", updateShiftAction], ["delete"
     await expect(action(data)).rejects.toMatchObject({ destination });
   },
 );
+it.each([
+  ["create", createShiftAction, ""], ["update", updateShiftAction, "&updated=1"], ["delete", deleteShiftAction, "&deleted=1"],
+] as const)("%s returns to the original schedule view and preserves the operation feedback", async (_, action, feedback) => {
+  for (const origin of ["/app/schedule?week=2030-10-07", "/app/schedule?week=2030-10-07&location=loc-1&day=2030-10-08"]) {
+    const data = form();
+    data.set("rosterReturn", origin);
+    await expect(action(data)).rejects.toMatchObject({ destination: origin + feedback });
+  }
+});
 it('create update delete and copy use only server actor identity',async()=>{
   const data=form();data.set('actorEmployeeId','FORGED');
   for(const action of [createShiftAction,updateShiftAction,deleteShiftAction,copyPreviousWeekAction]){try{await action(data);}catch{}}

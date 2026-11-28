@@ -25,7 +25,7 @@ rs.mock('@/lib/data/schedule-publication-review',()=>({getSchedulePublishReadine
 rs.mock('@/lib/data/week-settings',()=>({getWeekSettings:async()=>null}));
 // Clean Manager v3: Schedule shows the week's facts Home used to (availability, open shifts) from the dashboard's read.
 rs.mock('@/lib/data/weekly-approved-absences.server',()=>({readWeeklyApprovedAbsences:async()=>({state:'ready',employeeIds:f.employees.map(e=>e.id),rows:[]})}));
-rs.mock('@/lib/data/manager-dashboard',()=>({loadManagerDashboardData:async()=>{f.managerReads('dashboard');return f.dashboard;}}));
+rs.mock('@/lib/data/manager-dashboard',()=>({loadScheduleWeekCoverage:async()=>{f.managerReads('coverage');return f.dashboard;}}));
 rs.mock('@/lib/data/acknowledgements',()=>({getEmployeeAcknowledgementState:async()=>({latestRevisionId:'latest',acknowledgedRevisionId:'before',needsAcknowledgement:true,acknowledged:false})}));
 rs.mock('@/app/app/schedule/acknowledge-actions',()=>({acknowledgeScheduleAction:rs.fn()}));
 rs.mock('@/lib/employee-display',()=>({employeeRoleLabel:()=>''}));
@@ -125,13 +125,18 @@ it('publication review exposes measured warnings before an explicit location-bou
  expect(output).toContain('2 employees below');expect(output).toContain('1 employees above');expect(output).toContain('1 employees without');
  expect(output).toContain('name="confirmWarnings" value="yes"');expect(output).toContain('Publish West Office anyway');
 });
+function renderedLinks(output: string, path: string) {
+ return [...output.matchAll(/href="([^"]+)"/g)].map(match => new URL(match[1].replaceAll('&amp;', '&'), 'https://nevora.invalid')).filter(url => url.pathname === path);
+}
 it('Add shift preserves the selected second-location destination',async()=>{
  f.role='MANAGER';f.locations=[{id:'loc-1',shortName:'Main Office'},{id:'loc-2',shortName:'West Office'}];
  // The day card (and its Add shift) needs someone on the team; with nobody, the page offers Go to Team instead.
  f.employees=[{id:'worker',active:true,firstName:'Fictional',lastName:'Worker',role:'EMPLOYEE'}];
  const output=renderToStaticMarkup(await SchedulePage({searchParams:Promise.resolve({week:'2026-10-05',location:'loc-2'})}));
  // Release 1 (board G-O-Schedule): Add shift sits at the foot of the day card and opens on the chosen day.
- expect(output).toMatch(/href="\/app\/schedule\/new\?week=2026-10-05&amp;locationId=loc-2&amp;date=2026-10-\d\d"/);
+ const links=renderedLinks(output, '/app/schedule/new');
+ expect(links.some(({searchParams:p}) => p.get('week')==='2026-10-05' && p.get('locationId')==='loc-2' && p.get('rosterReturn')==='/app/schedule?week=2026-10-05&location=loc-2')).toBe(true);
+ expect(links.some(({searchParams:p}) => p.get('week')==='2026-10-05' && p.get('locationId')==='loc-2' && /^2026-10-\d{2}$/.test(p.get('date') ?? '') && p.get('rosterReturn')==='/app/schedule?week=2026-10-05&location=loc-2&day='+p.get('date'))).toBe(true);
 });
 
 it('forged acknowledged query does not manufacture success without canonical receipt',async()=>{const output=renderToStaticMarkup(await SchedulePage({searchParams:Promise.resolve({week:'2026-10-05',acknowledged:'1'})}));expect(output).not.toContain('Schedule confirmed.');});
@@ -202,7 +207,7 @@ it.each([
  f.role='MANAGER';operationalPageFixture.scoped=true;
  const output=renderToStaticMarkup(await SchedulePage({searchParams:Promise.resolve({week:'2026-10-05',location:'loc',[field]:code})}));
  expect(output).toContain(`role="${role}"`);expect(output).toContain(message);
- expect(output).toContain('Local Shift');expect(output).toContain('href="/app/schedule/new?week=2026-10-05&amp;locationId=loc"');
+ expect(output).toContain('Local Shift');expect(renderedLinks(output, '/app/schedule/new').some(({searchParams:p})=>p.get('week')==='2026-10-05' && p.get('locationId')==='loc' && p.get('rosterReturn')==='/app/schedule?week=2026-10-05&location=loc')).toBe(true);
  expect(output).toContain('href="/app/schedule?week=2026-09-28&amp;location=loc"');
  expect(output).not.toContain('Shift saved');expect(f.managerReads).not.toHaveBeenCalled();
 });
@@ -232,7 +237,7 @@ it('Corporate: the week card names the week and its state, open shifts offer Fin
  f.shifts=[{id:'s1',employeeId:'worker',locationId:'main',date:'2026-10-05',startTime:'06:00',endTime:'14:00',scheduleStatus:'PUBLISHED'}];
  const repair='/app/schedule/coverage?week=2026-10-05&date=2026-10-05&locationId=main&start=17%3A00&end=24%3A00&repair=x';
  f.dashboard={availabilitySubmissionSummary:{submittedEmployees:0,eligibleEmployees:8},latestRevision:{affectedLocationId:'main',createdAt:'2026-10-02T15:00:00Z'},
-  managerActions:[{id:'COVERAGE:a',type:'COVERAGE_GAP',priority:'URGENT',title:'Coverage gap at Main Office',detail:'',href:repair,locationId:'main'},
+  gaps:[{id:'COVERAGE:a',type:'COVERAGE_GAP',priority:'URGENT',title:'Coverage gap at Main Office',detail:'',href:repair,locationId:'main'},
    {id:'COVERAGE:setup',type:'COVERAGE_GAP',priority:'REVIEW',title:'Staffing setup needed at West Office',detail:'',href:'/app/schedule/settings',locationId:'west'}]};
  // The open shift is still to come (Find cover is offered only before its day is over), so the clock is pinned before it.
  rs.useFakeTimers({toFake:['Date']});rs.setSystemTime(new Date('2026-10-04T12:00:00Z'));
@@ -243,10 +248,13 @@ it('Corporate: the week card names the week and its state, open shifts offer Fin
  expect(output).toContain('West Office isn’t planned');
  expect(output).toContain('aria-label="Plan West Office"');
  expect(output).toContain('href="/app/schedule?week=2026-10-05&amp;location=west&amp;plan=1#schedule-planning"');
- expect(output).toContain(`href="${repair.replaceAll('&','&amp;')}"`);
+ expect(renderedLinks(output, '/app/schedule/coverage').some(url=>{
+  const origin=url.searchParams.get('rosterReturn'); url.searchParams.delete('rosterReturn');
+  return url.pathname+url.search===repair && origin?.startsWith('/app/schedule?week=2026-10-05&day=');
+ })).toBe(true);
  // Nov 1 upscale: the open shift's whole row opens Find cover (a chevron, no teal link in the list).
  // Gaps G12 (Nov 23, 2026): the row is named by what it shows ("Open shift"), with no aria-label that says it differently.
- expect(output).toMatch(/<a class="c-row c-sched-row c-sched-row--open" href="[^"]*repair=x">/);
+ expect(output).toMatch(/<a class="c-row c-sched-row c-sched-row--open" href="[^"]*repair=x&amp;rosterReturn=[^"]+">/);
  expect(output).not.toContain('aria-label="Find cover for the open shift');
  expect(output).not.toContain('>Find cover</a>');
  // The subtitle is the date alone (no "· 2 locations"); the location control and "…" share the title row.
@@ -261,7 +269,7 @@ it('Corporate: the week card names the week and its state, open shifts offer Fin
  expect(output).toContain('<b class="c-num">1</b><span> this week</span>');
  // The planning panel (through Build and publish), copy week, templates and add shift stay reachable.
  expect(output).toContain('plan=1#schedule-planning');expect(output).toContain('Copy previous week');
- expect(output).toContain('/app/schedule/templates?week=2026-10-05');expect(output).toMatch(/href="\/app\/schedule\/new\?week=2026-10-05&amp;date=2026-10-\d\d"/);
+ expect(output).toContain('/app/schedule/templates?week=2026-10-05');expect(output).toMatch(/href="\/app\/schedule\/new\?week=2026-10-05&amp;date=2026-10-\d\d&amp;rosterReturn=[^"]+"/);
  // Once that day is over the phone day says "Not filled" with no action, as the desktop grid does (Owner review, Nov 1).
  rs.setSystemTime(new Date('2026-10-13T12:00:00Z'));
  const past=(await html()).replace(/ /g,' ');

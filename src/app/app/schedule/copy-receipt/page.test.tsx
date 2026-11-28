@@ -8,7 +8,7 @@ rs.mock('next/link',()=>({default:({children,prefetch:_prefetch,...props}:Compon
 rs.mock('@/lib/auth/permissions',()=>({MANAGER_ROLES:['OWNER','MANAGER'],requireRoles:async()=>({id:'manager',role:'MANAGER'})}));
 rs.mock('@/lib/auth/session',()=>({requireSessionMutationProof:async()=>({employee:{id:'manager',role:'MANAGER'},sessionTokenHash:'a'.repeat(64)})}));
 rs.mock('@/lib/data/schedule-copy',()=>({readScheduleCopyReceipt:async()=>fixtures.receipt,readScheduleCopyCommand:async()=>fixtures.command}));
-rs.mock('@/components/schedule-copy-form',()=>({ConfirmedCopy:()=>null,ScheduleCopyForm:({label}:{label:string})=>createElement('button',{type:'button'},label)}));
+rs.mock('@/components/schedule-copy-form',()=>({ConfirmedCopy:()=>null,ScheduleCopyForm:({label,receiptOperationId}:{label:string;receiptOperationId?:string})=>receiptOperationId ? createElement('span',{'data-local-receipt':receiptOperationId}) : createElement('button',{type:'button'},label)}));
 // G98: the person's language (saved choice, else the nv-lang cookie or the browser's); a failed read is English.
 const language=rs.hoisted(()=>({value:'en' as 'en'|'es',fail:false,cookie:'en' as 'en'|'es'}));
 rs.mock('@/lib/activation/language.server',()=>({readPortalLanguage:async()=>{if(language.fail)throw Error('language_source_unavailable');return {state:'ready',savedLanguage:null,language:language.value};}}));
@@ -43,6 +43,7 @@ it('offers safe schedule inspection without inviting a new copy when the outcome
  expect(html).toContain('Don’t start a new copy');
  expect(html).toContain('Copy not confirmed');
  expect(html).not.toContain('Retry this copy');
+ expect(html).toContain(`data-local-receipt="${operationId}"`);
 });
 
 it('offers the same operation as a retry when only the command was stored',async()=>{
@@ -127,6 +128,8 @@ it('says the previous week was empty when there was nothing to copy',async()=>{
  const html=await render();
  expect(html).toContain('Nothing copied');
  expect(html).toContain('The previous week has no shifts');
+ expect(html).toContain('href="/app/schedule?week=2026-10-12"');
+ expect(text(html)).toContain('Open previous week · Oct 12–18');
 });
 
 it('shows a person once per reason with their days when shifts were not copied',async()=>{

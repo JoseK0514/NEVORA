@@ -138,7 +138,7 @@ export function CopyReceiptView({ receipt, lang = "en" }: { receipt: CopyReceipt
   return <Frame title={title} back={back} backLabel={W.schedule}>
     {summary}
     <Action href={back}>{W.reviewSchedule}</Action>
-    {emptyPrevious && <div className="c-copy__action"><CorpButtonLink kind="secondary" href={`/app/schedule?week=${previousWeek}`}>
+    {emptyPrevious && <div className="c-copy__action c-copy__action--source"><CorpButtonLink kind="secondary" href={`/app/schedule?week=${previousWeek}`}>
       {W.openPreviousWeek(lang === "es" ? esWeekRange(previousWeek) : formatWeekRange(previousWeek))}
     </CorpButtonLink></div>}
     {/* Each count once: when every copied shift has a warning, the summary's count already covers them, so the card says

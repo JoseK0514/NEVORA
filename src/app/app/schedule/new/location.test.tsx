@@ -38,3 +38,16 @@ rs.mock('@/lib/auth/session',()=>({requireSessionMutationProof:async()=>({employ
 it('withholds protected body and commands after current company-scope denial',async()=>{operationalPageFixture.denied=true;const {default:GuardedPage}=await import('./page');const html=renderToStaticMarkup(await GuardedPage({searchParams:Promise.resolve({week:'2026-10-12'})}));expect(html).toContain('Company-wide access needed');expect(html).toContain('An Owner can give it to you.');expect(html).not.toContain('Create shift');expect(html).not.toContain('name="employeeId"');});
 
 rs.mock('@/lib/company-access/operational-read.server',()=>({readOperationalShiftEditor:async()=>{throw Error('Unexpected scoped read in Company fixture');}}));
+
+it("keeps the end blank for a suggested start and retains an explicit coverage end", async () => {
+  for (const end of [undefined, "13:15"]) {
+    const origin = "/app/schedule?week=2026-10-05";
+    const html = renderToStaticMarkup(await NewShiftPage({searchParams:Promise.resolve({
+      week:"2026-10-05", date:"2026-10-07", employeeId:"AUDIT-E", start:"09:00", end, rosterReturn:origin,
+    })}));
+    const options = html.match(/<select[^>]*name="endTime"[^>]*required[^>]*>(.*?)<\/select>/)?.[1];
+    expect(options).toContain(end ? '<option value="13:15" selected="">' : '<option value="" disabled="" selected="">');
+    expect(html).toContain(`name="rosterReturn" value="${origin}"`);
+    expect(html).toContain(`href="${origin}"`);
+  }
+});

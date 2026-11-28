@@ -14,7 +14,7 @@ import {getLatestPublicationRevision} from './publication-revisions';
 import {calculateScheduleHealth} from '../scheduling/schedule-health';
 import {buildManagerDashboardStatus} from '../dashboard-status';
 import {businessDate} from '../business-time';
-import {buildManagerActionItems,coverageAction,markUpcomingCoverage} from '../assistance/manager-actions';
+import {buildManagerActionItems,buildCoverageActions,markUpcomingCoverage} from '../assistance/manager-actions';
 import {getWorkspace,workspaceReadGuard} from './workspaces';
 import {managementSessionStatements} from './management-session';
 import {neonNotificationExecutor} from './notification-transactions';
@@ -23,11 +23,15 @@ import type {SqlExecutor} from '../notifications/types';
 import type { SchedulingActionCapture } from '../action-center/canonical-source';
 
 async function admitScheduleRead(weekStart: string, proof: SessionMutationProof, executor: SqlExecutor) {
- if(!isValidWeekStart(weekStart))throw Error('Invalid dashboard week');
- const workspace=await getWorkspace(executor);
- const guards=[...workspaceReadGuard(workspace),{text:'SELECT id FROM employees WHERE id=$1 FOR SHARE',values:[proof.employee.id]},...managementSessionStatements(proof,proof.employee.id)];
- await executor.transaction(guards);
- return { workspace, guards };
+  if (!isValidWeekStart(weekStart)) throw Error('Invalid dashboard week');
+  const workspace = await getWorkspace(executor);
+  const guards = [
+    ...workspaceReadGuard(workspace),
+    {text: 'SELECT id FROM employees WHERE id=$1 FOR SHARE', values: [proof.employee.id]},
+    ...managementSessionStatements(proof, proof.employee.id),
+  ];
+  await executor.transaction(guards);
+  return { workspace, guards };
 }
 
 async function readWeekHealth(weekStart: string) {
@@ -101,7 +105,7 @@ function coverageTotals(health: WeekHealth) {
 export async function loadScheduleWeekCoverage(weekStart: string, proof: SessionMutationProof, executor: SqlExecutor = neonNotificationExecutor()) {
   const { guards } = await admitScheduleRead(weekStart, proof, executor);
   const { health } = await readWeekHealth(weekStart);
-  const gaps = gapInputs(health).map(gap => coverageAction(weekStart, gap));
+  const gaps = buildCoverageActions(weekStart, gapInputs(health));
   await executor.transaction(guards);
   return { gaps, coverageMinutes: coverageTotals(health) };
 }

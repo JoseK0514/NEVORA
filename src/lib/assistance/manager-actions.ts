@@ -100,7 +100,7 @@ function gapEnd(gap: { date: string; startTime: string; endTime: string }) {
   return `${addDays(gap.date, 1)}T${end === "24:00" ? "00:00" : end}`;
 }
 
-export function coverageAction(
+function coverageAction(
   weekStart: string,
   gap: ManagerCoverageGapInput,
 ): ManagerActionItem {
@@ -247,6 +247,21 @@ function sortKey(item: ManagerActionItem) {
   return item.dateTime ?? "9999-12-31T23:59:59Z";
 }
 
+function compareActionItems(a: ManagerActionItem, b: ManagerActionItem) {
+    const priorityDifference =
+      PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority];
+    if (priorityDifference !== 0) return priorityDifference;
+
+    const timeDifference = sortKey(a).localeCompare(sortKey(b));
+    if (timeDifference !== 0) return timeDifference;
+
+    return a.id.localeCompare(b.id);
+}
+
+export function buildCoverageActions(weekStart: string, gaps: ManagerCoverageGapInput[]) {
+  return gaps.map(gap => coverageAction(weekStart, gap)).sort(compareActionItems);
+}
+
 export function buildManagerActionItems(
   input: BuildManagerActionItemsInput,
 ): ManagerActionItem[] {
@@ -288,16 +303,7 @@ export function buildManagerActionItems(
     });
   }
 
-  return items.sort((a, b) => {
-    const priorityDifference =
-      PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority];
-    if (priorityDifference !== 0) return priorityDifference;
-
-    const timeDifference = sortKey(a).localeCompare(sortKey(b));
-    if (timeDifference !== 0) return timeDifference;
-
-    return a.id.localeCompare(b.id);
-  });
+  return items.sort(compareActionItems);
 }
 
 /** Coverage dateTime is workspace-local; compare calendar dates without a UTC conversion. */

@@ -153,7 +153,8 @@ it("corporate (board G-O-Schedule): a week card with the week and its state, the
   // R2: each end is the kit's time (CorpTime: a quieter AM/PM joined by a narrow no-break space).
   expect(output).toMatch(/c-sched-row__time" aria-hidden="true"><b><span class="c-time">8:00\s<span class="c-ampm">PM<\/span><\/span><\/b><span><span class="c-time">12:00\s<span class="c-ampm">AM<\/span>/);
   // Gaps G12 (Nov 23, 2026): roster rows are named by what they show; no aria-label words them differently.
-  expect(output).toMatch(/<a class="c-row c-sched-row c-sched-row--open" href="\/app\/schedule\/coverage\?repair=x">/);
+  const dayReturn = encodeURIComponent("/app/schedule?week=2026-10-05&day=2026-10-06");
+  expect(output).toContain(`<a class="c-row c-sched-row c-sched-row--open" href="/app/schedule/coverage?repair=x&amp;rosterReturn=${dayReturn}">`);
   expect(output).not.toMatch(/aria-label="(Find cover for the open shift|Edit [^"]*’s shift)/);
   expect(output).not.toContain(">Find cover</a>");
   expect(output).not.toContain("c-sched-row__cover");
@@ -161,7 +162,7 @@ it("corporate (board G-O-Schedule): a week card with the week and its state, the
   expect(output).toMatch(/class="cm-grid__dayhours c-num"><span class="sr-only">, <\/span>\d+ h<\/span>/);
   // On the current week there is no Today link.
   expect(output).not.toContain("c-sched-week__today");
-  expect(output).toContain('href="/app/schedule/new?week=2026-10-05&amp;date=2026-10-06"');
+  expect(output).toContain(`href="/app/schedule/new?week=2026-10-05&amp;date=2026-10-06&amp;rosterReturn=${dayReturn}"`);
   // A draft shift says so; the Quiet strip is gone.
   expect(output).toContain('class="c-pill c-pill--amber">Draft</span>');
   expect(output).not.toContain('class="q-week"');
@@ -191,9 +192,9 @@ it("corporate: today's open shifts that already ended say Not filled, and anothe
   const out = renderToStaticMarkup(createElement(ManagerWeeklyRoster, { employees, dates: weekDates("2026-10-05"), today: "2026-10-06", timeZone: "America/Puerto_Rico",
     absences: { state: "ready", employeeIds: ["fictional", "unassigned"], rows: [] } as never, openShifts,
     corp: { weekLabel: "Oct 5 – 11", previousHref: "/p", nextHref: "/n", addShiftHref: "/app/schedule/new?week=2026-10-05", observedAt: "2026-10-06T19:13:00Z", todayHref: "/app/schedule?week=2026-10-12" } }));
-  expect(out).not.toContain('href="/app/schedule/coverage?shift=early"');
+  expect(out).not.toContain('href="/app/schedule/coverage?shift=early');
   expect(out.match(/<span class="c-meta">Not filled<\/span>/g)).toHaveLength(1);
-  for (const id of ["later", "late", "night"]) expect(out).toContain(`class="c-row c-sched-row c-sched-row--open" href="/app/schedule/coverage?shift=${id}"`);
+  for (const id of ["later", "late", "night"]) expect(out).toContain(`class="c-row c-sched-row c-sched-row--open" href="/app/schedule/coverage?shift=${id}&amp;rosterReturn=${encodeURIComponent("/app/schedule?week=2026-10-05&day=2026-10-06")}"`);
   // Phase 3 (OW-027, TB-011): the desktop grid's day is one chip that opens its list; closed at first, so the grid itself
   // holds no Find cover link, and the chip says how many are already over.
   expect(out).toContain('<span aria-hidden="true">4 open</span><span class="sr-only">4 open shifts, Tue Oct 6, 1 already over</span>');
@@ -273,4 +274,13 @@ it('names the week Today links starting with their visible word', () => {
   expect(src.match(/aria-label=\{t\.goToThisWeek\}>\{t\.today\}<\/NavigationLink>/g)).toHaveLength(2);
   expect(`${rosterCopy('en').goToThisWeek}|${rosterCopy('en').today}`).toBe('Today, go to this week|Today');
   expect(rosterCopy('es').goToThisWeek.startsWith(rosterCopy('es').today)).toBe(true);
+});
+
+it("makes seven desktop days actionable and keeps the originating view on each shift link", () => {
+  const week = "/app/schedule?week=2026-10-05";
+  const full = html(), timeline = html("2026-10-06");
+  expect(full.match(/class="cm-grid__day-button"/g)).toHaveLength(7);
+  expect(full).toContain(`class="cm-block" href="/app/schedule/edit?shiftId=overnight&amp;rosterReturn=${encodeURIComponent(week)}"`);
+  expect(timeline).toContain(`class="cm-block draft" href="/app/schedule/edit?shiftId=midnight&amp;rosterReturn=${encodeURIComponent(week + "&day=2026-10-06")}"`);
+  expect(timeline).toContain(`class="cm-kbtn" href="${week}"`);
 });
