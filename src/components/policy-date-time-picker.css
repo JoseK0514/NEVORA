@@ -50,6 +50,7 @@ dialog.pdt-panel {
   --pdt-inset: var(--b-space-16);
   box-sizing: border-box;
   position: fixed;
+  container: policy-picker / inline-size;
   inset: auto;
   inline-size: min(368px, calc(100vw - 16px));
   max-inline-size: calc(100vw - 16px);
@@ -270,4 +271,16 @@ dialog.pdt-panel {
   .pdt-month .pdt-select > select { padding-inline: var(--b-space-4) 24px; }
   .pdt-month .pdt-select > svg, .pdt-time .pdt-select > svg { inset-inline-end: var(--b-space-8); }
   .pdt-time .pdt-select > select { padding-inline: var(--b-space-8) 26px; }
+}
+
+/* Give large text the full month row. The year stays between the two paging controls. */
+@container policy-picker (max-width: 19em) {
+  .pdt-month { grid-template-areas: "month month month" "previous year next"; }
+  .pdt-month > button:first-child { grid-area: previous; }
+  .pdt-month > button:last-child { grid-area: next; }
+  .pdt-month-value { display: contents; }
+  .pdt-month-value .pdt-select { grid-area: month; }
+  .pdt-month-value input { grid-area: year; }
+  .pdt-time > :first-child:not(.pdt-select) { flex-basis: 100%; }
+  .pdt-time > .pdt-select { flex-basis: 4.1em; }
 }
