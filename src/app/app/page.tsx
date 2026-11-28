@@ -1,3 +1,4 @@
+import {TeamHoursReview} from "@/components/team/team-hours-review";
 import {readFeatureFlags} from '../../lib/feature-flags';
 import {scopedObservation} from '@/lib/company-access/observation';
 import {mobileAccessEnabled} from "@/components/mobile-access/config.server";
@@ -64,7 +65,7 @@ export async function generateMetadata() { return { title: { absolute: HOME_PAGE
 export default async function DashboardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string; week?: string; day?: string; location?: string; employee?: string }>;
+  searchParams: Promise<{ view?: string; week?: string; day?: string; location?: string; employee?: string; warning?: string }>;
 }) {
   const session = await requireSession();
   const workspace = await getWorkspace();
@@ -133,6 +134,7 @@ export default async function DashboardPage({
   if (retired) redirect(retired);
   const weekStart = validWeek(params.week) ? params.week! : currentWeek;
   const view = validDashboardView(params.view);
+  if (view === "team") return <TeamHoursReview week={weekStart} employee={params.employee || undefined} warning={params.warning} proof={proof} lang={lang} />;
   const previousWeek = addDays(weekStart, -7);
   const nextWeek = addDays(weekStart, 7);
 

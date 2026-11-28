@@ -1,3 +1,4 @@
+import { hoursReturnHref } from "@/lib/scheduling/team-hours";
 import { routeTitle } from "@/app/app/route-titles";
 import {scopedObservation} from '@/lib/company-access/observation';
 import {readOperationalShiftEditor} from '@/lib/company-access/operational-read.server';
@@ -41,6 +42,7 @@ export default async function NewShiftPage({
 }: {
   searchParams: Promise<{
     week?: string;
+    hoursReturn?: string;
     date?: string;
     employeeId?: string;
     locationId?: string;
@@ -54,6 +56,7 @@ export default async function NewShiftPage({
   await requireRoles(MANAGER_ROLES);
   const proof=await requireSessionMutationProof();
   const params = await searchParams;
+  const hoursReturn = hoursReturnHref(params.hoursReturn);
   let lang:ScheduleLang='en';try{lang=(await readPortalLanguage(proof)).language;}catch{/* English */}
   const t=scheduleWords(lang).add,pageLang=lang==='es'?'es':undefined;
   if (params.review !== undefined) {
@@ -178,7 +181,7 @@ export default async function NewShiftPage({
     <CorpPage className="c-shift-page" label={t.titleWithWeek(keepWhole(weekRange(weekStart, lang)))} lang={pageLang}>
       <ScheduleShiftForm mode="add" formId={CREATE_SHIFT_FORM_ID} action={createShiftAction} allowBatch={proof.employee.role === "OWNER"} employees={shiftFormEmployees(employees)} positions={positions}
         locations={locations} weekStart={weekStart} date={date} employeeId={params.employeeId} positionId={params.positionId} locationId={locationId}
-        startTime={params.start} endTime={params.end} isDesignatedLead={params.lead === "1"} hidden={{ weekStart }} cancelHref={cancelHref} blocked={blocked} />
+        startTime={params.start} endTime={params.end} isDesignatedLead={params.lead === "1"} hidden={{ weekStart, ...(hoursReturn ? { hoursReturn } : {}) }} cancelHref={hoursReturn ?? cancelHref} blocked={blocked} />
     </CorpPage>
   </ScopedReadFrame>);
 }

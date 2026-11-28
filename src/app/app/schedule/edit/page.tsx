@@ -1,3 +1,4 @@
+import { hoursReturnHref } from "@/lib/scheduling/team-hours";
 import { routeTitle } from "@/app/app/route-titles";
 import {scopedObservation} from '@/lib/company-access/observation';
 import {readOperationalAuthority,withOperationalCompany} from '@/lib/company-access/operational-scope.server';
@@ -35,10 +36,11 @@ export const generateMetadata = routeTitle("editShift");
 export default async function EditShiftPage({
   searchParams,
 }: {
-  searchParams: Promise<{ shiftId?: string; error?: string }>;
+  searchParams: Promise<{ shiftId?: string; error?: string; hoursReturn?: string }>;
 }) {
   await requireRoles(MANAGER_ROLES);
   const params = await searchParams;
+  const hoursReturn = hoursReturnHref(params.hoursReturn);
 
   if (!params.shiftId) {
     redirect("/app/schedule?error=INVALID_SHIFT");
@@ -120,10 +122,11 @@ export default async function EditShiftPage({
       <ScheduleShiftForm key={shift.id} mode="edit" formId="edit-shift-form" action={updateShiftAction} reviewedShiftVersion={shift.reviewVersion} employees={shiftFormEmployees(employees,shift.employeeId)} positions={positions}
         fixedLocation={location?.shortName ?? shift.locationId} weekStart={shift.weekStart} date={shift.date}
         employeeId={shift.employeeId} positionId={shift.positionId ?? ""} startTime={shift.startTime} endTime={shift.endTime}
-        isDesignatedLead={shift.isDesignatedLead} notes={shift.notes ?? ""} hidden={{ shiftId: shift.id }} cancelHref={returnUrl}
+        isDesignatedLead={shift.isDesignatedLead} notes={shift.notes ?? ""} hidden={{ shiftId: shift.id, ...(hoursReturn ? { hoursReturn } : {}) }} cancelHref={hoursReturn ?? returnUrl}
         status={status} subtitle={subtitle} error={errorBody ? { title: t.notSaved, body: errorBody } : undefined}
         footer={<ActionForm action={deleteShiftAction} reviewedShiftVersion={shift.reviewVersion} shiftDraftFormId="edit-shift-form" className="c-shift__delete" failure={{ title: t.notDeleted, body: t.checkConnection }}>
           <input type="hidden" name="shiftId" value={shift.id} />
+          {hoursReturn && <input type="hidden" name="hoursReturn" value={hoursReturn} />}
           <DeleteShiftConfirm lang={lang} warning={keepWhole(t.wontBeScheduledNbsp(shift.employeeName, day.weekday, day.day))} />
         </ActionForm>} />
     </CorpPage>

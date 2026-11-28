@@ -38,6 +38,13 @@ it.each([['publish',publishScheduleAction,'&location=loc-1&published=loc-1'],['c
   await expect(action(form())).rejects.toMatchObject({destination:`/app/schedule?week=2030-10-07${suffix}`});
   expect(m.provider).not.toHaveBeenCalled();expect(m.send).not.toHaveBeenCalled();expect(m.clear).not.toHaveBeenCalled();
 });
+it.each([["create", createShiftAction], ["update", updateShiftAction], ["delete", deleteShiftAction]] as const)(
+  "%s returns to the employee and week originally under review", async (_, action) => {
+    const data = form(), destination = "/app?week=2030-10-14&view=team&employee=E";
+    data.set("hoursReturn", destination);
+    await expect(action(data)).rejects.toMatchObject({ destination });
+  },
+);
 it('create update delete and copy use only server actor identity',async()=>{
   const data=form();data.set('actorEmployeeId','FORGED');
   for(const action of [createShiftAction,updateShiftAction,deleteShiftAction,copyPreviousWeekAction]){try{await action(data);}catch{}}

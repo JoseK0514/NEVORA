@@ -66,7 +66,7 @@ export async function listLocationStaffingSettings(): Promise<LocationStaffingSe
   });
 }
 
-export async function listEmployeeHourTargets(): Promise<EmployeeHourTarget[]> {
+export async function listEmployeeHourTargets(employeeId?: string): Promise<EmployeeHourTarget[]> {
   const sql = applicationSql();
   const rows = queryRows(
     await sql.query(
@@ -82,7 +82,7 @@ export async function listEmployeeHourTargets(): Promise<EmployeeHourTarget[]> {
        FROM employees e
        LEFT JOIN employee_scheduling_settings s
          ON s.employee_id = e.id
-       WHERE e.active = true
+       WHERE e.active = true ${employeeId ? "AND e.id = $1" : ""}
        ORDER BY
          CASE e.role
            WHEN 'OWNER' THEN 1
@@ -92,6 +92,7 @@ export async function listEmployeeHourTargets(): Promise<EmployeeHourTarget[]> {
          END,
          e.first_name,
          e.last_name`,
+      employeeId ? [employeeId] : [],
     ),
   );
 

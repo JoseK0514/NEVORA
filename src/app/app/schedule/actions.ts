@@ -1,5 +1,6 @@
 "use server";
 
+import { hoursReturnHref } from "@/lib/scheduling/team-hours";
 import { requireSessionMutationProof } from "@/lib/auth/session";
 import { assertWorkforcePermission } from "@/lib/workforce/authority.server";
 import { getSchedulePublishReadiness } from "@/lib/data/schedule-publication-review";
@@ -38,6 +39,14 @@ import { coverageRepairUrl, CoverageRepairConflictError } from "@/lib/scheduling
 
 function scheduleUrl(weekStart: string, suffix = "") {
   return `/app/schedule?week=${encodeURIComponent(weekStart)}${suffix}`;
+}
+
+function returnToHoursReview(form: FormData, warning?: string) {
+  const href = hoursReturnHref(form.get("hoursReturn"));
+  if (href) {
+    revalidatePath("/app");
+    redirect(warning ? `${href}&warning=${encodeURIComponent(warning)}` : href);
+  }
 }
 
 /** W2: after a save or delete, return to the shift's own location, day and person. */
@@ -130,6 +139,7 @@ async function createShiftBatch(form: FormData, proof: Awaited<ReturnType<typeof
     throw error;
   }
   revalidatePath("/app/schedule");
+  returnToHoursReview(form, warningCode);
   redirect(scheduleUrl(weekStart, warningCode ? `&warning=${encodeURIComponent(warningCode)}` : ""));
 }
 
@@ -222,6 +232,7 @@ export async function createShiftAction(formData: FormData) {
   revalidatePath("/app/schedule");
 
   const warning = validation?.issues.find((issue) => issue.severity === "warning");
+  returnToHoursReview(formData, warning?.code);
   redirect(
     shiftReturnUrl(
       { weekStart, locationId, date, employeeId },
@@ -395,6 +406,7 @@ export async function updateShiftAction(formData: FormData) {
   revalidatePath("/app/schedule");
   const warning = validation?.issues.find((issue) => issue.severity === "warning");
 
+  returnToHoursReview(formData, warning?.code);
   redirect(
     shiftReturnUrl(
       { weekStart: existing.weekStart, locationId: existing.locationId, date, employeeId },
@@ -432,6 +444,7 @@ export async function deleteShiftAction(formData: FormData) {
   }
 
   revalidatePath("/app/schedule");
+  returnToHoursReview(formData);
   redirect(shiftReturnUrl(existing, "&deleted=1"));
 }
 
