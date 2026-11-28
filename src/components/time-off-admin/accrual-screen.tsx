@@ -96,7 +96,7 @@ export function AccrualNotice({result, lang}: {result: AccrualResult; lang: Lang
         <AccrualAmounts entries={result.entries} lang={lang} />
         {result.vacationDeferred && (
           <p>
-            {t.deferred} ({hoursText(result.deferredVacationMinutes)})
+            {t.deferred}{typeof result.deferredVacationMinutes === 'number' ? ` (${hoursText(result.deferredVacationMinutes)})` : ''}
           </p>
         )}
       </section>

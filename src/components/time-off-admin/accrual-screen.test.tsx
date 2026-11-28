@@ -2,6 +2,11 @@ import {expect, it} from '@rstest/core';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {AccrualNotice, AccrualAmounts, AccrualEvidence, AccrualRecordedTime, commandFromForm} from './accrual-screen';
 const id = '11111111-1111-4111-8111-111111111111';
+it('shows a deferred receipt without inventing an amount when the quantity is unavailable', () => {
+  const html = renderToStaticMarkup(<AccrualNotice lang="en" result={{kind: 'ready', entries: [], vacationDeferred: true}} />);
+  expect(html).toContain('Vacation is deferred');
+  expect(html).not.toMatch(/NaN|undefined|\(0 h\)/);
+});
 it('keeps zero awards, deferred vacation and unknown outcome distinct in both languages', () => {
   for (const lang of ['en', 'es'] as const) {
     const zero = renderToStaticMarkup(
