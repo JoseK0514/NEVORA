@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useId, useRef, useState } from "react";
+import { useFormStatus } from "react-dom";
+import { BSpin } from "../owner-b/b-kit";
 import { TimeOffDecisionForm } from "@/components/time-off-decision-form";
 import { ptoCopy, type PtoLang } from "./copy";
 
@@ -22,8 +24,16 @@ export function CancelApproval({ requestId, name, when, lang = "en" }: { request
     <p className="pto-cancel__s b-ask__s">{t.cancelConfirmBody}</p>
     <TimeOffDecisionForm className="pto-cancel__acts b-ask__acts" label={t.cancelApprovedLabel(name, when)} waitingLine={t.stillApproved}>
       <input type="hidden" name="requestId" value={requestId} />
-      <button type="button" className="b-btn b-btn--quiet b-rowact b-rowact--quiet b-ask__keep" onClick={() => setOpen(false)}>{t.cancelKeep}</button>
-      <button type="submit" name="decision" value="CANCELLED" className="b-btn b-btn--quiet pto-cancel__go b-ask__go">{t.cancelConfirm}</button>
+      <CancelActions lang={lang} keep={() => setOpen(false)} />
     </TimeOffDecisionForm>
   </div>;
+}
+
+function CancelActions({ lang, keep }: { lang: PtoLang; keep: () => void }) {
+  const { pending } = useFormStatus();
+  const t = ptoCopy(lang);
+  return <>
+    <button type="button" className="b-btn b-btn--quiet b-rowact b-rowact--quiet b-ask__keep" disabled={pending} onClick={keep}>{t.cancelKeep}</button>
+    <button type="submit" name="decision" value="CANCELLED" className="b-btn b-btn--quiet pto-cancel__go b-ask__go" aria-busy={pending || undefined} disabled={pending}>{pending ? <><BSpin small />{t.saving}</> : t.cancelConfirm}</button>
+  </>;
 }

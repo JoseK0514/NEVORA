@@ -1,4 +1,6 @@
 'use client';
+import { visibleWindowBlur } from '@/lib/offline-hold';
+import Link from "next/link";
 import { usePortalLang } from '@/lib/i18n/portal-lang';
 import { formatPortalCopy } from '@/lib/i18n/format-portal-copy';
 import { copy } from './payroll-export-copy';
@@ -183,7 +185,7 @@ const FILES_READY=wording.filesReadyDownloadTheCSVAndItsTimeRecord;
    finally{if(sequence===readSequence)reading=false;}
   };
   reload.current=()=>{void load();};void load();
-  const refresh=(event?:Event)=>{if(event?.type==='focus'&&(event.target!==window||focused))return;focused=true;if(document.visibilityState!=='hidden')void load();},offline=()=>{focused=false;clear(wording.exportsUnavailableOffline);},hide=(event?:Event)=>{if(event?.type==='blur'&&event.target!==window)return;focused=false;clear(wording.exportsPaused);},visible=()=>document.visibilityState==='hidden'?hide():refresh();
+  const refresh=(event?:Event)=>{if(event?.type==='focus'&&(event.target!==window||focused))return;focused=true;if(document.visibilityState!=='hidden')void load();},offline=()=>{focused=false;clear(wording.exportsUnavailableOffline);},hide=(event?:Event)=>{if(visibleWindowBlur(event))return;focused=false;clear(wording.exportsPaused);},visible=()=>document.visibilityState==='hidden'?hide():refresh();
   const account=()=>{setRetry(null);saveRetry.current=null;refresh();};
   window.addEventListener('focus',refresh);window.addEventListener('blur',hide);window.addEventListener('pageshow',refresh);window.addEventListener('storage',account);window.addEventListener('online',refresh);window.addEventListener('offline',offline);window.addEventListener('pagehide',hide);document.addEventListener('visibilitychange',visible);
   const poll=setInterval(()=>{if(focused&&document.visibilityState==='visible'&&navigator.onLine)void load(true);},30000);
@@ -345,10 +347,10 @@ const FILES_READY=wording.filesReadyDownloadTheCSVAndItsTimeRecord;
     </ul>
     <div className="c-exp__ready">
      <b className="c-pay__strong">{finalized.length?<>{(finalized.length===1 ? formatPortalCopy(wording.finalizedcountPersonOne, { finalizedCount: finalized.length }) : formatPortalCopy(wording.finalizedcountPersonOther, { finalizedCount: finalized.length }))}<span className="c-num">{hoursText(readyHours)}</span></>:wording.nothingReadyToExportYet}</b>
-     {waitingLine?<span className="c-exp__waiting">{payroll?<>{notYet?`${waitingLine} `:`${waitingLine} · `}<a className="c-exp__inline" href={timecardsHref}>{wording.goToTimecards}</a></>:waitingLine}</span>:null}
+     {waitingLine?<span className="c-exp__waiting">{payroll?<>{notYet?`${waitingLine} `:`${waitingLine} · `}<Link className="c-exp__inline" href={timecardsHref}>{wording.goToTimecards}</Link></>:waitingLine}</span>:null}
      {retry?<button type="button" className="c-btn c-btn--full" disabled={busy} onClick={()=>retry&&void send(retry)}>{wording.retrySameExport}</button>
       :<button type="button" className="c-btn c-btn--full" disabled={locked||!finalized.length||periodChanged} onClick={create}>{wording.createExport}</button>}
-     {!busy&&!retry&&!periodChanged&&!finalized.length&&waitingLine?null:<p className="c-note">{busy?wording.preparingYourFiles:retry?wording.retryToConfirmTheOutcomeOfThisExport:periodChanged?wording.showTheDatesYouChoseBeforeExporting:!finalized.length?(waitingLine?null:<>{wording.noFinalizedTimeForDates}{' '}<a className="c-exp__inline" href={timecardsHref}>{wording.goToTimecards}</a></>):(selected.length ? (selected.length===1 ? formatPortalCopy(wording.exportsTheSelectedCountPersonYouChoseOne, { selectedCount: selected.length }) : formatPortalCopy(wording.exportsTheSelectedCountPersonYouChoseOther, { selectedCount: selected.length })) : (visibleSelection.overLimit ? wording.exportsEveryFinalizedTimecardTheFirst100HoursIncludeBreaks : wording.exportsEveryFinalizedTimecardHoursIncludeBreaksYourPayrollSystem))}</p>}
+     {!busy&&!retry&&!periodChanged&&!finalized.length&&waitingLine?null:<p className="c-note">{busy?wording.preparingYourFiles:retry?wording.retryToConfirmTheOutcomeOfThisExport:periodChanged?wording.showTheDatesYouChoseBeforeExporting:!finalized.length?(waitingLine?null:<>{wording.noFinalizedTimeForDates}{' '}<Link className="c-exp__inline" href={timecardsHref}>{wording.goToTimecards}</Link></>):(selected.length ? (selected.length===1 ? formatPortalCopy(wording.exportsTheSelectedCountPersonYouChoseOne, { selectedCount: selected.length }) : formatPortalCopy(wording.exportsTheSelectedCountPersonYouChoseOther, { selectedCount: selected.length })) : (visibleSelection.overLimit ? wording.exportsEveryFinalizedTimecardTheFirst100HoursIncludeBreaks : wording.exportsEveryFinalizedTimecardHoursIncludeBreaksYourPayrollSystem))}</p>}
     </div>
    </>:<div className="c-card__body"><p className="c-payroll__state" role="status" data-export-loading={state===wording.loadingFinalizedTime||undefined}>{stateText}</p>{state!==wording.loadingFinalizedTime?<button type="button" className="c-btn c-btn--secondary c-btn--md c-pay__gap" disabled={busy} onClick={()=>reload.current()}>{wording.tryAgain}</button>:null}</div>}
    </div>
@@ -357,7 +359,7 @@ const FILES_READY=wording.filesReadyDownloadTheCSVAndItsTimeRecord;
    <div className="c-sec-label c-pay__sec"><h2 id="time-export-options">{wording.options}</h2></div>
    <div className="c-card">
    {/* U01: the way into the paid time export (every recorded break decided, sent in batches), for the dates shown. */}
-   <a className="c-row c-exp__item c-exp__paid" href={`/app/payroll-export/paid-time?start=${period.startDate}&end=${period.endDate}`}><span className="c-row__main"><span className="c-row__title">{payrollImportCopy[lang].exp.entry.title}</span><span className="c-row__detail"><span>{payrollImportCopy[lang].exp.entry.line}</span></span></span><CaretRightIcon className="c-chev" weight="bold" aria-hidden="true"/></a>
+   <Link className="c-row c-exp__item c-exp__paid" href={`/app/payroll-export/paid-time?start=${period.startDate}&end=${period.endDate}`}><span className="c-row__main"><span className="c-row__title">{payrollImportCopy[lang].exp.entry.title}</span><span className="c-row__detail"><span>{payrollImportCopy[lang].exp.entry.line}</span></span></span><CaretRightIcon className="c-chev" weight="bold" aria-hidden="true"/></Link>
    <details className="c-exp__item" open={selected.length>0||undefined}>
     <summary className="c-row"><span className="c-row__main"><span className="c-row__title">{wording.peopleInThisExport}</span><span className="c-row__detail"><span>{(visibleSelection.overLimit ? formatPortalCopy(wording.selectedcountSelectedExcludedNotFinalizedSelectUpTo100People, { selectedCount: selected.length, excluded: visibleSelection.excluded }) : formatPortalCopy(wording.selectedcountSelectedExcludedNotFinalized, { selectedCount: selected.length, excluded: visibleSelection.excluded }))}</span></span></span><CaretRightIcon className="c-chev" weight="bold" aria-hidden="true"/></summary>
     <div className="c-exp__body">

@@ -5,7 +5,7 @@ import type {UserRole} from '@/lib/domain';
 import type {OperationalAuthorityView} from '@/lib/company-access/model';
 import {createPrivateSnapshotController,type PrivatePanelState} from '@/lib/private-snapshot-client';
 import {readOperationalNavigation} from './commands';
-import {offlineListener} from '@/lib/offline-hold';
+import {offlineListener, visibleWindowBlur} from '@/lib/offline-hold';
 
 const reloadCurrent=()=>window.location.reload();
 /** Fired by a page's "Try again" (scoped-read-frame.tsx) so the shell's management menus re-check with it. */
@@ -45,15 +45,15 @@ export function useOperationalNavigation(employeeId:string,role:UserRole,initial
    queueMicrotask(()=>{if(mounted&&!changed)controller.refresh();});return 'read_failed';
   });
   controllerRef.current=controller;
-  const pause=()=>controller.pause();
+  const pause=(event?:Event)=>{if(!visibleWindowBlur(event))controller.pause();};
   const sync=()=>{controller.pause();if(document.visibilityState!=='hidden'&&navigator.onLine)controller.start();};
   document.addEventListener('visibilitychange',sync);
   const offline=offlineListener({pause:()=>controller.pause(),hold:()=>controller.hold()});for(const event of ['blur','pagehide'])window.addEventListener(event,pause);window.addEventListener('offline',offline);
-  for(const event of ['focus','pageshow','online','storage'])window.addEventListener(event,sync);
+  for(const event of ['pageshow','online','storage'])window.addEventListener(event,sync);
   // Review B2 (NV-032): the page's one "Try again" also re-checks the menus.
   const retry=()=>controller.refresh();window.addEventListener(OPERATIONAL_RETRY_EVENT,retry);
   queueMicrotask(()=>{if(mounted)sync();});
-  return()=>{mounted=false;controller.stop();controllerRef.current=null;document.removeEventListener('visibilitychange',sync);for(const event of ['blur','pagehide'])window.removeEventListener(event,pause);window.removeEventListener('offline',offline);for(const event of ['focus','pageshow','online','storage'])window.removeEventListener(event,sync);window.removeEventListener(OPERATIONAL_RETRY_EVENT,retry);};
+  return()=>{mounted=false;controller.stop();controllerRef.current=null;document.removeEventListener('visibilitychange',sync);for(const event of ['blur','pagehide'])window.removeEventListener(event,pause);window.removeEventListener('offline',offline);for(const event of ['pageshow','online','storage'])window.removeEventListener(event,sync);window.removeEventListener(OPERATIONAL_RETRY_EVENT,retry);};
  },[employeeId,role,initial,onAccessChange]);
  const view=!state.paused?state.snapshot:null;
  const current=view?.state==='ready'&&(view.employeeId!==employeeId||view.role!==role)?null:view;

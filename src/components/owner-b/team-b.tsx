@@ -25,7 +25,7 @@ type Filter = "all" | "working" | "late" | "off";
 export type TeamBToolIcon = "hours" | "availability" | "import" | "key" | "inactive";
 
 
-export function TeamB({ people, inactive, total, query, filtered, people_word, person_word, seeAll, tools, searchHidden, status, limit, right, clearHref = "/app/employees", searchPlaceholder, lang: langProp }: {
+export function TeamB({ people, inactive, total, query, filtered, people_word, person_word, seeAll, tools, searchHidden, status, limit, right, clearHref = "/app/employees", searchPlaceholder, locationFilter, lang: langProp }: {
   people: TeamBPerson[]; inactive: TeamBPerson[]; total: number; query: string; filtered: boolean; people_word: string; person_word: string;
   /** "See all" when the list is cut short (the band says how many). */ seeAll?: { href: string; label: string };
   tools: { href: string; title: string; detail: string; icon: TeamBToolIcon }[];
@@ -35,6 +35,7 @@ export function TeamB({ people, inactive, total, query, filtered, people_word, p
   /** The band's right-hand control: Add by default; a location Manager's place (its chip, or its filter). */ right?: ReactNode;
   /** Where Clear search goes (the page without ?q, keeping a chosen place). */ clearHref?: string;
   /** The search field's placeholder. */ searchPlaceholder?: string;
+  /** Optional location filter, preserving the Add action in the band. */ locationFilter?: ReactNode;
   /** Signed-in Spanish: the language to draw in (defaults to the person's, from the app layout). */ lang?: OwnerBLang;
 }) {
   const lang = useViewLang(langProp), c = ownerBCopy(lang).team;
@@ -74,6 +75,7 @@ export function TeamB({ people, inactive, total, query, filtered, people_word, p
     : name === "import" ? <UploadSimpleIcon weight="bold" /> : name === "key" ? <KeyIcon weight="bold" /> : <UserMinusIcon weight="bold" />;
   return <BScreen>
     <BHero title={c.title} titleId="b-team-title" sub={sub} right={right ?? <BButtonLink href="/app/employees/new" kind="white" label={c.addPerson(person_word)}><PlusIcon size={17} weight="bold" aria-hidden="true" />{c.add}</BButtonLink>}>
+      {locationFilter}
       <EmployeeDirectoryFilters className="b-search b-glass">
         {/* Nov 14, 2026 inspection (BR-11): the magnifier is the Apply button, on a 44px target (employee-directory-corp.css);
           it was a 1px control. Search still applies as you type, and Enter still submits. */}

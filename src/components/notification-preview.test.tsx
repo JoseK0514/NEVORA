@@ -1,0 +1,28 @@
+import {expect, it, rs} from '@rstest/core';
+import {renderToStaticMarkup} from 'react-dom/server';
+import {NotificationPreviewItems, latestNotifications} from './notification-preview';
+import {PortalLangProvider} from '@/lib/i18n/portal-lang';
+import type {EmployeeNotifications} from '@/lib/employee-view';
+const items = [1, 5, 2, 4, 3].map(n => ({id: `test-${n}`, label: 'Schedule update', at: `2026-11-2${n}T12:00:00Z`, href: `/app/notifications/open?notificationId=test-${n}`, reviewState: 'unread' as const}));
+const ready: EmployeeNotifications = {state:'ready', kind:'notifications', items, observedAt:'2026-11-28T12:00:00Z', validForMs:45000, coverage:'complete'};
+it('shows four newest permitted rows without grouping or changing the source list', () => {
+  expect(latestNotifications(items).map(item => item.id)).toEqual(['test-5', 'test-4', 'test-3', 'test-2']);
+  expect(items.map(item => item.id)).toEqual(['test-1','test-5','test-2','test-4','test-3']);
+  const close = rs.fn();
+  const html = renderToStaticMarkup(<NotificationPreviewItems ready={ready} refreshing={false} close={close} />);
+  expect(html.match(/notificationId=/g)).toHaveLength(4);
+  expect(html).not.toContain('notificationId=test-1');
+  expect(html).toContain('See all');
+  expect(html).toContain('href="/app/notifications"');
+  expect(close).not.toHaveBeenCalled();
+});
+it.each(['en','es'] as const)('renders truthful loading, unavailable, empty and partial states in %s', lang => {
+  const render = (snapshot: EmployeeNotifications | null, refreshing = false) => renderToStaticMarkup(<PortalLangProvider lang={lang}><NotificationPreviewItems ready={snapshot} refreshing={refreshing} close={()=>{}} /></PortalLangProvider>);
+  expect(render(null, true)).toContain(lang === 'es' ? 'Cargando notificaciones' : 'Loading notifications');
+  expect(render(null)).toContain(lang === 'es' ? 'Las notificaciones no cargaron' : 'Notifications didn’t load');
+  expect(render({...ready,items:[]})).toContain(lang === 'es' ? 'Nada nuevo' : 'Nothing new');
+  const partial=render({...ready,items:[],coverage:'partial'});
+  expect(partial).toContain(lang === 'es' ? 'No pudimos verificar algunas notificaciones.' : 'Some notifications couldn’t be checked.');
+  expect(partial).not.toContain(lang === 'es' ? 'Nada nuevo' : 'Nothing new');
+  expect(partial).toContain(lang === 'es' ? 'Ver todas' : 'See all');
+});

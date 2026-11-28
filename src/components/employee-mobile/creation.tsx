@@ -1,4 +1,5 @@
 'use client';
+import { visibleWindowBlur } from '@/lib/offline-hold';
 import {useCallback,useEffect,useRef,useState,type ReactNode} from 'react';
 import {usePathname} from 'next/navigation';
 import {createPrivateSnapshotController,type PrivatePanelState} from '@/lib/private-snapshot-client';
@@ -31,10 +32,10 @@ function EmployeeMobileCreation({authority,mode,sourceId}:{authority:string;mode
    if(!response.ok)throw Error('Creation unavailable');return response.json();
   },value=>{const read=parseEmployeeCreation(value);return read.state==='ready'&&(read.authority!==authority||read.mode!==mode||read.selection!==sourceId)?{state:'unavailable',reason:'access_denied'}:read;},reason=>({state:'unavailable',reason}),()=>'read_failed');
   control.current=controller;let mounted=true;
-  const pause=()=>controller.pause(),sync=()=>{controller.pause();if(document.visibilityState!=='hidden'&&navigator.onLine)controller.start();};
-  document.addEventListener('visibilitychange',sync);for(const event of ['blur','pagehide','offline'])window.addEventListener(event,pause);for(const event of ['focus','pageshow','online','storage'])window.addEventListener(event,sync);
+  const pause=(event?:Event)=>{if(!visibleWindowBlur(event))controller.pause();},sync=()=>{controller.pause();if(document.visibilityState!=='hidden'&&navigator.onLine)controller.start();};
+  document.addEventListener('visibilitychange',sync);for(const event of ['blur','pagehide','offline'])window.addEventListener(event,pause);for(const event of ['pageshow','online','storage'])window.addEventListener(event,sync);
   void Promise.resolve().then(()=>{if(mounted)sync();});
-  return()=>{mounted=false;live.current=null;controller.stop();control.current=null;document.removeEventListener('visibilitychange',sync);for(const event of ['blur','pagehide','offline'])window.removeEventListener(event,pause);for(const event of ['focus','pageshow','online','storage'])window.removeEventListener(event,sync);};
+  return()=>{mounted=false;live.current=null;controller.stop();control.current=null;document.removeEventListener('visibilitychange',sync);for(const event of ['blur','pagehide','offline'])window.removeEventListener(event,pause);for(const event of ['pageshow','online','storage'])window.removeEventListener(event,sync);};
  },[authority,mode,sourceId,pathname]);
  const currentPath=()=>{const url=new URL(window.location.href);return mode==='callout'?url.pathname==='/app/exchange/callout'&&url.searchParams.get('shiftId')===sourceId:url.pathname==='/app/exchange/swap'&&url.searchParams.get('sourceShiftId')===sourceId&&(url.searchParams.get('mode')==='cover'?'cover':'swap')===mode;};
  const submit=()=>{

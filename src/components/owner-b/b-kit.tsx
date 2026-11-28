@@ -2,6 +2,7 @@ import { esTime } from '../employee-b/es-format';
 import "./owner-b.css";
 import { OfflineGlyph } from "./b-glyphs";
 import Link from "next/link";
+import {FinderBackLink} from "../finder-back-link";
 import { isValidElement, cloneElement } from "react";
 import type { ReactNode, CSSProperties, Ref, MouseEventHandler } from "react";
 import { BOffline } from "./b-offline";
@@ -44,7 +45,7 @@ export function BHero({ title, titleId, eyebrow, sub, right, back, children, big
   offlineInTitle?: boolean;
 }) {
   return <header className="b-hero">
-    {back ? <Link className="b-back" href={back.href}><span className="b-back__ic b-glass" aria-hidden="true">{back.close ? <XIcon size={20} weight="bold" /> : <CaretLeftIcon size={20} weight="bold" />}</span>{back.label}</Link> : null}
+    <FinderBackLink className="b-back" href={back?.href}>{back ? <><span className="b-back__ic b-glass" aria-hidden="true">{back.close ? <XIcon size={20} weight="bold" /> : <CaretLeftIcon size={20} weight="bold" />}</span>{back.label}</> : null}</FinderBackLink>
     <div className={big ? "b-title b-title--big" : "b-title"}>
       <div className="b-title__text">
         {eyebrow ? <p className="b-eyebrow">{eyebrow}</p> : null}

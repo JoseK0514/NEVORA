@@ -1,4 +1,5 @@
 'use client';
+import { visibleWindowBlur } from '@/lib/offline-hold';
 import {createContext,useCallback,useContext,useEffect,useRef,useState,type ReactNode} from 'react';
 import {usePathname,useRouter} from 'next/navigation';
 import Link from 'next/link';
@@ -24,7 +25,7 @@ export function EmployeeMessageProvider({authority,core,children}:{authority:str
  const allowed=()=>!!admission.current?.read()&&document.visibilityState!=='hidden'&&document.hasFocus()&&navigator.onLine;
  useEffect(()=>{
   const control=createCommunicationRecovery((path,body,signal)=>communicationRequest('employee',core,path,body,signal),setState,result=>{setCommit(result);admission.current?.refresh();router.refresh();},()=>{admission.current?.invalidate();router.refresh();});recovery.current=control;
-  const pause=()=>control.authorize(false);for(const event of ['blur','pagehide','offline'])window.addEventListener(event,pause);const visible=()=>{if(document.visibilityState==='hidden')pause();};document.addEventListener('visibilitychange',visible);
+  const pause=(event?:Event)=>{if(!visibleWindowBlur(event))control.authorize(false);};for(const event of ['blur','pagehide','offline'])window.addEventListener(event,pause);const visible=()=>{if(document.visibilityState==='hidden')pause();};document.addEventListener('visibilitychange',visible);
   return()=>{control.stop();if(recovery.current===control)recovery.current=null;for(const event of ['blur','pagehide','offline'])window.removeEventListener(event,pause);document.removeEventListener('visibilitychange',visible);};
  },[core,router]);
  const register=useCallback((read:()=>boolean,refresh:()=>void,invalidate:()=>void)=>{const entry={read,refresh,invalidate};admission.current=entry;return()=>{if(admission.current===entry){admission.current=null;recovery.current?.authorize(false);}};},[]);

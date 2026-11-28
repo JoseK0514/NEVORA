@@ -1,4 +1,5 @@
 'use client';
+import { visibleWindowBlur } from '@/lib/offline-hold';
 import Link from 'next/link';
 import {useEffect,useId,useRef,useState,type FormEvent} from 'react';
 import {localDateTimeToInstant,formatBusinessDateTimeInput,formatBusinessDateTime} from '@/lib/business-time';
@@ -15,7 +16,7 @@ import {momentsCopy} from './owner-b/moments-copy';
 import {WarningCircleIcon} from '@phosphor-icons/react/dist/ssr/WarningCircle';
 import {usePortalLang} from '@/lib/i18n/portal-lang';
 import {DELEGATED_TIME_CORRECTION_COPY} from './delegated-time-correction-copy';
-const foreground=()=>document.visibilityState!=='hidden'&&document.hasFocus()&&navigator.onLine;
+const foreground=()=>document.visibilityState!=='hidden'&&navigator.onLine;
 export function DelegatedTimeCorrectionForm({employeeId,actorId,authority,recoveryScope}:{employeeId:string;actorId:string;authority:string;recoveryScope:string}){
  const lang=usePortalLang(),M=momentsCopy(lang),t=DELEGATED_TIME_CORRECTION_COPY[lang],failures=t.failures;
  const id=useId(),journal=delegatedJournalKey(typeof window==='undefined'?'':window.location.origin,recoveryScope,actorId,employeeId);
@@ -35,11 +36,11 @@ export function DelegatedTimeCorrectionForm({employeeId,actorId,authority,recove
    }else {clear();baseline='';if(state.snapshot?.state==='unavailable'){invalidate();setPhase(pending.current?'unknown':'idle');}}
   },signal=>fetchDelegatedTimeCorrections(employeeId,actorId,authority,recoveryScope,signal),value=>parseDelegatedTimeCorrections(value,employeeId,recoveryScope),reason=>({state:'unavailable',reason}),()=> 'read_failed');
   controller.current=panel;
-  const pause=()=>{invalidate();current.current=null;setView(null);clear();setPhase(pending.current?'unknown':'idle');setMessage('');panel.pause();};
+  const pause=(event?:Event)=>{if(visibleWindowBlur(event))return;invalidate();current.current=null;setView(null);clear();setPhase(pending.current?'unknown':'idle');setMessage('');panel.pause();};
   const resume=(event?:Event)=>{if(event?.type==='focus'&&event.target!==window)return;pause();if(foreground())panel.start();};
   const visibility=()=>document.visibilityState==='hidden'?pause():resume();
-  queueMicrotask(()=>{if(active)resume();});document.addEventListener('visibilitychange',visibility);for(const event of ['blur','pagehide','offline'])window.addEventListener(event,pause);for(const event of ['focus','pageshow','online','storage'])window.addEventListener(event,resume);
-  return()=>{active=false;invalidate();panel.stop();controller.current=null;document.removeEventListener('visibilitychange',visibility);for(const event of ['blur','pagehide','offline'])window.removeEventListener(event,pause);for(const event of ['focus','pageshow','online','storage'])window.removeEventListener(event,resume);};
+  queueMicrotask(()=>{if(active)resume();});document.addEventListener('visibilitychange',visibility);for(const event of ['blur','pagehide','offline'])window.addEventListener(event,pause);for(const event of ['pageshow','online','storage'])window.addEventListener(event,resume);
+  return()=>{active=false;invalidate();panel.stop();controller.current=null;document.removeEventListener('visibilitychange',visibility);for(const event of ['blur','pagehide','offline'])window.removeEventListener(event,pause);for(const event of ['pageshow','online','storage'])window.removeEventListener(event,resume);};
  },[employeeId,actorId,authority,recoveryScope]);
  const ready=view?.state==='ready'?view:null;
  const targets=ready?.targets??[],replacement=ready?.requests.find(r=>'adjustment:'+r.currentAdjustmentId===choice&&r.kind==='MISSING_ENTRY'&&r.status==='APPROVED'),target=targets.find(t=>JSON.stringify([t.kind,t.timeEntryId,t.breakEntryId])===choice);

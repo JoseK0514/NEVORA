@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type {PinActionResult,PinSaveStatus} from '@/app/app/employees/[employeeId]/clocker-pin/actions';
 import {SettingsFrame} from '@/app/app/settings/wave-c-kit';
 import {BCard,BState} from './owner-b/b-kit';
@@ -31,8 +32,8 @@ export function ClockerPinClosed({employeeId,name,reason,origin='person',lang='e
  return <SettingsFrame className="ck-owner ck-pin" back={back} settingsCrumb={false} title={t.pinTitle} summary={name}>
   <div className="ck-stack"><BCard label={title}>
    <BState kind={reason==='unavailable'?'failed':'locked'} alert={reason==='unavailable'} title={title} line={body}>
-    {reason==='unavailable'?<a className="b-btn b-btn--teal" href={`${person}/clocker-pin${origin==='pins'?'?from=pins':''}`}>{t.tryAgain}</a>
-     :<a className="b-btn b-btn--ghost" href={person}>{t.viewPerson}</a>}
+    {reason==='unavailable'?<Link className="b-btn b-btn--teal" href={`${person}/clocker-pin${origin==='pins'?'?from=pins':''}`}>{t.tryAgain}</Link>
+     :<Link className="b-btn b-btn--ghost" href={person}>{t.viewPerson}</Link>}
    </BState>
   </BCard></div>
  </SettingsFrame>;

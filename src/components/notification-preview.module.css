@@ -1,0 +1,30 @@
+.preview {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--b-line);
+  border-radius: var(--b-radius-menu);
+  background: var(--b-on-band);
+  color: var(--b-ink);
+  box-shadow: var(--b-elev-2);
+  font: var(--b-type-body-sm) var(--design-font-body);
+}
+.heading {display: flex; align-items: center; justify-content: space-between; gap: var(--b-space-8); padding: var(--b-space-8) var(--b-space-16);}
+.heading h2 {margin: 0; font: 600 var(--b-type-title-sm) var(--design-font-body);}
+.heading button {display: grid; place-items: center; flex: none; min-width: var(--b-target); min-height: var(--b-target); border: 0; border-radius: var(--b-radius-small); color: var(--b-ink2); background: transparent; cursor: pointer;}
+.items {margin: 0; padding: 0; list-style: none;}
+.items li {border-top: 1px solid var(--b-line);}
+.item {display: flex; flex-direction: column; gap: var(--b-space-4); padding: var(--b-space-12) var(--b-space-16); min-height: var(--b-target); box-sizing: border-box; color: var(--b-ink); text-decoration: none; overflow-wrap: anywhere;}
+.title {font-weight: 600;}
+.detail {color: var(--b-ink2);}
+.meta {display: flex; flex-wrap: wrap; gap: var(--b-space-8); font: var(--b-type-caption) var(--design-font-body); color: var(--b-grey);}
+.status {margin: 0; padding: var(--b-space-16); color: var(--b-ink2);}
+.all {display: flex; align-items: center; justify-content: center; gap: var(--b-space-4); border-top: 1px solid var(--b-line); padding: var(--b-space-8) var(--b-space-16); min-height: var(--b-target); box-sizing: border-box; color: var(--b-teal); font-weight: 600; text-decoration: none;}
+.preview :is(a, button):focus-visible {outline: 2px solid var(--b-teal); outline-offset: -3px;}
+.preview :is(a, button):active {background: var(--b-quiet);}
+@media (hover: hover) {.preview :is(a, button):hover {background: var(--b-quiet);}}
+@media (forced-colors: active) {.preview {border-color: CanvasText;}}

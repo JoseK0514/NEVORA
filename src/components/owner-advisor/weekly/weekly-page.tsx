@@ -49,7 +49,7 @@ const shortDay = (date: string, lang: Lang) => {
 };
 /** "8 AM – 12 PM", "8–11:30 AM" ("8–11:30 a. m."): the schedule's short time range. */
 const range = (start: string, end: string, lang: Lang) => spanishTimes(compactRange(`${clockText(start)} – ${clockText(end)}`), lang);
-const stepAway = () => document.visibilityState === "hidden" || !document.hasFocus();
+const stepAway = () => document.visibilityState === "hidden" || (!navigator.onLine && !document.hasFocus());
 
 export function WeeklyPage({ timeZone, currentWeek, locations, weeklyEnabled, reviewId, send: given }: {
   timeZone: string; currentWeek: string; locations: WeeklyLocation[]; weeklyEnabled: boolean; reviewId: string | null; send?: WeeklySend;

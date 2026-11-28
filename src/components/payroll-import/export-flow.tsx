@@ -5,6 +5,7 @@
  * from POST /api/timecards; the plan is the contract's planner (src/lib/payroll-export/batches.ts); each batch's stored
  * body goes verbatim to POST /api/payroll-export and its reply is verified before it counts; the period is complete
  * only when POST /api/period-close (MANIFEST) answers for exactly these batches. The plan lives in this tab's memory. */
+import { visibleWindowBlur } from '@/lib/offline-hold';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { isPayrollExportDisabled, payrollExportAvailability } from "../payroll-export-availability";
 import { PayrollExportBatchError, paidExportBatchProgress, planPaidExportBatches, type PaidExportBatchPlan } from "@/lib/payroll-export/batches";
@@ -19,7 +20,7 @@ import { BreaksStep, ExportChangedNotice, FinishStep, PlanStep, RunStep } from "
 import { type StepAction, FlowHead, OfflineNote, Skeleton, StepActions, StopCard, download, periodText, useHeld, useLeaveGuard, useOffline, useStepFocus } from "./flow-kit";
 import { IDLE, EXPORT_REFUSALS, retireWrite, classifyExportAnswer, holdsCustody, writeReducer, type Custody, type WriteEvent, type WriteState, type ExportRefusal } from "./recovery";
 
-const foreground=()=>document.visibilityState!=="hidden"&&navigator.onLine&&document.hasFocus();
+const foreground=()=>document.visibilityState!=="hidden"&&navigator.onLine;
 const TITLE_ID = "paid-export-title", HEADING_ID = "paid-export-step";
 type Work = {
   step: 1 | 2 | 3 | 4; decisions: Decisions; plan: PaidExportBatchPlan | null; planFor: string | null; planProblem: "tooBig" | "coverage" | null;
@@ -94,15 +95,15 @@ export function PaidTimeExportFlow({ lang = "en", actorId, workspaceId, period, 
   useEffect(() => {
     active.current = true; focused.current = foreground();
     queueMicrotask(() => { if (active.current) void load(); });
-    const hide = (event?: Event) => { if (event?.type === "blur" && event.target !== window) return; focused.current = false; pausePrivate(); };
+    const hide = (event?: Event) => { if (visibleWindowBlur(event)) return; focused.current = false; pausePrivate(); };
     const again = () => { if (foreground()) { focused.current = true; void load(); } };
     const visible = () => document.visibilityState === "hidden" ? hide() : again();
 
-    window.addEventListener("online", again); window.addEventListener("focus", again); window.addEventListener("pageshow", again);
+    window.addEventListener("online", again);  window.addEventListener("pageshow", again);
     window.addEventListener("offline", hide); window.addEventListener("blur", hide); window.addEventListener("pagehide", hide); document.addEventListener("visibilitychange", visible);
     return () => {
       active.current = false;cancelRead();
-      window.removeEventListener("online", again); window.removeEventListener("focus", again); window.removeEventListener("pageshow", again);
+      window.removeEventListener("online", again);  window.removeEventListener("pageshow", again);
       window.removeEventListener("offline", hide); window.removeEventListener("blur", hide); window.removeEventListener("pagehide", hide); document.removeEventListener("visibilitychange", visible);
     };
   }, [load, pausePrivate, cancelRead]);

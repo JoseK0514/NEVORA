@@ -1,7 +1,9 @@
 "use client";
 
 import { leaveWithDiscardGuard } from "./kit/use-discard-guard";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { finderJourney } from "@/lib/finder-journey";
+import { PRIVATE_SESSION_ENDED } from "@/lib/private-snapshot-client";
 import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { MagnifyingGlassIcon, XCircleIcon } from "@phosphor-icons/react/ssr";
 import type { UserRole } from "@/lib/domain";
@@ -100,6 +102,8 @@ const finderInitials = (name: string) => name.split(/\s+/).filter(Boolean).slice
 
 export function CommandFinder({ role, payroll, context }: { role: UserRole; payroll?: PayrollCapabilities; context?: NavContext }) {
   const router = useRouter();
+  const pathname = usePathname(), search = useSearchParams()?.toString();
+  const restoreQuery = useRef<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const returnTo = useRef<HTMLElement | null>(null);
@@ -135,12 +139,12 @@ export function CommandFinder({ role, payroll, context }: { role: UserRole; payr
       .then((body: { state: string } & Partial<FinderData>) => setRemote(body.state === "ready" ? { state: "ready", data: { people: body.people ?? [], locations: body.locations ?? [] }, at: Date.now() } : { state: "unavailable", data: null, at: 0 }))
       .catch(() => setRemote({ state: "unavailable", data: null, at: 0 }));
   }
-  function open(from?: HTMLElement | null) {
+  function open(from?: HTMLElement | null, restoredQuery = "") {
     const element = dialog.current;
     if (!element || element.open) return;
     if (own && !window.matchMedia(B_WIDE).matches) return;
     returnTo.current = from ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
-    setQuery(""); setActive(0); setKeyboard(false);
+    setQuery(restoredQuery); setActive(0); setKeyboard(false);
     setPlaceholder(window.matchMedia(PHONE_QUERY).matches ? F.placeholderPhone : own ? F.placeholderOwn : F.placeholderDesktop);
     if (navigator.onLine === false && !own) setRemote({ state: "offline", data: null, at: 0 });
     else load();
@@ -161,7 +165,10 @@ export function CommandFinder({ role, payroll, context }: { role: UserRole; payr
     if (!item) return;
     close();
     // A form with edits that are not saved asks "Discard changes?" first (kit/use-discard-guard.ts); otherwise at once.
-    leaveWithDiscardGuard(() => router.push(item.href));
+    leaveWithDiscardGuard(() => {
+      finderJourney.begin(window.location.pathname + window.location.search + window.location.hash, item.href, query, window.history);
+      router.push(item.href);
+    });
   }
   function clear() {
     setQuery(""); setActive(0);
@@ -190,6 +197,25 @@ export function CommandFinder({ role, payroll, context }: { role: UserRole; payr
       window.removeEventListener("online", online);
     };
   });
+
+  // Bind returns to actual history entries, not the last two pages visited. A query never leaves this shell's memory.
+  useEffect(() => {
+    const restore = (event: PopStateEvent) => {
+      restoreQuery.current = finderJourney.restore(window.location.pathname + window.location.search + window.location.hash, event.state);
+      if (restoreQuery.current !== null) {
+        open(undefined, restoreQuery.current);
+        restoreQuery.current = null;
+      } else close();
+    };
+    const end = () => { finderJourney.reset(); setQuery(""); setRemote({state: "idle", data: null, at: 0}); close(); };
+    window.addEventListener("popstate", restore);
+    window.addEventListener(PRIVATE_SESSION_ENDED, end);
+    return () => { window.removeEventListener("popstate", restore); window.removeEventListener(PRIVATE_SESSION_ENDED, end); };
+  });
+  useEffect(() => {
+    finderJourney.commit(window.location.pathname + window.location.search + window.location.hash, window.history);
+  }, [pathname, search]);
+  useEffect(() => () => finderJourney.reset(), []);
 
   function keys(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key === "ArrowDown") { event.preventDefault(); setKeyboard(true); setActive(index => Math.min(results.length - 1, index + 1)); }

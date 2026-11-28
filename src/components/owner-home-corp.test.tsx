@@ -326,7 +326,9 @@ describe("Direction B phone screen (Owner and Manager Home)", () => {
     expect(card).toContain('<h2 id="b-home-on-h">Today</h2>');
     expect(card).toContain("People scheduled by hour");
     // The row's name is its visible text (no aria-label that differs from it).
-    expect(card).toContain(">2 clocked in<");
+    expect(card.match(/<button type="button" class="b-row b-row--link"/g)).toHaveLength(2);
+    expect(card).toContain('class="staff-hour"');
+    expect(card).toContain('role="group"');
     expect(card).not.toContain('aria-label="2 clocked in');
     // Phase 8 (a.md #11): the live word is Team's, "Clocked in". Phase 9 (spec 1.2): the normal state is quiet grey words
     // with the green live dot; only the exceptions are amber chips, with the live dot, and "Not clocked in" says how long.

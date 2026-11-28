@@ -253,7 +253,7 @@ export async function ManagerTimeOff({ tab, error, reviewed, requestId, from, fi
       {/* R12: the kit's segmented control (its thumb slides once the round-2 kit lands). */}
       <CorpSegments label={t.sections} items={tabs.map(item => ({ href: `/app/requests?tab=${item.id}`, current: selected.id === item.id,
         label: <LeaveTabLabel>{countLabel(item.id === "pending" ? waiting ? timeOffText(t.count, { count: waiting }) : t.waiting : t[item.id])}</LeaveTabLabel> }))} />
-      {error ? <p className="q-error q-first" role="alert">{error === "pto-balance" ? t.ptoBalance : t.refused}</p> : null}
+      {error ? <p className="q-error q-first" role="alert">{error === "self_review" ? t.selfReview : error === "leave_scope" ? t.scopeReview : error === "pto-balance" ? t.ptoBalance : t.refused}</p> : null}
       {/* Closing F1 (NV-077): each waiting row carries the staffing check and the compact Decline / Approve, as on Things to
         do (this replaces Release 1's "no decision in the list"; the row still opens the request with its shifts).
         Final polish (confirmations A #8, #9, #25): a decision's result is the first row of the list's card (it was a grey

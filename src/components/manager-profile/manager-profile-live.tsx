@@ -1,5 +1,6 @@
 'use client';
 
+import { visibleWindowBlur } from '@/lib/offline-hold';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CaretDownIcon } from '@phosphor-icons/react/dist/ssr/CaretDown';
@@ -295,7 +296,7 @@ export function ManagerProfileLive({ identity, initial = null, accountCards = nu
     let mounted = true, away = true;
     // Leaving (blur, hidden, offline, page hidden) clears the read; coming back starts one. A focus or pageshow while
     // the page never left does nothing, so a finished read isn't thrown away and read twice (ST-01).
-    const leave = () => { away = true; restoreTo.current = focusedTopic(); controller.pause(); };
+    const leave = (event?: Event) => { if (visibleWindowBlur(event)) return; away = true; restoreTo.current = focusedTopic(); controller.pause(); };
     const back = () => {
       if (document.visibilityState === 'hidden' || !navigator.onLine) { leave(); return; }
       if (!away) return;

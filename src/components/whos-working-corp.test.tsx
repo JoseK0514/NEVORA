@@ -29,7 +29,11 @@ it("lists who is clocked in (earliest first), who isn't in yet with how late, an
   expect(words).toContain("Due 8:00 AM");
   expect(out).toContain("c-row__value--amber\">24 min<");
   expect(out).toContain('>Missed clock-ins<span class="c-count c-num"><span class="sr-only">\u00a0</span>1</span><');
-  expect(out).toContain('href="/app/timecards#timecard-d"');
+  const missed = out.slice(out.indexOf('id="who-none"'));
+  expect(missed).toContain('<button type="button" class="c-row"');
+  expect(missed).toContain('Person d');
+  expect(missed).toContain('12:00');
+  expect(missed).not.toContain('href="/app/timecards#timecard-d"');
   expect(out).toContain('<a class="c-nav__back" href="/app">');
 });
 
@@ -60,7 +64,7 @@ it("says the day of an earlier clock-in and shows the 12-hour flag with the coun
   // Final polish D3 (#25): the count stays beside the heading; the chip follows the sub-line.
   expect(out).toMatch(/Clock-ins to check<\/span> <span class="b-count">2<\/span><\/span> <span class="c-row__detail"><span>[^<]*<\/span> <span class="b-chip b-chip--red">No clock-out after 12 hours<\/span>/);
   // Gaps G65 (Nov 23, 2026): the row is named by what it shows; open or closed is aria-expanded, not a rewording.
-  const row = out.match(/<button type="button" class="c-row"[^>]*>[\s\S]*?<\/button>/)?.[0] ?? "";
+  const row = out.match(/<button type="button" class="c-row" aria-expanded="false"[^>]*>[\s\S]*?<\/button>/)?.[0] ?? "";
   expect(row).toContain('aria-expanded="false"');
   expect(row).not.toContain("aria-label");
   expect(row).not.toContain("aria-controls");

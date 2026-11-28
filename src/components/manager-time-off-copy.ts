@@ -24,6 +24,8 @@ export const managerTimeOffCopy = {
     // manager-time-off.tsx:90
     ptoBalance: "Not approved. This request needs more paid time off than the person has left, so it’s still waiting. Decline it, or ask an Owner to adjust the balance first.",
     // manager-time-off.tsx:91
+    selfReview: "Another authorized reviewer needs to decide your own time off.",
+    scopeReview: "An Owner needs to decide this request because it spans locations outside your approval access.",
     refused: "That decision wasn’t saved. The request may have changed, or it covers a location where an Owner decides time off. Check it and decide again, or ask an Owner.",
     // manager-time-off.tsx:100
     offDay: "Also off that day",
@@ -98,6 +100,8 @@ export const managerTimeOffCopy = {
     daysOther: "{count} días",
     sent: "Enviada el {day} a las {time}",
     ptoBalance: "No se aprobó. La solicitud requiere más días libres pagados de los que le quedan a la persona, así que sigue en espera. Recházala o pídele a un dueño que ajuste el balance primero.",
+    selfReview: "Otra persona con permiso debe revisar tu propia solicitud de días libres.",
+    scopeReview: "Un dueño debe decidir esta solicitud porque incluye localidades donde no tienes permiso para aprobarla.",
     refused: "No se guardó la decisión. La solicitud pudo haber cambiado o incluye una localidad donde un dueño aprueba los días libres. Revísala y vuelve a decidir, o consulta con un dueño.",
     offDay: "También libre ese día",
     offDays: "También libre esos días",

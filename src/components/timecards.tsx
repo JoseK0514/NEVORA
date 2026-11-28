@@ -36,7 +36,7 @@ import {CheckIcon} from '@phosphor-icons/react/dist/ssr/Check';
 import {ClockIcon} from '@phosphor-icons/react/dist/ssr/Clock';
 import {Duration,SigBand,SigLinkRow,SigPage,SigSection} from './signature/signature';
 import sigStyles from './timecards-signature.module.css';
-import {announceOfflineHeld,steppedAway} from '@/lib/offline-hold';
+import {announceOfflineHeld,steppedAway, visibleWindowBlur} from '@/lib/offline-hold';
 import {dateRange,durationRow,durationSentence,durationTotal,minutesFromNanoseconds,timeRangeText} from '@/lib/duration-format';
 import {ownApprover} from './timecards-own';
 import {usePortalLang} from '@/lib/i18n/portal-lang';
@@ -260,7 +260,7 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
   useEffect(()=>{
     let mounted=true;
     if(previousActor.current!==actorId){commandRef.current=null;setPending(null);}previousActor.current=actorId;
-    const clear=(event?:Event)=>{if(event?.type==='blur'&&event.target!==window)return;activeView.current=false;invalidate();clearBatch();setSnapshotActor(null);setData(null);setNotes({});setBusy(false);setPaused(true);setMessage(navigator.onLine?T.paused:T.offline);};
+    const clear=(event?:Event)=>{if(visibleWindowBlur(event))return;activeView.current=false;invalidate();clearBatch();setSnapshotActor(null);setData(null);setNotes({});setBusy(false);setPaused(true);setMessage(navigator.onLine?T.paused:T.offline);};
     // Review B2 (NV-001): offline with the person still here, the loaded timecards stay on screen read-only (no more reads,
     // within the original expiry; the shell disables actions. Stepping away still clears.
     let holding=false;

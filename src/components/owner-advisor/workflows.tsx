@@ -98,7 +98,7 @@ export function WorkflowResults({ answer, reviewCoverage, lastSavedAt, clock = {
         <p className="oa-facts"><BSegs parts={[dayText(c.date, personLang, year), clockRange(c.startTime, c.endTime, personLang), c.positionName ?? t.staffing, c.isDesignatedLead ? t.shiftLead : null]} /></p>
         <p className="oa-para">{t.eligible(c.scheduledHours, c.targetHours)}</p>
         <p className="oa-para">{c.publication === "DRAFT" ? t.draft : t.published}</p>
-        <div className="oa-acts"><CorpButtonLink native href={`/app/schedule/new?review=${encodeURIComponent(c.review)}`} kind="secondary" size="md" className="b-rowact b-rowact--go">{t.reviewReplacement}</CorpButtonLink></div>
+        <div className="oa-acts"><CorpButtonLink href={`/app/schedule/new?review=${encodeURIComponent(c.review)}`} kind="secondary" size="md" className="b-rowact b-rowact--go">{t.reviewReplacement}</CorpButtonLink></div>
       </article>)}
     </section>}
     {p && <section lang={p.language} className="oa-result" aria-label={r.title}>

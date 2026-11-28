@@ -67,7 +67,7 @@ export function CoverageActionPanel({ view, actions }: { view: CoverageActionVie
           <p className="oa-para oa-para--quiet">{d.notConfirmed}</p>
           <div className="oa-acts">
             <CorpButton kind="secondary" size="md" className="b-rowact b-rowact--go" onClick={() => void actions.check()} disabled={busy}>{d.checkProgress}</CorpButton>
-            <CorpButtonLink native href={`/app/schedule?week=${weekStartFor(r.date)}`} kind="secondary" size="md" className="b-rowact b-rowact--quiet">{d.openSchedule}</CorpButtonLink>
+            <CorpButtonLink href={`/app/schedule?week=${weekStartFor(r.date)}`} kind="secondary" size="md" className="b-rowact b-rowact--quiet">{d.openSchedule}</CorpButtonLink>
           </div>
           <details className="oa-fold oa-fold--inline"><summary>{d.receipt}</summary><div className="oa-fold__body"><p className="oa-para oa-para--quiet oa-digest">{d.operation(receipt.operationId)}</p></div></details>
         </>}

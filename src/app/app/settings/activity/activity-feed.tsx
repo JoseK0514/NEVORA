@@ -1,5 +1,6 @@
 "use client";
 
+import { visibleWindowBlur } from '@/lib/offline-hold';
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BButton, BState } from "@/components/owner-b/b-kit";
 import { SkeletonRows } from "@/components/skeleton";
@@ -69,7 +70,7 @@ export function ActivityFeed({ lang, timeZone }: { lang: PortalLang; timeZone: s
   }, []);
 
   useEffect(() => {
-    const pause = () => clear("loading");
+    const pause = (event?: Event) => { if (!visibleWindowBlur(event)) clear("loading"); };
     const offline = () => clear("offline");
     const refresh = () => {
       if (!navigator.onLine) offline();
@@ -79,13 +80,13 @@ export function ActivityFeed({ lang, timeZone }: { lang: PortalLang; timeZone: s
     refresh();
     document.addEventListener("visibilitychange", refresh);
     for (const event of ["pagehide", "blur"]) window.addEventListener(event, pause);
-    for (const event of ["pageshow", "focus", "online", "storage"]) window.addEventListener(event, refresh);
+    for (const event of ["pageshow", "online", "storage"]) window.addEventListener(event, refresh);
     window.addEventListener("offline", offline);
     return () => {
       request.current?.abort();
       document.removeEventListener("visibilitychange", refresh);
       for (const event of ["pagehide", "blur"]) window.removeEventListener(event, pause);
-      for (const event of ["pageshow", "focus", "online", "storage"]) window.removeEventListener(event, refresh);
+      for (const event of ["pageshow", "online", "storage"]) window.removeEventListener(event, refresh);
       window.removeEventListener("offline", offline);
     };
   }, [clear, read]);

@@ -12,6 +12,7 @@ import type { Today } from "@/lib/today/project";
 import { attendanceWords } from "@/lib/action-center/present";
 import { usePortalLang } from "@/lib/i18n/portal-lang";
 import { WHOS_WORKING_COPY } from "./whos-working-copy";
+import { StaffingInspection, type StaffSelection } from "./owner-b/staffing-inspection";
 import { RetryButton } from "@/components/kit/retry-button";
 
 /* Who's working (Release 1, board O-OnShift): Home's "Who's working" link. Who is clocked in now (the clock monitor), who
@@ -62,6 +63,7 @@ export function WhosWorkingView({ monitor, today, refreshing = false, todayRefre
   const lang = usePortalLang(), t = WHOS_WORKING_COPY[lang], NO_CLOCK_OUT = t.noClockOut, ATTENDANCE_WORDS = attendanceWords(lang);
   const clock = (iso: string, zone: string) => t.times(clockEn(iso, zone));
   const [all, setAll] = useState(false);
+  const [selection, setSelection] = useState<StaffSelection | null>(null);
   // Closing F1 (NV-240): time corrections live under Time (Time corrections), so the row here is only the flagged clock-ins
   // (the attendance review), open when a link points at them: #review or one flagged clock-in (#attendance-…), which the
   // review then focuses. A link to one correction request (#correction-…, from Things to do) goes on to Time corrections,
@@ -93,6 +95,7 @@ export function WhosWorkingView({ monitor, today, refreshing = false, todayRefre
   const sub = place ? `${dateLine} · ${place}` : dateLine;
   // A7: a single-column page, capped at the kit's narrow width on desktop.
   return <CorpPage className="c-who c-page--narrow" labelledBy="who-title">
+    <StaffingInspection selection={selection} onSelect={setSelection} onClose={() => setSelection(null)} shifts={day?.shifts ?? []} open={people} timeZone={timeZone} lang={lang} />
     <CorpNav back={{ href: homeHref, label: t.home }} title={t.title} phoneOnly />
     <CorpTitle id="who-title" title={t.title} sub={sub} wide />
     <p className="c-phone-sub" aria-hidden="true">{sub}</p>
@@ -100,7 +103,7 @@ export function WhosWorkingView({ monitor, today, refreshing = false, todayRefre
     <CorpCard id="who-in" label={ready ? headed(t.clockedIn, people.length) : t.clockedIn} aside={ready ? <span className="c-meta c-num">{t.updated(clock(ready.observedAt, timeZone))}</span> : undefined}>
       {!ready ? <CorpBody><p className="c-who__state" aria-busy={refreshing || undefined}>{monitor?.state === "unavailable" ? t.unavailable : t.checking}</p></CorpBody>
         : people.length ? <ul className="c-rows" aria-label={t.clockedInNow}>{shown.map(person => <li key={person.timeEntryId}>
-          <CorpRow href={`/app/employees/${encodeURIComponent(person.employeeId)}`} bold avatar={<CorpAvatar name={person.employeeName} initials={initials(person.employeeName)} />}
+          <CorpRow onClick={() => setSelection({employeeId: person.employeeId})} bold avatar={<CorpAvatar name={person.employeeName} initials={initials(person.employeeName)} />}
             title={openPastLimit.has(person.timeEntryId) ? <><span className="c-who__name">{person.employeeName}</span><BChip tone="red">{NO_CLOCK_OUT}</BChip></> : person.employeeName}
             /* Final verification F (F25): the time and the place are the kit's facts line: each stays whole where it fits
               ("In since 11:09 AM" no longer leaves "In since" alone at 320), and no line starts or ends with the dot. */
@@ -114,11 +117,11 @@ export function WhosWorkingView({ monitor, today, refreshing = false, todayRefre
       {onRetry ? <RetryButton as={CorpButton} kind="secondary" size="md" busy={todayRefreshing} onClick={onRetry}>{t.tryAgain}</RetryButton> : null}
     </CorpBody></CorpCard> : null}
     {late.length ? <CorpCard id="who-late" label={headed(ATTENDANCE_WORDS.notClockedIn, late.length)}><ul className="c-rows" aria-label={ATTENDANCE_WORDS.notClockedIn}>{late.map(shift => <li key={shift.id}>
-      <CorpRow href={`/app/employees/${encodeURIComponent(shift.employeeId)}`} bold title={shift.employeeName} avatar={<CorpAvatar name={shift.employeeName} initials={initials(shift.employeeName)} />}
+      <CorpRow onClick={() => setSelection({employeeId: shift.employeeId})} bold title={shift.employeeName} avatar={<CorpAvatar name={shift.employeeName} initials={initials(shift.employeeName)} />}
         detail={<BSegs parts={[t.due(clock(shift.startAt, timeZone)), places ? shift.locationName : null]} />} value={day ? lateBy(shift.startAt, day.observedAt) : undefined} valueTone="amber" chevron />
     </li>)}</ul></CorpCard> : null}
     {none.length ? <CorpCard id="who-none" label={headed(t.missed, none.length)}><ul className="c-rows" aria-label={t.missedLabel}>{none.map(shift => <li key={shift.id}>
-      <CorpRow href={`/app/timecards#timecard-${encodeURIComponent(shift.employeeId)}`} bold title={shift.employeeName} avatar={<CorpAvatar name={shift.employeeName} initials={initials(shift.employeeName)} />}
+      <CorpRow onClick={() => setSelection({employeeId: shift.employeeId})} bold title={shift.employeeName} avatar={<CorpAvatar name={shift.employeeName} initials={initials(shift.employeeName)} />}
         detail={<BSegs parts={[`${clock(shift.startAt, timeZone)} – ${clock(shift.endAt, timeZone)}`, places ? shift.locationName : null]} />} chevron />
     </li>)}</ul></CorpCard> : null}
     {children ? <CorpCard as="div" ariaLabel={t.review}>

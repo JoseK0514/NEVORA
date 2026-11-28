@@ -1,4 +1,5 @@
 "use client";
+import { BSpin } from "@/components/owner-b/b-kit";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useFormStatus } from "react-dom";
@@ -96,7 +97,7 @@ function WaitingDecide({ name, approve, reviewHref }: { name: string; approve: b
     keep={t.ask.keep} keepLabel={t.keepFor(name)} onKeep={() => setConfirming(false)} go={t.ask.decline} goLabel={t.declineFor(name)} />;
   return <div ref={pair} className="q-acts" aria-busy={pending}>
     <button type="button" className="q-bs b-rowact b-rowact--quiet" onClick={() => setConfirming(true)} disabled={pending} aria-label={pending ? undefined : t.declineFor(name)}>{pending && decision === "DENIED" ? t.declining : t.decline}</button>
-    {approve ? <button type="submit" className="q-bs q-bs--go b-rowact b-rowact--go" name="decision" value="APPROVED" disabled={pending} aria-label={pending ? undefined : t.approveFor(name)}>{pending && decision === "APPROVED" ? t.approving : t.approve}</button>
+    {approve ? <button type="submit" className="q-bs q-bs--go b-rowact b-rowact--go" name="decision" value="APPROVED" aria-busy={pending && decision === "APPROVED" || undefined} disabled={pending} aria-label={pending ? undefined : t.approveFor(name)}>{pending && decision === "APPROVED" ? <><BSpin small />{t.approving}</> : t.approve}</button>
       : <Link className="q-bs q-bs--go b-rowact b-rowact--go" href={reviewHref} aria-label={t.reviewFor(name)}>{t.review}</Link>}
     <span className="q-sr" role="status">{pending ? t.saving : ""}</span>
   </div>;

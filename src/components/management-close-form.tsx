@@ -1,4 +1,5 @@
 'use client';
+import { visibleWindowBlur } from '@/lib/offline-hold';
 import {useEffect,useId,useRef,useState,type FormEvent} from 'react';
 import {localDateTimeToInstant} from '@/lib/business-time';
 import {createPrivateSnapshotController} from '@/lib/private-snapshot-client';
@@ -12,7 +13,7 @@ import {usePortalLang} from '@/lib/i18n/portal-lang';
 import {MANAGEMENT_CLOSE_COPY} from './management-close-copy';
 
 type View=Extract<ManagementCloseContext,{state:'ready'}>|{state:'ready';closed:true;observedAt:string;validForMs:number;authority:string}|{state:'unavailable';reason:string};
-const focused=()=>document.visibilityState!=='hidden'&&navigator.onLine&&document.hasFocus();
+const focused=()=>document.visibilityState!=='hidden'&&navigator.onLine;
 const blocked:Record<string,string>={self_review:'A different manager must close your punch.',stale_source:'This punch changed. Refresh and review it again.',invalid_interval:'Choose an end after the recorded start and breaks, no later than now.',overlap:'This end overlaps other recorded time. Review the timecard first.',finalized_period:'Reopen the finalized timecard through the existing review process first.',payroll_approved:'Start a payroll correction before changing time in this approved payroll period.'};
 
 /** Recovery is memory-only and bound to this actor/screen, never a new operation. */
@@ -31,7 +32,8 @@ export function ManagementCloseForm({timeEntryId,actorId,timeZone,recoveryScope,
   let active=true;
   const invalidateInFlight=()=>{sequence.current++;post.current?.abort();};
   const clearDraft=()=>{setLocalEnd('');setReason('');setConfirmed(false);};
-  const retire=()=>{
+  const retire=(event?:Event)=>{
+   if(visibleWindowBlur(event))return;
    invalidateInFlight();running.current=false;setPhase(pending.current?'unknown':'idle');current.current=null;last.current=null;setView(null);clearDraft();
    controller.current?.pause();setMessage('This view is paused. Return to check current access.');
   };
@@ -53,9 +55,9 @@ export function ManagementCloseForm({timeEntryId,actorId,timeZone,recoveryScope,
   const resume=(event?:Event)=>{if(event?.type==='focus'&&event.target!==window)return;if(focused()){setMessage('');panel.start();}else retire();};
   const visibility=()=>{if(focused())resume();else retire();};
   const account=()=>{retire();if(focused())panel.start();};
-  window.addEventListener('blur',retire);window.addEventListener('offline',retire);window.addEventListener('pagehide',retire);window.addEventListener('focus',resume);window.addEventListener('online',resume);window.addEventListener('pageshow',resume);window.addEventListener('storage',account);document.addEventListener('visibilitychange',visibility);
+  window.addEventListener('blur',retire);window.addEventListener('offline',retire);window.addEventListener('pagehide',retire);window.addEventListener('online',resume);window.addEventListener('pageshow',resume);window.addEventListener('storage',account);document.addEventListener('visibilitychange',visibility);
   if(focused())panel.start();else retire();
-  return()=>{active=false;invalidateInFlight();panel.stop();controller.current=null;window.removeEventListener('blur',retire);window.removeEventListener('offline',retire);window.removeEventListener('pagehide',retire);window.removeEventListener('focus',resume);window.removeEventListener('online',resume);window.removeEventListener('pageshow',resume);window.removeEventListener('storage',account);document.removeEventListener('visibilitychange',visibility);};
+  return()=>{active=false;invalidateInFlight();panel.stop();controller.current=null;window.removeEventListener('blur',retire);window.removeEventListener('offline',retire);window.removeEventListener('pagehide',retire);window.removeEventListener('online',resume);window.removeEventListener('pageshow',resume);window.removeEventListener('storage',account);document.removeEventListener('visibilitychange',visibility);};
  },[opened,entryId,actorId,saved,recoveryScope]);
  useEffect(()=>{if(opened&&view?.state==='ready'&&!attempt)endField.current?.focus();},[opened,view?.state,attempt]);
  async function submit(event?:FormEvent){

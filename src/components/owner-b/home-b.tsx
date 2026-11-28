@@ -38,7 +38,8 @@ import { ownerBCopy, clockIn, ATTENDANCE, type OwnerBCopy, type OwnerBLang } fro
 import { WholeWordHeading } from "@/components/whole-word-heading";
 import { useViewLang } from "./use-owner-lang";
 import type { ReviewCopy } from "@/components/review-details/copy";
-import { BAvatar, BButtonLink, BCard, BChip, BFaces, BGlyph, BHero, BIcon, BInk, BList, BLive, BRow, BScreen, BStack, BState, BStatusText, BSwapNames, BWhen, partOfDay, type BLiveItem } from "./b-kit";
+import { BAvatar, BButtonLink, BCard, BChip, BGlyph, BHero, BIcon, BInk, BList, BLive, BRow, BScreen, BStack, BState, BStatusText, BSwapNames, BWhen, partOfDay, type BLiveItem } from "./b-kit";
+import { StaffingInspection, type StaffSelection } from "./staffing-inspection";
 import { ERROR_SCREENS_COPY } from "@/components/error-screens-copy";
 
 /* Direction B, Owner and Manager Home on a phone (mock screen "Owner · Home"). The same reads as the corporate Home: Today's
@@ -375,6 +376,7 @@ function NeedsYouCard({ value, connection, offline, gapRows, openHref, today, on
  * shift that hasn't started isn't listed, and when nobody is on the card says so and names the next start. */
 function OnNow({ shifts, open, timeZone, observedAt, waitingListed = false, attendanceHref = "/app?view=attendance", w }: { shifts: TodayShift[]; open: ClockMonitorEmployee[] | null; timeZone: string; observedAt: string; waitingListed?: boolean; attendanceHref?: string; w: Words }) {
   const { c, t, lang } = w, A = ATTENDANCE[lang];
+  const [selection, setSelection] = useState<StaffSelection | null>(null);
   const byStart = (a: TodayShift, b: TodayShift) => a.startAt.localeCompare(b.startAt) || a.employeeName.localeCompare(b.employeeName);
   const seen = new Set<string>();
   const once = (shift: TodayShift) => seen.has(shift.employeeId) ? false : (seen.add(shift.employeeId), true);
@@ -387,13 +389,9 @@ function OnNow({ shifts, open, timeZone, observedAt, waitingListed = false, atte
   const next = shifts.filter(shift => shift.status === "upcoming" || shift.status === "starting").sort(byStart)[0];
   // A row names its place only when the card shows more than one (a single place is named once, on the band or nowhere).
   const places = new Set([...shifts.map(shift => shift.locationName), ...(open ?? []).map(person => person.locationName)]).size > 1;
-  const onClock = [...on.filter(working).map(shift => shift.employeeName), ...extra.map(person => person.employeeName)];
   return <BCard title={c.today} id="b-home-on" link={{ href: attendanceHref, label: c.seeEveryone, aria: c.seeEveryoneAria }}>
-    <DayChart shifts={shifts} timeZone={timeZone} observedAt={observedAt} w={w} />
-    {/* Phones: the people on the clock are one row of faces that opens the list of everyone; from 768px each has a row. */}
-    {onClock.length ? <div className="b-tdy-faces"><BList label={c.clockedInNow}><BRow lead={<BFaces names={onClock.slice(0, 4)} />} title={c.clockedInCount(onClock.length)}
-      sub={firstNames(onClock.map(name => name.split(" ")[0]))}
-      href={attendanceHref} /></BList></div> : null}
+    <DayChart shifts={shifts} timeZone={timeZone} observedAt={observedAt} w={w} onSelectHour={hour => setSelection({hour})} />
+    <StaffingInspection selection={selection} onSelect={setSelection} onClose={() => setSelection(null)} shifts={shifts} open={open ?? []} timeZone={timeZone} lang={lang} />
     {total ? <BList label={c.onNow}>{[...on.map(shift => {
       const waiting = shift.status === "not_clocked_in";
       // Phase 8 (a.md #36): someone still on the clock after their shift ended says so in amber, in the words Employee
@@ -407,11 +405,11 @@ function OnNow({ shifts, open, timeZone, observedAt, waitingListed = false, atte
         : shift.status !== "on_break" && shift.late ? lateText(shift, A.late, t) : null;
       const state = exception ?? (shift.status === "on_break" ? c.onBreak : c.clockedIn);
       const when = `${clockText(shift.startAt, timeZone, lang)} – ${clockText(shift.endAt, timeZone, lang)}`;
-      return <BRow key={shift.id} lead={<BAvatar name={shift.employeeName} ring={waiting || shift.late || over ? "late" : "on"} />} title={shift.employeeName}
+      return <BRow key={shift.id} onClick={() => setSelection({employeeId: shift.employeeId})} lead={<BAvatar name={shift.employeeName} ring={waiting || shift.late || over ? "late" : "on"} />} title={shift.employeeName}
         sub={keepWhole(places ? `${when} · ${shift.locationName}` : when)}
         end={exception ? <BChip tone="amber" dot>{exception}</BChip> : <BStatusText dot={shift.status === "on_break" ? undefined : "green"}>{state}</BStatusText>}
         label={`${shift.employeeName}, ${state}, ${when}${places ? `, ${shift.locationName}` : ""}`} />;
-    }), ...extra.map(person => <BRow key={`clock:${person.timeEntryId}`} lead={<BAvatar name={person.employeeName} ring="on" />} title={person.employeeName}
+    }), ...extra.map(person => <BRow key={`clock:${person.timeEntryId}`} onClick={() => setSelection({employeeId: person.employeeId})} lead={<BAvatar name={person.employeeName} ring="on" />} title={person.employeeName}
       // Jose (Nov 22, 2026: no wording twice): the row's status already says "Clocked in", so the line says since when
       // (Who's working's words).
       sub={keepWhole(places ? `${c.inSince(clockText(person.clockInAt, timeZone, lang))} · ${person.locationName}` : c.inSince(clockText(person.clockInAt, timeZone, lang)))}
@@ -447,7 +445,7 @@ export function hourLabelTouchesNow(hour: Pick<DOMRect, "left" | "right">, now: 
   return hour.left < now.right + 4 && hour.right > now.left - 4;
 }
 
-function DayChart({ shifts, timeZone, observedAt, w }: { shifts: TodayShift[]; timeZone: string; observedAt: string; w: Words }) {
+function DayChart({ shifts, timeZone, observedAt, w, onSelectHour }: { shifts: TodayShift[]; timeZone: string; observedAt: string; w: Words; onSelectHour: (hour: number) => void }) {
   const labelsRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const axis = labelsRef.current;
@@ -496,14 +494,16 @@ function DayChart({ shifts, timeZone, observedAt, w }: { shifts: TodayShift[]; t
       <div><b className="c-num">{day.peak.people}</b><span>{c.peak(hourText(day.peak.at))}</span></div>
     </div>
     <p className="b-days-cap">{c.byHour}</p>
-    <div className="b-tdy-bars" role="img" style={{ "--n": day.hours.length } as CSSProperties}
+    <div className="staff-chart"><div className="staff-chart__in" style={{ "--n": day.hours.length } as CSSProperties}>
+    <div className="b-tdy-bars" role="group" style={{ "--n": day.hours.length } as CSSProperties}
       aria-label={c.byHourList(day.hours.map(hour => `${hourText(hour.at)} ${hour.people}`).join(", "))}>
-      {day.hours.map((hour, index) => <i key={hour.at} data-state={hour.state} style={{ height: `${Math.max(6, Math.round(hour.people / max * 100))}%`, "--i": index } as CSSProperties} />)}
+      {day.hours.map(hour => <button key={hour.at} type="button" className="staff-hour" data-state={hour.state} aria-label={`${hourText(hour.at)} · ${hour.people} ${hour.people === 1 ? c.person : c.personMany}`} onClick={() => onSelectHour(hour.at)}><i aria-hidden="true" style={{height: `${Math.max(6, Math.round(hour.people / max * 100))}%`}} /></button>)}
     </div>
     <div ref={labelsRef} className="b-tdy-l" aria-hidden="true" style={{ "--n": day.hours.length } as CSSProperties}>
       {day.hours.map((hour, index) => <span key={hour.at} data-state={hour.state}>{hour.state === "now" ? c.now
         : index % every === 0 && index < day.hours.length - 3 && (nowAt < 0 || Math.abs(index - nowAt) > 3) ? hourText(hour.at) : ""}</span>)}
     </div>
+    </div></div>
   </div>;
 }
 

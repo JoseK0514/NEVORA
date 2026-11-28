@@ -296,3 +296,31 @@ for(const path of ['action','service'] as const)for(const loss of ['STABLE','LOC
  else{let result:unknown,error:unknown;try{result=await generateWeekDraft({proof:f.manager,workspaceId:(await getWorkspace(f.db.executor)).id,actorEmployeeId:'manager',weekStart:'2026-10-12',mode:'BUILD_WEEK',locationScope:{kind:'SELECTED',locationIds:['loc-1']}},ex);}catch(actual){error=actual;}if(loss==='STABLE'){expect(error).toBeUndefined();expect(result).toBeDefined();}else expect(isOperationalAuthorizationError(error)).toBe(true);}expect(hit).toBe(true);expect(await business(f)).toEqual(committed);
  }finally{await close(f);}
 });
+
+it.each(['single', 'batch', 'update'] as const)('rejects %s overlapping another location and accepts a touching boundary under the fixture rules', async method => {
+ const f = await setup();
+ try {
+  ctx.proof = f.owner;
+  await f.q(`UPDATE locations SET name='Condado',short_name='Condado' WHERE id='loc-1';
+   UPDATE locations SET name='Isla Verde',short_name='Isla Verde' WHERE id='loc-2';
+   INSERT INTO employee_location_eligibility(employee_id,location_id) VALUES('TARGET','loc-2');
+   INSERT INTO schedules(id,location_id,week_start,status,created_by) VALUES('condado-existing','loc-1','2026-10-12','DRAFT','owner');
+   INSERT INTO shifts(id,schedule_id,employee_id,date,start_time,end_time) VALUES('condado-shift','condado-existing','TARGET','2026-10-12','08:00','12:00')`);
+  if (method === 'update') await f.q("INSERT INTO shifts(id,schedule_id,employee_id,date,start_time,end_time) VALUES('editing-other-site','action-b','TARGET','2026-10-12','14:00','15:00')");
+  const data = form({locationId: 'loc-2', startTime: '11:00', endTime: '13:00'});
+  if (method === 'update') {
+   const review = await readOperationalShiftEditor(f.owner, {shiftId: 'editing-other-site'}, f.db.executor);
+   if (review.state !== 'ready' || !review.data.shift) throw Error('Owner review unavailable');
+   data.set('shiftId', 'editing-other-site');data.set('expectedReviewVersion', review.data.shift.reviewVersion);
+  }
+  if (method === 'batch') for (const [key,value] of Object.entries({shiftCount: '2', 'shift-1-employeeId': 'TARGET', 'shift-1-locationId': 'loc-2', 'shift-1-date': '2026-10-13', 'shift-1-startTime': '14:00', 'shift-1-endTime': '15:00'})) data.set(key,value);
+  const action = method === 'update' ? updateShiftAction : createShiftAction;
+  const before = await business(f);
+  expect(await action(data)).toMatchObject({issueCode: 'SHIFT_OVERLAP'});
+  expect(await business(f)).toEqual(before);
+  data.set('startTime', '12:00');
+  await expect(action(data)).rejects.toMatchObject({destination: expect.stringContaining('/app/schedule?week=2026-10-12')});
+  expect(await f.q("SELECT s.start_time::text AS start, s.end_time::text AS end FROM shifts s JOIN schedules p ON p.id=s.schedule_id WHERE s.employee_id='TARGET' AND p.location_id='loc-2' AND s.date='2026-10-12' ORDER BY s.start_time")).toEqual([{start: '12:00:00', end: '13:00:00'}]);
+  expect(await f.q("SELECT start_time::text AS start,end_time::text AS end FROM shifts WHERE id='condado-shift'")).toEqual([{start: '08:00:00', end: '12:00:00'}]);
+ } finally { await close(f); }
+});

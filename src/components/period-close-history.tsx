@@ -1,5 +1,6 @@
 "use client";
 
+import { visibleWindowBlur } from '@/lib/offline-hold';
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Period } from "@/lib/timecards/project";
 import type { readPeriodCloseHistory } from "@/lib/period-close/service";
@@ -40,7 +41,7 @@ export function PeriodCloseHistory({ period, actorId }: { period: Period; actorI
   useEffect(() => {
     mounted.current = true;
     const lifecycle = sequence.current;
-    const pause = (event?: Event) => { if (event?.type === 'blur' && event.target !== window) return; retire(t.paused); };
+    const pause = (event?: Event) => { if (visibleWindowBlur(event)) return; retire(t.paused); };
     const visibility = () => { if (document.visibilityState === 'hidden') pause(); };
     for (const event of ['blur', 'offline', 'pagehide']) window.addEventListener(event, pause);
     document.addEventListener('visibilitychange', visibility);

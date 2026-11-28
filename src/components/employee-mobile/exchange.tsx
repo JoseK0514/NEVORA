@@ -1,4 +1,5 @@
 'use client';
+import { visibleWindowBlur } from '@/lib/offline-hold';
 import {useCallback,useEffect,useRef,useState,useSyncExternalStore,type ReactNode} from 'react';
 import {usePathname} from 'next/navigation';
 import {createPrivateSnapshotController,type PrivatePanelState} from '@/lib/private-snapshot-client';
@@ -53,12 +54,12 @@ function useExchangeRead(authority:string,selection:string|null,stillShown:(requ
    if(!response.ok)throw Error('Request unavailable');return response.json();
   },value=>{const read=parseEmployeeExchange(value);return read.state==='ready'&&(read.authority!==authority||read.selection!==selection)?{state:'unavailable',reason:'access_denied'}:read;},reason=>({state:'unavailable',reason}),()=>'read_failed');
   control.current=controller;let mounted=true;
-  const pause=()=>controller.pause(),sync=()=>{controller.pause();if(document.visibilityState!=='hidden'&&navigator.onLine)controller.start();};
+  const pause=(event?:Event)=>{if(!visibleWindowBlur(event))controller.pause();},sync=()=>{controller.pause();if(document.visibilityState!=='hidden'&&navigator.onLine)controller.start();};
   document.addEventListener('visibilitychange',sync);
   for(const event of ['blur','pagehide','offline'])window.addEventListener(event,pause);
-  for(const event of ['focus','pageshow','online','storage'])window.addEventListener(event,sync);
+  for(const event of ['pageshow','online','storage'])window.addEventListener(event,sync);
   void Promise.resolve().then(()=>{if(mounted)sync();});
-  return()=>{mounted=false;lifetime.current=null;controller.stop();control.current=null;document.removeEventListener('visibilitychange',sync);for(const event of ['blur','pagehide','offline'])window.removeEventListener(event,pause);for(const event of ['focus','pageshow','online','storage'])window.removeEventListener(event,sync);};
+  return()=>{mounted=false;lifetime.current=null;controller.stop();control.current=null;document.removeEventListener('visibilitychange',sync);for(const event of ['blur','pagehide','offline'])window.removeEventListener(event,pause);for(const event of ['pageshow','online','storage'])window.removeEventListener(event,sync);};
  },[authority,pathname,selection]);
  const operation=selection?operations.get(selection)??null:null;
  const currentPath=()=>window.location.pathname==='/app/exchange';

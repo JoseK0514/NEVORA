@@ -1,4 +1,5 @@
 'use client';
+import { visibleWindowBlur } from '@/lib/offline-hold';
 import {timeZoneLabel} from '../lib/time-zone-label';
 import {ArrowClockwiseIcon} from '@phosphor-icons/react/dist/ssr/ArrowClockwise';
 import Link from 'next/link';
@@ -64,7 +65,7 @@ export function useEmployeeAccountRead(kind:EmployeeViewKind,authority:string,en
    if(!response.ok)throw Error('View unavailable');return response.json();
   },value=>parseEmployeeView(value,kind),reason=>({state:'unavailable',reason}),()=> 'read_failed',kind==='notifications'?{safetyMarginMs:6000}:undefined);
   control.current=controller;let mounted=true,ending=false;
-  const pause=()=>controller.pause();
+  const pause=(event?:Event)=>{if(!visibleWindowBlur(event))controller.pause();};
   const signout=()=>{ending=true;controller.pause();};
   // Clear before every re-entry. Old replies are generation-fenced by the
   // shared controller, including browsers that finish an aborted fetch.
@@ -73,9 +74,9 @@ export function useEmployeeAccountRead(kind:EmployeeViewKind,authority:string,en
   window.addEventListener('nevora:signout',signout);
   if(kind==='notifications')window.addEventListener('nevora:notifications-changed',sync);
   for(const event of ['blur','pagehide','offline'])window.addEventListener(event,pause);
-  for(const event of ['focus','pageshow','online','storage'])window.addEventListener(event,sync);
+  for(const event of ['pageshow','online','storage'])window.addEventListener(event,sync);
   void Promise.resolve().then(()=>{if(mounted)sync();});
-  return ()=>{mounted=false;controller.stop();control.current=null;document.removeEventListener('visibilitychange',sync);window.removeEventListener('nevora:signout',signout);if(kind==='notifications')window.removeEventListener('nevora:notifications-changed',sync);for(const event of ['blur','pagehide','offline'])window.removeEventListener(event,pause);for(const event of ['focus','pageshow','online','storage'])window.removeEventListener(event,sync);};
+  return ()=>{mounted=false;controller.stop();control.current=null;document.removeEventListener('visibilitychange',sync);window.removeEventListener('nevora:signout',signout);if(kind==='notifications')window.removeEventListener('nevora:notifications-changed',sync);for(const event of ['blur','pagehide','offline'])window.removeEventListener(event,pause);for(const event of ['pageshow','online','storage'])window.removeEventListener(event,sync);};
  },[authority,kind,endpoint]);
  return {state,refresh:()=>control.current?.refresh()};
 }

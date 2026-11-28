@@ -2,6 +2,7 @@
 
 import "./corp.css";
 import { NavigationLink } from "../navigation-link";
+import { finderBackLabel, returnToFinder, useFinderReturn } from "../finder-back-link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useLayoutEffect, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import { BLoadingScreen, BState } from "../owner-b/b-kit";
@@ -38,8 +39,10 @@ function samePlace(a: string, b: string) {
  * new entry is added (no swipe-back loop) and the browser restores that page's scroll. Otherwise it is an ordinary link. */
 export function CorpBackLink({ href, className, children, label }: { href: string; className?: string; children: ReactNode; label?: string }) {
   const matchesVisit = useContext(BackLinkHistoryMatch);
+  const finderVisit = useFinderReturn(), lang = usePortalLang();
   const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (finderVisit) { returnToFinder(event); return; }
     let previous: string | null = null;
     try { previous = sessionStorage.getItem(PREV); } catch { previous = null; }
     if (window.history.length < 2 || (!matchesVisit?.(href) && (!previous || !samePlace(previous, href)))) return;
@@ -48,7 +51,7 @@ export function CorpBackLink({ href, className, children, label }: { href: strin
   };
   // Gap closure (Nov 23, 2026): the back link sits in every page's title bar, so it prefetches on intent; on sight it fetched
   // the parent page again after each access renewal (6 reads a minute on Payroll export).
-  return <NavigationLink className={className} href={href} aria-label={label} onClick={onClick} intent="auto">{children}</NavigationLink>;
+  return <NavigationLink className={className} href={finderVisit?.origin ?? href} aria-label={finderVisit ? finderBackLabel(lang) : label} onClick={onClick} intent="auto">{finderVisit ? <>‹ {finderBackLabel(lang)}</> : children}</NavigationLink>;
 }
 
 /** The error card's "Try again": refreshes the current page's server data. */

@@ -14,6 +14,7 @@ import {
   QUESTION_ORDER, answerText, dayFacts, minutesText, readManagerRondo,
   type ManagerRondoAnswer, type ManagerRondoContext, type ManagerRondoQuery, type ManagerRondoRead, type ManagerRondoWeek,
 } from "./manager-client";
+import {readAllManagerLocations} from "./all-locations";
 import { MANAGER_COPY, type ManagerCopy } from "./manager-copy";
 import { useAdvisorLang } from "../lang";
 import { dayText as langDayText, periodText, spanishTimes, type Lang } from "../format";
@@ -61,6 +62,7 @@ export function ManagerRondo({ currentWeek, timeZone, read: given }: { currentWe
   // One request of each kind at a time: a newer one cancels the older, and a late reply to an older one is ignored.
   const calls = useRef<Record<"context" | "weekly" | "answer", { controller: AbortController; seq: number } | null>>({ context: null, weekly: null, answer: null });
   const seq = useRef(0);
+  const accessibleLocations = useRef<ManagerRondoContext["locations"]>([]);
   const choice = useRef<{ place: string | null; week: string }>({ place: null, week: currentWeek });
 
   const start = (kind: "context" | "weekly" | "answer") => {
@@ -82,24 +84,30 @@ export function ManagerRondo({ currentWeek, timeZone, read: given }: { currentWe
   const loadWeek = useCallback(async (place: string, monday: string, quiet = false) => {
     const call = start("weekly");
     if (!quiet) setSummaryState("loading");
-    const result = await read<ManagerRondoWeek>({ view: "weekly", weekStart: monday, locationId: place }, call.controller.signal);
+    const query = {view: "weekly" as const, weekStart: monday, locationId: place};
+    const result = place === "all"
+      ? await readAllManagerLocations<ManagerRondoWeek>(read, query, accessibleLocations.current, t.allLocations, call.controller.signal)
+      : await read<ManagerRondoWeek>(query, call.controller.signal);
     if (!current("weekly", call) || result.kind === "aborted") return;
     calls.current.weekly = null;
     if (result.kind === "ok") { setSummary(lease(result.data, result.receivedAt)); setSummaryState("idle"); return; }
     if (result.kind === "session" || result.kind === "forbidden" || result.kind === "disabled") return close(result.kind);
     setSummary(null); setSummaryState(result.kind);
-  }, [read, close]);
+  }, [read, close, t.allLocations]);
 
   const loadAnswer = useCallback(async (place: string, monday: string, asked: ManagerAdvisorQuestion, quiet = false) => {
     const call = start("answer");
     if (!quiet) { setAnswer(null); setAnswerState("loading"); }
-    const result = await read<ManagerRondoAnswer>({ view: "answer", weekStart: monday, locationId: place, question: asked }, call.controller.signal);
+    const query = {view: "answer" as const, weekStart: monday, locationId: place, question: asked};
+    const result = place === "all"
+      ? await readAllManagerLocations<ManagerRondoAnswer>(read, query, accessibleLocations.current, t.allLocations, call.controller.signal)
+      : await read<ManagerRondoAnswer>(query, call.controller.signal);
     if (!current("answer", call) || result.kind === "aborted") return;
     calls.current.answer = null;
     if (result.kind === "ok") { setAnswer(lease(result.data, result.receivedAt)); setAnswerState("idle"); return; }
     if (result.kind === "session" || result.kind === "forbidden" || result.kind === "disabled") return close(result.kind);
     setAnswer(null); setAnswerState(result.kind);
-  }, [read, close]);
+  }, [read, close, t.allLocations]);
 
   /** A new place or week: what was on screen belonged to the old one, so it goes, and the week is read afresh. */
   const pick = useCallback((place: string | null, monday: string) => {
@@ -120,9 +128,11 @@ export function ManagerRondo({ currentWeek, timeZone, read: given }: { currentWe
     if (result.kind === "ok") {
       setContext(lease(result.data, result.receivedAt)); setContextFault(null); setHidden(false);
       const old = choice.current.place, list = result.data.locations;
-      const place = old && list.some(item => item.id === old) ? old : list[0]?.id ?? null;
+      const changedLocations = accessibleLocations.current.map(item => item.id).join(",") !== list.map(item => item.id).join(",");
+      accessibleLocations.current = list;
+      const place = old === "all" && list.length ? "all" : old && list.some(item => item.id === old) ? old : list.length > 1 ? "all" : list[0]?.id ?? null;
       // A first read, "Show again", or the place left this Manager's scope: the week is read for the place now chosen.
-      if (!quiet || place !== old) pick(place, choice.current.week);
+      if (!quiet || place !== old || changedLocations) pick(place, choice.current.week);
       return;
     }
     if (result.kind === "session" || result.kind === "forbidden" || result.kind === "disabled") return close(result.kind);
@@ -195,7 +205,7 @@ export function ManagerRondo({ currentWeek, timeZone, read: given }: { currentWe
   const { locations } = context.data;
   if (!locations.length) return page(<CorpCard as="div"><BState kind="empty" icon={<MapPinIcon weight="bold" />} title={t.noLocations}
     line={t.noLocationsLine} action={{ label: t.returnHome, href: "/app" }} /></CorpCard>);
-  const place = locations.find(item => item.id === locationId) ?? locations[0];
+  const place = locationId === "all" ? {id: "all", name: t.allLocations} : locations.find(item => item.id === locationId) ?? locations[0];
   const earliest = addDays(currentWeek, -7), latest = addDays(currentWeek, 56);
   const offered = QUESTION_ORDER.filter(item => context.data.questions.includes(item));
 
@@ -206,6 +216,7 @@ export function ManagerRondo({ currentWeek, timeZone, read: given }: { currentWe
           {locations.length > 1
             ? <CorpField label={t.location} htmlFor="rm-location">
                 <select className="c-in" id="rm-location" value={place.id} onChange={event => pick(event.target.value, week)}>
+                  <option value="all">{t.allLocations}</option>
                   {locations.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
                 </select>
               </CorpField>

@@ -292,7 +292,6 @@
   :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa--stack .b-qa__ic > svg:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { width:18px !important; height:18px !important; }
   :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa--band:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { display:none !important; }
   @media (max-width: 767px) {
-    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen #b-home-on > .b-list:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6), :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen #b-home-on > a.b-on-more:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { display:none !important; }
     :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-tdy-faces:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { display:block !important; }
   }
   @media (max-width: 359px) {

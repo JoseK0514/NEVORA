@@ -73,7 +73,7 @@ export function AttentionSection({ briefing, disabled, saving, review, refresh, 
     return { note: group.items.length > 1 && group.items.every(item => item.detail.endsWith(note)) ? note : null,
       href: group.items.length > 1 && group.items.every(item => item.source.href === group.items[0].source.href) ? group.items[0].source.href : null };
   };
-  const reviewLink = (href: string) => <CorpButtonLink native href={href} kind="secondary" size="md" className="b-rowact b-rowact--go">{t.reviewSource}</CorpButtonLink>;
+  const reviewLink = (href: string) => <CorpButtonLink href={href} kind="secondary" size="md" className="b-rowact b-rowact--go">{t.reviewSource}</CorpButtonLink>;
   const itemBody = (item: (typeof items)[number], withPlace: boolean, groupBasis = false, inGroup: { note: string | null; href: string | null } = { note: null, href: null }) => {
     const facts = [withPlace ? item.locationName : null, oneDay ? null : dayText(item.date, lang, year), oneTime ? null : observed(item.source.observedAt)];
     const detail = inGroup.note ? item.detail.slice(0, -inGroup.note.length).trimEnd() : item.detail;

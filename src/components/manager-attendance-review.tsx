@@ -6,7 +6,7 @@ import { ATTENDANCE_REVIEW_COPY } from "./manager-attendance-review-copy";
 import { keepWhole } from "@/lib/keep-whole";
 import { durationSentence } from "@/lib/duration-format";
 import Link from 'next/link';
-import { offlineListener } from "@/lib/offline-hold";
+import { offlineListener , visibleWindowBlur} from "@/lib/offline-hold";
 import {ConfiguredAttendancePolicies} from './configured-attendance-policies';
 import {usePrivateFragmentFocus} from './private-fragment-focus';
 import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
@@ -281,7 +281,7 @@ export function useAttendanceReviewController() {
       active=document.visibilityState!=='hidden'&&navigator.onLine;
       if (document.visibilityState !== 'hidden' && navigator.onLine) current.start();
     };
-    const pause = (event?:Event) => {if(event?.type==='blur'&&event.target!==window)return;active=false;holding=false;current.pause();};
+    const pause = (event?:Event) => {if(visibleWindowBlur(event))return;active=false;holding=false;current.pause();};
     // Review B2 / closing F1 (NV-001): offline with the person still here, the loaded review stays on screen read-only
     // (no reads, no expiry; the shell says when it was updated). Stepping away still clears.
     const offline = offlineListener({ pause: () => pause(), hold: () => { active=false; holding=true; current.hold(); } });

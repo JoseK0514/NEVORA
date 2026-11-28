@@ -5,6 +5,7 @@
  * /api/payroll/runs; the amounts go to POST /api/payroll/runs (IMPORT, or CORRECT once the payroll is approved), and an
  * unconfirmed save is looked up at GET /api/payroll/receipts before anything else. The work lives in this tab's memory
  * (flow-kit.tsx useHeld), never in browser storage. */
+import { visibleWindowBlur } from '@/lib/offline-hold';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {readOperationalNavigation} from "@/components/company-access/commands";
 import type { PayrollRun } from "@/lib/payroll/contracts";
@@ -16,7 +17,7 @@ import { correct, freezeImport, initialMatches, isCorrection, periodMismatch, pl
 import { AddFileStep, ChangedNotice, ConfirmStep, MatchStep, ResultStep, ReviewStep } from "./import-views";
 import { IDLE, retireWrite, classifyPayrollAnswer, classifyReceiptLook, holdsCustody, writeReducer, type PayrollReceiptLike, type WriteEvent, type WriteState } from "./recovery";
 
-const foreground=()=>document.visibilityState!=="hidden"&&navigator.onLine&&document.hasFocus();
+const foreground=()=>document.visibilityState!=="hidden"&&navigator.onLine;
 const TITLE_ID = "payroll-import-title", HEADING_ID = "payroll-import-step";
 type Work = {
   step: 1 | 2 | 3 | 4 | 5; draft: ImportDraft | null; problem: FileProblem | null; source: ImportSource; reason: string;
@@ -83,11 +84,11 @@ export function PayrollImportFlow({ lang = "en", runId, recoveryScope, actorId }
   },[actorId,runId,retire,setWork]);
   useEffect(()=>{
     active.current=true;focused.current=foreground();queueMicrotask(()=>{if(active.current)void load();});
-    const away=()=>{focused.current=false;retire();};
+    const away=(event?:Event)=>{if(visibleWindowBlur(event))return;focused.current=false;retire();};
     const back=()=>{if(foreground()){focused.current=true;void load();}};
     const visible=()=>document.visibilityState==="hidden"?away():back();
-    window.addEventListener("blur",away);window.addEventListener("offline",away);window.addEventListener("pagehide",away);window.addEventListener("focus",back);window.addEventListener("online",back);window.addEventListener("pageshow",back);document.addEventListener("visibilitychange",visible);
-    return()=>{active.current=false;cancelRead();window.removeEventListener("blur",away);window.removeEventListener("offline",away);window.removeEventListener("pagehide",away);window.removeEventListener("focus",back);window.removeEventListener("online",back);window.removeEventListener("pageshow",back);document.removeEventListener("visibilitychange",visible);};
+    window.addEventListener("blur",away);window.addEventListener("offline",away);window.addEventListener("pagehide",away);window.addEventListener("online",back);window.addEventListener("pageshow",back);document.addEventListener("visibilitychange",visible);
+    return()=>{active.current=false;cancelRead();window.removeEventListener("blur",away);window.removeEventListener("offline",away);window.removeEventListener("pagehide",away);window.removeEventListener("online",back);window.removeEventListener("pageshow",back);document.removeEventListener("visibilitychange",visible);};
   },[load,retire,cancelRead]);
   // Another payroll action whose result is still unknown (recorded by Review payroll) comes first.
   useEffect(() => {

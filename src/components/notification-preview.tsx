@@ -1,0 +1,80 @@
+'use client';
+
+import Link from 'next/link';
+import {useEffect, useRef, useState, type RefObject} from 'react';
+import {createPortal} from 'react-dom';
+import {XIcon} from '@phosphor-icons/react/dist/ssr/X';
+import type {EmployeeNotifications} from '@/lib/employee-view';
+import {notificationTitle} from '@/lib/notification-inbox-view';
+import {usePortalLang} from '@/lib/i18n/portal-lang';
+import {actionMenuGeometry} from './action-menu-geometry';
+import {isPopoverOpen} from './kit/popover-open';
+import {NOTIFICATION_COPY, relativeTimeFor} from './notification-copy';
+import styles from './notification-preview.module.css';
+
+export function latestNotifications(items: EmployeeNotifications['items']) {
+  return [...items].sort((left, right) => Date.parse(right.at) - Date.parse(left.at)).slice(0, 4);
+}
+
+/** One disclosure of the existing fenced snapshot. Opening never fetches or marks anything read. */
+export function NotificationPreview({id, trigger, ready, refreshing, onOpenChange, pathname}: {
+  id: string; trigger: RefObject<HTMLButtonElement | null>; ready: EmployeeNotifications | null;
+  refreshing: boolean; onOpenChange: (open: boolean) => void; pathname: string | null;
+}) {
+  const menu = useRef<HTMLDivElement>(null), [mounted, setMounted] = useState(false);
+  const lang = usePortalLang(), t = NOTIFICATION_COPY[lang];
+  useEffect(() => setMounted(true), []);
+  useEffect(() => {
+    const element = menu.current, button = trigger.current;
+    if (!element || !button) return;
+    const position = () => {
+      if (!isPopoverOpen(element)) return;
+      const viewport = {width: window.visualViewport?.width ?? document.documentElement.clientWidth,
+        height: window.visualViewport?.height ?? window.innerHeight,
+        offsetLeft: window.visualViewport?.offsetLeft ?? 0, offsetTop: window.visualViewport?.offsetTop ?? 0};
+      const initial = actionMenuGeometry({trigger: button.getBoundingClientRect(), viewport, naturalHeight: 0, align: 'end', preferredWidth: 360});
+      element.style.width = `${initial.width}px`;
+      const geometry = actionMenuGeometry({trigger: button.getBoundingClientRect(), viewport, naturalHeight: element.scrollHeight + element.offsetHeight - element.clientHeight, align: 'end', preferredWidth: 360});
+      Object.assign(element.style, {left: `${geometry.left}px`, top: `${geometry.top}px`, maxHeight: `${geometry.maxHeight}px`});
+    };
+    const toggle = () => {
+      const open = isPopoverOpen(element);
+      onOpenChange(open); position();
+      if (open) element.querySelector<HTMLButtonElement>('button')?.focus({preventScroll: true});
+    };
+    const observer = new ResizeObserver(position); observer.observe(element);
+    element.addEventListener('toggle', toggle);
+    window.addEventListener('resize', position); window.addEventListener('scroll', position, true);
+    window.visualViewport?.addEventListener('resize', position); window.visualViewport?.addEventListener('scroll', position);
+    return () => {
+      observer.disconnect(); element.removeEventListener('toggle', toggle);
+      window.removeEventListener('resize', position); window.removeEventListener('scroll', position, true);
+      window.visualViewport?.removeEventListener('resize', position); window.visualViewport?.removeEventListener('scroll', position);
+    };
+  }, [mounted, trigger, onOpenChange]);
+  useEffect(() => {if (menu.current && isPopoverOpen(menu.current)) menu.current.hidePopover();}, [pathname]);
+  const close = () => menu.current?.hidePopover();
+  if (!mounted) return null;
+  return createPortal(<div id={id} ref={menu} popover="auto" role="dialog" aria-labelledby={`${id}-title`} className={styles.preview} data-notification-preview="">
+    <div className={styles.heading}><h2 id={`${id}-title`}>{t.title}</h2><button type="button" onClick={() => {close(); trigger.current?.focus();}} aria-label={lang === 'es' ? 'Cerrar notificaciones' : 'Close notifications'}><XIcon size={20} weight="bold" aria-hidden="true" /></button></div>
+    <NotificationPreviewItems ready={ready} refreshing={refreshing} close={close} />
+  </div>, document.body);
+}
+
+export function NotificationPreviewItems({ready, refreshing, close}: {ready: EmployeeNotifications | null; refreshing: boolean; close: () => void}) {
+  const lang = usePortalLang(), t = NOTIFICATION_COPY[lang];
+  return <>
+    {!ready ? <p role="status" className={styles.status}>{refreshing ? t.loading : t.failedTitle}</p> : <>
+      {ready.coverage === 'partial' ? <p role="status" className={styles.status}>{t.partial}</p> : null}
+      {ready.items.length ? <ul className={styles.items}>{latestNotifications(ready.items).map(item => {
+        const text = notificationTitle(item, lang);
+        return <li key={item.id}><Link href={item.href} prefetch={false} onClick={close} className={styles.item}>
+          <span className={styles.title}>{text.title}</span>
+          {text.detail ? <span className={styles.detail}>{text.detail}</span> : null}
+          <span className={styles.meta}><time dateTime={item.at}>{relativeTimeFor(lang, item.at, ready.timeZone)}</time>{item.reviewState === 'unread' ? <span>{t.reviewUnread}</span> : null}</span>
+        </Link></li>;
+      })}</ul> : ready.coverage === 'complete' ? <p className={styles.status}>{t.nothingNew}</p> : null}
+    </>}
+    <Link href="/app/notifications" prefetch={false} onClick={close} className={styles.all}>{lang === 'es' ? 'Ver todas' : 'See all'}<span aria-hidden="true"> ›</span></Link>
+  </>;
+}

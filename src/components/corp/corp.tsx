@@ -8,6 +8,7 @@ import { CaretLeftIcon } from "@phosphor-icons/react/dist/ssr/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/ssr/CaretRight";
 import { BrandWordmark } from "@/components/brand-mark";
 import { NUVORA_BRAND } from "@/lib/brand";
+import { FinderBackLink } from "../finder-back-link";
 import { CorpBackLink, CorpLoadFailed } from "./corp-client";
 import { ActionMenu } from "@/components/action-menu";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/ssr/CaretDown";
@@ -248,7 +249,7 @@ export function CorpNote({ children, center, icon, announce }: { children: React
 /** `phoneOnly`: shown on a phone only (tablets and desktop have the sidebar, so the page keeps its CorpTitle there). */
 export function CorpNav({ back, title, right, titleId, phoneOnly }: { back?: { href: string; label: ReactNode; ariaLabel?: string }; title?: ReactNode; right?: ReactNode; titleId?: string; phoneOnly?: boolean }) {
   return <div className={phoneOnly ? "c-nav c-nav--phone" : "c-nav"}>
-    {back ? <CorpBackLink className="c-nav__back" href={back.href} label={back.ariaLabel}><CaretLeftIcon className="c-ic" weight="bold" aria-hidden="true" />{back.label}</CorpBackLink> : <span />}
+    {back ? <CorpBackLink className="c-nav__back" href={back.href} label={back.ariaLabel}><CaretLeftIcon className="c-ic" weight="bold" aria-hidden="true" />{back.label}</CorpBackLink> : <FinderBackLink className="c-nav__back" />}
     {title ? <h1 className="c-nav__title" id={titleId}>{title}</h1> : <span />}
     <span className="c-nav__right">{right ?? null}</span>
   </div>;

@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {announceFailure,clearsProtectedData,denialOf,failureRecovery,nevoraFailure} from '@/lib/http/nevora-failure';
-import {announceOfflineHeld,offlineListener} from '@/lib/offline-hold';
+import {announceOfflineHeld,offlineListener, visibleWindowBlur} from '@/lib/offline-hold';
 import {isPopoverOpen} from './kit/popover-open';
 import type React from 'react';
 import type {CSSProperties} from 'react';
@@ -463,7 +463,7 @@ export function Reports({initialPeriod,today,christmasBonus=true}:{initialPeriod
  const [held,setHeld]=useState(false);
  useEffect(()=>{
   let holding=false,loadedAt:string|null=null;
-  let active=true,focused=document.hasFocus(),printing=false,printBlurred=false,validUntil=0,generation=0,controller:AbortController|null=null,exportController:AbortController|null=null,timer:ReturnType<typeof setTimeout>|null=null,refresher:ReturnType<typeof setTimeout>|null=null,heldScroll:number|null=null;
+  let active=true,focused=document.visibilityState!=='hidden',printing=false,printBlurred=false,validUntil=0,generation=0,controller:AbortController|null=null,exportController:AbortController|null=null,timer:ReturnType<typeof setTimeout>|null=null,refresher:ReturnType<typeof setTimeout>|null=null,heldScroll:number|null=null;
   // ST-B01: if a snapshot expires before its replacement arrives, the page keeps its height and the reader's place
   // while the new one loads (only the size is kept, never the content).
   const holdPlace=()=>{const box=document.querySelector?.('.wb-insights') as HTMLElement|null;if(!box)return;box.style.minHeight=`${box.getBoundingClientRect().height}px`;heldScroll=typeof window.scrollY==='number'?window.scrollY:null;};
@@ -514,19 +514,19 @@ export function Reports({initialPeriod,today,christmasBonus=true}:{initialPeriod
   const endPrint=()=>{if(!printing)return;printing=false;if(printBlurred){focused=false;clear('unavailable');}};
   printRef.current=()=>{if(!active||validUntil<=performance.now())return;beginPrint();try{window.print();}finally{endPrint();}};
   const blur=(event:FocusEvent)=>{
-   if(event.target!==window)return;focused=false;
+   if(event.target!==window||(!printing&&visibleWindowBlur(event)))return;focused=false;
    // Print may retain only the already verified snapshot, never its pending work.
    if(printing&&validUntil>performance.now()){printBlurred=true;generation++;controller?.abort();exportController?.abort();setExporting(false);return;}
    clear('paused');
   };
-  const focus=(event:FocusEvent)=>{if(event.target!==window||printing||focused)return;focused=document.hasFocus();if(focused)void load();};
-  const refresh=()=>{focused=document.hasFocus();void load();},reconnect=()=>{focused=document.hasFocus();holding=false;void load(true);},offline=offlineListener({pause:()=>{focused=false;clear('paused');},hold:()=>{
+  const focus=(event:FocusEvent)=>{if(event.target!==window||printing||focused)return;focused=document.visibilityState!=='hidden';if(focused)void load();};
+  const refresh=()=>{focused=document.visibilityState!=='hidden';void load();},reconnect=()=>{focused=document.visibilityState!=='hidden';holding=false;void load(true);},offline=offlineListener({pause:()=>{focused=false;clear('paused');},hold:()=>{
    // Keep the verified report read-only only until its original expiry.
    if(holding)return;if(!loadedAt){clear('offline');return;}
    holding=true;generation++;controller?.abort();exportController?.abort();if(refresher)clearTimeout(refresher);refresher=null;
    if(active){setExporting(false);setHeld(true);}announceOfflineHeld(loadedAt);
   }}),hide=()=>{focused=false;clear('paused');},visibility=()=>{if(document.visibilityState==='hidden')hide();else refresh();};
-  const accountChanged=()=>{clear('unavailable');focused=document.hasFocus();void load();};
+  const accountChanged=()=>{clear('unavailable');focused=document.visibilityState!=='hidden';void load();};
   const media=window.matchMedia('print'),printChange=()=>media.matches?beginPrint():endPrint();
   void load();window.addEventListener('blur',blur);window.addEventListener('focus',focus);window.addEventListener('beforeprint',beginPrint);window.addEventListener('afterprint',endPrint);media.addEventListener('change',printChange);window.addEventListener('pageshow',refresh);window.addEventListener('storage',accountChanged);window.addEventListener('online',reconnect);window.addEventListener('offline',offline);window.addEventListener('pagehide',hide);document.addEventListener('visibilitychange',visibility);
   return()=>{active=false;clear('unavailable');window.removeEventListener('blur',blur);window.removeEventListener('focus',focus);window.removeEventListener('beforeprint',beginPrint);window.removeEventListener('afterprint',endPrint);media.removeEventListener('change',printChange);window.removeEventListener('pageshow',refresh);window.removeEventListener('storage',accountChanged);window.removeEventListener('online',reconnect);window.removeEventListener('offline',offline);window.removeEventListener('pagehide',hide);document.removeEventListener('visibilitychange',visibility);};

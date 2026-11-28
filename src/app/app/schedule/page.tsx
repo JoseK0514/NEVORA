@@ -109,9 +109,8 @@ export default async function SchedulePage({
   }>;
 }) {
   const session = await requireSession();
-  const workspace = await getWorkspace();
+  const [workspace, params] = await Promise.all([getWorkspace(), searchParams]);
   const manager = isManagerRole(session.role);
-  const params = await searchParams;
   // Review F3 (NV-090): a route error's note can be dismissed: the same week and location without ?error (only those two,
   // checked, so no other query text is echoed into the page).
   const dismissHref = params.error ? withoutRouteError("/app/schedule", { week: validWeek(params.week) ? params.week : undefined,
@@ -338,7 +337,7 @@ export default async function SchedulePage({
   // Status chips and hour targets are optional context: a failed read hides them, never shows zero.
   // The week's facts Home used to show (availability received, open shifts, the last publication) come from the
   // dashboard's existing read, which Schedule now owns (clean Manager v3). A failed read leaves those lines out.
-  const [positions, capturedPositions, generationReview, scheduleStatuses, hourTargets, weekRead, absences, pendingRead] = await Promise.all([
+  const [positions, capturedPositions, generationReview, scheduleStatuses, hourTargets, weekRead, absences, pendingRead, planningRead] = await Promise.all([
     listPositions({ includeInactive: true }),
     listCapturedShiftPositions({
       weekStart,
@@ -351,9 +350,10 @@ export default async function SchedulePage({
     listScheduleStatuses(weekStart).catch(() => null),
     listEmployeeHourTargets().catch(() => null),
     requireSessionMutationProof().then(proof => loadManagerDashboardData(weekStart, proof)).catch(() => null),
-    readWeeklyApprovedAbsences(await requireSessionMutationProof(), weekStart),
+    requireSessionMutationProof().then(proof => readWeeklyApprovedAbsences(proof, weekStart)),
     // Publish changes: edits to a published week wait for the Owner; a failed read hides the count, never shows zero.
     requireSessionMutationProof().then(proof => readSchedulePendingChanges(proof, { weekStart })).catch(() => null),
+    reviewDay ? null : requireSessionMutationProof().then(proof => readOperationalPlanningWeek(proof, weekStart)).catch(() => null),
   ]);
   const pending = pendingRead?.state === "ready" && pendingRead.data.hasPendingChanges ? pendingRead.data : null;
   // Every held shift (no list cap), so each edited row says Changed however many there are.
@@ -428,8 +428,7 @@ export default async function SchedulePage({
   const todayShort = shortDay(today, lang);
   const costLang = lang;
   // SCRUM-215: the company's planning week, when it doesn't start on Monday (the window holding the Monday on screen).
-  let planningWindow: PlanningWindow | null = null;
-  if (!reviewDay) { try { const read = await readOperationalPlanningWeek(await requireSessionMutationProof(), weekStart); if (read.state === "ready" && read.data.startsOn !== 1) planningWindow = read.data; } catch { /* the Monday week alone */ } }
+  const planningWindow: PlanningWindow | null = planningRead?.state === "ready" && planningRead.data.startsOn !== 1 ? planningRead.data : null;
   const locationName = selectedLocation === "all" ? t.allLocations : locations.find(location => location.id === selectedLocation)?.shortName ?? "";
   // Publish opens Build and publish (board O-BuildPublish): the week's drafts and one "Publish N drafts".
   const publishHref = `/app/schedule/publish?week=${weekStart}`;

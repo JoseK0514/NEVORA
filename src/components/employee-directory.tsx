@@ -10,6 +10,7 @@ import { EmployeeDirectoryFilters, EmployeeSearchInput } from "./employee-direct
 import { TeamLivePill, TeamLiveProvider } from "./team-live";
 import { TeamDeskPeople } from "./team-desk-people";
 import "./employee-directory-corp.css";
+import {DirectoryLocationFilter} from "./team/directory-location-filter";
 import { TeamB, type TeamBPerson } from "./owner-b/team-b";
 
 /** How many people the People card shows before "See all" (Jose: don't overwhelm). */
@@ -82,8 +83,10 @@ export function EmployeeDirectory({ employees, visibleEmployees, locations, filt
       <TeamB people={active.map(bPerson)} limit={all ? undefined : TEAM_SHOWN} inactive={inactive.length && (all || !active.length) ? inactive.map(bPerson) : []} total={activeCount} query={filters.query} filtered={filtered}
         people_word={words.people} person_word={person} tools={bTools} status={filters.status}
         seeAll={seeAll}
+        locationFilter={<DirectoryLocationFilter locations={locations} filters={filters} lang={lang} phone/>}
         searchHidden={<>{filters.role ? <input type="hidden" name="role" value={filters.role} /> : null}{filters.location ? <input type="hidden" name="location" value={filters.location} /> : null}</>} />
       <CorpTitle id="team-title" title={t.team} sub={t.countOf(activeCount, activeCount === 1 ? person : people)}
+        subAside={<DirectoryLocationFilter locations={locations} filters={filters} lang={lang}/>}
         actions={<CorpButtonLink href="/app/employees/new" size="md"><Plus className="c-ic c-ic--s" weight="bold" aria-hidden="true" />{t.addPerson(person)}</CorpButtonLink>} />
       <EmployeeDirectoryFilters className="c-team-search" pendingLabel={t.updatingEmployees}>
         {/* Without scripts, Enter and this button apply the search; with scripts it applies as you type (IS-35). */}

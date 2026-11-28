@@ -1,5 +1,6 @@
 "use client";
 
+import { BSpin } from "@/components/owner-b/b-kit";
 import { useFormStatus } from "react-dom";
 import { useKeepHeight } from "./wave-a/keep-height";
 import { CheckIcon } from "@phosphor-icons/react/dist/ssr/Check";
@@ -27,21 +28,21 @@ export function TimeOffReviewActions({ name, quiet = false, corp = false }: { na
   // Release 1 (board O-RequestDetail): Decline (outline) and Approve (teal) side by side, full width, 44px.
   if (corp) return <div className="c-btns" aria-busy={pending}>
     <button ref={openerRef} className="c-btn c-btn--secondary b-rowact b-rowact--quiet" type="button" onClick={ask} disabled={pending} aria-label={name && !pending ? t.declineFor(name) : undefined}>{pending && decision === "DENIED" ? t.declining : t.decline}</button>
-    <button className="c-btn" type="submit" name="decision" value="APPROVED" disabled={pending} aria-label={name && !pending ? t.approveFor(name) : undefined}>{pending && decision === "APPROVED" ? t.approving : t.approve}</button>
+    <button className="c-btn" type="submit" name="decision" value="APPROVED" aria-busy={pending && decision === "APPROVED" || undefined} disabled={pending} aria-label={name && !pending ? t.approveFor(name) : undefined}>{pending && decision === "APPROVED" ? <><BSpin small />{t.approving}</> : t.approve}</button>
     <span className="c-sr" role="status">{pending ? t.saving : ""}</span>
   </div>;
   // Quiet (v4): two equal pills under the row, words only.
   if (quiet) return <div className="q-acts" aria-busy={pending}>
     <button ref={openerRef} className="q-bs" type="button" onClick={ask} disabled={pending} aria-label={name && !pending ? t.declineFor(name) : undefined}>{pending && decision === "DENIED" ? t.declining : t.decline}</button>
-    <button className="q-bs q-bs--go" type="submit" name="decision" value="APPROVED" disabled={pending} aria-label={name && !pending ? t.approveFor(name) : undefined}>{pending && decision === "APPROVED" ? t.approving : t.approve}</button>
+    <button className="q-bs q-bs--go" type="submit" name="decision" value="APPROVED" aria-busy={pending && decision === "APPROVED" || undefined} disabled={pending} aria-label={name && !pending ? t.approveFor(name) : undefined}>{pending && decision === "APPROVED" ? <><BSpin small />{t.approving}</> : t.approve}</button>
     <span className="q-sr" role="status">{pending ? t.saving : ""}</span>
   </div>;
   return <div className="wa-decision" aria-busy={pending}>
     <button ref={decline} {...mark} className="nv-btn" data-kind="secondary" type="button" onClick={ask} disabled={pending} aria-label={name && !pending ? t.declineFor(name) : undefined}>
       {pending && decision === "DENIED" ? null : <XIcon size={18} weight="bold" aria-hidden="true" />}{pending && decision === "DENIED" ? t.declining : t.decline}
     </button>
-    <button ref={approve} className="nv-btn" data-kind="primary" type="submit" name="decision" value="APPROVED" disabled={pending} aria-label={name && !pending ? t.approveFor(name) : undefined}>
-      {pending && decision === "APPROVED" ? null : <CheckIcon size={18} weight="bold" aria-hidden="true" />}{pending && decision === "APPROVED" ? t.approving : t.approve}
+    <button ref={approve} className="nv-btn" data-kind="primary" type="submit" name="decision" value="APPROVED" aria-busy={pending && decision === "APPROVED" || undefined} disabled={pending} aria-label={name && !pending ? t.approveFor(name) : undefined}>
+      {pending && decision === "APPROVED" ? null : <CheckIcon size={18} weight="bold" aria-hidden="true" />}{pending && decision === "APPROVED" ? <><BSpin small />{t.approving}</> : t.approve}
     </button>
     <span className="nv-sr" role="status">{pending ? t.saving : ""}</span>
   </div>;

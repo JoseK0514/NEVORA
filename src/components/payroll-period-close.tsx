@@ -1,4 +1,5 @@
 "use client";
+import { visibleWindowBlur } from '@/lib/offline-hold';
 import { wholeSpanishTimes } from '@/lib/i18n/whole-spanish-times';
 import { usePortalLang } from '@/lib/i18n/portal-lang';
 import { formatPortalCopy } from '@/lib/i18n/format-portal-copy';
@@ -107,7 +108,7 @@ const EVENT_LABELS:Record<string,string>={ARTIFACT_SERVED:wording.downloadReques
       if(original&&(!['POPULATION','MANIFEST','HANDOFF'].includes(original.action)||!original.command||typeof original.command!=='object'))throw Error('Recovery unavailable');
       setRetry(original);setRecoveryReady(true);return true;
     }catch{setRecoveryReady(false);setNotice(wording.browserStorageIsOffTurnItOnBeforeSavingChanges);return false;}};
-    const paused=(event?:Event)=>{if(event?.type==='blur'&&event.target!==window)return;active.current=false;retire(wording.pausedWhileYouWereAwayRefreshTheListToContinue);};
+    const paused=(event?:Event)=>{if(visibleWindowBlur(event))return;active.current=false;retire(wording.pausedWhileYouWereAwayRefreshTheListToContinue);};
     const sync=(event?:Event)=>{if(event?.type==='focus'&&(event.target!==window||active.current))return;
       active.current=document.visibilityState!=='hidden'&&navigator.onLine;
       if(!active.current){paused();return;}if(recover())void load();};

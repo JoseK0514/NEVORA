@@ -1,5 +1,6 @@
 'use client';
 
+import { visibleWindowBlur } from '@/lib/offline-hold';
 import {usePrivateFragmentFocus} from './private-fragment-focus';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -189,7 +190,7 @@ export function ManagerTimeCorrections({actorId,authority,band}:{actorId?:string
     const refresh=(event?:Event)=>{if(event?.type==='focus'&&event.target!==window)return;
       if(event?.type==='focus'&&active){authorityProbe?.abort();const probe=new AbortController();authorityProbe=probe;void fetchManagerTimeCorrections(probe.signal,actorId,authority).then(next=>{if(disposed||probe.signal.aborted)return;if(reviewAccessLost(next)){authorityLost.current=true;advanceCommandEpoch();clear('access_lost');setSnapshot(next);recovery?.clear();setRetry(null);setNotice(null);}}).catch(()=>{if(!disposed&&!probe.signal.aborted)clear('unavailable');});return;}if(document.visibilityState!=='hidden'&&navigator.onLine){active=true;resumeMode='loading';controller.start();}};
     const reconnect=()=>{if(document.visibilityState!=='hidden'&&navigator.onLine){active=true;resumeMode='reconnecting';controller.start();}};
-    const offline=()=>clear('offline'),hide=(event?:Event)=>{if(event?.type==='blur'&&event.target!==window)return;clear('paused');},visibility=()=>document.visibilityState==='hidden'?hide():refresh();
+    const offline=()=>clear('offline'),hide=(event?:Event)=>{if(visibleWindowBlur(event))return;clear('paused');},visibility=()=>document.visibilityState==='hidden'?hide():refresh();
     if(navigator.onLine&&document.visibilityState!=='hidden')refresh();else clear(navigator.onLine?'paused':'offline');
     window.addEventListener(changedEvent,refresh);window.addEventListener('focus',refresh);window.addEventListener('pageshow',refresh);window.addEventListener('storage',refresh);window.addEventListener('online',reconnect);window.addEventListener('offline',offline);window.addEventListener('pagehide',hide);window.addEventListener('blur',hide);document.addEventListener('visibilitychange',visibility);
     return()=>{disposed=true;authorityProbe?.abort();advanceCommandEpoch();controller.stop();window.removeEventListener(changedEvent,refresh);window.removeEventListener('focus',refresh);window.removeEventListener('pageshow',refresh);window.removeEventListener('storage',refresh);window.removeEventListener('online',reconnect);window.removeEventListener('offline',offline);window.removeEventListener('pagehide',hide);window.removeEventListener('blur',hide);document.removeEventListener('visibilitychange',visibility);};
