@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import {NavigationLink} from "@/components/navigation-link";
 import { QuietNav } from '@/components/quiet/quiet';
 import { getWorkspace } from '@/lib/data/workspaces';
 import { navigationForRole } from '@/lib/navigation';
@@ -59,7 +59,7 @@ export async function ManagerProfilePage({ proof, lang = 'en' }: { proof: Sessio
     } catch { authority = { state: 'unavailable' }; }
   }
   return <div className="q-page premium-manager-profile c-page--narrow" data-nv-page="" lang={lang}>
-    <QuietNav back={{ href: "/app/more", label: t.more }} right={owner ? <Link className="q-nav__r" href={`/app/employees/${encodeURIComponent(proof.employee.id)}?edit=1`}>{t.edit}</Link> : undefined} />
+    <QuietNav back={{ href: "/app/more", label: t.more }} right={owner ? <NavigationLink className="q-nav__r" href="/app/profile/edit" intent="auto">{t.edit}</NavigationLink> : undefined} />
     <div className="pmp-content">
       <ManagerProfileLive key={proof.employee.id} initial={initial} identity={{
         employeeId: proof.employee.id,

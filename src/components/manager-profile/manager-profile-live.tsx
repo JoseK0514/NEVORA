@@ -1,6 +1,7 @@
 'use client';
 
 import { visibleWindowBlur } from '@/lib/offline-hold';
+import {NavigationLink} from "@/components/navigation-link";
 import Link from 'next/link';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CaretDownIcon } from '@phosphor-icons/react/dist/ssr/CaretDown';
@@ -187,22 +188,16 @@ export function ManagerProfileView({ identity, state, onRetry, saves = {}, overr
     <p className="q-sr" role="alert" id="profile-read-said">{said}</p>
     <p className="q-sr" role="status">{read.kind === 'paused' ? read.head : read.kind === 'ready' && retried === 'loaded' ? t.detailsLoaded : ''}</p>
     <ul className="q-list" id="profile-details-list" tabIndex={-1} aria-label={t.yourDetails} style={{ marginTop: 24 }}>
-      {/* Review B5 (NV-259): Phone follows Email's pattern: an Owner edits it on their team page (a chevron); otherwise it is
+      {/* Review B5 (NV-259): Phone follows Email's pattern: an Owner edits it in their personal profile (a chevron); otherwise it is
         read-only and says so with a lock. */}
       <li data-row="phone" style={rowStyle('phone')}>{identity.owner
-        ? <Link className="q-row q-row--one" href={`/app/employees/${encodeURIComponent(identity.employeeId)}?edit=1`}><span className="q-rt"><b>{t.phone}</b></span><span className="q-rv q-rv--l">{cell(snapshot => snapshot.contact.phone ? <Phone number={snapshot.contact.phone} /> : <span>{t.notAdded}</span>)}</span><CaretRightIcon weight="bold" className="q-chev" aria-hidden="true" /></Link>
+        ? <NavigationLink className="q-row q-row--one" href="/app/profile/edit" intent="auto"><span className="q-rt"><b>{t.phone}</b></span><span className="q-rv q-rv--l">{cell(snapshot => snapshot.contact.phone ? <Phone number={snapshot.contact.phone} /> : <span>{t.notAdded}</span>)}</span><CaretRightIcon weight="bold" className="q-chev" aria-hidden="true" /></NavigationLink>
         // Review Nov 11 (MG-013): a Manager's read-only value says who can change it, in a grey line under it (it was a bare lock).
         // Phase 8 (B #33): the value keeps the 16px lock beside it, as Company profile's locked values do (B5).
         : <div className="q-row q-row--one pmp-fixed"><span className="q-rt"><b>{t.phone}</b></span><span className="q-rv q-rv--l"><span className="pmp-fixed__value"><span className="pmp-fixed__text">{cell(snapshot => snapshot.contact.phone ? <Phone number={snapshot.contact.phone} /> : <span>{t.notAdded}</span>)}</span><LockSimpleIcon weight="bold" className="pmp-fixed__lock" aria-hidden="true" /><span className="sr-only">{`, ${changeLine}`}</span></span></span></div>}</li>
-      <li data-row="email" style={rowStyle('email')}>{shown && !shown.contact.email && identity.owner
-        // Nov 1 upscale: one trailing pattern, label + grey value + chevron (no teal "Add").
-        ? <Link className="q-row q-row--one" href={`/app/employees/${encodeURIComponent(identity.employeeId)}?edit=1`}><span className="q-rt"><b>{t.email}</b></span><span className="q-rv q-rv--l">{t.notAdded}</span><CaretRightIcon weight="bold" className="q-chev" aria-hidden="true" /></Link>
-        // MG-013: on a phone the address sits under its label with the row's whole width (manager-profile rules in
-        // owner-b-settings.css), so it stays on one line; if it must break, it still breaks only after the @ or before a
-        // dot (TC-02). A Manager's says who can change it, and is laid out as their locked Phone is (Phase 8, B #33).
-        : identity.owner
-          ? <div className="q-row q-row--one pmp-email"><span className="q-rt"><b>{t.email}</b></span><span className="q-rv q-rv--l">{cell(snapshot => snapshot.contact.email ? <Email address={snapshot.contact.email} /> : <span>{t.notAdded}</span>)}</span></div>
-          : <div className="q-row q-row--one pmp-email pmp-fixed"><span className="q-rt"><b>{t.email}</b></span><span className="q-rv q-rv--l"><span className="pmp-fixed__value"><span className="pmp-fixed__text">{cell(snapshot => snapshot.contact.email ? <Email address={snapshot.contact.email} /> : <span>{t.notAdded}</span>)}</span><LockSimpleIcon weight="bold" className="pmp-fixed__lock" aria-hidden="true" /><span className="sr-only">{`, ${changeLine}`}</span></span></span></div>}</li>
+      <li data-row="email" style={rowStyle('email')}>{identity.owner
+        ? <NavigationLink className="q-row q-row--one pmp-email" href="/app/profile/edit" intent="auto"><span className="q-rt"><b>{t.email}</b></span><span className="q-rv q-rv--l">{cell(snapshot => snapshot.contact.email ? <Email address={snapshot.contact.email} /> : t.notAdded)}</span><CaretRightIcon weight="bold" className="q-chev" aria-hidden="true" /></NavigationLink>
+        : <div className="q-row q-row--one pmp-email pmp-fixed"><span className="q-rt"><b>{t.email}</b></span><span className="q-rv q-rv--l"><span className="pmp-fixed__value"><span className="pmp-fixed__text">{cell(snapshot => snapshot.contact.email ? <Email address={snapshot.contact.email} /> : <span>{t.notAdded}</span>)}</span><LockSimpleIcon weight="bold" className="pmp-fixed__lock" aria-hidden="true" /><span className="sr-only">{`, ${changeLine}`}</span></span></span></div>}</li>
       <li><div className="q-row q-row--one"><span className="q-rt"><b>{t.timeZone}</b></span><span className="q-rv q-rv--l">{identity.timeZone.replace(/ time$/, '')}</span></div></li>
       {/* Review Nov 11 (MG-013): what a Manager's access reaches, and what it covers. */}
       {identity.owner ? null : <li data-row="access"><div className="q-row pmp-access"><span className="q-rt"><b>{t.access}</b><i>{access.covers}</i></span>

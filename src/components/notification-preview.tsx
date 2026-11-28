@@ -1,7 +1,7 @@
 'use client';
 
-import Link from 'next/link';
-import {useEffect, useRef, useSyncExternalStore, type RefObject} from 'react';
+import {NavigationLink as Link} from './navigation-link';
+import {useCallback, useEffect, useRef, useSyncExternalStore, type RefObject} from 'react';
 import {createPortal} from 'react-dom';
 import {XIcon} from '@phosphor-icons/react/dist/ssr/X';
 import type {EmployeeNotifications} from '@/lib/employee-view';
@@ -16,12 +16,13 @@ export function latestNotifications(items: EmployeeNotifications['items']) {
   return [...items].sort((left, right) => Date.parse(right.at) - Date.parse(left.at)).slice(0, 4);
 }
 
+type PreviewIssue = 'offline' | 'paused' | 'ended' | 'denied' | 'failed';
+type PreviewRead = {ready: EmployeeNotifications | null; refreshing: boolean; issue?: PreviewIssue; onRetry?: () => void};
 const subscribeToMount = () => () => {};
 
 /** One disclosure of the existing fenced snapshot. Opening never fetches or marks anything read. */
-export function NotificationPreview({id, trigger, ready, refreshing, onOpenChange, pathname}: {
-  id: string; trigger: RefObject<HTMLButtonElement | null>; ready: EmployeeNotifications | null;
-  refreshing: boolean; onOpenChange: (open: boolean) => void; pathname: string | null;
+export function NotificationPreview({id, trigger, ready, refreshing, issue, onRetry, onOpenChange, pathname}: PreviewRead & {
+  id: string; trigger: RefObject<HTMLButtonElement | null>; onOpenChange: (open: boolean) => void; pathname: string | null;
 }) {
   const menu = useRef<HTMLDivElement>(null);
   const mounted = useSyncExternalStore(subscribeToMount, () => true, () => false);
@@ -45,11 +46,20 @@ export function NotificationPreview({id, trigger, ready, refreshing, onOpenChang
       if (open) element.querySelector<HTMLButtonElement>('button')?.focus({preventScroll: true});
     };
     const observer = new ResizeObserver(position); observer.observe(element);
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || !isPopoverOpen(element)) return;
+      event.preventDefault(); element.hidePopover(); button.focus({preventScroll:true});
+    };
+    const leave = (event: FocusEvent) => {
+      if (event.relatedTarget instanceof Node && !element.contains(event.relatedTarget) && event.relatedTarget !== button && isPopoverOpen(element)) element.hidePopover();
+    };
+    element.addEventListener('keydown', escape); element.addEventListener('focusout', leave);
     element.addEventListener('toggle', toggle);
     window.addEventListener('resize', position); window.addEventListener('scroll', position, true);
     window.visualViewport?.addEventListener('resize', position); window.visualViewport?.addEventListener('scroll', position);
     return () => {
       observer.disconnect(); element.removeEventListener('toggle', toggle);
+      element.removeEventListener('keydown', escape); element.removeEventListener('focusout', leave);
       window.removeEventListener('resize', position); window.removeEventListener('scroll', position, true);
       window.visualViewport?.removeEventListener('resize', position); window.visualViewport?.removeEventListener('scroll', position);
     };
@@ -58,15 +68,30 @@ export function NotificationPreview({id, trigger, ready, refreshing, onOpenChang
   const close = () => menu.current?.hidePopover();
   if (!mounted) return null;
   return createPortal(<div id={id} ref={menu} popover="auto" role="dialog" aria-labelledby={`${id}-title`} className={styles.preview} data-notification-preview="">
-    <div className={styles.heading}><h2 id={`${id}-title`}>{t.title}</h2><button type="button" onClick={() => {close(); trigger.current?.focus();}} aria-label={lang === 'es' ? 'Cerrar notificaciones' : 'Close notifications'}><XIcon size={20} weight="bold" aria-hidden="true" /></button></div>
-    <NotificationPreviewItems ready={ready} refreshing={refreshing} close={close} />
+    <div className={styles.heading}><h2 tabIndex={-1} id={`${id}-title`}>{t.title}</h2><button type="button" onClick={() => {close(); trigger.current?.focus();}} aria-label={lang === 'es' ? 'Cerrar notificaciones' : 'Close notifications'}><XIcon size={20} weight="bold" aria-hidden="true" /></button></div>
+    <NotificationPreviewItems ready={ready} refreshing={refreshing} issue={issue} onRetry={onRetry} close={close} />
   </div>, document.body);
 }
 
-export function NotificationPreviewItems({ready, refreshing, close}: {ready: EmployeeNotifications | null; refreshing: boolean; close: () => void}) {
+export function NotificationPreviewItems({ready, refreshing, issue, onRetry, close}: PreviewRead & {close: () => void}) {
   const lang = usePortalLang(), t = NOTIFICATION_COPY[lang];
+  // If a successful retry removes its focused button, keep keyboard focus in the open preview.
+  const retryButton = useCallback((button: HTMLButtonElement | null) => {
+    if (!button) return;
+    return () => {
+      const panel = button.closest<HTMLElement>('[data-notification-preview]');
+      if (button === document.activeElement && panel && isPopoverOpen(panel)) panel.querySelector<HTMLHeadingElement>('h2')?.focus({preventScroll:true});
+    };
+  }, []);
+  const status = issue === 'ended' ? t.sessionTitle : issue === 'denied' ? t.accessChanged :
+    issue === 'offline' ? t.offline : issue === 'paused' ? t.pausedTitle : refreshing ? t.loading : t.failedTitle;
   return <>
-    {!ready ? <p role="status" className={styles.status}>{refreshing ? t.loading : t.failedTitle}</p> : <>
+    {!ready ? <>
+      <p role="status" className={styles.status}>{status}</p>
+      {issue === 'failed' && onRetry && <button type="button" ref={retryButton} className={styles.retry} aria-disabled={refreshing} aria-busy={refreshing}
+        onClick={() => {if (!refreshing) onRetry();}}>{refreshing ? t.retrying : t.tryAgain}</button>}
+      {issue === 'ended' && <Link href="/login" className={styles.all} onClick={close}>{t.signIn}</Link>}
+    </> : <>
       {ready.coverage === 'partial' ? <p role="status" className={styles.status}>{t.partial}</p> : null}
       {ready.items.length ? <ul className={styles.items}>{latestNotifications(ready.items).map(item => {
         const text = rowText(item, lang);

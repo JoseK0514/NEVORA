@@ -28,3 +28,8 @@
 .preview :is(a, button):active {background: var(--b-quiet);}
 @media (hover: hover) {.preview :is(a, button):hover {background: var(--b-quiet);}}
 @media (forced-colors: active) {.preview {border-color: CanvasText;}}
+
+.retry {margin: 0 var(--b-space-16) var(--b-space-8); min-height: var(--b-target); padding-inline: var(--b-space-16); border: 0; border-radius: var(--b-radius-small); background: var(--b-quiet); color: var(--b-teal); font: inherit; font-weight: 600; cursor: pointer;}
+
+.bellRing {position: absolute; inset: 2px; border: 2px solid currentColor; border-radius: inherit; pointer-events: none; opacity: 0;}
+button:focus-visible > .bellRing, button[aria-expanded="true"] > .bellRing {opacity: 1;}

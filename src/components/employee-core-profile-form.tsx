@@ -22,7 +22,7 @@ import {employeeTeamCopy} from './employee-team-copy';
 
 type EmployeeCoreProfileProps={
  employee:EmployeeManagementProfile;locations:Location[];actorId:string;actorRole:UserRole;
- ownerScope?:OwnerScopeContext|null;action:(data:FormData)=>Promise<unknown>;
+ personal?:boolean;ownerScope?:OwnerScopeContext|null;action:(data:FormData)=>Promise<unknown>;
  /** Where Cancel goes (the person's page). */
  cancelHref?:string;
  /** Picker rows that open their own sheets (Positions, Hours and rules), after the role and location. */
@@ -43,12 +43,14 @@ export function EmployeeCoreProfileForm(props:EmployeeCoreProfileProps){
 
 /** Edit employee (Release 1, board O-EditEmployee): a sheet with Cancel · Edit employee · Save. The same command as before;
  * the account status is unchanged here (Access and sign-in deactivates and reactivates). */
-function EmployeeCoreProfileEditor({employee,locations,actorRole,ownerScope=null,action,cancelHref,more,employmentDates,bonusApplies=true,returnTo}:EmployeeCoreProfileProps){
+function EmployeeCoreProfileEditor({employee,locations,actorId,actorRole,personal=false,ownerScope=null,action,cancelHref,more,employmentDates,bonusApplies=true,returnTo}:EmployeeCoreProfileProps){
   // Editable drafts retain the versions they were opened against. An RSC refresh
   // must not silently attach dirty fields to a newer employee/access revision.
   const t=employeeTeamCopy(usePortalLang()),roleNames=t.roles;
   const [baseline]=useState(()=>({employee,ownerScope,employmentDates}));
   const [role,setRole]=useState(employee.role),[scope,setScope]=useState<ScopeSelection|null>(null),[saved,setSaved]=useState(false);
+  const self=actorId===employee.id;
+  const [saving,setSaving]=useState(false);
   const active=String(employee.active);
   const needsScope=actorRole==='OWNER'&&role==='MANAGER'&&active==='true'&&(baseline.employee.role!=='MANAGER'||!baseline.employee.active);
   const roleOptions = [
@@ -85,25 +87,29 @@ function EmployeeCoreProfileEditor({employee,locations,actorRole,ownerScope=null
 
   return <>
     {/* Review 30 (D04): once the save is confirmed the sheet's Save goes and Cancel reads Done; the result replaces the form. */}
-    <FormHead titleId="person-edit-title" title={t.editEmployee} left={<FormHeadLink href={cancelHref??`/app/employees/${encodeURIComponent(employee.id)}`}>{saved?t.done:t.cancel}</FormHeadLink>}
-      right={saved||!changed?undefined:<button type="submit" form={formId}>{t.save}</button>}/>
+    <FormHead titleId="person-edit-title" title={personal?t.editProfile:t.editEmployee} left={<FormHeadLink href={cancelHref??`/app/employees/${encodeURIComponent(employee.id)}`}>{saved?t.done:t.cancel}</FormHeadLink>}
+      right={saved||!changed?undefined:<button type="submit" form={formId} disabled={saving} aria-busy={saving}>{saving?t.savingProfile:t.save}</button>}/>
     <EmployeeAccessForm id={formId} action={action} employeeId={employee.id} build={(fields,id)=>coreCommandFromForm(fields,baseline.employee,baseline.ownerScope,actorRole,scope,id)} className="c-teamform employee-core-profile-form"
-      done={{title:({first,last})=>t.savedTitle([first,last].filter(Boolean).join(' ')),line:returnTo?t.savedLineBonus:t.savedLine,
-        next:()=>returnTo??{href:`/app/employees/${encodeURIComponent(employee.id)}`,label:t.openProfile}}}
-      onSaved={()=>setSaved(true)}>
+      done={{title:({first,last})=>t.savedTitle([first,last].filter(Boolean).join(' ')),line:personal?t.profileSaved:returnTo?t.savedLineBonus:t.savedLine,
+        next:()=>personal?{href:'/app/profile',label:t.openProfile}:returnTo??{href:`/app/employees/${encodeURIComponent(employee.id)}`,label:t.openProfile}}}
+      onPendingChange={setSaving} onSaved={()=>setSaved(true)}>
       <input type="hidden" name="employeeId" value={employee.id} />
       <input type="hidden" name="active" value={active} />
-      <ReturnToNext />
+      {!personal && <ReturnToNext />}
       <div className="c-field__row">
         <CorpField label={t.firstName} htmlFor="edit-first"><input id="edit-first" className="c-in" name="firstName" defaultValue={employee.firstName} autoComplete="off" autoCapitalize="words" autoCorrect="off" enterKeyHint="next" required maxLength={160} data-missing={t.enterFirstName} /></CorpField>
         <CorpField label={t.lastName} htmlFor="edit-last"><input id="edit-last" className="c-in" name="lastName" defaultValue={employee.lastName} autoComplete="off" autoCapitalize="words" autoCorrect="off" enterKeyHint="next" required maxLength={160} data-missing={t.enterLastName} /></CorpField>
       </div>
       <CorpField label={t.mobilePhone} htmlFor="edit-phone"><PhoneField id="edit-phone" name="phone" defaultValue={baseline.employee.phone} preserveLegacy autoComplete="off" enterKeyHint="next" required missing={t.enterPhone} /></CorpField>
       <CorpField label={t.emailOptional} htmlFor="edit-email"><input id="edit-email" className="c-in" name="email" type="email" inputMode="email" defaultValue={employee.email ?? ""} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="done" maxLength={254} placeholder={t.emailPlaceholder} /></CorpField>
+      {personal ? <>
+        <input type="hidden" name="role" value={baseline.employee.role} />
+        <input type="hidden" name="primaryLocationId" value={baseline.employee.primaryLocationId} />
+      </> : <>
       <div className="c-field__row">
-        <CorpField label={t.role} htmlFor="edit-role"><select id="edit-role" className="c-in" name="role" value={role} required onChange={event=>setRole(event.target.value as UserRole)}>
+        <CorpField label={t.role} htmlFor="edit-role">{self ? <><input id="edit-role" className="c-in" value={roleNames[role]} readOnly /><input type="hidden" name="role" value={role} /></> : <select id="edit-role" className="c-in" name="role" value={role} required onChange={event=>setRole(event.target.value as UserRole)}>
           {roleOptions.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}
-        </select></CorpField>
+        </select>}</CorpField>
         <CorpField label={t.location} htmlFor="edit-location"><select id="edit-location" className="c-in" name="primaryLocationId" defaultValue={employee.primaryLocationId} required data-missing={t.chooseLocation}>
           {locationOptions.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}
         </select></CorpField>
@@ -114,6 +120,7 @@ function EmployeeCoreProfileEditor({employee,locations,actorRole,ownerScope=null
       {needsScope&&(baseline.ownerScope?<ManagerOperationalScopeFields current={baseline.ownerScope} locations={locations.filter(l=>l.active).map(l=>({id:l.id,name:l.name}))} value={scope} onChange={setScope} error={null}/>:<p role="alert" className="c-error">{t.scopeUnavailablePromote}</p>)}
       {baseline.employmentDates?<EmploymentDateFields idPrefix="edit" value={baseline.employmentDates} bonusApplies={bonusApplies} focusHire={returnTo?.focusHire}/>:null}
       {more}
+      </>}
     </EmployeeAccessForm>
     {/* Leaving with details that are not saved asks first (Nov 21, 2026): the same signal that shows Save. */}
     <DiscardGuard dirty={changed&&!saved}/>
@@ -132,12 +139,13 @@ export function SheetField({label,value,href,placeholder}:{label:string;value?:s
 
 /** Deactivate or reactivate (board O-PersonAccess): the same core command with only the account status changed.
  * Reactivating a Manager asks the Owner to choose their management access first, as the edit form did. */
-export function EmployeeStatusForm({employee,locations,actorId,actorRole,ownerScope=null,action}:{employee:EmployeeManagementProfile;locations:Location[];actorId:string;actorRole:UserRole;ownerScope?:OwnerScopeContext|null;action:(data:FormData)=>Promise<unknown>}){
+export function EmployeeStatusForm({employee,locations,actorId,actorRole,ownerScope=null,action}:{employee:EmployeeManagementProfile;locations:Location[];actorId:string;actorRole:UserRole;personal?:boolean;ownerScope?:OwnerScopeContext|null;action:(data:FormData)=>Promise<unknown>}){
  // Confirmations B (#1): the server's confirmed answer replaces the buttons with the kit's done state: what is now true
  // and one step back to Team. The page refreshes itself after the save (the rows above show the new account state) and
  // that refresh remounts the editor below, so the result is kept here, above it, for the rest of the visit.
  const [result,setResult]=useState<{done:EmployeeSavedState;receipt:EmployeeSavedReceipt}|null>(null);
  const t=employeeTeamCopy(usePortalLang());
+ if(actorId===employee.id)return null;
  if(result)return <>
   <EmployeeSavedBlock done={result.done} names={{first:employee.firstName,last:employee.lastName}} receipt={result.receipt}/>
   {!result.receipt.active && <CorpCard label={t.offboardingReview}>

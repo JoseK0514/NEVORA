@@ -6,6 +6,7 @@ import type { PortalLang } from '@/lib/i18n/portal-lang';
 
 const en = {
   // employees/actions.ts
+  selfAccess: 'Another Owner must change your role or account status.',
   submitCommand: 'Submit one complete employee command.',
   schedulingSaved: 'Scheduling profile updated.',
   noAccessHere: 'You don’t have access to make this change here. Reload to see your current access, or ask the Owner.',
@@ -28,6 +29,7 @@ const en = {
 export type EmployeesActionsCopy = typeof en;
 
 const es: EmployeesActionsCopy = {
+  selfAccess: 'Otro dueño debe cambiar tu rol o el estado de tu cuenta.',
   submitCommand: 'Envía los datos completos del empleado de una vez.',
   schedulingSaved: 'Perfil de horario actualizado.',
   noAccessHere: 'No tienes acceso para hacer este cambio aquí. Recarga para ver tu acceso actual o pregúntale al dueño.',

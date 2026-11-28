@@ -129,3 +129,13 @@ it("can deactivate with the retired primary site and requires an active replacem
   expect(reactivation).not.toContain('value="old"');
   expect(reactivation).not.toContain('value="other-old"');
 });
+
+it('keeps personal editing to name and contact information; Team cannot edit its own role or status',()=>{
+ const props={employee:{...employee,role:'OWNER' as const,active:true},locations,actorId:employee.id,actorRole:'OWNER' as const,action:rs.fn()};
+ const own=renderToStaticMarkup(<EmployeeCoreProfileForm {...props} personal cancelHref="/app/profile" />);
+ expect(own).toContain('Edit profile');expect(own).toContain('name="phone"');expect(own).toContain('name="email"');
+ expect(own).not.toContain('id="edit-role"');expect(own).not.toContain('id="edit-location"');
+ const team=renderToStaticMarkup(<EmployeeCoreProfileForm {...props} />);
+ expect(team).toMatch(/id="edit-role"[^>]*readOnly/i);
+ expect(renderToStaticMarkup(<EmployeeStatusForm {...props} />)).toBe('');
+});

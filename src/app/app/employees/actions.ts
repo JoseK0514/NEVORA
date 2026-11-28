@@ -28,10 +28,32 @@ export async function saveEmployeeCoreProfileAction(data:FormData):Promise<Emplo
  if(command===null)return {state:'invalid',fieldErrors:[{field:'command',message:EMPLOYEES_ACTIONS_COPY[await readPageLang()].submitCommand}]};
  try{
   const proof=await requireSessionMutationProof();
-  const result=await saveEmployeeCoreAccessProfile(proof,command as EmployeeCoreAccessCommand);
+  const core=command as EmployeeCoreAccessCommand;
+  if(core.employeeId===proof.employee.id && (core.profile?.role!==proof.employee.role || core.profile?.active!==true))
+   return {state:'invalid',fieldErrors:[{field:'role',message:EMPLOYEES_ACTIONS_COPY[await readPageLang()].selfAccess}]};
+  const result=await saveEmployeeCoreAccessProfile(proof,core);
   if(result.state==='saved')refreshEmployee(result.receipt);return result;
  }catch{return {state:'unavailable'};}
 }
+/** Personal edits are bound to the active Owner and only write personal details. */
+export async function saveOwnProfileAction(data:FormData):Promise<EmployeeCoreAccessResult> {
+ try {
+  const proof=await requireSessionMutationProof();
+  const core=readEmployeeCommand(data) as EmployeeCoreAccessCommand|null;
+  if(proof.employee.role!=='OWNER'||core?.employeeId!==proof.employee.id||!core.profile)return {state:'unavailable'};
+  const {firstName,lastName,email,phone}=core.profile;
+  const result=await saveEmployeeCoreAccessProfile(proof,{
+   operationId:core.operationId,expectedEmployeeUpdatedAt:core.expectedEmployeeUpdatedAt,employeeId:proof.employee.id,
+   profile:{firstName,lastName,email,phone,role:proof.employee.role,active:true,primaryLocationId:proof.employee.primaryLocationId},
+  });
+  if(result.state==='saved'){
+   refreshEmployee(result.receipt);
+   try{revalidatePath('/app/profile');}catch{/* The receipt confirms the committed save. */}
+  }
+  return result;
+ } catch {return {state:'unavailable'};}
+}
+
 /** Creates an employee with explicit access configuration using the authenticated actor's proof. */
 export async function createEmployeeFormAction(data:FormData):Promise<EmployeeCoreAccessResult> {
  const command=readEmployeeCommand(data);

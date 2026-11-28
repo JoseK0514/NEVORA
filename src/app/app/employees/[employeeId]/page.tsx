@@ -217,7 +217,7 @@ export default async function EmployeeProfilePage({
       {/* Phase 2 (Nov 23, 2026): the band says "Access and sign-in", so the card carries no second "Access" heading. */}
       <CorpCard id="person-access" ariaLabel={t.access}>
         <CorpRows label={t.access}>
-          <li>{canManageCore ? <CorpRow href={`${base}?edit=1`} title={t.role} value={roleLabel} valueTone="soft" chevron /> : <CorpRow title={t.role} value={roleLabel} valueTone="soft" />}</li>
+          <li>{canManageCore && actor.id !== employee.id ? <CorpRow href={`${base}?edit=1`} title={t.role} value={roleLabel} valueTone="soft" chevron /> : <CorpRow title={t.role} value={roleLabel} valueTone="soft" />}</li>
           {/* Phase 6: without a PIN the row says so and what it means, and opens the form that sets one. */}
           {pinShown ? <li>{pin && !pin.configured
             ? <CorpRow href={`${base}/clocker-pin`} title={clockerOwnerCopy[lang].personPinNone} detail={clockerOwnerCopy[lang].personPinNoneSub} value={clockerOwnerCopy[lang].setPin} valueTone="teal" chevron />

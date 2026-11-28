@@ -2,6 +2,7 @@
 import {usePathname} from 'next/navigation';
 import {useEffect,useId,useRef,useState} from 'react';
 import {NotificationPreview} from './notification-preview';
+import styles from './notification-preview.module.css';
 import {BellIcon} from '@phosphor-icons/react/dist/ssr/Bell';
 import {usePortalLang} from '@/lib/i18n/portal-lang';
 import {SHELL_WORDS} from './shell-copy';
@@ -11,6 +12,7 @@ import {parseEmployeeView,type EmployeeViewSnapshot} from '../lib/employee-view'
 /** The private notifications snapshot (existing lifetime/fencing and inbox DTO), shared by the bell and the count. */
 export function useNotificationsSnapshot(authority:string){
  const [state,setState]=useState<PrivatePanelState<EmployeeViewSnapshot>>({snapshot:null,paused:false,refreshing:true});
+ const [sessionEnded,setSessionEnded]=useState(false);
  const control=useRef<ReturnType<typeof createPrivateSnapshotController<EmployeeViewSnapshot>>|null>(null);
  useEffect(()=>{
   const controller=createPrivateSnapshotController<EmployeeViewSnapshot>(setState,async signal=>{
@@ -20,7 +22,7 @@ export function useNotificationsSnapshot(authority:string){
   },value=>parseEmployeeView(value,'notifications'),reason=>({state:'unavailable',reason}),()=> 'read_failed');
   control.current=controller;let mounted=true,active=false,ended=false;
   const pause=()=>{active=false;controller.pause();};
-  const endSession=()=>{ended=true;pause();};
+  const endSession=()=>{ended=true;setSessionEnded(true);pause();};
   const sync=(event?:Event)=>{
    if(ended)return;
    if(document.visibilityState==='hidden'||!navigator.onLine){pause();return;}
@@ -37,7 +39,11 @@ export function useNotificationsSnapshot(authority:string){
  const ready=!state.paused&&state.snapshot?.state==='ready'&&state.snapshot.kind==='notifications'?state.snapshot:null;
  const count=ready?.items.filter(item=>item.reviewState==='unread').length;
  const partial=ready?.coverage==='partial';
- return {ready,count,partial,refreshing:state.refreshing};
+ const issue = sessionEnded ? 'ended' : state.snapshot?.state==='unavailable' && state.snapshot.reason==='access_denied' ? 'denied'
+  : state.paused && typeof navigator!=='undefined' && !navigator.onLine ? 'offline' : state.paused ? 'paused'
+  : state.snapshot?.state==='unavailable' ? 'failed' : undefined;
+ const retry = () => {if(issue==='failed' && !state.refreshing && navigator.onLine && document.visibilityState!=='hidden') control.current?.refresh();};
+ return {ready,count,partial,refreshing:state.refreshing,issue,retry} as const;
 }
 
 /** The bell uses the existing private snapshot lifetime/fencing and inbox DTO. */
@@ -45,15 +51,16 @@ export function NotificationBell({authority}:{authority:string}) {
  const pathname=usePathname();
  const trigger=useRef<HTMLButtonElement>(null),id=useId();
  const [open,setOpen]=useState(false);
- const {ready,count,partial,refreshing}=useNotificationsSnapshot(authority);
+ const {ready,count,partial,refreshing,issue,retry}=useNotificationsSnapshot(authority);
  const state={refreshing},W=SHELL_WORDS[usePortalLang()];
  const label=ready?W.bellUnread(count??0,!!partial):state.refreshing?W.bellChecking:W.bellUnknown;
  return <><button ref={trigger} type="button" popoverTarget={id} aria-haspopup="dialog" aria-expanded={open} aria-controls={id} className="portal-notification-bell" aria-current={pathname==='/app/notifications'?'page':undefined} aria-label={label} title={label} data-state={ready?'ready':state.refreshing?'loading':'unavailable'}>
   {/* Phase 9 (Nov 18, 2026): one bell, Phosphor Bell bold at the 20px control size, at every width (desktop drew
     * BellSimple and phones Bell). */}
+  <span className={styles.bellRing} aria-hidden="true" />
   <BellIcon size={20} weight="bold" aria-hidden="true" focusable="false"/>
   {typeof count==='number'&&count>0?<span className="portal-notification-count" aria-hidden="true">{count}{partial?'+':''}</span>:!ready&&!state.refreshing?<span className="portal-notification-unavailable" aria-hidden="true">—</span>:null}
- </button><NotificationPreview id={id} trigger={trigger} ready={ready} refreshing={refreshing} onOpenChange={setOpen} pathname={pathname} /></>;
+ </button><NotificationPreview id={id} trigger={trigger} ready={ready} refreshing={refreshing} issue={issue} onRetry={retry} onOpenChange={setOpen} pathname={pathname} /></>;
 }
 
 /** v5 One look (More page): the unread count beside Notifications, from the same private snapshot; nothing when zero. */

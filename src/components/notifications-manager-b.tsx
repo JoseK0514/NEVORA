@@ -31,6 +31,7 @@ export function ManagerNotifications({authority, notice}: {authority: string; /*
   const [expanded, setExpanded] = useState<string[]>([]);
   const [readFailed, setReadFailed] = useState(false);
   const gate = useRef(false);
+  const [savingId, setSavingId] = useState<string | null>(null);
   const ready = !state.paused && state.snapshot?.state === 'ready' && state.snapshot.kind === 'notifications' ? state.snapshot : null;
   const denied = state.snapshot?.state === 'unavailable' && state.snapshot.reason === 'access_denied';
   const unavailable = state.snapshot?.state === 'unavailable';
@@ -38,13 +39,13 @@ export function ManagerNotifications({authority, notice}: {authority: string; /*
   const zone = ready?.timeZone;
   // Opening an unread notice marks that one read (never the others in a fold), as before.
   const markRead = async (id: string) => {
-    if (gate.current) return; gate.current = true; setReadFailed(false);
+    if (gate.current) return; gate.current = true; setSavingId(id); setReadFailed(false);
     try {
       const response = await fetch('/api/notifications/read', {method: 'POST', credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(8000),
         headers: {'Content-Type': 'application/json', 'X-Nevora-Notification-Read': '1', 'X-Nevora-Employee-View': authority}, body: JSON.stringify({notificationId: id})});
       if (!response.ok) throw Error('Read not confirmed');
       refresh(); window.dispatchEvent(new Event('nevora:notifications-changed'));
-    } catch { setReadFailed(true); } finally { gate.current = false; }
+    } catch { setReadFailed(true); } finally { gate.current = false; setSavingId(null); }
   };
   const unread = ready ? ready.items.filter(item => item.reviewState === 'unread').length : 0;
   const sorted = ready ? [...ready.items].filter(item => filter === 'all' || item.reviewState === 'unread').sort((a, b) => Date.parse(b.at) - Date.parse(a.at)) : [];
@@ -57,7 +58,7 @@ export function ManagerNotifications({authority, notice}: {authority: string; /*
   const row = (item: EmployeeNotificationItem, held = false) => {
     const review = item.reviewState ?? 'unavailable', text = rowText(item, lang), facts = held ? rowFacts(item, lang) : [];
     return <li className={held ? 'b-li mb-held' : 'b-li'} key={item.id}>
-      <Link className="b-row b-row--link" href={item.href} prefetch={false} onClick={() => { if (review === 'unread') void markRead(item.id); }}
+      <Link className="b-row b-row--link" href={item.href} prefetch={false} aria-busy={savingId === item.id || undefined} onClick={() => { if (review === 'unread') void markRead(item.id); }}
 >
         {held ? <span className="b-lead-space" aria-hidden="true" /> : lead(item)}
         <span className="b-row__tx">
@@ -72,7 +73,7 @@ export function ManagerNotifications({authority, notice}: {authority: string; /*
     </li>;
   };
   const status: ManagerListStatus | null = ready ? null
-    : state.paused ? {kind: offline ? 'offline' : 'paused', title: t.pausedTitle, line: t.pausedLine}
+    : state.paused ? {kind: offline ? 'offline' : 'paused', title: offline ? t.offline : t.pausedTitle, line: offline ? t.offlineLine : t.pausedLine}
     : denied ? {kind: 'locked', title: t.sessionTitle, line: t.sessionLine, action: {label: t.signIn, href: '/login'}}
     : unavailable ? {kind: 'failed', title: t.failedTitle, line: offline ? t.offlineLine : undefined, action: {label: t.tryAgain, onClick: refresh, busy: state.refreshing}}
     : {kind: 'loading', title: t.loading};
@@ -102,6 +103,7 @@ export function ManagerNotifications({authority, notice}: {authority: string; /*
       : <BCard label={t.title}><BState kind="empty" icon={<BellIcon weight="bold" />} title={filter === 'unread' ? t.caughtUp : t.nothingNew}
         line={filter === 'unread' ? t.nothingUnread : t.requestsThere}
         action={filter === 'unread' ? undefined : {label: t.openThingsToDo, href: '/app/inbox'}} /></BCard>}
+      {savingId && <p className="b-note mb-note" role="status">{t.markingRead}</p>}
       {readFailed ? <p className="b-note mb-note" role="status">{t.readFailed}</p> : null}
       <p className="b-sr" role="status" aria-live="polite">{t.count(sorted.length, filter === 'unread')}</p>
     </>}

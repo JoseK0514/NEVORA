@@ -32,3 +32,13 @@ it('keeps the inbox wording for historical management summaries, without present
   expect(html).toContain('16 items were waiting');
   expect(html).not.toContain('16 waiting');
 });
+
+it.each(['en','es'] as const)('offers retry only for a failed read and describes offline and lost access in %s',lang=>{
+ const render=(issue:'failed'|'ended'|'denied'|'offline',refreshing=false)=>renderToStaticMarkup(<PortalLangProvider lang={lang}><NotificationPreviewItems ready={null} refreshing={refreshing} issue={issue} onRetry={()=>{}} close={()=>{}}/></PortalLangProvider>);
+ expect(render('failed')).toContain(lang==='es'?'Intentar de nuevo':'Try again');
+ expect(render('failed',true)).toContain('aria-busy="true"');
+ expect(render('offline')).toContain(lang==='es'?'Sin conexión':'You’re offline');
+ expect(render('denied')).toContain(lang==='es'?'Ya no tienes acceso':'no longer have access');
+ expect(render('ended')).toContain('href="/login"');
+ for(const issue of ['offline','denied','ended'] as const)expect(render(issue)).not.toContain(lang==='es'?'Intentar de nuevo':'Try again');
+});

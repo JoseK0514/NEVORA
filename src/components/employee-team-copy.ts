@@ -27,7 +27,7 @@ const en = {
   teamTools: 'Team tools',
   updatingEmployees: 'Updating employees…',
   // Edit employee (employee-core-profile-form.tsx)
-  editEmployee: 'Edit employee', done: 'Done', cancel: 'Cancel', save: 'Save',
+  editProfile: 'Edit profile', profileSaved: 'Your profile is updated.', savingProfile: 'Saving…', editEmployee: 'Edit employee', done: 'Done', cancel: 'Cancel', save: 'Save',
   savedTitle: (name: string) => `${name || 'Employee'}’s details saved`,
   savedLineBonus: 'Christmas bonus hours show the saved details.', savedLine: 'Their profile shows what was saved.', openProfile: 'Open profile',
   firstName: 'First name', lastName: 'Last name', enterFirstName: 'Enter a first name', enterLastName: 'Enter a last name',
@@ -87,7 +87,7 @@ const es: typeof en = {
   inactiveCount: (n: number) => `Inactivos (${n})`, inactivePeopleLabel: (people: string) => `${people} inactivos`,
   teamTools: 'Herramientas del equipo',
   updatingEmployees: 'Actualizando empleados…',
-  editEmployee: 'Editar empleado', done: 'Listo', cancel: 'Cancelar', save: 'Guardar',
+  editProfile: 'Editar perfil', profileSaved: 'Tu perfil está actualizado.', savingProfile: 'Guardando…', editEmployee: 'Editar empleado', done: 'Listo', cancel: 'Cancelar', save: 'Guardar',
   savedTitle: (name: string) => `Se guardaron los datos de ${name || 'empleado'}`,
   savedLineBonus: 'Las horas del bono de Navidad muestran los datos guardados.', savedLine: 'Su perfil muestra los datos guardados.', openProfile: 'Abrir perfil',
   firstName: 'Nombre', lastName: 'Apellido', enterFirstName: 'Escribe un nombre', enterLastName: 'Escribe un apellido',
