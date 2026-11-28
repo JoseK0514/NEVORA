@@ -4,7 +4,8 @@ import { leaveWithDiscardGuard } from "./kit/use-discard-guard";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { finderJourney } from "@/lib/finder-journey";
 import { PRIVATE_SESSION_ENDED } from "@/lib/private-snapshot-client";
-import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { MagnifyingGlassIcon, XCircleIcon } from "@phosphor-icons/react/ssr";
 import type { UserRole } from "@/lib/domain";
 import { B_WIDE } from "@/lib/b-viewport";
@@ -19,6 +20,7 @@ import { finderGlyph } from "@/components/finder-glyph";
 /** `offline` is client-only: the phone knew it had no connection, so no request was sent. */
 type Remote = { state: "idle" | "loading" | "ready" | "unavailable" | "offline"; data: FinderData | null; at: number };
 const FRESH_MS = 60_000;
+const noSubscription = () => () => {};
 /** The phone chrome query (portal-gusto.css). A phone turned sideways has the tablet layout since review B8 (NV-274). */
 const PHONE_QUERY = "(max-width: 760px)";
 
@@ -102,6 +104,9 @@ const finderInitials = (name: string) => name.split(/\s+/).filter(Boolean).slice
 
 export function CommandFinder({ role, payroll, context }: { role: UserRole; payroll?: PayrollCapabilities; context?: NavContext }) {
   const router = useRouter();
+  // The header is intentionally hidden on some phone detail pages. The modal stays inside the styled shell,
+  // outside that header, so keyboard and More-entry searches can never create an invisible modal.
+  const dialogHost = useSyncExternalStore(noSubscription, () => document.querySelector(".app-shell"), () => null);
   const pathname = usePathname(), search = useSearchParams()?.toString();
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -234,7 +239,7 @@ export function CommandFinder({ role, payroll, context }: { role: UserRole; payr
     <button ref={trigger} type="button" className="command-finder-trigger" aria-label={F.trigger} onClick={event => open(event.currentTarget)} aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K">
       <MagnifyingGlassIcon size={18} weight="bold" aria-hidden="true" /><span>{F.trigger}</span><kbd ref={hint} aria-hidden="true" suppressHydrationWarning />
     </button>
-    <dialog ref={dialog} className="command-finder" aria-label={own ? F.dialogOwn : F.dialog} onClose={closed}
+    {dialogHost ? createPortal(<dialog ref={dialog} className="command-finder" aria-label={own ? F.dialogOwn : F.dialog} onClose={closed}
       onClick={event => { if (event.target === event.currentTarget) close(); }}>
       <div className="command-finder-panel">
         <div className="command-finder-search">
@@ -269,6 +274,6 @@ export function CommandFinder({ role, payroll, context }: { role: UserRole; payr
         {/* With nothing to move through or open, only the way out is offered. */}
         <p className="command-finder-hint" aria-hidden="true">{results.length ? <><kbd>↑</kbd><kbd>↓</kbd> {F.move} · <kbd>Enter</kbd> {F.open} · </> : null}<kbd>Esc</kbd> {F.toClose}</p>
       </div>
-    </dialog>
+    </dialog>, dialogHost) : null}
   </>;
 }
