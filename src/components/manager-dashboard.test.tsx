@@ -61,3 +61,25 @@ it("shows Hours this week on the kit with each person's hours against their targ
   expect(html).toContain('href="/app/schedule/settings"');
   expect(html).not.toContain('class="nv-avatar');
 });
+
+it('shows confirmation status for published staff in the selected location and returns there from an employee', () => {
+  const roster = '/app/schedule?week=2026-09-28&location=west';
+  const confirmations = [
+    {employeeId: 'a', name: 'Avery', confirmed: true, shifts: [{locationId: 'east', shiftId: 'first'}]},
+    {employeeId: 'b', name: 'Blair', confirmed: false, shifts: [{locationId: 'west', shiftId: 'second'}]},
+    {employeeId: 'c', name: 'Casey', confirmed: true, shifts: [{locationId: 'west', shiftId: null}]},
+  ];
+  const render = (rosterReturn?: string) => renderToStaticMarkup(createElement(ManagerDashboard, {
+    ...dashboardProps, view: 'activity', confirmations, rosterReturn,
+    locations: [{locationId: 'west', locationName: 'West office', state: 'PUBLISHED', totalBlocks: 0, coveredBlocks: 0, uncoveredBlocks: 0}],
+  }));
+  expect(render()).toContain('2 of 3 confirmed');
+  const west = render(roster);
+  expect(west).toContain('1 of 2 confirmed');
+  expect(west).not.toContain('Avery');
+  expect(west).toContain('Casey');
+  const detailLinks = [...west.matchAll(/href="([^"]*shiftId=[^"]*)"/g)];
+  expect(detailLinks).toHaveLength(1);
+  expect(new URL(detailLinks[0][1].replaceAll('&amp;', '&'), 'https://nevora.invalid').searchParams.get('rosterReturn')).toBe(roster);
+  expect(render('/app/schedule?week=2026-09-28&location=removed')).toContain('No published shifts to confirm this week.');
+});

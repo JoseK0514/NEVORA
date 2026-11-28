@@ -94,7 +94,7 @@ export function LaborCostCard({ preferenceScope, weekStart, locations, lang = "e
     return <li key={row.id}><CorpRow title={row.name} detail={detail}
       value={p.totalMinor !== null && rows.length > 1 ? money(p.totalMinor) : undefined} valueTone="soft"
       trail={p.totalMinor !== null ? undefined : none ? <BChip tone="amber">{t.noRates}</BChip>
-        : <span className="lc-inc"><BChip tone="amber">{t.incomplete}</BChip><span className="lc-inc__at">{t.coveredPay(money(p.subtotalMinor))}</span></span>} /></li>;
+        : <span className="lc-inc"><BChip tone="amber">{t.incomplete}</BChip><span className="lc-inc__at">{t.pricedSubtotal(money(p.subtotalMinor))}</span></span>} /></li>;
   }
   const allReady = !loading && ready.length === rows.length;
   const total = allReady ? ready.reduce<bigint | null>((sum, row) => sum === null || row.cost.draft.totalMinor === null ? null : sum + BigInt(row.cost.draft.totalMinor), BigInt(0)) : undefined;

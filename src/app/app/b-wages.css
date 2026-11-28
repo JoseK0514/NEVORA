@@ -67,7 +67,10 @@
 }
 
 @media screen and (max-width: 767px) {
-  .c-sched .c-schedule-pay { margin-inline: var(--b-gutter); }
+  .c-sched > .c-schedule-pay { display: contents; }
+  #schedule-labor-cost { margin: 0 var(--b-gutter) var(--b-space-12); }
+  #schedule-labor-cost .c-row__detail > span { white-space: normal; overflow-wrap: anywhere; }
+
 }
 @media print {
   .c-sched .c-schedule-pay { display: none !important; }

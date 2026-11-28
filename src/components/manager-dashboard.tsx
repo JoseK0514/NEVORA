@@ -1,4 +1,4 @@
-import { withRosterReturn } from "@/lib/scheduling/roster-return";
+import { rosterHref, withRosterReturn } from "@/lib/scheduling/roster-return";
 import { DASHBOARD_COPY } from "./manager-dashboard-copy";
 import { esDate, esTime } from "./employee-b/es-format";
 import { ManagerAttendanceReview } from "./manager-attendance-review";
@@ -26,7 +26,7 @@ import type { NextPay } from './payroll/my-pay';
 import { Avatar, Card, CardBody, FilterPills, KitLink, PageBand, Row, Rows, StatGrid, Status } from './kit/kit';
 import { presentItem } from '@/lib/action-center/present';
 import { ArrowsLeftRightIcon, CalendarBlankIcon, CalendarMinusIcon, PaperPlaneTiltIcon, UserMinusIcon } from '@phosphor-icons/react/ssr';
-import { CorpBody, CorpCard, CorpLink, CorpNav, CorpPage, CorpRows, CorpTitle } from './corp/corp';
+import { CorpBody, CorpCard, CorpLink, CorpNav, CorpPage, CorpRow, CorpRows, CorpTitle } from './corp/corp';
 import { BSegs, BSegsText } from './owner-b/b-kit';
 import './schedule-activity.css';
 import type { Today } from '@/lib/today/project';
@@ -75,6 +75,7 @@ export type DashboardRevisionItem = {
 
 type Props = {
   rosterReturn?: string;
+  confirmations?: { employeeId: string; name: string; confirmed: boolean; shifts: { locationId: string; shiftId: string | null }[] }[];
   /** SCRUM-218: the language of the Owner's first-week setup card (the rest of Home is English today). */
   setupLang?: 'en' | 'es';
   /** Signed-in Spanish (second release): the person's language, for the dates this component writes (app/page.tsx). */
@@ -175,6 +176,13 @@ const ACTIVITY_ICON: Partial<Record<ManagerActionItem["type"], typeof CalendarBl
 const ACTIVITY_SHOWN = 8;
 function ActivityCorp(props: Props) {
   const lang = props.lang ?? props.setupLang ?? "en", t = DASHBOARD_COPY[lang];
+  const origin = props.rosterReturn ? new URL(props.rosterReturn, "https://nevora.invalid") : undefined;
+  const requestedLocation = origin?.searchParams.get("location");
+  const locationId = requestedLocation === "all" ? undefined : requestedLocation ?? undefined;
+  const selectedLocation = props.locations.find(location => location.locationId === locationId);
+  const schedule = rosterHref(props.weekStart, locationId, origin?.searchParams.get("week") === props.weekStart ? origin.searchParams.get("day") ?? undefined : undefined);
+  const people = (props.confirmations ?? []).map(person => ({...person, shifts: person.shifts.filter(shift => !locationId || shift.locationId === locationId)}))
+    .filter(person => person.shifts.length).sort((a, b) => Number(a.confirmed) - Number(b.confirmed) || a.name.localeCompare(b.name, lang));
   const revisionLabels: Readonly<Record<string, string>> = t.revision;
   const dated = props.managerActions.filter(item => Boolean(item.dateTime));
   // A coverage window's time is workspace-local with no zone ("2026-11-03T00:00"): its day is its own date, never
@@ -207,7 +215,7 @@ function ActivityCorp(props: Props) {
   };
   return <CorpPage className="c-act" labelledBy="activity-title">
     <CorpNav back={{ href: props.rosterReturn ?? `/app/schedule?week=${encodeURIComponent(props.weekStart)}`, label: t.schedule }} title={t.activity} titleId="activity-title" phoneOnly />
-    <CorpTitle title={t.activity} wide />
+    <CorpTitle title={t.activity} wide actions={<CorpLink href={props.rosterReturn ?? schedule}>{t.schedule}</CorpLink>} />
     <div className="c-act__sub">
       <span>{`${esDate(props.weekLabel, lang)} · ${t.allLocations}`}</span>
       <span className="c-act__weeks">
@@ -215,6 +223,15 @@ function ActivityCorp(props: Props) {
         <Link className="c-act__arrow" href={withRosterReturn(dashboardHref(props.nextWeek, "activity"), props.rosterReturn)} aria-label={t.nextWeek}><CaretRightIcon className="c-ic c-ic--s" weight="bold" aria-hidden="true" /></Link>
       </span>
     </div>
+    {props.confirmations ? <CorpCard id="schedule-confirmations" label={t.confirmations}
+      aside={people.length ? t.confirmedCount(people.filter(person => person.confirmed).length, people.length) : undefined}>
+      {selectedLocation && <CorpBody><p>{selectedLocation.locationName}</p></CorpBody>}
+      {people.length ? <CorpRows label={t.confirmations}>{people.map(person => {
+        const shift = person.shifts.find(row => row.shiftId);
+        return <li key={person.employeeId}><CorpRow title={person.name} detail={person.confirmed ? t.confirmed : t.pendingConfirmation}
+          href={shift?.shiftId ? withRosterReturn(`/app/schedule/edit?shiftId=${encodeURIComponent(shift.shiftId)}`, schedule) : undefined} /></li>;
+      })}</CorpRows> : <CorpBody><p>{t.noConfirmations}</p></CorpBody>}
+    </CorpCard> : null}
     {days.length ? days.map((key, index) => <CorpCard key={key} id={`activity-${key}`} label={dayLabel(key)}
       footer={index === days.length - 1 && dated.length > ACTIVITY_SHOWN ? <CorpLink href="/app/inbox" large>{t.showMore(dated.length - ACTIVITY_SHOWN)}</CorpLink> : undefined}>
       <CorpRows label={dayLabel(key)}>{events.filter(event => dayKey(event.at) === key).sort((a, b) => b.at.localeCompare(a.at)).map(row)}</CorpRows>

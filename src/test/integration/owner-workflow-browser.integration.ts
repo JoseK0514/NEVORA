@@ -43,7 +43,8 @@ it('remembers the Owner pay reminder dismissal and uses the refreshed revision f
         expect(await dismiss.count()).toBe(0);
         await estimate.getByText('View calculation', {exact: true}).click();
         await estimate.getByText('0 h at recorded hourly rates', {exact: true}).first().waitFor();
-        expect(await estimate.locator('.lc-calculation').first().innerText()).toContain('Base pay for priced hours:');
+        await estimate.locator('details[open] .lc-calculation')
+          .getByText('Base pay for priced hours: $0.00', {exact: true}).first().waitFor({ state: 'visible' });
         await estimate.getByRole('button', {name: 'Refresh'}).click();
         await estimate.getByRole('button', {name: 'Refresh'}).waitFor();
         expect(await dismiss.count()).toBe(0);
@@ -121,13 +122,22 @@ it('time-off Keep never decides; one explicit decision saves once from detail, l
           expect(records).toHaveLength(5);
         }
         if(engine==='chromium'){
+          await page.setViewportSize({width:1280,height:840});
           await query("UPDATE user_language_preferences SET language='en' WHERE employee_id='QAOWNER'");
           const repaired=await timeOffRepairRecoveryScenario({page,origin:OWNED_COLLAB_ORIGIN,query,employeeId:fixture.actors[0],
             date:fixture.sourceDate,shiftId:fixture.sourceId,replacementId:fixture.actors[2],evidence,label:engine});
-          const {publishScheduleChanges}=await import('../../lib/data/publication-revisions');
-          const {fixtureProof}=await import('./shift-change-api');
-          const publication=await publishScheduleChanges({weekStart:fixture.week,managerId:'QAOWNER',proof:await fixtureProof(app.database.executor,'QAOWNER')},app.database.executor);
-          expect(publication.published).toBe(true);
+          await page.goto(OWNED_COLLAB_ORIGIN+'/app/schedule/publish?week='+fixture.week);
+          const submit=page.locator('form.c-publish__go button[type=submit]:visible').first();
+          await submit.click();
+          await page.waitForURL((url:URL)=>url.pathname==='/app/schedule'||url.searchParams.get('review')==='changes');
+          if(new URL(page.url()).pathname.endsWith('/publish')){
+            await submit.click();
+            await page.waitForURL((url:URL)=>url.pathname==='/app/schedule');
+          }
+          expect(await query(`SELECT sh.employee_id FROM schedule_publication_revision_shifts sh
+            JOIN schedule_publication_revisions rev ON rev.id=sh.revision_id
+            WHERE sh.source_shift_id=$1 ORDER BY rev.revision_number DESC LIMIT 1`,[fixture.sourceId]))
+            .toEqual([{employee_id:fixture.actors[2]}]);
           await page.goto(OWNED_COLLAB_ORIGIN+repaired.repair);
           await page.locator('.ls-repair:visible').first().getByText('This shift no longer needs a replacement').waitFor();
           await page.screenshot({path:evidence+'/chromium-repair-cleared-after-publication.png'});
@@ -285,6 +295,9 @@ it('keeps all seven dates and the selected location when inspecting shifts on de
     defer(() => app.close());
     await seedOwnedApp(app.database.executor);
     const fixture = await seedOwnedScenario(app.database.executor, 'ROSTERVIEW', 0);
+    await app.database.executor.query({text: `INSERT INTO schedule_acknowledgements(week_start,employee_id,publication_revision_id)
+      SELECT week_start,$2,id FROM schedule_publication_revisions WHERE week_start=$1 ORDER BY revision_number DESC LIMIT 1`, values: [fixture.week, fixture.actors[0]]});
+    await app.database.executor.query({text: "UPDATE shifts SET end_time='17:00' WHERE id=$1", values: [fixture.targetId]});
     const proxy = await startOwnedTlsProxy({[OWNED_COLLAB_ORIGIN]: app.url});
     defer(() => proxy.close());
     for (const [engine, width] of [['chromium', 1440], ['webkit', 390]] as const) {
@@ -321,6 +334,27 @@ it('keeps all seven dates and the selected location when inspecting shifts on de
           await page.getByRole('link', {name: 'Full week', exact: true}).first().click();
           await fullWeek.waitFor({state: 'visible'});
           expect(new URL(page.url()).searchParams.get('location')).toBe(location ?? null);
+          const menuButton = await page.locator('button:visible[popovertarget]').evaluateAll((buttons: HTMLElement[]) =>
+            buttons.find(button => document.getElementById(button.getAttribute('popovertarget') ?? '')?.querySelector('a[href*="view=activity"]'))?.getAttribute('popovertarget'));
+          expect(menuButton).toBeTruthy();
+          await page.locator('button:visible[popovertarget="' + menuButton + '"]').click();
+          await page.locator('a:visible[href*="view=activity"]').click();
+          const confirmations = page.locator('#schedule-confirmations');
+          await confirmations.waitFor({state: 'visible'});
+          expect(await confirmations.innerText()).toContain(location ? '0 of 1 confirmed' : '1 of 2 confirmed');
+          expect(await confirmations.getByText('QA ROSTERVIEW Avery').count()).toBe(location ? 0 : 1);
+          await confirmations.getByRole('link', {name: /QA ROSTERVIEW Blair/}).click();
+          await page.waitForURL((url: URL) => url.pathname === '/app/schedule/edit');
+          expect(new URL(page.url()).searchParams.get('rosterReturn')).toBe(roster);
+          await page.getByRole('link', {name: 'Cancel', exact: true}).first().click();
+          await fullWeek.waitFor({state: 'visible'});
+          await page.getByRole('link', {name: /Publish changes/}).first().click();
+          const changes = page.locator('#publish-changes');
+          await changes.getByRole('link', {name: /QA ROSTERVIEW Blair/}).click();
+          await page.waitForURL((url: URL) => url.pathname === '/app/schedule/edit');
+          expect(new URL(page.url()).searchParams.get('rosterReturn')).toBe(roster);
+          await page.getByRole('link', {name: 'Cancel', exact: true}).first().click();
+          await fullWeek.waitFor({state: 'visible'});
           await page.screenshot({path: resolve(evidence, engine + '-full-week-' + (location ?? 'all') + '.png')});
         }
       } finally { await browser.close(); }

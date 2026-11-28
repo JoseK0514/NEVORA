@@ -176,6 +176,7 @@ export default async function DashboardPage({
       previousWeek={previousWeek}
       nextWeek={nextWeek}
       view={view}
+      confirmations={view === "activity" ? dashboardData.confirmationRows : undefined}
       rosterReturn={view === "activity" ? rosterReturnHref(params.rosterReturn) : undefined}
       readyLocationCount={dashboard.readyLocationCount}
       totalLocations={locations.length}

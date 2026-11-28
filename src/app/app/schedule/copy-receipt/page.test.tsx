@@ -99,7 +99,7 @@ it('lists each warning kind once with only the copied shifts it affects, each li
  expect(warnings).not.toContain('availability has not been confirmed');
  expect(warnings.match(/Fictional W\./g)).toHaveLength(2);
  expect(warnings).toContain('Second P.');
- expect(warnings).toContain('href="/app/schedule/edit?shiftId=copied-named"');
+ expect(warnings).toContain(`href="/app/schedule/edit?shiftId=copied-named&amp;rosterReturn=${encodeURIComponent('/app/schedule?week=2026-10-19&location=all')}"`);
  expect(warnings).not.toContain('Skipped Person');
  expect(warnings).not.toContain('Skipped P.');
  expect(warnings).not.toContain('Calm P.');
@@ -164,8 +164,8 @@ it('shows a person once per warning kind; one shift opens it, several open the c
  expect(words).toContain(`Two S. Mon · ${hours('06:00','10:00')}, ${hours('16:00','20:00')}`);
  // Elena's three shifts open the copied week; Solo's one shift opens Edit shift.
  const elena=section.slice(section.indexOf('Elena R.')-400,section.indexOf('Elena R.'));
- expect(elena.slice(elena.lastIndexOf('<a')) ).toContain('href="/app/schedule?week=2026-10-19"');
- expect(section).toContain('href="/app/schedule/edit?shiftId=copied-s1"');
+ expect(elena.slice(elena.lastIndexOf('<a')) ).toContain('href="/app/schedule?week=2026-10-19&amp;location=all"');
+ expect(section).toContain(`href="/app/schedule/edit?shiftId=copied-s1&amp;rosterReturn=${encodeURIComponent('/app/schedule?week=2026-10-19&location=all')}"`);
  expect(section).not.toContain('copied-e1');
 });
 
@@ -207,12 +207,12 @@ it('separates exact matches from real collisions and links to existing work', as
  fixtures.receipt = receipt([match]);
  let html = await render();
  expect(text(html)).toContain('Already scheduled');
- expect(html).toContain('href="/app/schedule/edit?shiftId=original"');
+ expect(html).toContain(`href="/app/schedule/edit?shiftId=original&amp;rosterReturn=${encodeURIComponent('/app/schedule?week=2026-10-19&location=all')}"`);
  expect(html).not.toContain('Nothing copied');
  expect(html).not.toContain('id="copy-skipped"');
  fixtures.receipt = receipt([match, row('overlap', 'SKIPPED', {existingShiftId: 'conflicting'})]);
  html = await render();
  expect(html).toContain('id="copy-existing"');
  expect(text(html)).toContain('Overlaps another shift');
- expect(html).toContain('href="/app/schedule/edit?shiftId=conflicting"');
+ expect(html).toContain(`href="/app/schedule/edit?shiftId=conflicting&amp;rosterReturn=${encodeURIComponent('/app/schedule?week=2026-10-19&location=all')}"`);
 });

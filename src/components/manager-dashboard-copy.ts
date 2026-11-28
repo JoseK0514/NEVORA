@@ -3,6 +3,8 @@ export const DASHBOARD_COPY = {
     // manager-dashboard.tsx:135–141 at 8c6ee1b67
     revision: { PUBLISH: 'Schedule published', OPEN_SHIFT: 'Open shift claimed', EXCHANGE: 'Shift request applied', CALLOUT: 'Can’t-work request applied', other: 'Published schedule updated' },
     // manager-dashboard.tsx:198–223 at 8c6ee1b67
+    confirmations: 'Schedule confirmations', noConfirmations: 'No published shifts to confirm this week.', confirmed: 'Confirmed', pendingConfirmation: 'Awaiting confirmation',
+    confirmedCount: (confirmed: number, total: number) => `${confirmed} of ${total} confirmed`,
     today: 'Today', schedule: 'Schedule', activity: 'Activity', allLocations: 'All locations',
     previousWeek: 'Previous week', nextWeek: 'Next week',
     showMore: (count: number) => `Show ${count} more in Things to do`,
@@ -15,6 +17,8 @@ export const DASHBOARD_COPY = {
     // manager-dashboard.tsx:135–141 at 8c6ee1b67
     revision: { PUBLISH: 'Horario publicado', OPEN_SHIFT: 'Turno disponible tomado', EXCHANGE: 'Cambio de turno aplicado', CALLOUT: 'Aviso de ausencia aplicado', other: 'Horario publicado actualizado' },
     // manager-dashboard.tsx:198–223 at 8c6ee1b67
+    confirmations: 'Confirmaciones del horario', noConfirmations: 'Esta semana no hay turnos publicados para confirmar.', confirmed: 'Confirmado', pendingConfirmation: 'Pendiente de confirmar',
+    confirmedCount: (confirmed: number, total: number) => `${confirmed} de ${total} confirmados`,
     today: 'Hoy', schedule: 'Horario', activity: 'Actividad', allLocations: 'Todas las localidades',
     previousWeek: 'Semana anterior', nextWeek: 'Semana siguiente',
     showMore: (count: number) => `Ver ${count} más en Pendientes`,

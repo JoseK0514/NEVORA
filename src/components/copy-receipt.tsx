@@ -1,3 +1,4 @@
+import { rosterHref, withRosterReturn } from "@/lib/scheduling/roster-return";
 import { shortPersonName as shortName } from "@/lib/short-person-name";
 export { shortName };
 import { RECEIPT_WORDS, esTimes, esWeekRange, esWeekday, type ReceiptLang } from "./copy-receipt-copy";
@@ -135,12 +136,11 @@ export function CopyReceiptView({ receipt, lang = "en" }: { receipt: CopyReceipt
   </CorpCard>;
   const count = (n: number) => <span className="c-copy__count">{n}</span>;
   // One copied shift opens in Edit shift; several open the copied week (the Schedule has no person filter to pass).
-  const openShifts = (own: Row[]) => own.length === 1 && own[0].shiftId ? `/app/schedule/edit?shiftId=${encodeURIComponent(own[0].shiftId)}` : back;
-
-  const existingShifts = (own: Row[]) => {
-    const shift = own.length === 1 ? own[0].existingShiftId : undefined;
-    return shift ? `/app/schedule/edit?shiftId=${encodeURIComponent(shift)}` : back;
-  };
+  function inspectShift(own: Row[], key: "shiftId" | "existingShiftId") {
+    const shiftId = own.length === 1 ? own[0][key] : undefined;
+    const weekRoster = rosterHref(command.weekStart, "all");
+    return shiftId ? withRosterReturn(`/app/schedule/edit?shiftId=${encodeURIComponent(shiftId)}`, weekRoster) : weekRoster;
+  }
 
   return <Frame title={title} back={back} backLabel={W.schedule}>
     {summary}
@@ -153,12 +153,12 @@ export function CopyReceiptView({ receipt, lang = "en" }: { receipt: CopyReceipt
     {warnings.length ? <CorpCard id="copy-warnings" label={allWarned ? W.allWithWarnings : W.withWarnings} aside={allWarned ? undefined : count(warned.length)}>
       {warnings.map((kind, index) => <section className="c-copy__group" key={kind.id} aria-labelledby={`copy-warning-${index}`}>
         <h3 className="c-copy__kind" id={`copy-warning-${index}`}><WarningIcon className="c-copy__warn" weight="bold" aria-hidden="true" /><span>{kind.label}</span></h3>
-        <PersonRows rows={kind.rows} withPlace={withPlace} href={openShifts} lang={lang} />
+        <PersonRows rows={kind.rows} withPlace={withPlace} href={own => inspectShift(own, "shiftId")} lang={lang} />
       </section>)}
     </CorpCard> : null}
     {/* When nothing was copied the band already says so: the list keeps its reasons, without a second "Not copied". */}
     {present.length ? <CorpCard id="copy-existing" label={allPresent ? undefined : W.alreadyScheduled} ariaLabel={W.alreadyScheduled} aside={allPresent ? undefined : count(present.length)}>
-      <PersonRows rows={present} withPlace={withPlace} href={existingShifts} lang={lang} />
+      <PersonRows rows={present} withPlace={withPlace} href={own => inspectShift(own, "existingShiftId")} lang={lang} />
     </CorpCard> : null}
     {reasons.length ? <CorpCard id="copy-skipped" label={copied.length ? W.notCopied : undefined} ariaLabel={copied.length ? undefined : W.notCopied} aside={copied.length ? count(skipped.length) : undefined}>
       {reasons.map((reason, index) => <section className="c-copy__group" key={reason.id} aria-labelledby={`copy-reason-${index}`}>
@@ -166,7 +166,7 @@ export function CopyReceiptView({ receipt, lang = "en" }: { receipt: CopyReceipt
           {reason.id === "MAX_WEEKLY_HOURS" && <WarningIcon className="c-copy__warn c-copy__warn--limit" weight="fill" aria-hidden="true" />}
           <span>{reason.label}</span>
         </Kind>
-        <PersonRows rows={reason.rows} withPlace={withPlace} lang={lang} href={reason.id === "SHIFT_OVERLAP" ? existingShifts : undefined} />
+        <PersonRows rows={reason.rows} withPlace={withPlace} lang={lang} href={reason.id === "SHIFT_OVERLAP" ? own => inspectShift(own, "existingShiftId") : undefined} />
         {reason.id === "MAX_WEEKLY_HOURS" && <CorpBody><CorpButtonLink kind="secondary" href={`/app/schedule/settings?week=${command.weekStart}&open=hours#target-hours`}>{W.reviewHours}</CorpButtonLink></CorpBody>}
       </section>)}
     </CorpCard> : null}

@@ -92,8 +92,9 @@ export async function timeOffRepairRecoveryScenario({page,origin,query,employeeI
  await page.waitForURL(url=>url.pathname==='/app/schedule/edit'&&url.searchParams.get('shiftId')===shiftId);
  const person=page.locator('select[name=employeeId]:visible').first();
  await person.selectOption(replacementId);
- const editor=person.locator('xpath=ancestor::form[1]');
- await editor.locator('button[type=submit]:visible').last().click();
+ const editorId=await person.evaluate(select=>select.form.id);
+ // Phones put Save in the header and associate it with the edit form.
+ await page.locator(`button[type=submit][form="${editorId}"]:visible, form[id="${editorId}"] .c-shift__submit:visible`).first().click();
  await page.waitForFunction(()=>!location.pathname.endsWith('/edit'));
  assert.equal((await query('SELECT employee_id FROM shifts WHERE id=$1',[shiftId]))[0].employee_id,replacementId);
  await page.goto(origin+repair);

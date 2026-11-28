@@ -6,7 +6,7 @@ import {listManagerPendingExchanges} from './exchanges';
 import {listPendingCallouts} from './callouts';
 import {listCoverageWindows,listEmployeeHourTargets,listLocationStaffingSettings} from './schedule-health';
 import {listScheduleStatuses,listWeekShifts} from './schedules';
-import {getAcknowledgementSummary,listUnacknowledgedEmployeeIds} from './acknowledgements';
+import {getWeekConfirmationReview} from './acknowledgements';
 import {getAvailabilitySubmissionSummary} from './availability-submissions';
 import {getWeekSettings} from './week-settings';
 import {listEmployees,listLocations} from './employees';
@@ -119,10 +119,9 @@ async function loadManagerDashboardDataCore(weekStart:string,proof:SessionMutati
     pendingTimeOff,
     pendingExchanges,
     pendingCallouts,
-    acknowledgements,
+    confirmations,
     weekSettings,
     availabilitySubmissionSummary,
-    unacknowledgedEmployeeIds,
     employees,
     locations,
     latestRevision,
@@ -133,10 +132,9 @@ async function loadManagerDashboardDataCore(weekStart:string,proof:SessionMutati
     listPendingTimeOffRequests(),
     listManagerPendingExchanges(),
     listPendingCallouts(),
-    getAcknowledgementSummary(weekStart),
+    getWeekConfirmationReview(weekStart),
     getWeekSettings(weekStart),
     getAvailabilitySubmissionSummary(weekStart),
-    listUnacknowledgedEmployeeIds(weekStart),
     listEmployees(),
     listLocations(),
     getLatestPublicationRevision(weekStart),
@@ -238,7 +236,7 @@ async function loadManagerDashboardDataCore(weekStart:string,proof:SessionMutati
         employeeName: employeeNameMap.get(employeeId) ?? employeeId,
       }),
     ),
-    unacknowledgedEmployees: unacknowledgedEmployeeIds.map((employeeId) => ({
+    unacknowledgedEmployees: confirmations.filter(person => !person.confirmed).map(({employeeId}) => ({
       employeeId,
       employeeName: employeeNameMap.get(employeeId) ?? employeeId,
     })),
@@ -256,8 +254,8 @@ async function loadManagerDashboardDataCore(weekStart:string,proof:SessionMutati
     pendingTimeOffCount: pendingTimeOff.length,
     pendingExchangeCount: pendingExchanges.length,
     pendingCalloutCount: pendingCallouts.length,
-    scheduledEmployees: acknowledgements.scheduledEmployees,
-    acknowledgedEmployees: acknowledgements.acknowledgedEmployees,
+    scheduledEmployees: confirmations.length,
+    acknowledgedEmployees: confirmations.filter(person => person.confirmed).length,
     hasPublishedSchedule,
     availabilityDeadlineSet: Boolean(weekSettings?.availabilityDeadline),
     coverageRulesConfigured,
@@ -315,7 +313,16 @@ async function loadManagerDashboardDataCore(weekStart:string,proof:SessionMutati
    availabilityDeadline: weekSettings?.availabilityDeadline ?? null });
  // Nov 9, 2026: canonical coverage minutes (staffing, positions and lead apart), for the whole week and per location.
  const coverageMinutes=coverageTotals(health);
- return {dashboard,locations,availabilitySubmissionSummary,coverageRulesConfigured,managerActions,scheduleRoster,daySummaries,hourRows,pendingTimeOff,pendingExchanges,pendingCallouts,latestRevision,coverageMinutes};
+ const currentShifts = new Map(effectiveShifts.map(shift => [shift.id, shift]));
+ const confirmationRows = confirmations.map(person => ({
+   employeeId: person.employeeId, name: employeeNameMap.get(person.employeeId) ?? person.employeeId, confirmed: person.confirmed,
+   shifts: person.shifts.map(shift => {
+     const current = shift.id ? currentShifts.get(shift.id) : undefined;
+     const sameAssignment = current?.employeeId === person.employeeId && current.locationId === shift.locationId;
+     return { locationId: shift.locationId, shiftId: sameAssignment ? current.id : null };
+   }),
+ }));
+ return {dashboard,locations,availabilitySubmissionSummary,coverageRulesConfigured,managerActions,scheduleRoster,daySummaries,hourRows,pendingTimeOff,pendingExchanges,pendingCallouts,latestRevision,coverageMinutes,confirmationRows};
 }
 
 // Internal only: not a protected F10 reader and not a public DTO extension.
