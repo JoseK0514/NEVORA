@@ -9,17 +9,23 @@ import {SHELL_WORDS} from './shell-copy';
 import {createPrivateSnapshotController,PRIVATE_SESSION_ENDED,type PrivatePanelState} from '../lib/private-snapshot-client';
 import {parseEmployeeView,type EmployeeViewSnapshot} from '../lib/employee-view';
 
+const expired = Symbol('expired notification session');
+type BellSnapshot = EmployeeViewSnapshot | {state:'unavailable';reason:'access_denied';ended:true};
+
 /** The private notifications snapshot (existing lifetime/fencing and inbox DTO), shared by the bell and the count. */
 export function useNotificationsSnapshot(authority:string){
- const [state,setState]=useState<PrivatePanelState<EmployeeViewSnapshot>>({snapshot:null,paused:false,refreshing:true});
+ const [state,setState]=useState<PrivatePanelState<BellSnapshot>>({snapshot:null,paused:false,refreshing:true});
  const [sessionEnded,setSessionEnded]=useState(false);
- const control=useRef<ReturnType<typeof createPrivateSnapshotController<EmployeeViewSnapshot>>|null>(null);
+ const control=useRef<ReturnType<typeof createPrivateSnapshotController<BellSnapshot>>|null>(null);
  useEffect(()=>{
-  const controller=createPrivateSnapshotController<EmployeeViewSnapshot>(setState,async signal=>{
+  const controller=createPrivateSnapshotController<BellSnapshot>(setState,async signal=>{
    const response=await fetch('/api/notifications',{cache:'no-store',credentials:'same-origin',redirect:'error',signal,headers:{'X-Nevora-Employee-View':authority}});
-   if(response.status===401||response.status===403)return {state:'unavailable',reason:'access_denied'};
+   if(response.status===401||response.status===403){
+    void response.body?.cancel().catch(()=>undefined);
+    return response.status===401?expired:{state:'unavailable',reason:'access_denied'};
+   }
    if(!response.ok)throw Error('Notifications unavailable');return response.json();
-  },value=>parseEmployeeView(value,'notifications'),reason=>({state:'unavailable',reason}),()=> 'read_failed');
+  },value=>value===expired?{state:'unavailable',reason:'access_denied',ended:true}:parseEmployeeView(value,'notifications'),reason=>({state:'unavailable',reason}),()=> 'read_failed');
   control.current=controller;let mounted=true,active=false,ended=false;
   const pause=()=>{active=false;controller.pause();};
   const endSession=()=>{ended=true;setSessionEnded(true);pause();};
@@ -39,7 +45,7 @@ export function useNotificationsSnapshot(authority:string){
  const ready=!state.paused&&state.snapshot?.state==='ready'&&state.snapshot.kind==='notifications'?state.snapshot:null;
  const count=ready?.items.filter(item=>item.reviewState==='unread').length;
  const partial=ready?.coverage==='partial';
- const issue = sessionEnded ? 'ended' : state.snapshot?.state==='unavailable' && state.snapshot.reason==='access_denied' ? 'denied'
+ const issue = sessionEnded || (state.snapshot && 'ended' in state.snapshot) ? 'ended' : state.snapshot?.state==='unavailable' && state.snapshot.reason==='access_denied' ? 'denied'
   : state.paused && typeof navigator!=='undefined' && !navigator.onLine ? 'offline' : state.paused ? 'paused'
   : state.snapshot?.state==='unavailable' ? 'failed' : undefined;
  const retry = () => {if(issue==='failed' && !state.refreshing && navigator.onLine && document.visibilityState!=='hidden') control.current?.refresh();};

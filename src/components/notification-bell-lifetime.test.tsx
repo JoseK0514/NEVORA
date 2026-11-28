@@ -76,3 +76,9 @@ it('a denied scope never exposes items or keeps polling',async()=>{
  expect(host.changed.mock.lastCall?.[0]).toMatchObject({snapshot:{state:'unavailable',reason:'access_denied'}});
  await rs.advanceTimersByTimeAsync(60000);expect(pending).toHaveLength(1);
 });
+
+it('records a signed-out 401 distinctly and stops polling like a denied read',async()=>{
+ await mount();pending[0].resolve(new Response(null,{status:401}));await flush();
+ expect(host.changed.mock.lastCall?.[0]).toMatchObject({snapshot:{state:'unavailable',reason:'access_denied',ended:true}});
+ await rs.advanceTimersByTimeAsync(60000);expect(pending).toHaveLength(1);
+});

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import {useEffect,useState,type ReactNode} from 'react';
 import {CaretRightIcon} from '@phosphor-icons/react/dist/ssr/CaretRight';
 import { ReturnToNext } from './team/return-to-next';
-import {EmployeeAccessForm,EmployeeSavedBlock,type EmployeeSavedReceipt,type EmployeeSavedState} from './company-access/employee-access-form';
+import {EmployeeAccessForm,EmployeeSavedBlock,type EmployeeSavedReceipt,type EmployeeSavedState,type EmployeeSubmitState} from './company-access/employee-access-form';
 import {DecisionAsk} from './owner-b/decision-parts';
 import {useAskStep} from './owner-b/ask-step';
 import {coreCommandFromForm} from './company-access/commands';
@@ -50,7 +50,8 @@ function EmployeeCoreProfileEditor({employee,locations,actorId,actorRole,persona
   const [baseline]=useState(()=>({employee,ownerScope,employmentDates}));
   const [role,setRole]=useState(employee.role),[scope,setScope]=useState<ScopeSelection|null>(null),[saved,setSaved]=useState(false);
   const self=actorId===employee.id;
-  const [saving,setSaving]=useState(false);
+  const [submitState,setSubmitState]=useState<EmployeeSubmitState>('ready');
+  const saving=submitState==='saving';
   const active=String(employee.active);
   const needsScope=actorRole==='OWNER'&&role==='MANAGER'&&active==='true'&&(baseline.employee.role!=='MANAGER'||!baseline.employee.active);
   const roleOptions = [
@@ -88,11 +89,11 @@ function EmployeeCoreProfileEditor({employee,locations,actorId,actorRole,persona
   return <>
     {/* Review 30 (D04): once the save is confirmed the sheet's Save goes and Cancel reads Done; the result replaces the form. */}
     <FormHead titleId="person-edit-title" title={personal?t.editProfile:t.editEmployee} left={<FormHeadLink href={cancelHref??`/app/employees/${encodeURIComponent(employee.id)}`}>{saved?t.done:t.cancel}</FormHeadLink>}
-      right={saved||!changed?undefined:<button type="submit" form={formId} disabled={saving} aria-busy={saving}>{saving?t.savingProfile:t.save}</button>}/>
+      right={saved||!changed||submitState==='blocked'?undefined:<button type="submit" form={formId} disabled={saving} aria-busy={saving}>{saving?t.savingProfile:t.save}</button>}/>
     <EmployeeAccessForm id={formId} action={action} employeeId={employee.id} build={(fields,id)=>coreCommandFromForm(fields,baseline.employee,baseline.ownerScope,actorRole,scope,id)} className="c-teamform employee-core-profile-form"
       done={{title:({first,last})=>t.savedTitle([first,last].filter(Boolean).join(' ')),line:personal?t.profileSaved:returnTo?t.savedLineBonus:t.savedLine,
         next:()=>personal?{href:'/app/profile',label:t.openProfile}:returnTo??{href:`/app/employees/${encodeURIComponent(employee.id)}`,label:t.openProfile}}}
-      onPendingChange={setSaving} onSaved={()=>setSaved(true)}>
+      onSubmitStateChange={setSubmitState} onSaved={()=>setSaved(true)}>
       <input type="hidden" name="employeeId" value={employee.id} />
       <input type="hidden" name="active" value={active} />
       {!personal && <ReturnToNext />}

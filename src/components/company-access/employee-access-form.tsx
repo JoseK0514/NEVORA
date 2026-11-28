@@ -46,12 +46,14 @@ export function EmployeeSavedBlock({id,done,names,receipt}:{id?:string;done:Empl
 }
 
 /** One atomic command; uncertain writes reconcile their original operation ID. */
-export function EmployeeAccessForm({action,build,employeeId,children,className,id,done,onSaved,onPendingChange,onRefused,lang:langProp}:{action:(data:FormData)=>Promise<unknown>;build:(data:FormData,operationId:string)=>CreateEmployeeWithAccessCommand|EmployeeCoreAccessCommand;employeeId?:string;children:ReactNode;className:string;/** Quiet (v4): lets the page's top-right Save submit it. */id?:string;
+export type EmployeeSubmitState = 'ready' | 'saving' | 'blocked';
+
+export function EmployeeAccessForm({action,build,employeeId,children,className,id,done,onSaved,onSubmitStateChange,onRefused,lang:langProp}:{action:(data:FormData)=>Promise<unknown>;build:(data:FormData,operationId:string)=>CreateEmployeeWithAccessCommand|EmployeeCoreAccessCommand;employeeId?:string;children:ReactNode;className:string;/** Quiet (v4): lets the page's top-right Save submit it. */id?:string;
  /** Review 30 (D04): replace the form with the kit's done state once the server confirms (Add and Edit employee). Without
   * it the confirmed save keeps the sentence under the form (the account status form). */
  done?:EmployeeSavedState;
  /** The done state is on screen: the page's own header actions for this form go away. */
- onPendingChange?:(pending:boolean)=>void;onSaved?:(receipt:Saved)=>void;
+ onSubmitStateChange?:(state:EmployeeSubmitState)=>void;onSaved?:(receipt:Saved)=>void;
  /** Review 30 (D03): the server refused these fields; a step flow shows the step that holds them before they are marked. */
  onRefused?:(fields:string[])=>void;
  /** The person's language (Signed-in Spanish, Nov 23, 2026). */ lang?:AccessLang}){
@@ -59,6 +61,9 @@ export function EmployeeAccessForm({action,build,employeeId,children,className,i
  const portalLang=usePortalLang(),lang=langProp??portalLang;
  const t=accessCopy(lang).form;
  const [pending,setPending]=useState(false),[unknown,setUnknown]=useState(false),[message,setMessage]=useState(''),[blocked,setBlocked]=useState(false),[saved,setSaved]=useState<Saved|null>(null);
+ useEffect(()=>{
+  onSubmitStateChange?.(unknown||blocked?'blocked':pending?'saving':'ready');
+ },[pending,unknown,blocked,onSubmitStateChange]);
  const [refused,setRefused]=useState<FieldRefusal[]>([]),[names,setNames]=useState({first:'',last:''});
  const operation=useRef<{id:string;serialized:string}|null>(null),busy=useRef(false),mounted=useRef(false),abort=useRef<AbortController|null>(null);
  const form=useRef<HTMLFormElement>(null);
@@ -89,17 +94,17 @@ export function EmployeeAccessForm({action,build,employeeId,children,className,i
   let serialized:string;const id=crypto.randomUUID();const data=new FormData(event.currentTarget);
   try{serialized=JSON.stringify(build(data,id));}catch(error){setMessage(error instanceof Error?commandMessage(error.message,lang):t.reviewDetailsShort);return;}
   setNames({first:String(data.get('firstName')??'').trim(),last:String(data.get('lastName')??'').trim()});
-  operation.current={id,serialized};busy.current=true;setPending(true);onPendingChange?.(true);setMessage('');
+  operation.current={id,serialized};busy.current=true;setPending(true);setMessage('');
   let timeout:ReturnType<typeof setTimeout>|undefined;
   try{const data=new FormData();data.set('command',serialized);const outcome=await Promise.race([action(data),new Promise<never>((_,reject)=>{timeout=setTimeout(()=>reject(new Error('Save not confirmed.')),20000);})]);const result=readEmployeeResult(outcome,id,employeeId);if(mounted.current)apply(result,false);}
   catch{if(mounted.current){setUnknown(true);setMessage(t.unknown);}}
-  finally{clearTimeout(timeout);if(mounted.current){busy.current=false;setPending(false);onPendingChange?.(false);}}
+  finally{clearTimeout(timeout);if(mounted.current){busy.current=false;setPending(false);}}
  }
  async function reconcile(){
-  const original=operation.current;if(busy.current||!original)return;busy.current=true;setPending(true);onPendingChange?.(true);const controller=new AbortController();abort.current=controller;const timeout=setTimeout(()=>controller.abort(),15000);
+  const original=operation.current;if(busy.current||!original)return;busy.current=true;setPending(true);const controller=new AbortController();abort.current=controller;const timeout=setTimeout(()=>controller.abort(),15000);
   try{const response=await fetch('/api/company-access/employee-operations/'+encodeURIComponent(original.id),{cache:'no-store',credentials:'same-origin',redirect:'error',headers:{'x-nevora-company-access':'1'},signal:controller.signal});if(!mounted.current)return;if(response.status===401||response.status===403){setUnknown(false);setBlocked(true);setSaved(null);operation.current=null;setMessage(t.denied);return;}const result=readEmployeeResult(await response.json(),original.id,employeeId);if(!response.ok&&result.state==='saved')throw new Error('Receipt unavailable.');if(mounted.current)apply(result,true);}
   catch{if(mounted.current)setMessage(t.stillUnknown);}
-  finally{clearTimeout(timeout);if(mounted.current){busy.current=false;setPending(false);onPendingChange?.(false);abort.current=null;}}
+  finally{clearTimeout(timeout);if(mounted.current){busy.current=false;setPending(false);abort.current=null;}}
  }
  // D04: the confirmed save replaces the form: the done mark, a title that names what is now true, one line and one
  // tinted next step (DESIGN.MD Phase 7, Success). The mark shows only after the server confirmed.
