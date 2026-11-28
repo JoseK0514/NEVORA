@@ -4,7 +4,9 @@ import { readOwnAccount, readOwnPaidTime, type PtoPolicy } from './pto-client';
 const account = { employeeId: 'fictional-self', balances: [{ code: 'VACATION', label: 'Vacation', enabled: true, balanceMinutes: 1200 }], entries: [], historyTruncated: false };
 const policy: PtoPolicy = { id: '11111111-1111-4111-8111-111111111111', code: 'VACATION', label: 'Vacation', revision: 1, enabled: true, fullDayMinutes: 480, earnedMinutesPer100Hours: 0, carryoverCapMinutes: 0 };
 const reply = (status: number, data?: unknown) => new Response(JSON.stringify(data ?? { state: 'unavailable' }), { status, headers: { 'Content-Type': 'application/json' } });
-afterEach(() => rs.unstubAllGlobals());
+afterEach(() => {
+  rs.unstubAllGlobals();
+});
 
 it('reads only the session-selected account through the existing private request contract', async () => {
   const fetcher = rs.fn().mockResolvedValue(reply(200, { state: 'ready', data: account }));
