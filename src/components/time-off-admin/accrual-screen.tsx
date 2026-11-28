@@ -1,5 +1,8 @@
 'use client';
 import Link from 'next/link';
+import {Temporal} from '@js-temporal/polyfill';
+import {formatBusinessDateTime} from '@/lib/business-time';
+import {dateText, hoursText, ptoCopy, rangeText} from './copy';
 import {useEffect, useRef, useState, type FormEvent} from 'react';
 import {CalendarDatePicker} from '@/components/employment-date-picker';
 import {BBusyLabel} from '@/components/owner-b/b-kit';
@@ -19,6 +22,7 @@ import {
   receiptStatus,
   type AccrualCommand,
   type AccrualEntry,
+  type AccrualReceipt,
 } from '@/lib/workforce/pto-accrual-contract';
 import {parsePuertoRicoAccrualEvidence} from '@/lib/workforce/puerto-rico-pto';
 import {accrualCopy, accrualReasons} from './accrual-copy';
@@ -38,15 +42,50 @@ export function AccrualAmounts({entries, lang}: {entries: AccrualEntry[]; lang: 
       {entries.map(e => (
         <li key={e.policyCode} className="c-setb-cardnote">
           <strong>{e.policyCode === 'VACATION' ? t.vacation : t.sick}</strong>
-          <p>
-            {t.award}: {e.awardMinutes} {t.minutes} · {t.change}: {e.changeMinutes} {t.minutes} ·{' '}
-            {t.qualifying}: {e.qualifyingMinutes} {t.minutes}
-          </p>
+          <dl className="pto-accrual-amounts">
+            <div><dt>{t.award}</dt><dd>{hoursText(e.awardMinutes)}</dd></div>
+            <div><dt>{t.change}</dt><dd>{hoursText(e.changeMinutes, true)}</dd></div>
+            <div><dt>{t.qualifying}</dt><dd>{hoursText(e.qualifyingMinutes)}</dd></div>
+          </dl>
           {e.awardMinutes === 0 && <p>{t.zero}</p>}
         </li>
       ))}
     </ul>
   );
+}
+/** Receipts carry an instant but no business zone. UTC is explicit rather than inferred from the browser. */
+export function AccrualRecordedTime({value, lang}: {value: string; lang: Lang}) {
+  let iso: string;
+  let label: string;
+  try {
+    iso = Temporal.Instant.from(value).toString({fractionalSecondDigits: 3});
+    label = formatBusinessDateTime(iso, 'UTC', lang, {year: true});
+  } catch {
+    return accrualCopy[lang].unresolved;
+  }
+  return <time dateTime={iso}>{label} UTC</time>;
+}
+export function AccrualEvidence({receipts, lang}: {receipts: AccrualReceipt[]; lang: Lang}) {
+  const t = accrualCopy[lang];
+  return <details className="pto-accrual-evidence">
+    <summary>{t.savedEvidence}</summary>
+    {receipts.filter(r => r.evidence).map(r => {
+      const e = r.evidence!;
+      const rows = [
+        [t.reference, e.reference],
+        [t.coverage, e.coverage === 'STANDARD' ? t.standard : e.coverage === 'SMALL_EMPLOYER' ? t.small : e.coverage === 'PROTECTED_PRE_2017' ? t.protected : t.unresolved],
+        [t.window, e.windowMethod === 'HIRE_ANNIVERSARY' ? t.anniversary : e.windowMethod === 'FIXED_30_DAYS' ? t.fixed : t.unresolved],
+        [t.vesting, e.vacationVestsOn ? dateText(e.vacationVestsOn, ptoCopy(lang)) : t.unresolved],
+        ...minuteFields.map(key => [t[key], `${e[key]} ${t.minutes}`]),
+        [t.day, e.day.kind === 'FIXED' ? `${t.fixedDay}: ${e.day.minutes} ${t.minutes}` : e.day.kind === 'VARIABLE' ? `${t.variableDay}: ${e.day.workedDays}` : e.day.kind === 'INDETERMINATE' ? t.indeterminate : t.unresolved],
+      ];
+      return <div className="pto-accrual-evidence__item" key={r.policyCode}>
+        <h3>{r.policyCode === 'SICK' ? t.sick : t.vacation}</h3>
+        <p className="pto-accrual-stamp"><AccrualRecordedTime value={r.recordedAt} lang={lang} /></p>
+        <dl>{rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+      </div>;
+    })}
+  </details>;
 }
 export function AccrualNotice({result, lang}: {result: AccrualResult; lang: Lang}) {
   const t = accrualCopy[lang];
@@ -57,7 +96,7 @@ export function AccrualNotice({result, lang}: {result: AccrualResult; lang: Lang
         <AccrualAmounts entries={result.entries} lang={lang} />
         {result.vacationDeferred && (
           <p>
-            {t.deferred} ({result.deferredVacationMinutes} {t.minutes})
+            {t.deferred} ({hoursText(result.deferredVacationMinutes)})
           </p>
         )}
       </section>
@@ -468,7 +507,7 @@ export function AccrualScreen({
         label: from === 'timecards' && op ? t.timecards : t.back,
       }}
       lang={lang}
-      className="pto"
+      className="pto pto-accrual"
     >
       <p className="c-setb-cardnote">{t.intro}</p>
       <CorpCard label={t.find}>
@@ -484,7 +523,7 @@ export function AccrualScreen({
           </fieldset>
         </form>
         {load?.kind === 'ready' && (
-          <>
+          <div className="pto-accrual-selection">
             <FieldB
               id="accrual-operation"
               label={t.choose}
@@ -505,13 +544,13 @@ export function AccrualScreen({
               <option value="">{t.select}</option>
               {load.operations.map(o => (
                 <option key={o.operationId} value={o.operationId}>
-                  {o.employeeName} · {o.startDate} – {o.endDate} · {o.revision} ·{' '}
+                  {o.employeeName} · {rangeText(o.startDate, o.endDate, ptoCopy(lang))} · {o.revision} ·{' '}
                   {t[receiptStatus(o.receipts)]}
                 </option>
               ))}
             </FieldB>
             {!load.operations.length && <p role="status">{t.empty}</p>}
-          </>
+          </div>
         )}
         {load && load.kind !== 'ready' && (
           <p role="alert">
@@ -523,74 +562,18 @@ export function AccrualScreen({
       {op && (
         <CorpCard label={t.receipt}>
           <p className="c-setb-cardnote">
-            {op.employeeName} · {op.startDate} – {op.endDate} · {t[status!]}
+            {op.employeeName} · {rangeText(op.startDate, op.endDate, ptoCopy(lang))} · {t[status!]}
           </p>
           {!op.current && <p>{t.historical}</p>}
           <AccrualAmounts entries={op.receipts} lang={lang} />
           {status === 'partial' && <p>{t.remaining}</p>}
-          {op.receipts.length > 0 && (
-            <details>
-              <summary>{t.savedEvidence}</summary>
-              {op.receipts
-                .filter(r => r.evidence)
-                .map(r => (
-                  <div key={r.policyCode}>
-                    <p>
-                      {r.policyCode === 'SICK' ? t.sick : t.vacation} · {r.recordedAt}
-                    </p>
-                    <dl>
-                      <dt>{t.reference}</dt>
-                      <dd>{r.evidence!.reference}</dd>
-                      <dt>{t.coverage}</dt>
-                      <dd>
-                        {r.evidence!.coverage === 'STANDARD'
-                          ? t.standard
-                          : r.evidence!.coverage === 'SMALL_EMPLOYER'
-                            ? t.small
-                            : r.evidence!.coverage === 'PROTECTED_PRE_2017'
-                              ? t.protected
-                              : t.unresolved}
-                      </dd>
-                      <dt>{t.window}</dt>
-                      <dd>
-                        {r.evidence!.windowMethod === 'HIRE_ANNIVERSARY'
-                          ? t.anniversary
-                          : r.evidence!.windowMethod === 'FIXED_30_DAYS'
-                            ? t.fixed
-                            : t.unresolved}
-                      </dd>
-                      <dt>{t.vesting}</dt>
-                      <dd>{r.evidence!.vacationVestsOn ?? t.unresolved}</dd>
-                      {minuteFields.map(key => (
-                        <div key={key}>
-                          <dt>{t[key]}</dt>
-                          <dd>
-                            {r.evidence![key]} {t.minutes}
-                          </dd>
-                        </div>
-                      ))}
-                      <dt>{t.day}</dt>
-                      <dd>
-                        {r.evidence!.day.kind === 'FIXED'
-                          ? `${t.fixedDay}: ${r.evidence!.day.minutes} ${t.minutes}`
-                          : r.evidence!.day.kind === 'VARIABLE'
-                            ? `${t.variableDay}: ${r.evidence!.day.workedDays}`
-                            : r.evidence!.day.kind === 'INDETERMINATE'
-                              ? t.indeterminate
-                              : t.unresolved}
-                      </dd>
-                    </dl>
-                  </div>
-                ))}
-            </details>
-          )}
-          <p>
+          {op.receipts.length > 0 && <AccrualEvidence receipts={op.receipts} lang={lang} />}
+          <p className="pto-accrual-links">
             <Link
               href={`/app/employees/${encodeURIComponent(op.employeeId)}/time-off#pto-balances`}
             >
               {t.account}
-            </Link>{' '}
-            ·{' '}
+            </Link>
             <Link
               href={`/app/settings/time-off/accrual?operation=${encodeURIComponent(op.operationId)}${from === 'timecards' ? '&from=timecards' : ''}`}
             >
