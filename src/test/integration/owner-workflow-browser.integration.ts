@@ -99,3 +99,45 @@ it('time-off Keep never decides; one explicit decision saves once from detail, l
     }
   });
 }, 900000);
+
+it('keeps keyboard focus in the notification preview when a retry replaces the button', async () => {
+  const evidence = process.env.NEVORA_OWNER_INBOX_EVIDENCE;
+  if (!evidence) throw Error('Select an external Owner browser evidence directory.');
+  const runtime = createRequire(resolve('tools/ci-browser-runtime/package.json'))('playwright');
+  await withOwnedTestResources(async defer => {
+    const app = await createOwnedNextApp(evidence, {production:true, portalHttpsOrigin:OWNED_COLLAB_ORIGIN});
+    defer(() => app.close());
+    await seedOwnedApp(app.database.executor);
+    const proxy = await startOwnedTlsProxy({[OWNED_COLLAB_ORIGIN]:app.url});
+    defer(() => proxy.close());
+    for (const engine of ['chromium','webkit']) {
+      const browser = await runtime[engine].launch();
+      try {
+        const page = await browser.newPage({proxy:{server:proxy.server},ignoreHTTPSErrors:true,
+          viewport:{width:engine==='webkit'?390:1440,height:900},reducedMotion:'reduce'});
+        let retry = false;
+        await page.route('**/api/notifications', async (route:{fulfill:(options:{status:number;json:unknown})=>Promise<void>}) => {
+          if (!retry) return route.fulfill({status:503,json:{state:'unavailable',reason:'read_failed'}});
+          return route.fulfill({status:200,json:{state:'ready',kind:'notifications',coverage:'complete',observedAt:new Date().toISOString(),validForMs:45000,items:[]}});
+        });
+        await page.goto(OWNED_COLLAB_ORIGIN+'/login');
+        await page.getByLabel('Employee ID',{exact:true}).fill('QAOWNER');
+        await page.getByLabel('Password',{exact:true}).fill(TEST_PASSWORD);
+        await page.getByRole('button',{name:'Sign in',exact:true}).click();
+        await page.waitForURL(OWNED_COLLAB_ORIGIN+'/app');
+        const bell=page.locator('.portal-notification-bell'), panel=page.locator('[data-notification-preview]');
+        await bell.focus();
+        await page.keyboard.press('Enter');
+        const button=panel.getByRole('button',{name:'Try again',exact:true});
+        await button.waitFor();
+        retry=true;
+        await button.click();
+        await panel.getByText('Nothing new',{exact:true}).waitFor();
+        expect(await panel.evaluate((el:HTMLElement)=>el.contains(document.activeElement))).toBe(true);
+        await page.keyboard.press('Escape');
+        await panel.waitFor({state:'hidden'});
+        expect(await bell.evaluate((el:HTMLElement)=>el===document.activeElement)).toBe(true);
+      } finally {await browser.close();}
+    }
+  });
+}, 600000);
