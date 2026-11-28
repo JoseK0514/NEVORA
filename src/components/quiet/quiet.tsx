@@ -2,6 +2,7 @@ import "./quiet.css";
 import type { CSSProperties, ReactNode } from "react";
 import Link from "next/link";
 import { dateRange } from "@/lib/duration-format";
+import { FinderBackLink } from "../finder-back-link";
 import { CorpBackLink } from "../corp/corp-client";
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/ssr/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/ssr/CaretRight";
@@ -28,7 +29,7 @@ export function QuietBarIcon({ href, label, children }: { href: string; label: s
 export function QuietNav({ back, left, title, right }: { back?: { href: string; label: string }; left?: ReactNode; title?: ReactNode; right?: ReactNode }) {
   return <div className="q-nav">
     {/* Owner premium P6: the back link goes back in history when its page is the previous one (no loop, scroll kept). */}
-    {back ? <CorpBackLink className="q-nav__l" href={back.href}><CaretLeftIcon weight="bold" className="q-ic q-ic--s" aria-hidden="true" />{back.label}</CorpBackLink> : left ?? <span />}
+    {back ? <CorpBackLink className="q-nav__l" href={back.href}><CaretLeftIcon weight="bold" className="q-ic q-ic--s" aria-hidden="true" />{back.label}</CorpBackLink> : <FinderBackLink className="q-nav__l" empty={left ?? <span />} />}
     {title ? <span className="q-nav__t">{title}</span> : <span />}
     {right ?? <span />}
   </div>;

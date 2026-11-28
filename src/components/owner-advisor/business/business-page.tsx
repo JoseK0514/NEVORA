@@ -1,4 +1,5 @@
 "use client";
+import { visibleWindowBlur } from '@/lib/offline-hold';
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
@@ -56,7 +57,7 @@ export type BusinessCtx = Ctx;
 type Ctx = { authority?: string; client: BusinessClient; t: BusinessCopy; lang: BusinessLang; locale: string; timeZone: string; catalog: BusinessCatalog; now: number; busy: boolean; locked: boolean;
   send: (command: BusinessWrite) => Promise<boolean>; revoke: () => void };
 
-const catalogForeground=()=>document.visibilityState!=="hidden"&&navigator.onLine&&document.hasFocus();
+const catalogForeground=()=>document.visibilityState!=="hidden"&&navigator.onLine;
 const sessionStore = () => { try { return typeof window === "undefined" ? null : window.sessionStorage; } catch { return null; } };
 
 
@@ -110,12 +111,12 @@ export function BusinessPage({ timeZone, view, importsEnabled, retrievalEnabled,
     if(initial)return()=>{mounted.current=false;retireCatalog();};
     const generation=catalogGeneration.current;
     queueMicrotask(()=>{if(!mounted.current||generation!==catalogGeneration.current)return;const kept=loadPending(sessionStore());if(kept)setPending(old=>old??{meta:kept,payload:null,status:"uncertain"});void reload();});
-    const away=()=>{focused.current=false;retireCatalog(navigator.onLine?"loading":"offline");};
+    const away=(event?:Event)=>{if(visibleWindowBlur(event))return;focused.current=false;retireCatalog(navigator.onLine?"loading":"offline");};
     const back=()=>{if(catalogForeground()){focused.current=true;void reload();}};
     const visible=()=>document.visibilityState==="hidden"?away():back();
-    document.addEventListener("visibilitychange",visible);window.addEventListener("online",back);window.addEventListener("focus",back);window.addEventListener("pageshow",back);
+    document.addEventListener("visibilitychange",visible);window.addEventListener("online",back);window.addEventListener("pageshow",back);
     window.addEventListener("blur",away);window.addEventListener("offline",away);window.addEventListener("pagehide",away);
-    return()=>{mounted.current=false;retireCatalog();document.removeEventListener("visibilitychange",visible);window.removeEventListener("online",back);window.removeEventListener("focus",back);window.removeEventListener("pageshow",back);window.removeEventListener("blur",away);window.removeEventListener("offline",away);window.removeEventListener("pagehide",away);};
+    return()=>{mounted.current=false;retireCatalog();document.removeEventListener("visibilitychange",visible);window.removeEventListener("online",back);window.removeEventListener("pageshow",back);window.removeEventListener("blur",away);window.removeEventListener("offline",away);window.removeEventListener("pagehide",away);};
   },[initial,reload,retireCatalog]);
   // An unconfirmed write's exact command lives only on this page: leaving would lose the one way to send it again unchanged.
   const holding = !!pending?.payload && pending.status !== "foreign";

@@ -26,3 +26,9 @@ it.each(['en','es'] as const)('renders truthful loading, unavailable, empty and 
   expect(partial).not.toContain(lang === 'es' ? 'Nada nuevo' : 'Nothing new');
   expect(partial).toContain(lang === 'es' ? 'Ver todas' : 'See all');
 });
+it('keeps the inbox wording for historical management summaries, without presenting old counts as current', () => {
+  const snapshot = {...ready,items:[{...items[0],label:'Items need review',eventType:'MANAGER_REVIEW',count:16}]};
+  const html=renderToStaticMarkup(<NotificationPreviewItems ready={snapshot} refreshing={false} close={()=>{}} />);
+  expect(html).toContain('16 items were waiting');
+  expect(html).not.toContain('16 waiting');
+});

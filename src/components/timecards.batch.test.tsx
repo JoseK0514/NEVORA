@@ -51,7 +51,7 @@ it('shows employee period information and keeps approval controls out of the emp
  expect(html()).toContain('Totals can change until the period closes.');
  expect(html()).not.toContain('Needs attention');
  expect(html()).not.toMatch(/Approve timecard|Approve with no hours|Finalize period|Reopen period|Selected timecard review|Select PRIVATE/);
- window.dispatchEvent(new Event('blur'));
+ window.dispatchEvent(new Event('pagehide'));
  expect(html()).not.toContain('Period is still open');
  expect(html()).not.toContain('Your timecard');
  expect(commands).toHaveLength(0);
@@ -107,7 +107,7 @@ it('expiry removes private reviewed rows and does not submit remaining commands 
  await mount();check('Select PRIVATE E1');check('Select PRIVATE E2');click('Review selected timecards');check('I checked these hours');commit();await flush();await rs.advanceTimersByTimeAsync(1001);
  expect(html()).not.toContain('PRIVATE');resolve(Response.json({status:'approved',operationId:commands[0].operationId,revision:1}));await flush();expect(commands).toHaveLength(1);expect(html()).not.toContain('PRIVATE');
 });
-it('window blur clears selection and reviewed private rows',async()=>{transport();await mount();check('Select PRIVATE E1');click('Review selected timecards');window.dispatchEvent(new Event('blur'));expect(html()).not.toContain('PRIVATE');expect(html()).not.toMatch(/Approve \d+ timecards?\?/);});
+it('pagehide clears selection and reviewed private rows',async()=>{transport();await mount();check('Select PRIVATE E1');click('Review selected timecards');window.dispatchEvent(new Event('pagehide'));expect(html()).not.toContain('PRIVATE');expect(html()).not.toMatch(/Approve \d+ timecards?\?/);});
 it('actor replacement hides private reviewed rows and overview before the next effect can run',async()=>{transport();await mount();expect(html()).toContain('Period overview');check('Select PRIVATE E1');click('Review selected timecards');actorId='OTHER';expect(html()).not.toContain('PRIVATE');expect(html()).not.toMatch(/Approve \d+ timecards?\?/);expect(html()).not.toContain('Period overview');expect(html()).not.toContain('No timecards to show');expect(commands).toHaveLength(0);});
 it('action change clears the old selected set and review instead of reusing approval confirmation',async()=>{transport();await mount();check('Select PRIVATE E1');click('Review selected timecards');check('I checked these hours');/* The step is chosen before the decision: the decision shows no step control, so Cancel comes first. */expect(has(n=>n.type==='select')).toBe(false);click('Cancel');const action=control(n=>n.type==='select');(action.onChange as (e:unknown)=>void)({target:{value:'FINALIZE'}});expect(html()).not.toMatch(/Approve \d+ timecards?\?/);expect(control(n=>n.type==='input'&&n.props['aria-label']==='Select PRIVATE E1').checked).toBe(false);expect(control(n=>n.type==='input'&&n.props['aria-label']==='Select PRIVATE E1').disabled).toBe(true);expect(commands).toHaveLength(0);});
 it('a denied first command clears protected data and stops before submitting the second card',async()=>{rs.stubGlobal('fetch',async(path:string,init?:RequestInit)=>{if(path==='/api/timecards')return Response.json(ready());commands.push(JSON.parse(String(init?.body)));return new Response(null,{status:403});});await mount();check('Select PRIVATE E1');check('Select PRIVATE E2');click('Review selected timecards');check('I checked these hours');commit();await flush();expect(commands).toHaveLength(1);expect(html()).not.toContain('PRIVATE');expect(html()).not.toMatch(/Check again|Check and continue/);expect(html()).toContain('Sign in again');});
@@ -152,7 +152,7 @@ it.each([403,503,'malformed'] as const)('retires private selection and review on
  let reads=0;rs.stubGlobal('fetch',async()=>++reads===1?Response.json(ready(15000)):result==='malformed'?Response.json({state:'ready',cards:[]}):new Response(null,{status:result}));await mount();check('Select PRIVATE E1');click('Review selected timecards');await rs.advanceTimersByTimeAsync(10000);expect(html()).not.toContain('PRIVATE');expect(html()).not.toMatch(/Approve \d+ timecards?\?/);expect(commands).toHaveLength(0);
 });
 it.each(['blur','pagehide'])('fences an early replacement after %s and does not poll a paused view',async event=>{
- let reads=0,resolve!:(r:Response)=>void;rs.stubGlobal('fetch',async()=>++reads===1?Response.json(ready(15000)):new Promise<Response>(r=>{resolve=r;}));await mount();await rs.advanceTimersByTimeAsync(10000);window.dispatchEvent(new Event(event));resolve(Response.json(ready(15000)));await flush();await rs.advanceTimersByTimeAsync(31000);expect(reads).toBe(2);expect(html()).not.toContain('PRIVATE');
+ let reads=0,resolve!:(r:Response)=>void;rs.stubGlobal('fetch',async()=>++reads===1?Response.json(ready(15000)):new Promise<Response>(r=>{resolve=r;}));await mount();await rs.advanceTimersByTimeAsync(10000);if(event==='blur')Object.assign(navigator,{onLine:false});window.dispatchEvent(new Event(event));resolve(Response.json(ready(15000)));await flush();await rs.advanceTimersByTimeAsync(31000);expect(reads).toBe(2);expect(html()).not.toContain('PRIVATE');
 });
 // Review B2 (NV-001; Jose, Nov 10, 2026): offline with the person still here, the loaded timecards stay read-only; the late
 // replacement is still fenced out and nothing polls.
@@ -195,7 +195,7 @@ it('counts Need review as the Inbox does, names the reason on the row and keeps 
  expect(html()).toContain('I checked these hours');
  expect(commands).toHaveLength(0);
 });
-it('approves from the clean detail sheet with the exact current revision and clears its private content on blur',async()=>{
+it('approves from the clean detail sheet with the exact current revision and clears its private content on pagehide',async()=>{
  transport('unknown');await mount();
  expect(html()).not.toContain('Approve with no hours');
  // UI-9: no punch names a role, so the Role column goes; no one has time yet, so nothing folds.
@@ -212,7 +212,7 @@ it('approves from the clean detail sheet with the exact current revision and cle
  // Review B #12: the open panel carries the one note and its one action; the list behind keeps its mode.
  expect(html().split('Check again').length).toBe(2);expect(html()).toContain('Your approval isn’t confirmed yet');expect(html()).not.toContain('Selected timecard review');
  const first=commands[0];click('Check again');await flush();expect(commands).toHaveLength(2);expect(commands[1]).toEqual(first);
- window.dispatchEvent(new Event('blur'));
+ window.dispatchEvent(new Event('pagehide'));
  expect(html()).not.toContain('PRIVATE');
  expect(html()).not.toContain('Approve with no hours');
  expect(html()).not.toContain('Check again');
@@ -342,9 +342,9 @@ it.each(['detached','hidden'])('uses the visible period chooser instead of a %s 
  expect(focus.replacement.focus).not.toHaveBeenCalled();
  expect(focus.chooser.focus).toHaveBeenCalledOnce();
 });
-it.each(['blur','expiry'])('does not move focus during automatic %s retirement of an open sheet',async reason=>{
+it.each(['pagehide','expiry'])('does not move focus during automatic %s retirement of an open sheet',async reason=>{
  transport();await mount();openFirstSheet();const focus=sheetFocusFixture();
- if(reason==='blur')window.dispatchEvent(new Event('blur'));
+ if(reason==='pagehide')window.dispatchEvent(new Event('pagehide'));
  else{rs.stubGlobal('fetch',()=>new Promise<Response>(()=>{}));await rs.advanceTimersByTimeAsync(45001);}
  expect(html()).not.toContain('PRIVATE');
  closeSheet('automatic');
@@ -352,9 +352,9 @@ it.each(['blur','expiry'])('does not move focus during automatic %s retirement o
  expect(focus.replacement.focus).not.toHaveBeenCalled();
  expect(focus.chooser.focus).not.toHaveBeenCalled();
 });
-it('does not restore focus after a user close is followed by window blur',async()=>{
+it('does not restore focus after a user close is followed by pagehide',async()=>{
  transport();await mount();openFirstSheet();const focus=sheetFocusFixture();
- window.dispatchEvent(new Event('blur'));
+ window.dispatchEvent(new Event('pagehide'));
  closeSheet();
  expect(focus.replacement.focus).not.toHaveBeenCalled();
  expect(focus.chooser.focus).not.toHaveBeenCalled();
@@ -436,8 +436,8 @@ it('resizing desktop → phone mid-review keeps the reviewed set and confirmatio
  commit();await flush();expect(commands).toHaveLength(1);
  resize(false);const desk=html();expect(desk).toContain('c-page c-tc c-tc-desk');expect(desk).toContain('data-stage="result"');expect(desk).toContain('approved');
 });
-it('phone: blur clears the selection and the reviewed private rows',async()=>{
- phoneWindow();transport();await mountAll();click('Select');check('Select PRIVATE E1');click('Review selected timecards');window.dispatchEvent(new Event('blur'));
+it('phone: pagehide clears the selection and the reviewed private rows',async()=>{
+ phoneWindow();transport();await mountAll();click('Select');check('Select PRIVATE E1');click('Review selected timecards');window.dispatchEvent(new Event('pagehide'));
  expect(html()).not.toContain('PRIVATE');expect(html()).not.toMatch(/Approve \d+ timecards?\?/);
 });
 
@@ -617,7 +617,7 @@ it('the set’s result stays when a background read brings the approved rows, an
  rs.stubGlobal('fetch',async(path:string,init?:RequestInit)=>{if(path==='/api/timecards'){const base=ready(15000);return Response.json(commands.length?{...base,cards:base.cards.map(item=>item.source.employeeId==='E1'?{...item,state:'APPROVED',revision:1,history:[{operationId:commands[0].operationId,revision:1,action:'APPROVE',occurredAt:'2026-09-29T12:00:00Z',actorName:'Fictional Reviewer',note:null,sourceHash:'a'.repeat(32),snapshot:item.source}]}:item)}:base);}const c=JSON.parse(String(init?.body)) as TimecardCommand;commands.push(c);return Response.json({status:'approved',operationId:c.operationId,revision:1});});
  await mount();check('Select PRIVATE E1');click('Review selected timecards');check('I checked these hours');commit();await flush();expect(html()).toContain('1 timecard approved');
  await rs.advanceTimersByTimeAsync(10000);const later=html();expect(later).toContain('data-stage="result"');expect(later).toContain('1 timecard approved');expect(later).not.toContain('0 selected');expect(commands).toHaveLength(1);
- window.dispatchEvent(new Event('blur'));expect(html()).not.toContain('PRIVATE');expect(html()).not.toContain('data-stage="result"');
+ window.dispatchEvent(new Event('pagehide'));expect(html()).not.toContain('PRIVATE');expect(html()).not.toContain('data-stage="result"');
 });
 
 // Jose (Nov 21, 2026): Finalize on a timecard asks first. "Finalize timecard" (the sheet's footer once every card is
@@ -657,4 +657,12 @@ it('the Finalize question belongs to its card: opening another timecard drops it
  open('PRIVATE E2');
  // The question was asked for E1; E2's sheet shows its own button, not E1's question.
  expect(has(n=>n.type===DecisionAsk)).toBe(false);expect(has(n=>n.type==='button'&&n.props.children==='Finalize timecard')).toBe(true);expect(commands).toHaveLength(0);
+});
+
+it('preserves a selected timecard on a visible second screen and retires it on offline blur',async()=>{
+ transport();await mount();check('Select PRIVATE E1');click('Review selected timecards');
+ window.dispatchEvent(new Event('blur'));window.dispatchEvent(new Event('focus'));
+ expect(html()).toContain('PRIVATE E1');expect(html()).toMatch(/Approve \d+ timecards?\?/);
+ Object.assign(navigator,{onLine:false});window.dispatchEvent(new Event('blur'));
+ expect(html()).not.toContain('PRIVATE');
 });

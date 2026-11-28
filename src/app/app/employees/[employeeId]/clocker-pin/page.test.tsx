@@ -55,7 +55,7 @@ it('withholds PIN controls and reads for an inactive employee with profile navig
   m.active = false;
   const html = await render();
   expect(html).toContain('Avery Lane is inactive'); expect(html).toContain('Make them active again before you set a PIN.'); expect(html).not.toContain('<form');
-  expect(html).toMatch(/<a class="b-btn b-btn--ghost" href="\/app\/employees\/worker">View their profile<\/a>/); expect(m.read).not.toHaveBeenCalled();
+  expect(html).toMatch(/<a (?=[^>]*class="b-btn b-btn--ghost")(?=[^>]*href="\/app\/employees\/worker")[^>]*>View their profile<\/a>/); expect(m.read).not.toHaveBeenCalled();
 });
 it('does not expose private infrastructure failures and offers retry', async () => {
   m.unavailable = true;

@@ -6,7 +6,7 @@ import { ATTENDANCE_REVIEW_COPY } from "./manager-attendance-review-copy";
 import { keepWhole } from "@/lib/keep-whole";
 import { durationSentence } from "@/lib/duration-format";
 import Link from 'next/link';
-import { offlineListener , visibleWindowBlur} from "@/lib/offline-hold";
+import { offlineListener, visibleWindowBlur } from "@/lib/offline-hold";
 import {ConfiguredAttendancePolicies} from './configured-attendance-policies';
 import {usePrivateFragmentFocus} from './private-fragment-focus';
 import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';

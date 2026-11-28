@@ -102,8 +102,11 @@ export async function runScenario({app,context,page,engine,width,evidenceDirecto
    await page.waitForFunction(({mobile,sectionOwner})=>!document.querySelector('.section-tabs')&&(mobile?document.querySelector('.mobile-nav a[aria-current="page"]')?.getAttribute('href')===sectionOwner:document.querySelector('nav[aria-label="Primary navigation"] a[aria-current]')?.getAttribute('href')===sectionOwner),{mobile,sectionOwner});return;
   }
   if(!mobile&&href==='/app/notifications'){
-   const bell=page.locator('.portal-notification-bell[href="/app/notifications"]:visible').first();
+   const bell=page.locator('.portal-notification-bell:visible').first();
    if(keyboard){await bell.focus();await page.keyboard.press('Enter');}else await bell.click();
+   const preview=page.locator('[data-notification-preview]');await preview.waitFor();
+   const all=preview.getByRole('link',{name:'See all',exact:true});
+   if(keyboard){await all.focus();await page.keyboard.press('Enter');}else await all.click();
    await page.waitForURL(u=>u.pathname===href);await settle();assert.equal(await bell.getAttribute('aria-current'),'page');assert.equal(await page.locator('nav[aria-label="Primary navigation"] a[aria-current]').count(),0,'The account notification page selects no unrelated section');return;
   }
   if(!mobile&&href==='/app/profile'){

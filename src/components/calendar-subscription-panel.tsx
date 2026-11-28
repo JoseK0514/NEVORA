@@ -1,5 +1,4 @@
 'use client';
-import { visibleWindowBlur } from '@/lib/offline-hold';
 import {ArrowClockwiseIcon} from '@phosphor-icons/react/dist/ssr/ArrowClockwise';
 import {useEffect,useRef,useState} from 'react';
 import type {CalendarSubscriptionStatus} from '@/lib/calendar/types';
@@ -72,16 +71,16 @@ export function CalendarSubscriptionPanel({authority,lang="en"}:{authority:strin
  const owner=useRef<ReturnType<typeof createCalendarClient>|null>(null);
  useEffect(()=>{
   const client=createCalendarClient(authority,setState,lang);owner.current=client;
-  const pause=(event?:Event)=>{if(!visibleWindowBlur(event))client.pause();};
+  const pause=()=>client.pause();
   const resume=()=>{if(document.visibilityState!=='visible'||!navigator.onLine)client.pause();else client.start();};
   const visibility=()=>document.visibilityState==='hidden'?pause():resume();
   const end=()=>client.end();
   const storage=(event:StorageEvent)=>{if(event.key===null||event.key==='fuel-portal-account-fence'||event.key==='fuel-portal-owner-generation')end();};
   for(const event of ['blur','pagehide','offline'])window.addEventListener(event,pause);
-  for(const event of ['pageshow','online'])window.addEventListener(event,resume);
+  for(const event of ['focus','pageshow','online'])window.addEventListener(event,resume);
   window.addEventListener('nevora:signout',end);window.addEventListener('storage',storage);document.addEventListener('visibilitychange',visibility);
   resume();
-  return()=>{client.stop();owner.current=null;for(const event of ['blur','pagehide','offline'])window.removeEventListener(event,pause);for(const event of ['pageshow','online'])window.removeEventListener(event,resume);window.removeEventListener('nevora:signout',end);window.removeEventListener('storage',storage);document.removeEventListener('visibilitychange',visibility);};
+  return()=>{client.stop();owner.current=null;for(const event of ['blur','pagehide','offline'])window.removeEventListener(event,pause);for(const event of ['focus','pageshow','online'])window.removeEventListener(event,resume);window.removeEventListener('nevora:signout',end);window.removeEventListener('storage',storage);document.removeEventListener('visibilitychange',visibility);};
  },[authority,lang]);
  return <CalendarSubscriptionView {...state} mobile onCommand={kind=>owner.current?.command(kind)} onCopy={()=>void owner.current?.copy()} onRetry={()=>owner.current?.retry()}/>;
 }

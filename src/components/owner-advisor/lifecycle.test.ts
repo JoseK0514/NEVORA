@@ -1,6 +1,6 @@
 import { expect, it, rs } from '@rstest/core';
 import { bindAdvisorLifecycle } from "./lifecycle";
-it("never restores while unfocused and permanently retires on same-tab signout", () => {
+it("keeps a visible second window active, rechecks storage and permanently retires on signout", () => {
   const win = new EventTarget();
   let focused = true;
   const doc = Object.assign(new EventTarget(), {
@@ -12,9 +12,9 @@ it("never restores while unfocused and permanently retires on same-tab signout",
   expect(controller.start).toHaveBeenCalledTimes(1);
   focused = false;
   win.dispatchEvent(new Event("blur"));
+  expect(controller.pause).not.toHaveBeenCalled();
   win.dispatchEvent(new Event("storage"));
-  win.dispatchEvent(new Event("online"));
-  expect(controller.start).toHaveBeenCalledTimes(1);
+  expect(controller.start).toHaveBeenCalledTimes(2);
   focused = true;
   win.dispatchEvent(new Event("focus"));
   expect(controller.start).toHaveBeenCalledTimes(2);

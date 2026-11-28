@@ -52,3 +52,11 @@ it('forward then back restores the same query without appending history entries'
   expect(journey.canGoBack(destination)).toBe(true);
   expect(journey.restore('/app?view=team', origin)).toBe('locations');
 });
+it('keeps the query when the router commits the source synchronously before the popstate callback runs', () => {
+  const journey=createFinderJourney(),h=history();
+  journey.begin('/app?view=attendance','/app/settings/locations','Locations',h);
+  const origin=h.state;
+  h.replaceState({});journey.commit('/app/settings/locations',h);
+  h.replaceState(origin);journey.commit('/app?view=attendance',h);
+  expect(journey.restore('/app?view=attendance',origin)).toBe('Locations');
+});

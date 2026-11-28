@@ -18,8 +18,8 @@ export function CancelApproval({ requestId, name, when, lang = "en" }: { request
     else if (wasOpen.current) opener.current?.focus();
     wasOpen.current = open;
   }, [open]);
-  if (!open) return <div className="pto-cancel"><button ref={opener} type="button" className="pto-cancel__open b-rowact b-rowact--quiet" aria-label={t.cancelApprovedLabel(name, when)} onClick={() => setOpen(true)}>{t.cancelApproved}</button></div>;
-  return <div className="pto-cancel pto-cancel--open b-ask" role="group" aria-labelledby={`${id}-t`} lang={lang}>
+  if (!open) return <div className="pto-cancel" data-request-id={requestId}><button ref={opener} type="button" className="pto-cancel__open b-rowact b-rowact--quiet" aria-label={t.cancelApprovedLabel(name, when)} onClick={() => setOpen(true)}>{t.cancelApproved}</button></div>;
+  return <div className="pto-cancel pto-cancel--open b-ask" data-request-id={requestId} role="group" aria-labelledby={`${id}-t`} lang={lang}>
     <p className="pto-cancel__t b-ask__t" id={`${id}-t`} ref={title} tabIndex={-1}>{t.cancelConfirmTitle}</p>
     <p className="pto-cancel__s b-ask__s">{t.cancelConfirmBody}</p>
     <TimeOffDecisionForm className="pto-cancel__acts b-ask__acts" label={t.cancelApprovedLabel(name, when)} waitingLine={t.stillApproved}>

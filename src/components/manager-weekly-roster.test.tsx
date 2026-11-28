@@ -270,7 +270,7 @@ it('names the week Today links starting with their visible word', () => {
   const src = readFileSync(join(__dirname, 'manager-weekly-roster.tsx'), 'utf8');
   expect(src).not.toContain('aria-label="Go to this week"');
   // Signed-in Spanish: the words come from the roster's table; both links read the same entries.
-  expect(src.match(/aria-label=\{t\.goToThisWeek\}>\{t\.today\}<\/a>/g)).toHaveLength(2);
+  expect(src.match(/aria-label=\{t\.goToThisWeek\}>\{t\.today\}<\/NavigationLink>/g)).toHaveLength(2);
   expect(`${rosterCopy('en').goToThisWeek}|${rosterCopy('en').today}`).toBe('Today, go to this week|Today');
   expect(rosterCopy('es').goToThisWeek.startsWith(rosterCopy('es').today)).toBe(true);
 });

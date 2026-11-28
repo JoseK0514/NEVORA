@@ -48,6 +48,7 @@ export function CorpPage({ children, label, labelledBy, className, lang }: { chi
 /** `focusTarget`: the page moves focus to this title after an in-page navigation, so it takes `tabIndex={-1}`. */
 export function CorpTitle({ title, sub, actions, id, wide, subAside, focusTarget }: { title: ReactNode; sub?: ReactNode; actions?: ReactNode; id?: string; wide?: boolean; subAside?: ReactNode; focusTarget?: boolean }) {
   return <header className={wide ? "c-title c-title--wide" : "c-title"}>
+    <FinderBackLink title />
     <div className="c-title__row"><h1 id={id} tabIndex={focusTarget ? -1 : undefined}>{title}</h1>{actions ? <div className="c-title__actions">{actions}</div> : null}</div>
     {subAside ? <div className="c-title__subrow"><span className="c-title__sub">{sub}</span>{subAside}</div> : sub ? <span className="c-title__sub">{sub}</span> : null}
   </header>;
@@ -249,7 +250,7 @@ export function CorpNote({ children, center, icon, announce }: { children: React
 /** `phoneOnly`: shown on a phone only (tablets and desktop have the sidebar, so the page keeps its CorpTitle there). */
 export function CorpNav({ back, title, right, titleId, phoneOnly }: { back?: { href: string; label: ReactNode; ariaLabel?: string }; title?: ReactNode; right?: ReactNode; titleId?: string; phoneOnly?: boolean }) {
   return <div className={phoneOnly ? "c-nav c-nav--phone" : "c-nav"}>
-    {back ? <CorpBackLink className="c-nav__back" href={back.href} label={back.ariaLabel}><CaretLeftIcon className="c-ic" weight="bold" aria-hidden="true" />{back.label}</CorpBackLink> : <FinderBackLink className="c-nav__back" />}
+    {back ? <CorpBackLink className="c-nav__back" href={back.href} label={back.ariaLabel}><CaretLeftIcon className="c-ic" weight="bold" aria-hidden="true" />{back.label}</CorpBackLink> : <FinderBackLink className="c-nav__back" empty={<span />} />}
     {title ? <h1 className="c-nav__title" id={titleId}>{title}</h1> : <span />}
     <span className="c-nav__right">{right ?? null}</span>
   </div>;

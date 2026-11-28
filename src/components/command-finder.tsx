@@ -103,8 +103,8 @@ const finderInitials = (name: string) => name.split(/\s+/).filter(Boolean).slice
 export function CommandFinder({ role, payroll, context }: { role: UserRole; payroll?: PayrollCapabilities; context?: NavContext }) {
   const router = useRouter();
   const pathname = usePathname(), search = useSearchParams()?.toString();
-  const restoreQuery = useRef<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
+  const restoreFinder = useRef<(event: PopStateEvent) => void>(() => {});
   const input = useRef<HTMLInputElement>(null);
   const returnTo = useRef<HTMLElement | null>(null);
   const [query, setQuery] = useState("");
@@ -200,18 +200,21 @@ export function CommandFinder({ role, payroll, context }: { role: UserRole; payr
 
   // Bind returns to actual history entries, not the last two pages visited. A query never leaves this shell's memory.
   useEffect(() => {
-    const restore = (event: PopStateEvent) => {
-      restoreQuery.current = finderJourney.restore(window.location.pathname + window.location.search + window.location.hash, event.state);
-      if (restoreQuery.current !== null) {
-        open(undefined, restoreQuery.current);
-        restoreQuery.current = null;
-      } else close();
+    restoreFinder.current = (event: PopStateEvent) => {
+      const restoredQuery = finderJourney.restore(window.location.pathname + window.location.search + window.location.hash, event.state);
+      if (restoredQuery !== null) open(undefined, restoredQuery);
+      else close();
     };
+  });
+  useEffect(() => {
+    // Keep one listener through router commits. Next can synchronously render inside its own popstate listener;
+    // removing/readding ours on that render would skip the very event that must restore the query.
+    const restore = (event: PopStateEvent) => restoreFinder.current(event);
     const end = () => { finderJourney.reset(); setQuery(""); setRemote({state: "idle", data: null, at: 0}); close(); };
     window.addEventListener("popstate", restore);
     window.addEventListener(PRIVATE_SESSION_ENDED, end);
     return () => { window.removeEventListener("popstate", restore); window.removeEventListener(PRIVATE_SESSION_ENDED, end); };
-  });
+  }, []);
   useEffect(() => {
     finderJourney.commit(window.location.pathname + window.location.search + window.location.hash, window.history);
   }, [pathname, search]);
@@ -227,7 +230,7 @@ export function CommandFinder({ role, payroll, context }: { role: UserRole; payr
   useEffect(() => { if (keyboard) document.getElementById(`command-finder-${current}`)?.scrollIntoView?.({ block: "nearest" }); }, [current, keyboard]);
 
   return <>
-    <button type="button" className="command-finder-trigger" onClick={event => open(event.currentTarget)} aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K">
+    <button type="button" className="command-finder-trigger" aria-label={F.trigger} onClick={event => open(event.currentTarget)} aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K">
       <MagnifyingGlassIcon size={18} weight="bold" aria-hidden="true" /><span>{F.trigger}</span><kbd ref={hint} aria-hidden="true" suppressHydrationWarning />
     </button>
     <dialog ref={dialog} className="command-finder" aria-label={own ? F.dialogOwn : F.dialog} onClose={closed}

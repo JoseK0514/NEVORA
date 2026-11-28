@@ -1,6 +1,7 @@
 "use client";
 
 import "./corp.css";
+import {CaretLeftIcon} from "@phosphor-icons/react/dist/ssr/CaretLeft";
 import { NavigationLink } from "../navigation-link";
 import { finderBackLabel, returnToFinder, useFinderReturn } from "../finder-back-link";
 import { usePathname, useRouter } from "next/navigation";
@@ -51,7 +52,7 @@ export function CorpBackLink({ href, className, children, label }: { href: strin
   };
   // Gap closure (Nov 23, 2026): the back link sits in every page's title bar, so it prefetches on intent; on sight it fetched
   // the parent page again after each access renewal (6 reads a minute on Payroll export).
-  return <NavigationLink className={className} href={finderVisit?.origin ?? href} aria-label={finderVisit ? finderBackLabel(lang) : label} onClick={onClick} intent="auto">{finderVisit ? <>‹ {finderBackLabel(lang)}</> : children}</NavigationLink>;
+  return <NavigationLink className={className} href={finderVisit?.origin ?? href} aria-label={finderVisit ? finderBackLabel(lang) : label} onClick={onClick} intent="auto">{finderVisit ? <><CaretLeftIcon className="c-ic" size={20} weight="bold" aria-hidden="true" />{finderBackLabel(lang)}</> : children}</NavigationLink>;
 }
 
 /** The error card's "Try again": refreshes the current page's server data. */

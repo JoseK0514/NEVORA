@@ -1,11 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import {useEffect, useRef, useState, type RefObject} from 'react';
+import {useEffect, useRef, useSyncExternalStore, type RefObject} from 'react';
 import {createPortal} from 'react-dom';
 import {XIcon} from '@phosphor-icons/react/dist/ssr/X';
 import type {EmployeeNotifications} from '@/lib/employee-view';
-import {notificationTitle} from '@/lib/notification-inbox-view';
+import {rowText} from './notification-inbox';
 import {usePortalLang} from '@/lib/i18n/portal-lang';
 import {actionMenuGeometry} from './action-menu-geometry';
 import {isPopoverOpen} from './kit/popover-open';
@@ -16,14 +16,16 @@ export function latestNotifications(items: EmployeeNotifications['items']) {
   return [...items].sort((left, right) => Date.parse(right.at) - Date.parse(left.at)).slice(0, 4);
 }
 
+const subscribeToMount = () => () => {};
+
 /** One disclosure of the existing fenced snapshot. Opening never fetches or marks anything read. */
 export function NotificationPreview({id, trigger, ready, refreshing, onOpenChange, pathname}: {
   id: string; trigger: RefObject<HTMLButtonElement | null>; ready: EmployeeNotifications | null;
   refreshing: boolean; onOpenChange: (open: boolean) => void; pathname: string | null;
 }) {
-  const menu = useRef<HTMLDivElement>(null), [mounted, setMounted] = useState(false);
+  const menu = useRef<HTMLDivElement>(null);
+  const mounted = useSyncExternalStore(subscribeToMount, () => true, () => false);
   const lang = usePortalLang(), t = NOTIFICATION_COPY[lang];
-  useEffect(() => setMounted(true), []);
   useEffect(() => {
     const element = menu.current, button = trigger.current;
     if (!element || !button) return;
@@ -67,7 +69,7 @@ export function NotificationPreviewItems({ready, refreshing, close}: {ready: Emp
     {!ready ? <p role="status" className={styles.status}>{refreshing ? t.loading : t.failedTitle}</p> : <>
       {ready.coverage === 'partial' ? <p role="status" className={styles.status}>{t.partial}</p> : null}
       {ready.items.length ? <ul className={styles.items}>{latestNotifications(ready.items).map(item => {
-        const text = notificationTitle(item, lang);
+        const text = rowText(item, lang);
         return <li key={item.id}><Link href={item.href} prefetch={false} onClick={close} className={styles.item}>
           <span className={styles.title}>{text.title}</span>
           {text.detail ? <span className={styles.detail}>{text.detail}</span> : null}

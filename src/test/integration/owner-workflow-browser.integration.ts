@@ -66,3 +66,36 @@ it('remembers the Owner pay reminder dismissal and uses the refreshed revision f
     }
   });
 });
+
+it('time-off Keep never decides; one explicit decision saves once from detail, list, Inbox and approved requests in English and Spanish', async () => {
+  const evidence = process.env.NEVORA_OWNER_INBOX_EVIDENCE;
+  if (!evidence) throw Error('Select an external Owner browser evidence directory.');
+  const {timeOffDecisionScenarios} = await import('../../../scripts/time-off-decision-browser-scenarios.mjs');
+  const runtime = createRequire(resolve('tools/ci-browser-runtime/package.json'))('playwright');
+  await withOwnedTestResources(async defer => {
+    const app = await createOwnedNextApp(evidence, {production: true, portalHttpsOrigin: OWNED_COLLAB_ORIGIN});
+    defer(() => app.close());
+    await seedOwnedApp(app.database.executor);
+    const fixture = await seedOwnedScenario(app.database.executor, 'LEAVEDECISION', 0);
+    const query = (text: string, values: unknown[] = []) => app.database.executor.query({text,values});
+    const proxy = await startOwnedTlsProxy({[OWNED_COLLAB_ORIGIN]: app.url});
+    defer(() => proxy.close());
+    for (const engine of ['chromium', 'webkit']) {
+      const browser = await runtime[engine].launch();
+      try {
+        const context = await browser.newContext({proxy:{server:proxy.server},ignoreHTTPSErrors:true,serviceWorkers:'block',viewport:{width:390,height:844},hasTouch:true});
+        const page = await context.newPage();page.setDefaultTimeout(25000);
+        await page.goto(OWNED_COLLAB_ORIGIN+'/login');
+        await page.getByLabel('Employee ID',{exact:true}).fill('QAOWNER');
+        await page.getByLabel('Password',{exact:true}).fill(TEST_PASSWORD);
+        await page.getByRole('button',{name:'Sign in',exact:true}).click();
+        await page.waitForURL((url:URL)=>url.pathname==='/app');
+        for (const lang of ['en','es']) {
+          await query("INSERT INTO user_language_preferences(employee_id,language) VALUES('QAOWNER',$1) ON CONFLICT(employee_id) DO UPDATE SET language=excluded.language",[lang]);
+          const records = await timeOffDecisionScenarios({page,origin:OWNED_COLLAB_ORIGIN,query,employeeId:fixture.actors[0],evidence,label:engine,lang});
+          expect(records).toHaveLength(5);
+        }
+      } finally {await browser.close();}
+    }
+  });
+}, 900000);

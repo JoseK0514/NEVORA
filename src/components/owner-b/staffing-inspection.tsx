@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { TodayShift } from '@/lib/today/project';
 import type { ClockMonitorEmployee } from '@/lib/time-clock';
 import { formatClockTime, weekStartFor } from '@/lib/date-utils';
@@ -47,7 +47,7 @@ function Contact({employeeId, lang}: {employeeId: string; lang: 'en' | 'es'}) {
   }, [employeeId]);
   if (contact.state !== 'ready') return <p role="status">{contact.state === 'loading' ? t.checking : t.contactUnavailable}</p>;
   const phone = contact.phone, dial = phone?.replace(/(?!^\+)[^\d]/g, '');
-  return phone && dial ? <BButtonLink kind="ghost" href={`tel:${dial}`}>{t.call} {phoneDisplay(phone)}</BButtonLink> : <p>{t.noPhone}</p>;
+  return phone && dial ? <BButtonLink big kind="ghost" href={`tel:${dial}`}>{t.call} {phoneDisplay(phone)}</BButtonLink> : <p>{t.noPhone}</p>;
 }
 export function StaffingPersonDetails({employeeId, shifts, open, timeZone, lang}: {employeeId: string; shifts: TodayShift[]; open: ClockMonitorEmployee[]; timeZone: string; lang: 'en' | 'es'}) {
   const t = STAFFING_COPY[lang], assigned = shifts.filter(shift => shift.employeeId === employeeId), clock = open.find(person => person.employeeId === employeeId);
@@ -61,9 +61,9 @@ export function StaffingPersonDetails({employeeId, shifts, open, timeZone, lang}
     <BList label={t.scheduled}>{assigned.map(shift => <BRow key={shift.id} title={`${stamp(shift.startAt)} – ${time(shift.endAt)}`} extra={!clock && shift.firstClockInAt ? `${t.punch} · ${stamp(shift.firstClockInAt)}` : undefined} sub={[shift.locationName, shift.positionName, staffingStatus(shift, lang)].filter(Boolean).join(' · ')} />)}</BList>
     <div className="staff-inspection__actions">
       <Contact key={employeeId} employeeId={employeeId} lang={lang}/>
-      {assigned.map(shift => <BButtonLink key={shift.id} kind="ghost" href={`/app/schedule?week=${weekStartFor(new Intl.DateTimeFormat('en-CA', {timeZone, year: 'numeric', month: '2-digit', day: '2-digit'}).format(new Date(shift.startAt)))}&location=${encodeURIComponent(shift.locationId)}&day=${new Intl.DateTimeFormat('en-CA', {timeZone, year: 'numeric', month: '2-digit', day: '2-digit'}).format(new Date(shift.startAt))}`}>{t.schedule}{assigned.length > 1 ? ` · ${time(shift.startAt)}` : ''}</BButtonLink>)}
-      <BButtonLink kind="ghost" href={`/app/timecards#timecard-${encodeURIComponent(employeeId)}`}>{t.timecard}</BButtonLink>
-      <BButtonLink kind="ghost" href={`/app/employees/${encodeURIComponent(employeeId)}`}>{t.profile}</BButtonLink>
+      {assigned.map(shift => <BButtonLink key={shift.id} big kind="ghost" href={`/app/schedule?week=${weekStartFor(new Intl.DateTimeFormat('en-CA', {timeZone, year: 'numeric', month: '2-digit', day: '2-digit'}).format(new Date(shift.startAt)))}&location=${encodeURIComponent(shift.locationId)}&day=${new Intl.DateTimeFormat('en-CA', {timeZone, year: 'numeric', month: '2-digit', day: '2-digit'}).format(new Date(shift.startAt))}`}>{t.schedule}{assigned.length > 1 ? ` · ${time(shift.startAt)}` : ''}</BButtonLink>)}
+      <BButtonLink big kind="ghost" href={`/app/timecards#timecard-${encodeURIComponent(employeeId)}`}>{t.timecard}</BButtonLink>
+      <BButtonLink big kind="ghost" href={`/app/employees/${encodeURIComponent(employeeId)}`}>{t.profile}</BButtonLink>
     </div>
   </div>;
 }
@@ -74,7 +74,7 @@ function InspectionBody({selection, shifts, open, timeZone, lang, onSelect}: {se
   const time = (at: number | string) => formatClockTime(at, timeZone, lang === 'es' ? 'es-PR' : 'en-US');
   const selected = 'hour' in selection ? shiftsInHour(shifts, selection.hour) : [];
   return <div ref={body} className="staff-inspection" lang={lang}>
-    <div className="staff-inspection__close"><BButton kind="ghost" onClick={() => close?.()}>{t.close}</BButton></div>
+    <div className="staff-inspection__close"><BButton big kind="ghost" onClick={() => close?.()}>{t.close}</BButton></div>
     {'employeeId' in selection ? <StaffingPersonDetails employeeId={selection.employeeId} shifts={shifts} open={open} timeZone={timeZone} lang={lang}/> : <>
       <h2>{time(selection.hour)} – {time(selection.hour + 3_600_000)}</h2>
       <BList label={t.hour}>{selected.map(shift => <BRow key={shift.id} title={shift.employeeName} sub={`${time(shift.startAt)} – ${time(shift.endAt)} · ${shift.locationName}`} end={staffingStatus(shift, lang)} onClick={() => onSelect({employeeId: shift.employeeId})}/>)}</BList>
@@ -83,7 +83,17 @@ function InspectionBody({selection, shifts, open, timeZone, lang, onSelect}: {se
   </div>;
 }
 export function StaffingInspection({selection, onSelect, onClose, ...props}: {selection: StaffSelection | null; onSelect: (value: StaffSelection) => void; onClose: () => void; shifts: TodayShift[]; open: ClockMonitorEmployee[]; timeZone: string; lang: 'en' | 'es'}) {
-  return <QuietSheet open={selection !== null} onClose={onClose} label={STAFFING_COPY[props.lang].scheduled}>
+  const opener = useRef<HTMLElement | null>(null);
+  const wasOpen = useRef(false);
+  useLayoutEffect(() => {
+    if (selection !== null && !wasOpen.current) opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    wasOpen.current = selection !== null;
+  }, [selection]);
+  const close = () => {
+    onClose();
+    if (opener.current?.isConnected) opener.current.focus({preventScroll: true});
+  };
+  return <QuietSheet open={selection !== null} onClose={close} label={STAFFING_COPY[props.lang].scheduled}>
     {selection ? <InspectionBody selection={selection} onSelect={onSelect} {...props}/> : null}
   </QuietSheet>;
 }

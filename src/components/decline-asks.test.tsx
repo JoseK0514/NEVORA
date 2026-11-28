@@ -185,3 +185,22 @@ it('Rondo weekly plan: Decline asks first, Keep plan sends nothing, the commit d
  tap('Decline');const commit=all(asks()[0]).filter(n=>n.type==='button').at(-1)!;(commit.props.onClick as ()=>void)();render();
  expect(onDecline).toHaveBeenCalledOnce();expect(asks()).toHaveLength(0);
 });
+
+it('time-off submits only an explicit decision once before pending renders, and unlocks after the action settles',async()=>{
+ root=()=><TimeOffDecisionForm><input type="hidden" name="requestId" value="req-guard"/><TimeOffReviewActions corp/></TimeOffDecisionForm>;
+ render();
+ const form=all().find(node=>node.type==='form')!;
+ const currentTarget={};
+ class Button {constructor(public name:string,public value:string,public form:unknown=currentTarget,public disabled=false){}}
+ rs.stubGlobal('HTMLButtonElement',Button);
+ const onSubmit=form.props.onSubmit as (event:unknown)=>void;
+ const submit=(submitter:unknown)=>{const preventDefault=rs.fn();onSubmit({currentTarget,nativeEvent:{submitter},preventDefault});return preventDefault;};
+ for(const button of [null,new Button('decision',''),new Button('decision','APPROVED',{}),new Button('decision','APPROVED',currentTarget,true)])
+  expect(submit(button)).toHaveBeenCalledOnce();
+ expect(submit(new Button('decision','APPROVED'))).not.toHaveBeenCalled();
+ expect(submit(new Button('decision','APPROVED'))).toHaveBeenCalledOnce();
+ const data=new FormData();data.set('requestId','req-guard');data.set('decision','APPROVED');
+ await (form.props.action as (data:FormData)=>Promise<void>)(data);
+ expect(sends.leave).toEqual([{requestId:'req-guard',decision:'APPROVED'}]);
+ expect(submit(new Button('decision','DENIED'))).not.toHaveBeenCalled();
+});

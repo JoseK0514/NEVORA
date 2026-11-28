@@ -5,6 +5,7 @@ import { expect, it, rs } from '@rstest/core';
 import { PortalLangProvider } from "@/lib/i18n/portal-lang";
 import { AppShell } from "./app-shell";
 import { NavIcon } from "./nav-icon";
+import { NotificationPreviewItems } from "./notification-preview";
 
 const navigationMock = rs.hoisted(() => ({ pathname: "/app/my-time" }));
 rs.mock("next/navigation", () => ({ usePathname: () => navigationMock.pathname, useRouter: () => ({ push: () => {}, replace: () => {}, refresh: () => {} }), useSearchParams: () => new URLSearchParams() }));
@@ -208,14 +209,29 @@ it.each(['MANAGER','OWNER'] as const)('opens %s More from the header avatar and 
  expect(html.split('id="portal-account-menu"')[1]).toContain('href="/app/profile" class="nevora-action-menu-item"');
 });
 
+// The popover is portalled after hydration; the shell owns one accessible trigger and its content keeps See all.
+function expectNotificationAccess(html: string) {
+ const buttons=html.match(/<button[^>]*class="portal-notification-bell"[^>]*>/g) ?? [];
+ expect(buttons).toHaveLength(1);
+ const button=buttons[0] ?? "";
+ expect(button).toContain('type="button"');
+ expect(button).toContain('aria-haspopup="dialog"');
+ expect(button).toContain('aria-expanded="false"');
+ const target=button.match(/popoverTarget="([^"]+)"/i)?.[1];
+ expect(target).toBeTruthy();
+ expect(button).toContain(`aria-controls="${target}"`);
+ const preview=renderToStaticMarkup(<NotificationPreviewItems ready={null} refreshing={false} close={()=>{}} />);
+ expect(preview).toContain('href="/app/notifications"');
+ expect(preview).toContain('See all');
+}
+
 it.each(['EMPLOYEE','LEAD'] as const)('push_disabled_profile_and_inbox_accessible shell affordances for %s',role=>{
  const {html}=render(role);expect(html).toContain('href="/app/profile"');expect(html).not.toContain('portal-device-settings');
  // Jose (Nov 15, 2026, item 12): Notifications is reached from the one top-bar bell (the layout always passes its
  // authority), not from a sidebar or rail entry, as for Owners and Managers.
  navigationMock.pathname='/app/my-time';
  const withBell=renderToStaticMarkup(<AppShell workspaceName="Northside Services" notificationAuthority="fictional-view-authority" operationalAuthority={company} user={{id:'actor',firstName:'Sam',lastName:'Cruz',role}}>Content</AppShell>);
- expect(withBell.match(/href="\/app\/notifications"/g)).toHaveLength(1);
- expect(withBell).toMatch(/<a href="\/app\/notifications" class="portal-notification-bell"/);
+ expectNotificationAccess(withBell);
  expect(withBell.split('aria-label="Primary navigation"')[1].split('</nav>')[0]).not.toContain('/app/notifications');
 });
 
@@ -235,7 +251,7 @@ it.each(['MANAGER','OWNER'] as const)('gives %s one More link (the header avatar
  const html=renderToStaticMarkup(<AppShell workspaceName="QA" notificationAuthority="fictional-view-authority" operationalAuthority={company} user={{id:'actor',firstName:'Sam',lastName:'Cruz',role}}>Content</AppShell>);
  const header=html.split('<header class="mobile-header">')[1].split('</header>')[0];
  const mobile=html.split('aria-label="Mobile navigation"')[1].split('</nav>')[0];
- expect(header.match(/href="\/app\/notifications"/g)).toHaveLength(1);
+ expectNotificationAccess(header);
  expect(html.match(/href="\/app\/more"/g)).toHaveLength(1);
  expect(mobile).not.toContain('href="/app/more"');
  expect(mobile).not.toContain('nevora-action-menu-chevron');

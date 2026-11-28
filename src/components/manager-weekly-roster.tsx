@@ -85,7 +85,7 @@ const editHref = (shift: RosterShift) => `/app/schedule/edit?shiftId=${encodeURI
 function Block({ shift, person, onLeave = false, place }: { shift: RosterShift; person: string; onLeave?: boolean; place?: AxisPlace }) {
   const lang = usePortalLang(), t = rosterCopy(lang);
   const hint = [t.clock(`${formatTime(shift.startTime)} – ${formatTime(shift.endTime)}`), shift.position, shift.location, shift.status === "PUBLISHED" ? null : statusWord(shift.status, t), onLeave ? t.needsCoverHint : null].filter(Boolean).join(" · ");
-  return <Link className={`cm-block${shift.status === "DRAFT" ? " draft" : ""}${onLeave ? " conflict" : ""}`} href={editHref(shift)} title={hint}
+  return <Link prefetch={false} className={`cm-block${shift.status === "DRAFT" ? " draft" : ""}${onLeave ? " conflict" : ""}`} href={editHref(shift)} title={hint}
     data-cut={place?.cut || undefined} style={place ? { [place.end ? "right" : "left"]: `${place.end ? place.right : place.left}%`, width: `${place.width}%` } : undefined}>
     {onLeave ? <WarningIcon className="cm-block__warn" size={13} weight="bold" aria-hidden="true" /> : null}
     <span aria-hidden="true"><CorpTime lang={lang}>{allDayIn(range(shift.startTime, shift.endTime), t)}</CorpTime></span>
@@ -312,7 +312,7 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
     if (live) return <span className="c-meta c-sched-state" data-tone={live.problem && redKey === shift.id ? "red" : undefined}>{live.text}</span>;
     return shift.status === "DRAFT" ? <span className="c-meta c-sched-state" data-tone="amber">{t.draft}</span> : corp?.changedShiftIds?.includes(shift.id) ? <span className="c-meta c-sched-state" data-tone="amber">{t.changed}</span> : null;
   };
-  const corpShiftRow = ({ shift, employee }: (typeof dayShifts)[number]) => <li key={`shift-${shift.id}`}><Link className="c-row c-sched-row" href={editHref(shift)}>
+  const corpShiftRow = ({ shift, employee }: (typeof dayShifts)[number]) => <li key={`shift-${shift.id}`}><Link prefetch={false} className="c-row c-sched-row" href={editHref(shift)}>
     <DayTime start={shift.startTime} end={shift.endTime} />
     <CorpAvatar name={employee.name} initials={initials(employee.name).toUpperCase()} />
     <span className="c-row__main">
@@ -400,7 +400,7 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
           {/* Nov 14 inspection (RA-10): an empty day's "+ Add" is a real link (named for the person and day), shown on
             keyboard focus and on touch screens as well as on hover. */}
           {shifts.length ? axis ? <span className="cm-tl">{blocks}</span> : blocks
-            : absenceKnown(employee.id) && !fullDayAbsence(leave) ? <Link className="cm-add" href={newShift(date, employee.id)} aria-label={t.addFor(employee.name, t.dayLabel(date).weekday, t.dayLabel(date).day)}>{t.add}</Link> : null}
+            : absenceKnown(employee.id) && !fullDayAbsence(leave) ? <Link prefetch={false} className="cm-add" href={newShift(date, employee.id)} aria-label={t.addFor(employee.name, t.dayLabel(date).weekday, t.dayLabel(date).day)}>{t.add}</Link> : null}
         </td>;
       })}
     </tr>;

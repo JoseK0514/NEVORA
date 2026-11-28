@@ -32,7 +32,7 @@ type Closed = "session" | "forbidden" | "disabled";
 type Fault = "invalid" | "unavailable";
 export type ManagerRondoReader = <T extends ManagerRondoContext | ManagerRondoWeek | ManagerRondoAnswer>(query: ManagerRondoQuery, signal?: AbortSignal) => Promise<ManagerRondoRead<T>>;
 
-const stepAway = () => document.visibilityState === "hidden" || !document.hasFocus();
+const stepAway = () => document.visibilityState === "hidden" || (!navigator.onLine && !document.hasFocus());
 const lease = <T extends { validForMs: number },>(data: T, receivedAt: number): Lease<T> => ({ data, until: receivedAt + data.validForMs });
 /** "Mon, Nov 30": the day column, as the schedule names a day. */
 const dayText = (date: string, lang: Lang = "en") => lang === "en"

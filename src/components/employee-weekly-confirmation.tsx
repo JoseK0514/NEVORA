@@ -22,13 +22,15 @@ export function EmployeeWeeklyConfirmation({weekStart,expectedRevisionId,intent,
  const subscribe=useCallback((notify:()=>void)=>{
   const lifecycleGeneration=generation;
   const clear=()=>{lifecycleGeneration.current++;setResult({status:'blocked',reason:'view_left'});};
-  const hidden=()=>{if(document.visibilityState==='hidden')clear();};
-  const refresh=()=>{router.refresh();};
-  window.addEventListener('blur',clear);window.addEventListener('pagehide',clear);document.addEventListener('visibilitychange',hidden);window.addEventListener('focus',refresh);
+  let retired=false;
+  const leave=()=>{retired=true;clear();};
+  const refresh=()=>{if(retired&&document.visibilityState!=='hidden'){retired=false;router.refresh();}};
+  const hidden=()=>{if(document.visibilityState==='hidden')leave();else refresh();};
+  window.addEventListener('pageshow',refresh);window.addEventListener('pagehide',leave);document.addEventListener('visibilitychange',hidden);
   // Form availability promises that this lifetime's leave handlers are armed.
   // A view already hidden during hydration must retire before exposing a command.
   hidden();lifecycleReady.current=true;notify();
-  return()=>{lifecycleReady.current=false;lifecycleGeneration.current++;window.removeEventListener('blur',clear);window.removeEventListener('pagehide',clear);document.removeEventListener('visibilitychange',hidden);window.removeEventListener('focus',refresh);};
+  return()=>{lifecycleReady.current=false;lifecycleGeneration.current++;window.removeEventListener('pageshow',refresh);window.removeEventListener('pagehide',leave);document.removeEventListener('visibilitychange',hidden);};
  },[router]);
  const ready=useSyncExternalStore(subscribe,useCallback(()=>lifecycleReady.current,[]),()=>false);
  const retryable=!result||result.status==='outcome_unknown'||result.status==='unavailable';

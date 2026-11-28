@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useRef, useState, useTransition, type ReactNode, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { isNextRouterError } from "next/dist/client/components/is-next-router-error";
 import { reviewTimeOffAction } from "@/app/app/requests/actions";
@@ -31,10 +31,21 @@ export function TimeOffDecisionForm({ className, label, checkHref, waitingLine, 
   const [asked, setAsked] = useState(false);
   const [checking, startCheck] = useTransition();
   const notice = useRef<HTMLDivElement>(null);
+  const submitting = useRef(false);
+  function explicitDecision(event: FormEvent<HTMLFormElement>) {
+    const button = (event.nativeEvent as SubmitEvent).submitter;
+    // An absent/default submitter is not a decision. Lock synchronously before React updates pending.
+    if (submitting.current || !(button instanceof HTMLButtonElement) || button.form !== event.currentTarget
+      || button.disabled || button.name !== "decision" || !["APPROVED", "DENIED", "CANCELLED"].includes(button.value)) {
+      event.preventDefault(); return;
+    }
+    submitting.current = true;
+  }
   async function decide(formData: FormData) {
     setUnknown(false); setAsked(false);
     try { await reviewTimeOffAction(formData); }
     catch (error) { if (isNextRouterError(error)) throw error; setUnknown(true); }
+    finally { submitting.current = false; }
   }
   // The pressed button is gone, so the notice takes focus and a keyboard or screen reader starts from it.
   useEffect(() => { if (unknown) notice.current?.focus(); }, [unknown]);
@@ -44,7 +55,7 @@ export function TimeOffDecisionForm({ className, label, checkHref, waitingLine, 
   }
   // The check came back and this request is still here, so it is still waiting: decide again.
   const waiting = unknown && asked && !checking;
-  return <form action={decide} className={className} aria-label={label}>
+  return <form action={decide} onSubmit={explicitDecision} className={className} aria-label={label}>
     {unknown && !waiting ? <div ref={notice} tabIndex={-1} className="tod-unknown">
       <BCallout tone="amber" icon="unknown" role="alert" title={t.notConfirmed}
         action={{ label: checking ? t.checking : t.checkRequest, onClick: check }}>

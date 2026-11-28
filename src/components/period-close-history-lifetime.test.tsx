@@ -23,11 +23,11 @@ const flush = () => rs.advanceTimersByTimeAsync(0);
 beforeEach(() => { host.cursor = 0; host.mounted = false; host.slots = []; host.effects = []; rs.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] }); rs.stubGlobal('window', new EventTarget()); rs.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible' })); rs.stubGlobal('navigator', { onLine: true }); });
 afterEach(() => { cleanup?.(); cleanup = undefined; rs.unstubAllGlobals(); rs.useRealTimers(); });
 
-it.each(['blur', 'offline', 'pagehide', 'hidden'])('%s withdraws history and fences a pending response', async event => {
+it.each(['offline-blur', 'offline', 'pagehide', 'hidden'])('%s withdraws history and fences a pending response', async event => {
   let resolve!: (value: Response) => void;
   rs.stubGlobal('fetch', () => new Promise<Response>(r => { resolve = r; }));
   await mount(); load(); await flush();
-  if (event === 'hidden') { Object.assign(document, { visibilityState: 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); } else window.dispatchEvent(new Event(event));
+  if (event === 'hidden') { Object.assign(document, { visibilityState: 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); } else if (event === 'offline-blur') { Object.assign(navigator,{onLine:false}); window.dispatchEvent(new Event('blur')); } else window.dispatchEvent(new Event(event));
   resolve(Response.json(body())); await flush();
   expect(html()).not.toContain('PRIVATE'); expect(html()).toContain('History paused');
 });
