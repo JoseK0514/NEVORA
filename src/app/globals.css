@@ -13784,7 +13784,6 @@ html.mobile-keyboard-open :is(.availability-savebar, .employee-create-savebar, .
 input[type="number"]::-webkit-inner-spin-button {
   flex: none;
   margin-inline-start: var(--nevora-arrow-gap);
-  align-self: center;
 }
 /* Firefox draws its step buttons as part of the control. Start-align its editor
    so the text and native buttons occupy opposite ends of small fields. */
