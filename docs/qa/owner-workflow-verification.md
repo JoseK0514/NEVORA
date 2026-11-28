@@ -22,7 +22,7 @@ The app ran in production build mode on loopback with fictional accounts and dis
 | Add shift | Added two shifts in one form, observed saving feedback and verified both rows. Database tests cover a rejected batch rolling back. |
 | Add employee | Selected hire, termination and birth dates and checked keyboard focus returned to each trigger. Selected all eligible locations, cleared one and checked the mixed selection. |
 | Staff import | Opened the isolated, provisioned company workspace, selected a roster file, reviewed the preview, saved and inspected the receipt. |
-| Time-off requests | Opened Approved and Declined. Recorded decisions with a note and without a note, and checked the stored text or SQL NULL. The list and pending count use one guarded read. No controlled comparison established a latency improvement. |
+| Time-off requests | Opened Approved and Declined. Recorded decisions with a note and without a note, and checked the stored text or SQL NULL. The list and pending count use one guarded read. The local timing comparison appears below. |
 | Copy previous week | Dropped the response after the copy committed, retried with the same operation ID and reached the receipt. The weekly-hours warning opened the weekly limit settings. |
 | Saved weeks | Opened a saved template, renamed it, immediately edited a shift, then reloaded and verified the note. The targeted regression passed on both engines at 390 and 1440 px. |
 | Standalone dashboard | Search returned matches and an empty result. Different desktop and mobile statuses and a follow-up note survived reload in both engines and both viewport sizes. The test used fresh browser profiles. |
@@ -38,6 +38,19 @@ The app ran in production build mode on loopback with fictional accounts and dis
 | Migration and restore | 21 passed on the corrected application. Migration 0080 follows 0079. The canonical onboarding manifest matched the source. |
 | Roster integration | 18 passed on fetched Collab. The routed import browser scenario also passed on that revision. |
 | Responsive layout | Five Owner routes, five widths from 320 to 1440 px, default and 200% root text, two engines. All 100 layouts had zero document overflow. Axe reported zero violations in 20 sampled views. The responsive sweep used the final pay-card CSS. The consecutive-edit regression separately exercised the final template code. |
+
+## Time-off tab timings
+
+On the same Mac, each build ran separately against its own local PostgreSQL database with the same fictional decision records. The clock ran from clicking a tab until the matching employee row appeared. Each cell gives the median of eight measured transitions after one warm-up. The baseline was `595d33bf8` and the candidate contained the application from `eda8b8f67`. Values describe this small local fixture.
+
+| Browser | Width | Approved before → after | Declined before → after |
+| --- | --- | --- | --- |
+| Chromium | 390 px | 89.5 → 51.5 ms | 92 → 44 ms |
+| Chromium | 1440 px | 91 → 53.5 ms | 90 → 50 ms |
+| WebKit | 390 px | 209.5 → 154.5 ms | 222.5 → 152.5 ms |
+| WebKit | 1440 px | 213.5 → 156 ms | 220.5 → 153 ms |
+
+The candidate median was lower in 8 of eight browser, width and tab combinations.
 
 ## Open findings and limits
 
