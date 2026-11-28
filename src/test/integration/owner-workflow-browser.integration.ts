@@ -354,7 +354,22 @@ it('keeps all seven dates and the selected location when inspecting shifts on de
           expect(new URL(page.url()).searchParams.get('rosterReturn')).toBe(roster);
           await page.getByRole('link', {name: 'Cancel', exact: true}).first().click();
           await fullWeek.waitFor({state: 'visible'});
-          await page.screenshot({path: resolve(evidence, engine + '-full-week-' + (location ?? 'all') + '.png')});
+          if (phone) {
+            const firstDay = fullWeek.locator('.cm-agenda__heading').first();
+            await firstDay.evaluate((heading: HTMLElement) => heading.scrollIntoView({block: 'center', behavior: 'instant'}));
+            await page.waitForFunction(() => {
+              const heading = document.querySelector<HTMLElement>('#schedule-week-agenda .cm-agenda__heading');
+              if (!heading) return false;
+              const box = heading.getBoundingClientRect();
+              const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+              if (!hit || !heading.contains(hit)) return false;
+              for (let element: HTMLElement | null = heading; element; element = element.parentElement) {
+                if (Number(getComputedStyle(element).opacity) < 0.99) return false;
+              }
+              return true;
+            });
+          }
+          await page.screenshot({animations: 'disabled', path: resolve(evidence, engine + '-full-week-' + (location ?? 'all') + '.png')});
         }
       } finally { await browser.close(); }
     }
