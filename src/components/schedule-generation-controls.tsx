@@ -1,5 +1,6 @@
 "use client";
 
+import Link from 'next/link';
 import type { GenerationSetupException } from '../lib/scheduling/generation/setup';
 import { useActionState, useState } from 'react';
 import { useFormStatus } from 'react-dom';
@@ -24,7 +25,7 @@ function Coverage({coverage}:{coverage:ScheduleGenerationReview['coverage']}) {c
 function SetupExceptions({exceptions}:{exceptions:GenerationSetupException[]}) {
   const t=scheduleCopy(usePortalLang()).generate;
   if(!exceptions.length) return null;
-  return <details className="schedule-generation-setup"><summary>{t.reviewSetup(exceptions.length)}</summary><ul>{exceptions.map((location,index)=><li key={index}><strong>{location.locationName}</strong>{location.issues.map((issue,i)=><span key={i}>{issue.message}</span>)}<div className="schedule-generation-setup-links">{[...new Map(location.issues.filter(issue=>issue.href).map(issue=>[issue.href,issue])).values()].map(issue=><a key={issue.href} className="schedule-generation-action secondary" href={issue.href}>{issue.label}</a>)}</div></li>)}</ul></details>;
+  return <details className="schedule-generation-setup"><summary>{t.reviewSetup(exceptions.length)}</summary><ul>{exceptions.map((location,index)=><li key={index}><strong>{location.locationName}</strong>{location.issues.map((issue,i)=><span key={i}>{issue.message}</span>)}<div className="schedule-generation-setup-links">{[...new Map(location.issues.flatMap(issue=>issue.href ? [[issue.href,issue.label] as const] : [])).entries()].map(([href,label])=><Link key={href} className="schedule-generation-action secondary" href={href}>{label}</Link>)}</div></li>)}</ul></details>;
 }
 export function GenerationFeedback({state}:{state:GenerationActionState}) {
   const words=scheduleCopy(usePortalLang()),t=words.generate;

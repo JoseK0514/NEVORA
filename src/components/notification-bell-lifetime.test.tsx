@@ -12,7 +12,8 @@ import {useNotificationsSnapshot} from './notification-bell';
 let cleanup:void|(()=>void);
 let pending:{signal:AbortSignal;resolve:(response:Response)=>void}[];
 const flush=()=>rs.advanceTimersByTimeAsync(0);
-async function mount(){useNotificationsSnapshot('a'.repeat(64));cleanup=host.effect?.();await flush();}
+function BellHarness(){useNotificationsSnapshot('a'.repeat(64));return null;}
+async function mount(){BellHarness();cleanup=host.effect?.();await flush();}
 async function ready(index:number){pending[index].resolve(Response.json({state:'ready',kind:'notifications',observedAt:new Date().toISOString(),validForMs:45000,coverage:'complete',items:[]}));await flush();}
 beforeEach(()=>{
  pending=[];host.effect=undefined;host.changed.mockClear();

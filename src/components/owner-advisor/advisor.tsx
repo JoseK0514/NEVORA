@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CalendarDotsIcon } from "@phosphor-icons/react/dist/ssr/CalendarDots";
 import { EyeSlashIcon } from "@phosphor-icons/react/dist/ssr/EyeSlash";
@@ -45,7 +46,7 @@ function Sources({ sources, evidence, clock = {}, shownAt, t, lang }: { sources:
     <ul className="oa-sources" aria-label={t.sources}>
       {sources.map((s, i) => isBusinessCitationHref(s.href) && evidence?.length ? <BusinessCitationItem key={i} source={s} evidence={evidence} /> : (
         <li key={i}>
-          <a href={s.href}>{briefingSource(s.label, lang)}</a>
+          {s.href === "/app" || s.href.startsWith("/app/") ? <Link href={s.href}>{briefingSource(s.label, lang)}</Link> : <a href={s.href}>{briefingSource(s.label, lang)}</a>}
           {shownAt !== undefined && whenText(s.observedAt, clock.timeZone, clock.today, lang) === shownAt ? null : <span>
             {t.observed}{" "}
             <time dateTime={s.observedAt}>

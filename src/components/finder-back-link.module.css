@@ -13,3 +13,13 @@
 :global(.c-page:has(.c-nav:not(.c-nav--phone))) .titleReturn {display: none;}
 @media (max-width: 760px) {:global(.c-page:has(.c-nav)) .titleReturn {display: none;}}
 @media (hover: hover) {.titleReturn:hover {text-decoration: underline;}}
+
+/* Search can enter a top-level page whose ordinary parent link is hidden. Keep this return below the shell icons. */
+@media (max-width: 760px) {
+  :global(:is(#c-root, html) .app-shell[data-nv-b] .b-back[data-finder-return]) {
+    display: inline-flex !important;
+    position: static !important;
+    max-width: calc(100% - 2 * var(--b-gutter));
+    margin: 0 var(--b-gutter) var(--b-space-8);
+  }
+}

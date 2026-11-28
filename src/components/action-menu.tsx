@@ -193,6 +193,11 @@ export function ActionMenu({
         popover="auto"
         // Review B2 (NV-324): a menu popover is a named group (a label on a role-less div is ignored); a sheet is a dialog.
         role={sheet ? "dialog" : "group"}
+        onClick={event => {
+          if (event.target instanceof Element && event.target.closest('a[href]')) {
+            event.currentTarget.hidePopover();
+          }
+        }}
         aria-modal={sheet || undefined}
         aria-label={ariaLabel ?? W.actionsFor(label)}
       >

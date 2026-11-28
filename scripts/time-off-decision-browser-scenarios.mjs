@@ -5,9 +5,11 @@ import {mkdir,writeFile} from 'node:fs/promises';
 /** Owned fictional database only. query returns rows, never a production connector. */
 export async function timeOffDecisionScenarios({page,origin,query,employeeId,evidence,label,lang='en',checkDefaultSubmit=true}) {
  await mkdir(evidence,{recursive:true});const results=[];
+ const [available] = await query("SELECT d::date::text AS date FROM generate_series(current_date,current_date+20,interval '1 day') d WHERE NOT EXISTS(SELECT 1 FROM shifts s JOIN schedules p ON p.id=s.schedule_id WHERE s.employee_id=$1 AND p.status='PUBLISHED' AND s.date BETWEEN d::date-1 AND d::date+1) ORDER BY d LIMIT 1",[employeeId]);
+ assert.ok(available?.date,'Fictional date inside the list staffing window without a published assignment');
  for(const [surface,decision] of [['detail','APPROVED'],['list','APPROVED'],['list','DENIED'],['inbox','APPROVED'],['approved','CANCELLED']]) {
   const id=randomUUID(),initial=surface==='approved'?'APPROVED':'PENDING';
-  await query("INSERT INTO time_off_requests(id,employee_id,start_date,end_date,reason,status,reviewed_by,reviewed_at) VALUES($1,$2,'2027-09-22','2027-09-22','Decision journey fixture',$3,CASE WHEN $3='APPROVED' THEN 'QAOWNER' END,CASE WHEN $3='APPROVED' THEN now() END)",[id,employeeId,initial]);
+  await query("INSERT INTO time_off_requests(id,employee_id,start_date,end_date,reason,status,reviewed_by,reviewed_at) VALUES($1,$2,$4,$4,'Decision journey fixture',$3,CASE WHEN $3='APPROVED' THEN 'QAOWNER' END,CASE WHEN $3='APPROVED' THEN now() END)",[id,employeeId,initial,available.date]);
   const row=async()=> (await query('SELECT status,decline_note FROM time_off_requests WHERE id=$1',[id]))[0];
   await page.goto(origin+(surface==='detail'?'/app/requests?tab=pending&requestId='+id:surface==='approved'?'/app/requests?tab=approved':surface==='inbox'?'/app/inbox?filter=requests':'/app/requests?tab=pending'));
   if(surface==='inbox') {
@@ -38,7 +40,7 @@ export async function timeOffDecisionScenarios({page,origin,query,employeeId,evi
    assert.equal(await submit.isDisabled(),true);
    const keep=form.locator('.b-ask__keep');if(await keep.count())assert.equal(await keep.isDisabled(),true);
    const start=Date.now();while((await row()).status!==decision){if(Date.now()-start>15000)throw Error('Decision not stored: '+id);await page.waitForTimeout(50);}
-   await page.waitForURL(url=>surface==='inbox'?url.pathname==='/app/inbox':surface==='approved'?url.searchParams.get('cancelled')==='1':url.searchParams.get('reviewed')==='1');
+   await page.waitForURL(url=>(surface==='inbox'||surface==='detail')?url.pathname==='/app/inbox':url.pathname==='/app/requests'&&!url.searchParams.has('requestId')&&url.searchParams.get('tab')===(surface==='approved'?'approved':'pending'));
    await page.unroute('**/app/requests*',observe);assert.equal(posts,1,'Exactly one POST for explicit confirmation');
    const stored=await row();assert.equal(stored.decline_note,decision==='DENIED'?'Fictional decline note':null);
    await page.screenshot({path:`${evidence}/${label}-${lang}-${surface}-${decision}.png`,fullPage:false});
