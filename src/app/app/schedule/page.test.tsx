@@ -391,3 +391,12 @@ it('the "…" menu opens Schedule activity for the week shown',async()=>{
  f.role='OWNER';f.locations=[{id:'main',shortName:'Main Office'}];
  expect(await html()).toContain('href="/app?week=2026-10-05&amp;view=activity"><strong>Activity</strong>');
 });
+
+it('renders one pay estimate for the Owner and none for a Manager', async () => {
+  f.role = 'OWNER';
+  f.locations = [{ id: 'main', shortName: 'Main Office' }];
+  const output = await html();
+  expect(output.match(/id="schedule-labor-cost"/g)).toHaveLength(1);
+  f.role = 'MANAGER';
+  expect(await html()).not.toContain('id="schedule-labor-cost"');
+});
