@@ -121,13 +121,13 @@ dialog.pdt-panel {
 
 .pdt-month-value {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(5.4em, auto);
+  grid-template-columns: minmax(0, 1fr) 4.75em;
   align-items: center;
   gap: var(--b-space-4);
   min-inline-size: 0;
 }
 
-.pdt-panel :is(select, input[type="number"]) {
+.pdt-panel :is(select, input[inputmode="numeric"]) {
   inline-size: 100%;
   min-inline-size: 0;
   border: 1px solid var(--b-field-edge);
@@ -135,11 +135,18 @@ dialog.pdt-panel {
   background-color: var(--b-btn-surface);
 }
 
-.pdt-month-value input[type="number"] {
+.pdt-month-value input[inputmode="numeric"] {
   padding-inline: var(--b-space-8);
   text-align: start;
 }
 
+.pdt-panel input[aria-invalid="true"] { border-color: var(--b-red); }
+.pdt-panel > p:is([role="status"], [role="alert"]) {
+  margin: var(--b-space-8) var(--pdt-inset);
+  color: var(--b-red);
+  font-size: var(--b-fs-meta);
+  line-height: var(--b-lh-meta);
+}
 .pdt-panel .pdt-select { position: relative; min-inline-size: 0; }
 .pdt-panel .pdt-select > select {
   appearance: none;
@@ -219,6 +226,7 @@ dialog.pdt-panel {
 
 .pdt-actions button:first-child:nth-last-child(3) { margin-inline-end: auto; border-color: transparent; color: var(--b-ink2); }
 .pdt-actions button[data-primary] { border-color: transparent; background: var(--b-teal); color: var(--b-btn-surface); }
+.pdt-actions button[data-primary]:disabled { background: var(--b-disabled-bg); color: var(--b-grey-on-fill); }
 
 .pdt-field .pdt-trigger:focus-visible,
 .pdt-panel :is(button, select, input):focus-visible {
@@ -255,8 +263,11 @@ dialog.pdt-panel {
 }
 
 @media (max-width: 359px) {
+  .pdt-actions { gap: var(--b-space-4); }
+  .pdt-actions button { padding-inline: var(--b-space-8); }
   .pdt-month { gap: var(--b-space-4); }
-  .pdt-month-value { grid-template-columns: minmax(0, 1fr) 4.9em; }
+  .pdt-month-value { grid-template-columns: minmax(0, 1fr) 4.1em; }
   .pdt-month .pdt-select > select { padding-inline: var(--b-space-4) 24px; }
-  .pdt-month .pdt-select > svg { inset-inline-end: var(--b-space-8); }
+  .pdt-month .pdt-select > svg, .pdt-time .pdt-select > svg { inset-inline-end: var(--b-space-8); }
+  .pdt-time .pdt-select > select { padding-inline: var(--b-space-8) 26px; }
 }
