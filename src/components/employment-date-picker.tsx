@@ -11,16 +11,29 @@ import { usePortalLang } from "@/lib/i18n/portal-lang";
 import { EMPLOYMENT_DATES_COPY } from "./employment-date-fields-phase3-copy";
 import "./employment-date-picker.css";
 
-const firstYear = Number(EARLIEST_EMPLOYMENT_DATE.slice(0, 4));
 const iso = (date: Date) => date.toISOString().slice(0, 10);
-const utc = (year: number, month: number, day = 1) => new Date(Date.UTC(year, month, day));
+const utc = (year: number, month: number, day = 1) => {
+  const date = new Date(0);
+  date.setUTCFullYear(year, month, day);
+  return date;
+};
 
 /** Keep the form's named, validatable date input. The visible button opens the same calendar for pointer and keyboard. */
-export function EmploymentDatePicker({ id, label, name, initial, inputRef, checkOrder }: {
+type DatePickerProps = {
   id: string; label: string; name: string; initial: string; inputRef: RefObject<HTMLInputElement | null>;
-  /** The hire/termination order rule; a date outside that rule passes none. */ checkOrder?: () => void;
+  checkOrder?: () => void;
+};
+
+export function EmploymentDatePicker(props: DatePickerProps) {
+  return <CalendarDatePicker {...props} min={EARLIEST_EMPLOYMENT_DATE} describedBy={props.id + "-help"} />;
+}
+
+export function CalendarDatePicker({ id, label, name, initial, inputRef, checkOrder, min, openDate, describedBy, onPick }: DatePickerProps & {
+  min?: string; openDate?: string; describedBy?: string; onPick?: (value: string) => void;
 }) {
   const lang = usePortalLang(), t = EMPLOYMENT_DATES_COPY[lang], locale = lang === "es" ? "es-PR" : "en-US";
+  const firstYear = min ? Number(min.slice(0, 4)) : 1;
+  const yearError = min ? t.floor : t.yearFormat;
   const trigger = useRef<HTMLButtonElement>(null);
   const focusDay = useRef(false);
   const [value, setValue] = useState(initial);
@@ -28,7 +41,7 @@ export function EmploymentDatePicker({ id, label, name, initial, inputRef, check
   const [yearText, setYearText] = useState("");
   const [errorId, setErrorId] = useState("");
   const fullDate = (date: Date) => date.toLocaleDateString(locale, { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
-  const changeView = (date: Date) => { setView(date); setYearText(String(date.getUTCFullYear())); };
+  const changeView = (date: Date) => { setView(date); setYearText(String(date.getUTCFullYear()).padStart(4, "0")); };
   useLayoutEffect(() => {
     if (focusDay.current && view) {
       focusDay.current = false;
@@ -38,7 +51,8 @@ export function EmploymentDatePicker({ id, label, name, initial, inputRef, check
   function open() {
     trigger.current?.focus({ preventScroll: true });
     const now = new Date();
-    changeView(value ? new Date(value + "T00:00:00Z") : utc(now.getFullYear(), now.getMonth(), now.getDate()));
+    const start = value || openDate;
+    changeView(start ? new Date(start + "T00:00:00Z") : utc(now.getFullYear(), now.getMonth(), now.getDate()));
   }
   function close() {
     setView(null);
@@ -48,6 +62,7 @@ export function EmploymentDatePicker({ id, label, name, initial, inputRef, check
     field.setCustomValidity("");
     checkOrder?.();
     setValue(field.value);
+    onPick?.(field.value);
   }
   function pick(next: string) {
     const field = inputRef.current;
@@ -78,11 +93,11 @@ export function EmploymentDatePicker({ id, label, name, initial, inputRef, check
     <span className="employment-date">
       <button type="button" ref={trigger} id={id + "-button"} className="employment-date__trigger" aria-haspopup="dialog"
         aria-expanded={!!view} aria-labelledby={id + "-label " + id + "-value"} data-invalid={errorId ? true : undefined}
-        aria-describedby={[id + "-help", errorId].filter(Boolean).join(" ")} onClick={open} data-empty={!value || undefined}>
+        aria-describedby={[describedBy, errorId].filter(Boolean).join(" ")} onClick={open} data-empty={!value || undefined}>
         <span id={id + "-value"}>{visibleText}</span><CalendarBlankIcon size={20} weight="bold" aria-hidden="true" />
       </button>
-      <input ref={inputRef} id={id} aria-label={label} type="date" name={name} defaultValue={initial} min={EARLIEST_EMPLOYMENT_DATE}
-        data-underflow={t.floor} autoComplete="off" tabIndex={-1} aria-hidden="true" aria-describedby={id + "-help"}
+      <input ref={inputRef} id={id} aria-label={label} type="date" name={name} defaultValue={initial} min={min}
+        data-underflow={min ? t.floor : undefined} autoComplete="off" tabIndex={-1} aria-hidden="true" aria-describedby={describedBy}
         onFocus={() => trigger.current?.focus()} onChange={event => changed(event.currentTarget)} />
     </span>
     {view && createPortal(<QuietSheet open onClose={close} label={label}>
@@ -101,7 +116,7 @@ export function EmploymentDatePicker({ id, label, name, initial, inputRef, check
           <button type="button" aria-label={t.next} disabled={year === 9999 && month === 11}
             onClick={() => changeView(utc(year, month + 1))}><CaretRightIcon size={18} weight="bold" aria-hidden="true" /></button>
         </div>
-        {!validYear && <p role="status" id={id + "-year-floor"}>{t.floor}</p>}
+        {!validYear && <p role="status" id={id + "-year-floor"}>{yearError}</p>}
         <div className="employment-calendar__days">
           {Array.from({length: 7}, (_, i) => <span key={i} aria-hidden="true">{utc(2023, 0, 1 + i).toLocaleDateString(locale, { weekday: "short", timeZone: "UTC" })}</span>)}
           {Array.from({length: utc(year, month + 1, 0).getUTCDate()}, (_, i) => {

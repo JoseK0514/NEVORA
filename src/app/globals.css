@@ -13775,3 +13775,10 @@ html.mobile-keyboard-open :is(.availability-savebar, .employee-create-savebar, .
 .employee-correction-day { display: none; }
 .employee-correction-change { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .employee-correction-change s { opacity: .6; }
+
+/* Give native number steppers their own space, including in right-aligned payroll and scheduling fields. */
+input[type="number"]::-webkit-inner-spin-button {
+  flex: none;
+  margin-inline-start: .625em;
+  align-self: center;
+}

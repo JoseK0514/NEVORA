@@ -370,3 +370,17 @@
 @media (max-width: 480px) {
   :is(#c-root, html) .c-tpl .tpl-fields { grid-template-columns: minmax(0, 1fr); }
 }
+
+:is(#c-root, html) .deadline-rule[open] > summary .c-rules__v { display: none; }
+.deadline-form { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--b-space-2, 8px) var(--b-space-4, 16px); inline-size: min(100%, 36rem); }
+.deadline-fields { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: var(--b-space-3, 12px); }
+.deadline-fields .c-field, .deadline-fields .employment-date__trigger > span { min-inline-size: 0; overflow-wrap: anywhere; }
+.deadline-fields .employment-date__trigger { gap: var(--b-space-3, 12px); }
+.deadline-zone { color: var(--b-grey); font-weight: 400; margin-inline-start: .25em; }
+.deadline-time { position: relative; }
+.deadline-time > svg { position: absolute; inset-inline-end: 14px; inset-block-start: 50%; transform: translateY(-50%); color: var(--b-teal); pointer-events: none; }
+:is(#c-root, html) .deadline-time > input.c-in { inline-size: 100%; padding-inline-end: calc(20px + 28px) !important; }
+.deadline-time input::-webkit-calendar-picker-indicator { margin: 0; opacity: 0; position: absolute; inset-inline-end: 0; inline-size: 44px; block-size: 100%; cursor: pointer; }
+.deadline-form > button[type=submit] { grid-column: 1; grid-row: 2; }
+.deadline-form > .deadline-clear { grid-column: 2; grid-row: 2; justify-self: start; min-block-size: var(--b-target, 44px); }
+.deadline-form > .c-rf-error { grid-column: 1 / -1; }

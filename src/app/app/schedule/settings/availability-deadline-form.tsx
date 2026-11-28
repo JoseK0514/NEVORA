@@ -1,0 +1,52 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { ClockIcon } from "@phosphor-icons/react/dist/ssr/Clock";
+import { CalendarDatePicker } from "@/components/employment-date-picker";
+import { ActionForm } from "@/components/wave-b-forms";
+import { isValidIsoDate } from "@/lib/date-utils";
+import { zoneAbbreviation } from "@/lib/time-zone-label";
+import { localDateTimeToInstant } from "@/lib/business-time";
+import { setAvailabilityDeadlineAction } from "../actions";
+import { scheduleWords, type ScheduleLang } from "../schedule-copy";
+
+export function AvailabilityDeadlineForm({ week, initial, timeZone, lang }: {
+  week: string; initial: string; timeZone: string; lang: ScheduleLang;
+}) {
+  const t = scheduleWords(lang).rules;
+  const [initialDay, initialTime] = initial.split("T");
+  const [day, setDay] = useState(isValidIsoDate(initialDay) ? initialDay : "");
+  const [time, setTime] = useState(initialTime ?? "");
+  const dateInput = useRef<HTMLInputElement>(null);
+  const [calendarKey, setCalendarKey] = useState(0);
+  const local = day ? `${day}T${time}` : "";
+  let zone = timeZone;
+  try {
+    zone = zoneAbbreviation(timeZone, new Date(localDateTimeToInstant(`${day || week}T${time || "12:00"}`, timeZone)));
+  } catch { /* A repeated or skipped local time has no single abbreviation. The server explains it on submit. */ }
+  function clear() {
+    setDay("");
+    setTime("");
+    setCalendarKey(key => key + 1);
+    requestAnimationFrame(() => document.getElementById("deadline-date-button")?.focus());
+  }
+  return <ActionForm action={setAvailabilityDeadlineAction} className="deadline-form" failure={t.deadlineFailure}
+    submit={{ label: t.saveDeadline, pendingLabel: t.saving, className: "c-btn" }}>
+    <input type="hidden" name="returnTo" value="/app/schedule/settings" />
+    <input type="hidden" name="weekStart" value={week} />
+    <input type="hidden" name="availabilityDeadline" value={local} />
+    <div className="deadline-fields">
+      <div className="c-field"><label className="c-field__label" id="deadline-date-label" htmlFor="deadline-date-button">{t.deadlineDate}</label>
+        <CalendarDatePicker key={calendarKey} id="deadline-date" label={t.deadlineDate} name="deadlineDay" inputRef={dateInput}
+          initial={day} openDate={week} onPick={next => { setDay(next); if (!next) setTime(""); }} />
+      </div>
+      <div className="c-field"><label className="c-field__label" htmlFor="deadline-time">{t.deadlineTime} <span className="deadline-zone">{zone}</span></label>
+        <div className="deadline-time"><ClockIcon size={20} weight="bold" aria-hidden="true" />
+          <input id="deadline-time" className="c-in" type="time" step={60} required={!!day} disabled={!day} value={time}
+            onChange={event => setTime(event.currentTarget.value)} />
+        </div>
+      </div>
+    </div>
+    {day ? <button className="c-link deadline-clear" type="button" onClick={clear}>{t.clearDeadline}</button> : null}
+  </ActionForm>;
+}

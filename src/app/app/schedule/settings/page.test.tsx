@@ -330,7 +330,11 @@ it("renders the selected week's deadline with workspace-local input and safe ret
  const html=renderToStaticMarkup(await ScheduleSettingsPage({searchParams:Promise.resolve({week:"2030-10-07",deadlineSaved:"1"})}));
  expect(html).toContain('name="weekStart" value="2030-10-07"');
  expect(html).toContain('name="returnTo" value="/app/schedule/settings"');
- expect(html).toContain('value="2030-10-04T09:00"');
+ expect(html).toContain('name="availabilityDeadline" value="2030-10-04T09:00"');
+ expect(html).toContain('id="deadline-date-button"');
+ expect(html).toContain('type="time" step="60" required=""');
+ expect(html).toContain('class="deadline-zone">AST</span>');
+ expect(html).not.toContain('type="datetime-local"');
  expect(html).toContain('role="status">Availability deadline saved.');
  expect(html).toContain('href="/app/schedule?week=2030-10-07"');
 });

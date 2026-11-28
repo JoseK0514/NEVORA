@@ -24,7 +24,7 @@ import { listCoverageWindows, listEmployeeHourTargets, listLocationStaffingSetti
 import { addCoverageWindowFormAction, replaceCoverageWindowPositionRequirementsAction, deleteCoverageWindowAction, saveScheduleHealthSettingsFormAction } from "./actions";
 import { formatTimeRange } from "@/lib/date-utils";
 
-import { setAvailabilityDeadlineAction } from "../actions";
+import { AvailabilityDeadlineForm } from "./availability-deadline-form";
 import { getWeekSettings } from "@/lib/data/week-settings";
 import { getWorkspace } from "@/lib/data/workspaces";
 import { businessDate, formatBusinessDateTimeInput } from "@/lib/business-time";
@@ -94,7 +94,7 @@ export default async function ScheduleSettingsPage({ searchParams }: {
 
   // Quiet (v4, approved Oct 23): five rows, each with its current value; a row opens its settings in place.
   // Links into a section (#coverage-staffing, #target-…) open it through ManagerIssueFocus.
-  const deadlineValue = weekSettings?.availabilityDeadline ? zonedDay(weekSettings.availabilityDeadline, workspace.timeZone, lang) : t.notSet;
+  const deadlineValue = weekSettings?.availabilityDeadline ? zonedDay(weekSettings.availabilityDeadline, workspace.timeZone, lang, true) : t.notSet;
   const staffValues = [...new Set(staffing.map(location => location.minimumStaffPerShift))];
   const staffingValue = !staffing.length ? t.noLocations : staffing.some(location => location.minimumStaffPerShift === null || location.requiresDesignatedLead === null) ? t.needsSetup
     : staffValues.length === 1 ? t.perShift(staffValues[0]) : t.varies;
@@ -216,16 +216,12 @@ export default async function ScheduleSettingsPage({ searchParams }: {
               : <p className="c-st__msg c-st__msg--error form-error" role="alert">{t.settingFailed}</p>}
           </div>
         </details>
-        <details className="c-rules__rule" open={open.deadline || undefined}>
-          <Summary title={t.deadlineTitle} detail={t.deadlineDetail} value={deadlineValue} />
+        <details className="c-rules__rule deadline-rule" open={open.deadline || undefined}>
+          <Summary title={t.deadlineTitle} detail={t.weekOf(weekRange(weekStart, lang))} value={deadlineValue} />
           <div className="c-rules__body" id="rules-deadline">
-            <ActionForm action={setAvailabilityDeadlineAction} className="c-rf-inline" failure={t.deadlineFailure} submit={{label: t.save, pendingLabel: t.saving, ariaLabel: t.saveDeadline, className: "c-btn c-btn--secondary"}}>
-              <input type="hidden" name="returnTo" value="/app/schedule/settings" />
-              <input type="hidden" name="weekStart" value={weekStart} />
-              <div className="c-field"><label className="c-field__label" htmlFor="rules-deadline-input">{t.weekOf(weekRange(weekStart, lang))}</label>
-                <input id="rules-deadline-input" className="c-in" type="datetime-local" name="availabilityDeadline" aria-describedby="deadline-help" defaultValue={params.availabilityDeadline ?? formatBusinessDateTimeInput(weekSettings?.availabilityDeadline, workspace.timeZone)} />
-                <span className="c-field__help" id="deadline-help">{t.deadlineHelp(workspace.timeZone.replaceAll("_", " "))}</span></div>
-            </ActionForm>
+            <AvailabilityDeadlineForm key={`${weekStart}:${params.availabilityDeadline ?? weekSettings?.availabilityDeadline ?? ""}`}
+              week={weekStart} initial={params.availabilityDeadline ?? formatBusinessDateTimeInput(weekSettings?.availabilityDeadline, workspace.timeZone)}
+              timeZone={workspace.timeZone} lang={lang} />
           </div>
         </details>
         <details className="c-rules__rule">
