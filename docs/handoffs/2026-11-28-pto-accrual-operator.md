@@ -30,7 +30,9 @@ Evidence directory: `.omo/evidence/pto-accrual/` in the detached worktree.
 
 Scenario observables in focused tests: exact-selector rejection; zero/partial receipts retained; wrong identities rejected; Owner denial before read; no mutation on read; source limit returned without records; HTTP 401/403/503 distinctions; malformed/lost post stays unknown; reviewed expectation sent unchanged; localized blocked/zero/deferred messages; absent evidence not invented; authoritative refresh after save; old partial cannot settle unknown; denied state removes private receipt; StrictMode/replacement read ignores prior result; source operation address recorded before any send; allowlisted return uses fetched person and dates.
 
-## Coordinator gates still required
+## Feature-lane handoff and coordinator results
+
+The coordinator completed the combined database, unit, browser and production-mode checks after this feature handoff. The two baseline entrypoint omissions were registered and all twelve inventory checks passed. [Combined Owner verification](../qa/owner-workflow-cleanup.md)
 
 No database, browser, build or full-suite runs in this lane. Added assertions to `src/test/integration/company-access-pr-pto.integration.ts` for zero-award receipt recovery, partial receipt recovery despite later employment-date edits, period discovery, manager denial, changed-preview rejection without writes, matching post and replay. Run that existing SQL suite centrally. Also run existing generic timecard-accrual SQL regression because the shared SQL now accepts the optional preview expectation.
 
