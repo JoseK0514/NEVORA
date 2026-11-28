@@ -139,7 +139,8 @@ try {
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.waitForURL('**/app');
   };
-  for (const width of [390, 1440]) {
+  let ownerPassword = config.BOOTSTRAP_PASSWORD;
+  for (const width of [1440, 390]) {
     const context = await browser.newContext({ viewport: { width, height: 1000 } });
     await context.route('**/*', (route) => {
       const url = new URL(route.request().url());
@@ -156,12 +157,22 @@ try {
     await page.waitForURL('**/login?error=invalid');
     assert(await page.getByText('Employee ID or password is incorrect.').isVisible());
     await page.getByLabel('Employee ID', { exact: true }).fill(config.BOOTSTRAP_EMPLOYEE_ID);
-    await page.getByLabel('Password', { exact: true }).fill(config.BOOTSTRAP_PASSWORD);
+    await page.getByLabel('Password', { exact: true }).fill(ownerPassword);
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    if (ownerPassword === config.BOOTSTRAP_PASSWORD) {
+      await page.waitForURL(url => url.pathname === '/reset-access');
+      await page.waitForFunction(() => !location.hash);
+      ownerPassword = 'Fictional Cedar Owner replacement password 123!';
+      await page.locator('#reset-password').fill(ownerPassword);
+      await page.locator('#reset-confirm-password').fill(ownerPassword);
+      await page.getByRole('button', { name: 'Save new password', exact: true }).click();
+      await page.getByRole('heading', { name: 'Password updated', exact: true }).waitFor();
+      await signIn(page, config.BOOTSTRAP_EMPLOYEE_ID, ownerPassword);
+    }
     await page.waitForURL('**/app');
     await page.goto(`${app.url}/app/settings/workspace`);
     assert.equal(await page.getByLabel('Business name', { exact: true }).inputValue(), config.COMPANY_NAME);
-    assert.equal(await page.getByLabel('Business timezone', { exact: true }).inputValue(), config.COMPANY_TIME_ZONE);
+    assert.equal(await page.getByLabel('Time zone', { exact: true }).inputValue(), config.COMPANY_TIME_ZONE);
     await page.keyboard.press('Tab');
     assert(await page.evaluate(() => document.activeElement !== document.body));
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
