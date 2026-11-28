@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { CalendarBlankIcon } from "@phosphor-icons/react/dist/ssr/CalendarBlank";
+import { CaretDownIcon } from "@phosphor-icons/react/dist/ssr/CaretDown";
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/ssr/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/ssr/CaretRight";
 import { createPortal } from "react-dom";
@@ -106,9 +107,9 @@ export function CalendarDatePicker({ id, label, name, initial, inputRef, checkOr
         <div className="employment-calendar__nav">
           <button type="button" aria-label={t.previous} disabled={year === firstYear && month === 0}
             onClick={() => changeView(utc(year, month - 1))}><CaretLeftIcon size={18} weight="bold" aria-hidden="true" /></button>
-          <select aria-label={t.month} value={month} onChange={e => changeView(utc(year, Number(e.target.value)))}>
+          <span className="employment-calendar__month"><select aria-label={t.month} value={month} onChange={e => changeView(utc(year, Number(e.target.value)))}>
             {Array.from({length: 12}, (_, i) => <option key={i} value={i}>{monthName(i)}</option>)}
-          </select>
+          </select><CaretDownIcon size={16} weight="bold" aria-hidden="true" /></span>
           <input aria-label={t.year} inputMode="numeric" maxLength={4} value={yearText} onFocus={e => e.target.select()}
             onChange={e => { const next = e.target.value; setYearText(next);
               if (/^\d{4}$/.test(next) && Number(next) >= firstYear) setView(utc(Number(next), month)); }}
