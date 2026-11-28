@@ -1,7 +1,7 @@
 'use client';
 
 import {NavigationLink as Link} from './navigation-link';
-import {useCallback, useEffect, useRef, useSyncExternalStore, type RefObject} from 'react';
+import {useEffect, useRef, useSyncExternalStore, type RefObject} from 'react';
 import {createPortal} from 'react-dom';
 import {XIcon} from '@phosphor-icons/react/dist/ssr/X';
 import type {EmployeeNotifications} from '@/lib/employee-view';
@@ -75,21 +75,18 @@ export function NotificationPreview({id, trigger, ready, refreshing, issue, onRe
 
 export function NotificationPreviewItems({ready, refreshing, issue, onRetry, close}: PreviewRead & {close: () => void}) {
   const lang = usePortalLang(), t = NOTIFICATION_COPY[lang];
-  // If a successful retry removes its focused button, keep keyboard focus in the open preview.
-  const retryButton = useCallback((button: HTMLButtonElement | null) => {
-    if (!button) return;
-    return () => {
-      const panel = button.closest<HTMLElement>('[data-notification-preview]');
-      if (button === document.activeElement && panel && isPopoverOpen(panel)) panel.querySelector<HTMLHeadingElement>('h2')?.focus({preventScroll:true});
-    };
-  }, []);
   const status = issue === 'ended' ? t.sessionTitle : issue === 'denied' ? t.accessChanged :
     issue === 'offline' ? t.offline : issue === 'paused' ? t.pausedTitle : refreshing ? t.loading : t.failedTitle;
   return <>
     {!ready ? <>
       <p role="status" className={styles.status}>{status}</p>
-      {issue === 'failed' && onRetry && <button type="button" ref={retryButton} className={styles.retry} aria-disabled={refreshing} aria-busy={refreshing}
-        onClick={() => {if (!refreshing) onRetry();}}>{refreshing ? t.retrying : t.tryAgain}</button>}
+      {issue === 'failed' && onRetry && <button type="button" className={styles.retry} aria-disabled={refreshing} aria-busy={refreshing}
+        onClick={event => {
+          if (refreshing) return;
+          // The retry control disappears on success. Keep focus on an element that survives the read.
+          event.currentTarget.closest('[data-notification-preview]')?.querySelector('h2')?.focus({preventScroll:true});
+          onRetry();
+        }}>{refreshing ? t.retrying : t.tryAgain}</button>}
       {issue === 'ended' && <Link href="/login" className={styles.all} onClick={close}>{t.signIn}</Link>}
     </> : <>
       {ready.coverage === 'partial' ? <p role="status" className={styles.status}>{t.partial}</p> : null}
