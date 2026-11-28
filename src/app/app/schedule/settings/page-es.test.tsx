@@ -40,7 +40,7 @@ it("draws Scheduling rules in Puerto Rico Spanish, with the language set on the 
   const out = text(html);
   for (const words of ["Horas por semana", "Meta por persona", "Personal mínimo por turno", "Turnos semanales", "Guardar personal y horas", "1 persona", "Empleado · ", "Personal por localidad", "Personal mínimo", "Líder de turno", "Cobertura recurrente",
     "Añadir período de cobertura", "La semana empieza el", "No disponible", "Fecha límite de disponibilidad", "vie, 4 oct", "Semana del 7–13 dic",
-    "Hora de America/Puerto Rico. Déjalo en blanco para borrarla.", "Solicitudes de turnos", "Ese período de cobertura ya existe.", "Período de cobertura quitado.", "lunes", "a. m."])
+    "Hora AST", "Guardar fecha límite", "Quitar fecha límite", "Solicitudes de turnos", "Ese período de cobertura ya existe.", "Período de cobertura quitado.", "lunes", "a. m."])
     expect(out).toContain(words);
   for (const english of ["Scheduling rules", "Save staffing and hours", "Weekly hour targets", "Staffing per location", "Recurring coverage", "Week starts on", "Availability deadline",
     "Shift requests", "That coverage period already exists.", "Monday", " AM", " PM"])

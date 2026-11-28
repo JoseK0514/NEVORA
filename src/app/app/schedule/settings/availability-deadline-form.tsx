@@ -31,7 +31,8 @@ export function AvailabilityDeadlineForm({ week, initial, timeZone, lang }: {
     requestAnimationFrame(() => document.getElementById("deadline-date-button")?.focus());
   }
   return <ActionForm action={setAvailabilityDeadlineAction} className="deadline-form" failure={t.deadlineFailure}
-    submit={{ label: t.saveDeadline, pendingLabel: t.saving, className: "c-btn" }}>
+    submit={{ label: t.saveDeadline, pendingLabel: t.saving, className: "c-btn" }}
+    afterSubmit={day ? <button className="c-link deadline-clear" type="button" onClick={clear}>{t.clearDeadline}</button> : null}>
     <input type="hidden" name="returnTo" value="/app/schedule/settings" />
     <input type="hidden" name="weekStart" value={week} />
     <input type="hidden" name="availabilityDeadline" value={local} />
@@ -47,6 +48,5 @@ export function AvailabilityDeadlineForm({ week, initial, timeZone, lang }: {
         </div>
       </div>
     </div>
-    {day ? <button className="c-link deadline-clear" type="button" onClick={clear}>{t.clearDeadline}</button> : null}
   </ActionForm>;
 }

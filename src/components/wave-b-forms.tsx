@@ -63,13 +63,14 @@ function SavedMark() {
 type Submit = { label: string; pendingLabel: string; ariaLabel?: string; className: string; kind?: "primary" | "secondary" | "danger"; icon?: ReactNode };
 
 /** A server-action form that keeps its page on failure. With `confirm`, the first press asks first. */
-export function ActionForm({ action, submit, failure, confirm, className, children }: {
+export function ActionForm({ action, submit, failure, confirm, className, children, afterSubmit }: {
   action: (data: FormData) => Promise<unknown> | unknown;
   submit: Submit;
   failure: string;
   confirm?: { prompt: string; keepLabel: string };
   className?: string;
   children?: ReactNode;
+  afterSubmit?: ReactNode;
 }) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState("");
@@ -104,6 +105,7 @@ export function ActionForm({ action, submit, failure, confirm, className, childr
     </div> : <button ref={openRef} type="submit" className={submit.className} data-kind={submit.kind === "danger" ? undefined : submit.kind} aria-label={pending ? submit.pendingLabel : submit.ariaLabel} aria-disabled={pending || undefined} aria-busy={pending || undefined}>
       <span aria-live="polite">{label}</span>{submit.icon}
     </button>}
+    {afterSubmit}
     {error ? <p ref={errorRef} className="c-rf-error" role="alert"><WarningCircleIcon size={18} weight="bold" aria-hidden="true" /><span>{error}</span></p> : null}
   </form>;
 }

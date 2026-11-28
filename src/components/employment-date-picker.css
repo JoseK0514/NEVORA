@@ -2,7 +2,7 @@
 .employment-date > input[type=date] { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; pointer-events: none; }
 @layer nv-b {
   html body .app-shell[data-nv-b] .employment-date > .employment-date__trigger {
-    display: flex !important; align-items: center !important; justify-content: space-between !important;
+    display: flex !important; align-items: center !important; justify-content: space-between !important; gap: var(--b-space-12);
     width: 100% !important; min-height: 48px !important; padding: 8px 14px !important;
     color: var(--b-ink) !important; background: white !important; box-shadow: none !important;
     border: 1px solid var(--b-field-edge) !important; border-radius: var(--b-radius-field, 12px) !important;

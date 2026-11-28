@@ -1,5 +1,6 @@
 :root {
   /* NEVORA: logo-derived blue/cyan, with compatibility aliases retained. */
+  --nevora-arrow-gap: .625em;
   --nevora-blue: #0756D9;
   --nevora-blue-hover: #003AAE;
   --nevora-cyan: #43CCFB;
@@ -331,7 +332,8 @@ button { cursor: pointer; }
   width: 100%;
   min-width: 0;
   min-height: 44px;
-  padding: 0 38px 0 13px;
+  padding-block: 0;
+  padding-inline: 13px calc(13px + 1rem + var(--nevora-arrow-gap));
   border: 1px solid var(--color-border-subtle);
   border-radius: 12px;
   appearance: none;
@@ -354,7 +356,9 @@ button { cursor: pointer; }
 .nevora-select-chevron {
   position: absolute;
   top: 50%;
-  right: 13px;
+  inset-inline-end: 13px;
+  inline-size: 1rem;
+  block-size: 1rem;
   color: var(--muted);
   transform: translateY(-50%);
 }
@@ -13779,6 +13783,11 @@ html.mobile-keyboard-open :is(.availability-savebar, .employee-create-savebar, .
 /* Give native number steppers their own space, including in right-aligned payroll and scheduling fields. */
 input[type="number"]::-webkit-inner-spin-button {
   flex: none;
-  margin-inline-start: .625em;
+  margin-inline-start: var(--nevora-arrow-gap);
   align-self: center;
+}
+/* Firefox draws its step buttons as part of the control. Start-align its editor
+   so the text and native buttons occupy opposite ends of small fields. */
+@supports (-moz-appearance: none) {
+  input[type="number"] { text-align: start !important; }
 }
