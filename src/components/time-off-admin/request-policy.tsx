@@ -1,12 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { requestPolicyCopy, requestedPaidMinutes } from './request-policy-model';
-import { parseAccount, readPolicies, type PtoAccount, type PtoPolicy } from '@/lib/workforce/pto-client';
+import { readOwnPaidTime, type PtoAccount, type PtoPolicy } from '@/lib/workforce/pto-client';
 import { hoursText } from './copy';
 
 
-type Load = { state: 'loading' } | { state: 'failed' } | { state: 'ready'; policies: PtoPolicy[]; account: PtoAccount };
+type Load = { state: 'loading' } | { state: 'failed' } | { state: 'signed_out' } | { state: 'denied' } | { state: 'ready'; policies: PtoPolicy[]; account: PtoAccount };
 export function RequestPolicy({ value, onChange, dates, lang, disabled = false }: {
   value: string; onChange: (value: string) => void; dates: Parameters<typeof requestedPaidMinutes>[0]; lang: 'en' | 'es'; disabled?: boolean;
 }) {
@@ -14,12 +15,10 @@ export function RequestPolicy({ value, onChange, dates, lang, disabled = false }
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
-    Promise.all([
-      readPolicies(controller.signal),
-      fetch('/api/workforce/pto', { headers: { 'x-nevora-workforce': '1' }, cache: 'no-store', credentials: 'same-origin', redirect: 'error', signal: controller.signal })
-        .then(async response => { if (!response.ok) throw Error('account'); const body = await response.json(); if (typeof body?.data?.employeeId !== 'string') throw Error('account'); return parseAccount(body, body.data.employeeId); }),
-    ]).then(([policies, account]) => {
-      if (!controller.signal.aborted) setLoad(policies.kind === 'ready' ? { state: 'ready', policies: policies.policies.filter(p => p.enabled), account } : { state: 'failed' });
+    readOwnPaidTime(controller.signal).then(result => {
+      if (!controller.signal.aborted) setLoad(result.kind === 'ready'
+        ? { state: 'ready', policies: result.policies, account: result.account }
+        : { state: result.kind === 'unavailable' ? 'failed' : result.kind });
     }).catch(() => { if (!controller.signal.aborted) setLoad({ state: 'failed' }); });
     return () => controller.abort();
   }, [attempt]);
@@ -38,10 +37,10 @@ export function RequestPolicyFields({ value, onChange, dates, lang, disabled, lo
     <select id="timeoff-policy" className="c-in" name="ptoPolicyId" value={value} disabled={disabled} aria-describedby="timeoff-policy-help" onChange={event => onChange(event.target.value)}>
       <option value="">{t.unpaid}</option>
       {load.state === 'ready' ? load.policies.map(p => <option key={p.id} value={p.id}>{p.label}</option>) : null}
-      {value && !policy ? <option value={value} disabled>{t.changed}</option> : null}
+      {value && !policy ? <option value={value} disabled>{load.state === 'ready' ? t.changed : t.unchecked}</option> : null}
     </select>
     <div id="timeoff-policy-help" className="c-field__help" aria-live="polite">
-      {load.state === 'loading' ? <p role="status">{t.loading}</p> : load.state === 'failed' ? <><p>{t.failed}</p><button className="c-btn c-btn--secondary" type="button" disabled={disabled} onClick={retry}>{t.retry}</button></> : !load.policies.length ? <p>{t.empty}</p> : null}
+      {load.state === 'signed_out' ? <><p>{t.signedOut}</p><Link className="c-btn c-btn--secondary" href="/login">{t.signIn}</Link></> : load.state === 'denied' ? <p role="alert">{t.denied}</p> : load.state === 'loading' ? <p role="status">{t.loading}</p> : load.state === 'failed' ? <><p>{t.failed}</p><button className="c-btn c-btn--secondary" type="button" disabled={disabled} onClick={retry}>{t.retry}</button></> : !load.policies.length ? <p>{t.empty}</p> : null}
       {policy ? <>
         <p>{t.available}: {balance === undefined ? '—' : hoursText(balance)} · {t.charge}: {charge === null ? '—' : hoursText(charge)}</p>
         {charge === null ? <p>{t.chooseDates}</p> : balance !== undefined && balance >= charge ? <p>{t.after}: {hoursText(balance - charge)}</p> : balance !== undefined ? <p>{t.insufficient}</p> : null}

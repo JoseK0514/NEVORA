@@ -72,3 +72,31 @@ it('does not claim a cancelled pending request returned a balance it never used'
   const html = renderToStaticMarkup(<RequestPaidDetails request={{ ptoPolicyId: policy.id, ptoMinutes: 480, status: 'CANCELLED' }} lang="en" />);
   expect(html).toContain('Requested charge: 8 h'); expect(html).not.toContain('Returned'); expect(html).not.toContain('Deducted');
 });
+
+it('shows distinct sign-in and permission recovery without stale balance data in both languages', () => {
+  for (const lang of ['en', 'es'] as const) {
+    for (const state of ['signed_out', 'denied'] as const) {
+      const html = renderToStaticMarkup(<RequestPolicyFields value={policy.id} dates={dates} lang={lang} load={{ state }} onChange={() => {}} retry={() => {}} />);
+      expect(html).not.toContain('40 h');
+      expect(html).not.toContain(lang === 'en' ? 'Available now' : 'Disponible ahora');
+      expect(html).not.toContain(lang === 'en' ? 'Try again' : 'Intentar de nuevo');
+      if (state === 'signed_out') {
+        expect(html).toContain('href="/login"');
+        expect(html).toContain(lang === 'en' ? 'Sign in again' : 'Iniciar sesión de nuevo');
+      } else {
+        expect(html).not.toContain('href="/login"');
+        expect(html).toContain(lang === 'en' ? 'Ask an Owner to check your access' : 'Pide al dueño que revise tu acceso');
+      }
+    }
+  }
+});
+
+it('preserves the unpaid option on transient failure and does not claim a retained paid policy was removed', () => {
+  const unpaid = renderToStaticMarkup(<RequestPolicyFields value="" dates={dates} lang="en" load={{ state: 'failed' }} onChange={() => {}} retry={() => {}} />);
+  expect(unpaid).toContain('<option value="" selected="">No paid-time balance</option>');
+  expect(unpaid).toContain('Try again');
+  expect(unpaid).not.toMatch(/<select[^>]*disabled/);
+  const paid = renderToStaticMarkup(<RequestPolicyFields value={policy.id} dates={dates} lang="en" load={{ state: 'failed' }} onChange={() => {}} retry={() => {}} />);
+  expect(paid).toContain('Selected policy not checked');
+  expect(paid).not.toContain('no longer available');
+});

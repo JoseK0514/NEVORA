@@ -165,8 +165,10 @@ published schedules and payroll keep their Monday-to-Sunday weeks.
 
 ## Review requests and recorded time
 
-Open **Things to do** for current management work. **Time off**, **Shift
-requests** and **Availability** hold the corresponding records when enabled.
+Open **Requests** to review time off, shift changes and their histories. For
+recorded-time changes, choose **Time corrections**. Open **Home → Things to do**
+for work that needs attention today. To check who submitted weekly availability,
+open **Schedule → Availability**.
 Review the exact dates, people, request status and current rules before deciding.
 Another person's acceptance may still leave a request awaiting management.
 Refresh a changed review instead of approving from an old screen.
@@ -346,7 +348,11 @@ balance now, the change and the result before saving. A change that would leave 
 balance below zero isn't saved. If a save isn't confirmed, use **Check again**
 before changing anything else.
 
-To cancel approved time off, open **Time off requests**, choose **Approved** and use
+For a paid request, the review shows the policy and requested charge. Open the
+employee's balance to check available time, then use **Back to request** to
+return to that decision. Pending requests do not reserve time.
+
+To cancel approved time off, open **Requests → Approved time off** and use
 **Cancel approval**. The request becomes cancelled, any paid time it used goes back
 to the balance, and the person is told. Puerto Rico accrual from finalized timecards
 is set up separately and isn't posted from these screens.

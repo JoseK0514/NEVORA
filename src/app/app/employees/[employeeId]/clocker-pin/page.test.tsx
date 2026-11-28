@@ -79,7 +79,11 @@ it('withholds company PIN and profile reads when current scope denies the page',
 
 // This suite checks server-page composition. Mounted lifetime behavior has its own browser harness.
 rs.mock('@/components/company-access/scoped-read-frame',()=>({ScopedReadFrame:({children,unavailable}:{children?:React.ReactNode;unavailable?:React.ReactNode})=>children??unavailable??null}));
-it('keeps Save unavailable until complete PIN input is present',async()=>{const html=await render();expect(html).toMatch(/<button type="submit" class="b-btn b-btn--teal" disabled="">Save PIN<\/button>/);});
+it('keeps Save unavailable until complete PIN input is present',async()=>{
+ const html=await render();
+ expect(html).toMatch(/<button type="submit" class="b-btn b-btn--teal" disabled=""><span class="b-busy"><span class="b-busy__idle">Save PIN<\/span>/);
+ expect(html).not.toContain('class="b-save-dots"');
+});
 it('opened from the list of PINs, Back returns to the list; any other value returns to the person',async()=>{
  expect(await render('pins')).toMatch(/<a href="\/app\/settings\/clocker\/pins" class="q-nav__l">.*Clocker PINs<\/a>/);
  expect(await render('https://elsewhere.example')).toMatch(/<a href="\/app\/employees\/worker" class="q-nav__l">/);

@@ -3,6 +3,9 @@ import { isValidIsoDate } from '@/lib/date-utils';
 export const requestPolicyCopy = {
   en: {
     label: 'Paid time', unpaid: 'No paid-time balance', loading: 'Checking paid time…',
+    signedOut: 'Your session ended. Sign in again to check paid time.', signIn: 'Sign in again',
+    denied: 'Paid time is not available with your current access. Ask an Owner to check your access.',
+    unchecked: 'Selected policy not checked',
     failed: 'Paid time could not be checked. Try again before choosing a policy.', retry: 'Try again',
     empty: 'No paid-time policies are available.', available: 'Available now', charge: 'Requested charge', after: 'Balance if approved',
     calendar: 'Every calendar day in the range counts, including weekends and holidays.',
@@ -14,6 +17,9 @@ export const requestPolicyCopy = {
   },
   es: {
     label: 'Días libres pagados', unpaid: 'Sin usar un balance pagado', loading: 'Verificando días libres pagados…',
+    signedOut: 'Tu sesión terminó. Inicia sesión de nuevo para verificar tus días libres pagados.', signIn: 'Iniciar sesión de nuevo',
+    denied: 'Tu acceso actual no permite ver los días libres pagados. Pide al dueño que revise tu acceso.',
+    unchecked: 'Política seleccionada sin verificar',
     failed: 'No pudimos verificar los días libres pagados. Inténtalo de nuevo antes de elegir una política.', retry: 'Intentar de nuevo',
     empty: 'No hay políticas de días libres pagados disponibles.', available: 'Disponible ahora', charge: 'Descuento solicitado', after: 'Balance si se aprueba',
     calendar: 'Cuenta cada día calendario del período, incluidos fines de semana y feriados.',

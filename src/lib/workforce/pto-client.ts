@@ -76,6 +76,26 @@ export async function readAccount(employeeId: string, signal?: AbortSignal): Pro
   try { return { kind: "ready", account: parseAccount(reply.value, employeeId) }; } catch { return { kind: "unavailable" }; }
 }
 
+/** Self-service account: the session selects the employee; callers cannot supply an employee selector. */
+export async function readOwnAccount(signal?: AbortSignal): Promise<{ kind: "ready"; account: PtoAccount } | { kind: ReadFailure }> {
+  const reply = await getJson("/api/workforce/pto", signal);
+  if (!reply) return { kind: "unavailable" };
+  if (reply.status !== 200) return { kind: failure(reply.status) };
+  try {
+    const body = reply.value;
+    if (!record(body) || !record(body.data) || !text(body.data.employeeId) || !body.data.employeeId.trim()) throw Error("account");
+    return { kind: "ready", account: parseAccount(body, body.data.employeeId) };
+  } catch { return { kind: "unavailable" }; }
+}
+
+/** Any failed source discards both datasets. Known access failures outrank transient read failures. */
+export async function readOwnPaidTime(signal?: AbortSignal): Promise<{ kind: "ready"; policies: PtoPolicy[]; account: PtoAccount } | { kind: ReadFailure }> {
+  const [policies, account] = await Promise.all([readPolicies(signal), readOwnAccount(signal)]);
+  if (policies.kind === "ready" && account.kind === "ready") return { kind: "ready", policies: policies.policies.filter(p => p.enabled), account: account.account };
+  for (const kind of ["signed_out", "denied"] as const) if (policies.kind === kind || account.kind === kind) return { kind };
+  return { kind: "unavailable" };
+}
+
 /** Send a settings command exactly as built. A lost reply or a 503 is `unknown`: send the same object again to learn the result. */
 export async function sendSettings(command: PolicyCommand | PostCommand): Promise<WriteResult> {
   let response: Response;

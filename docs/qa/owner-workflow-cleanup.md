@@ -8,6 +8,10 @@ The desktop branch contained 56 later commits through `70a2be376`, all descended
 
 The [feature inventory](owner-workflow-inventory.md) maps each of the 108 original entries to its task and permanent home. The [walkthrough dashboard](owner-workflow-review.html) retains separate desktop and mobile results and notes. Those are review checklists. Each passing test or observation is identified separately. The original handoff text could not be recovered by name for byte-for-byte comparison. Its integrated tree and earlier verification are recorded in the [handoff verification](owner-workflow-verification.md).
 
+Feature assignments followed the inventory. Earlier source reviews covered Home, Schedule, shifts, availability, exchange, Team, Clocker, Timecards, Payroll, Reports, communications, company settings, personal account, Help, Rondo and billing. The two baselines have identical walkthrough catalogue blobs. Seven source or test files differed from the separately tagged build, including Schedule, the dashboard loader and template data. The template query at the requested baseline already carries the workspace constraint. Earlier results from the other deployment do not establish runtime behavior here.
+
+The integration work used up to three feature workers and a coordinator. Navigation, request reviews, PTO, offboarding, payroll handoff, planned breaks, attendance reminders, budgets, policy returns, report-period returns and Clocker saving feedback each received a bounded assignment. Browser and database checks shared one test slot.
+
 ## Where an Owner goes
 
 | Business task | Before | Local candidate |
@@ -43,6 +47,8 @@ A shared approval entry point fits how owners find work. Time off, shift exchang
 | Intentional control · company settings | Time-off intake, individual role grants and effective-date scheduling policies serve different purposes. Closing intake must not erase waiting work or remove history. | Preserve authoritative read/write checks and conditional modules. Keep operator-only settings outside the daily menu. Test direct links with changed authority and inspect a history after intake closes. |
 | Optional · reporting and notifications | A report, bell or activity card is a projection. Its counts may describe a limited period and authority. Opening a detail can reveal the original record has changed. | Retain the source period and person where known. Keep the bell's preview, full notification destination and recovery. A year-only report does not uniquely determine an individual pay period. |
 
+Two further detours were corrected. Help and Profile now carry a fixed return destination and language through public policy pages, and the ordinary public entry still returns to sign-in. Insights and historical time exports now open Timecards on the applied report period. Clocker PIN and sign-in saves show three dots in sequence while the write is pending, with a static indicator for reduced motion.
+
 ## Operational trace by feature
 
 | Feature and frequency | Start, command or read, durable evidence and outcome | Important boundary |
@@ -64,7 +70,7 @@ A shared approval entry point fits how owners find work. Time off, shift exchang
 
 ## Prior local Owner fixes retained
 
-The 56 existing commits include navigation within the week grid, Full week/day and location state, cross-location scheduling checks, copy receipts, saved template edits, scheduled-hours drill-downs, cost details and the missing-rates notice. They also include Owner calendar controls, date/time picker and number-stepper spacing, bell focus and notification preview, and search return state. The missing-wages notice is conditional on the selected locations having no rates and the Owner not previously dismissing it in that browser. An eight-hour end suggestion is editable. A staffing warning is not a promise that a copy wrote every shift. [Original walkthrough results](owner-workflow-follow-up.md)
+The 56 existing commits include navigation within the week grid, Full week/day and location state, cross-location scheduling checks, copy receipts, saved template edits, scheduled-hours drill-downs, cost details and the missing-rates notice. They also include Owner calendar controls, date/time picker and number-stepper spacing, bell focus and notification preview, and search return state. The missing-wages notice is conditional on the selected locations having no rates and the Owner not previously dismissing it in that browser. Selecting the employee or changing the start on a new shift does not fill in an eight-hour clock-out. The Owner can enter the end explicitly. A staffing warning is not a promise that a copy wrote every shift. [Original walkthrough results](owner-workflow-follow-up.md)
 
 The shared authorized read frame allows an online, visible window to remain in use while the Owner copies information on another monitor. Hidden, offline and expired sessions still have distinct behavior. Some specialized readers use their own freshness rules. The review does not certify continuous access for every private screen. The weekly navigation measurements below test one specific cause of the reported slowness. No production latency sampling or end-user monitoring was enabled.
 
