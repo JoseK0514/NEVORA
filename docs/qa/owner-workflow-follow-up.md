@@ -1,0 +1,53 @@
+# Owner workflow follow-up
+
+November 28, 2026 · Local Collab acceptance · Fictional workforce data
+
+The desktop checkout combines the previously verified Owner work with fetched Collab revision `8b7286bb2`. The implementation is present in Git at `59f9fe097`. The original handoff text file was unavailable in the supplied desktop folder and attachments, so an exact comparison with the pasted patch remains unverified. The earlier verification report records the comparison with base `595d33bf8` and the original Owner walkthrough. [Earlier verification](owner-workflow-verification.md)
+
+## Walkthrough
+
+Open the standalone dashboard and search for **November 28**. The nine new checks have separate desktop and mobile results. The original 108 review sections retain their order, identifiers and saved results. [Owner dashboard](owner-workflow-review.html)
+
+| Surface | Behavior to verify |
+| --- | --- |
+| Working across two screens | Leave Home visible and move the keyboard to another window. The current staffing view stays visible. Hiding the page, losing access or reaching the data's expiry still triggers its existing access checks. |
+| Locations | Team can show every authorized location while preserving the other filters. Manager Rondo can total all accessible sites. Employee work eligibility supports selecting all sites. A shift identifies the site where that person will work. |
+| Overlap across sites | Given a Condado assignment from 8 a.m. to noon, a shift elsewhere from 11 a.m. to 1 p.m. conflicts in single creation, batch creation and editing. The rejected changes leave the database intact. A shift starting at noon can proceed when the other scheduling checks pass. |
+| Time off | Choose Decline and then Keep. The request stays pending. An explicit approval, decline or cancellation shows saving feedback and locks repeat submissions. The saved record contains the selected decision and the optional decline note when applicable. |
+| Today staffing | Select an hour to inspect who was scheduled and their attendance status. On a narrow screen the chart initially brings the current hour into view and remains scrollable. |
+| Employee inspection | Select a listed person directly or use See everyone. Scheduled times sit beside attendance details. The person view offers the saved phone number when authorized, the schedule, the timecard and the employee profile. |
+| Search and Back | Open search from a particular section or filter, open a result and return to the originating section. The query lives in memory for that signed-in shell. |
+| Notifications | The bell previews up to four recent authorized updates. Opening the preview uses the notification data already fetched. See all opens the full inbox. |
+| Navigation | Week controls keep the schedule in the same document. The grid loads individual shift editors when requested. Ordinary internal navigation in the reviewed flows uses the existing client router. |
+
+## Verification
+
+The app ran in production build mode on loopback with disposable PostgreSQL. Phone results use browser viewports. Database assertions inspected the fictional records after each save.
+
+- **Build and tests.** Typecheck passed. Lint exited successfully with four existing warnings. The full unit run during integration passed 16,992 tests with 1,000 skipped. The final affected run included the compact search regression and passed 1,219 tests across 140 files with 12 skipped. The six web guides were rebuilt at `79b051159` and passed publication verification. Local run summaries are in `~/.codex/nevora-evidence/owner-navigation-1128/` (`reviewed-full-unit.json`, `release-affected.json` and the browser evidence folders).
+- **Scheduling and leave.** The owned database suites passed 74 scheduling-action tests, 17 time-off review tests, 24 global scheduling and employment-date tests, 18 onboarding people tests and 21 migration checks. Migration 0080 follows 0079 and permits an optional decline note on denied requests.
+- **Time-off decisions.** Five scenarios ran in each combination of English, Spanish, Chromium and WebKit. All 20 passed. Keep submitted zero decisions. Each final action submitted once and persisted the intended status and note. The original Decline → Keep → Approve sequence also succeeded on the baseline. A separate submission without a decision button reproduced an invalid request, and the revised form blocked it.
+- **Original Owner workflows.** Chromium at 1440 px and WebKit at 390 px exercised date pickers, selecting all eligible sites, two-shift saving feedback, the Approved and Declined tabs, optional decline notes and recovery from a lost copy response. The same copy operation ID yielded the receipt and led to the weekly-hours settings. A separate two-engine browser regression verified the pay-warning dismissal after reload and consecutive edits to a saved template. In a provisioned fictional company, both browser engines also exercised staff-file import, its preview and its receipt. The routed import suite passed on application source `c5cbd1320`.
+- **Review dashboard.** Chromium and WebKit passed at 390 and 1440 px. Search, empty results, different desktop and mobile statuses, follow-up notes and reload persistence all worked in fresh browser profiles.
+- **Staffing and employee details.** All 16 browser scenarios passed on application revision `c5cbd1320`. Chromium and WebKit exercised English and Spanish at 320, 390, 768 and 1440 px. Checks covered hour selection, expected shifts, direct employee inspection, keyboard focus, accessible touch targets, text enlargement, and the states for missing phone numbers and denied access. The call action was inspected without placing a call.
+- **Focus and locations.** In both browsers, dispatching window blur while Owner Home remained visible kept staffing on screen. A full browser replay at 390 and 1440 px selected one Team location, returned to All, and preserved the active-status and Employee-role filters.
+- **Search and notifications.** Chromium exercised six scenarios per viewport at 320, 390, 768 and 1440 px, split between English and Spanish. They covered native Back, visible Back, a top-level Timecards result, restored query and focus, four latest notifications, See all, keyboard dismissal and 200% text. The final runs passed from a visible entry point. An earlier desktop run intermittently returned to the correct section without reopening search. The traced repeat succeeded. On a Spanish attendance page with a hidden header, Ctrl+K originally opened an invisible modal. With the dialog attached directly to the application shell at `a9f6586ae`, it opened visibly at 320 px, accepted keyboard input and closed with Escape.
+
+## Performance
+
+On the same Mac, a signed-in fictional Owner alternated between the same two weeks eight times per browser and build. Each sample ended when the displayed week changed. The baseline was the merge of local and fetched Collab at `ccc280d1a`. The comparison used the revised navigation and grid at `3d2f4506b`. Browsers ran sequentially during the matched measurement.
+
+| Browser and viewport | Previous median | Revised median | Full document navigations |
+| --- | ---: | ---: | --- |
+| Desktop Chromium, 1440 px | 1,295 ms | 167 ms | 8 → 0 |
+| Mobile WebKit, 390 px | 2,646 ms | 616 ms | 8 → 0 |
+
+The original arrows requested another HTML document on every click. The desktop grid also prefetched individual shift forms as cells came into view. Across eight desktop transitions, the browser requested 268 edit routes and 120 new-shift routes in the baseline. It requested zero edit routes and one new-shift route in the revised run. Independent scheduling reads can also run in parallel.
+
+A separate desktop sample opened each route directly once. Home showed its staffing content in 2.08 seconds, Team in 1.22 seconds, Time off in 1.28 seconds and Schedule in 2.10 seconds. Those timings include the initial page, access checks and data loading. They describe this local fixture. Hosted latency and physical-device behavior remain unmeasured.
+
+## Remaining observations
+
+- The separate English Owner Inbox browser regression still timed out waiting for the hidden legacy element `#todo-not-clocked-in`. In the captured desktop screen, both **Open shifts** and **Not clocked in** are visible, and the employee row says when the shift began. The test stopped before its Manager, keyboard and responsive assertions. The new time-off and staffing tests cover their own interactions independently.
+- In Spanish, the existing attendance list can still display “yesterday” in English. At 200% text, AM or PM can wrap to a second line in the new inspector. The earlier schedule visual review also leaves disclosure and grid spacing flagged for walkthrough.
+- The comparison used synthetic data in local browsers. The app was not deployed, and no hosted performance or physical-device result is claimed.

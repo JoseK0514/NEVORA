@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "date": "2026-11-27",
+  "date": "2026-11-28",
   "scope": "Development web source only. Module availability and hosted services require separate acceptance. Native and production deployment are separate.",
-  "sourceSha": "eb7d800daf365a4e71e53576ab6c63f6a64c0f08",
-  "applicationHash": "2ab1c7e590b871c01f191d1cd65c0049097094b6ff693a55c9faddc4351b3140",
+  "sourceSha": "79b05115921bb93921902c9d6f31549fd2f94352",
+  "applicationHash": "9d7870774a4992ca07f6be3a1e05d5e7d73f2e3f663ec2c686be452fad316b5b",
   "sourceIndex": {
     "path": "docs/guides/web/sources.json",
     "sha256": "11e7e3865b4f123805c664967ef91d2e050caa3e85fe0fbfe6000a7842176b56"
@@ -51,7 +51,7 @@
         },
         {
           "path": "src/app/app/schedule/page.tsx",
-          "sha256": "2d9454106db6da96655852c70cf6cb7f608c66e6c1ea1b1af0ae0f85a230a5b5"
+          "sha256": "14b9ce496fe5360a9c44dc4e6e10cf756639f23aca165c530f6bc09312eb0636"
         },
         {
           "path": "src/app/app/schedule/publish/page.tsx",
@@ -87,11 +87,11 @@
         },
         {
           "path": "src/components/management-close-form.tsx",
-          "sha256": "9cde2a96db578e9ec531b2ac163693324cc6126646ed6e8c05e2e679957e4bc0"
+          "sha256": "4a51b84386356506823908818c9ffabeeeceea46e9bd68e6a63b6319cf90a2dc"
         },
         {
           "path": "src/components/delegated-time-correction-form.tsx",
-          "sha256": "f606a138b830914a7a7386e9fa6b41b42ac62ef081d1334dce696d3c371cd630"
+          "sha256": "a7711b0057187c52ce09e424f3aeca8bc7542d4a386098c3f59e2813317ebaeb"
         },
         {
           "path": "src/lib/payroll-export/service.ts",
@@ -131,11 +131,11 @@
         },
         {
           "path": "src/components/payroll-period-close.tsx",
-          "sha256": "24ac020a22664523ffd4d30862e7b8daabe380fa69f76145e635ca4bde94cc91"
+          "sha256": "711a46ba42cd0272e331f6cf328b38356e8447b87dfb2d79d6c4ed9137b1ce14"
         },
         {
           "path": "src/components/period-close-history.tsx",
-          "sha256": "56b95b3860b7e3dbad2b316e48b6b901ab1b7a7fc2a7456081fd399023c595b4"
+          "sha256": "94544252607601a3631d505a11e02f7930c7af483d5af6cfcacd05734ff1557a"
         },
         {
           "path": "docs/handoffs/2026-11-16-backend-phase5-claude-contract-index.json",
@@ -264,7 +264,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/owner.pdf",
-        "sha256": "48a6aac578d83d9b4e05810b8a87c5fd118210af88d27dda914b857fdc0c9622",
+        "sha256": "fa53f067e20b6b65ac92bec29b9aa4812f855e5fc209c47512f8c862bfad673c",
         "pageCount": 9
       }
     },
@@ -326,11 +326,11 @@
         },
         {
           "path": "src/components/management-close-form.tsx",
-          "sha256": "9cde2a96db578e9ec531b2ac163693324cc6126646ed6e8c05e2e679957e4bc0"
+          "sha256": "4a51b84386356506823908818c9ffabeeeceea46e9bd68e6a63b6319cf90a2dc"
         },
         {
           "path": "src/components/delegated-time-correction-form.tsx",
-          "sha256": "f606a138b830914a7a7386e9fa6b41b42ac62ef081d1334dce696d3c371cd630"
+          "sha256": "a7711b0057187c52ce09e424f3aeca8bc7542d4a386098c3f59e2813317ebaeb"
         },
         {
           "path": "src/lib/payroll/source-coverage.ts",
@@ -350,11 +350,11 @@
         },
         {
           "path": "src/components/payroll-period-close.tsx",
-          "sha256": "24ac020a22664523ffd4d30862e7b8daabe380fa69f76145e635ca4bde94cc91"
+          "sha256": "711a46ba42cd0272e331f6cf328b38356e8447b87dfb2d79d6c4ed9137b1ce14"
         },
         {
           "path": "src/components/period-close-history.tsx",
-          "sha256": "56b95b3860b7e3dbad2b316e48b6b901ab1b7a7fc2a7456081fd399023c595b4"
+          "sha256": "94544252607601a3631d505a11e02f7930c7af483d5af6cfcacd05734ff1557a"
         },
         {
           "path": "docs/handoffs/2026-11-16-backend-phase5-claude-contract-index.json",
@@ -382,7 +382,7 @@
         },
         {
           "path": "src/components/manager-attendance-review.tsx",
-          "sha256": "7ffd13ef0fbf31c61088bc63f8e462f7ba2138a38e87568bd6fe7e91a90a4dbc"
+          "sha256": "a5f164035b8e3436536d7445c74b254f2b2acf7aa17f867d662b2e17f80cabc6"
         },
         {
           "path": "src/components/employee-mobile/deletion-copy.ts",
@@ -399,7 +399,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/manager-lead.pdf",
-        "sha256": "b347894bb95ba7670cb53f6e45fe383e8deb37a27298a7b5598b44d1c6b5aa93",
+        "sha256": "c738fc93c8d30d87c373cca0d0aaa3c0f6f93e71735800f9ae38abfd680d3000",
         "pageCount": 4
       }
     },
@@ -425,7 +425,7 @@
         },
         {
           "path": "src/app/app/schedule/page.tsx",
-          "sha256": "2d9454106db6da96655852c70cf6cb7f608c66e6c1ea1b1af0ae0f85a230a5b5"
+          "sha256": "14b9ce496fe5360a9c44dc4e6e10cf756639f23aca165c530f6bc09312eb0636"
         },
         {
           "path": "src/app/app/availability/page.tsx",
@@ -518,7 +518,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/employee.pdf",
-        "sha256": "0730bc090b5e99cacab91d94cca0780f9bbc52163fb3fd39a3bfd1752730b1f9",
+        "sha256": "4fe3777ed6eca111ab020c1fde8fc85f7643ac9b6b33764050b853f3986a57e1",
         "pageCount": 3
       }
     },
@@ -564,7 +564,7 @@
         },
         {
           "path": "src/components/owner-advisor/advisor.tsx",
-          "sha256": "5bcb3b526dbddd78d4e607598f36dba256d1a0d04cc0509bf137e5d1c271d212"
+          "sha256": "46b86c3f80b458319d08f6e9bf4419fc84865c800c6e148cbccc80f3fbab3377"
         },
         {
           "path": "src/components/owner-advisor/notebook-panel.tsx",
@@ -572,7 +572,7 @@
         },
         {
           "path": "src/components/owner-advisor/coverage-actions.tsx",
-          "sha256": "df73475a387bfcbce2a07c05220ae76f7d29004714a04e014efb208ac70ab4cf"
+          "sha256": "343aaf8e61a42c88ba6c6314711dbbf790c1016f7fd2e362c38b2e8bc13b780c"
         },
         {
           "path": "src/components/owner-advisor/coverage-plans.tsx",
@@ -580,7 +580,7 @@
         },
         {
           "path": "src/components/owner-advisor/workflows.tsx",
-          "sha256": "6e914b22ba04df69ee0c8048d36cbc5aacaaa68f1c99361b077a0be9fbcdf8ce"
+          "sha256": "deec1406a6196a5cf92cfcfbec435ad2054200b161e13092e8e458802eceabff"
         },
         {
           "path": "docs/product/rondo-operating-contract.md",
@@ -620,7 +620,7 @@
         },
         {
           "path": "src/components/owner-advisor/weekly/weekly-page.tsx",
-          "sha256": "8a81b4bd1e8cd8b110a392e488fe32aba03486bf959690ae108367609a1e7c22"
+          "sha256": "a840344e73c4e8c7185797f016722b7f9a7f089866ca5e63be6563168921a3d6"
         },
         {
           "path": "src/lib/owner-advisor/weekly-contracts.ts",
@@ -660,7 +660,7 @@
         },
         {
           "path": "src/components/owner-advisor/business/business-page.tsx",
-          "sha256": "d8ce22a65dfe782a5105ea64172e831445bfb5b44c1450461716b3c69308510e"
+          "sha256": "cfd3cf6265fb0dc73f04213d2624906a4ec00777c5736fec995db1f1fcef6a7d"
         },
         {
           "path": "src/components/owner-advisor/business/business-map.tsx",
@@ -693,7 +693,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/rondo.pdf",
-        "sha256": "97e0f2b070d26b2579d5c835314303788a767c38f192099298ed1e4d6ac3d45b",
+        "sha256": "8a3225e0e56c06154b18f4c483cbd3d436d065a5f12f6d8c5e1666149203bc68",
         "pageCount": 5
       }
     },
@@ -956,7 +956,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/developer.pdf",
-        "sha256": "c2482eecf413588e971920f37c4222522f758120fc1ceecba03638ec1fa094bb",
+        "sha256": "c2fc8b9342dd8a8834cfc982a7f1207c92d672a58df411fe0858641040885e15",
         "pageCount": 7
       }
     },
@@ -1159,7 +1159,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/operations.pdf",
-        "sha256": "da20455505c4e76e4983a8b4925337c6e6fa329a52c2ed9e30ec20b6c1dbe5d9",
+        "sha256": "2b5bcf28fe8c490bff5dfa629046bb31f3d589d28044497faa2b9e8b7fc3b8e2",
         "pageCount": 7
       }
     }
