@@ -271,3 +271,20 @@
   .mws-unscheduled > summary { display: none !important; }
   .mws-no-assignment { visibility: hidden; }
 }
+
+.cm-grid__day-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: .3em;
+  min-width: 44px; min-height: 44px; padding: 0 4px; border: 0;
+  border-radius: var(--b-radius-field); background: transparent; color: inherit; font: inherit;
+}
+.cm-grid__day-button:hover { background: var(--b-quiet); }
+.cm-grid__day-button:focus-visible { outline: 2px solid var(--b-focus); }
+
+.schedule-location-pending {
+  display: inline-block; width: 16px; height: 16px; flex: none; border: 2px solid currentColor;
+  border-inline-end-color: transparent; border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .schedule-location-pending { animation: schedule-location-turn .8s linear infinite; }
+  @keyframes schedule-location-turn { to { transform: rotate(1turn); } }
+}

@@ -1,3 +1,4 @@
+import { isCopyOperationId } from "@/lib/scheduling/copy-command";
 import { routeTitle } from "@/app/app/route-titles";
 import {scopedObservation} from '@/lib/company-access/observation';
 import {withOperationalCompany} from '@/lib/company-access/operational-scope.server';
@@ -24,7 +25,7 @@ export default async function CopyReceiptPage({
   // IS-WA-9: like every other schedule management page, the receipt is for Owners and Managers.
   await requireRoles(MANAGER_ROLES);
   const { operation } = await searchParams;
-  if (!operation || !/^[0-9a-f-]{36}$/i.test(operation)) return <CopyNotFound lang={await readAuthLang()} />; // Before the session read: the nv-lang cookie or the browser's.
+  if (!isCopyOperationId(operation)) return <CopyNotFound lang={await readAuthLang()} />; // Before the session read: the nv-lang cookie or the browser's.
   const proof = await requireSessionMutationProof();
   const source=await withOperationalCompany(proof,async()=>{
   const receipt = await readScheduleCopyReceipt(proof, operation);
@@ -41,6 +42,6 @@ export default async function CopyReceiptPage({
   // The scoped frame wraps the Corp page, so the phone band rules find the page's own title (one title, not two).
   return <ScopedReadFrame observation={scopedObservation(source)}>
     {receipt && <ConfirmedCopy actorId={proof.employee.id} operationId={receipt.operationId} />}
-    {receipt ? <CopyReceiptView receipt={receipt} lang={lang} /> : <CopyUnconfirmed command={command} actorId={proof.employee.id} lang={lang} />}
+    {receipt ? <CopyReceiptView receipt={receipt} lang={lang} /> : <CopyUnconfirmed operationId={operation.toLowerCase()} command={command} actorId={proof.employee.id} lang={lang} />}
   </ScopedReadFrame>;
 }

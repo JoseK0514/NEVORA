@@ -1,3 +1,4 @@
+import { rosterReturnHref, withRosterReturn } from "@/lib/scheduling/roster-return";
 import { hoursReturnHref } from "@/lib/scheduling/team-hours";
 import { routeTitle } from "@/app/app/route-titles";
 import {scopedObservation} from '@/lib/company-access/observation';
@@ -41,6 +42,7 @@ export default async function NewShiftPage({
   searchParams,
 }: {
   searchParams: Promise<{
+    rosterReturn?: string;
     week?: string;
     hoursReturn?: string;
     date?: string;
@@ -56,6 +58,7 @@ export default async function NewShiftPage({
   await requireRoles(MANAGER_ROLES);
   const proof=await requireSessionMutationProof();
   const params = await searchParams;
+  const rosterReturn = rosterReturnHref(params.rosterReturn);
   const hoursReturn = hoursReturnHref(params.hoursReturn);
   let lang:ScheduleLang='en';try{lang=(await readPortalLanguage(proof)).language;}catch{/* English */}
   const t=scheduleWords(lang).add,pageLang=lang==='es'?'es':undefined;
@@ -64,8 +67,8 @@ export default async function NewShiftPage({
     const scoped=access.state==='ready' && access.scope?.mode==='LOCATIONS';
     const reviewToken=params.review;
     const conflict = () => {
-      let href='/app/schedule';
-      try{href=coverageRepairUrl(decodeCoverageRepairReview(reviewToken,proof).locator,true);}catch{/* No trusted locator. */}
+      let href=rosterReturn ?? '/app/schedule';
+      try{href=withRosterReturn(coverageRepairUrl(decodeCoverageRepairReview(reviewToken,proof).locator,true), rosterReturn);}catch{/* No trusted locator. */}
       return {kind:'conflict' as const,href};
     };
     const scopedRead = scoped ? await readScopedCoverageRepairSelection(reviewToken,proof) : null;
@@ -107,10 +110,10 @@ export default async function NewShiftPage({
       shift={selected.shift} locationName={selected.locationName}
       positionName={selected.positionName} isDesignatedLead={selected.isDesignatedLead}
       weekHours={selected.weekHours} warnings={selected.warnings}
-      backHref={coverageRepairUrl(locator, true)}
-      draftHref={scopedDraft ? coverDraftShiftUrl(locator,selected.isDesignatedLead,selected.employeeId) : undefined}
+      backHref={withRosterReturn(coverageRepairUrl(locator, true), rosterReturn)}
+      draftHref={scopedDraft ? withRosterReturn(coverDraftShiftUrl(locator,selected.isDesignatedLead,selected.employeeId), rosterReturn) : undefined}
       action={createShiftAction}
-      hidden={{ coverageRepairReview: reviewToken, weekStart: locator.weekStart, employeeId: selected.employeeId, locationId: locator.locationId,
+      hidden={{ ...(rosterReturn ? { rosterReturn } : {}), coverageRepairReview: reviewToken, weekStart: locator.weekStart, employeeId: selected.employeeId, locationId: locator.locationId,
         date: locator.date, startTime: locator.startTime, endTime: locator.endTime, positionId: locator.positionId ?? '',
         ...(selected.isDesignatedLead ? { isDesignatedLead: 'on' } : {}) }} /></ScopedReadFrame>;
   }
@@ -146,7 +149,7 @@ export default async function NewShiftPage({
     if(!open.length){
       const shown=reads.find(read=>read.locationId===params.locationId)??reads[0];
       return <ScopedReadFrame observation={observation}><CorpPage className="c-shift-page" label={t.title} lang={pageLang}>
-        <ScopedShiftDetails lang={lang} data={shown} title={t.title} placeName={placeName(shown.locationId)} backHref={`/app/schedule?week=${weekStart}&location=${encodeURIComponent(shown.locationId)}`} reason={scopedShiftReason(shown,placeName(shown.locationId),lang)}/>
+        <ScopedShiftDetails lang={lang} data={shown} title={t.title} placeName={placeName(shown.locationId)} backHref={rosterReturn ?? `/app/schedule?week=${weekStart}&location=${encodeURIComponent(shown.locationId)}`} reason={scopedShiftReason(shown,placeName(shown.locationId),lang)}/>
       </CorpPage></ScopedReadFrame>;
     }
     const fixed=open.length===1?open[0].locationId:null;
@@ -161,7 +164,7 @@ export default async function NewShiftPage({
       <ScheduleShiftForm mode="add" formId={CREATE_SHIFT_FORM_ID} action={createShiftAction} employees={employees} positions={positions}
         {...(fixed?{fixedLocation:placeName(fixed),fixedLocationHelp:null}:{locations:open.map(read=>({id:read.locationId,shortName:placeName(read.locationId)}))})}
         weekStart={weekStart} date={date} employeeId={person?.id} positionId={positionId} locationId={chosen}
-        startTime={params.start} endTime={params.end} isDesignatedLead={params.lead==="1"} hidden={fixed?{weekStart,locationId:fixed}:{weekStart}} cancelHref={cancelHref} blocked={blocked} holdAfterUnconfirmed/>
+        startTime={params.start} endTime={params.end} isDesignatedLead={params.lead==="1"} hidden={{weekStart, ...(fixed ? {locationId:fixed} : {}), ...(rosterReturn ? {rosterReturn} : {})}} cancelHref={rosterReturn ?? cancelHref} blocked={blocked} holdAfterUnconfirmed/>
     </CorpPage></ScopedReadFrame>;
   }
   const source=await withOperationalCompany(proof,()=>Promise.all([
@@ -181,7 +184,7 @@ export default async function NewShiftPage({
     <CorpPage className="c-shift-page" label={t.titleWithWeek(keepWhole(weekRange(weekStart, lang)))} lang={pageLang}>
       <ScheduleShiftForm mode="add" formId={CREATE_SHIFT_FORM_ID} action={createShiftAction} allowBatch={proof.employee.role === "OWNER"} employees={shiftFormEmployees(employees)} positions={positions}
         locations={locations} weekStart={weekStart} date={date} employeeId={params.employeeId} positionId={params.positionId} locationId={locationId}
-        startTime={params.start} endTime={params.end} isDesignatedLead={params.lead === "1"} hidden={{ weekStart, ...(hoursReturn ? { hoursReturn } : {}) }} cancelHref={hoursReturn ?? cancelHref} blocked={blocked} />
+        startTime={params.start} endTime={params.end} isDesignatedLead={params.lead === "1"} hidden={{ weekStart, ...(hoursReturn ? { hoursReturn } : {}), ...(rosterReturn ? { rosterReturn } : {}) }} cancelHref={hoursReturn ?? rosterReturn ?? cancelHref} blocked={blocked} />
     </CorpPage>
   </ScopedReadFrame>);
 }

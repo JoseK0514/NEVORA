@@ -1,5 +1,6 @@
 "use server";
 
+import { rosterReturnHref, withRosterReturn } from "@/lib/scheduling/roster-return";
 import { hoursReturnHref } from "@/lib/scheduling/team-hours";
 import { requireSessionMutationProof } from "@/lib/auth/session";
 import { assertWorkforcePermission } from "@/lib/workforce/authority.server";
@@ -49,8 +50,10 @@ function returnToHoursReview(form: FormData, warning?: string) {
   }
 }
 
-/** W2: after a save or delete, return to the shift's own location, day and person. */
-function shiftReturnUrl(shift: { weekStart: string; locationId: string; date: string; employeeId: string }, suffix = "") {
+/** A roster edit returns to its original view. Other entry points target the affected shift. */
+function shiftReturnUrl(form: FormData, shift: { weekStart: string; locationId: string; date: string; employeeId: string }, suffix = "") {
+  const origin = rosterReturnHref(form.get("rosterReturn"));
+  if (origin) return origin + suffix;
   return `${scheduleUrl(shift.weekStart, `&location=${encodeURIComponent(shift.locationId)}&day=${encodeURIComponent(shift.date)}${suffix}`)}#schedule-employee-${encodeURIComponent(shift.employeeId)}`;
 }
 
@@ -140,7 +143,7 @@ async function createShiftBatch(form: FormData, proof: Awaited<ReturnType<typeof
   }
   revalidatePath("/app/schedule");
   returnToHoursReview(form, warningCode);
-  redirect(scheduleUrl(weekStart, warningCode ? `&warning=${encodeURIComponent(warningCode)}` : ""));
+  redirect((rosterReturnHref(form.get("rosterReturn")) ?? scheduleUrl(weekStart)) + (warningCode ? `&warning=${encodeURIComponent(warningCode)}` : ""));
 }
 
 /**
@@ -184,7 +187,7 @@ export async function createShiftAction(formData: FormData) {
     }
     if(!await currentAdmission(proof,admission))return accessError();
     revalidatePath('/app/schedule');
-    redirect(`${coverageRepairUrl(saved.locator, true)}&saved=1`);
+    redirect(withRosterReturn(`${coverageRepairUrl(saved.locator, true)}&saved=1`, rosterReturnHref(formData.get("rosterReturn"))));
   }
 
   if (
@@ -234,7 +237,7 @@ export async function createShiftAction(formData: FormData) {
   const warning = validation?.issues.find((issue) => issue.severity === "warning");
   returnToHoursReview(formData, warning?.code);
   redirect(
-    shiftReturnUrl(
+    shiftReturnUrl(formData,
       { weekStart, locationId, date, employeeId },
       warning ? `&warning=${encodeURIComponent(warning.code)}` : "",
     ),
@@ -408,7 +411,7 @@ export async function updateShiftAction(formData: FormData) {
 
   returnToHoursReview(formData, warning?.code);
   redirect(
-    shiftReturnUrl(
+    shiftReturnUrl(formData,
       { weekStart: existing.weekStart, locationId: existing.locationId, date, employeeId },
       `&updated=1${warning ? `&warning=${encodeURIComponent(warning.code)}` : ""}`,
     ),
@@ -445,7 +448,7 @@ export async function deleteShiftAction(formData: FormData) {
 
   revalidatePath("/app/schedule");
   returnToHoursReview(formData);
-  redirect(shiftReturnUrl(existing, "&deleted=1"));
+  redirect(shiftReturnUrl(formData, existing, "&deleted=1"));
 }
 
 /** Copies through the receipt-based service; retries must reuse the submitted operationId. */

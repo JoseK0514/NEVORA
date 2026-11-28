@@ -7,7 +7,7 @@ import { BDoneMark, BState, compactRange } from "@/components/owner-b/b-kit";
 import { CorpBody, CorpButtonLink, CorpCard, CorpNav, CorpPage, CorpRow, CorpRows, CorpTitle } from "@/components/corp/corp";
 import { ScheduleCopyForm } from "@/components/schedule-copy-form";
 import type { CopyCommand, CopyReceipt } from "@/lib/data/schedule-copy";
-import { formatDayLabel, formatTimeRange, formatWeekRange } from "@/lib/date-utils";
+import { addDays, formatDayLabel, formatTimeRange, formatWeekRange } from "@/lib/date-utils";
 import "./copy-receipt.css";
 
 /* Copy receipt (Phase 2, queue C8, Nov 22, 2026): the result of "Copy previous week" (and of applying a week template)
@@ -113,6 +113,8 @@ export function CopyReceiptView({ receipt, lang = "en" }: { receipt: CopyReceipt
     (code, row) => W.warnings[code] ?? row.warnings.find(warning => (warning.code || warning.message) === code)?.message ?? code);
   const reasons = group(skipped, row => [row.reason ?? receipt.reason ?? ""], code => skipWords(code || null, command.kind, W));
   const title = copied.length ? command.kind === "TEMPLATE" ? W.templateApplied : W.weekCopied : W.nothingCopied;
+  const emptyPrevious = !receipt.rows.length && !receipt.reason && command.kind === "PREVIOUS_WEEK";
+  const previousWeek = addDays(command.weekStart, -7);
   const clean = copied.length > 0 && !skipped.length && !warned.length;
 
   const where = [week, place].filter(Boolean).join(" · ");
@@ -136,6 +138,9 @@ export function CopyReceiptView({ receipt, lang = "en" }: { receipt: CopyReceipt
   return <Frame title={title} back={back} backLabel={W.schedule}>
     {summary}
     <Action href={back}>{W.reviewSchedule}</Action>
+    {emptyPrevious && <div className="c-copy__action"><CorpButtonLink kind="secondary" href={`/app/schedule?week=${previousWeek}`}>
+      {W.openPreviousWeek(lang === "es" ? esWeekRange(previousWeek) : formatWeekRange(previousWeek))}
+    </CorpButtonLink></div>}
     {/* Each count once: when every copied shift has a warning, the summary's count already covers them, so the card says
       * "All with warnings" without a second, equal number. */}
     {warnings.length ? <CorpCard id="copy-warnings" label={allWarned ? W.allWithWarnings : W.withWarnings} aside={allWarned ? undefined : count(warned.length)}>
@@ -160,7 +165,7 @@ export function CopyReceiptView({ receipt, lang = "en" }: { receipt: CopyReceipt
 
 /** The copy may or may not have run (the receipt isn't there). Checking the week comes first; a retry reuses the same
  * operation, so it never copies a shift twice. */
-export function CopyUnconfirmed({ command, actorId, lang = "en" }: { command: CopyCommand | null; actorId: string; lang?: ReceiptLang }) {
+export function CopyUnconfirmed({ command, operationId, actorId, lang = "en" }: { command: CopyCommand | null; operationId: string; actorId: string; lang?: ReceiptLang }) {
   const W = RECEIPT_WORDS[lang];
   const back = command ? `/app/schedule?week=${command.weekStart}` : "/app/schedule";
   const into = command ? lang === "es" ? esWeekRange(command.weekStart) : formatWeekRange(command.weekStart) : "";
@@ -170,7 +175,8 @@ export function CopyUnconfirmed({ command, actorId, lang = "en" }: { command: Co
         line={`${W.dontStartNew}${command ? ` ${W.retryNeverTwice}` : ""}`}>
         <div className="c-copy__buttons">
           <CorpButtonLink href={back}>{W.reviewSchedule}</CorpButtonLink>
-          {command ? <ScheduleCopyForm actorId={actorId} command={command} retryReceipt label={W.retryThisCopy} className="c-btn c-btn--secondary c-copy__retry" /> : null}
+          <ScheduleCopyForm actorId={actorId} {...(command ? { command, retryReceipt: true } : { receiptOperationId: operationId })}
+            label={W.retryThisCopy} className="c-btn c-btn--secondary c-copy__retry" />
         </div>
       </BState>
     </CorpCard>

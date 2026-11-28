@@ -1,3 +1,4 @@
+import { rosterReturnHref } from "@/lib/scheduling/roster-return";
 import { hoursReturnHref } from "@/lib/scheduling/team-hours";
 import { routeTitle } from "@/app/app/route-titles";
 import {scopedObservation} from '@/lib/company-access/observation';
@@ -36,10 +37,11 @@ export const generateMetadata = routeTitle("editShift");
 export default async function EditShiftPage({
   searchParams,
 }: {
-  searchParams: Promise<{ shiftId?: string; error?: string; hoursReturn?: string }>;
+  searchParams: Promise<{ rosterReturn?: string; shiftId?: string; error?: string; hoursReturn?: string }>;
 }) {
   await requireRoles(MANAGER_ROLES);
   const params = await searchParams;
+  const rosterReturn = rosterReturnHref(params.rosterReturn);
   const hoursReturn = hoursReturnHref(params.hoursReturn);
 
   if (!params.shiftId) {
@@ -68,17 +70,18 @@ export default async function EditShiftPage({
     const scopedSubtitle=shortDay(scopedShift.date,lang);
     const scopedError=params.error?{title:t.notSaved,body:editorErrorText(params.error,lang)}:undefined;
     if(data.saveAvailability!=='available')return <ScopedReadFrame observation={observation}><CorpPage className="c-shift-page" label={t.details} lang={pageLang}>
-      <ScopedShiftDetails lang={lang} data={data} title={t.details} subtitle={scopedSubtitle} placeName={placeName} backHref={back} reason={scopedShiftReason(data,placeName,lang)} error={scopedError}/>
+      <ScopedShiftDetails lang={lang} data={data} title={t.details} subtitle={scopedSubtitle} placeName={placeName} backHref={rosterReturn ?? back} reason={scopedShiftReason(data,placeName,lang)} error={scopedError}/>
     </CorpPage></ScopedReadFrame>;
     return <ScopedReadFrame observation={observation}><CorpPage className="c-shift-page" label={t.title} lang={pageLang}>
       <ScheduleShiftForm key={scopedShift.id} mode="edit" formId="edit-shift-form" action={updateShiftAction} reviewedShiftVersion={scopedShift.reviewVersion}
         employees={scopedShiftChoices([data],{id:scopedShift.employeeId,name:scopedShift.employeeName})} positions={scopedShiftPositions([data])}
         fixedLocation={placeName} fixedLocationHelp={access.locations.length>1?undefined:null} weekStart={data.weekStart} date={scopedShift.date}
         employeeId={scopedShift.employeeId} positionId={scopedShift.positionId??""} startTime={scopedShift.startTime} endTime={scopedShift.endTime} keepMidnightEnd
-        isDesignatedLead={scopedShift.isDesignatedLead} notes={scopedShift.notes??""} hidden={{weekStart:data.weekStart,locationId:data.locationId,shiftId:scopedShift.id}} cancelHref={back}
+        isDesignatedLead={scopedShift.isDesignatedLead} notes={scopedShift.notes??""} hidden={{...(rosterReturn ? { rosterReturn } : {}), weekStart:data.weekStart,locationId:data.locationId,shiftId:scopedShift.id}} cancelHref={rosterReturn ?? back}
         subtitle={scopedState} error={scopedError} holdAfterUnconfirmed
         footer={<ActionForm action={deleteShiftAction} reviewedShiftVersion={scopedShift.reviewVersion} shiftDraftFormId="edit-shift-form" className="c-shift__delete" failure={{ title: t.notDeleted, body: t.checkConnection }}>
           <input type="hidden" name="shiftId" value={scopedShift.id} />
+          {rosterReturn && <input type="hidden" name="rosterReturn" value={rosterReturn} />}
           <DeleteShiftConfirm lang={lang} warning={keepWhole(t.wontBeScheduledNbsp(scopedShift.employeeName, scopedDay.weekday, scopedDay.day))} />
         </ActionForm>} />
     </CorpPage></ScopedReadFrame>;
@@ -122,11 +125,12 @@ export default async function EditShiftPage({
       <ScheduleShiftForm key={shift.id} mode="edit" formId="edit-shift-form" action={updateShiftAction} reviewedShiftVersion={shift.reviewVersion} employees={shiftFormEmployees(employees,shift.employeeId)} positions={positions}
         fixedLocation={location?.shortName ?? shift.locationId} weekStart={shift.weekStart} date={shift.date}
         employeeId={shift.employeeId} positionId={shift.positionId ?? ""} startTime={shift.startTime} endTime={shift.endTime}
-        isDesignatedLead={shift.isDesignatedLead} notes={shift.notes ?? ""} hidden={{ shiftId: shift.id, ...(hoursReturn ? { hoursReturn } : {}) }} cancelHref={hoursReturn ?? returnUrl}
+        isDesignatedLead={shift.isDesignatedLead} notes={shift.notes ?? ""} hidden={{ shiftId: shift.id, ...(hoursReturn ? { hoursReturn } : {}), ...(rosterReturn ? { rosterReturn } : {}) }} cancelHref={hoursReturn ?? rosterReturn ?? returnUrl}
         status={status} subtitle={subtitle} error={errorBody ? { title: t.notSaved, body: errorBody } : undefined}
         footer={<ActionForm action={deleteShiftAction} reviewedShiftVersion={shift.reviewVersion} shiftDraftFormId="edit-shift-form" className="c-shift__delete" failure={{ title: t.notDeleted, body: t.checkConnection }}>
           <input type="hidden" name="shiftId" value={shift.id} />
           {hoursReturn && <input type="hidden" name="hoursReturn" value={hoursReturn} />}
+          {rosterReturn && <input type="hidden" name="rosterReturn" value={rosterReturn} />}
           <DeleteShiftConfirm lang={lang} warning={keepWhole(t.wontBeScheduledNbsp(shift.employeeName, day.weekday, day.day))} />
         </ActionForm>} />
     </CorpPage>

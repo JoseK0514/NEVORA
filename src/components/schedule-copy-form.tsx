@@ -1,4 +1,6 @@
 "use client";
+import Link from "next/link";
+import { newOperationId } from "@/lib/scheduling/restrictions-client";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { parseCopyCommand, type CopyCommand } from "@/lib/scheduling/copy-command";
@@ -39,15 +41,17 @@ export function ScheduleCopyForm({
   ariaLabel,
   children,
   retryReceipt = false,
+  receiptOperationId,
 }: {
-  command: CopyCommand;
   actorId: string;
   label?: ReactNode;
   className?: string;
   ariaLabel?: string;
   children?: ReactNode;
-  retryReceipt?: boolean;
-}) {
+} & (
+  | { command: CopyCommand; retryReceipt?: boolean; receiptOperationId?: never }
+  | { command?: never; retryReceipt?: never; receiptOperationId: string }
+)) {
   const t = scheduleCopy(usePortalLang()).copy;
   const router = useRouter();
   const key = `nevora-copy-pending:${actorId}`;
@@ -75,16 +79,29 @@ export function ScheduleCopyForm({
       window.removeEventListener("nevora-copy-pending", sync);
     };
   }, [key, retryReceipt, t.storageUnavailable]);
+  const onReceipt = retryReceipt || !!receiptOperationId;
+  function openReceipt(operationId: string) {
+    startNavigation(() => {
+      if (onReceipt) router.refresh();
+      else router.push(`/app/schedule/copy-receipt?operation=${operationId}`);
+    });
+  }
   async function send() {
     if (sending.current || navigating || (!ready && !retryReceipt)) return;
     let original: CopyCommand;
     let retry: boolean;
     try {
       const saved = retryReceipt ? null : readPending(key);
+      if (receiptOperationId && saved?.operationId !== receiptOperationId) {
+        setPending(saved);
+        return;
+      }
       retry = retryReceipt || !!saved;
-      original = retryReceipt ? command : saved ?? { ...command, operationId: crypto.randomUUID() };
+      if (saved) original = saved;
+      else if (command) original = retryReceipt ? command : { ...command, operationId: newOperationId() };
+      else return;
       // A receipt already identifies a durable command. Leave any other pending copy alone.
-      if (!retryReceipt) {
+      if (!onReceipt) {
         localStorage.setItem(key, JSON.stringify(original));
         window.dispatchEvent(new Event("nevora-copy-pending"));
       }
@@ -115,16 +132,15 @@ export function ScheduleCopyForm({
       ) {
         // The receipt is authoritative even if browser storage became unavailable during the request.
         try { releaseCopy(key, original.operationId); } catch { /* Opening the receipt is still safe. */ }
-        startNavigation(() => {
-          if (retryReceipt) router.refresh();
-          else router.push(`/app/schedule/copy-receipt?operation=${original.operationId}`);
-        });
+        openReceipt(original.operationId);
         return;
       }
-      if (body?.operationId === original.operationId && (
-        (response.status === 400 && body.state === "invalid") ||
-        (response.status === 409 && body.state === "conflict")
-      )) {
+      if (body?.operationId === original.operationId && response.status === 409 && body.state === "conflict") {
+        // The server already has a command under this ID. Its receipt can reconcile it.
+        openReceipt(original.operationId);
+        return;
+      }
+      if (body?.operationId === original.operationId && response.status === 400 && body.state === "invalid") {
         releaseCopy(key, original.operationId);
         setNotice(t.didntGoThrough);
         return;
@@ -141,7 +157,10 @@ export function ScheduleCopyForm({
       setBusy(false);
     }
   }
-  const offerRetry = !retryReceipt && !!pending;
+  // A request lost before server capture has no server command. This browser can retry
+  // only the retained command for the signed-in actor and the specific receipt being viewed.
+  if (receiptOperationId && pending?.operationId !== receiptOperationId) return null;
+  const offerRetry = !onReceipt && !!pending;
   const working = busy || navigating;
   return (
     <div>
@@ -157,13 +176,13 @@ export function ScheduleCopyForm({
         {working ? notice : offerRetry ? t.checkRetry : <>{label ?? t.copyPrevious}</>}
         {!working && !offerRetry && children}
       </button>
-      {pending && !retryReceipt && !working && (
+      {pending && !onReceipt && !working && (
         <p>
-          <a
+          <Link prefetch={false}
             href={`/app/schedule/copy-receipt?operation=${pending.operationId}`}
           >
             {t.viewOriginal(pending.operationId)}
-          </a>
+          </Link>
         </p>
       )}
       {notice && <p role="status" className={working ? "b-sr" : undefined}>{notice}</p>}

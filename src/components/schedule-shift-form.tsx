@@ -32,12 +32,6 @@ import { LockSimpleIcon } from "@phosphor-icons/react/dist/ssr/LockSimple";
 
 
 const initialsOf = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join("").toUpperCase();
-/** Start plus eight hours, on the 24-hour clock ("09:00" → "17:00", "20:00" → "04:00"). */
-function eightHoursAfter(start: string) {
-  const [hours, minutes] = start.split(":").map(Number);
-  return `${String((hours + 8) % 24).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
-}
-
 /** A person the form can choose. `locationIds` (a location Manager's scoped read) limits them to those places. */
 export type ShiftFormChoice = ShiftFormEmployee & { locationIds?: string[] };
 
@@ -96,8 +90,7 @@ function ShiftFields({ props, row, focusDate }: { props: ScheduleShiftFormProps;
   const active = everyone.filter(item => worksAt(item, location));
   const [day, setDay] = useState(props.date);
   const [start, setStart] = useState(props.startTime ?? "");
-  // Closing F1 (NV-227): a start passed in without an end (Schedule's "+ Add" offers the person's usual start) ends 8 h later.
-  const [end, setEnd] = useState(props.endTime === "24:00" ? "00:00" : props.endTime ?? (props.mode === "add" && props.startTime && /^\d{2}:\d{2}$/.test(props.startTime) ? eightHoursAfter(props.startTime) : ""));
+  const [end, setEnd] = useState(props.endTime === "24:00" ? "00:00" : props.endTime ?? "");
   const [lead, setLead] = useState(!!props.isDesignatedLead);
   const employee = employees.find(item => item.id === person);
   const name = employee ? `${employee.firstName} ${employee.lastName}` : "";
@@ -177,7 +170,7 @@ function ShiftFields({ props, row, focusDate }: { props: ScheduleShiftFormProps;
       <div className="c-shift__pair">
         <div className="c-field">
           <label className="c-field__label" htmlFor={id("start")}>{w.start}</label>
-          <select id={id("start")} className={start ? "c-in c-shift__time" : "c-in c-shift__time c-shift__empty"} name={field("startTime")} value={start} required onChange={event => { const next = event.target.value; setStart(next); if (!end && next) setEnd(eightHoursAfter(next)); }}>
+          <select id={id("start")} className={start ? "c-in c-shift__time" : "c-in c-shift__time c-shift__empty"} name={field("startTime")} value={start} required onChange={event => setStart(event.target.value)}>
             <option value="" disabled></option>
             {timeChoices(start, words.time).map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
           </select>

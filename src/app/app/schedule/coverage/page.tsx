@@ -1,3 +1,4 @@
+import { rosterReturnHref, withRosterReturn } from "@/lib/scheduling/roster-return";
 import { routeTitle } from "@/app/app/route-titles";
 import {scopedObservation} from '@/lib/company-access/observation';
 import {ScopedReadFrame} from '@/components/company-access/scoped-read-frame';
@@ -45,6 +46,7 @@ export default async function CoverageSuggestionsPage({
   searchParams,
 }: {
   searchParams: Promise<{
+    rosterReturn?: string;
     week?: string;
     date?: string;
     locationId?: string;
@@ -60,6 +62,7 @@ export default async function CoverageSuggestionsPage({
   await requireRoles(MANAGER_ROLES);
   const proof=await requireSessionMutationProof();
   const params = await searchParams;
+  const rosterReturn = rosterReturnHref(params.rosterReturn);
   const access = await readOperationalAuthority(proof);
   const scoped = access.state === 'ready' && access.scope?.mode === 'LOCATIONS';
   let lang:ScheduleLang='en';try{lang=(await readPortalLanguage(proof)).language;}catch{/* English */}
@@ -83,31 +86,31 @@ export default async function CoverageSuggestionsPage({
       locationName={review?.location.shortName ?? locator.locationId}
       positionName={review?.position?.name}
       designatedLead={review?.designatedLead ?? locator.reported.requiresLead}
-      backHref={back}
+      backHref={rosterReturn ?? back}
       status={status}
       repair
       saved={!scoped && params.saved === '1'}
       reviewOnly={scoped}
       addShiftHref={scoped
-        ? review && 'draft' in review && review.draft ? coverDraftShiftUrl(review.locator, review.designatedLead) : undefined
-        : coverDraftShiftUrl({...locator,positionId:undefined}, false)}
+        ? review && 'draft' in review && review.draft ? withRosterReturn(coverDraftShiftUrl(review.locator, review.designatedLead), rosterReturn) : undefined
+        : withRosterReturn(coverDraftShiftUrl({...locator,positionId:undefined}, false), rosterReturn)}
       rulesHref={scoped ? undefined : `/app/schedule/settings?week=${encodeURIComponent(locator.weekStart)}`}
-      refreshHref={coverageRepairUrl(locator, true)}
+      refreshHref={withRosterReturn(coverageRepairUrl(locator, true), rosterReturn)}
       requirements={review?.targets.map(target => ({
         label: needLabel(target as NeedTarget, lang),
         selected: target.target === review.locator.target && (target.target !== 'POSITION' || target.positionId === review.locator.positionId),
-        href: coverageRepairUrl({
+        href: withRosterReturn(coverageRepairUrl({
           ...review.locator,
           target: target.target,
           positionId: 'positionId' in target ? target.positionId : undefined,
-        }),
+        }), rosterReturn),
       }))}
       candidates={(review?.candidates ?? []).map(candidate => ({
         employeeId: candidate.employeeId,
         employeeName: candidate.employeeName,
         scheduledHours:candidate.scheduledHours,
         targetHours:candidate.targetHours,
-        href: `/app/schedule/new?review=${encodeURIComponent(candidate.review)}`,
+        href: withRosterReturn(`/app/schedule/new?review=${encodeURIComponent(candidate.review)}`, rosterReturn),
       }))}
     /></ScopedReadFrame>;
   }
@@ -139,9 +142,9 @@ export default async function CoverageSuggestionsPage({
     const {locationName,positionName,candidates,draft} = source.data;
     return <ScopedReadFrame observation={scopedObservation(source)}><CoverageAssistant
       date={date} startTime={startTime} endTime={endTime} locationName={locationName} positionName={positionName}
-      designatedLead={designatedLead} backHref={`/app/schedule?week=${weekStart}&location=${encodeURIComponent(locationId)}`}
-      status="READY" addShiftHref={draft ? coverDraftShiftUrl(period,designatedLead) : undefined}
-      candidates={candidates.map(person => ({...person, href:draft ? coverDraftShiftUrl(period,designatedLead,person.employeeId) : undefined}))}
+      designatedLead={designatedLead} backHref={rosterReturn ?? `/app/schedule?week=${weekStart}&location=${encodeURIComponent(locationId)}`}
+      status="READY" addShiftHref={draft ? withRosterReturn(coverDraftShiftUrl(period,designatedLead), rosterReturn) : undefined}
+      candidates={candidates.map(person => ({...person, href:draft ? withRosterReturn(coverDraftShiftUrl(period,designatedLead,person.employeeId), rosterReturn) : undefined}))}
     /></ScopedReadFrame>;
   }
 
@@ -204,9 +207,9 @@ export default async function CoverageSuggestionsPage({
     locationName={location?.shortName ?? locationId}
     positionName={position?.name}
     designatedLead={params.lead === '1'}
-    backHref={`/app/schedule?week=${weekStart}&location=${encodeURIComponent(locationId)}`}
+    backHref={rosterReturn ?? `/app/schedule?week=${weekStart}&location=${encodeURIComponent(locationId)}`}
     status="READY"
-    addShiftHref={`/app/schedule/new?week=${weekStart}&date=${date}&locationId=${encodeURIComponent(locationId)}&start=${startTime}&end=${endTime}${params.lead === "1" ? "&lead=1" : ""}${params.positionId ? `&positionId=${encodeURIComponent(params.positionId)}` : ''}`}
+    addShiftHref={withRosterReturn(`/app/schedule/new?week=${weekStart}&date=${date}&locationId=${encodeURIComponent(locationId)}&start=${startTime}&end=${endTime}${params.lead === "1" ? "&lead=1" : ""}${params.positionId ? `&positionId=${encodeURIComponent(params.positionId)}` : ''}`, rosterReturn)}
     rulesHref={`/app/schedule/settings?week=${weekStart}`}
     candidates={candidates.map(candidate => ({
       employeeId: candidate.employeeId,
@@ -217,7 +220,7 @@ export default async function CoverageSuggestionsPage({
       targetHours: candidate.targetHours,
       hoursNeeded: candidate.hoursNeeded,
       priorUnderTargetWeeks: candidate.priorUnderTargetWeeks,
-      href: `/app/schedule/new?week=${weekStart}&date=${date}&locationId=${locationId}&employeeId=${candidate.employeeId}&start=${startTime}&end=${endTime}${params.lead === "1" ? "&lead=1" : ""}${params.positionId ? `&positionId=${encodeURIComponent(params.positionId)}` : ''}`,
+      href: withRosterReturn(`/app/schedule/new?week=${weekStart}&date=${date}&locationId=${locationId}&employeeId=${candidate.employeeId}&start=${startTime}&end=${endTime}${params.lead === "1" ? "&lead=1" : ""}${params.positionId ? `&positionId=${encodeURIComponent(params.positionId)}` : ''}`, rosterReturn),
     }))}
   /></ScopedReadFrame>;
 }

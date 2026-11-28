@@ -100,7 +100,7 @@ function gapEnd(gap: { date: string; startTime: string; endTime: string }) {
   return `${addDays(gap.date, 1)}T${end === "24:00" ? "00:00" : end}`;
 }
 
-function coverageAction(
+export function coverageAction(
   weekStart: string,
   gap: ManagerCoverageGapInput,
 ): ManagerActionItem {
