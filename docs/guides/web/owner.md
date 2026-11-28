@@ -354,8 +354,18 @@ return to that decision. Pending requests do not reserve time.
 
 To cancel approved time off, open **Requests → Approved time off** and use
 **Cancel approval**. The request becomes cancelled, any paid time it used goes back
-to the balance, and the person is told. Puerto Rico accrual from finalized timecards
-is set up separately and isn't posted from these screens.
+to the balance, and the person is told.
+
+To review earned time, open **Settings → Time off policies → Paid time accrual**.
+Find the finalized timecard for the exact start and end dates, then select the
+employee and revision. Use the payroll and employment records for that period to
+complete the evidence. Choose **Preview accrual** to see the proposed credit and
+the change to each balance. Resolve any review message before posting.
+
+Choose **Post reviewed accrual** once the preview agrees with the records. A
+period can have a recorded result of zero. If confirmation is interrupted, use
+**Check recorded result** to look up that same period before taking another
+action. The receipt link lets you reopen it later.
 
 ## Tablet setup and uncertain punches
 

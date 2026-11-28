@@ -1235,6 +1235,15 @@
       "isolatedBehavior": "BOUND_APPLICATION"
     },
     {
+      "path": "src/app/api/manager/staff-contact/[employeeId]/route.ts",
+      "tags": [
+        "request-entrypoint"
+      ],
+      "status": "CONVERTED",
+      "reason": "The private contact read requires a live Owner or Manager session, checks company and employee scope, and returns the permitted contact value from the bound application.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
       "path": "src/app/api/manager/time-corrections/route.ts",
       "tags": [
         "request-entrypoint"
@@ -2499,6 +2508,15 @@
       ],
       "status": "CONVERTED",
       "reason": "Business data uses shared scoped SQL/applicationSql; auth/device cookie transports use company/incarnation/purpose envelopes. Public presentation reads remain registered-host scoped; caches are per render, private or disabled. Existing domain authorization remains required.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/app/settings/locations/[locationId]/read-current.ts",
+      "tags": [
+        "server-action"
+      ],
+      "status": "CONVERTED",
+      "reason": "The location edit recovery read requires Owner access and selects from the bound workspace catalog, including inactive locations.",
       "isolatedBehavior": "BOUND_APPLICATION"
     },
     {
