@@ -170,15 +170,25 @@ try {
     if (width === 1440) {
       await page.goto(`${app.url}/app/settings/company-policies`);
       const lateness = page.getByRole('group', { name: 'Lateness', exact: true });
-      await lateness.getByLabel('Rule setting').selectOption('configured');
+      await lateness.getByRole('switch', { name: 'Late arrivals' }).check();
       await lateness.getByLabel('After how many minutes').fill('5');
-      await lateness.getByLabel('Starts on', {exact:true}).fill('2019-12-31T14:00');
-      await page.getByRole('button', { name: 'Save policies', exact: true }).click();
-      await page.getByRole('status').filter({ hasText: 'Policies saved.' }).waitFor();
+      await lateness.getByRole('button', { name: /^Starts on/ }).click();
+      const picker = page.getByRole('dialog', { name: 'Starts on' });
+      await picker.getByRole('textbox', { name: 'Year' }).fill('2019');
+      await picker.getByRole('combobox', { name: 'Month', exact: true }).selectOption('12');
+      await picker.getByRole('button', { name: 'December 31, 2019', exact: true }).click();
+      await picker.getByRole('combobox', { name: 'Hour', exact: true }).selectOption('2');
+      await picker.getByRole('combobox', { name: 'Minute', exact: true }).selectOption('00');
+      await picker.getByRole('combobox', { name: 'Period', exact: true }).selectOption('PM');
+      await picker.getByRole('button', { name: 'Apply', exact: true }).click();
+      await page.getByRole('button', { name: 'Save', exact: true }).click();
+      await page.getByRole('status').filter({ hasText: 'Version 1 saved.' }).waitFor();
       await page.reload();
-      await page.getByRole('heading', { name: 'Policy history' }).waitFor();
-      const revisions = (await client.query('SELECT workspace_id,revision FROM nevora_company_policy_revisions')).rows;
-      assert.deepEqual(revisions, [{ workspace_id: workspace[0].id, revision: 1 }]);
+      assert.equal(await lateness.locator('input[name="lateness.effective"]').inputValue(), '2019-12-31T14:00');
+      const revisions = (await client.query(`SELECT workspace_id,revision,
+        settings #>> '{attendance,lateness,effectiveFrom}' AS effective_from FROM nevora_company_policy_revisions`)).rows;
+      assert.deepEqual(revisions.map(row => [row.workspace_id, row.revision, new Date(row.effective_from).toISOString()]),
+        [[workspace[0].id, 1, '2020-01-01T00:00:00.000Z']]);
       checked('Owner policy UI persists revisions under the configured generic company identity');
     }
     if (width === 390) {

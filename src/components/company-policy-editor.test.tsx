@@ -10,6 +10,17 @@ describe('Owner policy history display',()=>{
  it('uses the numerical current revision and keeps malformed older history readable',()=>{
   const html=render();expect(html).toContain('c-row__value--soft">Revision 3<');expect(html).toContain('Revision 2');/* B7 wording (NV-122): main text says "version"; History keeps revision numbers */expect(html).toContain('This version can’t be used');expect(html).toContain('Change details unavailable');expect(html).toContain('value="9"');expect(html).not.toContain('NEVER_RENDER_INVALID_PRIVATE_PAYLOAD');expect(html).not.toContain('private-invalid-key-metadata');
  });
+ it('supplies each Starts on picker with its rule’s saved local minute or an empty value',()=>{
+  const html=render();
+  const inputs=html.match(/<input\b[^>]*>/g)??[];
+  for(const key of ['lateness','earlyDeparture','missingClockIn','missingClockOut','overtimeRisk','longEntry']){
+   const matches=inputs.filter(input=>input.includes('name="'+key+'.effective"'));
+   expect(matches).toHaveLength(1);
+   expect(matches[0]).toContain('type="hidden"');
+   expect(matches[0]).toContain('value="'+(key==='lateness'?'2030-09-30T20:00':'')+'"');
+  }
+  expect(html).not.toContain('type="datetime-local"');
+ });
  it('holds the invalid current policy until explicit earlier-valid replacement review',()=>{
   const html=render(policyUIRows(false));/* B7 wording (NV-122) */expect(html).toContain('Version 2 can’t be used');expect(html).toContain('Start from version 1');expect(html).not.toContain('name="lateness.threshold"');expect(html).not.toContain('Save policies');expect(html).not.toContain('NEVER_RENDER_INVALID_PRIVATE_PAYLOAD');
  });
@@ -31,6 +42,23 @@ describe('complete reviewed policy command settings',()=>{
  it('preserves private labor while editing one scalar and explicit disabled attendance',()=>{
   const data=form();data.set('lateness.mode','configured');data.set('lateness.threshold','12');data.set('lateness.comparison','GT');data.set('lateness.effective','2030-09-30T20:00');data.set('earlyDeparture.mode','none');
   const result=buildPolicySettings(data,policyUISettings,'America/Puerto_Rico');expect(result.attendance).toEqual({lateness:{thresholdMinutes:12,comparison:'GT',effectiveFrom:'2030-10-01T00:00:00Z'},earlyDeparture:null});expect(result.labor).toEqual(policyUISettings.labor);expect(policyUISettings.attendance!.lateness!.thresholdMinutes).toBe(7);
+ });
+ it('preserves the exact saved instant on unchanged minutes and stores an edited local minute in the company zone',()=>{
+  const saved='2030-11-03T05:37:46.125Z';
+  const base={...policyUISettings,attendance:{lateness:{...policyUISettings.attendance!.lateness!,effectiveFrom:saved}}};
+  const data=form();
+  data.set('lateness.mode','configured');
+  data.set('lateness.threshold','11');
+  data.set('lateness.comparison','GT');
+  data.set('lateness.effective','2030-11-03T01:37');
+  expect(buildPolicySettings(data,base,'America/New_York').attendance?.lateness?.effectiveFrom).toBe(saved);
+  data.set('lateness.effective','2030-11-03T03:41');
+  const edited=buildPolicySettings(data,base,'America/New_York');
+  expect(edited.attendance?.lateness?.effectiveFrom).toBe('2030-11-03T08:41:00.000Z');
+  const review=renderToStaticMarkup(<CurrentPolicyRules settings={edited} scope="" timeZone="America/New_York"/>);
+  expect(review).toContain('<dt>Starts on</dt><dd>Nov 3, 3:41 AM</dd>');
+  data.set('lateness.effective','');
+  expect(()=>buildPolicySettings(data,base,'America/New_York')).toThrow(/valid business-local time/);
  });
  it('preserves absent sections, explicit null and empty private overrides',()=>{
   expect(buildPolicySettings(form(),{version:1,labor:{rates:null,budgets:[]}},'America/Puerto_Rico')).toEqual({version:1,labor:{rates:null,budgets:[]}});

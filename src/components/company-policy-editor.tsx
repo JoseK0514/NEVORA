@@ -1,5 +1,6 @@
 "use client";
 import {DiscardGuard} from "./kit/discard-dialog";
+import {PolicyDateTimePicker} from "./policy-date-time-picker";
 import {useState,useRef,useEffect} from "react";
 import {ArrowCounterClockwiseIcon} from "@phosphor-icons/react/dist/ssr/ArrowCounterClockwise";
 import {ShieldWarningIcon} from "@phosphor-icons/react/dist/ssr/ShieldWarning";
@@ -108,11 +109,8 @@ export function CompanyPolicyEditor({history:initialHistory,locations,timeZone}:
   const [rawFields,setRawFields]=useState<Record<string,string>>({});
   const [notice,setNotice]=useState(""),[busy,setBusy]=useState(false),[readState,setReadState]=useState<ReadState>("ready");
   const [pending,setPending]=useState<CompanyPolicyCommand|null>(null),[conflict,setConflict]=useState(false),[reviewed,setReviewed]=useState(false);
-  // Final polish (Nov 20, 2026): Save appears after a change (DESIGN.MD Forms), as on Company profile. A draft is changed
-  // once a switch or a field in this scope's form was touched; a fresh draft (another scope, a reload, a save) is not.
   const formKey=`${scope}:${draftEpoch}`;
-  const [touched,setTouched]=useState<string|null>(null);
-  const dirty=touched===formKey||Object.keys(modes).length>0;
+  const dirty=reviewed||Object.keys(rawFields).length>0||Object.keys(modes).length>0;
   const current=selectedScope(history,scope||null),company=selectedScope(history,null);
   const writable=!scope||locations.some(item=>item.id===scope&&item.active);
   const editableSettings=draft?.settings;
@@ -150,7 +148,7 @@ export function CompanyPolicyEditor({history:initialHistory,locations,timeZone}:
   async function submit(form:HTMLFormElement){
     if(submitGate.current||readState!=="ready"||!writable||conflict||!draft||(!pending&&draft.recoveryFrom&&!reviewed))return;
     const command=pending??{operationId:crypto.randomUUID(),expectedRevision:draft.expectedRevision,locationId:scope||null,settings:buildPolicySettings(new FormData(form),draft.settings,timeZone)};
-    setDraft({...draft,settings:command.settings});setPending(command);submitGate.current=true;setBusy(true);setNotice(t.saving);
+    setPending(command);submitGate.current=true;setBusy(true);setNotice(t.saving);
     try{
       const response=await fetch("/api/company-policies",{method:"POST",cache:"no-store",credentials:"same-origin",headers:{"content-type":"application/json","x-nevora-company-policies":"1"},body:JSON.stringify(command)});
       if(response.status===401||response.status===403){denyAccess();return;}
@@ -169,10 +167,19 @@ export function CompanyPolicyEditor({history:initialHistory,locations,timeZone}:
   const inheritedOn=(key:(typeof fields)[number][0])=>{const settings=company.state==="valid"?company.selected.settings:null;const rule=key==="overtimeRisk"?settings?.labor?.overtimeRisk:settings?.attendance?.[key];return rule!==undefined&&rule!==null;};
   const disabledAll=busy||pending!==null||conflict||!writable;
   const showSave=(dirty||busy||pending!==null)&&!!draft&&!draft.recoveryFrom;
+  function changeField(id:string,value:string,savedValue:string) {
+    setRawFields(previous=>{
+      if(value!==savedValue)return {...previous,[id]:value};
+      if(!(id in previous))return previous;
+      const next={...previous};
+      delete next[id];
+      return next;
+    });
+  }
   const field=(key:string,name:string,label:string,control:{kind?:"select";type?:string;min?:string;max?:string;fallback:string;options?:[string,string][]})=>{
     const id=`${key}.${name}`;
     const value=rawFields[id]??control.fallback;
-    const onChange=(event:{target:{name:string;value:string}})=>setRawFields(values=>({...values,[event.target.name]:event.target.value}));
+    const onChange=(event:{target:{value:string}})=>changeField(id,event.target.value,control.fallback);
     return control.kind==="select"
       ?<FieldB kind="select" id={`cp-${key}-${name}`} name={id} label={label} value={value} onChange={onChange}>{control.options!.map(([v,l])=><option key={v} value={v}>{l}</option>)}</FieldB>
       :<FieldB id={`cp-${key}-${name}`} name={id} label={label} type={control.type} min={control.min} max={control.max} value={value} onChange={onChange}/>;
@@ -196,13 +203,15 @@ export function CompanyPolicyEditor({history:initialHistory,locations,timeZone}:
             Save in its footer (tablets and desktop) or on the band (phones), shown once something changed. */}
         <form id="policy-form" key={formKey} className="c-card c-setb-form policy-form" aria-labelledby="policy-form-label" aria-busy={busy}
           data-save-on-change="" data-dirty={showSave?"":undefined}
-          onInput={()=>setTouched(formKey)} onChange={()=>setTouched(formKey)} onSubmit={event=>{event.preventDefault();void submit(event.currentTarget).catch(()=>announce(t.enterMinutes));}}>
+          onSubmit={event=>{event.preventDefault();void submit(event.currentTarget).catch(()=>announce(t.enterMinutes));}}>
         <div className="c-card__head"><h2 className="c-card__label" id="policy-form-label">{t.tellMeAbout}</h2></div>
         <ul className="c-rows q-policy-list">{fields.map(([key]) => {
           const label = t.fields[key];
           const rule = (key === "overtimeRisk" ? editableSettings?.labor?.overtimeRisk : editableSettings?.attendance?.[key]) as Record<string, unknown> | null | undefined;
           const mode=modes[key] ?? (rule === undefined ? "inherit" : rule === null ? "none" : "configured");
           const str=(name:string,fallback:string)=>rule?.[name]!==undefined&&rule?.[name]!==null?String(rule[name]):fallback;
+          const effectiveId=`${key}.effective`;
+          const savedEffective=formatBusinessDateTimeInput(typeof rule?.effectiveFrom==="string"?rule.effectiveFrom:undefined,timeZone);
           return (
             <li key={key} className="cp-rule"><fieldset disabled={disabledAll} className="c-setb-fieldset">
               <legend className="c-sr">{label}</legend>
@@ -215,7 +224,8 @@ export function CompanyPolicyEditor({history:initialHistory,locations,timeZone}:
               <div className="c-setb-fields cp-rule__fields policy-rule-fields" hidden={mode !== "configured"}>
                 {field(key,"threshold",t.afterMinutes,{type:"number",min:"0",max:"525600",fallback:rule?String(rule.thresholdMinutes):""})}
                 {field(key,"comparison",t.whenTimeIs,{kind:"select",fallback:str("comparison","GT"),options:[["GT",t.moreThan],["GTE",t.atLeast]]})}
-                {field(key,"effective",t.startsOn,{type:"datetime-local",fallback:formatBusinessDateTimeInput(rule?.effectiveFrom ? String(rule.effectiveFrom) : undefined,timeZone)})}
+                <PolicyDateTimePicker id={effectiveId} label={t.startsOn} timeZone={timeZone} disabled={disabledAll||mode!=="configured"}
+                  value={rawFields[effectiveId]??savedEffective} onChange={value=>changeField(effectiveId,value,savedEffective)}/>
                 {key === "longEntry" ? <>
                   {field(key,"basis",t.timeBasis,{kind:"select",fallback:str("basis","RECORDED_ELAPSED"),options:[["RECORDED_ELAPSED",t.recordedElapsed],["EFFECTIVE_ELAPSED",t.effectiveAfterCorrections]]})}
                   {field(key,"appliesTo",t.entries,{kind:"select",fallback:str("appliesTo","BOTH"),options:[["OPEN",t.currentlyOpen],["CLOSED",t.completed],["BOTH",t.openAndCompleted]]})}
