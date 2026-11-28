@@ -386,6 +386,9 @@ item names the lines it supersedes; line numbers are from the file before this s
 - **Buttons.** Every button class under Direction B is a pill, including `nv-btn`, `c-btn`, `q-btn`, `q-bs` and
   `wc-btn`. A kit button's hit area is at least 44px at any drawn height. Row actions use the tinted pill for Approve
   and Review and a quiet text button for Decline; a filled teal pill is the page's one primary.
+- **Arrows in controls.** Keep each arrow fully visible with clear space on both sides. Reserve its width and a text
+  gutter in selects, number fields and disclosure rows. Let long labels wrap or move controls onto another line.
+  Check narrow layouts and enlarged text in both languages. Native numeric steppers must respond to pointer and keyboard input.
 - **Contrast tokens.** `--b-field-edge` is `#838A8F` and also colours the row chevron. Grey text on any tinted fill
   uses `--b-grey-on-fill`. New `--b-amber-solid` `#B8760F` and `--b-green-solid` `#239A6D` for rings, bars and dashed
   edges. The bell's coral dot has a white ring. `--b-on-band-2` resolves to white inside glass tiles. Supersedes the

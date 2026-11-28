@@ -70,3 +70,13 @@ In checklist X3, choose a week and select an employee. Their review shows the sc
 On application commit `8a32fc105`, an Owner in English desktop Chromium and Spanish mobile WebKit and a company-wide Manager in desktop Chromium each opened a fictional employee at zero hours, added a four-hour shift, edited it to six hours, and verified six hours back on the team list. Each workflow stayed in one browser document. A direct employee visit opened their own Home. An unavailable employee offered a route back to the selected week. The four dashboard checks passed in both browser engines at 390 and 1440 pixels. Local walkthrough evidence is in `~/.codex/nevora-evidence/hours-actions-1128/`.
 
 Typecheck passed. The final full suite passed 17,012 tests and skipped 1,000. All 112 PostgreSQL tests for scheduling actions, writes and company-wide scheduling passed. Lint reported four existing warnings. The six published guides passed their source check after regeneration.
+
+## Availability deadline and arrow spacing
+
+In Schedule → Scheduling rules, expand Availability deadline for the selected week. Choose the date in the calendar and enter the workplace time to the minute. **Save deadline** applies the change. To remove an existing deadline, use **Clear deadline** and save. The same controls are available in Spanish.
+
+On application commit `28509ca40`, a fictional Owner chose November 28, 2026, at 12:37 PM AST, saved it, and reopened the form in desktop Chromium, mobile WebKit and desktop Firefox. Each time the local PostgreSQL record held 16:37 UTC. Clearing and saving removed the value from both PostgreSQL and a fresh page.
+
+The calendar and deadline form passed their scoped automated accessibility checks in all three browser engines. At widths of 320, 390, 768 and 1440 CSS pixels with 100% and 200% text, the month label, caret and previous/next controls kept separate space. At 320 pixels and 200% text the longest month label had at least 14 pixels before the caret in the English and Spanish samples. The calendar arrows retained 44-pixel hit areas. Pointer and keyboard checks covered weekly hour targets, minimum staffing and clock-photo settings.
+
+The full unit run passed 17,012 tests and skipped 1,000. After the final calendar sizing adjustment, all 19 scheduling-settings and manual-publication checks passed, and all six generated guides passed their source check. Typecheck passed. Lint reported four existing warnings. The browser runs used local synthetic data. Screenshots and measured results are in `~/.codex/nevora-evidence/deadline-controls-1128/accepted-*`.
