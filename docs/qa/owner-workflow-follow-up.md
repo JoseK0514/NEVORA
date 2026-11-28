@@ -6,7 +6,7 @@ The desktop checkout combines the previously verified Owner work with fetched Co
 
 ## Walkthrough
 
-Open the standalone dashboard and search for **November 28**. The nine new checks have separate desktop and mobile results. The original 108 review sections retain their order, identifiers and saved results. [Owner dashboard](owner-workflow-review.html)
+Open the standalone dashboard and search for **November 28**. The checks have separate desktop and mobile results. The original 108 review sections retain their order, identifiers and saved results. [Owner dashboard](owner-workflow-review.html)
 
 | Surface | Behavior to verify |
 | --- | --- |
@@ -52,3 +52,13 @@ A separate desktop sample opened each route directly once. Home showed its staff
 - In Spanish, the existing attendance list can still display “yesterday” in English. At 200% text, AM or PM can wrap to a second line in the new inspector. The earlier schedule visual review also leaves disclosure and grid spacing flagged for walkthrough.
 - One affected run hit the manual-publication test’s 15-second deadline while multiple local builds were running. The guide checker and all 1,226 affected tests passed on the repeat. A preliminary browser run also timed out waiting for the bell; the final English and Spanish reruns showed the preview and its four updates.
 - The comparison used synthetic data in local browsers. The app was not deployed, and no hosted performance or physical-device result is claimed.
+
+## Personal profile and notification follow-up
+
+The Owner’s account menu now leads to a personal editor for first name, last name, phone and email. Personal saves use the signed-in Owner’s identity and location. Team shows the signed-in person’s role as read-only, omits self-deactivation and refuses either change in its save action. Authorized edits to other employees retain the Team workflow.
+
+The bell has a visible focus and open indicator. Escape returns focus to the bell. Its preview distinguishes a pending read, an empty list, incomplete coverage, a failed read, offline, lost access and an expired session. A failed read offers Retry. The button indicates when the retry is running and prevents another request. Successful retries keep keyboard focus in the preview. A normal open uses the current snapshot.
+
+On a real profile save the header shows “Saving…” or “Guardando…”. If the confirmation is lost, the editor offers to check the original save. The desktop browser test withheld a committed response, recovered the receipt, verified the changed name after reopening Profile and restored the fictional record. Mobile WebKit verified the Spanish save flow. Both account entry paths and all 16 sampled schedule week changes stayed in the same browser document.
+
+Verification used a local production build and fictional accounts. Notification failure, access and offline cases were controlled in the browsers. Normal notification rows came from the fixture. The full unit run during integration passed 17,006 tests with 1,000 skipped. The final affected run passed all 321 tests. The employee-profile PostgreSQL suite passed all 13 tests. A separate checked-in browser regression passed in Chromium and WebKit, including Tab to See all after Retry and Escape back to the bell. Typecheck passed. Lint reported four existing warnings. The local evidence is in `~/.codex/nevora-evidence/owner-bell-profile-1128/`.
