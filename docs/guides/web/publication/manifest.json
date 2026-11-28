@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "date": "2026-11-28",
   "scope": "Development web source only. Module availability and hosted services require separate acceptance. Native and production deployment are separate.",
-  "sourceSha": "a5efa0a061d395a94550b697bf5b8cb6ef832e66",
-  "applicationHash": "c611ee8d9b3928132c617fe84c3ac83c7119b0109e5b3c541e7466e092214bfd",
+  "sourceSha": "3285f8dc2779e248c0ee89178e7746ee58b65618",
+  "applicationHash": "16fabfd404809fa8314dea2e3c26caac7188bf4937dc873a5ef7e627bff1daaa",
   "sourceIndex": {
     "path": "docs/guides/web/sources.json",
     "sha256": "11e7e3865b4f123805c664967ef91d2e050caa3e85fe0fbfe6000a7842176b56"
@@ -264,7 +264,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/owner.pdf",
-        "sha256": "2ca13fda80c1e48d3e54960125d1471ff1ec6e36d8d951782b38af914cc5b0db",
+        "sha256": "475530b104da9ee2a3c9b53b8b7dea8986a187d1e419bd5e76dcbc141a942a59",
         "pageCount": 10
       }
     },
@@ -399,7 +399,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/manager-lead.pdf",
-        "sha256": "b76f6b5a106f868a5e87fef114a49e458d696cfd0552f7f67bb1abc8e37e10b8",
+        "sha256": "651ee96a95ba00ebb3e69369866586195cfc90a406734801384573d4bf488395",
         "pageCount": 4
       }
     },
@@ -518,7 +518,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/employee.pdf",
-        "sha256": "885b18a561b048ceabab3eacaa5300acf3f83e28cdeecf7e5b44586ded737e5c",
+        "sha256": "9a0e9adec530fb80bee53142d79b1733cc3a3137e5d59d6a21286140c96f666f",
         "pageCount": 3
       }
     },
@@ -693,7 +693,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/rondo.pdf",
-        "sha256": "6ec498128059bc1aa0f20ca0744063ba4e1654c226255273345b9e65269a7137",
+        "sha256": "f6366767ffde8d8e06fdde92bdfe0e42488704906cf0c49c049ff5573a47e905",
         "pageCount": 5
       }
     },
@@ -956,7 +956,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/developer.pdf",
-        "sha256": "8112e6fd1039fe6a8368a98ce3da994fbb59d569d812f590eb5580ef1d5e60fc",
+        "sha256": "4c4f45f965acd17a78c2f5607a840c2720c5bd789569498b083e7a179deddc41",
         "pageCount": 7
       }
     },
@@ -1159,7 +1159,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/operations.pdf",
-        "sha256": "56d11defc5eccbf9e95335805eccc22d4d0eeaaf1b3a4ef125491790abb87d76",
+        "sha256": "f6071344e416534a079a95d9d93e7ca69d916d3c25e73bf62a2f370673f38931",
         "pageCount": 7
       }
     }
