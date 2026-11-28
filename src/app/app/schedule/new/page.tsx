@@ -112,6 +112,9 @@ export default async function NewShiftPage({
       weekHours={selected.weekHours} warnings={selected.warnings}
       backHref={withRosterReturn(coverageRepairUrl(locator, true), rosterReturn)}
       draftHref={scopedDraft ? withRosterReturn(coverDraftShiftUrl(locator,selected.isDesignatedLead,selected.employeeId), rosterReturn) : undefined}
+      customHoursHref={mode === "draft" && !selected.replaced
+        ? withRosterReturn(coverDraftShiftUrl({ ...locator, endTime: undefined }, selected.isDesignatedLead, selected.employeeId), rosterReturn)
+        : undefined}
       action={createShiftAction}
       hidden={{ ...(rosterReturn ? { rosterReturn } : {}), coverageRepairReview: reviewToken, weekStart: locator.weekStart, employeeId: selected.employeeId, locationId: locator.locationId,
         date: locator.date, startTime: locator.startTime, endTime: locator.endTime, positionId: locator.positionId ?? '',

@@ -111,6 +111,14 @@ it("copy commits one shift and retains original receipt after lost response, ret
       employeeName:'Fictional Worker',date:'2030-10-07',startTime:'08:00',endTime:'12:00',locationName:expect.any(String),
     }),
   ]);
+  const nextCopy = { ...command, operationId: randomUUID() };
+  const unchanged = await executeScheduleCopy(proof, nextCopy, db.executor);
+  expect(unchanged.rows).toMatchObject([{ status: "SKIPPED", reason: "ALREADY_SCHEDULED", existingShiftId: result.rows[0].shiftId, shiftId: null, warnings: [] }]);
+  expect(await executeScheduleCopy(proof, nextCopy, db.executor)).toEqual(unchanged);
+  await db.executor.query({text: "UPDATE shifts SET end_time='11:00' WHERE id=$1", values: [result.rows[0].shiftId]});
+  const overlap = await executeScheduleCopy(proof, { ...command, operationId: randomUUID() }, db.executor);
+  expect(overlap.rows).toMatchObject([{ status: "SKIPPED", reason: "SHIFT_OVERLAP", existingShiftId: result.rows[0].shiftId, shiftId: null }]);
+  expect(await db.executor.query({text: "SELECT id FROM shifts WHERE date='2030-10-07'", values: []})).toEqual([{id: result.rows[0].shiftId}]);
   await db.executor.query({
     text: "DELETE FROM shifts WHERE id='original' OR id=$1",
     values: [result.rows[0].shiftId],

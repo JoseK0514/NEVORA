@@ -34,6 +34,8 @@ export type CopyOutcome = {
   reason: string | null;
   warnings: { code: string; message: string }[];
   shiftId: string | null;
+  /** An existing destination assignment to inspect. No shift was inserted for this row. */
+  existingShiftId?: string;
   /** Optional for receipts persisted before this additive display projection. */
   employeeName?: string|null;date?: string;startTime?: string;endTime?: string;locationName?: string|null;
 };
@@ -289,6 +291,7 @@ export async function executeScheduleCopy(
         endDate: addDays(command.weekStart, 7),
         retainAdjacentCommitments: true,
       });
+      const archivedSchedules = new Set(afterSchedules.filter(s => s.status === "ARCHIVED").map(s => s.id));
       for (const row of operation.source.rows) {
         const outcome: CopyOutcome = {
           ...describeCopyRow(row,command.weekStart,read.source),
@@ -330,6 +333,18 @@ export async function executeScheduleCopy(
           positionId: row.positionId || undefined,
           date,
         };
+        const existing = afterShifts.find(shift =>
+          !archivedSchedules.has(shift.scheduleId) && !shift.isCalloutApproved && shift.employeeId === row.employeeId &&
+          shift.locationId === row.locationId && shift.date === date &&
+          shift.startTime === row.startTime && shift.endTime === row.endTime &&
+          (shift.positionId ?? null) === row.positionId && (shift.notes || null) === row.notes &&
+          shift.isDesignatedLead === row.isDesignatedLead
+        );
+        if (existing) {
+          outcome.reason = "ALREADY_SCHEDULED";
+          outcome.existingShiftId = existing.sourceShiftId;
+          continue;
+        }
         const validation = validateShift({
           candidate,
           workspace: facts.workspace,
@@ -345,7 +360,7 @@ export async function executeScheduleCopy(
                     (old) => old.sourceShiftId === s.sourceShiftId,
                   ),
               )
-              .map((s) => ({ ...s, positionId: s.positionId || undefined })),
+              .map((s) => ({ ...s, id: s.sourceShiftId, positionId: s.positionId || undefined })),
           ],
           availability: employee.availability,
           managementRestrictions: employee.managementRestrictions,
@@ -360,7 +375,11 @@ export async function executeScheduleCopy(
           .filter((i) => i.severity === "warning")
           .map((i) => ({ code: i.code, message: i.message }));
         if (validation.blockers.length) {
-          outcome.reason = validation.blockers[0].code;
+          const blocker = validation.blockers[0];
+          outcome.reason = blocker.code;
+          if (blocker.code === "SHIFT_OVERLAP" && typeof blocker.details?.shiftId === "string" && blocker.details.shiftId) {
+            outcome.existingShiftId = blocker.details.shiftId;
+          }
           continue;
         }
         let schedule = afterSchedules.find(

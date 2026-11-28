@@ -61,7 +61,9 @@ result isn't confirmed yet and offers one check; nothing is sent twice.
 On the **Schedule**, each shift is a white block with a coloured foot: teal for
 published, grey for draft, amber for an open shift. Open one day on a computer
 or tablet to see it as a timeline, with each shift at its hours; **Full week**
-returns to the grid.
+returns to the grid. On a phone, Full week lists all seven days. Open a shift or an employee and use the return link to keep your week and location selection.
+
+Open **Schedule options → Base scheduled pay → View calculation** to review the week in either view. Each location shows its hours at recorded rates, hours missing a rate, and priced subtotal. Dismissing a missing-rate reminder saves that preference in this browser. Its location breakdown stays available.
 
 On **Timecards**, **Approve N timecards** asks you to confirm the list first.
 **Finalize timecard** locks one person's timecard for payroll; **Reopen** asks

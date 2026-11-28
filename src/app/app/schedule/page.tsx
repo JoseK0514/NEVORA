@@ -1,5 +1,6 @@
 import { routeTitle } from "@/app/app/route-titles";
 import type { ReactNode } from "react";
+import { costCopy } from "@/components/wages/cost-copy";
 import { LaborCostCard } from "@/components/wages/labor-cost-card";
 import { readPortalLanguage } from "@/lib/activation/language.server";
 import { PlanningWindowCard, type PlanningWindow } from "@/components/workforce/planning-window-card";
@@ -182,7 +183,7 @@ export default async function SchedulePage({
       const locQuery = data.selectedLocationId ? `&location=${encodeURIComponent(data.selectedLocationId)}` : "";
       const scopedAdd = `/app/schedule/new?week=${weekStart}${data.selectedLocationId ? `&locationId=${encodeURIComponent(data.selectedLocationId)}` : ""}`;
       const scopedAddFromRoster = withRosterReturn(scopedAdd, rosterHref(weekStart, data.selectedLocationId ?? undefined, scopedDay));
-      const scopedPublish = canPublish ? `/app/schedule/publish?week=${encodeURIComponent(weekStart)}` : undefined;
+      const scopedPublish = canPublish ? withRosterReturn(`/app/schedule/publish?week=${encodeURIComponent(weekStart)}`, data.selectedLocationId || scopedDay ? rosterHref(weekStart, data.selectedLocationId ?? undefined, scopedDay) : undefined) : undefined;
       const drafts = data.shifts.filter(shift => shift.scheduleStatus === "DRAFT").length;
       const scopedState = !data.shifts.length ? { text: t.notStarted, tone: "glass" as const } : drafts ? { text: drafts === data.shifts.length ? t.draft : t.drafts(drafts), tone: "due" as const } : { text: t.published, tone: "ok" as const };
       const scopedStateCorp = scopedState.tone === "due" ? <span className="c-meta c-sched-weekstate" data-tone="amber">{scopedState.text}</span>
@@ -437,7 +438,8 @@ export default async function SchedulePage({
   const planningWindow: PlanningWindow | null = planningRead?.state === "ready" && planningRead.data.startsOn !== 1 ? planningRead.data : null;
   const locationName = selectedLocation === "all" ? t.allLocations : locations.find(location => location.id === selectedLocation)?.shortName ?? "";
   // Publish opens Build and publish (board O-BuildPublish): the week's drafts and one "Publish N drafts".
-  const publishHref = `/app/schedule/publish?week=${weekStart}`;
+  const returnToRoster = selectedLocation !== "all" || reviewDay ? rosterHref(weekStart, selectedLocation === "all" ? undefined : selectedLocation, reviewDay) : undefined;
+  const publishHref = withRosterReturn(`/app/schedule/publish?week=${weekStart}`, returnToRoster);
   // Publish is the page's main action while something is waiting; once every location is published with nothing held, it steps back.
   const nothingToPublish = !!scheduleStatuses && locations.length > 0 && locations.every(location => statusFor(location.id) === "PUBLISHED") && pendingRead?.state === "ready" && !pending;
   // Owner premium (A12): the title's action is named by the week's state; publication itself is unchanged (Build and
@@ -503,6 +505,7 @@ export default async function SchedulePage({
                 <Link className="nevora-action-menu-item" href={`/app/availability?week=${weekStart}`}><strong>{t.availability}</strong><span className="b-sr">, </span><span className="c-menu-value">{t.whoCanWork}</span></Link>
                 <ScheduleCopyForm actorId={session.id} className="nevora-action-menu-item c-sched-menu-copy" label={<strong>{t.copyPreviousWeek}</strong>} command={{operationId:randomUUID(),kind:"PREVIOUS_WEEK",weekStart}} />
                 <Link className="nevora-action-menu-item" href={`/app/schedule/templates?week=${weekStart}`}><strong>{t.weekTemplates}</strong></Link>
+                {session.role === "OWNER" && inView.length > 0 && <a className="nevora-action-menu-item" href="#schedule-labor-cost"><strong>{costCopy(costLang).title}</strong></a>}
                 <PrintScheduleButton />
                 </div>
               </div>
@@ -511,7 +514,7 @@ export default async function SchedulePage({
                 <div className="c-menu-card">
                 <Link className="nevora-action-menu-item" href={`/app/schedule/settings?week=${weekStart}`}><strong>{t.schedulingRules}</strong></Link>
                 <Link className="nevora-action-menu-item manager-issue-target" id="schedule-deadline" href={`/app/schedule/settings?week=${weekStart}&open=deadline#rules-deadline`} ><strong>{t.availabilityDeadline}</strong><span className="b-sr">, </span><span className="c-menu-value">{deadlineText}</span></Link>
-                <Link className="nevora-action-menu-item" href={`/app?week=${encodeURIComponent(weekStart)}&view=activity`}><strong>{t.activity}</strong></Link>
+                <Link className="nevora-action-menu-item" href={withRosterReturn(`/app?week=${encodeURIComponent(weekStart)}&view=activity`, returnToRoster)}><strong>{t.activity}</strong></Link>
                 </div>
               </div>
   </>;
@@ -623,9 +626,6 @@ export default async function SchedulePage({
                 detail={drafted ? t.teamCantSee : t.nothingScheduled} label={drafted ? t.reviewAndPublish(location.shortName) : t.planLocation(location.shortName)} chevron /></li>;
             })}</CorpRows>
           </CorpCard> : null}
-          {/* SCRUM-214: the Owner's draft labor cost for the locations in view (base scheduled pay, an estimate). */}
-          {session.role === "OWNER" && !reviewDay ? <LaborCostCard key={`${workspace.id}:${session.id}:${weekStart}:${selectedLocation}`} preferenceScope={`${workspace.id}:${session.id}`} weekStart={weekStart} lang={costLang}
-            locations={inView.map(location => ({ id: location.id, name: location.shortName }))} /> : null}
           {generationReview ? <section className="c-card c-sched-plan mws-planning manager-issue-target" id="schedule-planning" tabIndex={-1} aria-labelledby="schedule-planning-title">
             <div className="c-card__head"><h2 className="c-card__label" id="schedule-planning-title">{t.buildAndPublish}</h2></div>
             <div className="c-card__body mws-planning-body"><p className="c-sched-plan__intro">{t.planIntro}</p>
@@ -635,6 +635,10 @@ export default async function SchedulePage({
           </section> : null}
           {reviewContext(false)}
         </>} />
+      {session.role === "OWNER" && inView.length > 0 ? <div className="b-keep c-schedule-pay">
+        <LaborCostCard key={`${workspace.id}:${session.id}:${weekStart}:${selectedLocation}`} preferenceScope={`${workspace.id}:${session.id}`} weekStart={weekStart} lang={costLang}
+          locations={inView.map(location => ({ id: location.id, name: location.shortName }))} />
+      </div> : null}
     </CorpPage>
   );
   }

@@ -20,7 +20,7 @@ import { agoLabel, initialsOf, QuietHeader, QuietList, QuietNav, QuietPage, Quie
 import { CorpAvatar, CorpCard, CorpNav, CorpNote, CorpPage, CorpRow, CorpRows, CorpSegments, CorpTitle } from "@/components/corp/corp";
 import "./manager-time-off.css";
 import { inboxFilter } from "@/lib/action-center/inbox";
-import { LeaveConflictCheck } from "@/components/leave-staffing/conflict-check";
+import { LeaveConflictCheck, ApprovedLeaveRepairs } from "@/components/leave-staffing/conflict-check";
 import { LeaveTabLabel } from "./leave-tab-label";
 import { countLabel } from "./corp/corp";
 import { DeclineNote } from "./leave-decline-note";
@@ -144,7 +144,7 @@ function FocusedReview({ request, origin, error, others, timeZone, lang }: { req
     <div className="c-request__foot">
       <CorpNote>{timeOffText(t.notified, { name: first })}</CorpNote>
       {/* Audit NV-AUDIT-05 (Nov 19, 2026): a lost answer reads "not confirmed yet" here, with a check that reads this page again. */}
-      <TimeOffDecisionForm className="c-request__decide" label={timeOffText(t.review, { name: request.employeeName })}>
+      <TimeOffDecisionForm id="review-time-off" className="c-request__decide" label={timeOffText(t.review, { name: request.employeeName })}>
         <input type="hidden" name="requestId" value={request.id} />
         <input type="hidden" name="returnTo" value={origin.from} />
         <input type="hidden" name="returnFilter" value={origin.filter} />
@@ -182,6 +182,7 @@ function DecidedReview({ origin, decided, timeZone, lang }: { origin: Origin; de
         detail={<><WholeParts text={whenLabel(decided.request, lang)} />{line ? <span className="q-rt__line"><WholeParts text={line} /></span> : null}<DeclineNote note={decided.request.declineNote} lang={lang} /></>} /> : null}
       <li className="q-decided__back"><BButtonLink href={backTo(origin, lang).href} kind="ghost">{timeOffText(t.backTo, { page: backTo(origin, lang).label })}</BButtonLink></li>
     </QuietList>
+    {approved && decided ? <ApprovedLeaveRepairs request={decided.request} lang={lang} /> : null}
   </QuietPage>;
 }
 

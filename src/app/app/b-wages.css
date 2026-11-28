@@ -66,15 +66,12 @@
   }
 }
 
-/* The phone week has its own roster. Keep the single Owner pay estimate below it. */
-@layer nv-b {
-  @media screen and (max-width: 767px) {
-    html body .app-shell[data-nv-b] .c-sched:has(> .b-screen) > #schedule-review:has(> #schedule-labor-cost) {
-      display: contents !important;
-    }
-    html body .app-shell[data-nv-b] .c-sched:has(> .b-screen) > #schedule-review > :not(#schedule-labor-cost) {
-      display: none !important;
-    }
-    #schedule-review > #schedule-labor-cost { margin-inline: var(--b-gutter); }
-  }
+@media screen and (max-width: 767px) {
+  .c-sched .c-schedule-pay { margin-inline: var(--b-gutter); }
 }
+@media print {
+  .c-sched .c-schedule-pay { display: none !important; }
+}
+#schedule-labor-cost { scroll-margin-block-start: 6rem; white-space: normal; }
+.lc-calculation { margin-block: var(--b-space-8); }
+.lc-calculation dd { margin-inline-start: 0; font-variant-numeric: tabular-nums; }

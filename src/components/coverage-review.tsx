@@ -45,6 +45,7 @@ export type CoverageReviewProps = {
   backHref: string;
   /** Add shift, prefilled, for a location-limited Manager's draft. */
   draftHref?: string;
+  customHoursHref?: string;
   action: (data: FormData) => Promise<ConfigurationResult>;
   /** The form's hidden fields (review token and the shift), unchanged from the server contract. */
   hidden: Record<string, string>;
@@ -107,6 +108,7 @@ export function CoverageReview(props: CoverageReviewProps) {
         <PendingButton className="np-button c-review__primary" variant="primary" pending={t.publishing}>{t.publishChange}</PendingButton>
       </> : props.mode === "draft" ? <PendingButton className="np-button c-review__primary" variant="primary" pending={t.saving}>{t.saveDraft}</PendingButton>
       : props.mode === "scoped-draft" && props.draftHref ? <Link className="np-button c-review__primary" data-variant="primary" href={props.draftHref}>{t.addDraft}</Link> : null}
+      {props.customHoursHref ? <Link className="np-button" data-variant="secondary" href={props.customHoursHref}>{t.chooseHours}</Link> : null}
       <Link className="np-button c-review__cancel" data-variant={saves || props.mode === "scoped-draft" ? "quiet" : "secondary"} href={props.backHref}>{saves || props.mode === "scoped-draft" ? t.cancel : t.backToCoverage}</Link>
     </div>
   </div>;

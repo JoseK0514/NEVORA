@@ -4,7 +4,7 @@
  * English; the Spanish is kept beside it, as the Employee screens keep theirs (workCopy), so this screen is ready. */
 export type ReceiptLang = 'en' | 'es';
 const en = {
-  weekCopied: 'Week copied', templateApplied: 'Template applied', nothingCopied: 'Nothing copied',
+  weekCopied: 'Week copied', templateApplied: 'Template applied', nothingCopied: 'Nothing copied', alreadyScheduled: 'Already scheduled',
   shifts: (n: number) => `${n} ${n === 1 ? 'shift' : 'shifts'}`,
   reviewHours: 'Review weekly limits', reviewSchedule: 'Review schedule', withWarnings: 'With warnings', allWithWarnings: 'All with warnings', notCopied: 'Not copied',
   schedule: 'Schedule', result: 'Result', openShift: 'Open shift', shift: 'Shift', allDay: 'All day',
@@ -33,7 +33,7 @@ const en = {
   } as Record<string, string>,
 };
 const es: typeof en = {
-  weekCopied: 'Semana copiada', templateApplied: 'Plantilla aplicada', nothingCopied: 'No se copió nada',
+  weekCopied: 'Semana copiada', templateApplied: 'Plantilla aplicada', nothingCopied: 'No se copió nada', alreadyScheduled: 'Ya programados',
   shifts: (n: number) => `${n} ${n === 1 ? 'turno' : 'turnos'}`,
   reviewHours: 'Revisar límites semanales', reviewSchedule: 'Revisar horario', withWarnings: 'Con advertencias', allWithWarnings: 'Todos con advertencias', notCopied: 'No copiados',
   schedule: 'Horario', result: 'Resultado', openShift: 'Turno disponible', shift: 'Turno', allDay: 'Todo el día',

@@ -41,6 +41,31 @@ it('remembers the Owner pay reminder dismissal and uses the refreshed revision f
         await estimate.locator('.lc-sr:not([aria-busy="true"])').waitFor({ state: 'attached' });
         expect(await estimate.isVisible()).toBe(true);
         expect(await dismiss.count()).toBe(0);
+        await estimate.getByText('View calculation', {exact: true}).click();
+        await estimate.getByText('0 h at recorded hourly rates', {exact: true}).first().waitFor();
+        expect(await estimate.locator('.lc-calculation').first().innerText()).toContain('Base pay for priced hours:');
+        await estimate.getByRole('button', {name: 'Refresh'}).click();
+        await estimate.getByRole('button', {name: 'Refresh'}).waitFor();
+        expect(await dismiss.count()).toBe(0);
+
+        // A copied batch row belongs to the same employee until the Owner assigns a different person.
+        await page.goto(OWNED_COLLAB_ORIGIN + '/app/schedule/new?week=' + fixture.week + '&date=' + fixture.week);
+        const field = (name: string) => page.locator('select[name="' + name + '"]:visible');
+        await field('employeeId').selectOption(fixture.actors[0]);
+        expect(await field('endTime').inputValue()).toBe('');
+        await field('locationId').selectOption('loc-1');
+        await field('startTime').selectOption('08:00');
+        await field('endTime').selectOption('16:00');
+        await page.getByRole('button', {name: 'Add another shift'}).click();
+        expect(await field('shift-1-endTime').inputValue()).toBe('16:00');
+        await field('shift-1-employeeId').selectOption(fixture.actors[1]);
+        expect(await field('shift-1-startTime').inputValue()).toBe('');
+        expect(await field('shift-1-endTime').inputValue()).toBe('');
+        await field('shift-1-startTime').selectOption('10:00');
+        await field('shift-1-endTime').selectOption('13:15');
+        await field('shift-1-employeeId').selectOption(fixture.actors[2]);
+        expect(await field('shift-1-startTime').inputValue()).toBe('10:00');
+        expect(await field('shift-1-endTime').inputValue()).toBe('13:15');
 
         for (const width of [390, 1440]) {
           await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
@@ -70,7 +95,7 @@ it('remembers the Owner pay reminder dismissal and uses the refreshed revision f
 it('time-off Keep never decides; one explicit decision saves once from detail, list, Inbox and approved requests in English and Spanish', async () => {
   const evidence = process.env.NEVORA_OWNER_INBOX_EVIDENCE;
   if (!evidence) throw Error('Select an external Owner browser evidence directory.');
-  const {timeOffDecisionScenarios} = await import('../../../scripts/time-off-decision-browser-scenarios.mjs');
+  const {timeOffDecisionScenarios,timeOffRepairRecoveryScenario} = await import('../../../scripts/time-off-decision-browser-scenarios.mjs');
   const runtime = createRequire(resolve('tools/ci-browser-runtime/package.json'))('playwright');
   await withOwnedTestResources(async defer => {
     const app = await createOwnedNextApp(evidence, {production: true, portalHttpsOrigin: OWNED_COLLAB_ORIGIN});
@@ -94,6 +119,18 @@ it('time-off Keep never decides; one explicit decision saves once from detail, l
           await query("INSERT INTO user_language_preferences(employee_id,language) VALUES('QAOWNER',$1) ON CONFLICT(employee_id) DO UPDATE SET language=excluded.language",[lang]);
           const records = await timeOffDecisionScenarios({page,origin:OWNED_COLLAB_ORIGIN,query,employeeId:fixture.actors[0],evidence,label:engine,lang});
           expect(records).toHaveLength(5);
+        }
+        if(engine==='chromium'){
+          await query("UPDATE user_language_preferences SET language='en' WHERE employee_id='QAOWNER'");
+          const repaired=await timeOffRepairRecoveryScenario({page,origin:OWNED_COLLAB_ORIGIN,query,employeeId:fixture.actors[0],
+            date:fixture.sourceDate,shiftId:fixture.sourceId,replacementId:fixture.actors[2],evidence,label:engine});
+          const {publishScheduleChanges}=await import('../../lib/data/publication-revisions');
+          const {fixtureProof}=await import('./shift-change-api');
+          const publication=await publishScheduleChanges({weekStart:fixture.week,managerId:'QAOWNER',proof:await fixtureProof(app.database.executor,'QAOWNER')},app.database.executor);
+          expect(publication.published).toBe(true);
+          await page.goto(OWNED_COLLAB_ORIGIN+repaired.repair);
+          await page.locator('.ls-repair:visible').first().getByText('This shift no longer needs a replacement').waitFor();
+          await page.screenshot({path:evidence+'/chromium-repair-cleared-after-publication.png'});
         }
       } finally {await browser.close();}
     }
@@ -237,4 +274,56 @@ it('keeps the Clocker photo retention unit clear of the native number arrows', a
       await browser.close();
     }
   }
+});
+
+it('keeps all seven dates and the selected location when inspecting shifts on desktop and phone', async () => {
+  const evidence = process.env.NEVORA_OWNER_INBOX_EVIDENCE;
+  if (!evidence) throw Error('Select an external Owner browser evidence directory.');
+  const runtime = createRequire(resolve('tools/ci-browser-runtime/package.json'))('playwright');
+  await withOwnedTestResources(async defer => {
+    const app = await createOwnedNextApp(evidence, { production: true, portalHttpsOrigin: OWNED_COLLAB_ORIGIN });
+    defer(() => app.close());
+    await seedOwnedApp(app.database.executor);
+    const fixture = await seedOwnedScenario(app.database.executor, 'ROSTERVIEW', 0);
+    const proxy = await startOwnedTlsProxy({[OWNED_COLLAB_ORIGIN]: app.url});
+    defer(() => proxy.close());
+    for (const [engine, width] of [['chromium', 1440], ['webkit', 390]] as const) {
+      const browser = await runtime[engine].launch();
+      try {
+        const phone = width === 390;
+        const page = await browser.newPage({proxy: {server: proxy.server}, ignoreHTTPSErrors: true, serviceWorkers: 'block', viewport: {width, height: 900}, hasTouch: phone});
+        await page.goto(OWNED_COLLAB_ORIGIN + '/login');
+        await page.getByLabel('Employee ID', {exact: true}).fill('QAOWNER');
+        await page.getByLabel('Password', {exact: true}).fill(TEST_PASSWORD);
+        await page.getByRole('button', {name: 'Sign in', exact: true}).click();
+        await page.waitForURL((url: URL) => url.pathname === '/app');
+        for (const location of [undefined, 'loc-2']) {
+          const roster = '/app/schedule?week=' + fixture.week + (location ? '&location=' + location : '');
+          await page.goto(OWNED_COLLAB_ORIGIN + roster);
+          const fullWeek = page.locator(phone ? '#schedule-week-agenda' : '.cm-grid[data-days="7"]');
+          await fullWeek.waitFor({state: 'visible'});
+          expect(await fullWeek.locator(phone ? '.cm-agenda__heading' : '.cm-grid__day-button').count()).toBe(7);
+          const shiftLink = fullWeek.locator('a[href*="shiftId=' + fixture.targetId + '"]').first();
+          await shiftLink.click();
+          await page.waitForURL((url: URL) => url.pathname === '/app/schedule/edit');
+          expect(new URL(page.url()).searchParams.get('rosterReturn')).toBe(roster);
+          await page.getByRole('link', {name: 'Cancel', exact: true}).first().click();
+          await page.waitForURL((url: URL) => url.pathname + url.search === roster);
+          await fullWeek.waitFor({state: 'visible'});
+          await fullWeek.locator(phone ? '.cm-agenda__heading' : '.cm-grid__day-button').nth(2).click();
+          const timeline = page.locator(phone ? '#b-schedule-day' : '.cm-grid[data-days="1"]');
+          await timeline.waitFor({state: 'visible'});
+          await timeline.locator('a[href*="shiftId=' + fixture.targetId + '"]').first().click();
+          await page.waitForURL((url: URL) => url.pathname === '/app/schedule/edit');
+          expect(new URL(page.url()).searchParams.get('rosterReturn')).toBe(roster + '&day=' + fixture.targetDate);
+          await page.getByRole('link', {name: 'Cancel', exact: true}).first().click();
+          await timeline.waitFor({state: 'visible'});
+          await page.getByRole('link', {name: 'Full week', exact: true}).first().click();
+          await fullWeek.waitFor({state: 'visible'});
+          expect(new URL(page.url()).searchParams.get('location')).toBe(location ?? null);
+          await page.screenshot({path: resolve(evidence, engine + '-full-week-' + (location ?? 'all') + '.png')});
+        }
+      } finally { await browser.close(); }
+    }
+  });
 });

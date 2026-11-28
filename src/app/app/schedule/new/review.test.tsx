@@ -165,3 +165,14 @@ it("leaves the Position row out when the repair names no position and no lead", 
   expect(html.match(/<li class="c-review__fact">/g)).toHaveLength(4);
   expect(html).not.toContain("Position: ");
 });
+
+it("offers custom hours for a new draft assignment while preserving the reviewed interval", async () => {
+ const html=renderToStaticMarkup(await NewShiftPage({searchParams:Promise.resolve({review:"retained-review"})}));
+ const link=html.match(/href="([^"]+)"[^>]*>Choose different hours<\/a>/)?.[1];
+ expect(link).toBeDefined();
+ const url=new URL(link!.replaceAll('&amp;', '&'), 'https://example.test');
+ expect(url.searchParams.get('employeeId')).toBe(selected.employeeId);
+ expect(url.searchParams.get('start')).toBe(selected.shift.startTime);
+ expect(url.searchParams.has('end')).toBe(false);
+ expect(html).toContain('name="endTime" value="24:00"');
+});

@@ -53,7 +53,7 @@ it("reads time off, the day view and the empty states in Spanish", () => {
   for (const words of ["Semana completa", "martes, 6 oct", "Necesita reemplazo", "Necesita reemplazo (días libres)", "Cubrir el turno de Ana Colón, mar 6 oct", ", días libres ese día",
     "Días libres · Todo el día", "Días libres · 9:00 a. m. – 12:00 p. m.", "Días libres aprobados el martes", ", Sin turnos este día", "Ver 1 sin turno este día"]) expect(leave).toContain(words);
   for (const english of ["Full week", "Needs cover", "Fill Ana", "time off that day", "Time off", "Approved time off", "not scheduled this day"]) expect(leave, english).not.toContain(english);
-  const unknown = render({ absences: { state: "unavailable", reason: "read_failed" } });
+  const unknown = render({ reviewDay: "2026-10-06", absences: { state: "unavailable", reason: "read_failed" } });
   expect(unknown).toContain("Días libres no disponibles. Recarga antes de añadir turnos.");
   expect(unknown).toContain(">Días libres no disponibles<");
   expect(unknown).toContain("Buscar cobertura");
@@ -64,7 +64,7 @@ it("reads time off, the day view and the empty states in Spanish", () => {
   expect(empty).toContain("Añade personas a tu equipo para empezar a hacer el horario.");
   expect(empty).toContain(">Ir a Equipo</a>");
   expect(empty).not.toContain("Go to Team");
-  const quiet = render({ employees: [employees[1]], openShifts: [] , absences: { state: "ready", employeeIds: ["luis"], rows: [] } });
+  const quiet = render({ reviewDay: "2026-10-06", employees: [employees[1]], openShifts: [] , absences: { state: "ready", employeeIds: ["luis"], rows: [] } });
   expect(quiet).toContain("Nada programado.");
   expect(quiet).not.toContain("Nothing scheduled");
 });

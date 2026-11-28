@@ -77,7 +77,7 @@ export type ScheduleShiftFormProps = {
   footer?: ReactNode;
 };
 
-function ShiftFields({ props, row, focusDate }: { props: ScheduleShiftFormProps; row: number; focusDate: boolean }) {
+function ShiftFields({ props, row, focusDate, inheritedTimes }: { props: ScheduleShiftFormProps; row: number; focusDate: boolean; inheritedTimes: boolean }) {
   const { formId, employees, positions, weekStart } = props;
   const words = scheduleCopy(usePortalLang()), w = words.shiftForm, dayText = words.dayText;
   const field = (name: string) => shiftFieldName(row, name);
@@ -103,7 +103,13 @@ function ShiftFields({ props, row, focusDate }: { props: ScheduleShiftFormProps;
   const midnightKept = !!props.keepMidnightEnd && props.endTime === "24:00" && end === "00:00";
   const fixedHelp = props.fixedLocationHelp === undefined ? w.fixedHelp : props.fixedLocationHelp;
 
+  const inherited = useRef({ start: inheritedTimes, end: inheritedTimes });
   const changePerson = (next: string) => {
+    if (next !== person) {
+      if (inherited.current.start) setStart("");
+      if (inherited.current.end) setEnd("");
+      inherited.current = { start: false, end: false };
+    }
     setPerson(next);
     setPosition(current => positionAfterEmployeeChange({ positionId: current, nextEmployeeId: next, employees, positions }));
     setLead(current => designatedLeadAfterEmployeeChange({ checked: current, nextEmployeeId: next, employees }));
@@ -170,14 +176,14 @@ function ShiftFields({ props, row, focusDate }: { props: ScheduleShiftFormProps;
       <div className="c-shift__pair">
         <div className="c-field">
           <label className="c-field__label" htmlFor={id("start")}>{w.start}</label>
-          <select id={id("start")} className={start ? "c-in c-shift__time" : "c-in c-shift__time c-shift__empty"} name={field("startTime")} value={start} required onChange={event => setStart(event.target.value)}>
+          <select id={id("start")} className={start ? "c-in c-shift__time" : "c-in c-shift__time c-shift__empty"} name={field("startTime")} value={start} required onChange={event => { inherited.current.start = false; setStart(event.target.value); }}>
             <option value="" disabled></option>
             {timeChoices(start, words.time).map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
           </select>
         </div>
         <div className="c-field">
           <label className="c-field__label" htmlFor={id("end")}>{w.end}</label>
-          <select id={id("end")} className={end ? "c-in c-shift__time" : "c-in c-shift__time c-shift__empty"} name={midnightKept ? undefined : field("endTime")} value={end} required aria-describedby={nextDay ? id("next-day") : undefined} onChange={event => { setEnd(event.target.value); }}>
+          <select id={id("end")} className={end ? "c-in c-shift__time" : "c-in c-shift__time c-shift__empty"} name={midnightKept ? undefined : field("endTime")} value={end} required aria-describedby={nextDay ? id("next-day") : undefined} onChange={event => { inherited.current.end = false; setEnd(event.target.value); }}>
             <option value="" disabled></option>
             {timeChoices(end, words.time).map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
           </select>
@@ -244,7 +250,7 @@ export function ScheduleShiftForm(props: ScheduleShiftFormProps) {
       {batch && <><input type="hidden" name="shiftCount" value={rows.length} /><input type="hidden" name="batchLanguage" value={lang} /></>}
       {rows.map((row, index) => {
         const rowId = row.key ? `${formId}-${row.key}` : formId;
-        const fields = <ShiftFields key={row.key} props={{ ...props, ...row.defaults, formId: rowId }} row={index} focusDate={row.key !== 0} />;
+        const fields = <ShiftFields key={row.key} props={{ ...props, ...row.defaults, formId: rowId }} row={index} focusDate={row.key !== 0} inheritedTimes={!!row.defaults} />;
         if (!props.allowBatch) return fields;
         return <div key={row.key} className="c-shift__batch-row" role={batch ? "group" : undefined} aria-labelledby={batch ? `${rowId}-heading` : undefined}>
           {batch && <div className="c-shift__batch-heading">

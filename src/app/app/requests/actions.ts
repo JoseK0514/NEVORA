@@ -13,6 +13,8 @@ import { requireSessionMutationProof } from "@/lib/auth/session";
 import { TIME_OFF_REVIEW_ROLES, requireRoles, requireSelfService } from "@/lib/auth/permissions";
 import {
   createTimeOffRequest,
+  readTimeOffDecision,
+  type DecisionReadback,
   reviewTimeOffRequest,
   withdrawTimeOffRequest,
 } from "@/lib/data/requests";
@@ -74,6 +76,21 @@ export async function requestTimeOffAction(formData: FormData) {
   redirect("/app/requests?tab=my&submitted=1");
 }
 
+/** Lost-response recovery reads only the original request under the current reviewer's authority. */
+export async function checkTimeOffDecision(requestId:string, decision:string, declineNote:string|null):Promise<DecisionReadback>{
+  const session=await requireRoles(TIME_OFF_REVIEW_ROLES);
+  if(typeof requestId!=='string'||!requestId.length||requestId.length>200||requestId.includes('\0')
+    || (decision!=='APPROVED'&&decision!=='DENIED'&&decision!=='CANCELLED')
+    || (declineNote!==null&&(typeof declineNote!=='string'||declineNote.length>500||declineNote.includes('\0'))))return 'unavailable';
+  try{
+    const proof=await requireSessionMutationProof();
+    if(proof.employee.id!==session.id)return 'denied';
+    return await readTimeOffDecision(proof,requestId,decision,decision==='DENIED'?declineNote?.trim()||null:null);
+  }catch(error){
+    return error instanceof LeaveReviewRefusal || isOperationalAuthorizationError(error) || isManagementAuthorizationError(error) ? 'denied':'unavailable';
+  }
+}
+
 /**
  * Routes an authorized approve/deny decision to the guarded writer, then returns
  * to an allowlisted list/home/inbox context. A false write result means no review
@@ -96,6 +113,7 @@ export async function reviewTimeOffAction(formData: FormData) {
   let reviewed:boolean;
   try {
     reviewed=await reviewTimeOffRequest({requestId,managerId:session.id,proof,status:decision,...(note?.trim() ? {declineNote:note.trim()} : {})});
+    if (!reviewed) reviewed = await readTimeOffDecision(proof, requestId, decision, note?.trim() || null) === 'saved';
   } catch(error) {
     if (error instanceof Error && error.message === "pto_insufficient_balance") redirect("/app/requests?tab=pending&error=pto-balance");
     const reviewTab = decision === "CANCELLED" ? "approved" : "team";
@@ -116,6 +134,13 @@ export async function reviewTimeOffAction(formData: FormData) {
   revalidatePath("/app/requests");
   // PTO screens: a cancelled approval returns to the Approved list, which says the time went back to the balance.
   if (decision === "CANCELLED") redirect("/app/requests?tab=approved&cancelled=1");
+  if (decision === "APPROVED" && formData.get("reviewStaffing") === "yes") {
+    const query = new URLSearchParams({tab:"pending",requestId});
+    if(origin)query.set("from",origin);
+    const filter=formData.get("returnFilter");
+    if(filter==="all"||filter==="requests"||filter==="now"||filter==="planning")query.set("filter",filter);
+    redirect(`/app/requests?${query}`);
+  }
   if (origin) {
     revalidatePath("/app/inbox");
     const outcome = decision === "APPROVED" ? "approved" : "declined";

@@ -2,7 +2,7 @@ import {afterEach,beforeEach,expect,it,rs} from '@rstest/core';
 import {randomUUID} from 'node:crypto';
 rs.mock('server-only',()=>({}));
 import {companyAccessFixture,grantFixtureWorkforcePermission} from './company-access-fixture';
-import {createTimeOffRequest,reviewTimeOffRequest} from '../../lib/data/requests';
+import {createTimeOffRequest,readTimeOffDecision,reviewTimeOffRequest} from '../../lib/data/requests';
 import {publishScheduleChanges} from '../../lib/data/publication-revisions';
 import {readLeaveStaffing} from '../../lib/time-off-staffing/service.server';
 import {assignOperationalScope,readOwnerOperationalScope} from '../../lib/company-access/operational-scope.server';
@@ -84,4 +84,31 @@ it('keeps one repair identity when two canonical decisions race',async()=>{
  expect((await Promise.all([decide(),decide()])).sort()).toEqual([false,true]);
  const result=await readLeaveStaffing(f.owner,selector,f.db.executor);
  expect(result.state==='ready'&&result.items.map(item=>item.id)).toEqual([`LEAVE_STAFFING:${requestId}:shift`]);
+});
+
+it('reconciles a lost Owner response for a legacy request and keeps its repair until replacement is published',async()=>{
+ const legacy='leave-legacy-2030';
+ await f.q("INSERT INTO time_off_requests(id,employee_id,start_date,end_date,status) VALUES($1,'target','2030-10-08','2030-10-08','PENDING')",[legacy]);
+ const read=(who:typeof f.owner,decision:'APPROVED'|'DENIED'='APPROVED')=>readTimeOffDecision(who,legacy,decision,null,f.db.executor);
+ expect(await read(f.owner)).toBe('waiting');
+ expect(await read(f.manager)).toBe('waiting');
+ expect(await reviewTimeOffRequest({requestId:legacy,proof:f.owner,managerId:'owner',status:'APPROVED'},f.db.executor)).toBe(true);
+ expect(await read(f.owner)).toBe('saved');
+ expect(await read(f.owner,'DENIED')).toBe('changed');
+ expect(await read(f.manager)).toBe('changed');
+ const repairs=async()=>{
+  const staffing=await readLeaveStaffing(f.owner,{...selector,requestId:legacy},f.db.executor);
+  if(staffing.state!=='ready')throw Error('Failed to read staffing');
+  return staffing.items.filter(i=>i.state==='repair_required');
+ };
+ expect(await repairs()).toMatchObject([{requestId:legacy,shiftId:'shift',ownerEmployeeId:'owner'}]);
+ await f.q("INSERT INTO employee_location_eligibility(employee_id,location_id) VALUES('manager','loc-2')");
+ await f.q("INSERT INTO availability_windows(id,employee_id,day_of_week,start_time,end_time) VALUES('replacement-availability','manager',2,'00:00','24:00')");
+ await f.q("UPDATE shifts SET employee_id='manager' WHERE id='shift'");
+ expect(await repairs()).toHaveLength(1);
+ expect((await publishScheduleChanges({weekStart:selector.weekStart,managerId:'owner',proof:f.owner},f.db.executor)).published).toBe(true);
+ expect(await repairs()).toEqual([]);
+ expect(await read(f.owner)).toBe('saved');
+ await f.q("DELETE FROM employee_sessions WHERE employee_id='manager'");
+ await expect(read(f.manager)).rejects.toThrow();
 });

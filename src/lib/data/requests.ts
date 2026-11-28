@@ -1,7 +1,7 @@
 import { databaseDate as dateValue } from './database-date';
 import {Temporal} from '@js-temporal/polyfill';
 import { admitManagedLeaveSubmission } from '../workforce/leave-submission.server';
-import {admitLeaveReview,workforceLeaveFootprintSql} from '../workforce/leave-authority.server';
+import {admitLeaveReview,leaveScopeGuard,workforceLeaveFootprintSql} from '../workforce/leave-authority.server';
 import {listWorkforcePermissions,workforcePermissionStatements} from '../workforce/authority.server';
 import type {OperationalRead} from '../company-access/model';
 import { randomUUID } from "node:crypto";
@@ -302,6 +302,31 @@ export async function createTimeOffRequest(input: {
 }
 
 /** Decide a pending request or cancel an approval, under its full captured footprint. */
+export type TimeOffDecision = 'APPROVED' | 'DENIED' | 'CANCELLED';
+export type DecisionReadback = 'saved' | 'waiting' | 'changed' | 'unavailable' | 'denied';
+
+/** The request row is the durable decision receipt. Only the actor's exact
+ * decision (including a decline note) confirms their write. Read under the
+ * same current scope and permission guards as the mutation. */
+export async function readTimeOffDecision(
+  proof:SessionMutationProof, requestId:string, decision:TimeOffDecision, declineNote:string|null,
+  executor:SqlExecutor=neonNotificationExecutor(),
+):Promise<DecisionReadback>{
+  const admission=await admitLeaveReview(proof,requestId,executor);
+  if(!admission)return 'unavailable';
+  const guards=[...workforcePermissionStatements(proof,admission.access.workspace,'APPROVE_LEAVE',admission.locationIds,admission.access.authority),leaveScopeGuard(requestId,admission)];
+  const result=await executor.transaction([...guards,{
+    text:`SELECT status,reviewed_by,reviewed_at,decline_note,cancelled_by,cancelled_at FROM time_off_requests WHERE id=$1 AND employee_id=$2`,
+    values:[requestId,admission.employeeId],
+  },...guards]);
+  const row=result[guards.length]?.[0] as {status:string;reviewed_by:string|null;reviewed_at:unknown;decline_note:string|null;cancelled_by:string|null;cancelled_at:unknown}|undefined;
+  if(!row)return 'unavailable';
+  if(row.status===decision && (decision==='CANCELLED'
+    ? row.cancelled_by===proof.employee.id && !!row.cancelled_at
+    : row.reviewed_by===proof.employee.id && !!row.reviewed_at && (decision!=='DENIED' || row.decline_note===declineNote)))return 'saved';
+  return row.status===(decision==='CANCELLED'?'APPROVED':'PENDING')?'waiting':'changed';
+}
+
 export async function reviewTimeOffRequest(input: {
   requestId: string;
   managerId: string;

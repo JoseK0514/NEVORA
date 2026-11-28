@@ -102,7 +102,9 @@ export function CopyReceiptView({ receipt, lang = "en" }: { receipt: CopyReceipt
   const back = `/app/schedule?week=${command.weekStart}`;
   const week = lang === "es" ? esWeekRange(command.weekStart) : formatWeekRange(command.weekStart);
   const copied = receipt.rows.filter(row => row.status === "COMMITTED");
-  const skipped = receipt.rows.filter(row => row.status === "SKIPPED");
+  const present = receipt.rows.filter(row => row.status === "SKIPPED" && row.reason === "ALREADY_SCHEDULED");
+  const skipped = receipt.rows.filter(row => row.status === "SKIPPED" && row.reason !== "ALREADY_SCHEDULED");
+  const allPresent = present.length > 0 && present.length === receipt.rows.length;
   // A warning on a shift that wasn't copied doesn't apply to anything on the schedule; the reason it wasn't copied does.
   const warned = copied.filter(row => row.warnings.length > 0);
   const allWarned = copied.length > 0 && warned.length === copied.length;
@@ -112,7 +114,7 @@ export function CopyReceiptView({ receipt, lang = "en" }: { receipt: CopyReceipt
   const warnings = group(warned, row => row.warnings.map(warning => warning.code || warning.message),
     (code, row) => W.warnings[code] ?? row.warnings.find(warning => (warning.code || warning.message) === code)?.message ?? code);
   const reasons = group(skipped, row => [row.reason ?? receipt.reason ?? ""], code => skipWords(code || null, command.kind, W));
-  const title = copied.length ? command.kind === "TEMPLATE" ? W.templateApplied : W.weekCopied : W.nothingCopied;
+  const title = copied.length ? command.kind === "TEMPLATE" ? W.templateApplied : W.weekCopied : allPresent ? W.alreadyScheduled : W.nothingCopied;
   const emptyPrevious = !receipt.rows.length && !receipt.reason && command.kind === "PREVIOUS_WEEK";
   const previousWeek = addDays(command.weekStart, -7);
   const clean = copied.length > 0 && !skipped.length && !warned.length;
@@ -122,11 +124,11 @@ export function CopyReceiptView({ receipt, lang = "en" }: { receipt: CopyReceipt
   const summary = <CorpCard id="copy-result" ariaLabel={W.result}>
     <CorpBody>
       <div className="c-copy__done">
-        {clean ? <BDoneMark still /> : null}
+        {clean || allPresent ? <BDoneMark still /> : null}
         <p className="c-copy__line">
-          <span className="c-copy__big">{copied.length ? W.shifts(copied.length)
+          <span className="c-copy__big">{copied.length ? W.shifts(copied.length) : allPresent ? W.shifts(present.length)
             : receipt.rows.length ? week : receipt.reason ? skipWords(receipt.reason, command.kind, W) : command.kind === "TEMPLATE" ? W.templateNoShifts : W.previousWeekNoShifts}</span>
-          {copied.length ? <span className="c-copy__sub">{where}</span> : receipt.rows.length ? place ? <span className="c-copy__sub">{place}</span> : null : <span className="c-copy__sub">{week}</span>}
+          {copied.length || allPresent ? <span className="c-copy__sub">{where}</span> : receipt.rows.length ? place ? <span className="c-copy__sub">{place}</span> : null : <span className="c-copy__sub">{week}</span>}
         </p>
       </div>
     </CorpBody>
@@ -134,6 +136,11 @@ export function CopyReceiptView({ receipt, lang = "en" }: { receipt: CopyReceipt
   const count = (n: number) => <span className="c-copy__count">{n}</span>;
   // One copied shift opens in Edit shift; several open the copied week (the Schedule has no person filter to pass).
   const openShifts = (own: Row[]) => own.length === 1 && own[0].shiftId ? `/app/schedule/edit?shiftId=${encodeURIComponent(own[0].shiftId)}` : back;
+
+  const existingShifts = (own: Row[]) => {
+    const shift = own.length === 1 ? own[0].existingShiftId : undefined;
+    return shift ? `/app/schedule/edit?shiftId=${encodeURIComponent(shift)}` : back;
+  };
 
   return <Frame title={title} back={back} backLabel={W.schedule}>
     {summary}
@@ -150,13 +157,16 @@ export function CopyReceiptView({ receipt, lang = "en" }: { receipt: CopyReceipt
       </section>)}
     </CorpCard> : null}
     {/* When nothing was copied the band already says so: the list keeps its reasons, without a second "Not copied". */}
+    {present.length ? <CorpCard id="copy-existing" label={allPresent ? undefined : W.alreadyScheduled} ariaLabel={W.alreadyScheduled} aside={allPresent ? undefined : count(present.length)}>
+      <PersonRows rows={present} withPlace={withPlace} href={existingShifts} lang={lang} />
+    </CorpCard> : null}
     {reasons.length ? <CorpCard id="copy-skipped" label={copied.length ? W.notCopied : undefined} ariaLabel={copied.length ? undefined : W.notCopied} aside={copied.length ? count(skipped.length) : undefined}>
       {reasons.map((reason, index) => <section className="c-copy__group" key={reason.id} aria-labelledby={`copy-reason-${index}`}>
         <Kind level={copied.length ? 3 : 2} id={`copy-reason-${index}`}>
           {reason.id === "MAX_WEEKLY_HOURS" && <WarningIcon className="c-copy__warn c-copy__warn--limit" weight="fill" aria-hidden="true" />}
           <span>{reason.label}</span>
         </Kind>
-        <PersonRows rows={reason.rows} withPlace={withPlace} lang={lang} />
+        <PersonRows rows={reason.rows} withPlace={withPlace} lang={lang} href={reason.id === "SHIFT_OVERLAP" ? existingShifts : undefined} />
         {reason.id === "MAX_WEEKLY_HOURS" && <CorpBody><CorpButtonLink kind="secondary" href={`/app/schedule/settings?week=${command.weekStart}&open=hours#target-hours`}>{W.reviewHours}</CorpButtonLink></CorpBody>}
       </section>)}
     </CorpCard> : null}

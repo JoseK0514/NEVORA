@@ -105,7 +105,12 @@ it('a generic position-specific suggestion also carries the position through can
   const html = renderToStaticMarkup(await CoveragePage({ searchParams: Promise.resolve(p) }));
   expect(m.calls.every(c => c.positionId === 'barista')).toBe(true); expect(html).not.toContain('Fictional Unqualified');
   expect(html).toContain('positionId=barista');
-  const form = renderToStaticMarkup(await NewShiftPage({ searchParams: Promise.resolve({ ...p, employeeId: 'E' }) }));
+  const candidateLink = html.match(/href="([^"]*employeeId=E[^"]*)"/)?.[1];
+  expect(candidateLink).toBeDefined();
+  const prefill = params(candidateLink!.replaceAll('&amp;', '&'));
+  expect(prefill.start).toBe('08:00');
+  expect(prefill.end).toBeUndefined();
+  const form = renderToStaticMarkup(await NewShiftPage({ searchParams: Promise.resolve(prefill) }));
   expect(form).toContain('<option value="barista" selected="">');
 });
 

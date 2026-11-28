@@ -1,3 +1,4 @@
+import { rosterHref, rosterReturnHref, withRosterReturn } from "@/lib/scheduling/roster-return";
 import { routeTitle } from "@/app/app/route-titles";
 import Link from "next/link";
 import { randomUUID } from "node:crypto";
@@ -62,7 +63,7 @@ function Warn({ count, text }: { count?: number; text: string }) {
   return <li><WarningIcon className="c-publish__warn-ic" size={18} weight="bold" aria-hidden="true" /><span>{count !== undefined ? <><b className="c-num">{count}</b>{" "}</> : null}{text}</span></li>;
 }
 
-export default async function BuildAndPublishPage({ searchParams }: { searchParams: Promise<{ week?: string; review?: string; location?: string }> }) {
+export default async function BuildAndPublishPage({ searchParams }: { searchParams: Promise<{ week?: string; review?: string; location?: string; rosterReturn?: string }> }) {
   const session = await requireRoles(MANAGER_ROLES);
   const params = await searchParams;
   const workspace = await getWorkspace();
@@ -117,7 +118,7 @@ export default async function BuildAndPublishPage({ searchParams }: { searchPara
   };
   // Batch nav gate (Nov 23, 2026): once the whole week is published, the week's green Published says it once; the
   // location rows keep their shift counts without the same pill, and no closing line repeats it.
-  const scheduleHref = `/app/schedule?week=${encodeURIComponent(weekStart)}`;
+  const scheduleHref = rosterReturnHref(params.rosterReturn) ?? rosterHref(weekStart);
   // Closing F1 (NV-088): the week's state as the Schedule band says it: amber while something waits, green once published.
   const allPublished = !drafts.length && !pending?.hasPendingChanges && locations.some(location => location.status === "PUBLISHED");
   const pill = drafts.length || pending?.hasPendingChanges ? <CorpPill tone="amber">{[drafts.length ? t.drafts(drafts.length) : "", pending?.hasPendingChanges ? t.changes(pending.pendingCount) : ""].filter(Boolean).join(" · ")}</CorpPill>
@@ -160,13 +161,13 @@ export default async function BuildAndPublishPage({ searchParams }: { searchPara
           <CorpCard as="div" id="publish-locations" ariaLabel={t.locationsThisWeek}>
             <CorpRows label={t.locationsThisWeek}>{locations.map(location => {
               const count = location.shiftCount;
-              return <li key={location.id}><CorpRow href={`${scheduleHref}&location=${encodeURIComponent(location.id)}`} bold title={location.shortName}
+              return <li key={location.id}><CorpRow href={rosterHref(weekStart, location.id)} bold title={location.shortName}
                 detail={count ? t.shifts(count) : t.nothingScheduled} trail={allPublished ? undefined : statePill(location.status)} chevron={false} /></li>;
             })}</CorpRows>
           </CorpCard>
           {pending?.hasPendingChanges ? <CorpCard id="publish-changes" label={t.changesNotPublishedCount(pending.pendingCount)}>
             <CorpRows label={t.changesNotPublished}>{pending.changes.map((change, index) => <li key={`${change.shiftId ?? "row"}-${index}`}>
-              <CorpRow bold title={change.employeeName} detail={<ChangeDetail change={change} lang={lang} />} trail={<CorpPill tone="amber">{change.kind === "ADDED" ? t.added : change.kind === "REMOVED" ? t.removed : t.changed}</CorpPill>} />
+              <CorpRow href={change.shiftId && change.kind !== "REMOVED" ? withRosterReturn(`/app/schedule/edit?shiftId=${encodeURIComponent(change.shiftId)}`, scheduleHref) : undefined} bold title={change.employeeName} detail={<ChangeDetail change={change} lang={lang} />} trail={<CorpPill tone="amber">{change.kind === "ADDED" ? t.added : change.kind === "REMOVED" ? t.removed : t.changed}</CorpPill>} />
             </li>)}</CorpRows>
             {pending.truncated ? <p className="c-publish__more">{t.andMore(pending.pendingCount - pending.changes.length)}</p> : null}
           </CorpCard> : null}
@@ -196,7 +197,7 @@ export default async function BuildAndPublishPage({ searchParams }: { searchPara
               <PublishButton text={t.publishChanges(reviewedChanges)} warning={reviewedChanges} words={t} />
             </div>
           </UnconfirmedActionForm> : <CorpNote>{t.ownerPublishes}</CorpNote>
-          : drafts.length && !owner ? <ManagerPublishForms t={t} weekStart={weekStart} drafts={drafts} reviewed={review.map(item => item.location.id)} scheduleHref={scheduleHref} notified={notified} />
+          : drafts.length && !owner ? <ManagerPublishForms t={t} weekStart={weekStart} drafts={drafts} reviewed={review.map(item => item.location.id)} notified={notified} />
           : drafts.length ? <UnconfirmedActionForm action={publishDraftsAction} className="c-publish__go" unconfirmed={{ title: t.draftsUnconfirmed, check: { label: t.checkSchedule, href: scheduleHref } }}>
             <input type="hidden" name="weekStart" value={weekStart} />
             {drafts.map(location => <input key={location.id} type="hidden" name="locationId" value={location.id} />)}
@@ -216,14 +217,14 @@ export default async function BuildAndPublishPage({ searchParams }: { searchPara
 /** QA A3-05: a Manager publishes each draft location on its own through publishScheduleAction with from=publish, the path
  * built and tested for them (its warning review returns here for that location, and it rechecks the grant through the write).
  * "anyway" only on the location whose warnings were reviewed. */
-function ManagerPublishForms({ t, weekStart, drafts, reviewed, scheduleHref, notified }: {
-  t: ScheduleWords["publish"]; weekStart: string; drafts: { id: string; shortName: string }[]; reviewed: string[]; scheduleHref: string; notified: ReactNode;
+function ManagerPublishForms({ t, weekStart, drafts, reviewed, notified }: {
+  t: ScheduleWords["publish"]; weekStart: string; drafts: { id: string; shortName: string }[]; reviewed: string[]; notified: ReactNode;
 }) {
   return <div className="c-publish__go">
     {notified}
     {drafts.map(location => {
       const anyway = reviewed.includes(location.id);
-      const locationHref = `${scheduleHref}&location=${encodeURIComponent(location.id)}`;
+      const locationHref = rosterHref(weekStart, location.id);
       return <UnconfirmedActionForm key={location.id} action={publishScheduleAction} unconfirmed={{
         title: t.locationUnconfirmed(location.shortName),
         check: { label: t.checkSchedule, href: locationHref } }}>

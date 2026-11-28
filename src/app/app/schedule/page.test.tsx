@@ -136,7 +136,8 @@ it('Add shift preserves the selected second-location destination',async()=>{
  // Release 1 (board G-O-Schedule): Add shift sits at the foot of the day card and opens on the chosen day.
  const links=renderedLinks(output, '/app/schedule/new');
  expect(links.some(({searchParams:p}) => p.get('week')==='2026-10-05' && p.get('locationId')==='loc-2' && p.get('rosterReturn')==='/app/schedule?week=2026-10-05&location=loc-2')).toBe(true);
- expect(links.some(({searchParams:p}) => p.get('week')==='2026-10-05' && p.get('locationId')==='loc-2' && /^2026-10-\d{2}$/.test(p.get('date') ?? '') && p.get('rosterReturn')==='/app/schedule?week=2026-10-05&location=loc-2&day='+p.get('date'))).toBe(true);
+ const dayOutput=renderToStaticMarkup(await SchedulePage({searchParams:Promise.resolve({week:'2026-10-05',location:'loc-2',day:'2026-10-07'})}));
+ expect(renderedLinks(dayOutput, '/app/schedule/new').some(({searchParams:p}) => p.get('locationId')==='loc-2' && p.get('date')==='2026-10-07' && p.get('rosterReturn')==='/app/schedule?week=2026-10-05&location=loc-2&day=2026-10-07')).toBe(true);
 });
 
 it('forged acknowledged query does not manufacture success without canonical receipt',async()=>{const output=renderToStaticMarkup(await SchedulePage({searchParams:Promise.resolve({week:'2026-10-05',acknowledged:'1'})}));expect(output).not.toContain('Schedule confirmed.');});
@@ -194,7 +195,8 @@ it('a scoped Schedule opens on the day named by day=',async()=>{
  expect(thursday).toContain('data-days="1"');
  expect(thursday).toContain('Full week');
  const outside=renderToStaticMarkup(await SchedulePage({searchParams:Promise.resolve({week:'2026-10-05',location:'loc',day:'2026-10-15'})}));
- expect(pressed(outside)).toEqual(['Mon 5']);
+ expect(pressed(outside)).toEqual([]);
+ expect(outside).toContain('id="schedule-week-agenda"');
  expect(outside).not.toContain('data-days="1"');
 });
 
@@ -250,7 +252,7 @@ it('Corporate: the week card names the week and its state, open shifts offer Fin
  expect(output).toContain('href="/app/schedule?week=2026-10-05&amp;location=west&amp;plan=1#schedule-planning"');
  expect(renderedLinks(output, '/app/schedule/coverage').some(url=>{
   const origin=url.searchParams.get('rosterReturn'); url.searchParams.delete('rosterReturn');
-  return url.pathname+url.search===repair && origin?.startsWith('/app/schedule?week=2026-10-05&day=');
+  return url.pathname+url.search===repair && origin==='/app/schedule?week=2026-10-05';
  })).toBe(true);
  // Nov 1 upscale: the open shift's whole row opens Find cover (a chevron, no teal link in the list).
  // Gaps G12 (Nov 23, 2026): the row is named by what it shows ("Open shift"), with no aria-label that says it differently.
@@ -405,6 +407,8 @@ it('renders one pay estimate for the Owner and none for a Manager', async () => 
   f.locations = [{ id: 'main', shortName: 'Main Office' }];
   const output = await html();
   expect(output.match(/id="schedule-labor-cost"/g)).toHaveLength(1);
+  expect(output).toContain('href="#schedule-labor-cost"');
+  expect((await page({ day: '2026-10-07' })).match(/id="schedule-labor-cost"/g)).toHaveLength(1);
   f.role = 'MANAGER';
   expect(await html()).not.toContain('id="schedule-labor-cost"');
 });

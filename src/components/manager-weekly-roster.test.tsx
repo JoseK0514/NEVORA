@@ -138,7 +138,7 @@ it("keeps the people × days grid desktop-only with its own styling hook, and th
 });
 
 it("corporate (board G-O-Schedule): a week card with the week and its state, then the chosen day as a card", () => {
-  const output = renderToStaticMarkup(createElement(ManagerWeeklyRoster, { employees, dates: weekDates("2026-10-05"), today: "2026-10-06", timeZone: "America/Puerto_Rico",
+  const output = renderToStaticMarkup(createElement(ManagerWeeklyRoster, { employees, dates: weekDates("2026-10-05"), today: "2026-10-06", reviewDay: "2026-10-06", timeZone: "America/Puerto_Rico",
     absences: { state: "ready", employeeIds: ["fictional", "unassigned"], rows: [] } as never,
     openShifts: [{ id: "gap", date: "2026-10-06", startTime: "13:00", endTime: "15:00", location: "Main Office", href: "/app/schedule/coverage?repair=x" }],
     corp: { weekLabel: "Oct 5 – 11", previousHref: "/app/schedule?week=2026-09-28", nextHref: "/app/schedule?week=2026-10-12", status: createElement("span", { className: "c-pill c-pill--amber" }, "Draft"), addShiftHref: "/app/schedule/new?week=2026-10-05" } }));
@@ -159,7 +159,7 @@ it("corporate (board G-O-Schedule): a week card with the week and its state, the
   expect(output).not.toContain(">Find cover</a>");
   expect(output).not.toContain("c-sched-row__cover");
   // Nov 1 upscale: "Open shift" in ink when it isn't the day's one problem; the grid's day headers carry the day's hours.
-  expect(output).toMatch(/class="cm-grid__dayhours c-num"><span class="sr-only">, <\/span>\d+ h<\/span>/);
+  expect(html()).toMatch(/class="cm-grid__dayhours c-num"><span class="sr-only">, <\/span>\d+ h<\/span>/);
   // On the current week there is no Today link.
   expect(output).not.toContain("c-sched-week__today");
   expect(output).toContain(`href="/app/schedule/new?week=2026-10-05&amp;date=2026-10-06&amp;rosterReturn=${dayReturn}"`);
@@ -170,11 +170,11 @@ it("corporate (board G-O-Schedule): a week card with the week and its state, the
 
 it("corporate: a shift edited since the week was published says Changed (Publish changes)", () => {
   const roster: RosterEmployee[] = [{ id: "e", name: "Dana Kim", role: "Employee", shifts: [{ id: "edited", date: "2026-10-06", startTime: "14:00", endTime: "20:00", location: "Main Office", status: "PUBLISHED", lead: false }] }];
-  const out = renderToStaticMarkup(createElement(ManagerWeeklyRoster, { employees: roster, dates: weekDates("2026-10-05"), today: "2026-10-06", timeZone: "America/Puerto_Rico",
+  const out = renderToStaticMarkup(createElement(ManagerWeeklyRoster, { employees: roster, dates: weekDates("2026-10-05"), today: "2026-10-06", reviewDay: "2026-10-06", timeZone: "America/Puerto_Rico",
     corp: { weekLabel: "Oct 5 – 11", previousHref: "/p", nextHref: "/n", addShiftHref: "/app/schedule/new?week=2026-10-05", changedShiftIds: ["edited"] } }));
   // Owner premium R3: the row's state is trailing text, amber for Changed (no pill).
   expect(out).toContain('class="c-meta c-sched-state" data-tone="amber">Changed</span>');
-  const plain = renderToStaticMarkup(createElement(ManagerWeeklyRoster, { employees: roster, dates: weekDates("2026-10-05"), today: "2026-10-06", timeZone: "America/Puerto_Rico",
+  const plain = renderToStaticMarkup(createElement(ManagerWeeklyRoster, { employees: roster, dates: weekDates("2026-10-05"), today: "2026-10-06", reviewDay: "2026-10-06", timeZone: "America/Puerto_Rico",
     corp: { weekLabel: "Oct 5 – 11", previousHref: "/p", nextHref: "/n", addShiftHref: "/app/schedule/new?week=2026-10-05" } }));
   expect(plain).not.toContain(">Changed<");
 });
@@ -189,7 +189,7 @@ it("corporate: today's open shifts that already ended say Not filled, and anothe
     { id: "night", date: "2026-10-06", startTime: "22:00", endTime: "06:00", location: "Main Office", href: "/app/schedule/coverage?shift=night" },
   ];
   // 3:13 PM in Puerto Rico (UTC−4).
-  const out = renderToStaticMarkup(createElement(ManagerWeeklyRoster, { employees, dates: weekDates("2026-10-05"), today: "2026-10-06", timeZone: "America/Puerto_Rico",
+  const out = renderToStaticMarkup(createElement(ManagerWeeklyRoster, { employees, dates: weekDates("2026-10-05"), today: "2026-10-06", reviewDay: "2026-10-06", timeZone: "America/Puerto_Rico",
     absences: { state: "ready", employeeIds: ["fictional", "unassigned"], rows: [] } as never, openShifts,
     corp: { weekLabel: "Oct 5 – 11", previousHref: "/p", nextHref: "/n", addShiftHref: "/app/schedule/new?week=2026-10-05", observedAt: "2026-10-06T19:13:00Z", todayHref: "/app/schedule?week=2026-10-12" } }));
   expect(out).not.toContain('href="/app/schedule/coverage?shift=early');
@@ -200,10 +200,10 @@ it("corporate: today's open shifts that already ended say Not filled, and anothe
   expect(out).toContain('<span aria-hidden="true">4 open</span><span class="sr-only">4 open shifts, Tue Oct 6, 1 already over</span>');
   expect(out).toMatch(/<button type="button" class="sb-openchip" id="[^"]+" aria-expanded="false">/);
   expect(out).not.toContain("sb-openlist");
-  expect(out).toContain('<span class="cm-person__sub sb-opencount"><b class="c-num">4</b><span> this week</span></span>');
+  expect(out).toContain('<span class="cm-person__sub sb-opencount"><b class="c-num">4</b><span> this day</span></span>');
   expect(out).toContain('<a class="c-sched-week__today" href="/app/schedule?week=2026-10-12" aria-label="Today, go to this week">Today</a>');
   // Without the read time, today's open shifts all stay open.
-  const unknown = renderToStaticMarkup(createElement(ManagerWeeklyRoster, { employees, dates: weekDates("2026-10-05"), today: "2026-10-06", timeZone: "America/Puerto_Rico",
+  const unknown = renderToStaticMarkup(createElement(ManagerWeeklyRoster, { employees, dates: weekDates("2026-10-05"), today: "2026-10-06", reviewDay: "2026-10-06", timeZone: "America/Puerto_Rico",
     absences: { state: "ready", employeeIds: ["fictional", "unassigned"], rows: [] } as never, openShifts,
     corp: { weekLabel: "Oct 5 – 11", previousHref: "/p", nextHref: "/n", addShiftHref: "/app/schedule/new?week=2026-10-05" } }));
   expect(unknown).not.toContain(">Not filled<");
@@ -246,20 +246,20 @@ it("says one location once and keeps the key for a mixed week", () => {
   const openShifts = [{ id: "gap", date: "2026-10-06", startTime: "13:00", endTime: "15:00", location: "Main Office", href: "/app/schedule/coverage?repair=x" }];
   const corp = { weekLabel: "Oct 5 – 11", previousHref: "/p", nextHref: "/n", addShiftHref: "/app/schedule/new?week=2026-10-05" };
   const b = { sub: null, actions: null, location: null, weekState: null, toPlan: [] };
-  const render = (roster: RosterEmployee[], locationId?: string) => renderToStaticMarkup(createElement(ManagerWeeklyRoster, { employees: roster, dates: weekDates("2026-10-05"), today: "2026-10-06", timeZone: "America/Puerto_Rico",
+  const render = (roster: RosterEmployee[], locationId?: string, reviewDay?: string) => renderToStaticMarkup(createElement(ManagerWeeklyRoster, { employees: roster, dates: weekDates("2026-10-05"), today: "2026-10-06", reviewDay, timeZone: "America/Puerto_Rico",
     absences: { state: "ready", employeeIds: ["fictional", "unassigned"], rows: [] } as never, openShifts, locationId, corp, b }));
   const day = (out: string) => { const from = out.indexOf('id="b-schedule-day"'); return out.slice(from, out.indexOf("</section>", from)).replace(/<[^>]+>/g, " "); };
-  expect(day(render(employees, "main"))).not.toContain("Main Office");
-  expect(day(render(employees))).toContain("Main Office");
+  expect(day(render(employees, "main", "2026-10-06"))).not.toContain("Main Office");
+  expect(day(render(employees, undefined, "2026-10-06"))).toContain("Main Office");
   // Avery's week has a published and a draft shift: the key explains the two looks.
   expect(render(employees)).toContain('<span class="cm-legend" aria-hidden="true"><span data-k="published">Published</span><span data-k="draft">Draft</span><span data-k="open">Open</span></span>');
   const published = employees.map(person => ({ ...person, shifts: person.shifts.map(shift => ({ ...shift, status: "PUBLISHED" as const })) }));
   // Gaps G35 (Nov 23, 2026): with no key there is no key element, so the grid card keeps no empty strip.
   expect(render(published)).not.toContain('class="cm-legend"');
   // A row says Draft in a mixed week; in an all-draft week the week's state says it once.
-  expect(day(render(employees))).toContain(" Draft ");
+  expect(day(render(employees, undefined, "2026-10-06"))).toContain(" Draft ");
   const drafts = employees.map(person => ({ ...person, shifts: person.shifts.map(shift => ({ ...shift, status: "DRAFT" as const })) }));
-  expect(day(render(drafts))).not.toContain(" Draft ");
+  expect(day(render(drafts, undefined, "2026-10-06"))).not.toContain(" Draft ");
   // The week strip's days are named by what they show, then hidden text (no aria-label that differs from it).
   const strip = render(employees);
   expect(strip).not.toMatch(/class="b-week__d"[^>]*aria-label/);

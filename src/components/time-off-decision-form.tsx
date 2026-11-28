@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition, type ReactNode, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, type ReactNode, type FormEvent } from "react";
 import { isNextRouterError } from "next/dist/client/components/is-next-router-error";
-import { reviewTimeOffAction } from "@/app/app/requests/actions";
+import { checkTimeOffDecision, reviewTimeOffAction } from "@/app/app/requests/actions";
 import { BCallout } from "@/components/owner-b/b-kit";
 import "./time-off-decision-form.css";
 import { usePortalLang } from "@/lib/i18n/portal-lang";
@@ -17,19 +16,19 @@ import { TIME_COPY } from "@/components/time-copy";
  *
  * The action, its fields and its redirects are unchanged: a redirect or not-found from the server still reaches Next's
  * router. Used by the request page, the Waiting list and Things to do. */
-export function TimeOffDecisionForm({ className, label, checkHref, waitingLine, children }: {
-  className?: string; label?: string;
+export function TimeOffDecisionForm({ id, className, label, checkHref, waitingLine, children }: {
+  id?: string; className?: string; label?: string;
   /** What the form says when the check finds the request unchanged (cancelling an approval: "still approved"). */
   waitingLine?: string;
   /** The request's own page, opened by the check. Leave it out on that page: the check reads it again in place. */
   checkHref?: string;
   children: ReactNode;
 }) {
-  const router = useRouter();
   const t = TIME_COPY[usePortalLang()];
-  const [unknown, setUnknown] = useState(false);
-  const [asked, setAsked] = useState(false);
-  const [checking, startCheck] = useTransition();
+  const [recovery, setRecovery] = useState<'unknown'|'waiting'|'saved'|'changed'|'denied'|null>(null);
+  const [checking, setChecking] = useState(false);
+  const attempt = useRef<{id:string; decision:string; note:string|null}|null>(null);
+  const reading = useRef(false);
   const notice = useRef<HTMLDivElement>(null);
   const submitting = useRef(false);
   function explicitDecision(event: FormEvent<HTMLFormElement>) {
@@ -41,28 +40,46 @@ export function TimeOffDecisionForm({ className, label, checkHref, waitingLine, 
     }
     submitting.current = true;
   }
+  async function check() {
+    const original = attempt.current;
+    if (!original || reading.current) return;
+    reading.current = true;
+    setChecking(true);
+    try {
+      const state = await checkTimeOffDecision(original.id, original.decision, original.note);
+      setRecovery(state === 'unavailable' ? 'unknown' : state);
+    } catch (error) {
+      if (isNextRouterError(error)) throw error;
+      setRecovery('unknown');
+    } finally { reading.current = false; setChecking(false); }
+  }
   async function decide(formData: FormData) {
-    setUnknown(false); setAsked(false);
+    attempt.current = {id:String(formData.get('requestId') ?? ''), decision:String(formData.get('decision') ?? ''),
+      note: typeof formData.get('declineNote') === 'string' ? String(formData.get('declineNote')).trim() || null : null};
+    setRecovery(null);
     try { await reviewTimeOffAction(formData); }
-    catch (error) { if (isNextRouterError(error)) throw error; setUnknown(true); }
-    finally { submitting.current = false; }
+    catch (error) {
+      if (isNextRouterError(error)) throw error;
+      setRecovery('unknown');
+      await check();
+    } finally { submitting.current = false; }
   }
-  // The pressed button is gone, so the notice takes focus and a keyboard or screen reader starts from it.
-  useEffect(() => { if (unknown) notice.current?.focus(); }, [unknown]);
-  function check() {
-    setAsked(true);
-    startCheck(() => { if (checkHref) router.push(checkHref); else router.refresh(); });
-  }
-  // The check came back and this request is still here, so it is still waiting: decide again.
-  const waiting = unknown && asked && !checking;
-  return <form action={decide} onSubmit={explicitDecision} className={className} aria-label={label}>
-    {unknown && !waiting ? <div ref={notice} tabIndex={-1} className="tod-unknown">
-      <BCallout tone="amber" icon="unknown" role="alert" title={t.notConfirmed}
-        action={{ label: checking ? t.checking : t.checkRequest, onClick: check }}>
+  useEffect(() => { if (recovery) notice.current?.focus(); }, [recovery]);
+  const original=attempt.current;
+  const destination = original?.decision === 'CANCELLED' ? '/app/requests?tab=approved'
+    : checkHref ?? `/app/requests?tab=pending&requestId=${encodeURIComponent(original?.id ?? '')}`;
+  const receiptHref = destination + (destination.includes('?') ? '&' : '?') + 'confirmation=checked';
+  return <form id={id} action={decide} onSubmit={explicitDecision} className={className} aria-label={label}>
+    {recovery && recovery !== 'waiting' ? <div ref={notice} tabIndex={-1} className="tod-unknown">
+      {recovery === 'unknown' ? <BCallout tone="amber" icon="unknown" role="alert" title={t.notConfirmed}
+        action={<button type="button" className="b-btn b-btn--quiet" disabled={checking} onClick={check}>{checking ? t.checking : t.checkRequest}</button>}>
         {t.answerDidntArrive}
-      </BCallout>
+      </BCallout> : <BCallout tone={recovery === 'saved' ? "green" : "amber"} role="status"
+        action={recovery === 'denied' ? undefined : {label:t.viewRequest,href:receiptHref}}>
+        {recovery === 'saved' ? t.decisionRecorded : recovery === 'denied' ? t.accessChanged : t.decidedElsewhere}
+      </BCallout>}
     </div> : <>
-      {waiting ? <p className="tod-waiting" role="status">{waitingLine ?? t.stillWaiting}</p> : null}
+      {recovery === 'waiting' ? <div className="tod-waiting" ref={notice} tabIndex={-1} role="status">{waitingLine ?? t.stillWaiting}</div> : null}
       {children}
     </>}
   </form>;

@@ -46,8 +46,9 @@ export function coverageRepairUrl(locator: CoverageRepairLocator, fresh = false)
   return `/app/schedule/coverage?${p}`;
 }
 
-export function coverDraftShiftUrl(period: Pick<CoverageRepairLocator,'weekStart'|'date'|'locationId'|'startTime'|'endTime'|'positionId'>, designatedLead: boolean, employeeId?: string): string {
-  const params = new URLSearchParams({week:period.weekStart,date:period.date,locationId:period.locationId,start:period.startTime,end:period.endTime});
+export function coverDraftShiftUrl(period: Pick<CoverageRepairLocator,'weekStart'|'date'|'locationId'|'startTime'|'positionId'> & { endTime?: string }, designatedLead: boolean, employeeId?: string): string {
+  const params = new URLSearchParams({week:period.weekStart,date:period.date,locationId:period.locationId,start:period.startTime});
+  if (period.endTime) params.set('end',period.endTime);
   if (period.positionId) params.set('positionId',period.positionId);
   if (designatedLead) params.set('lead','1');
   if (employeeId) params.set('employeeId',employeeId);

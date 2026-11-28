@@ -134,9 +134,12 @@ export default async function CoverageSuggestionsPage({
     redirect("/app/schedule?error=INVALID_SHIFT");
   }
 
+  const period = {weekStart,date,locationId,startTime,endTime,positionId:params.positionId};
+  const designatedLead = params.lead === '1';
+  // The ranking uses the full gap. Selecting a person starts a draft with an end the scheduler chooses.
+  const selectedPersonHref = (employeeId: string) => withRosterReturn(
+    coverDraftShiftUrl({ ...period, endTime: undefined }, designatedLead, employeeId), rosterReturn);
   if (scoped) {
-    const period = {weekStart,date,locationId,startTime,endTime,positionId:params.positionId};
-    const designatedLead = params.lead === '1';
     const source = await readScopedCoverageSuggestions(period,proof,designatedLead);
     if (source.state === 'unavailable') return <OperationalUnavailable lang={lang} title={t.suggestionsUnavailable} reason={source.reason} scoped/>;
     const {locationName,positionName,candidates,draft} = source.data;
@@ -144,7 +147,7 @@ export default async function CoverageSuggestionsPage({
       date={date} startTime={startTime} endTime={endTime} locationName={locationName} positionName={positionName}
       designatedLead={designatedLead} backHref={rosterReturn ?? `/app/schedule?week=${weekStart}&location=${encodeURIComponent(locationId)}`}
       status="READY" addShiftHref={draft ? withRosterReturn(coverDraftShiftUrl(period,designatedLead), rosterReturn) : undefined}
-      candidates={candidates.map(person => ({...person, href:draft ? withRosterReturn(coverDraftShiftUrl(period,designatedLead,person.employeeId), rosterReturn) : undefined}))}
+      candidates={candidates.map(person => ({...person, href:draft ? selectedPersonHref(person.employeeId) : undefined}))}
     /></ScopedReadFrame>;
   }
 
@@ -209,7 +212,7 @@ export default async function CoverageSuggestionsPage({
     designatedLead={params.lead === '1'}
     backHref={rosterReturn ?? `/app/schedule?week=${weekStart}&location=${encodeURIComponent(locationId)}`}
     status="READY"
-    addShiftHref={withRosterReturn(`/app/schedule/new?week=${weekStart}&date=${date}&locationId=${encodeURIComponent(locationId)}&start=${startTime}&end=${endTime}${params.lead === "1" ? "&lead=1" : ""}${params.positionId ? `&positionId=${encodeURIComponent(params.positionId)}` : ''}`, rosterReturn)}
+    addShiftHref={withRosterReturn(coverDraftShiftUrl(period,designatedLead), rosterReturn)}
     rulesHref={`/app/schedule/settings?week=${weekStart}`}
     candidates={candidates.map(candidate => ({
       employeeId: candidate.employeeId,
@@ -220,7 +223,7 @@ export default async function CoverageSuggestionsPage({
       targetHours: candidate.targetHours,
       hoursNeeded: candidate.hoursNeeded,
       priorUnderTargetWeeks: candidate.priorUnderTargetWeeks,
-      href: withRosterReturn(`/app/schedule/new?week=${weekStart}&date=${date}&locationId=${locationId}&employeeId=${candidate.employeeId}&start=${startTime}&end=${endTime}${params.lead === "1" ? "&lead=1" : ""}${params.positionId ? `&positionId=${encodeURIComponent(params.positionId)}` : ''}`, rosterReturn),
+      href: selectedPersonHref(candidate.employeeId),
     }))}
   /></ScopedReadFrame>;
 }

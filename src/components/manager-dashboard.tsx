@@ -1,3 +1,4 @@
+import { withRosterReturn } from "@/lib/scheduling/roster-return";
 import { DASHBOARD_COPY } from "./manager-dashboard-copy";
 import { esDate, esTime } from "./employee-b/es-format";
 import { ManagerAttendanceReview } from "./manager-attendance-review";
@@ -73,6 +74,7 @@ export type DashboardRevisionItem = {
 } | null;
 
 type Props = {
+  rosterReturn?: string;
   /** SCRUM-218: the language of the Owner's first-week setup card (the rest of Home is English today). */
   setupLang?: 'en' | 'es';
   /** Signed-in Spanish (second release): the person's language, for the dates this component writes (app/page.tsx). */
@@ -204,13 +206,13 @@ function ActivityCorp(props: Props) {
     return <li key={event.key}>{event.href ? <Link className="c-row c-act__row" href={event.href} aria-label={event.label}>{body}</Link> : <div className="c-row c-act__row">{body}</div>}</li>;
   };
   return <CorpPage className="c-act" labelledBy="activity-title">
-    <CorpNav back={{ href: `/app/schedule?week=${encodeURIComponent(props.weekStart)}`, label: t.schedule }} title={t.activity} titleId="activity-title" phoneOnly />
+    <CorpNav back={{ href: props.rosterReturn ?? `/app/schedule?week=${encodeURIComponent(props.weekStart)}`, label: t.schedule }} title={t.activity} titleId="activity-title" phoneOnly />
     <CorpTitle title={t.activity} wide />
     <div className="c-act__sub">
       <span>{`${esDate(props.weekLabel, lang)} · ${t.allLocations}`}</span>
       <span className="c-act__weeks">
-        <Link className="c-act__arrow" href={dashboardHref(props.previousWeek, "activity")} aria-label={t.previousWeek}><CaretLeftIcon className="c-ic c-ic--s" weight="bold" aria-hidden="true" /></Link>
-        <Link className="c-act__arrow" href={dashboardHref(props.nextWeek, "activity")} aria-label={t.nextWeek}><CaretRightIcon className="c-ic c-ic--s" weight="bold" aria-hidden="true" /></Link>
+        <Link className="c-act__arrow" href={withRosterReturn(dashboardHref(props.previousWeek, "activity"), props.rosterReturn)} aria-label={t.previousWeek}><CaretLeftIcon className="c-ic c-ic--s" weight="bold" aria-hidden="true" /></Link>
+        <Link className="c-act__arrow" href={withRosterReturn(dashboardHref(props.nextWeek, "activity"), props.rosterReturn)} aria-label={t.nextWeek}><CaretRightIcon className="c-ic c-ic--s" weight="bold" aria-hidden="true" /></Link>
       </span>
     </div>
     {days.length ? days.map((key, index) => <CorpCard key={key} id={`activity-${key}`} label={dayLabel(key)}

@@ -181,13 +181,12 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
   b?: RosterB;
 }) {
   const rosterLang = usePortalLang(), t = rosterCopy(rosterLang);
-  const [phoneDay, setPhoneDay] = useState(reviewDay ?? (dates.includes(today) ? today : dates[0]));
   // Desktop: the full week, or one day when an Action Center link opened it (kept, with Full week to go back).
   const [focus, setFocus] = useState(reviewDay ?? "all");
+  const phoneDay = focus === "all" ? (dates.includes(today) ? today : dates[0]) : focus;
   const weekView = rosterHref(dates[0], locationId);
-  const desktopView = rosterHref(dates[0], locationId, focus === "all" ? undefined : focus);
-  const phoneView = rosterHref(dates[0], locationId, phoneDay);
-  const phoneAdd = corp ? withRosterReturn(corp.addShiftHref.includes("date=") ? corp.addShiftHref : `${corp.addShiftHref}&date=${encodeURIComponent(phoneDay)}`, phoneView) : undefined;
+  const rosterView = rosterHref(dates[0], locationId, focus === "all" ? undefined : focus);
+  const phoneAdd = corp ? withRosterReturn(corp.addShiftHref.includes("date=") ? corp.addShiftHref : `${corp.addShiftHref}&date=${encodeURIComponent(phoneDay)}`, rosterView) : undefined;
   const gridRef = useRef<HTMLDivElement>(null);
   const returnDay = useRef<string | null>(null);
   function openTimeline(day: string) {
@@ -212,7 +211,7 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
   useEffect(() => { window.dispatchEvent(new CustomEvent("cm-schedule-day", { detail: phoneDay })); }, [phoneDay]);
   // A staffing repair's note says which day its shift is on: the phone's day card opens there.
   useEffect(() => {
-    const open = (event: Event) => { const day = (event as CustomEvent<string>).detail; if (typeof day === "string" && dates.includes(day)) { setPhoneDay(day); setRepairDay(day); } };
+    const open = (event: Event) => { const day = (event as CustomEvent<string>).detail; if (typeof day === "string" && dates.includes(day)) { setFocus(day); setRepairDay(day); } };
     window.addEventListener(REPAIR_DAY_EVENT, open); return () => window.removeEventListener(REPAIR_DAY_EVENT, open);
   }, [dates]);
   const visibleDates = focus === "all" ? dates : dates.filter(date => date === focus);
@@ -242,16 +241,16 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
   // Quiet (v4, approved Oct 23): the week strip, then the chosen day: avatar, name, "8:00 AM – 4:00 PM · Front desk".
   // Gaps G12 (Nov 23, 2026): every roster row is named by what it shows (the person, the time, the place, the state), with no
   // aria-label that says it in other words ("Edit …'s shift", "Find cover for the open shift…").
-  const shiftRow = ({ shift, employee }: (typeof dayShifts)[number]) => <QuietRow key={`shift-${shift.id}`} href={withRosterReturn(editHref(shift), phoneView)} chevron={false}
+  const shiftRow = ({ shift, employee }: (typeof dayShifts)[number]) => <QuietRow key={`shift-${shift.id}`} href={withRosterReturn(editHref(shift), rosterView)} chevron={false}
     avatar={initials(employee.name).toUpperCase()} title={employee.name}
     detail={[t.clock(`${clock(shift.startTime)} – ${clock(shift.endTime)}`), shift.position || shift.location || employee.role, shift.status === "PUBLISHED" ? null : statusWord(shift.status, t)].filter(Boolean).join(" · ")} />;
   const weekStrip = <div className="q-week" role="group" aria-label={t.scheduleDay}>
     {dates.map(date => {
       const count = shiftsOn(date).length + openShifts.filter(open => open.date === date).length;
       const day = t.dayLabel(date);
-      return <button key={date} type="button" aria-pressed={phoneDay === date} data-today={date === today || undefined}
+      return <button key={date} type="button" aria-pressed={focus === date} data-today={date === today || undefined}
         aria-label={`${t.longWeekday(date)}, ${day.day}${date === today ? t.todaySr : ""}, ${count ? t.shifts(count) : t.noShifts}`}
-        onClick={() => setPhoneDay(date)}>
+        onClick={() => setFocus(date)}>
         <small aria-hidden="true">{t.narrowWeekday(date)}</small>
         <b aria-hidden="true">{Number(date.slice(8))}</b>
       </button>;
@@ -262,7 +261,7 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
     ...dayShifts.map(entry => ({ start: entry.shift.startTime, node: shiftRow(entry) })),
     ...dayOpen.map(open => ({ start: open.startTime, node: <QuietRow key={`open-${open.id}`} avatar="open"
       title={!locationId && open.location ? open.location : t.openShift} detail={t.openDetail(t.clock(span(open.startTime, open.endTime)))}
-      control={<Link className="q-bs" href={withRosterReturn(open.href, phoneView)} aria-label={t.findCoverAria(t.clock(compactTime(open.startTime)), t.clock(compactTime(open.endTime)), open.location)}>{t.findCover}</Link>} /> })),
+      control={<Link className="q-bs" href={withRosterReturn(open.href, rosterView)} aria-label={t.findCoverAria(t.clock(compactTime(open.startTime)), t.clock(compactTime(open.endTime)), open.location)}>{t.findCover}</Link>} /> })),
   ].sort((a, b) => a.start.localeCompare(b.start));
   // "Show N more" opens the rest of this day only; a new day starts collapsed. Focus moves to the first row it revealed.
   const SHOWN_QUIET = 8;
@@ -303,9 +302,9 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
       {dates.map(date => {
         const count = shiftsOn(date).length + openShifts.filter(open => open.date === date).length;
         const day = t.dayLabel(date);
-        return <button key={date} type="button" aria-pressed={phoneDay === date} data-today={date === today || undefined}
+        return <button key={date} type="button" aria-pressed={focus === date} data-today={date === today || undefined}
           aria-label={`${t.longWeekday(date)}, ${day.day}${date === today ? t.todaySr : ""}, ${count ? t.shifts(count) : t.noShifts}`}
-          onClick={() => setPhoneDay(date)}>
+          onClick={() => setFocus(date)}>
           <small aria-hidden="true">{day.weekday}</small>
           <b aria-hidden="true">{Number(date.slice(8))}</b>
         </button>;
@@ -329,7 +328,7 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
     if (live) return <span className="c-meta c-sched-state" data-tone={live.problem && redKey === shift.id ? "red" : undefined}>{live.text}</span>;
     return shift.status === "DRAFT" ? <span className="c-meta c-sched-state" data-tone="amber">{t.draft}</span> : corp?.changedShiftIds?.includes(shift.id) ? <span className="c-meta c-sched-state" data-tone="amber">{t.changed}</span> : null;
   };
-  const corpShiftRow = ({ shift, employee }: (typeof dayShifts)[number]) => <li key={`shift-${shift.id}`}><Link prefetch={false} className="c-row c-sched-row" href={withRosterReturn(editHref(shift), phoneView)}>
+  const corpShiftRow = ({ shift, employee }: (typeof dayShifts)[number]) => <li key={`shift-${shift.id}`}><Link prefetch={false} className="c-row c-sched-row" href={withRosterReturn(editHref(shift), rosterView)}>
     <DayTime start={shift.startTime} end={shift.endTime} />
     <CorpAvatar name={employee.name} initials={initials(employee.name).toUpperCase()} />
     <span className="c-row__main">
@@ -355,7 +354,7 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
       // desktop grid: it reads "Not filled", with no action.
       return { start: open.startTime, node: <li key={`open-${open.id}`}>{over
         ? <div className="c-row c-sched-row c-sched-row--open">{body}<span className="c-meta">{t.notFilled}</span></div>
-        : <Link className="c-row c-sched-row c-sched-row--open" href={withRosterReturn(open.href, phoneView)}>
+        : <Link className="c-row c-sched-row c-sched-row--open" href={withRosterReturn(open.href, rosterView)}>
           {body}<CaretRightIcon className="c-chev" weight="bold" aria-hidden="true" />
         </Link>}</li> };
     }),
@@ -386,8 +385,7 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
   const axisStep = axis ? `${Math.round((axis.stepHours * 60 / (axis.end - axis.start)) * 1e6) / 1e4}%` : undefined;
   const shown = (employee: RosterEmployee) => employee.shifts.filter(shift => visibleDates.includes(shift.date));
   const scheduled = employees.filter(employee => shown(employee).length);
-  const shownStatuses = new Set(scheduled.flatMap(shown).map(shift => shift.status === "DRAFT"));
-  const mixedWeek = shownStatuses.size > 1;
+  const mixedWeek = new Set(allShifts.map(({shift}) => shift.status)).size > 1;
   const unscheduled = employees.filter(employee => !shown(employee).length);
   const gridOpen = openShifts.filter(open => visibleDates.includes(open.date));
   const openOn = (date: string) => gridOpen.filter(open => open.date === date).sort((a, b) => a.startTime.localeCompare(b.startTime));
@@ -411,13 +409,13 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
       {visibleDates.map(date => {
         const shifts = employee.shifts.filter(shift => shift.date === date);
         const leave = absencesOn(absences, employee.id, date);
-        const blocks = shifts.map(shift => <Block returnTo={desktopView} shift={shift} person={employee.name} key={shift.id} onLeave={fullDayAbsence(leave)} place={axis ? axisPlace(axis, shift.startTime, shift.endTime) : undefined} />);
+        const blocks = shifts.map(shift => <Block returnTo={rosterView} shift={shift} person={employee.name} key={shift.id} onLeave={fullDayAbsence(leave)} place={axis ? axisPlace(axis, shift.startTime, shift.endTime) : undefined} />);
         return <td key={date} data-today={date === today || undefined} data-tl={axis ? "" : undefined} style={axis ? { "--tl-step": axisStep } as CSSProperties : undefined}>
           {leave.length ? <span className="wb-note">{absenceText(leave, t)}</span> : !absenceKnown(employee.id) ? <span className="wb-note">{t.timeOffUnavailable}</span> : null}
           {/* Nov 14 inspection (RA-10): an empty day's "+ Add" is a real link (named for the person and day), shown on
             keyboard focus and on touch screens as well as on hover. */}
           {shifts.length ? axis ? <span className="cm-tl">{blocks}</span> : blocks
-            : absenceKnown(employee.id) && !fullDayAbsence(leave) ? <Link prefetch={false} className="cm-add" href={withRosterReturn(newShift(date, employee.id), desktopView)} aria-label={t.addFor(employee.name, t.dayLabel(date).weekday, t.dayLabel(date).day)}>{t.add}</Link> : null}
+            : absenceKnown(employee.id) && !fullDayAbsence(leave) ? <Link prefetch={false} className="cm-add" href={withRosterReturn(newShift(date, employee.id), rosterView)} aria-label={t.addFor(employee.name, t.dayLabel(date).weekday, t.dayLabel(date).day)}>{t.add}</Link> : null}
         </td>;
       })}
     </tr>;
@@ -484,7 +482,7 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
                   <span className="sb-openlist__t c-num">{range(open.startTime, open.endTime) === "All day" ? t.allDay : t.clock(`${compactTime(open.startTime)} – ${compactTime(open.endTime)}`)}</span>
                   <span className="sb-openlist__p">{open.location || t.noOneAssigned}</span>
                   {ended(open) ? <BStatusText>{t.notFilled}</BStatusText>
-                    : <Link className="b-rowact b-rowact--go sb-openlist__go" href={withRosterReturn(open.href, desktopView)} aria-label={t.fillOnDay(day.weekday, day.day, t.clock(compactTime(open.startTime)), t.clock(compactTime(open.endTime)), open.location)}>{t.fill}</Link>}
+                    : <Link className="b-rowact b-rowact--go sb-openlist__go" href={withRosterReturn(open.href, rosterView)} aria-label={t.fillOnDay(day.weekday, day.day, t.clock(compactTime(open.startTime)), t.clock(compactTime(open.endTime)), open.location)}>{t.fill}</Link>}
                 </li>; })}</ul>
               </div>
             </td>
@@ -523,19 +521,42 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
   };
   // A day's shifts at one place don't repeat it on every row. Open shifts keep theirs unless the page is for one location,
   // which the band already names (recheck, Nov 23, 2026: "Condado" was said on the band and on every open shift).
-  const bPlaces = new Set(dayShifts.map(entry => entry.shift.location)).size;
-  const bRows = [
-    ...dayShifts.map(({ shift, employee }) => { const live = repairEmployeeId === employee.id && repairDay === shift.date ? { state: <BChip tone="amber">{t.approvedTimeOff}</BChip>, ring: "late" as const } : bLive(shift, employee.id); return { start: shift.startTime, node: <BRow key={`shift-${shift.id}`} href={withRosterReturn(editHref(shift), phoneView)}
+  function phoneRows(date: string) {
+    const assigned = shiftsOn(date);
+    const openForDay = openShifts.filter(open => open.date === date);
+    const bPlaces = new Set(assigned.map(entry => entry.shift.location)).size;
+    return [
+    ...assigned.map(({ shift, employee }) => { const live = repairEmployeeId === employee.id && repairDay === shift.date ? { state: <BChip tone="amber">{t.approvedTimeOff}</BChip>, ring: "late" as const } : bLive(shift, employee.id); return { start: shift.startTime, node: <BRow key={`shift-${shift.id}`} href={withRosterReturn(editHref(shift), rosterView)}
       lead={<BAvatar name={employee.name} ring={live.ring} />} title={employee.name} chip={live.state}
       sub={<BSegs parts={[range(shift.startTime, shift.endTime) === "All day" ? t.allDay : t.clock(compactRange(`${clock(shift.startTime)} – ${clock(shift.endTime)}`)), shift.position || employee.role, !locationId && bPlaces > 1 ? shift.location : null]} />} chevron={false} /> }; }),
-    ...dayOpen.map(open => { const over = ended(open); return { start: open.startTime, node: <BRow key={`open-${open.id}`} lead={<BAvatar open />} title={t.openShift}
+    ...openForDay.map(open => { const over = ended(open); return { start: open.startTime, node: <BRow key={`open-${open.id}`} lead={<BAvatar open />} title={t.openShift}
       sub={<BSegs parts={[range(open.startTime, open.endTime) === "All day" ? t.allDay : t.clock(compactRange(`${clock(open.startTime)} – ${clock(open.endTime)}`)), locationId ? null : open.location]} />}
-      href={over ? undefined : withRosterReturn(open.href, phoneView)}
+      href={over ? undefined : withRosterReturn(open.href, rosterView)}
       /* Final polish (Nov 20, 2026): no "Not filled" chip on a row titled "Open shift" (it said the title again, as a chip
          on a normal fact); a shift that can still be filled carries Fill, one that ended carries nothing. */
-      trail={over ? undefined : <BButtonLink href={withRosterReturn(open.href, phoneView)} kind="ghost" label={t.fillAria(t.clock(compactTime(open.startTime)), t.clock(compactTime(open.endTime)))}>{t.fill}</BButtonLink>} /> }; }),
+      trail={over ? undefined : <BButtonLink href={withRosterReturn(open.href, rosterView)} kind="ghost" label={t.fillAria(t.clock(compactTime(open.startTime)), t.clock(compactTime(open.endTime)))}>{t.fill}</BButtonLink>} /> }; }),
   ].sort((a, b) => a.start.localeCompare(b.start));
+  }
+  const bRows = phoneRows(phoneDay);
   const SHOWN_B = 8;
+  const fullWeekControl = reviewDay ? <NavigationLink className="b-add" scroll={false} intent="full" href={weekView} onNavigate={() => setFocus("all")}>{t.fullWeek}</NavigationLink>
+    : <button type="button" className="b-add" onClick={() => setFocus("all")}>{t.fullWeek}</button>;
+  const weekAgenda = <BCard id="schedule-week-agenda" title={t.fullWeek}>
+    {dates.map(date => {
+      const rows = phoneRows(date);
+      const leave = employees.map(employee => ({employee, rows: absencesOn(absences, employee.id, date)})).filter(entry => entry.rows.length);
+      return <section className="cm-agenda__day" key={date} aria-label={t.cardDay(date)}>
+        <h3><button type="button" className="cm-agenda__heading" onClick={() => setFocus(date)}>
+          <span>{t.cardDay(date)}</span><span>{t.shifts(rows.length)}<CaretRightIcon size={15} aria-hidden="true" /></span>
+        </button></h3>
+        {rows.length ? <BList label={t.shiftsOn(t.longWeekday(date))}>{rows.map(row => row.node)}</BList> : null}
+        {leave.length ? <BList label={t.approvedTimeOffOn(t.longWeekday(date))}>{leave.map(({employee, rows: off}) =>
+          <BRow key={employee.id} lead={<BAvatar name={employee.name} />} title={employee.name} sub={absenceText(off, t)} />)}</BList> : null}
+      </section>;
+    })}
+    {absences.state === "unavailable" || employees.some(employee => !absenceKnown(employee.id)) ? <p className="b-state" role="status">{t.timeOffUnavailableReload}</p> : null}
+    {corp && <Link className="b-add" href={withRosterReturn(corp.addShiftHref, weekView)}><PlusIcon size={18} aria-hidden="true" />{t.addShift}</Link>}
+  </BCard>;
   const bScreen = b && corp ? <BScreen>
     <BHero title={t.schedule} titleId="b-schedule-title" sub={b.sub} right={b.actions}>
       <div className="b-hrow">{b.location}</div>
@@ -551,8 +572,8 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
           const day = t.dayLabel(date);
           // Recheck (Nov 23, 2026): the name starts with what the button shows ("Mon 16"), and the rest is hidden text, so the
           // spoken name never differs from the visible one (axe label-content-name-mismatch on every day).
-          return <button key={date} type="button" className="b-week__d" aria-pressed={phoneDay === date} data-today={date === today || undefined}
-            onClick={() => setPhoneDay(date)}>
+          return <button key={date} type="button" className="b-week__d" aria-pressed={focus === date} data-today={date === today || undefined}
+            onClick={() => setFocus(date)}>
             <span>{day.weekday}</span><span className="sr-only"> </span><b className="c-num">{Number(date.slice(8))}</b>
             <span className="sr-only">{`${date === today ? t.todaySr : ""}, ${shifts + open ? t.shifts(shifts + open) : t.noShifts}${open ? `, ${t.openShiftsCount(open)}` : ""}`}</span>
             <i aria-hidden="true" className={open ? "gap" : shifts ? "has" : undefined} />
@@ -573,7 +594,8 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
         <BRow key={row.id} lead={<BIcon tone="amber"><EyeSlashIcon weight="bold" /></BIcon>} title={row.title} sub={row.detail} href={row.href} label={row.label}
           end={<span className="b-link">{row.action}<CaretRightIcon size={16} weight="bold" aria-hidden="true" /></span>} chevron={false} />)}</BList></BCard> : null}
       {/* Premium pass FA (final verification A #10, B #8): "Today" and the date wrap whole, never "Today ·" over the date. */}
-      {employees.length ? <BCard id="b-schedule-day" title={<BSegs parts={[phoneDay === today ? t.today : null, t.cardDay(phoneDay)]} />} meta={<span className="c-num">{`${t.shifts(bRows.length)}${corpHours ? ` · ${corpHours}` : ""}`}</span>}>
+      {employees.length ? focus === "all" ? weekAgenda : <BCard id="b-schedule-day" title={<BSegs parts={[phoneDay === today ? t.today : null, t.cardDay(phoneDay)]} />} meta={<span className="c-num">{`${t.shifts(bRows.length)}${corpHours ? ` · ${corpHours}` : ""}`}</span>}>
+        {fullWeekControl}
         {bRows.length ? <BList label={t.shiftsOn(t.longWeekday(phoneDay))}>{(showAll ? bRows : bRows.slice(0, SHOWN_B)).map(row => row.node)}</BList> : <p className="b-state">{t.nothingScheduled}</p>}
         {!showAll && bRows.length > SHOWN_B ? <button type="button" className="b-add" onClick={() => setMoreDay(phoneDay)}>{t.showMore(bRows.length - SHOWN_B)}</button> : null}
         {absences.state === "unavailable" || employees.some(employee => !absenceKnown(employee.id)) ? <p className="b-state" role="status">{t.timeOffUnavailableReload}</p> : null}
@@ -593,7 +615,7 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
     <>{controls}</>
     <>{notices}</>
     {employees.length ? <>
-      <div className="cm-sched-phone">{corp ? corpDay : dayList}</div>
+      <div className="cm-sched-phone">{!b && focus === "all" ? weekAgenda : <>{!b && fullWeekControl}{corp ? corpDay : dayList}</>}</div>
       {/* The desktop people × days grid keeps its v3 styling (cm-sched-slot); Quiet hides it on phones. */}
       <div className="cm-sched-desk cm-sched-slot">{grid}</div>
     </> : <><p className="q-empty" style={{ marginTop: 24 }}>{t.addPeople}</p><Link className="q-btn q-btn--sec" href="/app/employees">{t.goToTeam}</Link></>}

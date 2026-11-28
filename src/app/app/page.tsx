@@ -1,3 +1,4 @@
+import { rosterReturnHref } from "@/lib/scheduling/roster-return";
 import {TeamHoursReview} from "@/components/team/team-hours-review";
 import {readFeatureFlags} from '../../lib/feature-flags';
 import {scopedObservation} from '@/lib/company-access/observation';
@@ -64,7 +65,7 @@ export async function generateMetadata() { return { title: { absolute: HOME_PAGE
 export default async function DashboardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string; week?: string; day?: string; location?: string; employee?: string; warning?: string }>;
+  searchParams: Promise<{ view?: string; week?: string; day?: string; location?: string; employee?: string; warning?: string; rosterReturn?: string }>;
 }) {
   const session = await requireSession();
   const workspace = await getWorkspace();
@@ -175,6 +176,7 @@ export default async function DashboardPage({
       previousWeek={previousWeek}
       nextWeek={nextWeek}
       view={view}
+      rosterReturn={view === "activity" ? rosterReturnHref(params.rosterReturn) : undefined}
       readyLocationCount={dashboard.readyLocationCount}
       totalLocations={locations.length}
       availabilitySubmitted={availabilitySubmissionSummary.submittedEmployees}

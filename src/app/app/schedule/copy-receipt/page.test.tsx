@@ -201,3 +201,18 @@ it('G98: follows the person’s language, and is English when that read fails', 
  language.cookie = 'es';
  expect(text(await render('not-an-operation'))).toContain('No encontramos la copia');
 });
+
+it('separates exact matches from real collisions and links to existing work', async () => {
+ const match = row('present', 'SKIPPED', {reason: 'ALREADY_SCHEDULED', existingShiftId: 'original'});
+ fixtures.receipt = receipt([match]);
+ let html = await render();
+ expect(text(html)).toContain('Already scheduled');
+ expect(html).toContain('href="/app/schedule/edit?shiftId=original"');
+ expect(html).not.toContain('Nothing copied');
+ expect(html).not.toContain('id="copy-skipped"');
+ fixtures.receipt = receipt([match, row('overlap', 'SKIPPED', {existingShiftId: 'conflicting'})]);
+ html = await render();
+ expect(html).toContain('id="copy-existing"');
+ expect(text(html)).toContain('Overlaps another shift');
+ expect(html).toContain('href="/app/schedule/edit?shiftId=conflicting"');
+});

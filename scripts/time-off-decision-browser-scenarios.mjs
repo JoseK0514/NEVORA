@@ -51,3 +51,53 @@ export async function timeOffDecisionScenarios({page,origin,query,employeeId,evi
  }
  return results;
 }
+
+/** Drive a real pending request over a published shift. Drop only the first
+ * action response; the subsequent checks use the signed-in server and DB. */
+export async function timeOffRepairRecoveryScenario({page,origin,query,employeeId,date,shiftId,replacementId,evidence,label}){
+ const id='qa-legacy-leave-'+randomUUID();
+ await query("INSERT INTO time_off_requests(id,employee_id,start_date,end_date,status) VALUES($1,$2,$3,$3,'PENDING')",[id,employeeId,date]);
+ const status=async()=>(await query('SELECT status,reviewed_by FROM time_off_requests WHERE id=$1',[id]))[0];
+ const detail=origin+'/app/requests?tab=pending&requestId='+encodeURIComponent(id);
+ await page.goto(detail);
+ await page.locator('.ls-check[data-check="conflicts"]').waitFor();
+ const submit=()=>page.locator('form.c-request__decide button[type=submit][value=APPROVED]');
+ async function dropOne(afterSave){
+  let used=false;
+  const drop=async route=>{
+   if(used||route.request().method()!=='POST'||!route.request().headers()['next-action'])return route.continue();
+   used=true;
+   if(afterSave)await route.fetch();
+   await route.abort('failed');
+  };
+  await page.route('**/app/requests*',drop);
+  try{
+   await submit().click();
+   await page.getByText(afterSave?'Your decision was saved.':'This request is still waiting. Decide again.',{exact:true}).waitFor();
+   assert.ok(used,'Intercepted one browser action');
+  }finally{await page.unroute('**/app/requests*',drop);}
+ }
+ await dropOne(false);
+ assert.equal((await status()).status,'PENDING');
+ await dropOne(true);
+ assert.deepEqual(await status(),{status:'APPROVED',reviewed_by:'QAOWNER'});
+ await page.getByRole('link',{name:'View request',exact:true}).click();
+ // A recovery link can point to the page already on screen; force a fresh read
+ // only by using the normal browser link the UI offers.
+ await page.getByRole('link',{name:/Fill shift/}).first().waitFor();
+ const repair=await page.getByRole('link',{name:/Fill shift/}).first().getAttribute('href');
+ await page.getByRole('link',{name:/Fill shift/}).first().click();
+ const note=page.locator('.ls-repair:visible').first();
+ await note.getByRole('link',{name:'Open the shift'}).click();
+ await page.waitForURL(url=>url.pathname==='/app/schedule/edit'&&url.searchParams.get('shiftId')===shiftId);
+ const person=page.locator('select[name=employeeId]:visible').first();
+ await person.selectOption(replacementId);
+ const editor=person.locator('xpath=ancestor::form[1]');
+ await editor.locator('button[type=submit]:visible').last().click();
+ await page.waitForFunction(()=>!location.pathname.endsWith('/edit'));
+ assert.equal((await query('SELECT employee_id FROM shifts WHERE id=$1',[shiftId]))[0].employee_id,replacementId);
+ await page.goto(origin+repair);
+ await page.locator('.ls-repair:visible').first().getByRole('link',{name:'Open the shift'}).waitFor();
+ await page.screenshot({path:evidence+'/'+label+'-repair-still-needs-publication.png'});
+ return {id,repair,shiftId,replacementId};
+}
