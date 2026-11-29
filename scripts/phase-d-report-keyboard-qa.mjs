@@ -7,6 +7,7 @@ import {join,resolve} from 'node:path';
 import {createOwnedNextApp} from '../src/test/integration/owned-next-app.ts';
 import {seedOwnedApp,TEST_PASSWORD} from '../src/test/integration/owned-app-fixture.ts';
 import {waitForDisclosureReady,waitForPortalReady} from './browser-render-readiness.mjs';
+import {observeReportReads} from './browser-report-readiness.mjs';
 import {finishResponseByDeadline,runBeforeRecoveryDeadline} from './browser-response-deadline.mjs';
 const runtime=createRequire(process.env.NEVORA_PLAYWRIGHT_RUNTIME_PACKAGE??join(homedir(),'.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/package.json'));
 const pw=runtime('playwright');
@@ -28,6 +29,7 @@ try{
  for(const engine of ['webkit','chromium']){
   browser=await pw[engine].launch({headless:true});const context=await browser.newContext({viewport:{width:1440,height:1000},serviceWorkers:'block'});
   await context.route('**/*',r=>new URL(r.request().url()).origin!==app.url?r.abort():r.continue());const page=await context.newPage();page.setDefaultTimeout(15000);
+  const finishReportReads=observeReportReads(page,app.url);
   const diagnostic=(type,value)=>report.diagnostics.push({engine,type,at:Date.now(),...value});
   page.on('console',message=>{diagnostic('console',{level:message.type(),text:message.text(),location:message.location()});if(message.type()==='error')report.errors.push({name:engine+' console',error:message.text()});});
   page.on('request',request=>diagnostic('request',{url:request.url(),method:request.method(),resource:request.resourceType(),...(request.url().includes('/__nextjs_original-stack-frames')?{body:request.postData()}: {})}));
@@ -82,6 +84,7 @@ try{
    await page.setViewportSize({width,height:1000});
    // Start each native traversal in a fresh document: WebKit preserves its
    // sequential focus starting point across refreshes of the reused disclosure.
+   diagnostic('report-navigation-readiness',{width,...await finishReportReads()});
    await page.goto(app.url+'/app/reports?start=2026-09-21&end=2026-09-27',{waitUntil:'domcontentloaded'});
    // Insights (board O-Insights, Release 1) is one page at every width: the periods, Labor hours, Attendance and Hours by
    // day with "How we count" (plus the period menu and Export on wide screens). The full tables (Period details,
@@ -136,6 +139,7 @@ try{
    const axeFile=process.env.NEVORA_AXE_RUNTIME_FILE??runtime.resolve('axe-core/axe.min.js');if(!await page.evaluate(()=>!!window.axe))await page.addScriptTag({path:axeFile});
    await check(engine+' report scroll accessibility '+width,async()=>{const result=await page.evaluate(async()=>{const r=await window.axe.run(document,{runOnly:{type:'rule',values:['scrollable-region-focusable']}});return {violations:r.violations,passes:r.passes.length};});report.accessibility.push({engine,width,...result});assert.deepEqual(result.violations,[]);});
   }
+  diagnostic('report-close-readiness',await finishReportReads());
   await context.close();await browser.close();browser=null;
  }
 }finally{if(browser)await browser.close();if(app)await app.close();await writeFile(join(evidence,'report.json'),JSON.stringify(report,null,2));}
