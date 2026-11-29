@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto';
 import {expect,it} from '@rstest/core';
 import {verifyExportReply} from './client';
-import {adpRunColumns,adpRunPaidColumns,mappedPayrollCsv,neutralPaidProfile,neutralProfile,type CanonicalPayrollExport} from './model';
+import {adpRunColumns,adpRunPaidColumns,mappedPayrollCsv,neutralPaidProfile,neutralProfile,recordedHoursProfile,type CanonicalPayrollExport} from './model';
 import {projectPaidPayrollExport} from './paid-time';
 import {stableExportJson} from './json';
 const command={operationId:'11111111-1111-4111-8111-111111111111',profileId:null,profileRevision:0,startDate:'2026-09-21',endDate:'2026-09-27',cards:[{employeeId:'E',revision:2,sourceHash:'a'.repeat(32),finalizationOperationId:'22222222-2222-4222-8222-222222222222'}]};
@@ -9,6 +9,14 @@ const model:CanonicalPayrollExport={version:1,workspaceId:'W',timeZone:'America/
 const profile=neutralProfile(),csv=mappedPayrollCsv(model,profile),sha=(s:string)=>createHash('sha256').update(s).digest('hex');
 const receipt={operationId:command.operationId,model,profile,profileId:null,profileRevision:0,csv,csvSha256:sha(csv),canonicalSha256:sha(stableExportJson(model))};
 it('verifies both file bytes and deterministic canonical model identity',async()=>{expect(await verifyExportReply({state:'generated',export:receipt},command)).toEqual(receipt);});
+it('verifies the new recorded-hours profile and rejects changed headers even with matching file hashes',async()=>{
+ const profile=recordedHoursProfile(), csv=mappedPayrollCsv(model,profile);
+ const updated={...receipt,profile,csv,csvSha256:sha(csv)};
+ expect(await verifyExportReply({state:'generated',export:updated},command)).toEqual(updated);
+ const altered={...profile,columns:profile.columns.map(c=>c.source==='recordedHours'?{...c,header:'Paid time'}:c)};
+ const alteredCsv=mappedPayrollCsv(model,altered);
+ await expect(verifyExportReply({state:'generated',export:{...updated,profile:altered,csv:alteredCsv,csvSha256:sha(alteredCsv)}},command)).rejects.toThrow('neutral export profile');
+});
 it.each([{csv:'altered'},{canonicalSha256:'f'.repeat(64)},{operationId:'other'},{model:{...model,period:{startDate:'2026-01-01',endDate:'2026-01-07'}}}])('refuses altered or cross-command export %j',async patch=>{await expect(verifyExportReply({state:'generated',export:{...receipt,...patch}},command)).rejects.toThrow();});
 it('canonicalizes jsonb property ordering before fingerprint verification',()=>{expect(stableExportJson({b:2,a:1})).toBe(stableExportJson({a:1,b:2}));});
 it('verifies historical RUN recorded-hours receipts with original bytes rather than applying a new paid mapping',async()=>{

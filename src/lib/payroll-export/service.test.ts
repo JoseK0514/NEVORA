@@ -63,6 +63,11 @@ const invalidProfiles=[
  ...['REJECT_INEXACT','HALF_UP'].map(precision=>({label:'array '+precision,profile:{...neutralProfile(),hourDecimals:0,precision:[precision],columns:[{header:'Hours',source:'recordedHours'}]}})),
 ];
 describe('NVA-001 real export-service validation boundaries',()=>{
+ it('includes readable hours and original durations in a standard time export',async()=>{
+  const result=await createPayrollExport(proof,{...command,profileId:null,profileRevision:0},fixture().executor);
+  expect(result.csv).toContain('"Recorded hours (includes breaks)","Break hours"');
+  expect(result.csv).toContain('"1.500000","0.000000","5400000000000","0"');
+ });
  it('classifies a confirmed pre-write missing provider mapping as reviewable input',async()=>{
   const f=fixture({...neutralProfile(),columns:[{header:'Employee',source:'providerEmployeeId'}]});
   await expect(createPayrollExport(proof,command,f.executor)).rejects.toMatchObject({reason:'PROVIDER_EMPLOYEE_MAPPING_REQUIRED'});

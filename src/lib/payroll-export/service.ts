@@ -6,7 +6,7 @@ import {assertManagementProof} from '../data/management-session';
 import {workspaceReadGuard} from '../data/workspaces';
 import {neonNotificationExecutor} from '../data/notification-transactions';
 import {readTimecards} from '../timecards/service';
-import {assertReviewedPaidProfile,canonicalPayrollExport,mappedPayrollCsv,neutralPaidProfile,neutralProfile,parseExportProfile,requiresPaidTimeReview,type ExportProfile,type CanonicalPayrollExport} from './model';
+import {assertReviewedPaidProfile,canonicalPayrollExport,mappedPayrollCsv,neutralPaidProfile,recordedHoursProfile,parseExportProfile,requiresPaidTimeReview,type ExportProfile,type CanonicalPayrollExport} from './model';
 import {projectPaidPayrollExport} from './paid-time';
 import {parseExportCommand,type ExportCommand} from './command';
 import {PayrollExportReviewError} from './errors';
@@ -87,7 +87,7 @@ export async function createPayrollExport(proof:SessionMutationProof,input:unkno
  }
  if(model.rows.some(r=>{const expected=command.cards.find(c=>c.employeeId===r.employeeId)!;return r.revision!==expected.revision||r.sourceHash!==expected.sourceHash||r.finalizationOperationId!==expected.finalizationOperationId;}))throw new Error('nevora_export_CONFLICT');
  if(command.paidTime)model=projectPaidPayrollExport(model,command.paidTime);
- let profile=command.paidTime?neutralPaidProfile():neutralProfile();if(command.profileId){const available=await readExportProfiles(proof,executor),selected=available.find(p=>p.id===command.profileId);if(!selected||selected.revision!==command.profileRevision)throw new Error('nevora_export_CONFLICT');profile=selected.profile;}
+ let profile=command.paidTime?neutralPaidProfile():recordedHoursProfile();if(command.profileId){const available=await readExportProfiles(proof,executor),selected=available.find(p=>p.id===command.profileId);if(!selected||selected.revision!==command.profileRevision)throw new Error('nevora_export_CONFLICT');profile=selected.profile;}
  const csv=mappedPayrollCsv(model,profile);generated={operationId:command.operationId,model,profile,profileId:command.profileId,profileRevision:command.profileRevision,csv,csvSha256:createHash('sha256').update(csv).digest('hex'),canonicalSha256:digest(model)};
  }catch(error){
   // An overlapping identical call can have committed since the initial lookup.

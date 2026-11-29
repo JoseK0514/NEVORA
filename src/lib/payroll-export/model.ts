@@ -96,6 +96,14 @@ export function mappedPayrollCsv(model:CanonicalPayrollExport,input:ExportProfil
 /** Daily paid/unpaid hours alongside exact durations. The default nine-decimal
  * REJECT_INEXACT policy never rounds; inexact values require a reviewed custom
  * profile with an explicit precision/rounding choice. */
+export function recordedHoursProfile():ExportProfile {
+ const original=neutralProfile();
+ const columns=original.columns.flatMap((column):ExportColumn[]=>column.source==='recordedNanoseconds'
+  ? [{header:'Recorded hours (includes breaks)',source:'recordedHours'},{header:'Break hours',source:'breakHours'},column]
+  : [column]);
+ return {...original,name:'NEVORA approved time',hourDecimals:6,precision:'HALF_UP',columns,
+  verifiedRequirements:'NEVORA recorded time CSV v2. Decimal hours are rounded half up to six places. Exact durations are included in nanoseconds.'};
+}
 export function neutralPaidProfile():ExportProfile{return {...neutralProfile(),name:'NEVORA daily paid time',verifiedRequirements:'NEVORA daily paid time CSV v1; explicit recorded-break treatments; exact nanoseconds and nine-decimal hours with no rounding; no provider compatibility claim.',columns:[{header:'Employee ID',source:'employeeId'},{header:'Employee',source:'employeeName'},{header:'Business date',source:'businessDate'},{header:'Paid hours',source:'paidHours'},{header:'Unpaid meal hours',source:'unpaidBreakHours'},{header:'Paid rest hours',source:'paidRestHours'},{header:'Recorded nanoseconds',source:'recordedNanoseconds'},{header:'Break nanoseconds',source:'breakNanoseconds'},{header:'Paid nanoseconds',source:'paidNanoseconds'},{header:'Unpaid meal nanoseconds',source:'unpaidBreakNanoseconds'},{header:'Paid rest nanoseconds',source:'paidRestNanoseconds'},{header:'Finalized revision',source:'revision'},{header:'Source fingerprint',source:'sourceHash'}]};}
 export function neutralProfile():ExportProfile{return {version:1,name:'NEVORA normalized time',product:'Provider neutral',format:'CUSTOM_CSV',dateFormat:'ISO',hourDecimals:9,precision:'REJECT_INEXACT',verifiedRequirements:'NEVORA canonical time CSV v1; no provider compatibility claim.',reviewedTimeBasis:true,employeeMappings:[],columns:[{header:'Employee ID',source:'employeeId'},{header:'Employee',source:'employeeName'},{header:'Period start',source:'periodStart'},{header:'Period end',source:'periodEnd'},{header:'Recorded nanoseconds',source:'recordedNanoseconds'},{header:'Break nanoseconds',source:'breakNanoseconds'},{header:'Finalized revision',source:'revision'},{header:'Source fingerprint',source:'sourceHash'}]};}
 export type ExportCard=TimecardItem;
