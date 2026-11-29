@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "date": "2026-11-29",
   "scope": "Development web source only. Module availability and hosted services require separate acceptance. Native and production deployment are separate.",
-  "sourceSha": "760e2de6b63f26bf87e94180d4e71a53d73de595",
-  "applicationHash": "e2b067e533709a9197266dd34eb47ba5f167478244fa6a993e7dead24e3963b0",
+  "sourceSha": "b034d976652131bee9bdcac084692b3eb410fb4b",
+  "applicationHash": "eea7b01e11677bb74d8e3a9d1c63b926a29f885b8a6c62912eaf7811da65cbdb",
   "sourceIndex": {
     "path": "docs/guides/web/sources.json",
     "sha256": "11e7e3865b4f123805c664967ef91d2e050caa3e85fe0fbfe6000a7842176b56"
@@ -27,7 +27,7 @@
         },
         {
           "path": "src/app/app/settings/page.tsx",
-          "sha256": "cd57c2ab17998b343f97133f0cb9e631050b7555d0b1c227667dfae4071910de"
+          "sha256": "83ec3b7c8e4007f59b2898ee98958da8d8791f91ef1568fa2a389870e0849760"
         },
         {
           "path": "src/app/app/employees/page.tsx",
@@ -264,7 +264,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/owner.pdf",
-        "sha256": "041f411797694dd38ae223020b2451dac23edc91d614cac8195bf13a87509255",
+        "sha256": "208e150866fdbe96bc6df53608a4aa9f5af3fad5db9bf5304f19d91ea27c5962",
         "pageCount": 10
       }
     },
@@ -318,7 +318,7 @@
         },
         {
           "path": "src/app/app/my-time/page.tsx",
-          "sha256": "ef2d009cd46d7a053866b3bbc01bfa8e1ff37517425f69d883028cfcecb6510f"
+          "sha256": "461a710fbeca3180a3553a33f415450381a7dd1443ef62448e48bde45752f531"
         },
         {
           "path": "src/app/app/ai-manager/page.tsx",
@@ -399,7 +399,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/manager-lead.pdf",
-        "sha256": "b032179e949bac2bcd11fcad62a87ed7b558cc0c8684e3e0cc9107dbd70891b8",
+        "sha256": "f5696bd304443185f123133f7744dd934ac91130b82d04db46fe179487c1ede9",
         "pageCount": 5
       }
     },
@@ -453,7 +453,7 @@
         },
         {
           "path": "src/app/app/my-time/page.tsx",
-          "sha256": "ef2d009cd46d7a053866b3bbc01bfa8e1ff37517425f69d883028cfcecb6510f"
+          "sha256": "461a710fbeca3180a3553a33f415450381a7dd1443ef62448e48bde45752f531"
         },
         {
           "path": "src/components/employee-time-panel.tsx",
@@ -518,7 +518,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/employee.pdf",
-        "sha256": "83220b636310d20a1a9ca3cd4a14017e90a2d9de875304baefd760f1a38be324",
+        "sha256": "3385caf48ecb30d981eb62d7168d78754ffc2416b09fcf7b29daf50efe357909",
         "pageCount": 4
       }
     },
@@ -693,7 +693,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/rondo.pdf",
-        "sha256": "a30e10673701afc98b8f9fddf23170f56fdcd0ad003899deda99cf56e3f2995e",
+        "sha256": "d801749ac2ff276a9240f280da83c66a3a809194f7f5fe25889c519ae81a4f2d",
         "pageCount": 5
       }
     },
@@ -956,7 +956,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/developer.pdf",
-        "sha256": "a05cc160d3778de3af79b2a973fb2b2190080d146228f47cc5740f880690c429",
+        "sha256": "8bb2dd08f639138dbc1fab631dd6db08c8c551e8bb8c6f6ef5fec77853b77099",
         "pageCount": 7
       }
     },
@@ -1159,7 +1159,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/operations.pdf",
-        "sha256": "8fb32e4f452604691d54159f136e1e75ace63e7aad7a834d50d8cd8ba25699ce",
+        "sha256": "aa12cfd0f33e38d90bf738d63e25825c8ab03cefd3bd554ce62bb5dd2c4db60e",
         "pageCount": 7
       }
     }
