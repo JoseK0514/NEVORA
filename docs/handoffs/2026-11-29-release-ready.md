@@ -86,6 +86,8 @@ The second hosted CI run passed release PostgreSQL, onboarding, all four Clocker
 
 A third full Rams review scored 91. Its device-alert heading finding was reproduced and fixed. The accessible region now has the same name as the heading employees see. Tests covered loading and ready states, and Chromium and WebKit verified the rendered region at 390 pixels. In the calendar inspection, a keyboard user reached the inline consequence review, cancelled back to the invoking control, or confirmed the change. The app submitted nothing until confirmation. Both engines also displayed the successful and failed clipboard outcomes.
 
+The correction queue told a manager to refresh after a failed read but gave them no control to do so. Its new **Try again** button recovered the same two pending corrections after a timeout, a 503 and a malformed response. Recovery submitted zero decisions. The browser also reproduced a Rams finding where focus fell to the page body when a decided row disappeared. After the fix, keyboard users reached the next pending correction or the last decision receipt. A user who moved to the Time link during a pending decision kept focus there. The full correction suite passed 296 checks in Chromium and WebKit. The navigation suite passed 246 checks across 14 browser and viewport combinations, including persisted Owner decisions, Employee readback and finding the calendar from More.
+
 ## Research used for decisions
 
 - Deputy leaves the manager responsible for affected scheduled shifts when deciding leave. This informed the visible coverage obligation. [Deputy leave decisions](https://help.deputy.com/hc/en-au/articles/4658269439247-Approve-and-decline-leave-requests)
