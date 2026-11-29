@@ -49,11 +49,11 @@ it("names the week, each location's state and shift count, and publishes every d
   expect(out).toContain("Your team is notified when you publish.");
   expect(out).toContain(">Publish Dorado<");
   expect(out).toContain('href="/app/schedule?week=2026-11-02"');
-  // Board O-BuildPublish: a sheet with Cancel; Start from holds building, copying last week and templates.
+  // Board O-BuildPublish: a sheet with Cancel. Schedule simplification (Nov 29, 2026): building, copying last week and
+  // saved weeks moved to Fill the week on the Schedule, so this sheet no longer starts the week.
   expect(out).toContain('class="c-shift__cancel" href="/app/schedule?week=2026-11-02">Cancel</a>');
-  expect(out).toMatch(/<summary[^>]*>.*Start from.*Availability/);
-  expect(out).toContain('data-kind="PREVIOUS_WEEK" data-week="2026-11-02">Copy last week</button>');
-  expect(out).toContain('href="/app/schedule/templates?week=2026-11-02"');
+  expect(out).not.toContain('Start from');
+  expect(out).not.toContain('data-kind="PREVIOUS_WEEK"');
   expect(out.match(/class="c-btn c-btn--full"/g)).toHaveLength(1);
 });
 

@@ -59,7 +59,10 @@ import { refusalLines } from "@/lib/shift-changes/eligibility-reasons";
 import { isManagerRole } from "@/lib/auth/permissions";
 import { listEmployees, listLocations } from "@/lib/data/employees";
 import { listScheduleStatuses, listWeekShifts } from "@/lib/data/schedules";
-import { listEmployeeHourTargets } from "@/lib/data/schedule-health";
+import { listCoverageWindows, listEmployeeHourTargets, listLocationStaffingSettings } from "@/lib/data/schedule-health";
+import { buildShiftBoard } from "./shift-board-model";
+import { FillWeekSheet } from "@/components/fill-week-sheet";
+import { listScheduleTemplates } from "@/lib/data/schedule-templates";
 import { listEmployeeExchangeActivity, listOpenCoverage, type ExchangeRecord } from "@/lib/data/exchanges";
 import { PrintScheduleButton } from "@/components/print-schedule-button";
 import { Celebration } from "@/components/celebration";
@@ -88,6 +91,7 @@ export default async function SchedulePage({
 }: {
   searchParams: Promise<{
     week?: string;
+    by?: string;
     planningDate?: string;
     location?: string;
     error?: string;
@@ -342,7 +346,7 @@ export default async function SchedulePage({
   // Status chips and hour targets are optional context: a failed read hides them, never shows zero.
   // Planning requires the generation snapshot only when the planning controls are open.
   const planningOpen = params.plan === "1" || !!params.publishCheck;
-  const [positions, capturedPositions, generationReview, scheduleStatuses, hourTargets, weekRead, absences, pendingRead, planningRead] = await Promise.all([
+  const [positions, capturedPositions, generationReview, scheduleStatuses, hourTargets, weekRead, absences, pendingRead, planningRead, coverageWindows, staffingSettings, weekTemplates] = await Promise.all([
     listPositions({ includeInactive: true }),
     listCapturedShiftPositions({
       weekStart,
@@ -359,6 +363,10 @@ export default async function SchedulePage({
     // Publish changes: edits to a published week wait for the Owner; a failed read hides the count, never shows zero.
     requireSessionMutationProof().then(proof => readSchedulePendingChanges(proof, { weekStart })).catch(() => null),
     reviewDay ? null : requireSessionMutationProof().then(proof => readOperationalPlanningWeek(proof, planningDate)).catch(() => null),
+    // Week by shift (Nov 29, 2026): a failed read keeps the people grid.
+    Promise.resolve().then(() => listCoverageWindows()).catch(() => null),
+    Promise.resolve().then(() => listLocationStaffingSettings()).catch(() => null),
+    requireSessionMutationProof().then(proof => listScheduleTemplates(proof)).catch(() => []),
   ]);
   const pending = pendingRead?.state === "ready" && pendingRead.data.hasPendingChanges ? pendingRead.data : null;
   // Every held shift (no list cap), so each edited row says Changed however many there are.
@@ -415,6 +423,25 @@ export default async function SchedulePage({
   // the week's state; the chosen day as a card. The "…" menu keeps the week, Templates, Copy, Scheduling rules, Print and
   // the availability deadline one tap away. Desktop keeps the people × days grid.
   const inView = selectedLocation === "all" ? locations : locations.filter(location => location.id === selectedLocation);
+  // Week by shift (Jose, Nov 29, 2026): once the locations in view have shift times, the week shows them as rows with
+  // their people and open seats; "By person" keeps the people grid one tap away.
+  const byPerson = params.by === "person";
+  const windowsInView = (coverageWindows ?? []).filter(window => inView.some(location => location.id === window.locationId));
+  const rosterReturn = rosterHref(weekStart, selectedLocation === "all" ? undefined : selectedLocation, reviewDay);
+  const viewHref = (by?: string) => `/app/schedule?week=${weekStart}${locationQuery}${by ? `&by=${by}` : ""}`;
+  const shiftBoard = !byPerson && windowsInView.length ? {
+    board: buildShiftBoard({
+      dates, locations: inView.map(location => ({ id: location.id, name: location.shortName })), windows: windowsInView,
+      defaults: new Map((staffingSettings ?? []).flatMap(setting => setting.minimumStaffPerShift ? [[setting.locationId, setting.minimumStaffPerShift] as const] : [])),
+      shifts: visibleShifts.filter(shift => !shift.isCalloutApproved).map(shift => ({ id: shift.id, date: shift.date, locationId: shift.locationId,
+        startTime: shift.startTime, endTime: shift.endTime, employeeId: shift.employeeId, draft: shift.scheduleStatus === "DRAFT" })),
+      names: new Map(employees.map(employee => [employee.id, `${employee.firstName} ${employee.lastName}`])),
+    }),
+    byPersonHref: viewHref("person"), returnTo: rosterReturn,
+  } : undefined;
+  const fillWeek = (triggerClassName: string, iconOnly = false) => <FillWeekSheet iconOnly={iconOnly} weekStart={weekStart} weekLabel={compactWeekRange(weekStart)} previousWeekLabel={compactWeekRange(previousWeek)}
+    selectedLocation={selectedLocation} actorId={session.id} hasShiftTimes={windowsInView.length > 0}
+    templates={weekTemplates.map(template => ({ id: template.id, name: template.name }))} triggerClassName={triggerClassName} />;
   const counts = scheduleStatuses ? { published: inView.filter(l => statusFor(l.id) === "PUBLISHED").length, drafts: inView.filter(l => statusFor(l.id) === "DRAFT").length } : null;
   // All locations: each held change once (a shift moved between locations is one change, not one per location).
   const changes = !pending ? 0 : selectedLocation === "all" ? pending.pendingCount : pending.locations.find(row => row.locationId === selectedLocation)?.pendingCount ?? 0;
@@ -511,6 +538,7 @@ export default async function SchedulePage({
               <div className="c-menu-group" role="group" aria-labelledby="schedule-options-settings">
                 <p className="c-menu-label" id="schedule-options-settings">{t.settings}</p>
                 <div className="c-menu-card">
+                <Link className="nevora-action-menu-item" href="/app/schedule/shift-times"><strong>{t.shiftTimes}</strong></Link>
                 <Link className="nevora-action-menu-item" href={`/app/schedule/settings?week=${weekStart}`}><strong>{t.schedulingRules}</strong></Link>
                 <Link className="nevora-action-menu-item manager-issue-target" id="schedule-deadline" href={`/app/schedule/settings?week=${weekStart}&open=deadline#rules-deadline`} ><strong>{t.availabilityDeadline}</strong><span className="b-sr">, </span><span className="c-menu-value">{deadlineText}</span></Link>
                 <Link className="nevora-action-menu-item" href={withRosterReturn(`/app?week=${encodeURIComponent(weekStart)}&view=activity`, returnToRoster)}><strong>{t.activity}</strong></Link>
@@ -536,6 +564,7 @@ export default async function SchedulePage({
     // Nov 9, 2026: the week's coverage from canonical schedule health, for the chosen location (or all of them).
     coverage: reviewDay ? undefined : weekRead?.coverageMinutes ? (selectedLocation === "all" ? weekRead.coverageMinutes.all : weekRead.coverageMinutes.byLocation[selectedLocation] ?? null) : null,
     actions: <>
+      {fillWeek("b-ib b-glass fw-open fw-open--icon", true)}
       <ActionMenu id="b-schedule-more-actions" label={t.more} title={t.options} ariaLabel={t.moreAria} triggerClassName="b-ib b-glass" triggerContent={<DotsThreeIcon size={20} weight="bold" aria-hidden="true" />}>
         {moreItems}
       </ActionMenu>
@@ -571,6 +600,7 @@ export default async function SchedulePage({
             subtitle's line (phones, by CSS); the subtitle no longer repeats how many locations there are. */}
           {locationMenu(false)}
           <span className="c-sched-actions">
+            {fillWeek("c-btn c-btn--secondary c-btn--sm fw-open")}
             {/* Nov 1 upscale: "Schedule options" is two grouped lists, This week and Settings, one line per row. The week's
               "Today" link (on the week card, only when you're off this week) replaces Go to this week. The availability
               deadline is a row that opens its form in Scheduling rules (no inline date box or browser button). */}
@@ -595,7 +625,9 @@ export default async function SchedulePage({
         corp={{ weekLabel: compactWeekRange(weekStart), previousHref: `/app/schedule?week=${previousWeek}${locationQuery}`, nextHref: `/app/schedule?week=${nextWeek}${locationQuery}`, status: weekState, addShiftHref, changedShiftIds,
           todayHref: weekStart === currentWeek ? undefined : `/app/schedule?week=${currentWeek}${locationQuery}`, observedAt: observedAt.toISOString() }}
         b={bSchedule}
+        shiftBoard={shiftBoard}
         notices={<>
+          {byPerson && windowsInView.length ? <Link className="swb__switch swb__switch--notice" href={viewHref()}>{lang === "es" ? "Por turno" : "By shift"}</Link> : null}
           {/* Review F3 (NV-090): route errors and warnings sit under the band, above the grid, not inside the band. */}
           <ScheduleRouteFeedback lang={lang} error={params.error} warning={params.warning} scoped={!confirmedResult} reviewChange={hasResultHint && !confirmedResult} dismissHref={dismissHref}/>
           {/* Phase 7 (moments): the published result is the first card under the band, so the band keeps its week stepper and

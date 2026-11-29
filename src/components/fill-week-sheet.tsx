@@ -1,0 +1,97 @@
+"use client";
+
+import Link from "next/link";
+import { useActionState, useRef, useState } from "react";
+import { BookmarkSimpleIcon } from "@phosphor-icons/react/dist/ssr/BookmarkSimple";
+import { CopyIcon } from "@phosphor-icons/react/dist/ssr/Copy";
+import { MagicWandIcon } from "@phosphor-icons/react/dist/ssr/MagicWand";
+import { XIcon } from "@phosphor-icons/react/dist/ssr/X";
+import { usePortalLang } from "@/lib/i18n/portal-lang";
+import { QuietSheet } from "./quiet/quiet-sheet";
+import { ScheduleCopyForm } from "./schedule-copy-form";
+import { GenerationFeedback } from "./schedule-generation-controls";
+import { generateWeekAction } from "@/app/app/schedule/generation-actions";
+import { applyTemplateAction } from "@/app/app/schedule/templates/actions";
+import type { GenerationActionState } from "@/app/app/schedule/generation-actions";
+import "./fill-week-sheet.css";
+
+const words = {
+  en: {
+    open: "Fill the week", title: (week: string) => `Fill ${week}`, close: "Close", fill: "Fill the week", filling: "Filling…", done: "Done",
+    times: "Use shift times", timesLine: "NEVORA picks people who are available for each shift time.", timesUnset: "Set your shift times first.", setTimes: "Set shift times",
+    copy: "Copy last week", copyLine: (week: string) => `Copies ${week}.`,
+    saved: "Use a saved week", savedLine: "Choose a saved week.", which: "Saved week",
+    after: "Your team sees it after you publish.",
+  },
+  es: {
+    open: "Llenar la semana", title: (week: string) => `Llenar ${week}`, close: "Cerrar", fill: "Llenar la semana", filling: "Llenando…", done: "Listo",
+    times: "Usar horarios de turno", timesLine: "NEVORA elige personas disponibles para cada horario de turno.", timesUnset: "Primero fija tus horarios de turno.", setTimes: "Fijar horarios de turno",
+    copy: "Copiar la semana pasada", copyLine: (week: string) => `Copia ${week}.`,
+    saved: "Usar una semana guardada", savedLine: "Elige una semana guardada.", which: "Semana guardada",
+    after: "Tu equipo la ve cuando publiques.",
+  },
+} as const;
+
+type Choice = "times" | "copy" | "saved";
+const idle: GenerationActionState = { status: "idle", message: "" };
+
+/** Fill the week (Jose, Nov 29, 2026): one sheet with the three ways to fill a week, each through its existing action:
+ * Build draft from shift times, Copy previous week, or a saved week. Nothing reaches the team until Publish. */
+export function FillWeekSheet({ weekStart, weekLabel, previousWeekLabel, selectedLocation, actorId, hasShiftTimes, templates, triggerClassName, iconOnly }: {
+  weekStart: string; weekLabel: string; previousWeekLabel: string; selectedLocation: string; actorId: string;
+  hasShiftTimes: boolean; templates: { id: string; name: string }[]; triggerClassName: string;
+  /** The phone band's round button: the icon, with the name for screen readers. */ iconOnly?: boolean;
+}) {
+  const t = words[usePortalLang() === "es" ? "es" : "en"];
+  const [open, setOpen] = useState(false);
+  const [choice, setChoice] = useState<Choice>(hasShiftTimes ? "times" : "copy");
+  const [state, generate, generating] = useActionState(generateWeekAction, idle);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [operationId] = useState(() => crypto.randomUUID());
+  const headingId = `fill-week-${weekStart}`;
+  const close = () => { setOpen(false); trigger.current?.focus(); };
+  const option = (value: Choice, Icon: typeof CopyIcon, title: string, line: string, disabled = false) =>
+    <label className="fw-choice" data-disabled={disabled || undefined}>
+      <input type="radio" name="fill-choice" value={value} checked={choice === value} disabled={disabled} onChange={() => setChoice(value)} />
+      <span className="fw-choice__ic" aria-hidden="true"><Icon weight="bold" /></span>
+      <span className="fw-choice__tx"><b>{title}</b><span>{line}</span></span>
+    </label>;
+  return <>
+    <button ref={trigger} type="button" className={triggerClassName} onClick={() => setOpen(true)} aria-haspopup="dialog">
+      <MagicWandIcon size={iconOnly ? 20 : 18} weight="bold" aria-hidden="true" />{iconOnly ? <span className="sr-only">{t.open}</span> : t.open}</button>
+    {open ? <QuietSheet open onClose={close} labelledBy={headingId}>
+      <div className="fw">
+        <header className="fw__head"><h2 id={headingId}>{t.title(weekLabel)}</h2>
+          <button type="button" className="fw__x" onClick={close} aria-label={t.close}><XIcon weight="bold" aria-hidden="true" /></button></header>
+        {state.status === "success" ? <>
+          <GenerationFeedback state={state} />
+          <button type="button" className="b-btn b-btn--teal b-btn--full" onClick={close}>{t.done}</button>
+        </> : <>
+          <fieldset className="fw__choices"><legend className="sr-only">{t.title(weekLabel)}</legend>
+            {option("times", MagicWandIcon, t.times, hasShiftTimes ? t.timesLine : t.timesUnset, !hasShiftTimes)}
+            {!hasShiftTimes ? <Link className="fw__set" href="/app/schedule/shift-times">{t.setTimes}</Link> : null}
+            {option("copy", CopyIcon, t.copy, t.copyLine(previousWeekLabel))}
+            {templates.length ? option("saved", BookmarkSimpleIcon, t.saved, t.savedLine) : null}
+          </fieldset>
+          {state.status === "error" ? <GenerationFeedback state={state} /> : null}
+          <p className="fw__after">{t.after}</p>
+          {choice === "times" ? <form action={generate}>
+            <input type="hidden" name="weekStart" value={weekStart} />
+            <input type="hidden" name="mode" value="BUILD_WEEK" />
+            <input type="hidden" name="scope" value={selectedLocation === "all" ? "ALL" : "SELECTED"} />
+            {selectedLocation === "all" ? null : <input type="hidden" name="locationId" value={selectedLocation} />}
+            <button type="submit" className="b-btn b-btn--teal b-btn--full" disabled={generating} aria-busy={generating || undefined}>{generating ? t.filling : t.fill}</button>
+          </form> : choice === "copy" ? <ScheduleCopyForm actorId={actorId} className="b-btn b-btn--teal b-btn--full" label={t.fill}
+            command={{ operationId, kind: "PREVIOUS_WEEK", weekStart }} />
+          : <form action={applyTemplateAction} className="fw__saved">
+            <input type="hidden" name="operationId" value={operationId} />
+            <input type="hidden" name="weekStart" value={weekStart} />
+            <label className="c-field"><span className="c-field__label">{t.which}</span>
+              <select className="c-in" name="templateId" defaultValue={templates[0]?.id}>{templates.map(template => <option key={template.id} value={template.id}>{template.name}</option>)}</select></label>
+            <button type="submit" className="b-btn b-btn--teal b-btn--full">{t.fill}</button>
+          </form>}
+        </>}
+      </div>
+    </QuietSheet> : null}
+  </>;
+}

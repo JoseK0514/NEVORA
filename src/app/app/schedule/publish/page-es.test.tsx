@@ -37,9 +37,11 @@ it("draws Build and publish in Puerto Rico Spanish, with the language set on the
   expect(html).toContain('lang="es"');
   expect(html).toContain('aria-label="Localidades esta semana"');
   const out = text(html);
-  for (const words of ["Crear y publicar", "Esta semana", "7–13 dic", "2 borradores", "Empezar desde", "Copiar la semana pasada", "Usar una plantilla",
+  for (const words of ["Crear y publicar", "Esta semana", "7–13 dic", "2 borradores",
     "2 turnos", "1 turno", "Nada programado", "Publicado", "Borrador", "Tu equipo recibe un aviso cuando publicas.", "Publicar 2 borradores", "Cancelar"])
     expect(out).toContain(words);
+  // Schedule simplification (Nov 29, 2026): Fill the week builds, copies and uses saved weeks; Publish only publishes.
+  for (const gone of ["Empezar desde", "Copiar la semana pasada", "Usar una plantilla"]) expect(out).not.toContain(gone);
   for (const english of ["Build and publish", "This week", "Start from", "Copy last week", "Nothing scheduled", "Published", "Draft", "Publish 2 drafts", "notified"])
     expect(out).not.toContain(english);
 });
@@ -47,9 +49,9 @@ it("draws Build and publish in Puerto Rico Spanish, with the language set on the
 it("says the review, the held changes and their times in Spanish", async () => {
   f.warnings = true; f.pending = true;
   const out = text(await render({ review: "1" }));
-  for (const words of ["Revisar antes de publicar", "1 bloque de cobertura sin cubrir", "2 empleados por debajo de su meta de horas semanales",
+  for (const words of ["Revisar antes de publicar", "1 bloque de cobertura sin cubrir",
     "Cambios sin publicar", "mar, 8 dic · Cambió la hora · 12:00 p. m. – 8:00 p. m. → 2:00 p. m. – 8:00 p. m.", "Cambiado",
-    "Las horas cubren la semana laboral en todas las localidades.", "Publicar 2 borradores y cambios de todos modos", "Volver al horario"])
+    "Publicar 2 borradores y cambios de todos modos", "Volver al horario"])
     expect(out).toContain(words);
   for (const english of ["Review before publishing", "uncovered", "Time changed", "PM", "anyway", "Back to schedule"]) expect(out).not.toContain(english);
 });

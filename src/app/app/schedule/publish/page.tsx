@@ -1,20 +1,16 @@
 import { rosterHref, rosterReturnHref, withRosterReturn } from "@/lib/scheduling/roster-return";
 import { routeTitle } from "@/app/app/route-titles";
 import Link from "next/link";
-import { randomUUID } from "node:crypto";
 import { BellIcon } from "@phosphor-icons/react/dist/ssr/Bell";
-import { CaretRightIcon } from "@phosphor-icons/react/dist/ssr/CaretRight";
 import { CheckCircleIcon } from "@phosphor-icons/react/dist/ssr/CheckCircle";
 import { WarningIcon } from "@phosphor-icons/react/dist/ssr/Warning";
 import type { ReactNode } from "react";
 import { BSegs, BWhen } from "@/components/owner-b/b-kit";
-import { CorpBody, CorpButtonLink, CorpCard, CorpNote, CorpPage, CorpPill, CorpRow, CorpRows } from "@/components/corp/corp";
-import { ScheduleCopyForm } from "@/components/schedule-copy-form";
+import { CorpBody, CorpCard, CorpNote, CorpPage, CorpPill, CorpRow, CorpRows } from "@/components/corp/corp";
 import { OperationalUnavailable } from "@/components/company-access/operational-unavailable";
 import { ScopedReadFrame } from "@/components/company-access/scoped-read-frame";
 import { CompactActionLabel } from "@/components/compact-action-label";
 import { EmployeeSubmitButton } from "@/components/employee-submit-button";
-import { ScheduleGenerationControls } from "@/components/schedule-generation-controls";
 import { requireSessionMutationProof } from "@/lib/auth/session";
 import { MANAGER_ROLES, requireRoles } from "@/lib/auth/permissions";
 import { withOperationalCompany } from "@/lib/company-access/operational-scope.server";
@@ -23,7 +19,6 @@ import { addDays, isValidWeekStart, weekStartFor } from "@/lib/date-utils";
 import { readPortalLanguage } from "@/lib/activation/language.server";
 import { scheduleWords, shortDay, times, weekRange, type ScheduleLang, type ScheduleWords } from "../schedule-copy";
 import { listLocations } from "@/lib/data/employees";
-import { getScheduleGenerationReview, type ScheduleGenerationReview } from "@/lib/data/schedule-generation-review";
 import { getSchedulePublishReadiness } from "@/lib/data/schedule-publication-review";
 import { listScheduleStatuses, listWeekShifts } from "@/lib/data/schedules";
 import { getWorkspace } from "@/lib/data/workspaces";
@@ -76,10 +71,8 @@ export default async function BuildAndPublishPage({ searchParams }: { searchPara
   // Publish changes (Jose, Oct 29): edits to a published week wait here until the Owner publishes them once.
   const owner = session.role === "OWNER";
   const source = owner ? await withOperationalCompany(proof, async () => {
-    const [locations, statuses, shifts, generation, pendingRead] = await Promise.all([
+    const [locations, statuses, shifts, pendingRead] = await Promise.all([
       listLocations(), listScheduleStatuses(weekStart).catch(() => null), listWeekShifts({ weekStart }),
-      getScheduleGenerationReview({ workspaceId: workspace.id, actorEmployeeId: session.id, weekStart, locationScope: { kind: "ALL" } })
-        .catch((): ScheduleGenerationReview => ({ editable: false, unavailable: true, attempted: 0, needsSetup: 0, coverage: null, exclusions: [] })),
       readSchedulePendingChanges(proof, { weekStart }).catch(() => null),
     ]);
     const pending = pendingRead?.state === "ready" ? pendingRead.data : null;
@@ -95,7 +88,7 @@ export default async function BuildAndPublishPage({ searchParams }: { searchPara
         shiftCount: shifts.filter(shift => shift.locationId === location.id && !shift.isCalloutApproved).length,
       })),
       incomplete: !statuses || !pending,
-      generation, hasShifts: shifts.length > 0, pending, review: review.filter(item => item.readiness.hasWarnings),
+      hasShifts: shifts.length > 0, pending, review: review.filter(item => item.readiness.hasWarnings),
     };
   }) : await readManagerSchedulePublish(proof, {
     weekStart,
@@ -107,7 +100,6 @@ export default async function BuildAndPublishPage({ searchParams }: { searchPara
     closed={!owner && source.reason === "access_denied" ? { title: t.permissionTitle, line: t.permissionLine, ...(lang === "es" ? { lang } : {}) } : undefined} />;
   if ("incomplete" in source.data && source.data.incomplete) return <OperationalUnavailable lang={lang} title={t.unavailable} reason="read_failed" />;
   const { locations, review } = source.data;
-  const generation = "generation" in source.data ? source.data.generation : null;
   const pending = "pending" in source.data ? source.data.pending : null;
   const drafts = locations.filter(location => location.status === "DRAFT");
   // QA A3-05: a Manager's read lists only the locations they may publish, so a ready read means they can publish them.
@@ -144,22 +136,8 @@ export default async function BuildAndPublishPage({ searchParams }: { searchPara
             <span><small>{when}</small><b>{range(weekStart)}</b></span>
             {pill}
           </div>
-          {generation ? <details className="c-card c-pub__start" open={!("hasShifts" in source.data && source.data.hasShifts) || undefined}>
-            <summary className="c-row c-row--one">
-              <span className="c-row__main"><span className="c-row__title">{t.startFrom}</span></span>
-              <span className="c-row__value">{t.availability}</span>
-              <CaretRightIcon className="c-chev c-pub__caret" weight="bold" aria-hidden="true" />
-            </summary>
-            <div className="c-pub__how">
-              <p className="c-pub__lead">{t.fillLead}</p>
-              <ScheduleGenerationControls key={weekStart} weekStart={weekStart} selectedLocation="all" review={generation} />
-            </div>
-            <div className="c-pub__how c-pub__other">
-              <p className="c-pub__lead">{t.otherLead}</p>
-              <ScheduleCopyForm actorId={session.id} label={t.copyLastWeek} className="c-btn c-btn--secondary c-btn--full" command={{ operationId: randomUUID(), kind: "PREVIOUS_WEEK", weekStart }} />
-              <CorpButtonLink href={`/app/schedule/templates?week=${encodeURIComponent(weekStart)}`} kind="secondary" full>{t.useTemplate}</CorpButtonLink>
-            </div>
-          </details> : null}
+          {/* Schedule simplification (Jose, Nov 29, 2026): building, copying and saved weeks live in Fill the week on the
+            Schedule, so this sheet is only what will be published, what still needs people, and Publish. */}
           <CorpCard as="div" id="publish-locations" ariaLabel={t.locationsThisWeek}>
             <CorpRows label={t.locationsThisWeek}>{locations.map(location => {
               const count = location.shiftCount;
@@ -183,12 +161,8 @@ export default async function BuildAndPublishPage({ searchParams }: { searchPara
                   {readiness.positionNeedsSetup ? <Warn text={t.positionSetup} /> : null}
                   {readiness.staffingNeedsSetup ? <Warn text={t.staffingSetup} /> : null}
                   {readiness.coverageNeedsSetup ? <Warn text={t.coverageSetup} /> : null}
-                  {readiness.underTargetCount > 0 ? <Warn count={readiness.underTargetCount} text={t.underTarget(readiness.underTargetCount)} /> : null}
-                  {readiness.overTargetCount > 0 ? <Warn count={readiness.overTargetCount} text={t.overTarget(readiness.overTargetCount)} /> : null}
-                  {readiness.unconfiguredTargetCount > 0 ? <Warn count={readiness.unconfiguredTargetCount} text={t.noTarget(readiness.unconfiguredTargetCount)} /> : null}
                 </ul>
               </div>)}
-              <p className="c-publish__lead">{t.hourCounts(owner)}</p>
             </CorpBody>
           </CorpCard> : null}
           {(owner || managerCanPublish) && (!drafts.length && pending?.hasPendingChanges ? pending.canPublish ? <UnconfirmedActionForm action={publishScheduleChangesAction} className="c-publish__go" unconfirmed={{ title: t.changesUnconfirmed, check: { label: t.checkSchedule, href: scheduleHref } }}>

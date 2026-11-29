@@ -35,6 +35,8 @@ import { keepWhole } from "../lib/keep-whole";
 import { WarningIcon } from "@phosphor-icons/react/dist/ssr/Warning";
 import { EyeSlashIcon } from "@phosphor-icons/react/dist/ssr/EyeSlash";
 import { faceTint } from "@/lib/face-tint";
+import { ShiftDayBoard, ShiftWeekGrid } from "./shift-week-board";
+import type { ShiftBoard } from "@/app/app/schedule/shift-board-model";
 import { compactRange, BAvatar, BButtonLink, BCard, BChip, BHero, BIcon, BList, BRow, BScreen, BSegs, BStack, BStatusText } from "./owner-b/b-kit";
 import { axisPlace, dayAxis, type AxisPlace } from "../lib/scheduling/day-axis";
 import { absencesOn, fullDayAbsence, type WeeklyApprovedAbsences, assignedMinutes, type RosterEmployee, type RosterShift } from "../lib/scheduling/manager-roster-presentation";
@@ -156,7 +158,9 @@ export type RosterB = {
   coverage?: CoverageMinutes | null;
 };
 
-export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today, reviewDay, timeZone, locationId, openShifts = [], absences = { state: "unavailable", reason: "read_failed" }, controls, notices, corp, b }: {
+export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today, reviewDay, timeZone, locationId, openShifts = [], absences = { state: "unavailable", reason: "read_failed" }, controls, notices, corp, b, shiftBoard }: {
+  /** Week by shift (Jose, Nov 29, 2026): with shift times set, the grid and the phone's day show shift times and open seats. */
+  shiftBoard?: { board: ShiftBoard; byPersonHref: string; returnTo: string };
   /** Opened from a staffing repair (Nov 9, 2026): this person's shifts are marked; the page's note says why. */
   repairEmployeeId?: string;
   employees: RosterEmployee[];
@@ -426,17 +430,17 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
     {/* Phase 3 (OW-006, TB-018): the bar is one line: the week's coverage (schedule health's required minutes) at the
       left, the legend at the right. The week's state sits inside the stepper, on the band. */}
     {corp ? <div className="c-sched-gridbar">{weekNav(<>{corp.status ?? null}</>)}
-      {b?.coverage ? <ScheduleCoverageLine coverage={b.coverage} label={t.coveredThisWeek} /> : null}
+      {b?.coverage && !shiftBoard ? <ScheduleCoverageLine coverage={b.coverage} label={t.coveredThisWeek} /> : null}
       {/* Recheck (Nov 23, 2026): the key shows only when the week mixes published and draft blocks; otherwise the week's
         state beside the stepper already says it ("Published" twice). Gaps G35 (Nov 23, 2026): with no key there is no key
         element, so the bar keeps no empty strip (owner-b-schedule.css). */}
-      {mixedWeek ? <span className="cm-legend" aria-hidden="true"><span data-k="published">{t.published}</span><span data-k="draft">{t.draft}</span><span data-k="open">{t.open}</span></span> : null}</div> : null}
+      {mixedWeek && !shiftBoard ? <span className="cm-legend" aria-hidden="true"><span data-k="published">{t.published}</span><span data-k="draft">{t.draft}</span><span data-k="open">{t.open}</span></span> : null}</div> : null}
     {focus !== "all" ? <div className="cm-grid__focus">
       <span>{`${t.longWeekday(focus)}, ${t.dayLabel(focus).day}`}</span>
       {reviewDay ? <NavigationLink className="cm-kbtn" scroll={false} intent="full" href={weekView} onNavigate={() => setFocus("all")}>{t.fullWeek}</NavigationLink>
         : <button type="button" className="cm-kbtn" onClick={() => setFocus("all")}>{t.fullWeek}</button>}
     </div> : null}
-    <div className="cm-grid__scroll">
+    {shiftBoard ? <ShiftWeekGrid board={shiftBoard.board} dates={visibleDates} today={today} returnTo={shiftBoard.returnTo} byPersonHref={shiftBoard.byPersonHref} /> : <div className="cm-grid__scroll">
       <table className="cm-grid" data-days={visibleDates.length}>
         <caption className="sr-only">{t.caption(timeZone.split("/").at(-1)?.replaceAll("_", " ") ?? timeZone)}</caption>
         <thead><tr>
@@ -501,7 +505,7 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
       </table>
       {/* Narrow desktop: marks the scrolling grid so its edges fade (every engine). */}
       <KeepSelectedVisible />
-    </div>
+    </div>}
   </div>;
 
   // ---------- Direction B phone (mock "Owner · Schedule"): the hero with the week on glass, then the day as a card ----------
@@ -583,7 +587,7 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
         {openShifts.some(row => !ended(row)) ? <p className="b-week__legend"><i aria-hidden="true" />{t.openShifts}</p> : null}
         {/* Nov 9, 2026: required minutes covered this week (staffing, positions and lead apart), replacing the day bar that
           divided assigned rows by assigned-plus-open rows. Open shifts keep their own count on each day. */}
-        {b.coverage !== undefined ? b.coverage ? <CoverageFigures coverage={b.coverage} variant="glass" label={t.coveredThisWeek} />
+        {b.coverage !== undefined && !shiftBoard ? b.coverage ? <CoverageFigures coverage={b.coverage} variant="glass" label={t.coveredThisWeek} />
           : <div className="cov cov--glass"><span className="cov__k">{t.coveredThisWeek}</span><span className="cov__none">—</span></div> : null}
       </div>
     </BHero>
@@ -596,8 +600,9 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
       {/* Premium pass FA (final verification A #10, B #8): "Today" and the date wrap whole, never "Today ·" over the date. */}
       {employees.length ? focus === "all" ? weekAgenda : <BCard id="b-schedule-day" title={<BSegs parts={[phoneDay === today ? t.today : null, t.cardDay(phoneDay)]} />} meta={<span className="c-num">{`${t.shifts(bRows.length)}${corpHours ? ` · ${corpHours}` : ""}`}</span>}>
         {fullWeekControl}
+        {shiftBoard ? <ShiftDayBoard board={shiftBoard.board} date={phoneDay} returnTo={shiftBoard.returnTo} /> : <>
         {bRows.length ? <BList label={t.shiftsOn(t.longWeekday(phoneDay))}>{(showAll ? bRows : bRows.slice(0, SHOWN_B)).map(row => row.node)}</BList> : <p className="b-state">{t.nothingScheduled}</p>}
-        {!showAll && bRows.length > SHOWN_B ? <button type="button" className="b-add" onClick={() => setMoreDay(phoneDay)}>{t.showMore(bRows.length - SHOWN_B)}</button> : null}
+        {!showAll && bRows.length > SHOWN_B ? <button type="button" className="b-add" onClick={() => setMoreDay(phoneDay)}>{t.showMore(bRows.length - SHOWN_B)}</button> : null}</>}
         {absences.state === "unavailable" || employees.some(employee => !absenceKnown(employee.id)) ? <p className="b-state" role="status">{t.timeOffUnavailableReload}</p> : null}
         {dayAbsences.length ? <BList label={t.approvedTimeOffOn(t.longWeekday(phoneDay))}>{dayAbsences.map(({ employee, rows }) =>
           <BRow key={employee.id} lead={<BAvatar name={employee.name} />} title={employee.name} sub={absenceText(rows, t)} />)}</BList> : null}
