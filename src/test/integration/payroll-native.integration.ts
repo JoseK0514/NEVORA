@@ -1,4 +1,4 @@
-import { newRun, command, settings, saveSettings, readPayrollCapabilities } from "../../lib/payroll/service";
+import { newRun, command, settings, readPayrollCapabilities } from "../../lib/payroll/service";
 import type { SqlExecutor } from "../../lib/notifications/types";
 import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
