@@ -75,6 +75,7 @@ export function BusinessPage({ timeZone, view, importsEnabled, retrievalEnabled,
   const [pending, setPending] = useState<BusinessPending | null>(initialPending);
   const [issue, setIssue] = useState<BusinessIssue | null>(initialIssue);
   const [now, setNow] = useState(() => Date.now());
+  const [readingFile, setReadingFile] = useState(false);
   const viewKey = viewHref(view);
   const shownView = useRef(viewKey);
   const authority = load.state === "ready" ? load.authority : null;
@@ -198,7 +199,7 @@ export function BusinessPage({ timeZone, view, importsEnabled, retrievalEnabled,
   const resend = useCallback(async () => { if (pending?.payload && pending.status !== "sending") await deliver(pending.payload, pending.meta); }, [deliver, pending]);
   const stop = useCallback(async () => { clearPending(sessionStore()); setPending(null); await reload(); }, [reload]);
 
-  const head = heading(view, load.state === "ready" ? load.catalog : null, t);
+  const head = heading(view, load.state === "ready" ? load.catalog : null, t, readingFile || !!pending, pending?.status === "sending");
   const pendingCard = pending && pending.status !== "sending" ? <PendingCard t={t} pending={pending} onCheck={() => void check()} onResend={() => void resend()} onStop={() => void stop()} /> : null;
   const frame = `be ${head.sheet ? "c-sheetpage" : "c-page--narrow"}`;
 
@@ -230,7 +231,7 @@ export function BusinessPage({ timeZone, view, importsEnabled, retrievalEnabled,
   return <CorpPage key={load.authority} className={frame} labelledBy="be-title">
     {head.node}
     {view.name === "library" ? <Library ctx={ctx} problem={problem} />
-      : view.name === "new" ? (view.sourceId && !source ? <Gone t={t} /> : <RecordForm key={view.sourceId ?? "new"} ctx={ctx} source={source} problem={problem} />)
+      : view.name === "new" ? (view.sourceId && !source ? <Gone t={t} /> : <RecordForm key={view.sourceId ?? "new"} ctx={ctx} source={source} problem={problem} onReadingFile={setReadingFile} />)
       : view.name === "map" ? <MapView key={`map:${catalog.revision}:${catalog.mapRevision ?? 0}`} ctx={ctx} problem={problem} />
       : view.name === "mapreview" ? <MapReview key={view.mapVersionId} ctx={ctx} mapVersionId={view.mapVersionId} problem={problem} />
       : view.name === "figures" ? <FiguresPanel ctx={ctx} problem={problem} />
@@ -241,7 +242,7 @@ export function BusinessPage({ timeZone, view, importsEnabled, retrievalEnabled,
 }
 
 /* ---------- Page heads ---------- */
-function heading(view: BusinessView, catalog: BusinessCatalog | null, t: BusinessCopy): { node: ReactNode; sheet?: boolean } {
+function heading(view: BusinessView, catalog: BusinessCatalog | null, t: BusinessCopy, formLocked: boolean, saving: boolean): { node: ReactNode; sheet?: boolean } {
   const source = catalog && "sourceId" in view && view.sourceId ? catalog.sources.find(item => item.sourceId === view.sourceId) ?? null : null;
   switch (view.name) {
     case "library": return { node: <>
@@ -272,7 +273,7 @@ function heading(view: BusinessView, catalog: BusinessCatalog | null, t: Busines
     case "new": {
       const cancel = view.sourceId ? viewHref({ name: "record", sourceId: view.sourceId }) : LIBRARY;
       return { sheet: true, node: <FormHead titleId="be-title" title={view.sourceId ? t.newVersionTitle : t.newTitle} back={{ href: cancel, label: view.sourceId ? t.record : t.titleShort }}
-        left={<FormHeadLink href={cancel}>{t.cancel}</FormHeadLink>} right={catalog ? <button type="submit" form="be-form">{t.save}</button> : undefined} /> };
+        left={<FormHeadLink href={cancel}>{t.cancel}</FormHeadLink>} right={catalog ? <button type="submit" form="be-form" disabled={formLocked} aria-busy={saving || undefined}>{saving ? t.saving : t.save}</button> : undefined} /> };
     }
   }
 }
@@ -591,7 +592,7 @@ export async function readRecordFile(file: File, t: BusinessCopy): Promise<Loade
   const headers = csvHeader(text);
   return headers ? { name: file.name, text, bytes: utf8Bytes(text), kind, headers, rows: null } : { error: t.error.csvHead };
 }
-export function RecordForm({ ctx, source, problem }: { ctx: Ctx; source: BusinessSourceView | null; problem?: ReactNode }) {
+export function RecordForm({ ctx, source, problem, onReadingFile }: { ctx: Ctx; source: BusinessSourceView | null; problem?: ReactNode; onReadingFile?: (reading: boolean) => void }) {
   const { t } = ctx;
   const [name, setName] = useState(source?.name ?? "");
   const [domain, setDomain] = useState<BusinessDomain>(source?.domain ?? "SALES");
@@ -602,6 +603,9 @@ export function RecordForm({ ctx, source, problem }: { ctx: Ctx; source: Busines
   const [complete, setComplete] = useState(true);
   const [file, setFile] = useState<Loaded | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
+  const [reading, setReading] = useState(false);
+  const selectedRead = useRef<symbol | null>(null);
+  useEffect(() => () => { selectedRead.current = null; onReadingFile?.(false); }, [onReadingFile]);
   const [unit, setUnit] = useState<BusinessCsvMapping["amountUnit"]>("DECIMAL_MAJOR");
   const [columns, setColumns] = useState<Record<string, string>>({});   // header → field
   const [constants, setConstants] = useState<Record<string, string>>({});
@@ -630,12 +634,20 @@ export function RecordForm({ ctx, source, problem }: { ctx: Ctx; source: Busines
     const picked = event.target.files?.[0];
     event.target.value = "";
     if (!picked) return;
+    const ticket = Symbol();
+    selectedRead.current = ticket;
+    setFile(null); setFileError(null); setColumns({}); setConstants({});
+    setReading(true); onReadingFile?.(true);
     const result = await readRecordFile(picked, t);
+    if (selectedRead.current !== ticket) return;
+    selectedRead.current = null;
+    setReading(false); onReadingFile?.(false);
     if ("error" in result) { setFileError(result.error); setFile(null); return; }
-    setFileError(null); setFile(result); setColumns({}); setConstants({});
+    setFile(result);
   };
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (selectedRead.current) return;
     setTried(true);
     if (Object.keys(errors).length || ctx.busy || ctx.locked || !file || !period || !sourceAsOf || !namespace) { requestAnimationFrame(() => form.current?.querySelector<HTMLElement>("[aria-invalid='true']")?.focus()); return; }
     // A new record expects revision 0 and no ID; a newer file expects this record's latest revision (answer 4).
@@ -701,8 +713,8 @@ export function RecordForm({ ctx, source, problem }: { ctx: Ctx; source: Busines
       <span className="c-field__label" id="be-file-label">{t.file}</span>
       <input ref={fileInput} className="be-file__input" id="be-file" type="file" accept=".csv,.json,text/csv,application/json" onChange={event => void load(event)} tabIndex={-1} aria-hidden="true" />
       <CorpButton kind="secondary" size="md" className="b-rowact b-rowact--go" onClick={() => fileInput.current?.click()} aria-describedby="be-file-help" aria-invalid={invalid("file")}>{file ? t.loadAnother : t.loadFile}</CorpButton>
-      <span className="c-field__help" id="be-file-help">{file ? t.fileFrom(file.name, file.rows ? `${t.rows(file.rows.length)} · ${sizeText(file.bytes, ctx.lang)}` : sizeText(file.bytes, ctx.lang)) : t.fileHelp}</span>
-      {fileError || shown.file ? <span className="c-error" role="alert"><ErrorText>{fileError ?? shown.file}</ErrorText></span> : null}
+      <span className="c-field__help" id="be-file-help" role="status">{reading ? t.readingFile : file ? t.fileFrom(file.name, file.rows ? `${t.rows(file.rows.length)} · ${sizeText(file.bytes, ctx.lang)}` : sizeText(file.bytes, ctx.lang)) : t.fileHelp}</span>
+      {!reading && (fileError || shown.file) ? <span className="c-error" role="alert"><ErrorText>{fileError ?? shown.file}</ErrorText></span> : null}
     </div>
     {file?.kind === "csv" ? <fieldset className="be-map">
       <legend className="c-field__label">{t.columns}</legend>
@@ -739,7 +751,7 @@ export function RecordForm({ ctx, source, problem }: { ctx: Ctx; source: Busines
     <p className="c-field__help be-formnote">{t.draftNote}</p>
     <CorpFormFooter>
       <CorpButtonLink href={cancel} kind="secondary" size="md" className="b-rowact b-rowact--quiet">{t.cancel}</CorpButtonLink>
-      <CorpButton type="submit" kind="primary" size="md" disabled={ctx.busy || ctx.locked}>{ctx.busy ? t.saving : t.saveDraft}</CorpButton>
+      <CorpButton type="submit" kind="primary" size="md" disabled={reading || ctx.busy || ctx.locked}>{ctx.busy ? t.saving : t.saveDraft}</CorpButton>
     </CorpFormFooter>
   </form>;
 }
