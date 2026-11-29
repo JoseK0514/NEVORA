@@ -1050,8 +1050,13 @@ function projectShiftChangeAvailability(
     // a manager approving someone else's claim keeps the general notices.
     // A swap checks both employees. A definite conflict rules out this candidate without
     // revealing which employee has the conflicting assignment or restriction.
-    if (command.kind === 'PROPOSE_SWAP' && result.status === 'blocked' && !stale && !late &&
-      eligibilityReasons(result.issues).some(reason => reason !== 'unconfirmed')) {
+    if (
+      command.kind === 'PROPOSE_SWAP' &&
+      result.status === 'blocked' &&
+      !stale &&
+      !late &&
+      eligibilityReasons(result.issues).some(reason => reason !== 'unconfirmed')
+    ) {
       return {allowed: false, notice: 'Not available under the current rules.', refusal: 'rules'};
     }
     const reasons =

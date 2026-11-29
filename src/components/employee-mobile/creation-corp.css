@@ -65,6 +65,7 @@
 :is(#c-root, html) .c-xsheet .c-xs-who { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 10px 14px; border-radius: 8px; background: #FFFFFF; box-shadow: 0 0 0 1px var(--c-field); }
 :is(#c-root, html) .c-xsheet .c-xs-who--fill { min-height: 0; background: #F5F6F6; box-shadow: none; }
 :is(#c-root, html) .c-xsheet .c-xs-who .c-xs-option__main b { white-space: normal; }
+:is(#c-root, html) .c-xsheet .c-xs-who--fill .c-xs-option__main > span { white-space: normal; overflow-wrap: break-word; max-width: 100%; }
 :is(#c-root, html) .c-xsheet .c-xs-who .c-ic { width: 16px; height: 16px; }
 
 :is(#c-root, html) .c-xsheet textarea.c-in.c-xs-note { height: 68px; padding: 12px 14px; resize: none; }

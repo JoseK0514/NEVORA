@@ -202,7 +202,9 @@ export async function readEmployeeCreation(
                       }
                     : result.notice === SHIFT_CHANGE_DEADLINE_NOTICE
                       ? ('expired' as const)
-                      : result.refusal === 'rules' ? null : ('unavailable' as const);
+                      : result.refusal === 'rules'
+                        ? null
+                        : ('unavailable' as const);
                 } catch {
                   return 'unavailable' as const;
                 }
