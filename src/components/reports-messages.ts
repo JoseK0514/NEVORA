@@ -8,7 +8,7 @@ import { timeZoneLabel } from '@/lib/time-zone-label';
 
 export type ReportsLang = 'en' | 'es';
 /** access_lost: signed out (sign in again). not_allowed: signed in without access to insights (QA A3-06). */
-export type ReportState = 'loading' | 'ready' | 'offline' | 'reconnecting' | 'unavailable' | 'paused' | 'access_lost' | 'not_allowed';
+export type ReportState = 'loading' | 'ready' | 'schema_missing' | 'offline' | 'reconnecting' | 'unavailable' | 'paused' | 'access_lost' | 'not_allowed';
 export type ReportMode = 'now' | 'week' | 'month' | 'custom';
 /** A shift change's kind and event, as the read gives them (TC-B-13: in words, never as raw codes). */
 export type ChangeWhat = 'callout' | 'coverage' | 'swap' | 'older';
@@ -20,11 +20,12 @@ const changeWhatEn: Record<ChangeWhat, string> = { callout: 'Can’t work', cove
 const en = {
   locale: 'en-US',
   /** The printed report's state card. */
-  printState: { loading: 'Loading insights', offline: 'You’re offline', reconnecting: 'Reconnecting', unavailable: 'Couldn’t load insights', paused: 'Insights paused', access_lost: 'Your session ended', not_allowed: 'You don’t have access to insights', ready: 'Couldn’t load insights' } as Record<ReportState, string>,
+  printState: { schema_missing: 'Insights needs a workspace update', loading: 'Loading insights', offline: 'You’re offline', reconnecting: 'Reconnecting', unavailable: 'Couldn’t load insights', paused: 'Insights paused', access_lost: 'Your session ended', not_allowed: 'You don’t have access to insights', ready: 'Couldn’t load insights' } as Record<ReportState, string>,
   printLine: { access_lost: 'Sign in again with a manager or owner account.', not_allowed: 'Ask the Owner if you need it.', paused: 'Return to this page to see the current numbers.', offline: 'Connect to the internet, then refresh to see this period.', unavailable: 'Check your connection, then try again.', waiting: 'Getting this period’s numbers…' },
   /** The screen's state card (Corporate and Quiet). */
-  state: { loading: 'Loading…', offline: 'You’re offline', reconnecting: 'Reconnecting…', unavailable: 'Couldn’t load insights', paused: 'Insights paused', access_lost: 'Your session ended', not_allowed: 'You don’t have access to insights', ready: 'Couldn’t load insights' } as Record<ReportState, string>,
-  stateLine: { access_lost: 'Sign in again to see insights.', not_allowed: 'Ask the Owner if you need it.', paused: 'Come back to this page to see the current numbers.', offline: 'Connect to the internet, then try again.', other: 'Check your connection, then try again.' },
+  state: { schema_missing: 'Insights needs a workspace update', loading: 'Loading…', offline: 'You’re offline', reconnecting: 'Reconnecting…', unavailable: 'Couldn’t load insights', paused: 'Insights paused', access_lost: 'Your session ended', not_allowed: 'You don’t have access to insights', ready: 'Couldn’t load insights' } as Record<ReportState, string>,
+  tryReportAgain: 'Try again', openPeriodHours: 'Open timecards for this period',
+  stateLine: { schema_missing: 'This workspace needs an update before Insights can show these figures. You can still review recorded hours in Timecards.', access_lost: 'Sign in again to see insights.', not_allowed: 'Ask the Owner if you need it.', paused: 'Come back to this page to see the current numbers.', offline: 'Connect to the internet, then try again.', other: 'Check your connection, then try again.' },
   signIn: 'Sign in',
   periodError: 'Choose a valid period of 1 to 31 days.',
   exportError: 'Couldn’t prepare the CSV. Refresh and try again.',
@@ -163,10 +164,11 @@ const changeEventEs: Record<ChangeEvent, [string, string]> = {
 
 const es: ReportsCopy = {
   locale: 'es-PR',
-  printState: { loading: wordingReports.es.loading, offline: wordingReports.es.offline, reconnecting: wordingReports.es.reconnecting, unavailable: wordingReports.es.unavailable, paused: wordingReports.es.paused, access_lost: wordingReports.es.sessionEnded, not_allowed: wordingReports.es.donHaveAccessInsights, ready: wordingReports.es.unavailable },
+  printState: { schema_missing: 'Hace falta actualizar este espacio de trabajo', loading: wordingReports.es.loading, offline: wordingReports.es.offline, reconnecting: wordingReports.es.reconnecting, unavailable: wordingReports.es.unavailable, paused: wordingReports.es.paused, access_lost: wordingReports.es.sessionEnded, not_allowed: wordingReports.es.donHaveAccessInsights, ready: wordingReports.es.unavailable },
   printLine: { access_lost: wordingReports.es.signInAgainManagerOwnerAccount, not_allowed: wordingReports.es.askOwnerIfNeed, paused: wordingReports.es.paused2, offline: wordingReports.es.offline2, unavailable: wordingReports.es.unavailable2, waiting: wordingReports.es.waiting },
-  state: { loading: wordingReports.es.loading2, offline: wordingReports.es.offline, reconnecting: wordingReports.es.reconnecting2, unavailable: wordingReports.es.unavailable, paused: wordingReports.es.paused, access_lost: wordingReports.es.sessionEnded, not_allowed: wordingReports.es.donHaveAccessInsights, ready: wordingReports.es.unavailable },
-  stateLine: { access_lost: wordingReports.es.signInAgainSeeInsights, not_allowed: wordingReports.es.askOwnerIfNeed, paused: wordingReports.es.paused3, offline: wordingReports.es.offline3, other: wordingReports.es.unavailable2 },
+  state: { schema_missing: 'Hace falta actualizar este espacio de trabajo', loading: wordingReports.es.loading2, offline: wordingReports.es.offline, reconnecting: wordingReports.es.reconnecting2, unavailable: wordingReports.es.unavailable, paused: wordingReports.es.paused, access_lost: wordingReports.es.sessionEnded, not_allowed: wordingReports.es.donHaveAccessInsights, ready: wordingReports.es.unavailable },
+  tryReportAgain: 'Volver a intentar', openPeriodHours: 'Ver tarjetas de tiempo de este período',
+  stateLine: { schema_missing: 'Este espacio de trabajo requiere una actualización para mostrar las cifras. Puedes revisar las horas registradas en las tarjetas de tiempo.', access_lost: wordingReports.es.signInAgainSeeInsights, not_allowed: wordingReports.es.askOwnerIfNeed, paused: wordingReports.es.paused3, offline: wordingReports.es.offline3, other: wordingReports.es.unavailable2 },
   signIn: wordingReports.es.signIn,
   periodError: wordingReports.es.periodError,
   exportError: wordingReports.es.csvFailed,

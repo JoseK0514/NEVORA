@@ -135,3 +135,12 @@ it.each(['en', 'es'] as const)('keeps incomplete-comparison disclosure beside a 
  const complete = renderToStaticMarkup(<PortalLangProvider lang={lang}><CorpReportsView report={{...source,attendance:{...source.attendance,state:'ready',limitations:[],unavailableEmployeeIds:[]}}} state="ready" /></PortalLangProvider>);
  expect(complete).not.toContain('c-ins__check');
 });
+
+it('offers the same period in Timecards when Insights needs a workspace update', () => {
+  const html = renderToStaticMarkup(<CorpReportsView report={null} state="schema_missing"
+    period={{startDate:'2026-11-23',endDate:'2026-11-29'}} onRetry={() => {}} />);
+  expect(html).toContain('This workspace needs an update');
+  expect(html).not.toContain('Check your connection');
+  expect(html).toContain('Try again');
+  expect(html).toContain('href="/app/timecards?start=2026-11-23&amp;end=2026-11-29"');
+});

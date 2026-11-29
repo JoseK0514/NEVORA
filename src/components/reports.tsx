@@ -25,7 +25,7 @@ import {InfoIcon} from '@phosphor-icons/react/dist/ssr/Info';
 import {Avatar,Card,KitLink,Row,Rows,StatGrid,Status,Tile,type KitTone} from './kit/kit';
 import {keepWhole} from '../lib/keep-whole';
 import {CaretRightIcon} from '@phosphor-icons/react/dist/ssr/CaretRight';
-import { CorpBody,CorpButtonLink,CorpCard,CorpLink,CorpNav,CorpPage,CorpPill,CorpRow,CorpRows,CorpStats,CorpTitle } from './corp/corp';
+import { CorpBody,CorpButton,CorpButtonLink,CorpCard,CorpLink,CorpNav,CorpPage,CorpPill,CorpRow,CorpRows,CorpStats,CorpTitle } from './corp/corp';
 import './reports-corp.css';
 import {scheduledDays} from '@/lib/reports/scheduled-days';
 import {reviewCopy} from './review-details/copy';
@@ -176,7 +176,7 @@ export function ReportsView({report,state,onThisWeek}:{report:PeriodReports|null
  },[report]);
  if(!report){
   const waiting=state==='loading'||state==='reconnecting';
-  return <section className="nv-card wb-report-state" role="status" aria-busy={waiting}><div className="wb-body"><div className="wb-receipt"><Tile tone={waiting?'neutral':'review'}>{waiting?<ClockIcon size={22} weight="bold"/>:<WarningCircleIcon size={22} weight="bold"/>}</Tile><div><h2 className="wb-strong">{c.printState[state]}</h2><p className="wb-note">{state==='access_lost'?c.printLine.access_lost:state==='not_allowed'?c.printLine.not_allowed:state==='paused'?c.printLine.paused:state==='offline'?c.printLine.offline:state==='unavailable'?c.printLine.unavailable:c.printLine.waiting}</p></div></div>{state==='access_lost'?<div className="wb-actions"><Link className="nv-btn" data-kind="secondary" href="/login">{c.signIn}</Link></div>:null}</div></section>;
+  return <section className="nv-card wb-report-state" role="status" aria-busy={waiting}><div className="wb-body"><div className="wb-receipt"><Tile tone={waiting?'neutral':'review'}>{waiting?<ClockIcon size={22} weight="bold"/>:<WarningCircleIcon size={22} weight="bold"/>}</Tile><div><h2 className="wb-strong">{c.printState[state]}</h2><p className="wb-note">{state==='access_lost'?c.printLine.access_lost:state==='not_allowed'?c.printLine.not_allowed:state==='paused'?c.printLine.paused:state==='offline'?c.printLine.offline:state==='schema_missing'?c.stateLine.schema_missing:state==='unavailable'?c.printLine.unavailable:c.printLine.waiting}</p></div></div>{state==='access_lost'?<div className="wb-actions"><Link className="nv-btn" data-kind="secondary" href="/login">{c.signIn}</Link></div>:null}</div></section>;
  }
  const requests=[...report.callouts,...report.timeOff];
  const href=timecardsHref(report.period);
@@ -274,7 +274,7 @@ const spoken=(nanoseconds:bigint)=>durationSentence(minutesFromNanoseconds(nanos
  * Overtime needs pay rules this read doesn't have, so attendance shows late clock-ins, filled cover requests and time off
  * taken instead. Round 2: every hour reads one way ("24 h 7 min"), no status pills, and a zero says so in words. */
 /** The screen's state line under its title (Corporate and Quiet). */
-const stateLine=(state:State,c:ReportsCopy)=>state==='access_lost'?c.stateLine.access_lost:state==='not_allowed'?c.stateLine.not_allowed:state==='paused'?c.stateLine.paused:state==='offline'?c.stateLine.offline:c.stateLine.other;
+const stateLine=(state:State,c:ReportsCopy)=>state==='schema_missing'?c.stateLine.schema_missing:state==='access_lost'?c.stateLine.access_lost:state==='not_allowed'?c.stateLine.not_allowed:state==='paused'?c.stateLine.paused:state==='offline'?c.stateLine.offline:c.stateLine.other;
 const spanishWeekdayInitials = ['D', 'L', 'M', 'X', 'J', 'V', 'S'] as const;
 const fullSpanishDay = new Intl.DateTimeFormat('es-PR', {
  weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
@@ -309,7 +309,7 @@ function useChartWeekdayFit(spanish: boolean, report: PeriodReports | null) {
  return { chart, compact };
 }
 
-export function CorpReportsView({report,state}:{report:PeriodReports|null;state:State}){
+export function CorpReportsView({report,state,period,onRetry}:{report:PeriodReports|null;state:State;period?:Period;onRetry?:()=>void}){
  const {c,rv:t}=useCopy(),locale=c.locale;
  const spanish = locale === 'es-PR';
  const {chart, compact} = useChartWeekdayFit(spanish, report);
@@ -318,7 +318,10 @@ export function CorpReportsView({report,state}:{report:PeriodReports|null;state:
   return <CorpCard as="div" ariaLabel={c.insights}><CorpBody><div role="status" aria-busy={waiting}>
    <h2 className="c-ins__title">{c.state[state]}</h2>
    {waiting?null:<p className="c-ins__state">{stateLine(state,c)}</p>}
-  </div>{state==='access_lost'?<CorpButtonLink href="/login" kind="secondary" size="md">{c.signIn}</CorpButtonLink>:null}</CorpBody></CorpCard>;
+  </div>
+   {state==='schema_missing' && period ? <CorpButtonLink kind="secondary" href={`/app/timecards?start=${period.startDate}&end=${period.endDate}`}>{c.openPeriodHours}</CorpButtonLink> : null}
+   {(state==='unavailable' || state==='schema_missing') && onRetry ? <CorpButton kind="secondary" onClick={onRetry}>{c.tryReportAgain}</CorpButton> : null}
+   {state==='access_lost'?<CorpButtonLink href="/login" kind="secondary" size="md">{c.signIn}</CorpButtonLink>:null}</CorpBody></CorpCard>;
  }
  const recorded=BigInt(report.summary.recordedNanoseconds);
  const planned=report.planCoverage.state==='complete'&&report.scheduleVsActual.every(r=>r.scheduledNanoseconds!==null)
@@ -484,7 +487,9 @@ export function Reports({initialPeriod,today,christmasBonus=true}:{initialPeriod
     // X-Nevora-Failure (Nov 9, 2026): the page-level notice says why; data-clearing failures read as access ended here.
     if(!response.ok){const code=nevoraFailure(response);announceFailure(code);if(code&&clearsProtectedData(failureRecovery(code))){clear(failureRecovery(code)==='origin'?'unavailable':denialOf(code,response.status)==='not_allowed'?'not_allowed':'access_lost');return;}}
     if(response.status===401||response.status===403){clear(denialOf(null,response.status)==='not_allowed'?'not_allowed':'access_lost');return;}
-    const body=await response.json();if(!active||current!==generation)return;if(!response.ok||body?.state!=='ready'||!Number.isSafeInteger(body.validForMs)||body.validForMs<1||body.validForMs>15000)throw new Error('Unavailable');
+    const body=await response.json();if(!active||current!==generation)return;
+    if(response.status===503 && body?.state==='unavailable' && body.reason==='schema_missing'){clear('schema_missing');return;}
+    if(!response.ok||body?.state!=='ready'||!Number.isSafeInteger(body.validForMs)||body.validForMs<1||body.validForMs>15000)throw new Error('Unavailable');
     const result=projectReports(body.source);if(result.period.startDate!==period.startDate||result.period.endDate!==period.endDate)throw new Error('Incorrect period');
     const remaining=body.validForMs-(performance.now()-started);if(remaining<=0)throw new Error('Expired snapshot');
     validUntil=started+body.validForMs;loadedAt=result.observedAt;setReport(result);setState('ready');
@@ -588,7 +593,7 @@ export function Reports({initialPeriod,today,christmasBonus=true}:{initialPeriod
   <p className="c-ins__range c-num">{`${period.startDate===period.endDate?dayLabel(period.startDate,locale):quietRange(period,locale)}${mode==='now'?c.soFar:''} · ${c.allLocations}`}</p>
   {custom_}
   {notice&&notice!==PERIOD_ERROR?<p className="c-ins__error" id="report-export-error" role="alert">{notice===EXPORT_ERROR?c.exportError:notice}</p>:null}
-  <div className="wb-insights c-ins__body" data-report-entrance=""><CorpReportsView report={report} state={state}/></div>
+  <div className="wb-insights c-ins__body" data-report-entrance=""><CorpReportsView report={report} state={state} period={period} onRetry={()=>reloadRef.current()}/></div>
   {/* Christmas bonus hours: a yearly report of its own (Oct 1 to Sep 30), so it opens as a page, not a period here.
       Puerto Rico workspaces only; the page enforces the same rule. */}
   {/* Review 30 (D10): the card says what it is ("Yearly reports"), so the row no longer reads as part of the period. */}
