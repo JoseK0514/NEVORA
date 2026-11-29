@@ -465,6 +465,9 @@ try {
     try {
       report.failureSurface = await activePage.evaluate(() => ({
         path: location.pathname,
+        search: location.search,
+        hash: location.hash,
+        reviewDisclosure: [...document.querySelectorAll('button[aria-expanded]')].filter(element => element.textContent?.includes('Clock-ins to check')).map(element => ({text:element.textContent,expanded:element.getAttribute('aria-expanded')})),
         visibility: document.visibilityState,
         online: navigator.onLine,
         attendanceSurfaces: document.querySelectorAll('.attendance-review').length,
