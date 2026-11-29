@@ -72,6 +72,7 @@ it.each(['chromium', 'webkit'])('%s reviews full weekly changes, rejects stale a
   let phase = 'login', dropSave = false, dropCheck = false, committedBeforeLoss = false, applyPosts = 0;
   const observed: { op: string; status: number; state?: string }[] = [];
   const pendingRouterReads = new Set<object>(), pendingShellReads = new Set<object>();
+  const pendingRequests = new Set<ReadRequest>();
   let navigationAttempts = 0;
   type ReadRequest = {url():string;method():string;headers():Record<string,string>};
   const beforeHardNavigation = async () => {
@@ -82,7 +83,8 @@ it.each(['chromium', 'webkit'])('%s reviews full weekly changes, rejects stale a
     await expect.poll(() => pendingRouterReads.size, {timeout:20000}).toBe(0);
     await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
     await expect.poll(() => pendingShellReads.size, {timeout:20000}).toBe(0);
-    await page.waitForLoadState('networkidle');
+    // Unrelated commerce reads can remain pending; the navigation fence owns
+    // router and shell reads, whose requestfinished events follow their bodies.
   };
 
   try {
@@ -102,8 +104,8 @@ it.each(['chromium', 'webkit'])('%s reviews full weekly changes, rejects stale a
     observer = cell;
     await cell.observeContext(context, 'primary');
     page = await context.newPage();
-  page.on('request', (request: ReadRequest) => {const url=new URL(request.url());if(url.origin!==origin||request.method()!=='GET')return;if(request.headers().rsc==='1')pendingRouterReads.add(request);if(['/api/company-access/operational-authority','/api/notifications'].includes(url.pathname))pendingShellReads.add(request);});
-  for(const event of ['requestfinished','requestfailed'])page.on(event,(request:object)=>{pendingRouterReads.delete(request);pendingShellReads.delete(request);});
+  page.on('request', (request: ReadRequest) => {pendingRequests.add(request);const url=new URL(request.url());if(url.origin!==origin||request.method()!=='GET')return;if(request.headers().rsc==='1')pendingRouterReads.add(request);if(['/api/company-access/operational-authority','/api/notifications'].includes(url.pathname))pendingShellReads.add(request);});
+  for(const event of ['requestfinished','requestfailed'])page.on(event,(request:ReadRequest)=>{pendingRequests.delete(request);pendingRouterReads.delete(request);pendingShellReads.delete(request);});
 
     await context.route('**/*', async (route: Route) => {
       const req = route.request(), url = new URL(req.url());
@@ -154,9 +156,9 @@ it.each(['chromium', 'webkit'])('%s reviews full weekly changes, rejects stale a
       } else {await beforeHardNavigation();await page.goto(origin + '/app/ai-manager/weekly');}
       await page.getByRole('button', { name: 'Compare options', exact: true }).waitFor();
       if(!navigationControlCompleted){
-    // An earlier document-idle event cannot prove a later real RSC read ended.
+    // Drained shell reads cannot prove a later real RSC read ended.
     // Hold that read and require the navigation barrier to wait for its body.
-    const priorPhase=phase;phase='hard navigation read-drain control';await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));await expect.poll(()=>pendingShellReads.size,{timeout:20000}).toBe(0);await page.waitForLoadState('networkidle');
+    const priorPhase=phase;phase='hard navigation read-drain control';await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));await expect.poll(()=>pendingRouterReads.size,{timeout:20000}).toBe(0);await expect.poll(()=>pendingShellReads.size,{timeout:20000}).toBe(0);
     let releaseProbe:()=>void=()=>{},probeArrived:()=>void=()=>{},holdProbe=true;
     const probeGate=new Promise<void>(resolve=>{releaseProbe=resolve;}),probeSeen=new Promise<void>(resolve=>{probeArrived=resolve;});
     const probePattern='**/app/ai-manager/weekly?__qa_drain=1';
@@ -164,12 +166,12 @@ it.each(['chromium', 'webkit'])('%s reviews full weekly changes, rejects stale a
     let waiting:Promise<void>|undefined,settled=false;
     try{
       await page.evaluate(()=>{void fetch('/app/ai-manager/weekly?__qa_drain=1',{cache:'no-store',headers:{RSC:'1'}}).then(response=>response.text()).catch(()=>{});});
-      await runBeforeRecoveryDeadline(()=>probeSeen,performance.now()+20000);await page.waitForLoadState('networkidle');expect(pendingRouterReads.size).toBeGreaterThan(0);
+      await runBeforeRecoveryDeadline(()=>probeSeen,performance.now()+20000);await expect.poll(()=>pendingShellReads.size,{timeout:20000}).toBe(0);expect(pendingRouterReads.size).toBeGreaterThan(0);
       waiting=beforeHardNavigation().then(()=>{settled=true;});await expect.poll(()=>navigationAttempts).toBe(1);
       await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
       expect(settled).toBe(false);const heldReads=pendingRouterReads.size;expect(heldReads).toBeGreaterThan(0);
       holdProbe=false;releaseProbe();await waiting;expect(pendingRouterReads.size).toBe(0);
-      navigationControls.push({engine,previousIdleWithPendingReads:heldReads,navigationWaitedForRealBody:true,remaining:pendingRouterReads.size});
+      navigationControls.push({engine,shellDrainedWithPendingRouterReads:heldReads,navigationWaitedForRealBody:true,remaining:pendingRouterReads.size});
     }finally{holdProbe=false;releaseProbe();await waiting?.catch(()=>{});await page.unroute(probePattern);}
     await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')));phase=priorPhase;
       navigationControlCompleted=true;
@@ -284,7 +286,7 @@ it.each(['chromium', 'webkit'])('%s reviews full weekly changes, rejects stale a
     if (engine === 'webkit') for (const control of Object.values(controls)) expect(control.verified).toBe(true);
     expect(runtimeErrors).toEqual([]); expect(visualFailures).toEqual([]); expect(responseWaitErrors).toEqual([]); expect(external).toEqual([]); expect(errors).toEqual([]); completedEngines++;
   } catch (error) {
-    await writeFile(resolve(evidence, `${engine}-failure.json`), JSON.stringify({ phase, message: String(error), observed }, null, 2));
+    await writeFile(resolve(evidence, `${engine}-failure.json`), JSON.stringify({ phase, message: String(error), observed, pendingRequests:[...pendingRequests].map(request=>({url:request.url().replace(origin,'[owned-origin]'),method:request.method()})), pendingRouterReads:pendingRouterReads.size, pendingShellReads:pendingShellReads.size }, null, 2));
     await page?.screenshot({ path: resolve(evidence, `${engine}-failed.png`), fullPage: true, timeout: 5000 }).catch(() => {}); throw error;
   } finally {
     observer?.setPhase('context-close');
