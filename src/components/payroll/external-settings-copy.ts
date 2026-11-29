@@ -1,5 +1,8 @@
 export const externalSettingsCopy = {
  en: {
+  title: 'Pay periods and access', back: 'Pay statements', loading: 'Loading pay periods and access…',
+  managerAccess: 'Manager access to pay records', permission: 'Permission needed to change pay periods and access',
+  askOwner: 'Ask an Owner who manages pay records to make this change.',
   scope: 'Set pay periods and access. Share already-issued pay statements and export approved hours.',
   periods: 'Pay periods', periodHelp: 'These dates group time records. Uploaded pay statements keep their original dates and amounts.',
   savePeriods: 'Save pay periods', savedPeriods: 'Existing statements and payroll records stay unchanged.',
@@ -11,6 +14,9 @@ export const externalSettingsCopy = {
   legacySummary: 'Company, language, deductions and payment preferences are kept with their original revisions.',
  },
  es: {
+  title: 'Períodos de pago y acceso', back: 'Comprobantes de pago', loading: 'Cargando los períodos de pago y el acceso…',
+  managerAccess: 'Acceso de gerentes a registros de pago', permission: 'Necesitas permiso para cambiar los períodos de pago y el acceso',
+  askOwner: 'Pídele el cambio a un dueño que administre los registros de pago.',
   scope: 'Configura los períodos de pago y el acceso. Comparte comprobantes ya emitidos y exporta horas aprobadas.',
   periods: 'Períodos de pago', periodHelp: 'Estas fechas agrupan los registros de tiempo. Los comprobantes que subes conservan sus fechas e importes originales.',
   savePeriods: 'Guardar períodos de pago', savedPeriods: 'Los comprobantes y registros de nómina existentes no cambian.',

@@ -4,7 +4,7 @@ export const copy = {
     tabletsRow: "Clocker tablets",
     // src/app/app/settings/page.tsx:112
     payrollRow: "Payroll settings",
-    externalPayrollRow: "Pay periods and payroll access",
+    externalPayrollRow: "Pay periods and access",
     // src/app/app/settings/page.tsx:35
     settings: "Settings",
     // src/app/app/settings/page.tsx:46
@@ -64,7 +64,7 @@ export const copy = {
     // src/app/app/settings/page.tsx:102
     tabletsRow: "Tabletas",
     // src/app/app/settings/page.tsx:112
-    externalPayrollRow: "Períodos y acceso a nómina",
+    externalPayrollRow: "Períodos de pago y acceso",
     payrollRow: "Nómina",
     // src/app/app/settings/page.tsx:35
     settings: "Configuración",

@@ -43,7 +43,8 @@ describe('Planning week', () => {
     const html = renderToStaticMarkup(<PlanningWeekFields startsOn={0} revision={2} canEdit owner="An Owner" />);
     expect(html).toContain('Week starts on');
     expect(html).toContain('<option value="0" selected="">Sunday</option>');
-    expect(html).toContain('Build, copy and publish run Monday through Sunday. Payroll follows your pay calendar.');
+    expect(html).toContain('Shifts are built, copied and published Monday through Sunday.');
+    expect(html).not.toContain('Payroll');
     expect(renderToStaticMarkup(<PlanningWeekFields startsOn={0} revision={2} canEdit={false} owner="An Owner" />)).toContain('An Owner sets this.');
     expect(renderToStaticMarkup(<PlanningWeekFields lang="es" startsOn={0} revision={2} canEdit owner="Un dueño" />)).toContain('La semana comienza el');
   });

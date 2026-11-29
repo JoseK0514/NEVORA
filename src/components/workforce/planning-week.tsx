@@ -9,10 +9,10 @@ import { WEEKDAYS } from "./weekdays";
  * never reinterprets a schedule already published. A lost answer is checked by sending the same command again. */
 
 const words = {
-  en: { label: "Week starts on", help: "This sets the seven days shown together in Schedule. Build, copy and publish run Monday through Sunday. Payroll follows your pay calendar.",
+  en: { label: "Week starts on", help: "Choose which day appears first in Schedule. Shifts are built, copied and published Monday through Sunday.",
     save: "Save", saving: "Saving…", saved: "Saved. Schedule shows weeks from this day.", unknown: "Not confirmed yet. Check before you change it again.", check: "Check again",
     conflict: "Someone changed this after you opened the page. Reload to see it.", reload: "Reload", failed: "Not saved. Try again.", readOnly: (owner: string) => `${owner} sets this.` },
-  es: { label: "La semana comienza el", help: "Elige los siete días que se muestran juntos en Horario. Los horarios se crean, copian y publican de lunes a domingo. La nómina sigue su calendario de pago.",
+  es: { label: "La semana comienza el", help: "Elige qué día aparece primero en Horario. Los turnos se crean, copian y publican de lunes a domingo.",
     save: "Guardar", saving: "Guardando…", saved: "Guardado. Horario muestra las semanas desde ese día.", unknown: "Sin confirmar. Verifica antes de cambiarlo otra vez.", check: "Verificar de nuevo",
     conflict: "Alguien lo cambió después de que abriste la página. Recarga para verlo.", reload: "Recargar", failed: "No se guardó. Inténtalo de nuevo.", readOnly: (owner: string) => `${owner} lo configura.` },
 };

@@ -13,15 +13,20 @@ import { OwnerOnlyNotice } from '@/components/owner-only-notice';
 import '../../payroll-export/payroll-page.css';
 import '../../payroll/payroll-workflow.css';
 import { readPageLang } from "@/lib/i18n/page-lang.server";
+import { externalSettingsCopy } from '@/components/payroll/external-settings-copy';
 import { SETTINGS_COPY } from "../settings-copy";
 
 /** Review B1 (NV-022): the page title in the tab and for screen readers. */
-export async function generateMetadata() { return { title: SETTINGS_COPY[await readPageLang()].payrollSettings }; }
+export async function generateMetadata() {
+  const lang = await readPageLang();
+  return {title: readPayrollCalculationMode() === 'external' ? externalSettingsCopy[lang].title : SETTINGS_COPY[lang].payrollSettings};
+}
 
 /** Review F3 (NV-136): someone without payroll setup access is told why (and offered Payroll), never moved to Home. */
 async function NoPayrollSetup() {
   const lang = await readPageLang(), t = SETTINGS_COPY[lang];
-  return <OwnerOnlyNotice state lang={lang} title={t.payrollSettings} reason={t.payrollSetupNeeded} help={t.payrollSetupHelp} next={{ href: '/app/payroll', label: t.openPayroll }} />;
+  const external = readPayrollCalculationMode() === 'external' ? externalSettingsCopy[lang] : null;
+  return <OwnerOnlyNotice state lang={lang} title={external?.title ?? t.payrollSettings} reason={external?.permission ?? t.payrollSetupNeeded} help={external?.askOwner ?? t.payrollSetupHelp} next={{ href: '/app/payroll', label: external?.back ?? t.openPayroll }} />;
 }
 
 export default async function PayrollSettingsPage({ searchParams }: { searchParams: Promise<{ open?: string | string[] }> }) {

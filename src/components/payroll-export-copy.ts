@@ -3,11 +3,11 @@ export const copy = {
     // src/components/payroll-export.tsx:25
     filesReadyDownloadTheCSVAndItsTimeRecord: "Files ready. Download the CSV and its time record.",
     // src/components/payroll-export.tsx:69
-    whoSIncludedAndSentFiles: "Who’s included and sent files",
+    peopleAndExportHistory: "People and export history",
     // src/components/payroll-export.tsx:69
     exportHistory: "Export history",
     // src/components/payroll-export.tsx:70
-    peopleInThisPayrollAndWhereFilesWent: "People in this payroll and where files went",
+    peopleInPeriodAndFileDestinations: "See who is included in this period and where you sent each file.",
     // src/components/payroll-export.tsx:70
     filesYouVeDownloaded: "Files you’ve downloaded",
     // src/components/payroll-export.tsx:97
@@ -198,11 +198,11 @@ export const copy = {
     // src/components/payroll-export.tsx:25
     filesReadyDownloadTheCSVAndItsTimeRecord: "Archivos listos. Descarga el CSV y su tiempo registrado.",
     // src/components/payroll-export.tsx:69
-    whoSIncludedAndSentFiles: "Personas incluidas y archivos enviados",
+    peopleAndExportHistory: "Personas e historial de exportaciones",
     // src/components/payroll-export.tsx:69
     exportHistory: "Historial de exportaciones",
     // src/components/payroll-export.tsx:70
-    peopleInThisPayrollAndWhereFilesWent: "Personas y destino de los archivos",
+    peopleInPeriodAndFileDestinations: "Consulta a quién incluye este período y adónde enviaste cada archivo.",
     // src/components/payroll-export.tsx:70
     filesYouVeDownloaded: "Archivos que descargaste",
     // src/components/payroll-export.tsx:97

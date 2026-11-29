@@ -96,6 +96,7 @@ export function PayrollSettings({ recoveryScope, nativeSources = null, timeZone 
   const savingForm = useState<string | null>(null);
   const savingId = savingForm[0];
   const t = usePayrollCopy(), c = t.settings, lang = t.lang;
+  const externalWords = externalMode ? externalSettingsCopy[lang] : null;
   // IS-B12: when a save ends, focus returns to that form's button instead of the page.
   useEffect(() => { if (!operation.busy && savingId && (!document.activeElement || document.activeElement === document.body)) document.querySelector<HTMLElement>(`form[data-form="${savingId}"] button[type="submit"]`)?.focus(); }, [operation.busy, savingId]);
   const data = !resource.loading && resource.data?.capabilities.canConfigure ? resource.data : null;
@@ -104,25 +105,17 @@ export function PayrollSettings({ recoveryScope, nativeSources = null, timeZone 
   const delegateCount = data?.grants.filter(grant => grant.review).length ?? 0;
   const latest = data ? [...data.revisions].sort((a, b) => b.revision - a.revision)[0] : undefined;
   const actorName = latest ? data?.employees.find(employee => employee.id === latest.actorId)?.name : undefined;
-  // Corporate (Release 1, board O-PayrollSettings): grouped rows; each opens its own fields in place. Saving asks for the
-  // effective date and a reason, as before. On desktop the Time and pay tabs lead here, so there is no Back.
-  // Settings in Direction B (Nov 23, 2026): the shared Settings frame (‹ Payroll and the title on a phone's band, the
-  // large title and the approved scope sentence on tablets and desktop), then the Time and pay tabs.
-  /* Phase 8 (review B #35): the band says what payroll does, as Payroll above the same tabs does (the approved scope
-     sentence, unchanged); "US dollars" read as a stray fact, and the currency is fixed. */
-  // Phase 2 (J12, item 4): from 768, where Payroll's tabs show, the band names the section ("Payroll") and the selected
-  // "Settings" tab names the page; the phone band (no tabs) keeps "Payroll settings".
-  return <SettingsPageB lang={lang === "es" ? "es" : undefined} className="c-pay c-pset" titleId="payroll-settings-title" title={c.title} wideTitle={tabs?.length ? c.payroll : undefined} back={{ href: '/app/payroll', label: c.payroll }} sub={externalMode?externalSettingsCopy[lang].scope:c.scope}>
+  return <SettingsPageB lang={lang === "es" ? "es" : undefined} className="c-pay c-pset" titleId="payroll-settings-title" title={externalWords?.title ?? c.title} wideTitle={tabs?.length ? externalWords?.title ?? c.payroll : undefined} back={{ href: '/app/payroll', label: externalWords?.back ?? c.payroll }} sub={externalWords?.scope ?? c.scope}>
     <PayrollTabs items={tabs} current="/app/settings/payroll" />
     <BusinessZone.Provider value={timeZone}><SavingForm.Provider value={savingForm}>
     <KeepFocusClear />
     <Feedback operation={operation} />
-    {resource.loading ? <p className="c-note" role="status">{c.loading}</p> : resource.error ? <CorpCard as="div" ariaLabel={c.title}><div className="c-card__body"><p className="c-pset__state" role="alert">{resource.error}</p><RetryButton className="c-btn c-btn--secondary c-btn--md" onClick={() => resource.reload({ retry: true })}>{c.tryAgain}</RetryButton></div></CorpCard> : data && <>
+    {resource.loading ? <p className="c-note" role="status">{externalWords?.loading ?? c.loading}</p> : resource.error ? <CorpCard as="div" ariaLabel={externalWords?.title ?? c.title}><div className="c-card__body"><p className="c-pset__state" role="alert">{resource.error}</p><RetryButton className="c-btn c-btn--secondary c-btn--md" onClick={() => resource.reload({ retry: true })}>{c.tryAgain}</RetryButton></div></CorpCard> : data && <>
       {!revision && <p className="c-note">{externalMode?externalSettingsCopy[lang].starting:<>{c.unsavedStart} {data.capabilities.internalCalculatorAvailable ? c.unsavedNative : c.unsavedImported}</>}</p>}
       {externalMode?<ExternalPeriodSettings key={revision?.revision??0} preferences={revision?.preferences??defaults} revision={revision?.revision??0} companyName={companyName} operation={operation}/>:<CompanyPreferences key={revision?.revision ?? 0} preferences={revision?.preferences ?? defaults} revision={revision?.revision ?? 0} data={data} operation={operation} />}
       <SetGroup id="payroll-people-settings" label={c.people}>
         {!externalMode&&<details className="c-pset__item"><SettingRow title={c.peopleDifferent} value={exceptionCount ? String(exceptionCount) : c.none} /><div className="c-pset__body"><EmployeeException data={data} preferences={revision?.preferences ?? defaults} operation={operation} /></div></details>}
-        {!data.capabilities.internalCalculatorAvailable && data.grantLocations !== undefined && <details className="c-pset__item"><SettingRow title={c.payrollAccess} value={delegateCount ? String(delegateCount) : c.ownerOnly} /><div className="c-pset__body"><PayrollAccess data={data} operation={operation} /></div></details>}
+        {!data.capabilities.internalCalculatorAvailable && data.grantLocations !== undefined && <details className="c-pset__item"><SettingRow title={externalWords?.managerAccess ?? c.payrollAccess} value={delegateCount ? String(delegateCount) : c.ownerOnly} /><div className="c-pset__body"><PayrollAccess data={data} operation={operation} /></div></details>}
         {!externalMode&&(nativeSources !== null || data.capabilities.internalCalculatorAvailable) && <details className="c-pset__item" id="payroll-setup" open={openSetup || undefined}><SettingRow title={c.payrollSetup} detail={c.payrollSetupDetail} /><div className="c-pset__body payroll-workflow"><NativePayrollConfig settings={data} sources={nativeSources} recoveryScope={recoveryScope}/></div></details>}
       </SetGroup>
       {externalMode&&<LegacySettingsHistory data={data}/>}

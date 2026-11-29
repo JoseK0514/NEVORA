@@ -79,7 +79,7 @@ const INCLUDED_HASH='who-is-included';
 function IncludedSection({payroll,period,actorId,exportsDisabled,onExportsDisabled}:{payroll:boolean;period:Period;actorId:string;exportsDisabled:boolean;onExportsDisabled:()=>void}){
   const lang = usePortalLang();
   const wording = copy[lang];
- const sectionTitle=exportsDisabled?payrollExportAvailability[lang].history:payroll?wording.whoSIncludedAndSentFiles:wording.exportHistory;
+ const sectionTitle=exportsDisabled?payrollExportAvailability[lang].history:payroll?wording.peopleAndExportHistory:wording.exportHistory;
  const section=useRef<HTMLDetailsElement>(null),[fromBlocker,setFromBlocker]=useState(false);
  useEffect(()=>{
   const openIncluded=()=>{
@@ -93,7 +93,7 @@ function IncludedSection({payroll,period,actorId,exportsDisabled,onExportsDisabl
   return()=>window.removeEventListener('hashchange',openIncluded);
  },[]);
  return <section className="c-card c-exp__included" id={INCLUDED_HASH} aria-label={sectionTitle}>
-  <details ref={section} className="c-exp__item c-exp__close"><summary className="c-row"><span className="c-row__main"><span className="c-row__title">{sectionTitle}</span><span className="c-row__detail"><span>{exportsDisabled?payrollExportAvailability[lang].historyLine:payroll?wording.peopleInThisPayrollAndWhereFilesWent:wording.filesYouVeDownloaded}</span></span></span><CaretRightIcon className="c-chev" weight="bold" aria-hidden="true"/></summary>
+  <details ref={section} className="c-exp__item c-exp__close"><summary className="c-row"><span className="c-row__main"><span className="c-row__title">{sectionTitle}</span><span className="c-row__detail"><span>{exportsDisabled?payrollExportAvailability[lang].historyLine:payroll?wording.peopleInPeriodAndFileDestinations:wording.filesYouVeDownloaded}</span></span></span><CaretRightIcon className="c-chev" weight="bold" aria-hidden="true"/></summary>
    <div className="c-exp__legacy"><PayrollPeriodClose exportsDisabled={exportsDisabled} onExportsDisabled={onExportsDisabled} period={period} actorId={actorId} startOpen={fromBlocker}/></div>
   </details>
  </section>;

@@ -171,7 +171,7 @@ it('connects original shift reviews and explicit period history in owned Chromiu
           await payrollReady;
           await page.waitForLoadState('networkidle');
           await expect.poll(() => pendingRouterRequests.size, { timeout: 20000 }).toBe(0);
-          await page.getByText(/^(Who’s included and sent files|Export history)$/).filter({ visible: true }).click();
+          await page.getByText(/^(People and export history|Export history)$/).filter({ visible: true }).click();
           const mobile = page.getByRole('button', { name: 'Choose who’s included', exact: true });
           await mobile.click();
           const history = page.getByRole('region', { name: 'Period artifact and handoff history' });
