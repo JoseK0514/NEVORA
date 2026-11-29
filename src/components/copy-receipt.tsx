@@ -97,10 +97,10 @@ function Action({ href, children }: { href: string; children: ReactNode }) {
   return <div className="c-copy__action"><CorpButtonLink href={href}>{children}</CorpButtonLink></div>;
 }
 
-export function CopyReceiptView({ receipt, lang = "en" }: { receipt: CopyReceipt; lang?: ReceiptLang }) {
+export function CopyReceiptView({ receipt, rosterReturn, lang = "en" }: { receipt: CopyReceipt; rosterReturn?: string; lang?: ReceiptLang }) {
   const W = RECEIPT_WORDS[lang];
   const { command } = receipt;
-  const back = `/app/schedule?week=${command.weekStart}`;
+  const back = rosterReturn ?? rosterHref(command.weekStart);
   const week = lang === "es" ? esWeekRange(command.weekStart) : formatWeekRange(command.weekStart);
   const copied = receipt.rows.filter(row => row.status === "COMMITTED");
   const present = receipt.rows.filter(row => row.status === "SKIPPED" && row.reason === "ALREADY_SCHEDULED");
@@ -138,7 +138,7 @@ export function CopyReceiptView({ receipt, lang = "en" }: { receipt: CopyReceipt
   // One copied shift opens in Edit shift; several open the copied week (the Schedule has no person filter to pass).
   function inspectShift(own: Row[], key: "shiftId" | "existingShiftId") {
     const shiftId = own.length === 1 ? own[0][key] : undefined;
-    const weekRoster = rosterHref(command.weekStart, "all");
+    const weekRoster = rosterReturn ?? rosterHref(command.weekStart, "all");
     return shiftId ? withRosterReturn(`/app/schedule/edit?shiftId=${encodeURIComponent(shiftId)}`, weekRoster) : weekRoster;
   }
 
@@ -167,7 +167,7 @@ export function CopyReceiptView({ receipt, lang = "en" }: { receipt: CopyReceipt
           <span>{reason.label}</span>
         </Kind>
         <PersonRows rows={reason.rows} withPlace={withPlace} lang={lang} href={reason.id === "SHIFT_OVERLAP" ? own => inspectShift(own, "existingShiftId") : undefined} />
-        {reason.id === "MAX_WEEKLY_HOURS" && <CorpBody><CorpButtonLink kind="secondary" href={`/app/schedule/settings?week=${command.weekStart}&open=hours#target-hours`}>{W.reviewHours}</CorpButtonLink></CorpBody>}
+        {reason.id === "MAX_WEEKLY_HOURS" && <CorpBody><CorpButtonLink kind="secondary" href={withRosterReturn(`/app/schedule/settings?week=${command.weekStart}&open=hours#target-hours`, rosterReturn)}>{W.reviewHours}</CorpButtonLink></CorpBody>}
       </section>)}
     </CorpCard> : null}
   </Frame>;
@@ -175,9 +175,9 @@ export function CopyReceiptView({ receipt, lang = "en" }: { receipt: CopyReceipt
 
 /** The copy may or may not have run (the receipt isn't there). Checking the week comes first; a retry reuses the same
  * operation, so it never copies a shift twice. */
-export function CopyUnconfirmed({ command, operationId, actorId, lang = "en" }: { command: CopyCommand | null; operationId: string; actorId: string; lang?: ReceiptLang }) {
+export function CopyUnconfirmed({ command, operationId, actorId, rosterReturn, lang = "en" }: { command: CopyCommand | null; rosterReturn?: string; operationId: string; actorId: string; lang?: ReceiptLang }) {
   const W = RECEIPT_WORDS[lang];
-  const back = command ? `/app/schedule?week=${command.weekStart}` : "/app/schedule";
+  const back = rosterReturn ?? (command ? rosterHref(command.weekStart) : "/app/schedule");
   const into = command ? lang === "es" ? esWeekRange(command.weekStart) : formatWeekRange(command.weekStart) : "";
   return <Frame title={W.notConfirmedTitle} back={back} backLabel={W.schedule}>
     <CorpCard id="copy-result" ariaLabel={W.result}>

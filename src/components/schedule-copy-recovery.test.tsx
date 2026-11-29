@@ -111,3 +111,13 @@ it("recovers a server-captured command by its ID and preserves an unrelated pend
   expect(storage.get(key)).toBe(JSON.stringify(elsewhere));
   expect(router.refresh).toHaveBeenCalledOnce();
 });
+
+it('keeps the roster view with the receipt while the saved copy command contains only the scheduling operation', async () => {
+  const rosterReturn = '/app/schedule?week=' + original.weekStart + '&location=loc-1&by=person';
+  const render = mount({ actorId, command: original, rosterReturn });
+  await click(render());
+  await click(render());
+  expect(requests).toHaveLength(1);
+  expect(requests[0]).not.toHaveProperty('rosterReturn');
+  expect(router.push).toHaveBeenCalledWith('/app/schedule/copy-receipt?operation=' + requests[0].operationId + '&rosterReturn=' + encodeURIComponent(rosterReturn));
+});

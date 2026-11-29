@@ -1,3 +1,4 @@
+import { rosterReturnHref } from "@/lib/scheduling/roster-return";
 import { isCopyOperationId } from "@/lib/scheduling/copy-command";
 import { routeTitle } from "@/app/app/route-titles";
 import {scopedObservation} from '@/lib/company-access/observation';
@@ -20,11 +21,11 @@ export const generateMetadata = routeTitle("copied");
 export default async function CopyReceiptPage({
   searchParams,
 }: {
-  searchParams: Promise<{ operation?: string }>;
+  searchParams: Promise<{ operation?: string; rosterReturn?: string }>;
 }) {
   // IS-WA-9: like every other schedule management page, the receipt is for Owners and Managers.
   await requireRoles(MANAGER_ROLES);
-  const { operation } = await searchParams;
+  const { operation, rosterReturn } = await searchParams;
   if (!isCopyOperationId(operation)) return <CopyNotFound lang={await readAuthLang()} />; // Before the session read: the nv-lang cookie or the browser's.
   const proof = await requireSessionMutationProof();
   const source=await withOperationalCompany(proof,async()=>{
@@ -40,8 +41,11 @@ export default async function CopyReceiptPage({
   if(source.state==='unavailable')return <OperationalUnavailable lang={lang} title={lang==='es'?'Resultado de la copia no disponible':'Copy result unavailable'} reason={source.reason}/>;
   const {receipt,command}=source.data;
   // The scoped frame wraps the Corp page, so the phone band rules find the page's own title (one title, not two).
+  const origin = rosterReturnHref(rosterReturn);
+  const returnWeek = origin ? new URLSearchParams(origin.split("?")[1]).get("week") : null;
+  const back = origin && command?.weekStart === returnWeek ? origin : undefined;
   return <ScopedReadFrame observation={scopedObservation(source)}>
     {receipt && <ConfirmedCopy actorId={proof.employee.id} operationId={receipt.operationId} />}
-    {receipt ? <CopyReceiptView receipt={receipt} lang={lang} /> : <CopyUnconfirmed operationId={operation.toLowerCase()} command={command} actorId={proof.employee.id} lang={lang} />}
+    {receipt ? <CopyReceiptView receipt={receipt} rosterReturn={back} lang={lang} /> : <CopyUnconfirmed operationId={operation.toLowerCase()} command={command} actorId={proof.employee.id} rosterReturn={back} lang={lang} />}
   </ScopedReadFrame>;
 }

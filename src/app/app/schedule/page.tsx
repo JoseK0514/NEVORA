@@ -436,7 +436,7 @@ export default async function SchedulePage({
     byPersonHref: viewHref("person"), returnTo: rosterReturn, weekStart,
   } : undefined;
   const fillWeek = (triggerClassName: string) => <FillWeekSheet weekStart={weekStart} weekLabel={compactWeekRange(weekStart)} previousWeekLabel={compactWeekRange(previousWeek)}
-    selectedLocation={selectedLocation} actorId={session.id} hasShiftTimes={windowsInView.length > 0}
+    selectedLocation={selectedLocation} rosterReturn={rosterReturn} actorId={session.id} hasShiftTimes={windowsInView.length > 0}
     templates={weekTemplates.map(template => ({ id: template.id, name: template.name }))} triggerClassName={triggerClassName} />;
   const counts = scheduleStatuses ? { published: inView.filter(l => statusFor(l.id) === "PUBLISHED").length, drafts: inView.filter(l => statusFor(l.id) === "DRAFT").length } : null;
   // All locations: each held change once (a shift moved between locations is one change, not one per location).

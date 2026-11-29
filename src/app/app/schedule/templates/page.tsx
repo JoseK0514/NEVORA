@@ -111,7 +111,7 @@ export default async function ScheduleTemplatesPage({
       </TemplateFeedback> : null}
 
       <CorpCard id="st-previous" label={reuse.previous}>
-        <ScheduleCopyForm actorId={session.id} showContext command={previousCommand} className="c-btn" />
+        <ScheduleCopyForm actorId={session.id} rosterReturn={rosterReturn} showContext command={previousCommand} className="c-btn" />
       </CorpCard>
 
       {/* Closing F1 (NV-084): no saved weeks is the kit's empty card (a tinted icon, the state and what a template is for). */}
@@ -127,7 +127,7 @@ export default async function ScheduleTemplatesPage({
                 <input type="hidden" name="weekStart" value={weekStart} />
                 <input type="hidden" name="templateId" value={template.id} />
               </ActionForm>
-              <ScheduleCopyForm actorId={session.id} templateName={template.name} label={t.apply} ariaLabel={t.applyAria(template.name, weekLabel)} className={index === 0 ? "c-btn" : "c-btn c-btn--secondary"} command={{operationId:randomUUID(),kind:"TEMPLATE",weekStart,templateId:template.id}} />
+              <ScheduleCopyForm actorId={session.id} rosterReturn={rosterReturn} templateName={template.name} label={t.apply} ariaLabel={t.applyAria(template.name, weekLabel)} className={index === 0 ? "c-btn" : "c-btn c-btn--secondary"} command={{operationId:randomUUID(),kind:"TEMPLATE",weekStart,templateId:template.id}} />
             </div>
           </li>)}
         </ul>

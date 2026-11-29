@@ -11,7 +11,7 @@ import { QuietSheet } from "./quiet/quiet-sheet";
 import { ScheduleCopyForm } from "./schedule-copy-form";
 import { GenerationFeedback } from "./schedule-generation-controls";
 import { generateWeekAction } from "@/app/app/schedule/generation-actions";
-import { applyTemplateAction } from "@/app/app/schedule/templates/actions";
+import { withRosterReturn } from "@/lib/scheduling/roster-return";
 import type { GenerationActionState } from "@/app/app/schedule/generation-actions";
 import "./fill-week-sheet.css";
 
@@ -37,15 +37,17 @@ const idle: GenerationActionState = { status: "idle", message: "" };
 
 /** Fill the week (Jose, Nov 29, 2026): one sheet with the three ways to fill a week, each through its existing action:
  * Build draft from shift times, Copy previous week, or a saved week. Nothing reaches the team until Publish. */
-export function FillWeekSheet({ weekStart, weekLabel, previousWeekLabel, selectedLocation, actorId, hasShiftTimes, templates, triggerClassName, iconOnly }: {
+export function FillWeekSheet({ weekStart, weekLabel, previousWeekLabel, selectedLocation, actorId, hasShiftTimes, templates, rosterReturn, triggerClassName, iconOnly }: {
   weekStart: string; weekLabel: string; previousWeekLabel: string; selectedLocation: string; actorId: string;
-  hasShiftTimes: boolean; templates: { id: string; name: string }[]; triggerClassName: string;
+  rosterReturn?: string; hasShiftTimes: boolean; templates: { id: string; name: string }[]; triggerClassName: string;
   /** The phone band's round button: the icon, with the name for screen readers. */ iconOnly?: boolean;
 }) {
   const t = words[usePortalLang() === "es" ? "es" : "en"];
   const [open, setOpen] = useState(false);
   const [choice, setChoice] = useState<Choice>(hasShiftTimes ? "times" : "copy");
   const [state, generate, generating] = useActionState(generateWeekAction, idle);
+  const [selectedTemplate, setSelectedTemplate] = useState(templates[0]?.id);
+  const template = templates.find(item => item.id === selectedTemplate) ?? templates[0];
   const trigger = useRef<HTMLButtonElement>(null);
   const [operationId] = useState(() => crypto.randomUUID());
   const headingId = `fill-week-${weekStart}`;
@@ -69,7 +71,7 @@ export function FillWeekSheet({ weekStart, weekLabel, previousWeekLabel, selecte
         </> : <>
           <fieldset className="fw__choices"><legend className="sr-only">{t.title(weekLabel)}</legend>
             {option("times", MagicWandIcon, t.times, hasShiftTimes ? t.timesLine : t.timesUnset, !hasShiftTimes)}
-            {!hasShiftTimes ? <Link className="fw__set" href="/app/schedule/shift-times">{t.setTimes}</Link> : null}
+            {!hasShiftTimes ? <Link className="fw__set" href={withRosterReturn(`/app/schedule/shift-times?week=${weekStart}`, rosterReturn)}>{t.setTimes}</Link> : null}
             {option("copy", CopyIcon, t.copy, t.copyLine(previousWeekLabel))}
             {templates.length ? option("saved", BookmarkSimpleIcon, t.saved, t.savedLine) : null}
           </fieldset>
@@ -81,15 +83,14 @@ export function FillWeekSheet({ weekStart, weekLabel, previousWeekLabel, selecte
             <input type="hidden" name="scope" value={selectedLocation === "all" ? "ALL" : "SELECTED"} />
             {selectedLocation === "all" ? null : <input type="hidden" name="locationId" value={selectedLocation} />}
             <button type="submit" className="b-btn b-btn--teal b-btn--full" disabled={generating} aria-busy={generating || undefined}>{generating ? t.filling : t.fill}</button>
-          </form> : choice === "copy" ? <ScheduleCopyForm actorId={actorId} className="b-btn b-btn--teal b-btn--full" label={t.fill}
+          </form> : choice === "copy" ? <ScheduleCopyForm key="previous-week" actorId={actorId} rosterReturn={rosterReturn} className="b-btn b-btn--teal b-btn--full" label={t.fill}
             command={{ operationId, kind: "PREVIOUS_WEEK", weekStart }} />
-          : <form action={applyTemplateAction} className="fw__saved">
-            <input type="hidden" name="operationId" value={operationId} />
-            <input type="hidden" name="weekStart" value={weekStart} />
+          : template ? <div className="fw__saved">
             <label className="c-field"><span className="c-field__label">{t.which}</span>
-              <select className="c-in" name="templateId" defaultValue={templates[0]?.id}>{templates.map(template => <option key={template.id} value={template.id}>{template.name}</option>)}</select></label>
-            <button type="submit" className="b-btn b-btn--teal b-btn--full">{t.fill}</button>
-          </form>}
+              <select className="c-in" name="templateId" value={template.id} onChange={event => setSelectedTemplate(event.target.value)}>{templates.map(template => <option key={template.id} value={template.id}>{template.name}</option>)}</select></label>
+            <ScheduleCopyForm key={template.id} actorId={actorId} rosterReturn={rosterReturn} templateName={template.name}
+              className="b-btn b-btn--teal b-btn--full" label={t.fill} command={{ operationId, kind: "TEMPLATE", weekStart, templateId: template.id }} />
+          </div> : null}
         </>}
       </div>
     </QuietSheet> : null}

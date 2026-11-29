@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { withRosterReturn } from "@/lib/scheduling/roster-return";
 import { newOperationId } from "@/lib/scheduling/restrictions-client";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
@@ -44,10 +45,12 @@ export function ScheduleCopyForm({
   retryReceipt = false,
   receiptOperationId,
   templateName,
+  rosterReturn,
   showContext = false,
 }: {
   actorId: string;
   templateName?: string;
+  rosterReturn?: string;
   showContext?: boolean;
   label?: ReactNode;
   className?: string;
@@ -98,7 +101,7 @@ export function ScheduleCopyForm({
   function openReceipt(operationId: string) {
     startNavigation(() => {
       if (onReceipt) router.refresh();
-      else router.push(`/app/schedule/copy-receipt?operation=${operationId}`);
+      else router.push(withRosterReturn(`/app/schedule/copy-receipt?operation=${operationId}`, rosterReturn));
     });
   }
   async function send() {
@@ -210,7 +213,7 @@ export function ScheduleCopyForm({
       {pending && !onReceipt && !working && (
         <p>
           <Link prefetch={false}
-            href={`/app/schedule/copy-receipt?operation=${pending.operationId}`}
+            href={withRosterReturn(`/app/schedule/copy-receipt?operation=${pending.operationId}`, rosterReturn)}
           >
             {t.viewOriginal(pending.operationId)}
           </Link>

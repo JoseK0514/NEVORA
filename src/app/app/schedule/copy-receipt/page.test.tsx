@@ -28,7 +28,7 @@ rs.mock('@/components/company-access/scoped-read-frame',()=>({ScopedReadFrame:({
 beforeEach(()=>{operationalPageFixture.denied=false;fixtures.receipt=null;fixtures.command=null;language.value='en';language.fail=false;language.cookie='en';});
 
 const operationId='11111111-1111-4111-8111-111111111111';
-const render=async(operation=operationId)=>renderToStaticMarkup(await Page({searchParams:Promise.resolve({operation})}));
+const render=async(operation=operationId, rosterReturn?: string)=>renderToStaticMarkup(await Page({searchParams:Promise.resolve({operation,rosterReturn})}));
 const text=(html:string)=>html.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
 const availability={code:'AVAILABILITY_NOT_SUBMITTED',message:"This week's availability has not been confirmed; normal availability was used."};
 const overlap={code:'MULTIPLE_SHIFTS_SAME_DAY',message:'Employee already has a scheduled shift on this day.'};
@@ -215,4 +215,12 @@ it('separates exact matches from real collisions and links to existing work', as
  expect(html).toContain('id="copy-existing"');
  expect(text(html)).toContain('Overlaps another shift');
  expect(html).toContain(`href="/app/schedule/edit?shiftId=conflicting&amp;rosterReturn=${encodeURIComponent('/app/schedule?week=2026-10-19&location=all')}"`);
+});
+
+it('returns a completed copy to the originating view of the destination week', async () => {
+  const origin = '/app/schedule?week=2026-10-19&location=loc-2&by=person';
+  fixtures.receipt = receipt([row('confirmed', 'COMMITTED')]);
+  expect(await render(operationId, origin)).toContain('href="/app/schedule?week=2026-10-19&amp;location=loc-2&amp;by=person"');
+  expect(await render(operationId, origin.replace('10-19', '10-12'))).not.toContain('by=person');
+  expect(await render(operationId, 'https://example.com')).not.toContain('https://example.com');
 });
