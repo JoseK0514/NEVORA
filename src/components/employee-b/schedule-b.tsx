@@ -176,22 +176,22 @@ export function ScheduleB(props: ScheduleBProps) {
 
 /* ---------- Open shifts (Schedule ?view=open), one of the three tabs of "Pick up and swap" ---------- */
 export type OpenB = {id: string; date: string; hours: string; facts: string; place: string; href: string; requested: boolean; nextWeek: boolean; label: string};
-export function OpenShiftsB({backHref, weekStart, rows, empty, blocked, unavailableHref, note, lang}: {backHref: string; weekStart: string; rows: OpenB[] | null; empty: boolean; blocked: ReactNode; unavailableHref: string; note: string; lang?: FormatLang}) {
+export function OpenShiftsB({backHref, weekStart, selectedDay, rows, empty, blocked, unavailableHref, note, lang}: {backHref: string; weekStart: string; selectedDay?: string; rows: OpenB[] | null; empty: boolean; blocked: ReactNode; unavailableHref: string; note: string; lang?: FormatLang}) {
   const t = workCopy(lang);
   return <BScreen back>
     {/* The same place as /app/exchange's Open shifts: the same hero and tabs. */}
     <ExchangeHeroB tab="open" back={backHref}/>
     <BStack>
       {rows === null ? <BCard title={t.openShifts}><div className="es-state"><p className="b-state">{t.couldntCheckOpen}</p>
-        <BButtonLink href={unavailableHref} kind="quiet" full>{t.openShiftRequests}</BButtonLink></div><PostedShiftsLink weekStart={weekStart} lang={lang}/></BCard>
-        : empty ? <BCard label={t.openShifts}><OpenShiftsEmptyB alertsHref={accountToolFromSchedule('device-alerts', {week: weekStart, view: 'open'})}/><PostedShiftsLink weekStart={weekStart} lang={lang}/></BCard>
+        <BButtonLink href={unavailableHref} kind="quiet" full>{t.openShiftRequests}</BButtonLink></div><PostedShiftsLink weekStart={weekStart} day={selectedDay} lang={lang}/></BCard>
+        : empty ? <BCard label={t.openShifts}><OpenShiftsEmptyB alertsHref={accountToolFromSchedule('device-alerts', {week: weekStart, day: selectedDay, view: 'open'})}/><PostedShiftsLink weekStart={weekStart} day={selectedDay} lang={lang}/></BCard>
         : <BCard title={t.youCanPickUp} count={rows.filter(row => !row.requested).length || undefined}>
           <BList>{rows.map(row => <BRow key={row.id} lead={<BDay date={row.date} spoken lang={lang}/>} title={row.hours}
             chip={row.requested ? <BChip tone="amber">{t.waiting}</BChip> : undefined}
             sub={<><span className="eb-line"><Dotted text={row.facts} lang={lang}/></span><span className="eb-line"><Dotted lang={lang} text={row.nextWeek ? `${row.place} · ${t.nextWeekTag}` : row.place}/></span></>}
             trail={<BButtonLink href={row.href} kind="ghost" label={row.label} prefetch={false}>{row.requested ? t.view : t.pickUp}</BButtonLink>}/>)}</BList>
           <BCardNote>{note}</BCardNote>
-          <PostedShiftsLink weekStart={weekStart} lang={lang}/>
+          <PostedShiftsLink weekStart={weekStart} day={selectedDay} lang={lang}/>
         </BCard>}
       {blocked ? <BCard label={t.whyNotAvailable}><div className="es-blocked"><span className="b-sr">{t.whyNotAvailable}</span><BIcon tone="grey"><InfoIcon weight="bold"/></BIcon>{blocked}</div></BCard> : null}
     </BStack>

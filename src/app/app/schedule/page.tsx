@@ -1,3 +1,4 @@
+import { hasScheduleReceipt } from "@/lib/scheduling/route-receipt.server";
 import { routeTitle } from "@/app/app/route-titles";
 import type { ReactNode } from "react";
 import { costCopy } from "@/components/wages/cost-copy";
@@ -95,9 +96,6 @@ export default async function SchedulePage({
     published?: string;
     updated?: string;
     deleted?: string;
-    copied?: string;
-    skipped?: string;
-    copyWarnings?: string;
     deadlineSaved?: string;
     acknowledged?: string;
     publishCheck?: string;
@@ -470,16 +468,17 @@ export default async function SchedulePage({
     const location = locations.find(item => item.id === params.published);
     return location && statusFor(location.id) === "PUBLISHED" ? { title: M.published(location.shortName), line: M.publishedLine(week) } : null;
   })();
-  /* Final polish (Nov 20, 2026; confirmations review A #3): publishing held changes answers with the same done card as a
-   * first publication (it was a sentence on the band). The flag is the action's own redirect, as before. */
-  const changesMoment = !publishedMoment && params.changesPublished ? { title: M.changesPublished, line: M.changesPublishedLine } : null;
+  const hasResultHint = !!(params.updated || params.deleted || params.changesPublished || params.deadlineSaved || params.warning);
+  const confirmedResult = !params.error && hasResultHint && await hasScheduleReceipt(await requireSessionMutationProof(), params);
+  // The publication action confirms held changes for this session and destination.
+  const changesMoment = !publishedMoment && confirmedResult && params.changesPublished ? { title: M.changesPublished, line: M.changesPublishedLine } : null;
   const doneMoment = publishedMoment ?? changesMoment;
   const doneKey = `${weekStart}:${params.published ?? "changes"}`;
   const updatesOn = doneMoment ? pathEnabled("/app/updates", (await currentPresentation()).modules) : false;
   /* Final polish (confirmations review A #4): the day opened after a shift is saved, changed or deleted ("day" in the
    * address, the actions' own redirect) keeps the Direction B frame. What was saved is one inline done line; the day and
    * place are a facts line with the way back to the week. Nothing about when this view appears changes. */
-  const reviewDone = params.updated ? <><b>{t.shiftUpdated}</b>{pending ? <span>{t.publishWhenReady}</span> : null}</> : params.deleted ? <b>{t.shiftDeleted}</b> : null;
+  const reviewDone = !confirmedResult ? null : params.updated ? <><b>{t.shiftUpdated}</b>{pending ? <span>{t.publishWhenReady}</span> : null}</> : params.deleted ? <b>{t.shiftDeleted}</b> : null;
   const reviewContext = (phone: boolean) => reviewDay ? <div className="c-sched-review manager-schedule-context manager-issue-target" id={phone ? undefined : "schedule-review"} tabIndex={phone ? undefined : -1}>
     {reviewDone ? <p className="c-sched-review__done" role={phone && lang !== "es" ? undefined : "status"}><BDoneMark /><span className="c-sched-review__dt">{reviewDone}</span></p> : null}
     <p className="c-sched-review__ctx"><span className="c-sched-review__k">{t.openedForReview}</span><span className="b-sr">: </span><BSegs className="c-sched-review__v" parts={[`${dayLabel(reviewDay).weekday}, ${dayLabel(reviewDay).day}`, locationName]} /></p>
@@ -503,7 +502,7 @@ export default async function SchedulePage({
                 {/* Review Nov 14 (AR-9): team Availability had no menu entry for an Owner or Manager; it opens here, on the
                   week being planned, before the week is built. */}
                 <Link className="nevora-action-menu-item" href={`/app/availability?week=${weekStart}`}><strong>{t.availability}</strong><span className="b-sr">, </span><span className="c-menu-value">{t.whoCanWork}</span></Link>
-                <ScheduleCopyForm actorId={session.id} className="nevora-action-menu-item c-sched-menu-copy" label={<strong>{t.copyPreviousWeek}</strong>} command={{operationId:randomUUID(),kind:"PREVIOUS_WEEK",weekStart}} />
+                <ScheduleCopyForm actorId={session.id} className="nevora-action-menu-item c-sched-menu-copy" label={<strong>{selectedLocation !== "all" ? t.copyPreviousWeekAll : t.copyPreviousWeek}</strong>} command={{operationId:randomUUID(),kind:"PREVIOUS_WEEK",weekStart}} />
                 <Link className="nevora-action-menu-item" href={`/app/schedule/templates?week=${weekStart}`}><strong>{t.weekTemplates}</strong></Link>
                 {session.role === "OWNER" && inView.length > 0 && <a className="nevora-action-menu-item" href="#schedule-labor-cost"><strong>{costCopy(costLang).title}</strong></a>}
                 <PrintScheduleButton />
@@ -554,15 +553,14 @@ export default async function SchedulePage({
     notes: <>
       {planningCard("phone-planning-week")}
       {repairNote("b")}
-      <ScheduleRouteFeedback lang={lang} error={params.error} warning={params.warning} dismissHref={dismissHref}/>
+      <ScheduleRouteFeedback lang={lang} error={params.error} warning={params.warning} scoped={!confirmedResult} reviewChange={hasResultHint && !confirmedResult} dismissHref={dismissHref}/>
       {doneMoment ? <div className="b-sched-done b-done-host--flush"><BState kind="done" title={doneMoment.title} line={doneMoment.line}
         extra={publishedMoment ? <Celebration kind="SCHEDULE_PUBLISHED" eventKey={doneKey} confirmed /> : undefined}
         action={updatesOn ? { label: M.sendUpdate, href: "/app/updates/compose" } : undefined} /></div> : null}
       {reviewContext(true)}
-      {!reviewDay && params.updated ? <CorpNote announce>{pending ? t.shiftUpdatedPublishNote : t.shiftUpdatedNote}</CorpNote> : null}
-      {!reviewDay && params.deleted ? <CorpNote announce>{t.shiftDeletedNote}</CorpNote> : null}
-      {params.deadlineSaved ? <CorpNote announce>{t.deadlineUpdated}</CorpNote> : null}
-      {params.copied !== undefined ? <CorpNote announce>{t.copiedShort(params.copied, params.skipped ?? "0")}</CorpNote> : null}
+      {confirmedResult && !reviewDay && params.updated ? <CorpNote announce>{pending ? t.shiftUpdatedPublishNote : t.shiftUpdatedNote}</CorpNote> : null}
+      {confirmedResult && !reviewDay && params.deleted ? <CorpNote announce>{t.shiftDeletedNote}</CorpNote> : null}
+      {confirmedResult && params.deadlineSaved ? <CorpNote announce>{t.deadlineUpdated}</CorpNote> : null}
     </>,
   };
   return withRepair(
@@ -584,14 +582,9 @@ export default async function SchedulePage({
           </span>
         </>}
         sub={<><span className="c-sched-sub__long">{todayLong}</span><span className="c-sched-sub__short">{todayShort}</span></>} />
-      {!reviewDay && params.updated ? <CorpNote announce>{pending ? t.shiftUpdatedPublishNote : t.shiftUpdatedNote}</CorpNote> : null}
-      {!reviewDay && params.deleted ? <CorpNote announce>{t.shiftDeletedNote}</CorpNote> : null}
-      {params.deadlineSaved ? <CorpNote announce>{t.deadlineUpdated}</CorpNote> : null}
-      {params.copied !== undefined ? (
-        <p role="status" className={Number(params.skipped ?? 0) > 0 ? "c-note c-note--warn" : "c-note"}><span>
-          {t.copiedLong(params.copied, params.skipped ?? "0", params.copyWarnings ?? "0")}
-        </span></p>
-      ) : null}
+      {confirmedResult && !reviewDay && params.updated ? <CorpNote announce>{pending ? t.shiftUpdatedPublishNote : t.shiftUpdatedNote}</CorpNote> : null}
+      {confirmedResult && !reviewDay && params.deleted ? <CorpNote announce>{t.shiftDeletedNote}</CorpNote> : null}
+      {confirmedResult && params.deadlineSaved ? <CorpNote announce>{t.deadlineUpdated}</CorpNote> : null}
 
       <p className="mws-print-title" aria-hidden="true">{workspace.name} · {formatWeekRange(weekStart)} · {locationName} · {t.timesIn(workspace.timeZone.replaceAll("_", " "))}</p>
       <ManagerIssueFocus prefix="schedule-" />
@@ -604,7 +597,7 @@ export default async function SchedulePage({
         b={bSchedule}
         notices={<>
           {/* Review F3 (NV-090): route errors and warnings sit under the band, above the grid, not inside the band. */}
-          <ScheduleRouteFeedback lang={lang} error={params.error} warning={params.warning} dismissHref={dismissHref}/>
+          <ScheduleRouteFeedback lang={lang} error={params.error} warning={params.warning} scoped={!confirmedResult} reviewChange={hasResultHint && !confirmedResult} dismissHref={dismissHref}/>
           {/* Phase 7 (moments): the published result is the first card under the band, so the band keeps its week stepper and
             * its height exactly as on a normal load (it used to sit above the stepper and push it onto the canvas). */}
           {doneMoment ? (

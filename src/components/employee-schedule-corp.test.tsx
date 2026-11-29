@@ -90,3 +90,15 @@ it('shows the address for a visible assignment and drops it on an unavailable we
   expect(html({state: 'unavailable', shifts: [row]})).not.toContain('21 Calle Norte');
   expect(html({shifts: [{...row, locationAddress: null}]})).not.toContain('class="assignment-address"');
 });
+
+it('carries the selected Schedule day through coworker offers, posted work and alerts', () => {
+  const selectedDay = '2026-10-30';
+  const week = '2026-10-26';
+  const offer = {id:'offer', date:selectedDay, startTime:'09:00', endTime:'15:00', location:'Condado', position:'Barista', href:'/app/exchange'};
+  const mySchedule = html({selectedDay, openShifts:{available:[offer], requested:[]}});
+  expect(mySchedule).toContain(`href="/app/schedule?week=${week}&amp;view=open&amp;day=${selectedDay}"`);
+  const offers = html({view:'open', selectedDay});
+  expect(offers).toContain(`href="/app/schedule?week=${week}&amp;day=${selectedDay}"`);
+  expect(offers).toContain(`href="/app/exchange/open-shifts?week=${week}&amp;day=${selectedDay}"`);
+  expect(offers).toContain(`href="/app/profile/device-alerts?from=schedule&amp;week=${week}&amp;day=${selectedDay}&amp;view=open"`);
+});

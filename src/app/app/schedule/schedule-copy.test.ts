@@ -53,3 +53,9 @@ it('writes dates and times the voice guide way, and leaves English as it was', (
   expect(zonedDay('2026-12-07T13:00:00Z', 'America/Puerto_Rico', 'es', true)).toBe('lun, 7 dic, 9:00 a. m.');
   expect(zonedDay('2026-12-07T13:00:00Z', 'America/Puerto_Rico', 'en', true)).toBe(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Puerto_Rico', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date('2026-12-07T13:00:00Z')));
 });
+
+
+it('names the cross-location copy action in English and Spanish', () => {
+  expect(SCHEDULE_WORDS.en.page.copyPreviousWeekAll).toBe('Copy previous week for all locations');
+  expect(SCHEDULE_WORDS.es.page.copyPreviousWeekAll).toBe('Copiar la semana anterior para todas las localidades');
+});

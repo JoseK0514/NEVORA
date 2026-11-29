@@ -2,6 +2,15 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, expect, it, rs } from '@rstest/core';
 import SchedulePage from './page';
+import {rememberScheduleReceipt} from '@/lib/scheduling/route-receipt.server';
+import {managementProof} from '@/test/fixtures/management';
+
+const receiptCookies = rs.hoisted(() => new Map<string, string>());
+rs.mock('@/lib/workspace-routing/cookies.server', () => ({workspaceCookies: async () => ({
+  get: (key: string) => ({value: receiptCookies.get(key)}),
+  set: (key: string, value: string) => receiptCookies.set(key, value),
+})}));
+beforeEach(() => { receiptCookies.clear(); });
 const f=rs.hoisted(()=>({pending:null as unknown,positions:[] as {id:string,name:string}[], shifts:[] as Record<string,unknown>[], employees:[] as Record<string,unknown>[], history:[] as Record<string,unknown>[], captured:[] as Record<string,unknown>[], managerReads:rs.fn(), dashboard:null as unknown, statuses:[] as {locationId:string,status:string}[], locations:[] as {id:string,shortName:string}[],enabled:true,active:true,role:'EMPLOYEE',reads:rs.fn(),before:[{sourceShiftId:'self-shift',employeeId:'self',locationId:'2',date:'2026-10-05',startTime:'08:00',endTime:'12:00',isDesignatedLead:false,isCalloutApproved:false}],after:[{sourceShiftId:'self-shift',employeeId:'self',locationId:'2',date:'2026-10-05',startTime:'09:00',endTime:'12:00',isDesignatedLead:false,isCalloutApproved:false}]}));
 rs.mock('next/navigation',()=>({useRouter:()=>({push:rs.fn()})}));
 rs.mock('next/link',()=>({default:({children,...props}:React.ComponentProps<'a'>)=>createElement('a',props,children)}));
@@ -226,11 +235,18 @@ it('unknown scoped route codes stay generic and cannot manufacture success or ec
  expect(output).not.toContain('UNTRUSTED_QUERY_TEXT');expect(output).not.toContain('constructor');expect(output).not.toContain('form-success');
  expect(output).not.toContain('Shift saved');expect(output).not.toContain('Shift saved.');expect(output).not.toContain('Shift deleted.');expect(output).not.toContain('Managed published');
 });
-it('preserves the existing Company error and warning messages',async()=>{
- f.role='MANAGER';
- const output=renderToStaticMarkup(await SchedulePage({searchParams:Promise.resolve({week:'2026-10-05',error:'INVALID_SHIFT',warning:'OUTSIDE_AVAILABILITY'})}));
- expect(output).toContain('Couldn’t open that shift. Pick it again from this week.');expect(output).toContain("Shift saved, but it is outside the employee&#x27;s submitted availability.");
- expect(output).toContain('role="alert"');expect(output).toContain('role="status"');
+it('preserves the Company error and the committed write warning', async () => {
+  f.role = 'MANAGER';
+  const warning = {week:'2026-10-05', warning:'OUTSIDE_AVAILABILITY'};
+  const committedCopy = "Shift saved, but it is outside the employee&#x27;s submitted availability.";
+  await rememberScheduleReceipt({...managementProof('self'), sessionTokenHash:'a'.repeat(64)}, '/app/schedule?week=2026-10-05&warning=OUTSIDE_AVAILABILITY');
+  const success = await page(warning);
+  expect(success).toContain(committedCopy);
+  expect(success).toContain('role="status"');
+  const error = await page({...warning, error:'INVALID_SHIFT'});
+  expect(error).toContain('Couldn’t open that shift. Pick it again from this week.');
+  expect(error).toContain('role="alert"');
+  expect(error).not.toContain(committedCopy);
 });
 it('Corporate: the week card names the week and its state, open shifts offer Find cover, and an unplanned location offers Plan',async()=>{
  f.role='MANAGER';f.locations=[{id:'main',shortName:'Main Office'},{id:'west',shortName:'West Office'}];
@@ -420,4 +436,22 @@ it('reads the generation snapshot only when opening the planning controls', asyn
   const planning = await SchedulePage({ searchParams: Promise.resolve({ week: '2026-10-05', plan: '1' }) });
   expect(renderToStaticMarkup(planning)).toContain('Build draft');
   expect(f.managerReads).toHaveBeenCalledWith('review');
+});
+
+it('names the company-wide copy before an Owner can activate it from a single location', async () => {
+  f.role = 'OWNER';
+  f.locations = [{id: 'main', shortName: 'Main Office'}, {id: 'west', shortName: 'West Office'}];
+  expect(await page({location: 'west'})).toContain('Copy previous week for all locations');
+});
+
+it.each([
+  [{day: '2026-10-07', deleted: '1'}, 'Shift deleted'],
+  [{updated: '1'}, 'Shift saved'],
+  [{changesPublished: '1'}, 'Changes published'],
+  [{deadlineSaved: '1'}, 'Availability deadline updated'],
+  [{copied: '98', skipped: '0'}, 'Copied 98'],
+  [{warning: 'MULTIPLE_SHIFTS_SAME_DAY'}, 'Changes saved.'],
+] as const)('requires evidence of a write before showing an Owner receipt for %j', async (hints, result) => {
+  f.role = 'OWNER';
+  expect(await page(Object.fromEntries(Object.entries(hints)))).not.toContain(result);
 });

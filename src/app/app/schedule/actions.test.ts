@@ -1,6 +1,13 @@
+import {hasScheduleReceipt} from "@/lib/scheduling/route-receipt.server";
 import { managementProof } from "../../../test/fixtures/management";
 import { readFileSync } from 'node:fs';
 import { beforeEach, expect, it, rs } from '@rstest/core';
+const resultCookies = rs.hoisted(() => new Map<string, string>());
+rs.mock('@/lib/workspace-routing/cookies.server', () => ({workspaceCookies: async () => ({
+  get: (key: string) => ({value: resultCookies.get(key)}),
+  set: (key: string, value: string) => resultCookies.set(key, value),
+})}));
+beforeEach(() => { resultCookies.clear(); });
 const m=rs.hoisted(()=>({
   insert:rs.fn(async (_input: unknown)=> 'new'), update:rs.fn(async()=>true), remove:rs.fn(async()=>true), publish:rs.fn(async()=>({published:true})),publishChanges:rs.fn(async(_input:unknown)=>({published:true})),statuses:rs.fn(async(_week:string)=>[{scheduleId:'a',locationId:'loc-1',status:'PUBLISHED'},{scheduleId:'b',locationId:'loc-2',status:'DRAFT'}]),
   copy:rs.fn(async()=>({operationId:'11111111-1111-4111-8111-111111111111',rows:[]})),
@@ -195,4 +202,14 @@ it.each([publishScheduleAction,publishScheduleChangesAction])('publication hard 
  const writer=action===publishScheduleAction?m.publish:m.publishChanges;writer.mockRejectedValueOnce(new ManualAssignmentConflictError('EMPLOYEE_INACTIVE','Inactive employees cannot be scheduled.'));
  await expect(action(form())).rejects.toMatchObject({destination:'/app/schedule?week=2030-10-07&error=EMPLOYEE_INACTIVE'});
  expect(m.provider).not.toHaveBeenCalled();
+});
+
+it('only a committed edit confirms its exact roster result', async () => {
+  const target = {week:'2030-10-07', location:'loc-1', day:'2030-10-07', updated:'1'};
+  const proof = managementProof('M');
+  m.update.mockResolvedValueOnce(false);
+  await expect(updateShiftAction(form())).rejects.toMatchObject({destination:'/app/schedule?week=2030-10-07&error=INVALID_SHIFT'});
+  expect(await hasScheduleReceipt(proof, target)).toBe(false);
+  await expect(updateShiftAction(form())).rejects.toMatchObject({destination:'/app/schedule?week=2030-10-07&location=loc-1&day=2030-10-07&updated=1#schedule-employee-E'});
+  expect(await hasScheduleReceipt(proof, target)).toBe(true);
 });

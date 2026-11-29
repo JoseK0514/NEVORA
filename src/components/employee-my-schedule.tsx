@@ -1,4 +1,4 @@
-import {postedShiftsFromSchedule} from '@/lib/employee-posted-shifts-navigation';
+import {coworkerOfferLinks, postedShiftsFromSchedule} from '@/lib/employee-posted-shifts-navigation';
 import {workCopy} from './employee-b/work-copy';
 import Link from 'next/link';
 import {dateRange} from '@/lib/duration-format';
@@ -160,6 +160,7 @@ export function EmployeeMySchedule(props: EmployeeMyScheduleProps & { corporate?
   const review = confirmation && state !== 'unavailable' && view === 'mine';
   // The chosen day: the one asked for, else today in this week, else the week's first day.
   const chosen = selectedDay && dates.includes(selectedDay) ? selectedDay : dates.includes(today) ? today : dates[0];
+  const offerLinks = coworkerOfferLinks(weekStart, selectedDay);
   const dayShifts = shifts.filter(shift => shift.date === chosen);
   // The rest of the week after the chosen day; on the current week, only shifts that haven't ended.
   const past = weekStart < currentWeek;
@@ -193,11 +194,11 @@ export function EmployeeMySchedule(props: EmployeeMyScheduleProps & { corporate?
     </QuietBar>
     </div>
     {modules.marketplace ? <QuietSegments label={t.views} items={[
-      { href: `/app/schedule?week=${weekStart}`, label: t.myShifts, current: view === 'mine' },
-      { href: `/app/schedule?week=${weekStart}&view=open`, label: openCount ? t.openShiftsCount(openCount) : t.openShifts, current: view === 'open' },
+      { href: offerLinks.schedule, label: t.myShifts, current: view === 'mine' },
+      { href: offerLinks.offers, label: openCount ? t.openShiftsCount(openCount) : t.openShifts, current: view === 'open' },
     ]} /> : null}
 
-    {modules.marketplace ? <QuietList><QuietRow title={workCopy(lang).postedShifts} href={view === 'open' ? `/app/exchange/open-shifts?week=${weekStart}` : postedShiftsFromSchedule(weekStart, selectedDay && dates.includes(selectedDay) ? selectedDay : null)}/></QuietList> : null}
+    {modules.marketplace ? <QuietList><QuietRow title={workCopy(lang).postedShifts} href={view === 'open' ? offerLinks.postings : postedShiftsFromSchedule(weekStart, selectedDay && dates.includes(selectedDay) ? selectedDay : null)}/></QuietList> : null}
     {view === 'open' ? <OpenShifts open={props.openShifts} lang={lang} t={t} /> : <>
       <nav className="q-wk" aria-label={t.daysInWeek}>
         {dates.map(date => {

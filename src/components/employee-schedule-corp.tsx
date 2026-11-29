@@ -1,7 +1,7 @@
 import './employee-schedule-corp.css';
 import Link from 'next/link';
 import { keepWhole } from '@/lib/keep-whole';
-import {postedShiftsFromSchedule} from '@/lib/employee-posted-shifts-navigation';
+import {coworkerOfferLinks, postedShiftsFromSchedule} from '@/lib/employee-posted-shifts-navigation';
 import { ALL_MODULES_ON } from '@/lib/workspace-presentation/modules';
 import { CaretLeftIcon } from '@phosphor-icons/react/dist/ssr/CaretLeft';
 import { CaretRightIcon } from '@phosphor-icons/react/dist/ssr/CaretRight';
@@ -49,7 +49,7 @@ function allLedNote(lead: boolean, shifts: Shift[], t: ScheduleCopy) {
   return lead && shifts.length > 1 && shifts.every(shift => shift.isDesignatedLead === true) ? t.leadAll(shifts.length) : null;
 }
 
-function OpenShiftCards({ open, weekStart, lang, t }: { open: EmployeeMyScheduleProps['openShifts']; weekStart: string; lang: ScheduleLang; t: ScheduleCopy }) {
+function OpenShiftCards({ open, weekStart, day, lang, t }: {day?: string;  open: EmployeeMyScheduleProps['openShifts']; weekStart: string; lang: ScheduleLang; t: ScheduleCopy }) {
   if (!open) return <CorpCard label={t.openShifts}><CorpBody><p className="c-esched__state">{t.couldntCheckOpen}</p>
     <CorpButtonLink href="/app/exchange?tab=available" kind="secondary" size="md" full>{t.openRequests}</CorpButtonLink></CorpBody></CorpCard>;
   const card = (shift: OpenShift, requested: boolean) => <CorpCard key={shift.id} label={keepWhole(dayFmt(shift.date, { weekday: 'short', month: 'short', day: 'numeric' }, lang))}
@@ -66,7 +66,7 @@ function OpenShiftCards({ open, weekStart, lang, t }: { open: EmployeeMySchedule
     {empty ? <section className="c-card" aria-labelledby="open-empty-title"><div className="c-esched__empty">
       <h2 className="c-esched__empty-title" id="open-empty-title">{t.noOpen}</h2>
       <p className="c-esched__empty-body">{t.offersShow}</p>
-      <Link className="c-link" href={accountToolFromSchedule('device-alerts', {week: weekStart, view: 'open'})}>{t.getAlerts}<CaretRightIcon className="c-esched__caret" weight="bold" aria-hidden="true" /></Link>
+      <Link className="c-link" href={accountToolFromSchedule('device-alerts', {week: weekStart, day, view: 'open'})}>{t.getAlerts}<CaretRightIcon className="c-esched__caret" weight="bold" aria-hidden="true" /></Link>
     </div></section>
       : <p className="c-esched__lede">{open.available.length ? t.atYourLocations : t.yourOpenRequests}</p>}
     {open.requested.map(shift => card(shift, true))}
@@ -102,10 +102,12 @@ export function EmployeeScheduleCorp(props: EmployeeMyScheduleProps) {
   const unpublishedNames = (props.unpublishedLocationIds ?? []).map(nameOf).filter(Boolean);
   const publishedNames = [...new Set(shifts.map(shift => nameOf(shift.locationId)).filter(Boolean))];
   const total = shifts.reduce((sum, shift) => sum + shiftMinutes(shift), 0);
+  const chosen = selectedDay && dates.includes(selectedDay) ? selectedDay : null;
+  const offerLinks = coworkerOfferLinks(weekStart, chosen);
   const offers = props.openShifts;
   const hasCoworkerActivity = !offers || offers.available.length > 0 || offers.requested.length > 0 || !!offers.unavailable?.length;
   const coworker = hasCoworkerActivity ? {
-    href: `/app/schedule?week=${weekStart}&view=open`,
+    href: offerLinks.offers,
     title: offers?.available.length ? w.openToPickUp(offers.available.length) : w.youCanPickUp,
     detail: !offers ? t.couldntCheck : offers.available.length
       ? keepWhole([...new Set(offers.available.slice(0, 2).map(shift => dayFmt(shift.date, { weekday: 'short', month: 'short', day: 'numeric' }, lang)))].join(t.and))
@@ -113,7 +115,6 @@ export function EmployeeScheduleCorp(props: EmployeeMyScheduleProps) {
   } : null;
   const review = confirmation && state !== 'unavailable';
   // A chosen day (?day=…) narrows the list to that day; otherwise the list is the week (only what's still ahead this week).
-  const chosen = selectedDay && dates.includes(selectedDay) ? selectedDay : null;
   const postedHref = postedShiftsFromSchedule(weekStart, chosen);
   const listed = chosen ? shifts.filter(shift => shift.date === chosen)
     : weekStart === currentWeek ? shifts.filter(shift => hasNotEnded(shift, observedAt, timeZone)) : shifts;
@@ -140,11 +141,11 @@ export function EmployeeScheduleCorp(props: EmployeeMyScheduleProps) {
     })) : null;
     return <CorpPage className="c-esched" labelledBy="open-title">
     {/* Direction B: the phone screen (phones only). */}
-    <OpenShiftsB weekStart={weekStart} backHref={`/app/schedule?week=${weekStart}`} rows={bRows} empty={!!open && !open.available.length && !open.requested.length} unavailableHref="/app/exchange?tab=available"
+    <OpenShiftsB weekStart={weekStart} selectedDay={chosen ?? undefined} backHref={offerLinks.schedule} rows={bRows} empty={!!open && !open.available.length && !open.requested.length} unavailableHref="/app/exchange?tab=available"
       blocked={open?.unavailable?.length ? <BlockedOpenShifts shifts={open.unavailable} /> : null} note={t.confirmsNote} lang={lang} />
-    <CorpNav back={{ href: `/app/schedule?week=${weekStart}`, label: t.schedule }} title={t.openShifts} titleId="open-title" />
-    <CorpCard as="div" ariaLabel={w.postedShifts}><CorpRows><li><CorpRow href={`/app/exchange/open-shifts?week=${weekStart}`} title={w.postedShifts}/></li></CorpRows></CorpCard>
-    <OpenShiftCards open={props.openShifts} weekStart={weekStart} lang={lang} t={t} />
+    <CorpNav back={{ href: offerLinks.schedule, label: t.schedule }} title={t.openShifts} titleId="open-title" />
+    <CorpCard as="div" ariaLabel={w.postedShifts}><CorpRows><li><CorpRow href={offerLinks.postings} title={w.postedShifts}/></li></CorpRows></CorpCard>
+    <OpenShiftCards open={props.openShifts} weekStart={weekStart} day={chosen ?? undefined} lang={lang} t={t} />
   </CorpPage>;
   }
 

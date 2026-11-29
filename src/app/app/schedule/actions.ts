@@ -1,6 +1,7 @@
 "use server";
 
 import { rosterReturnHref, withRosterReturn } from "@/lib/scheduling/roster-return";
+import { rememberScheduleReceipt } from "@/lib/scheduling/route-receipt.server";
 import { hoursReturnHref } from "@/lib/scheduling/team-hours";
 import { requireSessionMutationProof } from "@/lib/auth/session";
 import { assertWorkforcePermission } from "@/lib/workforce/authority.server";
@@ -146,7 +147,7 @@ async function createShiftBatch(form: FormData, proof: Awaited<ReturnType<typeof
   }
   revalidatePath("/app/schedule");
   returnToHoursReview(form, warningCode);
-  redirect((rosterReturnHref(form.get("rosterReturn")) ?? scheduleUrl(weekStart)) + (warningCode ? `&warning=${encodeURIComponent(warningCode)}` : ""));
+  redirect(await rememberScheduleReceipt(proof, (rosterReturnHref(form.get("rosterReturn")) ?? scheduleUrl(weekStart)) + (warningCode ? `&warning=${encodeURIComponent(warningCode)}` : "")));
 }
 
 /**
@@ -240,10 +241,10 @@ export async function createShiftAction(formData: FormData) {
   const warning = validation?.issues.find((issue) => issue.severity === "warning");
   returnToHoursReview(formData, warning?.code);
   redirect(
-    shiftReturnUrl(formData,
+    await rememberScheduleReceipt(proof, shiftReturnUrl(formData,
       { weekStart, locationId, date, employeeId },
       warning ? `&warning=${encodeURIComponent(warning.code)}` : "",
-    ),
+    )),
   );
 }
 
@@ -332,7 +333,7 @@ export async function publishScheduleChangesAction(formData: FormData) {
   if(!await currentPublicationAdmission(proof,admission,locationId?[locationId]:null))redirect('/app/schedule?error=ACCESS_DENIED');
 
   revalidatePath("/app/schedule");
-  redirect(scheduleUrl(weekStart, published ? "&changesPublished=1" : "&error=NO_PENDING_CHANGES"));
+  redirect(await rememberScheduleReceipt(proof, scheduleUrl(weekStart, published ? "&changesPublished=1" : "&error=NO_PENDING_CHANGES")));
 }
 
 /**
@@ -414,10 +415,10 @@ export async function updateShiftAction(formData: FormData) {
 
   returnToHoursReview(formData, warning?.code);
   redirect(
-    shiftReturnUrl(formData,
+    await rememberScheduleReceipt(proof, shiftReturnUrl(formData,
       { weekStart: existing.weekStart, locationId: existing.locationId, date, employeeId },
       `&updated=1${warning ? `&warning=${encodeURIComponent(warning.code)}` : ""}`,
-    ),
+    )),
   );
 }
 
@@ -451,7 +452,7 @@ export async function deleteShiftAction(formData: FormData) {
 
   revalidatePath("/app/schedule");
   returnToHoursReview(formData);
-  redirect(shiftReturnUrl(formData, existing, "&deleted=1"));
+  redirect(await rememberScheduleReceipt(proof, shiftReturnUrl(formData, existing, "&deleted=1")));
 }
 
 /** Copies through the receipt-based service; retries must reuse the submitted operationId. */
@@ -511,5 +512,5 @@ export async function setAvailabilityDeadlineAction(formData: FormData) {
   revalidatePath("/app/schedule");
   revalidatePath("/app/availability");
   revalidatePath("/app/schedule/settings");
-  redirect(returnUrl("&deadlineSaved=1"));
+  redirect(await rememberScheduleReceipt(proof, returnUrl("&deadlineSaved=1")));
 }

@@ -10,3 +10,9 @@ it('returns a direct posting visit to the selected day while preserving existing
   expect(postedShiftsReturn({week})).toEqual({href:'/app/schedule?week=2026-11-09&view=open', toSchedule:false});
   expect(postedShiftsReturn({week:'invalid'})).toEqual({href:'/app/exchange?tab=available', toSchedule:false});
 });
+
+it('returns a posting opened through coworker offers to the selected day in that list', () => {
+  const week = '2026-11-09';
+  expect(postedShiftsReturn({week, day:'2026-11-13'}).href).toBe('/app/schedule?week=2026-11-09&view=open&day=2026-11-13');
+  expect(postedShiftsReturn({week, day:'2026-11-23'}).href).toBe('/app/schedule?week=2026-11-09&view=open');
+});
