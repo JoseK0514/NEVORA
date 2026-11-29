@@ -38,7 +38,14 @@ async function saveSettings(formData: FormData, inline = false) {
     listEmployeeHourTargets(),
   ]);
 
-  const staffingSettings = locations.map((location) => {
+  // Older full-form callers keep their original contract. The interactive form
+  // validates all rows too, but only writes fields explicitly edited there.
+  const modes = formData.getAll("rulesSaveMode");
+  const editedFields = formData.getAll("changedRule");
+  const limited = modes.length === 1 && modes[0] === "changes";
+  if (!limited && (modes.length || editedFields.length)) throw new Error("Invalid scheduling rule edit mode");
+  const changed = limited ? new Set(editedFields.map(String)) : null;
+  const staffingSettings = locations.flatMap((location) => {
     const value = Number(formData.get(`staffing-${location.locationId}`));
 
     if (!Number.isInteger(value) || value < 1 || value > 100) {
@@ -75,14 +82,18 @@ async function saveSettings(formData: FormData, inline = false) {
       }
       requiresDesignatedLead = checkboxes[0] === "on";
     }
-    return {
+    const minimum = changed?.delete(`staffing-${location.locationId}`) ?? true;
+    const lead = changed?.delete(`${leadChoices.length ? "lead-choice" : "lead"}-${location.locationId}`) ?? true;
+    if (!minimum && !lead) return [];
+    return [{
+      ...(minimum === lead ? {} : {only: minimum ? "minimum" as const : "lead" as const}),
       locationId: location.locationId,
       minimumStaffPerShift: value,
       requiresDesignatedLead,
-    };
+    }];
   });
 
-  const hourTargets = employees.map((employee) => {
+  const hourTargets = employees.flatMap((employee) => {
     const raw = String(
       formData.get(`target-${employee.employeeId}`) ?? "",
     ).trim();
@@ -102,16 +113,21 @@ async function saveSettings(formData: FormData, inline = false) {
           targetWeeklyHours > 168))
     )
       validationFailure("invalid_hours", inline);
-    return {
+    const target = changed?.delete(`target-${employee.employeeId}`) ?? true;
+    const maximum = changed?.delete(`maximum-${employee.employeeId}`) ?? true;
+    if (!target && !maximum) return [];
+    return [{
+      ...(target === maximum ? {} : {only: target ? "target" as const : "maximum" as const}),
       employeeId: employee.employeeId,
       targetWeeklyHours:
         targetWeeklyHours === undefined
           ? undefined
           : Math.round(targetWeeklyHours * 4) / 4,
       maximumWeeklyHours: Math.round(maximumWeeklyHours * 4) / 4,
-    };
+    }];
   });
 
+  if (changed?.size) throw new Error("Unknown scheduling rule field");
   await saveScheduleHealthSettings({ staffingSettings, hourTargets, proof });
 
   revalidatePath("/app/schedule");

@@ -122,24 +122,53 @@ export function RulesSaveForm({ action, children, bar, lang = "en" }: {
   const [result, setResult] = useState<"saved" | string | null>(null);
   const busy = useRef(false), button = useRef<HTMLButtonElement>(null);
   const [savedCount, setSavedCount] = useState(0);
+  // Focus captures what this editor saw. Only subsequent edits count, including
+  // an unchecked box (absent from FormData). Returning to the start is a no-op.
+  const startingValues = useRef(new Map<string, string>());
+  const changedNames = useRef(new Set<string>());
+  function track(target: EventTarget, editing: boolean) {
+    if (!(target instanceof HTMLInputElement || target instanceof HTMLSelectElement) || !target.name) return;
+    const name = target.name;
+    const checkbox = target instanceof HTMLInputElement && target.type === "checkbox";
+    const value = checkbox ? (target.checked ? target.value : "") : target.value;
+    if (!editing) {
+      if (!changedNames.current.has(name)) startingValues.current.set(name, value);
+      return;
+    }
+    if (!startingValues.current.has(name)) {
+      const initial = target instanceof HTMLSelectElement
+        ? Array.from(target.options).find(option => option.defaultSelected)?.value ?? ""
+        : checkbox ? (target.defaultChecked ? target.value : "") : target.defaultValue;
+      startingValues.current.set(name, initial);
+    }
+    if (value === startingValues.current.get(name)) changedNames.current.delete(name);
+    else changedNames.current.add(name);
+  }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy.current) return;
     const data = new FormData(event.currentTarget);
+    data.set("rulesSaveMode", "changes");
+    for (const name of changedNames.current) data.append("changedRule", name);
     busy.current = true;
     const restoreFocus = preservePendingFields(event.currentTarget);
     setPending(true); setResult(null);
     try {
       const saved = await action(data);
       setResult(saved.error ? plain(saved.error, lang) : "saved");
-      if (!saved.error) setSavedCount(count => count + 1);
+      if (!saved.error) {
+        for (const name of changedNames.current) startingValues.current.set(name, String(data.get(name) ?? ""));
+        changedNames.current.clear();
+        setSavedCount(count => count + 1);
+      }
     } catch {
       setResult(copy[lang].couldnSaveChangesTheyStillHere);
     } finally {
       busy.current = false; setPending(false); restoreFocus();
     }
   }
-  return <form onSubmit={submit} className="c-rf" aria-busy={pending || undefined}>
+  return <form onSubmit={submit} onFocusCapture={event => track(event.target, false)}
+    onChange={event => track(event.target, true)} className="c-rf" aria-busy={pending || undefined}>
     {/* Leaving Scheduling rules with entries that are not saved asks first (Nov 21, 2026); a save starts clean. */}
     <FormDiscardGuard resetKey={savedCount} lang={lang} />
     <fieldset aria-disabled={pending || undefined} className="configuration-fields">{children}</fieldset>

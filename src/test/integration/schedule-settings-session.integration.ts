@@ -139,6 +139,53 @@ it.each(operations.flatMap(operation => ['OWNER', 'MANAGER'].map(role => ({ oper
   } else expect(await q('SELECT quantity FROM coverage_window_position_requirements WHERE coverage_window_id<>$1', [operation === 'ADD' ? 'window' : 'missing'])).toEqual([{quantity:4}]);
 });
 
+it('two editors save independent staffing and hours from the same initial rules', async () => {
+  await installFixtureCompanyAccess(database.executor);
+  const managerToken = 'owned-rules-second-editor';
+  await q("INSERT INTO employee_sessions(token_hash,employee_id,expires_at) VALUES($1,'other',clock_timestamp()+interval '1 day')",
+    [createHash('sha256').update(managerToken).digest('hex')]);
+
+  // Both forms contain every value visible before either editor submitted.
+  function openedForm() {
+    const data = new FormData();
+    data.set('rulesSaveMode', 'changes');
+    for (const id of ['loc-1', 'loc-2']) {
+      data.set(`staffing-${id}`, '1');
+      data.set(`lead-configured-${id}`, 'true');
+    }
+    for (const [id, target, maximum] of [['owner', '10', '20'], ['other', '', '40'], ['worker', '24', '40']]) {
+      data.set(`target-${id}`, target);
+      data.set(`maximum-${id}`, maximum);
+    }
+    return data;
+  }
+  const first = openedForm(), second = openedForm();
+  function edit(data: FormData, name: string, value: string) {
+    data.set(name, value);
+    data.append('changedRule', name);
+  }
+  edit(first, 'target-owner', '14');
+  edit(first, 'target-worker', '');
+  edit(first, 'staffing-loc-1', '4');
+  edit(second, 'maximum-worker', '36');
+  edit(second, 'lead-loc-1', 'on');
+  edit(second, 'staffing-loc-2', '2');
+  expect(await actions.saveScheduleHealthSettingsFormAction(first)).toHaveProperty('success');
+  context.token = managerToken;
+  expect(await actions.saveScheduleHealthSettingsFormAction(second)).toHaveProperty('success');
+  expect(await q('SELECT employee_id,target_weekly_hours,maximum_weekly_hours FROM employee_scheduling_settings ORDER BY employee_id')).toEqual([
+    {employee_id:'owner', target_weekly_hours:'14.00', maximum_weekly_hours:'20.00'},
+    {employee_id:'worker', target_weekly_hours:null, maximum_weekly_hours:'36.00'},
+  ]);
+  expect(await q('SELECT location_id,minimum_staff_per_shift,requires_designated_lead FROM location_staffing_settings ORDER BY location_id')).toEqual([
+    {location_id:'loc-1', minimum_staff_per_shift:4, requires_designated_lead:true},
+    {location_id:'loc-2', minimum_staff_per_shift:2, requires_designated_lead:false},
+  ]);
+  const committed = await snapshot();
+  expect(await actions.saveScheduleHealthSettingsFormAction(second)).toHaveProperty('success');
+  expect(await snapshot()).toEqual(committed);
+});
+
 // A fault in the hour write must roll back staffing from this same native Save.
 it('actual Save rolls back staffing and hours together when the hour write fails', async () => {
   const before = await snapshot();

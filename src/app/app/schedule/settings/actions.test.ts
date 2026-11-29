@@ -27,16 +27,16 @@ rs.mock("next/navigation", () => ({
 }));
 rs.mock("next/cache", () => ({ revalidatePath: rs.fn() }));
 rs.mock("@/lib/data/schedule-health", () => ({
-  listLocationStaffingSettings: async () => [
+  listLocationStaffingSettings: rs.fn(async () => [
     {
       locationId: "loc-1",
       minimumStaffPerShift: mocks.unconfigured ? null : 2,
       requiresDesignatedLead: mocks.unconfigured ? null : true,
     },
-  ],
-  listEmployeeHourTargets: async () => [
+  ]),
+  listEmployeeHourTargets: rs.fn(async () => [
     { employeeId: "E", targetWeeklyHours: 24, maximumWeeklyHours: 40 },
-  ],
+  ]),
   saveScheduleHealthSettings: mocks.saveSettings,
   createCoverageWindow: mocks.createWindow,
   replaceCoverageWindowPositionRequirements: mocks.replaceQuotas,
@@ -249,3 +249,82 @@ it.each([
 // Unit-only admission I/O; real Company/current-scope behavior and rollback are
 // exercised in company-access-configuration.integration.ts.
 rs.mock('@/lib/company-access/operational-scope.server', ()=>({...rstestOriginal0,assertOperationalAccess:async()=>({scope:{mode:'COMPANY',locationIds:[]},workspace:{id:'w',name:'Fictional',active:true,timeZone:'America/New_York',createdAt:'',updatedAt:'version'}})}));
+
+it('two editors retain different employees, locations and staffing versus hours from the same initial form', async () => {
+  const repo = await import('@/lib/data/schedule-health');
+  const locations = ['loc-1', 'loc-2'].map(locationId => ({
+    locationId, locationName: locationId, minimumStaffPerShift: 2, requiresDesignatedLead: true,
+  }));
+  const people = ['E', 'F'].map(employeeId => ({
+    employeeId, employeeName: employeeId, role: 'EMPLOYEE', primaryLocationId: 'loc-1',
+    eligibleLocationIds: ['loc-1'], positionIds: [], targetWeeklyHours: 24, maximumWeeklyHours: 40,
+  }));
+  rs.mocked(repo.listLocationStaffingSettings).mockResolvedValue(locations);
+  rs.mocked(repo.listEmployeeHourTargets).mockResolvedValue(people);
+  const initial = () => {
+    const data = form();
+    data.set('staffing-loc-2', '2');
+    data.set('lead-configured-loc-2', 'true');
+    data.set('lead-loc-2', 'on');
+    data.set('target-F', '24');
+    data.set('maximum-F', '40');
+    data.set('rulesSaveMode', 'changes');
+    return data;
+  };
+  const first = initial(), second = initial();
+  first.set('target-E', '30');
+  first.set('staffing-loc-1', '4');
+  first.append('changedRule', 'target-E');
+  first.append('changedRule', 'staffing-loc-1');
+  second.set('maximum-F', '36');
+  second.delete('lead-loc-2');
+  second.append('changedRule', 'maximum-F');
+  second.append('changedRule', 'lead-loc-2');
+
+  try {
+    for (const data of [first, second]) {
+      expect(await saveScheduleHealthSettingsFormAction(data)).toHaveProperty('success');
+    }
+    const [earlier, later] = mocks.saveSettings.mock.calls.map(([write]) => write);
+    expect(earlier.hourTargets.map((row: {employeeId: string}) => row.employeeId)).toEqual(['E']);
+    expect(earlier.staffingSettings.map((row: {locationId: string}) => row.locationId)).toEqual(['loc-1']);
+    expect(later.hourTargets).toEqual([{employeeId: 'F', targetWeeklyHours: 24, maximumWeeklyHours: 36, only: 'maximum'}]);
+    expect(later.staffingSettings).toEqual([{locationId: 'loc-2', minimumStaffPerShift: 2, requiresDesignatedLead: false, only: 'lead'}]);
+    expect(earlier.hourTargets[0]).toMatchObject({targetWeeklyHours: 30, only: 'target'});
+    expect(earlier.staffingSettings[0]).toMatchObject({minimumStaffPerShift: 4, only: 'minimum'});
+  } finally {
+    rs.mocked(repo.listLocationStaffingSettings).mockReset();
+    rs.mocked(repo.listEmployeeHourTargets).mockReset();
+  }
+});
+
+it('validates unchanged fields before accepting a limited save', async () => {
+  const data = form('24', '169');
+  data.set('rulesSaveMode', 'changes');
+  data.append('changedRule', 'staffing-loc-1');
+  expect(await saveScheduleHealthSettingsFormAction(data)).toHaveProperty('error');
+  expect(mocks.saveSettings).not.toHaveBeenCalled();
+});
+
+it('submitting without edits includes no staffing or hours writes', async () => {
+  const data = form();
+  data.set('rulesSaveMode', 'changes');
+  expect(await saveScheduleHealthSettingsFormAction(data)).toHaveProperty('success');
+  expect(mocks.saveSettings).toHaveBeenCalledWith(expect.objectContaining({staffingSettings: [], hourTargets: []}));
+});
+
+it.each(['unknown', null])('refuses to widen a malformed limited save into a full write (%s)', async mode => {
+  const data = form();
+  if (mode) data.set('rulesSaveMode', mode);
+  data.append('changedRule', 'target-E');
+  expect(await saveScheduleHealthSettingsFormAction(data)).toHaveProperty('error');
+  expect(mocks.saveSettings).not.toHaveBeenCalled();
+});
+
+it('rejects a changed field outside the current editable roster', async () => {
+  const data = form();
+  data.set('rulesSaveMode', 'changes');
+  data.append('changedRule', 'target-removed');
+  expect(await saveScheduleHealthSettingsFormAction(data)).toHaveProperty('error');
+  expect(mocks.saveSettings).not.toHaveBeenCalled();
+});

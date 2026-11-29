@@ -114,23 +114,31 @@ export async function listEmployeeHourTargets(employeeId?: string): Promise<Empl
   });
 }
 
-type StaffingInput = { locationId: string; minimumStaffPerShift: number; requiresDesignatedLead: boolean };
-type HourTargetInput = { employeeId: string; targetWeeklyHours?: number; maximumWeeklyHours: number };
+type StaffingInput = { locationId: string; minimumStaffPerShift: number; requiresDesignatedLead: boolean; only?: "minimum" | "lead" };
+type HourTargetInput = { employeeId: string; targetWeeklyHours?: number; maximumWeeklyHours: number; only?: "target" | "maximum" };
 
 function staffingWriteStatements(settings: readonly StaffingInput[]): SqlStatement[] {
   return [...settings].sort((a, b) => a.locationId.localeCompare(b.locationId)).map(setting => ({
     text: `INSERT INTO location_staffing_settings(location_id,minimum_staff_per_shift,requires_designated_lead,updated_at)
       VALUES($1,$2,$3,now()) ON CONFLICT(location_id) DO UPDATE SET
-      minimum_staff_per_shift=EXCLUDED.minimum_staff_per_shift,requires_designated_lead=EXCLUDED.requires_designated_lead,updated_at=now()`,
-    values: [setting.locationId, setting.minimumStaffPerShift, setting.requiresDesignatedLead],
+      minimum_staff_per_shift=CASE WHEN $4 THEN EXCLUDED.minimum_staff_per_shift ELSE location_staffing_settings.minimum_staff_per_shift END,
+      requires_designated_lead=CASE WHEN $5 THEN EXCLUDED.requires_designated_lead ELSE location_staffing_settings.requires_designated_lead END,
+      updated_at=now()
+      WHERE ($4 AND location_staffing_settings.minimum_staff_per_shift IS DISTINCT FROM EXCLUDED.minimum_staff_per_shift)
+         OR ($5 AND location_staffing_settings.requires_designated_lead IS DISTINCT FROM EXCLUDED.requires_designated_lead)`,
+    values: [setting.locationId, setting.minimumStaffPerShift, setting.requiresDesignatedLead, setting.only !== "lead", setting.only !== "minimum"],
   }));
 }
 function hourTargetWriteStatements(targets: readonly HourTargetInput[]): SqlStatement[] {
   return [...targets].sort((a, b) => a.employeeId.localeCompare(b.employeeId)).map(target => ({
     text: `INSERT INTO employee_scheduling_settings(employee_id,target_weekly_hours,maximum_weekly_hours,updated_at)
       VALUES($1,$2,$3,now()) ON CONFLICT(employee_id) DO UPDATE SET
-      target_weekly_hours=EXCLUDED.target_weekly_hours,maximum_weekly_hours=EXCLUDED.maximum_weekly_hours,updated_at=now()`,
-    values: [target.employeeId, target.targetWeeklyHours ?? null, target.maximumWeeklyHours],
+      target_weekly_hours=CASE WHEN $4 THEN EXCLUDED.target_weekly_hours ELSE employee_scheduling_settings.target_weekly_hours END,
+      maximum_weekly_hours=CASE WHEN $5 THEN EXCLUDED.maximum_weekly_hours ELSE employee_scheduling_settings.maximum_weekly_hours END,
+      updated_at=now()
+      WHERE ($4 AND employee_scheduling_settings.target_weekly_hours IS DISTINCT FROM EXCLUDED.target_weekly_hours)
+         OR ($5 AND employee_scheduling_settings.maximum_weekly_hours IS DISTINCT FROM EXCLUDED.maximum_weekly_hours)`,
+    values: [target.employeeId, target.targetWeeklyHours ?? null, target.maximumWeeklyHours, target.only !== "maximum", target.only !== "target"],
   }));
 }
 
