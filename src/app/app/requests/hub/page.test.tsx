@@ -100,7 +100,7 @@ it.each(["EMPLOYEE","LEAD"])("retains personal tracking paths for %s after both 
  auth.role=role;presentation.timeOff=false;presentation.marketplace=false;language.value="es";
  const html=withoutB(renderToStaticMarkup(await RequestsHubPage()));
  expect(html).toContain("Consultar una solicitud");
- for(const href of ["/app/requests?filter=decided","/app/exchange?tab=requests","/app/my-time?view=corrections","/app/availability/agreement"])
+ for(const href of ["/app/requests?filter=decided","/app/exchange?tab=requests&amp;from=requests","/app/my-time?view=corrections","/app/availability/agreement"])
   expect(html).toContain('href="'+href+'"');
  expect(html).not.toContain("tab=new");expect(html).not.toContain('href="/app/timecards/corrections"');
  expect(html).not.toContain("Cambios de turno que enviaste");

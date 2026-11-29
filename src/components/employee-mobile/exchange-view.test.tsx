@@ -68,3 +68,14 @@ it('keeps the employee’s own shift archive and existing responses accessible a
  expect(html).toContain('Month submitted');expect(html).toContain('requestId=own-request');expect(html).toContain('href="/app/exchange?tab=foryou"');
  expect(html).not.toContain('href="/app/exchange"');expect(html).not.toContain('intent=swap');
 });
+
+it('preserves the Requests parent through the month form, both row layouts and a detail return',()=>{
+ const list=snapshot({selection:null,historyMonth:'2025-01',detail:null,activity:[detail.summary],intakeOpen:false});
+ const view=(selection:string|null,read:EmployeeExchangeSnapshot)=>renderToStaticMarkup(
+  <EmployeeExchangeView fromRequests month="2025-01" state={{snapshot:read,refreshing:false,paused:false}} authority={authority} mode="mine" selection={selection} operation={null} onRefresh={()=>{}} onRespond={()=>{}} onRetry={()=>{}}/>);
+ for(const html of [onlyB(view(null,list)),withoutB(view(null,list))]){
+  expect(html).toContain('href="/app/requests/hub"');expect(html).toContain('name="from" value="requests"');
+  expect(html).toContain('href="/app/exchange?tab=requests&amp;from=requests&amp;month=2025-01&amp;requestId=own-request"');
+ }
+ expect(onlyB(view('own-request',snapshot()))).toContain('href="/app/exchange?tab=requests&amp;from=requests&amp;month=2025-01#exchange-request-own-request"');
+});

@@ -1,3 +1,4 @@
+import {isTrackedShiftHistory} from './employee-exchange-navigation';
 import type { UserRole } from "@/lib/domain";
 import type { NavIconName } from "@/components/nav-icon";
 import type { PayrollCapabilities } from './payroll/contracts';
@@ -190,8 +191,7 @@ export function activeNavigationHref(role: UserRole, path: string, payroll?: Pay
   // Release 1 (boards E-Availability, E-SwapSheet, E-CoverSheet, E-CantWorkSheet, E-OpenShifts): an Employee opens these
   // from Schedule, so Schedule stays current on them. A Lead too (Direction B, Nov 8, 2026).
   const query = new URLSearchParams(path.split("?")[1]?.split("#")[0] ?? "");
-  // Review F2 (NV-070): every shift request page (Pick up and swap and each of its tabs) goes back to Schedule, so the
-  // sidebar and rail light Schedule, as the phone's tab bar does: one parent for the back label and the lit entry.
+  if ((role === "EMPLOYEE" || role === "LEAD") && pathname === "/app/exchange" && isTrackedShiftHistory(query.getAll("tab"),query.getAll("from"))) return "/app/requests/hub";
   if ((role === "EMPLOYEE" || role === "LEAD") && (matches("/app/availability") || matches("/app/exchange"))) return "/app/schedule";
   if ((role === "EMPLOYEE" || role === "LEAD") && matches("/app/requests")) return "/app/requests/hub";
   // Phase 3 (MG-007, TB-009): More opens from the avatar and is no sidebar entry, so the sidebar and rail light nothing on
@@ -348,6 +348,7 @@ export function activeMobileTab(role: UserRole, path: string, payroll?: PayrollC
   // Direction B (Employee phones, Nov 6, 2026): a page a tab owns lights that tab (shift swaps and Availability light
   // Schedule, where their back link goes), whatever the sidebar entry it belongs to.
   if (role === "EMPLOYEE" || role === "LEAD") {
+    if (bare === "/app/exchange") return activeNavigationHref(role,path,payroll,context);
     const own = tabs.find(tab => tab.owns.some(owned => owned !== "/app" && (bare === owned || bare.startsWith(`${owned}/`))));
     if (own) return own.href;
   }

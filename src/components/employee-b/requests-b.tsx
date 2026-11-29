@@ -1,5 +1,6 @@
 'use client';
 
+import {shiftHistoryHref} from '@/lib/employee-exchange-navigation';
 import Link from 'next/link';
 import type {ReactNode} from 'react';
 import {ArrowsLeftRightIcon} from '@phosphor-icons/react/dist/ssr/ArrowsLeftRight';
@@ -177,16 +178,16 @@ const tabLabel = (key: ExchangeTab, lang: 'en' | 'es') => {
 
 /** The hero of Pick up and swap: back to Schedule, the title, and its three places on glass (left out when shift requests
  * are off for the company). */
-export function ExchangeHeroB({tab, tabs = true, intakeOpen = true, back = '/app/schedule', counts}: {tab: ExchangeTab; tabs?: boolean; intakeOpen?: boolean; back?: string;
+export function ExchangeHeroB({tab, tabs = true, intakeOpen = true, back = '/app/schedule', counts, fromRequests = false}: {tab: ExchangeTab; tabs?: boolean; intakeOpen?: boolean; back?: string; fromRequests?: boolean;
   /** Desktop: what each place holds, where this page's read knows it ("Open shifts · 2"); phones show the names alone. */
   counts?: Partial<Record<ExchangeTab, number | null>>}) {
   const lang = usePortalLang(), copy = requestsCopy(lang);
-  return <BHero back={{href: back, label: copy.schedule}} title={copy.pickUpAndSwap} titleId="b-exchange-title">
+  return <BHero back={{href: fromRequests ? '/app/requests/hub' : back, label: fromRequests ? copy.requests : copy.schedule}} title={copy.pickUpAndSwap} titleId="b-exchange-title">
     {tabs ? <BSeg label={copy.pickUpAndSwap} items={EXCHANGE_TABS.filter(item=>intakeOpen||item.key!=='open').map(item => {
       const count = counts?.[item.key], name = tabLabel(item.key, lang);
       // Review B6 (NV-165, NV-281): the count is a small pill beside the label at every width; For you's is amber, since
       // it holds swaps that need your answer.
-      return {key: item.key, label: typeof count === 'number' && count > 0 ? <>{name}<span className={item.key === 'foryou' ? 'eb-segn eb-segn--amber' : 'eb-segn'}><span className="b-sr">, </span>{count}</span></> : name, href: item.href, current: item.key === tab};
+      return {key: item.key, label: typeof count === 'number' && count > 0 ? <>{name}<span className={item.key === 'foryou' ? 'eb-segn eb-segn--amber' : 'eb-segn'}><span className="b-sr">, </span>{count}</span></> : name, href: fromRequests && item.key === 'mine' ? shiftHistoryHref(true) : item.href, current: item.key === tab};
     })}/> : null}
   </BHero>;
 }
@@ -209,12 +210,12 @@ export type BWaitPage = 'hub' | 'open' | 'foryou' | 'mine' | 'detail-foryou' | '
 
 /** Before the phone's private read starts (server render and hydration), the page's hero and a loading card, so a phone
  * never shows the desktop layout first. Shown on phones only; it carries no private data. */
-export function RequestsWaitB({page, text}: {page: BWaitPage; text: string}) {
+export function RequestsWaitB({page, text, month=null, fromRequests=false}: {page: BWaitPage; text: string; month?: string|null; fromRequests?: boolean}) {
   const copy = requestsCopy(usePortalLang());
   const creationTitles = {swap: copy.swapShift, cover: copy.offerForCover, callout: copy.cantWorkThisShift};
   const hero = page === 'hub' ? <BHero title={copy.requests} sub={copy.hubSub}/>
-    : page === 'open' || page === 'foryou' || page === 'mine' ? <ExchangeHeroB tab={page}/>
-    : page === 'detail-foryou' || page === 'detail-mine' ? <BHero back={{href: page === 'detail-foryou' ? '/app/exchange?tab=foryou' : '/app/exchange?tab=requests', label: page === 'detail-foryou' ? copy.forYou : copy.myRequests}} title={copy.requestDetails}/>
+    : page === 'open' || page === 'foryou' || page === 'mine' ? <ExchangeHeroB tab={page} fromRequests={fromRequests}/>
+    : page === 'detail-foryou' || page === 'detail-mine' ? <BHero back={{href: page === 'detail-foryou' ? '/app/exchange?tab=foryou' : shiftHistoryHref(fromRequests,month), label: page === 'detail-foryou' ? copy.forYou : copy.myRequests}} title={copy.requestDetails}/>
     : <BHero back={{href: '/app/schedule', label: copy.cancel, close: true}} title={creationTitles[page]}/>;
   return <div className="c-page eb-sib" data-corp="">
     <BScreen back={page !== 'hub'}>

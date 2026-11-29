@@ -1,4 +1,5 @@
 'use client';
+import {shiftHistoryHref} from '@/lib/employee-exchange-navigation';
 import {reasonNotice} from '@/lib/shift-changes/eligibility-reasons';
 import Link from 'next/link';
 import {useEffect,useRef,useSyncExternalStore} from 'react';
@@ -20,7 +21,7 @@ import {clockText,dateText,instantDateText} from './mobile-format';
 import {ExchangeHistoryFilter} from './exchange-history-filter';
 import {exchangeViewCopy} from './copy/exchange-view';
 export type ExchangeMode='incoming'|'mine';
-export const requestListHref=(mode:ExchangeMode,month:string|null=null)=>'/app/exchange?tab='+(mode==='incoming'?'foryou':'requests')+(mode==='mine'&&month?'&month='+encodeURIComponent(month):'');
+export const requestListHref=(mode:ExchangeMode,month:string|null=null,fromRequests=false)=>mode==='incoming'?'/app/exchange?tab=foryou':shiftHistoryHref(fromRequests,month);
 export const requestKind=(row:RequestSummary,lang:MobileLang='en')=>{const kind=exchangeViewCopy[lang].kind;return row.kind==='callout'?kind.callout:row.kind==='swap'?kind.swap:row.viewer==='recipient'?kind.pickup:kind.cover;};
 export const requestStatus=(row:RequestSummary,lang:MobileLang='en')=>{const text=shiftRequestStatus(row.status,{recipient:row.viewer==='recipient',callout:row.kind==='callout',releaseApplies:row.releaseApplies});return (exchangeViewCopy[lang].statuses as Record<string,string>)[text]??text;};
 const day=(date:string,lang:MobileLang)=>dateText(date,lang,{weekday:'short',month:'short',day:'numeric'});
@@ -73,9 +74,9 @@ function Detail({detail,timeZone,operation,onRespond,onRetry,onRefresh}:{detail:
   <section aria-label={t.historyLabel}>{detail.history===null?<p className="em-request-notice" role="status">{t.historyUnchecked}</p>:detail.history.length?<details className="em-response-history"><summary>{t.history} <CaretDownIcon weight="bold" aria-hidden="true"/></summary><ol>{detail.history.map((event,index)=><li key={event.revision+'-'+index}><strong>{event.label}</strong><time dateTime={event.at}>{stamp(event.at,timeZone,lang)}</time><HistoryTime title={t.offered} slot={event.offered} lang={lang}/><HistoryTime title={t.requested} slot={event.requested} lang={lang}/></li>)}</ol></details>:<p className="em-request-notice">{t.noHistory}</p>}</section>
  </>;
 }
-function List({rows,mode,month=null}:{rows:RequestSummary[];mode:ExchangeMode;month?:string|null}){
+function List({rows,mode,listHref}:{rows:RequestSummary[];mode:ExchangeMode;listHref:string}){
  const lang=useMobileLang(),t=exchangeViewCopy[lang];
- return <ul className="em-request-list em-response-list">{rows.map(row=><li key={row.id}><Link id={'exchange-request-'+row.id} className="em-request-entry" href={requestListHref(mode,month)+'&requestId='+encodeURIComponent(row.id)}><span className="em-request-icon" aria-hidden="true"><ArrowsLeftRightIcon weight="bold"/></span><span><strong>{row.kind==='swap'&&mode==='incoming'?t.swapWith(row.counterparty):requestKind(row,lang)}</strong><small>{day(row.date,lang)} · {requestStatus(row,lang)}</small></span><CaretRightIcon weight="bold" aria-hidden="true"/></Link></li>)}</ul>;
+ return <ul className="em-request-list em-response-list">{rows.map(row=><li key={row.id}><Link id={'exchange-request-'+row.id} className="em-request-entry" href={listHref+'&requestId='+encodeURIComponent(row.id)}><span className="em-request-icon" aria-hidden="true"><ArrowsLeftRightIcon weight="bold"/></span><span><strong>{row.kind==='swap'&&mode==='incoming'?t.swapWith(row.counterparty):requestKind(row,lang)}</strong><small>{day(row.date,lang)} · {requestStatus(row,lang)}</small></span><CaretRightIcon weight="bold" aria-hidden="true"/></Link></li>)}</ul>;
 }
 /** The read's state card while it isn't shown (checking, paused, denied, failed), for the Direction B screens. */
 function readStateB(state:PrivatePanelState<EmployeeExchangeSnapshot>,denied:boolean,onRefresh:()=>void,lang:MobileLang){
@@ -84,9 +85,9 @@ function readStateB(state:PrivatePanelState<EmployeeExchangeSnapshot>,denied:boo
   denied={denied} retry={state.paused?null:onRefresh} busy={state.refreshing}/>;
 }
 const readyFor=(state:PrivatePanelState<EmployeeExchangeSnapshot>,authority:string,selection:string|null)=>!state.paused&&state.snapshot?.state==='ready'&&state.snapshot.authority===authority&&state.snapshot.selection===selection?state.snapshot:null;
-export function EmployeeExchangeView({state,authority,mode,selection,operation,onRefresh,onRespond,onRetry,recoveries,recoveriesB,split,month=null}:{state:PrivatePanelState<EmployeeExchangeSnapshot>;authority:string;mode:ExchangeMode;selection:string|null;operation:EmployeeRequestOperation|null;onRefresh:()=>void;onRespond:(kind:EmployeeResponseKind)=>void;onRetry:()=>void;recoveries?:React.ReactNode;
+export function EmployeeExchangeView({state,authority,mode,selection,operation,onRefresh,onRespond,onRetry,recoveries,recoveriesB,split,month=null,fromRequests=false}:{state:PrivatePanelState<EmployeeExchangeSnapshot>;authority:string;mode:ExchangeMode;selection:string|null;operation:EmployeeRequestOperation|null;onRefresh:()=>void;onRespond:(kind:EmployeeResponseKind)=>void;onRetry:()=>void;recoveries?:React.ReactNode;
  /** The same recoveries drawn for the Direction B phone screen. */
- recoveriesB?:React.ReactNode;month?:string|null;
+ recoveriesB?:React.ReactNode;month?:string|null;fromRequests?:boolean;
  /** Desktop For you: the chosen request beside the list (ExchangeListB's split). */
  split?:ExchangeSplitB|null}){
  const lang=useMobileLang(),t=exchangeViewCopy[lang];
@@ -95,25 +96,26 @@ export function EmployeeExchangeView({state,authority,mode,selection,operation,o
  const denied=state.snapshot?.state==='unavailable'&&state.snapshot.reason==='access_denied',detail=read?.detail;
  const title=selection?(detail?requestKind(detail.summary,lang):t.requestDetails):mode==='incoming'?t.swapsForYou:t.myShiftRequests;
  const rows=mode==='incoming'?read?.incoming:read?.activity;
- const back=selection?requestListHref(mode,month)+'#exchange-request-'+encodeURIComponent(selection):'/app/requests/hub';
+ const listHref=requestListHref(mode,month,fromRequests);
+ const back=selection?listHref+'#exchange-request-'+encodeURIComponent(selection):fromRequests?'/app/requests/hub':'/app/schedule';
  const stateB=!read?readStateB(state,denied,onRefresh,lang):null;
  const enabled=read?read.enabled:null;
  const rowB=(row:RequestSummary):ExchangeRowB=>{const pill=shiftPill(row.status,row.kind==='callout'),chip=exchangeChip(row,{tone:bTone(pill.tone),text:pill.text});
-  return {row,href:requestListHref(mode,month)+'&requestId='+encodeURIComponent(row.id),title:row.kind==='swap'&&mode==='incoming'?t.swapWith(row.counterparty):row.kind==='callout'?t.kind.callout:requestKind(row,lang),
+  return {row,href:listHref+'&requestId='+encodeURIComponent(row.id),title:row.kind==='swap'&&mode==='incoming'?t.swapWith(row.counterparty):row.kind==='callout'?t.kind.callout:requestKind(row,lang),
    sub:row.counterparty&&mode==='mine'?`${row.viewer==='requester'?t.with:t.from} ${row.counterparty} · ${day(row.date,lang)}`:day(row.date,lang),chip:{...chip,text:(t.chips as Record<string,string>)[chip.text]??chip.text},status:requestStatus(row,lang)};};
  const b=selection?<ExchangeDetailB mode={mode} title={title} back={back} state={stateB} enabled={enabled} recoveries={recoveriesB} detail={read?.enabled?detail??null:undefined} timeZone={read?.timeZone??'UTC'} status={detail?requestStatus(detail.summary,lang):''}
    controls={detail?<ResponseControls look="b" effects={false} detail={detail} operation={operation} onRespond={onRespond} onRetry={onRetry} onRefresh={onRefresh}/>:null}/>
-  :<ExchangeListB mode={mode} historyMonth={month} intakeOpen={read?.intakeOpen} state={stateB} enabled={enabled} recoveries={recoveriesB} rows={read?.enabled?rows===null||rows===undefined?null:rows.map(rowB):[]} split={split}/>;
+  :<ExchangeListB mode={mode} fromRequests={fromRequests} historyMonth={month} intakeOpen={read?.intakeOpen} state={stateB} enabled={enabled} recoveries={recoveriesB} rows={read?.enabled?rows===null||rows===undefined?null:rows.map(rowB):[]} split={split}/>;
  return <>
  {/* Direction B (phones only): Pick up and swap, or the request's own page. Tablets and phones turned sideways keep the page below. */}
  <div className="c-page eb-sib" data-corp="">{b}</div>
  <div className="q-page em-requests em-exchange" data-exchange-state={state.paused?'paused':read?'ready':denied?'denied':state.refreshing?'loading':'unavailable'}>
-  <header className="em-request-heading"><Link className="em-request-back" href={back}><CaretLeftIcon size={18} weight="bold" aria-hidden="true"/>{selection?(mode==='incoming'?t.swapsForYou:t.myShiftRequests):t.requests}</Link><h1 tabIndex={-1}>{title}</h1>{!selection?<p>{mode==='incoming'?t.reviewTeammate:t.yourActivity}</p>:null}</header>
+  <header className="em-request-heading"><Link className="em-request-back" href={back}><CaretLeftIcon size={18} weight="bold" aria-hidden="true"/>{selection?(mode==='incoming'?t.swapsForYou:t.myShiftRequests):fromRequests?t.requests:t.mySchedule}</Link><h1 tabIndex={-1}>{title}</h1>{!selection?<p>{mode==='incoming'?t.reviewTeammate:t.yourActivity}</p>:null}</header>
   <div className="em-request-body">
-   {read&&mode==="mine"&&!selection?<ExchangeHistoryFilter lang={lang} month={month}/>:null}
+   {read&&mode==="mine"&&!selection?<ExchangeHistoryFilter lang={lang} month={month} fromRequests={fromRequests}/>:null}
    {!read?<section className="em-request-notice" aria-label={t.requestAccess}><p role="status">{state.paused?t.paused:denied?t.denied:state.refreshing?t.checkingRequests:t.failed}</p>{denied?<Link className="em-request-secondary" href="/login">{t.signIn}</Link>:<button type="button" className="em-request-secondary" disabled={state.paused||state.refreshing} onClick={onRefresh}>{state.refreshing?t.checking:t.tryAgain}</button>}</section>:!read.enabled?<p className="em-request-notice" role="status">{t.turnedOff}</p>:<>
     {recoveries}
-    {selection?detail?<Detail detail={detail} timeZone={read.timeZone} operation={operation} onRespond={onRespond} onRetry={onRetry} onRefresh={onRefresh}/>:<p className="em-request-notice" role="status">{t.notAvailable}</p>:rows===null?<p className="em-request-notice" role="status">{mode==='incoming'?t.unchecked.incoming:t.unchecked.mine}{t.unchecked.rest}</p>:rows?.length?<section aria-labelledby="em-response-list-title"><h2 id="em-response-list-title">{mode==='incoming'?t.needsAnswer:t.recentActivity}</h2><List rows={rows} mode={mode} month={month}/></section>:<p className="em-request-notice">{mode==='incoming'?t.noSwaps:t.noRequests}</p>}
+    {selection?detail?<Detail detail={detail} timeZone={read.timeZone} operation={operation} onRespond={onRespond} onRetry={onRetry} onRefresh={onRefresh}/>:<p className="em-request-notice" role="status">{t.notAvailable}</p>:rows===null?<p className="em-request-notice" role="status">{mode==='incoming'?t.unchecked.incoming:t.unchecked.mine}{t.unchecked.rest}</p>:rows?.length?<section aria-labelledby="em-response-list-title"><h2 id="em-response-list-title">{mode==='incoming'?t.needsAnswer:t.recentActivity}</h2><List rows={rows} mode={mode} listHref={listHref}/></section>:<p className="em-request-notice">{mode==='incoming'?t.noSwaps:t.noRequests}</p>}
     <div className="em-request-links"><Link href={requestListHref(mode==='incoming'?'mine':'incoming')}>{mode==='incoming'?t.myShiftRequests:t.swapsForYou}</Link><Link href="/app/schedule">{t.mySchedule}</Link></div>
 
    </>}

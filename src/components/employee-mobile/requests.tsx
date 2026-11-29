@@ -7,6 +7,7 @@ import {CaretDownIcon} from '@phosphor-icons/react/dist/ssr/CaretDown';
 import {InfoIcon} from '@phosphor-icons/react/dist/ssr/Info';
 import {CorpButton,CorpButtonLink,CorpCard,CorpNav,CorpNote,CorpPage,CorpRow,CorpRows} from '../corp/corp';
 import {EmployeeRequestsCorp,requestDay,requestsSubtitle,shiftPill,timeOffDetail,timeOffPill,waitingStatus,waitsOnManager,type CorpRequestRow} from '../employee-requests-corp';
+import {shiftHistoryHref} from '@/lib/employee-exchange-navigation';
 import {EmployeeRequestTracking} from '../employee-request-tracking';
 import {accountCopy} from '../employee-b/account-copy';
 import {BStateCard,IncomingB,InlineRetryB,RequestsHubB,RequestsWaitB,bPillText,bTone,type BRequestRow} from '../employee-b/requests-b';
@@ -30,7 +31,7 @@ type Mode='hub'|'open';
 type Copy=typeof requestsCopy.en;
 const dayIn=(lang:MobileLang)=>lang==='en'?requestDay:(date:string)=>displayDateText(date,lang);
 const timeIn=(lang:MobileLang)=>(time:string)=>clockText(time,lang);
-const href=(row:OwnRequest)=>row.kind==='timeOff'?`/app/requests?requestId=${encodeURIComponent(row.id)}`:`/app/exchange?tab=requests&requestId=${encodeURIComponent(row.id)}`;
+const href=(row:OwnRequest)=>row.kind==='timeOff'?`/app/requests?requestId=${encodeURIComponent(row.id)}`:`${shiftHistoryHref(true)}&requestId=${encodeURIComponent(row.id)}`;
 const pillOf=(row:OwnRequest)=>row.kind==='timeOff'?timeOffPill(row.status):shiftPill(row.status,row.kind==='callout');
 const requestRow=(row:OwnRequest,t:Copy,lang:MobileLang):CorpRequestRow=>{
  const title=row.kind==='timeOff'?t.timeOff:row.kind==='callout'?t.cantWork:t.shiftRequest;

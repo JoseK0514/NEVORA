@@ -266,7 +266,7 @@ function AppShellView({
   const activeTool = teamTools.find(tool => tool.href === pathname || (toolView && tool.href === `/app?view=${toolView}`));
   // Release 1 ("don't overwhelm"): the team tools have no sidebar group; the entry that holds each one lights instead.
   const toolHolder = activeTool ? teamToolHolder(activeTool.href) : undefined;
-  const sidebarActive = toolHolder ?? sidebarActiveHref(user.role, pathname, sidebarItems, payrollCapabilities, context);
+  const sidebarActive = toolHolder ?? sidebarActiveHref(user.role, employee && pathname === "/app/exchange" ? location : pathname, sidebarItems, payrollCapabilities, context);
   const navGroups = employee ? employeeNavigationGroups(sidebarItems) : managementNavigationGroups(sidebarItems, [], user.role);
   // Top-bar location (D1): section, then page. The page links back when you are deeper in it.
   const activeGroup = navGroups.find(group => group.items.some(item => item.href === sidebarActive));

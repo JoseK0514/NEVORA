@@ -1,3 +1,4 @@
+import {isTrackedShiftHistory,shiftHistoryHref} from '@/lib/employee-exchange-navigation';
 import {isEmployeeActivityMonth} from '@/lib/employee-activity-month';
 import type { Metadata } from "next";
 import { keepWhole } from "@/lib/keep-whole";
@@ -73,6 +74,7 @@ export default async function ExchangePage({
     requestId?: string;
     operationId?:string;
     month?:string;
+    from?:string;
   }>;
 }) {
   const intakeOpen = await moduleEnabled("marketplace");
@@ -89,13 +91,14 @@ export default async function ExchangePage({
   // G98 (Phase 2): an Employee's or Lead's page follows their language (saved choice, else the nv-lang cookie or the
   // browser's), read with the session proof this page already holds. English if that read fails.
   let lang:'en'|'es'='en';try{lang=(await readPortalLanguage(proof!)).language;}catch{/* English */}
+  const fromRequests=isTrackedShiftHistory(params.tab,params.from);
   const t=exchangeCopy(lang);
   const marketplaceDate=(date:string)=>exchangeDay(date,lang),formatTime=(time:string)=>exchangeTime(time,lang);
 
   // The archive uses the same lease-bound employee history read on every width.
   // Avoid running the recent dashboard and its per-row detail reads for an archived month.
   if (params.tab === 'requests' && isEmployeeActivityMonth(params.month)) {
-    return <ResponsiveEmployeeExchange authority={employeeViewAuthority(proof!,'exchange')} mode="mine" selection={params.requestId??null} month={params.month}>
+    return <ResponsiveEmployeeExchange authority={employeeViewAuthority(proof!,'exchange')} mode="mine" fromRequests={fromRequests} selection={params.requestId??null} month={params.month}>
       <p role="status">{lang === 'es' ? 'Cargando solicitudes…' : 'Loading requests…'}</p>
     </ResponsiveEmployeeExchange>;
   }
@@ -153,7 +156,7 @@ export default async function ExchangePage({
     // v5 "One look" (approved Oct 24, 2026; mockup E09). Same reads, forms and authority as before: Open shifts, the swaps
     // waiting for your answer, and your own requests and shifts. Each row opens its details and actions as a sheet.
     const zone = workspace.timeZone;
-    const view = params.tab === "foryou" || (!!params.requestId && incoming.some(row => row.id === params.requestId)) ? "foryou" : activeView;
+    const view = params.tab === "foryou" || (!fromRequests && !!params.requestId && incoming.some(row => row.id === params.requestId)) ? "foryou" : activeView;
     const otherName = (row: (typeof visibleActivity)[number]) => marketplaceDisplayName(row.requestedByEmployeeId === session.id ? (row.targetEmployeeName ?? row.targetShift?.employeeName ?? "") : row.requestedByName);
     const when = (shift: { date: string; startTime: string; endTime: string }) => keepWhole(`${marketplaceDate(shift.date)} · ${formatTime(shift.startTime)} – ${formatTime(shift.endTime)}`);
     const place = (shift: Parameters<typeof shiftPlace>[0]) => shiftPlace(shift, zone, lang);
@@ -162,12 +165,12 @@ export default async function ExchangePage({
     const yours = visibleActivity.length + visibleCallouts.length;
     const existing = (
       <QuietPage className="q-shiftreq employee-shift-requests-view">
-        <QuietNav back={{ href: "/app/requests/hub", label: t.backRequests }} />
+        <QuietNav back={fromRequests ? {href:"/app/requests/hub",label:t.backRequests} : {href:"/app/schedule",label:t.backSchedule}} />
         <QuietHeader title={t.titleShiftRequests} />
         <QuietSegments label={t.views} items={[
           { href: "/app/exchange?tab=available", label: t.openShiftsTab(claimable.length), current: view === "available" },
           { href: "/app/exchange?tab=foryou", label: t.forYouTab(incoming.length), current: view === "foryou" },
-          { href: "/app/exchange?tab=requests", label: t.yoursTab, current: view === "requests" },
+          { href: shiftHistoryHref(fromRequests), label: t.yoursTab, current: view === "requests" },
         ]} />
         {params.error ? <p className="q-help q-help--alert" role="alert">{t.errors[params.error] ?? schedulingIssueMessage(params.error) ?? t.sendFailed}</p> : null}
         {operation ? <p className="q-help" role="status">{shiftChangeFeedback(operation, lang)}</p> : null}
@@ -255,7 +258,7 @@ export default async function ExchangePage({
         </>}
       </QuietPage>
     );
-    return view==='available'?<ResponsiveEmployeeRequests mode="open" selected={params.requestId} authority={employeeViewAuthority(proof!,'requests')}>{existing}</ResponsiveEmployeeRequests>:<ResponsiveEmployeeExchange mode={view==='foryou'?'incoming':'mine'} selection={params.requestId??null} authority={employeeViewAuthority(proof!,'exchange')}>{existing}</ResponsiveEmployeeExchange>;
+    return view==='available'?<ResponsiveEmployeeRequests mode="open" selected={params.requestId} authority={employeeViewAuthority(proof!,'requests')}>{existing}</ResponsiveEmployeeRequests>:<ResponsiveEmployeeExchange fromRequests={fromRequests} mode={view==='foryou'?'incoming':'mine'} selection={params.requestId??null} authority={employeeViewAuthority(proof!,'exchange')}>{existing}</ResponsiveEmployeeExchange>;
   }
 
   return null;

@@ -1,3 +1,4 @@
+import { shiftHistoryHref } from '@/lib/employee-exchange-navigation';
 import { BCard, BList, BRow } from './owner-b/b-kit';
 import { CorpCard, CorpRow, CorpRows } from './corp/corp';
 import type { PortalLang } from '@/lib/i18n/portal-lang';
@@ -17,7 +18,7 @@ export function EmployeeRequestTracking({ lang, corporate = false }: { lang: Por
   const t = copy[lang];
   const links = [
     { href: '/app/requests?filter=decided', title: t.leave },
-    { href: '/app/exchange?tab=requests', title: t.shifts },
+    { href: shiftHistoryHref(true), title: t.shifts },
     { href: '/app/my-time?view=corrections', title: t.corrections },
     { href: '/app/availability/agreement', title: t.agreements },
   ];

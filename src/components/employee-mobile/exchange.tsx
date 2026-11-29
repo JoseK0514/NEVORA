@@ -23,11 +23,11 @@ function Recovery({operation,onRetry,onRefresh,look='corp',effects=true}:{operat
  if(look==='b')return <section className="b-card" aria-label={t.unconfirmed}><div className="eb-status"><p className="b-state" role="status">{text}</p>{operation.state.uncertain?<button type="button" className="b-btn b-btn--quiet b-btn--full" disabled={operation.state.pending} onClick={()=>onRetry(operation)}>{t.checkPrevious}</button>:null}</div></section>;
  return <section className="em-request-notice" aria-label={t.unconfirmed}><p role="status">{text}</p>{operation.state.uncertain?<button type="button" className="em-request-secondary" disabled={operation.state.pending} onClick={()=>onRetry(operation)}>{t.checkPrevious}</button>:null}</section>;
 }
-export function ResponsiveEmployeeExchange({authority,mode,selection=null,month=null,children}:{authority:string;mode:ExchangeMode;selection?:string|null;month?:string|null;children:ReactNode}){
+export function ResponsiveEmployeeExchange({authority,mode,selection=null,month=null,fromRequests=false,children}:{authority:string;mode:ExchangeMode;selection?:string|null;month?:string|null;fromRequests?:boolean;children:ReactNode}){
  const mobile=useEmployeeBScreen(),t=useMobileCopy(exchangeCopy);
- return mobile?<div className="em-requests-mobile"><EmployeeMobileExchange key={authority+":"+month} authority={authority} mode={mode} selection={selection} month={month}/></div>:<>{children}<div className="em-requests-mobile"><p className="em-request-loading" role="status">{t.loading}</p>
+ return mobile?<div className="em-requests-mobile"><EmployeeMobileExchange key={authority+":"+month} authority={authority} mode={mode} selection={selection} month={month} fromRequests={fromRequests}/></div>:<>{children}<div className="em-requests-mobile"><p className="em-request-loading" role="status">{t.loading}</p>
   {/* Direction B: the phone's first frame is this page's hero, checking (phones only). */}
-  <RequestsWaitB page={selection?mode==='incoming'?'detail-foryou':'detail-mine':mode==='incoming'?'foryou':'mine'} text={t.checking}/></div></>;
+  <RequestsWaitB fromRequests={fromRequests} month={month} page={selection?mode==='incoming'?'detail-foryou':'detail-mine':mode==='incoming'?'foryou':'mine'} text={t.checking}/></div></>;
 }
 /** The private read of Pick up and swap (the list, or one request with `selection`), its response operations and their
  * recoveries. `stillShown` says whether the request a response is for is still the one on screen. */
@@ -75,7 +75,7 @@ function useExchangeRead(authority:string,selection:string|null,stillShown:(requ
  const recoveriesPane=recovering?.map(op=><Recovery key={op.requestId} look="b" operation={op} onRetry={retry} onRefresh={refresh}/>)??null;
  return {state,read,operation,refresh,respond,retry,recoveries,recoveriesB,recoveriesPane};
 }
-function EmployeeMobileExchange({authority,mode,selection,month}:{authority:string;mode:ExchangeMode;selection:string|null;month:string|null}){
+function EmployeeMobileExchange({authority,mode,selection,month,fromRequests}:{authority:string;mode:ExchangeMode;selection:string|null;month:string|null;fromRequests:boolean}){
  // The page's own request is the one in the address (?requestId=…).
  const x=useExchangeRead(authority,selection,requestId=>new URL(window.location.href).searchParams.get('requestId')===requestId,selection?null:month);
  const {state,operation,refresh,respond,retry}=x;
@@ -103,7 +103,7 @@ function EmployeeMobileExchange({authority,mode,selection,month}:{authority:stri
  const shown=wide&&incoming?.length?(incoming.some(row=>row.id===chosen)?chosen!:incoming[0].id):null;
  const split=shown?{chosen:shown,onChoose:(id:string,keyboard:boolean)=>{setChosen(id);if(keyboard)setFocusKey(key=>key+1);},
   pane:<ExchangePane authority={authority} selection={shown} focusKey={focusKey} onSettled={refresh} onBack={()=>focusShown(document.getElementById('b-exchange-request-'+shown))}/>}:null;
- return <EmployeeExchangeView state={state} month={month} authority={authority} mode={mode} selection={selection} operation={operation} onRefresh={refresh} onRespond={respond} onRetry={()=>{if(operation)retry(operation);}} recoveries={x.recoveries} recoveriesB={x.recoveriesB} split={split}/>;
+ return <EmployeeExchangeView state={state} month={month} fromRequests={fromRequests} authority={authority} mode={mode} selection={selection} operation={operation} onRefresh={refresh} onRespond={respond} onRetry={()=>{if(operation)retry(operation);}} recoveries={x.recoveries} recoveriesB={x.recoveriesB} split={split}/>;
 }
 /** The desktop For you pane: one request's details and response, read on its own. A response is sent only while this
  * pane still shows that request and the address is still the For you list. */
