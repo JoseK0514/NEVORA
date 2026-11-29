@@ -96,7 +96,7 @@ export function NotificationPreviewItems({ready, refreshing, issue, onRetry, clo
   return <>
     {!ready ? <>
       <p role="status" className={styles.status}>{status}</p>
-      {issue === 'failed' && onRetry && <button type="button" className={styles.retry} aria-disabled={refreshing} aria-busy={refreshing}
+      {issue === 'failed' && onRetry && <button type="button" className={styles.retry} disabled={refreshing} aria-disabled={refreshing} aria-busy={refreshing}
         onClick={event => {
           if (refreshing) return;
           // The retry control disappears on success. Keep focus on an element that survives the read.

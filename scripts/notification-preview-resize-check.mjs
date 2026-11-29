@@ -186,6 +186,7 @@ try {
       await page.getByRole('button', {name: 'Try again', exact: true}).click();
       const retry = page.getByRole('button', {name: 'Trying again…', exact: true});
       await retry.waitFor();
+      assert.equal(await retry.evaluate((button) => button.disabled), true);
       assert.equal(await retry.getAttribute('aria-busy'), 'true');
       assert.equal(await retry.getAttribute('aria-disabled'), 'true');
       await retry.evaluate((element) => element.click());
