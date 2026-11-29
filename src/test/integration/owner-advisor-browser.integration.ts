@@ -511,6 +511,10 @@ it.sequential.each(["chromium", "webkit"] as const)("checks Owner Rondo AI again
               await page.evaluate(() =>
                 window.dispatchEvent(new Event("blur")),
               );
+              // A visible online second window remains usable. The existing
+              // lifecycle retires on pagehide, not merely loss of focus.
+              expect(await page.getByLabel("Your priorities", { exact: true }).inputValue()).toBe("Unsaved review");
+              await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
               await page
                 .getByText(
                   "Current information is hidden until access is refreshed.",
@@ -522,9 +526,11 @@ it.sequential.each(["chromium", "webkit"] as const)("checks Owner Rondo AI again
                   .getByLabel("Your priorities", { exact: true })
                   .count(),
               ).toBe(0);
+              const resumedRead = page.waitForResponse((response: {url(): string; request(): {method(): string}}) => response.url().endsWith("/api/owner/advisor") && response.request().method() === "GET");
               await page.evaluate(() =>
-                window.dispatchEvent(new Event("focus")),
+                window.dispatchEvent(new Event("pageshow")),
               );
+              expect((await resumedRead).status()).toBe(200);
               await page
                 .getByText("Answers to typed questions are off", {
                   exact: true,
@@ -532,7 +538,7 @@ it.sequential.each(["chromium", "webkit"] as const)("checks Owner Rondo AI again
                 .waitFor();
               checks.push(
                 engine +
-                  ": blur retires private data; focus performs fresh read",
+                  ": simulated visible blur preserves data; pagehide retires private data; pageshow performs a real fresh read",
               );
               const api = await context.request.get(
                 origin + "/api/owner/advisor",
@@ -689,7 +695,7 @@ it.sequential.each(["chromium", "webkit"] as const)("checks Owner Rondo AI again
           source: app.sourceHashes,
           providerConfigured: false,
           fixtureScope:
-            "answer/error/cancel UI interception only; workflows, priority and access use real owned database; no provider configured",
+            "answer/error/cancel UI interception and simulated blur/pagehide/pageshow lifecycle events; workflows, priority and access use real owned database; no provider configured",
         },
         null,
         2,
