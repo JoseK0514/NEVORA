@@ -54,7 +54,7 @@ export async function TeamHoursReview({ week, employee, from, warning, proof, la
       <CorpTitle title={person?.employeeName ?? t.shifts} wide />
       <TeamWeekPicker weekLabel={label} previousHref={teamHoursHref(addDays(week, -7), employee, from)} nextHref={teamHoursHref(addDays(week, 7), employee, from)} lang={lang} />
       {person ? <>
-        <ScheduleRouteFeedback warning={warning} lang={lang} />
+        <ScheduleRouteFeedback warning={warning} scoped lang={lang} />
         <CorpCard id="person-week-shifts" label={t.shifts} count={person.shifts.length}
           aside={<CorpLink href={`/app/schedule/new?${new URLSearchParams({ week, employeeId: person.employeeId, hoursReturn: current })}`}>{t.addShift}</CorpLink>}>
           <CorpBody>{hoursDetail(person, t)}</CorpBody>
