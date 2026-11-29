@@ -8,7 +8,7 @@ import {OpenShiftsB, ScheduleB, type ScheduleBProps} from './schedule-b';
 const base: ScheduleBProps = {sub: 'Main Office', range: 'Nov 9–15', confirmed: false, todayHref: null, prevHref: '/app/schedule?week=2026-11-02', nextHref: '/app/schedule?week=2026-11-16', days: [],
   confirm: {title: 'Confirm this week', detail: 'Your manager asked you to check it', control: <button type="submit" className="employee-action">Confirm</button>},
   celebration: null, changes: null, swap: null, error: null, receipt: null, unavailable: null, unpublished: null,
-  open: {count: 2, detail: 'Sat, Nov 14 and Sun, Nov 15', href: '/app/schedule?week=2026-11-09&view=open'},
+  open: {postedHref: '/app/exchange/open-shifts?week=2026-11-09&from=schedule', coworker: {title:'2 shifts offered by coworkers', detail: 'Sat, Nov 14 and Sun, Nov 15', href: '/app/schedule?week=2026-11-09&view=open'}},
   list: {label: 'This week', wholeWeekHref: null, rows: null, empty: 'No shifts this week.'}};
 const draw = (patch: Partial<ScheduleBProps> = {}) => renderToStaticMarkup(<ScheduleB {...base} {...patch}/>);
 
@@ -21,8 +21,9 @@ it('Confirm is the one filled pill: open shifts are a row with a chevron in the 
   expect(html).toContain('<section class="b-card es-tw" aria-labelledby="b-this-week-h"><div class="b-card__h es-tw__h"><h2 id="b-this-week-h">Open shifts</h2></div>');
   // Below the band, nothing but the page's own Confirm control is a filled teal pill.
   expect(html.slice(html.indexOf('class="b-stack"'))).not.toContain('b-btn--teal');expect(html).not.toContain('>See</a>');
-  const none = draw({open: {...base.open!, count: 0, detail: 'None right now'}});
-  expect(none).toContain('href="/app/schedule?week=2026-11-09&amp;view=open"');
+  const none = draw({open: {...base.open!, coworker: null}});
+  expect(none).not.toContain('href="/app/schedule?week=2026-11-09&amp;view=open"');
+  expect(none).toContain('href="/app/exchange/open-shifts?week=2026-11-09&amp;from=schedule"');
   expect(none).toContain('Shifts posted by management');
   expect(none).not.toContain('No open shifts');
 });
@@ -32,7 +33,7 @@ it('Phase 4: what changed is a row of "This week" after open shifts, once, and t
   const html = draw({changes, unpublished: 'Your Main Office shifts are published. West Office hasn’t published this week yet.',
     weekCard: {summary: 'Your Main Office shifts are published. West Office hasn’t published this week yet.', days: []}});
   expect(html.match(/What changed in your schedule/g)).toHaveLength(1);
-  expect(html.indexOf('to pick up')).toBeLessThan(html.indexOf('es-chg'));
+  expect(html.indexOf('shifts offered by coworkers')).toBeLessThan(html.indexOf('es-chg'));
   expect(html).toContain('<div class="es-chg"><span class="b-ico b-ico--teal" aria-hidden="true">');
   expect(html).toContain('<p class="eb-cardnote eb-wkc__note">Your Main Office shifts are published.');
   // On a phone the same sentence is the list card's footer, not a note on the canvas.

@@ -1,6 +1,7 @@
 import './employee-schedule-corp.css';
 import Link from 'next/link';
 import { keepWhole } from '@/lib/keep-whole';
+import {postedShiftsFromSchedule} from '@/lib/employee-posted-shifts-navigation';
 import { ALL_MODULES_ON } from '@/lib/workspace-presentation/modules';
 import { CaretLeftIcon } from '@phosphor-icons/react/dist/ssr/CaretLeft';
 import { CaretRightIcon } from '@phosphor-icons/react/dist/ssr/CaretRight';
@@ -100,10 +101,19 @@ export function EmployeeScheduleCorp(props: EmployeeMyScheduleProps) {
   const unpublishedNames = (props.unpublishedLocationIds ?? []).map(nameOf).filter(Boolean);
   const publishedNames = [...new Set(shifts.map(shift => nameOf(shift.locationId)).filter(Boolean))];
   const total = shifts.reduce((sum, shift) => sum + shiftMinutes(shift), 0);
-  const openCount = props.openShifts ? props.openShifts.available.length : null;
+  const offers = props.openShifts;
+  const hasCoworkerActivity = !offers || offers.available.length > 0 || offers.requested.length > 0 || !!offers.unavailable?.length;
+  const coworker = hasCoworkerActivity ? {
+    href: `/app/schedule?week=${weekStart}&view=open`,
+    title: offers?.available.length ? w.openToPickUp(offers.available.length) : w.youCanPickUp,
+    detail: !offers ? t.couldntCheck : offers.available.length
+      ? keepWhole([...new Set(offers.available.slice(0, 2).map(shift => dayFmt(shift.date, { weekday: 'short', month: 'short', day: 'numeric' }, lang)))].join(t.and))
+      : offers.requested.length ? t.waitingManager : w.whyNotAvailable,
+  } : null;
   const review = confirmation && state !== 'unavailable';
   // A chosen day (?day=…) narrows the list to that day; otherwise the list is the week (only what's still ahead this week).
   const chosen = selectedDay && dates.includes(selectedDay) ? selectedDay : null;
+  const postedHref = postedShiftsFromSchedule(weekStart, chosen);
   const listed = chosen ? shifts.filter(shift => shift.date === chosen)
     : weekStart === currentWeek ? shifts.filter(shift => hasNotEnded(shift, observedAt, timeZone)) : shifts;
   const dayHref = (date: string) => `/app/schedule?week=${weekStart}&day=${date}${keep}`;
@@ -132,6 +142,7 @@ export function EmployeeScheduleCorp(props: EmployeeMyScheduleProps) {
     <OpenShiftsB weekStart={weekStart} backHref={`/app/schedule?week=${weekStart}`} rows={bRows} empty={!!open && !open.available.length && !open.requested.length} unavailableHref="/app/exchange?tab=available"
       blocked={open?.unavailable?.length ? <BlockedOpenShifts shifts={open.unavailable} /> : null} note={t.confirmsNote} lang={lang} />
     <CorpNav back={{ href: `/app/schedule?week=${weekStart}`, label: t.schedule }} title={t.openShifts} titleId="open-title" />
+    <CorpCard as="div" ariaLabel={w.postedShifts}><CorpRows><li><CorpRow href={`/app/exchange/open-shifts?week=${weekStart}`} title={w.postedShifts}/></li></CorpRows></CorpCard>
     <OpenShiftCards open={props.openShifts} weekStart={weekStart} lang={lang} t={t} />
   </CorpPage>;
   }
@@ -197,8 +208,7 @@ export function EmployeeScheduleCorp(props: EmployeeMyScheduleProps) {
       error={error ? <>{t.confirmFailed} {typeof error === 'string' ? error : t.reviewTryAgain}</> : null}
       receipt={null}
       // Gaps G66: the row is named by what it shows (title, then detail); it had a label of its own that differed.
-      open={modules.marketplace && view === 'mine' ? { count: openCount, href: `/app/schedule?week=${weekStart}&view=open`,
-        detail: openCount === null ? t.couldntCheck : openCount ? keepWhole([...new Set(props.openShifts!.available.slice(0, 2).map(shift => dayFmt(shift.date, { weekday: 'short', month: 'short', day: 'numeric' }, lang)))].join(t.and)) : t.noneRightNow } : null}
+      open={modules.marketplace && view === 'mine' ? {postedHref, coworker} : null}
       unavailable={state === 'unavailable' ? { retryHref: `/app/schedule?week=${weekStart}` } : null}
       list={{ label: listLabel, wholeWeekHref: chosen ? `/app/schedule?week=${weekStart}${keep}` : null,
         // Phase 4: a week that is partly published and has no shift left ahead says so (it said "Schedule not published
@@ -301,15 +311,11 @@ export function EmployeeScheduleCorp(props: EmployeeMyScheduleProps) {
     {/* A partly published week says what is final and who hasn't published yet, beside the week itself (Jose, 2026-10-18). */}
     {state === 'unpublished' ? <CorpNote>{shifts.length ? t.unpublished(unpublishedNames, publishedNames) : `${t.unpublished(unpublishedNames)} ${t.emptyDayNote}`}</CorpNote> : null}
 
-    {/* Upscale S13: open shifts are one row to the Open shifts page (no View button, even when there are none). */}
     {modules.marketplace && view === 'mine' ? <CorpCard as="div" ariaLabel={t.openShifts}>
-      {/* Gaps G66: the row is named by its title and detail, as drawn. */}
-      <CorpRows><li><CorpRow href={`/app/schedule?week=${weekStart}&view=open`}
-        title={openCount === null ? t.openShifts : openCount ? t.openYouCanPick(openCount) : t.openShifts}
-        // QA D10: each detail fits one line on a 320px phone.
-        detail={openCount === null ? t.couldntCheck
-          : openCount ? keepWhole(`${[...new Set(props.openShifts!.available.slice(0, 2).map(shift => dayFmt(shift.date, { weekday: 'short', month: 'short', day: 'numeric' }, lang)))].join(t.and)}${(() => { const places = [...new Set(props.openShifts!.available.map(shift => shift.location))]; return places.length === 1 ? ` · ${places[0]}` : ''; })()}`)
-          : t.noneRightNow} /></li></CorpRows>
+      <CorpRows>
+        <li><CorpRow href={postedHref} title={w.postedShifts}/></li>
+        {coworker ? <li><CorpRow {...coworker}/></li> : null}
+      </CorpRows>
     </CorpCard> : null}
   </CorpPage>;
 }

@@ -1,3 +1,4 @@
+import {UsersThreeIcon} from '@phosphor-icons/react/dist/ssr/UsersThree';
 import Link from 'next/link';
 import type {ReactNode} from 'react';
 import {CalendarCheckIcon} from '@phosphor-icons/react/dist/ssr/CalendarCheck';
@@ -39,7 +40,7 @@ export type ScheduleBProps = {
   swap: {title: string; detail: string; doneHref: string} | null;
   error: ReactNode;
   receipt: ReactNode;
-  open: {count: number | null; detail: string; href: string} | null;
+  open: {postedHref: string; coworker: {title: string; detail: string; href: string} | null} | null;
   unavailable: {retryHref: string} | null;
   list: {label: string; wholeWeekHref: string | null; rows: ReactNode; empty: string | null;
     /** Phase 4 (EM-013): on desktop the card beside "This week" shows one day (today, else the week's first shift day)
@@ -145,9 +146,9 @@ export function ScheduleB(props: ScheduleBProps) {
         {/* Phase 8 (review C, row 9): the card says what it holds; its open shifts can be next week's. */}
         <div className="b-card__h es-tw__h"><h2 id="b-this-week-h">{open && changes ? t.openAndChanges : open ? t.openShifts : t.scheduleChanges}</h2></div>
         <ul className="b-list">
-          {open ? <BRow href={open.href} lead={<BIcon tone="teal"><PlusIcon weight="bold"/></BIcon>}
-            title={open.count ? t.openToPickUp(open.count) : t.openShifts}
-            sub={open.count === 0 ? t.postedShifts : open.detail}/> : null}
+          {open ? <BRow href={open.postedHref} lead={<BIcon tone="teal"><PlusIcon weight="bold"/></BIcon>} title={t.postedShifts}/> : null}
+          {open?.coworker ? <BRow href={open.coworker.href} lead={<BIcon tone="teal"><UsersThreeIcon weight="bold"/></BIcon>}
+            title={open.coworker.title} sub={open.coworker.detail}/> : null}
           {/* Round 2 (S4): under 360px the row's title reads "What changed" (the long one left a word alone on a second
             * line). The disclosure's own title stays in the page for screen readers; this short one is drawn in its place. */}
           {changes ? <li className="b-li"><div className="es-chg"><BIcon tone="teal"><ClockCounterClockwiseIcon weight="bold"/></BIcon>{changes}<span className="es-chg__short" aria-hidden="true">{t.whatChanged}</span></div></li> : null}

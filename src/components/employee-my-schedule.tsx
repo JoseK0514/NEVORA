@@ -1,3 +1,5 @@
+import {postedShiftsFromSchedule} from '@/lib/employee-posted-shifts-navigation';
+import {workCopy} from './employee-b/work-copy';
 import Link from 'next/link';
 import {dateRange} from '@/lib/duration-format';
 import {EmployeeMobileWeekPicker} from './employee-mobile/week-picker';
@@ -193,6 +195,7 @@ export function EmployeeMySchedule(props: EmployeeMyScheduleProps & { corporate?
       { href: `/app/schedule?week=${weekStart}&view=open`, label: openCount ? t.openShiftsCount(openCount) : t.openShifts, current: view === 'open' },
     ]} /> : null}
 
+    {modules.marketplace ? <QuietList><QuietRow title={workCopy(lang).postedShifts} href={view === 'open' ? `/app/exchange/open-shifts?week=${weekStart}` : postedShiftsFromSchedule(weekStart, selectedDay && dates.includes(selectedDay) ? selectedDay : null)}/></QuietList> : null}
     {view === 'open' ? <OpenShifts open={props.openShifts} lang={lang} t={t} /> : <>
       <nav className="q-wk" aria-label={t.daysInWeek}>
         {dates.map(date => {

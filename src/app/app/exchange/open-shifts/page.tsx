@@ -1,5 +1,5 @@
 import { routeTitle } from "@/app/app/route-titles";
-import { isValidIsoDate } from '@/lib/date-utils';
+import {postedShiftsReturn} from '@/lib/employee-posted-shifts-navigation';
 import { randomUUID } from 'node:crypto';
 import { CorpCard, CorpNav, CorpPage, CorpTitle } from '@/components/corp/corp';
 import { BState } from '@/components/owner-b/b-kit';
@@ -12,7 +12,7 @@ import { exchangeCopy } from '../exchange-copy';
 
 export const generateMetadata = routeTitle("openShifts");
 
-export default async function OpenShiftsPage({searchParams}: {searchParams: Promise<{week?: string}>}) {
+export default async function OpenShiftsPage({searchParams}: {searchParams: Promise<{week?: string; from?: string; day?: string}>}) {
   const intakeOpen = await moduleEnabled('marketplace');
   const proof = await requireSessionMutationProof();
   const management = proof.employee.role === 'OWNER' || proof.employee.role === 'MANAGER';
@@ -30,12 +30,11 @@ export default async function OpenShiftsPage({searchParams}: {searchParams: Prom
     {data ? <OpenShiftBoard actorId={proof.employee.id} management intakeOpen={intakeOpen} postId={randomUUID()} {...data} /> :
       <div className="rs-state"><CorpCard ariaLabel={t.postedOpenShifts}><BState alert kind="failed" title={t.postedLoadFailed} line={t.reloadToTry} /></CorpCard></div>}
   </CorpPage>;
-  const {week} = await searchParams;
-  const backHref = week && isValidIsoDate(week) ? `/app/schedule?week=${week}&view=open` : '/app/exchange?tab=available';
+  const back = postedShiftsReturn(await searchParams);
   // Batch nav gate (Nov 23, 2026): an Employee's or Lead's page is in the same corporate frame (band with the back link,
   // one 812px column, kit cards with the page gutter) instead of the older quiet frame, whose card ran edge to edge on phones.
   return <CorpPage className="c-page--narrow rs rs--c" labelledBy="open-shifts-title" lang={pageLang}>
-    <CorpNav back={{href: backHref, label: t.backOpenShifts}} title={t.postedOpenShifts} titleId="open-shifts-nav" phoneOnly />
+    <CorpNav back={{href: back.href, label: back.toSchedule ? t.backSchedule : t.backOpenShifts}} title={t.postedOpenShifts} titleId="open-shifts-nav" phoneOnly />
     <CorpTitle id="open-shifts-title" title={t.postedOpenShifts} wide />
     {data ? <OpenShiftBoard actorId={proof.employee.id} management={false} postId={randomUUID()} {...data} /> :
       <div className="rs-state"><CorpCard ariaLabel={t.postedOpenShifts}><BState alert kind="failed" title={t.postedLoadFailed} line={t.reloadToTry} /></CorpCard></div>}

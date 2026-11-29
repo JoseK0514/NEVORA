@@ -27,18 +27,33 @@ it('S12: past days are quiet, today is the selected day, and a chosen day is sol
   expect(next).toContainEqual(['Tuesday', 'is-work']);expect(next.some(([, cls]) => cls.includes('is-past'))).toBe(false);
 });
 
-it('S13/B12: open shifts are one row to the Open shifts page, with no View button even when there are none', () => {
-  const output = html();
-  expect(output).toContain('href="/app/schedule?week=2026-10-26&amp;view=open"');expect(output).not.toContain('>View<');
-  // QA D10: the detail is short enough for one line at 320px.
-  const plain = output.replace(/<[^>]+>/g, ' ');expect(plain).toContain('None right now');expect(plain).not.toContain('New ones show here');
-  // Gaps G66: the row is named by what it shows ("Open shifts None right now"), with no label of its own.
-  expect(output).not.toContain('aria-label="Open shifts, none right now"');
+it('links directly to management postings when the employee has no coworker activity', () => {
+  const output = html({selectedDay: '2026-10-30'});
+  expect(output).toContain('href="/app/exchange/open-shifts?week=2026-10-26&amp;from=schedule&amp;day=2026-10-30"');
+  expect(output).toContain('Shifts posted by management');
+  expect(output).not.toContain('href="/app/schedule?week=2026-10-26&amp;view=open"');
+  expect(output).not.toContain('None right now');
+});
+
+it('keeps an independent route for pending, blocked and unverified coworker shifts', () => {
+  const offer = {id:'offer', date:'2026-10-30', startTime:'09:00', endTime:'15:00', location:'Condado', position:'Barista', href:'/app/exchange'};
+  for (const [openShifts, detail] of [
+    [{available:[], requested:[offer]}, 'Waiting for your manager'],
+    [{available:[], requested:[], unavailable:[{...offer, reasons:['Availability']}]}, 'Why other shifts aren’t available'],
+    [null, 'Couldn’t check right now'],
+  ] as const) {
+    const output = html({openShifts:openShifts as EmployeeMyScheduleProps['openShifts']});
+    expect(output).toContain('href="/app/exchange/open-shifts?week=2026-10-26&amp;from=schedule"');
+    expect(output).toContain('href="/app/schedule?week=2026-10-26&amp;view=open"');
+    expect(output).toContain(detail);
+  }
+  const closed = html({modules:{...base.modules!,marketplace:false}});
+  expect(closed).not.toContain('href="/app/exchange/open-shifts?week=');
 });
 
 it('M5: an empty Open shifts page is one left-aligned card with a title, a sentence and one next step', () => {
   const output = html({view: 'open'}), plain = output.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-  expect(output).toContain('c-esched__empty');expect(plain).toContain('No open shifts right now');expect(plain).toContain('When a teammate offers a shift you can work, it shows here.');
+  expect(output).toContain('c-esched__empty');expect(plain).toContain('No coworker offers right now');expect(plain).toContain('When a teammate offers a shift you can work, it shows here.');
   expect(output).toContain('href="/app/profile/device-alerts"');expect(output).not.toMatch(/c-btn/);
 });
 
@@ -63,7 +78,7 @@ it('gaps G66: no Schedule row or open-shifts row carries a label that differs fr
     weekStart: '2026-11-02', shifts: [shift('m', '2026-11-02'), shift('n', '2026-11-04')]});
   // Rows that open a shift or the Open shifts page have no aria-label.
   for (const match of output.matchAll(/<a [^>]*class="(?:b-row b-row--link|c-row)"[^>]*>/g)) expect(match[0]).not.toContain('aria-label');
-  expect(output).toContain('1 open shift you can pick up');
+  expect(output).toContain('1 shift offered by a coworker');
   // The phone row's day is spoken: the day lead isn't hidden, and a space keeps "Mon" and "2" apart.
   expect(output).toMatch(/<span class="b-day eb-day[^"]*"><span>Mon<\/span><span class="b-sr"> <\/span><b>2<\/b><\/span>/);
 });
