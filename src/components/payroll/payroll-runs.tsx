@@ -103,8 +103,8 @@ function Check({ checked, onChange, disabled, children }: { checked: boolean; on
   return <label className="c-pay__check"><input type="checkbox" checked={checked} disabled={disabled} onChange={event => onChange(event.target.checked)} /><span>{children}</span></label>;
 }
 
-export function PayrollRuns({ recoveryScope, current = null, canEditSettings = false, view = 'home', runId = null, names = {}, company, tabs = null, timeZone }: {
-  recoveryScope: string; current?: OpenPayPeriod | null; canEditSettings?: boolean; view?: PayrollView; runId?: string | null; names?: Record<string, string>; company?: string; tabs?: PayrollTab[] | null;
+export function PayrollRuns({ recoveryScope, current = null, canEditSettings = false, view = 'home', runId = null, fromHistory = false, names = {}, company, tabs = null, timeZone }: {
+  recoveryScope: string; current?: OpenPayPeriod | null; canEditSettings?: boolean; view?: PayrollView; runId?: string | null; fromHistory?: boolean; names?: Record<string, string>; company?: string; tabs?: PayrollTab[] | null;
   /** The workspace's zone: "today" (paydays, overdue periods) is the company's day, as on Home (review B2, NV-024). */
   timeZone?: string;
 }) {
@@ -143,7 +143,7 @@ export function PayrollRuns({ recoveryScope, current = null, canEditSettings = f
   if (view === 'history') return <CorpPage className="c-payroll c-pay c-page--narrow" labelledBy="payroll-history-title">
     <Pushed back={{ href: '/app/payroll', label: c.payroll }} title={c.payrollHistory} id="payroll-history-title" />
     <Feedback operation={operation} />
-    {state ?? (data && <PayHistory data={data} names={names} operation={operation} />)}
+    {state ?? (data && <PayHistory data={data} names={names} operation={operation} hasSchedule={!!period} canEditSettings={canEditSettings} />)}
   </CorpPage>;
   if (view === 'fix') return <CorpPage className="c-payroll c-pay c-page--narrow" labelledBy="payroll-fix-title">
     <Pushed back={{ href: runId ? reviewHref(runId) : '/app/payroll', label: run?.status === 'APPROVED' ? c.backToRun : c.reviewPayroll }} title={c.fixBefore} id="payroll-fix-title" />
@@ -157,7 +157,7 @@ export function PayrollRuns({ recoveryScope, current = null, canEditSettings = f
   </CorpPage>;
   return <CorpPage className="c-payroll c-pay c-page--narrow" labelledBy="payroll-review-title">
     {/* Nov 1 upscale: the payroll's period, payday and status are the subtitle ("Oct 5–11 · Payday Tue, Oct 13 · Approved"). */}
-    <Pushed back={{ href: '/app/payroll', label: c.payroll }} title={run?.status === 'APPROVED' ? c.payrollDetails : c.reviewPayroll} id="payroll-review-title"
+    <Pushed back={fromHistory ? {href: "/app/payroll/history" + (runId ? "#payroll-history-" + encodeURIComponent(runId) : ""), label: c.payrollHistory} : {href: "/app/payroll", label: c.payroll}} title={run?.status === 'APPROVED' ? c.payrollDetails : c.reviewPayroll} id="payroll-review-title"
       sub={run && !state ? `${periodText(run, c, lang)} · ${c.status[run.status]}${run.status === 'APPROVED' && run.approvedAt ? ` ${approvedDay(run.approvedAt, lang)}` : ''}` : undefined} />
     <Feedback operation={operation} />
     {state ?? missingRun ?? (run && data && <RunReview key={`${run.id}:${run.revision}:${run.reviewToken}`} run={run} data={data} names={names} operation={operation} />)}
@@ -218,18 +218,19 @@ function nextStep(open: PayrollRun | null | undefined, c: RunsCopy, lang: Payrol
 /** A payroll row (R7, R9): the period first, " · Correction" when it corrects another, so two rows for one week differ
  * at a glance; then the payday and "Approved" as quiet words (never "Paid"). A status that needs the Owner stays a pill,
  * in grey (R3). The amount shows only when the payroll holds one (a missing amount is never a zero). */
-function RunRow({ item, replaced = false }: { item: PayrollRun; replaced?: boolean }) {
+function RunRow({ item, replaced = false, history = false }: { item: PayrollRun; replaced?: boolean; history?: boolean }) {
   const { runs: c, lang } = usePayrollCopy();
   const approved = item.status === 'APPROVED';
+  const href = reviewHref(item.id) + (history ? "&from=history" : "");
   // Closing F1 (NV-082), batch 1 item 3: a payroll a correction replaced says so once ("Replaced by a correction", Phase 8, a.md #47: the words the statements use; the grey chip that repeated it is gone) and is
   // listed right under its correction (byCorrection), indented.
-  if (replaced) return <CorpRow href={reviewHref(item.id)} bold icon={<ReceiptIcon className="c-ic" weight="bold" />}
+  if (replaced) return <CorpRow href={href} bold icon={<ReceiptIcon className="c-ic" weight="bold" />}
     title={quietRange(item.period.startDate, item.period.endDate, lang)}
     detail={<BSegs parts={[c.replacedByCorrection, paydayText(c, quietDay(item.payday, lang), lang)]} />}
     value={item.totals ? <NetAmount minor={item.totals.netMinor} /> : undefined} valueTone="ink" chevron />;
   // Round 5 (Nov 7, 2026): drawn like Payroll's Recent payrolls: the receipt icon, a "Correction" pill instead of words in
   // the title, the amount bold. A status that needs the Owner still wins the pill.
-  return <CorpRow href={reviewHref(item.id)} bold icon={<ReceiptIcon className="c-ic" weight="bold" />}
+  return <CorpRow href={href} bold icon={<ReceiptIcon className="c-ic" weight="bold" />}
     title={<>{quietRange(item.period.startDate, item.period.endDate, lang)}{item.correctionOf ? <> <CorpMeta>{c.correction}</CorpMeta></> : null}</>}
     detail={<BSegs parts={[paydayText(c, quietDay(item.payday, lang), lang), approved ? c.approved : null]} />}
     value={item.totals ? <NetAmount minor={item.totals.netMinor} /> : undefined} valueTone="ink"
@@ -815,15 +816,15 @@ function Backlog({ data, operation, lead, today }: { data: PayrollRunsResponse; 
 }
 
 /** Every payroll, the pay statements and any delivery work not tied to one payroll. */
-function PayHistory({ data, names, operation }: { data: PayrollRunsResponse; names: Record<string, string>; operation: Operation }) {
+function PayHistory({ data, names, operation, hasSchedule, canEditSettings }: { data: PayrollRunsResponse; names: Record<string, string>; operation: Operation; hasSchedule: boolean; canEditSettings: boolean }) {
   const c = usePayrollCopy().runs;
   const runs = [...data.runs].sort((a, b) => b.period.startDate.localeCompare(a.period.startDate) || b.createdAt.localeCompare(a.createdAt));
   const locked = operation.busy || (!!operation.pending && !operation.resuming);
   const loose = data.jobs.filter(job => !job.runId);
   return <>
     <PayGroup id="payroll-all" label={c.payrolls}>
-      {runs.length ? <CorpRows label={c.payrolls}>{byCorrection(runs).map(({ item, replaced }) => <li key={item.id} className={replaced ? 'c-pay__replaced' : undefined}><RunRow item={item} replaced={replaced} /></li>)}</CorpRows>
-        : <div className="c-empty c-pay__empty"><b>{c.noPayrolls}</b><span>{c.prepareFromUpNext}</span></div>}
+      {runs.length ? <CorpRows label={c.payrolls}>{byCorrection(runs).map(({ item, replaced }) => <li key={item.id} id={"payroll-history-" + item.id} className={replaced ? 'c-pay__replaced' : undefined}><RunRow item={item} replaced={replaced} history /></li>)}</CorpRows>
+        : <div className="c-empty c-pay__empty"><b>{c.noPayrolls}</b><Link className="c-link c-link--l" href={!hasSchedule && canEditSettings ? "/app/settings/payroll" : "/app/payroll"}>{!hasSchedule && canEditSettings ? c.openSettings : c.goToPayroll}</Link></div>}
     </PayGroup>
     <PortalStatements runs={data.runs} names={names} />
     {loose.length ? <Jobs jobs={loose} canApprove={data.capabilities.canApprove} locked={locked} operation={operation} /> : null}

@@ -6,5 +6,5 @@ import { ROUTE_COPY } from '../../route-copy';
 export async function generateMetadata() { return { title: ROUTE_COPY[await readPageLang()].reviewPayroll }; }
 
 export default async function PayrollReviewPage({ searchParams }: { searchParams: PayrollSearch }) {
-  return <PayrollRoute view="review" runId={await runParam(searchParams)} />;
+  return <PayrollRoute view="review" runId={await runParam(searchParams)} fromHistory={(await searchParams).from === "history"} />;
 }

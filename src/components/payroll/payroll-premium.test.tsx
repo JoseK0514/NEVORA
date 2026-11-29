@@ -489,3 +489,25 @@ it('keeps an independently blocked publication failed and withholds retry and sh
  expect(html).toContain('Ask another authorized payroll approver');expect(html).not.toContain('Retry pay statement sharing');
  expect(html).not.toContain('INDEPENDENT_PAYROLL_APPROVAL_REQUIRED');expect(html).not.toContain('>Share pay statements</button>');
 });
+
+describe('follow a payroll from History', () => {
+  it('names the returned row and keeps an unapproved correction from replacing its approved parent', () => {
+    const run=nativeRun({id:'run-1',status:'APPROVED'});
+    boundary.data!.runs=[run,nativeRun({id:'run-2',status:'REVIEW_REQUIRED',correctionOf:run.id})];
+    const history=renderToStaticMarkup(<PayrollRuns recoveryScope="test" view="history" />);
+    expect(history).toContain('run=run-1&amp;from=history');expect(history).toContain('id="payroll-history-run-1"');
+    expect(history).not.toContain('Replaced by a correction');
+    const detail=renderToStaticMarkup(<PayrollRuns recoveryScope="test" view="review" runId={run.id} fromHistory />);
+    expect(detail).toContain('href="/app/payroll/history#payroll-history-run-1"');
+  });
+  it('links an Owner with no pay schedule directly to settings', () => {
+    boundary.data!.currentPeriod=null;
+    const html=renderToStaticMarkup(<PayrollRuns recoveryScope="test" view="history" canEditSettings />);
+    expect(html).toContain('href="/app/settings/payroll"');expect(html).not.toContain('from Up next');
+  });
+  it('names both the correction and the newer replacement for the middle statement', () => {
+    boundary.statements=[{...statement,corrects:'prior',correctedBy:'later'}];
+    const html=renderToStaticMarkup(<PayrollRuns recoveryScope="test" view="history" />);
+    expect(html.replaceAll('\u00a0',' ')).toContain('Correction · Replaced by a correction');
+  });
+});

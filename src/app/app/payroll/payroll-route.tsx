@@ -25,7 +25,7 @@ async function ownerNamesFor() {
   return listEmployees().then(list => list.filter(employee => employee.role === 'OWNER' && employee.active !== false).map(employee => `${employee.firstName} ${employee.lastName}`.trim())).catch(() => []);
 }
 
-export async function PayrollRoute({ view, runId = null }: { view: PayrollView; runId?: string | null }) {
+export async function PayrollRoute({ view, runId = null, fromHistory = false }: { view: PayrollView; runId?: string | null; fromHistory?: boolean }) {
   const lang = await readPageLang(), t = ROUTE_COPY[lang];
   if (!payrollFeatureEnabled()) notFound();
   const proof = await requireSessionMutationProof();
@@ -65,10 +65,10 @@ export async function PayrollRoute({ view, runId = null }: { view: PayrollView; 
   // the Owner already sees). Pay history uses them to name each statement's employee from its record, never its file name.
   const names = view === 'home' ? {} : await listEmployees().then(list => Object.fromEntries(list.map(employee => [employee.id, `${employee.firstName} ${employee.lastName}`.trim()]))).catch(() => ({}));
   return <PayrollRuns key={recoveryScope} recoveryScope={recoveryScope} current={current} canEditSettings={proof.employee.role === 'OWNER'}
-    view={view} runId={runId} names={names} company={workspace.name} timeZone={workspace.timeZone} tabs={view === 'home' ? payrollTabs(proof.employee.role, capabilities) : null} />;
+    view={view} runId={runId} fromHistory={fromHistory} names={names} company={workspace.name} timeZone={workspace.timeZone} tabs={view === 'home' ? payrollTabs(proof.employee.role, capabilities) : null} />;
 }
 
-export type PayrollSearch = Promise<{ run?: string | string[] }>;
+export type PayrollSearch = Promise<{ run?: string | string[]; from?: string | string[] }>;
 export async function runParam(searchParams: PayrollSearch) {
   const run = (await searchParams).run;
   return typeof run === 'string' && /^[A-Za-z0-9-]{1,64}$/.test(run) ? run : null;

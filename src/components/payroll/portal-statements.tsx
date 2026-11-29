@@ -2,7 +2,7 @@
 
 import { DownloadSimpleIcon } from '@phosphor-icons/react/dist/ssr/DownloadSimple';
 import type { PayrollRun } from '@/lib/payroll/contracts';
-import { CorpAvatar, CorpBody, CorpButton } from '../corp/corp';
+import { CorpAvatar, CorpBody, CorpButton, CorpButtonLink } from '../corp/corp';
 import { BSegs, initialsOf } from '../owner-b/b-kit';
 import { keepWhole } from '@/lib/keep-whole';
 import { readPortalStatements, type PayrollPortalStatementsResponse } from './api';
@@ -29,15 +29,16 @@ function describe(statement: Statement, runs: PayrollRun[], names: Record<string
   const correction = !!run?.correctionOf || !!statement.corrects;
   // A correction of the same period just says "Correction"; one that corrects a different period names it.
   const otherPeriod = original && (original.period.startDate !== statement.period.startDate || original.period.endDate !== statement.period.endDate);
-  const relation = correction ? (otherPeriod && original ? t.correctionOf(periodRange(original.period.startDate, original.period.endDate, lang)) : t.correction)
-    : replaced ? t.replaced : null;
+  const correctionLabel = correction ? (otherPeriod && original ? t.correctionOf(periodRange(original.period.startDate, original.period.endDate, lang)) : t.correction)
+    : null;
+  const relation = [correctionLabel, replaced ? t.replaced : null].filter(Boolean).join(" · ");
   return { run, name, correction, relation };
 }
 
 /** Pay statements the current payroll access covers, newest payday first and, within one person's period, the
  * correction before the statement it replaces (Pay history). */
 export function PortalStatements({ runs, names = {} }: { runs: PayrollRun[]; names?: Record<string, string> }) {
-  const { data, loading, error, reload } = usePayrollResource('/api/payroll/portal-statements', readPortalStatements);
+  const { data, loading, error, errorCode, reload } = usePayrollResource('/api/payroll/portal-statements', readPortalStatements);
   const { myPay: t, lang } = usePayrollCopy();
   const rows = (data?.statements ?? []).map((statement, index) => ({ statement, index, ...describe(statement, runs, names, t, lang) }))
     .sort((a, b) => b.statement.payday.localeCompare(a.statement.payday)
@@ -46,7 +47,7 @@ export function PortalStatements({ runs, names = {} }: { runs: PayrollRun[]; nam
       || a.index - b.index);
   return <PayGroup id="payroll-statements" label={t.payStatements}>
     {loading ? <CorpBody><p className="c-payroll__state" role="status">{t.loadingStatements}</p></CorpBody>
-      : error ? <CorpBody><p className="c-payroll__state" role="alert">{error}</p><RetryButton as={CorpButton} kind="secondary" size="md" onClick={() => reload({ retry: true })}>{t.tryAgain}</RetryButton></CorpBody>
+      : error ? <CorpBody><p className="c-payroll__state" role="alert">{error}</p>{errorCode === "SIGNED_OUT" ? <CorpButtonLink href="/login" kind="secondary" size="md">{t.signIn}</CorpButtonLink> : <RetryButton as={CorpButton} kind="secondary" size="md" onClick={() => reload({ retry: true })}>{t.tryAgain}</RetryButton>}</CorpBody>
       : rows.length ? <ul className="c-rows" aria-label={t.payStatements}>{rows.map(({ statement, run, name, relation }) => {
         const path = `/api/payroll/documents/${encodeURIComponent(statement.id)}`;
         const period = periodRange(statement.period.startDate, statement.period.endDate, lang);
