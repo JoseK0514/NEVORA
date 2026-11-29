@@ -7,7 +7,7 @@ import { TEAM_COPY } from "@/components/team-copy";
 import { useId, useState, type ReactNode } from "react";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/ssr/CaretDown";
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/ssr/CaretLeft";
-import { phoneTyping } from "./phone";
+import { phoneInput, phoneTyping } from "./phone";
 import { normalizePhoneNumber } from "@/lib/phone";
 
 /* Team forms on the corporate kit (boards O-AddEmployee, O-AddEmployeePay, O-EditEmployee). Presentation only: every
@@ -45,11 +45,8 @@ export function PhoneField({ id, name, defaultValue = "", required, autoComplete
     placeholder="(787) 555-0123" maxLength={14} pattern={unchangedLegacy ? undefined : String.raw`\(\d{3}\) \d{3}-\d{4}`} title={t.phoneTitle} data-missing={missing}
     onChange={event => {
       const next = event.target.value;
-      const digits = (text: string) => text.replace(/\D/g, "");
-      // Deleting a bracket, space or dash removes the digit before it, so Backspace never sticks.
-      const deleted = next.length < value.length && digits(next) === digits(value);
-      const typed = deleted ? digits(next).slice(0, -1) : next;
-      const formatted = phoneTyping(typed);
+      // Only a real deletion may remove an adjacent digit; pasting the same raw number keeps every digit.
+      const formatted = phoneInput(next, value, (event.nativeEvent as InputEvent).inputType);
       const restoredLegacy = legacy !== null && formatted !== "" && formatted === phoneTyping(legacy);
       setValue(restoredLegacy ? legacy : formatted);
     }} />;

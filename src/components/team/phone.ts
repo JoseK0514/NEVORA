@@ -18,3 +18,10 @@ export function phoneTyping(value: string) {
   if (digits.length <= 6) return `(${digits.slice(0, 3)}) ${digits.slice(3)}`;
   return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
 }
+
+/** Keep separator deletion useful without treating a paste/autofill as Backspace. */
+export function phoneInput(next: string, previous: string, inputType = '') {
+  const digits = (value: string) => value.replace(/\D/g, '');
+  const deleted = inputType.startsWith('delete') && next.length < previous.length && digits(next) === digits(previous);
+  return phoneTyping(deleted ? digits(next).slice(0, -1) : next);
+}
