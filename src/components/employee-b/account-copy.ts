@@ -136,7 +136,7 @@ const en = {
     within: 'Deleted within ', contentText: 'We aim to delete your profile, sign-in details, notification subscriptions, calendar links and the content you contributed. After you confirm, you can’t cancel it in the app.',
     kept: (workplace: string | null) => `What ${workplace ?? 'your employer'} keeps`,
     workspaceBefore: 'Your company’s workspace stays open for the rest of your team. To close it, email ', workspaceAfter: '.',
-    mayBeKept: 'What may be kept', reference: 'Reference', receivedAt: (at: string) => `Received ${at}`, copyReference: 'Copy reference',
+    mayBeKept: 'What may be kept', reference: 'Reference', receivedAt: (at: string) => `Received ${at}`, copyReference: 'Copy reference', copying: 'Copying…',
     copied: 'Reference copied.', copyFailed: 'Couldn’t copy. Write the reference down instead.',
   },
   availability: {
@@ -298,7 +298,7 @@ const es: typeof en = {
     within: 'Se elimina en un plazo de ', contentText: 'Procuramos eliminar tu perfil, tus datos de inicio de sesión, tus suscripciones a notificaciones, tus enlaces de calendario y el contenido que aportaste. Después de confirmar, no puedes cancelarlo en la app.',
     kept: (workplace: string | null) => `Qué guarda ${workplace ?? 'tu patrono'}`,
     workspaceBefore: 'El espacio de tu empresa sigue abierto para el resto de tu equipo. Para cerrarlo, escribe a ', workspaceAfter: '.',
-    mayBeKept: 'Qué se puede guardar', reference: 'Referencia', receivedAt: (at: string) => `Recibida el ${at}`, copyReference: 'Copiar referencia',
+    mayBeKept: 'Qué se puede guardar', reference: 'Referencia', receivedAt: (at: string) => `Recibida el ${at}`, copyReference: 'Copiar referencia', copying: 'Copiando…',
     copied: 'Referencia copiada.', copyFailed: 'No se pudo copiar. Anota la referencia.',
   },
   availability: {

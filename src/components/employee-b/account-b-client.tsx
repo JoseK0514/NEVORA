@@ -2,7 +2,7 @@
 
 import { englishOnlyRelease } from '@/lib/i18n/release-language';
 import Link from 'next/link';
-import {useState, type ReactNode, type RefObject} from 'react';
+import {useRef, useState, type ReactNode, type RefObject} from 'react';
 import {KeyIcon} from '@phosphor-icons/react/dist/ssr/Key';
 import {TrashIcon} from '@phosphor-icons/react/dist/ssr/Trash';
 import {CaretRightIcon} from '@phosphor-icons/react/dist/ssr/CaretRight';
@@ -274,7 +274,7 @@ export function EmployeeDeleteB({state, period, workplace, outcomeRef, missingPe
         <div className="b-card" ref={outcomeRef} tabIndex={-1} role="status" aria-labelledby="b-deletion-done-title">
           <div className="b-card__h"><h2>{t.yourRequest}</h2><BChip tone="teal">{t.received}</BChip></div>
           <div className="eb-body"><p className="eb-lead" id="b-deletion-done-title">{state.kind === 'received' ? t.receivedLead : t.duplicateLead}</p><p className="eb-para">{t.keepReference}</p>
-            <Reference reference={state.reference} confirmedAt={state.confirmedAt} /></div>
+            <Reference key={state.reference} reference={state.reference} confirmedAt={state.confirmedAt} /></div>
         </div>
         <BCard title={t.next} id="b-deletion-next">
           <ul className="b-list">
@@ -313,12 +313,27 @@ function Point({icon, tone = 'grey', title, text}: {icon: ReactNode; tone?: 'gre
 /** The deletion reference with Copy (the receipt's own; its copied note is local to the button). */
 function Reference({reference, confirmedAt}: {reference: string; confirmedAt: string}) {
   const lang = usePortalLang(), t = accountCopy(lang).deletion;
-  const [copied, setCopied] = useState<'yes' | 'no' | null>(null), at = receivedAt(confirmedAt, ACCOUNT_LOCALE[lang]);
+  const [copied, setCopied] = useState<'pending' | 'yes' | 'no' | null>(null);
+  const writing = useRef(false);
+  const at = receivedAt(confirmedAt, ACCOUNT_LOCALE[lang]);
+  async function copyReference() {
+    if (writing.current) return;
+    writing.current = true;
+    setCopied('pending');
+    try {
+      await navigator.clipboard.writeText(reference);
+      setCopied('yes');
+    } catch {
+      setCopied('no');
+    } finally {
+      writing.current = false;
+    }
+  }
   return <div className="eb-ref">
     <span className="eb-label">{t.reference}</span>
     <strong className="eb-ref__v ad-reference">{reference}</strong>
     {at ? <span className="b-row__s">{t.receivedAt(at)}</span> : null}
-    <BButton kind="quiet" full onClick={() => { navigator.clipboard?.writeText(reference).then(() => setCopied('yes'), () => setCopied('no')) ?? setCopied('no'); }}>{t.copyReference}</BButton>
+    <BButton kind="quiet" full keepFocus busy={copied === 'pending'} busyLabel={t.copying} onClick={copyReference}>{t.copyReference}</BButton>
     <p className="b-note eb-copied" role="status">{copied === 'yes' ? t.copied : copied === 'no' ? t.copyFailed : ''}</p>
   </div>;
 }
