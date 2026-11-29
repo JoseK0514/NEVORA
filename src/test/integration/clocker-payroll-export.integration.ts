@@ -6,7 +6,7 @@ import {createPunchFixture} from './clocker-punch-fixture';
 import {readTimecards,mutateTimecard} from '../../lib/timecards/service';
 import {reviewTimeCorrection,submitTimeCorrection} from '../../lib/time-corrections/service';
 import {createPayrollExport,listOwnPayrollExportReceipts,readExportProfiles,readOwnPayrollExportReceipt,saveExportProfile,type ExportCommand} from '../../lib/payroll-export/service';
-import {adpRunPaidColumns,canonicalPayrollExport,mappedPayrollCsv,neutralPaidProfile,neutralProfile} from '../../lib/payroll-export/model';
+import {adpRunPaidColumns,canonicalPayrollExport,mappedPayrollCsv,neutralPaidProfile,neutralProfile,recordedHoursProfile} from '../../lib/payroll-export/model';
 import {stableExportJson} from '../../lib/payroll-export/json';
 import type {SessionMutationProof} from '../../lib/shift-changes/types';
 import {planPaidExportBatches,paidExportBatchProgress} from '../../lib/payroll-export/batches';
@@ -313,7 +313,7 @@ describe('D6 mapping and immutable export protocol',()=>{
   await f.q("INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id) VALUES('R12-owner','Other','Owner','r12-owner','OWNER','loc-1'); INSERT INTO employee_sessions(token_hash,employee_id,expires_at) VALUES(repeat('b',64),'R12-owner',clock_timestamp()+interval '1 day')");
   const other={employee:{...proof.employee,id:'R12-owner'},sessionTokenHash:'b'.repeat(64)};
   await expect(createPayrollExport(other,{...input,operationId:randomUUID()},f.db.executor)).rejects.toThrow('ALREADY_GENERATED');
-  const profile=await saveExportProfile(proof,{operationId:randomUUID(),id:randomUUID(),expectedRevision:0,profile:neutralProfile()},f.db.executor);
+  const profile=await saveExportProfile(proof,{operationId:randomUUID(),id:randomUUID(),expectedRevision:0,profile:recordedHoursProfile()},f.db.executor);
   await expect(createPayrollExport(proof,{...input,operationId:randomUUID(),profileId:profile.id,profileRevision:profile.revision},f.db.executor)).rejects.toThrow('ALREADY_GENERATED');
   expect(await f.q('SELECT count(*)::integer n FROM payroll_export_receipts')).toEqual([{n:1}]);
  });
