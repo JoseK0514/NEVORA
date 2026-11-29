@@ -109,3 +109,10 @@ it("keeps a decision opened through Owner Requests on the canonical leave list w
   await expect(reviewTimeOffAction(form)).rejects.toThrow("redirect:/app/requests?tab=pending&reviewed=1&decided=timeoff-approved");
   expect(reviewTimeOffRequest).toHaveBeenCalledOnce();
 });
+
+it('keeps the pending request and the originating Home view when a paid leave balance is insufficient', async()=>{
+  rs.mocked(reviewTimeOffRequest).mockRejectedValueOnce(new Error('pto_insufficient_balance'));
+  const form=new FormData();
+  for(const [k,v] of Object.entries({requestId:'request1',decision:'APPROVED',returnTo:'home',returnFilter:'requests'}))form.set(k,v);
+  await expect(reviewTimeOffAction(form)).rejects.toThrow('redirect:/app/requests?tab=pending&error=pto-balance&requestId=request1&from=home&filter=requests');
+});

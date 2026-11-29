@@ -1,5 +1,5 @@
 'use client';
-import {endForLeaveStart,isTimeOffListFilter,timeOffListHref,timeOffDetailHref,timeOffRows} from './timeoff-model';
+import {endForLeaveStart,isTimeOffListFilter,timeOffNewHref,timeOffListHref,timeOffDetailHref,timeOffRows} from './timeoff-model';
 import {OutcomeRead} from './outcome-read';
 import Link from 'next/link';
 import {RequestPolicy} from '../time-off-admin/request-policy';
@@ -70,7 +70,7 @@ export function EmployeeTimeOff({authority,selection,filter,intakeOpen=true}:{au
   state={read?null:<TimeOffStateB paused={panel.state.paused} denied={denied} refreshing={panel.state.refreshing} onRetry={panel.refresh} failed={panel.state.snapshot?.state==='unavailable'}/>}/>;
  return <PlanningFrame b={b} bTitleId="b-timeoff-title" title={title} sub="" sheet={isNew} back={isNew||returnToList?listHref:'/app/requests/hub'} backLabel={returnToList?t.title:t.requests} selection={selection} state={panel.state} ready={!!read} refresh={panel.refresh}>
   {read&&!read.enabled?<p className="c-note" role="status">{t.turnedOff}</p>:read?<>
-   {!isNew&&(pending||uncertain)?<section className="c-card"><div className="c-card__body tof-feedback"><p>{t.earlier}</p><Link href="/app/requests?tab=new">{t.returnToSubmission}</Link></div></section>:null}
+   {!isNew&&(pending||uncertain)?<section className="c-card"><div className="c-card__body tof-feedback"><p>{t.earlier}</p><Link href={timeOffNewHref(filter)}>{t.returnToSubmission}</Link></div></section>:null}
    {isNew?complete?<section className="c-card tof-done b-keep b-done-host--flush" aria-label={t.result}>
      <BState kind="done" heading titleRef={receipt} title={t.requestSent} line={t.timeOffLine} action={{label:t.viewRequest,href:'/app/requests?requestId='+operation.result?.requestId}}
       quiet={<button className="b-done__quiet" type="button" onClick={()=>{setOperation(new PlanningOperation());id.current=null;setDraft(empty);}}>{t.anotherRequest}</button>}/></section>
@@ -115,7 +115,7 @@ export function EmployeeTimeOff({authority,selection,filter,intakeOpen=true}:{au
     <nav className="c-seg" aria-label={t.listLabel}><Link href="/app/requests?filter=all" aria-current={filter==='all'?'page':undefined}>{t.all}</Link><Link href="/app/requests" aria-current={filter==='waiting'?'page':undefined}>{t.waiting}</Link><Link href="/app/requests?filter=decided" aria-current={filter==='decided'?'page':undefined}>{t.decided}</Link></nav>
     <section className="c-card" aria-label={filter==='all'?t.listLabel:filter==='decided'?t.decidedRequests:t.waitingRequests}>{shown.length?<ul className="c-rows">{shown.map(r=><TimeOffListRow key={r.id} id={'timeoff-'+r.id} lang={lang} request={r} href={timeOffDetailHref(r.id,filter)}/>)}</ul>
      :<p className="c-empty"><b>{filter==='all'?t.noRequests:filter==='decided'?t.noDecisions:t.nothingWaiting}</b>{filter==='all'?null:filter==='decided'?t.decidedEmpty:t.waitingEmpty}</p>}</section>
-    {intakeOpen ? <Link className="c-btn c-btn--full tof-new" href="/app/requests?tab=new">{t.newTitle}</Link> : null}
+    {intakeOpen ? <Link className="c-btn c-btn--full tof-new" href={timeOffNewHref(filter)}>{t.newTitle}</Link> : null}
    </>:row?<>
     <TimeOffRequestCard request={row} zone={read.timeZone} lang={lang} headingId={'timeoff-'+row.id+'-dates'}/>
     {read.data.receipt?<OutcomeRead kind="TIME_OFF" key={row.id+row.status} requestId={row.id} receipt={read.data.receipt} allowed={panel.allowed} refresh={panel.refresh}/>:null}

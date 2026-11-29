@@ -156,3 +156,10 @@ it('draws both Shift requests rows, and My requests’ start row, as teal circle
   const mine = renderToStaticMarkup(<MyScheduleCardB/>);
   expect(mine).toContain(arrows);expect(mine).not.toContain('b-ico--grey');
 });
+
+it.each(['all','decided'])('keeps the %s time-off list when opening and cancelling a new request', filter => {
+  fixture.read = {view:'timeoff',enabled:true,timeZone:'America/Puerto_Rico',data:{requests:[]}};
+  const page=(selection:string)=>onlyB(plain(renderToStaticMarkup(<EmployeeTimeOff authority="a" selection={selection} filter={filter}/>)));
+  expect(page('list')).toContain('href="/app/requests?tab=new&amp;filter='+filter+'"');
+  expect(page('new')).toContain('href="/app/requests?filter='+filter+'"');
+});

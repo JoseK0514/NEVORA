@@ -12,7 +12,7 @@ import {Dotted} from './parts';
 import {BEmpty, BStateCard, BText, FormMark, bTone} from './requests-b';
 import {timeOffPill} from '../employee-requests-corp';
 import { DeclineNote } from "../leave-decline-note";
-import {isTimeOffListFilter,timeOffListHref,timeOffDetailHref} from '../employee-mobile/timeoff-model';
+import {isTimeOffListFilter,timeOffNewHref,timeOffListHref,timeOffDetailHref} from '../employee-mobile/timeoff-model';
 import {employeeLeaveStatus} from '@/lib/employee-leave-status';
 import {sentDay, timeOffDates, timeOffDecision, timeOffLength, type TimeOffView} from '../employee-mobile/timeoff-parts';
 import {formatTime} from '@/lib/date-utils';
@@ -55,7 +55,7 @@ function TimeOffHero({page, filter, tabs, waiting, intakeOpen = true}: {intakeOp
   // Review B1 (NV-164): Request time off is the band's white action at every width, so it stays even when the list fails.
   const back = page === 'detail' && isTimeOffListFilter(filter) ? {href: timeOffListHref(filter), label: copy.timeOffRequests} : {href: '/app/requests/hub', label: copy.requests};
   return <BHero back={back} title={copy.timeOff} titleId="b-timeoff-title"
-    right={page === 'list' && intakeOpen ? <BButtonLink href="/app/requests?tab=new" kind="white"><PlusIcon size={16} weight="bold" aria-hidden="true"/>{copy.requestTimeOff}</BButtonLink> : undefined}>
+    right={page === 'list' && intakeOpen ? <BButtonLink href={timeOffNewHref(filter)} kind="white"><PlusIcon size={16} weight="bold" aria-hidden="true"/>{copy.requestTimeOff}</BButtonLink> : undefined}>
     {page === 'list' && tabs ? <BSeg label={copy.timeOffRequests} items={[
       {key: 'all', label: copy.allRequests, href: '/app/requests?filter=all', current: filter === 'all'},
       {key: 'waiting', label: waiting ? <>{copy.waiting}<span className="eb-segn"><span className="b-sr">, </span>{waiting}</span></> : copy.waiting, href: '/app/requests', current: filter === 'waiting'},
@@ -110,7 +110,7 @@ export function TimeOffB({page, filter, state, intakeOpen = true, enabled, earli
   const copy = requestsCopy(usePortalLang());
   // The form's page: its card is the form itself, kept once in the page (b-keep) and lifted over this hero.
   const stack = state ?? (enabled === false ? <BCard><BText status>{copy.noTimeOffInNevora}</BText></BCard> : page === 'new' ? null : <>
-    {earlier ? <BCard><div className="eb-status"><p className="b-state">{copy.earlierSubmission}</p><Link className="b-link" href="/app/requests?tab=new">{copy.returnToSubmission}</Link></div></BCard> : null}
+    {earlier ? <BCard><div className="eb-status"><p className="b-state">{copy.earlierSubmission}</p><Link className="b-link" href={timeOffNewHref(filter)}>{copy.returnToSubmission}</Link></div></BCard> : null}
     {page === 'list' ? <BCard label={filter === 'all' ? copy.timeOffRequests : filter === 'decided' ? copy.decidedRequests : copy.waitingRequests}>
       {requests.length ? null : <BEmpty icon={<CalendarMinusIcon weight="bold"/>} title={filter === 'all' ? copy.noTimeOffRequestsYet : filter === 'decided' ? copy.noDecisionsYet : copy.nothingWaiting}
         sub={filter === 'all' ? undefined : filter === 'decided' ? copy.decidedEmptySub : copy.waitingEmptySub}/>}

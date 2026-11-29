@@ -13,6 +13,10 @@ export function timeOffListHref(filter: string) {
   return filter === 'all' || filter === 'decided' ? `/app/requests?filter=${filter}` : '/app/requests';
 }
 
+export function timeOffNewHref(filter: string) {
+  return filter === 'all' || filter === 'decided' ? `/app/requests?tab=new&filter=${filter}` : '/app/requests?tab=new';
+}
+
 export function timeOffDetailHref(id: string, filter: string) {
   const query = new URLSearchParams({requestId: id});
   if (isTimeOffListFilter(filter)) query.set('filter', filter);

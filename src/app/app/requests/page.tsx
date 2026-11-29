@@ -1,4 +1,4 @@
-import {isTimeOffListFilter,timeOffListHref,timeOffRows,timeOffDetailHref} from '@/components/employee-mobile/timeoff-model';
+import {isTimeOffListFilter,timeOffNewHref,timeOffListHref,timeOffRows,timeOffDetailHref} from '@/components/employee-mobile/timeoff-model';
 import {ResponsiveEmployeePlanning} from '@/components/employee-mobile/planning';
 import {employeeViewAuthority} from '@/lib/employee-view-authority.server';
 import {requireSessionMutationProof} from '@/lib/auth/session';
@@ -94,7 +94,7 @@ export default async function RequestsPage({
           href={timeOffDetailHref(request.id,view)} />)}</CorpRows>
           : <p className="c-empty"><b>{view === "all" ? t.noRequests : view === "decided" ? t.noDecisions : t.nothingWaiting}</b>{view === "all" ? null : view === "decided" ? t.decidedEmpty : mine.length ? t.waitingEmpty : t.noRequests}</p>}
       </section>
-      {intakeOpen ? <CorpButtonLink href="/app/requests?tab=new" full className="tof-new">{t.requestTimeOff}</CorpButtonLink> : null}
+      {intakeOpen ? <CorpButtonLink href={timeOffNewHref(view)} full className="tof-new">{t.requestTimeOff}</CorpButtonLink> : null}
     </>}
     {intakeOpen ? <TimeOffSheet open={sheetOpen} closeHref={listHref} requestId={randomUUID()} draftOwner={session.id} notice={notice} /> : null}
   </CorpPage></ResponsiveEmployeePlanning>;
