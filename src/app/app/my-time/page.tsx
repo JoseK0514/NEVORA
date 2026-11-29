@@ -41,8 +41,8 @@ export default async function MyTimePage({searchParams}:{searchParams:Promise<{v
   const proof=await requireSessionMutationProof(),authority=correctionAuthority(proof),params=await searchParams;
   // P3-WR-09: a Lead's own time uses the same layout as an Employee's.
   const corporate=session.role==='EMPLOYEE'||session.role==='LEAD';
-  // Jose, 2026-10-19: when the hours being worked now are paid, from the workspace's pay schedule.
-  const pay=await currentPayPeriod();
+  // Only the older time panel renders a pay calendar.
+  const pay = corporate ? null : await currentPayPeriod();
 
   // Signature (phase 1): the band says today's date until the punches arrive; the payday line follows the Clocker note.
   const zone=await getWorkspace().then(workspace=>workspace.timeZone).catch(()=>'UTC');
