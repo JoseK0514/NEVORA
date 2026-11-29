@@ -8,6 +8,6 @@ import '../payroll-workflow.css';
 export default async function IssuedStatementsPage(){
  const session=await requireSession();if(session.role!=='OWNER'||!payrollFeatureEnabled())notFound();
  const closed=await moduleGate('payStatements');if(closed)return closed;
- const employees=await listEmployees();
- return <IssuedStatements actorId={session.id} employees={employees.map(e=>({id:e.id,name:`${e.firstName} ${e.lastName}`}))}/>;
+ const employees=await listEmployees().catch(()=>null);
+ return <IssuedStatements actorId={session.id} directoryUnavailable={employees===null} employees={(employees??[]).map(e=>({id:e.id,name:`${e.firstName} ${e.lastName}`}))}/>;
 }

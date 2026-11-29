@@ -38,7 +38,7 @@ export default async function MyPayPage({ searchParams }: { searchParams: Promis
   const session = await requireSession();
   const external=readPayrollCalculationMode()==='external';
   const lang=await readPageLang();
-  if(external&&!statement&&!document&&params.history!=='generated')return <><IssuedStatements actorId={session.id} pageTitle={isManagerRole(session.role)?ROUTE_COPY[lang].myPay:ROUTE_COPY[lang].pay}/><CorpPage className="c-payroll c-pay c-page--narrow"><CorpButtonLink href="/app/my-pay?history=generated" kind="secondary">{lang==='es'?'Comprobantes anteriores de NEVORA':'Earlier NEVORA statements'}</CorpButtonLink></CorpPage></>;
+  if(external&&!statement&&!document&&params.history!=='generated')return <><IssuedStatements actorId={session.id} pageTitle={isManagerRole(session.role)?ROUTE_COPY[lang].myPay:ROUTE_COPY[lang].pay}/><CorpPage className="c-payroll c-pay c-page--narrow"><CorpButtonLink href="/app/my-pay?history=generated" kind="secondary">{ROUTE_COPY[lang].generatedHistory}</CorpButtonLink></CorpPage></>;
   // Signature: the band names the next payday from the workspace's pay schedule (the same read My time uses).
   // No schedule, or a failed read, leaves the band on "My pay".
   const [pay, zone] = external ? [null,null] : await Promise.all([currentPayPeriod().catch(() => null), getWorkspace().then(workspace => workspace.timeZone).catch(() => null)]);

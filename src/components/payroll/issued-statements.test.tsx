@@ -15,3 +15,10 @@ it('keeps history readable and offers Team when there is nobody to receive a sta
  const html=renderToStaticMarkup(<PortalLangProvider lang="en"><IssuedStatements actorId="owner" employees={[]}/></PortalLangProvider>);
  expect(html).not.toContain('type="file"');expect(html).toContain('href="/app/employees"');expect(html).toContain('Fictional provider');
 });
+
+it('keeps previous statements visible when recipients cannot be loaded',()=>{
+ const html=renderToStaticMarkup(<PortalLangProvider lang="en"><IssuedStatements actorId="owner" employees={[]} directoryUnavailable/></PortalLangProvider>);
+ expect(html).toContain('The employee list could not be loaded.');
+ expect(html).not.toContain('Add an employee in Team');
+ expect(html).toContain('Fictional provider');
+});

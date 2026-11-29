@@ -68,7 +68,7 @@ export function QuietAuthShell({ lang, t, back, backLabel, helpFrom="login", bra
         {mobile && hero ? <div className="ma-hero">{hero}</div> : null}
         {mobile ? <div id="access-content" tabIndex={-1}>{children}</div> : children}
       </div>
-      <footer className="q-auth__foot">{mobile && footerHelp ? <Link className="ma-footer-help" href={`/access-help?from=${helpFrom}`}>{lang === "es" ? "¿Necesitas ayuda?" : "Need help?"}</Link> : null}<SignedOutFooter lang={lang} /></footer>
+      <footer className="q-auth__foot">{mobile && footerHelp ? <Link className="ma-footer-help" href={`/access-help?from=${helpFrom}`}>{lang === "es" ? "Ayuda para acceder a tu cuenta" : "Get help signing in"}</Link> : null}<SignedOutFooter lang={lang} /></footer>
     </main>
   );
 }
