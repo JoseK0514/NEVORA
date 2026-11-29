@@ -1,6 +1,6 @@
 import { expect, it, rs } from '@rstest/core';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { OpenShiftBoard } from './open-shift-board';
+import { OpenShiftBoard, openShiftFeedback } from './open-shift-board';
 
 rs.mock('./actions', () => ({ submitOpenShift: rs.fn() }));
 
@@ -19,4 +19,15 @@ it('lists claimable postings as kit rows with one quiet Claim each, not the olde
   expect(html.match(/>Claim</g)).toHaveLength(1);
   expect(html).toContain('b-btn b-btn--quiet b-rowact');
   expect(html).not.toMatch(/class="q-/);
+});
+
+it('explains closed intake even when a workplace has eligible positions and locations', () => {
+  const html = renderToStaticMarkup(<OpenShiftBoard actorId="owner" management intakeOpen={false} postId="post" shifts={[]} locations={[{id:'one',name:'Condado'}]} positions={[{id:'role',name:'Barista'}]} />);
+  expect(html).toContain('New open shift postings are turned off');
+  expect(html).not.toContain('Add an active position');
+});
+it('explains a conflicting claim in the signed-in language', () => {
+  const result = {state:'ineligible',id:'post',reason:'SHIFT_OVERLAP'} as const;
+  expect(openShiftFeedback(result,'es')).toContain('Ya tienes un turno');
+  expect(openShiftFeedback(result,'en')).toContain('already');
 });

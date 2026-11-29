@@ -1,4 +1,5 @@
 import { routeTitle } from "@/app/app/route-titles";
+import {rosterReturnHref} from '@/lib/scheduling/roster-return';
 import {postedShiftsReturn} from '@/lib/employee-posted-shifts-navigation';
 import { randomUUID } from 'node:crypto';
 import { CorpCard, CorpNav, CorpPage, CorpTitle } from '@/components/corp/corp';
@@ -12,7 +13,7 @@ import { exchangeCopy } from '../exchange-copy';
 
 export const generateMetadata = routeTitle("openShifts");
 
-export default async function OpenShiftsPage({searchParams}: {searchParams: Promise<{week?: string; from?: string; day?: string}>}) {
+export default async function OpenShiftsPage({searchParams}: {searchParams: Promise<{week?: string; from?: string; day?: string; rosterReturn?: string}>}) {
   const intakeOpen = await moduleEnabled('marketplace');
   const proof = await requireSessionMutationProof();
   const management = proof.employee.role === 'OWNER' || proof.employee.role === 'MANAGER';
@@ -25,7 +26,7 @@ export default async function OpenShiftsPage({searchParams}: {searchParams: Prom
   // Final polish (Nov 20, 2026): for an Owner or Manager the page is in the corporate frame the other deep pages use (the
   // back link on the band, one 812px column, kit cards). An Employee's page is unchanged.
   if (management) return <CorpPage className="c-page--narrow rs rs--c" labelledBy="open-shifts-title" lang={pageLang}>
-    <CorpNav back={{href: '/app/schedule', label: t.backSchedule}} title={t.postedOpenShifts} titleId="open-shifts-nav" phoneOnly />
+    <CorpNav back={{href: rosterReturnHref((await searchParams).rosterReturn) ?? '/app/schedule', label: t.backSchedule}} title={t.postedOpenShifts} titleId="open-shifts-nav" phoneOnly />
     <CorpTitle id="open-shifts-title" title={t.postedOpenShifts} wide />
     {data ? <OpenShiftBoard actorId={proof.employee.id} management intakeOpen={intakeOpen} postId={randomUUID()} {...data} /> :
       <div className="rs-state"><CorpCard ariaLabel={t.postedOpenShifts}><BState alert kind="failed" title={t.postedLoadFailed} line={t.reloadToTry} /></CorpCard></div>}

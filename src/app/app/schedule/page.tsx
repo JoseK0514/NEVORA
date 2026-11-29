@@ -199,7 +199,7 @@ export default async function SchedulePage({
       // As Elena's: options that aren't the page's one action sit under "…".
       const scopedMore = (b: boolean) => marketplace ? <ActionMenu id={b ? "b-scoped-more" : "scoped-more"} label={t.more} title={t.options} ariaLabel={t.moreAria}
         triggerClassName={b ? "b-ib b-glass" : "c-icon-btn c-sched-more"} triggerContent={<DotsThreeIcon size={20} weight="bold" className={b ? undefined : "c-ic"} aria-hidden="true" />}>
-        <div className="c-menu-card"><Link className="nevora-action-menu-item" href="/app/exchange/open-shifts"><strong>{t.postedOpenShifts}</strong></Link></div>
+        <div className="c-menu-card"><Link className="nevora-action-menu-item" href={withRosterReturn("/app/exchange/open-shifts", rosterHref(weekStart, selected?.id, scopedDay))}><strong>{t.postedOpenShifts}</strong></Link></div>
       </ActionMenu> : null;
       return withRepair(<ScopedReadFrame observation={scopedObservation(source)}><CorpPage className="c-sched c-page--wide" labelledBy="schedule-title" lang={pageLang}>
         <CorpTitle id="schedule-title" title={t.title}
@@ -497,7 +497,7 @@ export default async function SchedulePage({
                 {/* Review B2 (NV-013): Add shift and Build and publish are reachable from the menu at every width (the grid's
                   hover "+ Add" is a pointer-only shortcut). */}
                 <Link className="nevora-action-menu-item" href={addFromRoster}><strong>{t.addShift}</strong></Link>
-                {(await currentPresentation()).modules.marketplace ? <Link className="nevora-action-menu-item" href="/app/exchange/open-shifts"><strong>{t.postedOpenShifts}</strong></Link> : null}
+                {(await currentPresentation()).modules.marketplace ? <Link className="nevora-action-menu-item" href={withRosterReturn("/app/exchange/open-shifts", rosterHref(weekStart, selectedLocation === "all" ? undefined : selectedLocation, reviewDay))}><strong>{t.postedOpenShifts}</strong></Link> : null}
                 <Link className="nevora-action-menu-item" href={publishHref}><strong>{t.buildAndPublish}</strong></Link>
                 {/* Review Nov 14 (AR-9): team Availability had no menu entry for an Owner or Manager; it opens here, on the
                   week being planned, before the week is built. */}

@@ -1,8 +1,9 @@
 'use client';
 
 import { useActionState, type FormEvent } from 'react';
+import { useFormStatus } from 'react-dom';
 import { CorpCard, CorpRow, CorpRows } from '@/components/corp/corp';
-import { BCallout, BSegs, BState } from '@/components/owner-b/b-kit';
+import { BBusyLabel, BCallout, BSegs, BState } from '@/components/owner-b/b-kit';
 import type { OpenShiftResult, OpenShiftView } from '@/lib/scheduling/open-shifts';
 import { schedulingIssueMessage } from '@/lib/scheduling/validate-shift';
 import { submitOpenShift } from './actions';
@@ -10,7 +11,8 @@ import styles from './open-shifts.module.css';
 import { usePortalLang } from '@/lib/i18n/portal-lang';
 import { exchangeCopy, exchangeDay, exchangeTime } from '../exchange-copy';
 
-function feedback(result: OpenShiftResult, t: ReturnType<typeof exchangeCopy>) {
+export function openShiftFeedback(result: OpenShiftResult, lang: 'en' | 'es') {
+  const t = exchangeCopy(lang);
   switch (result.state) {
     case 'posted': return t.feedbackPosted;
     case 'claimed': return result.visibility === 'published' ? t.feedbackClaimedPublished :
@@ -18,14 +20,26 @@ function feedback(result: OpenShiftResult, t: ReturnType<typeof exchangeCopy>) {
     case 'withdrawn': return t.feedbackWithdrawn;
     case 'filled': return t.feedbackFilled;
     case 'expired': return t.feedbackExpired;
-    case 'ineligible': return schedulingIssueMessage(result.reason) ??
-      t.feedbackIneligible;
+    case 'ineligible':
+      if (result.reason === 'SHIFT_OVERLAP') return t.claimOverlap;
+      return (lang === 'en' ? schedulingIssueMessage(result.reason) : undefined) ?? t.feedbackIneligible;
     case 'conflict': return t.feedbackConflict;
     case 'invalid': return t.feedbackInvalid;
     case 'forbidden': return t.feedbackForbidden;
     case 'outcome_unknown': return t.feedbackUnknown;
     case 'unavailable': return t.feedbackUnavailable;
   }
+}
+
+function PostingButton({label, working, description, className, locked}: {
+  label: string; working: string; description?: string; className: string; locked: boolean;
+}) {
+  const {pending} = useFormStatus();
+  return <button type="submit" className={className} disabled={locked && !pending}
+    aria-busy={pending || undefined} aria-disabled={pending || undefined} aria-label={pending ? working : description}
+    onClick={event => { if (pending) event.preventDefault(); }}>
+    <BBusyLabel busy={pending} busyLabel={working} indicator="dots">{label}</BBusyLabel>
+  </button>;
 }
 
 export function OpenShiftBoard({ actorId, management, intakeOpen = true, postId, shifts, locations, positions }: {
@@ -55,8 +69,8 @@ export function OpenShiftBoard({ actorId, management, intakeOpen = true, postId,
           action={state.retry ? <form action={action}>
             <input type="hidden" name="actorId" value={actorId} />
             {Object.entries(state.retry).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
-            <button type="submit" className="b-btn b-btn--ghost rs-act" disabled={pending}>{t.retryLast}</button>
-          </form> : undefined}>{feedback(state.result, t)}</BCallout>
+            <PostingButton className="b-btn b-btn--ghost rs-act" label={t.retryLast} working={t.retrying} locked={pending} />
+          </form> : undefined}>{openShiftFeedback(state.result, lang)}</BCallout>
       </div></CorpCard> : null}
       {intakeOpen && locations.length > 0 && positions.length > 0 ? <CorpCard id="post-open-shift" label={t.postOpenShift}>
         <form action={action} className={`rs-fields ${styles.post}`} onReset={event => event.currentTarget.querySelectorAll('input[type="date"], input[type="time"]').forEach(input => input.setAttribute('data-empty', ''))}>
@@ -83,10 +97,9 @@ export function OpenShiftBoard({ actorId, management, intakeOpen = true, postId,
             <div className="rs-field"><label className="rs-field__l" htmlFor="open-shift-end">{t.ends}</label>
               <input id="open-shift-end" className="c-in rs-in c-in--time" type="time" name="endTime" required data-empty="" onInput={mark} /></div>
           </div>
-          <div className={styles.foot}><button className="b-btn b-btn--teal rs-act" type="submit" disabled={pending}>{t.postShift}</button></div>
+          <div className={styles.foot}><PostingButton className="b-btn b-btn--teal rs-act" label={t.postShift} working={t.posting} locked={pending} /></div>
         </form>
-      </CorpCard> : <CorpCard ariaLabel={t.postOpenShift}><div className={styles.note}><BCallout tone="grey">{locations.length ?
-        t.addPosition : t.needsPublishing}</BCallout></div></CorpCard>}
+      </CorpCard> : <CorpCard ariaLabel={t.postOpenShift}><div className={styles.note}><BCallout tone="grey">{!intakeOpen ? t.postingClosed : locations.length ? t.addPosition : t.needsPublishing}</BCallout></div></CorpCard>}
       {shifts.length ? <CorpCard id="open-shift-postings" label={t.postings} count={shifts.length}>
         <CorpRows label={t.postings}>{shifts.map(shift => {
           const title = `${exchangeDay(shift.date, lang)} · ${exchangeTime(shift.startTime, lang)} – ${exchangeTime(shift.endTime, lang)}`;
@@ -95,8 +108,7 @@ export function OpenShiftBoard({ actorId, management, intakeOpen = true, postId,
               <input type="hidden" name="kind" value="withdraw" />
               <input type="hidden" name="id" value={shift.id} />
               <input type="hidden" name="actorId" value={actorId} />
-              <button type="submit" className="b-btn b-btn--quiet b-rowact b-rowact--quiet" disabled={pending}
-                aria-label={t.withdrawAria(shift.positionName, title)}>{t.withdraw}</button>
+              <PostingButton className="b-btn b-btn--quiet b-rowact b-rowact--quiet" label={t.withdraw} working={t.withdrawing} locked={pending} description={t.withdrawAria(shift.positionName, title) + " · " + shift.locationName} />
             </form> : undefined} /></li>;
         })}</CorpRows>
       </CorpCard> : <CorpCard ariaLabel={t.postings}><div className={styles.note}><BCallout tone="grey" icon="empty">{t.noPostings}</BCallout></div></CorpCard>}
@@ -111,8 +123,8 @@ export function OpenShiftBoard({ actorId, management, intakeOpen = true, postId,
         action={state.retry ? <form action={action}>
           <input type="hidden" name="actorId" value={actorId} />
           {Object.entries(state.retry).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
-          <button type="submit" className="b-btn b-btn--ghost rs-act" disabled={pending}>{t.retryLast}</button>
-        </form> : undefined}>{feedback(state.result, t)}</BCallout>
+          <PostingButton className="b-btn b-btn--ghost rs-act" label={t.retryLast} working={t.retrying} locked={pending} />
+        </form> : undefined}>{openShiftFeedback(state.result, lang)}</BCallout>
     </div></CorpCard> : null}
 
     {shifts.length ? <CorpCard id="open-shift-claimable" label={t.canClaim} count={shifts.length}>
@@ -123,8 +135,7 @@ export function OpenShiftBoard({ actorId, management, intakeOpen = true, postId,
             <input type="hidden" name="kind" value="claim" />
             <input type="hidden" name="id" value={shift.id} />
             <input type="hidden" name="actorId" value={actorId} />
-            <button type="submit" className="b-btn b-btn--quiet b-rowact b-rowact--quiet" disabled={pending}
-              aria-label={t.claimAria(shift.positionName, title)}>{t.claim}</button>
+            <PostingButton className="b-btn b-btn--quiet b-rowact b-rowact--quiet" label={t.claim} working={t.claiming} locked={pending} description={t.claimAria(shift.positionName, title) + " · " + shift.locationName} />
           </form> : undefined} /></li>;
       })}</CorpRows>
     </CorpCard> : <CorpCard as="div">
