@@ -2,7 +2,7 @@
  * (assisted-recovery.tsx), English as written and Puerto Rico Spanish. A method's value is the sentence the server
  * records, so it stays English; only its label is translated. */
 const en = {
-  methods: { photo: 'In person, photo ID', know: 'In person, I know them', records: 'Workplace records', other: 'Something else' },
+  methods: { photo: 'In person, photo ID', know: 'In person, I know them', records: 'Workplace records and a trusted colleague', other: 'Something else' },
   employee: 'Employee', settings: 'Settings', team: 'Team',
   missingId: 'Enter the employee’s ID.',
   missingAttestation: 'Describe how you verified their identity.',
@@ -24,7 +24,7 @@ const en = {
   resetPinDetail: 'Set a new PIN for someone who forgot theirs',
 };
 const es: typeof en = {
-  methods: { photo: 'ID con foto', know: 'En persona, conozco a la persona', records: 'Registros de la empresa', other: 'Otra forma' },
+  methods: { photo: 'ID con foto', know: 'En persona, conozco a la persona', records: 'Registros de la empresa y un colega de confianza', other: 'Otra forma' },
   employee: 'Empleado', settings: 'Configuración', team: 'Equipo',
   missingId: 'Ingresa el ID del empleado.',
   missingAttestation: 'Describe cómo verificaste su identidad.',

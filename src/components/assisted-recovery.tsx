@@ -8,6 +8,7 @@ import {Notice,SettingsFrame} from '@/app/app/settings/wave-c-kit';
 import {ButtonLabel,Field,FieldErrors,useFieldErrors} from '@/app/app/settings/wave-c-form';
 import {ReturnToNext} from './team/return-to-next';
 import type {AuthLang} from '@/lib/auth-copy';
+import {ACCOUNT_COPY} from './account-copy';
 import {ACCESS_COPY} from './access-recovery/copy';
 import {AssistedReceipt} from './access-recovery/assisted-receipt';
 import {OFFLINE_MESSAGE} from './access-recovery/recovery-guidance';
@@ -58,6 +59,7 @@ export function AssistedRecovery({hydrated,busy,message,issued,employeeId,from,t
  // The band's Back names where it goes: the employee it was opened from, Settings, or Home.
  const [method,setMethod]=useState<string>(METHODS[0].value);
  const [confirmed,setConfirmed]=useState(false);
+ const resetVerification=()=>{setConfirmed(false);setMethod(METHODS[0].value);};
  const back=employeeId?{href:`/app/employees/${encodeURIComponent(employeeId)}`,label:employeeId.length<=16?employeeId:t.employee}:from==='settings'?{href:'/app/settings',label:t.settings}:{href:'/app/employees',label:t.team};
  const feedback=useRef<HTMLDivElement>(null);
  const previousProof=useRef<AssistedRecoveryProof|null>(null),employee=useRef<HTMLInputElement&HTMLSelectElement&HTMLTextAreaElement>(null);
@@ -65,12 +67,14 @@ export function AssistedRecovery({hydrated,busy,message,issued,employeeId,from,t
  useEffect(()=>{
   if(message||issued)feedback.current?.focus();
   else if(previousProof.current)employee.current?.focus();
+  if(issued){setConfirmed(false);setMethod(METHODS[0].value);}
   previousProof.current=issued;
  },[message,issued]);
  // Phase 5 (Nov 17, 2026, PB-008, PB-014): the receipt is a reset link (a QR code and "Copy link"), and the page says
  // "reset" where it said "recovery". AccountRecovery still names each outcome with its own English sentence; what a
  // person reads for it comes from the copy module.
- const ended=message.includes('session ended'),expired=message.includes('expired');
+ const ended=message===ACCOUNT_COPY[lang].assistedSessionEnded||message.includes('session ended');
+ const expired=message===ACCOUNT_COPY[lang].codeExpired||message.includes('expired');
 
  // Quiet (v4, approved Oct 23): the employee's ID, how you checked who they are, a confirmation switch, then one button.
  // One name per place (A3): Team's row and this page are both "Help someone sign in".
@@ -82,11 +86,11 @@ export function AssistedRecovery({hydrated,busy,message,issued,employeeId,from,t
     <FieldErrors errors={errors}>
      <h2 className="q-sr" id="assisted-verify-title">{t.verify}</h2>
      <Field label={t.employeeId} inputRef={employee} placeholder={t.idPlaceholder}
-      id="assisted-employee" required maxLength={200} name="employeeId" defaultValue={employeeId} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint={method==='other'?'next':'go'}/>
+      id="assisted-employee" onChange={resetVerification} required maxLength={200} name="employeeId" defaultValue={employeeId} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint={method==='other'?'next':'go'}/>
      <ul className="q-list" style={{ marginTop: 24 }}>
       <li><label className="q-row q-row--one q-select-row">
        <span className="q-rt"><b id="assisted-method-title">{t.howChecked}</b></span>
-       <select className="q-select-row__control" name={method === "other" ? undefined : "attestation"} value={method} onChange={event => setMethod(event.target.value)} aria-labelledby="assisted-method-title">
+       <select className="q-select-row__control" name={method === "other" ? undefined : "attestation"} value={method} onChange={event => {setMethod(event.target.value);setConfirmed(false);}} aria-labelledby="assisted-method-title">
         {METHODS.map(option => <option key={option.value} value={option.value}>{t.methods[option.key]}</option>)}
        </select>
        <CaretRightIcon weight="bold" className="q-chev" aria-hidden="true"/>

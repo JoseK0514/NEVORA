@@ -63,3 +63,10 @@ describe('Assisted recovery workflow presentation',()=>{
   expect(request+reset).not.toContain('name="attestation"');
  });
 });
+
+it('describes the complete workplace check and offers sign-in after access ends in Spanish', async () => {
+  const { ACCOUNT_COPY } = await import('./account-copy');
+  const html = renderToStaticMarkup(<AssistedRecovery {...props} lang="es" message={ACCOUNT_COPY.es.assistedSessionEnded} />);
+  expect(html).toContain('Registros de la empresa y un colega de confianza');
+  expect(html).toContain('href="/login"');
+});
