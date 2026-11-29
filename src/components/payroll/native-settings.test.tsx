@@ -69,3 +69,12 @@ it('payroll delegation lists eligible Managers and excludes revoked access from 
   expect(picker).not.toContain('Fictional Staff');
   expect(row).toContain('specific payroll locations');
 });
+
+it('external settings show periods and access without native or legacy creation controls',()=>{
+ boundary.native=false;boundary.access=true;
+ const html=renderToStaticMarkup(<PayrollSettings recoveryScope="fictional-owner" externalMode companyName="Fictional Company" openSetup nativeSources={{employees:[],locations:[],breakTypes:[]}}/>);
+ expect(html).toContain('Pay periods');expect(html).toContain('Payroll access');expect(html).toContain('Change history');
+ expect(html).toContain('name="frequency"');expect(html).toContain('name="anchorDate"');
+ for(const field of ['paydayOffset','prepare','publish','reminders','bankProfile','sourceProvider','exceptionLanguage'])expect(html).not.toContain(`name="${field}"`);
+ expect(html).not.toContain('Wages, withholding and opening balances');expect(html).not.toContain('Calculate pay and share statements');expect(html).not.toContain('Prepare scheduled drafts');
+});

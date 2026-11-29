@@ -43,9 +43,12 @@ const preferences = {
   bankProfile: "NEUTRAL_UNVERIFIED",
 };
 const period = { startDate: "2026-09-21", endDate: "2026-09-27" };
+const originalCalculationMode=process.env.NEVORA_PAYROLL_CALCULATION_MODE;
 let f: Awaited<ReturnType<typeof createPunchFixture>>;
 beforeEach(async () => {
   process.env.NEVORA_PAYROLL_ENABLED = "true";
+  // This suite exercises legacy automation explicitly in the development-only opt-in mode.
+  process.env.NEVORA_PAYROLL_CALCULATION_MODE = "native_provisional";
   f = await createPunchFixture();
   // Timecard and period-close writes require the company_access_adoption row
   // since the Company Access integration. Apply 0032 after the fixture roster
@@ -59,6 +62,7 @@ beforeEach(async () => {
 afterEach(async () => {
   await f?.db.dispose();
   delete process.env.NEVORA_PAYROLL_ENABLED;
+  if(originalCalculationMode===undefined)delete process.env.NEVORA_PAYROLL_CALCULATION_MODE;else process.env.NEVORA_PAYROLL_CALCULATION_MODE=originalCalculationMode;
 });
 it("persists settings, replays identical lost responses, rejects changed payload and immutable ledger edits", async () => {
   const c = {
@@ -1669,6 +1673,7 @@ it("history extraction returns bounded rows and explicit unknown counts on overf
 });
 
 it('imports and publishes exact external statements for a 2027 payday even with native tables present',async()=>{
+ process.env.NEVORA_PAYROLL_CALCULATION_MODE='external';
  await f.q(await readFile('db/migrations/0031_native_payroll.sql','utf8'));
  const seeded=await seedPayrollFixture(f.db.executor,{published:true,payday:'2027-01-01'});
  const run=(await runs(seeded.proof,f.db.executor)).runs.find(r=>r.id===seeded.runId)!;

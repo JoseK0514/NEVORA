@@ -236,6 +236,9 @@ export async function seedPayrollFixture(
       ex,
     );
     await workerOnce(ex);
+    // `published` requests an intentional historical publication, independent of automatic mode.
+    const approved=(await runs(proof,ex)).runs.find(run=>run.id===r.id)!;
+    await command(proof,{action:'PUBLISH',operationId:randomUUID(),runId:r.id,expectedRevision:approved.revision},ex);
     await workerOnce(ex);
     await workerOnce(ex);
   }

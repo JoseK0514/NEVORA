@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { requireSessionMutationProof } from '@/lib/auth/session';
 import { payrollFeatureEnabled, readPayrollCapabilities } from '@/lib/payroll/service';
+import {readPayrollCalculationMode} from '@/lib/payroll/calculation-mode';
 import { PayrollSettings } from '@/components/payroll/payroll-settings';
 import { listEmployees, listLocations } from '@/lib/data/employees';
 import { listBreakTypes } from '@/lib/clocker/break-types.server';
@@ -39,5 +40,5 @@ export default async function PayrollSettingsPage({ searchParams }: { searchPara
   }
   if (nativeSources && !(await readPayrollCapabilities(proof)).canConfigure) return <NoPayrollSetup />;
   const openSetup = (await searchParams).open === 'setup';
-  return <PayrollSettings nativeSources={nativeSources} key={recoveryScope} recoveryScope={recoveryScope} timeZone={workspace.timeZone} openSetup={openSetup} tabs={payrollTabs(proof.employee.role, capabilities)} />;
+  return <PayrollSettings externalMode={readPayrollCalculationMode()==='external'} companyName={workspace.name} nativeSources={nativeSources} key={recoveryScope} recoveryScope={recoveryScope} timeZone={workspace.timeZone} openSetup={openSetup} tabs={payrollTabs(proof.employee.role, capabilities)} />;
 }

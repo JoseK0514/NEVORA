@@ -326,5 +326,9 @@
   {
     "name": "rehearsal-fixture-diagnostics",
     "config": "scripts/rehearsal/vitest.fixture-diagnostics.config.mts"
+  },
+  {
+    "name": "external-payroll-settings-browser",
+    "config": "vitest.external-payroll-settings-browser.config.mts"
   }
 ]

@@ -4,6 +4,7 @@ import { wordPreset } from "@/lib/workspace-presentation/words";
 import { requireRoles } from "@/lib/auth/permissions";
 import { requireSessionMutationProof } from '@/lib/auth/session';
 import { payrollFeatureEnabled, readPayrollCapabilities } from '@/lib/payroll/service';
+import {readPayrollCalculationMode} from '@/lib/payroll/calculation-mode';
 import { currentPayPeriod } from '@/lib/payroll/pay-calendar.server';
 import { listLocations } from "@/lib/data/employees";
 import { listPositions } from "@/lib/data/positions";
@@ -112,7 +113,7 @@ export default async function SettingsPage() {
       </CorpCard></CorpSection>
       {payroll?.canConfigure ? <CorpSection id="settings-pay" label={t.pay}><CorpCard as="div">
         <CorpRows label={t.pay}>
-          {row("/app/settings/payroll", hubCopy[lang].payrollRow, frequency)}
+          {row("/app/settings/payroll", readPayrollCalculationMode()==='external'?hubCopy[lang].externalPayrollRow:hubCopy[lang].payrollRow, frequency)}
         </CorpRows>
       </CorpCard></CorpSection> : null}
     </CorpPage>

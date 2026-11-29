@@ -124,7 +124,7 @@ export async function processJob(job: ClaimedJob, ex: SqlExecutor = neonNotifica
                 const { nativeDocumentManifestStatements } = await import("./native/document-manifest.server");
                 stmts.push(...nativeDocumentManifestStatements(run, docs));
             }
-            if (run.sourceAuthority === "NATIVE_RECORDED_TIME" || snapshot.settings.preferences.automation.publish)
+            if (readPayrollCalculationMode()!=='external' && (run.sourceAuthority === "NATIVE_RECORDED_TIME" || snapshot.settings.preferences.automation.publish))
                 stmts.push(enqueue(run.id, "PUBLISH", `publish:${run.id}`));
         }
         else if (job.kind === "PUBLISH") {
@@ -135,7 +135,7 @@ export async function processJob(job: ClaimedJob, ex: SqlExecutor = neonNotifica
                 nativeGuard ?? q(`SELECT (CASE WHEN (SELECT count(*) FROM payroll_documents WHERE workspace_id=$1 AND run_id=$2::uuid AND kind IN('EMPLOYEE_STATEMENT','COMPANY_SUMMARY'))=$3 THEN '1' ELSE 'PDF_NOT_READY' END)::integer`, job.workspace_id, run.id, run.rows!.length + 1),
                 q("INSERT INTO payroll_publications(workspace_id,run_id) VALUES($1,$2::uuid) ON CONFLICT DO NOTHING", job.workspace_id, run.id),
             ];
-            if (snapshot.settings.preferences.automation.reminders)
+            if (readPayrollCalculationMode()!=='external' && snapshot.settings.preferences.automation.reminders)
                 stmts.push(enqueue(run.id, "REMINDER", `notice:${run.id}`, {
                     privatePath: "/app/my-pay",
                     delivery: "DISABLED",

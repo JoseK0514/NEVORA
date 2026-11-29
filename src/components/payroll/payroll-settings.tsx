@@ -27,6 +27,9 @@ import { revealFeedback } from '@/lib/reveal-feedback';
 import { usePayrollCopy, payrollCopyFor, type PayrollLang } from './payroll-copy';
 import { copy as settingsWords } from './payroll-settings-copy';
 import { periodRange } from './payroll-format';
+import {externalSettingsCopy} from './external-settings-copy';
+import {externalPeriodPreferences} from './external-period-preferences';
+import {NavigationLink} from '../navigation-link';
 import { RetryButton } from "@/components/kit/retry-button";
 
 /** IS-B27: which form sent the running save, so only its button says "Saving…". */
@@ -87,7 +90,7 @@ function rulesFromForm(values: FormData, rules: PayrollRule[], lang: PayrollLang
   });
 }
 
-export function PayrollSettings({ recoveryScope, nativeSources = null, timeZone = 'America/Puerto_Rico', openSetup = false, tabs = null }: { recoveryScope: string; nativeSources?: NativeConfigurationSources|null; timeZone?: string; openSetup?: boolean; tabs?: PayrollTab[] | null }) {
+export function PayrollSettings({ recoveryScope, nativeSources = null, timeZone = 'America/Puerto_Rico', openSetup = false, tabs = null, externalMode = false, companyName = '' }: { externalMode?: boolean; companyName?: string; recoveryScope: string; nativeSources?: NativeConfigurationSources|null; timeZone?: string; openSetup?: boolean; tabs?: PayrollTab[] | null }) {
   const resource = usePayrollResource('/api/payroll/settings', readSettings);
   const operation = usePayrollOperation('/api/payroll/settings', resource.reload, recoveryScope);
   const savingForm = useState<string | null>(null);
@@ -109,24 +112,25 @@ export function PayrollSettings({ recoveryScope, nativeSources = null, timeZone 
      sentence, unchanged); "US dollars" read as a stray fact, and the currency is fixed. */
   // Phase 2 (J12, item 4): from 768, where Payroll's tabs show, the band names the section ("Payroll") and the selected
   // "Settings" tab names the page; the phone band (no tabs) keeps "Payroll settings".
-  return <SettingsPageB lang={lang === "es" ? "es" : undefined} className="c-pay c-pset" titleId="payroll-settings-title" title={c.title} wideTitle={tabs?.length ? c.payroll : undefined} back={{ href: '/app/payroll', label: c.payroll }} sub={c.scope}>
+  return <SettingsPageB lang={lang === "es" ? "es" : undefined} className="c-pay c-pset" titleId="payroll-settings-title" title={c.title} wideTitle={tabs?.length ? c.payroll : undefined} back={{ href: '/app/payroll', label: c.payroll }} sub={externalMode?externalSettingsCopy[lang].scope:c.scope}>
     <PayrollTabs items={tabs} current="/app/settings/payroll" />
     <BusinessZone.Provider value={timeZone}><SavingForm.Provider value={savingForm}>
     <KeepFocusClear />
     <Feedback operation={operation} />
     {resource.loading ? <p className="c-note" role="status">{c.loading}</p> : resource.error ? <CorpCard as="div" ariaLabel={c.title}><div className="c-card__body"><p className="c-pset__state" role="alert">{resource.error}</p><RetryButton className="c-btn c-btn--secondary c-btn--md" onClick={() => resource.reload({ retry: true })}>{c.tryAgain}</RetryButton></div></CorpCard> : data && <>
-      {!revision && <p className="c-note">{c.unsavedStart} {data.capabilities.internalCalculatorAvailable ? c.unsavedNative : c.unsavedImported}</p>}
-      <CompanyPreferences key={revision?.revision ?? 0} preferences={revision?.preferences ?? defaults} revision={revision?.revision ?? 0} data={data} operation={operation} />
+      {!revision && <p className="c-note">{externalMode?externalSettingsCopy[lang].starting:<>{c.unsavedStart} {data.capabilities.internalCalculatorAvailable ? c.unsavedNative : c.unsavedImported}</>}</p>}
+      {externalMode?<ExternalPeriodSettings key={revision?.revision??0} preferences={revision?.preferences??defaults} revision={revision?.revision??0} companyName={companyName} operation={operation}/>:<CompanyPreferences key={revision?.revision ?? 0} preferences={revision?.preferences ?? defaults} revision={revision?.revision ?? 0} data={data} operation={operation} />}
       <SetGroup id="payroll-people-settings" label={c.people}>
-        <details className="c-pset__item"><SettingRow title={c.peopleDifferent} value={exceptionCount ? String(exceptionCount) : c.none} /><div className="c-pset__body"><EmployeeException data={data} preferences={revision?.preferences ?? defaults} operation={operation} /></div></details>
+        {!externalMode&&<details className="c-pset__item"><SettingRow title={c.peopleDifferent} value={exceptionCount ? String(exceptionCount) : c.none} /><div className="c-pset__body"><EmployeeException data={data} preferences={revision?.preferences ?? defaults} operation={operation} /></div></details>}
         {!data.capabilities.internalCalculatorAvailable && data.grantLocations !== undefined && <details className="c-pset__item"><SettingRow title={c.payrollAccess} value={delegateCount ? String(delegateCount) : c.ownerOnly} /><div className="c-pset__body"><PayrollAccess data={data} operation={operation} /></div></details>}
-        {(nativeSources !== null || data.capabilities.internalCalculatorAvailable) && <details className="c-pset__item" id="payroll-setup" open={openSetup || undefined}><SettingRow title={c.payrollSetup} detail={c.payrollSetupDetail} /><div className="c-pset__body payroll-workflow"><NativePayrollConfig settings={data} sources={nativeSources} recoveryScope={recoveryScope}/></div></details>}
+        {!externalMode&&(nativeSources !== null || data.capabilities.internalCalculatorAvailable) && <details className="c-pset__item" id="payroll-setup" open={openSetup || undefined}><SettingRow title={c.payrollSetup} detail={c.payrollSetupDetail} /><div className="c-pset__body payroll-workflow"><NativePayrollConfig settings={data} sources={nativeSources} recoveryScope={recoveryScope}/></div></details>}
       </SetGroup>
+      {externalMode&&<LegacySettingsHistory data={data}/>}
       <CorpCard as="div" ariaLabel={c.changeHistory}>
         <details className="c-pset__item"><SettingRow title={c.changeHistory} detail={latest ? (actorName ? c.changedBy(actorName.split(/\s+/)[0], shortDate(latest.createdAt, timeZone, lang)) : c.changed(shortDate(latest.createdAt, timeZone, lang))) : c.noChanges} /><div className="c-pset__body">{data.revisions.length ? <div className="c-pset__history">{[...data.revisions].sort((a, b) => b.revision - a.revision).map(item => <div key={item.revision}><strong>{c.revisionLine(item.revision, effectiveDate(item.effectiveFrom.slice(0, 10), lang))}</strong><p>{item.reason}</p><small>{c.recorded(recordedAt(item.createdAt, lang))}{data.employees.find(employee => employee.id === item.actorId) ? ` · ${data.employees.find(employee => employee.id === item.actorId)!.name}` : ''}</small></div>)}</div> : <p className="wb-note">{c.noRevisions}</p>}</div></details>
       </CorpCard>
     </>}
-    {!data && !resource.loading && nativeSources !== null ? <div className="payroll-workflow"><NativePayrollConfig settings={data} sources={nativeSources} recoveryScope={recoveryScope}/></div> : null}
+    {!externalMode && !data && !resource.loading && nativeSources !== null ? <div className="payroll-workflow"><NativePayrollConfig settings={data} sources={nativeSources} recoveryScope={recoveryScope}/></div> : null}
     </SavingForm.Provider></BusinessZone.Provider>
   </SettingsPageB>;
 }
@@ -222,6 +226,30 @@ function CompanyPreferences({ preferences, revision, data, operation }: { prefer
     <div className="c-card c-pset__savecard"><div className="c-pset__save wb-form"><PayDateField name="effectiveFrom" label={c.effectiveDate} required defaultValue={today(zone)} /><label>{c.reasonForChange}<input name="reason" autoComplete="off" required maxLength={300} /></label><ImpactPreview data={data} /><p className="wb-note">{c.approvedNote}</p>{error && <p className="wb-error" role="alert"><WarningCircleIcon size={18} weight="bold" aria-hidden /><span>{error}</span></p>}
       <button type="submit" className="c-btn c-btn--full" aria-disabled={locked}><PendingLabel pending={operation.busy && savingId === 'company'} pendingText={c.saving}>{c.saveCompany}</PendingLabel></button></div></div>
   </fieldset></form>;
+}
+
+function ExternalPeriodSettings({preferences,revision,companyName,operation}:{preferences:PayrollPreferences;revision:number;companyName:string;operation:ReturnType<typeof usePayrollOperation>}){
+ const zone=useContext(BusinessZone),{settings:c,lang}=usePayrollCopy(),t=externalSettingsCopy[lang];
+ const [error,setError]=useState(''),[savingId,setSaving]=useContext(SavingForm);
+ return <form className="c-pset__form" data-form="periods" {...formKeys} aria-label={t.periods} onSubmit={event=>{
+  event.preventDefault();if(operation.locked)return;setError('');const problem=flagProblems(event.currentTarget,lang);if(problem){setError(problem);return;}
+  const values=new FormData(event.currentTarget),frequency=values.get('frequency');
+  if(frequency!=='WEEKLY'&&frequency!=='BIWEEKLY'&&frequency!=='SEMIMONTHLY'&&frequency!=='MONTHLY')return;
+  setSaving('periods');void operation.submit({action:'SAVE_SETTINGS',expectedRevision:revision,effectiveFrom:String(values.get('effectiveFrom')),reason:String(values.get('reason')).trim(),preferences:externalPeriodPreferences(preferences,frequency,String(values.get('anchorDate')),companyName)});
+ }}><FormDiscardGuard resetKey={revision}/><fieldset disabled={operation.locked} className="c-pset__fields">
+  <SetGroup id="payroll-periods" label={t.periods}>
+   <details className="c-pset__item"><SettingRow title={c.howOften} value={c.frequencies[preferences.schedule.frequency]}/><div className="c-pset__body wb-form"><p className="wb-note">{t.periodHelp}</p><label>{c.frequency}<select aria-label={c.frequency} name="frequency" defaultValue={preferences.schedule.frequency}>{Object.entries(c.frequencies).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label></div></details>
+   <details className="c-pset__item"><SettingRow title={c.firstPeriod} value={preferences.schedule.anchorDate?effectiveDate(preferences.schedule.anchorDate,lang):c.notSet}/><div className="c-pset__body wb-form"><PayDateField name="anchorDate" label={c.anchorDate} required defaultValue={preferences.schedule.anchorDate}/><p className="wb-note">{t.calendarAnchor}</p></div></details>
+  </SetGroup>
+  <div className="c-card c-pset__savecard"><div className="c-pset__save wb-form"><PayDateField name="effectiveFrom" label={c.effectiveDate} required defaultValue={today(zone)}/><label>{c.reasonForChange}<input name="reason" autoComplete="off" required maxLength={300}/></label><p className="wb-note">{t.savedPeriods}</p>{error&&<p className="wb-error" role="alert">{error}</p>}<button className="c-btn c-btn--full" type="submit"><PendingLabel pending={operation.busy&&savingId==='periods'} pendingText={c.saving}>{t.savePeriods}</PendingLabel></button></div></div>
+ </fieldset></form>;
+}
+
+function LegacySettingsHistory({data}:{data:PayrollSettingsResponse}){
+ const {settings:c,lang}=usePayrollCopy(),t=externalSettingsCopy[lang];
+ const legacy=data.revisions.some(({preferences:p})=>p.rules.length>0||p.bankProfile||p.bankChannel||p.sourceProvider||p.automation.prepare||p.automation.publish||p.automation.reminders)||data.exceptions.length>0;
+ if(!legacy)return null;
+ return <CorpCard as="div" ariaLabel={t.legacy}><details className="c-pset__item"><SettingRow title={t.legacy}/><div className="c-pset__body"><p className="wb-note">{t.legacySummary}</p><p className="wb-note">{t.legacyHelp}</p><p className="wb-note">{t.queued}</p>{data.exceptions.length>0&&<section aria-label={t.exceptions}><h3>{t.exceptions}</h3>{data.exceptions.map(item=><div key={`${item.exception.employeeId}:${item.revision}`}><strong>{data.employees.find(person=>person.id===item.exception.employeeId)?.name??item.exception.employeeId}</strong><p>{c.revisionLine(item.revision,effectiveDate(item.effectiveFrom.slice(0,10),lang))}</p><p>{item.reason}</p></div>)}</section>}<NavigationLink className="b-link" href="/app/payroll/history">{t.history}</NavigationLink></div></details></CorpCard>;
 }
 
 function newRule(timeZone: string): PayrollRule { return { id: crypto.randomUUID(), name: '', kind: 'EMPLOYEE_DEDUCTION', method: 'FIXED', amountMinor: null, basisPoints: null, base: 'GROSS', applicability: 'ALL', effectiveFrom: today(timeZone), effectiveTo: null, capMinor: null, remittance: 'EMPLOYER' }; }

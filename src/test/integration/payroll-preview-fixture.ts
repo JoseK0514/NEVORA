@@ -16,6 +16,9 @@ export async function seedPayrollPreviewFixture(ex: SqlExecutor) {
  async function publish(runId:string) {
   const r=(await runs(seeded.proof,ex)).runs.find(r=>r.id===runId)!;
   await command(seeded.proof,{action:'APPROVE',operationId:randomUUID(),runId:r.id,expectedRevision:r.revision,reviewToken:r.reviewToken},ex);
+  await workerOnce(ex);
+  const approved=(await runs(seeded.proof,ex)).runs.find(run=>run.id===r.id)!;
+  await command(seeded.proof,{action:'PUBLISH',operationId:randomUUID(),runId:r.id,expectedRevision:approved.revision},ex);
   for(let n=0;n<6;n++) {
    await workerOnce(ex);
    const rows=await ex.query({text:'SELECT run_id FROM payroll_publications WHERE run_id=$1::uuid',values:[runId]});
