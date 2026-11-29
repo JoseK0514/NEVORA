@@ -12,7 +12,7 @@ function decode(value:unknown):{statements:IssuedStatement[];nextCursor:string|n
  if(next!==null&&next!==undefined&&(typeof next!=='string'||next.length>512))throw Error('Invalid cursor');
  return {statements:rows,nextCursor:typeof next==='string'?next:null};
 }
-export function IssuedStatements({actorId,employees}:{actorId:string;employees?:{id:string;name:string}[]}){
+export function IssuedStatements({actorId,employees,pageTitle}:{actorId:string;pageTitle?:string;employees?:{id:string;name:string}[]}){
  const lang=usePortalLang(),t=copy[lang];
  const [cursor,setCursor]=useState<string|null>(null);
  const endpoint=employees?'/api/payroll/issued-statements/company':'/api/payroll/issued-statements';
@@ -38,7 +38,7 @@ export function IssuedStatements({actorId,employees}:{actorId:string;employees?:
   }catch{setMessage(t.failed);}finally{setBusy(false);}
  }
  return <CorpPage className="c-payroll c-pay c-page--narrow">
-  {employees?<CorpTitle id="issued-statements-title" title={t.title}/>:null}
+  {employees||pageTitle?<CorpTitle id="issued-statements-title" title={pageTitle??t.title}/>:null}
   <CorpCard label={employees?undefined:t.title} ariaLabel={t.title}><CorpBody><p>{t.line}</p></CorpBody>
    {employees?.length?<CorpBody><p>{t.context}</p><form onSubmit={submit} className="c-form"><fieldset disabled={busy} className="c-pay__fieldset">
     <label className="c-field"><span className="c-field__label">{t.person}</span><select name="employeeId" className="c-in" required defaultValue=""><option value="" disabled>{t.person}</option>{employees.map(e=><option key={e.id} value={e.id}>{e.name}</option>)}</select></label>

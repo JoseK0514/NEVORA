@@ -1,3 +1,5 @@
+import {readPayrollCalculationMode} from '@/lib/payroll/calculation-mode';
+import {CorpPage,CorpButtonLink} from '@/components/corp/corp';
 import {IssuedStatements} from '@/components/payroll/issued-statements';
 import '../payroll/payroll-workflow.css';
 import { notFound } from 'next/navigation';
@@ -34,9 +36,12 @@ export default async function MyPayPage({ searchParams }: { searchParams: Promis
 
   if (!payrollFeatureEnabled()) notFound();
   const session = await requireSession();
+  const external=readPayrollCalculationMode()==='external';
+  const lang=await readPageLang();
+  if(external&&!statement&&!document&&params.history!=='generated')return <><IssuedStatements actorId={session.id} pageTitle={isManagerRole(session.role)?ROUTE_COPY[lang].myPay:ROUTE_COPY[lang].pay}/><CorpPage className="c-payroll c-pay c-page--narrow"><CorpButtonLink href="/app/my-pay?history=generated" kind="secondary">{lang==='es'?'Comprobantes anteriores de NEVORA':'Earlier NEVORA statements'}</CorpButtonLink></CorpPage></>;
   // Signature: the band names the next payday from the workspace's pay schedule (the same read My time uses).
   // No schedule, or a failed read, leaves the band on "My pay".
-  const [pay, zone] = await Promise.all([currentPayPeriod().catch(() => null), getWorkspace().then(workspace => workspace.timeZone).catch(() => null)]);
+  const [pay, zone] = external ? [null,null] : await Promise.all([currentPayPeriod().catch(() => null), getWorkspace().then(workspace => workspace.timeZone).catch(() => null)]);
   let nextPay: NextPay = null;
   if (pay && zone) {
     const today = businessDate(new Date(), zone);
@@ -51,5 +56,5 @@ export default async function MyPayPage({ searchParams }: { searchParams: Promis
     title: ROUTE_COPY[await readPageLang()].myPay,
     hoursHref: `/app/timecards${query}#timecard-${encodeURIComponent(session.id)}`,
   } : undefined;
-  return <><MyPay key={session.id} nextPay={nextPay} statement={statement} document={document} corporate={manager || session.role === 'EMPLOYEE' || session.role === 'LEAD'} home={home} /><IssuedStatements actorId={session.id} /></>;
+  return <><MyPay key={session.id} nextPay={nextPay} statement={statement} document={document} corporate={manager || session.role === 'EMPLOYEE' || session.role === 'LEAD'} home={home} />{!external?<IssuedStatements actorId={session.id} />:null}</>;
 }
