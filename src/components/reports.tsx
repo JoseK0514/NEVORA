@@ -336,7 +336,8 @@ export function CorpReportsView({report,state}:{report:PeriodReports|null;state:
  // Phase 8 (a.md #32, b.md #30): the line names how many clock-ins could not be compared (the read lists each one), or
  // whose clock-ins could not be read, instead of "some".
  const unmatched=new Set(report.attendance.limitations.map(item=>item.entryId)).size,unread=report.attendance.unavailableEmployeeIds.length;
- const lateReason=lateKnown?null:unmatched?c.notCompared(unmatched):unread?c.notRead(unread):c.someNotCompared;
+ const lateReason=report.attendance.state==='ready'?null:
+  [unmatched?c.notCompared(unmatched):null,unread?c.notRead(unread):null].filter(Boolean).join(' ')||c.someNotCompared;
  const coverReasons=[cover.observedCoverageRequests?null:t.coverNoneSeen,cover.unclassifiedEvents?t.coverUnread(cover.unclassifiedEvents):null].filter((line):line is string=>!!line);
  const days=wholeWeek(recordedByDay(report),report.period);
  // Phase 4 (U09, OW-026): the published schedule's time per day, behind each day's recorded bar. Sparse: a day in the
@@ -349,7 +350,7 @@ export function CorpReportsView({report,state}:{report:PeriodReports|null;state:
  const unconfirmed=plan?[...plan].filter(([,day])=>day.state==='unconfirmed').map(([date])=>date):[];
  const named=(dates:string[])=>dates.length<=3?dates.map(date=>dayLabel(date,locale)).join(', '):c.days(dates.length);
  return <>
-  <CorpCard id="ins-labor" label={c.hoursWorked} footer={<CorpLink href={timecardsHref(report.period)}>{c.reviewTimecards}</CorpLink>} aside={gap!==null&&gap!==BigInt(0)?<CorpPill tone={gap>BigInt(0)?'neutral':'amber'}>{gap>BigInt(0)?c.underPlan(spoken(gap)):c.overPlan(spoken(gap))}</CorpPill>:undefined}>{/* Review B5 (NV-072): over plan is an amber chip */}
+  <CorpCard id="ins-labor" label={c.recordedIncludingBreaks} footer={<CorpLink href={timecardsHref(report.period)}>{c.reviewTimecards}</CorpLink>} aside={gap!==null&&gap!==BigInt(0)?<CorpPill tone={gap>BigInt(0)?'neutral':'amber'}>{gap>BigInt(0)?c.underPlan(spoken(gap)):c.overPlan(spoken(gap))}</CorpPill>:undefined}>{/* Review B5 (NV-072): over plan is an amber chip */}
    <div className="c-ins__labor"><b className="c-num">{spoken(recorded)}</b>{planned!==null?<span className="c-num">{c.ofPlanned(spoken(planned))}</span>:null}</div>
    {/* Review B5 (NV-072): over plan, the planned part is teal and the excess amber (the bar never looks calm and full). */}
    {planned!==null?gap!==null&&gap<BigInt(0)&&recorded>BigInt(0)
@@ -364,16 +365,17 @@ export function CorpReportsView({report,state}:{report:PeriodReports|null;state:
    <CorpStats items={[
     ...(lateKnown?[{label:c.lateClockIns,value:late}]:[]),
     ...(cover.observedCoverageRequests?[{label:t.coverSeen,value:t.coverSeenValue(cover.completedCoverageRequests,cover.observedCoverageRequests)}]:[]),
-    {label:c.timeOff,value:offDays?c.days(offDays):'0'},
+    {label:c.approvedTimeOffDates,value:offDays},
    ]}/>
    {/* Polish (Nov 20, 2026): clock-ins that could not be compared are something to check, so the sentence is the kit's
      amber note (it was a grey line under a lone figure); the quieter facts about cover stay a grey line. */}
-   {lateReason?<div className="c-ins__check"><BCallout tone="amber" icon="check" title={lateReason.replace(/\.$/,'')}>{t.lateLeftOut}</BCallout></div>:null}
+   {lateReason?<div className="c-ins__check"><BCallout tone="amber" icon="check" title={lateReason.replace(/\.$/,'')}>{c.lateIncomplete}</BCallout></div>:null}
+   <p className="c-ins__reason">{c.timeOffDatesDefinition}</p>
    {coverReasons.length?<p className="c-ins__reason">{coverReasons.join(' ')}</p>:null}
    {/* Phase 8 (a.md #32): the explanation is for the cover figure, so it shows only beside it (one explainer per card). */}
    {cover.observedCoverageRequests?<div className="c-ins__explain"><Explain text={t.coverSeenExplain} label={t.explain}/></div>:null}
   </CorpCard>
-  {/* R13: the period's total is said once, in Hours worked; this card shows how it falls across the days. */}
+  {/* R13: the period's total is said once, in Recorded time; this card shows how it falls across the days. */}
   <CorpCard id="ins-days" label={c.hoursByDay}>
    {/* Closing F1 (NV-239): bars only once two days have time (one bar on a whole week's track says nothing yet). */}
    {days&&days.filter(day=>(day.minutes??0)>0).length>=2?<><div ref={chart} className="c-ins__chart" aria-hidden="true" data-initials={spanish && days.length <= 7 && compact || undefined} data-dense={days.length>7||undefined} style={{'--c-bars':days.length} as CSSProperties}>

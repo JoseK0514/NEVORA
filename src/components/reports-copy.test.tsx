@@ -69,7 +69,7 @@ describe('Insights in Spanish (Rondo Spanish, G98)', () => {
   });
   it('writes the board cards in Spanish, with es-PR days and the zone', () => {
     const html = spanish(createElement(CorpReportsView, { report, state: 'ready' }));
-    for (const words of ['Horas trabajadas', 'Asistencia', 'Días libres', 'Horas por día', 'Cómo contamos', 'Estas no son horas de nómina.', 'Hora de Puerto Rico', 'Al ']) expect(html).toContain(words);
+    for (const words of ['Tiempo registrado, incluidos los descansos', 'Asistencia', 'Fechas de días libres', 'Horas por día', 'Cómo contamos', 'Estas no son horas de nómina.', 'Hora de Puerto Rico', 'Al ']) expect(html).toContain(words);
     for (const english of ['Hours worked', 'Attendance', 'How we count', 'Puerto Rico time', 'As of']) expect(html).not.toContain(english);
   });
   it('writes the printed report and the Quiet figures in Spanish', () => {
@@ -105,4 +105,33 @@ it.each(['en', 'es'] as const)('offers a selected-period timecard link on the in
   const html = renderToStaticMarkup(<PortalLangProvider lang={lang}><CorpReportsView report={null} state={state} /></PortalLangProvider>);
   expect(html).not.toContain('href="/app/timecards');
  }
+});
+
+
+it.each(['en', 'es'] as const)('explains elapsed time and approved request dates in %s without changing totals', lang => {
+ const source = { ...report, timeOff: [
+  { id:'off1',kind:'TIME_OFF' as const,employeeId:'E1',employeeName:'Ana Rivera',status:'APPROVED',date:day,endDate:day,createdAt:report.observedAt,locationId:null },
+  { id:'off2',kind:'TIME_OFF' as const,employeeId:'E1',employeeName:'Ana Rivera',status:'APPROVED',date:day,endDate:day,createdAt:report.observedAt,locationId:null },
+ ] };
+ const html = renderToStaticMarkup(<PortalLangProvider lang={lang}><CorpReportsView report={source} state="ready" /></PortalLangProvider>);
+ expect(html).toContain(lang === 'en' ? 'Recorded time, including breaks' : 'Tiempo registrado, incluidos los descansos');
+ expect(html).toContain(lang === 'en' ? 'Approved time-off dates' : 'Fechas de días libres');
+ expect(html).toContain(lang === 'en' ? 'Each date counts once per request, including partial days.' : 'Cada fecha aprobada cuenta una vez por solicitud, aunque sea parte del día.');
+ expect(html).toMatch(/>8[\s ]h</);
+ expect(html).toMatch(/>2</);
+});
+
+it.each(['en', 'es'] as const)('keeps incomplete-comparison disclosure beside a positive count in %s', lang => {
+ const source = { ...report, attendance: { ...report.attendance, state:'limited' as const,
+  groups:[{entryId:'T1',employeeId:'E1',locationId:'L1',sourceVersion:1,observations:[{kind:'CLOCK_IN_AFTER_SCHEDULE_START'}]}],
+  limitations:[{entryId:'T2'}], unavailableEmployeeIds:['E2'],
+ } } as typeof report;
+ const html = renderToStaticMarkup(<PortalLangProvider lang={lang}><CorpReportsView report={source} state="ready" /></PortalLangProvider>);
+ expect(html).toContain(REPORTS_COPY[lang].lateClockIns);
+ expect(html).toMatch(/>1</);
+ expect(html).toContain(REPORTS_COPY[lang].notCompared(1).replace(/\.$/,''));
+ expect(html).toContain(REPORTS_COPY[lang].notRead(1).replace(/\.$/,''));
+ expect(html).toContain(lang === 'en' ? 'Only clock-ins that could be compared are counted.' : 'Solo se cuentan las entradas que se pudieron comparar.');
+ const complete = renderToStaticMarkup(<PortalLangProvider lang={lang}><CorpReportsView report={{...source,attendance:{...source.attendance,state:'ready',limitations:[],unavailableEmployeeIds:[]}}} state="ready" /></PortalLangProvider>);
+ expect(complete).not.toContain('c-ins__check');
 });
