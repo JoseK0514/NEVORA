@@ -360,7 +360,7 @@ export function activeMobileTab(role: UserRole, path: string, payroll?: PayrollC
     : tabs.find(tab => tab.owns.includes(active))?.href ?? "more";
 }
 
-export type SectionTabGroup = { label: string; items: { href: string; label: string }[] };
+export type SectionTabGroup = { label: string; items: { href: string; label: string; mode?: 'external'|'native' }[] };
 
 /** Pages that share one place in the navigation show tabs between each other.
  * Every tab is an existing URL; only destinations the role can open appear. */
@@ -374,7 +374,7 @@ export function payrollTabsFor(role: UserRole, payroll?: PayrollCapabilities, co
   const items = [
     // Phase 2 (G1, G8, J12): from 768 the band title on all three pages is the section, "Payroll", and the tabs name the
     // pages, so the selected tab never repeats the title.
-    ...(authorized.has("/app/payroll") ? [{ href: "/app/payroll", label: payroll?.internalCalculatorAvailable ? "Pay runs" : "Pay statements" }] : []),
+    ...(authorized.has("/app/payroll") ? [{ href: "/app/payroll", label: payroll?.internalCalculatorAvailable ? "Pay runs" : "Pay statements", mode: payroll?.internalCalculatorAvailable ? "native" as const : "external" as const }] : []),
     { href: "/app/payroll-export", label: "Time exports" },
     ...(payroll?.canConfigure ? [{ href: "/app/settings/payroll", label: "Settings" }] : []),
   ].filter(item => pathEnabled(item.href, modules) && (role !== "MANAGER" || authorized.has(item.href)));

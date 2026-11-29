@@ -303,7 +303,7 @@ const FILES_READY=wording.filesReadyDownloadTheCSVAndItsTimeRecord;
  // Someone without payroll (a Manager) reaches Time exports from Timecards: the way back goes there, and the page isn't drawn
  // as a money page (its sidebar entry is Time).
  const payroll=!!tabs?.length;
- const payrollTitle=tabs?.some(tab=>tab.href==='/app/payroll'&&tab.label==='Pay statements')?runsCopy[lang].payStatements:wording.payroll;
+ const payrollTitle=tabs?.some(tab=>tab.href==='/app/payroll'&&tab.mode==='external')?runsCopy[lang].payStatements:wording.payroll;
  // The verified export, for as long as this snapshot holds it (the files were listed under the same condition).
  const shown=ready&&result?result:null;
  // Back to the same form: the result leaves the screen; nothing is requested. Focus goes to the form's heading.

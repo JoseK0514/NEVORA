@@ -11,3 +11,7 @@ it.each(['en','es'] as const)('renders original issued downloads separately from
  const owner=renderToStaticMarkup(<PortalLangProvider lang={lang}><IssuedStatements actorId="owner" employees={[{id:'fictional',name:'Fictional Employee'}]}/></PortalLangProvider>);
  expect(owner).toContain('Fictional Employee');expect(owner).toContain('type="file"');expect(owner).toContain('type="checkbox" required=""');
 });
+it('keeps history readable and offers Team when there is nobody to receive a statement',()=>{
+ const html=renderToStaticMarkup(<PortalLangProvider lang="en"><IssuedStatements actorId="owner" employees={[]}/></PortalLangProvider>);
+ expect(html).not.toContain('type="file"');expect(html).toContain('href="/app/employees"');expect(html).toContain('Fictional provider');
+});

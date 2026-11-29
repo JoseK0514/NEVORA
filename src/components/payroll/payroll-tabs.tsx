@@ -5,7 +5,7 @@ import { payrollTabsFor } from '@/lib/navigation';
 import { usePayrollLang } from './payroll-lang';
 import { copy } from './payroll-tabs-copy';
 
-export type PayrollTab = { href: string; label: string };
+export type PayrollTab = { href: string; label: string; mode?: 'external'|'native' };
 
 /** Owner premium (structure P3, visual-craft D): Payroll's own pages as tabs under the title. Timecards is not one of
  * them (it belongs to Time, and its tab moved the reader out of Payroll with no way back). The list and its access
@@ -30,7 +30,7 @@ export function PayrollTabs({ items, current, exportsHref }: { items: PayrollTab
   return <nav className="c-pay-tabs" aria-label={copy[lang].payrollPages}>
     {items.map(item => {
       const href = item.href === '/app/payroll-export' && exportsHref ? exportsHref : item.href;
-      return <Link key={item.href} href={href} intent="auto" className="c-pay-tabs__tab" aria-current={item.href === current ? 'page' : undefined}>{lang === 'es' ? (item.label === 'Pay statements' ? 'Comprobantes de pago' : spanishTabs[item.href] ?? item.label) : item.label}</Link>;
+      return <Link key={item.href} href={href} intent="auto" className="c-pay-tabs__tab" aria-current={item.href === current ? 'page' : undefined}>{lang === 'es' ? (item.href === '/app/payroll' && item.mode === 'external' ? 'Comprobantes de pago' : spanishTabs[item.href] ?? item.label) : item.label}</Link>;
     })}
   </nav>;
 }
