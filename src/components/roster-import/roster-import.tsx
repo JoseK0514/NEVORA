@@ -81,6 +81,7 @@ export function RosterImport({ lang: langProp, actorId, locations, headcounts, b
   useEffect(() => { arrive(); return leave; }, []);
   const ctx = { copy, locations, billingHref };
   const { phase, preview, busy } = state;
+  const canImport = !busy && confirmable(state);
 
   async function chooseFile(file: File) {
     if (!store) return;
@@ -104,7 +105,8 @@ export function RosterImport({ lang: langProp, actorId, locations, headcounts, b
         : phase === "review" ? <FormHeadBack onClick={() => store?.editList()}>{copy.back}</FormHeadBack> : null} />
     <form className="c-teamform rimp" noValidate onSubmit={event => event.preventDefault()} aria-labelledby={TITLE_ID}>
       <p className="c-sr" role="status" aria-live="polite">{state.live}</p>
-      {state.notice && (phase === "add" || phase === "review") ? <NoticeCard copy={copy} notice={state.notice} busy={busy} onAction={onNotice} /> : null}
+      {state.notice && (phase === "add" || phase === "review") ? <NoticeCard copy={copy} notice={state.notice}
+        busy={busy || (state.notice.action === "resend" && !canImport)} onAction={onNotice} /> : null}
       {phase === "add" ? <>
         <AddListStep copy={copy} text={state.text} fileNote={state.fileNote} listError={state.listError} locations={locations} locationId={locationFor(state, locations)}
           locationError={state.locationError} busy={busy} onText={text => store?.setText(text)} onFile={file => void chooseFile(file)} onLocation={id => store?.setLocation(id)} />
@@ -116,7 +118,7 @@ export function RosterImport({ lang: langProp, actorId, locations, headcounts, b
           rowErrors={state.rowErrors} editing={state.editing} busy={busy} scopeChoice={state.scopeChoice} onEdit={rowNumber => store?.setEditing(rowNumber)}
           onSaveRow={(rowNumber, changes) => void store?.saveRow(ctx, rowNumber, changes)} onRemoveRow={rowNumber => void store?.removeRow(ctx, rowNumber)}
           onScope={choice => void store?.setScope(ctx, choice)} />
-        <StepActions primary={{ label: busy ? copy.review.checking : copy.review.importAction(preview.rows.length), onClick: () => void store?.send(ctx), disabled: busy || !confirmable(state) }}
+        <StepActions primary={{ label: busy ? copy.review.checking : copy.review.importAction(preview.rows.length), onClick: () => void store?.send(ctx), disabled: !canImport }}
           secondary={{ label: copy.review.editList, onClick: () => store?.editList(), disabled: busy }} />
       </> : null}
       {phase === "importing" ? <ImportingStep copy={copy} count={state.sending} /> : null}

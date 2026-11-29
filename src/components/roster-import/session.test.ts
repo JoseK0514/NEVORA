@@ -90,6 +90,40 @@ describe("step 1 to step 2", () => {
 });
 
 describe("fixing the list in step 2", () => {
+  it("blocks a valid preview while its row is open and sends only the rechecked edit", async () => {
+    const w = await reviewed(GOOD, [saved(["E-1", "E-2"])]);
+    w.store.setEditing(2);
+    await w.store.send(ctx);
+    expect(w.imports()).toHaveLength(0);
+    expect(confirmable(w.store.get())).toBe(false);
+
+    w.env.previewDown = true;
+    await w.store.saveRow(ctx, 2, { phone: "787-555-0199" });
+    await w.store.send(ctx);
+    expect(w.imports()).toHaveLength(0);
+
+    w.env.previewDown = false;
+    await w.store.act(ctx, "recheck");
+    expect(confirmable(w.store.get())).toBe(true);
+    await w.store.send(ctx);
+    expect(w.imports()).toHaveLength(1);
+    expect(JSON.parse(w.imports()[0]).payload.people[0].employee.phone).toBe("787-555-0199");
+  });
+  it("holds a retry during a row edit and resumes the original command after cancel", async () => {
+    const w = await reviewed(GOOD, [result("limited"), saved(["E-1", "E-2"])]);
+    await w.store.send(ctx);
+    const [originalCommand] = w.imports();
+    expect(w.store.get().notice?.action).toBe("resend");
+    w.store.setEditing(2);
+    await w.store.act(ctx, "resend");
+    expect(w.imports()).toHaveLength(1);
+
+    w.store.setEditing(null);
+    expect(confirmable(w.store.get())).toBe(true);
+    await w.store.act(ctx, "resend");
+    expect(w.imports()).toEqual([originalCommand, originalCommand]);
+    expect(w.store.get().phase).toBe("done");
+  });
   it("blocks the import while a row needs a fix, then checks again after the fix", async () => {
     const w = await reviewed(ONE_BAD);
     expect(w.store.get().live).toBe("2 ready · 1 needs a fix");
