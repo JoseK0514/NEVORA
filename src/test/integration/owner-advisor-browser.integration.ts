@@ -339,14 +339,25 @@ it.sequential.each(["chromium", "webkit"] as const)("checks Owner Rondo AI again
                       (el: HTMLElement) => el === document.activeElement,
                     ),
                 ).toBe(true);
-                await page.keyboard.press("Tab");
-                expect(
-                  await page
-                    .getByLabel("Your priorities", { exact: true })
-                    .evaluate(
-                      (el: HTMLElement) => el === document.activeElement,
-                    ),
-                ).toBe(true);
+                const nativeTab = engine === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+                const tools = page.locator("#oa-extra");
+                const toolsSummary = tools.locator(":scope > summary");
+                await page.keyboard.press(nativeTab);
+                expect(await toolsSummary.evaluate((el: HTMLElement) => el === document.activeElement)).toBe(true);
+                await page.keyboard.press("Enter");
+                expect(await tools.evaluate((el: HTMLDetailsElement) => el.open)).toBe(false);
+                expect(await page.getByLabel("Your priorities", { exact: true }).isVisible()).toBe(false);
+                await page.keyboard.press("Enter");
+                expect(await tools.evaluate((el: HTMLDetailsElement) => el.open)).toBe(true);
+                // Priorities follow the expanded briefing and workflow controls. Reach
+                // them through native keyboard navigation instead of assuming adjacency
+                // to the conversation or programmatically focusing the field.
+                const priorities = page.getByLabel("Your priorities", { exact: true });
+                for (let step = 0; step < 60; step++) {
+                  if (await priorities.evaluate((el: HTMLElement) => el === document.activeElement)) break;
+                  await page.keyboard.press(nativeTab);
+                }
+                expect(await priorities.evaluate((el: HTMLElement) => el === document.activeElement)).toBe(true);
                 await page.evaluate(() => window.scrollTo(0, 0));
                 await page.screenshot({
                   path: resolve(evidence, engine + "-" + width + ".png"),
