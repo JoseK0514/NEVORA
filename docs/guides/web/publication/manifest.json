@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "date": "2026-11-28",
   "scope": "Development web source only. Module availability and hosted services require separate acceptance. Native and production deployment are separate.",
-  "sourceSha": "811e94ed07cefe5fd53a7d79b58b384a09a40a70",
-  "applicationHash": "f34a23a4cf0804e0ca8b83e70e2c18b0634f0e84d93c1b9a0689cf5dbb80e53a",
+  "sourceSha": "f3231d19e3137d81c662fe3a26c2fb3c5b922426",
+  "applicationHash": "ca663333c228026e19dd7e594cee7bfa4e1b81eaa88729908d8fc415d04ec69e",
   "sourceIndex": {
     "path": "docs/guides/web/sources.json",
     "sha256": "11e7e3865b4f123805c664967ef91d2e050caa3e85fe0fbfe6000a7842176b56"
@@ -19,7 +19,7 @@
       "evidence": [
         {
           "path": "src/lib/navigation.ts",
-          "sha256": "dbf13bd8cf5710f6098a3d2ea118bfb37e362c283eb3a50a7f195754a35175f7"
+          "sha256": "ccc65b0027ee25b7000a7fd263042e8decfb81a97ef2b43c643628a041f3a936"
         },
         {
           "path": "src/lib/company-access/operational-scope.server.ts",
@@ -264,7 +264,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/owner.pdf",
-        "sha256": "cf375a1f3860c1f9b07eb84b24a69cb3320a8d5897cf88e6c8b75b1adfef5895",
+        "sha256": "988355ab27195887c5781cb122a23c88757243e7effc8a009cd03edefd7c3f8e",
         "pageCount": 10
       }
     },
@@ -282,7 +282,7 @@
         },
         {
           "path": "src/lib/navigation.ts",
-          "sha256": "dbf13bd8cf5710f6098a3d2ea118bfb37e362c283eb3a50a7f195754a35175f7"
+          "sha256": "ccc65b0027ee25b7000a7fd263042e8decfb81a97ef2b43c643628a041f3a936"
         },
         {
           "path": "src/lib/company-access/model.ts",
@@ -399,7 +399,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/manager-lead.pdf",
-        "sha256": "88278f669e5064c490ccf4c104214531ddd9c80c6c83974651c822962039bfcc",
+        "sha256": "c990452e6a1f217d0ac37882735f106e6814a4a6fe9bd2ba50eb2edb7d4a29d8",
         "pageCount": 5
       }
     },
@@ -408,12 +408,12 @@
       "title": "NEVORA Employee web guide",
       "markdown": {
         "path": "docs/guides/web/employee.md",
-        "sha256": "0e8ad547bf4027a9b728129ae1041dec47b05e743c4040cff80c0653d38c31ac"
+        "sha256": "0c4b964d8f19e917699279249701fd36f411ebcf18fcce16c327139f0df18108"
       },
       "evidence": [
         {
           "path": "src/lib/navigation.ts",
-          "sha256": "dbf13bd8cf5710f6098a3d2ea118bfb37e362c283eb3a50a7f195754a35175f7"
+          "sha256": "ccc65b0027ee25b7000a7fd263042e8decfb81a97ef2b43c643628a041f3a936"
         },
         {
           "path": "src/app/activate/page.tsx",
@@ -441,7 +441,7 @@
         },
         {
           "path": "src/app/app/exchange/page.tsx",
-          "sha256": "c1e3f13b0558779f17644de4b1e7f11991adf2d4069b461e1e7dc0e820227fda"
+          "sha256": "d457a385c6a0d527a6bb2a95a62ee2e5a5779637d024bf2d7fb270f005471c35"
         },
         {
           "path": "src/app/app/exchange/swap/page.tsx",
@@ -518,7 +518,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/employee.pdf",
-        "sha256": "d8342b735baa55871688cf8091f5ecd502136c2da0cf0dc348925e9b67376e24",
+        "sha256": "203c7898a31964f30cfd8a88b72cd7a04c2ba05da3f22f9113133a9f52d0a755",
         "pageCount": 4
       }
     },
@@ -693,7 +693,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/rondo.pdf",
-        "sha256": "e6df9220cceb20d03243c35ff0391ec9ab2b5ee029aead0b5cbab4ab31e90a85",
+        "sha256": "acef35a293ae48e6e10e3f7accd6682c2541f21dbeb0af9a6cf4516b950bb492",
         "pageCount": 5
       }
     },
@@ -956,7 +956,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/developer.pdf",
-        "sha256": "d5825416d8e45f84e96f7a6ecfd33c69105e40aa0778ac48ef0c6c5a1c5bf5ec",
+        "sha256": "06bd7b5bd0d93df2416cfe75d414b794d7b77f40e0449e5817efa9e17fda2ace",
         "pageCount": 7
       }
     },
@@ -1159,7 +1159,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/operations.pdf",
-        "sha256": "fe686c7b79ba508724a8584a68c8f33119144c917147f4db03a20c008c948eb3",
+        "sha256": "bec25da3c45e5f1d11acab4a5faac196e1f9c0114f08a3770bc34fd7415f1c74",
         "pageCount": 7
       }
     }
