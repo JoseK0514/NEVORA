@@ -66,7 +66,7 @@ export function QuietAuthShell({ lang, t, back, backLabel, helpFrom="login", bra
         <div className={mobile ? "ma-desktop" : undefined}>{back ? <AuthBackNav href={back} label={backLabel ?? t.signInPill} lang={lang} t={t} />
           : <header className="q-auth__top"><span className="q-auth__wordmark"><BrandWordmark /></span><LangSwitch lang={lang} label={t.langLabel} quiet /></header>}</div>
         {mobile && hero ? <div className="ma-hero">{hero}</div> : null}
-        {mobile ? <div id="access-content" tabIndex={-1}>{children}</div> : children}
+        {mobile ? <section id="access-content" aria-label={t.accountAccess} tabIndex={-1}>{children}</section> : children}
       </div>
       <footer className="q-auth__foot">{mobile && footerHelp ? <Link className="ma-footer-help" href={`/access-help?from=${helpFrom}`}>{t.signInHelp}</Link> : null}<SignedOutFooter lang={lang} /></footer>
     </main>

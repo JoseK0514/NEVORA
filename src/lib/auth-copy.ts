@@ -23,6 +23,7 @@ export function preferredAuthLang(accepted: string | null | undefined): AuthLang
 
 const en = {
   langLabel: "Language",
+  accountAccess: "Account access",
   signInHelp: "Get help signing in",
   english: "English",
   spanish: "Español",
@@ -197,6 +198,7 @@ export type AuthCopy = typeof en;
 
 const es: AuthCopy = {
   langLabel: "Idioma",
+  accountAccess: "Acceso a la cuenta",
   signInHelp: "Ayuda para acceder a tu cuenta",
   english: "English",
   spanish: "Español",

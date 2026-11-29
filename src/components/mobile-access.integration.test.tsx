@@ -82,3 +82,21 @@ it.each(['invalid','unavailable','outcome_unknown'] as const)('never displays a 
  expect(html).not.toContain('activation-employee-id');if(phase!=='unavailable')expect(html).not.toContain('<form');
  expect(html).toContain('href="/login"');
 });
+
+it.each(['en', 'es'] as const)('gives the mobile skip target a localized landmark in %s', lang => {
+  rs.stubEnv('NEVORA_MOBILE_ACCESS_ENABLED', 'true');
+  const html = renderToStaticMarkup(<QuietAuthShell lang={lang} t={AUTH_COPY[lang]}><form /></QuietAuthShell>);
+  const name = lang === 'en' ? 'Account access' : 'Acceso a la cuenta';
+  expect(html).toContain('href="#access-content"');
+  expect(html).toContain(`<section id="access-content" aria-label="${name}" tabindex="-1">`);
+  expect(html).toContain(`>${AUTH_COPY[lang].signInHelp}</a>`);
+});
+
+it('only offers the mobile language switch in multilingual builds', () => {
+  rs.stubEnv('NEVORA_MOBILE_ACCESS_ENABLED', 'true');
+  const shell = () => renderToStaticMarkup(<QuietAuthShell lang="en" t={AUTH_COPY.en}>Content</QuietAuthShell>);
+  rs.stubEnv('NEXT_PUBLIC_NEVORA_ENGLISH_ONLY', 'false');
+  expect(shell()).toContain('class="ma-language"');
+  rs.stubEnv('NEXT_PUBLIC_NEVORA_ENGLISH_ONLY', 'true');
+  expect(shell()).not.toContain('class="ma-language"');
+});
