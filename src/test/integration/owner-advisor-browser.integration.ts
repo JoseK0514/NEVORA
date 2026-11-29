@@ -346,9 +346,12 @@ it.sequential.each(["chromium", "webkit"] as const)("checks Owner Rondo AI again
                 expect(await toolsSummary.evaluate((el: HTMLElement) => el === document.activeElement)).toBe(true);
                 await page.keyboard.press("Enter");
                 expect(await tools.evaluate((el: HTMLDetailsElement) => el.open)).toBe(false);
-                expect(await page.getByLabel("Your priorities", { exact: true }).isVisible()).toBe(false);
+                // The native disclosure retains its closing contents until the kit's
+                // discrete transition finishes; assert the settled visible state.
+                await page.getByLabel("Your priorities", { exact: true }).waitFor({ state: "hidden" });
                 await page.keyboard.press("Enter");
                 expect(await tools.evaluate((el: HTMLDetailsElement) => el.open)).toBe(true);
+                await page.getByLabel("Your priorities", { exact: true }).waitFor({ state: "visible" });
                 // Priorities follow the expanded briefing and workflow controls. Reach
                 // them through native keyboard navigation instead of assuming adjacency
                 // to the conversation or programmatically focusing the field.
