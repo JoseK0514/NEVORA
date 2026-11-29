@@ -296,6 +296,10 @@
     "config": "vitest.rondo-management-anthropic.config.mts"
   },
   {
+    "name": "schedule-shift-times-browser",
+    "config": "vitest.schedule-shift-times-browser.config.mts"
+  },
+  {
     "name": "six-findings",
     "config": "vitest.six-findings.config.mts"
   },
