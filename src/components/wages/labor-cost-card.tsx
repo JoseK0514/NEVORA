@@ -27,7 +27,41 @@ function readDismissal(key: string) {
 
 type Row = { id: string; name: string; state: "loading" } | { id: string; name: string; state: "ready"; cost: LaborCost } | { id: string; name: string; state: "unavailable" };
 
-export function LaborCostCard({ preferenceScope, weekStart, locations, lang = "en" }: { preferenceScope: string; weekStart: string; locations: { id: string; name: string }[]; lang?: CostLang }) {
+type CostCardProps = { preferenceScope: string; weekStart: string; locations: { id: string; name: string }[]; lang?: CostLang };
+
+export function LaborCostCard(props: CostCardProps) {
+  const key = `nevora:schedule:hide-cost:${props.preferenceScope}`;
+  const saved = useSyncExternalStore(subscribeDismissals, () => readDismissal(key), () => false);
+  const [temporary, setTemporary] = useState(false);
+  const hidden = temporary || saved;
+  const t = costCopy(props.lang ?? "en");
+  const toggle = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(false);
+  function setHidden(next: boolean) {
+    restoreFocus.current = true;
+    try {
+      if (next) localStorage.setItem(key, "1"); else localStorage.removeItem(key);
+      setTemporary(false);
+      window.dispatchEvent(new Event(DISMISSAL_EVENT));
+    } catch { setTemporary(next); }
+  }
+  useEffect(() => {
+    if (restoreFocus.current) {
+      toggle.current?.focus({ preventScroll: true });
+      restoreFocus.current = false;
+    }
+  }, [hidden]);
+  if (!props.locations.length) return null;
+  if (hidden) return <div id="schedule-labor-cost" className="lc-reopen">
+    <button ref={toggle} type="button" className="c-btn c-btn--secondary c-btn--md" aria-expanded={false} onClick={() => setHidden(false)}>{t.showEstimate}</button>
+  </div>;
+  const close = <button ref={toggle} type="button" className="lc-close" aria-label={t.hideEstimate} title={t.hideEstimate} aria-expanded={true} onClick={() => setHidden(true)}>
+    <XIcon size={18} weight="bold" aria-hidden="true" />
+  </button>;
+  return <Estimate {...props} close={close} />;
+}
+
+function Estimate({ preferenceScope, weekStart, locations, lang = "en", close }: CostCardProps & { close: React.ReactNode }) {
   const t = costCopy(lang);
   const [rows, setRows] = useState<Row[]>(locations.map(location => ({ ...location, state: "loading" as const })));
   const [accessChanged, setAccessChanged] = useState(false);
@@ -65,13 +99,15 @@ export function LaborCostCard({ preferenceScope, weekStart, locations, lang = "e
   const load = useCallback((signal?: AbortSignal) => fetchAll(signal).then(results => { if (!signal?.aborted) apply(results); }), [fetchAll, apply]);
 
   useEffect(() => {
+    // The saved preference may hydrate after the server renders the initial card.
+    if (readDismissal(`nevora:schedule:hide-cost:${preferenceScope}`)) return;
     const controller = new AbortController();
     fetchAll(controller.signal).then(results => { if (!controller.signal.aborted) apply(results); }, () => undefined);
     return () => controller.abort();
-  }, [fetchAll, apply]);
+  }, [fetchAll, apply, preferenceScope]);
 
   if (!locations.length) return null;
-  if (accessChanged) return <CorpCard id="schedule-labor-cost" label={t.title} lang={lang}>
+  if (accessChanged) return <CorpCard id="schedule-labor-cost" label={t.title} aside={close} lang={lang}>
     <BState alert kind="failed" title={t.accessChanged} line={t.rowUnavailable} action={{label: t.tryAgain, onClick: () => window.location.reload()}} />
   </CorpCard>;
   const ready = rows.filter((row): row is Extract<Row, { state: "ready" }> => row.state === "ready");
@@ -107,7 +143,7 @@ export function LaborCostCard({ preferenceScope, weekStart, locations, lang = "e
     : total === null || total === undefined ? <span className="lc-head">{est}{noRatesAnywhere ? null : <BChip tone="amber">{t.incomplete}</BChip>}</span>
     : <span className="lc-head">{est}<strong className="lc-total">{money(total.toString())}</strong></span>;
 
-  return <CorpCard id="schedule-labor-cost" label={t.title} aside={head} lang={lang}>
+  return <CorpCard id="schedule-labor-cost" label={t.title} aside={<span className="lc-head">{head}{close}</span>} lang={lang}>
     {failed ? <BState alert kind="failed" title={t.failedTitle} line={t.failedBody} action={{ label: t.tryAgain, busy: refreshing, busyLabel: t.checking, onClick: refresh }} />
       : <div className="lc">
         <div role="status" aria-busy={loading || undefined} className="lc-sr">{loading ? t.loading : ""}</div>

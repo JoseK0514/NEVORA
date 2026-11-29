@@ -85,3 +85,12 @@
     }
   }
 }
+
+:is(#c-root, html) .app-shell[data-nv-b] .lc-close {
+  display: inline-grid; place-items: center; flex: 0 0 auto;
+  min-width: var(--b-target); min-height: var(--b-target); padding: 0;
+  border: 0; border-radius: var(--b-radius-pill, 999px); background: transparent; color: var(--b-grey); cursor: pointer;
+}
+:is(#c-root, html) .app-shell[data-nv-b] .lc-close:focus-visible {
+  outline: var(--b-focus-width) solid var(--b-focus); outline-offset: var(--b-focus-offset);
+}

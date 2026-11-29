@@ -77,6 +77,7 @@ describe('LaborCostCard', () => {
     const html = renderToStaticMarkup(<LaborCostCard preferenceScope="workspace:owner" weekStart="2026-11-16" locations={[{ id: 'loiza', name: 'Calle Loíza' }]} />);
     expect(html).toContain('Base scheduled pay');
     expect(html).toContain('Estimate');
+    expect(html).toContain('aria-label="Hide scheduled pay estimate"');
     expect(html).toContain('aria-busy="true"');
     expect(renderToStaticMarkup(<LaborCostCard preferenceScope="workspace:owner" lang="es" weekStart="2026-11-16" locations={[{ id: 'loiza', name: 'Calle Loíza' }]} />)).toContain('Pago base programado');
   });
