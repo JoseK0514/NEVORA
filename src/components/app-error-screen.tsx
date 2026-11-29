@@ -1,4 +1,5 @@
 'use client';
+import { englishOnlyRelease } from '@/lib/i18n/release-language';
 import { useSyncExternalStore } from 'react';
 import { RetryLabel } from '@/components/kit/retry-label';
 import { useRetry } from '@/components/kit/use-retry';
@@ -27,6 +28,7 @@ export function useOnline(): boolean {
  * is the root layout's signed-in default, "en" (QA R2). The server render is English until it is read. */
 const subscribeLang = () => () => {};
 function browserLang(): 'en' | 'es' {
+  if (englishOnlyRelease()) return 'en';
   const portal = rememberedPortalLang();
   if (portal) return portal;
   const saved = document.cookie.split('; ').find(part => part.startsWith(`${AUTH_LANG_COOKIE}=`))?.slice(AUTH_LANG_COOKIE.length + 1);

@@ -4,6 +4,10 @@ import {nativeContentSecurityPolicy} from './src/lib/native-shell/security';
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  env: {
+    NEXT_PUBLIC_NEVORA_ENGLISH_ONLY: process.env.NEXT_PUBLIC_NEVORA_ENGLISH_ONLY ??
+      String(process.env.VERCEL_GIT_COMMIT_REF === 'nevora-release-ready'),
+  },
   devIndicators: false,
   // The build cache retains original sources, including erased local-only code.
   // Keep production artifacts free of that source material as well as bundles.

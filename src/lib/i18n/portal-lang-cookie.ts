@@ -1,3 +1,4 @@
+import { englishOnlyRelease } from './release-language';
 /** Signed-in document language on first render (branch audit, Nov 26, 2026). The person's saved language decides the
  * portal's language (readPortalLanguage, then PortalLangProvider). The public root layout has no session proof to read
  * it, so the provider leaves this hint, holding only 'en' or 'es', and the root reads it for a signed-in request. Then a
@@ -11,6 +12,7 @@ export function parsePortalLangHint(value: unknown): 'en' | 'es' | null {
 
 /** The signed-in document's first language: the portal's own hint, else the sign-in language. */
 export function signedInDocumentLang(hint: unknown, signInLang: 'en' | 'es'): 'en' | 'es' {
+  if (englishOnlyRelease()) return 'en';
   return parsePortalLangHint(hint) ?? signInLang;
 }
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { englishOnlyRelease } from '@/lib/i18n/release-language';
 import Link from 'next/link';
 import {useState, type ReactNode, type RefObject} from 'react';
 import {KeyIcon} from '@phosphor-icons/react/dist/ssr/Key';
@@ -80,14 +81,14 @@ export function EmployeeProfileB({state, onRetry, lang, passkeys, policies, endi
             {denied ? <BButtonLink href="/login" kind="teal" full>{c.signIn}</BButtonLink> : phase === 'unavailable' ? <BRetryButton kind="quiet" full onClick={onRetry}>{c.tryAgain}</BRetryButton> : null}
           </div>}
         </BCard>
-        <BCard title={t.display} id="b-profile-display">
+        {!englishOnlyRelease() && <BCard title={t.display} id="b-profile-display">
           <ul className="b-list"><li className="b-li"><div className="b-row eb-pref">
             <span className="b-row__tx"><span className="b-row__t" id="b-profile-language">{t.language}</span><span className="b-row__s" id="b-profile-language-hint" role={failed ? "status" : undefined}>{failed ? languageCopy.languageFailed : languageCopy.languageHint}</span></span>
             <div className="eb-lseg" role="group" aria-labelledby="b-profile-language" aria-describedby="b-profile-language-hint">
               {([['en', 'English'], ['es', 'Español']] as const).map(([code, name]) => <button key={code} type="button" lang={code} aria-pressed={lang === code} disabled={busy} onClick={() => { if (code !== lang) void pick(code); }}>{name}</button>)}
             </div>
           </div></li></ul>
-        </BCard>
+        </BCard>}
         {/* Phase 4 (EM-030): the same card for an Employee and a Lead; both use both features. */}
         <div className="eb-calalerts"><BCard title={t.calendarAlerts} id="b-profile-calendar"><ul className="b-list">
           <li className="b-li"><Link className="b-row b-row--link" href="/app/profile/calendar?from=profile"><BIcon tone="grey"><CalendarPlusIcon weight="bold" /></BIcon>

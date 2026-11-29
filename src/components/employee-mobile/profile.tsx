@@ -1,5 +1,6 @@
 'use client';
 
+import { englishOnlyRelease } from '@/lib/i18n/release-language';
 import {useEffect,useState,useSyncExternalStore,type ReactNode} from 'react';
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
@@ -25,6 +26,7 @@ import './account-corp.css';
 export function EmployeeProfilePreferences({lang}:{lang:AuthLang}){
  const t=profileCopy[usePortalLang()];
  const {pick,busy,failed}=useProfileLanguageChange();
+ if (englishOnlyRelease()) return null;
  return <CorpCard id="profile-display" label={t.display}>
   <CorpRows>
    <li><div className="c-row c-row--one em-account-pref">

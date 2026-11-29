@@ -49,6 +49,17 @@ describe('language endpoint', () => {
     expect(mocks.fallback).not.toHaveBeenCalled();
   });
 
+  it('serves English for the first release, retaining a saved Spanish preference and rejecting a Spanish write', async () => {
+    rs.stubEnv('NEXT_PUBLIC_NEVORA_ENGLISH_ONLY', 'true');
+    mocks.proof.mockResolvedValue(employee);
+    mocks.languageTransaction.mockResolvedValue(languageRow('es'));
+    const result = await language(read('/api/account/language', 'x-nevora-language-preference'));
+    expect(await result.json()).toEqual({ state: 'ready', savedLanguage: 'es', language: 'en' });
+    mocks.languageTransaction.mockClear();
+    expect((await saveLanguage(put('{"language":"es"}'))).status).toBe(400);
+    expect(mocks.languageTransaction).not.toHaveBeenCalled();
+  });
+
   it('preserves an unset preference and renders using the device fallback', async () => {
     mocks.proof.mockResolvedValue(employee);
     mocks.languageTransaction.mockResolvedValue(languageRow(null));

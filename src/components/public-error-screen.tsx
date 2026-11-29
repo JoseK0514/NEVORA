@@ -1,4 +1,5 @@
 'use client';
+import { englishOnlyRelease } from '@/lib/i18n/release-language';
 import { useSyncExternalStore } from 'react';
 import { usePathname } from 'next/navigation';
 import { RetryLabel } from '@/components/kit/retry-label';
@@ -19,6 +20,7 @@ import './public-error-screen.css';
 const subscribeLang = () => () => {};
 const serverLang = (): AuthLang => 'en';
 function browserLang(): AuthLang {
+  if (englishOnlyRelease()) return 'en';
   const saved = document.cookie.split('; ').find(part => part.startsWith(`${AUTH_LANG_COOKIE}=`))?.slice(AUTH_LANG_COOKIE.length + 1);
   return isAuthLang(saved) ? saved : preferredAuthLang((navigator.languages?.length ? navigator.languages : [navigator.language]).join(','));
 }

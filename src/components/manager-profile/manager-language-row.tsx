@@ -1,5 +1,6 @@
 'use client';
 
+import { englishOnlyRelease } from '@/lib/i18n/release-language';
 import { profileCopy } from '@/components/employee-mobile/profile-copy';
 import { useProfileLanguageChange } from '@/components/employee-mobile/use-profile-language-change';
 import type { ProfileLang } from './profile-copy';
@@ -9,6 +10,7 @@ import type { ProfileLang } from './profile-copy';
 export function ManagerLanguageRow({ lang }: { lang: ProfileLang }) {
   const t = profileCopy[lang];
   const { pick, busy, failed } = useProfileLanguageChange();
+  if (englishOnlyRelease()) return null;
   return <li><div className="q-row pmp-language">
     <span className="q-rt"><b id="pmp-language">{t.language}</b><i id="pmp-language-hint" role={failed ? 'status' : undefined}>{failed ? t.languageFailed : t.languageHint}</i></span>
     <div className="c-seg pmp-language__seg" role="group" aria-labelledby="pmp-language" aria-describedby="pmp-language-hint" aria-busy={busy || undefined}>

@@ -1,3 +1,4 @@
+import { englishOnlyRelease } from '@/lib/i18n/release-language';
 import {mobileAccessEnabled} from "@/components/mobile-access/config.server";
 import {MobileAccessHeader} from "@/components/mobile-access/chrome";
 import "@/components/mobile-access/mobile-access.css";
@@ -35,7 +36,7 @@ const SUPPORT_EMAIL = "support@thevelani.com";
 export function AuthProof({ t }: { t: AuthCopy }) {
   return <ul className="q-auth__proof" aria-label={t.proof.label}>
     <li><ShieldCheckIcon size={20} weight="bold" aria-hidden="true" /><span>{t.proof.security}</span></li>
-    <li><TranslateIcon size={20} weight="bold" aria-hidden="true" /><span>{t.proof.languages}</span></li>
+    {!englishOnlyRelease() && <li><TranslateIcon size={20} weight="bold" aria-hidden="true" /><span>{t.proof.languages}</span></li>}
     <li><LifebuoyIcon size={20} weight="bold" aria-hidden="true" /><span>{t.proof.helpBefore}<b>{SUPPORT_EMAIL}</b>{t.proof.helpAfter}</span></li>
   </ul>;
 }

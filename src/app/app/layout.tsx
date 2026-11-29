@@ -93,6 +93,7 @@ import {UnsupportedNativeRole} from '@/components/native-shell/unsupported-role'
 import {commerceEnabled} from '@/lib/commerce/access';
 import {isCommerceRecoveryRoute, RECOVERY_ROUTE_HEADER} from '@/lib/commerce/recovery-routes';
 import {CommerceRecoveryBoundary} from '@/lib/commerce/recovery-boundary';
+import { englishOnlyRelease } from '@/lib/i18n/release-language';
 import {readPortalLanguage} from '@/lib/activation/language.server';
 import {PortalLangProvider,type PortalLang} from '@/lib/i18n/portal-lang';
 
@@ -134,7 +135,7 @@ export default async function PlatformLayout({ children, sheet }: { children: Re
   const proof = await requireSessionMutationProof();
   // Signed-in Spanish: the person's language for every client component (usePortalLang); English if the read fails.
   const [operationalAuthority,payrollCapabilities,lang]=await Promise.all([readOperationalAuthority(proof),payrollFeatureEnabled()?readPayrollCapabilities(proof):Promise.resolve(undefined),
-    readPortalLanguage(proof).then(result=>result.language as PortalLang).catch(():PortalLang=>'en')]);
+    englishOnlyRelease() ? 'en' as const : readPortalLanguage(proof).then(result=>result.language as PortalLang).catch(():PortalLang=>'en')]);
   const preferenceCookie = "nevora_sidebar_" + createHash("sha256").update(workspace.id + ":" + session.id).digest("hex").slice(0,16);
   const initialCollapsed = (await cookies()).get(preferenceCookie)?.value === "collapsed";
   const brand = await currentBrand();

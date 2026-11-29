@@ -1,4 +1,5 @@
 "use client";
+import { englishOnlyRelease } from '@/lib/i18n/release-language';
 import { useState } from "react";
 import { CalendarBlankIcon } from "@phosphor-icons/react/dist/ssr/CalendarBlank";
 import { CorpBody, CorpButton, CorpButtonLink, CorpCard, CorpField, CorpSection } from "@/components/corp/corp";
@@ -62,12 +63,12 @@ export function WorkflowControls({ date, disabled, inspect, weeklyEnabled, lang:
           <div className="oa-fields">
             <DateField id="oa-period-start" label={t.periodStart} value={startDate} required disabled={disabled} onChange={setStartDate} year={year} lang={lang} />
             <DateField id="oa-period-end" label={t.periodEnd} value={endDate} min={startDate} required disabled={disabled} onChange={setEndDate} describedBy="oa-period-limit" year={year} lang={lang} />
-            <CorpField label={t.reviewLanguage} htmlFor="oa-review-language">
+            {!englishOnlyRelease() && <CorpField label={t.reviewLanguage} htmlFor="oa-review-language">
               <select className="c-in" id="oa-review-language" name="reviewLanguage" value={language} disabled={disabled} onChange={e => setLanguage(e.target.value === "es" ? "es" : "en")}>
                 <option value="en">English</option>
                 <option value="es">Español</option>
               </select>
-            </CorpField>
+            </CorpField>}
           </div>
           <p id="oa-period-limit" className="c-field__help oa-help">{t.periodHelp}</p>
           <div className="oa-acts">

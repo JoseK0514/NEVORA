@@ -1,5 +1,6 @@
 "use client";
 
+import { englishOnlyRelease } from '@/lib/i18n/release-language';
 import { AUTH_LANG_COOKIE, type AuthLang } from "@/lib/auth-copy";
 import { useSyncExternalStore } from "react";
 
@@ -23,6 +24,7 @@ export function switchTo(next: AuthLang) {
  * language; the pressed one is the language shown. */
 export function LangSwitch({ lang, label, quiet = false }: { lang: AuthLang; label: string; /** Quiet (v4): one link naming the other language. */ quiet?: boolean }) {
   const ready = useSyncExternalStore(subscribe, hydrated, server);
+  if (englishOnlyRelease()) return null;
   if (quiet) {
     const next: AuthLang = lang === "es" ? "en" : "es";
     return <button type="button" className="q-auth__lang" lang={next} disabled={!ready} aria-label={`${label}: ${next === "es" ? "Español" : "English"}`} onClick={() => switchTo(next)}>{next === "es" ? "Español" : "English"}</button>;
