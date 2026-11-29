@@ -696,3 +696,20 @@ it.each(['external','native_provisional'])('payroll delegation follows the insta
   expect((await settings(proof,ex)).grants).toContainEqual(expect.objectContaining({employeeId:'c34-b',review:false,revision:2}));
   expect(await f.q('SELECT count(*)::int AS n FROM payroll_grant_revisions')).toEqual([{n:0}]);
 });
+
+it.each(['PDF', 'PUBLISH'])('external mode refuses queued native %s without creating or publishing statements', async kind => {
+ await nativeFixture();
+ const prepared = await preparedNative();
+ await command(proof, {action:'APPROVE', operationId:randomUUID(), runId:prepared.payload.id, expectedRevision:prepared.payload.revision, reviewToken:prepared.payload.reviewToken}, f.db.executor);
+ if (kind === 'PUBLISH') await workerOnce(f.db.executor);
+ process.env.NEVORA_PAYROLL_CALCULATION_MODE = 'external';
+ await expect(command(proof, {action:'PUBLISH', operationId:randomUUID(), runId:prepared.payload.id, expectedRevision:prepared.payload.revision + 1}, f.db.executor)).rejects.toThrow('NATIVE_CALCULATION_DISABLED');
+ await expect(workerOnce(f.db.executor)).rejects.toThrow('NATIVE_CALCULATION_DISABLED');
+ expect(await f.q("SELECT status,error FROM payroll_jobs WHERE kind=$1", [kind])).toEqual([{status:'FAILED',error:'NATIVE_CALCULATION_DISABLED'}]);
+ expect(await f.q('SELECT count(*)::int n FROM payroll_publications')).toEqual([{n:0}]);
+ if (kind === 'PDF') expect(await f.q('SELECT count(*)::int n FROM payroll_documents')).toEqual([{n:0}]);
+ else {
+  const [stored] = await f.q<{id:string}>("SELECT id::text FROM payroll_documents WHERE run_id=$1::uuid AND kind='EMPLOYEE_STATEMENT' LIMIT 1", [prepared.payload.id]);
+  expect((await document(proof, stored.id, f.db.executor)).bytes.subarray(0,5).toString()).toBe('%PDF-');
+ }
+});

@@ -43,6 +43,7 @@ const NAV_ES: Record<string, string> = {
   'Plan and billing': 'Plan y facturación',
   'Rondo AI': 'Rondo AI',
   'Payroll': 'Nómina',
+  'Pay statements': 'Comprobantes de pago',
   'My pay': 'Mi pago',
   'Settings': 'Configuración',
   'Time corrections': 'Correcciones de tiempo',

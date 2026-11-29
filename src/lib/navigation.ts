@@ -245,7 +245,7 @@ const RONDO: NavigationItem = { href: "/app/ai-manager", label: "Rondo AI", icon
 
 function baseNavigation(role: UserRole, payroll?: PayrollCapabilities, operational?:OperationalAuthorityView, ownerAdvisorEnabled=false, managerAdvisorEnabled=false): NavigationItem[] {
   const finance: NavigationItem[] = payroll?.enabled ? [
-    ...(payroll.canReview ? [{ href: '/app/payroll', label: 'Payroll', icon: 'payroll' as const }] : []),
+    ...(payroll.canReview ? [{ href: '/app/payroll', label: payroll.internalCalculatorAvailable ? 'Payroll' : 'Pay statements', icon: 'payroll' as const }] : []),
     { href: '/app/my-pay', label: 'My pay', icon: 'statement' },
   ] : [];
   const management = [...managementNavigation];
@@ -322,7 +322,7 @@ export function mobileTabsForRole(role: UserRole, payroll?: PayrollCapabilities,
     { ...schedule, owns: [...schedule.owns, ...shiftPages] },
     { href: "/app/timecards", label: "Time", icon: "clock", owns: ["/app/timecards", ...(payrollTab ? [] : ["/app/payroll-export"])] },
     payrollTab
-      ? { href: "/app/payroll", label: "Payroll", icon: "payroll", owns: ["/app/payroll", "/app/payroll-export", "/app/settings/payroll"] }
+      ? { href: "/app/payroll", label: payroll?.internalCalculatorAvailable ? "Payroll" : "Pay statements", icon: "payroll", owns: ["/app/payroll", "/app/payroll-export", "/app/settings/payroll"] }
       : { href: "/app/inbox", label: "To do", icon: "inbox", owns: inboxPages },
     // Review F2 (NV-070): Clocker recovery belongs to Settings (its back link), which lights no tab on a phone.
     { href: "/app/employees", label: "Team", icon: "employees", owns: ["/app/employees", "/app/account-recovery"] },
@@ -374,7 +374,7 @@ export function payrollTabsFor(role: UserRole, payroll?: PayrollCapabilities, co
   const items = [
     // Phase 2 (G1, G8, J12): from 768 the band title on all three pages is the section, "Payroll", and the tabs name the
     // pages, so the selected tab never repeats the title.
-    ...(authorized.has("/app/payroll") ? [{ href: "/app/payroll", label: "Pay runs" }] : []),
+    ...(authorized.has("/app/payroll") ? [{ href: "/app/payroll", label: payroll?.internalCalculatorAvailable ? "Pay runs" : "Pay statements" }] : []),
     { href: "/app/payroll-export", label: "Time exports" },
     ...(payroll?.canConfigure ? [{ href: "/app/settings/payroll", label: "Settings" }] : []),
   ].filter(item => pathEnabled(item.href, modules) && (role !== "MANAGER" || authorized.has(item.href)));

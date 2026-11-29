@@ -1,6 +1,6 @@
 import {providerRunCoverage} from './source-coverage';
 import {assertWorkerWorkspace} from '../workspace-routing/worker.server';
-import {readPayrollCalculationMode} from './calculation-mode';
+import {readPayrollCalculationMode,assertNativeRunMutationEnabled} from './calculation-mode';
 import {assertIndependentPayrollApproval} from './approval-policy';
 import {PayrollError} from './model';
 /**
@@ -111,6 +111,7 @@ export async function processJob(job: ClaimedJob, ex: SqlExecutor = neonNotifica
         if (!row || row.payload.status !== "APPROVED")
             throw Error("APPROVAL_REQUIRED");
         const { payload: run, snapshot } = row;
+        assertNativeRunMutationEnabled(run.sourceAuthority, job.kind);
         let stmts: SqlStatement[] = [];
         if (job.kind === "PDF") {
             const docs = await generatePdfs(run, snapshot, async () => {
@@ -143,8 +144,8 @@ export async function processJob(job: ClaimedJob, ex: SqlExecutor = neonNotifica
         await finishJob(job, stmts, ex);
     }
     catch (error) {
-        await ex.query(q(`UPDATE payroll_jobs SET status=CASE WHEN attempts>=5 OR $3 IN('SCHEDULE_CHANGED','PAYDAY_CONFLICT','UNSUPPORTED_DOCUMENT_GLYPH','INDEPENDENT_PAYROLL_APPROVAL_REQUIRED') THEN 'FAILED' ELSE 'PENDING' END,error=$3,available_at=clock_timestamp()+make_interval(secs=>LEAST(3600,30*attempts)),lease_token=NULL,lease_until=NULL WHERE id=$1::uuid AND lease_token=$2::uuid AND status='RUNNING'`, job.id, job.lease_token,
-            error instanceof PayrollError && error.code === 'INDEPENDENT_PAYROLL_APPROVAL_REQUIRED'
+        await ex.query(q(`UPDATE payroll_jobs SET status=CASE WHEN attempts>=5 OR $3 IN('SCHEDULE_CHANGED','PAYDAY_CONFLICT','UNSUPPORTED_DOCUMENT_GLYPH','INDEPENDENT_PAYROLL_APPROVAL_REQUIRED','NATIVE_CALCULATION_DISABLED') THEN 'FAILED' ELSE 'PENDING' END,error=$3,available_at=clock_timestamp()+make_interval(secs=>LEAST(3600,30*attempts)),lease_token=NULL,lease_until=NULL WHERE id=$1::uuid AND lease_token=$2::uuid AND status='RUNNING'`, job.id, job.lease_token,
+            error instanceof PayrollError && ['INDEPENDENT_PAYROLL_APPROVAL_REQUIRED','NATIVE_CALCULATION_DISABLED'].includes(error.code)
             ? error.code
             : error instanceof Error &&
             error.message.includes("UNSUPPORTED_DOCUMENT_GLYPH")

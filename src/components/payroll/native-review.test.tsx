@@ -88,3 +88,24 @@ describe('source-aware payroll review presentation', () => {
     expect(render()).not.toContain('$160.00');
   });
 });
+
+it('keeps historical native statements readable without native mutation controls in external mode', () => {
+  boundary.data!.capabilities = { ...nativeCapabilities, internalCalculatorAvailable: false };
+  expect(render()).not.toContain('Approve payroll');
+  expect(render()).not.toContain('Recalculate draft');
+  expect(render('fix')).not.toContain('Recalculate draft');
+  boundary.data!.runs = [nativeRun({ status: 'APPROVED', documents: [{...statement, published:false}] })];
+  const html = render();
+  expect(html).not.toContain('Fix this payroll');
+  expect(html).toContain('Historical payroll');
+  expect(html).not.toContain('automatically');
+  expect(html).toContain('/api/payroll/documents/');
+});
+
+it('names the external home Pay statements and retains the provider scope', () => {
+ boundary.data!.capabilities = {...nativeCapabilities, internalCalculatorAvailable:false};
+ boundary.data!.runs = [];
+ const html = renderToStaticMarkup(<PayrollRuns recoveryScope="fictional-scope" view="home" />);
+ expect(html).toContain('>Pay statements</h1>');
+ expect(html).not.toContain('>Payroll</h1>');
+});

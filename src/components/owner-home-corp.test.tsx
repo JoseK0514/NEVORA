@@ -466,3 +466,11 @@ it("doesn't draw First-week setup while its read checks", async () => {
   const { FirstWeekSetupCard } = await import("./first-week-setup");
   expect(renderToStaticMarkup(createElement(FirstWeekSetupCard, { initial: { state: "loading" } }))).toMatch(/^<section class="b-card" id="fw-setup"[^>]*>[\s\S]*<div class="fw-skel"/);
 });
+
+it('external Home renders time review without native preparation or payday prompts', () => {
+ const out = renderToStaticMarkup(<OwnerHomeCorp {...base} nextPay={null} payrollStatus={null} timecardsReady businessDay="2026-10-30" />);
+ expect(out).not.toContain('has no payroll');
+ expect(out).not.toContain('Prepare payroll');
+ expect(out).not.toContain('Scheduled payday');
+ expect(out).toContain('href="/app/timecards');
+});

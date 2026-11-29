@@ -16,7 +16,7 @@ it('the preview sidebar is sidebarNavigation() for Owner, Manager and Employee, 
   }
   // Release 1 (corporate board C-Owner): Inbox reads "Things to do", Timecards reads "Time", and Scheduling rules is
   // reached from Schedule and the Settings hub, not the sidebar (Phase 8: don't overwhelm).
-  expect(previewSidebar('OWNER').items.map(item => item.label)).toEqual(['Home', 'Things to do', 'Schedule', 'Requests', 'Updates', 'Team', 'Time', 'Insights', 'Payroll', 'Settings']);
+  expect(previewSidebar('OWNER').items.map(item => item.label)).toEqual(['Home', 'Things to do', 'Schedule', 'Requests', 'Updates', 'Team', 'Time', 'Insights', 'Pay statements', 'Settings']);
   const employee = previewSidebar('EMPLOYEE').items.map(item => item.label);
   expect(employee).not.toContain('Availability');
   expect(employee).not.toContain('Profile');
@@ -25,7 +25,7 @@ it('the preview sidebar is sidebarNavigation() for Owner, Manager and Employee, 
 it('the Owner preview renders the D3 sidebar, the search button and the setup card with fictional gaps', () => {
   const html = renderToStaticMarkup(<HomePreview/>);
   const sidebar = html.slice(html.indexOf('aria-label="Primary navigation"'), html.indexOf('</nav>', html.indexOf('aria-label="Primary navigation"')));
-  for (const label of ['Home', 'Things to do', 'Schedule', 'Requests', 'Team', 'Updates', 'Time', 'Payroll', 'Insights', 'Settings']) expect(sidebar).toContain(`>${label}<`);
+  for (const label of ['Home', 'Things to do', 'Schedule', 'Requests', 'Team', 'Updates', 'Time', 'Pay statements', 'Insights', 'Settings']) expect(sidebar).toContain(`>${label}<`);
   for (const gone of ['Employees', 'Availability', 'Shift requests', 'Templates', 'Payroll export']) expect(sidebar).not.toContain(`>${gone}<`);
   expect(sidebar).not.toContain('>Scheduling rules<');
   expect(html).toContain('aria-label="Search"');

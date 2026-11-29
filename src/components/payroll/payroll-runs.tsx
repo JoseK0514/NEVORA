@@ -349,7 +349,7 @@ function PayrollHome({ current, data, state, today, canEditSettings, company, op
     {bStep(3, c.approvePayroll, native ? c.sharedAutomatically : c.thenShare)}
   </>;
   const bScreen = <BScreen ink>
-    <BHero title={c.payroll} titleId="b-payroll-title" sub={sub || undefined} right={canEditSettings ? <BButtonLink href="/app/settings/payroll" kind="glass" label={c.payrollSettings}><GearSixIcon size={16} weight="bold" aria-hidden="true" />{c.settings}</BButtonLink> : undefined}>
+    <BHero title={data?.capabilities.internalCalculatorAvailable ? c.payroll : c.payStatements} titleId="b-payroll-title" sub={sub || undefined} right={canEditSettings ? <BButtonLink href="/app/settings/payroll" kind="glass" label={c.payrollSettings}><GearSixIcon size={16} weight="bold" aria-hidden="true" />{c.settings}</BButtonLink> : undefined}>
       {scope ? <p className="b-sub c-pay__scope c-pay__scope--hero">{scope}</p> : null}
       {current ? <div className="b-hpad">
         <div className="b-hkicker">{/* Premium pass FA (final verification A #6, spec 3.1): how far
@@ -426,7 +426,7 @@ function PayrollHome({ current, data, state, today, canEditSettings, company, op
   </BScreen>;
   return <CorpPage className="c-payroll c-pay c-pay--home c-page--narrow" labelledBy="payroll-title">
     {bScreen}
-    <CorpTitle id="payroll-title" title={c.payroll} sub={<><span className="c-pay__cadence">{sub}</span>{scope ? <span className="c-pay__scope">{scope}</span> : null}</>} actions={settings} />
+    <CorpTitle id="payroll-title" title={data?.capabilities.internalCalculatorAvailable ? c.payroll : c.payStatements} sub={<><span className="c-pay__cadence">{sub}</span>{scope ? <span className="c-pay__scope">{scope}</span> : null}</>} actions={settings} />
     <PayrollTabs items={tabs} current="/app/payroll" exportsHref={exportsHref} />
     <Feedback operation={operation} />
     {state ?? <>
@@ -495,6 +495,10 @@ function RunReview({ run, data, names, operation }: { run: PayrollRun; data: Pay
   const jobs = data.jobs.filter(job => job.runId === run.id);
   const canApproveNow = !locked && !operation.revisionConflict && reviewed && !!run.reviewToken && !!run.rows && !!run.totals && notes.blocking.length === 0;
   const unpublished = !native && run.documents.some(document => document.kind === 'EMPLOYEE_STATEMENT' && !document.published);
+  if (native && !capabilities.internalCalculatorAvailable) return <>
+    <HistoricalPayroll />
+    {approved && run.documents.length > 0 ? <Documents run={run} native={false} names={names} /> : null}
+  </>;
   return <>
     {/* Closing F1 (NV-237): the band already names the period and payday, so the card is "Totals". */}
     <PayGroup id="payroll-run" label={c.totals}>
@@ -607,11 +611,20 @@ function ImportAmounts({ run, capabilities, operation, correction, primary }: { 
   </CorpBody></PayGroup>;
 }
 
+function HistoricalPayroll() {
+  const { runs: c } = usePayrollCopy();
+  return <PayGroup id="payroll-historical" label={c.historicalPayroll}><CorpBody>
+    <p className="c-pay__detail">{c.historicalReadOnly}</p>
+    <CorpButtonLink href="/app/payroll-export" kind="secondary">{c.openTimeExports}</CorpButtonLink>
+  </CorpBody></PayGroup>;
+}
+
 /** Board O-PayrollFix: one card per thing that stops payroll, each with the place to fix it. */
 function FixList({ run, capabilities, names, operation }: { run: PayrollRun; capabilities: PayrollCapabilities; names: Record<string, string>; operation: Operation }) {
   const locked = operation.busy || (!!operation.pending && !operation.resuming);
   const { runs: c, lang } = usePayrollCopy();
   const native = run.sourceAuthority === 'NATIVE_RECORDED_TIME';
+  if (native && !capabilities.internalCalculatorAvailable) return <HistoricalPayroll />;
   const groups = new Map<string, string[]>();
   for (const item of fixItems(run)) {
     const [code, reference] = item.split(':');

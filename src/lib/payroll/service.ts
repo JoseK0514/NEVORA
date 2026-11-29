@@ -2,7 +2,7 @@ import {providerRunCoverage} from './source-coverage';
 import {openPeriod} from './calendar';
 import {correctionDelta} from './correction-delta';
 import {readFeatureFlags} from '../feature-flags';
-import {readPayrollCalculationMode,assertNativeCalculationEnabled} from './calculation-mode';
+import {readPayrollCalculationMode,assertNativeRunMutationEnabled} from './calculation-mode';
 /**
  * Payroll application commands and read projections. Mutations persist immutable run
  * revisions and an actor-scoped operation receipt in one guarded transaction; parsing
@@ -479,7 +479,7 @@ export async function command(proof: SessionMutationProof, input: unknown, ex: S
     const current = await readRun(proof, c.runId, ex), r = current.payload;
     if (r.revision !== c.expectedRevision)
         throw new PayrollError("REVISION_CONFLICT", 409);
-    if(r.sourceAuthority==='NATIVE_RECORDED_TIME'&&['RECALCULATE','CORRECT_NATIVE','APPROVE'].includes(c.action))assertNativeCalculationEnabled();
+    assertNativeRunMutationEnabled(r.sourceAuthority, c.action);
     if (c.action === "CORRECT_NATIVE") {
         if (r.sourceAuthority !== "NATIVE_RECORDED_TIME" || r.status !== "APPROVED" || !current.snapshot?.native || r.nativeCalculation?.state !== "ready")
             throw new PayrollError("RUN_STATE_CONFLICT", 409);

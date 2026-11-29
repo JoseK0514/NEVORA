@@ -1,5 +1,5 @@
 import {expect,it} from '@rstest/core';
-import {readPayrollCalculationMode,assertNativeCalculationEnabled} from './calculation-mode';
+import {readPayrollCalculationMode,assertNativeCalculationEnabled,assertNativeRunMutationEnabled} from './calculation-mode';
 
 it.each([undefined,'external','native','true','NATIVE_PROVISIONAL',' native_provisional'])('requires explicit native provisional opt-in: %j',value=>{
  expect(readPayrollCalculationMode({NEVORA_PAYROLL_CALCULATION_MODE:value})).toBe('external');
@@ -21,4 +21,9 @@ it.each([
   const env = {...runtime,NEVORA_PAYROLL_CALCULATION_MODE:'native_provisional',NEVORA_PAYROLL_ENABLED:'true'};
   expect(readPayrollCalculationMode(env)).toBe('external');
   expect(() => assertNativeCalculationEnabled(env)).toThrow('NATIVE_CALCULATION_DISABLED');
+});
+
+it.each(['PDF', 'PUBLISH', 'APPROVE', 'PAYMENT_EXPORT', 'RECALCULATE', 'CORRECT_NATIVE'])('rejects native %s work in external mode while admitting provider work', action => {
+ expect(() => assertNativeRunMutationEnabled('NATIVE_RECORDED_TIME', action, {NODE_ENV:'production'})).toThrow('NATIVE_CALCULATION_DISABLED');
+ expect(() => assertNativeRunMutationEnabled('PROVIDER_IMPORT', action, {NODE_ENV:'production'})).not.toThrow();
 });

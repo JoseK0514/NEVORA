@@ -18,3 +18,9 @@ it.each([['en', 'Pay runs', 'Time exports'], ['es', 'Nóminas', 'Exportar horas'
     expect(html).not.toContain('/app/settings/payroll');
   },
 );
+
+it.each([['en', 'Pay statements'], ['es', 'Comprobantes de pago']] as const)('names external statements in %s', (lang, label) => {
+ const items = [{href:'/app/payroll', label:'Pay statements'}, {href:'/app/payroll-export', label:'Time exports'}];
+ const html = renderToStaticMarkup(<PortalLangProvider lang={lang}><PayrollTabs items={items} current="/app/payroll" /></PortalLangProvider>);
+ expect(html).toContain('href="/app/payroll" aria-current="page">'+label+'</a>');
+});

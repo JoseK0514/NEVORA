@@ -12,7 +12,7 @@ describe("desktop sidebar (D3)", () => {
     // Clean Manager (v3): Scheduling rules stays for Owners too (shown under Plan), instead of hiding under Settings.
     // Release 1 (corporate board C-Owner): Inbox reads "Things to do" and Timecards reads "Time".
     // Release 1 ("don't overwhelm"): Scheduling rules opens from Schedule's menu, More and Settings, so Schedule holds it.
-    expect(labels("OWNER")).toEqual(["Home", "Things to do", "Schedule", "Requests", "Updates", "Team", "Time", "Insights", "Payroll", "Settings"]);
+    expect(labels("OWNER")).toEqual(["Home", "Things to do", "Schedule", "Requests", "Updates", "Team", "Time", "Insights", "Pay statements", "Settings"]);
     // The full list still drives phones, More menus and the finder.
     expect(navigationForRole("OWNER", payroll).map(item => item.href)).toEqual(expect.arrayContaining(["/app/availability", "/app/exchange", "/app/payroll-export", "/app/schedule/templates", "/app/schedule/settings", "/app/my-pay"]));
   });
@@ -50,7 +50,7 @@ describe("desktop sidebar (D3)", () => {
     const groups = managementNavigationGroups(items, [], "MANAGER");
     // Payroll is there only because this fixture lets the Manager review payroll; without it the list is the finding's five.
     expect(groups.map(group => [group.label, group.items.map(item => item.label)])).toEqual([
-      ["", ["Home", "Things to do", "Schedule", "Time", "Payroll", "Team"]],
+      ["", ["Home", "Things to do", "Schedule", "Time", "Pay statements", "Team"]],
       ["", ["Insights", "Updates", "Scheduling rules", "My pay"]],
     ]);
     const own = { enabled: true, canReview: false, canConfigure: false } as never;
@@ -67,7 +67,7 @@ describe("desktop sidebar (D3)", () => {
     // Owner Requests joins the main group; rules and personal pay remain one step away.
     const owner = managementNavigationGroups(sidebarNavigation("OWNER", navigationForRole("OWNER", payroll)));
     expect(owner.map(group => group.label)).toEqual(["", "More"]);
-    expect(owner[0].items.map(item => item.label)).toEqual(["Home", "Schedule", "Requests", "Time", "Payroll", "Team", "Things to do"]);
+    expect(owner[0].items.map(item => item.label)).toEqual(["Home", "Schedule", "Requests", "Time", "Pay statements", "Team", "Things to do"]);
     expect(owner.flatMap(group => group.items.map(item => item.href))).not.toEqual(expect.arrayContaining(["/app/schedule/settings"]));
   });
 

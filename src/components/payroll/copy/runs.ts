@@ -10,6 +10,10 @@ type Frequency = 'WEEKLY' | 'BIWEEKLY' | 'SEMIMONTHLY' | 'MONTHLY';
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 const en = {
+  payStatements: 'Pay statements',
+  historicalPayroll: 'Historical payroll',
+  historicalReadOnly: 'This payroll is read-only. Download existing statements or export approved hours for your payroll provider.',
+  openTimeExports: 'Open time exports',
   status: { BLOCKED: 'Needs attention', WAITING_FOR_AMOUNTS: 'Waiting for amounts', REVIEW_REQUIRED: 'Review required', APPROVED: 'Approved' } as Record<Status, string>,
   job: { PREPARE: 'Draft preparation', PDF: 'PDF generation', PUBLISH: 'Pay statement sharing', REMINDER: 'Private payroll notice' } as Record<JobKind, string>,
   retryJob: { PREPARE: 'Retry draft preparation', PDF: 'Retry pdf generation', PUBLISH: 'Retry pay statement sharing', REMINDER: 'Retry notice queue' } as Record<JobKind, string>,
@@ -20,7 +24,7 @@ const en = {
   /** The payroll named by its frequency ("Weekly payroll"); "Payroll" without one. */
   frequencyPayroll: { WEEKLY: 'Weekly payroll', BIWEEKLY: 'Every two weeks payroll', SEMIMONTHLY: 'Twice a month payroll', MONTHLY: 'Monthly payroll' } as Record<Frequency, string>,
   scopeLine: 'Calculate pay and share statements. You pay your team outside NEVORA.',
-  externalScope: 'Import pay from your payroll provider and share statements. You pay your team outside NEVORA.',
+  externalScope: 'NEVORA creates statements from imported provider amounts. These are not the provider’s original PDFs. You pay your team outside NEVORA.',
   providerStep: 'Use the amounts from your payroll provider.',
   partialPeriod: 'Open payroll history to review the records available for this period.',
   viewApprovedCorrection: 'View approved correction',
@@ -221,6 +225,10 @@ const en = {
 };
 
 const es: typeof en = {
+  payStatements: 'Comprobantes de pago',
+  historicalPayroll: 'Nómina histórica',
+  historicalReadOnly: 'Esta nómina es de solo lectura. Descarga los comprobantes existentes o exporta las horas aprobadas para tu proveedor de nómina.',
+  openTimeExports: 'Abrir exportación de horas',
   status: { BLOCKED: approvedPayrollRuns.es.needsAttention, WAITING_FOR_AMOUNTS: approvedPayrollRuns.es.waitingForAmounts, REVIEW_REQUIRED: approvedPayrollRuns.es.reviewRequired, APPROVED: approvedPayrollRuns.es.approved },
   job: { PREPARE: approvedPayrollRuns.es.draftPreparation, PDF: approvedPayrollRuns.es.pdfGeneration, PUBLISH: approvedPayrollRuns.es.payStatementSharing, REMINDER: approvedPayrollRuns.es.privatePayrollNotice },
   retryJob: { PREPARE: 'Reintentar la preparación del borrador', PDF: 'Reintentar la creación del PDF', PUBLISH: 'Reintentar compartir los comprobantes de pago', REMINDER: 'Reintentar la cola de notificaciones' },
@@ -230,7 +238,7 @@ const es: typeof en = {
   frequency: { WEEKLY: approvedPayrollRuns.es.weekly, BIWEEKLY: approvedPayrollRuns.es.everyTwoWeeks, SEMIMONTHLY: approvedPayrollRuns.es.twiceAMonth, MONTHLY: approvedPayrollRuns.es.monthly },
   frequencyPayroll: { WEEKLY: 'Nómina semanal', BIWEEKLY: 'Nómina cada dos semanas', SEMIMONTHLY: 'Nómina dos veces al mes', MONTHLY: 'Nómina mensual' },
   scopeLine: approvedPayrollRuns.es.calculatePayAndShareStatementsYouPayYourTeamOutside,
-  externalScope: 'Importa los pagos de tu proveedor de nómina y comparte los comprobantes. Tú le pagas a tu equipo fuera de NEVORA.',
+  externalScope: 'NEVORA crea comprobantes con los importes de tu proveedor. No son los PDF originales del proveedor. Tú le pagas a tu equipo fuera de NEVORA.',
   providerStep: 'Usa las cantidades de tu proveedor de nómina.',
   partialPeriod: 'Abre el historial de nómina para revisar los registros disponibles de este período.',
   viewApprovedCorrection: 'Ver corrección aprobada',

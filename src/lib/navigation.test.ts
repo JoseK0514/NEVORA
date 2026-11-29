@@ -90,7 +90,7 @@ describe('phone tabs', () => {
   // Things to do (Inbox) opens from Home, which stays lit there. Without payroll review, Inbox takes Payroll's place.
   it.each(['MANAGER','OWNER'] as const)('keeps %s authorized primary tabs when payroll review is on', role => {
     const context={operational:company}, review={...payroll,canReview:true};
-    expect(mobileTabsForRole(role,review,context).map(tab => [tab.label, tab.href])).toEqual(role === 'OWNER' ? [['Home','/app'],['Schedule','/app/schedule'],['Requests','/app/requests/hub'],['Time','/app/timecards'],['Team','/app/employees']] : [['Home','/app'],['Schedule','/app/schedule'],['Time','/app/timecards'],['Payroll','/app/payroll'],['Team','/app/employees']]);
+    expect(mobileTabsForRole(role,review,context).map(tab => [tab.label, tab.href])).toEqual(role === 'OWNER' ? [['Home','/app'],['Schedule','/app/schedule'],['Requests','/app/requests/hub'],['Time','/app/timecards'],['Team','/app/employees']] : [['Home','/app'],['Schedule','/app/schedule'],['Time','/app/timecards'],['Pay statements','/app/payroll'],['Team','/app/employees']]);
     expect(activeMobileTab(role,'/app/inbox',review,context)).toBe('/app');
     expect(activeMobileTab(role,'/app/requests',review,context)).toBe(role === 'OWNER' ? '/app/requests/hub' : '/app');
     expect(activeMobileTab(role,'/app/payroll-export',review,context)).toBe(role === 'OWNER' ? 'more' : '/app/payroll');
@@ -218,4 +218,10 @@ describe("phone tab for each section's pages", () => {
     expect(activeMobileTab("OWNER", "/app/requests", full)).toBe("/app/requests/hub");
     expect(activeMobileTab("OWNER", "/app/inbox", full)).toBe("/app");
   });
+});
+
+it('names external payroll destinations for the statement workflow', () => {
+ const external = {...payroll, canReview:true, canConfigure:true};
+ expect(navigationForRole('OWNER', external).find(item => item.href === '/app/payroll')?.label).toBe('Pay statements');
+ expect(navigationForRole('OWNER', {...external, internalCalculatorAvailable:true}).find(item => item.href === '/app/payroll')?.label).toBe('Payroll');
 });

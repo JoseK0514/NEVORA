@@ -30,7 +30,7 @@ export function PayrollTabs({ items, current, exportsHref }: { items: PayrollTab
   return <nav className="c-pay-tabs" aria-label={copy[lang].payrollPages}>
     {items.map(item => {
       const href = item.href === '/app/payroll-export' && exportsHref ? exportsHref : item.href;
-      return <Link key={item.href} href={href} intent="auto" className="c-pay-tabs__tab" aria-current={item.href === current ? 'page' : undefined}>{lang === 'es' ? spanishTabs[item.href] ?? item.label : item.label}</Link>;
+      return <Link key={item.href} href={href} intent="auto" className="c-pay-tabs__tab" aria-current={item.href === current ? 'page' : undefined}>{lang === 'es' ? (item.label === 'Pay statements' ? 'Comprobantes de pago' : spanishTabs[item.href] ?? item.label) : item.label}</Link>;
     })}
   </nav>;
 }
