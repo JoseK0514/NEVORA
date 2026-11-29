@@ -10,8 +10,8 @@ import { localDateTimeToInstant } from "@/lib/business-time";
 import { setAvailabilityDeadlineAction } from "../actions";
 import { scheduleWords, type ScheduleLang } from "../schedule-copy";
 
-export function AvailabilityDeadlineForm({ week, initial, timeZone, lang }: {
-  week: string; initial: string; timeZone: string; lang: ScheduleLang;
+export function AvailabilityDeadlineForm({ week, initial, timeZone, lang, rosterReturn }: {
+  week: string; initial: string; timeZone: string; lang: ScheduleLang; rosterReturn?: string;
 }) {
   const t = scheduleWords(lang).rules;
   const [initialDay, initialTime] = initial.split("T");
@@ -33,6 +33,7 @@ export function AvailabilityDeadlineForm({ week, initial, timeZone, lang }: {
   return <ActionForm action={setAvailabilityDeadlineAction} className="deadline-form" failure={t.deadlineFailure}
     submit={{ label: t.saveDeadline, pendingLabel: t.saving, className: "c-btn" }}
     afterSubmit={day ? <button className="c-link deadline-clear" type="button" onClick={clear}>{t.clearDeadline}</button> : null}>
+    {rosterReturn ? <input type="hidden" name="rosterReturn" value={rosterReturn} /> : null}
     <input type="hidden" name="returnTo" value="/app/schedule/settings" />
     <input type="hidden" name="weekStart" value={week} />
     <input type="hidden" name="availabilityDeadline" value={local} />

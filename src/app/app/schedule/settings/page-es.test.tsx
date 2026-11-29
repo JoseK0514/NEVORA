@@ -35,7 +35,7 @@ beforeEach(() => { f.language = "es"; });
 it("draws Scheduling rules in Puerto Rico Spanish, with the language set on the page", async () => {
   const html = renderToStaticMarkup(await ScheduleSettingsPage({ searchParams: Promise.resolve({ week: "2026-12-07", error: "duplicate_window", windowDeleted: "1" }) }));
   expect(html).toContain('lang="es"');
-  expect(html).toMatch(/<h1[^>]*>Reglas de horarios<\/h1>/);
+  expect(html).toMatch(/<h1[^>]*>Ajustes del horario<\/h1>/);
   expect(html).toContain('aria-label="FUEL – 2: personal mínimo por turno"');
   const out = text(html);
   for (const words of ["Horas por semana", "Meta por persona", "Personal mínimo por turno", "Turnos semanales", "Guardar personal y horas", "1 persona", "Empleado · ", "Personal por localidad", "Personal mínimo", "Líder de turno", "Cobertura recurrente",
@@ -51,7 +51,7 @@ it("keeps the English page as it was", async () => {
   f.language = "en";
   const html = renderToStaticMarkup(await ScheduleSettingsPage({ searchParams: Promise.resolve({ week: "2026-12-07" }) }));
   expect(html).not.toContain('lang="es"');
-  expect(html).toMatch(/<h1[^>]*>Scheduling rules<\/h1>/);
+  expect(html).toMatch(/<h1[^>]*>Schedule settings<\/h1>/);
   expect(text(html)).toContain("Week of Dec 7–13");
   expect(text(html)).toContain("1 person");
 });

@@ -7,6 +7,10 @@ import { listLocations } from "@/lib/data/employees";
 import { listCoverageWindows, listLocationStaffingSettings } from "@/lib/data/schedule-health";
 import { formatTime, formatTimeRange } from "@/lib/date-utils";
 import { readPortalLanguage } from "@/lib/activation/language.server";
+import { scheduleSettingsLinks, settingsWords } from "../settings/settings-navigation";
+import { getWorkspace } from "@/lib/data/workspaces";
+import { businessDate } from "@/lib/business-time";
+import { isValidWeekStart, weekStartFor } from "@/lib/date-utils";
 import { times } from "../schedule-copy";
 import { shiftTimesCopy, type ShiftTimesLang } from "./shift-times-copy";
 import { groupShiftTimes, timeChoices } from "./shift-times-model";
@@ -17,7 +21,7 @@ export const metadata = { title: "Shift times" };
 
 /** Shift times (Jose, Nov 29, 2026): each location's shifts (start, end, people, days), set once. The week's empty seats,
  * Fill the week and the staffing warning all read these. Stored as the same per-day coverage windows as before. */
-export default async function ShiftTimesPage() {
+export default async function ShiftTimesPage({searchParams}: {searchParams?: Promise<{week?: string; rosterReturn?: string}>} = {}) {
   await requireRoles(MANAGER_ROLES);
   const proof = await requireSessionMutationProof();
   let lang: ShiftTimesLang = "en";
@@ -29,6 +33,10 @@ export default async function ShiftTimesPage() {
   });
   if (source.state === "unavailable") return <OperationalUnavailable lang={lang} title={t.unavailable} reason={source.reason} />;
   const { locations, windows, staffing } = source.data;
+  const params = await searchParams ?? {};
+  const workspace = await getWorkspace();
+  const week = params.week && isValidWeekStart(params.week) ? params.week : weekStartFor(businessDate(new Date(),workspace.timeZone));
+  const navigation = scheduleSettingsLinks(week,params.rosterReturn);
   const active = locations.filter(location => location.active !== false);
   const defaults = new Map(staffing.flatMap(setting => setting.minimumStaffPerShift ? [[setting.locationId, setting.minimumStaffPerShift] as const] : []));
   const groups = groupShiftTimes(windows, defaults);
@@ -37,8 +45,9 @@ export default async function ShiftTimesPage() {
   for (const value of new Set([...timeChoices(), ...timeChoices(true)])) labels[`opt|${value}`] = times(formatTime(value), lang);
   const first = active.find(location => (groups.get(location.id) ?? []).length);
   return <CorpPage className="c-st c-page--narrow" labelledBy="shift-times-title" lang={lang === "es" ? "es" : undefined}>
-    <CorpNav back={{ href: "/app/schedule", label: t.schedule }} title={t.title} titleId="shift-times-title" phoneOnly />
+    <CorpNav back={{ href: navigation.settings, label: settingsWords[lang].back }} title={t.title} titleId="shift-times-title" phoneOnly />
     <CorpTitle title={t.title} wide />
+    <p className="c-rf-help">{settingsWords[lang].timesHelp}</p>
     {active.length ? active.map(location => {
       const shifts = groups.get(location.id) ?? [];
       const copyFrom = !shifts.length && first && first.id !== location.id ? { name: first.name, shifts: groups.get(first.id) ?? [] } : undefined;

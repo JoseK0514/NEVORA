@@ -213,3 +213,11 @@ it('only a committed edit confirms its exact roster result', async () => {
   await expect(updateShiftAction(form())).rejects.toMatchObject({destination:'/app/schedule?week=2030-10-07&location=loc-1&day=2030-10-07&updated=1#schedule-employee-E'});
   expect(await hasScheduleReceipt(proof, target)).toBe(true);
 });
+it('deadline keeps the canonical roster return after save and rejects an external return',async()=>{
+ const data=form();data.set('returnTo','/app/schedule/settings');
+ const context='/app/schedule?week=2030-10-07&location=loc-1&day=2030-10-08';
+ data.set('rosterReturn',context);
+ await expect(setAvailabilityDeadlineAction(data)).rejects.toMatchObject({destination:`/app/schedule/settings?week=2030-10-07&deadlineSaved=1&rosterReturn=${encodeURIComponent(context)}`});
+ data.set('rosterReturn','https://evil.invalid');
+ await expect(setAvailabilityDeadlineAction(data)).rejects.toMatchObject({destination:'/app/schedule/settings?week=2030-10-07&deadlineSaved=1'});
+});

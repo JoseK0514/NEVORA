@@ -476,7 +476,7 @@ export async function setAvailabilityDeadlineAction(formData: FormData) {
   const proof = await requireSessionMutationProof();
   const weekStart = String(formData.get("weekStart") ?? "");
   const returnPath = formData.get("returnTo") === "/app/schedule/settings" ? "/app/schedule/settings" : "/app/schedule";
-  const returnUrl = (suffix: string) => `${returnPath}?week=${encodeURIComponent(weekStart)}${suffix}`;
+  const returnUrl = (suffix: string) => withRosterReturn(`${returnPath}?week=${encodeURIComponent(weekStart)}${suffix}`, rosterReturnHref(formData.get("rosterReturn")));
   const deadlineLocal = String(formData.get("availabilityDeadline") ?? "").trim();
   try{await assertOperationalAccess(proof,{kind:'COMPANY'});}catch(error){if(denied(error))redirect('/app/schedule?error=ACCESS_DENIED');throw error;}
 

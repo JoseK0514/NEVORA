@@ -73,7 +73,7 @@ it("opens weekly hour targets from the copy receipt", async () => {
 
 it("keeps every rule group and native fragment destination available from section navigation", async () => {
   const html = renderToStaticMarkup(await ScheduleSettingsPage({searchParams: Promise.resolve({})}));
-  expect(html).toMatch(/<h1[^>]*>Scheduling rules<\/h1>/);
+  expect(html).toMatch(/<h1[^>]*>Schedule settings<\/h1>/);
   // Release 1 (board O-ScheduleRules): rows that open in place, in the board's order, each with what it means.
   const order = ["Weekly hour targets", "Staffing per location", "Recurring coverage", "Availability deadline", "Shift requests"].map(name => html.indexOf(`<span class="c-rules__t">${name}</span>`));
   expect(order.every(index => index > 0)).toBe(true);
@@ -337,4 +337,14 @@ it("renders the selected week's deadline with workspace-local input and safe ret
  expect(html).not.toContain('type="datetime-local"');
  expect(html).toContain('role="status">Availability deadline saved.');
  expect(html).toContain('href="/app/schedule?week=2030-10-07"');
+});
+
+it('groups schedule tools and preserves the reviewed roster context', async () => {
+  const context = '/app/schedule?week=2030-09-30&location=loc-1&day=2030-10-02';
+  const html = renderToStaticMarkup(await ScheduleSettingsPage({searchParams:Promise.resolve({week:'2030-09-30',rosterReturn:context})}));
+  expect(html).toMatch(/<h1[^>]*>Schedule settings<\/h1>/);
+  expect(html).toContain('Recurring hours and staffing for each location');
+  expect(html).toContain('/app/schedule/shift-times?week=2030-09-30&amp;rosterReturn=');
+  expect(html).toContain('/app?week=2030-09-30&amp;view=activity&amp;rosterReturn=');
+  expect(html).toContain('name="rosterReturn" value="/app/schedule?week=2030-09-30&amp;location=loc-1&amp;day=2030-10-02"');
 });

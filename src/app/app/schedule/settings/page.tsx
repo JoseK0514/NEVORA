@@ -4,7 +4,8 @@ import {withOperationalCompany} from '@/lib/company-access/operational-scope.ser
 import {OperationalUnavailable} from '@/components/company-access/operational-unavailable';
 import {requireSessionMutationProof} from '@/lib/auth/session';
 import Link from "next/link";
-import { CorpCard, CorpNav, CorpPage, CorpTitle } from "@/components/corp/corp";
+import { scheduleSettingsLinks, settingsWords } from "./settings-navigation";
+import { CorpCard, CorpNav, CorpPage, CorpTitle, CorpRow, CorpRows } from "@/components/corp/corp";
 import { TemplateFeedback } from "@/components/schedule-template-controls";
 import { keepWhole } from "@/lib/keep-whole";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/ssr/CaretDown";
@@ -37,7 +38,7 @@ import { WEEKDAYS } from "@/components/workforce/weekdays";
 import { readWorkforceSettings } from "@/lib/workforce/settings.server";
 
 /** Review B1 (NV-022): the page title in the tab and for screen readers. */
-export const metadata = { title: "Scheduling rules" };
+export const metadata = { title: "Schedule settings" };
 
 /** A rule's row (Phase 2, C9): the kit's row (its name over one line, its current value on the right) that opens the
  * rule's settings in place, so it ends in a CaretDown that turns (Closing F1, NV-104). */
@@ -49,7 +50,7 @@ function Summary({ title, value, detail }: { title: string; value: string; detai
 }
 
 export default async function ScheduleSettingsPage({ searchParams }: {
-  searchParams: Promise<{ error?: string; saved?: string; windowSaved?: string; windowDeleted?: string; week?: string; deadlineSaved?: string; availabilityDeadline?: string; employeeId?: string; open?: string }>;
+  searchParams: Promise<{ error?: string; saved?: string; windowSaved?: string; windowDeleted?: string; week?: string; deadlineSaved?: string; availabilityDeadline?: string; employeeId?: string; open?: string; rosterReturn?: string }>;
 }) {
   const session = await requireRoles(MANAGER_ROLES);
   const params=await searchParams;
@@ -73,6 +74,8 @@ export default async function ScheduleSettingsPage({ searchParams }: {
   // SCRUM-215: the planning calendar, through the same read GET /api/workforce/settings uses. A failed read shows the row as unavailable.
   const calendar=await readWorkforceSettings(proof).then(settings=>settings.calendar).catch(()=>null);
   const {policy,policyUnavailable,staffing,employees,locations,coverageWindows,positions,workspace,weekStart,weekSettings}=source.data;
+  const navigation = scheduleSettingsLinks(weekStart, params.rosterReturn);
+  const settings = settingsWords[lang];
   const weekOrder = [1, 2, 3, 4, 5, 6, 0];
   const coverageGroups = [...new Set(coverageWindows.map(window => window.locationId))].map(locationId => {
     const windows = coverageWindows.filter(window => window.locationId === locationId)
@@ -117,8 +120,12 @@ export default async function ScheduleSettingsPage({ searchParams }: {
   // Same reads, forms, actions, focus targets and deep links as before.
   return (<ScopedReadFrame observation={scopedObservation(source)}><ScheduleFormKeys>
     <CorpPage className="c-rules c-page--narrow" labelledBy="rules-title" lang={lang === "es" ? "es" : undefined}>
-      <CorpNav back={{ href: `/app/schedule?week=${weekStart}`, label: t.schedule }} title={t.title} titleId="rules-title" phoneOnly />
-      <CorpTitle title={t.title} wide />
+      <CorpNav back={{ href: navigation.context, label: t.schedule }} title={settings.title} titleId="rules-title" phoneOnly />
+      <CorpTitle title={settings.title} wide />
+      <CorpCard ariaLabel={settings.title}><CorpRows>
+        <CorpRow href={navigation.times} title={settings.shiftTimes} detail={settings.shiftDetail} />
+        <CorpRow href={navigation.activity} title={settings.activity} detail={settings.activityDetail} />
+      </CorpRows></CorpCard>
       <ManagerIssueFocus prefix="target-" /><ManagerIssueFocus prefix="staffing-" /><ManagerIssueFocus prefix="coverage-" /><KeepFocusClear />
       {params.error || params.deadlineSaved || params.saved || params.windowSaved || params.windowDeleted ? <TemplateFeedback key={JSON.stringify(params)}>
       {params.error ? <p className="c-st__msg c-st__msg--error form-error" role="alert">{Object.hasOwn(t.errors, params.error) ? t.errors[params.error] : t.errors.other}</p> : null}
@@ -221,7 +228,7 @@ export default async function ScheduleSettingsPage({ searchParams }: {
           <div className="c-rules__body" id="rules-deadline">
             <AvailabilityDeadlineForm key={`${weekStart}:${params.availabilityDeadline ?? weekSettings?.availabilityDeadline ?? ""}`}
               week={weekStart} initial={params.availabilityDeadline ?? formatBusinessDateTimeInput(weekSettings?.availabilityDeadline, workspace.timeZone)}
-              timeZone={workspace.timeZone} lang={lang} />
+              timeZone={workspace.timeZone} lang={lang} rosterReturn={navigation.context} />
           </div>
         </details>
         <details className="c-rules__rule">
