@@ -89,7 +89,10 @@ async function createShiftBatch(form: FormData, proof: Awaited<ReturnType<typeof
   // Spanish: the editor's sentence for the rule, else the copy receipt's short reason for it, else a create-specific line
   // (QA on e7938e7a: OUTSIDE_AVAILABILITY and MAX_WEEKLY_HOURS fell back to "No se pudo actualizar el turno").
   const skips: Record<string, string | undefined> = RECEIPT_WORDS[lang].skips;
-  const reason = (issue: { code: string; message: string }) => lang === "en" ? issue.message : route.editor[issue.code] ?? skips[issue.code] ?? words.notSaved;
+  const reason = (issue: { code: string; message: string }) => {
+    if (issue.code === "SHIFT_OVERLAP") return words.overlap;
+    return lang === "en" ? issue.message : route.editor[issue.code] ?? skips[issue.code] ?? words.notSaved;
+  };
   const weekStart = String(form.get("weekStart") ?? "");
   const count = Number(form.get("shiftCount"));
   const dates = [...form.keys()].filter(key => key === "date" || /^shift-\d+-date$/.test(key));

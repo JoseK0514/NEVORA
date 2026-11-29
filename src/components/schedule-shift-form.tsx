@@ -77,7 +77,14 @@ export type ScheduleShiftFormProps = {
   footer?: ReactNode;
 };
 
-function ShiftFields({ props, row, focusDate, inheritedTimes }: { props: ScheduleShiftFormProps; row: number; focusDate: boolean; inheritedTimes: boolean }) {
+type AddRowMode = "sameDay" | "nextDay";
+
+function ShiftFields({ props, row, addedAs, addRow }: {
+  props: ScheduleShiftFormProps;
+  row: number;
+  addedAs?: AddRowMode;
+  addRow?: (form: HTMLFormElement | null, mode: AddRowMode) => void;
+}) {
   const { formId, employees, positions, weekStart } = props;
   const words = scheduleCopy(usePortalLang()), w = words.shiftForm, dayText = words.dayText;
   const field = (name: string) => shiftFieldName(row, name);
@@ -103,7 +110,7 @@ function ShiftFields({ props, row, focusDate, inheritedTimes }: { props: Schedul
   const midnightKept = !!props.keepMidnightEnd && props.endTime === "24:00" && end === "00:00";
   const fixedHelp = props.fixedLocationHelp === undefined ? w.fixedHelp : props.fixedLocationHelp;
 
-  const inherited = useRef({ start: inheritedTimes, end: inheritedTimes });
+  const inherited = useRef({ start: addedAs === "nextDay", end: addedAs === "nextDay" });
   const changePerson = (next: string) => {
     if (next !== person) {
       if (inherited.current.start) setStart("");
@@ -166,7 +173,7 @@ function ShiftFields({ props, row, focusDate, inheritedTimes }: { props: Schedul
       <div className="c-field">
         <label className="c-field__label" htmlFor={id("date")}>{w.date}</label>
         <span className="c-shift__control c-shift__date">
-          <select autoFocus={focusDate} id={id("date")} className="c-in" name={field("date")} value={day} required onChange={event => { setDay(event.target.value); }}>
+          <select autoFocus={addedAs === "nextDay"} id={id("date")} className="c-in" name={field("date")} value={day} required onChange={event => { setDay(event.target.value); }}>
             {!days.includes(day) ? <option value={day} disabled>{isValidIsoDate(day) ? dayText(day) : w.choose}</option> : null}
             {days.map(value => <option key={value} value={value}>{dayText(value)}</option>)}
           </select>
@@ -176,7 +183,7 @@ function ShiftFields({ props, row, focusDate, inheritedTimes }: { props: Schedul
       <div className="c-shift__pair">
         <div className="c-field">
           <label className="c-field__label" htmlFor={id("start")}>{w.start}</label>
-          <select id={id("start")} className={start ? "c-in c-shift__time" : "c-in c-shift__time c-shift__empty"} name={field("startTime")} value={start} required onChange={event => { inherited.current.start = false; setStart(event.target.value); }}>
+          <select autoFocus={addedAs === "sameDay"} id={id("start")} className={start ? "c-in c-shift__time" : "c-in c-shift__time c-shift__empty"} name={field("startTime")} value={start} required onChange={event => { inherited.current.start = false; setStart(event.target.value); }}>
             <option value="" disabled></option>
             {timeChoices(start, words.time).map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
           </select>
@@ -203,6 +210,10 @@ function ShiftFields({ props, row, focusDate, inheritedTimes }: { props: Schedul
           placeholder={w.optional} />
       </div>
 
+      {addRow && <div className="c-shift__batch-actions">
+        <button type="button" className="c-btn c-btn--secondary" onClick={event => addRow(event.currentTarget.form, "sameDay")}>{w.addThisDay}</button>
+        {days.includes(day) && day !== days[6] && <button type="button" className="c-btn c-btn--secondary" onClick={event => addRow(event.currentTarget.form, "nextDay")}>{w.repeatNextDay}</button>}
+      </div>}
   </>;
 }
 
@@ -214,17 +225,22 @@ export function ScheduleShiftForm(props: ScheduleShiftFormProps) {
   const w = scheduleCopy(lang).shiftForm;
   const [saving, setSaving] = useState(false);
   const nextKey = useRef(1);
-  const [rows, setRows] = useState<{ key: number; defaults?: RowDefaults }[]>([{ key: 0 }]);
+  const [rows, setRows] = useState<{ key: number; addedAs?: AddRowMode; defaults?: RowDefaults }[]>([{ key: 0 }]);
   const batch = rows.length > 1;
   const title = mode === "edit" ? w.editShift : w.addShift;
-  function addRow(form: HTMLFormElement | null) {
+  function addRow(form: HTMLFormElement | null, mode: AddRowMode) {
     if (!form?.reportValidity()) return;
     const last = shiftFormEntry(new FormData(form), rows.length - 1);
-    const tomorrow = addDays(last.date, 1);
-    const hasNextDay = tomorrow <= addDays(props.weekStart, 6);
-    const defaults = { ...last, notes: "", date: hasNextDay ? tomorrow : last.date,
-      startTime: hasNextDay ? last.startTime : "", endTime: hasNextDay ? last.endTime : "" };
-    setRows([...rows, { key: nextKey.current++, defaults }]);
+    const defaults = mode === "nextDay"
+      ? { ...last, notes: "", date: addDays(last.date, 1) }
+      : { ...last, notes: "", startTime: "", endTime: "" };
+    setRows([...rows, { key: nextKey.current++, addedAs: mode, defaults }]);
+  }
+
+  async function save(data: FormData) {
+    const result = await props.action(data);
+    // A batch error already identifies its row. Keep the form's unknown-outcome recovery in either case.
+    return !batch && result.issueCode === "SHIFT_OVERLAP" && result.error ? { ...result, error: w.overlap } : result;
   }
 
   return <div className="c-shift">
@@ -239,7 +255,7 @@ export function ScheduleShiftForm(props: ScheduleShiftFormProps) {
         <BBusyLabel busy={saving} busyLabel={w.saving}>{batch ? w.saveShifts(rows.length) : w.save}</BBusyLabel>
       </button>
     </header>
-    <ConfigurationForm pendingFeedback={{ label: w.saving, onChange: setSaving, lang }} action={props.action} reviewedShiftVersion={props.reviewedShiftVersion} id={formId} className="c-shift__form" holdAfterUnconfirmed={props.holdAfterUnconfirmed || batch}
+    <ConfigurationForm pendingFeedback={{ label: w.saving, onChange: setSaving, lang }} action={save} reviewedShiftVersion={props.reviewedShiftVersion} id={formId} className="c-shift__form" holdAfterUnconfirmed={props.holdAfterUnconfirmed || batch}
       unconfirmedCheck={batch ? { title: w.checkBatch, label: w.checkWeek, href: `/app/schedule?week=${props.weekStart}` } : undefined}>
       {Object.entries(props.hidden).map(([field, value]) => <input key={field} type="hidden" name={field} value={value} />)}
       {/* Premium pass (Nov 21, 2026; Jose's board pick 3A): the kit's red note, not a pink box. Words and alert role unchanged. */}
@@ -250,7 +266,8 @@ export function ScheduleShiftForm(props: ScheduleShiftFormProps) {
       {batch && <><input type="hidden" name="shiftCount" value={rows.length} /><input type="hidden" name="batchLanguage" value={lang} /></>}
       {rows.map((row, index) => {
         const rowId = row.key ? `${formId}-${row.key}` : formId;
-        const fields = <ShiftFields key={row.key} props={{ ...props, ...row.defaults, formId: rowId }} row={index} focusDate={row.key !== 0} inheritedTimes={!!row.defaults} />;
+        const fields = <ShiftFields key={row.key} props={{ ...props, ...row.defaults, formId: rowId }} row={index}
+          addedAs={row.addedAs} addRow={props.allowBatch && !props.blocked && index === rows.length - 1 ? addRow : undefined} />;
         if (!props.allowBatch) return fields;
         return <div key={row.key} className="c-shift__batch-row" role={batch ? "group" : undefined} aria-labelledby={batch ? `${rowId}-heading` : undefined}>
           {batch && <div className="c-shift__batch-heading">
@@ -265,8 +282,6 @@ export function ScheduleShiftForm(props: ScheduleShiftFormProps) {
           {fields}
         </div>;
       })}
-      {props.allowBatch && !props.blocked && <button type="button" className="c-btn c-btn--secondary c-shift__add-another"
-        onClick={event => addRow(event.currentTarget.form)}>{w.addAnother}</button>}
 
       {/* Tablets and desktop: the one Save, with Cancel, in the card's footer (phones use the header's). */}
       <CorpFormFooter>

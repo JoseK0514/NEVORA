@@ -179,4 +179,4 @@
   border-top: 1px solid var(--b-line);
 }
 .c-shift-page .c-shift__batch-heading h2 { margin: 0; font-size: var(--b-fs-title-sm); }
-.c-shift-page .c-shift__add-another { align-self: flex-start; }
+.c-shift-page .c-shift__batch-actions { display: flex; flex-wrap: wrap; gap: var(--b-space-8); }

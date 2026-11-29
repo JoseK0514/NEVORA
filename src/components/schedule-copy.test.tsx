@@ -11,6 +11,7 @@ import {PortalLangProvider} from '@/lib/i18n/portal-lang';
 import {SCHEDULE_COPY, esDay, esTime} from './schedule-copy';
 import {keyPaths} from './copy-key-paths.test-support';
 import {ScheduleShiftForm} from './schedule-shift-form';
+import {ScheduleRouteFeedback} from './company-access/schedule-route-feedback';
 import {SchedulePublicationChange} from './schedule-publication-change';
 import {SchedulePublicationControls} from './schedule-publication-controls';
 import {ScheduleCoverPick} from './schedule-cover-pick';
@@ -42,6 +43,23 @@ it('renders Add shift in Spanish, and in English unchanged by default', () => {
   for (const words of ['Añadir turno', 'Persona', 'Elige a alguien', 'Localidad', 'Puesto', 'Fecha', 'Inicio', 'Fin', 'Líder del turno', 'Debe ser Dueño, Gerente o Líder.', 'Guardar turno', 'mié, 9 dic', '10:00 p. m.', 'Termina jue, 10 dic'])
     expect(spanish).toContain(words);
   for (const english of ['Add shift', 'Choose someone', 'Save', 'PM', 'Wed']) expect(spanish).not.toContain(english);
+});
+
+it('offers separate same-day and next-day actions only when that next day is in the selected week', () => {
+  const add = (date: string) => <ScheduleShiftForm {...formProps} allowBatch date={date} />;
+  expect(en(add('2026-12-09'))).toContain('Add shift on this day');
+  expect(en(add('2026-12-09'))).toContain('Repeat on next day');
+  expect(es(add('2026-12-09'))).toContain('Añadir turno para este día');
+  expect(es(add('2026-12-09'))).toContain('Repetir al día siguiente');
+  expect(en(add('2026-12-13'))).toContain('Add shift on this day');
+  expect(en(add('2026-12-13'))).not.toContain('Repeat on next day');
+  expect(en(<ScheduleShiftForm {...formProps} />)).not.toContain('Add shift on this day');
+});
+
+it('distinguishes a saved split day from an overlap and keeps scoped route hints conditional', () => {
+  expect(en(<ScheduleRouteFeedback warning="MULTIPLE_SHIFTS_SAME_DAY" lang="en" />)).toContain('Changes saved. This employee has more than one shift on the same day.');
+  expect(es(<ScheduleRouteFeedback warning="MULTIPLE_SHIFTS_SAME_DAY" lang="es" />)).toContain('Cambios guardados. Esta persona tiene más de un turno el mismo día.');
+  expect(es(<ScheduleRouteFeedback scoped warning="MULTIPLE_SHIFTS_SAME_DAY" lang="es" />)).toContain('Revisa si esta persona tiene más de un turno el mismo día.');
 });
 
 const before = {shiftId: 's', date: '2026-12-07', startTime: '08:00', endTime: '16:00', employeeId: 'e', locationId: 'p', positionName: 'Barista', isDesignatedLead: false, isCalloutApproved: false};

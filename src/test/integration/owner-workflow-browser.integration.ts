@@ -57,7 +57,14 @@ it('remembers the Owner pay reminder dismissal and uses the refreshed revision f
         await field('locationId').selectOption('loc-1');
         await field('startTime').selectOption('08:00');
         await field('endTime').selectOption('16:00');
-        await page.getByRole('button', {name: 'Add another shift'}).click();
+        await page.getByRole('button', {name: 'Add shift on this day'}).click();
+        expect(await field('shift-1-date').inputValue()).toBe(fixture.week);
+        expect(await field('shift-1-locationId').inputValue()).toBe('loc-1');
+        expect(await field('shift-1-employeeId').inputValue()).toBe(fixture.actors[0]);
+        expect(await field('shift-1-startTime').inputValue()).toBe('');
+        expect(await field('shift-1-endTime').inputValue()).toBe('');
+        await page.getByRole('button', {name: 'Remove shift 2'}).click();
+        await page.getByRole('button', {name: 'Repeat on next day'}).click();
         expect(await field('shift-1-endTime').inputValue()).toBe('16:00');
         await field('shift-1-employeeId').selectOption(fixture.actors[1]);
         expect(await field('shift-1-startTime').inputValue()).toBe('');

@@ -55,11 +55,13 @@ const en = {
       INVALID_SHIFT_LEAD: 'Only an Owner, Manager or Lead can lead a shift.',
     } as Record<string, string>,
     companyWarnings: {
+      MULTIPLE_SHIFTS_SAME_DAY: 'Changes saved. This employee has more than one shift on the same day.',
       AVAILABILITY_NOT_SUBMITTED: "This week’s availability hasn’t been confirmed. The usual availability was used.",
       OUTSIDE_AVAILABILITY: "Shift saved, but it is outside the employee's submitted availability.",
       WEEKLY_HOURS: 'Shift saved, but the employee is now scheduled for more than 40 hours.',
     } as Record<string, string>,
     scopedWarnings: {
+      MULTIPLE_SHIFTS_SAME_DAY: 'Check whether this employee has more than one shift on the same day.',
       OUTSIDE_AVAILABILITY: "Review this shift: it is outside the employee's submitted availability.",
       WEEKLY_HOURS: 'Review this employee’s scheduled hours; they may exceed 40 hours.',
     } as Record<string, string>,
@@ -240,11 +242,13 @@ const es: AccessCopy = {
       INVALID_SHIFT_LEAD: 'Solo un dueño, un gerente o un líder de turno puede liderar un turno.',
     },
     companyWarnings: {
+      MULTIPLE_SHIFTS_SAME_DAY: 'Cambios guardados. Esta persona tiene más de un turno el mismo día.',
       AVAILABILITY_NOT_SUBMITTED: 'La disponibilidad de esta semana está sin confirmar. Se usó la disponibilidad habitual.',
       OUTSIDE_AVAILABILITY: 'Turno guardado, pero está fuera de la disponibilidad que envió el empleado.',
       WEEKLY_HOURS: 'Turno guardado, pero el empleado ahora tiene más de 40 horas programadas.',
     },
     scopedWarnings: {
+      MULTIPLE_SHIFTS_SAME_DAY: 'Revisa si esta persona tiene más de un turno el mismo día.',
       OUTSIDE_AVAILABILITY: 'Revisa este turno: está fuera de la disponibilidad que envió el empleado.',
       WEEKLY_HOURS: 'Revisa las horas programadas de este empleado; podrían pasar de 40 horas.',
     },
