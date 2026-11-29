@@ -102,6 +102,7 @@ function IncludedSection({payroll,period,actorId,exportsDisabled,onExportsDisabl
  * when it arrives (the title is then what is read). A stable callback ref: it runs once when the title mounts and never on
  * a later render, and the page keeps its one effect (the timecards read). */
 const focusOnArrive=(node:HTMLElement|null)=>{node?.focus({preventScroll:true});};
+const employeeScopeKey=(ids:readonly string[])=>JSON.stringify([...ids].sort());
 export function PayrollExport({initialPeriod,actorId,tabs=null,today,exportsDisabled=false,timeZone}:{initialPeriod:Period;exportsDisabled?:boolean;timeZone?:string;actorId:string;tabs?:PayrollTab[]|null;
  /** MG-010: the workspace's date, so a week that has not ended says when its timecards can be approved. */
  today?:string}){
@@ -111,7 +112,11 @@ export function PayrollExport({initialPeriod,actorId,tabs=null,today,exportsDisa
   const rangeText = (start: string, end: string) => periodRange(start, end, lang);
 const FILES_READY=wording.filesReadyDownloadTheCSVAndItsTimeRecord;
 
- const [period,setPeriod]=useState(initialPeriod),[draftPeriod,setDraftPeriod]=useState(initialPeriod),[cards,setCards]=useState<TimecardItem[]|null>(null),[profiles,setProfiles]=useState<SavedExportProfile[]>([]),[profileId,setProfileId]=useState('neutral'),[draft,setDraft]=useState<ExportProfile>(neutralProfile),[reviewed,setReviewed]=useState(false),[selected,setSelected]=useState<string[]>([]),[state,setState]=useState<string>(wording.loadingFinalizedTime),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[result,setResult]=useState<PayrollExportPayload|null>(null);
+ const [period,setPeriod]=useState(initialPeriod),[draftPeriod,setDraftPeriod]=useState(initialPeriod),[cards,setCards]=useState<TimecardItem[]|null>(null),[profiles,setProfiles]=useState<SavedExportProfile[]>([]),[profileId,setProfileId]=useState('neutral'),[draft,setDraft]=useState<ExportProfile>(neutralProfile),[reviewed,setReviewed]=useState(false),[selection,setSelected]=useState<string[]|null>(null),[state,setState]=useState<string>(wording.loadingFinalizedTime),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[result,setResult]=useState<PayrollExportPayload|null>(null);
+ // Null is an untouched selection. An explicit empty list must never expand to everyone.
+ const selected=selection??[];
+ const explicitlyEmpty=selection?.length===0;
+ const [rejectedMapping,setRejectedMapping]=useState<{id:string|null;revision:number;people:string}|null>(null);
  const [retry,setRetry]=useState<ExportCommand|null>(null),[snapshotActor,setSnapshotActor]=useState<string|null>(null);
  const saveRetry=useRef<ProfileCommand|null>(null),generation=useRef({value:0}),abort=useRef<AbortController|null>(null),reload=useRef<()=>void>(()=>{});
  const mutating=useRef(false),cancelRefresh=useRef<()=>void>(()=>{}),acceptSavedProfile=useRef<(item:SavedExportProfile)=>void>(()=>{});
@@ -127,7 +132,7 @@ const FILES_READY=wording.filesReadyDownloadTheCSVAndItsTimeRecord;
   let active=true,focused=true,reading=false,readSequence=0,sourceKey:string|null=null;
   let sourceSnapshot:{cards:TimecardItem[];profiles:SavedExportProfile[]}|null=null;let expiry:ReturnType<typeof setTimeout>|undefined,early:ReturnType<typeof setTimeout>|undefined;const lifecycle=generation.current,pendingSave=saveRetry;
   cancelRefresh.current=()=>{readSequence++;reading=false;abort.current?.abort();};
-  const clear=(message:string,denied=false)=>{generation.current.value++;cancelRefresh.current();sourceKey=null;sourceSnapshot=null;mutating.current=false;if(expiry)clearTimeout(expiry);if(early)clearTimeout(early);expiry=early=undefined;validUntil.current=0;setSnapshotActor(null);setCards(null);setProfiles([]);setProfileId('neutral');setSelected([]);setResult(null);setDraft(neutralProfile());setReviewed(false);setState(message);setNotice('');setBusy(false);if(denied){setRetry(null);saveRetry.current=null;}};
+  const clear=(message:string,denied=false)=>{generation.current.value++;cancelRefresh.current();sourceKey=null;sourceSnapshot=null;mutating.current=false;if(expiry)clearTimeout(expiry);if(early)clearTimeout(early);expiry=early=undefined;validUntil.current=0;setSnapshotActor(null);setCards(null);setProfiles([]);setProfileId('neutral');setSelected(previous=>previous===null?null:[]);setRejectedMapping(null);setResult(null);setDraft(neutralProfile());setReviewed(false);setState(message);setNotice('');setBusy(false);if(denied){setRetry(null);saveRetry.current=null;}};
   clearProtected.current=clear;
   acceptSavedProfile.current=item=>{
    if(!active||!sourceSnapshot||performance.now()>=validUntil.current){clear(wording.thisExportIsOutOfDateRefreshToStartAgain);throw Error('Expired mapping receipt');}
@@ -221,6 +226,11 @@ const FILES_READY=wording.filesReadyDownloadTheCSVAndItsTimeRecord;
    if(response.status===400){
     const body=await response.json().catch(()=>null);
     if(current!==generation.current.value)return;
+    if(body?.state==='invalid'&&body.reason==='PROVIDER_EMPLOYEE_MAPPING_REQUIRED'){
+     setRetry(null);
+     setRejectedMapping({id:command.profileId,revision:command.profileRevision,people:employeeScopeKey(command.cards.map(card=>card.employeeId))});
+     return;
+    }
     if(body?.state==='invalid'&&body.reason==='PERIOD_BOUNDARY_MISMATCH'){
      setRetry(null);setNotice(payrollExportAvailability[lang].boundary(rangeText(period.startDate,period.endDate),timeZone??cards[0]?.card.timeZone??'UTC'));return;
     }
@@ -245,6 +255,8 @@ const FILES_READY=wording.filesReadyDownloadTheCSVAndItsTimeRecord;
     return;}if(response.status===409){saveRetry.current=null;setNotice(wording.theFileFormatChangedRefreshToSeeTheLatest);return;}if(!response.ok)throw new Error();const body=await response.json();if(current!==generation.current.value)return;if(performance.now()>=validUntil.current){clearProtected.current(wording.thisExportIsOutOfDateRefreshToStartAgain);return;}if(body?.state!=='saved'||!body.profile)throw new Error();const item={id:body.profile.id,revision:body.profile.revision,profile:parseExportProfile(body.profile.profile)} as SavedExportProfile;if(item.id!==command.id||!Number.isSafeInteger(item.revision)||item.revision!==command.expectedRevision+1||stableExportJson(item.profile)!==stableExportJson(command.profile))throw Error('Unverified mapping receipt');acceptSavedProfile.current(item);setProfiles(p=>[...p.filter(p=>p.id!==item.id),item]);setProfileId(item.id);setDraft(item.profile);saveRetry.current=null;setNotice(formatPortalCopy(wording.mappingSavedAsRevisionRevision, { revision: item.revision }));}catch{if(current===generation.current.value)setNotice(wording.weCouldnTConfirmTheFileFormatWasSavedSave);}finally{if(current===generation.current.value){mutating.current=false;setBusy(false);}}
  };
  const visibleSelection=selectVisibleFinalized(cards??[]);
+ const missingProviderId=!!rejectedMapping&&rejectedMapping.id===(saved?.id??null)&&rejectedMapping.revision===(saved?.revision??0)
+  &&rejectedMapping.people===employeeScopeKey(selection??visibleSelection.selected);
  const generate=(ids:string[]=selected)=>{try{if(!cards||ids.length===0||ids.length>100)throw new Error(wording.choose1To100FinalizedEmployees);const chosen=ids.map(id=>cards.find(c=>c.card.employeeId===id)!);if(chosen.some(c=>!c||c.state!=='FINALIZED'))throw new Error(wording.everySelectedCardMustBeFinalized);void send({...period,operationId:crypto.randomUUID(),profileId:saved?.id??null,profileRevision:saved?.revision??0,cards:chosen.map(c=>({employeeId:c.card.employeeId,revision:c.revision,sourceHash:c.sourceHash,finalizationOperationId:c.history[0].operationId}))});}catch(error){setNotice(error instanceof Error?error.message:wording.reviewTheExport);}};
  const periodChanged=draftPeriod.startDate!==period.startDate||draftPeriod.endDate!==period.endDate;
  const chosen=cards?.filter(c=>selected.includes(c.card.employeeId))??[];
@@ -281,7 +293,11 @@ const FILES_READY=wording.filesReadyDownloadTheCSVAndItsTimeRecord;
  const weeks=weekChoices(lang);
  const periodKey=`${period.startDate}|${period.endDate}`;
  const listed=weeks.some(w=>w.value===periodKey);
- const create=()=>{if(selected.length){setResult(null);generate();}else exportAll();};
+ const create=()=>{
+  if(explicitlyEmpty||missingProviderId)return;
+  if(selection===null){exportAll();return;}
+  setResult(null);generate();
+ };
  const chooseProfile=(id:string)=>{setProfileId(id);const p=profiles.find(p=>p.id===id)?.profile??neutralProfile();setDraft(p);setReviewed(false);setResult(null);};
  const timecardsHref=`/app/timecards?start=${period.startDate}&end=${period.endDate}`;
  // Someone without payroll (a Manager) reaches Time exports from Timecards: the way back goes there, and the page isn't drawn
@@ -318,6 +334,7 @@ const FILES_READY=wording.filesReadyDownloadTheCSVAndItsTimeRecord;
   {disabled?<div className="c-card">{otherDates}</div>:null}
   {/* Phase 7 (moments): the verified export is the shared done state (below, where the form was); every other notice (not
     * confirmed, already exported, out of date) keeps the plain callout and never the success mark. */}
+  {missingProviderId&&<p className="c-callout c-callout--teal c-exp__notice" role="status">{payrollImportCopy[lang].exp.run.refusal.PROVIDER_EMPLOYEE_MAPPING_REQUIRED}</p>}
   {notice&&notice!==FILES_READY?<p className="c-callout c-callout--teal c-exp__notice" role="status">{notice}</p>:null}
   {/* R5: section labels sit above their cards. */}
   {disabled?<div className="c-card c-card__body c-exp__availability"><BState kind="paused" heading alert={launchRefused} titleRef={launchRefused?focusOnArrive:undefined} title={payrollExportAvailability[lang].title} line={payrollExportAvailability[lang].line}
@@ -349,8 +366,8 @@ const FILES_READY=wording.filesReadyDownloadTheCSVAndItsTimeRecord;
      <b className="c-pay__strong">{finalized.length?<>{(finalized.length===1 ? formatPortalCopy(wording.finalizedcountPersonOne, { finalizedCount: finalized.length }) : formatPortalCopy(wording.finalizedcountPersonOther, { finalizedCount: finalized.length }))}<span className="c-num">{hoursText(readyHours)}</span></>:wording.nothingReadyToExportYet}</b>
      {waitingLine?<span className="c-exp__waiting">{payroll?<>{notYet?`${waitingLine} `:`${waitingLine} · `}<Link className="c-exp__inline" href={timecardsHref}>{wording.goToTimecards}</Link></>:waitingLine}</span>:null}
      {retry?<button type="button" className="c-btn c-btn--full" disabled={busy} onClick={()=>retry&&void send(retry)}>{wording.retrySameExport}</button>
-      :<button type="button" className="c-btn c-btn--full" disabled={locked||!finalized.length||periodChanged} onClick={create}>{wording.createExport}</button>}
-     {!busy&&!retry&&!periodChanged&&!finalized.length&&waitingLine?null:<p className="c-note">{busy?wording.preparingYourFiles:retry?wording.retryToConfirmTheOutcomeOfThisExport:periodChanged?wording.showTheDatesYouChoseBeforeExporting:!finalized.length?(waitingLine?null:<>{wording.noFinalizedTimeForDates}{' '}<Link className="c-exp__inline" href={timecardsHref}>{wording.goToTimecards}</Link></>):(selected.length ? (selected.length===1 ? formatPortalCopy(wording.exportsTheSelectedCountPersonYouChoseOne, { selectedCount: selected.length }) : formatPortalCopy(wording.exportsTheSelectedCountPersonYouChoseOther, { selectedCount: selected.length })) : (visibleSelection.overLimit ? wording.exportsEveryFinalizedTimecardTheFirst100HoursIncludeBreaks : wording.exportsEveryFinalizedTimecardHoursIncludeBreaksYourPayrollSystem))}</p>}
+      :<button type="button" className="c-btn c-btn--full" disabled={locked||!finalized.length||periodChanged||explicitlyEmpty||missingProviderId} onClick={create}>{wording.createExport}</button>}
+     {!busy&&!retry&&!periodChanged&&!finalized.length&&waitingLine?null:<p className="c-note">{busy?wording.preparingYourFiles:retry?wording.retryToConfirmTheOutcomeOfThisExport:periodChanged?wording.showTheDatesYouChoseBeforeExporting:!finalized.length?(waitingLine?null:<>{wording.noFinalizedTimeForDates}{' '}<Link className="c-exp__inline" href={timecardsHref}>{wording.goToTimecards}</Link></>):explicitlyEmpty?wording.choose1To100FinalizedEmployees:(selected.length ? (selected.length===1 ? formatPortalCopy(wording.exportsTheSelectedCountPersonYouChoseOne, { selectedCount: selected.length }) : formatPortalCopy(wording.exportsTheSelectedCountPersonYouChoseOther, { selectedCount: selected.length })) : (visibleSelection.overLimit ? wording.exportsEveryFinalizedTimecardTheFirst100HoursIncludeBreaks : wording.exportsEveryFinalizedTimecardHoursIncludeBreaksYourPayrollSystem))}</p>}
     </div>
    </>:<div className="c-card__body"><p className="c-payroll__state" role="status" data-export-loading={state===wording.loadingFinalizedTime||undefined}>{stateText}</p>{state!==wording.loadingFinalizedTime?<button type="button" className="c-btn c-btn--secondary c-btn--md c-pay__gap" disabled={busy} onClick={()=>reload.current()}>{wording.tryAgain}</button>:null}</div>}
    </div>
@@ -360,12 +377,12 @@ const FILES_READY=wording.filesReadyDownloadTheCSVAndItsTimeRecord;
    <div className="c-card">
    {/* U01: the way into the paid time export (every recorded break decided, sent in batches), for the dates shown. */}
    <Link className="c-row c-exp__item c-exp__paid" href={`/app/payroll-export/paid-time?start=${period.startDate}&end=${period.endDate}`}><span className="c-row__main"><span className="c-row__title">{payrollImportCopy[lang].exp.entry.title}</span><span className="c-row__detail"><span>{payrollImportCopy[lang].exp.entry.line}</span></span></span><CaretRightIcon className="c-chev" weight="bold" aria-hidden="true"/></Link>
-   <details className="c-exp__item" open={selected.length>0||undefined}>
+   <details className="c-exp__item" open={selection!==null||undefined}>
     <summary className="c-row"><span className="c-row__main"><span className="c-row__title">{wording.peopleInThisExport}</span><span className="c-row__detail"><span>{(visibleSelection.overLimit ? formatPortalCopy(wording.selectedcountSelectedExcludedNotFinalizedSelectUpTo100People, { selectedCount: selected.length, excluded: visibleSelection.excluded }) : formatPortalCopy(wording.selectedcountSelectedExcludedNotFinalized, { selectedCount: selected.length, excluded: visibleSelection.excluded }))}</span></span></span><CaretRightIcon className="c-chev" weight="bold" aria-hidden="true"/></summary>
     <div className="c-exp__body">
      {lang==='es'&&<span id="time-export-select-all-description" className="sr-only">{wording.selectAllFinalizedTimecards}</span>}<div className="c-exp__bar"><button type="button" className="c-link c-link--l" aria-describedby={lang==='es'?"time-export-select-all-description":undefined} disabled={locked||finalized.length===0} onClick={()=>{setSelected(visibleSelection.selected);setResult(null);}}><CompactActionLabel full={wording.selectAllFinalized} short={wording.selectAllCompact} fullName={lang==='en'?wording.selectAllFinalizedTimecards:wording.selectAllFinalized}/></button><button type="button" className="c-link c-link--l" aria-label={wording.clearEmployeeSelection} disabled={locked||selected.length===0} onClick={()=>{setSelected([]);setResult(null);}}>{wording.clear}</button></div>
      {cards?.length===0?<p className="c-note">{wording.noOneHasTimeInThisPeriod}</p>:<ul className="c-exp__people">{cards?.map(c=><li key={c.card.employeeId}><label className="c-exp__person" data-off={c.state!=='FINALIZED'||undefined}>
-      <input type="checkbox" aria-label={formatPortalCopy(wording.exportEmployeeName, { employeeName: c.card.employeeName })} disabled={c.state!=='FINALIZED'||locked||(!selected.includes(c.card.employeeId)&&selected.length>=100)} checked={selected.includes(c.card.employeeId)} onChange={e=>{setSelected(ids=>changeExportSelection(cards??[],ids,c.card.employeeId,e.target.checked));setResult(null);}}/>
+      <input type="checkbox" aria-label={formatPortalCopy(wording.exportEmployeeName, { employeeName: c.card.employeeName })} disabled={c.state!=='FINALIZED'||locked||(!selected.includes(c.card.employeeId)&&selected.length>=100)} checked={selected.includes(c.card.employeeId)} onChange={e=>{setSelected(ids=>changeExportSelection(cards??[],ids??[],c.card.employeeId,e.target.checked));setResult(null);}}/>
       <span className="c-row__main"><span className="c-row__title">{c.card.employeeName}</span><span className="c-row__detail"><span>{c.state==='FINALIZED'?wording.finalized:c.state==='APPROVED'?wording.approvedNotFinalized:c.state==='DRAFT'?wording.draft:c.state.charAt(0)+c.state.slice(1).toLowerCase().replaceAll('_',' ')}</span></span></span>
       <span className="c-row__value c-row__value--soft c-num">{hoursFigure(c.card.recordedNanoseconds)}</span>
      </label></li>)}</ul>}
