@@ -24,10 +24,13 @@ const spanishTabs: Readonly<Record<string, string>> = {
   '/app/settings/payroll': copy.es.settings,
 };
 
-export function PayrollTabs({ items, current }: { items: PayrollTab[] | null | undefined; current: string }) {
+export function PayrollTabs({ items, current, exportsHref }: { items: PayrollTab[] | null | undefined; current: string; exportsHref?: string }) {
   const lang = usePayrollLang();
   if (!items?.length) return null;
   return <nav className="c-pay-tabs" aria-label={copy[lang].payrollPages}>
-    {items.map(item => <Link key={item.href} href={item.href} intent="auto" className="c-pay-tabs__tab" aria-current={item.href === current ? 'page' : undefined}>{lang === 'es' ? spanishTabs[item.href] ?? item.label : item.label}</Link>)}
+    {items.map(item => {
+      const href = item.href === '/app/payroll-export' && exportsHref ? exportsHref : item.href;
+      return <Link key={item.href} href={href} intent="auto" className="c-pay-tabs__tab" aria-current={item.href === current ? 'page' : undefined}>{lang === 'es' ? spanishTabs[item.href] ?? item.label : item.label}</Link>;
+    })}
   </nav>;
 }

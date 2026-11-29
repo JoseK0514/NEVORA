@@ -89,11 +89,12 @@ export function EmptyCard({ title, detail, action, alert, label }: { title: stri
   </CorpCard>;
 }
 
-function StateCard({ children, alert, retry }: { children: ReactNode; alert?: boolean; retry?: () => void }) {
-  const c = usePayrollCopy().runs;
+function StateCard({ children, alert, signedOut, retry }: { children: ReactNode; alert?: boolean; signedOut?: boolean; retry?: () => void }) {
+  const { runs: c, status } = usePayrollCopy();
   return <CorpCard as="div" ariaLabel={c.payroll}><CorpBody>
     <p className="c-payroll__state" role={alert ? 'alert' : 'status'}>{children}</p>
-    {retry ? <RetryButton as={CorpButton} kind="secondary" size="md" onClick={retry}>{c.tryAgain}</RetryButton> : null}
+    {signedOut ? <CorpButtonLink href="/login" kind="secondary" size="md">{status.ui.signIn}</CorpButtonLink>
+      : retry ? <RetryButton as={CorpButton} kind="secondary" size="md" onClick={retry}>{c.tryAgain}</RetryButton> : null}
   </CorpBody></CorpCard>;
 }
 
@@ -119,7 +120,7 @@ export function PayrollRuns({ recoveryScope, current = null, canEditSettings = f
   }, [operation.receipt, runId, router, view]);
   const data = !resource.loading && resource.data?.capabilities.canReview ? resource.data : null;
   const state = resource.loading ? <StateCard>{c.loading}</StateCard>
-    : resource.error ? <StateCard alert retry={() => resource.reload({ retry: true })}>{resource.error}</StateCard>
+    : resource.error ? <StateCard alert signedOut={resource.errorCode === 'SIGNED_OUT'} retry={() => resource.reload({ retry: true })}>{resource.error}</StateCard>
     : !data ? <StateCard alert>{c.cantReview}</StateCard> : null;
   const run = data && runId ? data.runs.find(item => item.id === runId) ?? null : null;
   const missingRun = data && (view === 'review' || view === 'fix' || view === 'people') && !run
@@ -398,7 +399,7 @@ function PayrollHome({ current, data, state, today, canEditSettings, company, op
   return <CorpPage className="c-payroll c-pay c-pay--home c-page--narrow" labelledBy="payroll-title">
     {bScreen}
     <CorpTitle id="payroll-title" title={c.payroll} sub={<><span className="c-pay__cadence">{sub}</span><span className="c-pay__scope">{c.scopeLine}</span></>} actions={settings} />
-    <PayrollTabs items={tabs} current="/app/payroll" />
+    <PayrollTabs items={tabs} current="/app/payroll" exportsHref={exportsHref} />
     <Feedback operation={operation} />
     {state ?? <>
       {/* OW-018: from 1024px Payroll is a list with a right rail, like Team. Up next (the period, its payday and the

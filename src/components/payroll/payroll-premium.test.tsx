@@ -4,14 +4,15 @@ import type { PayrollRunsResponse } from '@/lib/payroll/contracts';
 import type { OpenPayPeriod } from '@/lib/payroll/pay-calendar.server';
 import { nativeCapabilities, nativeRun, statement } from './native-ui-fixture.test-support';
 import { PayrollRuns } from './payroll-runs';
+import { PortalLangProvider } from '@/lib/i18n/portal-lang';
 import { payrollTabs } from './payroll-tabs';
 import { problemsMessage } from './form-keys';
 import { onlyB, withoutB } from '../owner-b/test-support';
 
 // Owner premium (Oct 31) presentation only: next-step labels, unpaid periods first, Pay history identity, tabs.
-const boundary = rs.hoisted(() => ({ data: null as PayrollRunsResponse | null, statements: [] as unknown[] }));
+const boundary = rs.hoisted(() => ({ data: null as PayrollRunsResponse | null, statements: [] as unknown[], error: '', errorCode: '' }));
 rs.mock('./use-payroll', () => ({ PAYROLL_SIGNED_OUT: 'Your session ended. Sign in again to see payroll.',
-  usePayrollResource: (path: string) => ({ loading: false, error: '', data: path === '/api/payroll/portal-statements' ? { version: 'PAYROLL_PORTAL_STATEMENTS_V1', statements: boundary.statements } : boundary.data, reload: async () => {} }),
+  usePayrollResource: (path: string) => ({ loading: false, error: boundary.error, errorCode: boundary.errorCode, data: path === '/api/payroll/portal-statements' ? { version: 'PAYROLL_PORTAL_STATEMENTS_V1', statements: boundary.statements } : boundary.data, reload: async () => {} }),
   usePayrollOperation: () => ({ busy: false, pending: null, resuming: false, message: '', error: '', revisionConflict: false, submit: async () => {}, receipt: null }),
 }));
 rs.mock('next/navigation', () => ({ usePathname: () => '/app/payroll', useRouter: () => ({ push: () => {}, replace: () => {} }) }));
@@ -21,7 +22,7 @@ const missing = { period: { startDate: '2026-09-21', endDate: '2026-09-27' }, pa
 const backlog = { asOfDate: '2026-10-30', rangeStart: '2026-09-01', rangeEnd: '2026-10-30', missingCount: 3, remainingCount: 0, returnedCount: 3, ambiguousCount: 0, overflow: false };
 // The corporate layout (tablets and desktop); the Direction B phone screen is tested in owner-b/owner-b.test.tsx.
 const home = (extra: Partial<Parameters<typeof PayrollRuns>[0]> = {}) => withoutB(renderToStaticMarkup(<PayrollRuns recoveryScope="fictional" view="home" current={current} canEditSettings {...extra} />));
-beforeEach(() => { boundary.data = { version: 'PAYROLL_API_V1', capabilities: nativeCapabilities, runs: [], jobs: [] }; boundary.statements = []; });
+beforeEach(() => { boundary.data = { version: 'PAYROLL_API_V1', capabilities: nativeCapabilities, runs: [], jobs: [] }; boundary.statements = []; boundary.error = ''; boundary.errorCode = ''; });
 
 describe('Payroll next step (A2)', () => {
   it('prepares when no draft exists, and the label matches the Prepare payroll page', () => {
@@ -173,6 +174,32 @@ describe('Payroll details documents (R9)', () => {
 });
 
 describe('Payroll tabs and forms', () => {
+  it.each([['en', 'Time exports'], ['es', 'Exportar horas']] as const)('carries the biweekly pay period into the authorized export tab in %s', (lang, label) => {
+    const biweekly = { ...current, frequency: 'BIWEEKLY' as const, period: { startDate: '2026-10-05', endDate: '2026-10-18' } };
+    const tabs = payrollTabs('OWNER', nativeCapabilities);
+    const html = renderToStaticMarkup(<PortalLangProvider lang={lang}><PayrollRuns recoveryScope="fictional" current={biweekly} tabs={tabs} /></PortalLangProvider>);
+    const tabBar = withoutB(html).match(/<nav class="c-pay-tabs"[^>]*>(.*?)<\/nav>/)?.[1] ?? '';
+    expect(tabBar).toMatch(new RegExp('href="/app/payroll-export\\?start=2026-10-05&amp;end=2026-10-18"[^>]*>' + label));
+    expect(onlyB(html)).toContain('href="/app/payroll-export?start=2026-10-05&amp;end=2026-10-18"');
+    expect(tabBar).toMatch(/aria-current="page"[^>]*href="\/app\/payroll"|href="\/app\/payroll"[^>]*aria-current="page"/);
+  });
+  it.each([['en', 'Sign in', 'Try again'], ['es', 'Iniciar sesión', 'Intentar de nuevo']] as const)('offers sign-in after session expiry and retry for a temporary failure in %s', (lang, signIn, retry) => {
+    boundary.data = null;
+    boundary.error = 'Fixture error message';
+    boundary.errorCode = 'SIGNED_OUT';
+    const render = () => renderToStaticMarkup(<PortalLangProvider lang={lang}><PayrollRuns recoveryScope="fictional" /></PortalLangProvider>);
+    const expired = render();
+    for (const html of [onlyB(expired), withoutB(expired)]) {
+      expect(html).toMatch(new RegExp('href="/login"[^>]*>' + signIn));
+      expect(html).not.toContain('>' + retry + '<');
+    }
+    boundary.errorCode = 'NETWORK';
+    const unavailable = render();
+    for (const html of [onlyB(unavailable), withoutB(unavailable)]) {
+      expect(html).toContain('>' + retry + '<');
+      expect(html).not.toContain('href="/login"');
+    }
+  });
   it('leaves Timecards out and calls the runs page Pay runs, under the band title Payroll', () => {
     const tabs = payrollTabs('OWNER', nativeCapabilities);
     expect(tabs?.map(item => item.label)).toEqual(['Pay runs', 'Time exports', 'Settings']);
