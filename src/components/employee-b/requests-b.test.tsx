@@ -117,6 +117,10 @@ it('keeps the link in Open shifts’ other states: failed, nothing to pick up, s
   expect(failed).toContain('Open shifts couldn’t be checked.');expect(failed).toContain('>Try again</button>');expect(failed).toMatch(POSTED);
   const empty = openScreen({rows: [], note: null});
   expect(empty).toContain('No coworker offers right now');expect(empty).toMatch(POSTED);
+  const ineligible = openScreen({rows: [], note: null, refused: [openShift('other', 'refused', 'You have approved time off then')]});
+  expect(ineligible).not.toContain('No coworker offers right now');
+  expect(ineligible).toContain('Shifts you can’t take');
+  expect(ineligible.match(/eb-cardfoot/g)).toHaveLength(1);
   const checking = openScreen({rows: [], note: null, unconfirmed: [openShift('u', 'refused')]});
   expect(checking).toContain('>Refresh</button>');expect(checking).toMatch(POSTED);expect(checking.match(/eb-cardfoot/g)).toHaveLength(1);
   const refreshing = openScreen({failed: true, rows: [], refreshing: true});

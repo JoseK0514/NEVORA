@@ -58,7 +58,7 @@ function OpenShiftRow({row}: {row: OpenRowB}) {
 
 /** Shifts you can't take: one row that opens the list of refused shifts, each with its reason. Final polish, round 2 (R7):
  * the title fits one line on a 320px phone and the line under it says what opens ("2 shifts, with the reason"). */
-function WhyNot({refused}: {refused: OpenEmployeeShift[]}) {
+function WhyNot({refused, showPostedLink}: {refused: OpenEmployeeShift[]; showPostedLink: boolean}) {
   const lang = usePortalLang(), work = workCopy(lang);
   return <BCard label={work.cantTakeTitle}>
     <details className="eb-why">
@@ -67,6 +67,7 @@ function WhyNot({refused}: {refused: OpenEmployeeShift[]}) {
         <CaretDownIcon className="b-chev eb-why__chev" size={18} weight="bold" aria-hidden="true"/></summary>
       <ul className="eb-why__list">{refused.map(row => <li key={row.id}><strong>{keepWhole(spanIn(`${dayB(row.date)} · ${formatTime(row.startTime)}`, lang))}</strong><span>{row.location}</span>{row.notice ? <p>{reasonNotice(row.notice, lang)}</p> : null}</li>)}</ul>
     </details>
+    {showPostedLink ? <PostedShiftsLink lang={lang}/> : null}
   </BCard>;
 }
 
@@ -100,10 +101,10 @@ export function OpenShiftsB({state, enabled, failed, refreshing, onRefresh, resu
             <PostedShiftsLink lang={lang}/>
           </BCard> : unconfirmed.length ? <BCard><div className="eb-status"><p className="b-state" role="status">{copy.stillChecking}</p>
             <BButton kind="quiet" full disabled={refreshing} onClick={onRefresh}>{copy.refresh}</BButton></div><PostedShiftsLink lang={lang}/></BCard>
-            : <BCard><OpenShiftsEmptyB/><PostedShiftsLink lang={lang}/></BCard>}
+            : refused.length ? null : <BCard><OpenShiftsEmptyB/><PostedShiftsLink lang={lang}/></BCard>}
           {unconfirmed.length ? <BCard id="b-open-unconfirmed" title={copy.couldntCheckThese}><BList>{unconfirmed.map(row => <BRow key={row.id} title={keepWhole(spanIn(`${dayB(row.date)} · ${formatTime(row.startTime)}`, lang))}
             sub={row.notice ? `${row.location} · ${reasonNotice(row.notice, lang)}` : row.location}/>)}</BList></BCard> : null}
-          {refused.length ? <WhyNot refused={refused}/> : null}
+          {refused.length ? <WhyNot refused={refused} showPostedLink={!rows.length && !unconfirmed.length}/> : null}
           {/* Desktop: the way to more shifts sits beside them (eb-desk). Final review C (row 4): Availability's glyph is the
             * navigation's UserCheck on every Employee screen. */}
           <div className="eb-desk eb-moreshifts"><BCard label={work.yourAvailability}><BList><BRow href="/app/availability" lead={<BIcon tone="grey"><UserCheckIcon weight="bold"/></BIcon>} title={work.yourAvailability} sub={work.availabilitySub}/></BList></BCard></div>
