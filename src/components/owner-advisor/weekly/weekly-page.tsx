@@ -34,7 +34,9 @@ import { formatWithZone } from "@/lib/time-zone-label";
 export const WEEKLY_PATH = "/app/ai-manager/weekly";
 export type WeeklyLocation = { id: string; name: string };
 type Lease = { result: WeeklyResult; until: number };
-type Custody = { command: WeeklyCommand; status: "sending" | "uncertain" | "done" };
+type CompareCommand = Extract<WeeklyCommand, { op: "compare_week" }>;
+type DeclineCommand = Extract<WeeklyCommand, { reviewId: string }> & { op: "decline_week_plan" };
+type Custody<T extends WeeklyCommand> = { command: T; status: "sending" | "uncertain" | "done" };
 type Problem = { kind: "invalid" | "conflict" | "limit" | "disabled" | "failed"; op: WeeklyCommand["op"] } | null;
 type Approval = { pending: PendingApply; status: "sending" | "checking" | "uncertain" | "not_saved" | "foreign" };
 
@@ -63,23 +65,28 @@ export function WeeklyPage({ timeZone, currentWeek, locations, weeklyEnabled, re
   const [scopeKind, setScopeKind] = useState<"ALL" | "SELECTED">("ALL");
   const [chosen, setChosen] = useState<string[]>([]);
   // What the server said, each under its own short lease.
-  const [compare, setCompare] = useState<Custody | null>(null);
+  const [compare, setCompare] = useState<Custody<CompareCommand> | null>(null);
   const [comparison, setComparison] = useState<Lease | null>(null);
-  const [review, setReview] = useState<Lease | null>(null);
-  const [outcome, setOutcome] = useState<Lease | null>(null);
+  const [heldReview, setReview] = useState<Lease | null>(null);
+  const [heldOutcome, setOutcome] = useState<(Lease & { reviewId: string }) | null>(null);
+  const review = heldReview?.result.review?.id === reviewId ? heldReview : null;
+  const outcome = heldOutcome?.reviewId === reviewId ? heldOutcome : null;
   const [hidden, setHidden] = useState(false);
   const [reading, setReading] = useState(false);
   const [problem, setProblem] = useState<Problem>(null);
   const [revoked, setRevoked] = useState(false);
   const [approval, setApproval] = useState<Approval | null>(null);
-  const [decline, setDecline] = useState<Custody | null>(null);
+  const [decline, setDecline] = useState<Custody<DeclineCommand> | null>(null);
   const [acknowledged, setAcknowledged] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const authority = useRef<string | null>(null);
   const shownKey = useRef(reviewId ?? "");
+  const reviewRead = useRef(0);
+  const comparisonId = useRef<string | null>(null);
 
   const clearPrivate = useCallback(() => { setComparison(null); setReview(null); setOutcome(null); setAcknowledged(false); }, []);
   const revoke = useCallback(() => {
+    ++reviewRead.current; comparisonId.current = null;
     clearPrivate(); setCompare(null); setDecline(null); setApproval(null); clearPending(storage()); setRevoked(true);
   }, [clearPrivate]);
   /** Every answer names the Owner's authority: if it changed, nothing seen under the old one stays on screen. */
@@ -110,34 +117,49 @@ export function WeeklyPage({ timeZone, currentWeek, locations, weeklyEnabled, re
     return () => { document.removeEventListener("visibilitychange", away); window.removeEventListener("blur", away); };
   }, [clearPrivate]);
 
+  const showOutcome = useCallback((id: string, lease: Lease) => {
+    if (shownKey.current !== id) return;
+    ++reviewRead.current;
+    setReading(false); setReview(null); setOutcome({ ...lease, reviewId: id });
+  }, []);
+
   /* ---------- Observations (never business writes) ---------- */
   const readReview = useCallback(async (id: string, keepProblem = false) => {
+    if (shownKey.current !== id) return;
+    const read = ++reviewRead.current;
     setReading(true); if (!keepProblem) setProblem(null);
     const result = await send(weeklyEnabled ? { op: "read_week_plan", requestId: newRequestId(), reviewId: id } : { op: "check_week_plan", requestId: newRequestId(), reviewId: id });
-    if (result.kind === "forbidden") { setReading(false); return revoke(); }
+    if (result.kind === "forbidden") return revoke();
+    if (read !== reviewRead.current) return;
     if (result.kind === "conflict" && weeklyEnabled) {
       // A plan that was already approved or declined can't be read again: show what happened to it instead.
       const checked = await send({ op: "check_week_plan", requestId: newRequestId(), reviewId: id });
-      setReading(false);
       if (checked.kind === "forbidden") return revoke();
-      if (checked.kind === "result") { setReview(null); setOutcome(accept(checked)); return; }
+      if (read !== reviewRead.current) return;
+      setReading(false);
+      if (checked.kind === "result") { showOutcome(id, accept(checked)); return; }
       setProblem({ kind: "conflict", op: "read_week_plan" }); return;
     }
     setReading(false);
     if (result.kind !== "result") { setProblem({ kind: result.kind === "uncertain" ? "failed" : result.kind, op: "read_week_plan" }); return; }
+    if ((result.result.review && result.result.review.id !== id) || (result.result.receipt && result.result.receipt.reviewId !== id)) {
+      setReview(null); setOutcome(null); setProblem({ kind: "failed", op: "read_week_plan" }); return;
+    }
     const lease = accept(result);
     if (result.result.state === "ready" && result.result.review) {
       // A renewed read of the same plan keeps the acknowledgement only if the terms and read handle are unchanged.
       setReview(old => { if (!old || old.result.review?.termsDigest !== result.result.review?.termsDigest || old.result.readReceiptId !== result.result.readReceiptId) setAcknowledged(false); return lease; });
       setOutcome(null);
-    } else { setReview(null); setOutcome(lease); }
-  }, [accept, revoke, send, weeklyEnabled]);
+    } else { showOutcome(id, lease); }
+  }, [accept, revoke, send, showOutcome, weeklyEnabled]);
   /** A saved plan's record and progress, observed again. */
   const checkOutcome = useCallback(async (id: string) => {
+    if (shownKey.current !== id) return;
+    const read = ++reviewRead.current;
     const result = await send({ op: "check_week_plan", requestId: newRequestId(), reviewId: id });
     if (result.kind === "forbidden") return revoke();
-    if (result.kind === "result") setOutcome(accept(result));
-  }, [accept, revoke, send]);
+    if (read === reviewRead.current && result.kind === "result") showOutcome(id, accept(result));
+  }, [accept, revoke, send, showOutcome]);
 
   /** Checks a pending approval with the server (an observation, with its own new request ID). */
   const checkApproval = useCallback(async (pending: PendingApply) => {
@@ -149,14 +171,14 @@ export function WeeklyPage({ timeZone, currentWeek, locations, weeklyEnabled, re
     if (result.result.authority !== pending.authority) { clearPending(storage()); setApproval({ pending, status: "foreign" }); return; }
     const lease = accept(result), state = result.result.state;
     if (state === "saved" || state === "declined") {
-      clearPending(storage()); setApproval(null); setReview(null); setOutcome(lease);
+      clearPending(storage()); setApproval(null); showOutcome(pending.reviewId, lease);
       if (state === "saved") toast(result.result.receipt?.operationId === pending.requestId ? t.toastSaved : t.toastAlreadySaved);
       if (shownKey.current !== pending.reviewId) router.push(`${WEEKLY_PATH}?review=${pending.reviewId}`);
     } else {
       setApproval({ pending, status: state === "not_saved" ? "not_saved" : "uncertain" });
       if (shownKey.current === pending.reviewId) void readReview(pending.reviewId);
     }
-  }, [accept, readReview, revoke, router, send, t]);
+  }, [accept, readReview, revoke, router, send, showOutcome, t]);
 
   // On load: a pending approval from before a reload comes back as "not confirmed" and is checked; an address with a
   // plan opens that plan (an observation). Nothing is compared, approved, declined or published by loading the page.
@@ -171,8 +193,9 @@ export function WeeklyPage({ timeZone, currentWeek, locations, weeklyEnabled, re
     });
   }, [checkApproval, readReview, reviewId]);
   // A different plan in the address (Back, a link) is read; the old one's details go.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (shownKey.current === (reviewId ?? "")) return;
+    ++reviewRead.current; setReading(false);
     shownKey.current = reviewId ?? "";
     setReview(null); setOutcome(null); setAcknowledged(false); setProblem(null); setDecline(null);
     if (reviewId) queueMicrotask(() => void readReview(reviewId));
@@ -189,10 +212,15 @@ export function WeeklyPage({ timeZone, currentWeek, locations, weeklyEnabled, re
   }, [problemKey]);
 
   /* ---------- Deliberate commands ---------- */
-  const runCompare = useCallback(async (command: Extract<WeeklyCommand, { op: "compare_week" }>, renewal = false) => {
-    if (!renewal) { setCompare({ command, status: "sending" }); setProblem(null); }
+  const runCompare = useCallback(async (command: CompareCommand, renewal = false) => {
+    if (renewal && comparisonId.current !== command.requestId) return;
+    if (!renewal) {
+      comparisonId.current = command.requestId;
+      setComparison(null); setCompare({ command, status: "sending" }); setProblem(null);
+    }
     const result = await send(command);
     if (result.kind === "forbidden") return revoke();
+    if (comparisonId.current !== command.requestId) return;
     if (result.kind === "uncertain") { if (!renewal) setCompare({ command, status: "uncertain" }); return; }
     if (result.kind !== "result") { setCompare(null); setComparison(null); setProblem({ kind: result.kind, op: "compare_week" }); return; }
     setCompare({ command, status: "done" });
@@ -205,7 +233,7 @@ export function WeeklyPage({ timeZone, currentWeek, locations, weeklyEnabled, re
     void runCompare({ op: "compare_week", requestId: newRequestId(), weekStart: week, mode, locationScope });
   };
   /** The same comparison again (its own ID): a lease refresh, never a new one. */
-  const refreshComparison = useCallback(() => { if (compare) void runCompare(compare.command as Extract<WeeklyCommand, { op: "compare_week" }>, true); }, [compare, runCompare]);
+  const refreshComparison = useCallback(() => { if (compare) void runCompare(compare.command, true); }, [compare, runCompare]);
 
   /** Observe again whatever is on screen (the app's private readers renew before their lease ends, and again when the
    * Owner comes back). Only observations: the same comparison by its own ID, a fresh read, or a check. */
@@ -233,7 +261,7 @@ export function WeeklyPage({ timeZone, currentWeek, locations, weeklyEnabled, re
     if (result.kind === "forbidden") return revoke();
     if (result.kind === "result" && result.result.state === "saved") {
       const lease = accept(result);
-      clearPending(storage()); setApproval(null); setReview(null); setOutcome(lease);
+      clearPending(storage()); setApproval(null); showOutcome(pending.reviewId, lease);
       toast(result.result.receipt?.operationId === pending.requestId ? t.toastSaved : t.toastAlreadySaved);
       return;
     }
@@ -248,29 +276,32 @@ export function WeeklyPage({ timeZone, currentWeek, locations, weeklyEnabled, re
       if (checked.kind === "forbidden") return revoke();
       clearPending(storage()); setApproval(null);
       if (checked.kind === "result" && checked.result.authority === pending.authority && (checked.result.state === "saved" || checked.result.state === "declined")) {
-        setReview(null); setOutcome(accept(checked)); return;
+        showOutcome(pending.reviewId, accept(checked)); return;
       }
       setProblem({ kind: "conflict", op: "apply_week_plan" }); void readReview(pending.reviewId, true); return;
     }
     // Unknown or switched off: ask the server what happened to this exact review.
     await checkApproval(pending);
-  }, [accept, checkApproval, readReview, revoke, send, t]);
+  }, [accept, checkApproval, readReview, revoke, send, showOutcome, t]);
   const approve = (plan: WeeklyPlanReview, readReceiptId: string) => {
-    if (!authority.current || approval) return;
+    if (!authority.current || approval || !acknowledged || shownKey.current !== plan.id ||
+        review?.result.review?.termsDigest !== plan.termsDigest || review.result.readReceiptId !== readReceiptId) return;
     void runApproval({ reviewId: plan.id, requestId: newRequestId(), termsDigest: plan.termsDigest, readReceiptId, acknowledged: true, authority: authority.current });
   };
   const discardApproval = () => { clearPending(storage()); setApproval(null); };
 
-  const runDecline = useCallback(async (command: WeeklyCommand) => {
+  const runDecline = useCallback(async (command: DeclineCommand) => {
+    if (shownKey.current !== command.reviewId) return;
     setDecline({ command, status: "sending" }); setProblem(null);
     const result = await send(command);
     if (result.kind === "forbidden") return revoke();
-    if (result.kind === "result" && result.result.state === "declined") { setDecline(null); setReview(null); setOutcome(accept(result)); toast(t.toastDeclined); return; }
+    if (shownKey.current !== command.reviewId) return;
+    if (result.kind === "result" && result.result.state === "declined") { setDecline(null); showOutcome(command.reviewId, accept(result)); toast(t.toastDeclined); return; }
     if (result.kind === "uncertain") { setDecline({ command, status: "uncertain" }); return; }
     setDecline(null);
     setProblem({ kind: result.kind === "result" ? "failed" : result.kind, op: "decline_week_plan" });
-  }, [accept, revoke, send, t]);
-  const declinePlan = (id: string) => { if (!decline) void runDecline({ op: "decline_week_plan", requestId: newRequestId(), reviewId: id }); };
+  }, [accept, revoke, send, showOutcome, t]);
+  const declinePlan = (id: string) => { if (!decline && shownKey.current === id) void runDecline({ op: "decline_week_plan", requestId: newRequestId(), reviewId: id }); };
 
   /* ---------- Render ---------- */
   const reviewing = !!reviewId;
@@ -301,15 +332,15 @@ export function WeeklyPage({ timeZone, currentWeek, locations, weeklyEnabled, re
           onRefresh={observe} onApprove={approve} onDecline={declinePlan} />
       : <>
         {weeklyEnabled ? <PlanForm week={week} setWeek={setWeek} currentWeek={currentWeek} mode={mode} setMode={setMode} scopeKind={scopeKind} setScopeKind={setScopeKind}
-          chosen={chosen} setChosen={setChosen} locations={locations} busy={compare?.status === "sending" && !comparison} onCompare={startCompare} />
+          chosen={chosen} setChosen={setChosen} locations={locations} busy={compare?.status === "sending"} onCompare={startCompare} />
           : <CorpCard as="div"><BState kind="locked" title={t.weeklyOff} line={t.approvedStillOpen} /></CorpCard>}
         {compare?.status === "uncertain" ? <IssueCard tone="amber" title={t.compareNotConfirmed} line={t.compareRetryLine}
-          actions={<CorpButton kind="primary" size="md" onClick={() => void runCompare(compare.command as Extract<WeeklyCommand, { op: "compare_week" }>)}>{t.tryAgain}</CorpButton>} /> : null}
+          actions={<CorpButton kind="primary" size="md" onClick={() => void runCompare(compare.command)}>{t.tryAgain}</CorpButton>} /> : null}
         {comparison?.result.state === "stale" ? <section id="wk-results" className="wk-results" aria-label={t.options}><CorpCard as="div"><BState kind="paused" icon={<WarningIcon weight="bold" />}
           title={t.optionsOutOfDate} line={t.compareAgainLine}
           action={weeklyEnabled ? { label: t.compareAgain, onClick: startCompare } : undefined} /></CorpCard></section>
           : comparison?.result.comparison ? <Comparison data={comparison.result.comparison} locations={locations} />
-          : hidden && compare ? <section id="wk-results" className="wk-results" aria-label={t.options}><HiddenCard onRefresh={refreshComparison} /></section> : null}
+          : hidden && compare?.status === "done" ? <section id="wk-results" className="wk-results" aria-label={t.options}><HiddenCard onRefresh={refreshComparison} /></section> : null}
       </>}
   </CorpPage>;
 }
