@@ -1,0 +1,34 @@
+[
+  {
+    "stage": "Provider import prepared for Owner review",
+    "initialRun": true
+  },
+  {
+    "stage": "Employee has no statements before Owner approval and publication"
+  },
+  {
+    "stage": "Owner published; employee followed the generated notification and opened matching private PDF",
+    "bytes": 1870,
+    "noticeStatus": 303
+  },
+  {
+    "stage": "Original notice shows replaced statement; keyboard follows its published correction",
+    "correctedBytes": 1881,
+    "bothDocumentsPrivate": true
+  },
+  {
+    "stage": "Peer receives 404 for both private PDFs and notification, then readable recovery on direct PDF navigation"
+  },
+  {
+    "stage": "Unavailable statement link recovers without displaying a document"
+  },
+  {
+    "stage": "Transient read failure hides previously shown PDF and retry restores it"
+  },
+  {
+    "stage": "Old genuine notification after workspace version change returns 404 while independent PDF authorization remains valid"
+  },
+  {
+    "stage": "Real workspace module change removes an open PDF link and subsequent direct PDF access returns 404"
+  }
+]
