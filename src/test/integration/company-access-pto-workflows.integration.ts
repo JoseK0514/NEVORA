@@ -136,6 +136,7 @@ it('shows saved policy revisions and restores the pinned deduction after an edit
   };
   await expect(applyWorkforceCommand(f.manager, adjustment, f.db.executor)).rejects.toThrow('management_authorization');
   const posted = await applyWorkforceCommand(f.owner, adjustment, f.db.executor);
+  expect((await readPtoAccount(employee,undefined,f.db.executor))?.checkedOn).toBe(businessDate(new Date(),'America/Puerto_Rico'));
   expect(posted).toMatchObject({ state: 'saved', receipt: { balanceMinutes: 600 } });
   expect(await applyWorkforceCommand(f.owner, adjustment, f.db.executor)).toEqual(posted);
   const command = { ...request(), proof: employee, ptoPolicyId: first.receipt.policyId };
@@ -233,7 +234,7 @@ it('charges overlapping paid leave once across policy revisions and releases the
   const vacation = {kind:'PTO_POLICY', code:'VACATION', label:'Fictional vacation', enabled:true,
     fullDayMinutes:480, earnedMinutesPer100Hours:0, carryoverCapMinutes:0};
   const first = await applyWorkforceCommand(f.owner,{...vacation,operationId:randomUUID(),expectedRevision:0},f.db.executor);
-  if (first.state !== 'saved') throw Error('Missing first policy revision');
+  if (first.state !== 'saved' || !first.receipt.policyId) throw Error('Missing first policy revision');
   const funded = await applyWorkforceCommand(f.owner,{kind:'PTO_POST',operationId:randomUUID(),employeeId:'target',
     policyCode:'VACATION',expectedPolicyRevision:1,effectiveDate:businessDate(new Date(),'America/Puerto_Rico'),
     entryKind:'ADJUSTMENT',quantity:960,sourceReference:null,note:'Fictional opening balance'},f.db.executor);
@@ -247,7 +248,7 @@ it('charges overlapping paid leave once across policy revisions and releases the
   };
   const one = await submit(first.receipt.policyId,'09:00','10:30');
   const second = await applyWorkforceCommand(f.owner,{...vacation,label:'Updated vacation',operationId:randomUUID(),expectedRevision:1},f.db.executor);
-  if (second.state !== 'saved') throw Error('Missing second policy revision');
+  if (second.state !== 'saved' || !second.receipt.policyId) throw Error('Missing second policy revision');
   const two = await submit(second.receipt.policyId,'09:00','10:30');
   const decisions = await Promise.allSettled([one,two].map(id=>decide(f.owner,id,'APPROVED')));
   expect(decisions.filter(r=>r.status==='fulfilled')).toEqual([{status:'fulfilled',value:true}]);
@@ -272,6 +273,19 @@ it('charges overlapping paid leave once across policy revisions and releases the
   expect(await decide(f.owner,waiting,'APPROVED')).toBe(true);
   expect(await balance()).toBe(840);
   expect(await f.q("SELECT minutes FROM pto_ledger WHERE kind='REVERSAL'")).toEqual([{minutes:90}]);
+});
+
+it('returns an Owner decline note to the employee and leaves the balance untouched',async()=>{
+  const {startDate,endDate,requestId}=request();
+  expect(await mutateEmployeePlanning(employee,{kind:'request',requestId,startDate,endDate,startTime:'09:00',endTime:'10:30',note:''},f.db.executor))
+    .toMatchObject({state:'complete'});
+  const declineNote='Fictional coverage conflict.';
+  expect(await reviewTimeOffRequest({proof:f.owner,managerId:'owner',requestId,status:'DENIED',declineNote},f.db.executor)).toBe(true);
+  expect(await listWorkforceLeave(f.owner,'DENIED',f.db.executor)).toMatchObject({state:'ready',data:[{id:requestId,status:'DENIED',declineNote}]});
+  expect(await readEmployeePlanning(employee,f.db.executor,'timeoff',requestId)).toMatchObject({state:'ready',data:{
+    requests:[{id:requestId,status:'DENIED',reviewer:'Owner QA',reviewedAt:expect.any(String),declineNote}]}});
+  expect(await f.q('SELECT employee_id FROM notifications WHERE source_id=$1 AND type=$2',[requestId,'TIME_OFF_DENIED'])).toEqual([{employee_id:'target'}]);
+  expect(await f.q('SELECT id FROM pto_ledger WHERE request_id=$1',[requestId])).toEqual([]);
 });
 
 it('keeps a partial-day pending withdrawal distinct from cancellation of approved leave', async () => {

@@ -8,7 +8,7 @@ import type { PtoPolicy } from '@/lib/workforce/pto-client';
 
 const policy: PtoPolicy = { id: '11111111-1111-4111-8111-111111111111', code: 'VACATION', label: 'Vacation', revision: 1, enabled: true, fullDayMinutes: 450, earnedMinutesPer100Hours: 0, carryoverCapMinutes: 0 };
 const dates = { startDate: '2026-11-27', endDate: '2026-11-30', partial: false, startTime: '09:00', endTime: '12:30' };
-const account = { employeeId: 'fictional', balances: [{ code: 'VACATION', label: 'Vacation', enabled: true, balanceMinutes: 2400 }], entries: [], historyTruncated: false };
+const account = { employeeId: 'fictional', checkedOn:'2026-11-25', balances: [{ code: 'VACATION', label: 'Vacation', enabled: true, balanceMinutes: 2400 }], entries: [], historyTruncated: false };
 const load = { state: 'ready' as const, policies: [policy], account };
 
 describe('paid request estimate', () => {
@@ -31,6 +31,8 @@ it('shows the selected policy, available, requested, hypothetical remaining and 
   for (const lang of ['en', 'es'] as const) {
     const html = renderToStaticMarkup(<RequestPolicyFields value={policy.id} dates={dates} lang={lang} load={load} onChange={() => {}} retry={() => {}} />);
     for (const text of ['name="ptoPolicyId"', 'selected=""', 'Vacation', '40 h', '30 h', '10 h', '7 h 30 min']) expect(html).toContain(text);
+    expect(html).toContain('dateTime="2026-11-25"');
+    expect(html).toContain(lang === 'en' ? 'Balance checked on' : 'Balance consultado el');
     expect(html).toContain(lang === 'en' ? 'including weekends and holidays' : 'incluidos fines de semana y feriados');
     expect(html).toContain(lang === 'en' ? 'Pending requests do not reserve time' : 'Las solicitudes pendientes no reservan tiempo');
   }

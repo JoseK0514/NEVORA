@@ -43,8 +43,8 @@ it('Signed-in Spanish (Nov 23, 2026): the glossary on Home and Schedule, tú, an
   expect(es.clockInOnTablet('Calle Loíza')).toBe('Poncha entrada en la tableta de Calle Loíza');expect(es.thingsToDo).toBe('Pendientes');expect(es.shiftLead).toBe('Líder de turno');
   expect(es.scTimeOff).toBe('Días libres');expect(es.scCallout).toBe('No puedo trabajar');
   for (const value of Object.values(es)) expect(say(value)).not.toMatch(/\b(usted|su|sus)\b/i);
-  // English is word for word what the screens said before the move.
-  expect(en.openToPickUp(2)).toBe('2 open shifts to pick up');expect(en.noUpcoming).toBe('No upcoming shift. New shifts show here once they’re published.');
+  // Name the counted inventory in both languages.
+  expect(en.openToPickUp(2)).toBe('2 shifts offered by coworkers');expect(en.noUpcoming).toBe('No upcoming shift. New shifts show here once they’re published.');
   expect(en.dayWorked('Today, Monday, November 23', '8 hours', '8')).toBe('Today, Monday, November 23: 8 hours worked of 8 scheduled');
   expect(en.sourcePartlyShown).toBe('Partly shown — more records are available');expect(en.scheduledPayday).toBe('Scheduled payday');
 });

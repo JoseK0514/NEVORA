@@ -1,7 +1,7 @@
 import { afterEach, expect, it, rs } from '@rstest/core';
 import { readOwnAccount, readOwnPaidTime, type PtoPolicy } from './pto-client';
 
-const account = { employeeId: 'fictional-self', balances: [{ code: 'VACATION', label: 'Vacation', enabled: true, balanceMinutes: 1200 }], entries: [], historyTruncated: false };
+const account = { employeeId: 'fictional-self', checkedOn:'2026-11-28', balances: [{ code: 'VACATION', label: 'Vacation', enabled: true, balanceMinutes: 1200 }], entries: [], historyTruncated: false };
 const policy: PtoPolicy = { id: '11111111-1111-4111-8111-111111111111', code: 'VACATION', label: 'Vacation', revision: 1, enabled: true, fullDayMinutes: 480, earnedMinutesPer100Hours: 0, carryoverCapMinutes: 0 };
 const reply = (status: number, data?: unknown) => new Response(JSON.stringify(data ?? { state: 'unavailable' }), { status, headers: { 'Content-Type': 'application/json' } });
 afterEach(() => {
@@ -25,10 +25,11 @@ it.each([[401, 'signed_out'], [403, 'denied'], [503, 'unavailable']] as const)('
 
 it('treats transport failure and malformed successful account responses as unavailable', async () => {
   const fetcher = rs.fn().mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce(reply(200, {state:'ready',data:{...account,checkedOn:'2026-02-30'}}))
     .mockResolvedValueOnce(reply(200, { state: 'ready', data: { ...account, employeeId: '' } }))
     .mockResolvedValueOnce(reply(200, { state: 'ready', data: { ...account, balances: [{ ...account.balances[0], balanceMinutes: '1200' }] } }));
   rs.stubGlobal('fetch', fetcher);
-  for (let n = 0; n < 3; n++) expect(await readOwnAccount()).toEqual({ kind: 'unavailable' });
+  for (let n = 0; n < 4; n++) expect(await readOwnAccount()).toEqual({ kind: 'unavailable' });
 });
 
 it.each([

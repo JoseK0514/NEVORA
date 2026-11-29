@@ -1479,14 +1479,20 @@
     },
     {
       "path": "src/app/api/open-shifts/route.ts",
-      "tags": ["shared-executor", "request-entrypoint"],
+      "tags": [
+        "shared-executor",
+        "request-entrypoint"
+      ],
       "status": "CONVERTED",
       "reason": "Open shift requests use host-bound application SQL, the marketplace gate and current session proof. Posting and claiming enforce workspace, grant and employee eligibility in the shared service.",
       "isolatedBehavior": "BOUND_APPLICATION"
     },
     {
       "path": "src/app/api/owner/activity/route.ts",
-      "tags": ["shared-executor", "request-entrypoint"],
+      "tags": [
+        "shared-executor",
+        "request-entrypoint"
+      ],
       "status": "CONVERTED",
       "reason": "Private Owner history uses host-bound application SQL, a current Owner session, a workspace fence, and a limited metadata projection.",
       "isolatedBehavior": "BOUND_APPLICATION"
@@ -1862,6 +1868,15 @@
       "isolatedBehavior": "BOUND_APPLICATION"
     },
     {
+      "path": "src/app/app/employee-attention/actions.ts",
+      "tags": [
+        "server-action"
+      ],
+      "status": "CONVERTED",
+      "reason": "Requires a current Employee or Lead session. The company-scoped receipt writer validates the employee, source version and authority before recording a read on their own leave or time correction.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
       "path": "src/app/app/employee-hours/actions.ts",
       "tags": [
         "server-action"
@@ -1945,7 +1960,9 @@
     },
     {
       "path": "src/app/app/exchange/open-shifts/actions.ts",
-      "tags": ["server-action"],
+      "tags": [
+        "server-action"
+      ],
       "status": "CONVERTED",
       "reason": "The open shift form uses current session proof and the same host-bound service and marketplace gate as the API.",
       "isolatedBehavior": "BOUND_APPLICATION"

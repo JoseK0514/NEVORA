@@ -268,7 +268,7 @@ function CorpCorrectionDetail({item,decision,zone,receiptControl}:{receiptContro
    {decision?<CorpRows><li><CorpRow bold title={t.decidedBy(statusWord(decision.status,lang),decision.by)} detail={sentAt(decision.at,zone,lang)}/></li></CorpRows>:null}
    <CorpBody>{decision?<span className="c-line3">{t.yourNote}</span>:null}<p className="c-hours-note">{item.reason}</p>
     {decision?.note?<><span className="c-line3 c-hours-gap">{t.managerNote}</span><p className="c-hours-note">{decision.note}</p></>:null}</CorpBody>
-   {receiptControl}
+   {receiptControl?<CorpBody>{receiptControl}</CorpBody>:null}
   </CorpCard>
   {context.state==='confirmed'&&context.decisions.length?<CorpCard label={t.earlier}>
    <CorpRows>{context.decisions.map((d,index)=><li key={index}><CorpRow bold title={t.earlierLine(d.status==='APPROVED',sentAt(d.decidedAt,zone,lang))} detail={interval(d.startAt,d.endAt,zone,lang)+(d.note?` · ${d.note}`:'')}/></li>)}</CorpRows>

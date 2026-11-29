@@ -11,7 +11,7 @@ export type MomentsLang = "en" | "es";
 const en = {
   // A request the server recorded and a manager has yet to decide.
   requestSent: "Request sent",
-  timeOffLine: "Your manager decides. Keep your scheduled shifts until it is approved.",
+  timeOffLine: "Your manager decides. If you see a shift during approved time off, tell your manager.",
   viewRequest: "View my request",
   anotherRequest: "Make another request",
   // Shift changes, by what was sent.
@@ -119,7 +119,7 @@ const en = {
 
 const es: typeof en = {
   requestSent: "Solicitud enviada",
-  timeOffLine: "Tu gerente decide. Mantén tus turnos programados hasta que se apruebe.",
+  timeOffLine: "Tu gerente decide. Si ves un turno durante tus días libres aprobados, avísale.",
   viewRequest: "Ver mi solicitud",
   anotherRequest: "Hacer otra solicitud",
   calloutSent: "Aviso enviado",

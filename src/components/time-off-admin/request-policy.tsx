@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { requestPolicyCopy, requestedPaidMinutes } from './request-policy-model';
 import { readOwnPaidTime, type PtoAccount, type PtoPolicy } from '@/lib/workforce/pto-client';
 import { hoursText } from './copy';
+import { dateText } from '../employee-mobile/mobile-format';
 
 
 type Load = { state: 'loading' } | { state: 'failed' } | { state: 'signed_out' } | { state: 'denied' } | { state: 'ready'; policies: PtoPolicy[]; account: PtoAccount };
@@ -45,7 +46,7 @@ export function RequestPolicyFields({ value, onChange, dates, lang, disabled, lo
         <p>{t.available}: {balance === undefined ? '—' : hoursText(balance)} · {t.charge}: {charge === null ? '—' : hoursText(charge)}</p>
         {charge === null ? <p>{t.chooseDates}</p> : balance !== undefined && balance >= charge ? <p>{t.after}: {hoursText(balance - charge)}</p> : balance !== undefined ? <p>{t.insufficient}</p> : null}
         {!dates.partial ? <p>{t.calendar} {hoursText(policy.fullDayMinutes)} / {lang === 'es' ? 'día' : 'day'}.</p> : null}
-        <p>{t.pending}</p>
+        <p>{load.state === 'ready' && load.account.checkedOn ? <>{t.checkedOn} <time dateTime={load.account.checkedOn}>{dateText(load.account.checkedOn,lang,{month:'short',day:'numeric',year:'numeric'})}</time>. </> : null}{t.pending}</p>
       </> : !value ? <p>{t.noCharge}</p> : null}
     </div>
   </div>;

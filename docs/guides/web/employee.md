@@ -121,7 +121,7 @@ Ask management about hours, amounts or payment timing.
 
 **Requests** links to time corrections in **Time** and agreed-hours changes in **Availability**. To find an older swap or callout, open your shift request history and choose its submission month.
 
-**Profile and settings** shows your personal account tools. Ask your manager to correct your employment details, including the locations where you can work. Passkeys, calendar
+**Profile and settings** shows your personal account tools. Check your own phone and email if they are on file. Ask your manager to correct your employment details, including the locations where you can work. Passkeys, calendar
 and device alerts are offered only when configured. Browser notification consent,
 device enrollment and actual notification delivery are different states. Keep
 checking Schedule and Requests even if no alert arrives. Sign out on shared

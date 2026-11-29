@@ -4,6 +4,8 @@ import {entryInTimecardPeriod,projectTimecard,timecardDayBoundaries} from '../..
 import {workedMinutes} from './home-b';
 import {workedByDay} from './home-week';
 import {timeWeek} from '../employee-mobile/hours-model';
+import {entry as payrollEntry,input as payrollFixture} from '../../lib/payroll/native/fixtures.test-support';
+import {classifyRecordedTime} from '../../lib/payroll/native/time';
 
 const breakStart='2026-11-16T03:45:00Z', breakEnd='2026-11-16T04:15:00Z';
 const punchStart='2026-11-16T02:00:00Z', punchEnd='2026-11-16T06:00:00Z';
@@ -27,6 +29,28 @@ it('reconciles the same Sunday night punch and break in Monday’s Home, Time an
   expect(workedMinutes(data)).toBe(120);
   expect([...workedByDay(data)!]).toEqual([['2026-11-16',120]]);
   expect(data.today.entries[0]).toMatchObject({clockInAt:punchStart,clockOutAt:punchEnd,elapsedSeconds:14400,breakSeconds:1800});
+});
+
+it('reconciles original Monday hours to the same finalized payroll inputs under the fictional meal policy',()=>{
+  const hours=timeWeek(read(punchStart,punchEnd,'2026-11-16T16:00:00Z',undefined,[rawBreak]));
+  const input=payrollFixture(), native=payrollEntry('tablet-punch',punchStart,punchEnd);
+  input.period={startDate:'2026-11-16',endDate:'2026-11-22'};
+  input.timecards[0].period={startDate:'2026-11-01',endDate:'2026-11-30'};
+  native.breaks=[{id:rawBreak.id,startAt:breakStart,endAt:breakEnd,typeId:'MEAL'}];
+  input.timecards[0].entries=[native];
+  const paidSeconds=()=>{
+    const result=classifyRecordedTime(input);
+    const inPeriod=result.pieces.filter(part=>part.start>=result.payLeft&&part.end<=result.payRight);
+    const total=inPeriod.reduce((sum,part)=>sum+(part.end-part.start),BigInt(0));
+    return {payable:Number(total/BigInt(1000000000)),unpaid:Number(result.unpaidBreakNanoseconds/BigInt(1000000000))};
+  };
+  expect(hours).toMatchObject({worked:7200,breaks:900});
+  expect(paidSeconds()).toEqual({payable:6300,unpaid:900});
+  native.endAt='2026-11-16T06:15:00Z';
+  native.sourceKind='ADJUSTMENT';native.adjustmentId='approved-end-change';native.recordedVersion=null;
+  expect(paidSeconds()).toEqual({payable:7200,unpaid:900});
+  native.breaks[0].typeId=null;
+  expect(paidSeconds).toThrow('BREAK_PAY_BASIS_REQUIRED');
 });
 
 it('splits an in-week overnight punch at local midnight and includes an open break only through observation',()=>{

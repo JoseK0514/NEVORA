@@ -300,7 +300,7 @@ export function CorrectionDetailB({item,decision,zone,receiptControl}:{receiptCo
     {decision?<p className="eb-said__k">{T.yourNote}</p>:null}<p className="eb-said__v">{item.reason}</p>
     {decision?.note?<><p className="eb-said__k eb-said__k--gap">{T.managersNote}</p><p className="eb-said__v">{decision.note}</p></>:null}
    </div>
-   {receiptControl}
+   {receiptControl?<div className="eb-said">{receiptControl}</div>:null}
   </BCard>
   {context.state==='confirmed'&&context.decisions.length?<BCard title={T.earlierDecisions} id="b-hours-earlier">
    <BList>{context.decisions.map((d,index)=><BRow key={index} title={keepWhole(`${d.status==='APPROVED'?T.approved:T.declined} · ${sent(d.decidedAt)}`)} sub={keepWhole(when(d.startAt,d.endAt)+(d.note?` · ${d.note}`:''))}/>)}</BList>

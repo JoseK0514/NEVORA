@@ -5,6 +5,8 @@ import {seedOwnedApp} from './owned-app-fixture';
 import {fixtureProof} from './shift-change-api';
 import {seedEmployeeHours} from './employee-hours-fixture';
 import {readEmployeeHours} from '../../lib/data/employee-hours.server';
+import {readEmployeeHome} from '../../lib/data/employee-home.server';
+import {recordEmployeeAttentionReceipt} from '../../lib/data/employee-attention-receipts.server';
 import {submitEmployeeHoursCorrection} from '../../lib/data/employee-hours-write.server';
 import {reviewTimeCorrection} from '../../lib/time-corrections/service';
 import {parsePeriod} from '../../lib/timecards/project';
@@ -101,7 +103,7 @@ it('bounds changing-source retries and still refuses current authority loss',asy
 });
 
 it('reconciles an overnight punch before and after an Owner decision across two adjacent periods', async () => {
- const {db,q,proof,f}=await setup();
+ const {db,q,proof,peer,f}=await setup();
  try {
   const owner=await fixtureProof(db.executor,'QAOWNER');
   // Fixture always stays in the past, including a run just after the start of Monday.
@@ -136,11 +138,38 @@ it('reconciles an overnight punch before and after an Owner decision across two 
   const basis=corr(await readEmployeeHours(proof,db.executor,'corrections','list')).basis;
   const proposal={operationId:randomUUID(),kind:'ENTRY_BOUNDARY',timeEntryId:f.entryId,proposedStartAt:at(-2*3600000),proposedEndAt:at(proposedEnd),reason:'Tablet recorded the end early'} as const;
   expect((await submitEmployeeHoursCorrection(proof,{basis,command:proposal},db.executor)).status).toBe('recorded');
+  async function outcome() {
+   return corr(await readEmployeeHours(proof,db.executor,'corrections',proposal.operationId));
+  }
+  async function visibleHomeOutcome() {
+   const home=await readEmployeeHome(proof,db.executor);
+   if(!('snapshot' in home))throw Error('Expected employee Home projection');
+   return home.snapshot.attention.find(item=>item.ref.kind==='TIME_CORRECTION'&&item.ref.id===proposal.operationId);
+  }
+  const pending=(await outcome()).receipt;
+  if(pending?.state!=='unread')throw Error('Expected unread pending revision');
+  expect(pending.version).toBe('r:1');
+  const pendingCommand={kind:'MARK_READ',ref:{kind:'TIME_CORRECTION',id:proposal.operationId,version:pending.version},
+   operationId:pending.operationId,authority:pending.authority} as const;
   const queue=await readManagerTimeCorrections(owner,db.executor);
   expect(queue).toMatchObject({state:'ready',requests:expect.arrayContaining([expect.objectContaining({id:proposal.operationId,status:'PENDING'})])});
   expect((await paired(period)).recordedNanoseconds).toBe(workNs(after));
   expect((await reviewTimeCorrection(owner,{operationId:randomUUID(),requestId:proposal.operationId,expectedRevision:1,decision:'APPROVE',note:'Confirmed the end time'},db.executor)).status).toBe('approved');
-  expect(corr(await readEmployeeHours(proof,db.executor,'corrections',proposal.operationId)).decisions[0]).toMatchObject({status:'APPROVED',note:'Confirmed the end time'});
+  const decision=await outcome();
+  expect(decision.decisions[0]).toMatchObject({status:'APPROVED',note:'Confirmed the end time'});
+  const approved=decision.receipt;
+  if(approved?.state!=='unread')throw Error('Expected unread approved revision');
+  expect(approved.version).toBe('r:2');
+  expect((await visibleHomeOutcome())?.href).toBe('/app/my-time?view=corrections&requestId='+proposal.operationId+'&from=home');
+  expect(await recordEmployeeAttentionReceipt(proof,pendingCommand,db.executor)).toMatchObject({status:'conflict',reason:'source_changed'});
+  const decisionCommand={kind:'MARK_READ',ref:{kind:'TIME_CORRECTION',id:proposal.operationId,version:approved.version},
+   operationId:approved.operationId,authority:approved.authority} as const;
+  expect(await recordEmployeeAttentionReceipt(peer,decisionCommand,db.executor)).toMatchObject({status:'blocked',reason:'review_authority'});
+  const saved=await recordEmployeeAttentionReceipt(proof,decisionCommand,db.executor);
+  expect(saved).toMatchObject({status:'committed',version:'r:2'});
+  expect(await recordEmployeeAttentionReceipt(proof,decisionCommand,db.executor)).toEqual(saved);
+  expect((await outcome()).receipt).toEqual({state:'read'});
+  expect(await visibleHomeOutcome()).toBeUndefined();
   expect(await readManagerTimeCorrections(owner,db.executor)).toMatchObject({state:'ready',requests:[]});
   expect((await paired(period)).recordedNanoseconds).toBe(workNs(proposedEnd));
   expect(await rawWeek()).toEqual(original);

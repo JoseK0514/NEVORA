@@ -34,6 +34,11 @@ it('turns canonical approval into a stable assigned repair and preserves the pub
  expect(await reviewTimeOffRequest({requestId,managerId:'manager',proof:f.manager,status:'APPROVED'},f.db.executor)).toBe(false);
  const again=await readLeaveStaffing(f.owner,selector,f.db.executor);
  expect(again.state==='ready'&&again.items.map(i=>i.id)).toEqual([`LEAVE_STAFFING:${requestId}:shift`]);
+ expect(await reviewTimeOffRequest({requestId,managerId:'owner',proof:f.owner,status:'CANCELLED'},f.db.executor)).toBe(true);
+ const closed = await readLeaveStaffing(employee,selector,f.db.executor);
+ expect(closed.state==='ready'&&closed.items).toEqual([]);
+ expect(await f.q('SELECT employee_id FROM schedule_publication_revision_shifts WHERE id=$1',['captured'])).toEqual([{employee_id:'target'}]);
+ expect(await f.q('SELECT reviewed_by,cancelled_by FROM time_off_requests WHERE id=$1',[requestId])).toEqual([{reviewed_by:'manager',cancelled_by:'owner'}]);
 });
 it('does not clear repair for a draft deletion; a canonical publication clears the conflict',async()=>{
  await reviewTimeOffRequest({requestId,managerId:'manager',proof:f.manager,status:'APPROVED'},f.db.executor);

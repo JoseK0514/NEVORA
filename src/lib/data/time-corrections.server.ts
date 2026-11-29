@@ -107,10 +107,9 @@ const publicRequestJson = (alias: string) => `jsonb_build_object(
   'reason',${alias}.reason,
   'requestedByName',CASE WHEN ${alias}.requested_by_employee_id<>${alias}.employee_id
     THEN (SELECT trim(concat_ws(' ',requester.first_name,requester.last_name)) FROM employees requester WHERE requester.id=${alias}.requested_by_employee_id) ELSE NULL END,
-  'baseChanged',CASE WHEN ${alias}.kind='MISSING_ENTRY' THEN
-    effective.adjustment_id IS DISTINCT FROM CASE WHEN latest.event_kind='APPROVED' THEN latest.adjustment_id ELSE ${alias}.base_adjustment_id END
-    ELSE effective.adjustment_id IS DISTINCT FROM ${alias}.base_adjustment_id
-      OR effective.recorded_version::text IS DISTINCT FROM ${alias}.source_snapshot->>'sourceVersion' END,
+  'baseChanged',effective.adjustment_id IS DISTINCT FROM
+    CASE WHEN latest.event_kind='APPROVED' THEN latest.adjustment_id ELSE ${alias}.base_adjustment_id END
+    OR (${alias}.kind<>'MISSING_ENTRY' AND effective.recorded_version::text IS DISTINCT FROM ${alias}.source_snapshot->>'sourceVersion'),
   'context',${contextJson(`${alias}.kind`)}
 )`;
 

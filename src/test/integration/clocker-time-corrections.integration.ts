@@ -286,6 +286,8 @@ describe('D2 append-only time correction protocol', () => {
     const manager=await readManagerTimeCorrections(ownerProof,f.db.executor);
     expect(employee.state).toBe('ready');expect(manager.state).toBe('ready');
     if(employee.state!=='ready'||manager.state!=='ready')throw Error('Protected context unavailable');
+    expect(employee.requests.find(r=>r.id===second.requestId)?.baseChanged).toBe(false);
+    expect(employee.requests.find(r=>r.id===first.requestId)?.baseChanged).toBe(true);
     for(const item of [employee.requests.find(r=>r.id===pending.requestId)!,manager.requests[0]]){
       expect(item.context).toMatchObject({state:'confirmed',sourceKind:'ADJUSTMENT',startAt:canonical.start,endAt:canonical.end,totalDecisions:3});
       expect(item.baseChanged).toBe(false);
@@ -299,9 +301,11 @@ describe('D2 append-only time correction protocol', () => {
   it('D2-CODEX-006 reads canonical break supersessions without changing classification or raw time',async()=>{
     const entry=await seedClosedEntry({withBreak:true});
     const raw=await f.q('SELECT * FROM break_entries WHERE id=$1',[entry.breakId]);
+    const approvedBreaks:string[]=[];
     for(const [start,end] of [[189,176],[188,177]]){
       const request=mustBePending(await submitTimeCorrection(employeeProof,{operationId:randomUUID(),kind:'BREAK_BOUNDARY',timeEntryId:entry.id,breakEntryId:entry.breakId!,proposedStartAt:isoAgo(start),proposedEndAt:isoAgo(end),reason:'Fictional break supersession.'},f.db.executor));
       expect((await approve(request.requestId)).status).toBe('approved');
+      approvedBreaks.push(request.requestId);
     }
     const pending=mustBePending(await submitTimeCorrection(employeeProof,{operationId:randomUUID(),kind:'BREAK_BOUNDARY',timeEntryId:entry.id,breakEntryId:entry.breakId!,proposedStartAt:isoAgo(187),proposedEndAt:isoAgo(178),reason:'Pending break proposal is not effective.'},f.db.executor));
     const [canonical]=await f.q<{start:string;end:string}>('SELECT start_at::text AS start,end_at::text AS end FROM nevora_effective_break_entries WHERE break_entry_id=$1',[entry.breakId]);
@@ -309,6 +313,8 @@ describe('D2 append-only time correction protocol', () => {
     expect(manager.state).toBe('ready');expect(employee.state).toBe('ready');
     if(manager.state!=='ready'||employee.state!=='ready')throw Error('Protected context unavailable');
     expect(manager.requests[0]).toMatchObject({id:pending.requestId,context:{state:'confirmed',startAt:canonical.start,endAt:canonical.end,totalDecisions:2}});
+    expect(employee.requests.find(item=>item.id===approvedBreaks[0])?.baseChanged).toBe(true);
+    expect(employee.requests.find(item=>item.id===approvedBreaks[1])?.baseChanged).toBe(false);
     expect(employee.targets.find(t=>t.breakEntryId===entry.breakId)?.context).toMatchObject({startAt:canonical.start,endAt:canonical.end,totalDecisions:2});
     expect(await f.q('SELECT * FROM break_entries WHERE id=$1',[entry.breakId])).toEqual(raw);
   });

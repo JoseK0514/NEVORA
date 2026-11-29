@@ -122,7 +122,7 @@ function FocusedReview({ request, origin, error, others, timeZone, lang, isOwner
     <CorpNav back={backTo(origin, lang)} title={t.request} titleId="request-nav-title" phoneOnly />
     {/* Closing F1 (NV-268): the card below names the person, so the band doesn't repeat it. */}
     <CorpTitle id="request-title" title={t.request} wide />
-    {error ? <p className="c-error" role="alert">{error === "pto-balance" ? t.ptoBalance : t.changed}</p> : null}
+    {error ? <p className="c-error" role="alert">{error === "pto-overlap" ? t.ptoOverlap : error === "pto-balance" ? t.ptoBalance : t.changed}</p> : null}
     {/* Review B6 (NV-093): one request card: who and its amber Waiting status, the dates, their note and when it was sent,
       * then that week's schedule and who else is off as rows of the same card. */}
     <CorpCard ariaLabel={timeOffText(t.card, { name: request.employeeName })}>
@@ -140,6 +140,7 @@ function FocusedReview({ request, origin, error, others, timeZone, lang, isOwner
       </div>
       <CorpRows label={t.week}>
         {isOwner && request.ptoPolicyId ? <li><CorpRow href={balanceFromReviewHref(request.employeeId, request.id, origin)} title={ptoCopy(lang).accountTitle} chevron /></li> : null}
+        {error === "pto-overlap" ? <li><CorpRow href="/app/requests?tab=approved" title={t.approvedList} chevron /></li> : null}
         <li><CorpRow href={`/app/schedule?week=${encodeURIComponent(week)}`} bold title={t.seeSchedule} chevron /></li>
         {offNames ? <li><CorpRow title={offLabel} value={offNames.length ? offNames.join(", ") : t.none} valueTone="soft" /></li> : null}
       </CorpRows>
@@ -279,7 +280,7 @@ export async function ManagerTimeOff({ tab, error, reviewed, requestId, from, fi
       {/* R12: the kit's segmented control (its thumb slides once the round-2 kit lands). */}
       <CorpSegments label={t.sections} items={tabs.map(item => ({ href: `/app/requests?tab=${item.id}`, current: selected.id === item.id,
         label: <LeaveTabLabel>{countLabel(item.id === "pending" ? waiting ? timeOffText(t.count, { count: waiting }) : t.waiting : t[item.id])}</LeaveTabLabel> }))} />
-      {error ? <p className="q-error q-first" role="alert">{error === "self_review" ? t.selfReview : error === "leave_scope" ? t.scopeReview : error === "pto-balance" ? t.ptoBalance : t.refused}</p> : null}
+      {error ? <p className="q-error q-first" role="alert">{error === "self_review" ? t.selfReview : error === "leave_scope" ? t.scopeReview : error === "pto-overlap" ? t.ptoOverlap : error === "pto-balance" ? t.ptoBalance : t.refused}</p> : null}
       {/* Closing F1 (NV-077): each waiting row carries the staffing check and the compact Decline / Approve, as on Things to
         do (this replaces Release 1's "no decision in the list"; the row still opens the request with its shifts).
         Final polish (confirmations A #8, #9, #25): a decision's result is the first row of the list's card (it was a grey

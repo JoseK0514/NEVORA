@@ -21,6 +21,12 @@ it('time_off_decision_returns_without_provider_contact using session manager ide
  const data=new FormData();data.set('requestId','r1');data.set('decision','APPROVED');data.set('managerId','other');
  try{await expect(reviewTimeOffAction(data)).rejects.toThrow('reviewed=1&decided=timeoff-approved');expect(reviewTimeOffRequest).toHaveBeenCalledWith({requestId:'r1',managerId:'M',status:'APPROVED',proof:{employee:{id:'M',role:'MANAGER'},sessionTokenHash:'a'.repeat(64)}});expect(requireRoles).toHaveBeenCalledWith(['OWNER','MANAGER']);expect(provider).not.toHaveBeenCalled();}finally{rs.unstubAllGlobals();}
 });
+it('keeps the original waiting request in focus when approved paid time overlaps',async()=>{
+  rs.mocked(reviewTimeOffRequest).mockRejectedValueOnce(new Error('pto_overlapping_approval'));
+  const form = new FormData();
+  for (const [key,value] of Object.entries({requestId:'request1',decision:'APPROVED',returnTo:'inbox',returnFilter:'planning'})) form.set(key,value);
+  await expect(reviewTimeOffAction(form)).rejects.toThrow('redirect:/app/requests?tab=pending&error=pto-overlap&requestId=request1&from=inbox&filter=planning');
+});
 it.each([false,'outbox failure'] as const)('failed_decision_has_no_success_intent: %s',async result=>{
  if(result===false)rs.mocked(reviewTimeOffRequest).mockResolvedValue(false);else rs.mocked(reviewTimeOffRequest).mockRejectedValue(new Error(result));
  const data=new FormData();data.set('requestId','r1');data.set('decision','APPROVED');await expect(reviewTimeOffAction(data)).rejects.toThrow(result===false?'error=review':result);
