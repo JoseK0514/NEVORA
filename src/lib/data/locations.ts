@@ -1,5 +1,5 @@
 import {mutationTransaction} from './transaction-composition';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { Location } from '../domain';
 import type { SqlExecutor, SqlStatement } from '../notifications/types';
 import { neonNotificationExecutor } from './notification-transactions';
@@ -49,12 +49,21 @@ async function mutate(statements:SqlStatement[],executor:SqlExecutor,proof:Sessi
    throw locationRetirementError(error) ?? error;
  }
 }
-export async function createLocation(input: { name: string; shortName: string; clockerKey?: string; address?: string | null; actorEmployeeId: string; proof: SessionMutationProof }, executor?: SqlExecutor): Promise<CatalogLocation> {
+export async function createLocation(input: { name: string; shortName: string; clockerKey?: string; address?: string | null; operationId?: string; actorEmployeeId: string; proof: SessionMutationProof }, executor?: SqlExecutor): Promise<CatalogLocation> {
  assertManagementProof(input.proof,input.actorEmployeeId);
- const profile=names(input),address=normalizeAddress(input.address),id=randomUUID(),key=input.clockerKey??`location-${id}`;
- if(key.length>64||!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(key))throw new Error('Clocker key must be lowercase URL-safe text up to 64 characters.');
+ const profile=names(input),address=normalizeAddress(input.address)??null;
+ const operation=input.operationId;
+ if(operation!==undefined&&!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(operation))throw new Error('A valid location request is required.');
  const sql=executor??neonNotificationExecutor(),workspace=await getWorkspace(sql);
- return mutate([...workspaceReadGuard(workspace),...actorGuard(input.actorEmployeeId),...managementSessionStatements(input.proof,input.actorEmployeeId,['OWNER']),{text:`INSERT INTO locations(id,workspace_id,clocker_key,name,short_name,active,address) VALUES($1,$2,$3,$4,$5,true,$6) RETURNING ${catalogFields}`,values:[id,workspace.id,key,profile.name,profile.shortName,address??null]}],sql,input.proof,input.actorEmployeeId);
+ // The same Owner can verify their original insert after a lost response. Another workspace or Owner has a different ID.
+ const id=operation?'loc-'+createHash('sha256').update(JSON.stringify([workspace.id,input.actorEmployeeId,operation.toLowerCase()])).digest('hex').slice(0,32):randomUUID();
+ const key=input.clockerKey??`location-${id}`;
+ if(key.length>64||!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(key))throw new Error('Clocker key must be lowercase URL-safe text up to 64 characters.');
+ const values=[id,workspace.id,key,profile.name,profile.shortName,address];
+ return mutate([...workspaceReadGuard(workspace),...actorGuard(input.actorEmployeeId),...managementSessionStatements(input.proof,input.actorEmployeeId,['OWNER']),
+  {text:`INSERT INTO locations(id,workspace_id,clocker_key,name,short_name,active,address) VALUES($1,$2,$3,$4,$5,true,$6) ON CONFLICT(id) DO NOTHING`,values},
+  {text:`SELECT (CASE WHEN EXISTS(SELECT 1 FROM locations WHERE id=$1 AND workspace_id=$2 AND clocker_key=$3 AND name=$4 AND short_name=$5 AND address IS NOT DISTINCT FROM $6 AND active) THEN '1' ELSE 'location_version_conflict' END)::integer`,values},
+  {text:`SELECT ${catalogFields} FROM locations WHERE id=$1 AND workspace_id=$2`,values:[id,workspace.id]}],sql,input.proof,input.actorEmployeeId);
 }
 /** Owner catalog edit with exact timestamp-text concurrency; catalog deactivation retains referenced operational history. */
 export async function updateLocation(input: { id: string; name: string; shortName: string; address?: string | null; active: boolean; expectedUpdatedAt: string; actorEmployeeId: string; proof: SessionMutationProof }, executor?: SqlExecutor): Promise<CatalogLocation> {

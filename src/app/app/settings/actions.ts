@@ -63,6 +63,7 @@ export async function createLocationAction(
   const proof = await requireSessionMutationProof();
   try {
     await createLocation({
+      operationId: value(data, "operationId") || undefined,
       name: value(data, "name"),
       shortName: value(data, "shortName"),
       address: addressField(data),

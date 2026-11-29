@@ -29,6 +29,8 @@ export function NewLocationForm({
   const [unconfirmed, setUnconfirmed] = useState(false);
   const [name, setName] = useState("");
   const [shortName, setShortName] = useState("");
+  const original = useRef<FormData | null>(null);
+  const createOperation = useRef<string | null>(null);
   const submitting = useRef(false);
   const form = useRef<HTMLFormElement>(null);
   const feedback = useRef<HTMLDivElement>(null);
@@ -49,7 +51,10 @@ export function NewLocationForm({
     event.preventDefault();
     if (submitting.current || success) return;
     if (!event.currentTarget.checkValidity()) return;
-    const data = new FormData(event.currentTarget);
+    const data = original.current ?? new FormData(event.currentTarget);
+    createOperation.current ??= crypto.randomUUID();
+    data.set("operationId", createOperation.current);
+    original.current = data;
     submitting.current = true;
     setPending(true);
     setUnconfirmed(false);
@@ -57,14 +62,15 @@ export function NewLocationForm({
     clear();
     try {
       const saved = await action(data);
+      if (saved.error || saved.success) original.current = null;
       setUnconfirmed(!saved.error && !saved.success);
       setResult(saved.error || saved.success ? saved : {
-        error: t.mayNotHaveSaved(Places),
+        error: t.retrySame,
       });
     } catch {
       setUnconfirmed(true);
       setResult({
-        error: t.mayNotHaveSavedTwice(Places),
+        error: t.retrySame,
       });
     } finally {
       submitting.current = false;
@@ -73,6 +79,8 @@ export function NewLocationForm({
   }
 
   function addAnother() {
+    createOperation.current = null;
+    original.current = null;
     form.current?.reset();
     setName("");
     setShortName("");
@@ -92,7 +100,7 @@ export function NewLocationForm({
         data-done={success ? "" : undefined} {...handlers}>
         {/* P9: Return moves to the next field and never submits; the page's Add submits. */}
         <ReturnToNext />
-        <fieldset disabled={pending || success} className="c-setb-fieldset">
+        <fieldset disabled={pending || unconfirmed || success} className="c-setb-fieldset">
           <FieldErrors errors={errors}>
             <div className="c-card__body c-setb-fields">
               <FieldB label={t.name} inputRef={nameInput} id="new-location-name" name="name" required pattern=".*\S.*" maxLength={160} value={name} onChange={(event) => setName(event.target.value)}
@@ -108,13 +116,13 @@ export function NewLocationForm({
         </fieldset>
         {success ? null : <CorpFormFooter>
           <CorpButtonLink href="/app/settings/locations" kind="secondary">{t.cancel}</CorpButtonLink>
-          <button type="submit" className="c-btn" disabled={pending}><ButtonLabel pending={pending} idle={t.add} busy={t.adding} /></button>
+          <button type="submit" className="c-btn" disabled={pending}><ButtonLabel pending={pending} idle={unconfirmed ? t.retryAdd : t.add} busy={t.adding} /></button>
         </CorpFormFooter>}
         <p className="c-sr" role="status">{pending ? t.savingPlace(place) : ""}</p>
         {/* Leaving with typed entries that are not added asks first (Nov 21, 2026); not once it is added. */}
-        <FormDiscardGuard off={success} lang={lang} />
+        <FormDiscardGuard off={pending || unconfirmed || success} lang={lang} />
       </form>
-      {result.error ? <ResultB innerRef={feedback} tone="urgent" title={unconfirmed ? t.notSavedYet : t.notAdded(words.location)}
+      {result.error ? <ResultB innerRef={feedback} tone="urgent" title={unconfirmed ? t.addUnconfirmed : t.notAdded(words.location)}
         action={<CorpLink large href="/app/settings/locations">{t.checkPlaces(Places)}</CorpLink>}>{result.error}</ResultB> : null}
       {success ? <ResultB innerRef={feedback} tone="done" title={t.added(words.location)}
         action={<CorpLink large href="/app/schedule/settings">{t.nextStaffing}</CorpLink>} /> : null}

@@ -83,3 +83,16 @@ it('keeps optional addresses on the catalog and shares them only on authorized o
     await db.dispose();
   }
 });
+
+it('recovers the same catalog location after a lost generated-key reply and rejects changed retry data', async () => {
+  const {db, q, owner} = await companyAccessFixture();
+  try {
+    const input = {name:'Fictional North',shortName:'North',actorEmployeeId:owner.employee.id,proof:owner,operationId:'41ed5a73-b928-4596-96b7-c2be9fb8c41c'};
+    const [first,replay] = await Promise.all([createLocation(input,db.executor),createLocation(input,db.executor)]);
+    expect(replay.id).toBe(first.id);
+    expect(replay.clockerKey).toBe(first.clockerKey);
+    await expect(createLocation({...input,name:'Different intention'},db.executor)).rejects.toThrow();
+    expect(await q("SELECT id FROM locations WHERE name='Fictional North'")).toEqual([{id:first.id}]);
+    expect(await q("SELECT id FROM locations WHERE name='Different intention'")).toEqual([]);
+  } finally { await db.dispose(); }
+});
