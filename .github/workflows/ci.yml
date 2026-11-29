@@ -747,6 +747,9 @@ jobs:
       - name: Matching mobile availability owner readiness regressions
         if: ${{ matrix.suite == 'navigation' }}
         run: node --test scripts/availability-form-readiness.check.mjs
+      - name: Notification read completion before navigation
+        if: ${{ matrix.suite == 'attention' }}
+        run: node --test scripts/attention-navigation-readiness.check.mjs
       - name: Actual React private-intent clearance regression
         if: ${{ matrix.suite == 'attention' }}
         run: node scripts/attention-intent-readiness.check.mjs
