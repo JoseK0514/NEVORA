@@ -117,3 +117,23 @@ it('reconciles a lost Owner response for a legacy request and keeps its repair u
  await f.q("DELETE FROM employee_sessions WHERE employee_id='manager'");
  await expect(read(f.manager)).rejects.toThrow();
 });
+
+it('preserves approved staffing obligations when new time-off intake is closed, without broadening access',async()=>{
+ await reviewTimeOffRequest({requestId,managerId:'manager',proof:f.manager,status:'APPROVED'},f.db.executor);
+ const {saveWorkspacePresentation}=await import('../../lib/workspace-presentation/service');
+ await saveWorkspacePresentation(f.owner,{section:'modules',disabled:['timeOff'],expectedRevision:0,operationId:randomUUID()},f.db.executor);
+ for(const actor of [f.owner,f.manager,employee]){
+  const result=await readLeaveStaffing(actor,selector,f.db.executor);
+  expect(result.state==='ready'&&result.items).toMatchObject([{requestId,state:'repair_required',employeeId:'target',overlapMinutes:240}]);
+  expect(JSON.stringify(result)).not.toContain('PRIVATE LEAVE NOTE');
+ }
+ await expect(createTimeOffRequest({requestId:randomUUID(),employeeId:'target',proof:employee,startDate:'2030-10-09',endDate:'2030-10-09'},f.db.executor)).rejects.toThrow(/feature_intake_closed:timeOff/);
+ expect(await readLeaveStaffing(employee,{...selector,employeeId:'owner'},f.db.executor)).toEqual({state:'unavailable',reason:'access_denied'});
+ const scope=await readOwnerOperationalScope(f.owner,'manager',f.db.executor);if(scope.state!=='ready')throw Error('Fixture scope');
+ const c=scope.data.current;
+ await assignOperationalScope(f.owner,'manager',{action:'ASSIGN',operationId:randomUUID(),expectedEmployeeVersion:c.employeeUpdatedAt,expectedRoleGeneration:c.roleGeneration,expectedScopeRevision:c.scopeRevision,scope:{mode:'LOCATIONS',locationIds:['loc-1']}},f.db.executor);
+ const restricted=await readLeaveStaffing(f.manager,selector,f.db.executor);
+ expect(restricted.state==='ready'&&restricted.items).toEqual([]);
+ await f.q("DELETE FROM employee_sessions WHERE employee_id='target'");
+ expect(await readLeaveStaffing(employee,selector,f.db.executor)).toEqual({state:'unavailable',reason:'access_denied'});
+});

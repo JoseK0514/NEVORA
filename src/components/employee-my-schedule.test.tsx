@@ -120,3 +120,14 @@ it('v5: the chosen day, then what is coming up later this week; earlier days sta
   expect(markup).toContain('href="/app/schedule?week=2026-10-12&amp;day=2026-10-12"');
   expect(markup.match(/class="q-wk"/g)).toHaveLength(1);
 });
+
+it('keeps Open shifts selected when moving to the previous or next week',()=>{
+ const output=html({view:'open',openShifts:{available:[open],requested:[]}});
+ expect(output).toContain('href="/app/schedule?week=2026-10-05&amp;view=open"');
+ expect(output).toContain('href="/app/schedule?week=2026-10-19&amp;view=open"');
+});
+
+it('keeps Open shifts when returning to Today',()=>{
+ const output=renderToStaticMarkup(createElement(EmployeeMySchedule,{...base,weekStart:'2026-10-19',view:'open',openShifts:{available:[],requested:[]}}));
+ expect(output).toContain('href="/app/schedule?week=2026-10-12&amp;day=2026-10-12&amp;view=open"');
+});

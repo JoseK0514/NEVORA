@@ -148,7 +148,7 @@ export function EmployeeMySchedule(props: EmployeeMyScheduleProps & { corporate?
   const zoneName = timeZone.split('/').at(-1)?.replaceAll('_', ' ') ?? timeZone;
   const swapIntent = props.intent === 'swap' && modules.marketplace && view === 'mine';
   const swapCount = swapIntent ? shifts.filter(shift => swappable(shift, today, observedAt, timeZone)).length : 0;
-  const keep = swapIntent ? '&intent=swap' : '';
+  const keep = view === 'open' ? '&view=open' : swapIntent ? '&intent=swap' : '';
   const nameOf = (id: string) => locations.find(location => location.id === id)?.shortName?.trim() ?? '';
   const unpublishedNames = (props.unpublishedLocationIds ?? []).map(nameOf).filter(Boolean);
   const publishedNames = [...new Set(shifts.map(shift => nameOf(shift.locationId)).filter(Boolean))];
@@ -188,7 +188,7 @@ export function EmployeeMySchedule(props: EmployeeMyScheduleProps & { corporate?
       <Link className="q-bar__icon" href={`/app/schedule?week=${addDays(weekStart, -7)}${keep}`} aria-label={t.previousWeek}><CaretLeftIcon weight="bold" className="q-ic" aria-hidden="true" /></Link>
       <EmployeeMobileWeekPicker weekStart={weekStart} calendarHref={calendarHref} keep={view === 'open' ? '&view=open' : keep}/>
       <Link className="q-bar__icon" href={`/app/schedule?week=${addDays(weekStart, 7)}${keep}`} aria-label={t.nextWeekNav}><CaretRightIcon weight="bold" className="q-ic" aria-hidden="true" /></Link>
-      {weekStart !== currentWeek ? <Link className="q-weeknav__today" href={`/app/schedule?week=${currentWeek}&day=${today}`}>{t.today}</Link> : null}
+      {weekStart !== currentWeek ? <Link className="q-weeknav__today" href={`/app/schedule?week=${currentWeek}&day=${today}${keep}`}>{t.today}</Link> : null}
     </span>}>
       <QuietBarIcon href={calendarHref} label={t.addToCalendar}><CalendarCheckIcon weight="bold" className="q-ic" aria-hidden="true" /></QuietBarIcon>
     </QuietBar>
@@ -210,7 +210,7 @@ export function EmployeeMySchedule(props: EmployeeMyScheduleProps & { corporate?
         })}
       </nav>
 
-      {swapIntent ? <QuietList style={{ marginTop: 20 }}>
+      {swapIntent ? <QuietList style={{ marginTop: 'var(--b-space-20)' }}>
         <QuietRow variant="tint" avatar={<ArrowsLeftRightIcon weight="bold" className="q-ic" aria-hidden="true" />} title={<span role="status">{swapCount ? t.swapTitle : t.swapNone}</span>}
           detail={swapCount ? t.swapTapTeammate : t.swapOnly}
           control={<Link className="q-bs" href={`/app/schedule?week=${weekStart}`}>{t.done}</Link>} />
@@ -219,7 +219,7 @@ export function EmployeeMySchedule(props: EmployeeMyScheduleProps & { corporate?
       {error ? <p className="q-help q-help--alert" role="alert">{t.confirmFailed} {typeof error === 'string' ? error : t.reviewTryAgain}</p> : null}
       {safeReceipt ? <p className="nv-sr" role="status">{t.scheduleConfirmed}</p> : null}
 
-      {review ? <QuietList style={{ marginTop: 20 }}>
+      {review ? <QuietList style={{ marginTop: 'var(--b-space-20)' }}>
         <li className="q-confrow">
           {acknowledged && props.acknowledgedRevisionId ? <Celebration kind="SCHEDULE_CONFIRMED" eventKey={`${weekStart}:${props.acknowledgedRevisionId}`} confirmed /> : null}
           <div className="q-row q-row--av">

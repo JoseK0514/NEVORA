@@ -6,7 +6,6 @@ import {addDays,isValidWeekStart} from '../date-utils';
 import {assertManagementProof,isManagementAuthorizationError} from '../data/management-session';
 import {assertEmployeeViewProof,employeeViewGuards,employeeReadLimits,readEmployeeWorkspace} from '../data/employee-profile.server';
 import {assertOperationalAccess,assertOriginalOperationalAccess,isOperationalAuthorizationError,operationalScopeStatements} from '../company-access/operational-scope.server';
-import {readActivePresentation} from '../workspace-presentation/service';
 import {workspaceReadGuard} from '../data/workspaces';
 import {neonNotificationExecutor} from '../data/sql-executor';
 import {employeeViewAuthority} from '../employee-view-authority.server';
@@ -38,9 +37,9 @@ export async function readLeaveStaffing(proof:SessionMutationProof,selector:Staf
       ?[...workspaceReadGuard(workspace),{text:'SELECT id FROM employees WHERE id=$1 ORDER BY id FOR SHARE',values:[proof.employee.id]},...operationalScopeStatements(proof,workspace,footprint,admission.authority)]
       :employeeViewGuards(proof,workspace);
     await executor.transaction([...employeeReadLimits,...authority()],signal);
-    const enabled=(await readActivePresentation(workspace.id,executor,{strict:true})).modules.timeOff;
+    // Closing intake must not hide obligations from already-saved leave.
     const employeeId=management?selected.employeeId??null:proof.employee.id;
-    const statement:SqlStatement=enabled?{
+    const statement:SqlStatement={
       text:`WITH latest AS (
         SELECT DISTINCT ON(week_start) id,revision_number FROM schedule_publication_revisions
         WHERE week_start IN($4::date-7,$4::date) ORDER BY week_start,revision_number DESC
@@ -66,7 +65,7 @@ export async function readLeaveStaffing(proof:SessionMutationProof,selector:Staf
         (SELECT COALESCE(jsonb_agg(to_jsonb(pairs)),'[]'::jsonb) FROM pairs) AS pairs
         FROM employee_sessions s WHERE s.token_hash=$2 AND s.employee_id=$3`,
       values:[workspace.id,proof.sessionTokenHash,proof.employee.id,selected.weekStart,selected.requestId??null,employeeId,admission?.scope.mode==='LOCATIONS'?admission.scope.locationIds:null],
-    }:{text:`SELECT clock_timestamp()::text AS "observedAt",floor(LEAST(45000,extract(epoch FROM(expires_at-clock_timestamp()))*1000))::integer AS "validForMs",'[]'::jsonb AS pairs FROM employee_sessions WHERE token_hash=$1 AND employee_id=$2`,values:[proof.sessionTokenHash,proof.employee.id]};
+    };
     const guards=[...employeeReadLimits,...authority()];
     const results=await executor.transaction([...guards,statement,...authority()],signal);
     const row=results[guards.length]?.[0] as {observedAt:string;validForMs:number;pairs:{leave:StaffingLeave;assignment:StaffingAssignment}[]}|undefined;
