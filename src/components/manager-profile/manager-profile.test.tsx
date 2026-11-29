@@ -124,7 +124,8 @@ describe('Owner and Manager Profile', () => {
     expect(html).not.toContain('<span>None</span>');
     expect(html).not.toMatch(/missing|missed/i);
     const ownerEmpty = render(owner, parseManagerProfile({ ...fixture('owner'), contact: { email: null, phone: null } }));
-    expect(ownerEmpty).toContain('href="/app/profile/edit"');
+    expect(ownerEmpty).toContain('href="/app/profile/edit?field=phone"');
+    expect(ownerEmpty).toContain('href="/app/profile/edit?field=email"');
     // Nov 1 upscale: label + grey value + chevron, never a teal inline action.
     expect(ownerEmpty).toMatch(/<b>Email<\/b><\/span><span class="q-rv q-rv--l">Not added<\/span><svg[^>]*class="q-chev"/);
     expect(ownerEmpty).not.toContain('q-rv--go');

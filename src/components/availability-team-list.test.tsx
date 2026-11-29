@@ -25,6 +25,15 @@ describe("availability review filters", () => {
     expect(matchesAvailabilityFilter(unavailable, "unavailable")).toBe(true);
     expect([missing, submitted, unavailable].every(item => matchesAvailabilityFilter(item, "all"))).toBe(true);
   });
+  it.each([
+    { submitted: false, message: "Ask the employee to confirm when they can work this week." },
+    { submitted: true, message: "The employee submitted this week with no available hours." },
+  ])("opens the availability status in place when submitted is $submitted", ({submitted, message}) => {
+    const html = renderToStaticMarkup(<AvailabilityTeamList planning employees={[{...base, submitted}]} />);
+    expect(html).toContain("<summary");
+    expect(html).toContain(message);
+    expect(html).not.toContain("/app/employees/");
+  });
   it("renders every submitted window, including two windows on the same day", () => {
     const html = renderToStaticMarkup(<AvailabilityTeamList employees={[{ ...base, state: "SUBMITTED", submitted: true, windowCount: 2, windows: [{ id: "am", dayOfWeek: 1, startTime: "06:00", endTime: "10:00" }, { id: "pm", dayOfWeek: 1, startTime: "18:00", endTime: "24:00" }] }]} employeeId={base.employeeId} />).replace(/\u00a0/g, " ");
     expect(html).toContain('id="employee-fictional-employee"');

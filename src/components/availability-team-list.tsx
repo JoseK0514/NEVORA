@@ -6,7 +6,7 @@ import { CaretDownIcon } from "@phosphor-icons/react/dist/ssr/CaretDown";
 import { usePortalLang } from "@/lib/i18n/portal-lang";
 import { availabilityCopy } from "./availability-copy";
 import { keepWhole } from "@/lib/keep-whole";
-import { CorpCard, CorpRow } from "@/components/corp/corp";
+import { CorpCard } from "@/components/corp/corp";
 import { BAvatar, BFilters } from "@/components/owner-b/b-kit";
 import type { AvailabilitySubmissionListItem } from "@/lib/data/availability-submissions";
 import type { AvailabilityRecord } from "@/lib/data/availability";
@@ -72,9 +72,6 @@ export function AvailabilityTeamList({ employees, employeeId, before, remind = n
     <div className="c-avteam__people">
     {filter === "all" && planning ? null : before}
     <p className="b-sr" role="status" aria-live="polite">{t.shown(visible.length)}</p>
-    {/* Phase 2 (Schedule tools, C10, Nov 23, 2026): the people are one white card, as on Team: the kit's filter chips (Not
-      * sent and Sent, each count said once, there) over the kit's rows; Remind everyone sits at the card's foot. A person
-      * who hasn't sent opens their page; a person who has opens their hours in place. */}
     <CorpCard id="availability-people" ariaLabel={t.people} footer={filter === "missing" && targets.length > 1 ? <ReminderBulkButton /> : undefined}>
     {employees.length ? <BFilters label={t.show} items={[
       { key: "all", label: t.all, count: employees.length, current: filter === "all", onSelect: () => setFilter("all") },
@@ -95,17 +92,14 @@ export function AvailabilityTeamList({ employees, employeeId, before, remind = n
         // Review B6 (NV-105): a person keeps one face tint on every screen (BAvatar).
         const face = <BAvatar name={employee.employeeName} size={40} />;
         return <li ref={selected ? target : undefined} tabIndex={-1} id={`employee-${employee.employeeId}`} data-selected={selected ? "true" : undefined} data-remind={remind && filter === "missing" && !employee.submitted ? "" : undefined} key={employee.employeeId}>
-          {/* Closing F1 (NV-104): a row that opens a page ends in a chevron; one that opens in place ends in a CaretDown that turns. */}
-          {employee.windows.length ? <details className="c-avteam__details" open={selected || undefined}>
+          <details className="c-avteam__details" open={selected || undefined}>
             <summary className="c-avteam__sum">{face}<span className="c-avteam__tx"><span className="c-avteam__name">{employee.employeeName}</span><span className="c-avteam__line">{detail}</span></span>
               <CaretDownIcon className="c-avteam__chev" weight="bold" aria-hidden="true" /></summary>
-            <dl className="c-avteam__hours" aria-label={t.hoursOf(employee.employeeName)}>
+            {employee.windows.length ? <dl className="c-avteam__hours" aria-label={t.hoursOf(employee.employeeName)}>
               {employee.windows.map(window => <div key={window.id}><dt>{words.shortDays[window.dayOfWeek]}</dt><dd>{keepWhole(`${words.time(window.startTime)} – ${words.time(window.endTime)}`)}{!commonSource && window.source ? ` · ${t.sources[window.source]}` : null}</dd></div>)}
-            </dl>
+            </dl> : <p className="c-avteam__updated">{employee.submitted ? t.sentWithoutHours : t.askForHours}</p>}
             {employee.updatedLabel ? <p className="c-avteam__updated">{t.updated(employee.updatedLabel)}</p> : null}
-            {!employee.submitted ? <Link className="c-avteam__profile" href={`/app/employees/${encodeURIComponent(employee.employeeId)}`}>{t.profile}</Link> : null}
           </details>
-          : <CorpRow avatar={face} title={employee.employeeName} detail={detail} href={employee.submitted ? undefined : `/app/employees/${encodeURIComponent(employee.employeeId)}`} />}
           {filter === "missing" && remind && !employee.submitted ? <ReminderControl employeeId={employee.employeeId} name={employee.employeeName} /> : null}
         </li>;
       })}

@@ -18,7 +18,7 @@
   justify-content: space-between;
   margin: 12px 0;
 }
-.c-avteam__context a, .c-avteam__profile {
+.c-avteam__context a {
   display: inline-flex;
   min-height: 44px;
   align-items: center;
@@ -28,7 +28,6 @@
   width: 44px;
   justify-content: center;
 }
-.c-avteam__profile { margin-inline: var(--b-inset, 16px); }
 
 @media (max-width: 767px) {
   :is(#c-root, html) .app-shell[data-nv-b] .c-avteam .c-card > .b-filters {
