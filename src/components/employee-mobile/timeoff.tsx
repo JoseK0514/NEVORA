@@ -1,7 +1,5 @@
 'use client';
-import {markLeaveOutcomeRead} from '@/app/app/employee-planning/actions';
-import type {LeaveReadReceipt} from '@/lib/employee-planning';
-import {BButton} from '../owner-b/b-kit';
+import {OutcomeRead} from './outcome-read';
 import Link from 'next/link';
 import {RequestPolicy} from '../time-off-admin/request-policy';
 import {useEffect,useId,useRef,useState} from 'react';
@@ -117,26 +115,11 @@ export function EmployeeTimeOff({authority,selection,filter,intakeOpen=true}:{au
     {intakeOpen ? <Link className="c-btn c-btn--full tof-new" href="/app/requests?tab=new">{t.newTitle}</Link> : null}
    </>:row?<>
     <TimeOffRequestCard request={row} zone={read.timeZone} lang={lang} headingId={'timeoff-'+row.id+'-dates'}/>
-    {read.data.receipt?<LeaveOutcomeRead key={row.id+row.status} requestId={row.id} receipt={read.data.receipt} allowed={panel.allowed} refresh={panel.refresh}/>:null}
+    {read.data.receipt?<OutcomeRead kind="TIME_OFF" key={row.id+row.status} requestId={row.id} receipt={read.data.receipt} allowed={panel.allowed} refresh={panel.refresh}/>:null}
     {row.status==='PENDING'?<Withdrawal key={row.id} request={row} getOperation={()=>withdrawals.for(row.id)} allowed={panel.allowed} send={send} check={check}/>:withdrawals.peek(row.id)?<WithdrawalReceipt key={row.id} operation={withdrawals.peek(row.id)!}/>:null}
    </>:<p className="c-note" role="status">{t.notAvailable}</p>}
   </>:null}
  </PlanningFrame>;
-}
-function LeaveOutcomeRead({requestId,receipt,allowed,refresh}:{requestId:string;receipt:LeaveReadReceipt;allowed:()=>boolean;refresh:()=>void}){
- const t=timeoffCopy[useMobileLang()];
- const [status,setStatus]=useState<'idle'|'saving'|'saved'|'failed'>('idle'),pending=useRef(false);
- if(receipt.state==='read'||status==='saved')return <p className="c-note b-keep" role="status">{t.markedRead}</p>;
- async function record(){
-  if(pending.current||!allowed()||receipt.state!=='unread')return;
-  pending.current=true;setStatus('saving');
-  try{
-   if(!await markLeaveOutcomeRead(requestId,receipt))throw Error('Receipt unavailable');
-   if(allowed()){setStatus('saved');window.dispatchEvent(new Event('nevora:notifications-changed'));refresh();}
-  }catch{if(allowed())setStatus('failed');}finally{pending.current=false;}
- }
- return <div className="b-keep"><BButton kind="quiet" busy={status==='saving'} busyIndicator="dots" onClick={()=>void record()}>{t.markRead}</BButton>
-  {status==='failed'?<p className="c-note" role="alert">{t.couldntMarkRead}</p>:null}</div>;
 }
 /** After the refresh shows the request as withdrawn, this page's own confirmed withdrawal keeps its confirmation and focus. */
 function WithdrawalReceipt({operation}:{operation:PlanningOperation}){

@@ -1,3 +1,4 @@
+import {employeeLeaveDecisionAt,employeeLeaveStatus} from '@/lib/employee-leave-status';
 import { balanceFromReviewHref } from '@/components/time-off-admin/review-navigation';
 import { RequestPaidDetails } from '@/components/time-off-admin/request-paid-details';
 import {ScopedReadFrame} from '@/components/company-access/scoped-read-frame';
@@ -160,30 +161,39 @@ function FocusedReview({ request, origin, error, others, timeZone, lang, isOwner
 }
 
 /** Codex C1: who decided and when, once the read includes it: "Approved by Dana Kim · Oct 2". */
-function decisionLine(status: "APPROVED" | "DENIED", request: object, timeZone: string, lang: PortalLang) {
-  const { reviewerName, reviewedAt } = request as { reviewerName?: string; reviewedAt?: string };
-  if (!reviewerName && !reviewedAt) return null;
+type ClosedStatus = "APPROVED" | "DENIED" | "CANCELLED";
+function decisionWord(status:ClosedStatus,request:TimeOffListItem,lang:PortalLang){
+  const t=managerTimeOffCopy[lang];
+  if(status==="CANCELLED")return employeeLeaveStatus(request)==='WITHDRAWN'?t.withdrawnOne:t.cancelledOne;
+  return status==="APPROVED"?t.approvedOne:t.declinedOne;
+}
+function decisionLine(status: ClosedStatus, request: TimeOffListItem, timeZone: string, lang: PortalLang) {
+  const reviewerName = status === "CANCELLED"
+    ? request.withdrawnByEmployee ? request.employeeName : request.cancelledByName
+    : request.reviewerName;
+  const reviewedAt = employeeLeaveDecisionAt({...request,status});
+  if (!reviewerName && !reviewedAt && status !== "CANCELLED") return null;
   let on = "";
   try { on = reviewedAt ? instantDateText(reviewedAt, lang, { timeZone, month: "short", day: "numeric" }) : ""; } catch { on = ""; }
   const t = managerTimeOffCopy[lang];
-  const state = status === "APPROVED" ? t.approvedOne : t.declinedOne;
+  const state = decisionWord(status,request,lang);
   return `${state}${reviewerName ? timeOffText(t.by, { name: reviewerName }) : ""}${on ? ` · ${on}` : ""}`;
 }
 
 /** IS-10: a link to a request that is no longer waiting says so, instead of opening the list. Audit NV-AUDIT-05 (Nov 19,
  * 2026): when the Approved or Declined list holds it, the page says which, by whom and when, so a Manager checking a
  * decision whose answer was lost sees the result that was saved. */
-function DecidedReview({ origin, decided, timeZone, lang }: { origin: Origin; decided: { status: "APPROVED" | "DENIED"; request: DecidedRequest } | null; timeZone: string; lang: PortalLang }) {
+function DecidedReview({ origin, decided, timeZone, lang }: { origin: Origin; decided: { status: ClosedStatus; request: DecidedRequest } | null; timeZone: string; lang: PortalLang }) {
   const t = managerTimeOffCopy[lang];
   const approved = decided?.status === "APPROVED", line = decided ? decisionLine(decided.status, decided.request, timeZone, lang) : null;
   return <QuietPage>
     <QuietNav back={backTo(origin, lang)} />
-    <QuietHeader title={decided ? approved ? t.alreadyApproved : t.alreadyDeclined : t.alreadyDecided} sub={t.noLongerWaiting} />
+    <QuietHeader title={decided ? decided.status==="CANCELLED" ? decisionWord(decided.status,decided.request,lang) : approved ? t.alreadyApproved : t.alreadyDeclined : t.alreadyDecided} sub={t.noLongerWaiting} />
     {/* Final polish (confirmations A #16): facts lines that wrap whole (BSegs, BWhen), the state as a chip on the name's
       * line, and one tinted way back in the same card (two equal link rows stood under it). */}
     <QuietList label={t.thisRequest} style={{ marginTop: 16 }}>
       {decided ? <QuietRow avatar={<RequestFace name={decided.request.employeeName} initials={initialsOf(decided.request.employeeName)} />}
-        title={<span className="q-decided__name">{decided.request.employeeName}<BChip tone={approved ? "green" : "grey"}>{approved ? t.approvedOne : t.declinedOne}</BChip></span>}
+        title={<span className="q-decided__name">{decided.request.employeeName}<BChip tone={approved ? "green" : "grey"}>{decisionWord(decided.status,decided.request,lang)}</BChip></span>}
         detail={<><WholeParts text={whenLabel(decided.request, lang)} /><RequestPaidDetails request={decided.request} lang={lang} compact />{line ? <span className="q-rt__line"><WholeParts text={line} /></span> : null}<DeclineNote note={decided.request.declineNote} lang={lang} /></>} /> : null}
       <li className="q-decided__back"><BButtonLink href={backTo(origin, lang).href} kind="ghost">{timeOffText(t.backTo, { page: backTo(origin, lang).label })}</BButtonLink></li>
     </QuietList>
@@ -197,7 +207,7 @@ export async function ManagerTimeOff({ tab, error, reviewed, requestId, from, fi
   decided?: string;
 }) {
   await requireRoles(MANAGER_ROLES);
-  const selected = tabs.find(item => item.id === tab) ?? tabs[0];
+  const selected = tab === "closed" ? {id:"closed",status:"CANCELLED"} as const : tabs.find(item => item.id === tab) ?? tabs[0];
   const proof = await requireSessionMutationProof();
   const [lang, source] = await Promise.all([
     readPortalLanguage(proof).then(result => result.language).catch(() => "en" as const),
@@ -220,6 +230,15 @@ export async function ManagerTimeOff({ tab, error, reviewed, requestId, from, fi
 
   const focused = selected.status === "PENDING" && requestId ? requests.find(request => request.id === requestId) : undefined;
   const origin: Origin = { from: from === "home" ? "home" : from === "inbox" ? "inbox" : proof.employee.role === "OWNER" ? "requests" : "inbox", filter: inboxFilter(filter ?? "requests"), item: inboxItem(item) };
+  if(selected.id==="closed"){
+    return <ScopedReadFrame observation={observation}><QuietPage className="q-timeoff">
+      <QuietNav back={{href:'/app/requests?tab=approved',label:t.approvedList}}/><QuietHeader title={t.closedHistory}/>
+      {requests.length?<QuietList label={t.closedHistory}>{requests.map(request=><QuietRow key={request.id}
+        avatar={<RequestFace name={request.employeeName} initials={initialsOf(request.employeeName)}/>} title={request.employeeName}
+        detail={<><WholeParts text={whenLabel(request,lang)}/><span className="q-rt__line"><WholeParts text={decisionLine('CANCELLED',request,zone,lang)!}/></span><RequestPaidDetails request={request} lang={lang} compact/></>}/>)}</QuietList>
+        :<div className="q-list q-emptycard"><BState kind="empty" title={t.noClosed}/></div>}
+    </QuietPage></ScopedReadFrame>;
+  }
   if (focused) {
     // Who else is off then: the approved time off this page already reads for its Approved tab, under the same access.
     const approved = await listWorkforceLeave(proof, "APPROVED").catch(() => null);
@@ -233,7 +252,8 @@ export async function ManagerTimeOff({ tab, error, reviewed, requestId, from, fi
       listWorkforceLeave(proof, "DENIED").catch(() => null)]);
     const find = (read: typeof approvedRead) => read?.state === "ready" ? read.data.find(request => request.id === requestId) : undefined;
     const approvedOne = find(approvedRead), declinedOne = approvedOne ? undefined : find(declinedRead);
-    const decided = approvedOne ? { status: "APPROVED" as const, request: approvedOne } : declinedOne ? { status: "DENIED" as const, request: declinedOne } : null;
+    const closedOne=approvedOne||declinedOne?undefined:find(await listWorkforceLeave(proof,'CANCELLED').catch(()=>null));
+    const decided = approvedOne ? { status: "APPROVED" as const, request: approvedOne } : declinedOne ? { status: "DENIED" as const, request: declinedOne } : closedOne ? {status:'CANCELLED' as const,request:closedOne} : null;
     return <ScopedReadFrame observation={observation}><DecidedReview origin={origin} decided={decided} timeZone={zone} lang={lang} /></ScopedReadFrame>;
   }
 
@@ -283,6 +303,7 @@ export async function ManagerTimeOff({ tab, error, reviewed, requestId, from, fi
           return selected.id === "approved" ? <li key={request.id} className="pto-approved">{row}<CancelApproval requestId={request.id} name={request.employeeName} when={when} lang={lang} /></li> : row;
         })}</QuietList>
       : <div className="q-list q-emptycard"><BState kind="empty" title={selected.id === "approved" ? t.noApproved : t.noDeclined} line={selected.id === "approved" ? t.approvedEmpty : t.declinedEmpty} /></div>}
+      <BButtonLink href="/app/requests?tab=closed" kind="ghost">{t.closedHistory}</BButtonLink>
     </QuietPage>
   </ScopedReadFrame>);
 }

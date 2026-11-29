@@ -131,8 +131,8 @@ export type ExchangeRowB = {row: RequestSummary; href: string; title: string; su
  * pane; Enter also moves focus into the pane. */
 export type ExchangeSplitB = {chosen: string; onChoose: (id: string, keyboard: boolean) => void; pane: ReactNode};
 
-export function ExchangeListB({mode, state, enabled, recoveries, rows, split, historyMonth=null}: {
-  historyMonth?: string | null;
+export function ExchangeListB({mode, state, enabled, recoveries, rows, split, historyMonth=null, intakeOpen}: {
+  historyMonth?: string | null; intakeOpen?: boolean;
   mode: 'incoming' | 'mine'; state: ReactNode; enabled: boolean | null; recoveries: ReactNode;
   /** null: couldn't be checked. */
   rows: ExchangeRowB[] | null;
@@ -144,7 +144,7 @@ export function ExchangeListB({mode, state, enabled, recoveries, rows, split, hi
   const lang = usePortalLang(), copy = requestsCopy(lang);
   const list = rows?.length ? <BList>{rows.map(item => <li key={item.row.id} className="b-li"><BRowLink item={item} split={paned}/></li>)}</BList> : null;
   return <BScreen back>
-    <ExchangeHeroB tab={tab} tabs={enabled !== false} counts={{foryou: waiting}}/>
+    <ExchangeHeroB tab={tab} intakeOpen={intakeOpen} tabs={enabled !== false} counts={{foryou: waiting}}/>
     <BStack>
       {!state && mode === 'mine' ? <BCard><ExchangeHistoryFilter lang={lang} month={historyMonth}/></BCard> : null}
       {state ?? (historyMonth && rows?.length === 0 ? <BCard><BText status>{lang==='es'?'No enviaste ni recibiste solicitudes ese mes.':'You have no shift requests from this month.'}</BText></BCard> : enabled === false ? <BCard><BText status>{copy.shiftRequestsOff}</BText></BCard> : <>
@@ -154,7 +154,7 @@ export function ExchangeListB({mode, state, enabled, recoveries, rows, split, hi
           : mode === 'incoming' ? <BCard id="b-exchange-foryou" title={copy.needsYourAnswer} count={rows.length || undefined}>{list ?? <BEmpty icon={<ArrowsLeftRightIcon weight="bold"/>} title={copy.noSwapsNeedAnswer} sub={copy.noSwapsSub}/>}</BCard>
           : rows.length ? <BCard id="b-exchange-activity" title={historyMonth ? (lang==='es'?'Solicitudes del mes':'Requests this month') : copy.recentActivity}>{list}</BCard>
           : <BCard><BEmpty icon={<ArrowsLeftRightIcon weight="bold"/>} title={copy.noRecentRequests} sub={copy.noRecentSub}/></BCard>}
-        {paned ? paned.pane : <MyScheduleCardB/>}
+        {paned ? paned.pane : intakeOpen !== false ? <MyScheduleCardB/> : null}
       </>)}
     </BStack>
   </BScreen>;

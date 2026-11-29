@@ -1,3 +1,4 @@
+import {hoursRequestId} from '../employee-hours-identifiers';
 import type {AttentionItem,EmployeeHomeRead,HomeSnapshot,HomeSource,PublishedAssignment,SourceObservation} from './types';
 import {isValidIsoDate,isValidWeekStart} from '../date-utils';
 import {summarizeHomeTasks} from './task-summary';
@@ -11,7 +12,7 @@ export function homeDestination(ref:AttentionItem['ref'],tab?:string):string|nul
  if(ref.kind==='COMMUNICATION')return /^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(ref.id)&&/^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(ref.version)?`/app/updates/${ref.id}`:null;
  if(ref.kind==='SCHEDULE')return isValidWeekStart(ref.id)?`/app/schedule?week=${encodeURIComponent(ref.id)}`:null;
  if(ref.kind==='TIME_OFF')return `/app/requests?tab=my&requestId=${encodeURIComponent(ref.id)}`;
- if(ref.kind==='TIME_CORRECTION')return '/app/my-time';
+ if(ref.kind==='TIME_CORRECTION')return hoursRequestId(ref.id)?'/app/my-time?view=corrections&requestId='+encodeURIComponent(ref.id)+'&from=home':null;
  if(ref.kind==='EXCHANGE'&&['available','requests','history'].includes(tab??''))return `/app/exchange?tab=${tab}&requestId=${encodeURIComponent(ref.id)}`;
  return null;
 }

@@ -1,3 +1,4 @@
+import {validOutcomeReceipt,type OutcomeReadReceipt} from './employee-attention/outcome';
 import {Temporal} from '@js-temporal/polyfill';
 import {parseEmployeeTime,type EmployeeTime} from './employee-time';
 import {parseCurrentTimecards} from './timecards/client';
@@ -10,7 +11,7 @@ export {hoursRequestId,hoursRecordId} from './employee-hours-identifiers';
 export type HoursView='records'|'cards'|'corrections';
 export type HoursDecision={requestId:string;status:'APPROVED'|'REJECTED';at:string;by:string;note:string|null};
 type Lifetime={state:'ready';kind:'hours';view:HoursView;selection:string;authority:string;observedAt:string;validForMs:number;timeZone:string};
-export type EmployeeHoursSnapshot=(Lifetime&{view:'records';data:EmployeeTime})|(Lifetime&{view:'cards';data:TimecardsResult})|(Lifetime&{view:'corrections';data:{basis:string;snapshot:EmployeeTimeCorrections;decisions:HoursDecision[]}})|{state:'unavailable';reason:'access_denied'|'read_failed'};
+export type EmployeeHoursSnapshot=(Lifetime&{view:'records';data:EmployeeTime})|(Lifetime&{view:'cards';data:TimecardsResult})|(Lifetime&{view:'corrections';data:{basis:string;snapshot:EmployeeTimeCorrections;decisions:HoursDecision[];receipt?:OutcomeReadReceipt}})|{state:'unavailable';reason:'access_denied'|'read_failed'};
 export type HoursCorrectionPayload={basis:string;command:CorrectionRequestCommand};
 export type HoursCorrectionResult={status:'recorded';operationId:string;requestId:string}|{status:'unknown'|'denied'|'invalid'|'conflict'}|{status:'blocked';reason:'self_review'|'stale_source'|'overlap'|'live_state'|'invalid_interval'|'finalized_period'};
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
@@ -37,12 +38,14 @@ export function parseEmployeeHours(v:unknown):EmployeeHoursSnapshot{
    if(object(v.data)&&v.data.state==='unavailable'&&['access_denied','source_limit','read_failed','schema_missing'].includes(String(v.data.reason)))return {...common,view:'cards',data:{state:'unavailable',reason:v.data.reason as 'access_denied'|'source_limit'|'read_failed'|'schema_missing'}};
    const [startDate,endDate]=v.selection.split('_'),data=parseCurrentTimecards(v.data,{startDate,endDate});if(data.cards.length>1||Date.parse(data.observedAt)>Date.parse(common.observedAt))return failed();return {...common,view:'cards',data};
   }
-  if(!object(v.data)||!keys(v.data,['basis','snapshot','decisions'])||typeof v.data.basis!=='string'||!/^[a-f0-9]{32}$/.test(v.data.basis)||!Array.isArray(v.data.decisions))return failed();
+  if(!object(v.data)||!keys(v.data,Object.hasOwn(v.data,'receipt')?['basis','snapshot','decisions','receipt']:['basis','snapshot','decisions'])||typeof v.data.basis!=='string'||!/^[a-f0-9]{32}$/.test(v.data.basis)||!Array.isArray(v.data.decisions))return failed();
   const snapshot=parseEmployeeTimeCorrections(v.data.snapshot);
   if(snapshot.state==='ready'&&(snapshot.timeZone!==v.timeZone||Date.parse(snapshot.observedAt)>Date.parse(common.observedAt)||hoursRequestId(v.selection)&&(snapshot.requests.length>1||snapshot.requests.some(r=>r.id!==v.selection))))return failed();
   const rows=snapshot.state==='ready'?snapshot.requests:[],decisions=v.data.decisions.map((d):HoursDecision=>{if(!object(d)||!keys(d,['requestId','status','at','by','note'])||!hoursRequestId(d.requestId)||!['APPROVED','REJECTED'].includes(String(d.status))||!instant(d.at)||!text(d.by)||!(d.note===null||text(d.note,500))||!rows.some(r=>r.id===d.requestId&&r.status===d.status))throw Error('Decision binding');return d as HoursDecision;});
   if(new Set(decisions.map(d=>d.requestId)).size!==decisions.length||rows.some(r=>r.status!=='PENDING'&&!decisions.some(d=>d.requestId===r.id)))return failed();
-  return {...common,view:'corrections',data:{basis:v.data.basis,snapshot,decisions}};
+  const receipt=v.data.receipt;
+  if(Object.hasOwn(v.data,'receipt')&&(!hoursRequestId(v.selection)||rows.length!==1||!validOutcomeReceipt(receipt,'TIME_CORRECTION')||receipt.state==='unread'&&receipt.version!=='r:'+rows[0].revision))return failed();
+  return {...common,view:'corrections',data:{basis:v.data.basis,snapshot,decisions,...(validOutcomeReceipt(receipt,'TIME_CORRECTION')?{receipt}:{})}};
  }catch{return failed();}
 }
 export function parseHoursResult(v:unknown):HoursCorrectionResult{

@@ -35,14 +35,14 @@ it('maps today’s request tones to the B chips and says when a swap waits on yo
 });
 
 it('draws the Requests tab: the white Request time off, what waits on the manager, then what was decided', () => {
-  const html = renderToStaticMarkup(<div className="c-page"><RequestsHubB sub="Time off and shift changes you’ve sent" newHref="/app/requests?tab=new" forManager decidedHref="/app/requests?filter=decided"
+  const html = renderToStaticMarkup(<div className="c-page"><RequestsHubB sub="Time off and shift changes you’ve sent" newHref="/app/requests?tab=new" forManager
     waiting={[{key: 'w', href: '/app/requests?requestId=w', kind: 'timeOff', title: 'Time off', sub: 'Nov 12–14 · 3 days', chip: {tone: 'amber', text: 'Waiting'}}]}
     decided={[{key: 'd', href: '/app/exchange?tab=requests&requestId=d', kind: 'callout', title: 'Can’t work', sub: 'Mon, Sep 28', chip: {tone: 'red', text: 'Declined'}}]}/></div>);
   expect(html).toMatch(/class="b-btn b-btn--white b-btn--full" href="\/app\/requests\?tab=new">.*Request time off</);
   expect(html).toContain('Waiting for your manager<span class="b-pill">1</span>');
   expect(html).not.toContain('aria-label="Time off, Nov 12–14 · 3 days, Waiting"');expect(html).toContain('b-chip--amber">Waiting<');
-  expect(html).toContain('href="/app/requests?filter=decided"');expect(html).toContain('b-chip--red">Declined<');
-  const empty = renderToStaticMarkup(<RequestsHubB sub="Time off you’ve asked for" newHref={null} forManager decidedHref={null} waiting={[]} decided={[]}/>);
+  expect(html).not.toContain('See all decided requests');expect(html).toContain('href="/app/exchange?tab=requests&amp;requestId=d"');expect(html).toContain('b-chip--red">Declined<');
+  const empty = renderToStaticMarkup(<RequestsHubB sub="Time off you’ve asked for" newHref={null} forManager waiting={[]} decided={[]}/>);
   expect(empty).toContain('Nothing waiting right now');expect(empty).not.toContain('Request time off');expect(empty).not.toContain('Decided');
 });
 
@@ -143,7 +143,7 @@ it('says a swap needs your answer once: the title, the amber chip and Review, wi
 
 it('draws both Shift requests rows, and My requests’ start row, as teal circles with the swap arrows (R5)', () => {
   const arrows = '<span class="b-ico b-ico--teal" aria-hidden="true">' + renderToStaticMarkup(<ArrowsLeftRightIcon weight="duotone"/>);
-  const hub = renderToStaticMarkup(<RequestsHubB sub="s" newHref={null} forManager decidedHref={null} waiting={[]} decided={[]} shiftRequests/>);
+  const hub = renderToStaticMarkup(<RequestsHubB sub="s" newHref={null} forManager waiting={[]} decided={[]} shiftRequests/>);
   const card = hub.slice(hub.indexOf('eb-shiftreq'));
   expect(card.split(arrows)).toHaveLength(3);expect(card).not.toContain('b-ico--grey');
   expect(card).toMatch(/href="\/app\/exchange".*Pick up and swap.*href="\/app\/schedule\?intent=swap".*Swap or give away a shift/);

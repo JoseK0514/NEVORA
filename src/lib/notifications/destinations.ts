@@ -53,7 +53,7 @@ export function safeReturnTo(candidate: string | undefined): string | null {
     else if (key === 'lead') { if (value !== '1') return null; }
     else if (key === 'statement') { if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value)) return null; }
     else if (key === 'tab') {
-      if (!(rawPath === '/app/requests' ? ['new','my','team','pending','approved','declined'] : ['available','requests','my','history','pending','coverage','activity']).includes(value)) return null;
+      if (!(rawPath === '/app/requests' ? ['new','my','team','pending','approved','declined','closed'] : ['available','requests','my','history','pending','coverage','activity']).includes(value)) return null;
     } else if (!safeId(value)) return null;
   }
   if (rawPath === '/app/schedule/coverage') {

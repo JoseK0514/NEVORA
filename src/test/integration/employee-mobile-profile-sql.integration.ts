@@ -10,16 +10,17 @@ async function setup(){
   await seedOwnedApp(db.executor);
   const q=<T=Record<string,unknown>>(text:string,values:unknown[]=[])=>db.executor.query<T>({text,values});
   await q("INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id) VALUES('PROFILE-A','Own','Person','555-0191','EMPLOYEE','loc-1'),('PROFILE-B','Private','Peer','555-0192','LEAD','loc-2');INSERT INTO employee_location_eligibility VALUES('PROFILE-A','loc-1'),('PROFILE-B','loc-2')");
+  await q("UPDATE employees SET email=CASE WHEN id='PROFILE-A' THEN 'own@example.invalid' ELSE 'peer@example.invalid' END WHERE id IN ('PROFILE-A','PROFILE-B')");
   return {db,q,proof:await fixtureProof(db.executor,'PROFILE-A')};
  }catch(error){await db.dispose();throw error;}
 }
-it('projects only current own work identity, with no peer/contact/session fields',async()=>{
+it('projects only current own work identity and contacts, with no peer or session fields',async()=>{
  const {db,proof}=await setup();try{
   const read=await readEmployeeProfile(proof,db.executor);
   expect(read.state).toBe('ready');if(read.state!=='ready'||read.kind!=='profile')throw Error('Own profile unavailable');
-  expect(read.profile).toEqual({name:'Own Person',role:'Employee',workspace:'Northside QA Workforce',timeZone:'America/Puerto_Rico',locations:['Main Office']});
+  expect(read.profile).toEqual({name:'Own Person',email:'own@example.invalid',phone:'555-0191',role:'Employee',workspace:'Northside QA Workforce',timeZone:'America/Puerto_Rico',locations:['Main Office']});
   expect(read.validForMs).toBeGreaterThan(0);expect(read.validForMs).toBeLessThanOrEqual(45000);
-  expect(JSON.stringify(read)).not.toMatch(/Private Peer|PROFILE-B|555-019|sessionTokenHash|token_hash|password/);
+  expect(JSON.stringify(read)).not.toMatch(/Private Peer|PROFILE-B|555-0192|peer@example|sessionTokenHash|token_hash|password/);
  }finally{await db.dispose();}
 });
 it('requires the exact current Employee or Lead role and refuses management on this own reader',async()=>{

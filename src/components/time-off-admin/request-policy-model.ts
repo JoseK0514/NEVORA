@@ -13,7 +13,7 @@ export const requestPolicyCopy = {
     insufficient: 'The current balance is too low to approve this request. Ask an Owner to review the balance.',
     chooseDates: 'Choose dates to see the requested charge.', changed: 'This policy is no longer available. Choose again.',
     paid: 'Paid time', owner: 'An Owner must review this request.',
-    deducted: 'Deducted on approval', noCharge: 'No paid-time balance is charged.',
+    deducted: 'Deducted on approval', restored: 'Returned to balance', noCharge: 'No paid-time balance is charged.',
   },
   es: {
     label: 'Días libres pagados', unpaid: 'Sin usar un balance pagado', loading: 'Verificando días libres pagados…',
@@ -27,7 +27,7 @@ export const requestPolicyCopy = {
     insufficient: 'El balance actual no alcanza para aprobar esta solicitud. Pide al dueño que revise el balance.',
     chooseDates: 'Elige las fechas para ver el descuento solicitado.', changed: 'Esta política ya no está disponible. Elige otra.',
     paid: 'Días libres pagados', owner: 'Un dueño debe revisar esta solicitud.',
-    deducted: 'Descontado al aprobar', noCharge: 'No se descuenta de un balance pagado.',
+    deducted: 'Descontado al aprobar', restored: 'Devuelto al balance', noCharge: 'No se descuenta de un balance pagado.',
   },
 } as const;
 

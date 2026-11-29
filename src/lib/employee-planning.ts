@@ -1,11 +1,11 @@
+import {validOutcomeReceipt, type OutcomeReadReceipt} from './employee-attention/outcome';
 import { isWorkforceUuid } from './workforce/contracts';
 import {isValidIsoDate,isValidWeekStart} from './date-utils';
 export type PlanningView='timeoff'|'availability';
 export type PlanningHours={dayOfWeek:number;startTime:string;endTime:string};
 export type PlanningRequest={id:string;startDate:string;endDate:string;startTime:string|null;endTime:string|null;note:string|null;status:'PENDING'|'APPROVED'|'DENIED'|'CANCELLED';createdAt:string;reviewedAt:string|null;reviewer:string|null;declineNote?:string;ptoPolicyId?:string;ptoMinutes?:number;ptoPolicyLabel?:string;ptoFullDayMinutes?:number;cancelledAt?:string;cancelledByName?:string;withdrawnByEmployee?:true;enteredBy?:string};
 type Lifetime={state:'ready';kind:'planning';authority:string;observedAt:string;validForMs:number;timeZone:string;enabled:boolean;selection:string};
-export type LeaveReadReceipt = {state:'read'} | {state:'unread';version:string;operationId:string;authority:string};
-export type TimeOffPlanning=Lifetime&{view:'timeoff';data:{requests:PlanningRequest[];receipt?:LeaveReadReceipt}};
+export type TimeOffPlanning=Lifetime&{view:'timeoff';data:{requests:PlanningRequest[];receipt?:OutcomeReadReceipt}};
 export type AvailabilityPlanning=Lifetime&{view:'availability';data:{basis:string;windows:PlanningHours[];deadline:string|null;submitted:boolean;locked:boolean;nextWeek:string}};
 export type EmployeePlanningSnapshot=TimeOffPlanning|AvailabilityPlanning|{state:'unavailable';reason:'access_denied'|'read_failed'};
 export type PlanningCommand={kind:'request';requestId:string;startDate:string;endDate:string;startTime:string|null;endTime:string|null;note:string;ptoPolicyId?:string}|{kind:'withdraw';requestId:string;confirmed:true}|{kind:'availability';selection:string;basis:string;windows:PlanningHours[];changedDays:number[];confirmEmpty:boolean};
@@ -69,11 +69,7 @@ export function parseEmployeePlanning(v:unknown):EmployeePlanningSnapshot{
     || (Object.hasOwn(row,'cancelledAt')&&(row.status!=='CANCELLED'||!instant(row.cancelledAt)))||!planningId(row.id)||typeof row.startDate!=='string'||!isValidIsoDate(row.startDate)||typeof row.endDate!=='string'||!isValidIsoDate(row.endDate)||row.startDate>row.endDate||!(row.startTime===null&&row.endTime===null||clock(row.startTime)&&(clock(row.endTime)||row.endTime==='24:00')&&row.startTime<row.endTime&&row.startDate===row.endDate)||!(row.note===null||str(row.note,10000))||!['PENDING','APPROVED','DENIED','CANCELLED'].includes(String(row.status))||!instant(row.createdAt)||!(row.reviewedAt===null||instant(row.reviewedAt))||!(row.reviewer===null||str(row.reviewer,300))||v.selection!=='list'&&row.id!==v.selection)return failed();}
   if(v.selection!=='list'&&d.requests.length>1)return failed();
   if(Object.hasOwn(d,'receipt')){
-   const rec=d.receipt;
-   if(v.selection==='list'||v.selection==='new'||d.requests.length!==1||!object(rec))return failed();
-   if(rec.state==='read'){if(!keys(rec,['state']))return failed();}
-   else if(rec.state!=='unread'||!keys(rec,['state','version','operationId','authority'])||!uuid(rec.operationId)
-     ||typeof rec.version!=='string'||!/^[a-f0-9]{64}$/.test(rec.version)||typeof rec.authority!=='string'||!/^[a-f0-9]{64}$/.test(rec.authority))return failed();
+   if(v.selection==='list'||v.selection==='new'||d.requests.length!==1||!validOutcomeReceipt(d.receipt,'TIME_OFF'))return failed();
   }
  }else if(v.view==='availability'){
   if(!(v.selection==='normal'||planningWeek(v.selection))||!v.enabled||!keys(d,['basis','windows','deadline','submitted','locked','nextWeek'])||!hash(d.basis)||!validPlanningHours(d.windows)||!(d.deadline===null||instant(d.deadline))||typeof d.submitted!=='boolean'||typeof d.locked!=='boolean'||!planningWeek(d.nextWeek)||v.selection==='normal'&&(d.deadline!==null||d.submitted||d.locked))return failed();

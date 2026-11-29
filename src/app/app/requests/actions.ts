@@ -115,6 +115,14 @@ export async function reviewTimeOffAction(formData: FormData) {
     reviewed=await reviewTimeOffRequest({requestId,managerId:session.id,proof,status:decision,...(note?.trim() ? {declineNote:note.trim()} : {})});
     if (!reviewed) reviewed = await readTimeOffDecision(proof, requestId, decision, note?.trim() || null) === 'saved';
   } catch(error) {
+    if (error instanceof Error && error.message === "pto_overlapping_approval") {
+      const query = new URLSearchParams({tab:"pending", error:"pto-overlap", requestId});
+      const origin = formData.get("returnTo");
+      if (origin === "inbox" || origin === "home") query.set("from",origin);
+      const filter = formData.get("returnFilter");
+      if (filter === "now" || filter === "requests" || filter === "planning" || filter === "all") query.set("filter",filter);
+      redirect(`/app/requests?${query}`);
+    }
     if (error instanceof Error && error.message === "pto_insufficient_balance") redirect("/app/requests?tab=pending&error=pto-balance");
     const reviewTab = decision === "CANCELLED" ? "approved" : "team";
     if (error instanceof LeaveReviewRefusal) redirect(`/app/requests?tab=${reviewTab}&error=${error.reason}`);

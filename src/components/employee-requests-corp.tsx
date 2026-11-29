@@ -1,7 +1,7 @@
 import type {ReactNode} from 'react';
 import {dateRange} from '@/lib/duration-format';
 import {formatTime} from '@/lib/date-utils';
-import {CorpButtonLink, CorpCard, CorpLink, CorpPage, CorpRow, CorpRows, CorpTitle} from './corp/corp';
+import {CorpButtonLink, CorpCard, CorpPage, CorpRow, CorpRows, CorpTitle} from './corp/corp';
 import './employee-requests-corp.css';
 import {LOCALE, esTime, type FormatLang} from './employee-b/es-format';
 import {employeeRequestsCorpCopy} from './employee-requests-corp-copy';
@@ -73,14 +73,13 @@ export function requestsSubtitle(modules: {timeOff: boolean; marketplace: boolea
   return !modules ? '' : modules.timeOff && modules.marketplace ? t.subAll : modules.timeOff ? t.subTimeOff : modules.marketplace ? t.subShifts : t.subClosed;
 }
 
-export function EmployeeRequestsCorp({sub, newHref, waiting, decided, decidedHref, waitingExtra, notice, after, state, className, b, lang = 'en'}: {
+export function EmployeeRequestsCorp({sub, newHref, waiting, decided, waitingExtra, notice, after, state, className, b, lang = 'en'}: {
   sub: ReactNode;
   /** The one primary ("New request"); omitted when no request can start here. */
   newHref?: string | null;
   /** null: the read is not shown (loading, paused, failed); `notice` says why. */
   waiting: CorpRequestRow[] | null;
   decided: CorpRequestRow[] | null;
-  decidedHref?: string | null;
   /** Extra rows or a notice inside the Waiting card (swaps that need your answer). */
   waitingExtra?: ReactNode;
   notice?: ReactNode;
@@ -106,7 +105,7 @@ export function EmployeeRequestsCorp({sub, newHref, waiting, decided, decidedHre
         {waitingExtra ?? null}
         {waiting.length ? <Rows rows={waiting} said={row => managerWaits.has(row.pill.text)}/> : waitingExtra ? null : <p className="c-ereq__empty">{t.nothingWaiting}</p>}
       </CorpCard> : null}
-      {decided && decided.length ? <CorpCard id="requests-decided" label={t.decided} aside={decidedHref ? <CorpLink href={decidedHref} label={t.seeAllDecided}>{t.seeAll}</CorpLink> : undefined}>
+      {decided && decided.length ? <CorpCard id="requests-decided" label={t.decided}>
         <Rows rows={decided}/>
       </CorpCard> : null}
       {after ?? null}

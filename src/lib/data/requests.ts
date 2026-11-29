@@ -193,6 +193,7 @@ export async function listWorkforceLeave(
     const visibleRequests = `FROM time_off_requests r JOIN employees e ON e.id=r.employee_id JOIN locations home ON home.id=e.primary_location_id
           LEFT JOIN pto_policy_revisions policy ON policy.id=r.pto_policy_id AND policy.workspace_id=home.workspace_id
           LEFT JOIN employees rv ON rv.id=r.reviewed_by
+          LEFT JOIN employees canceller ON canceller.id=r.cancelled_by
           LEFT JOIN employees submitter ON submitter.id=to_jsonb(r)->>'requested_by_employee_id'
           WHERE home.workspace_id=$1 AND r.status=$2 AND r.employee_id<>$3 AND submitter.id IS DISTINCT FROM $3
             AND ($4::text[] IS NULL OR NOT COALESCE((to_jsonb(r)->>'owner_review_required')::boolean,false))
@@ -203,9 +204,13 @@ export async function listWorkforceLeave(
         text: `SELECT r.*,concat_ws(' ',e.first_name,e.last_name) AS employee_name,
           policy.label AS pto_policy_label, policy.full_day_minutes AS pto_full_day_minutes,
           CASE WHEN submitter.id<>r.employee_id THEN concat_ws(' ',submitter.first_name,submitter.last_name) END AS entered_by_name,
-          CASE WHEN r.reviewed_by<>r.employee_id THEN concat_ws(' ',rv.first_name,rv.last_name) END AS reviewer_name
+          CASE WHEN r.reviewed_by<>r.employee_id THEN concat_ws(' ',rv.first_name,rv.last_name) END AS reviewer_name,
+          (${ownLeaveWithdrawalSql}) AS withdrawn_by_employee,
+          canceller.first_name || ' ' || canceller.last_name AS cancelled_by_name
           ${visibleRequests}
-          ORDER BY CASE WHEN $2='PENDING' THEN r.start_date END,
+          ORDER BY CASE WHEN $2='CANCELLED' THEN COALESCE(r.cancelled_at,
+              CASE WHEN ${ownLeaveWithdrawalSql} THEN r.reviewed_at END) END DESC NULLS LAST,
+            CASE WHEN $2='PENDING' THEN r.start_date END,
             CASE WHEN $2<>'PENDING' THEN r.start_date END DESC,r.created_at DESC,r.id LIMIT 1001`,
         values: [workspace.id, status, proof.employee.id, ids],
       },

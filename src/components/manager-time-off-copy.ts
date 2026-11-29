@@ -7,6 +7,8 @@ export const managerTimeOffCopy = {
     approved: "Approved",
     // manager-time-off.tsx:35
     declined: "Declined",
+    closedHistory: "Withdrawn and cancelled requests", noClosed: "No withdrawn or cancelled requests",
+    cancelledOne: "Cancelled", withdrawnOne: "Withdrawn",
     // manager-time-off.tsx:162
     approvedOne: "Approved",
     // manager-time-off.tsx:162
@@ -22,6 +24,7 @@ export const managerTimeOffCopy = {
     // manager-time-off.tsx:80
     sent: "Sent {day} at {time}",
     // manager-time-off.tsx:90
+    ptoOverlap: "This request overlaps time already approved under the same paid-time policy. It’s still waiting. Review the approved time before deciding.",
     ptoBalance: "Not approved. This request needs more paid time off than the person has left, so it’s still waiting. Decline it, or ask an Owner to adjust the balance first.",
     // manager-time-off.tsx:91
     selfReview: "Another authorized reviewer needs to decide your own time off.",
@@ -92,6 +95,8 @@ export const managerTimeOffCopy = {
     waiting: "En espera",
     approved: "Aprobadas",
     declined: "Rechazadas",
+    closedHistory: "Solicitudes retiradas y canceladas", noClosed: "No hay solicitudes retiradas ni canceladas",
+    cancelledOne: "Cancelada", withdrawnOne: "Retirada",
     approvedOne: "Aprobada",
     declinedOne: "Rechazada",
     home: "Inicio",
@@ -99,6 +104,7 @@ export const managerTimeOffCopy = {
     allDay: "Todo el día",
     daysOther: "{count} días",
     sent: "Enviada el {day} a las {time}",
+    ptoOverlap: "Esta solicitud coincide con tiempo ya aprobado bajo la misma política de días libres pagados. Sigue en espera. Revisa los días libres aprobados antes de decidir.",
     ptoBalance: "No se aprobó. La solicitud requiere más días libres pagados de los que le quedan a la persona, así que sigue en espera. Recházala o pídele a un dueño que ajuste el balance primero.",
     selfReview: "Otra persona con permiso debe revisar tu propia solicitud de días libres.",
     scopeReview: "Un dueño debe decidir esta solicitud porque incluye localidades donde no tienes permiso para aprobarla.",

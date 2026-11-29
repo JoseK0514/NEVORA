@@ -39,7 +39,7 @@ it('writes every day out for screen readers and keeps the bars decorative', () =
   expect(read).toContain('Monday, November 16: 8.5 hours worked of 8 scheduled');
   expect(read).toContain('Today, Wednesday, November 18: 8 hours scheduled');
   expect(read).toContain('Saturday, November 21: no shift');
-  expect(html).toContain('href="/app/my-time?view=cards&amp;start=2026-11-16&amp;end=2026-11-22"');
+  expect(html).toContain('href="/app/my-time?view=cards&amp;start=2026-11-16&amp;end=2026-11-22&amp;from=home"');
   expect(html).toMatch(/class="eb-hw__track" aria-hidden="true"/);
   expect(read).toContain('Hours worked');
 });

@@ -4,6 +4,7 @@ import { assignOperationalScope, readOwnerOperationalScope } from '../../lib/com
 import { mutateSchedulingRestrictions, readSchedulingRestrictions } from '../../lib/data/scheduling-restrictions.server';
 import {recordEmployeeAttentionReceipt} from '../../lib/data/employee-attention-receipts.server';
 import {readEmployeeMessageDestination} from '../../lib/data/employee-message-destination.server';
+import { readEmployeeHome } from '../../lib/data/employee-home.server';
 import { readEmployeeNotificationList } from '../../lib/data/employee-notification-list.server';
 import { businessDate } from '../../lib/business-time';
 import { mutateEmployeePlanning } from '../../lib/data/employee-planning-write.server';
@@ -177,7 +178,7 @@ it('shows saved policy revisions and restores the pinned deduction after an edit
   await expect(decide(f.owner, command.requestId, 'CANCELLED', lost)).rejects.toThrow('Lost cancellation response');
   expect(await decide(f.owner, command.requestId, 'CANCELLED')).toBe(true);
   expect(await listWorkforceLeave(f.owner, 'CANCELLED', f.db.executor)).toMatchObject({
-    state: 'ready', data: [{ ...captured, status: 'CANCELLED' }],
+    state: 'ready', data: [{ ...captured, status: 'CANCELLED',cancelledByName:'Owner QA' }],
   });
   const cancelled = await readEmployeePlanning(employee, f.db.executor, 'timeoff', command.requestId);
   const [fact] = await f.q<{cancelled:string; approved:string}>(`SELECT cancelled_at AS cancelled, reviewed_at AS approved
@@ -192,6 +193,11 @@ it('shows saved policy revisions and restores the pinned deduction after an edit
   expect(notices).toMatchObject([{employee_id:'target',source_version:'CANCELLED'}]);
   // Exercise the inbox's current-source and expiry guards independently of the fixture run's quiet hour.
   await f.q("UPDATE notifications SET due_at=clock_timestamp()-interval '1 minute' WHERE id=$1",[notices[0].id]);
+  const home = await readEmployeeHome(employee,f.db.executor);
+  expect(home).toMatchObject({snapshot:{attention:expect.arrayContaining([expect.objectContaining({
+    ref:expect.objectContaining({id:command.requestId}),label:expect.stringMatching(/^Time off cancelled/),
+    changedAt:expect.any(String)
+  })])}});
   const inbox = await readEmployeeNotificationList(employee,notices[0].environment,f.db.executor);
   expect(inbox).toMatchObject({state:'ready',items:expect.arrayContaining([expect.objectContaining({
     id:notices[0].id,eventType:'TIME_OFF_CANCELLED',outcome:'CANCELLED',reviewState:'unread'
@@ -223,6 +229,51 @@ it('shows saved policy revisions and restores the pinned deduction after an edit
 });
 
 
+it('charges overlapping paid leave once across policy revisions and releases the time on cancellation', async () => {
+  const vacation = {kind:'PTO_POLICY', code:'VACATION', label:'Fictional vacation', enabled:true,
+    fullDayMinutes:480, earnedMinutesPer100Hours:0, carryoverCapMinutes:0};
+  const first = await applyWorkforceCommand(f.owner,{...vacation,operationId:randomUUID(),expectedRevision:0},f.db.executor);
+  if (first.state !== 'saved') throw Error('Missing first policy revision');
+  const funded = await applyWorkforceCommand(f.owner,{kind:'PTO_POST',operationId:randomUUID(),employeeId:'target',
+    policyCode:'VACATION',expectedPolicyRevision:1,effectiveDate:businessDate(new Date(),'America/Puerto_Rico'),
+    entryKind:'ADJUSTMENT',quantity:960,sourceReference:null,note:'Fictional opening balance'},f.db.executor);
+  expect(funded).toMatchObject({state:'saved',receipt:{balanceMinutes:960}});
+
+  const submit = async (policyId:string,startTime:string|null,endTime:string|null,endDate='2030-10-12') => {
+    const {requestId,startDate} = request();
+    expect(await mutateEmployeePlanning(employee,{kind:'request',requestId,startDate,endDate,startTime,endTime,
+      note:'',ptoPolicyId:policyId},f.db.executor)).toMatchObject({state:'complete'});
+    return requestId;
+  };
+  const one = await submit(first.receipt.policyId,'09:00','10:30');
+  const second = await applyWorkforceCommand(f.owner,{...vacation,label:'Updated vacation',operationId:randomUUID(),expectedRevision:1},f.db.executor);
+  if (second.state !== 'saved') throw Error('Missing second policy revision');
+  const two = await submit(second.receipt.policyId,'09:00','10:30');
+  const decisions = await Promise.allSettled([one,two].map(id=>decide(f.owner,id,'APPROVED')));
+  expect(decisions.filter(r=>r.status==='fulfilled')).toEqual([{status:'fulfilled',value:true}]);
+  expect(decisions.filter(r=>r.status==='rejected')).toMatchObject([{reason:{message:'pto_overlapping_approval'}}]);
+  const approved = decisions[0].status === 'fulfilled' ? one : two;
+  const waiting = approved === one ? two : one;
+  const balance = async () => (await readPtoAccount(employee,undefined,f.db.executor))?.balances[0]?.balanceMinutes;
+  expect(await balance()).toBe(870);
+  await expect(decide(f.owner,waiting,'APPROVED')).rejects.toThrow('pto_overlapping_approval');
+  expect(await listWorkforceLeave(f.owner,'PENDING',f.db.executor)).toMatchObject({state:'ready',data:[{id:waiting}]});
+  expect(await f.q("SELECT minutes FROM pto_ledger WHERE kind='USAGE'")).toEqual([{minutes:-90}]);
+  expect(await f.q("SELECT id FROM notifications WHERE source_id=$1 AND type='TIME_OFF_APPROVED'",[waiting])).toEqual([]);
+
+  const adjacent = await submit(second.receipt.policyId,'10:30','11:00');
+  expect(await decide(f.owner,adjacent,'APPROVED')).toBe(true);
+  expect(await balance()).toBe(840);
+  const allDay = await submit(second.receipt.policyId,null,null,'2030-10-13');
+  await expect(decide(f.owner,allDay,'APPROVED')).rejects.toThrow('pto_overlapping_approval');
+  expect(await decide(f.owner,approved,'CANCELLED')).toBe(true);
+  expect(await decide(f.owner,approved,'CANCELLED')).toBe(true);
+  expect(await balance()).toBe(930);
+  expect(await decide(f.owner,waiting,'APPROVED')).toBe(true);
+  expect(await balance()).toBe(840);
+  expect(await f.q("SELECT minutes FROM pto_ledger WHERE kind='REVERSAL'")).toEqual([{minutes:90}]);
+});
+
 it('keeps a partial-day pending withdrawal distinct from cancellation of approved leave', async () => {
   const {requestId,startDate,endDate} = request();
   const input = {kind:'request',requestId,startDate,endDate,startTime:'09:00',endTime:'10:30',note:'Fictional appointment'};
@@ -235,7 +286,12 @@ it('keeps a partial-day pending withdrawal distinct from cancellation of approve
   expect(read).toMatchObject({state:'ready',data:{requests:[{id:input.requestId,status:'CANCELLED',withdrawnByEmployee:true,
     reviewedAt:expect.any(String),reviewer:null,startTime:'09:00',endTime:'10:30'}]}});
   expect(JSON.stringify(read)).not.toMatch(/cancelledByName|cancelledAt/);
+  const home=await readEmployeeHome(employee,f.db.executor);
+  expect(home).toMatchObject({snapshot:{attention:expect.arrayContaining([expect.objectContaining({
+    ref:expect.objectContaining({id:input.requestId}),label:expect.stringMatching(/^Time off withdrawn/)
+  })])}});
   expect(await listWorkforceLeave(f.owner,'PENDING',f.db.executor)).toMatchObject({state:'ready',data:[]});
+  expect(await listWorkforceLeave(f.owner,'CANCELLED',f.db.executor)).toMatchObject({state:'ready',data:[{id:input.requestId,withdrawnByEmployee:true}]});
   expect(await f.q('SELECT kind FROM pto_ledger WHERE request_id=$1',[input.requestId])).toEqual([]);
   expect(await f.q('SELECT id FROM notifications WHERE source_id=$1 AND type=$2',[input.requestId,'TIME_OFF_CANCELLED'])).toEqual([]);
 });

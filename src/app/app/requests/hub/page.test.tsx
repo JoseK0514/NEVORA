@@ -32,7 +32,7 @@ it.each(["EMPLOYEE", "LEAD"])("retains the request destinations for %s", async (
   const full = renderToStaticMarkup(await RequestsHubPage()), html = withoutB(full);
   // Direction B (phones): before the private read, the Requests hero and a checking card, with no request rows.
   expect(onlyB(full)).toContain(">Requests</h1>"); expect(onlyB(full)).toContain("Checking your current requests…"); expect(onlyB(full)).not.toContain("requestId=");
-  // Upscale S7: Request time off starts time off; decided time off is a See all away; shift requests keep their row.
+  // New time off and shift activity lead to the canonical employee screens.
   expect(html).toContain('href="/app/requests?tab=new"');
   expect(html).toContain('>Request time off<');expect(html).not.toContain('>New request<');
   expect(html).toContain('Time off and shift changes you’ve sent');
@@ -94,4 +94,14 @@ it("keeps existing records accessible while intake is closed without offering ne
   expect(html).toContain('href="/app/requests?tab=approved"');
   expect(html).toContain('href="/app/exchange?tab=pending"');
   expect(html).not.toContain("tab=new");
+});
+
+it.each(["EMPLOYEE","LEAD"])("retains personal tracking paths for %s after both intake modules close",async role=>{
+ auth.role=role;presentation.timeOff=false;presentation.marketplace=false;language.value="es";
+ const html=withoutB(renderToStaticMarkup(await RequestsHubPage()));
+ expect(html).toContain("Consultar una solicitud");
+ for(const href of ["/app/requests?filter=decided","/app/exchange?tab=requests","/app/my-time?view=corrections","/app/availability/agreement"])
+  expect(html).toContain('href="'+href+'"');
+ expect(html).not.toContain("tab=new");expect(html).not.toContain('href="/app/timecards/corrections"');
+ expect(html).not.toContain("Cambios de turno que enviaste");
 });

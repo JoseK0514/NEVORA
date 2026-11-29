@@ -63,7 +63,7 @@ const en = {
     inPolicy: 'In this policy', inTerms: 'In these terms', onPage: 'On this page', reviewDeletion: 'Review deletion request', links: 'NEVORA policies and help',
   },
   profile: {
-    title: 'Profile and settings', personal: 'Personal info', listLabel: 'Your work profile', name: 'Name', employeeId: 'Employee ID', idHelp: 'You sign in with this ID.',
+    title: 'Profile and settings', personal: 'Personal info', contactPhone: 'Phone on file', contactEmail: 'Email on file', listLabel: 'Your work profile', name: 'Name', employeeId: 'Employee ID', idHelp: 'You sign in with this ID.',
     locations: 'Locations', timeZone: 'Time zone',
     paused: 'Profile paused. Return to this window while online to refresh.', denied: 'Your access changed. Sign in again to check your current details.',
     checking: 'Checking your current work details…', failed: 'We couldn’t load your details.',
@@ -224,7 +224,7 @@ const es: typeof en = {
     inPolicy: 'En esta política', inTerms: 'En estos términos', onPage: 'En esta página', reviewDeletion: 'Revisar solicitud de eliminación', links: 'Políticas y ayuda de NEVORA',
   },
   profile: {
-    title: 'Perfil y configuración', personal: 'Datos personales', listLabel: 'Tu perfil de trabajo', name: 'Nombre', employeeId: 'ID de empleado', idHelp: 'Inicias sesión con este ID.',
+    title: 'Perfil y configuración', personal: 'Datos personales', contactPhone: 'Teléfono registrado', contactEmail: 'Correo registrado', listLabel: 'Tu perfil de trabajo', name: 'Nombre', employeeId: 'ID de empleado', idHelp: 'Inicias sesión con este ID.',
     locations: 'Localidades', timeZone: 'Zona horaria',
     paused: 'Perfil en pausa. Vuelve a esta ventana con conexión para actualizarlo.', denied: 'Tu acceso cambió. Inicia sesión de nuevo para revisar tus datos actuales.',
     checking: 'Revisando tus datos de trabajo actuales…', failed: 'No pudimos cargar tus datos.',

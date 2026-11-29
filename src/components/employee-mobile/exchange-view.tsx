@@ -103,7 +103,7 @@ export function EmployeeExchangeView({state,authority,mode,selection,operation,o
    sub:row.counterparty&&mode==='mine'?`${row.viewer==='requester'?t.with:t.from} ${row.counterparty} · ${day(row.date,lang)}`:day(row.date,lang),chip:{...chip,text:(t.chips as Record<string,string>)[chip.text]??chip.text},status:requestStatus(row,lang)};};
  const b=selection?<ExchangeDetailB mode={mode} title={title} back={back} state={stateB} enabled={enabled} recoveries={recoveriesB} detail={read?.enabled?detail??null:undefined} timeZone={read?.timeZone??'UTC'} status={detail?requestStatus(detail.summary,lang):''}
    controls={detail?<ResponseControls look="b" effects={false} detail={detail} operation={operation} onRespond={onRespond} onRetry={onRetry} onRefresh={onRefresh}/>:null}/>
-  :<ExchangeListB mode={mode} historyMonth={month} state={stateB} enabled={enabled} recoveries={recoveriesB} rows={read?.enabled?rows===null||rows===undefined?null:rows.map(rowB):[]} split={split}/>;
+  :<ExchangeListB mode={mode} historyMonth={month} intakeOpen={read?.intakeOpen} state={stateB} enabled={enabled} recoveries={recoveriesB} rows={read?.enabled?rows===null||rows===undefined?null:rows.map(rowB):[]} split={split}/>;
  return <>
  {/* Direction B (phones only): Pick up and swap, or the request's own page. Tablets and phones turned sideways keep the page below. */}
  <div className="c-page eb-sib" data-corp="">{b}</div>

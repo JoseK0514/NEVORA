@@ -61,3 +61,10 @@ it('keeps month selection on a history row and its return link, and discards a d
  expect(renderMonth('own-request',snapshot())).toContain('href="/app/exchange?tab=requests&amp;month=2026-10#exchange-request-own-request"');
  expect(renderMonth(null,snapshot({selection:null,historyMonth:'2026-09',detail:null,activity:[detail.summary]}))).not.toContain('requestId=own-request');
 });
+
+it('keeps the employee’s own shift archive and existing responses accessible after intake closes',()=>{
+ const html=onlyB(renderToStaticMarkup(<EmployeeExchangeView state={{snapshot:snapshot({selection:null,detail:null,activity:[detail.summary],intakeOpen:false}),refreshing:false,paused:false}}
+  authority={authority} mode="mine" selection={null} operation={null} onRefresh={()=>{}} onRespond={()=>{}} onRetry={()=>{}}/>));
+ expect(html).toContain('Month submitted');expect(html).toContain('requestId=own-request');expect(html).toContain('href="/app/exchange?tab=foryou"');
+ expect(html).not.toContain('href="/app/exchange"');expect(html).not.toContain('intent=swap');
+});

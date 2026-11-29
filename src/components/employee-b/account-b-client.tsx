@@ -67,6 +67,8 @@ export function EmployeeProfileB({state, onRetry, lang, passkeys, policies, endi
           <ul className="b-list" aria-label={t.listLabel}>
             <Field label={t.name} value={value(ready?.profile.name ?? (state.paused ? undefined : name))} />
             <Field label={t.employeeId} value={value(state.paused ? undefined : employeeId)} help={t.idHelp} />
+            {ready?.profile.phone ? <Field label={t.contactPhone} value={ready.profile.phone} /> : null}
+            {ready?.profile.email ? <Field label={t.contactEmail} value={ready.profile.email} /> : null}
             <Field label={t.locations} value={value(ready?.profile.locations.join(' · '))} />
             <Field label={t.timeZone} value={value(ready ? timeZoneLabel(ready.profile.timeZone).replace(/ time$/, '') : undefined)} />
           </ul>

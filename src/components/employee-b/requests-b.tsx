@@ -91,7 +91,6 @@ export type RequestsHubBProps = {
   /** null until the read is shown (loading, paused, failed); `state` says why. */
   waiting: BRequestRow[] | null;
   decided: BRequestRow[] | null;
-  decidedHref: string | null;
   /** Every waiting row waits on the manager (the card then says so once). */
   forManager: boolean;
   /** Swaps that need your answer, or why they couldn't be checked, inside the Waiting card. */
@@ -105,7 +104,7 @@ export type RequestsHubBProps = {
   shiftRequests?: boolean;
 };
 
-export function RequestsHubB({sub, newHref, waiting, decided, decidedHref, forManager, waitingExtra, extraCount = 0, state, answer, shiftRequests, tracking}: RequestsHubBProps) {
+export function RequestsHubB({sub, newHref, waiting, decided, forManager, waitingExtra, extraCount = 0, state, answer, shiftRequests, tracking}: RequestsHubBProps) {
   // Review B2 (NV-034): Waiting counts your own requests; a swap that needs your answer has its own card and figure.
   // Phase 8 (review C, row 38): amber marks what waits on you (Needs your answer), not what waits on others.
   const copy = requestsCopy(usePortalLang());
@@ -127,7 +126,7 @@ export function RequestsHubB({sub, newHref, waiting, decided, decidedHref, forMa
         {waiting.length ? <BList>{waiting.map(row => <RequestRowB key={row.key} row={row}/>)}</BList>
           : waitingExtra && !extraCount ? null : <BEmpty icon={<ClipboardTextIcon weight="bold"/>} title={copy.nothingWaiting} sub={copy.nothingWaitingSub}/>}
       </BCard> : null}
-      {decided && decided.length ? <BCard id="b-requests-decided" title={copy.decided} link={decidedHref ? {href: decidedHref, label: copy.seeAll, aria: copy.seeAllDecided} : undefined}>
+      {decided && decided.length ? <BCard id="b-requests-decided" title={copy.decided}>
         <BList>{decided.map(row => <RequestRowB key={row.key} row={row}/>)}</BList>
       </BCard> : null}
       {/* Review B6 (NV-279): phones get the same way to Pick up and swap (under Decided); the second row says what it
@@ -178,12 +177,12 @@ const tabLabel = (key: ExchangeTab, lang: 'en' | 'es') => {
 
 /** The hero of Pick up and swap: back to Schedule, the title, and its three places on glass (left out when shift requests
  * are off for the company). */
-export function ExchangeHeroB({tab, tabs = true, back = '/app/schedule', counts}: {tab: ExchangeTab; tabs?: boolean; back?: string;
+export function ExchangeHeroB({tab, tabs = true, intakeOpen = true, back = '/app/schedule', counts}: {tab: ExchangeTab; tabs?: boolean; intakeOpen?: boolean; back?: string;
   /** Desktop: what each place holds, where this page's read knows it ("Open shifts · 2"); phones show the names alone. */
   counts?: Partial<Record<ExchangeTab, number | null>>}) {
   const lang = usePortalLang(), copy = requestsCopy(lang);
   return <BHero back={{href: back, label: copy.schedule}} title={copy.pickUpAndSwap} titleId="b-exchange-title">
-    {tabs ? <BSeg label={copy.pickUpAndSwap} items={EXCHANGE_TABS.map(item => {
+    {tabs ? <BSeg label={copy.pickUpAndSwap} items={EXCHANGE_TABS.filter(item=>intakeOpen||item.key!=='open').map(item => {
       const count = counts?.[item.key], name = tabLabel(item.key, lang);
       // Review B6 (NV-165, NV-281): the count is a small pill beside the label at every width; For you's is amber, since
       // it holds swaps that need your answer.

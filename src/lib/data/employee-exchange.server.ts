@@ -93,10 +93,10 @@ export async function readEmployeeExchange(proof:SessionMutationProof,executor:S
   // A participant can finish an existing request after intake closes. Keep the
   // off state for employees who have no permitted requests to review.
   const enabled = presentation.modules.marketplace || !!detail || !!incoming?.length || !!activity?.length || (selection === null && (incoming === null || activity === null));
-  const exchangeCounts=await readEmployeeExchangeCounts(proof,workspace,guarded,enabled);
+  const exchangeCounts=await readEmployeeExchangeCounts(proof,workspace,guarded,presentation.modules.marketplace);
   const current=await readActivePresentation(workspace.id,guarded,{strict:true});
   if(current.revision!==presentation.revision)throw Error('Modules changed');
   const [lease]=await guarded.query<{observedAt:string;validForMs:number}>({text:`SELECT clock_timestamp()::text AS "observedAt",LEAST(45000,FLOOR(EXTRACT(EPOCH FROM (expires_at-clock_timestamp()))*1000))::integer AS "validForMs" FROM employee_sessions WHERE employee_id=$1 AND token_hash=$2`,values:[own,proof.sessionTokenHash]});
-  return parseEmployeeExchange({state:'ready',kind:'exchange',...(historyMonth?{historyMonth}:{}),authority:employeeViewAuthority(proof,'exchange'),...lease,exchangeCounts,timeZone:workspace.timeZone,enabled,selection,incoming,activity,detail});
+  return parseEmployeeExchange({state:'ready',kind:'exchange',intakeOpen:presentation.modules.marketplace,...(historyMonth?{historyMonth}:{}),authority:employeeViewAuthority(proof,'exchange'),...lease,exchangeCounts,timeZone:workspace.timeZone,enabled,selection,incoming,activity,detail});
  }catch(error){return {state:'unavailable',reason:isManagementAuthorizationError(error)?'access_denied':'read_failed'};}
 }

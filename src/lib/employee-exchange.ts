@@ -11,7 +11,7 @@ export type HistorySlot=Pick<RequestSlot,'date'|'startTime'|'endTime'>;
 export type RequestEvent={revision:number;label:string;at:string;offered:HistorySlot|null;requested:HistorySlot|null};
 export type ResponseCheck={kind:EmployeeResponseKind;allowed:boolean;notice:string|null;outcome:'completed'|'pending'|null};
 export type EmployeeRequestDetail={summary:RequestSummary;offered:RequestSlot|null;requested:RequestSlot|null;history:RequestEvent[]|null;checks:ResponseCheck[];notice:string|null;reason:string|null};
-export type EmployeeExchangeSnapshot={state:'ready';kind:'exchange';historyMonth?:string;exchangeCounts?:ExchangeCounts;authority:string;observedAt:string;validForMs:number;timeZone:string;enabled:boolean;selection:string|null;incoming:RequestSummary[]|null;activity:RequestSummary[]|null;detail:EmployeeRequestDetail|null}|{state:'unavailable';reason:'read_failed'|'access_denied'};
+export type EmployeeExchangeSnapshot={state:'ready';kind:'exchange';historyMonth?:string;intakeOpen?:boolean;exchangeCounts?:ExchangeCounts;authority:string;observedAt:string;validForMs:number;timeZone:string;enabled:boolean;selection:string|null;incoming:RequestSummary[]|null;activity:RequestSummary[]|null;detail:EmployeeRequestDetail|null}|{state:'unavailable';reason:'read_failed'|'access_denied'};
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const keys=(v:Record<string,unknown>,names:string[])=>Object.keys(v).length===names.length&&names.every(k=>Object.hasOwn(v,k));
 const text=(v:unknown,max=4000):v is string=>typeof v==='string'&&v.length>0&&v.length<=max;
@@ -64,7 +64,8 @@ export function parseEmployeeExchange(value:unknown):EmployeeExchangeSnapshot {
  if(!object(value))return failed();
  if(Object.hasOwn(value,'exchangeCounts')){try{parseExchangeCounts(value.exchangeCounts);}catch{return failed();}}
  if(value.state==='unavailable')return keys(value,['state','reason'])&&['read_failed','access_denied'].includes(String(value.reason))?value as Extract<EmployeeExchangeSnapshot,{state:'unavailable'}>:failed();
- if(!keys(value,['state','kind',...(Object.hasOwn(value,'historyMonth')?['historyMonth']:[]),...(Object.hasOwn(value,'exchangeCounts')?['exchangeCounts']:[]),'authority','observedAt','validForMs','timeZone','enabled','selection','incoming','activity','detail'])||value.state!=='ready'||value.kind!=='exchange'||typeof value.authority!=='string'||!/^[a-f0-9]{64}$/.test(value.authority)||!instant(value.observedAt)||!revision(value.validForMs)||value.validForMs>45000||!text(value.timeZone,100)||typeof value.enabled!=='boolean'||value.selection!==null&&!employeeRequestId(value.selection))return failed();
+ if(!keys(value,['state','kind',...(Object.hasOwn(value,'intakeOpen')?['intakeOpen']:[]),...(Object.hasOwn(value,'historyMonth')?['historyMonth']:[]),...(Object.hasOwn(value,'exchangeCounts')?['exchangeCounts']:[]),'authority','observedAt','validForMs','timeZone','enabled','selection','incoming','activity','detail'])||value.state!=='ready'||value.kind!=='exchange'||typeof value.authority!=='string'||!/^[a-f0-9]{64}$/.test(value.authority)||!instant(value.observedAt)||!revision(value.validForMs)||value.validForMs>45000||!text(value.timeZone,100)||typeof value.enabled!=='boolean'||value.selection!==null&&!employeeRequestId(value.selection))return failed();
+ if(Object.hasOwn(value,'intakeOpen')&&typeof value.intakeOpen!=='boolean')return failed();
  if(Object.hasOwn(value,'historyMonth')&&(!isEmployeeActivityMonth(value.historyMonth)||value.selection!==null))return failed();
  try{new Intl.DateTimeFormat('en-US',{timeZone:value.timeZone});}catch{return failed();}
  const list=(v:unknown)=>v===null||Array.isArray(v)&&v.every(summary);

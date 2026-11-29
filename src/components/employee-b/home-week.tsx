@@ -58,7 +58,7 @@ export function HomeWeekCard({week, hours, time, lang = 'en'}: {week: HomeWeek; 
   if (!days.some(day => day.scheduled || day.worked)) return null;
   const t = workCopy(lang), range = weekRange(week.weekStart, lang);
   const top = Math.max(...days.map(day => Math.max(day.scheduled, day.worked ?? 0)), 60);
-  return <BCard title={t.yourWeek} id="b-home-week" link={time ? {href: cardsHref(weekOf(week.weekStart)), label: t.timecard, aria: t.openTimecard} : undefined} meta={range}>
+  return <BCard title={t.yourWeek} id="b-home-week" link={time ? {href: cardsHref(weekOf(week.weekStart))+'&from=home', label: t.timecard, aria: t.openTimecard} : undefined} meta={range}>
     <div className="eb-hw">
       <ul className="eb-hw__days" aria-label={t.hoursByDay}>{days.map(day => {
         const total = Math.max(day.scheduled, day.worked ?? 0), done = day.worked ?? 0;

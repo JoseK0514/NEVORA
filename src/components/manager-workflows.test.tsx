@@ -265,3 +265,15 @@ it.each(['OWNER', 'MANAGER'] as const)('offers an authorized balance round-trip 
     expect(html).toContain('reviewItem=TIME_OFF%3Apaid-request');
   } else expect(html).not.toContain('/app/employees/e1/time-off');
 });
+
+it('opens read-only cancelled and withdrawn history through the existing management permission check',async()=>{
+ const base={id:'closed',employeeId:'staff',employeeName:'Fictional Staff',startDate:'2026-10-12',endDate:'2026-10-12',status:'CANCELLED'};
+ rs.mocked(listWorkforceLeave).mockResolvedValueOnce({state:'ready',data:[
+  {...base,cancelledAt:'2026-10-04T15:00:00Z',reviewerName:'Previous Approver',reviewedAt:'2026-10-02T13:00:00Z',cancelledByName:'Fictional Owner'},
+  {...base,id:'withdrawn',reviewedAt:'2026-10-03T15:00:00Z',withdrawnByEmployee:true}
+ ],coverage:{kind:'COMPANY',locationIds:[]},authority:'fixture',observedAt:'2026-10-14T12:00:00Z',timeZone:'America/Puerto_Rico',waitingCount:0,validForMs:15000} as never);
+ const html=renderToStaticMarkup(await ManagerTimeOff({tab:'closed'})).replace(/ /g,' ');
+ expect(listWorkforceLeave).toHaveBeenCalledWith(expect.any(Object),'CANCELLED');
+ expect(html).toContain('Cancelled by Fictional Owner');expect(html).toContain('Withdrawn by Fictional Staff');
+ expect(html).not.toContain('Previous Approver');expect(html).not.toContain('<form');
+});

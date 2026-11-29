@@ -97,7 +97,7 @@ it('finds older own callouts by workspace month after newer reports fill the rec
   }
   for(const [month,expected] of [['2025-01',2],['2025-02',22]] as const) {
    const archive=await readEmployeeExchange(proof('e1'),ex,null,month);
-   expect(archive).toMatchObject({state:'ready',enabled:true,historyMonth:month});
+   expect(archive).toMatchObject({state:'ready',enabled:true,intakeOpen:false,historyMonth:month,exchangeCounts:{open:0,forYou:0}});
    if(archive.state!=='ready')throw Error('Expected eligible history');
    expect(archive.activity).toHaveLength(expected);
    expect(archive.activity?.map(row=>row.id)).not.toContain('foreign');

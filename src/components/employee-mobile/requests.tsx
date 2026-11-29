@@ -210,7 +210,7 @@ export function EmployeeRequestsOverview({lang,snapshot,viewState,refreshing,ref
   return <EmployeeRequestsCorp className="em-requests-corp" state={viewState} lang={lang}
    b={<RequestsHubB sub={subtitle} newHref={modules?.timeOff?'/app/requests?tab=new':null}
     waiting={waiting?.map(row=>requestRowB(row,t,lang))??null} decided={decided?.map(row=>requestRowB(row,t,lang))??null}
-    forManager={!!waiting?.every(row=>waitsOnManager(pillOf(row)))} decidedHref={null}
+    forManager={!!waiting?.every(row=>waitsOnManager(pillOf(row)))}
     waitingExtra={incoming?<IncomingB count={count} onRetry={refresh}/>:null} extraCount={count??0}
     state={failed?<BCard><InlineRetryB text={t.historyUnchecked} onRetry={refresh} busy={refreshing}/></BCard>:stateB}
     answer={modules?.marketplace?count:null} shiftRequests={!!modules?.marketplace}

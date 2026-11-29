@@ -73,6 +73,12 @@ it('does not claim a cancelled pending request returned a balance it never used'
   expect(html).toContain('Requested charge: 8 h'); expect(html).not.toContain('Returned'); expect(html).not.toContain('Deducted');
 });
 
+it('shows the restored hours only after a paid approval was cancelled', () => {
+  const request={ptoPolicyId:policy.id,ptoMinutes:480,status:'CANCELLED',cancelledAt:'2026-11-04T12:00:00Z'};
+  expect(renderToStaticMarkup(<RequestPaidDetails request={request} lang="en"/>)).toContain('Returned to balance: 8 h');
+  expect(renderToStaticMarkup(<RequestPaidDetails request={request} lang="es"/>)).toContain('Devuelto al balance: 8 h');
+});
+
 it('shows distinct sign-in and permission recovery without stale balance data in both languages', () => {
   for (const lang of ['en', 'es'] as const) {
     for (const state of ['signed_out', 'denied'] as const) {

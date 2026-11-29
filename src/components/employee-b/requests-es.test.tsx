@@ -12,13 +12,13 @@ const request = (id: string, status: string, startDate: string, endDate: string)
   note: null, createdAt: '2026-11-02T15:00:00Z', reviewedAt: '2026-11-03T15:00:00Z', reviewer: status === 'PENDING' ? null : 'Ana Rivera'});
 const es = (node: ReactNode) => renderToStaticMarkup(<PortalLangProvider lang="es">{node}</PortalLangProvider>).replace(/[  ]/g, ' ');
 it('draws Requests in Spanish', () => {
-  const html = es(<RequestsHubB sub="Días libres y cambios de turno que enviaste" newHref="/app/requests?tab=new" forManager decidedHref="/app/requests?filter=decided" answer={1} shiftRequests
+  const html = es(<RequestsHubB sub="Días libres y cambios de turno que enviaste" newHref="/app/requests?tab=new" forManager answer={1} shiftRequests
     waitingExtra={<IncomingB count={2} onRetry={() => {}}/>} extraCount={2}
     waiting={[{key: 'w', href: '/app/requests?requestId=w', kind: 'timeOff', title: 'Días libres', sub: 'Nov 12–14 · 3 days', chip: {tone: 'amber', text: 'Waiting'}}]}
     decided={[{key: 'd', href: '/app/exchange?tab=requests&requestId=d', kind: 'callout', title: 'No puedo trabajar', sub: 'Mon, Sep 28', chip: {tone: 'grey', text: 'Declined'}}]}/>);
   for (const text of ['Solicitudes', 'Pedir días libres', 'En espera de tu gerente', 'Cambios para ti', '2 cambios necesitan tu respuesta', 'Por responder', 'Revisar',
-    'Decididas', 'Ver todas', 'Rechazada', 'Cambios de turno', 'Tomar y cambiar turnos', 'Cambiar o ceder un turno', 'Elige uno de tus turnos']) expect(html, text).toContain(text);
-  for (const text of ['Request time off', 'Waiting for your manager', 'Swaps for you', 'See all', 'Declined', 'Pick up and swap', 'Choose one of your shifts']) expect(html, text).not.toContain(text);
+    'Decididas', 'Rechazada', 'Cambios de turno', 'Tomar y cambiar turnos', 'Cambiar o ceder un turno', 'Elige uno de tus turnos']) expect(html, text).toContain(text);
+  for (const text of ['Request time off', 'Waiting for your manager', 'Swaps for you', 'See all', 'Ver todas las solicitudes decididas', 'Declined', 'Pick up and swap', 'Choose one of your shifts']) expect(html, text).not.toContain(text);
 });
 
 // The desktop band reserves its height only when the tab bar is a direct child.

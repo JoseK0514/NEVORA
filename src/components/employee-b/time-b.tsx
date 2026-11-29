@@ -281,7 +281,7 @@ export function CorrectionsB({snapshot,decided}:{snapshot:Extract<EmployeeTimeCo
   {snapshot.totalRequests>snapshot.requests.length?<BNote>{T.showingRecent(snapshot.requests.length)}</BNote>:null}
  </HoursBScreen>;
 }
-export function CorrectionDetailB({item,decision,zone}:{item:PublicCorrectionItem;decision:HoursDecision|undefined;zone:string}){
+export function CorrectionDetailB({item,decision,zone,receiptControl}:{receiptControl?:ReactNode;item:PublicCorrectionItem;decision:HoursDecision|undefined;zone:string}){
  const {lang,T}=useTimeWords(),when=(start:string,end:string)=>interval(start,end,zone,lang),sent=(at:string)=>sentAt(at,zone,lang);
  const context=item.context,now=context.state==='confirmed'&&context.sourceKind==='ADJUSTMENT'?when(context.startAt,context.endAt):null;
  return <HoursBScreen>
@@ -300,6 +300,7 @@ export function CorrectionDetailB({item,decision,zone}:{item:PublicCorrectionIte
     {decision?<p className="eb-said__k">{T.yourNote}</p>:null}<p className="eb-said__v">{item.reason}</p>
     {decision?.note?<><p className="eb-said__k eb-said__k--gap">{T.managersNote}</p><p className="eb-said__v">{decision.note}</p></>:null}
    </div>
+   {receiptControl}
   </BCard>
   {context.state==='confirmed'&&context.decisions.length?<BCard title={T.earlierDecisions} id="b-hours-earlier">
    <BList>{context.decisions.map((d,index)=><BRow key={index} title={keepWhole(`${d.status==='APPROVED'?T.approved:T.declined} · ${sent(d.decidedAt)}`)} sub={keepWhole(when(d.startAt,d.endAt)+(d.note?` · ${d.note}`:''))}/>)}</BList>

@@ -231,11 +231,11 @@ function CorpTimecardDay({entry,zone,status,pill,period}:{entry:TimecardEntry;zo
 /* ---------- Corrections ---------- */
 
 const statusPill=(status:PublicCorrectionItem['status'],lang:MobileLang)=>{const word=correctionStatus(status,lang).word;return status==='PENDING'?<span className="c-meta">{word}</span>:status==='APPROVED'?<CorpPill tone="teal">{word}</CorpPill>:<CorpPill tone="red">{word}</CorpPill>;};
-export function CorpCorrections({snapshot,decisions,requestId,filter,onRefresh}:{snapshot:EmployeeTimeCorrections;decisions:HoursDecision[];requestId:string|null;filter:string;onRefresh:()=>void}){
+export function CorpCorrections({snapshot,decisions,requestId,filter,onRefresh,receiptControl}:{receiptControl?:ReactNode;snapshot:EmployeeTimeCorrections;decisions:HoursDecision[];requestId:string|null;filter:string;onRefresh:()=>void}){
  const lang=useMobileLang(),t=hoursCorpCopy[lang].corrections;
  if(snapshot.state!=='ready')return <CorpHoursUnavailable message={snapshot.reason==='source_limit'?t.sourceLimit:t.failed} onRefresh={onRefresh}/>;
  const zone=snapshot.timeZone;
- if(requestId){const item=snapshot.requests.find(r=>r.id===requestId);return item?<><CorrectionDetailB item={item} decision={decisions.find(d=>d.requestId===item.id)} zone={zone}/><CorpCorrectionDetail item={item} decision={decisions.find(d=>d.requestId===item.id)} zone={zone}/></>
+ if(requestId){const item=snapshot.requests.find(r=>r.id===requestId);return item?<><CorrectionDetailB receiptControl={receiptControl} item={item} decision={decisions.find(d=>d.requestId===item.id)} zone={zone}/><CorpCorrectionDetail item={item} decision={decisions.find(d=>d.requestId===item.id)} zone={zone} receiptControl={receiptControl}/></>
   :<><HoursBScreen><HoursStatusB label={t.correction} message={t.notAvailable}/></HoursBScreen><CorpCard ariaLabel={t.correction}><p className="c-empty" role="status">{t.notAvailable}</p></CorpCard></>;}
  const decided=filter==='decided',rows=snapshot.requests.filter(r=>decided?r.status!=='PENDING':r.status==='PENDING');
  return <>
@@ -251,7 +251,7 @@ export function CorpCorrections({snapshot,decisions,requestId,filter,onRefresh}:
   <CorpNote>{t.fromTime}</CorpNote>
  </>;
 }
-function CorpCorrectionDetail({item,decision,zone}:{item:PublicCorrectionItem;decision:HoursDecision|undefined;zone:string}){
+function CorpCorrectionDetail({item,decision,zone,receiptControl}:{receiptControl?:ReactNode;item:PublicCorrectionItem;decision:HoursDecision|undefined;zone:string}){
  const lang=useMobileLang(),t=hoursCorpCopy[lang].detail;
  const context=item.context,now=context.state==='confirmed'&&context.sourceKind==='ADJUSTMENT'?interval(context.startAt,context.endAt,zone,lang):null;
  return <>
@@ -268,6 +268,7 @@ function CorpCorrectionDetail({item,decision,zone}:{item:PublicCorrectionItem;de
    {decision?<CorpRows><li><CorpRow bold title={t.decidedBy(statusWord(decision.status,lang),decision.by)} detail={sentAt(decision.at,zone,lang)}/></li></CorpRows>:null}
    <CorpBody>{decision?<span className="c-line3">{t.yourNote}</span>:null}<p className="c-hours-note">{item.reason}</p>
     {decision?.note?<><span className="c-line3 c-hours-gap">{t.managerNote}</span><p className="c-hours-note">{decision.note}</p></>:null}</CorpBody>
+   {receiptControl}
   </CorpCard>
   {context.state==='confirmed'&&context.decisions.length?<CorpCard label={t.earlier}>
    <CorpRows>{context.decisions.map((d,index)=><li key={index}><CorpRow bold title={t.earlierLine(d.status==='APPROVED',sentAt(d.decidedAt,zone,lang))} detail={interval(d.startAt,d.endAt,zone,lang)+(d.note?` · ${d.note}`:'')}/></li>)}</CorpRows>

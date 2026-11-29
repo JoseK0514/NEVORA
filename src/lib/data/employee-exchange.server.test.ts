@@ -10,3 +10,12 @@ it('rejects management, forged proof and invalid selection before any private qu
   expect(await readEmployeeExchange(candidate as SessionMutationProof,db,selection)).toEqual({state:'unavailable',reason:'access_denied'});
  expect(db.query).not.toHaveBeenCalled();expect(db.transaction).not.toHaveBeenCalled();
 });
+
+it('rejects invalid archive selectors before reading or treating them as recent activity',async()=>{
+ const db={query:rs.fn(),transaction:rs.fn()} as unknown as SqlExecutor;
+ for(const month of ['','2025-00','2025-13','2025-1','2025-01-01']) {
+  expect(await readEmployeeExchange(proof,db,null,month)).toEqual({state:'unavailable',reason:'access_denied'});
+ }
+ expect(await readEmployeeExchange(proof,db,'selected','2025-01')).toEqual({state:'unavailable',reason:'access_denied'});
+ expect(db.query).not.toHaveBeenCalled();expect(db.transaction).not.toHaveBeenCalled();
+});

@@ -7,6 +7,7 @@ import type {EmployeeViewSnapshot} from '../../lib/employee-view';
 import {timeZoneLabel} from '../../lib/time-zone-label';
 import {CorpCard,CorpRow,CorpRows} from '../corp/corp';
 import {usePortalLang} from '@/lib/i18n/portal-lang';
+import {accountCopy} from '../employee-b/account-copy';
 import {profileViewCopy} from './profile-view-copy';
 
 /** The Employee ID a person signs in with, from the page's session (inspection Nov 14, BR-13). The profile read doesn't
@@ -20,12 +21,14 @@ export function EmployeeMobileProfileView({state,onRetry}:{state:PrivatePanelSta
  const denied=state.snapshot?.state==='unavailable'&&state.snapshot.reason==='access_denied';
  const phase=state.paused?'paused':ready?'ready':denied?'denied':state.refreshing?'loading':'unavailable';
  const value=(text:string|undefined)=>text??'–';
- const signInId=useContext(ProfileSignInId),t=profileViewCopy[usePortalLang()];
+ const signInId=useContext(ProfileSignInId),lang=usePortalLang(),t=profileViewCopy[lang],contact=accountCopy(lang).profile;
  return <div className="em-account-personal" data-private-view="profile" data-profile-state={phase}>
   <CorpCard id="profile-personal" label={t.personalInfo}>
    <CorpRows label={t.workProfile}>
     <li><CorpRow title={t.name} bold one value={value(ready?.profile.name)} valueTone="soft"/></li>
     <li><CorpRow title={t.employeeId} bold detail={t.signInWithId} value={value(state.paused?undefined:signInId)} valueTone="soft"/></li>
+    {ready?.profile.phone ? <li><CorpRow title={contact.contactPhone} bold one value={ready.profile.phone} valueTone="soft"/></li> : null}
+    {ready?.profile.email ? <li><CorpRow title={contact.contactEmail} bold one value={ready.profile.email} valueTone="soft"/></li> : null}
     <li><CorpRow title={t.locations} bold one value={value(ready?.profile.locations.join(' · '))} valueTone="soft"/></li>
     <li><CorpRow title={t.timeZone} bold one value={value(ready?timeZoneLabel(ready.profile.timeZone).replace(/ time$/,''):undefined)} valueTone="soft"/></li>
    </CorpRows>
