@@ -33,6 +33,7 @@ type Kit = "corp" | "b";
 type Load = { state: "loading" } | { state: "ready"; snapshot: RestrictionsSnapshot } | { state: "failed" | "offline" | "signed_out" | "access" | "denied" };
 type Step = "view" | "edit" | "review";
 type Draft = { kind: "SET" | "REQUEST"; plan: WeekPlan; week: string; note: string };
+type RevisionedDraft = Draft & { expectedRevision: number };
 type Deciding = { requestId: string; decision: "APPROVE" | "DENY"; week: string; note: string };
 type Custody = { command: RestrictionsCommand; status: "sending" | "unknown" | "checking" | "not_saved" | "still_unknown" | "unsent" };
 type Issue = { kind: "conflict"; decision: boolean } | { kind: "locked"; asked: string; next: string | null; decision: boolean } | { kind: "invalid" | "capacity" | "denied" };
@@ -91,7 +92,10 @@ export function RestrictionsScreen(props: RestrictionsScreenProps) {
   const client = useMemo(() => props.client ?? createRestrictionsClient({ scope, actorId, view }), [props.client, scope, actorId, view]);
   const [load, setLoad] = useState<Load>(initial?.load ?? { state: "loading" });
   const [step, setStep] = useState<Step>(initial?.step ?? "view");
-  const [draft, setDraft] = useState<Draft | null>(initial?.draft ?? null);
+  const [draft, setDraft] = useState<RevisionedDraft | null>(() => {
+    if (!initial?.draft || initial.load?.state !== "ready") return null;
+    return { ...initial.draft, expectedRevision: initial.load.snapshot.document.revision };
+  });
   const [deciding, setDeciding] = useState<Deciding | null>(initial?.deciding ?? null);
   const [custody, setCustody] = useState<Custody | null>(initial?.custody ?? null);
   const [issue, setIssue] = useState<Issue | null>(initial?.issue ?? null);
@@ -218,7 +222,7 @@ export function RestrictionsScreen(props: RestrictionsScreenProps) {
   const startEdit = (plan?: WeekPlan) => {
     if (!snapshot) return;
     setIssue(null); setProblems([]); setDeciding(null);
-    const fresh: Draft = { kind: management ? "SET" : "REQUEST", plan: plan ?? (latest ? planFromUnavailable(latest.unavailable) : openPlan()), week: snapshot.earliestWeek, note: "" };
+    const fresh: RevisionedDraft = { kind: management ? "SET" : "REQUEST", expectedRevision: snapshot.document.revision, plan: plan ?? (latest ? planFromUnavailable(latest.unavailable) : openPlan()), week: snapshot.earliestWeek, note: "" };
     setDraftStart(JSON.stringify(fresh));
     setDraft(fresh);
     setLanded(null); setStep("edit");
@@ -232,7 +236,9 @@ export function RestrictionsScreen(props: RestrictionsScreenProps) {
   };
   const confirmDraft = () => {
     if (!draft || !snapshot || custody) return;
-    void send({ kind: draft.kind, operationId: newOperationId(), expectedRevision: snapshot.document.revision, effectiveWeek: firstAdmissible(draft.week, snapshot.earliestWeek), unavailable: unavailableFromPlan(draft.plan),
+    // A management edit replaces the whole agreed week. Reconnecting must not grant an old plan a newer revision.
+    const expectedRevision = draft.kind === "SET" ? draft.expectedRevision : snapshot.document.revision;
+    void send({ kind: draft.kind, operationId: newOperationId(), expectedRevision, effectiveWeek: firstAdmissible(draft.week, snapshot.earliestWeek), unavailable: unavailableFromPlan(draft.plan),
       reason: cleanNote(draft.note) || (draft.kind === "SET" ? t.defaultReasonSet : t.defaultReasonRequest) });
   };
   const confirmDecision = () => {
@@ -268,7 +274,7 @@ export function RestrictionsScreen(props: RestrictionsScreenProps) {
         action={{ label: status === "checking" ? t.checking : t.checkNow, onClick: () => void check(), busy: status === "checking" }} />;
   } else if (issue) {
     attention = issue.kind === "conflict" ? <BState alert kind="paused" icon={<WarningIcon weight="bold" />} title={t.conflictTitle} line={issue.decision ? t.conflictDecisionBody : t.conflictBody}>
-        <span className="rs-acts">{!issue.decision && draft ? <Act kind="ghost" onClick={() => { if (snapshot) setDraft({ ...draft, week: firstAdmissible(draft.week, snapshot.earliestWeek) }); setIssue(null); setStep("edit"); }}>{t.reviewAgain}</Act> : null}
+        <span className="rs-acts">{!issue.decision && draft ? <Act kind="ghost" onClick={() => { if (snapshot) setDraft({ ...draft, expectedRevision: snapshot.document.revision, week: firstAdmissible(draft.week, snapshot.earliestWeek) }); setIssue(null); setStep("edit"); }}>{t.reviewAgain}</Act> : null}
           <Act kind="text" onClick={() => { setIssue(null); if (!issue.decision) setDraft(null); }}>{!issue.decision && draft ? t.discard : t.close}</Act></span></BState>
       : issue.kind === "locked" ? <BState alert kind="paused" icon={<CalendarXIcon weight="bold" />} title={t.lockedTitle} line={issue.next ? t.lockedBody(dayText(issue.asked, t), dayText(issue.next, t)) : t.lockedBodyUnknown(dayText(issue.asked, t))}>
         <span className="rs-acts">{issue.next && !issue.decision && draft ? <Act kind="ghost" onClick={() => { setDraft({ ...draft, week: issue.next as string }); setIssue(null); setStep("review"); }}>{t.useWeek(dayText(issue.next, t))}</Act> : null}
@@ -406,7 +412,7 @@ export function RestrictionsScreen(props: RestrictionsScreenProps) {
             </BCallout>
             <div className="rs-legacy__acts">
               <Act kind={mainKind} id="rs-main-action" disabled={busy} onClick={() => startEdit(openPlan())}>{t.legacySet}</Act>
-              <Act kind="quiet" disabled={busy} onClick={() => { if (!snapshot) return; setIssue(null); setProblems([]); setDraft({ kind: "SET", plan: openPlan(), week: snapshot.earliestWeek, note: "" }); setStep("review"); }}>{t.legacyOpen}</Act>
+              <Act kind="quiet" disabled={busy} onClick={() => { if (!snapshot) return; setIssue(null); setProblems([]); setDraft({ kind: "SET", expectedRevision: snapshot.document.revision, plan: openPlan(), week: snapshot.earliestWeek, note: "" }); setStep("review"); }}>{t.legacyOpen}</Act>
             </div>
           </div>
         </Card>
