@@ -284,7 +284,7 @@ export function homeDateLabel(timeZone: string, lang: 'en' | 'es' = 'en', now = 
 function PremiumOverview(props: Props) {
   // Corporate (Release 1, board C-Owner): "Welcome back, Carmen".
   // Direction B (phones): This week's hours, shifts per day and people come from this page's own reads; nothing is estimated.
-  const homeB = { firstName: props.firstName, weekStart: props.weekStart, days: props.days.map(day => ({ date: day.date, weekday: day.weekday, shiftCount: day.shiftCount })),
+  const homeB = { role: props.role, firstName: props.firstName, weekStart: props.weekStart, days: props.days.map(day => ({ date: day.date, weekday: day.weekday, shiftCount: day.shiftCount })),
     scheduledHours: props.hours.reduce((total, row) => total + row.scheduledHours, 0), people: props.hours.filter(row => row.scheduledHours > 0).length,
     payrollHref: props.role === 'OWNER' && props.nextPay ? '/app/payroll' : undefined, coverage: props.coverage,
     shortcuts: props.shortcutModules ? (['shift', 'employee', ...(props.shortcutModules.updates ? ['update' as const] : []), ...(props.shortcutModules.timeOff ? ['timeOff' as const] : [])] as HomeShortcut[]) : undefined };

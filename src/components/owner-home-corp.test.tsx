@@ -474,3 +474,21 @@ it('external Home renders time review without native preparation or payday promp
  expect(out).not.toContain('Scheduled payday');
  expect(out).toContain('href="/app/timecards');
 });
+
+it("takes the external-payroll Owner directly to an ended timecard period without a weekly statistics card", () => {
+  const timecard = item("ana", "TIMECARD", "REVIEW", "timekeeping", { href: "/app/timecards?start=2026-10-19&end=2026-10-25" });
+  const props: ComponentProps<typeof HomeB> = {
+    today: today([]), monitor: monitor([]), monitorPending: false, offline: false,
+    value: needsYou([timecard], "2026-10-30"), connection: "ready",
+    timecards: [timecard], timecardsReady: true, businessDay: "2026-10-30",
+    dateLabel: "Friday", summary: "", greeting: "Welcome back, Alex",
+    week: { role: "OWNER", firstName: "Alex", days: [], people: 0, scheduledHours: 0 },
+  };
+  const html = renderToStaticMarkup(<HomeB {...props} />);
+  expect(html).not.toContain('>This week<');
+  expect(html).not.toContain('You’re all set');
+  expect(html).toContain('href="/app/timecards?start=2026-10-19&amp;end=2026-10-25"');
+  expect(html).toContain('Review timecards');
+  const open = renderToStaticMarkup(<HomeB {...props} businessDay="2026-10-25" />);
+  expect(open).not.toContain('href="/app/timecards?start=2026-10-19');
+});

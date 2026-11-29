@@ -21,7 +21,7 @@ import { itemPerson, presentItem, splitNoClockIn } from "@/lib/action-center/pre
 import { isStaffingRepair, minutesText, repairWhen } from "@/lib/time-off-staffing/present";
 import { actionCenterNavigation } from "@/components/action-center-navigation";
 import type { NeedsYou } from "@/lib/action-center/needs-you";
-import { needsYouTotal, paydayReview } from "@/lib/action-center/review-routing";
+import { needsYouTotal, paydayReview, type PaydayPeriod } from "@/lib/action-center/review-routing";
 import { lateText } from "@/lib/action-center/request-details";
 import { reviewCopy } from "@/components/review-details/copy";
 import { Explain } from "@/components/review-details/explain";
@@ -49,6 +49,7 @@ import { ERROR_SCREENS_COPY } from "@/components/error-screens-copy";
  * a figure that hasn't arrived is "—", and a card whose data is missing is left out. */
 
 export type HomeBWeek = {
+  role?: "OWNER" | "MANAGER";
   firstName: string;
   weekStart?: string;
   locationId?: string;
@@ -207,7 +208,11 @@ export function HomeB(props: HomeBProps) {
   // Phase 4 (U03): the count with its completeness. With today's clock-ins unread (or review facts missing) the count is
   // a lower bound: the title says "At least N", and a zero is never "You’re all set".
   const total = value ? needsYouTotal(value, { clockInsUnavailable: today?.state === "unavailable" }) : null;
-  const title = value && total ? value.count === 0 ? total.exact ? c.allSet : t.notAllChecked : t.needYou(value.count, total.exact)
+  const dailyOwner = props.week?.role === "OWNER" && !props.nextPay && !props.payrollStatus;
+  const reviewPeriod = dailyOwner && props.timecardsReady
+    ? paydayReview(props.timecards, props.businessDay).periods[0]
+    : undefined;
+  const title = value && total ? value.count === 0 ? reviewPeriod ? c.reviewTimecards : total.exact ? c.allSet : t.notAllChecked : t.needYou(value.count, total.exact)
     : offline ? c.offline : connection === "paused" ? c.paused : c.checkingToday;
   const gapRows = ready && gaps ? gaps.map(item => {
     const gap = gapRow(item, ready.timeZone, ready.today);
@@ -231,6 +236,9 @@ export function HomeB(props: HomeBProps) {
   const overduePay = props.payrollStatus?.state === "ready" && !!props.payrollStatus.overdue;
   const holdBelow = (connection === "loading" || connection === "reconnecting") && (!value || !props.timecardsReady);
 
+  const attendanceCard = ready && (value || (connection !== "loading" && connection !== "reconnecting"))
+    ? <OnNow shifts={ready.shifts} open={open} timeZone={ready.timeZone} observedAt={ready.observedAt} waitingListed={!!value} attendanceHref={attendanceHref} w={w} />
+    : null;
   return <BScreen>
     <BHero big eyebrow={eyebrow} title={lang === "es" ? <WholeWordHeading text={title} /> : title} offlineInTitle={!value && offline} sub={<><span role="status" className="b-sr">{props.summary}</span></>}>
       {/* Review B1 (NV-117): the date is a fact on the band, not a glass button. */}
@@ -263,15 +271,15 @@ export function HomeB(props: HomeBProps) {
           read; the older setup rows (the preview) keep their "Finish setting up" card. */}
         {props.setupCard ? props.setup
           : props.setup ? <BCard label={c.finishSetup}><div className="b-setup"><HomeSetupProgress.Provider value={ready?.setupProgress ?? null}>{props.setup}</HomeSetupProgress.Provider></div></BCard> : null}
-        <NeedsYouCard {...props} gapRows={gapRows} openHref={openHref} w={w} />
+        <NeedsYouCard {...props} reviewPeriod={reviewPeriod} gapRows={gapRows} openHref={openHref} w={w} />
         {props.week?.shortcuts && !holdBelow ? <Shortcuts items={props.week.shortcuts} place="stack" c={c} /> : null}
         {/* Jose (Nov 22, 2026: no fact twice): once Things to do lists who hasn't clocked in, Today doesn't list them again.
           Gaps G56 (Nov 23, 2026): while Things to do's read is on its way, Today waits for it, so it doesn't list those
           people, then drop them and move. A read that failed (or offline) keeps them on Today. */}
-        {ready && (value || (connection !== "loading" && connection !== "reconnecting")) ? <OnNow shifts={ready.shifts} open={open} timeZone={ready.timeZone} observedAt={ready.observedAt} waitingListed={!!value} attendanceHref={attendanceHref} w={w} /> : null}
+        {dailyOwner ? null : attendanceCard}
       </div>
       <div className="b-home-col b-home-col--b">
-        {holdBelow ? null : <>
+        {dailyOwner ? attendanceCard : holdBelow ? null : <>
         {overduePay ? <div className="b-home-paylate"><PayrollNotice status={props.payrollStatus} w={w} /></div> : <PayrollNotice status={props.payrollStatus} w={w} />}
         <PaydayTile {...props} w={w} />
         {props.week && props.week.thisWeek !== false ? <ThisWeek week={props.week} today={ready?.today ?? props.businessDay} w={w} /> : null}
@@ -281,7 +289,7 @@ export function HomeB(props: HomeBProps) {
   </BScreen>;
 }
 
-function NeedsYouCard({ value, connection, offline, gapRows, openHref, today, onRetry, w }: HomeBProps & { gapRows: (ReturnType<typeof gapRow> & { isToday: boolean })[]; openHref: string; w: Words }) {
+function NeedsYouCard({ value, connection, offline, gapRows, openHref, today, onRetry, reviewPeriod, w }: HomeBProps & { reviewPeriod?: PaydayPeriod; gapRows: (ReturnType<typeof gapRow> & { isToday: boolean })[]; openHref: string; w: Words }) {
   const { c, t, lang } = w, A = ATTENDANCE[lang];
   const failedNow = !value && !offline && (connection === "unavailable" || connection === "ready");
   // English flag A6 (Nov 26, 2026): Try again reads again ("loading") without swapping the failed card for "Checking…",
@@ -346,6 +354,12 @@ function NeedsYouCard({ value, connection, offline, gapRows, openHref, today, on
     const names = value.corrections.map(item => item.detail.split(" · ")[0]?.trim()).filter((name): name is string => !!name);
     rows.push(<BRow key="corrections" lead={<BIcon tone="amber"><PencilSimpleIcon weight="bold" /></BIcon>} title={c.corrections(value.corrections.length)}
       sub={firstNames(names)} href="/app/inbox#todo-corrections" />);
+  }
+  if (reviewPeriod) {
+    const { startDate, endDate } = reviewPeriod;
+    rows.push(<BRow key="closed-timecards" lead={<BIcon tone="amber"><ClockIcon weight="bold" /></BIcon>}
+      title={c.reviewTimecards} sub={shortRange(startDate, endDate, w.locale)}
+      href={`/app/timecards?start=${startDate}&end=${endDate}`} />);
   }
   const requests = [...value.now.filter(item => item.category === "requests"), ...value.requests];
   for (const item of requests.slice(0, Math.max(0, NEEDS_ROWS - rows.length))) {
