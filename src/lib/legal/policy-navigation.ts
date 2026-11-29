@@ -13,3 +13,8 @@ export function policyHref(path: string, returnTo?: PolicyReturnTo, lang?: AuthL
   if (!['/privacy', '/terms', '/account-deletion'].includes(path)) return path;
   return `${path}?${new URLSearchParams({ returnTo, ...(lang ? { lang } : {}) })}`;
 }
+
+/** Employee guides opened from deletion review keep that return path through related guides. */
+export function employeePolicyHref(slug: string, fromDeletion = false) {
+  return '/app/profile/' + slug + (fromDeletion ? '?from=deletion' : '');
+}

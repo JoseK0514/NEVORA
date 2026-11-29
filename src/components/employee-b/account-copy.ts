@@ -60,7 +60,7 @@ const en = {
     legal: 'Privacy and terms', privacyPolicy: 'Privacy Policy', terms: 'Terms of Use', deletion: 'Account deletion',
   },
   doc: {
-    inPolicy: 'In this policy', inTerms: 'In these terms', onPage: 'On this page', reviewDeletion: 'Review deletion request', links: 'NEVORA policies and help',
+    support: 'Support', englishBody: 'The document is in English.', inPolicy: 'In this policy', inTerms: 'In these terms', onPage: 'On this page', reviewDeletion: 'Review deletion request', links: 'NEVORA policies and help',
   },
   profile: {
     title: 'Profile and settings', personal: 'Personal info', contactPhone: 'Phone on file', contactEmail: 'Email on file', listLabel: 'Your work profile', name: 'Name', employeeId: 'Employee ID', idHelp: 'You sign in with this ID.',
@@ -221,7 +221,7 @@ const es: typeof en = {
     legal: 'Privacidad y términos', privacyPolicy: 'Política de privacidad', terms: 'Términos de uso', deletion: 'Eliminación de la cuenta',
   },
   doc: {
-    inPolicy: 'En esta política', inTerms: 'En estos términos', onPage: 'En esta página', reviewDeletion: 'Revisar solicitud de eliminación', links: 'Políticas y ayuda de NEVORA',
+    support: 'Soporte', englishBody: 'El documento está en inglés.', inPolicy: 'En esta política', inTerms: 'En estos términos', onPage: 'En esta página', reviewDeletion: 'Revisar solicitud de eliminación', links: 'Políticas y ayuda de NEVORA',
   },
   profile: {
     title: 'Perfil y configuración', personal: 'Datos personales', contactPhone: 'Teléfono registrado', contactEmail: 'Correo registrado', listLabel: 'Tu perfil de trabajo', name: 'Nombre', employeeId: 'ID de empleado', idHelp: 'Inicias sesión con este ID.',
@@ -344,3 +344,8 @@ export type AccountCopy = typeof en;
 export const ACCOUNT_COPY: Record<AccountLang, AccountCopy> = words;
 export const accountCopy = (lang: AccountLang = 'en'): AccountCopy => words[lang];
 export const ACCOUNT_LOCALE: Record<AccountLang, string> = {en: 'en-US', es: 'es-PR'};
+
+export function employeeDocumentTitle(slug: 'privacy' | 'terms' | 'support' | 'account-deletion', lang: AccountLang) {
+  const copy = accountCopy(lang);
+  return {privacy: copy.help.privacyPolicy, terms: copy.help.terms, support: copy.doc.support, 'account-deletion': copy.help.deletion}[slug];
+}

@@ -94,10 +94,10 @@ export function EmployeeAccountFrame({title,back,right,children,className}:{titl
  </CorpPage>;
 }
 
-export function EmployeeProfileDocumentFrame({title,sub,back,children}:{title:string;sub:string;back:string;children:ReactNode}){
+export function EmployeeProfileDocumentFrame({title,sub,back,backLabel,children}:{title:string;sub:string;back:string;backLabel?:string;children:ReactNode}){
  const mobile=useEmployeeMobile(),t=profileCopy[usePortalLang()];
  return <QuietPage className={`q-doc em-profile-document${mobile?' em-requests':''}`}>
-  <header className="em-request-heading">{mobile?<><Link className="em-request-back" href={back}><CaretLeftIcon size={18} weight="bold" aria-hidden="true"/>{t.profile}</Link><h1>{title}</h1><p>{sub}</p></>:<><QuietNav back={{href:back,label:t.profile}}/><QuietHeader title={title} sub={sub}/></>}</header>
+  <header className="em-request-heading">{mobile?<><Link className="em-request-back" href={back}><CaretLeftIcon size={18} weight="bold" aria-hidden="true"/>{backLabel??t.profile}</Link><h1>{title}</h1><p>{sub}</p></>:<><QuietNav back={{href:back,label:backLabel??t.profile}}/><QuietHeader title={title} sub={sub}/></>}</header>
   <article className="em-document-body">{children}</article>
  </QuietPage>;
 }

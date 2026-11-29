@@ -176,3 +176,13 @@ describe('Help and the policy pages', () => {
     expect(renderToStaticMarkup(<EmployeeDocumentB doc={SUPPORT} sub="x" back="/app/profile#profile-support" documents={POLICY_DOCUMENTS} />)).not.toContain('In this policy');
   });
 });
+
+it('keeps Spanish legal navigation and the deletion-review origin while identifying the English policy body', () => {
+  const html = renderToStaticMarkup(<EmployeeDocumentB doc={PRIVACY} sub="Fecha de vigencia" back="/app/account/delete" documents={POLICY_DOCUMENTS} lang="es" />);
+  expect(html).toContain('Política de privacidad');
+  expect(html).toContain('En esta política');
+  expect(html).toContain('lang="en"');
+  expect(html).toContain('href="/app/profile/terms?from=deletion"');
+  expect(html).toContain('href="/app/account/delete"');
+  expect(html).not.toContain('>Perfil<');
+});

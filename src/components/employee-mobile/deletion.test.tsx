@@ -24,7 +24,7 @@ describe('Employee mobile account deletion',()=>{
   for(const value of ['Delete account','What we delete','Your access ends right away','with your password or a passkey','Calendar feed links and device alerts stop','Within 30 calendar days after we receive the request','you can’t cancel it in the app','doesn’t end your employment','What may be kept','Enter your password to confirm','I understand my NEVORA account will be deleted','Delete my account','This can’t be undone.'])expect(plain).toContain(value);
   expect(plain.indexOf('What we delete')).toBeLessThan(plain.indexOf('What may be kept'));
   expect(plain.indexOf('What may be kept')).toBeLessThan(plain.indexOf('Enter your password'));
-  expect(html).toContain('href="/app/profile#profile-account-deletion"');expect(html).toContain('href="/app/profile/account-deletion"');
+  expect(html).toContain('href="/app/profile#profile-account-deletion"');expect(html).toContain('href="/app/profile/account-deletion?from=deletion"');
   expect(html).toMatch(/class="c-btn c-btn--danger c-btn--full em-delete-confirm"/);expect(html).not.toMatch(/class="c-btn"[^>]*type="submit"|type="submit" class="c-btn"/);
   expect(html).toMatch(/<input[^>]*name="account"[^>]*value="FICTIONAL-E1"/);
   expect(html).toMatch(/<input[^>]*name="retry"[^>]*value="0"/);
@@ -43,7 +43,7 @@ describe('Employee mobile account deletion',()=>{
   const b=renderB(),plain=text(b),page=full();
   for(const value of ['Delete account','Your NEVORA sign-in, not your job','What we delete','Your access ends right away','with your password or a passkey','Calendar feed links and device alerts stop',
    'Deleted within 30 calendar days after we receive the request','We aim to delete your profile','you can’t cancel it in the app','doesn’t end your employment','What may be kept'])expect(plain).toContain(value);
-  expect(b).toContain('href="/app/profile#profile-account-deletion"');expect(b).toContain('href="/app/profile/account-deletion"');
+  expect(b).toContain('href="/app/profile#profile-account-deletion"');expect(b).toContain('href="/app/profile/account-deletion?from=deletion"');
   // The password, the box and the button exist once, in the kept form (not in the screen).
   expect(b).not.toContain('name="password"');expect(b).not.toContain('<form');
   expect(page.match(/name="password"/g)).toHaveLength(1);expect(page.match(/<form/g)).toHaveLength(1);

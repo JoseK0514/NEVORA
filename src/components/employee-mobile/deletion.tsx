@@ -51,7 +51,7 @@ export function EmployeeDeletionView({account,view,action,outcomeRef,outcomeRefB
  const passwordError=state.kind==='wrong_password'?t.wrongPassword:invalid==='password'?t.enterPassword:null;
  const title=receipt?t.requested:t.title;
  const lastOwner=manager&&state.kind==='unavailable'&&state.reason==='LAST_OWNER'?manager.lastOwner:null;
- const keptHref=manager?'/account-deletion':'/app/profile/account-deletion';
+ const keptHref=manager?'/account-deletion':'/app/profile/account-deletion?from=deletion';
  // An Owner's or Manager's Profile keeps Delete my account under "Privacy and terms", which opens on this hash.
  const profileHref=manager?'/app/profile#profile-privacy':'/app/profile#profile-account-deletion';
  const ownerLine=manager?.owner?<p>{t.ownerLead}{support()}{t.ownerTail}</p>:null;

@@ -1,4 +1,4 @@
-import { policyHref } from "@/lib/legal/policy-navigation";
+import { employeePolicyHref, policyHref } from "@/lib/legal/policy-navigation";
 import Link from 'next/link';
 import type {CSSProperties, ReactNode} from 'react';
 import {UserCheckIcon} from '@phosphor-icons/react/dist/ssr/UserCheck';
@@ -17,11 +17,11 @@ import {TrashIcon} from '@phosphor-icons/react/dist/ssr/Trash';
 import {SignOutIcon} from '@phosphor-icons/react/dist/ssr/SignOut';
 import {BButtonLink, BCallout, BCard, BEmail, BHero, BIcon, BList, BRow, BScreen, BStack, initialsOf} from '../owner-b/b-kit';
 import {PortalSignout} from '../portal-signout';
-import {BlockView, shortTitle} from '../legal/legal-document';
+import {BlockView} from '../legal/legal-document';
 import type {Block, PolicyDocument} from '../../lib/legal/policies';
 import {NoHeaderActions} from './account-host';
 import {Dotted} from './parts';
-import {accountCopy, type AccountCopy, type AccountLang} from './account-copy';
+import {employeeDocumentTitle, accountCopy, type AccountCopy, type AccountLang} from './account-copy';
 import './account.css';
 
 /* Employee phones, Direction B, the Account group (Jose approved the mock "Employee mobile, Direction B", Nov 6, 2026):
@@ -133,24 +133,27 @@ const SUMMARY_RESTATED: ReadonlySet<PolicyDocument['slug']> = new Set(['privacy'
 export function EmployeeDocumentB({doc, sub, back, documents, lang = 'en'}: {doc: PolicyDocument; sub: string; back: string; documents: readonly PolicyDocument[];
   /** The person's language for the screen's own words (the document's text is the document's). */ lang?: AccountLang}) {
   const copy = accountCopy(lang), t = copy.doc;
+  const fromDeletion = back === '/app/account/delete';
+  const backLabel = fromDeletion ? copy.deletion.title : back === '/app/help' ? copy.help.title : copy.common.profile;
   const intro = !SUMMARY_RESTATED.has(doc.slug), action = doc.slug === 'account-deletion';
   return <BScreen back>
-    <BHero back={{href: back, label: copy.common.profile}} title={doc.title} titleId="b-doc-title" sub={sub} />
+    <BHero back={{href: back, label: backLabel}} title={employeeDocumentTitle(doc.slug, lang)} titleId="b-doc-title" sub={sub} />
     <BStack>
+      {lang === 'es' ? <p className="b-note">{t.englishBody}</p> : null}
       {intro || action ? <article className="b-card eb-doc" aria-labelledby="b-doc-title">
-        {intro ? <p className="eb-doc__intro">{doc.summary}</p> : null}
+        {intro ? <p className="eb-doc__intro" lang="en">{doc.summary}</p> : null}
         {/* Review F2 (NV-144): the page's one action is a white pill in the reading card's footer, not a grey slab on the canvas. */}
         {action ? <div className="eb-doc__foot"><BButtonLink href="/app/account/delete" kind="white">{t.reviewDeletion}</BButtonLink></div> : null}
       </article> : null}
       {doc.sections.length ? <BCard title={sectionsTitle(doc.slug, t)} id="b-doc-sections">
-        <ul className="b-list">{doc.sections.map((section, index) => <li className="b-li" key={section.heading}><details className="eb-doc__sec" open={index === 0}>
+        <ul className="b-list" lang="en">{doc.sections.map((section, index) => <li className="b-li" key={section.heading}><details className="eb-doc__sec" open={index === 0}>
           <summary className="b-row b-row--link"><span className="b-row__tx"><span className="b-row__t"><span className="b-row__tt">{section.heading}</span></span></span>
             <CaretDownIcon className="b-chev eb-doc__caret" size={18} weight="bold" aria-hidden="true" /></summary>
-          <div className="eb-read eb-doc__body" id={`b-doc-s${index}`}>{section.blocks.map((block, index) => <BlockView key={index} block={block} context="employee" />)}</div>
+          <div className="eb-read eb-doc__body" id={`b-doc-s${index}`}>{section.blocks.map((block, index) => <BlockView key={index} block={block} context="employee" fromDeletion={fromDeletion} />)}</div>
         </details></li>)}</ul>
       </BCard> : null}
       <nav className="eb-doc__links" aria-label={t.links}>{documents.filter(other => other.slug !== doc.slug).map(other =>
-        <Link key={other.slug} href={'/app/profile/' + other.slug}>{shortTitle(other)}</Link>)}</nav>
+        <Link key={other.slug} href={employeePolicyHref(other.slug, fromDeletion)}>{employeeDocumentTitle(other.slug, lang)}</Link>)}</nav>
     </BStack>
   </BScreen>;
 }
