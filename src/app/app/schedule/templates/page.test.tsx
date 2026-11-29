@@ -22,6 +22,7 @@ rs.mock("@/components/schedule-copy-form",  () => {
     return createElement(original.ScheduleCopyForm, props);
   } };
 });
+rs.mock("@/lib/data/locations", () => ({ listLocations: async () => [{ id: "loc-2", shortName: "Condado", name: "Condado" }] }));
 rs.mock("@/lib/data/workspaces", () => ({ getWorkspace: async () => ({ timeZone: "America/Puerto_Rico" }) }));
 rs.mock("@/lib/data/schedule-templates", () => ({ listScheduleTemplates: f.list, readTemplateDetail: f.detail }));
 rs.mock("./actions", () => ({ editTemplateAction: rs.fn(), saveTemplateAction: rs.fn(), applyTemplateAction: rs.fn(), archiveTemplateAction: rs.fn() }));
@@ -130,3 +131,12 @@ it('does not load templates or expose copy commands when company source is denie
 
 // This suite checks server-page composition. Mounted lifetime behavior has its own browser harness.
 rs.mock('@/components/company-access/scoped-read-frame',()=>({ScopedReadFrame:({children,unavailable}:{children?:React.ReactNode;unavailable?:React.ReactNode})=>children??unavailable??null}));
+
+it('opens the save form at the incoming location, offers all locations and keeps the roster return', async () => {
+  const params = { week: '2026-10-12', rosterReturn: '/app/schedule?week=2026-10-12&location=loc-2&day=2026-10-14' };
+  const output = await html(Promise.resolve(params));
+  expect(output).toContain('<option value="all">All locations</option>');
+  expect(output).toContain('<option value="loc-2" selected="">Condado</option>');
+  expect(output).toContain('href="/app/schedule?week=2026-10-12&amp;location=loc-2&amp;day=2026-10-14"');
+  expect(output).not.toContain('class="c-phone-sub" aria-hidden="true"');
+});

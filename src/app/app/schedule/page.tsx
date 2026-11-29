@@ -503,7 +503,7 @@ export default async function SchedulePage({
                   week being planned, before the week is built. */}
                 <Link className="nevora-action-menu-item" href={`/app/availability?week=${weekStart}`}><strong>{t.availability}</strong><span className="b-sr">, </span><span className="c-menu-value">{t.whoCanWork}</span></Link>
                 <ScheduleCopyForm actorId={session.id} className="nevora-action-menu-item c-sched-menu-copy" label={<strong>{selectedLocation !== "all" ? t.copyPreviousWeekAll : t.copyPreviousWeek}</strong>} command={{operationId:randomUUID(),kind:"PREVIOUS_WEEK",weekStart}} />
-                <Link className="nevora-action-menu-item" href={`/app/schedule/templates?week=${weekStart}`}><strong>{t.weekTemplates}</strong></Link>
+                <Link className="nevora-action-menu-item" href={withRosterReturn(`/app/schedule/templates?week=${weekStart}`, selectedLocation !== "all" || reviewDay ? rosterHref(weekStart, selectedLocation === "all" ? undefined : selectedLocation, reviewDay) : undefined)}><strong>{t.weekTemplates}</strong></Link>
                 {session.role === "OWNER" && inView.length > 0 && <a className="nevora-action-menu-item" href="#schedule-labor-cost"><strong>{costCopy(costLang).title}</strong></a>}
                 <PrintScheduleButton />
                 </div>

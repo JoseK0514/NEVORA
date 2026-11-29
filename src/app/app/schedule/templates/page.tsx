@@ -14,6 +14,8 @@ import { readPortalLanguage } from "@/lib/activation/language.server";
 import { scheduleWords, weekRange, type ScheduleLang } from "../schedule-copy";
 import { CorpCard, CorpNav, CorpPage, CorpTitle } from "@/components/corp/corp";
 import "../schedule-tools.css";
+import { listLocations } from "@/lib/data/locations";
+import { rosterReturnHref, withRosterReturn } from "@/lib/scheduling/roster-return";
 import { getWorkspace } from "@/lib/data/workspaces";
 import { BState } from "@/components/owner-b/b-kit";
 import { CalendarBlankIcon } from "@phosphor-icons/react/dist/ssr/CalendarBlank";
@@ -37,6 +39,7 @@ export default async function ScheduleTemplatesPage({
 }: {
   searchParams: Promise<{
     week?: string;
+    rosterReturn?: string;
     error?: string;
     saved?: string;
     applied?: string;
@@ -55,9 +58,13 @@ export default async function ScheduleTemplatesPage({
   let lang:ScheduleLang='en';try{lang=(await readPortalLanguage(proof)).language;}catch{/* English */}
   const t=scheduleWords(lang).templates;
   const weekLabel = weekRange(weekStart, lang);
+  const rosterReturn = rosterReturnHref(params.rosterReturn);
+  const schedule = rosterReturn ?? `/app/schedule?week=${weekStart}`;
+  const library = withRosterReturn(`/app/schedule/templates?week=${weekStart}`, rosterReturn);
+  const returnField = rosterReturn ? <input type="hidden" name="rosterReturn" value={rosterReturn} /> : null;
   if (params.template) {
     const id = params.template;
-    const back = `/app/schedule/templates?week=${weekStart}`;
+    const back = library;
     const source = await withOperationalCompany(proof, () => readTemplateDetail(id, proof));
     if (source.state === "unavailable") return <OperationalUnavailable lang={lang} title={t.unavailable} reason={source.reason} />;
     return <ScopedReadFrame observation={scopedObservation(source)} lang={lang}>
@@ -69,9 +76,11 @@ export default async function ScheduleTemplatesPage({
       </CorpPage>
     </ScopedReadFrame>;
   }
-  const source=await withOperationalCompany(proof,()=>listScheduleTemplates(proof));
+  const source=await withOperationalCompany(proof,()=>Promise.all([listScheduleTemplates(proof), listLocations()]));
   if(source.state==='unavailable')return <OperationalUnavailable lang={lang} title={t.unavailable} reason={source.reason}/>;
-  const templates=source.data;
+  const [templates, locations]=source.data;
+  const incomingLocation = rosterReturn ? new URLSearchParams(rosterReturn.split("?")[1]).get("location") : null;
+  const missingLocation = !!incomingLocation && !locations.some(location => location.id === incomingLocation);
   const hasFeedback = Boolean(params.error || params.saved || params.archived || params.applied !== undefined);
 
   // Phase 2 (Schedule tools, C7, Nov 23, 2026): Direction B for real. The Corp page the B layer draws as the band and
@@ -80,9 +89,9 @@ export default async function ScheduleTemplatesPage({
   const shortWeek = weekRange(weekStart, lang);
   return (<ScopedReadFrame observation={scopedObservation(source)}>
     <CorpPage className="c-tpl c-page--narrow" labelledBy="tpl-title" lang={lang === "es" ? "es" : undefined}>
-      <CorpNav back={{ href: `/app/schedule?week=${weekStart}`, label: t.schedule }} title={t.title} titleId="tpl-title" phoneOnly />
+      <CorpNav back={{ href: schedule, label: t.schedule }} title={t.title} titleId="tpl-title" phoneOnly />
       {/* The band's one line on a phone (Who's working and Time corrections do the same); CorpTitle carries it from 768px. */}
-      <p className="c-phone-sub" aria-hidden="true">{keepWhole(t.weekOf(shortWeek))}</p>
+      <p className="c-phone-sub">{keepWhole(t.weekOf(shortWeek))}</p>
       <CorpTitle title={t.title} wide sub={keepWhole(t.weekOf(shortWeek))} />
 
       {hasFeedback ? <TemplateFeedback key={JSON.stringify(params)}>
@@ -95,7 +104,7 @@ export default async function ScheduleTemplatesPage({
           {t.applied(params.applied)}
           {Number(params.skipped ?? 0) ? t.appliedSkipped(params.skipped!) : ""}
           {Number(params.warnings ?? 0) ? t.appliedWarnings(params.warnings!) : ""}
-          {" "}<Link className="c-link" href={`/app/schedule?week=${weekStart}`}>{t.reviewSchedule}</Link></p> : null}
+          {" "}<Link className="c-link" href={schedule}>{t.reviewSchedule}</Link></p> : null}
       </TemplateFeedback> : null}
 
       {/* Closing F1 (NV-084): no saved weeks is the kit's empty card (a tinted icon, the state and what a template is for). */}
@@ -103,10 +112,11 @@ export default async function ScheduleTemplatesPage({
         <ul className="c-rows c-tpl__list" aria-labelledby="st-library-label">
           {templates.map((template, index) => <li className="c-tpl__item" key={template.id}>
             <div className="c-tpl__text"><span className="c-tpl__name">{template.name}</span><span className="c-tpl__count"><b>{t.shifts(template.shiftCount)}</b></span>
-              <Link prefetch={false} className="c-link tpl-open" aria-label={`${t.viewEdit} · ${template.name}`} href={`/app/schedule/templates?week=${weekStart}&template=${encodeURIComponent(template.id)}`}>{t.viewEdit}</Link>
+              <Link prefetch={false} className="c-link tpl-open" aria-label={`${t.viewEdit} · ${template.name}`} href={`${library}&template=${encodeURIComponent(template.id)}`}>{t.viewEdit}</Link>
             </div>
             <div className="c-tpl__acts">
               <ActionForm action={archiveTemplateAction} className="c-tpl__form" failure={t.archiveFailure} confirm={{ prompt: t.archivePrompt(template.name), keepLabel: t.keep }} submit={{ label: t.archive, pendingLabel: t.archiving, ariaLabel: t.archiveAria(template.name), className: "c-btn c-btn--secondary", kind: "danger" }}>
+                {returnField}
                 <input type="hidden" name="weekStart" value={weekStart} />
                 <input type="hidden" name="templateId" value={template.id} />
               </ActionForm>
@@ -120,6 +130,15 @@ export default async function ScheduleTemplatesPage({
 
       <CorpCard id="st-save" label={t.newTemplate}>
         <ActionForm action={saveTemplateAction} className="c-tpl__save" failure={t.saveFailure} submit={{ label: t.save, pendingLabel: t.saving, ariaLabel: t.saveAria, className: templates.length ? "c-btn c-btn--secondary" : "c-btn" }}>
+          {returnField}
+          <div className="c-field">
+            <label className="c-field__label" htmlFor="st-template-location">{t.shiftsFrom}</label>
+            <select className="c-in" id="st-template-location" name="locationId" defaultValue={missingLocation ? "" : incomingLocation ?? "all"} required>
+              {missingLocation ? <option value="" disabled>{t.chooseLocation}</option> : null}
+              <option value="all">{scheduleWords(lang).page.allLocations}</option>
+              {locations.map(location => <option key={location.id} value={location.id}>{location.name}</option>)}
+            </select>
+          </div>
           <input type="hidden" name="weekStart" value={weekStart} />
           <div className="c-field">
             <label className="c-field__label" htmlFor="st-template-name">{t.name}</label>

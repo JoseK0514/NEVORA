@@ -123,6 +123,7 @@ export async function createTemplateFromWeek(
   input: {
     name: string;
     weekStart: string;
+    locationId?: string;
     createdBy: string;
     proof: SessionMutationProof;
   },
@@ -135,7 +136,12 @@ export async function createTemplateFromWeek(
   assertManagementProof(input.proof, input.createdBy);
   const {workspace}=await assertOperationalAccess(input.proof,{kind:'COMPANY'},executor);
   const { source } = await readGenerationSource(executor);
-  const shifts = await listWeekShifts({ weekStart: input.weekStart }, executor);
+  const companyLocations = new Set(source.locations.filter(location => location.workspace_id === workspace.id).map(location => location.id));
+  if (input.locationId && !source.locations.some(location => location.workspace_id === workspace.id && location.id === input.locationId && location.active === true)) {
+    throw new Error("Choose an active template location.");
+  }
+  const weekShifts = await listWeekShifts({ weekStart: input.weekStart }, executor);
+  const shifts = weekShifts.filter(shift => companyLocations.has(shift.locationId) && (!input.locationId || shift.locationId === input.locationId));
   const templateId = randomUUID();
   const weekStartTime = new Date(`${input.weekStart}T12:00:00Z`).getTime();
 

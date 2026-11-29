@@ -96,6 +96,17 @@ it('Company template reads retain all rows/counts and an authorized no-op genera
  }finally{await close(f);}
 });
 
+it('captures only the chosen location and refuses an unknown location before creating a template', async () => {
+ const f = await setup();
+ try {
+  const input = { name: 'Branch opening week', weekStart: week, createdBy: 'owner', proof: f.owner };
+  const templateId = await createTemplateFromWeek({ ...input, locationId: 'loc-2' }, f.db.executor);
+  expect((await listTemplateShifts(templateId, f.db.executor, f.owner))?.map(row => row.locationId)).toEqual(['loc-2']);
+  await expect(createTemplateFromWeek({ ...input, name: 'Missing store', locationId: 'absent' }, f.db.executor)).rejects.toThrow();
+  expect((await listScheduleTemplates(f.owner, f.db.executor)).some(template => template.name === 'Missing store')).toBe(false);
+ } finally { await close(f); }
+});
+
 it('inspects and edits only the saved template, detects stale edits, and applies its revised shifts', async () => {
  const f = await setup();
  try {

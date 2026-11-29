@@ -117,7 +117,7 @@ const en = {
     keep: "Keep", archive: "Archive", archiving: "Archiving…", archiveAria: (name: string) => `Archive ${name}`,
     apply: "Apply", applyAria: (name: string, week: string) => `Apply ${name} to ${week}`,
     emptyTitle: "No saved weeks yet", emptyLine: "Save a week’s shifts as a template, then use it for any week.",
-    newTemplate: "New template", saveFailure: "Template not saved. Check your connection and try again; your name is kept.",
+    newTemplate: "New template", shiftsFrom: "Include shifts from", chooseLocation: "Choose a location", saveFailure: "Template not saved. Check your connection and try again; your name is kept.",
     save: "Save", saving: "Saving…", saveAria: "Save template", name: "Name", namePlaceholder: "e.g. Regular week",
   },
   rules: {
@@ -359,7 +359,7 @@ const es: typeof en = {
     keep: "Conservar", archive: "Archivar", archiving: "Archivando…", archiveAria: (name: string) => `Archivar ${name}`,
     apply: "Aplicar", applyAria: (name: string, week: string) => `Aplicar ${name} a ${week}`,
     emptyTitle: "Aún no hay semanas guardadas", emptyLine: "Guarda los turnos de una semana como plantilla y úsala en cualquier semana.",
-    newTemplate: "Plantilla nueva", saveFailure: "No se guardó la plantilla. Revisa tu conexión e inténtalo de nuevo; el nombre se conserva.",
+    newTemplate: "Plantilla nueva", shiftsFrom: "Incluir turnos de", chooseLocation: "Elegir una localidad", saveFailure: "No se guardó la plantilla. Revisa tu conexión e inténtalo de nuevo; el nombre se conserva.",
     save: "Guardar", saving: "Guardando…", saveAria: "Guardar plantilla", name: "Nombre", namePlaceholder: "p. ej., Semana normal",
   },
   rules: {
