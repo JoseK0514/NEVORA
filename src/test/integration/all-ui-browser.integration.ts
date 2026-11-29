@@ -83,10 +83,25 @@ it('verifies the combined auth, policy, employee and passkey UI in owned browser
       await page.locator('[data-profile-state="ready"]').waitFor({state:'attached'});
       const personal=page.locator('#b-profile-personal');
       expect(await personal.innerText()).toContain(engine==='chromium'?'Fictional Employee':'Fictional Lead');
-      await page.evaluate(()=>window.dispatchEvent(new Event('blur')));
+      await page.evaluate(async()=>{
+        window.dispatchEvent(new Event('blur'));
+        await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
+      });
+      expect(await page.locator('[data-profile-state="ready"]').count()).toBe(1);
+      expect(await personal.innerText()).toContain(engine==='chromium'?'Fictional Employee':'Fictional Lead');
+      await page.evaluate(()=>{
+        Object.defineProperty(document,'visibilityState',{configurable:true,get:()=>'hidden'});
+        Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
       await page.locator('[data-profile-state="paused"]').waitFor({state:'attached'});
       expect(await personal.innerText()).not.toContain(engine==='chromium'?'UI-EMPLOYEE':'UI-LEAD');
-      await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+      await page.evaluate(()=>{
+        Reflect.deleteProperty(document,'visibilityState');
+        Reflect.deleteProperty(document,'hidden');
+        document.dispatchEvent(new Event('visibilitychange'));
+        window.dispatchEvent(new Event('focus'));
+      });
       await page.locator('[data-profile-state="ready"]').waitFor({state:'attached'});
       const profileGeometry=await personal.evaluate((element:HTMLElement)=>({
         details:element.getBoundingClientRect().width,
@@ -95,7 +110,7 @@ it('verifies the combined auth, policy, employee and passkey UI in owned browser
       expect(profileGeometry.details).toBeGreaterThanOrEqual(profileGeometry.settings-32);
       expect(await page.locator('.em-passkeys').count()).toBe(0);
       expect(await page.locator('#b-profile-passkeys').getAttribute('href')).toBe('/app/profile/passkeys');
-      checks.push(engine+': actual profile values, blur retirement, focus refresh and dedicated passkeys entry');
+      checks.push(engine+': actual profile values, visible blur, hidden retirement, foreground refresh and dedicated passkeys entry');
       await page.screenshot({path:evidence+'/'+engine+'-profile-1440.png',fullPage:true});
       if (engine==='chromium') {
         await page.setViewportSize({width:1440,height:1000});
