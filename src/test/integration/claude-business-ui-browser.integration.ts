@@ -20,8 +20,10 @@ it.each(['chromium','webkit'])('%s preserves a real post-commit conflict, then p
  const errors:string[]=[],external:string[]=[],checks:string[]=[];let complete=false;
  try{
   await seedOwnedApp(app.database.executor);const q=(text:string,values:unknown[]=[])=>app.database.executor.query({text,values});
-  page.on('pageerror',(e:Error)=>errors.push(e.message));page.setDefaultTimeout(20000);
-  await context.route('**/*',async(route:{request():{url():string};abort():Promise<void>;continue():Promise<void>})=>{const url=new URL(route.request().url());if(['http:','https:'].includes(url.protocol)&&url.origin!==origin){external.push(url.origin);await route.abort();}else await route.continue();});
+  page.on('pageerror',(e:Error)=>errors.push(e.message));
+  page.on('requestfailed',(req:{url():string;failure():{errorText?:string}|null})=>{console.info('Owned request failed',new URL(req.url()).pathname,req.failure()?.errorText);});page.setDefaultTimeout(20000);
+  await context.route((url:URL)=>['http:','https:'].includes(url.protocol)&&url.origin!==origin,
+    async(route:{request():{url():string};abort():Promise<void>})=>{external.push(new URL(route.request().url()).origin);await route.abort();});
   const visit=async(path:string)=>{
     await page.waitForLoadState('networkidle');
     await page.goto(origin+path,{waitUntil:'networkidle'});
