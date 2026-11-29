@@ -513,3 +513,23 @@ describe('follow a payroll from History', () => {
     expect(html.replaceAll('\u00a0',' ')).toContain('Correction · Replaced by a correction');
   });
 });
+
+it('labels external history as earlier statement records while preserving original amounts and dates',()=>{
+ boundary.data!.capabilities={...nativeCapabilities,internalCalculatorAvailable:false};
+ boundary.data!.runs=[nativeRun({status:'APPROVED'})];
+ const html=renderToStaticMarkup(<PayrollRuns recoveryScope="fixture" view="history" />);
+ expect(html).toContain('Earlier NEVORA statements');
+ expect(html).toContain('Statement records');
+ expect(html).toContain('These are not original provider PDFs and do not confirm payment');
+ expect(html).not.toMatch(/>Payroll<|>Payroll history<|>Payrolls</);
+ expect(html).toContain('href="/app/payroll"');
+ expect(html).toContain('Approved');
+});
+it('keeps external statement record headings and return labels consistent',()=>{
+ boundary.data!.capabilities={...nativeCapabilities,internalCalculatorAvailable:false};
+ const run=nativeRun({status:'APPROVED'});boundary.data!.runs=[run];
+ const html=renderToStaticMarkup(<PayrollRuns recoveryScope="fixture" view="review" runId={run.id} fromHistory />);
+ expect(html).toContain('Earlier NEVORA statements');
+ expect(html).toContain('Earlier statement record');
+ expect(html).not.toMatch(/>Payroll history<|>Payroll details</);
+});

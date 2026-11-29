@@ -140,8 +140,9 @@ export function PayrollRuns({ recoveryScope, current = null, canEditSettings = f
     <Feedback operation={operation} />
     {state ?? (data && <PreparePayroll current={period} data={data} today={asOf} operation={operation} />)}
   </CorpPage>;
+  const externalHistory = !data?.capabilities.internalCalculatorAvailable;
   if (view === 'history') return <CorpPage className="c-payroll c-pay c-page--narrow" labelledBy="payroll-history-title">
-    <Pushed back={{ href: '/app/payroll', label: c.payroll }} title={c.payrollHistory} id="payroll-history-title" />
+    <Pushed back={{ href: '/app/payroll', label: externalHistory?c.payStatements:c.payroll }} title={externalHistory?c.generatedHistory:c.payrollHistory} id="payroll-history-title" />
     <Feedback operation={operation} />
     {state ?? (data && <PayHistory data={data} names={names} operation={operation} hasSchedule={!!period} canEditSettings={canEditSettings} />)}
   </CorpPage>;
@@ -157,7 +158,7 @@ export function PayrollRuns({ recoveryScope, current = null, canEditSettings = f
   </CorpPage>;
   return <CorpPage className="c-payroll c-pay c-page--narrow" labelledBy="payroll-review-title">
     {/* Nov 1 upscale: the payroll's period, payday and status are the subtitle ("Oct 5–11 · Payday Tue, Oct 13 · Approved"). */}
-    <Pushed back={fromHistory ? {href: "/app/payroll/history" + (runId ? "#payroll-history-" + encodeURIComponent(runId) : ""), label: c.payrollHistory} : {href: "/app/payroll", label: c.payroll}} title={run?.status === 'APPROVED' ? c.payrollDetails : c.reviewPayroll} id="payroll-review-title"
+    <Pushed back={fromHistory ? {href: "/app/payroll/history" + (runId ? "#payroll-history-" + encodeURIComponent(runId) : ""), label: externalHistory?c.generatedHistory:c.payrollHistory} : {href: "/app/payroll", label: externalHistory?c.payStatements:c.payroll}} title={externalHistory?c.historicalPayroll:run?.status === 'APPROVED' ? c.payrollDetails : c.reviewPayroll} id="payroll-review-title"
       sub={run && !state ? `${periodText(run, c, lang)} · ${c.status[run.status]}${run.status === 'APPROVED' && run.approvedAt ? ` ${approvedDay(run.approvedAt, lang)}` : ''}` : undefined} />
     <Feedback operation={operation} />
     {state ?? missingRun ?? (run && data && <RunReview key={`${run.id}:${run.revision}:${run.reviewToken}`} run={run} data={data} names={names} operation={operation} />)}
@@ -845,10 +846,13 @@ function PayHistory({ data, names, operation, hasSchedule, canEditSettings }: { 
   const runs = [...data.runs].sort((a, b) => b.period.startDate.localeCompare(a.period.startDate) || b.createdAt.localeCompare(a.createdAt));
   const locked = operation.busy || (!!operation.pending && !operation.resuming);
   const loose = data.jobs.filter(job => !job.runId);
+  const external = !data.capabilities.internalCalculatorAvailable;
+  const listLabel = external?c.statementRecords:c.payrolls;
   return <>
-    <PayGroup id="payroll-all" label={c.payrolls}>
-      {runs.length ? <CorpRows label={c.payrolls}>{byCorrection(runs).map(({ item, replaced }) => <li key={item.id} id={"payroll-history-" + item.id} className={replaced ? 'c-pay__replaced' : undefined}><RunRow item={item} replaced={replaced} history /></li>)}</CorpRows>
-        : <div className="c-empty c-pay__empty"><b>{c.noPayrolls}</b><Link className="c-link c-link--l" href={!hasSchedule && canEditSettings ? "/app/settings/payroll" : "/app/payroll"}>{!hasSchedule && canEditSettings ? c.openSettings : c.goToPayroll}</Link></div>}
+    <PayGroup id="payroll-all" label={listLabel}>
+      {external?<CorpBody><p>{c.historyScope}</p></CorpBody>:null}
+      {runs.length ? <CorpRows label={listLabel}>{byCorrection(runs).map(({ item, replaced }) => <li key={item.id} id={"payroll-history-" + item.id} className={replaced ? 'c-pay__replaced' : undefined}><RunRow item={item} replaced={replaced} history /></li>)}</CorpRows>
+        : <div className="c-empty c-pay__empty"><b>{external?c.noEarlierStatements:c.noPayrolls}</b><Link className="c-link c-link--l" href={!external && !hasSchedule && canEditSettings ? "/app/settings/payroll" : "/app/payroll"}>{external?c.payStatements:!hasSchedule && canEditSettings ? c.openSettings : c.goToPayroll}</Link></div>}
     </PayGroup>
     <PortalStatements runs={data.runs} names={names} />
     {loose.length ? <Jobs jobs={loose} canApprove={data.capabilities.canApprove} locked={locked} operation={operation} /> : null}
