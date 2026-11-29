@@ -16,16 +16,18 @@ it.each(['chromium','webkit'])('%s preserves a real post-commit conflict, then p
  const evidence=resolve(process.env.NEVORA_OWNER_ADVISOR_BROWSER_EVIDENCE,'joined-business-'+engine);await mkdir(evidence,{recursive:true});
  const app=await createOwnedNextApp(evidence,{production:true,portalHttpsOrigin:origin,ownerAdvisorEnabled:true,ownerAdvisorBusinessImportsEnabled:true,ownerAdvisorBusinessRetrievalEnabled:true});
  const proxy=await startOwnedTlsProxy({[origin]:app.url});
- const browser=await runtime[engine].launch({headless:true}),context=await browser.newContext({proxy:{server:proxy.server},ignoreHTTPSErrors:true,viewport:{width:1440,height:1000},serviceWorkers:'block',reducedMotion:'reduce'}),page=await context.newPage();
+ const browser=await runtime[engine].launch({headless:true}),context=await browser.newContext({proxy:{server:proxy.server},ignoreHTTPSErrors:true,viewport:{width:1440,height:1000},serviceWorkers:'block',reducedMotion:'reduce'});
+ let page:Awaited<ReturnType<typeof context.newPage>>;
  const errors:string[]=[],external:string[]=[],checks:string[]=[];let complete=false;
  try{
   await seedOwnedApp(app.database.executor);const q=(text:string,values:unknown[]=[])=>app.database.executor.query({text,values});
-  page.on('pageerror',(e:Error)=>errors.push(e.message));
-  page.on('requestfailed',(req:{url():string;failure():{errorText?:string}|null})=>{console.info('Owned request failed',new URL(req.url()).pathname,req.failure()?.errorText);});page.setDefaultTimeout(20000);
   await context.route((url:URL)=>['http:','https:'].includes(url.protocol)&&url.origin!==origin,
     async(route:{request():{url():string};abort():Promise<void>})=>{external.push(new URL(route.request().url()).origin);await route.abort();});
   const visit=async(path:string)=>{
-    await page.waitForLoadState('networkidle');
+    // Open each externally staged review as a deep link. Earlier tabs can finish their own shell reads.
+    page=await context.newPage();
+    page.on('pageerror',(e:Error)=>errors.push(e.message));
+    page.setDefaultTimeout(20000);
     await page.goto(origin+path,{waitUntil:'networkidle'});
   };
   await visit('/login');await page.getByLabel('Employee ID',{exact:true}).fill('QAOWNER');await page.getByLabel('Password',{exact:true}).fill(TEST_PASSWORD);await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.waitForURL(origin+'/app');
@@ -84,5 +86,5 @@ it.each(['chromium','webkit'])('%s preserves a real post-commit conflict, then p
   for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:1000});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+2)).toBe(true);}
   await page.screenshot({path:resolve(evidence,'figures-real.png'),fullPage:true});checks.push('Delivered figures panel displays actual historical finance; 320/390/768/1440 no overflow');
   expect(errors).toEqual([]);expect(external).toEqual([]);complete=true;
- }finally{if(!complete)await page.screenshot({path:resolve(evidence,'failure.png'),fullPage:true}).catch(()=>{});await context.close();await browser.close();await proxy.close();await app.close();await writeFile(resolve(evidence,'joined-report.json'),JSON.stringify({complete,checks,errors,external,source:app.sourceHashes,data:'Owned fictional PostgreSQL only; no forced success or model calls'},null,2));}
+ }finally{if(!complete&&page!)await page.screenshot({path:resolve(evidence,'failure.png'),fullPage:true}).catch(()=>{});await context.close();await browser.close();await proxy.close();await app.close();await writeFile(resolve(evidence,'joined-report.json'),JSON.stringify({complete,checks,errors,external,source:app.sourceHashes,data:'Owned fictional PostgreSQL only; no forced success or model calls'},null,2));}
 });
