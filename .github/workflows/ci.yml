@@ -4,7 +4,7 @@ name: CI
 
 on:
   push:
-    branches: [development, main, claude-codex-collab-nevora]
+    branches: [development, main, claude-codex-collab-nevora, nevora-release-ready]
     tags: ["candidate/backend-completion/**"]
   pull_request:
     branches: [development, main, "phase-c/**", "release/**", "codex/verify-preview-33"]

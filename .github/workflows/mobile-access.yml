@@ -2,7 +2,7 @@ name: Mobile Access
 
 on:
   push:
-    branches: [development, main, claude-codex-collab-nevora]
+    branches: [development, main, claude-codex-collab-nevora, nevora-release-ready]
     tags: ["candidate/backend-completion/**"]
   pull_request:
     branches: [development, main, claude-codex-collab-nevora]
