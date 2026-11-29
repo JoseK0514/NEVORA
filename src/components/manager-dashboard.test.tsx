@@ -83,3 +83,24 @@ it('shows confirmation status for published staff in the selected location and r
   expect(new URL(detailLinks[0][1].replaceAll('&amp;', '&'), 'https://nevora.invalid').searchParams.get('rosterReturn')).toBe(roster);
   expect(render('/app/schedule?week=2026-09-28&location=removed')).toContain('No published shifts to confirm this week.');
 });
+
+it('chooses the eight most recent elapsed actions before truncating the Activity timeline', () => {
+  const actions = Array.from({length: 10}, (_, index) => ({
+    id: String(index), type: 'TIME_OFF' as const, priority: 'REVIEW' as const,
+    title: 'Time off', detail: '', dateTime: `2020-01-${String(index + 1).padStart(2, '0')}T10:00:00Z`, href: `/app/requests?id=${index}`,
+  }));
+  const html = renderToStaticMarkup(<ManagerDashboard {...dashboardProps} view="activity" managerActions={actions}/>);
+  const links = [...html.matchAll(/href="\/app\/requests\?id=(\d+)"/g)].map(match => Number(match[1]));
+  expect(links).toEqual([9, 8, 7, 6, 5, 4, 3, 2]);
+});
+
+it('orders past and upcoming actions by their workplace time across mixed timestamp formats', () => {
+  const dates = ['2020-01-04T14:00:00Z', '2020-01-04T11:00', '2099-01-04T11:00', '2099-01-04T14:00:00Z'];
+  const actions = dates.map((dateTime, index) => ({
+    id: String(index), type: 'TIME_OFF' as const, priority: 'REVIEW' as const,
+    title: 'Time off', detail: '', dateTime, href: `/app/requests?id=${index}`,
+  }));
+  const html = renderToStaticMarkup(<ManagerDashboard {...dashboardProps} view="activity" managerActions={actions}/>);
+  const links = [...html.matchAll(/href="\/app\/requests\?id=(\d+)"/g)].map(match => Number(match[1]));
+  expect(links).toEqual([1, 0, 3, 2]);
+});

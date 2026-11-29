@@ -11,6 +11,7 @@ import { ManagerTimeCorrections } from "./manager-time-corrections";
 import {HomeActionCenterProvider} from './manager-action-center';
 import {FirstWeekSetupCard} from './first-week-setup';
 import {OwnerBillingNotice} from './owner-b/billing-notice-card';
+import { Temporal } from '@js-temporal/polyfill';
 import { formatBusinessTimestamp } from "@/lib/business-time";
 import { durationSentence } from "@/lib/duration-format";
 import Link from "next/link";
@@ -184,27 +185,35 @@ function ActivityCorp(props: Props) {
   const people = (props.confirmations ?? []).map(person => ({...person, shifts: person.shifts.filter(shift => !locationId || shift.locationId === locationId)}))
     .filter(person => person.shifts.length).sort((a, b) => Number(a.confirmed) - Number(b.confirmed) || a.name.localeCompare(b.name, lang));
   const revisionLabels: Readonly<Record<string, string>> = t.revision;
-  const dated = props.managerActions.filter(item => Boolean(item.dateTime));
   // A coverage window's time is workspace-local with no zone ("2026-11-03T00:00"): its day is its own date, never
   // re-read as UTC (that moved a midnight shift onto the previous day). Instants (with Z or an offset) convert.
   const local = (iso: string) => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(iso);
   const dayKey = (iso: string) => { if (local(iso)) return iso.slice(0, 10); try { return new Intl.DateTimeFormat("en-CA", { timeZone: props.timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso)); } catch { return iso.slice(0, 10); } };
   const clock = (iso: string) => { if (local(iso)) { const [h, m] = iso.slice(11, 16).split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; } try { return new Intl.DateTimeFormat("en-US", { timeZone: props.timeZone, hour: "numeric", minute: "2-digit" }).format(new Date(iso)); } catch { return ""; } };
   const today = dayKey(new Date().toISOString());
-  type Event = { key: string; at: string; title: string; detail: ReactNode; href?: string; label?: string; Icon: typeof CalendarBlankIcon; tint?: boolean };
+  const instant = (at: string) => local(at)
+    ? Temporal.PlainDateTime.from(at).toZonedDateTime(props.timeZone).epochMilliseconds
+    : Date.parse(at);
+  // The inbox prioritizes work; Activity shows recent dates first, with upcoming dates in forward order.
+  const dated = props.managerActions.flatMap(item => {
+    if (!item.dateTime) return [];
+    const at = item.dateTime;
+    return [{item, at, time: instant(at), upcoming: dayKey(at) > today}];
+  }).sort((a, b) => Number(a.upcoming) - Number(b.upcoming) || (a.upcoming ? a.time - b.time : b.time - a.time));
+  type Event = { key: string; at: string; time: number; title: string; detail: ReactNode; href?: string; label?: string; Icon: typeof CalendarBlankIcon; tint?: boolean };
   const events: Event[] = [
-    ...(props.latestRevision ? [{ key: "revision", at: props.latestRevision.createdAt, title: revisionLabels[props.latestRevision.sourceType] ?? t.revision.other,
+    ...(props.latestRevision ? [{ key: "revision", at: props.latestRevision.createdAt, time: instant(props.latestRevision.createdAt), title: revisionLabels[props.latestRevision.sourceType] ?? t.revision.other,
       detail: <BSegs parts={[esDate(props.weekLabel, lang), esTime(clock(props.latestRevision.createdAt), lang)]} />, Icon: PaperPlaneTiltIcon, tint: true }] : []),
-    ...dated.slice(0, ACTIVITY_SHOWN).map((item): Event => {
+    ...dated.slice(0, ACTIVITY_SHOWN).map(({item, at, time}): Event => {
       const shown = presentItem({ ...item, category: item.type === "TIME_OFF" || item.type === "EXCHANGE" || item.type === "CALLOUT" ? "requests" : "scheduling" }, "Open", "UTC", lang);
-      return { key: item.id, at: item.dateTime!, title: shown.title, detail: <BSegsText text={shown.detail} />, href: item.href,
+      return { key: item.id, at, time, title: shown.title, detail: <BSegsText text={shown.detail} />, href: item.href,
         label: `${shown.title}, ${shown.detail.replace(/\u00a0/g, " ")}`, Icon: ACTIVITY_ICON[item.type] ?? CalendarBlankIcon };
     }),
   ];
   // Review B5 (NV-109): what happened reads newest first with Today on top; anything dated after today (coverage gaps are
   // things to do, not events) is one "Coming up" card at the end, amber, with one link to Things to do.
   const days = [...new Set(events.map(event => dayKey(event.at)).filter(key => key <= today))].sort().reverse();
-  const upcoming = events.filter(event => dayKey(event.at) > today).sort((a, b) => a.at.localeCompare(b.at));
+  const upcoming = events.filter(event => dayKey(event.at) > today).sort((a, b) => a.time - b.time);
   const dayLabel = (key: string) => { const text = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${key}T12:00:00Z`)); const localized = esDate(text, lang); return key === today ? `${t.today} · ${localized}` : localized; };
   const row = (event: Event) => {
     const body = <>
@@ -234,7 +243,7 @@ function ActivityCorp(props: Props) {
     </CorpCard> : null}
     {days.length ? days.map((key, index) => <CorpCard key={key} id={`activity-${key}`} label={dayLabel(key)}
       footer={index === days.length - 1 && dated.length > ACTIVITY_SHOWN ? <CorpLink href="/app/inbox" large>{t.showMore(dated.length - ACTIVITY_SHOWN)}</CorpLink> : undefined}>
-      <CorpRows label={dayLabel(key)}>{events.filter(event => dayKey(event.at) === key).sort((a, b) => b.at.localeCompare(a.at)).map(row)}</CorpRows>
+      <CorpRows label={dayLabel(key)}>{events.filter(event => dayKey(event.at) === key).sort((a, b) => b.time - a.time).map(row)}</CorpRows>
     </CorpCard>) : upcoming.length ? null : <CorpCard id="activity-list"><CorpBody><p className="c-act__empty">{t.empty}</p></CorpBody></CorpCard>}
     {upcoming.length ? <CorpCard id="activity-upcoming" label={t.comingUp} footer={<CorpLink href="/app/inbox" large>{t.openInbox}</CorpLink>}>
       <CorpRows label={t.comingUp}>{upcoming.map(row)}</CorpRows>
