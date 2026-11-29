@@ -14,7 +14,7 @@ const runtime=createRequire(resolve('tools/ci-browser-runtime/package.json'))('p
 it.each(['chromium','webkit'])('%s preserves a real post-commit conflict, then publishes and queries the delivered business screens',async engine=>{
  if(!process.env.NEVORA_OWNER_ADVISOR_BROWSER_EVIDENCE)throw Error('External evidence required');
  const evidence=resolve(process.env.NEVORA_OWNER_ADVISOR_BROWSER_EVIDENCE,'joined-business-'+engine);await mkdir(evidence,{recursive:true});
- const app=await createOwnedNextApp(evidence,{portalHttpsOrigin:origin,ownerAdvisorEnabled:true,ownerAdvisorBusinessImportsEnabled:true,ownerAdvisorBusinessRetrievalEnabled:true});
+ const app=await createOwnedNextApp(evidence,{production:true,portalHttpsOrigin:origin,ownerAdvisorEnabled:true,ownerAdvisorBusinessImportsEnabled:true,ownerAdvisorBusinessRetrievalEnabled:true});
  const proxy=await startOwnedTlsProxy({[origin]:app.url});
  const browser=await runtime[engine].launch({headless:true}),context=await browser.newContext({proxy:{server:proxy.server},ignoreHTTPSErrors:true,viewport:{width:1440,height:1000},serviceWorkers:'block',reducedMotion:'reduce'}),page=await context.newPage();
  const errors:string[]=[],external:string[]=[],checks:string[]=[];let complete=false;
