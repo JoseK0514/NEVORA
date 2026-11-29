@@ -140,12 +140,12 @@ export async function recordPublishedWeekRevision(input: {
 
 /** Publish one location while capturing the resulting whole-week projection through the shared atomic protocol. */
 export async function publishScheduleWithRevision(input: {
-  locationId: string; weekStart: string; managerId: string; proof: SessionMutationProof;
+  locationId: string; weekStart: string; managerId: string; proof: SessionMutationProof; draftOnly?: boolean;
 }, executor?: SqlExecutor): Promise<{ published: boolean; revision?: PublicationRevision }> {
   const result = await commitPublishedWeekChange({weekStarts:[input.weekStart],actorEmployeeId:input.managerId,proof:input.proof,sourceType:'PUBLISH',publicationLocationId:input.locationId,
     build: state => {
       const schedule=state.schedules.find(s=>s.locationId===input.locationId && s.weekStart===input.weekStart);
-      if (!schedule) return {statements:[],afterSchedules:state.schedules,afterShifts:state.shifts};
+      if (!schedule || (input.draftOnly && schedule.status !== "DRAFT")) return {statements:[],afterSchedules:state.schedules,afterShifts:state.shifts};
       return {statements:[{text:`UPDATE schedules SET status='PUBLISHED',published_by=$2,published_at=now() WHERE id=$1`,values:[schedule.id,input.managerId]}],
         afterSchedules:state.schedules.map(s=>s.id===schedule.id?{...s,status:'PUBLISHED'}:s),afterShifts:state.shifts,publishWeekStarts:[input.weekStart],revisionSourceId:schedule.id,affectedLocationId:input.locationId,publicationLocationId:input.locationId};
     }},executor);

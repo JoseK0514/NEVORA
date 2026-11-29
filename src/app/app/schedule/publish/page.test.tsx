@@ -152,3 +152,14 @@ it("never calls an unread week published and shows unstarted sites alongside a p
  expect(out).toContain("Review and publish unavailable");
  expect(out).not.toContain(">Published<");
 });
+
+it('on status check the Owner sees current location states and can publish only the remaining draft', async () => {
+  const out = await html({ check: '1' });
+  expect(out).toContain('Current publication status is shown for each location below.');
+  expect(out).toContain('name="locationId" value="loc-2"');
+  expect(out).not.toContain('name="locationId" value="loc-1"');
+  f.pending = 'unavailable';
+  const unavailable = await html({ check: '1' });
+  expect(unavailable).not.toContain('Current publication status');
+  expect(unavailable).not.toContain('name="locationId"');
+});

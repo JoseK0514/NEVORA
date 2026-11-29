@@ -22,3 +22,7 @@ export function withRosterReturn(href: string, context?: string) {
   const [path, hash] = href.split("#");
   return `${path}${path.includes("?") ? "&" : "?"}rosterReturn=${encodeURIComponent(context)}${hash ? "#" + hash : ""}`;
 }
+
+export function publicationStatusHref(week: string, returnTo?: string) {
+  return withRosterReturn(`/app/schedule/publish?week=${encodeURIComponent(week)}&check=1`, returnTo);
+}

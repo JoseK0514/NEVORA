@@ -1,13 +1,13 @@
 import { beforeEach, expect, it, rs } from '@rstest/core';
 
-const f = rs.hoisted(() => ({ warnings: {} as Record<string, boolean>, published: [] as string[], deniedAfter: false, events: [] as string[] }));
+const f = rs.hoisted(() => ({ alreadyPublished: new Set<string>(), warnings: {} as Record<string, boolean>, published: [] as string[], deniedAfter: false, events: [] as string[] }));
 rs.mock("next/cache", () => ({ revalidatePath: rs.fn() }));
 rs.mock("next/navigation", () => ({ redirect: (url: string) => { throw Object.assign(new Error("redirect"), { url }); } }));
 rs.mock("@/lib/auth/session", () => ({ requireSessionMutationProof: async () => ({ employee: { id: "QAOWNER", role: "OWNER" } }) }));
 rs.mock("@/lib/auth/permissions", () => ({ MANAGER_ROLES: ["OWNER", "MANAGER"], requireRoles: async () => ({ id: "QAOWNER", role: "OWNER" }) }));
 rs.mock("@/lib/data/schedule-publication-review", () => ({ getSchedulePublishReadiness: async (_week: string, locationId: string) => ({ hasWarnings: !!f.warnings[locationId] }) }));
 rs.mock("@/lib/data/schedules", () => ({ listScheduleStatuses: async () => [{locationId:"loc-1",status:"PUBLISHED"}] }));
-rs.mock("@/lib/data/publication-revisions" , () => ({ publishScheduleChanges: async ({draftLocationIds}:{draftLocationIds:string[]}) => { f.events.push("combined:"+draftLocationIds.join(","));return {published:true}; }, publishScheduleWithRevision: async ({ locationId }: { locationId: string }) => { f.events.push(`publish:${locationId}`); f.published.push(locationId); return { published: true }; } }));
+rs.mock("@/lib/data/publication-revisions" , () => ({ publishScheduleChanges: async ({draftLocationIds}:{draftLocationIds:string[]}) => { f.events.push("combined:"+draftLocationIds.join(","));return {published:true}; }, publishScheduleWithRevision: async ({ locationId, draftOnly }: { locationId: string; draftOnly?: boolean }) => { if (draftOnly && f.alreadyPublished.has(locationId)) return { published: false }; f.events.push(`publish:${locationId}`); f.published.push(locationId); return { published: true }; } }));
 rs.mock("@/lib/company-access/operational-scope.server", () => ({
   isOperationalAuthorizationError: (error: unknown) => !!(error as { denied?: boolean })?.denied,
 }));
@@ -23,7 +23,7 @@ const { publishDraftsAction } = await import("./actions");
 
 const form = (locations: string[], confirm = false) => { const data = new FormData(); data.set("weekStart", "2026-10-26"); for (const id of locations) data.append("locationId", id); if (confirm) data.set("confirmWarnings", "yes"); return data; };
 const run = async (data: FormData) => { try { await publishDraftsAction(data); } catch (error) { return (error as { url?: string }).url; } };
-beforeEach(() => { f.warnings = {}; f.published = []; f.deniedAfter = false; f.events = []; });
+beforeEach(() => { f.alreadyPublished.clear(); f.warnings = {}; f.published = []; f.deniedAfter = false; f.events = []; });
 
 it("publishes every chosen draft through the revision writer, re-checking access after each, and opens Schedule", async () => {
   expect(await run(form(["loc-1", "loc-2"]))).toBe("/app/schedule?week=2026-10-26&published=all");
@@ -55,4 +55,13 @@ it('reviews the held location warning and publishes the draft plus held changes 
  data.set('confirmWarnings','yes');
  expect(await run(data)).toBe('/app/schedule?week=2026-10-26&location=loc-2&published=all');
  expect(f.events.filter(event=>event.startsWith('combined:'))).toEqual(['combined:loc-2']);
+});
+
+it('reads current publication statuses when a second reviewer has already published a selected draft', async () => {
+  f.alreadyPublished.add('loc-1');
+  const data = form(['loc-1', 'loc-2'], true);
+  data.set('rosterReturn', '/app/schedule?week=2026-10-26&by=person');
+  const result = await run(data);
+  expect(f.published).toEqual(['loc-2']);
+  expect(result).toBe('/app/schedule/publish?week=2026-10-26&check=1&rosterReturn=%2Fapp%2Fschedule%3Fweek%3D2026-10-26%26by%3Dperson');
 });

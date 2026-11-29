@@ -1,4 +1,4 @@
-import { rosterHref, rosterReturnHref, withRosterReturn } from "@/lib/scheduling/roster-return";
+import { publicationStatusHref, rosterHref, rosterReturnHref, withRosterReturn } from "@/lib/scheduling/roster-return";
 import { routeTitle } from "@/app/app/route-titles";
 import Link from "next/link";
 import { BellIcon } from "@phosphor-icons/react/dist/ssr/Bell";
@@ -58,7 +58,7 @@ function Warn({ count, text }: { count?: number; text: string }) {
   return <li><WarningIcon className="c-publish__warn-ic" size={18} weight="bold" aria-hidden="true" /><span>{count !== undefined ? <><b className="c-num">{count}</b>{" "}</> : null}{text}</span></li>;
 }
 
-export default async function BuildAndPublishPage({ searchParams }: { searchParams: Promise<{ week?: string; review?: string; location?: string; rosterReturn?: string }> }) {
+export default async function BuildAndPublishPage({ searchParams }: { searchParams: Promise<{ week?: string; review?: string; check?: string; location?: string; rosterReturn?: string }> }) {
   const session = await requireRoles(MANAGER_ROLES);
   const params = await searchParams;
   const workspace = await getWorkspace();
@@ -111,7 +111,9 @@ export default async function BuildAndPublishPage({ searchParams }: { searchPara
   };
   // Batch nav gate (Nov 23, 2026): once the whole week is published, the week's green Published says it once; the
   // location rows keep their shift counts without the same pill, and no closing line repeats it.
-  const scheduleHref = rosterReturnHref(params.rosterReturn) ?? rosterHref(weekStart);
+  const returnTo = rosterReturnHref(params.rosterReturn);
+  const scheduleHref = returnTo ?? rosterHref(weekStart);
+  const statusCheck = { label: t.checkPublication, href: publicationStatusHref(weekStart, returnTo) };
   // Closing F1 (NV-088): the week's state as the Schedule band says it: amber while something waits, green once published.
   const hasPublished = locations.some(location => location.status === "PUBLISHED");
   const allPublished = hasPublished && !pending?.hasPendingChanges && locations.every(location => location.status === "PUBLISHED");
@@ -136,6 +138,7 @@ export default async function BuildAndPublishPage({ searchParams }: { searchPara
             <span><small>{when}</small><b>{range(weekStart)}</b></span>
             {pill}
           </div>
+          {params.check === "1" ? <CorpNote announce>{t.statusChecked}</CorpNote> : null}
           {/* Schedule simplification (Jose, Nov 29, 2026): building, copying and saved weeks live in Fill the week on the
             Schedule, so this sheet is only what will be published, what still needs people, and Publish. */}
           <CorpCard as="div" id="publish-locations" ariaLabel={t.locationsThisWeek}>
@@ -165,7 +168,7 @@ export default async function BuildAndPublishPage({ searchParams }: { searchPara
               </div>)}
             </CorpBody>
           </CorpCard> : null}
-          {(owner || managerCanPublish) && (!drafts.length && pending?.hasPendingChanges ? pending.canPublish ? <UnconfirmedActionForm action={publishScheduleChangesAction} className="c-publish__go" unconfirmed={{ title: t.changesUnconfirmed, check: { label: t.checkSchedule, href: scheduleHref } }}>
+          {(owner || managerCanPublish) && (!drafts.length && pending?.hasPendingChanges ? pending.canPublish ? <UnconfirmedActionForm action={publishScheduleChangesAction} className="c-publish__go" unconfirmed={{ title: t.changesUnconfirmed, check: statusCheck }}>
             <input type="hidden" name="weekStart" value={weekStart} />
             {reviewedChanges ? <input type="hidden" name="confirmWarnings" value="yes" /> : null}
             <CorpNote icon={<BellIcon weight="bold" className="c-ic c-ic--s" aria-hidden="true" />}>{t.eachNotified}</CorpNote>
@@ -174,7 +177,7 @@ export default async function BuildAndPublishPage({ searchParams }: { searchPara
             </div>
           </UnconfirmedActionForm> : <CorpNote>{t.ownerPublishes}</CorpNote>
           : drafts.length && !owner ? <ManagerPublishForms t={t} weekStart={weekStart} drafts={drafts} reviewed={review.map(item => item.location.id)} notified={notified} />
-          : drafts.length ? <UnconfirmedActionForm action={publishDraftsAction} className="c-publish__go" unconfirmed={{ title: t.draftsUnconfirmed, check: { label: t.checkSchedule, href: scheduleHref } }}>
+          : drafts.length ? <UnconfirmedActionForm action={publishDraftsAction} className="c-publish__go" unconfirmed={{ title: t.draftsUnconfirmed, check: statusCheck }}>
             <input type="hidden" name="weekStart" value={weekStart} />
             <input type="hidden" name="rosterReturn" value={scheduleHref} />
             {pending?.hasPendingChanges ? <input type="hidden" name="includeHeldChanges" value="yes" /> : null}

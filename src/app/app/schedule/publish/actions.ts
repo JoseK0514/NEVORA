@@ -7,7 +7,7 @@ import { MANAGER_ROLES, requireRoles } from "@/lib/auth/permissions";
 import { isValidWeekStart } from "@/lib/date-utils";
 import { getSchedulePublishReadiness } from "@/lib/data/schedule-publication-review";
 import { listScheduleStatuses } from "@/lib/data/schedules";
-import { rosterReturnHref, withRosterReturn } from "@/lib/scheduling/roster-return";
+import { publicationStatusHref, rosterReturnHref, withRosterReturn } from "@/lib/scheduling/roster-return";
 import { publishScheduleChanges, publishScheduleWithRevision } from "@/lib/data/publication-revisions";
 import { assertWorkforcePermission } from "@/lib/workforce/authority.server";
 import { isOperationalAuthorizationError } from "@/lib/company-access/operational-scope.server";
@@ -51,10 +51,12 @@ export async function publishDraftsAction(formData: FormData) {
     catch (error) { if (denied(error)) redirect("/app/schedule?error=ACCESS_DENIED"); throw error; }
     if (!await stillAdmitted()) redirect("/app/schedule?error=ACCESS_DENIED");
   } else for (const locationId of locationIds) {
-    try { if ((await publishScheduleWithRevision({ locationId, weekStart, managerId: session.id, proof })).published) published++; }
+    try { if ((await publishScheduleWithRevision({ locationId, weekStart, managerId: session.id, proof, draftOnly: true })).published) published++; }
     catch (error) { if (denied(error)) redirect("/app/schedule?error=ACCESS_DENIED"); throw error; }
     if (!await stillAdmitted()) redirect("/app/schedule?error=ACCESS_DENIED");
   }
   revalidatePath("/app/schedule");
-  redirect(`${returnTo ?? `/app/schedule?week=${encodeURIComponent(weekStart)}`}${published ? `&published=${!combined && locationIds.length === 1 ? encodeURIComponent(locationIds[0]) : "all"}` : "&error=NO_SCHEDULE"}`);
+  if (published !== (combined ? 1 : locationIds.length)) redirect(publicationStatusHref(weekStart, returnTo));
+  const publishedScope = !combined && locationIds.length === 1 ? encodeURIComponent(locationIds[0]) : "all";
+  redirect(`${returnTo ?? `/app/schedule?week=${encodeURIComponent(weekStart)}`}&published=${publishedScope}`);
 }
