@@ -6,6 +6,7 @@ export function prioritizeUbuntuArchive(source){
  // cloud-init documents the <region>.ec2.archive.ubuntu.com Ubuntu mirror family.
  const fallbacks=[
   'http://azure.archive.ubuntu.com/ubuntu/',
+  'http://us-east-1.ec2.archive.ubuntu.com/ubuntu/',
   'http://us-east-2.ec2.archive.ubuntu.com/ubuntu/',
   'http://us-west-2.ec2.archive.ubuntu.com/ubuntu/',
  ];
