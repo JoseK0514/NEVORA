@@ -89,8 +89,8 @@ const en = {
   now: "Now", after: "After",
   back: "Back", saveAdjust: "Save change",
   adjustSaved: "Balance updated",
-  // The fact under the saved title: "Personal balance is now 40 h".
-  adjustSavedLine: (label: string, hours: string) => `${label} balance is now ${hours}`,
+  adjustSavedLine: (label: string, hours: string) => `This change brought the ${label} balance to ${hours}.`,
+  accountRefreshFailed: "Balances and history didn’t load",
   // The step line under the title of the two-step change.
   stepEdit: "Step 1 of 2 · Details",
   stepReview: "Step 2 of 2 · Review",
@@ -209,7 +209,8 @@ const es: PtoCopy = {
   now: "Ahora", after: "Después",
   back: "Atrás", saveAdjust: "Guardar cambio",
   adjustSaved: "Se actualizó el balance",
-  adjustSavedLine: (label, hours) => `El balance de ${label} ahora es ${hours}`,
+  adjustSavedLine: (label, hours) => `Con este cambio, el balance de ${label} quedó en ${hours}.`,
+  accountRefreshFailed: "No se cargaron los balances ni el historial",
   stepEdit: "Paso 1 de 2 · Detalles",
   stepReview: "Paso 2 de 2 · Revisión",
   belowZero: "Esto dejaría el balance por debajo de cero, así que no se puede guardar.",
