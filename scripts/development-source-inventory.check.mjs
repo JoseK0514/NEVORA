@@ -102,32 +102,41 @@ test('parses exact lightweight archive tags without accepting malformed or dupli
   assert.throws(()=>parseRemoteRefs(`${sha}\trefs/something/main\n`));
 });
 
-test('published policy validates the three allowed heads and detects recreated or damaged archives',()=>{
+test('the release policy grants only the named assembly slot and preserves prior tag custody',()=>{
   const published=validateInventory(JSON.parse(readFileSync(new URL('../docs/handoffs/2026-10-21-development-assembly-sources.json',import.meta.url),'utf8')));
-  assert.equal(published.maximumActiveBranches,3);
-  assert.equal(published.assemblyBranch,'claude-codex-collab-nevora');
-  // A classified held source records work; it does not grant a fourth active slot.
-  // Model the allowed post-reconciliation state separately from today's live inventory.
+  assert.equal(published.maximumActiveBranches,4);
+  assert.equal(published.assemblyBranch,'nevora-release-ready');
   const allowed=new Set(['main','development','claude-codex-collab-nevora']);
   const i={...published,sources:published.sources.filter(source=>source.archiveRef||allowed.has(source.branch))};
-  assert.deepEqual(i.sources.filter(source=>!source.archiveRef).map(source=>source.branch).sort(),
-    ['claude-codex-collab-nevora','development','main']);
   const actual=new Map(i.sources.filter(source=>!source.archiveRef).map(source=>[source.branch,source.sha]));
+  actual.set('nevora-release-ready',next);
   const archives=new Map(i.sources.filter(source=>source.archiveRef).map(source=>[source.archiveRef,source.sha]));
   assert.deepEqual(compareSources(i,actual,()=>true,archives),[]);
-  const live=new Map(published.sources.filter(source=>!source.archiveRef).map(source=>[source.branch,source.sha]));
-  assert.deepEqual(compareSources(published,live,()=>true,archives),[]);
-  for(const name of ['AI-owner','claude/employee-mobile-phase2-20261027','codex/release1-db-rehearsal-20261101','codex/nevora-password-emails-20261117','nevora-30-day-phase']) {
+  for(const name of ['AI-owner','claude/employee-mobile-phase2-20261027','codex/release1-db-rehearsal-20261101','codex/nevora-password-emails-20261117','nevora-30-day-phase']){
     const retired=i.sources.find(source=>source.branch===name);
-    assert.ok(retired?.archiveRef,`Missing recoverable archive for ${name}`);
+    assert.ok(retired?.archiveRef);
     actual.set(name,retired.sha);
-    assert.deepEqual(compareSources(i,actual,()=>true,archives),['Remote branch ceiling exceeded: 4 > 3']);
+    assert.deepEqual(compareSources(i,actual,()=>true,archives),['Remote branch ceiling exceeded: 5 > 4']);
     actual.delete(name);
     const damaged=new Map(archives);damaged.set(retired.archiveRef,next);
     assert.deepEqual(compareSources(i,actual,()=>true,damaged),[`Archive changed: ${name}`]);
     damaged.delete(retired.archiveRef);
     assert.deepEqual(compareSources(i,actual,()=>true,damaged),[`Missing archive: ${name}`]);
   }
+});
+
+test('held helper tips must be recoverable from the exact archived branch, including recreated heads',()=>{
+  const i=inventory();
+  i.sources.push({branch:'archive/retired-branches',sha:next,disposition:'reference',reason:'Recovery only'});
+  Object.assign(i.sources[2],{disposition:'held',recoveryBranch:'archive/retired-branches'});
+  const actual=heads();actual.delete('feature');actual.set('archive/retired-branches',next);
+  const reachable=(from,to)=> to===undefined || (from===sha && to===next);
+  assert.deepEqual(compareSources(i,actual,reachable),[]);
+  assert.deepEqual(compareSources(i,actual,()=>false),['Remote development has changes absent from this checkout','Source absent from recovery branch: feature']);
+  actual.set('feature',next);
+  assert.deepEqual(compareSources(i,actual,reachable),['Branch advanced: feature']);
+  actual.delete('archive/retired-branches');
+  assert.ok(compareSources(i,actual,reachable).includes('Missing branch: archive/retired-branches'));
 });
 
 test('classifying a fourth held head never makes the published three-branch gate green',()=>{

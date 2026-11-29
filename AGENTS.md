@@ -4,12 +4,10 @@ These instructions apply to implementation work in this repository.
 
 ## Active branches
 
-Jose's October 28 policy permits exactly `development` (dev), `main`, and
-`claude-codex-collab-nevora`. Use those existing branches; use detached worktrees
-for isolation instead of creating other local or remote branches. Retired sources
-remain recoverable through archive tags and local recovery refs. Do not recreate
-a retired branch without Jose's new authorization. Main and production continue
-to require explicit authorization.
+The working branches are `development`, `main`, and `claude-codex-collab-nevora`.
+On November 29 Jose authorized `nevora-release-ready` for the English Owner and
+Employee assembly. Preserve active worktrees. Use detached worktrees for
+additional isolation. Keep retired source commits recoverable.
 
 ## Development integration
 
@@ -21,53 +19,25 @@ new branches, verify their work, then update the recorded heads and dispositions
 The check reports drift; it never merges branches automatically. Main and
 production still require Jose's explicit authorization.
 
-## Executive operating model
-Before material application code, test, schema/database, configuration, CI/CD,
-infrastructure, security, deployment, or release work, read:
-`.codex/skills/nevora-executive-operating-model/SKILL.md`.
+## Release assembly ownership
 
-Then load the leadership skills relevant to the change:
-- Product/scope/requirements: `nevora-cpo-product`
-- Architecture/code/infrastructure: `nevora-cto-engineering`
-- Security/privacy/authorization: `nevora-ciso-security`
-- Phase/dependency/handoff/status: `nevora-program-delivery`
-- Material technical challenge/assurance: `nevora-technical-executive-assurance`
-- Workflow simplicity/usability/competitive strategy: `nevora-product-experience-strategy`
-- Governance/risk/controls/release: `nevora-governance-risk`
+For this assembly, Codex owns product and engineering decisions directly under
+Jose’s November 29 release brief. Report observed customer behavior, source,
+changes, test results and unresolved decisions. Jose approves promotion of the
+exact candidate to main or production. Preserve customer data, workspace
+isolation, immutable history and release controls.
 
-When Jose asks for a cross-functional executive answer, status, recommendation,
-remediation plan, or decision, also read `nevora-deputy-coo` and synthesize the
-applicable directors into one short solution-first response.
+## Where to look
 
-## Governance specialists
-When applicable, Governance & Risk loads:
-- `nevora-policy-controls`
-- `nevora-risk-exceptions`
-- `nevora-release-governance-audit`
-
-## Independent oversight
-For independent certification or an explicit Jose audit, use:
-- `nevora-independent-ui-oversight`
-- `nevora-independent-qa-oversight`
-
-Independent QA/UI report directly to Jose. Operating executives and the Deputy COO
-may provide artifacts and read published findings, but may not direct, suppress,
-rewrite, or self-close independent findings.
-
-## Decision boundaries
-- Jose is final authority for material policy exceptions, material risk acceptance,
-  priority when executive recommendations conflict, and production authorization.
-- No skill or director may convert a recommendation into Jose's approval.
-- Never make a private repository public, buy/upgrade a plan, mutate production
-  data, weaken a security/release control, or bypass a mandatory gate without the
-  required explicit approval.
-- Preserve active worktrees and uncommitted work; do not force-clean shared state.
-- Branch location or a deployment record alone is never production authorization.
-
-## Implementation handoff
-For material changes, report: changed scope, applicable director positions,
-controls/risks, evidence run, open exceptions/blockers, release impact, owner,
-next gate, and any Jose decision actually required.
+| Change | Entry point | Verification |
+| --- | --- | --- |
+| Owner or Employee navigation | `src/lib/navigation.ts`, `src/components/app-shell.tsx` | Check the role’s actual destination on desktop and phone. |
+| Leave and existing coverage | `src/lib/time-off-staffing/service.server.ts` | Compare the approver’s and employee’s view of the published assignment. |
+| Timecard corrections and export history | `src/lib/timecards`, `src/lib/payroll-export` | Verify the period, card revision and original receipt. |
+| Provider pay statements | `src/lib/payroll/access.ts` | Read the published document through its employee route. |
+| Owner Rondo | `src/app/app/ai-manager/page.tsx`, `src/components/owner-advisor/advisor.tsx` | Check provider availability, request completion and the resulting record. |
+| Database bootstrap | `db/migrations/order.ts`, `scripts/setup-company.mts` | Read `db/migrations/AGENTS.md` before selecting a target. |
+| Local role walkthroughs | `scripts/ui-checks/README.md`, `src/test/integration` | Use a source-pinned mirror and a fresh owned database. |
 
 ## Visual system and page assets
 Read [DESIGN.MD](DESIGN.MD) before visual work. Use the defined palette, local

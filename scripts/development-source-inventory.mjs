@@ -8,7 +8,7 @@ const fullSha = /^[a-f0-9]{40}$/;
 export function validateInventory(inventory) {
   if (inventory?.schema !== 1 || inventory.target !== 'development' ||
       typeof inventory.assemblyBranch !== 'string' ||
-      (!inventory.assemblyBranch.startsWith('codex/') && inventory.assemblyBranch !== 'claude-codex-collab-nevora') ||
+      (!inventory.assemblyBranch.startsWith('codex/') && !['claude-codex-collab-nevora','nevora-release-ready'].includes(inventory.assemblyBranch)) ||
       !Array.isArray(inventory.sources)) throw Error('Invalid development source inventory');
   if (inventory.maximumActiveBranches !== undefined &&
       (!Number.isInteger(inventory.maximumActiveBranches) || inventory.maximumActiveBranches < 1 || inventory.maximumActiveBranches > 7)) {
@@ -22,6 +22,11 @@ export function validateInventory(inventory) {
     branches.add(source.branch);
     if ((source.branch === 'main') !== (source.disposition === 'protected') ||
         (source.branch === 'development') !== (source.disposition === 'target')) throw Error('Invalid protected/target disposition');
+    if (source.recoveryBranch !== undefined &&
+        (source.recoveryBranch !== 'archive/retired-branches' || source.disposition !== 'held' || source.archiveRef ||
+         !inventory.sources.some(s => s.branch === source.recoveryBranch && s.disposition === 'reference'))) {
+      throw Error('Invalid recovery branch');
+    }
     const archiveBranch = typeof source.archiveRef === 'string'
       ? /^refs\/tags\/archive\/branches\/\d{4}-\d{2}-\d{2}\/(.+)$/.exec(source.archiveRef)?.[1] : undefined;
     if (source.archiveRef !== undefined &&
@@ -67,6 +72,10 @@ export function compareSources(inventory, heads, isAncestor, archives = new Map(
       if (!archive) failures.push(`Missing archive: ${source.branch}`);
       else if (archive !== source.sha) failures.push(`Archive changed: ${source.branch}`);
       if (actual && actual !== source.sha) failures.push(`Branch advanced: ${source.branch}`);
+    } else if (source.recoveryBranch) {
+      const recoveryHead = heads.get(source.recoveryBranch);
+      if (recoveryHead && !isAncestor(source.sha, recoveryHead)) failures.push(`Source absent from recovery branch: ${source.branch}`);
+      if (actual && actual !== source.sha) failures.push(`Branch advanced: ${source.branch}`);
     } else if (!actual) failures.push(`Missing branch: ${source.branch}`);
     else if (source.disposition === 'target') {
       if (!isAncestor(actual)) failures.push('Remote development has changes absent from this checkout');
@@ -89,8 +98,8 @@ function main() {
   const inventory = JSON.parse(readFileSync(new URL('../docs/handoffs/2026-10-21-development-assembly-sources.json', import.meta.url), 'utf8'));
   validateInventory(inventory);
   const {heads, archives} = parseRemoteRefs(execFileSync('git', ['ls-remote', '--heads', '--tags', 'origin'], {encoding:'utf8', timeout:30000}));
-  const isAncestor = sha => {
-    const result = spawnSync('git', ['merge-base', '--is-ancestor', sha, 'HEAD'], {encoding:'utf8'});
+  const isAncestor = (sha, target = 'HEAD') => {
+    const result = spawnSync('git', ['merge-base', '--is-ancestor', sha, target], {encoding:'utf8'});
     if (result.error || ![0,1].includes(result.status)) throw Error('Fetch origin before checking source ancestry');
     return result.status === 0;
   };
