@@ -18,7 +18,7 @@ describe('More', () => {
     const html = draw(), plain = text(html);
     for (const value of ['More', 'Fictional Person', 'Main Office', 'Fictional QA Workforce', 'Profile and settings', 'Your work', 'Availability', 'Every day · 12 AM – 12 AM', 'Notifications', 'Updates',
       'Add shifts to your calendar', 'Apple, Google or Outlook', 'Help and legal', 'Help', 'Privacy and terms', 'Sign out']) expect(plain).toContain(value);
-    for (const href of ['/app', '/app/profile', '/app/availability', '/app/notifications', '/app/updates', '/app/profile/calendar', '/app/help', '/privacy']) expect(html).toContain(`href="${href}"`);
+    for (const href of ['/app', '/app/profile', '/app/availability', '/app/notifications', '/app/updates', '/app/profile/calendar', '/app/help', '/privacy?returnTo=%2Fapp%2Fmore&amp;lang=en']) expect(html).toContain(`href="${href}"`);
     expect(html).toContain('class="eb-noacts"');// Phase 4 (EM-028): Sign out is a pill with its glyph, not a card.
     expect(html).toMatch(/<div class="eb-signout"><form[^>]*><button type="submit" class="eb-signout__btn"><svg[^>]*aria-hidden="true"[^>]*>.*?<\/svg>Sign out<\/button>/);expect(html).not.toContain('b-card eb-signout');
     expect(html).toContain('class="q-count">2<');expect(html).not.toContain('Must read');

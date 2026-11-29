@@ -6,7 +6,7 @@ import {useSearchParams} from 'next/navigation';
 import {CaretLeftIcon} from '@phosphor-icons/react/dist/ssr/CaretLeft';
 import {ArrowSquareOutIcon} from '@phosphor-icons/react/dist/ssr/ArrowSquareOut';
 import {businessDate} from '@/lib/business-time';
-import type {NextPay} from '../payroll/my-pay';
+import type {NextPay, PayHome} from '../payroll/my-pay';
 import {CorpBody,CorpButton,CorpButtonLink,CorpCard,CorpLink,CorpNote,CorpRow,CorpRows,CorpTitle} from '../corp/corp';
 import {arrangeStatements,type PayView} from './pay';
 import './pay-corp.css';
@@ -58,7 +58,7 @@ function PayNav({back,title}:{back:{href:string;label:string};title:string}){
   <h1 className="c-nav__title" id="pay-page-title" tabIndex={-1}>{title}</h1><span className="c-nav__right"/></div>;
 }
 
-export function CorpPayView({statements,loading,error,errorCode,nextPay,statement:arrivedTarget,document:arrivedFailure,reload,home}:PayView&{home?:{title:string;back?:{href:string;label:string}}}){
+export function CorpPayView({statements,loading,error,errorCode,nextPay,statement:arrivedTarget,document:arrivedFailure,reload,home}:PayView&{home?:PayHome}){
  const lang=useMobileLang(),p=payCopy[lang],t=payCorpCopy[lang];
  const title=home?.title??p.title;
  const search=useSearchParams(),requested=search?.get('paycheck')??null,paycheck=requested&&UUID.test(requested)?requested:null;
@@ -169,7 +169,7 @@ export function CorpPayView({statements,loading,error,errorCode,nextPay,statemen
   {nextPay&&listed&&daysUntil!==null&&daysUntil>=0?<CorpCard id="pay-period" label={nextPay.period?t.thisPeriodOf(period(nextPay.period.startDate,nextPay.period.endDate,lang)):t.thisPeriod}>
    <CorpBody><b className="c-big">{payday(nextPay.payday,lang)}</b>
     <span className="c-line3">{daysUntil===0?t.paydayToday:daysUntil===1?t.paydayTomorrow:t.paydayIn(daysUntil)}</span></CorpBody>
-   <CorpRows><li><CorpRow href="/app/my-time" title={<span className="c-link c-link--l">{t.seeHours}</span>} label={t.seeHours} one/></li></CorpRows>
+   <CorpRows><li><CorpRow href={home?.hoursHref ?? "/app/my-time"} title={<span className="c-link c-link--l">{t.seeHours}</span>} label={t.seeHours} one/></li></CorpRows>
   </CorpCard>:null}
   {state==='ready'?<CorpCard id="pay-recent" label={t.recentStatements} aside={ordered.length>3?<CorpLink href="/app/my-pay?view=history" label={t.seeAllStatements}>{t.seeAll}</CorpLink>:undefined}>
    <CorpRows label={t.recentStatements}>{ordered.slice(0,3).map(row)}</CorpRows>

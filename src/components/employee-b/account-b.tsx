@@ -1,3 +1,4 @@
+import { policyHref } from "@/lib/legal/policy-navigation";
 import Link from 'next/link';
 import type {CSSProperties, ReactNode} from 'react';
 import {UserCheckIcon} from '@phosphor-icons/react/dist/ssr/UserCheck';
@@ -62,7 +63,7 @@ export function EmployeeMoreB({name, place, availability, has, count, lang = 'en
       <BCard title={t.helpLegal} id="b-more-help">
         <BList>
           <BRow href="/app/help" lead={grey(<QuestionIcon weight="bold" />)} title={t.help} sub={t.helpSub} />
-          <BRow href="/privacy" lead={grey(<ShieldCheckIcon weight="bold" />)} title={t.privacy} sub={t.privacySub} />
+          <BRow href={policyHref("/privacy", "/app/more", lang)} lead={grey(<ShieldCheckIcon weight="bold" />)} title={t.privacy} sub={t.privacySub} />
         </BList>
       </BCard>
       {/* Phase 4 (EM-028): Sign out is a control, not a card: a quiet pill with the glyph, under the cards (hugging its

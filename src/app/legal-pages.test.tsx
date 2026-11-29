@@ -254,6 +254,13 @@ it('returns personal policies to Profile and carries the safe return through doc
   expect(links).toContain('href="/app/help"');
 });
 
+it('keeps an employee in the Spanish More section across policy documents', async () => {
+  const html = renderToStaticMarkup(await PrivacyPage({ searchParams: Promise.resolve({ returnTo: '/app/more', lang: 'es' }) }));
+  expect(html).toContain('href="/app/more"');
+  expect(html).toContain('>Más</a>');
+  expect(html).toContain('href="/terms?returnTo=%2Fapp%2Fmore&amp;lang=es"');
+});
+
 it.each(['https://evil.invalid', '//evil.invalid', '/app/employees', '/app/help?next=evil', ['/app/help']])('rejects non-allowlisted policy return %j and preserves the public default', async returnTo => {
   const html = renderToStaticMarkup(await PrivacyPage({ searchParams: Promise.resolve({ returnTo, lang: 'es' }) }));
   expect(html).toContain('href="/login"');

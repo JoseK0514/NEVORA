@@ -1,3 +1,4 @@
+import { policyHref } from "@/lib/legal/policy-navigation";
 import { readPageLang } from "@/lib/i18n/page-lang.server";
 import {readFeatureFlags} from '../../../lib/feature-flags';
 import { requireSession, requireSessionMutationProof } from "@/lib/auth/session";
@@ -82,7 +83,7 @@ async function EmployeeMoreCorp({ firstName, lastName, workspaceName }: { firstN
     <CorpCard as="div" label={W.helpAndLegal}>
       <CorpRows>
         <li><CorpRow href="/app/help" title={W.help} one /></li>
-        <li><CorpRow href="/privacy" title={W.privacyAndTerms} one /></li>
+        <li><CorpRow href={policyHref("/privacy", "/app/more", lang)} title={W.privacyAndTerms} one /></li>
       </CorpRows>
     </CorpCard>
     <PortalSignout className="c-more__signout"><button type="submit" className="c-btn c-btn--secondary c-btn--full">{W.signOut}</button></PortalSignout>

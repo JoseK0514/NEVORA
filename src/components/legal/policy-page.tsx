@@ -22,13 +22,19 @@ import { PolicySections } from "./policy-sections";
 export function PolicyFrame({ lang, title, sub, summary, summaryLang, current, children, returnTo }: {
   returnTo?: PolicyReturnTo; lang: AuthLang; title: string; sub?: string | null; summary: string; summaryLang?: AuthLang; current: PolicyDocument["slug"]; children: ReactNode;
 }) {
+  const destinations = {
+    '/app/help': { en: 'Help', es: 'Ayuda' },
+    '/app/profile#profile-privacy': { en: 'Profile', es: 'Perfil' },
+    '/app/more': { en: 'More', es: 'Más' },
+  };
+  const back = returnTo ? destinations[returnTo][lang] : POLICY_COPY[lang].back;
   return (
     <main className="q-page q-auth q-doc" data-nv-page="" lang={lang}>
       <div className="q-auth__col">
         <DocBrand lang={lang} langLabel={AUTH_COPY[lang].langLabel}
-          home={returnTo ? { href: returnTo, label: returnTo === '/app/help' ? (lang === 'es' ? 'NEVORA, ayuda' : 'NEVORA Help') : (lang === 'es' ? 'NEVORA, perfil' : 'NEVORA Profile') } : undefined}
+          home={returnTo ? { href: returnTo, label: lang === 'es' ? `NEVORA, ${back.toLocaleLowerCase('es-PR')}` : `NEVORA ${back}` } : undefined}
           languageHref={returnTo ? policyHref(`/${current}`, returnTo, lang === 'es' ? 'en' : 'es') : undefined} />
-        <AuthBackNav href={returnTo ?? "/login"} label={returnTo === '/app/help' ? (lang === 'es' ? 'Ayuda' : 'Help') : returnTo ? (lang === 'es' ? 'Perfil' : 'Profile') : POLICY_COPY[lang].back} />
+        <AuthBackNav href={returnTo ?? "/login"} label={back} />
         <div className="q-hd q-doc__hd"><div><h1 id="legal-title">{title}</h1>{sub ? <p>{sub}</p> : null}</div></div>
         <p className="q-sr" lang={summaryLang && summaryLang !== lang ? summaryLang : undefined}>{summary}</p>
         {children}

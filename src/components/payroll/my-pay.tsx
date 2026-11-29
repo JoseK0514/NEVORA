@@ -21,6 +21,7 @@ import { RetryButton } from "@/components/kit/retry-button";
  * so the page shows paydays and the provider's documents, never figures. Same read, refresh and states as before. */
 
 type Statement = PayrollStatementsResponse['statements'][number];
+export type PayHome = { title: string; hoursHref?: string; back?: { href: string; label: string } };
 export type NextPay = { payday: string; daysUntil: number; period?: { startDate: string; endDate: string }; /** Workspace zone, so an open page can keep 'Today/Tomorrow' current. */ timeZone?: string } | null;
 
 const utc = (date: string) => new Date(`${date}T12:00:00Z`);
@@ -56,7 +57,7 @@ const newestFirst = (a: { payday: string }, b: { payday: string }) => b.payday.l
 /** v5 "One look" (Jose approved round 2 "exactly like this" on Oct 24, 2026; mockup E11): an Employee's or Lead's Pay tab.
  * The next payday as one line, this week's time, then the published statements and the privacy note (wording unchanged).
  * Same statements read, refresh and download links as before. */
-export function MyPay({ nextPay = null, statement = null, document = null, corporate = false, home }: { nextPay?: NextPay; statement?: string | null; document?: 'unavailable' | 'failed' | 'temporary' | null; /** Corporate (Release 1): an Employee's Pay on the kit, the same page on a phone and in the desktop column. */ corporate?: boolean; /** An Owner's or Manager's name and way back for the same screen. */ home?: { title: string; back?: { href: string; label: string } } }) {
+export function MyPay({ nextPay = null, statement = null, document = null, corporate = false, home }: { nextPay?: NextPay; statement?: string | null; document?: 'unavailable' | 'failed' | 'temporary' | null; /** Corporate (Release 1): an Employee's Pay on the kit, the same page on a phone and in the desktop column. */ corporate?: boolean; /** An Owner's or Manager's name and way back for the same screen. */ home?: PayHome }) {
   const { data, loading, error, errorCode, reload } = usePayrollResource('/api/payroll/statements', readStatements);
   const mobile = useEmployeeMobile();
   const { myPay: t, lang } = usePayrollCopy();
@@ -75,7 +76,7 @@ export function MyPay({ nextPay = null, statement = null, document = null, corpo
     {payday ? <div className="q-lead"><b>{t.scheduledPayday(payday)}</b><i>{[when, nextPay?.period ? t.forPeriod(periodLabel(nextPay.period.startDate, nextPay.period.endDate, lang)) : null].filter(Boolean).join(' · ')}</i></div> : null}
     <div className="q-grp" style={{ marginTop: payday ? 32 : 28 }}><h2 id="mp-week">{t.thisWeek}</h2></div>
     <QuietList label={t.thisWeek}>
-      <QuietRow one href="/app/my-time" title={t.myTime} />
+      <QuietRow one href={home?.hoursHref ?? '/app/my-time'} title={t.myTime} />
       <QuietRow one href="/app/timecards" title={t.timecards} />
     </QuietList>
     <div className="q-grp"><h2 id="mp-statements">{t.statements}</h2></div>
@@ -91,7 +92,3 @@ export function MyPay({ nextPay = null, statement = null, document = null, corpo
     <p className="q-help">{t.privacy}</p>
   </QuietPage>;
 }
-
-/** Phase 2 (G10, brief rule 1): an Owner's or Manager's My pay is the Employee's Pay screen with their own statements
- * (the same read), named "My pay" (no band back link: in the Manager shell it lands on the logo; the tab bar and More reach it). The separate look-alike it replaced is gone. */
-export const MY_PAY_HOME = { title: 'My pay' } as const;

@@ -11,6 +11,7 @@ import {ReceiptIcon} from '@phosphor-icons/react/dist/ssr/Receipt';
 import {BEmpty} from './requests-b';
 import {ClockCounterClockwiseIcon} from '@phosphor-icons/react/dist/ssr/ClockCounterClockwise';
 import {BButtonLink, BCard, BChip, BHero, BList, BNote, BRow, BScreen, BStack} from '../owner-b/b-kit';
+import type { PayHome } from '../payroll/my-pay';
 import {type PayView} from '../employee-mobile/pay';
 import {workCopy} from './work-copy';
 import {payCopy} from './pay-copy';
@@ -62,7 +63,7 @@ export type PayBProps = {
   onOpenPdf: (id: string) => void;
   /** Phase 2 (G10): an Owner's or Manager's My pay is this same screen with their own statements; it keeps their menu's
    * name and, on a phone, the way back to More. */
-  home?: {title: string; back?: {href: string; label: string}};
+  home?: PayHome;
 };
 
 // Sweep 1 (brief rule 7): a row's name is its visible text, so there is no aria-label that differs from it.
@@ -158,7 +159,7 @@ export function PayB(props: PayBProps) {
     {/* Final polish, round 2 (P1): See your hours is the band's action on the title's row at every width, as Past timecards
       * is on Time. Desktop: Pay history follows it there (eb-desk); the phone reaches it from the Earlier card. */}
     <BHero title={title} titleId="b-pay-title" back={home?.back} right={<>
-      {showPayday ? <BButtonLink href="/app/my-time" kind="glass" label={P.seeHours}><ClockIcon size={16} weight="bold" aria-hidden="true"/>{P.seeHours}</BButtonLink> : null}
+      {showPayday ? <BButtonLink href={home?.hoursHref ?? "/app/my-time"} kind="glass" label={P.seeHours}><ClockIcon size={16} weight="bold" aria-hidden="true"/>{P.seeHours}</BButtonLink> : null}
       <span className="eb-desk"><BButtonLink href="/app/my-pay?view=history" kind="glass"><ClockCounterClockwiseIcon size={16} weight="bold" aria-hidden="true"/>{P.payHistory}</BButtonLink></span>
     </>}>
       {/* Phase 4 (EM-010): the period is plain band text under the date, not a chip. */}

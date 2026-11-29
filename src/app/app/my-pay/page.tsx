@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import { moduleGate } from "@/lib/workspace-presentation/current.server";
 import { getSession, requireSession } from '@/lib/auth/session';
 import { payrollFeatureEnabled } from '@/lib/payroll/service';
-import { MY_PAY_HOME, MyPay, type NextPay } from '@/components/payroll/my-pay';
+import { MyPay, type NextPay } from '@/components/payroll/my-pay';
 import { isManagerRole } from '@/lib/auth/permissions';
 import { currentPayPeriod } from '@/lib/payroll/pay-calendar.server';
 import { getWorkspace } from '@/lib/data/workspaces';
@@ -43,5 +43,11 @@ export default async function MyPayPage({ searchParams }: { searchParams: Promis
   }
   // Phase 2 (G10): Owners and Managers get the Employee's Pay screen with their own statements, named "My pay".
   const manager = isManagerRole(session.role);
-  return <MyPay key={session.id} nextPay={nextPay} statement={statement} document={document} corporate={manager || session.role === 'EMPLOYEE' || session.role === 'LEAD'} home={manager ? MY_PAY_HOME : undefined} />;
+  const period = nextPay?.period;
+  const query = period ? `?${new URLSearchParams({ start: period.startDate, end: period.endDate })}` : '';
+  const home = manager ? {
+    title: ROUTE_COPY[await readPageLang()].myPay,
+    hoursHref: `/app/timecards${query}#timecard-${encodeURIComponent(session.id)}`,
+  } : undefined;
+  return <MyPay key={session.id} nextPay={nextPay} statement={statement} document={document} corporate={manager || session.role === 'EMPLOYEE' || session.role === 'LEAD'} home={home} />;
 }

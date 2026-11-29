@@ -58,3 +58,11 @@ it('P2: a replaced statement reads "Earlier version" under its correction, not a
   const alone = draw({ordered: [list[0], old, ordered[1]], byId: new Map([list[0], old, ordered[1]].map(item => [item.id, item]))});
   expect(alone).toContain('<span class="ep-muted">Fri, Nov 13</span>');expect(alone).toContain('Replaced</span>');expect(alone).not.toContain('Earlier version');
 });
+
+it('opens the management viewer’s own timecard from personal pay when one is provided', () => {
+  const href = '/app/timecards?start=2026-11-02&end=2026-11-08#timecard-QAOWNER';
+  const html = draw({ home: { title: 'Mi pago', hoursHref: href } });
+  expect(html).toContain('Mi pago');
+  expect(html).toContain('href="/app/timecards?start=2026-11-02&amp;end=2026-11-08#timecard-QAOWNER"');
+  expect(html).not.toContain('href="/app/my-time"');
+});

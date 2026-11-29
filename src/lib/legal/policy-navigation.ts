@@ -1,10 +1,10 @@
 import type { AuthLang } from '@/lib/auth-copy';
 
-export type PolicyReturnTo = '/app/help' | '/app/profile#profile-privacy';
+export type PolicyReturnTo = '/app/help' | '/app/profile#profile-privacy' | '/app/more';
 export type PolicySearch = { returnTo?: string | string[]; lang?: string | string[] };
 export type PolicyPageProps = { searchParams?: Promise<PolicySearch> };
 export function policyReturnTo(value: unknown): PolicyReturnTo | undefined {
-  return value === '/app/help' || value === '/app/profile#profile-privacy' ? value : undefined;
+  return value === '/app/help' || value === '/app/profile#profile-privacy' || value === '/app/more' ? value : undefined;
 }
 /** Fixed destinations only. Public links keep their existing routes. */
 export function policyHref(path: string, returnTo?: PolicyReturnTo, lang?: AuthLang) {
