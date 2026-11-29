@@ -29,6 +29,16 @@ const snapshot = parseSnapshot({
   observedAt: "2026-10-22T12:00:00Z",
   validForMs: 15000,
 });
+it("puts the Owner's question ahead of optional tools and a long conversation", () => {
+  const html = renderToStaticMarkup(<AdvisorScreen tools={{ weekly: true, knowledge: true, business: true }}
+    view={{ ...initialView, loading: false, snapshot }} actions={actions} />);
+  const question = html.indexOf('id="oa-question"');
+  expect(question).toBeGreaterThan(0);
+  for (const later of ['id="oa-briefing"', 'class="oa-tools"', 'id="oa-priorities"']) {
+    expect(html.indexOf(later)).toBeGreaterThan(question);
+  }
+  expect(html).not.toMatch(/<details[^>]*class="oa-fold oa-history"[^>]* open/);
+});
 it("offers both explicit workflows without a provider and renders server-owned exact proposals", () => {
   const html = renderToStaticMarkup(<AdvisorScreen tools={{ weekly: true, knowledge: true, business: true }} view={{ ...initialView, loading: false, snapshot, answer: {
     text: "Prepared options", sources: [], proposals: [{ employeeName: "Fictional Ana", locationId: "L1", locationName: "North", date: "2026-10-22", startTime: "08:00", endTime: "12:00", positionName: "Barista", isDesignatedLead: false, scheduledHours: 12, targetHours: 20, publication: "DRAFT", review: "abc123" }],
@@ -62,6 +72,7 @@ it("renders disconnected disabled Ask, escaped historical text and labeled edita
     />,
   );
   expect(html).toContain("Answers to typed questions are off");
+  expect(html).not.toContain("Starter questions");
   expect(html).toContain("They need an AI service that you approve. The checks on this page work without it.");
   expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Ask</);
   expect(html).toContain("&lt;script&gt;bad&lt;/script&gt;");
@@ -205,7 +216,7 @@ describe("the page in Spanish", async () => {
     } }} actions={actions} /></AdvisorLangProvider>);
     for (const text of ["Plan semanal", "Conocimiento de la empresa", "Registros del negocio", "Resumen en vivo", "Actualizar historial", "Prepara tu próximo paso", "Preparar opciones de cobertura",
       "Revisar asistencia y nómina", "Idioma de la revisión", '<option value="es" selected="">Español</option>', "Las respuestas a preguntas escritas están desactivadas", "Conversación anterior",
-      "Preguntas para empezar", "¿Qué necesita mi atención hoy?", "Tu pregunta", "0/2000 caracteres", ">Preguntar<", "Prioridades del dueño", "Guardar prioridades",
+      "Tu pregunta", "0/2000 caracteres", ">Preguntar<", "Prioridades del dueño", "Guardar prioridades",
       "Propuestas de cobertura", "jue, 22 oct", "Personal", "Líder de turno", "meta: sin definir", "Asignación en borrador", "Revisar el reemplazo exacto",
       "El resumen operativo actual no está disponible."]) expect(html, text).toContain(text);
     const text = strip(html);
@@ -213,6 +224,12 @@ describe("the page in Spanish", async () => {
       "characters", "Owner priorities", "Save priorities", "Coverage proposals", "Staffing", "Shift lead", "Draft assignment", "Observed", " AM", " PM"]) expect(text, word).not.toContain(word);
     expect(html).toMatch(/8:00\u00a0a\.\u00a0m\.\s–\s12:00\u00a0p\.\u00a0m\./);
     expect(html).toContain("Prepared options");   // the answer itself is shown as it came
+  });
+  it("offers Spanish starters when the owner can send the question", () => {
+    const html = renderToStaticMarkup(<AdvisorScreen lang="es" tools={{ weekly: false, knowledge: false, business: false }}
+      view={{ ...initialView, loading: false, snapshot: { ...snapshot, connection: "available" } }} actions={actions} />);
+    expect(html).toContain("Preguntas para empezar");
+    expect(html).toContain("¿Qué necesita mi atención hoy?");
   });
   it("lets the lang prop win over the provider, and says loading in Spanish", () => {
     expect(renderToStaticMarkup(<AdvisorScreen lang="es" tools={{ weekly: true, knowledge: true, business: true }} view={initialView} actions={actions} />)).toContain("Cargando tu resumen y la conversación…");

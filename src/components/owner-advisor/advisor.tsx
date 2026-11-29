@@ -60,8 +60,7 @@ function Sources({ sources, evidence, clock = {}, shownAt, t, lang }: { sources:
 }
 /* Rondo AI for the Owner (Direction B, Nov 18, 2026). The corporate kit the sibling Rondo pages wear: the teal band with
  * "Rondo AI", white cards with section labels, rows, the kit's notes, stats, fields and pills. From 1280px the tools and
- * the Owner's priorities sit in a right rail beside the briefing, the checks and the conversation; phones stack them, tools
- * first. Presentation only: every handler, request, field, limit and privacy rule is the one the page had. */
+ * the Owner's priorities sit in a right rail beside the briefing, the checks and the conversation; phones put the conversation first. Presentation only: every handler, request, field, limit and privacy rule is the one the page had. */
 export function AdvisorScreen({
   view,
   actions, coverage, tools, lang: langProp,
@@ -120,42 +119,7 @@ export function AdvisorScreen({
         </CorpCard>
       ) : (
         <div className="oa-layout">
-          {TOOLS.some(tool => tools[tool.key]) && <nav className="oa-tools" aria-label={t.toolsLabel}>
-            <CorpCard as="div">
-              <CorpRows>
-                {TOOLS.filter(tool => tools[tool.key]).map(tool => <li key={tool.href}><CorpRow one href={tool.href} icon={tool.icon} title={t.tools[tool.key]} /></li>)}
-              </CorpRows>
-            </CorpCard>
-          </nav>}
           <div className="oa-main">
-            {current.attention && <AttentionSection briefing={current.attention} disabled={disabled} saving={view.busy === "review"} review={(id, disposition) => actions.reviewItem?.(id, disposition)} refresh={actions.refresh} clock={clock} lang={lang} />}
-            <CorpSection id="oa-briefing" label={t.liveBriefing}
-              aside={<button type="button" className="c-link oa-headbtn" onClick={actions.refresh}>{t.refreshHistory}</button>}>
-              <CorpCard as="div">
-                {data ? (
-                  <>
-                    <p className="oa-facts oa-pad oa-pad--top">
-                      <BSegs parts={[data.companyName, dayText(data.date, lang, year),
-                        <>{`${t.observed} `}<time dateTime={current.briefing.observedAt}>{whenText(current.briefing.observedAt, clock.timeZone, clock.today, lang)}</time></>]} />
-                    </p>
-                    <CorpStats items={[
-                      { label: t.stats.scheduled, value: data.counts.scheduled },
-                      { label: t.stats.clockedIn, value: data.counts.clockedIn },
-                      { label: t.stats.late, value: data.counts.late },
-                      { label: t.stats.notClockedIn, value: data.counts.notClockedIn },
-                    ]} />
-                  </>
-                ) : (
-                  <BState kind="failed" silent title={t.briefingUnavailable} line={t.refreshToTry} />
-                )}
-                {current.briefing.partial && data && (
-                  <div className="oa-pad"><BCallout tone="amber">{t.briefingPartial}</BCallout></div>
-                )}
-                <Sources sources={current.briefing.sources} clock={clock} t={t} lang={lang} shownAt={data ? whenText(current.briefing.observedAt, clock.timeZone, clock.today, lang) : undefined} />
-              </CorpCard>
-            </CorpSection>
-            <WorkflowControls weeklyEnabled={tools.weekly} date={workDate} disabled={disabled} inspect={tool => actions.inspect?.(tool)} lang={lang} />
-            {coverage && <CoverageActionPanel view={coverage.view} actions={coverage.actions} />}
             <CorpSection id="oa-conversation" label={t.conversation}>
               <CorpCard as="div">
                 {current.connection === "unavailable" && (
@@ -166,7 +130,7 @@ export function AdvisorScreen({
                   </div>
                 )}
                 {current.history.length > 0 ? (
-                  <details className="oa-fold oa-history" open>
+                  <details className="oa-fold oa-history">
                     <summary><span>{t.earlier}</span></summary>
                     {current.history.map((m, i) => (
                       <article key={i} className="oa-msg">
@@ -175,9 +139,7 @@ export function AdvisorScreen({
                       </article>
                     ))}
                   </details>
-                ) : (
-                  <p className="oa-empty">{t.noEarlier}</p>
-                )}
+                ) : null}
                 {view.answer && (
                   <article className="oa-answer" aria-label={t.latestAnswer}>
                     <h3 className="oa-sub">{t.answerTitle}</h3>
@@ -187,10 +149,6 @@ export function AdvisorScreen({
                     <Sources sources={view.answer.sources} evidence={view.answer.businessEvidence} clock={clock} t={t} lang={lang} />
                   </article>
                 )}
-                <h3 className="c-card__sub oa-starters__label" id="oa-starters">{t.startersLabel}</h3>
-                <ul className="oa-starters" aria-labelledby="oa-starters">
-                  {t.starters.map((s) => <li key={s}><button type="button" className="oa-addrow oa-starter" disabled={!!view.busy} onClick={() => actions.editQuestion(s)}>{s}</button></li>)}
-                </ul>
                 <form
                   className="oa-form oa-pad oa-ask"
                   onSubmit={(e) => {
@@ -198,7 +156,7 @@ export function AdvisorScreen({
                     actions.ask();
                   }}
                 >
-                  {(saved || view.focusedTaskId) && <CorpField label={t.investigating} htmlFor="oa-investigation-task">
+                  {(openTasks.length > 0 || view.focusedTaskId) && <CorpField label={t.investigating} htmlFor="oa-investigation-task">
                     <select className="c-in" id="oa-investigation-task" name="investigationTask" value={view.focusedTaskId ?? ""} disabled={!!view.busy} onChange={e => actions.selectTask?.(e.target.value || null)}>
                       <option value="">{t.general}</option>
                       {openTasks.map(t => <option key={t.id} value={t.id}>{t.objective}</option>)}
@@ -243,9 +201,50 @@ export function AdvisorScreen({
                     </CorpButton>
                   </div>
                 </form>
+                {current.connection !== "unavailable" && <details className="oa-fold">
+                  <summary>{t.startersLabel}</summary>
+                  <ul className="oa-starters" aria-label={t.startersLabel}>
+                    {t.starters.map((s) => <li key={s}><button type="button" className="oa-addrow oa-starter" disabled={!!view.busy} onClick={() => { actions.editQuestion(s); document.getElementById("oa-question")?.focus(); }}>{s}</button></li>)}
+                  </ul>
+                </details>}
               </CorpCard>
             </CorpSection>
+            {current.attention && <AttentionSection briefing={current.attention} disabled={disabled} saving={view.busy === "review"} review={(id, disposition) => actions.reviewItem?.(id, disposition)} refresh={actions.refresh} clock={clock} lang={lang} />}
+            <CorpSection id="oa-briefing" label={t.liveBriefing}
+              aside={<button type="button" className="c-link oa-headbtn" onClick={actions.refresh}>{t.refreshHistory}</button>}>
+              <CorpCard as="div">
+                {data ? (
+                  <>
+                    <p className="oa-facts oa-pad oa-pad--top">
+                      <BSegs parts={[data.companyName, dayText(data.date, lang, year),
+                        <>{`${t.observed} `}<time dateTime={current.briefing.observedAt}>{whenText(current.briefing.observedAt, clock.timeZone, clock.today, lang)}</time></>]} />
+                    </p>
+                    <CorpStats items={[
+                      { label: t.stats.scheduled, value: data.counts.scheduled },
+                      { label: t.stats.clockedIn, value: data.counts.clockedIn },
+                      { label: t.stats.late, value: data.counts.late },
+                      { label: t.stats.notClockedIn, value: data.counts.notClockedIn },
+                    ]} />
+                  </>
+                ) : (
+                  <BState kind="failed" silent title={t.briefingUnavailable} line={t.refreshToTry} />
+                )}
+                {current.briefing.partial && data && (
+                  <div className="oa-pad"><BCallout tone="amber">{t.briefingPartial}</BCallout></div>
+                )}
+                <Sources sources={current.briefing.sources} clock={clock} t={t} lang={lang} shownAt={data ? whenText(current.briefing.observedAt, clock.timeZone, clock.today, lang) : undefined} />
+              </CorpCard>
+            </CorpSection>
+            <WorkflowControls weeklyEnabled={tools.weekly} date={workDate} disabled={disabled} inspect={tool => actions.inspect?.(tool)} lang={lang} />
+            {coverage && <CoverageActionPanel view={coverage.view} actions={coverage.actions} />}
           </div>
+          {TOOLS.some(tool => tools[tool.key]) && <nav className="oa-tools" aria-label={t.toolsLabel}>
+            <CorpCard as="div">
+              <CorpRows>
+                {TOOLS.filter(tool => tools[tool.key]).map(tool => <li key={tool.href}><CorpRow one href={tool.href} icon={tool.icon} title={t.tools[tool.key]} /></li>)}
+              </CorpRows>
+            </CorpCard>
+          </nav>}
           <div className="oa-side">
             <CorpSection id="oa-priorities" label={t.priorities}>
               <CorpCard as="div">
