@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "date": "2026-11-28",
+  "date": "2026-11-29",
   "scope": "Development web source only. Module availability and hosted services require separate acceptance. Native and production deployment are separate.",
-  "sourceSha": "a1f8067330d374122f20e87851e406ff2ca3d54d",
-  "applicationHash": "a47b8dc3ef586d479d817847dcfc6a4cdac5530471e246b2f5a2f36cb2be04dc",
+  "sourceSha": "942ec2e489dc5c65ecc824d4539579f6ec226b84",
+  "applicationHash": "4b0f4145095e398c80b6702ef2a0da482898da0894c34de19ee4ce8f799495a6",
   "sourceIndex": {
     "path": "docs/guides/web/sources.json",
     "sha256": "11e7e3865b4f123805c664967ef91d2e050caa3e85fe0fbfe6000a7842176b56"
@@ -39,7 +39,7 @@
         },
         {
           "path": "src/app/app/employees/[employeeId]/page.tsx",
-          "sha256": "7426c755eeb72f3189e4d97d7c4aa8cf4502793e3dbeb2e8b6f682af9c8ac15a"
+          "sha256": "c276046b5a993df7be4a21036be75fb2b91681fa5b8a099c5967a9836f84860b"
         },
         {
           "path": "src/components/company-access/employee-invitation-panel.tsx",
@@ -51,11 +51,11 @@
         },
         {
           "path": "src/app/app/schedule/page.tsx",
-          "sha256": "2c7467de2029027079feecd9229a301a68b4d3d6eada45a0f3d7fdbd24d0e4f6"
+          "sha256": "411d957fc6836b8192019207a2dbc2dcbf4adf664753f495447cba27a26135d0"
         },
         {
           "path": "src/app/app/schedule/publish/page.tsx",
-          "sha256": "212811dda72172faa6ab2f3a8e664bd59fa029daf724b35d42700af9fb936878"
+          "sha256": "14f68a535217e1f07dad58f81e0ec1363bb17f44c6934a543202e36cea011c26"
         },
         {
           "path": "src/app/app/schedule/settings/page.tsx",
@@ -67,11 +67,11 @@
         },
         {
           "path": "src/components/payroll/payroll-runs.tsx",
-          "sha256": "383582bce67b3417203d74a04c99e695db19d7bb241bc4043a2fe12faa719b93"
+          "sha256": "74f0b644e5972f4c10b6f67e2679970855e8f72d31b98044540cec1a8d9f7e85"
         },
         {
           "path": "src/lib/payroll/service.ts",
-          "sha256": "0b8272f8d343dcd936163c634a2bf89d2ebac2b6a1b023ba712b19784e896f0a"
+          "sha256": "f7c0fed512b6ffab35a760d9e3b654bc6ba290f4b6a12eb3a90e0feb09bfa2dd"
         },
         {
           "path": "src/lib/payroll/access.ts",
@@ -91,7 +91,7 @@
         },
         {
           "path": "src/components/delegated-time-correction-form.tsx",
-          "sha256": "a7711b0057187c52ce09e424f3aeca8bc7542d4a386098c3f59e2813317ebaeb"
+          "sha256": "c9747ddb37316222a640d7521b3c92139b35570867d3c0da2ab049189a5234b7"
         },
         {
           "path": "src/lib/payroll-export/service.ts",
@@ -251,11 +251,11 @@
         },
         {
           "path": "src/components/employee-mobile/deletion.tsx",
-          "sha256": "34430827c8892fb2a26409ee9ffafa2ae4d3a250a3c103a0b0429d96b03d39c4"
+          "sha256": "e6ff06eb30facf0ff52580cf44d2802972d2e18750860c77e601718538a03bee"
         },
         {
           "path": "src/components/access-recovery/copy.ts",
-          "sha256": "5a892920dc312de21d10e0396cd032ddea4fdadeb740c026b84501a10a892cfa"
+          "sha256": "804e4154bd9708e2593639c155cfca9acc78415a17977297b1218912aae4172e"
         },
         {
           "path": "src/lib/legal/policies.ts",
@@ -264,7 +264,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/owner.pdf",
-        "sha256": "0cf05dd98d642f7bf38ee6c6517b7d24904864dbbea4c8f2aa2bdaf15693df26",
+        "sha256": "bff34edc92b1f253b1f2b62d1f0d31a60ce1b26fb608c624ac02501b52257085",
         "pageCount": 10
       }
     },
@@ -302,7 +302,7 @@
         },
         {
           "path": "src/app/app/employees/[employeeId]/page.tsx",
-          "sha256": "7426c755eeb72f3189e4d97d7c4aa8cf4502793e3dbeb2e8b6f682af9c8ac15a"
+          "sha256": "c276046b5a993df7be4a21036be75fb2b91681fa5b8a099c5967a9836f84860b"
         },
         {
           "path": "src/app/app/schedule/settings/page.tsx",
@@ -310,15 +310,15 @@
         },
         {
           "path": "src/lib/payroll/service.ts",
-          "sha256": "0b8272f8d343dcd936163c634a2bf89d2ebac2b6a1b023ba712b19784e896f0a"
+          "sha256": "f7c0fed512b6ffab35a760d9e3b654bc6ba290f4b6a12eb3a90e0feb09bfa2dd"
         },
         {
           "path": "src/lib/payroll/native/scope.ts",
-          "sha256": "a7fe335ce030c1d616c26adb2fd9ae6237dcbe2f8af4393b5c66655c07748a6c"
+          "sha256": "51e6b3bf3880a1bf515e31ec98766de2d6fbc3259dc6530417128a19e7913b36"
         },
         {
           "path": "src/app/app/my-time/page.tsx",
-          "sha256": "86d4b4526af6510740a609f0be34de06488bee1da4843a864cc19dcc81ef7cc4"
+          "sha256": "ef2d009cd46d7a053866b3bbc01bfa8e1ff37517425f69d883028cfcecb6510f"
         },
         {
           "path": "src/app/app/ai-manager/page.tsx",
@@ -330,7 +330,7 @@
         },
         {
           "path": "src/components/delegated-time-correction-form.tsx",
-          "sha256": "a7711b0057187c52ce09e424f3aeca8bc7542d4a386098c3f59e2813317ebaeb"
+          "sha256": "c9747ddb37316222a640d7521b3c92139b35570867d3c0da2ab049189a5234b7"
         },
         {
           "path": "src/lib/payroll/source-coverage.ts",
@@ -390,7 +390,7 @@
         },
         {
           "path": "src/components/employee-mobile/deletion.tsx",
-          "sha256": "34430827c8892fb2a26409ee9ffafa2ae4d3a250a3c103a0b0429d96b03d39c4"
+          "sha256": "e6ff06eb30facf0ff52580cf44d2802972d2e18750860c77e601718538a03bee"
         },
         {
           "path": "src/lib/legal/policies.ts",
@@ -399,7 +399,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/manager-lead.pdf",
-        "sha256": "02079332da339e5ac633618403039ebbbc95a68670ee6c48b706dda4ffc4f3dc",
+        "sha256": "cce19a923ea65a38308815581d7cd80ff9bec2166ac391876baa25eb93c55840",
         "pageCount": 5
       }
     },
@@ -425,11 +425,11 @@
         },
         {
           "path": "src/app/app/schedule/page.tsx",
-          "sha256": "2c7467de2029027079feecd9229a301a68b4d3d6eada45a0f3d7fdbd24d0e4f6"
+          "sha256": "411d957fc6836b8192019207a2dbc2dcbf4adf664753f495447cba27a26135d0"
         },
         {
           "path": "src/app/app/availability/page.tsx",
-          "sha256": "05f284f7f39ecfd3dd92fbb3ac54001a7b6eec8bb624a5645b283ab1651948a8"
+          "sha256": "0ac1be4431f20ed5a5f90f5de0ccae1ce2845c33c357130184c7ce86f6b84fe5"
         },
         {
           "path": "src/app/app/requests/hub/page.tsx",
@@ -437,7 +437,7 @@
         },
         {
           "path": "src/app/app/requests/page.tsx",
-          "sha256": "f99918ddbc053e9983f1376cb6b5ced8e74e0405e8768a609cf98649e73a0f65"
+          "sha256": "7cd517a4710b0153ae5382e15d745e2891bfeb1536b6077aa24ebe0329ac8ec4"
         },
         {
           "path": "src/app/app/exchange/page.tsx",
@@ -449,11 +449,11 @@
         },
         {
           "path": "src/app/app/exchange/callout/page.tsx",
-          "sha256": "cc890614712995602f1268be4440d062bf3da237d9246bcbd64c25cf90ceb409"
+          "sha256": "06f1a9cb1e562711b8bbd5d4bdcbe57a662f976a6b330da8c59e62c364c3f186"
         },
         {
           "path": "src/app/app/my-time/page.tsx",
-          "sha256": "86d4b4526af6510740a609f0be34de06488bee1da4843a864cc19dcc81ef7cc4"
+          "sha256": "ef2d009cd46d7a053866b3bbc01bfa8e1ff37517425f69d883028cfcecb6510f"
         },
         {
           "path": "src/components/employee-time-panel.tsx",
@@ -461,7 +461,7 @@
         },
         {
           "path": "src/app/app/my-pay/page.tsx",
-          "sha256": "d148de2d0336d7692afe5bd36ab0e5b21d0e30317594c8e1280a60e9d37c5773"
+          "sha256": "a0c0112ff8276f29282d58e11f4084968042e6a4df90ee750864b801b7842e39"
         },
         {
           "path": "src/lib/payroll/access.ts",
@@ -469,7 +469,7 @@
         },
         {
           "path": "src/components/employee-mobile/profile.tsx",
-          "sha256": "dac4e13ccb9e592771e3e98c1f79c58c0965424cd8b1a0ff88e05ffdb8ac1555"
+          "sha256": "9bcdc11579a615351f2b82f739a8a2709fcf002cfab6191895bc3dccd98072f2"
         },
         {
           "path": "src/app/app/account/delete/page.tsx",
@@ -518,7 +518,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/employee.pdf",
-        "sha256": "1d35f03861e8abc93108942b70673887cf78103515ad13f1baf63ec2f99f682b",
+        "sha256": "5607140f65391d9fe56ede77a159bc239b33913f62f3a046d4a30892781afec4",
         "pageCount": 4
       }
     },
@@ -604,7 +604,7 @@
         },
         {
           "path": "src/components/owner-advisor/knowledge/knowledge-page.tsx",
-          "sha256": "e7bb3c5a8a92b64b875e6af3bd41a6b16f4a29615023a3e94b440a0113281c39"
+          "sha256": "4cd736ccfdc4bae7e998b21ac9eab819c9f05743120c335d4c93e75c601a106b"
         },
         {
           "path": "src/lib/owner-advisor/company-knowledge.server.ts",
@@ -620,7 +620,7 @@
         },
         {
           "path": "src/components/owner-advisor/weekly/weekly-page.tsx",
-          "sha256": "01868ba7c622898beaf37bf67f9ce5778224d120f8e89dfb4032b991a639522d"
+          "sha256": "ca13a9d4f4b9677e7792acfbbe5664c7942ea0b982ac5c663b2c295301d600ba"
         },
         {
           "path": "src/lib/owner-advisor/weekly-contracts.ts",
@@ -660,7 +660,7 @@
         },
         {
           "path": "src/components/owner-advisor/business/business-page.tsx",
-          "sha256": "cfd3cf6265fb0dc73f04213d2624906a4ec00777c5736fec995db1f1fcef6a7d"
+          "sha256": "f3d04506719f212505404d13b9489f9a4d80ec7b4bfd972c43c235aa2d2665a0"
         },
         {
           "path": "src/components/owner-advisor/business/business-map.tsx",
@@ -693,7 +693,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/rondo.pdf",
-        "sha256": "cd0fbc9eaee3db60cb050ad1ba7b7d4bed1b31c0dfa2cb35c2355514cb3ce806",
+        "sha256": "6ac675d969e756c214b4d7888a0abe6b4abec7781c2c81b1554c53954a2dd17a",
         "pageCount": 5
       }
     },
@@ -731,7 +731,7 @@
         },
         {
           "path": "src/lib/payroll/native/scope.ts",
-          "sha256": "a7fe335ce030c1d616c26adb2fd9ae6237dcbe2f8af4393b5c66655c07748a6c"
+          "sha256": "51e6b3bf3880a1bf515e31ec98766de2d6fbc3259dc6530417128a19e7913b36"
         },
         {
           "path": "src/lib/private-snapshot-client.ts",
@@ -956,7 +956,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/developer.pdf",
-        "sha256": "9261c4f4930f1833448501e22f89ba7203a64409557264b2097f56321e526dfe",
+        "sha256": "44e0083dace1c37177362ddad19b1b73090013499733e615f45f0b02aa184914",
         "pageCount": 7
       }
     },
@@ -1159,7 +1159,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/operations.pdf",
-        "sha256": "58faa4e2bc93d922298bcbf6563799da1003bd37fdf954c8fbd4300f52eb2b07",
+        "sha256": "554930c4b2fcd131a76dfb1786044bb53b819cd28af7794bd126dad8f6ed9138",
         "pageCount": 7
       }
     }
