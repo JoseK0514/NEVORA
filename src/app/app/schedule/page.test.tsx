@@ -465,3 +465,14 @@ it('keeps By person and the selected location when moving to another schedule we
   expect(links.some(link=>link.searchParams.get('week')===week && link.searchParams.get('location')==='west' && link.searchParams.get('by')==='person')).toBe(true);
  }
 });
+
+it('keeps the selected roster view when opening an editor or changing location',async()=>{
+ f.role='OWNER';f.locations=[{id:'west',shortName:'West Office'},{id:'east',shortName:'East Office'}];
+ const output=await page({by:'person',location:'west'});
+ const expected='/app/schedule?week=2026-10-05&location=west&by=person';
+ for(const path of ['/app/schedule/new','/app/schedule/templates','/app/schedule/settings','/app/schedule/publish']){
+  expect(renderedLinks(output,path).some(link=>link.searchParams.get('rosterReturn')===expected)).toBe(true);
+ }
+ expect(renderedLinks(output,'/app/availability').some(link=>link.searchParams.get('by')==='person')).toBe(true);
+ expect(renderedLinks(output,'/app/schedule').some(link=>link.searchParams.get('location')==='east'&&link.searchParams.get('by')==='person')).toBe(true);
+});

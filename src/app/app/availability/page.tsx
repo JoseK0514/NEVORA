@@ -111,6 +111,7 @@ export default async function AvailabilityPage({
     employeeId?: string;
     location?: string;
     from?: string;
+    by?: string;
   }>;
 }) {
   const session = await requireSession();
@@ -118,7 +119,7 @@ export default async function AvailabilityPage({
   const manager = isManagerRole(session.role);
   const params = await searchParams;
   const currentWeek = weekStartFor(businessDate(new Date(), workspace.timeZone));
-  if (manager) return ManagerAvailability({ timeZone: workspace.timeZone, week: params.week, currentWeek, employeeId: params.employeeId, location: params.location, fromSchedule: params.from === "schedule" });
+  if (manager) return ManagerAvailability({ timeZone: workspace.timeZone, week: params.week, currentWeek, employeeId: params.employeeId, location: params.location, fromSchedule: params.from === "schedule", byPerson: params.by === "person" });
 
   const selectedWeek = params.week;
   const lang = await readPageLang(), t = availabilityCopy(lang).page;

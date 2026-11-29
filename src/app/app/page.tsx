@@ -61,7 +61,18 @@ function validWeek(value?: string) {
   );
 }
 
-export async function generateMetadata() { return { title: { absolute: HOME_PAGE_COPY[await readPageLang()].title } }; }
+export async function generateMetadata({searchParams}: {searchParams: Promise<{view?: string}>}) {
+  const [lang, params] = await Promise.all([readPageLang(), searchParams]);
+  const copy = HOME_PAGE_COPY[lang], view = validDashboardView(params.view);
+  if (view === 'overview') return {title: {absolute: copy.title}};
+  const session = await requireSession();
+  if (!isManagerRole(session.role)) return {title: {absolute: copy.title}};
+  if (session.role === 'MANAGER' && view !== 'attendance') {
+    const access = await readOperationalAuthority(await requireSessionMutationProof());
+    if (access.state !== 'ready' || access.scope?.mode !== 'COMPANY') return {title: {absolute: copy.title}};
+  }
+  return {title: {absolute: copy[view]}};
+}
 
 export default async function DashboardPage({
   searchParams,

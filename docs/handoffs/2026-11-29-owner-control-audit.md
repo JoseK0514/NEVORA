@@ -27,7 +27,21 @@ The hosted comparison is the November 29 Isla Verde Cafés Preview at `281c4b1dd
 | Edit the Owner's phone or email | Both links opened the top of the same form. Neither selected the requested field. | Each link focuses its corresponding input. Cancelling returns to Profile. |
 | Review a group in Things to do | A count represented several employees, but opening the count picked the first employee. | Expand the group, choose the employee, then open that employee's task. |
 | Move through a schedule by person | Week arrows dropped the By person selection. | Both arrows carry the location and view into the destination week. |
-| Review recorded hours | A previous week showed nine ready timecards with no time alongside zero to approve. | Investigation is open. Recorded hours, unresolved missing punches and an intentionally confirmed zero need distinct actions and counts. |
+| Review recorded hours | A previous week showed nine ready timecards with no time alongside zero to approve. | The bulk action counts eligible cards with recorded time. A closed zero-hour card requires its own explicit confirmation. A published shift missing punches stays in Needs attention. The fictional zero-hour card was approved, finalized and exported as one row with zero hours. |
+
+## Owner walkthrough
+
+| Owner’s task | Outcome on the assembly | Evidence or remaining check |
+| --- | --- | --- |
+| See what needs attention on Home | Open shifts and work awaiting review lead into their respective lists. Owners can add a shift or write an update from Home. | Verified real Home links on a phone and desktop. The external statement-sharing experience omits payment preparation. |
+| Choose a person in Things to do | A group expands in place. A confirmation opens that person’s current status. An hour-target exception opens their week with scheduled hours, target and Add shift. | Phone and desktop focused the selected confirmation. In the live chat browser, selecting Casey showed 0 of 40 hours for Nov 23–29. |
+| Review earlier staffing gaps | Earlier gaps expand with the date and location of each gap. Choosing one opens that day on Schedule. | The initial list of 19 went to the general roster. The corrected list has a regression check for distinct dates and locations. |
+| Add, edit and remove a shift | The form explains who can see a draft. A cancelled deletion keeps the shift. Confirming removes the fictional draft. | Verified on phone and desktop through the actual forms, including reloading the edited time. Posting and withdrawing a fictional open shift also passed. |
+| Decide time off and arrange cover | The Owner sees the saved decision and the remaining staffing obligation. The Employee can see the approved request. | Both roles read the result independently. The published assignment stayed in place until the Owner took a coverage action. |
+| Share a pay statement | The Owner selects an employee and shares an already-issued PDF. Earlier NEVORA records have their own history. | Original-file retrieval, recipient isolation and retry evidence are in the release handoff. A later browser pass found payment instructions in a historical record and removed them in external mode. |
+| Maintain the team and business settings | The Owner can create, edit, deactivate and reactivate employees, manage positions and locations, and see why a week has no published hours. | Phone text now wraps at 200%. An unpublished week, a published empty week and a published eight-hour assignment were checked separately. [Team and Settings inspection](2026-11-29-team-settings-verification.md) |
+| Investigate recorded time in Insights | The period stays with the report and its Timecards fallback. The report distinguishes missing schedule information from zero hours. | Custom and preset periods, CSV and the print action were exercised. Spanish recovery uses the product’s name for reports. |
+| Recover access, configure a tablet or change a company-wide rule | These flows have distinct device, authorization and saved-state requirements. | Inventory and an opened form are recorded separately from a saved change. Physical enrollment and real message delivery require their respective endpoints. |
 
 ## What counts as evidence
 

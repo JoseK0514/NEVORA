@@ -17,7 +17,7 @@ rs.mock('@/components/company-access/scoped-read-frame', () => ({ScopedReadFrame
 rs.mock('@/components/manager-correction-recovery', () => ({ManagerCorrectionRecoveryBoundary: ({children}: {children: ReactNode}) => <>{children}</>}));
 rs.mock('@/components/company-access/scoped-operational-views', () => ({ScopedManagementHome: () => <p>Scoped Home</p>}));
 rs.mock('@/components/company-access/operational-unavailable', () => ({OperationalUnavailable: () => <p>Home unavailable</p>}));
-import DashboardPage from './page';
+import DashboardPage, {generateMetadata} from './page';
 beforeEach(() => {state.role = 'OWNER'; state.scope = 'COMPANY'; state.authority = 'ready'; state.payStatements = true; state.read.mockReset().mockResolvedValue({state: 'ready', overdue: {payday: '2026-10-27', period: {startDate: '2026-10-19', endDate: '2026-10-25'}}}); state.dashboard.mockClear(); state.employee.mockClear(); rs.stubEnv('NEVORA_PAYROLL_ENABLED', 'true'); rs.stubEnv('NEVORA_PAYROLL_CALCULATION_MODE', 'native_provisional'); rs.stubEnv('NEVORA_MOBILE_ACCESS_ENABLED', 'false');});
 afterEach(() => { rs.unstubAllEnvs(); });
 it('adds protected preparation facts to authorized Owner overview alongside next payday', async () => {
@@ -54,4 +54,10 @@ it.each([false, true])('only enables the billing notice when Commerce is enabled
   rs.stubEnv('NEVORA_COMMERCE_ENABLED', String(enabled));
   renderToStaticMarkup(await DashboardPage({searchParams: Promise.resolve({})}));
   expect(state.dashboard).toHaveBeenCalledWith(expect.objectContaining({ billingNoticeEnabled: enabled }));
+});
+
+it('names the hours and schedule activity browser tabs after the work being reviewed',async()=>{
+ for(const [view,title] of [['team','Weekly hours'],['activity','Schedule activity'],['attendance','Who’s working']]){
+  expect((await generateMetadata({searchParams:Promise.resolve({view})})).title.absolute).toBe(title+' · NEVORA');
+ }
 });

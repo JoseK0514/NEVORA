@@ -1,3 +1,5 @@
+import { ManagerIssueFocus } from './manager-issue-focus';
+import { teamHoursHref } from '@/lib/scheduling/team-hours';
 import { rosterHref, withRosterReturn } from "@/lib/scheduling/roster-return";
 import { DASHBOARD_COPY } from "./manager-dashboard-copy";
 import { esDate, esTime } from "./employee-b/es-format";
@@ -233,13 +235,19 @@ function ActivityCorp(props: Props) {
         <Link className="c-act__arrow" href={withRosterReturn(dashboardHref(props.nextWeek, "activity"), props.rosterReturn)} aria-label={t.nextWeek}><CaretRightIcon className="c-ic c-ic--s" weight="bold" aria-hidden="true" /></Link>
       </span>
     </div>
+    {props.confirmations && <ManagerIssueFocus prefix="schedule-confirmation-" />}
     {props.confirmations ? <CorpCard id="schedule-confirmations" label={t.confirmations}
       aside={people.length ? t.confirmedCount(people.filter(person => person.confirmed).length, people.length) : undefined}>
       {selectedLocation && <CorpBody><p>{selectedLocation.locationName}</p></CorpBody>}
       {people.length ? <CorpRows label={t.confirmations}>{people.map(person => {
-        const shift = person.shifts.find(row => row.shiftId);
-        return <li key={person.employeeId}><CorpRow title={person.name} detail={person.confirmed ? t.confirmed : t.pendingConfirmation}
-          href={shift?.shiftId ? withRosterReturn(`/app/schedule/edit?shiftId=${encodeURIComponent(shift.shiftId)}`, schedule) : undefined} /></li>;
+        const single = person.shifts.length === 1 ? person.shifts[0].shiftId : null;
+        const href = single ? withRosterReturn(`/app/schedule/edit?shiftId=${encodeURIComponent(single)}`, schedule)
+          : person.shifts.some(shift => shift.shiftId) ? teamHoursHref(props.weekStart, person.employeeId) : undefined;
+        const action = single ? t.viewShift : t.viewWeek;
+        return <li key={person.employeeId} id={`schedule-confirmation-${person.employeeId}`} tabIndex={-1} className="manager-issue-target">
+          <CorpRow title={person.name} detail={person.confirmed ? t.confirmed : t.pendingConfirmation}
+            trail={href && <CorpLink href={href} prefetch={false} label={`${action}, ${person.name}`}>{action}</CorpLink>} />
+        </li>;
       })}</CorpRows> : <CorpBody><p>{t.noConfirmations}</p></CorpBody>}
     </CorpCard> : null}
     {days.length ? days.map((key, index) => <CorpCard key={key} id={`activity-${key}`} label={dayLabel(key)}

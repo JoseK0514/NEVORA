@@ -409,8 +409,10 @@ export default async function SchedulePage({
 
   const planHref = (locationId: string) => `/app/schedule?week=${weekStart}&location=${encodeURIComponent(locationId)}${statusFor(locationId) === "DRAFT" ? `&publishCheck=${encodeURIComponent(locationId)}` : "&plan=1"}#schedule-planning`;
 
+  const byPerson = params.by === "person";
+  const rosterReturn = rosterHref(weekStart, selectedLocation === "all" ? undefined : selectedLocation, reviewDay, byPerson);
   const addShiftHref = `/app/schedule/new?week=${weekStart}${selectedLocation === "all" ? "" : `&locationId=${encodeURIComponent(selectedLocation)}`}`;
-  const addFromRoster = withRosterReturn(addShiftHref, rosterHref(weekStart, selectedLocation === "all" ? undefined : selectedLocation, reviewDay));
+  const addFromRoster = withRosterReturn(addShiftHref, rosterReturn);
   // Phones: one row per location in view that the team can't see yet, with Plan or Review (the old Next up card).
   const toPlan = scheduleStatuses && !params.publishCheck && !params.published
     ? locations.filter(location => (selectedLocation === "all" || location.id === selectedLocation) && statusFor(location.id) !== "PUBLISHED") : [];
@@ -421,9 +423,7 @@ export default async function SchedulePage({
   const inView = selectedLocation === "all" ? locations : locations.filter(location => location.id === selectedLocation);
   // Week by shift (Jose, Nov 29, 2026): once the locations in view have shift times, the week shows them as rows with
   // their people and open seats; "By person" keeps the people grid one tap away.
-  const byPerson = params.by === "person";
   const windowsInView = (coverageWindows ?? []).filter(window => inView.some(location => location.id === window.locationId));
-  const rosterReturn = rosterHref(weekStart, selectedLocation === "all" ? undefined : selectedLocation, reviewDay);
   const viewHref = (by?: string) => `/app/schedule?week=${weekStart}${locationQuery}${by ? `&by=${by}` : ""}`;
   const shiftBoard = !byPerson && windowsInView.length ? {
     board: buildShiftBoard({
@@ -459,7 +459,7 @@ export default async function SchedulePage({
   const planningWindow: PlanningWindow | null = planningRead?.state === "ready" && planningRead.data.startsOn !== 1 ? planningRead.data : null;
   const locationName = selectedLocation === "all" ? t.allLocations : locations.find(location => location.id === selectedLocation)?.shortName ?? "";
   // Publish opens Build and publish (board O-BuildPublish): the week's drafts and one "Publish N drafts".
-  const returnToRoster = selectedLocation !== "all" || reviewDay ? rosterHref(weekStart, selectedLocation === "all" ? undefined : selectedLocation, reviewDay) : undefined;
+  const returnToRoster = selectedLocation !== "all" || reviewDay || byPerson ? rosterReturn : undefined;
   const publishHref = withRosterReturn(`/app/schedule/publish?week=${weekStart}`, returnToRoster);
   // Publish is the page's main action while something is waiting; once every location is published with nothing held, it steps back.
   const nothingToPublish = !!scheduleStatuses && locations.length > 0 && locations.every(location => statusFor(location.id) === "PUBLISHED") && pendingRead?.state === "ready" && !pending;
@@ -501,16 +501,16 @@ export default async function SchedulePage({
   const reviewContext = (phone: boolean) => reviewDay ? <div className="c-sched-review manager-schedule-context manager-issue-target" id={phone ? undefined : "schedule-review"} tabIndex={phone ? undefined : -1}>
     {reviewDone ? <p className="c-sched-review__done" role={phone && lang !== "es" ? undefined : "status"}><BDoneMark /><span className="c-sched-review__dt">{reviewDone}</span></p> : null}
     <p className="c-sched-review__ctx"><span className="c-sched-review__k">{t.openedForReview}</span><span className="b-sr">: </span><BSegs className="c-sched-review__v" parts={[`${dayLabel(reviewDay).weekday}, ${dayLabel(reviewDay).day}`, locationName]} /></p>
-    <Link className="b-rowact b-rowact--go c-sched-review__all" href={`/app/schedule?week=${weekStart}${locationQuery}`}>{t.showFullWeek}</Link>
+    <Link className="b-rowact b-rowact--go c-sched-review__all" href={rosterHref(weekStart, selectedLocation === "all" ? undefined : selectedLocation, undefined, byPerson)}>{t.showFullWeek}</Link>
   </div> : null;
   // The location list and the "…" menu's rows, shared by the title row and the Direction B phone hero.
   const locationMenu = (band: boolean) => <ScheduleLocationMenu id={band ? "b-schedule-location-menu" : "schedule-location-menu"}
     band={band} label={t.location} name={locationName} choices={[
-      {name: t.allLocations, href: rosterHref(weekStart, undefined, reviewDay), selected: selectedLocation === "all"},
-      ...locations.map(l => ({name: l.shortName, href: rosterHref(weekStart, l.id, reviewDay), selected: selectedLocation === l.id})),
+      {name: t.allLocations, href: rosterHref(weekStart, undefined, reviewDay, byPerson), selected: selectedLocation === "all"},
+      ...locations.map(l => ({name: l.shortName, href: rosterHref(weekStart, l.id, reviewDay, byPerson), selected: selectedLocation === l.id})),
     ]} />;
   const moreItems = <div className="c-menu-card">
-    <Link className="nevora-action-menu-item" href={`/app/availability?week=${weekStart}${locationQuery}&from=schedule`}><strong>{t.availability}</strong></Link>
+    <Link className="nevora-action-menu-item" href={`/app/availability?week=${weekStart}${locationQuery}&from=schedule${byPerson ? "&by=person" : ""}`}><strong>{t.availability}</strong></Link>
     {(await currentPresentation()).modules.marketplace ? <Link className="nevora-action-menu-item" href={withRosterReturn("/app/exchange/open-shifts", rosterReturn)}><strong>{t.postedOpenShifts}</strong></Link> : null}
     <Link className="nevora-action-menu-item" href={withRosterReturn(`/app/schedule/templates?week=${weekStart}`, rosterReturn)}><strong>{t.reuseWeek}</strong></Link>
     {!publishLabel ? <Link className="nevora-action-menu-item" href={publishHref}><strong>{t.reviewWeek}</strong></Link> : null}
@@ -585,9 +585,9 @@ export default async function SchedulePage({
       {planningOpen ? <FocusOnArrival targetId="schedule-planning" /> : null}
       {planningCard()}
       <ManagerWeeklyRoster key={`${weekStart}:${selectedLocation}:${reviewDay ?? "all"}`} repairEmployeeId={leaveRepair?.employeeId} employees={roster} dates={dates} today={today} reviewDay={reviewDay} timeZone={workspace.timeZone}
-        absences={absences} locationId={selectedLocation === "all" ? undefined : selectedLocation} openShifts={openShifts}
+        absences={absences} byPerson={byPerson} locationId={selectedLocation === "all" ? undefined : selectedLocation} openShifts={openShifts}
         corp={{ weekLabel: compactWeekRange(weekStart), previousHref: `/app/schedule?week=${previousWeek}${locationQuery}${byPerson ? "&by=person" : ""}`, nextHref: `/app/schedule?week=${nextWeek}${locationQuery}${byPerson ? "&by=person" : ""}`, status: weekState, addShiftHref, changedShiftIds,
-          todayHref: weekStart === currentWeek ? undefined : `/app/schedule?week=${currentWeek}${locationQuery}`, observedAt: observedAt.toISOString() }}
+          todayHref: weekStart === currentWeek ? undefined : rosterHref(currentWeek, selectedLocation === "all" ? undefined : selectedLocation, undefined, byPerson), observedAt: observedAt.toISOString() }}
         b={bSchedule}
         shiftBoard={shiftBoard}
         notices={<>

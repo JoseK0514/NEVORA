@@ -13,7 +13,8 @@ import { concernsActor, needsYouTotal, reviewRoute, timecardPeriod, type NeedsYo
 import { coverOutcomeText, otherShiftLine, swapShifts } from "@/lib/action-center/request-details";
 import { reviewCopy, type ReviewCopy } from "@/components/review-details/copy";
 import { businessDate } from "@/lib/business-time";
-import { weekStartFor } from "@/lib/date-utils";
+import { rosterHref } from "@/lib/scheduling/roster-return";
+import { isValidIsoDate, weekStartFor } from "@/lib/date-utils";
 import { dateRange } from "@/lib/duration-format";
 import { itemPerson, presentItem, readableDates, spacedRanges, splitNoClockIn } from "@/lib/action-center/present";
 import { actionCenterNavigation } from "./action-center-navigation";
@@ -288,12 +289,19 @@ export function groupThingsToDo(snapshot: Extract<ActionCenter, { state: "ready"
       // The day stays on one line on a narrow phone ("Mon, Nov 16." never breaks before "16").
       ...(opensOn ? { note: c.approveFrom(opensOn.replace(/ /g, "\u00a0")) } : {}) },
   ].filter(group => group.rows.length);
+  const earlierGaps = value.past.map(item => {
+    const row = gapRow(item, timeZone, day, lang);
+    const date = item.dateTime?.slice(0, 10);
+    if (!date || !isValidIsoDate(date)) return row;
+    const href = rosterHref(weekStartFor(date), item.locationId, date);
+    return { ...row, href, label: `${row.title}, ${row.detail}, ${c.viewDay}` };
+  });
   const more: Group[] = [
     { id: "plan", title: c.groups.plan, rows: planRows(later.filter(item => !timeKinds.includes(item.type)), timeZone, w), count: later.filter(item => !timeKinds.includes(item.type)).length },
     // Earlier this week: one row per kind (a week of past coverage gaps is one row with its count, not a long list).
-    { id: "earlier", title: c.groups.earlier, rows: value.past.length > 1
-      ? [{ key: "earlier:gaps", href: "/app/schedule", label: c.gapsEarlier(value.past.length), title: c.coverageGaps, value: String(value.past.length), valueTone: "soft" as const }]
-      : value.past.map(item => itemRow(item, timeZone, true, w)), count: value.past.length },
+    { id: "earlier", title: c.groups.earlier, rows: earlierGaps.length > 1
+      ? [{ key: "earlier:gaps", href: "", children: earlierGaps, label: c.gapsEarlier(value.past.length), title: c.coverageGaps, value: String(value.past.length), valueTone: "soft" as const }]
+      : earlierGaps, count: earlierGaps.length },
   ].filter(group => group.rows.length);
   // Phase 4 (U03): the count with its completeness. When today's clock-ins couldn't be read, or a correction's review
   // facts are missing, the count is a lower bound ("at least") and the page never offers all-clear.

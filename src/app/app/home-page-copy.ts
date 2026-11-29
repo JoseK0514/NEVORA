@@ -3,6 +3,7 @@
  * words belong to their components. */
 const en = {
   title: 'Home · NEVORA',
+  team: 'Weekly hours · NEVORA', attendance: 'Who’s working · NEVORA', activity: 'Schedule activity · NEVORA',
   unavailable: 'Home unavailable',
   location: 'Location',
   locationIs: (place: string) => `Location: ${place}`,
@@ -18,6 +19,7 @@ const en = {
 };
 const es: typeof en = {
   title: 'Inicio · NEVORA',
+  team: 'Horas semanales · NEVORA', attendance: 'Quién está en turno · NEVORA', activity: 'Actividad del horario · NEVORA',
   unavailable: 'Inicio no disponible',
   location: 'Localidad',
   locationIs: (place: string) => `Localidad: ${place}`,

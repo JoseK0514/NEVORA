@@ -78,6 +78,9 @@ it('shows confirmation status for published staff in the selected location and r
   expect(west).toContain('1 of 2 confirmed');
   expect(west).not.toContain('Avery');
   expect(west).toContain('Casey');
+  expect(west).toContain('id="schedule-confirmation-b"');
+  expect(west).not.toContain('id="schedule-confirmation-a"');
+  expect(west).toContain('View shift');
   const detailLinks = [...west.matchAll(/href="([^"]*shiftId=[^"]*)"/g)];
   expect(detailLinks).toHaveLength(1);
   expect(new URL(detailLinks[0][1].replaceAll('&amp;', '&'), 'https://nevora.invalid').searchParams.get('rosterReturn')).toBe(roster);

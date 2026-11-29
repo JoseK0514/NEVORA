@@ -28,8 +28,8 @@ import { weekLabel } from "./quiet/quiet";
 import { CorpCard, CorpNav, CorpPage, CorpRow, CorpRows, CorpTitle } from "./corp/corp";
 import "@/app/app/schedule/schedule-tools.css";
 
-export async function ManagerAvailability({ week, currentWeek, employeeId, timeZone, location, fromSchedule = false }: {
-  timeZone: string; week?: string; currentWeek: string; employeeId?: string; location?: string; fromSchedule?: boolean;
+export async function ManagerAvailability({ week, currentWeek, employeeId, timeZone, location, fromSchedule = false, byPerson = false }: {
+  timeZone: string; week?: string; currentWeek: string; employeeId?: string; location?: string; fromSchedule?: boolean; byPerson?: boolean;
 }) {
   await requireRoles(MANAGER_ROLES);
   const validWeek = week !== undefined && isValidWeekStart(week);
@@ -61,9 +61,10 @@ export async function ManagerAvailability({ week, currentWeek, employeeId, timeZ
     const params = new URLSearchParams({ week: targetWeek });
     if (site) params.set("location", site);
     if (fromSchedule) params.set("from", "schedule");
+    if (fromSchedule && byPerson) params.set("by", "person");
     return `/app/availability?${params}`;
   };
-  const scheduleHref = rosterHref(selectedWeek, selectedLocation?.id);
+  const scheduleHref = rosterHref(selectedWeek, selectedLocation?.id, undefined, fromSchedule && byPerson);
   const locationNames = new Map(locations.map(location => [location.id, location.shortName]));
   const windowsByEmployee = new Map<string, typeof windows>();
   for (const window of windows) {

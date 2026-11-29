@@ -1,3 +1,4 @@
+import {teamHoursHref} from '../lib/scheduling/team-hours';
 import type {ActionItem} from '../lib/action-center/project';
 import {isStaffingRepair} from '../lib/time-off-staffing/present';
 
@@ -6,13 +7,13 @@ const COPY={
  en:{labels:{
   COVERAGE_GAP:'View coverage gap',TIME_OFF:'Review time off',EXCHANGE:'Review shift request',CALLOUT:'Review callout',
   HOURS_REVIEW:'Review weekly hours',TARGET_MISSING:'Set hour target',AVAILABILITY_MISSING:'View availability',
-  ACKNOWLEDGEMENT_MISSING:'View schedule',DEADLINE_MISSING:'Set deadline',COVERAGE_RULES_MISSING:'Configure coverage',
+  ACKNOWLEDGEMENT_MISSING:'View confirmation',DEADLINE_MISSING:'Set deadline',COVERAGE_RULES_MISSING:'Configure coverage',
   ATTENDANCE:'Review attendance',TIME_CORRECTION:'Review correction',TIMECARD:'Review timecard',
  } as Record<ActionItem['type'],string>,viewIssue:'View issue',fillShift:'Fill shift',configureStaffing:'Configure staffing'},
  es:{labels:{
   COVERAGE_GAP:'Ver turno sin cubrir',TIME_OFF:'Revisar días libres',EXCHANGE:'Revisar solicitud de turno',CALLOUT:'Revisar no puedo trabajar',
   HOURS_REVIEW:'Revisar horas semanales',TARGET_MISSING:'Fijar meta de horas',AVAILABILITY_MISSING:'Ver disponibilidad',
-  ACKNOWLEDGEMENT_MISSING:'Ver horario',DEADLINE_MISSING:'Fijar fecha límite',COVERAGE_RULES_MISSING:'Configurar cobertura',
+  ACKNOWLEDGEMENT_MISSING:'Ver confirmación',DEADLINE_MISSING:'Fijar fecha límite',COVERAGE_RULES_MISSING:'Configurar cobertura',
   ATTENDANCE:'Revisar asistencia',TIME_CORRECTION:'Revisar corrección',TIMECARD:'Revisar tarjeta de tiempo',
  } as Record<ActionItem['type'],string>,viewIssue:'Ver asunto',fillShift:'Cubrir turno',configureStaffing:'Configurar personal'},
 };
@@ -26,12 +27,15 @@ export function actionCenterNavigation(item:ActionItem,lang:'en'|'es'='en'){
  // Approved leave over a published shift: the schedule with the person and the repair kept (week, location, person,
  // repair id are already in the read's link); the schedule's repair note takes focus there. Never Review time off.
  if(isStaffingRepair(item))return {label:t.fillShift,href:url.pathname+url.search+'#leave-repair'};
- const employee=url.searchParams.get('employeeId'),request=url.searchParams.get('requestId');
+ const employee=url.searchParams.get('employeeId'),request=url.searchParams.get('requestId'),week=url.searchParams.get('week');
  if(!url.hash){
   if(['TIME_OFF','EXCHANGE','CALLOUT'].includes(item.type)&&request)url.hash='request-'+encodeURIComponent(request);
   else if(item.type==='AVAILABILITY_MISSING'&&employee)url.hash='employee-'+encodeURIComponent(employee);
   else if(item.type==='TARGET_MISSING'&&employee)url.hash='target-'+encodeURIComponent(employee);
-  else if(['HOURS_REVIEW','ACKNOWLEDGEMENT_MISSING'].includes(item.type)&&employee)url.hash='schedule-employee-'+encodeURIComponent(employee);
+  else if((item.type==='HOURS_REVIEW' || item.type==='ACKNOWLEDGEMENT_MISSING') && url.pathname==='/app/schedule' && employee && week){
+   if(item.type==='HOURS_REVIEW')return {label,href:teamHoursHref(week,employee)};
+   return {label,href:`/app?${new URLSearchParams({week,view:'activity'})}#schedule-confirmation-${encodeURIComponent(employee)}`};
+  }
   else if(item.type==='DEADLINE_MISSING' && url.pathname==='/app/schedule'){
    url.pathname='/app/schedule/settings';
    url.searchParams.set('open','deadline');

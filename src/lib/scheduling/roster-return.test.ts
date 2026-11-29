@@ -20,3 +20,9 @@ it.each([
 ])("rejects an invalid or unrelated return destination %s", candidate => {
   expect(rosterReturnHref(candidate)).toBeUndefined();
 });
+
+it("preserves the By person view through a nested return", () => {
+  const href = "/app/schedule?week=2030-10-07&location=west&day=2030-10-09&by=person";
+  expect(rosterReturnHref(href)).toBe(href);
+  expect(rosterReturnHref(href.replace("by=person", "by=unexpected"))).toBeUndefined();
+});

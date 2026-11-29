@@ -158,7 +158,7 @@ export type RosterB = {
   coverage?: CoverageMinutes | null;
 };
 
-export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today, reviewDay, timeZone, locationId, openShifts = [], absences = { state: "unavailable", reason: "read_failed" }, controls, notices, corp, b, shiftBoard }: {
+export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today, reviewDay, timeZone, locationId, byPerson = false, openShifts = [], absences = { state: "unavailable", reason: "read_failed" }, controls, notices, corp, b, shiftBoard }: {
   /** Week by shift (Jose, Nov 29, 2026): with shift times set, the grid and the phone's day show shift times and open seats. */
   shiftBoard?: { board: ShiftBoard; byPersonHref: string; returnTo: string; weekStart: string };
   /** Opened from a staffing repair (Nov 9, 2026): this person's shifts are marked; the page's note says why. */
@@ -171,6 +171,7 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
   timeZone: string;
   /** The selected location, so a new shift's Back returns to it (W2). */
   locationId?: string;
+  byPerson?: boolean;
   /** Uncovered coverage blocks this week, already narrowed to the selected location. */
   openShifts?: RosterOpenShift[];
   /** Phones: the grey line under the day's list ("Availability received from 0 of 8 people."). */
@@ -188,8 +189,8 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
   // Desktop: the full week, or one day when an Action Center link opened it (kept, with Full week to go back).
   const [focus, setFocus] = useState(reviewDay ?? "all");
   const phoneDay = focus === "all" ? (dates.includes(today) ? today : dates[0]) : focus;
-  const weekView = rosterHref(dates[0], locationId);
-  const rosterView = rosterHref(dates[0], locationId, focus === "all" ? undefined : focus);
+  const weekView = rosterHref(dates[0], locationId, undefined, byPerson);
+  const rosterView = rosterHref(dates[0], locationId, focus === "all" ? undefined : focus, byPerson);
   const phoneAdd = corp ? withRosterReturn(corp.addShiftHref.includes("date=") ? corp.addShiftHref : `${corp.addShiftHref}&date=${encodeURIComponent(phoneDay)}`, rosterView) : undefined;
   const gridRef = useRef<HTMLDivElement>(null);
   const returnDay = useRef<string | null>(null);
