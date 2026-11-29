@@ -45,7 +45,13 @@ export function NotificationPreview({id, trigger, ready, refreshing, issue, onRe
       onOpenChange(open); position();
       if (open) element.querySelector<HTMLButtonElement>('button')?.focus({preventScroll: true});
     };
-    const observer = new ResizeObserver(position); observer.observe(element);
+    // Sizing the observed popover inside delivery can queue another observation
+    // in the same frame (WebKit reports an undelivered ResizeObserver loop).
+    let resizeFrame = 0;
+    const resized = () => {
+      if (!resizeFrame) resizeFrame = requestAnimationFrame(() => {resizeFrame = 0; position();});
+    };
+    const observer = new ResizeObserver(resized); observer.observe(element);
     const keydown = (event: KeyboardEvent) => {
       if (!isPopoverOpen(element) || event.defaultPrevented) return;
       if (event.key === 'Escape') {
@@ -66,7 +72,8 @@ export function NotificationPreview({id, trigger, ready, refreshing, issue, onRe
     window.addEventListener('resize', position); window.addEventListener('scroll', position, true);
     window.visualViewport?.addEventListener('resize', position); window.visualViewport?.addEventListener('scroll', position);
     return () => {
-      observer.disconnect(); element.removeEventListener('toggle', toggle);
+      observer.disconnect(); if (resizeFrame) cancelAnimationFrame(resizeFrame);
+      element.removeEventListener('toggle', toggle);
       element.removeEventListener('keydown', keydown); element.removeEventListener('focusout', leave);
       window.removeEventListener('resize', position); window.removeEventListener('scroll', position, true);
       window.visualViewport?.removeEventListener('resize', position); window.visualViewport?.removeEventListener('scroll', position);
