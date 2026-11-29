@@ -25,7 +25,10 @@ export function DelegatedTimeCorrectionForm({employeeId,actorId,authority,recove
  // Review B #17: the field at fault says what is wrong, under it (client-side only: nothing is sent while it shows).
  const [endError,setEndError]=useState(false);
  const pending=useRef(attempt),current=useRef(view),epoch=useRef(0),sending=useRef(false),post=useRef<AbortController|null>(null),controller=useRef<ReturnType<typeof createPrivateSnapshotController<DelegatedTimeCorrections>>|null>(null);
+ // Server refreshes reconstruct the period object even when the person and calendar dates are unchanged.
+ const periodStart=period?.startDate,periodEnd=period?.endDate;
  useEffect(()=>{
+  const selectedPeriod=periodStart&&periodEnd?{startDate:periodStart,endDate:periodEnd}:undefined;
   let active=true,baseline='';
   const clear=()=>{setChoice('');setLocation('');setStart('');setEnd('');setReason('');setConfirmed(false);setEndError(false);};
   const invalidate=()=>{epoch.current++;post.current?.abort();sending.current=false;};
@@ -35,14 +38,14 @@ export function DelegatedTimeCorrectionForm({employeeId,actorId,authority,recove
     const next=JSON.stringify([state.snapshot.authority,state.snapshot.targets,state.snapshot.locations,state.snapshot.requests.map(r=>[r.id,r.revision,r.currentAdjustmentId])]);
     if(baseline&&next!==baseline)clear();baseline=next;
    }else {clear();baseline='';if(state.snapshot?.state==='unavailable'){invalidate();setPhase(pending.current?'unknown':'idle');}}
-  },signal=>fetchDelegatedTimeCorrections(employeeId,actorId,authority,recoveryScope,signal,period),value=>parseDelegatedTimeCorrections(value,employeeId,recoveryScope),reason=>({state:'unavailable',reason}),()=> 'read_failed');
+  },signal=>fetchDelegatedTimeCorrections(employeeId,actorId,authority,recoveryScope,signal,selectedPeriod),value=>parseDelegatedTimeCorrections(value,employeeId,recoveryScope),reason=>({state:'unavailable',reason}),()=> 'read_failed');
   controller.current=panel;
   const pause=(event?:Event)=>{if(visibleWindowBlur(event))return;invalidate();current.current=null;setView(null);clear();setPhase(pending.current?'unknown':'idle');setMessage('');panel.pause();};
   const resume=(event?:Event)=>{if(event?.type==='focus'&&event.target!==window)return;pause();if(foreground())panel.start();};
   const visibility=()=>document.visibilityState==='hidden'?pause():resume();
   queueMicrotask(()=>{if(active)resume();});document.addEventListener('visibilitychange',visibility);for(const event of ['blur','pagehide','offline'])window.addEventListener(event,pause);for(const event of ['pageshow','online','storage'])window.addEventListener(event,resume);
   return()=>{active=false;invalidate();panel.stop();controller.current=null;document.removeEventListener('visibilitychange',visibility);for(const event of ['blur','pagehide','offline'])window.removeEventListener(event,pause);for(const event of ['pageshow','online','storage'])window.removeEventListener(event,resume);};
- },[employeeId,actorId,authority,recoveryScope,period]);
+ },[employeeId,actorId,authority,recoveryScope,periodStart,periodEnd]);
  const ready=view?.state==='ready'?view:null;
  const targets=ready?.targets??[],replacement=ready?.requests.find(r=>'adjustment:'+r.currentAdjustmentId===choice&&r.kind==='MISSING_ENTRY'&&r.status==='APPROVED'),target=targets.find(t=>JSON.stringify([t.kind,t.timeEntryId,t.breakEntryId])===choice);
  function choose(value:string){setEndError(false);setChoice(value);setReason('');setConfirmed(false);setStart('');setEnd('');setLocation('');if(!ready)return;const selected=ready.targets.find(t=>JSON.stringify([t.kind,t.timeEntryId,t.breakEntryId])===value),old=ready.requests.find(r=>'adjustment:'+r.currentAdjustmentId===value&&r.status==='APPROVED');const context=selected?.context??old?.context;if(context?.state==='confirmed'){setStart(formatBusinessDateTimeInput(context.startAt,ready.timeZone));setEnd(formatBusinessDateTimeInput(context.endAt,ready.timeZone));}if(old)setLocation(old.locationId);}
