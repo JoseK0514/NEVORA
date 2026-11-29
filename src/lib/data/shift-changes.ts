@@ -951,7 +951,11 @@ export async function executeShiftChange(
     } catch (error) {
       const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
       const message = error instanceof Error ? error.message : '';
-      if (isShiftChangeAuthorizationError(error) || message.includes('feature_intake_closed:marketplace')) return unavailable;
+      if (
+        isShiftChangeAuthorizationError(error) ||
+        message.includes('feature_intake_closed:marketplace')
+      )
+        return unavailable;
       if (message.includes('shift_change_deadline'))
         return blocked('DEADLINE_PASSED', 'The completion deadline has passed.');
       if (code === '23505') return conflict;

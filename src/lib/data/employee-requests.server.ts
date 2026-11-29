@@ -1,7 +1,10 @@
 import {employeeLeaveStatus} from '../employee-leave-status';
 import {readNotificationConfig} from '../notifications/config';
 import {sqlNotificationStateRepository} from './notification-state';
-import {employeeExchangeScopeGuard,readEmployeeExchangeCounts} from './employee-exchange-counts.server';
+import {
+  employeeExchangeScopeGuard,
+  readEmployeeExchangeCounts,
+} from './employee-exchange-counts.server';
 import 'server-only';
 import {randomUUID} from 'node:crypto';
 import type {SessionMutationProof} from '../shift-changes/types';
@@ -48,10 +51,7 @@ export async function readEmployeeRequests(
     const guarded: SqlExecutor = {
       async query<T>(statement: SqlStatement) {
         const guards = admission();
-        const rows = await executor.transaction(
-          [...guards, statement, ...finalGuards()],
-          signal,
-        );
+        const rows = await executor.transaction([...guards, statement, ...finalGuards()], signal);
         return rows[guards.length] as T[];
       },
       async transaction(statements: SqlStatement[]) {
@@ -66,9 +66,14 @@ export async function readEmployeeRequests(
     const presentation = await readActivePresentation(workspace.id, guarded, {strict: true}),
       modules = presentation.modules;
     const own = proof.employee.id;
-    const access = modules.marketplace ? await sqlNotificationStateRepository(guarded, workspace).recipientAccess(own) : null;
-    if (modules.marketplace && (!access?.active || access.employeeId !== own || access.role !== proof.employee.role))
-      return {state:'unavailable', reason:'access_denied'};
+    const access = modules.marketplace
+      ? await sqlNotificationStateRepository(guarded, workspace).recipientAccess(own)
+      : null;
+    if (
+      modules.marketplace &&
+      (!access?.active || access.employeeId !== own || access.role !== proof.employee.role)
+    )
+      return {state: 'unavailable', reason: 'access_denied'};
     const locations = new Set(access?.allowedLocationIds);
     if (access) scope.push(employeeExchangeScopeGuard(own, [...access.allowedLocationIds]));
     const [coverage, exchanges, timeOff, callouts] = await Promise.all([
@@ -81,7 +86,9 @@ export async function readEmployeeRequests(
         ? listEmployeeRequestExchanges(own, guarded, locations).catch(() => null)
         : {incoming: 0, recent: []},
       modules.timeOff ? listEmployeeTimeOffRequests(own, guarded).catch(() => null) : [],
-      modules.marketplace ? listEmployeeCallouts(own, guarded, 'recent-with-pending').catch(() => null) : [],
+      modules.marketplace
+        ? listEmployeeCallouts(own, guarded, 'recent-with-pending').catch(() => null)
+        : [],
     ]);
     const candidates = coverage?.filter(
       row =>
@@ -175,9 +182,7 @@ export async function readEmployeeRequests(
               })),
           ]
             .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
-            .filter(
-              (row, index) => index < 8 || waitingStatus(row.status),
-            );
+            .filter((row, index) => index < 8 || waitingStatus(row.status));
     // Recheck current module revision after all independent reads; mixed policy observations never escape.
     const exchangeCounts = await readEmployeeExchangeCounts(
       proof,
