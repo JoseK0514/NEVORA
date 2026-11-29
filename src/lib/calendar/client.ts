@@ -13,6 +13,8 @@ export function createCalendarClient(authority:string,changed:(state:CalendarCli
  let stopped=false,ended=false,sequence=0,pending:CalendarCommand|null=null,active:AbortController|undefined;
  let poll:ReturnType<typeof setTimeout>|undefined,expiry:ReturnType<typeof setTimeout>|undefined;
  let lastObserved=0,validUntil=0;
+ // A link may only be revealed in the same uninterrupted period of window focus as its request.
+ let revealGeneration=0;
  const publish=(patch:Partial<CalendarClientState>)=>{state={...state,...patch,pendingKind:pending?.kind??null};if(!stopped)changed(state);};
  const cancel=()=>{validUntil=0;sequence++;active?.abort();active=undefined;clearTimeout(poll);clearTimeout(expiry);};
  const current=(at:number)=>!stopped&&!ended&&!state.paused&&at===sequence;
@@ -32,15 +34,16 @@ export function createCalendarClient(authority:string,changed:(state:CalendarCli
  const schedule=()=>{if(!stopped&&!ended&&!state.paused&&state.status?.state!=='unauthorized')poll=setTimeout(()=>void refresh(),30000);};
  function expire(){cancel();publish({status:failure,url:null});schedule();}
  function hasCurrentLease(){if(performance.now()<validUntil)return true;expire();return false;}
- async function refresh(reveal?:Extract<CalendarManagementResult,{status:'created'}>){
+ async function refresh(reveal?:Extract<CalendarManagementResult,{status:'created'}>, requestedGeneration=revealGeneration){
   if(stopped||ended||state.paused||state.busy&&!reveal)return;
   cancel();const at=sequence,started=performance.now();publish({status:null,url:null});
   try{
    const result=await request() as Ready;if(!current(at))return;
    const deadline=started+result.validForMs,remaining=deadline-performance.now(),observed=Date.parse(result.observedAt);
    if(remaining<=0||observed<lastObserved)throw Error('Expired calendar read');lastObserved=observed;validUntil=deadline;
-   const url=reveal&&result.state==='active'&&result.id===reveal.id&&result.generation===reveal.generation?reveal.url:null;
-   publish({status:result,url,...(reveal?{notice:url?t.created:t.changedBeforeShown}:{})});
+   const concealed=requestedGeneration!==revealGeneration;
+   const url=reveal&&!concealed&&result.state==='active'&&result.id===reveal.id&&result.generation===reveal.generation?reveal.url:null;
+   publish({status:result,url,...(reveal?{notice:concealed?t.earlier:url?t.created:t.changedBeforeShown}:{})});
    expiry=setTimeout(()=>{if(current(at))expire();},remaining);
    schedule();
   }catch(error){if(!current(at))return;publish({status:error instanceof AccessDenied?{state:'unauthorized',reason:'access_denied'}:failure,url:null});schedule();}
@@ -51,6 +54,7 @@ export function createCalendarClient(authority:string,changed:(state:CalendarCli
   const status=state.status;
   if(!retry&&(kind==='REVOKE'?status.state!=='active':!status.canIssue||kind==='ISSUE'&&status.state==='active'||kind==='ROTATE'&&status.state!=='active'))return;
   const command=retry?pending:{kind,operationId:crypto.randomUUID(),authority,expectedGeneration:status.generation};if(!command)return;
+  const requestedGeneration=revealGeneration;
   pending=command;cancel();const at=sequence;publish({status:null,url:null,busy:true,notice:''});
   let created:Extract<CalendarManagementResult,{status:'created'}>|undefined;
   try{
@@ -62,7 +66,7 @@ export function createCalendarClient(authority:string,changed:(state:CalendarCli
     publish({notice:result.status==='created'?t.checking:result.status==='revoked'?t.turnedOff:result.status==='active_url_unavailable'?t.earlier:t.changed});
    }
   }catch(error){if(!current(at))return;if(error instanceof AccessDenied){publish({status:{state:'unauthorized',reason:'access_denied'},notice:t.denied,busy:false});return;}publish({notice:unknown});}
-  if(!current(at))return;publish({busy:false});await refresh(created);
+  if(!current(at))return;publish({busy:false});await refresh(created,requestedGeneration);
  }
  return {
   start(){if(stopped||ended||!state.paused)return;publish({paused:false,notice:pending?unknown:''});void refresh();},
@@ -70,6 +74,10 @@ export function createCalendarClient(authority:string,changed:(state:CalendarCli
   command:(kind:CalendarCommand['kind'])=>void submit(kind),
   retry:()=>{if(pending&&state.status&&'authority'in state.status)void submit(pending.kind,true);else void refresh();},
   async copy(){const url=state.url,at=sequence;if(!url||state.paused||ended||!hasCurrentLease())return;try{await navigator.clipboard.writeText(url);if(current(at)&&state.url===url&&hasCurrentLease())publish({notice:t.copied});}catch{if(current(at)&&state.url===url&&hasCurrentLease())publish({notice:t.copyFailed});}},
+  concealLink(){
+   revealGeneration++;
+   if(state.url)publish({url:null,notice:t.earlier});
+  },
   pause(){if(stopped)return;cancel();publish({status:null,url:null,paused:true,busy:false,notice:''});},
   end(){ended=true;pending=null;cancel();publish({status:null,url:null,paused:true,busy:false,notice:''});},
   stop(){stopped=true;pending=null;cancel();state={...state,status:null,url:null,paused:true,busy:false};},

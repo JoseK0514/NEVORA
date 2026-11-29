@@ -61,3 +61,44 @@ it('a write outage retains the same operation for an explicit retry',async()=>{
   client.retry();await rs.advanceTimersByTimeAsync(0);expect(commands).toHaveLength(2);expect(commands[1]).toEqual(commands[0]);expect(states.at(-1)?.pendingKind).toBeNull();
  }finally{client.stop();}
 });
+
+it.each(['before-write-reply', 'before-status-reply', 'after-reveal'] as const)(
+ 'keeps calendar settings available when focus moves and conceals the one-time link %s',
+ async when => {
+  rs.useFakeTimers();
+  const origin = 'https://fixture.invalid';
+  rs.stubGlobal('location', {origin});
+  const id = '11111111-1111-4111-8111-111111111111';
+  const generation = '22222222-2222-4222-8222-222222222222';
+  const url = origin + '/api/calendar/' + 'A'.repeat(43) + '/schedule.ics';
+  const held = Promise.withResolvers<void>();
+  const states: CalendarClientState[] = [];
+  let writes = 0;
+  rs.stubGlobal('fetch', async (_path: string, init: RequestInit) => {
+   if (init.method === 'POST') {
+    writes++;
+    if (when === 'before-write-reply') await held.promise;
+    return Response.json({status:'created', operationId:JSON.parse(String(init.body)).operationId, id, generation, url});
+   }
+   if (writes && when === 'before-status-reply') await held.promise;
+   const at = new Date().toISOString();
+   return Response.json({state:writes ? 'active' : 'none', id:writes ? id : null, generation:writes ? generation : null,
+    issuedAt:writes ? at : null, allowedLocationIds:[], authority:'fixture-authority', observedAt:at, validForMs:45000, canIssue:true});
+  });
+  const client = createCalendarClient('fixture-authority', state => states.push(state));
+  try {
+   client.start();
+   await rs.advanceTimersByTimeAsync(0);
+   client.command('ISSUE');
+   await rs.advanceTimersByTimeAsync(0);
+   expect(states.at(-1)?.url).toBe(when === 'after-reveal' ? url : null);
+   const countBeforeBlur = states.length;
+   client.concealLink();
+   held.resolve();
+   await rs.advanceTimersByTimeAsync(0);
+   expect(states.slice(countBeforeBlur).every(state => state.url === null && !state.paused)).toBe(true);
+   expect(states.at(-1)?.status?.state).toBe('active');
+   expect(states.at(-1)?.notice).toContain('Get a new link');
+   expect(writes).toBe(1);
+  } finally { held.resolve(); client.stop(); }
+ });
