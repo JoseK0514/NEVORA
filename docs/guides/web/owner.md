@@ -44,8 +44,7 @@ If an operator supplied your initial password, sign in with it and choose a
 different password on the replacement screen. The initial password grants no
 workplace session. After replacement, sign in with your new password.
 
-**Home** leads with what needs you (on a phone, a pay period with no payroll comes
-first, with **Prepare <period>**), then **Today**: the people scheduled today,
+**Home** shows the work that needs your attention. **Today** lists the people scheduled today,
 their scheduled hours, the busiest hour, and one bar for each hour of today's
 published schedule, with the current hour marked. People who are clocked in
 are listed under it; on a phone they are one row that opens the list of
@@ -66,7 +65,7 @@ returns to the grid. On a phone, Full week lists all seven days. Open a shift or
 Open **Schedule options → Base scheduled pay → View calculation** to review the week in either view. Each location shows its hours at recorded rates, hours missing a rate, and priced subtotal. Dismissing a missing-rate reminder saves that preference in this browser. Its location breakdown stays available.
 
 On **Timecards**, **Approve N timecards** asks you to confirm the list first.
-**Finalize timecard** locks one person's timecard for payroll; **Reopen** asks
+**Finalize timecard** locks one person's recorded time for export; **Reopen** asks
 for a reason.
 
 NEVORA asks before a step that is hard to take back. **Finalize timecard** and
@@ -228,7 +227,7 @@ request**. A request leaves original punches unchanged. A different authorized
 reviewer must decide it; neither the employee nor the person who submitted it can
 approve or reject it. Follow current-source and finalized-period restrictions.
 
-## Review insights and payroll
+## Review insights, export hours and share pay statements
 
 **Insights** uses a selected reporting period. Verify that period and the
 underlying records before drawing conclusions. **Time exports** exports time
@@ -243,31 +242,11 @@ reached**, or needs a hire date. It shows no money and doesn't decide
 eligibility; confirm with your payroll provider or counsel before paying between
 November 15 and December 15 (exemption filings are due December 1).
 
-When payroll is enabled:
-
-1. Check **Payroll settings**, pay schedule and people. New payroll uses amounts
-   calculated outside NEVORA. Export the approved hours to your provider, finish
-   calculations there and import the supported structured amounts for review.
-   NEVORA checks the import; it does not calculate taxes or send wages.
-2. Choose **Prepare payroll**, then **Review payroll**. Resolve **Fix before
-   payroll** items and inspect the people, period, payday, amounts and exceptions.
-3. Approve only the revision you reviewed. A changed source needs a fresh
-   import/review. Approval freezes that revision; it does not mean paid.
-4. Use **Share pay statements** separately when offered. Employees see only
-   their own published statements. Review downloads and any delivery state.
-5. For a correction, use **Fix this payroll** and review the linked replacement.
-   Compare the signed net-amount difference per person and in total. The original
-   approval and statements remain in history; a difference is not a payment.
-
-Correction payroll does not offer payment-instruction exports. Reconcile any
-older correction instructions through the existing payment system and accountant;
-do not calculate a replacement or delta from the file. An already-generated time
-export must be recovered and reconciled rather than generated again with a new
-action. A changed export does not automatically replace a provider submission.
-
-Payment instructions, where offered, are a file. NEVORA does not transfer money;
-the employer's existing payment system handles disbursement. Do not infer bank
-compatibility, tax filing or universal legal compliance from a calculated amount.
+1. In **Timecards**, finish corrections and approve and finalize the timecards for the period.
+2. Open **Time exports** and check the people, period and time basis. The standard recorded-time CSV shows elapsed hours including breaks, break hours separately and the exact original durations. Give your payroll provider the file and any break-treatment information they require.
+3. If a timecard changes, use the receipt history to identify the earlier file. Review and finalize the corrected timecard, then reconcile the replacement with your provider. The original file stays available.
+4. After your provider issues a statement, open **Pay statements → Share issued PDF**. Choose the employee, enter the issuer, reference, period and payday, then attach their original static PDF. Check the recipient and confirm sharing.
+5. The employee can now download that document from **Pay**. Earlier NEVORA statements remain available through the history link. Your payroll provider handles calculations, payments and corrections to issued documents.
 
 ## When information is unavailable
 

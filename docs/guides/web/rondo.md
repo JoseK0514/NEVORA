@@ -21,13 +21,8 @@ surface with different information and capabilities.
 
 ## Investigate a specific decision
 
-1. Open **Rondo AI** and review **Live briefing**, its observation time and
-   the company/date. Use **Refresh history** when returning to an old tab or
-   when current information is hidden or unavailable.
-2. Ask a bounded question: identify the date, location and decision. For example,
-   “What coverage is still missing tomorrow, and what options fit current
-   availability?” or “Which recorded-time exceptions need review for this
-   period?”
+1. Open **Rondo AI** and type your question in **Conversation**. Include the date, location and decision. For example, “What coverage is missing tomorrow?”
+2. Open **Tools and saved work** to review the live briefing, check coverage for a date or revisit your priorities. These checks are available when typed answers are off. The briefing shows the observation time and offers **Refresh history**.
 3. Read the evidence and limits with the recommendation. Separate recorded facts,
    assumptions, saved goals and missing sources. Check decisive records in their
    normal pages before taking a material action.
