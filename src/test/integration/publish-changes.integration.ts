@@ -155,3 +155,25 @@ it('a report on a held shift is accepted, its approval waits for Publish changes
   expect((await executeShiftChange(owner, approve(), db.executor)).status).toBe('completed');
   expect(await q('SELECT status FROM shift_callouts WHERE id=$1', [callout.id])).toEqual([{ status: 'APPROVED' }]);
 });
+
+it('publishes the selected draft and held edits in one shared revision, leaving other drafts alone', async () => {
+  const shift = { scheduleId: 'pc-week', date: '2030-10-08', startTime: '09:00', endTime: '12:00', actorEmployeeId: 'owner', employeeId: 'ana' };
+  const original = await insertShift(shift, db.executor);
+  await publishScheduleWithRevision({locationId:'loc-1', weekStart:week, managerId:'owner'}, db.executor);
+  await updateShift({...shift, shiftId:original, startTime:'10:00'}, db.executor);
+  await q("INSERT INTO locations(id,name,short_name,workspace_id,clocker_key) SELECT x.id,x.name,x.name,l.workspace_id,x.id FROM locations l CROSS JOIN (VALUES ('pc-a','A'),('pc-b','B')) x(id,name) WHERE l.id='loc-1'");
+  await q("INSERT INTO employee_location_eligibility VALUES ('ben','pc-a')");
+  await q("INSERT INTO schedules(id,location_id,week_start,created_by) VALUES ('pc-selected','pc-a',$1,'owner'),('pc-other','pc-b',$1,'owner')",[week]);
+  const added = await insertShift({...shift, scheduleId:'pc-selected', employeeId:'ben'}, db.executor);
+  const command = {weekStart:week, managerId:'owner', draftLocationIds:['pc-a']};
+  const outcome = await publishScheduleChanges(command,db.executor);
+  expect(outcome.published).toBe(true);
+  const {revisions} = await readNotificationWeekState([week],db.executor);
+  expect(revisions).toHaveLength(2);
+  expect(revisions.at(-1)?.shifts).toEqual(expect.arrayContaining([
+    expect.objectContaining({sourceShiftId:original,startTime:expect.stringMatching(/^10:00/)}),
+    expect.objectContaining({sourceShiftId:added,locationId:'pc-a'})
+  ]));
+  expect(await q("SELECT status FROM schedules WHERE id='pc-other'")).toEqual([{status:'DRAFT'}]);
+  expect((await publishScheduleChanges(command,db.executor)).published).toBe(false);
+});

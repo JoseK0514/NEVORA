@@ -85,9 +85,8 @@ export default async function BuildAndPublishPage({ searchParams }: { searchPara
     const pending = pendingRead?.state === "ready" ? pendingRead.data : null;
     // Plain data only: this result also travels to the client read frame.
     const statusById: Record<string, string | null> = Object.fromEntries(locations.map(location => [location.id, statuses ? statuses.find(row => row.locationId === location.id)?.status ?? "NONE" : null]));
-    const drafts = locations.filter(location => statusById[location.id] === "DRAFT");
     // review=1: the drafts being published; review=changes: the published locations whose changes are being published.
-    const reviewed = params.review === "1" ? drafts : params.review === "changes" ? locations.filter(location => statusById[location.id] === "PUBLISHED") : [];
+    const reviewed = params.review === "1" ? locations.filter(location => statusById[location.id] === "DRAFT" || (pending?.hasPendingChanges && statusById[location.id] === "PUBLISHED")) : params.review === "changes" ? locations.filter(location => statusById[location.id] === "PUBLISHED") : [];
     const review = await Promise.all(reviewed.map(async location => ({ location, readiness: await getSchedulePublishReadiness(weekStart, location.id) })));
     return {
       locations: locations.map(location => ({
@@ -95,6 +94,7 @@ export default async function BuildAndPublishPage({ searchParams }: { searchPara
         status: statusById[location.id],
         shiftCount: shifts.filter(shift => shift.locationId === location.id && !shift.isCalloutApproved).length,
       })),
+      incomplete: !statuses || !pending,
       generation, hasShifts: shifts.length > 0, pending, review: review.filter(item => item.readiness.hasWarnings),
     };
   }) : await readManagerSchedulePublish(proof, {
@@ -105,6 +105,7 @@ export default async function BuildAndPublishPage({ searchParams }: { searchPara
   // gives it, instead of "Company-wide access needed… Sign in again".
   if (source.state === "unavailable") return <OperationalUnavailable lang={lang} title={t.unavailable} reason={source.reason}
     closed={!owner && source.reason === "access_denied" ? { title: t.permissionTitle, line: t.permissionLine, ...(lang === "es" ? { lang } : {}) } : undefined} />;
+  if ("incomplete" in source.data && source.data.incomplete) return <OperationalUnavailable lang={lang} title={t.unavailable} reason="read_failed" />;
   const { locations, review } = source.data;
   const generation = "generation" in source.data ? source.data.generation : null;
   const pending = "pending" in source.data ? source.data.pending : null;
@@ -120,7 +121,8 @@ export default async function BuildAndPublishPage({ searchParams }: { searchPara
   // location rows keep their shift counts without the same pill, and no closing line repeats it.
   const scheduleHref = rosterReturnHref(params.rosterReturn) ?? rosterHref(weekStart);
   // Closing F1 (NV-088): the week's state as the Schedule band says it: amber while something waits, green once published.
-  const allPublished = !drafts.length && !pending?.hasPendingChanges && locations.some(location => location.status === "PUBLISHED");
+  const hasPublished = locations.some(location => location.status === "PUBLISHED");
+  const allPublished = hasPublished && !pending?.hasPendingChanges && locations.every(location => location.status === "PUBLISHED");
   const pill = drafts.length || pending?.hasPendingChanges ? <CorpPill tone="amber">{[drafts.length ? t.drafts(drafts.length) : "", pending?.hasPendingChanges ? t.changes(pending.pendingCount) : ""].filter(Boolean).join(" · ")}</CorpPill>
     : allPublished ? <CorpPill tone="green">{t.published}</CorpPill> : null;
   const notified = <CorpNote icon={<BellIcon weight="bold" className="c-ic c-ic--s" aria-hidden="true" />}>{pending?.hasPendingChanges && drafts.length ? t.notifiedWithChanges : t.notified}</CorpNote>;
@@ -200,6 +202,8 @@ export default async function BuildAndPublishPage({ searchParams }: { searchPara
           : drafts.length && !owner ? <ManagerPublishForms t={t} weekStart={weekStart} drafts={drafts} reviewed={review.map(item => item.location.id)} notified={notified} />
           : drafts.length ? <UnconfirmedActionForm action={publishDraftsAction} className="c-publish__go" unconfirmed={{ title: t.draftsUnconfirmed, check: { label: t.checkSchedule, href: scheduleHref } }}>
             <input type="hidden" name="weekStart" value={weekStart} />
+            <input type="hidden" name="rosterReturn" value={scheduleHref} />
+            {pending?.hasPendingChanges ? <input type="hidden" name="includeHeldChanges" value="yes" /> : null}
             {drafts.map(location => <input key={location.id} type="hidden" name="locationId" value={location.id} />)}
             {review.length ? <input type="hidden" name="confirmWarnings" value="yes" /> : null}
             {notified}
@@ -207,7 +211,7 @@ export default async function BuildAndPublishPage({ searchParams }: { searchPara
             <PublishButton words={t} warning={review.length > 0}
               text={t.publishDrafts(drafts.length === 1 ? drafts[0].shortName : t.drafts(drafts.length), !!pending?.hasPendingChanges, review.length > 0)} />
             </div>
-          </UnconfirmedActionForm> : allPublished ? null : <CorpNote icon={<CheckCircleIcon className="c-ic c-ic--s" weight="bold" aria-hidden="true" />}>{t.nothingPlanned}</CorpNote>)}
+          </UnconfirmedActionForm> : hasPublished ? null : <CorpNote icon={<CheckCircleIcon className="c-ic c-ic--s" weight="bold" aria-hidden="true" />}>{t.nothingPlanned}</CorpNote>)}
         </div>
       </div>
     </CorpPage>

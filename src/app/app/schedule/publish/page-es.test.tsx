@@ -26,7 +26,7 @@ rs.mock("@/lib/company-access/operational-read.server", () => ({
   readManagerSchedulePublish: async () => ({ state: "unavailable", reason: "access_denied" }),
   readSchedulePendingChanges: async () => f.pending ? { state: "ready", data: { weekStart: "2026-12-07", hasPendingChanges: true, pendingCount: 1, neverCaptured: false, latestRevision: null, canPublish: true, truncated: false,
     locations: [{ locationId: "loc-1", locationName: "Condado", pendingCount: 1 }],
-    changes: [{ shiftId: "s1", locationId: "loc-1", employeeId: "e1", employeeName: "Dana Kim", date: "2026-12-08", kind: "CHANGED", fields: ["TIME"], before: value("12:00", "20:00"), after: value("14:00", "20:00"), editCount: 1, lastEditedAt: null, lastEditedBy: null }] } } : { state: "unavailable", reason: "read_failed" } }));
+    changes: [{ shiftId: "s1", locationId: "loc-1", employeeId: "e1", employeeName: "Dana Kim", date: "2026-12-08", kind: "CHANGED", fields: ["TIME"], before: value("12:00", "20:00"), after: value("14:00", "20:00"), editCount: 1, lastEditedAt: null, lastEditedBy: null }] } } : { state:"ready", data:{hasPendingChanges:false,pendingCount:0,changes:[],locations:[]} } }));
 const { default: Page } = await import("./page");
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/[\s ⁠ ]+/g, " ").trim();
 const render = async (params: Record<string, string> = {}) => renderToStaticMarkup(await Page({ searchParams: Promise.resolve({ week: "2026-12-07", ...params }) }));

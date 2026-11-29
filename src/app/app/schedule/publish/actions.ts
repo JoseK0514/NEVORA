@@ -6,7 +6,9 @@ import { requireSessionMutationProof } from "@/lib/auth/session";
 import { MANAGER_ROLES, requireRoles } from "@/lib/auth/permissions";
 import { isValidWeekStart } from "@/lib/date-utils";
 import { getSchedulePublishReadiness } from "@/lib/data/schedule-publication-review";
-import { publishScheduleWithRevision } from "@/lib/data/publication-revisions";
+import { listScheduleStatuses } from "@/lib/data/schedules";
+import { rosterReturnHref, withRosterReturn } from "@/lib/scheduling/roster-return";
+import { publishScheduleChanges, publishScheduleWithRevision } from "@/lib/data/publication-revisions";
 import { assertWorkforcePermission } from "@/lib/workforce/authority.server";
 import { isOperationalAuthorizationError } from "@/lib/company-access/operational-scope.server";
 import { isManagementAuthorizationError } from "@/lib/data/management-session";
@@ -27,23 +29,32 @@ export async function publishDraftsAction(formData: FormData) {
   const weekStart = String(formData.get("weekStart") ?? "");
   const locationIds = [...new Set(formData.getAll("locationId").map(String).filter(Boolean))];
   const confirmWarnings = formData.get("confirmWarnings") === "yes";
+  const combined = formData.get("includeHeldChanges") === "yes";
+  const returnTo = rosterReturnHref(formData.get("rosterReturn"));
+  const scope = combined ? null : locationIds.length ? locationIds : null;
   let admission: Awaited<ReturnType<typeof assertWorkforcePermission>>;
-  try { admission = await assertWorkforcePermission(proof, "PUBLISH_SCHEDULE", locationIds.length ? locationIds : null); } catch (error) { if (denied(error)) redirect("/app/schedule?error=ACCESS_DENIED"); throw error; }
-  const stillAdmitted = async () => { try { await assertWorkforcePermission(proof, "PUBLISH_SCHEDULE", locationIds, undefined, admission); return true; } catch (error) { if (denied(error)) return false; throw error; } };
+  try { admission = await assertWorkforcePermission(proof, "PUBLISH_SCHEDULE", scope); } catch (error) { if (denied(error)) redirect("/app/schedule?error=ACCESS_DENIED"); throw error; }
+  const stillAdmitted = async () => { try { await assertWorkforcePermission(proof, "PUBLISH_SCHEDULE", scope, undefined, admission); return true; } catch (error) { if (denied(error)) return false; throw error; } };
   if (!isValidWeekStart(weekStart) || !locationIds.length) redirect("/app/schedule?error=INVALID_PUBLISH");
 
   if (!confirmWarnings) {
-    const readiness = await Promise.all(locationIds.map(locationId => getSchedulePublishReadiness(weekStart, locationId, admission.scope.mode === "LOCATIONS")));
+    const affected = new Set(locationIds);
+    if (combined) for (const row of await listScheduleStatuses(weekStart)) if (row.status === "PUBLISHED") affected.add(row.locationId);
+    const readiness = await Promise.all([...affected].map(locationId => getSchedulePublishReadiness(weekStart, locationId, admission.scope.mode === "LOCATIONS")));
     if (!await stillAdmitted()) redirect("/app/schedule?error=ACCESS_DENIED");
-    if (readiness.some(item => item.hasWarnings)) redirect(back(weekStart, "&review=1#publish-review"));
+    if (readiness.some(item => item.hasWarnings)) redirect(withRosterReturn(back(weekStart, "&review=1#publish-review"),returnTo));
   }
 
   let published = 0;
-  for (const locationId of locationIds) {
+  if (combined) {
+    try { if ((await publishScheduleChanges({weekStart, managerId:session.id, proof, draftLocationIds:locationIds})).published) published++; }
+    catch (error) { if (denied(error)) redirect("/app/schedule?error=ACCESS_DENIED"); throw error; }
+    if (!await stillAdmitted()) redirect("/app/schedule?error=ACCESS_DENIED");
+  } else for (const locationId of locationIds) {
     try { if ((await publishScheduleWithRevision({ locationId, weekStart, managerId: session.id, proof })).published) published++; }
     catch (error) { if (denied(error)) redirect("/app/schedule?error=ACCESS_DENIED"); throw error; }
     if (!await stillAdmitted()) redirect("/app/schedule?error=ACCESS_DENIED");
   }
   revalidatePath("/app/schedule");
-  redirect(`/app/schedule?week=${encodeURIComponent(weekStart)}${published ? `&published=${locationIds.length === 1 ? encodeURIComponent(locationIds[0]) : "all"}` : "&error=NO_SCHEDULE"}`);
+  redirect(`${returnTo ?? `/app/schedule?week=${encodeURIComponent(weekStart)}`}${published ? `&published=${!combined && locationIds.length === 1 ? encodeURIComponent(locationIds[0]) : "all"}` : "&error=NO_SCHEDULE"}`);
 }

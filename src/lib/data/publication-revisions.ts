@@ -1,3 +1,4 @@
+import { OperationalAuthorizationError } from "../company-access/operational-scope.server";
 import { databaseDate as dateValue } from './database-date';
 import {queryRows} from "../db";
 import {applicationSql} from "@/lib/data/app-sql";
@@ -153,8 +154,10 @@ export async function publishScheduleWithRevision(input: {
 
 /** Release held edits for one authorized location, or use the Owner's whole-week command. */
 export async function publishScheduleChanges(input: {
-  weekStart: string; managerId: string; proof: SessionMutationProof; locationId?: string;
+  weekStart: string; managerId: string; proof: SessionMutationProof; locationId?: string; draftLocationIds?: readonly string[];
 }, executor?: SqlExecutor): Promise<{ published: boolean; revision?: PublicationRevision }> {
+  const selectedDrafts = new Set(input.draftLocationIds);
+  if (selectedDrafts.size && (input.proof.employee.role !== 'OWNER' || input.locationId)) throw new OperationalAuthorizationError();
   const result = await commitPublishedWeekChange({
     weekStarts:[input.weekStart],actorEmployeeId:input.managerId,proof:input.proof,sourceType:'PUBLISH',
     publicationLocationId:input.locationId,
@@ -165,8 +168,11 @@ export async function publishScheduleChanges(input: {
         ? pending.changes.some(change => [change.before?.locationId, change.after?.locationId].includes(locationId)) ||
           (!pending.latest && state.schedules.some(s => s.weekStart === input.weekStart && s.locationId === locationId && s.status === 'PUBLISHED'))
         : pending.hasPendingChanges;
-      if (!eligible) return {statements:[],afterSchedules:state.schedules,afterShifts:state.shifts};
-      return {statements:[{text:'SELECT 1 AS publish_changes',values:[]}],afterSchedules:state.schedules,afterShifts:state.shifts,
+      const drafts = state.schedules.filter(schedule => schedule.weekStart === input.weekStart && schedule.status === 'DRAFT' && selectedDrafts.has(schedule.locationId));
+      if (!eligible && !drafts.length) return {statements:[],afterSchedules:state.schedules,afterShifts:state.shifts};
+      const ids = new Set(drafts.map(schedule => schedule.id));
+      return {statements:drafts.length ? [{text:"UPDATE schedules SET status='PUBLISHED',published_by=$2,published_at=now() WHERE id=ANY($1::text[])",values:[[...ids],input.managerId]}] : [{text:'SELECT 1 AS publish_changes',values:[]}],
+        afterSchedules:state.schedules.map(schedule => ids.has(schedule.id) ? {...schedule,status:'PUBLISHED' as const} : schedule),afterShifts:state.shifts,
         publishWeekStarts:[input.weekStart],affectedLocationId:locationId,publicationLocationId:locationId};
     }},executor);
   return {published:result.committed&&result.revisions.length>0,...(result.revisions[0]?{revision:result.revisions[0]}:{})};

@@ -6,7 +6,8 @@ rs.mock("next/navigation", () => ({ redirect: (url: string) => { throw Object.as
 rs.mock("@/lib/auth/session", () => ({ requireSessionMutationProof: async () => ({ employee: { id: "QAOWNER", role: "OWNER" } }) }));
 rs.mock("@/lib/auth/permissions", () => ({ MANAGER_ROLES: ["OWNER", "MANAGER"], requireRoles: async () => ({ id: "QAOWNER", role: "OWNER" }) }));
 rs.mock("@/lib/data/schedule-publication-review", () => ({ getSchedulePublishReadiness: async (_week: string, locationId: string) => ({ hasWarnings: !!f.warnings[locationId] }) }));
-rs.mock("@/lib/data/publication-revisions", () => ({ publishScheduleWithRevision: async ({ locationId }: { locationId: string }) => { f.events.push(`publish:${locationId}`); f.published.push(locationId); return { published: true }; } }));
+rs.mock("@/lib/data/schedules", () => ({ listScheduleStatuses: async () => [{locationId:"loc-1",status:"PUBLISHED"}] }));
+rs.mock("@/lib/data/publication-revisions" , () => ({ publishScheduleChanges: async ({draftLocationIds}:{draftLocationIds:string[]}) => { f.events.push("combined:"+draftLocationIds.join(","));return {published:true}; }, publishScheduleWithRevision: async ({ locationId }: { locationId: string }) => { f.events.push(`publish:${locationId}`); f.published.push(locationId); return { published: true }; } }));
 rs.mock("@/lib/company-access/operational-scope.server", () => ({
   isOperationalAuthorizationError: (error: unknown) => !!(error as { denied?: boolean })?.denied,
 }));
@@ -44,4 +45,14 @@ it("refuses an invalid week or no locations, and stops when access changes mid-w
   f.deniedAfter = true;
   expect(await run(form(["loc-1", "loc-2"]))).toBe("/app/schedule?error=ACCESS_DENIED");
   expect(f.published).toEqual([]);
+});
+
+it('reviews the held location warning and publishes the draft plus held changes together from the original roster', async () => {
+ const data=form(['loc-2']);data.set('includeHeldChanges','yes');data.set('rosterReturn','/app/schedule?week=2026-10-26&location=loc-2');
+ f.warnings['loc-1']=true;
+ expect(await run(data)).toContain('rosterReturn=%2Fapp%2Fschedule%3Fweek%3D2026-10-26%26location%3Dloc-2#publish-review');
+ expect(f.events).not.toContain('combined:loc-2');
+ data.set('confirmWarnings','yes');
+ expect(await run(data)).toBe('/app/schedule?week=2026-10-26&location=loc-2&published=all');
+ expect(f.events.filter(event=>event.startsWith('combined:'))).toEqual(['combined:loc-2']);
 });

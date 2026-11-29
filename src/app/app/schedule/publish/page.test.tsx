@@ -24,7 +24,7 @@ rs.mock("@/lib/company-access/operational-read.server", () => ({
     state: "ready", authority: "fixture", observedAt: "2026-10-30T12:00:00Z", validForMs: 15000,
     data: { locations: [{ id: "loc-1", name: "Calle Loíza", shortName: "Calle Loíza", status: "DRAFT", shiftCount: 2 }], publishLocationIds: ["loc-1"], review: [] },
   }),
-  readSchedulePendingChanges: async () => f.pending ? { state: "ready", data: f.pending } : { state: "unavailable", reason: "read_failed" } }));
+  readSchedulePendingChanges: async () => f.pending === "unavailable" ? {state:"unavailable",reason:"read_failed"} : f.pending ? { state: "ready", data: f.pending } : { state:"ready", data:{hasPendingChanges:false,pendingCount:0,changes:[],locations:[]} } }));
 const value = (startTime: string, endTime: string) => ({ employeeId: "e1", employeeName: "Dana Kim", locationId: "loc-1", date: "2026-11-03", startTime, endTime, positionId: null, positionName: null, isDesignatedLead: false, notes: null });
 const pendingData = (canPublish = true) => ({ weekStart: "2026-11-02", hasPendingChanges: true, pendingCount: 2, neverCaptured: false, latestRevision: null, canPublish, truncated: false,
   locations: [{ locationId: "loc-1", locationName: "Condado", pendingCount: 2 }],
@@ -110,7 +110,9 @@ it("lists changes to the published week and publishes them once with Publish cha
 
 it("publishes drafts and held changes together, and tells a location Manager who publishes", async () => {
   f.pending = pendingData();
-  expect(await html()).toContain(">Publish Dorado and changes<");
+  const combined = await html();
+  expect(combined).toContain(">Publish Dorado and changes<");
+  expect(combined).toContain('name="includeHeldChanges" value="yes"');
   f.statuses = [{ locationId: "loc-1", status: "PUBLISHED" }];
   f.pending = pendingData(false);
   const out = await html();
@@ -140,4 +142,13 @@ it("a Manager without Publish schedules is told which permission is missing, not
   expect(out).toContain("An Owner can give it to you.");
   expect(out).not.toContain("Company-wide access needed");
   expect(out).not.toContain("Sign in again");
+});
+
+it("never calls an unread week published and shows unstarted sites alongside a published one", async () => {
+ f.statuses=[{locationId:"loc-1",status:"PUBLISHED"}];
+ expect(await html()).toContain(">Not started<");
+ f.pending="unavailable";
+ const out=await html();
+ expect(out).toContain("Build and publish unavailable");
+ expect(out).not.toContain(">Published<");
 });
