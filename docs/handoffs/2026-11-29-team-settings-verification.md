@@ -25,3 +25,9 @@ Validation: `hours-final-unit.log` 34 passed, `hours-integration.log` 17 passed 
 This pass does **not** certify every initial inventory control. The common `live-owner-review/owner-audit/staffing-ledger.json` preserves pending rows; `remaining-controls.json` identifies exact controls still needing independent interaction. Global-feature policies, branding upload, clocker enrollment/recovery, recovery links, pay configuration and device-only operations must not be inferred from a successful list view. No external delivery, physical-device enrollment or hosted writes occurred.
 
 Rams was not rerun: the parent recorded Free quota 15/15 exhausted and prohibited duplicate/paid calls. Actual browser geometry, keyboard and reflow evidence is provided; automated design review remains unavailable under that quota.
+
+## Closing receipt
+
+`workspace-write.json` verifies company name save, reload and restoration to `Northside QA Workforce`; `team-filters.json` verifies all four status filters and workspace destination. `settings-routes.json` verifies named destinations, with activity/time-off/features content corrected in `settings-settled.json`; loading rows remain explicitly unverified. These receipts do not certify every nested global Settings write.
+
+The spare runtime closed at `2026-11-29T23:04:20.997Z`, before the later transfer request. `closure.json` verifies its port closed and ownership metadata closed. The wrapper stopped and removed its owned PostgreSQL cluster. Source attestation correctly rejected the deliberate mid-run candidate edits after application/database teardown (`runtime.log`); this was an interactive candidate check, not an untouched-source qualification. Its owned `.next` cache was removed after verified closure. Shared 57010 remained running and untouched.
