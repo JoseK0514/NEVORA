@@ -172,7 +172,7 @@ const words = {
     clockInOnTablet: (place: string) => `Poncha entrada en la tableta de ${place}`,
     takeBreaksThere: 'Ahí también ponchas descansos y salida',
     shiftDetails: 'Detalles del turno', shiftDetailsFor: (day: string) => `Detalles del turno, ${day}`,
-    rightNow: 'Ahora mismo', timeTab: 'Tiempo', openTime: 'Abrir Tiempo',
+    rightNow: 'Ahora mismo', timeTab: 'Horas', openTime: 'Abrir Horas',
     comingUp: 'Próximos turnos', seeAll: 'Ver todos', seeAllShifts: 'Ver todos los turnos',
     respondBy: (when: string) => `Responde antes del ${when}`, respondByShort: (when: string) => `Antes del ${when}`,
     review: 'Revisar', reviewItem: (title: string) => `Revisar: ${title}`,

@@ -15,3 +15,8 @@ it('keeps the in-progress count readable for one or more shifts', () => {
   expect(copy.es.countSoFar.replace('{count}', '1 turno')).toBe('Llevas 1 turno');
   expect(copy.es.countSoFar.replace('{count}', '2 turnos')).toBe('Llevas 2 turnos');
 });
+
+it('names the same Spanish destination in the page, instructions and portal navigation', () => {
+  expect(copy.es.time).toBe('Horas');
+  expect(copy.es.toFixADayYouAlreadyClockedOpenItFrom).toContain('desde Horas');
+});

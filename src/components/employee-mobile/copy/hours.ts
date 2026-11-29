@@ -5,7 +5,7 @@ import { copy as approvedHours } from '../hours-copy';
  * (docs/design/voice.md: tú, sentence case, the glossary: "Tarjeta de tiempo", "Solicitud de corrección", "gerente",
  * "Ponche", "Descanso", "Pago"; buttons in the infinitive). The page names its tab "Time" or "Hours" and Pay's link
  * "Pay"; `tabName` gives those names in the person's language and leaves any other name as it is. */
-const namesEs: Record<string, string> = {Time: 'Tiempo', Hours: 'Horas', Pay: 'Pago'};
+const namesEs: Record<string, string> = {Time: 'Horas', Hours: 'Horas', Pay: 'Pago'};
 const en = {
   tabName: (name: string) => name,
   loadingTime: 'Loading your time…',

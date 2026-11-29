@@ -293,7 +293,7 @@ export const copy = {
     // src/components/employee-b/time-b.tsx:251
     requestsYouSendStayHereUntilYourManagerDecides: "Las solicitudes que envías se quedan aquí hasta que tu gerente decida.",
     // src/components/employee-b/time-b.tsx:255
-    toFixADayYouAlreadyClockedOpenItFrom: "Para corregir un día que ya ponchaste, ábrelo desde Tiempo.",
+    toFixADayYouAlreadyClockedOpenItFrom: "Para corregir un día que ya ponchaste, ábrelo desde Horas.",
     // src/components/employee-b/time-b.tsx:257
     showingYourRequestsCountMostRecentRequests: "Se muestran tus {requestsCount} solicitudes más recientes.",
     // src/components/employee-b/time-b.tsx:263
@@ -385,6 +385,6 @@ export const copy = {
     // src/components/employee-b/time-b.tsx:280
     approved: "Aprobado",
     // src/components/employee-b/time-b.tsx:308
-    time: "Tiempo",
+    time: "Horas",
   },
 } as const;

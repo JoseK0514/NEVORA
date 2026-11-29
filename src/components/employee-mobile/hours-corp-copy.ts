@@ -337,7 +337,7 @@ export const copy = {
     // src/components/employee-mobile/hours-corp.tsx:65
     fixMyTime: "Corregir mi tiempo",
     // src/components/employee-mobile/hours-corp.tsx:69
-    time: "Tiempo",
+    time: "Horas",
     // src/components/employee-mobile/hours-corp.tsx:73
     timeStatus: "Estado de tu tiempo",
     // src/components/employee-mobile/hours-corp.tsx:84
@@ -475,7 +475,7 @@ export const copy = {
     // src/components/employee-mobile/hours-corp.tsx:240
     showingYourRequestsCountMostRecentRequests: "Se muestran tus {requestsCount} solicitudes más recientes.",
     // src/components/employee-mobile/hours-corp.tsx:241
-    toFixADayYouAlreadyClockedOpenItFrom: "Para corregir un día que ya ponchaste, ábrelo desde Tiempo.",
+    toFixADayYouAlreadyClockedOpenItFrom: "Para corregir un día que ya ponchaste, ábrelo desde Horas.",
     // src/components/employee-mobile/hours-corp.tsx:247
     breakBreakName: "Descanso · {breakName}",
     // src/components/employee-mobile/hours-corp.tsx:248

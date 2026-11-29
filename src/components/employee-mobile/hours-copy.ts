@@ -143,7 +143,7 @@ export const copy = {
     // src/components/employee-mobile/hours.tsx:79
     thisDayIsnTInYourRecentTimePastTimecards: "Este día no está en tu tiempo reciente. Las semanas anteriores están en Tarjetas anteriores.",
     // src/components/employee-mobile/hours.tsx:84
-    yourTimeDidnTLoadGoBackToTimeAnd: "No pudimos cargar tu tiempo. Vuelve a Tiempo e inténtalo de nuevo.",
+    yourTimeDidnTLoadGoBackToTimeAnd: "No pudimos cargar tu tiempo. Vuelve a Horas e inténtalo de nuevo.",
     // src/components/employee-mobile/hours.tsx:92
     yourCorrectionSourcesCouldnTBeCheckedReturnToHours: "No pudimos verificar los datos para tu corrección. Vuelve a Horas para revisar tus registros.",
   },
