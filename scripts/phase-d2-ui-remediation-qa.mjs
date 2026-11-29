@@ -292,8 +292,27 @@ export async function verifyD2UiRemediation({app,browser,engine,evidence,report,
    const commit=ask.getByRole('button',{name:`Decline correction for ${name}`,exact:true});await commit.focus();await commit.press('Enter');
    await mp.locator('.manager-corrections-notice[data-result]').getByText('Correction declined',{exact:true}).waitFor();
    await mp.waitForFunction(n=>document.querySelectorAll('.manager-correction-row').length===n,1-i);
-   observations.keyboard.push({stage:'after-decision',remaining:1-i,focus:await mp.evaluate(()=>({tag:document.activeElement?.tagName,id:document.activeElement?.id,text:document.activeElement===document.body?'body':document.activeElement?.textContent?.slice(0,100)}))});
+   const focusTarget=mp.locator(i===0?'.manager-correction-row':'.manager-corrections-notice[data-result]');
+   await mp.waitForFunction(selector=>document.activeElement===document.querySelector(selector),i===0?'.manager-correction-row':'.manager-corrections-notice[data-result]');
+   assert(await focusTarget.evaluate(el=>document.activeElement===el));
+   observations.keyboard.push({stage:'after-decision',remaining:1-i,target:i===0?'next pending row':'result notice',focused:true});
   }
+  checked(`${engine}: keyboard declines restore focus to the next pending row then result notice`);
+  // A user who moves away while the decision is pending keeps that chosen destination.
+  const extra=await submit('ENTRY_BOUNDARY',add(raw.start,36),add(raw.finish,-36));await restorePage();
+  const extraRow=mp.locator(`[id="correction-${extra}"]`);await extraRow.waitFor();
+  await extraRow.getByRole('button',{name:`Decline correction for ${name}`,exact:true}).press('Enter');
+  let releaseDecision,decisionStarted;const heldDecision=new Promise(resolve=>releaseDecision=resolve),decisionSeen=new Promise(resolve=>decisionStarted=resolve);
+  const holdDecision=async route=>{if(route.request().method()==='POST'){decisionStarted();await heldDecision;}await route.continue();};
+  await mp.route('**/api/manager/time-corrections',holdDecision);
+  const extraCommit=extraRow.locator('.b-ask').getByRole('button',{name:`Decline correction for ${name}`,exact:true});await extraCommit.focus();await extraCommit.press('Enter');await decisionSeen;
+  const elsewhere=mp.locator('a[href="/app/timecards"]').filter({visible:true}).first();await elsewhere.focus();assert(await elsewhere.evaluate(el=>document.activeElement===el));
+  const completedRead=mp.waitForResponse(response=>new URL(response.url()).pathname==='/api/manager/time-corrections'&&response.request().method()==='GET');
+  releaseDecision();assert.equal((await completedRead).status(),200);await extraRow.waitFor({state:'detached'});await mp.getByText('Correction declined',{exact:true}).waitFor();
+  await mp.getByText('Loading correction requests',{exact:true}).waitFor({state:'hidden'});
+  assert(await elsewhere.evaluate(el=>document.activeElement===el),'A completed correction must not steal a user-selected focus destination');
+  await mp.unroute('**/api/manager/time-corrections',holdDecision);
+  observations.keyboard.push({stage:'decision-focus-moved-away',preserved:true});checked(`${engine}: decision completion preserves focus moved elsewhere`);
   assert.equal((await q('SELECT count(*)::int AS count FROM nevora_pending_time_corrections WHERE employee_id=$1',[employeeId]))[0].count,0);
   const emptyPage=await owner.newPage();emptyPage.setDefaultTimeout(15000);
   try{

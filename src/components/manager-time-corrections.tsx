@@ -41,8 +41,8 @@ export function pausedCorrectionNotice(notice:string|null){return [unknownNotice
  * so the line says so and no empty state is drawn under it. */
 function CorrectionNotice({notice,last,lang}:{notice:string;last:boolean;lang:PortalLang}){
   const t=managerTimeCorrectionsCopy(lang);
-  if(notice===approvedNotice)return <div className="manager-corrections-notice" data-result=""><DecisionResult tone="done" title={t.approvedTitle} line={last?t.nothingElse:t.approvedLine}/></div>;
-  if(notice===rejectedNotice)return <div className="manager-corrections-notice" data-result=""><DecisionResult tone="closed" icon={<PencilSimpleIcon weight="bold"/>} title={t.declinedTitle} line={last?t.nothingElse:t.declinedLine}/></div>;
+  if(notice===approvedNotice)return <div className="manager-corrections-notice" data-result="" tabIndex={-1}><DecisionResult tone="done" title={t.approvedTitle} line={last?t.nothingElse:t.approvedLine}/></div>;
+  if(notice===rejectedNotice)return <div className="manager-corrections-notice" data-result="" tabIndex={-1}><DecisionResult tone="closed" icon={<PencilSimpleIcon weight="bold"/>} title={t.declinedTitle} line={last?t.nothingElse:t.declinedLine}/></div>;
   return <div className="manager-corrections-notice" data-note=""><BCallout tone="amber" icon={notice===unknownNotice?'unknown':'check'} role="status">{noticeIn(notice,lang)}</BCallout></div>;
 }
 /** Jose (Nov 21, 2026): Decline asks first. The first tap opens the question in place of the two buttons and sends
@@ -122,11 +122,33 @@ export function ManagerTimeCorrectionsSurface({
   const mode=requestedMode==='ready'&&snapshot?.state!=='ready'?'unavailable':requestedMode;
   const ready=mode==='ready'&&snapshot?.state==='ready'?snapshot:null;
   usePrivateFragmentFocus('correction-',!!ready);
+  const sectionRef=useRef<HTMLElement>(null);
+  const decisionFocus=useRef<{requestId:string;row:HTMLElement}|null>(null);
+  useEffect(()=>{
+    const moved=(event:FocusEvent)=>{const pending=decisionFocus.current;if(pending&&event.target!==document.body&&!pending.row.contains(event.target as Node))decisionFocus.current=null;};
+    document.addEventListener('focusin',moved);
+    return()=>document.removeEventListener('focusin',moved);
+  },[]);
+  useEffect(()=>{
+    const pending=decisionFocus.current;if(!pending)return;
+    if(!ready){if(mode!=='loading'&&mode!=='reconnecting')decisionFocus.current=null;return;}
+    if(ready.requests.some(item=>item.id===pending.requestId)){if(!busyId&&notice)decisionFocus.current=null;return;}
+    decisionFocus.current=null;
+    // The committed row disappeared. Restore only lost keyboard focus, never a new destination chosen meanwhile.
+    if(document.visibilityState==='hidden'||!document.hasFocus()||(document.activeElement!==document.body&&document.activeElement?.isConnected))return;
+    const target=sectionRef.current?.querySelector<HTMLElement>('.manager-correction-row')??sectionRef.current?.querySelector<HTMLElement>('.manager-corrections-notice[data-result]');
+    if(target?.getClientRects().length)target.focus({preventScroll:true});
+  },[ready,mode,busyId,notice]);
+  const decide=(item:ManagerCorrectionItem,decision:'APPROVE'|'REJECT')=>{
+    const active=document.activeElement,row=active?.closest<HTMLElement>('.manager-correction-row');
+    decisionFocus.current=row&&active?.matches(':focus-visible')?{requestId:item.id,row}:null;
+    onDecision(item,decision);
+  };
   const count=ready?.requests.length??0;
   // Phase 2 gate (Nov 23): without access nothing below is theirs to review, so the band says no more than the card.
   const denied=mode==='not_allowed'||mode==='access_lost';
   const bandLine=band&&!denied?`${count?t.waiting(count):''}${t.bandNote(ready?.timeZone??band.zone)}`:null;
-  return <>{band?<>{bandLine?<p className="c-phone-sub">{bandLine}</p>:null}<CorpTitle id="tcx-title" title={t.title} sub={bandLine??undefined} wide/></>:null}<section className="manager-corrections" data-band={band?'':undefined} aria-labelledby="manager-corrections-title">
+  return <>{band?<>{bandLine?<p className="c-phone-sub">{bandLine}</p>:null}<CorpTitle id="tcx-title" title={t.title} sub={bandLine??undefined} wide/></>:null}<section ref={sectionRef} className="manager-corrections" data-band={band?'':undefined} aria-labelledby="manager-corrections-title">
     {/* Copy table 49: when nothing is waiting, the header's "Correction requests 0" would repeat the empty state, so it is
       kept for screen readers only. */}
     <header className={band||(ready&&!ready.requests.length)?"manager-corrections-header sr-only":"manager-corrections-header"}>
@@ -161,7 +183,7 @@ export function ManagerTimeCorrectionsSurface({
           <p className="manager-correction-reason"><span className="manager-correction-reason__k">{t.theirReason}</span><q>{item.reason}</q></p>
           {item.requestedByName?<p className="manager-correction-provenance">{t.requestedBy(item.requestedByName)}</p>:null}
           {item.isSelf?<p className="manager-correction-self" role="note">{t.selfReview}</p>:null}
-          <CorrectionDecide name={item.employeeName} disabled={item.isSelf||busyId!==null||retry!==null} onDecision={decision=>onDecision(item,decision)} lang={lang}/>
+          <CorrectionDecide name={item.employeeName} disabled={item.isSelf||busyId!==null||retry!==null} onDecision={decision=>decide(item,decision)} lang={lang}/>
         </article>)}
       </div>:notice===approvedNotice||notice===rejectedNotice?null:<div className="manager-corrections-state">{/* Phase 8 (a.md #10): the kit's empty state (grey tray, one line, one way on), left-aligned at a state card's width. */}
         <BState kind="empty" title={t.emptyTitle} line={t.emptyLine} quiet={<Link className="b-link" href="/app/timecards">{t.goToTimecards}</Link>}/></div>}
