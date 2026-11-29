@@ -1,4 +1,5 @@
 'use client';
+import {useAccountBack} from '../employee-mobile/account-back';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { BellRingingIcon } from '@phosphor-icons/react/dist/ssr/BellRinging';
 import { BellSlashIcon } from '@phosphor-icons/react/dist/ssr/BellSlash';
@@ -90,12 +91,13 @@ function ring(p: Props, busy: boolean) {
  * back to Notifications, one card with the state as a 64px ring, its explanation and the stacked pill actions, and the
  * two confirmations as their own cards. Same words, controls, handlers and data-native-* hooks as the card view. */
 export function NativeDeviceSettingsB(p: Props) {
+    const back = useAccountBack({href: '/app/notifications', label: 'Notifications'});
     const d = describe(p), s = d.s;
     const cls = (which: typeof d.main) => `b-btn b-btn--${d.main === which ? 'teal' : 'quiet nd-btn-2'} b-btn--big b-btn--full`;
     const refresh = <button key="refresh" type="button" className={cls('refresh')} onClick={p.onRefresh}>Check again</button>;
     const setup = d.setup ? <button key="setup" type="button" className={cls('setup')} data-native-review-setup onClick={p.onReviewSetup}>Review app setup</button> : null;
     return <BScreen back>
-    <BHero back={{ href: '/app/notifications', label: 'Notifications' }} title="Alerts" titleId="b-native-alerts-title"/>
+    <BHero back={back} title="Alerts" titleId="b-native-alerts-title"/>
     <BStack>
       {/* Review B6 (NV-211): "This device" is the centred stack's eyebrow, not a left header over centred content. NV-060:
         * a failure's own message sits in the card under its explanation (amber ink), not in a teal note under the card. */}
@@ -132,8 +134,9 @@ export function NativeDeviceSettingsB(p: Props) {
 }
 /** The phone app's Alerts page when the workplace hasn't made app alerts available (Direction B). */
 export function NativeAlertsUnavailableB() {
+    const back = useAccountBack({href: '/app/notifications', label: 'Notifications'});
     return <BScreen back>
-    <BHero back={{ href: '/app/notifications', label: 'Notifications' }} title="Alerts" titleId="b-native-alerts-title"/>
+    <BHero back={back} title="Alerts" titleId="b-native-alerts-title"/>
     <BStack>
       <section className="b-card nd-card" aria-labelledby="nd-device-h">
         <div className="nd-state"><h2 className="nd-eyebrow" id="nd-device-h">This device</h2><Ring tone="grey"><BellSlashIcon size={28} weight="bold"/></Ring>

@@ -51,7 +51,7 @@ it('selected day, today, current-week return and calendar destination retain nat
  // On the current week the arrows are enough; another week offers Today back to the current one.
  expect(output).not.toContain('>Today</a>');
  expect(html({weekStart:'2026-10-19'})).toContain('href="/app/schedule?week=2026-10-12&amp;day=2026-10-12">Today</a>');
- expect(output).toContain('/app/profile#employee-calendar-title');
+ expect(output).toContain('href="/app/profile/calendar?from=schedule&amp;week=2026-10-12&amp;day=2026-10-14"');
 });
 
 const open={id:'open-1',date:'2026-10-14',startTime:'09:00',endTime:'17:00',location:'North Office',position:'Barista',href:'/app/exchange?tab=available#request-open-1'};

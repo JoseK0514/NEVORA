@@ -11,6 +11,7 @@ import {UserCheckIcon} from '@phosphor-icons/react/dist/ssr/UserCheck';
 import {BButtonLink, BCard, BChip, BHero, BIcon, BList, BRow, BScreen, BStack} from '../owner-b/b-kit';
 import {BDoneArrival} from '../owner-b/b-arrival';
 import {BCardNote, BDay, Dotted, Range} from './parts';
+import {accountToolFromSchedule} from '@/lib/employee-account-tool-navigation';
 import {ExchangeHeroB, OpenShiftsEmptyB} from './requests-b';
 import {PostedShiftsLink} from './posted-shifts-link';
 import {workCopy} from './work-copy';
@@ -183,7 +184,7 @@ export function OpenShiftsB({backHref, weekStart, rows, empty, blocked, unavaila
     <BStack>
       {rows === null ? <BCard title={t.openShifts}><div className="es-state"><p className="b-state">{t.couldntCheckOpen}</p>
         <BButtonLink href={unavailableHref} kind="quiet" full>{t.openShiftRequests}</BButtonLink></div><PostedShiftsLink weekStart={weekStart} lang={lang}/></BCard>
-        : empty ? <BCard label={t.openShifts}><OpenShiftsEmptyB/><PostedShiftsLink weekStart={weekStart} lang={lang}/></BCard>
+        : empty ? <BCard label={t.openShifts}><OpenShiftsEmptyB alertsHref={accountToolFromSchedule('device-alerts', {week: weekStart, view: 'open'})}/><PostedShiftsLink weekStart={weekStart} lang={lang}/></BCard>
         : <BCard title={t.youCanPickUp} count={rows.filter(row => !row.requested).length || undefined}>
           <BList>{rows.map(row => <BRow key={row.id} lead={<BDay date={row.date} spoken lang={lang}/>} title={row.hours}
             chip={row.requested ? <BChip tone="amber">{t.waiting}</BChip> : undefined}

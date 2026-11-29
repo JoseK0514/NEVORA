@@ -24,6 +24,7 @@ import {profileCopy} from '../employee-mobile/profile-copy';
 import type {CalendarCommand} from '../../lib/calendar/types';
 import type {CalendarClientState} from '../../lib/calendar/client';
 import type {DeviceSnapshot} from '../../lib/notifications/device-client';
+import {useAccountBack} from '../employee-mobile/account-back';
 import {deviceAlertsCopy} from '../employee-mobile/device-alerts-copy';
 import {deviceFeedback} from '../employee-mobile/device-feedback-copy';
 import type {DeletionFormState} from '@/app/app/account/delete/actions';
@@ -88,10 +89,10 @@ export function EmployeeProfileB({state, onRetry, lang, passkeys, policies, endi
           </div></li></ul>
         </BCard>
         {/* Phase 4 (EM-030): the same card for an Employee and a Lead; both use both features. */}
-        <div className="eb-desk eb-calalerts"><BCard title={t.calendarAlerts} id="b-profile-calendar"><ul className="b-list">
-          <li className="b-li"><Link className="b-row b-row--link" href="/app/profile/calendar"><BIcon tone="grey"><CalendarPlusIcon weight="bold" /></BIcon>
+        <div className="eb-calalerts"><BCard title={t.calendarAlerts} id="b-profile-calendar"><ul className="b-list">
+          <li className="b-li"><Link className="b-row b-row--link" href="/app/profile/calendar?from=profile"><BIcon tone="grey"><CalendarPlusIcon weight="bold" /></BIcon>
             <span className="b-row__tx"><span className="b-row__t"><span className="b-row__tt">{t.addCalendar}</span></span><span className="b-row__s">{t.calendarSub}</span></span><Chev /></Link></li>
-          <li className="b-li"><Link className="b-row b-row--link" href="/app/profile/device-alerts"><BIcon tone="grey"><BellIcon weight="bold" /></BIcon>
+          <li className="b-li"><Link className="b-row b-row--link" href="/app/profile/device-alerts?from=profile"><BIcon tone="grey"><BellIcon weight="bold" /></BIcon>
             <span className="b-row__tx"><span className="b-row__t"><span className="b-row__tt">{t.alerts}</span></span><span className="b-row__s">{copy.alertsSub}</span></span><Chev /></Link></li>
         </ul></BCard></div>
         {/* Review B6 (NV-293): "Security" when it holds passkeys; "Account" when deletion is all it holds. */}
@@ -126,12 +127,13 @@ type CalendarBProps = Omit<CalendarClientState, 'pendingKind'> & {pendingKind?: 
 export function EmployeeCalendarB({status, url, paused, busy, notice, pendingKind, onCommand, onCopy, onRetry, confirmation, open, onOpen, onAsk, onCancel, onConfirm, feedbackRef, confirmRef, resetRef, revokeRef}: CalendarBProps) {
   const available = !paused && status && 'authority' in status, active = available && status.state === 'active', unknown = !!pendingKind;
   const copy = accountCopy(usePortalLang()), t = copy.calendar, c = copy.common;
+  const back = useAccountBack({href: '/app/more', label: c.more});
   const currentUrl = active ? url : null, confirmationCurrent = active && !busy && !unknown && confirmation && confirmation.generation === status.generation;
   // Final polish, round 2 (M2): a setting's state in a card header has one look, the chip: teal while it is on ("Active",
   // "On"), grey while it is off or unavailable, as on Alerts on this device. (Final review C, row 16, drew "Off" as words.)
   const chip = !available ? null : active ? <BChip tone="teal">{t.active}</BChip> : <BChip>{status.state === 'revoked' ? t.turnedOff : t.off}</BChip>;
   return <BScreen back>
-    <BHero back={{href: '/app/more', label: c.more}} title={t.title} titleId="b-calendar-title" sub={t.sub} />
+    <BHero back={back} title={t.title} titleId="b-calendar-title" sub={t.sub} />
     <BStack>
       <section className="b-card" aria-labelledby="b-calendar-heading" aria-busy={busy}>
         <div className="b-card__h"><h2 id="b-calendar-heading">{t.subscription}</h2>{chip}</div>
@@ -201,6 +203,7 @@ type AlertsBProps = {snapshot: DeviceSnapshot | null; paused: boolean; enabled: 
 export function EmployeeAlertsB({confirmationRef, feedbackRef, turnOffRef, ending, ...p}: AlertsBProps) {
   const s = p.snapshot, allowed = p.enabled && !p.paused && !s?.accessChanged, state = allowed ? s?.state : null, busy = state === 'loading' || state === 'pending', cleanup = !!s?.cleanupPending;
   const lang = usePortalLang(), copy = accountCopy(lang), t = copy.alerts, c = copy.common;
+  const back = useAccountBack({href: '/app/notifications', label: c.notifications});
   const title = !p.enabled ? t.tNotEnabled : p.paused ? t.tPaused : s?.accessChanged ? t.tAccess : !s ? t.tChecking : cleanup ? t.tCleanup : state === 'enabled' ? t.tOn : state === 'denied' ? t.tDenied : state === 'revoked' ? t.tRevoked : state === 'install' ? t.tInstall : state === 'unavailable' ? t.tUnavailable : state === 'error' ? t.tError : busy ? t.tChecking : t.tOff;
   const chip = !p.enabled ? <BChip>{c.unavailable}</BChip> : !allowed || !s || busy ? null : cleanup ? <BChip tone="amber">{c.check}</BChip> : state === 'enabled' ? <BChip tone="teal">{t.on}</BChip> : state === 'denied' ? <BChip tone="red">{t.blocked}</BChip> : state === 'error' || state === 'revoked' ? <BChip tone="amber">{c.check}</BChip> : <BChip>{t.off}</BChip>;
   const settled = allowed && s && !busy && !p.confirm;
@@ -216,7 +219,7 @@ export function EmployeeAlertsB({confirmationRef, feedbackRef, turnOffRef, endin
     : cleanup ? t.xCleanup : state === 'enabled' ? t.xOn : state === 'denied' ? t.xDenied : state === 'revoked' ? t.xRevoked : state === 'install' ? t.xInstall : state === 'unavailable' ? t.xUnavailable : state === 'error' ? t.xError : state === 'dismissed' ? t.xDismissed : t.xReady;
   const checking = p.enabled && !p.paused && !s?.accessChanged && (!s || busy);
   return <BScreen back>
-    <BHero back={{href: '/app/notifications', label: c.notifications}} title={t.title} titleId="b-alerts-title" sub={t.sub} />
+    <BHero back={back} title={t.title} titleId="b-alerts-title" sub={t.sub} />
     <BStack>
       {ending ? <BCard><p className="b-state eb-pad" role="status">{c.signingOut}</p></BCard> : <>
         <section className="b-card" aria-labelledby="b-device-status-title" aria-busy={allowed && (busy || !s)}>

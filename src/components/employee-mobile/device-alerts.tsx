@@ -53,13 +53,14 @@ export function EmployeeDeviceAlertsView({confirmationRef,feedbackRef,turnOffRef
  </div>;
 }
 
-export function EmployeeDeviceAlertsPage({enabled,nativeApp=false}:{enabled:boolean;nativeApp?:boolean}){
+export function EmployeeDeviceAlertsPage({enabled,nativeApp=false,back}:{enabled:boolean;nativeApp?:boolean;back?:{href:string;label:string}}){
  const t=deviceAlertsCopy[usePortalLang()];
  // The phone app (Direction B, Nov 9, 2026): the Alerts screen as the browser draws it, with the card view kept for a phone
  // held sideways; when the workplace hasn't made app alerts available, the same note on the Direction B card.
- return nativeApp?<EmployeeAccountFrame title={t.alerts} back={{href:'/app/notifications',label:t.notifications}}>{enabled?<NativeDeviceSettings page/>:<><NativeAlertsUnavailableB/><p className="c-note">{t.appNotAvailable}</p></>}</EmployeeAccountFrame>:<BrowserDeviceAlertsPage enabled={enabled}/>;
+ const returnLink = back ?? {href:'/app/notifications',label:t.notifications};
+ return nativeApp?<EmployeeAccountFrame className="em-account-tool" title={t.alerts} back={returnLink}>{enabled?<NativeDeviceSettings page/>:<><NativeAlertsUnavailableB/><p className="c-note">{t.appNotAvailable}</p></>}</EmployeeAccountFrame>:<BrowserDeviceAlertsPage enabled={enabled} back={returnLink}/>;
 }
-function BrowserDeviceAlertsPage({enabled}:{enabled:boolean}){
+function BrowserDeviceAlertsPage({enabled,back}:{enabled:boolean;back:{href:string;label:string}}){
  const t=deviceAlertsCopy[usePortalLang()];
  const owner=useEmployeeDevice(),[review,setReview]=useState<{generation:string|undefined}|null>(null),confirmation=useRef<HTMLDivElement>(null),feedback=useRef<HTMLDivElement>(null),trigger=useRef<HTMLButtonElement>(null),lastMessage=useRef('');
  // The phone screen (Direction B) draws the same state; focus goes to whichever of the two is on screen.
@@ -71,7 +72,7 @@ function BrowserDeviceAlertsPage({enabled}:{enabled:boolean}){
  const actions={onEnable:()=>{if(snapshot?.state==='dismissed'){owner?.reopen();return;}owner?.enable();},onRefresh:()=>owner?.refresh(),onPostpone:()=>owner?.postpone(),onInstall:()=>owner?.install(),onReview:()=>setReview({generation:snapshot?.server.ownershipGeneration}),
   onKeep:()=>{setReview(null);requestAnimationFrame(()=>shown(trigger.current,bTrigger.current)?.focus());},onTurnOff:()=>{if(review&&!currentReview)return;const generation=review?review.generation:snapshot?.cleanupPending?snapshot.cleanupGeneration:snapshot?.server.ownershipGeneration;setReview(null);owner?.turnOff(generation??null);},onTest:()=>owner?.test()};
  const view={snapshot,enabled,paused,canInstall:owner?.canInstall??false,confirm:currentReview,installMessage:owner?.installMessage,...actions};
- return <EmployeeAccountFrame title={t.alerts} back={{href:'/app/notifications',label:t.notifications}}>
+ return <EmployeeAccountFrame className="em-account-tool" title={t.alerts} back={back}>
   <EmployeeAlertsB {...view} ending={!!owner?.ending} confirmationRef={bConfirmation} feedbackRef={bFeedback} turnOffRef={bTrigger}/>
   {!owner?.ending?<EmployeeDeviceAlertsView {...view} confirmationRef={confirmation} feedbackRef={feedback} turnOffRef={trigger}/>:<p className="c-note" role="status">{t.signingOut}</p>}
  </EmployeeAccountFrame>;

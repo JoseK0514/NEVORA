@@ -11,6 +11,7 @@ import { BlockedOpenShifts } from './blocked-open-shifts';
 import { Celebration } from './celebration';
 import { ShiftSheetCorpRow, type ShiftSheetShift } from './employee-shift-sheet';
 import { CorpBody, CorpButtonLink, CorpCard, CorpLink, CorpNav, CorpNote, CorpPage, CorpPill, CorpRow, CorpRows, CorpTitle } from './corp/corp';
+import {accountToolFromSchedule} from '../lib/employee-account-tool-navigation';
 import { addDays, formatTime, weekDates, weekStartFor } from '../lib/date-utils';
 import { shiftBoundaryInstants } from '../lib/business-time';
 import { dayFmt, hasNotEnded, hours, hoursLabel, overnight, shiftMinutes, swappable, weekRange, type EmployeeMyScheduleProps, type OpenShift, type Shift } from './employee-my-schedule';
@@ -65,7 +66,7 @@ function OpenShiftCards({ open, weekStart, lang, t }: { open: EmployeeMySchedule
     {empty ? <section className="c-card" aria-labelledby="open-empty-title"><div className="c-esched__empty">
       <h2 className="c-esched__empty-title" id="open-empty-title">{t.noOpen}</h2>
       <p className="c-esched__empty-body">{t.offersShow}</p>
-      <Link className="c-link" href="/app/profile/device-alerts">{t.getAlerts}<CaretRightIcon className="c-esched__caret" weight="bold" aria-hidden="true" /></Link>
+      <Link className="c-link" href={accountToolFromSchedule('device-alerts', {week: weekStart, view: 'open'})}>{t.getAlerts}<CaretRightIcon className="c-esched__caret" weight="bold" aria-hidden="true" /></Link>
     </div></section>
       : <p className="c-esched__lede">{open.available.length ? t.atYourLocations : t.yourOpenRequests}</p>}
     {open.requested.map(shift => card(shift, true))}

@@ -54,7 +54,7 @@ it('keeps an independent route for pending, blocked and unverified coworker shif
 it('M5: an empty Open shifts page is one left-aligned card with a title, a sentence and one next step', () => {
   const output = html({view: 'open'}), plain = output.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   expect(output).toContain('c-esched__empty');expect(plain).toContain('No coworker offers right now');expect(plain).toContain('When a teammate offers a shift you can work, it shows here.');
-  expect(output).toContain('href="/app/profile/device-alerts"');expect(output).not.toMatch(/c-btn/);
+  expect(output).toContain('href="/app/profile/device-alerts?from=schedule&amp;week=2026-10-26&amp;view=open"');expect(output).not.toMatch(/c-btn/);
 });
 
 it('S5/S12: the shift panel is titled "Tomorrow, Nov 2" with its details on one line in a card, and no day pill', () => {

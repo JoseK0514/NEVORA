@@ -220,7 +220,7 @@
  * "‹ More" back link on the band names a place the sidebar doesn't have; the sidebar entry the page lights is the way back. */
 @media (min-width: 768px) {
   @layer nv-b {
-  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-employee-mobile] .b-screen .b-back[href="/app/more"]:not(#e-none):not(#e-none2):not(#e-none3) { display: none !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-employee-mobile] .b-screen .b-back[href="/app/more"]:not(.em-account-tool .b-back):not(#e-none):not(#e-none2):not(#e-none3) { display: none !important; }
   }
   /* Owner and Manager pages on the Quiet kit (Updates, Profile): the same, and the bar's action keeps its place at the right. */
   @layer nv-b {

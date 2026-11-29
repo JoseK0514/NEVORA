@@ -10,6 +10,7 @@ import {releaseDiscardGuards} from './kit/use-discard-guard';
 import { NotificationBell } from "./notification-bell";
 import { useInboxCount } from "./use-inbox-count";
 import { isMobileKeyboardVisible } from "../lib/mobile-keyboard";
+import {accountToolFromMenu} from '../lib/employee-account-tool-navigation';
 import { usePathname, useSearchParams, useRouter } from "next/navigation";
 import { AuthBrand } from "./auth-brand";
 import { PlusIcon } from "@phosphor-icons/react/ssr";
@@ -486,12 +487,12 @@ function AppShellView({
     <PortalAccountMenu initials={initials} name={`${user.firstName} ${user.lastName}`} detail={`${W.roles[user.role] ?? ""} · ${workspaceName}`} current={accountPage}>
       {profilePage ? <Link href="/app/profile" className="nevora-action-menu-item"
         onClick={event => event.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover()}>{W.yourProfile}</Link> : null}
-      {/* Desktop Employee: the calendar link page has no other way in at this width (phones reach it from More). */}
-      {employee ? <Link href="/app/profile/calendar" className="nevora-action-menu-item"
+      {/* Account shortcuts keep the employee’s current section when it has a known return path. */}
+      {employee ? <Link href={accountToolFromMenu('calendar', pathname, searchParams)} className="nevora-action-menu-item"
         onClick={event => event.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover()}>{W.addToCalendar}</Link> : null}
       {!employee && !myPayInSidebar && navigation.some(item => item.href === "/app/my-pay") ? <Link href="/app/my-pay" className="nevora-action-menu-item"
         onClick={event => event.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover()}>{W.myPay}</Link> : null}
-      {notificationsEnabled && employee ? <Link href="/app/profile/device-alerts" className="nevora-action-menu-item"
+      {notificationsEnabled && employee ? <Link href={accountToolFromMenu('device-alerts', pathname, searchParams)} className="nevora-action-menu-item"
         onClick={event => event.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover()}>{W.alertsOnDevice}</Link> : null}
       {notificationsEnabled && !profilePage ? <button type="button" className="nevora-action-menu-item" popoverTarget="portal-device-settings">{W.deviceSettings}</button> : null}
       {/* Review B2 (NV-011): Help is one click away at every width (on desktop it was only a back-link target or in Ctrl K). */}

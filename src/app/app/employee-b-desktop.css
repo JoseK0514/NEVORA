@@ -700,7 +700,7 @@
      * the ladder's number less that. Short: a title alone, a title and one line, or a back link and a title. */
     html body .app-shell[data-nv-b][data-employee-mobile] .b-screen .b-hero { box-sizing: border-box !important; min-height: calc(var(--b-band-short) - var(--b-title-top)) !important; }
     /* A back link, a title and one line. (A back link the wide layout hides, to More, doesn't count.) */
-    html body .app-shell[data-nv-b][data-employee-mobile] .b-screen--back .b-hero:has(> .b-back:not([href="/app/more"])):has(.b-sub) { min-height: calc(var(--b-band-sub) - var(--b-title-top)) !important; }
+    html body .app-shell[data-nv-b][data-employee-mobile] .b-screen--back .b-hero:has(> .b-back:is(:not([href="/app/more"]), .em-account-tool .b-back)):has(.b-sub) { min-height: calc(var(--b-band-sub) - var(--b-title-top)) !important; }
     /* A strip on the band: tabs, search, the week stepper, More's identity row. */
     html body .app-shell[data-nv-b][data-employee-mobile] .b-screen .b-hero.b-hero.b-hero.b-hero:has(> :is(.b-seg, .eb-tools, .b-week, .eb-id)) { min-height: calc(var(--b-band-strip) - var(--b-title-top)) !important; }
     /* The four tabs with figures on the band (Home, Time, Pay, Requests) share Home's height, 363: Home needs it (its greeting,
@@ -716,7 +716,7 @@
     html body .app-shell[data-nv-b][data-employee-mobile] .c-pay > .b-screen:not(.b-screen--back) .b-hero > .ep-next { margin-top: auto !important; }
     /* A page that is still loading keeps the band it will have (b-foundation.css reads --b-ph-band for its placeholder; the
      * short band and the sidebar pages' values are set on the shell in the unlayered tail). */
-    html body .app-shell[data-nv-b][data-employee-mobile] .b-screen--back .b-hero:has(> .b-back:not([href="/app/more"])):has(.b-sub) { --b-ph-band: calc(var(--b-band-sub) - var(--b-title-top)); }
+    html body .app-shell[data-nv-b][data-employee-mobile] .b-screen--back .b-hero:has(> .b-back:is(:not([href="/app/more"]), .em-account-tool .b-back)):has(.b-sub) { --b-ph-band: calc(var(--b-band-sub) - var(--b-title-top)); }
     html body .app-shell[data-nv-b][data-employee-mobile] .b-screen--back .b-hero.b-hero.b-hero.b-hero:has(> :is(.b-seg, .eb-tools, .b-week, .eb-id)) { --b-ph-band: calc(var(--b-band-strip) - var(--b-title-top)); }
 
     /* 3. Card to band. A form kept beside a pushed screen (Fix my time, Availability, Write an update, the request forms)

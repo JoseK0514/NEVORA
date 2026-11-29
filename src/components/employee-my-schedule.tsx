@@ -2,6 +2,7 @@ import {postedShiftsFromSchedule} from '@/lib/employee-posted-shifts-navigation'
 import {workCopy} from './employee-b/work-copy';
 import Link from 'next/link';
 import {dateRange} from '@/lib/duration-format';
+import {accountToolFromSchedule} from '../lib/employee-account-tool-navigation';
 import {EmployeeMobileWeekPicker} from './employee-mobile/week-picker';
 import { keepWhole } from '@/lib/keep-whole';
 import { ALL_MODULES_ON, type EnabledModules } from '@/lib/workspace-presentation/modules';
@@ -163,6 +164,7 @@ export function EmployeeMySchedule(props: EmployeeMyScheduleProps & { corporate?
   // The rest of the week after the chosen day; on the current week, only shifts that haven't ended.
   const past = weekStart < currentWeek;
   const later = shifts.filter(shift => shift.date > chosen && (weekStart !== currentWeek || hasNotEnded(shift, observedAt, timeZone)));
+  const calendarHref = accountToolFromSchedule('calendar', {week: weekStart, day: chosen, view, intent: swapIntent ? 'swap' : undefined});
   const dayHref = (date: string) => `/app/schedule?week=${weekStart}&day=${date}${keep}`;
   const sheetShift = (shift: Shift): ShiftSheetShift => {
     const minutes = shiftMinutes(shift), ends = overnight(shift) ? addDays(shift.date, 1) : null;
@@ -183,11 +185,11 @@ export function EmployeeMySchedule(props: EmployeeMyScheduleProps & { corporate?
     <div className="em-schedule-top"><QuietHeader title={t.schedule} sub={summary} />
     <QuietBar start={<span className="q-weeknav">
       <Link className="q-bar__icon" href={`/app/schedule?week=${addDays(weekStart, -7)}${keep}`} aria-label={t.previousWeek}><CaretLeftIcon weight="bold" className="q-ic" aria-hidden="true" /></Link>
-      <EmployeeMobileWeekPicker weekStart={weekStart} keep={view === 'open' ? '&view=open' : keep}/>
+      <EmployeeMobileWeekPicker weekStart={weekStart} calendarHref={calendarHref} keep={view === 'open' ? '&view=open' : keep}/>
       <Link className="q-bar__icon" href={`/app/schedule?week=${addDays(weekStart, 7)}${keep}`} aria-label={t.nextWeekNav}><CaretRightIcon weight="bold" className="q-ic" aria-hidden="true" /></Link>
       {weekStart !== currentWeek ? <Link className="q-weeknav__today" href={`/app/schedule?week=${currentWeek}&day=${today}`}>{t.today}</Link> : null}
     </span>}>
-      <QuietBarIcon href="/app/profile#employee-calendar-title" label={t.addToCalendar}><CalendarCheckIcon weight="bold" className="q-ic" aria-hidden="true" /></QuietBarIcon>
+      <QuietBarIcon href={calendarHref} label={t.addToCalendar}><CalendarCheckIcon weight="bold" className="q-ic" aria-hidden="true" /></QuietBarIcon>
     </QuietBar>
     </div>
     {modules.marketplace ? <QuietSegments label={t.views} items={[

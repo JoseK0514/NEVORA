@@ -66,7 +66,7 @@ export function BEmpty({icon, title, sub}: {icon: ReactNode; title: ReactNode; s
 }
 
 /** Open shifts with nothing to pick up, the same on Schedule's and Pick up and swap's Open shifts. */
-export function OpenShiftsEmptyB() {
+export function OpenShiftsEmptyB({alertsHref = '/app/profile/device-alerts?from=exchange'}: {alertsHref?: string}) {
   // Review B6 (NV-158): the link shows only where this device can get alerts (the workplace has them on and the shell's
   // device read answered); otherwise it would lead to "Your workplace hasn't turned on device alerts".
   const device = useEmployeeDevice()?.snapshot;
@@ -74,7 +74,7 @@ export function OpenShiftsEmptyB() {
   const copy = requestsCopy(usePortalLang());
   return <><BEmpty icon={<CalendarBlankIcon weight="bold"/>} title={copy.noOpenShiftsNow} sub={copy.noOpenShiftsSub}/>
     {/* Review B2 (NV-158): "device", since it shows on computers too. */}
-    {alerts ? <Link className="es-empty-state__a" href="/app/profile/device-alerts">{copy.getAlerts}<CaretRightIcon size={16} weight="bold" aria-hidden="true"/></Link> : null}</>;
+    {alerts ? <Link className="es-empty-state__a" href={alertsHref}>{copy.getAlerts}<CaretRightIcon size={16} weight="bold" aria-hidden="true"/></Link> : null}</>;
 }
 
 /** A plain paragraph inside a card (a notice, a reason). */

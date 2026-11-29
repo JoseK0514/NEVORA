@@ -15,6 +15,7 @@ import {passkeysFlagOn} from '../../lib/passkeys/client';
 import type {AuthLang} from '../../lib/auth-copy';
 import {useEmployeeMobile} from './use-mobile';
 import {usePortalLang} from '@/lib/i18n/portal-lang';
+import {EmployeeAccountBack} from './account-back';
 import {profileCopy} from './profile-copy';
 import './requests.css';
 import './profile.css';
@@ -89,7 +90,7 @@ export function EmployeeAccountFrame({title,back,right,children,className}:{titl
  return <CorpPage className={className?`em-account c-page--narrow ${className}`:'em-account c-page--narrow'} labelledBy="account-page-title">
   <CorpNav phoneOnly back={back} title={title} titleId="account-page-title" right={right}/>
   <CorpTitle wide title={title} actions={right}/>
-  {children}
+  <EmployeeAccountBack.Provider value={back}>{children}</EmployeeAccountBack.Provider>
  </CorpPage>;
 }
 
