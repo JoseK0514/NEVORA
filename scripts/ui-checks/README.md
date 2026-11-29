@@ -31,11 +31,28 @@ Use [the collab QA instructions](../../docs/product/page-inventory/claude-cloud.
 
 ```bash
 export PREVIEW_OUT=/tmp/nevora-preview-1
-node --import tsx scripts/ui-checks/preview-runtime.mjs        # wait for PREVIEW_READY, keep running
+node --conditions=react-server --import ./scripts/node-server-context.mjs --import tsx scripts/ui-checks/preview-runtime.mjs        # wait for PREVIEW_READY, keep running
 node --import tsx scripts/ui-checks/seed-extra.mts             # in a second shell
 node scripts/ui-checks/login.mjs AUDIT-E AUDIT-LEAD AUDIT-ON AUDIT-BREAK AUDIT-LONG AUDIT-M QAOWNER
 node scripts/ui-checks/checks.mjs --routes /app,/app/schedule --accounts AUDIT-E,AUDIT-M \
   --widths 320,390,844x390,1024,1440 --text 100,125,150,200 --browsers chromium,webkit
+```
+
+The runtime command declares the server context before importing fixture code. Run it
+from the source checkout, with `PREVIEW_SOURCE` pointing to that same clean, committed
+checkout; use a detached worktree when the working tree is occupied. The source
+manifest covers `src/`, `public/`, `scripts/`, `services/`, `db/`, and the application
+configuration. The served runtime is a Next development server, so timings include
+development overhead and are not production performance measurements.
+
+Bootstrap retains the full company-access and native-payroll assertions and publishes
+one fictional update through the current Owner form (Ask to confirm → Next → Publish
+update). A failed publication prevents `PREVIEW_READY`; it is never silently skipped.
+
+Run the source-inventory regression with:
+
+```bash
+node --import tsx --test scripts/ui-checks/owned-preview-app-dev.check.mjs
 ```
 
 The options and their defaults are in the comment at the top of `checks.mjs`.
