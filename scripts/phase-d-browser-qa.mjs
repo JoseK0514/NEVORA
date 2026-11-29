@@ -1,3 +1,4 @@
+import {verifyReportDirectEntry} from './report-direct-entry-browser-check.mjs';
 import {registerTestTablet, saveClockerPin} from './clocker-browser-setup.mjs';
 import {publishScheduleWithRevision} from '../src/test/integration/management-api.ts';
 import {boundCorrectionPost} from './phase-d-correction-http-fixture.mjs';
@@ -132,6 +133,7 @@ try{
       report.rscCaughtErrorControl=await verifyRscCaughtErrorDiagnostic(browser);
       assert.equal(report.rscCaughtErrorControl.observerVerified,true,'Caught RSC error observation must retain both network and processing controls without suppressing console output');
     }
+    await verifyReportDirectEntry({browser,app,engine,report,evidence,openContext:context,managerId:'D3-M'});
     const {context:employee,page:ep}=await context(browser,'D3-E');await ep.goto(app.url+url);
     // Corporate Time (Release 1 board E-PastTimecards, Oct 30): an Employee's /app/timecards hands the chosen period over to
     // Time's pushed "Past timecards" page (/app/my-time?view=cards) on every screen. The period card carries the recorded
