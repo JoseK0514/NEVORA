@@ -24,13 +24,14 @@ rs.mock('react',()=>({...actualReact,
 }));
 // This custom hook renderer has no React context dispatcher; its established scenario is English.
 rs.mock('@/lib/i18n/portal-lang',()=>({usePortalLang:()=> 'en'}));
+rs.mock('next/link', () => ({default: (props: {href: string; children?: ReactNode}) => <a {...props} />}));
 const sends=rs.hoisted(()=>({shift:[] as Record<string,string>[],leave:[] as Record<string,string>[]}));
 rs.mock('@/lib/i18n/portal-lang',()=>({usePortalLang:()=> 'en'}));
 rs.mock('react-dom',()=>({useFormStatus:()=>({pending:false,data:null})}));
 rs.mock('next/navigation',()=>({useRouter:()=>({refresh:()=>{},push:()=>{}})}));
 rs.mock('next/dist/client/components/is-next-router-error',()=>({isNextRouterError:()=>false}));
 rs.mock('@/app/app/exchange/actions',()=>({shiftChangeAction:async(data:FormData)=>{sends.shift.push(Object.fromEntries([...data].map(([k,v])=>[k,String(v)])));return {status:'closed'};},reconcileShiftChangeAction:async()=>null}));
-rs.mock('@/app/app/requests/actions',()=>({reviewTimeOffAction:async(data:FormData)=>{sends.leave.push(Object.fromEntries([...data].map(([k,v])=>[k,String(v)])));}}));
+rs.mock('@/app/app/requests/actions',()=>({reviewTimeOffAction:async(data:FormData)=>{sends.leave.push(Object.fromEntries([...data].map(([k,v])=>[k,String(v)])));if(data.get("requestId")==="lost-cancel")throw Error("response lost");},checkTimeOffDecision:async()=>"saved"}));
 rs.mock('./time-off-decision-form.css',()=>({}));
 
 const {ShiftChangeForm}=await import('./shift-change-form');
@@ -203,4 +204,21 @@ it('time-off submits only an explicit decision once before pending renders, and 
  await (form.props.action as (data:FormData)=>Promise<void>)(data);
  expect(sends.leave).toEqual([{requestId:'req-guard',decision:'APPROVED'}]);
  expect(submit(new Button('decision','DENIED'))).not.toHaveBeenCalled();
+});
+
+it('opens the exact request after confirming a cancellation whose response was lost', async () => {
+  root = () => <TimeOffDecisionForm><button type="submit" name="decision" value="CANCELLED">Cancel approval</button></TimeOffDecisionForm>;
+  render();
+  const form = all().find(node => node.type === 'form')!;
+  const data = new FormData();
+  data.set('requestId', 'lost-cancel');
+  data.set('decision', 'CANCELLED');
+  await (form.props.action as (data: FormData) => Promise<void>)(data);
+  render();
+  const href = all().map(node => node.props.href).find(value => typeof value === 'string' && value.includes('confirmation=checked'));
+  expect(href).toBeTruthy();
+  const params = new URL(String(href), 'https://fixture.invalid').searchParams;
+  expect(params.get('requestId')).toBe('lost-cancel');
+  expect(params.get('tab')).toBe('pending');
+  expect(params.get('from')).toBe('approved');
 });

@@ -2,6 +2,7 @@ import {employeeLeaveDecisionAt,employeeLeaveStatus} from '@/lib/employee-leave-
 import { balanceFromReviewHref } from '@/components/time-off-admin/review-navigation';
 import { RequestPaidDetails } from '@/components/time-off-admin/request-paid-details';
 import {ScopedReadFrame} from '@/components/company-access/scoped-read-frame';
+import type { AccessFailure } from "@/lib/company-access/model";
 import type { PortalLang } from "@/lib/i18n/portal-lang";
 import { managerTimeOffCopy, timeOffText } from "@/components/manager-time-off-copy";
 import { dateText, instantDateText, timeText } from "@/components/employee-mobile/mobile-format";
@@ -184,19 +185,19 @@ function decisionLine(status: ClosedStatus, request: TimeOffListItem, timeZone: 
 /** IS-10: a link to a request that is no longer waiting says so, instead of opening the list. Audit NV-AUDIT-05 (Nov 19,
  * 2026): when the Approved or Declined list holds it, the page says which, by whom and when, so a Manager checking a
  * decision whose answer was lost sees the result that was saved. */
-function DecidedReview({ origin, decided, timeZone, lang }: { origin: Origin; decided: { status: ClosedStatus; request: DecidedRequest } | null; timeZone: string; lang: PortalLang }) {
+function DecidedReview({ back, decided, timeZone, lang }: { back: { href: string; label: string }; decided: { status: ClosedStatus; request: DecidedRequest } | null; timeZone: string; lang: PortalLang }) {
   const t = managerTimeOffCopy[lang];
   const approved = decided?.status === "APPROVED", line = decided ? decisionLine(decided.status, decided.request, timeZone, lang) : null;
   return <QuietPage>
-    <QuietNav back={backTo(origin, lang)} />
-    <QuietHeader title={decided ? decided.status==="CANCELLED" ? decisionWord(decided.status,decided.request,lang) : approved ? t.alreadyApproved : t.alreadyDeclined : t.alreadyDecided} sub={t.noLongerWaiting} />
+    <QuietNav back={back} />
+    <QuietHeader title={decided ? decided.status==="CANCELLED" ? decisionWord(decided.status,decided.request,lang) : approved ? t.alreadyApproved : t.alreadyDeclined : t.missingRequest} sub={decided ? t.noLongerWaiting : t.missingDetail} />
     {/* Final polish (confirmations A #16): facts lines that wrap whole (BSegs, BWhen), the state as a chip on the name's
       * line, and one tinted way back in the same card (two equal link rows stood under it). */}
     <QuietList label={t.thisRequest} style={{ marginTop: 16 }}>
       {decided ? <QuietRow avatar={<RequestFace name={decided.request.employeeName} initials={initialsOf(decided.request.employeeName)} />}
         title={<span className="q-decided__name">{decided.request.employeeName}<BChip tone={approved ? "green" : "grey"}>{decisionWord(decided.status,decided.request,lang)}</BChip></span>}
         detail={<><WholeParts text={whenLabel(decided.request, lang)} /><RequestPaidDetails request={decided.request} lang={lang} compact />{line ? <span className="q-rt__line"><WholeParts text={line} /></span> : null}<DeclineNote note={decided.request.declineNote} lang={lang} /></>} /> : null}
-      <li className="q-decided__back"><BButtonLink href={backTo(origin, lang).href} kind="ghost">{timeOffText(t.backTo, { page: backTo(origin, lang).label })}</BButtonLink></li>
+      <li className="q-decided__back"><BButtonLink href={back.href} kind="ghost">{timeOffText(t.backTo, { page: back.label })}</BButtonLink></li>
     </QuietList>
     {approved && decided ? <ApprovedLeaveRepairs request={decided.request} lang={lang} /> : null}
   </QuietPage>;
@@ -251,15 +252,27 @@ export async function ManagerTimeOff({ tab, error, reviewed, requestId, from, fi
       others={approved?.state === "ready" ? approved.data : null} timeZone={zone} lang={lang} isOwner={proof.employee.role === "OWNER"} /></ScopedReadFrame>;
   }
   if (selected.status === "PENDING" && requestId && !error) {
-    // Audit NV-AUDIT-05: find the decision in the Approved and Declined lists, under the same access.
-    const [approvedRead, declinedRead] = await Promise.all([
-      listWorkforceLeave(proof, "APPROVED").catch(() => null),
-      listWorkforceLeave(proof, "DENIED").catch(() => null)]);
-    const find = (read: typeof approvedRead) => read?.state === "ready" ? read.data.find(request => request.id === requestId) : undefined;
-    const approvedOne = find(approvedRead), declinedOne = approvedOne ? undefined : find(declinedRead);
-    const closedOne=approvedOne||declinedOne?undefined:find(await listWorkforceLeave(proof,'CANCELLED').catch(()=>null));
-    const decided = approvedOne ? { status: "APPROVED" as const, request: approvedOne } : declinedOne ? { status: "DENIED" as const, request: declinedOne } : closedOne ? {status:'CANCELLED' as const,request:closedOne} : null;
-    return <ScopedReadFrame observation={observation}><DecidedReview origin={origin} decided={decided} timeZone={zone} lang={lang} /></ScopedReadFrame>;
+    const back = from === "approved" ? { href: "/app/requests?tab=approved", label: t.approvedList } : backTo(origin, lang);
+    // Read through the same permission checks as the queues. An unavailable list cannot establish a decision.
+    const unavailable = (reason: AccessFailure) => <OperationalUnavailable title={t.unavailable} lang={lang} reason={reason} scoped back={back} />;
+    let failure: AccessFailure | undefined;
+    for (const status of ["APPROVED", "DENIED", "CANCELLED"] as const) {
+      const read = await listWorkforceLeave(proof, status).catch(() => null);
+      if (!read || read.state === "unavailable") {
+        const reason = read?.reason ?? "read_failed";
+        if (reason === "access_denied" || reason === "source_changed") return unavailable(reason);
+        failure ??= reason;
+        continue;
+      }
+      if (read.authority !== authority) return unavailable("source_changed");
+      const request = read.data.find(row => row.id === requestId);
+      if (request) {
+        const receiptObservation = { authority: read.authority, observedAt: read.observedAt, validForMs: read.validForMs };
+        return <ScopedReadFrame observation={receiptObservation}><DecidedReview back={back} decided={{status, request}} timeZone={read.timeZone} lang={lang} /></ScopedReadFrame>;
+      }
+    }
+    if (failure) return unavailable(failure);
+    return <ScopedReadFrame observation={observation}><DecidedReview back={back} decided={null} timeZone={zone} lang={lang} /></ScopedReadFrame>;
   }
 
   // Quiet (v4, approved Oct 23): the segments carry the waiting count on every tab.
@@ -302,7 +315,8 @@ export async function ManagerTimeOff({ tab, error, reviewed, requestId, from, fi
           // row; the lines wrap whole (BSegs, BWhen).
           const when = whenLabel(request, lang);
           const line = decisionLine(selected.id === "approved" ? "APPROVED" : "DENIED", request, zone, lang);
-          const row = <QuietRow key={request.id} bare={selected.id === "approved"} avatar={<RequestFace name={request.employeeName} initials={initialsOf(request.employeeName)} />} title={request.employeeName}
+          const row = <QuietRow key={request.id} bare={selected.id === "approved"}
+            href={selected.id === "approved" ? `/app/requests?tab=pending&requestId=${encodeURIComponent(request.id)}&from=approved` : undefined} avatar={<RequestFace name={request.employeeName} initials={initialsOf(request.employeeName)} />} title={request.employeeName}
             detail={<><WholeParts text={when} /><RequestPaidDetails request={request} lang={lang} compact />{line ? <span className="q-rt__line"><WholeParts text={line} /></span> : null}<DeclineNote note={request.declineNote} lang={lang} /></>} />;
           // PTO screens: an approval can be cancelled; the server gives the paid time back and decides who may do it.
           return selected.id === "approved" ? <li key={request.id} className="pto-approved">{row}<CancelApproval requestId={request.id} name={request.employeeName} when={when} lang={lang} /></li> : row;

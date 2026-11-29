@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { requireSession } from "@/lib/auth/session";
 import { getShiftValidationContext } from "@/lib/data/schedules";
 import CoverageSuggestionsPage from "../app/app/schedule/coverage/page";
+import { ScopedRefreshContext } from "./company-access/scoped-refresh";
+import { LeaveStaffingProvider } from "./leave-staffing/use-leave-staffing";
 import { ManagerTimeOff } from "./manager-time-off";
 import { ManagerAvailability } from "./manager-availability";
 import { ManagerShiftRequests } from "./manager-shift-requests";
@@ -293,4 +295,70 @@ it('returns to the Owner Requests hub from its history link and retains a safe l
     const direct = renderToStaticMarkup(await ManagerTimeOff({tab:'closed',from}));
     expect(direct).toContain('href="/app/requests?tab=approved"');
   }
+});
+
+const leaveObservation = { state: 'ready', data: [], coverage: {kind:'COMPANY', locationIds:[]},
+  authority:'fixture', observedAt:'2026-10-14T12:00:00Z', timeZone:'America/Puerto_Rico', waitingCount:0, validForMs:15000 } as const;
+const receiptLeave = { id:'receipt-leave', employeeId:'e1', employeeName:'Fictional Employee',
+  startDate:'2026-10-12', endDate:'2026-10-12', status:'APPROVED' };
+
+describe('Owner time-off decision receipts', () => {
+  beforeEach(() => {
+    access.role = 'OWNER';
+    rs.mocked(requireSession).mockResolvedValue({id:'reviewer', firstName:'Alex', lastName:'Rivera', role:'OWNER', primaryLocationId:'loc'});
+  });
+
+  it.each(['en','es'])('keeps an unlocated time-off record distinct from a confirmed decision in %s', async lang => {
+    access.lang = lang;
+    const html = renderToStaticMarkup(await ManagerTimeOff({requestId:'missing'}));
+    expect(html).toContain(lang === 'es' ? 'Solicitud no disponible' : 'Request unavailable');
+    expect(html).not.toMatch(/Already decided|Ya se tomó una decisión/);
+  });
+
+  it('offers a live retry when a status lookup fails during a receipt read', async () => {
+    rs.mocked(listWorkforceLeave).mockResolvedValueOnce(leaveObservation as never)
+      .mockResolvedValueOnce({state:'unavailable',reason:'read_failed'});
+    const page = await ManagerTimeOff({requestId:'receipt-leave'});
+    const html = renderToStaticMarkup(<ScopedRefreshContext.Provider value={() => {}}>{page}</ScopedRefreshContext.Provider>);
+    expect(html).toContain('Refresh current view');
+    expect(html).not.toContain('Already decided');
+  });
+
+  it('returns to Approved after opening a cancelled receipt and names the person who cancelled it', async () => {
+    const read = rs.mocked(listWorkforceLeave);
+    for (let i=0;i<3;i++) read.mockResolvedValueOnce(leaveObservation as never);
+    read.mockResolvedValueOnce({...leaveObservation,data:[{...receiptLeave,status:'CANCELLED',cancelledAt:'2026-10-11T14:00:00Z',cancelledByName:'Fictional Owner'}]} as never);
+    const html = renderToStaticMarkup(await ManagerTimeOff({requestId:receiptLeave.id,from:'approved'})).replace(/<[^>]+>/g,' ').replace(/\s+/g,' ');
+    expect(html).toContain('Cancelled by Fictional Owner');
+    expect(html).toContain('Approved time off');
+  });
+
+  it('links Approved rows back to their own coverage and requests the repair read when approving before the staffing check completes', async () => {
+    const read = rs.mocked(listWorkforceLeave);
+    read.mockResolvedValueOnce({...leaveObservation,data:[receiptLeave]} as never);
+    const approved = renderToStaticMarkup(await ManagerTimeOff({tab:'approved'}));
+    expect(approved).toContain('href="/app/requests?tab=pending&amp;requestId=receipt-leave&amp;from=approved"');
+    read.mockResolvedValueOnce({...leaveObservation,data:[{...receiptLeave,status:'PENDING'}]} as never);
+    const pending = renderToStaticMarkup(<LeaveStaffingProvider authority={{scope:"management",actorId:"reviewer",view:"fixture"}}>{await ManagerTimeOff({requestId:receiptLeave.id})}</LeaveStaffingProvider>);
+    expect(pending).toContain('data-check="loading"');
+    expect(pending).toContain('name="reviewStaffing" value="yes"');
+  });
+
+  it.each(['en','es'])('gives a long approved request a schedule destination for checking each week in %s', async lang => {
+    access.lang = lang;
+    rs.mocked(listWorkforceLeave).mockResolvedValueOnce(leaveObservation as never)
+      .mockResolvedValueOnce({...leaveObservation,data:[{...receiptLeave,endDate:'2026-12-02'}]} as never);
+    const html = renderToStaticMarkup(await ManagerTimeOff({requestId:receiptLeave.id}));
+    expect(html).toContain('href="/app/schedule?week=2026-10-12"');
+    expect(html).not.toMatch(/Checking published shifts|Verificando los turnos publicados/);
+  });
+
+  it('shows a verified cancellation when an unrelated list exceeds its read limit', async () => {
+    rs.mocked(listWorkforceLeave).mockResolvedValueOnce(leaveObservation as never)
+      .mockResolvedValueOnce({state:'unavailable',reason:'source_limit'})
+      .mockResolvedValueOnce(leaveObservation as never)
+      .mockResolvedValueOnce({...leaveObservation,data:[{...receiptLeave,status:'CANCELLED',cancelledAt:'2026-10-11T14:00:00Z',cancelledByName:'Fictional Owner'}]} as never);
+    const html = renderToStaticMarkup(await ManagerTimeOff({requestId:receiptLeave.id,from:'approved'})).replace(/<[^>]+>/g,' ').replace(/\s+/g,' ');
+    expect(html).toContain('Cancelled by Fictional Owner');
+  });
 });

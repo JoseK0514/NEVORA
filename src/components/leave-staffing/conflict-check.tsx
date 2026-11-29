@@ -44,14 +44,15 @@ export function LeaveConflictCheck({request,employeeName}:{request:PendingLeave;
  else if(!conflicts?.length)body=<Line tone="green" icon={null} title={t.noOverlap} sub={t.notOnSchedule(first)}/>;
  else body=<>
   <Line tone="amber" icon={<WarningIcon weight="bold"/>} title={t.onScheduleThen(first)} sub={t.wouldNeed(t.total(conflicts))}/>
-  <input type="hidden" form="review-time-off" name="reviewStaffing" value="yes" />
   <ul className="ls-check__list" aria-label={t.overlapping}>{conflicts.map(item=><li key={item.id}>
    <span className="ls-check__shift">{t.shift(item)}</span>
    <span className="ls-check__gap">{t.consequence(item)}</span>
   </li>)}</ul>
   <p className="ls-check__after">{t.ifApprove}</p>
  </>;
- return <section className="c-card ls-check" aria-labelledby="leave-check-title" aria-live="polite" data-check={state.status==='ready'?(conflicts?.length?'conflicts':'clear'):weeks?state.status:'too-long'}>{head}<div className="ls-check__body">{body}</div></section>;
+ return <section className="c-card ls-check" aria-labelledby="leave-check-title" aria-live="polite" data-check={state.status==='ready'?(conflicts?.length?'conflicts':'clear'):weeks?state.status:'too-long'}>{head}
+  {(!conflicts || conflicts.length > 0) && <input type="hidden" form="review-time-off" name="reviewStaffing" value="yes" />}
+  <div className="ls-check__body">{body}</div></section>;
 }
 
 function Line({tone,icon,title,sub,action}:{tone:'green'|'amber'|'red';icon:React.ReactNode;title:string;sub:string;action?:React.ReactNode}){
@@ -68,7 +69,7 @@ export function ApprovedLeaveRepairs({request,lang}:{request:PendingLeave;lang:'
  if(repairs?.length===0)return null;
  return <section className="c-card ls-check" aria-live="polite">
   <h2>{es?'Cobertura del turno':'Shift coverage'}</h2>
-  {repairs ? <ul className="c-rows">{repairs.map(item=>{
+  {!weeks ? <p>{es ? 'La solicitud cubre más de seis semanas. Revisa el horario de cada semana.' : 'This request spans more than six weeks. Check the schedule for each week.'} <Link href={`/app/schedule?week=${weekStartFor(request.startDate)}`}>{es ? 'Abrir la primera semana' : 'Open first week'}</Link></p> : repairs ? <ul className="c-rows">{repairs.map(item=>{
    const [repair]=staffingRepairActions([item],weekStartFor(item.date));
    return <li key={item.id}><Link className="c-row" href={repair.href+'#leave-repair'}>{es?'Cubrir turno':'Fill shift'} · {item.date} · {item.locationName}</Link></li>;
   })}</ul> : state.status==='loading'?<p role="status">{es?'Verificando los turnos publicados…':'Checking published shifts…'}</p>:

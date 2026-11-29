@@ -69,8 +69,8 @@ export function TimeOffDecisionForm({ id, className, label, checkHref, waitingLi
   }
   useEffect(() => { if (recovery) notice.current?.focus(); }, [recovery]);
   const original=attempted;
-  const destination = original?.decision === 'CANCELLED' ? '/app/requests?tab=approved'
-    : checkHref ?? `/app/requests?tab=pending&requestId=${encodeURIComponent(original?.id ?? '')}`;
+  const requestHref = `/app/requests?tab=pending&requestId=${encodeURIComponent(original?.id ?? '')}`;
+  const destination = original?.decision === 'CANCELLED' ? requestHref + '&from=approved' : checkHref ?? requestHref;
   const receiptHref = destination + (destination.includes('?') ? '&' : '?') + 'confirmation=checked';
   return <form id={id} action={decide} onSubmit={explicitDecision} className={className} aria-label={label}>
     {recovery && recovery !== 'waiting' ? <div ref={notice} tabIndex={-1} className="tod-unknown">

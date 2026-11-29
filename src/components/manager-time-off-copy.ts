@@ -59,7 +59,8 @@ export const managerTimeOffCopy = {
     // manager-time-off.tsx:157
     alreadyDeclined: "Already declined",
     // manager-time-off.tsx:157
-    alreadyDecided: "Already decided",
+    missingRequest: "Request unavailable",
+    missingDetail: "This request could not be found in your time-off lists.",
     // manager-time-off.tsx:157
     noLongerWaiting: "This request isn’t waiting anymore.",
     // manager-time-off.tsx:160
@@ -123,7 +124,8 @@ export const managerTimeOffCopy = {
     by: " por {name}",
     alreadyApproved: "Ya se aprobó",
     alreadyDeclined: "Ya se rechazó",
-    alreadyDecided: "Ya se tomó una decisión",
+    missingRequest: "Solicitud no disponible",
+    missingDetail: "No se encontró esta solicitud en tus listas de días libres.",
     noLongerWaiting: "Esta solicitud ya salió de la lista de espera.",
     thisRequest: "Esta solicitud",
     backTo: "Volver a {page}",
