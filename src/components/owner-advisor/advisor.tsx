@@ -93,6 +93,7 @@ export function AdvisorScreen({
   const saved = current?.notebook?.state === "ready" ? current.notebook.notebook : undefined;
   const openTasks = saved?.tasks.filter(t => t.state === "open") ?? [];
   const selectedUnavailable = !!view.focusedTaskId && !openTasks.some(t => t.id === view.focusedTaskId);
+  const canAsk = !disabled && current?.connection === "available" && !selectedUnavailable && !!view.question.trim();
   const data = current?.briefing.data ?? null;
   // Instants read in the workspace's zone when the briefing names it (else the device's, as before); "today" is the
   // briefing's own date, so a time from today reads "9:27 PM" and an older one "Tue, Nov 17, 4:05 PM".
@@ -153,7 +154,7 @@ export function AdvisorScreen({
                   className="oa-form oa-pad oa-ask"
                   onSubmit={(e) => {
                     e.preventDefault();
-                    actions.ask();
+                    if (canAsk) actions.ask();
                   }}
                 >
                   {(openTasks.length > 0 || view.focusedTaskId) && <CorpField label={t.investigating} htmlFor="oa-investigation-task">
@@ -173,6 +174,12 @@ export function AdvisorScreen({
                       rows={4}
                       value={view.question}
                       onChange={(e) => actions.editQuestion(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key !== "Enter" || !(e.ctrlKey || e.metaKey) || e.nativeEvent.isComposing) return;
+                        e.preventDefault();
+                        if (canAsk && !e.repeat) e.currentTarget.form?.requestSubmit();
+                      }}
+                      aria-keyshortcuts="Control+Enter Meta+Enter"
                       disabled={!!view.busy}
                       aria-describedby="oa-question-limit"
                     />
@@ -190,12 +197,7 @@ export function AdvisorScreen({
                       type="submit"
                       kind="primary"
                       size="md"
-                      disabled={
-                        disabled ||
-                        current.connection !== "available" ||
-                        selectedUnavailable ||
-                        !view.question.trim()
-                      }
+                      disabled={!canAsk}
                     >
                       {view.busy === "ask" ? t.asking : t.ask}
                     </CorpButton>
