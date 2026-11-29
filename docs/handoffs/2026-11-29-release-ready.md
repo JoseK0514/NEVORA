@@ -34,9 +34,11 @@ The assembly fast-forwarded from Development `12263073083a2e5fc387a4728ed13ead7b
 | Employee desktop | Viewed assigned schedule, request status, recorded hours and statement history. A separate employee session observed the saved Owner decision and retained its own document scope. |
 | Employee mobile | Home to Request time off and Home to Fix my time each took one action before required form input. Submitted and withdrew requests, checked correction history, downloaded the original PDF, and recovered from an injected 503 by selecting Try again. |
 
+The two signed-in hosted Owner surfaces were directly observed in Safari. Jose confirmed there was no known signed-in Employee session for this deployment. The deployed Employee surfaces remain unverified.
+
 The baseline survey recorded 24 role/route renders and 33 reflow cases including 320-pixel widths and 200% text. The integrated survey at `22719b5a2` recorded 15 route checks. It caught the Employee payday estimate and statement ordering that the next changes corrected. Cold hosting time, touch with a physical keyboard, screen-reader speech quality and representative user task success require additional evidence. An expert walkthrough cannot establish an employee usage percentage.
 
-Warm local development navigation on the integrated sample measured roughly 65–100 ms to visible headings on repeat Schedule, Requests and Timecards visits. Owner Home measured about 930–1,080 ms. Its slower render remains an investigation item. No fixed page-turn delay was introduced. Over a 15-minute window, the deployed preview served four sign-in function invocations with a 264 ms median and 2,366 ms maximum. This sample does not measure signed-in navigation or browser interaction latency.
+Warm local development navigation on the integrated sample measured roughly 65–100 ms to visible headings on repeat Schedule, Requests and Timecards visits. Owner Home measured about 930–1,080 ms. Its slower render remains an investigation item. No fixed page-turn delay was introduced. Over a 15-minute window, the deployed preview served four sign-in function invocations with a 264 ms median and 2,366 ms maximum. A second, capped 200-invocation sample during the hosted review included 20 successful Home invocations with a 1,104 ms median and 2,391 ms maximum, 20 Schedule invocations with a 378.5 ms median and 11 Timecards invocations with a 147 ms median. These are server execution times. Browser interaction latency remains unmeasured on that host.
 
 ## Evidence for corrected behavior
 
