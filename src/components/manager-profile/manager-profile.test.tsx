@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from '@rstest/core';
 import { parseManagerProfile, type ManagerProfileSnapshot } from './contract';
+import { showPayrollPreparationAlerts } from './payroll-alerts';
 import { profileCopy } from './profile-copy';
 import { ALERT_TOPIC_COUNT, ManagerProfileView, managerAccess, type ManagerProfileIdentity } from './manager-profile-live';
 
@@ -234,3 +235,22 @@ it('renders the Owner profile and its notification choices in the saved locale',
   expect(html).not.toContain('Time-off requests');
   expect(render(owner,parseManagerProfile(fixture('owner')))).toContain('Time-off requests');
 });
+
+for (const lang of ['en', 'es'] as const) {
+  it(`offers payroll preparation only in native mode, preserving saved choices (${lang})`, () => {
+    const snapshot = parseManagerProfile(fixture('owner'));
+    const original = JSON.stringify(snapshot);
+    const external = render({ ...owner, lang, payrollAlerts: showPayrollPreparationAlerts(true, { NODE_ENV: 'test' }) }, snapshot);
+    expect(external).not.toContain('data-topic="payroll-ready"');
+    expect(external.match(/role="switch"/g)).toHaveLength(4);
+    const native = render({ ...owner, lang, payrollAlerts: showPayrollPreparationAlerts(true, { NODE_ENV: 'test', NEVORA_PAYROLL_CALCULATION_MODE: 'native_provisional' }) }, snapshot);
+    expect(native).toContain('data-topic="payroll-ready"');
+    const payrollLabel = lang === 'en' ? 'Payroll ready to review' : 'Nómina por revisar';
+    expect(native).toContain(payrollLabel);
+    expect(external).not.toContain(payrollLabel);
+    expect(native.match(/role="switch"/g)).toHaveLength(5);
+    const disabled = render({ ...owner, lang, payrollAlerts: showPayrollPreparationAlerts(false, { NODE_ENV: 'test', NEVORA_PAYROLL_CALCULATION_MODE: 'native_provisional' }) }, snapshot);
+    expect(disabled).not.toContain('data-topic="payroll-ready"');
+    expect(JSON.stringify(snapshot)).toBe(original);
+  });
+}

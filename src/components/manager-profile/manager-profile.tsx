@@ -6,6 +6,7 @@ import { headers } from 'next/headers';
 import { readNotificationConfig } from '@/lib/notifications/config';
 import { readNativeRegistrationConfig } from '@/lib/native-push/config';
 import { nativeContext } from '@/lib/native-shell/context';
+import { showPayrollPreparationAlerts } from './payroll-alerts';
 import { payrollFeatureEnabled } from '@/lib/payroll/service';
 import type { SessionMutationProof } from '@/lib/shift-changes/types';
 import { timeZoneLabel } from '@/lib/time-zone-label';
@@ -72,7 +73,7 @@ export async function ManagerProfilePage({ proof, lang = 'en' }: { proof: Sessio
         // Review B5 (NV-061): in the phone app the row opens the app's own alert settings, so it follows the app's
         // registration config (as the shell's device popover does), not the browser's web-push switch.
         deviceAlerts: nativeApp ? !!readNativeRegistrationConfig(process.env) : readNotificationConfig(process.env).featureEnabled,
-        payrollAlerts: payrollFeatureEnabled(),
+        payrollAlerts: showPayrollPreparationAlerts(payrollFeatureEnabled()),
         changedBy,
         locationsWord: lang === 'es' ? 'localidades' : wordPreset(brand.words).en.locations.toLowerCase(),
         placeNames,
