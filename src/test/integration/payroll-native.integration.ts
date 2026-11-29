@@ -714,10 +714,10 @@ it.each(['PDF', 'PUBLISH'])('external mode refuses queued native %s without crea
  }
 });
 
-import {uploadIssuedStatement,listIssuedStatements,issuedStatementDocument} from '../../lib/payroll/issued-statements';
+import {uploadIssuedStatement,listIssuedStatements,issuedStatementDocument,issuedCursor} from '../../lib/payroll/issued-statements';
 import {PDFDocument} from 'pdf-lib';
 it('stores original issued PDFs immutably, replays upload, and enforces current Owner/self download authority', async () => {
- const pdf=await PDFDocument.create();pdf.addPage();const bytes=Buffer.from(await pdf.save());
+ const pdf=await PDFDocument.create();pdf.addPage();const bytes=Buffer.from(await pdf.save({useObjectStreams:false}));
  const input={operationId:randomUUID(),employeeId:'c34-a',issuer:'Fictional payroll provider',reference:'F-001',startDate:'2026-10-05',endDate:'2026-10-11',payday:'2026-10-16',pdf:bytes.toString('base64')};
  const [a,b]=await Promise.all([uploadIssuedStatement(proof,input,f.db.executor),uploadIssuedStatement(proof,input,f.db.executor)]);
  expect(a).toEqual(b);
@@ -726,6 +726,7 @@ it('stores original issued PDFs immutably, replays upload, and enforces current 
  expect(await f.q('SELECT count(*)::int n FROM issued_pay_statements')).toEqual([{n:1}]);
  await expect(uploadIssuedStatement(proof,{...input,reference:'different'},f.db.executor)).rejects.toThrow('PAYROLL_CONFLICT');
  await expect(uploadIssuedStatement(proof,{...input,operationId:randomUUID(),employeeId:'missing'},f.db.executor)).rejects.toThrow('payroll_authorization');
+ for(const dates of [{startDate:'2026-02-30'},{startDate:'2026-10-12'},{endDate:'2028-10-11'}])await expect(uploadIssuedStatement(proof,{...input,operationId:randomUUID(),...dates},f.db.executor)).rejects.toThrow('INVALID_INPUT');
  await f.q("INSERT INTO employee_sessions VALUES(repeat('b',64),'c34-a',clock_timestamp()+interval '1 day',clock_timestamp()),(repeat('c',64),'c34-b',clock_timestamp()+interval '1 day',clock_timestamp())");
  const employee={employee:{...proof.employee,id:'c34-a',role:'EMPLOYEE' as const},sessionTokenHash:'b'.repeat(64)};
  const other={employee:{...proof.employee,id:'c34-b',role:'EMPLOYEE' as const},sessionTokenHash:'c'.repeat(64)};
@@ -742,4 +743,16 @@ it('stores original issued PDFs immutably, replays upload, and enforces current 
  expect((await issuedStatementDocument(employee,a.statement.id,f.db.executor)).bytes).toEqual(bytes);
  await f.q("DELETE FROM employee_sessions WHERE employee_id='c34-a'");
  await expect(issuedStatementDocument(employee,a.statement.id,f.db.executor)).rejects.toThrow();
+});
+
+it('paginates issued history without losing or repeating older immutable documents',async()=>{
+ const pdf=await PDFDocument.create();pdf.addPage();const bytes=Buffer.from(await pdf.save({useObjectStreams:false}));
+ await uploadIssuedStatement(proof,{operationId:randomUUID(),employeeId:'c34-a',issuer:'Fictional provider',reference:'History fixture',startDate:'2026-10-05',endDate:'2026-10-11',payday:'2026-10-16',pdf:bytes.toString('base64')},f.db.executor);
+ await f.q(`INSERT INTO issued_pay_statements(workspace_id,id,employee_id,actor_employee_id,operation_id,command_hash,issuer,reference,start_date,end_date,payday,sha256,content)
+ SELECT workspace_id,gen_random_uuid(),employee_id,actor_employee_id,gen_random_uuid(),command_hash,issuer,reference,start_date,end_date,payday,sha256,content FROM issued_pay_statements CROSS JOIN generate_series(1,101)`);
+ const first=await listIssuedStatements(proof,f.db.executor,true);
+ expect(first.statements).toHaveLength(100);expect(first.nextCursor).not.toBeNull();
+ const older=await listIssuedStatements(proof,f.db.executor,true,issuedCursor(first.nextCursor));
+ expect(older.statements).toHaveLength(2);expect(older.nextCursor).toBeNull();
+ expect(new Set([...first.statements,...older.statements].map(row=>row.id)).size).toBe(102);
 });

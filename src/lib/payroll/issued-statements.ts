@@ -1,5 +1,5 @@
 import {createHash,randomUUID} from 'node:crypto';
-import {PDFDocument,PDFDict,PDFArray,PDFStream} from 'pdf-lib';
+import {PDFDocument,PDFDict,PDFArray,PDFStream,PDFName} from 'pdf-lib';
 import {Temporal} from '@js-temporal/polyfill';
 import type {SessionMutationProof} from '../shift-changes/types';
 import type {SqlExecutor} from '../notifications/types';
@@ -16,13 +16,19 @@ export async function validateIssuedPdf(base64:unknown):Promise<Buffer>{
  if(typeof base64!=='string'||base64.length>Math.ceil(MAX_PDF/3)*4||!base64.length)throw invalid();
  const bytes=Buffer.from(base64,'base64');
  if(bytes.length>MAX_PDF||bytes.toString('base64')!==base64||bytes.subarray(0,5).toString()!=='%PDF-')throw invalid();
+ // Only classic, uncompressed object structures are supported. This rejects
+ // object/xref streams before pdf-lib can inflate their parser input. Page
+ // content/image streams remain opaque: we never decompress or render them.
+ const structural=bytes.toString('latin1').replace(/#([a-f0-9]{2})/gi,(_,hex:string)=>String.fromCharCode(parseInt(hex,16)));
+ if(/\/(?:ObjStm|XRef)\b/.test(structural)||(structural.match(/\bendobj\b/g)?.length??0)>2000)throw invalid();
  try{
   const pdf=await PDFDocument.load(bytes,{updateMetadata:false});
   if(pdf.getPageCount()<1||pdf.getPageCount()>20)throw invalid();
-  const forbidden=new Set(['JS','JavaScript','OpenAction','AA','Launch','EmbeddedFile','EmbeddedFiles','Filespec','XFA','RichMedia','AcroForm','URI','SubmitForm','GoToR']);
+  const forbidden=new Set(['JS','JavaScript','OpenAction','AA','Launch','EmbeddedFile','EmbeddedFiles','Filespec','XFA','RichMedia','AcroForm','URI','SubmitForm','ResetForm','ImportData','GoToR','GoToE','Rendition','Movie','Sound','SetOCGState','Trans','Thread','Hide']);
   const seen=new Set<unknown>();
   const inspect=(object:unknown)=>{
    if(seen.has(object))return;seen.add(object);
+   if(object instanceof PDFName&&forbidden.has(object.decodeText()))throw invalid();
    if(object instanceof PDFStream)inspect(object.dict);
    if(object instanceof PDFDict)for(const [key,value] of object.entries()){
     if(forbidden.has(key.decodeText()))throw invalid();inspect(value);
@@ -58,9 +64,19 @@ export async function uploadIssuedStatement(proof:SessionMutationProof,input:unk
  if(!row||row.command_hash!==hash)throw new PayrollError('PAYROLL_CONFLICT',409);
  return {statement:project(row)};
 }
-export async function listIssuedStatements(proof:SessionMutationProof,ex:SqlExecutor=neonNotificationExecutor(),company=false):Promise<{statements:IssuedStatement[]}>{
- const rows=await snapshotRead<Row>(proof,company?'OWNER':'SELF',q(`SELECT ${columns} FROM issued_pay_statements WHERE workspace_id=${ws} AND (employee_id=$1 OR $2::boolean) ORDER BY payday DESC,created_at DESC LIMIT 100`,proof.employee.id,company),ex);
- return {statements:rows.map(project)};
+export function issuedCursor(value:string|null):{createdAt:string;id:string}|null{
+ if(value===null)return null;
+ try{
+  if(value.length>512)throw Error();
+  const parsed=JSON.parse(Buffer.from(value,'base64url').toString());
+  if(!parsed||!uuid(parsed.id)||typeof parsed.createdAt!=='string'||parsed.createdAt.length>64||!Number.isFinite(Date.parse(parsed.createdAt)))throw Error();
+  return {createdAt:parsed.createdAt,id:parsed.id};
+ }catch{throw new PayrollError('INVALID_INPUT',400);}
+}
+export async function listIssuedStatements(proof:SessionMutationProof,ex:SqlExecutor=neonNotificationExecutor(),company=false,before:{createdAt:string;id:string}|null=null):Promise<{statements:IssuedStatement[];nextCursor:string|null}>{
+ const rows=await snapshotRead<Row>(proof,company?'OWNER':'SELF',q(`SELECT ${columns} FROM issued_pay_statements WHERE workspace_id=${ws} AND (employee_id=$1 OR $2::boolean) AND ($3::timestamptz IS NULL OR (created_at,id)<($3::timestamptz,$4::uuid)) ORDER BY created_at DESC,id DESC LIMIT 101`,proof.employee.id,company,before?.createdAt??null,before?.id??null),ex);
+ const page=rows.slice(0,100),last=page.at(-1);
+ return {statements:page.map(project),nextCursor:rows.length>100&&last?Buffer.from(JSON.stringify({createdAt:last.created_at,id:last.id})).toString('base64url'):null};
 }
 export async function issuedStatementDocument(proof:SessionMutationProof,id:string,ex:SqlExecutor=neonNotificationExecutor()){
  if(!uuid(id))throw new PayrollError('DOCUMENT_UNAVAILABLE',404);

@@ -1,14 +1,12 @@
+import {issuedList} from './list';
 import {getSession,requireSessionMutationProof} from '@/lib/auth/session';
 import {correctionBoundary,readCorrectionJson} from '@/lib/time-corrections/http.server';
-import {handle,json,failure} from '@/lib/payroll/http';
-import {listIssuedStatements,uploadIssuedStatement} from '@/lib/payroll/issued-statements';
+import {json,failure} from '@/lib/payroll/http';
+import {uploadIssuedStatement} from '@/lib/payroll/issued-statements';
 import {moduleEnabled} from '@/lib/workspace-presentation/current.server';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
-export const GET=(request:Request)=>handle(request,async proof=>{
- if(!(await moduleEnabled('payStatements')))throw Error('payroll_authorization');
- return listIssuedStatements(proof);
-});
+export const GET=(request:Request)=>issuedList(request);
 export async function POST(request:Request){
  const rejected=correctionBoundary(request,true,'x-nevora-payroll',3*1024*1024);
  if(rejected)return json({error:'REQUEST_REJECTED'},rejected);

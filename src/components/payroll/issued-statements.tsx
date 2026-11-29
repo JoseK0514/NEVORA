@@ -4,15 +4,19 @@ import {usePortalLang} from '@/lib/i18n/portal-lang';
 import type {IssuedStatement} from '@/lib/payroll/issued-statements';
 import {usePayrollResource} from './use-payroll';
 import {CorpBody,CorpButton,CorpCard,CorpRows,CorpRow,CorpPage,CorpTitle} from '@/components/corp/corp';
-const copy={en:{title:'Issued pay statements',line:'Original provider PDFs uploaded by your Owner. NEVORA stores the file unchanged; it does not calculate or confirm payment.',upload:'Share issued statement',person:'Employee',issuer:'Issued by',reference:'Provider reference',start:'Period starts',end:'Period ends',payday:'Pay date',file:'Original PDF',help:'Up to 2 MB and 20 pages. Password-protected PDFs, links, forms and attachments are not accepted.',confirm:'I checked the employee, dates and original document. Sharing makes this file available to this employee.',saved:'Statement shared.',failed:'The statement was not confirmed. Check the file and details, then try again.',loading:'Loading issued statements…',empty:'No issued statements yet.',retry:'Try again',download:'Download original PDF',invalid:'Choose a PDF up to 2 MB.',recent:'Most recent 100 issued statements.'},es:{title:'Comprobantes emitidos',line:'PDF originales del proveedor, subidos por tu dueño. NEVORA guarda el archivo sin cambios; no calcula ni confirma el pago.',upload:'Compartir comprobante emitido',person:'Empleado',issuer:'Emitido por',reference:'Referencia del proveedor',start:'Inicio del período',end:'Fin del período',payday:'Fecha de pago',file:'PDF original',help:'Hasta 2 MB y 20 páginas. No se aceptan PDF con contraseña, enlaces, formularios ni archivos adjuntos.',confirm:'Verifiqué el empleado, las fechas y el documento original. Al compartirlo, este empleado podrá descargarlo.',saved:'Comprobante compartido.',failed:'No pudimos confirmar el comprobante. Revisa el archivo y los datos e inténtalo de nuevo.',loading:'Cargando comprobantes emitidos…',empty:'Todavía no hay comprobantes emitidos.',retry:'Intentar de nuevo',download:'Descargar PDF original',invalid:'Elige un PDF de hasta 2 MB.',recent:'Los 100 comprobantes emitidos más recientes.'}};
-function decode(value:unknown):{statements:IssuedStatement[]}{
+const copy={en:{title:'Issued pay statements',line:'Original provider PDFs uploaded by your Owner. NEVORA stores the file unchanged; it does not calculate or confirm payment.',upload:'Share issued statement',person:'Employee',issuer:'Issued by',reference:'Provider reference',start:'Period starts',end:'Period ends',payday:'Pay date',file:'Original PDF',help:'Up to 2 MB and 20 pages. Passwords, links, forms and attachments are not accepted. If rejected, ask your provider for a static PDF.',confirm:'I checked the employee, dates and original document. Sharing makes this file available to this employee.',saved:'Statement shared.',failed:'The statement was not confirmed. Check the file and details, then try again.',loading:'Loading issued statements…',empty:'No issued statements yet.',retry:'Try again',download:'Download original PDF',invalid:'Choose a PDF up to 2 MB.',recent:'Up to 100 statements per page.',older:'Older statements',latest:'Latest statements'},es:{title:'Comprobantes emitidos',line:'PDF originales del proveedor, subidos por tu dueño. NEVORA guarda el archivo sin cambios; no calcula ni confirma el pago.',upload:'Compartir comprobante emitido',person:'Empleado',issuer:'Emitido por',reference:'Referencia del proveedor',start:'Inicio del período',end:'Fin del período',payday:'Fecha de pago',file:'PDF original',help:'Hasta 2 MB y 20 páginas. No se aceptan contraseñas, enlaces, formularios ni archivos adjuntos. Si se rechaza, pide un PDF estático a tu proveedor.',confirm:'Verifiqué el empleado, las fechas y el documento original. Al compartirlo, este empleado podrá descargarlo.',saved:'Comprobante compartido.',failed:'No pudimos confirmar el comprobante. Revisa el archivo y los datos e inténtalo de nuevo.',loading:'Cargando comprobantes emitidos…',empty:'Todavía no hay comprobantes emitidos.',retry:'Intentar de nuevo',download:'Descargar PDF original',invalid:'Elige un PDF de hasta 2 MB.',recent:'Hasta 100 comprobantes por página.',older:'Comprobantes anteriores',latest:'Comprobantes más recientes'}};
+function decode(value:unknown):{statements:IssuedStatement[];nextCursor:string|null}{
  const rows=(value as {statements?:unknown})?.statements;
  if(!Array.isArray(rows)||rows.some(v=>!v||typeof v!=='object'||typeof v.id!=='string'||! /^[a-f0-9-]{36}$/.test(v.id)||['employeeId','issuer','reference','startDate','endDate','payday','createdAt','sha256'].some(key=>typeof v[key]!=='string')))throw Error('Invalid statements');
- return {statements:rows};
+ const next=(value as {nextCursor?:unknown}).nextCursor;
+ if(next!==null&&next!==undefined&&(typeof next!=='string'||next.length>512))throw Error('Invalid cursor');
+ return {statements:rows,nextCursor:typeof next==='string'?next:null};
 }
 export function IssuedStatements({actorId,employees}:{actorId:string;employees?:{id:string;name:string}[]}){
  const lang=usePortalLang(),t=copy[lang];
- const resource=usePayrollResource(employees?'/api/payroll/issued-statements/company':'/api/payroll/issued-statements',decode);
+ const [cursor,setCursor]=useState<string|null>(null);
+ const endpoint=employees?'/api/payroll/issued-statements/company':'/api/payroll/issued-statements';
+ const resource=usePayrollResource(endpoint+(cursor?`?before=${encodeURIComponent(cursor)}`:''),decode);
  const [busy,setBusy]=useState(false),[message,setMessage]=useState('');
  const pending=useRef<{fingerprint:string;operationId:string}|null>(null);
  async function submit(event:FormEvent<HTMLFormElement>){
@@ -28,7 +32,7 @@ export function IssuedStatements({actorId,employees}:{actorId:string;employees?:
    const response=await fetch('/api/payroll/issued-statements',{method:'POST',cache:'no-store',credentials:'same-origin',headers:{'content-type':'application/json','x-nevora-payroll':'1','x-nevora-actor':actorId},body:JSON.stringify({...body,operationId:pending.current.operationId})});
    if(!response.ok)throw Error();
    const result=await response.json();if(!result.statement?.id)throw Error();
-   pending.current=null;form.reset();setMessage(t.saved);await resource.reload();
+   pending.current=null;form.reset();setCursor(null);setMessage(t.saved);await resource.reload();
   }catch{setMessage(t.failed);}finally{setBusy(false);}
  }
  return <CorpPage className="c-payroll c-pay c-page--narrow">
@@ -44,6 +48,7 @@ export function IssuedStatements({actorId,employees}:{actorId:string;employees?:
    </fieldset></form>{message?<p role="status">{message}</p>:null}</CorpBody>:null}
    {resource.loading?<CorpBody><p role="status">{t.loading}</p></CorpBody>:resource.error?<CorpBody><p role="alert">{resource.error}</p><CorpButton kind="secondary" onClick={()=>void resource.reload({retry:true})}>{t.retry}</CorpButton></CorpBody>:resource.data?.statements.length?<>
     <CorpRows label={t.title}>{resource.data.statements.map(row=><li key={row.id}><CorpRow title={`${row.issuer} · ${row.payday}`} detail={`${employees?.find(e=>e.id===row.employeeId)?.name??''} ${row.startDate} – ${row.endDate} · ${row.reference}`} trail={<a className="c-link c-pay__tap" href={`/api/payroll/issued-statements/${row.id}`} download>{t.download}</a>}/></li>)}</CorpRows><CorpBody><p className="c-note">{t.recent}</p></CorpBody></>:<CorpBody><p>{t.empty}</p></CorpBody>}
+   {!resource.loading&&!resource.error?<CorpBody>{resource.data?.nextCursor?<CorpButton kind="secondary" onClick={()=>setCursor(resource.data!.nextCursor)}>{t.older}</CorpButton>:null}{cursor?<CorpButton kind="secondary" onClick={()=>setCursor(null)}>{t.latest}</CorpButton>:null}</CorpBody>:null}
   </CorpCard>
  </CorpPage>;
 }
