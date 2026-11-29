@@ -144,7 +144,7 @@ export async function runScenario({app,context,page,engine,width,evidenceDirecto
  const refreshNotifications=()=>page.evaluate(()=>window.dispatchEvent(new Event('storage')));
  const refreshProfile=()=>page.evaluate(()=>window.dispatchEvent(new Event('storage')));
  async function screenshot(name){await page.screenshot({path:join(evidenceDirectory,`${prefix}-${name}.png`),fullPage:true});}
- async function accessibility(name){
+ async function accessibility(name, decidedHref){
   const expectedTitle={'Requests hub':'Requests · NEVORA',Profile:'Profile · NEVORA',Notifications:'Notifications · NEVORA'}[name];
   assert(expectedTitle,'Known page title contract');
   await page.waitForFunction(title=>document.title===title,expectedTitle);
@@ -152,7 +152,7 @@ export async function runScenario({app,context,page,engine,width,evidenceDirecto
    // The live employee view replaces the server placeholder on tablets and desktops as well as phones.
    await page.locator('[data-requests-state="ready"]').waitFor({state:'attached'});
    await page.locator('#b-requests-title').waitFor();
-   await page.locator('#b-requests-decided').getByRole('link',{name:'See all decided requests',exact:true}).waitFor();
+   await page.locator(`#b-requests-decided a[href="${decidedHref}"]`).filter({hasText:'Approved'}).waitFor();
    await page.waitForFunction(()=>!document.documentElement.hasAttribute('data-c-arrived'));
   }
   const entrance=name==='Requests hub'?await waitForSheetEntrance(page):undefined;
@@ -232,15 +232,14 @@ export async function runScenario({app,context,page,engine,width,evidenceDirecto
   assert.equal(await page.evaluate(()=>matchMedia('(pointer: coarse)').matches),width<768,'Emulated touch pointer matches required context');assert.equal(await page.evaluate(()=>innerWidth),width);checks.push(`Actual authenticated ${actualRole} role`);checks.push('Required CSS width and mobile touch emulation verified; native taps used on mobile navigation');
   for(const href of ['/app/schedule','/app/my-time','/app']){await nav(href);const current=await page.locator('.mobile-nav').isVisible()?page.locator('.mobile-nav a[aria-current="page"]'):page.locator('nav[aria-label="Primary navigation"] a[aria-current="page"]');assert.equal(await current.getAttribute('href'),href);}
   checks.push('Home_Schedule_MyTime_More_all_routes_reachable through authenticated navigation');
-  await nav('/app/requests/hub');await bounds();await screenshot('requests');await accessibility('Requests hub');
-  // Board G-E-Requests (Release 1, every width; Nov 1 upscale S7): Request time off opens the time-off form and the Decided card's See all opens
-  // the decided time-off list; wider layouts add a Shift requests row. Phones have no fixed shift-requests link (each
-  // request row opens its own page), so that canonical page is opened directly to verify its ownership and Back.
+  const decidedHref = '/app/requests?requestId=' + encodeURIComponent(requestId);
+  await nav('/app/requests/hub');await bounds();await screenshot('requests');await accessibility('Requests hub', decidedHref);
+  // The Decided card links directly to the employee's own underlying records.
   const newRequest=page.locator('main').getByRole('link',{name:'Request time off',exact:true});assert.equal(await newRequest.getAttribute('href'),'/app/requests?tab=new');assert.equal(await page.locator('main').getByRole('link',{name:'New request',exact:true}).count(),0,'The primary names what it opens');
   // Both roles keep the new-request action in Requests, without a duplicate header action.
   const headerNew=await page.getByRole('link',{name:'New request',exact:true}).evaluateAll(links=>links.map(link=>link.matches('header .e5-new')?link.getAttribute('href'):'outside header: '+link.getAttribute('href')));
   assert.deepEqual(headerNew,[],'Employee and Lead headers keep New request in the Requests workflow');
-  const decided=page.locator('main').getByRole('link',{name:'See all decided requests',exact:true});assert.equal(await decided.getAttribute('href'),'/app/requests?filter=decided');
+  const decided=page.locator('#b-requests-decided').getByRole('link',{name:/Approved/});assert.equal(await decided.getAttribute('href'),decidedHref);
   const shifts=page.locator('main').getByRole('link',{name:/^Pick up and swap\b/});assert.equal(await shifts.count(),1);assert.equal(await shifts.getAttribute('href'),'/app/exchange');
   // Requests owns time-off history; Schedule owns Exchange, on phone and in the sidebar.
   const backToSection=href=>'main a:is(.b-back,.c-nav__back,.q-nav__l,.em-request-back)[href="'+href+'"]:visible';
