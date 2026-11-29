@@ -31,3 +31,12 @@ it('explains a conflicting claim in the signed-in language', () => {
   expect(openShiftFeedback(result,'es')).toContain('Ya tienes un turno');
   expect(openShiftFeedback(result,'en')).toContain('already');
 });
+
+it('keeps posting behind an explicit disclosure with schedule defaults and original command identity', () => {
+  const html = renderToStaticMarkup(<OpenShiftBoard actorId="owner" management postId="stable-post" shifts={[]} locations={[{id:'one',name:'Condado'}]} positions={[{id:'role',name:'Barista'}]} defaults={{locationId:'one',date:'2030-10-09'}} />);
+  expect(html).toMatch(/<details[^>]*><summary[^>]*>Post an open shift<\/summary>/);
+  expect(html).not.toMatch(/<details[^>]*\sopen/);
+  expect(html).toContain('<option value="one" selected="">Condado</option>');
+  expect(html).toMatch(/name="date"[^>]*value="2030-10-09"/);
+  expect(html).toContain('name="id" value="stable-post"');
+});

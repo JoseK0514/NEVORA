@@ -3,19 +3,19 @@ import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, expect, it, rs } from '@rstest/core';
 
-const fixture = rs.hoisted(() => ({ role: "OWNER", lang: "es" }));
+const fixture = rs.hoisted(() => ({ role: "OWNER", lang: "es", payroll: false, native: false }));
 rs.mock("next/link", () => ({ default: ({ href, children, prefetch: _prefetch, ...props }: ComponentProps<"a"> & { prefetch?: boolean }) => createElement("a", { href, ...props }, children) }));
 rs.mock("next/navigation", () => ({ usePathname: () => "/app/help", useRouter: () => ({ refresh: () => undefined }) }));
 rs.mock("@/lib/auth/session", () => ({ requireSession: async () => ({ id: "fictional", role: fixture.role, firstName: "Ana", lastName: "Colón" }),
   requireSessionMutationProof: async () => ({ employee: { id: "fictional", role: fixture.role }, sessionTokenHash: "a".repeat(64) }) }));
-rs.mock("@/lib/payroll/service", () => ({ payrollFeatureEnabled: () => false, readPayrollCapabilities: async () => undefined }));
+rs.mock("@/lib/payroll/service", () => ({ payrollFeatureEnabled: () => fixture.payroll, readPayrollCapabilities: async () => ({enabled:true,canReview:true,internalCalculatorAvailable:fixture.native}) }));
 rs.mock("@/lib/workspace-presentation/current.server", () => ({ currentBrand: async () => ({ words: "standard", modules: undefined }) }));
 rs.mock("@/lib/i18n/page-lang.server", () => ({ readPageLang: async () => fixture.lang }));
 
 import HelpPage from "./page";
 import { HELP_COPY } from "./help-copy";
 
-beforeEach(() => { fixture.role = "OWNER"; fixture.lang = "es"; });
+beforeEach(() => { fixture.role = "OWNER"; fixture.lang = "es"; fixture.payroll=false; fixture.native=false; });
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/[\s ]+/g, " ").trim();
 const spanishResponse = "Procuramos responder a las consultas de soporte y privacidad en un plazo de dos días laborables.";
 
@@ -57,4 +57,19 @@ it.each(['OWNER', 'MANAGER'])('keeps %s Help policy links in the current languag
   const html = renderToStaticMarkup(await HelpPage());
   for (const slug of ['privacy', 'terms', 'account-deletion']) expect(html).toContain(`href="/${slug}?returnTo=%2Fapp%2Fhelp&amp;lang=es"`);
   expect(html).not.toContain('href="/app/profile/privacy"');
+});
+
+
+it.each(["en", "es"])("names actual schedule and external pay destinations in %s", async lang => {
+  fixture.lang=lang; fixture.payroll=true;
+  const html=renderToStaticMarkup(await HelpPage());
+  expect(html).toContain(lang==='en'?'Review and publish a week':'Revisar y publicar una semana');
+  expect(html).toContain(lang==='en'?'Manage pay statements':'Administrar comprobantes de pago');
+  expect(html).toContain('href="/app/schedule/publish"');
+  expect(html).toContain('href="/app/payroll"');
+  expect(html).not.toContain(lang==='en'?'Prepare payroll':'Preparar la nómina');
+  fixture.native=true;
+  const native=renderToStaticMarkup(await HelpPage());
+  expect(native).toContain(lang==='en'?'Prepare payroll':'Preparar la nómina');
+  expect(native).not.toContain(lang==='en'?'Manage pay statements':'Administrar comprobantes de pago');
 });

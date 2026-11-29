@@ -42,11 +42,12 @@ function PostingButton({label, working, description, className, locked}: {
   </button>;
 }
 
-export function OpenShiftBoard({ actorId, management, intakeOpen = true, postId, shifts, locations, positions }: {
+export function OpenShiftBoard({ actorId, management, intakeOpen = true, postId, shifts, locations, positions, defaults = {} }: {
   actorId: string;
   management: boolean;
   intakeOpen?: boolean;
   postId: string;
+  defaults?: {date?: string; locationId?: string};
   shifts: OpenShiftView[];
   locations: {id: string; name: string}[];
   positions: {id: string; name: string}[];
@@ -72,14 +73,14 @@ export function OpenShiftBoard({ actorId, management, intakeOpen = true, postId,
             <PostingButton className="b-btn b-btn--ghost rs-act" label={t.retryLast} working={t.retrying} locked={pending} />
           </form> : undefined}>{openShiftFeedback(state.result, lang)}</BCallout>
       </div></CorpCard> : null}
-      {intakeOpen && locations.length > 0 && positions.length > 0 ? <CorpCard id="post-open-shift" label={t.postOpenShift}>
-        <form action={action} className={`rs-fields ${styles.post}`} onReset={event => event.currentTarget.querySelectorAll('input[type="date"], input[type="time"]').forEach(input => input.setAttribute('data-empty', ''))}>
+      {intakeOpen && locations.length > 0 && positions.length > 0 ? <details className={styles.compose}><summary className="b-btn b-btn--quiet">{t.postOpenShift}</summary><CorpCard id="post-open-shift" ariaLabel={t.postOpenShift}>
+        <form action={action} className={`rs-fields ${styles.post}`} onReset={event => event.currentTarget.querySelectorAll('input[type="date"], input[type="time"]').forEach(input => input.toggleAttribute('data-empty', !(input as HTMLInputElement).defaultValue))}>
           <input type="hidden" name="kind" value="post" />
           <input type="hidden" name="id" value={state.postId} />
           <input type="hidden" name="actorId" value={actorId} />
           <div className={styles.pair}>
             <div className="rs-field"><label className="rs-field__l" htmlFor="open-shift-location">{t.location}</label>
-              <select id="open-shift-location" className={`c-in rs-in ${styles.pick}`} name="locationId" required defaultValue="">
+              <select id="open-shift-location" className={`c-in rs-in ${styles.pick}`} name="locationId" required defaultValue={defaults.locationId ?? ""}>
                 <option value="" disabled>{t.chooseLocation}</option>
                 {locations.map(location => <option key={location.id} value={location.id}>{location.name}</option>)}
               </select></div>
@@ -90,7 +91,7 @@ export function OpenShiftBoard({ actorId, management, intakeOpen = true, postId,
               </select></div>
           </div>
           <div className="rs-field"><label className="rs-field__l" htmlFor="open-shift-date">{t.date}</label>
-            <input id="open-shift-date" className="c-in rs-in c-in--date" type="date" name="date" required data-empty="" onInput={mark} /></div>
+            <input id="open-shift-date" className="c-in rs-in c-in--date" type="date" name="date" required defaultValue={defaults.date} data-empty={defaults.date ? undefined : ""} onInput={mark} /></div>
           <div className={styles.pair}>
             <div className="rs-field"><label className="rs-field__l" htmlFor="open-shift-start">{t.starts}</label>
               <input id="open-shift-start" className="c-in rs-in c-in--time" type="time" name="startTime" required data-empty="" onInput={mark} /></div>
@@ -99,7 +100,7 @@ export function OpenShiftBoard({ actorId, management, intakeOpen = true, postId,
           </div>
           <div className={styles.foot}><PostingButton className="b-btn b-btn--teal rs-act" label={t.postShift} working={t.posting} locked={pending} /></div>
         </form>
-      </CorpCard> : <CorpCard ariaLabel={t.postOpenShift}><div className={styles.note}><BCallout tone="grey">{!intakeOpen ? t.postingClosed : locations.length ? t.addPosition : t.needsPublishing}</BCallout></div></CorpCard>}
+      </CorpCard></details> : <CorpCard ariaLabel={t.postOpenShift}><div className={styles.note}><BCallout tone="grey">{!intakeOpen ? t.postingClosed : locations.length ? t.addPosition : t.needsPublishing}</BCallout></div></CorpCard>}
       {shifts.length ? <CorpCard id="open-shift-postings" label={t.postings} count={shifts.length}>
         <CorpRows label={t.postings}>{shifts.map(shift => {
           const title = `${exchangeDay(shift.date, lang)} · ${exchangeTime(shift.startTime, lang)} – ${exchangeTime(shift.endTime, lang)}`;

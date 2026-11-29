@@ -69,7 +69,7 @@ async function howTo(role: UserRole, proof: SessionMutationProof, t: Words): Pro
         ...(has.has("/app/schedule") ? [{ href: "/app/schedule/publish", title: t.buildPublish }] : []),
         ...(has.has("/app/settings") ? [{ href: "/app/settings/clocker", title: t.setUpClock }] : []),
         { href: "/app/timecards", title: t.approveTimecards },
-        ...(has.has("/app/payroll") ? [{ href: "/app/payroll", title: t.preparePayroll }] : []),
+        ...(has.has("/app/payroll") ? [{ href: "/app/payroll", title: payroll?.internalCalculatorAvailable ? t.preparePayroll : t.manageStatements }] : []),
       ];
     }
     // Final verification (Nov 18, 2026): one glyph per concept, as on the Employee's own pages: confirming a schedule is

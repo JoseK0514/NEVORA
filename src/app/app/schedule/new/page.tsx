@@ -1,3 +1,4 @@
+import {copy as newShiftCopy} from "./page-copy";
 import { rosterReturnHref, withRosterReturn } from "@/lib/scheduling/roster-return";
 import { hoursReturnHref } from "@/lib/scheduling/team-hours";
 import { routeTitle } from "@/app/app/route-titles";
@@ -164,7 +165,7 @@ export default async function NewShiftPage({
     const cancelHref=`/app/schedule?week=${weekStart}${chosen?`&location=${encodeURIComponent(chosen)}`:''}${params.date===date?`&day=${date}`:''}${person?`#schedule-employee-${encodeURIComponent(person.id)}`:''}`;
     const blocked=employees.length?undefined:t.nobodyAt(fixed?placeName(fixed):null);
     return <ScopedReadFrame observation={observation}><CorpPage className="c-shift-page" label={t.titleWithWeek(keepWhole(weekRange(weekStart, lang)))} lang={pageLang}>
-      <ScheduleShiftForm mode="add" formId={CREATE_SHIFT_FORM_ID} action={createShiftAction} employees={employees} positions={positions}
+      <ScheduleShiftForm mode="add" status={<p className="c-field__help">{newShiftCopy[lang].savedBeforePublishing}</p>} formId={CREATE_SHIFT_FORM_ID} action={createShiftAction} employees={employees} positions={positions}
         {...(fixed?{fixedLocation:placeName(fixed),fixedLocationHelp:null}:{locations:open.map(read=>({id:read.locationId,shortName:placeName(read.locationId)}))})}
         weekStart={weekStart} date={date} employeeId={person?.id} positionId={positionId} locationId={chosen}
         startTime={params.start} endTime={params.end} isDesignatedLead={params.lead==="1"} hidden={{weekStart, ...(fixed ? {locationId:fixed} : {}), ...(rosterReturn ? {rosterReturn} : {})}} cancelHref={rosterReturn ?? cancelHref} blocked={blocked} holdAfterUnconfirmed/>
@@ -185,7 +186,7 @@ export default async function NewShiftPage({
   const blocked = !locations.length ? t.locationFirst : !employees.some(item => item.active) ? t.employeeFirst : undefined;
   return (<ScopedReadFrame observation={scopedObservation(source)}>
     <CorpPage className="c-shift-page" label={t.titleWithWeek(keepWhole(weekRange(weekStart, lang)))} lang={pageLang}>
-      <ScheduleShiftForm mode="add" formId={CREATE_SHIFT_FORM_ID} action={createShiftAction} allowBatch={proof.employee.role === "OWNER"} employees={shiftFormEmployees(employees)} positions={positions}
+      <ScheduleShiftForm mode="add" status={<p className="c-field__help">{newShiftCopy[lang].savedBeforePublishing}</p>} formId={CREATE_SHIFT_FORM_ID} action={createShiftAction} allowBatch={proof.employee.role === "OWNER"} employees={shiftFormEmployees(employees)} positions={positions}
         locations={locations} weekStart={weekStart} date={date} employeeId={params.employeeId} positionId={params.positionId} locationId={locationId}
         startTime={params.start} endTime={params.end} isDesignatedLead={params.lead === "1"} hidden={{ weekStart, ...(hoursReturn ? { hoursReturn } : {}), ...(rosterReturn ? { rosterReturn } : {}) }} cancelHref={hoursReturn ?? rosterReturn ?? cancelHref} blocked={blocked} />
     </CorpPage>

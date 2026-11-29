@@ -1,5 +1,6 @@
 export const copy = {
   en: {
+    savedBeforePublishing: "Employees see these shifts after you publish the schedule.",
     // src/app/app/schedule/new/page.tsx:74
     replacementReviewUnavailable: "Replacement review unavailable",
     // src/app/app/schedule/new/page.tsx:77
@@ -30,6 +31,7 @@ export const copy = {
     addShiftLabel: "Add shift, {weekStart}",
   },
   es: {
+    savedBeforePublishing: "Los empleados ven estos turnos después de que publiques el horario.",
     // src/app/app/schedule/new/page.tsx:74
     replacementReviewUnavailable: "Revisión de reemplazo no disponible",
     // src/app/app/schedule/new/page.tsx:77

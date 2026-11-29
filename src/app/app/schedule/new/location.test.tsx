@@ -51,3 +51,8 @@ it("keeps the end blank for a suggested start and retains an explicit coverage e
     expect(html).toContain(`href="${origin}"`);
   }
 });
+
+it('states that a normal saved addition reaches employees only after publication',async()=>{
+ const html=renderToStaticMarkup(await NewShiftPage({searchParams:Promise.resolve({week:'2026-10-05'})}));
+ expect(html).toContain('Employees see these shifts after you publish the schedule.');
+});
