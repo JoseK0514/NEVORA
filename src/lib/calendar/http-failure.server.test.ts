@@ -62,7 +62,7 @@ it('a write outage retains the same operation for an explicit retry',async()=>{
  }finally{client.stop();}
 });
 
-it.each(['before-write-reply', 'before-status-reply', 'after-reveal', 'after-copy'] as const)(
+it.each(['before-write-reply', 'before-status-reply', 'after-reveal', 'after-copy', 'poll-before-copy', 'poll-after-copy'] as const)(
  'keeps calendar settings available when focus moves and conceals the one-time link %s',
  async when => {
   rs.useFakeTimers();
@@ -91,19 +91,20 @@ it.each(['before-write-reply', 'before-status-reply', 'after-reveal', 'after-cop
    await rs.advanceTimersByTimeAsync(0);
    client.command('ISSUE');
    await rs.advanceTimersByTimeAsync(0);
-   expect(states.at(-1)?.url).toBe(when === 'after-reveal' || when === 'after-copy' ? url : null);
-   if (when === 'after-copy') {
+   expect(states.at(-1)?.url).toBe(when.startsWith('after-') || when.startsWith('poll-') ? url : null);
+   if (when === 'after-copy' || when === 'poll-after-copy') {
     rs.stubGlobal('navigator', {clipboard:{writeText:async () => {}}});
     await client.copy();
     expect(states.at(-1)?.notice).toBe('Link copied.');
    }
    const countBeforeBlur = states.length;
-   client.concealLink();
+   if (when.startsWith('poll-')) await rs.advanceTimersByTimeAsync(30001);
+   else client.concealLink();
    held.resolve();
    await rs.advanceTimersByTimeAsync(0);
    expect(states.slice(countBeforeBlur).every(state => state.url === null && !state.paused)).toBe(true);
    expect(states.at(-1)?.status?.state).toBe('active');
-   expect(states.at(-1)?.notice).toContain(when === 'after-copy' ? 'Link copied.' : 'Get a new link');
+   expect(states.at(-1)?.notice).toContain(when.endsWith('after-copy') ? 'Link copied.' : 'Get a new link');
    expect(writes).toBe(1);
   } finally { held.resolve(); client.stop(); }
  });

@@ -16,7 +16,7 @@ type Props=Omit<CalendarClientState,'pendingKind'>&{pendingKind?:CalendarCommand
 
 const PROVIDERS=CALENDAR_PROVIDERS;
 
-/** Board E-Calendar: "Subscription" (status pill, what it does, one primary action), "Or add it straight to"
+/** Board E-Calendar: "Subscription" (status pill, what it does, one primary action), "Set up your calendar app"
  * (setup steps per calendar app), then Reset link in red. The client owner, commands and confirmations are unchanged:
  * the private URL is shown once after it's created, Reset (rotate) and Revoke ask first. */
 export function EmployeeMobileCalendarView({status,url,paused,busy,notice,pendingKind,onCommand,onCopy,onRetry}:Props){

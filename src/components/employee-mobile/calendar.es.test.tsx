@@ -12,8 +12,8 @@ const base:Props={status:ready,url:null,paused:false,busy:false,notice:'',onComm
 const es=(props:Partial<Props>={})=>withoutB(renderToStaticMarkup(<PortalLangProvider lang="es"><EmployeeMobileCalendarView {...base} {...props}/></PortalLangProvider>));
 it('active link: subscription, privacy note, providers and the two manage actions in Spanish',()=>{
  const html=es();
- for(const text of ['Suscripción','>Activa<','Cualquier persona con el enlace','Por tu privacidad, el enlace se muestra una sola vez.','O añádelo directamente a','>Obtener enlace nuevo<','El enlace anterior deja de funcionar enseguida.','>Desactivar enlace<'])expect(html).toContain(text);
- for(const text of ['Subscription','>Active<','Anyone with the link','Or add it straight to','Get a new link','Turn off link'])expect(html).not.toContain(text);
+ for(const text of ['Suscripción','>Activa<','Cualquier persona con el enlace','Por tu privacidad, el enlace se muestra una sola vez.','Configurar tu aplicación de calendario','>Obtener enlace nuevo<','El enlace anterior deja de funcionar enseguida.','>Desactivar enlace<'])expect(html).toContain(text);
+ for(const text of ['Subscription','>Active<','Anyone with the link','Set up your calendar app','Get a new link','Turn off link'])expect(html).not.toContain(text);
 });
 it('one-time link, create, recovery and read states in Spanish',()=>{
  const once=es({url:'PRIVATE-ONCE'});expect(once).toContain('Tu enlace privado del calendario');expect(once).toContain('>Copiar enlace del calendario<');expect(once).toContain('Se muestra una sola vez.');expect(once).not.toContain('Copy calendar link');

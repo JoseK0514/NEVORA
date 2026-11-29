@@ -31,12 +31,13 @@ export function createCalendarClient(authority:string,changed:(state:CalendarCli
    if(!response.ok)throw Error('Calendar read failed');return parseCalendarStatus(value,authority);
   })()]);}finally{clearTimeout(timeout);if(active===controller)active=undefined;}
  }
+ function concealedNotice(){return state.notice===t.copied?t.copied:t.earlier;}
  const schedule=()=>{if(!stopped&&!ended&&!state.paused&&state.status?.state!=='unauthorized')poll=setTimeout(()=>void refresh(),30000);};
- function expire(){cancel();publish({status:failure,url:null});schedule();}
+ function expire(){cancel();publish({status:failure,url:null,...(state.url?{notice:concealedNotice()}:{})});schedule();}
  function hasCurrentLease(){if(performance.now()<validUntil)return true;expire();return false;}
  async function refresh(reveal?:Extract<CalendarManagementResult,{status:'created'}>, requestedGeneration=revealGeneration){
   if(stopped||ended||state.paused||state.busy&&!reveal)return;
-  cancel();const at=sequence,started=performance.now();publish({status:null,url:null});
+  cancel();const at=sequence,started=performance.now();publish({status:null,url:null,...(state.url?{notice:concealedNotice()}:{})});
   try{
    const result=await request() as Ready;if(!current(at))return;
    const deadline=started+result.validForMs,remaining=deadline-performance.now(),observed=Date.parse(result.observedAt);
@@ -78,7 +79,7 @@ export function createCalendarClient(authority:string,changed:(state:CalendarCli
   async copy(){const url=state.url,at=sequence;if(!url||state.paused||ended||!hasCurrentLease())return;try{await navigator.clipboard.writeText(url);if(current(at)&&state.url===url&&hasCurrentLease())publish({notice:t.copied});}catch{if(current(at)&&state.url===url&&hasCurrentLease())publish({notice:t.copyFailed});}},
   concealLink(){
    revealGeneration++;
-   if(state.url)publish({url:null,notice:state.notice===t.copied?t.copied:t.earlier});
+   if(state.url)publish({url:null,notice:concealedNotice()});
   },
   pause(){if(stopped)return;cancel();publish({status:null,url:null,paused:true,busy:false,notice:''});},
   end(){ended=true;pending=null;cancel();publish({status:null,url:null,paused:true,busy:false,notice:''});},

@@ -12,7 +12,7 @@ export async function runScenario({app,page,context,engine,width,evidenceDirecto
  const phone=width<768,copy={
   create:'Create calendar link',copyLink:'Copy calendar link',
   created:'Link created. Copy it now to use it in your calendar app.',
-  paused:'Calendar settings paused. Return to this window to check your link.',
+  paused:'Calendar settings paused. Your link will be checked when you’re online and this page is open.',
   stored:'For your privacy the link is shown only once. Get a new link if you need to copy it again.',
   unknown:'The result is unknown. Retry the original request to finish checking it. No new request will be created.',
   finished:'Your earlier request went through, but the private link can’t be shown again. Get a new link if you still need to copy it.',

@@ -13,7 +13,7 @@ const en = {
   // src/components/employee-mobile/calendar.tsx:16
   subscription: 'Subscription',
   // src/components/employee-mobile/calendar.tsx:42
-  paused: 'Calendar settings paused. Return to this window to check your link.',
+  paused: 'Calendar settings paused. Your link will be checked when you’re online and this page is open.',
   // src/components/employee-mobile/calendar.tsx:42
   saving: 'Saving your calendar request…',
   // src/components/employee-mobile/calendar.tsx:42
@@ -47,7 +47,7 @@ const en = {
   // src/components/employee-mobile/calendar.tsx:64
   retryOriginal: 'Retry original request',
   // src/components/employee-mobile/calendar.tsx:16
-  providers: 'Or add it straight to',
+  providers: 'Set up your calendar app',
   // src/components/employee-mobile/calendar.tsx:74
   newTab: ' (opens a new tab)',
   // src/components/employee-mobile/calendar.tsx:78
@@ -65,7 +65,7 @@ const en = {
   // src/components/employee-mobile/calendar.tsx:80
   turnOff: 'Turn off link',
   // src/components/employee-mobile/calendar.tsx:79
-  oldStops: 'The old link stops working right away.',
+  oldStops: 'The old link stops working right away. If you start at another location, get a new link and add it to your calendar to see shifts there.',
 };
 const es: typeof en = {
   // src/components/employee-mobile/calendar.tsx:36
@@ -77,7 +77,7 @@ const es: typeof en = {
   // src/components/employee-mobile/calendar.tsx:16
   subscription: 'Suscripción',
   // src/components/employee-mobile/calendar.tsx:42
-  paused: 'Ajustes del calendario en pausa. Vuelve a esta ventana para verificar tu enlace.',
+  paused: 'Ajustes del calendario en pausa. Revisaremos tu enlace cuando tengas conexión y esta página esté abierta.',
   // src/components/employee-mobile/calendar.tsx:42
   saving: 'Guardando tu solicitud del calendario…',
   // src/components/employee-mobile/calendar.tsx:42
@@ -111,7 +111,7 @@ const es: typeof en = {
   // src/components/employee-mobile/calendar.tsx:64
   retryOriginal: 'Reintentar solicitud original',
   // src/components/employee-mobile/calendar.tsx:16
-  providers: 'O añádelo directamente a',
+  providers: 'Configurar tu aplicación de calendario',
   // src/components/employee-mobile/calendar.tsx:74
   newTab: ' (abre una pestaña nueva)',
   // src/components/employee-mobile/calendar.tsx:78
@@ -129,7 +129,7 @@ const es: typeof en = {
   // src/components/employee-mobile/calendar.tsx:80
   turnOff: 'Desactivar enlace',
   // src/components/employee-mobile/calendar.tsx:79
-  oldStops: 'El enlace anterior deja de funcionar enseguida.',
+  oldStops: 'El enlace anterior deja de funcionar enseguida. Si empiezas en otra localidad, genera un enlace nuevo y añádelo a tu calendario para ver esos turnos.',
 };
 export const calendarCopy = {en, es} as const;
 
@@ -144,7 +144,7 @@ export const copy = {
     // src/components/employee-mobile/calendar.tsx:40
     subscription: 'Subscription',
     // src/components/employee-mobile/calendar.tsx:42
-    paused: 'Calendar settings paused. Return to this window to check your link.',
+    paused: 'Calendar settings paused. Your link will be checked when you’re online and this page is open.',
     // src/components/employee-mobile/calendar.tsx:42
     saving: 'Saving your calendar request…',
     // src/components/employee-mobile/calendar.tsx:42
@@ -178,7 +178,7 @@ export const copy = {
     // src/components/employee-mobile/calendar.tsx:64
     retryOriginal: 'Retry original request',
     // src/components/employee-mobile/calendar.tsx:68
-    providers: 'Or add it straight to',
+    providers: 'Set up your calendar app',
     // src/components/employee-mobile/calendar.tsx:74
     newTab: ' (opens a new tab)',
     // src/components/employee-mobile/calendar.tsx:78
@@ -196,7 +196,7 @@ export const copy = {
     // src/components/employee-mobile/calendar.tsx:80, src/components/employee-mobile/calendar.tsx:85
     turnOff: 'Turn off link',
     // src/components/employee-mobile/calendar.tsx:84
-    oldStops: 'The old link stops working right away.',
+    oldStops: 'The old link stops working right away. If you start at another location, get a new link and add it to your calendar to see shifts there.',
   },
   es: {
     // src/components/employee-mobile/calendar.tsx:36
@@ -242,7 +242,7 @@ export const copy = {
     // src/components/employee-mobile/calendar.tsx:64
     retryOriginal: 'Reintentar solicitud original',
     // src/components/employee-mobile/calendar.tsx:68
-    providers: 'O añádelo directamente a',
+    providers: 'Configurar tu aplicación de calendario',
     // src/components/employee-mobile/calendar.tsx:74
     newTab: ' (abre una pestaña nueva)',
     // src/components/employee-mobile/calendar.tsx:78
@@ -260,6 +260,6 @@ export const copy = {
     // src/components/employee-mobile/calendar.tsx:80, src/components/employee-mobile/calendar.tsx:85
     turnOff: 'Desactivar enlace',
     // src/components/employee-mobile/calendar.tsx:84
-    oldStops: 'El enlace anterior deja de funcionar al instante.',
+    oldStops: 'El enlace anterior deja de funcionar al instante. Si empiezas en otra localidad, genera un enlace nuevo y añádelo a tu calendario para ver esos turnos.',
   },
 } as const;
