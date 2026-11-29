@@ -255,8 +255,8 @@ it('charges overlapping paid leave once across policy revisions and releases the
   expect(decisions.filter(r=>r.status==='rejected')).toMatchObject([{reason:{message:'pto_overlapping_approval'}}]);
   const approved = decisions[0].status === 'fulfilled' ? one : two;
   const waiting = approved === one ? two : one;
-  const balance = async () => (await readPtoAccount(employee,undefined,f.db.executor))?.balances[0]?.balanceMinutes;
-  expect(await balance()).toBe(870);
+  const balances = async () => (await readPtoAccount(employee,undefined,f.db.executor))?.balances;
+  expect(await balances()).toMatchObject([{code:'VACATION',balanceMinutes:870}]);
   await expect(decide(f.owner,waiting,'APPROVED')).rejects.toThrow('pto_overlapping_approval');
   expect(await listWorkforceLeave(f.owner,'PENDING',f.db.executor)).toMatchObject({state:'ready',data:[{id:waiting}]});
   expect(await f.q("SELECT minutes FROM pto_ledger WHERE kind='USAGE'")).toEqual([{minutes:-90}]);
@@ -264,14 +264,14 @@ it('charges overlapping paid leave once across policy revisions and releases the
 
   const adjacent = await submit(second.receipt.policyId,'10:30','11:00');
   expect(await decide(f.owner,adjacent,'APPROVED')).toBe(true);
-  expect(await balance()).toBe(840);
+  expect(await balances()).toMatchObject([{code:'VACATION',balanceMinutes:840}]);
   const allDay = await submit(second.receipt.policyId,null,null,'2030-10-13');
   await expect(decide(f.owner,allDay,'APPROVED')).rejects.toThrow('pto_overlapping_approval');
   expect(await decide(f.owner,approved,'CANCELLED')).toBe(true);
   expect(await decide(f.owner,approved,'CANCELLED')).toBe(true);
-  expect(await balance()).toBe(930);
+  expect(await balances()).toMatchObject([{code:'VACATION',balanceMinutes:930}]);
   expect(await decide(f.owner,waiting,'APPROVED')).toBe(true);
-  expect(await balance()).toBe(840);
+  expect(await balances()).toMatchObject([{code:'VACATION',balanceMinutes:840}]);
   expect(await f.q("SELECT minutes FROM pto_ledger WHERE kind='REVERSAL'")).toEqual([{minutes:90}]);
 });
 

@@ -1,5 +1,7 @@
 import * as rstestOriginal0 from "./request-notifications" with { rstest: 'importActual' };
 import { beforeEach, expect, it, rs } from '@rstest/core';
+import { randomUUID } from 'node:crypto';
+import { applyWorkforceCommand } from '../workforce/settings.server';
 import { managementProof } from '../../test/fixtures/management';
 import { createTimeOffRequest } from './requests';
 import { commitRequestTransition } from './request-notifications';
@@ -109,6 +111,11 @@ describe.skipIf(!process.env.FUEL_TEST_DATABASE_URL)('owned PostgreSQL withdrawa
   const db=await fixture();let release:()=>void=()=>{},releasePlanning:()=>void=()=>{};
   const pending:Promise<unknown>[]=[];
   try{
+   const owner = managementProof('owner','OWNER');
+   await db.q("INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id) VALUES('owner','Fictional','Owner','555004','OWNER','loc-1')");
+   await db.q("INSERT INTO employee_sessions(token_hash,employee_id,expires_at) VALUES($1,'owner',clock_timestamp()+interval '1 day')",[owner.sessionTokenHash]);
+   expect(await applyWorkforceCommand(owner,{kind:'PERMISSION',operationId:randomUUID(),employeeId:'manager',
+     locationId:'loc-1',permission:'APPROVE_LEAVE',granted:true,expectedRevision:0},db.executor)).toMatchObject({state:'saved'});
    let locked:()=>void=()=>{};const acquired=new Promise<void>(resolve=>{locked=resolve;});const gate=new Promise<void>(resolve=>{release=resolve;});
    const held:SqlExecutor={...db.executor,transaction:async statements=>{
     const client=new Client({connectionString:db.connectionString});await client.connect();try{await client.query('BEGIN');const results:unknown[][]=[];for(const statement of statements){results.push((await client.query(statement.text,[...statement.values])).rows);if(statement.text.includes('time_off_requests WHERE id=$1 ORDER BY id FOR UPDATE')){locked();await gate;}}await client.query('COMMIT');return results;}catch(error){await client.query('ROLLBACK');throw error;}finally{await client.end();}
