@@ -245,13 +245,21 @@ export async function verifyD2UiRemediation({app,browser,engine,evidence,report,
    checked(`${engine}: ${label} → Try again restores both pending records without a write`);
   };
   stage='delayed-read';let release;const delayed=new Promise(resolve=>{release=resolve;});
-  const delayRoute=async route=>{if(route.request().method()==='GET')await delayed;await route.continue();};
+  const heldHandlers=[],heldErrors=[];let cancelledHeldReads=0;
+  const delayRoute=route=>{
+   const handled=(async()=>{
+    if(route.request().method()==='GET')await delayed;
+    if(route.request().failure()){cancelledHeldReads++;return;}
+    try{await route.continue();}catch(error){if(route.request().failure())cancelledHeldReads++;else heldErrors.push(String(error));}
+   })();heldHandlers.push(handled);return handled;
+  };
   await mp.route('**/api/manager/time-corrections',delayRoute);
   await restorePage();
   await mp.getByText('Loading correction requests',{exact:true}).waitFor();await shots(mp,'.manager-corrections','loading');
   // Keep the transport held until the actual 10 s abandonment. This regression must always exercise customer recovery.
   await mp.getByText('Correction requests unavailable',{exact:true}).waitFor();observations.delayedRead='abandoned';
-  await safePause('abandoned read');release();await mp.unroute('**/api/manager/time-corrections',delayRoute);
+  await safePause('abandoned read');release();await Promise.all(heldHandlers);assert.deepEqual(heldErrors,[]);
+  observations.cancelledHeldReads=cancelledHeldReads;await mp.unroute('**/api/manager/time-corrections',delayRoute);
   await recoverQueue('abandoned read');
   const unavailable=route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({state:'unavailable',reason:'read_failed'})});
   stage='injected-503';phase='injected-503';await mp.route('**/api/manager/time-corrections',unavailable);observations.injectedFailures.push('503 protected correction read');
@@ -284,6 +292,7 @@ export async function verifyD2UiRemediation({app,browser,engine,evidence,report,
    const commit=ask.getByRole('button',{name:`Decline correction for ${name}`,exact:true});await commit.focus();await commit.press('Enter');
    await mp.locator('.manager-corrections-notice[data-result]').getByText('Correction declined',{exact:true}).waitFor();
    await mp.waitForFunction(n=>document.querySelectorAll('.manager-correction-row').length===n,1-i);
+   observations.keyboard.push({stage:'after-decision',remaining:1-i,focus:await mp.evaluate(()=>({tag:document.activeElement?.tagName,id:document.activeElement?.id,text:document.activeElement===document.body?'body':document.activeElement?.textContent?.slice(0,100)}))});
   }
   assert.equal((await q('SELECT count(*)::int AS count FROM nevora_pending_time_corrections WHERE employee_id=$1',[employeeId]))[0].count,0);
   const emptyPage=await owner.newPage();emptyPage.setDefaultTimeout(15000);
