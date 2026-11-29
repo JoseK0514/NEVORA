@@ -76,7 +76,7 @@ export default async function EmployeeProfilePage({
     const positions=await listPositions({includeInactive:true});
     let operational=null,profileUnavailable=false;
     try{operational=await readOperationalRuleProfileView(proof,profile.data.profile.id);}catch{profileUnavailable=true;}
-    const invitation=proof.employee.role==='OWNER'?await readInvitationStatus(proof,employeeId):null;
+    const invitation=proof.employee.role==='OWNER' && proof.employee.id!==employeeId?await readInvitationStatus(proof,employeeId):null;
     let pin:EmployeePinView|null=null;if(proof.employee.role==='OWNER'&&profile.data.profile.active){try{pin=await readEmployeeClockerPin({employeeId:proof.employee.id,sessionTokenHash:proof.sessionTokenHash},employeeId);}catch{}}
     // Nov 14, 2026 inspection (BR-3): the person's hours, for the overview only, through the existing protected read. A read
     // that fails or is refused leaves the card out; it never takes the page down.
@@ -107,8 +107,12 @@ export default async function EmployeeProfilePage({
   const dial = employee.phone ? employee.phone.replace(/(?!^\+)[^\d]/g, "") : "";
   const pinShown = canManageCore && employee.active && actor.role === 'OWNER' && employee.role !== 'OWNER';
   const pinValue = pin ? (pin.configured ? t.pinSet : t.pinNotSet) : t.unavailable;
-  const accountValue = !employee.active ? t.inactive : invitation?.state === "ready" && invitation.eligibility !== "ALREADY_ACTIVATED" ? (invitation.invitation?.state === "ISSUED" ? t.invited : t.notActivated) : t.active;
-  const inviting = invitation !== null && !(invitation.state === "ready" && invitation.eligibility === "ALREADY_ACTIVATED");
+  const ownAccount = employee.id === actor.id;
+  const accountValue = !employee.active ? t.inactive
+    : ownAccount || (invitation?.state === "ready" && invitation.eligibility === "ALREADY_ACTIVATED") ? t.active
+    : invitation?.state !== "ready" ? t.notAvailable
+    : invitation.invitation?.state === "ISSUED" ? t.invited : t.notActivated;
+  const inviting = !ownAccount && invitation !== null && !(invitation.state === "ready" && invitation.eligibility === "ALREADY_ACTIVATED");
   // Clocker UI step 1 (Option A, Jose's pick Nov 25, 2026): where an Owner says this person may clock in. Owners only, and
   // only for the people whose Clocker PIN they manage (active, not an Owner). Codex's read; a failed read shows the row as
   // unavailable and never takes the page down.
@@ -127,7 +131,8 @@ export default async function EmployeeProfilePage({
   const issued = invitation?.state === "ready" && invitation.invitation?.state === "ISSUED" ? new Date(invitation.invitation.issuedAt) : null;
   let invitedOn: string | null = null;
   if (issued && hours && Number.isFinite(issued.getTime())) { try { invitedOn = invitedDate(lang, issued, hours.timeZone); } catch { /* no date: "Invited, not activated" */ } }
-  const signIn = !employee.active || invitation?.state !== "ready" || invitation.eligibility === "SELF_ISSUE_DENIED" ? null
+  const signIn = !employee.active ? null : ownAccount ? t.signInActive
+    : invitation?.state !== "ready" ? null
     : invitation.eligibility === "ALREADY_ACTIVATED" ? t.signInActive
     : invitation.eligibility === "NO_EMAIL" ? t.noEmail
     : invitation.invitation?.state === "ISSUED" ? t.invitedOn(invitedOn)
@@ -151,6 +156,7 @@ export default async function EmployeeProfilePage({
     <CorpPage className="c-person c-page--narrow" labelledBy="person-title">
       <TeamProfileBack><CorpNav back={{ href: "/app/employees", label: t.team }} title={name} titleId="person-nav-title" right={canManageCore ? <Link href={`${base}?edit=1`}>{t.edit}</Link> : undefined} phoneOnly /></TeamProfileBack>
       <CorpTitle id="person-title" title={name} sub={signIn ?? undefined} wide actions={canManageCore ? <CorpButtonLink href={`${base}?edit=1`} kind="secondary" size="sm">{t.edit}</CorpButtonLink> : undefined} />
+      {signIn ? <p className="c-phone-sub">{signIn}</p> : null}
       {/* Owner premium R7: what they do and where first; the employee ID moves to the detail line, and their state is grey
         words beside it (R3), not a header or a pill. */}
       <CorpCard id="person-who" ariaLabel={name}>

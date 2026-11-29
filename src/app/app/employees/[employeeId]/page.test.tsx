@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, expect, it, rs } from '@rstest/core';
 
 const m = rs.hoisted(() => ({
-  actorRole: "MANAGER", active: true, offboarding: rs.fn(),
+  actorId: "actor", actorRole: "MANAGER", active: true, offboarding: rs.fn(),
   employeeRole: "EMPLOYEE",
   profileUnavailable:false, invitation:rs.fn(), hours:rs.fn(), scoped:rs.fn(), profileOptions:[] as unknown[],
   clockerAccess:rs.fn(), redirected:[] as string[],
@@ -27,11 +27,11 @@ rs.mock("@/components/team/clocker-location-access", () => ({
 }));
 rs.mock("@/lib/auth/permissions", () => ({
   MANAGER_ROLES: ["OWNER", "MANAGER"],
-  requireRoles: async () => ({ id: "actor", role: m.actorRole }),
+  requireRoles: async () => ({ id: m.actorId, role: m.actorRole }),
 }));
 rs.mock("@/lib/auth/session", () => ({
   requireSessionMutationProof: async () => ({
-    employee: { id: "actor", role: m.actorRole },
+    employee: { id: m.actorId, role: m.actorRole },
     sessionTokenHash: "a".repeat(64),
   }),
 }));
@@ -80,7 +80,7 @@ import EmployeeProfilePage from "./page";
 
 beforeEach(() => {
   m.profileUnavailable=false;m.invitation.mockReset().mockResolvedValue({state:'ready',employeeId:'worker',employeeVersion:'2026-10-05 12:00:00+00',eligibility:'INVITABLE',registeredEmailMasked:'s***@example.invalid',invitationRevision:0,invitation:null,delivery:'UNAVAILABLE',deliveryAvailable:true,allowedCommands:['ISSUE'],retryAfterMs:null});
-  m.active = true; m.offboarding.mockReset().mockResolvedValue({ state: "ready", data: { items: [], timeZone: "America/Puerto_Rico" } });
+  m.actorId="actor";m.active = true; m.offboarding.mockReset().mockResolvedValue({ state: "ready", data: { items: [], timeZone: "America/Puerto_Rico" } });
   m.actorRole = "MANAGER";
   m.employeeRole = "EMPLOYEE";
   m.redirected = [];
@@ -343,4 +343,17 @@ it('shows verified empty and unavailable offboarding reads distinctly, only on i
   m.active = false; m.actorRole = 'MANAGER';
   expect(await page()).not.toContain('person-offboarding');
   expect(m.offboarding).not.toHaveBeenCalled();
+});
+
+it('identifies the signed-in Owner’s own account without offering an account invitation', async () => {
+  m.actorRole="OWNER";m.actorId="worker";m.employeeRole="OWNER";
+  m.invitation.mockResolvedValue({state:"ready",eligibility:"SELF_ISSUE_DENIED",invitation:null});
+  const html=renderToStaticMarkup(await EmployeeProfilePage({params:Promise.resolve({employeeId:"worker"}),searchParams:Promise.resolve({view:"access"})}));
+  expect(html).not.toContain("Not activated");expect(html).not.toContain("Account invitation");
+  expect(html).toMatch(/>Account<.{1,180}>Active</);
+});
+it.each(["MANAGER","OWNER"])("does not infer activation from employment for %s", async role => {
+  m.actorRole=role;m.invitation.mockResolvedValue({state:"unavailable"});
+  const html=renderToStaticMarkup(await EmployeeProfilePage({params:Promise.resolve({employeeId:"worker"}),searchParams:Promise.resolve({view:"access"})}));
+  expect(html).toMatch(/>Account<.{1,180}>Not available</);
 });
