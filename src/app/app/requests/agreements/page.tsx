@@ -38,7 +38,7 @@ export default async function AgreementRequestsPage() {
   return <ScopedReadFrame observation={scopedObservation(result)} lang={lang}>
     <CorpPage className="c-page--narrow" lang={lang} label={title}>
       <CorpNav back={back} title={title} titleId="agreements-nav" phoneOnly />
-      <CorpTitle id="agreements-title" title={title} wide actions={<CorpLink href={back.href}>{back.label}</CorpLink>} />
+      <CorpTitle id="agreements-title" title={title} wide />
       <CorpCard label={t.waiting} footer={<CorpLink href="/app/employees">{t.team}</CorpLink>}>
         {result.data.length ? <CorpRows label={t.waiting}>{result.data.map(person => <li key={person.employeeId}>
           <CorpRow title={`${person.firstName} ${person.lastName}`.trim()} detail={`${person.primaryLocation} · ${t.count(person.pendingCount)}`}

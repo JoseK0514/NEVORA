@@ -150,7 +150,7 @@ describe("management side (Owner, Manager)", () => {
   });
   it("opens the waiting decisions first and returns to the queue only for a Requests entry", () => {
     const fromQueue = html({ ...management, backHref: "/app/requests/agreements", reviewQueueLabel: "Agreed availability changes", initial: { load: ready(WAITING) } });
-    expect(fromQueue).toContain('href="/app/requests/agreements"');
+    expect(fromQueue.match(/href="\/app\/requests\/agreements"/g)).toHaveLength(1);
     expect(fromQueue.indexOf('id="rs-requests"')).toBeLessThan(fromQueue.indexOf('id="rs-now"'));
     const fromTeam = html({ ...management, initial: { load: ready(WAITING) } });
     expect(fromTeam).toContain('href="/app/employees/EMP-1"');

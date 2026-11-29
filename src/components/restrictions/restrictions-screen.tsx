@@ -7,7 +7,7 @@ import { QuestionIcon } from "@phosphor-icons/react/dist/ssr/Question";
 import { HourglassMediumIcon } from "@phosphor-icons/react/dist/ssr/HourglassMedium";
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/ssr/WarningCircle";
 import { WarningIcon } from "@phosphor-icons/react/dist/ssr/Warning";
-import { CorpCard, CorpLink, CorpNav, CorpPage, CorpTitle } from "@/components/corp/corp";
+import { CorpCard, CorpNav, CorpPage, CorpTitle } from "@/components/corp/corp";
 import { BCallout, BCard, BChip, BHero, BNote, BScreen, BStack, BState } from "@/components/owner-b/b-kit";
 import { timeZoneLabel } from "@/lib/time-zone-label";
 import { createRestrictionsClient, newOperationId, type RestrictionRequest, type RestrictionsClient, type RestrictionsCommand, type RestrictionsScope, type RestrictionsSnapshot, type CommandOutcome } from "@/lib/scheduling/restrictions-client";
@@ -16,6 +16,7 @@ import {
   versionInEffect, versionsAhead, waitingRequests, workplaceWeek, type PlanProblem, type WeekPlan,
 } from "@/lib/scheduling/restrictions-week";
 import { dayText, instantText, restrictionsCopy, type RestrictionsCopy, type RestrictionsLang } from "./copy";
+import { revealFeedback } from "@/lib/reveal-feedback";
 import { WeekEditor, WeekView } from "./week";
 import { DiscardDialog } from "@/components/kit/discard-dialog";
 import { useDiscardGuard } from "@/components/kit/use-discard-guard";
@@ -53,13 +54,13 @@ export type RestrictionsScreenProps = {
 
 const TITLE_ID = "rs-title";
 
-function Frame({ kit, title, sub, back, showDesktopBack, children }: { showDesktopBack?: boolean; kit: Kit; title: string; sub?: string; back: { href: string; label: string }; children: ReactNode }) {
+function Frame({ kit, title, sub, back, children }: { kit: Kit; title: string; sub?: string; back: { href: string; label: string }; children: ReactNode }) {
   if (kit === "b") return <CorpPage className="c-page--narrow rs rs--b" labelledBy={TITLE_ID}>
     <BScreen back><BHero back={back} title={title} titleId={TITLE_ID} sub={sub} /><BStack>{children}</BStack></BScreen>
   </CorpPage>;
   return <CorpPage className="c-page--narrow rs rs--c" labelledBy={TITLE_ID}>
     <CorpNav back={back} title={title} titleId="rs-nav-title" phoneOnly />
-    <CorpTitle id={TITLE_ID} title={title} sub={sub} wide focusTarget actions={showDesktopBack ? <CorpLink href={back.href} prefetch={false}>{back.label}</CorpLink> : undefined} />
+    <CorpTitle id={TITLE_ID} title={title} sub={sub} wide focusTarget />
     {children}
   </CorpPage>;
 }
@@ -148,6 +149,11 @@ export function RestrictionsScreen(props: RestrictionsScreenProps) {
     card?.focus({ preventScroll: true });
   }, [trouble]);
 
+  const receiptTitle = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (landed && props.reviewQueueLabel && receiptTitle.current) revealFeedback(receiptTitle.current);
+  }, [landed, props.reviewQueueLabel]);
+
   const snapshot = load.state === "ready" ? load.snapshot : null;
   const document_ = snapshot?.document ?? null;
   const latest = document_?.versions.at(-1) ?? null;
@@ -157,11 +163,11 @@ export function RestrictionsScreen(props: RestrictionsScreenProps) {
     setLoad(old => ({ state: "ready", snapshot: { document: outcome.snapshot.document, legacyUnconfirmed: outcome.snapshot.legacyUnconfirmed, earliestWeek: old.state === "ready" ? old.snapshot.earliestWeek : week } }));
     setStep("view");
     const message = command.kind === "DECIDE" ? (command.decision === "APPROVE" ? t.approvedToast : t.declinedToast) : command.kind === "SET" ? t.savedToast : t.sentToast;
-    setSaid(checked ? `${t.confirmedSaved} ${message}` : message);
+    if (!props.reviewQueueLabel) setSaid(checked ? `${t.confirmedSaved} ${message}` : message);
     setLanded({ title: message, checked });
     // The first Monday a next version may start moved with this save: read it again rather than work it out here.
     await reload();
-  }, [reload, t, week]);
+  }, [reload, t, week, props.reviewQueueLabel]);
 
   const settle = useCallback(async (command: RestrictionsCommand, outcome: CommandOutcome) => {
     const decision = command.kind === "DECIDE";
@@ -270,7 +276,7 @@ export function RestrictionsScreen(props: RestrictionsScreenProps) {
       : issue.kind === "denied" ? <BState alert kind="locked" title={t.deniedCommandTitle} line={t.deniedCommandBody}><span className="rs-acts"><Act kind="text" onClick={() => setIssue(null)}>{t.close}</Act></span></BState>
       : <BState alert kind="failed" title={issue.kind === "capacity" ? t.capacityTitle : t.invalidTitle} line={issue.kind === "capacity" ? t.capacityBody : t.invalidBody}><span className="rs-acts"><Act kind="text" onClick={() => setIssue(null)}>{t.close}</Act></span></BState>;
   }
-  const landedCard = landed && !attention ? <div className="rs-landed"><Card kit={kit} label={landed.title}><BState silent kind="done" title={landed.title}>
+  const landedCard = landed && !attention ? <div className="rs-landed"><Card kit={kit} label={landed.title}><BState silent kind="done" title={landed.title} heading={!!props.reviewQueueLabel} titleRef={props.reviewQueueLabel ? receiptTitle : undefined}>
     {landed.checked ? <p className="b-done__fact">{t.confirmedSaved}</p> : null}</BState></Card></div> : null;
   const attentionCard = attention ? <div className="rs-issue" ref={issueRef} tabIndex={-1}><Card kit={kit} label={t.unknownTitle}>{attention}</Card></div> : null;
 
@@ -433,7 +439,7 @@ export function RestrictionsScreen(props: RestrictionsScreenProps) {
     </>;
   }
 
-  return <Frame kit={kit} title={title} sub={sub} back={back} showDesktopBack={!!props.reviewQueueLabel}>
+  return <Frame kit={kit} title={title} sub={sub} back={back}>
     <p className="rs-sr" role="status" aria-live="polite">{said}</p>
     {body}
     <DiscardDialog open={guard.asking} onKeep={guard.keep} onDiscard={guard.discard} lang={lang} />

@@ -20,7 +20,7 @@ it.each(["en","es"])("lists the person's pending changes and keeps the Team dire
   expect(html).toContain(lang === "es" ? "Condado · 2 cambios pendientes" : "Condado · 2 pending changes");
   expect(html).toContain('href="/app/employees/employee%2F1/restrictions?from=agreement-requests"');
   expect(html).toContain('href="/app/employees"');
-  expect(html).toContain('href="/app/requests/hub"');
+  expect(html.match(/href="\/app\/requests\/hub"/g)).toHaveLength(1);
 });
 
 it("only shows the empty message after a successful read", async () => {
