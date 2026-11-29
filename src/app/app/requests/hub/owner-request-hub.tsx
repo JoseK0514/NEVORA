@@ -33,7 +33,7 @@ export function OwnerRequestHub({ modules, lang }: { modules: EnabledModules; la
     </CorpSection>
     <CorpSection id="owner-request-availability" label={t.availability}>
       <CorpCard><CorpRows label={t.availability}>
-        <li><CorpRow href="/app/employees" title={t.agreements} detail={t.agreementsDetail} icon={<UsersIcon weight="bold" />} chevron /></li>
+        <li><CorpRow href="/app/requests/agreements" title={t.agreements} detail={t.agreementsDetail} icon={<UsersIcon weight="bold" />} chevron /></li>
         <li><CorpRow href="/app/availability" title={t.weekly} detail={t.weeklyDetail} icon={<CalendarCheckIcon weight="bold" />} chevron /></li>
       </CorpRows></CorpCard>
     </CorpSection>

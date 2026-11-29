@@ -7,7 +7,7 @@ import { QuestionIcon } from "@phosphor-icons/react/dist/ssr/Question";
 import { HourglassMediumIcon } from "@phosphor-icons/react/dist/ssr/HourglassMedium";
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/ssr/WarningCircle";
 import { WarningIcon } from "@phosphor-icons/react/dist/ssr/Warning";
-import { CorpCard, CorpNav, CorpPage, CorpTitle } from "@/components/corp/corp";
+import { CorpCard, CorpLink, CorpNav, CorpPage, CorpTitle } from "@/components/corp/corp";
 import { BCallout, BCard, BChip, BHero, BNote, BScreen, BStack, BState } from "@/components/owner-b/b-kit";
 import { timeZoneLabel } from "@/lib/time-zone-label";
 import { createRestrictionsClient, newOperationId, type RestrictionRequest, type RestrictionsClient, type RestrictionsCommand, type RestrictionsScope, type RestrictionsSnapshot, type CommandOutcome } from "@/lib/scheduling/restrictions-client";
@@ -42,6 +42,8 @@ export type RestrictionsScreenProps = {
   name: string; firstName: string;
   /** Where the page's back link goes: the person's page (its label is their first name) or Availability. */
   backHref: string;
+  /** Present only when the Owner opened a waiting request from the company list. */
+  reviewQueueLabel?: string;
   /** Management only: where the hours the person entered are shown, and whether this is an Owner's record. */
   availabilityHref?: string; ownerRecord?: boolean;
   lang?: RestrictionsLang; client?: RestrictionsClient; now?: Date;
@@ -51,13 +53,13 @@ export type RestrictionsScreenProps = {
 
 const TITLE_ID = "rs-title";
 
-function Frame({ kit, title, sub, back, children }: { kit: Kit; title: string; sub?: string; back: { href: string; label: string }; children: ReactNode }) {
+function Frame({ kit, title, sub, back, showDesktopBack, children }: { showDesktopBack?: boolean; kit: Kit; title: string; sub?: string; back: { href: string; label: string }; children: ReactNode }) {
   if (kit === "b") return <CorpPage className="c-page--narrow rs rs--b" labelledBy={TITLE_ID}>
     <BScreen back><BHero back={back} title={title} titleId={TITLE_ID} sub={sub} /><BStack>{children}</BStack></BScreen>
   </CorpPage>;
   return <CorpPage className="c-page--narrow rs rs--c" labelledBy={TITLE_ID}>
     <CorpNav back={back} title={title} titleId="rs-nav-title" phoneOnly />
-    <CorpTitle id={TITLE_ID} title={title} sub={sub} wide focusTarget />
+    <CorpTitle id={TITLE_ID} title={title} sub={sub} wide focusTarget actions={showDesktopBack ? <CorpLink href={back.href} prefetch={false}>{back.label}</CorpLink> : undefined} />
     {children}
   </CorpPage>;
 }
@@ -84,7 +86,7 @@ export function RestrictionsScreen(props: RestrictionsScreenProps) {
   const { scope, employeeId, actorId, view, timeZone, name, firstName, backHref, availabilityHref, ownerRecord, lang: langProp, initial } = props;
   const lang = useViewLang(langProp);
   const t = restrictionsCopy(lang), kit: Kit = scope === "employee" ? "b" : "corp", management = scope === "management";
-  const back = { href: backHref, label: management ? firstName : t.backAvailability };
+  const back = { href: backHref, label: management ? props.reviewQueueLabel ?? firstName : t.backAvailability };
   const client = useMemo(() => props.client ?? createRestrictionsClient({ scope, actorId, view }), [props.client, scope, actorId, view]);
   const [load, setLoad] = useState<Load>(initial?.load ?? { state: "loading" });
   const [step, setStep] = useState<Step>(initial?.step ?? "view");
@@ -368,9 +370,11 @@ export function RestrictionsScreen(props: RestrictionsScreenProps) {
     // Phase 8 (review C, row 7): an Employee's note on the agreement is that card's footer, on its text edge (EM-018).
     const separateNote = management ? null : <p className="eb-cardnote rs-separate">{t.separateEmployee}</p>;
     const main = <div className="rs-main"><Act kind={mainKind} id="rs-main-action" disabled={busy} onClick={() => startEdit()}>{management ? t.changeAgreement : latest ? t.askChange : t.askFirst}</Act></div>;
+    const waitingCard = waiting.length ? <Card kit={kit} id="rs-requests" title={management ? t.requestsManagement : t.requestsEmployee}><ul className="rs-reqs">{waiting.map(requestRow)}</ul></Card> : null;
     body = <>
       {attentionCard}
       {landedCard}
+      {props.reviewQueueLabel ? waitingCard : null}
       {snapshot!.legacyUnconfirmed ? (management
         // Phase 8 (a.md #23, b.md #31): the heading says the state ("Not confirmed yet"), so no chip says it again.
         // Premium pass FA (fin A #13, B #3): the state is the kit's "not confirmed" note (amber, the Question glyph, its
@@ -404,7 +408,7 @@ export function RestrictionsScreen(props: RestrictionsScreenProps) {
         : <Card kit={kit} id="rs-now" title={t.notYetTitle}>
           <div className="rs-legacy"><p className="rs-legacy__p">{t.notYetBody(dayText(ahead[0]?.effectiveWeek ?? week, t))}</p></div>{main}{separateNote}
         </Card>}
-      {waiting.length ? <Card kit={kit} id="rs-requests" title={management ? t.requestsManagement : t.requestsEmployee}><ul className="rs-reqs">{waiting.map(requestRow)}</ul></Card> : null}
+      {!props.reviewQueueLabel ? waitingCard : null}
       {ahead.length ? <Card kit={kit} id="rs-later" title={t.later}><ul className="rs-reqs">{ahead.map((version, index) => { const prior = index ? ahead[index - 1] : current; return <li key={version.id} className="rs-req">
         <div className="rs-req__h"><span className="rs-req__t">{t.starts(dayText(version.effectiveWeek, t))}</span></div>
         {version.unavailable.length === 0 ? <p className="rs-req__s">{management ? t.unrestrictedManagement(firstName) : t.unrestrictedEmployee}</p>
@@ -429,7 +433,7 @@ export function RestrictionsScreen(props: RestrictionsScreenProps) {
     </>;
   }
 
-  return <Frame kit={kit} title={title} sub={sub} back={back}>
+  return <Frame kit={kit} title={title} sub={sub} back={back} showDesktopBack={!!props.reviewQueueLabel}>
     <p className="rs-sr" role="status" aria-live="polite">{said}</p>
     {body}
     <DiscardDialog open={guard.asking} onKeep={guard.keep} onDiscard={guard.discard} lang={lang} />

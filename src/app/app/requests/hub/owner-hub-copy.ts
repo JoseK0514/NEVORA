@@ -8,7 +8,7 @@ export const ownerHubCopy = {
     corrections: "Time corrections", correctionsDetail: "Review changes to recorded hours",
     approved: "Approved time off", declined: "Declined time off", closedTimeOff: "Withdrawn and cancelled time off", shiftHistory: "Past shift requests",
     availability: "Availability", agreements: "Agreed availability changes",
-    agreementsDetail: "Choose a person in Team, then When they can be scheduled",
+    agreementsDetail: "Review requests to change when someone can be scheduled",
     weekly: "Weekly submissions", weeklyDetail: "Review submitted preferences and missing responses",
   },
   es: {
@@ -20,7 +20,7 @@ export const ownerHubCopy = {
     corrections: "Correcciones de tiempo", correctionsDetail: "Revisar cambios a las horas registradas",
     approved: "Días libres aprobados", declined: "Días libres rechazados", closedTimeOff: "Días libres retirados y cancelados", shiftHistory: "Solicitudes de turno anteriores",
     availability: "Disponibilidad", agreements: "Cambios a la disponibilidad acordada",
-    agreementsDetail: "Elegir una persona en Equipo y abrir Cuándo se le puede programar",
+    agreementsDetail: "Revisar solicitudes para cambiar cuándo se le pueden asignar turnos a una persona",
     weekly: "Disponibilidad semanal", weeklyDetail: "Revisar preferencias enviadas y respuestas pendientes",
   },
 } as const;

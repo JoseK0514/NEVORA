@@ -78,7 +78,7 @@ it("lists the person's own time off, waiting first, and never turns a failed rea
 it.each(["en", "es"])("gives the Owner canonical review and history destinations in %s", async lang => {
   auth.role = "OWNER"; language.value = lang;
   const html = renderToStaticMarkup(await RequestsHubPage());
-  for (const href of ["/app/requests?tab=pending", "/app/requests?tab=approved", "/app/requests?tab=declined", "/app/exchange?tab=pending", "/app/exchange?tab=activity", "/app/timecards/corrections", "/app/employees", "/app/availability"])
+  for (const href of ["/app/requests?tab=pending", "/app/requests?tab=approved", "/app/requests?tab=declined", "/app/exchange?tab=pending", "/app/exchange?tab=activity", "/app/timecards/corrections", "/app/requests/agreements", "/app/availability"])
     expect(html).toContain(`href="${href}"`);
   expect(html).toContain(lang === "es" ? "Cambios a la disponibilidad acordada" : "Agreed availability changes");
   expect(html).toContain('href="/app/requests?tab=closed&amp;from=requests"');

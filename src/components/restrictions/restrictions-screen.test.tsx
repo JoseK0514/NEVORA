@@ -148,6 +148,14 @@ describe("management side (Owner, Manager)", () => {
     expect(markup).toMatch(/<button[^>]*class="b-btn b-btn--ghost rs-act"[^>]*aria-label="Approve the request Maria sent Oct 12"[^>]*>Approve<\/button>/);
     expect(markup).toMatch(/<button[^>]*class="b-btn b-btn--quiet b-rowact b-rowact--quiet"[^>]*aria-label="Decline the request Maria sent Oct 12"[^>]*>Decline<\/button>/);
   });
+  it("opens the waiting decisions first and returns to the queue only for a Requests entry", () => {
+    const fromQueue = html({ ...management, backHref: "/app/requests/agreements", reviewQueueLabel: "Agreed availability changes", initial: { load: ready(WAITING) } });
+    expect(fromQueue).toContain('href="/app/requests/agreements"');
+    expect(fromQueue.indexOf('id="rs-requests"')).toBeLessThan(fromQueue.indexOf('id="rs-now"'));
+    const fromTeam = html({ ...management, initial: { load: ready(WAITING) } });
+    expect(fromTeam).toContain('href="/app/employees/EMP-1"');
+    expect(fromTeam.indexOf('id="rs-now"')).toBeLessThan(fromTeam.indexOf('id="rs-requests"'));
+  });
   it("approving asks for the Monday it starts, offering only admissible ones, and says why", () => {
     const markup = html({ ...management, initial: { load: ready(snapshot(WAITING.document, "2030-10-28")), deciding: { requestId: OP(2), decision: "APPROVE", week: "2030-10-28", note: "" } } }), words = text(markup);
     expect(words).toContain("Approve this request");
