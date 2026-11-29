@@ -40,7 +40,8 @@ export async function timeOffDecisionScenarios({page,origin,query,employeeId,evi
    assert.equal(await submit.isDisabled(),true);
    const keep=form.locator('.b-ask__keep');if(await keep.count())assert.equal(await keep.isDisabled(),true);
    const start=Date.now();while((await row()).status!==decision){if(Date.now()-start>15000)throw Error('Decision not stored: '+id);await page.waitForTimeout(50);}
-   await page.waitForURL(url=>(surface==='inbox'||surface==='detail')?url.pathname==='/app/inbox':url.pathname==='/app/requests'&&!url.searchParams.has('requestId')&&url.searchParams.get('tab')===(surface==='approved'?'approved':'pending'));
+   // A decision opened from Inbox returns there; one opened in Requests (detail or list) stays in Requests.
+   await page.waitForURL(url=>surface==='inbox'?url.pathname==='/app/inbox':url.pathname==='/app/requests'&&!url.searchParams.has('requestId')&&url.searchParams.get('tab')===(surface==='approved'?'approved':'pending'));
    // URL and SQL may settle before React replaces the pending controls. Wait for the actual completed surface.
    await (surface==='approved'?page.locator(`.pto-cancel[data-request-id="${id}"]`):surface==='list'?page.locator(`#request-${id}`):page.locator('form.c-request__decide')).waitFor({state:'hidden'});
    await page.unroute('**/app/requests*',observe);assert.equal(posts,1,'Exactly one POST for explicit confirmation');

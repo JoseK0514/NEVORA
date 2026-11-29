@@ -28,6 +28,8 @@ export function TimeOffDecisionForm({ id, className, label, checkHref, waitingLi
   const [recovery, setRecovery] = useState<'unknown'|'waiting'|'saved'|'changed'|'denied'|null>(null);
   const [checking, setChecking] = useState(false);
   const attempt = useRef<{id:string; decision:string; note:string|null}|null>(null);
+  // The receipt link is drawn from state; the ref keeps the same attempt for check() inside one turn.
+  const [attempted, setAttempted] = useState<{id:string; decision:string}|null>(null);
   const reading = useRef(false);
   const notice = useRef<HTMLDivElement>(null);
   const submitting = useRef(false);
@@ -56,6 +58,7 @@ export function TimeOffDecisionForm({ id, className, label, checkHref, waitingLi
   async function decide(formData: FormData) {
     attempt.current = {id:String(formData.get('requestId') ?? ''), decision:String(formData.get('decision') ?? ''),
       note: typeof formData.get('declineNote') === 'string' ? String(formData.get('declineNote')).trim() || null : null};
+    setAttempted({id: attempt.current.id, decision: attempt.current.decision});
     setRecovery(null);
     try { await reviewTimeOffAction(formData); }
     catch (error) {
@@ -65,7 +68,7 @@ export function TimeOffDecisionForm({ id, className, label, checkHref, waitingLi
     } finally { submitting.current = false; }
   }
   useEffect(() => { if (recovery) notice.current?.focus(); }, [recovery]);
-  const original=attempt.current;
+  const original=attempted;
   const destination = original?.decision === 'CANCELLED' ? '/app/requests?tab=approved'
     : checkHref ?? `/app/requests?tab=pending&requestId=${encodeURIComponent(original?.id ?? '')}`;
   const receiptHref = destination + (destination.includes('?') ? '&' : '?') + 'confirmation=checked';

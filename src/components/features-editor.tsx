@@ -15,6 +15,7 @@ import { FEATURES_EDITOR_COPY, featuresBusyText } from "./features-editor-copy";
  * the session and expected revision. Closing intake preserves existing requests. */
 /** IS: after a save the page reloads this editor; the fresh one puts focus on its "Saved" line. */
 let focusSavedOnMount = false;
+const focusSavedAfterReload = () => { focusSavedOnMount = true; };
 type Command = { operationId: string; expectedRevision: number } & ({ section: "words"; preset: WordPresetId } | { section: "modules"; disabled: ModuleId[] });
 
 export function FeaturesEditor({ revision, preset, disabled, blockers, payrollEnabled, updatesHeld = false }: {
@@ -29,49 +30,55 @@ export function FeaturesEditor({ revision, preset, disabled, blockers, payrollEn
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ tone: "info" | "error" | "success"; text: string; reviewTimeOff?: boolean } | null>(null);
   const pending = useRef<Command[] | null>(null);
+  // Rendering reads these state copies; save() reads the refs so a retry in the same turn sees the latest values.
+  const [held, setHeld] = useState(false);
   const sending = useRef(false);
   const committed = useRef({ revision, preset, disabled });
+  const [saved, setSaved] = useState({ revision, preset, disabled });
+  const hold = (commands: Command[] | null) => { pending.current = commands; setHeld(!!commands); };
+  const commit = (next: typeof committed.current) => { committed.current = next; setSaved(next); };
   const feedback = useRef<HTMLDivElement>(null);
   const savedLine = useRef<HTMLSpanElement>(null);
   useEffect(() => { if (notice?.tone === "error") feedback.current?.focus(); }, [notice]);
   useEffect(() => { if (focusSavedOnMount) { focusSavedOnMount = false; savedLine.current?.focus(); } }, []);
 
-  const wordsChanged = words !== committed.current.preset;
+  const wordsChanged = words !== saved.preset;
   const sameOff = (a: ModuleId[], b: ModuleId[]) => a.length === b.length && a.every(id => b.includes(id));
-  const modulesChanged = !sameOff(off, committed.current.disabled);
-  const toggle = (id: ModuleId) => { pending.current = null; setNotice(null); setOff(list => list.includes(id) ? list.filter(x => x !== id) : MODULE_IDS.filter(x => x === id || list.includes(x))); };
+  const modulesChanged = !sameOff(off, saved.disabled);
+  const toggle = (id: ModuleId) => { hold(null); setNotice(null); setOff(list => list.includes(id) ? list.filter(x => x !== id) : MODULE_IDS.filter(x => x === id || list.includes(x))); };
 
   async function save() {
     if (sending.current || busy || (!wordsChanged && !modulesChanged)) return;
     sending.current = true;
     // Retries resend the same operations, so a lost response never applies twice.
-    if (!pending.current) {
-      const commands: Command[] = [];
+    let commands = pending.current;
+    if (!commands) {
+      commands = [];
       let expected = committed.current.revision;
       if (wordsChanged) commands.push({ operationId: crypto.randomUUID(), expectedRevision: expected++, section: "words", preset: words });
       if (modulesChanged) commands.push({ operationId: crypto.randomUUID(), expectedRevision: expected, section: "modules", disabled: MODULE_IDS.filter(id => off.includes(id)) });
-      pending.current = commands;
+      hold(commands);
     }
     setBusy(true); setNotice(null);
     try {
-      for (const [index, command] of pending.current.entries()) {
+      for (const [index, command] of commands.entries()) {
         const response = await fetch("/api/workspace-presentation", { method: "POST", cache: "no-store", headers: { "content-type": "application/json", "x-nevora-presentation": "1" }, body: JSON.stringify(command) });
         const body = await response.json().catch(() => null) as { state?: string; message?: string; module?: string; count?: number; result?: {operationId?: string; revision?: number} } | null;
-        if (response.status === 401 || response.status === 403) { pending.current = null; setWords(committed.current.preset); setOff(committed.current.disabled); setNotice({ tone: "error", text: t.signInAgain }); return; }
+        if (response.status === 401 || response.status === 403) { hold(null); setWords(committed.current.preset); setOff(committed.current.disabled); setNotice({ tone: "error", text: t.signInAgain }); return; }
         // Branch audit, Nov 26, 2026: nothing was saved, so the switches go back to the saved modules (QA saw Time off left
         // drawn off beside "Not saved"). The server writes its busy sentence in English, so the person's language comes from the
         // reply's module and count (FEATURES_EDITOR_COPY.blocker), with the server's sentence only as a fallback.
-        if (response.status === 409 && body?.state === "busy") { pending.current = null; setOff(committed.current.disabled); setNotice({ tone: "error", reviewTimeOff: body.module === "timeOff", text: `${index ? t.wordsSaved : ""}${featuresBusyText(lang, body) ?? body.message ?? t.stillWaiting}` }); if (index) router.refresh(); return; }
-        if (response.status === 409) { pending.current = null; setWords(committed.current.preset); setOff(committed.current.disabled); setNotice({ tone: "error", text: t.changedElsewhere }); return; }
+        if (response.status === 409 && body?.state === "busy") { hold(null); setOff(committed.current.disabled); setNotice({ tone: "error", reviewTimeOff: body.module === "timeOff", text: `${index ? t.wordsSaved : ""}${featuresBusyText(lang, body) ?? body.message ?? t.stillWaiting}` }); if (index) router.refresh(); return; }
+        if (response.status === 409) { hold(null); setWords(committed.current.preset); setOff(committed.current.disabled); setNotice({ tone: "error", text: t.changedElsewhere }); return; }
         if (!response.ok || body?.state !== "saved" || body.result?.operationId !== command.operationId || body.result.revision !== command.expectedRevision + 1) throw Error();
-        committed.current = { ...committed.current, revision: body.result.revision,
-          ...(command.section === "words" ? { preset: command.preset } : { disabled: command.disabled }) };
+        commit({ ...committed.current, revision: body.result.revision,
+          ...(command.section === "words" ? { preset: command.preset } : { disabled: command.disabled }) });
       }
-      pending.current = null;
+      hold(null);
       // The page reloads with the saved state ("Saved"); the toast confirms it.
       setNotice(null);
       toast(t.saved);
-      focusSavedOnMount = true;
+      focusSavedAfterReload();
       router.refresh();
     } catch {
       setNotice({ tone: "error", text: t.mayNotHaveSaved });
@@ -79,7 +86,7 @@ export function FeaturesEditor({ revision, preset, disabled, blockers, payrollEn
   }
 
   const changed = wordsChanged || modulesChanged;
-  const editingUnavailable = busy || !!pending.current || notice?.text === t.changedElsewhere || notice?.text === t.signInAgain;
+  const editingUnavailable = busy || held || notice?.text === t.changedElsewhere || notice?.text === t.signInAgain;
   // Quiet (v4, approved Oct 23): no Save button. A choice or a switch saves a moment after it changes, and says so if it can't.
   useEffect(() => {
     if (!changed || busy || notice?.tone === "error") return;
@@ -93,7 +100,7 @@ export function FeaturesEditor({ revision, preset, disabled, blockers, payrollEn
       {/* Codex B-03: the group wraps the list, so the list keeps its items and the radios keep their group name. */}
       <div className="c-card" role="radiogroup" aria-labelledby="features-words-label" data-revision={revision}><ul className="c-rows">
         {WORD_PRESETS.map(p => <li key={p.id}><RadioRowB name="word-preset" value={p.id} checked={words === p.id} disabled={editingUnavailable}
-          onChange={() => { pending.current = null; setNotice(null); setWords(p.id); }} title={t.presets?.[p.id] ?? p.name} detail={`${p[lang].people}, ${p[lang].locations.toLowerCase()}`} /></li>)}
+          onChange={() => { hold(null); setNotice(null); setWords(p.id); }} title={t.presets?.[p.id] ?? p.name} detail={`${p[lang].people}, ${p[lang].locations.toLowerCase()}`} /></li>)}
       </ul></div>
     </CorpSection>
 
