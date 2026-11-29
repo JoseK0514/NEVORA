@@ -50,6 +50,7 @@ export function PayrollImportFlow({ lang = "en", runId, recoveryScope, actorId }
   // A finished import has nothing to come back to.
   useEffect(() => () => { if (latest.current.write.phase === "saved") dropWork(); }, [dropWork]);
 
+  const fileSelection = useRef(0);
   const active=useRef(false),focused=useRef(true),generation=useRef(0),readSequence=useRef(0),validUntil=useRef(0);
   const timers=useRef<{end?:ReturnType<typeof setTimeout>;renew?:ReturnType<typeof setTimeout>}>({});
   const hasLease=()=>active.current&&focused.current&&foreground()&&performance.now()<validUntil.current;
@@ -108,18 +109,31 @@ export function PayrollImportFlow({ lang = "en", runId, recoveryScope, actorId }
   const release = (key: string) => { try { if (localStorage.getItem(referenceKey) === key) localStorage.removeItem(referenceKey); } catch { /* nothing to release */ } };
 
   async function chooseFile(file: File) {
-    if(!hasLease()){retire();return;}const current=generation.current;
-    setReading(true); setTouched(false);
+    if (!hasLease()) { retire(); return; }
+    const selection = ++fileSelection.current, authority = generation.current;
+    const isCurrent = () => selection === fileSelection.current && authority === generation.current && hasLease();
+    setWork(value => ({
+      ...emptyWork(), snapshot: value.snapshot, changes: value.changes,
+      reason: value.draft ? "" : value.reason,
+    }));
+    setReading(true);
+    setTouched(false);
     let text = "";
     const known = /\.(csv|json)$/i.test(file.name), small = file.size <= 524_288;
     try { if (known && small) text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(await file.arrayBuffer()); }
-    catch { if(current!==generation.current||!hasLease())return;setReading(false); setWork(value => ({ ...value, problem: { code: "unreadable" } })); focusError(); return; }
-    if(current!==generation.current||!hasLease())return;
+    catch {
+      if (!isCurrent()) return;
+      setReading(false);
+      setWork(value => ({ ...value, problem: { code: "unreadable" } }));
+      focusError();
+      return;
+    }
+    if (!isCurrent()) return;
     const result = readImportFile({ name: file.name, size: file.size, text });
     setReading(false);
     if (!result.ok) { setWork(value => ({ ...value, problem: result.problem })); focusError(); return; }
     const next = result.draft;
-    setWork(value => ({ ...value, draft: next, problem: null, matches: initialMatches(next.rows, roster), corrections: {},
+    setWork(value => ({ ...value, draft: next, matches: initialMatches(next.rows, roster),
       source: next.json ? { sourceName: next.json.sourceName, sourceReference: next.json.sourceReference } : value.source }));
   }
   const focusError = () => requestAnimationFrame(() => document.querySelector<HTMLElement>(".pim [data-pim-error]")?.focus());
@@ -181,7 +195,7 @@ export function PayrollImportFlow({ lang = "en", runId, recoveryScope, actorId }
   const step = work.step, a = copy.imp.add;
   const sourceBad = { sourceName: !validSourceText(work.source.sourceName), sourceReference: !validSourceText(work.source.sourceReference) };
   const mismatch = draft && run && periodMismatch(draft, run) ? a.periodMismatch(periodLabel, paydayLabel) : null;
-  const why1 = !draft ? a.needFile : mismatch ? mismatch : draft.kind === "csv" && (sourceBad.sourceName || sourceBad.sourceReference) ? a.needSource : correction && !validReason(work.reason) ? a.needReason : null;
+  const why1 = reading ? a.reading : !draft ? a.needFile : mismatch ? mismatch : draft.kind === "csv" && (sourceBad.sourceName || sourceBad.sourceReference) ? a.needSource : correction && !validReason(work.reason) ? a.needReason : null;
   const notices = <>
     <p className="c-sr" role="status" aria-live="polite">{copy.common.stepOf(step, copy.imp.steps.length, copy.imp.steps[step - 1])}</p>
     {offline && step < 5 ? <OfflineNote copy={copy} /> : null}
