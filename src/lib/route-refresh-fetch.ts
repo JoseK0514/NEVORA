@@ -1,7 +1,7 @@
-/** A current-route RSC refresh must not cancel a document navigation in WebKit.
+/** A current-route-tree RSC refresh must not cancel a document navigation in WebKit.
  * Next turns a failed Flight read into a hard navigation to its source URL. The
  * browser can reject that read before pagehide when another document is loading.
- * Keep only these read-only requests alive through unload; the old document can
+ * A refresh may also read an ancestor layout route. Keep only these read-only requests alive through unload; the old document can
  * then leave without its rejection starting a competing navigation. Explicit
  * abort signals, credentials, responses and errors are passed through unchanged.
  */
@@ -17,7 +17,8 @@ export function routeRefreshFetch(request: typeof fetch, currentHref: () => stri
       const headers = new Headers(init?.headers ?? supplied?.headers);
       keepalive = init?.keepalive === undefined && supplied?.keepalive !== true
         && (init?.method ?? supplied?.method ?? 'GET').toUpperCase() === 'GET'
-        && url.origin === current.origin && url.pathname === current.pathname
+        && url.origin === current.origin
+        && (url.pathname === current.pathname || current.pathname.startsWith(url.pathname + '/'))
         && (url.pathname === '/app' || url.pathname.startsWith('/app/'))
         && headers.get('rsc') === '1'
         && !headers.has('next-router-prefetch') && !headers.has('next-router-segment-prefetch');

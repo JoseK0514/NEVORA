@@ -40,3 +40,11 @@ it('reads the current location per request and does not install twice',async()=>
  expect(routeRefreshFetch(read,()=>href)).toBe(read);href='https://example.test/app/timecards';const init={headers:{RSC:'1'}};
  await read(current(),init);expect(native.mock.calls[0]?.[1]).toBe(init);
 });
+
+it('keeps the current route ancestor Flight read alive during the same refresh',async()=>{
+ const native=rs.fn<typeof fetch>().mockResolvedValue(new Response());
+ await routeRefreshFetch(native,current)('/app?_rsc=root',{headers:{RSC:'1'}});
+ expect(native).toHaveBeenCalledWith('/app?_rsc=root',{headers:{RSC:'1'},keepalive:true});
+ const init={headers:{RSC:'1'}};await routeRefreshFetch(native,()=> 'https://example.test/application')('/app',init);
+ expect(native.mock.calls[1]?.[1]).toBe(init);
+});
