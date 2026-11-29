@@ -83,7 +83,8 @@ html body .app-shell.nevora-portal :is(.button.primary,.ncc-button.primary,.pw-b
  .app-shell.nevora-portal .my-week-day strong { font-size:1.125rem; }
 }
 
-@media(prefers-reduced-motion:no-preference) { .app-shell.nevora-portal { transition:grid-template-columns .18s ease; } }
+/* Only deliberate sidebar toggles animate; breakpoint changes must keep content clear of the sidebar. */
+@media(prefers-reduced-motion:no-preference) { .app-shell.nevora-portal[data-sidebar-motion] { transition:grid-template-columns .18s ease; } }
 @media(max-width:480px) { .app-shell.nevora-portal .mobile-header .brand-lockup-copy { display:none; } }
 
 .app-shell.nevora-portal .sidebar-heading .brand-lockup{--lockup-icon:36px;--lockup-wordmark:100px;gap:10px;}
