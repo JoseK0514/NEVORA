@@ -90,6 +90,8 @@ The correction queue told a manager to refresh after a failed read but gave them
 
 When an Owner or Manager widened the window, the sidebar appeared before the content moved. It covered the first letters of the correction queue for 147–153 ms. The shell now reserves animation for an intentional collapse or expansion. After the fix, the title cleared the sidebar by 64 pixels from the first of 40 resize frames. Both roles retained the synchronized 200 ms toggle and the reduced-motion path. The footer text that Rams flagged in the base stylesheet measured 13 pixels in the rendered shell. Consolidating legacy palette declarations can be handled separately.
 
+On Linux, two browser drivers checked a state transition too early. One asserted that a saved receipt had disappeared immediately after dispatching blur. It now waits for the DOM change before refocusing, and verifies that hiding the receipt starts zero new protected reads. The other deliberately reloaded Reports while a periodic report read was still returning its response body. The driver now waits for these reads before changing documents. Its two-engine 28-check replay passed, and deliberately injecting a runtime error still failed the gate. These changes affect how the workflows are verified.
+
 ## Research used for decisions
 
 - Deputy leaves the manager responsible for affected scheduled shifts when deciding leave. This informed the visible coverage obligation. [Deputy leave decisions](https://help.deputy.com/hc/en-au/articles/4658269439247-Approve-and-decline-leave-requests)

@@ -384,6 +384,9 @@ jobs:
           PHASE_D_EVIDENCE_DIR: ${{ runner.temp }}/nevora-phase-d-browser-evidence
           PHASE_D_EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: node scripts/phase-d-owned.mjs browser
+      - name: Report navigation readiness controls
+        if: ${{ !cancelled() && steps.attendance_runtime.outcome == 'success' && matrix.group == 'attendance' }}
+        run: node --test scripts/browser-report-readiness.check.mjs
       - name: Independent Phase D audit remediation regressions
         if: ${{ !cancelled() && steps.attendance_runtime.outcome == 'success' && matrix.group == 'attendance' }}
         env:
