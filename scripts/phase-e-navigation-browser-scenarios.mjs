@@ -244,7 +244,7 @@ export async function runScenario({app,context,page,engine,width,evidenceDirecto
   // Requests owns time-off history; Schedule owns Exchange, on phone and in the sidebar.
   const backToSection=href=>'main a:is(.b-back,.c-nav__back,.q-nav__l,.em-request-back)[href="'+href+'"]:visible';
   for(const [link,path,section] of [[decided,'/app/requests','/app/requests/hub'],[phone?'/app/exchange?tab=requests':shifts,'/app/exchange','/app/schedule']]){
-   if(typeof link==='string')await page.goto(app.url+link);else await link.click();await page.waitForURL(u=>u.pathname===path);await settle();if(path==='/app/requests')assert.equal(new URL(page.url()).searchParams.get('filter'),'decided');if(phone&&path==='/app/exchange'){assert.equal(new URL(page.url()).searchParams.get('tab'),'requests');assert.equal(await page.locator('main a[href="/app/exchange?tab=requests"]:visible').getAttribute('aria-current'),'page');}
+   if(typeof link==='string')await page.goto(app.url+link);else await link.click();await page.waitForURL(u=>u.pathname===path);await settle();if(path==='/app/requests')assert.equal(new URL(page.url()).searchParams.get('requestId'),requestId);if(phone&&path==='/app/exchange'){assert.equal(new URL(page.url()).searchParams.get('tab'),'requests');assert.equal(await page.locator('main a[href="/app/exchange?tab=requests"]:visible').getAttribute('aria-current'),'page');}
    assert.equal(await page.locator('.section-tabs').count(),0);
    if(await page.locator('.mobile-nav').isVisible()){
     await page.locator(backToSection(section)).waitFor();assert.equal(await page.locator(backToSection(section)).count(),1,'Exactly one Back link to the canonical workflow section');
