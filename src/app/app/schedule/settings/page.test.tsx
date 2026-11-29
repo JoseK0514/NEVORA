@@ -348,3 +348,11 @@ it('groups schedule tools and preserves the reviewed roster context', async () =
   expect(html).toContain('/app?week=2030-09-30&amp;view=activity&amp;rosterReturn=');
   expect(html).toContain('name="rosterReturn" value="/app/schedule?week=2030-09-30&amp;location=loc-1&amp;day=2030-10-02"');
 });
+
+it('carries the selected planner context on each recurring-period removal', async () => {
+  const context = '/app/schedule?week=2037-02-02&location=loc-1&day=2037-02-03';
+  const html = renderToStaticMarkup(await ScheduleSettingsPage({ searchParams: Promise.resolve({ week: '2037-02-02', rosterReturn: context }) }));
+  const removals = html.match(/<form[^>]*c-rf-remove-form[^>]*>[\s\S]*?<\/form>/g) ?? [];
+  expect(removals.length).toBeGreaterThan(0);
+  for (const form of removals) expect(form).toContain('name="rosterReturn" value="/app/schedule?week=2037-02-02&amp;location=loc-1&amp;day=2037-02-03"');
+});

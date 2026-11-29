@@ -8,3 +8,11 @@ export function scheduleSettingsLinks(week: string, value: unknown) {
  const context = candidate && new URL(candidate, "https://nevora.invalid").searchParams.get("week") === week ? candidate : rosterHref(week);
  return {context, settings: withRosterReturn(`/app/schedule/settings?week=${week}`,context), times: withRosterReturn(`/app/schedule/shift-times?week=${week}`,context), activity: withRosterReturn(`/app?week=${week}&view=activity`,context)};
 }
+
+/** A coverage removal returns to the same validated planner scope. Older callers without context retain their destination. */
+export function coverageRemovalReturn(value: unknown) {
+ const context = rosterReturnHref(value);
+ if (!context) return "/app/schedule/settings?windowDeleted=1";
+ const week = new URL(context, "https://nevora.invalid").searchParams.get("week")!;
+ return withRosterReturn(`/app/schedule/settings?week=${week}&windowDeleted=1`, context);
+}

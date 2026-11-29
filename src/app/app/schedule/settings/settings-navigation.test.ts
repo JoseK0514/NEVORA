@@ -1,5 +1,5 @@
 import {expect,it} from '@rstest/core';
-import {scheduleSettingsLinks,settingsWords} from './settings-navigation';
+import {scheduleSettingsLinks,settingsWords,coverageRemovalReturn} from './settings-navigation';
 it('keeps the selected week location and day through tools',()=>{
  const context='/app/schedule?week=2030-10-07&location=loc-1&day=2030-10-08';
  const links=scheduleSettingsLinks('2030-10-07',context);
@@ -12,4 +12,13 @@ it('rejects external, noncanonical and different-week return links',()=>{
 it('describes recurring staffing rather than suggesting assignments were made in both languages',()=>{
  expect(settingsWords.en.timesHelp).toContain('do not assign people');
  expect(settingsWords.es.timesHelp).toContain('no asignan personas');
+});
+it('preserves canonical roster context after removing a recurring period without permitting arbitrary redirects',()=>{
+ const context='/app/schedule?week=2037-02-02&location=loc-1&day=2037-02-03';
+ const result=new URL(coverageRemovalReturn(context),'https://example.invalid');
+ expect(result.pathname).toBe('/app/schedule/settings');
+ expect(result.searchParams.get('windowDeleted')).toBe('1');
+ expect(result.searchParams.get('week')).toBe('2037-02-02');
+ expect(result.searchParams.get('rosterReturn')).toBe(context);
+ for(const invalid of [null,'https://evil.invalid','/app/schedule?week=2037-02-02&next=evil']) expect(coverageRemovalReturn(invalid)).toBe('/app/schedule/settings?windowDeleted=1');
 });

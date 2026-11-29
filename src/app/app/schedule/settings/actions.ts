@@ -1,4 +1,5 @@
 "use server";
+import { coverageRemovalReturn } from "./settings-navigation";
 import {assertOperationalAccess,isOperationalAuthorizationError} from '@/lib/company-access/operational-scope.server';
 
 import {requireSessionMutationProof} from '@/lib/auth/session';
@@ -212,7 +213,7 @@ export async function deleteCoverageWindowAction(formData: FormData) {
   }
   revalidatePath("/app/schedule");
   revalidatePath("/app/schedule/settings");
-  redirect("/app/schedule/settings?windowDeleted=1");
+  redirect(coverageRemovalReturn(formData.get("rosterReturn")));
 }
 
 const inputErrors:Record<string,string>={
