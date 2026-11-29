@@ -59,6 +59,7 @@ export async function ManagerAvailability({ week, currentWeek, employeeId, timeZ
 
   // Quiet (v4, approved Oct 23): the week and the count under the title, the deadline as one row, then the people.
   const remindersOn = readNotificationConfig(process.env).featureEnabled;
+  const deadlineHref = `/app/schedule/settings?week=${selectedWeek}&open=deadline#rules-deadline`;
   const deadlineDay = settings?.availabilityDeadline ? new Intl.DateTimeFormat(lang === "es" ? "es-PR" : "en-US", { timeZone, weekday: "short", month: "short", day: "numeric" }).format(new Date(settings.availabilityDeadline)) : null;
   // Reminders (U10): the command needs the session's communication authority (the same value the Updates pages hand
   // their client), the week and its exact deadline. A week with no deadline, or a closed one, offers no reminder.
@@ -77,13 +78,13 @@ export async function ManagerAvailability({ week, currentWeek, employeeId, timeZ
       <CorpNav back={{ href: "/app/inbox", label: t.thingsToDo }} title={lang === "es" ? <WholeWordHeading text={t.availability} /> : t.availability} titleId="avteam-title" phoneOnly />
       <p className="c-phone-sub" aria-hidden="true">{weekLine}</p>
       <CorpTitle title={t.availability} sub={weekLine} wide />
-      <AvailabilityTeamList employees={reviewEmployees} employeeId={employeeId} remind={remind} needsDeadline={!deadlineAt} before={<>
+      <AvailabilityTeamList employees={reviewEmployees} employeeId={employeeId} remind={remind} missingDeadlineHref={deadlineAt ? undefined : deadlineHref} before={<>
         {invalidWeek ? <p className="c-st__msg c-st__msg--error form-error" role="alert">{t.thatWeekIsnTValidSoThisIs}</p> : null}
         <CorpCard ariaLabel={t.deadline}><CorpRows>
           {/* Phase 3 (MG-016): the row says what a deadline does. The reminder goes out 24 hours before the deadline
               (notifications/policy.ts), so the line shows only where the workplace's alerts are on. */}
           {/* Phase 2 (C10): the row is read by what it shows; a passed deadline says so in words, not only to screen readers. */}
-          <li><CorpRow title={t.deadline} detail={locked ? t.passedDeadline.replace("{deadline}", deadline ?? "") : remindersOn && deadline ? t.peopleAreRemindedTheDayBefore : undefined} value={deadlineDay ?? t.notSet} href="/app/schedule/settings" /></li>
+          <li><CorpRow title={t.deadline} detail={locked ? t.passedDeadline.replace("{deadline}", deadline ?? "") : remindersOn && deadline ? t.peopleAreRemindedTheDayBefore : undefined} value={deadlineDay ?? t.notSet} href={deadlineHref} /></li>
         </CorpRows></CorpCard>
       </>} />
     </CorpPage>

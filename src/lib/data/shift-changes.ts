@@ -37,7 +37,7 @@ import {
   sameShiftTerms,
   calloutReleasesShift,
 } from '../shift-changes/terms';
-import {evaluateRequestDeadlines} from '../shift-changes/policy';
+import {evaluateRequestDeadlines, SHIFT_CHANGE_DEADLINE_NOTICE} from '../shift-changes/policy';
 import {shiftBoundaryInstants} from '../business-time';
 import {affectedWorkweeks, shiftPeriod} from '../scheduling/periods';
 import {evaluateShiftChange} from '../scheduling/shift-change-evaluation';
@@ -1048,6 +1048,12 @@ function projectShiftChangeAvailability(
     // A rule that blocks is named even when other rules still need the Owner's review.
     // Reasons are worded for the person claiming ("You already work then"), so only a claim gets them;
     // a manager approving someone else's claim keeps the general notices.
+    // A swap checks both employees. A definite conflict rules out this candidate without
+    // revealing which employee has the conflicting assignment or restriction.
+    if (command.kind === 'PROPOSE_SWAP' && result.status === 'blocked' && !stale && !late &&
+      eligibilityReasons(result.issues).some(reason => reason !== 'unconfirmed')) {
+      return {allowed: false, notice: 'Not available under the current rules.', refusal: 'rules'};
+    }
     const reasons =
       stale || late || command.kind !== 'ACCEPT'
         ? []
@@ -1067,7 +1073,7 @@ function projectShiftChangeAvailability(
       notice: unknown
         ? 'Needs Owner rule review'
         : late
-          ? 'The deadline for changes to this shift has passed.'
+          ? SHIFT_CHANGE_DEADLINE_NOTICE
           : stale
             ? 'This shift changed. Reload to see the latest.'
             : 'Not available under the current rules.',

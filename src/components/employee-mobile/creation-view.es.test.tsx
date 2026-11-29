@@ -14,7 +14,7 @@ const draw=(snapshot:unknown,mode:CreationMode,refreshing=false)=>plain(renderTo
 it('can’t work this shift in Spanish',()=>{
  const text=draw(read,'callout');
  expect(text).toContain('No puedo trabajar este turno');expect(text).toContain('Enviar al gerente');expect(text).toContain('Motivo');expect(text).toContain('Enfermedad');
- expect(text).toContain('necesaria si eliges Otro');expect(text).toContain('Termina el mié, 4 nov a las 6:00');expect(text).toContain('Cancelar');expect(text).toContain('Tu gerente lo recibe enseguida');
+ expect(text).toContain('necesaria si eliges Otro');expect(text).toContain('Termina el mié, 4 nov a las 6:00');expect(text).toContain('Cancelar');expect(text).toContain('Tu gerente revisa este aviso');expect(text).toContain('El turno sigue siendo tuyo a menos que tu gerente apruebe');
  for(const english of ['Can’t work this shift','Send to manager','Reason','Sick','Ends ','Cancel<','Your manager gets'])expect(text).not.toContain(english);
 });
 it('swap and cover in Spanish',()=>{
@@ -29,4 +29,15 @@ it('read states in Spanish',()=>{
  const denied=draw({state:'unavailable',reason:'access_denied'},'callout');expect(denied).toContain('Iniciar sesión');expect(denied).not.toContain('Sign in');
  expect(draw({...read,enabled:false,source:null},'callout')).toContain('Las solicitudes de turno están desactivadas en tu trabajo.');
  expect(renderToStaticMarkup(<MobileLangProvider value="es"><CreationSheetSkeleton/></MobileLangProvider>)).toContain('aria-label="Cargando"');
+});
+it('discloses the proposed assignment and when a midnight finish falls before consent',()=>{
+ const target={id:'other',date:'2026-11-04',startTime:'16:00',endTime:'24:00',location:'West Office',position:'Operations',lead:false,person:'Alex R.',fields:{targetShiftId:'other',targetEpisodeId:'demo',targetTermsFingerprint:'reviewed'}};
+ const text=draw({...read,mode:'swap',source:{...read.source,endTime:'24:00'},targets:[target]},'swap');
+ expect(text).toContain('West Office');expect(text).toContain('Operations');
+ expect(text).toContain('AST');expect(text).toMatch(/Termina el mié, 4 nov/);expect(text).toMatch(/Termina el jue, 5 nov/);
+});
+it('names an expired swap deadline and keeps an independently available cover option',()=>{
+ const text=draw({...read,mode:'swap',targets:[],check:{allowed:false,notice:'The deadline for changes to this shift has passed.'},coverage:{allowed:true,notice:null}},'swap');
+ expect(text).toContain('Ya pasó la fecha límite para cambiar este turno.');expect(text).toContain('Ofrecer este turno para cubrir');
+ expect(text).not.toContain('Nadie con quien intercambiar');expect(text).not.toContain('Verificar de nuevo');
 });

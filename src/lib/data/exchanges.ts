@@ -257,8 +257,10 @@ export async function getPublishedShift(shiftId: string, executor?: SqlExecutor)
  * capture does not show it to the same employee (added or reassigned and not
  * yet published) was never shown to them, so it is not offered.
  */
-export function calloutShiftFromRow(row: Record<string, unknown>): (ExchangeShift & {held: boolean}) | null {
-  const live = mapShift(row, 'source');
+type CalloutShift = ExchangeShift & {held: boolean; reportId?: string};
+
+export function calloutShiftFromRow(row: Record<string, unknown>): CalloutShift | null {
+  const live = {...mapShift(row, 'source'), ...(typeof row.current_report_id === 'string' ? {reportId: row.current_report_id} : {})};
   if (row.held !== true) return {...live, held: false};
   if (row.published_employee_id == null || String(row.published_employee_id) !== live.employeeId || row.published_is_callout_approved === true) return null;
   return {
@@ -275,7 +277,7 @@ export function calloutShiftFromRow(row: Record<string, unknown>): (ExchangeShif
   };
 }
 
-export async function getCalloutShift(shiftId: string, executor?: SqlExecutor): Promise<(ExchangeShift & {held: boolean}) | null> {
+export async function getCalloutShift(shiftId: string, executor?: SqlExecutor): Promise<CalloutShift | null> {
   const sql = executor ? {query:(text:string,values:unknown[]=[])=>executor.query({text,values})} : applicationSql();
   const rows = queryRows(
     await sql.query(
@@ -296,6 +298,11 @@ export async function getCalloutShift(shiftId: string, executor?: SqlExecutor): 
        sh.position_id AS source_position_id,
        (SELECT name FROM positions WHERE id=sh.position_id) AS source_position_name,
        sh.is_designated_lead AS source_is_designated_lead,
+       (SELECT c.id FROM shift_callouts c
+        WHERE c.shift_id=sh.id AND c.employee_id=sh.employee_id
+        AND ((c.status='PENDING' AND (c.legacy_manual OR c.source_terms IS NULL OR c.source_terms=${currentShiftTermsSql()}))
+          OR (${currentCalloutReleaseSql()}))
+        ORDER BY c.created_at DESC,c.id DESC LIMIT 1) AS current_report_id,
        ${heldShiftEditSql('sh', 's')} AS held,
        pub.employee_id AS published_employee_id,
        pub.location_id AS published_location_id,

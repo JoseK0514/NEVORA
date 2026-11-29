@@ -32,10 +32,10 @@ export function matchesAvailabilityFilter(employee: AvailabilityReviewEmployee, 
 
 /** "Reminders need a deadline. Set one in Scheduling rules." with the page's name as the note's one teal link. The
  * sentence and the link's words come from the reminders copy; a sentence that does not hold them is drawn plain. */
-function NeedsDeadline() {
+function NeedsDeadline({ href }: { href: string }) {
   const t = reminderCopy[usePortalLang()], at = t.needsDeadline.indexOf(t.needsDeadlineLink);
   if (at < 0) return <p className="b-rem-need">{t.needsDeadline}</p>;
-  return <p className="b-rem-need">{t.needsDeadline.slice(0, at)}<Link href="/app/schedule/settings">{t.needsDeadlineLink}</Link>{t.needsDeadline.slice(at + t.needsDeadlineLink.length)}</p>;
+  return <p className="b-rem-need">{t.needsDeadline.slice(0, at)}<Link href={href}>{t.needsDeadlineLink}</Link>{t.needsDeadline.slice(at + t.needsDeadlineLink.length)}</p>;
 }
 
 /** Quiet (v4, approved Oct 23): Not sent and Sent. A person who hasn't sent opens their page; a person who has
@@ -43,17 +43,18 @@ function NeedsDeadline() {
 /** Reminders (U10): what the server page hands over so a reminder can be checked and sent for this week. */
 export type AvailabilityRemind = { authority: string; timeZone: string; actor: "OWNER" | "MANAGER"; weekStart: string; expectedDeadline: string; week: string };
 
-export function AvailabilityTeamList({ employees, employeeId, before, remind = null, needsDeadline = false }: {
+export function AvailabilityTeamList({ employees, employeeId, before, remind = null, missingDeadlineHref }: {
   employees: AvailabilityReviewEmployee[];
   employeeId?: string;
   /** Null: no reminders on this page (no deadline, a closed week, or no authority). */
   remind?: AvailabilityRemind | null;
   /** The week has no deadline, so the card says why nobody can be reminded. */
-  needsDeadline?: boolean;
+  missingDeadlineHref?: string;
   /** Closing F1 (NV-261): what the page shows between the segments and the people (the deadline row, a notice). */
   before?: ReactNode;
 }) {
-  const words = availabilityCopy(usePortalLang()), t = words.team;
+  const lang = usePortalLang();
+  const words = availabilityCopy(lang), t = words.team;
   const missing = employees.filter(employee => !employee.submitted).length;
   const linked = employees.find(employee => employee.employeeId === employeeId);
   const [filter, setFilter] = useState<"missing" | "submitted">(linked ? (linked.submitted ? "submitted" : "missing") : missing ? "missing" : "submitted");
@@ -66,7 +67,7 @@ export function AvailabilityTeamList({ employees, employeeId, before, remind = n
 
   // Closing F1 (NV-261): the segments come first, right under the page's title, so they join the band like every other
   // segmented page; the deadline row and the people follow.
-  return <ReminderProvider targets={targets} authority={remind?.authority} timeZone={remind?.timeZone ?? "UTC"} actor={remind?.actor ?? "MANAGER"} about={{ kind: "availability", week: remind?.week ?? "" }}>
+  return <ReminderProvider lang={lang} targets={targets} authority={remind?.authority} timeZone={remind?.timeZone ?? "UTC"} actor={remind?.actor ?? "MANAGER"} about={{ kind: "availability", week: remind?.week ?? "" }}>
     <div className="c-avteam__people">
     {before}
     <p className="b-sr" role="status" aria-live="polite">{t.shown(visible.length)}</p>
@@ -100,7 +101,7 @@ export function AvailabilityTeamList({ employees, employeeId, before, remind = n
           : <CorpRow avatar={face} title={employee.employeeName} detail={detail} />}
         </li>;
       })}
-    </ul>{needsDeadline && filter === "missing" ? /* Final polish (Nov 20, 2026): the note names a page, so the page's name is its one teal link. */<NeedsDeadline /> : null}</>
+    </ul>{missingDeadlineHref && filter === "missing" ? /* Final polish (Nov 20, 2026): the note names a page, so the page's name is its one teal link. */<NeedsDeadline href={missingDeadlineHref} /> : null}</>
       : <p className="c-avteam__empty">{!employees.length ? t.noEmployees : filter === "missing" ? t.everyoneSent : t.noneSent}</p>}
     </CorpCard>
     </div>

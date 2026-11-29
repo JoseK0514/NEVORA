@@ -16,7 +16,7 @@ const en = {
   anotherRequest: "Make another request",
   // Shift changes, by what was sent.
   calloutSent: "Report sent",
-  calloutLine: "Your manager has it. You keep the shift until they decide.",
+  calloutLine: "Your report is waiting for review. You keep the shift unless your manager approves it.",
   swapSent: "Swap request sent",
   swapLine: "Your teammate says yes first, then your manager may need to approve.",
   coverSent: "Cover offer sent",
@@ -123,7 +123,7 @@ const es: typeof en = {
   viewRequest: "Ver mi solicitud",
   anotherRequest: "Hacer otra solicitud",
   calloutSent: "Aviso enviado",
-  calloutLine: "Tu gerente ya lo tiene. El turno sigue siendo tuyo hasta que decida.",
+  calloutLine: "Tu aviso está pendiente de revisión. El turno sigue siendo tuyo a menos que tu gerente lo apruebe.",
   swapSent: "Solicitud de intercambio enviada",
   swapLine: "Tu compañero acepta primero; luego tu gerente quizá deba aprobarlo.",
   coverSent: "Oferta de cobertura enviada",

@@ -6,6 +6,10 @@ import {useEffect,useId,useRef,useState,useSyncExternalStore,type ReactNode} fro
 import {SheetCancel,useSheetClose} from '../quiet/quiet-sheet';
 import {CorpNav} from '../corp/corp';
 import {shiftChangeFeedback} from '../shift-change-form-state';
+import {zoneAbbreviation} from '@/lib/time-zone-label';
+import {shiftBoundaryInstants} from '@/lib/business-time';
+import {SHIFT_CHANGE_DEADLINE_NOTICE} from '@/lib/shift-changes/policy';
+import {shiftAvailabilityNotice} from '../shift-availability-copy';
 import {formatTime as clockTime,addDays} from '@/lib/date-utils';
 import {dateText,timeText,type MobileLang} from './mobile-format';
 import {useMobileLang} from './mobile-lang';
@@ -35,13 +39,23 @@ const length=(slot:RequestSlot)=>{const span=(minutes(slot.endTime)-minutes(slot
 const initials=(name:string)=>name.split(/\s+/).filter(Boolean).slice(0,2).map(part=>part[0]!.toUpperCase()).join('');
 const first=(name:string)=>name.split(/\s+/)[0]??name;
 
+const endsNextDay=(slot:RequestSlot)=>slot.endTime<=slot.startTime||slot.endTime==='24:00';
+function shiftRange(slot:RequestSlot,timeZone:string,formatTime:(time:string)=>string){
+ const start=formatTime(slot.startTime),end=formatTime(slot.endTime);
+ try{
+  const {startAt,endAt}=shiftBoundaryInstants(slot,timeZone);
+  const from=zoneAbbreviation(timeZone,new Date(startAt)),to=zoneAbbreviation(timeZone,new Date(endAt));
+  return from===to?`${start} – ${end} ${to}`:`${start} ${from} – ${end} ${to}`;
+ }catch{return `${start} – ${end} (${timeZone.replaceAll('_',' ')})`;}
+}
+
 /** The shift on a grey block: an optional label, date · time, then position · location · length. */
-function ShiftBlock({slot,label}:{slot:RequestSlot;label?:string}){
+function ShiftBlock({slot,label,timeZone}:{slot:RequestSlot;label?:string;timeZone:string}){
  const lang=useMobileLang(),t=creationViewCopy[lang],formatTime=timeIn(lang),day=dayIn(lang);
- const overnight=slot.endTime<=slot.startTime;
+ const overnight=endsNextDay(slot);
  return <div className="c-xs-shift">
   {label?<span className="c-xs-shift__label">{label}</span>:null}
-  <b className="c-xs-shift__time">{day(slot.date)} · {formatTime(slot.startTime)} – {formatTime(slot.endTime)}</b>
+  <b className="c-xs-shift__time">{day(slot.date)} · {shiftRange(slot,timeZone,formatTime)}</b>
   <span className="c-xs-shift__place">{[slot.position,slot.location,length(slot),slot.lead?t.shiftLead:null].filter(Boolean).join(' · ')}</span>
   {overnight?<span className="c-xs-shift__place">{t.ends(day(addDays(slot.date,1)),formatTime(slot.endTime))}</span>:null}
  </div>;
@@ -76,6 +90,7 @@ export function CreationView({state,authority,mode,sourceId,draft,operation,onDr
  const resolved=!!result&&['completed','pending','closed'].includes(result.status),hasRead=read!==null;
  useEffect(()=>{if(resolved&&hasRead)receipt.current?.focus();},[resolved,hasRead]);
  const denied=state.snapshot?.state==='unavailable'&&state.snapshot.reason==='access_denied',source=read?.source;
+ const reportedId=!uncertain&&!pending?read?.check.reportId:undefined;
  const sourceReviewed=!!source&&draft.sourceKey===creationKey(source.fields),locked=pending||uncertain||resolved;
  const change=(patch:Partial<CreationDraft>)=>{setError(null);onDraft(patch);};
  const back=source?'/app/schedule?week='+source.weekStart+'&day='+source.date+'&shift='+encodeURIComponent(source.id):'/app/schedule';
@@ -85,6 +100,7 @@ export function CreationView({state,authority,mode,sourceId,draft,operation,onDr
  // Nov 21, 2026: a swap with no one to choose says so in place of the list, with the step that still works, and draws no
  // dead Send button. "Couldn't be checked" and "no one right now" are different answers and read differently.
  const swapEmpty=mode==='swap'&&!!read&&read.targets!==null&&!read.targets.length;
+ const swapExpired=swapEmpty&&!read!.partial&&read!.check.notice===SHIFT_CHANGE_DEADLINE_NOTICE;
  const status=(text:ReactNode,action?:ReactNode)=><div className="c-xs-state"><p role="status">{text}</p>{action}</div>;
 
  const firstLoad=!read&&!state.paused&&!denied&&state.refreshing&&!state.snapshot;
@@ -102,8 +118,9 @@ export function CreationView({state,authority,mode,sourceId,draft,operation,onDr
       action={{label:M.viewRequest,href:'/app/exchange?tab=requests&requestId='+encodeURIComponent(result.requestId)}}
       quiet={<Link className="b-done__quiet" href={back}>{M.backToSchedule}</Link>}/>}
    </section>
+  :reportedId?status(t.alreadyReported,<Link className="c-btn c-btn--secondary c-btn--full" href={'/app/exchange?tab=requests&requestId='+encodeURIComponent(reportedId)}>{M.viewRequest}</Link>)
   :source?<>
-   <ShiftBlock slot={source} label={mode==='swap'?t.yourShift:mode==='cover'?t.shiftToOffer:undefined}/>
+   <ShiftBlock slot={source} timeZone={read.timeZone} label={mode==='swap'?t.yourShift:mode==='cover'?t.shiftToOffer:undefined}/>
    {!sourceReviewed?<div className="c-callout c-xs-callout"><span><b>{t.changedTitle}</b>{t.changedText}</span><button className="c-btn c-btn--secondary c-btn--sm" type="button" disabled={locked} onClick={onReview}>{t.reviewUpdated}</button></div>:null}
    {notice?<p className="c-xs-notice" role="status">{notice}</p>:null}
    <form ref={form} className="c-xs-form" noValidate aria-busy={pending} onSubmit={event=>{
@@ -118,13 +135,14 @@ export function CreationView({state,authority,mode,sourceId,draft,operation,onDr
     <fieldset className="c-xs-fields" disabled={locked}>
      {swapEmpty?(read!.partial
       ?<BCallout tone="amber" role="status" title={t.uncheckedTitle} action={{label:state.refreshing?t.checkingShort:t.checkAgain,onClick:onRefresh}}>{t.uncheckedText}</BCallout>
-      :<BCallout tone="grey" icon="info" title={t.noOneTitle} action={read!.coverage.allowed&&!locked?{label:t.offerInstead,href:'/app/exchange/swap?sourceShiftId='+encodeURIComponent(sourceId)+'&mode=cover'}:undefined}>{read!.coverage.allowed?t.noOneOffer:t.noOneKeep}</BCallout>)
+      :<BCallout tone="grey" icon="info" title={swapExpired?shiftAvailabilityNotice(read!.check.notice,lang):t.noOneTitle} action={read!.coverage.allowed&&!locked?{label:t.offerInstead,href:'/app/exchange/swap?sourceShiftId='+encodeURIComponent(sourceId)+'&mode=cover'}:undefined}>{swapExpired?undefined:read!.coverage.allowed?t.noOneOffer:t.noOneKeep}</BCallout>)
      :mode==='swap'?<fieldset className="c-xs-group" aria-describedby={error?errorId:undefined}><legend className="c-field__label">{t.chooseTeammate}</legend>
       {read.targets===null?<p className="c-xs-notice" role="status">{t.optionsUnchecked}<button className="c-xs-inline" type="button" disabled={state.refreshing} onClick={onRefresh}>{t.refresh}</button></p>
        :read.targets.length?<ul className="c-xs-options">{read.targets.map((target,index)=><li key={target.id}><label className="c-xs-option">
         <span className={index%2?'c-av c-av--grey':'c-av'} aria-hidden="true">{initials(target.person)}</span>
-        <span className="c-xs-option__main"><b>{target.person}</b><span>{day(target.date)} · {formatTime(target.startTime)} – {formatTime(target.endTime)}</span>
-         {target.endTime<=target.startTime||target.lead?<span>{[target.lead?t.shiftLead:null,target.endTime<=target.startTime?t.ends(day(addDays(target.date,1)),formatTime(target.endTime)):null].filter(Boolean).join(' · ')}</span>:null}</span>
+        <span className="c-xs-option__main"><b>{target.person}</b><span>{day(target.date)} · {shiftRange(target,read.timeZone,formatTime)}</span>
+         <span>{[target.position,target.location,target.lead?t.shiftLead:null].filter(Boolean).join(' · ')}</span>
+         {endsNextDay(target)?<span>{t.ends(day(addDays(target.date,1)),formatTime(target.endTime))}</span>:null}</span>
         <input className="c-xs-radio" type="radio" name="targetShiftId" value={target.id} checked={draft.targetKey===creationKey(target.fields)} onChange={()=>change({targetKey:creationKey(target.fields)})}/>
        </label></li>)}</ul>
        :null}
@@ -154,7 +172,7 @@ export function CreationView({state,authority,mode,sourceId,draft,operation,onDr
    </form>
   </>:status(read.check.notice??t.notYours);
  // Submission progress and recovery, shown with the form (never over the receipt or a closed state), as before.
- const live=!!read&&read.enabled&&!(resolved&&result&&'requestId'in result);
+ const live=!!read&&read.enabled&&!reportedId&&!(resolved&&result&&'requestId'in result);
  const extras=live?<>
   {pending?<p className="c-xs-notice" role="status">{uncertain?t.checkingOriginal:t.submittingRequest}</p>:null}
   {result&&!resolved?<p className="c-error" role="alert">{shiftChangeFeedback(result,lang)}</p>:null}

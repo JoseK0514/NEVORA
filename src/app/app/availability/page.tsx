@@ -11,7 +11,7 @@ import Link from "next/link";
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/ssr/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/ssr/CaretRight";
 import { AvailabilitySignatureEditor } from "@/components/availability-signature";
-import { CorpLink, CorpNav, CorpPage, CorpPill, CorpTitle } from "@/components/corp/corp";
+import { CorpErrorCard, CorpLink, CorpNav, CorpPage, CorpPill, CorpTitle } from "@/components/corp/corp";
 import "@/components/availability-corp.css";
 import { availabilityWeekLabel } from "@/components/availability-week-label";
 import { requireSession } from "@/lib/auth/session";
@@ -33,12 +33,6 @@ import "../requests/owner-lists.css";
 import { AvailabilityB, AvailabilityStatusB, availabilitySubB } from "@/components/employee-b/availability-b";
 
 const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
-
-function validWeek(value?: string) {
-  return (
-    value && isValidWeekStart(value)
-  );
-}
 
 function buildState(
   availability: Array<{
@@ -124,8 +118,15 @@ export default async function AvailabilityPage({
   const currentWeek = weekStartFor(businessDate(new Date(), workspace.timeZone));
   if (manager) return ManagerAvailability({ timeZone: workspace.timeZone, week: params.week, currentWeek, employeeId: params.employeeId });
 
-  const selectedWeek = validWeek(params.week) ? params.week! : undefined;
+  const selectedWeek = params.week;
   const lang = await readPageLang(), t = availabilityCopy(lang).page;
+  if (selectedWeek !== undefined && !isValidWeekStart(selectedWeek)) {
+    return <CorpPage className="c-page--narrow" lang={lang}>
+      <CorpNav back={{ href: "/app/schedule", label: t.schedule }} title={t.title} phoneOnly />
+      <CorpTitle wide title={t.title} />
+      <CorpErrorCard title={t.errorWeek} body="" action={<CorpLink href="/app/availability">{t.usualWeekLink}</CorpLink>} />
+    </CorpPage>;
+  }
 
   const [normalAvailability, upcomingWeek] = await Promise.all([
     listAvailability(session.id),

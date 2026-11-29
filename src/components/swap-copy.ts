@@ -19,6 +19,11 @@ const en = {
     teamSees: 'Your team sees it as an open shift. It stays your shift until someone picks it up and any review is done.',
     swapShift: 'Swap shift', noSwapsNow: 'No shifts to swap right now. ', checkBack: 'Check back later.',
   },
+  receipt: {
+    done: 'Done', title: 'Swap request sent', agrees: (name:string) => `${name} needs to agree before anything changes.`,
+    give: 'You give', receive: 'You receive', from: (name:string) => `from ${name}`, next: 'What happens next',
+    schedule: 'Your schedule changes only after they agree and any review is done.', status: 'View request status',
+  },
   callout: { details: 'Add a few words about the reason when you choose Other.', reason: 'Choose a reason first.' },
 };
 
@@ -31,6 +36,11 @@ const es: typeof en = {
     noSwapsOffer: 'No hay turnos para cambiar: nadie tiene un turno que puedas cambiar por este esta semana, así que puedes ofrecerlo para que alguien lo tome.',
     teamSees: 'Tu equipo lo ve como turno disponible. Sigue siendo tu turno hasta que alguien lo tome y se complete cualquier revisión.',
     swapShift: 'Cambiar turno', noSwapsNow: 'No hay turnos para cambiar ahora. ', checkBack: 'Vuelve a revisar más tarde.',
+  },
+  receipt: {
+    done: 'Listo', title: 'Solicitud de intercambio enviada', agrees: (name:string) => `${name} tiene que aceptar el intercambio.`,
+    give: 'Turno que ofreces', receive: 'Turno que recibes', from: (name:string) => `de ${name}`, next: 'Próximo paso',
+    schedule: 'Tu horario cambia cuando tu compañero acepta y se completa cualquier revisión.', status: 'Ver estado de la solicitud',
   },
   callout: { details: 'Escribe unas palabras sobre el motivo cuando elijas Otro.', reason: 'Primero elige un motivo.' },
 };

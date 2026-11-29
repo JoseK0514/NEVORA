@@ -75,3 +75,13 @@ it.each(["25:00", "12:99"])(
     expect(mocks.normal).not.toHaveBeenCalled();
   },
 );
+
+it('preserves the weekly form when a time has out-of-range minutes', async () => {
+  const data = new FormData();
+  data.set('weekStart', '2026-10-05');
+  data.set('available-1', 'on');
+  data.set('start-1', '12:75');
+  data.set('end-1', '17:00');
+  await expect(saveWeeklyAvailabilityAction(data)).rejects.toThrow('redirect:/app/availability?week=2026-10-05&error=invalid');
+  expect(mocks.weekly).not.toHaveBeenCalled();
+});

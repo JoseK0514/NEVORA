@@ -34,3 +34,10 @@ it('renders Offer for cover in Spanish', () => {
   for (const words of ['Ofrecer para cubrir', 'Ofrecer', 'Tu turno', 'Tu equipo lo ve como turno disponible.']) expect(spanish).toContain(words);
   for (const english of ['Offer for cover', 'Your shift']) expect(spanish).not.toContain(english);
 });
+it('announces a reviewed choice with a localized date, overnight boundary and fallback position',()=>{
+ const source={id:'own',weekStart:'2026-12-07',date:'2026-12-09',startTime:'09:00',endTime:'17:00',locationName:'Este',employeeName:'Alex R.',timeZone:'America/Puerto_Rico',isDesignatedLead:false};
+ const target={...source,id:'peer',employeeName:'Nora T.',date:'2026-12-10',startTime:'22:00',endTime:'06:00',locationName:'Oeste'};
+ const html=renderToStaticMarkup(<PortalLangProvider lang="es"><SwapPageContent source={source} sourceFields={{} as never} targets={[{shift:target,fields:{} as never}]} /></PortalLangProvider>);
+ const radio=html.replaceAll(' ',' ').match(/aria-label="([^"]+Nora T\.[^"]+)"/)?.[1]??'';
+ expect(radio).toContain('jueves, 10 dic 2026');expect(radio).toContain('vie, 11 dic');expect(radio).toContain('Sin puesto asignado');expect(radio).not.toContain('Thursday');
+});

@@ -52,6 +52,6 @@ export default async function CalloutPage({
 
   const fields=reviewed&&matchesCalloutShift(shift,reviewed.source)?{kind:"SUBMIT_CALLOUT",sourceShiftId:shift.id,sourceEpisodeId:reviewed.source.assignmentEpisodeId,sourceTermsFingerprint:reviewed.sourceTermsFingerprint}:null;
   // The employee never learns a held edit exists: only the displayed shift goes to the client.
-  const {held:_held,...display}=shift;void _held;
-  return <ResponsiveEmployeeCreation authority={employeeViewAuthority(proof,'creation')} mode="callout" sourceId={shift.id}><CalloutView shift={display} fields={fields} error={params.error} /></ResponsiveEmployeeCreation>;
+  const {held:_held,reportId,...display}=shift;void _held;
+  return <ResponsiveEmployeeCreation authority={employeeViewAuthority(proof,'creation')} mode="callout" sourceId={shift.id}><CalloutView shift={display} fields={fields} reportId={fields ? reportId : undefined} error={params.error} /></ResponsiveEmployeeCreation>;
 }

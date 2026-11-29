@@ -101,7 +101,7 @@ export async function saveWeeklyAvailabilityAction(formData: FormData) {
       );
     }
 
-    try { timeMinutes(startTime); timeMinutes(endTime, true); } catch { redirect("/app/availability?error=invalid"); }
+    try { timeMinutes(startTime); timeMinutes(endTime, true); } catch { redirect(`/app/availability?week=${weekStart}&error=invalid`); }
     windows.push({ dayOfWeek: day, startTime, endTime });
   }
 
