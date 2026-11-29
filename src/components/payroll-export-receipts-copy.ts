@@ -1,5 +1,8 @@
 export const copy = {
   en: {
+    sourceChanged: "Timecards changed · Stored file is unchanged",
+    sourceUnchecked: "Current timecards not checked",
+    sourceMatches: "Matches checked timecards",
     // src/components/payroll-export-receipts.tsx:84
     exportedDate: "Exported {date}",
     // src/components/payroll-export-receipts.tsx:87
@@ -20,6 +23,9 @@ export const copy = {
     recentExportsDidnTLoadReloadThePageToTry: "Recent exports didn’t load. Reload the page to try again.",
   },
   es: {
+    sourceChanged: "Las tarjetas cambiaron · El archivo guardado no cambió",
+    sourceUnchecked: "Tarjetas actuales sin verificar",
+    sourceMatches: "Coincide con las tarjetas verificadas",
     // src/components/payroll-export-receipts.tsx:84
     exportedDate: "Exportado el {date}",
     // src/components/payroll-export-receipts.tsx:87

@@ -105,7 +105,7 @@ export async function createPayrollExport(proof:SessionMutationProof,input:unkno
  * only the person's own receipts, under current company access before and after the read, never regenerated, and only
  * when the stored CSV still matches its recorded SHA-256. */
 const RECEIPT_ID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export type PayrollExportReceiptSummary={operationId:string;createdAt:string;period:{startDate:string;endDate:string};people:number;csvSha256:string};
+export type PayrollExportReceiptSummary={operationId:string;createdAt:string;period:{startDate:string;endDate:string};people:number;csvSha256:string;sourceState:'current'|'changed'|'unavailable'};
 function storedPayload(value:unknown,operationId:string):PayrollExportPayload{
  if(!object(value)||value.operationId!==operationId||typeof value.csv!=='string'||typeof value.csvSha256!=='string'||!object(value.model)||value.model.version!==1||!Array.isArray(value.model.rows))
   throw new Error('Export receipt could not be verified');
@@ -126,7 +126,22 @@ export async function readOwnPayrollExportReceipt(proof:SessionMutationProof,ope
 }
 export async function listOwnPayrollExportReceipts(proof:SessionMutationProof,executor:SqlExecutor=neonNotificationExecutor()):Promise<PayrollExportReceiptSummary[]>{
  const {rows,recheck}=await ownReceipts(proof,{text:'SELECT operation_id,created_at,payload FROM payroll_export_receipts WHERE workspace_id=$1 AND actor_employee_id=$2 ORDER BY created_at DESC LIMIT 10',values:[]},executor);
- const summaries=rows.flatMap(row=>{try{const p=storedPayload(row.payload,String(row.operation_id));const model=p.model as CanonicalPayrollExport;
-  return [{operationId:String(row.operation_id),createdAt:new Date(row.created_at).toISOString(),period:{startDate:model.period.startDate,endDate:model.period.endDate},people:model.rows.length,csvSha256:p.csvSha256}];}catch{return [];}});
+ const summaries:PayrollExportReceiptSummary[]=[];
+ const periods=new Map<string,Awaited<ReturnType<typeof readTimecards>>>();
+ for(const row of rows){
+  let p:PayrollExportPayload;
+  try{p=storedPayload(row.payload,String(row.operation_id));}catch{continue;}
+  const model=p.model,key=`${model.period.startDate}:${model.period.endDate}`;
+  let sourceState:PayrollExportReceiptSummary['sourceState']='unavailable';
+  try{
+   let current=periods.get(key);
+   if(!current){current=await readTimecards(proof,model.period,executor);periods.set(key,current);}
+   if(current.state==='ready')sourceState=model.rows.every(saved=>{
+    const card=current.cards.find(item=>item.source.employeeId===saved.employeeId);
+    return card?.state==='FINALIZED'&&card.revision===saved.revision&&card.sourceHash===saved.sourceHash&&card.history.some(event=>event.action==='FINALIZE'&&event.operationId===saved.finalizationOperationId);
+   })?'current':'changed';
+  }catch{/* Unchecked history stays downloadable; never label a failed source check current. */}
+  summaries.push({operationId:String(row.operation_id),createdAt:new Date(row.created_at).toISOString(),period:{startDate:model.period.startDate,endDate:model.period.endDate},people:model.rows.length,csvSha256:p.csvSha256,sourceState});
+ }
  await recheck();return summaries;
 }

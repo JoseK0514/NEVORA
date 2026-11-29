@@ -138,7 +138,7 @@ describe('D6 mapping and immutable export protocol',()=>{
   expect(await readOwnPayrollExportReceipt(proof,input.operationId,f.db.executor)).toEqual(made);
   expect(await f.q('SELECT count(*)::integer n FROM payroll_export_receipts')).toEqual([{n:1}]);
   const listed=await listOwnPayrollExportReceipts(proof,f.db.executor);
-  expect(listed).toEqual([{operationId:input.operationId,createdAt:expect.any(String),period,people:1,csvSha256:made.csvSha256}]);
+  expect(listed).toEqual([{operationId:input.operationId,createdAt:expect.any(String),period,people:1,csvSha256:made.csvSha256,sourceState:'current'}]);
   expect(JSON.stringify(listed)).not.toMatch(/c34-a|recordedNanoseconds|employeeName/);
   await f.q("INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id) VALUES('a303-other-owner','Other','Owner','a303-other-owner','OWNER','loc-1'); INSERT INTO employee_sessions(token_hash,employee_id,expires_at) VALUES(repeat('c',64),'a303-other-owner',clock_timestamp()+interval '1 day')");
   const other:SessionMutationProof={employee:{...proof.employee,id:'a303-other-owner'},sessionTokenHash:'c'.repeat(64)};
@@ -354,3 +354,11 @@ describe('D6 mapping and immutable export protocol',()=>{
   expect(await f.q('SELECT count(*)::int AS n FROM payroll_export_receipts')).toEqual([{ n: 0 }]);
   expect((await card(repeatedMidnight)).history).toEqual(finalized.history);
  });
+
+it('marks a stored export changed after reopening while retaining its exact bytes', async () => {
+ await finalize(); const input = await command(); const exported = await createPayrollExport(proof,input,f.db.executor);
+ const c = await card();
+ await mutateTimecard(proof,{operationId:randomUUID(),employeeId:'c34-a',...period,expectedRevision:c.revision,expectedSourceHash:c.sourceHash,action:'REOPEN',note:'Fictional correction review'},f.db.executor);
+ expect(await listOwnPayrollExportReceipts(proof,f.db.executor)).toEqual([expect.objectContaining({operationId:input.operationId,sourceState:'changed'})]);
+ expect(await readOwnPayrollExportReceipt(proof,input.operationId,f.db.executor)).toEqual(exported);
+});

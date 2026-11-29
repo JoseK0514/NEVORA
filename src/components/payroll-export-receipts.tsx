@@ -96,7 +96,7 @@ export function PayrollExportReceipts({ actorId, refreshKey, onExportsDisabled }
   return <BCard title={wording.recentExports}>
     <BList label={wording.recentExports}>{list.receipts.map(receipt => <BRow key={receipt.operationId}
       title={range(receipt.period.startDate, receipt.period.endDate)}
-      sub={<BSegs parts={[runsCopy[lang].people(receipt.people), formatPortalCopy(wording.exportedDate, { date: when(receipt.createdAt) })]} />}
+      sub={<BSegs parts={[runsCopy[lang].people(receipt.people), formatPortalCopy(wording.exportedDate, { date: when(receipt.createdAt) }), receipt.sourceState === 'changed' ? wording.sourceChanged : receipt.sourceState === 'current' ? wording.sourceMatches : wording.sourceUnchecked]} />}
       extra={<span className="c-exp__dls">
         <button type="button" className="b-btn b-btn--quiet" disabled={busy !== null} aria-busy={busy === `${receipt.operationId}:csv` || undefined}
           aria-label={formatPortalCopy(wording.downloadCsvForPeriod, { period: range(receipt.period.startDate, receipt.period.endDate) })} onClick={() => void again(receipt, "csv")}>{exportWording[lang].downloadCSV}</button>
