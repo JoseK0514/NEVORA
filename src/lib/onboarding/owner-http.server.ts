@@ -19,7 +19,7 @@ export async function withOnboardingOwner(request:Request,deps:OnboardingOwnerHt
  const host=request.headers.get('host'),forwarded=request.headers.get('x-forwarded-host'),protocol=request.headers.get('x-forwarded-proto');if((host&&host!==url.host)||(protocol&&protocol!==url.protocol.slice(0,-1)))return onboardingJson({state:'unavailable'},403);
  try{
   const binding=await resolveWorkspaceBinding({origin:url.origin,...(forwarded?{forwardedHost:forwarded}:{})},deps.store,deps.config);
-  return await withWorkspaceBinding(binding,async()=>{const proof=await (deps.readProof??readSessionMutationProof)();if(!proof)return onboardingJson({state:'unavailable',reasonCode:'AUTH_REQUIRED'},401);return action(proof,binding);});
+  return await withWorkspaceBinding(binding,async()=>{const proof=await (deps.readProof??readSessionMutationProof)();if(!proof)return onboardingJson({state:'unavailable',reasonCode:'AUTH_REQUIRED'},401);if(proof.employee.role!=='OWNER')return onboardingJson({state:'unavailable',reasonCode:'ACCESS_DENIED'},403);return action(proof,binding);});
  }catch(error){const message=error instanceof Error?error.message:'';return /authorization|permission/.test(message)?onboardingJson({state:'unavailable',reasonCode:'ACCESS_DENIED'},403):onboardingHttpFailure(error);}
 }
 export function setupHttpHandlers(deps:OnboardingOwnerHttpDeps){return {
