@@ -84,7 +84,7 @@ export function NotificationPreview({id, trigger, ready, refreshing, issue, onRe
   const close = () => menu.current?.hidePopover();
   if (!mounted) return null;
   return createPortal(<div id={id} ref={menu} popover="auto" role="dialog" aria-labelledby={`${id}-title`} className={styles.preview} data-notification-preview="">
-    <div className={styles.heading}><h2 tabIndex={-1} id={`${id}-title`}>{t.title}</h2><button type="button" onClick={() => {close(); trigger.current?.focus();}} aria-label={lang === 'es' ? 'Cerrar notificaciones' : 'Close notifications'}><XIcon size={20} weight="bold" aria-hidden="true" /></button></div>
+    <div className={styles.heading}><h2 tabIndex={-1} id={`${id}-title`}>{t.title}</h2><button type="button" onClick={() => {close(); trigger.current?.focus();}} aria-label={t.close}><XIcon size={20} weight="bold" aria-hidden="true" /></button></div>
     <NotificationPreviewItems ready={ready} refreshing={refreshing} issue={issue} onRetry={onRetry} close={close} />
   </div>, document.body);
 }
@@ -115,6 +115,6 @@ export function NotificationPreviewItems({ready, refreshing, issue, onRetry, clo
         </Link></li>;
       })}</ul> : ready.coverage === 'complete' ? <p className={styles.status}>{t.nothingNew}</p> : null}
     </>}
-    <Link href="/app/notifications" prefetch={false} onClick={close} className={styles.all}>{lang === 'es' ? 'Ver todas' : 'See all'}<CaretRightIcon size={16} weight="bold" aria-hidden="true" /></Link>
+    <Link href="/app/notifications" prefetch={false} onClick={close} className={styles.all}>{t.seeAll}<CaretRightIcon size={16} weight="bold" aria-hidden="true" /></Link>
   </>;
 }
