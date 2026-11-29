@@ -143,7 +143,7 @@ export function PoliciesScreen({ lang = "en", initial }: PoliciesScreenProps) {
     const set = (patch: Partial<Draft>) => { const next = { ...draft, ...patch }; setDraft(next); if (problems.length) setProblems(policyProblems(next, policies)); };
     const field = (id: string, label: string, help: string, value: string, onChange: (v: string) => void, bad: Problem[], errText: string, extra?: { inputMode?: "decimal" | "text"; maxLength?: number; disabled?: boolean; upper?: boolean }) =>
       <FieldB id={id} label={label} help={help} helpId={`${id}-h`} error={bad.some(x => problems.includes(x)) ? errText : undefined} className={extra?.inputMode === "decimal" ? "pto-num" : undefined}
-        type="text" inputMode={extra?.inputMode ?? "text"} autoComplete="off" spellCheck={false} maxLength={extra?.maxLength} value={value} disabled={busy || extra?.disabled}
+        type="text" inputMode={extra?.inputMode ?? "text"} autoComplete="off" spellCheck={false} maxLength={extra?.maxLength} value={value} disabled={!!custody || extra?.disabled}
         onChange={event => onChange(extra?.upper ? event.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, "") : event.target.value)} />;
     const codeErr = problems.includes("codeTaken") ? t.codeTaken : t.needCode;
     const saving = custody?.status === "sending";
@@ -157,7 +157,7 @@ export function PoliciesScreen({ lang = "en", initial }: PoliciesScreenProps) {
       <section className="c-card c-setb-form" id="pto-pol-edit" aria-label={title}>
         {draft.revision === 0 ? <fieldset className="c-setb-fieldset c-setb-choice">
           <legend className="c-field__label c-setb-legend">{t.kindLabel}</legend>
-          <ul className="c-rows">{(["VACATION", "SICK", "OTHER"] as Kind[]).map(kind => <li key={kind}><RadioRowB name="pto-kind" value={kind} checked={draft.kind === kind} disabled={busy}
+          <ul className="c-rows">{(["VACATION", "SICK", "OTHER"] as Kind[]).map(kind => <li key={kind}><RadioRowB name="pto-kind" value={kind} checked={draft.kind === kind} disabled={!!custody}
             title={kind === "VACATION" ? t.kindVacation : kind === "SICK" ? t.kindSick : t.kindOther}
             onChange={() => set({ kind, code: kind === "OTHER" ? "" : kind, label: kind === "VACATION" ? t.vacation : kind === "SICK" ? t.sick : "" })} /></li>)}</ul>
         </fieldset> : null}
@@ -168,7 +168,7 @@ export function PoliciesScreen({ lang = "en", initial }: PoliciesScreenProps) {
           {field("pto-rate", t.earnRate, t.earnRateHelp, draft.rate, v => set({ rate: v }), ["rate"], t.needRate, { inputMode: "decimal", maxLength: 6 })}
           {field("pto-cap", t.carryover, t.carryoverHelp, draft.cap, v => set({ cap: v }), ["cap"], t.needCap, { inputMode: "decimal", maxLength: 7 })}
         </div>
-        <ul className="c-rows"><li><SwitchRowB id="pto-enabled" label={t.enabled} description={t.enabledHelp} checked={draft.enabled} disabled={busy} onChange={on => set({ enabled: on })} /></li></ul>
+        <ul className="c-rows"><li><SwitchRowB id="pto-enabled" label={t.enabled} description={t.enabledHelp} checked={draft.enabled} disabled={!!custody} onChange={on => set({ enabled: on })} /></li></ul>
         {problems.length ? <p className="c-error c-setb-sum" ref={problemRef} tabIndex={-1} role="alert"><WarningCircleIcon weight="bold" aria-hidden="true" />{t.problems(problems.length)}</p> : null}
         <CorpFormFooter><Act kind="text" disabled={busy || !!custody} onClick={cancel}>{t.cancel}</Act>{saveButton("c-btn")}</CorpFormFooter>
         {/* Final fixes S2 (G85): a phone saves from the band, as every Settings form does; Cancel stays at the card's end. */}
@@ -195,7 +195,7 @@ export function PoliciesScreen({ lang = "en", initial }: PoliciesScreenProps) {
             trail={<BChip tone={policy.enabled ? "green" : "grey"}>{policy.enabled ? t.on : t.off}</BChip>} /></li>)}</CorpRows>
           : <div className="c-empty c-empty--card"><span className="c-empty__title">{t.emptyTitle}</span><span className="c-empty__body">{t.emptyBody}</span></div>}
         <ul className="c-rows c-setb-adds">{adds.map(add => <li key={add.key}><CorpRow onClick={busy ? undefined : () => open(null, add.kind)} disabled={busy} icon={<PlusIcon weight="bold" />} title={add.label} chevron={false} /></li>)}</ul>
-        <p className="c-setb-cardnote">{t.policiesNote}</p>
+        <p className="c-setb-cardnote">{t.policiesNote} {t.reviewedRules}</p>
         <p className="c-setb-cardnote">{t.accrualHelp}</p>
         <CorpRows><li><CorpRow href="/app/settings/time-off/accrual" title={lang === "es" ? "Revisar acumulación de días libres pagados" : "Review paid time accrual"} chevron /></li></CorpRows>
       </CorpCard>

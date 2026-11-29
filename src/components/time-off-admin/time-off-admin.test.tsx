@@ -38,8 +38,9 @@ describe('policies', () => {
   it('lists policies with what they mean, on or off, and adds what is missing', () => {
     const html = renderToStaticMarkup(<PoliciesScreen initial={{ load: { state: 'ready', policies: [vacation, sick] } }} />);
     expect(html).toContain('Time off policies');
-    expect(html).toContain('8 h a day · earns 4 h 37 min per 100 h worked · carries over up to 120 h');
-    expect(html).toContain('not earned from hours worked · no carryover');
+    expect(html).toContain('8 h a day · company rate of 4 h 37 min per 100 h worked · company carryover limit of 120 h');
+    expect(html).toContain('no company accrual rate · no company carryover allowance');
+    expect(html).toContain('Reviewed timecards and sick carryover use separate rules.');
     expect(html.indexOf('>On<')).toBeLessThan(html.indexOf('>Off<'));
     expect(html).toContain('Add another policy');
     expect(html).not.toContain('Add Vacation');
@@ -55,7 +56,11 @@ describe('policies', () => {
     for (const text of ['Edit policy', 'Hours in a full day', 'Hours earned per 100 hours worked', 'Most hours carried into a new year', 'People can use it', 'role="switch"']) expect(html, text).toContain(text);
     expect(html).toMatch(/id="pto-code"[^>]*disabled=""/);
     const command = { kind: 'PTO_POLICY' as const, operationId: '00000000-0000-4000-8000-000000000001', code: 'VACATION', label: 'Vacation', enabled: true, fullDayMinutes: 480, earnedMinutesPer100Hours: 0, carryoverCapMinutes: 0, expectedRevision: 2 };
-    expect(renderToStaticMarkup(<PoliciesScreen initial={{ load: { state: 'ready', policies: [vacation] }, draft: policyDraft(vacation, 'OTHER', t), custody: { command, status: 'unknown' } }} />)).toContain('Check again');
+    const unknown = renderToStaticMarkup(<PoliciesScreen initial={{ load: { state: 'ready', policies: [vacation] }, draft: policyDraft(vacation, 'OTHER', t), custody: { command, status: 'unknown' } }} />);
+    expect(unknown).toContain('Check again');
+    expect(unknown).toMatch(/id="pto-rate"[^>]*disabled=""/);
+    expect(unknown).toMatch(/<input id="pto-enabled"[^>]*role="switch"[^>]*disabled=""/);
+
   });
   it('explains calendar-day charging without promising automatic accrual', () => {
     for (const lang of ['en', 'es'] as const) {
