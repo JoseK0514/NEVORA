@@ -2347,6 +2347,16 @@
       "isolatedBehavior": "BOUND_APPLICATION"
     },
     {
+      "path": "src/app/app/schedule/shift-times/actions.ts",
+      "tags": [
+        "shared-executor",
+        "server-action"
+      ],
+      "status": "CONVERTED",
+      "reason": "Business data uses shared scoped SQL/applicationSql; auth/device cookie transports use company/incarnation/purpose envelopes. Public presentation reads remain registered-host scoped; caches are per render, private or disabled. Existing domain authorization remains required.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
       "path": "src/app/app/schedule/settings/page.tsx",
       "tags": [
         "shared-executor",
