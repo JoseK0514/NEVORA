@@ -42,8 +42,10 @@ export function createCalendarClient(authority:string,changed:(state:CalendarCli
    const deadline=started+result.validForMs,remaining=deadline-performance.now(),observed=Date.parse(result.observedAt);
    if(remaining<=0||observed<lastObserved)throw Error('Expired calendar read');lastObserved=observed;validUntil=deadline;
    const concealed=requestedGeneration!==revealGeneration;
-   const url=reveal&&!concealed&&result.state==='active'&&result.id===reveal.id&&result.generation===reveal.generation?reveal.url:null;
-   publish({status:result,url,...(reveal?{notice:concealed?t.earlier:url?t.created:t.changedBeforeShown}:{})});
+   const confirmed=reveal&&result.state==='active'&&result.id===reveal.id&&result.generation===reveal.generation;
+   const url=confirmed&&!concealed?reveal.url:null;
+   const revealNotice=confirmed?(concealed?t.earlier:t.created):t.changedBeforeShown;
+   publish({status:result,url,...(reveal?{notice:revealNotice}:{})});
    expiry=setTimeout(()=>{if(current(at))expire();},remaining);
    schedule();
   }catch(error){if(!current(at))return;publish({status:error instanceof AccessDenied?{state:'unauthorized',reason:'access_denied'}:failure,url:null});schedule();}

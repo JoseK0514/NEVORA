@@ -51,12 +51,32 @@ it.each([401,403])('denies HTTP %s without waiting for an unread body and releas
 it.each(['fuel-portal-account-fence','fuel-portal-owner-generation',null])('account storage fence %s ends this owner instead of reopening it',async key=>{
  rs.stubGlobal('fetch',rs.fn(async()=>Response.json(ready())));await mount();window.dispatchEvent(Object.assign(new Event('storage'),{key}));expect(props().status).toBeNull();window.dispatchEvent(new Event('focus'));await rs.advanceTimersByTimeAsync(60000);expect(fetch).toHaveBeenCalledOnce();
 });
-it('preserves unknown original through blur/resume and fences the late created reply',async()=>{
+it.each(['offline blur','hidden blur'] as const)('preserves the unknown original through %s and fences a late created reply',async cause=>{
  let deliver!:(value:Response)=>void;const calls:RequestInit[]=[];
  rs.stubGlobal('fetch',rs.fn(async(_url:string,init:RequestInit)=>{calls.push(init);if(init.method==='POST')return await new Promise<Response>(resolve=>{deliver=resolve;});return Response.json(ready());}));
  await mount();props().onCommand('ISSUE');await rs.advanceTimersByTimeAsync(0);const command=JSON.parse(String(calls.find(call=>call.method==='POST')!.body));
- window.dispatchEvent(new Event('blur'));expect(props().url).toBeNull();window.dispatchEvent(new Event('focus'));await rs.advanceTimersByTimeAsync(0);
+ if(cause==='offline blur')Object.assign(navigator,{onLine:false});
+ else Object.assign(document,{visibilityState:'hidden'});
+ window.dispatchEvent(new Event('blur'));expect(props().paused).toBe(true);expect(props().url).toBeNull();
+ Object.assign(navigator,{onLine:true});Object.assign(document,{visibilityState:'visible'});
+ window.dispatchEvent(new Event('focus'));await rs.advanceTimersByTimeAsync(0);
  deliver(Response.json({status:'created',operationId:command.operationId,id,generation,url:`https://nevora.test/api/calendar/${'A'.repeat(43)}/schedule.ics`}));await rs.advanceTimersByTimeAsync(0);expect(props().url).toBeNull();expect(props().notice).toMatch(/unknown/);props().onRetry();await rs.advanceTimersByTimeAsync(0);const posts=calls.filter(call=>call.method==='POST');expect(posts).toHaveLength(2);expect(posts[1].body).toBe(posts[0].body);
+});
+it('retains the live status and clears a private link on visible, connected window blur',async()=>{
+ let active=false;
+ rs.stubGlobal('fetch',rs.fn(async(_url:string,init:RequestInit)=>{
+  if(init.method==='POST'){
+   active=true;const command=JSON.parse(String(init.body));
+   return Response.json({status:'created',operationId:command.operationId,id,generation,url:`https://nevora.test/api/calendar/${'A'.repeat(43)}/schedule.ics`});
+  }
+  return Response.json(active?{...ready(),state:'active',id,generation,issuedAt:new Date().toISOString()}:ready());
+ }));
+ await mount();props().onCommand('ISSUE');await rs.advanceTimersByTimeAsync(0);
+ expect(props().url).toContain('/api/calendar/');
+ window.dispatchEvent(new Event('blur'));
+ expect(props().paused).toBe(false);expect(props().url).toBeNull();expect(props().status.state).toBe('active');
+ window.dispatchEvent(new Event('focus'));await rs.advanceTimersByTimeAsync(0);
+ expect(fetch).toHaveBeenCalledTimes(3);expect(props().url).toBeNull();
 });
 it('subtracts held-response time from the lease and never admits expired actions',async()=>{
  let deliver!:(value:Response)=>void;rs.stubGlobal('fetch',rs.fn(()=>new Promise<Response>(resolve=>{deliver=resolve;})));await mount();await rs.advanceTimersByTimeAsync(500);deliver(Response.json(ready(100)));await rs.advanceTimersByTimeAsync(0);expect(props().status).toMatchObject({state:'unavailable'});props().onCommand('ISSUE');expect(fetch).toHaveBeenCalledOnce();
