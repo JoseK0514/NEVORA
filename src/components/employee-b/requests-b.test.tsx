@@ -49,7 +49,7 @@ it('draws the Requests tab: the white Request time off, what waits on the manage
 it('draws Time off’s list on the phone with the same rows, links and empty words as the corporate list', () => {
   fixture.read = {view: 'timeoff', enabled: true, timeZone: 'America/New_York', data: {requests: [request(PENDING, 'PENDING', '2026-11-12', '2026-11-14')]}};
   const html = plain(renderToStaticMarkup(<EmployeeTimeOff authority="a" selection="list" filter="waiting"/>)), b = onlyB(html);
-  expect(b).toContain('>Time off</h1>');expect(b).toContain('aria-current="page" href="/app/requests"');expect(b).toContain(`href="/app/requests?requestId=${PENDING}"`);
+  expect(b).toContain('>Time off</h1>');expect(b).toContain('aria-current="page" href="/app/requests"');expect(b).toContain(`href="/app/requests?requestId=${PENDING}&amp;filter=waiting"`);
   expect(b).toContain('aria-hidden="true">·</span>Thu – Sat</span>');expect(b).toContain('<span class="b-sr">, </span>3 days</span>');expect(b).toContain('href="/app/requests?tab=new"');
   // Phase 4 (EM-023): a waiting row ends with the amber Waiting chip, and the Waiting tab carries its count.
   expect(b).toContain('b-chip--amber">Waiting<');expect(b).not.toContain('3 days, Waiting"'); // the row's name is its visible text (rule 7)
@@ -78,7 +78,9 @@ it('keeps one request form in the page, drawn as the phone screen’s card, and 
 
 it('draws one request with its decision, and keeps the withdraw step once in the page', () => {
   fixture.read = {view: 'timeoff', enabled: true, timeZone: 'America/New_York', data: {requests: [request(PENDING, 'PENDING', '2026-11-12', '2026-11-14')]}};
-  const html = plain(renderToStaticMarkup(<EmployeeTimeOff authority="a" selection={PENDING} filter="waiting"/>)), b = onlyB(html);
+  const html = plain(renderToStaticMarkup(<EmployeeTimeOff authority="a" selection={PENDING} filter="hub"/>)), b = onlyB(html);
+  const fromWaiting = onlyB(renderToStaticMarkup(<EmployeeTimeOff authority="a" selection={PENDING} filter="waiting"/>));
+  expect(fromWaiting).toContain('href="/app/requests"');
   expect(b).toContain('Sent Mon, Nov 2');expect(b).toContain('Thu, Nov 12 – Sat, Nov 14');expect(b).toContain('Waiting for your manager');expect(b).toContain('href="/app/requests/hub"');
   expect(b).not.toContain('Withdraw request');expect(html.match(/>Withdraw request</g)).toHaveLength(1);expect(html).toContain('class="c-card tof-withdraw b-keep"');
 });

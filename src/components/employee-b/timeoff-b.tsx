@@ -12,7 +12,7 @@ import {Dotted} from './parts';
 import {BEmpty, BStateCard, BText, FormMark, bTone} from './requests-b';
 import {timeOffPill} from '../employee-requests-corp';
 import { DeclineNote } from "../leave-decline-note";
-import {timeOffListHref,timeOffDetailHref} from '../employee-mobile/timeoff-model';
+import {isTimeOffListFilter,timeOffListHref,timeOffDetailHref} from '../employee-mobile/timeoff-model';
 import {employeeLeaveStatus} from '@/lib/employee-leave-status';
 import {sentDay, timeOffDates, timeOffDecision, timeOffLength, type TimeOffView} from '../employee-mobile/timeoff-parts';
 import {formatTime} from '@/lib/date-utils';
@@ -53,7 +53,7 @@ function TimeOffHero({page, filter, tabs, waiting, intakeOpen = true}: {intakeOp
   const copy = requestsCopy(usePortalLang());
   if (page === 'new') return <BHero back={{href: timeOffListHref(filter), label: copy.cancel, close: true}} title={copy.requestTimeOff} titleId="b-timeoff-title"/>;
   // Review B1 (NV-164): Request time off is the band's white action at every width, so it stays even when the list fails.
-  const back = page === 'detail' && (filter === 'all' || filter === 'decided') ? {href: timeOffListHref(filter), label: copy.timeOffRequests} : {href: '/app/requests/hub', label: copy.requests};
+  const back = page === 'detail' && isTimeOffListFilter(filter) ? {href: timeOffListHref(filter), label: copy.timeOffRequests} : {href: '/app/requests/hub', label: copy.requests};
   return <BHero back={back} title={copy.timeOff} titleId="b-timeoff-title"
     right={page === 'list' && intakeOpen ? <BButtonLink href="/app/requests?tab=new" kind="white"><PlusIcon size={16} weight="bold" aria-hidden="true"/>{copy.requestTimeOff}</BButtonLink> : undefined}>
     {page === 'list' && tabs ? <BSeg label={copy.timeOffRequests} items={[

@@ -19,7 +19,7 @@ it('lists waiting and decided requests with their state in grey text, each openi
   const html = withoutB(renderToStaticMarkup(await RequestsPage({ searchParams: Promise.resolve({ tab: 'my' }) })));
   // Upscale S4: Waiting lists the waiting request with its state in grey (no amber pill); the row opens its page.
   expect(html).toContain('data-employee-status="PENDING"');expect(html).toContain('c-meta">Waiting<');expect(html).not.toMatch(/c-pill--(amber|blue)/);
-  expect(html).toContain('href="/app/requests?requestId=pending"');expect(html).not.toContain('Waiting for approval');
+  expect(html).toContain('href="/app/requests?requestId=pending&amp;filter=waiting"');expect(html).not.toContain('Waiting for approval');
   const decided = withoutB(renderToStaticMarkup(await RequestsPage({ searchParams: Promise.resolve({ filter: 'decided' }) })));
   expect(decided).toContain('c-meta">Approved<');expect(decided).toContain('data-employee-status="APPROVED"');expect(decided).toContain('c-meta">Withdrawn<');
   const detail = withoutB(renderToStaticMarkup(await RequestsPage({ searchParams: Promise.resolve({ requestId: 'pending' }) })));
@@ -55,4 +55,11 @@ it('tracks pending and completed leave together and returns from the record to A
   expect(html.indexOf(links[1])).toBeLessThan(html.indexOf(links[2]));
   const detail = withoutB(renderToStaticMarkup(await RequestsPage({searchParams: Promise.resolve({requestId:'withdrawn',filter:'all'})})));
   expect(detail).toContain('href="/app/requests?filter=all"');
+});
+
+it('keeps every explicit list origin and leaves a direct record link returning to Requests', async () => {
+  for (const [filter, href] of [['waiting','/app/requests'],['all','/app/requests?filter=all'],['decided','/app/requests?filter=decided'],[undefined,'/app/requests/hub']] as const) {
+    const html=renderToStaticMarkup(await RequestsPage({searchParams:Promise.resolve({filter,requestId:'pending'})}));
+    for (const layout of [onlyB(html),withoutB(html)]) expect(layout).toContain('href="'+href+'"');
+  }
 });

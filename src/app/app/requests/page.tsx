@@ -1,4 +1,4 @@
-import {timeOffListHref,timeOffRows,timeOffDetailHref} from '@/components/employee-mobile/timeoff-model';
+import {isTimeOffListFilter,timeOffListHref,timeOffRows,timeOffDetailHref} from '@/components/employee-mobile/timeoff-model';
 import {ResponsiveEmployeePlanning} from '@/components/employee-mobile/planning';
 import {employeeViewAuthority} from '@/lib/employee-view-authority.server';
 import {requireSessionMutationProof} from '@/lib/auth/session';
@@ -52,7 +52,7 @@ export default async function RequestsPage({
   const mine = await listEmployeeTimeOffRequests(session.id);
   // ?tab=new (or a failed send) opens the request sheet over the list.
   const sheetOpen = intakeOpen && (params.tab === "new" || !!params.error);
-  const view = params.filter === "all" || params.filter === "decided" ? params.filter : "waiting";
+  const view = isTimeOffListFilter(params.filter) ? params.filter : params.requestId ? "hub" : "waiting";
   const lang = await readPageLang();
   const t = REQUESTS_COPY[lang];
   const zone = await getWorkspace().then(workspace => workspace.timeZone).catch(() => "UTC");
@@ -74,7 +74,7 @@ export default async function RequestsPage({
   return <ResponsiveEmployeePlanning intakeOpen={intakeOpen} authority={employeeViewAuthority(proof,'planning')} view="timeoff" selection={sheetOpen?'new':params.requestId??'list'} filter={view}><CorpPage className="tof-desk c-page--narrow" lang={lang === "es" ? "es" : undefined}>
     {/* Direction B: before the phone's private read starts, its first frame is this page's hero, checking (phones only). */}
     <TimeOffWaitB intakeOpen={intakeOpen} selection={sheetOpen ? "new" : params.requestId ?? "list"} filter={view} />
-    <CorpNav back={detail !== undefined && view !== "waiting" ? {href:listHref,label:t.title} : {href:"/app/requests/hub",label:t.requests}} title={t.title} phoneOnly />
+    <CorpNav back={detail !== undefined && isTimeOffListFilter(view) ? {href:listHref,label:t.title} : {href:"/app/requests/hub",label:t.requests}} title={t.title} phoneOnly />
     <CorpTitle title={t.title} wide />
     {status ? <CorpNote><span role="status">{status}</span></CorpNote> : null}
     {detail !== undefined ? detail ? <>

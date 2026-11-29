@@ -5,13 +5,17 @@ export function endForLeaveStart(previousStart: string, previousEnd: string, sta
   return !previousEnd || previousEnd === previousStart || previousEnd < start ? start : previousEnd;
 }
 
+export function isTimeOffListFilter(filter?: string): filter is 'waiting' | 'all' | 'decided' {
+  return filter === 'waiting' || filter === 'all' || filter === 'decided';
+}
+
 export function timeOffListHref(filter: string) {
   return filter === 'all' || filter === 'decided' ? `/app/requests?filter=${filter}` : '/app/requests';
 }
 
 export function timeOffDetailHref(id: string, filter: string) {
   const query = new URLSearchParams({requestId: id});
-  if (filter === 'all' || filter === 'decided') query.set('filter', filter);
+  if (isTimeOffListFilter(filter)) query.set('filter', filter);
   return '/app/requests?' + query;
 }
 

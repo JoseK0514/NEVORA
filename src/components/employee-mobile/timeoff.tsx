@@ -1,5 +1,5 @@
 'use client';
-import {endForLeaveStart,timeOffListHref,timeOffDetailHref,timeOffRows} from './timeoff-model';
+import {endForLeaveStart,isTimeOffListFilter,timeOffListHref,timeOffDetailHref,timeOffRows} from './timeoff-model';
 import {OutcomeRead} from './outcome-read';
 import Link from 'next/link';
 import {RequestPolicy} from '../time-off-admin/request-policy';
@@ -54,7 +54,7 @@ export function EmployeeTimeOff({authority,selection,filter,intakeOpen=true}:{au
  const errorFor=(name:string)=>errors.find(item=>item.field===name);
  const fieldError=(name:string)=>{const found=errorFor(name);return {invalid:!!found,describedBy:found?errorId+'-'+name:undefined,error:found?.message};};
  const listHref=timeOffListHref(filter),isNew=selection==='new',isList=selection==='list';
- const returnToList=!isList && (filter==='all'||filter==='decided');
+ const returnToList=!isList && isTimeOffListFilter(filter);
  const row=read?.data.requests[0];
  useEffect(()=>{if(complete&&isNew&&read?.enabled)receipt.current?.focus();},[complete,isNew,read?.enabled]);
  const send=async(command:PlanningCommand)=>{const result=await saveEmployeePlanningAction(command);panel.accept(result);return result;};

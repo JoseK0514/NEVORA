@@ -21,9 +21,9 @@ const now = new Date().toISOString();
 const item = (id: string, label: string, reviewState: 'read' | 'unread'): EmployeeNotificationItem =>
   ({id, label, at: now, href: '/app/notifications/open?notificationId=' + id, reviewState, actionState: 'available'});
 const ready = (items: EmployeeNotificationItem[]) => ({state: 'ready', kind: 'notifications', coverage: 'complete', items, observedAt: now, validForMs: 60000, timeZone: 'America/Puerto_Rico'});
-const render = (snapshot: unknown, lang: 'en' | 'es') => {
+const render = (snapshot: unknown, lang: 'en' | 'es', role: 'OWNER' | 'MANAGER' = 'MANAGER') => {
   read.state = {paused: false, refreshing: false, snapshot};
-  return renderToStaticMarkup(<PortalLangProvider lang={lang}><ManagerNotifications authority={'a'.repeat(64)} /></PortalLangProvider>);
+  return renderToStaticMarkup(<PortalLangProvider lang={lang}><ManagerNotifications authority={'a'.repeat(64)} role={role} /></PortalLangProvider>);
 };
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 
@@ -37,6 +37,9 @@ it('draws the Notifications in Spanish when the person reads Spanish, and in Eng
   for (const words of ['Notificaciones', 'Todas', 'Sin leer', 'Hoy', 'Ahora mismo', 'última', 'notificaciones']) expect(es).toContain(words);
   for (const english of ['Notifications', 'Today', 'Just now', 'latest', 'Unread']) expect(es).not.toContain(english);
   expect(text(render(ready([]), 'es'))).toContain('Las solicitudes de tu equipo están en Pendientes.');
+  const ownerEmpty = render(ready([]), 'es', 'OWNER');
+  expect(ownerEmpty).toContain('href="/app/requests/hub"');
+  expect(text(ownerEmpty)).toContain('Revisar solicitudes del equipo');
   expect(text(render({state: 'unavailable', reason: 'read_failed'}, 'es'))).toContain('Las notificaciones no cargaron');
   const en = text(render(ready(items), 'en'));
   for (const words of ['Notifications', 'Today', 'Unread']) expect(en).toContain(words);
