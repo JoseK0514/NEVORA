@@ -377,10 +377,22 @@ function EditorState({ state, back, t }: { state: { kind: string }; back: string
   if (state.kind === "loading") return <Skeleton label={t.loadingSaved} />;
   return <CorpCard as="div"><BState kind="failed" alert title={t.savedFailed} line={t.goBackTryAgain} action={{ label: t.back, href: back }} /></CorpCard>;
 }
-function SaveFooter({ ctx, cancel }: { ctx: Ctx; cancel: string }) {
+/** A refreshed catalog may describe a newer saved text while the open form still holds its original draft. */
+function useChangedDraft(entry: KnowledgeEntry | null, version: KnowledgeVersion | null) {
+  const [openedVersion] = useState(() => version?.versionId ?? null);
+  const latest = entry && latestOf(entry);
+  return latest && latest.versionId !== openedVersion && entry
+    ? viewHref({ name: "version", documentId: entry.documentId, versionId: latest.versionId })
+    : null;
+}
+function DraftConflict({ ctx, href }: { ctx: Ctx; href: string }) {
+  return <BState kind="paused" alert title={ctx.t.conflictTitle} line={ctx.t.copyDraftBeforeReview}
+    action={{ href, label: ctx.t.reviewLatestVersion }} />;
+}
+function SaveFooter({ ctx, cancel, changed }: { ctx: Ctx; cancel: string; changed: boolean }) {
   return <CorpFormFooter>
     <CorpButtonLink href={cancel} kind="secondary" size="md" className="b-rowact b-rowact--quiet">{ctx.t.cancel}</CorpButtonLink>
-    <CorpButton type="submit" kind="primary" size="md" disabled={ctx.busy}>{ctx.busy ? ctx.t.saving : ctx.t.saveDraft}</CorpButton>
+    <CorpButton type="submit" kind="primary" size="md" disabled={ctx.busy || changed}>{ctx.busy ? ctx.t.saving : ctx.t.saveDraft}</CorpButton>
   </CorpFormFooter>;
 }
 function LocaleField({ value, onChange, id, t }: { value: KnowledgeLocale; onChange: (value: KnowledgeLocale) => void; id: string; t: KnowledgeCopy }) {
@@ -399,6 +411,7 @@ function ProfileEditor({ ctx, entry, problem }: { ctx: Ctx; entry: KnowledgeEntr
   return <ProfileForm ctx={ctx} cancel={back} version={latest.version ?? null} problem={problem} />;
 }
 function ProfileForm({ ctx, cancel, version, problem }: { ctx: Ctx; cancel: string; version: KnowledgeVersion | null; problem: ReactNode }) {
+  const changed = useChangedDraft(ctx.snapshot.entries.find(item => item.kind === "profile") ?? null, version);
   const [fields, setFields] = useState<ProfileFields>(() => ({ ...(version?.profileFields ?? {}) }));
   const [locale, setLocale] = useState<KnowledgeLocale>(version?.locale ?? "en");
   const [dates, setDates] = useState<LocalDates>(() => localDates(version, ctx.timeZone));
@@ -412,7 +425,7 @@ function ProfileForm({ ctx, cancel, version, problem }: { ctx: Ctx; cancel: stri
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setTried(true);
-    if (Object.keys(errors).length || ctx.busy) { focusFirstError(form.current); return; }
+    if (changed || Object.keys(errors).length || ctx.busy) { focusFirstError(form.current); return; }
     const clean: ProfileFields = {};
     for (const key of PROFILE_FIELDS) { const value = normalizeText(fields[key] ?? ""); if (value) clean[key] = value; }
     requestId.current ??= newRequestId();
@@ -421,7 +434,7 @@ function ProfileForm({ ctx, cancel, version, problem }: { ctx: Ctx; cancel: stri
     if (!ok) requestId.current = null;
   };
   return <form ref={form} id="kn-form" className="c-teamform kn-form" onSubmit={submit} noValidate aria-labelledby="kn-title">
-    {problem}
+    {changed ? <DraftConflict ctx={ctx} href={changed} /> : problem}
     {PROFILE_FIELDS.map(key => {
       const id = `kn-profile-${key}`, required = key === "businessDescription";
       return <CorpField key={key} label={required ? ctx.t.profileFields[key].label : ctx.t.optional(ctx.t.profileFields[key].label)} htmlFor={id}
@@ -434,7 +447,7 @@ function ProfileForm({ ctx, cancel, version, problem }: { ctx: Ctx; cancel: stri
     <p className={bytes > KNOWLEDGE_LIMITS.profileBytes ? "kn-size kn-size--over" : "kn-size"}>{ctx.t.sizeOf(sizeText(bytes), sizeText(KNOWLEDGE_LIMITS.profileBytes))}</p>
     <LocaleField value={locale} onChange={setLocale} id="kn-profile-locale" t={ctx.t} />
     <DateFields dates={dates} onChange={setDates} errors={shown} timeZone={ctx.timeZone} idPrefix="kn-profile" t={ctx.t} lang={ctx.lang} />
-    <SaveFooter ctx={ctx} cancel={cancel} />
+    <SaveFooter ctx={ctx} cancel={cancel} changed={Boolean(changed)} />
   </form>;
 }
 
@@ -460,6 +473,7 @@ function DocumentEditor({ ctx, entry, problem }: { ctx: Ctx; entry: KnowledgeEnt
 }
 function DocumentForm({ ctx, entry, cancel, version, problem }: { ctx: Ctx; entry: KnowledgeEntry | null; cancel: string; version: KnowledgeVersion | null; problem: ReactNode }) {
   const t = ctx.t;
+  const changed = useChangedDraft(entry, version);
   const [title, setTitle] = useState(version?.title ?? "");
   const [category, setCategory] = useState(version && version.category !== "profile" ? version.category : "operations");
   const [locale, setLocale] = useState<KnowledgeLocale>(version?.locale ?? "en");
@@ -491,7 +505,7 @@ function DocumentForm({ ctx, entry, cancel, version, problem }: { ctx: Ctx; entr
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setTried(true);
-    if (Object.keys(errors).length || ctx.busy) { focusFirstError(form.current); return; }
+    if (changed || Object.keys(errors).length || ctx.busy) { focusFirstError(form.current); return; }
     requestId.current ??= newRequestId();
     const ok = await ctx.send({ op: "draft_document", requestId: requestId.current, expectedRevision: ctx.snapshot.revision, documentId: entry?.documentId ?? null,
       title: normalizeText(title), locale, category, sourceName: sourceName ? normalizeText(sourceName) : null, body: normalizeText(body), ...validity });
@@ -499,7 +513,7 @@ function DocumentForm({ ctx, entry, cancel, version, problem }: { ctx: Ctx; entr
   };
   const fileProblem = fileError ?? shown.sourceName ?? null;
   return <form ref={form} id="kn-form" className="c-teamform kn-form" onSubmit={submit} noValidate aria-labelledby="kn-title">
-    {problem}
+    {changed ? <DraftConflict ctx={ctx} href={changed} /> : problem}
     {entry?.archived ? <p className="c-field__help">{t.archivedEdit}</p> : null}
     <CorpField label={t.title} htmlFor="kn-doc-title" error={shown.title ? <ErrorText>{t.draftError(shown.title)}</ErrorText> : undefined} errorId="kn-doc-title-error">
       <input className="c-in" id="kn-doc-title" value={title} required maxLength={240} autoComplete="off" enterKeyHint="next"
@@ -525,7 +539,7 @@ function DocumentForm({ ctx, entry, cancel, version, problem }: { ctx: Ctx; entr
       {fileProblem ? <span className="c-error" role="alert"><ErrorText>{t.draftError(fileProblem)}</ErrorText></span> : null}
     </div>
     <DateFields dates={dates} onChange={setDates} errors={shown} timeZone={ctx.timeZone} idPrefix="kn-doc" t={t} lang={ctx.lang} />
-    <SaveFooter ctx={ctx} cancel={cancel} />
+    <SaveFooter ctx={ctx} cancel={cancel} changed={Boolean(changed)} />
   </form>;
 }
 

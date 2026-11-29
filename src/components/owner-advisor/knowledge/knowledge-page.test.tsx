@@ -52,6 +52,18 @@ describe("company knowledge in Spanish", () => {
     for (const text of ["Título", "Tema", "Texto simple", "Cargar archivo .txt o .md", ".txt o .md en UTF-8", "Servicio al cliente"]) expect(docHtml).toContain(text);
     expect(docHtml).not.toContain("Load a .txt or .md file");
   });
+  it("keeps an older draft readable and blocks saving over the newer version", () => {
+    const version = { ...meta(V1), documentId: DOC, kind: "document" as const, body: "Keep the original wording", current: false, archived: false, profileFields: null };
+    const html = renderToStaticMarkup(<DocumentForm ctx={ctx("en")} entry={doc} cancel="/back" version={version} problem={null} />);
+    expect(html).toContain("Keep the original wording");
+    expect(html).toContain("Review latest version");
+    expect(html).toMatch(/<button[^>]*type="submit"[^>]*disabled/);
+  });
+  it("protects a blank profile draft if another Owner creates the profile", () => {
+    const html = renderToStaticMarkup(<ProfileForm ctx={ctx("es")} cancel="/back" version={null} problem={null} />);
+    expect(html).toContain("Revisar la última versión");
+    expect(html).toMatch(/<button[^>]*type="submit"[^>]*disabled/);
+  });
   it("says a write problem in Spanish", () => {
     const html = renderToStaticMarkup(<IssueCard t={KNOWLEDGE_COPY.es} kind="uncertain" op="publish" onRetry={() => {}} onAbandon={() => {}} />);
     expect(html).toContain("No pudimos confirmar si se publicó");
