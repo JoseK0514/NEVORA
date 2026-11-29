@@ -76,7 +76,7 @@ export function createCalendarClient(authority:string,changed:(state:CalendarCli
   async copy(){const url=state.url,at=sequence;if(!url||state.paused||ended||!hasCurrentLease())return;try{await navigator.clipboard.writeText(url);if(current(at)&&state.url===url&&hasCurrentLease())publish({notice:t.copied});}catch{if(current(at)&&state.url===url&&hasCurrentLease())publish({notice:t.copyFailed});}},
   concealLink(){
    revealGeneration++;
-   if(state.url)publish({url:null,notice:t.earlier});
+   if(state.url)publish({url:null,notice:state.notice===t.copied?t.copied:t.earlier});
   },
   pause(){if(stopped)return;cancel();publish({status:null,url:null,paused:true,busy:false,notice:''});},
   end(){ended=true;pending=null;cancel();publish({status:null,url:null,paused:true,busy:false,notice:''});},

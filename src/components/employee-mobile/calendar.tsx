@@ -28,7 +28,13 @@ export function EmployeeMobileCalendarView({status,url,paused,busy,notice,pendin
  const feedback=useRef<HTMLDivElement>(null),confirm=useRef<HTMLDivElement>(null),trigger=useRef<HTMLButtonElement|null>(null),link=useRef<HTMLTextAreaElement>(null),resetButton=useRef<HTMLButtonElement>(null),revokeButton=useRef<HTMLButtonElement>(null);
  // The phone screen (Direction B) draws the same state; focus goes to whichever of the two is on screen.
  const bFeedback=useRef<HTMLDivElement>(null),bConfirm=useRef<HTMLDivElement>(null),bReset=useRef<HTMLButtonElement>(null),bRevoke=useRef<HTMLButtonElement>(null);
- useEffect(()=>{const changed=notice!==priorNotice.current;priorNotice.current=notice;const target=shown(feedback.current,bFeedback.current);if(notice&&(changed||recoveryReady)&&target)revealFeedback(target);},[notice,recoveryReady]);
+ useEffect(()=>{
+  const changed=notice!==priorNotice.current;
+  priorNotice.current=notice;
+  if(!notice||(!changed&&!recoveryReady)||!document.hasFocus())return;
+  const target=shown(feedback.current,bFeedback.current);
+  if(target)revealFeedback(target);
+ },[notice,recoveryReady]);
  const available=!paused&&status&&'authority'in status,active=available&&status.state==='active',unknown=!!pendingKind;
  const currentUrl=active?url:null,confirmationCurrent=active&&!busy&&!unknown&&confirmation&&confirmation.generation===status.generation;
  // The review takes focus on the next frame, unless focus already moved into it (a quick Tab or a screen reader), so a
