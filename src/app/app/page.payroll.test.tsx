@@ -49,3 +49,9 @@ it.each(['EMPLOYEE','LEAD'])('omits scheduled pay estimates from external %s Hom
  renderToStaticMarkup(await DashboardPage({searchParams:Promise.resolve({})}));
  expect(state.employee).toHaveBeenCalledWith(expect.objectContaining({b:expect.objectContaining({payday:null})}));
 });
+
+it.each([false, true])('only enables the billing notice when Commerce is enabled (%s)', async enabled => {
+  rs.stubEnv('NEVORA_COMMERCE_ENABLED', String(enabled));
+  renderToStaticMarkup(await DashboardPage({searchParams: Promise.resolve({})}));
+  expect(state.dashboard).toHaveBeenCalledWith(expect.objectContaining({ billingNoticeEnabled: enabled }));
+});

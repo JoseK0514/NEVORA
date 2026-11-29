@@ -136,15 +136,15 @@ function TodayCard({ today, monitor, monitorPending, todayRefreshing, onRetryTod
   const onText = checking ? CORP_NO_VALUE : scheduled ? h.of(onShift, scheduled) : String(onShift);
   // Rule 4: the figure in ink and its context ("of 1") quieter, on one line.
   const onValue = !checking && scheduled ? <>{onShift}<span className="c-home__of"> {h.ofWord} {scheduled}</span></> : onText;
-  // One open shift opens its Find cover; several (or none) open the Schedule, where every open shift is.
-  const openHref = gaps?.length === 1 && gap ? gap.href : "/app/schedule";
+  // One gap opens its coverage action. Several open the matching inbox group.
+  const openHref = gaps?.length === 1 && gap ? gap.href : "/app/inbox#todo-open";
   return card(<>
     <div className="c-stats c-home__stats">
       {/* Rule 4: the number and its context at one size ("0 of 1"). */}
       <Stat label={LABELS.on} value={onValue} href={checking ? undefined : "/app?view=attendance"} aria={checking ? undefined : h.onAria(LABELS.on, onText)} />
       <Stat label={LABELS.missed} value={noClockIn ?? CORP_NO_VALUE} href={noClockIn === null ? undefined : "/app/inbox#todo-missed"} aria={noClockIn === null ? undefined : `${LABELS.missed}: ${noClockIn}`} />
-      <Stat label={LABELS.open} value={gaps ? gaps.length : CORP_NO_VALUE} href={gaps ? openHref : undefined}
-        aria={gaps ? h.openAria(LABELS.open, gaps.length) : undefined} />
+      <Stat label={LABELS.open} value={gaps ? gaps.length : CORP_NO_VALUE} href={gaps?.length ? openHref : undefined}
+        aria={gaps?.length ? h.openAria(LABELS.open, gaps.length) : undefined} />
     </div>
     {gap ? <div className="c-home__gap">
       <span className="c-row__main"><span className="c-row__title c-row__title--b c-num">{gap.title}</span><span className="c-row__detail"><span>{gap.detail}</span></span></span>

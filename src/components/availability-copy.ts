@@ -33,7 +33,7 @@ const en = {
   },
   rows: { byDay: 'Availability by day', notAvailable: 'Not available', done: 'Done', legend: (day: string) => `${day} availability`, available: 'Available' },
   team: {
-    shown: (n: number) => `${n} ${n === 1 ? 'person' : 'people'} shown`, people: 'People', show: 'Show', notSent: 'Not sent', sent: 'Sent',
+    shown: (n: number) => `${n} ${n === 1 ? 'person' : 'people'} shown`, people: 'People', all: 'All people', hoursOnFile: 'Hours on file', noHours: 'No hours listed this week', unconfirmed: 'Week not submitted', profile: 'View profile', sources: { NORMAL: 'Usual hours', WEEKLY: 'Weekly submission', EXCEPTION: 'Date-specific hours' }, show: 'Show', notSent: 'Not sent', sent: 'Sent',
     unavailableAllWeek: (place: string) => `${place} · Unavailable all week`, updatedAt: (place: string, when: string) => `${place} · Updated ${when}`,
     hoursOf: (name: string) => `${name} available hours`, updated: (when: string) => `Updated ${when}`,
     noEmployees: 'Employees and Leads show here once they’re added.', everyoneSent: 'Everyone has sent theirs.', noneSent: 'No one has sent theirs yet.',
@@ -106,7 +106,7 @@ const es: typeof en = {
   },
   rows: { byDay: 'Disponibilidad por día', notAvailable: 'No disponible', done: 'Listo', legend: (day: string) => `Disponibilidad del ${day.toLowerCase()}`, available: 'Disponible' },
   team: {
-    shown: (n: number) => `${n} ${n === 1 ? 'persona' : 'personas'} en la lista`, people: 'Personas', show: 'Mostrar', notSent: 'Sin enviar', sent: 'Enviada',
+    shown: (n: number) => `${n} ${n === 1 ? 'persona' : 'personas'} en la lista`, people: 'Personas', all: 'Todo el equipo', hoursOnFile: 'Horario registrado', noHours: 'Sin horas para esta semana', unconfirmed: 'Semana sin enviar', profile: 'Ver perfil', sources: { NORMAL: 'Horario habitual', WEEKLY: 'Horario enviado', EXCEPTION: 'Horario para esta fecha' }, show: 'Mostrar', notSent: 'Sin enviar', sent: 'Enviada',
     unavailableAllWeek: (place: string) => `${place} · No disponible toda la semana`, updatedAt: (place: string, when: string) => `${place} · Actualizada ${when}`,
     hoursOf: (name: string) => `Horas disponibles de ${name}`, updated: (when: string) => `Actualizada ${when}`,
     noEmployees: 'Los empleados y líderes aparecen aquí cuando los añadas.', everyoneSent: 'Todos enviaron la suya.', noneSent: 'Nadie ha enviado la suya todavía.',

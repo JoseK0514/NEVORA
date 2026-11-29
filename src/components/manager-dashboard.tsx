@@ -78,6 +78,7 @@ type Props = {
   rosterReturn?: string;
   confirmations?: { employeeId: string; name: string; confirmed: boolean; shifts: { locationId: string; shiftId: string | null }[] }[];
   /** SCRUM-218: the language of the Owner's first-week setup card (the rest of Home is English today). */
+  billingNoticeEnabled?: boolean;
   setupLang?: 'en' | 'es';
   /** Signed-in Spanish (second release): the person's language, for the dates this component writes (app/page.tsx). */
   lang?: 'en' | 'es';
@@ -295,7 +296,7 @@ function PremiumOverview(props: Props) {
   return <SharedHomeRead key={`${props.actorId}:${props.weekStart}`} live weekStart={props.weekStart} actorId={props.actorId ?? ''}
     owner={props.role === 'OWNER'} initialItems={props.managerActions}>
     <PremiumHomeLive {...common} corporate nextPay={props.nextPay ?? null} payrollStatus={props.payrollStatus} setup={props.role === 'OWNER' ? <FirstWeekSetupCard lang={props.setupLang}/> : null} setupCard setupHoldsItems={false}
-      billing={props.role === 'OWNER' ? <OwnerBillingNotice timeZone={props.timeZone}/> : null} />
+      billing={props.role === 'OWNER' && props.billingNoticeEnabled ? <OwnerBillingNotice timeZone={props.timeZone}/> : null} />
   </SharedHomeRead>;
 }
 

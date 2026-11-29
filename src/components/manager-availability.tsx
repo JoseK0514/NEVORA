@@ -1,3 +1,9 @@
+import Link from "next/link";
+import { CaretLeftIcon } from "@phosphor-icons/react/dist/ssr/CaretLeft";
+import { CaretRightIcon } from "@phosphor-icons/react/dist/ssr/CaretRight";
+import { ScheduleLocationMenu } from "./schedule-location-menu";
+import { employeeCanWorkLocation } from "@/lib/scheduling/capabilities";
+import { rosterHref } from "@/lib/scheduling/roster-return";
 import { WholeWordHeading } from "@/components/whole-word-heading";
 import { readPortalLanguage } from "@/lib/activation/language.server";
 import { copy } from "./manager-availability-copy";
@@ -13,7 +19,7 @@ import { listEmployees, listLocations } from "@/lib/data/employees";
 import { listTeamAvailabilityWindows } from "@/lib/data/availability";
 import { listAvailabilitySubmissionStatuses } from "@/lib/data/availability-submissions";
 import { getUpcomingAvailabilityWeek, getWeekSettings } from "@/lib/data/week-settings";
-import { addDays, weekStartFor } from "@/lib/date-utils";
+import { addDays, isValidWeekStart } from "@/lib/date-utils";
 import { keepWhole } from "@/lib/keep-whole";
 import { readNotificationConfig } from "@/lib/notifications/config";
 import { communicationAuthority } from "@/lib/communications/service.server";
@@ -22,13 +28,11 @@ import { weekLabel } from "./quiet/quiet";
 import { CorpCard, CorpNav, CorpPage, CorpRow, CorpRows, CorpTitle } from "./corp/corp";
 import "@/app/app/schedule/schedule-tools.css";
 
-/** Phase 3.5 Wave A: Team availability on the kit. The week in the band, the counts and the deadline in one card,
- * then everyone's submission, people who haven't submitted first. */
-export async function ManagerAvailability({ week, currentWeek, employeeId, timeZone }: {
-  timeZone: string; week?: string; currentWeek: string; employeeId?: string;
+export async function ManagerAvailability({ week, currentWeek, employeeId, timeZone, location, fromSchedule = false }: {
+  timeZone: string; week?: string; currentWeek: string; employeeId?: string; location?: string; fromSchedule?: boolean;
 }) {
   await requireRoles(MANAGER_ROLES);
-  const validWeek = Boolean(week && /^\d{4}-\d{2}-\d{2}$/.test(week) && Number.isFinite(new Date(`${week}T12:00:00Z`).getTime()) && weekStartFor(week) === week);
+  const validWeek = week !== undefined && isValidWeekStart(week);
   const invalidWeek = Boolean(week && !validWeek);
   const proof=await requireSessionMutationProof();
   const lang = (await readPortalLanguage(proof)).language, t = copy[lang];
@@ -45,14 +49,34 @@ export async function ManagerAvailability({ week, currentWeek, employeeId, timeZ
   if(source.state==='unavailable')return <OperationalUnavailable title={t.teamAvailabilityUnavailable} reason={source.reason} lang={lang}/>;
   const {selectedWeek,settings,statuses,windows,employees,locations}=source.data;
 
+  const selectedLocation = locations.find(site => site.id === location);
+  const scoped = Boolean(location && location !== "all");
+  const unknownLocation = scoped && !selectedLocation;
+  const employeesById = new Map(employees.map(employee => [employee.id, employee]));
+  const visibleStatuses = scoped ? statuses.filter(status => {
+    const person = employeesById.get(status.employeeId);
+    return selectedLocation && person && employeeCanWorkLocation(person, selectedLocation.id);
+  }) : statuses;
+  const hrefFor = (targetWeek: string, site?: string) => {
+    const params = new URLSearchParams({ week: targetWeek });
+    if (site) params.set("location", site);
+    if (fromSchedule) params.set("from", "schedule");
+    return `/app/availability?${params}`;
+  };
+  const scheduleHref = rosterHref(selectedWeek, selectedLocation?.id);
   const locationNames = new Map(locations.map(location => [location.id, location.shortName]));
-  const employeeLocations = new Map(employees.map(employee => [employee.id, locationNames.get(employee.primaryLocationId)]));
-  const ordered = [...statuses].sort((a, b) => Number(a.submitted) - Number(b.submitted) || a.windowCount - b.windowCount || a.employeeName.localeCompare(b.employeeName));
+  const windowsByEmployee = new Map<string, typeof windows>();
+  for (const window of windows) {
+    const employeeWindows = windowsByEmployee.get(window.employeeId);
+    if (employeeWindows) employeeWindows.push(window);
+    else windowsByEmployee.set(window.employeeId, [window]);
+  }
+  const ordered = [...visibleStatuses].sort((a, b) => Number(a.submitted) - Number(b.submitted) || a.windowCount - b.windowCount || a.employeeName.localeCompare(b.employeeName));
   const locked = Boolean(settings?.availabilityDeadline && new Date(settings.availabilityDeadline).getTime() < new Date().getTime());
   const reviewEmployees = ordered.map(status => ({
     ...status,
-    locationName: employeeLocations.get(status.employeeId) ?? t.noPrimaryLocation,
-    windows: status.submitted ? windows.filter(window => window.employeeId === status.employeeId) : [],
+    locationName: locationNames.get(employeesById.get(status.employeeId)?.primaryLocationId ?? "") ?? t.noPrimaryLocation,
+    windows: windowsByEmployee.get(status.employeeId) ?? [],
     updatedLabel: status.updatedAt ? (lang === "es" ? dateTime(status.updatedAt) : keepWhole(dateTime(status.updatedAt))) : undefined,
   }));
   const deadline = settings?.availabilityDeadline ? (lang === "es" ? dateTime(settings.availabilityDeadline) : keepWhole(dateTime(settings.availabilityDeadline))) : null;
@@ -75,18 +99,31 @@ export async function ManagerAvailability({ week, currentWeek, employeeId, timeZ
   const weekLine = keepWhole(t.weekOf.replace("{selectedWeek}", selectedWeekLabel));
   return (<ScopedReadFrame observation={source} lang={lang}>
     <CorpPage className="c-avteam c-page--narrow" labelledBy="avteam-title">
-      <CorpNav back={{ href: "/app/inbox", label: t.thingsToDo }} title={lang === "es" ? <WholeWordHeading text={t.availability} /> : t.availability} titleId="avteam-title" phoneOnly />
+      <CorpNav back={fromSchedule ? { href: scheduleHref, label: t.schedule } : { href: "/app/inbox", label: t.thingsToDo }} title={lang === "es" ? <WholeWordHeading text={t.availability} /> : t.availability} titleId="avteam-title" phoneOnly />
       <p className="c-phone-sub" aria-hidden="true">{weekLine}</p>
       <CorpTitle title={t.availability} sub={weekLine} wide />
-      <AvailabilityTeamList employees={reviewEmployees} employeeId={employeeId} remind={remind} missingDeadlineHref={deadlineAt ? undefined : deadlineHref} before={<>
-        {invalidWeek ? <p className="c-st__msg c-st__msg--error form-error" role="alert">{t.thatWeekIsnTValidSoThisIs}</p> : null}
+      <nav className="c-avteam__context" aria-label={t.weeks}>
+        <Link href={scheduleHref}>{t.schedule}</Link>
+        <ScheduleLocationMenu id="availability-location" label={t.location} name={unknownLocation ? t.unknownLocation : selectedLocation?.shortName ?? t.allLocations}
+          choices={[{name: t.allLocations, href: hrefFor(selectedWeek), selected: !scoped}, ...locations.map(site => ({
+            name: site.shortName, href: hrefFor(selectedWeek, site.id), selected: site.id === selectedLocation?.id,
+          }))]} />
+        <span className="c-avteam__week-links">
+          <Link href={hrefFor(addDays(selectedWeek, -7), location)} aria-label={t.previous}><CaretLeftIcon size={18} weight="bold" aria-hidden="true" /></Link>
+          <Link href={hrefFor(addDays(selectedWeek, 7), location)} aria-label={t.next}><CaretRightIcon size={18} weight="bold" aria-hidden="true" /></Link>
+        </span>
+      </nav>
+      {invalidWeek ? <p className="c-st__msg c-st__msg--error form-error" role="alert">{t.thatWeekIsnTValidSoThisIs}</p> : null}
+      {unknownLocation ? <p role="status">{t.unknownLocation}</p> :
+      <AvailabilityTeamList key={`${selectedWeek}:${location ?? "all"}:${fromSchedule}`} planning={fromSchedule} locationScoped={scoped}
+        emptyLabel={scoped ? t.noLocationStaff : undefined} employees={reviewEmployees} employeeId={employeeId} remind={remind} missingDeadlineHref={deadlineAt ? undefined : deadlineHref} before={<>
         <CorpCard ariaLabel={t.deadline}><CorpRows>
           {/* Phase 3 (MG-016): the row says what a deadline does. The reminder goes out 24 hours before the deadline
               (notifications/policy.ts), so the line shows only where the workplace's alerts are on. */}
           {/* Phase 2 (C10): the row is read by what it shows; a passed deadline says so in words, not only to screen readers. */}
           <li><CorpRow title={t.deadline} detail={locked ? t.passedDeadline.replace("{deadline}", deadline ?? "") : remindersOn && deadline ? t.peopleAreRemindedTheDayBefore : undefined} value={deadlineDay ?? t.notSet} href={deadlineHref} /></li>
         </CorpRows></CorpCard>
-      </>} />
+      </>} />}
     </CorpPage>
   </ScopedReadFrame>);
 }

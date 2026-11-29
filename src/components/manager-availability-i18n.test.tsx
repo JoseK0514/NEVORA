@@ -7,9 +7,9 @@ rs.mock('@/lib/activation/language.server',()=>({readPortalLanguage:async()=>({l
 rs.mock('@/lib/auth/session',()=>({requireSessionMutationProof:async()=>({employee:{id:'owner',role:'OWNER'}})}));
 rs.mock('@/lib/auth/permissions',()=>({MANAGER_ROLES:['OWNER','MANAGER'],requireRoles:async()=>({role:'OWNER'})}));
 rs.mock('@/lib/company-access/operational-scope.server',()=>({withOperationalCompany:async(_proof:unknown,load:()=>Promise<unknown>)=>({state:'ready',data:await load()})}));
-rs.mock('@/lib/data/employees',()=>({listEmployees:async()=>[],listLocations:async()=>[]}));
-rs.mock('@/lib/data/availability',()=>({listTeamAvailabilityWindows:async()=>[]}));
-rs.mock('@/lib/data/availability-submissions',()=>({listAvailabilitySubmissionStatuses:async()=>[{employeeId:"fixture",employeeName:"Fictional worker",submitted:false,windowCount:0}]}));
+rs.mock('@/lib/data/employees',()=>({listEmployees:async()=>[{id:'fixture',active:true,primaryLocationId:'main',eligibleLocationIds:['main','east']},{id:'other',active:true,primaryLocationId:'main',eligibleLocationIds:['main']}],listLocations:async()=>[{id:'main',shortName:'Main'},{id:'east',shortName:'East'}]}));
+rs.mock('@/lib/data/availability',()=>({listTeamAvailabilityWindows:async()=>[{id:'morning',employeeId:'fixture',dayOfWeek:1,startTime:'08:00',endTime:'12:00',source:'NORMAL'}]}));
+rs.mock('@/lib/data/availability-submissions',()=>({listAvailabilitySubmissionStatuses:async()=>[{employeeId:"fixture",employeeName:"Fictional worker",submitted:false,windowCount:0},{employeeId:"other",employeeName:"Other worker",submitted:true,windowCount:0}]}));
 rs.mock('@/lib/data/week-settings',()=>({getUpcomingAvailabilityWeek:async()=>({weekStart:'2026-12-07'}),getWeekSettings:async()=>({availabilityDeadline:m.deadline})}));
 rs.mock('@/lib/notifications/config',()=>({readNotificationConfig:()=>({featureEnabled:false})}));
 rs.mock('@/lib/communications/service.server',()=>({communicationAuthority:()=>"a".repeat(64)}));
@@ -44,4 +44,23 @@ it('uses the Owner’s Spanish for an eligible per-person reminder', async () =>
   } finally {
     m.deadline = null;
   }
+});
+
+it('shows usual hours without a weekly submission and keeps the selected scheduling location', async () => {
+  m.lang = 'en';
+  const page = await ManagerAvailability({ timeZone: 'America/Puerto_Rico', currentWeek: '2026-11-30', week: '2026-12-07', location: 'east', fromSchedule: true });
+  const html = renderToStaticMarkup(<PortalLangProvider lang="en">{page}</PortalLangProvider>).replaceAll('&amp;', '&').replaceAll('\u00a0',' ');
+  expect(html).toContain('Fictional worker');
+  expect(html).not.toContain('Other worker');
+  expect(html).toContain('8:00 AM');
+  expect(html).toContain('Usual hours');
+  expect(html).toContain('/app/schedule?week=2026-12-07&location=east');
+  expect(html).toContain('/app/availability?week=2026-12-14&location=east&from=schedule');
+});
+
+it('does not display another location’s staff when the selected location has closed', async () => {
+  const page = await ManagerAvailability({ timeZone: 'UTC', currentWeek: '2026-12-07', location: 'retired', fromSchedule: true });
+  const html = renderToStaticMarkup(<PortalLangProvider lang="en">{page}</PortalLangProvider>);
+  expect(html).toContain('This location is unavailable');
+  expect(html).not.toContain('Fictional worker');
 });

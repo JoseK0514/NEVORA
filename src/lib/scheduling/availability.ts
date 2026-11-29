@@ -89,21 +89,29 @@ export function resolveAvailabilityDay({
     weekStart,
   };
 }
-export function resolveAvailabilityWeek(input: {
+type WeekInputs = {
   weekStart: string;
   normal: readonly AvailabilityHours[];
   weeks?: readonly WeeklyAvailability[];
   exceptions?: readonly AvailabilityException[];
-}): AvailabilityHours[] {
+};
+
+export function resolveAvailabilityWeekWithSources(input: WeekInputs) {
   const toTime = (minutes: number) =>
     `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
   return Array.from({ length: 7 }, (_, offset) =>
     addDays(input.weekStart, offset),
-  ).flatMap((date) =>
-    resolveAvailabilityDay({ ...input, date }).windows.map((window) => ({
+  ).flatMap(date => {
+    const day = resolveAvailabilityDay({ ...input, date });
+    return day.windows.map(window => ({
       dayOfWeek: new Date(`${date}T12:00:00Z`).getUTCDay(),
       startTime: toTime(window.start),
       endTime: toTime(window.end),
-    })),
-  );
+      source: day.source,
+    }));
+  });
+}
+
+export function resolveAvailabilityWeek(input: WeekInputs): AvailabilityHours[] {
+  return resolveAvailabilityWeekWithSources(input).map(({ dayOfWeek, startTime, endTime }) => ({ dayOfWeek, startTime, endTime }));
 }

@@ -8,6 +8,14 @@ export const copy = {
     weekOf: "Week of {selectedWeek}",
     // src/components/manager-availability.tsx:70
     thingsToDo: "Things to do",
+    schedule: "Schedule",
+    weeks: "Schedule week",
+    previous: "Previous week",
+    next: "Next week",
+    location: "Location",
+    allLocations: "All locations",
+    unknownLocation: "This location is unavailable",
+    noLocationStaff: "No eligible team members at this location.",
     // src/components/manager-availability.tsx:70, src/components/manager-availability.tsx:72
     availability: "Availability",
     // src/components/manager-availability.tsx:74
@@ -30,6 +38,14 @@ export const copy = {
     weekOf: "Semana del {selectedWeek}",
     // src/components/manager-availability.tsx:70
     thingsToDo: "Pendientes",
+    schedule: "Horario",
+    weeks: "Semana del horario",
+    previous: "Semana anterior",
+    next: "Semana siguiente",
+    location: "Ubicación",
+    allLocations: "Todas las ubicaciones",
+    unknownLocation: "Esta ubicación no está disponible",
+    noLocationStaff: "No hay personal elegible para esta ubicación.",
     // src/components/manager-availability.tsx:70, src/components/manager-availability.tsx:72
     availability: "Disponibilidad",
     // src/components/manager-availability.tsx:74

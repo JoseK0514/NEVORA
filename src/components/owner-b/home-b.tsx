@@ -229,7 +229,7 @@ export function HomeB(props: HomeBProps) {
         .replace(/^(\d+) open$/, (_, count) => `${count} sin cubrir`)))].filter(Boolean).join(" · "),
     };
   }) : [];
-  const openHref = gaps?.length === 1 && gapRows[0] ? gapRows[0].href : "/app/schedule";
+  const openHref = gaps?.length === 1 && gapRows[0] ? gapRows[0].href : "/app/inbox#todo-open";
   // Gaps G73 (Nov 23, 2026): while Things to do (and the Timecards facts that come with it) is still being read, the
   // cards that would sit below it wait, so its growth from the loading line moves nothing (phones) and the Timecards
   // tile doesn't switch content mid-load (desktop). A failed or offline read releases them at once.
@@ -248,7 +248,7 @@ export function HomeB(props: HomeBProps) {
         ...(noClock ? [clockTile] : [{ label: c.clockedIn, dot: "live" as const, value: checking ? CORP_NO_VALUE : onShift, small: !checking && scheduled ? `/${scheduled}` : undefined,
           href: checking ? undefined : attendanceHref },
         attendance]),
-        { label: lang === "es" ? <HomeFitLabel full={c.openShifts} short={c.openShiftsShort} kind="stat" /> : c.openShifts, dot: gaps?.length ? "warn" : undefined, value: gaps ? gaps.length : CORP_NO_VALUE, href: gaps ? openHref : undefined },
+        { label: lang === "es" ? <HomeFitLabel full={c.openShifts} short={c.openShiftsShort} kind="stat" /> : c.openShifts, dot: gaps?.length ? "warn" : undefined, value: gaps ? gaps.length : CORP_NO_VALUE, href: gaps?.length ? openHref : undefined },
       ]} />
       {props.week?.shortcuts ? <Shortcuts items={props.week.shortcuts} place="band" c={c} /> : null}
       </div>

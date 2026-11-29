@@ -158,10 +158,12 @@ export default async function DashboardPage({
   const {modules}=await currentPresentation();
   // MK1: Home's "Next payday" row, from the date My pay shows (none when pay statements are off or there's no schedule).
   const nextPay=nativePayroll&&view==='overview'&&modules.payStatements?await readNextPay(workspace.timeZone):null;
-  const payrollStatus=nativePayroll&&session.role==='OWNER'&&view==='overview'&&modules.payStatements&&readFeatureFlags(process.env).payroll?await readHomePayrollStatus(proof):null;
+  const features = readFeatureFlags(process.env);
+  const payrollStatus=nativePayroll&&session.role==='OWNER'&&view==='overview'&&modules.payStatements&&features.payroll?await readHomePayrollStatus(proof):null;
   // SCRUM-218: the Owner's first-week setup card speaks the Owner's portal language (saved choice, then this device's).
   return (<ManagerCorrectionRecoveryBoundary key={recoveryKey}><ScopedReadFrame observation={scopedObservation(source.state==='ready'?source:null)}>
     <ManagerDashboard
+      billingNoticeEnabled={features.commerce}
       setupLang={lang}
       lang={lang}
       shortcutModules={{updates:modules.updates,timeOff:modules.timeOff}}

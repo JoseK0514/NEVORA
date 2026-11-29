@@ -275,7 +275,7 @@ export default async function SchedulePage({
       : allShifts.filter((shift) => shift.locationId === selectedLocation);
   const reviewDay=manager&&dates.includes(params.day??'')?params.day:undefined;
   const locationQuery =
-    selectedLocation === "all" ? "" : `&location=${selectedLocation}`;
+    selectedLocation === "all" ? "" : `&location=${encodeURIComponent(selectedLocation)}`;
 
   const previousWeek = addDays(weekStart, -7);
   const nextWeek = addDays(weekStart, 7);
@@ -528,7 +528,7 @@ export default async function SchedulePage({
                 <Link className="nevora-action-menu-item" href={publishHref}><strong>{t.buildAndPublish}</strong></Link>
                 {/* Review Nov 14 (AR-9): team Availability had no menu entry for an Owner or Manager; it opens here, on the
                   week being planned, before the week is built. */}
-                <Link className="nevora-action-menu-item" href={`/app/availability?week=${weekStart}`}><strong>{t.availability}</strong><span className="b-sr">, </span><span className="c-menu-value">{t.whoCanWork}</span></Link>
+                <Link className="nevora-action-menu-item" href={`/app/availability?week=${weekStart}${locationQuery}&from=schedule`}><strong>{t.availability}</strong><span className="b-sr">, </span><span className="c-menu-value">{t.whoCanWork}</span></Link>
                 <ScheduleCopyForm actorId={session.id} className="nevora-action-menu-item c-sched-menu-copy" label={<strong>{selectedLocation !== "all" ? t.copyPreviousWeekAll : t.copyPreviousWeek}</strong>} command={{operationId:randomUUID(),kind:"PREVIOUS_WEEK",weekStart}} />
                 <Link className="nevora-action-menu-item" href={withRosterReturn(`/app/schedule/templates?week=${weekStart}`, selectedLocation !== "all" || reviewDay ? rosterHref(weekStart, selectedLocation === "all" ? undefined : selectedLocation, reviewDay) : undefined)}><strong>{t.weekTemplates}</strong></Link>
                 {session.role === "OWNER" && inView.length > 0 && <a className="nevora-action-menu-item" href="#schedule-labor-cost"><strong>{costCopy(costLang).title}</strong></a>}

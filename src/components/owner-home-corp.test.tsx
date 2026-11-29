@@ -80,10 +80,10 @@ describe("Owner Home on the corporate kit (board C-Owner)", () => {
     expect(out).not.toContain(">Today · Condado");
     expect(out).toMatch(/href="\/app\/schedule\/coverage\?shift=gap1[^"]*"/);
     expect(out.match(/>Find cover</g)).toHaveLength(1);
-    // Several open shifts: the figure opens the Schedule, and the hero lists the next two (shown from tablet width).
+    // Several open shifts: the figure opens their matching worklist, and the hero lists the next two (shown from tablet width).
     const gap = (id: string, time: string) => item(id, "COVERAGE_GAP", "URGENT", "scheduling", { title: "Position not covered at Condado", detail: `2026-10-30 · ${time} · Need 1 employee`, dateTime: "2026-10-30T13:00", href: `/app/schedule/coverage?shift=${id}` });
     const many = html({ value: needsYou([gap("g1", "1:00 PM–3:00 PM"), gap("g2", "all day"), gap("g3", "6:00 PM–midnight"), gap("g4", "7:00 PM–9:00 PM")], "2026-10-30", []) }).replace(/[\u00a0\u2009]/g, " ");
-    expect(many).toMatch(/href="\/app\/schedule" class="c-stat c-home__stat" aria-label="Open shifts: 4. Schedule"/);
+    expect(many).toMatch(/href="\/app\/inbox#todo-open" class="c-stat c-home__stat" aria-label="Open shifts: 4. View open shifts"/);
     expect(many).toContain('<ul class="c-rows c-home__more" aria-label="More open shifts today">');
     expect(many).toContain("Open all day");
     expect(many).toContain("6:00 PM – 12:00 AM");
