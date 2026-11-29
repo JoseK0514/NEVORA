@@ -21,6 +21,25 @@ it.each(['chromium','webkit'])('%s preserves a real post-commit conflict, then p
   await context.route('**/*',async(route:{request():{url():string};abort():Promise<void>;continue():Promise<void>})=>{const url=new URL(route.request().url());if(['http:','https:'].includes(url.protocol)&&url.origin!==origin){external.push(url.origin);await route.abort();}else await route.continue();});
   const visit=async(path:string)=>{await page.goto(origin+path,{waitUntil:'domcontentloaded'});};
   await visit('/login');await page.getByLabel('Employee ID',{exact:true}).fill('QAOWNER');await page.getByLabel('Password',{exact:true}).fill(TEST_PASSWORD);await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.waitForURL(origin+'/app');
+  await visit('/app/ai-manager/business?view=new');
+  const fileInput=page.locator('#be-file'), help=page.locator('#be-file-help');
+  const choose=(name:string)=>fileInput.setInputFiles({name,mimeType:'application/json',buffer:Buffer.from('[{"kind":"SALE"}]')});
+  await choose('first.json');await expect.poll(()=>help.textContent()).toContain('first.json');
+  await page.evaluate(()=>{
+    const read=File.prototype.arrayBuffer;
+    File.prototype.arrayBuffer=async function(){
+      if(this.name==='slow.json')await new Promise<void>(done=>window.addEventListener('qa-release-file',()=>done(),{once:true}));
+      return read.call(this);
+    };
+  });
+  await choose('slow.json');
+  expect(await help.textContent()).not.toContain('first.json');
+  expect(await page.locator('#be-form button[type=submit]').isDisabled()).toBe(true);
+  await choose('latest.json');await expect.poll(()=>help.textContent()).toContain('latest.json');
+  await page.evaluate(()=>window.dispatchEvent(new Event('qa-release-file')));
+  await page.waitForFunction(()=>document.querySelector('#be-file-help')?.textContent?.includes('latest.json'));
+  expect(await help.textContent()).not.toContain('slow.json');
+  checks.push('Replacing a local file removes the preceding selection, holds submission during the read and retains the newest choice');
   const send=async(command:unknown):Promise<BusinessApiResult>=>page.evaluate(async(value:unknown)=>{const response=await fetch('/api/owner/advisor/business',{method:'POST',headers:{'content-type':'application/json','x-nevora-business-evidence':'1'},body:JSON.stringify(value)});if(!response.ok)throw Error('Business fixture request refused '+response.status+' '+await response.text());return response.json();},command);
   const input=fictionalBusinessInput();input.window={fromAt:'2026-01-01T04:00:00.000Z',toAt:'2026-02-01T04:00:00.000Z'};input.sourceAsOf=input.window.toAt;
   for(const row of input.records){if(row.kind==='BALANCE')row.at=row.recordId==='opening'?input.window.fromAt:input.window.toAt;if('recordedAt' in row)row.recordedAt=input.window.fromAt;}
