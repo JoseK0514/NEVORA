@@ -12,7 +12,7 @@ import {ManagerNotifications} from './notifications-manager-b';
 const now = new Date().toISOString();
 const item = (id: string, label: string, reviewState: 'read' | 'unread', extra: Partial<EmployeeNotificationItem> = {}): EmployeeNotificationItem =>
   ({id, label, at: now, href: '/app/notifications/open?notificationId=' + id, reviewState, actionState: 'available', ...extra});
-const render = (snapshot: unknown, paused = false) => { read.state = {paused, refreshing: false, snapshot}; return renderToStaticMarkup(createElement(ManagerNotifications, {authority: 'a'.repeat(64)})); };
+const render = (snapshot: unknown, paused = false, role: 'OWNER' | 'MANAGER' = 'MANAGER') => { read.state = {paused, refreshing: false, snapshot}; return renderToStaticMarkup(createElement(ManagerNotifications, {authority: 'a'.repeat(64), role})); };
 const ready = (items: EmployeeNotificationItem[]) => ({state: 'ready', kind: 'notifications', coverage: 'complete', items, observedAt: now, validForMs: 60000, timeZone: 'America/Puerto_Rico'});
 
 it('draws the band with All and Unread, then today’s notices as kit rows with a dot while unread', () => {
@@ -35,6 +35,10 @@ it('folds repeats of one summary into one row that opens in place', () => {
 });
 
 it('says where requests are when nothing is new, and keeps the state card in the cards’ place', () => {
+  const owner = render(ready([]), false, 'OWNER');
+  expect(owner).toContain('href="/app/requests/hub"');
+  expect(owner).toContain('Review team requests');
+  expect(owner).not.toContain('Requests from your team are in Things to do.');
   expect(render(ready([]))).toContain('Requests from your team are in Things to do.');
   expect(render(ready([]))).toContain('href="/app/inbox"');
   expect(render({state: 'unavailable', reason: 'read_failed'})).toContain('Notifications didn’t load');

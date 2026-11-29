@@ -31,5 +31,5 @@ export default async function NotificationsPage(){
  // Phase 2 (package Messages, Nov 23, 2026): Owners and Managers get the Direction B Notifications (the Lead's and
  // Employee's band and day cards) with the same read, Mark read on open and folds. An Owner's plan and billing notice
  // (backend, Nov 15, 2026) leads the cards while it applies.
- return <ManagerNotifications key={authority} authority={authority} notice={proof.employee.role==='OWNER'?<OwnerBillingNotice timeZone={await getWorkspace().then(workspace=>workspace.timeZone).catch(()=>undefined)}/>:null}/>;
+ return <ManagerNotifications key={authority} authority={authority} role={proof.employee.role === 'OWNER' ? 'OWNER' : 'MANAGER'} notice={proof.employee.role==='OWNER'?<OwnerBillingNotice timeZone={await getWorkspace().then(workspace=>workspace.timeZone).catch(()=>undefined)}/>:null}/>;
 }

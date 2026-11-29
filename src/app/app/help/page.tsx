@@ -65,7 +65,7 @@ async function howTo(role: UserRole, proof: SessionMutationProof, t: Words): Pro
       if (!has.has("/app/timecards")) return [];
       return [
         ...(role === "OWNER" ? [{ href: "/app/requests/hub", title: t.reviewRequests }] : []),
-        ...(has.has("/app/employees") ? [{ href: "/app/employees", title: t.addTeam }] : []),
+        ...(has.has("/app/employees") ? [{ href: "/app/employees/new", title: t.addTeam }] : []),
         ...(has.has("/app/schedule") ? [{ href: "/app/schedule/publish", title: t.buildPublish }] : []),
         ...(has.has("/app/settings") ? [{ href: "/app/settings/clocker", title: t.setUpClock }] : []),
         { href: "/app/timecards", title: t.approveTimecards },
@@ -77,8 +77,8 @@ async function howTo(role: UserRole, proof: SessionMutationProof, t: Words): Pro
     return [
       { href: "/app/schedule", title: t.confirmSchedule, icon: <CalendarCheckIcon weight="bold" /> },
       ...(open("/app/requests") ? [{ href: "/app/requests?tab=new", title: t.askTimeOff, icon: <CalendarMinusIcon weight="bold" /> }] : []),
-      ...(open("/app/exchange") ? [{ href: "/app/exchange", title: t.swapShift, icon: <ArrowsLeftRightIcon weight="bold" /> }] : []),
-      { href: "/app/my-time", title: t.fixPunch, icon: <PencilSimpleIcon weight="bold" /> },
+      ...(open("/app/exchange") ? [{ href: "/app/schedule?intent=swap", title: t.swapShift, icon: <ArrowsLeftRightIcon weight="bold" /> }] : []),
+      { href: "/app/my-time?view=corrections&edit=new", title: t.fixPunch, icon: <PencilSimpleIcon weight="bold" /> },
       ...(has.has("/app/my-pay") ? [{ href: "/app/my-pay", title: t.seePay, icon: <ReceiptIcon weight="bold" /> }] : []),
     ];
   } catch { return []; }

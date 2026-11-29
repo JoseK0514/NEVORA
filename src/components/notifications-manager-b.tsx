@@ -24,9 +24,12 @@ import {NOTIFICATION_COPY, relativeTimeFor} from './notification-copy';
 type Filter = 'all' | 'unread';
 const GROUPS = ['Today', 'Yesterday', 'Earlier'] as const;
 
-export function ManagerNotifications({authority, notice}: {authority: string; /** The Owner's plan and billing notice, while it applies. */ notice?: ReactNode}) {
+export function ManagerNotifications({authority, role, notice}: {authority: string; role: 'OWNER' | 'MANAGER'; /** The Owner's plan and billing notice, while it applies. */ notice?: ReactNode}) {
   const {state, refresh} = useEmployeeAccountRead('notifications', authority, '/api/notifications');
   const lang = usePortalLang(), t = NOTIFICATION_COPY[lang];
+  const requestsLink = role === 'OWNER'
+    ? {label: t.reviewTeamRequests, href: '/app/requests/hub'}
+    : {label: t.openThingsToDo, href: '/app/inbox'};
   const [filter, setFilter] = useState<Filter>('all');
   const [expanded, setExpanded] = useState<string[]>([]);
   const [readFailed, setReadFailed] = useState(false);
@@ -99,10 +102,10 @@ export function ManagerNotifications({authority, notice}: {authority: string; /*
           </Fragment>;
         })}</ul>
       </BCard>)
-      // MG-008: an empty list doesn't mean nothing is waiting. Requests are decided in Things to do, so the card leads there.
+      // An empty notification list says nothing about the team's outstanding requests.
       : <BCard label={t.title}><BState kind="empty" icon={<BellIcon weight="bold" />} title={filter === 'unread' ? t.caughtUp : t.nothingNew}
-        line={filter === 'unread' ? t.nothingUnread : t.requestsThere}
-        action={filter === 'unread' ? undefined : {label: t.openThingsToDo, href: '/app/inbox'}} /></BCard>}
+        line={filter === 'unread' ? t.nothingUnread : role === 'MANAGER' ? t.requestsThere : undefined}
+        action={filter === 'unread' ? undefined : requestsLink} /></BCard>}
       {savingId && <p className="b-note mb-note" role="status">{t.markingRead}</p>}
       {readFailed ? <p className="b-note mb-note" role="status">{t.readFailed}</p> : null}
       <p className="b-sr" role="status" aria-live="polite">{t.count(sorted.length, filter === 'unread')}</p>
