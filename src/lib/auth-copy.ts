@@ -23,6 +23,7 @@ export function preferredAuthLang(accepted: string | null | undefined): AuthLang
 
 const en = {
   langLabel: "Language",
+  signInHelp: "Get help signing in",
   english: "English",
   spanish: "Español",
   /** `eveningFrom` is the hour the evening greeting starts: 5 PM in English, 7 PM in Spanish (Puerto Rico usage, PB-019). */
@@ -196,6 +197,7 @@ export type AuthCopy = typeof en;
 
 const es: AuthCopy = {
   langLabel: "Idioma",
+  signInHelp: "Ayuda para acceder a tu cuenta",
   english: "English",
   spanish: "Español",
   greeting: { welcome: "Hola de nuevo", first: "Te damos la bienvenida", morning: "Buenos días", afternoon: "Buenas tardes", evening: "Buenas noches", eveningFrom: 19 },

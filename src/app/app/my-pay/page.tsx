@@ -36,9 +36,17 @@ export default async function MyPayPage({ searchParams }: { searchParams: Promis
 
   if (!payrollFeatureEnabled()) notFound();
   const session = await requireSession();
-  const external=readPayrollCalculationMode()==='external';
-  const lang=await readPageLang();
-  if(external&&!statement&&!document&&params.history!=='generated')return <><IssuedStatements actorId={session.id} pageTitle={isManagerRole(session.role)?ROUTE_COPY[lang].myPay:ROUTE_COPY[lang].pay}/><CorpPage className="c-payroll c-pay c-page--narrow"><CorpButtonLink href="/app/my-pay?history=generated" kind="secondary">{ROUTE_COPY[lang].generatedHistory}</CorpButtonLink></CorpPage></>;
+  const external = readPayrollCalculationMode() === 'external';
+  const manager = isManagerRole(session.role);
+  const t = ROUTE_COPY[await readPageLang()];
+  if (external && !statement && !document && params.history !== 'generated') {
+    return <>
+      <IssuedStatements actorId={session.id} pageTitle={manager ? t.myPay : t.pay} />
+      <CorpPage className="c-payroll c-pay c-page--narrow">
+        <CorpButtonLink href="/app/my-pay?history=generated" kind="secondary">{t.generatedHistory}</CorpButtonLink>
+      </CorpPage>
+    </>;
+  }
   // Signature: the band names the next payday from the workspace's pay schedule (the same read My time uses).
   // No schedule, or a failed read, leaves the band on "My pay".
   const [pay, zone] = external ? [null,null] : await Promise.all([currentPayPeriod().catch(() => null), getWorkspace().then(workspace => workspace.timeZone).catch(() => null)]);
@@ -49,12 +57,15 @@ export default async function MyPayPage({ searchParams }: { searchParams: Promis
     if (daysUntil >= 0) nextPay = { payday: pay.payday, daysUntil, period: pay.period, timeZone: zone };
   }
   // Phase 2 (G10): Owners and Managers get the Employee's Pay screen with their own statements, named "My pay".
-  const manager = isManagerRole(session.role);
   const period = nextPay?.period;
   const query = period ? `?${new URLSearchParams({ start: period.startDate, end: period.endDate })}` : '';
   const home = manager ? {
-    title: ROUTE_COPY[await readPageLang()].myPay,
+    title: t.myPay,
     hoursHref: `/app/timecards${query}#timecard-${encodeURIComponent(session.id)}`,
   } : undefined;
-  return <><MyPay key={session.id} nextPay={nextPay} statement={statement} document={document} corporate={manager || session.role === 'EMPLOYEE' || session.role === 'LEAD'} home={home} />{!external?<IssuedStatements actorId={session.id} />:null}</>;
+  return <>
+    <MyPay key={session.id} nextPay={nextPay} statement={statement} document={document}
+      corporate={manager || session.role === 'EMPLOYEE' || session.role === 'LEAD'} home={home} />
+    {!external && <IssuedStatements actorId={session.id} />}
+  </>;
 }
