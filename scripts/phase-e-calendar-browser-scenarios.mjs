@@ -122,7 +122,17 @@ export async function runScenario({app,page,context,engine,width,evidenceDirecto
   const linkId=await panel.getByLabel('Your private calendar link',{exact:true}).getAttribute('id');assert(linkId,'The rendered calendar link field has its own label target');await page.waitForFunction(id=>{const field=document.getElementById(id);return field===document.activeElement&&field instanceof HTMLTextAreaElement&&field.value.length>0&&field.selectionStart===0&&field.selectionEnd===field.value.length;},linkId);
  });
  await step('Blur and offline clear the one-time URL and refocus returns only safe active status',async()=>{
-  await page.evaluate(()=>window.dispatchEvent(new Event('blur')));await noUrl();await panel.getByText(copy.paused,{exact:true}).waitFor();await context.setOffline(true);await page.evaluate(()=>window.dispatchEvent(new Event('offline')));await noUrl();await context.setOffline(false);await page.evaluate(()=>window.dispatchEvent(new Event('online')));await state('active');await noUrl();
+  await page.evaluate(()=>window.dispatchEvent(new Event('blur')));
+  await noUrl();
+  await state('active');
+  await context.setOffline(true);
+  await page.evaluate(()=>window.dispatchEvent(new Event('offline')));
+  await panel.getByText(copy.paused,{exact:true}).waitFor();
+  await noUrl();
+  await context.setOffline(false);
+  await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+  await state('active');
+  await noUrl();
   assert.equal(await panel.getByText(copy.stored,{exact:true}).count(),1);
  });
  await step('Replace revokes old origin requests while event UID and serialized bytes remain stable',async()=>{
@@ -142,7 +152,7 @@ export async function runScenario({app,page,context,engine,width,evidenceDirecto
   await retry().click();await panel.getByText(copy.finished,{exact:true}).waitFor();await state('active');await noUrl();await page.unroute('**/api/employee/calendar-subscriptions');assert.equal((await page.request.get(secondUrl)).status(),404);assert.equal(Number((await q('SELECT count(*)::integer n FROM calendar_subscriptions WHERE employee_id=$1 AND revoked_at IS NULL',[fixture.actors[0]]))[0].n),1);diagnostics.responseLoss.canonicalOperationsAfter=await operationCount();assert.equal(diagnostics.responseLoss.canonicalOperationsAfter,diagnostics.responseLoss.canonicalOperationsBefore+1,'The committed operation replay cannot issue a second link');
  });
  await step('Late creation response after hide remains suppressed and replay has no URL',async()=>{
-  let intercepted=false;await page.route('**/api/employee/calendar-subscriptions',async route=>{if(route.request().method()==='POST'&&!intercepted){intercepted=true;const response=await route.fetch();assert.equal(response.status(),200);await page.evaluate(()=>window.dispatchEvent(new Event('blur')));await route.fulfill({response});}else await route.continue();});await panel.getByRole('button',{name:'Get a new link',exact:true}).click();await confirmChange('Reset');await panel.getByText(copy.paused,{exact:true}).waitFor();await noUrl();await page.unroute('**/api/employee/calendar-subscriptions');await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await state('active');await noUrl();await retry().click();await panel.getByText(copy.finished,{exact:true}).waitFor();await noUrl();
+  let intercepted=false;await page.route('**/api/employee/calendar-subscriptions',async route=>{if(route.request().method()==='POST'&&!intercepted){intercepted=true;const response=await route.fetch();assert.equal(response.status(),200);await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide', {persisted: true})));await route.fulfill({response});}else await route.continue();});await panel.getByRole('button',{name:'Get a new link',exact:true}).click();await confirmChange('Reset');await panel.getByText(copy.paused,{exact:true}).waitFor();await noUrl();await page.unroute('**/api/employee/calendar-subscriptions');await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted: true})));await state('active');await noUrl();await retry().click();await panel.getByText(copy.finished,{exact:true}).waitFor();await noUrl();
  });
  await step('Unavailable settings offer retry and real current status recovers',async()=>{
   await page.route('**/api/employee/calendar-subscriptions',route=>route.request().method()==='GET'?route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({state:'unavailable',reason:'fictional_failure'})}):route.continue());await page.evaluate(()=>{window.dispatchEvent(new Event('blur'));window.dispatchEvent(new Event('focus'));});await panel.getByText(copy.unavailable,{exact:false}).waitFor();await noUrl();assert.equal(await panel.getByRole('button',{name:/^(Get a new link|Turn off link|Create calendar link|Copy calendar link)$/}).count(),0);await page.unroute('**/api/employee/calendar-subscriptions');await retryRead().click();await state('active');
