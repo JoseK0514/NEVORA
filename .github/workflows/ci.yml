@@ -747,6 +747,9 @@ jobs:
       - name: Matching mobile availability owner readiness regressions
         if: ${{ matrix.suite == 'navigation' }}
         run: node --test scripts/availability-form-readiness.check.mjs
+      - name: Notification preview positioning, retry and keyboard order
+        if: ${{ matrix.suite == 'navigation' }}
+        run: node scripts/notification-preview-resize-check.mjs "$RUNNER_TEMP/notification-preview-resize.json"
       - name: Notification read completion before navigation
         if: ${{ matrix.suite == 'attention' }}
         run: node --test scripts/attention-navigation-readiness.check.mjs
