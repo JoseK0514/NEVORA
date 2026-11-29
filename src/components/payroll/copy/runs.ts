@@ -10,6 +10,9 @@ type Frequency = 'WEEKLY' | 'BIWEEKLY' | 'SEMIMONTHLY' | 'MONTHLY';
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 const en = {
+  generatedHistory: 'Earlier NEVORA statements',
+  issuedStatements: 'Share an issued PDF',
+  issuedStatementsLine: 'Upload an original statement from your payroll provider.',
   payStatements: 'Pay statements',
   historicalPayroll: 'Historical payroll',
   historicalReadOnly: 'This payroll is read-only. Download existing statements or export approved hours for your payroll provider.',
@@ -225,6 +228,9 @@ const en = {
 };
 
 const es: typeof en = {
+  generatedHistory: 'Comprobantes anteriores de NEVORA',
+  issuedStatements: 'Compartir un PDF emitido',
+  issuedStatementsLine: 'Sube un comprobante original de tu proveedor de nómina.',
   payStatements: 'Comprobantes de pago',
   historicalPayroll: 'Nómina histórica',
   historicalReadOnly: 'Esta nómina es de solo lectura. Descarga los comprobantes existentes o exporta las horas aprobadas para tu proveedor de nómina.',

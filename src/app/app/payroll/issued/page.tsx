@@ -1,0 +1,13 @@
+import {notFound} from 'next/navigation';
+import {requireSession} from '@/lib/auth/session';
+import {listEmployees} from '@/lib/data/employees';
+import {payrollFeatureEnabled} from '@/lib/payroll/service';
+import {moduleGate} from '@/lib/workspace-presentation/current.server';
+import {IssuedStatements} from '@/components/payroll/issued-statements';
+import '../payroll-workflow.css';
+export default async function IssuedStatementsPage(){
+ const session=await requireSession();if(session.role!=='OWNER'||!payrollFeatureEnabled())notFound();
+ const closed=await moduleGate('payStatements');if(closed)return closed;
+ const employees=await listEmployees();
+ return <IssuedStatements actorId={session.id} employees={employees.map(e=>({id:e.id,name:`${e.firstName} ${e.lastName}`}))}/>;
+}

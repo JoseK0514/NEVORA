@@ -281,7 +281,7 @@ describe('Payroll scope and hand-offs (Nov 14 inspection)', () => {
     expect(prepare).toContain('href="/app/payroll/history"');
     expect(prepare).not.toContain('aria-label="Prepare Oct 5–11 payroll"');
   });
-  it.each([['en', 'Import pay', 'Import pay from your payroll provider'], ['es', 'Importar pagos', 'Importa los pagos de tu proveedor de nómina']] as const)('uses the provider workflow and run-specific import destination in %s', (lang, button, scope) => {
+  it.each([['en', 'Import pay', 'NEVORA creates statements from imported provider amounts'], ['es', 'Importar pagos', 'NEVORA crea comprobantes con los importes de tu proveedor']] as const)('uses the provider workflow and run-specific import destination in %s', (lang, button, scope) => {
     const render = (view: 'home' | 'prepare') => renderToStaticMarkup(<PortalLangProvider lang={lang}><PayrollRuns recoveryScope="fictional" current={current} view={view} /></PortalLangProvider>);
     boundary.data!.capabilities = { ...nativeCapabilities, internalCalculatorAvailable: false };
     const empty = render('home');
@@ -326,9 +326,11 @@ describe('Payroll scope and hand-offs (Nov 14 inspection)', () => {
     expect(html).toContain('Statements are shared with your team automatically');
     expect(html).not.toContain('Then share pay statements');
     boundary.data!.capabilities = { ...nativeCapabilities, internalCalculatorAvailable: false };
-    expect(home()).toContain('Then share pay statements');
+    expect(home()).not.toContain('Then share pay statements');
+    expect(home()).toContain('Earlier NEVORA statements');
     boundary.data!.runs = [importRun()];
-    expect(home()).toContain('Then share pay statements');
+    expect(home()).not.toContain('Then share pay statements');
+    expect(home()).toContain('Earlier NEVORA statements');
   });
   it('keeps one button on the phone while an overdue period leads: this period’s step is a quiet link (OW-005)', () => {
     boundary.data = { ...boundary.data!, missingPeriods: [missing], backlog } as unknown as PayrollRunsResponse;

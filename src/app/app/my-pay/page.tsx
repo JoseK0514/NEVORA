@@ -1,3 +1,5 @@
+import {IssuedStatements} from '@/components/payroll/issued-statements';
+import '../payroll/payroll-workflow.css';
 import { notFound } from 'next/navigation';
 import { moduleGate } from "@/lib/workspace-presentation/current.server";
 import { getSession, requireSession } from '@/lib/auth/session';
@@ -49,5 +51,5 @@ export default async function MyPayPage({ searchParams }: { searchParams: Promis
     title: ROUTE_COPY[await readPageLang()].myPay,
     hoursHref: `/app/timecards${query}#timecard-${encodeURIComponent(session.id)}`,
   } : undefined;
-  return <MyPay key={session.id} nextPay={nextPay} statement={statement} document={document} corporate={manager || session.role === 'EMPLOYEE' || session.role === 'LEAD'} home={home} />;
+  return <><MyPay key={session.id} nextPay={nextPay} statement={statement} document={document} corporate={manager || session.role === 'EMPLOYEE' || session.role === 'LEAD'} home={home} /><IssuedStatements actorId={session.id} /></>;
 }

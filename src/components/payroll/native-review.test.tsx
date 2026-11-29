@@ -108,4 +108,8 @@ it('names the external home Pay statements and retains the provider scope', () =
  const html = renderToStaticMarkup(<PayrollRuns recoveryScope="fictional-scope" view="home" />);
  expect(html).toContain('>Pay statements</h1>');
  expect(html).not.toContain('>Payroll</h1>');
+ expect(html).not.toContain('Prepare payroll');
+ expect(html).not.toContain('Approve payroll');
+ expect(html).not.toContain('Scheduled payday');
+ expect(html).toContain('/app/payroll-export');
 });

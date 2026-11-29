@@ -298,6 +298,15 @@ function PayrollHome({ current, data, state, today, canEditSettings, company, op
   current: OpenPayPeriod | null; data: PayrollRunsResponse | null; state: ReactNode; today: string; canEditSettings: boolean; company?: string; operation: Operation; tabs: PayrollTab[] | null;
 }) {
   const { runs: c, lang } = usePayrollCopy();
+  if (!data?.capabilities.internalCalculatorAvailable) {
+    const issued={href:'/app/payroll/issued',title:c.issuedStatements,detail:c.issuedStatementsLine};
+    const rows=[...(canEditSettings?[issued]:[]),{href:'/app/payroll-export',title:c.timeExports,detail:c.downloadHours},{href:'/app/timecards',title:c.timecards,detail:c.reviewTimecards},{href:'/app/payroll/history',title:c.generatedHistory,detail:c.externalScope}];
+    return <CorpPage className="c-payroll c-pay c-pay--home c-page--narrow" labelledBy="payroll-title">
+      <BScreen><BHero title={c.payStatements} titleId="b-payroll-title" sub={company}/><BStack>{state ?? <BCard><BList label={c.payStatements}>{rows.map(row=><BRow key={row.href} href={row.href} title={row.title} sub={row.detail}/>)}</BList></BCard>}</BStack></BScreen>
+      <CorpTitle id="payroll-title" title={c.payStatements} sub={company}/>
+      {state ?? <CorpCard label={c.payStatements}><CorpRows label={c.payStatements}>{rows.map(row=><li key={row.href}><CorpRow href={row.href} title={row.title} detail={row.detail} chevron/></li>)}</CorpRows></CorpCard>}
+    </CorpPage>;
+  }
   const runs = data?.runs ?? [];
   const open = currentRun(current, runs);
   const past = byCorrection([...runs].sort((a, b) => b.period.startDate.localeCompare(a.period.startDate) || b.createdAt.localeCompare(a.createdAt)))
@@ -372,6 +381,7 @@ function PayrollHome({ current, data, state, today, canEditSettings, company, op
       ]} /> : null}
     </BHero>
     <BStack>
+      {canEditSettings ? <BCard><BRow href="/app/payroll/issued" title={c.issuedStatements} sub={c.issuedStatementsLine} /></BCard> : null}
       <Feedback operation={operation} />
       {state ?? <>
         {data && oldest ? <BCard label={c.payPeriodsNoPayroll}><div className="b-notice"><BIcon tone="red"><BGlyph meaning="stop" /></BIcon>
@@ -427,6 +437,7 @@ function PayrollHome({ current, data, state, today, canEditSettings, company, op
   return <CorpPage className="c-payroll c-pay c-pay--home c-page--narrow" labelledBy="payroll-title">
     {bScreen}
     <CorpTitle id="payroll-title" title={data?.capabilities.internalCalculatorAvailable ? c.payroll : c.payStatements} sub={<><span className="c-pay__cadence">{sub}</span>{scope ? <span className="c-pay__scope">{scope}</span> : null}</>} actions={settings} />
+    {canEditSettings ? <Link href="/app/payroll/issued" className="c-link c-pay__tap">{c.issuedStatements}</Link> : null}
     <PayrollTabs items={tabs} current="/app/payroll" exportsHref={exportsHref} />
     <Feedback operation={operation} />
     {state ?? <>

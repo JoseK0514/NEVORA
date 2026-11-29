@@ -303,6 +303,7 @@ const FILES_READY=wording.filesReadyDownloadTheCSVAndItsTimeRecord;
  // Someone without payroll (a Manager) reaches Time exports from Timecards: the way back goes there, and the page isn't drawn
  // as a money page (its sidebar entry is Time).
  const payroll=!!tabs?.length;
+ const payrollTitle=tabs?.some(tab=>tab.href==='/app/payroll'&&tab.label==='Pay statements')?runsCopy[lang].payStatements:wording.payroll;
  // The verified export, for as long as this snapshot holds it (the files were listed under the same condition).
  const shown=ready&&result?result:null;
  // Back to the same form: the result leaves the screen; nothing is requested. Focus goes to the form's heading.
@@ -319,10 +320,10 @@ const FILES_READY=wording.filesReadyDownloadTheCSVAndItsTimeRecord;
     </form>
    </details>;
  return <div className={`c-page c-payroll c-pay c-exp c-page--narrow${payroll?'':' c-exp--time'}`} data-nv-page="" data-corp="" aria-labelledby="time-exports-title">
-  <CorpNav back={payroll?{href:'/app/payroll',label:wording.payroll}:{href:timecardsHref,label:wording.timecards}} title={wording.timeExports} phoneOnly/>
+  <CorpNav back={payroll?{href:'/app/payroll',label:payrollTitle}:{href:timecardsHref,label:wording.timecards}} title={wording.timeExports} phoneOnly/>
   {/* Phase 2 (G8): with Payroll's tabs (from 768) the band names the section and the selected tab names this page, so
     * "Time exports" isn't said twice; a Manager without the tabs keeps "Time exports". The phone band is unchanged. */}
-  <CorpTitle id="time-exports-title" title={(payroll ? wording.payroll : wording.timeExports)} wide/>
+  <CorpTitle id="time-exports-title" title={wording.timeExports} wide/>
   <PayrollTabs items={tabs} current="/app/payroll-export"/>
   <div className="c-field">
    <label className="c-field__label" htmlFor="time-export-period">{wording.week}</label>

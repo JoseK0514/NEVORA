@@ -713,3 +713,33 @@ it.each(['PDF', 'PUBLISH'])('external mode refuses queued native %s without crea
   expect((await document(proof, stored.id, f.db.executor)).bytes.subarray(0,5).toString()).toBe('%PDF-');
  }
 });
+
+import {uploadIssuedStatement,listIssuedStatements,issuedStatementDocument} from '../../lib/payroll/issued-statements';
+import {PDFDocument} from 'pdf-lib';
+it('stores original issued PDFs immutably, replays upload, and enforces current Owner/self download authority', async () => {
+ const pdf=await PDFDocument.create();pdf.addPage();const bytes=Buffer.from(await pdf.save());
+ const input={operationId:randomUUID(),employeeId:'c34-a',issuer:'Fictional payroll provider',reference:'F-001',startDate:'2026-10-05',endDate:'2026-10-11',payday:'2026-10-16',pdf:bytes.toString('base64')};
+ const [a,b]=await Promise.all([uploadIssuedStatement(proof,input,f.db.executor),uploadIssuedStatement(proof,input,f.db.executor)]);
+ expect(a).toEqual(b);
+ expect((await listIssuedStatements(proof,f.db.executor)).statements).toEqual([]);
+ expect((await listIssuedStatements(proof,f.db.executor,true)).statements).toEqual([a.statement]);
+ expect(await f.q('SELECT count(*)::int n FROM issued_pay_statements')).toEqual([{n:1}]);
+ await expect(uploadIssuedStatement(proof,{...input,reference:'different'},f.db.executor)).rejects.toThrow('PAYROLL_CONFLICT');
+ await expect(uploadIssuedStatement(proof,{...input,operationId:randomUUID(),employeeId:'missing'},f.db.executor)).rejects.toThrow('payroll_authorization');
+ await f.q("INSERT INTO employee_sessions VALUES(repeat('b',64),'c34-a',clock_timestamp()+interval '1 day',clock_timestamp()),(repeat('c',64),'c34-b',clock_timestamp()+interval '1 day',clock_timestamp())");
+ const employee={employee:{...proof.employee,id:'c34-a',role:'EMPLOYEE' as const},sessionTokenHash:'b'.repeat(64)};
+ const other={employee:{...proof.employee,id:'c34-b',role:'EMPLOYEE' as const},sessionTokenHash:'c'.repeat(64)};
+ expect((await listIssuedStatements(employee,f.db.executor)).statements).toEqual([a.statement]);
+ expect((await issuedStatementDocument(employee,a.statement.id,f.db.executor)).bytes).toEqual(bytes);
+ expect((await listIssuedStatements(other,f.db.executor)).statements).toEqual([]);
+ await expect(issuedStatementDocument(other,a.statement.id,f.db.executor)).rejects.toThrow('DOCUMENT_UNAVAILABLE');
+ await expect(uploadIssuedStatement(employee,input,f.db.executor)).rejects.toThrow('ACCESS_DENIED');
+ await expect(listIssuedStatements(employee,f.db.executor,true)).rejects.toThrow('payroll_authorization');
+ await f.q("UPDATE employees SET role='EMPLOYEE' WHERE id='c34-owner'");
+ await expect(issuedStatementDocument(proof,a.statement.id,f.db.executor)).rejects.toThrow('payroll_authorization');
+ await expect(f.q("UPDATE issued_pay_statements SET reference='changed'")).rejects.toThrow('immutable');
+ await expect(f.q('DELETE FROM issued_pay_statements')).rejects.toThrow('immutable');
+ expect((await issuedStatementDocument(employee,a.statement.id,f.db.executor)).bytes).toEqual(bytes);
+ await f.q("DELETE FROM employee_sessions WHERE employee_id='c34-a'");
+ await expect(issuedStatementDocument(employee,a.statement.id,f.db.executor)).rejects.toThrow();
+});
