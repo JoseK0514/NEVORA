@@ -1,0 +1,119 @@
+[
+  {
+    "role": "Employee",
+    "width": 390,
+    "locale": "en-US",
+    "start": "/app/help",
+    "label": "Fix a missed punch",
+    "href": "/app/my-time?view=corrections&edit=new",
+    "headings": [
+      "Fix my time"
+    ],
+    "landed": "/app/my-time",
+    "overflow": false
+  },
+  {
+    "role": "Employee",
+    "width": 390,
+    "locale": "en-US",
+    "start": "/app/help",
+    "label": "Swap or give away a shift",
+    "href": "/app/schedule?intent=swap",
+    "headings": [
+      "Schedule",
+      "Open shifts",
+      "No shifts to swap this week",
+      "Coming upToday"
+    ],
+    "landed": "/app/schedule",
+    "overflow": false
+  },
+  {
+    "role": "Owner",
+    "width": 1440,
+    "locale": "en-US",
+    "start": "/app/help",
+    "label": "Add an employee",
+    "href": "/app/employees/new",
+    "headings": [
+      "Add employee"
+    ],
+    "landed": "/app/employees/new",
+    "overflow": false
+  },
+  {
+    "role": "Owner",
+    "width": 1440,
+    "locale": "en-US",
+    "start": "/app/notifications",
+    "label": "Review team requests",
+    "href": "/app/requests/hub",
+    "headings": [
+      "Requests",
+      "Review",
+      "History",
+      "Availability"
+    ],
+    "landed": "/app/requests/hub",
+    "overflow": false
+  },
+  {
+    "role": "Employee",
+    "width": 768,
+    "locale": "es-PR",
+    "start": "/app/help",
+    "label": "Corregir un ponche",
+    "href": "/app/my-time?view=corrections&edit=new",
+    "headings": [
+      "Corregir mi tiempo"
+    ],
+    "landed": "/app/my-time",
+    "overflow": false
+  },
+  {
+    "role": "Employee",
+    "width": 768,
+    "locale": "es-PR",
+    "start": "/app/help",
+    "label": "Cambiar o ceder un turno",
+    "href": "/app/schedule?intent=swap",
+    "headings": [
+      "Horario",
+      "Tu semana",
+      "Turnos disponibles",
+      "No hay turnos para cambiar esta semana",
+      "PróximosHoy"
+    ],
+    "landed": "/app/schedule",
+    "overflow": false
+  },
+  {
+    "role": "Owner",
+    "width": 390,
+    "locale": "es-PR",
+    "start": "/app/help",
+    "label": "Añadir un empleado",
+    "href": "/app/employees/new",
+    "headings": [
+      "Añadir empleado"
+    ],
+    "landed": "/app/employees/new",
+    "overflow": false
+  },
+  {
+    "role": "Owner",
+    "width": 390,
+    "locale": "es-PR",
+    "start": "/app/notifications",
+    "label": "Revisar solicitudes del equipo",
+    "href": "/app/requests/hub",
+    "headings": [
+      "Solicitudes",
+      "Revisar",
+      "Historial",
+      "Disponibilidad"
+    ],
+    "landed": "/app/requests/hub",
+    "overflow": false
+  }
+]

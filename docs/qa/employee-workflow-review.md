@@ -1,5 +1,7 @@
 # Employee and Owner workflow review
 
+The [joint Employee and Owner follow-up](joint-workflow-usability.md) has the current routes for posted shifts, time-off history, agreed hours and account settings.
+
 ## What changed for an employee
 
 A fictional employee could claim a posted shift, yet their phone said **No open shifts**. Schedule counted coworkers’ offers and treated zero as the answer for management postings too. Separately, a cancelled approval said **You withdrew it**, a list of mixed requests sent people to leave-only history, and hours spanning Sunday night were assigned to the week of clock-in. Each screen made a plausible statement from incomplete information. The changes below connect the existing employee and management records.
