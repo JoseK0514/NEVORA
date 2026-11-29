@@ -37,6 +37,8 @@ it("puts the Owner's question ahead of optional tools and a long conversation", 
   for (const later of ['id="oa-briefing"', 'class="oa-tools"', 'id="oa-priorities"']) {
     expect(html.indexOf(later)).toBeGreaterThan(question);
   }
+  expect(html).toContain('<summary>Tools and saved work</summary>');
+  expect(html).not.toMatch(/<details[^>]*id="oa-extra"[^>]* open/);
   expect(html).not.toMatch(/<details[^>]*class="oa-fold oa-history"[^>]* open/);
 });
 it("offers both explicit workflows without a provider and renders server-owned exact proposals", () => {

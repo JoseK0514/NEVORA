@@ -215,7 +215,7 @@ it.sequential.each(["chromium", "webkit"] as const)("checks Owner Rondo AI again
                 .locator("#desktop-primary-navigation")
                 .getByRole("link", { name: "Rondo AI", exact: true })
                 .click();
-              await page.waitForURL(origin + "/app/ai-manager");
+              await page.waitForURL(origin + "/app/ai-manager"); await page.getByText('Tools and saved work', {exact: true}).click();
               await page
                 .getByText("Answers to typed questions are off", {
                   exact: true,
@@ -243,7 +243,7 @@ it.sequential.each(["chromium", "webkit"] as const)("checks Owner Rondo AI again
               expect(await app.database.executor.query({ text: "SELECT status FROM schedules WHERE week_start=$1", values: [coverageDate] })).toEqual([{ status: 'DRAFT' }]);
               expect(await app.database.executor.query({ text: "SELECT count(*)::int n FROM notifications", values: [] })).toEqual(beforeNotifications);
               checks.push(engine + ': real proposal preview and canonical draft confirmation; no publication or notifications');
-              await page.goto(origin + '/app/ai-manager');
+              await page.goto(origin + '/app/ai-manager'); await page.getByText('Tools and saved work', {exact: true}).click();
               const publishedDate = engine === 'chromium' ? '2030-10-21' : '2030-10-28';
               await app.database.executor.query({ text: "INSERT INTO schedules(id,location_id,week_start,status,created_by) VALUES($1,'loc-1',$2,'PUBLISHED','QAOWNER')", values: ['oa-published-' + engine, publishedDate] });
               await page.getByLabel('Coverage date', { exact: true }).fill(publishedDate);
@@ -261,7 +261,7 @@ it.sequential.each(["chromium", "webkit"] as const)("checks Owner Rondo AI again
               await page.getByText('Replacement saved.', { exact: true }).waitFor();
               expect(await app.database.executor.query({ text: "SELECT count(*)::int n FROM schedule_publication_revisions WHERE week_start=$1", values: [publishedDate] })).toEqual([{ n: 1 }]);
               checks.push(engine + ': published replacement waits for explicit Publish change confirmation with notification disclosure; keyboard confirmation and canonical revision receipt');
-              await page.goto(origin + '/app/ai-manager');
+              await page.goto(origin + '/app/ai-manager'); await page.getByText('Tools and saved work', {exact: true}).click();
               await page.getByLabel('Period start', { exact: true }).fill('2026-10-01');
               await page.getByLabel('Period end', { exact: true }).fill('2026-10-07');
               await page.getByLabel('Review language', { exact: true }).selectOption('es');
@@ -282,7 +282,7 @@ it.sequential.each(["chromium", "webkit"] as const)("checks Owner Rondo AI again
               // The briefing scenario mutates loc-1. Keep that owned fixture current at every business-local hour,
               // independently of the earlier 08:00–12:00 proposal fixture and the ordering of loc-2 issues.
               await app.database.executor.query({ text: "UPDATE location_coverage_windows SET start_time='00:00',end_time='24:00' WHERE location_id='loc-1'", values: [] });
-              await page.reload();
+              await page.reload(); await page.getByText('Tools and saved work', {exact: true}).click();
               await page.getByText('Answers to typed questions are off', { exact: true }).waitFor();
               const attention = page.getByRole("region", { name: "Needs your attention", exact: true });
               await attention.getByRole("heading", { name: "Needs your attention", exact: true }).waitFor();
@@ -297,7 +297,7 @@ it.sequential.each(["chromium", "webkit"] as const)("checks Owner Rondo AI again
               await page.getByText("Briefing choice saved. Current records were checked again.", { exact: true }).waitFor();
               await firstIssue.getByRole("button", { name: "Later · 1 hour", exact: true }).click();
               await page.getByText("Briefing choice saved. Current records were checked again.", { exact: true }).waitFor();
-              await page.reload();
+              await page.reload(); await page.getByText('Tools and saved work', {exact: true}).click();
               await attention.getByRole("button", { name: "Restore to briefing", exact: true }).first().click();
               await page.getByText("Briefing choice saved. Current records were checked again.", { exact: true }).waitFor();
               expect(await firstIssue.getByRole("button", { name: "Tracking", exact: true }).count()).toBe(1);
@@ -319,17 +319,7 @@ it.sequential.each(["chromium", "webkit"] as const)("checks Owner Rondo AI again
               await attention.getByRole("button", { name: "Check again", exact: true }).click();
               await attention.getByText("Coverage rules are now configured.", { exact: true }).waitFor();
               checks.push(engine + ": actual briefing track/defer/reload/restore, changed-evidence reappearance and canonical setup resolution");
-              await page
-                .getByRole("button", {
-                  name: "What needs my attention today?",
-                  exact: true,
-                })
-                .click();
-              expect(
-                await page
-                  .getByLabel("Your question", { exact: true })
-                  .inputValue(),
-              ).toBe("What needs my attention today?");
+              expect(await page.getByText("Starter questions", {exact: true}).count()).toBe(0);
               for (const width of [320, 390, 1440]) {
                 await page.setViewportSize({ width, height: 1000 });
                 expect(
@@ -379,7 +369,7 @@ it.sequential.each(["chromium", "webkit"] as const)("checks Owner Rondo AI again
               await page
                 .getByText("Priorities saved.", { exact: true })
                 .waitFor();
-              await page.reload();
+              await page.reload(); await page.getByText('Tools and saved work', {exact: true}).click();
               await page
                 .getByText("Answers to typed questions are off", {
                   exact: true,
@@ -590,6 +580,9 @@ it.sequential.each(["chromium", "webkit"] as const)("checks Owner Rondo AI again
               await page
                 .getByRole("button", { name: "Refresh history", exact: true })
                 .click();
+              await page.getByText("Starter questions", {exact: true}).click();
+              await page.getByRole("button", {name: "What needs my attention today?", exact: true}).click();
+              expect(await page.getByLabel("Your question", {exact: true}).inputValue()).toBe("What needs my attention today?");
               await page
                 .getByLabel("Your question", { exact: true })
                 .fill("Fixture question");

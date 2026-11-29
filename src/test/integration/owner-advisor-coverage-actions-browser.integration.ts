@@ -42,7 +42,7 @@ it("reviews exact coverage, blocks stale saves, recovers a real lost reply and v
         const entryTarget=await advisorEntry.evaluate((el:HTMLElement)=>{const r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,hit=document.elementFromPoint(x,y);return {width:innerWidth,height:innerHeight,rect:r.toJSON(),owned:hit===el||(hit!==null&&el.contains(hit))};});
         await writeFile(resolve(evidence,engine+"-entry-pointer.json"),JSON.stringify(entryTarget,null,2));
         expect(entryTarget.owned,"Ordinary scrolling must expose the real Rondo AI link to pointer input").toBe(true);
-        await advisorEntry.click();await page.waitForURL(origin+"/app/ai-manager");
+        await advisorEntry.click();await page.waitForURL(origin+"/app/ai-manager"); await page.getByText('Tools and saved work', {exact: true}).click();
         await page.getByRole("button",{name:"Compare day plans",exact:true}).waitFor();
         const date=index===0?"2030-10-07":"2030-10-14";
         await page.getByLabel("Coverage date",{exact:true}).fill(date);

@@ -85,6 +85,7 @@ export function AdvisorScreen({
     selectTask?: (id: string | null) => void;
   };
 }) {
+  const [toolsOpen, setToolsOpen] = useState(false);
   const hookLang = useAdvisorLang();
   const lang = langProp ?? hookLang;
   const t = ADVISOR_COPY[lang].screen;
@@ -119,8 +120,7 @@ export function AdvisorScreen({
                 action={{ label: t.refreshHistory, onClick: actions.refresh }} />}
         </CorpCard>
       ) : (
-        <div className="oa-layout">
-          <div className="oa-main">
+        <div className="oa-main">
             <CorpSection id="oa-conversation" label={t.conversation}>
               <CorpCard as="div">
                 {current.connection === "unavailable" && (
@@ -170,6 +170,7 @@ export function AdvisorScreen({
                     <textarea
                       className="c-in oa-area"
                       id="oa-question"
+                      required
                       maxLength={2000}
                       rows={4}
                       value={view.question}
@@ -184,7 +185,7 @@ export function AdvisorScreen({
                       aria-describedby="oa-question-limit"
                     />
                     <span id="oa-question-limit" className="c-field__help oa-help">
-                      {t.characters(view.question.length)}
+                      {current.connection === "available" && !view.question.trim() && t.questionHint + " "}{t.characters(view.question.length)}
                     </span>
                   </div>
                   <div className="oa-acts oa-acts--end">
@@ -211,98 +212,104 @@ export function AdvisorScreen({
                 </details>}
               </CorpCard>
             </CorpSection>
-            {current.attention && <AttentionSection briefing={current.attention} disabled={disabled} saving={view.busy === "review"} review={(id, disposition) => actions.reviewItem?.(id, disposition)} refresh={actions.refresh} clock={clock} lang={lang} />}
-            <CorpSection id="oa-briefing" label={t.liveBriefing}
-              aside={<button type="button" className="c-link oa-headbtn" onClick={actions.refresh}>{t.refreshHistory}</button>}>
-              <CorpCard as="div">
-                {data ? (
-                  <>
-                    <p className="oa-facts oa-pad oa-pad--top">
-                      <BSegs parts={[data.companyName, dayText(data.date, lang, year),
-                        <>{`${t.observed} `}<time dateTime={current.briefing.observedAt}>{whenText(current.briefing.observedAt, clock.timeZone, clock.today, lang)}</time></>]} />
-                    </p>
-                    <CorpStats items={[
-                      { label: t.stats.scheduled, value: data.counts.scheduled },
-                      { label: t.stats.clockedIn, value: data.counts.clockedIn },
-                      { label: t.stats.late, value: data.counts.late },
-                      { label: t.stats.notClockedIn, value: data.counts.notClockedIn },
-                    ]} />
-                  </>
-                ) : (
-                  <BState kind="failed" silent title={t.briefingUnavailable} line={t.refreshToTry} />
-                )}
-                {current.briefing.partial && data && (
-                  <div className="oa-pad"><BCallout tone="amber">{t.briefingPartial}</BCallout></div>
-                )}
-                <Sources sources={current.briefing.sources} clock={clock} t={t} lang={lang} shownAt={data ? whenText(current.briefing.observedAt, clock.timeZone, clock.today, lang) : undefined} />
-              </CorpCard>
-            </CorpSection>
-            <WorkflowControls weeklyEnabled={tools.weekly} date={workDate} disabled={disabled} inspect={tool => actions.inspect?.(tool)} lang={lang} />
             {coverage && <CoverageActionPanel view={coverage.view} actions={coverage.actions} />}
-          </div>
-          {TOOLS.some(tool => tools[tool.key]) && <nav className="oa-tools" aria-label={t.toolsLabel}>
-            <CorpCard as="div">
-              <CorpRows>
-                {TOOLS.filter(tool => tools[tool.key]).map(tool => <li key={tool.href}><CorpRow one href={tool.href} icon={tool.icon} title={t.tools[tool.key]} /></li>)}
-              </CorpRows>
-            </CorpCard>
-          </nav>}
-          <div className="oa-side">
-            <CorpSection id="oa-priorities" label={t.priorities}>
-              <CorpCard as="div">
-                <CorpBody>
-                  <form
-                    className="oa-form"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      actions.save();
-                    }}
-                  >
-                    <p className="oa-lede">{t.prioritiesLede}</p>
-                    <div className="c-field">
-                      <label className="c-field__label" htmlFor="oa-priority-edit">{t.yourPriorities}</label>
-                      <textarea
-                        className="c-in oa-area"
-                        id="oa-priority-edit"
-                        rows={5}
-                        maxLength={2000}
-                        value={view.priorities}
-                        onChange={(e) => actions.editPriorities(e.target.value)}
-                        disabled={!!view.busy}
-                        aria-describedby="oa-priorities-limit"
-                      />
-                      <span id="oa-priorities-limit" className="c-field__help oa-help">
-                        {t.characters(view.priorities.length)}
-                      </span>
-                    </div>
-                    {view.conflict && (
-                      <BCallout tone="amber" role="alert" heading="h3" title={t.savedPriorities}
-                        action={{ label: t.reviewedSaved, onClick: actions.reviewConflict }}>
-                        <p className="oa-plain">{current.profile.priorities || t.noneSaved}</p>
-                      </BCallout>
-                    )}
-                    <div className="oa-acts oa-acts--end">
-                      <CorpButton type="submit" kind="secondary" size="md" className="b-rowact b-rowact--go" disabled={disabled || !view.dirty || view.conflict}>
-                        {view.busy === "save" ? t.saving : t.savePriorities}
-                      </CorpButton>
-                    </div>
-                  </form>
-                </CorpBody>
-                {saved && actions.changeNotebook ? <NotebookPanel
-                  notebook={saved}
-                  date={workDate}
-                  disabled={disabled}
-                  change={actions.changeNotebook}
-                  selectTask={id => {
-                    actions.selectTask?.(id);
-                    document.getElementById("oa-question")?.focus();
-                  }}
-                  inspect={tool => actions.inspect?.(tool)}
-                  clock={clock}
-                /> : <p className="oa-foot oa-foot--card">{t.notebookUnavailable}</p>}
-              </CorpCard>
-            </CorpSection>
-          </div>
+            <details id="oa-extra" className="oa-fold" open={toolsOpen} onToggle={event => setToolsOpen(event.currentTarget.open)}>
+              <summary>{t.toolsAndWork}</summary>
+              <div className="oa-layout">
+                <div className="oa-main">
+                  {current.attention && <AttentionSection briefing={current.attention} disabled={disabled} saving={view.busy === "review"} review={(id, disposition) => actions.reviewItem?.(id, disposition)} refresh={actions.refresh} clock={clock} lang={lang} />}
+                  <CorpSection id="oa-briefing" label={t.liveBriefing}
+                    aside={<button type="button" className="c-link oa-headbtn" onClick={actions.refresh}>{t.refreshHistory}</button>}>
+                    <CorpCard as="div">
+                      {data ? (
+                        <>
+                          <p className="oa-facts oa-pad oa-pad--top">
+                            <BSegs parts={[data.companyName, dayText(data.date, lang, year),
+                              <>{`${t.observed} `}<time dateTime={current.briefing.observedAt}>{whenText(current.briefing.observedAt, clock.timeZone, clock.today, lang)}</time></>]} />
+                          </p>
+                          <CorpStats items={[
+                            { label: t.stats.scheduled, value: data.counts.scheduled },
+                            { label: t.stats.clockedIn, value: data.counts.clockedIn },
+                            { label: t.stats.late, value: data.counts.late },
+                            { label: t.stats.notClockedIn, value: data.counts.notClockedIn },
+                          ]} />
+                        </>
+                      ) : (
+                        <BState kind="failed" silent title={t.briefingUnavailable} line={t.refreshToTry} />
+                      )}
+                      {current.briefing.partial && data && (
+                        <div className="oa-pad"><BCallout tone="amber">{t.briefingPartial}</BCallout></div>
+                      )}
+                      <Sources sources={current.briefing.sources} clock={clock} t={t} lang={lang} shownAt={data ? whenText(current.briefing.observedAt, clock.timeZone, clock.today, lang) : undefined} />
+                    </CorpCard>
+                  </CorpSection>
+                  <WorkflowControls weeklyEnabled={tools.weekly} date={workDate} disabled={disabled} inspect={tool => actions.inspect?.(tool)} lang={lang} />
+                </div>
+                {TOOLS.some(tool => tools[tool.key]) && <nav className="oa-tools" aria-label={t.toolsLabel}>
+                  <CorpCard as="div">
+                    <CorpRows>
+                      {TOOLS.filter(tool => tools[tool.key]).map(tool => <li key={tool.href}><CorpRow one href={tool.href} icon={tool.icon} title={t.tools[tool.key]} /></li>)}
+                    </CorpRows>
+                  </CorpCard>
+                </nav>}
+                <div className="oa-side">
+                  <CorpSection id="oa-priorities" label={t.priorities}>
+                    <CorpCard as="div">
+                      <CorpBody>
+                        <form
+                          className="oa-form"
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            actions.save();
+                          }}
+                        >
+                          <p className="oa-lede">{t.prioritiesLede}</p>
+                          <div className="c-field">
+                            <label className="c-field__label" htmlFor="oa-priority-edit">{t.yourPriorities}</label>
+                            <textarea
+                              className="c-in oa-area"
+                              id="oa-priority-edit"
+                              rows={5}
+                              maxLength={2000}
+                              value={view.priorities}
+                              onChange={(e) => actions.editPriorities(e.target.value)}
+                              disabled={!!view.busy}
+                              aria-describedby="oa-priorities-limit"
+                            />
+                            <span id="oa-priorities-limit" className="c-field__help oa-help">
+                              {t.characters(view.priorities.length)}
+                            </span>
+                          </div>
+                          {view.conflict && (
+                            <BCallout tone="amber" role="alert" heading="h3" title={t.savedPriorities}
+                              action={{ label: t.reviewedSaved, onClick: actions.reviewConflict }}>
+                              <p className="oa-plain">{current.profile.priorities || t.noneSaved}</p>
+                            </BCallout>
+                          )}
+                          <div className="oa-acts oa-acts--end">
+                            <CorpButton type="submit" kind="secondary" size="md" className="b-rowact b-rowact--go" disabled={disabled || !view.dirty || view.conflict}>
+                              {view.busy === "save" ? t.saving : t.savePriorities}
+                            </CorpButton>
+                          </div>
+                        </form>
+                      </CorpBody>
+                      {saved && actions.changeNotebook ? <NotebookPanel
+                        notebook={saved}
+                        date={workDate}
+                        disabled={disabled}
+                        change={actions.changeNotebook}
+                        selectTask={id => {
+                          actions.selectTask?.(id);
+                          document.getElementById("oa-question")?.focus();
+                        }}
+                        inspect={tool => actions.inspect?.(tool)}
+                        clock={clock}
+                      /> : <p className="oa-foot oa-foot--card">{t.notebookUnavailable}</p>}
+                    </CorpCard>
+                  </CorpSection>
+                </div>
+              </div>
+            </details>
         </div>
       )}
     </CorpPage>

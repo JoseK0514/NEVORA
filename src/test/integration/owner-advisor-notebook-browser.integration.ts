@@ -43,7 +43,7 @@ it("persists private goals and tasks through the real Owner app, preserves delib
         await page.waitForURL(origin + "/app");
         await page.locator(".app-shell.nevora-portal").waitFor();await page.waitForFunction(() => document.querySelector(".portal-notification-bell")?.getAttribute("data-state") === "ready");
         await page.locator("#desktop-primary-navigation").getByRole("link", { name: "Rondo AI", exact: true }).click();
-        await page.waitForURL(origin + "/app/ai-manager");
+        await page.waitForURL(origin + "/app/ai-manager"); await page.getByText('Tools and saved work', {exact: true}).click();
         await page.getByRole("button", { name: "Add goal", exact: true }).waitFor();
         expect(await page.getByRole("button", { name: "Ask", exact: true }).isDisabled()).toBe(true);
 
@@ -75,7 +75,7 @@ it("persists private goals and tasks through the real Owner app, preserves delib
         await taskEditor.getByRole("button", { name: "Save task", exact: true }).click();
         await taskEditor.waitFor({ state: "hidden" });
         await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
-        await page.reload();
+        await page.reload(); await page.getByText('Tools and saved work', {exact: true}).click();
         await page.getByRole("button", { name: "Add goal", exact: true }).waitFor();
         await page.getByText(goalText, { exact: true }).waitFor();
         const taskA = page.locator(".oa-notebook li").filter({ has: page.getByRole("heading", { name: objectiveA, exact: true }) });

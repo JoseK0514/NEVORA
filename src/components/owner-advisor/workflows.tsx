@@ -55,7 +55,7 @@ export function WorkflowControls({ date, disabled, inspect, weeklyEnabled, lang:
           </div>
           <div className="oa-acts">
             <CorpButton type="submit" kind="secondary" size="md" className="b-rowact b-rowact--go" disabled={disabled}>{t.prepareOptions}</CorpButton>
-            <CorpButton kind="secondary" size="md" className="b-rowact b-rowact--go" disabled={disabled} onClick={e => { if (e.currentTarget.form?.reportValidity()) inspect({ name: "coverage_plan", args: { date: coverageDate } }); }}>{t.compare}</CorpButton>
+            <CorpButton type="button" kind="secondary" size="md" className="b-rowact b-rowact--go" disabled={disabled} onClick={e => { if (e.currentTarget.form?.reportValidity()) inspect({ name: "coverage_plan", args: { date: coverageDate } }); }}>{t.compare}</CorpButton>
           </div>
         </form>
         <form className="oa-check" aria-labelledby="oa-check-period" onSubmit={e => { e.preventDefault(); inspect({ name: "attendance_payroll_review", args: { startDate, endDate, language } }); }}>
