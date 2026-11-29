@@ -172,7 +172,11 @@ export async function runScenario({app,page,context,engine,width,evidenceDirecto
   await noUrl();
  });
  await step('Revocation status, client caveats, responsive keyboard controls and token-free capture',async()=>{
-  assert(await panel.getByText('Your calendar app picks up schedule changes the next time it refreshes, which can take a while.',{exact:true}).isVisible());assert(await panel.getByText('Anyone with it can see your shift times and locations.',{exact:true}).isVisible(),'The link card says who can see the shifts');
+  assert(await panel.getByText('Your calendar app may take time to show changes.',{exact:false}).isVisible());
+  const currentSchedule=panel.getByRole('link',{name:'View your current schedule',exact:true});
+  assert(await currentSchedule.isVisible());
+  assert.equal(await currentSchedule.getAttribute('href'),'/app/schedule');
+  assert(await panel.getByText('Anyone with it can see your shift times and locations.',{exact:true}).isVisible(),'The link card says who can see the shifts');
   await page.bringToFront();const revoke=management().getByRole('button',{name:'Turn off link',exact:true});await revoke.scrollIntoViewIfNeeded();await revoke.focus();assert(await revoke.evaluate(e=>e===document.activeElement),'Revoke has native keyboard focus before Enter');await page.keyboard.press('Enter');
   // Enter opens the consequence confirmation, which takes focus and states the client caveat. Native Tab reaches Keep current
   // link first (the safe choice), then the red Revoke link, and Enter presses it.

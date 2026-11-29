@@ -145,6 +145,7 @@ export function EmployeeCalendarB({status, url, paused, busy, notice, pendingKin
           </> : <>
             {/* Phase 9 (spec 2.2): privacy information is the kit's teal callout with ShieldCheck (no circle in a tint). */}
             <BCallout tone="teal" icon="privacy" title={t.privateTitle}>{t.privateText}</BCallout>
+            {active && <p className="eb-help-note">{t.calendarDelay} <Link className="eb-help-note__a" href="/app/schedule">{t.currentSchedule}</Link></p>}
             {unknown ? <p className="eb-para">{t.unknown}</p>
               : active ? currentUrl ? <div className="eb-in">
                 <label className="eb-label" htmlFor="b-calendar-link">{t.linkLabel}</label>

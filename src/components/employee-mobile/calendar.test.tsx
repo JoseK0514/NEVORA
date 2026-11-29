@@ -48,3 +48,11 @@ it('Direction B phone screen: the link card with its chip, the keep-it-private n
  const denied=phone(<CalendarSubscriptionView {...base} status={{state:'unauthorized',reason:'access_denied'}}/>);expect(denied).toContain('href="/login"');expect(denied).not.toContain('Set up your calendar app');
  const page=renderToStaticMarkup(<CalendarSubscriptionView {...base} url="PRIVATE-ONCE"/>),ids=[...page.matchAll(/\sid="([^"]+)"/g)].map(match=>match[1]);expect(new Set(ids).size).toBe(ids.length);
 });
+
+it('shows where to find current shifts while a subscribed calendar catches up', () => {
+ const active = phone(<CalendarSubscriptionView {...base}/>);
+ expect(active).toContain('Your calendar app may take time to show changes.');
+ expect(active).toMatch(/href="\/app\/schedule"[^>]*>View your current schedule<\/a>/);
+ const unauthorized = phone(<CalendarSubscriptionView {...base} status={{state:'unauthorized',reason:'access_denied'}}/>);
+ expect(unauthorized).not.toContain('View your current schedule');
+});
