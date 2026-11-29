@@ -243,6 +243,7 @@ const en = {
   title: 'Time corrections', heading: 'Correction requests',
   headerNote: 'Fixes to past clock times wait here for your decision. The original Clocker record is kept.',
   retry: 'Retry same decision',
+  readRetry: 'Try again', readFailed: 'Corrections didn’t load.',
   // States
   modes: {
     loading: 'Loading correction requests', offline: 'Correction requests unavailable offline', reconnecting: 'Reconnecting to correction requests',
@@ -285,6 +286,7 @@ const es: typeof en = {
   title: copy.es.timeCorrections, heading: copy.es.correctionRequests,
   headerNote: copy.es.fixesToPastClockTimesWaitHereForYourDecision,
   retry: copy.es.retrySameDecision,
+  readRetry: 'Intentar de nuevo', readFailed: 'No pudimos cargar las correcciones.',
   modes: {
     loading: copy.es.loadingCorrectionRequests, offline: copy.es.correctionRequestsUnavailableOffline, reconnecting: copy.es.reconnectingToCorrectionRequests,
     unavailable: copy.es.correctionRequestsUnavailable, access_lost: copy.es.correctionAccessEnded, not_allowed: copy.es.youDonTHaveAccessToTimeCorrections, paused: copy.es.updatesPaused,

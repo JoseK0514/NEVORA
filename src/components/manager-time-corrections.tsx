@@ -95,6 +95,7 @@ export function ManagerTimeCorrectionsSurface({
   notice,
   onDecision,
   onRetry,
+  onReadRetry,
   retry,
   band,
   lang:langProp,
@@ -112,6 +113,8 @@ export function ManagerTimeCorrectionsSurface({
   notice:string|null;
   onDecision:(item:ManagerCorrectionItem,decision:'APPROVE'|'REJECT')=>void;
   onRetry:()=>void;
+  /** Restarts the protected queue read; never replays a decision. */
+  onReadRetry?:()=>void;
   retry:CorrectionReviewCommand|null;
 }){
   const portalLang=usePortalLang(),lang=langProp??portalLang,t=managerTimeCorrectionsCopy(lang);
@@ -136,7 +139,7 @@ export function ManagerTimeCorrectionsSurface({
     </header>
     {notice?<CorrectionNotice notice={notice} last={!!ready&&!ready.requests.length} lang={lang}/>:null}
     {retry?<button className="manager-corrections-retry" type="button" disabled={busyId!==null||mode!=='ready'} onClick={onRetry}>{t.retry}</button>:null}
-    {mode!=='ready'?<div className="manager-corrections-empty" role="status"><strong>{t.modes[mode]}</strong><small>{mode==='access_lost'?t.accessLostLine:mode==='not_allowed'?t.notAllowedLine:t.didntLoad}</small></div>:
+    {mode==='unavailable'&&onReadRetry?<div className="manager-corrections-state"><BState kind="failed" title={t.modes.unavailable} line={t.readFailed} action={{label:t.readRetry,onClick:onReadRetry}}/></div>:mode!=='ready'?<div className="manager-corrections-empty" role="status"><strong>{t.modes[mode]}</strong><small>{mode==='access_lost'?t.accessLostLine:mode==='not_allowed'?t.notAllowedLine:t.didntLoad}</small></div>:
       ready?.requests.length?<div className="manager-corrections-list">
         {ready.requests.map(item=><article className="manager-correction-row" key={item.id} tabIndex={-1} id={`correction-${item.id}`}>
           <div className="manager-correction-topline">
@@ -173,6 +176,7 @@ export function ManagerTimeCorrections({actorId,authority,band}:{actorId?:string
   const [notice,setNotice]=useState<string|null>(()=>recovery?.read()?unknownNotice:null);
   const [retry,setRetry]=useState<CorrectionReviewCommand|null>(()=>recovery?.read()??null);
   const authorityLost=useRef(false);
+  const retryRead=useRef<(()=>void)|null>(null);
   const commandEpoch=useRef(0);
   useEffect(()=>{
     let resumeMode:CorrectionQueueConnection='loading',active=false,disposed=false;
@@ -189,11 +193,12 @@ export function ManagerTimeCorrections({actorId,authority,band}:{actorId?:string
     const clear=(mode:CorrectionQueueConnection)=>{active=false;resumeMode=mode;controller.pause();setNotice(pausedCorrectionNotice);};
     const refresh=(event?:Event)=>{if(event?.type==='focus'&&event.target!==window)return;
       if(event?.type==='focus'&&active){authorityProbe?.abort();const probe=new AbortController();authorityProbe=probe;void fetchManagerTimeCorrections(probe.signal,actorId,authority).then(next=>{if(disposed||probe.signal.aborted)return;if(reviewAccessLost(next)){authorityLost.current=true;advanceCommandEpoch();clear('access_lost');setSnapshot(next);recovery?.clear();setRetry(null);setNotice(null);}}).catch(()=>{if(!disposed&&!probe.signal.aborted)clear('unavailable');});return;}if(document.visibilityState!=='hidden'&&navigator.onLine){active=true;resumeMode='loading';controller.start();}};
+    retryRead.current=()=>refresh();
     const reconnect=()=>{if(document.visibilityState!=='hidden'&&navigator.onLine){active=true;resumeMode='reconnecting';controller.start();}};
     const offline=()=>clear('offline'),hide=(event?:Event)=>{if(visibleWindowBlur(event))return;clear('paused');},visibility=()=>document.visibilityState==='hidden'?hide():refresh();
     if(navigator.onLine&&document.visibilityState!=='hidden')refresh();else clear(navigator.onLine?'paused':'offline');
     window.addEventListener(changedEvent,refresh);window.addEventListener('focus',refresh);window.addEventListener('pageshow',refresh);window.addEventListener('storage',refresh);window.addEventListener('online',reconnect);window.addEventListener('offline',offline);window.addEventListener('pagehide',hide);window.addEventListener('blur',hide);document.addEventListener('visibilitychange',visibility);
-    return()=>{disposed=true;authorityProbe?.abort();advanceCommandEpoch();controller.stop();window.removeEventListener(changedEvent,refresh);window.removeEventListener('focus',refresh);window.removeEventListener('pageshow',refresh);window.removeEventListener('storage',refresh);window.removeEventListener('online',reconnect);window.removeEventListener('offline',offline);window.removeEventListener('pagehide',hide);window.removeEventListener('blur',hide);document.removeEventListener('visibilitychange',visibility);};
+    return()=>{retryRead.current=null;disposed=true;authorityProbe?.abort();advanceCommandEpoch();controller.stop();window.removeEventListener(changedEvent,refresh);window.removeEventListener('focus',refresh);window.removeEventListener('pageshow',refresh);window.removeEventListener('storage',refresh);window.removeEventListener('online',reconnect);window.removeEventListener('offline',offline);window.removeEventListener('pagehide',hide);window.removeEventListener('blur',hide);document.removeEventListener('visibilitychange',visibility);};
   },[actorId,authority,recovery]);
 
   const send=async(command:CorrectionReviewCommand)=>{
@@ -224,6 +229,7 @@ export function ManagerTimeCorrections({actorId,authority,band}:{actorId?:string
     retry={retry}
     band={band}
     onRetry={()=>{if(retry)void send(retry);}}
+    onReadRetry={()=>retryRead.current?.()}
     onDecision={(item,decision)=>void send({operationId:crypto.randomUUID(),requestId:item.id,expectedRevision:item.revision,decision})}
   />;
 }

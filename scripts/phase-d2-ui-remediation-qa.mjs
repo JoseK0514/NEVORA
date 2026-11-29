@@ -2,6 +2,8 @@ import {boundCorrectionPost} from './phase-d-correction-http-fixture.mjs';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {join} from 'node:path';
+import {createRequire} from 'node:module';
+import {finishResponseByDeadline,runBeforeRecoveryDeadline} from './browser-response-deadline.mjs';
 import {Temporal} from '@js-temporal/polyfill';
 import {hashPassword} from '../src/lib/auth/password.ts';
 import {addDays,weekStartFor} from '../src/lib/date-utils.ts';
@@ -43,7 +45,7 @@ export async function verifyD2UiRemediation({app,browser,engine,evidence,report,
  await cell.observeContext(employee,'primary');await cell.observeContext(owner,'manager');
  const ep=await employee.newPage(),mp=await owner.newPage();
  ep.setDefaultTimeout(15000);mp.setDefaultTimeout(15000);
- let phase='normal',stage='initial',requestSequence=0,managerRscVersion=0;
+ let phase='normal',stage='initial',requestSequence=0,managerRscVersion=0,managerDecisionPosts=0;
  const observations={engine,console:[],runtime:[],failedRequests:[],injectedFailures:[],keyboard:[],states:[],network:[]};
  observations.nativeDocumentNavigation={navigationProbe,reloadProbe,authorityReloadProbe,execution,runtimeErrors};
  const startedAt=performance.now(),requests=new WeakMap(),consoleDetails=[],managerRscRequests=new Set();
@@ -59,6 +61,7 @@ export async function verifyD2UiRemediation({app,browser,engine,evidence,report,
   page.on('request',request=>{
    const url=new URL(request.url());if(url.origin!==app.url||!(['/app','/app/timecards/corrections'].includes(url.pathname)||url.pathname.startsWith('/api/')||url.pathname==='/__nextjs_original-stack-frames'))return;
    if(role==='manager'&&url.pathname==='/app/timecards/corrections'&&request.headers().rsc==='1'){managerRscRequests.add(request);managerRscVersion++;}
+   if(role==='manager'&&url.pathname==='/api/manager/time-corrections'&&request.method()==='POST')managerDecisionPosts++;
    const id=++requestSequence;requests.set(request,id);record({role,id,event:'request',path:clean(url.pathname),method:request.method(),rsc:request.headers().rsc==='1',serverAction:!!request.headers()['next-action'],document:request.isNavigationRequest()});
   });
   page.on('response',response=>{const id=requests.get(response.request());if(id)record({role,id,event:'response',status:response.status()});});
@@ -216,33 +219,60 @@ export async function verifyD2UiRemediation({app,browser,engine,evidence,report,
   await mp.evaluate(()=>{Object.defineProperty(document,'visibilityState',{configurable:true,value:'visible'});document.dispatchEvent(new Event('visibilitychange'));});
   await mp.getByRole('button',{name:`Approve correction for ${name}`,exact:true}).first().waitFor();
 
+  // A visible-window focus checks authority without replacing a healthy private queue.
+  stage='visible-window-focus';
+  const focusRead=mp.waitForResponse(response=>new URL(response.url()).pathname==='/api/manager/time-corrections'&&response.request().method()==='GET');
+  await mp.evaluate(()=>{window.dispatchEvent(new Event('blur'));window.dispatchEvent(new Event('focus'));});
+  assert.equal((await focusRead).status(),200);
+  assert.equal(await mp.locator('.manager-correction-row').count(),2);
+  checked(`${engine}: visible-window focus preserves both pending rows`);
+  const restorePage=()=>mp.evaluate(()=>{window.dispatchEvent(new Event('pagehide'));window.dispatchEvent(new Event('pageshow'));});
+  const recoverQueue=async label=>{
+   const button=mp.getByRole('button',{name:'Try again',exact:true});await button.waitFor();
+   await button.focus();const focus=await button.evaluate(el=>({active:document.activeElement===el,outlineStyle:getComputedStyle(el).outlineStyle,outlineWidth:getComputedStyle(el).outlineWidth}));
+   assert(focus.active);assert.equal(focus.outlineStyle,'solid');assert(parseFloat(focus.outlineWidth)>=2);
+   const beforePosts=managerDecisionPosts,prior=requestSequence,deadline=performance.now()+15000;
+   const fresh=mp.waitForResponse(response=>new URL(response.url()).pathname==='/api/manager/time-corrections'&&response.request().method()==='GET'&&(requests.get(response.request())??0)>prior);
+   const [,response]=await Promise.all([button.press('Enter'),fresh]);
+   await runBeforeRecoveryDeadline(async()=>{
+    assert.equal(response.status(),200);await finishResponseByDeadline(response,deadline);const body=await response.json();assert.equal(body.state,'ready');
+    assert.deepEqual(body.requests.filter(r=>[pendingEntry,pendingBreak].includes(r.id)).map(r=>r.id).sort(),[pendingEntry,pendingBreak].sort());
+    for(const id of [pendingEntry,pendingBreak])await mp.locator(`[id="correction-${id}"]`).waitFor();
+   },deadline);
+   assert.equal(managerDecisionPosts,beforePosts,'Read retry must not send a correction decision');
+   assert.deepEqual((await q('SELECT id FROM nevora_pending_time_corrections WHERE employee_id=$1 ORDER BY id',[employeeId])).map(r=>r.id),[pendingEntry,pendingBreak].sort());
+   observations.readRecoveries??=[];observations.readRecoveries.push({label,keyboard:'Enter',focus,status:response.status(),pendingIds:[pendingEntry,pendingBreak],decisionPosts:managerDecisionPosts-beforePosts});
+   checked(`${engine}: ${label} → Try again restores both pending records without a write`);
+  };
   stage='delayed-read';let release;const delayed=new Promise(resolve=>{release=resolve;});
   const delayRoute=async route=>{if(route.request().method()==='GET')await delayed;await route.continue();};
   await mp.route('**/api/manager/time-corrections',delayRoute);
-  await mp.evaluate(()=>{window.dispatchEvent(new Event('blur'));window.dispatchEvent(new Event('focus'));});
-  await mp.getByText('Loading correction requests',{exact:true}).waitFor();await shots(mp,'.manager-corrections','loading');release();
-  // The panel abandons a read after 10 s and retries 30 s later (private-snapshot-client). WebKit's seven loading
-  // screenshots can outlast that hold, so the held read may already be abandoned: then the queue must say so, and a
-  // fresh focus read must restore it.
-  const queued=mp.getByRole('button',{name:`Approve correction for ${name}`,exact:true}).first();
-  const delayedOutcome=await Promise.race([queued.waitFor().then(()=>'ready',()=>null),mp.getByText('Correction requests unavailable',{exact:true}).waitFor().then(()=>'abandoned',()=>null)]);
-  observations.delayedRead=delayedOutcome;
-  if(delayedOutcome==='abandoned'){await mp.evaluate(()=>{window.dispatchEvent(new Event('blur'));window.dispatchEvent(new Event('focus'));});await queued.waitFor();}
-  else assert.equal(delayedOutcome,'ready','The released read restores the correction queue');
-  await mp.unroute('**/api/manager/time-corrections',delayRoute);
+  await restorePage();
+  await mp.getByText('Loading correction requests',{exact:true}).waitFor();await shots(mp,'.manager-corrections','loading');
+  // Keep the transport held until the actual 10 s abandonment. This regression must always exercise customer recovery.
+  await mp.getByText('Correction requests unavailable',{exact:true}).waitFor();observations.delayedRead='abandoned';
+  await safePause('abandoned read');release();await mp.unroute('**/api/manager/time-corrections',delayRoute);
+  await recoverQueue('abandoned read');
   const unavailable=route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({state:'unavailable',reason:'read_failed'})});
   stage='injected-503';phase='injected-503';await mp.route('**/api/manager/time-corrections',unavailable);observations.injectedFailures.push('503 protected correction read');
-  await mp.evaluate(()=>{window.dispatchEvent(new Event('blur'));window.dispatchEvent(new Event('focus'));});await mp.getByText('Correction requests unavailable',{exact:true}).waitFor();await safePause('read failure');await shots(mp,'.manager-corrections','unavailable');
-  await mp.unroute('**/api/manager/time-corrections',unavailable);await mp.evaluate(()=>{window.dispatchEvent(new Event('blur'));window.dispatchEvent(new Event('focus'));});
-  await mp.getByRole('button',{name:`Approve correction for ${name}`,exact:true}).first().waitFor();
+  await restorePage();await mp.getByText('Correction requests unavailable',{exact:true}).waitFor();await safePause('read failure');await shots(mp,'.manager-corrections','unavailable');
+  // The new action remains readable and reachable at doubled text size on a small phone.
+  await mp.setViewportSize({width:320,height:844});
+  await mp.evaluate(()=>document.documentElement.style.fontSize='200%');
+  await shots(mp,'.manager-corrections','unavailable-200-text',[320]);
+  const require=createRequire(process.env.NEVORA_PLAYWRIGHT_RUNTIME_PACKAGE??import.meta.url);
+  await mp.addScriptTag({content:require('axe-core').source});
+  const axe=await mp.evaluate(()=>window.axe.run(document.querySelector('.manager-corrections'),{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}}));
+  observations.recoveryAccessibility={violations:axe.violations.map(v=>({id:v.id,impact:v.impact,nodes:v.nodes.map(n=>n.target)})),passes:axe.passes.length};assert.deepEqual(observations.recoveryAccessibility.violations,[]);
+  await mp.evaluate(()=>document.documentElement.style.removeProperty('font-size'));
+  await mp.unroute('**/api/manager/time-corrections',unavailable);await recoverQueue('503 read');
   phase='normal';
   stage='malformed-context';const malformed=route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({...snapshot,requests:snapshot.requests.map(r=>({...r,context:{state:'confirmed',sourceKind:'ADJUSTMENT',startAt:'invalid'}}))})});
   await mp.route('**/api/manager/time-corrections',malformed);observations.injectedFailures.push('Malformed protected effective context');
-  await mp.evaluate(()=>{window.dispatchEvent(new Event('blur'));window.dispatchEvent(new Event('focus'));});await mp.getByText('Correction requests unavailable',{exact:true}).waitFor();await safePause('malformed context');
-  await mp.unroute('**/api/manager/time-corrections',malformed);await mp.evaluate(()=>{window.dispatchEvent(new Event('blur'));window.dispatchEvent(new Event('focus'));});
-  await mp.getByRole('button',{name:`Approve correction for ${name}`,exact:true}).first().waitFor();
+  await restorePage();await mp.getByText('Correction requests unavailable',{exact:true}).waitFor();await safePause('malformed context');
+  await mp.unroute('**/api/manager/time-corrections',malformed);await recoverQueue('malformed read');
   stage='stale-source';await q('UPDATE time_entries SET version=version+1 WHERE id=$1',[entryId]);
-  await mp.evaluate(()=>{window.dispatchEvent(new Event('blur'));window.dispatchEvent(new Event('focus'));});
+  await restorePage();
   /* B7 wording (NV-020) */await mp.getByText('The timecard changed after this request. Check the current times before deciding.',{exact:true}).first().waitFor();
   await shots(mp,'.manager-corrections','stale');
   // Declines do not consume stale-source approval authority; keyboard Enter is real.

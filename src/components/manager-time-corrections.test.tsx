@@ -160,3 +160,17 @@ it('a missing permission says so and asks the Owner, with no sign-in',()=>{
  const signedOut=renderToStaticMarkup(<ManagerTimeCorrectionsSurface snapshot={{state:'unavailable',reason:'access_denied'}} loading={false} busyId={null} notice={null} onDecision={rs.fn()} onRetry={rs.fn()} retry={null}/>);
  expect(signedOut).toContain('Sign in again');
 });
+
+it.each([['en','Try again'],['es','Intentar de nuevo']] as const)('offers a distinct authorized read retry in %s after an unavailable queue',(lang,label)=>{
+ const retry={operationId:'77777777-7777-4777-8777-777777777777',requestId:ready.requests[0].id,expectedRevision:1,decision:'APPROVE' as const};
+ const html=renderToStaticMarkup(<ManagerTimeCorrectionsSurface lang={lang} snapshot={ready} connection="unavailable" loading={false} busyId={null} notice={null} onDecision={rs.fn()} onRetry={rs.fn()} onReadRetry={rs.fn()} retry={retry}/>);
+ expect(html).toContain(label);
+ expect(html).toMatch(new RegExp(`<button[^>]*type="button"[^>]*>${label}</button>`));
+ expect(html).not.toContain('Avery QA');
+ if(lang==='en')expect(html).toMatch(/<button[^>]*disabled[^>]*>Retry same decision<\/button>/);
+});
+
+it.each(['ready','loading','reconnecting','offline','paused','access_lost','not_allowed'] as const)('does not offer a read retry for %s',(connection)=>{
+ const html=renderToStaticMarkup(<ManagerTimeCorrectionsSurface snapshot={ready} connection={connection} loading={false} busyId={null} notice={null} onDecision={rs.fn()} onRetry={rs.fn()} onReadRetry={rs.fn()} retry={null}/>);
+ expect(html).not.toContain('>Try again<');
+});
