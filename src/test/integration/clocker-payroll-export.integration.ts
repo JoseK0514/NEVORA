@@ -362,3 +362,21 @@ it('marks a stored export changed after reopening while retaining its exact byte
  expect(await listOwnPayrollExportReceipts(proof,f.db.executor)).toEqual([expect.objectContaining({operationId:input.operationId,sourceState:'changed'})]);
  expect(await readOwnPayrollExportReceipt(proof,input.operationId,f.db.executor)).toEqual(exported);
 });
+
+it('exports exactly one explicitly finalized zero-hour historical card with an immutable replayable receipt',async()=>{
+ const historical={startDate:'1999-01-04',endDate:'1999-01-10'};
+ const original=await card(historical);
+ expect(original.state).toBe('DRAFT');expect(original.history).toEqual([]);
+ expect(original.card.entries).toEqual([]);expect(original.card.recordedNanoseconds).toBe('0');expect(original.card.issues).toEqual([]);
+ await finalize(historical);
+ const finalized=await card(historical);expect(finalized.state).toBe('FINALIZED');
+ const input=await command(historical),receipt=await createPayrollExport(proof,input,f.db.executor);
+ expect(receipt.model.period).toEqual(historical);expect(receipt.model.rows).toHaveLength(1);
+ expect(receipt.model.rows[0]).toMatchObject({employeeId:'c34-a',recordedNanoseconds:'0',breakNanoseconds:'0'});
+ expect(receipt.csvSha256).toBe(createHash('sha256').update(receipt.csv).digest('hex'));
+ expect(await createPayrollExport(proof,input,f.db.executor)).toEqual(receipt);
+ expect(await readOwnPayrollExportReceipt(proof,input.operationId,f.db.executor)).toEqual(receipt);
+ expect(await f.q('SELECT count(*)::int AS n FROM payroll_export_receipts')).toEqual([{n:1}]);
+ expect((await card(historical)).history).toEqual(finalized.history);
+ console.info('HISTORICAL_ZERO_EXPORT_VERIFIED',JSON.stringify({period:receipt.model.period,employeeId:receipt.model.rows[0].employeeId,rows:receipt.model.rows.length,recordedNanoseconds:receipt.model.rows[0].recordedNanoseconds,operationId:input.operationId,csvSha256:receipt.csvSha256}));
+});
