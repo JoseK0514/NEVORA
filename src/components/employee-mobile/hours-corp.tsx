@@ -1,4 +1,6 @@
 'use client';
+import {correctionHistoryHref,correctionHistoryLinks} from '@/lib/employee-hours-identifiers';
+import {timeCopy} from '../employee-b/time-copy';
 import {entryInTimecardPeriod} from '@/lib/timecards/project';
 import {NavigationLink} from '../navigation-link';
 import {useCallback,useEffect,useId,useRef,useState,useSyncExternalStore,type ReactNode} from 'react';
@@ -231,23 +233,24 @@ function CorpTimecardDay({entry,zone,status,pill,period}:{entry:TimecardEntry;zo
 /* ---------- Corrections ---------- */
 
 const statusPill=(status:PublicCorrectionItem['status'],lang:MobileLang)=>{const word=correctionStatus(status,lang).word;return status==='PENDING'?<span className="c-meta">{word}</span>:status==='APPROVED'?<CorpPill tone="teal">{word}</CorpPill>:<CorpPill tone="red">{word}</CorpPill>;};
-export function CorpCorrections({snapshot,decisions,requestId,filter,onRefresh,receiptControl}:{receiptControl?:ReactNode;snapshot:EmployeeTimeCorrections;decisions:HoursDecision[];requestId:string|null;filter:string;onRefresh:()=>void}){
+export function CorpCorrections({snapshot,decisions,requestId,filter,onRefresh,receiptControl,historyPage=1}:{receiptControl?:ReactNode;historyPage?:number;snapshot:EmployeeTimeCorrections;decisions:HoursDecision[];requestId:string|null;filter:string;onRefresh:()=>void}){
  const lang=useMobileLang(),t=hoursCorpCopy[lang].corrections;
  if(snapshot.state!=='ready')return <CorpHoursUnavailable message={snapshot.reason==='source_limit'?t.sourceLimit:t.failed} onRefresh={onRefresh}/>;
  const zone=snapshot.timeZone;
  if(requestId){const item=snapshot.requests.find(r=>r.id===requestId);return item?<><CorrectionDetailB receiptControl={receiptControl} item={item} decision={decisions.find(d=>d.requestId===item.id)} zone={zone}/><CorpCorrectionDetail item={item} decision={decisions.find(d=>d.requestId===item.id)} zone={zone} receiptControl={receiptControl}/></>
   :<><HoursBScreen><HoursStatusB label={t.correction} message={t.notAvailable}/></HoursBScreen><CorpCard ariaLabel={t.correction}><p className="c-empty" role="status">{t.notAvailable}</p></CorpCard></>;}
- const decided=filter==='decided',rows=snapshot.requests.filter(r=>decided?r.status!=='PENDING':r.status==='PENDING');
+ const decided=filter==='decided',tab=decided?'decided':'waiting',words=timeCopy(lang);
+ const links=correctionHistoryLinks(tab,historyPage,snapshot.totalRequests),rows=snapshot.requests.filter(r=>decided?r.status!=='PENDING':r.status==='PENDING');
  return <>
-  <CorrectionsB snapshot={snapshot} decided={decided}/>
+  <CorrectionsB snapshot={snapshot} decided={decided} page={historyPage}/>
   <CorpSegments label={t.segments} items={[{href:'/app/my-time?view=corrections',label:t.waiting,current:!decided},{href:'/app/my-time?view=corrections&filter=decided',label:t.decided,current:decided}]}/>
   <CorpCard label={decided?t.decisions:t.waitingReview}>
-   {rows.length?<CorpRows label={decided?t.decisions:t.waitingReview}>{rows.map(r=><li key={r.id}><CorpRow id={'hours-request-'+r.id} href={'/app/my-time?view=corrections&requestId='+r.id+(decided?'&filter=decided':'')}
+   {rows.length?<CorpRows label={decided?t.decisions:t.waitingReview}>{rows.map(r=><li key={r.id}><CorpRow id={'hours-request-'+r.id} href={correctionHistoryHref(tab,historyPage,r.id)}
     bold title={kindLabel(r.kind,lang)} detail={<>{dayMedium(dateKey(r.proposedStartAt,zone),lang)}<span className="c-hours-wide"> · {clockRange(r.proposedStartAt,r.proposedEndAt,zone,lang)}</span></>} trail={statusPill(r.status,lang)} chevron/></li>)}</CorpRows>
-   :<p className="c-empty">{decided?t.noDecided:t.noWaiting}</p>}
+   :<p className="c-empty">{historyPage>1?words.emptyPage:decided?t.noDecided:t.noWaiting}</p>}
+   {links.newer||links.older?<CorpRows>{links.newer?<li><CorpRow href={links.newer} title={words.newerCorrections} one/></li>:null}{links.older?<li><CorpRow href={links.older} title={words.olderCorrections} one/></li>:null}</CorpRows>:null}
   </CorpCard>
   <CorpCard ariaLabel={t.fixMyTime}><CorpRows><li><CorpRow href="/app/my-time?view=corrections&edit=new" label={t.fixMissed} title={<span className="c-link c-link--l">{t.fixMissed}</span>} one/></li></CorpRows></CorpCard>
-  {snapshot.totalRequests>snapshot.requests.length?<CorpNote>{t.showing(snapshot.requests.length)}</CorpNote>:null}
   <CorpNote>{t.fromTime}</CorpNote>
  </>;
 }

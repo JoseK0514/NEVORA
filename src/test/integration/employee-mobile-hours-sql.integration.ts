@@ -54,7 +54,7 @@ it('reads an exact own old target beyond the recent window without exposing it t
   expect(corr(await readEmployeeHours(peer,db.executor,'corrections','target:'+f.entryId)).snapshot.targets.some(t=>t.timeEntryId===f.entryId)).toBe(false);
  }finally{await db.dispose();}
 });
-it('opens a retained exact own request outside the latest50 without leaking it to a peer',async()=>{
+it('pages own correction history by status and opens the 51st exact request without leaking it to a peer',async()=>{
  const {db,proof,peer,f}=await setup();try{
   const {submitTimeCorrection}=await import('../../lib/time-corrections/service');let first='';
   for(let n=0;n<51;n++){
@@ -64,6 +64,16 @@ it('opens a retained exact own request outside the latest50 without leaking it t
   }
   const recent=corr(await readEmployeeHours(proof,db.executor,'corrections','list')).snapshot;
   expect(recent.totalRequests).toBe(51);expect(recent.requests).toHaveLength(50);expect(recent.requests.some(r=>r.id===first)).toBe(false);
+  const history=async(filter:string,page:number,actor=proof)=>corr(await readEmployeeHours(actor,db.executor,'corrections',`history:${filter}:${page}`)).snapshot;
+  const page1=await history('waiting',1),page2=await history('waiting',2);
+  expect(page1.totalRequests).toBe(51);expect(page1.requests).toHaveLength(50);
+  expect(page2.requests.map(r=>r.id)).toEqual([first]);
+  expect((await history('waiting',2,peer)).requests).toHaveLength(0);
+  const owner=await fixtureProof(db.executor,'QAOWNER');
+  expect((await reviewTimeCorrection(owner,{operationId:randomUUID(),requestId:first,expectedRevision:1,decision:'REJECT',note:'Fictional review'},db.executor)).status).toBe('rejected');
+  expect((await history('decided',1)).requests.map(r=>r.id)).toEqual([first]);
+  expect((await history('decided',1,peer)).totalRequests).toBe(0);
+  expect((await history('waiting',1)).totalRequests).toBe(50);
   const exact=corr(await readEmployeeHours(proof,db.executor,'corrections',first)).snapshot;
   expect(exact.requests).toHaveLength(1);expect(exact.requests[0].id).toBe(first);
   expect(corr(await readEmployeeHours(peer,db.executor,'corrections',first)).snapshot.requests).toHaveLength(0);

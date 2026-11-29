@@ -3,7 +3,9 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {describe,expect,it} from '@rstest/core';
 import {CorpCorrections,CorpFixTime,CorpHoursFrame,CorpPastTimecards,CorpTimeEntry,CorpTimeTab} from '../employee-mobile/hours-corp';
 import {HoursCorrectionOperation} from '../employee-mobile/hours-operation';
-import {HoursBContext,type HoursBHead} from './time-b';
+import {PortalLangProvider} from '@/lib/i18n/portal-lang';
+import type {PublicCorrectionItem} from '@/lib/time-corrections/read-model';
+import {CorrectionsB,HoursBContext,type HoursBHead} from './time-b';
 import {AvailabilityB,AvailabilityStatusB} from './availability-b';
 import {onlyB,withoutB} from '../owner-b/test-support';
 import type {EmployeeTimeEntry,EmployeeTimeReady} from '@/lib/employee-time';
@@ -132,6 +134,20 @@ describe('Your corrections (e-corrections) and Fix my time (e-fix)',()=>{
  const snapshot={state:'ready' as const,authority:'a'.repeat(64),observedAt:'2026-10-27T18:00:00Z',timeZone:zone,totalRequests:0,locations:[{id:'loc-1',name:'Condado'}],requests:[],targets:[]};
  const fix=(snap:typeof snapshot)=>inPage({title:'Fix my time',back:{href:'/app/my-time',label:'Cancel',close:true}},
   <CorpFixTime snapshot={snap} basis={'b'.repeat(32)} edit="new" draft={undefined} onDraft={noop} operation={new HoursCorrectionOperation()} isActive otherPending={false} onSubmit={noop} onRetry={noop} onReset={noop} onRefresh={noop} onEdit={noop} cancel="/app/my-time"/>);
+ it.each([
+  ['en', 'View older requests', 'View newer requests', 'No requests on this page'],
+  ['es', 'Ver solicitudes anteriores', 'Ver solicitudes más recientes', 'No hay solicitudes en esta página'],
+ ] as const)('opens older decisions, retains their return page and recovers from an empty page in %s',(lang,older,newer,noRows)=>{
+  const old={id:'16a12d8a-7b98-43fd-9270-24be7f87230f',kind:'MISSING_ENTRY',status:'APPROVED',
+   proposedStartAt:'2026-10-01T12:00:00Z',proposedEndAt:'2026-10-01T13:00:00Z'} as PublicCorrectionItem;
+  const render=(page:number,requests:PublicCorrectionItem[])=>onlyB(inPage(head,<PortalLangProvider lang={lang}><CorrectionsB
+   snapshot={{...empty,totalRequests:51,requests}} decided page={page}/></PortalLangProvider>));
+  const first=render(1,[old]),second=render(2,[old]),pastEnd=render(3,[]);
+  expect(first).toContain(older);expect(first).toContain('filter=decided&amp;page=2');expect(first).not.toContain(newer);
+  expect(second).toContain(newer);expect(second).not.toContain(older);
+  expect(second).toContain('requestId='+old.id+'&amp;filter=decided&amp;page=2');
+  expect(pastEnd).toContain(noRows);expect(pastEnd).toContain(newer);expect(pastEnd).not.toContain(older);
+ });
  it('keeps one form: the hero says what a lone missed shift is, the form card ends in Send and the review line',()=>{
   const html=fix(snapshot),b=onlyB(html),rest=withoutB(html);
   expect(text(b)).toContain('Fix my time');expect(text(b)).toContain('Cancel');expect(text(b)).toContain('A missed whole shift, with no clock-in or clock-out');expect(b).not.toContain('<form');

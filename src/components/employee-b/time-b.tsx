@@ -19,6 +19,7 @@ import {usePortalLang,type PortalLang} from '@/lib/i18n/portal-lang';
 import {useHours} from '../employee-mobile/use-hours';
 import {addDays,weekStartFor} from '@/lib/date-utils';
 import {keepWhole} from '@/lib/keep-whole';
+import {correctionHistoryHref,correctionHistoryLinks} from '@/lib/employee-hours-identifiers';
 import type {HoursDecision} from '@/lib/employee-hours';
 import type {TimecardsResult} from '@/lib/timecards/read-model';
 import {entryInTimecardPeriod} from '@/lib/timecards/project';
@@ -260,25 +261,27 @@ export function PastTimecardsB({data,period,today,chosen,weeks,earlier,earlierCo
 /* ---------- Your correction requests ---------- */
 
 const correctionChip=(status:PublicCorrectionItem['status'],lang:PortalLang,head?:boolean)=>{const look=correctionStatus(status,lang),declined=status==='REJECTED';return head?headChip(look,declined):chip(declined?{...look,tone:'grey'}:look);};
-export function CorrectionsB({snapshot,decided}:{snapshot:Extract<EmployeeTimeCorrections,{state:'ready'}>;decided:boolean}){
+export function CorrectionsB({snapshot,decided,page=1}:{page?:number;snapshot:Extract<EmployeeTimeCorrections,{state:'ready'}>;decided:boolean}){
+ const filter=decided?'decided':'waiting',links=correctionHistoryLinks(filter,page,snapshot.totalRequests);
  const zone=snapshot.timeZone,rows=snapshot.requests.filter(r=>decided?r.status!=='PENDING':r.status==='PENDING'),{lang,T}=useTimeWords();
  // Desktop: Fix a missed punch is the band's white action (the card's own row is the phone's).
  return <HoursBScreen right={<span className="eb-desk"><BButtonLink href="/app/my-time?view=corrections&edit=new" kind="white"><PencilSimpleIcon size={16} weight="bold" aria-hidden="true"/>{T.fixMissed}</BButtonLink></span>} hero={<BSeg label={T.correctionRequests} items={[{key:'waiting',label:T.waiting,href:'/app/my-time?view=corrections',current:!decided},{key:'decided',label:T.decided,href:'/app/my-time?view=corrections&filter=decided',current:decided}]}/>}>
   <BCard label={decided?T.decisions:T.waitingForReview}>
    <BList label={decided?T.decisions:T.waitingForReview}>
     {rows.map(r=>{const day=dateKey(r.proposedStartAt,zone),times=clockRange(r.proposedStartAt,r.proposedEndAt,zone,lang);
-     return <BRow key={r.id} href={'/app/my-time?view=corrections&requestId='+r.id+(decided?'&filter=decided':'')} title={<span id={'b-hours-request-'+r.id}>{kindLabel(r.kind,lang)}</span>}
+     return <BRow key={r.id} href={correctionHistoryHref(filter,page,r.id)} title={<span id={'b-hours-request-'+r.id}>{kindLabel(r.kind,lang)}</span>}
       sub={keepWhole(`${dayMedium(day,lang)} · ${times}`)} end={correctionChip(r.status,lang)}/>;})}
-    {rows.length?null:<li className="b-li"><div className="eb-none">
+    {rows.length?null:page>1?<li className="b-li"><p className="eb-quiet">{T.emptyPage}</p></li>:<li className="b-li"><div className="eb-none">
      <BIcon tone="grey"><ClockCounterClockwiseIcon weight="bold"/></BIcon>
      <p className="eb-none__t">{decided?T.noDecided:T.nothingWaiting}</p>
      <p className="eb-none__s">{decided?T.nothingDecided:T.stayHere}</p>
     </div></li>}
+    {links.newer?<BRow href={links.newer} title={T.newerCorrections}/>:null}
+    {links.older?<BRow href={links.older} title={T.olderCorrections}/>:null}
     <BAddRow href="/app/my-time?view=corrections&edit=new" icon={<PencilSimpleIcon weight="bold"/>}>{T.fixMissed}</BAddRow>
    </BList>
    <BCardNote>{T.openFromTime}</BCardNote>
   </BCard>
-  {snapshot.totalRequests>snapshot.requests.length?<BNote>{T.showingRecent(snapshot.requests.length)}</BNote>:null}
  </HoursBScreen>;
 }
 export function CorrectionDetailB({item,decision,zone,receiptControl}:{receiptControl?:ReactNode;item:PublicCorrectionItem;decision:HoursDecision|undefined;zone:string}){

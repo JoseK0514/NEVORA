@@ -2,6 +2,7 @@ import { OwnerOnlyNotice } from "@/components/owner-only-notice";
 import {dateRange} from '@/lib/duration-format';
 import {ResponsiveEmployeeHours} from '@/components/employee-mobile/hours';
 import {employeeViewAuthority} from '@/lib/employee-view-authority.server';
+import {correctionPageNumber} from '@/lib/employee-hours-identifiers';
 import {hoursRequestId,hoursRecordId} from '@/lib/employee-hours';
 import {businessDate} from '@/lib/business-time';
 import {addDays,weekStartFor} from '@/lib/date-utils';
@@ -28,7 +29,7 @@ export async function generateMetadata() {
   return { title: session && !isManagerRole(session.role) ? t.time : t.myTime };
 }
 
-export default async function MyTimePage({searchParams}:{searchParams:Promise<{view?:string;start?:string;end?:string;entry?:string;requestId?:string;edit?:string;filter?:string;from?:string}>}={searchParams:Promise.resolve({})}) {
+export default async function MyTimePage({searchParams}:{searchParams:Promise<{view?:string;start?:string;end?:string;entry?:string;requestId?:string;edit?:string;filter?:string;page?:string;from?:string}>}={searchParams:Promise.resolve({})}) {
   const session = await requireSession();
   const lang = await readPageLang(), t = ROUTE_COPY[lang];
 
@@ -61,5 +62,5 @@ export default async function MyTimePage({searchParams}:{searchParams:Promise<{v
   // Right now as it was.
   const todayShifts=corporate&&view==='records'&&!params.entry?await readEmployeeWeeklyReview(proof,weekStartFor(today)).then(review=>review.state==='unavailable'?null:review.shifts.filter(shift=>shift.date===today).map(({date,startTime,endTime})=>({date,startTime,endTime}))).catch(()=>null):null;
   const panel=corporate?null:<EmployeeTimePanel key={authority} authority={authority} corporate={corporate} signature={{todayLabel,payLine:scheduledPayLine}} />;
-  return <ResponsiveEmployeeHours today={today} corporate={corporate} tabTitle={corporate?t.time:t.hours} authority={employeeViewAuthority(proof,'hours')} parent={parent} view={view} period={period} entryId={hoursRecordId(params.entry)?params.entry:null} requestId={hoursRequestId(params.requestId)?params.requestId:null} edit={params.edit&&params.edit.length<=500?params.edit:null} filter={params.filter==='decided'?'decided':'waiting'} fromCards={params.from==='cards'} fromHome={params.from==='home'} chosen={!!(params.start&&params.end)} todayShifts={todayShifts}>{panel}</ResponsiveEmployeeHours>;
+  return <ResponsiveEmployeeHours today={today} corporate={corporate} tabTitle={corporate?t.time:t.hours} authority={employeeViewAuthority(proof,'hours')} parent={parent} view={view} period={period} entryId={hoursRecordId(params.entry)?params.entry:null} requestId={hoursRequestId(params.requestId)?params.requestId:null} edit={params.edit&&params.edit.length<=500?params.edit:null} filter={params.filter==='decided'?'decided':'waiting'} historyPage={correctionPageNumber(params.page)??1} fromCards={params.from==='cards'} fromHome={params.from==='home'} chosen={!!(params.start&&params.end)} todayShifts={todayShifts}>{panel}</ResponsiveEmployeeHours>;
 }

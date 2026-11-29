@@ -1,3 +1,4 @@
+import { EMPLOYEE_CORRECTIONS_PAGE_SIZE, type CorrectionHistoryPage } from '../employee-hours-identifiers';
 import { correctionFootprintCtes, missingChain } from '../time-corrections/footprint.server';
 import {assertWorkforcePermission,listWorkforcePermissions,workforcePermissionStatements} from '../workforce/authority.server';
 import {assertOperationalAccess,operationalScopeStatements,isOperationalAuthorizationError} from '../company-access/operational-scope.server';
@@ -113,7 +114,14 @@ const publicRequestJson = (alias: string) => `jsonb_build_object(
   'context',${contextJson(`${alias}.kind`)}
 )`;
 
-const employeeSqlFor = (exact=false,target=false) => `WITH observed AS MATERIALIZED (
+const employeeSqlFor = (exact=false,target=false,history=false) => `WITH ${history ? `matching_history AS MATERIALIZED (
+  SELECT req.id FROM time_correction_requests req
+  JOIN LATERAL (
+    SELECT event_kind FROM time_correction_events WHERE request_id=req.id ORDER BY revision DESC LIMIT 1
+  ) last_event ON true
+  WHERE req.employee_id=$1 AND req.workspace_id=$2
+    AND (last_event.event_kind IN ('APPROVED','REJECTED')) = ($4::text='decided')
+),` : ''} observed AS MATERIALIZED (
   SELECT clock_timestamp() AS at
 ), own_requests AS MATERIALIZED (
   SELECT r.*,loc.name,loc.short_name,
@@ -128,8 +136,9 @@ const employeeSqlFor = (exact=false,target=false) => `WITH observed AS MATERIALI
     LIMIT 1
   ) latest ON true
   WHERE r.employee_id=$1 AND r.workspace_id=$2${exact?" AND r.id=$4::uuid":""}
+  ${history ? 'AND r.id IN (SELECT id FROM matching_history)' : ''}
   ORDER BY r.created_at DESC,r.id DESC
-  LIMIT 50
+  LIMIT ${EMPLOYEE_CORRECTIONS_PAGE_SIZE} ${history ? 'OFFSET $5::integer' : ''}
 ), request_rows AS MATERIALIZED (
   SELECT ${publicRequestJson('r')} AS value,r.created_at,r.id
   FROM own_requests r
@@ -179,8 +188,8 @@ SELECT
     'state','ready',
     'observedAt',o.at::text,
     'timeZone',$3::text,
-    'totalRequests',(SELECT count(*)::integer FROM time_correction_requests r
-      WHERE r.employee_id=$1 AND r.workspace_id=$2),
+    'totalRequests',${history ? '(SELECT count(*)::integer FROM matching_history)' : `(SELECT count(*)::integer FROM time_correction_requests r
+      WHERE r.employee_id=$1 AND r.workspace_id=$2)`},
     'locations',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',id,'name',name) ORDER BY id)
       FROM eligible_locations),'[]'::jsonb),
     'targets',COALESCE((SELECT jsonb_agg(value ORDER BY time_entry_id,break_entry_id NULLS FIRST)
@@ -287,6 +296,7 @@ export async function readEmployeeTimeCorrections(
   executor: SqlExecutor = neonNotificationExecutor(),
   requestId?: string,
   targetEntryId?: string,
+  history: CorrectionHistoryPage | null = null,
 ): Promise<EmployeeTimeCorrections> {
   try { assertManagementProof(proof,proof?.employee?.id); }
   catch { return {state:'unavailable',reason:'access_denied'}; }
@@ -302,7 +312,9 @@ export async function readEmployeeTimeCorrections(
     ];
     const result=await executor.transaction([
       ...guards,
-      {text:employeeSqlFor(Boolean(requestId),Boolean(targetEntryId)),values:[proof.employee.id,workspace.id,workspace.timeZone,...(requestId?[requestId]:[]),...(targetEntryId?[targetEntryId]:[])]},
+      {text:employeeSqlFor(Boolean(requestId),Boolean(targetEntryId),!!history),
+       values:[proof.employee.id,workspace.id,workspace.timeZone,...(requestId?[requestId]:[]),...(targetEntryId?[targetEntryId]:[]),
+         ...(history?[history.filter,(history.page-1)*EMPLOYEE_CORRECTIONS_PAGE_SIZE]:[])]},
       ...managementSessionStatements(proof,proof.employee.id,selfRoles),
     ]);
     const row=result[guards.length]?.[0] as {totalRequests?:number;locationCount?:number;targetCount?:number;snapshot?:unknown}|undefined;

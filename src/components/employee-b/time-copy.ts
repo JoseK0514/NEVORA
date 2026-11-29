@@ -41,6 +41,8 @@ const en = {
   countSoFar: (count: string) => `${count} so far`, noHoursThisWeek: 'No hours this week',
   hoursIncludes: (duration: string) => `Hours · includes ${duration} of breaks`,
   days: 'Days', weeks: 'Weeks', showEarlier: 'Show earlier weeks', earlierWeeks: 'Earlier weeks',
+  newerCorrections: 'View newer requests', olderCorrections: 'View older requests',
+  emptyPage: 'No requests on this page',
   // Corrections
   correctionRequests: 'Correction requests', waiting: 'Waiting', decided: 'Decided', decisions: 'Decisions', waitingForReview: 'Waiting for review',
   noDecided: 'No decided requests', nothingWaiting: 'Nothing waiting for review',
@@ -94,6 +96,8 @@ const es: typeof en = {
   countSoFar: (count: string) => formatPortalCopy(approvedTimeB.es.countSoFar, { count }), noHoursThisWeek: approvedTimeB.es.noHoursThisWeek,
   hoursIncludes: (duration: string) => formatPortalCopy(approvedTimeB.es.hoursIncludesBreakNanosecondsOfBreaks, { breakNanoseconds: duration }),
   days: approvedTimeB.es.days, weeks: approvedTimeB.es.weeks, showEarlier: approvedTimeB.es.showEarlierWeeks, earlierWeeks: approvedTimeB.es.earlierWeeks,
+  newerCorrections: 'Ver solicitudes más recientes', olderCorrections: 'Ver solicitudes anteriores',
+  emptyPage: 'No hay solicitudes en esta página',
   correctionRequests: approvedTimeB.es.correctionRequests, waiting: approvedTimeB.es.waiting, decided: approvedTimeB.es.decided, decisions: approvedTimeB.es.decisions, waitingForReview: approvedTimeB.es.waitingForReview,
   noDecided: approvedTimeB.es.noDecidedRequests, nothingWaiting: approvedTimeB.es.nothingWaitingForReview,
   nothingDecided: approvedTimeB.es.nothingDecidedInYourRecentHistory, stayHere: approvedTimeB.es.requestsYouSendStayHereUntilYourManagerDecides,

@@ -17,11 +17,12 @@ import {hoursCopy} from './copy/hours';
 import {HoursBContext,HoursRecoveryB,TimecardsRedirectB,type HoursBHead} from '../employee-b/time-b';
 import type {WallShift} from '../employee-b/parts';
 import {BButtonLink} from '../owner-b/b-kit';
+import {correctionHistoryHref,type CorrectionHistoryFilter} from '@/lib/employee-hours-identifiers';
 import {saveEmployeeHoursCorrection} from '@/app/app/employee-hours/actions';
 import type {HoursView,HoursCorrectionPayload} from '@/lib/employee-hours';
 import type {HoursDraft} from '@/lib/employee-hours-draft';
 import type {Period} from '@/lib/timecards/project';
-type Props={/** Corporate (Release 1): an Employee's Time tab on the kit. */corporate?:boolean;/** The records view's title: "Time" on an Employee's own tab, "Hours" for a Lead. */tabTitle?:string;authority:string;view:HoursView;period:Period;entryId:string|null;requestId:string|null;edit:string|null;filter:string;fromCards:boolean;fromHome?:boolean;
+type Props={/** Corporate (Release 1): an Employee's Time tab on the kit. */corporate?:boolean;/** The records view's title: "Time" on an Employee's own tab, "Hours" for a Lead. */tabTitle?:string;authority:string;view:HoursView;period:Period;entryId:string|null;requestId:string|null;edit:string|null;filter:CorrectionHistoryFilter;historyPage?:number;fromCards:boolean;fromHome?:boolean;
  /** The workspace's business date, so Past timecards offers later weeks only up to this one. */
  today?:string;
  /** Past timecards: the week was chosen (?start&end), so its days are listed; otherwise it is one week of the list. */
@@ -40,9 +41,9 @@ function MobileTimecardsRedirect({period}:{period:Period}){const t=useMobileCopy
  * open on last week. */
 function CorporateTimecardsRedirect({period}:{period:Period|null}){const t=useMobileCopy(hoursCopy),router=useRouter(),href=period?'/app/my-time?view=cards&start='+period.startDate+'&end='+period.endDate:'/app/my-time?view=cards';useEffect(()=>{router.replace(href,{scroll:false});},[router,href]);return <div className="c-page" data-nv-page="" data-corp=""><TimecardsRedirectB href={href}/><p className="c-note" role="status"><span>{t.openingTimecards} <Link className="c-link c-link--l" href={href}>{t.openPastTimecards}</Link></span></p></div>;}
 export function ResponsiveEmployeeTimecards({children,period,corporate=false,explicit=false}:{children?:ReactNode;period:Period;corporate?:boolean;explicit?:boolean}){const mobile=useEmployeeMobile(),t=useMobileCopy(hoursCopy);if(corporate)return <CorporateTimecardsRedirect period={explicit?period:null}/>;return mobile?<MobileTimecardsRedirect period={period}/>:<>{children}<div className="em-requests-mobile"><p className="em-request-loading" role="status">{t.loadingTimecards}</p></div></>;}
-function EmployeeHours({authority,view,period,entryId,requestId,edit,filter,fromCards,fromHome=false,parent:parentProp,tabTitle:tabTitleProp,corporate=false,today,chosen=true,todayShifts=null}:Props){
+function EmployeeHours({authority,view,period,entryId,requestId,edit,filter,historyPage=1,fromCards,fromHome=false,parent:parentProp,tabTitle:tabTitleProp,corporate=false,today,chosen=true,todayShifts=null}:Props){
  const lang=useMobileLang(),t=hoursCopy[lang],tabTitle=t.tabName(tabTitleProp??'Hours'),parent=parentProp?{...parentProp,label:t.tabName(parentProp.label)}:null;
- const router=useRouter(),targetEntry=editEntry(edit),selection=view==='records'?'overview':view==='cards'?period.startDate+'_'+period.endDate:requestId??(targetEntry?'target:'+targetEntry:'list'),panel=useHours(authority,view,selection,edit),[drafts,setDrafts]=useState<Record<string,HoursDraft>>({}),[operation,setOperation]=useState(()=>new HoursCorrectionOperation()),[activeEdit,setActiveEdit]=useState<string|null>(null),[recoveryHref,setRecoveryHref]=useState<string|null>(null);
+ const router=useRouter(),targetEntry=editEntry(edit),selection=view==='records'?'overview':view==='cards'?period.startDate+'_'+period.endDate:requestId??(targetEntry?'target:'+targetEntry:edit||!corporate?'list':`history:${filter}:${historyPage}`),panel=useHours(authority,view,selection,edit),[drafts,setDrafts]=useState<Record<string,HoursDraft>>({}),[operation,setOperation]=useState(()=>new HoursCorrectionOperation()),[activeEdit,setActiveEdit]=useState<string|null>(null),[recoveryHref,setRecoveryHref]=useState<string|null>(null);
  useSyncExternalStore(operation.subscribe,operation.snapshot,operation.snapshot);
  // An access denial ends this page's correction recovery, as the earlier desktop correction panel did: after re-entry the
  // page never offers to resend a command from before the denial, and a late reply to it is not shown.
@@ -53,14 +54,15 @@ function EmployeeHours({authority,view,period,entryId,requestId,edit,filter,from
  const receiptControl=detail&&corrections?.receipt?<OutcomeRead key={detail.id+':'+detail.revision} kind="TIME_CORRECTION" requestId={detail.id}
   receipt={corrections.receipt} allowed={panel.allowed} refresh={panel.refresh}/>:null;
  const editHref=edit?'/app/my-time?view=corrections&edit='+encodeURIComponent(edit)+(requestId?'&requestId='+requestId:'')+(fromCards?'&from=cards&start='+period.startDate+'&end='+period.endDate:''):null;
- const list='/app/my-time?view=corrections'+(detail?.status!=='PENDING'&&!!detail||filter==='decided'?'&filter=decided':'');
+ const listFilter=detail ? (detail.status==='PENDING'?'waiting':'decided') : filter;
+ const list=correctionHistoryHref(listFilter,listFilter===filter?historyPage:1);
  const requestBack=fromHome?'/app':list+'#hours-request-'+requestId;
  const periodBack=fromHome?'/app':'/app/my-time';
  const corpRoot=corporate&&!edit&&!requestId&&!entryId&&view!=='records';
  const back=corpRoot?periodBack:edit?fromCards?'/app/my-time?view=cards&start='+period.startDate+'&end='+period.endDate:targetEntry?'/app/my-time?entry='+encodeURIComponent(targetEntry):requestId?'/app/my-time?view=corrections&requestId='+requestId:'/app/my-time?view=corrections':requestId?requestBack:entryId?'/app/my-time#hours-entry-'+entryId:parent?.href??null;
  const title=edit?edit==='new'?t.requestMissing:t.requestCorrection:requestId?t.yourRequest:entryId?t.timeEntry:view==='cards'?(corporate?t.pastTimecards:t.timecards):view==='corrections'?t.corrections:tabTitle;
  const sub=edit?t.subEdit:requestId?t.subRequest:entryId&&record&&read?hoursDay(record.clockInAt,read.timeZone,lang):view==='cards'?t.subCards:view==='corrections'?t.subCorrections:t.subRecords;
- const contextKey=[view,selection,entryId??'',edit??'',filter].join('|');
+ const contextKey=[view,selection.startsWith('history:')?'list':selection,entryId??'',edit??'',filter,historyPage].join('|');
  const send=async(payload:HoursCorrectionPayload)=>{const result=await saveEmployeeHoursCorrection(payload);panel.accept(result);return result;};
  const onSubmit=(payload:HoursCorrectionPayload)=>{if(!edit||!panel.allowed()||operation.pending||operation.uncertain)return;let owner=operation;if(operation.result?.status==='recorded'){owner=new HoursCorrectionOperation();setOperation(owner);}setActiveEdit(edit);setRecoveryHref(editHref);void owner.submit(payload,send,panel.allowed);};
  if(corporate){
@@ -91,7 +93,7 @@ function EmployeeHours({authority,view,period,entryId,requestId,edit,filter,from
       onEdit={next=>router.push('/app/my-time?view=corrections&edit='+encodeURIComponent(next)+(fromCards?'&from=cards&start='+period.startDate+'&end='+period.endDate:''),{scroll:false})}/>
      :<><CorpHoursSheetHead cancel={cancel}/><CorpHoursUnavailable message={t.timeDidntLoad} onRefresh={panel.refresh}/></>
     :<CorpCorrections snapshot={read.data.snapshot} decisions={read.data.decisions} requestId={requestId} filter={filter} onRefresh={panel.refresh}
-       receiptControl={receiptControl}/>}
+       receiptControl={receiptControl} historyPage={historyPage}/>}
    </>:null}
   </CorpHoursFrame></HoursBContext.Provider>;
  }

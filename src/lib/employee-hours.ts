@@ -6,7 +6,7 @@ import type {TimecardsResult} from './timecards/read-model';
 import {parsePeriod} from './timecards/project';
 import {parseEmployeeTimeCorrections,type EmployeeTimeCorrections} from './time-corrections/read-model';
 import {parseCorrectionRequestCommand,type CorrectionRequestCommand} from './time-corrections/validation';
-import {hoursRequestId,hoursRecordId} from './employee-hours-identifiers';
+import {hoursRequestId,hoursRecordId,parseCorrectionHistory} from './employee-hours-identifiers';
 export {hoursRequestId,hoursRecordId} from './employee-hours-identifiers';
 export type HoursView='records'|'cards'|'corrections';
 export type HoursDecision={requestId:string;status:'APPROVED'|'REJECTED';at:string;by:string;note:string|null};
@@ -18,7 +18,7 @@ const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&
 const keys=(v:Record<string,unknown>,names:string[])=>Object.keys(v).length===names.length&&names.every(name=>Object.hasOwn(v,name));
 const text=(v:unknown,max=300):v is string=>typeof v==='string'&&!!v.trim()&&v.length<=max;
 const instant=(v:unknown)=>typeof v==='string'&&Number.isFinite(Date.parse(v));
-export function validHoursSelection(view:string,selection:string){try{if(view==='records')return selection==='overview';if(view==='corrections')return selection==='list'||selection.startsWith('target:')&&hoursRecordId(selection.slice(7))||hoursRequestId(selection);if(view==='cards'&&/^\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}$/.test(selection)){parsePeriod(...selection.split('_') as [string,string]);return true;}}catch{}return false;}
+export function validHoursSelection(view:string,selection:string){try{if(view==='records')return selection==='overview';if(view==='corrections')return selection==='list'||!!parseCorrectionHistory(selection)||selection.startsWith('target:')&&hoursRecordId(selection.slice(7))||hoursRequestId(selection);if(view==='cards'&&/^\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}$/.test(selection)){parsePeriod(...selection.split('_') as [string,string]);return true;}}catch{}return false;}
 export function hoursInstant(value:string,zone:string){if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value))throw Error('Choose a date and time');return Temporal.PlainDateTime.from(value,{overflow:'reject'}).toZonedDateTime(zone,{disambiguation:'reject'}).toInstant().toString();}
 export function hoursLocalValue(at:string,zone:string){return Temporal.Instant.from(at).toZonedDateTimeISO(zone).toPlainDateTime().toString({smallestUnit:'minute'});}
 export function parseHoursCorrection(v:unknown):HoursCorrectionPayload|null{
@@ -41,6 +41,8 @@ export function parseEmployeeHours(v:unknown):EmployeeHoursSnapshot{
   if(!object(v.data)||!keys(v.data,Object.hasOwn(v.data,'receipt')?['basis','snapshot','decisions','receipt']:['basis','snapshot','decisions'])||typeof v.data.basis!=='string'||!/^[a-f0-9]{32}$/.test(v.data.basis)||!Array.isArray(v.data.decisions))return failed();
   const snapshot=parseEmployeeTimeCorrections(v.data.snapshot);
   if(snapshot.state==='ready'&&(snapshot.timeZone!==v.timeZone||Date.parse(snapshot.observedAt)>Date.parse(common.observedAt)||hoursRequestId(v.selection)&&(snapshot.requests.length>1||snapshot.requests.some(r=>r.id!==v.selection))))return failed();
+  const history = parseCorrectionHistory(v.selection);
+  if (history && snapshot.state === 'ready' && snapshot.requests.some(r => (r.status === 'PENDING') !== (history.filter === 'waiting'))) return failed();
   const rows=snapshot.state==='ready'?snapshot.requests:[],decisions=v.data.decisions.map((d):HoursDecision=>{if(!object(d)||!keys(d,['requestId','status','at','by','note'])||!hoursRequestId(d.requestId)||!['APPROVED','REJECTED'].includes(String(d.status))||!instant(d.at)||!text(d.by)||!(d.note===null||text(d.note,500))||!rows.some(r=>r.id===d.requestId&&r.status===d.status))throw Error('Decision binding');return d as HoursDecision;});
   if(new Set(decisions.map(d=>d.requestId)).size!==decisions.length||rows.some(r=>r.status!=='PENDING'&&!decisions.some(d=>d.requestId===r.id)))return failed();
   const receipt=v.data.receipt;
