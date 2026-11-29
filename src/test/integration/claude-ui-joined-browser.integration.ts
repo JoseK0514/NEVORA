@@ -29,8 +29,11 @@ it.each(['chromium','webkit'])('%s joins the delivered payroll UI to real import
     const helpQuestions = page.locator('details.c-help__q').filter({has: page.locator('a[href]')});
     expect(await helpQuestions.count()).toBeGreaterThan(0);
     for (const question of await helpQuestions.all()) {
-      await question.locator('summary').click();
-      await page.keyboard.press('Tab');
+      const summary=question.locator('summary');await summary.focus();
+      await expect.poll(()=>summary.evaluate((element:HTMLElement)=>element===document.activeElement)).toBe(true);
+      await page.keyboard.press('Enter');
+      await question.locator('a[href]').first().waitFor({state:'visible'});
+      await page.keyboard.press(engine==='webkit'&&process.platform==='darwin'?'Alt+Tab':'Tab');
       expect(await question.locator('a[href]').first().evaluate((link: HTMLElement) => link === document.activeElement)).toBe(true);
     }
     const q=<T=Record<string,unknown>>(text:string,values:unknown[]=[])=>app.database.executor.query<T>({text,values});
@@ -101,24 +104,33 @@ it.each(['chromium','webkit'])('%s joins the delivered payroll UI to real import
       await leasePage.clock.install();await leasePage.goto(app.url+exportPath,{waitUntil:'domcontentloaded'});await leasePage.locator('.pim-person').first().waitFor();
       await leasePage.clock.pauseAt(Date.now()+1000);
       await leaseContext.route('**/api/timecards',async(route:any)=>{const actual=await route.fetch(),body=await actual.json();if(body.state==='ready')body.validForMs=1000;await route.fulfill({response:actual,json:body});});
-      // A focus refresh while already foreground renews this read without retiring its operational parent.
+      // A pageshow refresh renews the real paired reads; focus alone preserves a visible online window.
       // Await both actual response bodies, then let the rendered read commit before advancing its deadline.
       const timeRead=leasePage.waitForResponse((r:any)=>new URL(r.url()).pathname==='/api/timecards'&&r.request().method()==='POST');
       const closeRead=leasePage.waitForResponse((r:any)=>new URL(r.url()).pathname==='/api/period-close'&&r.request().method()==='POST');
-      await leasePage.evaluate(()=>window.dispatchEvent(new Event('focus')));
+      await leasePage.evaluate(()=>window.dispatchEvent(new Event('pageshow')));
       const reads=await Promise.all([timeRead,closeRead]);for(const response of reads){expect(response.status(),await response.text()).toBe(200);await response.finished();}
       await leasePage.clock.runFor(20);
+      // pageshow also revalidates the operational frame; await its real rendered read, not just child response bodies.
+      await leasePage.locator('.pim-person').first().waitFor();
       const shown=await leasePage.locator('.pim-person').count();expect(shown).toBeGreaterThan(0);
       await leasePage.clock.runFor(1001);await expect.poll(()=>leasePage.locator('.pim-person').count()).toBe(0);expect(await leasePage.locator('.pim').count()).toBe(1);
       leaseControl={realApiRows:true,separateContext:true,controlledClock:true,validForMs:1000,warmupMs:20,advancedMs:1001,shown,retired:0};
     }finally{await leaseContext.unrouteAll({behavior:'wait'});await leaseContext.close();}
     checks.push('A shortened real data observation expires under controlled time while its operational frame remains current; genuine write journey has an unmodified clock');
     await visit(exportPath);await page.locator('.pim-person').first().waitFor();
-    // Private timecards must leave the DOM immediately on loss of focus; a pending refresh cannot extend the lease.
+    // Visible online windows stay current; leaving the page retires private timecards until fresh paired reads complete.
+    const visiblePeople=await page.locator('.pim-person').count();expect(visiblePeople).toBeGreaterThan(0);
     await page.evaluate(()=>window.dispatchEvent(new Event('blur')));
+    expect(await page.locator('.pim-person').count()).toBe(visiblePeople);
+    await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
     await expect.poll(()=>page.locator('.pim-person').count()).toBe(0);
-    await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await page.locator('.pim-person').first().waitFor();
-    checks.push('Private break review clears on blur and requires a fresh server read');
+    const resumedTime=page.waitForResponse((r:any)=>new URL(r.url()).pathname==='/api/timecards'&&r.request().method()==='POST');
+    const resumedClose=page.waitForResponse((r:any)=>new URL(r.url()).pathname==='/api/period-close'&&r.request().method()==='POST');
+    await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')));
+    for(const response of await Promise.all([resumedTime,resumedClose])){expect(response.status(),await response.text()).toBe(200);await response.finished();}
+    await page.locator('.pim-person').first().waitFor();
+    checks.push('Visible online blur retains break review; pagehide clears it and pageshow requires fresh paired server reads');
     const groups=page.locator('.pim-choice');expect(await groups.count()).toBe(2);
     for(let i=0;i<2;i++)await groups.nth(i).getByRole('radio',{name:i===0?'Paid rest':'Unpaid meal',exact:true}).check();
     for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:1000});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+2)).toBe(true);}
