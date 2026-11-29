@@ -81,7 +81,7 @@ it("says when nothing is left to publish, and stops when access is unavailable",
   expect(done).not.toContain("Everything planned this week is published.");
   expect(done).not.toContain('class="c-btn c-btn--full"');
   f.denied = true;
-  expect(await html()).toContain("Build and publish unavailable");
+  expect(await html()).toContain("Review and publish unavailable");
 });
 
 it("lists changes to the published week and publishes them once with Publish changes", async () => {
@@ -124,7 +124,7 @@ it("opens publishing for a location-scoped Manager without exposing other locati
   f.role = "MANAGER";
   const out = await html();
   expect(out).toMatch(/Calle Loíza.*2 shifts.*Draft/);
-  expect(out).not.toMatch(/Build and publish unavailable|Condado|Dorado|Hato Rey|Copy last week/);
+  expect(out).not.toMatch(/Review and publish unavailable|Condado|Dorado|Hato Rey|Copy last week/);
   // QA A3-05 (Nov 21, 2026): the Manager holds Publish schedules here, so they get that location's own Publish form, and
   // only that one (no bulk form across locations).
   expect(out.match(/name="locationId"/g)).toHaveLength(1);
@@ -149,6 +149,6 @@ it("never calls an unread week published and shows unstarted sites alongside a p
  expect(await html()).toContain(">Not started<");
  f.pending="unavailable";
  const out=await html();
- expect(out).toContain("Build and publish unavailable");
+ expect(out).toContain("Review and publish unavailable");
  expect(out).not.toContain(">Published<");
 });

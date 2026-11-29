@@ -4,6 +4,8 @@ The baseline is the November 29 Isla Verde Cafés Preview at `281c4b1dd`. The si
 
 ## Latest review
 
+The [Owner control audit](2026-11-29-owner-control-audit.md) tracks the 12 Schedule options, changes to linked records, and the evidence needed for each completed task.
+
 Three dedicated reviews cover [Owner Home](../product/research/2026-11-29-owner-workflows/owner-home.md), [calendar, availability and requests](../product/research/2026-11-29-owner-workflows/owner-decisions.md) and [creating and publishing shifts](../product/research/2026-11-29-owner-workflows/shift-building.md). The [implementation chart](../product/research/2026-11-29-owner-workflows/README.md) orders the changes in pairs. The [deployed walkthrough](../product/research/2026-11-29-owner-workflows/deployed-walkthrough.md) records the actual destinations and phone layout.
 
 | Area | What has been worked on | Still pending |

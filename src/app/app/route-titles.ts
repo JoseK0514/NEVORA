@@ -7,14 +7,14 @@ import { readPageLang } from "@/lib/i18n/page-lang.server";
 export const ROUTE_TITLES = {
   en: {
     paidTime: "Paid time export", more: "More", callout: "Can’t work this shift", openShifts: "Posted open shifts", swap: "Swap or offer a shift",
-    timeOffPolicies: "Time off policies", editShift: "Edit shift", addShift: "Add shift", publish: "Build and publish", schedule: "Schedule",
-    templates: "Week templates", rules: "Scheduling rules", coverage: "Coverage", copied: "Copied schedule", christmasBonus: "Christmas bonus hours",
+    timeOffPolicies: "Time off policies", editShift: "Edit shift", addShift: "Add shift", publish: "Review and publish", schedule: "Schedule",
+    templates: "Reuse a week", rules: "Schedule settings", coverage: "Coverage", copied: "Copied schedule", christmasBonus: "Christmas bonus hours",
     insights: "Insights",
   },
   es: {
     paidTime: approvedPage.es.paidTimeExport, more: "Más", callout: "No puedo trabajar este turno", openShifts: "Turnos disponibles publicados", swap: "Intercambiar u ofrecer un turno",
-    timeOffPolicies: "Políticas de días libres", editShift: "Editar turno", addShift: "Añadir turno", publish: "Crear y publicar", schedule: "Horario",
-    templates: "Plantillas de semana", rules: "Reglas del horario", coverage: "Cobertura", copied: "Horario copiado", christmasBonus: "Horas para el bono de Navidad",
+    timeOffPolicies: "Políticas de días libres", editShift: "Editar turno", addShift: "Añadir turno", publish: "Revisar y publicar", schedule: "Horario",
+    templates: "Reutilizar una semana", rules: "Ajustes del horario", coverage: "Cobertura", copied: "Horario copiado", christmasBonus: "Horas para el bono de Navidad",
     insights: "Informes",
   },
 } as const;

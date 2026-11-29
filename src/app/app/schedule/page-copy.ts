@@ -93,7 +93,7 @@ export const copy = {
     // src/app/app/schedule/page.tsx:489, src/app/app/schedule/page.tsx:530
     addShift: 'Add shift',
     // src/app/app/schedule/page.tsx:491, src/app/app/schedule/page.tsx:625
-    buildAndPublish: 'Build and publish',
+    buildAndPublish: 'Review and publish',
     // src/app/app/schedule/page.tsx:494
     availability: 'Availability',
     // src/app/app/schedule/page.tsx:494
@@ -261,7 +261,7 @@ export const copy = {
     // src/app/app/schedule/page.tsx:489, src/app/app/schedule/page.tsx:530
     addShift: 'Añadir turno',
     // src/app/app/schedule/page.tsx:491, src/app/app/schedule/page.tsx:625
-    buildAndPublish: 'Crear y publicar',
+    buildAndPublish: 'Revisar y publicar',
     // src/app/app/schedule/page.tsx:494
     availability: 'Disponibilidad',
     // src/app/app/schedule/page.tsx:494

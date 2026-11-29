@@ -64,3 +64,18 @@ it('does not display another location’s staff when the selected location has c
   expect(html).toContain('This location is unavailable');
   expect(html).not.toContain('Fictional worker');
 });
+
+it('opens the eligible reminder inside an individual planning row for the selected week', async () => {
+  m.lang = 'en';
+  m.deadline = '2099-01-01T12:00:00Z';
+  const args = {timeZone:'America/Puerto_Rico',currentWeek:'2026-12-07',week:'2026-12-14',fromSchedule:true};
+  try {
+    const html = renderToStaticMarkup(<PortalLangProvider lang="en">{await ManagerAvailability(args)}</PortalLangProvider>);
+    expect(html).toMatch(/<details[^>]*>(?:(?!<\/details>)[\s\S])*?aria-label="Remind Fictional worker"/);
+    m.deadline = null;
+    const noDeadline = renderToStaticMarkup(<PortalLangProvider lang="en">{await ManagerAvailability(args)}</PortalLangProvider>);
+    expect(noDeadline).not.toContain('aria-label="Remind Fictional worker"');
+  } finally {
+    m.deadline = null;
+  }
+});

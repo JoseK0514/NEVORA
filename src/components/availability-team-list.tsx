@@ -98,6 +98,7 @@ export function AvailabilityTeamList({ employees, employeeId, before, remind = n
             {employee.windows.length ? <dl className="c-avteam__hours" aria-label={t.hoursOf(employee.employeeName)}>
               {employee.windows.map(window => <div key={window.id}><dt>{words.shortDays[window.dayOfWeek]}</dt><dd>{keepWhole(`${words.time(window.startTime)} – ${words.time(window.endTime)}`)}{!commonSource && window.source ? ` · ${t.sources[window.source]}` : null}</dd></div>)}
             </dl> : <p className="c-avteam__updated">{employee.submitted ? t.sentWithoutHours : t.askForHours}</p>}
+            {filter === "all" && remind && !employee.submitted ? <ReminderControl employeeId={employee.employeeId} name={employee.employeeName} /> : null}
             {employee.updatedLabel ? <p className="c-avteam__updated">{t.updated(employee.updatedLabel)}</p> : null}
           </details>
           {filter === "missing" && remind && !employee.submitted ? <ReminderControl employeeId={employee.employeeId} name={employee.employeeName} /> : null}

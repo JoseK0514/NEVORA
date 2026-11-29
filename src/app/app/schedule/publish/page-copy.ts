@@ -23,7 +23,7 @@ export const copy = {
     // src/app/app/schedule/publish/page.tsx:44
     pm: "{h}:{value} PM",
     // src/app/app/schedule/publish/page.tsx:101
-    buildPublishUnavailable: "Build and publish unavailable",
+    buildPublishUnavailable: "Review and publish unavailable",
     // src/app/app/schedule/publish/page.tsx:102
     publishingPermissionNeeded: "Publishing permission needed",
     // src/app/app/schedule/publish/page.tsx:102
@@ -61,7 +61,7 @@ export const copy = {
     // src/app/app/schedule/publish/page.tsx:130
     done: "Done",
     // src/app/app/schedule/publish/page.tsx:34, src/app/app/schedule/publish/page.tsx:125, src/app/app/schedule/publish/page.tsx:131
-    buildPublish: "Build and publish",
+    buildPublish: "Review and publish",
     // src/app/app/schedule/publish/page.tsx:141
     startFrom: "Start from",
     // src/app/app/schedule/publish/page.tsx:142
@@ -199,7 +199,7 @@ export const copy = {
     // src/app/app/schedule/publish/page.tsx:44
     pm: "{h}:{value} p. m.",
     // src/app/app/schedule/publish/page.tsx:101
-    buildPublishUnavailable: "Crear y publicar no disponible",
+    buildPublishUnavailable: "Revisar y publicar no disponible",
     // src/app/app/schedule/publish/page.tsx:102
     publishingPermissionNeeded: "Necesitas permiso para publicar",
     // src/app/app/schedule/publish/page.tsx:102
@@ -237,7 +237,7 @@ export const copy = {
     // src/app/app/schedule/publish/page.tsx:130
     done: "Terminadas",
     // src/app/app/schedule/publish/page.tsx:34, src/app/app/schedule/publish/page.tsx:125, src/app/app/schedule/publish/page.tsx:131
-    buildPublish: "Crear y publicar",
+    buildPublish: "Revisar y publicar",
     // src/app/app/schedule/publish/page.tsx:141
     startFrom: "Empezar desde",
     // src/app/app/schedule/publish/page.tsx:142

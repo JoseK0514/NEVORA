@@ -344,7 +344,11 @@ it('keeps all seven dates and the selected location when inspecting shifts on de
           await page.waitForURL((url: URL) => url.pathname + url.search === roster);
           const menuId = phone ? 'b-schedule-more-actions' : 'schedule-more-actions';
           await page.locator('button[popovertarget="' + menuId + '"]').click();
-          await page.locator('#' + menuId).getByRole('link', {name: 'Activity', exact: true}).click();
+          await page.keyboard.press('Escape');
+          await page.waitForFunction((id: string) => document.activeElement?.getAttribute('popovertarget') === id, menuId);
+          await page.locator('button[popovertarget="' + menuId + '"]').press('Enter');
+          await page.locator('#' + menuId).getByRole('link', {name: 'Schedule settings', exact: true}).click();
+          await page.getByRole('link', {name: /Schedule activity/}).click();
           const confirmations = page.locator('#schedule-confirmations');
           await confirmations.waitFor({state: 'visible'});
           expect(await confirmations.innerText()).toContain(location ? '0 of 1 confirmed' : '1 of 2 confirmed');

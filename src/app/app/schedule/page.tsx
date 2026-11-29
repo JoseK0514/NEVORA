@@ -1,7 +1,6 @@
 import { hasScheduleReceipt } from "@/lib/scheduling/route-receipt.server";
 import { routeTitle } from "@/app/app/route-titles";
 import type { ReactNode } from "react";
-import { costCopy } from "@/components/wages/cost-copy";
 import { LaborCostCard } from "@/components/wages/labor-cost-card";
 import { readPortalLanguage } from "@/lib/activation/language.server";
 import { PlanningWindowCard, type PlanningWindow } from "@/components/workforce/planning-window-card";
@@ -12,7 +11,6 @@ import {listWorkforcePermissions} from '@/lib/workforce/authority.server';
 import {readOperationalSchedule,readSchedulePendingChanges} from '@/lib/company-access/operational-read.server';
 import {OperationalUnavailable} from '@/components/company-access/operational-unavailable';
 import {ScopedReadFrame} from '@/components/company-access/scoped-read-frame';
-import {ScheduleCopyForm} from '@/components/schedule-copy-form';
 import { currentPresentation } from '@/lib/workspace-presentation/current.server';
 import { pathEnabled } from '@/lib/workspace-presentation/modules';
 import { randomUUID } from "node:crypto";
@@ -72,10 +70,9 @@ formatDayLabel,
 weekDates,
 isValidIsoDate,isValidWeekStart,weekStartFor
 } from "@/lib/date-utils";
-import { getWeekSettings } from "@/lib/data/week-settings";
 import {readEmployeeWeeklyReview} from "@/lib/data/employee-weekly-review.server";
 import { employeeRoleLabel } from "@/lib/employee-display";
-import { esDayLabel, longDay, scheduleWords, shortDay, weekRange, zonedDay, type ScheduleLang } from "./schedule-copy";
+import { esDayLabel, longDay, scheduleWords, shortDay, weekRange, type ScheduleLang } from "./schedule-copy";
 
 
 function validWeek(value?: string) {
@@ -243,7 +240,7 @@ export default async function SchedulePage({
   async function renderSchedule(){
   const dates = weekDates(weekStart);
   const employeeSchedule=manager?null:await readEmployeeWeeklyReview(await requireSessionMutationProof(),weekStart);
-  const [locations, allShifts, employees, weekSettings, employeeAcknowledgement] =
+  const [locations, allShifts, employees, employeeAcknowledgement] =
     await Promise.all([
       manager?listLocations():Promise.resolve(employeeSchedule!.locations),
       manager?listWeekShifts({
@@ -252,7 +249,6 @@ export default async function SchedulePage({
         publishedOnly: !manager,
       }):Promise.resolve(employeeSchedule!.shifts),
       manager ? listEmployees() : Promise.resolve([]),
-      manager ? getWeekSettings(weekStart) : Promise.resolve(null),
       !manager
         ? Promise.resolve(employeeSchedule!.acknowledgement)
         : Promise.resolve({
@@ -439,7 +435,7 @@ export default async function SchedulePage({
     }),
     byPersonHref: viewHref("person"), returnTo: rosterReturn, weekStart,
   } : undefined;
-  const fillWeek = (triggerClassName: string, iconOnly = false) => <FillWeekSheet iconOnly={iconOnly} weekStart={weekStart} weekLabel={compactWeekRange(weekStart)} previousWeekLabel={compactWeekRange(previousWeek)}
+  const fillWeek = (triggerClassName: string) => <FillWeekSheet weekStart={weekStart} weekLabel={compactWeekRange(weekStart)} previousWeekLabel={compactWeekRange(previousWeek)}
     selectedLocation={selectedLocation} actorId={session.id} hasShiftTimes={windowsInView.length > 0}
     templates={weekTemplates.map(template => ({ id: template.id, name: template.name }))} triggerClassName={triggerClassName} />;
   const counts = scheduleStatuses ? { published: inView.filter(l => statusFor(l.id) === "PUBLISHED").length, drafts: inView.filter(l => statusFor(l.id) === "DRAFT").length } : null;
@@ -467,18 +463,14 @@ export default async function SchedulePage({
   const publishHref = withRosterReturn(`/app/schedule/publish?week=${weekStart}`, returnToRoster);
   // Publish is the page's main action while something is waiting; once every location is published with nothing held, it steps back.
   const nothingToPublish = !!scheduleStatuses && locations.length > 0 && locations.every(location => statusFor(location.id) === "PUBLISHED") && pendingRead?.state === "ready" && !pending;
-  // Owner premium (A12): the title's action is named by the week's state; publication itself is unchanged (Build and
-  // publish). Held edits on a published week: "Publish changes". Drafts: "Publish". Nothing planned: "Build draft".
-  // Everything published with nothing held: no action (Activity, in the "…" menu, has the publication history).
-  // A failed read can't tell, so "Publish" stays.
+  // An incomplete read keeps publication review available. A settled week keeps its review in More.
   const publishLabel = !counts || pendingRead?.state !== "ready" ? t.publish
     : changes && !counts.drafts ? t.publishChanges
     : counts.drafts ? t.publish
     : nothingToPublish ? null
     : counts.published === inView.length ? (pending ? t.publishChanges : null)
-    : t.buildDraft;
+    : t.reviewSchedule;
   const publishAction = publishLabel ? <CorpButtonLink href={publishHref} size="sm" aria-label={t.withWeek(publishLabel, formatWeekRange(weekStart))}>{publishLabel}</CorpButtonLink> : null;
-  const deadlineText = weekSettings?.availabilityDeadline ? zonedDay(weekSettings.availabilityDeadline, workspace.timeZone, lang, true) : t.notSet;
   // Send an update only where Company updates are on (the same module check More uses).
   /* Phase 7 (moments): "published" in the address is only the way back from the action. The success is drawn from this
    * page's own read of each location's status, so it never says more than the server holds: a named location must read
@@ -517,34 +509,14 @@ export default async function SchedulePage({
       {name: t.allLocations, href: rosterHref(weekStart, undefined, reviewDay), selected: selectedLocation === "all"},
       ...locations.map(l => ({name: l.shortName, href: rosterHref(weekStart, l.id, reviewDay), selected: selectedLocation === l.id})),
     ]} />;
-  const moreItems = <>
-              <div className="c-menu-group" role="group" aria-labelledby="schedule-options-week">
-                <p className="c-menu-label" id="schedule-options-week">{t.thisWeek}</p>
-                <div className="c-menu-card">
-                {/* Review B2 (NV-013): Add shift and Build and publish are reachable from the menu at every width (the grid's
-                  hover "+ Add" is a pointer-only shortcut). */}
-                <Link className="nevora-action-menu-item" href={addFromRoster}><strong>{t.addShift}</strong></Link>
-                {(await currentPresentation()).modules.marketplace ? <Link className="nevora-action-menu-item" href={withRosterReturn("/app/exchange/open-shifts", rosterHref(weekStart, selectedLocation === "all" ? undefined : selectedLocation, reviewDay))}><strong>{t.postedOpenShifts}</strong></Link> : null}
-                <Link className="nevora-action-menu-item" href={publishHref}><strong>{t.buildAndPublish}</strong></Link>
-                {/* Review Nov 14 (AR-9): team Availability had no menu entry for an Owner or Manager; it opens here, on the
-                  week being planned, before the week is built. */}
-                <Link className="nevora-action-menu-item" href={`/app/availability?week=${weekStart}${locationQuery}&from=schedule`}><strong>{t.availability}</strong><span className="b-sr">, </span><span className="c-menu-value">{t.whoCanWork}</span></Link>
-                <ScheduleCopyForm actorId={session.id} className="nevora-action-menu-item c-sched-menu-copy" label={<strong>{selectedLocation !== "all" ? t.copyPreviousWeekAll : t.copyPreviousWeek}</strong>} command={{operationId:randomUUID(),kind:"PREVIOUS_WEEK",weekStart}} />
-                <Link className="nevora-action-menu-item" href={withRosterReturn(`/app/schedule/templates?week=${weekStart}`, selectedLocation !== "all" || reviewDay ? rosterHref(weekStart, selectedLocation === "all" ? undefined : selectedLocation, reviewDay) : undefined)}><strong>{t.weekTemplates}</strong></Link>
-                {session.role === "OWNER" && inView.length > 0 && <a className="nevora-action-menu-item" href="#schedule-labor-cost"><strong>{costCopy(costLang).title}</strong></a>}
-                <PrintScheduleButton />
-                </div>
-              </div>
-              <div className="c-menu-group" role="group" aria-labelledby="schedule-options-settings">
-                <p className="c-menu-label" id="schedule-options-settings">{t.settings}</p>
-                <div className="c-menu-card">
-                <Link className="nevora-action-menu-item" href="/app/schedule/shift-times"><strong>{t.shiftTimes}</strong></Link>
-                <Link className="nevora-action-menu-item" href={`/app/schedule/settings?week=${weekStart}`}><strong>{t.schedulingRules}</strong></Link>
-                <Link className="nevora-action-menu-item manager-issue-target" id="schedule-deadline" href={`/app/schedule/settings?week=${weekStart}&open=deadline#rules-deadline`} ><strong>{t.availabilityDeadline}</strong><span className="b-sr">, </span><span className="c-menu-value">{deadlineText}</span></Link>
-                <Link className="nevora-action-menu-item" href={withRosterReturn(`/app?week=${encodeURIComponent(weekStart)}&view=activity`, returnToRoster)}><strong>{t.activity}</strong></Link>
-                </div>
-              </div>
-  </>;
+  const moreItems = <div className="c-menu-card">
+    <Link className="nevora-action-menu-item" href={`/app/availability?week=${weekStart}${locationQuery}&from=schedule`}><strong>{t.availability}</strong></Link>
+    {(await currentPresentation()).modules.marketplace ? <Link className="nevora-action-menu-item" href={withRosterReturn("/app/exchange/open-shifts", rosterReturn)}><strong>{t.postedOpenShifts}</strong></Link> : null}
+    <Link className="nevora-action-menu-item" href={withRosterReturn(`/app/schedule/templates?week=${weekStart}`, rosterReturn)}><strong>{t.reuseWeek}</strong></Link>
+    {!publishLabel ? <Link className="nevora-action-menu-item" href={publishHref}><strong>{t.reviewWeek}</strong></Link> : null}
+    <PrintScheduleButton />
+    <Link className="nevora-action-menu-item" href={withRosterReturn(`/app/schedule/settings?week=${weekStart}`, rosterReturn)}><strong>{t.scheduleSettings}</strong></Link>
+  </div>;
   // Direction B (Jose approved Nov 5, 2026): on phones the schedule draws the teal hero, the week on glass and the day as a
   // card. A planning, publish-check or review view keeps the corporate layout, so those flows are unchanged.
   const bWeekState = !counts || !inView.length ? null
@@ -557,20 +529,14 @@ export default async function SchedulePage({
     locationId={selectedLocation === "all" ? undefined : selectedLocation} viewingWeek={weekStart}
     owner={session.role === "OWNER"} locationQuery={locationQuery} lang={costLang} /> : null;
   const bSchedule = planningOpen ? undefined : {
-    // Gaps G33 (Nov 23, 2026), each fact once on phones, as on the location Manager's Schedule: the day card already names
-    // the day ("Today · Mon, Nov 23") and ends with Add shift for that day, so the band has no date line and adds a shift
-    // only when the roster is empty (the card then offers Go to Team instead). Publish stays while something waits.
     sub: null,
     // Nov 9, 2026: the week's coverage from canonical schedule health, for the chosen location (or all of them).
     coverage: reviewDay ? undefined : weekRead?.coverageMinutes ? (selectedLocation === "all" ? weekRead.coverageMinutes.all : weekRead.coverageMinutes.byLocation[selectedLocation] ?? null) : null,
     actions: <>
-      {fillWeek("b-ib b-glass fw-open fw-open--icon", true)}
       <ActionMenu id="b-schedule-more-actions" label={t.more} title={t.options} ariaLabel={t.moreAria} triggerClassName="b-ib b-glass" triggerContent={<DotsThreeIcon size={20} weight="bold" aria-hidden="true" />}>
         {moreItems}
       </ActionMenu>
-      {/* Review B2 (NV-013): the band's white pill publishes while something waits, otherwise it adds a shift. */}
-      {publishLabel ? <BButtonLink href={publishHref} kind="white" label={t.withWeek(publishLabel, formatWeekRange(weekStart))}>{publishLabel}</BButtonLink>
-        : !roster.length ? <BButtonLink href={addFromRoster} kind="white" label={t.withWeek(t.addShift, formatWeekRange(weekStart))}><PlusIcon size={15} weight="bold" aria-hidden="true" />{t.addShift}</BButtonLink> : null}
+      <BButtonLink href={addFromRoster} kind="white" label={t.withWeek(t.addShift, formatWeekRange(weekStart))}><PlusIcon size={15} weight="bold" aria-hidden="true" />{t.addShift}</BButtonLink>
     </>,
     location: locationMenu(true),
     weekState: bWeekState,
@@ -580,6 +546,7 @@ export default async function SchedulePage({
         detail: drafted ? t.teamCantSee : t.nothingScheduled, action: drafted ? t.review : t.plan, label: drafted ? t.reviewAndPublish(location.shortName) : t.planLocation(location.shortName) };
     }),
     notes: <>
+      <div className="c-sched-week-tasks">{fillWeek("c-btn c-btn--secondary c-btn--sm fw-open")}{publishAction}</div>
       {planningCard("phone-planning-week")}
       {repairNote("b")}
       <ScheduleRouteFeedback lang={lang} error={params.error} warning={params.warning} scoped={!confirmedResult} reviewChange={hasResultHint && !confirmedResult} dismissHref={dismissHref}/>
@@ -601,14 +568,11 @@ export default async function SchedulePage({
           {locationMenu(false)}
           <span className="c-sched-actions">
             {fillWeek("c-btn c-btn--secondary c-btn--sm fw-open")}
-            {/* Nov 1 upscale: "Schedule options" is two grouped lists, This week and Settings, one line per row. The week's
-              "Today" link (on the week card, only when you're off this week) replaces Go to this week. The availability
-              deadline is a row that opens its form in Scheduling rules (no inline date box or browser button). */}
             <ActionMenu id="schedule-more-actions" label={t.more} title={t.options} ariaLabel={t.moreAria} triggerClassName="c-icon-btn c-sched-more" triggerContent={<DotsThreeIcon weight="bold" className="c-ic" aria-hidden="true" />}>
               {moreItems}
             </ActionMenu>
-            {/* Review B2 (NV-013): with nothing to publish, the title's action is Add shift (Publish when something waits). */}
-            {publishAction ?? <CorpButtonLink href={addFromRoster} size="sm" aria-label={t.withWeek(t.addShift, formatWeekRange(weekStart))}><PlusIcon size={15} weight="bold" aria-hidden="true" />{t.addShift}</CorpButtonLink>}
+            {publishAction}
+            <CorpButtonLink href={addFromRoster} kind="secondary" size="sm" aria-label={t.withWeek(t.addShift, formatWeekRange(weekStart))}><PlusIcon size={15} weight="bold" aria-hidden="true" />{t.addShift}</CorpButtonLink>
           </span>
         </>}
         sub={<><span className="c-sched-sub__long">{todayLong}</span><span className="c-sched-sub__short">{todayShort}</span></>} />
@@ -622,7 +586,7 @@ export default async function SchedulePage({
       {planningCard()}
       <ManagerWeeklyRoster key={`${weekStart}:${selectedLocation}:${reviewDay ?? "all"}`} repairEmployeeId={leaveRepair?.employeeId} employees={roster} dates={dates} today={today} reviewDay={reviewDay} timeZone={workspace.timeZone}
         absences={absences} locationId={selectedLocation === "all" ? undefined : selectedLocation} openShifts={openShifts}
-        corp={{ weekLabel: compactWeekRange(weekStart), previousHref: `/app/schedule?week=${previousWeek}${locationQuery}`, nextHref: `/app/schedule?week=${nextWeek}${locationQuery}`, status: weekState, addShiftHref, changedShiftIds,
+        corp={{ weekLabel: compactWeekRange(weekStart), previousHref: `/app/schedule?week=${previousWeek}${locationQuery}${byPerson ? "&by=person" : ""}`, nextHref: `/app/schedule?week=${nextWeek}${locationQuery}${byPerson ? "&by=person" : ""}`, status: weekState, addShiftHref, changedShiftIds,
           todayHref: weekStart === currentWeek ? undefined : `/app/schedule?week=${currentWeek}${locationQuery}`, observedAt: observedAt.toISOString() }}
         b={bSchedule}
         shiftBoard={shiftBoard}

@@ -204,7 +204,7 @@ it('issue actions carry their own labels and exact record destinations',()=>{
   {type:'EXCHANGE',href:'/app/exchange?tab=requests&requestId=R-2',label:'Review shift request',destination:'/app/exchange?tab=requests&amp;requestId=R-2#request-R-2'},
   {type:'TARGET_MISSING',href:'/app/schedule/settings?employeeId=E-9',label:'Set hour target',destination:'/app/schedule/settings?employeeId=E-9#target-E-9'},
   {type:'HOURS_REVIEW',href:'/app/schedule?week=2026-10-05&employeeId=E-9',label:'Review weekly hours',destination:'/app/schedule?week=2026-10-05&amp;employeeId=E-9#schedule-employee-E-9'},
-  {type:'DEADLINE_MISSING',href:'/app/schedule?week=2026-10-05',label:'Set deadline',destination:'/app/schedule?week=2026-10-05#schedule-deadline'},
+  {type:'DEADLINE_MISSING',href:'/app/schedule?week=2026-10-05',label:'Set deadline',destination:'/app/schedule/settings?week=2026-10-05&amp;open=deadline#rules-deadline'},
  ] as const;
  for(const sample of samples){
   const snapshot:Extract<ActionCenter,{state:'ready'}>={...ready,counts:{total:1,scheduling:1,requests:0,timekeeping:0},items:[{...ready.items[0],type:sample.type,href:sample.href}]};

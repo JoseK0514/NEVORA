@@ -32,7 +32,11 @@ export function actionCenterNavigation(item:ActionItem,lang:'en'|'es'='en'){
   else if(item.type==='AVAILABILITY_MISSING'&&employee)url.hash='employee-'+encodeURIComponent(employee);
   else if(item.type==='TARGET_MISSING'&&employee)url.hash='target-'+encodeURIComponent(employee);
   else if(['HOURS_REVIEW','ACKNOWLEDGEMENT_MISSING'].includes(item.type)&&employee)url.hash='schedule-employee-'+encodeURIComponent(employee);
-  else if(item.type==='DEADLINE_MISSING')url.hash='schedule-deadline';
+  else if(item.type==='DEADLINE_MISSING' && url.pathname==='/app/schedule'){
+   url.pathname='/app/schedule/settings';
+   url.searchParams.set('open','deadline');
+   url.hash='rules-deadline';
+  }
   else if(item.type==='COVERAGE_RULES_MISSING')url.hash='coverage-windows';
   else if(item.type==='COVERAGE_GAP'){
    if(url.pathname==='/app/schedule/settings'){

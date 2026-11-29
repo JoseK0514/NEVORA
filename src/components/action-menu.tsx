@@ -57,6 +57,7 @@ export function ActionMenu({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const keyboardOpenRef = useRef(false);
+  const returnFocusOnClose = useRef(false);
   // G51: the trigger says whether its menu is open (aria-expanded), from the popover's own toggle event.
   const [open, setOpen] = useState(false);
 
@@ -129,6 +130,8 @@ export function ActionMenu({
       setOpen(isPopoverOpen(menu));
       if (!isPopoverOpen(menu)) {
         release();
+        if (returnFocusOnClose.current) trigger.focus({ preventScroll: true });
+        returnFocusOnClose.current = false;
         keyboardOpenRef.current = false;
         return;
       }
@@ -176,6 +179,10 @@ export function ActionMenu({
             keyboardOpenRef.current = true;
           }
         }}
+        onClick={event => {
+          // Safari leaves a tapped button unfocused. Give the native popover a return target.
+          event.currentTarget.focus({ preventScroll: true });
+        }}
         onPointerDown={() => {
           keyboardOpenRef.current = false;
         }}
@@ -209,7 +216,10 @@ export function ActionMenu({
         {children}
         {/* Round 2 (R8): one sheet pattern, "Done" on the right of the centred title (Close and its × retired). */}
         <button className="mobile-workforce-sheet-close" type="button"
-          onClick={event => event.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover()}>
+          onClick={event => {
+            returnFocusOnClose.current = true;
+            event.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover();
+          }}>
           <span>{W.done}</span>
         </button>
       </div>

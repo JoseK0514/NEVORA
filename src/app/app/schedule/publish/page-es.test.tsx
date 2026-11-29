@@ -1,4 +1,4 @@
-// Signed-in Spanish: Build and publish follows the person's language, read through readPortalLanguage with the page's proof.
+// Signed-in Spanish: Review and publish follows the person's language, read through readPortalLanguage with the page's proof.
 import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, expect, it, rs } from '@rstest/core';
@@ -32,17 +32,17 @@ const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/[\s ⁠�
 const render = async (params: Record<string, string> = {}) => renderToStaticMarkup(await Page({ searchParams: Promise.resolve({ week: "2026-12-07", ...params }) }));
 beforeEach(() => { f.language = "es"; f.fail = false; f.warnings = false; f.pending = false; });
 
-it("draws Build and publish in Puerto Rico Spanish, with the language set on the page", async () => {
+it("draws Review and publish in Puerto Rico Spanish, with the language set on the page", async () => {
   const html = await render();
   expect(html).toContain('lang="es"');
   expect(html).toContain('aria-label="Localidades esta semana"');
   const out = text(html);
-  for (const words of ["Crear y publicar", "Esta semana", "7–13 dic", "2 borradores",
+  for (const words of ["Revisar y publicar", "Esta semana", "7–13 dic", "2 borradores",
     "2 turnos", "1 turno", "Nada programado", "Publicado", "Borrador", "Tu equipo recibe un aviso cuando publicas.", "Publicar 2 borradores", "Cancelar"])
     expect(out).toContain(words);
   // Schedule simplification (Nov 29, 2026): Fill the week builds, copies and uses saved weeks; Publish only publishes.
   for (const gone of ["Empezar desde", "Copiar la semana pasada", "Usar una plantilla"]) expect(out).not.toContain(gone);
-  for (const english of ["Build and publish", "This week", "Start from", "Copy last week", "Nothing scheduled", "Published", "Draft", "Publish 2 drafts", "notified"])
+  for (const english of ["Review and publish", "This week", "Start from", "Copy last week", "Nothing scheduled", "Published", "Draft", "Publish 2 drafts", "notified"])
     expect(out).not.toContain(english);
 });
 
@@ -62,5 +62,5 @@ it("stays in English when the person's language is English or can't be read", as
   expect(html).not.toContain('lang="es"');
   expect(text(html)).toContain("Publish 2 drafts");
   f.fail = true;
-  expect(text(await render())).toContain("Build and publish");
+  expect(text(await render())).toContain("Review and publish");
 });

@@ -278,15 +278,16 @@ it('Corporate: the week card names the week and its state, open shifts offer Fin
  // The subtitle is the date alone (no "· 2 locations"); the location control and "…" share the title row.
  expect(output).not.toMatch(/· \d+ locations/);
  expect(output).toMatch(/class="c-title__actions"><div class="nevora-action-menu"><button[^>]*class="c-select-btn c-sched-loc"/);
- // Schedule options: two groups, one line per row, and no Go to this week (the week bar's Today link replaces it).
- expect(output).toContain('id="schedule-options-week">This week</p>');
- expect(output).toContain('id="schedule-options-settings">Settings</p>');
- expect(output).not.toContain('Go to this week</strong>');
- expect(output).not.toContain('What changed and when');
+ // Common tasks are direct. Setup and reuse each have a single entry.
+ expect(output).toContain('<strong>Schedule settings</strong>');
+ expect(output).toContain('<strong>Reuse a week</strong>');
+ expect(output).not.toContain('id="schedule-options-settings"');
+ expect(output).not.toContain('<strong>Shift times</strong>');
+ expect(output).not.toContain('<strong>Build and publish</strong>');
  // Phase 3 (TB-003): the count is its own element beside "Open shifts" (a pill on a narrow grid).
  expect(output).toContain('<b class="c-num">1</b><span> this week</span>');
  // The planning panel (through Build and publish), copy week, templates and add shift stay reachable.
- expect(output).toContain('plan=1#schedule-planning');expect(output).toContain('Copy previous week');
+ expect(output).toContain('plan=1#schedule-planning');expect(output).toContain('Reuse a week');
  expect(output).toContain('/app/schedule/templates?week=2026-10-05');expect(output).toMatch(/href="\/app\/schedule\/new\?week=2026-10-05&amp;date=2026-10-\d\d&amp;rosterReturn=[^"]+"/);
  // Once that day is over the phone day says "Not filled" with no action, as the desktop grid does (Owner review, Nov 1).
  rs.setSystemTime(new Date('2026-10-13T12:00:00Z'));
@@ -401,21 +402,21 @@ it('names the title action by state: Publish changes while edits wait, nothing o
 });
 // Gaps G33 (Nov 23, 2026): the company phone band does what the location Manager's does. The day card names the day and
 // ends with Add shift, so the band has no date line and no second Add shift; Publish stays on the band while edits wait.
-it('the company phone band has no date line and no second Add shift; Publish stays while edits wait',async()=>{
+it('the company phone band offers Add shift for a populated week and Publish when changes wait',async()=>{
  twoPublished();f.pending={...moved(),hasPendingChanges:false,pendingCount:0,locations:[],changes:[],changedShiftIds:[]};
  const band=(out:string)=>out.slice(out.indexOf('<header class="b-hero'),out.indexOf('</header>',out.indexOf('<header class="b-hero')));
  const quiet=await page({});
  expect(band(quiet)).toContain('Schedule</h1>');
  expect(band(quiet)).not.toContain('class="b-sub"');
- // Add shift stays in the band's "…" menu (This week), as before; only the white button goes.
- expect(band(quiet)).not.toContain('aria-label="Add shift, ');
+ expect(band(quiet)).toContain('aria-label="Add shift, ');
  expect(quiet).toMatch(/class="b-add"[^>]*>.*?Add shift<\/a>/);
  f.pending=moved();
- expect(band(await page({}))).toMatch(/aria-label="Publish changes, [^"]*"[^>]*>Publish changes</);
+ expect(await page({})).toMatch(/class="c-sched-week-tasks">[\s\S]*?Publish changes</);
 });
-it('the "…" menu opens Schedule activity for the week shown',async()=>{
+it('opens settings for the current week and keeps the selected roster available there',async()=>{
  f.role='OWNER';f.locations=[{id:'main',shortName:'Main Office'}];
- expect(await html()).toContain('href="/app?week=2026-10-05&amp;view=activity"><strong>Activity</strong>');
+ const links=renderedLinks(await html(), '/app/schedule/settings');
+ expect(links.some(link=>link.searchParams.get('week')==='2026-10-05' && link.searchParams.get('rosterReturn')==='/app/schedule?week=2026-10-05')).toBe(true);
 });
 
 it('renders one pay estimate for the Owner and none for a Manager', async () => {
@@ -423,7 +424,7 @@ it('renders one pay estimate for the Owner and none for a Manager', async () => 
   f.locations = [{ id: 'main', shortName: 'Main Office' }];
   const output = await html();
   expect(output.match(/id="schedule-labor-cost"/g)).toHaveLength(1);
-  expect(output).toContain('href="#schedule-labor-cost"');
+  expect(output).not.toContain('href="#schedule-labor-cost"');
   expect((await page({ day: '2026-10-07' })).match(/id="schedule-labor-cost"/g)).toHaveLength(1);
   f.role = 'MANAGER';
   expect(await html()).not.toContain('id="schedule-labor-cost"');
@@ -438,10 +439,11 @@ it('reads the generation snapshot only when opening the planning controls', asyn
   expect(f.managerReads).toHaveBeenCalledWith('review');
 });
 
-it('names the company-wide copy before an Owner can activate it from a single location', async () => {
+it('opens the reuse page and keeps the selected location without executing a company-wide copy', async () => {
   f.role = 'OWNER';
   f.locations = [{id: 'main', shortName: 'Main Office'}, {id: 'west', shortName: 'West Office'}];
-  expect(await page({location: 'west'})).toContain('Copy previous week for all locations');
+  const links=renderedLinks(await page({location:'west'}), '/app/schedule/templates');
+  expect(links.some(link=>link.searchParams.get('rosterReturn')==='/app/schedule?week=2026-10-05&location=west')).toBe(true);
 });
 
 it.each([
@@ -454,4 +456,12 @@ it.each([
 ] as const)('requires evidence of a write before showing an Owner receipt for %j', async (hints, result) => {
   f.role = 'OWNER';
   expect(await page(Object.fromEntries(Object.entries(hints)))).not.toContain(result);
+});
+
+it('keeps By person and the selected location when moving to another schedule week',async()=>{
+ f.role='OWNER';f.locations=[{id:'west',shortName:'West Office'}];
+ const links=renderedLinks(await page({location:'west',by:'person'}),'/app/schedule');
+ for(const week of ['2026-09-28','2026-10-12']){
+  expect(links.some(link=>link.searchParams.get('week')===week && link.searchParams.get('location')==='west' && link.searchParams.get('by')==='person')).toBe(true);
+ }
 });
