@@ -153,7 +153,7 @@ export function PayrollRuns({ recoveryScope, current = null, canEditSettings = f
   if (view === 'people') return <CorpPage className="c-payroll c-pay c-page--narrow" labelledBy="payroll-people-title">
     {/* Round 5 (Nov 8): the way back is named like the page it returns to ("Payroll details" once approved). */}
     <Pushed back={{ href: runId ? reviewHref(runId) : '/app/payroll', label: run?.status === 'APPROVED' ? c.backToRun : c.reviewPayroll }} title={c.peopleTitle} id="payroll-people-title" />
-    {state ?? missingRun ?? (run && <PeopleAmounts run={run} replaced={!!data?.runs.some(item => item.correctionOf === run.id)} />)}
+    {state ?? missingRun ?? (run && <PeopleAmounts run={run} replaced={!!data?.runs.some(item => item.correctionOf === run.id && item.status === 'APPROVED')} />)}
   </CorpPage>;
   return <CorpPage className="c-payroll c-pay c-page--narrow" labelledBy="payroll-review-title">
     {/* Nov 1 upscale: the payroll's period, payday and status are the subtitle ("Oct 5–11 · Payday Tue, Oct 13 · Approved"). */}
@@ -203,11 +203,15 @@ const unpaidAction = (item: PayrollMissingPeriod, c: RunsCopy, lang: PayrollLang
 
 /** Owner premium A2 (Codex priority 2): the Up next button is the next step the Owner can take now. Prepare before a
  * draft exists; Review issue(s) when something stops it; Review payroll once a draft is ready; details once approved. */
-function nextStep(open: PayrollRun | undefined, c: RunsCopy): { label: string; href: string; quiet?: boolean; fixing?: boolean } {
+function nextStep(open: PayrollRun | null | undefined, c: RunsCopy, lang: PayrollLang, operation: Operation): { label: string; href: string; quiet?: boolean; fixing?: boolean } {
+  if (open === null) return { label: c.payrollHistory, href: '/app/payroll/history', quiet: true };
   if (!open) return { label: c.preparePayroll, href: '/app/payroll/prepare' };
   const fixes = fixItems(open);
   if (fixes.length) return { label: fixes.length === 1 ? c.reviewIssue : c.reviewIssues, href: `/app/payroll/fix?run=${encodeURIComponent(open.id)}`, fixing: true };
-  if (open.status === 'APPROVED') return { label: c.payrollDetails, href: reviewHref(open.id), quiet: true };
+  if (open.status === 'APPROVED') return { label: open.correctionOf ? c.viewApprovedCorrection : c.payrollDetails, href: reviewHref(open.id), quiet: true };
+  if (open.sourceAuthority === 'PROVIDER_IMPORT' && open.status === 'WAITING_FOR_AMOUNTS' && !operation.busy && !operation.pending) {
+    return { label: payrollImportCopy[lang].imp.entry.action, href: `/app/payroll/import?run=${encodeURIComponent(open.id)}` };
+  }
   return { label: c.reviewPayroll, href: reviewHref(open.id) };
 }
 
@@ -226,7 +230,7 @@ function RunRow({ item, replaced = false }: { item: PayrollRun; replaced?: boole
   // Round 5 (Nov 7, 2026): drawn like Payroll's Recent payrolls: the receipt icon, a "Correction" pill instead of words in
   // the title, the amount bold. A status that needs the Owner still wins the pill.
   return <CorpRow href={reviewHref(item.id)} bold icon={<ReceiptIcon className="c-ic" weight="bold" />}
-    title={<>{quietRange(item.period.startDate, item.period.endDate, lang)}{approved && item.correctionOf ? <> <CorpMeta>{c.correction}</CorpMeta></> : null}</>}
+    title={<>{quietRange(item.period.startDate, item.period.endDate, lang)}{item.correctionOf ? <> <CorpMeta>{c.correction}</CorpMeta></> : null}</>}
     detail={<BSegs parts={[paydayText(c, quietDay(item.payday, lang), lang), approved ? c.approved : null]} />}
     value={item.totals ? <NetAmount minor={item.totals.netMinor} /> : undefined} valueTone="ink"
     trail={!approved ? <CorpPill tone={statusTone[item.status]}>{c.status[item.status]}</CorpPill> : undefined} chevron />;
@@ -242,14 +246,14 @@ function NetAmount({ minor }: { minor: string }) {
 /** Closing F1 (NV-082): newest first, except that a payroll a correction replaced follows its correction (flagged
  * `replaced`), so "Oct 19–25" twice reads as one correction and the run it replaced. */
 function byCorrection(runs: PayrollRun[]): { item: PayrollRun; replaced: boolean }[] {
-  const replacedBy = new Map<string, string>();
-  for (const run of runs) if (run.correctionOf && runs.some(other => other.id === run.correctionOf)) replacedBy.set(run.correctionOf, run.id);
+  const successor = new Map<string, PayrollRun>();
+  for (const run of runs) if (run.correctionOf) successor.set(run.correctionOf, run);
   const out: { item: PayrollRun; replaced: boolean }[] = [];
   const place = (run: PayrollRun) => {
-    out.push({ item: run, replaced: replacedBy.has(run.id) });
-    for (const original of runs) if (original.id === run.correctionOf && replacedBy.get(original.id) === run.id) place(original);
+    out.push({ item: run, replaced: successor.get(run.id)?.status === 'APPROVED' });
+    for (const original of runs) if (original.id === run.correctionOf && successor.get(original.id)?.id === run.id) place(original);
   };
-  for (const run of runs) if (!replacedBy.has(run.id)) place(run);
+  for (const run of runs) if (!successor.has(run.id)) place(run);
   return out;
 }
 
@@ -264,7 +268,27 @@ function WhatsNext() {
   </div>;
 }
 /** Whether an approved payroll still stands as the one to act on (no correction replaced it). */
-const standsApproved = (run: PayrollRun | undefined, runs: PayrollRun[]) => !!run && run.status === 'APPROVED' && !run.correctionOf && !runs.some(item => item.correctionOf === run.id);
+const standsApproved = (run: PayrollRun | null | undefined, runs: PayrollRun[]) => !!run && run.status === 'APPROVED' && !run.correctionOf && !runs.some(item => item.correctionOf === run.id);
+
+/** Only an approved child replaces its parent's amount. A bounded or scoped read may include a correction but omit its
+ * original (null); that period already has payroll. Undefined means no run was returned for the period. */
+function currentRun(current: OpenPayPeriod | null, runs: PayrollRun[]) {
+  if (!current) return undefined;
+  const period = runs.filter(run => run.period.startDate === current.period.startDate && run.period.endDate === current.period.endDate);
+  const original = period.find(run => !run.correctionOf);
+  if (!original) return period.length ? null : undefined;
+  if (original.status !== 'APPROVED') return original;
+  const approved = new Map<string, PayrollRun>();
+  for (const run of period) {
+    if (run.correctionOf && run.status === 'APPROVED' && run.payday === original.payday && run.sourceAuthority === original.sourceAuthority) approved.set(run.correctionOf, run);
+  }
+  let head = original;
+  for (let next = approved.get(head.id); next; next = approved.get(head.id)) {
+    approved.delete(head.id);
+    head = next;
+  }
+  return head;
+}
 
 /** Corporate (Release 1, board G-O-Payroll), round 2: one 720px column. Unpaid periods first, then Up next (the open
  * period, its payday, one status and its next step), Recent payrolls with the way to Pay history, then the phone's
@@ -274,12 +298,13 @@ function PayrollHome({ current, data, state, today, canEditSettings, company, op
 }) {
   const { runs: c, lang } = usePayrollCopy();
   const runs = data?.runs ?? [];
-  const open = current ? runs.find(item => item.period.startDate === current.period.startDate && item.period.endDate === current.period.endDate && !item.correctionOf) : undefined;
-  const past = runs.filter(item => item.id !== open?.id).sort((a, b) => b.period.startDate.localeCompare(a.period.startDate) || b.createdAt.localeCompare(a.createdAt));
+  const open = currentRun(current, runs);
+  const past = byCorrection([...runs].sort((a, b) => b.period.startDate.localeCompare(a.period.startDate) || b.createdAt.localeCompare(a.createdAt)))
+    .filter(({ item }) => item.id !== open?.id).slice(0, 3);
   const people = open?.rows ?? [];
   const missing = data?.backlog && (data.backlog.overflow || (data.backlog.missingCount ?? 0) > 0) ? data.backlog : null;
   const oldest = overduePeriod(data, today);
-  const step = nextStep(open, c);
+  const step = nextStep(open, c, lang, operation);
   const sub = [current?.frequency ? c.frequency[current.frequency] : null, open?.totals ? c.people(open.totals.employeeCount) : null, company || null].filter(Boolean).join(' · ');
   // R7: each place once. Pay history is the Recent payrolls link; Time exports and Payroll settings are tabs on tablets
   // and desktop. Nov 1 upscale (three cards at most): on phones Time exports is the last row of Recent payrolls and
@@ -296,7 +321,7 @@ function PayrollHome({ current, data, state, today, canEditSettings, company, op
   const frequency = frequencyName(c, current?.frequency);
   // Up next is one row (Nov 1 upscale): the payroll, its period and payday; it opens the next step (Prepare, Review issues,
   // Review payroll or the approved details). Once a draft exists, that step is the row's grey value ("Review issue").
-  const nextValue = open && open.status !== 'APPROVED' ? step.label : undefined;
+  const nextValue = open === null || (open && (open.status !== 'APPROVED' || open.correctionOf)) ? step.label : undefined;
   // Direction B (Jose approved Nov 5, 2026; mock "Owner · Payroll"): the dark ink hero for money, the open period as its
   // headline with this payroll's own figures (people, gross, net once it holds amounts; never an estimate), the three
   // steps with the same next-step button, then Recent payrolls. Tablets and desktop keep the layout below.
@@ -306,24 +331,25 @@ function PayrollHome({ current, data, state, today, canEditSettings, company, op
   const paydayChip = days === null ? null : days === 0 ? c.chipToday : days === 1 ? c.chipTomorrow : days > 1 ? c.chipInDays(days) : c.chipPassed;
   const fixing = !!step.fixing;
   // Phase 8 (a.md #35): before a draft exists the action is named by its period, as the overdue one is ("Prepare Nov 16–22").
-  const stepName = !open && current ? c.prepareRange(quietRange(current.period.startDate, current.period.endDate, lang)) : step.label;
+  const stepName = open === undefined && current ? c.prepareRange(quietRange(current.period.startDate, current.period.endDate, lang)) : step.label;
   // PY-4: a payroll NEVORA calculates shares its pay statements by itself once approved (the worker queues it); an imported
   // one keeps the manual share step. Before a draft exists, new payrolls are calculated here whenever the calculator is on.
   const native = open ? open.sourceAuthority === 'NATIVE_RECORDED_TIME' : !!data?.capabilities.internalCalculatorAvailable;
+  const scope = data && open !== null ? (native ? c.scopeLine : c.externalScope) : null;
   const handOff = standsApproved(open, runs);
   const stepState = (n: 1 | 2 | 3) => n === 1 ? (open ? 'done' : 'now') : n === 2 ? (open?.status === 'APPROVED' ? 'done' : open ? 'now' : '') : open?.status === 'APPROVED' ? 'done' : '';
   const bStep = (n: 1 | 2 | 3, title: string, detail: string) => <div className={`b-step${stepState(n) ? ` b-step--${stepState(n)}` : ''}`}>
     <span className="b-step__n" aria-hidden="true">{n}</span><span className="b-step__tx"><span className="b-step__t">{title}</span><span className="b-step__s">{detail}</span></span>
     <span className="b-sr">{stepState(n) === 'done' ? c.stepDone : stepState(n) === 'now' ? c.stepNext : c.stepLater}</span></div>;
   // OW-005 / BR-8: the same three steps on the phone card and, without the button, under desktop's Up next row.
-  const steps = <>
-    {bStep(1, c.preparePayroll, open ? c.step1Started : c.step1Bring)}
+  const steps = open === null ? <p className="c-pay__detail">{c.partialPeriod}</p> : <>
+    {bStep(1, c.preparePayroll, native ? (open ? c.step1Started : c.step1Bring) : c.providerStep)}
     {bStep(2, fixing ? c.fixIssues : c.reviewPay, fixing ? c.somethingStops : c.hoursRates)}
     {bStep(3, c.approvePayroll, native ? c.sharedAutomatically : c.thenShare)}
   </>;
   const bScreen = <BScreen ink>
     <BHero title={c.payroll} titleId="b-payroll-title" sub={sub || undefined} right={canEditSettings ? <BButtonLink href="/app/settings/payroll" kind="glass" label={c.payrollSettings}><GearSixIcon size={16} weight="bold" aria-hidden="true" />{c.settings}</BButtonLink> : undefined}>
-      <p className="b-sub c-pay__scope c-pay__scope--hero">{c.scopeLine}</p>
+      {scope ? <p className="b-sub c-pay__scope c-pay__scope--hero">{scope}</p> : null}
       {current ? <div className="b-hpad">
         <div className="b-hkicker">{/* Premium pass FA (final verification A #6, spec 3.1): how far
           * away the scheduled payday is is a time fact, so it is grey header text on the kicker's line, as Home's payday tile
@@ -341,7 +367,7 @@ function PayrollHome({ current, data, state, today, canEditSettings, company, op
         // payday in 7 days" and the tile repeated its label). A payday that passed keeps the amber chip above.
         { label: c.scheduledPayday, value: shortDay(current.payday, lang), meta: paydayWhen ?? undefined },
         ...(open?.totals || people.length ? [{ label: c.peopleTitle, value: open?.totals ? open.totals.employeeCount : people.length }] : []),
-        ...(open?.totals ? [{ label: c.netPay, value: formatPayrollMoney(open.totals.netMinor, lang) }] : []),
+        ...(open?.totals ? [{ label: open.correctionOf ? c.correctedNetPay : c.netPay, value: formatPayrollMoney(open.totals.netMinor, lang) }] : []),
       ]} /> : null}
     </BHero>
     <BStack>
@@ -375,15 +401,16 @@ function PayrollHome({ current, data, state, today, canEditSettings, company, op
           {canEditSettings ? <BButtonLink href="/app/settings/payroll" kind="ghost">{c.settings}</BButtonLink> : null}</div></BCard>}
         {handOff ? <BCard title={c.whatsNext} id="b-payroll-handoff"><WhatsNext /></BCard> : null}
         <BCard title={c.recentPayrolls} id="b-payroll-recent" link={{ href: '/app/payroll/history', label: c.payrollHistory }}>
-          {past.length ? <BList label={c.pastPeriods}>{byCorrection(past).slice(0, 3).map(({ item, replaced }) => {
+          {past.length ? <BList label={c.pastPeriods}>{past.map(({ item, replaced }) => {
             const approved = item.status === 'APPROVED';
             // Closing F1 (NV-082): a replaced payroll follows its correction; it says so once, in its line ("Replaced by a correction").
             // Premium pass FA (final verification A #30): one payroll row, the one Payroll history draws: a row that opens leads
             // with the teal circle, "Approved" is the last fact of its line, and the amount is "Net".
             return <BRow key={item.id} href={reviewHref(item.id)} lead={<BIcon tone="teal"><ReceiptIcon weight="bold" /></BIcon>}
-              title={<span className={replaced ? 'c-pay__was' : undefined}>{quietRange(item.period.startDate, item.period.endDate, lang)}</span>} chip={replaced ? /* Batch 1 item 3 (as RunRow): the line below already says "Replaced by a correction", so no chip repeats it. */ undefined : item.correctionOf ? /* Final polish (Nov 20, 2026): a correction is a fact about the payroll, so grey meta beside the period; the chip stays for "Replaced". */ <BStatusText>{c.correction}</BStatusText> : approved ? undefined : <BChip tone="amber">{c.status[item.status]}</BChip>}
+              title={<span className={replaced ? 'c-pay__was' : undefined}>{quietRange(item.period.startDate, item.period.endDate, lang)}</span>}
+              chip={replaced ? undefined : !approved ? <BChip tone="amber">{c.status[item.status]}</BChip> : item.correctionOf ? <BStatusText>{c.correction}</BStatusText> : undefined}
               /* Premium pass FA (final verification A #10): "Payday Fri, Nov 6" is one unit and never splits. */
-              sub={<BSegs parts={[replaced ? c.replacedByCorrection : null, paydayText(c, quietDay(item.payday, lang), lang), approved && !replaced ? c.approved : null]} />}
+              sub={<BSegs parts={[replaced ? c.replacedByCorrection : null, !approved && item.correctionOf ? c.correction : null, paydayText(c, quietDay(item.payday, lang), lang), approved && !replaced ? c.approved : null]} />}
               end={item.totals ? <><b className="c-num">{formatPayrollMoney(item.totals.netMinor, lang)}</b><span>{c.net}</span></> : undefined} chevron={!item.totals} />;
           })}</BList> : <p className="b-state">{c.noPastLine}</p>}
         </BCard>
@@ -398,7 +425,7 @@ function PayrollHome({ current, data, state, today, canEditSettings, company, op
   </BScreen>;
   return <CorpPage className="c-payroll c-pay c-pay--home c-page--narrow" labelledBy="payroll-title">
     {bScreen}
-    <CorpTitle id="payroll-title" title={c.payroll} sub={<><span className="c-pay__cadence">{sub}</span><span className="c-pay__scope">{c.scopeLine}</span></>} actions={settings} />
+    <CorpTitle id="payroll-title" title={c.payroll} sub={<><span className="c-pay__cadence">{sub}</span>{scope ? <span className="c-pay__scope">{scope}</span> : null}</>} actions={settings} />
     <PayrollTabs items={tabs} current="/app/payroll" exportsHref={exportsHref} />
     <Feedback operation={operation} />
     {state ?? <>
@@ -421,7 +448,7 @@ function PayrollHome({ current, data, state, today, canEditSettings, company, op
         action={canEditSettings ? { href: '/app/settings/payroll', label: c.payrollSettings } : undefined} />}
       {handOff ? <PayGroup id="payroll-handoff" label={c.whatsNext}><WhatsNext /></PayGroup> : null}
       <PayGroup id="payroll-recent" label={c.recentPayrolls} aside={<Link className="c-link" href="/app/payroll/history">{c.payrollHistory}</Link>}>
-        {past.length ? <CorpRows label={c.pastPeriods}>{byCorrection(past).slice(0, 3).map(({ item, replaced }) => <li key={item.id} className={replaced ? 'c-pay__replaced' : undefined}><RunRow item={item} replaced={replaced} /></li>)}{exportsRow}</CorpRows>
+        {past.length ? <CorpRows label={c.pastPeriods}>{past.map(({ item, replaced }) => <li key={item.id} className={replaced ? 'c-pay__replaced' : undefined}><RunRow item={item} replaced={replaced} /></li>)}{exportsRow}</CorpRows>
           : <><div className="c-empty c-pay__empty"><b>{c.noPastTitle}</b><span>{c.noPastDetail}</span></div><CorpRows label={c.payrollTools}>{exportsRow}</CorpRows></>}
       </PayGroup>
       </div>
@@ -477,8 +504,8 @@ function RunReview({ run, data, names, operation }: { run: PayrollRun; data: Pay
       </dl> : <CorpBody><p className="c-payroll__state">{run.status === 'WAITING_FOR_AMOUNTS' ? c.amountsAfterImport : run.status === 'BLOCKED' ? c.amountsAfterFix : c.noAmounts}</p></CorpBody>}
       {run.rows ? <CorpRows label={c.peopleTitle}><li><CorpRow href={`/app/payroll/people?run=${encodeURIComponent(run.id)}`} title={c.peopleTitle} value={<Num>{String(run.totals?.employeeCount ?? run.rows.length)}</Num>} valueTone="soft" chevron /></li></CorpRows> : null}
     </PayGroup>
-    {replacement ? <CorpCard as="div" ariaLabel={c.replaced}><CorpRows label={c.replaced}><li>
-      <CorpRow href={reviewHref(replacement.id)} bold title={c.replacedByCorrection} chevron />
+    {replacement ? <CorpCard as="div" ariaLabel={c.correction}><CorpRows label={c.correction}><li>
+      <CorpRow href={reviewHref(replacement.id)} bold title={replacement.status === 'APPROVED' ? c.replacedByCorrection : c.reviewDraftCorrection} chevron />
     </li></CorpRows></CorpCard> : null}
     {run.correctionOf ? <CorpCard as="div" ariaLabel={c.correction}><CorpBody>
       <b className="c-pay__strong">{original ? c.correctionOf(quietRange(original.period.startDate, original.period.endDate, lang)) : c.correctionOfEarlier}</b>
@@ -672,13 +699,15 @@ function PeopleAmounts({ run, replaced = false }: { run: PayrollRun; replaced?: 
  * isn't repeated here. Every Prepare still needs its own press, and "Prepare payroll" is the only name for it (R7). */
 function PreparePayroll({ current, data, today, operation }: { current: OpenPayPeriod | null; data: PayrollRunsResponse; today: string; operation: Operation }) {
   const locked = operation.busy || (!!operation.pending && !operation.resuming);
-  const open = current ? data.runs.find(item => item.period.startDate === current.period.startDate && item.period.endDate === current.period.endDate && !item.correctionOf) : undefined;
+  const open = currentRun(current, data.runs);
   const { runs: c, lang } = usePayrollCopy();
   const [other, setOther] = useState(false);
   const [otherError, setOtherError] = useState('');
   const oldest = overduePeriod(data, today);
-  const step = nextStep(open, c);
+  const step = nextStep(open, c, lang, operation);
   const range = current ? quietRange(current.period.startDate, current.period.endDate, lang) : '';
+  const native = open ? open.sourceAuthority === 'NATIVE_RECORDED_TIME' : data.capabilities.internalCalculatorAvailable;
+  const detail = open === null ? c.partialPeriod : native ? c.addsUp : c.providerStep;
   return <>
     {current ? <PayGroup id="payroll-prepare" label={c.upNext}>
       <div className="c-payroll__next">
@@ -686,10 +715,10 @@ function PreparePayroll({ current, data, today, operation }: { current: OpenPayP
         <span><Num>{range}</Num>{c.scheduledPaydaySep}<Num>{quietDay(current.payday, lang)}</Num></span>
       </div>
       <CorpBody tight>
-        <p className="c-pay__detail">{c.addsUp}</p>
+        <p className="c-pay__detail">{detail}</p>
         {/* Nov 1 upscale: one filled button on the page. While an overdue period leads, this week's step is a teal text
           * action (the same press, the same Prepare), so the open overdue row's Prepare payroll is the only filled one. */}
-        {open ? oldest ? <Link className="c-link c-link--l c-pay__gap c-pay__quiet-go" href={step.href}>{step.label}</Link>
+        {open !== undefined ? oldest ? <Link className="c-link c-link--l c-pay__gap c-pay__quiet-go" href={step.href}>{step.label}</Link>
           : <CorpButtonLink href={step.href} full size="md" kind={step.quiet ? 'secondary' : undefined} className="c-pay__gap">{step.label}</CorpButtonLink>
           : oldest ? <button type="button" className="c-link c-link--l c-pay__gap c-pay__quiet-go" disabled={locked} aria-label={c.prepareRangeLabel(range)} onClick={() => void operation.submit({ action: 'PREPARE', period: current.period, payday: current.payday })}>{c.prepareRange(range)}</button>
           : <CorpButton full size="md" className="c-pay__gap" disabled={locked} aria-label={c.prepareRangeLabel(range)} onClick={() => void operation.submit({ action: 'PREPARE', period: current.period, payday: current.payday })}>{c.prepareRange(range)}</CorpButton>}

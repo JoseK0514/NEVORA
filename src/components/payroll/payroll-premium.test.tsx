@@ -10,10 +10,10 @@ import { problemsMessage } from './form-keys';
 import { onlyB, withoutB } from '../owner-b/test-support';
 
 // Owner premium (Oct 31) presentation only: next-step labels, unpaid periods first, Pay history identity, tabs.
-const boundary = rs.hoisted(() => ({ data: null as PayrollRunsResponse | null, statements: [] as unknown[], error: '', errorCode: '' }));
+const boundary = rs.hoisted(() => ({ data: null as PayrollRunsResponse | null, statements: [] as unknown[], error: '', errorCode: '', pending: null as string | null }));
 rs.mock('./use-payroll', () => ({ PAYROLL_SIGNED_OUT: 'Your session ended. Sign in again to see payroll.',
   usePayrollResource: (path: string) => ({ loading: false, error: boundary.error, errorCode: boundary.errorCode, data: path === '/api/payroll/portal-statements' ? { version: 'PAYROLL_PORTAL_STATEMENTS_V1', statements: boundary.statements } : boundary.data, reload: async () => {} }),
-  usePayrollOperation: () => ({ busy: false, pending: null, resuming: false, message: '', error: '', revisionConflict: false, submit: async () => {}, receipt: null }),
+  usePayrollOperation: () => ({ busy: false, pending: boundary.pending, resuming: false, message: '', error: '', revisionConflict: false, submit: async () => {}, receipt: null }),
 }));
 rs.mock('next/navigation', () => ({ usePathname: () => '/app/payroll', useRouter: () => ({ push: () => {}, replace: () => {} }) }));
 
@@ -22,7 +22,7 @@ const missing = { period: { startDate: '2026-09-21', endDate: '2026-09-27' }, pa
 const backlog = { asOfDate: '2026-10-30', rangeStart: '2026-09-01', rangeEnd: '2026-10-30', missingCount: 3, remainingCount: 0, returnedCount: 3, ambiguousCount: 0, overflow: false };
 // The corporate layout (tablets and desktop); the Direction B phone screen is tested in owner-b/owner-b.test.tsx.
 const home = (extra: Partial<Parameters<typeof PayrollRuns>[0]> = {}) => withoutB(renderToStaticMarkup(<PayrollRuns recoveryScope="fictional" view="home" current={current} canEditSettings {...extra} />));
-beforeEach(() => { boundary.data = { version: 'PAYROLL_API_V1', capabilities: nativeCapabilities, runs: [], jobs: [] }; boundary.statements = []; boundary.error = ''; boundary.errorCode = ''; });
+beforeEach(() => { boundary.data = { version: 'PAYROLL_API_V1', capabilities: nativeCapabilities, runs: [], jobs: [] }; boundary.statements = []; boundary.error = ''; boundary.errorCode = ''; boundary.pending = null; });
 
 describe('Payroll next step (A2)', () => {
   it('prepares when no draft exists, and the label matches the Prepare payroll page', () => {
@@ -234,6 +234,77 @@ describe('Direction B phone screen (Payroll)', () => {
 // say so where it matters. Wording and links only; no command or payload is exercised here.
 describe('Payroll scope and hand-offs (Nov 14 inspection)', () => {
   const importRun = (overrides: Parameters<typeof nativeRun>[0] = {}) => nativeRun({ sourceAuthority: 'PROVIDER_IMPORT', nativeCalculation: undefined, ...overrides });
+  it.each([['en', 'View approved correction', 'Corrected net pay'], ['es', 'Ver corrección aprobada', 'Pago neto corregido']] as const)('displays the latest linked approved net and opens its run in %s', (lang, label, netLabel) => {
+    const totals = nativeRun().totals!;
+    const original = nativeRun({ id: 'original', status: 'APPROVED', totals: { ...totals, netMinor: '9800' } });
+    const first = nativeRun({ id: 'first', correctionOf: original.id, status: 'APPROVED', totals: { ...totals, netMinor: '10400' } });
+    const latest = nativeRun({ id: 'latest', correctionOf: first.id, status: 'APPROVED', totals: { ...totals, netMinor: '11700' } });
+    const pending = nativeRun({ id: 'pending', correctionOf: latest.id, totals: { ...totals, netMinor: '14300' } });
+    const other = nativeRun({ id: 'unrelated', correctionOf: 'other-original', status: 'APPROVED', totals: { ...totals, netMinor: '22000' } });
+    boundary.data!.runs = [other, pending, first, original, latest];
+    const page = (view: 'home' | 'prepare') => renderToStaticMarkup(<PortalLangProvider lang={lang}><PayrollRuns recoveryScope="fictional" current={current} view={view} /></PortalLangProvider>);
+    const html = page('home');
+    const hero = onlyB(html).split('</header>')[0];
+    expect(hero).toContain(netLabel);
+    expect(hero).toContain('$117.00');
+    for (const wrong of ['$98.00', '$104.00', '$143.00', '$220.00']) expect(hero).not.toContain(wrong);
+    for (const section of [onlyB(html).split('id="b-payroll-recent"')[0], withoutB(html).split('id="payroll-recent"')[0], page('prepare')]) {
+      expect(section).toContain('href="/app/payroll/review?run=latest"');
+      expect(section).toContain(label);
+      expect(section).not.toContain('href="/app/payroll/review?run=pending"');
+    }
+    expect(onlyB(html).slice(onlyB(html).indexOf('id="b-payroll-recent"'))).toContain(lang === 'en' ? 'Replaced by a correction' : 'Reemplazado por una corrección');
+  });
+  it('keeps an approved original effective while its first correction is a draft', () => {
+    const original = nativeRun({ id: 'original', status: 'APPROVED', totals: { ...nativeRun().totals!, netMinor: '9800' } });
+    const pending = nativeRun({ id: 'pending', correctionOf: original.id, totals: { ...nativeRun().totals!, netMinor: '14300' } });
+    boundary.data!.runs = [pending, original];
+    const html = renderToStaticMarkup(<PayrollRuns recoveryScope="fictional" current={current} />);
+    const upNext = onlyB(html).split('id="b-payroll-recent"')[0];
+    expect(upNext).toContain('$98.00');
+    expect(upNext).not.toContain('$143.00');
+    expect(upNext).toContain('href="/app/payroll/review?run=original"');
+    expect(html).not.toContain('Pay each person their net pay.');
+    const detail = renderToStaticMarkup(<PayrollRuns recoveryScope="fictional" view="review" runId="original" />);
+    expect(detail).toContain('Review draft correction');
+    expect(detail).not.toContain('Replaced by a correction');
+    expect(detail).not.toContain('Prepare payment instructions');
+    const recent = onlyB(html).slice(onlyB(html).indexOf('id="b-payroll-recent"'));
+    expect(recent).toContain('Review required');
+  });
+  it('shows history instead of inviting another payroll when the returned runs omit the correction’s original', () => {
+    boundary.data!.runs = [nativeRun({ id: 'visible-draft', correctionOf: 'unavailable-original' })];
+    const home = renderToStaticMarkup(<PayrollRuns recoveryScope="fictional" current={current} />);
+    const prepare = renderToStaticMarkup(<PayrollRuns recoveryScope="fictional" current={current} view="prepare" />);
+    expect(onlyB(home).split('id="b-payroll-recent"')[0]).toContain('href="/app/payroll/history"');
+    expect(withoutB(home).split('id="payroll-recent"')[0]).not.toContain('href="/app/payroll/prepare"');
+    expect(prepare).toContain('href="/app/payroll/history"');
+    expect(prepare).not.toContain('aria-label="Prepare Oct 5–11 payroll"');
+  });
+  it.each([['en', 'Import pay', 'Import pay from your payroll provider'], ['es', 'Importar pagos', 'Importa los pagos de tu proveedor de nómina']] as const)('uses the provider workflow and run-specific import destination in %s', (lang, button, scope) => {
+    const render = (view: 'home' | 'prepare') => renderToStaticMarkup(<PortalLangProvider lang={lang}><PayrollRuns recoveryScope="fictional" current={current} view={view} /></PortalLangProvider>);
+    boundary.data!.capabilities = { ...nativeCapabilities, internalCalculatorAvailable: false };
+    const empty = render('home');
+    for (const section of [onlyB(empty), withoutB(empty)]) expect(section).toContain(scope);
+    boundary.data!.capabilities = nativeCapabilities;
+    boundary.data!.runs = [importRun({ id: 'provider-run', status: 'WAITING_FOR_AMOUNTS', rows: null, totals: null, exceptions: ['WAITING_FOR_AMOUNTS'] })];
+    const waiting = render('home');
+    for (const section of [onlyB(waiting), withoutB(waiting), render('prepare')]) {
+      expect(section).toContain('href="/app/payroll/import?run=provider-run"');
+      expect(section).toContain(button);
+    }
+    expect(onlyB(waiting)).toContain(scope);
+    expect(waiting).not.toContain(lang === 'en' ? 'Started from approved time' : 'Calcula el pago');
+    boundary.pending = 'unconfirmed-payroll-operation';
+    for (const section of [render('home'), render('prepare')]) {
+      expect(section).toContain('href="/app/payroll/review?run=provider-run"');
+      expect(section).not.toContain('href="/app/payroll/import?run=provider-run"');
+    }
+    boundary.pending = null;
+    boundary.data!.runs = [importRun({ id: 'provider-run', status: 'REVIEW_REQUIRED' })];
+    expect(render('home')).toContain('href="/app/payroll/review?run=provider-run"');
+    expect(render('home')).not.toContain('href="/app/payroll/import?run=provider-run"');
+  });
   const review = () => renderToStaticMarkup(<PayrollRuns recoveryScope="fictional" view="review" runId={nativeRun().id} />);
   it('keeps the scope line under the Payroll title on the phone screen and on wider screens (PY-14)', () => {
     const all = renderToStaticMarkup(<PayrollRuns recoveryScope="fictional" view="home" current={current} canEditSettings />);
