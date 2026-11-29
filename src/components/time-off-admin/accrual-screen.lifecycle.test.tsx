@@ -255,3 +255,16 @@ it('keeps the selected source operation in the address before preview or posting
   );
   expect(api.send).not.toHaveBeenCalled();
 });
+
+it('removes the old employee’s posting action and receipt URL when a new search is invalid', async () => {
+  await mount();
+  await preview();
+  expect(result()?.kind).toBe('ready');
+  const replaceState=rs.fn();
+  rs.stubGlobal('window',{history:{state:null,replaceState}});
+  const find=all().find(node=>node.type==='form')!;
+  await (find.props.onSubmit as (e:unknown)=>Promise<void>)({preventDefault(){},currentTarget:{}});
+  expect(all().some(node=>node.type==='button'&&'aria-busy' in node.props)).toBe(false);
+  expect(result()).toBeUndefined();
+  expect(replaceState).toHaveBeenCalledWith(null,'','/app/settings/time-off/accrual');
+});

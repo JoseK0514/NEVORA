@@ -414,6 +414,18 @@ export function AccrualScreen({
       active = false;
     };
   }, [operationId]);
+  function selectOperation(id: string) {
+    setSelected(id);
+    setResult(null);
+    setCommand(null);
+    setExpected([]);
+    setMissing(false);
+    const query = new URLSearchParams();
+    if (id) query.set('operation', id);
+    if (from === 'timecards') query.set('from', from);
+    const route = '/app/settings/time-off/accrual' + (query.size ? '?' + query : '');
+    window.history.replaceState(window.history.state, '', route);
+  }
   async function find(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (locked || latch.current) return;
@@ -422,13 +434,11 @@ export function AccrualScreen({
       startDate: data.get('startDate'),
       endDate: data.get('endDate'),
     });
+    selectOperation('');
     if (!selector) {
       setLoad({kind: 'invalid'});
       return;
     }
-    setSelected('');
-    setResult(null);
-    setCommand(null);
     await refresh(selector);
   }
   async function preview(event: FormEvent<HTMLFormElement>) {
@@ -465,7 +475,7 @@ export function AccrualScreen({
     }
   }
   async function post() {
-    if (!command || result?.kind !== 'ready' || latch.current) return;
+    if (!op?.current || !command || command.timecardOperationId !== op.operationId || result?.kind !== 'ready' || latch.current) return;
     latch.current = true;
     setBusy(true);
     const generation = epoch.current;
@@ -522,6 +532,7 @@ export function AccrualScreen({
             </div>
           </fieldset>
         </form>
+        {load?.kind === 'ready' && selected && !op && <p role="status">{t.missingLinked}</p>}
         {load?.kind === 'ready' && (
           <div className="pto-accrual-selection">
             <FieldB
@@ -530,16 +541,7 @@ export function AccrualScreen({
               kind="select"
               value={selected}
               disabled={locked}
-              onChange={e => {
-                setSelected(e.target.value);
-                // Keep the source identity in the address before any possible post.
-                // Reload or sign-in recovery can read the immutable operation again.
-                const href = `/app/settings/time-off/accrual${e.target.value ? `?operation=${encodeURIComponent(e.target.value)}${from === 'timecards' ? '&from=timecards' : ''}` : ''}`;
-                window.history.replaceState(window.history.state, '', href);
-                setResult(null);
-                setCommand(null);
-                setMissing(false);
-              }}
+              onChange={e => selectOperation(e.target.value)}
             >
               <option value="">{t.select}</option>
               {load.operations.map(o => (
@@ -567,7 +569,7 @@ export function AccrualScreen({
           {!op.current && <p>{t.historical}</p>}
           <AccrualAmounts entries={op.receipts} lang={lang} />
           {status === 'partial' && <p>{t.remaining}</p>}
-          {op.receipts.length > 0 && <AccrualEvidence receipts={op.receipts} lang={lang} />}
+          {op.receipts.some(receipt => receipt.evidence) && <AccrualEvidence receipts={op.receipts} lang={lang} />}
           <p className="pto-accrual-links">
             <Link
               href={`/app/employees/${encodeURIComponent(op.employeeId)}/time-off#pto-balances`}
@@ -653,7 +655,8 @@ export function AccrualScreen({
       {result && (
         <CorpCard>
           <AccrualNotice result={result} lang={lang} />
-          {result.kind === 'ready' && command && (
+          {result.kind === 'ready' && op?.current && command?.timecardOperationId === op.operationId && (
+            <><p>{op.employeeName} · {dateText(op.startDate, ptoCopy(lang))} – {dateText(op.endDate, ptoCopy(lang))}</p>
             <button
               type="button"
               className="c-btn"
@@ -664,7 +667,7 @@ export function AccrualScreen({
               <BBusyLabel busy={busy} busyLabel={t.posting} indicator="dots">
                 {t.post}
               </BBusyLabel>
-            </button>
+            </button></>
           )}
         </CorpCard>
       )}
