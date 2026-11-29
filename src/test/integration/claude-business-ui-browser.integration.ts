@@ -4,6 +4,8 @@ import {randomUUID} from 'node:crypto';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {createOwnedNextApp} from './owned-next-app';
+import {OWNED_COLLAB_ORIGIN as origin} from './owned-collab-origin';
+import {startOwnedTlsProxy} from './owned-tls-proxy';
 import {seedOwnedApp,TEST_PASSWORD} from './owned-app-fixture';
 import {fictionalBusinessInput} from '../fixtures/rondo-business';
 import type {BusinessApiResult} from '../../lib/owner-advisor/business/contracts';
@@ -12,14 +14,18 @@ const runtime=createRequire(resolve('tools/ci-browser-runtime/package.json'))('p
 it.each(['chromium','webkit'])('%s preserves a real post-commit conflict, then publishes and queries the delivered business screens',async engine=>{
  if(!process.env.NEVORA_OWNER_ADVISOR_BROWSER_EVIDENCE)throw Error('External evidence required');
  const evidence=resolve(process.env.NEVORA_OWNER_ADVISOR_BROWSER_EVIDENCE,'joined-business-'+engine);await mkdir(evidence,{recursive:true});
- const app=await createOwnedNextApp(evidence,{ownerAdvisorEnabled:true,ownerAdvisorBusinessImportsEnabled:true,ownerAdvisorBusinessRetrievalEnabled:true});
- const browser=await runtime[engine].launch({headless:true}),context=await browser.newContext({viewport:{width:1440,height:1000},serviceWorkers:'block',reducedMotion:'reduce'}),page=await context.newPage(),origin=app.url.replace('127.0.0.1','localhost');
+ const app=await createOwnedNextApp(evidence,{portalHttpsOrigin:origin,ownerAdvisorEnabled:true,ownerAdvisorBusinessImportsEnabled:true,ownerAdvisorBusinessRetrievalEnabled:true});
+ const proxy=await startOwnedTlsProxy({[origin]:app.url});
+ const browser=await runtime[engine].launch({headless:true}),context=await browser.newContext({proxy:{server:proxy.server},ignoreHTTPSErrors:true,viewport:{width:1440,height:1000},serviceWorkers:'block',reducedMotion:'reduce'}),page=await context.newPage();
  const errors:string[]=[],external:string[]=[],checks:string[]=[];let complete=false;
  try{
   await seedOwnedApp(app.database.executor);const q=(text:string,values:unknown[]=[])=>app.database.executor.query({text,values});
   page.on('pageerror',(e:Error)=>errors.push(e.message));page.setDefaultTimeout(20000);
   await context.route('**/*',async(route:{request():{url():string};abort():Promise<void>;continue():Promise<void>})=>{const url=new URL(route.request().url());if(['http:','https:'].includes(url.protocol)&&url.origin!==origin){external.push(url.origin);await route.abort();}else await route.continue();});
-  const visit=async(path:string)=>{await page.goto(origin+path,{waitUntil:'domcontentloaded'});};
+  const visit=async(path:string)=>{
+    await page.waitForLoadState('networkidle');
+    await page.goto(origin+path,{waitUntil:'networkidle'});
+  };
   await visit('/login');await page.getByLabel('Employee ID',{exact:true}).fill('QAOWNER');await page.getByLabel('Password',{exact:true}).fill(TEST_PASSWORD);await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.waitForURL(origin+'/app');
   await visit('/app/ai-manager/business?view=new');
   const fileInput=page.locator('#be-file'), help=page.locator('#be-file-help');
@@ -29,7 +35,9 @@ it.each(['chromium','webkit'])('%s preserves a real post-commit conflict, then p
     const read=File.prototype.arrayBuffer;
     File.prototype.arrayBuffer=async function(){
       if(this.name==='slow.json')await new Promise<void>(done=>window.addEventListener('qa-release-file',()=>done(),{once:true}));
-      return read.call(this);
+      const bytes=await read.call(this);
+      if(this.name==='slow.json')document.documentElement.dataset.qaSlowFileRead='complete';
+      return bytes;
     };
   });
   await choose('slow.json');
@@ -37,7 +45,8 @@ it.each(['chromium','webkit'])('%s preserves a real post-commit conflict, then p
   expect(await page.locator('#be-form button[type=submit]').isDisabled()).toBe(true);
   await choose('latest.json');await expect.poll(()=>help.textContent()).toContain('latest.json');
   await page.evaluate(()=>window.dispatchEvent(new Event('qa-release-file')));
-  await page.waitForFunction(()=>document.querySelector('#be-file-help')?.textContent?.includes('latest.json'));
+  await page.waitForFunction(()=>document.documentElement.dataset.qaSlowFileRead==='complete');
+  await expect.poll(()=>help.textContent()).toContain('latest.json');
   expect(await help.textContent()).not.toContain('slow.json');
   checks.push('Replacing a local file removes the preceding selection, holds submission during the read and retains the newest choice');
   const send=async(command:unknown):Promise<BusinessApiResult>=>page.evaluate(async(value:unknown)=>{const response=await fetch('/api/owner/advisor/business',{method:'POST',headers:{'content-type':'application/json','x-nevora-business-evidence':'1'},body:JSON.stringify(value)});if(!response.ok)throw Error('Business fixture request refused '+response.status+' '+await response.text());return response.json();},command);
@@ -73,5 +82,5 @@ it.each(['chromium','webkit'])('%s preserves a real post-commit conflict, then p
   for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:1000});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+2)).toBe(true);}
   await page.screenshot({path:resolve(evidence,'figures-real.png'),fullPage:true});checks.push('Delivered figures panel displays actual historical finance; 320/390/768/1440 no overflow');
   expect(errors).toEqual([]);expect(external).toEqual([]);complete=true;
- }finally{if(!complete)await page.screenshot({path:resolve(evidence,'failure.png'),fullPage:true}).catch(()=>{});await context.close();await browser.close();await app.close();await writeFile(resolve(evidence,'joined-report.json'),JSON.stringify({complete,checks,errors,external,source:app.sourceHashes,data:'Owned fictional PostgreSQL only; no forced success or model calls'},null,2));}
+ }finally{if(!complete)await page.screenshot({path:resolve(evidence,'failure.png'),fullPage:true}).catch(()=>{});await context.close();await browser.close();await proxy.close();await app.close();await writeFile(resolve(evidence,'joined-report.json'),JSON.stringify({complete,checks,errors,external,source:app.sourceHashes,data:'Owned fictional PostgreSQL only; no forced success or model calls'},null,2));}
 });
