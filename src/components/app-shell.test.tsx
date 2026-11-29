@@ -174,13 +174,13 @@ it("preserves configured Fuel customer identity in the sidebar", () => {
 
 // Corporate (Release 1): the desktop sidebar mirrors the phone. Home, Schedule, Time, Payroll and Team, then Things to do,
 // then More; Time and Things to do carry the phone's names.
-it('groups authorized owner destinations like the phone and provides an accessible sidebar control', () => {
+it('puts daily Owner decisions first and keeps an accessible sidebar control', () => {
  const {html}=render('OWNER','/app/schedule');
  const sidebar=html.split('aria-label="Primary navigation"')[1].split('</nav>')[0];
- expect([...sidebar.matchAll(/class="nav-label">([^<]+)</g)].map(match=>match[1]).slice(0,5)).toEqual(['Home','Schedule','Requests','Time','Team']);
+ expect([...sidebar.matchAll(/class="nav-label">([^<]+)</g)].map(match=>match[1]).slice(0,6)).toEqual(['Home','Things to do','Schedule','Requests','Timecards','Team']);
  expect(sidebar).toContain('<span class="nav-label">Things to do</span>');
  // Release 1 ("don't overwhelm"): no Team tools group; each tool opens from Home, Team or Schedule.
- expect(sidebar).toContain('<h2 class="sidebar-group-label">More</h2>');
+ expect(sidebar).toContain('<h2 class="sidebar-group-label">Business tools</h2>');
  expect(sidebar).not.toContain('>Team tools</h2>');
  for(const label of ['Plan','People','Time and pay','Workspace']) expect(sidebar).not.toContain(`>${label}</h2>`);
  expect(html).toContain('aria-label="Collapse sidebar"');
@@ -296,8 +296,8 @@ it.each(['/app/more','/app/reports','/app/settings','/app/settings/locations','/
 });
 it('D1: the desktop top bar shows workspace and page; a primary section has no group name',()=>{
  const {html}=render('OWNER','/app/timecards');
- expect(html).toContain('<ol class="portal-location"><li class="portal-location-workspace" title="Northside Services">Northside Services</li><li><span aria-current="page">Time</span></li></ol>');
- expect(html).toContain('data-group="More"');
+ expect(html).toContain('<ol class="portal-location"><li class="portal-location-workspace" title="Northside Services">Northside Services</li><li><span aria-current="page">Timecards</span></li></ol>');
+ expect(html).toContain('data-group="Business tools"');
 });
 it('D-4: Time off, Shift requests and Availability light Inbox, and the trail still names the page', () => {
  for (const [pathname, label] of [['/app/requests', 'Time off'], ['/app/exchange', 'Shift requests'], ['/app/availability', 'Availability']] as const) {
@@ -309,7 +309,7 @@ it('D-4: Time off, Shift requests and Availability light Inbox, and the trail st
   expect(html).toContain(`<li><a href="/app/inbox">Things to do</a></li><li><span aria-current="page">${label}</span></li></ol>`);
  }
  const {html} = render('OWNER', '/app/payroll-export');
- expect(html).toContain('<li><a href="/app/timecards">Time</a></li><li><span aria-current="page">Time exports</span></li></ol>');
+ expect(html).toContain('<li><a href="/app/timecards">Timecards</a></li><li><span aria-current="page">Time exports</span></li></ol>');
  expect(html).toContain('<span class="nav-label">Team</span>');
 });
 it('IS-P4-09 and IS-P4-14: Home\'s views end the trail with their own name, and a skip link comes first', () => {
@@ -424,7 +424,7 @@ it('MG-006, MG-007: a Manager\'s sidebar reads Home, Things to do, Schedule, Tim
  expect(menu).not.toContain('href="/app/my-pay"');
  // The Owner keeps the "More" heading and My pay in the account menu.
  const owner=shell('OWNER','/app');
- expect(owner.sidebar).toContain('<h2 class="sidebar-group-label">More</h2>');
+ expect(owner.sidebar).toContain('<h2 class="sidebar-group-label">Business tools</h2>');
  expect(owner.sidebar).not.toContain('href="/app/my-pay"');
  expect(owner.menu).toContain('href="/app/my-pay"');
 });

@@ -36,6 +36,7 @@ const NAV_ES: Record<string, string> = {
   'Clocker recovery': 'Recuperar el Clocker',
   'Help someone sign in': 'Ayudar a iniciar sesión',
   'More': 'Más',
+  'Business tools': 'Herramientas del negocio',
   'Team tools': 'Herramientas del equipo',
   'Time and pay': 'Horas y pago',
   'Planning': 'Planificación',

@@ -105,8 +105,8 @@ export function sidebarNavigation(role: UserRole, items: NavigationItem[]): Navi
     .filter(item => role === "MANAGER" && MANAGER_SIDEBAR_KEEPS.has(item.href) || !holderFor(role, item.href, present) && !accountMenu.has(item.href) && !(employee && EMPLOYEE_TOP_BAR_ENTRIES.has(item.href)))
     .map(item => !employee || !EMPLOYEE_SIDEBAR_LABELS[item.href] ? item : { ...item, label: EMPLOYEE_SIDEBAR_LABELS[item.href] })
     // D-4: the people page is "Team" in the sidebar, as on the phone tab.
-    // Corporate (Release 1): the desktop sidebar uses the phone's names for Timecards (Time) and Inbox (Things to do).
-    .map(item => !management ? item : item.href === "/app/employees" ? { ...item, label: "Team" } : item.href === "/app/timecards" ? { ...item, label: "Time" } : item.href === "/app/inbox" ? { ...item, label: "Things to do" } : item);
+    // The Owner sees the full destination name on desktop. The Manager keeps the shorter Time label.
+    .map(item => !management ? item : item.href === "/app/employees" ? { ...item, label: "Team" } : role === "MANAGER" && item.href === "/app/timecards" ? { ...item, label: "Time" } : item.href === "/app/inbox" ? { ...item, label: "Things to do" } : item);
 }
 
 /** The sidebar entry to highlight: a page whose own entry left the sidebar lights its holder. */
@@ -160,8 +160,8 @@ export function teamToolsForRole(role: UserRole, context: NavContext = {}): Navi
 export function managementNavigationGroups(items: NavigationItem[], tools: NavigationItem[] = [], role?: UserRole) {
   const manager = role === "MANAGER";
   const definitions = [
-    {label:'', hrefs:manager?['/app','/app/inbox','/app/schedule','/app/timecards','/app/timecards/corrections','/app/payroll','/app/employees']:['/app','/app/schedule','/app/requests/hub','/app/timecards','/app/payroll','/app/employees','/app/inbox']},
-    {label:manager?'':'More', hrefs:['/app/ai-manager','/app/reports','/app/updates','/app/schedule/settings','/app/schedule/templates','/app/availability','/app/exchange','/app/requests','/app/payroll-export','/app/my-pay','/app/settings']},
+    {label:'', hrefs:manager?['/app','/app/inbox','/app/schedule','/app/timecards','/app/timecards/corrections','/app/payroll','/app/employees']:['/app','/app/inbox','/app/schedule','/app/requests/hub','/app/timecards','/app/employees','/app/payroll']},
+    {label:manager?'':'Business tools', hrefs:['/app/ai-manager','/app/reports','/app/updates','/app/schedule/settings','/app/schedule/templates','/app/availability','/app/exchange','/app/requests','/app/payroll-export','/app/my-pay','/app/settings']},
   ];
   const groups = definitions.map(group=>({label:group.label,items:group.hrefs.flatMap(href=>items.filter(item=>item.href===href))}));
   if (tools.length) groups.splice(1, 0, {label:'Team tools', items:tools});
