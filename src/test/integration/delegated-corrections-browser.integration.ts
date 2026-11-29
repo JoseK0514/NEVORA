@@ -36,7 +36,9 @@ it('creates delegated proposals through real management UI and requires separate
    const page=await login(actor);failure=()=>page.screenshot({path:resolve(evidence,engine+'-failure.png'),fullPage:true}).then(()=>{});
    const board=app.url+'/app/timecards?'+period, form=app.url+'/app/timecards/corrections/new/'+employee+'?'+period;
    await page.goto(board);
-   await page.locator('[id="timecard-'+employee+'"] button:visible, button[aria-label^="'+name+',"]:visible').first().click();
+   // The phone row's accessible name comes from its visible employee name, status and hours.
+   const employeeRow=width===390?page.getByRole('button',{name:new RegExp(name)}):page.locator('[id="timecard-'+employee+'"] button:visible').first();
+   await employeeRow.click();
    const requestLink=page.getByRole('link',{name:'Request time correction',exact:true}),back=board+'#timecard-'+employee;
    await requestLink.focus();await page.keyboard.press('Enter');await page.waitForURL(form);
    await page.getByText(name,{exact:true}).waitFor();expect(await page.locator('main a:visible').first().getAttribute('href')).toBe(back.slice(app.url.length));
