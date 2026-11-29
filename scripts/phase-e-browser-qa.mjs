@@ -241,6 +241,14 @@ async function main() {
       try {
         let navigationDiagnosticVerified=false;
         if(engine==='webkit'){const probe=await raceOwnedAbort(verifyNavigationFetchDiagnostic(browser),controller.signal);report.navigationDiagnosticProbe=probe;navigationDiagnosticVerified=probe.verified;}
+        let attentionReloadDiagnosticVerified=false;
+        if(engine==='webkit'&&suites.includes('attention')){
+          const {verifyReloadFetchDiagnostic}=await import('./browser-reload-diagnostic.mjs');
+          const probe=await raceOwnedAbort(verifyReloadFetchDiagnostic(browser,{resource:'notifications'}),controller.signal);
+          report.attentionReloadDiagnosticProbe=probe;
+          assert.equal(probe.verified,true,'Attention same-URL navigation requires the notification GET controls');
+          attentionReloadDiagnosticVerified=probe.verified;
+        }
         if(suites.includes('communications')){
           const probe=await raceOwnedAbort(verifyCommunicationActionGeometry(browser),controller.signal);
           (report.communicationActionGeometryProbes??=[]).push({engine,...probe});
@@ -249,7 +257,7 @@ async function main() {
         for (const [item, runScenario] of modules) for (const width of WIDTHS) {
           controller.signal.throwIfAborted();
           const record = { suite: item, engine, width, status: 'failed', checks: [] }; report.executions.push(record);
-          const runtimeErrors = observeBrowserCell(record, report.errors,{navigationDiagnosticVerified});
+          const runtimeErrors = observeBrowserCell(record, report.errors,{navigationDiagnosticVerified,...(item==='attention'&&engine==='webkit'?{reloadDiagnosticVerified:attentionReloadDiagnosticVerified,navigationReadKinds:['notification-read'],requireNotificationGetWitness:true}:{})});
           const started=Date.now();emitProgress(record,'start',started);
           let context;
           try {
