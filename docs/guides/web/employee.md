@@ -119,7 +119,7 @@ approved payroll may not yet have been shared. A payday label or statement does
 not confirm a bank deposit; your employer's payment system sends payment.
 Ask management about hours, amounts or payment timing.
 
-**Requests** links to time corrections in **Time** and agreed-hours changes in **Availability**. To find an older swap or callout, open your shift request history and choose its submission month.
+**Requests** links to time corrections in **Time** and agreed-hours changes in **Availability**. To find an older swap or callout, open **Shift changes and callouts** and choose its submission month. Back from an individual decision returns to that month. Back from the list returns to Requests when you started there.
 
 **Profile and settings** shows your personal account tools. Check your own phone and email if they are on file. Ask your manager to correct your employment details, including the locations where you can work. Passkeys, calendar
 and device alerts are offered only when configured. Browser notification consent,
