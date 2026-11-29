@@ -35,7 +35,7 @@ import { ERROR_SCREENS_COPY } from "@/components/error-screens-copy";
  * page as its row; a time off request carries Decline and Approve, which post the same review action as the request's own
  * page and come back here. */
 
-type Row = { key: string; href: string; label: string; title: string; /** A swap's other person: the title draws both names round the swap glyph. */ swapWith?: string; detail?: string; value?: string; person?: string; lines?: string[]; quiet?: boolean };
+type Row = { children?: Row[]; key: string; href: string; label: string; title: string; /** A swap's other person: the title draws both names round the swap glyph. */ swapWith?: string; detail?: string; value?: string; person?: string; lines?: string[]; quiet?: boolean };
 type Group = { id: string; title: string; rows: Row[]; count?: number; note?: string };
 type Family = { id: string; title: string; groups: Group[] };
 type Filter = "all" | "card-open" | "review" | "card-requests";
@@ -217,6 +217,7 @@ function GroupCard({ group, items, staffing, checked, quiet, w }: { group: Group
   return <BCard title={group.title} count={quiet || (count(group) === 0 && group.rows.every(row => row.quiet)) ? undefined : count(group)} id={`b-todo-${group.id}`}>
     {group.note ? <p className="b-card__note">{group.note}</p> : null}
     <BList label={group.title}>{group.rows.map((row) => {
+      if (row.children) return <li key={row.key}><details className="c-todo-plan"><summary aria-label={row.label}><span>{row.title}</span><span>{row.value}</span></summary><BList label={row.title}>{row.children.map(child => <BRow key={child.key} href={child.href} label={child.label} title={child.title} sub={subOf(child, lang)} />)}</BList></details></li>;
       if (group.id === "open") {
         // Final polish (Nov 20, 2026): the title is the time range alone, on one line ("11:30 PM – 12:00 AM"); the day, the
         // place and the need are the facts under it ("Today · Calle Loíza · Needs 1"). The day sat in the title and broke

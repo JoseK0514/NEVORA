@@ -95,9 +95,9 @@ it('splits Shifts into Open shifts and Missed clock-ins, keeps three cards at mo
   // The waiting reviews are on Things to do, counted under Waiting for review.
   expect(html).toMatch(count('Time corrections', 1));
   expect(html).toMatch(count('Timecards to approve', 2));
-  // Plan ahead: one row per kind; two missing hour targets are one row with its count in grey.
+  // Plan ahead: one row per kind; two missing hour targets expand in place, retaining their count.
   expect(more).toMatch(count('Plan ahead', 2));
-  expect(more).toMatch(/People without hour targets<\/span><\/span><span class="c-row__value c-row__value--soft">2</);
+  expect(more).toContain('<summary aria-label="People without hour targets, 2"><span>People without hour targets</span><span>2</span></summary>');
   // A Manager sees the time card (who is not clocked in) first.
   const manager = page({snapshot: ready(items), today: today([shift('s1', 'not_clocked_in')])});
   expect(manager.indexOf('id="todo-not-clocked-in"')).toBeLessThan(manager.indexOf('id="todo-open"'));
@@ -157,7 +157,7 @@ it('opens Time on the waiting pay period, and on the card when only one waits', 
 it('shows how late a running shift is, from the observation time', () => {
   const html = page({snapshot: ready([]), today: today([shift('s1', 'not_clocked_in')])});
   expect(html).toContain('Person s1');
-  expect(html).toContain('href="/app/employees/e-s1"');
+  expect(html).toContain('href="/app/employees/e-s1#person-who"');
   expect(html).toContain('class="c-row__value c-row__value--red">2 h 30 min<');
 });
 
@@ -295,4 +295,28 @@ it('renders Spanish Pendientes headings and dated coverage rows in both layouts'
   expect(html).toContain('1 sin cubrir');
   expect(html).toContain('1:00 p. m. – 3:00 p. m.');
   expect(html).not.toContain('1 open');
+});
+
+it('expands several planning tasks into their exact links in both layouts',()=>{
+ const tasks=[item('a','TARGET_MISSING','scheduling','REVIEW',{href:'/app/schedule/settings?employeeId=a#target-hours',title:'Avery target',detail:'Avery'}),item('b','TARGET_MISSING','scheduling','REVIEW',{href:'/app/schedule/settings?employeeId=b#target-hours',title:'Blair target',detail:'Blair'})];
+ const html=page({snapshot:ready(tasks),view:'more'});
+ expect(html.match(/<details class="c-todo-plan"/g)).toHaveLength(2);
+ for(const task of tasks) expect(html).toContain(task.href.replaceAll('&','&amp;'));
+ expect(html).not.toContain('href="/app/schedule/settings?employeeId=a#target-hours" aria-label="People without hour targets, 2"');
+ const single=page({snapshot:ready([tasks[0]]),view:'more'});
+ expect(single).not.toContain('<details class="c-todo-plan"');
+ expect(single).toContain(tasks[0].href);
+});
+
+it('opens the existing contact card without exposing phone data or changing scoped access',()=>{
+ const props={snapshot:ready([]),today:today([shift('contact','not_clocked_in')])};
+ const html=page(props);
+ expect(html).toContain('href="/app/employees/e-contact#person-who"');
+ expect(html).toContain('View employee: Person contact');
+ expect(html).not.toContain('Contact for Person contact');
+ expect(html).not.toContain('tel:');
+ expect(html).not.toContain('sms:');
+ const restricted=page({...props,scoped:true});
+ expect(restricted).not.toContain('/app/employees/e-contact');
+ expect(restricted).toContain('/app/schedule?week=2026-10-12&amp;location=l1');
 });

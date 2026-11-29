@@ -31,7 +31,7 @@ import { RetryButton } from "@/components/kit/retry-button";
  * the Inbox before it, the same review links and the same count as Home and the sidebar badge. One card per kind with its
  * count; each row opens the full review, where the decision is made (no Approve or Decline in the list). */
 
-type Row = { key: string; href: string; label: string; title: string; swapWith?: string; detail?: string; value?: string; valueTone?: "red" | "soft" | "amber";
+type Row = { children?: Row[]; key: string; href: string; label: string; title: string; swapWith?: string; detail?: string; value?: string; valueTone?: "red" | "soft" | "amber";
   /** Phase 3 (MG-012): the person the request is from, when the title says more than their name (the row's avatar). */
   person?: string;
   /** Phase 4 (U09): further lines under the detail: the other shift of a swap, a cover request's result. */
@@ -194,14 +194,14 @@ function shiftRow(shift: TodayShift, timeZone: string, observedAt: string | unde
   const running = shift.status === "not_clocked_in";
   // R7 (copy row 9): the heading says Not clocked in or Missed clock-ins, so the line says only when the shift began or ended.
   const when = local(w, (running ? w.c.shiftBegan : w.c.shiftEnded)(clock(running ? shift.startAt : shift.endAt, timeZone)));
-  const href = scoped ? '/app/schedule?' + new URLSearchParams({ week: weekStartFor(businessDate(new Date(shift.startAt), timeZone)), location: shift.locationId }) : entry.href;
-  const label = scoped ? w.c.viewShiftFor(shift.employeeName) : w.lang === "en" ? entry.label
+  const href = scoped ? '/app/schedule?' + new URLSearchParams({ week: weekStartFor(businessDate(new Date(shift.startAt), timeZone)), location: shift.locationId }) : running ? `${entry.href}#person-who` : entry.href;
+  const label = scoped ? w.c.viewShiftFor(shift.employeeName) : running ? `${w.lang === "es" ? "Ver empleado" : "View employee"}: ${shift.employeeName}` : w.lang === "en" ? entry.label
     : running ? w.c.contactFor(shift.employeeName, ATTENDANCE.es.notClockedIn) : w.c.reviewTimecardFor(shift.employeeName, ATTENDANCE.es.missed);
   return { key: entry.key, href, label, title: shift.employeeName, detail: plain(showPlace ? `${when} · ${shift.locationName}` : when),
     value: running ? lateBy(shift, observedAt) : undefined, valueTone: "red" };
 }
 
-/** Plan ahead: one row per kind. One item opens itself; several show their count and open the first. */
+/** Plan ahead: one row per kind. One item opens itself; several expand in place to expose every exact task. */
 function planRows(items: ActionItem[], timeZone: string, w: W = EN): Row[] {
   const byType = new Map<ActionItem["type"], ActionItem[]>();
   for (const item of items) byType.set(item.type, [...(byType.get(item.type) ?? []), item]);
@@ -209,7 +209,7 @@ function planRows(items: ActionItem[], timeZone: string, w: W = EN): Row[] {
     const first = itemRow(list[0], timeZone, false, w);
     const title = (w.lang === "en" ? planLabel[type] : w.c.plan[type]) ?? first.title;
     return list.length === 1 ? { ...first, title, label: first.label }
-      : { key: `plan:${type}`, href: first.href, label: `${title}, ${list.length}`, title, value: String(list.length), valueTone: "soft" };
+      : { key: `plan:${type}`, href: "", children: list.map(item => itemRow(item, timeZone, false, w)), label: `${title}, ${list.length}`, title, value: String(list.length), valueTone: "soft" };
   });
 }
 
@@ -313,7 +313,7 @@ export function ManagerInboxCorp({ weekStart, actorId, timeZone, coverageFirst =
   return <ThingsToDoPage snapshot={snapshot} today={today} connection={connection} onRefresh={() => { refresh(); refreshToday(); }} timeZone={timeZone} coverageFirst={coverageFirst} view={view} scoped={scoped} />;
 }
 
-const rowOf = (row: Row) => <li key={row.key}>
+const rowOf = (row: Row): ReactNode => row.children ? <li key={row.key}><details className="c-todo-plan"><summary aria-label={row.label}><span>{row.title}</span><span>{row.value}</span></summary><CorpRows label={row.title}>{row.children.map(rowOf)}</CorpRows></details></li> : <li key={row.key}>
   <CorpRow href={row.href} label={row.label} title={row.swapWith ? <BSwapNames a={row.title} b={row.swapWith} /> : row.title} bold detail={row.lines?.length ? <>{row.detail}{row.lines.map(line => <span key={line} className="b-row__more">{line}</span>)}</> : row.detail} value={row.value} valueTone={row.valueTone} chevron />
 </li>;
 

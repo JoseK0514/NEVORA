@@ -25,3 +25,10 @@
  * list of requests has no filled primary. Its size and 44px target are the kit's; the confirm step ("Keep" beside the red
  * "Decline") and the disabled look while a decision saves are unchanged. */
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .b-decide:not(.b-decide--confirm) > .b-btn--quiet:not(:disabled) { background: transparent; color: var(--b-ink2); }
+
+/* Planning groups open locally; every child keeps its own reviewed destination. */
+.c-todo-plan > summary { display: flex; align-items: center; justify-content: space-between; gap: var(--b-space-16); min-height: 44px; padding: var(--b-space-16); cursor: pointer; color: var(--b-ink); font-weight: 600; }
+.c-todo-plan > summary::after { content: "+"; color: var(--b-ink2); }
+.c-todo-plan[open] > summary::after { content: "−"; }
+.c-todo-plan > summary > span:first-child { flex: 1; }
+.c-todo-plan > summary:focus-visible { outline: 2px solid var(--b-teal); outline-offset: -2px; }
