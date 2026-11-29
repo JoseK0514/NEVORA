@@ -123,7 +123,7 @@ const es: typeof en = {
   viewRequest: "Ver mi solicitud",
   anotherRequest: "Hacer otra solicitud",
   calloutSent: "Aviso enviado",
-  calloutLine: "Tu aviso está pendiente de revisión. El turno sigue siendo tuyo a menos que tu gerente lo apruebe.",
+  calloutLine: "Tu gerente revisará el aviso. El turno sigue a tu cargo hasta que lo apruebe.",
   swapSent: "Solicitud de intercambio enviada",
   swapLine: "Tu compañero acepta primero; luego tu gerente quizá deba aprobarlo.",
   coverSent: "Oferta de cobertura enviada",

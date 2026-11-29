@@ -157,7 +157,8 @@ describe("target and maximum persistence", () => {
     const batch = rs.mocked(sql.transaction).mock.calls[0][0];
     const write = batch.find(s => s.text.includes('INSERT INTO employee_scheduling_settings'))!;
     expect(write.text).toContain('maximum_weekly_hours');
-    expect(write.values).toEqual(['E', 24, 40]);
+    // Existing callers send both fields. Both conflict-update flags must be true.
+    expect(write.values).toEqual(['E', 24, 40, true, true]);
   });
 });
 describe("normal-based weekly submissions", () => {
