@@ -273,6 +273,7 @@ export async function runScenario({app,context,page,engine,width,evidenceDirecto
    await page.goBack();await page.waitForURL(u=>u.pathname===moreFrom);await settle();
    checks.push('More page reached by native Enter with explicit row order; Back returns');
   }else{await nav('/app/profile',true);checks.push('Native keyboard desktop account-menu Profile navigation and focus handoff');}
+  await nav('/app/more');const calendarEntry=page.locator('main a[href="/app/profile/calendar"]:visible');assert.equal(await calendarEntry.count(),1,'More exposes one reachable Calendar entry');await calendarEntry.click();await page.waitForURL(u=>u.pathname==='/app/profile/calendar');await settle();assert(await page.locator('[data-calendar-setting]:visible').count()>0,'Calendar destination renders its current subscription state');await page.goBack();await page.waitForURL(u=>u.pathname==='/app/more');await settle();checks.push('More Calendar entry opens subscription settings and Back returns');
   stage='layout';await nav('/app/profile');await ready('profile');assert.equal(await page.locator('#portal-device-settings').count(),0);const profileAlerts=page.locator('main a[href="/app/profile/device-alerts"]');assert.equal(await profileAlerts.count(),0,'Profile keeps device-alert enrollment out of the account settings; the disabled destination remains guarded below');await bounds();await screenshot('profile');await accessibility('Profile');
   // Board E-Profile: device alerts are their own page (opened from Notifications' Settings when the workplace has alerts).
   // With push off it says so and keeps notifications in NEVORA.
@@ -298,7 +299,7 @@ export async function runScenario({app,context,page,engine,width,evidenceDirecto
   await page.waitForFunction(()=>document.querySelector('.portal-notification-bell')?.getAttribute('data-state')==='ready');await settle();
   const opened=new URL(page.url());assert.equal(opened.searchParams.get('requestId'),requestId);assert.equal(opened.searchParams.get('tab'),'my');assert.equal(opened.hash,'#request-'+requestId);assert.deepEqual(await q('SELECT read_at FROM notifications WHERE id=$1',[noticeId]),before);await page.goBack();await ready('notifications');await settle();
   checks.push('push_disabled_profile_and_inbox_accessible persisted own source, guarded open preserves request ID/tab and causes no read mutation');
-  stage='private-lifetime';for(const event of ['blur','pagehide']){await page.evaluate(e=>window.dispatchEvent(new Event(e)),event);await page.waitForFunction(selector=>!document.querySelector(selector),inboxRows);assert.equal(await page.locator(inboxRows).count(),0);await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await ready('notifications');}
+  stage='private-lifetime';await page.evaluate(()=>window.dispatchEvent(new Event('blur')));assert.equal(await page.locator(inboxLinks).count(),1,'Visible online window blur preserves the current own notice');for(const event of ['hidden','pagehide']){await page.evaluate(e=>{if(e==='hidden'){Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'});document.dispatchEvent(new Event('visibilitychange'));}else window.dispatchEvent(new Event(e));},event);await page.waitForFunction(selector=>!document.querySelector(selector),inboxRows);assert.equal(await page.locator(inboxRows).count(),0);await page.evaluate(()=>{delete document.visibilityState;document.dispatchEvent(new Event('visibilitychange'));window.dispatchEvent(new Event('pageshow'));});await ready('notifications');}
   await context.setOffline(true);await page.waitForFunction(selector=>!document.querySelector(selector),inboxRows);await context.setOffline(false);await ready('notifications');
   // Observe the real abort boundary and React commit separately. Keep an actual
   // authorized old response held: clearing cannot depend on another successful read.
@@ -358,7 +359,7 @@ export async function runScenario({app,context,page,engine,width,evidenceDirecto
    page.off('request',onStarted);page.off('requestfailed',onFailed);page.off('requestfinished',onFinished);
    await writeFile(join(evidenceDirectory,`navigation-visibility-${engine}-${width}-report.json`),JSON.stringify(visibilityEvidence,null,2));
   }
-  checks.push('Bound blur/hide/pagehide handlers and browser offline clear private rows; hidden abort is synchronous, paused commit clears with no new read, held old response cannot resurrect rows, and re-entry reads current authorized source exclusion');
+  checks.push('Visible blur retention and bound hide/pagehide handlers and browser offline clear private rows; hidden abort is synchronous, paused commit clears with no new read, held old response cannot resurrect rows, and re-entry reads current authorized source exclusion');
   if(width===390){
    const session=await q("SELECT count(*)::integer AS count,bool_and(expires_at>clock_timestamp()+interval '1 day') AS long_lived FROM employee_sessions WHERE employee_id=$1",[actor]);assert.equal(session[0].count,1);assert.equal(session[0].long_lived,true);
    const nextInbox=()=>page.waitForResponse(response=>isInboxRead(new URL(response.url()).pathname)&&response.request().method()==='GET');
@@ -387,7 +388,7 @@ export async function runScenario({app,context,page,engine,width,evidenceDirecto
      const refused=await interceptedInboxResponse(page,()=>refreshNotifications(),requestHeaders=>status===403?{...requestHeaders,'x-nevora-employee-view':profileBinding}:requestHeaders,inboxGlob);
      assert.equal(refused.status(),status);await inboxDenied().waitFor();assert.equal(await page.locator(inboxRows).count(),0);assert.equal(await page.locator(inboxRoot).getByRole('button',{name:'Try again',exact:true}).count(),0);expiryRecovery.push({actualRefusalStatus:status,requestCorrelated:true,privateRowsCleared:true,signInRequired:true});
     }finally{if(status===401)await context.addCookies(cookies);}
-    await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await ready('notifications');
+    await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')));await ready('notifications');
    }
    checks.push('Long-lived actual session plus near-expiry persisted source clears stale rows without false Sign in; Retry reauthorizes current empty state; allowed management role retains only own items; actual missing-cookie 401 and cross-view-binding 403 still clear and deny');
    const lock=new Client({connectionString:app.database.connectionString});await lock.connect();
@@ -408,14 +409,14 @@ export async function runScenario({app,context,page,engine,width,evidenceDirecto
    checks.push('Actual cookie API rejects missing session, cross-view binding, other-employee query and changed management role');
    let release,reached;const gate=new Promise(r=>release=r),seen=new Promise(r=>reached=r);let held=false;
    await context.route('**/api/employee/profile',async route=>{if(held)return route.continue();held=true;const response=await route.fetch();assert.equal(response.status(),200);reached();await gate;await route.fulfill({response});});
-   await refreshProfile();await seen;await page.evaluate(()=>window.dispatchEvent(new Event('blur')));release();await page.waitForTimeout(100);
+   await refreshProfile();await seen;await page.evaluate(()=>{Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'});document.dispatchEvent(new Event('visibilitychange'));});release();await page.waitForTimeout(100);
    await page.locator('[data-private-view="profile"][data-profile-state="paused"]').waitFor({state:'attached'});
    const privateLabels=['Name','Employee ID','Locations','Time zone'],placeholders=privateLabels.map(label=>({label,value:'–'}));
    const legacyRows=await page.locator('[data-private-view="profile"] #profile-personal .c-row').evaluateAll(rows=>rows.map(row=>({label:row.querySelector('.c-row__title')?.textContent,value:row.querySelector('.c-row__value')?.textContent})));
    assert.deepEqual(legacyRows,placeholders,'Paused profile clears all four fields, including the sign-in Employee ID');
    const visibleRows=await page.locator('.b-screen:has(#b-profile-title):visible #b-profile-personal .eb-field').evaluateAll(rows=>rows.map(row=>({label:row.querySelector('.b-row__s')?.textContent,value:row.querySelector('.b-row__t')?.textContent})));
-   assert.deepEqual(visibleRows,placeholders,'The visible profile also retains only the four labeled static placeholders');await context.unroute('**/api/employee/profile');await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await ready('profile');
-   checks.push('Delayed real authenticated GET cannot repaint after blur (transport held; no fixture response content)');
+   assert.deepEqual(visibleRows,placeholders,'The visible profile also retains only the four labeled static placeholders');await context.unroute('**/api/employee/profile');await page.evaluate(()=>{delete document.visibilityState;document.dispatchEvent(new Event('visibilitychange'));});await ready('profile');
+   checks.push('Delayed real authenticated GET cannot repaint after hiding (transport held; no fixture response content)');
    // Actual session replacement through login binds the old mounted view out.
    stage='replacement';await login(scenario.actors[1]);assert.equal((await get(endpoint,binding)).status(),403);await login(actor);await nav('/app/profile');await ready('profile');checks.push('Actual account/session replacement rejects former mounted-view binding');
   }
