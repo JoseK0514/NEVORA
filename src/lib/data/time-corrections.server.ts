@@ -4,6 +4,7 @@ import {assertWorkforcePermission,listWorkforcePermissions,workforcePermissionSt
 import {assertOperationalAccess,operationalScopeStatements,isOperationalAuthorizationError} from '../company-access/operational-scope.server';
 import {correctionAuthority} from '../time-corrections/authority.server';
 import {delegatedRecoveryScope} from '../time-corrections/delegated-authority.server';
+import { parsePeriod, type Period } from '../timecards/project';
 import type {DelegatedTimeCorrections} from '../time-corrections/delegated';
 import 'server-only';
 import { parseCorrectionActionCapture, type CorrectionActionCapture } from '../action-center/canonical-source';
@@ -114,7 +115,21 @@ const publicRequestJson = (alias: string) => `jsonb_build_object(
   'context',${contextJson(`${alias}.kind`)}
 )`;
 
-const employeeSqlFor = (exact=false,target=false,history=false) => `WITH ${history ? `matching_history AS MATERIALIZED (
+// Use the selected card's effective entries, including its frozen historical calendar.
+const datedCardCtes = `selected_card AS MATERIALIZED (
+  SELECT nevora_timecard_source($2,$1,$4::date,$5::date) AS card
+  FROM employees e JOIN locations l ON l.id=e.primary_location_id
+  WHERE e.id=$1 AND l.workspace_id=$2
+), period_entries AS MATERIALIZED (
+  SELECT entry->>'id' AS id, entry->>'sourceKind' AS kind
+  FROM selected_card CROSS JOIN LATERAL jsonb_array_elements(card->'entries') AS entry
+), period_requests AS MATERIALIZED (
+  SELECT leaf.request_id FROM nevora_time_correction_leaf_adjustments leaf
+  JOIN period_entries ON period_entries.kind='ADJUSTMENT' AND period_entries.id=leaf.id::text
+  WHERE leaf.workspace_id=$2 AND leaf.employee_id=$1 AND leaf.kind='MISSING_ENTRY'
+),`;
+
+const employeeSqlFor = ({exact=false,target=false,history=false,dated=false}={}) => `WITH ${dated ? datedCardCtes : ''}${history ? `matching_history AS MATERIALIZED (
   SELECT req.id FROM time_correction_requests req
   JOIN LATERAL (
     SELECT event_kind FROM time_correction_events WHERE request_id=req.id ORDER BY revision DESC LIMIT 1
@@ -137,6 +152,7 @@ const employeeSqlFor = (exact=false,target=false,history=false) => `WITH ${histo
   ) latest ON true
   WHERE r.employee_id=$1 AND r.workspace_id=$2${exact?" AND r.id=$4::uuid":""}
   ${history ? 'AND r.id IN (SELECT id FROM matching_history)' : ''}
+  ${dated ? 'AND r.id IN (SELECT request_id FROM period_requests)' : ''}
   ORDER BY r.created_at DESC,r.id DESC
   LIMIT ${EMPLOYEE_CORRECTIONS_PAGE_SIZE} ${history ? 'OFFSET $5::integer' : ''}
 ), request_rows AS MATERIALIZED (
@@ -154,11 +170,11 @@ const employeeSqlFor = (exact=false,target=false,history=false) => `WITH ${histo
 ), selected_entries AS MATERIALIZED (
   SELECT t.* FROM time_entries t JOIN locations l ON l.id=t.location_id
   WHERE t.employee_id=$1 AND l.workspace_id=$2 AND t.clock_out_at IS NOT NULL
-    AND (t.clock_out_at>((SELECT at FROM observed) AT TIME ZONE $3)::date::timestamp AT TIME ZONE $3
+    AND ${dated ? "t.id IN (SELECT id FROM period_entries WHERE kind='RECORDED')" : `(t.clock_out_at>((SELECT at FROM observed) AT TIME ZONE $3)::date::timestamp AT TIME ZONE $3
       OR t.id IN(SELECT old.id FROM time_entries old JOIN locations ol ON ol.id=old.location_id
         WHERE old.employee_id=$1 AND ol.workspace_id=$2 AND old.clock_out_at<=
           ((SELECT at FROM observed) AT TIME ZONE $3)::date::timestamp AT TIME ZONE $3
-        ORDER BY old.clock_in_at DESC,old.id DESC LIMIT 20)${target?` OR t.id=$${exact?5:4}`:""})
+        ORDER BY old.clock_in_at DESC,old.id DESC LIMIT 20)${target?` OR t.id=$${exact?5:4}`:""})`}
 ), targets AS MATERIALIZED (
   SELECT 'ENTRY_BOUNDARY'::text AS kind,t.id AS time_entry_id,NULL::text AS break_entry_id,
     t.clock_in_at AS recorded_start_at,t.clock_out_at AS recorded_end_at
@@ -180,15 +196,15 @@ const employeeSqlFor = (exact=false,target=false,history=false) => `WITH ${histo
   ORDER BY l.id
 )
 SELECT
-  (SELECT count(*)::integer FROM time_correction_requests r
-    WHERE r.employee_id=$1 AND r.workspace_id=$2) AS "totalRequests",
+  ${dated ? '(SELECT count(*)::integer FROM period_requests)' : `(SELECT count(*)::integer FROM time_correction_requests r
+    WHERE r.employee_id=$1 AND r.workspace_id=$2)`} AS "totalRequests",
   (SELECT count(*)::integer FROM eligible_locations) AS "locationCount",
   (SELECT count(*)::integer FROM targets) AS "targetCount",
   jsonb_build_object(
     'state','ready',
     'observedAt',o.at::text,
-    'timeZone',$3::text,
-    'totalRequests',${history ? '(SELECT count(*)::integer FROM matching_history)' : `(SELECT count(*)::integer FROM time_correction_requests r
+    'timeZone',${dated ? "COALESCE((SELECT card->>'timeZone' FROM selected_card),$3::text)" : '$3::text'},
+    'totalRequests',${dated ? '(SELECT count(*)::integer FROM period_requests)' : history ? '(SELECT count(*)::integer FROM matching_history)' : `(SELECT count(*)::integer FROM time_correction_requests r
       WHERE r.employee_id=$1 AND r.workspace_id=$2)`},
     'locations',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',id,'name',name) ORDER BY id)
       FROM eligible_locations),'[]'::jsonb),
@@ -312,7 +328,7 @@ export async function readEmployeeTimeCorrections(
     ];
     const result=await executor.transaction([
       ...guards,
-      {text:employeeSqlFor(Boolean(requestId),Boolean(targetEntryId),!!history),
+      {text:employeeSqlFor({exact:!!requestId,target:!!targetEntryId,history:!!history}),
        values:[proof.employee.id,workspace.id,workspace.timeZone,...(requestId?[requestId]:[]),...(targetEntryId?[targetEntryId]:[]),
          ...(history?[history.filter,(history.page-1)*EMPLOYEE_CORRECTIONS_PAGE_SIZE]:[])]},
       ...managementSessionStatements(proof,proof.employee.id,selfRoles),
@@ -333,18 +349,19 @@ export async function readEmployeeTimeCorrections(
 
 /** Same bounded correction context under current Company management authority;
  * target identity is checked inside the locked transaction, never impersonated. */
-export async function readDelegatedTimeCorrections(proof:SessionMutationProof,employeeId:string,executor:SqlExecutor=neonNotificationExecutor()):Promise<DelegatedTimeCorrections>{
+export async function readDelegatedTimeCorrections(proof:SessionMutationProof,employeeId:string,executor:SqlExecutor=neonNotificationExecutor(),period?:Period):Promise<DelegatedTimeCorrections>{
  try{
   assertManagementProof(proof,proof?.employee?.id);
   if(!['OWNER','MANAGER'].includes(proof.employee.role)||!employeeId||employeeId.length>200||employeeId!==employeeId.trim()||/[\p{Cc}\p{Cf}]/u.test(employeeId)||employeeId===proof.employee.id)return {state:'unavailable',reason:'access_denied'};
+  if(period)parsePeriod(period.startDate,period.endDate);
   const access=await assertOperationalAccess(proof,{kind:'COMPANY'},executor),workspace=access.workspace;
   const guards=operationalScopeStatements(proof,workspace,{kind:'COMPANY'},access.authority);
   const prefix=[...workspaceReadGuard(workspace),{text:'SELECT id FROM employees WHERE id=ANY($1::text[]) ORDER BY id FOR SHARE',values:[[proof.employee.id,employeeId].sort()]},...guards];
-  const result=await executor.transaction([...prefix,{text:"SELECT trim(concat_ws(' ',e.first_name,e.last_name)) AS name FROM employees e JOIN locations l ON l.id=e.primary_location_id WHERE e.id=$1 AND l.workspace_id=$2",values:[employeeId,workspace.id]},{text:employeeSqlFor(),values:[employeeId,workspace.id,workspace.timeZone]},...guards]);
+  const result=await executor.transaction([...prefix,{text:"SELECT trim(concat_ws(' ',e.first_name,e.last_name)) AS name FROM employees e JOIN locations l ON l.id=e.primary_location_id WHERE e.id=$1 AND l.workspace_id=$2",values:[employeeId,workspace.id]},{text:employeeSqlFor({dated:!!period}),values:[employeeId,workspace.id,workspace.timeZone,...(period?[period.startDate,period.endDate]:[])]},...guards]);
   const target=result[prefix.length]?.[0] as {name?:string}|undefined,row=result[prefix.length+1]?.[0] as {totalRequests?:number;locationCount?:number;targetCount?:number;snapshot?:unknown}|undefined;
   if(!target?.name)return {state:'unavailable',reason:'access_denied'};
   if(!row||!Number.isSafeInteger(row.totalRequests)||!Number.isSafeInteger(row.locationCount)||!Number.isSafeInteger(row.targetCount)||!row.snapshot)return {state:'unavailable',reason:'read_failed'};
-  if((row.totalRequests??0)>10000||(row.locationCount??0)>100||(row.targetCount??0)>100)return {state:'unavailable',reason:'source_limit'};
+  if((row.totalRequests??0)>(period?EMPLOYEE_CORRECTIONS_PAGE_SIZE:10000)||(row.locationCount??0)>100||(row.targetCount??0)>100)return {state:'unavailable',reason:'source_limit'};
   const snapshot=parseEmployeeTimeCorrections(row.snapshot),validForMs=Math.floor(Math.min(15000,access.validForMs-(Date.now()-Date.parse(access.observedAt))));
   if(snapshot.state!=='ready'||validForMs<=0)return {state:'unavailable',reason:'read_failed'};
   return {...snapshot,employeeId,employeeName:target.name,validForMs,authority:correctionAuthority(proof),recoveryScope:delegatedRecoveryScope(workspace.id)};

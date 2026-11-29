@@ -1,3 +1,4 @@
+import {parsePeriod, type Period} from '@/lib/timecards/project';
 import {getSession} from '@/lib/auth/session';
 import {matchesCorrectionAuthority} from '@/lib/time-corrections/authority.server';
 import {getDelegatedTimeCorrections,submitManagerDelegatedTimeCorrection} from '@/lib/data/time-corrections';
@@ -16,7 +17,15 @@ async function admit(request:Request,write:boolean){
 export async function GET(request:Request,context:Context){
  try{
   const denied=await admit(request,false);if(denied)return denied;
-  const result=await getDelegatedTimeCorrections((await context.params).employeeId);
+  const dates=request.headers.get('x-nevora-timecard-period');
+  let period:Period|undefined;
+  if(dates!==null){
+   const parts=dates.split('/');
+   try{if(parts.length!==2)throw Error();period=parsePeriod(parts[0],parts[1]);}
+   catch{return correctionJson({state:'unavailable'},400);}
+  }
+  const {employeeId}=await context.params;
+  const result=await getDelegatedTimeCorrections(employeeId,period);
   return correctionJson(result,result.state==='ready'?200:result.reason==='access_denied'?403:503);
  }catch{return correctionJson({state:'unavailable'},503);}
 }

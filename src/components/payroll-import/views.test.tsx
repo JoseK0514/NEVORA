@@ -85,7 +85,7 @@ async function exportStates(lang: PayrollImportLang): Promise<[string, string][]
   const saved = (k: string): BatchState => ({ phase: "saved", custody: { key: k, body: "" }, receipt: {} });
   const mixed: Record<string, BatchState> = { [keys[0]]: saved(keys[0]), [keys[1]]: { phase: "unknown", custody: { key: keys[1], body: "" }, seen: "nothing" } };
   const allSaved = Object.fromEntries(keys.map(k => [k, saved(k)]));
-  const breaks = (decisions: Decisions, shown = people.slice(0, 3), locked = false) => html(<BreaksStep copy={copy} headingId="h" people={shown} decisions={decisions} gate={breakGate(shown, decisions)} timeZone="America/Puerto_Rico" locked={locked} onDecide={nothing} />);
+  const breaks = (decisions: Decisions, shown = people.slice(0, 3), locked = false) => html(<BreaksStep copy={copy} period={PERIOD} headingId="h" people={shown} decisions={decisions} gate={breakGate(shown, decisions)} timeZone="America/Puerto_Rico" locked={locked} onDecide={nothing} />);
   const planStep = (extra: Partial<ComponentProps<typeof PlanStep>> = {}) => html(<PlanStep copy={copy} headingId="h" batches={batches} problem={null} covered={{ included: 30, zero: 1, excluded: 2 }} exportsHref="/app/payroll-export" {...extra} />);
   const run = (states: Record<string, BatchState>) => html(<RunStep copy={copy} headingId="h" batches={batches} states={states} onCheck={nothing} onDownload={nothing} />);
   const finish = (states: Record<string, BatchState>, record: WriteState<unknown>) => html(<FinishStep copy={copy} headingId="h" finish={finishState(plan, states, record)} record={record} periodLabel={period} exportsHref="/app/payroll-export" onBackToRun={nothing} />);
@@ -99,7 +99,7 @@ async function exportStates(lang: PayrollImportLang): Promise<[string, string][]
     ["breaks: none recorded", breaks({}, periodBreaks(readiness.included.slice(0, 2), { startDate: "2026-09-27", endDate: "2026-09-27" }))],
     ["breaks: nobody included (empty)", breaks({}, [])],
     ["breaks: blocked reason", html(<StepActions id="s" primary={{ label: copy.exp.breaks.next, why: copy.exp.breaks.blocked(7) }} />)],
-    ["breaks: over the limit", html(<BreaksStep copy={copy} headingId="h" people={people.slice(0, 1)} decisions={all} gate={{ ...breakGate(people.slice(0, 1), all), overLimit: true }} timeZone="America/Puerto_Rico" onDecide={nothing} />)],
+    ["breaks: over the limit", html(<BreaksStep copy={copy} period={PERIOD} headingId="h" people={people.slice(0, 1)} decisions={all} gate={{ ...breakGate(people.slice(0, 1), all), overLimit: true }} timeZone="America/Puerto_Rico" onDecide={nothing} />)],
     ["plan: three batches", planStep()],
     ["plan: planning", planStep({ batches: null })],
     ["plan: nothing to send", planStep({ batches: [] })],
@@ -211,7 +211,7 @@ describe.each(["en", "es"] as const)("the paid time export in %s", lang => {
     breakEntry.endAt = "2026-09-21T13:15:00Z";
     const people = periodBreaks(readiness.included, PERIOD);
     const decisions = { [people[0].breaks[0].key]: "PAID_AS_WORKED" } as const;
-    const markup = html(<BreaksStep copy={copy} headingId="h" people={people} decisions={decisions} gate={breakGate(people, decisions)} timeZone="America/Puerto_Rico" onDecide={nothing} />);
+    const markup = html(<BreaksStep copy={copy} period={PERIOD} headingId="h" people={people} decisions={decisions} gate={breakGate(people, decisions)} timeZone="America/Puerto_Rico" onDecide={nothing} />);
     const selected = markup.match(/<input[^>]*checked=""[^>]*>/g);
     expect(selected).toHaveLength(1);
     expect(selected?.[0]).toContain('value="PAID_AS_WORKED"');
@@ -220,7 +220,8 @@ describe.each(["en", "es"] as const)("the paid time export in %s", lang => {
     expect(words(markup)).toContain(copy.exp.breaks.workedThrough);
     expect(words(markup)).toContain(copy.exp.breaks.partialWork);
     expect(words(markup)).toContain(copy.exp.breaks.originalPunch("").trim());
-    expect(markup).toContain('href="/app/timecards/corrections/new/emp-01"');
+    expect(markup).toContain(`href="/app/timecards/corrections/new/emp-01?start=${PERIOD.startDate}&amp;end=${PERIOD.endDate}&amp;from=paid-time"`);
+    expect(markup).toContain('id="breaks-emp-01"');
   });
 });
 

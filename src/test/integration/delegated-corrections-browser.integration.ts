@@ -9,6 +9,7 @@ import {formatBusinessDateTimeInput} from '../../lib/business-time';
 it('creates delegated proposals through real management UI and requires separate review with private same-operation recovery',async()=>{
  const evidence=process.env.NEVORA_DELEGATED_UI_EVIDENCE;if(!evidence)throw Error('Choose external delegated UI evidence');await mkdir(evidence,{recursive:true});
  const runtime=createRequire(resolve('tools/ci-browser-runtime/package.json'))('playwright'),app=await createOwnedNextApp(evidence),q=<T=Record<string,unknown>>(text:string,values:unknown[]=[])=>app.database.executor.query<T>({text,values});
+ const period='start=2020-05-04&end=2020-05-10';
  const errors:string[]=[],checks:string[]=[],captures:string[]=[],releases:(()=>void)[]=[];let browser:{close():Promise<void>}|undefined,failure:(()=>Promise<void>)|undefined,complete=false;
  try{
   await seedOwnedApp(app.database.executor);const password=await hashPassword(TEST_PASSWORD);
@@ -19,7 +20,10 @@ it('creates delegated proposals through real management UI and requires separate
   for(const [engine,actor,reviewer,width] of [['chromium','QAOWNER','R11-MANAGER',1440],['webkit','R11-MANAGER','QAOWNER',390]] as const){
    const active=await runtime[engine].launch({headless:true});browser=active;const employee='R11-WORKER-'+n++,entry='R11-ENTRY-'+n,name='Fictional Worker '+n;
    await q("INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id,active) VALUES($1,'Fictional',$2,$1,'EMPLOYEE','loc-1',false)",[employee,'Worker '+n]);await q('INSERT INTO employee_location_eligibility(employee_id,location_id) VALUES($1,$2)',[employee,'loc-1']);
-   await q("INSERT INTO time_entries(id,employee_id,location_id,device_id,clock_in_at,clock_out_at,status,version) VALUES($1,$2,'loc-1','ui-r11-retired',clock_timestamp()-interval '4 hours',clock_timestamp()-interval '2 hours','CLOCKED_OUT',4)",[entry,employee]);
+   await q("INSERT INTO time_entries(id,employee_id,location_id,device_id,clock_in_at,clock_out_at,status,version) VALUES($1,$2,'loc-1','ui-r11-retired','2020-05-05T14:00Z','2020-05-05T16:00Z','CLOCKED_OUT',4)",[entry,employee]);
+   await q(`INSERT INTO time_entries(id,employee_id,location_id,device_id,clock_in_at,clock_out_at,status,version)
+    SELECT $1||'-later-'||i,$2,'loc-1','ui-r11-retired','2020-06-01T14:00Z'::timestamptz+i*interval '1 day',
+    '2020-06-01T16:00Z'::timestamptz+i*interval '1 day','CLOCKED_OUT',1 FROM generate_series(0,23) i`,[entry,employee]);
    const contexts:{close():Promise<void>}[]=[];
    async function login(who:string){
     const context=await active.newContext({viewport:{width,height:1000},serviceWorkers:'block',reducedMotion:'reduce'});contexts.push(context);const page=await context.newPage();page.setDefaultTimeout(20000);
@@ -30,10 +34,19 @@ it('creates delegated proposals through real management UI and requires separate
     await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.waitForURL(app.url+'/app');await reads;await page.locator('a[href="/app/timecards"]:visible').first().click();await page.waitForURL(app.url+'/app/timecards');return page;
    }
    const page=await login(actor);failure=()=>page.screenshot({path:resolve(evidence,engine+'-failure.png'),fullPage:true}).then(()=>{});
-   await page.locator('[id="timecard-'+employee+'"] button:visible, button[aria-label^="'+name+',"]:visible').first().click();await page.getByRole('link',{name:'Request time correction',exact:true}).focus();await page.keyboard.press('Enter');await page.waitForURL(app.url+'/app/timecards/corrections/new/'+employee);await page.getByText(name,{exact:true}).waitFor();
+   const board=app.url+'/app/timecards?'+period, form=app.url+'/app/timecards/corrections/new/'+employee+'?'+period;
+   await page.goto(board);
+   await page.locator('[id="timecard-'+employee+'"] button:visible, button[aria-label^="'+name+',"]:visible').first().click();
+   const requestLink=page.getByRole('link',{name:'Request time correction',exact:true}),back=board+'#timecard-'+employee;
+   await requestLink.focus();await page.keyboard.press('Enter');await page.waitForURL(form);
+   await page.getByText(name,{exact:true}).waitFor();expect(await page.locator('main a:visible').first().getAttribute('href')).toBe(back.slice(app.url.length));
+   await page.goBack();await page.waitForURL(back);await requestLink.focus();await page.keyboard.press('Enter');await page.waitForURL(form);
+   await page.locator('main a[href="'+back.slice(app.url.length)+'"]:visible').first().click();
+   await page.waitForURL(back);await requestLink.focus();await page.keyboard.press('Enter');await page.waitForURL(form);
+   await page.getByText(name,{exact:true}).waitFor();checks.push(engine+': historical employee and period restored by browser Back and the form back link');
    const selection=page.getByLabel('Time to correct',{exact:true}),start=page.getByLabel('Proposed start time',{exact:true}),end=page.getByLabel('Proposed end time',{exact:true}),reason=page.getByLabel('Reason for correction',{exact:true}),confirmation=page.getByLabel('I verified this proposal. Another manager must approve it.',{exact:true});
    await selection.selectOption('missing');expect(await start.inputValue()).toBe('');expect(await end.inputValue()).toBe('');expect(await page.getByLabel('Location',{exact:true}).inputValue()).toBe('');expect(await page.getByRole('button',{name:'Send correction request',exact:true}).isDisabled()).toBe(true);
-   await selection.selectOption(JSON.stringify(['ENTRY_BOUNDARY',entry,null]));await start.fill(formatBusinessDateTimeInput(new Date(Date.now()-235*60000).toISOString(),'America/Puerto_Rico'));await end.fill(formatBusinessDateTimeInput(new Date(Date.now()-125*60000).toISOString(),'America/Puerto_Rico'));await reason.fill('Verified proposal for an unavailable worker; requires separate review.');expect(await reason.evaluate((el:HTMLTextAreaElement)=>el.labels![0].textContent)).toBe('Reason for correction');await confirmation.check();
+   await selection.selectOption(JSON.stringify(['ENTRY_BOUNDARY',entry,null]));await start.fill(formatBusinessDateTimeInput('2020-05-05T14:05Z','America/Puerto_Rico'));await end.fill(formatBusinessDateTimeInput('2020-05-05T15:55Z','America/Puerto_Rico'));await reason.fill('Verified proposal for an unavailable worker; requires separate review.');expect(await reason.evaluate((el:HTMLTextAreaElement)=>el.labels![0].textContent)).toBe('Reason for correction');await confirmation.check();
    for(const [w,scale] of [[320,100],[390,100],[1440,100],[390,200]]){await page.setViewportSize({width:w,height:1000});await page.evaluate((scale:number)=>{document.documentElement.style.fontSize=scale+'%';},scale);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),engine+' '+w+' '+scale).toBe(true);}
    await page.evaluate(()=>{document.documentElement.style.fontSize='100%';});await page.setViewportSize({width,height:1000});const shot=resolve(evidence,engine+'-proposal.png');await page.screenshot({path:shot,fullPage:true});captures.push(shot);
    const bodies:string[]=[];let holdReads=false,readRequested:()=>void=()=>{},releaseRead:()=>void=()=>{};const requestedRead=new Promise<void>(resolve=>{readRequested=resolve;}),readGate=new Promise<void>(resolve=>{releaseRead=resolve;});releases.push(releaseRead);let foreign=false,interrupted=false,commit:()=>void=()=>{},release:()=>void=()=>{};const committed=new Promise<void>(resolve=>{commit=resolve;}),gate=new Promise<void>(resolve=>{release=resolve;});releases.push(release);

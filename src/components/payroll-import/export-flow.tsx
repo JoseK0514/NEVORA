@@ -300,7 +300,7 @@ export function PaidTimeExportFlow({ lang = "en", actorId, workspaceId, period, 
 
   if (step === 1) return frame(1, null, <>
     {notices}
-    <BreaksStep copy={copy} headingId={HEADING_ID} people={people} decisions={work.decisions} gate={gate} timeZone={included[0]?.card.card.timeZone ?? timeZone} locked={started}
+    <BreaksStep copy={copy} period={period} headingId={HEADING_ID} people={people} decisions={work.decisions} gate={gate} timeZone={included[0]?.card.card.timeZone ?? timeZone} locked={started}
       onDecide={(key, treatment) => setWork(value => ({ ...value, decisions: { ...value.decisions, [key]: treatment } }))} />
     <StepActions id="pim-e1" primary={{ label: copy.exp.breaks.next, why: gate.overLimit ? copy.exp.breaks.overLimit : gate.ready ? null : copy.exp.breaks.blocked(gate.undecided), onClick: () => go(2) }} secondary={{ label: copy.common.cancel, href: exportsHref }} />
   </>);

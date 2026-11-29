@@ -96,3 +96,29 @@ it('supports missing-time proposals and explicit approved missing-time supersess
  await grant();const c:CorrectionRequestCommand={operationId:randomUUID(),kind:'MISSING_ENTRY',locationId:'loc-1',proposedStartAt:ago(600),proposedEndAt:ago(500),reason:'Unrecorded work confirmed for review.'};expect((await submit(owner,c)).status).toBe('pending');const approved=await review(manager,c.operationId);expect(approved.status).toBe('approved');if(approved.status!=='approved')throw Error('Approval unavailable');
  const next={...c,operationId:randomUUID(),targetAdjustmentId:approved.adjustmentId,expectedBaseRevision:2,proposedEndAt:ago(490)};expect((await submit(manager,next)).status).toBe('pending');expect((await review(owner,next.operationId)).status).toBe('approved');expect(await f.q('SELECT count(*)::int AS n FROM time_correction_adjustments WHERE supersedes_adjustment_id=$1',[approved.adjustmentId])).toEqual([{n:1}]);
 });
+
+it('selects the exact historical timecard entries and current missing adjustments for this employee',async()=>{
+ const period={startDate:'2020-05-04',endDate:'2020-05-10'};
+ await f.q(`INSERT INTO time_entries(id,employee_id,location_id,device_id,clock_in_at,clock_out_at,status,version)
+   SELECT 'historical-'||n,'c34-a','loc-1',$1,'2020-05-05T14:00Z'::timestamptz+n*interval '1 day',
+     '2020-05-05T16:00Z'::timestamptz+n*interval '1 day','CLOCKED_OUT',1 FROM generate_series(0,29) n`,[f.devices[0].device.id]);
+ const proposed:CorrectionRequestCommand={operationId:randomUUID(),kind:'MISSING_ENTRY',locationId:'loc-1',
+   proposedStartAt:'2020-05-04T14:00Z',proposedEndAt:'2020-05-04T15:00Z',reason:'Historical missing shift'};
+ await grant();
+ expect((await submit(owner,proposed)).status).toBe('pending');
+ const approved=await review(manager,proposed.operationId);
+ expect(approved.status).toBe('approved');
+ for(let i=0;i<51;i++){
+   const proposal={...proposed,operationId:randomUUID(),proposedStartAt:ago(660+i*3),proposedEndAt:ago(659+i*3)};
+   expect((await submit(owner,proposal)).status).toBe('pending');
+ }
+ const historic=await readDelegatedTimeCorrections(owner,'c34-a',f.db.executor,period);
+ if(historic.state!=='ready')throw Error('Historical read unavailable: '+historic.reason);
+ expect(historic.targets.map(item=>item.timeEntryId).sort()).toEqual(Array.from({length:6},(_,i)=>'historical-'+i));
+ expect(historic.requests.map(item=>item.id)).toEqual([proposed.operationId]);
+ expect(historic.requests[0].currentAdjustmentId).toBe(approved.status==='approved'?approved.adjustmentId:null);
+ const other=await readDelegatedTimeCorrections(owner,'c34-b',f.db.executor,period);
+ expect(other).toMatchObject({state:'ready',requests:[],targets:[]});
+ await grant('LOCATIONS');
+ expect(await readDelegatedTimeCorrections(manager,'c34-a',f.db.executor,period)).toMatchObject({state:'unavailable',reason:'access_denied'});
+});

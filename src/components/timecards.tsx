@@ -10,6 +10,7 @@ import {useSearchParams} from 'next/navigation';
 import { timeZoneLabel } from '@/lib/time-zone-label';
 import {NavIcon} from './nav-icon';
 import {HoldHeight} from './kit/hold-height';
+import {DelegatedTimeCorrectionLink} from './delegated-time-correction-link';
 import {usePrivateFragmentFocus} from './private-fragment-focus';
 import {useCallback,useEffect,useRef,useState,type CSSProperties,type FormEvent,type KeyboardEvent as ReactKeyboardEvent} from 'react';
 import {formatRecordedHours,overlapNanoseconds,parsePeriod,timecardDayBoundaries,type Period,type Timecard} from '@/lib/timecards/project';
@@ -597,7 +598,7 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
         :openItem.card.issues.includes('overlapping_time')?'overlap':'other'):null;
     // Jose's review (Nov 23, 2026): when the footer holds Approve (or Finalize), "Request time correction" sits in the footer
     // above it, so the sticky footer never covers it and the two actions share one edge.
-    const requestLink=openItem&&!own&&!locked&&!openItem.card.issues.includes('pending_correction')?<Link className={btn('secondary')} href={'/app/timecards/corrections/new/'+encodeURIComponent(openItem.card.employeeId)}>{T.requestCorrection}</Link>:null;
+    const requestLink=openItem&&!own&&!locked&&!openItem.card.issues.includes('pending_correction')?<DelegatedTimeCorrectionLink className={btn('secondary')} employeeId={openItem.card.employeeId} period={period} origin="timecards">{T.requestCorrection}</DelegatedTimeCorrectionLink>:null;
     const approveFoot=!!openItem&&!(justSaved(openItem)||(doneHere&&nextUp))&&!(lost&&pending)&&!(openItem.state==='FINALIZED'||own||(waiting&&!pending&&!outcomes)||blockedWhy)
       &&(openItem.state!=='APPROVED'||allApproved);
     // Bind the handoff to the captured FINALIZE operation, including older receipts after reopening.
