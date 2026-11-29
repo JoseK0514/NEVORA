@@ -24,7 +24,7 @@ import {
   type AccrualEntry,
   type AccrualReceipt,
 } from '@/lib/workforce/pto-accrual-contract';
-import {parsePuertoRicoAccrualEvidence} from '@/lib/workforce/puerto-rico-pto';
+import {PAYROLL_REVIEW_REFERENCE_PATTERN, parsePuertoRicoAccrualEvidence} from '@/lib/workforce/puerto-rico-pto';
 import {accrualCopy, accrualReasons} from './accrual-copy';
 type Lang = 'en' | 'es';
 const minuteFields = [
@@ -153,6 +153,9 @@ function EvidenceFields({lang, onEdit}: {lang: Lang; onEdit: () => void}) {
         id="accrual-reference"
         name="reference"
         label={t.reference}
+        help={t.referenceHelp}
+        pattern={PAYROLL_REVIEW_REFERENCE_PATTERN}
+        title={t.referenceHelp}
         required
         maxLength={100}
       />

@@ -23,6 +23,7 @@ export const accrualCopy = {
     source:
       'Use reconciled payroll records for minutes, and employment records for coverage, hire-date window, vesting and the regular day. NEVORA does not verify these records for you. Enter zero only when the records confirm none.',
     reference: 'Payroll review reference',
+    referenceHelp: 'Enter the payroll record ID without spaces, for example PAY-2026/01.',
     coverage: 'Verified coverage',
     standard: 'Standard',
     small: 'Small employer',
@@ -113,6 +114,7 @@ export const accrualCopy = {
     source:
       'Usa los registros de nómina conciliados para los minutos y los registros de empleo para la cobertura, el período desde la contratación, la fecha de adquisición y la jornada regular. NEVORA no verifica estos registros por ti. Ingresa cero solo si los registros lo confirman.',
     reference: 'Referencia de la revisión de nómina',
+    referenceHelp: 'Ingresa el identificador del registro de nómina sin espacios, por ejemplo PAY-2026/01.',
     coverage: 'Cobertura verificada',
     standard: 'Estándar',
     small: 'Patrono pequeño',
