@@ -160,7 +160,7 @@ export type RosterB = {
 
 export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today, reviewDay, timeZone, locationId, openShifts = [], absences = { state: "unavailable", reason: "read_failed" }, controls, notices, corp, b, shiftBoard }: {
   /** Week by shift (Jose, Nov 29, 2026): with shift times set, the grid and the phone's day show shift times and open seats. */
-  shiftBoard?: { board: ShiftBoard; byPersonHref: string; returnTo: string };
+  shiftBoard?: { board: ShiftBoard; byPersonHref: string; returnTo: string; weekStart: string };
   /** Opened from a staffing repair (Nov 9, 2026): this person's shifts are marked; the page's note says why. */
   repairEmployeeId?: string;
   employees: RosterEmployee[];
@@ -440,7 +440,7 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
       {reviewDay ? <NavigationLink className="cm-kbtn" scroll={false} intent="full" href={weekView} onNavigate={() => setFocus("all")}>{t.fullWeek}</NavigationLink>
         : <button type="button" className="cm-kbtn" onClick={() => setFocus("all")}>{t.fullWeek}</button>}
     </div> : null}
-    {shiftBoard ? <ShiftWeekGrid board={shiftBoard.board} dates={visibleDates} today={today} returnTo={shiftBoard.returnTo} byPersonHref={shiftBoard.byPersonHref} /> : <div className="cm-grid__scroll">
+    {shiftBoard ? <ShiftWeekGrid board={shiftBoard.board} dates={visibleDates} today={today} returnTo={shiftBoard.returnTo} byPersonHref={shiftBoard.byPersonHref} weekStart={shiftBoard.weekStart} /> : <div className="cm-grid__scroll">
       <table className="cm-grid" data-days={visibleDates.length}>
         <caption className="sr-only">{t.caption(timeZone.split("/").at(-1)?.replaceAll("_", " ") ?? timeZone)}</caption>
         <thead><tr>
@@ -600,7 +600,7 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
       {/* Premium pass FA (final verification A #10, B #8): "Today" and the date wrap whole, never "Today ·" over the date. */}
       {employees.length ? focus === "all" ? weekAgenda : <BCard id="b-schedule-day" title={<BSegs parts={[phoneDay === today ? t.today : null, t.cardDay(phoneDay)]} />} meta={<span className="c-num">{`${t.shifts(bRows.length)}${corpHours ? ` · ${corpHours}` : ""}`}</span>}>
         {fullWeekControl}
-        {shiftBoard ? <ShiftDayBoard board={shiftBoard.board} date={phoneDay} returnTo={shiftBoard.returnTo} /> : <>
+        {shiftBoard ? <ShiftDayBoard board={shiftBoard.board} date={phoneDay} returnTo={shiftBoard.returnTo} weekStart={shiftBoard.weekStart} /> : <>
         {bRows.length ? <BList label={t.shiftsOn(t.longWeekday(phoneDay))}>{(showAll ? bRows : bRows.slice(0, SHOWN_B)).map(row => row.node)}</BList> : <p className="b-state">{t.nothingScheduled}</p>}
         {!showAll && bRows.length > SHOWN_B ? <button type="button" className="b-add" onClick={() => setMoreDay(phoneDay)}>{t.showMore(bRows.length - SHOWN_B)}</button> : null}</>}
         {absences.state === "unavailable" || employees.some(employee => !absenceKnown(employee.id)) ? <p className="b-state" role="status">{t.timeOffUnavailableReload}</p> : null}

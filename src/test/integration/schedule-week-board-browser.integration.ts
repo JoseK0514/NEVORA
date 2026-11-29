@@ -23,9 +23,12 @@ it('shows shift times with their people, open seats, the week warning, By person
     const week = weekStartFor(businessDate(new Date(), 'America/Puerto_Rico'));
     await q(`INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id) VALUES
       ('WK-LUIS','Luis','Torres','555-0201','EMPLOYEE','loc-1'),('WK-ANA','Ana','Colón','555-0202','EMPLOYEE','loc-1'),
-      ('WK-JAMES','James','Ortiz','555-0203','EMPLOYEE','loc-1'),('WK-SOFIA','Sofía','Méndez','555-0204','EMPLOYEE','loc-2')`);
+      ('WK-JAMES','James','Ortiz','555-0203','EMPLOYEE','loc-1'),('WK-ELENA','Elena','Ruiz','555-0205','EMPLOYEE','loc-1'),('WK-SOFIA','Sofía','Méndez','555-0204','EMPLOYEE','loc-2')`);
     // Only Jose's shift times: the fixture's all-day windows are removed first.
     await q('DELETE FROM location_coverage_windows');
+    // Elena can work at Main Office and is available every day, so Who can cover offers her.
+    await q("INSERT INTO employee_location_eligibility(employee_id,location_id) VALUES('WK-ELENA','loc-1')");
+    for (let day = 0; day < 7; day++) await q("INSERT INTO availability_windows(id,employee_id,day_of_week,start_time,end_time) VALUES($1,'WK-ELENA',$2,'00:00','24:00')", [`wk-elena-${day}`, day]);
     for (const [location, start, end, people] of [['loc-1', '06:00', '14:30', 2], ['loc-1', '14:30', '20:00', 2], ['loc-2', '07:00', '15:00', 1], ['loc-2', '15:00', '21:00', 1]] as const)
       for (const day of [0, 1, 2, 3, 4, 5, 6])
         await q('INSERT INTO location_coverage_windows(id,location_id,day_of_week,start_time,end_time,minimum_staff) VALUES($1,$2,$3,$4,$5,$6)', [`wk-${location}-${start}-${day}`, location, day, start, end, people]);
@@ -59,6 +62,16 @@ it('shows shift times with their people, open seats, the week warning, By person
           expect(seats.filter((label: string) => label.includes('Tuesday'))).toEqual(['1 open seat, 2:30 PM – 8:00 PM, Tuesday, Main Office. Find people', '1 open seat, 3:00 PM – 9:00 PM, Tuesday, West Office. Find people']);
           await page.locator('.swb-warn').getByText(/shifts still need people$/).waitFor();
           await page.screenshot({ path: `${evidence}/week-${engine}-${width}.png`, fullPage: true });
+          // Who can cover: the open afternoon seat opens the sheet over the week; Elena is free and is assigned with one tap.
+          await page.getByRole('link', { name: /^1 open seat, 2:30 PM – 8:00 PM, Tuesday/ }).click();
+          const cover = page.getByRole('dialog');
+          await cover.getByRole('radio', { name: /Elena Ruiz/ }).check();
+          await page.screenshot({ path: `${evidence}/cover-${engine}-${width}.png` });
+          await cover.getByRole('button', { name: 'Assign Elena' }).click();
+          // A new shift in a draft week reads "Elena Ruiz, draft".
+          await grid.getByRole('link', { name: /^Elena Ruiz/ }).waitFor();
+          expect((await q("SELECT count(*)::int AS n FROM shifts WHERE employee_id='WK-ELENA' AND date=$1 AND start_time='14:30' AND end_time='20:00'", [tue]))[0].n).toBe(1);
+          expect(await page.getByRole('link', { name: /^1 open seat, 2:30 PM – 8:00 PM, Tuesday/ }).count()).toBe(0);
           // By person keeps the people grid one tap away, and By shift comes back.
           await page.getByRole('link', { name: 'By person', exact: true }).click();
           await page.locator('table.cm-grid').waitFor();
@@ -68,8 +81,15 @@ it('shows shift times with their people, open seats, the week warning, By person
           await page.getByRole('button', { name: /^Tue/ }).first().click();
           const day = page.locator('.swd');
           await day.getByText('Morning · 6:00 AM – 2:30 PM', { exact: true }).waitFor();
-          await day.getByText('1 of 2', { exact: true }).waitFor();
-          await day.getByRole('link', { name: /^1 open seat, 2:30 PM – 8:00 PM/ }).waitFor();
+          // The desktop pass assigned Elena, so Tuesday's afternoon is full; West's evening is still open.
+          await day.getByText('2 of 2', { exact: true }).first().waitFor();
+          await day.getByText('0 of 1', { exact: true }).waitFor();
+          await day.getByRole('link', { name: /^1 open seat, 3:00 PM – 9:00 PM/ }).click();
+          const cover = page.getByRole('dialog');
+          await cover.getByRole('heading', { name: /3:00 PM – 9:00 PM/ }).waitFor();
+          await cover.getByText(/Nobody is available|Elena Ruiz/).first().waitFor();
+          await page.screenshot({ path: `${evidence}/cover-${engine}-${width}.png` });
+          await cover.getByRole('button', { name: 'Close' }).click();
           await page.screenshot({ path: `${evidence}/week-${engine}-${width}.png`, fullPage: true });
         }
         // Fill the week opens one sheet with its choices; closing it changes nothing.
@@ -82,7 +102,7 @@ it('shows shift times with their people, open seats, the week warning, By person
         await page.screenshot({ path: `${evidence}/fill-${engine}-${width}.png` });
         await sheet.getByRole('button', { name: 'Close' }).click();
         await sheet.waitFor({ state: 'hidden' });
-        expect((await q("SELECT count(*)::int AS n FROM shifts WHERE id LIKE 'wk-%'"))[0].n).toBe(4);
+        expect((await q("SELECT count(*)::int AS n FROM shifts WHERE id LIKE 'wk-%'"))[0].n).toBe(4); // Fill the week closed without filling
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
         expect(errors).toEqual([]);
       } finally { await browser.close(); }

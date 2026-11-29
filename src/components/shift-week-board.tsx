@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { createContext, useContext, useState, type MouseEvent, type ReactNode } from "react";
+import { CoverSheet } from "./cover-sheet";
 import { PlusIcon } from "@phosphor-icons/react/dist/ssr/Plus";
 import { WarningIcon } from "@phosphor-icons/react/dist/ssr/Warning";
 import { usePortalLang } from "@/lib/i18n/portal-lang";
@@ -58,10 +60,28 @@ function Person({ person, returnTo, compact }: { person: BoardPerson; returnTo: 
 
 function Seats({ cell, place, placeName, time, day, returnTo, compact }: { cell: BoardCell; place: string; placeName: string; time: { start: string; end: string; label: string }; day: string; returnTo: string; compact?: boolean }) {
   const { w } = useWords();
+  const open = useContext(CoverOpen);
   if (!cell.open) return null;
-  return <Link prefetch={false} className="swb-open" href={findHref({ locationId: place, date: cell.date, startTime: time.start, endTime: time.end }, returnTo)}
+  const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (!open || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    event.preventDefault();
+    open({ locationId: place, placeName, date: cell.date, startTime: time.start, endTime: time.end, time: time.label, day });
+  };
+  return <Link prefetch={false} className="swb-open" onClick={onClick} href={findHref({ locationId: place, date: cell.date, startTime: time.start, endTime: time.end }, returnTo)}
     aria-label={w.openAria(time.label, day, placeName, cell.open)}>
     <PlusIcon weight="bold" aria-hidden="true" />{compact ? (cell.open > 1 ? `${cell.open} ${w.open.toLowerCase()}` : w.open) : `${w.openSeat}${cell.open > 1 ? ` × ${cell.open}` : ""} · ${w.findPeople}`}</Link>;
+}
+
+type OpenSeatInput = { locationId: string; placeName: string; date: string; startTime: string; endTime: string; time: string; day: string };
+const CoverOpen = createContext<((seat: OpenSeatInput) => void) | null>(null);
+
+/** Who can cover (Nov 29, 2026): an open seat opens the sheet over the week; without script it opens Find cover. */
+function CoverHost({ weekStart, returnTo, children }: { weekStart: string; returnTo: string; children: ReactNode }) {
+  const [seat, setSeat] = useState<OpenSeatInput | null>(null);
+  return <CoverOpen.Provider value={setSeat}>{children}
+    {seat ? <CoverSheet seat={{ weekStart, date: seat.date, locationId: seat.locationId, startTime: seat.startTime, endTime: seat.endTime }}
+      title={`${seat.day} · ${seat.time}`} subtitle={seat.placeName} returnTo={returnTo} findHref={findHref(seat, returnTo)} onClose={() => setSeat(null)} /> : null}
+  </CoverOpen.Provider>;
 }
 
 /** The week's amber line: how many shift times still need people, the first three, and Find people for the first. */
@@ -78,10 +98,10 @@ export function BoardWarning({ board, dates, placeName, returnTo }: { board: Shi
 }
 
 /** Desktop: shift times as rows per location, days as columns. */
-export function ShiftWeekGrid({ board, dates, today, returnTo, byPersonHref }: { board: ShiftBoard; dates: readonly string[]; today: string; returnTo: string; byPersonHref: string }) {
+export function ShiftWeekGrid({ board, dates, today, returnTo, byPersonHref, weekStart }: { board: ShiftBoard; dates: readonly string[]; today: string; returnTo: string; byPersonHref: string; weekStart: string }) {
   const { w, range, day, shiftName } = useWords();
   const name = (id: string) => board.locations.find(location => location.id === id)?.name ?? "";
-  return <div className="swb">
+  return <CoverHost weekStart={weekStart} returnTo={returnTo}><div className="swb">
     <div className="swb__scroll"><table className="swb__grid" data-days={dates.length}>
       <thead><tr><th scope="col" className="swb__corner"><Link className="swb__switch" href={byPersonHref}>{w.byPerson}</Link></th>
         {dates.map(date => <th key={date} scope="col" data-today={date === today || undefined}>{day(date)}<b className="c-num">{Number(date.slice(8))}</b>
@@ -102,11 +122,11 @@ export function ShiftWeekGrid({ board, dates, today, returnTo, byPersonHref }: {
       </tbody>)}
     </table></div>
     <BoardWarning board={board} dates={dates} placeName={name} returnTo={returnTo} />
-  </div>;
+  </div></CoverHost>;
 }
 
 /** Phone: one day's shift times per location, each with its people and open seats. */
-export function ShiftDayBoard({ board, date, returnTo }: { board: ShiftBoard; date: string; returnTo: string }) {
+export function ShiftDayBoard({ board, date, returnTo, weekStart }: { board: ShiftBoard; date: string; returnTo: string; weekStart: string }) {
   const { w, range, day, shiftName } = useWords();
   const blocks = board.locations.map(location => {
     const rows = location.rows.map(row => ({ row, cell: row.cells.find(cell => cell.date === date)! })).filter(({ cell }) => cell && (cell.need || cell.people.length));
@@ -114,7 +134,7 @@ export function ShiftDayBoard({ board, date, returnTo }: { board: ShiftBoard; da
     return { location, rows, other: other?.people.length ? other : null };
   }).filter(block => block.rows.length || block.other);
   if (!blocks.length) return <p className="b-state">{w.nothing}</p>;
-  return <div className="swd">{blocks.map(({ location, rows, other }) => <section key={location.id} className="swd__loc" aria-label={location.name}>
+  return <CoverHost weekStart={weekStart} returnTo={returnTo}><div className="swd">{blocks.map(({ location, rows, other }) => <section key={location.id} className="swd__loc" aria-label={location.name}>
     {board.locations.length > 1 ? <h3 className="swd__place">{location.name}</h3> : null}
     {rows.map(({ row, cell }) => { const label = range(row.startTime, row.endTime); return <div key={`${row.startTime}|${row.endTime}`} className="swd__shift">
       <div className="swd__h"><span>{allDay(row.startTime, row.endTime) ? label : `${shiftName(row.startTime, row.endTime)} · ${label}`}</span><span className="c-num">{w.of(cell.people.length, cell.need)}</span></div>
@@ -122,5 +142,5 @@ export function ShiftDayBoard({ board, date, returnTo }: { board: ShiftBoard; da
         <Seats cell={cell} place={location.id} placeName={location.name} day={day(date, "long")} time={{ start: row.startTime, end: row.endTime, label }} returnTo={returnTo} /></div>
     </div>; })}
     {other ? <div className="swd__shift"><div className="swd__h"><span>{w.other}</span></div><div className="swd__seats">{other.people.map(person => <Person key={person.shiftId} person={person} returnTo={returnTo} />)}</div></div> : null}
-  </section>)}</div>;
+  </section>)}</div></CoverHost>;
 }

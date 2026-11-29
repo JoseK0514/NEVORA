@@ -437,7 +437,7 @@ export default async function SchedulePage({
         startTime: shift.startTime, endTime: shift.endTime, employeeId: shift.employeeId, draft: shift.scheduleStatus === "DRAFT" })),
       names: new Map(employees.map(employee => [employee.id, `${employee.firstName} ${employee.lastName}`])),
     }),
-    byPersonHref: viewHref("person"), returnTo: rosterReturn,
+    byPersonHref: viewHref("person"), returnTo: rosterReturn, weekStart,
   } : undefined;
   const fillWeek = (triggerClassName: string, iconOnly = false) => <FillWeekSheet iconOnly={iconOnly} weekStart={weekStart} weekLabel={compactWeekRange(weekStart)} previousWeekLabel={compactWeekRange(previousWeek)}
     selectedLocation={selectedLocation} actorId={session.id} hasShiftTimes={windowsInView.length > 0}
