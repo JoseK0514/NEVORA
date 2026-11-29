@@ -319,6 +319,9 @@ export function RestrictionsScreen(props: RestrictionsScreenProps) {
   } else if (step === "review" && draft) {
     const unavailable = unavailableFromPlan(draft.plan), date = dayText(draftWeek, t);
     const changed = latest ? changedDays(latest.unavailable, unavailable) : [], dayNames = changed.map(day => t.days[day]);
+    const comparisonNote = latest && latest.effectiveWeek > week
+      ? t.comparedWith(dayText(latest.effectiveWeek, t))
+      : management ? t.reviewUntil : null;
     const open = unavailable.length === 0;
     const sentence = !management ? t.reviewRequest(date) : open ? t.reviewOpen(firstName, date) : !latest ? t.reviewFirst(firstName, date) : changed.length ? t.reviewChange(firstName, date, dayNames) : t.reviewSame(date);
     const sending = custody?.status === "sending";
@@ -328,7 +331,7 @@ export function RestrictionsScreen(props: RestrictionsScreenProps) {
         <div className="rs-review">
           <p className="rs-review__p">{sentence}</p>
           {!management && latest && changed.length ? <p className="rs-review__p rs-review__p--2">{t.reviewRequestDays(dayNames)}</p> : null}
-          {management ? <p className="rs-review__p rs-review__p--2">{t.reviewUntil}</p> : null}
+          {comparisonNote ? <p className="rs-review__p rs-review__p--2">{comparisonNote}</p> : null}
         </div>
         <WeekView allowed={planAllowed(draft.plan)} changed={latest ? changed : undefined} t={t} label={weekLabel} />
         {cleanNote(draft.note) ? <p className="rs-note rs-note--in">{t.note(cleanNote(draft.note))}</p> : null}
@@ -342,19 +345,28 @@ export function RestrictionsScreen(props: RestrictionsScreenProps) {
     const waiting = waitingRequests(document_!), decided = decidedRequests(document_!).slice(0, 5);
     const mainKind: ActKind = attention || deciding ? "ghost" : "teal";
     const requestRow = (request: RestrictionRequest) => {
-      const changed = latest ? changedDays(latest.unavailable, request.unavailable) : [];
-      const asked = instantText(request.requestedAt, timeZone, t), open = request.unavailable.length === 0;
-      const what = open ? t.asksOpen : !latest ? null : changed.length ? t.daysChange(changed.length) : t.noDaysChange;
       const mine = deciding?.requestId === request.id ? deciding : null;
+      const comparisonWeek = mine?.decision === "APPROVE" ? mine.week : request.effectiveWeek;
+      const baseline = versionInEffect(document_!.versions, comparisonWeek);
+      const baselineDate = baseline && baseline.id !== current?.id ? dayText(baseline.effectiveWeek, t) : null;
+      const changed = baseline ? changedDays(baseline.unavailable, request.unavailable) : [];
+      const asked = instantText(request.requestedAt, timeZone, t), open = request.unavailable.length === 0;
+      let what = null;
+      if (open) what = t.asksOpen;
+      else if (changed.length) what = t.daysChange(changed.length);
+      else if (baseline) what = baselineDate ? t.sameAsStarting(baselineDate) : t.noDaysChange;
       const offered = firstAdmissible(request.effectiveWeek, snapshot!.earliestWeek);
       const mondays = admissibleMondays(snapshot!.earliestWeek);
       const sending = custody?.status === "sending" && custody.command.kind === "DECIDE" && custody.command.requestId === request.id;
       return <li key={request.id} className="rs-req">
         <div className="rs-req__h"><span className="rs-req__t">{management ? t.askedOn(asked) : t.sentOn(asked)}</span><BChip tone="amber">{t.waiting}</BChip></div>
-        <p className="rs-req__s">{[t.forWeek(dayText(request.effectiveWeek, t)), what].filter(Boolean).join(" · ")}</p>
+        <p className="rs-req__s">{[t.forWeek(dayText(comparisonWeek, t)), what].filter(Boolean).join(" · ")}</p>
         {noteLine(request.reason)}
-        {latest && changed.length ? <><WeekView allowed={allowedByDay(request.unavailable)} changed={changed} before={allowedByDay(latest.unavailable)} only t={t} label={weekLabel} /><p className="rs-req__w rs-req__w--same">{t.otherDaysSame}</p></>
-          : open && latest ? null : <WeekView allowed={allowedByDay(request.unavailable)} t={t} label={weekLabel} />}
+        {baseline && changed.length ? <>
+          {baselineDate ? <p className="rs-req__w">{t.comparedWith(baselineDate)}</p> : null}
+          <WeekView allowed={allowedByDay(request.unavailable)} changed={changed} before={{ hours: allowedByDay(baseline.unavailable), label: baselineDate ? t.agreedTimes : t.nowIs }} only t={t} label={weekLabel} />
+          <p className="rs-req__w rs-req__w--same">{t.otherDaysSame}</p></>
+          : open && baseline ? null : <WeekView allowed={allowedByDay(request.unavailable)} t={t} label={weekLabel} />}
         {!management ? <p className="rs-req__w">{t.waitingEmployee}</p> : mine ? <div className="rs-decide" role="group" aria-labelledby={`rs-decide-${request.id}`}>
           <p className="rs-decide__t" id={`rs-decide-${request.id}`} tabIndex={-1}>{mine.decision === "APPROVE" ? t.decideApproveTitle : t.decideDeclineTitle}</p>
           <div className="rs-fields">

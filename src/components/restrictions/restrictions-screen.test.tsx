@@ -156,6 +156,48 @@ describe("management side (Owner, Manager)", () => {
     expect(fromTeam).toContain('href="/app/employees/EMP-1"');
     expect(fromTeam.indexOf('id="rs-now"')).toBeLessThan(fromTeam.indexOf('id="rs-requests"'));
   });
+  it.each([own, management])("dates a matching future agreement until Monday starts in the workplace ($scope)", props => {
+    const load = ready(snapshot(build([set(1, "2030-09-30", []), set(2, "2030-10-21", weekend),
+      ask(3, "2030-10-28", weekend)]), "2030-10-28"));
+    for (const lang of ["en", "es"] as const) {
+      const before = text(html({ ...props, lang, now: new Date("2030-10-21T03:59:59Z"), initial: { load } }));
+      const after = text(html({ ...props, lang, now: new Date("2030-10-21T04:00:00Z"), initial: { load } }));
+      expect(before).toContain(lang === "en" ? "Same times as the agreement starting Mon, Oct 21" : "Las mismas horas que el acuerdo que empieza el lun, 21 oct");
+      expect(before).not.toContain(restrictionsCopy(lang).noDaysChange);
+      expect(after).toContain(restrictionsCopy(lang).noDaysChange);
+    }
+  });
+  it("compares a pending request at its requested start and an approval at its selected start", () => {
+    const load = ready(snapshot(build([set(1, "2030-09-30", []), ask(2, "2030-10-21", weekend),
+      set(3, "2030-10-28", weekend)]), "2030-11-04"));
+    const requested = text(html({ ...own, initial: { load } }));
+    expect(requested).toContain("For the week of Mon, Oct 21 · 2 days change");
+    expect(requested).toContain("Saturday Changed Not this day Now: Any time");
+    const approval = text(html({ ...management, initial: { load, deciding: { requestId: OP(2), decision: "APPROVE", week: "2030-11-04", note: "" } } }));
+    expect(approval).toContain("For the week of Mon, Nov 4 · Same times as the agreement starting Mon, Oct 28");
+    expect(approval).toContain("Approve from Mon, Nov 4");
+  });
+  it("shows a dated comparison for a changed future agreement and no comparison before the first agreement", () => {
+    const load = ready(snapshot(build([ask(1, "2030-10-21", weekend), set(2, "2030-10-28", [...weekdays, ...weekend]),
+      ask(3, "2030-11-04", weekend)]), "2030-11-04"));
+    const requests = text(html({ ...own, initial: { load } }));
+    expect(requests).toContain("For the week of Mon, Oct 21 Note:");
+    expect(requests).toContain("For the week of Mon, Nov 4 · 5 days change");
+    expect(requests).toContain("Compared with the agreement starting Mon, Oct 28.");
+    expect(requests).toContain("Agreed: 8:00 AM – 4:00 PM");
+    expect(requests).not.toContain("Now:");
+  });
+  it.each([own, management])("identifies the already approved future agreement when reviewing a draft ($scope)", props => {
+    const load = ready(FUTURE_ONLY);
+    const kind = props.scope === "employee" ? "REQUEST" : "SET";
+    const draft = { kind, plan: planFromUnavailable(overnight), week: "2030-10-28", note: "" } as const;
+    for (const lang of ["en", "es"] as const) {
+      const words = text(html({ ...props, lang, initial: { load, step: "review", draft } }));
+      expect(words).toContain(lang === "en" ? "Compared with the agreement starting Mon, Oct 21." : "Se compara con el acuerdo que empieza el lun, 21 oct.");
+      expect(words).not.toContain(lang === "en" ? "the agreement in effect" : "al acuerdo vigente");
+      if (props.scope === "employee") expect(words).toContain(restrictionsCopy(lang).send);
+    }
+  });
   it("approving asks for the Monday it starts, offering only admissible ones, and says why", () => {
     const markup = html({ ...management, initial: { load: ready(snapshot(WAITING.document, "2030-10-28")), deciding: { requestId: OP(2), decision: "APPROVE", week: "2030-10-28", note: "" } } }), words = text(markup);
     expect(words).toContain("Approve this request");
