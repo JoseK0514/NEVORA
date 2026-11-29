@@ -19,7 +19,8 @@ import {CorpDuration, CorpTime} from './corp/corp';
 import {timecardDayBoundaries, type TimecardSource} from '../lib/timecards/project';
 const period={startDate:'2026-09-21',endDate:'2026-09-27'};
 function card(id:string){const source={...period,employeeId:id,employeeName:`PRIVATE ${id}`,timeZone:'America/Puerto_Rico',pendingCorrections:0,entries:[],corrections:[]};return {source,state:'DRAFT',revision:0,sourceHash:'a'.repeat(32),history:[]};}
-const ready=(validForMs=45000)=>({state:'ready',observedAt:'2026-09-29T12:00:00Z',validForMs,cards:[card('E1'),card('E2'),card('OWNER')]});
+function recordedCard(id:string){const item=card(id);return {...item,source:{...item.source,entries:[{id:'entry-'+id,locationId:'fixture-office',locationName:'Fixture office',positionId:null,positionName:null,sourceKind:'RECORDED',adjustmentId:null,recordedVersion:1,startAt:'2026-09-22T08:00:00Z',endAt:'2026-09-22T09:00:00Z',rawStartAt:'2026-09-22T08:00:00Z',rawEndAt:'2026-09-22T09:00:00Z',breaks:[]}]}};}
+const ready=(validForMs=45000)=>({state:'ready',observedAt:'2026-09-29T12:00:00Z',validForMs,cards:[recordedCard('E1'),recordedCard('E2'),recordedCard('OWNER')]});
 let viewerIsOwner:boolean|undefined=true;
 let cleanup:void|(()=>void);let commands:TimecardCommand[]=[],actorId='OWNER',manager=true,employeeCorporate=false,payrollStep:'prepare'|'owner'|undefined;
 function render(){host.cursor=0;return Timecards({initialPeriod:period,manager,actorId,employeeCorporate,payrollStep,viewerIsOwner});}
@@ -186,16 +187,14 @@ it('counts Need review as the Inbox does, names the reason on the row and keeps 
  expect(rendered).toContain('Front desk');
  expect(rendered).not.toMatch(/Approve timecard|Approve with no hours|Finalize period/);
  expect(rendered).not.toContain('Each card commits separately');
- enterSelect();expect(control(n=>n.type==='input'&&n.props['aria-label']==='Select PRIVATE E1').disabled).toBe(true);
+ expect(html()).not.toContain('Select PRIVATE E1');
  // UI-9: the two people with no time yet share one row, the Role column shows because a punch names one, and the row opens in place.
  expect(rendered).toContain('2 people with no time yet');
  expect(rendered).toContain('>Role</th>');
  expect(rendered).not.toContain('Select PRIVATE E2');
  (control(n=>n.type==='button'&&n.props.className==='c-tc-idle__open').onClick as ()=>void)();
  expect(html()).not.toContain('people with no time yet');
- check('Select PRIVATE E2');click('Review selected timecards');
- expect(html()).toContain('If something stops, the rest stay as they are.');
- expect(html()).toContain('I checked these hours');
+ expect(html()).not.toContain('Review selected timecards');
  expect(commands).toHaveLength(0);
 });
 it('approves from the clean detail sheet with the exact current revision and clears its private content on pagehide',async()=>{
@@ -206,9 +205,9 @@ it('approves from the clean detail sheet with the exact current revision and cle
  expect(html()).not.toContain('people with no time yet');
  const person=control(n=>n.type==='button'&&n.props.className==='c-tc-person');
  (person.onClick as ()=>void)();
- expect(html()).toContain('Approve with no hours');
- expect(control(n=>n.type==='button'&&n.props.children==='Approve with no hours').disabled).toBe(false);
- click('Approve with no hours');await flush();
+ expect(html()).toContain('Approve timecard');
+ expect(control(n=>n.type==='button'&&n.props.children==='Approve timecard').disabled).toBe(false);
+ click('Approve timecard');await flush();
  expect(commands).toHaveLength(1);
  expect(commands[0]).toMatchObject({...period,employeeId:'E1',action:'APPROVE',expectedRevision:0,expectedSourceHash:'a'.repeat(32)});
  expect(html()).toContain('Check again');
@@ -366,7 +365,7 @@ it('says a timecard issue once in the person\'s week',async()=>{
 it.each(['escape','done'] as const)('returns focus to the replacement current row on %s after a refresh replaces the original trigger',async kind=>{
  transport();await mount();openFirstSheet();
  const focus=sheetFocusFixture();
- click('Approve with no hours');await flush();
+ click('Approve timecard');await flush();
  expect(commands).toHaveLength(1);
  expect(html()).toContain('PRIVATE E1');
  closeSheet(kind);
@@ -385,7 +384,7 @@ it('keeps the table during the post-approval replacement read and returns focus 
   return Response.json({status:'approved',operationId:command.operationId,revision:1});
  });
  await mount();openFirstSheet();const focus=sheetFocusFixture();
- click('Approve with no hours');await flush();
+ click('Approve timecard');await flush();
  expect(html()).not.toContain('Checking period timecards');
  expect(html()).toContain('PRIVATE E1');
  closeSheet();
@@ -524,20 +523,22 @@ it('says how many ready cards have no time and shows each reviewed card’s reco
  const timed=card('E1');
  rs.stubGlobal('fetch',async(path:string)=>{if(path==='/api/timecards')return Response.json({...ready(),cards:[{...timed,source:{...timed.source,entries:[closed]}},card('E2'),card('OWNER')]});throw Error('No command expected');});
  await mount();const mixed=html();
- expect(mixed).toContain('Approve 2 ready');
- expect(mixed).toContain('2 ready · 1 with no time');
+ expect(mixed).toContain('Approve 1 ready');
+ expect(mixed).toContain('1 ready');
+ expect(mixed).toContain('1 timecard has no recorded time');
  expect(mixed).toContain(' · 4 h recorded');
  enterSelect();check('Select all eligible timecards');click('Review selected timecards');
  const reviewed=html();
  expect(reviewed).toContain('<span class="c-tc-flow__n">PRIVATE E1</span><span class="c-tc-flow__v c-num">4 h</span>');
- expect(reviewed).toContain('<span class="c-tc-flow__n">PRIVATE E2</span><span class="c-tc-flow__v c-num">No time</span>');
+ expect(reviewed).not.toContain('<span class="c-tc-flow__n">PRIVATE E2</span>');
  expect(commands).toEqual([]);
 });
-it('says “no time recorded” once when no ready card has time',async()=>{
+it('separates the empty-time path when no card has recorded hours',async()=>{
  rs.stubGlobal('fetch',async(path:string)=>{if(path==='/api/timecards')return Response.json({...ready(),cards:[card('E1'),card('E2'),card('OWNER')]});throw Error('No command expected');});
  await mount();const rendered=html();
- expect(rendered).toContain('2 ready · no time recorded');
- expect(rendered).not.toMatch(/0 min recorded/);
+ expect(rendered).toContain('No recorded hours to approve');
+ expect(rendered).toContain('2 timecards have no recorded time');
+
 });
 
 it('separates recorded-time approval and finalization counts without treating approved cards as awaiting approval',async()=>{
@@ -627,7 +628,7 @@ it('after an approval the reviewer moves on when they choose: Next timecard, nev
  const focus=rs.fn();
  rs.stubGlobal('requestAnimationFrame',(callback:()=>void)=>{callback();return 0;});
  Object.assign(document,{getElementById:(id:string)=>id==='cm-tc-sheet-title'?{focus}:null});
- click('Approve with no hours');await flush();
+ click('Approve timecard');await flush();
  const saved=html();
  expect(saved).toContain('PRIVATE’s timecard is approved');
  // The next card that still needs approval, skipping the viewer's own.
@@ -650,15 +651,15 @@ it('Next timecard prefers a card that can be approved now over one waiting on a 
  // After E3 the order wraps to E2 (waiting), then E1.
  const person=nodes(render()).find(n=>n.type==='button'&&n.props.className==='c-tc-person'&&renderToStaticMarkup(n).includes('PRIVATE E3'))!;
  (person.props.onClick as ()=>void)();
- click('Approve with no hours');await flush();
+ check('I checked that no worked time is missing');click('Approve with no hours');await flush();
  expect(html()).toContain('aria-label="Next timecard: PRIVATE E1"');
 });
 
 // Final polish (Nov 21, 2026; confirmations review B #2, #4, #9).
 it('in flight, the pressed button keeps its own label with the busy ring and nothing offers a retry',async()=>{
  let resolve!:(response:Response)=>void;rs.stubGlobal('fetch',async(path:string,init?:RequestInit)=>{if(path==='/api/timecards')return Response.json(ready());commands.push(JSON.parse(String(init?.body)));return new Promise<Response>(r=>{resolve=r;});});
- await mount();(control(n=>n.type==='button'&&n.props.className==='c-tc-person').onClick as ()=>void)();click('Approve with no hours');await flush();
- const flying=html();expect(commands).toHaveLength(1);expect(flying).toMatch(/aria-busy="true"[^>]*>.*Approve with no hours/);expect(flying).not.toMatch(/Check again|Retry|Saving timecard action/);/* The only "Saving…" is the page's status line for screen readers. */expect(flying).not.toContain('cm-tc-sheet__message');expect(flying.split('Saving…').length).toBe(2);
+ await mount();(control(n=>n.type==='button'&&n.props.className==='c-tc-person').onClick as ()=>void)();click('Approve timecard');await flush();
+ const flying=html();expect(commands).toHaveLength(1);expect(flying).toMatch(/aria-busy="true"[^>]*>.*Approve timecard/);expect(flying).not.toMatch(/Check again|Retry|Saving timecard action/);/* The only "Saving…" is the page's status line for screen readers. */expect(flying).not.toContain('cm-tc-sheet__message');expect(flying.split('Saving…').length).toBe(2);
  resolve(Response.json({status:'approved',operationId:commands[0].operationId,revision:1}));await flush();
  expect(commands).toHaveLength(1);expect(html()).toContain('PRIVATE’s timecard is approved');expect(html()).not.toContain('aria-busy="true"');
 });
@@ -782,4 +783,42 @@ it('separates a corrected finalization from the original finalized receipt',asyn
  const historical=`/app/settings/time-off/accrual?operation=${previous.history[0].operationId}&from=timecards`;
  expect(accrualHrefs()).toEqual([current,current,historical]);
  actorId='DIFFERENT_OWNER';expect(accrualHrefs()).toEqual([]);
+});
+
+it('separates a closed zero-hour confirmation from the recorded-hours approval set',async()=>{
+ rs.stubGlobal('fetch',async()=>Response.json({...ready(),cards:[card('E1'),card('E2'),card('OWNER')]}));await mount();
+ expect(html()).not.toContain('Approve 2 ready timecards');
+ expect(html()).toContain('No recorded hours to approve');
+ expect(html()).toContain('Open a person to confirm no hours');
+ (control(n=>n.type==='button'&&n.props.className==='c-tc-person').onClick as ()=>void)();
+ expect(control(n=>n.type==='button'&&n.props.children==='Approve with no hours').disabled).toBe(true);
+ check('I checked that no worked time is missing');
+ expect(control(n=>n.type==='button'&&n.props.children==='Approve with no hours').disabled).toBe(false);
+});
+
+it('never offers zero-hour certification for an unresolved published shift',async()=>{
+ const empty=card('E1');
+ rs.stubGlobal('fetch',async()=>Response.json({...ready(),cards:[{...empty,source:{...empty.source,shiftOutcomes:[{assignmentId:'published-1',locationId:'fixture-office',date:'2026-09-22',status:'UNRESOLVED'}]}}]}));
+ await mount();openFirstSheet();
+ expect(html()).toContain('A published shift needs a time review.');
+ expect(html()).not.toContain('Approve with no hours');
+ expect(html()).not.toContain('I checked that no worked time is missing');
+ expect(html()).not.toMatch(/Approve \d+ ready/);
+ expect(commands).toEqual([]);
+});
+
+it.each([false,true])('recorded-hours approval ignores retained Finalize and excludes empty cards (phone=%s)',async(phone)=>{
+ if(phone)phoneWindow();
+ const approved=card('APPROVED');
+ const history={operationId:'22222222-2222-4222-8222-222222222222',revision:1,action:'APPROVE',occurredAt:'2026-09-28T12:00:00Z',actorName:'Reviewer',note:null,sourceHash:approved.sourceHash,snapshot:approved.source};
+ rs.stubGlobal('fetch',async()=>Response.json({...ready(),cards:[recordedCard('E1'),recordedCard('E2'),card('ZERO'),{...approved,state:'APPROVED',revision:1,history:[history]}]}));
+ if(phone)await mountAll();else await mount();
+ enterSelect();(control(n=>n.type==='select').onChange as (e:unknown)=>void)({target:{value:'FINALIZE'}});click('Done');
+ expect(html()).toContain(phone?'2 timecards to approve':'Approve 2 ready timecards');
+ const entry=nodes(render()).find(n=>typeof n.props.onClick==='function'&&renderToStaticMarkup(n).includes(phone?'>Review<':'Approve 2 ready timecards'))!;
+ (entry.props.onClick as ()=>void)();
+ expect(control(n=>n.type==='select').value).toBe('APPROVE');expect(html()).toContain('2 selected');
+ if(!phone)(control(n=>n.type==='button'&&n.props.className==='c-tc-idle__open').onClick as ()=>void)();
+ expect(control(n=>n.type==='input'&&n.props['aria-label']==='Select PRIVATE ZERO').disabled).toBe(true);
+ click('Review selected timecards');expect(html()).toContain('Approve 2 timecards?');expect(commands).toEqual([]);
 });

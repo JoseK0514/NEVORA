@@ -4,7 +4,7 @@ import { Temporal } from '@js-temporal/polyfill';
 import { Client } from 'pg';
 import { createPunchFixture } from './clocker-punch-fixture';
 import { readTimecards, mutateTimecard, timecardReadSql } from '../../lib/timecards/service';
-import { reviewTimecards, runReviewedBatch } from '../../lib/timecards/reviewed-batch';
+import { batchExclusion, reviewTimecards, runReviewedBatch } from '../../lib/timecards/reviewed-batch';
 import { submitTimeCorrection, reviewTimeCorrection } from '../../lib/time-corrections/service';
 import type { SessionMutationProof } from '../../lib/shift-changes/types';
 
@@ -490,4 +490,30 @@ describe('D3 owned timecard protocol', () => {
     await f.q("UPDATE time_entries SET clock_out_at=NULL,status='CLOCKED_IN' WHERE id='D3-T'");
     expect((await act('APPROVE')).status).toBe('blocked');
   });
+});
+
+
+it('preserves explicit zero-hour server approval and immutable history while blocking an open period', async () => {
+ await f.q("DELETE FROM time_entries WHERE id='D3-T'");
+ const empty=await card();
+ expect(empty.card.recordedNanoseconds).toBe('0');
+ expect(empty.card.issues).toEqual([]);
+ expect(batchExclusion(empty,owner.employee.id,'APPROVE')).toBeNull();
+ const reviewed=reviewTimecards(period,owner.employee.id,[empty],['c34-a'],'APPROVE',randomUUID);
+ const result=await mutateTimecard(owner,reviewed.commands[0],f.db.executor);
+ expect(result.status).toBe('approved');
+ const approved=await card();
+ expect(approved.card.recordedNanoseconds).toBe('0');
+ expect(batchExclusion(approved,owner.employee.id,'APPROVE')).toBe('state');
+ expect(batchExclusion(approved,owner.employee.id,'FINALIZE')).toBeNull();
+ expect(approved.history[0].snapshot.entries).toEqual([]);
+ const today=Temporal.Now.zonedDateTimeISO('America/Puerto_Rico').toPlainDate().toString();
+ const openPeriod={startDate:today,endDate:today};
+ const openRead=await readTimecards(owner,openPeriod,f.db.executor);
+ if(openRead.state!=='ready')throw Error('Expected open-period read');
+ const open=openRead.cards.find(item=>item.source.employeeId==='c34-a')!;
+ expect(open.card.issues).toContain('period_open');
+ expect(batchExclusion(open,owner.employee.id,'APPROVE')).toBe('issues');
+ expect(()=>reviewTimecards(openPeriod,owner.employee.id,[open],['c34-a'],'APPROVE',randomUUID)).toThrow('not eligible');
+ expect(await act('APPROVE',openPeriod)).toMatchObject({status:'blocked',reason:'unresolved_time'});
 });

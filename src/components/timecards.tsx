@@ -18,7 +18,7 @@ import {type TimecardItem,type TimecardsResult} from '@/lib/timecards/read-model
 import type {TimecardCommand,TimecardMutation} from '@/lib/timecards/service';
 import {stableExportJson} from '@/lib/payroll-export/json';
 import {parseCurrentTimecards,parseTimecardReceipt} from '@/lib/timecards/client';
-import {batchExclusion,reviewTimecards,reviewIsCurrent,runReviewedBatch,type BatchAction,type ReviewedBatch,type BatchOutcome} from '@/lib/timecards/reviewed-batch';
+import {batchExclusion as policyBatchExclusion,reviewTimecards,reviewIsCurrent,runReviewedBatch,type BatchAction,type ReviewedBatch,type BatchOutcome} from '@/lib/timecards/reviewed-batch';
 import styles from './timecards.module.css';
 import {MobileHomeDisclosure} from './mobile-home-disclosure';
 import {CaretDownIcon,CaretRightIcon} from '@phosphor-icons/react/ssr';
@@ -136,6 +136,8 @@ function timecardSourceKey(cards:readonly TimecardItem[]){
 
 /* ---------- Clean Manager and Owner (v3): presentation helpers for the manager view only ---------- */
 // Review counts share the Action Center predicate for the same authorized population and period.
+// Empty cards remain individually certifiable, but never join recorded-hours bulk approval.
+const batchExclusion=(item:TimecardItem,actorId:string,action:BatchAction)=>policyBatchExclusion(item,actorId,action)??(action==='APPROVE'&&item.card.recordedNanoseconds==='0'?'zero':null);
 const needsReview=(item:TimecardItem)=>{const review=classifyTimecardReview(item);return review==='awaiting_approval'||review==='awaiting_finalization';};
 const isApproved=(item:TimecardItem)=>item.state==='APPROVED'||item.state==='FINALIZED';
 // A row says why it needs review in a few words; the detail keeps every reason in full.
@@ -375,6 +377,9 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
   usePrivateFragmentFocus('timecard-',currentActor&&data?.state==='ready');
   const cards=currentActor&&data?.state==='ready'?[...data.cards].sort((a,b)=>Number(needsAttention(b.card))-Number(needsAttention(a.card))||a.card.employeeName.localeCompare(b.card.employeeName)):[];
   const eligible=cards.filter(item=>!batchExclusion(item,actorId,batchAction));
+  const approvalEligible=cards.filter(item=>!batchExclusion(item,actorId,'APPROVE'));
+  const zeroEligible=cards.filter(item=>!policyBatchExclusion(item,actorId,'APPROVE')&&item.card.recordedNanoseconds==='0');
+  const [zeroChecked,setZeroChecked]=useState<string|null>(null);
   // Clean Manager and Owner (v3) state. Hooks stay unconditional; the employee view below never reads them.
   const [attentionOnly,setAttentionOnly]=useState(false);
   // Closing F1 (NV-029): the card just approved or finalized, so its row and panel show the new state at once while the
@@ -388,6 +393,7 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
   // Owner premium (A8): one period control, This week and Last week. Focus falls back to its chosen segment.
   const periodRef=useRef<HTMLDivElement|null>(null);
   const openItem=openId?cards.find(item=>item.card.employeeId===openId)??null:null,openKey=openItem?openItem.card.employeeId:null;
+  const zeroKey=openItem?`${openItem.card.employeeId}:${openItem.revision}:${openItem.sourceHash}:${period.startDate}:${period.endDate}`:null;
   // UX4: a #timecard-ID link (the Inbox's "Review timecard") opens that person's timecard once its card is in.
   const openedFragment=useRef('');
   useEffect(()=>{
@@ -455,6 +461,7 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
   // back; the question's "Finalize timecard" is the same act(card,'FINALIZE') as before, once. The question belongs to
   // the card it was asked for: another card, another week or a closed panel drops it. Focus moves to the question and,
   // on "Not yet" or Escape, back to the button that opened it; Escape closes the question before the panel.
+  useEffect(()=>{setZeroChecked(null);},[openId,period.startDate,period.endDate]);
   const [askFinalize,setAskFinalize]=useState<string|null>(null);
   const finalizeTitle=useRef<HTMLParagraphElement>(null),finalizeOpener=useRef<HTMLButtonElement>(null),finalizeBack=useRef(false);
   const keepFinalize=useCallback(()=>{finalizeBack.current=true;setAskFinalize(null);},[]);
@@ -620,6 +627,7 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
               {status&&!(openItem.card.issues.length&&tone!=='neutral')?<span className="c-tc-sheet__state">{toneOf(openItem)?<BChip tone={toneOf(openItem)??'grey'}>{T.status(status.text)}</BChip>:<BStatusText dot={LIVE_DOT[status.text]}>{T.status(status.text)}</BStatusText>}</span>:null}
             </div>
             <CorpStats items={[{label:T.recorded,value:compactHours(openItem.card.recordedNanoseconds)},{label:T.breaks,value:compactHours(openItem.card.breakNanoseconds)},{label:T.clockIns,value:openItem.card.entries.length}]}/>
+            {openItem.card.recordedNanoseconds==='0'&&isApproved(openItem)?<p className="c-tc-sheet__note">{openItem.state==='FINALIZED'?T.finalizedNoHours:T.approvedNoHours}</p>:null}
             {/* Jose's review (Nov 23, 2026): the note sits in the person's card, on its left edge, not between the cards.
               * Copy table 42/46: a period that hasn't ended is plain sentences (no heading, no bullet); the approve date is said once,
             beside the decision. Real issues keep their list. */}
@@ -686,7 +694,7 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
             // Round 4: an approved card offers its next step only (Finalize), not Approve again. It is the footer's filled
             // button only once every card is approved; until then it is a quiet line among the actions above.
             openItem.state==='APPROVED'?allApproved?<div className="c-tc-sheet__foot" data-ask={finalizeAsk?'':undefined}>{finalizeAsk?null:requestLink}{finalizeAsk??<button ref={finalizeOpener} type="button" className={btn('primary')} disabled={locked||own||!!openItem.card.issues.length} aria-busy={flies('FINALIZE')||undefined} onClick={()=>setAskFinalize(openItem.card.employeeId)}>{busyLabel(flies('FINALIZE'),M.finalizeTimecard)}</button>}</div>:null:
-            <div className="c-tc-sheet__foot">{requestLink}<button type="button" className={btn('primary')} disabled={locked||own||!!openItem.card.issues.length} aria-busy={flies('APPROVE')||undefined} onClick={()=>void act(openItem,'APPROVE')}>{busyLabel(flies('APPROVE'),openEmpty?T.approveNoHours:T.approveTimecard)}</button></div>}
+            <div className="c-tc-sheet__foot">{requestLink}{openEmpty?<label className="b-row b-tc-flow__check"><input type="checkbox" aria-label={T.zeroConfirm} checked={zeroChecked===zeroKey} disabled={locked} onChange={e=>setZeroChecked(e.target.checked?zeroKey:null)}/><span>{T.zeroConfirm}</span></label>:null}<button type="button" className={btn('primary')} disabled={locked||own||!!openItem.card.issues.length||(openEmpty&&zeroChecked!==zeroKey)} aria-busy={flies('APPROVE')||undefined} onClick={()=>void act(openItem,'APPROVE')}>{busyLabel(flies('APPROVE'),openEmpty?T.approveNoHours:T.approveTimecard)}</button></div>}
           {openItem.history.length?<details className="c-tc-sheet__more c-tc-sheet__history"><summary>{M.earlierVersions(openItem.history.length)}</summary>
             {openItem.history.map(h=><div key={h.operationId}><h3>{h.action==='APPROVE'?T.historyApproved:h.action==='FINALIZE'?T.historyFinalized:T.historyReopened}</h3>
               <p>{stampShort(h.occurredAt,openItem.card.timeZone,T)} · {h.actorName}{h.note?` · ${h.note}`:''}</p>
@@ -709,7 +717,7 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
     const showBulk=!!(selected.length||review||result||(pending&&(!busy||checking)&&!mine)||selecting);
     // The set's result replaces the select panel, so the checkboxes leave with it until Done.
     const picking=selecting&&!result;
-    const exclusionShort=(item:TimecardItem)=>{const exclusion=batchExclusion(item,actorId,batchAction);return exclusion?{self:T.differentManager,issues:T.resolveFirst,state:item.state==='FINALIZED'?M.alreadyFinalized:batchAction==='APPROVE'?M.alreadyApproved:M.approveFirst}[exclusion]:null;};
+    const exclusionShort=(item:TimecardItem)=>{const exclusion=batchExclusion(item,actorId,batchAction);return exclusion?{zero:T.zeroIndividual,self:T.differentManager,issues:T.resolveFirst,state:item.state==='FINALIZED'?M.alreadyFinalized:batchAction==='APPROVE'?M.alreadyApproved:M.approveFirst}[exclusion]:null;};
     const allEligible=eligible.length>0&&eligible.slice(0,100).every(item=>selected.includes(item.card.employeeId));
     const selectAll=(checked:boolean)=>{setSelected(checked?eligible.slice(0,100).map(item=>item.card.employeeId):[]);setReview(null);setConfirmed(false);};
     const nameOf=(employeeId:string)=>cards.find(item=>item.card.employeeId===employeeId)?.card.employeeName;
@@ -786,7 +794,7 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
     const recordedTotal=sumOf(item=>item.card.recordedNanoseconds),breaksTotal=sumOf(item=>item.card.breakNanoseconds);
     const recordedWhole=wholeHours(cards.reduce((sum,item)=>sum+(/^\d+$/.test(item.card.recordedNanoseconds)?BigInt(item.card.recordedNanoseconds):BigInt(0)),BigInt(0)).toString());
     // "Approve N ready" counts every card that can be approved, including people with no time; the note says how many.
-    const noTimeReady=eligible.filter(item=>item.card.recordedNanoseconds==='0').length;
+    const beginApproval=()=>{setBatchAction('APPROVE');setSelecting(true);setSelected(approvalEligible.slice(0,100).map(item=>item.card.employeeId));setReview(null);setConfirmed(false);};
     const summaryTitle=allFinalized?T.allFinalized(cards.length):allApproved?T.allApproved(cards.length):approvedCount?T.someApproved(approvedCount,cards.length):open?T.canApproveFrom(approveFrom(period)):T.notApprovedYet;
     // Nov 1 upscale (review S15): while approval hasn't opened and nothing is approved, the card would only say when it
     // opens, so that line joins the subtitle instead ("Oct 26–Nov 1 · 9 people · Approval opens Mon, Nov 2").
@@ -804,11 +812,12 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
     const summary=ready&&cards.length&&!showBulk&&!folded?<CorpCard as="div" ariaLabel={T.periodOverview}>
       <div className="c-card__body">
         <div className="c-tc-sum"><b>{summaryTitle}</b>
-          {!open&&eligible.length?<CorpButton size="md" onClick={()=>{setSelecting(true);selectAll(true);}}>{T.approveReady(Math.min(eligible.length,100))}</CorpButton>:null}</div>
+          {!open&&approvalEligible.length?<CorpButton size="md" onClick={beginApproval}>{T.approveReady(Math.min(approvalEligible.length,100))}</CorpButton>:null}</div>
         {approvedCount?<span className="c-tc-bar" aria-hidden="true"><span style={{width:`${percent}%`}}/></span>:null}
         {open?approvedCount?<p className="c-tc-note">{T.canApproveRest(approveFrom(period))}<span className="c-tc-note__total">{T.soFar(recordedTotal)}</span></p>
           :<p className="c-tc-note c-tc-note__total">{T.recordedSoFar(recordedTotal)}</p>
-          :<p className="c-tc-note">{T.ready(eligible.length)}{noTimeReady?noTimeReady===eligible.length?T.noTimeRecorded:T.withNoTime(noTimeReady):null}{attention?<span className="c-tc-note__warn">{T.needAttention(attention)}</span>:null}{noTimeReady&&noTimeReady===eligible.length?null:<span className="c-tc-note__total">{T.recordedSuffix(recordedTotal)}</span>}</p>}
+          :<p className="c-tc-note">{approvalEligible.length||cards.some(item=>item.card.recordedNanoseconds!=='0')?T.ready(approvalEligible.length):T.noRecordedApproval}{attention?<span className="c-tc-note__warn">{T.needAttention(attention)}</span>:null}<span className="c-tc-note__total">{T.recordedSuffix(recordedTotal)}</span></p>}
+        {!open&&zeroEligible.length?<p className="c-tc-note">{T.zeroIndividualCount(zeroEligible.length)}</p>:null}
         {/* BR-2: the counts name the two steps as the chips do ("Ready to approve", "Ready to finalize"). */}
         {/* MG-004: the viewer's own card is someone else's to approve, so it is not counted here. */}
         <p className="c-tc-note">{T.toApproveToFinalize(othersSummary.counts.awaitingApproval,othersSummary.counts.awaitingFinalization)}</p>
@@ -874,12 +883,13 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
           {nextStep?<BCard label={T.nextStep}><BList label={T.nextStep}>
             <BRow href={nextStep.href??undefined} lead={<BDoneMark still/>} title={nextStep.title} sub={nextStepWhy}/>
           </BList></BCard>:null}
+          {ready&&!open&&zeroEligible.length?<BCard title={approvalEligible.length?T.zeroReview:T.noRecordedApproval}><p className="b-state">{T.zeroIndividualCount(zeroEligible.length)}</p></BCard>:null}
           {/* Phase 9 (spec 3.4): timecards waiting for this person's approval lead with the timecards' Clock in amber (it was a
             * teal Check, the "done" glyph). */}
-          {ready&&cards.length&&!open&&eligible.length?<BCard label={T.readyToApprove}><div className="b-notice"><BIcon tone="amber"><ClockIcon weight="bold"/></BIcon>
-            <span className="b-notice__tx"><span className="b-notice__t">{T.toApprove(Math.min(eligible.length,100))}</span><span className="b-notice__s">{/* Review B2 (NV-006): every count names its week. Gate check (Nov 23, 2026): whole parts (BSegs), so at 320px the
+          {ready&&cards.length&&!open&&approvalEligible.length?<BCard label={T.readyToApprove}><div className="b-notice"><BIcon tone="amber"><ClockIcon weight="bold"/></BIcon>
+            <span className="b-notice__tx"><span className="b-notice__t">{T.toApprove(Math.min(approvalEligible.length,100))}</span><span className="b-notice__s">{/* Review B2 (NV-006): every count names its week. Gate check (Nov 23, 2026): whole parts (BSegs), so at 320px the
               * line breaks after the week, never inside it ("Nov 16– / 22"). */}<BSegs parts={[rangeText(period),attention?T.needFirst(attention):T.recordedTotal(recordedTotal)]}/></span></span>
-            <BButton onClick={()=>{setSelecting(true);selectAll(true);}}>{T.review}</BButton></div></BCard>
+            <BButton onClick={beginApproval}>{T.review}</BButton></div></BCard>
           :ready&&cards.length&&open&&approvedCount?<BCard label={T.approval}><div className="b-notice"><span className="b-notice__tx"><span className="b-notice__t">{summaryTitle}</span><span className="b-notice__s">{T.canApproveRest(approveFrom(period))}</span></span></div></BCard>:null}
           
           {ready&&cards.length?<BCard id="b-tc-team" title={attentionShown?T.needsAttention:T.team} count={attentionShown?phoneRows.length:cards.length}
