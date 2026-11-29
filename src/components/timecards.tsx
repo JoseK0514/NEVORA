@@ -5,13 +5,14 @@ import {ManagementCloseForm} from './management-close-form';
 import {keepWhole} from '@/lib/keep-whole';
 import {announceFailure,failureRecovery,nevoraFailure,FAILURE_MESSAGES} from '@/lib/http/nevora-failure';
 import Link from 'next/link';
+import {Temporal} from '@js-temporal/polyfill';
 import {useSearchParams} from 'next/navigation';
 import { timeZoneLabel } from '@/lib/time-zone-label';
 import {NavIcon} from './nav-icon';
 import {HoldHeight} from './kit/hold-height';
 import {usePrivateFragmentFocus} from './private-fragment-focus';
 import {useCallback,useEffect,useRef,useState,type CSSProperties,type FormEvent,type KeyboardEvent as ReactKeyboardEvent} from 'react';
-import {formatRecordedHours,parsePeriod,type Period,type Timecard} from '@/lib/timecards/project';
+import {formatRecordedHours,overlapNanoseconds,parsePeriod,timecardDayBoundaries,type Period,type Timecard} from '@/lib/timecards/project';
 import {type TimecardItem,type TimecardsResult} from '@/lib/timecards/read-model';
 import type {TimecardCommand,TimecardMutation} from '@/lib/timecards/service';
 import {stableExportJson} from '@/lib/payroll-export/json';
@@ -85,20 +86,39 @@ function Details({card,short=false,T=TIMECARDS_COPY.en}:{card:Timecard;T?:Timeca
     </details>:null}
   </div>;
 }
-/** The board's Days list: one row per local day with its times and hours (breaks included, as the definition says). */
-function dayRows(card:Timecard,T:TimecardsCopy=TIMECARDS_COPY.en){
-  const day=(iso:string)=>new Intl.DateTimeFormat('en-CA',{timeZone:card.timeZone,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(iso));
-  const groups=new Map<string,TimecardEntryLike[]>();
-  for(const entry of card.entries){const key=day(entry.startAt);groups.set(key,[...(groups.get(key)??[]),entry]);}
-  return [...groups].sort(([a],[b])=>a.localeCompare(b)).map(([date,entries])=>{
-    const open=entries.some(entry=>!entry.endAt);
-    const minutes=entries.reduce((sum,entry)=>sum+(entry.endAt?Math.max(0,Math.round((Date.parse(entry.endAt)-Date.parse(entry.startAt))/60000)):0),0);
-    return {date,label:`${new Intl.DateTimeFormat(T.locale,{timeZone:'UTC',weekday:'short'}).format(new Date(`${date}T12:00:00Z`)).replace('.','')} ${Number(date.slice(8))}`,
-      times:T.times(entries.map(entry=>timeRangeText(entry.startAt,entry.endAt,card.timeZone,T.open)).join(', ')),
-      hours:open?T.inProgress:durationRow(minutes)};
+// Split effective punches at the same civil midnights used by the projection. The
+// disclosure below these rows retains the complete punch and its original times.
+function dayRows(card:Timecard, T:TimecardsCopy=TIMECARDS_COPY.en) {
+  if (!card.entries.length) return [];
+  const boundaries = card.periodBoundaries ?? timecardDayBoundaries(card, card.timeZone);
+  const cuts = boundaries.map(point => Temporal.Instant.from(point.at).epochNanoseconds);
+  const observed = Temporal.Instant.from(card.observedAt).epochNanoseconds;
+  const entries = card.entries.map(entry => ({
+    entry,
+    start: Temporal.Instant.from(entry.startAt).epochNanoseconds,
+    end: entry.endAt ? Temporal.Instant.from(entry.endAt).epochNanoseconds : observed,
+  }));
+  const weekday = new Intl.DateTimeFormat(T.locale, {timeZone:'UTC', weekday:'short'});
+  return boundaries.slice(0, -1).flatMap((day, index) => {
+    const first = cuts[index], after = cuts[index + 1];
+    const ranges: string[] = [];
+    let total = BigInt(0);
+    for (const {entry, start, end} of entries) {
+      if (start >= after) break; // The projection orders effective entries by start.
+      const elapsed = overlapNanoseconds(start, end, first, after);
+      const freshClockIn = !entry.endAt && start === observed && start >= first;
+      if (elapsed === BigInt(0) && !freshClockIn) continue;
+      total += elapsed;
+      const startAt = start < first ? day.at : entry.startAt;
+      const endAt = end >= after ? boundaries[index + 1].at : entry.endAt;
+      ranges.push(timeRangeText(startAt, endAt, day.timeZone, T.open));
+    }
+    if (!ranges.length) return [];
+    const label = weekday.format(new Date(day.date + 'T12:00:00Z')).replace('.', '');
+    return [{date:day.date, label:label + ' ' + Number(day.date.slice(8)),
+      times:T.times(ranges.join(', ')), hours:compactHours(total.toString())}];
   });
 }
-type TimecardEntryLike=Timecard['entries'][number];
 /** Sentence case for a timecard state: "Draft", "Approved", "Finalized". */
 const stateLabel=(state:string)=>{const text=state.replaceAll('_',' ').toLowerCase();return text.charAt(0).toUpperCase()+text.slice(1);};
 function commandMessage(result:TimecardMutation,action:TimecardCommand['action'],M:MomentsCopy,T:TimecardsCopy):string{

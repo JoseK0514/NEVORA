@@ -15,6 +15,8 @@ rs.mock('./clean/top-bar-slot',()=>({useTopBarSlot:()=>null}));
 rs.mock('next/navigation',()=>({useSearchParams:()=>null}));
 import {Timecards} from './timecards';
 import {QuietSheet} from './quiet/quiet-sheet';
+import {CorpDuration, CorpTime} from './corp/corp';
+import {timecardDayBoundaries, type TimecardSource} from '../lib/timecards/project';
 const period={startDate:'2026-09-21',endDate:'2026-09-27'};
 function card(id:string){const source={...period,employeeId:id,employeeName:`PRIVATE ${id}`,timeZone:'America/Puerto_Rico',pendingCorrections:0,entries:[],corrections:[]};return {source,state:'DRAFT',revision:0,sourceHash:'a'.repeat(32),history:[]};}
 const ready=(validForMs=45000)=>({state:'ready',observedAt:'2026-09-29T12:00:00Z',validForMs,cards:[card('E1'),card('E2'),card('OWNER')]});
@@ -266,6 +268,65 @@ function closeSheet(kind:'escape'|'done'|'automatic'='escape'){
 function openFirstSheet(){
  (control(n=>n.type==='button'&&n.props.className==='c-tc-person').onClick as ()=>void)();
 }
+function punch(id:string, startAt:string, endAt:string|null):TimecardSource['entries'][number] {
+ return {id, locationId:'site', locationName:'Office', positionId:null, positionName:null, sourceKind:'RECORDED',
+   adjustmentId:null, recordedVersion:1, startAt, endAt, rawStartAt:startAt, rawEndAt:endAt, breaks:[]};
+}
+async function sheetDays(entries:TimecardSource['entries'], overrides:Partial<TimecardSource>={}, observedAt=ready().observedAt) {
+ const person=card('E1');
+ rs.stubGlobal('fetch',async()=>Response.json({...ready(),observedAt,cards:[{...person,source:{...person.source,entries,...overrides}}]}));
+ await mount();openFirstSheet();
+ const list=control(n=>n.type==='ul'&&n.props['aria-label']==='Days with recorded time');
+ return (list.children as ReactNode[]).map(child=>{
+   const pieces=nodes(child);
+   return [pieces.find(n=>n.props.className==='c-tc-day__date')?.props.children,
+     pieces.find(n=>n.type===CorpTime)?.props.children, pieces.find(n=>n.type===CorpDuration)?.props.children];
+ });
+}
+it('clips the Days sheet at both week boundaries and excludes outside punches ending at midnight',async()=>{
+ const days=await sheetDays([
+   punch('before','2026-09-21T01:00:00Z','2026-09-21T04:00:00Z'),
+   punch('start','2026-09-21T02:00:00Z','2026-09-21T06:00:00Z'),
+   punch('end','2026-09-28T03:00:00Z','2026-09-28T06:00:00Z')]);
+ expect(days).toEqual([['Mon 21','12:00 AM – 2:00 AM','2 h'],['Sun 27','11:00 PM – 12:00 AM','1 h']]);
+});
+it('sums exact intervals on each day before displaying whole minutes',async()=>{
+ const days=await sheetDays([punch('a','2026-09-21T12:00:00.000000001Z','2026-09-21T12:00:30Z'),
+   punch('b','2026-09-21T13:00:00Z','2026-09-21T13:00:30Z'),
+   punch('c','2026-09-22T12:00:00Z','2026-09-22T12:00:40Z'),punch('d','2026-09-22T13:00:00Z','2026-09-22T13:00:40Z')]);
+ expect(days.map(([date,,hours])=>[date,hours])).toEqual([['Mon 21','0 min'],['Tue 22','1 min']]);
+});
+it('splits an open overnight punch and displays elapsed time through the projection observation',async()=>{
+ const days=await sheetDays([punch('open','2026-09-22T03:30:00Z',null)],{},'2026-09-22T04:45:00Z');
+ expect(days).toEqual([['Mon 21','11:30 PM – 12:00 AM','30 min'],['Tue 22','12:00 AM – now','45 min']]);
+});
+it('preserves a new open punch with zero elapsed time',async()=>{
+ const days=await sheetDays([punch('new','2026-09-22T04:00:00Z',null)],{},'2026-09-22T04:00:00Z');
+ expect(days).toEqual([['Tue 22','12:00 AM – now','0 min']]);
+});
+it('uses each captured business midnight and that day’s zone for the Days sheet',async()=>{
+ const periodBoundaries=timecardDayBoundaries(period,'America/Puerto_Rico');
+ const pacific=timecardDayBoundaries(period,'America/Los_Angeles');
+ periodBoundaries.splice(1,periodBoundaries.length-1,...pacific.slice(1));
+ const days=await sheetDays([punch('move','2026-09-22T06:00:00Z','2026-09-22T08:00:00Z')],
+   {periodBoundaries,periodEndTimeZone:'America/Los_Angeles'});
+ expect(days).toEqual([['Mon 21','2:00 AM – 3:00 AM','1 h'],['Tue 22','12:00 AM – 1:00 AM','1 h']]);
+});
+it('keeps a pending missing-punch request visible in All and Needs review without counting blank cards',async()=>{
+ const pending=card('PENDING'),worked=card('WORKED');
+ const correction={id:'fix',kind:'MISSING_ENTRY',status:'PENDING',reason:'Missed a shift',revision:1,
+   startAt:'2026-09-22T12:00:00Z',endAt:'2026-09-22T16:00:00Z'};
+ rs.stubGlobal('fetch',async()=>Response.json({...ready(),cards:[
+   {...pending,source:{...pending.source,corrections:[correction],pendingCorrections:1}},
+   {...worked,source:{...worked.source,entries:[punch('logged','2026-09-22T12:00:00Z','2026-09-22T16:00:00Z')]}},card('BLANK')]}));
+ await mount();
+ expect(html()).toContain('id="timecard-PENDING"');
+ expect(html()).toContain('aria-label="Needs review, 2"');
+ click('Needs review, 2');
+ expect(html()).toContain('id="timecard-PENDING"');
+ expect(html()).toContain('Correction waiting');
+ expect(html()).not.toContain('id="timecard-BLANK"');
+});
 // Jose's review (Nov 23, 2026): with a correction waiting, the sheet offers no second request and no grey Approve; one line
 // says why it can't be approved yet, and the attention note sits in the person's card.
 it('a waiting correction: no second request, no dead Approve, one line says why',async()=>{
@@ -584,7 +645,9 @@ it('Next timecard prefers a card that can be approved now over one waiting on a 
  const waiting={...card('E2'),source:{...card('E2').source,pendingCorrections:1}};
  rs.stubGlobal('fetch',async(path:string,init?:RequestInit)=>{if(path==='/api/timecards')return Response.json({...ready(),cards:[card('E1'),waiting,card('E3'),card('OWNER')]});const c=JSON.parse(String(init?.body)) as TimecardCommand;commands.push(c);return Response.json({status:'approved',operationId:c.operationId,revision:1});});
  await mount();
- // The list puts the card that needs attention first: E2, E1, E3. After E3 the order wraps to E2 (waiting), then E1.
+ // E2 stays visible for correction review. Open the no-time group to choose the blank E3 card.
+ (control(n=>n.type==='button'&&n.props.className==='c-tc-idle__open').onClick as ()=>void)();
+ // After E3 the order wraps to E2 (waiting), then E1.
  const person=nodes(render()).find(n=>n.type==='button'&&n.props.className==='c-tc-person'&&renderToStaticMarkup(n).includes('PRIVATE E3'))!;
  (person.props.onClick as ()=>void)();
  click('Approve with no hours');await flush();
