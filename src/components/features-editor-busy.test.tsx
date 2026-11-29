@@ -93,7 +93,7 @@ it.each(["en", "es"] as const)("saves vocabulary and pauses intake with waiting 
   expect(send).toHaveBeenCalledTimes(2);
 });
 
-it('starts saving before navigating away can cancel a newly selected setting', () => {
+it('starts saving before navigating away can cancel a newly selected setting', async () => {
   host.lang = 'en';
   rs.useFakeTimers();
   rs.stubGlobal('window', { setTimeout, clearTimeout });
@@ -103,6 +103,7 @@ it('starts saving before navigating away can cancel a newly selected setting', (
   draw();
   const cleanups = host.effects.map(effect => effect());
   for (const dispose of cleanups) if (typeof dispose === 'function') dispose();
+  await Promise.resolve();
   expect(send).toHaveBeenCalledTimes(1);
   expect(send).toHaveBeenCalledWith('/api/workspace-presentation', expect.objectContaining({ keepalive: true }));
 });

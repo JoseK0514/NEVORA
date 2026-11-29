@@ -91,7 +91,7 @@ export function FeaturesEditor({ revision, preset, disabled, blockers, payrollEn
   // Start the write on the committed change so leaving Settings cannot cancel a debounce timer.
   useEffect(() => {
     if (!changed || busy || notice?.tone === "error") return;
-    void save();
+    queueMicrotask(() => { void save(); });
   });
   // Settings in Direction B (Nov 23, 2026): two Settings sections, each one white card of rows (a radio row per word set, a
   // switch row per feature), as on Settings itself.

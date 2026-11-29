@@ -67,7 +67,6 @@ export function AssistedRecovery({hydrated,busy,message,issued,employeeId,from,t
  useEffect(()=>{
   if(message||issued)feedback.current?.focus();
   else if(previousProof.current)employee.current?.focus();
-  if(issued){setConfirmed(false);setMethod(METHODS[0].value);}
   previousProof.current=issued;
  },[message,issued]);
  // Phase 5 (Nov 17, 2026, PB-008, PB-014): the receipt is a reset link (a QR code and "Copy link"), and the page says
@@ -79,7 +78,7 @@ export function AssistedRecovery({hydrated,busy,message,issued,employeeId,from,t
  // Quiet (v4, approved Oct 23): the employee's ID, how you checked who they are, a confirmation switch, then one button.
  // One name per place (A3): Team's row and this page are both "Help someone sign in".
  return <SettingsFrame back={back} settingsCrumb={false} className="wc-recovery" title={t.title} summary={u.summary}>
-  {issued?<AssistedReceipt issued={issued} timeZone={timeZone} lang={lang} feedback={feedback} onStartAgain={onStartAgain}/>:<form noValidate onSubmit={event=>{if(!event.currentTarget.checkValidity()){event.preventDefault();return;}onSubmit(event);}} aria-busy={busy} className="wc-form wc-savecard" aria-label={t.verify} data-guard={hydrated?undefined:''} {...handlers}>
+  {issued?<AssistedReceipt issued={issued} timeZone={timeZone} lang={lang} feedback={feedback} onStartAgain={onStartAgain}/>:<form noValidate onSubmit={event=>{if(!event.currentTarget.checkValidity()){event.preventDefault();return;}onSubmit(event);resetVerification();}} aria-busy={busy} className="wc-form wc-savecard" aria-label={t.verify} data-guard={hydrated?undefined:''} {...handlers}>
    <noscript><Notice tone="info">{u.noScript}</Notice></noscript>
    <ReturnToNext/>
    <fieldset disabled={!hydrated||busy} className="wc-fieldset">
