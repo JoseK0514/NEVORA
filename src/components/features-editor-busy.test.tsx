@@ -92,3 +92,17 @@ it.each(["en", "es"] as const)("saves vocabulary and pauses intake with waiting 
   await rs.advanceTimersByTimeAsync(850);
   expect(send).toHaveBeenCalledTimes(2);
 });
+
+it('starts saving before navigating away can cancel a newly selected setting', () => {
+  host.lang = 'en';
+  rs.useFakeTimers();
+  rs.stubGlobal('window', { setTimeout, clearTimeout });
+  const send = rs.fn(() => new Promise<Response>(() => {}));
+  rs.stubGlobal('fetch', send);
+  (toggle(draw()).onChange as () => void)();
+  draw();
+  const cleanups = host.effects.map(effect => effect());
+  for (const dispose of cleanups) if (typeof dispose === 'function') dispose();
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(send).toHaveBeenCalledWith('/api/workspace-presentation', expect.objectContaining({ keepalive: true }));
+});

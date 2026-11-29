@@ -1,11 +1,13 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { expect, it, rs } from "@rstest/core";
+import { afterEach, expect, it, rs } from "@rstest/core";
 
 // Fictional Today and clock-monitor reads: Ana is clocked in; Ben has nothing today in the reads.
 rs.mock("./manager-today", () => ({ useToday: () => ({ snapshot: { state: "ready", observedAt: "2026-11-22T15:00:00Z", timeZone: "America/Puerto_Rico",
   shifts: [{ employeeId: "ana", locationId: "east", status: "clocked_in", startAt: "2026-11-22T13:00:00Z", late: false }] } }) }));
 rs.mock("next/navigation", () => ({ useRouter: () => ({ push: rs.fn() }) }));
-rs.mock("./clean/use-clock-monitor",() => ({ useClockMonitor: () => ({ monitor: { state: "ready", employees: [] } }) }));
+const clock = rs.hoisted(() => ({ available: true }));
+afterEach(() => { clock.available = true; });
+rs.mock("./clean/use-clock-monitor",() => ({ useClockMonitor: () => ({ monitor: clock.available ? { state: "ready", employees: [] } : { state: "unavailable", reason: "unavailable" } }) }));
 
 import { TeamLiveProvider, TeamWorkingNow } from "./team-live";
 import { TeamDeskPeople } from "./team-desk-people";
@@ -73,3 +75,13 @@ it("DEC3: the filter reads On the clock on phones and desktop, and never Clocked
   expect(desk).not.toMatch(/>Clocked in<b>/);
 });
 
+
+it('retains directory access without declaring attendance while open clock-ins are unavailable', () => {
+  clock.available = false;
+  const desk = renderToStaticMarkup(<TeamLiveProvider><TeamDeskPeople rows={rows} peopleLabel="people" /></TeamLiveProvider>);
+  for (const html of [desk, teamB()]) {
+    expect(html).toContain('Ben Ortiz');
+    expect(html).not.toContain('Off today');
+    expect(html).toContain('Live attendance is unavailable.');
+  }
+});

@@ -24,14 +24,16 @@ const inFilter = (filter: Filter, state: TeamState | null) => filter === "all" |
 export function TeamDeskPeople({ rows, limit, peopleLabel }: { rows: TeamDeskRow[]; limit?: number; peopleLabel: string }) {
   const live = useTeamLive();
   const t = TEAM_COPY[usePortalLang()];
-  const [filter, setFilter] = useState<Filter>("all");
+  const [selectedFilter, setFilter] = useState<Filter>("all");
+  const filter = live.ready ? selectedFilter : "all";
   // English flag A1 (Nov 26, 2026): Back from a profile restores this list's filter, row and keyboard focus too (the phone
   // list already did); the shared Team visit remembers the row.
-  const rememberRow = useTeamReturn(live.ready, filter, setFilter);
+  const rememberRow = useTeamReturn(live.ready, selectedFilter, setFilter);
   const count = (key: Filter) => rows.filter(row => inFilter(key, teamStateOf(live, row.id))).length;
   const shown = rows.filter(row => inFilter(filter, teamStateOf(live, row.id)));
   const listed = filter === "all" && limit ? shown.slice(0, limit) : shown;
   return <CorpCard as="div">
+    {live.unavailable ? <p className="c-note" role="status">{t.attendanceUnavailable}</p> : null}
     {live.ready && rows.length ? <BFilters label={t.show} items={[
       { key: "all", label: t.all, current: filter === "all", onSelect: () => setFilter("all") },
       { key: "working", label: t.onTheClock, count: count("working"), current: filter === "working", onSelect: () => setFilter("working") },

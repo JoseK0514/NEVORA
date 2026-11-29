@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "./toaster";
 import { MODULES, MODULE_IDS, type ModuleBlockers, type ModuleId } from "@/lib/workspace-presentation/modules";
 import { WORD_PRESETS, type WordPresetId } from "@/lib/workspace-presentation/words";
+import { BBusyLabel } from "./owner-b/b-kit";
 import { CorpSection } from "@/components/corp/corp";
 import { RadioRowB, ResultB, SwitchRowB } from "@/app/app/settings/settings-b-form";
 import { usePortalLang } from "@/lib/i18n/portal-lang";
@@ -62,7 +63,7 @@ export function FeaturesEditor({ revision, preset, disabled, blockers, payrollEn
     setBusy(true); setNotice(null);
     try {
       for (const [index, command] of commands.entries()) {
-        const response = await fetch("/api/workspace-presentation", { method: "POST", cache: "no-store", headers: { "content-type": "application/json", "x-nevora-presentation": "1" }, body: JSON.stringify(command) });
+        const response = await fetch("/api/workspace-presentation", { method: "POST", keepalive: true, cache: "no-store", headers: { "content-type": "application/json", "x-nevora-presentation": "1" }, body: JSON.stringify(command) });
         const body = await response.json().catch(() => null) as { state?: string; message?: string; module?: string; count?: number; result?: {operationId?: string; revision?: number} } | null;
         if (response.status === 401 || response.status === 403) { hold(null); setWords(committed.current.preset); setOff(committed.current.disabled); setNotice({ tone: "error", text: t.signInAgain }); return; }
         // Branch audit, Nov 26, 2026: nothing was saved, so the switches go back to the saved modules (QA saw Time off left
@@ -87,11 +88,10 @@ export function FeaturesEditor({ revision, preset, disabled, blockers, payrollEn
 
   const changed = wordsChanged || modulesChanged;
   const editingUnavailable = busy || held || notice?.text === t.changedElsewhere || notice?.text === t.signInAgain;
-  // Quiet (v4, approved Oct 23): no Save button. A choice or a switch saves a moment after it changes, and says so if it can't.
+  // Start the write on the committed change so leaving Settings cannot cancel a debounce timer.
   useEffect(() => {
     if (!changed || busy || notice?.tone === "error") return;
-    const timer = window.setTimeout(() => { void save(); }, 400);
-    return () => window.clearTimeout(timer);
+    void save();
   });
   // Settings in Direction B (Nov 23, 2026): two Settings sections, each one white card of rows (a radio row per word set, a
   // switch row per feature), as on Settings itself.
@@ -124,7 +124,7 @@ export function FeaturesEditor({ revision, preset, disabled, blockers, payrollEn
       {blockers.marketplace ? <Link className="c-btn c-btn--secondary" href="/app/exchange?tab=pending">{t.reviewShifts}</Link> : null}
       {off.includes("marketplace") ? <Link className="c-btn c-btn--secondary" href="/app/exchange/open-shifts">{t.reviewPosts}</Link> : null}
     </div> : null}
-    <p className={busy ? "c-note" : "c-sr"} role="status">{busy ? t.saving : changed ? "" : t.savedLine}</p>
+    <p className={busy ? "c-note" : "c-sr"} role="status"><BBusyLabel busy={busy} busyLabel={t.saving} indicator="dots">{changed ? "" : t.savedLine}</BBusyLabel></p>
     {notice ? <ResultB innerRef={feedback} tone={notice.tone === "error" ? "urgent" : notice.tone === "success" ? "done" : "info"} title={notice.tone === "error" ? (notice.text === t.signInAgain ? t.sessionEnded : notice.text === t.mayNotHaveSaved ? t.notSavedYet : t.notSaved) : undefined}
       action={notice.reviewTimeOff ? <Link className="c-btn c-btn--secondary" href="/app/requests">{t.reviewTimeOff}</Link> : notice.text === t.changedElsewhere ? <button className="c-btn c-btn--secondary" type="button" onClick={() => router.refresh()}>{t.reload}</button> : notice.text === t.signInAgain ? <Link className="c-btn c-btn--secondary" href="/login">{t.signIn}</Link> : <button type="button" className="c-btn c-btn--secondary" onClick={() => { setNotice(null); void save(); }}>{t.tryAgain}</button>}>{notice.text}</ResultB> : null}
     <span className="c-sr" ref={savedLine} tabIndex={-1}>{changed ? "" : t.savedLine}</span>

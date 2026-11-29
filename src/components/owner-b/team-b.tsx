@@ -40,9 +40,10 @@ export function TeamB({ people, inactive, total, query, filtered, people_word, p
 }) {
   const lang = useViewLang(langProp), c = ownerBCopy(lang).team;
   const live = useTeamLive();
-  const [filter, setFilter] = useState<Filter>("all");
+  const [selectedFilter, setFilter] = useState<Filter>("all");
+  const filter = live.ready ? selectedFilter : "all";
   // English flag A1 (Nov 26, 2026): Back from a profile keeps the filter, the row's place and focus, in both languages.
-  const rememberRow = useTeamReturn(live.ready, filter, setFilter);
+  const rememberRow = useTeamReturn(live.ready, selectedFilter, setFilter);
   const state = (id: string) => teamStateOf(live, id);
   const working = people.filter(person => ["working", "break"].includes(state(person.id) ?? "")).length;
   const late = people.filter(person => state(person.id) === "late").length;
@@ -86,6 +87,7 @@ export function TeamB({ people, inactive, total, query, filtered, people_word, p
     </BHero>
     <BStack>
       <BCard label={filtered ? c.matches(people.length) : people_word}>
+        {live.unavailable ? <p className="b-note" role="status">{c.attendanceUnavailable}</p> : null}
         {live.ready && people.length ? <BFilters label={c.show} items={[
           { key: "all", label: c.all, current: filter === "all", onSelect: () => setFilter("all") },
           { key: "working", label: c.onClock, count: working, current: filter === "working", onSelect: () => setFilter("working") },
