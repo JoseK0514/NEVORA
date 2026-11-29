@@ -224,10 +224,10 @@ export function EmployeeAlertsB({confirmationRef, feedbackRef, turnOffRef, endin
     <BHero back={back} title={t.title} titleId="b-alerts-title" sub={t.sub} />
     <BStack>
       {ending ? <BCard><p className="b-state eb-pad" role="status">{c.signingOut}</p></BCard> : <>
-        <section className="b-card" aria-labelledby="b-device-status-title" aria-busy={allowed && (busy || !s)}>
+        <section className="b-card" aria-labelledby="b-device-card-title" aria-busy={allowed && (busy || !s)}>
           <div className="b-card__h"><h2 id="b-device-card-title">{t.device}</h2>{chip}</div>
           <div className="b-notice eb-notice"><BIcon tone="grey"><BellIcon weight="bold" /></BIcon><span className="b-notice__tx">
-            <span className="b-notice__t" id="b-device-status-title">{title}</span><span className="b-notice__s" role={checking ? 'status' : undefined}>{text}</span></span></div>
+            <span className="b-notice__t">{title}</span><span className="b-notice__s" role={checking ? 'status' : undefined}>{text}</span></span></div>
           {state === 'install' && s ? <p className="eb-para eb-pad">{s.capabilities.requiresStandalone ? t.installSafari : t.installOther}</p> : null}
           {primary || recheck || test || turnOff || settled && state === 'ready' ? <div className="eb-body eb-body--acts">
             {primary}

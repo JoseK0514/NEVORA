@@ -25,6 +25,13 @@ it('only verified enabled ownership exposes the gated test and removal explains 
  expect(await view({...snapshot,accessChanged:true})).not.toContain('Test notification');
 });
 const phone=(snapshot:DeviceSnapshot|null,options:Record<string,unknown>={})=>renderToStaticMarkup(createElement(EmployeeAlertsB,{snapshot,paused:false,enabled:true,canInstall:false,confirm:false,onEnable:()=>{},onRefresh:()=>{},onPostpone:()=>{},onInstall:()=>{},onReview:()=>{},onKeep:()=>{},onTurnOff:()=>{},onTest:()=>{},...options}));
+it('names the device section by its visible heading as the alert status changes',()=>{
+ for(const snapshot of [null,ready]){
+  const html=phone(snapshot);
+  expect(html).toContain('aria-labelledby="b-device-card-title"');
+  expect(html).toContain('<h2 id="b-device-card-title">This device</h2>');
+ }
+});
 it('Direction B phone screen: workplace alerts off is a grey Unavailable chip with the note in the card',()=>{
  const html=phone(null,{enabled:false});
  for(const value of ['Alerts on this device','Settings for this browser only','This device','>Unavailable<','Your workplace hasn’t turned on device alerts','Your notifications always stay in NEVORA, and your phone’s settings can turn off every alert.'])expect(html).toContain(value);
