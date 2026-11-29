@@ -25,7 +25,7 @@ const words = {
     openAndChanges: 'Open shifts and changes',
     openShifts: 'Open shifts',
     // Phase 8 (review C, copy table): none to pick up is said once, with no sub-line repeating it.
-    noOpenShifts: 'No open shifts',
+    postedShifts: 'Shifts posted by management',
     scheduleChanges: 'Schedule changes',
     // Phase 8 (review C, row 22): the phone's short reason is a whole sentence.
     managerAsked: 'Your manager asked for it',
@@ -105,11 +105,11 @@ const words = {
     // Schedule
     scheduleTitle: 'Schedule', availability: 'Availability', confirmed: 'Confirmed', previousWeek: 'Previous week', nextWeek: 'Next week',
     daysInWeek: 'Days in this week',
-    openToPickUp: (count: number) => `${count} open ${count === 1 ? 'shift' : 'shifts'} to pick up`,
+    openToPickUp: (count: number) => `${count} ${count === 1 ? 'shift offered by a coworker' : 'shifts offered by coworkers'}`,
     done: 'Done', scheduleUnavailable: 'Schedule unavailable', scheduleUnavailableSr: 'Schedule unavailable. ',
     couldntLoadSchedule: 'We couldn’t load your schedule.', toLoadSchedule: ' to load your schedule', wholeWeek: 'Whole week',
     couldntCheckOpen: 'We couldn’t check open shifts right now.', openShiftRequests: 'Open shift requests',
-    youCanPickUp: 'You can pick up', waiting: 'Waiting', nextWeekTag: 'Next week', view: 'View', pickUp: 'Pick up',
+    youCanPickUp: 'Coworker offers', waiting: 'Waiting', nextWeekTag: 'Next week', view: 'View', pickUp: 'Pick up',
     whyNotAvailable: 'Why other shifts aren’t available',
   },
   es: {
@@ -126,7 +126,7 @@ const words = {
     ofHoursThisWeek: (hours: string) => `de ${hours} h esta semana`,
     openAndChanges: 'Turnos disponibles y cambios',
     openShifts: 'Turnos disponibles',
-    noOpenShifts: 'No hay turnos disponibles',
+    postedShifts: 'Turnos publicados por la gerencia',
     scheduleChanges: 'Cambios en tu horario',
     managerAsked: 'Lo pidió tu gerente',
     teamNote: 'Tu mensaje llega a todos en el horario publicado de hoy. No tienen que confirmarlo.',
@@ -194,11 +194,11 @@ const words = {
     dayOff: (lead: string) => `${lead}: sin turno`,
     scheduleTitle: 'Horario', availability: 'Disponibilidad', confirmed: 'Confirmado', previousWeek: 'Semana anterior', nextWeek: 'Semana siguiente',
     daysInWeek: 'Días de esta semana',
-    openToPickUp: (count: number) => `${count} ${count === 1 ? 'turno disponible' : 'turnos disponibles'} para tomar`,
+    openToPickUp: (count: number) => `${count} ${count === 1 ? 'turno ofrecido por un compañero' : 'turnos ofrecidos por compañeros'}`,
     done: 'Listo', scheduleUnavailable: 'Horario no disponible', scheduleUnavailableSr: 'Horario no disponible. ',
     couldntLoadSchedule: 'No pudimos cargar tu horario.', toLoadSchedule: ' para cargar tu horario', wholeWeek: 'Toda la semana',
     couldntCheckOpen: 'No pudimos verificar los turnos disponibles ahora.', openShiftRequests: 'Abrir cambios de turno',
-    youCanPickUp: 'Puedes tomar', waiting: 'En espera', nextWeekTag: 'Próxima semana', view: 'Ver', pickUp: 'Tomar',
+    youCanPickUp: 'Turnos que ofrecen tus compañeros', waiting: 'En espera', nextWeekTag: 'Próxima semana', view: 'Ver', pickUp: 'Tomar',
     whyNotAvailable: 'Por qué no hay otros turnos disponibles',
   },
 } as const;

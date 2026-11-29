@@ -12,7 +12,7 @@ rs.mock('@/components/manager-time-off', () => ({ ManagerTimeOff: () => null }))
 rs.mock('@/lib/data/requests', () => ({ listEmployeeTimeOffRequests: async () => [
   { id: 'pending', employeeId: 'fictional', status: 'PENDING', startDate: '2030-10-07', endDate: '2030-10-08', allDay: true, reason: 'Fictional pending request' },
   { id: 'approved', status: 'APPROVED', startDate: '2030-10-09', endDate: '2030-10-10', allDay: true, reason: 'Fictional approved request', createdAt: '2030-10-01T15:00:00.000Z', reviewedAt: '2030-10-02T15:00:00.000Z', reviewerName: 'Fictional Manager' },
-  { id: 'withdrawn', status: 'CANCELLED', startDate: '2030-10-11', endDate: '2030-10-11', allDay: true, createdAt: '2030-10-01T15:00:00.000Z', reviewedAt: '2030-10-03T15:00:00.000Z' },
+  { id: 'withdrawn', status: 'CANCELLED', withdrawnByEmployee: true, startDate: '2030-10-11', endDate: '2030-10-11', allDay: true, createdAt: '2030-10-01T15:00:00.000Z', reviewedAt: '2030-10-03T15:00:00.000Z' },
 ] }));
 
 it('lists waiting and decided requests with their state in grey text, each opening its own page', async () => {

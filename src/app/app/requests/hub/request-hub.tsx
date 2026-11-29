@@ -1,3 +1,5 @@
+import { EmployeeRequestTracking } from "@/components/employee-request-tracking";
+import { employeeLeaveStatus } from "@/lib/employee-leave-status";
 import { keepWhole } from "@/lib/keep-whole";
 import { ALL_MODULES_ON, type EnabledModules } from "@/lib/workspace-presentation/modules";
 import { ArrowsLeftRightIcon } from "@phosphor-icons/react/dist/ssr/ArrowsLeftRight";
@@ -11,7 +13,7 @@ import { EmployeeRequestsCorp, requestsSubtitle, timeOffDetail, timeOffPill, typ
  * never reads as "no requests". This page has no shift-request read, so those keep their own row to My shift requests. */
 
 export type HubTimeOffRequest = {
-  id: string; status: string; startDate: string; endDate: string;
+  id: string; status: string; withdrawnByEmployee?: boolean; startDate: string; endDate: string;
   startTime?: string | null; endTime?: string | null; createdAt: string;
 };
 
@@ -19,14 +21,13 @@ export function RequestHub({ modules = ALL_MODULES_ON, requests, lang = "en" }: 
   modules?: EnabledModules;
   /** The person's own time-off requests, newest first; null when they couldn't be read. Omitted when time off is off. */
   requests?: readonly HubTimeOffRequest[] | null;
-  timeZone?: string;
   /** The person's language (readPageLang on the page). */
   lang?: PortalLang;
 }) {
   const t = REQUESTS_COPY[lang];
   const row = (request: HubTimeOffRequest): CorpRequestRow => ({
     key: request.id, id: `request-${request.id}`, href: `/app/requests?requestId=${encodeURIComponent(request.id)}`,
-    title: t.title, detail: keepWhole(timeOffDetail(request, lang)), pill: timeOffPill(request.status, lang),
+    title: t.title, detail: keepWhole(timeOffDetail(request, lang)), pill: timeOffPill(employeeLeaveStatus(request), lang),
   });
   const list = requests ?? [];
   const waiting = list.filter(request => request.status === "PENDING");
@@ -37,10 +38,10 @@ export function RequestHub({ modules = ALL_MODULES_ON, requests, lang = "en" }: 
   return <EmployeeRequestsCorp lang={lang} sub={sub} newHref={modules.timeOff ? "/app/requests?tab=new" : null}
       waiting={modules.timeOff && requests ? waiting.map(row) : null}
       decided={modules.timeOff && requests ? list.filter(request => request.status !== "PENDING").slice(0, 3).map(row) : null}
-    decidedHref="/app/requests?filter=decided"
+
       notice={modules.timeOff && requests === null ? <CorpCard id="requests-unavailable" label={t.title}>
         <div className="c-card__body"><p className="c-ereq__state" role="status">{t.couldntCheck}</p>
           <CorpButtonLink href="/app/requests" kind="secondary" size="md" full>{t.openTimeOff}</CorpButtonLink></div>
       </CorpCard> : null}
-      after={shiftRequests} />;
+      after={<>{shiftRequests}<EmployeeRequestTracking corporate lang={lang}/></>} />;
 }

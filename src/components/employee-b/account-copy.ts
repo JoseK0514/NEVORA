@@ -8,7 +8,7 @@ export type AccountLang = 'en' | 'es';
 const en = {
   // Notifications: the title is the outcome, the sub-line is the object.
   schedulePublished: 'Schedule published', scheduleUpdated: 'Schedule updated', scheduleConfirm: 'Confirm your schedule', scheduleConfirmWeek: (day: string) => `Confirm the week of ${day}`,
-  timeOffApproved: 'Time off approved', timeOffDeclined: 'Time off declined', timeOffAnswered: 'Time-off request answered',
+  timeOffApproved: 'Time off approved', timeOffDeclined: 'Time off declined', timeOffCancelled: 'Time off cancelled', timeOffAnswered: 'Time-off request answered',
   calloutApproved: 'Can’t-work request approved', calloutDeclined: 'Can’t-work request declined', calloutAnswered: 'Can’t-work request answered',
   swapApproved: 'Shift swap approved', swapDeclined: 'Shift swap declined', coverApproved: 'Shift cover approved', coverDeclined: 'Shift cover declined',
   swapForYou: 'Swap request waiting for you', coverForYou: 'Cover request waiting for you', requestForYou: 'Shift request waiting for you',
@@ -27,7 +27,7 @@ const en = {
   // Availability
   availabilityNoteLead: 'One-off days off go in', availabilityNoteLink: 'Requests',
   // Profile
-  personalNote: 'Your manager keeps these up to date.', deleteTitle: 'Delete my account', deleteSub: 'Ends your access to this workspace', signOut: 'Sign out',
+  personalNote: 'Ask your manager to correct your work details.', deleteTitle: 'Delete my account', deleteSub: 'Ends your access to this workspace', signOut: 'Sign out',
   roleEmployee: 'Employee', roleLead: 'Lead',
   // Page not found
   openSchedule: 'Open Schedule',
@@ -180,7 +180,7 @@ const en = {
 
 const es: typeof en = {
   schedulePublished: 'Horario publicado', scheduleUpdated: 'Horario actualizado', scheduleConfirm: 'Confirma tu horario', scheduleConfirmWeek: (day: string) => `Confirma la semana del ${day}`,
-  timeOffApproved: 'Días libres aprobados', timeOffDeclined: 'Días libres rechazados', timeOffAnswered: 'Solicitud de días libres respondida',
+  timeOffApproved: 'Días libres aprobados', timeOffDeclined: 'Días libres rechazados', timeOffCancelled: 'Días libres cancelados', timeOffAnswered: 'Solicitud de días libres respondida',
   calloutApproved: 'Solicitud de no puedo trabajar aprobada', calloutDeclined: 'Solicitud de no puedo trabajar rechazada', calloutAnswered: 'Solicitud de no puedo trabajar respondida',
   swapApproved: 'Cambio de turno aprobado', swapDeclined: 'Cambio de turno rechazado', coverApproved: 'Cobertura de turno aprobada', coverDeclined: 'Cobertura de turno rechazada',
   swapForYou: 'Solicitud de cambio en espera de tu respuesta', coverForYou: 'Solicitud de cobertura en espera de tu respuesta', requestForYou: 'Solicitud de turno en espera de tu respuesta',
@@ -194,7 +194,7 @@ const es: typeof en = {
   actionNeeded: 'Pendiente', needsAnswer: 'Por responder', unread: 'sin leer',
   waiting: 'En espera', decided: 'Decididas',
   availabilityNoteLead: 'Los días libres sueltos van en', availabilityNoteLink: 'Solicitudes',
-  personalNote: 'Tu gerente mantiene estos datos al día.', deleteTitle: 'Eliminar mi cuenta', deleteSub: 'Termina tu acceso a esta empresa', signOut: 'Cerrar sesión',
+  personalNote: 'Si algún dato del trabajo está incorrecto, pídele a tu gerente que lo corrija.', deleteTitle: 'Eliminar mi cuenta', deleteSub: 'Termina tu acceso a esta empresa', signOut: 'Cerrar sesión',
   roleEmployee: 'Empleado', roleLead: 'Líder',
   openSchedule: 'Abrir Horario',
   updatesSub: 'Mensajes para tu equipo',

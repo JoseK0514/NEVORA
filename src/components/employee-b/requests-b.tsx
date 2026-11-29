@@ -84,6 +84,7 @@ export function BText({children, status}: {children: ReactNode; status?: boolean
 /* ---------- Requests (the tab) ---------- */
 
 export type RequestsHubBProps = {
+  tracking?: ReactNode;
   sub: string;
   /** Request time off, when time off is on. */
   newHref: string | null;
@@ -104,7 +105,7 @@ export type RequestsHubBProps = {
   shiftRequests?: boolean;
 };
 
-export function RequestsHubB({sub, newHref, waiting, decided, decidedHref, forManager, waitingExtra, extraCount = 0, state, answer, shiftRequests}: RequestsHubBProps) {
+export function RequestsHubB({sub, newHref, waiting, decided, decidedHref, forManager, waitingExtra, extraCount = 0, state, answer, shiftRequests, tracking}: RequestsHubBProps) {
   // Review B2 (NV-034): Waiting counts your own requests; a swap that needs your answer has its own card and figure.
   // Phase 8 (review C, row 38): amber marks what waits on you (Needs your answer), not what waits on others.
   const copy = requestsCopy(usePortalLang());
@@ -120,7 +121,7 @@ export function RequestsHubB({sub, newHref, waiting, decided, decidedHref, forMa
     </BHero>
     <BStack>
       {state ?? null}
-      {waiting && extraCount && waitingExtra ? <BCard id="b-requests-answer" title={copy.swapsForYou} count={extraCount}>{waitingExtra}</BCard> : null}
+      {(extraCount || !waiting) && waitingExtra ? <BCard id="b-requests-answer" title={copy.swapsForYou} count={extraCount || undefined}>{waitingExtra}</BCard> : null}
       {waiting ? <BCard id="b-requests-waiting" title={forManager && waiting.length ? copy.waitingForManager : copy.waiting} count={waiting.length || undefined}>
         {extraCount ? null : waitingExtra ?? null}
         {waiting.length ? <BList>{waiting.map(row => <RequestRowB key={row.key} row={row}/>)}</BList>
@@ -137,6 +138,7 @@ export function RequestsHubB({sub, newHref, waiting, decided, decidedHref, forMa
         <BRow href="/app/exchange" lead={<BIcon tone="teal"><ArrowsLeftRightIcon weight="bold"/></BIcon>} title={copy.pickUpAndSwap} sub={copy.pickUpAndSwapSub}/>
         <BRow href="/app/schedule?intent=swap" lead={<BIcon tone="teal"><ArrowsLeftRightIcon weight="bold"/></BIcon>} title={copy.swapOrGiveAway} sub={copy.chooseOneShift}/>
       </BList></BCard></div> : null}
+      {tracking}
     </BStack>
   </BScreen>;
 }

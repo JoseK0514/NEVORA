@@ -99,7 +99,7 @@ const openShift = (id: string, check: 'eligible' | 'refused', notice: string | n
   check, notice, outcome: check === 'eligible' ? 'completed' as const : null});
 const openScreen = (over: Partial<Parameters<typeof OpenShiftsB>[0]> = {}) => plain(renderToStaticMarkup(<OpenShiftsB state={null} enabled failed={false} refreshing={false} onRefresh={() => {}} results={null}
   rows={[{shift: openShift('a', 'eligible'), hours: '8 h', nextWeek: true, selected: false, action: <button type="button">Pick up</button>, status: null}]} unconfirmed={[]} refused={[]} note="Yours right away." {...over}/>));
-const POSTED = /<p class="eb-cardfoot"><a class="b-link" href="\/app\/exchange\/open-shifts">See every posted shift<svg/;
+const POSTED = /<p class="eb-cardfoot"><a class="b-link" href="\/app\/exchange\/open-shifts">Shifts posted by management<svg/;
 
 it('leads Pick up and swap with the list and ends its card with the way to every posted shift (R3)', () => {
   const html = openScreen(), stack = html.slice(html.indexOf('class="b-stack"'));
@@ -114,7 +114,7 @@ it('keeps the link in Open shifts’ other states: failed, nothing to pick up, s
   const failed = openScreen({failed: true, rows: []});
   expect(failed).toContain('Open shifts couldn’t be checked.');expect(failed).toContain('>Try again</button>');expect(failed).toMatch(POSTED);
   const empty = openScreen({rows: [], note: null});
-  expect(empty).toContain('No open shifts right now');expect(empty).toMatch(POSTED);
+  expect(empty).toContain('No coworker offers right now');expect(empty).toMatch(POSTED);
   const checking = openScreen({rows: [], note: null, unconfirmed: [openShift('u', 'refused')]});
   expect(checking).toContain('>Refresh</button>');expect(checking).toMatch(POSTED);expect(checking.match(/eb-cardfoot/g)).toHaveLength(1);
   const refreshing = openScreen({failed: true, rows: [], refreshing: true});

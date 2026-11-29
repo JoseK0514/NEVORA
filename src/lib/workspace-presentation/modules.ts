@@ -39,7 +39,7 @@ export function enabledModules(disabled: readonly unknown[] | null | undefined):
 export const disabledList = (modules: EnabledModules): ModuleId[] => MODULE_IDS.filter(id => !modules[id]);
 
 /** The module that owns a portal path, if any. The Requests overview stays:
- * it also holds availability, which is not a module. */
+ * it links existing histories, time corrections and requests to change agreed hours. */
 export function moduleForPath(path: string): ModuleId | null {
   const pathname = path.split(/[?#]/, 1)[0];
   const under = (prefix: string) => pathname === prefix || pathname.startsWith(`${prefix}/`);

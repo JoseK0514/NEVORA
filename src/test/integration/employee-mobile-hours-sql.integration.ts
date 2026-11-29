@@ -8,7 +8,10 @@ import {readEmployeeHours} from '../../lib/data/employee-hours.server';
 import {submitEmployeeHoursCorrection} from '../../lib/data/employee-hours-write.server';
 import {reviewTimeCorrection} from '../../lib/time-corrections/service';
 import {parsePeriod} from '../../lib/timecards/project';
-import {mutateTimecard} from '../../lib/timecards/service';
+import {readManagerTimeCorrections} from '../../lib/data/time-corrections.server';
+import {recordedWeek} from '../../lib/employee-recorded-week';
+import {addDays} from '../../lib/date-utils';
+import {readTimecards,mutateTimecard} from '../../lib/timecards/service';
 import type {EmployeeHoursSnapshot,HoursCorrectionPayload} from '../../lib/employee-hours';
 import type {SqlExecutor,SqlStatement} from '../../lib/notifications/types';
 const corr=(r:EmployeeHoursSnapshot)=>{if(r.state!=='ready'||r.view!=='corrections'||r.data.snapshot.state!=='ready')throw Error('Expected own corrections');return {...r.data,snapshot:r.data.snapshot};};
@@ -95,4 +98,51 @@ it('bounds changing-source retries and still refuses current authority loss',asy
   }};
   expect(await readEmployeeHours(proof,revoking,'corrections','list')).toEqual({state:'unavailable',reason:'access_denied'});
  }finally{await db.dispose();}
+});
+
+it('reconciles an overnight punch before and after an Owner decision across two adjacent periods', async () => {
+ const {db,q,proof,f}=await setup();
+ try {
+  const owner=await fixtureProof(db.executor,'QAOWNER');
+  // Fixture always stays in the past, including a run just after the start of Monday.
+  const [clock]=await q<{monday:string;at:string}>(`SELECT
+   (date_trunc('week',clock_timestamp() AT TIME ZONE 'America/Puerto_Rico') AT TIME ZONE 'America/Puerto_Rico')::text AS monday,
+   clock_timestamp()::text AS at`);
+  const midnight=Date.parse(clock.monday), now=Date.parse(clock.at);
+  const after=Math.min(2*3600000,Math.floor((now-midnight)/3));
+  const at=(offset:number)=>new Date(midnight+offset).toISOString();
+  await q('UPDATE time_entries SET clock_in_at=$2,clock_out_at=$3 WHERE id=$1',[f.entryId,at(-2*3600000),at(after)]);
+  await q('UPDATE break_entries SET break_start_at=$2,break_end_at=$3 WHERE id=$1',[f.breakId,at(-15*60000),at(Math.min(15*60000,Math.floor(after/2)))]);
+  async function rawWeek() {
+   const read=await readEmployeeHours(proof,db.executor,'records','overview');
+   if(read.state!=='ready'||read.view!=='records'||read.data.state!=='ready')throw Error('Expected employee tablet records');
+   expect(read.data.weekBoundaries).toHaveLength(8);
+   return recordedWeek(read.data);
+  }
+  const original=await rawWeek(),period={startDate:original.weekStart,endDate:original.weekEnd};
+  async function paired(period:{startDate:string;endDate:string}){
+   const a=await readTimecards(proof,period,db.executor),b=await readTimecards(owner,period,db.executor);
+   if(a.state!=='ready'||b.state!=='ready')throw Error('Expected Employee and Owner timecards');
+   const employee=a.cards[0].card,management=b.cards.find(item=>item.card.employeeId===proof.employee.id)?.card;
+   expect(management?.recordedNanoseconds).toBe(employee.recordedNanoseconds);
+   expect(management?.breakNanoseconds).toBe(employee.breakNanoseconds);
+   return employee;
+  }
+  const workNs=(milliseconds:number)=>String(BigInt(milliseconds)*BigInt(1000000));
+  expect(original).toMatchObject({worked:Math.floor(after/1000),breaks:Math.floor(Math.min(15*60000,Math.floor(after/2))/1000)});
+  expect((await paired({startDate:addDays(period.startDate,-7),endDate:addDays(period.startDate,-1)}))).toMatchObject({recordedNanoseconds:workNs(2*3600000),breakNanoseconds:workNs(15*60000)});
+  expect((await paired(period)).recordedNanoseconds).toBe(workNs(after));
+  const proposedEnd=after+Math.min(15*60000,after);
+  const basis=corr(await readEmployeeHours(proof,db.executor,'corrections','list')).basis;
+  const proposal={operationId:randomUUID(),kind:'ENTRY_BOUNDARY',timeEntryId:f.entryId,proposedStartAt:at(-2*3600000),proposedEndAt:at(proposedEnd),reason:'Tablet recorded the end early'} as const;
+  expect((await submitEmployeeHoursCorrection(proof,{basis,command:proposal},db.executor)).status).toBe('recorded');
+  const queue=await readManagerTimeCorrections(owner,db.executor);
+  expect(queue).toMatchObject({state:'ready',requests:expect.arrayContaining([expect.objectContaining({id:proposal.operationId,status:'PENDING'})])});
+  expect((await paired(period)).recordedNanoseconds).toBe(workNs(after));
+  expect((await reviewTimeCorrection(owner,{operationId:randomUUID(),requestId:proposal.operationId,expectedRevision:1,decision:'APPROVE',note:'Confirmed the end time'},db.executor)).status).toBe('approved');
+  expect(corr(await readEmployeeHours(proof,db.executor,'corrections',proposal.operationId)).decisions[0]).toMatchObject({status:'APPROVED',note:'Confirmed the end time'});
+  expect(await readManagerTimeCorrections(owner,db.executor)).toMatchObject({state:'ready',requests:[]});
+  expect((await paired(period)).recordedNanoseconds).toBe(workNs(proposedEnd));
+  expect(await rawWeek()).toEqual(original);
+ } finally {await db.dispose();}
 });

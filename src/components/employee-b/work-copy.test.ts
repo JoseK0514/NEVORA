@@ -39,7 +39,7 @@ it('follows the copy rules: sentence case, no exclamation marks, no em dashes, n
 it('Signed-in Spanish (Nov 23, 2026): the glossary on Home and Schedule, tú, and English kept as it was', () => {
   const {en, es} = WORK_COPY;
   // Open shift is "Turno disponible"; clocking is "ponchar"; things to do is "Pendientes"; shift lead is "Líder de turno".
-  expect(es.openShifts).toBe('Turnos disponibles');expect(es.noOpenShifts).toBe('No hay turnos disponibles');expect(es.openToPickUp(1)).toBe('1 turno disponible para tomar');
+  expect(es.openShifts).toBe('Turnos disponibles');expect(es.postedShifts).toBe('Turnos publicados por la gerencia');expect(es.openToPickUp(1)).toBe('1 turno ofrecido por un compañero');
   expect(es.clockInOnTablet('Calle Loíza')).toBe('Poncha entrada en la tableta de Calle Loíza');expect(es.thingsToDo).toBe('Pendientes');expect(es.shiftLead).toBe('Líder de turno');
   expect(es.scTimeOff).toBe('Días libres');expect(es.scCallout).toBe('No puedo trabajar');
   for (const value of Object.values(es)) expect(say(value)).not.toMatch(/\b(usted|su|sus)\b/i);

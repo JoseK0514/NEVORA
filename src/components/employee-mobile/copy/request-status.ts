@@ -2,7 +2,7 @@
  * English and Puerto Rico Spanish (docs/design/voice.md: "Retirada", "gerente", "Por confirmar" kept for the pill words;
  * a request is "una solicitud", so its states are feminine). English is exactly as it was. */
 const en = {
-  timeOff: {PENDING: 'Waiting for approval', APPROVED: 'Approved', DENIED: 'Declined', CANCELLED: 'Withdrawn'} as Record<string, string>,
+  timeOff: {PENDING: 'Waiting for approval', APPROVED: 'Approved', DENIED: 'Declined', WITHDRAWN: 'Withdrawn', CANCELLED: 'Cancelled'} as Record<string, string>,
   recorded: 'Recorded history',
   released: 'Released assignment',
   previousApproval: 'Previous approval',
@@ -16,7 +16,7 @@ const en = {
   unknown: 'Open to check status',
 };
 const es: typeof en = {
-  timeOff: {PENDING: 'En espera de aprobación', APPROVED: 'Aprobada', DENIED: 'Rechazada', CANCELLED: 'Retirada'},
+  timeOff: {PENDING: 'En espera de aprobación', APPROVED: 'Aprobada', DENIED: 'Rechazada', WITHDRAWN: 'Retirada', CANCELLED: 'Cancelada'},
   recorded: 'Historial registrado',
   released: 'Asignación liberada',
   previousApproval: 'Aprobación anterior',

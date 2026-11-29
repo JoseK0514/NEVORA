@@ -7,6 +7,7 @@ import {assertEmployeeViewProof,employeeReadLimits,employeeViewGuards,readEmploy
 import {neonNotificationExecutor} from './notification-transactions';
 import {isManagementAuthorizationError} from './management-session';
 import {readActivePresentation} from '../workspace-presentation/service';
+import {readEmployeeAttentionDetail} from './employee-attention-receipts.server';
 import {listEmployeeTimeOffRequests} from './requests';
 import {readAvailabilityInputs} from './availability-inputs';
 import {resolveAvailabilityWeek} from '../scheduling/availability';
@@ -33,8 +34,16 @@ export async function readEmployeePlanning(proof:SessionMutationProof,executor:S
    const presentation=await readActivePresentation(workspace.id,guarded,{strict:true});
    const rows=selection!=='new'?await listEmployeeTimeOffRequests(proof.employee.id,guarded,selection==='list'?undefined:selection):[];
    enabled=presentation.modules.timeOff || rows.length > 0;
-   const requests:PlanningRequest[]=rows.map(r=>({id:r.id,startDate:r.startDate,endDate:r.endDate,startTime:r.startTime??null,endTime:r.endTime??null,note:r.reason??null,...(r.declineNote?{declineNote:r.declineNote}:{}),status:r.status,createdAt:r.createdAt,reviewedAt:r.reviewedAt??null,reviewer:r.reviewerName??null,...(r.ptoPolicyId?{ptoPolicyId:r.ptoPolicyId,ptoMinutes:r.ptoMinutes}:{}),...(r.ptoPolicyLabel?{ptoPolicyLabel:r.ptoPolicyLabel,ptoFullDayMinutes:r.ptoFullDayMinutes}:{}),...(r.cancelledAt?{cancelledAt:r.cancelledAt}:{}),...(r.enteredBy?{enteredBy:r.enteredBy}:{})}));
-   if((await readActivePresentation(workspace.id,guarded,{strict:true})).revision!==presentation.revision)throw Error('Modules changed');data={requests};
+   const requests:PlanningRequest[]=rows.map(r=>({id:r.id,startDate:r.startDate,endDate:r.endDate,startTime:r.startTime??null,endTime:r.endTime??null,note:r.reason??null,...(r.declineNote?{declineNote:r.declineNote}:{}),status:r.status,createdAt:r.createdAt,reviewedAt:r.reviewedAt??null,reviewer:r.reviewerName??null,...(r.ptoPolicyId?{ptoPolicyId:r.ptoPolicyId,ptoMinutes:r.ptoMinutes}:{}),...(r.ptoPolicyLabel?{ptoPolicyLabel:r.ptoPolicyLabel,ptoFullDayMinutes:r.ptoFullDayMinutes}:{}),...(r.cancelledAt?{cancelledAt:r.cancelledAt}:{}),...(r.cancelledByName?{cancelledByName:r.cancelledByName}:{}),...(r.withdrawnByEmployee?{withdrawnByEmployee:r.withdrawnByEmployee}:{}),...(r.enteredBy?{enteredBy:r.enteredBy}:{})}));
+   const row=requests[0];
+   // A read receipt is an explicit employee action on the displayed decision. Lists, forms and own withdrawals need none.
+   const attention=selection===row?.id && row.status!=='PENDING' && !row.withdrawnByEmployee
+     ? await readEmployeeAttentionDetail(proof,{kind:'TIME_OFF',id:row.id,version:''},executor) : null;
+   const receipt=attention?.state==='ready' && attention.detail.status===row.status
+     ? attention.read ? {state:'read'} : attention.intent ? {state:'unread',version:attention.ref.version,...attention.intent} : null
+     : null;
+   if((await readActivePresentation(workspace.id,guarded,{strict:true})).revision!==presentation.revision)throw Error('Modules changed');
+   data=receipt?{requests,receipt}:{requests};
   }else{
    const [{basis}]=await guarded.query<{basis:string}>(planningBasis(proof.employee.id,selection));
    const currentWeek=weekStartFor(businessDate(new Date(),workspace.timeZone)),week=selection==='normal'?currentWeek:selection;

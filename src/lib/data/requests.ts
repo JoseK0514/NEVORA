@@ -4,6 +4,7 @@ import { admitManagedLeaveSubmission } from '../workforce/leave-submission.serve
 import {admitLeaveReview,leaveScopeGuard,workforceLeaveFootprintSql} from '../workforce/leave-authority.server';
 import {listWorkforcePermissions,workforcePermissionStatements} from '../workforce/authority.server';
 import type {OperationalRead} from '../company-access/model';
+import { ownLeaveWithdrawalSql } from './employee-leave-withdrawal-sql';
 import { randomUUID } from "node:crypto";
 import {queryRows} from "@/lib/db";
 import {applicationSql} from "@/lib/data/app-sql";
@@ -31,6 +32,8 @@ export type TimeOffListItem = {
   /** When the request was decided or withdrawn (the employee's own requests only). */
   reviewedAt?: string;
   cancelledAt?: string;
+  cancelledByName?: string;
+  withdrawnByEmployee?: true;
   ptoPolicyId?: string;
   ptoMinutes?: number;
   ptoPolicyLabel?: string;
@@ -65,8 +68,10 @@ function mapRequest(row: unknown): TimeOffListItem {
     ...(item.owner_review_required === true ? { ownerReviewRequired: true } : {}),
     ...(item.pto_policy_id ? { ptoPolicyId: String(item.pto_policy_id), ptoMinutes: Number(item.pto_minutes) } : {}),
     ...(item.pto_policy_label ? { ptoPolicyLabel: String(item.pto_policy_label), ptoFullDayMinutes: Number(item.pto_full_day_minutes) } : {}),
-    ...(item.cancelled_at ? { cancelledAt: new Date(String(item.cancelled_at)).toISOString() } : {}),
+    ...(item.cancelled_at ? { cancelledAt: (item.cancelled_at instanceof Date ? item.cancelled_at : new Date(String(item.cancelled_at))).toISOString() } : {}),
     ...(item.reviewed_at ? { reviewedAt: item.reviewed_at instanceof Date ? item.reviewed_at.toISOString() : String(item.reviewed_at) } : {}),
+    ...(item.cancelled_by_name ? { cancelledByName: String(item.cancelled_by_name) } : {}),
+    ...(item.withdrawn_by_employee === true ? { withdrawnByEmployee: true as const } : {}),
     ...(item.reviewer_name ? { reviewerName: String(item.reviewer_name) } : {}),
   };
 }
@@ -94,6 +99,8 @@ export async function listEmployeeTimeOffRequests(employeeId: string, executor?:
        r.status,
        r.created_at,
        r.decline_note, r.reviewed_at, r.cancelled_at, r.pto_policy_id, r.pto_minutes,
+       (${ownLeaveWithdrawalSql}) AS withdrawn_by_employee,
+       canceller.first_name || ' ' || canceller.last_name AS cancelled_by_name,
        policy.label AS pto_policy_label, policy.full_day_minutes AS pto_full_day_minutes,
        to_jsonb(r)->>'requested_by_employee_id' AS requested_by_employee_id,
        CASE WHEN submitter.id<>r.employee_id THEN concat_ws(' ',submitter.first_name,submitter.last_name) END AS entered_by_name,
@@ -106,6 +113,7 @@ export async function listEmployeeTimeOffRequests(employeeId: string, executor?:
      JOIN employees e ON e.id = r.employee_id
      LEFT JOIN pto_policy_revisions policy ON policy.id=r.pto_policy_id
      LEFT JOIN employees rv ON rv.id = r.reviewed_by
+     LEFT JOIN employees canceller ON canceller.id = r.cancelled_by AND r.cancelled_at IS NOT NULL
      LEFT JOIN employees submitter ON submitter.id=to_jsonb(r)->>'requested_by_employee_id'
      WHERE r.employee_id = $1${requestId ? " AND r.id = $2" : ""}
      ORDER BY r.created_at DESC`,

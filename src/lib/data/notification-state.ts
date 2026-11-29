@@ -297,7 +297,9 @@ export function evaluateNotificationSource(intent: NotificationIntent, recipient
         const invitation=source.kind==='EXCHANGE' && record.status==='OPEN' && intent.type==='COVERAGE_INVITATION' && source.eligibleEmployeeIds?.includes(recipient.employeeId) && isSelfServiceRecipient(recipient);
         if(invitation && /^r:[1-9][0-9]*$/.test(intent.effectiveVersion) && /^r:[1-9][0-9]*$/.test(source.source.version) && Number(intent.effectiveVersion.slice(2))<=Number(source.source.version.slice(2)))effectiveVersion=intent.effectiveVersion;
         const terminal=source.kind==='EXCHANGE' && ['CANCELLED','EXPIRED'].includes(record.status) && intent.type===`${source.record.kind}_${record.status}` && [source.record.requestedByEmployeeId,source.record.targetEmployeeId].includes(recipient.employeeId);
-        if (['CANCELLED','EXPIRED','PENDING','OPEN','MANAGER_PENDING'].includes(record.status) && !invitation && !terminal) return rejected(intent,'request_resolved_or_seed');
+        const cancelledApproval = source.kind === 'TIME_OFF' && record.status === 'CANCELLED'
+            && !!source.record.cancelledAt && source.record.employeeId === recipient.employeeId && intent.type === 'TIME_OFF_CANCELLED';
+        if (['CANCELLED','EXPIRED','PENDING','OPEN','MANAGER_PENDING'].includes(record.status) && !invitation && !terminal && !cancelledApproval) return rejected(intent,'request_resolved_or_seed');
         if (source.kind==='EXCHANGE') {
             if (source.record.status==='EMPLOYEE_PENDING' && source.record.targetEmployeeId!==recipient.employeeId) return rejected(intent,'not_response_target');
             if (!isReviewRole(recipient) && source.record.targetShift && !recipient.allowedLocationIds.includes(source.record.targetShift.locationId)) return rejected(intent,'target_access_lost');

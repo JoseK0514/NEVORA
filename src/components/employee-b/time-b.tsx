@@ -21,9 +21,10 @@ import {addDays,weekStartFor} from '@/lib/date-utils';
 import {keepWhole} from '@/lib/keep-whole';
 import type {HoursDecision} from '@/lib/employee-hours';
 import type {TimecardsResult} from '@/lib/timecards/read-model';
+import {entryInTimecardPeriod} from '@/lib/timecards/project';
 import type {Period} from '@/lib/timecards/project';
 import type {EmployeeTimeCorrections,PublicCorrectionItem} from '@/lib/time-corrections/read-model';
-import {EARLIER_MAX,boardDuration,cardStatus,cardsHref,clockAt,clockRange,compactDuration,correctionStatus,dateKey,dayLong,dayMedium,entryHref,interval,issueText,kindLabel,rangeLabel,seconds,sentAt,span,statusWord,timeWeek,weekOf,type CardState,type Ready,type StatusTone} from '../employee-mobile/hours-model';
+import {EARLIER_MAX,boardDuration,cardStatus,cardsHref,clockAt,clockRange,compactDuration,correctionStatus,dateKey,dayLong,dayMedium,entryHref,interval,issueText,kindLabel,rangeLabel,seconds,sentAt,statusWord,timeWeek,weekOf,type CardState,type Ready,type StatusTone} from '../employee-mobile/hours-model';
 import {ERROR_SCREENS_COPY} from '@/components/error-screens-copy';
 
 /* Employee Time on the phone, Direction B (Jose approved the mock "Employee mobile, Direction B", Nov 6, 2026): the Time
@@ -108,6 +109,11 @@ const headChip=(status:{word:string;tone:StatusTone;open?:boolean},declined=fals
 
 /* ---------- Time tab ---------- */
 
+export function RecordedWeekNote({start,partial,lang}:{start:string;partial:boolean;lang:PortalLang}){
+ const t=timeCopy(lang);
+ return <>{partial?t.recentOnly:t.includeBreaks}{' '}<Link href={cardsHref(weekOf(start))}>{t.timecardWithCorrections}</Link></>;
+}
+
 export function TimeTabB({data}:{data:Ready}){
  const context=useContext(HoursBContext),{lang,T,W}=useTimeWords(),m=timeWeek(data,lang),zone=m.zone,current=m.current;
  const clockAtText=(at:string)=>clockAt(at,zone,lang);
@@ -146,7 +152,7 @@ export function TimeTabB({data}:{data:Ready}){
     {m.week.length?null:<li className="b-li"><p className="eb-quiet">{T.noTimeYet}</p></li>}
     <BAddRow href="/app/my-time?view=corrections&edit=new" icon={<PencilSimpleIcon weight="bold"/>}>{T.fixMissed}</BAddRow>
    </BList>
-   <BCardNote>{T.includeBreaks}</BCardNote>
+   <BCardNote><RecordedWeekNote start={m.weekStart} partial={m.partial} lang={lang}/></BCardNote>
   </BCard>
   {/* Final polish (Nov 20, 2026): last week and the corrections are one column (the Home's eb-side), so on desktop the
     * second card follows the first instead of waiting for the left column's row. Phones stack them as before. */}
@@ -224,9 +230,9 @@ function ChosenWeekB({data,period}:{data:Extract<TimecardsResult,{state:'ready'}
   {entries.length?<>
    <div className="eb-sum"><p className="eb-sum__big"><Dur value={seconds(card.recordedNanoseconds)}/></p><p className="eb-sum__line">{T.hoursIncludes(boardDuration(seconds(card.breakNanoseconds)))}</p>
     {notes.map(note=><p className="eb-sum__line eb-sum__line--warn" key={note}>{note}</p>)}</div>
-   <BList label={T.days}>{entries.map(entry=>{const length=span(entry.startAt,entry.endAt),date=dateKey(entry.startAt,card.timeZone),times=clockRange(entry.startAt,entry.endAt,card.timeZone,lang);
+   <BList label={T.days}>{entries.map(entry=>{const slice=entryInTimecardPeriod(card,entry),date=dateKey(slice.startAt,card.timeZone),times=clockRange(slice.startAt,slice.endAt,card.timeZone,lang);
     return <BRow key={entry.id} href={cardsHref(period)+'&entry='+encodeURIComponent(entry.id)} lead={<BDay date={date} lang={lang}/>} title={<span id={'b-hours-card-entry-'+entry.id}><span className="b-sr">{dayLong(date,lang)}, </span><DayRange text={keepWhole(times)}/></span>}
-     end={length===null?<span className="eb-val eb-val--teal">{T.inProgress}</span>:<BValue><Dur value={length}/></BValue>}/>;})}</BList>
+     end={slice.endAt===null?<span className="eb-val eb-val--teal">{T.inProgress}</span>:<BValue><Dur value={slice.seconds}/></BValue>}/>;})}</BList>
   </>:<p className="eb-quiet">{T.noHoursThisWeek}</p>}
  </BCard>;
 }

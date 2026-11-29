@@ -8,7 +8,7 @@ const en = {
   partOfDay: (range: string) => 'Part of day · ' + range,
   days: (n: number) => n + ' days',
   allDay: 'All day',
-  status: {PENDING: 'Waiting', APPROVED: 'Approved', DENIED: 'Declined', CANCELLED: 'Withdrawn'} as Record<string, string>,
+  status: {PENDING: 'Waiting', APPROVED: 'Approved', DENIED: 'Declined', WITHDRAWN: 'Withdrawn', CANCELLED: 'Cancelled'} as Record<string, string>,
   openToCheck: 'Open to check',
   /** "Oct 26 at 3:00 PM" */
   at: (day: string, time: string) => day + ' at ' + time,
@@ -24,7 +24,7 @@ const es: typeof en = {
   partOfDay: (range: string) => 'Parte del día · ' + range,
   days: (n: number) => n + ' días',
   allDay: 'Todo el día',
-  status: {PENDING: 'En espera', APPROVED: 'Aprobada', DENIED: 'Rechazada', CANCELLED: 'Retirada'} as Record<string, string>,
+  status: {PENDING: 'En espera', APPROVED: 'Aprobada', DENIED: 'Rechazada', WITHDRAWN: 'Retirada', CANCELLED: 'Cancelada'} as Record<string, string>,
   openToCheck: 'Abrir para revisar',
   /** "26 oct a las 3:00 p. m." · "a la 1:00 p. m." */
   at: (day: string, time: string) => day + (/^1:/.test(time) ? ' a la ' : ' a las ') + time,

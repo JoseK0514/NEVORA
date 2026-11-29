@@ -1,10 +1,8 @@
-import { CorpButtonLink, CorpCard } from "@/components/corp/corp";
 import { OwnerOnlyNotice } from "@/components/owner-only-notice";
 import { requireSessionMutationProof } from "@/lib/auth/session";
 import { RequestHub } from "./request-hub";
 import { currentPresentation } from "@/lib/workspace-presentation/current.server";
 import { listEmployeeTimeOffRequests } from "@/lib/data/requests";
-import { getWorkspace } from "@/lib/data/workspaces";
 import {ResponsiveEmployeeRequests} from "@/components/employee-mobile/requests";
 import {employeeViewAuthority} from "@/lib/employee-view-authority.server";
 import { readPageLang } from "@/lib/i18n/page-lang.server";
@@ -28,15 +26,8 @@ export default async function RequestsHubPage() {
   const { modules } = await currentPresentation();
   // Signature: the hub shows the person's own time-off requests (the same read as Time off's My requests).
   // A failed read shows as unavailable, never as "no requests".
-  const [requests, timeZone] = modules.timeOff ? await Promise.all([
-    listEmployeeTimeOffRequests(employee.id).catch(() => null),
-    getWorkspace().then(workspace => workspace.timeZone).catch(() => "UTC"),
-  ]) : [undefined, "UTC"];
-  return <><ResponsiveEmployeeRequests mode="hub" authority={employeeViewAuthority(proof,'requests')}><RequestHub modules={modules} requests={requests} timeZone={timeZone} lang={lang} /></ResponsiveEmployeeRequests>
-    {!modules.timeOff || !modules.marketplace ? <CorpCard ariaLabel={lang === "es" ? "Solicitudes existentes" : "Existing requests"}>
-      <div className="c-card__body">
-        {!modules.timeOff ? <CorpButtonLink href="/app/requests" kind="secondary" full>{lang === "es" ? "Ver mis solicitudes de días libres" : "View my time-off requests"}</CorpButtonLink> : null}
-        {!modules.marketplace ? <CorpButtonLink href="/app/exchange?tab=requests" kind="secondary" full>{lang === "es" ? "Ver mis solicitudes de turno" : "View my shift requests"}</CorpButtonLink> : null}
-      </div>
-    </CorpCard> : null}</>;
+  const requests = modules.timeOff ? await listEmployeeTimeOffRequests(employee.id).catch(() => null) : undefined;
+  return <ResponsiveEmployeeRequests mode="hub" authority={employeeViewAuthority(proof,'requests')}>
+    <RequestHub modules={modules} requests={requests} lang={lang}/>
+  </ResponsiveEmployeeRequests>;
 }

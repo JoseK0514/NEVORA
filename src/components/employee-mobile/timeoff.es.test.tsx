@@ -53,7 +53,19 @@ it('the shared parts speak Spanish when asked and English by default',()=>{
  const declinedCard=renderToStaticMarkup(<TimeOffRequestCard request={{...decided,status:'DENIED',declineNote:'Ya hay dos personas de vacaciones.'}} zone="America/New_York" lang="es"/>);
  expect(declinedCard).toContain('Motivo del rechazo');
  expect(declinedCard).toContain('Ya hay dos personas de vacaciones.');
- const row=renderToStaticMarkup(<TimeOffListRow request={{...decided,status:'CANCELLED'}} href="/x" lang="es"/>);
+ const row=renderToStaticMarkup(<TimeOffListRow request={{...decided,status:'CANCELLED',reviewer:null,withdrawnByEmployee:true}} href="/x" lang="es"/>);
  expect(row).toContain('>Retirada<');
- expect(renderToStaticMarkup(<TimeOffListRow request={{...decided,status:'CANCELLED'}} href="/x"/>)).toContain('>Withdrawn<');
+ expect(renderToStaticMarkup(<TimeOffListRow request={{...decided,status:'CANCELLED',reviewer:null,withdrawnByEmployee:true}} href="/x"/>)).toContain('>Withdrawn<');
+});
+
+it('attributes cancellation to its recorded actor and time, keeping an unknown historical actor neutral',()=>{
+ const original={...request('r','CANCELLED','2026-11-12','2026-11-12'),reviewer:'First Approver',reviewedAt:'2026-11-03T18:00:00Z'};
+ const cancellation={...original,cancelledAt:'2026-11-06T20:45:00Z',cancelledByName:'Second Manager'};
+ expect(timeOffDecision(cancellation,'America/Puerto_Rico').title).toBe('Cancelled by Second Manager');
+ expect(timeOffDecision(cancellation,'America/Puerto_Rico').detail?.replace(/ /g,' ')).toBe('Nov 6, 4:45 PM');
+ expect(timeOffDecision(cancellation,'America/Puerto_Rico','es').title).toBe('Cancelada por Second Manager');
+ expect(timeOffDecision(original,'America/Puerto_Rico')).toEqual({by:null,title:'Cancelled',detail:null});
+ const withdrawal={...original,reviewer:null,withdrawnByEmployee:true as const};
+ expect(timeOffDecision(withdrawal,'America/Puerto_Rico','es').title).toBe('La retiraste');
+ expect(timeOffDecision(withdrawal,'America/Puerto_Rico').detail?.replace(/ /g,' ')).toBe('Nov 3, 2:00 PM');
 });

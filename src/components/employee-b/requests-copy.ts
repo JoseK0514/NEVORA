@@ -9,7 +9,7 @@ export type RequestsLang = FormatLang;
 const en = {
   // Shared pieces
   signIn: 'Sign in', tryAgain: 'Try again', refresh: 'Refresh', review: 'Review',
-  noOpenShiftsNow: 'No open shifts right now', noOpenShiftsSub: 'When a teammate offers a shift you can work, it shows here.',
+  noOpenShiftsNow: 'No coworker offers right now', noOpenShiftsSub: 'When a teammate offers a shift you can work, it shows here.',
   getAlerts: 'Get alerts on this device',
   // Requests (the tab)
   requests: 'Requests', requestTimeOff: 'Request time off', atAGlance: 'Your requests at a glance',
@@ -44,7 +44,7 @@ const en = {
   ends: (day: string) => `ends ${day}`, nextWeek: 'Next week',
   noShiftPickup: 'Your workplace doesn’t use shift pickup in NEVORA.', openShiftsCouldntCheck: 'Open shifts couldn’t be checked.',
   youCanPickUp: 'You can pick up', stillChecking: 'We’re still checking whether you can take some shifts. Refresh to try again.',
-  couldntCheckThese: 'We couldn’t check these shifts', seeEveryPosted: 'See every posted shift', pickupResult: 'Your pickup result',
+  couldntCheckThese: 'We couldn’t check these shifts', pickupResult: 'Your pickup result',
   // For you and My requests
   withTeammate: 'With teammate', shiftRequestsOff: 'Shift requests are turned off for your company.',
   incomingCouldntCheck: 'Incoming swaps couldn’t be checked. Refresh to try again.', activityCouldntCheck: 'Your request activity couldn’t be checked. Refresh to try again.',
@@ -71,7 +71,7 @@ const en = {
 
 const es: typeof en = {
   signIn: 'Iniciar sesión', tryAgain: 'Intentar de nuevo', refresh: 'Actualizar', review: 'Revisar',
-  noOpenShiftsNow: 'No hay turnos disponibles ahora', noOpenShiftsSub: 'Cuando un compañero ofrezca un turno que puedes trabajar, aparecerá aquí.',
+  noOpenShiftsNow: 'Tus compañeros no han ofrecido turnos', noOpenShiftsSub: 'Cuando un compañero ofrezca un turno que puedes trabajar, aparecerá aquí.',
   getAlerts: 'Recibir alertas en este dispositivo',
   requests: 'Solicitudes', requestTimeOff: 'Pedir días libres', atAGlance: 'Tus solicitudes de un vistazo',
   waiting: 'En espera', waitingMeta: 'de tu gerente o un compañero', needsYourAnswer: 'Por responder',
@@ -101,7 +101,7 @@ const es: typeof en = {
   ends: (day: string) => `termina ${day}`, nextWeek: 'Próxima semana',
   noShiftPickup: 'Tu trabajo no usa la opción de tomar turnos en NEVORA.', openShiftsCouldntCheck: 'No pudimos verificar los turnos disponibles.',
   youCanPickUp: 'Puedes tomar', stillChecking: 'Todavía estamos verificando si puedes tomar algunos turnos. Actualiza para intentarlo de nuevo.',
-  couldntCheckThese: 'No pudimos verificar estos turnos', seeEveryPosted: 'Ver todos los turnos publicados', pickupResult: 'Resultado de tu solicitud de turno',
+  couldntCheckThese: 'No pudimos verificar estos turnos', pickupResult: 'Resultado de tu solicitud de turno',
   withTeammate: 'Con compañero', shiftRequestsOff: 'Los cambios de turno están desactivados en tu empresa.',
   incomingCouldntCheck: 'No pudimos verificar los cambios que te enviaron. Actualiza para intentarlo de nuevo.', activityCouldntCheck: 'No pudimos verificar la actividad de tus solicitudes. Actualiza para intentarlo de nuevo.',
   noSwapsNeedAnswer: 'Ningún cambio necesita tu respuesta', noSwapsSub: 'Una solicitud dirigida a ti aparecerá aquí.',

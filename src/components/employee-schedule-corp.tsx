@@ -129,7 +129,7 @@ export function EmployeeScheduleCorp(props: EmployeeMyScheduleProps) {
     })) : null;
     return <CorpPage className="c-esched" labelledBy="open-title">
     {/* Direction B: the phone screen (phones only). */}
-    <OpenShiftsB backHref={`/app/schedule?week=${weekStart}`} rows={bRows} empty={!!open && !open.available.length && !open.requested.length} unavailableHref="/app/exchange?tab=available"
+    <OpenShiftsB weekStart={weekStart} backHref={`/app/schedule?week=${weekStart}`} rows={bRows} empty={!!open && !open.available.length && !open.requested.length} unavailableHref="/app/exchange?tab=available"
       blocked={open?.unavailable?.length ? <BlockedOpenShifts shifts={open.unavailable} /> : null} note={t.confirmsNote} lang={lang} />
     <CorpNav back={{ href: `/app/schedule?week=${weekStart}`, label: t.schedule }} title={t.openShifts} titleId="open-title" />
     <OpenShiftCards open={props.openShifts} weekStart={weekStart} lang={lang} t={t} />

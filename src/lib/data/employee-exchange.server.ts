@@ -1,4 +1,5 @@
-import {readEmployeeExchangeCounts} from './employee-exchange-counts.server';
+import {isEmployeeActivityMonth} from '../employee-activity-month';
+import {employeeExchangeScopeGuard,readEmployeeExchangeCounts} from './employee-exchange-counts.server';
 import 'server-only';
 import {randomUUID} from 'node:crypto';
 import type {SessionMutationProof} from '../shift-changes/types';
@@ -8,7 +9,7 @@ import {employeeRequestId,exchangeSummary,calloutSummary,exchangeSlot,employeeHi
 import {assertEmployeeViewProof,employeeReadLimits,employeeViewGuards,readEmployeeWorkspace} from './employee-profile.server';
 import {neonNotificationExecutor} from './notification-transactions';
 import {isManagementAuthorizationError} from './management-session';
-import {sqlNotificationStateRepository,notificationReadSql} from './notification-state';
+import {sqlNotificationStateRepository} from './notification-state';
 import {readActivePresentation} from '../workspace-presentation/service';
 import {getExchange,listIncomingSwaps,listEmployeeExchangeActivity,type ExchangeRecord} from './exchanges';
 import {getCallout,listEmployeeCallouts,shownCalloutTerms,type CalloutRecord} from './callouts';
@@ -17,15 +18,13 @@ import {readShiftChangeAvailability} from './shift-changes';
 const active=['OPEN','EMPLOYEE_PENDING','MANAGER_PENDING'];
 const reasonLabels:Record<string,string>={ILLNESS:'Illness / sick',FAMILY_EMERGENCY:'Family emergency',TRANSPORTATION:'Transportation issue',SCHOOL:'School conflict',PERSONAL_EMERGENCY:'Personal emergency',OTHER:'Other'};
 /** Minimal Employee list/detail view. Existing source readers and the final command planner remain authoritative. */
-export async function readEmployeeExchange(proof:SessionMutationProof,executor:SqlExecutor=neonNotificationExecutor(),selection:string|null=null):Promise<EmployeeExchangeSnapshot>{
- try{assertEmployeeViewProof(proof);if(selection!==null&&!employeeRequestId(selection))throw Error('selection');}catch{return {state:'unavailable',reason:'access_denied'};}
+export async function readEmployeeExchange(proof:SessionMutationProof,executor:SqlExecutor=neonNotificationExecutor(),selection:string|null=null,historyMonth:string|null=null):Promise<EmployeeExchangeSnapshot>{
+ try{assertEmployeeViewProof(proof);if((selection!==null&&!employeeRequestId(selection))||(historyMonth!==null&&(!isEmployeeActivityMonth(historyMonth)||selection!==null)))throw Error('selection');}catch{return {state:'unavailable',reason:'access_denied'};}
  try{
   const signal=AbortSignal.timeout(8000),workspace=await readEmployeeWorkspace(executor,signal),guards=[...employeeReadLimits,...employeeViewGuards(proof,workspace)];
   let locationScope:string[]|null=null;
   // Bind the captured permission scope through every later transaction, including final lease admission.
-  const scopeGuards=():SqlStatement[]=>locationScope===null?[]:[{text:`SELECT (CASE WHEN EXISTS(
-   SELECT 1 FROM (${notificationReadSql.recipient()}) current_access WHERE allowed_location_ids=$2::text[])
-   THEN '1' ELSE 'management_authorization' END)::integer AS employee_location_scope_guard`,values:[proof.employee.id,locationScope]}];
+  const scopeGuards=():SqlStatement[]=>locationScope===null?[]:[employeeExchangeScopeGuard(proof.employee.id,locationScope)];
   const guarded:SqlExecutor={
    async query<T>(statement:SqlStatement){const admission=[...guards,...scopeGuards()];const rows=await executor.transaction([...admission,statement,...employeeViewGuards(proof,workspace),...scopeGuards()],signal);return rows[admission.length] as T[];},
    async transaction(statements:SqlStatement[]){const admission=[...guards,...scopeGuards()];const rows=await executor.transaction([...admission,...statements,...employeeViewGuards(proof,workspace),...scopeGuards()],signal);return rows.slice(admission.length,admission.length+statements.length);},
@@ -39,7 +38,8 @@ export async function readEmployeeExchange(proof:SessionMutationProof,executor:S
   const permittedCallout=(row:CalloutRecord)=>row.employeeId===own&&allowed.has(row.locationId);
   let incoming:RequestSummary[]|null=selection===null?[]:null,activity:RequestSummary[]|null=selection===null?[]:null,detail:EmployeeRequestDetail|null=null;
   if(selection===null){
-   const [received,mine,reports]=await Promise.all([listIncomingSwaps(own,guarded).catch(()=>null),listEmployeeExchangeActivity(own,guarded).catch(()=>null),listEmployeeCallouts(own,guarded).catch(()=>null)]);
+   const period=historyMonth?{month:historyMonth,timeZone:workspace.timeZone}:undefined;
+   const [received,mine,reports]=await Promise.all([listIncomingSwaps(own,guarded).catch(()=>null),listEmployeeExchangeActivity(own,guarded,period).catch(()=>null),listEmployeeCallouts(own,guarded,period).catch(()=>null)]);
    incoming=received===null?null:received.filter(row=>permitted(row)&&row.targetEmployeeId===own&&row.status==='EMPLOYEE_PENDING').map(row=>exchangeSummary(row,own)!);
    activity=mine===null||reports===null?null:[
     ...mine.filter(row=>permitted(row)&&!(row.targetEmployeeId===own&&row.requestedByEmployeeId!==own&&row.status==='EMPLOYEE_PENDING')).map(row=>exchangeSummary(row,own)!),
@@ -92,11 +92,11 @@ export async function readEmployeeExchange(proof:SessionMutationProof,executor:S
   }
   // A participant can finish an existing request after intake closes. Keep the
   // off state for employees who have no permitted requests to review.
-  const enabled = presentation.modules.marketplace || !!detail || !!incoming?.length || !!activity?.length;
+  const enabled = presentation.modules.marketplace || !!detail || !!incoming?.length || !!activity?.length || (selection === null && (incoming === null || activity === null));
   const exchangeCounts=await readEmployeeExchangeCounts(proof,workspace,guarded,enabled);
   const current=await readActivePresentation(workspace.id,guarded,{strict:true});
   if(current.revision!==presentation.revision)throw Error('Modules changed');
   const [lease]=await guarded.query<{observedAt:string;validForMs:number}>({text:`SELECT clock_timestamp()::text AS "observedAt",LEAST(45000,FLOOR(EXTRACT(EPOCH FROM (expires_at-clock_timestamp()))*1000))::integer AS "validForMs" FROM employee_sessions WHERE employee_id=$1 AND token_hash=$2`,values:[own,proof.sessionTokenHash]});
-  return parseEmployeeExchange({state:'ready',kind:'exchange',authority:employeeViewAuthority(proof,'exchange'),...lease,exchangeCounts,timeZone:workspace.timeZone,enabled,selection,incoming,activity,detail});
+  return parseEmployeeExchange({state:'ready',kind:'exchange',...(historyMonth?{historyMonth}:{}),authority:employeeViewAuthority(proof,'exchange'),...lease,exchangeCounts,timeZone:workspace.timeZone,enabled,selection,incoming,activity,detail});
  }catch(error){return {state:'unavailable',reason:isManagementAuthorizationError(error)?'access_denied':'read_failed'};}
 }

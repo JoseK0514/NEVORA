@@ -35,6 +35,16 @@ it('request_status_version_and_persisted_outcome_expiry_are_authoritative',()=>{
  expect(evaluateNotificationSource({...outcome,effectiveVersion:'PENDING'},access,request,now).deliverable).toBe(false);
  expect(evaluateNotificationSource(outcome,access,request,new Date(intent.expiresAt)).deliverable).toBe(false);
 });
+it('opens only the employee’s current management cancellation, never a pending withdrawal or superseded approval',()=>{
+ const request={kind:'TIME_OFF' as const,source:{kind:'TIME_OFF' as const,id:'r',version:'CANCELLED'},updatedAt:now.toISOString(),
+  record:{id:'r',employeeId:'employee',employeeName:'Test',status:'CANCELLED' as const,startDate:'2026-10-09',endDate:'2026-10-09',createdAt:'2026-10-01T12:00:00Z',cancelledAt:now.toISOString()}};
+ const notice={...intent,type:'TIME_OFF_CANCELLED',source:request.source,effectiveVersion:'CANCELLED',purpose:'EVENT' as const};
+ expect(evaluateNotificationSource(notice,access,request,now)).toMatchObject({deliverable:true,destination:'/app/requests?tab=my&requestId=r'});
+ expect(evaluateNotificationSource(notice,access,{...request,record:{...request.record,cancelledAt:undefined,withdrawnByEmployee:true}},now).deliverable).toBe(false);
+ expect(evaluateNotificationSource({...notice,type:'TIME_OFF_APPROVED'},access,request,now).deliverable).toBe(false);
+ expect(evaluateNotificationSource(notice,{...access,employeeId:'other'},request,now).deliverable).toBe(false);
+});
+
 it('individual_summary_seeds_are_never_deliverable',()=>{
  expect(evaluateNotificationSource({...intent,purpose:'SUMMARY'}, {...access,role:'MANAGER'},availability,new Date('2026-10-06T13:00:00Z')).deliverable).toBe(false);
 });

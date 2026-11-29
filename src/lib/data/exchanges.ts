@@ -1,3 +1,5 @@
+import {waitingStatus} from '../employee-requests';
+import type { ActivityPeriod } from '../employee-activity-month';
 import { databaseDate as dateValue } from './database-date';
 import { heldShiftEditSql } from './held-edits-sql';
 import {projectShiftChangeState} from '../shift-changes/maintenance';
@@ -475,16 +477,17 @@ export async function listIncomingSwaps(employeeId: string, executor?: SqlExecut
 export async function listEmployeeExchangeActivity(
   employeeId: string,
   executor?: SqlExecutor,
+  period?: ActivityPeriod,
 ): Promise<ExchangeRecord[]> {
   const sql = executor ? {query:(text:string,values:unknown[]=[])=>executor.query({text,values})} : applicationSql();
   const rows = queryRows(
     await sql.query(
     `${EXCHANGE_SELECT}
-     WHERE x.requested_by_employee_id = $1
-        OR x.target_employee_id = $1
-     ORDER BY x.created_at DESC
-     LIMIT 20`,
-    [employeeId],
+     WHERE (x.requested_by_employee_id = $1 OR x.target_employee_id = $1)
+       ${period ? "AND x.created_at >= ($2::date::timestamp AT TIME ZONE $3) AND x.created_at < (($2::date + interval '1 month') AT TIME ZONE $3)" : ""}
+       ORDER BY x.created_at DESC, x.id DESC
+       ${period ? "" : "LIMIT 20"}`,
+      period ? [employeeId, period.month + '-01', period.timeZone] : [employeeId],
     ),
   );
 
@@ -496,10 +499,9 @@ export const ownShiftActivity=(row:{requestedByEmployeeId?:string|null;targetEmp
  row.requestedByEmployeeId===own||row.targetEmployeeId===own&&row.status!=='EMPLOYEE_PENDING';
 
 /** Requests needs both projections from one SQL snapshot and one effective-status
- * clock. Include all potentially incoming rows (some may have effectively expired)
- * plus the latest 20 other participant rows, then apply the history limit after
- * canonical projection. Existing marketplace readers and their limits stay separate. */
-export async function listEmployeeRequestExchanges(employeeId:string,executor:SqlExecutor):Promise<{incoming:number;recent:ExchangeRecord[]}> {
+ * clock. Include every potentially waiting row plus the latest 20 participant rows.
+ * Apply scope and effective status before projecting recent and waiting requests. */
+export async function listEmployeeRequestExchanges(employeeId:string,executor:SqlExecutor,allowed:ReadonlySet<string>):Promise<{incoming:number;recent:ExchangeRecord[]}> {
  const rows=await executor.query({text:`WITH request_candidates AS (
    (SELECT x.id FROM shift_exchanges x
     WHERE x.requested_by_employee_id = $1
@@ -507,15 +509,16 @@ export async function listEmployeeRequestExchanges(employeeId:string,executor:Sq
     ORDER BY x.created_at DESC,x.id DESC LIMIT 20)
    UNION
    SELECT x.id FROM shift_exchanges x
-    WHERE x.target_employee_id = $1 AND x.status = 'EMPLOYEE_PENDING'
+    WHERE (x.target_employee_id = $1 OR x.requested_by_employee_id = $1)
+      AND x.status IN ('OPEN','EMPLOYEE_PENDING','MANAGER_PENDING')
   )
   ${exchangeSelect('statement_timestamp()')}
   WHERE x.id IN (SELECT id FROM request_candidates)
   ORDER BY x.created_at DESC,x.id DESC`,values:[employeeId]});
- const activity=rows.map(mapExchange);
+ const activity=rows.map(mapExchange).filter(row=>allowed.has(row.sourceShift.locationId)&&(!row.targetShift||allowed.has(row.targetShift.locationId)));
  return {
   incoming:activity.filter(row=>row.kind==='SWAP'&&row.targetEmployeeId===employeeId&&row.status==='EMPLOYEE_PENDING').length,
-  recent:activity.filter(row=>ownShiftActivity(row,employeeId)).slice(0,20),
+  recent:activity.filter(row=>ownShiftActivity(row,employeeId)).filter((row,index)=>index<20||waitingStatus(row.status)),
  };
 }
 

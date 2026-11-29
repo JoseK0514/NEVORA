@@ -1,5 +1,6 @@
 'use client';
 
+import {ExchangeHistoryFilter} from '../employee-mobile/exchange-history-filter';
 import {reasonNotice} from '@/lib/shift-changes/eligibility-reasons';
 import Link from 'next/link';
 import {useEffect, useRef, type ReactNode} from 'react';
@@ -16,6 +17,7 @@ import type {OpenEmployeeShift} from '@/lib/employee-requests';
 import type {EmployeeRequestDetail, HistorySlot, RequestSlot, RequestSummary} from '@/lib/employee-exchange';
 import {addDays, formatTime} from '@/lib/date-utils';
 import {keepWhole} from '@/lib/keep-whole';
+import {PostedShiftsLink} from './posted-shifts-link';
 import {workCopy} from './work-copy';
 import {usePortalLang} from '@/lib/i18n/portal-lang';
 import {REQUESTS_COPY, pillIn, requestsCopy, spanIn, type RequestsLang} from './requests-copy';
@@ -91,14 +93,14 @@ export function OpenShiftsB({state, enabled, failed, refreshing, onRefresh, resu
       {state ?? (enabled === false ? <BCard><BText status>{copy.noShiftPickup}</BText></BCard> : <>
         {results}
         {/* Round 2 (R3): the list leads (its card lifts over the band); every state's first card ends with the link. */}
-        {failed ? <BCard><div className="eb-status"><p className="b-state" role="status">{copy.openShiftsCouldntCheck}</p><BButton kind="quiet" full disabled={refreshing} onClick={onRefresh}>{copy.tryAgain}</BButton></div><PostedLink/></BCard> : <>
+        {failed ? <BCard><div className="eb-status"><p className="b-state" role="status">{copy.openShiftsCouldntCheck}</p><BButton kind="quiet" full disabled={refreshing} onClick={onRefresh}>{copy.tryAgain}</BButton></div><PostedShiftsLink lang={lang}/></BCard> : <>
           {rows.length ? <BCard id="b-open-eligible" title={copy.youCanPickUp} count={rows.length}>
             <BList>{rows.map(row => <OpenShiftRow key={row.shift.id} row={row}/>)}</BList>
             {note ? <BCardNote>{note}</BCardNote> : null}
-            <PostedLink/>
+            <PostedShiftsLink lang={lang}/>
           </BCard> : unconfirmed.length ? <BCard><div className="eb-status"><p className="b-state" role="status">{copy.stillChecking}</p>
-            <BButton kind="quiet" full disabled={refreshing} onClick={onRefresh}>{copy.refresh}</BButton></div><PostedLink/></BCard>
-            : <BCard><OpenShiftsEmptyB/><PostedLink/></BCard>}
+            <BButton kind="quiet" full disabled={refreshing} onClick={onRefresh}>{copy.refresh}</BButton></div><PostedShiftsLink lang={lang}/></BCard>
+            : <BCard><OpenShiftsEmptyB/><PostedShiftsLink lang={lang}/></BCard>}
           {unconfirmed.length ? <BCard id="b-open-unconfirmed" title={copy.couldntCheckThese}><BList>{unconfirmed.map(row => <BRow key={row.id} title={keepWhole(spanIn(`${dayB(row.date)} · ${formatTime(row.startTime)}`, lang))}
             sub={row.notice ? `${row.location} · ${reasonNotice(row.notice, lang)}` : row.location}/>)}</BList></BCard> : null}
           {refused.length ? <WhyNot refused={refused}/> : null}
@@ -109,13 +111,6 @@ export function OpenShiftsB({state, enabled, failed, refreshing, onRefresh, resu
       </>)}
     </BStack>
   </BScreen>;
-}
-
-/** Final polish, round 2 (R3): the way to every posted shift is the foot of the Open shifts card (a teal text link under a
- * hairline), not a lone card above the list. The same destination as before. */
-function PostedLink() {
-  const copy = requestsCopy(usePortalLang());
-  return <p className="eb-cardfoot"><Link className="b-link" href="/app/exchange/open-shifts">{copy.seeEveryPosted}<CaretRightIcon size={16} weight="bold" aria-hidden="true"/></Link></p>;
 }
 
 /** A pickup's outcome and recovery, as one card (its shift has left the list). */
@@ -136,7 +131,8 @@ export type ExchangeRowB = {row: RequestSummary; href: string; title: string; su
  * pane; Enter also moves focus into the pane. */
 export type ExchangeSplitB = {chosen: string; onChoose: (id: string, keyboard: boolean) => void; pane: ReactNode};
 
-export function ExchangeListB({mode, state, enabled, recoveries, rows, split}: {
+export function ExchangeListB({mode, state, enabled, recoveries, rows, split, historyMonth=null}: {
+  historyMonth?: string | null;
   mode: 'incoming' | 'mine'; state: ReactNode; enabled: boolean | null; recoveries: ReactNode;
   /** null: couldn't be checked. */
   rows: ExchangeRowB[] | null;
@@ -145,17 +141,18 @@ export function ExchangeListB({mode, state, enabled, recoveries, rows, split}: {
   const tab: ExchangeTab = mode === 'incoming' ? 'foryou' : 'mine';
   const waiting = mode === 'incoming' && rows ? rows.length : null;
   const paned = split && rows?.length ? split : null;
-  const copy = requestsCopy(usePortalLang());
+  const lang = usePortalLang(), copy = requestsCopy(lang);
   const list = rows?.length ? <BList>{rows.map(item => <li key={item.row.id} className="b-li"><BRowLink item={item} split={paned}/></li>)}</BList> : null;
   return <BScreen back>
     <ExchangeHeroB tab={tab} tabs={enabled !== false} counts={{foryou: waiting}}/>
     <BStack>
-      {state ?? (enabled === false ? <BCard><BText status>{copy.shiftRequestsOff}</BText></BCard> : <>
+      {!state && mode === 'mine' ? <BCard><ExchangeHistoryFilter lang={lang} month={historyMonth}/></BCard> : null}
+      {state ?? (historyMonth && rows?.length === 0 ? <BCard><BText status>{lang==='es'?'No enviaste ni recibiste solicitudes ese mes.':'You have no shift requests from this month.'}</BText></BCard> : enabled === false ? <BCard><BText status>{copy.shiftRequestsOff}</BText></BCard> : <>
         {recoveries}
         {rows === null ? <BCard><BText status>{mode === 'incoming' ? copy.incomingCouldntCheck : copy.activityCouldntCheck}</BText></BCard>
           // Review B6 (NV-290): For you is a titled card, like Open shifts' "You can pick up".
           : mode === 'incoming' ? <BCard id="b-exchange-foryou" title={copy.needsYourAnswer} count={rows.length || undefined}>{list ?? <BEmpty icon={<ArrowsLeftRightIcon weight="bold"/>} title={copy.noSwapsNeedAnswer} sub={copy.noSwapsSub}/>}</BCard>
-          : rows.length ? <BCard id="b-exchange-activity" title={copy.recentActivity}>{list}</BCard>
+          : rows.length ? <BCard id="b-exchange-activity" title={historyMonth ? (lang==='es'?'Solicitudes del mes':'Requests this month') : copy.recentActivity}>{list}</BCard>
           : <BCard><BEmpty icon={<ArrowsLeftRightIcon weight="bold"/>} title={copy.noRecentRequests} sub={copy.noRecentSub}/></BCard>}
         {paned ? paned.pane : <MyScheduleCardB/>}
       </>)}

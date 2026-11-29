@@ -1,6 +1,7 @@
 import type {CSSProperties} from 'react';
 import {BCard} from '../owner-b/b-kit';
-import {addDays, weekStartFor} from '../../lib/date-utils';
+import {recordedWeek} from '../../lib/employee-recorded-week';
+import {cardsHref, weekOf} from '../employee-mobile/hours-model';
 import type {EmployeeTime} from '../../lib/employee-time';
 import {weekRange, type HomeWeek} from '../employee-home-quiet';
 import {workCopy} from './work-copy';
@@ -14,7 +15,6 @@ import {LOCALE, type FormatLang} from './es-format';
 
 type Ready = Extract<EmployeeTime, {state: 'ready'}>;
 const utcDay = (date: string) => new Date(`${date}T12:00:00Z`);
-const dateKey = (at: string, zone: string) => new Intl.DateTimeFormat('en-CA', {timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit'}).format(new Date(at));
 const minutesOf = (time: string) => { const [h, m] = time.split(':').map(Number); return h * 60 + m; };
 /** "8" or "8.5": hours with at most one decimal, as Home's figures write them. */
 const hoursNumber = (minutes: number) => { const h = Math.round(minutes / 6) / 10; return Number.isInteger(h) ? String(h) : h.toFixed(1); };
@@ -25,16 +25,8 @@ const hoursWords = (minutes: number, lang: FormatLang) => workCopy(lang).hoursWo
 export function workedByDay(data: Ready | null | undefined): Map<string, number> | null {
   // A read that carries only the clock state (no records yet) says nothing about the week.
   if (!data?.date || !data.today?.entries || !data.recent?.entries) return null;
-  const zone = data.timeZone, start = weekStartFor(data.date), end = addDays(start, 6);
-  const byId = new Map([...data.today.entries, ...data.recent.entries].map(entry => [entry.id, entry]));
-  const oldest = data.recent.entries.reduce<string | null>((min, entry) => !min || entry.clockInAt < min ? entry.clockInAt : min, null);
-  if (data.recent.entries.length < data.recent.total && !!oldest && dateKey(oldest, zone) >= start) return null;
-  const days = new Map<string, number>();
-  for (const entry of byId.values()) {
-    const date = dateKey(entry.clockInAt, zone);
-    if (date >= start && date <= end) days.set(date, (days.get(date) ?? 0) + Math.floor(entry.elapsedSeconds / 60));
-  }
-  return days;
+  const week = recordedWeek(data);
+  return week.partial ? null : week.dailyMinutes;
 }
 
 export type WeekDay = {date: string; scheduled: number; worked: number | null; when: 'past' | 'today' | 'ahead'};
@@ -66,7 +58,7 @@ export function HomeWeekCard({week, hours, time, lang = 'en'}: {week: HomeWeek; 
   if (!days.some(day => day.scheduled || day.worked)) return null;
   const t = workCopy(lang), range = weekRange(week.weekStart, lang);
   const top = Math.max(...days.map(day => Math.max(day.scheduled, day.worked ?? 0)), 60);
-  return <BCard title={t.yourWeek} id="b-home-week" link={time ? {href: '/app/my-time', label: t.timecard, aria: t.openTimecard} : undefined} meta={range}>
+  return <BCard title={t.yourWeek} id="b-home-week" link={time ? {href: cardsHref(weekOf(week.weekStart)), label: t.timecard, aria: t.openTimecard} : undefined} meta={range}>
     <div className="eb-hw">
       <ul className="eb-hw__days" aria-label={t.hoursByDay}>{days.map(day => {
         const total = Math.max(day.scheduled, day.worked ?? 0), done = day.worked ?? 0;

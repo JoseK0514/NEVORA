@@ -80,7 +80,7 @@ change an already assigned shift by itself.
 Use **Requests** for your time-off records and request status. Submit the dates
 and information the form requests, then check whether the result is waiting,
 approved or declined. Use withdrawal only when the current record offers it.
-Submitting a request is not approval.
+Choose unpaid time or an eligible paid policy. Review the requested hours and the balance shown before sending. If the policy check fails, retry to see current options. Your manager decides the request. Withdrawing your pending request and management cancelling an approval produce different history. Reopen the request to see who acted and when the information is available.
 
 Open a shift's offered options from Schedule or **Pick up and swap** to request a
 swap, offer it for cover or report **Unable to work**. Review the exact shift,
@@ -89,7 +89,7 @@ offered **Accept**, **Decline** or **Claim** control. Some requests still need
 management approval or fail current eligibility checks. Follow the final status
 and published schedule; do not assume another person's agreement completes it.
 
-Check open shifts and the reasons shown when a shift cannot be claimed. Cancel
+In **Schedule → Open shifts**, coworker offers and **Shifts posted by management** have separate lists. You can open management postings even when nobody has offered their shift. On a successful claim, read whether the assignment is already published or still awaits publication. A coworker offer may still need approval. Check the reason shown when a shift cannot be claimed. Cancel
 or withdraw only while the current record permits it. For an urgent absence,
 also follow your employer's contact procedure; an app request does not guarantee
 that a manager has seen it.
@@ -104,6 +104,8 @@ Open **Time** / **My time** to review clock status, today's entries, earlier
 records and past timecards. Check dates, location, punch times and breaks. An
 open entry is still in progress. Scheduled hours and elapsed time are different.
 
+Home and Time count only the portion of a recorded shift and break inside the displayed week. The original punch stays together in its detail. Open that week's timecard for adjustments and approvals.
+
 When a record is wrong, open it and use the offered correction request. Describe
 the actual issue, submit once and review its waiting/decided state. Requesting a
 correction does not immediately replace the approved time record. Contact your
@@ -117,7 +119,9 @@ approved payroll may not yet have been shared. A payday label or statement does
 not confirm a bank deposit; your employer's payment system sends payment.
 Ask management about hours, amounts or payment timing.
 
-**Profile and settings** shows your personal account tools. Passkeys, calendar
+**Requests** links to time corrections in **Time** and agreed-hours changes in **Availability**. To find an older swap or callout, open your shift request history and choose its submission month.
+
+**Profile and settings** shows your personal account tools. Ask your manager to correct your employment details, including the locations where you can work. Passkeys, calendar
 and device alerts are offered only when configured. Browser notification consent,
 device enrollment and actual notification delivery are different states. Keep
 checking Schedule and Requests even if no alert arrives. Sign out on shared

@@ -58,6 +58,8 @@ it('Phase 4 (EM-005): a headline is the outcome and its object, in English and S
  const week={kind:'scheduleWeek' as const,startDate:'2026-11-09',endDate:'2026-11-15'},day={kind:'requestDate' as const,startDate:'2026-11-26',endDate:'2026-11-26'},span={kind:'requestDate' as const,startDate:'2026-11-28',endDate:'2026-12-02'};
  expect(head('Time off approved',{eventType:'TIME_OFF_APPROVED',outcome:'APPROVED',subject:span})).toEqual({title:'Time off approved',object:'Nov 28–Dec 2',decided:'approved',forYou:false});
  expect(head('Time off declined',{eventType:'TIME_OFF_DENIED',outcome:'DENIED',subject:day})).toEqual({title:'Time off declined',object:'Thu, Nov 26',decided:'declined',forYou:false});
+ expect(head('Time off cancelled',{eventType:'TIME_OFF_CANCELLED',outcome:'CANCELLED',subject:day})).toMatchObject({title:'Time off cancelled',decided:null});
+ expect(head('Time off cancelled',{eventType:'TIME_OFF_CANCELLED',outcome:'CANCELLED',subject:day},'es')).toMatchObject({title:'Días libres cancelados',decided:null});
  expect(head('Time off approved',{eventType:'TIME_OFF_APPROVED',outcome:'CANCELLED',subject:day}).object).toBe('Thu, Nov 26 · Now cancelled');
  expect(head('Schedule published',{eventType:'SCHEDULE_PUBLISHED',count:2,subject:week})).toEqual({title:'Schedule published',object:'Week of Nov 9 · 2 shifts',decided:null,forYou:false});
  expect(head('Schedule published',{eventType:'SCHEDULE_PUBLISHED',count:0,subject:week}).object).toBe('Week of Nov 9 · No shifts for you');

@@ -455,3 +455,11 @@ Owner first (**Go to Team**), wait until they can sign in, then confirm again.
 Closing the company is a separate request: "Email support and we will walk you
 through it. Writing to us does not close the company or cancel billing by
 itself."
+
+## Follow an employee's request to its outcome
+
+Review leave in **Requests → Time off**. Approve or decline a waiting request. When you cancel an approval, the employee can see that management cancelled it. A paid approval uses the policy linked to the request. Cancellation returns that deduction, and withdrawing a waiting request leaves the balance untouched. Reopen the record when checking an interrupted decision.
+
+An employee can find coworkers’ offers and shifts posted by management from **Schedule → Open shifts**. Review pending coworker transfers in **Requests → Shift requests**. Review a posted shift in **Schedule → Posted open shifts**. The filled posting and the assignment identify who claimed it. Check the publication status before promising the shift to the employee.
+
+Use the employee's timecard to review a correction and its effective hours. A Sunday-night punch can span two workweeks. Compare the part inside each week and use the original record for both punch times and breaks.

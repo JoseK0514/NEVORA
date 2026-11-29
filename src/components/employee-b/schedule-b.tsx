@@ -11,6 +11,7 @@ import {BButtonLink, BCard, BChip, BHero, BIcon, BList, BRow, BScreen, BStack} f
 import {BDoneArrival} from '../owner-b/b-arrival';
 import {BCardNote, BDay, Dotted, Range} from './parts';
 import {ExchangeHeroB, OpenShiftsEmptyB} from './requests-b';
+import {PostedShiftsLink} from './posted-shifts-link';
 import {workCopy} from './work-copy';
 import type {FormatLang} from './es-format';
 import './schedule.css';
@@ -144,10 +145,9 @@ export function ScheduleB(props: ScheduleBProps) {
         {/* Phase 8 (review C, row 9): the card says what it holds; its open shifts can be next week's. */}
         <div className="b-card__h es-tw__h"><h2 id="b-this-week-h">{open && changes ? t.openAndChanges : open ? t.openShifts : t.scheduleChanges}</h2></div>
         <ul className="b-list">
-          {open ? open.count ? <BRow href={open.href} lead={<BIcon tone="teal"><PlusIcon weight="bold"/></BIcon>} title={t.openToPickUp(open.count)} sub={open.detail}/>
-            // Review B2 (NV-275): none to pick up is a fact, not a row to open (grey: it doesn't open, EM-017).
-            : open.count === 0 ? <BRow lead={<BIcon tone="grey"><PlusIcon weight="bold"/></BIcon>} title={t.noOpenShifts}/>
-            : <BRow href={open.href} lead={<BIcon tone="teal"><PlusIcon weight="bold"/></BIcon>} title={t.openShifts} sub={open.detail}/> : null}
+          {open ? <BRow href={open.href} lead={<BIcon tone="teal"><PlusIcon weight="bold"/></BIcon>}
+            title={open.count ? t.openToPickUp(open.count) : t.openShifts}
+            sub={open.count === 0 ? t.postedShifts : open.detail}/> : null}
           {/* Round 2 (S4): under 360px the row's title reads "What changed" (the long one left a word alone on a second
             * line). The disclosure's own title stays in the page for screen readers; this short one is drawn in its place. */}
           {changes ? <li className="b-li"><div className="es-chg"><BIcon tone="teal"><ClockCounterClockwiseIcon weight="bold"/></BIcon>{changes}<span className="es-chg__short" aria-hidden="true">{t.whatChanged}</span></div></li> : null}
@@ -174,21 +174,22 @@ export function ScheduleB(props: ScheduleBProps) {
 
 /* ---------- Open shifts (Schedule ?view=open), one of the three tabs of "Pick up and swap" ---------- */
 export type OpenB = {id: string; date: string; hours: string; facts: string; place: string; href: string; requested: boolean; nextWeek: boolean; label: string};
-export function OpenShiftsB({backHref, rows, empty, blocked, unavailableHref, note, lang}: {backHref: string; rows: OpenB[] | null; empty: boolean; blocked: ReactNode; unavailableHref: string; note: string; lang?: FormatLang}) {
+export function OpenShiftsB({backHref, weekStart, rows, empty, blocked, unavailableHref, note, lang}: {backHref: string; weekStart: string; rows: OpenB[] | null; empty: boolean; blocked: ReactNode; unavailableHref: string; note: string; lang?: FormatLang}) {
   const t = workCopy(lang);
   return <BScreen back>
     {/* The same place as /app/exchange's Open shifts: the same hero and tabs. */}
     <ExchangeHeroB tab="open" back={backHref}/>
     <BStack>
       {rows === null ? <BCard title={t.openShifts}><div className="es-state"><p className="b-state">{t.couldntCheckOpen}</p>
-        <BButtonLink href={unavailableHref} kind="quiet" full>{t.openShiftRequests}</BButtonLink></div></BCard>
-        : empty ? <BCard label={t.openShifts}><OpenShiftsEmptyB/></BCard>
+        <BButtonLink href={unavailableHref} kind="quiet" full>{t.openShiftRequests}</BButtonLink></div><PostedShiftsLink weekStart={weekStart} lang={lang}/></BCard>
+        : empty ? <BCard label={t.openShifts}><OpenShiftsEmptyB/><PostedShiftsLink weekStart={weekStart} lang={lang}/></BCard>
         : <BCard title={t.youCanPickUp} count={rows.filter(row => !row.requested).length || undefined}>
           <BList>{rows.map(row => <BRow key={row.id} lead={<BDay date={row.date} spoken lang={lang}/>} title={row.hours}
             chip={row.requested ? <BChip tone="amber">{t.waiting}</BChip> : undefined}
             sub={<><span className="eb-line"><Dotted text={row.facts} lang={lang}/></span><span className="eb-line"><Dotted lang={lang} text={row.nextWeek ? `${row.place} · ${t.nextWeekTag}` : row.place}/></span></>}
             trail={<BButtonLink href={row.href} kind="ghost" label={row.label} prefetch={false}>{row.requested ? t.view : t.pickUp}</BButtonLink>}/>)}</BList>
           <BCardNote>{note}</BCardNote>
+          <PostedShiftsLink weekStart={weekStart} lang={lang}/>
         </BCard>}
       {blocked ? <BCard label={t.whyNotAvailable}><div className="es-blocked"><span className="b-sr">{t.whyNotAvailable}</span><BIcon tone="grey"><InfoIcon weight="bold"/></BIcon>{blocked}</div></BCard> : null}
     </BStack>

@@ -133,6 +133,7 @@ export const employeeRequestsCorpCopy = {
     subTimeOff: 'Time off you’ve asked for',
     // employee-requests-corp.tsx:67
     subShifts: 'Shift changes you’ve sent',
+    subClosed: 'New time-off and shift requests are turned off.',
     // employee-requests-corp.tsx:94
     requests: 'Requests',
     // employee-requests-corp.tsx:94
@@ -169,6 +170,7 @@ export const employeeRequestsCorpCopy = {
     subAll: 'Días libres y cambios de turno que enviaste',
     subTimeOff: 'Días libres que pediste',
     subShifts: 'Cambios de turno que enviaste',
+    subClosed: 'Las solicitudes nuevas de días libres y cambios de turno están desactivadas.',
     requests: 'Solicitudes',
     requestTimeOff: 'Pedir días libres',
     waitingManager: 'En espera de tu gerente',

@@ -1,6 +1,7 @@
-import {addDays,formatClockRange,formatClockTime,weekStartFor} from '@/lib/date-utils';
+import {addDays,formatClockRange,formatClockTime} from '@/lib/date-utils';
 import {dateRange,durationRow,durationSentence} from '@/lib/duration-format';
-import type {EmployeeTime,EmployeeTimeEntry} from '@/lib/employee-time';
+import {recordedWeek} from '@/lib/employee-recorded-week';
+import type {EmployeeTime} from '@/lib/employee-time';
 import type {Period,TimecardIssue} from '@/lib/timecards/project';
 import type {PublicCorrectionItem} from '@/lib/time-corrections/read-model';
 import {LOCALE,dateText,instantDateText,timeText,type MobileLang} from './mobile-format';
@@ -56,18 +57,12 @@ export function timeSubtitleShort(data:Ready,lang:MobileLang='en'){return [dayMe
 export const entryHref=(id:string)=>'/app/my-time?entry='+encodeURIComponent(id);
 /** This week from the Time tab's records read: its entries, whether the read was cut inside it, and the tablet to use. */
 export function timeWeek(data:Ready,lang:MobileLang='en'){
- const zone=data.timeZone,current=data.current,weekStart=weekStartFor(data.date),weekEnd=addDays(weekStart,6);
- const byId=new Map([...data.today.entries,...data.recent.entries].map(entry=>[entry.id,entry]));
- const week=[...byId.values()].filter(entry=>{const date=dateKey(entry.clockInAt,zone);return date>=weekStart&&date<=weekEnd;}).sort((a,b)=>a.clockInAt.localeCompare(b.clockInAt));
- // The read keeps the 20 newest earlier entries. If it was cut inside this week, the week's totals would be short.
- const oldest=data.recent.entries.reduce<string|null>((min,entry)=>!min||entry.clockInAt<min?entry.clockInAt:min,null);
- const partial=data.recent.entries.length<data.recent.total&&!!oldest&&dateKey(oldest,zone)>=weekStart;
- const sum=(pick:(entry:EmployeeTimeEntry)=>number)=>week.reduce((total,entry)=>total+pick(entry),0);
+ const zone=data.timeZone,current=data.current;
  const onBreak=current?.state==='ON_BREAK',openBreak=current?.breaks.find(item=>!item.endAt);
  // The tablet to clock in on: the one location this person has recently worked at, else the tablet where they work.
- const places=[...new Set([...byId.values()].map(entry=>entry.locationName?.trim()).filter(Boolean))];
+ const places=[...new Set([...data.today.entries,...data.recent.entries].map(entry=>entry.locationName?.trim()).filter(Boolean))];
  const words=hoursModelCopy[lang],tablet=places.length===1?words.placeTablet(places[0]!):words.anyTablet;
- return {zone,current,weekStart,weekEnd,week,partial,worked:sum(entry=>entry.elapsedSeconds),breaks:sum(entry=>entry.breakSeconds),onBreak,openBreak,tablet};
+ return {...recordedWeek(data),zone,current,onBreak,openBreak,tablet};
 }
 
 /* ---------- Timecards ---------- */

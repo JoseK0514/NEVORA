@@ -1,3 +1,4 @@
+import type { ActivityPeriod } from '../employee-activity-month';
 import { databaseDate as dateValue } from './database-date';
 import { executeShiftChangeAdapter, type ShiftChangeAdapterInput } from './shift-change-adapters';
 import { neonNotificationExecutor } from './notification-transactions';
@@ -199,15 +200,21 @@ export async function listPendingCallouts(): Promise<CalloutRecord[]> {
 export async function listEmployeeCallouts(
   employeeId: string,
   executor?: SqlExecutor,
+  window?: ActivityPeriod | "recent-with-pending",
 ): Promise<CalloutRecord[]> {
+  const period = typeof window === "object" ? window : undefined;
+  const includePending = window === "recent-with-pending";
   const sql = executor ? {query:(text:string,values:unknown[]=[])=>executor.query({text,values})} : applicationSql();
   const rows = queryRows(
     await sql.query(
       `${EMPLOYEE_CALLOUT_SELECT}
        WHERE c.employee_id = $1
-       ORDER BY c.created_at DESC
-       LIMIT 20`,
-      [employeeId],
+       ${period ? "AND c.created_at >= ($2::date::timestamp AT TIME ZONE $3) AND c.created_at < (($2::date + interval '1 month') AT TIME ZONE $3)" : ""}
+       ${includePending ? `AND (c.status='PENDING' OR c.id IN (
+          SELECT id FROM shift_callouts WHERE employee_id=$1 ORDER BY created_at DESC,id DESC LIMIT 20))` : ""}
+       ORDER BY c.created_at DESC, c.id DESC
+       ${window ? "" : "LIMIT 20"}`,
+      period ? [employeeId, period.month + '-01', period.timeZone] : [employeeId],
     ),
   );
   return rows.map(mapCallout);

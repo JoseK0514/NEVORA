@@ -152,7 +152,7 @@ export function approvalCelebration(item: AttentionItem): {kind: CelebrationKind
 const outcomeWords: Record<string, string> = {pending: 'waiting', denied: 'declined', rejected: 'declined', cancelled: 'withdrawn'};
 function attentionLabel(item: AttentionItem, lang: HomeLang = 'en') {
   return employeeHomeCopy(lang).label(item.label
-    .replace(/^(Time off|Time correction|Shift request) (pending|denied|rejected|cancelled)\b/, (_, what: string, status: string) => `${what} ${outcomeWords[status]}`)
+    .replace(/^(Time off|Time correction|Shift request) (pending|denied|rejected|cancelled)\b/, (_, what: string, status: string) => `${what} ${what === 'Time off' && status === 'cancelled' ? 'cancelled' : outcomeWords[status]}`)
     .replace(/ — review required$/, item.required ? '' : ' — review required'));
 }
 

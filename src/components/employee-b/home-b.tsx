@@ -14,7 +14,8 @@ import {HOME_SOURCES} from '../../lib/employee-home/project';
 import type {AttentionItem, HomeSnapshot, PublishedAssignment} from '../../lib/employee-home/types';
 import {homePublishedNames} from '../../lib/publication-note';
 import {keepWhole} from '../../lib/keep-whole';
-import {addDays, weekStartFor} from '../../lib/date-utils';
+import {recordedWeek} from '../../lib/employee-recorded-week';
+import {addDays} from '../../lib/date-utils';
 import type {EmployeeTime} from '../../lib/employee-time';
 import {workCopy, type WorkCopy} from './work-copy';
 import {LOCALE, type FormatLang} from './es-format';
@@ -123,7 +124,6 @@ const shortDay = (date: string, lang: FormatLang = 'en') => fmtL(lang, 'UTC', {w
 const clockL = (at: string, zone: string, lang: FormatLang) => clock(at, zone, lang);
 /** "8 h" or "7.5 h": the shift's length from its own start and end. */
 const lengthOf = (shift: PublishedAssignment) => { const minutes = Math.round((Date.parse(shift.endAt) - Date.parse(shift.startAt)) / 60_000); return minutes > 0 ? `${hoursNumber(minutes)} h` : null; };
-const dateKey = (at: string, zone: string) => new Intl.DateTimeFormat('en-CA', {timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit'}).format(new Date(at));
 const minutesOf = (time: string) => { const [h, m] = time.split(':').map(Number); return h * 60 + m; };
 /** "24" or "24.5": hours with at most one decimal. */
 const hoursNumber = (minutes: number) => { const h = Math.round(minutes / 6) / 10; return Number.isInteger(h) ? String(h) : h.toFixed(1); };
@@ -133,14 +133,8 @@ export const placeWhole = (place: string) => place.length <= 20 ? place.replace(
 
 /** Minutes worked this week from the Time tab's own records read (breaks included, as on Time); null while unknown. */
 export function workedMinutes(data: Ready): number | null {
-  const zone = data.timeZone, start = weekStartFor(data.date), end = addDays(start, 6);
-  const byId = new Map([...data.today.entries, ...data.recent.entries].map(entry => [entry.id, entry]));
-  const oldest = data.recent.entries.reduce<string | null>((min, entry) => !min || entry.clockInAt < min ? entry.clockInAt : min, null);
-  // The read keeps the newest earlier entries; cut inside this week, the total would be short.
-  if (data.recent.entries.length < data.recent.total && !!oldest && dateKey(oldest, zone) >= start) return null;
-  const seconds = [...byId.values()].filter(entry => { const date = dateKey(entry.clockInAt, zone); return date >= start && date <= end; })
-    .reduce((sum, entry) => sum + entry.elapsedSeconds, 0);
-  return Math.floor(seconds / 60);
+  const week = recordedWeek(data);
+  return week.partial ? null : Math.floor(week.worked / 60);
 }
 
 function daysAway(payday: string, today: string, t: WorkCopy = workCopy()) {

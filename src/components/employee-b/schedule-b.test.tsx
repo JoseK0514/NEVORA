@@ -2,7 +2,7 @@ import {createElement, type ComponentProps} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {expect, it, rs} from '@rstest/core';
 rs.mock('next/link', () => ({default: ({children, scroll: _scroll, prefetch: _prefetch, ...props}: ComponentProps<'a'> & {scroll?: boolean; prefetch?: boolean}) => createElement('a', props, children)}));
-import {ScheduleB, type ScheduleBProps} from './schedule-b';
+import {OpenShiftsB, ScheduleB, type ScheduleBProps} from './schedule-b';
 
 /* Employee Schedule on the phone, Direction B (fictional data): the screen draws what the page passes. */
 const base: ScheduleBProps = {sub: 'Main Office', range: 'Nov 9–15', confirmed: false, todayHref: null, prevHref: '/app/schedule?week=2026-11-02', nextHref: '/app/schedule?week=2026-11-16', days: [],
@@ -21,9 +21,10 @@ it('Confirm is the one filled pill: open shifts are a row with a chevron in the 
   expect(html).toContain('<section class="b-card es-tw" aria-labelledby="b-this-week-h"><div class="b-card__h es-tw__h"><h2 id="b-this-week-h">Open shifts</h2></div>');
   // Below the band, nothing but the page's own Confirm control is a filled teal pill.
   expect(html.slice(html.indexOf('class="b-stack"'))).not.toContain('b-btn--teal');expect(html).not.toContain('>See</a>');
-  // None to pick up stays a fact: a grey circle and no link (EM-017: grey is for facts that don't open).
   const none = draw({open: {...base.open!, count: 0, detail: 'None right now'}});
-  expect(none).toContain('<span class="b-ico b-ico--grey" aria-hidden="true">');expect(none).not.toContain('view=open');
+  expect(none).toContain('href="/app/schedule?week=2026-11-09&amp;view=open"');
+  expect(none).toContain('Shifts posted by management');
+  expect(none).not.toContain('No open shifts');
 });
 
 it('Phase 4: what changed is a row of "This week" after open shifts, once, and the week card keeps only its publication note (EM-013, EM-018, EM-022)', () => {
@@ -107,4 +108,13 @@ it('gaps G66: a week block is named by what it shows, then its date as hidden te
   const block = html.slice(html.indexOf('<a class="eb-wsh eb-wsh--now"'), html.indexOf('</a>', html.indexOf('<a class="eb-wsh eb-wsh--now"')));
   expect(block).not.toContain('aria-label');
   expect(block.endsWith('<span class="b-sr">, Tuesday, November 17</span>')).toBe(true);
+});
+
+it('keeps manager postings reachable after empty or failed coworker coverage reads and returns to the chosen week', () => {
+  for (const rows of [null, []]) {
+    const html = renderToStaticMarkup(<OpenShiftsB backHref="/app/schedule?week=2026-11-09" weekStart="2026-11-09"
+      rows={rows} empty={rows !== null} blocked={null} unavailableHref="/app/exchange?tab=available" note=""/>);
+    expect(html).toContain('href="/app/exchange/open-shifts?week=2026-11-09"');
+    expect(html).toContain('Shifts posted by management');
+  }
 });

@@ -7,7 +7,7 @@ type Presentation = { destination: string; action: string };
 
 const FIXED_LABELS = [
   'Schedule published', 'Schedule updated', 'Review your schedule',
-  'Time off approved', 'Time off declined', 'Can’t-work request approved',
+  'Time off approved', 'Time off declined', 'Time off cancelled', 'Can’t-work request approved',
   'Can’t-work request declined', 'Swap request', 'Swap approved',
   'Swap declined', 'Cover approved', 'Cover declined',
   'A shift needs cover', 'Pay statement available', 'Statements need preparation',
@@ -49,7 +49,7 @@ export type NotificationTextCopy = typeof en;
 const es: NotificationTextCopy = {
   titles: {
     'Schedule published': 'Horario publicado', 'Schedule updated': 'Horario actualizado', 'Review your schedule': 'Revisa tu horario',
-    'Time off approved': 'Días libres aprobados', 'Time off declined': 'Días libres rechazados',
+    'Time off approved': 'Días libres aprobados', 'Time off declined': 'Días libres rechazados', 'Time off cancelled': 'Días libres cancelados',
     'Can’t-work request approved': 'Solicitud de no puedo trabajar aprobada', 'Can’t-work request declined': 'Solicitud de no puedo trabajar rechazada',
     'Swap request': 'Solicitud de intercambio', 'Swap approved': 'Intercambio aprobado', 'Swap declined': 'Intercambio rechazado',
     'Cover approved': 'Cobertura aprobada', 'Cover declined': 'Cobertura rechazada', 'A shift needs cover': 'Un turno necesita cobertura',

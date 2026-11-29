@@ -1,4 +1,5 @@
 'use client';
+import {entryInTimecardPeriod} from '@/lib/timecards/project';
 import {NavigationLink} from '../navigation-link';
 import {useCallback,useEffect,useId,useRef,useState,useSyncExternalStore,type ReactNode} from 'react';
 import {CaretLeftIcon} from '@phosphor-icons/react/dist/ssr/CaretLeft';
@@ -18,7 +19,7 @@ import {useMobileLang} from './mobile-lang';
 import {timeText,type MobileLang} from './mobile-format';
 import {hoursCorpCopy} from './copy/hours-corp';
 import {EARLIER_MAX,EARLIER_STEP,boardDuration,cardStatus,cardsHref,clockAt,clockRange,dateKey,dayMedium,dayShort,entryHref,interval,issueText,kindLabel,correctionStatus,rangeLabel,seconds,sentAt,span,statusWord,timeWeek,weekOf,type CardState,type Ready,type StatusTone} from './hours-model';
-import {CorrectionDetailB,CorrectionsB,DayB,FixPendingB,FixRecordedB,HoursBScreen,HoursFrameStatusB,HoursStatusB,HoursUnavailableB,PastTimecardsB,TimeTabB,type WeekState} from '../employee-b/time-b';
+import {CorrectionDetailB,CorrectionsB,DayB,FixPendingB,FixRecordedB,HoursBScreen,HoursFrameStatusB,HoursStatusB,HoursUnavailableB,PastTimecardsB,RecordedWeekNote,TimeTabB,type WeekState} from '../employee-b/time-b';
 
 /* Employee Time on the corporate kit (Release 1 boards G-E-Time, E-TimeOnClock, E-TimecardDay, E-PastTimecards and
  * E-CorrectionSheet). Presentation only: the same reads, links, correction operation and states as the older views.
@@ -104,7 +105,7 @@ export function CorpTimeTab({data}:{data:Ready}){
     <li><CorpRow href="/app/my-time?view=corrections&edit=new" label={t.fixMissed} title={<span className="c-link c-link--l">{t.fixMissed}</span>} one/></li>
    </CorpRows>
   </CorpCard>
-  <CorpNote>{t.hoursIncludeBreaks}</CorpNote>
+  <CorpNote><RecordedWeekNote start={weekStart} partial={partial} lang={lang}/></CorpNote>
  </>;
 }
 
@@ -199,9 +200,9 @@ export function CorpPastTimecards({authority,data,period,today,entryId,onRefresh
     <span className="c-line3">{t.hoursIncludes(boardDuration(seconds(card.breakNanoseconds)))}</span>
     {notes.map(note=><span className="c-line3 c-hours-warn" key={note}>{note}</span>)}</CorpBody>:<CorpRows><li><CorpRow title={<span className="c-hours-soft">{t.noHours}</span>} one/></li></CorpRows>}
    {entries.length?<CorpRows label={t.days}>
-    {entries.map(entry=>{const length=span(entry.startAt,entry.endAt);return <li key={entry.id}><CorpRow id={'hours-card-entry-'+entry.id} href={cardsHref(period)+'&entry='+encodeURIComponent(entry.id)} bold
-     title={dayShort(dateKey(entry.startAt,card.timeZone),lang)} detail={clockRange(entry.startAt,entry.endAt,card.timeZone,lang)}
-     value={length===null?t.inProgress:boardDuration(length)} valueTone={length===null?'teal':undefined}/></li>;})}
+    {entries.map(entry=>{const slice=entryInTimecardPeriod(card,entry);return <li key={entry.id}><CorpRow id={'hours-card-entry-'+entry.id} href={cardsHref(period)+'&entry='+encodeURIComponent(entry.id)} bold
+     title={dayShort(dateKey(slice.startAt,card.timeZone),lang)} detail={clockRange(slice.startAt,slice.endAt,card.timeZone,lang)}
+     value={slice.endAt===null?t.inProgress:boardDuration(slice.seconds)} valueTone={slice.endAt===null?'teal':undefined}/></li>;})}
    </CorpRows>:null}
   </CorpCard>:<CorpCard label={rangeLabel(period.startDate,period.endDate,lang)}><CorpRows><li><CorpRow title={<span className="c-hours-soft">{t.noHours}</span>} one/></li></CorpRows></CorpCard>}
   {earlier.map(week=><WeekCard key={week.startDate} period={week} state={weeks[key(week)]}/>)}

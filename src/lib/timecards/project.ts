@@ -39,6 +39,22 @@ const instant = (v: unknown): string => { if (!text(v, 100)) throw new Error('In
 const nullableInstant = (v: unknown): string | null => v === null ? null : instant(v);
 const ns = (v: string) => Temporal.Instant.from(v).epochNanoseconds;
 
+/** Elapsed time within two half-open instant intervals. Sum the overlaps before converting to display units. */
+export function overlapNanoseconds(start: bigint, end: bigint, periodStart: bigint, periodEnd: bigint) {
+  const left = start > periodStart ? start : periodStart;
+  const right = end < periodEnd ? end : periodEnd;
+  return right > left ? right - left : BigInt(0);
+}
+
+/** The part of an effective entry displayed on a period card. Its detail retains the complete entry and raw evidence. */
+export function entryInTimecardPeriod(card: Timecard, entry: TimecardEntry) {
+  const start = ns(entry.startAt), end = ns(entry.endAt ?? card.observedAt);
+  const first = ns(card.startAt), after = ns(card.endAt);
+  const startAt = start < first ? card.startAt : entry.startAt;
+  const endAt = end >= after ? card.endAt : entry.endAt;
+  return {startAt, endAt, seconds: Number(overlapNanoseconds(start, end, first, after) / BigInt(1_000_000_000))};
+}
+
 /** Validate an inclusive business-date range of at most 31 days without date normalization. */
 export function parsePeriod(startDate: string, endDate: string): Period {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(endDate)) throw new Error('Choose a valid period');
@@ -150,12 +166,7 @@ export function projectTimecard(source: unknown, observedAt: string): Timecard {
   if (source.pendingCorrections) issues.add('pending_correction');
   if (shiftOutcomes.some(outcome=>outcome.status==='UNRESOLVED')) issues.add('missing_shift_disposition');
   let recorded = BigInt(0), breakTime = BigInt(0), previousEnd: bigint | null = null;
-  const elapsed = (a: string, b: string | null) => {
-    const left = ns(a) > start ? ns(a) : start;
-    const actualEnd = b === null ? observed : ns(b);
-    const right = actualEnd < end ? actualEnd : end;
-    return right > left ? right - left : BigInt(0);
-  };
+  const elapsed = (a: string, b: string | null) => overlapNanoseconds(ns(a), b === null ? observed : ns(b), start, end);
   for (const entry of entries) {
     if (entry.endAt === null) issues.add('open_entry');
     const entryEnd = entry.endAt === null ? observed : ns(entry.endAt);

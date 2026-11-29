@@ -49,6 +49,7 @@ export function notificationTitle(item:EmployeeNotificationItem,lang:MobileLang=
   case 'SCHEDULE_PUBLISHED':return t.schedulePublished(dates);
   case 'TIME_OFF_APPROVED':return t.timeOffApproved(dates);
   case 'TIME_OFF_DENIED':return t.timeOffDeclined(dates);
+  case 'TIME_OFF_CANCELLED':return t.timeOffCancelled(dates);
   case 'CALLOUT_APPROVED':return t.calloutApproved(dates);
   case 'CALLOUT_DENIED':return t.calloutDeclined(dates);
   case 'SWAP_APPROVED':return t.swapApproved(dates);
@@ -98,6 +99,7 @@ export function notificationHeadline(item:EmployeeNotificationItem,lang:AccountL
    case 'SCHEDULE_PUBLISHED':return t.schedulePublished;
    case 'TIME_OFF_APPROVED':return t.timeOffApproved;
    case 'TIME_OFF_DENIED':return t.timeOffDeclined;
+   case 'TIME_OFF_CANCELLED':return t.timeOffCancelled;
    case 'CALLOUT_APPROVED':return t.calloutApproved;
    case 'CALLOUT_DENIED':return t.calloutDeclined;
    case 'SWAP_APPROVED':return t.swapApproved;

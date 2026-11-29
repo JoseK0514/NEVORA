@@ -11,6 +11,7 @@ const en = {
   titles: {
     schedulePublished: (dates: string) => `Your schedule${dates} was published`,
     timeOffApproved: (dates: string) => `Your time-off request${dates} was approved`,
+    timeOffCancelled: (dates: string) => `Your approved time off${dates} was cancelled`,
     timeOffDeclined: (dates: string) => `Your time-off request${dates} was declined`,
     calloutApproved: (dates: string) => `Your can’t-work request${dates} was approved`,
     calloutDeclined: (dates: string) => `Your can’t-work request${dates} was declined`,
@@ -53,6 +54,7 @@ const es: typeof en = {
   titles: {
     schedulePublished: (dates: string) => `Tu horario${dates} se publicó`,
     timeOffApproved: (dates: string) => `Tu solicitud de días libres${dates} fue aprobada`,
+    timeOffCancelled: (dates: string) => `Se cancelaron tus días libres aprobados${dates}`,
     timeOffDeclined: (dates: string) => `Tu solicitud de días libres${dates} fue rechazada`,
     calloutApproved: (dates: string) => `Tu solicitud “No puedo trabajar”${dates} fue aprobada`,
     calloutDeclined: (dates: string) => `Tu solicitud “No puedo trabajar”${dates} fue rechazada`,

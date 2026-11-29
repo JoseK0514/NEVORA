@@ -40,17 +40,18 @@ export function buildSchedulePublicationNotification(input: {
 export function buildTimeOffOutcomeNotification(input: {
   employeeId: string;
   requestId: string;
-  status: "APPROVED" | "DENIED";
+  status: "APPROVED" | "DENIED" | "CANCELLED";
 }): NotificationEvent {
-  const approved = input.status === "APPROVED";
+  const outcome = {
+    APPROVED: {title: 'Time off approved', body: 'Your time-off request was approved.'},
+    DENIED: {title: 'Time off declined', body: 'Your time-off request was declined. Review the request for details.'},
+    CANCELLED: {title: 'Time off cancelled', body: 'Your approved time off was cancelled. Review your request and schedule.'},
+  }[input.status];
 
   return {
     employeeId: input.employeeId,
-    type: approved ? "TIME_OFF_APPROVED" : "TIME_OFF_DENIED",
-    title: approved ? "Time off approved" : "Time off declined",
-    body: approved
-      ? "Your time-off request was approved."
-      : "Your time-off request was declined. Review the request for details.",
+    type: `TIME_OFF_${input.status}`,
+    ...outcome,
     actionHref: "/app/requests?tab=my",
     eventKey: eventKey(
       "time-off",

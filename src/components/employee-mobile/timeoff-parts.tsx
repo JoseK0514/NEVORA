@@ -1,3 +1,4 @@
+import {employeeLeaveDecisionAt,employeeLeaveStatus} from '@/lib/employee-leave-status';
 import { RequestPaidDetails, type PaidRequest } from '../time-off-admin/request-paid-details';
 import { DeclineNote } from "../leave-decline-note";
 import {CorpRow} from '../corp/corp';
@@ -11,6 +12,7 @@ import {timeoffPartsCopy} from './copy/timeoff-parts';
 
 export type TimeOffView = PaidRequest & {
  id:string;status:string;startDate:string;endDate:string;startTime?:string|null;endTime?:string|null;
+ cancelledAt?:string;cancelledByName?:string;withdrawnByEmployee?:boolean;
  declineNote?:string;note?:string|null;createdAt?:string|null;reviewedAt?:string|null;reviewer?:string|null;
 };
 
@@ -43,9 +45,11 @@ const initials=(name:string)=>name.split(/\s+/).filter(Boolean).slice(0,2).map(p
 export function timeOffDecision(request:TimeOffView,zone:string,lang:MobileLang='en'){
  const t=timeoffPartsCopy[lang];
  // The time is the app's one English form, then said in the language ("3:00 PM" · "3:00 p. m.").
- const when=request.reviewedAt?keepWhole(t.at(inZone(request.reviewedAt,zone,{month:'short',day:'numeric'},lang),timeText(inZone(request.reviewedAt,zone,{hour:'numeric',minute:'2-digit'}),lang))):null;
- const by=request.reviewer&&request.status!=='CANCELLED'?request.reviewer:null;
- const title=request.status==='PENDING'?t.waitingForManager:request.status==='CANCELLED'?t.youWithdrew:(request.status==='APPROVED'?t.approved:request.status==='DENIED'?t.declined:t.decided)+(by?t.by(by):'');
+ const decisionAt=employeeLeaveDecisionAt(request);
+ const when=decisionAt?keepWhole(t.at(inZone(decisionAt,zone,{month:'short',day:'numeric'},lang),timeText(inZone(decisionAt,zone,{hour:'numeric',minute:'2-digit'}),lang))):null;
+ const status=employeeLeaveStatus(request);
+ const by=status==='CANCELLED'?request.cancelledByName??null:status==='WITHDRAWN'?null:request.reviewer??null;
+ const title=status==='PENDING'?t.waitingForManager:status==='WITHDRAWN'?t.youWithdrew:(t.status[status]??t.decided)+(by?t.by(by):'');
  const detail=request.status==='PENDING'?t.managerDecides:when;
  return {by,title,detail};
 }
@@ -77,5 +81,5 @@ export function TimeOffRequestCard({request,zone,headingId,lang='en'}:{request:T
 
 /** One request in the list: dates, length, its state in grey and a chevron. */
 export function TimeOffListRow({request,href,id,lang='en'}:{request:TimeOffView;href:string;id?:string;lang?:MobileLang}){
- return <li data-employee-status={request.status}><CorpRow id={id} href={href} title={keepWhole(timeOffDates(request,lang))} detail={keepWhole(timeOffLength(request,lang))} trail={<TimeOffPill status={request.status} lang={lang}/>} chevron/></li>;
+ return <li data-employee-status={request.status}><CorpRow id={id} href={href} title={keepWhole(timeOffDates(request,lang))} detail={keepWhole(timeOffLength(request,lang))} trail={<TimeOffPill status={employeeLeaveStatus(request)} lang={lang}/>} chevron/></li>;
 }

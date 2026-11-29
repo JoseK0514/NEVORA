@@ -2,6 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, expect, it, rs } from '@rstest/core';
 import { assignOperationalScope, readOwnerOperationalScope } from '../../lib/company-access/operational-scope.server';
 import { mutateSchedulingRestrictions, readSchedulingRestrictions } from '../../lib/data/scheduling-restrictions.server';
+import {recordEmployeeAttentionReceipt} from '../../lib/data/employee-attention-receipts.server';
+import {readEmployeeMessageDestination} from '../../lib/data/employee-message-destination.server';
+import { readEmployeeNotificationList } from '../../lib/data/employee-notification-list.server';
 import { businessDate } from '../../lib/business-time';
 import { mutateEmployeePlanning } from '../../lib/data/employee-planning-write.server';
 import { readEmployeePlanning } from '../../lib/data/employee-planning.server';
@@ -176,8 +179,34 @@ it('shows saved policy revisions and restores the pinned deduction after an edit
   expect(await listWorkforceLeave(f.owner, 'CANCELLED', f.db.executor)).toMatchObject({
     state: 'ready', data: [{ ...captured, status: 'CANCELLED' }],
   });
-  expect(await readEmployeePlanning(employee, f.db.executor, 'timeoff', command.requestId)).toMatchObject({
-    state: 'ready', data: { requests: [{ ...captured, status: 'CANCELLED' }] },
+  const cancelled = await readEmployeePlanning(employee, f.db.executor, 'timeoff', command.requestId);
+  const [fact] = await f.q<{cancelled:string; approved:string}>(`SELECT cancelled_at AS cancelled, reviewed_at AS approved
+    FROM time_off_requests WHERE id=$1`, [command.requestId]);
+  expect(cancelled).toMatchObject({
+    state: 'ready', data: { requests: [{ ...captured, status: 'CANCELLED', cancelledByName: 'Owner QA',
+      cancelledAt: new Date(fact.cancelled).toISOString(), reviewedAt: new Date(fact.approved).toISOString() }] },
+  });
+  const notices = await f.q<{id:string;environment:string;employee_id:string;source_version:string}>(
+    'SELECT id,environment,employee_id,source_version FROM notifications WHERE source_id=$1 AND type=$2',
+    [command.requestId, 'TIME_OFF_CANCELLED']);
+  expect(notices).toMatchObject([{employee_id:'target',source_version:'CANCELLED'}]);
+  // Exercise the inbox's current-source and expiry guards independently of the fixture run's quiet hour.
+  await f.q("UPDATE notifications SET due_at=clock_timestamp()-interval '1 minute' WHERE id=$1",[notices[0].id]);
+  const inbox = await readEmployeeNotificationList(employee,notices[0].environment,f.db.executor);
+  expect(inbox).toMatchObject({state:'ready',items:expect.arrayContaining([expect.objectContaining({
+    id:notices[0].id,eventType:'TIME_OFF_CANCELLED',outcome:'CANCELLED',reviewState:'unread'
+  })])});
+  expect(await readEmployeeMessageDestination(employee,notices[0].id,notices[0].environment,f.db.executor)).toMatchObject({
+    state:'ready',href:expect.stringContaining(command.requestId)
+  });
+  if(cancelled.state!=='ready'||cancelled.view!=='timeoff'||cancelled.data.receipt?.state!=='unread')throw Error('Missing unread decision');
+  const receipt=cancelled.data.receipt;
+  const mark={kind:'MARK_READ' as const,ref:{kind:'TIME_OFF' as const,id:command.requestId,version:receipt.version},
+    authority:receipt.authority,operationId:receipt.operationId};
+  expect(await recordEmployeeAttentionReceipt(employee,mark,f.db.executor)).toMatchObject({status:'committed'});
+  expect(await recordEmployeeAttentionReceipt(employee,mark,f.db.executor)).toMatchObject({status:'committed'});
+  expect(await readEmployeeNotificationList(employee,notices[0].environment,f.db.executor)).toMatchObject({
+    state:'ready',items:expect.arrayContaining([expect.objectContaining({id:notices[0].id,reviewState:'read'})])
   });
   expect(await f.q('SELECT kind,minutes,policy_id FROM pto_ledger WHERE request_id=$1 ORDER BY recorded_at', [command.requestId]))
     .toEqual([{ kind: 'USAGE', minutes: -480, policy_id: first.receipt.policyId },
@@ -193,6 +222,23 @@ it('shows saved policy revisions and restores the pinned deduction after an edit
     .toMatchObject({ kind: 'ADJUSTMENT', note: 'Fictional adjustment' });
 });
 
+
+it('keeps a partial-day pending withdrawal distinct from cancellation of approved leave', async () => {
+  const {requestId,startDate,endDate} = request();
+  const input = {kind:'request',requestId,startDate,endDate,startTime:'09:00',endTime:'10:30',note:'Fictional appointment'};
+  expect(await mutateEmployeePlanning(employee,input,f.db.executor)).toMatchObject({state:'complete'});
+  expect(await listWorkforceLeave(f.owner,'PENDING',f.db.executor)).toMatchObject({state:'ready',data:[{id:input.requestId}]});
+  const withdraw = {kind:'withdraw',requestId:input.requestId,confirmed:true};
+  expect(await mutateEmployeePlanning(employee,withdraw,f.db.executor)).toMatchObject({state:'complete'});
+  expect(await mutateEmployeePlanning(employee,withdraw,f.db.executor)).toMatchObject({state:'complete'});
+  const read = await readEmployeePlanning(employee,f.db.executor,'timeoff',input.requestId);
+  expect(read).toMatchObject({state:'ready',data:{requests:[{id:input.requestId,status:'CANCELLED',withdrawnByEmployee:true,
+    reviewedAt:expect.any(String),reviewer:null,startTime:'09:00',endTime:'10:30'}]}});
+  expect(JSON.stringify(read)).not.toMatch(/cancelledByName|cancelledAt/);
+  expect(await listWorkforceLeave(f.owner,'PENDING',f.db.executor)).toMatchObject({state:'ready',data:[]});
+  expect(await f.q('SELECT kind FROM pto_ledger WHERE request_id=$1',[input.requestId])).toEqual([]);
+  expect(await f.q('SELECT id FROM notifications WHERE source_id=$1 AND type=$2',[input.requestId,'TIME_OFF_CANCELLED'])).toEqual([]);
+});
 
 it('enforces HTTP intent and session boundaries and exposes the Manager’s own saved request', async () => {
   const requestId = randomUUID();

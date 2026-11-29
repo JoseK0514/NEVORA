@@ -86,7 +86,7 @@ const exchangeStatus: Record<string, [string, string]> = {
   approved: ['aprobado', 'aprobada'], waiting: ['en espera', 'en espera'], requested: ['solicitado', 'solicitada'], declined: ['rechazado', 'rechazada'], withdrawn: ['retirado', 'retirada'], pending: ['en espera', 'en espera'],
   open: ['abierto', 'abierta'], manager_pending: ['en espera del gerente', 'en espera del gerente'], expired: ['vencido', 'vencida'],
 };
-const timeOffStatus: Record<string, string> = {waiting: 'en espera', requested: 'solicitados', approved: 'aprobados', declined: 'rechazados', withdrawn: 'retirados', pending: 'en espera', denied: 'rechazados', rejected: 'rechazados', cancelled: 'retirados'};
+const timeOffStatus: Record<string, string> = {waiting: 'en espera', requested: 'solicitados', approved: 'aprobados', declined: 'rechazados', withdrawn: 'retirados', pending: 'en espera', denied: 'rechazados', rejected: 'rechazados', cancelled: 'cancelados'};
 const correctionStatus: Record<string, string> = {waiting: 'en espera', requested: 'solicitada', approved: 'aprobada', declined: 'rechazada', withdrawn: 'retirada', pending: 'en espera', denied: 'rechazada', rejected: 'rechazada', cancelled: 'retirada'};
 const fixed: Record<string, string> = {
   'Schedule published': 'Horario publicado', 'Schedule updated': 'Horario actualizado', 'Review schedule': 'Revisar horario',

@@ -12,6 +12,7 @@ import {Dotted} from './parts';
 import {BEmpty, BStateCard, BText, FormMark, bTone} from './requests-b';
 import {timeOffPill} from '../employee-requests-corp';
 import { DeclineNote } from "../leave-decline-note";
+import {employeeLeaveStatus,newestLeaveDecisionFirst} from '@/lib/employee-leave-status';
 import {sentDay, timeOffDates, timeOffDecision, timeOffLength, type TimeOffView} from '../employee-mobile/timeoff-parts';
 import {formatTime} from '@/lib/date-utils';
 import {keepWhole} from '@/lib/keep-whole';
@@ -62,7 +63,7 @@ function TimeOffHero({page, filter, tabs, waiting, intakeOpen = true}: {intakeOp
 
 function TimeOffRowB({request, filter}: {request: TimeOffView; filter: string}) {
   const lang = usePortalLang();
-  const pill = timeOffPill(request.status, lang);
+  const pill = timeOffPill(employeeLeaveStatus(request), lang);
   return <BRow href={`/app/requests?requestId=${encodeURIComponent(request.id)}${filter === 'decided' ? '&filter=decided' : ''}`}
     lead={<BIcon tone="grey"><CalendarMinusIcon weight="bold"/></BIcon>} title={keepWhole(timeOffRange(request, lang))} sub={<Dotted text={timeOffSpan(request, lang)}/>}
     // Phase 4 (EM-023): every row ends with its state before the chevron, so "did it go through?" is answered on the row:
@@ -76,7 +77,7 @@ function RequestCardB({request, zone}: {request: TimeOffView; zone: string}) {
   const lang = usePortalLang(), copy = requestsCopy(lang);
   const sent = request.createdAt ? sentDay(request.createdAt, zone, lang) : '';
   const {by, title, detail} = timeOffDecision(request, zone, lang);
-  const pill = timeOffPill(request.status, lang);
+  const pill = timeOffPill(employeeLeaveStatus(request), lang);
   return <BCard id="b-timeoff-request" title={keepWhole(timeOffDates(request, lang))} chip={<BChip tone={bTone(pill.tone)}>{pill.text}</BChip>}>
     <div className="eb-tof-req">
       <RequestPaidDetails request={request} lang={lang}/>
@@ -112,7 +113,7 @@ export function TimeOffB({page, filter, state, intakeOpen = true, enabled, earli
         sub={filter === 'decided' ? copy.decidedEmptySub : copy.waitingEmptySub}/>}
       <BList>
         {/* Review B2 (NV-140): waiting soonest first; decided most recently decided first. */}
-        {[...requests].sort(filter === 'decided' ? (a, b) => (b.reviewedAt ?? '').localeCompare(a.reviewedAt ?? '') : (a, b) => a.startDate.localeCompare(b.startDate)).map(item => <TimeOffRowB key={item.id} request={item} filter={filter}/>)}
+        {[...requests].sort(filter === 'decided' ? newestLeaveDecisionFirst : (a, b) => a.startDate.localeCompare(b.startDate)).map(item => <TimeOffRowB key={item.id} request={item} filter={filter}/>)}
       </BList>
     </BCard>
       : request ? <><RequestCardB request={request} zone={zone}/><OwnLeaveNote request={request}/></>

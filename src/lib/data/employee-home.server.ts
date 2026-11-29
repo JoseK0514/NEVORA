@@ -1,4 +1,5 @@
 import 'server-only';
+import {ownLeaveWithdrawalSql} from './employee-leave-withdrawal-sql';
 import {createHash,randomUUID} from 'node:crypto';
 import type {SqlExecutor,SqlStatement} from '../notifications/types';
 import type {SessionMutationProof} from '../shift-changes/types';
@@ -53,10 +54,10 @@ function indexStatement(source:HomeSource,workspaceId:string,employeeId:string):
    JOIN allowed l ON l.id=rs.location_id
    WHERE prior.week_start=r.week_start AND rs.employee_id=$2)
   ORDER BY r.week_start DESC LIMIT ${CAP+1}`};
- if(source==='timeOff')return {values,text:`/* home_timeOff */ SELECT id,COALESCE(reviewed_at,created_at)::text AS "changedAt",
-  jsonb_build_object('id',id,'status',status,'startDate',start_date::text,'endDate',end_date::text,'startTime',start_time::text,'endTime',end_time::text,'reason',reason) AS detail
-  FROM time_off_requests WHERE employee_id=$2 AND EXISTS(SELECT 1 FROM workspaces WHERE id=$1 AND active)
-  ORDER BY COALESCE(reviewed_at,created_at) DESC,id LIMIT ${CAP+1}`};
+ if(source==='timeOff')return {values,text:`/* home_timeOff */ SELECT id,COALESCE(cancelled_at,reviewed_at,created_at)::text AS "changedAt",
+  jsonb_build_object('id',id,'status',status,'startDate',start_date::text,'endDate',end_date::text,'startTime',start_time::text,'endTime',end_time::text,'reason',reason,'withdrawnByEmployee',(${ownLeaveWithdrawalSql})) AS detail
+  FROM time_off_requests r WHERE employee_id=$2 AND EXISTS(SELECT 1 FROM workspaces WHERE id=$1 AND active)
+  ORDER BY COALESCE(cancelled_at,reviewed_at,created_at) DESC,id LIMIT ${CAP+1}`};
  if(source==='ownTime')return {values,text:`/* home_ownTime */ ${allowed} SELECT r.id::text AS id,e.occurred_at::text AS "changedAt",
   jsonb_build_object('id',r.id::text,'revision',e.revision,'status',e.event_kind) AS detail
   FROM time_correction_requests r JOIN allowed l ON l.id=r.location_id JOIN LATERAL
@@ -150,7 +151,7 @@ export async function readEmployeeHome(proof:SessionMutationProof,executor:SqlEx
       if(!detail||!(source==='timeOff'?['PENDING','APPROVED','DENIED','CANCELLED']:['REQUESTED','APPROVED','REJECTED']).includes(String(detail.status)))throw Error('Unknown status');
       const ref:AttentionItem['ref']={kind,id:row.id,version:attentionSourceVersion({kind,id:row.id,version:''},detail)};
       if(refs?.has(JSON.stringify([ref.id,ref.version])))continue;
-      items.push({ref,label:`${source==='timeOff'?'Time off':'Time correction'} ${({PENDING:'waiting',REQUESTED:'requested',APPROVED:'approved',DENIED:'declined',REJECTED:'declined',CANCELLED:'withdrawn'} as Record<string,string>)[String(detail.status)]}${source==='timeOff'?` · ${timeOffPeriod(detail)}`:''}`,href:homeDestination(ref)!,required:false,actionable:false,deadlineAt:null,changedAt:row.changedAt});
+      items.push({ref,label:`${source==='timeOff'?'Time off':'Time correction'} ${({PENDING:'waiting',REQUESTED:'requested',APPROVED:'approved',DENIED:'declined',REJECTED:'declined',CANCELLED:detail.withdrawnByEmployee===true?'withdrawn':'cancelled'} as Record<string,string>)[String(detail.status)]}${source==='timeOff'?` · ${timeOffPeriod(detail)}`:''}`,href:homeDestination(ref)!,required:false,actionable:false,deadlineAt:null,changedAt:row.changedAt});
      }
     }
     if(source==='ownTime'){

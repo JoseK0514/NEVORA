@@ -33,9 +33,9 @@ const openShift = (id: string) => ({id, revision: 1, date: '2026-11-24', startTi
 it('draws Pick up and swap in Spanish: Open shifts, For you, and a request’s page', () => {
   const open = es(<OpenShiftsB state={null} enabled failed={false} refreshing={false} onRefresh={() => {}} results={null}
     rows={[{shift: openShift('a'), hours: '8 h', nextWeek: true, selected: false, action: <button type="button">Tomar</button>, status: null}]} unconfirmed={[]} refused={[]} note={null}/>);
-  for (const text of ['Tomar y cambiar turnos', 'Disponibles', 'Para ti', 'Mis solicitudes', 'Puedes tomar', '10:00 p. m. – 6:00 a. m.', 'termina mié', 'Próxima semana', 'Ver todos los turnos publicados', 'Horario'])
+  for (const text of ['Tomar y cambiar turnos', 'Disponibles', 'Para ti', 'Mis solicitudes', 'Puedes tomar', '10:00 p. m. – 6:00 a. m.', 'termina mié', 'Próxima semana', 'Turnos publicados por la gerencia', 'Horario'])
     expect(open, text).toContain(text);
-  for (const text of ['You can pick up', 'See every posted shift', 'Next week', 'PM', 'For you']) expect(open, text).not.toContain(text);
+  for (const text of ['You can pick up', 'Shifts posted by management', 'Next week', 'PM', 'For you']) expect(open, text).not.toContain(text);
   const list = es(<ExchangeListB mode="incoming" state={null} enabled recoveries={null} rows={[]}/>);
   for (const text of ['Por responder', 'Ningún cambio necesita tu respuesta', 'Cambiar o ceder un turno']) expect(list, text).toContain(text);
   const summary = {id: 'r', kind: 'swap' as const, viewer: 'recipient' as const, status: 'EMPLOYEE_PENDING', date: '2026-11-24', createdAt: '2026-11-20T15:00:00Z', counterparty: 'Luis M.', revision: 1, releaseApplies: null};

@@ -1,3 +1,4 @@
+import {isEmployeeActivityMonth} from '@/lib/employee-activity-month';
 import type { Metadata } from "next";
 import { keepWhole } from "@/lib/keep-whole";
 import {ResponsiveEmployeeRequests} from "@/components/employee-mobile/requests";
@@ -71,6 +72,7 @@ export default async function ExchangePage({
     tab?: string;
     requestId?: string;
     operationId?:string;
+    month?:string;
   }>;
 }) {
   const intakeOpen = await moduleEnabled("marketplace");
@@ -89,6 +91,14 @@ export default async function ExchangePage({
   let lang:'en'|'es'='en';try{lang=(await readPortalLanguage(proof!)).language;}catch{/* English */}
   const t=exchangeCopy(lang);
   const marketplaceDate=(date:string)=>exchangeDay(date,lang),formatTime=(time:string)=>exchangeTime(time,lang);
+
+  // The archive uses the same lease-bound employee history read on every width.
+  // Avoid running the recent dashboard and its per-row detail reads for an archived month.
+  if (params.tab === 'requests' && isEmployeeActivityMonth(params.month)) {
+    return <ResponsiveEmployeeExchange authority={employeeViewAuthority(proof!,'exchange')} mode="mine" selection={params.requestId??null} month={params.month}>
+      <p role="status">{lang === 'es' ? 'Cargando solicitudes…' : 'Loading requests…'}</p>
+    </ResponsiveEmployeeExchange>;
+  }
 
   const [
     openCoverage,

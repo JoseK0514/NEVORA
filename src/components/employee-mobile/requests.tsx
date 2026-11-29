@@ -7,10 +7,11 @@ import {CaretDownIcon} from '@phosphor-icons/react/dist/ssr/CaretDown';
 import {InfoIcon} from '@phosphor-icons/react/dist/ssr/Info';
 import {CorpButton,CorpButtonLink,CorpCard,CorpNav,CorpNote,CorpPage,CorpRow,CorpRows} from '../corp/corp';
 import {EmployeeRequestsCorp,requestDay,requestsSubtitle,shiftPill,timeOffDetail,timeOffPill,waitingStatus,waitsOnManager,type CorpRequestRow} from '../employee-requests-corp';
+import {EmployeeRequestTracking} from '../employee-request-tracking';
 import {accountCopy} from '../employee-b/account-copy';
 import {BStateCard,IncomingB,InlineRetryB,RequestsHubB,RequestsWaitB,bPillText,bTone,type BRequestRow} from '../employee-b/requests-b';
 import {OpenShiftsB,PickupResultB,type OpenRowB} from '../employee-b/exchange-b';
-import {BButton,BButtonLink,BState} from '../owner-b/b-kit';
+import {BButton,BButtonLink,BCard,BState} from '../owner-b/b-kit';
 import {momentsCopy} from '../owner-b/moments-copy';
 import {keepWhole} from '@/lib/keep-whole';
 import {createPrivateSnapshotController,type PrivatePanelState} from '@/lib/private-snapshot-client';
@@ -157,31 +158,7 @@ function EmployeeMobileRequests({authority,mode,selected}:{authority:string;mode
   {denied?<CorpButtonLink href="/login" kind="secondary" size="md" full>{t.signIn}</CorpButtonLink>:!state.paused&&!state.refreshing?<CorpButton kind="secondary" size="md" full onClick={refresh}>{t.tryAgain}</CorpButton>:null}</div></CorpCard>:null;
  const stateB=!snapshot?<BStateCard label={t.statusLabel} text={stateText}
   denied={denied} retry={!state.paused&&!state.refreshing?refresh:null} kind={state.paused?'paused':undefined}/>:null;
- if(mode==='hub'){
-  const modules=snapshot?.modules;
-  const recent=snapshot?.recent;
-  const subtitle=lang==='en'?requestsSubtitle(modules):t.subtitle(modules);
-  // Review B2 (NV-140): waiting requests read soonest first.
-  const soonest=(a:{date:string;startTime:string|null},b:{date:string;startTime:string|null})=>a.date.localeCompare(b.date)||(a.startTime??'').localeCompare(b.startTime??'');
-  const waiting=recent?recent.filter(row=>waitingStatus(row.status)).sort(soonest).map(row=>requestRow(row,t,lang)):[],decided=recent?recent.filter(row=>!waitingStatus(row.status)).slice(0,3).map(row=>requestRow(row,t,lang)):[];
-  const incoming=modules?.marketplace&&snapshot!.incoming!==0?<IncomingRequestSection count={snapshot!.incoming} onRetry={refresh}/>:null;
-  const historyFailed=snapshot&&recent===null?<div className="c-ereq__inline"><span role="status">{t.historyUnchecked}</span><button className="c-ereq__retry" type="button" disabled={state.refreshing} onClick={refresh}>{t.tryAgain}</button></div>:null;
-  const waitingB=recent?recent.filter(row=>waitingStatus(row.status)).sort(soonest).map(row=>requestRowB(row,t,lang)):[],decidedB=recent?recent.filter(row=>!waitingStatus(row.status)).slice(0,3).map(row=>requestRowB(row,t,lang)):[];
-  const incomingB=modules?.marketplace&&snapshot!.incoming!==0?<IncomingB count={snapshot!.incoming} onRetry={refresh}/>:null;
-  const historyFailedB=snapshot&&recent===null?<InlineRetryB text={t.historyUnchecked} onRetry={refresh} busy={state.refreshing}/>:null;
-  return <EmployeeRequestsCorp className="em-requests-corp" state={viewState}
-   b={<RequestsHubB sub={subtitle} newHref={modules?.timeOff?'/app/requests?tab=new':null}
-    waiting={snapshot?waitingB:null} decided={snapshot?decidedB:null} forManager={waiting.every(row=>waitsOnManager(row.pill))}
-    decidedHref={modules?.timeOff?'/app/requests?filter=decided':modules?.marketplace?'/app/exchange?tab=requests':null}
-    waitingExtra={incomingB||historyFailedB?<>{incomingB}{historyFailedB}</>:null} extraCount={incomingB&&snapshot!.incoming?snapshot!.incoming:0} state={stateB}
-    answer={modules?.marketplace&&snapshot?snapshot.incoming:null} shiftRequests={!!modules?.marketplace}/>}
-   sub={subtitle}
-   newHref={modules?.timeOff?'/app/requests?tab=new':null}
-   waiting={snapshot?waiting:null} decided={snapshot?decided:null}
-   decidedHref={modules?.timeOff?'/app/requests?filter=decided':modules?.marketplace?'/app/exchange?tab=requests':null}
-   waitingExtra={incoming||historyFailed?<>{incoming}{historyFailed}</>:null}
-   notice={unavailable}/>;
- }
+ if(mode==='hub')return <EmployeeRequestsOverview lang={lang} snapshot={snapshot} viewState={viewState} refreshing={state.refreshing} refresh={refresh} stateB={stateB} unavailable={unavailable}/>;
  const todayHere=snapshot?new Intl.DateTimeFormat('en-CA',{timeZone:snapshot.timeZone,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(snapshot.observedAt)):null;
  const nextWeekStart=todayHere?addDays(weekStartFor(todayHere),7):null;
  const outcomes=new Set(eligible.map(shift=>shift.outcome));
@@ -211,4 +188,36 @@ function EmployeeMobileRequests({authority,mode,selected}:{authority:string;mode
    </>:<CorpCard ariaLabel={t.openShifts}><div className="c-card__body"><p className="c-ereq__state" role="status">{t.pickupOff}</p></div></CorpCard>)}
   </div>
  </CorpPage>;
+}
+
+
+/** The same verified request snapshot feeds the Direction B and fallback views. */
+export function EmployeeRequestsOverview({lang,snapshot,viewState,refreshing,refresh,stateB,unavailable}:{
+ lang:MobileLang; snapshot:Extract<EmployeeRequestsSnapshot,{state:'ready'}>|null;
+ viewState:string; refreshing:boolean; refresh:()=>void; stateB:ReactNode; unavailable:ReactNode;
+}){
+ const t=requestsCopy[lang];
+  const modules=snapshot?.modules;
+  const recent=snapshot?.recent;
+  const subtitle=requestsSubtitle(modules,lang);
+  const active=modules?.timeOff||modules?.marketplace;
+  const waiting=active&&recent?recent.filter(row=>waitingStatus(row.status)).sort((a,b)=>
+   a.date.localeCompare(b.date)||(a.startTime??'').localeCompare(b.startTime??'')):null;
+  const decided=recent?.filter(row=>!waitingStatus(row.status))??null;
+  const incoming=modules?.marketplace&&snapshot!.incoming!==0;
+  const count=snapshot?.incoming??null;
+  const failed=!!snapshot&&recent===null;
+  return <EmployeeRequestsCorp className="em-requests-corp" state={viewState} lang={lang}
+   b={<RequestsHubB sub={subtitle} newHref={modules?.timeOff?'/app/requests?tab=new':null}
+    waiting={waiting?.map(row=>requestRowB(row,t,lang))??null} decided={decided?.map(row=>requestRowB(row,t,lang))??null}
+    forManager={!!waiting?.every(row=>waitsOnManager(pillOf(row)))} decidedHref={null}
+    waitingExtra={incoming?<IncomingB count={count} onRetry={refresh}/>:null} extraCount={count??0}
+    state={failed?<BCard><InlineRetryB text={t.historyUnchecked} onRetry={refresh} busy={refreshing}/></BCard>:stateB}
+    answer={modules?.marketplace?count:null} shiftRequests={!!modules?.marketplace}
+    tracking={snapshot?<EmployeeRequestTracking lang={lang}/>:null}/>}
+   sub={subtitle} newHref={modules?.timeOff?'/app/requests?tab=new':null}
+   waiting={waiting?.map(row=>requestRow(row,t,lang))??null} decided={decided?.map(row=>requestRow(row,t,lang))??null}
+   waitingExtra={incoming?<IncomingRequestSection count={count} onRetry={refresh}/>:null}
+   after={snapshot?<EmployeeRequestTracking lang={lang} corporate/>:null}
+   notice={failed?<div className="c-ereq__inline"><span role="status">{t.historyUnchecked}</span><button className="c-ereq__retry" type="button" disabled={refreshing} onClick={refresh}>{t.tryAgain}</button></div>:unavailable}/>;
 }

@@ -1,5 +1,7 @@
+import {employeeLeaveStatus} from '../employee-leave-status';
 import {readNotificationConfig} from '../notifications/config';
-import {readEmployeeExchangeCounts} from './employee-exchange-counts.server';
+import {sqlNotificationStateRepository} from './notification-state';
+import {employeeExchangeScopeGuard,readEmployeeExchangeCounts} from './employee-exchange-counts.server';
 import 'server-only';
 import {randomUUID} from 'node:crypto';
 import type {SessionMutationProof} from '../shift-changes/types';
@@ -7,6 +9,7 @@ import type {SqlExecutor, SqlStatement} from '../notifications/types';
 import {employeeViewAuthority} from '../employee-view-authority.server';
 import {
   parseEmployeeRequests,
+  waitingStatus,
   type EmployeeRequestsSnapshot,
   type OwnRequest,
   type OpenEmployeeShift,
@@ -39,18 +42,22 @@ export async function readEmployeeRequests(
   try {
     const signal = AbortSignal.timeout(8000),
       workspace = await readEmployeeWorkspace(executor, signal);
-    const guards = [...employeeReadLimits, ...employeeViewGuards(proof, workspace)];
+    const scope: SqlStatement[] = [];
+    const finalGuards = () => [...employeeViewGuards(proof, workspace), ...scope];
+    const admission = () => [...employeeReadLimits, ...finalGuards()];
     const guarded: SqlExecutor = {
       async query<T>(statement: SqlStatement) {
+        const guards = admission();
         const rows = await executor.transaction(
-          [...guards, statement, ...employeeViewGuards(proof, workspace)],
+          [...guards, statement, ...finalGuards()],
           signal,
         );
         return rows[guards.length] as T[];
       },
       async transaction(statements: SqlStatement[]) {
+        const guards = admission();
         const rows = await executor.transaction(
-          [...guards, ...statements, ...employeeViewGuards(proof, workspace)],
+          [...guards, ...statements, ...finalGuards()],
           signal,
         );
         return rows.slice(guards.length, guards.length + statements.length);
@@ -59,6 +66,11 @@ export async function readEmployeeRequests(
     const presentation = await readActivePresentation(workspace.id, guarded, {strict: true}),
       modules = presentation.modules;
     const own = proof.employee.id;
+    const access = modules.marketplace ? await sqlNotificationStateRepository(guarded, workspace).recipientAccess(own) : null;
+    if (modules.marketplace && (!access?.active || access.employeeId !== own || access.role !== proof.employee.role))
+      return {state:'unavailable', reason:'access_denied'};
+    const locations = new Set(access?.allowedLocationIds);
+    if (access) scope.push(employeeExchangeScopeGuard(own, [...access.allowedLocationIds]));
     const [coverage, exchanges, timeOff, callouts] = await Promise.all([
       modules.marketplace
         ? listOpenCoverage(own, businessDate(new Date(), workspace.timeZone), guarded).catch(
@@ -66,15 +78,16 @@ export async function readEmployeeRequests(
           )
         : [],
       modules.marketplace
-        ? listEmployeeRequestExchanges(own, guarded).catch(() => null)
+        ? listEmployeeRequestExchanges(own, guarded, locations).catch(() => null)
         : {incoming: 0, recent: []},
       modules.timeOff ? listEmployeeTimeOffRequests(own, guarded).catch(() => null) : [],
-      modules.marketplace ? listEmployeeCallouts(own, guarded).catch(() => null) : [],
+      modules.marketplace ? listEmployeeCallouts(own, guarded, 'recent-with-pending').catch(() => null) : [],
     ]);
     const candidates = coverage?.filter(
       row =>
         row.actionable &&
         row.status === 'OPEN' &&
+        locations.has(row.sourceShift.locationId) &&
         Number.isSafeInteger(row.requestRevision) &&
         row.requestRevision! > 0,
     );
@@ -121,7 +134,7 @@ export async function readEmployeeRequests(
               outcome,
             };
           });
-    // Keep the combined recent eight, plus every own time-off request still awaiting a decision.
+    // Keep the combined recent eight, plus every request still waiting for a decision or cover.
     const recent: OwnRequest[] | null =
       exchanges === null || timeOff === null || callouts === null
         ? null
@@ -131,7 +144,7 @@ export async function readEmployeeRequests(
               .map(row => ({
                 id: row.id,
                 kind: 'timeOff' as const,
-                status: row.status,
+                status: employeeLeaveStatus(row),
                 date: row.startDate,
                 endDate: row.endDate,
                 startTime: row.startTime && row.endTime ? row.startTime : null,
@@ -149,7 +162,7 @@ export async function readEmployeeRequests(
               createdAt: row.createdAt,
             })),
             ...callouts
-              .filter(row => row.employeeId === own)
+              .filter(row => row.employeeId === own && locations.has(row.locationId))
               .map(row => ({
                 id: row.id,
                 kind: 'callout' as const,
@@ -163,7 +176,7 @@ export async function readEmployeeRequests(
           ]
             .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
             .filter(
-              (row, index) => index < 8 || (row.kind === 'timeOff' && row.status === 'PENDING'),
+              (row, index) => index < 8 || waitingStatus(row.status),
             );
     // Recheck current module revision after all independent reads; mixed policy observations never escape.
     const exchangeCounts = await readEmployeeExchangeCounts(

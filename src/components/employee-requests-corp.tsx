@@ -32,7 +32,7 @@ export function timeOffDetail(request: {startDate: string; endDate: string; star
 export function timeOffPill(status: string, lang: FormatLang = 'en'): {tone: Tone; text: string} {
   const p = employeeRequestsCorpCopy[lang].pill;
   return status === 'PENDING' ? {tone: 'amber', text: p.waiting} : status === 'APPROVED' ? {tone: 'teal', text: p.approved}
-    : status === 'DENIED' ? {tone: 'red', text: p.declined} : status === 'CANCELLED' ? {tone: 'neutral', text: p.withdrawn} : {tone: 'neutral', text: p.openToCheck};
+    : status === 'DENIED' ? {tone: 'red', text: p.declined} : status === 'WITHDRAWN' ? {tone: 'neutral', text: p.withdrawn} : status === 'CANCELLED' ? {tone: 'neutral', text: p.cancelled} : {tone: 'neutral', text: p.openToCheck};
 }
 
 /** A shift request's pill (swap, cover, pickup or Can't work). */
@@ -49,7 +49,7 @@ export function shiftPill(status: string, callout: boolean, lang: FormatLang = '
 }
 
 /** Statuses that still wait on someone. */
-export const waitingStatus = (status: string) => ['PENDING', 'EMPLOYEE_PENDING', 'MANAGER_PENDING', 'OPEN'].includes(status);
+export {waitingStatus} from '@/lib/employee-requests';
 
 /** Statuses that wait on the manager (said once, by the Waiting card's label). */
 const managerWaits = new Set<string>([employeeRequestsCorpCopy.en.pill.waiting, employeeRequestsCorpCopy.es.pill.waiting]);
@@ -70,7 +70,7 @@ function Rows({rows, said}: {rows: CorpRequestRow[]; said?: (row: CorpRequestRow
 /** The subtitle: what the page lists. */
 export function requestsSubtitle(modules: {timeOff: boolean; marketplace: boolean} | null | undefined, lang: FormatLang = 'en') {
   const t = employeeRequestsCorpCopy[lang];
-  return !modules || modules.timeOff && modules.marketplace ? t.subAll : modules.timeOff ? t.subTimeOff : t.subShifts;
+  return !modules ? '' : modules.timeOff && modules.marketplace ? t.subAll : modules.timeOff ? t.subTimeOff : modules.marketplace ? t.subShifts : t.subClosed;
 }
 
 export function EmployeeRequestsCorp({sub, newHref, waiting, decided, decidedHref, waitingExtra, notice, after, state, className, b, lang = 'en'}: {

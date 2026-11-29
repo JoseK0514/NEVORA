@@ -51,3 +51,13 @@ it('keeps the confirmation of a settled response after the refresh replaces its 
  // A fresh operation without a receipt claims nothing.
  expect(render(snapshot())).not.toMatch(/withdrawn|declined this swap|was cancelled/);
 });
+
+it('keeps month selection on a history row and its return link, and discards a different month',()=>{
+ const renderMonth=(selection:string|null,read:EmployeeExchangeSnapshot) => onlyB(renderToStaticMarkup(
+  <EmployeeExchangeView state={{snapshot:read,refreshing:false,paused:false}} month="2026-10" authority={authority} mode="mine"
+   selection={selection} operation={null} onRefresh={()=>{}} onRespond={()=>{}} onRetry={()=>{}}/>));
+ const list=snapshot({selection:null,historyMonth:'2026-10',detail:null,activity:[detail.summary]});
+ expect(renderMonth(null,list)).toContain('href="/app/exchange?tab=requests&amp;month=2026-10&amp;requestId=own-request"');
+ expect(renderMonth('own-request',snapshot())).toContain('href="/app/exchange?tab=requests&amp;month=2026-10#exchange-request-own-request"');
+ expect(renderMonth(null,snapshot({selection:null,historyMonth:'2026-09',detail:null,activity:[detail.summary]}))).not.toContain('requestId=own-request');
+});
