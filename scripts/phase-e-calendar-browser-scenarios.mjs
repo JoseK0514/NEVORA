@@ -155,7 +155,21 @@ export async function runScenario({app,page,context,engine,width,evidenceDirecto
   let intercepted=false;await page.route('**/api/employee/calendar-subscriptions',async route=>{if(route.request().method()==='POST'&&!intercepted){intercepted=true;const response=await route.fetch();assert.equal(response.status(),200);await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide', {persisted: true})));await route.fulfill({response});}else await route.continue();});await panel.getByRole('button',{name:'Get a new link',exact:true}).click();await confirmChange('Reset');await panel.getByText(copy.paused,{exact:true}).waitFor();await noUrl();await page.unroute('**/api/employee/calendar-subscriptions');await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted: true})));await state('active');await noUrl();await retry().click();await panel.getByText(copy.finished,{exact:true}).waitFor();await noUrl();
  });
  await step('Unavailable settings offer retry and real current status recovers',async()=>{
-  await page.route('**/api/employee/calendar-subscriptions',route=>route.request().method()==='GET'?route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({state:'unavailable',reason:'fictional_failure'})}):route.continue());await page.evaluate(()=>{window.dispatchEvent(new Event('blur'));window.dispatchEvent(new Event('focus'));});await panel.getByText(copy.unavailable,{exact:false}).waitFor();await noUrl();assert.equal(await panel.getByRole('button',{name:/^(Get a new link|Turn off link|Create calendar link|Copy calendar link)$/}).count(),0);await page.unroute('**/api/employee/calendar-subscriptions');await retryRead().click();await state('active');
+  await page.route('**/api/employee/calendar-subscriptions',route=>route.request().method()==='GET'?route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({state:'unavailable',reason:'fictional_failure'})}):route.continue());await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide', {persisted:true})));
+  const calendarRead = response => response.request().method()==='GET' && new URL(response.url()).pathname==='/api/employee/calendar-subscriptions';
+  const [failedRead] = await Promise.all([
+   page.waitForResponse(calendarRead),
+   page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted:true}))),
+  ]);
+  assert.equal(failedRead.status(),503);
+  await panel.getByText(copy.unavailable,{exact:false}).waitFor();
+  await noUrl();
+  assert.equal(await panel.getByRole('button',{name:/^(Get a new link|Turn off link|Create calendar link|Copy calendar link)$/}).count(),0);
+  await page.unroute('**/api/employee/calendar-subscriptions');
+  const [recoveredRead] = await Promise.all([page.waitForResponse(calendarRead), retryRead().click()]);
+  assert.equal(recoveredRead.status(),200);
+  await state('active');
+  await noUrl();
  });
  await step('Revocation status, client caveats, responsive keyboard controls and token-free capture',async()=>{
   assert(await panel.getByText('Your calendar app picks up schedule changes the next time it refreshes, which can take a while.',{exact:true}).isVisible());assert(await panel.getByText('Anyone with it can see your shift times and locations.',{exact:true}).isVisible(),'The link card says who can see the shifts');
