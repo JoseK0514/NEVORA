@@ -65,7 +65,7 @@ export async function generateMetadata() { return { title: { absolute: HOME_PAGE
 export default async function DashboardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string; week?: string; day?: string; location?: string; employee?: string; warning?: string; rosterReturn?: string }>;
+  searchParams: Promise<{ view?: string; week?: string; day?: string; location?: string; employee?: string; from?: string; warning?: string; rosterReturn?: string }>;
 }) {
   const session = await requireSession();
   const workspace = await getWorkspace();
@@ -134,7 +134,7 @@ export default async function DashboardPage({
   if (retired) redirect(retired);
   const weekStart = validWeek(params.week) ? params.week! : currentWeek;
   const view = validDashboardView(params.view);
-  if (view === "team") return <TeamHoursReview week={weekStart} employee={params.employee || undefined} warning={params.warning} proof={proof} lang={lang} />;
+  if (view === "team") return <TeamHoursReview week={weekStart} employee={params.employee || undefined} from={params.from === "profile" ? "profile" : undefined} warning={params.warning} proof={proof} lang={lang} />;
   const previousWeek = addDays(weekStart, -7);
   const nextWeek = addDays(weekStart, 7);
 

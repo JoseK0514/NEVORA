@@ -90,7 +90,7 @@ beforeEach(() => {
     data:{employeeId:'worker',today:'2026-10-14',weekStart:'2026-10-12',timeZone:'America/Puerto_Rico',scheduledTodayMinutes:480,scheduledWeekMinutes:1920,workedWeekMinutes:null,workedBasis:'EFFECTIVE_ELAPSED_INCLUDING_BREAKS'}});
 });
 
-it('shows the person’s hours, opens their own availability and their location’s schedule, and says where sign-in stands (Nov 14 inspection, BR-3 and AR-10)', async () => {
+it('shows the person’s hours, opens their own availability and their own weekly shifts across locations, and says where sign-in stands (Nov 14 inspection, BR-3 and AR-10)', async () => {
   const overview = async () => renderToStaticMarkup(await EmployeeProfilePage({ params: Promise.resolve({ employeeId: "worker" }) }));
   // A Manager's page reads no invitation, so it says nothing about sign-in rather than guess.
   const manager = await overview();
@@ -98,7 +98,7 @@ it('shows the person’s hours, opens their own availability and their location�
   expect(manager).toMatch(/Scheduled this week<\/span><\/span><span class="c-row__value c-row__value--soft">32 h</);
   // A figure the read couldn't work out is the grey dash, and worked time says it includes breaks.
   expect(manager).toMatch(/Clocked this week<\/span><span class="c-row__detail"><span>Includes breaks<\/span><\/span><\/span><span class="c-row__value c-row__value--soft">—</);
-  expect(manager).toContain('href="/app/schedule?location=loc"');
+  expect(manager).toContain('href="/app?week=2026-10-12&amp;view=team&amp;employee=worker&amp;from=profile"');
   expect(manager).toContain('href="/app/availability?employeeId=worker"');
   expect(manager).toContain('href="/app/timecards#timecard-worker"');
   expect(manager).not.toContain('c-title__sub');

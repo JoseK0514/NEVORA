@@ -23,6 +23,15 @@ export const hoursDetail = (item: TeamOverviewHour, t: typeof TEAM_COPY.en) => i
 const variance = (item: TeamOverviewHour, t: typeof TEAM_COPY.en) => item.targetHours === undefined || (item.status !== "OVER" && item.status !== "UNDER") ? undefined
   : { text: `${hoursText(item.scheduledHours - item.targetHours)} ${item.status === "UNDER" ? t.under : t.over}`, tone: item.status === "OVER" ? "amber" as const : "neutral" as const };
 
+export function TeamWeekPicker({weekLabel, previousHref, nextHref, lang}: {weekLabel: string; previousHref: string; nextHref: string; lang: PortalLang}) {
+  const t = TEAM_COPY[lang];
+  return <nav className="c-week" aria-label={t.week}>
+      <Link className="c-week__arrow" href={previousHref} aria-label={t.previousWeek}><CaretLeftIcon className="c-ic" weight="bold" aria-hidden="true" /></Link>
+      <span className="c-week__label">{weekLabel}</span>
+      <Link className="c-week__arrow" href={nextHref} aria-label={t.nextWeek}><CaretRightIcon className="c-ic" weight="bold" aria-hidden="true" /></Link>
+    </nav>;
+}
+
 /** Hours this week (Team → Hours this week), on the kit: the week's facts, then each person's scheduled hours against their
  * weekly target. Each row opens that person’s assignments for the displayed week. */
 export function TeamOverviewCorp({ weekStart, weekLabel, previousWeek, nextWeek, hours, activeEmployees, availabilitySubmitted, availabilityEligible, viewerId, lang = "en" }: {
@@ -38,11 +47,7 @@ export function TeamOverviewCorp({ weekStart, weekLabel, previousWeek, nextWeek,
   return <CorpPage className="c-teamweek c-page--narrow" labelledBy="team-week-title" lang={lang === "es" ? "es" : undefined}>
     <CorpNav back={{ href: "/app/employees", label: t.team }} title={t.hoursThisWeek} titleId="team-week-nav" phoneOnly />
     <CorpTitle id="team-week-title" title={t.hoursThisWeek} wide />
-    <nav className="c-week" aria-label={t.week}>
-      <Link className="c-week__arrow" href={teamHoursHref(previousWeek)} aria-label={t.previousWeek}><CaretLeftIcon className="c-ic" weight="bold" aria-hidden="true" /></Link>
-      <span className="c-week__label">{weekLabel}</span>
-      <Link className="c-week__arrow" href={teamHoursHref(nextWeek)} aria-label={t.nextWeek}><CaretRightIcon className="c-ic" weight="bold" aria-hidden="true" /></Link>
-    </nav>
+    <TeamWeekPicker weekLabel={weekLabel} previousHref={teamHoursHref(previousWeek)} nextHref={teamHoursHref(nextWeek)} lang={lang} />
     <CorpCard id="team-week" label={t.thisWeek} aside={<CorpLink href={`/app/availability?week=${encodeURIComponent(weekStart)}`}>{t.viewAvailability}</CorpLink>}>
       <CorpStats items={[
         { label: t.active, value: activeEmployees },

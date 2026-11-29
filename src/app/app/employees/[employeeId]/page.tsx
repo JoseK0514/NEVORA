@@ -8,6 +8,7 @@ import {withOperationalCompany} from '@/lib/company-access/operational-scope.ser
 import {OperationalUnavailable} from '@/components/company-access/operational-unavailable';
 import {ScopedPerson} from '@/components/company-access/scoped-person';
 import {readOperationalEmployeeHours,readOperationalEmployeeProfile} from '@/lib/company-access/operational-read.server';
+import { teamHoursHref } from '@/lib/scheduling/team-hours';
 import type {PersonHours} from '@/lib/person-hours';
 import {durationSentence} from '@/lib/duration-format';
 import {readInvitationStatus} from '@/lib/auth/invitations/service.server';
@@ -137,9 +138,9 @@ export default async function EmployeeProfilePage({
   // complete, so a dash would read as "none"; the row says the figure isn't available and why. Worked time keeps the dash.
   const minutes = (value: number | null) => value === null ? CORP_NO_VALUE : durationSentence(value, "0 h");
   const scheduled = (value: number | null) => value === null ? { value: t.notAvailable, detail: t.scheduleUnread } : { value: minutes(value) };
-  // AR-10: Shifts opens the schedule at this person's location (the schedule has no one-person view), and Availability
-  // opens this person's availability.
-  const shiftsHref = primaryLocation?.active ? `/app/schedule?location=${encodeURIComponent(primaryLocation.id)}` : "/app/schedule";
+  const shiftsHref = employee.active
+    ? teamHoursHref(hours?.weekStart, employee.id, "profile")
+    : primaryLocation?.active ? `/app/schedule?location=${encodeURIComponent(primaryLocation.id)}` : "/app/schedule";
 
   const offboarding = actor.role === "OWNER" && !employee.active && !editing && !accessView
     ? await readOffboardingWork(proof, employee.id).catch(() => null) : undefined;
@@ -187,7 +188,7 @@ export default async function EmployeeProfilePage({
         * the page is the person's, so "for <name>" isn't added. */}
       <CorpCard as="div" ariaLabel={t.work}>
         <CorpRows label={t.work}>
-          <li><CorpRow href={shiftsHref} title={t.shifts} chevron /></li>
+          <li><CorpRow href={shiftsHref} title={employee.active ? t.shifts : t.teamSchedule} chevron /></li>
           <li><CorpRow href={`/app/timecards#timecard-${encodeURIComponent(employee.id)}`} title={t.timecards} chevron /></li>
           <li><CorpRow href={`/app/availability?employeeId=${encodeURIComponent(employee.id)}`} title={t.availability} chevron /></li>
           {/* Scheduling restrictions (U02): the times agreed with this person, kept apart from the availability they send. */}

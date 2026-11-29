@@ -17,6 +17,10 @@ describe("Team week review", () => {
   it("only accepts the exact internal employee and week return destination", () => {
     const href = teamHoursHref(week, "QA + 1");
     expect(hoursReturnHref(href)).toBe(href);
+    const profile = teamHoursHref(week, "QA + 1", "profile");
+    expect(profile).toBe(href + "&from=profile");
+    expect(hoursReturnHref(profile)).toBe(profile);
+    expect(hoursReturnHref(href + "&from=other")).toBeUndefined();
     for (const value of [null, "/app", "https://example.com" + href, href + "&next=other", href.replace("11-23", "11-24"), teamHoursHref(week)]) {
       expect(hoursReturnHref(value)).toBeUndefined();
     }

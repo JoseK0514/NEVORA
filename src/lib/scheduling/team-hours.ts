@@ -1,9 +1,12 @@
 import { isValidWeekStart } from "../date-utils";
 import { minutesInWorkweek, shiftPeriod } from "./periods";
 
-export function teamHoursHref(week: string, employee?: string) {
-  const query = new URLSearchParams({ week, view: "team" });
+export function teamHoursHref(week: string | undefined, employee?: string, from?: "profile") {
+  const query = new URLSearchParams();
+  if (week) query.set("week", week);
+  query.set("view", "team");
   if (employee) query.set("employee", employee);
+  if (employee && from === "profile") query.set("from", "profile");
   return `/app?${query}`;
 }
 
@@ -13,7 +16,7 @@ export function hoursReturnHref(value: unknown) {
   const query = new URLSearchParams(value.slice(5));
   const week = query.get("week"), person = query.get("employee");
   if (!week || !isValidWeekStart(week) || !person || person.length > 200) return undefined;
-  const canonical = teamHoursHref(week, person);
+  const canonical = teamHoursHref(week, person, query.get("from") === "profile" ? "profile" : undefined);
   return canonical === value ? canonical : undefined;
 }
 

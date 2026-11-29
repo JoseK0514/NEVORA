@@ -16,10 +16,10 @@ import { addDays, formatTimeRange } from "@/lib/date-utils";
 import type { PortalLang } from "@/lib/i18n/portal-lang";
 import { teamHourRows, teamHoursHref } from "@/lib/scheduling/team-hours";
 import type { SessionMutationProof } from "@/lib/shift-changes/types";
-import { TeamOverviewCorp, hoursDetail } from "./team-overview";
+import { TeamOverviewCorp, TeamWeekPicker, hoursDetail } from "./team-overview";
 
-export async function TeamHoursReview({ week, employee, warning, proof, lang }: {
-  week: string; employee?: string; warning?: string; proof: SessionMutationProof; lang: PortalLang;
+export async function TeamHoursReview({ week, employee, from, warning, proof, lang }: {
+  week: string; employee?: string; from?: "profile"; warning?: string; proof: SessionMutationProof; lang: PortalLang;
 }) {
   const source = await withOperationalCompany(proof, async () => {
     const [people, shifts, summary, locations] = await Promise.all([
@@ -31,11 +31,14 @@ export async function TeamHoursReview({ week, employee, warning, proof, lang }: 
     return { rows: teamHourRows(week, people, shifts), summary, locations };
   });
   const t = TEAM_COPY[lang], home = HOME_PAGE_COPY[lang];
-  const back = teamHoursHref(week), current = teamHoursHref(week, employee);
+  const profile = employee && from === "profile";
+  const back = profile ? `/app/employees/${encodeURIComponent(employee)}` : teamHoursHref(week);
+  const backLabel = profile ? t.employeeProfile : t.hoursThisWeek;
+  const current = teamHoursHref(week, employee, from);
   if (source.state === "unavailable") {
     if (source.reason !== "read_failed") return <OperationalUnavailable lang={lang} title={home.unavailable} reason={source.reason} />;
     return <BRouteError title={home.didntLoad} sub={home.nothingChanged} spoken={home.spoken} line={home.checkConnection}
-      retryHref={current} away={employee ? { href: back, label: t.hoursThisWeek } : { href: "/app/employees", label: t.team }} />;
+      retryHref={current} away={employee ? { href: back, label: backLabel } : { href: "/app/employees", label: t.team }} />;
   }
   const { rows, summary, locations } = source.data;
   const person = rows[0], label = weekRange(week, lang);
@@ -46,9 +49,10 @@ export async function TeamHoursReview({ week, employee, warning, proof, lang }: 
       hours={rows} activeEmployees={summary.activeEmployees} availabilitySubmitted={summary.submittedEmployees}
       availabilityEligible={summary.eligibleEmployees} viewerId={proof.employee.id} lang={lang} />
     : <CorpPage className="c-person-hours c-page--narrow" label={t.shifts} lang={lang}>
-      <CorpNav back={{ href: back, label: t.hoursThisWeek }} title={person?.employeeName ?? t.shifts} phoneOnly />
-      <p className="c-phone-sub">{label}</p>
-      <CorpTitle title={person?.employeeName ?? t.shifts} sub={label} wide />
+      <CorpNav back={{ href: back, label: backLabel }} title={person?.employeeName ?? t.shifts} phoneOnly />
+      <div className="c-only-wide"><CorpLink href={back}>{backLabel}</CorpLink></div>
+      <CorpTitle title={person?.employeeName ?? t.shifts} wide />
+      <TeamWeekPicker weekLabel={label} previousHref={teamHoursHref(addDays(week, -7), employee, from)} nextHref={teamHoursHref(addDays(week, 7), employee, from)} lang={lang} />
       {person ? <>
         <ScheduleRouteFeedback warning={warning} lang={lang} />
         <CorpCard id="person-week-shifts" label={t.shifts} count={person.shifts.length}
