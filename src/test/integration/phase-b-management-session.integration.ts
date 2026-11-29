@@ -42,7 +42,9 @@ it.each(cases)('actual $key action rejects a session revoked after entry authori
       ? (await db.executor.query<{ updatedAt: string }>({ text: "SELECT updated_at::text AS \"updatedAt\" FROM locations WHERE id='loc-1'", values: [] }))[0].updatedAt
       : test.key === 'updatePosition'
         ? (await db.executor.query<{ updatedAt: string }>({ text: "SELECT updated_at::text AS \"updatedAt\" FROM positions WHERE id='p1'", values: [] }))[0].updatedAt
-        : undefined;
+        : test.key === 'saveWorkspace'
+          ? (await db.executor.query<{ updatedAt: string }>({ text: 'SELECT updated_at::text AS "updatedAt" FROM workspaces WHERE singleton=true', values: [] }))[0].updatedAt
+          : undefined;
     let revoked = false, mutationAttempts = 0, sqlDenial: unknown;
     context.executor = { query: db.executor.query, transaction: async (statements, signal) => {
       const mutation = businessMutation(statements);
