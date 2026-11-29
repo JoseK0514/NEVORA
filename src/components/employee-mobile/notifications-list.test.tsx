@@ -82,3 +82,8 @@ it('Phase 4 (EM-005): a headline is the outcome and its object, in English and S
  expect(head('Shift swap',{eventType:'SWAP_RESPONSE_REQUIRED',actionState:'available',names:['Ana Colon'],subject:day},'es').object).toMatch(/· De Ana Colon$/);
  expect(head('Time off approved',{eventType:'TIME_OFF_APPROVED',outcome:'CANCELLED',subject:day},'es').object).toMatch(/· Ahora cancelada$/);
 });
+
+it('groups yesterday by the workplace calendar across both daylight saving changes', () => {
+ expect(notificationGroup('2026-03-08T13:00:00Z','America/New_York',new Date('2026-03-09T04:15:00Z'))).toBe('Yesterday');
+ expect(notificationGroup('2026-10-31T12:00:00Z','America/New_York',new Date('2026-11-02T04:30:00Z'))).toBe('Yesterday');
+});

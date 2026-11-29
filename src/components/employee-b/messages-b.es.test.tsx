@@ -51,3 +51,13 @@ it('uses the profile language for the busy action while checking updates', () =>
   if (lang === 'es') expect(html).not.toContain('Checking…');
  }
 });
+
+it('limits the unread summary to the current page when older notices exist or the list is incomplete', () => {
+  for (const limits of [{more:true,partial:false},{more:false,partial:true}]) {
+    const html=renderToStaticMarkup(<PortalLangProvider lang="es"><EmployeeNotificationsB list={{
+      ...limits,tab:'unread',items:[],timeZone:zone,onTab:noop,onOpen:noop,opening:null,
+    }} /></PortalLangProvider>);
+    expect(html).toContain('Ningún aviso sin leer en esta página');
+    expect(html).not.toContain('Estás al día');
+  }
+});

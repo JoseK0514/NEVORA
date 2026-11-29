@@ -134,7 +134,7 @@ function FoldRow({id, items, zone, earlier, open, onToggle}: {id: string; items:
   </li>;
 }
 
-export type NotificationsBList = {items: EmployeeNotificationItem[]; partial: boolean; tab: NotificationTab; onTab: (tab: NotificationTab) => void; timeZone: string; onOpen: Open; opening: string | null; more: boolean; now?: Date};
+export type NotificationsBList = {items: EmployeeNotificationItem[]; partial: boolean; tab: NotificationTab; onTab: (tab: NotificationTab) => void; timeZone: string; onOpen: Open; opening: string | null; more: boolean; hasNewer?: boolean; now?: Date};
 
 /** Notifications (board E-Notifications): All and Unread on glass, then the notices grouped by day, one row per notice
  * with a grey icon for its kind (an update that needs you is amber), its time and a teal dot while unread. */
@@ -142,6 +142,7 @@ export function EmployeeNotificationsB({settingsHref, list, recovery, returnHref
   const lang = usePortalLang(), A = accountCopy(lang), c = A.common, t = A.messages;
   const zone = list?.timeZone ?? 'UTC', at = list?.now ?? new Date();
   const unread = list ? list.items.filter(item => item.reviewState === 'unread').length : 0;
+  const limited = Boolean(list && (list.partial || list.more || list.hasNewer));
   const shown = list ? list.tab === 'unread' ? list.items.filter(item => item.reviewState === 'unread') : list.items : [];
   const groups = (['Today', 'Yesterday', 'Earlier'] as const).map(name => ({name, rows: shown.filter(item => notificationGroup(item.at, zone, at) === name)})).filter(group => group.rows.length);
   const [opened, setOpened] = useState<Record<string, boolean>>({});
@@ -192,8 +193,8 @@ export function EmployeeNotificationsB({settingsHref, list, recovery, returnHref
           <ul className="b-list" aria-label={t.groupLabel(t.groups[group.name])}>{folds(group.rows).map(fold => fold.items.length === 1 ? notificationRow(fold.items[0], group.name)
             : <Fragment key={fold.key}><FoldRow id={`b-fold-${group.name.toLowerCase()}-${fold.items[0].id}`} items={fold.items} zone={zone} earlier={group.name === 'Earlier'} open={!!opened[fold.key]}
                 onToggle={() => setOpened(current => ({...current, [fold.key]: !current[fold.key]}))}/>{opened[fold.key] ? fold.items.map(item => notificationRow(item, group.name, true)) : null}</Fragment>)}</ul>
-        </BCard>) : <BCard><div className="eb-empty"><BIcon tone="grey"><BellIcon weight="bold" /></BIcon><b>{list.tab === 'unread' ? t.caughtUp : list.partial ? t.nothingConfirmed : t.noNotifications}</b>
-          <span>{list.tab === 'unread' ? t.noUnread : list.partial ? t.partialEmpty : t.willShow}{list.more ? t.olderItems : ''}</span></div></BCard>}
+        </BCard>) : <BCard><div className="eb-empty"><BIcon tone="grey"><BellIcon weight="bold" /></BIcon><b>{list.tab === 'unread' ? (limited ? t.noUnreadHere : t.caughtUp) : list.partial ? t.nothingConfirmed : t.noNotifications}</b>
+          <span>{list.tab === 'unread' && !limited ? t.noUnread : list.partial ? t.partialEmpty : t.willShow}{list.more ? t.olderItems : ''}</span></div></BCard>}
       </> : null}
       <Pager pager={pager} />
       {opening ? <p className="b-sr" role="status">{t.opening}</p> : null}

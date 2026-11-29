@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import {localizeNotificationLabel} from '@/lib/notification-text-copy';
+import {addDays} from '@/lib/date-utils';
 import {dateRange} from '@/lib/duration-format';
 import {useState,type MouseEvent,type ReactNode} from 'react';
 import type {EmployeeNotificationItem,EmployeeViewSnapshot} from '../../lib/employee-view';
@@ -20,7 +21,7 @@ const clock=(at:string,zone:string,lang:MobileLang='en')=>new Intl.DateTimeForma
 const day=(at:string,zone:string,lang:MobileLang='en')=>new Intl.DateTimeFormat(LOCALE[lang],{timeZone:zone,weekday:'short',month:'short',day:'numeric'}).format(new Date(at));
 /** Today, Yesterday or Earlier, in the workplace's time zone. */
 export function notificationGroup(at:string,zone:string,now=new Date()):'Today'|'Yesterday'|'Earlier'{
- const key=dayKey(at,zone),today=dayKey(now,zone),yesterday=dayKey(new Date(now.getTime()-86400000),zone);
+ const key=dayKey(at,zone),today=dayKey(now,zone),yesterday=addDays(today,-1);
  return key===today?'Today':key===yesterday?'Yesterday':'Earlier';
 }
 
@@ -126,7 +127,7 @@ export function notificationHeadline(item:EmployeeNotificationItem,lang:AccountL
  * No icon tile and no pill: an unread notice has a bold title and one dot; one that needs you says so in grey before its
  * time. While a tapped notice opens (`opening`), its row stays pressed with a 16px spinner where the dot sits. Times are
  * plain (no zone name). */
-export function EmployeeNotificationList({items,partial,tab,onTab,timeZone,onOpen,opening=null,more=false,now}:{items:EmployeeNotificationItem[];partial:boolean;tab:NotificationTab;onTab:(tab:NotificationTab)=>void;timeZone?:string;onOpen?:(event:MouseEvent<HTMLAnchorElement>,id:string,href:string)=>void;opening?:string|null;more?:boolean;now?:Date}){
+export function EmployeeNotificationList({items,partial,tab,onTab,timeZone,onOpen,opening=null,more=false,hasNewer=false,now}:{items:EmployeeNotificationItem[];partial:boolean;tab:NotificationTab;onTab:(tab:NotificationTab)=>void;timeZone?:string;onOpen?:(event:MouseEvent<HTMLAnchorElement>,id:string,href:string)=>void;opening?:string|null;more?:boolean;hasNewer?:boolean;now?:Date}){
  const lang=useMobileLang(),t=notificationsListCopy[lang],zone=timeZone??Intl.DateTimeFormat().resolvedOptions().timeZone,at=now??new Date();
  const unread=items.filter(item=>item.reviewState==='unread').length;
  const shown=tab==='unread'?items.filter(item=>item.reviewState==='unread'):items;
@@ -147,7 +148,7 @@ export function EmployeeNotificationList({items,partial,tab,onTab,timeZone,onOpe
      <span className="c-row__main"><span className={isUnread?'c-row__title c-row__title--b':'c-row__title'}>{title}</span><span className="c-row__detail"><BSegs parts={[required?t.actionNeeded:null,...facts,time].flatMap(part=>part?part.split(/[\s\u00a0]+·[\s\u00a0]+/):[])}/></span></span>
      {busy?<span className="em-notif-spin b-spin b-spin--sm" aria-hidden="true"/>:isUnread?<span className="em-notif-dot" aria-hidden="true"/>:null}
     </Link></li>;})}</ul>
-  </CorpCard>):<CorpCard><p className="c-empty"><b>{tab==='unread'?t.caughtUp:partial?t.nothingConfirmed:t.noCurrent}</b>{tab==='unread'?t.noUnread:partial?t.someUnchecked:t.willShow}{more?t.olderElsewhere:''}</p></CorpCard>}
+  </CorpCard>):<CorpCard><p className="c-empty"><b>{tab==='unread'?(partial||more||hasNewer?t.noUnreadHere:t.caughtUp):partial?t.nothingConfirmed:t.noCurrent}</b>{tab==='unread'&&!partial&&!more&&!hasNewer?t.noUnread:partial?t.someUnchecked:t.willShow}{more?t.olderElsewhere:''}</p></CorpCard>}
  </>;
 }
 

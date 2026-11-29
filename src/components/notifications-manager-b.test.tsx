@@ -47,3 +47,9 @@ it('says where requests are when nothing is new, and keeps the state card in the
   expect(paused).toContain('Notifications paused');
   expect(paused).not.toContain('notificationId=a');
 });
+
+it('scopes an empty Owner notification read to the rows that could be checked', () => {
+ const html=render({...ready([]),coverage:'partial'},false,'OWNER');
+ expect(html).toContain('No notifications in this view');
+ expect(html).not.toContain('Nothing new');
+});
