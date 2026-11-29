@@ -140,3 +140,14 @@ it('opens the save form at the incoming location, offers all locations and keeps
   expect(output).toContain('href="/app/schedule?week=2026-10-12&amp;location=loc-2&amp;day=2026-10-14"');
   expect(output).not.toContain('class="c-phone-sub" aria-hidden="true"');
 });
+
+
+it("offers previous-week reuse with explicit dates and all-location scope without changing the return filter", async () => {
+  const output = await html(Promise.resolve({week:"2026-10-12",rosterReturn:"/app/schedule?week=2026-10-12&location=loc-2&day=2026-10-14"}));
+  expect(output).toContain("Reuse a week");
+  expect(output).toContain("Oct 5, 2026 – Oct 11, 2026");
+  expect(output).toContain("Oct 12, 2026 – Oct 18, 2026");
+  expect(output).toContain("All locations");
+  expect(f.copy).toHaveBeenCalledWith(expect.objectContaining({actorId:"manager",command:expect.objectContaining({kind:"PREVIOUS_WEEK",weekStart:"2026-10-12"})}));
+  expect(output).toContain('href="/app/schedule?week=2026-10-12&amp;location=loc-2&amp;day=2026-10-14"');
+});

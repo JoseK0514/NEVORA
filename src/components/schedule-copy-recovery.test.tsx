@@ -37,7 +37,13 @@ function mount(props: ComponentProps<typeof ScheduleCopyForm>) {
   const render = () => {
     hooks.cursor = 0;
     const view = ScheduleCopyForm(props);
-    return view ? (view.props.children[0] as ReactElement<ComponentProps<"button">>).props : null;
+    const button = (node: unknown): ComponentProps<"button"> | null => {
+      if (Array.isArray(node)) return node.map(button).find(Boolean) ?? null;
+      if (!node || typeof node !== 'object' || !('props' in node)) return null;
+      const element = node as ReactElement<{children?: unknown}>;
+      return element.type === 'button' ? element.props as ComponentProps<'button'> : button(element.props.children);
+    };
+    return button(view);
   };
   render();
   hooks.mounted = true;
@@ -65,7 +71,11 @@ afterEach(() => { cleanup?.(); cleanup = undefined; rs.unstubAllGlobals(); });
 
 it("opens a valid receipt even when the browser provides getRandomValues alone", async () => {
   rs.stubGlobal("crypto", { getRandomValues: webcrypto.getRandomValues.bind(webcrypto) });
-  await click(mount({ actorId, command: original })());
+  const render = mount({ actorId, command: original });
+  await click(render());
+  expect(requests).toHaveLength(0);
+  expect(storage.has(key)).toBe(false);
+  await click(render());
   expect(requests).toHaveLength(1);
   expect(isCopyOperationId(requests[0].operationId)).toBe(true);
   expect(storage.has(key)).toBe(false);

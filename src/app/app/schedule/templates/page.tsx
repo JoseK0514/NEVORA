@@ -1,4 +1,5 @@
-import { routeTitle } from "@/app/app/route-titles";
+import { readPageLang } from "@/lib/i18n/page-lang.server";
+import { reuseCopy } from "@/components/schedule-reuse-copy";
 import {scopedObservation} from '@/lib/company-access/observation';
 import {ScopedReadFrame} from '@/components/company-access/scoped-read-frame';
 import {withOperationalCompany} from '@/lib/company-access/operational-scope.server';
@@ -32,7 +33,7 @@ import {
 
 /** Review B1 (NV-022): the page title in the tab and for screen readers. Review Nov 14 (AR-15): the page's own name, as in
  * the menus and its heading. */
-export const generateMetadata = routeTitle("templates");
+export const generateMetadata = async () => ({title: reuseCopy[await readPageLang()].title});
 
 export default async function ScheduleTemplatesPage({
   searchParams,
@@ -56,7 +57,8 @@ export default async function ScheduleTemplatesPage({
   const weekStart = params.week && isValidWeekStart(params.week) ? params.week : currentWeek;
   const proof=await requireSessionMutationProof();
   let lang:ScheduleLang='en';try{lang=(await readPortalLanguage(proof)).language;}catch{/* English */}
-  const t=scheduleWords(lang).templates;
+  const t={...scheduleWords(lang).templates, title:reuseCopy[lang].title};
+  const reuse = reuseCopy[lang];
   const weekLabel = weekRange(weekStart, lang);
   const rosterReturn = rosterReturnHref(params.rosterReturn);
   const schedule = rosterReturn ?? `/app/schedule?week=${weekStart}`;
@@ -87,6 +89,7 @@ export default async function ScheduleTemplatesPage({
   // white cards, like Copy receipt. The band names the week once; Saved weeks lists each template (its name and how many
   // shifts) with Apply and Archive; New template saves this week. Same reads, forms, confirm and copy command as before.
   const shortWeek = weekRange(weekStart, lang);
+  const previousCommand = {operationId:randomUUID(), kind:"PREVIOUS_WEEK" as const, weekStart};
   return (<ScopedReadFrame observation={scopedObservation(source)}>
     <CorpPage className="c-tpl c-page--narrow" labelledBy="tpl-title" lang={lang === "es" ? "es" : undefined}>
       <CorpNav back={{ href: schedule, label: t.schedule }} title={t.title} titleId="tpl-title" phoneOnly />
@@ -107,6 +110,10 @@ export default async function ScheduleTemplatesPage({
           {" "}<Link className="c-link" href={schedule}>{t.reviewSchedule}</Link></p> : null}
       </TemplateFeedback> : null}
 
+      <CorpCard id="st-previous" label={reuse.previous}>
+        <ScheduleCopyForm actorId={session.id} showContext command={previousCommand} className="c-btn" />
+      </CorpCard>
+
       {/* Closing F1 (NV-084): no saved weeks is the kit's empty card (a tinted icon, the state and what a template is for). */}
       {templates.length ? <CorpCard id="st-library" label={t.savedWeeks} count={templates.length}>
         <ul className="c-rows c-tpl__list" aria-labelledby="st-library-label">
@@ -120,7 +127,7 @@ export default async function ScheduleTemplatesPage({
                 <input type="hidden" name="weekStart" value={weekStart} />
                 <input type="hidden" name="templateId" value={template.id} />
               </ActionForm>
-              <ScheduleCopyForm actorId={session.id} label={t.apply} ariaLabel={t.applyAria(template.name, weekLabel)} className={index === 0 ? "c-btn" : "c-btn c-btn--secondary"} command={{operationId:randomUUID(),kind:"TEMPLATE",weekStart,templateId:template.id}} />
+              <ScheduleCopyForm actorId={session.id} templateName={template.name} label={t.apply} ariaLabel={t.applyAria(template.name, weekLabel)} className={index === 0 ? "c-btn" : "c-btn c-btn--secondary"} command={{operationId:randomUUID(),kind:"TEMPLATE",weekStart,templateId:template.id}} />
             </div>
           </li>)}
         </ul>

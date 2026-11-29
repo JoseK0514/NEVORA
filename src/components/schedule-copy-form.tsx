@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, useTransition, type ReactNode } from "reac
 import { parseCopyCommand, type CopyCommand } from "@/lib/scheduling/copy-command";
 import { usePortalLang } from "@/lib/i18n/portal-lang";
 import { scheduleCopy } from "./schedule-copy";
+import { copyContext, reuseCopy } from "./schedule-reuse-copy";
 // A malformed legacy entry cannot be submitted. Storage access errors still block a fresh copy.
 function readPending(key: string): CopyCommand | null {
   const saved = localStorage.getItem(key);
@@ -42,8 +43,12 @@ export function ScheduleCopyForm({
   children,
   retryReceipt = false,
   receiptOperationId,
+  templateName,
+  showContext = false,
 }: {
   actorId: string;
+  templateName?: string;
+  showContext?: boolean;
   label?: ReactNode;
   className?: string;
   ariaLabel?: string;
@@ -52,7 +57,17 @@ export function ScheduleCopyForm({
   | { command: CopyCommand; retryReceipt?: boolean; receiptOperationId?: never }
   | { command?: never; retryReceipt?: never; receiptOperationId: string }
 )) {
-  const t = scheduleCopy(usePortalLang()).copy;
+  const lang = usePortalLang();
+  const t = scheduleCopy(lang).copy;
+  const r = reuseCopy[lang];
+  const [asking, setAsking] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  const confirmation = useRef<HTMLDivElement>(null);
+  const focusAsked = useRef(false);
+  useEffect(() => {
+    if (!focusAsked.current) return;
+    (asking ? confirmation.current : opener.current)?.focus();
+  }, [asking]);
   const router = useRouter();
   const key = `nevora-copy-pending:${actorId}`;
   const [pending, setPending] = useState<CopyCommand | null>(null),
@@ -162,20 +177,36 @@ export function ScheduleCopyForm({
   if (receiptOperationId && pending?.operationId !== receiptOperationId) return null;
   const offerRetry = !onReceipt && !!pending;
   const working = busy || navigating;
-  return (
-    <div>
-      <button
+  const shownCommand = pending ?? command;
+  const details = shownCommand ? copyContext(shownCommand, lang, pending ? undefined : templateName) : null;
+  const confirming = asking && !offerRetry && !onReceipt && !!details;
+  const action = <button
+        ref={opener}
         className={className}
-        aria-label={working ? undefined : offerRetry ? t.checkRetry : ariaLabel}
+        aria-label={working || confirming ? undefined : offerRetry ? t.checkRetry : ariaLabel}
         aria-busy={working || undefined}
         type="button"
         disabled={(!ready && !retryReceipt) || working}
-        onClick={() => void send()}
+        onClick={() => {
+          if (!onReceipt && !pending && !asking) { focusAsked.current = true; setAsking(true); return; }
+          void send();
+        }}
       >
         {/* Round 5 (Nov 8): a server-built label sits beside children; its own fragment keeps React's list check quiet. */}
-        {working ? notice : offerRetry ? t.checkRetry : <>{label ?? t.copyPrevious}</>}
-        {!working && !offerRetry && children}
-      </button>
+        {working ? notice : offerRetry ? t.checkRetry : confirming ? r.copy : <>{label ?? t.copyPrevious}</>}
+        {!working && !offerRetry && !confirming && children}
+      </button>;
+  return (
+    <div>
+      {!confirming && showContext && details && <p>{r.source}: {details.source}<br />{r.target}: {details.target}<br />{details.locations}</p>}
+      {!confirming && action}
+      {confirming && <div className="c-rf-confirm" role="group" aria-label={r.confirm} ref={confirmation} tabIndex={-1}>
+        <p className="c-rf-text"><strong>{r.confirm}</strong></p>
+        <p>{r.source}: {details!.source}<br />{r.target}: {details!.target}<br />{details!.locations}</p>
+        <p>{r.effect}</p>
+        <div className="c-rf-actions">{action}
+        <button type="button" className="c-btn c-btn--secondary" disabled={working} onClick={() => { focusAsked.current = true; setAsking(false); }}>{r.cancel}</button></div>
+      </div>}
       {pending && !onReceipt && !working && (
         <p>
           <Link prefetch={false}
