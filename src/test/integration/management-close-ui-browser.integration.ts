@@ -62,9 +62,15 @@ it('offers an audited management close in real desktop/mobile timecards with rec
     expect(await page.getByText('Checking current punch…',{exact:true}).count()).toBe(0);
     expect(await page.getByRole('button',{name:'Record close',exact:true}).isDisabled()).toBe(true);
     if(engine==='chromium'&&actor==='QAOWNER')await page.getByText('The open break ends at the same selected time.',{exact:true}).waitFor();
-    // The existing page and form both retire private drafts on a real browser lifecycle event.
+    const hidePage = () => page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', {persisted:true})));
+    const restorePage = () => page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted:true})));
+    // Moving focus within the visible session preserves the draft. Leaving the page retires it.
     surfacePhase='privacy-retirement';await mark('privacy-retirement:start');await reason.fill('PRIVATE-RETIRED-DRAFT');await page.evaluate(()=>window.dispatchEvent(new Event('blur')));
-    expect(await page.locator('textarea').count()).toBe(0);await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+    expect(await reason.inputValue()).toBe('PRIVATE-RETIRED-DRAFT');
+    await hidePage();
+    await reason.waitFor({state:'detached'});
+    expect(await page.locator('textarea').count()).toBe(0);
+    await restorePage();
     await page.locator('dialog[open]').waitFor();await page.getByRole('button',{name:'Close open punch',exact:true}).click();await end.waitFor();expect(await reason.inputValue()).toBe('');
     // Crossing the phone layout remounts the inspector and deliberately retires its draft.
     for(const [width,scale] of [[320,100],[390,100],[1440,100],[390,200]]){
@@ -92,7 +98,7 @@ it('offers an audited management close in real desktop/mobile timecards with rec
      expect(await q('SELECT count(*)::int AS n FROM management_time_closes WHERE time_entry_id=$1',[target.entry])).toEqual([{n:1}]);
      surfacePhase='uncertain-recovery';await mark('recovery:commit-observed');
      // Retire the whole protected tree and remount it, then close/reopen its inspector.
-     await page.evaluate(()=>window.dispatchEvent(new Event('blur')));releaseResponse();expect(await page.getByRole('button',{name:'Record close',exact:true}).count()).toBe(0);await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+     await hidePage();releaseResponse();expect(await page.getByRole('button',{name:'Record close',exact:true}).count()).toBe(0);await restorePage();
      await page.getByRole('button',{name:'Retry same close',exact:true}).waitFor();
      await page.locator('.cm-tc-done').click();await page.locator('[id="timecard-'+target.id+'"] button:visible, button[aria-label^="Unavailable '+target.id+',"]:visible').first().click();await page.getByRole('button',{name:'Retry same close',exact:true}).waitFor();
      // Replace the cookie from another tab: the original tab must not offer the
@@ -100,6 +106,7 @@ it('offers an audited management close in real desktop/mobile timecards with rec
      // re-establishes fresh authority without replacing the business operation.
      for(const replacement of ['R10UIMANAGER','QAOWNER']){
       await mark('recovery:account-switch-start');
+      await hidePage();
       const authContext=await active.newContext({serviceWorkers:'block'});
       await withOwnedTestResources(async defer=>{
        defer(async()=>{await authContext.close();await mark('recovery:auth-context-closed');});defer(()=>mark('recovery:auth-context-close-start'));
@@ -107,7 +114,7 @@ it('offers an audited management close in real desktop/mobile timecards with rec
        await context.addCookies(await authContext.cookies(app.url));await mark('recovery:cookie-installed');
       });
       await page.bringToFront();
-      await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+      await restorePage();
       await page.getByRole('button',{name:(replacement==='QAOWNER'?'Fictional Owner':'Fictional Manager')+', account menu',exact:true}).waitFor();
       if(replacement==='R10UIMANAGER'){
        await page.getByRole('button',{name:'Retry same close',exact:true}).waitFor({state:'detached'});
