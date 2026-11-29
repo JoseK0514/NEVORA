@@ -1,7 +1,7 @@
 export const externalSettingsCopy = {
  en: {
-  scope: 'Set pay periods and payroll access. Share original provider statements and export approved hours.',
-  periods: 'Pay periods', periodHelp: 'These dates group time records. Pay statements keep the dates and amounts from your provider.',
+  scope: 'Set pay periods and access. Share already-issued pay statements and export approved hours.',
+  periods: 'Pay periods', periodHelp: 'These dates group time records. Uploaded pay statements keep their original dates and amounts.',
   savePeriods: 'Save pay periods', savedPeriods: 'Existing statements and payroll records stay unchanged.',
   starting: 'Set the frequency and first period date used to group time records.',
   calendarAnchor: 'Twice-a-month periods use days 1–15 and 16–month end. Monthly periods use calendar months; the first date sets when the schedule begins.',
@@ -11,8 +11,8 @@ export const externalSettingsCopy = {
   legacySummary: 'Company, language, deductions and payment preferences are kept with their original revisions.',
  },
  es: {
-  scope: 'Configura los períodos y el acceso a nómina. Comparte comprobantes originales del proveedor y exporta horas aprobadas.',
-  periods: 'Períodos de pago', periodHelp: 'Estas fechas agrupan los registros de tiempo. Los comprobantes conservan las fechas y cantidades del proveedor.',
+  scope: 'Configura los períodos de pago y el acceso. Comparte comprobantes ya emitidos y exporta horas aprobadas.',
+  periods: 'Períodos de pago', periodHelp: 'Estas fechas agrupan los registros de tiempo. Los comprobantes que subes conservan sus fechas e importes originales.',
   savePeriods: 'Guardar períodos de pago', savedPeriods: 'Los comprobantes y registros de nómina existentes no cambian.',
   starting: 'Configura la frecuencia y la fecha del primer período para agrupar los registros de tiempo.',
   calendarAnchor: 'Los períodos quincenales usan los días 1–15 y 16–fin de mes. Los mensuales usan meses calendario; la primera fecha indica cuándo comienza el calendario.',

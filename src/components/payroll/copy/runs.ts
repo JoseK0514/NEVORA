@@ -10,12 +10,12 @@ type Frequency = 'WEEKLY' | 'BIWEEKLY' | 'SEMIMONTHLY' | 'MONTHLY';
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 const en = {
-  generatedHistory: 'Earlier NEVORA statements', statementRecords: 'Statement records', historyScope: 'Earlier records created in NEVORA. Their dates, amounts and approval status are kept. These are not original provider PDFs and do not confirm payment.', noEarlierStatements: 'No earlier statement records',
+  generatedHistory: 'Earlier NEVORA statements', statementRecords: 'Statement records', historyScope: 'Earlier records created in NEVORA. Their dates, amounts and approval status are kept. These are not original issued PDFs and do not confirm payment.', noEarlierStatements: 'No earlier statement records',
   issuedStatements: 'Share an issued PDF',
-  issuedStatementsLine: 'Upload an original statement from your payroll provider.',
+  issuedStatementsLine: 'Share an original pay statement that has already been issued.',
   payStatements: 'Pay statements',
   historicalPayroll: 'Earlier statement record',
-  historicalReadOnly: 'This earlier record is read-only. Download existing statements or export approved hours for your payroll provider.',
+  historicalReadOnly: 'This earlier record is read-only. Download existing statements or export approved hours.',
   openTimeExports: 'Open time exports',
   status: { BLOCKED: 'Needs attention', WAITING_FOR_AMOUNTS: 'Waiting for amounts', REVIEW_REQUIRED: 'Review required', APPROVED: 'Approved' } as Record<Status, string>,
   job: { PREPARE: 'Draft preparation', PDF: 'PDF generation', PUBLISH: 'Pay statement sharing', REMINDER: 'Private payroll notice' } as Record<JobKind, string>,
@@ -228,12 +228,12 @@ const en = {
 };
 
 const es: typeof en = {
-  generatedHistory: 'Comprobantes anteriores de NEVORA', statementRecords: 'Registros de comprobantes', historyScope: 'Registros anteriores creados en NEVORA. Se conservan sus fechas, importes y estado de aprobación. No son PDF originales del proveedor ni confirman un pago.', noEarlierStatements: 'No hay registros de comprobantes anteriores',
+  generatedHistory: 'Comprobantes anteriores de NEVORA', statementRecords: 'Registros de comprobantes', historyScope: 'Registros anteriores creados en NEVORA. Se conservan sus fechas, importes y estado de aprobación. No son PDF originales emitidos ni confirman un pago.', noEarlierStatements: 'No hay registros de comprobantes anteriores',
   issuedStatements: 'Compartir un PDF emitido',
-  issuedStatementsLine: 'Sube un comprobante original de tu proveedor de nómina.',
+  issuedStatementsLine: 'Comparte un comprobante de pago original que ya fue emitido.',
   payStatements: 'Comprobantes de pago',
   historicalPayroll: 'Registro anterior de comprobante',
-  historicalReadOnly: 'Este registro anterior es de solo lectura. Descarga los comprobantes existentes o exporta las horas aprobadas para tu proveedor de nómina.',
+  historicalReadOnly: 'Este registro anterior es de solo lectura. Descarga los comprobantes existentes o exporta las horas aprobadas.',
   openTimeExports: 'Abrir exportación de horas',
   status: { BLOCKED: approvedPayrollRuns.es.needsAttention, WAITING_FOR_AMOUNTS: approvedPayrollRuns.es.waitingForAmounts, REVIEW_REQUIRED: approvedPayrollRuns.es.reviewRequired, APPROVED: approvedPayrollRuns.es.approved },
   job: { PREPARE: approvedPayrollRuns.es.draftPreparation, PDF: approvedPayrollRuns.es.pdfGeneration, PUBLISH: approvedPayrollRuns.es.payStatementSharing, REMINDER: approvedPayrollRuns.es.privatePayrollNotice },

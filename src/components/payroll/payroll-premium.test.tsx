@@ -520,7 +520,7 @@ it('labels external history as earlier statement records while preserving origin
  const html=renderToStaticMarkup(<PayrollRuns recoveryScope="fixture" view="history" />);
  expect(html).toContain('Earlier NEVORA statements');
  expect(html).toContain('Statement records');
- expect(html).toContain('These are not original provider PDFs and do not confirm payment');
+ expect(html).toContain('These are not original issued PDFs and do not confirm payment');
  expect(html).not.toMatch(/>Payroll<|>Payroll history<|>Payrolls</);
  expect(html).toContain('href="/app/payroll"');
  expect(html).toContain('Approved');
