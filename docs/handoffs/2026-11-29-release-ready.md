@@ -88,6 +88,8 @@ A third full Rams review scored 91. Its device-alert heading finding was reprodu
 
 The correction queue told a manager to refresh after a failed read but gave them no control to do so. Its new **Try again** button recovered the same two pending corrections after a timeout, a 503 and a malformed response. Recovery submitted zero decisions. The browser also reproduced a Rams finding where focus fell to the page body when a decided row disappeared. After the fix, keyboard users reached the next pending correction or the last decision receipt. A user who moved to the Time link during a pending decision kept focus there. The full correction suite passed 296 checks in Chromium and WebKit. The navigation suite passed 246 checks across 14 browser and viewport combinations, including persisted Owner decisions, Employee readback and finding the calendar from More.
 
+When an Owner or Manager widened the window, the sidebar appeared before the content moved. It covered the first letters of the correction queue for 147–153 ms. The shell now reserves animation for an intentional collapse or expansion. After the fix, the title cleared the sidebar by 64 pixels from the first of 40 resize frames. Both roles retained the synchronized 200 ms toggle and the reduced-motion path. The footer text that Rams flagged in the base stylesheet measured 13 pixels in the rendered shell. Consolidating legacy palette declarations can be handled separately.
+
 ## Research used for decisions
 
 - Deputy leaves the manager responsible for affected scheduled shifts when deciding leave. This informed the visible coverage obligation. [Deputy leave decisions](https://help.deputy.com/hc/en-au/articles/4658269439247-Approve-and-decline-leave-requests)

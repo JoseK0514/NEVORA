@@ -729,6 +729,9 @@ jobs:
       - name: Actual pointer target and clipping regressions
         if: ${{ matrix.suite == 'home' }}
         run: node --test scripts/browser-pointer-target.check.mjs
+      - name: Sidebar resizing and reduced motion
+        if: ${{ matrix.leaf == 'home-chromium' }}
+        run: node --test scripts/sidebar-resize-motion.check.mjs
       - name: Home fresh-generation scheduling regression
         if: ${{ matrix.suite == 'home' }}
         env:
