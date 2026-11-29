@@ -40,6 +40,17 @@ The baseline survey recorded 24 role/route renders and 33 reflow cases including
 
 Warm local development navigation on the integrated sample measured roughly 65–100 ms to visible headings on repeat Schedule, Requests and Timecards visits. Owner Home measured about 930–1,080 ms. Its slower render remains an investigation item. No fixed page-turn delay was introduced. Over a 15-minute window, the deployed preview served four sign-in function invocations with a 264 ms median and 2,366 ms maximum. A second, capped 200-invocation sample during the hosted review included 20 successful Home invocations with a 1,104 ms median and 2,391 ms maximum, 20 Schedule invocations with a 378.5 ms median and 11 Timecards invocations with a 147 ms median. These are server execution times. Browser interaction latency remains unmeasured on that host. Source comparison shows the candidate skips two serial payday and payroll-backlog reads on Owner Home in external mode. Its hosted speed improvement has not been measured.
 
+Two optimized local builds exercised the same fictional workspace through the visible Home and Schedule links. Chromium waited for the URL and a new visible destination heading. Each build recorded 32 navigations across four experiences. The table shows the median of three warm visits per route, after discarding the initial round. The baseline application source matches the inspected deployment. The candidate was `251e10d75`.
+
+| Experience | Baseline Home / Schedule | Candidate Home / Schedule |
+| --- | --- | --- |
+| Owner desktop, 1440px | 43 / 49 ms | 47 / 47 ms |
+| Owner mobile, 390px | 31 / 38 ms | 38 / 37 ms |
+| Employee desktop, 1440px | 35 / 46 ms | 39 / 39 ms |
+| Employee mobile, 390px | 42 / 55 ms | 46 / 50 ms |
+
+Both builds showed the new page promptly on loopback. These small samples measure warm navigation through a local PostgreSQL adapter. They do not establish a hosted speedup or the time for every private widget to finish loading. Both runs verified their source and mirror and closed their local databases.
+
 ## Evidence for corrected behavior
 
 | Check | Observed outcome |
