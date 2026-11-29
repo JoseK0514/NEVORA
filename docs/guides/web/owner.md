@@ -144,6 +144,11 @@ turns on once something changes.
    draft. **Unsaved changes to copy** retains the submitted fields; copy what
    you need before choosing **Reload current shift**, which replaces that draft.
    Review the current assignment before submitting again.
+   For a split day, choose **Add shift on this day**. The new row keeps the
+   person, location and date. Enter the second start and end times. For example,
+   you can schedule 8 AM–noon and 1–5 PM at Condado. Overlapping times for the
+   same person must be resolved, including when the shifts are at different
+   locations. Choose **Repeat on next day** to copy the hours to tomorrow.
    If a deletion's outcome is unknown, it may already have completed. Further
    deletion submissions stop. Copy any needed draft values, then explicitly
    reload and review the current schedule before starting another change.
@@ -168,8 +173,14 @@ published schedules and payroll keep their Monday-to-Sunday weeks.
 Open **Requests** to review time off, shift changes and their histories. For
 recorded-time changes, choose **Time corrections**. Open **Home → Things to do**
 for work that needs attention today. To check who submitted weekly availability,
-open **Schedule → Availability**.
+open **Schedule → Availability**. For an employee's request to change their
+agreed working times, choose **Requests → Agreed availability changes**.
+Select a person with a pending change to review their current agreement and
+the proposed change. After a decision, return to the list to see who is still waiting.
 Review the exact dates, people, request status and current rules before deciding.
+Under **Requests → History**, open the withdrawn and cancelled time-off list to
+check how a request ended. An empty Notifications page also offers **Review
+team requests**. In Help, **Add an employee** opens the new employee form.
 Another person's acceptance may still leave a request awaiting management.
 Refresh a changed review instead of approving from an old screen.
 

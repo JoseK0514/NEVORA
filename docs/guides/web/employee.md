@@ -77,9 +77,11 @@ change an already assigned shift by itself.
 
 ## Request time off or a shift change
 
-Use **Requests** for your time-off records and request status. Submit the dates
-and information the form requests, then check whether the result is waiting,
-approved or declined. Use withdrawal only when the current record offers it.
+In **Requests → Time-off requests**, **All** includes waiting and decided requests.
+Choose **Waiting** to find a request you can still withdraw. On a new request,
+choose the day you need. For one day off, changing the start moves the end to
+that day. For several days off, enter the last day and review both dates before
+sending.
 Choose unpaid time or an eligible paid policy. Review the requested hours and the balance shown before sending. If the policy check fails, retry to see current options. Your manager decides the request. Withdrawing your pending request and management cancelling an approval produce different history. Reopen the request to see who acted and when the information is available.
 
 Open a shift's offered options from Schedule or **Pick up and swap** to request a
@@ -89,7 +91,7 @@ offered **Accept**, **Decline** or **Claim** control. Some requests still need
 management approval or fail current eligibility checks. Follow the final status
 and published schedule; do not assume another person's agreement completes it.
 
-In **Schedule → Open shifts**, coworker offers and **Shifts posted by management** have separate lists. You can open management postings even when nobody has offered their shift. On a successful claim, read whether the assignment is already published or still awaits publication. A coworker offer may still need approval. Check the reason shown when a shift cannot be claimed. Cancel
+In **Schedule → Open shifts**, coworker offers and **Shifts posted by management** have separate lists. When nobody has offered their shift, choose **Shifts posted by management** directly from Schedule. Use the page’s back link to return to the same week and day. On a successful claim, read whether the assignment is already published or still awaits publication. A coworker offer may still need approval. Check the reason shown when a shift cannot be claimed. Cancel
 or withdraw only while the current record permits it. For an urgent absence,
 also follow your employer's contact procedure; an app request does not guarantee
 that a manager has seen it.
@@ -122,7 +124,7 @@ Ask management about hours, amounts or payment timing.
 **Requests** links to time corrections in **Time** and agreed-hours changes in **Availability**. To find an older swap or callout, open **Shift changes and callouts** and choose its submission month. Back from an individual decision returns to that month. Back from the list returns to Requests when you started there.
 
 **Profile and settings** shows your personal account tools. Check your own phone and email if they are on file. Ask your manager to correct your employment details, including the locations where you can work. Passkeys, calendar
-and device alerts are offered only when configured. Browser notification consent,
+and device alerts are offered only when configured. Open Calendar or alerts from your profile, then use the labeled back link to return. Opening Calendar from Schedule keeps the week and day you selected. Browser notification consent,
 device enrollment and actual notification delivery are different states. Keep
 checking Schedule and Requests even if no alert arrives. Sign out on shared
 devices. If **Delete my account** is offered, read its consequences and the
@@ -134,7 +136,9 @@ erasure, and withdrawal is a Support procedure rather than an in-app undo.
 Return online and refresh. A loading, paused or unavailable view does not mean
 there are no shifts, punches, requests or statements. After an uncertain action,
 use its recovery/check control before repeating it. Use **More → Help** for
-technical support; contact your employer for work decisions. Include a safe page
+technical support. **Fix a missed punch** opens the correction form. **Swap or
+give away a shift** opens your schedule so you can choose the shift. Contact
+your employer for work decisions. Include a safe page
 description and approximate time, without passwords, codes, bank details or pay
 documents.
 
