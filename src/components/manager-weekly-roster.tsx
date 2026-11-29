@@ -572,14 +572,15 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
             <NavigationLink scroll={false} intent="full" className="b-week__arrow" href={corp.previousHref} aria-label={t.previousWeek}><CaretLeftIcon size={18} weight="bold" aria-hidden="true" /></NavigationLink>
             <NavigationLink scroll={false} intent="full" className="b-week__arrow" href={corp.nextHref} aria-label={t.nextWeek}><CaretRightIcon size={18} weight="bold" aria-hidden="true" /></NavigationLink></span></div>
         <div className="b-week__days" role="group" aria-label={t.scheduleDay}>{dates.map(date => {
-          const shifts = shiftsOn(date).length, open = openShifts.filter(row => row.date === date && !ended(row)).length;
+          const shifts = shiftsOn(date).length, dayOpen = openShifts.filter(row => row.date === date);
+          const total = shifts + dayOpen.length, open = dayOpen.filter(row => !ended(row)).length;
           const day = t.dayLabel(date);
           // Recheck (Nov 23, 2026): the name starts with what the button shows ("Mon 16"), and the rest is hidden text, so the
           // spoken name never differs from the visible one (axe label-content-name-mismatch on every day).
           return <button key={date} type="button" className="b-week__d" aria-pressed={focus === date} data-today={date === today || undefined}
             onClick={() => setFocus(date)}>
             <span>{day.weekday}</span><span className="sr-only"> </span><b className="c-num">{Number(date.slice(8))}</b>
-            <span className="sr-only">{`${date === today ? t.todaySr : ""}, ${shifts + open ? t.shifts(shifts + open) : t.noShifts}${open ? `, ${t.openShiftsCount(open)}` : ""}`}</span>
+            <span className="sr-only">{`${date === today ? t.todaySr : ""}, ${total ? t.shifts(total) : t.noShifts}${open ? `, ${t.openShiftsCount(open)}` : ""}`}</span>
             <i aria-hidden="true" className={open ? "gap" : shifts ? "has" : undefined} />
           </button>;
         })}</div>
@@ -623,7 +624,7 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
       <div className="cm-sched-phone">{!b && focus === "all" ? weekAgenda : <>{!b && fullWeekControl}{corp ? corpDay : dayList}</>}</div>
       {/* The desktop people × days grid keeps its v3 styling (cm-sched-slot); Quiet hides it on phones. */}
       <div className="cm-sched-desk cm-sched-slot">{grid}</div>
-    </> : <><p className="q-empty" style={{ marginTop: 24 }}>{t.addPeople}</p><Link className="q-btn q-btn--sec" href="/app/employees">{t.goToTeam}</Link></>}
+    </> : <><p className="q-empty" style={{ marginTop: 'var(--b-space-24)' }}>{t.addPeople}</p><Link className="q-btn q-btn--sec" href="/app/employees">{t.goToTeam}</Link></>}
   </section></>;
 }
 

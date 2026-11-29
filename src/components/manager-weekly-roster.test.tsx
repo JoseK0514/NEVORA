@@ -284,3 +284,19 @@ it("makes seven desktop days actionable and keeps the originating view on each s
   expect(timeline).toContain(`class="cm-block draft" href="/app/schedule/edit?shiftId=midnight&amp;rosterReturn=${encodeURIComponent(week + "&day=2026-10-06")}"`);
   expect(timeline).toContain(`class="cm-kbtn" href="${week}"`);
 });
+
+it('counts past open rows in day-strip totals without advertising them as actionable gaps',()=>{
+ const output=renderToStaticMarkup(createElement(ManagerWeeklyRoster,{
+  employees,dates:weekDates('2026-10-05'),today:'2026-10-06',timeZone:'America/Puerto_Rico',
+  openShifts:[{id:'ended-gap',date:'2026-10-05',startTime:'08:00',endTime:'16:00',location:'Main Office',href:'/fill-ended'}],
+  corp:{weekLabel:'Oct 5 – 11',previousHref:'/p',nextHref:'/n',addShiftHref:'/new'},
+  b:{sub:null,actions:null,location:null,weekState:null,toPlan:[]},
+ }));
+ const strip=output.match(/<button[^>]*class="b-week__d"[^>]*>[\s\S]*?<\/button>/)?.[0];
+ expect(strip).toContain('2 shifts');
+ expect(strip).not.toContain('open shift');
+ expect(strip).not.toContain('class="gap"');
+ const agenda=output.slice(output.indexOf('id="schedule-week-agenda"'));
+ expect(agenda.slice(0,agenda.indexOf('</h3>'))).toContain('2 shifts');
+ expect(agenda).not.toContain('href="/fill-ended');
+});
