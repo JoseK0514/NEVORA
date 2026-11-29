@@ -10,6 +10,7 @@ import { ClockIcon } from "@phosphor-icons/react/dist/ssr/Clock";
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/ssr/PencilSimple";
 import { CalendarMinusIcon } from "@phosphor-icons/react/dist/ssr/CalendarMinus";
 import { UserMinusIcon } from "@phosphor-icons/react/dist/ssr/UserMinus";
+import { usePrivateFragmentFocus } from "../private-fragment-focus";
 import { TimeOffDecisionForm } from "@/components/time-off-decision-form";
 import { LeaveDeclineAsk } from "@/components/leave-decline-ask";
 import { CorpCount } from "@/components/corp/corp";
@@ -112,6 +113,11 @@ function kindIcon(id: string): { tone: "amber" | "teal" | "grey"; icon: ReactNod
   return { tone: "amber", icon: <ClockIcon weight="bold" /> };
 }
 
+const HOME_GROUPS: Record<string, string[]> = {
+  review: ["not-clocked-in", "missed", "now", "corrections", "timecards", "waiting-timecards"],
+  requests: ["time-off", "swaps", "cant-work", "requests"],
+};
+
 export function InboxB({ ready, families, waiting = [], closed = [], total, exact = true, uncheckedReviews = 0, connection, statusLine, todayFailed, onRefresh, back, later, scoped = false, lang: langProp }: {
   /** Signed-in Spanish: the language to draw in (defaults to the person's, from the app layout). */
   lang?: OwnerBLang;
@@ -138,17 +144,19 @@ export function InboxB({ ready, families, waiting = [], closed = [], total, exac
   // after the count, so nothing on the page is outside what the band says.
   const timecards = waiting.filter(group => group.id.endsWith("timecards")).reduce((sum, group) => sum + count(group), 0);
   const needs = total === null ? null : total === 0 ? exact ? c.nothing : t.notAllChecked : t.needYou(total, exact);
-  // Home's rows open a kind here ("/app/inbox#todo-corrections"): the card with that kind comes into view.
-  const hasCards = !!ready;
   const holdMore = !ready && (connection === "loading" || connection === "reconnecting");
-  useEffect(() => {
-    if (!hasCards) return;
-    const id = window.location.hash.slice(1);
-    if (!/^todo-[a-z-]+$/.test(id)) return;
-    const kinds: Record<string, string> = { "todo-review": "todo-not-clocked-in,todo-missed,todo-now,todo-corrections,todo-timecards,todo-waiting-timecards", "todo-requests": "todo-time-off,todo-swaps,todo-cant-work,todo-requests" };
-    const card = (kinds[id] ?? id).split(",").map(kind => document.getElementById(`b-${kind}`)).find(Boolean);
-    card?.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-  }, [hasCards]);
+  // Attendance and requests can arrive independently. Retry the original destination when its group appears.
+  const visibleGroups = [...shown.flatMap(family => family.groups), ...(filter === "all" || filter === "review" ? [...waiting, ...closed] : [])]
+    .map(group => group.id).join(",");
+  const resolveHomeTarget = useMemo(() => {
+    const present = new Set([...visibleGroups.split(","), "more"]);
+    return (id: string) => {
+      const kind = id.slice("todo-".length);
+      const group = (Object.hasOwn(HOME_GROUPS, kind) ? HOME_GROUPS[kind] : [kind]).find(candidate => present.has(candidate));
+      return group ? document.getElementById(`b-todo-${group}`) : null;
+    };
+  }, [visibleGroups]);
+  usePrivateFragmentFocus("todo-", !!ready, resolveHomeTarget);
   const cards: ReactNode[] = [];
   for (const family of shown) for (const group of family.groups) cards.push(<GroupCard key={group.id} group={group} items={items} staffing={staffing} checked={checked} w={w} />);
   return <BScreen back={back}>
@@ -182,7 +190,7 @@ export function InboxB({ ready, families, waiting = [], closed = [], total, exac
       {/* Recapture R (Nov 23, 2026), as Home does for G73: while the list is still being read, the More card waits, so
         * on phones the cards arriving above it don't push it down (layout shift 0.38 at 390). A failed read releases it. */}
       {holdMore ? null : <>
-      <BCard label={c.more} id="b-todo-more">
+      <BCard label={c.more} id="b-todo-more" tabIndex={-1}>
         <BList label={c.more}>
           <BRow lead={<BIcon tone="teal"><CalendarMinusIcon weight="bold" /></BIcon>} title={c.timeOff} sub={c.timeOffSub} href="/app/requests" />
           {!scoped && <BRow lead={<BIcon tone="teal"><ArrowsLeftRightIcon weight="bold" /></BIcon>} title={c.shiftRequests} sub={c.shiftRequestsSub} href="/app/exchange" />}
@@ -214,7 +222,7 @@ export function LaterB({ ready, groups, statusLine, onRefresh, connection = "una
 function GroupCard({ group, items, staffing, checked, quiet, w }: { group: Group; items: Map<string, ActionItem>; staffing: StaffingState; checked: Set<string>; quiet?: boolean; w: Words }) {
   const { c, lang } = w, A = ATTENDANCE[lang];
   // Phase 4 (U03): a card that only lists what another reviewer decides carries no count pill.
-  return <BCard title={group.title} count={quiet || (count(group) === 0 && group.rows.every(row => row.quiet)) ? undefined : count(group)} id={`b-todo-${group.id}`}>
+  return <BCard title={group.title} count={quiet || (count(group) === 0 && group.rows.every(row => row.quiet)) ? undefined : count(group)} id={`b-todo-${group.id}`} tabIndex={-1}>
     {group.note ? <p className="b-card__note">{group.note}</p> : null}
     <BList label={group.title}>{group.rows.map((row) => {
       if (row.children) return <li key={row.key}><details className="c-todo-plan"><summary aria-label={row.label}><span>{row.title}</span><span>{row.value}</span></summary><BList label={row.title}>{row.children.map(child => <BRow key={child.key} href={child.href} label={child.label} title={child.title} sub={subOf(child, lang)} />)}</BList></details></li>;

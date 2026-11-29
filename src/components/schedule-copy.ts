@@ -83,8 +83,8 @@ const en = {
     checkRetry: 'Check / retry original copy', viewOriginal: (id: string) => `View original operation ${id}`,
   },
   cover: {
-    opening: 'Opening review…', reviewReplacement: 'Review replacement', assign: 'Assign', chooseWho: 'Choose who covers it', bestFit: 'Best fit',
-    showMore: (n: number) => `Show ${n} more`, reviewFor: (name: string) => `Review replacement for ${name}`, assignName: (name: string) => `Assign ${name}`,
+    opening: 'Opening review…', reviewReplacement: 'Review replacement', setHours: 'Set shift hours', chooseWho: 'Choose who covers it', bestFit: 'Best fit',
+    showMore: (n: number) => `Show ${n} more`, reviewFor: (name: string) => `Review replacement for ${name}`, setHoursFor: (name: string) => `Set shift hours for ${name}`,
   },
   coverage: { staffing: 'Staffing', positions: 'Positions', lead: 'Lead', nothingRequired: 'Nothing required', of: (a: string, b: string) => `${a} of ${b}` },
 };
@@ -153,8 +153,8 @@ const es: typeof en = {
     checkRetry: 'Revisar / reintentar copia original', viewOriginal: (id: string) => `Ver operación original ${id}`,
   },
   cover: {
-    opening: 'Abriendo revisión…', reviewReplacement: 'Revisar reemplazo', assign: 'Asignar', chooseWho: 'Elige quién lo cubre', bestFit: 'Mejor opción',
-    showMore: (n: number) => `Ver ${n} más`, reviewFor: (name: string) => `Revisar reemplazo para ${name}`, assignName: (name: string) => `Asignar a ${name}`,
+    opening: 'Abriendo revisión…', reviewReplacement: 'Revisar reemplazo', setHours: 'Definir horas del turno', chooseWho: 'Elige quién lo cubre', bestFit: 'Mejor opción',
+    showMore: (n: number) => `Ver ${n} más`, reviewFor: (name: string) => `Revisar reemplazo para ${name}`, setHoursFor: (name: string) => `Definir horas del turno de ${name}`,
   },
   coverage: { staffing: 'Personal', positions: 'Puestos', lead: 'Líder', nothingRequired: 'Nada requerido', of: (a: string, b: string) => `${a} de ${b}` },
 };

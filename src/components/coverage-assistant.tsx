@@ -5,7 +5,7 @@ import { usePortalLang } from "@/lib/i18n/portal-lang";
 import { coverageCopy } from "./coverage-copy";
 import { ArrowClockwiseIcon } from "@phosphor-icons/react/dist/ssr/ArrowClockwise";
 import { BDoneMark } from "@/components/owner-b/b-kit";
-import { addDays } from "@/lib/date-utils";
+import { addDays, isAllDayRange } from "@/lib/date-utils";
 import { durationText } from "@/lib/duration-text";
 import { CorpBody,CorpButtonLink,CorpCard,CorpNav,CorpNote,CorpPage,CorpRows,CorpTime,CorpTitle } from "./corp/corp";
 import { ManagerIssueFocus } from "./manager-issue-focus";
@@ -55,12 +55,13 @@ function personDetail(employee: CoverageEmployee, t = coverageCopy().assistant) 
   return employee.targetHours > 0 ? t.ofTarget(hours(employee.scheduledHours), hours(employee.targetHours)) : t.thisWeek(hours(employee.scheduledHours));
 }
 
-/** Find cover (Release 1, board O-FindCover): the open shift, then who can work it, best fit first, and Assign, which
- * opens the existing review. Same reads and review links as before; nothing is saved on this page. */
+/** Show the selected coverage period and the people eligible for that period. */
 export function CoverageAssistant(props: CoverageAssistantProps) {
   const lang = usePortalLang(), c = coverageCopy(lang), t = c.assistant;
+  const allDay = isAllDayRange(props.startTime, props.endTime);
+  const wholeDayVacancy = allDay && !props.repair;
   const overnight = props.endTime < props.startTime || props.endTime.slice(0, 5) === "24:00";
-  const nextDay = overnight ? c.ends(addDays(props.date, 1)) : null;
+  const nextDay = !allDay && overnight ? c.ends(addDays(props.date, 1)) : null;
   const shortDate = c.shortDate(props.date);
   const count = props.candidates.length;
   // R3 / copy table 28: no "Not filled" pill (the card already says Open shift); a change of state is plain grey text.
@@ -78,7 +79,7 @@ export function CoverageAssistant(props: CoverageAssistantProps) {
       <CorpCard id="coverage-shift" label={props.status === "RESOLVED" ? t.shift : c.openShift} aside={state ?? undefined}>
         <CorpBody>
           <span className="c-big">{/* The kit's time parts know "AM" and "PM" only, so the Spanish range ("10:00 p. m. – 6:00 a. m.") is drawn whole. */}
-            {lang === "es" ? <span className="c-time">{`${c.time(props.startTime)} – ${c.time(props.endTime)}`}</span> : <CorpTime start={c.time(props.startTime)} end={c.time(props.endTime)} />}</span>
+            {allDay ? <span className="c-time">{c.allDay}</span> : lang === "es" ? <span className="c-time">{`${c.time(props.startTime)} – ${c.time(props.endTime)}`}</span> : <CorpTime start={c.time(props.startTime)} end={c.time(props.endTime)} />}</span>
           <span className="c-line3">{facts}</span>
         </CorpBody>
         {needs ? <nav className="c-cover__needs" aria-label={t.chooseWhat}>
@@ -98,11 +99,11 @@ export function CoverageAssistant(props: CoverageAssistantProps) {
         : <CorpBody>
           {/* Owner premium (structure-experience F1/F2): a decision, not a dead end. The same read; the next steps are the
             existing Add shift form (its review checks the person) and the coverage need in Scheduling rules. */}
-          <p className="c-cover__empty">{t.noOneFree}</p>
+          <p className="c-cover__empty">{wholeDayVacancy ? t.wholeDayEmpty : t.noOneFree}</p>
           {/* G63: the place is on the shift card and "Give to someone" is the button, so the line says neither again. */}
-          <p className="c-line3">{t.everyoneBusy}</p>
+          {(!wholeDayVacancy || props.addShiftHref) && <p className="c-line3">{wholeDayVacancy ? t.shorterHours : t.everyoneBusy}</p>}
           {props.addShiftHref || props.rulesHref ? <div className="c-cover__next">
-            {props.addShiftHref ? <CorpButtonLink href={props.addShiftHref} kind="secondary" size="md">{t.giveToSomeone}</CorpButtonLink> : null}
+            {props.addShiftHref ? <CorpButtonLink href={props.addShiftHref} kind="secondary" size="md">{wholeDayVacancy ? t.setHours : t.giveToSomeone}</CorpButtonLink> : null}
             {props.rulesHref ? <Link className="c-link c-link--l" href={props.rulesHref}>{t.changeNeeded}</Link> : null}
           </div> : null}
         </CorpBody>}

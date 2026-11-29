@@ -322,3 +322,11 @@ it('opens the existing contact card without exposing phone data or changing scop
  expect(restricted).not.toContain('/app/employees/e-contact');
  expect(restricted).toContain('/app/schedule?week=2026-10-12&amp;location=l1');
 });
+
+it('lets keyboard arrivals from Home focus the named Things to do group', () => {
+  const html = onlyB(page({snapshot: ready(items), today: today([shift('s1', 'not_clocked_in')]), coverageFirst: true}));
+  for (const id of ['open', 'not-clocked-in', 'more']) {
+    const section = html.match(new RegExp('<section[^>]*id="b-todo-' + id + '"[^>]*>'))?.[0];
+    expect(section).toContain('tabindex="-1"');
+  }
+});

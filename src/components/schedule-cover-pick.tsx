@@ -10,17 +10,17 @@ export type CoverPickPerson = { employeeId: string; employeeName: string; detail
 const SHOWN = 3;
 const initialsOf = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join("").toUpperCase();
 
-/** Assign says it is opening while the review loads (form pattern, pending). */
-function AssignLabel({reviewOnly}:{reviewOnly?:boolean}) {
+/** Announce navigation while the selected shift form opens. */
+function ReviewLabel({reviewOnly}:{reviewOnly?:boolean}) {
   const { pending } = useLinkStatus();
   const t = scheduleCopy(usePortalLang()).cover;
-  return <span role={pending ? "status" : undefined} aria-live="polite" aria-atomic="true">{pending ? t.opening : reviewOnly ? t.reviewReplacement : t.assign}</span>;
+  return <span role={pending ? "status" : undefined} aria-live="polite" aria-atomic="true">{pending ? t.opening : reviewOnly ? t.reviewReplacement : t.setHours}</span>;
 }
 
-/** Find cover (board O-FindCover): "Who can cover" as a radio list in the suggested order, the first one chosen, then
- * Assign, which opens the existing review for the chosen person. Nothing is saved on this page. */
-export function ScheduleCoverPick({ people, reviewOnly }: { people: CoverPickPerson[]; repair?: boolean; reviewOnly?: boolean }) {
+/** Keep the selected person while showing more candidates. */
+export function ScheduleCoverPick({ people, reviewOnly, repair }: { people: CoverPickPerson[]; repair?: boolean; reviewOnly?: boolean }) {
   const t = scheduleCopy(usePortalLang()).cover;
+  const reviewingReplacement = reviewOnly || repair;
   const [chosen, setChosen] = useState(people[0]?.employeeId ?? "");
   const [all, setAll] = useState(false);
   const person = people.find(item => item.employeeId === chosen) ?? people[0];
@@ -46,7 +46,7 @@ export function ScheduleCoverPick({ people, reviewOnly }: { people: CoverPickPer
       {shown.length < people.length ? <button type="button" className="c-cover__more" onClick={() => { setAll(true); const next = people.find((item, index) => index >= SHOWN && item.employeeId !== chosen); requestAnimationFrame(() => document.querySelector<HTMLInputElement>(`#coverage-candidate-${CSS.escape(next?.employeeId ?? "")} input`)?.focus()); }}>{t.showMore(people.length - shown.length)}</button> : null}
     </fieldset>
     {person?.href ? <div className="c-card__foot">
-      <Link className="c-btn c-btn--full" href={person.href} prefetch={false} aria-label={reviewOnly ? t.reviewFor(person.employeeName) : t.assignName(person.employeeName)}><AssignLabel reviewOnly={reviewOnly} /></Link>
+      <Link className="c-btn c-btn--full" href={person.href} prefetch={false} aria-label={reviewingReplacement ? t.reviewFor(person.employeeName) : t.setHoursFor(person.employeeName)}><ReviewLabel reviewOnly={reviewingReplacement} /></Link>
     </div> : null}
   </>;
 }

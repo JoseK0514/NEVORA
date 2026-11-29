@@ -13,7 +13,7 @@ const en = {
   shortDate: (date: string) => new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`)),
   time: (time: string) => formatTime(time),
   ends: (date: string) => { const day = formatDayLabel(date); return `Ends ${day.weekday}, ${day.day}`; },
-  shiftLead: 'Shift lead', openShift: 'Open shift',
+  shiftLead: 'Shift lead', openShift: 'Open shift', allDay: 'All day',
   review: {
     warnings: { TARGET_HOURS_EXCEEDED: 'Goes over their weekly target', AVAILABILITY_NOT_SUBMITTED: 'Availability not confirmed' } as Record<string, string>,
     notifyOnPublish: (first: string) => `We’ll notify ${first} when you publish.`, seesOnPublish: (first: string) => `${first} sees it once you publish the week.`,
@@ -31,6 +31,7 @@ const en = {
     ofTarget: (hours: string, target: string) => `${hours} of ${target} this week`, thisWeek: (hours: string) => `${hours} this week`,
     covered: 'Covered', leadNeeded: 'Shift lead needed', schedule: 'Schedule', title: 'Find cover', saved: 'Replacement saved.', shift: 'Shift',
     chooseWhat: 'Choose what to fill', whatItNeeds: 'What it needs', selected: 'Selected', whoCanCover: 'Who can cover', free: (n: number) => `${plural(n, 'person', 'people')} free`,
+    wholeDayEmpty: 'No one is free for the whole day', shorterHours: 'Choose the hours you need to cover.', setHours: 'Set shift hours',
     noOneFree: 'No one is free', everyoneBusy: 'Everyone is busy, off or not set up for this location.', giveToSomeone: 'Give to someone',
     changeNeeded: 'Change what’s needed', changed: 'Coverage changed', refresh: 'Refresh', reviewFirst: 'You review the shift before it’s saved.',
   },
@@ -45,7 +46,7 @@ const es: typeof en = {
   shortDate: esDay,
   time: esTime,
   ends: (date: string) => `Termina ${esDay(date)}`,
-  shiftLead: 'Líder del turno', openShift: 'Turno disponible',
+  shiftLead: 'Líder del turno', openShift: 'Turno disponible', allDay: 'Todo el día',
   review: {
     warnings: { TARGET_HOURS_EXCEEDED: 'Pasa de su meta semanal', AVAILABILITY_NOT_SUBMITTED: 'Disponibilidad sin confirmar' },
     notifyOnPublish: (first: string) => `Le avisaremos a ${first} cuando publiques.`, seesOnPublish: (first: string) => `${first} lo verá cuando publiques la semana.`,
@@ -63,6 +64,7 @@ const es: typeof en = {
     ofTarget: (hours: string, target: string) => `${hours} de ${target} esta semana`, thisWeek: (hours: string) => `${hours} esta semana`,
     covered: 'Cubierto', leadNeeded: 'Necesita líder del turno', schedule: 'Horario', title: 'Buscar cobertura', saved: 'Reemplazo guardado.', shift: 'Turno',
     chooseWhat: 'Elige qué cubrir', whatItNeeds: 'Lo que necesita', selected: 'Elegido', whoCanCover: 'Quién puede cubrir', free: (n: number) => `${plural(n, 'persona libre', 'personas libres')}`,
+    wholeDayEmpty: 'Nadie está disponible todo el día', shorterHours: 'Elige las horas que necesitas cubrir.', setHours: 'Definir horas del turno',
     noOneFree: 'Nadie está libre', everyoneBusy: 'Todos están ocupados, de días libres o sin configurar para esta localidad.', giveToSomeone: 'Dárselo a alguien',
     changeNeeded: 'Cambiar lo que se necesita', changed: 'La cobertura cambió', refresh: 'Actualizar', reviewFirst: 'Revisas el turno antes de que se guarde.',
   },

@@ -81,8 +81,8 @@ it('renders publishing in Spanish', () => {
 it('renders Find cover and Copy previous week in Spanish', () => {
   const people = [1, 2, 3, 4, 5].map(n => ({employeeId: `e${n}`, employeeName: `Fictional Person${n}`, detail: 'Libre', href: `/x/${n}`}));
   const spanish = es(<ScheduleCoverPick people={people} />);
-  for (const words of ['Elige quién lo cubre', 'Mejor opción', 'Ver 2 más', 'Asignar']) expect(spanish).toContain(words);
-  expect(renderToStaticMarkup(<PortalLangProvider lang="es"><ScheduleCoverPick people={people} /></PortalLangProvider>)).toContain('aria-label="Asignar a Fictional Person1"');
+  for (const words of ['Elige quién lo cubre', 'Mejor opción', 'Ver 2 más', 'Definir horas del turno']) expect(spanish).toContain(words);
+  expect(renderToStaticMarkup(<PortalLangProvider lang="es"><ScheduleCoverPick people={people} /></PortalLangProvider>)).toContain('aria-label="Definir horas del turno de Fictional Person1"');
   expect(es(<ScheduleCopyForm command={{operationId: 'op', kind: 'PREVIOUS_WEEK', weekStart: '2026-12-07'} as never} actorId="a" />)).toContain('Copiar semana anterior');
   expect(en(<ScheduleCopyForm command={{operationId: 'op', kind: 'PREVIOUS_WEEK', weekStart: '2026-12-07'} as never} actorId="a" />)).toContain('Copy previous week');
 });

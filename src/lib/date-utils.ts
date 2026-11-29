@@ -86,11 +86,16 @@ export function joinTimeRange(start: string, end: string) {
   return `${start}${TIME_RANGE_DASH}${end}`;
 }
 
+export function isAllDayRange(startTime: string, endTime: string) {
+  const end = endTime.slice(0, 5);
+  return startTime.slice(0, 5) === "00:00" && (end === "24:00" || end === "00:00");
+}
+
 /** A stored time range for display: "7:00 AM – 3:00 PM"; overnight "10:00 PM – 6:00 AM"; an end at 24:00 (or 00:00)
  * reads "12:00 AM"; 00:00 to 24:00 reads "All day". Stored values are unchanged. */
 export function formatTimeRange(startTime: string, endTime: string) {
   const start = startTime.slice(0, 5), end = endTime.slice(0, 5);
-  if (start === "00:00" && (end === "24:00" || end === "00:00")) return "All day";
+  if (isAllDayRange(start, end)) return "All day";
   return joinTimeRange(formatTime(start), formatTime(end));
 }
 

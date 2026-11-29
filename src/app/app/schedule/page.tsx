@@ -20,7 +20,7 @@ import { EmployeeMySchedule } from "@/components/employee-my-schedule";
 import './employee-schedule.css';
 import { readScopedCoverageGaps } from "@/lib/data/coverage-repair.server";
 import { getWorkspace } from "@/lib/data/workspaces";
-import { businessDate } from "@/lib/business-time";
+import { businessDate, businessTime } from "@/lib/business-time";
 import { SchedulePublicationChange } from "@/components/schedule-publication-change";
 import { listCapturedShiftPositions } from "@/lib/data/publication-revisions";
 import {ScheduleRouteFeedback, withoutRouteError} from '@/components/company-access/schedule-route-feedback';
@@ -427,6 +427,7 @@ export default async function SchedulePage({
   const viewHref = (by?: string) => `/app/schedule?week=${weekStart}${locationQuery}${by ? `&by=${by}` : ""}`;
   const shiftBoard = !byPerson && windowsInView.length ? {
     board: buildShiftBoard({
+      asOf: { date: today, time: businessTime(observedAt, workspace.timeZone) },
       dates, locations: inView.map(location => ({ id: location.id, name: location.shortName })), windows: windowsInView,
       defaults: new Map((staffingSettings ?? []).flatMap(setting => setting.minimumStaffPerShift ? [[setting.locationId, setting.minimumStaffPerShift] as const] : [])),
       shifts: visibleShifts.filter(shift => !shift.isCalloutApproved).map(shift => ({ id: shift.id, date: shift.date, locationId: shift.locationId,

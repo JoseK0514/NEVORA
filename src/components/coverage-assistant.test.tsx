@@ -16,15 +16,15 @@ const props: CoverageAssistantProps = {
 };
 const render = (patch: Partial<CoverageAssistantProps> = {}) => renderToStaticMarkup(createElement(CoverageAssistant, { ...props, ...patch }));
 
-it("keeps the suggested order, picks the best fit first and Assign opens that person's review", () => {
+it("keeps the suggested order, picks the best fit first and opens the selected person's hours", () => {
   const html = render();
   expect(html.indexOf("Avery Cruz")).toBeLessThan(html.indexOf("Blair Rivera"));
   // Board O-FindCover: "Who can cover" as radios, the first chosen and marked Best fit; Assign is the one action.
   expect(html).toContain(">Who can cover<"); expect(html).toContain("2\u00a0people free");
   expect(html).toContain('name="coverPerson" checked="" value="E1"'); expect(html).toContain('name="coverPerson" value="E2"/>');
   expect(html.indexOf(">Best fit<")).toBeLessThan(html.indexOf("Blair Rivera"));
-  expect(html).toContain('href="/app/schedule/new?employeeId=E1&amp;start=08:00" class="c-btn c-btn--full" aria-label="Assign Avery Cruz"');
-  expect(html).toContain(">Assign<");
+  expect(html).toContain('href="/app/schedule/new?employeeId=E1&amp;start=08:00" class="c-btn c-btn--full" aria-label="Set shift hours for Avery Cruz"');
+  expect(html).toContain(">Set shift hours<");
   expect(html).not.toContain("<form");
 });
 
@@ -58,7 +58,7 @@ it("keeps signed replacement review links and selected requirements intact", () 
   expect(html).toContain('href="/app/schedule/new?review=signed-review-token"');
   expect(html).toContain('href="/app/schedule/coverage?repair=current-position" class="c-row c-row--one" aria-current="true"');
   expect(html).toContain(">Open shift<"); expect(html).not.toContain("Not filled"); expect(html).toContain("Operations · Mon, Oct 12 · Main Office · Shift lead needed");
-  expect(html).toContain("Assign Avery Cruz"); expect(html).not.toContain("Review replacement for");
+  expect(html).toContain("Review replacement for Avery Cruz"); expect(html).not.toContain("Set shift hours for");
   // One need only: no chooser.
   expect(render({ repair: true, requirements: [{ label: "1 more person needed", href: "/app/schedule/coverage?repair=one", selected: true }] })).not.toContain("repair=one");
 });
@@ -109,4 +109,17 @@ it("G63: no one free names neither the place nor the button again", () => {
   const text = words(render({ candidates: [], addShiftHref: "/app/schedule/new?x=1" }));
   expect(text.match(/Main Office/g)?.length).toBe(1);
   expect(text.match(/give/gi)?.length).toBe(1);
+});
+
+it('describes a whole-day coverage window without showing midnight twice or an extra end date', () => {
+  const html = render({ startTime: '00:00', endTime: '24:00' });
+  expect(html).toContain('All day');
+  expect(html).not.toContain('Ends Tue');
+});
+
+it('offers a shorter shift when no employee covers the entire day', () => {
+  const html = render({startTime:'00:00', endTime:'24:00', candidates:[], addShiftHref:'/app/schedule/new?date=2026-12-06'});
+  expect(html).toContain('No one is free for the whole day');
+  expect(html).toMatch(/href="\/app\/schedule\/new\?date=2026-12-06"[^>]*>Set shift hours</);
+  expect(html).not.toContain('Everyone is busy');
 });

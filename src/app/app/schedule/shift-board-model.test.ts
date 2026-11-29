@@ -8,7 +8,7 @@ const everyDay = (locationId: string, startTime: string, endTime: string, minimu
 describe("week by shift", () => {
   it("places each shift in the shift time it overlaps most and counts open seats per day", () => {
     const board = buildShiftBoard({
-      dates, locations: [{ id: "a", name: "Calle Loíza" }],
+      asOf: { date: "2026-11-29", time: "12:00" }, dates, locations: [{ id: "a", name: "Calle Loíza" }],
       windows: [...everyDay("a", "06:00", "14:30", 2), ...everyDay("a", "14:30", "20:00", 2)],
       defaults: new Map(),
       shifts: [
@@ -36,7 +36,7 @@ describe("week by shift", () => {
 
   it("puts a shift in the shift time it fits best when an all-day window also covers it", () => {
     const board = buildShiftBoard({
-      dates, locations: [{ id: "a", name: "Main" }],
+      asOf: { date: "2026-11-29", time: "12:00" }, dates, locations: [{ id: "a", name: "Main" }],
       windows: [...everyDay("a", "00:00", "24:00", 1), ...everyDay("a", "06:00", "14:30", 2)], defaults: new Map(),
       shifts: [{ id: "s1", date: dates[1], locationId: "a", startTime: "06:00", endTime: "14:30", employeeId: "luis", draft: false }],
       names: new Map([["luis", "Luis Torres"]]),
@@ -49,7 +49,7 @@ describe("week by shift", () => {
 
   it("needs nobody on a day the shift time doesn't run and uses the location default for blank people", () => {
     const board = buildShiftBoard({
-      dates, locations: [{ id: "b", name: "Condado" }],
+      asOf: { date: "2026-11-29", time: "12:00" }, dates, locations: [{ id: "b", name: "Condado" }],
       windows: [{ locationId: "b", dayOfWeek: 1, startTime: "07:00", endTime: "15:00", minimumStaff: null }],
       defaults: new Map([["b", 3]]), shifts: [], names: new Map(),
     });
@@ -57,4 +57,34 @@ describe("week by shift", () => {
     expect(board.open).toEqual([{ locationId: "b", date: dates[0], startTime: "07:00", endTime: "15:00", open: 3 }]);
     expect(dayOfWeek("2026-11-30")).toBe(1);
   });
+});
+
+it('records an unfilled past shift without asking someone to cover a period that ended', () => {
+  const board = buildShiftBoard({
+    asOf: { date: dates[1], time: '14:30' }, dates, locations: [{ id: 'a', name: 'Main' }],
+    windows: everyDay('a', '08:00', '14:30', 1), defaults: new Map(), shifts: [], names: new Map(),
+  });
+  expect(board.locations[0].rows[0].cells[1]).toMatchObject({ open: 1, ended: true });
+  expect(board.open.map(seat => seat.date)).toEqual(dates.slice(2));
+});
+
+it('keeps an overnight worker in their shift time and closes its open seat at the next morning cutoff', () => {
+  const base = {
+    asOf: { date: dates[1], time: '04:00' }, dates, locations: [{ id: 'a', name: 'Main' }],
+    windows: everyDay('a', '22:00', '06:00', 2), defaults: new Map(),
+    shifts: [{ id: 'night', date: dates[0], locationId: 'a', startTime: '22:00', endTime: '06:00', employeeId: 'n', draft: false }],
+    names: new Map([['n', 'Night Crew']]),
+  };
+  const cell = buildShiftBoard(base).locations[0].rows[0].cells[0];
+  expect(cell.people.map(person => person.name)).toEqual(['Night Crew']);
+  expect(cell).toMatchObject({open: 1, ended: false});
+  expect(buildShiftBoard({...base, asOf: {date: dates[1], time: '06:00'}}).open.some(seat => seat.date === dates[0])).toBe(false);
+});
+
+it('accepts stored clock seconds and represents an all-day vacancy as one positive range', () => {
+  const board = buildShiftBoard({
+    asOf: {date: dates[0], time: '02:00'}, dates, locations: [{id:'a', name:'Main'}],
+    windows: everyDay('a', '00:00:00', '00:00:00', 1), defaults:new Map(), shifts:[], names:new Map(),
+  });
+  expect(board.open[0]).toMatchObject({date:dates[0], startTime:'00:00', endTime:'24:00', open:1});
 });

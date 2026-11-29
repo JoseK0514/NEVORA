@@ -1,6 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
+import { isAllDayRange } from "@/lib/date-utils";
+import { coverDraftShiftUrl } from "@/lib/scheduling/coverage-repair";
+import { withRosterReturn } from "@/lib/scheduling/roster-return";
 import { useEffect, useState, useTransition } from "react";
 import { PhoneIcon } from "@phosphor-icons/react/dist/ssr/Phone";
 import { WarningIcon } from "@phosphor-icons/react/dist/ssr/Warning";
@@ -16,12 +20,14 @@ const words = {
   en: {
     close: "Close", available: "Available", loading: "Finding who can work…", none: "Nobody is available for these hours.",
     failed: "Couldn’t load who can work.", more: "Open Find cover", assign: (name: string) => `Assign ${name}`, assigning: "Assigning…",
+    wholeDayEmpty: "No one is free for the whole day.", setHours: "Set shift hours", unconfirmed: "We couldn’t confirm the assignment.", check: "Check the schedule",
     hours: (n: number) => `${n} h this week`, over: (over: number, limit: number) => `${over} h over ${limit} h`,
     call: (name: string) => `Call ${name}`, choose: "Choose who works this shift", notSaved: "Not saved.",
   },
   es: {
     close: "Cerrar", available: "Disponibles", loading: "Buscando quién puede trabajar…", none: "Nadie está disponible en este horario.",
     failed: "No se pudo cargar quién puede trabajar.", more: "Abrir Buscar cobertura", assign: (name: string) => `Asignar a ${name}`, assigning: "Asignando…",
+    wholeDayEmpty: "Nadie está disponible todo el día.", setHours: "Definir horas del turno", unconfirmed: "No pudimos confirmar la asignación.", check: "Revisar el horario",
     hours: (n: number) => `${n} h esta semana`, over: (over: number, limit: number) => `${over} h sobre ${limit} h`,
     call: (name: string) => `Llamar a ${name}`, choose: "Elige quién trabaja este turno", notSaved: "No se guardó.",
   },
@@ -29,7 +35,7 @@ const words = {
 const round = (n: number) => Math.round(n * 10) / 10;
 
 /** Who can cover (Jose, Nov 29, 2026): tap an open seat, see who is available (the same people and order as Find cover),
- * and assign one with one tap through the same save as Add shift and its rule checks. A rule that refuses the save says
+ * and assign one for configured shift hours. A whole-day vacancy opens the hours editor. A rule that refuses the save says
  * so here and offers the full Find cover page. Calling uses the phone number on file. */
 export function CoverSheet({ seat, title, subtitle, returnTo, findHref, onClose }: {
   seat: CoverSeat; title: string; subtitle: string; returnTo: string; findHref: string; onClose: () => void;
@@ -38,6 +44,7 @@ export function CoverSheet({ seat, title, subtitle, returnTo, findHref, onClose 
   const [read, setRead] = useState<CoverRead | null>(null);
   const [chosen, setChosen] = useState("");
   const [error, setError] = useState("");
+  const [unconfirmed, setUnconfirmed] = useState(false);
   const [saving, startSave] = useTransition();
   useEffect(() => {
     let live = true;
@@ -47,16 +54,23 @@ export function CoverSheet({ seat, title, subtitle, returnTo, findHref, onClose 
   }, [seat]);
   const people: CoverPerson[] = read?.state === "ready" ? read.people : [];
   const person = people.find(item => item.employeeId === chosen);
+  const allDay = isAllDayRange(seat.startTime, seat.endTime);
+  const hoursHref = withRosterReturn(coverDraftShiftUrl({ ...seat, endTime: undefined }, false, person?.employeeId), returnTo);
   const first = (name: string) => name.split(/\s+/)[0] ?? name;
   function assign() {
-    if (!person || saving) return;
+    if (!person || saving || unconfirmed) return;
     setError("");
     const form = new FormData();
     for (const [key, value] of Object.entries({ weekStart: seat.weekStart, employeeId: person.employeeId, locationId: seat.locationId, date: seat.date,
       startTime: seat.startTime, endTime: seat.endTime, rosterReturn: returnTo })) form.set(key, value);
     startSave(async () => {
-      const result = await createShiftAction(form) as { error?: string } | undefined;
-      if (result?.error) setError(result.error);
+      try {
+        const result = await createShiftAction(form) as { error?: string } | undefined;
+        if (result?.error) setError(result.error);
+      } catch (cause) {
+        unstable_rethrow(cause);
+        setUnconfirmed(true);
+      }
     });
   }
   const headingId = `cover-${seat.date}-${seat.startTime}`;
@@ -66,7 +80,7 @@ export function CoverSheet({ seat, title, subtitle, returnTo, findHref, onClose 
         <button type="button" className="cv__x" onClick={onClose} aria-label={t.close}><XIcon weight="bold" aria-hidden="true" /></button></header>
       {!read ? <p className="cv__state" role="status">{t.loading}</p>
         : read.state !== "ready" ? <div className="cv__state" role="alert">{t.failed} <Link href={findHref}>{t.more}</Link></div>
-        : !people.length ? <div className="cv__state" role="status">{t.none} <Link href={findHref}>{t.more}</Link></div>
+        : !people.length ? <div className="cv__state" role="status">{allDay ? t.wholeDayEmpty : t.none} <Link href={allDay ? hoursHref : findHref}>{allDay ? t.setHours : t.more}</Link></div>
         : <fieldset className="cv__list"><legend className="cv__cap">{t.available}</legend>
           {people.map(item => {
             const over = round(item.afterHours - item.limit);
@@ -82,7 +96,8 @@ export function CoverSheet({ seat, title, subtitle, returnTo, findHref, onClose 
           })}
         </fieldset>}
       {error ? <p className="cv__error" role="alert">{t.notSaved} {error} <Link href={findHref}>{t.more}</Link></p> : null}
-      {person ? <button type="button" className="b-btn b-btn--teal b-btn--full" onClick={assign} disabled={saving} aria-busy={saving || undefined}>
+      {unconfirmed ? <p className="cv__error" role="alert">{t.unconfirmed} <a href={returnTo}>{t.check}</a></p>
+        : person && allDay ? <Link className="b-btn b-btn--teal b-btn--full" href={hoursHref}>{t.setHours}</Link> : person ? <button type="button" className="b-btn b-btn--teal b-btn--full" onClick={assign} disabled={saving} aria-busy={saving || undefined}>
         {saving ? t.assigning : t.assign(first(person.name))}</button> : null}
     </div>
   </QuietSheet>;

@@ -15,6 +15,7 @@ import { requireSessionMutationProof } from "@/lib/auth/session";
 import { readCoverageRepair,readScopedCoverageRepair,readScopedCoverageSuggestions } from "@/lib/data/coverage-repair.server";
 import { coverDraftShiftUrl, coverageRepairUrl, parseCoverageRepairLocator, CoverageRepairConflictError } from "@/lib/scheduling/coverage-repair";
 import {
+  isAllDayRange,
   isDateInWeek,
   isValidWeekStart,
 } from "@/lib/date-utils";
@@ -135,6 +136,7 @@ export default async function CoverageSuggestionsPage({
   }
 
   const period = {weekStart,date,locationId,startTime,endTime,positionId:params.positionId};
+  const draftPeriod = isAllDayRange(startTime, endTime) ? { ...period, endTime: undefined } : period;
   const designatedLead = params.lead === '1';
   // The ranking uses the full gap. Selecting a person starts a draft with an end the scheduler chooses.
   const selectedPersonHref = (employeeId: string) => withRosterReturn(
@@ -146,7 +148,7 @@ export default async function CoverageSuggestionsPage({
     return <ScopedReadFrame observation={scopedObservation(source)}><CoverageAssistant
       date={date} startTime={startTime} endTime={endTime} locationName={locationName} positionName={positionName}
       designatedLead={designatedLead} backHref={rosterReturn ?? `/app/schedule?week=${weekStart}&location=${encodeURIComponent(locationId)}`}
-      status="READY" addShiftHref={draft ? withRosterReturn(coverDraftShiftUrl(period,designatedLead), rosterReturn) : undefined}
+      status="READY" addShiftHref={draft ? withRosterReturn(coverDraftShiftUrl(draftPeriod,designatedLead), rosterReturn) : undefined}
       candidates={candidates.map(person => ({...person, href:draft ? selectedPersonHref(person.employeeId) : undefined}))}
     /></ScopedReadFrame>;
   }
@@ -212,7 +214,7 @@ export default async function CoverageSuggestionsPage({
     designatedLead={params.lead === '1'}
     backHref={rosterReturn ?? `/app/schedule?week=${weekStart}&location=${encodeURIComponent(locationId)}`}
     status="READY"
-    addShiftHref={withRosterReturn(coverDraftShiftUrl(period,designatedLead), rosterReturn)}
+    addShiftHref={withRosterReturn(coverDraftShiftUrl(draftPeriod,designatedLead), rosterReturn)}
     rulesHref={`/app/schedule/settings?week=${weekStart}`}
     candidates={candidates.map(candidate => ({
       employeeId: candidate.employeeId,
