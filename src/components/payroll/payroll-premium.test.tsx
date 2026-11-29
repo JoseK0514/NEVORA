@@ -533,3 +533,11 @@ it('keeps external statement record headings and return labels consistent',()=>{
  expect(html).toContain('Earlier statement record');
  expect(html).not.toMatch(/>Payroll history<|>Payroll details</);
 });
+it('does not present payment and tax instructions on an imported external historical statement',()=>{
+ boundary.data!.capabilities={...nativeCapabilities,internalCalculatorAvailable:false};
+ const run=nativeRun({status:'APPROVED',sourceAuthority:'PROVIDER_IMPORT',nativeCalculation:undefined});boundary.data!.runs=[run];
+ const html=renderToStaticMarkup(<PayrollRuns recoveryScope="fixture" view="review" runId={run.id} fromHistory />);
+ expect(html).toContain('Net pay');
+ expect(html).not.toContain('Pay each person their net pay.');
+ expect(html).not.toContain('Send withheld taxes and employer contributions.');
+});

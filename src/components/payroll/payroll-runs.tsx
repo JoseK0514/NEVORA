@@ -530,7 +530,7 @@ function RunReview({ run, data, names, operation }: { run: PayrollRun; data: Pay
       {run.correctionDelta ? <CorrectionDelta delta={run.correctionDelta} names={names} /> : null}
       <p className="c-pay__detail">{c.settleNote}</p>
     </CorpBody></CorpCard> : reasons.length ? <CorpCard as="div" ariaLabel={c.correction}><CorpBody><b className="c-pay__strong">{c.correctionReason}</b><p className="c-pay__detail">{reasons.join(' · ')}</p></CorpBody></CorpCard> : null}
-    {standsApproved(run, data.runs) ? <PayGroup id="payroll-handoff" label={c.whatsNext}><WhatsNext /></PayGroup> : null}
+    {capabilities.internalCalculatorAvailable && standsApproved(run, data.runs) ? <PayGroup id="payroll-handoff" label={c.whatsNext}><WhatsNext /></PayGroup> : null}
     {fixes.length ? <CorpCard as="div" ariaLabel={c.thingsToFix}><CorpRows label={c.thingsToFix}><li>
       <CorpRow href={`/app/payroll/fix?run=${encodeURIComponent(run.id)}`} tall bold title={c.thingsBeforeApproving(fixes.length)} detail={<CorpPill tone="red">{c.stopsPayroll}</CorpPill>} chevron />
     </li></CorpRows></CorpCard> : null}
