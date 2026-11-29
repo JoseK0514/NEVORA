@@ -3,6 +3,7 @@
 import {NavigationLink as Link} from './navigation-link';
 import {useEffect, useRef, useSyncExternalStore, type RefObject} from 'react';
 import {createPortal} from 'react-dom';
+import {CaretRightIcon} from '@phosphor-icons/react/dist/ssr/CaretRight';
 import {XIcon} from '@phosphor-icons/react/dist/ssr/X';
 import type {EmployeeNotifications} from '@/lib/employee-view';
 import {rowText} from './notification-inbox';
@@ -43,7 +44,7 @@ export function NotificationPreview({id, trigger, ready, refreshing, issue, onRe
     const toggle = () => {
       const open = isPopoverOpen(element);
       onOpenChange(open); position();
-      if (open) element.querySelector<HTMLButtonElement>('button')?.focus({preventScroll: true});
+      if (open) element.querySelector<HTMLHeadingElement>('h2')?.focus({preventScroll: true});
     };
     // Sizing the observed popover inside delivery can queue another observation
     // in the same frame (WebKit reports an undelivered ResizeObserver loop).
@@ -114,6 +115,6 @@ export function NotificationPreviewItems({ready, refreshing, issue, onRetry, clo
         </Link></li>;
       })}</ul> : ready.coverage === 'complete' ? <p className={styles.status}>{t.nothingNew}</p> : null}
     </>}
-    <Link href="/app/notifications" prefetch={false} onClick={close} className={styles.all}>{lang === 'es' ? 'Ver todas' : 'See all'}<span aria-hidden="true"> ›</span></Link>
+    <Link href="/app/notifications" prefetch={false} onClick={close} className={styles.all}>{lang === 'es' ? 'Ver todas' : 'See all'}<CaretRightIcon size={16} weight="bold" aria-hidden="true" /></Link>
   </>;
 }
