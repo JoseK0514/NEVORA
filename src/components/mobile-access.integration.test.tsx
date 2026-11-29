@@ -87,6 +87,8 @@ it.each(['en', 'es'] as const)('gives the mobile skip target a localized landmar
   rs.stubEnv('NEVORA_MOBILE_ACCESS_ENABLED', 'true');
   const html = renderToStaticMarkup(<QuietAuthShell lang={lang} t={AUTH_COPY[lang]}><form /></QuietAuthShell>);
   const name = lang === 'en' ? 'Account access' : 'Acceso a la cuenta';
+  const welcome = lang === 'en' ? 'NEVORA welcome page' : 'Página de bienvenida de NEVORA';
+  expect(html).toContain(`aria-label="${welcome}"`);
   expect(html).toContain('href="#access-content"');
   expect(html).toContain(`<section id="access-content" aria-label="${name}" tabindex="-1">`);
   expect(html).toContain(`>${AUTH_COPY[lang].signInHelp}</a>`);

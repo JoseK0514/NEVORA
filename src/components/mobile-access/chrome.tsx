@@ -9,7 +9,7 @@ import {MOBILE_ACCESS_COPY} from './copy';
 
 export function MobileAccessHeader({lang,back,backLabel}:{lang:AuthLang;back?:string;backLabel?:string}) {
  const t=MOBILE_ACCESS_COPY[lang];
- return <div className="ma-only"><MobileSkipLink label={t.skipContent}/><header className="ma-header"><Link href="/welcome" aria-label="NEVORA" className="ma-brand"><BrandWordmark/></Link>{!englishOnlyRelease() && <MobileLanguageSwitch lang={lang}/>}</header>
+ return <div className="ma-only"><MobileSkipLink label={t.skipContent}/><header className="ma-header"><Link href="/welcome" aria-label={t.welcomePage} className="ma-brand"><BrandWordmark/></Link>{!englishOnlyRelease() && <MobileLanguageSwitch lang={lang}/>}</header>
   {/* Review B4 (NV-318): one back control, a bold caret and "Sign in" (or the help page's own "Back"). */}
   {back?<Link className="ma-back" href={back}><CaretLeftIcon size={16} weight="bold" aria-hidden="true"/>{backLabel??t.signIn}</Link>:null}</div>;
 }

@@ -204,6 +204,7 @@ const en={
   "trySignIn": "Try signing in",
   "useDifferentCode": "Use a different code",
   "welcome": NUVORA_BRAND.slogan,
+  "welcomePage": "NEVORA welcome page",
   "welcomeHelp": "Your workplace creates your account first.",
   "welcomeSub": "Your schedule, hours and team in one place.",
   "workspaceUnavailable": "Workplace unavailable"
@@ -412,6 +413,7 @@ const es:MobileAccessCopy={
   "trySignIn": "Intentar iniciar sesión",
   "useDifferentCode": "Usar otro código",
   "welcome": NUVORA_BRAND.sloganEs,
+  "welcomePage": "Página de bienvenida de NEVORA",
   "welcomeHelp": "Tu lugar de trabajo crea tu cuenta primero.",
   "welcomeSub": "Tu horario, tus horas y tu equipo en un solo lugar.",
   "workspaceUnavailable": "No pudimos cargar tu lugar de trabajo"
