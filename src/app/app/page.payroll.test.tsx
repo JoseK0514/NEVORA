@@ -42,3 +42,10 @@ it('keeps external Owner Home free of native payroll preparation and payday prop
  expect(state.read).not.toHaveBeenCalled();
  expect(state.dashboard).toHaveBeenCalledWith(expect.objectContaining({nextPay:null,payrollStatus:null}));
 });
+
+it.each(['EMPLOYEE','LEAD'])('omits scheduled pay estimates from external %s Home',async role=>{
+ state.role=role;
+ rs.stubEnv('NEVORA_PAYROLL_CALCULATION_MODE','external');
+ renderToStaticMarkup(await DashboardPage({searchParams:Promise.resolve({})}));
+ expect(state.employee).toHaveBeenCalledWith(expect.objectContaining({b:expect.objectContaining({payday:null})}));
+});
