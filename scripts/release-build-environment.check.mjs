@@ -30,3 +30,8 @@ test('release build gives the actual Next TypeScript worker a bounded heap witho
   assert.equal(existsSync(marker),false);
  }finally{rmSync(root,{recursive:true,force:true});}
 });
+
+test('the release branch can qualify the English-only build with a bounded public flag',()=>{
+ assert.equal(releaseBuildEnvironment({NEXT_PUBLIC_NEVORA_ENGLISH_ONLY:'true'}).NEXT_PUBLIC_NEVORA_ENGLISH_ONLY,'true');
+ assert.equal(releaseBuildEnvironment({NEXT_PUBLIC_NEVORA_ENGLISH_ONLY:'unexpected'}).NEXT_PUBLIC_NEVORA_ENGLISH_ONLY,undefined);
+});
