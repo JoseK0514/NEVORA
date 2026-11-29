@@ -117,7 +117,7 @@
  * the Call and Message buttons; the state (Working, Inactive) stays on the right of its first line. */
 :is(#c-root, html) .c-person .c-person__who .c-row__detail { align-items: flex-start; }
 :is(#c-root, html) .c-person .c-person__who .c-row__detail > span:first-child { white-space: normal; overflow: visible; }
-:is(#c-root, html) .c-person .c-person__who .c-person__bit { white-space: nowrap; }
+:is(#c-root, html) .c-person .c-person__who .c-person__bit { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 
 /* Review B6 (NV-092): positions as chips under the place; Call and Message are 44px tinted circles with 48px targets. */
 :is(#c-root, html) .c-person .c-person__chips { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 4px 0 2px; }

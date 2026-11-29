@@ -162,7 +162,7 @@ const en = {
     remove: 'Remove manager access', save: 'Save manager access', cancel: 'Cancel', check: 'Check the change', reloadEmployee: 'Reload current employee',
   },
   person: {
-    unavailable: 'Employee profile unavailable', notAvailable: 'Not available', scheduleUnread: 'The whole schedule couldn’t be read',
+    unavailable: 'Employee profile unavailable', notAvailable: 'Not available', scheduleUnread: 'The whole schedule couldn’t be read', scheduleUnpublished: 'The schedule isn’t fully published yet',
     team: 'Team', hours: 'Hours', scheduledToday: 'Scheduled today', scheduledWeek: 'Scheduled this week',
     clockedWeek: 'Clocked this week', includesBreaks: 'Includes breaks', work: 'Work', shifts: 'Shifts',
   },
@@ -349,7 +349,7 @@ const es: AccessCopy = {
     remove: 'Quitar acceso de gerencia', save: 'Guardar acceso de gerencia', cancel: 'Cancelar', check: 'Verificar el cambio', reloadEmployee: 'Recargar empleado',
   },
   person: {
-    unavailable: 'Perfil del empleado no disponible', notAvailable: 'No disponible', scheduleUnread: 'No pudimos leer todo el horario',
+    unavailable: 'Perfil del empleado no disponible', notAvailable: 'No disponible', scheduleUnread: 'No pudimos leer todo el horario', scheduleUnpublished: 'El horario aún no está publicado por completo',
     team: 'Equipo', hours: 'Horas', scheduledToday: 'Programadas hoy', scheduledWeek: 'Programadas esta semana',
     clockedWeek: 'Ponchadas esta semana', includesBreaks: 'Incluye descansos', work: 'Trabajo', shifts: 'Turnos',
   },

@@ -36,7 +36,7 @@ export async function ScopedPerson({proof,employeeId,view}:{proof:SessionMutatio
   const places=locations.map(location=>location.name);
   const shiftsAt=locations.find(location=>location.active);
   const minutes=(value:number|null)=>value===null?CORP_NO_VALUE:durationSentence(value,'0 h');
-  const scheduled=(value:number|null)=>value===null?{value:t.notAvailable,detail:t.scheduleUnread}:{value:minutes(value)};
+  const scheduled=(value:number|null)=>value===null?{value:t.notAvailable,detail:hours?.scheduleState==='unpublished'?t.scheduleUnpublished:t.scheduleUnread,...(hours?.scheduleState==='unpublished'&&shiftsAt?{href:`/app/schedule?location=${encodeURIComponent(shiftsAt.id)}&week=${encodeURIComponent(hours.weekStart)}`}:{})}:{value:minutes(value)};
   return <ScopedReadFrame observation={scopedObservation(summary)} lang={lang}>
     <TeamLiveProvider partial>
       <CorpPage className="c-person c-page--narrow" labelledBy="person-title">

@@ -357,3 +357,14 @@ it.each(["MANAGER","OWNER"])("does not infer activation from employment for %s",
   const html=renderToStaticMarkup(await EmployeeProfilePage({params:Promise.resolve({employeeId:"worker"}),searchParams:Promise.resolve({view:"access"})}));
   expect(html).toMatch(/>Account<.{1,180}>Not available</);
 });
+
+it('names an unpublished week instead of reporting a failed read, in both languages',async()=>{
+ for(const language of ['en','es'] as const){
+  m.lang=language;
+  m.hours.mockResolvedValue({state:'ready',data:{employeeId:'worker',today:'2026-10-14',weekStart:'2026-10-12',timeZone:'America/Puerto_Rico',scheduleState:'unpublished',scheduledTodayMinutes:null,scheduledWeekMinutes:null,workedWeekMinutes:0,workedBasis:'EFFECTIVE_ELAPSED_INCLUDING_BREAKS'}});
+  const html=renderToStaticMarkup(await EmployeeProfilePage({params:Promise.resolve({employeeId:'worker'})}));
+  expect(html).toContain(language==='en'?'The schedule isn’t fully published yet':'El horario aún no está publicado por completo');
+  expect(html).not.toContain(language==='en'?'The whole schedule couldn’t be read':'No pudimos leer todo el horario');
+  expect(html).toContain('week=2026-10-12');
+ }
+});

@@ -321,6 +321,7 @@ export async function readOperationalEmployeeHours(proof:SessionMutationProof,em
     WHERE sh.employee_id=$2 AND l.workspace_id=$1 AND ($4::text[] IS NULL OR l.id=ANY($4::text[])) AND sh.date BETWEEN p.week-1 AND p.week+6
     ORDER BY sh.date,sh.start_time,sh.id LIMIT 5001
    ) SELECT $2::text AS "employeeId",$3::text AS "timeZone",p.at::text AS "observedAt",p.today::text,p.week::text AS "weekStart",
+    (SELECT count(*)>0 AND bool_and(EXISTS(SELECT 1 FROM schedules s WHERE s.location_id=l.id AND s.week_start=p.week AND s.status='PUBLISHED')) FROM relevant l) AS "scheduledPublished",
     EXISTS(SELECT 1 FROM latest WHERE week_start=p.week)
     AND (SELECT count(*)>0 AND bool_and(EXISTS(SELECT 1 FROM schedules s WHERE s.location_id=l.id AND s.week_start=p.week AND s.status='PUBLISHED')) FROM relevant l)
     AND NOT EXISTS(SELECT 1 FROM schedules s JOIN locations l ON l.id=s.location_id WHERE l.workspace_id=$1 AND ($4::text[] IS NULL OR l.id=ANY($4::text[])) AND s.status='PUBLISHED' AND s.week_start=p.week-7 AND NOT EXISTS(SELECT 1 FROM latest WHERE week_start=s.week_start)) AS "scheduledComplete",

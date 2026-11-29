@@ -142,7 +142,7 @@ export default async function EmployeeProfilePage({
   // The person's hours as figures. Phase 8 (a.md #31): the scheduled figures are null when the schedule read was not
   // complete, so a dash would read as "none"; the row says the figure isn't available and why. Worked time keeps the dash.
   const minutes = (value: number | null) => value === null ? CORP_NO_VALUE : durationSentence(value, "0 h");
-  const scheduled = (value: number | null) => value === null ? { value: t.notAvailable, detail: t.scheduleUnread } : { value: minutes(value) };
+  const scheduled = (value: number | null) => value === null ? { value: t.notAvailable, detail: hours?.scheduleState === "unpublished" ? t.scheduleUnpublished : t.scheduleUnread, ...(hours?.scheduleState === "unpublished" ? {href: teamHoursHref(hours.weekStart,employee.id,"profile")} : {}) } : { value: minutes(value) };
   const shiftsHref = employee.active
     ? teamHoursHref(hours?.weekStart, employee.id, "profile")
     : primaryLocation?.active ? `/app/schedule?location=${encodeURIComponent(primaryLocation.id)}` : "/app/schedule";

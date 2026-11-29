@@ -145,13 +145,13 @@ it.each(['draft','absent'] as const)('an unrelated publication cannot confirm ze
   if(state==='absent')await f.q("DELETE FROM shifts WHERE schedule_id='scope-b'; DELETE FROM schedules WHERE id='scope-b'");
   const context=await readOwnerOperationalScope(f.owner,'restricted',f.db.executor);if(context.state!=='ready')throw Error('Scope context');const c=context.data.current;
   expect((await assignOperationalScope(f.owner,'restricted',{action:'ASSIGN',operationId:randomUUID(),expectedEmployeeVersion:c.employeeUpdatedAt,expectedRoleGeneration:c.roleGeneration,expectedScopeRevision:c.scopeRevision,scope:{mode:'LOCATIONS',locationIds:['loc-2']}},f.db.executor)).state).toBe('saved');
-  expect(await readOperationalEmployeeHours(f.restricted,'private-b',f.db.executor)).toMatchObject({state:'ready',data:{scheduledTodayMinutes:null,scheduledWeekMinutes:null,workedWeekMinutes:0}});
+  expect(await readOperationalEmployeeHours(f.restricted,'private-b',f.db.executor)).toMatchObject({state:'ready',data:{scheduleState:'unpublished',scheduledTodayMinutes:null,scheduledWeekMinutes:null,workedWeekMinutes:0}});
  }finally{await f.db.dispose();}
 });
 it('mixed published and draft person locations keep company totals unknown while restricted published coverage stays complete',async()=>{
  const f=await partlyPublishedHoursFixture();try{
   const {readOperationalEmployeeHours}=await import('../../lib/company-access/operational-read.server');
-  expect(await readOperationalEmployeeHours(f.owner,'target',f.db.executor)).toMatchObject({state:'ready',data:{scheduledTodayMinutes:null,scheduledWeekMinutes:null,workedWeekMinutes:0}});
+  expect(await readOperationalEmployeeHours(f.owner,'target',f.db.executor)).toMatchObject({state:'ready',data:{scheduleState:'unpublished',scheduledTodayMinutes:null,scheduledWeekMinutes:null,workedWeekMinutes:0}});
   expect(await readOperationalEmployeeHours(f.restricted,'target',f.db.executor)).toMatchObject({state:'ready',data:{scheduledWeekMinutes:60,workedWeekMinutes:0}});
  }finally{await f.db.dispose();}
 });
@@ -159,14 +159,14 @@ it('a genuinely published empty target schedule confirms zero without requiring 
  const f=await partlyPublishedHoursFixture();try{
   const {readOperationalEmployeeHours}=await import('../../lib/company-access/operational-read.server');
   await f.q("UPDATE schedules SET status='PUBLISHED' WHERE id='scope-b'; UPDATE schedules SET status='DRAFT' WHERE id='scope-a'; INSERT INTO employee_location_eligibility VALUES('private-b','loc-3')");
-  expect(await readOperationalEmployeeHours(f.owner,'private-b',f.db.executor)).toMatchObject({state:'ready',data:{scheduledTodayMinutes:0,scheduledWeekMinutes:0,workedWeekMinutes:0}});
+  expect(await readOperationalEmployeeHours(f.owner,'private-b',f.db.executor)).toMatchObject({state:'ready',data:{scheduleState:'complete',scheduledTodayMinutes:0,scheduledWeekMinutes:0,workedWeekMinutes:0}});
  }finally{await f.db.dispose();}
 });
 it('a missing previous-week capture still withholds person totals until the overnight publication is captured',async()=>{
  const f=await partlyPublishedHoursFixture();try{
   const {readOperationalEmployeeHours}=await import('../../lib/company-access/operational-read.server');
   await f.q("INSERT INTO schedules(id,location_id,week_start,status,created_by) VALUES('hours-prior','loc-1',$1::date-7,'PUBLISHED','owner')",[f.week]);
-  expect(await readOperationalEmployeeHours(f.restricted,'target',f.db.executor)).toMatchObject({state:'ready',data:{scheduledTodayMinutes:null,scheduledWeekMinutes:null}});
+  expect(await readOperationalEmployeeHours(f.restricted,'target',f.db.executor)).toMatchObject({state:'ready',data:{scheduleState:'incomplete',scheduledTodayMinutes:null,scheduledWeekMinutes:null}});
   await f.q("INSERT INTO schedule_publication_revisions(id,week_start,revision_number,source_type,created_by) VALUES('hours-prior-r',$1::date-7,1,'PUBLISH','owner')",[f.week]);
   await f.q(`INSERT INTO schedule_publication_revision_shifts(id,revision_id,source_shift_id,schedule_id,location_id,employee_id,date,start_time,end_time)
    VALUES('hours-overnight','hours-prior-r','hours-overnight','hours-prior','loc-1','target',$1::date-1,'22:00','02:00')`,[f.week]);

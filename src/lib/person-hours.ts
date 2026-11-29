@@ -1,8 +1,8 @@
 import {addDays,isValidIsoDate,isValidWeekStart} from './date-utils';
 import {businessDateStart,minutesInWorkweek,shiftPeriod} from './scheduling/periods';
 import {projectTimecard,type TimecardSource} from './timecards/project';
-export type PersonHours={employeeId:string;today:string;weekStart:string;timeZone:string;scheduledTodayMinutes:number|null;scheduledWeekMinutes:number|null;workedWeekMinutes:number|null;workedBasis:'EFFECTIVE_ELAPSED_INCLUDING_BREAKS'};
-export type PersonHoursSource={employeeId:string;today:string;weekStart:string;timeZone:string;observedAt:string;scheduledComplete:boolean;shifts:{employeeId:string;locationId:string;date:string;startTime:string;endTime:string;isCalloutApproved:boolean}[];timecardSource:unknown};
+export type PersonHours={employeeId:string;today:string;weekStart:string;timeZone:string;scheduleState?:'complete'|'unpublished'|'incomplete';scheduledTodayMinutes:number|null;scheduledWeekMinutes:number|null;workedWeekMinutes:number|null;workedBasis:'EFFECTIVE_ELAPSED_INCLUDING_BREAKS'};
+export type PersonHoursSource={employeeId:string;today:string;weekStart:string;timeZone:string;observedAt:string;scheduledComplete:boolean;scheduledPublished?:boolean;shifts:{employeeId:string;locationId:string;date:string;startTime:string;endTime:string;isCalloutApproved:boolean}[];timecardSource:unknown};
 /** Scheduled minutes use business wall time; worked minutes use the timecard's effective elapsed source, including breaks. */
 export function projectPersonHours(source:PersonHoursSource,locationIds:readonly string[]|null):PersonHours{
  if(!isValidIsoDate(source.today)||!isValidWeekStart(source.weekStart)||!Array.isArray(source.shifts)||source.shifts.length>5000)throw Error('Invalid hours source');
@@ -19,5 +19,5 @@ export function projectPersonHours(source:PersonHoursSource,locationIds:readonly
   const projected=projectTimecard(scoped,source.observedAt);
   if(!projected.issues.includes('overlapping_time'))worked=Number(BigInt(projected.recordedNanoseconds)/BigInt(60_000_000_000));
  }
- return {employeeId:source.employeeId,today:source.today,weekStart:source.weekStart,timeZone:source.timeZone,scheduledTodayMinutes:source.scheduledComplete?today:null,scheduledWeekMinutes:source.scheduledComplete?week:null,workedWeekMinutes:worked,workedBasis:'EFFECTIVE_ELAPSED_INCLUDING_BREAKS'};
+ return {employeeId:source.employeeId,today:source.today,weekStart:source.weekStart,timeZone:source.timeZone,scheduleState:source.scheduledComplete?'complete':source.scheduledPublished===false?'unpublished':'incomplete',scheduledTodayMinutes:source.scheduledComplete?today:null,scheduledWeekMinutes:source.scheduledComplete?week:null,workedWeekMinutes:worked,workedBasis:'EFFECTIVE_ELAPSED_INCLUDING_BREAKS'};
 }
