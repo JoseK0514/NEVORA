@@ -1607,6 +1607,33 @@
       "isolatedBehavior": "BOUND_APPLICATION"
     },
     {
+      "path": "src/app/api/payroll/issued-statements/[id]/route.ts",
+      "tags": [
+        "request-entrypoint"
+      ],
+      "status": "CONVERTED",
+      "reason": "Reads immutable PDF bytes from the current workspace through the scoped SQL executor. Requires the current Owner or the employee to whom the statement was issued. Responses are private attachments.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/payroll/issued-statements/company/route.ts",
+      "tags": [
+        "request-entrypoint"
+      ],
+      "status": "CONVERTED",
+      "reason": "The paged company statement list uses the scoped SQL executor and revalidates current Owner authority. The pay statements module must be enabled.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/payroll/issued-statements/route.ts",
+      "tags": [
+        "request-entrypoint"
+      ],
+      "status": "CONVERTED",
+      "reason": "The personal list reads only the current employee through the scoped SQL executor. Sharing an original requires current Owner authority and a recipient belonging to the current workspace. Repeated operation IDs recover the original result.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
       "path": "src/app/api/payroll/statements/route.ts",
       "tags": [
         "request-entrypoint"
