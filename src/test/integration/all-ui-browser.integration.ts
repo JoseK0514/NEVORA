@@ -47,7 +47,8 @@ it('verifies the combined auth, policy, employee and passkey UI in owned browser
         if (path === '/support') {
           const question = page.locator('ul[aria-labelledby="support-common"] details').first();
           await question.locator('summary').click();
-          await page.keyboard.press('Tab');
+          // macOS Safari uses Option-Tab to visit links with its default keyboard preferences.
+          await page.keyboard.press(engine === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab');
           expect(await question.locator('a').first().evaluate((link: Element) => link === document.activeElement)).toBe(true);
           // The language pill's extended touch target must leave the wordmark clickable.
           await page.locator('.q-doc__top a[href="/login"]').click();

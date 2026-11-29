@@ -195,9 +195,15 @@ it('connects original shift reviews and explicit period history in owned Chromiu
           expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 2)).toBe(true);
           await page.screenshot({ path: resolve(evidence, `${engine}-history.png`), fullPage: false });
           await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+          expect(await history.locator('li').count()).toBe(1001);
+          await page.evaluate(() => {
+            Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+            Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+            document.dispatchEvent(new Event('visibilitychange'));
+          });
           await history.waitFor({ state: 'detached' });
           expect(await q('SELECT manifest_hash FROM payroll_period_manifests WHERE id=$1', [manifest.id])).toEqual(originalArtifact);
-          checks.push(`${engine}: 1001 real events, explicit 50-row pages, complete traversal, unchanged artifact hash, blur retirement`);
+          checks.push(`${engine}: 1001 real events, explicit 50-row pages, complete traversal, unchanged artifact hash, visible blur retains history and hidden document retires it`);
         }
         await pause(); await context.unrouteAll({behavior:'wait'}); await context.close();
       }
