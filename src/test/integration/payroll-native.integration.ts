@@ -1,4 +1,4 @@
-import { newRun, command, readPayrollCapabilities } from "../../lib/payroll/service";
+import { newRun, command, settings, saveSettings, readPayrollCapabilities } from "../../lib/payroll/service";
 import type { SqlExecutor } from "../../lib/notifications/types";
 import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -670,4 +670,29 @@ it('capability reads take no payroll writer lock and finish exactly while a writ
   expect(refused).toContain('management_authorization');
   expect(held).toEqual([]);
  }finally{clearTimeout(timer);await writer.query('ROLLBACK').catch(()=>{});await writer.end();}
+});
+
+it.each(['external','native_provisional'])('payroll delegation follows the installed location authority in %s mode', async mode => {
+  process.env.NEVORA_PAYROLL_CALCULATION_MODE=mode;
+  const ex=f.db.executor;
+  await f.q("UPDATE employees SET role='MANAGER' WHERE id='c34-b'");
+  await f.q("INSERT INTO employee_sessions VALUES(repeat('b',64),'c34-b',clock_timestamp()+interval '1 day',clock_timestamp())");
+  const manager: SessionMutationProof={employee:{...proof.employee,id:'c34-b',role:'MANAGER'},sessionTokenHash:'b'.repeat(64)};
+  const coarse={action:'SET_GRANT',operationId:randomUUID(),reason:'Fictional provider review',expectedRevision:0,grant:{employeeId:'c34-b',review:true,approve:false}};
+  await expect(saveSettings(proof,coarse,ex)).rejects.toThrow();
+  const scope={action:'SET_MANAGER_SCOPE',operationId:randomUUID(),reason:'Fictional scoped review',expectedRevision:0,employeeId:'c34-b',review:true,approve:false,locationIds:['loc-1']};
+  await expect(saveNativeProfile(proof,{...scope,employeeId:'c34-a'},ex)).rejects.toThrow();
+  const saved=await saveSettings(proof,scope,ex);
+  expect(await saveNativeProfile(proof,scope,ex)).toEqual(saved);
+  const active=await settings(proof,ex);
+  expect(active.grantLocations).toContainEqual(expect.objectContaining({id:'loc-1'}));
+  expect(active.grants).toContainEqual(expect.objectContaining({employeeId:'c34-b',review:true,locationIds:['loc-1'],revision:1}));
+  expect((await readPayrollCapabilities(manager,ex)).canReview).toBe(true);
+  await f.q("UPDATE employees SET updated_at=clock_timestamp() WHERE id='c34-b'");
+  expect((await readPayrollCapabilities(manager,ex)).canReview).toBe(false);
+  expect((await settings(proof,ex)).grants).toContainEqual(expect.objectContaining({employeeId:'c34-b',review:false,locationIds:[],revision:1}));
+  expect((await nativeProfiles(proof,ex)).managerScopes).toContainEqual(expect.objectContaining({employeeId:'c34-b',review:false,locationIds:[],revision:1}));
+  await saveNativeProfile(proof,{...scope,operationId:randomUUID(),expectedRevision:1,review:false,locationIds:[]},ex);
+  expect((await settings(proof,ex)).grants).toContainEqual(expect.objectContaining({employeeId:'c34-b',review:false,revision:2}));
+  expect(await f.q('SELECT count(*)::int AS n FROM payroll_grant_revisions')).toEqual([{n:0}]);
 });

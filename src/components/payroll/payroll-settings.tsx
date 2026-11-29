@@ -5,6 +5,8 @@ import { createContext, useContext, useEffect, useRef, useState, type FormEvent 
 import { CaretRightIcon, PlusIcon, TrashIcon, WarningCircleIcon } from '@phosphor-icons/react/ssr';
 import { CorpCard } from '../corp/corp';
 import { SettingsPageB } from '@/app/app/settings/settings-b';
+import { LocationFields } from './native-config-fields';
+import { scopeFromForm } from './native-profile-form';
 import { Feedback } from './payroll-feedback';
 import { PayDateField } from './pay-date-field';
 import './payroll-corp.css';
@@ -96,6 +98,7 @@ export function PayrollSettings({ recoveryScope, nativeSources = null, timeZone 
   const data = !resource.loading && resource.data?.capabilities.canConfigure ? resource.data : null;
   const revision = data?.revisions.reduce((latest, item) => item.revision > (latest?.revision ?? 0) ? item : latest, data.revisions[0]);
   const exceptionCount = data ? new Set(data.exceptions.map(item => item.exception.employeeId)).size : 0;
+  const delegateCount = data?.grants.filter(grant => grant.review).length ?? 0;
   const latest = data ? [...data.revisions].sort((a, b) => b.revision - a.revision)[0] : undefined;
   const actorName = latest ? data?.employees.find(employee => employee.id === latest.actorId)?.name : undefined;
   // Corporate (Release 1, board O-PayrollSettings): grouped rows; each opens its own fields in place. Saving asks for the
@@ -116,7 +119,7 @@ export function PayrollSettings({ recoveryScope, nativeSources = null, timeZone 
       <CompanyPreferences key={revision?.revision ?? 0} preferences={revision?.preferences ?? defaults} revision={revision?.revision ?? 0} data={data} operation={operation} />
       <SetGroup id="payroll-people-settings" label={c.people}>
         <details className="c-pset__item"><SettingRow title={c.peopleDifferent} value={exceptionCount ? String(exceptionCount) : c.none} /><div className="c-pset__body"><EmployeeException data={data} preferences={revision?.preferences ?? defaults} operation={operation} /></div></details>
-        {!data.capabilities.internalCalculatorAvailable && <details className="c-pset__item"><SettingRow title={c.payrollAccess} value={data.grants.length ? String(data.grants.length) : c.ownerOnly} /><div className="c-pset__body"><PayrollAccess data={data} operation={operation} /></div></details>}
+        {!data.capabilities.internalCalculatorAvailable && data.grantLocations !== undefined && <details className="c-pset__item"><SettingRow title={c.payrollAccess} value={delegateCount ? String(delegateCount) : c.ownerOnly} /><div className="c-pset__body"><PayrollAccess data={data} operation={operation} /></div></details>}
         {(nativeSources !== null || data.capabilities.internalCalculatorAvailable) && <details className="c-pset__item" id="payroll-setup" open={openSetup || undefined}><SettingRow title={c.payrollSetup} detail={c.payrollSetupDetail} /><div className="c-pset__body payroll-workflow"><NativePayrollConfig settings={data} sources={nativeSources} recoveryScope={recoveryScope}/></div></details>}
       </SetGroup>
       <CorpCard as="div" ariaLabel={c.changeHistory}>
@@ -284,23 +287,36 @@ function PayrollAccess({ data, operation }: { data: PayrollSettingsResponse; ope
   const [employeeId, setEmployeeId] = useState('');
   const grant = data.grants.find(item => item.employeeId === employeeId);
   const c = usePayrollCopy().settings;
-  if (data.capabilities.internalCalculatorAvailable) return <SettingsCard title={c.payrollAccess} description={c.accessNativeDescription}><p className="pw-small">{c.accessNativeNote}</p></SettingsCard>;
-  return <SettingsCard title={c.payrollAccess} description={c.accessDescription}><label>{c.grantRecipient}<select aria-label={c.grantRecipient} value={employeeId} onChange={event => setEmployeeId(event.target.value)} disabled={operation.locked}><option value="">{c.chooseEmployee}</option>{data.employees.filter(employee => employee.active).map(employee => <option key={employee.id} value={employee.id}>{employee.name}</option>)}</select></label>{employeeId && <GrantForm key={`${employeeId}:${grant?.revision ?? 0}`} employeeId={employeeId} revision={grant?.revision ?? 0} review={grant?.review ?? false} approve={grant?.approve ?? false} operation={operation} />}</SettingsCard>;
+  const managers = data.employees.filter(person => person.active && person.role === 'MANAGER');
+  return <SettingsCard title={c.payrollAccess} description={data.grantLocations ? c.accessNativeDescription : c.accessDescription}>
+    <label>{c.grantRecipient}<select aria-label={c.grantRecipient} value={employeeId} onChange={event => setEmployeeId(event.target.value)} disabled={operation.locked}>
+      <option value="">{c.chooseEmployee}</option>{managers.map(manager => <option key={manager.id} value={manager.id}>{manager.name}</option>)}
+    </select></label>
+    {employeeId && <GrantForm key={`${employeeId}:${grant?.revision ?? 0}`} employeeId={employeeId} revision={grant?.revision ?? 0} review={grant?.review ?? false} approve={grant?.approve ?? false} locations={data.grantLocations ?? null} selectedLocations={grant?.locationIds} operation={operation} />}
+  </SettingsCard>;
 }
-function GrantForm({ employeeId, revision, review, approve, operation }: { employeeId: string; revision: number; review: boolean; approve: boolean; operation: ReturnType<typeof usePayrollOperation> }) {
+function GrantForm({ employeeId, revision, review, approve, locations, selectedLocations, operation }: { employeeId: string; revision: number; review: boolean; approve: boolean; locations: PayrollSettingsResponse['grantLocations']; selectedLocations?: string[]; operation: ReturnType<typeof usePayrollOperation> }) {
   const [canReview, setReview] = useState(review);
   const [canApprove, setApprove] = useState(approve);
   const [savingId, setSaving] = useContext(SavingForm);
   const [error, setError] = useState('');
-  const c = usePayrollCopy().settings;
+  const {settings: c, lang} = usePayrollCopy();
   return <form className="wb-form" data-form="access" {...formKeys} onSubmit={event => {
     event.preventDefault(); setError('');
-    const problem = flagProblems(event.currentTarget); if (problem) { setError(problem); return; }
+    const problem = flagProblems(event.currentTarget, lang); if (problem) { setError(problem); return; }
     setSaving('access'); const values = new FormData(event.currentTarget);
-    void operation.submit({ action: 'SET_GRANT', expectedRevision: revision, reason: String(values.get('reason')).trim(), grant: { employeeId, review: canReview, approve: canApprove } });
+    const reason = String(values.get('reason')).trim();
+    if (locations) {
+      try {
+        void operation.submit({action:'SET_MANAGER_SCOPE', employeeId, expectedRevision:revision, reason, ...scopeFromForm(values, lang)});
+      } catch (failure) { setError(failure instanceof Error ? failure.message : c.accessDescription); }
+    } else {
+      void operation.submit({action:'SET_GRANT', expectedRevision:revision, reason, grant:{employeeId, review:canReview, approve:canApprove}});
+    }
   }}>{/* Leaving with payroll settings that are not saved asks first (Nov 21, 2026); a saved revision starts clean. */}<FormDiscardGuard resetKey={revision} /><fieldset disabled={operation.locked} className="wb-form">
-    <label className="wb-check"><input type="checkbox" checked={canReview} onChange={event => { setReview(event.target.checked); if (!event.target.checked) setApprove(false); }} /><span>{c.reviewAccess}</span></label>
-    <label className="wb-check"><input type="checkbox" checked={canApprove} onChange={event => { setApprove(event.target.checked); if (event.target.checked) setReview(true); }} /><span>{c.approveAccess}</span></label>
+    <label className="wb-check"><input type="checkbox" name="review" checked={canReview} onChange={event => { setReview(event.target.checked); if (!event.target.checked) setApprove(false); }} /><span>{c.reviewAccess}</span></label>
+    <label className="wb-check"><input type="checkbox" name="approve" checked={canApprove} onChange={event => { setApprove(event.target.checked); if (event.target.checked) setReview(true); }} /><span>{c.approveAccess}</span></label>
+    {locations && canReview && <LocationFields name="scopeLocations" locations={locations} selected={selectedLocations} />}
     <label>{c.accessReason}<textarea name="reason" required maxLength={300} rows={3} /></label>
     <p className="wb-note">{c.accessNote}</p>
     {error && <p className="wb-error" role="alert"><WarningCircleIcon size={18} weight="bold" aria-hidden /><span>{error}</span></p>}

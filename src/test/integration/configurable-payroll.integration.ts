@@ -4,6 +4,7 @@ import { beforeEach, afterEach, it, expect } from '@rstest/core';
 import { createPunchFixture } from "./clocker-punch-fixture";
 import {
   settings,
+  readPayrollCapabilities,
   saveSettings,
   runs,
   command,
@@ -1685,4 +1686,29 @@ it('keeps exact correction differences when the authorized parent is outside the
  await f.db.executor.transaction(batch);
  const corrected=await command(owner,{action:'CORRECT',operationId:randomUUID(),runId:original.id,expectedRevision:original.revision,reason:'Owned older-parent correction',amounts:{...seeded.amounts,sourceReference:'owned-older-parent'}},f.db.executor);
  const result=await runs(owner,f.db.executor);expect(result.runs).toHaveLength(300);expect(result.runs.some(r=>r.id===original.id)).toBe(false);expect(result.runs.find(r=>r.id===corrected.runId)?.correctionDelta?.totalNetMinor).toBe('0');
+});
+
+it('payroll delegation uses only active Managers before location scope adoption and retains a revoked revision', async () => {
+  const ex = f.db.executor;
+  const grant = (employeeId: string, review: boolean, expectedRevision = 0) => ({
+    action: 'SET_GRANT', operationId: randomUUID(), reason: 'Fictional delegation',
+    expectedRevision, grant: {employeeId, review, approve: false},
+  });
+  await expect(saveSettings(proof, grant('c34-a', true), ex)).rejects.toThrow();
+  await f.q("UPDATE employees SET role='MANAGER' WHERE id='c34-b'");
+  await f.q("INSERT INTO employee_sessions VALUES(repeat('b',64),'c34-b',clock_timestamp()+interval '1 day',clock_timestamp())");
+  const manager: SessionMutationProof = {employee:{...proof.employee,id:'c34-b',role:'MANAGER'},sessionTokenHash:'b'.repeat(64)};
+  const first = grant('c34-b',true);
+  const saved = await saveSettings(proof, first, ex);
+  expect(await saveSettings(proof, first, ex)).toEqual(saved);
+  const active = await settings(proof, ex);
+  expect(active.grantLocations).toBeNull();
+  expect(active.employees.find(person => person.id==='c34-b')?.role).toBe('MANAGER');
+  expect(active.grants.filter(item=>item.review)).toHaveLength(1);
+  expect((await readPayrollCapabilities(manager, ex)).canReview).toBe(true);
+  await saveSettings(proof, grant('c34-b',false,1), ex);
+  expect((await settings(proof, ex)).grants).toContainEqual(expect.objectContaining({employeeId:'c34-b',review:false,revision:2}));
+  expect((await readPayrollCapabilities(manager, ex)).canReview).toBe(false);
+  await f.q("UPDATE employees SET active=false WHERE id='c34-b'");
+  await expect(saveSettings(proof, grant('c34-b',true,2), ex)).rejects.toThrow();
 });

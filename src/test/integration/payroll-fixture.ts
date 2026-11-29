@@ -110,14 +110,15 @@ export async function seedPayrollFixture(
     },
     ex,
   );
+  const [grantStore] = await ex.query<{scoped:boolean}>({text:"SELECT to_regclass('native_payroll_manager_scopes_current') IS NOT NULL AS scoped",values:[]});
+  const grant = {employeeId:ids.reviewer, review:true, approve:true};
   await saveSettings(
     proof,
     {
-      action: "SET_GRANT",
+      ...(grantStore.scoped ? {action:"SET_MANAGER_SCOPE", ...grant, locationIds:["loc-1"]} : {action:"SET_GRANT",grant}),
       operationId: randomUUID(),
       expectedRevision: 0,
       reason: "Fictional explicit payroll authority",
-      grant: { employeeId: ids.reviewer, review: true, approve: true },
     },
     ex,
   );

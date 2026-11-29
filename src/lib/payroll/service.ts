@@ -8,7 +8,7 @@ import {readPayrollCalculationMode,assertNativeCalculationEnabled} from './calcu
  * revisions and an actor-scoped operation receipt in one guarded transaction; parsing
  * and a prior read never replace the permission/source checks at commit time.
  */
-import { compatibleManagerScopeSql, payrollObjectScopeSql } from "./native/scope";
+import { compatibleManagerScopeSql, effectiveScopePayloadSql, hasPayrollLocationScopes, payrollObjectScopeSql } from "./native/scope";
 import { readPayrollBacklog } from "./backlog-read";
 import { payrollNoticeDelivery } from "./notices";
 import { assertPaymentExportSupported } from './payment-policy';
@@ -152,7 +152,19 @@ function check(sql: string, ...values: unknown[]) {
     return q(`SELECT (CASE WHEN ${sql} THEN '1' ELSE 'PAYROLL_CONFLICT' END)::integer`, ...values);
 }
 export async function settings(proof: SessionMutationProof, ex: SqlExecutor = neonNotificationExecutor()): Promise<PayrollSettingsResponse> {
-    const [s] = await guarded<Omit<PayrollSettingsResponse, "version" | "capabilities">>(proof, "OWNER", q(`SELECT COALESCE((SELECT jsonb_agg(payload ORDER BY revision DESC) FROM payroll_setting_revisions WHERE workspace_id=${ws}),'[]') AS revisions,COALESCE((SELECT jsonb_agg(payload ORDER BY revision DESC) FROM payroll_exception_revisions WHERE workspace_id=${ws}),'[]') AS exceptions,COALESCE((SELECT jsonb_agg(payload) FROM payroll_grants_current WHERE workspace_id=${ws}),'[]') AS grants,COALESCE((SELECT jsonb_agg(jsonb_build_object('id',id,'name',trim(first_name||' '||last_name),'active',active) ORDER BY id) FROM employees),'[]') AS employees,COALESCE((SELECT jsonb_agg(jsonb_build_object('runId',run_id,'period',payload->'period','reason','Refresh review after changing applicable defaults or exceptions.')) FROM payroll_runs_current WHERE workspace_id=${ws} AND payload->>'status'<>'APPROVED'),'[]') AS "futureDraftImpact"`), ex);
+    const [schema] = await snapshotRead<{scoped: boolean}>(proof, "OWNER", q(`SELECT ${hasPayrollLocationScopes} AS scoped`), ex);
+    const grantSource = schema.scoped ? "native_payroll_manager_scopes_current" : "payroll_grants_current";
+    const grantProjection = schema.scoped ? effectiveScopePayloadSql() : "grant_row.payload";
+    const grantLocations = schema.scoped
+        ? `COALESCE((SELECT jsonb_agg(jsonb_build_object('id',id,'name',name,'active',active) ORDER BY name,id) FROM locations WHERE workspace_id=${ws} AND active),'[]')`
+        : "NULL::jsonb";
+    const [s] = await guarded<Omit<PayrollSettingsResponse, "version" | "capabilities">>(proof, "OWNER", q(`SELECT
+        COALESCE((SELECT jsonb_agg(payload ORDER BY revision DESC) FROM payroll_setting_revisions WHERE workspace_id=${ws}),'[]') AS revisions,
+        COALESCE((SELECT jsonb_agg(payload ORDER BY revision DESC) FROM payroll_exception_revisions WHERE workspace_id=${ws}),'[]') AS exceptions,
+        COALESCE((SELECT jsonb_agg(${grantProjection}) FROM ${grantSource} grant_row JOIN employees m ON m.id=grant_row.employee_id JOIN locations home ON home.id=m.primary_location_id AND home.workspace_id=grant_row.workspace_id WHERE grant_row.workspace_id=${ws} AND m.active AND m.role='MANAGER'),'[]') AS grants,
+        ${grantLocations} AS "grantLocations",
+        COALESCE((SELECT jsonb_agg(jsonb_build_object('id',id,'name',trim(first_name||' '||last_name),'active',active,'role',role) ORDER BY id) FROM employees),'[]') AS employees,
+        COALESCE((SELECT jsonb_agg(jsonb_build_object('runId',run_id,'period',payload->'period','reason','Refresh review after changing applicable defaults or exceptions.')) FROM payroll_runs_current WHERE workspace_id=${ws} AND payload->>'status'<>'APPROVED'),'[]') AS "futureDraftImpact"`), ex);
     return {
         ...s,
         version: "PAYROLL_API_V1",
@@ -164,6 +176,11 @@ export async function settings(proof: SessionMutationProof, ex: SqlExecutor = ne
  * reusable only for an identical command by this actor. */
 export async function saveSettings(proof: SessionMutationProof, input: unknown, ex: SqlExecutor = neonNotificationExecutor()): Promise<PayrollReceipt> {
     enabled();
+    if (typeof input === "object" && input !== null && "action" in input && input.action === "SET_MANAGER_SCOPE") {
+        // Provider mode uses the same Owner-authorized finite scope writer as native payroll.
+        const {saveNativeProfile} = await import("./native/profiles.server");
+        return saveNativeProfile(proof, input, ex);
+    }
     const c = parseSettingsCommand(input);
     await guarded(proof, "OWNER", q("SELECT 1"), ex);
     const saved = await replay(proof, c, ex);
@@ -202,6 +219,7 @@ export async function saveSettings(proof: SessionMutationProof, input: unknown, 
             stmts.push(check(`COALESCE((SELECT max(revision) FROM payroll_exception_revisions WHERE workspace_id=${ws} AND employee_id=$1),0)=$2`, employeeId, c.expectedRevision), q(`INSERT INTO payroll_exception_revisions VALUES(${ws},$1,$2,$3::date,$4::jsonb)`, employeeId, revision, c.effectiveFrom, JSON.stringify(payload)));
         }
         else {
+            stmts.push(check(`NOT (${hasPayrollLocationScopes}) AND EXISTS(SELECT 1 FROM employees e JOIN locations l ON l.id=e.primary_location_id WHERE e.id=$1 AND e.active AND e.role='MANAGER' AND l.workspace_id=${ws})`, employeeId));
             stmts.push(check(`COALESCE((SELECT max(revision) FROM payroll_grant_revisions WHERE workspace_id=${ws} AND employee_id=$1),0)=$2`, employeeId, c.expectedRevision), q(`INSERT INTO payroll_grant_revisions VALUES(${ws},$1,$2,$3::jsonb)`, employeeId, revision, JSON.stringify({
                 ...c.grant,
                 revision,
