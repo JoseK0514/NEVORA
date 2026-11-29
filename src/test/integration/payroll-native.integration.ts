@@ -600,6 +600,23 @@ it('saves a first planning rate without tax or wage-policy attestations and seri
   expect(row.payload.wages).not.toHaveProperty('[0].minimumWageCoverage');
 });
 
+it('withdraws the only future planning rate, preserving its history and receipt', async () => {
+  const command = {action:'SAVE_WAGES', employeeId:'c34-b', reason:'Fictional correction'};
+  const rate = {id:'future', effectiveFrom:'2099-01-05T04:00:00Z', effectiveTo:null, locationIds:['loc-1'], hourlyRateMinor:'1825'};
+  const write = (expectedRevision:number, wages:unknown[], operationId=randomUUID()) =>
+    employeeWages(proof,{...command,expectedRevision,wages,operationId},f.db.executor);
+  await expect(write(0,[])).rejects.toThrow('INVALID_INPUT');
+  await write(0,[rate]);
+  const id=randomUUID();
+  const cancelled=await write(1,[],id);
+  expect(await write(1,[],id)).toEqual(cancelled);
+  expect(await employeeWages(proof,{action:'READ_WAGES',employeeId:command.employeeId},f.db.executor))
+    .toMatchObject({history:[{revision:2,wages:[]},{revision:1,wages:[rate]}]});
+  await expect(write(2,[])).rejects.toThrow('WAGE_REVISION_CONFLICT');
+  await write(2,[{...rate,effectiveFrom:'2000-01-01T04:00:00Z'}]);
+  await expect(write(3,[])).rejects.toThrow('WAGE_REVISION_CONFLICT');
+});
+
 import {draftLaborCost} from '../../lib/compensation/labor-cost.server';
 
 it('estimates edits against the scoped saved schedule without persisting them or disclosing rates', async () => {

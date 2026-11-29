@@ -145,7 +145,7 @@ export async function captureNativePayroll(seed: {
             continue;
         try {
             const revision = database.profiles.find(e => e.employeeId === member.employeeId);
-            if (!revision)
+            if (!revision?.wages.length)
                 throw Error('WAGE_PROFILE_REQUIRED');
             if (revision.wages.some(w => w.standardContextAttested === false))
                 throw Error('WAGE_CONTEXT_ATTESTATION_REQUIRED');
