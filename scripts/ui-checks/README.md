@@ -46,7 +46,7 @@ configuration. The served runtime is a Next development server, so timings inclu
 development overhead and are not production performance measurements.
 
 Bootstrap retains the full company-access and native-payroll assertions and publishes
-one fictional update through the current Owner form (Ask to confirm → Next → Publish
+one fictional update through the current Owner form (Ask them to confirm → Next → Publish
 update). A failed publication prevents `PREVIEW_READY`; it is never silently skipped.
 
 Run the source-inventory regression with:
