@@ -9,7 +9,7 @@ import {observeDocumentNavigation} from './browser-navigation-diagnostic.mjs';
 import {runBeforeRecoveryDeadline} from './browser-response-deadline.mjs';
 import {waitForPrivateIntentClear} from './browser-render-readiness.mjs';
 import {observeRevocationActions,captureRevocationFailure} from './attention-revocation-diagnostic.mjs';
-import {observeAttentionNotificationReads} from './attention-navigation-readiness.mjs';
+import {observeAttentionNotificationReads,navigateAttentionScheduleReady} from './attention-navigation-readiness.mjs';
 import {waitForAttentionLoginReady} from './attention-login-readiness.mjs';
 import {returnAttentionScheduleForLayout,verifyAttentionLayoutReturn} from './attention-layout-return.mjs';
 
@@ -20,6 +20,12 @@ export async function runScenario({app,context,page,engine,width,evidenceDirecto
  const finishNotificationReads=observeAttentionNotificationReads(page,app.url);
  const startedAt=performance.now(),navigation=observeDocumentNavigation(page,()=>app.url),browser=context.browser();details.lifecycle=[];
  const atMs=()=>Math.round(performance.now()-startedAt);
+ details.notificationReads=[];const readIds=new WeakMap();let readId=0;
+ for(const event of ['request','response','requestfinished','requestfailed'])page.on(event,value=>{
+  const request=event==='response'?value.request():value;let own=false;try{const url=new URL(request.url());own=url.origin===app.url&&url.pathname==='/api/notifications';}catch{}if(!own)return;
+  if(event==='request')readIds.set(request,++readId);
+  details.notificationReads.push({stage,event,id:readIds.get(request)??null,atMs:atMs(),method:request.method(),mainFrame:request.frame()===page.mainFrame(),navigation:navigation.snapshot(),...(event==='response'?{status:value.status()}:{}),...(event==='requestfailed'?{failure:request.failure()?.errorText??null}:{})});
+ });
  const revocationActions=observeRevocationActions(page,app.url,()=>stage,atMs);
  const record=(event,fields={})=>{details.lifecycle.push({stage,event,atMs:atMs(),...fields});if(details.lifecycle.length>64)details.lifecycle.shift();};
  const disconnected=()=>record('browser-disconnected');browser?.on('disconnected',disconnected);
@@ -46,7 +52,7 @@ export async function runScenario({app,context,page,engine,width,evidenceDirecto
  cellRuntimeErrors.setStageReader(()=>stage);
  const screenshot=async (name,options={})=>page.screenshot({path:join(evidenceDirectory,`attention-${engine}-${width}-${name}.png`),fullPage:true,...options});
  async function login(target=page){await target.goto(app.url+'/login');await target.getByLabel('Employee ID',{exact:true}).fill(actor);await target.getByLabel('Password',{exact:true}).fill(TEST_PASSWORD);const readiness=await waitForAttentionLoginReady({page:target,origin:app.url,signIn:()=>target.getByRole('button',{name:'Sign in',exact:true}).click()});(details.loginReadiness??=[]).push(readiness);}
- async function schedule(extra=''){record('notification-navigation-readiness',await finishNotificationReads());await page.goto(app.url+`/app/schedule?week=${scenario.week}${extra}`);await page.waitForLoadState('networkidle');}
+ async function schedule(extra='',sourceUnavailable=false){record('notification-navigation-readiness',await finishNotificationReads());const ready=await navigateAttentionScheduleReady({page,origin:app.url,sourceUnavailable,navigate:()=>page.goto(app.url+`/app/schedule?week=${scenario.week}${extra}`)});record('notification-document-ready',ready);}
  async function publish(start){if(start)await q('UPDATE shifts SET start_time=$1 WHERE id=$2',[start,scenario.sourceId]);await publishScheduleWithRevision({locationId:'loc-1',weekStart:scenario.week,managerId:'QAOWNER'},app.database.executor);}
  const confirm=()=>page.getByRole('button',{name:'Confirm schedule',exact:true});
  const operation=()=>page.locator('input[name="operationId"]').inputValue();
@@ -152,7 +158,7 @@ export async function runScenario({app,context,page,engine,width,evidenceDirecto
    await schedule('&day='+scenario.sourceDate);const agenda=page.locator('#b-my-agenda:visible');await agenda.waitFor();
    const assigned=await agenda.locator('a[href]:visible').evaluateAll((links,id)=>links.filter(link=>new URL(link.href).searchParams.get('shift')===id).map(link=>({path:new URL(link.href).pathname,shift:new URL(link.href).searchParams.get('shift')})),scenario.sourceId);assert.deepEqual(assigned,[{path:'/app/schedule',shift:scenario.sourceId}],'The actual private assignment is visible before the source lock');
    await blocker.query('BEGIN');await blocker.query('LOCK TABLE schedule_publication_revisions IN ACCESS EXCLUSIVE MODE');
-   await schedule('&day='+scenario.sourceDate);assert.equal(await confirm().count(),0);assert.equal(await page.locator('#b-my-agenda').count(),0,'Unavailable source removes the actual private agenda');assert.equal(await page.locator('main a[href*="shift="]:visible').count(),0,'No current private shift row survives');assert(await page.getByRole('status').filter({hasText:'Schedule unavailable'}).isVisible());await screenshot('source-unavailable');
+   await schedule('&day='+scenario.sourceDate,true);assert.equal(await confirm().count(),0);assert.equal(await page.locator('#b-my-agenda').count(),0,'Unavailable source removes the actual private agenda');assert.equal(await page.locator('main a[href*="shift="]:visible').count(),0,'No current private shift row survives');assert(await page.getByRole('status').filter({hasText:'Schedule unavailable'}).isVisible());await screenshot('source-unavailable');
    await blocker.query('COMMIT');checks.push('Actual lock timeout renders unavailable and original-operation retry commits once; blocked weekly source displays no private assignments');
   }finally{await blocker.query('ROLLBACK');await blocker.end();}
  }
