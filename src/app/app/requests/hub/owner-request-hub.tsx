@@ -27,6 +27,7 @@ export function OwnerRequestHub({ modules, lang }: { modules: EnabledModules; la
       <CorpCard><CorpRows label={t.history}>
         <li><CorpRow href="/app/requests?tab=approved" title={t.approved} chevron /></li>
         <li><CorpRow href="/app/requests?tab=declined" title={t.declined} chevron /></li>
+        <li><CorpRow href="/app/requests?tab=closed&from=requests" title={t.closedTimeOff} chevron /></li>
         <li><CorpRow href="/app/exchange?tab=activity" title={t.shiftHistory} chevron /></li>
       </CorpRows></CorpCard>
     </CorpSection>

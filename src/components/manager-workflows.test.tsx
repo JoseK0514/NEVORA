@@ -277,3 +277,20 @@ it('opens read-only cancelled and withdrawn history through the existing managem
  expect(html).toContain('Cancelled by Fictional Owner');expect(html).toContain('Withdrawn by Fictional Staff');
  expect(html).not.toContain('Previous Approver');expect(html).not.toContain('<form');
 });
+
+it.each(['pending','approved','declined'])('returns from closed time-off history to its originating %s tab', async tab => {
+  const list = renderToStaticMarkup(await ManagerTimeOff({tab}));
+  expect(list).toContain(`href="/app/requests?tab=closed&amp;from=${tab}"`);
+  const history = renderToStaticMarkup(await ManagerTimeOff({tab:'closed', from:tab}));
+  expect(history).toContain(`href="/app/requests?tab=${tab}"`);
+});
+
+it('returns to the Owner Requests hub from its history link and retains a safe legacy destination', async () => {
+  access.role='OWNER';
+  const history = renderToStaticMarkup(await ManagerTimeOff({tab:'closed', from:'requests'}));
+  expect(history).toContain('href="/app/requests/hub"');
+  for (const from of [undefined,'//example.invalid/other']) {
+    const direct = renderToStaticMarkup(await ManagerTimeOff({tab:'closed',from}));
+    expect(direct).toContain('href="/app/requests?tab=approved"');
+  }
+});

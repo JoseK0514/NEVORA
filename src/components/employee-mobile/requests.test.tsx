@@ -58,7 +58,7 @@ it('keeps a fourth mixed decision reachable and names the four record destinatio
  const html=overview({...requestSnapshot,recent});
  expect(html).toContain('requestId=own-3');
  expect(html).not.toContain('See all decided requests');
- for(const href of ['/app/requests?filter=decided','/app/exchange?tab=requests&amp;from=requests','/app/availability/agreement','/app/my-time?view=corrections'])
+ for(const href of ['/app/requests?filter=all','/app/exchange?tab=requests&amp;from=requests','/app/availability/agreement','/app/my-time?view=corrections'])
   expect(html).toContain('href="'+href+'"');
 });
 

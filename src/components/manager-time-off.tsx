@@ -232,8 +232,12 @@ export async function ManagerTimeOff({ tab, error, reviewed, requestId, from, fi
   const focused = selected.status === "PENDING" && requestId ? requests.find(request => request.id === requestId) : undefined;
   const origin: Origin = { from: from === "home" ? "home" : from === "inbox" ? "inbox" : proof.employee.role === "OWNER" ? "requests" : "inbox", filter: inboxFilter(filter ?? "requests"), item: inboxItem(item) };
   if(selected.id==="closed"){
+    const returnTab = tabs.find(tab => tab.id === from) ?? tabs[1];
+    const back = from === "requests" && proof.employee.role === "OWNER"
+      ? backTo(origin, lang)
+      : { href: `/app/requests?tab=${returnTab.id}`, label: returnTab.id === "pending" ? t.waiting : returnTab.id === "declined" ? t.declinedList : t.approvedList };
     return <ScopedReadFrame observation={observation}><QuietPage className="q-timeoff">
-      <QuietNav back={{href:'/app/requests?tab=approved',label:t.approvedList}}/><QuietHeader title={t.closedHistory}/>
+      <QuietNav back={back}/><QuietHeader title={t.closedHistory}/>
       {requests.length?<QuietList label={t.closedHistory}>{requests.map(request=><QuietRow key={request.id}
         avatar={<RequestFace name={request.employeeName} initials={initialsOf(request.employeeName)}/>} title={request.employeeName}
         detail={<><WholeParts text={whenLabel(request,lang)}/><span className="q-rt__line"><WholeParts text={decisionLine('CANCELLED',request,zone,lang)!}/></span><RequestPaidDetails request={request} lang={lang} compact/></>}/>)}</QuietList>
@@ -304,7 +308,7 @@ export async function ManagerTimeOff({ tab, error, reviewed, requestId, from, fi
           return selected.id === "approved" ? <li key={request.id} className="pto-approved">{row}<CancelApproval requestId={request.id} name={request.employeeName} when={when} lang={lang} /></li> : row;
         })}</QuietList>
       : <div className="q-list q-emptycard"><BState kind="empty" title={selected.id === "approved" ? t.noApproved : t.noDeclined} line={selected.id === "approved" ? t.approvedEmpty : t.declinedEmpty} /></div>}
-      <BButtonLink href="/app/requests?tab=closed" kind="ghost">{t.closedHistory}</BButtonLink>
+      <BButtonLink href={`/app/requests?tab=closed&from=${selected.id}`} kind="ghost">{t.closedHistory}</BButtonLink>
     </QuietPage>
   </ScopedReadFrame>);
 }

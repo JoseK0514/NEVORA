@@ -24,6 +24,7 @@ const en = {
   // page.tsx:83
   decided: 'Decided',
   // page.tsx:85
+  allRequests: 'All',
   decidedRequests: 'Decided requests',
   // page.tsx:85
   waitingRequests: 'Waiting requests',
@@ -108,6 +109,7 @@ const es: typeof en = {
   segmentsLabel: 'Solicitudes de días libres',
   waiting: 'En espera',
   decided: 'Decididas',
+  allRequests: 'Todas',
   decidedRequests: 'Solicitudes decididas',
   waitingRequests: 'Solicitudes en espera',
   noDecisions: 'Aún no hay decisiones',

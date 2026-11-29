@@ -12,7 +12,8 @@ import {Dotted} from './parts';
 import {BEmpty, BStateCard, BText, FormMark, bTone} from './requests-b';
 import {timeOffPill} from '../employee-requests-corp';
 import { DeclineNote } from "../leave-decline-note";
-import {employeeLeaveStatus,newestLeaveDecisionFirst} from '@/lib/employee-leave-status';
+import {timeOffListHref,timeOffDetailHref} from '../employee-mobile/timeoff-model';
+import {employeeLeaveStatus} from '@/lib/employee-leave-status';
 import {sentDay, timeOffDates, timeOffDecision, timeOffLength, type TimeOffView} from '../employee-mobile/timeoff-parts';
 import {formatTime} from '@/lib/date-utils';
 import {keepWhole} from '@/lib/keep-whole';
@@ -43,19 +44,21 @@ export function timeOffSpan(request: TimeOffView, lang: RequestsLang = 'en') {
 }
 
 export type TimeOffPage = 'list' | 'new' | 'detail';
-const listHref = (filter: string) => filter === 'decided' ? '/app/requests?filter=decided' : '/app/requests';
+
 
 /** The hero: the list has Waiting and Decided on glass; the form closes with Cancel; a request goes back to Requests. */
 function TimeOffHero({page, filter, tabs, waiting, intakeOpen = true}: {intakeOpen?: boolean; page: TimeOffPage; filter: string; tabs: boolean;
   /** Phase 4 (EM-023): how many requests wait, for the Waiting tab's count pill; null while the read isn't shown. */
   waiting?: number | null}) {
   const copy = requestsCopy(usePortalLang());
-  if (page === 'new') return <BHero back={{href: listHref(filter), label: copy.cancel, close: true}} title={copy.requestTimeOff} titleId="b-timeoff-title"/>;
+  if (page === 'new') return <BHero back={{href: timeOffListHref(filter), label: copy.cancel, close: true}} title={copy.requestTimeOff} titleId="b-timeoff-title"/>;
   // Review B1 (NV-164): Request time off is the band's white action at every width, so it stays even when the list fails.
-  return <BHero back={{href: '/app/requests/hub', label: copy.requests}} title={copy.timeOff} titleId="b-timeoff-title"
+  const back = page === 'detail' && (filter === 'all' || filter === 'decided') ? {href: timeOffListHref(filter), label: copy.timeOffRequests} : {href: '/app/requests/hub', label: copy.requests};
+  return <BHero back={back} title={copy.timeOff} titleId="b-timeoff-title"
     right={page === 'list' && intakeOpen ? <BButtonLink href="/app/requests?tab=new" kind="white"><PlusIcon size={16} weight="bold" aria-hidden="true"/>{copy.requestTimeOff}</BButtonLink> : undefined}>
     {page === 'list' && tabs ? <BSeg label={copy.timeOffRequests} items={[
-      {key: 'waiting', label: waiting ? <>{copy.waiting}<span className="eb-segn"><span className="b-sr">, </span>{waiting}</span></> : copy.waiting, href: '/app/requests', current: filter !== 'decided'},
+      {key: 'all', label: copy.allRequests, href: '/app/requests?filter=all', current: filter === 'all'},
+      {key: 'waiting', label: waiting ? <>{copy.waiting}<span className="eb-segn"><span className="b-sr">, </span>{waiting}</span></> : copy.waiting, href: '/app/requests', current: filter === 'waiting'},
       {key: 'decided', label: copy.decided, href: '/app/requests?filter=decided', current: filter === 'decided'},
     ]}/> : null}
   </BHero>;
@@ -64,7 +67,7 @@ function TimeOffHero({page, filter, tabs, waiting, intakeOpen = true}: {intakeOp
 function TimeOffRowB({request, filter}: {request: TimeOffView; filter: string}) {
   const lang = usePortalLang();
   const pill = timeOffPill(employeeLeaveStatus(request), lang);
-  return <BRow href={`/app/requests?requestId=${encodeURIComponent(request.id)}${filter === 'decided' ? '&filter=decided' : ''}`}
+  return <BRow href={timeOffDetailHref(request.id,filter)}
     lead={<BIcon tone="grey"><CalendarMinusIcon weight="bold"/></BIcon>} title={keepWhole(timeOffRange(request, lang))} sub={<Dotted text={timeOffSpan(request, lang)}/>}
     // Phase 4 (EM-023): every row ends with its state before the chevron, so "did it go through?" is answered on the row:
     // amber Waiting, green Approved, grey Declined or Withdrawn. (Review B1, NV-280, had left the Waiting tab's rows bare.)
@@ -96,7 +99,7 @@ export function TimeOffB({page, filter, state, intakeOpen = true, enabled, earli
   enabled: boolean | null;
   /** An earlier submission still needs checking (shown on the list and a request's page). */
   earlier: boolean;
-  /** The list's requests (already filtered to Waiting or Decided). */
+  /** The selected list in display order. */
   requests: TimeOffView[];
   /** A request's page: the request, or null when it isn't available to the account. */
   request?: TimeOffView | null;
@@ -108,12 +111,12 @@ export function TimeOffB({page, filter, state, intakeOpen = true, enabled, earli
   // The form's page: its card is the form itself, kept once in the page (b-keep) and lifted over this hero.
   const stack = state ?? (enabled === false ? <BCard><BText status>{copy.noTimeOffInNevora}</BText></BCard> : page === 'new' ? null : <>
     {earlier ? <BCard><div className="eb-status"><p className="b-state">{copy.earlierSubmission}</p><Link className="b-link" href="/app/requests?tab=new">{copy.returnToSubmission}</Link></div></BCard> : null}
-    {page === 'list' ? <BCard label={filter === 'decided' ? copy.decidedRequests : copy.waitingRequests}>
-      {requests.length ? null : <BEmpty icon={<CalendarMinusIcon weight="bold"/>} title={filter === 'decided' ? copy.noDecisionsYet : copy.nothingWaiting}
-        sub={filter === 'decided' ? copy.decidedEmptySub : copy.waitingEmptySub}/>}
+    {page === 'list' ? <BCard label={filter === 'all' ? copy.timeOffRequests : filter === 'decided' ? copy.decidedRequests : copy.waitingRequests}>
+      {requests.length ? null : <BEmpty icon={<CalendarMinusIcon weight="bold"/>} title={filter === 'all' ? copy.noTimeOffRequestsYet : filter === 'decided' ? copy.noDecisionsYet : copy.nothingWaiting}
+        sub={filter === 'all' ? undefined : filter === 'decided' ? copy.decidedEmptySub : copy.waitingEmptySub}/>}
       <BList>
         {/* Review B2 (NV-140): waiting soonest first; decided most recently decided first. */}
-        {[...requests].sort(filter === 'decided' ? newestLeaveDecisionFirst : (a, b) => a.startDate.localeCompare(b.startDate)).map(item => <TimeOffRowB key={item.id} request={item} filter={filter}/>)}
+        {requests.map(item => <TimeOffRowB key={item.id} request={item} filter={filter}/>)}
       </BList>
     </BCard>
       : request ? <><RequestCardB request={request} zone={zone}/><OwnLeaveNote request={request}/></>

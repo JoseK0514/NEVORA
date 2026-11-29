@@ -46,3 +46,13 @@ it('draws the phone’s first frame as the page’s Direction B hero, checking, 
   const form = onlyB(renderToStaticMarkup(await RequestsPage({ searchParams: Promise.resolve({ tab: 'new' }) })));
   expect(form).toContain('>Request time off</h1>'); expect(form).toContain('>Cancel</a>'); expect(form).toContain('class="eb-form"'); expect(form).not.toContain('<form');
 });
+
+it('tracks pending and completed leave together and returns from the record to All', async () => {
+  const html = withoutB(renderToStaticMarkup(await RequestsPage({searchParams: Promise.resolve({filter:'all'})})));
+  const links = ['pending', 'withdrawn', 'approved'].map(id => `href="/app/requests?requestId=${id}&amp;filter=all"`);
+  for (const link of links) expect(html).toContain(link);
+  expect(html.indexOf(links[0])).toBeLessThan(html.indexOf(links[1]));
+  expect(html.indexOf(links[1])).toBeLessThan(html.indexOf(links[2]));
+  const detail = withoutB(renderToStaticMarkup(await RequestsPage({searchParams: Promise.resolve({requestId:'withdrawn',filter:'all'})})));
+  expect(detail).toContain('href="/app/requests?filter=all"');
+});

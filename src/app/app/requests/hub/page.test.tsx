@@ -35,7 +35,7 @@ it.each(["EMPLOYEE", "LEAD"])("retains the request destinations for %s", async (
   // New time off and shift activity lead to the canonical employee screens.
   expect(html).toContain('href="/app/requests?tab=new"');
   expect(html).toContain('>Request time off<');expect(html).not.toContain('>New request<');
-  expect(html).toContain('Time off and shift changes you’ve sent');
+  expect(html).toContain('Track your time off, shift changes, time corrections and agreed hours.');
   expect(html).toContain('href="/app/exchange"');
   expect(auth.proof).toHaveBeenCalledOnce();
 });
@@ -46,7 +46,7 @@ it.each(["MANAGER"])("explains to %s that the page is for employees, before rend
   const html = renderToStaticMarkup(await RequestsHubPage());
   expect(html).toContain("This Requests page is for employees");
   expect(html).toContain('href="/app/inbox"');
-  expect(html).not.toContain("Time off and shift changes you’ve sent");
+  expect(html).not.toContain("Track your time off, shift changes, time corrections and agreed hours.");
 });
 
 it("does not render the hub when session verification rejects access", async () => {
@@ -81,6 +81,8 @@ it.each(["en", "es"])("gives the Owner canonical review and history destinations
   for (const href of ["/app/requests?tab=pending", "/app/requests?tab=approved", "/app/requests?tab=declined", "/app/exchange?tab=pending", "/app/exchange?tab=activity", "/app/timecards/corrections", "/app/employees", "/app/availability"])
     expect(html).toContain(`href="${href}"`);
   expect(html).toContain(lang === "es" ? "Cambios a la disponibilidad acordada" : "Agreed availability changes");
+  expect(html).toContain('href="/app/requests?tab=closed&amp;from=requests"');
+  expect(html).toContain(lang === "es" ? "Días libres retirados y cancelados" : "Withdrawn and cancelled time off");
   expect(html).not.toContain("This Requests page is for employees");
   expect(html).not.toContain("<form");
   expect(html).not.toContain("requestId=");
@@ -100,7 +102,7 @@ it.each(["EMPLOYEE","LEAD"])("retains personal tracking paths for %s after both 
  auth.role=role;presentation.timeOff=false;presentation.marketplace=false;language.value="es";
  const html=withoutB(renderToStaticMarkup(await RequestsHubPage()));
  expect(html).toContain("Consultar una solicitud");
- for(const href of ["/app/requests?filter=decided","/app/exchange?tab=requests&amp;from=requests","/app/my-time?view=corrections","/app/availability/agreement"])
+ for(const href of ["/app/requests?filter=all","/app/exchange?tab=requests&amp;from=requests","/app/my-time?view=corrections","/app/availability/agreement"])
   expect(html).toContain('href="'+href+'"');
  expect(html).not.toContain("tab=new");expect(html).not.toContain('href="/app/timecards/corrections"');
  expect(html).not.toContain("Cambios de turno que enviaste");

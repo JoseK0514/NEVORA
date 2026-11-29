@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { EmployeeSubmitButton } from "@/components/employee-submit-button";
 import { QuietSheet, SheetCancel } from "@/components/quiet/quiet-sheet";
 import { requestTimeOffAction } from "@/app/app/requests/actions";
+import {endForLeaveStart} from "@/components/employee-mobile/timeoff-model";
 import { PickField } from "@/components/employee-mobile/timeoff";
 import "@/components/employee-mobile/timeoff-corp.css";
 import { revealFeedback } from "@/lib/reveal-feedback";
@@ -38,6 +39,10 @@ function TimeOffForm({ requestId, draftOwner = "", notice }: { requestId: string
     const empty = !startDate && !endDate && !startTime && !endTime && !reason.trim() && !ptoPolicyId;
     unsent = empty ? null : { owner: draftOwner, partialDay, startDate, endDate, startTime, endTime, reason, ptoPolicyId };
   }, [draftOwner, partialDay, startDate, endDate, startTime, endTime, reason, ptoPolicyId]);
+  function changeStart(value: string) {
+    setEndDate(endForLeaveStart(startDate, endDate, value));
+    setStartDate(value);
+  }
   const timesInvalid = !!startTime && !!endTime && startTime >= endTime;
   const [failed, setFailed] = useState(0);
   const failures = useRef(0);
@@ -61,14 +66,14 @@ function TimeOffForm({ requestId, draftOwner = "", notice }: { requestId: string
         <button type="button" aria-pressed={partialDay} onClick={() => setPartialDay(true)}>{t.partOfDay}</button>
       </div>
       {partialDay ? <>
-        <PickField id="timeoff-start-date" name="startDate" type="date" label={t.date} value={startDate} onChange={setStartDate} />
+        <PickField id="timeoff-start-date" name="startDate" type="date" label={t.date} value={startDate} onChange={changeStart} />
         <div className="tof-row">
           <PickField id="timeoff-start-time" name="startTime" type="time" label={t.start} value={startTime} onChange={setStartTime} />
           <PickField id="timeoff-end-time" name="endTime" type="time" label={t.end} value={endTime} min={startTime || undefined} onChange={setEndTime} invalid={timesInvalid} describedBy={timesInvalid ? "timeoff-time-error" : undefined} />
         </div>
         <input type="hidden" name="endDate" value={startDate} />
       </> : <div className="tof-row">
-        <PickField id="timeoff-start-date" name="startDate" type="date" label={t.from} value={startDate} onChange={setStartDate} />
+        <PickField id="timeoff-start-date" name="startDate" type="date" label={t.from} value={startDate} onChange={changeStart} />
         <PickField id="timeoff-end-date" name="endDate" type="date" label={t.to} value={endDate} min={startDate || undefined} onChange={setEndDate} />
       </div>}
       <RequestPolicy value={ptoPolicyId} onChange={setPtoPolicyId} dates={{ startDate, endDate, partial: partialDay, startTime, endTime }} lang={lang} />

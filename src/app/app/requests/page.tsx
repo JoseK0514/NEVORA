@@ -1,4 +1,4 @@
-import {newestLeaveDecisionFirst} from '@/lib/employee-leave-status';
+import {timeOffListHref,timeOffRows,timeOffDetailHref} from '@/components/employee-mobile/timeoff-model';
 import {ResponsiveEmployeePlanning} from '@/components/employee-mobile/planning';
 import {employeeViewAuthority} from '@/lib/employee-view-authority.server';
 import {requireSessionMutationProof} from '@/lib/auth/session';
@@ -52,7 +52,7 @@ export default async function RequestsPage({
   const mine = await listEmployeeTimeOffRequests(session.id);
   // ?tab=new (or a failed send) opens the request sheet over the list.
   const sheetOpen = intakeOpen && (params.tab === "new" || !!params.error);
-  const view = params.filter === "decided" ? "decided" : "waiting";
+  const view = params.filter === "all" || params.filter === "decided" ? params.filter : "waiting";
   const lang = await readPageLang();
   const t = REQUESTS_COPY[lang];
   const zone = await getWorkspace().then(workspace => workspace.timeZone).catch(() => "UTC");
@@ -66,16 +66,15 @@ export default async function RequestsPage({
     cancelledByName: request.cancelledByName, cancelledAt: request.cancelledAt, withdrawnByEmployee: request.withdrawnByEmployee,
     note: request.reason ?? null, declineNote: request.declineNote, createdAt: request.createdAt ?? null, reviewedAt: request.reviewedAt ?? null, reviewer: request.reviewerName ?? null });
   // Review B2 (NV-140): waiting soonest first; decided most recently decided first.
-  const shown = mine.filter(request => view === "decided" ? request.status !== "PENDING" : request.status === "PENDING")
-    .sort(view === "decided" ? newestLeaveDecisionFirst : (a, b) => a.startDate.localeCompare(b.startDate));
+  const shown = timeOffRows(mine,view);
   const detail = !sheetOpen && params.requestId ? mine.find(request => request.id === params.requestId) ?? null : undefined;
-  const listHref = view === "decided" ? "/app/requests?filter=decided" : "/app/requests";
+  const listHref = timeOffListHref(view);
 
   const proof = await requireSessionMutationProof();
   return <ResponsiveEmployeePlanning intakeOpen={intakeOpen} authority={employeeViewAuthority(proof,'planning')} view="timeoff" selection={sheetOpen?'new':params.requestId??'list'} filter={view}><CorpPage className="tof-desk c-page--narrow" lang={lang === "es" ? "es" : undefined}>
     {/* Direction B: before the phone's private read starts, its first frame is this page's hero, checking (phones only). */}
     <TimeOffWaitB intakeOpen={intakeOpen} selection={sheetOpen ? "new" : params.requestId ?? "list"} filter={view} />
-    <CorpNav back={{ href: "/app/requests/hub", label: t.requests }} title={t.title} phoneOnly />
+    <CorpNav back={detail !== undefined && view !== "waiting" ? {href:listHref,label:t.title} : {href:"/app/requests/hub",label:t.requests}} title={t.title} phoneOnly />
     <CorpTitle title={t.title} wide />
     {status ? <CorpNote><span role="status">{status}</span></CorpNote> : null}
     {detail !== undefined ? detail ? <>
@@ -86,13 +85,14 @@ export default async function RequestsPage({
     </> : <CorpNote><span role="status">{t.unavailable}</span></CorpNote> : <>
       {intakeOpen ? <TimeOffHashLink /> : null}
       <CorpSegments label={t.segmentsLabel} items={[
+        { href: "/app/requests?filter=all", label: t.allRequests, current: view === "all" },
         { href: "/app/requests", label: t.waiting, current: view === "waiting" },
         { href: "/app/requests?filter=decided", label: t.decided, current: view === "decided" },
       ]} />
-      <section className="c-card" aria-label={view === "decided" ? t.decidedRequests : t.waitingRequests}>
+      <section className="c-card" aria-label={view === "all" ? t.title : view === "decided" ? t.decidedRequests : t.waitingRequests}>
         {shown.length ? <CorpRows>{shown.map(request => <TimeOffListRow key={request.id} id={`request-${request.id}`} request={shape(request)} lang={lang}
-          href={`/app/requests?requestId=${encodeURIComponent(request.id)}${view === "decided" ? "&filter=decided" : ""}`} />)}</CorpRows>
-          : <p className="c-empty"><b>{view === "decided" ? t.noDecisions : t.nothingWaiting}</b>{view === "decided" ? t.decidedEmpty : mine.length ? t.waitingEmpty : t.noRequests}</p>}
+          href={timeOffDetailHref(request.id,view)} />)}</CorpRows>
+          : <p className="c-empty"><b>{view === "all" ? t.noRequests : view === "decided" ? t.noDecisions : t.nothingWaiting}</b>{view === "all" ? null : view === "decided" ? t.decidedEmpty : mine.length ? t.waitingEmpty : t.noRequests}</p>}
       </section>
       {intakeOpen ? <CorpButtonLink href="/app/requests?tab=new" full className="tof-new">{t.requestTimeOff}</CorpButtonLink> : null}
     </>}

@@ -128,12 +128,8 @@ export const employeeRequestsCorpCopy = {
       expired: 'Expired',
     },
     // employee-requests-corp.tsx:67
-    subAll: 'Time off and shift changes you’ve sent',
-    // employee-requests-corp.tsx:67
-    subTimeOff: 'Time off you’ve asked for',
-    // employee-requests-corp.tsx:67
-    subShifts: 'Shift changes you’ve sent',
-    subClosed: 'New time-off and shift requests are turned off.',
+    subAll: 'Track your time off, shift changes, time corrections and agreed hours.',
+    subClosed: 'New time-off and shift requests are turned off. You can still track earlier requests.',
     // employee-requests-corp.tsx:94
     requests: 'Requests',
     // employee-requests-corp.tsx:94
@@ -167,10 +163,8 @@ export const employeeRequestsCorpCopy = {
       cancelled: 'Cancelada',
       expired: 'Vencida',
     },
-    subAll: 'Días libres y cambios de turno que enviaste',
-    subTimeOff: 'Días libres que pediste',
-    subShifts: 'Cambios de turno que enviaste',
-    subClosed: 'Las solicitudes nuevas de días libres y cambios de turno están desactivadas.',
+    subAll: 'Consulta tus días libres, cambios de turno, correcciones de tiempo y horario acordado.',
+    subClosed: 'Las solicitudes nuevas de días libres y cambios de turno están desactivadas. Puedes consultar tus solicitudes anteriores.',
     requests: 'Solicitudes',
     requestTimeOff: 'Pedir días libres',
     waitingManager: 'En espera de tu gerente',

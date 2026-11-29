@@ -1,4 +1,5 @@
 'use client';
+import {endForLeaveStart,timeOffListHref,timeOffDetailHref,timeOffRows} from './timeoff-model';
 import {OutcomeRead} from './outcome-read';
 import Link from 'next/link';
 import {RequestPolicy} from '../time-off-admin/request-policy';
@@ -52,20 +53,22 @@ export function EmployeeTimeOff({authority,selection,filter,intakeOpen=true}:{au
  const setError=(value:{message:string;field:string}|null)=>setErrors(value?[value]:[]);
  const errorFor=(name:string)=>errors.find(item=>item.field===name);
  const fieldError=(name:string)=>{const found=errorFor(name);return {invalid:!!found,describedBy:found?errorId+'-'+name:undefined,error:found?.message};};
- const listHref='/app/requests'+(filter==='decided'?'?filter=decided':''),isNew=selection==='new',isList=selection==='list';
+ const listHref=timeOffListHref(filter),isNew=selection==='new',isList=selection==='list';
+ const returnToList=!isList && (filter==='all'||filter==='decided');
  const row=read?.data.requests[0];
  useEffect(()=>{if(complete&&isNew&&read?.enabled)receipt.current?.focus();},[complete,isNew,read?.enabled]);
  const send=async(command:PlanningCommand)=>{const result=await saveEmployeePlanningAction(command);panel.accept(result);return result;};
  const check=async(command:PlanningCommand)=>{const result=await checkEmployeePlanningAction(command);panel.accept(result);return result;};
  const retry=()=>{void operation.retry(check,send,panel.allowed);};
  const title=isNew?t.newTitle:t.title;
- const shown=read?read.data.requests.filter(r=>filter==='decided'?r.status!=='PENDING':r.status==='PENDING'):[];
+ const shown=read?timeOffRows(read.data.requests,filter):[];
+ const changeStart=(value:string)=>{setDraft(d=>({...d,startDate:value,endDate:endForLeaveStart(d.startDate,d.endDate,value)}));setError(null);};
  const denied=panel.state.snapshot?.state==='unavailable'&&panel.state.snapshot.reason==='access_denied';
  // Direction B (phones only): the same page as the B screen. The form, its receipt and the withdraw step stay in this page
  // once (b-keep) and are drawn as that screen's cards.
  const b=<TimeOffB intakeOpen={intakeOpen} page={isNew?'new':isList?'list':'detail'} filter={filter} enabled={read?read.enabled:null} earlier={!isNew&&(pending||uncertain)} requests={shown} request={row??null} zone={read?.timeZone??'UTC'} waiting={read?read.data.requests.filter(r=>r.status==='PENDING').length:null}
   state={read?null:<TimeOffStateB paused={panel.state.paused} denied={denied} refreshing={panel.state.refreshing} onRetry={panel.refresh} failed={panel.state.snapshot?.state==='unavailable'}/>}/>;
- return <PlanningFrame b={b} bTitleId="b-timeoff-title" title={title} sub="" sheet={isNew} back={isList?'/app/requests/hub':isNew?listHref:'/app/requests/hub'} backLabel={t.requests} selection={selection} state={panel.state} ready={!!read} refresh={panel.refresh}>
+ return <PlanningFrame b={b} bTitleId="b-timeoff-title" title={title} sub="" sheet={isNew} back={isNew||returnToList?listHref:'/app/requests/hub'} backLabel={returnToList?t.title:t.requests} selection={selection} state={panel.state} ready={!!read} refresh={panel.refresh}>
   {read&&!read.enabled?<p className="c-note" role="status">{t.turnedOff}</p>:read?<>
    {!isNew&&(pending||uncertain)?<section className="c-card"><div className="c-card__body tof-feedback"><p>{t.earlier}</p><Link href="/app/requests?tab=new">{t.returnToSubmission}</Link></div></section>:null}
    {isNew?complete?<section className="c-card tof-done b-keep b-done-host--flush" aria-label={t.result}>
@@ -86,7 +89,7 @@ export function EmployeeTimeOff({authority,selection,filter,intakeOpen=true}:{au
     }}><fieldset disabled={locked} className="tof-fields"><legend className="nv-sr">{t.timeAway}</legend>
      <div className="c-seg tof-seg" role="group" aria-label={t.howLong}><button type="button" aria-pressed={!draft.partial} onClick={()=>{setDraft(d=>({...d,partial:false}));setError(null);}}>{t.allDay}</button><button type="button" aria-pressed={draft.partial} onClick={()=>{setDraft(d=>({...d,partial:true}));setError(null);}}>{t.partOfDay}</button></div>
      {draft.partial?<>
-      <PickField id="tof-date" name="startDate" type="date" label={t.date} value={draft.startDate} {...fieldError('startDate')} onChange={v=>{setDraft(d=>({...d,startDate:v,endDate:!d.endDate||d.endDate<v?v:d.endDate}));setError(null);}}/>
+      <PickField id="tof-date" name="startDate" type="date" label={t.date} value={draft.startDate} {...fieldError('startDate')} onChange={changeStart}/>
       <div className="tof-row">
        <PickField id="tof-start" name="startTime" type="time" label={t.start} value={draft.startTime} {...fieldError('startTime')} onChange={v=>{setDraft(d=>({...d,startTime:v}));setError(null);}}/>
        <PickField id="tof-end" name="endTime" type="time" label={t.end} value={draft.endTime==='24:00'?'00:00':draft.endTime} {...fieldError('endTime')} onChange={v=>{setDraft(d=>({...d,endTime:v==='00:00'?'24:00':v}));setError(null);}}/>
@@ -94,7 +97,7 @@ export function EmployeeTimeOff({authority,selection,filter,intakeOpen=true}:{au
       {/* Upscale S13: the midnight hint only when End is 12:00 AM. */}
       {draft.endTime==='24:00'?<p className="c-field__help tof-midnight">{t.midnight}</p>:null}
      </>:<div className="tof-row">
-      <PickField id="tof-from" name="startDate" type="date" label={t.from} value={draft.startDate} {...fieldError('startDate')} onChange={v=>{setDraft(d=>({...d,startDate:v,endDate:!d.endDate||d.endDate<v?v:d.endDate}));setError(null);}}/>
+      <PickField id="tof-from" name="startDate" type="date" label={t.from} value={draft.startDate} {...fieldError('startDate')} onChange={changeStart}/>
       <PickField id="tof-to" name="endDate" type="date" label={t.to} value={draft.endDate} min={draft.startDate||undefined} {...fieldError('endDate')} onChange={v=>{setDraft(d=>({...d,endDate:v}));setError(null);}}/>
      </div>}
      <RequestPolicy value={draft.ptoPolicyId} onChange={v=>setDraft(d=>({...d,ptoPolicyId:v}))} dates={draft} lang={lang} disabled={locked}/>
@@ -109,9 +112,9 @@ export function EmployeeTimeOff({authority,selection,filter,intakeOpen=true}:{au
     {/* Upscale M2: Send is pinned in the sheet's footer (hairline above, safe area below). */}
     <div className="tof-foot"><button className="c-btn c-btn--full" type="submit" disabled={locked||!read.enabled}>{pending?t.sending:t.send}</button></div></form>
    :isList?<>
-    <nav className="c-seg" aria-label={t.listLabel}><Link href="/app/requests" aria-current={filter!=='decided'?'page':undefined}>{t.waiting}</Link><Link href="/app/requests?filter=decided" aria-current={filter==='decided'?'page':undefined}>{t.decided}</Link></nav>
-    <section className="c-card" aria-label={filter==='decided'?t.decidedRequests:t.waitingRequests}>{shown.length?<ul className="c-rows">{shown.map(r=><TimeOffListRow key={r.id} id={'timeoff-'+r.id} lang={lang} request={r} href={'/app/requests?requestId='+encodeURIComponent(r.id)+(filter==='decided'?'&filter=decided':'')}/>)}</ul>
-     :<p className="c-empty"><b>{filter==='decided'?t.noDecisions:t.nothingWaiting}</b>{filter==='decided'?t.decidedEmpty:t.waitingEmpty}</p>}</section>
+    <nav className="c-seg" aria-label={t.listLabel}><Link href="/app/requests?filter=all" aria-current={filter==='all'?'page':undefined}>{t.all}</Link><Link href="/app/requests" aria-current={filter==='waiting'?'page':undefined}>{t.waiting}</Link><Link href="/app/requests?filter=decided" aria-current={filter==='decided'?'page':undefined}>{t.decided}</Link></nav>
+    <section className="c-card" aria-label={filter==='all'?t.listLabel:filter==='decided'?t.decidedRequests:t.waitingRequests}>{shown.length?<ul className="c-rows">{shown.map(r=><TimeOffListRow key={r.id} id={'timeoff-'+r.id} lang={lang} request={r} href={timeOffDetailHref(r.id,filter)}/>)}</ul>
+     :<p className="c-empty"><b>{filter==='all'?t.noRequests:filter==='decided'?t.noDecisions:t.nothingWaiting}</b>{filter==='all'?null:filter==='decided'?t.decidedEmpty:t.waitingEmpty}</p>}</section>
     {intakeOpen ? <Link className="c-btn c-btn--full tof-new" href="/app/requests?tab=new">{t.newTitle}</Link> : null}
    </>:row?<>
     <TimeOffRequestCard request={row} zone={read.timeZone} lang={lang} headingId={'timeoff-'+row.id+'-dates'}/>

@@ -58,3 +58,12 @@ it('draws Time off in Spanish: the list, one request, and the read states', () =
   expect(es(<TimeOffStateB paused={false} denied={false} refreshing={false} onRetry={() => {}}/>)).toContain('No pudimos cargar tus días libres.');
   expect(es(<TimeOffStateB paused={false} denied refreshing={false} onRetry={() => {}}/>)).toContain('Iniciar sesión');
 });
+
+it('tracks every personal time-off request through Todas in Spanish', () => {
+  const rows = [request('w','PENDING','2026-11-12','2026-11-12'), request('a','APPROVED','2026-11-16','2026-11-16')];
+  const list = es(<TimeOffB page="list" filter="all" state={null} enabled intakeOpen={false} earlier={false} requests={rows} zone="UTC"/>);
+  for (const text of ['Todas','En espera','Aprobada','requestId=w&amp;filter=all','requestId=a&amp;filter=all']) expect(list).toContain(text);
+  expect(list).not.toContain('tab=new');
+  const empty = es(<TimeOffB page="list" filter="all" state={null} enabled earlier={false} requests={[]} zone="UTC"/>);
+  expect(empty).toContain('Aún no hay solicitudes de días libres.');
+});

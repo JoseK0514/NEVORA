@@ -17,7 +17,7 @@ const copy = {
 export function EmployeeRequestTracking({ lang, corporate = false }: { lang: PortalLang; corporate?: boolean }) {
   const t = copy[lang];
   const links = [
-    { href: '/app/requests?filter=decided', title: t.leave },
+    { href: '/app/requests?filter=all', title: t.leave },
     { href: shiftHistoryHref(true), title: t.shifts },
     { href: '/app/my-time?view=corrections', title: t.corrections },
     { href: '/app/availability/agreement', title: t.agreements },

@@ -70,7 +70,8 @@ function Rows({rows, said}: {rows: CorpRequestRow[]; said?: (row: CorpRequestRow
 /** The subtitle: what the page lists. */
 export function requestsSubtitle(modules: {timeOff: boolean; marketplace: boolean} | null | undefined, lang: FormatLang = 'en') {
   const t = employeeRequestsCorpCopy[lang];
-  return !modules ? '' : modules.timeOff && modules.marketplace ? t.subAll : modules.timeOff ? t.subTimeOff : modules.marketplace ? t.subShifts : t.subClosed;
+  if (!modules) return '';
+  return modules.timeOff || modules.marketplace ? t.subAll : t.subClosed;
 }
 
 export function EmployeeRequestsCorp({sub, newHref, waiting, decided, waitingExtra, notice, after, state, className, b, lang = 'en'}: {
