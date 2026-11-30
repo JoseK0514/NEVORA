@@ -52,6 +52,14 @@ The first hosted walkthrough used Owner desktop and Employee phone at the immuta
 - On a phone with enlarged text, the statement form clipped its help, confirmation and Spanish share button. Both languages now fit at 390 and 1440 pixels in the tested text-size settings. The current original-document validator accepts classic-object PDFs. It can refuse a valid, static PDF saved with compressed object streams. Owners see how to request a compatible original from its issuer, and their entered details stay in the form.
 - A finalized week could point a statement-only workspace to payroll preparation. That workspace now opens Time exports for the same dates. The pay-rate page explains how rates affect scheduled cost. Three focused suites passed all 117 tests, including the separate provisional configuration.
 
+## Hosted acceptance after the fixes
+
+Vercel marked `42b051bbe2187f41491b111adc5210a22bcc6c01` Ready on the release branch. Owner and Employee sessions verified the saved shift, approved leave, original PDF and private document permissions. The new-hire refusal preserved the dates, time and note. The Owner returned to the person selector, discarded that draft, and successfully created and deleted a separate draft for an eligible employee. The final hosted coverage header had 40 pixels of clearance above the date. [Open the exact hosted build](https://nevora-85quioiid-josekarlo-5933s-projects.vercel.app/app)
+
+The [native browser zoom check](2026-11-29-owner-native-browser-zoom.md) exercised six Owner routes in Chromium at 200% page zoom. The effective widths were 720 and 390 CSS pixels. All 72 sampled keyboard stops were visible. Two long names in Timecards were abbreviated visually and retained their full accessible names. The [large-text inspection](2026-11-29-owner-large-text-acceptance.md) also records the English and Spanish corrections to Schedule and Pay statements.
+
+Neon reported that the release database branch was Ready, was the project default and had no expiry. Two separate browser sessions read the same saved records after successive application deployments. The [November 29 release assessment](2026-11-29-release-ready.md) documents the independent restore rehearsal.
+
 ## Acceptance boundaries
 
 The branch has an English Owner and Employee release scope. Spanish copy remains in the product and targeted bilingual checks are recorded. User research combined the actual deployed workflow, existing reports and official competitor documentation. There were no new customer interviews or measured customer conversion rates. Historical pay documents and the provisional development calculator remain available under their existing rules.
