@@ -8,7 +8,7 @@ import type { ReactNode } from 'react';
 import { CorpBody, CorpButtonLink, CorpCard, CorpPage, CorpRow, CorpRows, CorpSegments, CorpTitle } from '@/components/corp/corp';
 import type { AuthLang } from '@/lib/auth-copy';
 import type { SessionMutationProof } from '@/lib/shift-changes/types';
-import { employeeMemos, isMemoEmployeeId, memoDate, memoHistoryOrigin, memoStatus, memoTabs, memoText, ownerMemos, type MemoDirectoryPerson, type MemoSummary, type MemoTab } from '@/lib/employee-memos/model';
+import { employeeMemos, isMemoEmployeeId, memoDate, memoHistoryOrigin, memoPreviewView, memoStatus, memoTabs, memoText, ownerMemos, type MemoDirectoryPerson, type MemoSummary, type MemoTab } from '@/lib/employee-memos/model';
 import { createMemoIntent, findMemoPeople, listMemos, listMemoTemplates } from '@/lib/employee-memos/service.server';
 import { EmployeeDirectoryFilters, EmployeeSearchInput } from '@/components/employee-directory-filters';
 import { MemoMobileHeader } from './memo-mobile-header';
@@ -91,9 +91,8 @@ function PeopleSearch({ lang, search, template, selected, resultsShown, picking 
       <span className="c-sr">{label}</span>
       <MagnifyingGlassIcon size={18} weight="bold" aria-hidden="true" />
       <EmployeeSearchInput id={inputId} query={search} label={label}
-        placeholder={label} maxLength={100} autoComplete="off" />
+        placeholder={t('Name or ID','Nombre o ID')} maxLength={100} autoComplete="off" />
     </label>
-    <button className="c-sr" type="submit" data-apply>{t('Find employee','Buscar empleado')}</button>
     <p className="c-sr" role="status">{search.trim() && (resultsShown===0
       ? t('No matching employees.','No se encontraron empleados.')
       : resultsShown===1 ? t('One employee shown.','Se muestra un empleado.')
@@ -268,7 +267,7 @@ async function CreateMemo({ lang, proof, query }: { lang: AuthLang; proof: Sessi
 export function ComposerButtons({ lang }: { lang: AuthLang }) {
   return <div className="memo-actions">
     <button name="next" value="draft" className="memo-button memo-button--secondary" type="submit">{memoText(lang,'Save draft','Guardar borrador')}</button>
-    <button name="next" value="preview" className="memo-button" type="submit">{memoText(lang,'Preview memo','Revisar memorando')}</button>
+    <button name="next" value={memoPreviewView} className="memo-button" type="submit">{memoText(lang,'Preview memo','Revisar memorando')}</button>
   </div>;
 }
 

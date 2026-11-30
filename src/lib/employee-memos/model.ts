@@ -3,6 +3,7 @@ import type { AuthLang } from '../auth-copy';
 export const ownerMemos = '/app/employees/memos';
 export const employeeMemos = '/app/profile/memos';
 export const memoHistoryOrigin = 'employees';
+export const memoPreviewView = 'preview';
 export const memoTabs = ['attention', 'all', 'drafts', 'employees', 'templates'] as const;
 export type MemoTab = typeof memoTabs[number];
 export type MemoCategory = 'attendance' | 'general';

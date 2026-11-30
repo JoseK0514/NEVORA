@@ -68,7 +68,7 @@
   .memo-split[data-memo-person-selected] .memo-directory,
   .memo-split:not([data-memo-person-selected]) .memo-history,
   .memo-page--phone-history > .memo-segments, .memo-history-person { display: none; }
-  :is(#c-root, html) .app-shell[data-nv-b] .memo-page--phone-history .memo-mobile-header .b-title { display: grid; }
+  :is(#c-root, html) .app-shell[data-nv-b] .memo-page--phone-history .memo-mobile-header .b-title { display: grid; grid-template-columns: minmax(0, 1fr); }
   :is(#c-root, html) .app-shell[data-nv-b] .memo-page--phone-history .memo-mobile-header .b-title__right { width: 100%; }
   :is(#c-root, html) .app-shell[data-nv-b] .memo-page--phone-history > #memo-employee-workspace {
     position: relative;

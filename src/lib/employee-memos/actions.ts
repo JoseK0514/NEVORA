@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { readSessionMutationProof } from '@/lib/auth/session';
 import { readPageLang } from '@/lib/i18n/page-lang.server';
 import { applyMemoCommand, checkMemoIntent, employeeMemosEnabled } from './service.server';
-import { employeeMemos, isIncidentDate, isMemoEmployeeId, isMemoId, memoText, ownerMemos, type CommandStatus, type MemoAction, type MemoFormState } from './model';
+import { employeeMemos, isIncidentDate, isMemoEmployeeId, isMemoId, memoPreviewView, memoText, ownerMemos, type CommandStatus, type MemoAction, type MemoFormState } from './model';
 
 const actions: readonly MemoAction[] = ['save','send','discard','replace','withdraw','restrict','review','view','acknowledge','decline','respond','template_save','template_delete'];
 const employeeActions: readonly MemoAction[] = ['view','acknowledge','decline','respond'];
@@ -44,7 +44,7 @@ async function submit(form: FormData, isView = false): Promise<MemoFormState> {
     const facts = field(form, 'facts');
     const nextStep = field(form, 'nextStep');
     const category = field(form, 'category');
-    const complete = action === 'template_save' || field(form, 'next') === 'preview';
+    const complete = action === 'template_save' || field(form, 'next') === memoPreviewView;
     if (!hasText(subject,140,complete)) return error(t('Enter a subject of up to 140 characters.','Escribe un asunto de hasta 140 caracteres.'),'subject');
     if (!hasText(facts,4000,action==='save' && complete)) return error(t('Describe what happened in up to 4,000 characters.','Describe lo que ocurrió en hasta 4,000 caracteres.'),'facts');
     if (!hasText(nextStep,2000)) return error(t('Keep the next step under 2,000 characters.','Escribe el próximo paso en hasta 2,000 caracteres.'),'nextStep');
@@ -108,7 +108,7 @@ async function submit(form: FormData, isView = false): Promise<MemoFormState> {
   if (action === 'discard') redirect(ownerMemos + '?tab=drafts');
   const next = result.memoId ?? id;
   const root = own ? employeeMemos : ownerMemos;
-  if (action === 'save' && field(form, 'next') === 'preview') redirect(root + '/' + next + '?view=preview');
+  if (action === 'save' && field(form, 'next') === memoPreviewView) redirect(root + '/' + next + '?view=' + memoPreviewView);
   redirect(root + '/' + next);
 }
 

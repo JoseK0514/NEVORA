@@ -1,14 +1,14 @@
 import { notFound } from 'next/navigation';
 import { requireSessionMutationProof } from '@/lib/auth/session';
 import { readPageLang } from '@/lib/i18n/page-lang.server';
-import { isMemoId, memoHistoryOrigin } from '@/lib/employee-memos/model';
+import { isMemoId, memoHistoryOrigin, memoPreviewView } from '@/lib/employee-memos/model';
 import { employeeMemosEnabled, readMemo } from '@/lib/employee-memos/service.server';
 import { MemoDocumentPage } from '@/components/employee-memos/document';
 import { getParam, memoHistoryHref, type MemoQuery } from '@/components/employee-memos/workspace';
 
 // Memo subjects never become browser history entries.
 export async function generateMetadata({ searchParams }: { searchParams: Promise<MemoQuery> }) {
-  return { title: getParam(await searchParams, 'view')==='preview' ? 'Preview memo' : 'Team memos' };
+  return { title: getParam(await searchParams, 'view')===memoPreviewView ? 'Preview memo' : 'Team memos' };
 }
 export default async function OwnerMemoPage({ params, searchParams }: { params: Promise<{memoId:string}>; searchParams: Promise<MemoQuery> }) {
   if (!employeeMemosEnabled()) notFound();
@@ -18,5 +18,5 @@ export default async function OwnerMemoPage({ params, searchParams }: { params: 
   const [memo,lang,query] = await Promise.all([readMemo(proof,memoId,true),readPageLang(),searchParams]);
   if (!memo) notFound();
   const historyReturn = getParam(query,'from')===memoHistoryOrigin ? memoHistoryHref(memo.employeeId,query) : undefined;
-  return <MemoDocumentPage memo={memo} lang={lang} proof={proof} owner historyReturn={historyReturn} preview={getParam(query,'view')==='preview'} />;
+  return <MemoDocumentPage memo={memo} lang={lang} proof={proof} owner historyReturn={historyReturn} preview={getParam(query,'view')===memoPreviewView} />;
 }
