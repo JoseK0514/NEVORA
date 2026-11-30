@@ -211,10 +211,13 @@ it('builds private openings from Schedule and follows an employee request throug
     const later=addDays(week,14);
     const fullDayPlan=OWNED_COLLAB_ORIGIN+'/app/schedule/build-week?week='+later+'&locationId=loc-2';
     await owner.goto(fullDayPlan);
-    await owner.getByLabel('Days',{exact:true}).selectOption('weekend');
-    await owner.getByLabel('Start',{exact:true}).fill('08:00');
-    await owner.getByLabel('End',{exact:true}).fill('16:00');
-    await owner.getByText('Change one day',{exact:true}).click();
+    await owner.waitForFunction(() => [...document.querySelectorAll('select')].filter(select =>
+      select.getClientRects().length > 0 && [...select.options].some(option => option.value === 'we')).length === 1);
+    const weekend=owner.getByRole('group',{name:'Shift 1',exact:true}).filter({visible:true});
+    await weekend.getByLabel('Days',{exact:true}).selectOption({label:'Weekend'});
+    await weekend.getByLabel('Start',{exact:true}).fill('08:00');
+    await weekend.getByLabel('End',{exact:true}).fill('16:00');
+    await weekend.getByText('Change one day',{exact:true}).click();
     await owner.getByRole('button',{name:'Edit this day separately · Saturday'}).click();
     const saturday=owner.getByRole('group',{name:'Shift 2',exact:true});
     await saturday.getByLabel('Start',{exact:true}).fill('00:00');
