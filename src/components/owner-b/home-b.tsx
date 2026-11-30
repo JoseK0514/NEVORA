@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { CompactActionLabel } from "../compact-action-label";
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { dateRange, durationTotal } from "@/lib/duration-format";
 import { addDays, isDateInWeek } from "@/lib/date-utils";
 import { CalendarBlankIcon } from "@phosphor-icons/react/dist/ssr/CalendarBlank";
@@ -211,7 +211,8 @@ export function HomeB(props: HomeBProps) {
   const reviewPeriod = dailyOwner && props.timecardsReady
     ? paydayReview(props.timecards, props.businessDay).periods[0]
     : undefined;
-  const title = value && total ? value.count === 0 ? reviewPeriod ? c.reviewTimecards : total.exact ? c.allSet : t.notAllChecked : t.needYou(value.count, total.exact)
+  const quietTitle = dailyOwner ? c.quietDay : c.allSet;
+  const title = value && total ? value.count === 0 ? reviewPeriod ? c.reviewTimecards : total.exact ? quietTitle : t.notAllChecked : t.needYou(value.count, total.exact)
     : offline ? c.offline : connection === "paused" ? c.paused : c.checkingToday;
   const gapRows = ready && gaps ? gaps.map(item => {
     const gap = gapRow(item, ready.timeZone, ready.today);
@@ -238,6 +239,10 @@ export function HomeB(props: HomeBProps) {
   const attendanceCard = ready && (value || (connection !== "loading" && connection !== "reconnecting"))
     ? <OnNow shifts={ready.shifts} open={open} timeZone={ready.timeZone} observedAt={ready.observedAt} waitingListed={!!value} attendanceHref={attendanceHref} w={w} />
     : null;
+  const setup = <Fragment key="setup">{props.setupCard ? props.setup
+    : props.setup ? <BCard label={c.finishSetup}><div className="b-setup"><HomeSetupProgress.Provider value={ready?.setupProgress ?? null}>{props.setup}</HomeSetupProgress.Provider></div></BCard> : null}</Fragment>;
+  const work = <NeedsYouCard key="work" {...props} reviewPeriod={reviewPeriod} gapRows={gapRows} openHref={openHref} w={w} />;
+  const hasDailyWork = dailyOwner && (Boolean(value?.count) || Boolean(reviewPeriod));
   return <BScreen>
     <BHero big eyebrow={eyebrow} title={lang === "es" ? <WholeWordHeading text={title} /> : title} offlineInTitle={!value && offline} sub={<><span role="status" className="b-sr">{props.summary}</span></>}>
       {/* Review B1 (NV-117): the date is a fact on the band, not a glass button. */}
@@ -262,15 +267,11 @@ export function HomeB(props: HomeBProps) {
           * for Things to do's read and nothing moves when that arrives (G73). From 768 the same card leads the right
           * column as before (owner-b-home.css shows one copy per width). */}
         {overduePay ? <div className="b-home-payfirst"><PayrollNotice status={props.payrollStatus} w={w} /></div> : null}
-        {/* Nov 14, 2026 inspection (BR-16): until setup is done its card leads the page (the card hides itself once the
-          steps are complete), so a new workplace sees what to finish before the day's figures. */}
         {/* Backend (Nov 15, 2026): the Owner's plan and billing notice leads while it applies. */}
         {props.billing ?? null}
         {/* SCRUM-218 (Nov 19, 2026): the Owner's setup slot is the first-week card, a whole card of its own with its own
           read; the older setup rows (the preview) keep their "Finish setting up" card. */}
-        {props.setupCard ? props.setup
-          : props.setup ? <BCard label={c.finishSetup}><div className="b-setup"><HomeSetupProgress.Provider value={ready?.setupProgress ?? null}>{props.setup}</HomeSetupProgress.Provider></div></BCard> : null}
-        <NeedsYouCard {...props} reviewPeriod={reviewPeriod} gapRows={gapRows} openHref={openHref} w={w} />
+        {hasDailyWork ? [work, setup] : [setup, work]}
         {props.week?.shortcuts && !holdBelow ? <Shortcuts items={props.week.shortcuts} place="stack" c={c} /> : null}
         {/* Jose (Nov 22, 2026: no fact twice): once Things to do lists who hasn't clocked in, Today doesn't list them again.
           Gaps G56 (Nov 23, 2026): while Things to do's read is on its way, Today waits for it, so it doesn't list those

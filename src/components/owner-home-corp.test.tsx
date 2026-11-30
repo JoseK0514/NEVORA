@@ -504,3 +504,21 @@ it('asks the Owner to choose which shift to cover when several need people', () 
   expect(card).toContain('href="/app/inbox#todo-open"');
   expect(card).not.toMatch(/href="\/app\/schedule\/coverage\?shift=multi/);
 });
+
+it('puts an actionable daily review ahead of setup and gives a quiet day its own headline', () => {
+  const task = item('ana', 'TIMECARD', 'REVIEW', 'timekeeping', { href: '/app/timecards?start=2026-10-19&end=2026-10-25' });
+  const props: ComponentProps<typeof HomeB> = {
+    today: today([]), monitor: monitor([]), monitorPending: false, offline: false,
+    value: needsYou([task], '2026-10-30'), connection: 'ready',
+    timecards: [task], timecardsReady: true, businessDay: '2026-10-30',
+    dateLabel: 'Friday', summary: '', greeting: 'Welcome back, Alex',
+    week: { role: 'OWNER', firstName: 'Alex', days: [], people: 0, scheduledHours: 0 },
+    setupCard: true, setup: <section>Setup pending here</section>,
+  };
+  const busy = renderToStaticMarkup(<HomeB {...props} />);
+  expect(busy.indexOf('Things to do')).toBeGreaterThan(-1);
+  expect(busy.indexOf('Things to do')).toBeLessThan(busy.indexOf('Setup pending here'));
+  const quiet = renderToStaticMarkup(<HomeB {...props} value={needsYou([], '2026-10-30')} timecards={[]} />);
+  expect(quiet).toContain('Nothing urgent today');
+  expect(quiet.indexOf('Setup pending here')).toBeLessThan(quiet.indexOf('Things to do'));
+});

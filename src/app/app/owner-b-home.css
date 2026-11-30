@@ -249,6 +249,15 @@
  * drawn (it was a skeleton titled "First-week setup" that vanished for a finished workspace, moving Things to do and Today
  * up), so a finished workspace never sees it and nothing under it moves. */
 :is(#c-root, html) :is(#c-root, body) .app-shell[data-nv-b] .b-card#fw-setup:has(> .fw-skel) { display: none !important; }
+:is(#c-root, html) .app-shell[data-nv-b] #fw-setup .fw-completed > summary {
+  box-sizing: border-box;
+  min-block-size: 44px;
+  padding: 12px var(--b-inset);
+  color: var(--b-teal);
+  border-block-start: 1px solid var(--b-line);
+  font-weight: 600;
+  cursor: pointer;
+}
 :is(#c-root, html) .app-shell[data-nv-b] #fw-setup .fw-count { font-variant-numeric: tabular-nums; white-space: nowrap; }
 :is(#c-root, html) .app-shell[data-nv-b] #fw-setup .fw-track { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--b-space-4); margin: 0 var(--b-inset) var(--b-space-8); height: 6px; }
 :is(#c-root, html) .app-shell[data-nv-b] #fw-setup .fw-track__seg { border-radius: var(--b-radius-pill); background: var(--b-line); }

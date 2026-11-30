@@ -15,9 +15,9 @@ export type SetupLang = "en" | "es";
 type Load = { state: "loading" } | { state: "ready"; progress: FirstWeekProgress } | { state: "unavailable" | "signed_out" | "hidden" };
 
 const words = {
-  en: { count: (done: number, total: number) => `${done} of ${total} complete`, next: "Next step", locationAndRules: activationCopy.en.steps.LOCATION_AND_RULES, busy: "Loading setup progress", unavailableTitle: "Setup progress is unavailable right now",
+  en: { count: (done: number, total: number) => `${done} of ${total} complete`, next: "Next step", completedSteps: "Completed steps", locationAndRules: activationCopy.en.steps.LOCATION_AND_RULES, busy: "Loading setup progress", unavailableTitle: "Setup progress is unavailable right now",
     tryAgain: "Try again", checking: "Checking…", signedOut: "Your session ended. Sign in again to see your setup progress.", signIn: "Sign in" },
-  es: { count: (done: number, total: number) => `${done} de ${total} ${total === 1 ? "paso" : "pasos"} ${done === 1 ? "completado" : "completados"}`, next: "Próximo paso", locationAndRules: "Configura localidades y reglas de personal",
+  es: { count: (done: number, total: number) => `${done} de ${total} ${total === 1 ? "paso" : "pasos"} ${done === 1 ? "completado" : "completados"}`, next: "Próximo paso", completedSteps: "Pasos completados", locationAndRules: "Configura localidades y reglas de personal",
     busy: "Cargando el progreso de la configuración", unavailableTitle: "El progreso no está disponible ahora", tryAgain: "Intentar de nuevo", checking: "Verificando…",
     signedOut: "Tu sesión terminó. Inicia sesión de nuevo para ver el progreso de la configuración.", signIn: "Iniciar sesión" },
 };
@@ -106,19 +106,25 @@ export function FirstWeekSetupCard({ lang = "en", initial }: { lang?: SetupLang;
 
   if (load.state !== "ready") return null;
   const { progress } = load;
+  const remaining = progress.steps.filter(step => step.status === "pending");
+  const completed = progress.steps.filter(step => step.status === "complete");
+  function stepRow(step: FirstWeekProgress["steps"][number]) {
+    const done = step.status === "complete";
+    const next = step.id === progress.nextStep;
+    const title = step.id === "LOCATION_AND_RULES" ? w.locationAndRules : t.steps[step.id];
+    return <BRow key={step.id} href={step.href}
+      lead={done ? <BDoneMark still /> : <span className="fw-mark" data-next={next || undefined} aria-hidden="true"><CircleIcon weight="bold" /></span>}
+      title={title} sub={next ? w.next : undefined}
+      chip={done ? <BChip tone="green">{t.complete}</BChip> : next ? null : <BChip tone="grey">{t.pending}</BChip>} />;
+  }
   return <BCard id="fw-setup" title={t.checklist} meta={<span className="fw-count">{w.count(progress.completedCount, total)}</span>}>
     <div className="fw-track" role="progressbar" aria-label={t.checklist} aria-valuemin={0} aria-valuemax={total} aria-valuenow={progress.completedCount} aria-valuetext={w.count(progress.completedCount, total)}>
-      {progress.steps.map(step => <span key={step.id} className="fw-track__seg" data-done={step.status === "complete" || undefined} />)}
+      {progress.steps.map((step, index) => <span key={step.id} className="fw-track__seg" data-done={index < progress.completedCount || undefined} />)}
     </div>
-    <BList label={t.checklist}>
-      {progress.steps.map(step => {
-        const done = step.status === "complete", next = step.id === progress.nextStep;
-        const title = step.id === "LOCATION_AND_RULES" ? w.locationAndRules : t.steps[step.id];
-        return <BRow key={step.id} href={step.href}
-          lead={done ? <BDoneMark still /> : <span className="fw-mark" data-next={next || undefined} aria-hidden="true"><CircleIcon weight="bold" /></span>}
-          title={title} sub={next ? w.next : undefined}
-          chip={done ? <BChip tone="green">{t.complete}</BChip> : next ? null : <BChip tone="grey">{t.pending}</BChip>} />;
-      })}
-    </BList>
+    <BList label={t.checklist}>{remaining.map(stepRow)}</BList>
+    {completed.length > 0 && <details className="fw-completed">
+      <summary>{w.completedSteps}</summary>
+      <BList label={w.completedSteps}>{completed.map(stepRow)}</BList>
+    </details>}
   </BCard>;
 }

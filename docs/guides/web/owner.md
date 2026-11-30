@@ -75,8 +75,9 @@ lets you keep editing or leave without saving.
 
 **First-week setup** on Home shows five steps: add a team member, set up
 locations and staffing rules, publish your first schedule, register a time clock
-tablet and review your first timecard. Each step opens its own page, and Home
-updates when you come back. If progress can't load, use **Try again**. The card
+tablet and review your first timecard. Open the next unfinished step, or expand
+**Completed steps** to revisit one. A decision or timecard needing review appears
+above setup. Each step opens its own page, and Home updates when you come back. If progress can't load, use **Try again**. The card
 leaves Home once every step is complete.
 
 ## Add people and grant access

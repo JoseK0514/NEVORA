@@ -50,3 +50,16 @@ describe('FirstWeekSetupCard', () => {
     expect(renderToStaticMarkup(<FirstWeekSetupCard initial={{ state: 'hidden' }} />)).toBe('');
   });
 });
+
+it('puts unfinished setup first and keeps completed links in a closed disclosure', () => {
+  const progress = facts(['ROSTER', 'FIRST_SCHEDULE_PUBLISHED', 'FIRST_TIMECARD_REVIEW']);
+  const html = renderToStaticMarkup(<FirstWeekSetupCard initial={{ state: 'ready', progress }} />);
+  const disclosure = html.indexOf('<details');
+  expect(disclosure).toBeGreaterThan(0);
+  expect(html.slice(0, disclosure)).toContain('Set up locations and staffing rules');
+  expect(html.slice(0, disclosure)).toContain('Register a time clock tablet');
+  expect(html.slice(0, disclosure)).not.toContain('href="/app/employees"');
+  expect(html.slice(disclosure)).toMatch(/<details[^>]*><summary[^>]*>Completed steps<\/summary>/);
+  expect(html.slice(disclosure)).toContain('href="/app/employees"');
+  expect(renderToStaticMarkup(<FirstWeekSetupCard initial={{ state: 'ready', progress: facts([]) }} />)).not.toContain('<details');
+});

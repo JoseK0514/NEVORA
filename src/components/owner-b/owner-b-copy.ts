@@ -21,7 +21,7 @@ const en = {
     // home-b.tsx:83 — English already names the action in full.
     shiftShortcutShort: "Add shift",
     employeeShortcutDescription: "",
-    allSet: "You’re all set", offline: "You’re offline", paused: "Paused while you’re away", checkingToday: "Checking today…",
+    quietDay: "Nothing urgent today", allSet: "You’re all set", offline: "You’re offline", paused: "Paused while you’re away", checkingToday: "Checking today…",
     // src/components/owner-b/home-b.tsx:184
     notClockedInShort: "Not clocked in",
     rightNow: "Right now", clockedIn: "Clocked in", openShifts: "Open shifts", openShiftsShort: "Open shifts", timeClock: "Time clock", notSetUp: "Not set up",
@@ -131,7 +131,7 @@ const es: OwnerBCopy = {
     // home-b.tsx:83 — The visible label names the person and the description explains the action.
     shiftShortcutShort: "Turno",
     employeeShortcutDescription: "Añadir empleado",
-    allSet: "Estás al día", offline: "No tienes conexión", paused: "En pausa mientras no estás", checkingToday: "Revisando el día…",
+    quietDay: "Nada urgente hoy", allSet: "Estás al día", offline: "No tienes conexión", paused: "En pausa mientras no estás", checkingToday: "Revisando el día…",
     // src/components/owner-b/home-b.tsx:184
     notClockedInShort: "Sin ponchar",
     rightNow: "Ahora mismo", clockedIn: "En turno", openShifts: "Turnos disponibles", openShiftsShort: "Sin cubrir", timeClock: "Clocker", notSetUp: "Sin configurar",
