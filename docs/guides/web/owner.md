@@ -261,8 +261,12 @@ If you are the only reviewer and an employee has missing hours, ask them to
 open **Time** and choose **Fix a missed punch**. In **Time corrections**, compare
 the proposed hours with the record, then choose **Approve** or **Decline**.
 
-If you already submitted a request for those hours, open it in **Time corrections**. A different reviewer must decide that pending request. To give a
-Manager review access, open their **Access and sign-in** page in **Team** and
+Approved missing time adds to the hours on the card. **Clock-ins** counts actual
+punches on the card that started during the selected period. Adding missing
+hours can increase the total while the clock-in count stays at zero.
+
+If you already submitted a request for those hours, open it in **Time corrections**.
+A different reviewer must decide that pending request. To give a Manager review access, open their **Access and sign-in** page in **Team** and
 set **Review time exceptions** for each affected location.
 
 ## Review insights, export hours and share pay statements

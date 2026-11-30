@@ -16,7 +16,7 @@ rs.mock('next/navigation',()=>({useSearchParams:()=>null}));
 import {Timecards} from './timecards';
 import {QuietSheet} from './quiet/quiet-sheet';
 import {BRow} from './owner-b/b-kit';
-import {CorpDuration, CorpTime} from './corp/corp';
+import {CorpDuration, CorpTime, CorpStats} from './corp/corp';
 import {timecardDayBoundaries, type TimecardSource} from '../lib/timecards/project';
 const period={startDate:'2026-09-21',endDate:'2026-09-27'};
 function card(id:string){const source={...period,employeeId:id,employeeName:`PRIVATE ${id}`,timeZone:'America/Puerto_Rico',pendingCorrections:0,entries:[],corrections:[]};return {source,state:'DRAFT',revision:0,sourceHash:'a'.repeat(32),history:[]};}
@@ -899,4 +899,28 @@ it('keeps a renewed source when an obsolete calendar-error body resolves later',
 it.each(['en','es'] as const)('identifies ambiguous calendar dates honestly in %s',async lang=>{
  host.lang=lang;rs.stubGlobal('fetch',async()=>Response.json({state:'unavailable',reason:'calendar_date_reconciliation',affectedDate:'2026-09-28'},{status:503}));
  await mount();expect(html()).toContain('2026-09-28');expect(html()).toContain(lang==='en'?'Contact support':'Contacta a soporte');expect(html()).not.toContain('PRIVATE');
+});
+
+it.each(['en','es'] as const)('counts actual punches, not effective missing-time adjustments (%s)',async(lang)=>{
+ host.lang=lang;phoneWindow();
+ const base=recordedCard('E1');
+ const adjustment={...base.source.entries[0],id:'added-15m',sourceKind:'ADJUSTMENT',adjustmentId:'adjustment-15m',recordedVersion:null,rawStartAt:null,rawEndAt:null,startAt:'2026-09-22T10:00:00Z',endAt:'2026-09-22T10:15:00Z'};
+ rs.stubGlobal('fetch',async()=>Response.json({...ready(),cards:[{...base,source:{...base.source,entries:[adjustment]}}]}));
+ await mountAll();(control(n=>n.type===BRow&&n.props.title==='PRIVATE E1').onClick as ()=>void)();
+ const stats=control(n=>n.type===CorpStats).items as {label:string,value:unknown}[];
+ expect(stats.find(x=>x.label===(lang==='en'?'Clock-ins':'Entradas'))?.value).toBe(0);
+ expect(String(stats[0].value).replace(/\s/g,' ')).toBe('15 min');
+ expect(html()).toContain(lang==='en'?'Missing-time adjustment':'Ajuste por tiempo faltante');
+ expect(html()).toContain(lang==='en'?'No device-captured punches':'Sin ponches del dispositivo');
+ expect(commands).toEqual([]);
+});
+it.each(['recorded','corrected','mixed','break','open'] as const)('counts one real clock-in for %s effective entries',async(kind)=>{
+ phoneWindow();const base=recordedCard('E1'),entry={...base.source.entries[0]};
+ const adjusted={...entry,id:'added-15m',sourceKind:'ADJUSTMENT',adjustmentId:'adjustment-15m',recordedVersion:null,rawStartAt:null,rawEndAt:null,startAt:'2026-09-22T10:00:00Z',endAt:'2026-09-22T10:15:00Z'};
+ const effective={...entry,...(kind==='corrected'?{adjustmentId:'corrected-entry',endAt:'2026-09-22T09:15:00Z'}:{}),...(kind==='open'?{endAt:null,rawEndAt:null}:{}),...(kind==='break'?{breaks:[{id:'recorded-break',name:'Rest',startAt:'2026-09-22T08:15:00Z',endAt:'2026-09-22T08:20:00Z',rawStartAt:'2026-09-22T08:15:00Z',rawEndAt:'2026-09-22T08:20:00Z',adjustmentId:null,recordedVersion:1}]}:{})};
+ rs.stubGlobal('fetch',async()=>Response.json({...ready(),cards:[{...base,source:{...base.source,entries:kind==='mixed'?[effective,adjusted]:[effective]}}]}));
+ await mountAll();(control(n=>n.type===BRow&&n.props.title==='PRIVATE E1').onClick as ()=>void)();
+ const stats=control(n=>n.type===CorpStats).items as {label:string,value:unknown}[];
+ expect(stats.find(x=>x.label==='Clock-ins')?.value).toBe(1);
+ expect(commands).toEqual([]);
 });

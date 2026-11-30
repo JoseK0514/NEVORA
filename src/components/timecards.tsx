@@ -14,7 +14,7 @@ import {TimecardShiftReview} from './timecard-shift-review';
 import {DelegatedTimeCorrectionLink} from './delegated-time-correction-link';
 import {usePrivateFragmentFocus} from './private-fragment-focus';
 import {useCallback,useEffect,useRef,useState,type CSSProperties,type FormEvent,type KeyboardEvent as ReactKeyboardEvent} from 'react';
-import {formatRecordedHours,overlapNanoseconds,parsePeriod,timecardDayBoundaries,type Period,type Timecard} from '@/lib/timecards/project';
+import {formatRecordedHours,recordedClockInCount,overlapNanoseconds,parsePeriod,timecardDayBoundaries,type Period,type Timecard} from '@/lib/timecards/project';
 import {type TimecardItem,type TimecardsResult} from '@/lib/timecards/read-model';
 import type {TimecardCommand,TimecardMutation} from '@/lib/timecards/service';
 import {stableExportJson} from '@/lib/payroll-export/json';
@@ -642,7 +642,7 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
                 * "No clock-out yet"), so the header doesn't repeat it as "Correction waiting" or "Clocked in now". */}
               {status&&!(openItem.card.issues.length&&tone!=='neutral')?<span className={ownWaits(openItem)?"c-tc-sheet__state c-tc-sheet__state--independent":"c-tc-sheet__state"}>{toneOf(openItem)?<BChip tone={toneOf(openItem)??'grey'}>{T.status(status.text)}</BChip>:<BStatusText dot={LIVE_DOT[status.text]}>{T.status(status.text)}</BStatusText>}</span>:null}
             </div>
-            {!isEmptyShiftReview && <CorpStats items={[{label:T.recorded,value:compactHours(openItem.card.recordedNanoseconds)},{label:T.breaks,value:compactHours(openItem.card.breakNanoseconds)},{label:T.clockIns,value:openItem.card.entries.length}]}/>}
+            {!isEmptyShiftReview && <CorpStats items={[{label:T.recorded,value:compactHours(openItem.card.recordedNanoseconds)},{label:T.breaks,value:compactHours(openItem.card.breakNanoseconds)},{label:T.clockIns,value:recordedClockInCount(openItem.card)}]}/>}
             {openItem.card.recordedNanoseconds==='0'&&isApproved(openItem)?<p className="c-tc-sheet__note">{openItem.state==='FINALIZED'?T.finalizedNoHours:T.approvedNoHours}</p>:null}
             {/* Jose's review (Nov 23, 2026): the note sits in the person's card, on its left edge, not between the cards.
               * Copy table 42/46: a period that hasn't ended is plain sentences (no heading, no bullet); the approve date is said once,

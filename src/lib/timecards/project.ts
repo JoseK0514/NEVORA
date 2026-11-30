@@ -55,6 +55,16 @@ export function entryInTimecardPeriod(card: Timecard, entry: TimecardEntry) {
   return {startAt, endAt, seconds: Number(overlapNanoseconds(start, end, first, after) / BigInt(1_000_000_000))};
 }
 
+/** Genuine clock-in starts among this card's contributing entries; carry-in time is not a new punch. */
+export function recordedClockInCount(card: Timecard): number {
+  const first = ns(card.startAt), after = ns(card.endAt);
+  return card.entries.filter(entry => {
+    if (entry.sourceKind !== 'RECORDED' || entry.rawStartAt === null) return false;
+    const started = ns(entry.rawStartAt);
+    return started >= first && started < after;
+  }).length;
+}
+
 /** Validate an inclusive business-date range of at most 31 days without date normalization. */
 export function parsePeriod(startDate: string, endDate: string): Period {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(endDate)) throw new Error('Choose a valid period');
