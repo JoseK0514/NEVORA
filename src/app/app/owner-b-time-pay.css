@@ -797,3 +797,11 @@ html:not(.nv-any-lang) .c-exp .b-row__tx > .c-exp__dls {
     }
   }
 }
+
+@layer nv-b {
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-tc-sheet__state--independent .b-status {
+    max-inline-size: 100% !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+  }
+}

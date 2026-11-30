@@ -640,7 +640,7 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
                 <span className="c-row__detail"><span>{keepWhole(`${roleOf(openItem.card)?`${roleOf(openItem.card)} · `:''}${rangeText(period)}`)}</span></span></span>
               {/* Gate check (Nov 23, 2026): with the amber note open, its lines say the status ("Correction awaiting review",
                 * "No clock-out yet"), so the header doesn't repeat it as "Correction waiting" or "Clocked in now". */}
-              {status&&!(openItem.card.issues.length&&tone!=='neutral')?<span className="c-tc-sheet__state">{toneOf(openItem)?<BChip tone={toneOf(openItem)??'grey'}>{T.status(status.text)}</BChip>:<BStatusText dot={LIVE_DOT[status.text]}>{T.status(status.text)}</BStatusText>}</span>:null}
+              {status&&!(openItem.card.issues.length&&tone!=='neutral')?<span className={ownWaits(openItem)?"c-tc-sheet__state c-tc-sheet__state--independent":"c-tc-sheet__state"}>{toneOf(openItem)?<BChip tone={toneOf(openItem)??'grey'}>{T.status(status.text)}</BChip>:<BStatusText dot={LIVE_DOT[status.text]}>{T.status(status.text)}</BStatusText>}</span>:null}
             </div>
             {!isEmptyShiftReview && <CorpStats items={[{label:T.recorded,value:compactHours(openItem.card.recordedNanoseconds)},{label:T.breaks,value:compactHours(openItem.card.breakNanoseconds)},{label:T.clockIns,value:openItem.card.entries.length}]}/>}
             {openItem.card.recordedNanoseconds==='0'&&isApproved(openItem)?<p className="c-tc-sheet__note">{openItem.state==='FINALIZED'?T.finalizedNoHours:T.approvedNoHours}</p>:null}

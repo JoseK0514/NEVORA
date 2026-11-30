@@ -479,6 +479,8 @@ it('wide: the selected set is the kit card with kit buttons',async()=>{
 it('phone: the independent review explanation has a wrapping status hook',async()=>{
  phoneWindow();transport();await mountAll();
  expect(html()).toContain('c-tc-sub c-tc-sub--independent');
+ (control(n=>n.type===BRow&&n.props.title==='PRIVATE OWNER').onClick as ()=>void)();
+ expect(html()).toContain('c-tc-sheet__state c-tc-sheet__state--independent');
 });
 it('phone: Select in the top bar opens eligible cards; self-review stays excluded with its reason',async()=>{
  phoneWindow();transport();await mountAll();
