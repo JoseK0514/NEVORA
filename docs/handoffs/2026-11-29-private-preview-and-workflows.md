@@ -66,6 +66,8 @@ Neon reported that the release database branch was Ready, was the project defaul
 
 ## Acceptance boundaries
 
+The local release checks include 70 management, concurrency and history observations across Chromium and WebKit. The Rondo draft stayed intact across a completed access refresh, and the weekly comparison and publication tests completed on both browsers without page errors. A quiet-hours fixture correction made the notification-outage test exercise an actually due notice. The [management test handoff](2026-11-29-management-review-ci-repair.md) and [notification test handoff](2026-11-29-attention-quiet-hours-ci.md) record the original failures and exact conditions of the successful reruns.
+
 The branch has an English Owner and Employee release scope. Spanish copy remains in the product and targeted bilingual checks are recorded. User research combined the actual deployed workflow, existing reports and official competitor documentation. There were no new customer interviews or measured customer conversion rates. Historical pay documents and the provisional development calculator remain available under their existing rules.
 
 Physical-device acceptance, actual delivery through a shared Clocker and external notifications, and free-form use of a paid Rondo provider remain outside the hosted results. The remaining release checks include the exact candidate’s full GitHub CI result and the final Rams rules review. Rams returned `ran:false` after the included credits were exhausted. Production promotion requires separate approval.
