@@ -25,9 +25,17 @@ const order: Partial<Record<keyof GenerationSource,string>> = {
   coverage_window_position_requirements:'coverage_window_id,position_id',
   weekly_availability_submissions:'week_start,employee_id',schedule_week_settings:'week_start',
 };
-export const generationSourceSql = `jsonb_build_object(${['workspaces',...tables].map(name =>
-  `'${name}',COALESCE((SELECT jsonb_agg(to_jsonb(t) ORDER BY ${order[name as keyof GenerationSource] ?? 'id COLLATE "C"'}) FROM ${name} t),'[]'::jsonb)`
-).join(',')})`;
+/** Select the scheduling facts a narrower reader needs. Omitted tables are
+ * empty in the projection. The full generation and write guards use all rows. */
+export function projectSchedulingSourceSql(scope?: Partial<Record<keyof GenerationSource,string>>) {
+  return `jsonb_build_object(${generationSourceTables.map(name => {
+    const condition = scope?.[name];
+    const rows = scope && !condition ? "'[]'::jsonb" :
+      `COALESCE((SELECT jsonb_agg(to_jsonb(t) ORDER BY ${order[name] ?? 'id COLLATE "C"'}) FROM ${name} t${condition ? ' WHERE '+condition : ''}),'[]'::jsonb)`;
+    return `'${name}',${rows}`;
+  }).join(',')})`;
+}
+export const generationSourceSql = projectSchedulingSourceSql();
 /** One MVCC observation of the complete conservative source; use its exact value in the later locked guard. */
 export async function readGenerationSource(executor: SqlExecutor): Promise<{source:GenerationSource;changedAt:string}> {
   const [row] = await executor.query<{source:GenerationSource;changedAt:string}>({

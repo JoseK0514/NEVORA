@@ -9,10 +9,12 @@ import {safeBuildId} from '../scheduling/build-week';
 import {validateShift} from '../scheduling/validate-shift';
 import {workforcePermissionStatements} from '../workforce/authority.server';
 import {buildGuard,buildUuid,planEmployeeLock,planOpeningColumns,planReceipt,readPlanOpening,type PlanOpening} from './build-week.server';
+import {projectSchedulingSourceSql,type GenerationSource} from './generation-guards';
 import {ManualAssignmentConflictError} from './manual-assignment-validation';
 import {managementSessionStatements} from './management-session';
 import {scheduleWeekLockStatements} from './notification-transactions';
 import {getShiftValidationContext,insertManualShifts} from './schedules';
+import {mapSchedulingSourceFacts} from './scheduling-source-facts';
 import {neonNotificationExecutor} from './sql-executor';
 import {readTransaction,mutationTransaction} from './transaction-composition';
 import {getWorkspace, workspaceReadGuard} from './workspaces';
@@ -38,13 +40,36 @@ const employeeCandidate = `o.state='REQUESTS' AND o.remaining>0 AND o.starts_at>
   AND NOT EXISTS(SELECT FROM schedule_plan_requests moved WHERE moved.workspace_id=o.workspace_id
     AND moved.allocation_opening_id=o.id AND moved.employee_id=$3 AND moved.state='PENDING')`;
 
-export async function readOwnPlanRequests(proof:SessionMutationProof, intakeOpen:boolean, executor:SqlExecutor=neonNotificationExecutor()) {
-  const session=employeeSession(proof), workspace=await getWorkspace(executor);
+const ownSchedulingRows='t.employee_id=$3';
+const ownPlanSchedulingSource=projectSchedulingSourceSql({
+  workspaces:'t.id=$1',
+  locations:'t.workspace_id=$1',
+  positions:'t.workspace_id=$1',
+  employees:'t.id=$3',
+  employee_location_eligibility:ownSchedulingRows,
+  employee_positions:ownSchedulingRows,
+  employee_scheduling_settings:ownSchedulingRows,
+  availability_windows:ownSchedulingRows,
+  weekly_availability_windows:ownSchedulingRows,
+  weekly_availability_submissions:ownSchedulingRows,
+  availability_exceptions:ownSchedulingRows,
+  time_off_requests:ownSchedulingRows+" AND t.status='APPROVED'",
+  schedules:'EXISTS(SELECT FROM shifts sh WHERE sh.schedule_id=t.id AND sh.employee_id=$3)',
+  shifts:ownSchedulingRows,
+  shift_callouts:ownSchedulingRows,
+});
+
+/** Read the employee's scheduling facts once with the candidate rows. The SQL
+ * gates posting state and authority. The assignment validator owns work rules. */
+async function readOwnPlanRequestInputs(proof:SessionMutationProof, workspace:Awaited<ReturnType<typeof getWorkspace>>,
+  intakeOpen:boolean, executor:SqlExecutor, openingId?:string) {
+  const session=employeeSession(proof);
   const guards=[...workspaceReadGuard(workspace),planEmployeeLock(proof.employee.id),...session];
   const results=await readTransaction(executor,[...guards,{
-    text:`SELECT `+planOpeningColumns+`,l.name AS place,p.name AS position,
+    text:`WITH openings AS (
+      SELECT `+planOpeningColumns+`,o.starts_at AS "sortTime",l.name AS place,p.name AS position,
       CASE WHEN r.state='PENDING' AND o.starts_at<=clock_timestamp() THEN 'CLOSED' ELSE r.state END AS "requestState",
-      (`+employeeCandidate+`) AS requestable,
+      ($2 AND (`+employeeCandidate+`)) AS requestable,
       EXISTS(SELECT FROM schedule_publication_revision_shifts a WHERE a.source_shift_id=r.assignment_id AND a.employee_id=r.employee_id
         AND a.revision_id=(SELECT latest.id FROM schedule_publication_revisions latest
           WHERE latest.week_start=o.week_start ORDER BY latest.revision_number DESC LIMIT 1)) AS published,
@@ -52,11 +77,51 @@ export async function readOwnPlanRequests(proof:SessionMutationProof, intakeOpen
       FROM schedule_plan_openings o JOIN locations l ON l.id=o.location_id AND l.workspace_id=o.workspace_id
       LEFT JOIN positions p ON p.id=o.position_id AND p.workspace_id=o.workspace_id
       LEFT JOIN schedule_plan_requests r ON r.workspace_id=o.workspace_id AND r.opening_id=o.id AND r.employee_id=$3
-      WHERE o.workspace_id=$1 AND (r.state IS NOT NULL OR $2 AND (`+employeeCandidate+`))
-      ORDER BY CASE WHEN o.starts_at>clock_timestamp() THEN 0 ELSE 1 END,o.starts_at,o.id LIMIT 150`,
-    values:[workspace.id,intakeOpen,proof.employee.id,workspace.timeZone],
+      WHERE o.workspace_id=$1 AND ($5::uuid IS NULL OR o.id=$5)
+        AND (r.state IS NOT NULL OR $2 AND (`+employeeCandidate+`))
+    )
+    SELECT COALESCE((SELECT jsonb_agg(to_jsonb(o)-'sortTime' ORDER BY NOT o."canOpen",o."sortTime",o.id)
+      FROM openings o),'[]'::jsonb) AS openings,
+      CASE WHEN EXISTS(SELECT FROM openings WHERE requestable) THEN ${ownPlanSchedulingSource} END AS source`,
+    values:[workspace.id,intakeOpen,proof.employee.id,workspace.timeZone,openingId??null],
   },...session]);
-  return results[guards.length] as unknown as OwnRequest[];
+  return results[guards.length][0] as {openings:OwnRequest[];source:GenerationSource|null};
+}
+
+function planRequestValidator(source:GenerationSource, workspaceId:string, employeeId:string, openings:readonly OwnRequest[]) {
+  const dates=openings.filter(opening=>opening.requestable).map(opening=>opening.date).sort();
+  const facts=mapSchedulingSourceFacts(source,{
+    workspaceId,startDate:dates[0],endDate:addDays(dates.at(-1)!,1),retainAdjacentCommitments:true,
+  });
+  const [employee]=facts.employees;
+  if (!employee) throw new PlanAssignmentError('This employee is unavailable for this shift.');
+  const locations=new Map(facts.locations.map(location=>[location.id,location]));
+  const positions=new Map(facts.positions.map(position=>[position.id,position]));
+  return (opening:OwnRequest) => {
+    const location=locations.get(opening.locationId);
+    if (!location) throw new PlanAssignmentError('This location is unavailable for this shift.');
+    return validateShift({
+      candidate:planCandidate(opening,employeeId),workspace:facts.workspace,location,
+      position:opening.positionId ? positions.get(opening.positionId) : undefined,employee,existingShifts:facts.ledger,
+      availability:employee.availability,weeklyAvailability:employee.weeklyAvailability,
+      availabilityExceptions:employee.availabilityExceptions,managementRestrictions:employee.managementRestrictions,
+      approvedTimeOff:employee.approvedTimeOff,operationalProfile:employee.operationalProfile,
+      mode:'MANAGER_SCHEDULE',policy:facts.policy,
+    });
+  };
+}
+
+export async function readOwnPlanRequests(proof:SessionMutationProof, intakeOpen:boolean, executor:SqlExecutor=neonNotificationExecutor()) {
+  const workspace=await getWorkspace(executor);
+  const {openings,source}=await readOwnPlanRequestInputs(proof,workspace,intakeOpen,executor);
+  const validate=source&&planRequestValidator(source,workspace.id,proof.employee.id,openings);
+  const visible:OwnRequest[]=[];
+  for (const opening of openings) {
+    const requestable=Boolean(opening.requestable&&validate&&validate(opening).canSave);
+    if (opening.requestState!==null||requestable) visible.push({...opening,requestable});
+    if (visible.length===150) break;
+  }
+  return visible;
 }
 
 export async function changeOwnPlanRequest(proof:SessionMutationProof, id:string, action:'REQUEST'|'WITHDRAW',
@@ -64,23 +129,28 @@ export async function changeOwnPlanRequest(proof:SessionMutationProof, id:string
   if (!buildUuid(id)) throw new Error('INVALID_WEEK_PLAN');
   const session=employeeSession(proof),workspace=await getWorkspace(executor);
   const actor=proof.employee.id;
-  const [opening]=await readPlanOpening(workspace.id,id,executor);
+  let opening:PlanOpening|undefined;
+  let requestSource:GenerationSource|undefined;
+  if (action==='REQUEST') {
+    const {openings,source}=await readOwnPlanRequestInputs(proof,workspace,true,executor,id);
+    const [candidate]=openings;
+    if (!candidate?.requestable||!source) throw new Error('build_week_changed');
+    rejectBlockers(planRequestValidator(source,workspace.id,actor,openings)(candidate));
+    opening=candidate;
+    requestSource=source;
+  } else {
+    [opening]=await readPlanOpening(workspace.id,id,executor);
+  }
   if (!opening) throw new Error('BUILD_WEEK_CHANGED');
 
-  if (action==='REQUEST') {
-    const guards=[...workspaceReadGuard(workspace),planEmployeeLock(actor),...session];
-    await readTransaction(executor,[...guards,buildGuard(`EXISTS(SELECT FROM schedule_plan_openings o
-      JOIN locations l ON l.id=o.location_id AND l.workspace_id=o.workspace_id
-      WHERE o.workspace_id=$1 AND o.id=$2 AND (`+employeeCandidate+`))`,'changed',
-      [workspace.id,id,actor,workspace.timeZone]),...session]);
-    const validation = await validatePlannedAssignment(opening,actor,executor);
-    rejectBlockers(validation.validation);
-  }
   await mutationTransaction(executor,[
     ...workspaceReadGuard(workspace),...scheduleWeekLockStatements([opening.week]),planEmployeeLock(actor),...session,
-    ...(action==='REQUEST' ? [
+    ...(requestSource ? [
+      // Pin the same facts after acquiring the write locks. SQL checks for a
+      // stale observation without duplicating the scheduling rules.
       buildGuard(`EXISTS(SELECT FROM schedule_plan_openings o JOIN locations l ON l.id=o.location_id AND l.workspace_id=o.workspace_id
-         WHERE o.workspace_id=$1 AND o.id=$2 AND (`+employeeCandidate+`))`,'changed',[workspace.id,id,actor,workspace.timeZone]),
+         WHERE o.workspace_id=$1 AND o.id=$2 AND (`+employeeCandidate+`))
+         AND ${ownPlanSchedulingSource}=$5::jsonb`,'changed',[workspace.id,id,actor,workspace.timeZone,JSON.stringify(requestSource)]),
       {text:`INSERT INTO schedule_plan_requests(workspace_id,opening_id,employee_id,state)
           VALUES($1,$2,$3,'PENDING') ON CONFLICT(workspace_id,opening_id,employee_id)
           DO UPDATE SET state='PENDING',allocation_opening_id=NULL,updated_at=clock_timestamp() WHERE schedule_plan_requests.state='WITHDRAWN'`,
@@ -138,8 +208,11 @@ function rejectBlockers(validation:ScheduleValidation) {
   if (issue) throw new ManualAssignmentConflictError(issue.code,issue.message,issue.details);
 }
 
+const planCandidate=(opening:PlanOpening,employeeId:string)=>
+  ({...opening,employeeId,positionId:opening.positionId??undefined,isDesignatedLead:false});
+
 async function validatePlannedAssignment(opening:PlanOpening,employeeId:string,executor:SqlExecutor) {
-  const candidate={...opening,employeeId,positionId:opening.positionId ?? undefined,isDesignatedLead:false};
+  const candidate=planCandidate(opening,employeeId);
   const source=await getShiftValidationContext({...candidate,weekStart:opening.week,endDate:addDays(opening.date,1)},executor);
   if (!source) throw new PlanAssignmentError('This employee is unavailable for this shift.');
   return {candidate,validation:validateShift({...source,candidate,mode:'MANAGER_SCHEDULE'})};

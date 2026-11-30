@@ -374,3 +374,62 @@ it('keeps both applicants active when two matching postings are reduced to one a
   for (const [applicant,original] of [[first,one],[second,two]] as const)
     expect((await readOwnPlanRequests(applicant,true,executor)).find(item=>item.id===original.id)?.requestState).toBe('CLOSED');
 });
+
+it('offers only requestable plan openings and keeps history when eligibility changes', async () => {
+  const executor=f.db.executor, week='2036-02-04', worker=employee('plan-eligible','9');
+  await f.q(`INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id)
+    VALUES('plan-eligible','Plan','QA','5550123','EMPLOYEE','loc-1');
+    INSERT INTO employee_sessions(token_hash,employee_id,expires_at)
+    VALUES(repeat('9',64),'plan-eligible',clock_timestamp()+interval '1 hour');
+    INSERT INTO positions(id,workspace_id,name) VALUES('qa-lead-position','workspace-fuel','Shift Lead');
+    INSERT INTO employee_positions VALUES('plan-eligible','barista');
+    INSERT INTO employee_location_eligibility VALUES('plan-eligible','loc-1');
+    INSERT INTO availability_windows(id,employee_id,day_of_week,start_time,end_time)
+      SELECT 'plan-eligible-'||d,'plan-eligible',d,'00:00','24:00' FROM generate_series(0,6) d;
+    INSERT INTO time_off_requests(id,employee_id,start_date,end_date,status)
+      VALUES('plan-approved-leave','plan-eligible','2036-02-05','2036-02-05','APPROVED');
+    INSERT INTO schedules(id,location_id,week_start,status,created_by)
+      VALUES('plan-commitments','loc-2','2036-02-04','DRAFT','owner');
+    INSERT INTO shifts(id,schedule_id,employee_id,date,start_time,end_time) VALUES
+      ('plan-overlap','plan-commitments','plan-eligible','2036-02-06','08:30','10:30'),
+      ('plan-short-rest','plan-commitments','plan-eligible','2036-02-06','20:00','23:00');`);
+  await f.q('INSERT INTO employee_scheduling_settings(employee_id,operational_rule_profile) VALUES($1,$2)',[
+    worker.employee.id,JSON.stringify({...fictionalProfile(),minimumRest:configured({minutes:660,timeBasis:'ELAPSED'})}),
+  ]);
+  await mutateSchedulingRestrictions(f.owner,worker.employee.id,{
+    kind:'SET',operationId:randomUUID(),expectedRevision:0,effectiveWeek:week,reason:'Agreed hours',
+    unavailable:[{dayOfWeek:1,startTime:'00:00',endTime:'09:00'}],
+  },executor);
+
+  const rows=Array.from({length:7},(_,i)=>({
+    date:`2036-02-${String(i+4).padStart(2,'0')}`,locationId:i===5?'loc-2':'loc-1',
+    positionId:i===4?'qa-lead-position':'barista',startTime:'08:00',endTime:'10:00',people:1,
+  }));
+  const preview=await previewBuildWeek(f.owner,week,rows,executor);
+  await saveBuildWeek(f.owner,week,rows,preview.version,randomUUID(),executor);
+  const openings=(await readBuildWeek(f.owner,week,undefined,executor)).snapshot.openings;
+  for (const opening of openings) await movePlanOpening(f.owner,opening.id,'REQUESTS',executor);
+  const byDate=(date:string)=>openings.find(opening=>opening.date===date)!;
+  const available=byDate('2036-02-10');
+  const listed=async()=>(await readOwnPlanRequests(worker,true,executor)).filter(row=>openings.some(opening=>opening.id===row.id));
+
+  expect(await listed()).toMatchObject([{id:available.id,requestState:null,requestable:true}]);
+  const blockers=['AGREED_RESTRICTION','APPROVED_TIME_OFF','SHIFT_OVERLAP','MIN_REST'];
+  for (const [i,code] of blockers.entries()) await expect(
+    changeOwnPlanRequest(worker,byDate(rows[i].date).id,'REQUEST',executor),
+  ).rejects.toMatchObject({code});
+  for (const i of [4,5]) await expect(
+    changeOwnPlanRequest(worker,byDate(rows[i].date).id,'REQUEST',executor),
+  ).rejects.toThrow('build_week_changed');
+
+  await changeOwnPlanRequest(worker,available.id,'REQUEST',executor);
+  await changeOwnPlanRequest(worker,available.id,'WITHDRAW',executor);
+  const newLeave:SqlExecutor={...executor,mutationTransaction:async statements=>{
+    await f.q(`INSERT INTO time_off_requests(id,employee_id,start_date,end_date,status)
+      VALUES('plan-new-leave','plan-eligible','2036-02-10','2036-02-10','APPROVED')`);
+    return executor.transaction(statements);
+  }};
+  await expect(changeOwnPlanRequest(worker,available.id,'REQUEST',newLeave)).rejects.toThrow('build_week_changed');
+  expect(await listed()).toMatchObject([{id:available.id,requestState:'WITHDRAWN',requestable:false}]);
+  await expect(changeOwnPlanRequest(worker,available.id,'REQUEST',executor)).rejects.toMatchObject({code:'APPROVED_TIME_OFF'});
+});
