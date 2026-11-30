@@ -1,5 +1,7 @@
 # NEVORA release work list
 
+**Later on November 29** the release branch received its own protected preview and fictional workspace. Both roles completed a hosted shift, leave and statement walkthrough. The [private preview handoff](2026-11-29-private-preview-and-workflows.md) supersedes the earlier hosting and session status below.
+
 The baseline is the November 29 Isla Verde Cafés Preview at `281c4b1dd`. The six screenshots are Owner observations on that deployment. The assembly branch is `nevora-release-ready`. A verified change needs a stated environment and an observed customer outcome.
 
 ## Latest review

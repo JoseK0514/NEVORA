@@ -1,5 +1,7 @@
 # NEVORA first-release assessment
 
+**Later on November 29** the release branch received its own protected preview and fictional workspace. Both roles completed a hosted shift, leave and statement walkthrough. The [private preview handoff](2026-11-29-private-preview-and-workflows.md) supersedes the earlier hosting and session status below.
+
 **Decision on November 29, 2026 — retain the branch for Development acceptance. Production promotion remains on hold.** The candidate improves the daily work of taking leave, repairing coverage, exporting approved time and receiving an already-issued paystub. Its full hosted adoption still depends on the deployment and access checks below.
 
 ## Source and environment

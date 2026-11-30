@@ -1,0 +1,59 @@
+# Release Preview and Owner workflow checks
+
+The protected **nevora-release-ready** preview runs against **NEVORA Release Review — Fictional**. Its Owner and Employee have separate sign-ins. This is a private single-company installation in the dedicated Neon project. Public onboarding and production promotion were outside this walkthrough. [Open the release branch Preview](https://nevora-git-nevora-release-ready-josekarlo-5933s-projects.vercel.app/app)
+
+## Hosting and database
+
+| Check | Observed result |
+| --- | --- |
+| Original deployment inspected | The November 29 Isla Verde Cafés deployment at `281c4b1dd356` provided the comparison. Its signed-in Owner experience included the inert timecard count and payroll preparation prompt. |
+| First integrated hosted build | Vercel marked `b61481cdd942156b884d6416b35cc14090d91c13` Ready. The deployment identifies the GitHub release branch and commit. The in-chat browser opened NEVORA’s sign-in form and displayed the workspace name read from the new database. |
+| Private access | Anonymous requests for the app and company statement endpoint on the branch and immutable deployment URLs all went to Vercel team sign-in. The chat browser already had team access. NEVORA then asked for its own employee ID and password. |
+| Dedicated database | `nevora_release_preview` on Neon project `patient-waterfall-36108601`, branch `br-ancient-sunset-bc1c5w66`. Normal setup installed the 94-entry application migration manifest. The application connects as a restricted login. Read/write qualification covered its permitted operations, and the schema-owner connection is excluded from the Preview. |
+| Recovery rehearsal | The separate `nevora_release_ready` database and restore fixture retained their original fictional records. Migration 0086 was applied to the restore fixture first. Reading the original 1,407-byte PDF before and after yielded the same digest. |
+| Scope of settings | The existing NEVORA Vercel project holds 25 settings scoped to this Preview branch. Email, push delivery, public onboarding, analytics and commerce are disabled. Test credentials are in the task’s macOS Keychain. An unused project reserved during setup has zero deployments and both of its connection values set to `UNCONFIGURED`. |
+
+## Workflow evidence
+
+| Owner’s task | Change and customer outcome | Verification |
+| --- | --- | --- |
+| Start the day | Home shows open shifts and attendance issues the Owner can act on. A count opens the relevant group. A single coverage gap opens that shift. | Keyboard and pointer on phone and desktop. All nine hours in the staffing chart opened their own people list, with Back restoring the selected hour. |
+| Build and publish a week | Add shift uses the current week and location. Reuse a week groups copying and templates. A publication retry resumes the unfinished location. The pay estimate can be dismissed and reopened. | Local creation, editing, deletion, conflict and partial-publication checks with fictional assignments. |
+| Check availability | Choosing a person opens their hours in place. Unsubmitted usual hours are identified as such. Deadline changes stay on the selected week, location, view and filter. | Desktop and phone. Saving, clearing and rereading the deadline verified the stored time and subsequent removal. |
+| Decide a request | Approval confirms the saved decision and explains any coverage still owed. Withdrawn requests are separated from active decisions. | Separate Owner and Employee sessions verified approval over a published shift. The original assignment remained until the Owner reassigned and published it. |
+| Review timecards | Missing shift time belongs in Needs attention. Bulk approval counts eligible recorded time. A closed zero-hour card requires its own decision. | Three missing-time cards offered correction and excluded approval. A confirmed zero-hour card was finalized and exported with zero hours. |
+| Handle work in Things to do | Group counts let the Owner choose the person or shift. Missed clock-in opens the scheduled shift with time, location and contact. | Desktop and phone checked the actual record, close/back behavior and keyboard focus. A real in-app notification opened its specific request. |
+| Manage Team and Settings | A roster entry leads to the employee task. Settings groups company configuration, policies and access. Employee import previews the records and checks whether a retried request already succeeded. | Fictional add, deactivate, reactivate and import. A lost import response left one imported person and zero invitations. Sole Owner account deletion was refused with focus on the explanation at both widths. |
+| Use Insights | The report names its period, location and hours basis. An Owner can open Timecards to review the hours behind it, change the period and export. | Filter, download and report recovery checks. Bonus-report employee date edit, save, cancel and restore were exercised in a fictional workspace. |
+| Share a pay statement | Select the employee and dates, choose the original PDF, check the recipient, and share. The issuer and reference are optional and collapsed below the file. | Local PDF upload and recipient download matched byte for byte. A separate Employee received a refusal. Repeating the same upload kept one document. The hosted receipt below covers the original download on the release branch. |
+| Use Rondo | The conversation opens first. Supported scheduling checks remain available with regular navigation when the text provider is unavailable. | Deterministic scheduling actions and recovery were exercised. Free-form third-party model use was outside the hosted rehearsal. |
+
+The [control inspection](2026-11-29-owner-control-audit.md), [Owner and Employee statement acceptance](2026-11-29-issued-statements-employee-acceptance.md), [Settings acceptance](2026-11-29-owner-settings-staff-import-acceptance.md) and [three research reports](../product/research/2026-11-29-owner-workflows/README.md) include step-by-step evidence and linked sources.
+
+## Performance and accessibility
+
+The optimized local build at `ee796dd6d` made 30 authenticated route visits across five workflows with 46 fictional employees. Cold document-ready times ranged from 122–289 ms on the phone viewport and 108–217 ms on desktop. Full waits ranged from 679–1,243 ms and include 500 ms of quiet network time. These figures cover the tested local machine and fixture. [Measurements and source](2026-11-29-production-local-performance.md)
+
+The statement form was checked in WebKit at 390 pixels and Chromium at 1440 pixels. Keyboard input opened and closed the optional details without losing an entered value. Both forms had zero automated WCAG A/AA findings. Earlier Rams reviews ran during the release work. The final requested rules review reported that the workspace had exhausted its 15 credits. No paid review was started.
+
+## Two people completing the same task on the hosted preview
+
+The first hosted walkthrough used Owner desktop and Employee phone at the immutable build `b61481cdd942156b884d6416b35cc14090d91c13`. The release alias continues to track newer builds. The fictional records remain available for checking their state after a deployment.
+
+1. The Employee proposed Monday working hours in Requests. The Owner approved. No separate weekly preference was submitted.
+2. The Owner created a four-hour Monday shift and published it. Employee Home displayed the assignment.
+3. The Employee requested the day off. The Owner saw the four-hour overlap with one published shift before approving. The Employee reloaded and saw the decision. The Owner’s **Fill shift** action opened that assignment on the right day. Reassignment and publication are distinct actions. Local tests separately exercised completion with a replacement.
+4. The Owner shared an already-issued fictional PDF with the issuer and reference left blank. Employee Pay downloaded the original 1,512 bytes with matching SHA-256. Company listing and upload returned HTTP 403 to the Employee. A session with Vercel access alone received HTTP 401 for the document. The share receipt took 425 ms, opening Employee Pay to a download link took 2.13 seconds, and the download took 269 ms in this individual run.
+
+### Defects found during these tasks
+
+- A new Employee without working hours was incorrectly described as unavailable. The message now explains the Requests path. **Choose another person** focuses the person picker and preserves the draft. After the Owner accepts agreed hours, missing optional preferences no longer produce a preference-conflict warning. The focused rule and action checks passed 226 tests.
+- The coverage summary overlapped the date on the desktop page opened from **Fill shift**. The repaired view leaves 12 pixels between the two rows. Phone day view was exercised separately.
+- On a phone with enlarged text, the statement form clipped its help, confirmation and Spanish share button. Both languages now fit at 390 and 1440 pixels in the tested text-size settings. The current original-document validator accepts classic-object PDFs. It can refuse a valid, static PDF saved with compressed object streams. Owners see how to request a compatible original from its issuer, and their entered details stay in the form.
+- A finalized week could point a statement-only workspace to payroll preparation. That workspace now opens Time exports for the same dates. The pay-rate page explains how rates affect scheduled cost. Three focused suites passed all 117 tests, including the separate provisional configuration.
+
+## Acceptance boundaries
+
+The branch has an English Owner and Employee release scope. Spanish copy remains in the product and targeted bilingual checks are recorded. User research combined the actual deployed workflow, existing reports and official competitor documentation. There were no new customer interviews or measured customer conversion rates. Historical pay documents and the provisional development calculator remain available under their existing rules.
+
+Physical-device acceptance, actual delivery through a shared Clocker and external notifications, and free-form use of a paid Rondo provider remain outside the hosted results. The remaining release checks include the exact candidate’s full GitHub CI result and the final Rams rules review. Rams returned `ran:false` after the included credits were exhausted. Production promotion requires separate approval.
