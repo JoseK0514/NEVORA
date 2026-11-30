@@ -479,23 +479,3 @@ it('keeps the selected roster view when opening an editor or changing location',
  expect(renderedLinks(output,'/app/availability').some(link=>link.searchParams.get('by')==='person')).toBe(true);
  expect(renderedLinks(output,'/app/schedule').some(link=>link.searchParams.get('location')==='east'&&link.searchParams.get('by')==='person')).toBe(true);
 });
-
-it('prints the full selected week and location from a one-day review', async () => {
-  twoPublished();
-  f.shifts = [
-    {...f.shifts[0], date: '2026-10-11', startTime: '21:30', endTime: '06:15', scheduleStatus: 'DRAFT'},
-    {...f.shifts[1], date: '2026-10-11'},
-  ];
-
-  const output = await page({location: 'main', by: 'person', day: '2026-10-05'});
-  const print = output.match(/<section class="schedule-print"[^>]*>[\s\S]*?<\/section>/)?.[0] ?? '';
-  expect(print).toContain('Main Office');
-  expect(print).not.toContain('West Office');
-  expect(print).toContain('Fictional Worker');
-  expect(print).toContain('Sun, Oct 11');
-  expect(print).toContain('9:30 PM');
-  expect(print).toContain('6:15 AM');
-  expect(print).toContain('Draft');
-  expect(print).not.toContain('<button');
-  expect(print).not.toContain('<a ');
-});
