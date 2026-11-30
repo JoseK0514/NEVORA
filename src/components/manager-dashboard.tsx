@@ -289,6 +289,37 @@ export function homeDateLabel(timeZone: string, lang: 'en' | 'es' = 'en', now = 
   } catch { return ''; }
 }
 
+type DailyOwnerHomeProps = {
+  actorId: string;
+  firstName: string;
+  greeting: string;
+  dateLabel: string;
+  weekStart: string;
+  timeZone: string;
+  workspaceName: string;
+  lang: "en" | "es";
+  shortcutModules: { updates: boolean; timeOff: boolean };
+  billingNoticeEnabled: boolean;
+};
+
+function companyHomeShortcuts(modules: { updates: boolean; timeOff: boolean }): HomeShortcut[] {
+  const shortcuts: HomeShortcut[] = ["shift", "employee"];
+  if (modules.updates) shortcuts.push("update");
+  if (modules.timeOff) shortcuts.push("timeOff");
+  return shortcuts;
+}
+
+/** Daily staffing work comes from the live, authorized worklist and attendance readers. */
+export function DailyOwnerHome(props: DailyOwnerHomeProps) {
+  const {actorId, weekStart, firstName, lang, timeZone, workspaceName, greeting, dateLabel} = props;
+  return <HomeActionCenterProvider key={`${actorId}:${weekStart}`} weekStart={weekStart} actorId={actorId} owner>
+    <PremiumHomeLive corporate greeting={greeting} dateLabel={lang === 'es' ? homeDateLabel(timeZone, 'es') : dateLabel} timeZone={timeZone} workspaceName={workspaceName}
+      homeB={{role: "OWNER", firstName, weekStart, thisWeek: false, shortcuts: companyHomeShortcuts(props.shortcutModules)}}
+      setup={<FirstWeekSetupCard lang={lang}/>} setupCard setupHoldsItems={false}
+      billing={props.billingNoticeEnabled ? <OwnerBillingNotice timeZone={timeZone}/> : null} />
+  </HomeActionCenterProvider>;
+}
+
 /** Manager and Owner Home (premium direction, phase 2): band, Today, Next up, This week. */
 function PremiumOverview(props: Props) {
   // Corporate (Release 1, board C-Owner): "Welcome back, Carmen".
@@ -296,7 +327,7 @@ function PremiumOverview(props: Props) {
   const homeB = { role: props.role, firstName: props.firstName, weekStart: props.weekStart, days: props.days.map(day => ({ date: day.date, weekday: day.weekday, shiftCount: day.shiftCount })),
     scheduledHours: props.hours.reduce((total, row) => total + row.scheduledHours, 0), people: props.hours.filter(row => row.scheduledHours > 0).length,
     payrollHref: props.role === 'OWNER' && props.nextPay ? '/app/payroll' : undefined, coverage: props.coverage,
-    shortcuts: props.shortcutModules ? (['shift', 'employee', ...(props.shortcutModules.updates ? ['update' as const] : []), ...(props.shortcutModules.timeOff ? ['timeOff' as const] : [])] as HomeShortcut[]) : undefined };
+    shortcuts: props.shortcutModules ? companyHomeShortcuts(props.shortcutModules) : undefined };
   const common = { greeting: props.greeting ?? `Welcome back, ${props.firstName}`, dateLabel: props.role === 'OWNER' && (props.lang ?? props.setupLang) === 'es' ? homeDateLabel(props.timeZone, 'es') : props.dateLabel ?? homeDateLabel(props.timeZone), timeZone: props.timeZone, week: homeWeek(props), workspaceName: props.workspaceName, homeB };
   const slots = props.overviewSlots;
   if (slots?.snapshots) return <PremiumHomeSurface {...common} corporate nextPay={props.nextPay ?? null} payrollStatus={props.payrollStatus} setup={slots.setup ?? null} setupHoldsItems={!!slots.setup}

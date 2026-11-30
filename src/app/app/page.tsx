@@ -27,7 +27,7 @@ import {businessDate} from '@/lib/business-time';
 import {EmployeeDashboard} from '@/components/employee-dashboard';
 import type {HomeWeek} from '@/components/employee-home-quiet';
 import {readEmployeeWeeklyReview} from '@/lib/data/employee-weekly-review.server';
-import {ManagerDashboard,type ManagerDashboardView} from '@/components/manager-dashboard';
+import {DailyOwnerHome,ManagerDashboard,type ManagerDashboardView} from '@/components/manager-dashboard';
 import {readPageLang} from '@/lib/i18n/page-lang.server';
 import {HOME_PAGE_COPY} from './home-page-copy';
 import {requireSession,requireSessionMutationProof} from '@/lib/auth/session';
@@ -151,9 +151,15 @@ export default async function DashboardPage({
   const previousWeek = addDays(weekStart, -7);
   const nextWeek = addDays(weekStart, 7);
 
-  const source=await withOperationalCompany(proof,()=>loadManagerDashboardData(weekStart,proof));
+  const dailyOverview = session.role === 'OWNER' && view === 'overview' && !nativePayroll;
+  const source = await withOperationalCompany(proof, async () => {
+    if (dailyOverview) {
+      if (process.env.NODE_ENV !== 'production') await (await import('@/lib/dev/inspection.server')).forceInspectionError('home-read');
+      return {kind: 'daily' as const, presentation: await currentPresentation()};
+    }
+    return {kind: 'weekly' as const, dashboard: await loadManagerDashboardData(weekStart, proof)};
+  });
   if(source.state==='unavailable'&&source.reason!=='read_failed')return <OperationalUnavailable lang={lang} title={t.unavailable} reason={source.reason}/>;
-  const dashboardData=source.state==='ready'?source.data:null;
   const reviewAuthority=correctionAuthority(proof);
   const recoveryKey=managerReviewRecoveryKey(session.id,reviewAuthority,source.state==='ready'?source.authority:authority.authority,view);
   // WR-59: the same kit error page as app/app/error.tsx. IS-50: "Try again" reloads this exact view (week, day, location, person).
@@ -161,15 +167,25 @@ export default async function DashboardPage({
   const retry=new URLSearchParams((['view','week','day','location','employee'] as const).flatMap(key=>{const value=params[key];return typeof value==='string'&&value?[[key,value]]:[];})).toString();
   // Phase 2 (package D, optional): the one Direction B route error screen. It was the older kit page, which had no band
   // under Direction B. The words and both actions are unchanged; Try again stays a link to this exact view.
-  if(!dashboardData)return <ManagerCorrectionRecoveryBoundary key={recoveryKey}><BRouteError title={t.didntLoad} sub={t.nothingChanged}
+  if(source.state!=='ready')return <ManagerCorrectionRecoveryBoundary key={recoveryKey}><BRouteError title={t.didntLoad} sub={t.nothingChanged}
     spoken={t.spoken} line={t.checkConnection}
     retryHref={retry?`/app?${retry}`:'/app'} away={view!=='overview'?{href:'/app',label:t.backHome}:undefined}/></ManagerCorrectionRecoveryBoundary>;
+  const dateLabel = new Intl.DateTimeFormat(t.locale,{timeZone:'UTC',weekday:'long',month:'long',day:'numeric'}).format(new Date(`${currentDate}T12:00:00Z`));
+  const features = readFeatureFlags(process.env);
+  if (source.data.kind === 'daily') {
+    const {updates, timeOff} = source.data.presentation.modules;
+    return <ManagerCorrectionRecoveryBoundary key={recoveryKey}><ScopedReadFrame observation={scopedObservation(source)}>
+      <DailyOwnerHome actorId={session.id} firstName={session.firstName} weekStart={weekStart} lang={lang}
+        greeting={t.welcome(session.firstName)} dateLabel={dateLabel} timeZone={workspace.timeZone} workspaceName={workspace.name}
+        shortcutModules={{updates, timeOff}} billingNoticeEnabled={features.commerce}/>
+    </ScopedReadFrame></ManagerCorrectionRecoveryBoundary>;
+  }
+  const dashboardData = source.data.dashboard;
   const {dashboard,locations,availabilitySubmissionSummary,coverageRulesConfigured,managerActions,daySummaries,hourRows,latestRevision,coverageMinutes}=dashboardData;
 
   const {modules}=await currentPresentation();
   // MK1: Home's "Next payday" row, from the date My pay shows (none when pay statements are off or there's no schedule).
   const nextPay=nativePayroll&&view==='overview'&&modules.payStatements?await readNextPay(workspace.timeZone):null;
-  const features = readFeatureFlags(process.env);
   const payrollStatus=nativePayroll&&session.role==='OWNER'&&view==='overview'&&modules.payStatements&&features.payroll?await readHomePayrollStatus(proof):null;
   // SCRUM-218: the Owner's first-week setup card speaks the Owner's portal language (saved choice, then this device's).
   return (<ManagerCorrectionRecoveryBoundary key={recoveryKey}><ScopedReadFrame observation={scopedObservation(source.state==='ready'?source:null)}>
@@ -185,7 +201,7 @@ export default async function DashboardPage({
       timeZone={workspace.timeZone}
       firstName={session.firstName}
       greeting={t.welcome(session.firstName)}
-      dateLabel={new Intl.DateTimeFormat(t.locale,{timeZone:'UTC',weekday:'long',month:'long',day:'numeric'}).format(new Date(`${currentDate}T12:00:00Z`))}
+      dateLabel={dateLabel}
       weekStart={weekStart}
       weekLabel={formatWeekRange(weekStart)}
       previousWeek={previousWeek}

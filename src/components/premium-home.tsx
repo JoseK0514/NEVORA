@@ -51,7 +51,7 @@ export type PremiumHomeProps = {
   greeting: string;
   dateLabel: string;
   timeZone: string;
-  week: PremiumHomeWeek;
+  week?: PremiumHomeWeek;
   /** The Owner setup row, when it applies. */
   setup?: ReactNode;
   /** SCRUM-218: `setup` is the first-week card, a whole card of its own (no "Finish setting up" wrapper, not repeated). */

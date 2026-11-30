@@ -140,9 +140,9 @@ const SharedHomeActionCenter=createContext<SharedHomeRead|null>(null);
 /** One action-center read per refresh cycle on Home, shared by Tasks and the Owner
  * setup card. The card keeps the last confirmed steps: only a ready read changes
  * them, so a failed or loading read never makes setup look done or gone. */
-export function HomeActionCenterProvider({weekStart,actorId,owner,initialItems,children}:{weekStart:string;actorId:string;owner:boolean;initialItems:readonly {type:string;id:string}[];children:ReactNode}){
+export function HomeActionCenterProvider({weekStart,actorId,owner,initialItems,children}:{weekStart:string;actorId:string;owner:boolean;initialItems?:readonly {type:string;id:string}[];children:ReactNode}){
  const read=useActionCenter(weekStart,actorId);
- const [confirmed,setConfirmed]=useState<SetupSteps|null>(()=>owner?setupSteps(initialItems):null);
+ const [confirmed,setConfirmed]=useState<SetupSteps|null>(()=>owner&&initialItems?setupSteps(initialItems):null);
  const [seen,setSeen]=useState<ActionCenter|null>(null);
  const ready=read.connection==='ready'&&read.snapshot?.state==='ready'?read.snapshot:null;
  if(owner&&ready&&ready!==seen){setSeen(ready);setConfirmed(setupSteps(ready.items));}

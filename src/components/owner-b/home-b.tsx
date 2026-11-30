@@ -48,16 +48,17 @@ import { ERROR_SCREENS_COPY } from "@/components/error-screens-copy";
  * My pay's next payday for the Payday tile, and the dashboard's week for This week. Nothing here is estimated or invented:
  * a figure that hasn't arrived is "—", and a card whose data is missing is left out. */
 
+type WeeklyStaffingFigures = {
+  days: { date: string; weekday: string; shiftCount: number }[];
+  scheduledHours: number;
+  people: number;
+};
+
 export type HomeBWeek = {
   role?: "OWNER" | "MANAGER";
   firstName: string;
   weekStart?: string;
   locationId?: string;
-  /** Shifts per day this week (Mon–Sun), from the dashboard's schedule read. */
-  days: { date: string; weekday: string; shiftCount: number }[];
-  /** Scheduled hours this week, summed over the dashboard's per-person hours. */
-  scheduledHours: number;
-  people: number;
   /** Where Payday's button goes: Payroll for an Owner with payroll, otherwise Timecards. */
   payrollHref?: string;
   /** Nov 9, 2026: canonical coverage minutes for the week (schedule health), staffing, positions and lead apart. */
@@ -67,12 +68,10 @@ export type HomeBWeek = {
   /** Location Manager (Nov 22, 2026): the place this Home is limited to, on the band beside the date (a location menu
    * when the Manager has more than one). Company-wide Homes have none. */
   place?: ReactNode;
-  /** False when the week's schedule couldn't be read: This week is left out rather than drawn with zeros. */
-  thisWeek?: false;
   /** Gaps G41 (Nov 23, 2026): Who's working for the place this Home shows (a location Manager's chosen place keeps its
    * `?location=`). Defaults to the company view. */
   attendanceHref?: string;
-};
+} & (WeeklyStaffingFigures & { thisWeek?: false } | { thisWeek: false });
 
 export type HomeShortcut = "shift" | "employee" | "update" | "timeOff";
 const SHORTCUTS: Record<HomeShortcut, { href: string; icon: ReactNode }> = {
@@ -673,7 +672,7 @@ function CoverageLine({ coverage, w }: { coverage: CoverageMinutes; w: Words }) 
 }
 
 /** This week: scheduled hours and people from the dashboard's read, and each day's shifts as a bar (today in teal). */
-function ThisWeek({ week, today, w }: { week: HomeBWeek; today?: string; w: Words }) {
+function ThisWeek({ week, today, w }: { week: HomeBWeek & WeeklyStaffingFigures; today?: string; w: Words }) {
   const { c, lang, locale } = w;
   const weekday = (day: { date: string; weekday: string }) => lang === "es" ? fmt(day.date, { weekday: "short" }, locale) : day.weekday;
   const max = Math.max(1, ...week.days.map(day => day.shiftCount));
