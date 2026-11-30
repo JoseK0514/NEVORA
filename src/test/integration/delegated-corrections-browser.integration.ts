@@ -80,9 +80,27 @@ it('creates delegated proposals through real management UI and requires separate
    await page.getByText('Correction request sent',{exact:true}).waitFor();const [request]=await q<{id:string}>('SELECT id FROM time_correction_requests WHERE employee_id=$1',[employee]);if(actor==='QAOWNER'){
     await page.getByRole('link',{name:'See correction requests',exact:true}).click();
    }else{
-    await page.getByRole('link',{name:'Back to Time',exact:true}).click();
+    // A receipt returns to the original inspector. URL commit alone precedes its
+    // protected projection; exercise that destination before leaving it again.
+    const [returned]=await Promise.all([
+     page.waitForResponse((response:any)=>new URL(response.url()).pathname==='/api/timecards'&&response.request().method()==='POST'),
+     page.getByRole('link',{name:'Back to Time',exact:true}).click(),
+    ]);
     await page.waitForURL(back);
-    await page.goto(app.url+'/app/timecards/corrections');
+    expect(returned.status()).toBe(200);expect(await returned.finished()).toBeNull();
+    const projection=await returned.json();expect(projection.state).toBe('ready');
+    const returnedCard=projection.cards.find((item:any)=>item.card.employeeId===employee)?.card;
+    expect(returnedCard).toMatchObject({employeeId:employee,startDate:'2020-05-04',endDate:'2020-05-10'});
+    expect(returnedCard.issues).toContain('pending_correction');
+    const inspector=page.locator('.c-tc-sheet:visible');
+    await inspector.getByRole('heading',{name,exact:true}).waitFor();
+    expect(await inspector.locator('.c-tc-sheet__who').innerText()).toContain('May 4–10');
+    await inspector.getByText('Correction awaiting review',{exact:true}).waitFor();
+    await inspector.getByRole('button',{name:'Done',exact:true}).click();
+    await inspector.waitFor({state:'hidden'});
+    await page.locator('main a[href="/app/timecards/corrections"]:visible').click();
+    await page.waitForURL(app.url+'/app/timecards/corrections');
+    checks.push(engine+': Manager receipt restores ready original employee/period inspector; Done then visible correction-queue link');
    }
    const row=page.locator('[id="correction-'+request.id+'"]');await row.waitFor();expect(await row.getByRole('button',{name:'Approve correction for '+name,exact:true}).isDisabled()).toBe(true);await row.getByText('Requested by Fictional '+(actor==='QAOWNER'?'Owner':'Manager')+' for this employee.',{exact:true}).waitFor();
    const reviewerPage=await login(reviewer);await reviewerPage.locator('main a[href="/app/timecards/corrections"]:visible').click();await reviewerPage.waitForURL(app.url+'/app/timecards/corrections');const other=reviewerPage.locator('[id="correction-'+request.id+'"]');await other.getByRole('button',{name:'Approve correction for '+name,exact:true}).click();await reviewerPage.locator('.manager-corrections-notice[data-result]').getByText('Correction approved',{exact:true}).waitFor();
