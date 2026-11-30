@@ -1,4 +1,5 @@
 import { expect, it } from '@rstest/core';
+import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { seedOwnedApp, seedOwnedScenario, TEST_PASSWORD } from './owned-app-fixture';
@@ -14,7 +15,9 @@ import { addDays, weekStartFor } from '../../lib/date-utils';
 it('shows the same weekly coverage on desktop and phone alongside the shift board', async () => {
   const evidence = process.env.NEVORA_SHIFT_TIMES_EVIDENCE;
   if (!evidence) throw Error('Select an external shift times evidence directory.');
-  const runtime = createRequire(resolve('tools/ci-browser-runtime/package.json'))('playwright');
+  const runtimeRequire = createRequire(resolve('tools/ci-browser-runtime/package.json'));
+  const runtime = runtimeRequire('playwright');
+  const axeSource = await readFile(runtimeRequire.resolve('axe-core/axe.min.js'), 'utf8');
   await withOwnedTestResources(async defer => {
     const app = await createOwnedNextApp(evidence, { production: true, portalHttpsOrigin: OWNED_COLLAB_ORIGIN });
     defer(() => app.close());
@@ -171,6 +174,10 @@ it('shows the same weekly coverage on desktop and phone alongside the shift boar
         expect(await currentDay.locator('b').textContent()).toBe(String(Number(today.slice(8))));
         if (width > 1000) await currentDay.getByText('Today', { exact: true }).waitFor();
         else expect(await currentDay.evaluate((element: Element) => getComputedStyle(element).outlineStyle)).toBe('solid');
+        await page.evaluate(axeSource);
+        const scope = width > 1000 ? '.swb__grid thead' : '.b-week';
+        const audit = await page.evaluate(`axe.run('${scope}', {runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa']}})`);
+        expect(audit.violations.map((violation: { id: string }) => violation.id)).toEqual([]);
         await page.screenshot({ path: `${evidence}/calendar-header-${engine}-${width}.png` });
         expect(errors).toEqual([]);
       } finally { await browser.close(); }

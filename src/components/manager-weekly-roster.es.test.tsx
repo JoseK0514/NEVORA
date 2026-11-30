@@ -44,7 +44,8 @@ it("reads the week grid, its open shifts and its people in Spanish", () => {
   // and the upcoming 16–20 opening: three historical rows, only one actionable gap.
   const tuesdayStrip = [...out.matchAll(/<button[^>]*class="b-week__d"[^>]*>[\s\S]*?<\/button>/g)][1]?.[0];
   expect(tuesdayStrip).toContain(", hoy, 3 turnos, 1 turno disponible");
-  expect(tuesdayStrip).toContain('class="gap"');
+  expect(tuesdayStrip).toContain('aria-current="date"');
+  expect(tuesdayStrip).toContain('class="b-week__gap"');
   const agendaTuesday = out.slice(out.indexOf('aria-label="mar, 6 oct"'));
   expect(agendaTuesday.slice(0, agendaTuesday.indexOf('</h3>'))).toContain('3 turnos');
   expect(visible(out)).toContain(" Borrador ");
