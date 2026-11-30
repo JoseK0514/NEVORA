@@ -38,7 +38,7 @@ export async function createNavigationTouchObserver(page) {
 /** networkidle alone can precede hydration's protected read. A destination and
  * the hub returned to by Back must have released their own authorized data. */
 export async function waitForEmployeeNavigationRead(page,kind,{timeout=15000}={}) {
- const scopes={exchange:{path:'/app/exchange',selector:'[data-exchange-state="ready"]'},hub:{path:'/app/requests/hub',selector:'[data-requests-state="ready"]'}};
+ const scopes={exchange:{path:'/app/exchange',selector:'[data-exchange-state="ready"]'},openShifts:{path:'/app/exchange',selector:'[data-requests-state="ready"]'},hub:{path:'/app/requests/hub',selector:'[data-requests-state="ready"]'}};
  const scope=scopes[kind];assert(scope,'Known employee navigation read');
  await page.waitForURL(url=>url.pathname===scope.path,{timeout});
  await page.waitForFunction(({path,selector})=>location.pathname===path&&!!document.querySelector(selector),scope,{timeout});

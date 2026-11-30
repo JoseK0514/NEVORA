@@ -254,7 +254,7 @@ export async function runScenario({app,context,page,engine,width,evidenceDirecto
     // The avatar owns More; neither role has an extra More tab.
     assert.equal(await page.locator('.mobile-nav a[href="/app/more"]').count(),0,'Employee and Lead open More from the avatar');assert.equal(await page.locator('.mobile-header a.c-top-avatar[href="/app/more"]').getAttribute('aria-current'),null);
    }else assert.equal(await page.locator('nav[aria-label="Primary navigation"] a[aria-current]').getAttribute('href'),section,'The actual parent workflow stays selected');
-   if(path==='/app/exchange')await waitForEmployeeNavigationRead(page,'exchange');
+   if(path==='/app/exchange')await waitForEmployeeNavigationRead(page,phone?'exchange':'openShifts');
    await page.goBack();await waitForEmployeeNavigationRead(page,'hub');await decided.waitFor();await settle();
   }
   checks.push('Requests_hub_preserves_TimeOff_ShiftRequests canonical URLs and selected ownership');

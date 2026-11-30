@@ -13,7 +13,7 @@ const server=createServer((req,res)=>{
  if(url.pathname==='/read'){res.writeHead(200,{'content-type':'application/json'});res.write('{"state":');releaseBody=()=>res.end('"ready"}');readStarted?.();return;}
  res.writeHead(200,{'content-type':'text/html'});
  if(url.pathname.startsWith('/app/')){
-  const attr=url.pathname==='/app/exchange'?'data-exchange-state':'data-requests-state';
+  const attr=url.pathname==='/app/exchange'&&!url.searchParams.has('open')?'data-exchange-state':'data-requests-state';
   res.end(meta+`<section ${attr}="${url.searchParams.get('state')??'loading'}"></section><button id="start">Start delayed reader</button><script>document.querySelector('button').onclick=()=>fetch('/read').then(r=>r.json()).then(r=>document.querySelector('section').setAttribute('${attr}',r.state));</script>`);return;
  }
  res.end(meta+(url.pathname==='/next'||url.pathname==='/wrong'?'<h1>New document</h1>':'<a id="next" href="/next" style="display:block;width:160px;height:60px">Schedule</a><a id="wrong" href="/wrong" style="display:block;width:160px;height:60px">Other</a>'));
@@ -38,13 +38,13 @@ try{for(const engine of ['webkit','chromium']){
    else{assert.match(error,/Native mobile navigation dispatched touchstart/);assert.equal(proof,undefined);}
    results.push({engine,control:'touch',mode,proof,error,legacyWindowEvidence:legacy});await page.close();
   }
-  for(const kind of ['exchange','hub']){
-   const path=kind==='exchange'?'/app/exchange':'/app/requests/hub';
+  for(const kind of ['exchange','openShifts','hub']){
+   const path=kind==='hub'?'/app/requests/hub':kind==='openShifts'?'/app/exchange?open=1':'/app/exchange';
    const page=await browser.newPage();await page.goto(origin+path);let settled=false;
    const ready=waitForEmployeeNavigationRead(page,kind).finally(()=>{settled=true;});await page.waitForLoadState('networkidle');assert.equal(settled,false,'Idle network before the reader starts is not ready');
    const started=new Promise(done=>{readStarted=done;});await page.locator('#start').click();await started;assert.equal(settled,false,'Held real response body is not ready');releaseBody();const result=await ready;assert.equal(result.state,'ready');results.push({engine,control:'read',kind,mode:'delayed-start-held-body',oldNetworkIdleAccepted:true,result});await page.close();
    for(const state of ['paused','unavailable','denied']){
-    const denied=await browser.newPage();await denied.goto(origin+path+'?state='+state);await assert.rejects(waitForEmployeeNavigationRead(denied,kind,{timeout:200}));results.push({engine,control:'read',kind,mode:state,rejected:true});await denied.close();
+    const denied=await browser.newPage();await denied.goto(origin+path+(path.includes('?')?'&':'?')+'state='+state);await assert.rejects(waitForEmployeeNavigationRead(denied,kind,{timeout:200}));results.push({engine,control:'read',kind,mode:state,rejected:true});await denied.close();
    }
   }
  }finally{await browser.close();}
