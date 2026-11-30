@@ -278,9 +278,9 @@ export function BBusyLabel({ busy, busyLabel, children, indicator = "spin" }: { 
  * label when none is given), sets aria-busy and takes no second press. Leave `busy` out for a button that never waits. */
 /** `keepFocus` (Nov 26, 2026): while busy the button stays focusable (aria-disabled, and presses are ignored) instead of
  * `disabled`, which would drop keyboard focus to the page; for Try again, where focus must stay put if it fails again. */
-export function BButton({ kind = "teal", full, big, children, label, onClick, disabled, type = "button", name, value, busy, busyLabel, busyIndicator, keepFocus }: { kind?: BtnKind; full?: boolean; big?: boolean; children: ReactNode; label?: string; onClick?: () => void; disabled?: boolean; type?: "button" | "submit"; name?: string; value?: string; busy?: boolean; busyLabel?: ReactNode; busyIndicator?: "spin" | "dots"; keepFocus?: boolean }) {
+export function BButton({ kind = "teal", full, big, children, label, describedBy, onClick, disabled, type = "button", name, value, busy, busyLabel, busyIndicator, keepFocus }: { kind?: BtnKind; full?: boolean; big?: boolean; children: ReactNode; label?: string; describedBy?: string; onClick?: () => void; disabled?: boolean; type?: "button" | "submit"; name?: string; value?: string; busy?: boolean; busyLabel?: ReactNode; busyIndicator?: "spin" | "dots"; keepFocus?: boolean }) {
   const held = keepFocus && busy;
-  return <button className={btn(kind, full, big)} type={type} aria-label={label} aria-busy={busy || undefined} aria-disabled={held || undefined} onClick={held ? undefined : onClick} disabled={disabled || (busy && !keepFocus) || undefined} name={name} value={value}>
+  return <button className={btn(kind, full, big)} type={type} aria-label={label} aria-describedby={describedBy} aria-busy={busy || undefined} aria-disabled={held || undefined} onClick={held ? undefined : onClick} disabled={disabled || (busy && !keepFocus) || undefined} name={name} value={value}>
     {busy === undefined ? children : <BBusyLabel busy={busy} busyLabel={busyLabel} indicator={busyIndicator}>{children}</BBusyLabel>}</button>;
 }
 
