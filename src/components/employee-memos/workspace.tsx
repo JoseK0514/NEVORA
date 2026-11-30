@@ -120,7 +120,7 @@ async function EmployeesTab({ lang, proof, query }: { lang: AuthLang; proof: Ses
     <div className="memo-stack">
       <CorpCard label={selected?.name ?? t('Memo history','Historial de memorandos')} id="memos-history"
         aside={selected?.active && ['EMPLOYEE','LEAD'].includes(selected.role) ?
-          <MemoLink href={memoHref(ownerMemos,{ view:'new',employee:selected.id })} secondary>{t('New memo','Nuevo memorando')}</MemoLink> : undefined}>
+          <CorpButtonLink href={memoHref(ownerMemos,{ view:'new',employee:selected.id })} kind="secondary" prefetch={false}>{t('New memo','Nuevo memorando')}</CorpButtonLink> : undefined}>
         {selected && <CorpBody><div className="memo-stack">
           <span className="memo-muted">{[roleLabel(selected.role,lang),selected.location,selected.id].join(' · ')}</span>
           <Link className="memo-link memo-change-person" href={memoHref(ownerMemos,{ tab:'employees',q:search,peoplePage })} prefetch={false}>{t('Choose another employee','Elegir a otra persona')}</Link>
@@ -159,7 +159,7 @@ async function TemplatesTab({ lang, proof, query }: { lang: AuthLang; proof: Ses
     </div></CorpBody>
   </CorpCard>;
   return <CorpCard id="memos-templates" label={t('Memo templates','Plantillas de memorandos')} aside={
-    <MemoLink href={memoHref(ownerMemos,{ tab:'templates',template:'new' })} secondary>{t('Add template','Añadir plantilla')}</MemoLink>
+    <CorpButtonLink href={memoHref(ownerMemos,{ tab:'templates',template:'new' })} kind="secondary" prefetch={false}>{t('Add template','Añadir plantilla')}</CorpButtonLink>
   }>
     {!templates.length && <CorpBody>{t('Add a template for a memo you send often.','Añade una plantilla para un memorando frecuente.')}</CorpBody>}
     <ul className="memo-list">{templates.map(template=><li className="memo-record" key={template.id}>

@@ -173,8 +173,9 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
     await owner.getByRole('link',{name:'Choose another employee'}).waitFor();
     expect(await owner.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     expect(await owner.locator('.memo-mobile-header .b-hero').evaluate((element: HTMLElement)=>getComputedStyle(element).backgroundImage)).toContain('linear-gradient');
-    await audit(owner,'Owner phone employee history');
     await shot(owner,'owner-history-mobile');
+    expect((await owner.locator('#memos-history').getByRole('link',{name:'New memo'}).evaluate(measureRenderedContrast)).ratio).toBeGreaterThanOrEqual(4.5);
+    await audit(owner,'Owner phone employee history');
     for (const width of [320,390,768,1440]) {
       await owner.setViewportSize({width,height:900});
       expect(await owner.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);

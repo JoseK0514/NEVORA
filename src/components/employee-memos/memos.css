@@ -103,18 +103,18 @@
 @media (max-width: 767px) {
   :is(#c-root, html) .app-shell[data-nv-b] .memo-page > .memo-mobile-header {
     display: block;
-    margin: calc(-1 * var(--b-space-16)) calc(-1 * var(--b-gutter)) 0;
+    margin: calc(-1 * var(--b-space-16)) calc(-1 * var(--b-space-16)) 0;
   }
   :is(#c-root, html) .app-shell[data-nv-b] .memo-page > .c-title { display: none; }
   :is(#c-root, html) .app-shell[data-nv-b] .memo-mobile-header .b-title {
     flex-wrap: wrap;
-    padding-inline: var(--b-gutter);
+    padding-inline: var(--b-space-16);
   }
   :is(#c-root, html) .app-shell[data-nv-b] .memo-mobile-header .b-title h1 {
     overflow-wrap: anywhere;
     text-wrap: balance;
   }
-  :is(#c-root, html) .app-shell[data-nv-b] .memo-mobile-header .b-back { inset-inline-start: var(--b-gutter); }
+  :is(#c-root, html) .app-shell[data-nv-b] .memo-mobile-header .b-back { inset-inline-start: var(--b-space-16); }
   :is(#c-root, html) .app-shell[data-nv-b] .memo-mobile-header .b-title__right .b-btn {
     min-height: var(--b-btn-h);
   }
