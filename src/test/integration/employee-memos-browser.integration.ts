@@ -91,7 +91,9 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
     await owner.getByRole('link',{name:/Álex Rivera.*Northside West Office.*QAPEER/}).waitFor();
     expect(new URL(owner.url()).searchParams.get('q')).toBe('QAPEER');
     await owner.getByRole('link',{name:'New memo',exact:true}).click();
-    const picker = owner.getByRole('searchbox',{name:'Search by name or employee ID'});
+    const pickerCard = owner.locator('#memo-pick');
+    await pickerCard.getByRole('heading',{name:'Choose an employee'}).waitFor();
+    const picker = pickerCard.getByRole('searchbox',{name:'Search by name or employee ID'});
     await picker.fill('no such employee test');
     await owner.getByText('No employees match your search.').waitFor();
     await picker.fill('al');
@@ -244,7 +246,7 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
     const phonePerson = owner.getByRole('link',{name:/Álex Rivera.*Northside Main Office.*QAMEMO/});
     await phonePerson.click();
     await owner.getByRole('heading',{name:'Álex Rivera',exact:true}).waitFor();
-    expect(await owner.evaluate(()=>document.activeElement?.id)).toBe('memo-phone-title');
+    await expect.poll(()=>owner.evaluate(()=>document.activeElement?.id),{timeout:6000}).toBe('memo-phone-title');
     expect(await phoneSearch.isVisible()).toBe(false);
     expect(await segments.isVisible()).toBe(false);
     expect(await owner.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);

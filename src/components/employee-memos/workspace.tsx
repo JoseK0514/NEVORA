@@ -8,10 +8,10 @@ import type { ReactNode } from 'react';
 import { CorpBody, CorpButtonLink, CorpCard, CorpPage, CorpRow, CorpRows, CorpSegments, CorpTitle } from '@/components/corp/corp';
 import type { AuthLang } from '@/lib/auth-copy';
 import type { SessionMutationProof } from '@/lib/shift-changes/types';
-import { employeeMemos, isMemoEmployeeId, memoDate, memoStatus, memoTabs, memoText, ownerMemos, type MemoDirectoryPerson, type MemoSummary, type MemoTab } from '@/lib/employee-memos/model';
+import { employeeMemos, isMemoEmployeeId, memoDate, memoHistoryOrigin, memoStatus, memoTabs, memoText, ownerMemos, type MemoDirectoryPerson, type MemoSummary, type MemoTab } from '@/lib/employee-memos/model';
 import { createMemoIntent, findMemoPeople, listMemos, listMemoTemplates } from '@/lib/employee-memos/service.server';
 import { EmployeeDirectoryFilters, EmployeeSearchInput } from '@/components/employee-directory-filters';
-import { MemoPeopleFocus } from './memo-people-focus';
+import { MemoMobileHeader } from './memo-mobile-header';
 import { MemoConfirmation, MemoEditFields, MemoForm, TemplateEditFields } from './memo-form';
 import './memos.css';
 
@@ -32,13 +32,13 @@ export function roleLabel(role: string, lang: AuthLang) {
 
 export function MemoShell({ lang, title, back, actions, phoneActions, phonePerson, children }: {
   lang: AuthLang; title: string; back?: {href:string;label:string}; actions?: ReactNode; phoneActions?: ReactNode;
-  phonePerson?: { name: string; location: string; back: { href: string; label: string } }; children: ReactNode;
+  phonePerson?: { id: string; name: string; location: string; back: { href: string; label: string } }; children: ReactNode;
 }) {
   return <CorpPage className={phonePerson ? 'memo-page memo-page--phone-history' : 'memo-page'} lang={lang} label={title}>
-    <div className="memo-mobile-header">
+    <MemoMobileHeader employeeId={phonePerson?.id}>
       <BHero title={phonePerson?.name ?? title} titleId="memo-phone-title" back={phonePerson?.back ?? back}
         sub={phonePerson?.location} right={phoneActions} />
-    </div>
+    </MemoMobileHeader>
     <CorpTitle title={title} id="memo-title" actions={actions} sub={back &&
       <Link className="memo-back" href={back.href} prefetch={false}><CaretLeftIcon weight="bold" size={16} aria-hidden="true" /> {back.label}</Link>} />
     {children}
@@ -76,23 +76,28 @@ export function MemoRecords({ rows, zone, lang, empty, owner, attention = false,
   </li>)}</ul>;
 }
 
-function PeopleSearch({ lang, search, template, selected, picking = false }: {
-  lang: AuthLang; search: string; template?: string; selected?: string; picking?: boolean;
+function PeopleSearch({ lang, search, template, selected, resultsShown, picking = false }: {
+  lang: AuthLang; search: string; template?: string; selected?: string; resultsShown: number; picking?: boolean;
 }) {
   const t = (en: string, es: string) => memoText(lang,en,es);
   const label = t('Search by name or employee ID','Buscar por nombre o ID de empleado');
-  return <EmployeeDirectoryFilters action={ownerMemos} className="memo-search" pendingClassName="c-sr"
+  const inputId = picking ? 'memo-recipient-search' : 'memo-directory-search';
+  return <EmployeeDirectoryFilters key={inputId} action={ownerMemos} className="memo-search" pendingClassName="c-sr"
     pendingLabel={t('Updating employees…','Actualizando la lista de empleados…')}>
     <input type="hidden" name={picking ? 'view' : 'tab'} value={picking ? 'new' : 'employees'} />
     {template && <input type="hidden" name="template" value={template} />}
     {selected && <input type="hidden" name="employee" value={selected} />}
-    <label className="memo-search-field">
+    <label className="memo-search-field" htmlFor={inputId}>
       <span className="c-sr">{label}</span>
       <MagnifyingGlassIcon size={18} weight="bold" aria-hidden="true" />
-      <EmployeeSearchInput id={picking ? undefined : 'memo-directory-search'} query={search}
+      <EmployeeSearchInput id={inputId} query={search} label={label}
         placeholder={label} maxLength={100} autoComplete="off" />
     </label>
     <button className="c-sr" type="submit" data-apply>{t('Find employee','Buscar empleado')}</button>
+    <p className="c-sr" role="status">{search.trim() && (resultsShown===0
+      ? t('No matching employees.','No se encontraron empleados.')
+      : resultsShown===1 ? t('One employee shown.','Se muestra un empleado.')
+      : t(resultsShown+' employees shown.','Se muestran '+resultsShown+' empleados.'))}</p>
   </EmployeeDirectoryFilters>;
 }
 
@@ -156,26 +161,25 @@ async function EmployeesTab({ lang, proof, query, selected, directory }: {
   return <CorpCard as="div" id="memo-employee-workspace">
     <div className="memo-split" data-memo-person-selected={selected ? 'true' : undefined}>
       <section className="memo-directory" aria-label={t('Employee directory','Directorio')}>
-        <CorpBody><PeopleSearch lang={lang} search={search} selected={selected?.id} /></CorpBody>
+        <CorpBody><PeopleSearch lang={lang} search={search} selected={selected?.id} resultsShown={directory.people.length} /></CorpBody>
         <PersonRows people={directory.people} lang={lang} selected={selected?.id} search={search} peoplePage={peoplePage} />
         {(peoplePage > 0 || directory.more) && <CorpBody><Pages page={peoplePage} more={directory.more} lang={lang}
           href={value=>memoHref(ownerMemos,{ tab:'employees',q:search,employee:selected?.id,peoplePage:value })} /></CorpBody>}
       </section>
       <section className="memo-history" id="memos-history" aria-labelledby="memo-history-title">
-        {selected && <MemoPeopleFocus employeeId={selected.id} />}
         {selected && <div className="memo-history-person">
           <div className="memo-history-identity">
             <h2>{selected.name}</h2>
             <p>{selected.location} · {selected.id}</p>
           </div>
           {canWriteTo(selected) && <CorpButtonLink href={memoHref(ownerMemos,{ view:'new',employee:selected.id,
-            from:'employees',q:search,peoplePage:peoplePage || undefined,page:page || undefined })} prefetch={false}>
+            from:memoHistoryOrigin,q:search,peoplePage:peoplePage || undefined,page:page || undefined })} prefetch={false}>
             {t('New memo','Nuevo memorando')}
           </CorpButtonLink>}
         </div>}
         <h2 className="memo-history-title" id="memo-history-title">{historyTitle}</h2>
         {history?.rows.length ? <CorpRows>{history.rows.map(memo=><li key={memo.id}>
-          <CorpRow bold href={memoHref(ownerMemos+'/'+memo.id,{ from:'employees',q:search,peoplePage:peoplePage || undefined,page:page || undefined })}
+          <CorpRow bold href={memoHref(ownerMemos+'/'+memo.id,{ from:memoHistoryOrigin,q:search,peoplePage:peoplePage || undefined,page:page || undefined })}
             prefetch={false} title={memo.subject} detail={<time dateTime={memo.issuedAt ?? memo.updatedAt}>
               {memoDate(memo.issuedAt ?? memo.updatedAt,lang,history.zone)}</time>}
             trail={<span className="memo-history-status">{memoStatus(memo,lang)}</span>} chevron />
@@ -238,7 +242,7 @@ async function CreateMemo({ lang, proof, query }: { lang: AuthLang; proof: Sessi
   if (!chosen) {
     const directory = await findMemoPeople(proof,{ search,pick:true,page });
     return <CorpCard label={t('Choose an employee','Elegir a una persona')} id="memo-pick">
-      <CorpBody><PeopleSearch lang={lang} search={search} template={template} picking /></CorpBody>
+      <CorpBody><PeopleSearch lang={lang} search={search} template={template} resultsShown={directory.people.length} picking /></CorpBody>
       <PersonRows people={directory.people} lang={lang} search={search} template={template} choosing />
       {(page > 0 || directory.more) && <CorpBody><Pages lang={lang} page={page} more={directory.more} href={value=>memoHref(ownerMemos,{ view:'new',template,q:search,page:value })} /></CorpBody>}
     </CorpCard>;
@@ -289,15 +293,15 @@ export async function OwnerMemoWorkspace({ lang, proof, query }: { lang: AuthLan
   const composeHref = memoHref(ownerMemos,{ view:'new' });
   const listing = !newMemo && tab !== 'employees' && tab !== 'templates' ? await listMemos(proof,tab,{ page }) : null;
   return <MemoShell lang={lang} title={newMemo ? t('New memo','Nuevo memorando') : t('Memos','Memorandos')}
-    back={newMemo && getParam(query,'from')==='employees' && isMemoEmployeeId(employee)
+    back={newMemo && getParam(query,'from')===memoHistoryOrigin && isMemoEmployeeId(employee)
       ? { href:memoHistoryHref(employee,query),label:t('Memo history','Historial de memorandos') }
       : { href:newMemo ? ownerMemos : '/app/employees',label:newMemo ? t('Memos','Memorandos') : t('Team','Equipo') }}
-    phonePerson={selected ? { name:selected.name,location:selected.location+' · '+selected.id,
+    phonePerson={selected ? { id:selected.id,name:selected.name,location:selected.location+' · '+selected.id,
       back:{href:memoHref(ownerMemos,{tab:'employees',q:getParam(query,'q').slice(0,100),peoplePage:readPage(query,'peoplePage') || undefined})+'#memo-directory-search',
         label:t('Employees','Empleados')} } : undefined}
     actions={showNew && <CorpButtonLink href={composeHref} prefetch={false}>{t('New memo','Nuevo memorando')}</CorpButtonLink>}
     phoneActions={selected && canWriteTo(selected)
-      ? <BButtonLink kind="white" full href={memoHref(ownerMemos,{view:'new',employee:selected.id,from:'employees',q:getParam(query,'q').slice(0,100),
+      ? <BButtonLink kind="white" full href={memoHref(ownerMemos,{view:'new',employee:selected.id,from:memoHistoryOrigin,q:getParam(query,'q').slice(0,100),
         peoplePage:readPage(query,'peoplePage') || undefined,page:readPage(query) || undefined})} prefetch={false}>{t('New memo','Nuevo memorando')}</BButtonLink>
       : showNew && <BButtonLink kind="white" href={composeHref} prefetch={false}>{t('New memo','Nuevo memorando')}</BButtonLink>}>
     {!newMemo && <div className="memo-segments"><CorpSegments label={t('Memo sections','Secciones de memorandos')} items={memoTabs.map(item=>({

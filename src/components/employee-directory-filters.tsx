@@ -61,13 +61,13 @@ export function EmployeeDirectoryFilters({ children, className, pendingLabel, pe
 /** Reliability R-03: the search field keeps what the person is typing. A results page that arrives for an earlier
  * query never replaces the draft (or moves the caret) while the field has focus; a query that changes from elsewhere
  * (Clear search, Back) fills it in once the field isn't being typed in. */
-export function EmployeeSearchInput({ query, placeholder, id, autoComplete, maxLength = 128 }: {
-  query: string; placeholder: string; id?: string; autoComplete?: string; maxLength?: number;
+export function EmployeeSearchInput({ query, placeholder, label, id, autoComplete, maxLength = 128 }: {
+  query: string; placeholder: string; label?: string; id?: string; autoComplete?: string; maxLength?: number;
 }) {
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const field = input.current;
     if (field && document.activeElement !== field && field.value !== query) field.value = query;
   }, [query]);
-  return <input ref={input} id={id} name="q" type="search" defaultValue={query} placeholder={placeholder} autoComplete={autoComplete} maxLength={maxLength} />;
+  return <input ref={input} id={id} name="q" type="search" defaultValue={query} placeholder={placeholder} aria-label={label} autoComplete={autoComplete} maxLength={maxLength} />;
 }
