@@ -26,7 +26,7 @@ import { LockSimpleIcon } from "@phosphor-icons/react/dist/ssr/LockSimple";
  * Owner premium (A7, P9/P10): one Save. Phones keep the header's Cancel · title · Save; tablets and desktop have the card's
  * footer (Cancel and Save on the right) instead. Missing fields are all flagged at once by the shell's form validation
  * (form-validation.tsx), drawn in the kit's one red style.
- * Each word once, for every role (Jose, Nov 23, 2026; gaps G28): an empty Location, Start or End shows no text (its label
+ * Each word once, for every role (Jose, Nov 23, 2026; gaps G28): an empty Start or End shows no text (its label
  * says it), the position list's empty choice is "None", and the Note says only "Optional" (Person names who it is for). */
 
 
@@ -160,7 +160,7 @@ function ShiftFields({ props, row, addedAs, addRow, unassigned }: {
               {fixedHelp ? <span className="c-field__help" id={id("location-help")}>{fixedHelp}</span> : null}
             </>
             : <><select id={id("location")} className={location ? "c-in" : "c-in c-shift__empty"} name={field("locationId")} value={location} required onChange={event => { changeLocation(event.target.value); }}>
-              <option value="" disabled></option>
+              <option value="" disabled>{w.chooseLocation}</option>
               {(props.locations ?? []).map(item => <option key={item.id} value={item.id}>{item.shortName}</option>)}
             </select></>}
         </div>

@@ -163,6 +163,13 @@ turns on once something changes.
    confirmation status separately; publication and a queued notification do
    not prove that each person read or accepted the schedule.
 
+Use **Build week** to plan unassigned shifts for one or more locations. Set weekday
+or weekend hours, change one day, or apply hours to other locations. Review existing
+assignments and openings before saving. Find saved drafts under **Unassigned** on
+Schedule or **Manage openings** in Build week. Assign someone there, or choose
+**Open for requests** when you want eligible employees to apply. Approving a
+request selects the employee. Publish the schedule to share the assignment.
+
 Published replacements may require an additional explicit publication consent.
 Follow the particular review screen. A saved replacement or Rondo coverage
 draft is not a general instruction to publish every outstanding change.

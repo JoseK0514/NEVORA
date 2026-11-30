@@ -27,7 +27,7 @@ const en = {
   shiftForm: {
     editShift: 'Edit shift', addShift: 'Add shift', cancel: 'Cancel', save: 'Save',
     person: 'Person', chooseSomeone: 'Choose someone', selected: (name: string) => `Selected employee: ${name}`,
-    location: 'Location', fixedHelp: 'A shift keeps its location. To move it, delete it and add a new one.',
+    location: 'Location', chooseLocation: 'Choose a location', fixedHelp: 'A shift keeps its location. To move it, delete it and add a new one.',
     position: 'Position', none: 'None', unavailable: (name: string | undefined) => `${name ?? 'Existing position'} (unavailable)`,
     date: 'Date', choose: 'Choose', start: 'Start', end: 'End', ends: (day: string) => `Ends ${day}`,
     shiftLead: 'Shift lead', leadHelp: 'Must be an Owner, Manager or Lead.', note: 'Note', optional: 'Optional',
@@ -100,7 +100,7 @@ const es: typeof en = {
   shiftForm: {
     editShift: 'Editar turno', addShift: 'Añadir turno', cancel: 'Cancelar', save: 'Guardar',
     person: 'Persona', chooseSomeone: 'Elige a alguien', selected: (name: string) => `Persona elegida: ${name}`,
-    location: 'Localidad', fixedHelp: 'Un turno mantiene su localidad. Para moverlo, bórralo y añade uno nuevo.',
+    location: 'Localidad', chooseLocation: 'Elige una localidad', fixedHelp: 'Un turno mantiene su localidad. Para moverlo, bórralo y añade uno nuevo.',
     position: 'Puesto', none: 'Ninguno', unavailable: (name: string | undefined) => `${name ?? 'Puesto existente'} (no disponible)`,
     date: 'Fecha', choose: 'Elegir', start: 'Inicio', end: 'Fin', ends: (day: string) => `Termina ${day}`,
     shiftLead: 'Líder del turno', leadHelp: 'Debe ser Dueño, Gerente o Líder.', note: 'Nota', optional: 'Opcional',

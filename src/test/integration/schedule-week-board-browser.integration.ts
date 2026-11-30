@@ -142,6 +142,17 @@ it('builds private openings from Schedule and follows an employee request throug
     await login(employee,'QA-BUILDWEEK-A');
     await login(ownerPhone,'QAOWNER');
     const schedule=OWNED_COLLAB_ORIGIN+'/app/schedule?week='+week+'&by=person';
+    await owner.goto(OWNED_COLLAB_ORIGIN+'/app/schedule/new?week='+week);
+    const location=owner.getByLabel('Location',{exact:true});
+    await location.waitFor();
+    expect(await location.inputValue()).toBe('');
+    expect(await location.locator('option:checked').textContent()).toBe('Choose a location');
+    await location.selectOption('loc-2');
+
+    await owner.goto(OWNED_COLLAB_ORIGIN+'/app/schedule/build-week?week='+week+'&locationId=loc-2');
+    const back=owner.getByRole('link',{name:'Back to Schedule',exact:true});
+    expect(await back.getAttribute('href')).toBe('/app/schedule?week='+week+'&location=loc-2');
+
     await owner.goto(schedule);
     await owner.getByRole('link',{name:'Build week',exact:true}).filter({visible:true}).click();
     const row=owner.getByRole('group',{name:'Shift 1',exact:true});
@@ -196,5 +207,29 @@ it('builds private openings from Schedule and follows an employee request throug
     await owner.getByRole('button',{name:'Save unassigned',exact:true}).filter({visible:true}).click();
     await owner.waitForURL((url:URL)=>url.pathname==='/app/schedule');
     expect((await q("SELECT remaining FROM schedule_plan_openings WHERE location_id='loc-2' AND state='PRIVATE'")).length).toBe(2);
+
+    const later=addDays(week,14);
+    const fullDayPlan=OWNED_COLLAB_ORIGIN+'/app/schedule/build-week?week='+later+'&locationId=loc-2';
+    await owner.goto(fullDayPlan);
+    await owner.getByLabel('Days',{exact:true}).selectOption('weekend');
+    await owner.getByLabel('Start',{exact:true}).fill('08:00');
+    await owner.getByLabel('End',{exact:true}).fill('16:00');
+    await owner.getByText('Change one day',{exact:true}).click();
+    await owner.getByRole('button',{name:'Edit this day separately · Saturday'}).click();
+    const saturday=owner.getByRole('group',{name:'Shift 2',exact:true});
+    await saturday.getByLabel('Start',{exact:true}).fill('00:00');
+    await saturday.getByLabel('End',{exact:true}).fill('00:00');
+    await saturday.getByText('All day · ends at midnight the next day',{exact:true}).waitFor();
+    await owner.getByRole('button',{name:'Review week',exact:true}).click();
+    await owner.getByRole('heading',{name:'Review by location',exact:true}).waitFor();
+    await owner.getByRole('button',{name:'Save draft',exact:true}).click();
+    await owner.getByRole('heading',{name:'2 draft openings saved',exact:true}).waitFor();
+    expect(await q("SELECT date::text, start_time::text, end_time::text FROM schedule_plan_openings WHERE week_start=$1 ORDER BY date",[later])).toEqual([
+      {date:addDays(later,5),start_time:'00:00:00',end_time:'24:00:00'},
+      {date:addDays(later,6),start_time:'08:00:00',end_time:'16:00:00'},
+    ]);
+    await owner.reload();
+    await owner.getByRole('link',{name:'Manage openings',exact:true}).click();
+    expect(await owner.locator('#week-openings').getByText('Private draft · 1 spot left',{exact:true}).count()).toBe(2);
   });
 });

@@ -5,6 +5,16 @@ const row = {locationId: 'main', date: '2026-12-01', startTime: '08:00', endTime
 const existing = {...row, id: '1', state: 'assigned' as const, count: 1};
 
 describe('Build week', () => {
+  it('treats midnight to midnight as the whole selected day', () => {
+    const week = '2026-11-30';
+    const rows = expandWeekPattern(week, 'main', [
+      {days:[5],startTime:'00:00',endTime:'00:00',positionId:'barista',people:2},
+    ]);
+    expect(parseBuildWeekRows(week,rows)).toEqual([
+      {locationId:'main',date:'2026-12-05',startTime:'00:00',endTime:'24:00',positionId:'barista',people:2},
+    ]);
+  });
+
   it('counts a private draft and a request opening without calling them assigned', () => {
     const inputs = [
       {...existing, id: 'private', state: 'private' as const},

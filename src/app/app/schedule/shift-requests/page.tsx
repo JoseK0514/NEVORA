@@ -12,8 +12,8 @@ import {EmployeePlanRequests} from '@/components/employee-plan-requests';
 import styles from '@/components/build-week.module.css';
 
 const copy={
-  en:{title:'Shift requests',schedule:'Schedule',error:'Couldn’t load shift requests',retryHelp:'Check your connection and try again.',retry:'Try again'},
-  es:{title:'Solicitudes de turnos',schedule:'Horario',error:'No se pudieron cargar las solicitudes',retryHelp:'Revisa tu conexión y vuelve a intentar.',retry:'Volver a intentar'},
+  en:{title:'Shift requests',schedule:'Schedule',error:'Couldn’t load shift requests',retryHelp:'Check your connection and try again.',retry:'Reload shift requests'},
+  es:{title:'Solicitudes de turnos',schedule:'Horario',error:'No se pudieron cargar las solicitudes',retryHelp:'Revisa tu conexión y vuelve a intentar.',retry:'Recargar solicitudes de turnos'},
 } as const;
 
 export default async function ShiftRequestsPage({searchParams}:{searchParams:Promise<{rosterReturn?:string}>}) {

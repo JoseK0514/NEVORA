@@ -237,7 +237,7 @@ export function EmployeeScheduleCorp(props: EmployeeMyScheduleProps) {
           state === 'unpublished' ? (shifts.length ? t.unpublished(unpublishedNames, publishedNames) : `${t.unpublished(unpublishedNames)} ${t.emptyDayNote}`) : null].filter(Boolean).join(' · '),
         days: dates.map(date => ({ date, short: dayFmt(date, { weekday: 'short' }, lang), day: Number(date.slice(8)), today: date === today, selected: chosen ? date === chosen : date === today, wide: !!wideDay && wideDay !== today && date === wideDay,
           href: date === chosen ? `/app/schedule?week=${weekStart}${keep}` : dayHref(date),
-          label: `${dayFmt(date, { weekday: 'long', month: 'long', day: 'numeric' }, lang)}${date === today ? t.srToday : ''}${date === chosen ? t.srSelectedWhole : ''}`,
+          label: `${dayFmt(date, { weekday: 'long', month: 'long', day: 'numeric' }, lang)}${date === today ? t.srToday : ''}${date === chosen ? t.srSelectedWhole : ''}${state === 'published' && !shifts.some(shift => shift.date === date) ? ', ' + t.dayOffShort : ''}`,
           shifts: shifts.filter(shift => shift.date === date).map(shift => {
             const kind = shift.date < today || (shift.date === today && !hasNotEnded(shift, observedAt, timeZone)) ? 'past' as const : shift.date === today ? 'now' as const : 'up' as const;
             // A Lead's shift lead marker is its own chip (Direction B, Nov 8, 2026), so the status chip doesn't repeat it.

@@ -12,12 +12,12 @@ import {readPlanPeople} from '@/lib/data/schedule-plan-requests.server';
 import {getWorkspace} from '@/lib/data/workspaces';
 import {listWorkforcePermissions} from '@/lib/workforce/authority.server';
 import {listCoverageWindows,listLocationStaffingSettings} from '@/lib/data/schedule-health';
-import {rosterReturnHref} from '@/lib/scheduling/roster-return';
+import {rosterHref,rosterReturnHref} from '@/lib/scheduling/roster-return';
 import {weekRange} from '../schedule-copy';
 import {CorpButtonLink,CorpErrorCard,CorpPage,CorpTitle} from '@/components/corp/corp';
 import {BuildWeekForm,type BuildWeekSeeds} from '@/components/build-week-form';
 import {PlanOpenings} from '@/components/plan-openings';
-import type {BuildWeekPattern} from '@/lib/scheduling/build-week';
+import {safeBuildId,type BuildWeekPattern} from '@/lib/scheduling/build-week';
 import styles from '@/components/build-week.module.css';
 
 function add(source:BuildWeekSeeds,location:string,row:BuildWeekPattern):void {
@@ -35,7 +35,7 @@ export default async function BuildWeekPage({searchParams}:{searchParams:Promise
   const week=params.week&&isValidWeekStart(params.week)?params.week:weekStartFor(today);
   const previousWeek=addDays(week,-7);
   const returnTo=rosterReturnHref(params.rosterReturn);
-  const back=returnTo??`/app/schedule?week=`+encodeURIComponent(week);
+  const back=returnTo??rosterHref(week,safeBuildId(params.locationId)?params.locationId:undefined);
   const openingsOnly=params.view==='openings';
   const buildTitle=lang==='es'?'Planificar semana':'Build week';
   const title=openingsOnly?(lang==='es'?'Turnos sin asignar':'Unassigned shifts'):buildTitle;

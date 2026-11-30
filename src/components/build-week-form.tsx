@@ -26,7 +26,7 @@ const words={
   en:{
     location:'Location',shift:'Shift',newShift:'Add another shift',remove:'Remove row',
     days:'Days',wd:'Weekdays',we:'Weekend',specific:'Specific days',start:'Start',end:'End',
-    nextDay:'Ends the next day',position:'Position (optional)',noPosition:'Any position',people:'People needed',
+    nextDay:'Ends the next day',allDay:'All day · ends at midnight the next day',position:'Position (optional)',noPosition:'Any position',people:'People needed',
     override:'Change one day',whichDay:'Day to change',split:'Edit this day separately',
     copy:'Apply to other locations',which:'Shifts to copy',whole:'Full week',copyButton:'Apply to selected locations',
     savedHours:'Use saved shift times',previous:'Start from last week',merge:'Adds these hours to what you’ve entered.',
@@ -53,7 +53,7 @@ const words={
   es:{
     location:'Localidad',shift:'Turno',newShift:'Añadir otro turno',remove:'Quitar fila',
     days:'Días',wd:'Días de semana',we:'Fin de semana',specific:'Días específicos',start:'Inicio',end:'Fin',
-    nextDay:'Termina al día siguiente',position:'Puesto (opcional)',noPosition:'Cualquier puesto',people:'Personas necesarias',
+    nextDay:'Termina al día siguiente',allDay:'Todo el día · termina a medianoche del día siguiente',position:'Puesto (opcional)',noPosition:'Cualquier puesto',people:'Personas necesarias',
     override:'Cambiar un día',whichDay:'Día para cambiar',split:'Editar este día por separado',
     copy:'Aplicar en otras localidades',which:'Turnos que se copiarán',whole:'Semana completa',copyButton:'Aplicar en las localidades seleccionadas',
     savedHours:'Usar horas de turno guardadas',previous:'Empezar con la semana pasada',merge:'Añade estas horas a las que ingresaste.',
@@ -172,7 +172,8 @@ export function BuildWeekForm({week,locations,positions,preferredLocation,back,l
   }
   function returnToEditor(id=location,dayRow?:BuildWeekReviewRow) {
     select(id);clear();
-    const index=(draft[id]??rows).findIndex(row=>dayRow&&row.startTime===dayRow.startTime&&row.endTime===dayRow.endTime&&
+    const index=(draft[id]??rows).findIndex(row=>dayRow&&row.startTime===dayRow.startTime&&
+      (row.endTime===dayRow.endTime||row.startTime==='00:00'&&row.endTime==='00:00'&&dayRow.endTime==='24:00')&&
       row.positionId===dayRow.positionId&&row.days.some(day=>addDays(week,day)===dayRow.date));
     const focusId=index<0?key+'-location':key+'-start-'+index;
     requestAnimationFrame(()=>document.getElementById(focusId)?.focus());
@@ -204,7 +205,7 @@ export function BuildWeekForm({week,locations,positions,preferredLocation,back,l
         <ul className={styles.list}>{review.review.rows.filter(row=>row.locationId===place.id).map((row,index)=>{
           const problems=review.problems.filter(problem=>problem.row.locationId===row.locationId&&problem.row.date===row.date&&
             problem.row.startTime===row.startTime&&problem.row.endTime===row.endTime&&problem.row.positionId===row.positionId);
-          return <li key={index}><strong>{date(row.date)} · <CorpTime lang={lang}>{formatTimeRange(row.startTime,row.endTime)}</CorpTime>{row.endTime<row.startTime?' · '+w.nextDay:''}</strong>
+          return <li key={index}><strong>{date(row.date)} · <CorpTime lang={lang}>{formatTimeRange(row.startTime,row.endTime)}</CorpTime>{row.endTime<row.startTime||row.endTime==='24:00'?' · '+w.nextDay:''}</strong>
             {position(row.positionId)?<span>{position(row.positionId)}</span>:null}
             <span>{w.count(row)}{row.add?' · '+w.added(row.add):''}</span>
             {row.reduce?<span>{w.removeSpots(row.reduce)}</span>:null}
@@ -229,6 +230,7 @@ export function BuildWeekForm({week,locations,positions,preferredLocation,back,l
     </div></CorpBody></CorpCard>:<form onSubmit={submitReview} autoComplete="off" aria-busy={!!saving}>
       <CorpCard><CorpBody>
         <div className={styles.stack}>
+          {hasOpenings?<CorpButtonLink href={openingsHref} kind="secondary">{w.openings}</CorpButtonLink>:null}
           <CorpField label={w.location} htmlFor={key+'-location'}><SchedulePlanSelect id={key+'-location'} value={location} onChange={select}
             options={locations.map(place=>({value:place.id,label:place.name}))}/></CorpField>
           <p className={styles.quiet}>{w.picked(picked.size)}</p>
@@ -252,7 +254,9 @@ export function BuildWeekForm({week,locations,positions,preferredLocation,back,l
                 <CorpField label={w.start} htmlFor={key+'-start-'+i}><input id={key+'-start-'+i} className="c-in" type="time" required value={row.startTime} onChange={e=>change(i,{startTime:e.target.value})}/></CorpField>
                 <CorpField label={w.end} htmlFor={key+'-end-'+i}><input id={key+'-end-'+i} className="c-in" type="time" required value={row.endTime==='24:00'?'00:00':row.endTime} onChange={e=>change(i,{endTime:e.target.value})}/></CorpField>
               </div>
-              {row.startTime&&row.endTime&&(row.endTime<row.startTime||row.endTime==='24:00')?<p className={styles.quiet}>{w.nextDay}</p>:null}
+              {row.startTime==='00:00'&&(row.endTime==='00:00'||row.endTime==='24:00')
+                ?<p className={styles.quiet}>{w.allDay}</p>
+                :row.startTime&&row.endTime&&(row.endTime<row.startTime||row.endTime==='24:00')?<p className={styles.quiet}>{w.nextDay}</p>:null}
               <div className={styles.fields}>
                 <CorpField label={w.position} htmlFor={key+'-position-'+i}><SchedulePlanSelect id={key+'-position-'+i} value={row.positionId??''}
                   onChange={value=>change(i,{positionId:value||null})}

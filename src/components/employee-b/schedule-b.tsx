@@ -81,7 +81,7 @@ function WeekCard({days, summary, leadNote, lang = 'en'}: {days: WeekCardDay[]; 
         {shift.chip || shift.lead ? <span className={shift.tomorrow ? 'eb-wsh__chips eb-wsh__chips--tomorrow' : 'eb-wsh__chips'}>{shift.chip}
           {shift.lead ? <span className="b-chip b-chip--grey eb-wsh__lead"><span className="eb-wsh__lead-l">{t.shiftLead}</span><span className="eb-wsh__lead-s">{t.leadShort}</span></span> : null}</span> : null}
         <span className="b-sr">{`, ${shift.rest}`}</span>
-      </Link>) : <Link className="eb-wsh eb-wsh--off" href={day.href} scroll={false} aria-label={day.label}/>}
+      </Link>) : <Link className="eb-wsh eb-wsh--off" href={day.href} scroll={false}><span className="b-sr">{day.label}</span></Link>}
     </li>)}</ol>
     {/* Phase 4 (EM-018): what isn't published yet qualifies this card, so it is the card's footer note. What changed
       * moved to the "This week" card (EM-013). */}

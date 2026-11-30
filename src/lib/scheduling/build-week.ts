@@ -51,7 +51,8 @@ export function parseBuildWeekRows(week: string, input: unknown): BuildWeekRow[]
 
 export function expandWeekPattern(week: string, locationId: string, patterns: readonly BuildWeekPattern[]): BuildWeekRow[] {
   return patterns.flatMap(({days,...pattern}) => [...new Set(days)].sort((a,b) => a-b).map(day => ({
-    ...pattern, date: addDays(week,day), locationId,
+    ...pattern, endTime:pattern.startTime==='00:00'&&pattern.endTime==='00:00'?'24:00':pattern.endTime,
+    date: addDays(week,day), locationId,
   })));
 }
 

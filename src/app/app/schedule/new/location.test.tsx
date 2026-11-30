@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, rs } from '@rstest/core';
 import NewShiftPage from './page';
 rs.mock('next/link',()=>({default:({children,...props}:ComponentProps<'a'>)=>createElement('a',props,children)}));
-rs.mock('@/lib/auth/permissions',()=>({MANAGER_ROLES:['MANAGER','OWNER'],requireRoles:async()=>({id:'M',role:'MANAGER'})}));
+rs.mock('@/lib/auth/permissions',()=>({MANAGER_ROLES:['MANAGER','OWNER'],canCreateAssignedShiftBatch:(role:string)=>role==='OWNER',requireRoles:async()=>({id:'M',role:'MANAGER'})}));
 rs.mock('@/lib/data/workspaces',()=>({getWorkspace:async()=>({timeZone:'America/Puerto_Rico'})}));
 rs.mock('@/lib/data/employees',()=>({listEmployees:async()=>[],listLocations:async()=>[{id:'loc-1',shortName:'Main Office'},{id:'loc-2',shortName:'West Office'}]}));
 rs.mock('@/lib/data/positions',()=>({listPositions:async()=>[]}));
@@ -17,8 +17,8 @@ it('second-location entry visibly selects its destination and cancel keeps the l
 });
 it.each([undefined,'foreign-location'])('all-locations or invalid entry requires an explicit active location: %s',async locationId=>{
  const html=renderToStaticMarkup(await NewShiftPage({searchParams:Promise.resolve({week:'2026-10-05',locationId})}));
- // The Location list starts empty (G28: its label says what to choose); nothing is preselected.
- expect(html).toContain('<select id="create-shift-form-location" class="c-in c-shift__empty" name="locationId" required=""><option value="" disabled="" selected=""></option>');
+ // The Location list prompts for an explicit choice; nothing is preselected.
+ expect(html).toContain('<select id="create-shift-form-location" class="c-in c-shift__empty" name="locationId" required=""><option value="" disabled="" selected="">Choose a location</option>');
  expect(html).not.toContain('type="hidden" name="locationId"');
 });
 it('opened for a day and person, Back returns to that day and person (W2)',async()=>{

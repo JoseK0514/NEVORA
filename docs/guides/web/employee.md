@@ -96,6 +96,10 @@ or withdraw only while the current record permits it. For an urgent absence,
 also follow your employer's contact procedure; an app request does not guarantee
 that a manager has seen it.
 
+When management opens a planned shift for requests, use **Schedule → Shift requests**.
+A request asks management to select you. Check it there after you send it.
+If selected, wait for publication and use the published schedule to see when you work.
+
 ## Record and check your time
 
 Use your location's enrolled **Clocker** to record punches and breaks under your
