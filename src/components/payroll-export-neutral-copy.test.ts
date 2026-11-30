@@ -1,10 +1,12 @@
 import { expect, it } from '@rstest/core';
 import { payrollExportAvailability } from './payroll-export-availability';
 import { copy as period } from './payroll-period-close-copy';
+import { copy as mapping } from './payroll-export-mapping-copy';
 import { copy as exports } from './payroll-export-copy';
 
 it('describes time exports without assuming a company payroll process in either language', () => {
   for (const lang of ['en', 'es'] as const) {
+    expect(mapping[lang].columnsYourPayrollProviderNeeds).toBe(lang === 'en' ? 'Choose the columns for your file' : 'Elige las columnas del archivo');
     expect(payrollExportAvailability[lang].title).toBe(lang === 'en' ? 'Time exports are unavailable' : 'Las exportaciones de tiempo no están disponibles');
     expect(period[lang].whoSInThisPayroll).toBe(lang === 'en' ? 'Who’s included this period' : 'A quiénes incluye este período');
     const text = [payrollExportAvailability[lang].line, period[lang].chooseWhatToDoWithEachPersonForThisPeriod,

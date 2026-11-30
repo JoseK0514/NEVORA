@@ -28,7 +28,7 @@ export const copy = {
     // src/components/payroll-export-mapping.tsx:26
     fileFormat: "File format",
     // src/components/payroll-export-mapping.tsx:26
-    columnsYourPayrollProviderNeeds: "Columns your payroll provider needs",
+    columnsYourPayrollProviderNeeds: "Choose the columns for your file",
     // src/components/payroll-export-mapping.tsx:29
     productTemplate: "Product & template",
     // src/components/payroll-export-mapping.tsx:30
@@ -113,7 +113,7 @@ export const copy = {
     // src/components/payroll-export-mapping.tsx:26
     fileFormat: "Formato del archivo",
     // src/components/payroll-export-mapping.tsx:26
-    columnsYourPayrollProviderNeeds: "Columnas que pide tu proveedor",
+    columnsYourPayrollProviderNeeds: "Elige las columnas del archivo",
     // src/components/payroll-export-mapping.tsx:29
     productTemplate: "Producto y plantilla",
     // src/components/payroll-export-mapping.tsx:30
