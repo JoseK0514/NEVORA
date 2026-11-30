@@ -59,7 +59,7 @@ it('G62: a narrow Person field draws the chosen name over the select, wrapping, 
   expect(form).toMatch(/<span className=\{name \? "c-shift__person-v" : "c-shift__person-v c-shift__person-v--none"\} aria-hidden="true">\{name \|\| w.chooseSomeone\}<\/span>/);
 });
 
-it('reserves the Spanish grid header whenever the current coverage component is present', () => {
+it('reserves the grid header for English and Spanish whenever the coverage component is present', () => {
   const sheet = css('app/app/owner-b-schedule.css');
-  expect(sheet).toMatch(/\.c-sched-gridbar:not\(#g35a\):not\(#g35b\):where\(:not\(:lang\(es\):has\(> \.sb-cov\)\)\) \{ min-height: 0 !important; height: 0 !important;/);
+  expect(sheet).toMatch(/\.c-sched-gridbar:not\(#g35a\):not\(#g35b\):where\(:not\(:has\(> \.sb-cov\)\)\) \{ min-height: 0 !important; height: 0 !important;/);
 });
