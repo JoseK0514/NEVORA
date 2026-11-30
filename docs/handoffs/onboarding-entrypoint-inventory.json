@@ -2384,6 +2384,11 @@
       "isolatedBehavior": "BOUND_APPLICATION"
     },
     {
+      "path": "src/app/app/schedule/week-plan/actions.ts",
+      "status": "CONVERTED",
+      "reason": "The editor authenticates the current company session and writes through the workspace executor and location-scoped transaction guards."
+    },
+    {
       "path": "src/app/app/schedule/shift-times/actions.ts",
       "tags": [
         "shared-executor",

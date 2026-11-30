@@ -33,6 +33,7 @@ isolation, immutable history and release controls.
 | --- | --- | --- |
 | Owner or Employee navigation | `src/lib/navigation.ts`, `src/components/app-shell.tsx` | Check the role’s actual destination on desktop and phone. |
 | Leave and existing coverage | `src/lib/time-off-staffing/service.server.ts` | Compare the approver’s and employee’s view of the published assignment. |
+| Weekly shift planning | `src/app/app/schedule/week-plan`, `src/lib/scheduling/weekly-shift-plan.ts` | Rehearse dated drafts, location scope and employee visibility using the [approved scheduling spec](docs/product/specs/weekly-shift-planning/approved.md). |
 | Timecard corrections and export history | `src/lib/timecards`, `src/lib/payroll-export` | Verify the period, card revision and original receipt. |
 | Provider pay statements | `src/lib/payroll/access.ts` | Read the published document through its employee route. |
 | Owner Rondo | `src/app/app/ai-manager/page.tsx`, `src/components/owner-advisor/advisor.tsx` | Check provider availability, request completion and the resulting record. |

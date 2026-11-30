@@ -1,3 +1,5 @@
+import { weeklyShiftPlanHref } from "@/lib/scheduling/weekly-shift-plan";
+import { weeklyPlanCopy } from "./week-plan/copy";
 import { hasScheduleReceipt } from "@/lib/scheduling/route-receipt.server";
 import { routeTitle } from "@/app/app/route-titles";
 import type { ReactNode } from "react";
@@ -182,7 +184,10 @@ export default async function SchedulePage({
       const placeName = selected ? (selected.shortName || selected.name) : t.allYourLocations;
       const locQuery = data.selectedLocationId ? `&location=${encodeURIComponent(data.selectedLocationId)}` : "";
       const scopedAdd = `/app/schedule/new?week=${weekStart}${data.selectedLocationId ? `&locationId=${encodeURIComponent(data.selectedLocationId)}` : ""}`;
-      const scopedAddFromRoster = withRosterReturn(scopedAdd, rosterHref(weekStart, data.selectedLocationId ?? undefined, scopedDay));
+      const scopedRosterReturn = rosterHref(weekStart, data.selectedLocationId ?? undefined, scopedDay);
+      const scopedAddFromRoster = withRosterReturn(scopedAdd, scopedRosterReturn);
+      const scopedBuilder = withRosterReturn(weeklyShiftPlanHref(weekStart, selected?.id), scopedRosterReturn);
+      const planCopy = weeklyPlanCopy[lang];
       const scopedPublish = canPublish ? withRosterReturn(`/app/schedule/publish?week=${encodeURIComponent(weekStart)}`, data.selectedLocationId || scopedDay ? rosterHref(weekStart, data.selectedLocationId ?? undefined, scopedDay) : undefined) : undefined;
       const drafts = data.shifts.filter(shift => shift.scheduleStatus === "DRAFT").length;
       const scopedState = !data.shifts.length ? { text: t.notStarted, tone: "glass" as const } : drafts ? { text: drafts === data.shifts.length ? t.draft : t.drafts(drafts), tone: "due" as const } : { text: t.published, tone: "ok" as const };
@@ -199,10 +204,14 @@ export default async function SchedulePage({
       const scopedTodayLong = longDay(today, lang);
       const marketplace = (await currentPresentation()).modules.marketplace;
       // As Elena's: options that aren't the page's one action sit under "…".
-      const scopedMore = (b: boolean) => marketplace ? <ActionMenu id={b ? "b-scoped-more" : "scoped-more"} label={t.more} title={t.options} ariaLabel={t.moreAria}
+      const scopedMore = (b: boolean) => <ActionMenu id={b ? "b-scoped-more" : "scoped-more"} label={t.more} title={t.options} ariaLabel={t.moreAria}
         triggerClassName={b ? "b-ib b-glass" : "c-icon-btn c-sched-more"} triggerContent={<DotsThreeIcon size={20} weight="bold" className={b ? undefined : "c-ic"} aria-hidden="true" />}>
-        <div className="c-menu-card"><Link className="nevora-action-menu-item" href={withRosterReturn("/app/exchange/open-shifts", rosterHref(weekStart, selected?.id, scopedDay))}><strong>{t.postedOpenShifts}</strong></Link></div>
-      </ActionMenu> : null;
+        <div className="c-menu-card">
+          <Link className="nevora-action-menu-item" href={scopedAddFromRoster}><strong>{planCopy.assign}</strong></Link>
+          {scopedPublish && b ? <Link className="nevora-action-menu-item" href={scopedPublish}><strong>{t.publish}</strong></Link> : null}
+          {marketplace ? <Link className="nevora-action-menu-item" href={withRosterReturn("/app/exchange/open-shifts", scopedRosterReturn)}><strong>{t.postedOpenShifts}</strong></Link> : null}
+        </div>
+      </ActionMenu>;
       return withRepair(<ScopedReadFrame observation={scopedObservation(source)}><CorpPage className="c-sched c-page--wide" labelledBy="schedule-title" lang={pageLang}>
         <CorpTitle id="schedule-title" title={t.title}
           actions={<>
@@ -210,7 +219,7 @@ export default async function SchedulePage({
             <span className="c-sched-actions">
               {scopedMore(false)}
               {scopedPublish ? <CorpButtonLink href={scopedPublish} size="sm" kind="secondary">{t.publish}</CorpButtonLink> : null}
-              <CorpButtonLink href={scopedAddFromRoster} size="sm" aria-label={t.withWeek(t.addShift, formatWeekRange(weekStart))}><PlusIcon size={15} weight="bold" aria-hidden="true" />{t.addShift}</CorpButtonLink>
+              <CorpButtonLink href={scopedBuilder} size="sm"><PlusIcon size={15} weight="bold" aria-hidden="true" />{planCopy.title}</CorpButtonLink>
             </span>
           </>}
           sub={<><span className="c-sched-sub__long">{scopedTodayLong}</span><span className="c-sched-sub__short">{shortDay(today, lang)}</span></>} />
@@ -225,8 +234,7 @@ export default async function SchedulePage({
           // ends with Add shift for that day, so the band has no date line and no second Add shift (it keeps one when the
           // roster is empty and the card offers Go to Team instead).
           b={{ sub: null, weekState: scopedState, toPlan: [],
-            actions: <>{scopedMore(true)}{scopedPublish ? <BButtonLink href={scopedPublish} kind="white" label={t.withWeek(t.publish, formatWeekRange(weekStart))}>{t.publish}</BButtonLink>
-              : !scopedRoster.length ? <BButtonLink href={scopedAddFromRoster} kind="white" label={t.withWeek(t.addShift, formatWeekRange(weekStart))}><PlusIcon size={15} weight="bold" aria-hidden="true" />{t.addShift}</BButtonLink> : null}</>,
+            actions: <>{scopedMore(true)}<BButtonLink href={scopedBuilder} kind="white"><PlusIcon size={15} weight="bold" aria-hidden="true" />{planCopy.title}</BButtonLink></>,
             location: locationControl(true),
             notes: <>{repairNote("b")}<ScheduleRouteFeedback lang={lang} error={params.error} warning={params.warning} scoped reviewChange={params.updated==='1'||params.deleted==='1'} dismissHref={dismissHref}/>{openShifts === null ? <CorpNote>{t.openShiftsUnchecked}</CorpNote> : null}</> }}
           notices={<>
@@ -414,6 +422,8 @@ export default async function SchedulePage({
   const rosterReturn = rosterHref(weekStart, selectedLocation === "all" ? undefined : selectedLocation, reviewDay, byPerson);
   const addShiftHref = `/app/schedule/new?week=${weekStart}${selectedLocation === "all" ? "" : `&locationId=${encodeURIComponent(selectedLocation)}`}`;
   const addFromRoster = withRosterReturn(addShiftHref, rosterReturn);
+  const planCopy = weeklyPlanCopy[lang];
+  const weekBuilder = withRosterReturn(weeklyShiftPlanHref(weekStart, selectedLocation), rosterReturn);
   // Phones: one row per location in view that the team can't see yet, with Plan or Review (the old Next up card).
   const toPlan = scheduleStatuses && !params.publishCheck && !params.published
     ? locations.filter(location => (selectedLocation === "all" || location.id === selectedLocation) && statusFor(location.id) !== "PUBLISHED") : [];
@@ -513,6 +523,7 @@ export default async function SchedulePage({
       ...locations.map(l => ({name: l.shortName, href: rosterHref(weekStart, l.id, reviewDay, byPerson), selected: selectedLocation === l.id})),
     ]} />;
   const moreItems = <div className="c-menu-card">
+    <Link className="nevora-action-menu-item" href={addFromRoster}><strong>{planCopy.assign}</strong></Link>
     <Link className="nevora-action-menu-item" href={`/app/availability?week=${weekStart}${locationQuery}&from=schedule${byPerson ? "&by=person" : ""}`}><strong>{t.availability}</strong></Link>
     {modules.marketplace ? <Link className="nevora-action-menu-item" href={withRosterReturn("/app/exchange/open-shifts", rosterReturn)}><strong>{t.postedOpenShifts}</strong></Link> : null}
     <Link className="nevora-action-menu-item" href={withRosterReturn(`/app/schedule/templates?week=${weekStart}`, rosterReturn)}><strong>{t.reuseWeek}</strong></Link>
@@ -539,7 +550,7 @@ export default async function SchedulePage({
       <ActionMenu id="b-schedule-more-actions" label={t.more} title={t.options} ariaLabel={t.moreAria} triggerClassName="b-ib b-glass" triggerContent={<DotsThreeIcon size={20} weight="bold" aria-hidden="true" />}>
         {moreItems}
       </ActionMenu>
-      <BButtonLink href={addFromRoster} kind="white" label={t.withWeek(t.addShift, formatWeekRange(weekStart))}><PlusIcon size={15} weight="bold" aria-hidden="true" />{t.addShift}</BButtonLink>
+      <BButtonLink href={weekBuilder} kind="white"><PlusIcon size={15} weight="bold" aria-hidden="true" />{planCopy.title}</BButtonLink>
     </>,
     location: locationMenu(true),
     weekState: bWeekState,
@@ -575,7 +586,7 @@ export default async function SchedulePage({
               {moreItems}
             </ActionMenu>
             {publishAction}
-            <CorpButtonLink href={addFromRoster} kind="secondary" size="sm" aria-label={t.withWeek(t.addShift, formatWeekRange(weekStart))}><PlusIcon size={15} weight="bold" aria-hidden="true" />{t.addShift}</CorpButtonLink>
+            <CorpButtonLink href={weekBuilder} kind="secondary" size="sm"><PlusIcon size={15} weight="bold" aria-hidden="true" />{planCopy.title}</CorpButtonLink>
           </span>
         </>}
         sub={<><span className="c-sched-sub__long">{todayLong}</span><span className="c-sched-sub__short">{todayShort}</span></>} />
