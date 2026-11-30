@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "date": "2026-11-30",
   "scope": "Development web source only. Module availability and hosted services require separate acceptance. Native and production deployment are separate.",
-  "sourceSha": "ee6b5b5232dbbb45f26eb4f2bc755b7e378769c9",
-  "applicationHash": "faa220b5a09c2bd37157db1e7a1671bffd1c03c8c45dbc4d7dcfa31600b51824",
+  "sourceSha": "b748b526bcc15127588f17e683c5f81924e491da",
+  "applicationHash": "5a12b5a7b6a860edcf536987c3df8e92e55779a31dd6405c033d3bf1571ce5ba",
   "sourceIndex": {
     "path": "docs/guides/web/sources.json",
     "sha256": "11e7e3865b4f123805c664967ef91d2e050caa3e85fe0fbfe6000a7842176b56"
@@ -14,7 +14,7 @@
       "title": "NEVORA Owner web guide",
       "markdown": {
         "path": "docs/guides/web/owner.md",
-        "sha256": "41c43f111670e8e9b0e7b9f541b5e07acb84472a7583734df3d1e8bedc76c6a5"
+        "sha256": "78352d20ac89214fa78578a0db1db4d332c1c2e1fa13c8f868016fa7f83315d6"
       },
       "evidence": [
         {
@@ -107,7 +107,7 @@
         },
         {
           "path": "src/lib/auth/recovery.server.ts",
-          "sha256": "b93210996be687cdbba3b4e40b7979874dec4c020cc6836e39fc47a4e3c4f567"
+          "sha256": "a8c543dc541288edf5ffb61e12d96caa0c8a8ec26821ae401b2b3a70f6b08d02"
         },
         {
           "path": "docs/handoffs/2026-11-15-inspection-backend-remaining.md",
@@ -264,7 +264,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/owner.pdf",
-        "sha256": "540826242a7d7a064bbe029bbda50bb977bed3fcc526add4a9898d118cf9c5db",
+        "sha256": "46e26d8aa7ab88c6246aca57c6b8302fd16623ae05a99ca7df96ca5c9af0aec3",
         "pageCount": 11
       }
     },
@@ -399,7 +399,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/manager-lead.pdf",
-        "sha256": "1afcc95930ef7a339e034fe82c98c63509d91c6c5a78fde7b6c8d689b8993077",
+        "sha256": "5a7138ed0027e9cc5f7e186cad5efdec218dbda7356625fa1e8e2d0290610c55",
         "pageCount": 5
       }
     },
@@ -408,7 +408,7 @@
       "title": "NEVORA Employee web guide",
       "markdown": {
         "path": "docs/guides/web/employee.md",
-        "sha256": "bcbcef029d4b7deb11da0011ed0946883d3b48811b866a19c3fb4f0323319b9e"
+        "sha256": "3d4e8be423e54f8eca33b1e8de4415e367482bcc995ced221d987c5bef99c3c9"
       },
       "evidence": [
         {
@@ -513,12 +513,12 @@
         },
         {
           "path": "src/lib/auth/password-requirements.ts",
-          "sha256": "18359c81579b1e549e0f7d273162af3f3e4afa2db8d77962dfee31ebe2fb1bf7"
+          "sha256": "4a8eee1f0963f9d67f2a7a7407ee7c6404a5032134fa460a51bbc863e3990087"
         }
       ],
       "pdf": {
         "path": "docs/guides/web/publication/employee.pdf",
-        "sha256": "2ce943ff094e9c07f6ba86531216d02d2689312b7c1482715083eae95bf29ac5",
+        "sha256": "eb86453cb938038f6982373263aaeb004812634ffbd50c82eeee035944fc9577",
         "pageCount": 4
       }
     },
@@ -693,7 +693,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/rondo.pdf",
-        "sha256": "ee353dfa7b986109bef37b57c882d9057512e8a86d93c7ddfcea41db0d6c73d9",
+        "sha256": "2cebe8cd9a36a51568e3d0e49b1a20a008056ca520b7499216b70a4c00e263e0",
         "pageCount": 5
       }
     },
@@ -763,7 +763,7 @@
         },
         {
           "path": "db/migrations/order.ts",
-          "sha256": "e6c8f610720772fb87e3e290d1fc4be7fbb98225b49db837cd2ebfa3eac92895"
+          "sha256": "c6b2d86d11feb4599386198e00d344d4754d51ee7fb0969f93fe84f4a6c6e443"
         },
         {
           "path": "scripts/release-build.mjs",
@@ -811,7 +811,7 @@
         },
         {
           "path": "src/lib/auth/recovery.server.ts",
-          "sha256": "b93210996be687cdbba3b4e40b7979874dec4c020cc6836e39fc47a4e3c4f567"
+          "sha256": "a8c543dc541288edf5ffb61e12d96caa0c8a8ec26821ae401b2b3a70f6b08d02"
         },
         {
           "path": "docs/handoffs/2026-11-15-inspection-backend-remaining.md",
@@ -943,7 +943,7 @@
         },
         {
           "path": "src/lib/auth/password-requirements.ts",
-          "sha256": "18359c81579b1e549e0f7d273162af3f3e4afa2db8d77962dfee31ebe2fb1bf7"
+          "sha256": "4a8eee1f0963f9d67f2a7a7407ee7c6404a5032134fa460a51bbc863e3990087"
         },
         {
           "path": "src/test/integration/release1-migrations.integration.ts",
@@ -956,7 +956,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/developer.pdf",
-        "sha256": "f70cb07cfd75c7e60ef89dae0f947e08b0ff5b3bad6973528dbb728c624c2808",
+        "sha256": "20f5ef137916251197f04e554ce27e1f220e15ec0ec129dfcb640fd7b24f9b34",
         "pageCount": 7
       }
     },
@@ -1062,7 +1062,7 @@
         },
         {
           "path": "src/lib/auth/recovery.server.ts",
-          "sha256": "b93210996be687cdbba3b4e40b7979874dec4c020cc6836e39fc47a4e3c4f567"
+          "sha256": "a8c543dc541288edf5ffb61e12d96caa0c8a8ec26821ae401b2b3a70f6b08d02"
         },
         {
           "path": "docs/handoffs/2026-11-15-inspection-backend-remaining.md",
@@ -1159,7 +1159,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/operations.pdf",
-        "sha256": "dcadc22fa9be83ffab87a86719d2c03ce9fe513cc867728afe161972d359057c",
+        "sha256": "a5b0908ac03a921b3aae1fe87cca3130418c249e67fcbd67f3032281fd04b7e6",
         "pageCount": 7
       }
     }

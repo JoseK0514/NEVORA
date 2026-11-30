@@ -2,6 +2,7 @@
 import {correctionHistoryHref,correctionHistoryLinks} from '@/lib/employee-hours-identifiers';
 import {timeCopy} from '../employee-b/time-copy';
 import {entryInTimecardPeriod} from '@/lib/timecards/project';
+import {absenceStatusText, shiftAbsenceCopy} from '@/lib/timecards/shift-absence-copy';
 import {NavigationLink} from '../navigation-link';
 import {useCallback,useEffect,useId,useRef,useState,useSyncExternalStore,type ReactNode} from 'react';
 import {CaretLeftIcon} from '@phosphor-icons/react/dist/ssr/CaretLeft';
@@ -174,6 +175,7 @@ function WeekCard({period,state}:{period:Period;state:WeekState|undefined}){
    :data.state!=='ready'?<li><CorpRow href={cardsHref(period)} title={<span className="c-hours-soft">{t.unchecked}</span>} label={t.uncheckedLabel(label)} one/></li>
    :worked?<li><CorpRow href={cardsHref(period)} label={t.totalLabel(label,boardDuration(seconds(card!.recordedNanoseconds)))} title={<span className="c-hours-total">{boardDuration(seconds(card!.recordedNanoseconds))}</span>}
      detail={card!.breakNanoseconds!=='0'?t.hoursIncludes(boardDuration(seconds(card!.breakNanoseconds))):t.hours}/></li>
+   :card?.shiftOutcomes?.some(shift=>shift.attendance)?<li><CorpRow href={cardsHref(period)} title={shiftAbsenceCopy[lang].attendance} one/></li>
    :<li><CorpRow title={<span className="c-hours-soft">{t.noHours}</span>} one/></li>}</CorpRows>
  </CorpCard>;
 }
@@ -189,6 +191,8 @@ export function CorpPastTimecards({authority,data,period,today,entryId,onRefresh
  const earlier=Array.from({length:earlierCount},(_,index)=>weekOf(addDays(monday,-7*(index+1))));
  const notes=card?card.issues.map(issue=>issueText(issue,lang)).filter((text):text is string=>!!text):[];
  const entries=card?[...card.entries].sort((a,b)=>a.startAt.localeCompare(b.startAt)):[];
+ const attendance=(card?.shiftOutcomes??[]).flatMap(shift=>shift.attendance?[{shift,detail:shift.attendance}]:[]);
+ const copy=shiftAbsenceCopy[lang];
  const more=()=>setEarlierCount(count=>Math.min(EARLIER_MAX,count+EARLIER_STEP)),key=(week:Period)=>week.startDate+'_'+week.endDate;
  // Upscale M4: the chosen week in full, then earlier weeks as one card each, newest first, and "Show earlier weeks".
  return <>
@@ -206,6 +210,11 @@ export function CorpPastTimecards({authority,data,period,today,entryId,onRefresh
      title={dayShort(dateKey(slice.startAt,card.timeZone),lang)} detail={clockRange(slice.startAt,slice.endAt,card.timeZone,lang)}
      value={slice.endAt===null?t.inProgress:boardDuration(slice.seconds)} valueTone={slice.endAt===null?'teal':undefined}/></li>;})}
    </CorpRows>:null}
+   {attendance.length > 0 && <CorpRows label={copy.attendance}>
+    {attendance.map(({shift,detail})=><li key={shift.assignmentId}><CorpRow title={absenceStatusText(shift,lang)}
+      detail={dayShort(shift.date,lang)+' · '+clockRange(detail.startAt,detail.endAt,card.timeZone,lang)}/></li>)}
+    <li><CorpRow title={copy.employeeNext} one/></li>
+   </CorpRows>}
   </CorpCard>:<CorpCard label={rangeLabel(period.startDate,period.endDate,lang)}><CorpRows><li><CorpRow title={<span className="c-hours-soft">{t.noHours}</span>} one/></li></CorpRows></CorpCard>}
   {earlier.map(week=><WeekCard key={week.startDate} period={week} state={weeks[key(week)]}/>)}
   <CorpCard ariaLabel={t.moreTimecards}>

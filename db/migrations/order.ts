@@ -92,6 +92,7 @@ export const BASE_MIGRATIONS = [
   '0085_issued_pay_statements.sql',
   '0086_issued_statement_optional_metadata.sql',
   '0087_timecard_transition_boundaries.sql',
+  '0088_shift_absence.sql',
   '0089_weekly_shift_plans.sql',
 ] as const;
 

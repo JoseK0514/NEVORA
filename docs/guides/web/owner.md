@@ -136,6 +136,16 @@ turns on once something changes.
 
 ## Build, review and publish a schedule
 
+To plan staffing before choosing people, go to **Schedule → Add shifts**. Set
+the days, hours and people needed. **Add weekend hours** starts a weekend row.
+**Use at other locations** copies the draft hours to the locations you choose.
+Use **Change one day** to adjust a single day at a location.
+
+Choose **Preview week** to see the openings and existing assignments by
+location. **Save this week** keeps the dated plan private and preserves the
+recurring hours. Open a day in the saved plan and choose **Assign shift** to
+fill an opening. Use **Publish** when the assignments are ready for your team.
+
 1. Open **Schedule**, select the week and location, and check who is eligible.
    Review **Scheduling rules** for hours targets, staffing, recurring coverage,
    availability deadlines and shift-change policy. Only an Owner edits the
@@ -229,9 +239,13 @@ with the employee.
 
 - If they worked, choose **Enter worked hours**. Enter the actual start and end
   times and send the correction to a different reviewer.
-- If they missed the shift, choose **Didn’t work this shift?** to check for a
-  matching absence report. **Review callout** opens the pending request. If
-  there is no matching report, leave the timecard in review.
+- Choose **Check for an absence report** to look for a pending callout. **Review
+  callout** opens that request.
+- If you confirm they missed a completed shift, choose **Didn’t work**. Record
+  whether they gave notice and add a short reason. The absence resolves that
+  shift without adding worked time. **Review absence** lets you undo the
+  record or link approved Sick leave or Vacation. If worked time arrives later,
+  review the shift again before approving the timecard.
 
 **Settings → Clocker → Shift matching** sets the **Early clock-in grace**, 0 to
 30 minutes. A punch up to that many minutes before a shift start counts toward

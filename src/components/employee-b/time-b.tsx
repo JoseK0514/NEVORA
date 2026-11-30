@@ -23,6 +23,7 @@ import {correctionHistoryHref,correctionHistoryLinks} from '@/lib/employee-hours
 import type {HoursDecision} from '@/lib/employee-hours';
 import type {TimecardsResult} from '@/lib/timecards/read-model';
 import {entryInTimecardPeriod} from '@/lib/timecards/project';
+import {absenceStatusText, shiftAbsenceCopy} from '@/lib/timecards/shift-absence-copy';
 import type {Period} from '@/lib/timecards/project';
 import type {EmployeeTimeCorrections,PublicCorrectionItem} from '@/lib/time-corrections/read-model';
 import {EARLIER_MAX,boardDuration,cardStatus,cardsHref,clockAt,clockRange,compactDuration,correctionStatus,dateKey,dayLong,dayMedium,entryHref,interval,issueText,kindLabel,rangeLabel,seconds,sentAt,statusWord,timeWeek,weekOf,type CardState,type Ready,type StatusTone} from '../employee-mobile/hours-model';
@@ -214,6 +215,9 @@ function WeekRowB({period,state}:{period:Period;state:WeekState|undefined}){
  if(data.state!=='ready')return <BRow href={cardsHref(period)} title={range} sub={T.couldntCheck}/>;
  const item=data.cards[0],card=item?.card;
  // The week under way says so (as on Time), with nothing recorded yet; a past week with none says it recorded none.
+ if(card && !card.entries.length && card.shiftOutcomes?.some(shift=>shift.attendance)){
+  return <BRow href={cardsHref(period)} title={range} sub={shiftAbsenceCopy[lang].attendance}/>;
+ }
  if(!item||!card||!card.entries.length){const open=!!item&&!!card&&cardStatus(item.state,card.issues,lang).open;
   return <BRow title={range} sub={open?T.noHoursYet:T.noHoursRecorded}/>;}
  const status=cardStatus(item.state,card.issues,lang),count=T.shifts(card.entries.length),total=seconds(card.recordedNanoseconds);
@@ -227,6 +231,8 @@ function ChosenWeekB({data,period}:{data:Extract<TimecardsResult,{state:'ready'}
  const {lang,T}=useTimeWords(),item=data.cards[0],card=item?.card,range=rangeLabel(period.startDate,period.endDate,lang);
  if(!item||!card)return <BCard title={range} id="b-hours-timecard"><p className="eb-quiet">{T.noHoursThisWeek}</p></BCard>;
  const entries=[...card.entries].sort((a,b)=>a.startAt.localeCompare(b.startAt)),notes=card.issues.map(issue=>issueText(issue,lang)).filter((text):text is string=>!!text);
+ const attendance=(card.shiftOutcomes??[]).flatMap(shift=>shift.attendance?[{shift,detail:shift.attendance}]:[]);
+ const copy=shiftAbsenceCopy[lang];
  return <BCard title={rangeLabel(card.startDate,card.endDate,lang)} id="b-hours-timecard" chip={entries.length?headChip(cardStatus(item.state as CardState,card.issues,lang)):undefined}>
   {entries.length?<>
    <div className="eb-sum"><p className="eb-sum__big"><Dur value={seconds(card.recordedNanoseconds)}/></p><p className="eb-sum__line">{T.hoursIncludes(boardDuration(seconds(card.breakNanoseconds)))}</p>
@@ -234,7 +240,14 @@ function ChosenWeekB({data,period}:{data:Extract<TimecardsResult,{state:'ready'}
    <BList label={T.days}>{entries.map(entry=>{const slice=entryInTimecardPeriod(card,entry),date=dateKey(slice.startAt,card.timeZone),times=clockRange(slice.startAt,slice.endAt,card.timeZone,lang);
     return <BRow key={entry.id} href={cardsHref(period)+'&entry='+encodeURIComponent(entry.id)} lead={<BDay date={date} lang={lang}/>} title={<span id={'b-hours-card-entry-'+entry.id}><span className="b-sr">{dayLong(date,lang)}, </span><DayRange text={keepWhole(times)}/></span>}
      end={slice.endAt===null?<span className="eb-val eb-val--teal">{T.inProgress}</span>:<BValue><Dur value={slice.seconds}/></BValue>}/>;})}</BList>
-  </>:<p className="eb-quiet">{T.noHoursThisWeek}</p>}
+  </>:!attendance.length?<p className="eb-quiet">{T.noHoursThisWeek}</p>:null}
+  {attendance.length > 0 && <BList label={copy.attendance}>
+    {attendance.map(({shift,detail})=><BRow key={shift.assignmentId}
+      lead={<BDay date={shift.date} lang={lang}/>}
+      title={<><span className="b-sr">{dayLong(shift.date,lang)}, </span><span>{absenceStatusText(shift,lang)}</span></>}
+      sub={clockRange(detail.startAt,detail.endAt,card.timeZone,lang)}/>)}
+    <BRow title={copy.employeeNext}/>
+  </BList>}
  </BCard>;
 }
 export function PastTimecardsB({data,period,today,chosen,weeks,earlier,earlierCount,onMore}:{data:Extract<TimecardsResult,{state:'ready'}>;period:Period;today:string;chosen:boolean;weeks:Record<string,WeekState>;earlier:Period[];earlierCount:number;onMore:()=>void}){

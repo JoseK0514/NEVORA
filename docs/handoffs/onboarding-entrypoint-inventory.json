@@ -570,6 +570,15 @@
       "isolatedBehavior": "BOUND_APPLICATION"
     },
     {
+      "path": "src/app/api/auth/change-password/route.ts",
+      "tags": [
+        "request-entrypoint"
+      ],
+      "status": "CONVERTED",
+      "reason": "The bound workspace and signed-in Owner determine the credential. A same-origin change verifies the current password before revoking sessions and recovery proofs in the company database.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
       "path": "src/app/api/auth/passkey/login/options/route.ts",
       "tags": [
         "request-entrypoint"
@@ -1698,6 +1707,16 @@
       "isolatedBehavior": "BOUND_APPLICATION"
     },
     {
+      "path": "src/app/api/timecards/shift-absence/route.ts",
+      "tags": [
+        "shared-executor",
+        "request-entrypoint"
+      ],
+      "status": "CONVERTED",
+      "reason": "The company-bound application executor and database check current Owner authority and the exact published assignment. Private detail and versioned decisions use uncached same-origin requests.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
       "path": "src/app/api/timecards/route.ts",
       "tags": [
         "shared-executor",
@@ -2384,11 +2403,6 @@
       "isolatedBehavior": "BOUND_APPLICATION"
     },
     {
-      "path": "src/app/app/schedule/week-plan/actions.ts",
-      "status": "CONVERTED",
-      "reason": "The editor authenticates the current company session and writes through the workspace executor and location-scoped transaction guards."
-    },
-    {
       "path": "src/app/app/schedule/shift-times/actions.ts",
       "tags": [
         "shared-executor",
@@ -2425,6 +2439,16 @@
       ],
       "status": "CONVERTED",
       "reason": "Business data uses shared scoped SQL/applicationSql; auth/device cookie transports use company/incarnation/purpose envelopes. Public presentation reads remain registered-host scoped; caches are per render, private or disabled. Existing domain authorization remains required.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/app/schedule/week-plan/actions.ts",
+      "tags": [
+        "shared-executor",
+        "server-action"
+      ],
+      "status": "CONVERTED",
+      "reason": "The editor authenticates the current company session and writes through the workspace executor and location-scoped transaction guards.",
       "isolatedBehavior": "BOUND_APPLICATION"
     },
     {

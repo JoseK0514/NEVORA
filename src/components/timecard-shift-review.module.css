@@ -13,7 +13,7 @@
 .review .picker select {
   display: block; width: 100%; min-width: 0; min-height: 44px; box-sizing: border-box;
   padding: .5em 2em .5em .75em; border: 1px solid var(--b-grey); border-radius: var(--b-radius-field, 10px);
-  background-color: white; color: var(--b-ink); font: inherit; text-overflow: ellipsis;
+  background-color: var(--b-btn-surface); color: var(--b-ink); font: inherit; text-overflow: ellipsis;
 }
 .review .actions { gap: var(--b-space-8, 8px); }
 .review .worked {
@@ -49,4 +49,52 @@
 :global(:is(#c-root, html) .app-shell[data-nv-b]) .review .actions :global(.timecard-absence-check) :is(button, a) {
   min-height: var(--b-btn-h);
   white-space: normal;
+}
+
+.decision, .decision form, .decision label, .decisionActions {
+  display: grid;
+  min-width: 0;
+  gap: var(--b-space-8, 8px);
+}
+.decision {
+  gap: var(--b-space-12, 12px);
+  padding: var(--b-space-12, 12px);
+  border-radius: var(--b-radius-field, 10px);
+  background: var(--b-canvas);
+}
+.decision h4 {
+  margin: 0;
+  font-size: var(--b-fs-title-sm);
+  line-height: var(--b-lh-title-sm);
+}
+.decision form { gap: var(--b-space-12, 12px); }
+.decision label { font-weight: 600; }
+.decision :is(input,select) {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--b-btn-h, 44px);
+  padding: .5em .75em;
+  border: 1px solid var(--b-grey);
+  border-radius: var(--b-radius-field, 10px);
+  color: var(--b-ink);
+  background: var(--b-btn-surface);
+  font: inherit;
+}
+.decision select { padding-inline-end: 2em; }
+.review .actions[hidden], .review button[hidden] { display: none !important; }
+:global(:is(#c-root, html) .app-shell[data-nv-b]) .review button:global(.b-btn) {
+  min-height: var(--b-btn-h);
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.decision :is(input,select):focus-visible,
+.receipt:focus-visible { outline: 2px solid var(--b-focus); outline-offset: 2px; }
+.receipt { margin: 0; }
+:global(.c-tc-sheet) .receipt:not(:empty) {
+  padding: var(--b-space-12, 12px) var(--b-inset-card, 18px);
+  color: var(--b-ink);
 }

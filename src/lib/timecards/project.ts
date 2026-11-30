@@ -18,7 +18,11 @@ export type TimecardCorrection = {
 };
 export type TimecardShiftOutcome = {
   assignmentId: string; locationId: string; date: string;
-  status: 'UNRESOLVED' | 'APPROVED_CALLOUT';
+  status: 'UNRESOLVED' | 'APPROVED_CALLOUT' | 'DID_NOT_WORK' | 'APPROVED_LEAVE';
+  attendance?: {
+    operationId: string; startAt: string; endAt: string; noNotice: boolean;
+    conflict: 'WORKED' | 'LEAVE_CHANGED' | null; leaveType: 'SICK' | 'VACATION' | null;
+  };
 };
 export type TimecardDayBoundary = { date: string; at: string; timeZone: string; transition?: {fromTimeZone:string;effectiveAt:string} };
 export type TimecardSource = Period & {
@@ -26,6 +30,7 @@ export type TimecardSource = Period & {
   employeeId: string; employeeName: string; timeZone: string;
   pendingCorrections: number; entries: TimecardEntry[]; corrections: TimecardCorrection[];
   shiftOutcomes?: TimecardShiftOutcome[];
+  resolvedShiftOutcomes?: TimecardShiftOutcome[];
 };
 export type TimecardIssue = 'period_open' | 'open_entry' | 'open_break' | 'pending_correction' | 'overlapping_time' | 'missing_shift_disposition';
 export type Timecard = TimecardSource & {
@@ -172,12 +177,27 @@ export function projectTimecard(source: unknown, observedAt: string): Timecard {
     return { id:v.id,kind:String(v.kind),status:v.status as TimecardCorrection['status'],reason:v.reason,revision:Number(v.revision),startAt,endAt };
   });
   const outcomes = source.shiftOutcomes === undefined ? [] : source.shiftOutcomes;
-  if (!Array.isArray(outcomes) || outcomes.length > 10000) throw new Error('Invalid shift outcomes');
-  const shiftOutcomes = outcomes.map((v): TimecardShiftOutcome => {
-    if (!record(v) || !text(v.assignmentId) || !text(v.locationId) || !text(v.date,10) ||
-        (v.status!=='UNRESOLVED' && v.status!=='APPROVED_CALLOUT')) throw new Error('Invalid shift outcome');
-    parsePeriod(v.date,v.date);
-    return {assignmentId:v.assignmentId,locationId:v.locationId,date:v.date,status:v.status};
+  const resolved = source.resolvedShiftOutcomes === undefined ? [] : source.resolvedShiftOutcomes;
+  if (!Array.isArray(outcomes) || !Array.isArray(resolved) || outcomes.length + resolved.length > 10000) {
+    throw new Error('Invalid shift outcomes');
+  }
+  const shiftOutcomes = [...outcomes, ...resolved].map((v, index): TimecardShiftOutcome => {
+    if (!record(v) || !text(v.assignmentId) || !text(v.locationId) || !text(v.date,10)) throw new Error('Invalid shift outcome');
+    const ordinary = v.status === 'UNRESOLVED' || v.status === 'APPROVED_CALLOUT';
+    const disposition = v.status === 'DID_NOT_WORK' || v.status === 'APPROVED_LEAVE';
+    if (!(index < outcomes.length ? ordinary : disposition)) throw new Error('Invalid shift outcome');
+    const date = parsePeriod(v.date,v.date).startDate;
+    const base:TimecardShiftOutcome={assignmentId:v.assignmentId,locationId:v.locationId,date,status:v.status as TimecardShiftOutcome['status']};
+    if (v.attendance===undefined && (v.status==='UNRESOLVED'||v.status==='APPROVED_CALLOUT')) return base;
+    const a=v.attendance;
+    if (!record(a)||v.status==='APPROVED_CALLOUT'||!text(a.operationId,36)||typeof a.noNotice!=='boolean'
+        ||(a.conflict!==null&&a.conflict!=='WORKED'&&a.conflict!=='LEAVE_CHANGED')
+        ||(a.leaveType!==null&&a.leaveType!=='SICK'&&a.leaveType!=='VACATION')
+        ||(a.conflict!==null)!==(v.status==='UNRESOLVED')
+        ||(v.status==='APPROVED_LEAVE'&&a.leaveType===null)) throw new Error('Invalid attendance outcome');
+    const startAt=instant(a.startAt),endAt=instant(a.endAt);
+    if (ns(endAt)<=ns(startAt)) throw new Error('Invalid attendance interval');
+    return {...base,attendance:{operationId:a.operationId,startAt,endAt,noNotice:a.noNotice,conflict:a.conflict,leaveType:a.leaveType}};
   });
   if (new Set(shiftOutcomes.map(outcome=>outcome.assignmentId)).size!==shiftOutcomes.length) throw new Error('Duplicate shift outcome');
   const issues = new Set<TimecardIssue>();

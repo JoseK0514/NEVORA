@@ -2,6 +2,8 @@
 export const MIN_PASSWORD_CHARACTERS = 15;
 export const MAX_PASSWORD_CHARACTERS = 1024;
 export type PasswordRejection = 'too_short'|'too_long'|'common'|'breached'|'employee_id'|'company_name'|'temporary_password';
+/** Canonical Unicode equivalence, preserving every space. */
+export function normalizePassword(value:string):string{return value.normalize('NFC');}
 export function passwordLength(value:string):number{return Array.from(value).length;}
 export function isPasswordRejection(value:unknown):value is PasswordRejection{
  return typeof value==='string'&&['too_short','too_long','common','breached','employee_id','company_name','temporary_password'].includes(value);

@@ -80,6 +80,7 @@ const en = {
   loginReplace: "We couldn’t start setting your new password. Try again in a minute.",
   loginDeleting: "This account is being deleted, so it can’t be used to sign in. Email support@thevelani.com with your deletion reference if you have questions.",
   /** After "Continue to sign in" on the setup finish (?activated=1): one step, one name ("set up", Phase 8). */
+  passwordUpdated: "Password updated. Sign in with your new password.",
   activated: "Your account is set up. Sign in to continue.",
   /** A session that ended (Phase 5, PB-005). The second sentence promises the way back only when there is one. */
   sessionEnded: "You were signed out to keep your account safe. Sign in to continue.",
@@ -247,6 +248,7 @@ const es: AuthCopy = {
   loginBusy: "Demasiados intentos. Por seguridad, pausamos el inicio de sesión durante 15 minutos. Si olvidaste tu contraseña, puedes restablecerla ahora.",
   loginReplace: "No pudimos empezar a crear tu nueva contraseña. Inténtalo de nuevo en un minuto.",
   loginDeleting: "Esta cuenta se está eliminando, así que no se puede usar para iniciar sesión. Si tienes preguntas, escribe a support@thevelani.com con tu referencia de eliminación.",
+  passwordUpdated: "Contraseña actualizada. Inicia sesión con tu contraseña nueva.",
   activated: "Tu cuenta está configurada. Inicia sesión para continuar.",
   sessionEnded: "Cerramos tu sesión para proteger tu cuenta. Inicia sesión para continuar.",
   sessionEndedReturn: "Cerramos tu sesión para proteger tu cuenta. Inicia sesión para continuar donde estabas.",
