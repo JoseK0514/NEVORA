@@ -64,6 +64,7 @@ async function runtimeRoles(client:BootstrapClient,spec:PendingCompanySpec){
   await client.query(`GRANT CONNECT ON DATABASE ${spec.databaseName} TO ${role.name}; GRANT USAGE ON SCHEMA public TO ${role.name}`);
   if(role===spec.app)await client.query(`GRANT EXECUTE ON FUNCTION onboarding_owner_claim(text,text,bigint,text,uuid,text,text) TO ${role.name}`);
   await client.query(`GRANT SELECT ON nevora_commerce_installation TO ${role.name}`);
+  await client.query(`GRANT EXECUTE ON FUNCTION workspace_timecard_day_boundary(text,date) TO ${role.name}`);
   if(role===spec.app)await client.query(`GRANT EXECUTE ON FUNCTION nevora_commerce_apply_capacity(text,text,text,integer) TO ${role.name}`);
   if(role===spec.app)await client.query(`GRANT EXECUTE ON FUNCTION conversation_apply(text,text,text,jsonb,text) TO ${role.name}`);
   if(role===spec.app&&quoted)await client.query(`GRANT SELECT,INSERT,UPDATE,DELETE ON ${quoted} TO ${role.name}`);

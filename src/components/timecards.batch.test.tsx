@@ -835,3 +835,12 @@ it('separates actionable missing shift time from in-progress and untouched cards
 it('names an empty attention filter without claiming there are no approvals',async()=>{
  transport();await mount();click('Needs attention, 0');expect(html()).toContain('No timecards need attention.');expect(html()).not.toContain('No approved timecards yet.');expect(commands).toEqual([]);
 });
+
+it('explains an actual skipped midnight and preserves the Monday daily label',async()=>{
+ const periodBoundaries=timecardDayBoundaries(period,'America/Puerto_Rico');
+ periodBoundaries[0]={date:period.startDate,timeZone:'America/Puerto_Rico',at:'2026-09-21T04:30:00Z',transition:{fromTimeZone:'America/Los_Angeles',effectiveAt:'2026-09-21T04:30:00Z'}};
+ const days=await sheetDays([punch('after','2026-09-21T04:30:00Z','2026-09-21T04:45:00Z')],{periodBoundaries});
+ expect(days).toEqual([['Mon 21','12:30 AM – 12:45 AM','15 min']]);
+ expect(html()).toContain('the business date changed at');
+ expect(html()).toContain('Hours before and after that instant stay separate.');
+});

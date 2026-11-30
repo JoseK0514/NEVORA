@@ -8,7 +8,7 @@ export type TimecardItem = { source:TimecardSource; card:Timecard; sourceHash:st
   state:'DRAFT'|'APPROVED'|'FINALIZED'|'REOPENED'|'NEEDS_REVIEW'; history:TimecardHistory[] };
 export type TimecardProjection = {weeklyHoursLimit?:number|null;paging?:CompleteReadManifest;state:'ready';observedAt:string;period:Period;cards:TimecardItem[]};
 export type TimecardsResult = (TimecardProjection & {validForMs:number})|{
-  state:'unavailable';reason:'access_denied'|'source_limit'|'read_failed'|'schema_missing'};
+  state:'unavailable';reviewedPeriod?:Period;reason:'calendar_reconciliation'|'access_denied'|'source_limit'|'read_failed'|'schema_missing'};
 const object = (v:unknown):v is Record<string,unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const uuid = (v:unknown):v is string => typeof v==='string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
 const sourceHash = (v:unknown):v is string => typeof v==='string' && /^[a-f0-9]{32}$/.test(v);

@@ -85,3 +85,13 @@ describe('period timecards', () => {
     }
   });
 });
+
+it('validates a skipped-midnight boundary at the actual eastward transition',()=>{
+ const period={startDate:'2026-09-28',endDate:'2026-09-28'};
+ const transition={date:'2026-09-28',timeZone:'America/Puerto_Rico',at:'2026-09-28T04:30:00Z',transition:{fromTimeZone:'America/Los_Angeles',effectiveAt:'2026-09-28T04:30:00Z'}};
+ const supplied=[transition,{date:'2026-09-29',timeZone:'America/Puerto_Rico',at:'2026-09-29T04:00:00Z'}];
+ expect(timecardDayBoundaries(period,'America/Puerto_Rico',supplied)[0]).toEqual(transition);
+ for(const changed of [{...transition,transition:undefined},{...transition,transition:{...transition.transition,effectiveAt:'2026-09-28T04:31:00Z'}},{...transition,transition:{...transition.transition,fromTimeZone:'America/Puerto_Rico'}}]){
+  expect(()=>timecardDayBoundaries(period,'America/Puerto_Rico',[changed,supplied[1]])).toThrow();
+ }
+});

@@ -1,3 +1,7 @@
+import {createPayrollExport} from '../../lib/payroll-export/service';
+import {projectPaidPayrollExport} from '../../lib/payroll-export/paid-time';
+import {stableExportJson} from '../../lib/payroll-export/json';
+import {readFile} from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { Temporal } from '@js-temporal/polyfill';
@@ -135,6 +139,115 @@ it('reviews a shift that ended after an eastward move on the same business date'
   if(result.state!=='ready')throw Error('Timecard read failed');
   expect(result.cards.find(item=>item.card.employeeId==='c34-a')?.card.shiftOutcomes)
     .toContainEqual(expect.objectContaining({assignmentId:'legacy:transition-day-shift',status:'UNRESOLVED'}));
+});
+
+// Fixed history is installed through the normal workspace trigger, with only its
+// clock expression pinned in this disposable database. History guards stay active.
+it.each([
+  ['same date','2026-09-29T18:00:00Z'],
+  ['midweek midnight','2026-09-29T04:30:00Z'],
+  ['Sunday to Monday','2026-09-28T04:30:00Z'],
+])('keeps punches and the missing assignment at the actual %s transition',async(_label,at)=>{
+  await f.q("DELETE FROM time_entries WHERE id='D3-T'");
+  await f.q("UPDATE workspaces SET time_zone='America/Los_Angeles'");
+  const transition=Temporal.Instant.from(at);
+  const previousDay=transition.subtract({nanoseconds:1}).toZonedDateTimeISO('America/Los_Angeles').toPlainDate().toString();
+  const nextDay=transition.toZonedDateTimeISO('America/Puerto_Rico').toPlainDate().toString();
+  await f.q(`INSERT INTO schedules(id,location_id,week_start,status,created_by)
+    VALUES('det-zone','loc-1',date_trunc('week',$1::date)::date,'PUBLISHED','c34-owner')`,[nextDay]);
+  const [definition]=await f.q<{sql:string}>("SELECT pg_get_functiondef('record_workspace_time_zone_change()'::regprocedure) AS sql");
+  await f.q(definition.sql.replaceAll('clock_timestamp()',`TIMESTAMPTZ '${at}'`));
+  await f.q("UPDATE workspaces SET time_zone='America/Puerto_Rico'");
+  await f.q(definition.sql);
+  await f.q(`INSERT INTO shifts(id,schedule_id,employee_id,date,start_time,end_time)
+    VALUES('det-transition-shift','det-zone','c34-a',$1,($2::timestamptz+interval '1 minute') AT TIME ZONE 'America/Puerto_Rico',($2::timestamptz+interval '15 minutes') AT TIME ZONE 'America/Puerto_Rico')`,[nextDay,at]);
+  for(const [id,start,end] of [['before',-30,-15],['after',30,45]] as const)await f.q(`INSERT INTO time_entries(id,employee_id,location_id,device_id,clock_in_at,clock_out_at,status)
+    VALUES($1,'c34-a','loc-1',$2,$3::timestamptz+($4::text||' minutes')::interval,$3::timestamptz+($5::text||' minutes')::interval,'CLOCKED_OUT')`,[id,f.devices[0].device.id,at,start,end]);
+  await f.q(`INSERT INTO time_entries(id,employee_id,location_id,device_id,clock_in_at,clock_out_at,status) VALUES('seam-micro','c34-b','loc-1',$1,$2::timestamptz-interval '1 microsecond',$2::timestamptz+interval '1 microsecond','CLOCKED_OUT')`,[f.devices[0].device.id,at]);
+  await f.q(`INSERT INTO break_entries(id,time_entry_id,break_start_at,break_end_at) VALUES('seam-break','seam-micro',$1::timestamptz-interval '1 microsecond',$1::timestamptz+interval '1 microsecond')`,[at]);
+  const days=[...new Set([previousDay,nextDay])],cards=[];
+  for(const day of days){const result=await readTimecards(owner,{startDate:day,endDate:day},f.db.executor);if(result.state!=='ready')throw Error('Expected ready transition cards');const seam=result.cards.find(item=>item.card.employeeId==='c34-b')!;expect(seam.card.recordedNanoseconds).toBe(previousDay===nextDay?'2000':'1000');expect(seam.card.breakNanoseconds).toBe(previousDay===nextDay?'2000':'1000');const card=result.cards.find(item=>item.card.employeeId==='c34-a');expect(card).toBeDefined();cards.push(card!);}
+  const next=cards.at(-1)!;
+  expect(next.card.shiftOutcomes).toContainEqual(expect.objectContaining({assignmentId:'legacy:det-transition-shift',status:'UNRESOLVED'}));
+  expect(cards.flatMap(c=>c.card.shiftOutcomes??[]).filter(s=>s.assignmentId==='legacy:det-transition-shift')).toHaveLength(1);
+  expect(cards.reduce((sum,c)=>sum+BigInt(c.card.recordedNanoseconds),BigInt(0))).toBe(BigInt('1800000000000'));
+  if(previousDay!==nextDay){expect(cards[0].card.endAt).toBe(transition.toString());expect(next.card.startAt).toBe(transition.toString());for(const c of cards)expect(c.card.recordedNanoseconds).toBe('900000000000');}
+  expect((await act('APPROVE',{startDate:nextDay,endDate:nextDay}))).toEqual({status:'blocked',reason:'missing_shift_disposition'});
+  const pending=await submitTimeCorrection(employee,{operationId:randomUUID(),kind:'MISSING_ENTRY',locationId:'loc-1',proposedStartAt:transition.add({minutes:1}).toString(),proposedEndAt:transition.add({minutes:15}).toString(),reason:'Fictional missed shift verified at calendar transition.'},f.db.executor);
+  if(pending.status!=='pending')throw Error('Expected missing-time correction');
+  expect((await reviewTimeCorrection(owner,{operationId:randomUUID(),requestId:pending.requestId,expectedRevision:1,decision:'APPROVE'},f.db.executor)).status).toBe('approved');
+  expect((await act('APPROVE',{startDate:nextDay,endDate:nextDay})).status).toBe('approved');
+  expect((await act('FINALIZE',{startDate:nextDay,endDate:nextDay})).status).toBe('finalized');
+  const finalized=await readTimecards(owner,{startDate:nextDay,endDate:nextDay},f.db.executor);if(finalized.state!=='ready')throw Error('Expected finalized card');
+  const item=finalized.cards.find(c=>c.card.employeeId==='c34-a')!;
+  const command={operationId:randomUUID(),startDate:nextDay,endDate:nextDay,profileId:null,profileRevision:0,cards:[{employeeId:'c34-a',revision:item.revision,sourceHash:item.sourceHash,finalizationOperationId:item.history[0].operationId}]};
+  const exported=await createPayrollExport(owner,command,f.db.executor);
+  expect(exported.model.rows[0].periodBoundaries).toEqual(item.card.periodBoundaries);
+  const paid=projectPaidPayrollExport(exported.model,{version:1,breakTreatments:[]});
+  expect(paid.rows[0].days?.map(day=>day.businessDate)).toEqual([nextDay]);
+  expect(paid.rows[0].recordedNanoseconds).toBe(item.card.recordedNanoseconds);
+  const frozen=stableExportJson(exported.model);
+  await f.q("UPDATE workspaces SET time_zone='America/Chicago'");
+  expect(stableExportJson((await createPayrollExport(owner,command,f.db.executor)).model)).toBe(frozen);
+  const after=await readTimecards(owner,{startDate:nextDay,endDate:nextDay},f.db.executor);if(after.state!=='ready')throw Error('Expected frozen card');
+  expect(after.cards.find(c=>c.card.employeeId==='c34-a')?.sourceHash).toBe(item.sourceHash);
+
+});
+
+it('keeps natural midnight and westward repeated dates on ordinary boundaries',async()=>{
+  await f.q("DELETE FROM time_entries WHERE id='D3-T'");
+  await f.q("UPDATE workspaces SET time_zone='UTC'");
+  await f.q("INSERT INTO schedules(id,location_id,week_start,status,created_by) VALUES('natural-zone','loc-1','2026-09-28','PUBLISHED','c34-owner')");
+  const [definition]=await f.q<{sql:string}>("SELECT pg_get_functiondef('record_workspace_time_zone_change()'::regprocedure) AS sql");
+  await f.q(definition.sql.replaceAll('clock_timestamp()',"TIMESTAMPTZ '2026-09-28T00:00:00Z'"));
+  await f.q("UPDATE workspaces SET time_zone='Africa/Abidjan'");
+  const [natural]=await f.q<{b:unknown}>("SELECT workspace_timecard_day_boundary('workspace-fuel','2026-09-28') b");
+  expect(natural.b).toEqual({date:'2026-09-28',timeZone:'Africa/Abidjan',at:'2026-09-28 00:00:00+00'});
+  await f.q(definition.sql.replaceAll('clock_timestamp()',"TIMESTAMPTZ '2026-09-28T04:30:00Z'"));
+  await f.q("UPDATE workspaces SET time_zone='America/Los_Angeles'");
+  const [west]=await f.q<{b:{transition?:unknown}}>("SELECT workspace_timecard_day_boundary('workspace-fuel','2026-09-28') b");
+  expect(west.b.transition).toBeUndefined();
+  await f.q(definition.sql);
+});
+
+it('refuses an open period before it could pin a conflicting future midnight',async()=>{
+  await f.q("DELETE FROM time_entries WHERE id='D3-T'");
+  await f.q("UPDATE workspaces SET time_zone='America/Los_Angeles'");
+  const today=Temporal.Now.plainDateISO('America/Los_Angeles').toString();
+  expect(await act('APPROVE',{startDate:today,endDate:today})).toEqual({status:'blocked',reason:'unresolved_time'});
+  expect(await f.q('SELECT operation_id FROM timecard_revisions')).toEqual([]);
+});
+
+it('preserves an imported conflicting reviewed boundary and identifies the retained period',async()=>{
+  await f.q("DELETE FROM time_entries WHERE id='D3-T'");await f.q("UPDATE workspaces SET time_zone='America/Los_Angeles'");
+  await f.q(`INSERT INTO time_entries(id,employee_id,location_id,device_id,clock_in_at,clock_out_at,status) VALUES('history','c34-a','loc-1',$1,'2026-09-22T12:00Z','2026-09-22T13:00Z','CLOCKED_OUT')`,[f.devices[0].device.id]);
+  expect((await act('APPROVE')).status).toBe('approved');expect((await act('FINALIZE')).status).toBe('finalized');const before=await card();
+  const command={...period,operationId:randomUUID(),profileId:null,profileRevision:0,cards:[{employeeId:'c34-a',revision:before.revision,sourceHash:before.sourceHash,finalizationOperationId:before.history[0].operationId}]};
+  const exported=await createPayrollExport(owner,command,f.db.executor);
+  // An imported/backdated history can conflict although normal chronological
+  // commands cannot finalize this future midnight before the actual move.
+  const [definition]=await f.q<{sql:string}>("SELECT pg_get_functiondef('record_workspace_time_zone_change()'::regprocedure) AS sql");
+  await f.q(definition.sql.replaceAll('clock_timestamp()',"TIMESTAMPTZ '2026-09-28T04:30:00Z'"));await f.q("UPDATE workspaces SET time_zone='America/Puerto_Rico'");await f.q(definition.sql);
+  expect(await readTimecards(owner,{startDate:'2026-09-28',endDate:'2026-09-28'},f.db.executor)).toEqual({state:'unavailable',reason:'calendar_reconciliation',reviewedPeriod:period});
+  expect((await card()).sourceHash).toBe(before.sourceHash);expect((await card()).card.endAt).toBe(before.card.endAt);
+  expect(await createPayrollExport(owner,command,f.db.executor)).toEqual(exported);
+});
+
+it('keeps ordinary single-zone sources identical to the previous source function',async()=>{
+  const migration=await readFile('db/migrations/0083_timezone_history.sql','utf8');
+  const definition=migration.slice(migration.indexOf('CREATE OR REPLACE FUNCTION nevora_timecard_source'),migration.indexOf('CREATE OR REPLACE FUNCTION nevora_timecard_command')).replace('FUNCTION nevora_timecard_source(','FUNCTION nevora_timecard_source_before_0087(');
+  await f.q(definition);
+  const [row]=await f.q<{same:boolean}>(`SELECT nevora_timecard_source('workspace-fuel','c34-a',$1,$2)=nevora_timecard_source_before_0087('workspace-fuel','c34-a',$1,$2) AS same`,[period.startDate,period.endDate]);
+  expect(row.same).toBe(true);
+});
+
+it('reads an ordinary hundred-person weekly roster through the current source',async()=>{
+  await f.q(`INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id)
+    SELECT 'calendar-roster-'||n,'Calendar','Fictional '||n,'555','EMPLOYEE','loc-1' FROM generate_series(1,100) n`);
+  const started=performance.now();const result=await readTimecards(owner,period,f.db.executor);
+  expect(result.state).toBe('ready');if(result.state!=='ready')throw Error('Expected ordinary roster');
+  expect(result.cards.filter(c=>c.card.employeeId.startsWith('calendar-roster-'))).toHaveLength(100);
+  console.log(JSON.stringify({scenario:'ordinary-100-person-week',milliseconds:performance.now()-started,cards:result.cards.length}));
 });
 
 describe('BL-20 published shifts with no effective time', () => {

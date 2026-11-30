@@ -20,7 +20,7 @@ export type TimecardShiftOutcome = {
   assignmentId: string; locationId: string; date: string;
   status: 'UNRESOLVED' | 'APPROVED_CALLOUT';
 };
-export type TimecardDayBoundary = { date: string; at: string; timeZone: string };
+export type TimecardDayBoundary = { date: string; at: string; timeZone: string; transition?: {fromTimeZone:string;effectiveAt:string} };
 export type TimecardSource = Period & {
   periodEndTimeZone?: string; periodBoundaries?: TimecardDayBoundary[];
   employeeId: string; employeeName: string; timeZone: string;
@@ -91,9 +91,18 @@ export function timecardDayBoundaries(period: Period, timeZone: string, supplied
         (index === 0 && point.timeZone !== timeZone)) throw new Error('Invalid timecard boundary');
     const expected = Temporal.ZonedDateTime.from({ timeZone: point.timeZone, year: day.year, month: day.month, day: day.day }, { disambiguation: 'later' }).toInstant();
     const at = Temporal.Instant.from(point.at);
-    if (!at.equals(expected) || (previous !== undefined && at.epochNanoseconds < previous)) throw new Error('Invalid timecard boundary instant');
+    let transition:TimecardDayBoundary['transition'];
+    if(point.transition!==undefined){
+      const change=point.transition;
+      if(!record(change)||!text(change.fromTimeZone,100)||!text(change.effectiveAt,100)||!at.equals(Temporal.Instant.from(change.effectiveAt)))throw new Error('Invalid timecard transition');
+      const before=at.subtract({nanoseconds:1}).toZonedDateTimeISO(change.fromTimeZone).toPlainDate();
+      const after=at.toZonedDateTimeISO(point.timeZone).toPlainDate();
+      if(at.equals(expected)||Temporal.PlainDate.compare(before,day)>=0||Temporal.PlainDate.compare(after,day)<0)throw new Error('Invalid timecard transition date');
+      transition={fromTimeZone:change.fromTimeZone,effectiveAt:at.toString()};
+    }else if(!at.equals(expected))throw new Error('Invalid timecard boundary instant');
+    if(previous !== undefined && at.epochNanoseconds < previous)throw new Error('Invalid timecard boundary instant');
     previous = at.epochNanoseconds;
-    return { date, timeZone: point.timeZone, at: at.toString() };
+    return { date, timeZone: point.timeZone, at: at.toString(),...(transition?{transition}:{}) };
   });
 }
 

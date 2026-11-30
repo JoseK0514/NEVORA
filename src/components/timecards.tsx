@@ -265,8 +265,10 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
       if(!response.ok)announceFailure(nevoraFailure(response));
       if(!response.ok&&originFailure(response)){commandRef.current=null;setPending(null);expireProtected();setFailed(false);setMessage(ORIGIN_LINE);return;}
       if(response.status===401||response.status===403){commandRef.current=null;setPending(null);expireProtected();setSignInRequired(true);setMessage(response.status===401?T.sessionEndedView:T.accessChangedView);return;}
+      const body=await response.json();
+      if(response.status===503&&body?.state==='unavailable'&&body.reason==='calendar_reconciliation'){expireProtected();setFailed(false);setMessage(T.calendarReconciliation(body.reviewedPeriod&&/^\d{4}-\d{2}-\d{2}$/.test(body.reviewedPeriod.startDate)&&/^\d{4}-\d{2}-\d{2}$/.test(body.reviewedPeriod.endDate)?`${body.reviewedPeriod.startDate} – ${body.reviewedPeriod.endDate}`:`${selected.startDate} – ${selected.endDate}`));return;}
       if(!response.ok)throw new Error('Unavailable');
-      const next=parseCurrentTimecards(await response.json(),selected);
+      const next=parseCurrentTimecards(body,selected);
       if(!isCurrent())return;
       const unchanged=preserve&&!!source.current&&timecardSourceKey(source.current.cards)===timecardSourceKey(next.cards);
       const remaining=started+next.validForMs-performance.now();
@@ -654,6 +656,7 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
             })}
           </section>
           <CorpCard id="tc-days" label={T.days}>
+            {openItem.card.periodBoundaries?.filter(boundary=>boundary.transition).map(boundary=><CorpBody key={boundary.date}><p className="c-tc-sheet__note">{T.calendarTransition(shortDate(boundary.date,T.locale),stampShort(boundary.at,boundary.timeZone,T),timeZoneLabel(boundary.transition!.fromTimeZone),timeZoneLabel(boundary.timeZone))}</p></CorpBody>)}
             {days.length?<ul className="c-rows" aria-label={T.daysWithTime}>{days.map(day=><li key={day.date}><div className="c-row c-tc-day">
               <span className="c-tc-day__date">{day.label}</span>
               <span className="c-row__main"><span className="c-row__detail"><span><CorpTime>{day.times}</CorpTime></span></span></span>
