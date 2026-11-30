@@ -233,10 +233,10 @@ export async function OwnerMemoWorkspace({ lang, proof, query }: { lang: AuthLan
   return <MemoShell lang={lang} title={newMemo ? t('New memo','Nuevo memorando') : t('Memos','Memorandos')}
     back={{ href:newMemo ? ownerMemos : '/app/employees',label:newMemo ? t('Memos','Memorandos') : t('Team','Equipo') }}
     actions={!newMemo && <CorpButtonLink href={memoHref(ownerMemos,{ view:'new' })} prefetch={false}>{t('New memo','Nuevo memorando')}</CorpButtonLink>}>
-    {!newMemo && <CorpSegments label={t('Memo sections','Secciones de memorandos')} items={memoTabs.map(item=>({
+    {!newMemo && <div className="memo-segments"><CorpSegments label={t('Memo sections','Secciones de memorandos')} items={memoTabs.map(item=>({
       key:item,href:memoHref(ownerMemos,{ tab:item }),current:tab===item,prefetch:false,ariaLabel:labels[item],
       label:<><span className="memo-tab-full">{labels[item]}</span><span className="memo-tab-compact">{compact[item]}</span></>,
-    }))} />}
+    }))} /></div>}
     {newMemo ? <CreateMemo proof={proof} lang={lang} query={query} /> :
       tab==='employees' ? <EmployeesTab proof={proof} lang={lang} query={query} /> :
       tab==='templates' ? <TemplatesTab proof={proof} lang={lang} query={query} /> :

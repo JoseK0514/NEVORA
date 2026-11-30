@@ -56,7 +56,8 @@ function Draft({ memo, lang, proof, preview }: { memo: MemoDetail; lang: AuthLan
       </MemoForm>
       <details className="memo-fold"><summary>{t('Discard draft','Descartar borrador')}</summary>
         <MemoForm intent={createMemoIntent(proof,'discard',memo.id,memo.revision)} lang={lang}>
-          <p>{t('Discard this unsent draft?','¿Descartar este borrador sin enviar?')}</p>
+          <label className="memo-check"><input type="checkbox" name="confirmDiscard" value="yes" required />
+            {t('I want to discard this draft.','Quiero descartar este borrador.')}</label>
           <div className="memo-actions"><button type="submit" className="memo-button memo-button--danger">{t('Discard this draft','Descartar este borrador')}</button></div>
         </MemoForm>
       </details>
@@ -180,7 +181,7 @@ export function MemoDocumentPage({ memo, lang, proof, owner, preview }: {
           {owner && memo.attendanceChanged && <p className="memo-note">{t('Attendance changed since this memo was sent. Review the underlying record before leaving this copy active.','El registro de asistencia cambió desde el envío. Revisa el registro antes de dejar activa esta copia.')}</p>}
           <Contents memo={memo} lang={lang} />
           <div className="memo-actions">
-            <a className="memo-link" href={'/api/employee-memos/'+memo.id}>{t('Download memo','Descargar memorando')}</a>
+            <a className="memo-link" href={'/api/employee-memos/'+memo.id} download>{t('Download memo','Descargar memorando')}</a>
             {owner && memo.attendanceChanged && <Link className="memo-link" href={timecardHref(memo)} prefetch={false}>{t('Open timecards','Abrir tarjetas de tiempo')}</Link>}
             {owner && <Link className="memo-link" prefetch={false}
               href={memoHref(base,{ tab:'employees',employee:memo.employeeId })}>{t('Employee history','Historial del empleado')}</Link>}

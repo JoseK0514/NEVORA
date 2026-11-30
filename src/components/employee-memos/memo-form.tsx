@@ -1,20 +1,25 @@
 'use client';
 
-import { useActionState, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useActionState, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { AuthLang } from '@/lib/auth-copy';
 import { recordMemoView, submitMemo } from '@/lib/employee-memos/actions';
-import { initialMemoState, memoText, type MemoAction, type MemoFields, type MemoTemplate } from '@/lib/employee-memos/model';
+import { initialMemoState, memoText, type MemoAction, type MemoFields, type MemoFormState, type MemoTemplate } from '@/lib/employee-memos/model';
 
 export type MemoIntent = { action: MemoAction; id: string; revision: number; operation: string; signature: string };
 const entries = (intent: MemoIntent) => Object.entries(intent).map(([key, value]) => [key, String(value)] as const);
 
+const FormError = createContext<MemoFormState>(initialMemoState);
+
 export function MemoForm({ intent, children, lang }: { intent: MemoIntent; children: ReactNode; lang: AuthLang }) {
   const [state, action, pending] = useActionState(submitMemo, initialMemoState);
-  return <form action={action} className="memo-form">
+  const feedback = pending ? initialMemoState : state;
+  return <form action={action} className="memo-form" noValidate>
     {entries(intent).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
-    <fieldset disabled={pending} className="memo-fieldset" aria-busy={pending || undefined}>{children}</fieldset>
+    <FormError.Provider value={feedback}>
+      <fieldset disabled={pending} className="memo-fieldset" aria-busy={pending || undefined}>{children}</fieldset>
+    </FormError.Provider>
     <p className="memo-progress" role="status">{pending ? memoText(lang, 'Saving…', 'Guardando…') : ''}</p>
-    <p className="memo-error" role="alert">{pending ? '': state.error}</p>
+    <p className={feedback.field ? 'memo-error c-sr' : 'memo-error'} role="alert">{feedback.error}</p>
   </form>;
 }
 
@@ -34,10 +39,17 @@ export function MemoInput({ name, label, max, initial = '', area, required, type
   name: string; label: string; max?: number; initial?: string; area?: boolean; required?: boolean; type?: string; placeholder?: string;
 }) {
   const [value,setValue] = useState(initial);
-  return <label className="memo-field"><span>{label}</span>
-    {area ? <textarea name={name} value={value} rows={3} maxLength={max} required={required} placeholder={placeholder} onChange={event=>setValue(event.target.value)} /> :
-      <input name={name} value={value} type={type} maxLength={max} required={required} placeholder={placeholder} onChange={event=>setValue(event.target.value)} />}
-  </label>;
+  const feedback = useContext(FormError);
+  const error = feedback.field === name ? feedback.error : undefined;
+  const id = useId(), errorId = id+'-error';
+  const fieldProps = { id,name,value,maxLength:max,required,placeholder,
+    'aria-invalid':error ? true : undefined, 'aria-describedby':error ? errorId : undefined };
+  return <div className="memo-field">
+    <label htmlFor={id}>{label}</label>
+    {area ? <textarea {...fieldProps} rows={3} onChange={event=>setValue(event.target.value)} /> :
+      <input {...fieldProps} type={type} onChange={event=>setValue(event.target.value)} />}
+    {error && <small className="memo-field-error" id={errorId}>{error}</small>}
+  </div>;
 }
 
 function MemoCategorySelect({ lang, initial }: { lang: AuthLang; initial: MemoFields['category'] }) {

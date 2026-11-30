@@ -8,7 +8,7 @@ import { getParam, type MemoQuery } from '@/components/employee-memos/workspace'
 
 // Memo subjects never become browser history entries.
 export async function generateMetadata({ searchParams }: { searchParams: Promise<MemoQuery> }) {
-  return { title: getParam(await searchParams,'view')==='preview' ? 'Preview memo' : 'Team memos' };
+  return { title: getParam(await searchParams, 'view')==='preview' ? 'Preview memo' : 'Team memos' };
 }
 export default async function OwnerMemoPage({ params, searchParams }: { params: Promise<{memoId:string}>; searchParams: Promise<MemoQuery> }) {
   if (!employeeMemosEnabled()) notFound();

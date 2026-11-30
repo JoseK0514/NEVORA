@@ -18,7 +18,7 @@ const templateId = (value: string) => /^[a-z0-9-]{1,64}$/.test(value);
 async function submit(form: FormData, isView = false): Promise<MemoFormState> {
   const lang = await readPageLang();
   const t = (en: string, es: string) => memoText(lang, en, es);
-  const error = (message: string) => ({ error: message });
+  const error = (message: string, field?: string) => ({ error: message, field });
   const denied = () => error(t('Your access changed. Reopen Memos and try again.', 'Tu acceso cambió. Vuelve a abrir Memorandos e inténtalo de nuevo.'));
   const invalid = () => error(t('Check the required fields and try again.', 'Revisa los campos obligatorios e inténtalo de nuevo.'));
   const action = field(form, 'action') as MemoAction;
@@ -45,18 +45,22 @@ async function submit(form: FormData, isView = false): Promise<MemoFormState> {
     const nextStep = field(form, 'nextStep');
     const category = field(form, 'category');
     const complete = action === 'template_save' || field(form, 'next') === 'preview';
-    if (!hasText(subject, 140, complete) || !hasText(facts, 4000, action === 'save' && complete) || !hasText(nextStep, 2000) ||
-      !['general','attendance'].includes(category)) return invalid();
+    if (!hasText(subject,140,complete)) return error(t('Enter a subject of up to 140 characters.','Escribe un asunto de hasta 140 caracteres.'),'subject');
+    if (!hasText(facts,4000,action==='save' && complete)) return error(t('Describe what happened in up to 4,000 characters.','Describe lo que ocurrió en hasta 4,000 caracteres.'),'facts');
+    if (!hasText(nextStep,2000)) return error(t('Keep the next step under 2,000 characters.','Escribe el próximo paso en hasta 2,000 caracteres.'),'nextStep');
+    if (!['general','attendance'].includes(category)) return invalid();
     Object.assign(command, { subject, facts, nextStep, category });
     if (action === 'save') {
       const employeeId = field(form, 'employeeId');
       const incidentDate = field(form, 'incidentDate');
       const expectation = field(form, 'expectation');
-      if (!isMemoEmployeeId(employeeId) || ((complete || !!incidentDate) && !isIncidentDate(incidentDate)) || !hasText(expectation, 500)) return invalid();
+      if ((complete || !!incidentDate) && !isIncidentDate(incidentDate)) return error(t('Enter the date of the incident.','Ingresa la fecha del incidente.'),'incidentDate');
+      if (!hasText(expectation,500)) return error(t('Keep the expectation under 500 characters.','Escribe la expectativa en hasta 500 caracteres.'),'expectation');
+      if (!isMemoEmployeeId(employeeId)) return invalid();
       Object.assign(command, { employeeId, incidentDate: incidentDate || null, expectation });
     } else {
       const name = field(form, 'name');
-      if (!hasText(name, 100, true)) return invalid();
+      if (!hasText(name,100,true)) return error(t('Enter a template name of up to 100 characters.','Escribe un nombre de hasta 100 caracteres.'),'name');
       command.name = name;
     }
   }
@@ -68,6 +72,9 @@ async function submit(form: FormData, isView = false): Promise<MemoFormState> {
     });
     if (field(form, 'confirmRecipient') !== 'yes') return error(t('Confirm the recipient before sending.', 'Confirma la persona antes de enviar.'));
   }
+  if (action === 'discard' && field(form,'confirmDiscard')!=='yes') {
+    return error(t('Confirm you want to discard this draft.','Confirma que quieres descartar este borrador.'));
+  }
   if (action === 'review') {
     const cursor = field(form, 'reviewCursor');
     if (!/^\d{1,19}$/.test(cursor)) return invalid();
@@ -75,7 +82,9 @@ async function submit(form: FormData, isView = false): Promise<MemoFormState> {
   }
   if (action === 'withdraw' || action === 'restrict' || action === 'respond') {
     const note = field(form, 'note');
-    if (!hasText(note, 4000, true)) return invalid();
+    if (!hasText(note,4000,true)) return error(action === 'respond'
+      ? t('Enter your response.','Escribe tu respuesta.')
+      : t('Enter a reason.','Escribe un motivo.'),'note');
     command.note = note;
   }
 

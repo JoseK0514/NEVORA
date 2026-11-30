@@ -63,7 +63,7 @@ export type MemoAction = 'save' | 'send' | 'discard' | 'replace' | 'withdraw' | 
   'view' | 'acknowledge' | 'decline' | 'respond' | 'template_save' | 'template_delete';
 export type CommandStatus = 'ok' | 'invalid' | 'denied' | 'conflict' | 'busy' | 'attendance_hold' | 'verify_attendance';
 export type MemoResult = { status: CommandStatus; memoId?: string; templateId?: string };
-export type MemoFormState = { error?: string };
+export type MemoFormState = { error?: string; field?: string };
 export const initialMemoState: MemoFormState = {};
 
 export const isMemoId = (value: string) => /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
