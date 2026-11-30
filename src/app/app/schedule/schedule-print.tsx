@@ -52,16 +52,17 @@ export function SchedulePrint({ workspaceName, timeZone, locationName, dates, la
   const range = ({startTime, endTime}: Pick<PrintedShift, "startTime" | "endTime">) =>
     times(formatTimeRange(startTime, endTime), lang);
   const status = (id: string, draft: boolean) => draft ? schedule.draft : changed.has(id) ? labels.changed : "";
+  const separator = <span aria-hidden="true"> · </span>;
   const detail = (value: string | undefined) => value ? <span>{value}</span> : null;
   const week = dateRange(dates[0], dates[dates.length - 1], {year: "end", locale: lang === "es" ? "es-PR" : "en-US"});
 
   return <section className="schedule-print" lang={lang} aria-labelledby="schedule-print-heading">
-    <h1 id="schedule-print-heading">{schedule.title} · {week}</h1>
-    <p>{workspaceName} · {locationName} · {schedule.timesIn(timeZone.replaceAll("_", " "))}</p>
+    <h1 id="schedule-print-heading">{schedule.title}{separator}{week}</h1>
+    <p>{workspaceName}{separator}{locationName}{separator}{schedule.timesIn(timeZone.replaceAll("_", " "))}</p>
     {locations?.map(location => <PrintTable key={location.id} heading={labels.shift} caption={location.name} dates={dates} lang={lang}>
-      {[...location.rows.map(row => ({label: range(row), cells: row.cells})),
-        ...(location.other.some(cell => cell.people.length) ? [{label: labels.other, cells: location.other}] : []),
-      ].map(row => <tr key={row.label}>
+      {[...location.rows.map(row => ({key: `${row.startTime}|${row.endTime}`, label: range(row), cells: row.cells})),
+        ...(location.other.some(cell => cell.people.length) ? [{key: "other", label: labels.other, cells: location.other}] : []),
+      ].map(row => <tr key={row.key}>
         <th scope="row">{row.label}</th>
         {row.cells.map(cell => <td key={cell.date}>
           {cell.people.map(person => {
