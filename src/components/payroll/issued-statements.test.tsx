@@ -28,3 +28,14 @@ it.each(['en','es'] as const)('allows sharing without issuer or reference in %s'
  for(const field of ['issuer','reference']){const input=html.match(new RegExp('<input[^>]*name="'+field+'"[^>]*>'))?.[0];expect(input).toBeTruthy();expect(input).not.toContain('required');}
  expect(html).not.toMatch(/Provider reference|Referencia del proveedor|ask your provider|pide un PDF estático a tu proveedor/);
 });
+
+it.each(['en','es'] as const)('keeps the upload short and puts optional document details after the PDF in %s',lang=>{
+ const html=renderToStaticMarkup(<PortalLangProvider lang={lang}><IssuedStatements actorId="owner" employees={[{id:'fictional',name:'Fictional Employee'}]}/></PortalLangProvider>);
+ const optional=html.match(/<details[^>]*>[\s\S]*?<\/details>/)?.[0];
+ expect(optional).toBeDefined();
+ expect(optional).toContain('name="issuer"');
+ expect(optional).toContain('name="reference"');
+ expect(optional).not.toMatch(/name="(?:pdf|startDate|endDate|payday|confirmed)"/);
+ expect(html.indexOf('name="pdf"')).toBeLessThan(html.indexOf('<details'));
+ expect(html).not.toContain(lang==='en'?'Up to 100 statements per page.':'Hasta 100 comprobantes por página.');
+});

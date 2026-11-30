@@ -4,7 +4,14 @@ import {listEmployees} from '@/lib/data/employees';
 import {payrollFeatureEnabled} from '@/lib/payroll/service';
 import {moduleGate} from '@/lib/workspace-presentation/current.server';
 import {IssuedStatements} from '@/components/payroll/issued-statements';
+import {readPageLang} from '@/lib/i18n/page-lang.server';
 import '../payroll-workflow.css';
+
+export async function generateMetadata(){
+ const lang=await readPageLang();
+ return {title:lang==='es'?'Comprobantes emitidos':'Issued pay statements'};
+}
+
 export default async function IssuedStatementsPage(){
  const session=await requireSession();if(session.role!=='OWNER'||!payrollFeatureEnabled())notFound();
  const closed=await moduleGate('payStatements');if(closed)return closed;
