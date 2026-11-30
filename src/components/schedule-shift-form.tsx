@@ -97,7 +97,8 @@ function ShiftFields({ props, row, addedAs, addRow, unassigned }: {
   const [location, setLocation] = useState(props.locationId ?? "");
   // A location Manager's people are limited to the chosen place (each carries the places they can work).
   const worksAt = (item: ShiftFormChoice, place: string) => !place || !item.locationIds || item.locationIds.includes(place);
-  const active = everyone.filter(item => worksAt(item, location));
+  const active = everyone.filter(item => worksAt(item, location) &&
+    (!props.allowUnassigned||!position||item.positionIds?.includes(position)));
   const [day, setDay] = useState(props.date);
   const [start, setStart] = useState(props.startTime ?? "");
   const [end, setEnd] = useState(props.endTime === "24:00" ? "00:00" : props.endTime ?? "");
@@ -121,7 +122,7 @@ function ShiftFields({ props, row, addedAs, addRow, unassigned }: {
       inherited.current = { start: false, end: false };
     }
     setPerson(next);
-    setPosition(current => positionAfterEmployeeChange({ positionId: current, nextEmployeeId: next, employees, positions }));
+    if (!props.allowUnassigned||next) setPosition(current => positionAfterEmployeeChange({ positionId: current, nextEmployeeId: next, employees, positions }));
     setLead(current => designatedLeadAfterEmployeeChange({ checked: current, nextEmployeeId: next, employees }));
   };
   const changeLocation = (next: string) => {
@@ -136,7 +137,7 @@ function ShiftFields({ props, row, addedAs, addRow, unassigned }: {
           {/* Review B2 (NV-325): before a person is chosen, a person glyph (an empty grey disc read as a broken image). */}
           <span className={name ? "c-av" : "c-av c-av--grey"} aria-hidden="true">{name ? initialsOf(name) : <UserIcon size={16} weight="bold" />}</span>
           <select id={id("person")} className="c-in" name={field("employeeId")} value={person} required autoComplete="off" onChange={event => { changePerson(event.target.value); }}>
-            <option value="" disabled>{w.chooseSomeone}</option>
+            <option value="" disabled={!props.allowUnassigned}>{w.chooseSomeone}</option>
             {active.map(item => <option key={item.id} value={item.id}>{`${item.firstName} ${item.lastName}`}</option>)}
           </select>
           {/* Gaps G62: a native select can't wrap. Where the field is narrow for its text (a phone, 200% text) the chosen

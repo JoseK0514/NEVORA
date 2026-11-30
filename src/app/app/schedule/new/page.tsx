@@ -179,7 +179,7 @@ export default async function NewShiftPage({
   ]));
   if(source.state==='unavailable')return <OperationalUnavailable lang={lang} title={t.unavailable} reason={source.reason}/>;
   const [employees,locations,positions]=source.data;
-  const locationId = locations.some(location => location.id === params.locationId) ? params.locationId! : "";
+  const locationId = locations.some(location => location.id === params.locationId) ? params.locationId! : locations.length===1?locations[0].id:"";
   // W2: Back returns to the day and person the form was opened for, when it was opened for one.
   const cancelHref = `/app/schedule?week=${weekStart}${locationId ? `&location=${encodeURIComponent(locationId)}` : ""}${params.date === date ? `&day=${date}` : ""}${params.employeeId ? `#schedule-employee-${encodeURIComponent(params.employeeId)}` : ""}`;
   // Release 1 (board O-AddShift): Add shift is the same sheet as Edit shift. Cancel, Add shift and Save in the bar, then

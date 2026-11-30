@@ -21,6 +21,13 @@ describe('Build week', () => {
     expect(reviewBuildWeek([row], [{...existing, positionId: 'cook'}]).rows[0].add).toBe(2);
   });
 
+  it('credits a shift ending at midnight regardless of its equivalent stored time', () => {
+    const midnight = {...row,startTime:'18:00',endTime:'00:00',people:1};
+    const stored = {...existing,startTime:'18:00',endTime:'24:00'};
+    expect(reviewBuildWeek([midnight],[stored]).rows[0]).toMatchObject({assigned:1,add:0});
+    expect(()=>parseBuildWeekRows('2026-11-30',[midnight,{...midnight,endTime:'24:00'}])).toThrow('DUPLICATE_WEEK_ROW');
+  });
+
   it('flags a reduction without dropping existing assignments, drafts or request openings', () => {
     const result = reviewBuildWeek([{...row, people: 1}], [
       {...existing, count: 2},

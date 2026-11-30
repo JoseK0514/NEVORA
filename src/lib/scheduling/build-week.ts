@@ -16,7 +16,8 @@ export type BuildWeekReview = {rows: BuildWeekReviewRow[]; outsidePlan: PlannedS
 export const buildWeekLimit = 350;
 export const shiftPeopleLimit = 40;
 const keys = 'date,endTime,locationId,people,positionId,startTime';
-const interval = (x: ShiftTerms) => JSON.stringify([x.locationId,x.date,x.startTime,x.endTime]);
+const interval = ({locationId,date,startTime,endTime}:ShiftTerms) =>
+  JSON.stringify([locationId,date,startTime,endTime==='24:00'&&startTime!=='00:00'?'00:00':endTime]);
 export const buildWeekKey = (x: ShiftTerms) => JSON.stringify([interval(x),x.positionId]);
 export const safeBuildId = (x: unknown): x is string =>
   typeof x === 'string' && x.length > 0 && x.length <= 200 && x.trim() === x && !/[\p{Cc}\p{Cf}]/u.test(x);

@@ -9,6 +9,7 @@ import {safeBuildId} from '../scheduling/build-week';
 import {validateShift} from '../scheduling/validate-shift';
 import {workforcePermissionStatements} from '../workforce/authority.server';
 import {buildGuard,buildUuid,planEmployeeLock,planOpeningColumns,planReceipt,readPlanOpening,type PlanOpening} from './build-week.server';
+import {ManualAssignmentConflictError} from './manual-assignment-validation';
 import {managementSessionStatements} from './management-session';
 import {scheduleWeekLockStatements} from './notification-transactions';
 import {getShiftValidationContext,insertManualShifts} from './schedules';
@@ -42,10 +43,10 @@ export async function readOwnPlanRequests(proof:SessionMutationProof, intakeOpen
     text:`SELECT `+planOpeningColumns+`,l.name AS place,p.name AS position,
       CASE WHEN r.state='PENDING' AND o.starts_at<=clock_timestamp() THEN 'CLOSED' ELSE r.state END AS "requestState",
       (`+employeeCandidate+`) AS requestable,
-      EXISTS(SELECT FROM schedule_publication_revision_shifts a WHERE a.source_shift_id=r.assignment_id
+      EXISTS(SELECT FROM schedule_publication_revision_shifts a WHERE a.source_shift_id=r.assignment_id AND a.employee_id=r.employee_id
         AND a.revision_id=(SELECT latest.id FROM schedule_publication_revisions latest
           WHERE latest.week_start=o.week_start ORDER BY latest.revision_number DESC LIMIT 1)) AS published,
-      EXISTS(SELECT FROM shifts a WHERE a.id=r.assignment_id) AS "assignmentExists"
+      EXISTS(SELECT FROM shifts a WHERE a.id=r.assignment_id AND a.employee_id=r.employee_id) AS "assignmentExists"
       FROM schedule_plan_openings o JOIN locations l ON l.id=o.location_id AND l.workspace_id=o.workspace_id
       LEFT JOIN positions p ON p.id=o.position_id AND p.workspace_id=o.workspace_id
       LEFT JOIN schedule_plan_requests r ON r.workspace_id=o.workspace_id AND r.opening_id=o.id AND r.employee_id=$3
@@ -71,7 +72,7 @@ export async function changeOwnPlanRequest(proof:SessionMutationProof, id:string
       WHERE o.workspace_id=$1 AND o.id=$2 AND (`+employeeCandidate+`))`,'changed',
       [workspace.id,id,actor,workspace.timeZone]),...session]);
     const validation = await validatePlannedAssignment(opening,actor,executor);
-    if (validation.validation.blockers.length) throw new PlanAssignmentError(validation.validation.blockers[0].message);
+    rejectBlockers(validation.validation);
   }
   await mutationTransaction(executor,[
     ...workspaceReadGuard(workspace),...scheduleWeekLockStatements([opening.week]),planEmployeeLock(actor),...session,
@@ -120,6 +121,21 @@ export async function readPlanPeople(proof:SessionMutationProof,week:string,loca
 
 export class PlanAssignmentError extends Error {}
 
+type ScheduleValidation=ReturnType<typeof validateShift>;
+const warnings=(validation:ScheduleValidation)=>({status:'warnings' as const,
+  messages:validation.warnings.map(issue=>issue.message),codes:validation.warnings.map(issue=>issue.code),
+  hours:validation.projectedHours.map(x=>x.projectedHours),
+});
+
+class PlanWarningReview extends Error {
+  constructor(readonly result:ReturnType<typeof warnings>) {super('Review schedule warnings');}
+}
+
+function rejectBlockers(validation:ScheduleValidation) {
+  const issue=validation.blockers[0];
+  if (issue) throw new ManualAssignmentConflictError(issue.code,issue.message,issue.details);
+}
+
 async function validatePlannedAssignment(opening:PlanOpening,employeeId:string,executor:SqlExecutor) {
   const candidate={...opening,employeeId,positionId:opening.positionId ?? undefined,isDesignatedLead:false};
   const source=await getShiftValidationContext({...candidate,weekStart:opening.week,endDate:addDays(opening.date,1)},executor);
@@ -153,16 +169,19 @@ export async function assignPlanOpening(proof:SessionMutationProof,input:{openin
     (request && (opening.state!=='REQUESTS'||Date.parse(opening.startsAt)<=Date.now()))) throw new Error('BUILD_WEEK_CHANGED');
 
   const {candidate,validation}=await validatePlannedAssignment(opening,employeeId,executor);
-  if (validation.blockers.length) throw new PlanAssignmentError(validation.blockers[0].message);
-  if (validation.warnings.length && !confirmWarnings) return {status:'warnings' as const,
-    messages:validation.warnings.map(issue=>issue.message),hours:validation.projectedHours.map(x=>x.projectedHours)};
+  rejectBlockers(validation);
+  if (validation.warnings.length && !confirmWarnings) return warnings(validation);
+
 
   try {
-    await insertManualShifts({proof,actorEmployeeId:actor,weekStart:opening.week},[candidate],executor,([id]):SqlStatement[] => [
+    await insertManualShifts({proof,actorEmployeeId:actor,weekStart:opening.week},[candidate],executor,{
+      review:current=>{if (!confirmWarnings&&current.warnings.length) throw new PlanWarningReview(warnings(current));},
+      finish:([id]):SqlStatement[]=>[
       ...guards,
       buildGuard(`EXISTS(SELECT FROM schedule_plan_openings o WHERE o.workspace_id=$1 AND o.id=$2
         AND o.state=$4 AND o.remaining>0 AND o.time_zone=$5
         AND (o.state='PRIVATE' OR o.starts_at>clock_timestamp())
+        AND NOT EXISTS(SELECT FROM schedules sc WHERE sc.location_id=o.location_id AND sc.week_start=o.week_start AND sc.status='ARCHIVED')
         AND (NOT $6::boolean OR (
           (`+employeeEligible+`) AND EXISTS(SELECT FROM schedule_plan_requests r
             WHERE r.workspace_id=o.workspace_id AND r.opening_id=o.id AND r.employee_id=$3 AND r.state='PENDING'))))`,
@@ -179,10 +198,11 @@ export async function assignPlanOpening(proof:SessionMutationProof,input:{openin
           AND r.workspace_id=o.workspace_id AND r.opening_id=o.id AND r.state='PENDING'`,
        values:[workspace.id,openingId]},
       planReceipt(workspace.id,operationId,actor,commandHash,{added:1}),
-    ]);
+    ]});
     return {status:'saved' as const};
   } catch(error) {
     if (await replay()) return {status:'saved' as const};
+    if (error instanceof PlanWarningReview) return error.result;
     throw error;
   }
 }

@@ -10,6 +10,7 @@ import {reviewBuildWeekAction,saveBuildWeekAction} from '@/app/app/schedule/buil
 import {addDays} from '@/lib/date-utils';
 import {expandWeekPattern,type BuildWeekPattern,type BuildWeekRow,type BuildWeekReviewRow} from '@/lib/scheduling/build-week';
 import type {BuildReviewResult} from '@/lib/data/build-week.server';
+import {rosterHref} from '@/lib/scheduling/roster-return';
 import styles from './build-week.module.css';
 
 type Item={id:string;name:string};
@@ -36,7 +37,7 @@ const words={
     count:(r:BuildWeekReviewRow)=>r.people+' needed · '+r.assigned+' assigned · '+r.private+' private · '+r.requests+' open for requests',
     excess:(n:number)=>n+' more than planned. Existing shifts are kept.',
     inactive:(n:number)=>n+' inactive assignees. Check these shifts in Schedule.',
-    outside:'Existing shifts outside these hours are kept.',openings:'Manage openings',noLocations:'Add a location in Settings to build a week.',
+    outside:'Existing shifts outside these hours are kept.',viewDay:'View day in Schedule (opens in a new tab)',openings:'Manage openings',noLocations:'Add a location in Settings to build a week.',
     changed:'The schedule changed. Your entries are still here. Review the week again.',
     invalid:'Check each shift’s days, hours, and number of people.',
     duplicate:'Two rows have the same hours, day, and position. Set the number of people in one row.',
@@ -62,7 +63,7 @@ const words={
     count:(r:BuildWeekReviewRow)=>r.people+' necesarios · '+r.assigned+' asignados · '+r.private+' privados · '+r.requests+' abiertos',
     excess:(n:number)=>n+' más de lo previsto. Los turnos se mantienen.',
     inactive:(n:number)=>n+' personas asignadas están inactivas. Revisa sus turnos en el horario.',
-    outside:'Se mantienen los turnos fuera de estas horas.',openings:'Administrar turnos',noLocations:'Añade una localidad en Ajustes para planificar la semana.',
+    outside:'Se mantienen los turnos fuera de estas horas.',viewDay:'Ver día en el horario (abre en otra pestaña)',openings:'Administrar turnos',noLocations:'Añade una localidad en Ajustes para planificar la semana.',
     changed:'El horario cambió. Tus datos siguen aquí. Revisa la semana de nuevo.',
     invalid:'Revisa los días, las horas y la cantidad de personas de cada turno.',
     duplicate:'Dos filas tienen las mismas horas, día y puesto. Indica la cantidad de personas en una sola fila.',
@@ -166,9 +167,12 @@ export function BuildWeekForm({week,locations,positions,preferredLocation,back,l
     } catch {setFailure(w.unavailable);}
     finally {ref.current=false;setSaving(null);}
   }
-  function returnToEditor(id=location) {
+  function returnToEditor(id=location,dayRow?:BuildWeekReviewRow) {
     select(id);clear();
-    requestAnimationFrame(()=>document.getElementById(key+'-location')?.focus());
+    const index=(draft[id]??rows).findIndex(row=>dayRow&&row.startTime===dayRow.startTime&&row.endTime===dayRow.endTime&&
+      row.positionId===dayRow.positionId&&row.days.some(day=>addDays(week,day)===dayRow.date));
+    const focusId=index<0?key+'-location':key+'-start-'+index;
+    requestAnimationFrame(()=>document.getElementById(focusId)?.focus());
   }
 
   if (!locations.length) return <CorpCard><CorpBody><p>{w.noLocations}</p></CorpBody></CorpCard>;
@@ -196,7 +200,8 @@ export function BuildWeekForm({week,locations,positions,preferredLocation,back,l
             {row.excess?<span>{w.excess(row.excess)}</span>:null}
             {row.inactive?<span>{w.inactive(row.inactive)}</span>:null}
             {problems.map(({code})=><span key={code}>{w[code+'Problem' as 'locationProblem'|'positionProblem'|'archivedProblem'|'timeProblem']}</span>)}
-            {row.excess||row.inactive||problems.length?<CorpButton type="button" kind="secondary" onClick={()=>returnToEditor(place.id)}>{w.edit}</CorpButton>:null}
+            {row.excess||row.inactive?<CorpButtonLink kind="secondary" href={rosterHref(week,place.id,row.date)} target="_blank" rel="noopener">{w.viewDay}</CorpButtonLink>:null}
+            {problems.length?<CorpButton type="button" kind="secondary" onClick={()=>returnToEditor(place.id,row)}>{w.edit}</CorpButton>:null}
           </li>;
         })}</ul>
         {review.review.outsidePlan.some(row=>row.locationId===place.id)?<details><summary>{w.outside}</summary>

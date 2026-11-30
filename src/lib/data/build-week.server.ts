@@ -14,6 +14,7 @@ import {scheduleWeekLockStatements} from './notification-transactions';
 import {neonNotificationExecutor} from './sql-executor';
 import {readTransaction, mutationTransaction} from './transaction-composition';
 import {workspaceReadGuard} from './workspaces';
+import {currentCalloutReleaseSql} from './shift-change-release';
 
 export type PlanOpening = ShiftTerms & {
   id:string; week:string; startsAt:string; timeZone:string;
@@ -52,9 +53,7 @@ const snapshotSql = `WITH openings AS (
   FROM schedules sc JOIN locations l ON l.id=sc.location_id AND l.workspace_id=$1
   JOIN shifts sh ON sh.schedule_id=sc.id JOIN employees e ON e.id=sh.employee_id
   WHERE sc.week_start=$2 AND sc.location_id=ANY($3::text[]) AND sc.status<>'ARCHIVED'
-    AND NOT EXISTS (SELECT FROM shift_callouts c WHERE c.shift_id=sh.id AND c.employee_id=sh.employee_id
-      AND c.status='APPROVED' AND NOT c.legacy_manual AND c.assignment_episode_id=sh.assignment_episode_id
-      AND (c.source_terms->>'termsRevision')=sh.terms_revision::text)
+    AND NOT EXISTS (SELECT FROM shift_callouts c WHERE `+currentCalloutReleaseSql('c','sh','sc')+`)
   UNION ALL
   SELECT id,"locationId",date,"positionId","startTime","endTime",remaining,
     CASE WHEN state='REQUESTS' THEN 'requests' ELSE 'private' END
@@ -185,10 +184,6 @@ export async function saveBuildWeek(proof:SessionMutationProof, week:string, inp
   }
 }
 
-export function planPositionName(id:string|null, positions:readonly Catalog[]) {
-  return positions.find(position=>position.id===id)?.name ?? null;
-}
-
 export function readPlanOpening(workspaceId:string, id:string, executor:SqlExecutor) {
   return executor.query<PlanOpening>({text:`SELECT `+planOpeningColumns+` FROM schedule_plan_openings o WHERE workspace_id=$1 AND id=$2`,
     values:[workspaceId,id]});
@@ -201,15 +196,16 @@ export async function movePlanOpening(proof:SessionMutationProof, id:string, des
   const [opening] = await readPlanOpening(workspace.id,id,executor);
   if (!opening) throw new Error('BUILD_WEEK_CHANGED');
   const access = await assertOperationalAccess(proof,{kind:'LOCATIONS',locationIds:[opening.locationId]},executor);
-  const guards = destination==='REQUESTS'
+  const guards = destination==='REQUESTS'||opening.state==='REQUESTS'
     ? workforcePermissionStatements(proof,access.workspace,'PUBLISH_SCHEDULE',[opening.locationId],access.authority)
     : planScope(proof,access,[opening.locationId]);
   await mutationTransaction(executor,[
     ...workspaceReadGuard(access.workspace),...scheduleWeekLockStatements([opening.week]),planEmployeeLock(proof.employee.id),...guards,
     buildGuard(`EXISTS(SELECT FROM schedule_plan_openings o JOIN locations l ON l.id=o.location_id
       WHERE o.workspace_id=$1 AND o.id=$2 AND o.remaining>0 AND (o.state=$3 OR o.state IN ('PRIVATE','REQUESTS'))
-        AND ($3='CLOSED' OR l.active AND o.starts_at>clock_timestamp() AND o.time_zone=$4 AND (
-          o.position_id IS NULL OR EXISTS(SELECT FROM positions p WHERE p.id=o.position_id AND p.workspace_id=$1 AND p.active))))`,
+        AND ($3='CLOSED' OR l.active AND o.starts_at>clock_timestamp() AND o.time_zone=$4
+          AND NOT EXISTS(SELECT FROM schedules sc WHERE sc.location_id=o.location_id AND sc.week_start=o.week_start AND sc.status='ARCHIVED')
+          AND (o.position_id IS NULL OR EXISTS(SELECT FROM positions p WHERE p.id=o.position_id AND p.workspace_id=$1 AND p.active))))`,
       'changed',[workspace.id,id,destination,access.workspace.timeZone]),
     {text:`UPDATE schedule_plan_openings SET state=$3 WHERE workspace_id=$1 AND id=$2 AND state<>$3`,values:[workspace.id,id,destination]},
     ...(destination==='CLOSED' ? [{text:`UPDATE schedule_plan_requests SET state='CLOSED',updated_at=clock_timestamp()

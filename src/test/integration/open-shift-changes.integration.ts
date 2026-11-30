@@ -9,7 +9,7 @@ import { mutateSchedulingRestrictions } from '../../lib/data/scheduling-restrict
 import type { SqlExecutor } from '../../lib/notifications/types';
 import type { SessionMutationProof } from '../../lib/shift-changes/types';
 import { applyWorkforceCommand } from '../../lib/workforce/settings.server';
-import { fictionalProfile } from '../fixtures/shift-changes';
+import { configured, fictionalProfile } from '../fixtures/shift-changes';
 import { companyAccessFixture, grantFixtureWorkforcePermission } from './company-access-fixture';
 
 rs.mock('server-only', () => ({}));
@@ -253,4 +253,33 @@ it('saves a private two-location plan once and closes losing requests only when 
   expect((await previewBuildWeek(f.owner,week,[rows[0]],f.db.executor)).review.rows[0]).toMatchObject({assigned:1,private:0,requests:0,add:0});
   expect(await f.q('SELECT employee_id FROM shifts WHERE date=$1',[rows[0].date])).toEqual([{employee_id:selected.employee.id}]);
   expect(await readEmployeeSchedule(selected,week,f.db.executor)).toMatchObject({shifts:[]});
+});
+
+it('blocks a short turnaround, asks for overtime review and leaves other requests pending while a spot remains', async () => {
+  const executor=f.db.executor, week='2035-12-17';
+  const rows=[{locationId:'loc-1',date:week,startTime:'08:00',endTime:'10:00',positionId:'barista',people:2}];
+  const preview=await previewBuildWeek(f.owner,week,rows,executor);
+  await saveBuildWeek(f.owner,week,rows,preview.version,randomUUID(),executor);
+  const [opening]=(await readBuildWeek(f.owner,week,undefined,executor)).snapshot.openings;
+  await movePlanOpening(f.owner,opening.id,'REQUESTS',executor);
+  await changeOwnPlanRequest(first,opening.id,'REQUEST',executor);
+  await changeOwnPlanRequest(second,opening.id,'REQUEST',executor);
+  await f.q("INSERT INTO schedules(id,location_id,week_start,status,created_by) VALUES('rest-prev-week','loc-2','2035-12-10','DRAFT','owner')");
+  await f.q("INSERT INTO shifts(id,schedule_id,employee_id,date,start_time,end_time) VALUES('rest-prev-shift','rest-prev-week','target','2035-12-16','20:00','23:00')");
+  const profile={...fictionalProfile(),minimumRest:configured({minutes:660,timeBasis:'ELAPSED'}),
+    projectedOvertime:configured({weeklyMinutes:60,timeBasis:'ELAPSED',routing:'MANAGER_REVIEW'})};
+  await f.q('UPDATE employee_scheduling_settings SET operational_rule_profile=$1 WHERE employee_id=$2',[JSON.stringify(profile),first.employee.id]);
+  const command={openingId:opening.id,employeeId:first.employee.id,operationId:randomUUID(),request:true};
+  await expect(assignPlanOpening(f.owner,{...command,confirmWarnings:true},executor)).rejects.toMatchObject({
+    code:'MIN_REST',details:{actualRestMinutes:540,requiredRestMinutes:660,previousEndLocal:'2035-12-16T23:00',nextStartLocal:'2035-12-17T08:00'},
+  });
+  expect((await readOwnPlanRequests(first,true,executor)).find(row=>row.id===opening.id)?.requestState).toBe('PENDING');
+  await f.q("UPDATE shifts SET end_time='20:30' WHERE id='rest-prev-shift'");
+  expect(await assignPlanOpening(f.owner,{...command,confirmWarnings:false},executor)).toMatchObject({
+    status:'warnings',codes:['PROJECTED_OVERTIME_REVIEW'],
+  });
+  expect(await assignPlanOpening(f.owner,{...command,confirmWarnings:true},executor)).toEqual({status:'saved'});
+  expect((await readOwnPlanRequests(second,true,executor)).find(row=>row.id===opening.id)).toMatchObject({requestState:'PENDING',remaining:1});
+  expect(await assignPlanOpening(f.owner,{openingId:opening.id,employeeId:second.employee.id,operationId:randomUUID(),
+    request:true,confirmWarnings:true},executor)).toEqual({status:'saved'});
 });

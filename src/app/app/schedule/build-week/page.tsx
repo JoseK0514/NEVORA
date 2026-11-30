@@ -7,6 +7,7 @@ import {moduleEnabled} from '@/lib/workspace-presentation/current.server';
 import {readBuildWeek} from '@/lib/data/build-week.server';
 import {readPlanPeople} from '@/lib/data/schedule-plan-requests.server';
 import {getWorkspace} from '@/lib/data/workspaces';
+import {listWorkforcePermissions} from '@/lib/workforce/authority.server';
 import {listCoverageWindows,listLocationStaffingSettings} from '@/lib/data/schedule-health';
 import {rosterReturnHref} from '@/lib/scheduling/roster-return';
 import {CorpButtonLink,CorpErrorCard,CorpNav,CorpPage,CorpTitle} from '@/components/corp/corp';
@@ -41,9 +42,9 @@ export default async function BuildWeekPage({searchParams}:{searchParams:Promise
   const load = async () => {
     const current=await readBuildWeek(proof,week);
     const {snapshot,locations}=current;
-    const [prior,people,windows,settings,intakeOpen]=await Promise.all([
+    const [prior,people,windows,settings,intakeOpen,capabilities]=await Promise.all([
       readBuildWeek(proof,previousWeek,locations),readPlanPeople(proof,week,locations),
-      listCoverageWindows(),listLocationStaffingSettings(),moduleEnabled('marketplace'),
+      listCoverageWindows(),listLocationStaffingSettings(),moduleEnabled('marketplace'),listWorkforcePermissions(proof),
     ]);
     const allowed=new Set(locations),positionIds=new Set(snapshot.positions.map(position=>position.id));
     const savedHours:BuildWeekSeeds={},previous:BuildWeekSeeds={};
@@ -66,7 +67,8 @@ export default async function BuildWeekPage({searchParams}:{searchParams:Promise
         positionId:item.positionId,people:Math.min(40,item.count)}});
     }
     for (const item of priorCounts.values()) add(previous,item.locationId,item.row);
-    return {snapshot,people,savedHours,previous,intakeOpen};
+    const publishLocations=capabilities.permissions.filter(grant=>grant.permission==='PUBLISH_SCHEDULE').map(grant=>grant.locationId);
+    return {snapshot,people,savedHours,previous,intakeOpen,publishLocations};
   };
   const data=await load().catch(()=>null);
   if (!data) {
@@ -75,12 +77,13 @@ export default async function BuildWeekPage({searchParams}:{searchParams:Promise
       body={lang==='es'?'Vuelve a intentarlo para cargar el horario y los turnos sin asignar.':'Try again to load the schedule and unassigned shifts.'}
       action={<CorpButtonLink native href={'/app/schedule/build-week?'+query}>{lang==='es'?'Volver a intentar':'Try again'}</CorpButtonLink>}/>);
   }
-  const {snapshot,people,savedHours,previous,intakeOpen}=data;
+  const {snapshot,people,savedHours,previous,intakeOpen,publishLocations}=data;
   return frame(<>
     <BuildWeekForm week={week} preferredLocation={params.locationId??''} back={back} lang={lang}
       locations={snapshot.locations} positions={snapshot.positions} savedHours={savedHours} previous={previous}
       hasOpenings={snapshot.openings.length>0}/>
     <PlanOpenings openings={snapshot.openings} locations={snapshot.locations} positions={snapshot.positions}
-      applicants={people.applicants} people={people.people} intakeOpen={intakeOpen} lang={lang}/>
+      applicants={people.applicants} people={people.people} intakeOpen={intakeOpen} lang={lang}
+      preferredLocation={params.locationId} publishLocations={publishLocations}/>
   </>);
 }
