@@ -1,7 +1,7 @@
 import {beforeEach,afterEach,it,expect,rs} from '@rstest/core';
 import {createHash,randomBytes,randomUUID} from 'node:crypto';
 import {createPunchFixture} from './clocker-punch-fixture';
-import {issueInitialPasswordReplacement,issueAssistedRecovery,requestPasswordRecovery,resetPasswordWithProof} from '../../lib/auth/recovery.server';
+import {changeOwnPassword,issueInitialPasswordReplacement,issueAssistedRecovery,requestPasswordRecovery,resetPasswordWithProof} from '../../lib/auth/recovery.server';
 import {hashPassword,verifyPassword} from '../../lib/auth/password';
 import type {SessionMutationProof} from '../../lib/shift-changes/types';
 rs.mock('next/headers',()=>({cookies:async()=>({set:rs.fn()})}));
@@ -173,4 +173,40 @@ it('explains temporary password reuse and accepts a different password with the 
  expect(await resetPasswordWithProof(p.proof,'Fictional previous password',f.db.executor)).toEqual({state:'invalid',passwordReason:'temporary_password'});
  expect((await f.q('SELECT used_at FROM password_recovery_proofs WHERE token_hash=$1',[createHash('sha256').update(p.proof).digest('hex')]))[0].used_at).toBeNull();
  expect(await resetPasswordWithProof(p.proof,'quiet meadows under winter skies',f.db.executor)).toEqual({state:'reset'});
+});
+
+
+it('lets a signed-in Owner change their own password once and ends only their sessions',async()=>{
+ const current='Fictional previous password',next='quiet meadows under winter skies';
+ const change=(currentPassword=current,newPassword=next,proof=owner)=>changeOwnPassword(proof,currentPassword,newPassword,null,f.db.executor);
+ await f.q("UPDATE employees SET email='owner@example.invalid' WHERE id='c34-owner'; INSERT INTO employee_sessions(token_hash,employee_id,expires_at) VALUES(repeat('e',64),'c34-owner',now()+interval '1 day')");
+ const send=rs.fn();
+ await requestPasswordRecovery(owner.employee.id,'owner@example.invalid',{send},f.db.executor);
+ expect(send).toHaveBeenCalledOnce();
+ expect(await change('incorrect fictional password')).toEqual({state:'wrong_password'});
+ expect(await change(current,current)).toEqual({state:'same_password'});
+ expect(await change(current,'short')).toEqual({state:'policy',reason:'too_short'});
+ expect(await change(current,next,{...owner,sessionTokenHash:'f'.repeat(64)})).toEqual({state:'session_ended'});
+ expect((await f.q("SELECT count(*)::int AS n FROM employee_sessions WHERE employee_id='c34-owner'"))[0].n).toBe(2);
+
+ const results=await Promise.all([change(),change(current,'quiet rivers beneath summer stars')]);
+ expect(results.map(r=>r.state).sort()).toEqual(['changed','session_ended']);
+ const [stored]=await f.q<{passwordHash:string}>("SELECT password_hash AS \"passwordHash\" FROM employee_credentials WHERE employee_id='c34-owner'");
+ expect(await verifyPassword(current,stored.passwordHash)).toBe(false);
+ expect(await verifyPassword(results[0].state==='changed' ? next : 'quiet rivers beneath summer stars',stored.passwordHash)).toBe(true);
+ expect(await f.q("SELECT employee_id FROM employee_sessions ORDER BY token_hash")).toEqual([{employee_id:'c34-a'},{employee_id:'c34-a'}]);
+ expect((await f.q('SELECT retired_at FROM password_recovery_proofs'))[0].retired_at).not.toBeNull();
+ expect(await resetPasswordWithProof(send.mock.calls[0][1],next,f.db.executor)).toEqual({state:'invalid'});
+});
+
+
+it('limits repeated current-password checks and rejects non-Owners',async()=>{
+ const current='Fictional previous password',next='quiet meadows under winter skies';
+ const manager:SessionMutationProof={...owner,employee:{...owner.employee,role:'MANAGER'}};
+ expect(await changeOwnPassword(manager,current,next,null,f.db.executor)).toEqual({state:'session_ended'});
+ for(let i=0;i<10;i++){
+  expect(await changeOwnPassword(owner,'incorrect fictional password',next,null,f.db.executor)).toEqual({state:'wrong_password'});
+ }
+ expect(await changeOwnPassword(owner,current,next,null,f.db.executor)).toEqual({state:'limited'});
+ expect((await f.q("SELECT count(*)::int AS n FROM employee_sessions WHERE employee_id='c34-owner'"))[0].n).toBe(1);
 });

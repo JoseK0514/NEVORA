@@ -570,6 +570,15 @@
       "isolatedBehavior": "BOUND_APPLICATION"
     },
     {
+      "path": "src/app/api/auth/change-password/route.ts",
+      "tags": [
+        "request-entrypoint"
+      ],
+      "status": "CONVERTED",
+      "reason": "The bound workspace and signed-in Owner determine the credential. A same-origin change verifies the current password before revoking sessions and recovery proofs in the company database.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
       "path": "src/app/api/auth/passkey/login/options/route.ts",
       "tags": [
         "request-entrypoint"
