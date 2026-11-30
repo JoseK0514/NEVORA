@@ -3,7 +3,8 @@ import {cookies} from 'next/headers';
 import {readSessionMutationProof} from '@/lib/auth/session';
 import {SESSION_COOKIE} from '@/lib/auth/session-cookie';
 import {clientAddress} from '@/lib/auth/login-limits.server';
-import {PASSWORD_CHANGE_API,PASSWORD_CHANGE_INTENT,type PasswordChangeResult} from '@/lib/auth/password-change';
+import {PASSWORD_CHANGE_API,PASSWORD_CHANGE_INTENT,PASSWORD_UPDATED_COOKIE,type PasswordChangeResult} from '@/lib/auth/password-change';
+import {normalizePassword} from '@/lib/auth/password-requirements';
 import {changeOwnPassword} from '@/lib/auth/recovery.server';
 import {recoveryDelivery} from '@/lib/auth/recovery-delivery.server';
 import {workspaceRuntimeEnvironment} from '@/lib/workspace-routing/runtime-config.server';
@@ -33,7 +34,7 @@ export async function POST(request:Request){
       typeof body.currentPassword!=='string'||typeof body.newPassword!=='string'||typeof body.confirmation!=='string'){
     return correctionJson({state:'invalid'},400);
    }
-   if(body.newPassword!==body.confirmation)return correctionJson({state:'mismatch'},422);
+   if(normalizePassword(body.newPassword)!==normalizePassword(body.confirmation))return correctionJson({state:'mismatch'},422);
    const delivery=recoveryDelivery(await workspaceRuntimeEnvironment(),request.headers);
    const result=await changeOwnPassword(proof,body.currentPassword,body.newPassword,
     clientAddress(request.headers.get('x-forwarded-for')),undefined,
@@ -43,7 +44,13 @@ export async function POST(request:Request){
    if(result.state==='changed'){
     // Credential and session changes have already committed. A stale browser
     // cookie has no authority even if its cleanup fails.
-    try{(await cookies()).delete(SESSION_COOKIE);}catch(error){reportHandledServerError(error,PASSWORD_CHANGE_API);}
+    try{
+     const store=await cookies();
+     store.set(PASSWORD_UPDATED_COOKIE,'1',{
+      httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',path:'/login',maxAge:300,
+     });
+     store.delete(SESSION_COOKIE);
+    }catch(error){reportHandledServerError(error,PASSWORD_CHANGE_API);}
    }
    return correctionJson(result,status[result.state]);
   }catch(error){

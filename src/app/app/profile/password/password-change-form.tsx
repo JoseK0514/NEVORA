@@ -4,8 +4,8 @@ import {useEffect,useRef,useState,useSyncExternalStore,type FormEvent} from 'rea
 import Link from 'next/link';
 import {CorpBody,CorpButton,CorpButtonLink,CorpCard,CorpField,CorpPage,CorpTitle} from '@/components/corp/corp';
 import {PasswordInput} from '@/components/auth-premium/password-input';
-import {PASSWORD_CHANGE_API,PASSWORD_CHANGE_INTENT,type PasswordChangeResult} from '@/lib/auth/password-change';
-import {isPasswordRejection,passwordRejectionMessage} from '@/lib/auth/password-requirements';
+import {PASSWORD_CHANGE_API,PASSWORD_CHANGE_INTENT,PASSWORD_UPDATED_SIGN_IN,type PasswordChangeResult} from '@/lib/auth/password-change';
+import {isPasswordRejection,normalizePassword,passwordRejectionMessage} from '@/lib/auth/password-requirements';
 import {passwordChangeCopy} from './copy';
 
 const currentId='current-password';
@@ -47,7 +47,7 @@ export function PasswordChangeForm({actorId,lang}:{actorId:string;lang:'en'|'es'
   const currentPassword=String(fields.get('currentPassword')??'');
   const newPassword=String(fields.get('newPassword')??'');
   const confirmation=String(fields.get('confirmation')??'');
-  if(newPassword!==confirmation){setResult({state:'mismatch'});return;}
+  if(normalizePassword(newPassword)!==normalizePassword(confirmation)){setResult({state:'mismatch'});return;}
   submitting.current=true;
   setBusy(true);
   setResult(null);
@@ -95,7 +95,7 @@ export function PasswordChangeForm({actorId,lang}:{actorId:string;lang:'en'|'es'
    <CorpBody>
     {done||needsSignIn?<div className="password-change__form">
      <p ref={feedback} tabIndex={-1} role={done?'status':'alert'}>{done?t.signInAgain:error}</p>
-     <CorpButtonLink href="/login" kind="primary" native>{t.signIn}</CorpButtonLink>
+     <CorpButtonLink href={done?PASSWORD_UPDATED_SIGN_IN:'/login'} kind="primary" native>{t.signIn}</CorpButtonLink>
     </div>:<form ref={form} method="post" className="password-change__form" onSubmit={submit} aria-busy={busy}
      onInput={event=>{
       if(state==='mismatch'&&(event.target instanceof HTMLInputElement)&&
@@ -105,16 +105,16 @@ export function PasswordChangeForm({actorId,lang}:{actorId:string;lang:'en'|'es'
      <fieldset className="q-fieldset password-change__form" disabled={!ready||busy}>
       <CorpField label={t.current} htmlFor={currentId}>
        <PasswordInput id={currentId} name="currentPassword" autoComplete="current-password" showLabel={t.showCurrent}
-        maxLength={2048} required quiet aria-invalid={focusField===currentId} aria-describedby={described(currentId)}/>
+        required quiet aria-invalid={focusField===currentId} aria-describedby={described(currentId)}/>
        <Link className="q-link password-change__help" href="/forgot-access">{t.forgot}</Link>
       </CorpField>
       <CorpField label={t.next} htmlFor={nextId} help={<span id="password-change-length">{t.length}</span>}>
        <PasswordInput id={nextId} name="newPassword" autoComplete="new-password" showLabel={t.showNew}
-        maxLength={2048} required quiet aria-invalid={focusField===nextId} aria-describedby={described(nextId,'password-change-length')}/>
+        required quiet aria-invalid={focusField===nextId} aria-describedby={described(nextId,'password-change-length')}/>
       </CorpField>
       <CorpField label={t.confirm} htmlFor={confirmId} error={state==='mismatch'?t.mismatch:undefined} errorId="password-change-result">
        <PasswordInput id={confirmId} name="confirmation" autoComplete="new-password" showLabel={t.showConfirmation}
-        maxLength={2048} required quiet aria-invalid={focusField===confirmId} aria-describedby={described(confirmId)}/>
+        required quiet aria-invalid={focusField===confirmId} aria-describedby={described(confirmId)}/>
       </CorpField>
       <p className="c-field__help">{t.effect}</p>
       {error&&state!=='mismatch'&&<p id="password-change-result" className="c-error" role="alert" ref={feedback} tabIndex={-1}>{error}</p>}

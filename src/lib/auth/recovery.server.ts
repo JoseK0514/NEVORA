@@ -1,4 +1,4 @@
-import {isPasswordTooLong,passwordLength,MIN_PASSWORD_CHARACTERS} from './password-requirements';
+import {isPasswordTooLong,normalizePassword,passwordLength,MIN_PASSWORD_CHARACTERS} from './password-requirements';
 import 'server-only';
 import {assertOperationalAccess,operationalScopeStatements} from '../company-access/operational-scope.server';
 import {createHash,randomBytes} from 'node:crypto';
@@ -7,7 +7,7 @@ import type {SessionMutationProof} from '../shift-changes/types';
 import {neonNotificationExecutor} from '../data/notification-transactions';
 import {getWorkspace,workspaceReadGuard} from '../data/workspaces';
 import {assertManagementProof,isManagementAuthorizationError,managementSessionStatements} from '../data/management-session';
-import {hashPassword,verifyPassword} from './password';
+import {hashNormalizedPassword,hashPassword,verifyPassword} from './password';
 import {admitLogin,loginIdPauseRelease,releaseLoginAddress} from './login-limits.server';
 import {reportHandledServerError} from '../server-error';
 import {passwordRejection} from './password-policy';
@@ -164,8 +164,9 @@ export async function resetPasswordWithProof(token:string,password:string,execut
 export async function changeOwnPassword(proof:SessionMutationProof,current:string,next:string,address:string|null,
  executor:SqlExecutor=neonNotificationExecutor(),delivery:Pick<RecoveryDelivery,'notifyReset'>|null=null):Promise<PasswordChangeResult>{
  if(proof.employee.role!=='OWNER')return {state:'session_ended'};
- if(!current||isPasswordTooLong(current))return {state:'invalid'};
- if(isPasswordTooLong(next))return {state:'policy',reason:'too_long'};
+ if(!current)return {state:'invalid'};
+ const normalizedNext=normalizePassword(next);
+ if(isPasswordTooLong(normalizedNext))return {state:'policy',reason:'too_long'};
  const id=proof.employee.id;
  try{
   const workspace=await getWorkspace(executor);
@@ -182,10 +183,11 @@ export async function changeOwnPassword(proof:SessionMutationProof,current:strin
   if(!admission.admitted)return {state:'limited'};
   if(!(await verifyPassword(current,reviewed.hash)))return {state:'wrong_password'};
   await releaseLoginAddress(address,admission,executor).catch(()=>undefined);
-  if(next===current)return {state:'same_password'};
-  const reason=passwordRejection(next,{employeeId:id,companyName:workspace.name});
+  // Surrounding whitespace is ignored only when checking for a meaningful change.
+  if(normalizedNext.trim()===normalizePassword(current).trim())return {state:'same_password'};
+  const reason=passwordRejection(normalizedNext,{employeeId:id,companyName:workspace.name});
   if(reason)return {state:'policy',reason};
-  const nextHash=await hashPassword(next);
+  const nextHash=await hashNormalizedPassword(normalizedNext);
   const results=await executor.transaction([
    ...workspaceReadGuard(workspace),
    {text:'SELECT id FROM employees WHERE id=$1 FOR UPDATE',values:[id]},

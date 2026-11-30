@@ -7,3 +7,6 @@ export type PasswordChangeResult =
 export const PASSWORD_CHANGE_PATH = '/app/profile/password';
 export const PASSWORD_CHANGE_API = '/api/auth/change-password';
 export const PASSWORD_CHANGE_INTENT = 'x-nevora-password-change';
+
+export const PASSWORD_UPDATED_COOKIE = 'nv-password-updated';
+export const PASSWORD_UPDATED_SIGN_IN = '/login?passwordUpdated=1';

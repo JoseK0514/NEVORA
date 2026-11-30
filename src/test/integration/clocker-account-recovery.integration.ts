@@ -210,3 +210,22 @@ it('limits repeated current-password checks and rejects non-Owners',async()=>{
  expect(await changeOwnPassword(owner,current,next,null,f.db.executor)).toEqual({state:'limited'});
  expect((await f.q("SELECT count(*)::int AS n FROM employee_sessions WHERE employee_id='c34-owner'"))[0].n).toBe(1);
 });
+
+it('rejects accent encoding and surrounding spaces as the only change to a legacy Owner password',async()=>{
+ const current='Fictional Cafe\u0301 password ';
+ await f.q("UPDATE employee_credentials SET password_hash=$1 WHERE employee_id='c34-owner'",[await hashPassword(current)]);
+ const change=(candidate:string)=>changeOwnPassword(owner,current,candidate,null,f.db.executor);
+ expect(await change(current.normalize('NFC'))).toEqual({state:'same_password'});
+ expect(await change(current.trimEnd()+'  ')).toEqual({state:'same_password'});
+ expect((await f.q("SELECT count(*)::int AS n FROM employee_sessions WHERE employee_id='c34-owner'"))[0].n).toBe(1);
+});
+
+it('stores an Owner password that verifies with either accent encoding and preserves spaces',async()=>{
+ const next='Fictional Cafe\u0301  password';
+ const result=await changeOwnPassword(owner,'Fictional previous password',next,null,f.db.executor);
+ expect(result).toEqual({state:'changed'});
+ const [saved]=await f.q<{hash:string}>("SELECT password_hash AS hash FROM employee_credentials WHERE employee_id='c34-owner'");
+ expect(await verifyPassword(next,saved.hash)).toBe(true);
+ expect(await verifyPassword(next.normalize('NFC'),saved.hash)).toBe(true);
+ expect(await verifyPassword(next.replace('  ',' '),saved.hash)).toBe(false);
+});

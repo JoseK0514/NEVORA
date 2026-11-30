@@ -80,7 +80,7 @@ it('changes a fictional Owner password from Profile and requires the new passwor
  const cells:{engine:string;width:number}[]=[];
  try{
   await seedOwnedApp(app.database.executor);
-  const original=TEST_PASSWORD, next='quiet rivers beneath summer stars';
+  const original=TEST_PASSWORD, next='quiet Cafe\u0301  beneath summer stars';
   for(const [engine,width] of [['chromium',1440],['webkit',390]] as const){
    const id=await seedOwnedScenarioOwner(app.database.executor,'PW'+engine.toUpperCase());
    const browser=await runtime[engine].launch({headless:true});
@@ -132,15 +132,21 @@ it('changes a fictional Owner password from Profile and requires the new passwor
     await page.getByRole('alert').filter({hasText:'Your current password is incorrect.'}).waitFor();
     expect(await current.inputValue()).toBe('');
     stage='save change';
-    await current.fill(original);await save.click();
+    await current.fill(original);
+    await fresh.fill(original+' ');await confirm.fill(original+' ');await save.click();
+    await page.getByRole('alert').filter({hasText:'Choose a password different from your current one.'}).waitFor();
+    await fresh.fill(next);await confirm.fill(next.normalize('NFC'));await save.click();
     await page.getByRole('heading',{name:'Password changed',exact:true}).waitFor();
     stage='return to sign in';
     await page.getByRole('link',{name:'Sign in',exact:true}).click();
     stage='verify credentials';
-    await page.waitForURL(app.url+'/login');
+    await page.waitForURL((url:URL)=>url.pathname==='/login');
+    await page.getByRole('status').filter({hasText:'Password updated'}).waitFor();
+    expect(await page.getByText('You were signed out to keep your account safe').count()).toBe(0);
+    await page.screenshot({path:join(evidence,engine+'-'+width+'-sign-in.png'),fullPage:true});
     await signIn(original);
     await page.waitForURL((url:URL)=>url.pathname==='/login'&&url.searchParams.has('error'));
-    await signIn(next);await page.waitForURL(app.url+'/app');
+    await signIn(engine==='chromium'?next.normalize('NFC'):next);await page.waitForURL(app.url+'/app');
     expect(errors).toEqual([]);
     cells.push({engine,width});
    }finally{await context.close();await browser.close();}

@@ -1,5 +1,7 @@
 import {mobileAccessMetadata} from "@/components/mobile-access/metadata.server";
 import Link from "next/link";
+import { cookies } from "next/headers";
+import { PASSWORD_UPDATED_COOKIE } from "@/lib/auth/password-change";
 import {mobileAccessEnabled} from "@/components/mobile-access/config.server";
 import {MOBILE_ACCESS_COPY} from "@/components/mobile-access/copy";
 import {AccessEmployeeIdInput} from "@/components/mobile-access/journey";
@@ -39,7 +41,7 @@ function withEmail(text: string | null) {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; activated?: string; ended?: string; returnTo?: string | string[] }>;
+  searchParams: Promise<{ error?: string; activated?: string; ended?: string; passwordUpdated?: string; returnTo?: string | string[] }>;
 }) {
   const params = await searchParams;
   const [workspaceName, lang] = await Promise.all([getPublicWorkspaceName(), readAuthLang()]);
@@ -55,7 +57,9 @@ export default async function LoginPage({
   // Inspection Nov 14, 2026. PB-006: after an error the Employee ID comes back as typed and only the password is retyped.
   // RA-5: a session that ended says so, calmly (teal, not red), and sign-in returns to the page the person was on.
   const keptId = params.error ? await readKeptLoginId() : null;
-  const ended = params.ended === "1" && !params.error && !params.activated;
+  const passwordUpdated = params.passwordUpdated === "1" && !params.error && !params.activated &&
+    (await cookies()).get(PASSWORD_UPDATED_COOKIE)?.value === "1" ? noteParts(t.passwordUpdated) : null;
+  const ended = params.ended === "1" && !params.error && !params.activated && !passwordUpdated;
   const error = params.error ? noteParts(params.error === "deleting" ? t.loginDeleting : params.error === "replace" ? t.loginReplace : wait ? t.loginBusy : t.loginError) : null;
   const activated = params.activated ? noteParts(t.activated) : null;
   const endedNote = ended ? noteParts(returnTo ? t.sessionEndedReturn : t.sessionEnded) : null;
@@ -88,6 +92,7 @@ export default async function LoginPage({
             * amber means wait, green is done; each note leads with its icon. */}
           {error ? <BCallout tone={wait ? "amber" : "red"} icon={wait ? "wait" : "stop"} id="login-error" role="alert" title={error.title ?? undefined}>{withEmail(error.body)}</BCallout> : null}
           {activated ? <BCallout tone="green" role="status" title={activated.title ?? undefined}>{activated.body}</BCallout> : null}
+          {passwordUpdated ? <BCallout tone="green" role="status" title={passwordUpdated.title ?? undefined}>{passwordUpdated.body}</BCallout> : null}
           {endedNote ? <BCallout tone="teal" role="status" title={endedNote.title ?? undefined}>{endedNote.body}</BCallout> : null}
           <PasswordSignInMarker />
           <div className="q-fl">

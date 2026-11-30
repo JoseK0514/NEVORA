@@ -11,7 +11,16 @@ const NORMALIZED_FORMAT = "scrypt-nfc";
  * The legacy primitive floor preserves existing fixture/hash compatibility. All
  * enrollment callers must apply password-policy with authoritative context before
  * hashing; sign-in verification deliberately does not reapply enrollment policy. */
-export async function hashPassword(password: string) {
+export function hashPassword(password: string) {
+  return encodePassword(password, LEGACY_FORMAT);
+}
+
+/** Owner password changes use NFC for both storage and verification. */
+export function hashNormalizedPassword(password: string) {
+  return encodePassword(normalizePassword(password), NORMALIZED_FORMAT);
+}
+
+async function encodePassword(password: string, format: typeof LEGACY_FORMAT | typeof NORMALIZED_FORMAT) {
   if (password.length < 8) {
     throw new Error("Password must contain at least 8 characters.");
   }
@@ -19,7 +28,7 @@ export async function hashPassword(password: string) {
   const salt = randomBytes(16);
   const derivedKey = (await scryptAsync(password, salt, KEY_LENGTH)) as Buffer;
 
-  return `scrypt$${salt.toString("hex")}$${derivedKey.toString("hex")}`;
+  return `${format}$${salt.toString("hex")}$${derivedKey.toString("hex")}`;
 }
 
 /** Verify the stored format without accepting truncated hex. Malformed hashes
