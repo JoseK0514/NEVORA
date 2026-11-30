@@ -20,6 +20,10 @@ rs.mock("@/lib/data/schedule-publication-review", () => ({ getSchedulePublishRea
 rs.mock("./actions", () => ({ publishDraftsAction: async () => {} }));
 rs.mock("../actions", () => ({ publishScheduleAction: async () => {}, publishScheduleChangesAction: async () => {} }));
 rs.mock("@/lib/company-access/operational-read.server", () => ({
+  readOperationalPlanningWeek: async () => ({ state: "ready", data: { days: [
+    { date: "2026-11-01", scheduleWeekStart: "2026-10-26" },
+    { date: "2026-11-02", scheduleWeekStart: "2026-11-02" },
+  ] } }),
   readManagerSchedulePublish: async () => f.denied ? { state: "unavailable", reason: "access_denied" } : ({
     state: "ready", authority: "fixture", observedAt: "2026-10-30T12:00:00Z", validForMs: 15000,
     data: { locations: [{ id: "loc-1", name: "Calle Loíza", shortName: "Calle Loíza", status: "DRAFT", shiftCount: 2 }], publishLocationIds: ["loc-1"], review: [] },
@@ -71,6 +75,25 @@ it("lists readiness warnings per location before Publish anyway confirms", async
   const ordinary = await html();
   expect(ordinary).not.toContain("confirmWarnings");
   expect(ordinary).not.toContain('class="nv-compact-action"');
+});
+
+it("reviews and publishes only the location in the owner's calendar filter", async () => {
+  f.statuses.push({ locationId: "loc-3", status: "DRAFT" });
+  f.warnings["loc-3"] = true;
+  const out = await html({ rosterReturn: "/app/schedule?week=2026-11-02&location=loc-2", review: "1" });
+  expect(out).toContain('name="locationId" value="loc-2"');
+  expect(out).not.toContain('name="locationId" value="loc-3"');
+  expect(out).not.toContain("Hato Rey");
+  expect(out).not.toContain("Condado");
+});
+
+it("links a Sunday planning day to the earlier publication while keeping the reviewed location", async () => {
+  const out = await html({ planningDate: "2026-11-01", location: "loc-2" });
+  expect(out).toContain("This planning week spans two publication weeks");
+  expect(out).toContain("Review Oct 26–Nov 1");
+  expect(out).toContain("/app/schedule/publish?week=2026-10-26&amp;location=loc-2&amp;planningDate=2026-11-01");
+  expect(out).toContain('name="weekStart" value="2026-11-02"');
+  expect(out).not.toContain('name="weekStart" value="2026-10-26"');
 });
 
 it("says when nothing is left to publish, and stops when access is unavailable", async () => {

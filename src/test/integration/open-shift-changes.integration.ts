@@ -8,6 +8,12 @@ import { executeOpenShift, listClaimableOpenShifts, readManagedOpenShifts } from
 import { readEmployeeSchedule } from '../../lib/data/employee-schedule';
 import {readTimecards} from '../../lib/timecards/service';
 import { mutateSchedulingRestrictions } from '../../lib/data/scheduling-restrictions.server';
+import { readOpenShiftOwnerConfirmation, saveOpenShiftOwnerConfirmation } from '../../lib/data/open-shift-policy.server';
+import { publishScheduleChanges, publishScheduleWithRevision as publishRevision } from '../../lib/data/publication-revisions';
+import { getShiftForManagement, updateShift } from '../../lib/data/schedules';
+import { readSchedulePendingChanges } from '../../lib/company-access/operational-read.server';
+import { OpenShiftOwnerConfirmationError } from '../../lib/scheduling/open-shifts';
+import { PublicationLocationMoveError } from '../../lib/scheduling/pending-changes';
 import type { SqlExecutor } from '../../lib/notifications/types';
 import type { SessionMutationProof } from '../../lib/shift-changes/types';
 import { applyWorkforceCommand } from '../../lib/workforce/settings.server';
@@ -515,4 +521,73 @@ it('shows the Owner a Saturday coverage note with complete published history and
     openingId:saturday.id,employeeId:candidates[0].employee.id,operationId:randomUUID(),request:false,confirmWarnings:true,
   },executor);
   expect(await read()).toEqual([]);
+});
+
+it.each([true, false])('reserves a claim for the Owner when enabled (already published=%s)', async alreadyPublished => {
+  const posting = post(alreadyPublished ? '2035-12-04' : '2035-12-11');
+  const weekStart = alreadyPublished ? '2035-12-03' : '2035-12-10';
+  if (alreadyPublished) {
+    await f.q("INSERT INTO schedules(id,location_id,week_start,created_by) VALUES('publish-before-claim','loc-1',$1,'owner')", [weekStart]);
+    await publishRevision({ locationId: 'loc-1', weekStart, managerId: 'owner', proof: f.owner }, f.db.executor);
+  }
+  expect(await readOpenShiftOwnerConfirmation(f.owner, f.db.executor)).toBe(false);
+  await expect(saveOpenShiftOwnerConfirmation(first, true, f.db.executor)).rejects.toThrow();
+  await saveOpenShiftOwnerConfirmation(f.owner, true, f.db.executor);
+  try {
+    expect(await executeOpenShift(f.owner, posting, f.db.executor)).toMatchObject({state: 'posted'});
+    const receipt = await executeOpenShift(first, claim(posting.id), f.db.executor);
+    expect(receipt).toMatchObject({state: 'claimed', visibility: 'pending'});
+    if (receipt.state !== 'claimed') throw new Error('Claim did not commit');
+    expect((await readEmployeeSchedule(first, weekStart, f.db.executor)).shifts.map(shift => shift.id)).not.toContain(receipt.assignmentId);
+    expect((await listClaimableOpenShifts(first, f.db.executor)).find(shift => shift.id === posting.id))
+      .toMatchObject({state: 'filled', pendingOwnerConfirmation: true});
+    expect((await listClaimableOpenShifts(second, f.db.executor)).find(shift => shift.id === posting.id)).toBeUndefined();
+    expect(await f.q('SELECT source_shift_id FROM schedule_publication_revision_shifts WHERE source_shift_id=$1', [receipt.assignmentId])).toEqual([]);
+    expect(await executeOpenShift(first, claim(posting.id), f.db.executor)).toEqual(receipt);
+    expect(await executeOpenShift(second, claim(posting.id), f.db.executor)).toEqual({state: 'filled', id: posting.id});
+    await saveOpenShiftOwnerConfirmation(f.owner, false, f.db.executor);
+    expect(await executeOpenShift(first, claim(posting.id), f.db.executor)).toEqual(receipt);
+    const input = {locationId: 'loc-1', weekStart, managerId: 'owner', proof: f.owner, strictLocation: true};
+    if (!alreadyPublished) {
+      expect((await applyWorkforceCommand(f.owner, {kind: 'PERMISSION', employeeId: 'manager',
+        permission: 'PUBLISH_SCHEDULE', locationId: 'loc-1', granted: true, expectedRevision: 2,
+        operationId: randomUUID(),
+      }, f.db.executor)).state).toBe('saved');
+      await expect(publishRevision({ ...input, proof: f.manager, managerId: 'manager' }, f.db.executor))
+        .rejects.toBeInstanceOf(OpenShiftOwnerConfirmationError);
+    }
+    const result = alreadyPublished
+      ? await publishScheduleChanges(input, f.db.executor)
+      : await publishRevision(input, f.db.executor);
+    expect(result.published).toBe(true);
+    expect((await readEmployeeSchedule(first, weekStart, f.db.executor)).shifts.map(shift => shift.id)).toContain(receipt.assignmentId);
+    expect(await executeOpenShift(first, claim(posting.id), f.db.executor)).toMatchObject({state: 'claimed', visibility: 'published'});
+    expect((await listClaimableOpenShifts(first, f.db.executor)).find(shift => shift.id === posting.id)).toBeUndefined();
+  } finally {
+    await saveOpenShiftOwnerConfirmation(f.owner, false, f.db.executor);
+  }
+});
+
+it('keeps a location move private until the Owner publishes both ends together', async () => {
+  const weekStart = '2036-01-07';
+  const date = '2036-01-08';
+  await f.q("INSERT INTO schedules(id,location_id,week_start,created_by) VALUES('move-source','loc-1',$1,'owner')", [weekStart]);
+  await f.q("INSERT INTO shifts(id,schedule_id,employee_id,date,start_time,end_time) VALUES('move-shift','move-source','target',$1,'08:00','12:00')", [date]);
+  const proof = f.owner;
+  const publish = { weekStart, managerId: 'owner', proof };
+  const before = (await publishRevision({ ...publish, locationId: 'loc-1' }, f.db.executor)).revision!;
+  const shift = (await getShiftForManagement('move-shift', f.db.executor))!;
+  const move = { shiftId: shift.id, expectedReviewVersion: shift.reviewVersion, employeeId: 'target', locationId: 'loc-2',
+    date, startTime: '08:00', endTime: '12:00', actorEmployeeId: 'owner', proof };
+  expect(await updateShift(move, f.db.executor)).toBe(true);
+  const staged = await readSchedulePendingChanges(proof, { weekStart, locationId: 'loc-1' }, f.db.executor);
+  expect(staged).toMatchObject({state: 'ready', data: {hasLocationMoves: true, changedShiftIds: ['move-shift']}});
+  await expect(publishScheduleChanges({ ...publish, locationId: 'loc-1', strictLocation: true }, f.db.executor))
+    .rejects.toBeInstanceOf(PublicationLocationMoveError);
+  await expect(publishScheduleChanges(publish, f.db.executor)).rejects.toBeInstanceOf(PublicationLocationMoveError);
+  expect(await f.q('SELECT location_id FROM schedule_publication_revision_shifts WHERE revision_id=$1 AND source_shift_id=$2', [before.id, shift.id]))
+    .toEqual([{location_id: 'loc-1'}]);
+  const after = (await publishScheduleChanges({ ...publish, draftLocationIds: ['loc-2'] }, f.db.executor)).revision!;
+  expect(await f.q('SELECT location_id FROM schedule_publication_revision_shifts WHERE revision_id=$1 AND source_shift_id=$2', [after.id, shift.id]))
+    .toEqual([{location_id: 'loc-2'}]);
 });

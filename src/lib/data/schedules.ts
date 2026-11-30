@@ -22,6 +22,8 @@ import type { SessionMutationProof } from '../shift-changes/types';
 import { assertManagementProof, managementSessionCheck } from './management-session';
 import { decodeCoverageRepairReview } from './coverage-repair.server';
 import { CoverageRepairConflictError } from '../scheduling/coverage-repair';
+import { schedulingIssueMessage } from '../scheduling/validate-shift';
+import { PublicationLocationMoveError } from '../scheduling/pending-changes';
 
 export type ScheduleShiftRow = {
   assignmentOrigin?: AssignmentOrigin;
@@ -481,7 +483,7 @@ export async function getShiftForManagement(
  */
 export async function updateShift(input: {
   shiftId: string; expectedReviewVersion?: string; employeeId: string; date: string; startTime: string;
-  endTime: string; notes?: string; positionId?: string | null; isDesignatedLead?: boolean; actorEmployeeId: string; proof: SessionMutationProof;
+  endTime: string; notes?: string; positionId?: string | null; isDesignatedLead?: boolean; actorEmployeeId: string; proof: SessionMutationProof; locationId?: string;
 }, executor: SqlExecutor = neonNotificationExecutor()) {
   await assertOperationalAccess(input.proof,undefined,executor);
   const target=await mutationWeek(input.shiftId,'shift',executor);
@@ -489,13 +491,27 @@ export async function updateShift(input: {
   const version=requireShiftReview(input.expectedReviewVersion);
   const week=target?.week_start;
   if(!week) throw new ShiftReviewConflictError();
+  if(input.locationId!==undefined&&input.locationId!==target.location_id){
+    if(input.proof.employee.role!=='OWNER')throw new OperationalAuthorizationError();
+    await assertOperationalAccess(input.proof,{kind:'COMPANY'},executor);
+  }
   const result=await withShiftReviewConflict(()=>commitPublishedWeekChange({weekStarts:[week],actorEmployeeId:input.actorEmployeeId,proof:input.proof,sourceType:'MANAGER_MUTATION',sourceId:input.shiftId,build: state => {
     const existing=state.shifts.find(s=>s.sourceShiftId===input.shiftId);
     if(!existing) throw new ShiftReviewConflictError();
+    const locationId=input.locationId??existing.locationId;
+    const moved=locationId!==existing.locationId;
+    if(moved&&target.status==='PUBLISHED'&&!state.revisions.some(revision=>revision.weekStart===week))throw new PublicationLocationMoveError();
+    const destination=moved?state.schedules.find(schedule=>schedule.weekStart===week&&schedule.locationId===locationId):undefined;
+    if(destination?.status==='ARCHIVED')throw new ManualAssignmentConflictError('LOCATION_INACTIVE',schedulingIssueMessage('LOCATION_INACTIVE'));
+    const createDestination=moved&&!destination;
+    const scheduleId=moved?destination?.id??randomUUID():existing.scheduleId;
     const positionId=input.positionId === undefined ? existing.positionId : input.positionId || undefined;
-    return {statements:[...shiftReviewGuards(input.shiftId,version),{text:`UPDATE shifts SET assignment_origin='MANAGER',generated_claims=NULL,employee_id=$2,date=$3,start_time=$4,end_time=$5,notes=$6,is_designated_lead=$7,position_id=$8,updated_at=clock_timestamp() WHERE id=$1`,
-      values:[input.shiftId,input.employeeId,input.date,input.startTime,input.endTime,input.notes ?? null,input.isDesignatedLead ?? false,positionId || null]}],afterSchedules:state.schedules,
-      afterShifts:state.shifts.map(s=>s.sourceShiftId===input.shiftId?{...s,assignmentOrigin:'MANAGER',generatedClaims:null,positionId,employeeId:input.employeeId,date:input.date,startTime:input.startTime,endTime:input.endTime,notes:input.notes,isDesignatedLead:input.isDesignatedLead ?? false,isCalloutApproved:s.isCalloutApproved && s.employeeId===input.employeeId && s.date===input.date && s.startTime===input.startTime && s.endTime===input.endTime && (s.positionId||null)===(positionId||null) && s.isDesignatedLead===(input.isDesignatedLead??false)}:s),deferPublication:true};
+    return {statements:[...shiftReviewGuards(input.shiftId,version),
+      ...(createDestination?[{text:'INSERT INTO schedules (id,location_id,week_start,created_by) VALUES ($1,$2,$3,$4)',values:[scheduleId,locationId,week,input.actorEmployeeId]}]:[]),
+      {text:`UPDATE shifts SET assignment_origin='MANAGER',generated_claims=NULL,employee_id=$2,date=$3,start_time=$4,end_time=$5,notes=$6,is_designated_lead=$7,position_id=$8,schedule_id=$9,updated_at=clock_timestamp() WHERE id=$1`,
+      values:[input.shiftId,input.employeeId,input.date,input.startTime,input.endTime,input.notes ?? null,input.isDesignatedLead ?? false,positionId || null,scheduleId]}],
+      afterSchedules:createDestination?[...state.schedules,{id:scheduleId,locationId,weekStart:week,status:'DRAFT',updatedAt:''}]:state.schedules,
+      afterShifts:state.shifts.map(s=>s.sourceShiftId===input.shiftId?{...s,scheduleId,locationId,assignmentOrigin:'MANAGER',generatedClaims:null,positionId,employeeId:input.employeeId,date:input.date,startTime:input.startTime,endTime:input.endTime,notes:input.notes,isDesignatedLead:input.isDesignatedLead ?? false,isCalloutApproved:!moved && s.isCalloutApproved && s.employeeId===input.employeeId && s.date===input.date && s.startTime===input.startTime && s.endTime===input.endTime && (s.positionId||null)===(positionId||null) && s.isDesignatedLead===(input.isDesignatedLead??false)}:s),deferPublication:true};
   }},executor));
   return result.committed;
 }

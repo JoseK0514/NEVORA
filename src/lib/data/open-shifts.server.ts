@@ -37,14 +37,17 @@ type Posting = OpenShiftView & {
   postedBy: string;
   claimedBy: string | null;
   assignmentId: string | null;
-  visibility: 'published' | 'draft' | null;
+  visibility: Extract<OpenShiftResult, { state: 'claimed' }>['visibility'] | null;
 };
 
 const projection = `o.id::text, o.location_id AS "locationId", l.name AS "locationName",
   o.position_id AS "positionId", p.name AS "positionName", o.date::text AS date,
   left(o.start_time::text,5) AS "startTime", left(o.end_time::text,5) AS "endTime",
   o.time_zone AS "timeZone", o.starts_at::text AS "startsAt", o.posted_by AS "postedBy",
-  o.claimed_by AS "claimedBy", o.assignment_id AS "assignmentId", o.assignment_visibility AS visibility,
+  o.claimed_by AS "claimedBy", o.assignment_id AS "assignmentId",
+  CASE WHEN o.assignment_visibility='pending' AND EXISTS (
+    SELECT FROM schedule_publication_revision_shifts r WHERE r.source_shift_id=o.assignment_id
+  ) THEN 'published' ELSE o.assignment_visibility END AS visibility,
   CASE WHEN o.claimed_by IS NOT NULL THEN 'filled'
        WHEN o.withdrawn_by IS NOT NULL THEN 'withdrawn'
        WHEN o.starts_at<=clock_timestamp() THEN 'expired'
@@ -59,7 +62,8 @@ const postingQuery = (workspaceId: string, id: string): SqlStatement => ({
 
 function publicPosting(row: Posting): OpenShiftView {
   const { id, locationId, locationName, positionId, positionName, date, startTime, endTime, state } = row;
-  return { id, locationId, locationName, positionId, positionName, date, startTime, endTime, state };
+  return { id, locationId, locationName, positionId, positionName, date, startTime, endTime, state,
+    ...(row.visibility === 'pending' ? { pendingOwnerConfirmation: true } : {}) };
 }
 
 function wasDenied(error: unknown) {
@@ -129,9 +133,13 @@ export async function listClaimableOpenShifts(proof: SessionMutationProof, execu
   const guards = [...workspaceReadGuard(workspace), employeeLock(proof.employee.id), ...session];
   const result = await readTransaction(executor, [...guards, {
     text: `WITH candidate AS (
-      SELECT ${projection} ${postings} AND ${activePosting} AND l.active AND p.active
-      AND EXISTS (SELECT FROM employee_location_eligibility e WHERE e.employee_id=$2 AND e.location_id=l.id)
-      AND EXISTS (SELECT FROM employee_positions e WHERE e.employee_id=$2 AND e.position_id=p.id)
+      SELECT ${projection} ${postings} AND (
+        (${activePosting} AND l.active AND p.active
+          AND EXISTS (SELECT FROM employee_location_eligibility e WHERE e.employee_id=$2 AND e.location_id=l.id)
+          AND EXISTS (SELECT FROM employee_positions e WHERE e.employee_id=$2 AND e.position_id=p.id))
+        OR (o.claimed_by=$2 AND o.assignment_visibility='pending' AND o.starts_at>clock_timestamp()
+          AND EXISTS (SELECT FROM shifts sh WHERE sh.id=o.assignment_id AND sh.employee_id=$2 AND sh.requires_owner_confirmation))
+      )
     )
     SELECT COALESCE((SELECT jsonb_agg(to_jsonb(candidate) ORDER BY candidate."startsAt", candidate.id) FROM candidate),'[]') AS rows,
       CASE WHEN EXISTS(SELECT FROM candidate) THEN ${generationSourceSql} END AS source`,
@@ -140,7 +148,7 @@ export async function listClaimableOpenShifts(proof: SessionMutationProof, execu
   const row = result[guards.length][0] as {rows: Posting[]; source: GenerationSource | null};
   if (!row.source) return [];
   const ineligible = eligibilityChecker(row.source, workspace, proof.employee.id, row.rows.map(shift => shift.date));
-  return row.rows.filter(shift => shift.state === 'open' && !ineligible(shift)).map(publicPosting);
+  return row.rows.filter(shift => shift.state === 'open' ? !ineligible(shift) : shift.visibility === 'pending').map(publicPosting);
 }
 
 type CatalogRow = {id: string; name: string};
@@ -262,30 +270,40 @@ async function claimPosting(proof: SessionMutationProof, id: string, executor: S
   const existing = state.schedules.find(s => s.locationId === posting.locationId && s.weekStart === weekStart);
   const scheduleId = existing?.id ?? randomUUID();
   const assignmentId = randomUUID();
-  const visibility = existing?.status === 'DRAFT' ? 'draft' : 'published';
+  // The workspace row belongs to the same locked and compared scheduling source
+  // as the claim's availability, overlap, rest and weekly-hours checks.
+  const requiresOwner = source.workspaces.find(row => row.id === workspace.id)?.owner_confirms_open_shifts === true;
+  // Pre-revision published weeks still have live-row readers. Capture their
+  // published baseline before reserving a new assignment on them.
+  if (requiresOwner && existing?.status === 'PUBLISHED' && !state.revisions.some(revision => revision.weekStart === weekStart)) {
+    return { state: 'ineligible', reason: 'PUBLICATION_REVIEW_REQUIRED', id };
+  }
+  const visibility = requiresOwner ? 'pending' : existing?.status === 'DRAFT' ? 'draft' : 'published';
+  const publishNow = visibility === 'published';
   const config = await loadWorkspaceNotificationConfig(process.env, executor);
   const prepared = preparePublishedWeekChange({
     sourceType: 'OPEN_SHIFT', sourceId: id, actorEmployeeId: employeeId, weekStarts: [weekStart], state, config, observedAt,
     batch: {
       affectedLocationId: posting.locationId,
-      deferPublication: visibility === 'draft',
+      deferPublication: !publishNow,
       afterSchedules: existing ? state.schedules : [...state.schedules, {
-        id: scheduleId, locationId: posting.locationId, weekStart, status: 'PUBLISHED', updatedAt: '',
+        id: scheduleId, locationId: posting.locationId, weekStart, status: publishNow ? 'PUBLISHED' : 'DRAFT', updatedAt: '',
       }],
       afterShifts: [...state.shifts, {
         sourceShiftId: assignmentId, scheduleId, weekStart, locationId: posting.locationId, employeeId,
         date: posting.date, startTime: posting.startTime, endTime: posting.endTime, positionId: posting.positionId,
-        isDesignatedLead: false, isCalloutApproved: false, hasExchangeHistory: false,
+        isDesignatedLead: false, isCalloutApproved: false, hasExchangeHistory: false, requiresOwnerConfirmation: requiresOwner,
       }],
       statements: [
         ...(existing ? [] : [{
           text: `INSERT INTO schedules(id,location_id,week_start,status,created_by,published_by,published_at)
-            VALUES($1,$2,$3,'PUBLISHED',$4,$4,clock_timestamp())`,
-          values: [scheduleId, posting.locationId, weekStart, posting.postedBy],
+            VALUES($1,$2,$3,$5,$4,CASE WHEN $5='PUBLISHED' THEN $4 END,
+                   CASE WHEN $5='PUBLISHED' THEN clock_timestamp() END)`,
+          values: [scheduleId, posting.locationId, weekStart, posting.postedBy, publishNow ? 'PUBLISHED' : 'DRAFT'],
         }]),
         {
-          text: 'INSERT INTO shifts(id,schedule_id,employee_id,date,start_time,end_time,position_id) VALUES($1,$2,$3,$4,$5,$6,$7)',
-          values: [assignmentId, scheduleId, employeeId, posting.date, posting.startTime, posting.endTime, posting.positionId],
+          text: 'INSERT INTO shifts(id,schedule_id,employee_id,date,start_time,end_time,position_id,requires_owner_confirmation) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',
+          values: [assignmentId, scheduleId, employeeId, posting.date, posting.startTime, posting.endTime, posting.positionId, requiresOwner],
         },
       ],
     },

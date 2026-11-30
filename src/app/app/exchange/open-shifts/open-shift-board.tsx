@@ -16,12 +16,13 @@ export function openShiftFeedback(result: OpenShiftResult, lang: 'en' | 'es') {
   switch (result.state) {
     case 'posted': return t.feedbackPosted;
     case 'claimed': return result.visibility === 'published' ? t.feedbackClaimedPublished :
-      t.feedbackClaimedLater;
+      result.visibility === 'pending' ? t.feedbackClaimedPending : t.feedbackClaimedLater;
     case 'withdrawn': return t.feedbackWithdrawn;
     case 'filled': return t.feedbackFilled;
     case 'expired': return t.feedbackExpired;
     case 'ineligible':
       if (result.reason === 'SHIFT_OVERLAP') return t.claimOverlap;
+      if (result.reason === 'PUBLICATION_REVIEW_REQUIRED') return t.claimNeedsPublishReview;
       return (lang === 'en' ? schedulingIssueMessage(result.reason) : undefined) ?? t.feedbackIneligible;
     case 'conflict': return t.feedbackConflict;
     case 'invalid': return t.feedbackInvalid;
@@ -74,7 +75,7 @@ export function OpenShiftBoard({ actorId, management, intakeOpen = true, postId,
           </form> : undefined}>{openShiftFeedback(state.result, lang)}</BCallout>
       </div></CorpCard> : null}
       {intakeOpen && locations.length > 0 && positions.length > 0 ? <details className={styles.compose}><summary className="b-btn b-btn--quiet">{t.postOpenShift}</summary><CorpCard id="post-open-shift" ariaLabel={t.postOpenShift}>
-        <form action={action} className={`rs-fields ${styles.post}`} onReset={event => event.currentTarget.querySelectorAll('input[type="date"], input[type="time"]').forEach(input => input.toggleAttribute('data-empty', !(input as HTMLInputElement).defaultValue))}>
+        <form action={action} autoComplete="off" className={`rs-fields ${styles.post}`} onReset={event => event.currentTarget.querySelectorAll('input[type="date"], input[type="time"]').forEach(input => input.toggleAttribute('data-empty', !(input as HTMLInputElement).defaultValue))}>
           <input type="hidden" name="kind" value="post" />
           <input type="hidden" name="id" value={state.postId} />
           <input type="hidden" name="actorId" value={actorId} />
@@ -104,7 +105,7 @@ export function OpenShiftBoard({ actorId, management, intakeOpen = true, postId,
       {shifts.length ? <CorpCard id="open-shift-postings" label={t.postings} count={shifts.length}>
         <CorpRows label={t.postings}>{shifts.map(shift => {
           const title = `${exchangeDay(shift.date, lang)} · ${exchangeTime(shift.startTime, lang)} – ${exchangeTime(shift.endTime, lang)}`;
-          return <li key={shift.id}><CorpRow title={title} detail={<BSegs parts={[shift.locationName, shift.positionName, stateLabels[shift.state]]} />}
+          return <li key={shift.id}><CorpRow title={title} detail={<BSegs parts={[shift.locationName, shift.positionName, shift.pendingOwnerConfirmation ? t.claimPendingOwner : stateLabels[shift.state]]} />}
             trail={shift.state === 'open' ? <form action={action}>
               <input type="hidden" name="kind" value="withdraw" />
               <input type="hidden" name="id" value={shift.id} />
@@ -118,6 +119,8 @@ export function OpenShiftBoard({ actorId, management, intakeOpen = true, postId,
 
   // Batch nav gate (Nov 23, 2026): an Employee's or Lead's list in the same kit parts as the managers' (the result as a note
   // in a card, the postings as rows with a quiet Claim), instead of the older quiet list. Same form fields, same action.
+  const reserved = shifts.filter(shift => shift.pendingOwnerConfirmation);
+  const claimable = shifts.filter(shift => shift.state === 'open');
   return <>
     {state.result ? <CorpCard ariaLabel={t.result}><div className={styles.note}>
       <BCallout tone={state.result.state === 'claimed' ? 'green' : 'amber'} icon={state.result.state === 'claimed' ? undefined : state.result.state === 'outcome_unknown' ? 'unknown' : 'check'} role="status"
@@ -128,8 +131,14 @@ export function OpenShiftBoard({ actorId, management, intakeOpen = true, postId,
         </form> : undefined}>{openShiftFeedback(state.result, lang)}</BCallout>
     </div></CorpCard> : null}
 
-    {shifts.length ? <CorpCard id="open-shift-claimable" label={t.canClaim} count={shifts.length}>
-      <CorpRows label={t.canClaim}>{shifts.map(shift => {
+    {reserved.length ? <CorpCard label={t.reservedShifts} count={reserved.length}>
+      <CorpRows label={t.reservedShifts}>{reserved.map(shift => <li key={shift.id}>
+        <CorpRow title={`${exchangeDay(shift.date, lang)} · ${exchangeTime(shift.startTime, lang)} – ${exchangeTime(shift.endTime, lang)}`}
+          detail={<BSegs parts={[shift.locationName, shift.positionName, t.claimPendingOwner]} />} />
+      </li>)}</CorpRows>
+    </CorpCard> : null}
+    {claimable.length ? <CorpCard id="open-shift-claimable" label={t.canClaim} count={claimable.length}>
+      <CorpRows label={t.canClaim}>{claimable.map(shift => {
         const title = `${exchangeDay(shift.date, lang)} · ${exchangeTime(shift.startTime, lang)} – ${exchangeTime(shift.endTime, lang)}`;
         return <li key={shift.id}><CorpRow title={title} detail={<BSegs parts={[shift.locationName, shift.positionName]} />}
           trail={shift.state === 'open' ? <form action={action}>
