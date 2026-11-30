@@ -32,15 +32,16 @@
 .row, .rowHeading, .rowHeading > * { min-inline-size: 0; max-inline-size: 100%; }
 .rowHeading, .feedback { overflow-wrap: normal; word-break: normal; }
 .feedback { line-height: 1.45; }
-:global(:is(#c-root, html)) .page :global(.c-pill) {
-  display: inline-block;
-  height: auto;
+:global(:is(#c-root, html)) .page .rowHeading :global(.c-pill) {
+  display: inline-flex;
+  height: auto !important;
   min-height: 1.375em;
   max-inline-size: 100%;
   padding-block: .15em;
-  white-space: normal;
+  white-space: normal !important;
   line-height: 1.35;
 }
+.statusLabel { min-inline-size: 0; white-space: normal; overflow-wrap: normal; word-break: normal; }
 :global(:is(#c-root, html)) .page :global(.c-btn) {
   min-inline-size: 0;
   max-inline-size: 100%;
@@ -78,6 +79,7 @@
 .select:focus-within { outline: var(--b-focus-width) solid var(--b-focus); outline-offset: var(--b-focus-offset); }
 .select[data-disabled] { opacity: .6; }
 .selectLabel { min-inline-size: 0; white-space: normal; overflow-wrap: anywhere; }
+.select > :not(select) { pointer-events: none; }
 
 @media (max-width: 600px) {
   .fields { grid-template-columns: minmax(0, 1fr); }

@@ -192,13 +192,15 @@ export async function saveBuildWeek(proof:SessionMutationProof, week:string, inp
           FROM jsonb_to_recordset($2::jsonb) x(id uuid,remaining integer,state text)
           WHERE o.workspace_id=$1 AND o.id=x.id`,values:[workspace.id,JSON.stringify(updates)],
       },{
-        text:`UPDATE schedule_plan_requests r SET
-          state=CASE WHEN x.replacement IS NULL THEN x.applicant_state ELSE r.state END,
-          allocation_opening_id=COALESCE(x.replacement,r.allocation_opening_id),
-          updated_at=CASE WHEN x.replacement IS NULL THEN clock_timestamp() ELSE r.updated_at END
+        text:`UPDATE schedule_plan_requests r SET allocation_opening_id=x.replacement
+          FROM jsonb_to_recordset($2::jsonb) x(id uuid,replacement uuid)
+          WHERE r.workspace_id=$1 AND COALESCE(r.allocation_opening_id,r.opening_id)=x.id
+            AND r.state='PENDING' AND x.replacement IS NOT NULL`,values:[workspace.id,JSON.stringify(updates)],
+      },{
+        text:`UPDATE schedule_plan_requests r SET state=x.applicant_state,updated_at=clock_timestamp()
           FROM jsonb_to_recordset($2::jsonb) x(id uuid,remaining integer,replacement uuid,applicant_state text)
           WHERE r.workspace_id=$1 AND COALESCE(r.allocation_opening_id,r.opening_id)=x.id
-            AND r.state='PENDING' AND x.remaining=0`,values:[workspace.id,JSON.stringify(updates)],
+            AND r.state='PENDING' AND x.remaining=0 AND x.replacement IS NULL`,values:[workspace.id,JSON.stringify(updates)],
       }]:[]),
       {text:`INSERT INTO schedule_plan_openings
           (workspace_id,id,location_id,week_start,date,position_id,start_time,end_time,starts_at,time_zone,capacity,remaining,created_by)

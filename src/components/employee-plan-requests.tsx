@@ -65,7 +65,7 @@ function RequestRow({row,lang,intakeOpen,onSaved}:{row:Request;lang:Language;int
   return <li className={styles.row} aria-busy={busy||undefined}>
     <div className={styles.rowHeading}>
       <strong>{day} · <CorpTime lang={lang}>{formatTimeRange(row.startTime,row.endTime)}</CorpTime></strong>
-      {status?<CorpPill tone={row.published?'green':'neutral'}>{status}</CorpPill>:null}
+      {status?<CorpPill tone={row.published?'green':'neutral'}><span className={styles.statusLabel}>{status}</span></CorpPill>:null}
     </div>
     <span>{[row.place,row.position].filter(Boolean).join(' · ')}</span>
     {operation?<div className={styles.actions}>

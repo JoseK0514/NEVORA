@@ -54,6 +54,7 @@ function OpeningRow({opening,people,applicants,position,lang,intakeOpen,canPubli
   const origin=useRef<HTMLButtonElement|null>(null);
   const closeQuestion=useRef<HTMLParagraphElement>(null);
   const closeId=personId+'-close';
+  const errorId=personId+'-error';
   const heading=new Intl.DateTimeFormat(lang==='es'?'es-PR':'en-US',{
     weekday:'short',month:'short',day:'numeric',timeZone:'UTC',
   }).format(new Date(opening.date+'T12:00:00Z'));
@@ -128,7 +129,7 @@ function OpeningRow({opening,people,applicants,position,lang,intakeOpen,canPubli
   return <li className={styles.row}>
     <div className={styles.rowHeading}>
       <div><strong>{heading}</strong>{' · '}<CorpTime lang={lang}>{formatTimeRange(opening.startTime,opening.endTime)}</CorpTime>{position?' · '+position:''}</div>
-      <CorpPill tone={state==='REQUESTS'?'green':'neutral'}>{state==='REQUESTS'?w.requests:w.private} · {w.spots(opening.remaining)}</CorpPill>
+      <CorpPill tone={state==='REQUESTS'?'green':'neutral'}><span className={styles.statusLabel}>{state==='REQUESTS'?w.requests:w.private} · {w.spots(opening.remaining)}</span></CorpPill>
     </div>
     <div className={styles.actions}>
       <CorpButton type="button" kind="secondary" disabled={busy} onClick={event=>{
@@ -144,7 +145,8 @@ function OpeningRow({opening,people,applicants,position,lang,intakeOpen,canPubli
     </div>
     {mode==='assign'?<form className={styles.stack} onSubmit={event=>{event.preventDefault();void assign(employee,false);}}>
       {people.length?<CorpField label={w.person} htmlFor={personId}>
-        <SchedulePlanSelect id={personId} value={employee} required disabled={busy}
+        <SchedulePlanSelect id={personId} value={employee} required disabled={busy} invalid={error?true:undefined}
+          describedBy={error?errorId:undefined}
           onChange={value=>{setEmployee(value);setWarning(undefined);}}
           options={[{value:'',label:w.choose},...people.map(person=>({value:person.id,label:person.name}))]}/>
       </CorpField>:<p>{w.nobody}</p>}
@@ -180,7 +182,7 @@ function OpeningRow({opening,people,applicants,position,lang,intakeOpen,canPubli
       </div>
     </div>:null}
     <p role="status" className={busy?undefined:'c-sr'}>{busy?w.saving:''}</p>
-    <p role="alert" className={error?styles.feedback:'c-sr'}>{error}</p>
+    <p id={errorId} role="alert" className={error?styles.feedback:'c-sr'}>{error}</p>
   </li>;
 }
 
