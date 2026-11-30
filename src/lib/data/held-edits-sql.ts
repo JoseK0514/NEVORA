@@ -10,7 +10,8 @@
  * to trade or cover terms they were never shown.
  */
 export function pendingOpenShiftConfirmationSql(shift = 'sh'): string {
-  return `(${shift}.requires_owner_confirmation AND NOT EXISTS (
+  // Rows from schemas before migration 0091 cannot require confirmation.
+  return `((to_jsonb(${shift})->>'requires_owner_confirmation')::boolean IS TRUE AND NOT EXISTS (
     SELECT 1 FROM schedule_publication_revision_shifts confirmation WHERE confirmation.source_shift_id=${shift}.id
   ))`;
 }
