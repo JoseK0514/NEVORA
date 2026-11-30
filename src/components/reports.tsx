@@ -547,14 +547,14 @@ export function Reports({initialPeriod,today,christmasBonus=true}:{initialPeriod
  // Release 1 (board O-Insights): back to More, the period, then the cards in the kit's column. The full report stays
  // rendered for Print / Save PDF only (print shows it; the screen shows the board's cards).
  const custom_=mode==='custom'?<CorpCard id="ins-custom" label={c.customPeriod} aside={c.oneTo31}>
-  <form className="c-ins__custom" onSubmit={e=>{e.preventDefault();try{setPeriod(parsePeriod(draft.startDate,draft.endDate));setNotice('');}catch{setNotice(PERIOD_ERROR);document.getElementById?.('report-first-day')?.focus();}}}>
+  <form className="c-ins__custom" onSubmit={e=>{e.preventDefault();if(busy)return;try{setPeriod(parsePeriod(draft.startDate,draft.endDate));setNotice('');}catch{setNotice(PERIOD_ERROR);document.getElementById?.('report-first-day')?.focus();}}}>
    <div className="c-field__row">
     <div className="c-field"><label className="c-field__label" htmlFor="report-first-day">{c.firstDay}</label><input id="report-first-day" className="c-in" type="date" value={draft.startDate} required aria-invalid={notice===PERIOD_ERROR||undefined} aria-describedby={notice===PERIOD_ERROR?"report-period-error report-period-context":"report-period-context"} onChange={e=>setDraft({...draft,startDate:e.target.value})}/></div>
     <div className="c-field"><label className="c-field__label" htmlFor="report-last-day">{c.lastDay}</label><input id="report-last-day" className="c-in" type="date" value={draft.endDate} required aria-invalid={notice===PERIOD_ERROR||undefined} aria-describedby={notice===PERIOD_ERROR?"report-period-error report-period-context":"report-period-context"} onChange={e=>setDraft({...draft,endDate:e.target.value})}/></div>
    </div>
    {notice===PERIOD_ERROR&&<p className="c-error" id="report-period-error" role="alert">{c.periodError}</p>}
    <p className="c-ins__applied" id="report-period-context"><span>{c.appliedPeriod}</span>{keepWhole(locale==='en-US'?periodLabel(period):displayRange(period.startDate,period.endDate,locale))}{changed&&<strong>{c.datesChanged}</strong>}</p>
-   <button className="c-btn c-btn--full c-btn--md" type="submit" aria-busy={busy||undefined}>{busy?c.loading:c.viewPeriod}</button>
+   <button className="c-btn c-btn--full c-btn--md" type="submit" aria-busy={busy||undefined} aria-disabled={busy||undefined}>{busy?c.loading:c.viewPeriod}</button>
   </form>
  </CorpCard>:null;
  const page=<CorpPage className="c-ins" labelledBy="ins-title">
