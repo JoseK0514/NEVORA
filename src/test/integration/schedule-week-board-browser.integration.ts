@@ -233,6 +233,9 @@ it('builds private openings from Schedule and follows an employee request throug
     ]);
     await owner.reload();
     await owner.getByRole('link',{name:'Manage openings',exact:true}).click();
-    expect(await owner.locator('#week-openings').getByText('Private draft · 1 spot left',{exact:true}).count()).toBe(2);
+    await owner.waitForURL((url:URL)=>url.searchParams.get('view')==='openings');
+    const savedDrafts=owner.locator('#week-openings').getByText('Private draft · 1 spot left',{exact:true});
+    await savedDrafts.nth(1).waitFor({state:'visible'});
+    expect(await savedDrafts.count()).toBe(2);
   });
 });
