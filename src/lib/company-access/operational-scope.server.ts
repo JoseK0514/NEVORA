@@ -80,10 +80,10 @@ export function operationalScopeStatements(proof:SessionMutationProof,workspace:
  return [...managementSessionStatements(proof,proof.employee.id),{text:`SELECT(CASE WHEN EXISTS(SELECT 1 ${joins} WHERE ${current} AND (${permitted}) AND $4::text[] IS NOT NULL AND ($5::text IS NULL OR ${authoritySql}=$5)) THEN '1' ELSE 'operational_authorization' END)::integer`,
   values:[workspace.id,proof.employee.id,proof.sessionTokenHash,ids,expectedAuthority??null]}];
 }
-function locks(proof:SessionMutationProof,workspace:Workspace,ids:readonly string[],owner=false):SqlStatement[] {
+function locks(proof:SessionMutationProof,workspace:Workspace,ids:readonly string[],owner=false,mode:'read'|'write'='write'):SqlStatement[] {
  assertManagementProof(proof,proof?.employee?.id);
- return [{text:'SELECT id FROM workspaces WHERE singleton ORDER BY id FOR NO KEY UPDATE',values:[]},...workspaceReadGuard(workspace).slice(1),
-  {text:'SELECT id FROM employees WHERE id=ANY($1::text[]) ORDER BY id FOR UPDATE',values:[[...new Set([proof.employee.id,...ids])].sort()]},
+ return [{text:`SELECT id FROM workspaces WHERE singleton ORDER BY id FOR ${mode==='read'?'SHARE':'NO KEY UPDATE'}`,values:[]},...workspaceReadGuard(workspace).slice(1),
+  {text:`SELECT id FROM employees WHERE id=ANY($1::text[]) ORDER BY id FOR ${mode==='read'?'SHARE':'UPDATE'}`,values:[[...new Set([proof.employee.id,...ids])].sort()]},
   ...managementSessionStatements(proof,proof.employee.id,owner?['OWNER']:['OWNER','MANAGER','LEAD','EMPLOYEE']),
   {text:`SELECT(CASE WHEN EXISTS(SELECT 1 FROM workspaces w WHERE w.id=$1 AND w.active AND ${adopted}) THEN '1' ELSE 'operational_authorization' END)::integer`,values:[workspace.id]}];
 }
@@ -123,7 +123,9 @@ export async function readOperationalAuthority(proof:SessionMutationProof,execut
 async function readAuthority(proof:SessionMutationProof,executor:SqlExecutor):Promise<OperationalAuthorityView> {
  try{assertManagementProof(proof,proof?.employee?.id);}catch{return {state:'unavailable',reason:'access_denied'};}
  try {
-  const workspace=await getWorkspace(executor),start=locks(proof,workspace,[]);
+  // Display readers may coexist; SHARE still waits for workspace, role and scope writers.
+  // Keep every post-wait version/session check and the mutation path's exclusive locks.
+  const workspace=await getWorkspace(executor),start=locks(proof,workspace,[],false,'read');
   const result=await readTransaction(executor,[...start,currentRow(workspace.id,proof.employee.id,proof.sessionTokenHash),...managementSessionStatements(proof,proof.employee.id,['OWNER','MANAGER','LEAD','EMPLOYEE'])]);
   const row=result[start.length]?.[0] as Row|undefined;
   if(!row||row.validForMs<=0)return {state:'unavailable',reason:'access_denied'};
