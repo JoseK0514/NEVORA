@@ -114,7 +114,7 @@ export default async function BuildWeekPage({searchParams}:{searchParams:Promise
   const data=result.value,{snapshot}=data;
   if (data.view==='build') {
     if (editing&&!data.editDraft) return frame(<CorpCard footer={
-      <CorpButtonLink href={openingsHref}>{lang==='es'?'Ver turnos sin asignar':'View unassigned shifts'}</CorpButtonLink>}>
+      <CorpButtonLink href={editorHref}>{buildTitle}</CorpButtonLink>}>
       <CorpBody>{lang==='es'?'No hay un borrador privado en esta localidad.':'There’s no private draft at this location.'}</CorpBody>
     </CorpCard>);
     return frame(<BuildWeekForm key={week+':'+(params.locationId??'')+':'+editing} week={week} preferredLocation={params.locationId??''} back={back} lang={lang}

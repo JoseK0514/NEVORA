@@ -188,7 +188,9 @@ export function BuildWeekForm({week,locations,positions,preferredLocation,back,l
 
   if (!locations.length) return <CorpCard><CorpBody><p>{w.noLocations}</p></CorpBody></CorpCard>;
   return <div className={styles.stack}>
-    {failure?<div ref={errorRegion} tabIndex={-1}><BCallout tone="red" role="alert">{failure}</BCallout></div>:null}
+    <div ref={errorRegion} tabIndex={-1} role="alert" className={failure?undefined:'b-sr'}>
+      {failure?<BCallout tone="red">{failure}</BCallout>:null}
+    </div>
     {failure===w.draftChanged&&editLinks[location]?<div className={styles.actions}>
       <CorpButtonLink native href={editLinks[location]} kind="secondary">{w.reloadDraft}</CorpButtonLink>
     </div>:null}

@@ -252,10 +252,34 @@ it('builds private openings from Schedule and follows an employee request throug
     expect(await spots.evaluate((input:HTMLInputElement)=>input.validity.rangeOverflow)).toBe(true);
     await spots.fill('40');
     expect(await spots.evaluate((input:HTMLInputElement)=>input.validity.valid)).toBe(true);
+    const errorRegion=ownerPhone.locator('[role=alert][tabindex="-1"]');
+    expect(await errorRegion.textContent()).toBe('');
+    const url=ownerPhone.url();
+    const failReview=async (route:import('playwright').Route)=>{
+      if (route.request().method()==='POST'&&route.request().headers()['next-action']) {
+        await route.fulfill({status:503,body:'Fictional network failure'});
+      } else await route.continue();
+    };
+    await ownerPhone.route(url,failReview);
+    const review=ownerPhone.getByRole('button',{name:'Review week',exact:true});
+    await review.focus();
+    await ownerPhone.keyboard.press('Enter');
+    await errorRegion.getByText('The plan couldn’t be confirmed. Try again.',{exact:true}).waitFor();
+    expect(await errorRegion.evaluate(element=>element===document.activeElement&&getComputedStyle(element).outlineStyle==='solid')).toBe(true);
+    await ownerPhone.unroute(url,failReview);
     await ownerPhone.getByRole('button',{name:'Review week',exact:true}).click();
     await ownerPhone.getByRole('heading',{name:'Spots to remove',exact:true}).waitFor();
     await ownerPhone.getByRole('button',{name:'Save changes',exact:true}).click();
     await ownerPhone.getByRole('heading',{name:'Draft updated',exact:true}).waitFor();
+    const stale=new URL(url);
+    stale.searchParams.set('week',addDays(later,7));
+    await ownerPhone.goto(stale.href);
+    await ownerPhone.getByText('There’s no private draft at this location.',{exact:true}).waitFor();
+    await ownerPhone.getByRole('link',{name:'Build week',exact:true}).click();
+    await ownerPhone.waitForURL(address=>!address.searchParams.has('view')
+      &&address.searchParams.get('week')===stale.searchParams.get('week')
+      &&address.searchParams.get('locationId')===stale.searchParams.get('locationId'));
+
     expect(await q("SELECT date::text, start_time::text, end_time::text, remaining FROM schedule_plan_openings WHERE week_start=$1 AND state='PRIVATE' ORDER BY date",[later])).toEqual([
       {date:addDays(later,5),start_time:'00:00:00',end_time:'24:00:00',remaining:1},
       {date:addDays(later,6),start_time:'09:00:00',end_time:'17:00:00',remaining:40},
