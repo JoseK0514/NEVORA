@@ -258,6 +258,8 @@
 :is(#c-root, html) .c-rules .c-rf-none { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 
 /* Save staffing and hours: under the two rules it saves, shown while either is open. */
+/* Keep translated save labels inside the form when text is enlarged. */
+:is(#c-root, html) .c-rules .c-rf-savebar > .c-btn { max-inline-size: 100%; white-space: normal !important; overflow-wrap: anywhere; }
 :is(#c-root, html) .c-rules .c-rf-savebar { display: none; flex-direction: column; gap: 8px; padding: 0 var(--b-inset, 16px) 16px; }
 :is(#c-root, html) .c-rules form.c-rf:has(> fieldset > .c-rules__rule[open]) > .c-rf-savebar, :is(#c-root, html) .c-rules form.c-rf:has(.c-rf-saved, .c-rf-error) > .c-rf-savebar { display: flex; }
 
