@@ -14,7 +14,10 @@ rs.mock('@/lib/db',()=>{
 });
 
 rs.mock('../../lib/auth/session',()=>({requireSessionMutationProof:async()=>ctx.proof}));
-rs.mock('../../lib/auth/permissions',()=>({MANAGER_ROLES:['OWNER','MANAGER'],requireRoles:async()=>ctx.proof!.employee}));
+rs.mock('../../lib/auth/permissions',()=>({
+ ...rs.requireActual<typeof import('../../lib/auth/permissions')>('../../lib/auth/permissions'),
+ requireRoles:async()=>ctx.proof!.employee,
+}));
 rs.mock('next/cache',()=>({revalidatePath:()=>{}}));
 rs.mock('next/navigation',()=>({redirect:(destination:string)=>{throw Object.assign(new Error('Owned redirect'),{destination});}}));
 rs.mock('../../lib/data/notification-transactions', ()=>({...rs.requireActual<typeof import('../../lib/data/notification-transactions')>('../../lib/data/notification-transactions'),neonNotificationExecutor:()=>ctx.ex!}));
