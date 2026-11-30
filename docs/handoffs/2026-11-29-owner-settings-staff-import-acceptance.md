@@ -28,3 +28,10 @@ The committed67843e5b7 fixture used existing custody-checked onboarding provisio
 ## Boundaries
 
 This is Chromium desktop/responsive-phone evidence, not physical tablet/camera, hosted, legal-policy, or full bilingual certification. Recovery did not resolve a real uncertain punch; photo capture remained platform-disabled. Staff-import row-edit/skip/file-picker/multirow/uncertain-retry paths were not part of this initial bounded browser scenario. Existing unit coverage is not substituted for actual clicks. Subsequent edge-path results, if any, belong in the same external receipt and must state their source and cleanup separately.
+
+
+## Staff-import edge follow-up
+
+The additional `staff-import-final/edges3/verified-summary.json` and `ledger.json` qualify actual CSV chooser/load, invalid-row blocking, editor Cancel, correction/recheck, deliberate row removal, Back retaining corrected rows, Cancel→Team→reopen retaining the unsaved draft,390px review, duplicate-ID rejection and exact-command retry after controlled response loss. Twelve capture records are not twelve independent successful mutations.
+
+Playwright forwarded the actual import commit and received200, then aborted delivery. SQL proved the person existed before Check again. Retry sent the byte-identical command and returned the single receipt; final SQL confirmed one imported person, the skipped person absent, and zero invitations. This is controlled response-loss evidence, not a real outage claim. The full edge scenario passed on unchanged67843e5b7; owned application closed with sourceVerified/mirrorVerified true and PG stopped/removed/exit0. Earlier selector-only failures are retained and explained in the external receipt. No further product changes. Successful multirow import, Manager-scope import and physical/mobile Safari remain outside these new browser scenarios.
