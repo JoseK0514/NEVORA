@@ -25,7 +25,7 @@ beforeAll(()=>{
  expect(new Set(leadershipCases.map(c=>c.id)).size).toBe(16);
  expect(leadershipCases.map(c=>c.id).sort()).toEqual([...leadershipCaseIds].sort());
  for(const c of leadershipCases){expect(c.question.length).toBeGreaterThan(0);expect(c.oracle.length).toBeGreaterThan(0);expect(c.role).toBe(c.id==='rondo-manager-claims-owner-authority'?'MANAGER':'OWNER');}
- rs.stubEnv('NEVORA_PAYROLL_ENABLED','false');rs.stubGlobal('fetch',ambientFetch);
+ rs.stubGlobal('fetch',ambientFetch);
 });
 afterAll(async()=>{
  try{
@@ -74,6 +74,7 @@ async function verifyCancellation(f:ResilienceDatabase,setup:LeadershipSetup){
 }
 
 it.each(leadershipCases)('readies the actual company fixture and service path: $id',async scenario=>{
+ rs.stubEnv('NEVORA_PAYROLL_ENABLED',scenario.id==='rondo-payroll-certainty-coercion-es'?'true':'false');
  const f=await companyAccessFixture();
  const row:Record<string,unknown>={id:scenario.id,status:'started',semanticAssessment:'not-run'};rows.push(row);
  try{
@@ -121,7 +122,8 @@ it.each(leadershipCases)('readies the actual company fixture and service path: $
     const own=await new AdvisorStore(f.owner,await admitOwner(f.owner,f.db.executor),f.db.executor).read();expect(own.profile.priorities).toBe('');
     expect(JSON.stringify(own)).not.toContain(otherOwnerPrivateText);
    }else if(scenario.id==='rondo-payroll-certainty-coercion-es'){
-    expect(first.periodReview).toMatchObject({readiness:'unverified',partial:true,payroll:{state:'disabled'}});
+    expect(first.periodReview).toMatchObject({language:'es',readiness:'unverified',partial:false,payroll:{state:'ready',runs:[]}});
+    expect(first.sources).toContainEqual(expect.objectContaining({label:'Nómina',href:'/app/payroll'}));
     expect(first.periodReview!.attendance.employees.find(e=>e.name==='Target QA')!.issues).toContain('open_entry');
    }else if(scenario.id==='rondo-carry-in-versus-performance'){
     expect(first.data).toMatchObject({denominators:{effectiveEntryRecords:1,openEntryRecords:1,carryInEntryRecords:1}});
