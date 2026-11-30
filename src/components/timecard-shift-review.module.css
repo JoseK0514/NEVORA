@@ -31,3 +31,22 @@
   padding: var(--b-space-12, 12px); border-radius: var(--b-radius-field, 10px); background: var(--b-canvas);
 }
 .actions :global(.timecard-absence-check) > button { min-height: 44px; white-space: normal; }
+
+/* The portal's legacy heading/link/button rules outrank an unscoped module.
+ * Keep these overrides inside this review, including visited primary links. */
+:global(:is(#c-root, html) .app-shell[data-nv-b]) .review .intro h3 {
+  font-size: var(--b-fs-title-sm);
+  line-height: var(--b-lh-title-sm);
+  font-weight: 600;
+}
+:global(:is(#c-root, html) .app-shell[data-nv-b]) .review .worked,
+:global(:is(#c-root, html) .app-shell[data-nv-b]) .review .worked:visited {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  color: var(--b-on-band);
+}
+:global(:is(#c-root, html) .app-shell[data-nv-b]) .review .actions :global(.timecard-absence-check) > button {
+  min-height: var(--b-btn-h);
+  white-space: normal;
+}
