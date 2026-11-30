@@ -7,13 +7,14 @@ import { rememberScheduleReceipt } from "@/lib/scheduling/route-receipt.server";
 import { hoursReturnHref } from "@/lib/scheduling/team-hours";
 import { requireSessionMutationProof } from "@/lib/auth/session";
 import { assertWorkforcePermission } from "@/lib/workforce/authority.server";
+import {previewBuildWeek,saveBuildWeek} from "@/lib/data/build-week.server";
 import { getSchedulePublishReadiness } from "@/lib/data/schedule-publication-review";
 
 import { getWorkspace, WorkspaceConcurrencyError } from "@/lib/data/workspaces";
 import { localDateTimeToInstant, shiftBoundaryInstants } from "@/lib/business-time";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { MANAGER_ROLES, requireRoles } from "@/lib/auth/permissions";
+import { canCreateAssignedShiftBatch, MANAGER_ROLES, requireRoles } from "@/lib/auth/permissions";
 import { addDays, isDateInWeek, isValidWeekStart } from "@/lib/date-utils";
 import { setAvailabilityDeadline } from "@/lib/data/week-settings";
 import { publishScheduleChanges, publishScheduleWithRevision } from "@/lib/data/publication-revisions";
@@ -166,8 +167,28 @@ export async function createShiftAction(formData: FormData) {
 
   const weekStart = String(formData.get("weekStart") ?? "");
   if (formData.has("shiftCount")) {
-    if (session.role !== "OWNER" || session.id !== proof.employee.id) return accessError();
+    if (!canCreateAssignedShiftBatch(session.role) || session.id !== proof.employee.id) return accessError();
     return createShiftBatch(formData, proof);
+  }
+  const operationId=formData.get("unassignedOperationId");
+  if (typeof operationId==="string"&&!formData.has("coverageRepairReview")&&!formData.has("hoursReturn")) {
+    const {locationId,date,startTime,endTime,positionId}=shiftFormEntry(formData,0);
+    const rows=[{locationId,date,startTime,endTime,positionId:positionId??null,people:1}];
+    const lang=formData.get("unassignedLanguage")==="es"?"es":"en";
+    try {
+      const review=await previewBuildWeek(proof,weekStart,rows);
+      if (review.problems.length) return {error:lang==="es"?"Revisa la localidad, la fecha y las horas del turno.":"Check the shift’s location, date and hours."};
+      await saveBuildWeek(proof,weekStart,rows,review.version,operationId,undefined,"add-one");
+    } catch(error) {
+      if (denied(error)) return accessError();
+      const message=error instanceof Error?error.message:"";
+      if (/build_week_changed|BUILD_WEEK_CHANGED|INVALID_WEEK_PLAN/.test(message))
+        return {error:lang==="es"?"Revisa los datos del turno y vuelve a guardar.":"Check the shift details and save again."};
+      throw error;
+    }
+    revalidatePath("/app/schedule");
+    redirect(rosterReturnHref(formData.get("rosterReturn")) ??
+      "/app/schedule?"+new URLSearchParams({week:weekStart,location:locationId,day:date}));
   }
   const employeeId = String(formData.get("employeeId") ?? "").trim().toUpperCase();
   const locationId = String(formData.get("locationId") ?? "");

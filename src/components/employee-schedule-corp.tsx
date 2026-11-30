@@ -115,6 +115,7 @@ export function EmployeeScheduleCorp(props: EmployeeMyScheduleProps) {
   } : null;
   const review = confirmation && state !== 'unavailable';
   // A chosen day (?day=…) narrows the list to that day; otherwise the list is the week (only what's still ahead this week).
+  const requestsHref = '/app/schedule/shift-requests?rosterReturn='+encodeURIComponent('/app/schedule?week='+weekStart);
   const postedHref = postedShiftsFromSchedule(weekStart, chosen);
   const listed = chosen ? shifts.filter(shift => shift.date === chosen)
     : weekStart === currentWeek ? shifts.filter(shift => hasNotEnded(shift, observedAt, timeZone)) : shifts;
@@ -210,7 +211,7 @@ export function EmployeeScheduleCorp(props: EmployeeMyScheduleProps) {
       error={error ? <>{t.confirmFailed} {typeof error === 'string' ? error : t.reviewTryAgain}</> : null}
       receipt={null}
       // Gaps G66: the row is named by what it shows (title, then detail); it had a label of its own that differed.
-      open={modules.marketplace && view === 'mine' ? {postedHref, coworker} : null}
+      open={modules.marketplace && view === 'mine' ? {postedHref, coworker, requestsHref} : null}
       unavailable={state === 'unavailable' ? { retryHref: `/app/schedule?week=${weekStart}` } : null}
       list={{ label: listLabel, wholeWeekHref: chosen ? `/app/schedule?week=${weekStart}${keep}` : null,
         // Phase 4: a week that is partly published and has no shift left ahead says so (it said "Schedule not published
@@ -316,6 +317,7 @@ export function EmployeeScheduleCorp(props: EmployeeMyScheduleProps) {
     {modules.marketplace && view === 'mine' ? <CorpCard as="div" ariaLabel={t.openShifts}>
       <CorpRows>
         <li><CorpRow href={postedHref} title={w.postedShifts}/></li>
+        <li><CorpRow href={requestsHref} title={lang==='es'?'Solicitudes de turnos':'Shift requests'}/></li>
         {coworker ? <li><CorpRow {...coworker}/></li> : null}
       </CorpRows>
     </CorpCard> : null}

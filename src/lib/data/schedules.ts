@@ -1,7 +1,7 @@
 import {shiftReviewSql,shiftReviewGuards,requireShiftReview,ShiftReviewConflictError,withShiftReviewConflict} from './shift-review';
 import { databaseDate as dateValue } from './database-date';
 import {assertOperationalAccess, OperationalAuthorizationError} from '../company-access/operational-scope.server';
-import { ManualAssignmentConflictError } from './manual-assignment-validation';
+import { ManualAssignmentConflictError, type ManualAssignmentReview } from './manual-assignment-validation';
 import { currentCalloutReleaseSql } from './shift-change-release';
 import { resolveOperationalRuleProfile } from '../shift-changes/policy';
 import type { AssignmentOrigin } from '../domain';
@@ -326,7 +326,9 @@ type ManualShiftSession = { weekStart: string; actorEmployeeId: string; proof: S
 
 /** The parent schedules, shifts and any held publication edits commit together.
  * The guarded writer validates the complete proposed ledger on every attempt. */
-export async function insertManualShifts(input: ManualShiftSession, shifts: readonly ManualShiftInput[], executor: SqlExecutor = neonNotificationExecutor()) {
+export async function insertManualShifts(input: ManualShiftSession, shifts: readonly ManualShiftInput[],
+  executor: SqlExecutor = neonNotificationExecutor(),
+  plan?: {finish:(assignmentIds:readonly string[])=>readonly SqlStatement[];review:ManualAssignmentReview}) {
   const { proof, actorEmployeeId, weekStart } = input;
   assertManagementProof(proof, actorEmployeeId);
   if (!shifts.length || shifts.some(shift => !isDateInWeek(shift.date, weekStart))) throw new Error("Invalid shift week.");
@@ -335,7 +337,7 @@ export async function insertManualShifts(input: ManualShiftSession, shifts: read
   await assertOperationalAccess(proof, batch ? { kind: "COMPANY" } : { kind: "LOCATIONS", locationIds: [shifts[0].locationId] }, executor);
   const ids = shifts.map(() => randomUUID());
   const result = await commitPublishedWeekChange({ weekStarts: [weekStart], actorEmployeeId, proof,
-    sourceType: "MANAGER_MUTATION", sourceId: ids[0], build: state => {
+    sourceType: "MANAGER_MUTATION", sourceId: ids[0], reviewManualAssignment:plan?.review, build: state => {
       const afterSchedules = [...state.schedules], afterShifts = [...state.shifts];
       const statements: SqlStatement[] = batch ? [managementSessionCheck(proof, actorEmployeeId, ["OWNER"])] : [];
       for (const [index, shift] of shifts.entries()) {
@@ -356,6 +358,7 @@ export async function insertManualShifts(input: ManualShiftSession, shifts: read
           date: shift.date, startTime: shift.startTime, endTime: shift.endTime, notes: shift.notes, positionId: shift.positionId || undefined,
           isDesignatedLead: shift.isDesignatedLead ?? false, isCalloutApproved: false, hasExchangeHistory: false });
       }
+      if (plan) statements.push(...plan.finish(ids));
       return { statements, afterSchedules, afterShifts, deferPublication: true };
     } }, executor);
   if (!result.committed) throw new Error("Schedule no longer exists.");

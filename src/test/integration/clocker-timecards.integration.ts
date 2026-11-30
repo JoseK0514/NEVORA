@@ -2,6 +2,7 @@ import {readShiftAbsence, recordShiftAbsence} from '../../lib/timecards/shift-ab
 import type {AbsenceDecision} from '../../lib/timecards/shift-absence';
 import {createTimeOffRequest, reviewTimeOffRequest} from '../../lib/data/requests';
 import {applyWorkforceCommand} from '../../lib/workforce/settings.server';
+import {publishScheduleWithRevision} from '../../lib/data/publication-revisions';
 import {createPayrollExport} from '../../lib/payroll-export/service';
 import {projectPaidPayrollExport} from '../../lib/payroll-export/paid-time';
 import {stableExportJson} from '../../lib/payroll-export/json';
@@ -299,8 +300,8 @@ it('reviews a shift that ended after an eastward move on the same business date'
       SELECT clock_timestamp() AT TIME ZONE 'America/Puerto_Rico' AS local_end,
         (effective_at+interval '1 microsecond') AT TIME ZONE 'America/Puerto_Rico' AS local_start
         FROM workspace_time_zone_history WHERE effective_at>'-infinity' ORDER BY effective_at DESC LIMIT 1
-    ) INSERT INTO shifts(id,schedule_id,employee_id,date,start_time,end_time)
-      SELECT 'transition-day-shift','shift-zone','c34-a',local_start::date,local_start::time,local_end::time FROM fixture_span
+    ) INSERT INTO shifts(id,schedule_id,employee_id,date,start_time,end_time,legacy_is_published)
+      SELECT 'transition-day-shift','shift-zone','c34-a',local_start::date,local_start::time,local_end::time,true FROM fixture_span
       RETURNING date::text AS day`);
   const result=await readTimecards(owner,{startDate:shift.day,endDate:shift.day},f.db.executor);
   if(result.state!=='ready')throw Error('Timecard read failed');
@@ -326,8 +327,8 @@ it.each([
   await f.q(definition.sql.replaceAll('clock_timestamp()',`TIMESTAMPTZ '${at}'`));
   await f.q("UPDATE workspaces SET time_zone='America/Puerto_Rico'");
   await f.q(definition.sql);
-  await f.q(`INSERT INTO shifts(id,schedule_id,employee_id,date,start_time,end_time)
-    VALUES('det-transition-shift','det-zone','c34-a',$1,($2::timestamptz+interval '1 minute') AT TIME ZONE 'America/Puerto_Rico',($2::timestamptz+interval '15 minutes') AT TIME ZONE 'America/Puerto_Rico')`,[nextDay,at]);
+  await f.q(`INSERT INTO shifts(id,schedule_id,employee_id,date,start_time,end_time,legacy_is_published)
+    VALUES('det-transition-shift','det-zone','c34-a',$1,($2::timestamptz+interval '1 minute') AT TIME ZONE 'America/Puerto_Rico',($2::timestamptz+interval '15 minutes') AT TIME ZONE 'America/Puerto_Rico',true)`,[nextDay,at]);
   for(const [id,start,end] of [['before',-30,-15],['after',30,45]] as const)await f.q(`INSERT INTO time_entries(id,employee_id,location_id,device_id,clock_in_at,clock_out_at,status)
     VALUES($1,'c34-a','loc-1',$2,$3::timestamptz+($4::text||' minutes')::interval,$3::timestamptz+($5::text||' minutes')::interval,'CLOCKED_OUT')`,[id,f.devices[0].device.id,at,start,end]);
   await f.q(`INSERT INTO time_entries(id,employee_id,location_id,device_id,clock_in_at,clock_out_at,status) VALUES('seam-micro','c34-b','loc-1',$1,$2::timestamptz-interval '1 microsecond',$2::timestamptz+interval '1 microsecond','CLOCKED_OUT')`,[f.devices[0].device.id,at]);
@@ -550,13 +551,15 @@ describe('BL-20 published shifts with no effective time', () => {
     expect((await act('APPROVE')).status).toBe('approved');
   });
 
-  it('holds a pre-revision published assignment and ignores an unpublished draft', async () => {
+  it('keeps an assignment off the timecard until it individually appears in a publication', async () => {
     await f.q(`DELETE FROM time_entries WHERE id='D3-T';
       INSERT INTO schedules(id,location_id,week_start,status,created_by) VALUES('BL20-LEGACY','loc-1','2026-09-21','DRAFT','c34-owner');
       INSERT INTO shifts(id,schedule_id,employee_id,date,start_time,end_time)
       VALUES('BL20-LEGACY-SHIFT','BL20-LEGACY','c34-a','2026-09-22','08:00','16:00')`);
     expect((await card()).source.shiftOutcomes).toBeUndefined();
     await f.q("UPDATE schedules SET status='PUBLISHED' WHERE id='BL20-LEGACY'");
+    expect((await card()).source.shiftOutcomes).toBeUndefined();
+    await publishScheduleWithRevision({weekStart:period.startDate,locationId:'loc-1',managerId:owner.employee.id,proof:owner},f.db.executor);
     expect(await act('APPROVE')).toEqual({status:'blocked',reason:'missing_shift_disposition'});
   });
 

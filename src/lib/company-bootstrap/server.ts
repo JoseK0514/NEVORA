@@ -75,6 +75,9 @@ async function runtimeRoles(client:BootstrapClient,spec:PendingCompanySpec){
    await client.query(`REVOKE ALL ON shift_absence_events FROM ${role.name}; REVOKE INSERT,UPDATE,DELETE,TRUNCATE ON nevora_shift_absence_projection FROM ${role.name};
      GRANT EXECUTE ON FUNCTION nevora_shift_absence_command(uuid,text,text,text,text,date,date,text,text,integer,text,text,jsonb,text),
      nevora_shift_absence_detail(text,text,text,text,date,date,text,text) TO ${role.name}`);
+   await client.query(`REVOKE UPDATE,DELETE,TRUNCATE ON schedule_plan_openings,schedule_plan_requests,schedule_plan_receipts FROM ${role.name};
+     GRANT UPDATE(state,remaining) ON schedule_plan_openings TO ${role.name};
+     GRANT UPDATE(state,assignment_id,allocation_opening_id,updated_at) ON schedule_plan_requests TO ${role.name}`);
    await client.query(`REVOKE UPDATE,DELETE,TRUNCATE ON issued_pay_statements,issued_statement_upload_receipts FROM ${role.name}`);
    await client.query(`GRANT EXECUTE ON FUNCTION public.nevora_submit_delegated_time_correction(uuid,text,text,text,text,text,text,text,timestamptz,timestamptz,text,text), public.nevora_submit_delegated_time_correction(uuid,text,text,text,text,text,text,text,timestamptz,timestamptz,text,text,uuid,integer) TO ${role.name}`);
    await client.query(`REVOKE INSERT,UPDATE,DELETE,TRUNCATE ON workspace_time_zone_history FROM ${role.name}`);

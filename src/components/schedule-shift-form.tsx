@@ -39,6 +39,8 @@ export type ScheduleShiftFormProps = {
   mode: "add" | "edit";
   formId: string;
   allowBatch?: boolean;
+  allowUnassigned?: boolean;
+  staffingHref?: string;
   action: (data: FormData) => Promise<ConfigurationResult>;
   employees: ShiftFormChoice[];
   positions: Pick<Position, "id" | "name" | "active">[];
@@ -79,9 +81,10 @@ export type ScheduleShiftFormProps = {
 
 type AddRowMode = "sameDay" | "nextDay";
 
-function ShiftFields({ props, row, addedAs, addRow }: {
+function ShiftFields({ props, row, addedAs, addRow, unassigned }: {
   props: ScheduleShiftFormProps;
   row: number;
+  unassigned: boolean;
   addedAs?: AddRowMode;
   addRow?: (form: HTMLFormElement | null, mode: AddRowMode) => void;
 }) {
@@ -94,14 +97,15 @@ function ShiftFields({ props, row, addedAs, addRow }: {
   const [location, setLocation] = useState(props.locationId ?? "");
   // A location Manager's people are limited to the chosen place (each carries the places they can work).
   const worksAt = (item: ShiftFormChoice, place: string) => !place || !item.locationIds || item.locationIds.includes(place);
-  const active = everyone.filter(item => worksAt(item, location));
+  const active = everyone.filter(item => worksAt(item, location) &&
+    (!props.allowUnassigned||!position||item.positionIds?.includes(position)));
   const [day, setDay] = useState(props.date);
   const [start, setStart] = useState(props.startTime ?? "");
   const [end, setEnd] = useState(props.endTime === "24:00" ? "00:00" : props.endTime ?? "");
   const [lead, setLead] = useState(!!props.isDesignatedLead);
   const employee = employees.find(item => item.id === person);
   const name = employee ? `${employee.firstName} ${employee.lastName}` : "";
-  const choices = positions.filter(item => item.active && employee?.positionIds?.includes(item.id));
+  const choices = positions.filter(item => item.active && ((props.allowUnassigned && (!person || unassigned)) || employee?.positionIds?.includes(item.id)));
   const retained = !!position && !choices.some(item => item.id === position);
   const days = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index));
   const overnight = !!start && !!end && end < start;
@@ -118,7 +122,7 @@ function ShiftFields({ props, row, addedAs, addRow }: {
       inherited.current = { start: false, end: false };
     }
     setPerson(next);
-    setPosition(current => positionAfterEmployeeChange({ positionId: current, nextEmployeeId: next, employees, positions }));
+    if (!props.allowUnassigned||next) setPosition(current => positionAfterEmployeeChange({ positionId: current, nextEmployeeId: next, employees, positions }));
     setLead(current => designatedLeadAfterEmployeeChange({ checked: current, nextEmployeeId: next, employees }));
   };
   const changeLocation = (next: string) => {
@@ -127,14 +131,13 @@ function ShiftFields({ props, row, addedAs, addRow }: {
     if (person && !everyone.some(item => item.id === person && worksAt(item, next))) changePerson("");
   };
 
-  return <>
-      <div className="c-field">
+  const personnel = <div className="c-field">
         <label className="c-field__label" htmlFor={id("person")}>{w.person}</label>
         <span className="c-shift__control c-shift__person">
           {/* Review B2 (NV-325): before a person is chosen, a person glyph (an empty grey disc read as a broken image). */}
           <span className={name ? "c-av" : "c-av c-av--grey"} aria-hidden="true">{name ? initialsOf(name) : <UserIcon size={16} weight="bold" />}</span>
           <select id={id("person")} className="c-in" name={field("employeeId")} value={person} required autoComplete="off" onChange={event => { changePerson(event.target.value); }}>
-            <option value="" disabled>{w.chooseSomeone}</option>
+            <option value="" disabled={!props.allowUnassigned}>{w.chooseSomeone}</option>
             {active.map(item => <option key={item.id} value={item.id}>{`${item.firstName} ${item.lastName}`}</option>)}
           </select>
           {/* Gaps G62: a native select can't wrap. Where the field is narrow for its text (a phone, 200% text) the chosen
@@ -143,8 +146,10 @@ function ShiftFields({ props, row, addedAs, addRow }: {
         </span>
         {/* A native select can cut a long name; the full name is read and shown here. */}
         {name.length > 24 ? <span className="c-field__help" aria-live="polite">{w.selected(name)}</span> : null}
-      </div>
-
+      </div>;
+  const personFirst = !props.allowUnassigned || !!props.employeeId;
+  return <>
+      {!unassigned && personFirst ? personnel : null}
       <div className="c-shift__pair">
         <div className="c-field">
           <label className="c-field__label" htmlFor={id("location")}>{w.location}</label>
@@ -199,14 +204,15 @@ function ShiftFields({ props, row, addedAs, addRow }: {
       </div>
       {nextDay ? <p className="c-field__help c-shift__next" id={id("next-day")} aria-live="polite">{w.ends(nextDay)}</p> : null}
 
-      <label className="c-shift__lead">
+      {!unassigned && !personFirst ? personnel : null}
+      {!unassigned?<label className="c-shift__lead">
         <span className="c-shift__lead-text"><b>{w.shiftLead}</b><span>{w.leadHelp}</span></span>
         <input type="checkbox" role="switch" className="c-switch" name={field("isDesignatedLead")} checked={lead} onChange={event => setLead(event.target.checked)} />
-      </label>
+      </label>:null}
 
-      <div className="c-field">
+      <div className="c-field" hidden={unassigned}>
         <label className="c-field__label" htmlFor={id("note")}>{w.note}</label>
-        <textarea id={id("note")} className="c-in c-shift__note" name={field("notes")} rows={1} defaultValue={props.notes ?? ""} enterKeyHint="done" autoComplete="off"
+        <textarea id={id("note")} className="c-in c-shift__note" name={field("notes")} disabled={unassigned} rows={1} defaultValue={props.notes ?? ""} enterKeyHint="done" autoComplete="off"
           placeholder={w.optional} />
       </div>
 
@@ -224,6 +230,10 @@ export function ScheduleShiftForm(props: ScheduleShiftFormProps) {
   const lang = usePortalLang();
   const w = scheduleCopy(lang).shiftForm;
   const [saving, setSaving] = useState(false);
+  const [unassigned,setUnassigned]=useState(!!props.allowUnassigned&&!props.employees.some(person=>person.active));
+  const unassignedSave=useRef<{id:string;terms:string}>(null);
+  const leaveUnassigned=lang==='es'?'Dejar sin asignar':'Leave unassigned';
+  const saveUnassigned=lang==='es'?'Guardar sin asignar':'Save unassigned';
   const nextKey = useRef(1);
   const [rows, setRows] = useState<{ key: number; addedAs?: AddRowMode; defaults?: RowDefaults }[]>([{ key: 0 }]);
   const batch = rows.length > 1;
@@ -238,6 +248,12 @@ export function ScheduleShiftForm(props: ScheduleShiftFormProps) {
   }
 
   async function save(data: FormData) {
+    if (unassigned&&!batch) {
+      const terms=JSON.stringify(shiftFormEntry(data,0));
+      if (unassignedSave.current?.terms!==terms) unassignedSave.current={id:crypto.randomUUID(),terms};
+      data.set("unassignedOperationId",unassignedSave.current.id);
+      data.set("unassignedLanguage",lang);
+    }
     const result = await props.action(data);
     // A batch error already identifies its row. Keep the form's unknown-outcome recovery in either case.
     if (batch || !result.error) return result;
@@ -256,7 +272,7 @@ export function ScheduleShiftForm(props: ScheduleShiftFormProps) {
       {props.subtitle ? <span className="c-shift__titles"><h1 className="c-shift__title">{title}</h1><span className="c-shift__sub">{props.subtitle}</span></span>
         : <h1 className="c-shift__title">{title}</h1>}
       <button type="submit" form={formId} className="c-shift__save c-only-phone" disabled={!!props.blocked || saving} aria-busy={saving || undefined}>
-        <BBusyLabel busy={saving} busyLabel={w.saving}>{batch ? w.saveShifts(rows.length) : w.save}</BBusyLabel>
+        <BBusyLabel busy={saving} busyLabel={w.saving}>{batch ? w.saveShifts(rows.length) : unassigned ? saveUnassigned : w.save}</BBusyLabel>
       </button>
     </header>
     <ConfigurationForm pendingFeedback={{ label: w.saving, onChange: setSaving, lang }} action={save} reviewedShiftVersion={props.reviewedShiftVersion} id={formId} className="c-shift__form" holdAfterUnconfirmed={props.holdAfterUnconfirmed || batch}
@@ -273,12 +289,18 @@ export function ScheduleShiftForm(props: ScheduleShiftFormProps) {
       {props.blocked ? <BCallout tone="red" role="alert">{props.blocked}</BCallout> : null}
       {props.error ? <BCallout tone="red" role="alert" title={props.error.title}>{props.error.body}</BCallout> : null}
       {props.status ?? null}
+      {props.staffingHref?<Link className="c-link" href={props.staffingHref}>{lang==='es'?'Planificar varios turnos':'Build multiple shifts'}</Link>:null}
+      {props.allowUnassigned&&!batch?<label className="c-shift__lead">
+        <span className="c-shift__lead-text"><b>{leaveUnassigned}</b></span>
+        <input type="checkbox" className="c-switch" role="switch" checked={unassigned}
+          onChange={event=>setUnassigned(event.target.checked)} disabled={saving}/>
+      </label>:null}
 
       {batch && <><input type="hidden" name="shiftCount" value={rows.length} /><input type="hidden" name="batchLanguage" value={lang} /></>}
       {rows.map((row, index) => {
         const rowId = row.key ? `${formId}-${row.key}` : formId;
         const fields = <ShiftFields key={row.key} props={{ ...props, ...row.defaults, formId: rowId }} row={index}
-          addedAs={row.addedAs} addRow={props.allowBatch && !props.blocked && index === rows.length - 1 ? addRow : undefined} />;
+          unassigned={unassigned&&!batch} addedAs={row.addedAs} addRow={props.allowBatch && !unassigned && !props.blocked && index === rows.length - 1 ? addRow : undefined} />;
         if (!props.allowBatch) return fields;
         return <div key={row.key} className="c-shift__batch-row" role={batch ? "group" : undefined} aria-labelledby={batch ? `${rowId}-heading` : undefined}>
           {batch && <div className="c-shift__batch-heading">
@@ -298,7 +320,7 @@ export function ScheduleShiftForm(props: ScheduleShiftFormProps) {
       <CorpFormFooter>
         <Link className="c-btn c-btn--secondary b-rowact b-rowact--quiet" href={props.cancelHref}>{w.cancel}</Link>
         <button type="submit" className="c-btn c-shift__submit" disabled={!!props.blocked || saving} aria-busy={saving || undefined}>
-          <BBusyLabel busy={saving} busyLabel={w.saving}>{mode === "edit" ? w.saveChanges : batch ? w.saveShifts(rows.length) : w.saveShift}</BBusyLabel>
+          <BBusyLabel busy={saving} busyLabel={w.saving}>{mode === "edit" ? w.saveChanges : batch ? w.saveShifts(rows.length) : unassigned ? saveUnassigned : w.saveShift}</BBusyLabel>
         </button>
       </CorpFormFooter>
     </ConfigurationForm>

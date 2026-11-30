@@ -23,7 +23,7 @@ import { readPortalLanguage } from "@/lib/activation/language.server";
 import { scheduleWords, weekRange, type ScheduleLang } from "../schedule-copy";
 
 import { createShiftAction } from "@/app/app/schedule/actions";
-import { MANAGER_ROLES, requireRoles } from "@/lib/auth/permissions";
+import { canCreateAssignedShiftBatch, MANAGER_ROLES, requireRoles } from "@/lib/auth/permissions";
 import { requireSessionMutationProof } from "@/lib/auth/session";
 import { decodeCoverageRepairReview, readCoverageRepairSelection, readScopedCoverageRepairSelection } from "@/lib/data/coverage-repair.server";
 import { coverDraftShiftUrl, coverageRepairUrl, CoverageRepairConflictError } from "@/lib/scheduling/coverage-repair";
@@ -163,12 +163,13 @@ export default async function NewShiftPage({
     const person=employees.find(item=>item.id===params.employeeId&&(!chosen||item.locationIds?.includes(chosen)));
     const positionId=person&&params.positionId&&person.positionIds?.includes(params.positionId)&&positions.some(item=>item.id===params.positionId)?params.positionId:undefined;
     const cancelHref=`/app/schedule?week=${weekStart}${chosen?`&location=${encodeURIComponent(chosen)}`:''}${params.date===date?`&day=${date}`:''}${person?`#schedule-employee-${encodeURIComponent(person.id)}`:''}`;
-    const blocked=employees.length?undefined:t.nobodyAt(fixed?placeName(fixed):null);
+
     return <ScopedReadFrame observation={observation}><CorpPage className="c-shift-page" label={t.titleWithWeek(keepWhole(weekRange(weekStart, lang)))} lang={pageLang}>
-      <ScheduleShiftForm mode="add" status={<p className="c-field__help">{newShiftCopy[lang].savedBeforePublishing}</p>} formId={CREATE_SHIFT_FORM_ID} action={createShiftAction} employees={employees} positions={positions}
+      <ScheduleShiftForm mode="add" status={<p className="c-field__help">{newShiftCopy[lang].savedBeforePublishing}</p>} formId={CREATE_SHIFT_FORM_ID} action={createShiftAction} allowUnassigned={!params.employeeId} employees={employees}
+        staffingHref={!params.employeeId?withRosterReturn('/app/schedule/build-week?'+new URLSearchParams({week:weekStart,...(chosen?{locationId:chosen}:{})}),rosterReturn):undefined} positions={positions}
         {...(fixed?{fixedLocation:placeName(fixed),fixedLocationHelp:null}:{locations:open.map(read=>({id:read.locationId,shortName:placeName(read.locationId)}))})}
         weekStart={weekStart} date={date} employeeId={person?.id} positionId={positionId} locationId={chosen}
-        startTime={params.start} endTime={params.end} isDesignatedLead={params.lead==="1"} hidden={{weekStart, ...(fixed ? {locationId:fixed} : {}), ...(rosterReturn ? {rosterReturn} : {})}} cancelHref={rosterReturn ?? cancelHref} blocked={blocked} holdAfterUnconfirmed/>
+        startTime={params.start} endTime={params.end} isDesignatedLead={params.lead==="1"} hidden={{weekStart, ...(fixed ? {locationId:fixed} : {}), ...(rosterReturn ? {rosterReturn} : {})}} cancelHref={rosterReturn ?? cancelHref} blocked={params.employeeId&&!employees.length?t.nobodyAt(fixed?placeName(fixed):null):undefined} holdAfterUnconfirmed/>
     </CorpPage></ScopedReadFrame>;
   }
   const source=await withOperationalCompany(proof,()=>Promise.all([
@@ -178,15 +179,17 @@ export default async function NewShiftPage({
   ]));
   if(source.state==='unavailable')return <OperationalUnavailable lang={lang} title={t.unavailable} reason={source.reason}/>;
   const [employees,locations,positions]=source.data;
-  const locationId = locations.some(location => location.id === params.locationId) ? params.locationId! : "";
+  const locationId = locations.some(location => location.id === params.locationId) ? params.locationId! : locations.length===1?locations[0].id:"";
   // W2: Back returns to the day and person the form was opened for, when it was opened for one.
   const cancelHref = `/app/schedule?week=${weekStart}${locationId ? `&location=${encodeURIComponent(locationId)}` : ""}${params.date === date ? `&day=${date}` : ""}${params.employeeId ? `#schedule-employee-${encodeURIComponent(params.employeeId)}` : ""}`;
   // Release 1 (board O-AddShift): Add shift is the same sheet as Edit shift. Cancel, Add shift and Save in the bar, then
   // Person, Location and Position, Date, Start and End, Shift lead and Note, and Save shift.
-  const blocked = !locations.length ? t.locationFirst : !employees.some(item => item.active) ? t.employeeFirst : undefined;
+  const blocked = !locations.length ? t.locationFirst : params.employeeId&&!employees.some(item => item.active) ? t.employeeFirst : undefined;
   return (<ScopedReadFrame observation={scopedObservation(source)}>
     <CorpPage className="c-shift-page" label={t.titleWithWeek(keepWhole(weekRange(weekStart, lang)))} lang={pageLang}>
-      <ScheduleShiftForm mode="add" status={<p className="c-field__help">{newShiftCopy[lang].savedBeforePublishing}</p>} formId={CREATE_SHIFT_FORM_ID} action={createShiftAction} allowBatch={proof.employee.role === "OWNER"} employees={shiftFormEmployees(employees)} positions={positions}
+      <ScheduleShiftForm mode="add" status={<p className="c-field__help">{newShiftCopy[lang].savedBeforePublishing}</p>} formId={CREATE_SHIFT_FORM_ID} action={createShiftAction} allowUnassigned={!params.employeeId&&!hoursReturn}
+        staffingHref={!params.employeeId&&!hoursReturn?withRosterReturn('/app/schedule/build-week?'+new URLSearchParams({week:weekStart,...(locationId?{locationId}:{})}),rosterReturn):undefined}
+        allowBatch={canCreateAssignedShiftBatch(proof.employee.role)} employees={shiftFormEmployees(employees)} positions={positions}
         locations={locations} weekStart={weekStart} date={date} employeeId={params.employeeId} positionId={params.positionId} locationId={locationId}
         startTime={params.start} endTime={params.end} isDesignatedLead={params.lead === "1"} hidden={{ weekStart, ...(hoursReturn ? { hoursReturn } : {}), ...(rosterReturn ? { rosterReturn } : {}) }} cancelHref={hoursReturn ?? rosterReturn ?? cancelHref} blocked={blocked} />
     </CorpPage>

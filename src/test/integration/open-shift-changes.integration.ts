@@ -1,13 +1,17 @@
+import {previewBuildWeek,readBuildWeek,saveBuildWeek,movePlanOpening} from '../../lib/data/build-week.server';
+import {assignPlanOpening,changeOwnPlanRequest,readOwnPlanRequests,readPlanPeople} from '../../lib/data/schedule-plan-requests.server';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it, rs } from '@rstest/core';
 import { assignOperationalScope, readOwnerOperationalScope } from '../../lib/company-access/operational-scope.server';
 import { executeOpenShift, listClaimableOpenShifts, readManagedOpenShifts } from '../../lib/data/open-shifts.server';
 import { readEmployeeSchedule } from '../../lib/data/employee-schedule';
+import {readTimecards} from '../../lib/timecards/service';
 import { mutateSchedulingRestrictions } from '../../lib/data/scheduling-restrictions.server';
 import type { SqlExecutor } from '../../lib/notifications/types';
 import type { SessionMutationProof } from '../../lib/shift-changes/types';
 import { applyWorkforceCommand } from '../../lib/workforce/settings.server';
-import { fictionalProfile } from '../fixtures/shift-changes';
+import {publishScheduleWithRevision} from './management-api';
+import { configured, fictionalProfile } from '../fixtures/shift-changes';
 import { companyAccessFixture, grantFixtureWorkforcePermission } from './company-access-fixture';
 
 rs.mock('server-only', () => ({}));
@@ -212,4 +216,161 @@ it('rolls back the claim receipt if the assignment write fails', async () => {
     .toEqual([{assignment_id: null, claimed_by: null}]);
   expect(await f.q('SELECT id FROM shifts WHERE date=$1', [posting.date])).toEqual([]);
   expect((await executeOpenShift(first, claim(posting.id), f.db.executor)).state).toBe('claimed');
+});
+
+it('saves a private two-location plan once and closes losing requests only when the last spot is filled', async () => {
+  const week='2035-11-05';
+  const rows=[
+    {locationId:'loc-1',date:'2035-11-06',startTime:'08:00',endTime:'12:00',positionId:'barista',people:1},
+    {locationId:'loc-2',date:'2035-11-08',startTime:'08:00',endTime:'12:00',positionId:'barista',people:2},
+  ];
+  const preview=await previewBuildWeek(f.owner,week,rows,f.db.executor);
+  expect(preview.review.total).toBe(3);
+  const operationId=randomUUID();
+  const lost:SqlExecutor={...f.db.executor,mutationTransaction:async statements=>{
+    await f.db.executor.transaction(statements);
+    throw new Error('Saved before reply was lost');
+  }};
+  expect(await saveBuildWeek(f.owner,week,rows,preview.version,operationId,lost)).toEqual({added:3});
+  expect(await saveBuildWeek(f.owner,week,rows,preview.version,operationId,f.db.executor)).toEqual({added:3});
+  expect((await previewBuildWeek(f.owner,week,rows,f.db.executor)).review.rows).toMatchObject([
+    {assigned:0,private:1,requests:0,add:0},{assigned:0,private:2,requests:0,add:0},
+  ]);
+  const {snapshot}=await readBuildWeek(f.owner,week,undefined,f.db.executor);
+  expect(snapshot.openings).toHaveLength(2);
+  expect(await readOwnPlanRequests(first,true,f.db.executor)).toEqual([]);
+  const opening=snapshot.openings.find(item=>item.locationId==='loc-1')!;
+  await movePlanOpening(f.owner,opening.id,'REQUESTS',f.db.executor);
+  await expect(changeOwnPlanRequest(first,opening.id,'REQUEST',f.db.executor)).resolves.toBeUndefined();
+  await expect(changeOwnPlanRequest(second,opening.id,'REQUEST',f.db.executor)).resolves.toBeUndefined();
+  const attempts=[first,second].map(who=>assignPlanOpening(f.owner,{
+    openingId:opening.id,employeeId:who.employee.id,operationId:randomUUID(),request:true,confirmWarnings:true,
+  },f.db.executor));
+  const completed=await Promise.allSettled(attempts);
+  expect(completed.map(item=>item.status).sort()).toEqual(['fulfilled','rejected']);
+  const selected=completed[0].status==='fulfilled'?first:second;
+  const unselected=selected===first?second:first;
+  expect(await readOwnPlanRequests(selected,true,f.db.executor)).toMatchObject([{id:opening.id,requestState:'APPROVED',published:false}]);
+  expect(await readOwnPlanRequests(unselected,true,f.db.executor)).toMatchObject([{id:opening.id,requestState:'FILLED',published:false}]);
+  expect((await previewBuildWeek(f.owner,week,[rows[0]],f.db.executor)).review.rows[0]).toMatchObject({assigned:1,private:0,requests:0,add:0});
+  expect(await f.q('SELECT employee_id FROM shifts WHERE date=$1',[rows[0].date])).toEqual([{employee_id:selected.employee.id}]);
+  expect(await readEmployeeSchedule(selected,week,f.db.executor)).toMatchObject({shifts:[]});
+  await publishScheduleWithRevision({weekStart:week,locationId:'loc-1',managerId:f.owner.employee.id},f.db.executor);
+  expect(await readOwnPlanRequests(selected,true,f.db.executor)).toMatchObject([{id:opening.id,requestState:'APPROVED',published:true}]);
+  expect((await readEmployeeSchedule(selected,week,f.db.executor)).shifts).toHaveLength(1);
+});
+
+it('blocks a short turnaround, asks for overtime review and leaves other requests pending while a spot remains', async () => {
+  const executor=f.db.executor, week='2035-12-17';
+  const rows=[{locationId:'loc-1',date:week,startTime:'08:00',endTime:'10:00',positionId:'barista',people:2}];
+  const preview=await previewBuildWeek(f.owner,week,rows,executor);
+  await saveBuildWeek(f.owner,week,rows,preview.version,randomUUID(),executor);
+  const [opening]=(await readBuildWeek(f.owner,week,undefined,executor)).snapshot.openings;
+  await movePlanOpening(f.owner,opening.id,'REQUESTS',executor);
+  await changeOwnPlanRequest(first,opening.id,'REQUEST',executor);
+  await changeOwnPlanRequest(second,opening.id,'REQUEST',executor);
+  await f.q("INSERT INTO schedules(id,location_id,week_start,status,created_by) VALUES('rest-prev-week','loc-2','2035-12-10','DRAFT','owner')");
+  await f.q("INSERT INTO shifts(id,schedule_id,employee_id,date,start_time,end_time) VALUES('rest-prev-shift','rest-prev-week','target','2035-12-16','20:00','23:00')");
+  const profile={...fictionalProfile(),minimumRest:configured({minutes:660,timeBasis:'ELAPSED'}),
+    projectedOvertime:configured({weeklyMinutes:60,timeBasis:'ELAPSED',routing:'MANAGER_REVIEW'})};
+  await f.q('UPDATE employee_scheduling_settings SET operational_rule_profile=$1 WHERE employee_id=$2',[JSON.stringify(profile),first.employee.id]);
+  const command={openingId:opening.id,employeeId:first.employee.id,operationId:randomUUID(),request:true};
+  await expect(assignPlanOpening(f.owner,{...command,confirmWarnings:true},executor)).rejects.toMatchObject({
+    code:'MIN_REST',details:{actualRestMinutes:540,requiredRestMinutes:660,previousEndLocal:'2035-12-16T23:00',nextStartLocal:'2035-12-17T08:00'},
+  });
+  expect((await readOwnPlanRequests(first,true,executor)).find(row=>row.id===opening.id)?.requestState).toBe('PENDING');
+  await f.q("UPDATE shifts SET end_time='20:30' WHERE id='rest-prev-shift'");
+  expect(await assignPlanOpening(f.owner,{...command,confirmWarnings:false},executor)).toMatchObject({
+    status:'warnings',codes:['AVAILABILITY_NOT_SUBMITTED','PROJECTED_OVERTIME_REVIEW'],
+  });
+  expect(await assignPlanOpening(f.owner,{...command,confirmWarnings:true},executor)).toEqual({status:'saved'});
+  expect((await readOwnPlanRequests(second,true,executor)).find(row=>row.id===opening.id)).toMatchObject({requestState:'PENDING',remaining:1});
+  expect(await assignPlanOpening(f.owner,{openingId:opening.id,employeeId:second.employee.id,operationId:randomUUID(),
+    request:true,confirmWarnings:true},executor)).toEqual({status:'saved'});
+});
+
+
+it('reduces a posted opening under its week lock and keeps applicants pending until the remaining spot is filled', async () => {
+  const executor=f.db.executor, week='2035-12-03';
+  const rows=[{locationId:'loc-1',date:week,startTime:'09:00',endTime:'11:00',positionId:'barista',people:3}];
+  const firstReview=await previewBuildWeek(f.owner,week,rows,executor);
+  await saveBuildWeek(f.owner,week,rows,firstReview.version,randomUUID(),executor);
+  const [opening]=(await readBuildWeek(f.owner,week,undefined,executor)).snapshot.openings;
+  await movePlanOpening(f.owner,opening.id,'REQUESTS',executor);
+  for (const employee of [first,second]) await changeOwnPlanRequest(employee,opening.id,'REQUEST',executor);
+  await assignPlanOpening(f.owner,{openingId:opening.id,employeeId:first.employee.id,operationId:randomUUID(),
+    request:true,confirmWarnings:true},executor);
+
+  const reduced=[{...rows[0],people:2}];
+  const review=await previewBuildWeek(f.owner,week,reduced,executor);
+  const operationId=randomUUID();
+  await saveBuildWeek(f.owner,week,reduced,review.version,operationId,executor);
+  await saveBuildWeek(f.owner,week,reduced,review.version,operationId,executor);
+  expect((await readOwnPlanRequests(second,true,executor)).find(row=>row.id===opening.id))
+    .toMatchObject({requestState:'PENDING',remaining:1});
+
+  const third=employee('third-plan-applicant','f');
+  await f.q("INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id) VALUES('third-plan-applicant','Third','QA','555008','EMPLOYEE','loc-1')");
+  await f.q("INSERT INTO employee_sessions(token_hash,employee_id,expires_at) VALUES(repeat('f',64),'third-plan-applicant',now()+interval '1 hour')");
+  await f.q("INSERT INTO employee_positions VALUES('third-plan-applicant','barista'); INSERT INTO employee_location_eligibility VALUES('third-plan-applicant','loc-1')");
+  await f.q("INSERT INTO availability_windows(id,employee_id,day_of_week,start_time,end_time) SELECT 'third-'||d,'third-plan-applicant',d,'00:00','24:00' FROM generate_series(0,6)d");
+  await f.q("INSERT INTO employee_scheduling_settings(employee_id,target_weekly_hours,maximum_weekly_hours,operational_rule_profile) VALUES('third-plan-applicant',40,40,$1)",
+    [JSON.stringify(fictionalProfile())]);
+  await changeOwnPlanRequest(third,opening.id,'REQUEST',executor);
+  await assignPlanOpening(f.owner,{openingId:opening.id,employeeId:second.employee.id,operationId:randomUUID(),
+    request:true,confirmWarnings:true},executor);
+  expect((await readOwnPlanRequests(third,true,executor)).find(row=>row.id===opening.id))
+    .toMatchObject({requestState:'FILLED',remaining:0});
+  expect(await f.q('SELECT employee_id FROM shifts WHERE date=$1 ORDER BY employee_id DESC',[week])).toEqual([{employee_id:first.employee.id},{employee_id:second.employee.id}]);
+});
+
+it('keeps an unpublished assignment off employee timecards on a pre-revision published week', async () => {
+  const executor=f.db.executor, week='2026-09-28', period={startDate:week,endDate:'2026-10-04'};
+  await f.q("INSERT INTO schedules(id,location_id,week_start,status,created_by) VALUES('legacy-held','loc-1',$1,'PUBLISHED','owner')",[week]);
+  const [before]=await f.q('SELECT count(*)::int AS count FROM schedule_publication_revisions WHERE week_start=$1',[week]);
+  expect(before.count).toBe(0);
+  const rows=[{locationId:'loc-1',date:week,startTime:'09:00',endTime:'11:00',positionId:'barista',people:1}];
+  const preview=await previewBuildWeek(f.owner,week,rows,executor);
+  await saveBuildWeek(f.owner,week,rows,preview.version,randomUUID(),executor);
+  const [opening]=(await readBuildWeek(f.owner,week,undefined,executor)).snapshot.openings;
+  async function outcomes() {
+    const cards=await readTimecards(second,period,executor);
+    if (cards.state!=='ready') throw new Error('Unable to read fixture employee timecards');
+    const entry=cards.cards.find(item=>item.card.employeeId===second.employee.id);
+    if (!entry) throw new Error('Fixture employee is missing');
+    return entry.card.shiftOutcomes??[];
+  }
+  expect(await outcomes()).toEqual([]);
+  expect(await assignPlanOpening(f.owner,{openingId:opening.id,employeeId:second.employee.id,operationId:randomUUID(),
+    request:false,confirmWarnings:true},executor)).toEqual({status:'saved'});
+  expect(await outcomes()).toEqual([]);
+  await publishScheduleWithRevision({weekStart:week,locationId:'loc-1',managerId:f.owner.employee.id},executor);
+  expect(await outcomes()).toMatchObject([{date:week,status:'UNRESOLVED'}]);
+});
+
+
+it('keeps both applicants active when two matching postings are reduced to one and then closed', async () => {
+  const executor=f.db.executor, week='2035-12-24';
+  const rows=[{locationId:'loc-1',date:week,startTime:'09:00',endTime:'11:00',positionId:'barista',people:1}];
+  const save=async(mode:'reconcile'|'add-one')=>{
+    const preview=await previewBuildWeek(f.owner,week,rows,executor);
+    return saveBuildWeek(f.owner,week,rows,preview.version,randomUUID(),executor,mode);
+  };
+  await save('add-one');
+  await save('add-one');
+  const [one,two]=(await readBuildWeek(f.owner,week,undefined,executor)).snapshot.openings;
+  await movePlanOpening(f.owner,one.id,'REQUESTS',executor);
+  await movePlanOpening(f.owner,two.id,'REQUESTS',executor);
+  await changeOwnPlanRequest(first,one.id,'REQUEST',executor);
+  await changeOwnPlanRequest(second,two.id,'REQUEST',executor);
+  expect(await save('reconcile')).toEqual({added:0,removed:1});
+  const [remaining]=(await readBuildWeek(f.owner,week,undefined,executor)).snapshot.openings;
+  expect(remaining.remaining).toBe(1);
+  expect((await readPlanPeople(f.owner,week,['loc-1'],executor)).applicants)
+    .toMatchObject([{openingId:remaining.id,employeeId:first.employee.id},{openingId:remaining.id,employeeId:second.employee.id}]);
+  for (const [applicant,original] of [[first,one],[second,two]] as const)
+    expect((await readOwnPlanRequests(applicant,true,executor)).find(item=>item.id===original.id)?.requestState).toBe('PENDING');
+  await movePlanOpening(f.owner,remaining.id,'CLOSED',executor);
+  for (const [applicant,original] of [[first,one],[second,two]] as const)
+    expect((await readOwnPlanRequests(applicant,true,executor)).find(item=>item.id===original.id)?.requestState).toBe('CLOSED');
 });

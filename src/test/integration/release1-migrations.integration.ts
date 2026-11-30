@@ -165,3 +165,23 @@ it('upgrades the recorded Development schema and restores both its rollback back
   try{if(!sourceDisposed){await client.end();await database.dispose();}}finally{await rm(directory,{recursive:true,force:true});}
  }
 });
+
+it('marks only previously published legacy assignments during the scheduling upgrade',async()=>{
+ const database=await createDisposableFoundationDatabase({mode:'empty'}),client=new Client({connectionString:database.connectionString});
+ const migration='0090_schedule_opening_reductions_and_publication.sql';
+ try{
+  await client.connect();
+  for(const file of BASE_MIGRATIONS.filter(file=>file!==migration))await client.query(await readFile('db/migrations/'+file,'utf8'));
+  await client.query("INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id) VALUES('legacy-owner','Fixture','Owner','5550168','OWNER','loc-1')");
+  await client.query("INSERT INTO schedules(id,location_id,week_start,status,created_by) VALUES('legacy-upgrade','loc-1','2026-09-21','PUBLISHED','legacy-owner')");
+  await client.query("INSERT INTO shifts(id,schedule_id,employee_id,date,start_time,end_time) VALUES ('previously-published','legacy-upgrade','legacy-owner','2026-09-21','08:00','12:00'),('unpublished-addition','legacy-upgrade','legacy-owner','2026-09-22','08:00','12:00')");
+  await client.query(`INSERT INTO schedule_pending_edits(id,workspace_id,week_start,location_id,schedule_id,shift_id,kind,after_snapshot,actor_employee_id)
+   VALUES($1,'workspace-fuel','2026-09-21','loc-1','legacy-upgrade','unpublished-addition','CREATE','{}'::jsonb,'legacy-owner')`,[randomUUID()]);
+  await client.query(await readFile('db/migrations/'+migration,'utf8'));
+  expect((await client.query('SELECT id,legacy_is_published AS published FROM shifts ORDER BY id')).rows).toEqual([
+   {id:'previously-published',published:true},{id:'unpublished-addition',published:false},
+  ]);
+  const {source}=(await client.query("SELECT nevora_timecard_source('workspace-fuel','legacy-owner','2026-09-21','2026-09-27') AS source")).rows[0];
+  expect(source.shiftOutcomes).toEqual([{assignmentId:'legacy:previously-published',locationId:'loc-1',date:'2026-09-21',status:'UNRESOLVED'}]);
+ }finally{await client.end();await database.dispose();}
+});

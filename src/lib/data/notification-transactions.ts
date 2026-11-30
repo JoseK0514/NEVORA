@@ -26,7 +26,7 @@ import { notificationIntentStatements } from './notifications';
 import type { SessionMutationProof } from '../shift-changes/types';
 import { assertManagementProof, managementSessionStatements } from './management-session';
 import { generationSourceSql, generationMutationGuards, type GenerationSource } from './generation-guards';
-import { ManualAssignmentConflictError, validateManualAssignments } from './manual-assignment-validation';
+import { ManualAssignmentConflictError, validateManualAssignments, type ManualAssignmentReview } from './manual-assignment-validation';
 import {validatePublicationRestrictions} from './publication-restrictions';
 import { assertCoverageRepairReview } from './coverage-repair.server';
 import { CoverageRepairConflictError } from '../scheduling/coverage-repair';
@@ -355,6 +355,7 @@ export async function commitPublishedWeekChange(input: ManagementWeekAuthority &
     actorEmployeeId: string;
     sourceId?: string;
     coverageRepairReview?: string;
+    reviewManualAssignment?:ManualAssignmentReview;
     build: (snapshot: GuardedWeekState, config: NotificationConfig) => WeekMutationBatch;
 }, executor: SqlExecutor = neonNotificationExecutor()): Promise<WeekMutationResult> {
     if (input.sourceType === 'MANAGER_MUTATION' || input.sourceType === 'PUBLISH') assertManagementProof(input.proof, input.actorEmployeeId);
@@ -416,6 +417,7 @@ export type PublishedChangePlanInput = ManagementWeekAuthority & {
     weekStarts: readonly string[]; actorEmployeeId: string; sourceId?: string;
     suppressPublicationEventEmployeeIds?:readonly string[]; revisionWeekStarts?:readonly string[]; state: GuardedWeekState; batch: WeekMutationBatch; config: NotificationConfig; observedAt: string;
     schedulingSource?: GenerationSource;
+    reviewManualAssignment?:ManualAssignmentReview;
     coverageRepairReview?: string;
     publicationAuthority?: string;
 };
@@ -469,7 +471,7 @@ export function preparePublishedWeekChange(input: PublishedChangePlanInput): Pre
             shiftBoundaryInstants(shift,facts.workspace.timeZone);
         }
         const validateManual = input.sourceType === 'MANAGER_MUTATION' && assignments.length > 0;
-        if (validateManual) validateManualAssignments(input.schedulingSource, assignments);
+        if (validateManual) validateManualAssignments(input.schedulingSource, assignments,input.reviewManualAssignment);
         const relevantIds = [...new Set([input.actorEmployeeId, ...state.shifts.map(s => s.employeeId), ...batch.afterShifts.map(s => s.employeeId), ...(batch.recipientEmployeeIds ?? [])])].sort();
         const newSchedules=batch.afterSchedules.filter(s=>!state.schedules.some(before=>before.id===s.id));
         for (const schedule of newSchedules) {
