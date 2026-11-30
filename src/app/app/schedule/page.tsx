@@ -45,6 +45,7 @@ import { BButtonLink, BDoneMark, BSegs, BState } from "@/components/owner-b/b-ki
 import { momentsCopy } from "@/components/owner-b/moments-copy";
 import "./manager-schedule.css";
 import "./schedule-corp.css";
+import "./schedule-print.css";
 import { ScheduleGenerationControls } from "@/components/schedule-generation-controls";
 import { SchedulePublicationControls } from "@/components/schedule-publication-controls";
 import { getSchedulePublishReadiness } from "@/lib/data/schedule-publication-review";
