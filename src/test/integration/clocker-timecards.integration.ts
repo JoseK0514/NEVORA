@@ -29,8 +29,8 @@ beforeEach(async () => {
     VALUES('D3-T','c34-a','loc-1',$1,'2026-09-22T12:00:00Z','2026-09-22T20:00:00Z','CLOCKED_OUT',1)`, [f.devices[0].device.id]);
 });
 afterEach(async () => { await f?.db.dispose(); });
-async function card() {
-  const result = await readTimecards(owner,period,f.db.executor);
+async function card(selectedPeriod = period) {
+  const result = await readTimecards(owner,selectedPeriod,f.db.executor);
   if (result.state !== 'ready') throw new Error('Expected ready timecards');
   const item = result.cards.find(c => c.source.employeeId === 'c34-a');
   if (!item) throw new Error('Expected employee card');
@@ -112,6 +112,82 @@ it('returns a recorded absence to review when a punch arrives, preserving the ac
   expect((await card()).card.recordedNanoseconds).toBe(String(3 * 3600e9));
   expect((await act('APPROVE')).status).toBe('approved');
   expect((await act('FINALIZE')).status).toBe('finalized');
+});
+
+it('records only the missed afternoon assignment when the employee already worked that morning', async () => {
+  await f.q(`UPDATE time_entries SET clock_out_at='2026-09-22T16:00:00Z' WHERE id='D3-T';
+    INSERT INTO schedule_publication_revisions(id,week_start,revision_number,source_type,created_by)
+      VALUES('DOUBLE-PUB','2026-09-21',1,'PUBLISH','c34-owner');
+    INSERT INTO schedule_publication_revision_shifts
+      (id,revision_id,source_shift_id,schedule_id,location_id,employee_id,date,start_time,end_time)
+    VALUES
+      ('DOUBLE-AM','DOUBLE-PUB','DOUBLE-MORNING-SHIFT','DOUBLE-SCHEDULE','loc-1','c34-a','2026-09-22','08:00','12:00'),
+      ('DOUBLE-PM','DOUBLE-PUB','DOUBLE-AFTERNOON-SHIFT','DOUBLE-SCHEDULE','loc-1','c34-a','2026-09-22','13:00','17:00')`);
+  const punchRows = () => f.q("SELECT to_jsonb(t) AS punch FROM time_entries t WHERE employee_id='c34-a' ORDER BY id");
+  const originalPunches = await punchRows();
+  const before = await card();
+  expect(before.card.shiftOutcomes).toEqual([
+    {assignmentId:'DOUBLE-PM',locationId:'loc-1',date:'2026-09-22',status:'UNRESOLVED'},
+  ]);
+  const morning = {...absenceCommand(before,missed),assignmentId:'DOUBLE-AM'};
+  expect(await recordShiftAbsence(owner,morning,f.db.executor)).toEqual({status:'conflict'});
+  const afternoon = {...absenceCommand(before,missed),assignmentId:'DOUBLE-PM'};
+  expect(await readShiftAbsence(owner,{...absenceSelection,assignmentId:afternoon.assignmentId},f.db.executor)).toMatchObject({
+    startAt:'2026-09-22T17:00:00Z',endAt:'2026-09-22T21:00:00Z',
+  });
+  expect(await recordShiftAbsence(owner,afternoon,f.db.executor)).toMatchObject({status:'saved'});
+  const after = await card();
+  expect(after.card.shiftOutcomes).toMatchObject([{assignmentId:'DOUBLE-PM',status:'DID_NOT_WORK'}]);
+  expect(after.card.entries).toEqual(before.card.entries);
+  expect(after.card.recordedNanoseconds).toBe(String(4 * 3600e9));
+  expect(await punchRows()).toEqual(originalPunches);
+  expect(await f.q("SELECT assignment_id FROM shift_absence_events ORDER BY sequence")).toEqual([{assignment_id:'DOUBLE-PM'}]);
+  expect((await act('APPROVE')).status).toBe('approved');
+});
+
+it('uses one missed overnight assignment across two weeks and preserves punches on either side', async () => {
+  const nextWeek = {startDate:'2026-09-28',endDate:'2026-10-04'};
+  await f.q(`INSERT INTO schedule_publication_revisions(id,week_start,revision_number,source_type,created_by)
+    VALUES('OVERNIGHT-PUB','2026-09-21',1,'PUBLISH','c34-owner');
+    INSERT INTO schedule_publication_revision_shifts
+      (id,revision_id,source_shift_id,schedule_id,location_id,employee_id,date,start_time,end_time)
+    VALUES('OVERNIGHT-ASSIGNMENT','OVERNIGHT-PUB','OVERNIGHT-SHIFT','OVERNIGHT-SCHEDULE',
+      'loc-1','c34-a','2026-09-27','22:00','06:00')`);
+  // Sunday 18:00–22:00 and Monday 06:00–10:00 in Puerto Rico. Neither
+  // adjacent punch overlaps Sunday 22:00–Monday 06:00.
+  await f.q(`INSERT INTO time_entries(id,employee_id,location_id,device_id,clock_in_at,clock_out_at,status,version)
+    VALUES
+      ('before-overnight','c34-a','loc-1',$1,'2026-09-27T22:00:00Z','2026-09-28T02:00:00Z','CLOCKED_OUT',1),
+      ('after-overnight','c34-a','loc-1',$1,'2026-09-28T10:00:00Z','2026-09-28T14:00:00Z','CLOCKED_OUT',1)`,[f.devices[0].device.id]);
+  const punchRows = () => f.q("SELECT to_jsonb(t) AS punch FROM time_entries t WHERE employee_id='c34-a' ORDER BY id");
+  const originalPunches = await punchRows();
+  const earlier = await card();
+  const later = await card(nextWeek);
+  const selected = {assignmentId:'OVERNIGHT-ASSIGNMENT',date:'2026-09-27',status:'UNRESOLVED'};
+  for (const before of [earlier,later]) expect(before.card.shiftOutcomes).toMatchObject([selected]);
+  const command = {...absenceCommand(later,missed),...nextWeek,assignmentId:'OVERNIGHT-ASSIGNMENT'};
+  expect(await readShiftAbsence(owner,{...absenceSelection,...nextWeek,assignmentId:command.assignmentId},f.db.executor)).toMatchObject({
+    startAt:'2026-09-28T02:00:00Z',endAt:'2026-09-28T10:00:00Z',
+  });
+  expect(await recordShiftAbsence(owner,command,f.db.executor)).toMatchObject({status:'saved'});
+  expect(await recordShiftAbsence(owner,command,f.db.executor)).toMatchObject({status:'saved'});
+  const after = [await card(), await card(nextWeek)];
+  for (const [index,before] of [earlier,later].entries()) {
+    expect(after[index].card.shiftOutcomes).toMatchObject([{...selected,status:'DID_NOT_WORK',
+      attendance:{operationId:command.operationId}}]);
+    expect(after[index].card.entries).toEqual(before.card.entries);
+    expect(after[index].card.recordedNanoseconds).toBe(before.card.recordedNanoseconds);
+    expect(after[index].card.issues).not.toContain('missing_shift_disposition');
+  }
+  expect(await punchRows()).toEqual(originalPunches);
+  expect(await f.q("SELECT assignment_id FROM shift_absence_events ORDER BY sequence")).toEqual([{assignment_id:'OVERNIGHT-ASSIGNMENT'}]);
+  const undo = {...absenceCommand(after[0],{action:'UNDO'}),assignmentId:'OVERNIGHT-ASSIGNMENT'};
+  expect(await recordShiftAbsence(owner,undo,f.db.executor)).toMatchObject({status:'saved'});
+  for (const reopened of [await card(),await card(nextWeek)]) {
+    expect(reopened.card.shiftOutcomes).toMatchObject([selected]);
+    expect(reopened.card.issues).toContain('missing_shift_disposition');
+  }
+  expect(await punchRows()).toEqual(originalPunches);
 });
 
 it('links an approved sick request without debiting its leave balance again', async () => {
