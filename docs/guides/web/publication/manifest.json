@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "date": "2026-11-30",
   "scope": "Development web source only. Module availability and hosted services require separate acceptance. Native and production deployment are separate.",
-  "sourceSha": "4731f680cb4eb5583b6d6819eea08197667186b0",
-  "applicationHash": "42aef13c221e52fc6bc459474b30bdeb964ca1e561776c63eb797b1858e85c7b",
+  "sourceSha": "3af3df6654e2dd23ab9fcaf9fb8a5ab5f01720bf",
+  "applicationHash": "6e1247cfc6672bc4f12892299de5fb1bd266f2d479895d9e673420ce98116a1e",
   "sourceIndex": {
     "path": "docs/guides/web/sources.json",
     "sha256": "11e7e3865b4f123805c664967ef91d2e050caa3e85fe0fbfe6000a7842176b56"
@@ -107,7 +107,7 @@
         },
         {
           "path": "src/lib/auth/recovery.server.ts",
-          "sha256": "a8c543dc541288edf5ffb61e12d96caa0c8a8ec26821ae401b2b3a70f6b08d02"
+          "sha256": "b93210996be687cdbba3b4e40b7979874dec4c020cc6836e39fc47a4e3c4f567"
         },
         {
           "path": "docs/handoffs/2026-11-15-inspection-backend-remaining.md",
@@ -264,7 +264,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/owner.pdf",
-        "sha256": "b8e0af71a74ddf548c75b692c2af55530dcc96f2a2a8f852fb1bb2f548a21990",
+        "sha256": "0ae93110dfddd2564a2e32da9c6668b81172adf05896272734b93135c6f31526",
         "pageCount": 11
       }
     },
@@ -399,7 +399,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/manager-lead.pdf",
-        "sha256": "ac5b1f2734d96e75349e60c709061bed3e0db3a1dc3e9ecabd439434416068f1",
+        "sha256": "9c0c5b9bfa02b4c8756950b321ca7195b4a9a7696d379fe55c25af3af9b3ce1d",
         "pageCount": 5
       }
     },
@@ -513,12 +513,12 @@
         },
         {
           "path": "src/lib/auth/password-requirements.ts",
-          "sha256": "4a8eee1f0963f9d67f2a7a7407ee7c6404a5032134fa460a51bbc863e3990087"
+          "sha256": "18359c81579b1e549e0f7d273162af3f3e4afa2db8d77962dfee31ebe2fb1bf7"
         }
       ],
       "pdf": {
         "path": "docs/guides/web/publication/employee.pdf",
-        "sha256": "ba4b72107d25ba1432f4529d9914cefb04dd9a5abe9c7de11d160c25fdfcee75",
+        "sha256": "d96f6b2e7577cc41ebd469919a695a86fa4f3135835e8138b4700943e2cd2ea8",
         "pageCount": 4
       }
     },
@@ -693,7 +693,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/rondo.pdf",
-        "sha256": "33eec535640004a7e04396132a5e2cb3ce6105da25ab640efd3e8c782e7ccfc2",
+        "sha256": "16270b5d3f3366ab73b3d360a2813d9145526397a58da66f9e3eca8fea453763",
         "pageCount": 5
       }
     },
@@ -811,7 +811,7 @@
         },
         {
           "path": "src/lib/auth/recovery.server.ts",
-          "sha256": "a8c543dc541288edf5ffb61e12d96caa0c8a8ec26821ae401b2b3a70f6b08d02"
+          "sha256": "b93210996be687cdbba3b4e40b7979874dec4c020cc6836e39fc47a4e3c4f567"
         },
         {
           "path": "docs/handoffs/2026-11-15-inspection-backend-remaining.md",
@@ -943,7 +943,7 @@
         },
         {
           "path": "src/lib/auth/password-requirements.ts",
-          "sha256": "4a8eee1f0963f9d67f2a7a7407ee7c6404a5032134fa460a51bbc863e3990087"
+          "sha256": "18359c81579b1e549e0f7d273162af3f3e4afa2db8d77962dfee31ebe2fb1bf7"
         },
         {
           "path": "src/test/integration/release1-migrations.integration.ts",
@@ -956,7 +956,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/developer.pdf",
-        "sha256": "5f46b36c5329f32217c6d99223c94cd1b97cad4847a3a972991d90cc8d8af461",
+        "sha256": "896f7cfde685a4f55d4644c475a803b793c9033130eb15dac46519f07a7c5a98",
         "pageCount": 7
       }
     },
@@ -1062,7 +1062,7 @@
         },
         {
           "path": "src/lib/auth/recovery.server.ts",
-          "sha256": "a8c543dc541288edf5ffb61e12d96caa0c8a8ec26821ae401b2b3a70f6b08d02"
+          "sha256": "b93210996be687cdbba3b4e40b7979874dec4c020cc6836e39fc47a4e3c4f567"
         },
         {
           "path": "docs/handoffs/2026-11-15-inspection-backend-remaining.md",
@@ -1159,7 +1159,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/operations.pdf",
-        "sha256": "975c074d0b5be57d4064fab9f15fc4a0e495a9e6826d4dbde83356a8b80485e1",
+        "sha256": "92008652288369f9d866f0d3c16d968f82da3d39cb06d30185873681c3885206",
         "pageCount": 7
       }
     }
