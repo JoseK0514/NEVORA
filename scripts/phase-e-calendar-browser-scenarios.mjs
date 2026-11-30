@@ -154,15 +154,24 @@ export async function runScenario({app,page,context,engine,width,evidenceDirecto
   await retry().click();await panel.getByText(copy.finished,{exact:true}).waitFor();await state('active');await noUrl();await page.unroute('**/api/employee/calendar-subscriptions');assert.equal((await page.request.get(secondUrl)).status(),404);assert.equal(Number((await q('SELECT count(*)::integer n FROM calendar_subscriptions WHERE employee_id=$1 AND revoked_at IS NULL',[fixture.actors[0]]))[0].n),1);diagnostics.responseLoss.canonicalOperationsAfter=await operationCount();assert.equal(diagnostics.responseLoss.canonicalOperationsAfter,diagnostics.responseLoss.canonicalOperationsBefore+1,'The committed operation replay cannot issue a second link');
  });
  await step('Late creation response after hide remains suppressed and replay has no URL',async()=>{
-  let intercepted=false;await page.route('**/api/employee/calendar-subscriptions',async route=>{if(route.request().method()==='POST'&&!intercepted){intercepted=true;const response=await route.fetch();assert.equal(response.status(),200);await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide', {persisted: true})));await route.fulfill({response});}else await route.continue();});await panel.getByRole('button',{name:'Get a new link',exact:true}).click();await confirmChange('Reset');await panel.getByText(copy.paused,{exact:true}).waitFor();await noUrl();await page.unroute('**/api/employee/calendar-subscriptions');await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted: true})));await state('active');await noUrl();await retry().click();await panel.getByText(copy.finished,{exact:true}).waitFor();await noUrl();
+  let intercepted=false;await page.route('**/api/employee/calendar-subscriptions',async route=>{if(route.request().method()==='POST'&&!intercepted){intercepted=true;const response=await route.fetch();assert.equal(response.status(),200);await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide', {persisted: true})));await route.fulfill({response});}else await route.continue();});await panel.getByRole('button',{name:'Get a new link',exact:true}).click();await confirmChange('Reset');await panel.getByText(copy.paused,{exact:true}).waitFor();await noUrl();await page.unroute('**/api/employee/calendar-subscriptions');await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted: true})));await state('active');await noUrl();await retry().click();await panel.getByText(copy.finished,{exact:true}).waitFor();await state('active');await noUrl();
  });
  await step('Unavailable settings offer retry and real current status recovers',async()=>{
-  await page.route('**/api/employee/calendar-subscriptions',route=>route.request().method()==='GET'?route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({state:'unavailable',reason:'fictional_failure'})}):route.continue());await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide', {persisted:true})));
+  await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide', {persisted:true})));
+  let failedRequest;
+  await page.route('**/api/employee/calendar-subscriptions',route=>{
+   if(route.request().method()!=='GET')return route.continue();
+   failedRequest=route.request();
+   record('unavailable-read-intercepted');
+   return route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({state:'unavailable',reason:'fictional_failure'})});
+  });
   const calendarRead = response => response.request().method()==='GET' && new URL(response.url()).pathname==='/api/employee/calendar-subscriptions';
   const [failedRead] = await Promise.all([
-   page.waitForResponse(calendarRead),
+   // Match the request this failure injection actually intercepted, not a prior status read.
+   page.waitForResponse(response=>response.request()===failedRequest),
    page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted:true}))),
   ]);
+  record('unavailable-read-response',{status:failedRead.status(),matchedInjectedRequest:failedRead.request()===failedRequest});
   assert.equal(failedRead.status(),503);
   await panel.getByText(copy.unavailable,{exact:false}).waitFor();
   await noUrl();
