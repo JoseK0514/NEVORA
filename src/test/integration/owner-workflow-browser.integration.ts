@@ -42,12 +42,13 @@ it('hides Save staffing and hours after a confirmed save until a new edit', asyn
       await page.keyboard.press('Enter');
       await form.locator('.c-rf-saved').getByText('Scheduling rules saved.', { exact: true }).waitFor();
       await form.getByRole('status').filter({ hasText: 'Scheduling rules saved.' }).waitFor();
-      await form.screenshot({ path: `${evidence}/${engine}-saved.png` });
       expect(await save.isVisible(), 'confirmed save while the section is open').toBe(false);
       await staffing.and(form.locator('summary:focus')).waitFor({ timeout: 5000 }).catch(async (error: Error) => {
         const focused = await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 200));
         throw Error(`Expected focus on the staffing heading. Current focus: ${focused}`, { cause: error });
       });
+      expect(await staffing.evaluate((heading: HTMLElement) => getComputedStyle(heading).outlineStyle)).toBe('solid');
+      await form.screenshot({ path: `${evidence}/${engine}-saved.png` });
       const [stored] = await app.database.executor.query<{ minimum_staff_per_shift: number }>({ text: "SELECT minimum_staff_per_shift FROM location_staffing_settings WHERE location_id = 'loc-1'", values: [] });
       expect(String(stored.minimum_staff_per_shift)).toBe(next);
 

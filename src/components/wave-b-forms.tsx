@@ -3,7 +3,7 @@
 import { copy } from "./wave-b-forms-copy";
 import { usePortalLang, type PortalLang } from "@/lib/i18n/portal-lang";
 import { FormDiscardGuard } from "./kit/discard-dialog";
-import { createContext, useContext, useEffect, useId, useRef, useState, useTransition, type FormEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, useTransition, type FormEvent, type ReactNode } from "react";
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/ssr/WarningCircle";
 import { BDoneMark } from "@/components/owner-b/b-kit";
@@ -111,6 +111,8 @@ export function ActionForm({ action, submit, failure, confirm, className, childr
   </form>;
 }
 
+const subscribe = () => () => {};
+
 /** Scheduling rules' long staffing and hours form: its status lives in the save bar beside the button. */
 export function RulesSaveForm({ action, children, bar, lang = "en" }: {
   action: (data: FormData) => Promise<ConfigurationResult>;
@@ -119,6 +121,8 @@ export function RulesSaveForm({ action, children, bar, lang = "en" }: {
   lang?: PortalLang;
 }) {
   const t = copy[lang];
+  // Edits must reach the client change handler before they can become a draft.
+  const hydrated = useSyncExternalStore(subscribe, () => true, () => false);
   const [pending, setPending] = useState(false);
   const [hasChanges, setHasChanges] = useState(false);
   const [result, setResult] = useState<"saved" | string | null>(null);
@@ -127,16 +131,18 @@ export function RulesSaveForm({ action, children, bar, lang = "en" }: {
   const editedSectionId = useRef<string>(null);
   const focusAfterSave = useRef(false);
   const [savedCount, setSavedCount] = useState(0);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (pending || result !== "saved" || !focusAfterSave.current) return;
-    focusAfterSave.current = false;
-    const frame = requestAnimationFrame(() => {
-      if (document.activeElement?.matches("button, a[href], input, select, textarea, summary")) return;
-      const section = editedSectionId.current ? document.getElementById(editedSectionId.current)?.closest("details") : null;
-      const target = section?.open ? section : formRef.current?.querySelector(".c-rules__rule[open]") ?? section;
-      target?.querySelector("summary")?.focus({ preventScroll: true });
-    });
-    return () => cancelAnimationFrame(frame);
+    const active = document.activeElement;
+    if (active && active !== document.body && active !== document.documentElement) {
+      focusAfterSave.current = false;
+      return;
+    }
+    const section = editedSectionId.current ? document.getElementById(editedSectionId.current)?.closest("details") : null;
+    const target = section?.open ? section : formRef.current?.querySelector(".c-rules__rule[open]") ?? section;
+    const summary = target?.querySelector("summary");
+    summary?.focus({ preventScroll: true });
+    if (document.activeElement === summary) focusAfterSave.current = false;
   }, [pending, result]);
   // Focus captures what this editor saw. Only subsequent edits count, including
   // an unchecked box (absent from FormData). Returning to the start is a no-op.
@@ -197,7 +203,7 @@ export function RulesSaveForm({ action, children, bar, lang = "en" }: {
     onChange={event => track(event.target, true)} className="c-rf" aria-busy={pending || undefined}>
     {/* Leaving Scheduling rules with entries that are not saved asks first (Nov 21, 2026); a save starts clean. */}
     <FormDiscardGuard resetKey={savedCount} lang={lang} />
-    <fieldset aria-disabled={pending || undefined} className="configuration-fields">{children}</fieldset>
+    <fieldset disabled={!hydrated} aria-disabled={pending || undefined} className="configuration-fields">{children}</fieldset>
     {bar ? <>
       <p className="c-sr" role="status">{result === "saved" ? t.schedulingRulesSaved : ""}</p>
       {hasChanges && !pending && !result ? <p className="c-rf-closed-draft">{t.unsavedChanges}</p> : null}
