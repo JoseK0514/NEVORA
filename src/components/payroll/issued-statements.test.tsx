@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import {expect,it,rs} from '@rstest/core';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {IssuedStatements} from './issued-statements';
@@ -38,4 +39,23 @@ it.each(['en','es'] as const)('keeps the upload short and puts optional document
  expect(optional).not.toMatch(/name="(?:pdf|startDate|endDate|payday|confirmed)"/);
  expect(html.indexOf('name="pdf"')).toBeLessThan(html.indexOf('<details'));
  expect(html).not.toContain(lang==='en'?'Up to 100 statements per page.':'Hasta 100 comprobantes por página.');
+});
+
+it('loads the scoped pay form styles on a direct issued-statement visit',()=>{
+ const source=readFileSync(new URL('./issued-statements.tsx',import.meta.url),'utf8');
+ expect(source).toContain("import './payroll-corp.css';");
+});
+
+it.each([
+ ['Ask the person who issued it for a static PDF saved as PDF 1.4', 'Your entries are still here.'],
+ ['Pídele a quien lo emitió un PDF estático guardado como PDF 1.4', 'Tus datos siguen aquí.'],
+])('gives original-document format recovery in both languages: %s',(guidance,retention)=>{
+ const source=readFileSync(new URL('./issued-statements.tsx',import.meta.url),'utf8');
+ expect(source).toContain(guidance);
+ expect(source).toContain(retention);
+});
+
+it('lets the issued-statement share action wrap without losing its target size',()=>{
+ const css=readFileSync(new URL('./payroll-corp.css',import.meta.url),'utf8');
+ expect(css).toMatch(/\.c-btn\.c-pay__share-issued \{[^}]*min-height: 48px;[^}]*white-space: normal;/);
 });

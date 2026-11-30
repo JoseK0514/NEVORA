@@ -1,4 +1,5 @@
 'use client';
+import './payroll-corp.css';
 import {useRef,useState,type FormEvent} from 'react';
 import {usePortalLang} from '@/lib/i18n/portal-lang';
 import type {IssuedStatement} from '@/lib/payroll/issued-statements';
@@ -12,7 +13,7 @@ const copy = {
     openTeam: 'Open Team',
     details: 'Issuer and reference (optional)',
     period: 'Choose an end date on or after the start, no more than 366 days later.',
-    unsupportedPdf: 'This PDF format is not supported. Choose a static PDF without passwords, links or forms.',
+    unsupportedPdf: 'This PDF format is not supported. Ask the person who issued it for a static PDF saved as PDF 1.4, without passwords, links, forms or attachments (up to 2 MB and 20 pages). Your entries are still here.',
     invalidDetails: 'Check the employee and dates, and any optional document details. The period cannot exceed 366 days.',
     accessChanged: 'Your access changed. Reload the page before sharing.',
     title: 'Issued pay statements',
@@ -47,7 +48,7 @@ const copy = {
     openTeam: 'Abrir Equipo',
     details: 'Emisor y referencia (opcionales)',
     period: 'Elige una fecha de fin igual o posterior al inicio, con un máximo de 366 días.',
-    unsupportedPdf: 'Este formato de PDF no es compatible. Elige un PDF estático sin contraseña, enlaces ni formularios.',
+    unsupportedPdf: 'Este formato de PDF no es compatible. Pídele a quien lo emitió un PDF estático guardado como PDF 1.4, sin contraseña, enlaces, formularios ni archivos adjuntos (hasta 2 MB y 20 páginas). Tus datos siguen aquí.',
     invalidDetails: 'Revisa el empleado, las fechas y los datos opcionales del documento. El período no puede exceder 366 días.',
     accessChanged: 'Tu acceso cambió. Recarga la página antes de compartir.',
     title: 'Comprobantes emitidos',
@@ -121,7 +122,7 @@ export function IssuedStatements({actorId,employees,pageTitle,directoryUnavailab
      {(['issuer','reference'] as const).map(key=><label className="c-field" key={key}><span className="c-field__label">{t[key]}</span><input name={key} className="c-in" type="text" maxLength={160}/></label>)}
     </details>
     <label className="c-pay__check"><input type="checkbox" required name="confirmed" aria-describedby="issued-confirm-help" onInvalid={()=>setMessage(t.confirmHelp)} onChange={()=>setMessage('')}/><span id="issued-confirm-help">{t.confirm}</span></label>
-    <CorpButton type="submit" full disabled={busy} aria-busy={busy}>{busy?t.pending:t.upload}</CorpButton>
+    <CorpButton type="submit" className="c-pay__share-issued" full disabled={busy} aria-busy={busy}>{busy?t.pending:t.upload}</CorpButton>
    </fieldset></form>{message?<p role="status">{message}</p>:null}</CorpBody>:directoryUnavailable?<CorpBody><p role="alert">{t.directoryFailure}</p><CorpButtonLink href="/app/payroll/issued" native kind="secondary">{t.retry}</CorpButtonLink></CorpBody>:employees?<CorpBody><p>{t.noPeople}</p><CorpButtonLink href="/app/employees" kind="secondary">{t.openTeam}</CorpButtonLink></CorpBody>:null}
    {resource.loading?<CorpBody><p role="status">{t.loading}</p></CorpBody>:resource.error?<CorpBody><p role="alert">{resource.error}</p><CorpButton kind="secondary" onClick={()=>void resource.reload({retry:true})}>{t.retry}</CorpButton></CorpBody>:resource.data?.statements.length?<>
     <CorpRows label={t.title}>{resource.data.statements.map(row=><li key={row.id}><CorpRow title={[row.issuer,row.payday].filter(Boolean).join(' · ')} detail={[employees?.find(e=>e.id===row.employeeId)?.name,`${row.startDate} – ${row.endDate}`,row.reference].filter(Boolean).join(' · ')} trail={<a className="c-link c-pay__tap" href={`/api/payroll/issued-statements/${row.id}`} download>{t.download}</a>}/></li>)}</CorpRows></>:<CorpBody><p>{t.empty}</p></CorpBody>}
