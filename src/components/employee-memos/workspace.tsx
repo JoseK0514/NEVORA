@@ -1,0 +1,279 @@
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+import { CorpBody, CorpButtonLink, CorpCard, CorpPage, CorpSegments, CorpTitle } from '@/components/corp/corp';
+import type { AuthLang } from '@/lib/auth-copy';
+import type { SessionMutationProof } from '@/lib/shift-changes/types';
+import { employeeMemos, isMemoEmployeeId, memoDate, memoStatus, memoTabs, memoText, ownerMemos, type MemoPerson, type MemoSummary, type MemoTab } from '@/lib/employee-memos/model';
+import { createMemoIntent, findMemoPeople, listMemos, listMemoTemplates } from '@/lib/employee-memos/service.server';
+import { MemoEditFields, MemoForm, TemplateEditFields } from './memo-form';
+import './memos.css';
+
+export type MemoQuery = Record<string, string | string[] | undefined>;
+export const getParam = (query: MemoQuery, key: string) => typeof query[key] === 'string' ? query[key] : '';
+const readPage = (query: MemoQuery, key = 'page') => Math.min(10000, Math.max(0, Math.trunc(Number(getParam(query,key)) || 0)));
+export function memoHref(root: string, params: Record<string,string | number | undefined> = {}) {
+  const search = new URLSearchParams();
+  for (const [key,value] of Object.entries(params)) if (value !== undefined && value !== '') search.set(key,String(value));
+  return root + (search.size ? '?' + search.toString() : '');
+}
+
+export function roleLabel(role: string, lang: AuthLang) {
+  if (role === 'OWNER') return memoText(lang,'Owner','Dueño');
+  if (role === 'MANAGER') return memoText(lang,'Manager','Gerente');
+  return role === 'LEAD' ? memoText(lang,'Team lead','Líder de equipo') : memoText(lang,'Employee','Empleado');
+}
+
+export function MemoShell({ lang, title, back, actions, children }: {
+  lang: AuthLang; title: string; back?: {href:string;label:string}; actions?: ReactNode; children: ReactNode;
+}) {
+  return <CorpPage className="memo-page" lang={lang} labelledBy="memo-title">
+    <CorpTitle title={title} id="memo-title" actions={actions} sub={back &&
+      <Link className="memo-back" href={back.href} prefetch={false}><span aria-hidden="true">←</span> {back.label}</Link>} />
+    {children}
+  </CorpPage>;
+}
+
+export function MemoLink({ href, children, secondary = false }: { href: string; children: ReactNode; secondary?: boolean }) {
+  return <Link className={secondary ? 'memo-button memo-button--secondary' : 'memo-button'} href={href} prefetch={false}>{children}</Link>;
+}
+
+function Pages({ page, more, href, lang }: { page: number; more: boolean; href: (page: number)=>string; lang: AuthLang }) {
+  if (!page && !more) return null;
+  return <nav className="memo-actions" aria-label={memoText(lang,'More results','Más resultados')}>
+    {page > 0 && <MemoLink href={href(page-1)} secondary>{memoText(lang,'Previous','Anterior')}</MemoLink>}
+    {more && <MemoLink href={href(page+1)} secondary>{memoText(lang,'Next','Siguiente')}</MemoLink>}
+  </nav>;
+}
+
+export function MemoRecords({ rows, zone, lang, empty, owner, attention = false, showRecipient = owner }: {
+  rows: MemoSummary[]; zone: string; lang: AuthLang; empty: string; owner: boolean; attention?: boolean; showRecipient?: boolean;
+}) {
+  const t = (en: string, es: string) => memoText(lang,en,es);
+  if (!rows.length) return <CorpBody>{empty}</CorpBody>;
+  return <ul className="memo-list">{rows.map(row => <li className="memo-record" key={row.id}>
+    <div className="memo-record__body">
+      <Link href={(owner ? ownerMemos : employeeMemos) + '/' + row.id} prefetch={false}>{row.subject || t('Untitled draft','Borrador sin título')}</Link>
+      {showRecipient && <Link href={memoHref(ownerMemos,{ tab:'employees',employee:row.employeeId })} prefetch={false}>{row.recipient}</Link>}
+      <small>{row.issuedAt ? t('Sent','Enviado') : t('Updated','Actualizado')} {memoDate(row.issuedAt ?? row.updatedAt,lang,zone)}</small>
+    </div>
+    <div className="memo-record__meta">
+      {attention && row.attendanceChanged && <span className="memo-tag memo-tag--notice">{t('Attendance changed','Cambió la asistencia')}</span>}
+      {attention && row.responseWaiting && <span className="memo-tag memo-tag--notice">{t('New response','Nueva respuesta')}</span>}
+      <span className="memo-tag">{memoStatus(row,lang)}</span>
+    </div>
+  </li>)}</ul>;
+}
+
+function PeopleSearch({ lang, search }: { lang: AuthLang; search: string }) {
+  const t = (en: string, es: string) => memoText(lang,en,es);
+  return <form className="memo-search" action={ownerMemos} method="get">
+    <input type="hidden" name="tab" value="employees" />
+    <label className="memo-field"><span>{t('Search by name or employee ID','Buscar por nombre o ID de empleado')}</span>
+      <input type="search" name="q" maxLength={100} defaultValue={search} />
+    </label>
+    <button className="memo-button memo-button--secondary" type="submit">{t('Find employee','Buscar empleado')}</button>
+  </form>;
+}
+function PersonRows({ people, lang, selected, search, peoplePage }: {
+  people: MemoPerson[]; lang: AuthLang; selected?: string; search: string; peoplePage: number;
+}) {
+  const t = (en: string, es: string) => memoText(lang,en,es);
+  if (!people.length) return <CorpBody>{t('No employees match your search.','La búsqueda no encontró empleados.')}</CorpBody>;
+  const rows = (members: MemoPerson[]) => <ul className="memo-list">{members.map(person => <li key={person.id}>
+    <Link className="memo-person" aria-current={selected===person.id ? 'true' : undefined} prefetch={false}
+      href={memoHref(ownerMemos,{ tab:'employees',employee:person.id,q:search,peoplePage })}>
+      <strong>{person.name}</strong>
+      <small className="memo-muted">{[roleLabel(person.role,lang),person.location,person.id,person.active?'':t('Inactive','Inactivo')].filter(Boolean).join(' · ')}</small>
+    </Link>
+  </li>)}</ul>;
+  const withHistory = people.filter(person=>person.historyCount > 0);
+  const withoutHistory = people.filter(person=>!person.historyCount);
+  return <>
+    {!!withHistory.length && <div><h3 className="memo-section-label">{t('With memo history','Con historial de memorandos')}</h3>{rows(withHistory)}</div>}
+    {!!withoutHistory.length && <div><h3 className="memo-section-label">{t('No issued memos','Sin memorandos enviados')}</h3>{rows(withoutHistory)}</div>}
+  </>;
+}
+
+async function EmployeesTab({ lang, proof, query }: { lang: AuthLang; proof: SessionMutationProof; query: MemoQuery }) {
+  const t = (en: string, es: string) => memoText(lang,en,es);
+  const search = getParam(query,'q').slice(0,100);
+  const peoplePage = readPage(query,'peoplePage');
+  const page = readPage(query);
+  const requested = getParam(query,'employee');
+  const [directory, chosen] = await Promise.all([
+    findMemoPeople(proof,{ search,page:peoplePage }),
+    isMemoEmployeeId(requested) ? findMemoPeople(proof,{ selected:requested }) : Promise.resolve(null),
+  ]);
+  const selected = chosen?.people[0];
+  const history = selected ? await listMemos(proof,'history',{ employee:selected.id,page }) : null;
+  return <div className="memo-split" data-memo-person-selected={selected ? 'true' : undefined}>
+    <div className="memo-directory"><CorpCard label={t('Employees','Empleados')} id="memos-people">
+      <CorpBody><PeopleSearch lang={lang} search={search} /></CorpBody>
+      <PersonRows people={directory.people} lang={lang} selected={selected?.id} search={search} peoplePage={peoplePage} />
+      {(peoplePage > 0 || directory.more) && <CorpBody><Pages page={peoplePage} more={directory.more} lang={lang}
+        href={value=>memoHref(ownerMemos,{ tab:'employees',q:search,employee:selected?.id,peoplePage:value })} /></CorpBody>}
+    </CorpCard></div>
+    <div className="memo-stack">
+      <CorpCard label={selected?.name ?? t('Memo history','Historial de memorandos')} id="memos-history"
+        aside={selected?.active && ['EMPLOYEE','LEAD'].includes(selected.role) ?
+          <MemoLink href={memoHref(ownerMemos,{ view:'new',employee:selected.id })} secondary>{t('New memo','Nuevo memorando')}</MemoLink> : undefined}>
+        {selected && <CorpBody><div className="memo-stack">
+          <span className="memo-muted">{[roleLabel(selected.role,lang),selected.location,selected.id].join(' · ')}</span>
+          <Link className="memo-link memo-change-person" href={memoHref(ownerMemos,{ tab:'employees',q:search,peoplePage })} prefetch={false}>{t('Choose another employee','Elegir a otra persona')}</Link>
+        </div></CorpBody>}
+        {history ? <MemoRecords owner showRecipient={false} lang={lang} rows={history.rows} zone={history.zone}
+          empty={t('This employee has no issued memos.','Esta persona no tiene memorandos enviados.')} /> :
+          <CorpBody>{t('Select an employee to see their complete memo history.','Selecciona una persona para ver todo su historial de memorandos.')}</CorpBody>}
+      </CorpCard>
+      {history && <Pages page={page} more={history.more} lang={lang}
+        href={value=>memoHref(ownerMemos,{ tab:'employees',q:search,employee:selected?.id,peoplePage,page:value })} />}
+    </div>
+  </div>;
+}
+
+async function TemplatesTab({ lang, proof, query }: { lang: AuthLang; proof: SessionMutationProof; query: MemoQuery }) {
+  const t = (en: string, es: string) => memoText(lang,en,es);
+  const templates = await listMemoTemplates(proof,lang);
+  const requested = getParam(query,'template');
+  const selected = templates.find(item=>item.id===requested);
+  const templatesHref = memoHref(ownerMemos,{ tab:'templates' });
+  if (selected || requested === 'new') return <CorpCard id="memos-edit-template" label={selected ? t('Edit template','Editar plantilla') : t('New template','Nueva plantilla')}>
+    <CorpBody><div className="memo-stack">
+      <MemoForm lang={lang} intent={createMemoIntent(proof,'template_save',selected?.id,selected?.revision)}>
+        <TemplateEditFields key={requested} lang={lang} template={selected} />
+        <div className="memo-actions">
+          <button className="memo-button" type="submit">{t('Save template','Guardar plantilla')}</button>
+          <Link className="memo-link" href={templatesHref} prefetch={false}>{t('Cancel','Cancelar')}</Link>
+        </div>
+      </MemoForm>
+      {selected && <details className="memo-fold"><summary>{t('Remove template','Eliminar plantilla')}</summary>
+        <MemoForm lang={lang} intent={createMemoIntent(proof,'template_delete',selected.id,selected.revision)}>
+          <p>{t('This removes the template from the picker. Existing drafts and sent memos keep their text.','La plantilla dejará de aparecer en el selector. Los borradores y memorandos ya enviados conservarán su texto.')}</p>
+          <div className="memo-actions"><button className="memo-button memo-button--danger" type="submit">{t('Remove this template','Eliminar esta plantilla')}</button></div>
+        </MemoForm>
+      </details>}
+    </div></CorpBody>
+  </CorpCard>;
+  return <CorpCard id="memos-templates" label={t('Memo templates','Plantillas de memorandos')} aside={
+    <MemoLink href={memoHref(ownerMemos,{ tab:'templates',template:'new' })} secondary>{t('Add template','Añadir plantilla')}</MemoLink>
+  }>
+    {!templates.length && <CorpBody>{t('Add a template for a memo you send often.','Añade una plantilla para un memorando frecuente.')}</CorpBody>}
+    <ul className="memo-list">{templates.map(template=><li className="memo-record" key={template.id}>
+      <div className="memo-record__body"><strong>{template.name}</strong><small>{template.category==='attendance' ? t('Attendance','Asistencia') : t('General','General')}</small></div>
+      <div className="memo-actions">
+        <Link className="memo-link" href={memoHref(ownerMemos,{ view:'new',template:template.id })} prefetch={false}
+          aria-label={t('Use template','Usar plantilla')+' · '+template.name}>{t('Use','Usar')}</Link>
+        <MemoLink href={memoHref(ownerMemos,{ tab:'templates',template:template.id })} secondary>{t('Edit','Editar')}<span className="sr-only"> {template.name}</span></MemoLink>
+      </div>
+    </li>)}</ul>
+  </CorpCard>;
+}
+
+async function CreateMemo({ lang, proof, query }: { lang: AuthLang; proof: SessionMutationProof; query: MemoQuery }) {
+  const t = (en: string, es: string) => memoText(lang,en,es);
+  const id = getParam(query,'employee');
+  const template = getParam(query,'template');
+  const search = getParam(query,'q').slice(0,100);
+  const page = readPage(query);
+  const chosen = isMemoEmployeeId(id) ? (await findMemoPeople(proof,{ selected:id,pick:true })).people[0] : undefined;
+  if (!chosen) {
+    const directory = await findMemoPeople(proof,{ search,pick:true,page });
+    return <CorpCard label={t('Choose an employee','Elegir a una persona')} id="memo-pick">
+      <CorpBody><form className="memo-search" action={ownerMemos} method="get">
+        <input type="hidden" name="view" value="new" /><input type="hidden" name="template" value={template} />
+        <label className="memo-field"><span>{t('Search by name or employee ID','Buscar por nombre o ID de empleado')}</span>
+          <input name="q" type="search" maxLength={100} defaultValue={search} />
+        </label>
+        <button className="memo-button memo-button--secondary" type="submit">{t('Find employee','Buscar empleado')}</button>
+      </form></CorpBody>
+      {directory.people.length ? <ul className="memo-list">{directory.people.map(person=><li key={person.id}>
+        <Link className="memo-person" href={memoHref(ownerMemos,{ view:'new',employee:person.id,template })} prefetch={false}>
+          <strong>{person.name}</strong><small className="memo-muted">{[roleLabel(person.role,lang),person.location,person.id].join(' · ')}</small>
+        </Link>
+      </li>)}</ul> : <CorpBody>{t('No employees match your search.','La búsqueda no encontró empleados.')}</CorpBody>}
+      {(page > 0 || directory.more) && <CorpBody><Pages lang={lang} page={page} more={directory.more} href={value=>memoHref(ownerMemos,{ view:'new',template,q:search,page:value })} /></CorpBody>}
+    </CorpCard>;
+  }
+  const templates = await listMemoTemplates(proof,lang);
+  return <CorpCard label={t('Write the memo','Redactar el memorando')} id="memo-compose">
+    <CorpBody><div className="memo-stack">
+      <div>
+        <strong>{chosen.name}</strong> <span className="memo-muted">{[roleLabel(chosen.role,lang),chosen.location,chosen.id].join(' · ')}</span>
+        <div><Link className="memo-link" href={memoHref(ownerMemos,{ view:'new',template })} prefetch={false}>{t('Choose another employee','Elegir a otra persona')}</Link></div>
+      </div>
+      <p className="memo-muted">{t('Add the incident date, subject and what happened before sending.','Añade la fecha, el asunto y lo que ocurrió antes de enviar.')}</p>
+      <MemoForm intent={createMemoIntent(proof,'save')} lang={lang}>
+        <input type="hidden" name="employeeId" value={chosen.id} />
+        <MemoEditFields lang={lang} draft={false} templates={templates} selected={templates.some(item=>item.id===template) ? template : ''}
+          initial={{ category:'general',subject:'',incidentDate:'',facts:'',expectation:'',nextStep:'' }} />
+        <ComposerButtons lang={lang} />
+      </MemoForm>
+    </div></CorpBody>
+  </CorpCard>;
+}
+
+export function ComposerButtons({ lang }: { lang: AuthLang }) {
+  return <div className="memo-actions">
+    <button name="next" value="draft" className="memo-button memo-button--secondary" type="submit">{memoText(lang,'Save draft','Guardar borrador')}</button>
+    <button name="next" value="preview" className="memo-button" type="submit">{memoText(lang,'Preview memo','Revisar memorando')}</button>
+  </div>;
+}
+
+export async function OwnerMemoWorkspace({ lang, proof, query }: { lang: AuthLang; proof: SessionMutationProof; query: MemoQuery }) {
+  const t = (en: string, es: string) => memoText(lang,en,es);
+  const newMemo = getParam(query,'view')==='new';
+  const requested = getParam(query,'tab') as MemoTab;
+  const tab = memoTabs.includes(requested) ? requested : 'attention';
+  const labels = { attention:t('Needs attention','Requieren atención'),all:t('All memos','Todos los memorandos'),
+    drafts:t('Drafts','Borradores'),employees:t('Employees','Empleados'),templates:t('Templates','Plantillas') };
+  const compact = { attention:t('Review','Revisar'),all:t('All','Todos'),drafts:labels.drafts,
+    employees:t('People','Equipo'),templates:labels.templates };
+  const page = readPage(query);
+  const listing = !newMemo && tab !== 'employees' && tab !== 'templates' ? await listMemos(proof,tab,{ page }) : null;
+  return <MemoShell lang={lang} title={newMemo ? t('New memo','Nuevo memorando') : t('Memos','Memorandos')}
+    back={{ href:newMemo ? ownerMemos : '/app/employees',label:newMemo ? t('Memos','Memorandos') : t('Team','Equipo') }}
+    actions={!newMemo && <CorpButtonLink href={memoHref(ownerMemos,{ view:'new' })} prefetch={false}>{t('New memo','Nuevo memorando')}</CorpButtonLink>}>
+    {!newMemo && <CorpSegments label={t('Memo sections','Secciones de memorandos')} items={memoTabs.map(item=>({
+      key:item,href:memoHref(ownerMemos,{ tab:item }),current:tab===item,prefetch:false,ariaLabel:labels[item],
+      label:<><span className="memo-tab-full">{labels[item]}</span><span className="memo-tab-compact">{compact[item]}</span></>,
+    }))} />}
+    {newMemo ? <CreateMemo proof={proof} lang={lang} query={query} /> :
+      tab==='employees' ? <EmployeesTab proof={proof} lang={lang} query={query} /> :
+      tab==='templates' ? <TemplatesTab proof={proof} lang={lang} query={query} /> :
+      listing && <div className="memo-stack"><CorpCard label={labels[tab]} id="memos-worklist">
+        <MemoRecords lang={lang} owner rows={listing.rows} zone={listing.zone} attention={tab==='attention'}
+          empty={tab==='attention' ? t('No memos need your attention.','Ningún memorando requiere tu atención.') :
+            tab==='drafts' ? t('No drafts yet.','Todavía no hay borradores.') : t('No memos have been sent yet.','Todavía no se han enviado memorandos.')} />
+      </CorpCard><Pages lang={lang} page={page} more={listing.more} href={value=>memoHref(ownerMemos,{ tab,page:value })} /></div>}
+  </MemoShell>;
+}
+
+export async function EmployeeMemoWorkspace({ lang, proof, query }: { lang: AuthLang; proof: SessionMutationProof; query: MemoQuery }) {
+  const t = (en: string, es: string) => memoText(lang,en,es);
+  const page = readPage(query);
+  const open = getParam(query,'view')==='todo';
+  const data = await listMemos(proof,open ? 'employee-open' : 'employee',{ page });
+  return <MemoShell lang={lang} title={open ? t('Review your memos','Revisar tus memorandos') : t('My memos','Mis memorandos')}
+    back={{ href:open ? '/app' : '/app/profile',label:open ? t('Home','Inicio') : t('Profile','Perfil') }}
+    actions={open && <CorpButtonLink href={employeeMemos} prefetch={false}>{t('My memos','Mis memorandos')}</CorpButtonLink>}>
+    <div className="memo-stack"><CorpCard id="employee-memos">
+      <MemoRecords lang={lang} owner={false} rows={data.rows} zone={data.zone}
+        empty={open ? t('You have no memos to review.','No tienes memorandos pendientes de revisar.') : t('You have no memos yet.','Todavía no tienes memorandos.')} />
+    </CorpCard><Pages lang={lang} page={page} more={data.more} href={value=>memoHref(employeeMemos,{ view:open?'todo':undefined,page:value })} /></div>
+  </MemoShell>;
+}
+
+export function MemoUnavailable({ lang, owner }: { lang: AuthLang; owner: boolean }) {
+  const t = (en: string, es: string) => memoText(lang,en,es);
+  const home = { href:'/app',label:t('Home','Inicio') };
+  return <MemoShell lang={lang} title={t('Memo unavailable','Memorando no disponible')} back={home}>
+    <CorpCard id="memo-unavailable">
+      <CorpBody><div className="memo-stack">
+        <p>{t('This memo may have been removed, or it may belong to another account.','Es posible que se haya retirado el memorando o que pertenezca a otra cuenta.')}</p>
+        <div className="memo-actions">
+          <MemoLink href={owner ? '/app/employees' : '/app/profile'} secondary>{owner ? t('Go to Team','Ir al equipo') : t('Go to Profile','Ir al perfil')}</MemoLink>
+        </div>
+      </div></CorpBody>
+    </CorpCard>
+  </MemoShell>;
+}

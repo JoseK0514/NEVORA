@@ -1,0 +1,193 @@
+import { expect, it } from '@rstest/core';
+import { createRequire } from 'node:module';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { measureRenderedContrast } from '../../../scripts/browser-contrast.mjs';
+import { AUTH_COPY } from '../../lib/auth-copy';
+import { seedOwnedApp, TEST_PASSWORD } from './owned-app-fixture';
+import { createOwnedNextApp } from './owned-next-app';
+
+it('sends and acknowledges a private memo across desktop and mobile', async () => {
+  const evidence = process.env.NEVORA_MEMOS_BROWSER_EVIDENCE;
+  if (!evidence) throw Error('Select an external evidence directory');
+  await mkdir(evidence,{recursive:true});
+  const requireBrowser = createRequire(process.env.NEVORA_PLAYWRIGHT_RUNTIME_PACKAGE ?? resolve('tools/ci-browser-runtime/package.json'));
+  const runtime = requireBrowser('playwright');
+  const axeSource = await readFile(requireBrowser.resolve('axe-core/axe.min.js'),'utf8');
+  const app = await createOwnedNextApp(evidence,{employeeMemosEnabled:true, pinDevTypeReferences:true});
+  let browser: Awaited<ReturnType<typeof runtime.chromium.launch>> | undefined;
+  const issues:string[]=[];
+  const steps:string[]=[];
+  let screenshotOnFailure: (()=>Promise<void>) | undefined;
+  try {
+    const q = (text:string,values:unknown[]=[])=>app.database.executor.query({text,values});
+    await seedOwnedApp(app.database.executor);
+    await q("INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id) VALUES ('QAMEMO','Álex','Rivera','555-0111','EMPLOYEE','loc-1'),('QAPEER','Álex','Rivera','555-0112','EMPLOYEE','loc-2')");
+    await q("INSERT INTO employee_credentials(employee_id,password_hash,must_change_password) SELECT e.id,c.password_hash,false FROM employees e CROSS JOIN employee_credentials c WHERE e.id IN ('QAMEMO','QAPEER') AND c.employee_id='QAOWNER'");
+    await q("INSERT INTO employee_location_eligibility VALUES ('QAMEMO','loc-1'),('QAPEER','loc-2')");
+    await q('INSERT INTO user_language_preferences(employee_id,language) VALUES ($1,$2)', ['QAMEMO','es']);
+
+    const activeBrowser = await runtime.chromium.launch({headless:true});
+    browser = activeBrowser;
+    const open = async (id:string,width:number,height:number) => {
+      const context = await activeBrowser.newContext({viewport:{width,height}, serviceWorkers:'block',reducedMotion:'reduce'});
+      await context.route('**/*',async (route:{request():{url():string};abort():Promise<void>;continue():Promise<void>})=>{
+        const url = new URL(route.request().url());
+        if (['http:','https:'].includes(url.protocol) && url.origin!==new URL(app.url).origin) await route.abort();
+        else await route.continue();
+      });
+      const page = await context.newPage();
+      page.setDefaultTimeout(20000);
+      page.setDefaultNavigationTimeout(45000);
+      page.on('pageerror',(error:Error)=>issues.push(error.message));
+      screenshotOnFailure=async()=>{ await page.screenshot({path:join(evidence,'failure.png'),fullPage:true}); };
+      await page.goto(app.url+'/login');
+      await page.getByLabel(AUTH_COPY.en.employeeId,{exact:true}).fill(id);
+      await page.getByLabel(AUTH_COPY.en.password,{exact:true}).fill(TEST_PASSWORD);
+      await page.getByRole('button',{name:AUTH_COPY.en.signIn,exact:true}).click();
+      await page.waitForURL(app.url+'/app');
+      return page;
+    };
+    const shot = (page:Awaited<ReturnType<typeof open>>,name:string)=>page.screenshot({
+      path:join(evidence,name+'.png'), fullPage:!name.endsWith('-mobile'), style:'nextjs-portal{display:none!important}',
+    });
+    const audit = async(page:Awaited<ReturnType<typeof open>>, surface:string) => {
+      await page.addScriptTag({content:axeSource});
+      const violations = await page.evaluate(async()=>{
+        const axe = (window as Window & { axe?: { run(selector:string,options:{runOnly:{type:string;values:string[]}}):Promise<{violations:{id:string;nodes:{target:string[]}[]}[]}> } }).axe;
+        if (!axe) throw Error('axe runtime unavailable');
+        const {violations} = await axe.run('.memo-page',{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}});
+        return violations.map(violation=>({id:violation.id,nodes:violation.nodes.map(node=>node.target)}));
+      });
+      expect(violations,surface).toEqual([]);
+    };
+    const owner = await open('QAOWNER',1440,950);
+    await owner.goto(app.url+'/app/employees');
+    await owner.getByRole('link',{name:/^Memos/}).filter({visible:true}).first().click();
+    await owner.waitForURL('**/employees/memos');
+    const segments = owner.getByRole('navigation',{name:'Memo sections'});
+    await segments.locator('[aria-current="page"]').waitFor();
+    expect(await segments.getAttribute('data-slide')).toBe('');
+    const motion = ()=>segments.evaluate((element:HTMLElement)=>({
+      index:element.style.getPropertyValue('--i'),
+      transition:getComputedStyle(element,'::before').transitionDuration,
+      transform:getComputedStyle(element,'::before').transform,
+    }));
+    expect((await motion()).transition).toMatch(/^0s/);
+    await owner.emulateMedia({reducedMotion:'no-preference'});
+    const before = await motion();
+    await segments.getByRole('link',{name:'Drafts',exact:true}).click();
+    await segments.getByRole('link',{name:'Drafts',exact:true}).and(segments.locator('[aria-current="page"]')).waitFor();
+    await expect.poll(async()=>(await motion()).transform).not.toBe(before.transform);
+    expect((await motion()).index).toBe('2');
+    expect((await motion()).transition).not.toMatch(/^0s/);
+    steps.push('The existing segmented control moves its selected tile and removes travel in reduced motion.');
+    await owner.getByRole('link',{name:'New memo',exact:true}).click();
+    await owner.getByRole('searchbox',{name:'Search by name or employee ID'}).fill('alex rivera');
+    await owner.getByRole('button',{name:'Find employee',exact:true}).click();
+    await owner.getByRole('link',{name:/Álex Rivera.*Northside West Office.*QAPEER/}).waitFor();
+    const recipient=owner.getByRole('link',{name:/Álex Rivera.*Northside Main Office.*QAMEMO/});
+    await recipient.focus();
+    await owner.keyboard.press('Enter');
+    await owner.getByRole('button',{name:'Save draft'}).click();
+    await owner.waitForURL(/\/employees\/memos\/[a-f0-9-]+$/);
+    await owner.getByRole('heading',{name:'Edit draft'}).waitFor();
+    const id = new URL(owner.url()).pathname.split('/').pop();
+    expect(id).toMatch(/^[a-f0-9-]+$/);
+    steps.push('Owner can find same-name recipients by location and employee ID, use the keyboard and save an incomplete draft.');
+    await owner.getByLabel('Incident date').fill('2025-11-24');
+    await owner.getByLabel('Subject',{exact:true}).fill('Fictional coaching follow-up');
+    await owner.getByLabel('What happened?').fill('We reviewed the closing checklist during the team meeting.');
+    await owner.getByLabel('Next step (optional)').fill('Review the checklist together next week.');
+    await owner.getByRole('button',{name:'Preview memo'}).click();
+    await owner.waitForURL('**?view=preview');
+    await owner.getByText('QAMEMO',{exact:false}).waitFor();
+    await shot(owner,'owner-preview-desktop');
+    await owner.getByLabel('I confirmed this is the right employee.').check();
+    await owner.getByRole('button',{name:'Send memo',exact:true}).click();
+    await owner.getByText('Sent',{exact:true}).first().waitFor();
+    await owner.getByRole('link',{name:'Employee history'}).click();
+    await owner.getByRole('heading',{name:'With memo history'}).waitFor();
+    await owner.getByRole('link',{name:'Fictional coaching follow-up'}).waitFor();
+    const newMemo = owner.locator('#memos-history').getByRole('link',{name:'New memo'});
+    expect((await newMemo.evaluate(measureRenderedContrast)).ratio).toBeGreaterThanOrEqual(4.5);
+    await audit(owner,'Owner desktop employee history');
+    await shot(owner,'owner-history-desktop');
+    await owner.getByRole('link',{name:'All memos',exact:true}).click();
+    await owner.getByRole('link',{name:'Fictional coaching follow-up'}).waitFor();
+    await shot(owner,'owner-all-desktop');
+    await owner.getByRole('link',{name:'Templates',exact:true}).click();
+    await owner.getByRole('link',{name:'Edit Coaching follow-up',exact:true}).click();
+    await owner.getByLabel('Template name').fill('Coaching check-in');
+    await owner.getByRole('button',{name:'Save template'}).click();
+    await owner.getByRole('link',{name:'Edit Coaching check-in',exact:true}).waitFor();
+    await shot(owner,'owner-templates-desktop');
+    steps.push('Owner previews the exact recipient, sends a memo, opens the employee history and edits a starter template.');
+
+    const employee = await open('QAMEMO',390,844);
+    await employee.getByRole('link',{name:'Revisar tus memorandos',exact:true}).filter({visible:true}).waitFor();
+    await employee.getByRole('link',{name:'Revisar tus memorandos',exact:true}).filter({visible:true}).click();
+    await employee.getByRole('link',{name:'Fictional coaching follow-up'}).click();
+    await employee.getByRole('button',{name:'Confirmar recibo'}).waitFor();
+    await audit(employee,'Employee Spanish memo on a phone');
+    await shot(employee,'employee-memo-mobile');
+    await employee.setViewportSize({width:320,height:844});
+    await employee.evaluate(()=>{document.documentElement.style.fontSize='200%';});
+    expect(await employee.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    await employee.setViewportSize({width:390,height:844});
+    await employee.evaluate(()=>{document.documentElement.style.fontSize='';});
+    const downloaded = await employee.request.get(app.url+'/api/employee-memos/'+id);
+    expect(downloaded.status()).toBe(200);
+    expect(downloaded.headers()['cache-control']).toBe('private, no-store');
+    expect(await downloaded.text()).toContain('We reviewed the closing checklist');
+    await employee.getByRole('button',{name:'Confirmar recibo'}).click();
+    await employee.getByText('Recibo confirmado',{exact:true}).first().waitFor();
+    await employee.getByText('Enviar una respuesta',{exact:true}).click();
+    await employee.getByLabel('Respuesta al propietario').fill('Gracias, lo revisaremos juntos.');
+    await employee.getByRole('button',{name:'Enviar respuesta'}).click();
+    await employee.getByText('Gracias, lo revisaremos juntos.').waitFor();
+    await employee.goto(app.url+'/app');
+    await employee.locator('[data-home-state]:is([data-home-state=ready],[data-home-state=partial])').waitFor({state:'attached'});
+    expect(await employee.getByRole('link',{name:'Revisar tus memorandos',exact:true}).filter({visible:true}).count()).toBe(0);
+    await employee.goto(app.url+'/app/profile');
+    await employee.locator('a[href="/app/profile/memos"]:visible').click();
+    await employee.getByRole('link',{name:'Fictional coaching follow-up'}).waitFor();
+    steps.push('Spanish mobile To do opens the memo. The employee downloads it, acknowledges receipt, responds and finds the memo in Profile.');
+    await owner.goto(app.url+'/app/employees/memos?tab=attention');
+    await owner.getByText('New response',{exact:true}).waitFor();
+    await owner.getByRole('link',{name:'Fictional coaching follow-up'}).click();
+    await owner.getByRole('button',{name:'Mark reviewed'}).click();
+    await owner.getByText('Owner reviewed',{exact:true}).waitFor();
+    await owner.setViewportSize({width:390,height:844});
+    await owner.getByRole('link',{name:'Employee history'}).click();
+    await owner.getByRole('link',{name:'Choose another employee'}).waitFor();
+    expect(await owner.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    await shot(owner,'owner-history-mobile');
+    for (const width of [320,390,768,1440]) {
+      await owner.setViewportSize({width,height:900});
+      expect(await owner.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+      expect(await segments.getByRole('link').evaluateAll((links:HTMLElement[])=>links.some(link=>link.scrollWidth>link.clientWidth+1))).toBe(false);
+    }
+    await owner.setViewportSize({width:320,height:844});
+    await owner.evaluate(()=>{document.documentElement.style.fontSize='200%';});
+    expect(await owner.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    steps.push('Owner tabs and history fit 320, 390, 768 and 1440 px. At 320 px the page still fits with 200% root text.');
+
+    const peer = await open('QAPEER',390,844);
+    const foreign = await peer.request.get(app.url+'/api/employee-memos/'+id);
+    expect(foreign.status()).toBe(404);
+    expect(await foreign.text()).toBe('');
+    await peer.goto(app.url+'/app/profile/memos/'+id);
+    await peer.getByRole('heading',{name:'Memo unavailable'}).waitFor();
+    expect(await peer.locator('body').innerText()).not.toContain('Fictional coaching follow-up');
+    steps.push('Owner receives and clears the response. A different employee cannot load the document or download it.');
+    expect(issues).toEqual([]);
+  } catch (error) {
+    await screenshotOnFailure?.().catch(()=>{});
+    await writeFile(join(evidence,'next.failure.log'),await readFile(join(app.root,'next.log'),'utf8').catch(()=>''),{mode:0o600});
+    throw error;
+  } finally {
+    await writeFile(join(evidence,'results.json'),JSON.stringify({ steps, issues },null,2)+'\n',{mode:0o600});
+    try { await browser?.close(); } finally { await app.close(); }
+  }
+});

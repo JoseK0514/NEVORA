@@ -7,6 +7,8 @@ import {readEmployeeClockerPin,type EmployeePinView} from '@/lib/clocker/pins.se
 
 import {withOperationalCompany} from '@/lib/company-access/operational-scope.server';
 import {OperationalUnavailable} from '@/components/company-access/operational-unavailable';
+import {employeeMemosEnabled} from "@/lib/employee-memos/service.server";
+import {memoText,ownerMemos} from "@/lib/employee-memos/model";
 import {ScopedPerson} from '@/components/company-access/scoped-person';
 import {readOperationalEmployeeHours,readOperationalEmployeeProfile} from '@/lib/company-access/operational-read.server';
 import { teamHoursHref } from '@/lib/scheduling/team-hours';
@@ -197,6 +199,9 @@ export default async function EmployeeProfilePage({
         <CorpRows label={t.work}>
           <li><CorpRow href={shiftsHref} title={employee.active ? t.shifts : t.teamSchedule} chevron /></li>
           <li><CorpRow href={`/app/timecards#timecard-${encodeURIComponent(employee.id)}`} title={t.timecards} chevron /></li>
+          {actor.role === "OWNER" && employeeMemosEnabled() && ['EMPLOYEE','LEAD'].includes(employee.role) ? <li>
+            <CorpRow href={ownerMemos+"?tab=employees&employee="+encodeURIComponent(employee.id)} title={memoText(lang,"Memo history","Historial de memorandos")} chevron prefetch={false} />
+          </li> : null}
           <li><CorpRow href={`/app/availability?employeeId=${encodeURIComponent(employee.id)}`} title={t.availability} chevron /></li>
           {/* Scheduling restrictions (U02): the times agreed with this person, kept apart from the availability they send. */}
           <li><CorpRow href={`${base}/restrictions`} title={t.restrictions} chevron /></li>
