@@ -1,6 +1,6 @@
 .memo-page { --memo-ink: var(--b-ink); --memo-muted: var(--b-ink2); --memo-teal: var(--b-teal); --memo-tint: var(--b-teal-50); --memo-line: var(--b-line); }
 .memo-actions, .memo-search, .memo-record__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.memo-button { display: inline-flex; justify-content: center; align-items: center; min-height: 44px; padding: 8px 16px; border-radius: var(--b-radius-field); border: 1px solid transparent; font: inherit; font-weight: 650; text-align: center; max-inline-size: 100%; }
+.memo-button { display: inline-flex; justify-content: center; align-items: center; min-height: var(--b-btn-h); padding: var(--b-space-8) var(--b-space-16); border-radius: var(--b-radius-small); border: 1px solid transparent; font: inherit; font-weight: 650; text-align: center; max-inline-size: 100%; }
 .memo-page a:focus-visible, .memo-page button:focus-visible, .memo-page input:focus-visible, .memo-page textarea:focus-visible, .memo-page select:focus-visible, .memo-page summary:focus-visible { outline: 2px solid var(--memo-teal); outline-offset: 3px; }
 .memo-button { background: var(--memo-teal); color: var(--b-btn-surface); cursor: pointer; }
 .memo-button--secondary { background: var(--memo-tint); color: var(--memo-teal); }
@@ -98,3 +98,39 @@
 }
 :is(#c-root, html) .memo-page .memo-field-error { color: var(--b-red); }
 :is(#c-root, html) .memo-page .memo-field [aria-invalid="true"] { border-color: var(--b-red); }
+
+.memo-mobile-header { display: none; }
+@media (max-width: 767px) {
+  :is(#c-root, html) .app-shell[data-nv-b] .memo-page > .memo-mobile-header {
+    display: block;
+    margin: calc(-1 * var(--b-space-16)) calc(-1 * var(--b-gutter)) 0;
+  }
+  :is(#c-root, html) .app-shell[data-nv-b] .memo-page > .c-title { display: none; }
+  :is(#c-root, html) .app-shell[data-nv-b] .memo-mobile-header .b-title {
+    flex-wrap: wrap;
+    padding-inline: var(--b-gutter);
+  }
+  :is(#c-root, html) .app-shell[data-nv-b] .memo-mobile-header .b-title h1 {
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+  :is(#c-root, html) .app-shell[data-nv-b] .memo-mobile-header .b-back { inset-inline-start: var(--b-gutter); }
+  :is(#c-root, html) .app-shell[data-nv-b] .memo-mobile-header .b-title__right .b-btn {
+    min-height: var(--b-btn-h);
+  }
+  :is(#c-root, html) .app-shell[data-nv-b] .memo-mobile-header :is(a, button):focus-visible {
+    outline-color: var(--b-focus-on-band);
+  }
+  :is(#c-root, html) .app-shell[data-nv-b] .memo-page > .c-title + * {
+    position: relative;
+    margin-block-start: calc(-1 * var(--b-space-24));
+  }
+  :is(#c-root, html) .memo-page .memo-record,
+  :is(#c-root, html) .memo-page .memo-event {
+    padding-inline: var(--b-inset);
+  }
+  :is(#c-root, html) .memo-page .memo-form .memo-actions > button {
+    flex: 1 1 9rem;
+    min-height: var(--b-btn-h);
+  }
+}

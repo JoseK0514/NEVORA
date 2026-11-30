@@ -99,6 +99,11 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
     await owner.getByLabel('Subject',{exact:true}).fill('Fictional coaching follow-up');
     await owner.getByLabel('What happened?').fill('We reviewed the closing checklist during the team meeting.');
     await owner.getByLabel('Next step (optional)').fill('Review the checklist together next week.');
+    await owner.getByLabel('What happened?').fill('');
+    await owner.getByRole('button',{name:'Preview memo'}).click();
+    await owner.getByText('Describe what happened in up to 4,000 characters.',{exact:true}).filter({visible:true}).first().waitFor();
+    expect(await owner.getByLabel('Subject',{exact:true}).inputValue()).toBe('Fictional coaching follow-up');
+    await owner.getByLabel('What happened?').fill('We reviewed the closing checklist during the team meeting.');
     await owner.getByRole('button',{name:'Preview memo'}).click();
     await owner.waitForURL('**?view=preview');
     await owner.getByText('QAMEMO',{exact:false}).waitFor();
@@ -129,6 +134,9 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
     await employee.getByRole('link',{name:'Revisar tus memorandos',exact:true}).filter({visible:true}).click();
     await employee.getByRole('link',{name:'Fictional coaching follow-up'}).click();
     await employee.getByRole('button',{name:'Confirmar recibo'}).waitFor();
+    const phoneTitle = employee.locator('.memo-mobile-header .b-title h1');
+    await phoneTitle.waitFor();
+    expect(await employee.locator('.memo-mobile-header .b-hero').evaluate((element: HTMLElement)=>getComputedStyle(element).backgroundImage)).toContain('linear-gradient');
     await audit(employee,'Employee Spanish memo on a phone');
     await shot(employee,'employee-memo-mobile');
     await employee.setViewportSize({width:320,height:844});
@@ -143,7 +151,7 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
     await employee.getByRole('button',{name:'Confirmar recibo'}).click();
     await employee.getByText('Recibo confirmado',{exact:true}).first().waitFor();
     await employee.getByText('Enviar una respuesta',{exact:true}).click();
-    await employee.getByLabel('Respuesta al propietario').fill('Gracias, lo revisaremos juntos.');
+    await employee.getByLabel('Respuesta al dueño').fill('Gracias, lo revisaremos juntos.');
     await employee.getByRole('button',{name:'Enviar respuesta'}).click();
     await employee.getByText('Gracias, lo revisaremos juntos.').waitFor();
     await employee.goto(app.url+'/app');
@@ -154,7 +162,9 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
     await employee.getByRole('link',{name:'Fictional coaching follow-up'}).waitFor();
     steps.push('Spanish mobile To do opens the memo. The employee downloads it, acknowledges receipt, responds and finds the memo in Profile.');
     await owner.goto(app.url+'/app/employees/memos?tab=attention');
-    await owner.getByText('New response',{exact:true}).waitFor();
+    const responseBadge = owner.getByText('New response',{exact:true});
+    await responseBadge.waitFor();
+    expect((await responseBadge.evaluate(measureRenderedContrast)).ratio).toBeGreaterThanOrEqual(4.5);
     await owner.getByRole('link',{name:'Fictional coaching follow-up'}).click();
     await owner.getByRole('button',{name:'Mark reviewed'}).click();
     await owner.getByText('Owner reviewed',{exact:true}).waitFor();
@@ -162,6 +172,8 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
     await owner.getByRole('link',{name:'Employee history'}).click();
     await owner.getByRole('link',{name:'Choose another employee'}).waitFor();
     expect(await owner.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    expect(await owner.locator('.memo-mobile-header .b-hero').evaluate((element: HTMLElement)=>getComputedStyle(element).backgroundImage)).toContain('linear-gradient');
+    await audit(owner,'Owner phone employee history');
     await shot(owner,'owner-history-mobile');
     for (const width of [320,390,768,1440]) {
       await owner.setViewportSize({width,height:900});

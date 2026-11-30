@@ -181,7 +181,7 @@ export function MemoDocumentPage({ memo, lang, proof, owner, preview }: {
           {owner && memo.attendanceChanged && <p className="memo-note">{t('Attendance changed since this memo was sent. Review the underlying record before leaving this copy active.','El registro de asistencia cambió desde el envío. Revisa el registro antes de dejar activa esta copia.')}</p>}
           <Contents memo={memo} lang={lang} />
           <div className="memo-actions">
-            <a className="memo-link" href={'/api/employee-memos/'+memo.id} download>{t('Download memo','Descargar memorando')}</a>
+            <a className="memo-link" href={'/api/employee-memos/'+memo.id} download>{t('Download memo','Descargar memorando')}<span className="c-sr"> (TXT)</span></a>
             {owner && memo.attendanceChanged && <Link className="memo-link" href={timecardHref(memo)} prefetch={false}>{t('Open timecards','Abrir tarjetas de tiempo')}</Link>}
             {owner && <Link className="memo-link" prefetch={false}
               href={memoHref(base,{ tab:'employees',employee:memo.employeeId })}>{t('Employee history','Historial del empleado')}</Link>}

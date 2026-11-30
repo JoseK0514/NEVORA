@@ -47,7 +47,7 @@ export function MemoInput({ name, label, max, initial = '', area, required, type
   return <div className="memo-field">
     <label htmlFor={id}>{label}</label>
     {area ? <textarea {...fieldProps} rows={3} onChange={event=>setValue(event.target.value)} /> :
-      <input {...fieldProps} type={type} onChange={event=>setValue(event.target.value)} />}
+      <input {...fieldProps} type={type} autoComplete="off" onChange={event=>setValue(event.target.value)} />}
     {error && <small className="memo-field-error" id={errorId}>{error}</small>}
   </div>;
 }
