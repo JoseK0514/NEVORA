@@ -67,11 +67,11 @@ function OpeningRow({opening,people,applicants,position,lang,intakeOpen,canPubli
     weekday:'short',month:'short',day:'numeric',timeZone:'UTC',
   }).format(new Date(opening.date+'T12:00:00Z'));
 
-  function reset() {
+  function reset(restoreFocus=true) {
     setMode(null);
     setError('');
     setWarning(undefined);
-    requestAnimationFrame(()=>origin.current?.focus());
+    if (restoreFocus) requestAnimationFrame(()=>origin.current?.focus());
   }
 
   async function assign(employeeId:string,request:boolean,confirm=false) {
@@ -87,7 +87,7 @@ function OpeningRow({opening,people,applicants,position,lang,intakeOpen,canPubli
         setWarning({employeeId,request,messages:result.messages,codes:result.codes,hours:result.hours});
       } else if (result.status==='saved') {
         operation.current=null;
-        reset();
+        reset(false);
         onSaved(w.saved);
         router.refresh();
       } else {
@@ -119,7 +119,7 @@ function OpeningRow({opening,people,applicants,position,lang,intakeOpen,canPubli
       const result=await movePlanOpeningAction(opening.id,state);
       if (result.status==='saved') {
         if (state==='REQUESTS') setPosted(true);
-        reset();
+        reset(false);
         onSaved(state==='REQUESTS'?w.opened:w.closed);
         router.refresh();
       } else {
@@ -183,7 +183,7 @@ function OpeningRow({opening,people,applicants,position,lang,intakeOpen,canPubli
       </CorpField>:<p>{w.nobody}</p>}
       <div className={styles.actions}>
         {people.length?<CorpButton type="submit" disabled={busy}>{w.save}</CorpButton>:null}
-        <CorpButton type="button" kind="secondary" disabled={busy} onClick={reset}>{w.cancel}</CorpButton>
+        <CorpButton type="button" kind="secondary" disabled={busy} onClick={()=>reset()}>{w.cancel}</CorpButton>
       </div>
     </form>:null}
     {mode==='close'?<div className={styles.stack} role="group" aria-labelledby={closeId}
@@ -191,12 +191,15 @@ function OpeningRow({opening,people,applicants,position,lang,intakeOpen,canPubli
       <p id={closeId} ref={closeQuestion} tabIndex={-1}>{w.confirmClose}</p>
       <div className={styles.actions}>
         <CorpButton type="button" kind="danger" disabled={busy} onClick={()=>void move('CLOSED')}>{w.closeSpots}</CorpButton>
-        <CorpButton type="button" kind="secondary" disabled={busy} onClick={reset}>{w.cancel}</CorpButton>
+        <CorpButton type="button" kind="secondary" disabled={busy} onClick={()=>reset()}>{w.cancel}</CorpButton>
       </div>
     </div>:null}
     {state==='REQUESTS'?(applicants.length?<ul className={styles.applicants}>
       {applicants.map(applicant=><li key={applicant.employeeId} className={styles.rowHeading}>
-        <span>{applicant.name}{applicant.active?'':' · '+w.inactive}</span>
+        <div>
+          <span>{applicant.name}</span>
+          {applicant.active?null:<p className={styles.quiet}>{w.inactive}</p>}
+        </div>
         <CorpButton type="button" kind="secondary" disabled={busy||!applicant.active||!canPublish}
           aria-label={w.approve+' · '+applicant.name} onClick={event=>{
             origin.current=event.currentTarget;setMode(null);void assign(applicant.employeeId,true);
@@ -209,7 +212,7 @@ function OpeningRow({opening,people,applicants,position,lang,intakeOpen,canPubli
         code==='TARGET_HOURS_EXCEEDED'?w.target:code==='PREFERENCE_NOT_MET'?w.preference:code==='AVAILABILITY_NOT_SUBMITTED'?w.usual:lang==='en'?warning.messages[index]:w.warning}</li>)}</ul>
       <div className={styles.actions}>
         <CorpButton type="button" disabled={busy} onClick={()=>void assign(warning.employeeId,warning.request,true)}>{w.confirm}</CorpButton>
-        <CorpButton type="button" kind="secondary" disabled={busy} onClick={reset}>{w.cancel}</CorpButton>
+        <CorpButton type="button" kind="secondary" disabled={busy} onClick={()=>reset()}>{w.cancel}</CorpButton>
       </div>
     </div>:null}
     <p role="status" className={busy?undefined:'c-sr'}>{busy?w.saving:''}</p>
@@ -223,6 +226,7 @@ export function PlanOpenings({openings,locations,positions,applicants,people,int
   preferredLocation?:string;publishLocations:string[];saturdayNotes?:SaturdayCoverageNote[];editPlan:{href:string;label:string;drafts:Record<string,string>;draftLabel:string};
 }) {
   const [message,setMessage]=useState('');
+  const confirmation=useRef<HTMLParagraphElement>(null);
   const [selection,setSelection]=useState(preferredLocation??'');
   const locationField=useId();
   const w=copy[lang];
@@ -230,9 +234,15 @@ export function PlanOpenings({openings,locations,positions,applicants,people,int
   const group=openings.filter(opening=>opening.locationId===selected?.id);
   const editHref=selected&&editPlan.drafts[selected.id];
   const canPublish=!!selected&&publishLocations.includes(selected.id);
+
+  function showConfirmation(nextMessage:string) {
+    setMessage(nextMessage);
+    requestAnimationFrame(()=>confirmation.current?.focus());
+  }
+
   return <CorpCard id="week-openings" ariaLabel={w.title}>
     <CorpBody><div className={styles.stack}>
-      <p role="status" className={message?undefined:"c-sr"}>{message}</p>
+      <p ref={confirmation} role="status" aria-atomic="true" tabIndex={-1} className={message?styles.confirmation:"c-sr"}>{message}</p>
       {openings.length?<p className={styles.quiet}>{w.intro}</p>:null}
       {selected&&locations.length>1?<CorpField label={w.location} htmlFor={locationField}>
         <SchedulePlanSelect id={locationField} value={selected.id} onChange={setSelection}
@@ -242,7 +252,7 @@ export function PlanOpenings({openings,locations,positions,applicants,people,int
         intakeOpen={intakeOpen} canPublish={canPublish} position={positions.find(position=>position.id===opening.positionId)?.name}
         applicants={applicants.filter(person=>person.openingId===opening.id)}
         people={people.filter(person=>person.locationIds.includes(opening.locationId)&&(!opening.positionId||person.positionIds.includes(opening.positionId)))}
-        saturdayNote={saturdayNotes.find(note=>note.openingId===opening.id)} onSaved={setMessage}/>)}</ul>:<p>{w.empty}</p>}
+        saturdayNote={saturdayNotes.find(note=>note.openingId===opening.id)} onSaved={showConfirmation}/>)}</ul>:<p>{w.empty}</p>}
       <div className={styles.actions}><CorpButtonLink href={editHref||editPlan.href} kind="secondary">{editHref?editPlan.draftLabel:editPlan.label}</CorpButtonLink></div>
     </div></CorpBody>
   </CorpCard>;

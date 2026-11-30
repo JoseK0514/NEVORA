@@ -12,6 +12,16 @@
 .list { list-style: none; padding: 0; margin: .5rem 0; display: grid; gap: .75rem; }
 .list > li { display: grid; gap: .25rem; justify-items: start; overflow-wrap: anywhere; }
 .quiet { margin: 0; color: var(--b-ink2); }
+.confirmation {
+  margin: 0;
+  padding: var(--b-space-12) var(--b-space-16);
+  border: 1px solid var(--b-green-edge);
+  border-radius: var(--b-radius-btn);
+  background: var(--b-green-50);
+  color: var(--b-green);
+  scroll-margin-block: var(--b-space-24);
+}
+.confirmation:focus { outline: var(--b-focus-width) solid var(--b-focus); outline-offset: var(--b-focus-offset); }
 .stack summary, .site summary { min-height: 44px; align-content: center; cursor: pointer; }
 .stack summary:focus-visible, .site summary:focus-visible { outline: 2px solid var(--b-teal, currentColor); outline-offset: 2px; }
 .override { border: 1px solid var(--b-line); border-radius: var(--b-radius-btn); }
