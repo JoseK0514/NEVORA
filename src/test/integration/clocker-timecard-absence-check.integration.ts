@@ -42,6 +42,8 @@ it('resolves a genuine no-revision legacy outcome without a permanent refresh lo
  await q("INSERT INTO shifts(id,schedule_id,employee_id,date,start_time,end_time) VALUES('older-shift','older-schedule','e1','2026-09-15','08:00','16:00')");
  const older={employeeId:'e1',assignmentId:'legacy:older-shift',locationId:'loc-1',startDate:'2026-09-14',endDate:'2026-09-20'};
  expect(await q("SELECT id FROM schedule_publication_revisions WHERE week_start='2026-09-14'")).toEqual([]);
+ expect(await readAbsenceCheck(proof('owner'),older,db.executor)).toEqual({state:'stale'});
+ await q("UPDATE shifts SET legacy_is_published=true WHERE id='older-shift'");
  expect(await readAbsenceCheck(proof('owner'),older,db.executor)).toMatchObject({state:'ready',requestId:null});
  const {readShiftChangeTerms}=await import('../../lib/data/shift-change-snapshot');
  const terms=await readShiftChangeTerms(proof('e1'),'older-shift',undefined,db.executor);
