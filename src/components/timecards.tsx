@@ -10,6 +10,7 @@ import {useSearchParams} from 'next/navigation';
 import { timeZoneLabel } from '@/lib/time-zone-label';
 import {NavIcon} from './nav-icon';
 import {HoldHeight} from './kit/hold-height';
+import {TimecardShiftReview} from './timecard-shift-review';
 import {DelegatedTimeCorrectionLink} from './delegated-time-correction-link';
 import {usePrivateFragmentFocus} from './private-fragment-focus';
 import {useCallback,useEffect,useRef,useState,type CSSProperties,type FormEvent,type KeyboardEvent as ReactKeyboardEvent} from 'react';
@@ -527,7 +528,7 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
       if(paused||busy||pending)return;
       setDraft(next);setPeriod(next);setTab('all');setAttentionOnly(false);if(samePeriod(next,period))void refresh(next);
       // The address keeps the period, so a reload or a shared link opens the same week (?start=&end= as before).
-      try{const url=new URL(window.location.href);url.searchParams.set('start',next.startDate);url.searchParams.set('end',next.endDate);url.hash='';window.history.replaceState(window.history.state,'',url);}catch{/* No address to update. */}
+      try{const url=new URL(window.location.href);url.searchParams.set('start',next.startDate);url.searchParams.set('end',next.endDate);url.searchParams.delete('shift');url.hash='';window.history.replaceState(window.history.state,'',url);}catch{/* No address to update. */}
     };
     const select=(id:string,checked:boolean)=>{setSelected(ids=>checked?ids.length<100&&!ids.includes(id)?[...ids,id]:ids:ids.filter(value=>value!==id));setReview(null);setConfirmed(false);};
     const pickDisabled=(item:TimecardItem)=>locked||!!batchExclusion(item,actorId,batchAction)||(!selected.includes(item.card.employeeId)&&selected.length>=100);
@@ -613,7 +614,14 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
         :openItem.card.issues.includes('overlapping_time')?'overlap':'other'):null;
     // Jose's review (Nov 23, 2026): when the footer holds Approve (or Finalize), "Request time correction" sits in the footer
     // above it, so the sticky footer never covers it and the two actions share one edge.
-    const requestLink=openItem&&!own&&!locked&&!openItem.card.issues.includes('pending_correction')?<DelegatedTimeCorrectionLink className={btn('secondary')} employeeId={openItem.card.employeeId} period={period} origin="timecards">{T.requestCorrection}</DelegatedTimeCorrectionLink>:null;
+    const hasMissingShift = openItem?.card.shiftOutcomes?.some(shift => shift.status === 'UNRESOLVED') ?? false;
+    const otherIssues = openItem?.card.issues.filter(issue => !hasMissingShift ||
+      (issue !== 'missing_shift_disposition' && issue !== 'period_open')) ?? [];
+    const pendingCorrections = openItem?.card.corrections.filter(correction => correction.status === 'PENDING') ?? [];
+    const pendingCorrectionHref = pendingCorrections.length === 1 ? '/app/timecards/corrections#correction-' + encodeURIComponent(pendingCorrections[0].id) : '/app/timecards/corrections';
+    const isEmptyShiftReview = hasMissingShift && openEmpty;
+    const showDays = !isEmptyShiftReview || !!openItem?.card.corrections.length || !!openItem?.card.periodBoundaries?.some(boundary => boundary.transition);
+    const requestLink=openItem&&!hasMissingShift&&!own&&!locked&&!openItem.card.issues.includes('pending_correction')?<DelegatedTimeCorrectionLink className={btn('secondary')} employeeId={openItem.card.employeeId} period={period} origin="timecards">{T.requestCorrection}</DelegatedTimeCorrectionLink>:null;
     const approveFoot=!!openItem&&!(justSaved(openItem)||(doneHere&&nextUp))&&!(lost&&pending)&&!(openItem.state==='FINALIZED'||own||(waiting&&!pending&&!outcomes)||blockedWhy)
       &&(openItem.state!=='APPROVED'||allApproved);
     // Bind the handoff to the captured FINALIZE operation, including older receipts after reopening.
@@ -634,30 +642,25 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
                 * "No clock-out yet"), so the header doesn't repeat it as "Correction waiting" or "Clocked in now". */}
               {status&&!(openItem.card.issues.length&&tone!=='neutral')?<span className="c-tc-sheet__state">{toneOf(openItem)?<BChip tone={toneOf(openItem)??'grey'}>{T.status(status.text)}</BChip>:<BStatusText dot={LIVE_DOT[status.text]}>{T.status(status.text)}</BStatusText>}</span>:null}
             </div>
-            <CorpStats items={[{label:T.recorded,value:compactHours(openItem.card.recordedNanoseconds)},{label:T.breaks,value:compactHours(openItem.card.breakNanoseconds)},{label:T.clockIns,value:openItem.card.entries.length}]}/>
+            {!isEmptyShiftReview && <CorpStats items={[{label:T.recorded,value:compactHours(openItem.card.recordedNanoseconds)},{label:T.breaks,value:compactHours(openItem.card.breakNanoseconds)},{label:T.clockIns,value:openItem.card.entries.length}]}/>}
             {openItem.card.recordedNanoseconds==='0'&&isApproved(openItem)?<p className="c-tc-sheet__note">{openItem.state==='FINALIZED'?T.finalizedNoHours:T.approvedNoHours}</p>:null}
             {/* Jose's review (Nov 23, 2026): the note sits in the person's card, on its left edge, not between the cards.
               * Copy table 42/46: a period that hasn't ended is plain sentences (no heading, no bullet); the approve date is said once,
             beside the decision. Real issues keep their list. */}
-          {openItem.card.issues.length?tone==='neutral'?<p className="c-tc-sheet__issue" data-tone="neutral">{T.notOver(periodNoun(period),waiting&&!pending&&!outcomes?null:approveFrom(period))}</p>
+          {!!openItem.card.shiftOutcomes?.length && <TimecardShiftReview key={openItem.card.employeeId+':'+period.startDate+':'+period.endDate}
+            card={openItem.card} actorId={actorId} locations={locations} initialShiftId={search?.get('shift')} locked={locked}
+            finalized={openItem.state==='FINALIZED'} lang={lang}/>}
+          {otherIssues.length?tone==='neutral'?<p className="c-tc-sheet__issue" data-tone="neutral">{T.notOver(periodNoun(period),waiting&&!pending&&!outcomes?null:approveFrom(period))}</p>
             :
             // Final polish (round 2 #4): the kit's amber note (Warning glyph, 1px edge, ink title, ink2 body). Each issue is a
             // line of the body; a waiting correction keeps its way in as the note's one action (Review B2, NV-133).
             <div className="c-tc-sheet__attn"><BCallout tone="amber" title={T.needsAttention}
-              action={openItem.card.issues.includes('pending_correction')?{label:T.reviewCorrection,href:'/app/timecards/corrections'}:undefined}>
+              action={otherIssues.includes('pending_correction')?{label:T.reviewCorrection,href:pendingCorrectionHref}:undefined}>
               {/* Gate check (Nov 23, 2026): the issues are the note; the line on how to clear them before approval is gone. */}
-              {openItem.card.issues.map(issue=><p key={issue}>{T.issue[issue]}</p>)}</BCallout></div>:null}
-            {openItem.card.shiftOutcomes?.map(outcome=>{
-              const site=locations.find(location=>location.id===outcome.locationId)?.name
-                ??openItem.card.entries.find(entry=>entry.locationId===outcome.locationId)?.locationName
-                ??T.locationReference(outcome.locationId);
-              return <p key={outcome.assignmentId} className="c-tc-sheet__issue">
-                <strong>{outcome.status==='APPROVED_CALLOUT'?T.approvedCallout:T.publishedShift}</strong>
-                {' · '}<time dateTime={outcome.date}>{shortDate(outcome.date,T.locale)}</time>{' · '}{site}
-              </p>;
-            })}
+              {otherIssues.map(issue=><p key={issue}>{T.issue[issue]}</p>)}</BCallout></div>:null}
+            {hasMissingShift && openItem.card.issues.includes('period_open') && <p className="c-tc-sheet__period-note">{T.reviewOpens(approveFrom(period))}</p>}
           </section>
-          <CorpCard id="tc-days" label={T.days}>
+          {showDays && <CorpCard id="tc-days" label={T.days}>
             {openItem.card.periodBoundaries?.filter(boundary=>boundary.transition).map(boundary=><CorpBody key={boundary.date}><p className="c-tc-sheet__note">{T.calendarTransition(shortDate(boundary.date,T.locale),new Intl.DateTimeFormat(T.locale,{timeZone:boundary.timeZone,timeStyle:'short'}).format(new Date(boundary.at)),timeZoneLabel(boundary.transition!.fromTimeZone),timeZoneLabel(boundary.timeZone))}</p></CorpBody>)}
             {days.length?<ul className="c-rows" aria-label={T.daysWithTime}>{days.map(day=><li key={day.date}><div className="c-row c-tc-day">
               <span className="c-tc-day__date">{day.label}</span>
@@ -665,7 +668,7 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
               <span className="c-row__value"><CorpDuration>{day.hours}</CorpDuration></span>
             </div></li>)}</ul>:<CorpBody><p className="c-tc-sheet__note">{T.noHoursThis(periodNoun(period))}</p></CorpBody>}
             <details className="c-tc-sheet__more"><summary>{T.clockInsAndFixes}</summary><Details card={openItem.card} short T={T}/></details>
-          </CorpCard>
+          </CorpCard>}
           {/* Closing F1 (NV-029): the decision is confirmed in the panel at once, in words, while the fresh read runs. */}
           {/* OW-037: the success is a block: the done mark, whose timecard it is and how far the period is. Review B #7: the
             * step acts on this one timecard, so the result names the person. */}
@@ -689,7 +692,7 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
             {!justSaved(openItem)&&!lost&&!own&&!blockedWhy&&openItem.state==='APPROVED'&&!allApproved&&!(waiting&&!pending&&!outcomes)?finalizeAsk??<button ref={finalizeOpener} type="button" className="c-link c-tc-sheet__quiet" disabled={locked||!!openItem.card.issues.length} aria-busy={flies('FINALIZE')||undefined} onClick={()=>setAskFinalize(openItem.card.employeeId)}>{busyLabel(flies('FINALIZE'),M.finalizeTimecard)}</button>:null}
             {/* Jose's review (Nov 23, 2026): an open issue blocks approval, so the sheet says why in one line instead of a grey
               * button with no reason; the steps line steps aside for it. */}
-            {blockedWhy?<p className="c-tc-sheet__note c-tc-sheet__why">{blockedWhy}</p>
+            {blockedWhy?(hasMissingShift?null:<p className="c-tc-sheet__note c-tc-sheet__why">{blockedWhy}</p>)
               :!own&&openItem.state!=='FINALIZED'&&!(waiting&&!pending&&!outcomes)&&done?.employeeId!==openItem.card.employeeId?<p className="c-tc-sheet__note">{stepsLine}</p>:null}
           </div>
           {/* OW-039: the one decision is the sheet's footer. On a phone it stays at the bottom of the sheet, above the safe

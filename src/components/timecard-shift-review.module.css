@@ -1,0 +1,33 @@
+.review {
+  display: grid;
+  gap: var(--b-space-16, 16px);
+  padding: var(--b-space-20, 20px) var(--b-inset-card, 18px);
+  border-top: 1px solid var(--b-line);
+  color: var(--b-ink);
+}
+.review .intro, .review .shift, .review .picker, .review .actions { display: grid; min-width: 0; }
+.review .intro, .review .shift { gap: var(--b-space-4, 4px); }
+.review .picker { gap: var(--b-space-8, 8px); font-weight: 600; }
+.review .intro h3 { margin: 0; font-size: 1.0625rem; line-height: 1.35; }
+.review p, .site, .history li { margin: 0; font-size: .9375rem; line-height: 1.45; color: var(--b-ink2); overflow-wrap: anywhere; }
+.review .picker select {
+  display: block; width: 100%; min-width: 0; min-height: 44px; box-sizing: border-box;
+  padding: .5em 2em .5em .75em; border: 1px solid var(--b-grey); border-radius: var(--b-radius-field, 10px);
+  background-color: white; color: var(--b-ink); font: inherit; text-overflow: ellipsis;
+}
+.review .actions { gap: var(--b-space-8, 8px); }
+.review .worked {
+  display: flex; align-items: center; justify-content: center; text-align: center; min-height: 44px;
+  padding: .55em 1em; box-sizing: border-box; border-radius: var(--b-radius-field, 10px);
+  background: var(--b-teal); color: white; font-weight: 600; text-decoration: none; line-height: 1.35;
+}
+.review :is(a,button,select,summary):focus-visible, .history summary:focus-visible { outline: 2px solid var(--b-focus); outline-offset: 2px; }
+.history { padding: var(--b-space-4, 4px) var(--b-inset-card, 18px); border-top: 1px solid var(--b-line); }
+.history summary { align-content: center; min-height: 44px; color: var(--b-ink2); cursor: pointer; font-weight: 600; }
+.history ul { display: grid; gap: var(--b-space-8, 8px); list-style: none; margin: 0 0 var(--b-space-12, 12px); padding: 0; }
+.history li { display: grid; gap: 2px; }
+.actions :global(.timecard-absence-check) > div {
+  display: grid; gap: var(--b-space-8, 8px);
+  padding: var(--b-space-12, 12px); border-radius: var(--b-radius-field, 10px); background: var(--b-canvas);
+}
+.actions :global(.timecard-absence-check) > button { min-height: 44px; white-space: normal; }

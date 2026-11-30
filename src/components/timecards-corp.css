@@ -189,3 +189,11 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+.c-tc-sheet .c-tc-sheet__period-note {
+  margin: 0;
+  padding: 0 var(--b-inset-card, 18px) var(--b-space-16, 16px);
+  color: var(--b-ink2);
+  font-size: .875rem;
+  line-height: 1.45;
+}

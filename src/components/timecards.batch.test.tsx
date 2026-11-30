@@ -800,10 +800,30 @@ it('never offers zero-hour certification for an unresolved published shift',asyn
  const empty=card('E1');
  rs.stubGlobal('fetch',async()=>Response.json({...ready(),cards:[{...empty,source:{...empty.source,shiftOutcomes:[{assignmentId:'published-1',locationId:'fixture-office',date:'2026-09-22',status:'UNRESOLVED'}]}}]}));
  await mount();openFirstSheet();
- expect(html()).toContain('A published shift needs a time review.');
+ expect(html()).toContain('1 shift to check');
+ expect(html()).toContain('Enter worked hours');
+ expect(html()).not.toContain('A published shift needs a time review.');
  expect(html()).not.toContain('Approve with no hours');
  expect(html()).not.toContain('I checked that no worked time is missing');
  expect(html()).not.toMatch(/Approve \d+ ready/);
+ expect(commands).toEqual([]);
+});
+
+it('offers one dated correction action for seven missing shifts and keeps approved call-outs separate',async()=>{
+ const empty=card('E1');
+ const shifts=Array.from({length:7},(_,i)=>({assignmentId:'legacy:shift-'+i,locationId:'fixture-office',date:'2026-09-'+(21+i),status:'UNRESOLVED'}));
+ shifts.push({...shifts[0],assignmentId:'approved-1',status:'APPROVED_CALLOUT'});
+ rs.stubGlobal('fetch',async()=>Response.json({...ready(),cards:[{...empty,source:{...empty.source,shiftOutcomes:shifts}}]}));
+ await mount();openFirstSheet();
+ const shown=html();
+ expect(shown).toContain('7 shifts to check');
+ expect(shown).toContain('Shift to review');
+ expect(shown.match(/>Enter worked hours</g)).toHaveLength(1);
+ expect(shown).toContain('shift=legacy%3Ashift-0');
+ expect(shown).toContain('1 approved call-out');
+ expect(shown).not.toContain('Published shift</strong>');
+ expect(shown).not.toContain('No hours this week');
+ expect(shown).not.toContain('Approve with no hours');
  expect(commands).toEqual([]);
 });
 
