@@ -223,6 +223,16 @@ attendance or hours worked. Employees use their location's enrolled **Clocker**
 to record punches. The personal time view is not a promise of phone clock-in.
 Review Clocker recovery and any photo requirements through the Owner tools.
 
+If a scheduled shift has no clock-in, open the employee’s timecard and choose
+the date under **Shift to review**. Check the location and confirm what happened
+with the employee.
+
+- If they worked, choose **Enter worked hours**. Enter the actual start and end
+  times and send the correction to a different reviewer.
+- If they missed the shift, choose **Didn’t work this shift?** to check for a
+  matching absence report. **Review callout** opens the pending request. If
+  there is no matching report, leave the timecard in review.
+
 **Settings → Clocker → Shift matching** sets the **Early clock-in grace**, 0 to
 30 minutes. A punch up to that many minutes before a shift start counts toward
 that shift; paid time still starts at the actual punch. It starts at 0 (strict
