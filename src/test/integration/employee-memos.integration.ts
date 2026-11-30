@@ -138,8 +138,8 @@ it('tracks published attendance and release-ready shift absences that overlap th
   await q("UPDATE shifts SET start_time='09:00' WHERE id='memo-shift'");
   expect((await readMemo(owner,id,true,db.executor))?.attendanceFingerprint).toBe(reviewed?.attendanceFingerprint);
   expect((await issue(id,{attendanceFingerprint:reviewed?.attendanceFingerprint})).status).toBe('ok');
-  await q(\`INSERT INTO shift_absence_events(operation_id,command_hash,workspace_id,employee_id,assignment_id,shift_key,location_id,shift_date,starts_at,ends_at,action,notice,reason,actor_id)
-    VALUES($1,repeat('b',64),'workspace-fuel','QAMEMO','memo-live-shift','memo-shift','loc-1',$2,'2025-11-24 12:00Z','2025-11-24 20:00Z','RECORD','NONE','Fictional note','QAOWNER')\`,
+  await q(`INSERT INTO shift_absence_events(operation_id,command_hash,workspace_id,employee_id,assignment_id,shift_key,location_id,shift_date,starts_at,ends_at,action,notice,reason,actor_id)
+    VALUES($1,repeat('b',64),'workspace-fuel','QAMEMO','memo-live-shift','memo-shift','loc-1',$2,'2025-11-24 12:00Z','2025-11-24 20:00Z','RECORD','NONE','Fictional note','QAOWNER')`,
     [randomUUID(),incidentDate]);
   expect((await listMemos(owner,'attention',{},db.executor)).rows).toMatchObject([{id,attendanceChanged:true}]);
   expect(await run(employee,'acknowledge',{memoId:id,revision:1})).toEqual({status:'attendance_hold'});
