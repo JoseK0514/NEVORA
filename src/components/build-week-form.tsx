@@ -88,8 +88,8 @@ function merge(target:BuildWeekPattern[],source:BuildWeekPattern[]) {
   return next;
 }
 
-export function BuildWeekForm({week,locations,positions,preferredLocation,back,lang,savedHours,previous,hasOpenings}:
-  {week:string;locations:Item[];positions:Item[];preferredLocation:string;back:string;hasOpenings:boolean;lang:'en'|'es';
+export function BuildWeekForm({week,locations,positions,preferredLocation,back,lang,savedHours,previous,hasOpenings,openingsHref}:
+  {week:string;locations:Item[];positions:Item[];preferredLocation:string;back:string;hasOpenings:boolean;openingsHref:string;lang:'en'|'es';
     savedHours:BuildWeekSeeds;previous:BuildWeekSeeds}) {
   const w=words[lang],key=useId(),router=useRouter();
   const [location,setLocation]=useState(locations.find(item=>item.id===preferredLocation)?.id ?? locations[0]?.id ?? '');
@@ -182,8 +182,8 @@ export function BuildWeekForm({week,locations,positions,preferredLocation,back,l
     {saved!==null?<CorpCard><CorpBody>
       <h2 id={key+'-saved'} className={styles.reviewTitle} tabIndex={-1}>{w.saved(saved)}</h2>
       <div className={styles.actions}>
-        <CorpButtonLink href={back}>{w.return}</CorpButtonLink>
-        {saved>0||hasOpenings?<CorpButtonLink kind="secondary" href="#week-openings">{w.openings}</CorpButtonLink>:null}
+        {saved>0||hasOpenings?<CorpButtonLink href={openingsHref}>{w.openings}</CorpButtonLink>:null}
+        <CorpButtonLink kind="secondary" href={back}>{w.return}</CorpButtonLink>
         <CorpButton kind="secondary" onClick={()=>returnToEditor()}>{w.edit}</CorpButton>
       </div>
     </CorpBody></CorpCard>:review?<CorpCard><CorpBody><div className={styles.stack}>

@@ -149,7 +149,7 @@ export default async function SchedulePage({
     const count=await readPlanOpeningCount(proof,weekStart,selected?[selected]:locations).catch(()=>null);
     return <div className="c-sched-week-tasks">
       <CorpButtonLink href={withRosterReturn(link,returnTo)} kind="secondary" size="sm">{lang==='es'?'Planificar semana':'Build week'}</CorpButtonLink>
-      {count?<CorpButtonLink href={withRosterReturn(link+'#week-openings',returnTo)} kind="secondary" size="sm">
+      {count?<CorpButtonLink href={withRosterReturn(link+'&view=openings',returnTo)} kind="secondary" size="sm">
         {lang==='es'?'Sin asignar':'Unassigned'} · {count}
       </CorpButtonLink>:null}
     </div>;

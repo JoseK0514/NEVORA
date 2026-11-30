@@ -158,7 +158,7 @@ it('builds private openings from Schedule and follows an employee request throug
     await owner.getByRole('button',{name:'Save draft',exact:true}).click();
     await owner.getByRole('heading',{name:'2 draft openings saved',exact:true}).waitFor();
     expect((await q("SELECT state,remaining FROM schedule_plan_openings ORDER BY location_id")).map(row=>row.state)).toEqual(['PRIVATE','PRIVATE']);
-    await owner.getByRole('link',{name:'Back to Schedule',exact:true}).click();
+    await owner.getByRole('link',{name:'Back to Schedule',exact:true}).last().click();
     await owner.waitForURL(schedule);
     expect(owner.url()).toBe(schedule);
     await owner.getByRole('link',{name:'Unassigned · 2',exact:true}).filter({visible:true}).waitFor();
@@ -169,9 +169,12 @@ it('builds private openings from Schedule and follows an employee request throug
 
     await ownerPhone.goto(schedule);
     await ownerPhone.getByRole('link',{name:'Unassigned · 2',exact:true}).filter({visible:true}).click();
+    await ownerPhone.waitForURL((url:URL)=>url.searchParams.get('view')==='openings');
+    expect(await ownerPhone.getByRole('button',{name:'Review week',exact:true}).count()).toBe(0);
     const first=ownerPhone.locator('#week-openings li').filter({hasText:'Private draft'}).first();
     await first.getByRole('button',{name:'Open for requests',exact:true}).click();
     await ownerPhone.getByText('This opening is available for requests.',{exact:true}).waitFor();
+    await ownerPhone.getByText('Open for requests · 1 spot left',{exact:true}).waitFor();
     await ownerPhone.screenshot({path:evidence+'/build-week-owner-mobile.png',fullPage:true});
     expect(await ownerPhone.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(0);
     await employee.reload();

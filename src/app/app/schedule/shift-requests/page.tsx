@@ -7,7 +7,7 @@ import {moduleEnabled} from '@/lib/workspace-presentation/current.server';
 import {readPageLang} from '@/lib/i18n/page-lang.server';
 import {readOwnPlanRequests} from '@/lib/data/schedule-plan-requests.server';
 import {rosterReturnHref} from '@/lib/scheduling/roster-return';
-import {CorpButtonLink,CorpErrorCard,CorpNav,CorpPage,CorpTitle} from '@/components/corp/corp';
+import {CorpButtonLink,CorpErrorCard,CorpPage,CorpTitle} from '@/components/corp/corp';
 import {EmployeePlanRequests} from '@/components/employee-plan-requests';
 
 const copy={
@@ -30,8 +30,7 @@ export default async function ShiftRequestsPage({searchParams}:{searchParams:Pro
   });
   const retry='/app/schedule/shift-requests'+(returnTo?'?'+new URLSearchParams({rosterReturn:returnTo}):'');
   return <CorpPage className="c-page--narrow" label={w.title} lang={lang}>
-    {requests?<CorpNav back={{href:back,label:w.schedule}}/>:null}
-    <CorpTitle title={w.title} wide/>
+    <CorpTitle title={w.title} wide actions={requests?<CorpButtonLink href={back} kind="secondary" size="sm">{w.schedule}</CorpButtonLink>:undefined}/>
     {requests?<EmployeePlanRequests requests={requests} intakeOpen={intakeOpen} lang={lang}/>
       :<CorpErrorCard title={w.error} body={w.retryHelp}
         action={<>

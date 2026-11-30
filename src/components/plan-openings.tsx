@@ -5,7 +5,7 @@ import {useRouter} from 'next/navigation';
 import {assignPlanOpeningAction,movePlanOpeningAction} from '@/app/app/schedule/build-week/actions';
 import type {PlanOpening} from '@/lib/data/build-week.server';
 import type {PlanApplicant,PlanPerson} from '@/lib/data/schedule-plan-requests.server';
-import {CorpBody,CorpButton,CorpCard,CorpField,CorpPill,CorpTime} from './corp/corp';
+import {CorpBody,CorpButton,CorpButtonLink,CorpCard,CorpField,CorpPill,CorpTime} from './corp/corp';
 import styles from './build-week.module.css';
 
 const copy = {
@@ -42,6 +42,8 @@ function OpeningRow({opening,people,applicants,position,lang,intakeOpen,canPubli
   const w=copy[lang], router=useRouter(), personId=useId();
   const [mode,setMode]=useState<'assign'|'close'|null>(null);
   const [employee,setEmployee]=useState('');
+  const [posted,setPosted]=useState(false);
+  const state=posted?'REQUESTS':opening.state;
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const [warning,setWarning]=useState<{employeeId:string;request:boolean;messages:string[];codes:string[];hours:number[]}>();
@@ -105,6 +107,7 @@ function OpeningRow({opening,people,applicants,position,lang,intakeOpen,canPubli
     try {
       const result=await movePlanOpeningAction(opening.id,state);
       if (result.status==='saved') {
+        if (state==='REQUESTS') setPosted(true);
         reset();
         onSaved(state==='REQUESTS'?w.opened:w.closed);
         router.refresh();
@@ -123,16 +126,16 @@ function OpeningRow({opening,people,applicants,position,lang,intakeOpen,canPubli
   return <li className={styles.row}>
     <div className={styles.rowHeading}>
       <div><strong>{heading}</strong>{' · '}<CorpTime start={opening.startTime} end={opening.endTime} lang={lang}/>{position?' · '+position:''}</div>
-      <CorpPill tone={opening.state==='REQUESTS'?'green':'neutral'}>{opening.state==='REQUESTS'?w.requests:w.private} · {w.spots(opening.remaining)}</CorpPill>
+      <CorpPill tone={state==='REQUESTS'?'green':'neutral'}>{state==='REQUESTS'?w.requests:w.private} · {w.spots(opening.remaining)}</CorpPill>
     </div>
     <div className={styles.actions}>
       <CorpButton type="button" kind="secondary" disabled={busy} onClick={event=>{
         origin.current=event.currentTarget;setWarning(undefined);setMode('assign');
         requestAnimationFrame(()=>document.getElementById(personId)?.focus());
       }}>{w.assign}</CorpButton>
-      {opening.state==='PRIVATE'&&intakeOpen&&canPublish&&opening.canOpen?
+      {state==='PRIVATE'&&intakeOpen&&canPublish&&opening.canOpen?
         <CorpButton type="button" kind="secondary" disabled={busy} onClick={()=>void move('REQUESTS')}>{w.open}</CorpButton>:null}
-      {opening.state==='PRIVATE'||canPublish?<CorpButton type="button" kind="secondary" disabled={busy} onClick={event=>{
+      {state==='PRIVATE'||canPublish?<CorpButton type="button" kind="secondary" disabled={busy} onClick={event=>{
         origin.current=event.currentTarget;setWarning(undefined);setMode('close');
         requestAnimationFrame(()=>closeQuestion.current?.focus());
       }}>{w.close}</CorpButton>:null}
@@ -159,7 +162,7 @@ function OpeningRow({opening,people,applicants,position,lang,intakeOpen,canPubli
         <CorpButton type="button" kind="secondary" disabled={busy} onClick={reset}>{w.cancel}</CorpButton>
       </div>
     </div>:null}
-    {opening.state==='REQUESTS'?(applicants.length?<ul className={styles.list}>
+    {state==='REQUESTS'?(applicants.length?<ul className={styles.list}>
       {applicants.map(applicant=><li key={applicant.employeeId} className={styles.rowHeading}>
         <span>{applicant.name}{applicant.active?'':' · '+w.inactive}</span>
         <CorpButton type="button" kind="secondary" disabled={busy||!applicant.active||!canPublish}
@@ -182,16 +185,15 @@ function OpeningRow({opening,people,applicants,position,lang,intakeOpen,canPubli
   </li>;
 }
 
-export function PlanOpenings({openings,locations,positions,applicants,people,intakeOpen,lang,preferredLocation,publishLocations}:{
+export function PlanOpenings({openings,locations,positions,applicants,people,intakeOpen,lang,preferredLocation,publishLocations,editPlan}:{
   openings:PlanOpening[];locations:{id:string;name:string}[];positions:{id:string;name:string}[];
   applicants:PlanApplicant[];people:PlanPerson[];intakeOpen:boolean;lang:Language;
-  preferredLocation?:string;publishLocations:string[];
+  preferredLocation?:string;publishLocations:string[];editPlan:{href:string;label:string};
 }) {
   const [message,setMessage]=useState('');
   const [selection,setSelection]=useState(preferredLocation??'');
   const locationField=useId();
   const w=copy[lang];
-  if (!openings.length&&!message) return null;
   const selected=locations.find(location=>location.id===selection)??locations.find(location=>openings.some(opening=>opening.locationId===location.id));
   const group=openings.filter(opening=>opening.locationId===selected?.id);
   const canPublish=!!selected&&publishLocations.includes(selected.id);
@@ -209,6 +211,7 @@ export function PlanOpenings({openings,locations,positions,applicants,people,int
         applicants={applicants.filter(person=>person.openingId===opening.id)}
         people={people.filter(person=>person.locationIds.includes(opening.locationId)&&(!opening.positionId||person.positionIds.includes(opening.positionId)))}
         onSaved={setMessage}/>)}</ul>:<p>{w.empty}</p>}
+      <div className={styles.actions}><CorpButtonLink href={editPlan.href} kind="secondary">{editPlan.label}</CorpButtonLink></div>
     </div></CorpBody>
   </CorpCard>;
 }

@@ -14,7 +14,7 @@ import {listWorkforcePermissions} from '@/lib/workforce/authority.server';
 import {listCoverageWindows,listLocationStaffingSettings} from '@/lib/data/schedule-health';
 import {rosterReturnHref} from '@/lib/scheduling/roster-return';
 import {weekRange} from '../schedule-copy';
-import {CorpButtonLink,CorpErrorCard,CorpNav,CorpPage,CorpTitle} from '@/components/corp/corp';
+import {CorpButtonLink,CorpErrorCard,CorpPage,CorpTitle} from '@/components/corp/corp';
 import {BuildWeekForm,type BuildWeekSeeds} from '@/components/build-week-form';
 import {PlanOpenings} from '@/components/plan-openings';
 import type {BuildWeekPattern} from '@/lib/scheduling/build-week';
@@ -27,7 +27,7 @@ function add(source:BuildWeekSeeds,location:string,row:BuildWeekPattern):void {
   else source[location].push(row);
 }
 
-export default async function BuildWeekPage({searchParams}:{searchParams:Promise<{week?:string;locationId?:string;rosterReturn?:string}>}) {
+export default async function BuildWeekPage({searchParams}:{searchParams:Promise<{week?:string;locationId?:string;rosterReturn?:string;view?:string}>}) {
   await requireRoles(MANAGER_ROLES);
   const [proof,lang,params,workspace]=await Promise.all([requireSessionMutationProof(),readPageLang(),searchParams,getWorkspace()]);
   const today=businessDate(new Date(),workspace.timeZone);
@@ -35,23 +35,30 @@ export default async function BuildWeekPage({searchParams}:{searchParams:Promise
   const previousWeek=addDays(week,-7);
   const returnTo=rosterReturnHref(params.rosterReturn);
   const back=returnTo??`/app/schedule?week=`+encodeURIComponent(week);
-  const title=lang==='es'?'Planificar semana':'Build week';
-  const schedule=lang==='es'?'Horario':'Schedule';
+  const openingsOnly=params.view==='openings';
+  const buildTitle=lang==='es'?'Planificar semana':'Build week';
+  const title=openingsOnly?(lang==='es'?'Turnos sin asignar':'Unassigned shifts'):buildTitle;
+  const schedule=lang==='es'?'Volver al horario':'Back to Schedule';
+  const context=new URLSearchParams({week,...(params.locationId?{locationId:params.locationId}:{}),...(returnTo?{rosterReturn:returnTo}:{})});
+  const editorHref='/app/schedule/build-week?'+context;
+  const openingsHref=editorHref+'&view=openings';
   const range=weekRange(week,lang);
   const frame=(children:React.ReactNode)=><CorpPage className="c-page--narrow" label={title} lang={lang}>
-    <CorpNav back={{href:back,label:schedule}}/>
-    <CorpTitle title={title} sub={range} wide/>
+    <CorpTitle title={title} sub={range} wide actions={<CorpButtonLink href={back} kind="secondary" size="sm">{schedule}</CorpButtonLink>}/>
     {children}
   </CorpPage>;
   const load = async () => {
     const current=await readBuildWeek(proof,week);
     const {snapshot,locations}=current;
-    const [prior,people,windows,settings,intakeOpen,capabilities]=await Promise.all([
-      readBuildWeek(proof,previousWeek,locations),readPlanPeople(proof,week,locations),
-      listCoverageWindows(),listLocationStaffingSettings(),moduleEnabled('marketplace'),listWorkforcePermissions(proof),
+    const [[people,intakeOpen,capabilities],plans]=await Promise.all([
+      Promise.all([readPlanPeople(proof,week,locations),moduleEnabled('marketplace'),listWorkforcePermissions(proof)]),
+      openingsOnly?null:Promise.all([readBuildWeek(proof,previousWeek,locations),listCoverageWindows(),listLocationStaffingSettings()]),
     ]);
-    const allowed=new Set(locations),positionIds=new Set(snapshot.positions.map(position=>position.id));
+    const publishLocations=capabilities.permissions.filter(grant=>grant.permission==='PUBLISH_SCHEDULE').map(grant=>grant.locationId);
     const savedHours:BuildWeekSeeds={},previous:BuildWeekSeeds={};
+    if (!plans) return {snapshot,people,savedHours,previous,intakeOpen,publishLocations};
+    const [prior,windows,settings]=plans;
+    const allowed=new Set(locations),positionIds=new Set(snapshot.positions.map(position=>position.id));
     for (const window of windows.filter(row=>allowed.has(row.locationId))) {
       const days=[(window.dayOfWeek+6)%7], common={days,startTime:window.startTime,endTime:window.endTime};
       const positions=window.positionRequirements.filter(row=>positionIds.has(row.positionId));
@@ -71,7 +78,6 @@ export default async function BuildWeekPage({searchParams}:{searchParams:Promise
         positionId:item.positionId,people:Math.min(40,item.count)}});
     }
     for (const item of priorCounts.values()) add(previous,item.locationId,item.row);
-    const publishLocations=capabilities.permissions.filter(grant=>grant.permission==='PUBLISH_SCHEDULE').map(grant=>grant.locationId);
     return {snapshot,people,savedHours,previous,intakeOpen,publishLocations};
   };
   const result=await load().then(value=>({state:'ready' as const,value})).catch(error=>{
@@ -83,18 +89,16 @@ export default async function BuildWeekPage({searchParams}:{searchParams:Promise
     title={lang==='es'?'Cambió tu acceso al horario':'Your schedule access changed'}
     body={lang==='es'?'Vuelve al horario y elige una localidad a la que tengas acceso.':'Go back to Schedule and choose one of your locations.'}/>);
   if (result.state==='unavailable') {
-    const query=new URLSearchParams({week,...(params.locationId?{locationId:params.locationId}:{}),...(returnTo?{rosterReturn:returnTo}:{})});
     return frame(<CorpErrorCard title={lang==='es'?'No se pudo cargar el plan':'Couldn’t load the week plan'}
       body={lang==='es'?'Vuelve a intentarlo para cargar el horario y los turnos sin asignar.':'Try again to load the schedule and unassigned shifts.'}
-      action={<CorpButtonLink native href={'/app/schedule/build-week?'+query}>{lang==='es'?'Volver a intentar':'Try again'}</CorpButtonLink>}/>);
+      action={<CorpButtonLink native href={openingsOnly?openingsHref:editorHref}>{lang==='es'?'Volver a intentar':'Try again'}</CorpButtonLink>}/>);
   }
   const {snapshot,people,savedHours,previous,intakeOpen,publishLocations}=result.value;
-  return frame(<>
-    <BuildWeekForm week={week} preferredLocation={params.locationId??''} back={back} lang={lang}
-      locations={snapshot.locations} positions={snapshot.positions} savedHours={savedHours} previous={previous}
-      hasOpenings={snapshot.openings.length>0}/>
-    <PlanOpenings openings={snapshot.openings} locations={snapshot.locations} positions={snapshot.positions}
-      applicants={people.applicants} people={people.people} intakeOpen={intakeOpen} lang={lang}
-      preferredLocation={params.locationId} publishLocations={publishLocations}/>
-  </>);
+  if (!openingsOnly) return frame(<BuildWeekForm week={week} preferredLocation={params.locationId??''} back={back} lang={lang}
+    locations={snapshot.locations} positions={snapshot.positions} savedHours={savedHours} previous={previous}
+    openingsHref={openingsHref} hasOpenings={snapshot.openings.length>0}/>);
+  return frame(<PlanOpenings openings={snapshot.openings} locations={snapshot.locations} positions={snapshot.positions}
+    applicants={people.applicants} people={people.people} intakeOpen={intakeOpen} lang={lang}
+    preferredLocation={params.locationId} publishLocations={publishLocations}
+    editPlan={{href:editorHref,label:buildTitle}}/>);
 }
