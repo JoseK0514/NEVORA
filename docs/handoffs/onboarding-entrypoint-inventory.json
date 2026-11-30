@@ -1688,6 +1688,16 @@
       "isolatedBehavior": "BOUND_APPLICATION"
     },
     {
+      "path": "src/app/api/timecards/absence-check/route.ts",
+      "tags": [
+        "shared-executor",
+        "request-entrypoint"
+      ],
+      "status": "CONVERTED",
+      "reason": "The company-bound application executor checks the signed-in manager's authority and matches the employee, period and published assignment before returning a pending callout. The response is private and uncached.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
       "path": "src/app/api/timecards/route.ts",
       "tags": [
         "shared-executor",
