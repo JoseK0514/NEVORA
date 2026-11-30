@@ -1698,6 +1698,16 @@
       "isolatedBehavior": "BOUND_APPLICATION"
     },
     {
+      "path": "src/app/api/timecards/shift-absence/route.ts",
+      "tags": [
+        "shared-executor",
+        "request-entrypoint"
+      ],
+      "status": "CONVERTED",
+      "reason": "The company-bound application executor and database check current Owner authority and the exact published assignment. Private detail and versioned decisions use uncached same-origin requests.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
       "path": "src/app/api/timecards/route.ts",
       "tags": [
         "shared-executor",

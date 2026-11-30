@@ -649,7 +649,8 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
             beside the decision. Real issues keep their list. */}
           {!!openItem.card.shiftOutcomes?.length && <TimecardShiftReview key={openItem.card.employeeId+':'+period.startDate+':'+period.endDate}
             card={openItem.card} actorId={actorId} locations={locations} initialShiftId={search?.get('shift')} locked={locked}
-            finalized={openItem.state==='FINALIZED'} lang={lang}/>}
+            finalized={openItem.state==='FINALIZED'} viewerIsOwner={viewerIsOwner} revision={openItem.revision}
+            sourceHash={openItem.sourceHash} onRefresh={() => {cancelRead();return refresh(period,true);}} lang={lang}/>}
           {otherIssues.length?tone==='neutral'?<p className="c-tc-sheet__issue" data-tone="neutral">{T.notOver(periodNoun(period),waiting&&!pending&&!outcomes?null:approveFrom(period))}</p>
             :
             // Final polish (round 2 #4): the kit's amber note (Warning glyph, 1px edge, ink title, ink2 body). Each issue is a
@@ -706,7 +707,7 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
             // Round 4: an approved card offers its next step only (Finalize), not Approve again. It is the footer's filled
             // button only once every card is approved; until then it is a quiet line among the actions above.
             openItem.state==='APPROVED'?allApproved?<div className="c-tc-sheet__foot" data-ask={finalizeAsk?'':undefined}>{finalizeAsk?null:requestLink}{finalizeAsk??<button ref={finalizeOpener} type="button" className={btn('primary')} disabled={locked||own||!!openItem.card.issues.length} aria-busy={flies('FINALIZE')||undefined} onClick={()=>setAskFinalize(openItem.card.employeeId)}>{busyLabel(flies('FINALIZE'),M.finalizeTimecard)}</button>}</div>:null:
-            <div className="c-tc-sheet__foot">{requestLink}{openEmpty?<label className="b-row b-tc-flow__check"><input type="checkbox" aria-label={T.zeroConfirm} checked={zeroChecked===zeroKey} disabled={locked} onChange={e=>setZeroChecked(e.target.checked?zeroKey:null)}/><span>{T.zeroConfirm}</span></label>:null}<button type="button" className={btn('primary')} disabled={locked||own||!!openItem.card.issues.length||(openEmpty&&zeroChecked!==zeroKey)} aria-busy={flies('APPROVE')||undefined} onClick={()=>void act(openItem,'APPROVE')}>{busyLabel(flies('APPROVE'),openEmpty?T.approveNoHours:T.approveTimecard)}</button></div>}
+            <div className="c-tc-sheet__foot">{requestLink}{openEmpty?<label className={styles.zeroAcknowledgement}><input type="checkbox" aria-label={T.zeroConfirm} checked={zeroChecked===zeroKey} disabled={locked} onChange={e=>setZeroChecked(e.target.checked?zeroKey:null)}/><span>{T.zeroConfirm}</span></label>:null}<button type="button" className={btn('primary')} disabled={locked||own||!!openItem.card.issues.length||(openEmpty&&zeroChecked!==zeroKey)} aria-busy={flies('APPROVE')||undefined} onClick={()=>void act(openItem,'APPROVE')}>{busyLabel(flies('APPROVE'),openEmpty?T.approveNoHours:T.approveTimecard)}</button></div>}
           {openItem.history.length?<details className="c-tc-sheet__more c-tc-sheet__history"><summary>{M.earlierVersions(openItem.history.length)}</summary>
             {openItem.history.map(h=><div key={h.operationId}><h3>{h.action==='APPROVE'?T.historyApproved:h.action==='FINALIZE'?T.historyFinalized:T.historyReopened}</h3>
               <p>{stampShort(h.occurredAt,openItem.card.timeZone,T)} · {h.actorName}{h.note?` · ${h.note}`:''}</p>

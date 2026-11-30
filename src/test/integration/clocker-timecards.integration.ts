@@ -1,3 +1,7 @@
+import {readShiftAbsence, recordShiftAbsence} from '../../lib/timecards/shift-absence.server';
+import type {AbsenceDecision} from '../../lib/timecards/shift-absence';
+import {createTimeOffRequest, reviewTimeOffRequest} from '../../lib/data/requests';
+import {applyWorkforceCommand} from '../../lib/workforce/settings.server';
 import {createPayrollExport} from '../../lib/payroll-export/service';
 import {projectPaidPayrollExport} from '../../lib/payroll-export/paid-time';
 import {stableExportJson} from '../../lib/payroll-export/json';
@@ -51,6 +55,90 @@ async function publishMissingShift() {
     (id,revision_id,source_shift_id,schedule_id,location_id,employee_id,date,start_time,end_time,is_callout_approved)
     VALUES('BL20-ASSIGNMENT','BL20-PUB','BL20-SHIFT','BL20-SCHEDULE','loc-1','c34-a','2026-09-22','08:00','16:00',false)`);
 }
+
+const absenceSelection = {employeeId:'c34-a', assignmentId:'BL20-ASSIGNMENT',locationId:'loc-1',...period};
+const missed = {action:'RECORD',notice:'NONE',noticeAt:null,reason:'Owner confirmed the shift was missed.'} as const;
+const absenceCommand = (item: Awaited<ReturnType<typeof card>>, decision: AbsenceDecision, operationId = randomUUID()) =>
+  ({...absenceSelection,operationId,expectedRevision:item.revision,expectedSourceHash:item.sourceHash,decision});
+
+it('records an Owner-confirmed missed shift, keeps worked time at zero, and reopens review on Undo', async () => {
+  await publishMissingShift();
+  const blocked = await card();
+  expect((await act('APPROVE')).status).toBe('blocked');
+
+  expect(await readShiftAbsence(owner,absenceSelection,f.db.executor)).toMatchObject({
+    startAt:'2026-09-22T12:00:00Z',endAt:'2026-09-22T20:00:00Z',notice:null,reason:null,
+  });
+  expect(await readShiftAbsence(employee,absenceSelection,f.db.executor)).toBeNull();
+  const command = absenceCommand(blocked,missed);
+  expect(await recordShiftAbsence(employee,command,f.db.executor)).toEqual({status:'unavailable'});
+  const result = {status:'saved',operationId:command.operationId};
+  expect(await recordShiftAbsence(owner,command,f.db.executor)).toEqual(result);
+  expect(await recordShiftAbsence(owner,command,f.db.executor)).toEqual(result);
+  expect(await recordShiftAbsence(owner,{...command,decision:{...missed,reason:'Changed note'}},f.db.executor)).toEqual({status:'conflict'});
+
+  const cleared = await card();
+  expect(cleared.card.issues).not.toContain('missing_shift_disposition');
+  expect(cleared.card.recordedNanoseconds).toBe('0');
+  expect(cleared.card.entries).toEqual([]);
+  expect(cleared.card.shiftOutcomes).toMatchObject([{status:'DID_NOT_WORK',assignmentId:'BL20-ASSIGNMENT'}]);
+  const own = await readTimecards(employee,period,f.db.executor);
+  expect(own).toMatchObject({state:'ready',cards:[{card:{employeeId:'c34-a',entries:[],shiftOutcomes:[{status:'DID_NOT_WORK'}]}}]});
+  expect(JSON.stringify(own)).not.toContain(missed.reason);
+  expect((await act('APPROVE')).status).toBe('approved');
+  const approved = await card();
+  expect(await recordShiftAbsence(owner,absenceCommand(approved,{action:'UNDO'}),f.db.executor)).toMatchObject({status:'saved'});
+  expect((await card()).card.issues).toContain('missing_shift_disposition');
+  expect((await act('FINALIZE')).status).toBe('blocked');
+  const events = await f.q("SELECT action FROM shift_absence_events WHERE employee_id='c34-a' ORDER BY sequence");
+  expect(events.map(event=>event.action)).toEqual(['RECORD','UNDO']);
+  await expect(f.q("UPDATE shift_absence_events SET reason='rewrite history'")).rejects.toThrow('workforce_history_immutable');
+});
+
+it('returns a recorded absence to review when a punch arrives, preserving the actual time', async () => {
+  await publishMissingShift();
+  const command = absenceCommand(await card(),{...missed,notice:'UNKNOWN'});
+  expect(await recordShiftAbsence(owner,command,f.db.executor)).toMatchObject({status:'saved'});
+  expect((await act('APPROVE')).status).toBe('approved');
+  const earlier = await card();
+  await f.q(`INSERT INTO time_entries(id,employee_id,location_id,device_id,clock_in_at,clock_out_at,status,version)
+    VALUES('late-punch','c34-a','loc-1',$1,'2026-09-22T12:00:00Z','2026-09-22T15:00:00Z','CLOCKED_OUT',1)`,[f.devices[0].device.id]);
+  const current = await card();
+  expect(current.sourceHash).not.toBe(earlier.sourceHash);
+  expect(current.card.shiftOutcomes).toMatchObject([{status:'UNRESOLVED',attendance:{conflict:'WORKED'}}]);
+  expect(current.card.recordedNanoseconds).toBe(String(3 * 3600e9));
+  expect((await act('FINALIZE')).status).toBe('blocked');
+  expect(await recordShiftAbsence(owner,absenceCommand(current,{action:'UNDO'}),f.db.executor)).toMatchObject({status:'saved'});
+  expect((await card()).card.recordedNanoseconds).toBe(String(3 * 3600e9));
+  expect((await act('APPROVE')).status).toBe('approved');
+  expect((await act('FINALIZE')).status).toBe('finalized');
+});
+
+it('links an approved sick request without debiting its leave balance again', async () => {
+  await publishMissingShift();
+  const policy = await applyWorkforceCommand(owner,{kind:'PTO_POLICY',code:'SICK',label:'Sick leave',enabled:true,
+    fullDayMinutes:480,earnedMinutesPer100Hours:0,carryoverCapMinutes:0,operationId:randomUUID(),expectedRevision:0},f.db.executor);
+  if (policy.state!=='saved' || !policy.receipt.policyId) throw Error('Missing test leave policy');
+  expect(await applyWorkforceCommand(owner,{kind:'PTO_POST',operationId:randomUUID(),employeeId:'c34-a',
+    policyCode:'SICK',expectedPolicyRevision:1,effectiveDate:'2026-09-01',
+    entryKind:'ADJUSTMENT',quantity:960,sourceReference:null,note:'Fictional opening balance'},f.db.executor)).toMatchObject({state:'saved'});
+  const leaveId = randomUUID();
+  await createTimeOffRequest({requestId:leaveId,employeeId:'c34-a',proof:employee,startDate:'2026-09-22',
+    endDate:'2026-09-22',ptoPolicyId:policy.receipt.policyId},f.db.executor);
+  expect(await recordShiftAbsence(owner,absenceCommand(await card(),missed),f.db.executor)).toMatchObject({status:'saved'});
+  const review = (status:'APPROVED'|'CANCELLED') => reviewTimeOffRequest({
+    requestId:leaveId,managerId:owner.employee.id,proof:owner,status,
+  },f.db.executor);
+  expect(await review('APPROVED')).toBe(true);
+  expect(await readShiftAbsence(owner,absenceSelection,f.db.executor)).toMatchObject({leave:[{id:leaveId,kind:'SICK'}]});
+  const command = absenceCommand(await card(),{action:'CONVERT',leaveId});
+  expect(await recordShiftAbsence(owner,command,f.db.executor)).toMatchObject({status:'saved'});
+  expect(await recordShiftAbsence(owner,command,f.db.executor)).toMatchObject({status:'saved'});
+  expect((await card()).card.shiftOutcomes).toMatchObject([{status:'APPROVED_LEAVE',attendance:{leaveType:'SICK'}}]);
+  expect(await f.q("SELECT minutes FROM pto_ledger WHERE request_id=$1 AND kind='USAGE'",[leaveId])).toEqual([{minutes:-480}]);
+  expect(await review('CANCELLED')).toBe(true);
+  expect((await card()).card.shiftOutcomes).toMatchObject([{status:'UNRESOLVED',attendance:{conflict:'LEAVE_CHANGED'}}]);
+});
 
 async function publishCalloutRelease() {
   await f.q(`INSERT INTO schedule_publication_revisions(id,week_start,revision_number,source_type,source_id,created_by)
