@@ -173,6 +173,10 @@ you’re adding or removing, then choose **Save changes**. Each row allows up to
 **Open for requests** when you want eligible employees to apply. Approving a
 request selects the employee. Publish the schedule to share the assignment.
 
+On the Schedule calendar, open a seat, choose a person, then choose **Assign**.
+The sheet confirms who got the shift and explains when they can see it.
+Choose **Done** to return to the same Schedule view.
+
 When a Saturday opening still needs cover, **Unassigned shifts** may show who
 requested other shifts, has yet to request Saturday, and had no assignment the
 previous Saturday. Choose **Find cover** on that opening to review the eligible

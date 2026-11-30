@@ -155,6 +155,89 @@ async function createShiftBatch(form: FormData, proof: Awaited<ReturnType<typeof
   redirect(await rememberScheduleReceipt(proof, (rosterReturnHref(form.get("rosterReturn")) ?? scheduleUrl(weekStart)) + (warningCode ? `&warning=${encodeURIComponent(warningCode)}` : "")));
 }
 
+function shiftAssignmentFields(form: FormData, weekStart: string) {
+  return {
+    weekStart,
+    employeeId: String(form.get("employeeId") ?? "").trim().toUpperCase(),
+    locationId: String(form.get("locationId") ?? ""),
+    date: String(form.get("date") ?? ""),
+    startTime: String(form.get("startTime") ?? ""),
+    endTime: String(form.get("endTime") ?? ""),
+    notes: String(form.get("notes") ?? "").trim(),
+    positionId: form.has("positionId") ? String(form.get("positionId") ?? "").trim() || null : undefined,
+    isDesignatedLead: form.get("isDesignatedLead") === "on",
+  };
+}
+
+type ShiftAssignmentWrite = { saved: true; shiftId: string; warning?: string } | { error: string; issueCode?: string };
+
+async function saveShiftAssignment(
+  input: ReturnType<typeof shiftAssignmentFields>,
+  proof: Awaited<ReturnType<typeof requireSessionMutationProof>>,
+  actorEmployeeId: string,
+): Promise<ShiftAssignmentWrite> {
+  const { weekStart, employeeId, locationId, date, startTime, endTime, notes, positionId, isDesignatedLead } = input;
+  let admission:Awaited<ReturnType<typeof assertOperationalAccess>>;
+  try{admission=await assertOperationalAccess(proof,{kind:'LOCATIONS',locationIds:[locationId]});}
+  catch(error){if(denied(error))return accessError();throw error;}
+  const company=admission.scope.mode==='COMPANY';
+
+  if (
+    !weekStart ||
+    !employeeId ||
+    !locationId ||
+    !date ||
+    !startTime ||
+    !endTime ||
+    !isDateInWeek(date, weekStart)
+  ) {
+    return { error: accessCopy("en").route.schedule.INVALID_SHIFT, issueCode: "INVALID_SHIFT" };
+  }
+
+  const workspace = await getWorkspace();
+  try { shiftBoundaryInstants({ date, startTime, endTime }, workspace.timeZone); }
+  catch { return { error: scheduleCopy("en").shiftForm.invalidTimes, issueCode: "INVALID_SHIFT_TIMES" }; }
+
+  // Restricted forms may select only the minimal current editor options. The
+  // complete canonical rule source remains server-private inside the writer.
+  if(!company){
+    const editor=await readOperationalShiftEditor(proof,{weekStart,locationId});
+    if(editor.state!=='ready'||editor.data.saveAvailability!=='available'
+      ||!editor.data.employeeOptions.some(e=>e.id===employeeId)
+      ||(positionId&&!editor.data.positionOptions.some(p=>p.id===positionId)))return accessError();
+  }
+  let validation:ReturnType<typeof validateShift>|undefined;
+  if(company){
+    const context=await getShiftValidationContext({employeeId,locationId,positionId:positionId||undefined,date,weekStart});
+    if(!context){if(!await currentAdmission(proof,admission))return accessError();return { error: accessCopy("en").route.schedule.EMPLOYEE_NOT_FOUND, issueCode: "EMPLOYEE_NOT_FOUND" };}
+    validation=validateShift({candidate:{employeeId,locationId,positionId:positionId||undefined,date,startTime,endTime,isDesignatedLead},...context,mode:'MANAGER_SCHEDULE'});
+    const blocking=validation.issues.find(issue=>issue.severity==='error');
+    if(!await currentAdmission(proof,admission))return accessError();
+    if(blocking)return {error:blocking.message,issueCode:blocking.code};
+  }
+  let shiftId: string;
+  try{
+    shiftId = await insertShiftAtLocation({actorEmployeeId,proof,locationId,weekStart,employeeId,date,startTime,endTime,notes:notes||undefined,positionId,isDesignatedLead});
+  }catch(error){
+    if(denied(error))return accessError();
+    if(error instanceof ManualAssignmentConflictError){if(company&&!await currentAdmission(proof,admission))return accessError();return company?{error:error.message,issueCode:error.code}:{error:'Assignment is unavailable. Reload and try again.',issueCode:'SOURCE_CHANGED'};}
+    throw error;
+  }
+
+  if(company&&!await currentAdmission(proof,admission))return accessError();
+  return { saved: true, shiftId, warning: validation?.issues.find(issue => issue.severity === "warning")?.code };
+}
+
+/** The open-seat sheet stays on Schedule and shows its own receipt after the shared writer commits. */
+export async function assignCoverSeatAction(formData: FormData) {
+  const session = await requireRoles(MANAGER_ROLES);
+  const proof = await requireSessionMutationProof();
+  const input = shiftAssignmentFields(formData, String(formData.get("weekStart") ?? ""));
+  const result = await saveShiftAssignment(input, proof, session.id);
+  if ("saved" in result) revalidatePath("/app/schedule");
+  return result;
+}
+
 /**
  * Converts the manager form into a validated assignment in workspace local time.
  * UI validation gives actionable issues; the data writer must also revalidate
@@ -190,21 +273,13 @@ export async function createShiftAction(formData: FormData) {
     redirect(rosterReturnHref(formData.get("rosterReturn")) ??
       "/app/schedule?"+new URLSearchParams({week:weekStart,location:locationId,day:date}));
   }
-  const employeeId = String(formData.get("employeeId") ?? "").trim().toUpperCase();
-  const locationId = String(formData.get("locationId") ?? "");
-  const date = String(formData.get("date") ?? "");
-  const startTime = String(formData.get("startTime") ?? "");
-  const endTime = String(formData.get("endTime") ?? "");
-  const notes = String(formData.get("notes") ?? "").trim();
-  const positionId = formData.has("positionId") ? String(formData.get("positionId") ?? "").trim() || null : undefined;
-  const isDesignatedLead = formData.get("isDesignatedLead") === "on";
-
-  let admission:Awaited<ReturnType<typeof assertOperationalAccess>>;
-  try{admission=await assertOperationalAccess(proof,{kind:'LOCATIONS',locationIds:[locationId]});}
-  catch(error){if(denied(error))return accessError();throw error;}
-  const company=admission.scope.mode==='COMPANY';
+  const assignment = shiftAssignmentFields(formData, weekStart);
+  const { employeeId, locationId, date, startTime, endTime, positionId, isDesignatedLead } = assignment;
 
   if (formData.has('coverageRepairReview')) {
+    let admission: Awaited<ReturnType<typeof assertOperationalAccess>>;
+    try { admission=await assertOperationalAccess(proof,{kind:'LOCATIONS',locationIds:[locationId]}); }
+    catch(error){if(denied(error))return accessError();throw error;}
     let saved;
     try {
       saved = await createCoverageRepairShift({ review: String(formData.get('coverageRepairReview') ?? ''),
@@ -219,58 +294,18 @@ export async function createShiftAction(formData: FormData) {
     redirect(withRosterReturn(`${coverageRepairUrl(saved.locator, true)}&saved=1`, rosterReturnHref(formData.get("rosterReturn"))));
   }
 
-  if (
-    !weekStart ||
-    !employeeId ||
-    !locationId ||
-    !date ||
-    !startTime ||
-    !endTime ||
-    !isDateInWeek(date, weekStart)
-  ) {
-    redirect(scheduleUrl(weekStart || date, "&error=INVALID_SHIFT"));
+  const write = await saveShiftAssignment(assignment, proof, session.id);
+  if ("error" in write) {
+    if (write.issueCode === "INVALID_SHIFT" || write.issueCode === "INVALID_SHIFT_TIMES") {
+      redirect(scheduleUrl(weekStart || date, "&error=INVALID_SHIFT"));
+    }
+    if (write.issueCode === "EMPLOYEE_NOT_FOUND") redirect(scheduleUrl(weekStart, "&error=EMPLOYEE_NOT_FOUND"));
+    return write;
   }
-
-  const workspace = await getWorkspace();
-  try { shiftBoundaryInstants({ date, startTime, endTime }, workspace.timeZone); }
-  catch { redirect(scheduleUrl(weekStart, "&error=INVALID_SHIFT")); }
-
-  // Restricted forms may select only the minimal current editor options. The
-  // complete canonical rule source remains server-private inside the writer.
-  if(!company){
-    const editor=await readOperationalShiftEditor(proof,{weekStart,locationId});
-    if(editor.state!=='ready'||editor.data.saveAvailability!=='available'
-      ||!editor.data.employeeOptions.some(e=>e.id===employeeId)
-      ||(positionId&&!editor.data.positionOptions.some(p=>p.id===positionId)))return accessError();
-  }
-  let validation:ReturnType<typeof validateShift>|undefined;
-  if(company){
-    const context=await getShiftValidationContext({employeeId,locationId,positionId:positionId||undefined,date,weekStart});
-    if(!context){if(!await currentAdmission(proof,admission))return accessError();redirect(scheduleUrl(weekStart,"&error=EMPLOYEE_NOT_FOUND"));}
-    validation=validateShift({candidate:{employeeId,locationId,positionId:positionId||undefined,date,startTime,endTime,isDesignatedLead},...context,mode:'MANAGER_SCHEDULE'});
-    const blocking=validation.issues.find(issue=>issue.severity==='error');
-    if(!await currentAdmission(proof,admission))return accessError();
-    if(blocking)return {error:blocking.message,issueCode:blocking.code};
-  }
-  try{
-    await insertShiftAtLocation({actorEmployeeId:session.id,proof,locationId,weekStart,employeeId,date,startTime,endTime,notes:notes||undefined,positionId,isDesignatedLead});
-  }catch(error){
-    if(denied(error))return accessError();
-    if(error instanceof ManualAssignmentConflictError){if(company&&!await currentAdmission(proof,admission))return accessError();return company?{error:error.message,issueCode:error.code}:{error:'Assignment is unavailable. Reload and try again.',issueCode:'SOURCE_CHANGED'};}
-    throw error;
-  }
-
-  if(company&&!await currentAdmission(proof,admission))return accessError();
   revalidatePath("/app/schedule");
-
-  const warning = validation?.issues.find((issue) => issue.severity === "warning");
-  returnToHoursReview(formData, warning?.code);
-  redirect(
-    await rememberScheduleReceipt(proof, shiftReturnUrl(formData,
-      { weekStart, locationId, date, employeeId },
-      warning ? `&warning=${encodeURIComponent(warning.code)}` : "",
-    )),
-  );
+  returnToHoursReview(formData, write.warning);
+  redirect(await rememberScheduleReceipt(proof, shiftReturnUrl(formData, { weekStart, locationId, date, employeeId },
+    write.warning ? `&warning=${encodeURIComponent(write.warning)}` : "")));
 }
 
 /**
