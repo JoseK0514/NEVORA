@@ -6,16 +6,16 @@ export function isPayrollExportDisabled(status: number, body: unknown) {
 
 export const payrollExportAvailability = {
   en: {
-    title: "Payroll exports are unavailable",
-    line: "You can still prepare and review time records in NEVORA. Your company processes payroll and pays employees through its external payroll system.",
+    title: "Time exports are unavailable",
+    line: "You can still prepare and review time records in NEVORA.",
     period: "Review this period",
     history: "People and period history",
     historyLine: "Review who’s included and the records for this period.",
     boundary: (period: string, zone: string) => `Check the start and end of ${period} in ${zone}. Reconcile the timecards at the period boundary before exporting. Previous export receipts are still available.`,
   },
   es: {
-    title: "Las exportaciones de nómina no están disponibles",
-    line: "Puedes preparar y revisar los registros de tiempo en NEVORA. Tu empresa procesa la nómina y paga a los empleados en su sistema de nómina externo.",
+    title: "Las exportaciones de tiempo no están disponibles",
+    line: "Puedes preparar y revisar los registros de tiempo en NEVORA.",
     period: "Revisar este período",
     history: "Personas e historial del período",
     historyLine: "Revisa a quiénes incluye la lista y los registros de este período.",

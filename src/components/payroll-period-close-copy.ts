@@ -27,15 +27,15 @@ export const copy = {
     // src/components/payroll-period-close.tsx:137
     somethingChangedWhileYouWereWorkingRefreshTheListAnd: "Something changed while you were working. Refresh the list and check it again.",
     // src/components/payroll-period-close.tsx:147
-    savedNEVORACanTConfirmYourProviderImportedIt: "Saved. NEVORA can’t confirm your provider imported it.",
+    savedNEVORACanTConfirmYourProviderImportedIt: "Saved as reported. NEVORA hasn’t verified the import.",
     // src/components/payroll-period-close.tsx:148
     saved: "Saved.",
     // src/components/payroll-period-close.tsx:153
     weCouldnTConfirmThatWasSavedTryAgainBefore: "We couldn’t confirm that was saved. Try again before changing anything else.",
     // src/components/payroll-period-close.tsx:161
-    whoSInThisPayroll: "Who’s in this payroll",
+    whoSInThisPayroll: "Who’s included this period",
     // src/components/payroll-period-close.tsx:163
-    chooseWhatToDoWithEachPersonForThisPeriod: "Choose what to do with each person for this period. An active account doesn’t say when someone started or left, so note that here. Nothing you save here runs payroll.",
+    chooseWhatToDoWithEachPersonForThisPeriod: "For each person, include their finalized hours, record no hours, or leave them out with a reason. An active account doesn’t say when someone started or left, so note that here.",
     // src/components/payroll-period-close.tsx:174
     refreshTheList: "Refresh the list",
     // src/components/payroll-period-close.tsx:183
@@ -123,7 +123,7 @@ export const copy = {
     // src/components/payroll-period-close.tsx:441
     saveNote: "Save note",
     // src/components/payroll-period-close.tsx:445
-    nevoraIsnTConnectedToYourProviderSoItCan: "NEVORA isn’t connected to your provider, so it can’t confirm the import or that payroll ran.",
+    nevoraIsnTConnectedToYourProviderSoItCan: "These notes record what you report. NEVORA does not verify that files were sent or imported.",
     // src/components/payroll-period-close.tsx:449
     latestDownloadsAndNotes: "Latest downloads and notes",
     // src/components/payroll-period-close.tsx:450
@@ -135,7 +135,7 @@ export const copy = {
     // src/components/payroll-period-close.tsx:458
     destinationReference: "{destination} · reference ",
     // src/components/payroll-period-close.tsx:459
-    referenceReportedByAManagerNotConfirmedByTheProvider: "{reference} · Reported by a manager. Not confirmed by the provider.",
+    referenceReportedByAManagerNotConfirmedByTheProvider: "{reference} · Reported by a manager. Not verified by NEVORA.",
     // src/components/payroll-period-close.tsx:465
     filenameDownloadNotConfirmed: "{filename} · Download not confirmed.",
     // src/components/payroll-period-close.tsx:454
@@ -169,15 +169,15 @@ export const copy = {
     // src/components/payroll-period-close.tsx:137
     somethingChangedWhileYouWereWorkingRefreshTheListAnd: "Algo cambió mientras trabajabas. Actualiza la lista y revísala de nuevo.",
     // src/components/payroll-period-close.tsx:147
-    savedNEVORACanTConfirmYourProviderImportedIt: "Se guardó. NEVORA no puede confirmar si el proveedor importó el archivo.",
+    savedNEVORACanTConfirmYourProviderImportedIt: "Se guardó lo informado. NEVORA no ha verificado la importación.",
     // src/components/payroll-period-close.tsx:148
     saved: "Se guardó.",
     // src/components/payroll-period-close.tsx:153
     weCouldnTConfirmThatWasSavedTryAgainBefore: "No pudimos confirmar si se guardó. Inténtalo de nuevo antes de hacer otros cambios.",
     // src/components/payroll-period-close.tsx:161
-    whoSInThisPayroll: "Quién está en esta nómina",
+    whoSInThisPayroll: "A quiénes incluye este período",
     // src/components/payroll-period-close.tsx:163
-    chooseWhatToDoWithEachPersonForThisPeriod: "Elige qué hacer con cada persona en este período. Una cuenta activa no indica cuándo la persona empezó o dejó de trabajar. Anótalo aquí. Guardar esta información no procesa la nómina.",
+    chooseWhatToDoWithEachPersonForThisPeriod: "Para cada persona, incluye sus horas finalizadas, indica que no tiene horas o exclúyela con un motivo. Una cuenta activa no indica cuándo empezó o dejó de trabajar. Anótalo aquí.",
     // src/components/payroll-period-close.tsx:174
     refreshTheList: "Actualizar la lista",
     // src/components/payroll-period-close.tsx:183
@@ -265,7 +265,7 @@ export const copy = {
     // src/components/payroll-period-close.tsx:441
     saveNote: "Guardar nota",
     // src/components/payroll-period-close.tsx:445
-    nevoraIsnTConnectedToYourProviderSoItCan: "NEVORA no está conectado a tu proveedor. No puede confirmar si se importaron los archivos o si se procesó la nómina.",
+    nevoraIsnTConnectedToYourProviderSoItCan: "Estas notas registran lo que informas. NEVORA no verifica que los archivos se hayan enviado o importado.",
     // src/components/payroll-period-close.tsx:449
     latestDownloadsAndNotes: "Descargas y notas recientes",
     // src/components/payroll-period-close.tsx:450
@@ -277,7 +277,7 @@ export const copy = {
     // src/components/payroll-period-close.tsx:458
     destinationReference: "{destination} · Referencia ",
     // src/components/payroll-period-close.tsx:459
-    referenceReportedByAManagerNotConfirmedByTheProvider: "{reference} · Informado por un gerente. El proveedor no lo ha confirmado.",
+    referenceReportedByAManagerNotConfirmedByTheProvider: "{reference} · Informado por un gerente. NEVORA no lo ha verificado.",
     // src/components/payroll-period-close.tsx:465
     filenameDownloadNotConfirmed: "{filename} · Descarga sin confirmar.",
     // src/components/payroll-period-close.tsx:454

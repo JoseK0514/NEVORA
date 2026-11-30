@@ -272,7 +272,7 @@ it('explains a period with no finalized timecards in Spanish', async () => {
 
 it.each(['en','es'] as const)('launch-off in %s retains the selected period and makes no export projection request',async lang=>{
  language.current=lang;disabled=true;const fetcher=rs.fn();rs.stubGlobal('fetch',fetcher);await mount();
- expect(html()).toContain(lang==='en'?'Payroll exports are unavailable':'Las exportaciones de nómina no están disponibles');
+ expect(html()).toContain(lang==='en'?'Time exports are unavailable':'Las exportaciones de tiempo no están disponibles');
  expect(html()).toContain('/app/timecards?start=2026-09-21&amp;end=2026-09-27');
  expect(fetcher).not.toHaveBeenCalled();expect(html()).not.toContain('id="time-export-options"');
 });
@@ -280,7 +280,7 @@ it.each(['profile','generate'] as const)('a private launch refusal on %s preserv
  reads();await mount();
  rs.stubGlobal('fetch',async(path:string)=>path==='/api/timecards'?Response.json(ready()):Response.json({state:'unavailable',reason:'PAYROLL_EXPORTS_DISABLED'},{status:403}));
  if(action==='generate'){selectEmployee();click('Create export');}else windowEvent('pageshow');
- await flush();expect(html()).toContain('Payroll exports are unavailable');expect(html()).toContain('/app/timecards?start=2026-09-21&amp;end=2026-09-27');
+ await flush();expect(html()).toContain('Time exports are unavailable');expect(html()).toContain('/app/timecards?start=2026-09-21&amp;end=2026-09-27');
  expect(html()).not.toContain('Retry same export');expect(html()).not.toContain('PRIVATE');
 });
 it.each(['en','es'] as const)('a period-boundary refusal in %s preserves receipts and identifies the dates and zone',async lang=>{
@@ -303,7 +303,7 @@ it('a generated result checks launch policy before saving the verified CSV',asyn
   click('Download CSV');await flush();expect(transport).toHaveBeenCalledWith('/api/payroll-export/receipts',expect.objectContaining({method:'POST'}));
   expect(file).not.toHaveBeenCalled();
   const visible=nodes(render());
-  expect(visible.some(n=>n.props.title==='Payroll exports are unavailable')).toBe(true);
+  expect(visible.some(n=>n.props.title==='Time exports are unavailable')).toBe(true);
   expect(visible.some(n=>n.type==='button'&&controlName(n)==='Download CSV')).toBe(false);
  }finally{file.mockRestore();}
 });

@@ -121,9 +121,9 @@ export const copy = {
     // src/components/payroll-export.tsx:261
     exportsTheSelectedCountPersonYouChoseOther: "Exports the {selectedCount} people you chose.",
     // src/components/payroll-export.tsx:261
-    exportsEveryFinalizedTimecardTheFirst100HoursIncludeBreaks: "Exports every finalized timecard (the first 100). Hours include breaks; your payroll system decides pay types.",
+    exportsEveryFinalizedTimecardTheFirst100HoursIncludeBreaks: "Exports every finalized timecard (the first 100). Hours include breaks; pay types are not calculated here.",
     // src/components/payroll-export.tsx:261
-    exportsEveryFinalizedTimecardHoursIncludeBreaksYourPayrollSystem: "Exports every finalized timecard. Hours include breaks; your payroll system decides pay types.",
+    exportsEveryFinalizedTimecardHoursIncludeBreaksYourPayrollSystem: "Exports every finalized timecard. Hours include breaks; pay types are not calculated here.",
     // src/components/payroll-export.tsx:263
     tryAgain: "Try again",
     // src/components/payroll-export.tsx:267
@@ -316,9 +316,9 @@ export const copy = {
     // src/components/payroll-export.tsx:261
     exportsTheSelectedCountPersonYouChoseOther: "Exporta los datos de las {selectedCount} personas que elegiste.",
     // src/components/payroll-export.tsx:261
-    exportsEveryFinalizedTimecardTheFirst100HoursIncludeBreaks: "Exporta las primeras 100 tarjetas de tiempo finalizadas. Las horas incluyen los descansos. Tu sistema de nómina determina los tipos de pago.",
+    exportsEveryFinalizedTimecardTheFirst100HoursIncludeBreaks: "Exporta las primeras 100 tarjetas de tiempo finalizadas. Las horas incluyen los descansos. Aquí no se calculan los tipos de pago.",
     // src/components/payroll-export.tsx:261
-    exportsEveryFinalizedTimecardHoursIncludeBreaksYourPayrollSystem: "Exporta todas las tarjetas de tiempo finalizadas. Las horas incluyen los descansos. Tu sistema de nómina determina los tipos de pago.",
+    exportsEveryFinalizedTimecardHoursIncludeBreaksYourPayrollSystem: "Exporta todas las tarjetas de tiempo finalizadas. Las horas incluyen los descansos. Aquí no se calculan los tipos de pago.",
     // src/components/payroll-export.tsx:263
     tryAgain: "Intentar de nuevo",
     // src/components/payroll-export.tsx:267
