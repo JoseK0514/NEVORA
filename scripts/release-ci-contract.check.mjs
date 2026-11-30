@@ -465,3 +465,15 @@ test('release SQL has a bounded overall budget for all mandatory sequential suit
  const job=workflow.jobs['release-postgres'];verify(job);
  for(const minutes of [0,30,51,undefined])assert.throws(()=>verify({...job,'timeout-minutes':minutes}));
 });
+test('timecard absence lookup runs in canonical SQL and the normal targeted owned runner',()=>{
+ const file='src/test/integration/clocker-timecard-absence-check.integration.ts';
+ const expected=expectedClockerFiles(process.cwd());
+ assert(expected.includes(file),'Absence lookup missing from canonical SQL inventory');
+ const groups=verifyClockerAllocation(JSON.parse(readFileSync('scripts/clocker-sql-shards.json','utf8')),expected);
+ assert(groups['4/4'].includes(file),'Absence lookup missing beside timecard SQL scenarios');
+ const target=readFileSync('vitest.timecard-absence-check-integration.config.mts','utf8');
+ assert(target.includes(file),'Targeted configuration omitted absence lookup');
+ const fixture=readFileSync(file,'utf8');
+ assert(fixture.includes('createDisposableFoundationDatabase'), 'Normal Clocker runner requires an owned foundation fixture');
+ assert(!fixture.includes('createDisposableExchangeDatabase'),'Exchange-prefix fixture is incompatible with normal Clocker runner');
+});
