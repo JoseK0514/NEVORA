@@ -2,6 +2,11 @@ import assert from 'node:assert/strict';
 import {join} from 'node:path';
 import {runBeforeRecoveryDeadline,finishResponseByDeadline} from './browser-response-deadline.mjs';
 
+export async function waitForProtectedQueueRead(incoming,row,deadline) {
+ await runBeforeRecoveryDeadline(()=>incoming,deadline);
+ assert(row.queueReads>0,'The actual protected queue read is held');
+}
+
 /** Keep the original document-entry race and the normal UI route independent.
  * A real current-route RSC read is held until the destination request starts;
  * neither a quiet-time delay nor a native-error filter makes this pass. */
@@ -13,6 +18,8 @@ export async function verifyReportDirectEntry({browser,app,engine,report,evidenc
   let releaseSource,releaseQueue,sourceTask;
   const sourceGate=new Promise(resolve=>{releaseSource=resolve;});
   const queueGate=new Promise(resolve=>{releaseQueue=resolve;});
+  let queueSeen;
+  const queueIncoming=new Promise(resolve=>{queueSeen=resolve;});
   let sourceSeen;
   const sourceIncoming=new Promise(resolve=>{sourceSeen=resolve;});
   const requestFailed=request=>row.events.push({kind:'requestfailed',method:request.method(),path:new URL(request.url()).pathname,failure:request.failure(),at:Date.now()});
@@ -32,7 +39,7 @@ export async function verifyReportDirectEntry({browser,app,engine,report,evidenc
    // Wait for the actual automatic renewal, not a mocked fetch or a timer guess.
    await runBeforeRecoveryDeadline(()=>sourceIncoming,performance.now()+15000);
    assert.deepEqual({...row.sourceRead,at:0},{method:'GET',sameOrigin:true,initiatingDocument:'/app/reports',at:0});
-   await page.route('**/api/manager/time-corrections',route=>{row.queueReads++;return queueGate.then(()=>route.continue());});
+   await page.route('**/api/manager/time-corrections',route=>{row.queueReads++;row.events.push({kind:'queue-request-held',at:Date.now()});queueSeen();return queueGate.then(()=>route.continue());});
    const path=method==='link'?'/app/timecards':'/app/timecards/corrections';
    let stopRequest;
    const destinationRequested=new Promise(resolve=>{
@@ -53,7 +60,8 @@ export async function verifyReportDirectEntry({browser,app,engine,report,evidenc
    await page.waitForURL(u=>u.pathname==='/app/timecards/corrections');
    const queue=page.locator('main .manager-corrections');
    await queue.getByText('Loading correction requests',{exact:true}).waitFor();
-   assert(row.queueReads>0,'The actual protected queue read is held');
+   row.events.push({kind:'queue-loader-visible',at:Date.now(),queueReads:row.queueReads});
+   await waitForProtectedQueueRead(queueIncoming,row,performance.now()+15000);
    assert.equal(await queue.getByText('Nothing to fix',{exact:true}).count(),0,'Held read cannot claim empty');
    releaseQueue();await queue.getByText('Nothing to fix',{exact:true}).waitFor();
    row.finalPath=new URL(page.url()).pathname;assert.equal(row.finalPath,'/app/timecards/corrections');
