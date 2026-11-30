@@ -3,7 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, rs } from '@rstest/core';
 import type { TodayShift } from '@/lib/today/project';
 rs.mock('next/link', () => ({default: ({children, ...props}: ComponentProps<'a'>) => createElement('a', props, children)}));
-const { shiftsInHour, StaffingPersonDetails, staffingStatus } = await import('./staffing-inspection');
+rs.mock('../quiet/quiet-sheet', () => ({QuietSheet: ({children}: {children: import('react').ReactNode}) => children, useSheetClose: () => undefined}));
+const { shiftsInHour, StaffingInspection, StaffingPersonDetails, staffingStatus } = await import('./staffing-inspection');
 const shift: TodayShift = {id: 'shift-one', employeeId: 'fictional', employeeName: 'Ana R.', locationId: 'loc-one', locationName: 'Condado', positionName: 'Barista', startAt: '2026-11-28T13:00:00Z', endAt: '2026-11-28T21:00:00Z', status: 'no_punches', firstClockInAt: null, late: false};
 it('selects only overlapping shifts, including partial hours, without end-boundary leakage', () => {
   const hour = Date.parse('2026-11-28T14:00:00Z');
@@ -28,4 +29,12 @@ it.each(['en', 'es'] as const)('shows scheduled times and contextual destination
 it('keeps upcoming shifts distinct from missing clock-ins', () => {
   expect(staffingStatus({...shift, status: 'upcoming'}, 'en')).toBe('Upcoming');
   expect(staffingStatus({...shift, status: 'not_clocked_in'}, 'es')).toBe('Sin ponchar entrada');
+});
+
+it('offers a return to the selected hour only when the person was opened from that hour', () => {
+  const props = { onSelect: () => {}, onClose: () => {}, shifts: [shift], open: [], timeZone: 'America/Puerto_Rico', lang: 'en' as const };
+  const origin = {hour: Date.parse('2026-11-28T13:00:00Z'), shiftId: shift.id};
+  const nested = renderToStaticMarkup(<StaffingInspection {...props} selection={{employeeId: shift.employeeId, fromHour: origin}} />);
+  expect(nested.replaceAll('\u00a0', ' ')).toContain('Back to 9:00 AM');
+  expect(renderToStaticMarkup(<StaffingInspection {...props} selection={{employeeId: shift.employeeId}} />)).not.toContain('Back to');
 });

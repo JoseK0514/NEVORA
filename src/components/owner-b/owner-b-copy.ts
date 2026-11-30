@@ -74,7 +74,7 @@ const en = {
     positions: "Positions", lead: "Lead",
     staffingExplain: "Staffing compares the staff time on the schedule with the staff time your staffing needs ask for. It is not hours worked and not pay.",
     thisWeek: "This week", schedule: "Schedule", planned: "Planned", shift: "Shift", shifts: "Shifts", staff: "Staff",
-    byDay: "Shifts by day", perDay: (list: string) => `Shifts per day: ${list}`, byHourList: (list: string) => `People scheduled by hour: ${list}`,
+    byDay: "Shifts by day", perDay: (list: string) => `Shifts per day: ${list}`,
   },
   inbox: {
     filter: { "card-open": "Shifts", review: "Time", "card-requests": "Requests" } as Record<string, string>,
@@ -183,7 +183,7 @@ const es: OwnerBCopy = {
     positions: "Puestos", lead: "Líder",
     staffingExplain: "Compara las horas del horario con las horas de personal que necesitas. No representa horas trabajadas ni paga.",
     thisWeek: "Esta semana", schedule: "Horario", planned: "Planificado", shift: "Turno", shifts: "Turnos", staff: "Personal",
-    byDay: "Turnos por día", perDay: list => `Turnos por día: ${list}`, byHourList: list => `Personas programadas por hora: ${list}`,
+    byDay: "Turnos por día", perDay: list => `Turnos por día: ${list}`,
   },
   inbox: {
     filter: { "card-open": "Turnos", review: "Tiempo", "card-requests": "Solicitudes" },

@@ -1,5 +1,6 @@
 .staff-inspection { padding: var(--b-inset-wide); color: var(--b-ink); }
-.staff-inspection__close { display: flex; justify-content: flex-end; }
+.staff-inspection__close { display: flex; flex-wrap: wrap; align-items: center; gap: var(--b-space-8); }
+.staff-inspection__close > :last-child { margin-inline-start: auto; }
 .staff-inspection h2 { margin: var(--b-space-12) 0 !important; font-size: var(--b-fs-title-sm) !important; line-height: var(--b-lh-title-sm) !important; font-weight: 700 !important; overflow-wrap: anywhere; }
 .staff-inspection p { margin: var(--b-space-12) 0 !important; }
 .staff-inspection__actions { display: flex; flex-wrap: wrap; gap: var(--b-space-8); margin-top: var(--b-space-16); }

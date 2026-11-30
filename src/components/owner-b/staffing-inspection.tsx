@@ -9,10 +9,10 @@ import { phoneDisplay } from '../team/phone';
 import './staffing-inspection.css';
 
 export const STAFFING_COPY = {
-  en: {close: 'Close', scheduled: 'Scheduled', clockedIn: 'Clocked in', punch: 'Clock-in', breakStart: 'Break started', onBreak: 'On break', notClockedIn: 'Not clocked in', missed: 'No punches for this shift', done: 'Shift ended', upcoming: 'Upcoming', profile: 'View profile', schedule: 'View schedule', timecard: 'Review timecard', call: 'Call', noPhone: 'No phone number saved', contactUnavailable: 'Contact details unavailable', checking: 'Checking contact details…', empty: 'No one is scheduled in this hour', hour: 'Scheduled in this hour'},
-  es: {close: 'Cerrar', scheduled: 'Programado', clockedIn: 'En turno', punch: 'Ponche de entrada', breakStart: 'Inicio del descanso', onBreak: 'En descanso', notClockedIn: 'Sin ponchar entrada', missed: 'Sin ponches en este turno', done: 'Turno terminado', upcoming: 'Próximo turno', profile: 'Ver perfil', schedule: 'Ver horario', timecard: 'Revisar tarjeta de tiempo', call: 'Llamar', noPhone: 'Sin número de teléfono guardado', contactUnavailable: 'Datos de contacto no disponibles', checking: 'Verificando datos de contacto…', empty: 'No hay personas programadas en esta hora', hour: 'Programados en esta hora'},
+  en: {backToHour: (hour: string) => `Back to ${hour}`, close: 'Close', scheduled: 'Scheduled', clockedIn: 'Clocked in', punch: 'Clock-in', breakStart: 'Break started', onBreak: 'On break', notClockedIn: 'Not clocked in', missed: 'No punches for this shift', done: 'Shift ended', upcoming: 'Upcoming', profile: 'View profile', schedule: 'View schedule', timecard: 'Review timecard', call: 'Call', noPhone: 'No phone number saved', contactUnavailable: 'Contact details unavailable', checking: 'Checking contact details…', empty: 'No one is scheduled in this hour', hour: 'Scheduled in this hour'},
+  es: {backToHour: (hour: string) => `Volver a las ${hour}`, close: 'Cerrar', scheduled: 'Programado', clockedIn: 'En turno', punch: 'Ponche de entrada', breakStart: 'Inicio del descanso', onBreak: 'En descanso', notClockedIn: 'Sin ponchar entrada', missed: 'Sin ponches en este turno', done: 'Turno terminado', upcoming: 'Próximo turno', profile: 'Ver perfil', schedule: 'Ver horario', timecard: 'Revisar tarjeta de tiempo', call: 'Llamar', noPhone: 'Sin número de teléfono guardado', contactUnavailable: 'Datos de contacto no disponibles', checking: 'Verificando datos de contacto…', empty: 'No hay personas programadas en esta hora', hour: 'Programados en esta hora'},
 };
-export type StaffSelection = {employeeId: string} | {hour: number};
+export type StaffSelection = {employeeId: string; fromHour?: {hour: number; shiftId: string}} | {hour: number; returnShiftId?: string};
 export function shiftsInHour(shifts: TodayShift[], hour: number) {
   return shifts.filter(shift => Date.parse(shift.startAt) < hour + 3_600_000 && Date.parse(shift.endAt) > hour);
 }
@@ -70,14 +70,29 @@ export function StaffingPersonDetails({employeeId, shifts, open, timeZone, lang}
 function InspectionBody({selection, shifts, open, timeZone, lang, onSelect}: {selection: StaffSelection; shifts: TodayShift[]; open: ClockMonitorEmployee[]; timeZone: string; lang: 'en' | 'es'; onSelect: (value: StaffSelection) => void}) {
   const close = useSheetClose(), t = STAFFING_COPY[lang];
   const body = useRef<HTMLDivElement>(null);
-  useEffect(() => { const heading = body.current?.querySelector('h2'); if (heading) { heading.tabIndex = -1; heading.focus({preventScroll: true}); } }, [selection]);
+  const focusedSelection = useRef<StaffSelection | null>(null);
+  useEffect(() => {
+    if (focusedSelection.current === selection) return;
+    focusedSelection.current = selection;
+    if ('hour' in selection && selection.returnShiftId) {
+      const index = shiftsInHour(shifts, selection.hour).findIndex(shift => shift.id === selection.returnShiftId);
+      const row = body.current?.querySelectorAll<HTMLButtonElement>('.b-list li button')[index];
+      if (row) { row.focus({preventScroll: true}); return; }
+    }
+    const heading = body.current?.querySelector('h2');
+    if (heading) { heading.tabIndex = -1; heading.focus({preventScroll: true}); }
+  }, [selection, shifts]);
   const time = (at: number | string) => formatClockTime(at, timeZone, lang === 'es' ? 'es-PR' : 'en-US');
   const selected = 'hour' in selection ? shiftsInHour(shifts, selection.hour) : [];
+  const fromHour = 'employeeId' in selection ? selection.fromHour : undefined;
   return <div ref={body} className="staff-inspection" lang={lang}>
-    <div className="staff-inspection__close"><BButton big kind="ghost" onClick={() => close?.()}>{t.close}</BButton></div>
+    <div className="staff-inspection__close">
+      {fromHour ? <BButton big kind="ghost" onClick={() => onSelect({hour: fromHour.hour, returnShiftId: fromHour.shiftId})}>{t.backToHour(time(fromHour.hour))}</BButton> : null}
+      <BButton big kind="ghost" onClick={() => close?.()}>{t.close}</BButton>
+    </div>
     {'employeeId' in selection ? <StaffingPersonDetails employeeId={selection.employeeId} shifts={shifts} open={open} timeZone={timeZone} lang={lang}/> : <>
       <h2>{time(selection.hour)} – {time(selection.hour + 3_600_000)}</h2>
-      <BList label={t.hour}>{selected.map(shift => <BRow key={shift.id} title={shift.employeeName} sub={`${time(shift.startAt)} – ${time(shift.endAt)} · ${shift.locationName}`} end={staffingStatus(shift, lang)} onClick={() => onSelect({employeeId: shift.employeeId})}/>)}</BList>
+      <BList label={t.hour}>{selected.map(shift => <BRow key={shift.id} title={shift.employeeName} sub={`${time(shift.startAt)} – ${time(shift.endAt)} · ${shift.locationName}`} end={staffingStatus(shift, lang)} onClick={() => onSelect({employeeId: shift.employeeId, fromHour: {hour: selection.hour, shiftId: shift.id}})}/>)}</BList>
       {!selected.length ? <p>{t.empty}</p> : null}
     </>}
   </div>;
