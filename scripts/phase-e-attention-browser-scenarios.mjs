@@ -157,6 +157,18 @@ export async function runScenario({app,context,page,engine,width,evidenceDirecto
    assert.equal((await q('SELECT * FROM employee_attention_operations WHERE employee_id=$1 AND operation_id=$2',[actor,unavailableOperation])).length,1);
    await schedule('&day='+scenario.sourceDate);const agenda=page.locator('#b-my-agenda:visible');await agenda.waitFor();
    const assigned=await agenda.locator('a[href]:visible').evaluateAll((links,id)=>links.filter(link=>new URL(link.href).searchParams.get('shift')===id).map(link=>({path:new URL(link.href).pathname,shift:new URL(link.href).searchParams.get('shift')})),scenario.sourceId);assert.deepEqual(assigned,[{path:'/app/schedule',shift:scenario.sourceId}],'The actual private assignment is visible before the source lock');
+   // The bell reads a schedule source only for a due notification. Routine
+   // publications created during workspace quiet hours otherwise wait until
+   // 07:00, so locking this source alone legitimately leaves an empty bell ready.
+   // Make only this owned actor/week's current event eligible for this outage
+   // scenario; do not change notification policy, reminders, or product clocks.
+   const dueEvents=await q(`UPDATE notifications SET due_at=LEAST(due_at,clock_timestamp()-interval '1 second')
+    WHERE employee_id=$1 AND source_kind='SCHEDULE' AND source_id=$2
+     AND environment='test' AND purpose='EVENT' AND cancelled_at IS NULL AND expires_at>clock_timestamp()
+    RETURNING id,due_at::text AS "dueAt",expires_at::text AS "expiresAt",due_at<=clock_timestamp() AS due`,[actor,scenario.week]);
+   assert.equal(dueEvents.length,1,'The source outage fixture has exactly one current actor/week schedule event');
+   assert.equal(dueEvents[0].due,true,'The source outage fixture event is due regardless of local quiet hours');
+   details.sourceOutageNotification={week:scenario.week,...dueEvents[0]};
    await blocker.query('BEGIN');await blocker.query('LOCK TABLE schedule_publication_revisions IN ACCESS EXCLUSIVE MODE');
    await schedule('&day='+scenario.sourceDate,true);assert.equal(await confirm().count(),0);assert.equal(await page.locator('#b-my-agenda').count(),0,'Unavailable source removes the actual private agenda');assert.equal(await page.locator('main a[href*="shift="]:visible').count(),0,'No current private shift row survives');assert(await page.getByRole('status').filter({hasText:'Schedule unavailable'}).isVisible());await screenshot('source-unavailable');
    await blocker.query('COMMIT');checks.push('Actual lock timeout renders unavailable and original-operation retry commits once; blocked weekly source displays no private assignments');
