@@ -15,6 +15,7 @@ rs.mock('./clean/top-bar-slot',()=>({useTopBarSlot:()=>null}));
 rs.mock('next/navigation',()=>({useSearchParams:()=>null}));
 import {Timecards} from './timecards';
 import {QuietSheet} from './quiet/quiet-sheet';
+import {BRow} from './owner-b/b-kit';
 import {CorpDuration, CorpTime} from './corp/corp';
 import {timecardDayBoundaries, type TimecardSource} from '../lib/timecards/project';
 const period={startDate:'2026-09-21',endDate:'2026-09-27'};
@@ -429,6 +430,21 @@ let media:{matches:boolean;listeners:(()=>void)[]};
 function phoneWindow(matches=true){media={matches,listeners:[]};rs.stubGlobal('window',Object.assign(new EventTarget(),{matchMedia:()=>({get matches(){return media.matches;},addEventListener:(_:string,l:()=>void)=>{media.listeners.push(l);},removeEventListener:()=>{}})}));}
 async function mountAll(){render();host.mounted=true;const cleanups=host.effects.map(effect=>effect());cleanup=()=>cleanups.forEach(c=>{if(typeof c==='function')c();});await flush();}
 const resize=(matches:boolean)=>{media.matches=matches;for(const listener of media.listeners)listener();};
+it('phone: puts the private fragment identity on the visible row, not its hidden legacy duplicate',async()=>{
+ phoneWindow();transport();await mountAll();
+ const markup=html();
+ expect(markup.match(/id="timecard-E1"/g)).toHaveLength(1);
+ expect(markup).toMatch(/<li[^>]*id="timecard-E1"[^>]*tabindex="-1"[^>]*class="b-li"/);
+});
+it.each(['done','escape'] as const)('phone: restores the visible Direction B row on %s without a remembered native opener',async kind=>{
+ phoneWindow();transport();await mountAll();
+ (control(n=>n.type===BRow&&n.props.title==='PRIVATE E1').onClick as ()=>void)();
+ const target={isConnected:true,getClientRects:()=>[{}],hasAttribute:()=>false,focus:rs.fn()};
+ const query=rs.fn((selector:string)=>selector.split(',').includes('button.b-row')?target:null);
+ Object.assign(document,{hasFocus:()=>true,getElementById:(id:string)=>id==='timecard-E1'?{querySelector:query}:null});
+ closeSheet(kind);
+ expect(target.focus).toHaveBeenCalledOnce();
+});
 // G89 (Nov 23, 2026): on phones the Team card's title carries the count, so the band doesn't also say "N people".
 it('phone: the number of people is said once, in the Team card',async()=>{
  phoneWindow();transport();await mountAll();

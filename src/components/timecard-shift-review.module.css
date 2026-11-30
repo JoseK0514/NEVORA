@@ -46,7 +46,7 @@
   max-width: 100%;
   color: var(--b-on-band);
 }
-:global(:is(#c-root, html) .app-shell[data-nv-b]) .review .actions :global(.timecard-absence-check) > button {
+:global(:is(#c-root, html) .app-shell[data-nv-b]) .review .actions :global(.timecard-absence-check) :is(button, a) {
   min-height: var(--b-btn-h);
   white-space: normal;
 }

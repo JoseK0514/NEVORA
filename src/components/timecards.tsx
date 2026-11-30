@@ -498,7 +498,7 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
       if(!restore||!activeView.current||document.visibilityState==='hidden'||!navigator.onLine||!document.hasFocus())return;
       const current=source.current;
       const row=openId&&current?.actorId===actorId&&performance.now()<validUntil.current&&current.cards.some(item=>item.card.employeeId===openId)
-        ?document.getElementById(`timecard-${openId}`)?.querySelector<HTMLButtonElement>('button.c-tc-person,button.c-row'):null;
+        ?document.getElementById(`timecard-${openId}`)?.querySelector<HTMLButtonElement>('button.c-tc-person,button.c-row,button.b-row'):null;
       const visible=(element:HTMLElement|null|undefined)=>!!element?.isConnected&&element.getClientRects().length>0&&!element.hasAttribute('disabled');
       const target=visible(row)?row:periodRef.current?.querySelector<HTMLElement>('button[aria-pressed="true"]')??periodRef.current?.querySelector<HTMLElement>('button');
       if(visible(target))target?.focus();
@@ -919,7 +919,7 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
               const parts=[tone||liveDot?null:row.text].filter(Boolean) as string[];
               // G47 (Nov 23, 2026): the row is named by what it shows (name, "You", status, hours), never a label that
               // rewrites it; the face's initials are aria-hidden.
-              return <BRow key={id} onClick={()=>setOpenId(id)} lead={<BAvatar name={name}/>}
+              return <BRow key={id} id={`timecard-${id}`} onClick={()=>setOpenId(id)} lead={<BAvatar name={name}/>}
                 title={name} chip={isOwn(item)?youChip:undefined}
                 sub={tone||liveDot||parts.length?<span className="c-tc-sub">{tone?<BChip tone={tone}>{NARROW_STATUS[row.text]?<><span className="c-tc-chip-full">{T.status(row.text)}</span><span className="c-tc-chip-short" aria-hidden="true">{T.status(NARROW_STATUS[row.text])}</span></>:T.status(row.text)}</BChip>:liveDot?<BStatusText dot={liveDot}>{T.status(row.text)}</BStatusText>:null}{parts.map((part,index)=><span key={part}>{index||tone||liveDot?' · ':''}{/* Gate check (Nov 23, 2026): at 320px "Jose approves this one" read "Jose approves thi…"; there it says "Jose approves" (screen readers keep the full line). */}{/ (approves this one|aprueba esta)$/.test(part)?<><span className="c-tc-chip-full">{part}</span><span className="c-tc-chip-short" aria-hidden="true">{part.replace(/ (this one|esta)$/,'')}</span></>:T.status(part)}</span>)}</span>:undefined}
                 end={hours?<b className="c-num c-tc-hours">{hours}</b>:undefined} chevron/>;
@@ -995,7 +995,7 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
               // BR-1: a person's time is the row figure here too, so it reads the same with Select on as in the list.
               const id=item.card.employeeId,name=item.card.employeeName,row=rowCue(item),hours=noTime(item)?'':compactHours(item.card.recordedNanoseconds);
               const excluded=picking?exclusionShort(item):null;
-              return <li key={id} id={`timecard-${id}`} tabIndex={-1}>{picking?<label className="c-row c-tc-pick" data-off={pickDisabled(item)||undefined}>
+              return <li key={id} id={bScreen?undefined:`timecard-${id}`} tabIndex={-1}>{picking?<label className="c-row c-tc-pick" data-off={pickDisabled(item)||undefined}>
                 <input type="checkbox" className="c-tc-box" aria-label={T.selectPerson(name)} title={exclusionShort(item)??undefined} checked={selected.includes(id)} disabled={pickDisabled(item)} onChange={e=>select(id,e.target.checked)}/>
                 <span className="c-row__main"><span className="c-row__title c-row__title--b">{name}</span><span className="c-row__detail"><span>{excluded??T.status(row.text)}</span></span></span>{hours?<span className="c-row__value"><CorpDuration>{hours}</CorpDuration></span>:null}
               </label>:<button type="button" className="c-row" onClick={()=>setOpenId(id)}>

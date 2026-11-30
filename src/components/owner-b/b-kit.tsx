@@ -113,8 +113,8 @@ export function BList({ children, label }: { children: ReactNode; label?: string
 
 /** One row: lead (avatar, icon or day), a title (with an optional chip beside it) over a 13.5px line, then a trailing value,
  * button or chevron. `wrap` puts `actions` on their own line under the text. */
-export function BRow({ lead, title, chip, sub, end, trail, href, onLinkClick, onClick, chevron, label, actions, extra }: {
-  lead?: ReactNode; title: ReactNode; chip?: ReactNode; sub?: ReactNode; end?: ReactNode; trail?: ReactNode; href?: string; onClick?: () => void; chevron?: boolean; label?: string;
+export function BRow({ id, lead, title, chip, sub, end, trail, href, onLinkClick, onClick, chevron, label, actions, extra }: {
+  id?: string; lead?: ReactNode; title: ReactNode; chip?: ReactNode; sub?: ReactNode; end?: ReactNode; trail?: ReactNode; href?: string; onClick?: () => void; chevron?: boolean; label?: string;
   actions?: ReactNode; extra?: ReactNode; onLinkClick?: MouseEventHandler<HTMLAnchorElement>;
 }) {
   const showChev = chevron ?? (!!(href || onClick) && !trail);
@@ -131,14 +131,14 @@ export function BRow({ lead, title, chip, sub, end, trail, href, onLinkClick, on
   </>;
   const cls = actions ? "b-row b-row--wrap" : "b-row";
   // A row with its own buttons keeps them outside the row's link, so each control is its own target.
-  if (trail || actions) return <li className="b-li"><div className={cls}>
+  if (trail || actions) return <li id={id} tabIndex={id ? -1 : undefined} className="b-li"><div className={cls}>
     {href ? <Link className="b-row__hit" href={href} aria-label={label}>{body}</Link> : <div className="b-row__hit">{body}</div>}
     {trail ? <span className="b-row__trail">{trail}</span> : null}
     {actions ? <span className="b-row__acts">{actions}</span> : null}
   </div></li>;
-  if (href) return <li className="b-li"><Link className={`${cls} b-row--link`} href={href} aria-label={label} onClick={onLinkClick}>{body}</Link></li>;
-  if (onClick) return <li className="b-li"><button type="button" className={`${cls} b-row--link`} aria-label={label} onClick={onClick}>{body}</button></li>;
-  return <li className="b-li"><div className={cls} role={label ? "group" : undefined} aria-label={label}>{body}</div></li>;
+  if (href) return <li id={id} tabIndex={id ? -1 : undefined} className="b-li"><Link className={`${cls} b-row--link`} href={href} aria-label={label} onClick={onLinkClick}>{body}</Link></li>;
+  if (onClick) return <li id={id} tabIndex={id ? -1 : undefined} className="b-li"><button type="button" className={`${cls} b-row--link`} aria-label={label} onClick={onClick}>{body}</button></li>;
+  return <li id={id} tabIndex={id ? -1 : undefined} className="b-li"><div className={cls} role={label ? "group" : undefined} aria-label={label}>{body}</div></li>;
 }
 
 export type BTone = "grey" | "amber" | "red" | "green" | "teal";
