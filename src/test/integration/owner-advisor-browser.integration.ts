@@ -9,6 +9,7 @@ import {
   seedOwnedApp,
   TEST_PASSWORD,
 } from "./owned-app-fixture";
+import { waitForAdvisorReadBeforeReload } from "./owner-advisor-readiness";
 import { hashPassword } from "../../lib/auth/password";
 import { fictionalProfile } from "../fixtures/shift-changes";
 // Each engine owns its fixture and the unchanged per-test budget, including cleanup.
@@ -282,6 +283,36 @@ it.sequential.each(["chromium", "webkit"] as const)("checks Owner Rondo AI again
               // The briefing scenario mutates loc-1. Keep that owned fixture current at every business-local hour,
               // independently of the earlier 08:00–12:00 proposal fixture and the ordering of loc-2 issues.
               await app.database.executor.query({ text: "UPDATE location_coverage_windows SET start_time='00:00',end_time='24:00' WHERE location_id='loc-1'", values: [] });
+              // A poll fired during the outgoing reload in Linux WebKit. Establish a
+              // completed, UI-applied real read before this deliberate settled-page reload.
+              let releaseReloadRead!: () => void;
+              let observedReloadRead!: () => void;
+              const releaseBody = new Promise<void>(resolve => { releaseReloadRead = resolve; });
+              const bodyHeld = new Promise<void>(resolve => { observedReloadRead = resolve; });
+              let reloadReadApplied = false;
+              const holdReloadRead = async (route: {request(): {method(): string}; fetch(): Promise<unknown>; fulfill(options: unknown): Promise<void>; continue(): Promise<void>}) => {
+                if (route.request().method() !== 'GET') return route.continue();
+                const response = await route.fetch();
+                observedReloadRead();
+                await releaseBody;
+                await route.fulfill({response});
+              };
+              await page.route('**/api/owner/advisor', holdReloadRead);
+              const reloadReady = waitForAdvisorReadBeforeReload(page, origin).then(receipt => {reloadReadApplied = true; return receipt;});
+              try {
+                await Promise.race([
+                  bodyHeld,
+                  reloadReady.then(() => {throw Error('Reload readiness completed before the held response');}),
+                ]);
+                await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))));
+                expect(reloadReadApplied, 'real protected response is held, so reload must not start').toBe(false);
+                releaseReloadRead();
+                const reloadRead = await reloadReady;
+                record('reload-read-applied', '/api/owner/advisor', JSON.stringify({...reloadRead, realResponseHeld: true}));
+              } finally {
+                releaseReloadRead();
+                await page.unroute('**/api/owner/advisor', holdReloadRead);
+              }
               await page.reload(); await page.getByText('Tools and saved work', {exact: true}).click();
               await page.getByText('Answers to typed questions are off', { exact: true }).waitFor();
               const attention = page.getByRole("region", { name: "Needs your attention", exact: true });
