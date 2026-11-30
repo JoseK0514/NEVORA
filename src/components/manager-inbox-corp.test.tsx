@@ -157,7 +157,7 @@ it('opens Time on the waiting pay period, and on the card when only one waits', 
 it('shows how late a running shift is, from the observation time', () => {
   const html = page({snapshot: ready([]), today: today([shift('s1', 'not_clocked_in')])});
   expect(html).toContain('Person s1');
-  expect(html).toContain('href="/app/employees/e-s1#person-who"');
+  expect(html).toContain('aria-label="View scheduled shift for Person s1"');
   expect(html).toContain('class="c-row__value c-row__value--red">2 h 30 min<');
 });
 
@@ -310,11 +310,11 @@ it('expands several planning tasks into their exact links in both layouts',()=>{
  expect(single).toContain(tasks[0].href);
 });
 
-it('opens the existing contact card without exposing phone data or changing scoped access',()=>{
+it('offers shift inspection without exposing phone data or changing scoped access',()=>{
  const props={snapshot:ready([]),today:today([shift('contact','not_clocked_in')])};
  const html=page(props);
- expect(html).toContain('href="/app/employees/e-contact#person-who"');
- expect(html).toContain('View employee: Person contact');
+ expect(html).not.toContain('href="/app/employees/e-contact#person-who"');
+ expect(html).toContain('View scheduled shift for Person contact');
  expect(html).not.toContain('Contact for Person contact');
  expect(html).not.toContain('tel:');
  expect(html).not.toContain('sms:');
@@ -329,4 +329,13 @@ it('lets keyboard arrivals from Home focus the named Things to do group', () => 
     const section = html.match(new RegExp('<section[^>]*id="b-todo-' + id + '"[^>]*>'))?.[0];
     expect(section).toContain('tabindex="-1"');
   }
+});
+
+it('opens shift details in place for a person who has not clocked in and preserves the day for a scoped manager', () => {
+  const running = shift('running', 'not_clocked_in');
+  const args = {snapshot: ready([]), today: today([running]), coverageFirst: true};
+  const owner = onlyB(page(args));
+  expect(owner).toContain('aria-label="View scheduled shift for ' + running.employeeName + '"');
+  expect(owner).not.toContain('#person-who');
+  expect(onlyB(page({...args,scoped:true}))).toContain('&amp;day=' + running.startAt.slice(0,10));
 });

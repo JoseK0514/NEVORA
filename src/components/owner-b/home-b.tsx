@@ -306,10 +306,10 @@ function NeedsYouCard({ value, connection, offline, gapRows, openHref, today, on
   const rows: ReactNode[] = [];
   if (gapRows.length) {
     const next = gapRows[0];
-    // Phase 8 (b.md #46): a row's button is the tinted pill, as on Things to do; the filled teal stays the page's one main action.
-    rows.push(<BRow key="gaps" lead={<BIcon tone="amber"><CalendarBlankIcon weight="bold" /></BIcon>} title={gapRows.length === 1 ? c.coverOne : c.coverMany}
-      sub={<>{`${c.next}${next.isToday ? c.nextToday : ""}`}<BWhen text={next.title} /></>} href={openHref}
-      trail={<BButtonLink href={next.href} kind="ghost" label={c.findCoverFor(next.title)}>{c.findCover}</BButtonLink>} />);
+    const single = gapRows.length === 1;
+    rows.push(<BRow key="gaps" lead={<BIcon tone="amber"><CalendarBlankIcon weight="bold" /></BIcon>} title={single ? c.coverOne : c.chooseShift}
+      sub={single ? <>{`${c.next}${next.isToday ? c.nextToday : ""}`}<BWhen text={next.title} /></> : c.openShiftCount(gapRows.length)}
+      href={openHref} trail={single ? <BButtonLink href={next.href} kind="ghost" label={c.findCoverFor(next.title)}>{c.findCover}</BButtonLink> : undefined} />);
   }
   // Nov 9, 2026: approved leave over a published shift: "Fill Maria Rivera’s shift" (one) or "Fill 2 shifts for approved
   // leave", opening the schedule with the person and the repair (or Things to do's Shifts to fill for several).

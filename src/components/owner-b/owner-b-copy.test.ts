@@ -31,8 +31,10 @@ it("keeps the compact Spanish Home and Pendientes action in its accessible name"
 });
 
 it("keeps Home coverage actions short and preserves the shift count", () => {
-  expect([OWNER_B_COPY.es.home.coverOne, OWNER_B_COPY.es.home.coverMany]).toEqual(["Cubrir turno", "Cubrir turnos"]);
-  expect([OWNER_B_COPY.en.home.coverOne, OWNER_B_COPY.en.home.coverMany]).toEqual(["Cover an open shift", "Cover open shifts"]);
+  expect(OWNER_B_COPY.en.home.openShiftCount(3)).toMatch(/3\sopen shifts/);
+  expect(OWNER_B_COPY.es.home.openShiftCount(3)).toMatch(/3\sturnos disponibles/);
+  expect([OWNER_B_COPY.es.home.coverOne, OWNER_B_COPY.es.home.chooseShift]).toEqual(["Cubrir turno", "Elige un turno para cubrir"]);
+  expect([OWNER_B_COPY.en.home.coverOne, OWNER_B_COPY.en.home.chooseShift]).toEqual(["Cover an open shift", "Choose a shift to cover"]);
 });
 
 it("uses Jose’s short wording only for the Spanish attendance figure on Home", () => {

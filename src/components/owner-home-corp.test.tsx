@@ -492,3 +492,15 @@ it("takes the external-payroll Owner directly to an ended timecard period withou
   const open = renderToStaticMarkup(<HomeB {...props} businessDay="2026-10-25" />);
   expect(open).not.toContain('href="/app/timecards?start=2026-10-19');
 });
+
+it('asks the Owner to choose which shift to cover when several need people', () => {
+  const gaps = ['West Office', 'Main Office'].map((place, index) => item('multi-' + index, 'COVERAGE_GAP', 'URGENT', 'scheduling', {
+    title: 'Position not covered at ' + place, detail: '2026-10-30 · all day · Need 1 employee', dateTime:'2026-10-30T13:00',
+    href: '/app/schedule/coverage?shift=multi-' + index,
+  }));
+  const out = onlyB(renderToStaticMarkup(<OwnerHomeCorp {...base} value={needsYou(gaps, '2026-10-30', [])} />));
+  const card = out.slice(out.indexOf('id="b-home-needs"'),out.indexOf('</section>',out.indexOf('id="b-home-needs"')));
+  expect(card).toContain('Choose a shift to cover');
+  expect(card).toContain('href="/app/inbox#todo-open"');
+  expect(card).not.toMatch(/href="\/app\/schedule\/coverage\?shift=multi/);
+});

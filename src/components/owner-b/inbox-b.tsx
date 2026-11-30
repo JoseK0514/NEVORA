@@ -10,6 +10,8 @@ import { ClockIcon } from "@phosphor-icons/react/dist/ssr/Clock";
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/ssr/PencilSimple";
 import { CalendarMinusIcon } from "@phosphor-icons/react/dist/ssr/CalendarMinus";
 import { UserMinusIcon } from "@phosphor-icons/react/dist/ssr/UserMinus";
+import type { TodayShift } from "@/lib/today/project";
+import { StaffingInspection, type StaffSelection } from "./staffing-inspection";
 import { usePrivateFragmentFocus } from "../private-fragment-focus";
 import { TimeOffDecisionForm } from "@/components/time-off-decision-form";
 import { LeaveDeclineAsk } from "@/components/leave-decline-ask";
@@ -36,7 +38,7 @@ import { ERROR_SCREENS_COPY } from "@/components/error-screens-copy";
  * page as its row; a time off request carries Decline and Approve, which post the same review action as the request's own
  * page and come back here. */
 
-type Row = { children?: Row[]; key: string; href: string; label: string; title: string; /** A swap's other person: the title draws both names round the swap glyph. */ swapWith?: string; detail?: string; value?: string; person?: string; lines?: string[]; quiet?: boolean };
+type Row = { currentShift?: { shift: TodayShift; timeZone: string }; children?: Row[]; key: string; href: string; label: string; title: string; /** A swap's other person: the title draws both names round the swap glyph. */ swapWith?: string; detail?: string; value?: string; person?: string; lines?: string[]; quiet?: boolean };
 type Group = { id: string; title: string; rows: Row[]; count?: number; note?: string };
 type Family = { id: string; title: string; groups: Group[] };
 type Filter = "all" | "card-open" | "review" | "card-requests";
@@ -219,6 +221,18 @@ export function LaterB({ ready, groups, statusLine, onRefresh, connection = "una
   </BScreen>;
 }
 
+function RunningShiftRow({row, current, lang}: {row: Row; current: NonNullable<Row["currentShift"]>; lang: OwnerBLang}) {
+  const [selection, setSelection] = useState<StaffSelection | null>(null);
+  const {shift, timeZone} = current;
+  return <>
+    <BRow lead={<BAvatar name={row.title} ring="late" />} title={row.title} sub={keepParts(row.detail, lang)}
+      chip={row.value ? <BStatusText label={`${ATTENDANCE[lang].notClockedIn} · ${row.value}`}>{row.value}</BStatusText> : undefined}
+      label={row.label} onClick={() => setSelection({employeeId: shift.employeeId})} />
+    {selection && <StaffingInspection selection={selection} onSelect={setSelection} onClose={() => setSelection(null)}
+      shifts={[shift]} open={[]} timeZone={timeZone} lang={lang} />}
+  </>;
+}
+
 function GroupCard({ group, items, staffing, checked, quiet, w }: { group: Group; items: Map<string, ActionItem>; staffing: StaffingState; checked: Set<string>; quiet?: boolean; w: Words }) {
   const { c, lang } = w, A = ATTENDANCE[lang];
   // Phase 4 (U03): a card that only lists what another reviewer decides carries no count pill.
@@ -244,9 +258,10 @@ function GroupCard({ group, items, staffing, checked, quiet, w }: { group: Group
       // Premium pass FA (final verification A #20, B #26): in the card titled "Not clocked in" every row is that state, so a
       // chip on each row said the title again; the row says for how long, quietly. Final polish (Nov 20, 2026): grey meta
       // with no dot (the amber dot beside "1 h" read as a second, different status from Team's chip).
+      if (row.currentShift) return <RunningShiftRow key={row.key} row={row} current={row.currentShift} lang={lang} />;
       if (group.id === "missed" || group.id === "not-clocked-in") return <BRow key={row.key} lead={<BAvatar name={row.title} ring="late" />} title={row.title}
         chip={row.value ? group.id === "not-clocked-in" ? <BStatusText label={`${A.notClockedIn} · ${row.value}`}>{row.value}</BStatusText>
-          : <BChip tone="amber" dot>{`${A.notClockedIn} · ${row.value}`}</BChip> : undefined} sub={keepParts(row.detail, lang)} href={row.href} />;
+          : <BChip tone="amber" dot>{`${A.notClockedIn} · ${row.value}`}</BChip> : undefined} sub={keepParts(row.detail, lang)} label={row.label} href={row.href} />;
       const item = items.get(row.key);
       const requestId = group.id === "time-off" ? requestIdOf(item) : null;
       if (requestId) {

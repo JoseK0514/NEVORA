@@ -32,7 +32,7 @@ import { RetryButton } from "@/components/kit/retry-button";
  * the Inbox before it, the same review links and the same count as Home and the sidebar badge. One card per kind with its
  * count; each row opens the full review, where the decision is made (no Approve or Decline in the list). */
 
-type Row = { children?: Row[]; key: string; href: string; label: string; title: string; swapWith?: string; detail?: string; value?: string; valueTone?: "red" | "soft" | "amber";
+type Row = { currentShift?: { shift: TodayShift; timeZone: string }; children?: Row[]; key: string; href: string; label: string; title: string; swapWith?: string; detail?: string; value?: string; valueTone?: "red" | "soft" | "amber";
   /** Phase 3 (MG-012): the person the request is from, when the title says more than their name (the row's avatar). */
   person?: string;
   /** Phase 4 (U09): further lines under the detail: the other shift of a swap, a cover request's result. */
@@ -195,10 +195,11 @@ function shiftRow(shift: TodayShift, timeZone: string, observedAt: string | unde
   const running = shift.status === "not_clocked_in";
   // R7 (copy row 9): the heading says Not clocked in or Missed clock-ins, so the line says only when the shift began or ended.
   const when = local(w, (running ? w.c.shiftBegan : w.c.shiftEnded)(clock(running ? shift.startAt : shift.endAt, timeZone)));
-  const href = scoped ? '/app/schedule?' + new URLSearchParams({ week: weekStartFor(businessDate(new Date(shift.startAt), timeZone)), location: shift.locationId }) : running ? `${entry.href}#person-who` : entry.href;
-  const label = scoped ? w.c.viewShiftFor(shift.employeeName) : running ? `${w.lang === "es" ? "Ver empleado" : "View employee"}: ${shift.employeeName}` : w.lang === "en" ? entry.label
-    : running ? w.c.contactFor(shift.employeeName, ATTENDANCE.es.notClockedIn) : w.c.reviewTimecardFor(shift.employeeName, ATTENDANCE.es.missed);
+  const day = businessDate(new Date(shift.startAt), timeZone);
+  const href = scoped || running ? '/app/schedule?' + new URLSearchParams({week: weekStartFor(day), location: shift.locationId, day}) : entry.href;
+  const label = scoped || running ? w.c.viewShiftFor(shift.employeeName) : w.lang === "en" ? entry.label : w.c.reviewTimecardFor(shift.employeeName, ATTENDANCE.es.missed);
   return { key: entry.key, href, label, title: shift.employeeName, detail: plain(showPlace ? `${when} · ${shift.locationName}` : when),
+    currentShift: running && !scoped ? {shift, timeZone} : undefined,
     value: running ? lateBy(shift, observedAt) : undefined, valueTone: "red" };
 }
 
