@@ -4,7 +4,7 @@ import { leaveWithDiscardGuard } from "./kit/use-discard-guard";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { finderJourney } from "@/lib/finder-journey";
 import { PRIVATE_SESSION_ENDED } from "@/lib/private-snapshot-client";
-import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { MagnifyingGlassIcon, XCircleIcon } from "@phosphor-icons/react/ssr";
 import type { UserRole } from "@/lib/domain";
@@ -120,6 +120,7 @@ export function CommandFinder({ role, payroll, context }: { role: UserRole; payr
   const [placeholder, setPlaceholder] = useState<string | null>(null);
   const [remote, setRemote] = useState<Remote>({ state: "idle", data: null, at: 0 });
   const hint = useRef<HTMLElement>(null);
+  const triggerNameId = useId();
   const pendingRead = useRef<AbortController | null>(null);
   const sessionEnded = useRef(false);
   function retireRead() { pendingRead.current?.abort(); pendingRead.current = null; }
@@ -245,8 +246,8 @@ export function CommandFinder({ role, payroll, context }: { role: UserRole; payr
   useEffect(() => { if (keyboard) document.getElementById(`command-finder-${current}`)?.scrollIntoView?.({ block: "nearest" }); }, [current, keyboard]);
 
   return <>
-    <button ref={trigger} type="button" className="command-finder-trigger" aria-label={F.trigger} onClick={event => open(event.currentTarget)} aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K">
-      <MagnifyingGlassIcon size={18} weight="bold" aria-hidden="true" /><span>{F.trigger}</span><kbd ref={hint} aria-hidden="true" suppressHydrationWarning />
+    <button ref={trigger} type="button" className="command-finder-trigger" aria-labelledby={`${triggerNameId}-label ${triggerNameId}-shortcut`} onClick={event => open(event.currentTarget)} aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K">
+      <MagnifyingGlassIcon size={18} weight="bold" aria-hidden="true" /><span id={`${triggerNameId}-label`}>{F.trigger}</span><kbd id={`${triggerNameId}-shortcut`} ref={hint} suppressHydrationWarning />
     </button>
     {dialogHost ? createPortal(<dialog ref={dialog} className="command-finder" aria-label={own ? F.dialogOwn : F.dialog} onClose={closed}
       onClick={event => { if (event.target === event.currentTarget) close(); }}>
