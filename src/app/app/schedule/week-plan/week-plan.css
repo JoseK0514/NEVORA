@@ -3,6 +3,7 @@
 }
 
 .wp__flow,
+.wp__review-head,
 .wp__row,
 .wp__copy {
   display: grid;
@@ -10,6 +11,7 @@
   min-width: 0;
 }
 
+.wp__review-head h2,
 .wp__flow > h2,
 .wp__flow p,
 .wp__row legend,
@@ -48,10 +50,17 @@
   font-weight: 600;
 }
 
-.wp .c-field__input {
+.wp .wp__field .c-field__input,
+.wp .wp__location .c-field__input {
+  box-sizing: border-box;
   width: 100%;
   min-width: 0;
   min-height: 44px;
+  padding-inline: var(--b-space-12);
+}
+
+.wp :is(.wp__field, .wp__location) select.c-field__input {
+  padding-inline-end: var(--b-space-40);
 }
 
 .wp__presets,
@@ -92,11 +101,42 @@
   border-top: 1px solid var(--wp-border);
 }
 
-.wp__preview-day summary {
-  padding-block: var(--b-space-12);
-  cursor: pointer;
+.wp :is(.wp__preview-day, .wp__day-override) > summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--b-space-8);
+  padding: var(--b-space-12);
   min-height: 44px;
-  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.wp :is(.wp__preview-day, .wp__day-override) > summary::-webkit-details-marker {
+  display: none;
+}
+
+.wp__day-override {
+  min-width: 0;
+}
+
+.wp__day-override[open] {
+  flex-basis: 100%;
+}
+
+.wp__review-head h2 {
+  font-size: var(--b-fs-title-sm);
+  font-weight: 650;
+}
+
+.wp summary svg,
+.wp__shift-toggle svg {
+  flex: none;
+}
+
+.wp details[open] > summary svg,
+.wp__shift-toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
 }
 
 .wp__preview-day ul {
@@ -135,7 +175,10 @@
   justify-self: start;
 }
 
-.wp__error { color: var(--b-danger-ink, var(--b-ink)); }
+.wp__error {
+  color: var(--b-danger-ink, var(--b-ink));
+  font-weight: 600;
+}
 .wp__hint { color: var(--b-ink2); }
 .wp__mobile-week { display: none; }
 

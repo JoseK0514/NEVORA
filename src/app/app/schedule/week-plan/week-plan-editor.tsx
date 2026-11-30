@@ -1,5 +1,6 @@
 'use client';
 
+import { CaretDownIcon } from '@phosphor-icons/react/dist/ssr/CaretDown';
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { CorpBody, CorpButton, CorpButtonLink, CorpCard } from '@/components/corp/corp';
 import { formatTime, formatTimeRange } from '@/lib/date-utils';
@@ -27,9 +28,9 @@ function timeOptions(value: string, allowed: string[], lang: ScheduleLang) {
   return [...new Set([...allowed, value])].sort().map(time => <option key={time} value={time}>{times(formatTime(time), lang)}</option>);
 }
 
-function RowFields({ row, lang, positions, onChange, onRemove }: {
+function RowFields({ row, lang, positions, onChange, onRemove, onSplit }: {
   row: EditorRow; lang: ScheduleLang; positions: { id: string; name: string }[];
-  onChange: (patch: Partial<ShiftPlanRow>) => void; onRemove: () => void;
+  onChange: (patch: Partial<ShiftPlanRow>) => void; onRemove: () => void; onSplit?: (day: number) => void;
 }) {
   const t = weeklyPlanCopy[lang];
   const days = shiftTimesCopy[lang];
@@ -64,7 +65,15 @@ function RowFields({ row, lang, positions, onChange, onRemove }: {
         {positions.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
       </select></div>}
     </div>
-    <CorpButton type="button" kind="secondary" onClick={onRemove}>{t.remove}</CorpButton>
+    <div className="wp__actions">
+      {onSplit && row.days.length > 1 && <details className="wp__day-override">
+        <summary>{t.changeDay}<CaretDownIcon size={16} weight="bold" aria-hidden="true" /></summary>
+        <div className="wp__day-options">
+          {PLAN_DAYS.filter(day => row.days.includes(day)).map(day => <CorpButton key={day} kind="secondary" onClick={() => onSplit(day)}>{days.dayLong[day]}</CorpButton>)}
+        </div>
+      </details>}
+      <CorpButton type="button" kind="secondary" onClick={onRemove}>{t.remove}</CorpButton>
+    </div>
   </div>;
 }
 
@@ -101,11 +110,24 @@ export function WeekPlanEditor({ weekStart, locationId, lang, locations, positio
     setError(null);
     setCopied(false);
   };
+  const focusRow = (key: number) => {
+    setEditingRow(key);
+    requestAnimationFrame(() => document.getElementById(editorId + '-row-' + key)?.querySelector<HTMLElement>('select')?.focus());
+  };
+
   const addRow = (days?: number[]) => {
     const key = nextRow.current++;
-    setEditingRow(key);
     change([...current.rows, { ...blank(days), key }]);
-    requestAnimationFrame(() => document.getElementById(editorId + '-row-' + key)?.querySelector<HTMLElement>('input,select')?.focus());
+    focusRow(key);
+  };
+
+  const splitDay = (row: EditorRow, day: number) => {
+    const key = nextRow.current++;
+    change(current.rows.flatMap(item => item.key === row.key ? [
+      { ...row, days: row.days.filter(selected => selected !== day) },
+      { ...row, days: [day], key },
+    ] : [item]));
+    focusRow(key);
   };
 
   const command = (selection: Edited[]) => parseWeeklyShiftPlan({ weekStart, locations: selection.map(place => ({
@@ -169,7 +191,21 @@ export function WeekPlanEditor({ weekStart, locationId, lang, locations, positio
 
   const formatter = new Intl.DateTimeFormat(dateLocale[lang], { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'UTC' });
   if (mode !== 'edit') return <div className="wp__flow">
-    <h2 ref={heading} tabIndex={-1}>{mode === 'saved' ? (justSaved ? t.saved : t.view) : t.preview}</h2>
+    <CorpCard as="div">
+      <CorpBody>
+        <div className="wp__review-head">
+          <h2 ref={heading} tabIndex={-1}>{mode === 'saved' ? (justSaved ? t.saved : t.view) : t.preview}</h2>
+          {error && <p role="alert" className="wp__error">{t[error]}</p>}
+          <div className="wp__actions">
+            {mode === 'preview' && error !== 'changed' && error !== 'access' && <CorpButton type="button" disabled={busy} onClick={save}>{busy ? t.saving : t.save}</CorpButton>}
+            {error === 'changed' && <CorpButton type="button" onClick={() => window.location.reload()}>{t.reload}</CorpButton>}
+            {(error === 'access' || mode === 'saved') && <CorpButtonLink href={backHref}>{t.back}</CorpButtonLink>}
+            {error !== 'access' && <CorpButton type="button" kind="secondary" disabled={busy} onClick={edit}>{t.edit}</CorpButton>}
+          </div>
+          {mode === 'saved' && <p role="status" className="wp__hint">{t.private}</p>}
+        </div>
+      </CorpBody>
+    </CorpCard>
     {drafts.filter(place => reviewIds.includes(place.id)).map(place => {
       const shifts = previewWeeklyShiftPlan(weekStart, place.rows, locations.find(location => location.id === place.id)!.assignments);
       return <CorpCard key={place.id} label={placeName(place.id)}>
@@ -179,9 +215,14 @@ export function WeekPlanEditor({ weekStart, locationId, lang, locations, positio
           {!place.rows.length && <p>{t.emptyPreview}</p>}
           {shifts.days.filter(day => day.slots.length).map(day => (
             <details key={day.date} className="wp__preview-day">
-              <summary>{formatter.format(new Date(day.date + 'T12:00:00Z'))} <span>{t.planned(
-                day.slots.reduce((count, slot) => count + slot.open, 0), day.slots.reduce((count, slot) => count + slot.assigned, 0)
-              )}</span></summary>
+              <summary>
+                <div>
+                  <strong>{formatter.format(new Date(day.date + 'T12:00:00Z'))}</strong>
+                  <span>{t.planned(day.slots.reduce((count, slot) => count + slot.open, 0),
+                    day.slots.reduce((count, slot) => count + slot.assigned, 0))}</span>
+                </div>
+                <CaretDownIcon size={16} weight="bold" aria-hidden="true" />
+              </summary>
               <ul>
                 {day.slots.map(slot => <li key={JSON.stringify([slot.startTime, slot.endTime, slot.positionId])}>
                   <div>
@@ -199,15 +240,6 @@ export function WeekPlanEditor({ weekStart, locationId, lang, locations, positio
         </CorpBody>
       </CorpCard>;
     })}
-    {error && <p role="alert" className="wp__error">{t[error]}</p>}
-    <div className="wp__actions">
-      {mode === 'preview' && error !== 'changed' && error !== 'access' && <CorpButton type="button" disabled={busy} onClick={save}>{busy ? t.saving : t.save}</CorpButton>}
-      {error === 'changed' && <CorpButton type="button" onClick={() => window.location.reload()}>{t.reload}</CorpButton>}
-      {error === 'access' && <CorpButtonLink href={backHref}>{t.schedule}</CorpButtonLink>}
-      {mode === 'saved' && <CorpButtonLink href={backHref}>{t.schedule}</CorpButtonLink>}
-      {error !== 'access' && <CorpButton type="button" kind="secondary" disabled={busy} onClick={edit}>{t.edit}</CorpButton>}
-    </div>
-    {mode === 'saved' && <p role="status" className="wp__hint">{t.private}</p>}
   </div>;
 
   return <form onSubmit={preview} className="wp__flow">
@@ -231,9 +263,11 @@ export function WeekPlanEditor({ weekStart, locationId, lang, locations, positio
                 aria-expanded={expanded} aria-controls={panel} aria-label={`${hours} ${selectedDays} · ${expanded ? t.hideHours : t.edit}`} onClick={() => setEditingRow(expanded ? null : row.key)}>
                 <strong>{hours}</strong>
                 <span>{selectedDays}</span>
+                <CaretDownIcon size={16} weight="bold" aria-hidden="true" />
               </button>}
               <div id={panel} hidden={!expanded}>{expanded && <RowFields row={row} lang={lang} positions={positions}
                 onChange={patch => change(current.rows.map(item => item.key === row.key ? { ...item, ...patch } : item))}
+                onSplit={current.rows.length < MAX_PLAN_ROWS ? day => splitDay(row, day) : undefined}
                 onRemove={() => {
                   change(current.rows.filter(item => item.key !== row.key));
                   requestAnimationFrame(() => previewButton.current?.focus());

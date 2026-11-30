@@ -62,6 +62,8 @@ it('builds and reopens a private two-location week in English and Spanish', asyn
         const place = appView.getByLabel(es ? 'Local' : 'Location', { exact: true });
         await place.selectOption('loc-2');
         await appView.locator('.wp__shift-toggle').nth(2).click();
+        await appView.locator('.wp__day-override summary').filter({ hasText: es ? 'Cambiar un día' : 'Change one day' }).click();
+        await button(es ? 'sábado' : 'Saturday').click();
         await appView.getByLabel(start, { exact: true }).selectOption('10:00');
         const fit = async () => expect(await appView.evaluate((element: HTMLElement) => ({
           scroll: element.scrollWidth - element.clientWidth,
@@ -95,10 +97,13 @@ it('builds and reopens a private two-location week in English and Spanish', asyn
         await button(es ? 'Guardar esta semana' : 'Save this week').click();
         await appView.getByRole('heading', { name: es ? 'Esta semana quedó guardada' : 'This week is saved' }).waitFor();
         const [drafts, assigned] = await Promise.all([
-          q("SELECT location_id AS id, rows->2->>'startTime' AS start FROM weekly_shift_plans WHERE week_start=$1 ORDER BY location_id", [week]),
+          q(`SELECT location_id AS id,
+            (SELECT r->>'startTime' FROM jsonb_array_elements(rows) r WHERE r->'days' @> '[6]' AND r->>'endTime'='13:00') AS saturday,
+            (SELECT r->>'startTime' FROM jsonb_array_elements(rows) r WHERE r->'days' @> '[0]' AND r->>'endTime'='13:00') AS sunday
+            FROM weekly_shift_plans WHERE week_start=$1 ORDER BY location_id`, [week]),
           q('SELECT id FROM schedules WHERE week_start=$1', [week]),
         ]);
-        expect(drafts).toEqual([{ id: 'loc-1', start: '09:00' }, { id: 'loc-2', start: '10:00' }]);
+        expect(drafts).toEqual([{ id: 'loc-1', saturday: '09:00', sunday: '09:00' }, { id: 'loc-2', saturday: '10:00', sunday: '09:00' }]);
         expect(assigned).toEqual([]);
         await page.reload();
         await appView.getByRole('heading', { name: es ? 'Plan de esta semana' : 'This week’s plan' }).waitFor();
@@ -106,6 +111,7 @@ it('builds and reopens a private two-location week in English and Spanish', asyn
         await day.click();
         await appView.getByRole('link', { name: es ? 'Asignar turno' : 'Assign shift', exact: true }).first().click();
         await page.waitForURL((url: URL) => url.pathname === '/app/schedule/new' && url.searchParams.get('start') === '09:00' && url.searchParams.get('locationId') === 'loc-1');
+        await page.locator('#create-shift-form').waitFor();
         expect(errors).toEqual([]);
       } catch (error) {
         await writeFile(`${evidence}/${lang}-browser-failure.txt`, await page.locator('body').innerText());
