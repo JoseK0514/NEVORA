@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "date": "2026-11-30",
   "scope": "Development web source only. Module availability and hosted services require separate acceptance. Native and production deployment are separate.",
-  "sourceSha": "ab9168aeeac36baf83a782c26c937785314bdc97",
-  "applicationHash": "5839c2c0169f2a74ebf3dc786a3e23d5b7bf50240c74502a6705915d7d5e3fec",
+  "sourceSha": "a27f8dff687e39d42fac8f5f9a9af884cc31a6b8",
+  "applicationHash": "71f9a0a7653f31e0c9cb52bfb740917efd3e2f82f4ef14dd16abd7e4a13e3637",
   "sourceIndex": {
     "path": "docs/guides/web/sources.json",
     "sha256": "11e7e3865b4f123805c664967ef91d2e050caa3e85fe0fbfe6000a7842176b56"
@@ -14,7 +14,7 @@
       "title": "NEVORA Owner web guide",
       "markdown": {
         "path": "docs/guides/web/owner.md",
-        "sha256": "70ccca1203ca6c1aefd3674bed38df17760c8838e9cd5693c2247597991a7994"
+        "sha256": "15ca9e198034919c0ed11f84bb1cdfbccc8c9c5e30113971fd01f4eaa297f03e"
       },
       "evidence": [
         {
@@ -91,7 +91,7 @@
         },
         {
           "path": "src/components/delegated-time-correction-form.tsx",
-          "sha256": "c9747ddb37316222a640d7521b3c92139b35570867d3c0da2ab049189a5234b7"
+          "sha256": "f18f1f830fc9590c47c13d70e67f5b8c83d7535fbe0c0368acd8831d1a2f2425"
         },
         {
           "path": "src/lib/payroll-export/service.ts",
@@ -264,8 +264,8 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/owner.pdf",
-        "sha256": "6cb304f3b88a8a0d96a5062bd623bef7c3032d311a3c32969b2d4af0f5174861",
-        "pageCount": 10
+        "sha256": "45241021411d526ca0c15b6bca1522cf3bca1b477dc3f6144390bbf8877baaa0",
+        "pageCount": 11
       }
     },
     {
@@ -330,7 +330,7 @@
         },
         {
           "path": "src/components/delegated-time-correction-form.tsx",
-          "sha256": "c9747ddb37316222a640d7521b3c92139b35570867d3c0da2ab049189a5234b7"
+          "sha256": "f18f1f830fc9590c47c13d70e67f5b8c83d7535fbe0c0368acd8831d1a2f2425"
         },
         {
           "path": "src/lib/payroll/source-coverage.ts",
@@ -399,7 +399,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/manager-lead.pdf",
-        "sha256": "8fd31df35ece3094c7c11c23adf818f0a94e2ac03d89ddc1e063b8cac52e4128",
+        "sha256": "88d24f091ade106c41f8401834394c0eb2aaa9e3ffbf83ad70a169e072d1c7a2",
         "pageCount": 5
       }
     },
@@ -518,7 +518,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/employee.pdf",
-        "sha256": "e0d45801033f14427ac869c610d2d620f3ccccb8f4a079d93c294cfe6048184c",
+        "sha256": "7c4b9865363c4c74cdfa3da56c95a650c9ea2f33e597b09f4c31157e74448742",
         "pageCount": 4
       }
     },
@@ -693,7 +693,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/rondo.pdf",
-        "sha256": "ac0d7dda1e63f0325a45db5d043c1fa297e5cea77e61f99d8debd32d45edccee",
+        "sha256": "209275c53c032be3ef2dfec8fc654ca9c2e580976dd23919ae208ac95b089b62",
         "pageCount": 5
       }
     },
@@ -956,7 +956,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/developer.pdf",
-        "sha256": "dd5be9f91eabdd382beebb42f92c05e32445163cccd8bdf01558707823d35209",
+        "sha256": "adea20f97f4df4514ed2b98d7432740648e18dc5cffe3d20864799245fd1491e",
         "pageCount": 7
       }
     },
@@ -1159,7 +1159,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/operations.pdf",
-        "sha256": "34e28053ccf79c39ce0000be140ca9eaacfd8b579cce783af0c385ed10f8393d",
+        "sha256": "920d7e18d7395ebcb49915b667374fe9e91a4975fe0c04b67efa169c58c48e83",
         "pageCount": 7
       }
     }
