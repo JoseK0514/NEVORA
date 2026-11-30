@@ -202,13 +202,14 @@ it.each([["en", "es"], ["es", "en"], ["en", "en"]] as const)("a new period read 
   expect(result.periodReview?.attendance.employees[0].issues).toEqual(["pending_correction"]);
 });
 
-it("attaches the recommended period rather than a different period read later", async () => {
-  const d = dependencies(), first = period(), second = period("2026-10-03", "2026-10-04");
+it.each(["ready", "disabled"] as const)("attaches the recommended period and follows its pay status (%s)", async payState => {
+  const d = dependencies(), first = { ...period(), payroll: { state: payState, runs: [] } };
+  const second = period("2026-10-03", "2026-10-04");
   d.tool.mockImplementation(async call => ({ observedAt, partial: false, sources: [], data: {}, ...(call.name === "attendance_payroll_review" ? { periodReview: call.args.startDate === first.startDate ? first : second } : {}) }));
   let turn = 0;
   const result = await investigate(config, [], "", "Compare periods; recommend the first", { ...d, fetch: async () => Response.json(++turn <= 2 ? { output: [turn === 1 ? periodCall("first") : periodCall("second", "2026-10-03", "2026-10-04")] } : decisionReply(periodDecision())) });
   expect(result.periodReview).toEqual(first);
-  expect(result.text).toContain("Payroll financial readiness remains unverified");
+  expect(result.text.includes("Payroll financial readiness remains unverified")).toBe(payState === "ready");
 });
 
 it.each([false, true])("does not attach an unrelated or ambiguous period to a structured recommendation: %s", async ambiguous => {
