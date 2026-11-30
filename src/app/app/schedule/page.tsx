@@ -225,7 +225,7 @@ export default async function SchedulePage({
             <span className="c-sched-actions">
               {scopedMore(false)}
               {scopedPublish ? <CorpButtonLink href={scopedPublish} size="sm" kind="secondary">{t.publish}</CorpButtonLink> : null}
-              <CorpButtonLink href={scopedAddFromRoster} size="sm" aria-label={t.withWeek(t.addShift, formatWeekRange(weekStart))}><PlusIcon size={15} weight="bold" aria-hidden="true" />{t.addShift}</CorpButtonLink>
+              <CorpButtonLink href={scopedAddFromRoster} size="sm" className="c-sched-add-week" aria-label={t.withWeek(t.addShift, formatWeekRange(weekStart))}><PlusIcon size={15} weight="bold" aria-hidden="true" />{t.addShift}</CorpButtonLink>
             </span>
           </>}
           sub={<><span className="c-sched-sub__long">{scopedTodayLong}</span><span className="c-sched-sub__short">{shortDay(today, lang)}</span></>} />
@@ -569,7 +569,7 @@ export default async function SchedulePage({
     }),
     notes: <>
       {buildWeekLinks}
-      <div className="c-sched-week-tasks">{fillWeek("c-btn c-btn--secondary c-btn--sm fw-open")}{publishAction}</div>
+      <div className="c-sched-week-tasks">{fillWeek("b-btn b-btn--ghost fw-open")}{publishAction}</div>
       {planningCard("phone-planning-week")}
       {repairNote("b")}
       <ScheduleRouteFeedback lang={lang} error={params.error} warning={params.warning} scoped={!confirmedResult} reviewChange={hasResultHint && !confirmedResult} dismissHref={dismissHref}/>
@@ -590,12 +590,12 @@ export default async function SchedulePage({
             subtitle's line (phones, by CSS); the subtitle no longer repeats how many locations there are. */}
           {locationMenu(false)}
           <span className="c-sched-actions">
-            {fillWeek("c-btn c-btn--secondary c-btn--sm fw-open")}
+            {fillWeek("b-btn b-btn--glass fw-open")}
             <ActionMenu id="schedule-more-actions" label={t.more} title={t.options} ariaLabel={t.moreAria} triggerClassName="c-icon-btn c-sched-more" triggerContent={<DotsThreeIcon weight="bold" className="c-ic" aria-hidden="true" />}>
               {moreItems}
             </ActionMenu>
             {publishAction}
-            <CorpButtonLink href={addFromRoster} kind="secondary" size="sm" aria-label={t.withWeek(t.addShift, formatWeekRange(weekStart))}><PlusIcon size={15} weight="bold" aria-hidden="true" />{t.addShift}</CorpButtonLink>
+            <CorpButtonLink href={addFromRoster} kind="secondary" size="sm" className="c-sched-add-week" aria-label={t.withWeek(t.addShift, formatWeekRange(weekStart))}><PlusIcon size={15} weight="bold" aria-hidden="true" />{t.addShift}</CorpButtonLink>
           </span>
         </>}
         sub={<><span className="c-sched-sub__long">{todayLong}</span><span className="c-sched-sub__short">{todayShort}</span></>} />

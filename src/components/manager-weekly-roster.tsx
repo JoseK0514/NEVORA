@@ -35,7 +35,7 @@ import { keepWhole } from "../lib/keep-whole";
 import { WarningIcon } from "@phosphor-icons/react/dist/ssr/Warning";
 import { EyeSlashIcon } from "@phosphor-icons/react/dist/ssr/EyeSlash";
 import { faceTint } from "@/lib/face-tint";
-import { ShiftDayBoard, ShiftWeekGrid } from "./shift-week-board";
+import { BoardCoverage, CoverHost, ShiftDayBoard, ShiftWeekGrid } from "./shift-week-board";
 import type { ShiftBoard } from "@/app/app/schedule/shift-board-model";
 import { compactRange, BAvatar, BButtonLink, BCard, BChip, BHero, BIcon, BList, BRow, BScreen, BSegs, BStack, BStatusText } from "./owner-b/b-kit";
 import { axisPlace, dayAxis, type AxisPlace } from "../lib/scheduling/day-axis";
@@ -243,6 +243,7 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
   const nowClock = corp?.observedAt ? businessClock(corp.observedAt, timeZone) : null;
   const ended = (open: RosterOpenShift) => open.date < today
     || (open.date === today && nowClock !== null && !overnight(open) && !open.endTime.startsWith("00:00") && open.endTime.slice(0, 5) <= nowClock);
+  const phoneCoverage = shiftBoard?.board.open ?? openShifts.filter(row => !ended(row));
   // Quiet (v4, approved Oct 23): the week strip, then the chosen day: avatar, name, "8:00 AM – 4:00 PM · Front desk".
   // Gaps G12 (Nov 23, 2026): every roster row is named by what it shows (the person, the time, the place, the state), with no
   // aria-label that says it in other words ("Edit …'s shift", "Find cover for the open shift…").
@@ -562,6 +563,20 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
     {absences.state === "unavailable" || employees.some(employee => !absenceKnown(employee.id)) ? <p className="b-state" role="status">{t.timeOffUnavailableReload}</p> : null}
     {corp && <Link className="b-add" href={withRosterReturn(corp.addShiftHref, weekView)}><PlusIcon size={18} weight="bold" aria-hidden="true" />{t.addShift}</Link>}
   </BCard>;
+  // The date and Today label wrap independently in the day card.
+  const phoneSchedule = employees.length ? focus === "all" ? weekAgenda : <BCard id="b-schedule-day" title={<BSegs parts={[phoneDay === today ? t.today : null, t.cardDay(phoneDay)]} />} meta={<span className="c-num">{`${t.shifts(bRows.length)}${corpHours ? ` · ${corpHours}` : ""}`}</span>}>
+    {fullWeekControl}
+    {shiftBoard ? <ShiftDayBoard board={shiftBoard.board} date={phoneDay} returnTo={rosterView} /> : <>
+      {bRows.length ? <BList label={t.shiftsOn(t.longWeekday(phoneDay))}>{(showAll ? bRows : bRows.slice(0, SHOWN_B)).map(row => row.node)}</BList> : <p className="b-state">{t.nothingScheduled}</p>}
+      {!showAll && bRows.length > SHOWN_B ? <button type="button" className="b-add" onClick={() => setMoreDay(phoneDay)}>{t.showMore(bRows.length - SHOWN_B)}</button> : null}
+    </>}
+    {absences.state === "unavailable" || employees.some(employee => !absenceKnown(employee.id)) ? <p className="b-state" role="status">{t.timeOffUnavailableReload}</p> : null}
+    {dayAbsences.length ? <BList label={t.approvedTimeOffOn(t.longWeekday(phoneDay))}>{dayAbsences.map(({ employee, rows }) =>
+      <BRow key={employee.id} lead={<BAvatar name={employee.name} />} title={employee.name} sub={absenceText(rows, t)} />)}</BList> : null}
+    {phoneAdd ? <Link className="b-add" href={phoneAdd}>
+      <span className="b-ico b-ico--teal" aria-hidden="true"><PlusIcon size={18} weight="bold" /></span>{t.addShift}
+    </Link> : null}
+  </BCard> : <BCard label={t.team}><p className="b-state">{t.addPeople}</p><Link className="b-add" href="/app/employees">{t.goToTeam}</Link></BCard>;
   const bScreen = b && corp ? <BScreen>
     <BHero title={t.schedule} titleId="b-schedule-title" sub={b.sub} right={b.actions}>
       <div className="b-hrow">{b.location}</div>
@@ -574,19 +589,18 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
             <NavigationLink scroll={false} intent="full" className="b-week__arrow" href={corp.nextHref} aria-label={t.nextWeek}><CaretRightIcon size={18} weight="bold" aria-hidden="true" /></NavigationLink></span></div>
         <div className="b-week__days" role="group" aria-label={t.scheduleDay}>{dates.map(date => {
           const shifts = shiftsOn(date).length, dayOpen = openShifts.filter(row => row.date === date);
-          const total = shifts + dayOpen.length, open = dayOpen.filter(row => !ended(row)).length;
+          const total = shifts + dayOpen.length, open = phoneCoverage.filter(row => row.date === date).length;
           const day = t.dayLabel(date);
           // Recheck (Nov 23, 2026): the name starts with what the button shows ("Mon 16"), and the rest is hidden text, so the
           // spoken name never differs from the visible one (axe label-content-name-mismatch on every day).
-          return <button key={date} type="button" className="b-week__d" aria-pressed={focus === date} data-today={date === today || undefined}
+          return <button key={date} type="button" className="b-week__d" aria-pressed={focus === date} aria-current={date === today ? "date" : undefined}
             onClick={() => setFocus(date)}>
             <span>{day.weekday}</span><span className="sr-only"> </span><b className="c-num">{Number(date.slice(8))}</b>
             <span className="sr-only">{`${date === today ? t.todaySr : ""}, ${total ? t.shifts(total) : t.noShifts}${open ? `, ${t.openShiftsCount(open)}` : ""}`}</span>
-            <i aria-hidden="true" className={open ? "gap" : shifts ? "has" : undefined} />
+            {open ? <WarningIcon className="b-week__gap" size={12} weight="bold" aria-hidden="true" /> : <i aria-hidden="true" className={shifts ? "has" : undefined} />}
           </button>;
         })}</div>
-        {/* Review B1 (NV-089): the amber dot is explained once. */}
-        {openShifts.some(row => !ended(row)) ? <p className="b-week__legend"><i aria-hidden="true" />{t.openShifts}</p> : null}
+        {phoneCoverage.length ? <p className="b-week__legend"><WarningIcon className="b-week__gap" size={12} weight="bold" aria-hidden="true" />{t.openShifts}</p> : null}
         {/* Nov 9, 2026: required minutes covered this week (staffing, positions and lead apart), replacing the day bar that
           divided assigned rows by assigned-plus-open rows. Open shifts keep their own count on each day. */}
         {b.coverage !== undefined && !shiftBoard ? b.coverage ? <CoverageFigures coverage={b.coverage} variant="glass" label={t.coveredThisWeek} />
@@ -599,19 +613,10 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
         // Phase 8 (a.md #33): the warning glyph is for failures; a week the team can't see yet is the amber "not seen" glyph.
         <BRow key={row.id} lead={<BIcon tone="amber"><EyeSlashIcon weight="bold" /></BIcon>} title={row.title} sub={row.detail} href={row.href} label={row.label}
           end={<span className="b-link">{row.action}<CaretRightIcon size={16} weight="bold" aria-hidden="true" /></span>} chevron={false} />)}</BList></BCard> : null}
-      {/* Premium pass FA (final verification A #10, B #8): "Today" and the date wrap whole, never "Today ·" over the date. */}
-      {employees.length ? focus === "all" ? weekAgenda : <BCard id="b-schedule-day" title={<BSegs parts={[phoneDay === today ? t.today : null, t.cardDay(phoneDay)]} />} meta={<span className="c-num">{`${t.shifts(bRows.length)}${corpHours ? ` · ${corpHours}` : ""}`}</span>}>
-        {fullWeekControl}
-        {shiftBoard ? <ShiftDayBoard board={shiftBoard.board} date={phoneDay} returnTo={shiftBoard.returnTo} weekStart={shiftBoard.weekStart} /> : <>
-        {bRows.length ? <BList label={t.shiftsOn(t.longWeekday(phoneDay))}>{(showAll ? bRows : bRows.slice(0, SHOWN_B)).map(row => row.node)}</BList> : <p className="b-state">{t.nothingScheduled}</p>}
-        {!showAll && bRows.length > SHOWN_B ? <button type="button" className="b-add" onClick={() => setMoreDay(phoneDay)}>{t.showMore(bRows.length - SHOWN_B)}</button> : null}</>}
-        {absences.state === "unavailable" || employees.some(employee => !absenceKnown(employee.id)) ? <p className="b-state" role="status">{t.timeOffUnavailableReload}</p> : null}
-        {dayAbsences.length ? <BList label={t.approvedTimeOffOn(t.longWeekday(phoneDay))}>{dayAbsences.map(({ employee, rows }) =>
-          <BRow key={employee.id} lead={<BAvatar name={employee.name} />} title={employee.name} sub={absenceText(rows, t)} />)}</BList> : null}
-        <Link className="b-add" href={phoneAdd!}>
-          <span className="b-ico b-ico--teal" aria-hidden="true"><PlusIcon size={18} weight="bold" /></span>{t.addShift}
-        </Link>
-      </BCard> : <BCard label={t.team}><p className="b-state">{t.addPeople}</p><Link className="b-add" href="/app/employees">{t.goToTeam}</Link></BCard>}
+      {shiftBoard ? <CoverHost weekStart={shiftBoard.weekStart} returnTo={rosterView}>
+        <BoardCoverage board={shiftBoard.board} returnTo={rosterView} standalone />
+        {phoneSchedule}
+      </CoverHost> : phoneSchedule}
     </BStack>
   </BScreen> : null;
 

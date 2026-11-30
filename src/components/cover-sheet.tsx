@@ -10,7 +10,7 @@ import { PhoneIcon } from "@phosphor-icons/react/dist/ssr/Phone";
 import { WarningIcon } from "@phosphor-icons/react/dist/ssr/Warning";
 import { XIcon } from "@phosphor-icons/react/dist/ssr/X";
 import { usePortalLang } from "@/lib/i18n/portal-lang";
-import { QuietSheet } from "./quiet/quiet-sheet";
+import { QuietSheet, useSheetClose } from "./quiet/quiet-sheet";
 import { BAvatar } from "./owner-b/b-kit";
 import { readCoverPeopleAction, type CoverPerson, type CoverRead, type CoverSeat } from "@/app/app/schedule/cover-actions";
 import { createShiftAction } from "@/app/app/schedule/actions";
@@ -33,6 +33,11 @@ const words = {
   },
 } as const;
 const round = (n: number) => Math.round(n * 10) / 10;
+
+function CoverClose({ label }: { label: string }) {
+  const close = useSheetClose();
+  return <button type="button" className="cv__x" onClick={close ?? undefined} aria-label={label}><XIcon weight="bold" aria-hidden="true" /></button>;
+}
 
 /** Who can cover (Jose, Nov 29, 2026): tap an open seat, see who is available (the same people and order as Find cover),
  * and assign one for configured shift hours. A whole-day vacancy opens the hours editor. A rule that refuses the save says
@@ -77,7 +82,7 @@ export function CoverSheet({ seat, title, subtitle, returnTo, findHref, onClose 
   return <QuietSheet open onClose={onClose} labelledBy={headingId}>
     <div className="cv">
       <header className="cv__head"><div><h2 id={headingId}>{title}</h2><p>{subtitle}</p></div>
-        <button type="button" className="cv__x" onClick={onClose} aria-label={t.close}><XIcon weight="bold" aria-hidden="true" /></button></header>
+        <CoverClose label={t.close} /></header>
       {!read ? <p className="cv__state" role="status">{t.loading}</p>
         : read.state !== "ready" ? <div className="cv__state" role="alert">{t.failed} <Link href={findHref}>{t.more}</Link></div>
         : !people.length ? <div className="cv__state" role="status">{allDay ? t.wholeDayEmpty : t.none} <Link href={allDay ? hoursHref : findHref}>{allDay ? t.setHours : t.more}</Link></div>
