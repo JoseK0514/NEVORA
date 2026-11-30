@@ -1,4 +1,4 @@
-import {isPasswordTooLong,passwordLength,MIN_PASSWORD_CHARACTERS} from './password-requirements';
+import {isPasswordTooLong,normalizePassword,passwordLength,MIN_PASSWORD_CHARACTERS} from './password-requirements';
 import 'server-only';
 import {assertOperationalAccess,operationalScopeStatements} from '../company-access/operational-scope.server';
 import {createHash,randomBytes} from 'node:crypto';
@@ -6,17 +6,27 @@ import type {SqlExecutor,SqlStatement} from '../notifications/types';
 import type {SessionMutationProof} from '../shift-changes/types';
 import {neonNotificationExecutor} from '../data/notification-transactions';
 import {getWorkspace,workspaceReadGuard} from '../data/workspaces';
-import {assertManagementProof} from '../data/management-session';
-import {hashPassword,verifyPassword} from './password';
-import {loginIdPauseRelease} from './login-limits.server';
+import {assertManagementProof,isManagementAuthorizationError,managementSessionStatements} from '../data/management-session';
+import {hashNormalizedPassword,hashPassword,verifyPassword} from './password';
+import {admitLogin,loginIdPauseRelease,releaseLoginAddress} from './login-limits.server';
 import {reportHandledServerError} from '../server-error';
 import {passwordRejection} from './password-policy';
 import type {PasswordRejection} from './password-requirements';
 import type {AccountEmailContext} from './account-email-copy';
+import {PASSWORD_CHANGE_API,type PasswordChangeResult} from './password-change';
 import type {ReviewedLoginCredential} from './session-issuance';
 const hash=(value:string)=>createHash('sha256').update(value).digest('hex');
 const safeId=(v:string)=>v.trim().length>0&&v.trim().length<=200&&!/[\u0000-\u001f\u007f]/.test(v);
 const unavailable={state:'unavailable' as const};
+const replacePassword=(employeeId:string,newHash:string):SqlStatement=>({text:'UPDATE employee_credentials SET password_hash=$2,password_updated_at=GREATEST(clock_timestamp(),password_updated_at+interval \'1 microsecond\'),must_change_password=false WHERE employee_id=$1',values:[employeeId,newHash]});
+const endPasswordSessions=(employeeId:string):SqlStatement[]=>[
+   {text:'DELETE FROM employee_sessions WHERE employee_id=$1',values:[employeeId]},
+   // The reset proves control of the account, so its own sign-in pause ends with it (Phase 5, PB-030).
+   ...loginIdPauseRelease(employeeId),
+   {text:"UPDATE push_subscriptions SET status='detached',generation=gen_random_uuid()::text,encrypted_material=NULL,updated_at=clock_timestamp() WHERE employee_id=$1 AND status='active'",values:[employeeId]},
+   {text:"UPDATE push_deliveries SET status='cancelled',lease_token=NULL,lease_expires_at=NULL,updated_at=clock_timestamp() WHERE subscription_id IN (SELECT id FROM push_subscriptions WHERE employee_id=$1) AND status IN ('queued','retry_pending','processing')",values:[employeeId]},
+];
+
 /** `notifyReset` tells the account's registered email that its password was just changed (optional for older senders). */
 export type RecoveryDelivery={send:(email:string,proof:string,context?:AccountEmailContext)=>Promise<void>;notifyReset?:(email:string,context?:AccountEmailContext)=>Promise<void>};
 function issueStatement(tokenHash:string,employeeId:string,email:string|null,actor:string|null,note:string|null,workspaceId:string):SqlStatement{
@@ -130,14 +140,10 @@ export async function resetPasswordWithProof(token:string,password:string,execut
    {text:'SELECT token_hash FROM password_recovery_proofs WHERE token_hash=$1 FOR UPDATE',values:[tokenHash]},
    {text:`SELECT (CASE WHEN EXISTS(SELECT 1 FROM password_recovery_proofs p JOIN employees e ON e.id=p.employee_id JOIN employee_credentials c ON c.employee_id=e.id JOIN locations l ON l.id=e.primary_location_id
     WHERE p.token_hash=$1 AND p.employee_id=$2 AND e.active AND l.workspace_id=$3 AND p.used_at IS NULL AND p.retired_at IS NULL AND p.expires_at>clock_timestamp() AND p.credential_updated_at=c.password_updated_at AND p.employee_updated_at=e.updated_at AND c.password_hash=$4 AND c.must_change_password=$5) THEN '1' ELSE 'recovery_proof_invalid' END)::integer`,values:[tokenHash,employeeId,workspace.id,rows[0].passwordHash,rows[0].mustChange]},
-   {text:'UPDATE employee_credentials SET password_hash=$2,password_updated_at=GREATEST(clock_timestamp(),password_updated_at+interval \'1 microsecond\'),must_change_password=false WHERE employee_id=$1',values:[employeeId,newHash]},
+   replacePassword(employeeId,newHash),
    {text:'UPDATE password_recovery_proofs SET used_at=clock_timestamp() WHERE token_hash=$1',values:[tokenHash]},
    {text:'UPDATE password_recovery_proofs SET retired_at=clock_timestamp() WHERE employee_id=$1 AND token_hash<>$2 AND used_at IS NULL AND retired_at IS NULL',values:[employeeId,tokenHash]},
-   {text:'DELETE FROM employee_sessions WHERE employee_id=$1',values:[employeeId]},
-   // The reset proves control of the account, so its own sign-in pause ends with it (Phase 5, PB-030).
-   ...loginIdPauseRelease(employeeId),
-   {text:"UPDATE push_subscriptions SET status='detached',generation=gen_random_uuid()::text,encrypted_material=NULL,updated_at=clock_timestamp() WHERE employee_id=$1 AND status='active'",values:[employeeId]},
-   {text:"UPDATE push_deliveries SET status='cancelled',lease_token=NULL,lease_expires_at=NULL,updated_at=clock_timestamp() WHERE subscription_id IN (SELECT id FROM push_subscriptions WHERE employee_id=$1) AND status IN ('queued','retry_pending','processing')",values:[employeeId]},
+   ...endPasswordSessions(employeeId),
   ];
   const results=await executor.transaction([...statements,{text:`SELECT NULLIF(trim(email),'') AS email,first_name AS "firstName" FROM employees WHERE id=$1`,values:[employeeId]}]);
   // The person hears about the change on their registered email, whoever asked for the reset. Best effort: the reset
@@ -150,5 +156,61 @@ export async function resetPasswordWithProof(token:string,password:string,execut
   // Not a refusal: logged once (sanitized) so the response can carry a Support reference. It may have failed after
   // COMMIT, so the caller must not say the password was left unchanged.
   reportHandledServerError(error,'/api/auth/reset-access');return {state:'unavailable'};
+ }
+}
+
+/** Change the current Owner's credential after proving knowledge of the existing
+ * password. The second authorization check shares the replacement transaction. */
+export async function changeOwnPassword(proof:SessionMutationProof,current:string,next:string,address:string|null,
+ executor:SqlExecutor=neonNotificationExecutor(),delivery:Pick<RecoveryDelivery,'notifyReset'>|null=null):Promise<PasswordChangeResult>{
+ if(proof.employee.role!=='OWNER')return {state:'session_ended'};
+ if(!current)return {state:'invalid'};
+ const normalizedNext=normalizePassword(next);
+ if(isPasswordTooLong(normalizedNext))return {state:'policy',reason:'too_long'};
+ const id=proof.employee.id;
+ try{
+  const workspace=await getWorkspace(executor);
+  const [reviewed]=await executor.query<{hash:string;version:string}>({
+   text:`SELECT c.password_hash AS hash,c.password_updated_at::text AS version
+     FROM employee_sessions s JOIN employees e ON e.id=s.employee_id
+     JOIN locations l ON l.id=e.primary_location_id JOIN employee_credentials c ON c.employee_id=e.id
+     WHERE s.token_hash=$1 AND e.id=$2 AND l.workspace_id=$3 AND e.active AND e.role='OWNER'
+       AND s.expires_at>clock_timestamp() AND NOT c.must_change_password`,
+   values:[proof.sessionTokenHash,id,workspace.id],
+  });
+  if(!reviewed)return {state:'session_ended'};
+  const admission=await admitLogin(id,address,executor);
+  if(!admission.admitted)return {state:'limited'};
+  if(!(await verifyPassword(current,reviewed.hash)))return {state:'wrong_password'};
+  await releaseLoginAddress(address,admission,executor).catch(()=>undefined);
+  // Surrounding whitespace is ignored only when checking for a meaningful change.
+  if(normalizedNext.trim()===normalizePassword(current).trim())return {state:'same_password'};
+  const reason=passwordRejection(normalizedNext,{employeeId:id,companyName:workspace.name});
+  if(reason)return {state:'policy',reason};
+  const nextHash=await hashNormalizedPassword(normalizedNext);
+  const results=await executor.transaction([
+   ...workspaceReadGuard(workspace),
+   {text:'SELECT id FROM employees WHERE id=$1 FOR UPDATE',values:[id]},
+   {text:'SELECT employee_id FROM employee_credentials WHERE employee_id=$1 FOR UPDATE',values:[id]},
+   ...managementSessionStatements(proof,id,['OWNER']),
+   {text:`SELECT (CASE WHEN EXISTS(
+      SELECT 1 FROM employees e JOIN locations l ON l.id=e.primary_location_id
+      JOIN employee_credentials c ON c.employee_id=e.id
+      WHERE e.id=$1 AND l.workspace_id=$2 AND c.password_hash=$3 AND c.password_updated_at::text=$4
+    ) THEN '1' ELSE 'management_authorization' END)::integer`,values:[id,workspace.id,reviewed.hash,reviewed.version]},
+   replacePassword(id,nextHash),
+   {text:'UPDATE password_recovery_proofs SET retired_at=clock_timestamp() WHERE employee_id=$1 AND used_at IS NULL AND retired_at IS NULL',values:[id]},
+   ...endPasswordSessions(id),
+   {text:`SELECT NULLIF(trim(email),'') AS email,first_name AS "firstName" FROM employees WHERE id=$1`,values:[id]},
+  ]);
+  const contact=results.at(-1)?.[0] as {email:string|null;firstName:string}|undefined;
+  if(contact?.email&&delivery?.notifyReset)await delivery.notifyReset(contact.email,{
+   companyName:workspace.name,firstName:contact.firstName,timeZone:workspace.timeZone,
+  }).catch(()=>undefined);
+  return {state:'changed'};
+ }catch(error){
+  if(isManagementAuthorizationError(error))return {state:'session_ended'};
+  reportHandledServerError(error,PASSWORD_CHANGE_API);
+  return unavailable;
  }
 }

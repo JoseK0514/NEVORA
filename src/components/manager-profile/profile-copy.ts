@@ -8,6 +8,7 @@ export const profileCopy = {
     more: 'More',
     // src/components/manager-profile/manager-profile.tsx:61
     edit: 'Edit',
+    changePassword: 'Change password',
     // src/components/manager-profile/manager-profile-live.tsx:26
     owner: 'Owner',
     // src/components/manager-profile/manager-profile-live.tsx:13
@@ -104,6 +105,7 @@ export const profileCopy = {
     more: 'Más',
     // src/components/manager-profile/manager-profile.tsx:61
     edit: 'Editar',
+    changePassword: 'Cambiar contraseña',
     // src/components/manager-profile/manager-profile-live.tsx:26
     owner: 'Dueño',
     // src/components/manager-profile/manager-profile-live.tsx:13

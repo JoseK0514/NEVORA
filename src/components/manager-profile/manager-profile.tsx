@@ -18,6 +18,9 @@ import { ManagerProfileLive } from './manager-profile-live';
 import { listEmployees } from '@/lib/data/employees';
 import { ownerNames } from '@/components/owner-only-notice';
 import { wordPreset } from '@/lib/workspace-presentation/words';
+import { LockKeyIcon } from '@phosphor-icons/react/dist/ssr/LockKey';
+import { QuietRow } from '@/components/quiet/quiet';
+import { PASSWORD_CHANGE_PATH } from '@/lib/auth/password-change';
 import { PasskeySection } from '@/components/passkeys/passkey-section';
 import { AccountPrivacyLinks } from '@/components/legal/account-privacy-links';
 import './manager-profile-upscale.css';
@@ -83,6 +86,7 @@ export async function ManagerProfilePage({ proof, lang = 'en' }: { proof: Sessio
         {/* Jose, Nov 26, 2026: the account language, as on the Employee Profile. */}
         <ManagerLanguageRow lang={lang} />
         <li className="pmp-passkeys"><PasskeySection asRow lang={lang} /></li>
+        {owner && <QuietRow href={PASSWORD_CHANGE_PATH} title={t.changePassword} icon={<LockKeyIcon weight="bold" className="q-ic"/>}/>}
         <AccountPrivacyLinks lang={lang} variant="quiet" quietCopy={profilePrivacyCopy[lang]} />
       </>} />
     </div>
