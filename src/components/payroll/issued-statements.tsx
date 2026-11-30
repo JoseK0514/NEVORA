@@ -1,9 +1,10 @@
 'use client';
 import './payroll-corp.css';
-import {useRef,useState,type FormEvent} from 'react';
+import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {usePortalLang} from '@/lib/i18n/portal-lang';
 import type {IssuedStatement} from '@/lib/payroll/issued-statements';
 import {usePayrollResource} from './use-payroll';
+import {trackIssuedStatementFocus} from './issued-statement-focus';
 import {CorpBody,CorpButton,CorpCard,CorpRows,CorpRow,CorpPage,CorpTitle,CorpButtonLink} from '@/components/corp/corp';
 const copy = {
   en: {
@@ -91,10 +92,14 @@ export function IssuedStatements({actorId,employees,pageTitle,directoryUnavailab
  const resource=usePayrollResource(endpoint+(cursor?`?before=${encodeURIComponent(cursor)}`:''),decode);
  const [busy,setBusy]=useState(false),[message,setMessage]=useState('');
  const pending=useRef<{fingerprint:string;operationId:string}|null>(null);
+ const submissionFocus=useRef<ReturnType<typeof trackIssuedStatementFocus>|null>(null);
+ useEffect(()=>{if(!busy){submissionFocus.current?.restore();submissionFocus.current=null;}},[busy]);
+ useEffect(()=>()=>{submissionFocus.current?.cancel();submissionFocus.current=null;},[actorId]);
  async function submit(event:FormEvent<HTMLFormElement>){
   event.preventDefault();if(busy)return;
   const form=event.currentTarget,values=new FormData(form),file=values.get('pdf');
   if(!(file instanceof File)||file.size<1||file.size>2*1024*1024){setMessage(t.invalid);return;}
+  submissionFocus.current=trackIssuedStatementFocus(form);
   setBusy(true);setMessage('');
   try{
    const bytes=new Uint8Array(await file.arrayBuffer());let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
@@ -123,7 +128,7 @@ export function IssuedStatements({actorId,employees,pageTitle,directoryUnavailab
     </details>
     <label className="c-pay__check"><input type="checkbox" required name="confirmed" aria-describedby="issued-confirm-help" onInvalid={()=>setMessage(t.confirmHelp)} onChange={()=>setMessage('')}/><span id="issued-confirm-help">{t.confirm}</span></label>
     <CorpButton type="submit" className="c-pay__share-issued" full disabled={busy} aria-busy={busy}>{busy?t.pending:t.upload}</CorpButton>
-   </fieldset></form>{message?<p role="status">{message}</p>:null}</CorpBody>:directoryUnavailable?<CorpBody><p role="alert">{t.directoryFailure}</p><CorpButtonLink href="/app/payroll/issued" native kind="secondary">{t.retry}</CorpButtonLink></CorpBody>:employees?<CorpBody><p>{t.noPeople}</p><CorpButtonLink href="/app/employees" kind="secondary">{t.openTeam}</CorpButtonLink></CorpBody>:null}
+   </fieldset></form><p className={busy||!message?'c-sr':undefined} role="status" aria-live="polite" aria-atomic="true">{busy?t.pending:message}</p></CorpBody>:directoryUnavailable?<CorpBody><p role="alert">{t.directoryFailure}</p><CorpButtonLink href="/app/payroll/issued" native kind="secondary">{t.retry}</CorpButtonLink></CorpBody>:employees?<CorpBody><p>{t.noPeople}</p><CorpButtonLink href="/app/employees" kind="secondary">{t.openTeam}</CorpButtonLink></CorpBody>:null}
    {resource.loading?<CorpBody><p role="status">{t.loading}</p></CorpBody>:resource.error?<CorpBody><p role="alert">{resource.error}</p><CorpButton kind="secondary" onClick={()=>void resource.reload({retry:true})}>{t.retry}</CorpButton></CorpBody>:resource.data?.statements.length?<>
     <CorpRows label={t.title}>{resource.data.statements.map(row=><li key={row.id}><CorpRow title={[row.issuer,row.payday].filter(Boolean).join(' · ')} detail={[employees?.find(e=>e.id===row.employeeId)?.name,`${row.startDate} – ${row.endDate}`,row.reference].filter(Boolean).join(' · ')} trail={<a className="c-link c-pay__tap" href={`/api/payroll/issued-statements/${row.id}`} download>{t.download}</a>}/></li>)}</CorpRows></>:<CorpBody><p>{t.empty}</p></CorpBody>}
    {!resource.loading&&!resource.error?<CorpBody>{resource.data?.nextCursor?<CorpButton kind="secondary" onClick={()=>setCursor(resource.data!.nextCursor)}>{t.older}</CorpButton>:null}{cursor?<CorpButton kind="secondary" onClick={()=>setCursor(null)}>{t.latest}</CorpButton>:null}</CorpBody>:null}

@@ -59,3 +59,10 @@ it('lets the issued-statement share action wrap without losing its target size',
  const css=readFileSync(new URL('./payroll-corp.css',import.meta.url),'utf8');
  expect(css).toMatch(/\.c-btn\.c-pay__share-issued \{[^}]*min-height: 48px;[^}]*white-space: normal;/);
 });
+
+
+it.each(['en','es'] as const)('primes one polite upload status outside the disabled fieldset in %s',lang=>{
+ const html=renderToStaticMarkup(<PortalLangProvider lang={lang}><IssuedStatements actorId="owner" employees={[{id:'fictional',name:'Fictional Employee'}]}/></PortalLangProvider>);
+ expect(html).toMatch(/<\/fieldset><\/form><p[^>]*role="status"[^>]*aria-live="polite"[^>]*aria-atomic="true"[^>]*><\/p>/);
+ expect(html.match(/aria-live="polite"/g)).toHaveLength(1);
+});
