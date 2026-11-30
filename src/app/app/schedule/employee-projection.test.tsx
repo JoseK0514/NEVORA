@@ -15,7 +15,7 @@ const employees: Employee[] = [
   { id: 'UNRELATED', firstName: 'Unrelated', lastName: 'Inactive', role: 'EMPLOYEE', active: false,
     positionIds: [], phone: '555-private-unrelated', email: 'unrelated@private.invalid', primaryLocationId: 'L1', eligibleLocationIds: ['L1'] },
 ];
-rs.mock('@/lib/auth/permissions', () => ({ MANAGER_ROLES: ['OWNER','MANAGER'], requireRoles: async () => ({ id: 'M', role: 'MANAGER' }) }));
+rs.mock('@/lib/auth/permissions', () => ({ MANAGER_ROLES: ['OWNER','MANAGER'], canCreateAssignedShiftBatch: (role: string) => role === 'OWNER', requireRoles: async () => ({ id: 'M', role: 'MANAGER' }) }));
 rs.mock('@/lib/auth/session', () => ({ requireSessionMutationProof: async () => ({ employee: { id: 'M', role: 'MANAGER' }, sessionTokenHash: 'a'.repeat(64) }) }));
 rs.mock('@/lib/data/workspaces', () => ({ getWorkspace: async () => ({ id: 'W', timeZone: 'America/Puerto_Rico' }) }));
 rs.mock('@/lib/company-access/operational-scope.server', () => ({

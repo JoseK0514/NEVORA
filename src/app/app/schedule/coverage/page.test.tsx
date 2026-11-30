@@ -10,7 +10,7 @@ import type { CoverageRepairLocator } from '../../../../lib/scheduling/coverage-
 const m = rs.hoisted(() => ({ source: undefined as GenerationSource | undefined, role: 'MANAGER', calls: [] as Record<string, unknown>[],denied:false,companyLoads:rs.fn() }));
 rs.mock('next/link', () => ({ default: ({ children, ...props }: ComponentProps<'a'>) => createElement('a', props, children), useLinkStatus:()=>({pending:false}) }));
 rs.mock('next/navigation', () => ({ redirect: (destination: string) => { throw { destination }; } }));
-rs.mock('@/lib/auth/permissions', () => ({ MANAGER_ROLES: ['MANAGER','OWNER'], requireRoles: async () => { if (m.role !== 'MANAGER') throw { destination: '/app' }; return { id: 'M' }; } }));
+rs.mock('@/lib/auth/permissions', () => ({ MANAGER_ROLES: ['MANAGER','OWNER'], canCreateAssignedShiftBatch: (role: string) => role === 'OWNER', requireRoles: async () => { if (m.role !== 'MANAGER') throw { destination: '/app' }; return { id: 'M' }; } }));
 rs.mock('@/lib/auth/session', () => ({ requireSessionMutationProof: async () => managementProof('M') }));
 // Page/coverage composition only. Current authorization is a mocked server
 // boundary; production Frame lifetime is exercised by the mounted browser suite.
