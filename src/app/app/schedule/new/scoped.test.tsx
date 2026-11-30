@@ -70,3 +70,17 @@ it('keeps a prefilled person and position the scoped read offers',async()=>{cons
 it('says who to ask when no one works at the place yet',async()=>{people['loc-2']=[];try{const html=await read();expect(html).toContain('No one works at West yet. Ask an Owner to add people.');expect(html).toMatch(/<button type="submit" class="c-btn c-shift__submit" disabled="">/);}finally{people['loc-2']=[{id:'LOCAL',name:'Local Worker',positionIds:['P1']}];}});
 
 it.each(['EMPLOYEE','LEAD'])('denies %s before scoped or global catalog reads',async role=>{m.role=role;await expect(read({locationId:'loc-2'})).rejects.toThrow('forbidden');expect(m.read).not.toHaveBeenCalled();expect(m.global).not.toHaveBeenCalled();});
+
+it('keeps the planned position while the Manager chooses a qualified person',async()=>{
+ const html=await read({locationId:'loc-2',positionId:'P1'});
+ expect(html).toContain('<option value="" disabled="" selected="">Choose someone</option>');
+ expect(html).toMatch(/<option value="P1"[^>]*selected="">Authorized position<\/option>/);
+ expect(html).toContain('<input type="hidden" name="positionId" value="P1"/>');
+ expect(m.global).not.toHaveBeenCalled();
+});
+
+it('submits a planned midnight end and shows the next day in the scoped form',async()=>{
+ const html=await read({locationId:'loc-2',date:'2026-10-14',start:'00:00',end:'24:00'});
+ expect(html).toContain('<input type="hidden" name="endTime" value="24:00"/>');
+ expect(html).toContain('Ends Thu, Oct 15');
+});

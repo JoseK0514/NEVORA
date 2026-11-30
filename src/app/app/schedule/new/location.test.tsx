@@ -56,3 +56,11 @@ it('states that a normal saved addition reaches employees only after publication
  const html=renderToStaticMarkup(await NewShiftPage({searchParams:Promise.resolve({week:'2026-10-05'})}));
  expect(html).toContain('Employees see these shifts after you publish the schedule.');
 });
+
+it('preserves a planned midnight end in the company-wide assignment form',async()=>{
+ const html=renderToStaticMarkup(await NewShiftPage({searchParams:Promise.resolve({
+  week:'2026-10-05',locationId:'loc-2',date:'2026-10-07',start:'00:00',end:'24:00',
+ })}));
+ expect(html).toContain('<input type="hidden" name="endTime" value="24:00"/>');
+ expect(html).toContain('Ends Thu, Oct 8');
+});

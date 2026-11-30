@@ -1,10 +1,14 @@
 import { expect, it } from '@rstest/core';
+import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { writeFile } from 'node:fs/promises';
 import { seedOwnedApp, TEST_PASSWORD } from './owned-app-fixture';
 import { createOwnedNextApp } from './owned-next-app';
 import { withOwnedTestResources } from './owned-test-resources';
+import { fixtureProof } from './shift-change-api';
+import { assignOperationalScope, readOwnerOperationalScope } from '../../lib/company-access/operational-scope.server';
+import { saveWeeklyShiftPlan } from '../../lib/data/weekly-shift-plan.server';
 
 it('builds and reopens a private two-location week in English and Spanish', async () => {
   const evidence = process.env.NEVORA_SHIFT_TIMES_EVIDENCE;
@@ -112,6 +116,50 @@ it('builds and reopens a private two-location week in English and Spanish', asyn
         await appView.getByRole('link', { name: es ? 'Asignar turno' : 'Assign shift', exact: true }).first().click();
         await page.waitForURL((url: URL) => url.pathname === '/app/schedule/new' && url.searchParams.get('start') === '09:00' && url.searchParams.get('locationId') === 'loc-1');
         await page.locator('#create-shift-form').waitFor();
+        if (!es) {
+          const manager = 'QA-PLAN-MANAGER';
+          const staff = 'QA-PLAN-STAFF';
+          const reviewWeek = '2026-12-21';
+          await q(`INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id)
+            VALUES('QA-PLAN-MANAGER','Fictional','Manager','555-0160','MANAGER','loc-1'),
+            ('QA-PLAN-STAFF','Fictional','Qualified','555-0161','EMPLOYEE','loc-1');
+            INSERT INTO employee_credentials(employee_id,password_hash,must_change_password)
+            SELECT 'QA-PLAN-MANAGER',password_hash,false FROM employee_credentials WHERE employee_id='QAOWNER';
+            INSERT INTO employee_positions(employee_id,position_id) VALUES('QA-PLAN-STAFF','qa-pos')`);
+          const ex = app.database.executor;
+          const owner = await fixtureProof(ex, 'QAOWNER');
+          const scope = await readOwnerOperationalScope(owner, manager, ex);
+          if (scope.state !== 'ready') throw new Error('Expected fictional Manager context.');
+          const current = scope.data.current;
+          expect((await assignOperationalScope(owner, manager, {
+            action: 'ASSIGN', operationId: randomUUID(), expectedEmployeeVersion: current.employeeUpdatedAt,
+            expectedScopeRevision: current.scopeRevision, expectedRoleGeneration: current.roleGeneration,
+            scope: { mode: 'LOCATIONS', locationIds: ['loc-1'] },
+          }, ex)).state).toBe('saved');
+          expect((await saveWeeklyShiftPlan(owner, { weekStart: reviewWeek, locations: [{
+            locationId: 'loc-1', expectedRevision: 0, rows: [{ days: [1], startTime: '00:00', endTime: '24:00', people: 1, positionId: 'qa-pos' }],
+          }] }, ex)).status).toBe('saved');
+
+          await page.context().clearCookies();
+          await page.goto(app.url + '/login');
+          await page.locator('input[name="employeeId"]').fill(manager);
+          await page.locator('input[name="password"]').fill(TEST_PASSWORD);
+          await Promise.all([page.waitForURL((url: URL) => url.pathname === '/app'), page.locator('form').locator('button[type="submit"]').click()]);
+          await page.goto(`${app.url}/app/schedule?week=${reviewWeek}&location=loc-1`);
+          await page.getByRole('link', { name: 'Add shifts', exact: true }).filter({ visible: true }).click();
+          await appView.locator('summary').filter({ hasText: 'Monday' }).click();
+          await appView.getByRole('link', { name: 'Assign shift' }).click();
+          const form = page.locator('#create-shift-form');
+          await form.getByText('Ends Tue, Dec 22', { exact: true }).waitFor();
+          expect(await form.locator('select[name="positionId"]').inputValue()).toBe('qa-pos');
+          await form.locator('select[name="employeeId"]').selectOption(staff);
+          expect(await form.evaluate((element: HTMLFormElement) => {
+            const data = new FormData(element);
+            return { person: data.get('employeeId'), location: data.get('locationId'),
+              position: data.get('positionId'), start: data.get('startTime'), end: data.get('endTime') };
+          })).toEqual({ person: staff, location: 'loc-1', position: 'qa-pos', start: '00:00', end: '24:00' });
+          await page.screenshot({ path: `${evidence}/scoped-midnight-assignment.png` });
+        }
         expect(errors).toEqual([]);
       } catch (error) {
         await writeFile(`${evidence}/${lang}-browser-failure.txt`, await page.locator('body').innerText());

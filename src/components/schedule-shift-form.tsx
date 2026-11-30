@@ -104,10 +104,12 @@ function ShiftFields({ props, row, addedAs, addRow }: {
   const choices = positions.filter(item => item.active && employee?.positionIds?.includes(item.id));
   const retained = !!position && !choices.some(item => item.id === position);
   const days = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index));
-  const overnight = !!start && !!end && end < start;
+  const midnightKept = !!props.keepMidnightEnd && props.endTime === "24:00" && end === "00:00";
+  const overnight = !!start && !!end && (end < start || midnightKept);
   const nextDay = overnight && isValidIsoDate(day) ? dayText(addDays(day, 1)) : null;
   const id = (field: string) => `${formId}-${field}`;
-  const midnightKept = !!props.keepMidnightEnd && props.endTime === "24:00" && end === "00:00";
+  const positionOption = positions.find(item => item.id === position);
+  const retainedPositionLabel = !person && positionOption?.active ? positionOption.name : w.unavailable(positionOption?.name);
   const fixedHelp = props.fixedLocationHelp === undefined ? w.fixedHelp : props.fixedLocationHelp;
 
   const inherited = useRef({ start: addedAs === "nextDay", end: addedAs === "nextDay" });
@@ -164,7 +166,7 @@ function ShiftFields({ props, row, addedAs, addRow }: {
           <select id={id("position")} className="c-in" name={field("positionId")} value={position} onChange={event => setPosition(event.target.value)}>
             <option value="">{w.none}</option>
             {choices.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-            {retained ? <option value={position} disabled>{w.unavailable(positions.find(item => item.id === position)?.name)}</option> : null}
+            {retained ? <option value={position} disabled>{retainedPositionLabel}</option> : null}
           </select>
           {retained ? <input type="hidden" name={field("positionId")} value={position} /> : null}
         </div>
