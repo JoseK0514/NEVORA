@@ -187,6 +187,13 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
     await owner.getByLabel('Suggested next step (optional)').fill('Check the opening checklist together.');
     await owner.getByRole('button',{name:'Save template'}).click();
     await owner.getByRole('link',{name:'Use template · Fictional checklist'}).click();
+    // A slow recipient response must not be replaced by a queued search.
+    const opensRecipient = (url:URL)=>url.pathname.endsWith('/employees/memos') &&
+      url.searchParams.get('view')==='new' && url.searchParams.get('employee')==='QAMEMO';
+    await owner.route(opensRecipient,async (route:{continue():Promise<void>})=>{
+      await new Promise(resolve=>setTimeout(resolve,450));
+      await route.continue();
+    },{times:1});
     await picker.fill('QAMEMO');
     await owner.getByRole('link',{name:/Álex Rivera.*Northside Main Office.*QAMEMO/}).click();
     await expect.poll(()=>subject.inputValue(),{timeout:10000}).toBe('Checklist follow-up');

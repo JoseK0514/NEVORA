@@ -10,8 +10,8 @@ const TYPE_DELAY = 300;
 /** Filters apply as you type (after a short pause) and as soon as a select
  * changes. Enter submits from the search field. Typed queries replace the
  * history entry, so Back doesn't replay every keystroke. */
-export function EmployeeDirectoryFilters({ children, className, pendingLabel, pendingClassName, action = "/app/employees" }: {
-  children: ReactNode; className?: string; action?: string; pendingClassName?: string;
+export function EmployeeDirectoryFilters({ children, className, pendingLabel, pendingClassName, linkNavigationScope, action = "/app/employees" }: {
+  children: ReactNode; className?: string; action?: string; pendingClassName?: string; linkNavigationScope?: string;
   /** The status line while results update; a server parent passes it in the person's language. */
   pendingLabel?: string }) {
   const lang = usePortalLang();
@@ -45,7 +45,22 @@ export function EmployeeDirectoryFilters({ children, className, pendingLabel, pe
   // The Apply button carries the current status; status segments are submit buttons too.
   function applyButton() { return form.current?.querySelector<HTMLButtonElement>('button[data-apply]') ?? form.current?.querySelector<HTMLButtonElement>('button[type="submit"]') ?? null; }
 
-  useEffect(() => () => { if (timer.current) window.clearTimeout(timer.current); }, []);
+  useEffect(() => {
+    const scope = linkNavigationScope ? form.current?.closest(linkNavigationScope) : null;
+    function cancelPendingSearch() {
+      if (timer.current !== null) window.clearTimeout(timer.current);
+    }
+    function cancelForLink(event: MouseEvent) {
+      if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      // A deliberate navigation takes precedence while the old results are still on screen.
+      if (event.target instanceof Element && event.target.closest("a[href]")) cancelPendingSearch();
+    }
+    scope?.addEventListener("click", cancelForLink, true);
+    return () => {
+      scope?.removeEventListener("click", cancelForLink, true);
+      cancelPendingSearch();
+    };
+  }, [linkNavigationScope]);
   return <form ref={form} action={action} method="get" className={className ?? styles.toolbar} onSubmit={submit} onChange={typed} onCompositionEnd={typed} aria-busy={pending}>
     {children}
     {pending ? <p className={pendingClassName ?? (className ? "premium-note" : styles.pending)} role="status">{pendingLabel ?? employeeTeamCopy(lang).updatingEmployees}</p> : null}

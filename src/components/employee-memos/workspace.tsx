@@ -83,7 +83,7 @@ function PeopleSearch({ lang, search, template, selected, resultsShown, picking 
   const label = t('Search by name or employee ID','Buscar por nombre o ID de empleado');
   const inputId = picking ? 'memo-recipient-search' : 'memo-directory-search';
   return <EmployeeDirectoryFilters key={inputId} action={ownerMemos} className="memo-search" pendingClassName="c-sr"
-    pendingLabel={t('Updating employees…','Actualizando la lista de empleados…')}>
+    linkNavigationScope=".memo-page" pendingLabel={t('Updating employees…','Actualizando la lista de empleados…')}>
     <input type="hidden" name={picking ? 'view' : 'tab'} value={picking ? 'new' : 'employees'} />
     {template && <input type="hidden" name="template" value={template} />}
     {selected && <input type="hidden" name="employee" value={selected} />}
