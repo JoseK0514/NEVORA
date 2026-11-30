@@ -133,3 +133,20 @@ it('late deadline cancellation failure rolls back the deadline and seeded availa
     expect(injected).toBe(true);
   } finally { await database.dispose(); }
 });
+
+it('contextual Availability deadline saves and clears with the same guarded writer and preserves validation context', async () => {
+ const database=await fixture();
+ const context='/app/availability?week=2030-10-07&location=loc-1&from=schedule&by=person&filter=submitted';
+ const data=form();data.set('returnTo','/app/availability');data.set('availabilityReturn',context);
+ try {
+  data.set('availabilityDeadline','2030-11-03T01:30');
+  await expect(setAvailabilityDeadlineAction(data)).rejects.toMatchObject({destination:context+'&edit=deadline&error=INVALID_DEADLINE&availabilityDeadline=2030-11-03T01%3A30'});
+  await noWrite(database.executor);
+  data.set('availabilityDeadline','2030-10-06T09:00');
+  await expect(setAvailabilityDeadlineAction(data)).rejects.toMatchObject({destination:context+'&deadlineSaved=1'});
+  expect(await database.executor.query({text:'SELECT availability_deadline FROM schedule_week_settings',values:[]})).toEqual([{availability_deadline:new Date('2030-10-06T13:00:00Z')}]);
+  data.set('availabilityDeadline','');
+  await expect(setAvailabilityDeadlineAction(data)).rejects.toMatchObject({destination:context+'&deadlineSaved=1'});
+  expect(await database.executor.query({text:'SELECT availability_deadline FROM schedule_week_settings',values:[]})).toEqual([{availability_deadline:null}]);
+ } finally {await database.dispose();}
+});

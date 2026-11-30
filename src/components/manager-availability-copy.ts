@@ -22,6 +22,8 @@ export const copy = {
     thatWeekIsnTValidSoThisIs: "That week isn’t valid, so this is the upcoming week.",
     // src/components/manager-availability.tsx:79
     deadline: "Deadline",
+    deadlineTitle: "Availability deadline",
+    deadlineScope: "This cutoff applies to everyone at all locations for this week.",
     // src/components/manager-availability.tsx:79
     passedDeadline: "Passed {deadline}",
     // src/components/manager-availability.tsx:79
@@ -52,6 +54,8 @@ export const copy = {
     thatWeekIsnTValidSoThisIs: "Esa semana no es válida, así que esta es la próxima semana.",
     // src/components/manager-availability.tsx:79
     deadline: "Fecha límite",
+    deadlineTitle: "Fecha límite de disponibilidad",
+    deadlineScope: "Esta fecha límite aplica a todo el personal de todas las ubicaciones para esta semana.",
     // src/components/manager-availability.tsx:79
     passedDeadline: "Venció el {deadline}",
     // src/components/manager-availability.tsx:79

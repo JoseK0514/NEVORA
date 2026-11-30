@@ -65,7 +65,7 @@ describe("availability review filters", () => {
     expect(offered).not.toMatch(/<button[^>]*b-rem__/);
   });
   it("says why nobody can be reminded when the week has no deadline", () => {
-    expect(renderToStaticMarkup(<AvailabilityTeamList employees={[base]} missingDeadlineHref="/app/schedule/settings?week=2026-12-14&open=deadline#rules-deadline" />)).toContain('Reminders need a deadline. Set one in <a href="/app/schedule/settings?week=2026-12-14&amp;open=deadline#rules-deadline">Scheduling rules</a>.');
-    expect(renderToStaticMarkup(<AvailabilityTeamList employees={[base]} />)).not.toContain("Reminders need a deadline");
+    expect(renderToStaticMarkup(<AvailabilityTeamList employees={[base]} missingDeadlineHref="/app/availability?week=2026-12-14&edit=deadline" />)).toContain('<a href="/app/availability?week=2026-12-14&amp;edit=deadline&amp;filter=missing">Set a deadline</a> to send reminders.');
+    expect(renderToStaticMarkup(<AvailabilityTeamList employees={[base]} />)).not.toContain("Set a deadline");
   });
 });

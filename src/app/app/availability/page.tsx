@@ -112,6 +112,9 @@ export default async function AvailabilityPage({
     location?: string;
     from?: string;
     by?: string;
+    edit?: string;
+    filter?: string;
+    availabilityDeadline?: string;
   }>;
 }) {
   const session = await requireSession();
@@ -119,7 +122,7 @@ export default async function AvailabilityPage({
   const manager = isManagerRole(session.role);
   const params = await searchParams;
   const currentWeek = weekStartFor(businessDate(new Date(), workspace.timeZone));
-  if (manager) return ManagerAvailability({ timeZone: workspace.timeZone, week: params.week, currentWeek, employeeId: params.employeeId, location: params.location, fromSchedule: params.from === "schedule", byPerson: params.by === "person" });
+  if (manager) return ManagerAvailability({ timeZone: workspace.timeZone, week: params.week, currentWeek, employeeId: params.employeeId, location: params.location, fromSchedule: params.from === "schedule", byPerson: params.by === "person", editDeadline: params.edit === "deadline", deadlineError: params.error, deadlineInput: params.availabilityDeadline, initialFilter: params.filter === "all" || params.filter === "missing" || params.filter === "submitted" ? params.filter : undefined });
 
   const selectedWeek = params.week;
   const lang = await readPageLang(), t = availabilityCopy(lang).page;

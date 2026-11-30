@@ -30,8 +30,8 @@ it('opens the deadline editor for the displayed week from both management links'
   m.lang = 'en';
   const page = await ManagerAvailability({ timeZone: 'America/Puerto_Rico', currentWeek: '2026-11-30', week: '2026-12-14' });
   const html = renderToStaticMarkup(<PortalLangProvider lang="en">{page}</PortalLangProvider>);
-  const hrefs = [...html.matchAll(/href="([^"]*schedule\/settings[^"]*)"/g)].map(match => match[1].replaceAll('&amp;', '&'));
-  expect(hrefs).toEqual(Array(2).fill('/app/schedule/settings?week=2026-12-14&open=deadline#rules-deadline'));
+  const hrefs = [...html.matchAll(/href="([^"]*edit=deadline[^"]*)"/g)].map(match => match[1].replaceAll('&amp;', '&'));
+  expect(hrefs).toEqual(Array(2).fill('/app/availability?week=2026-12-14&edit=deadline&filter=missing'));
 });
 
 it('uses the Owner’s Spanish for an eligible per-person reminder', async () => {
@@ -78,4 +78,31 @@ it('opens the eligible reminder inside an individual planning row for the select
   } finally {
     m.deadline = null;
   }
+});
+
+it('shows only the contextual deadline editor in both languages and retains civil input after failure', async () => {
+ for (const lang of ['en','es'] as const) {
+  m.lang=lang;
+  const page=await ManagerAvailability({timeZone:'America/Puerto_Rico',currentWeek:'2030-10-07',week:'2030-10-14',location:'east',fromSchedule:true,byPerson:true,employeeId:'fixture',initialFilter:'missing',editDeadline:true,deadlineError:'INVALID_DEADLINE',deadlineInput:'2030-10-13T09:00'});
+  const html=renderToStaticMarkup(<PortalLangProvider lang={lang}>{page}</PortalLangProvider>).replaceAll('&amp;','&');
+  const context='/app/availability?week=2030-10-14&location=east&from=schedule&by=person&employeeId=fixture&filter=missing';
+  expect(html).toContain(`href="${context}"`);
+  expect(html).toContain(`name="availabilityReturn" value="${context}"`);
+  expect(html).toContain('name="returnTo" value="/app/availability"');
+  expect(html).toContain('name="availabilityDeadline" value="2030-10-13T09:00"');
+  expect(html).toContain('role="alert"');
+  expect(html).toContain(lang==='en'?'This cutoff applies to everyone at all locations':'Esta fecha límite aplica a todo el personal de todas las ubicaciones');
+  expect(html).toContain(lang==='en'?'Availability deadline':'Fecha límite de disponibilidad');
+  expect(html).not.toContain('id="availability-people"');
+  expect(html).not.toContain('/app/schedule/settings');
+ }
+});
+
+it('restores the selected submission filter after deadline save so the current cutoff stays visible',async()=>{
+ m.lang='en';
+ const page=await ManagerAvailability({timeZone:'America/Puerto_Rico',currentWeek:'2030-10-07',week:'2030-10-14',location:'east',fromSchedule:true,byPerson:true,initialFilter:'submitted'});
+ const html=renderToStaticMarkup(<PortalLangProvider lang="en">{page}</PortalLangProvider>).replaceAll('&amp;','&');
+ expect(html).toContain('href="/app/availability?week=2030-10-14&location=east&from=schedule&by=person&edit=deadline&filter=submitted"');
+ expect(html).toContain('aria-pressed="true">Sent');
+ expect(html).toContain('aria-label="Deadline"');
 });

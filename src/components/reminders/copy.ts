@@ -38,9 +38,9 @@ const en = {
   tryAgain: 'Try again',
   reference: (id: string) => `Support reference ${id}`,
   offline: 'You’re offline. Connect to remind.',
-  needsDeadline: 'Reminders need a deadline. Set one in Scheduling rules.',
-  /** The words of `needsDeadline` that are its one link (to /app/schedule/settings). They must appear in it as written. */
-  needsDeadlineLink: 'Scheduling rules',
+  needsDeadline: 'Set a deadline to send reminders.',
+  /** The words of `needsDeadline` that are its one link (to the displayed week's deadline editor). They must appear in it as written. */
+  needsDeadlineLink: 'Set a deadline',
   oneTitle: (name: string) => `Remind ${name}?`,
   manyTitle: (count: number) => `Remind ${count} people?`,
   manyTitleNone: 'No one to remind right now',
@@ -107,8 +107,8 @@ const es: ReminderCopy = {
   tryAgain: 'Intentar de nuevo',
   reference: id => `Referencia de soporte ${id}`,
   offline: 'No hay conexión. Conéctate para enviar el recordatorio.',
-  needsDeadline: 'Los recordatorios necesitan una fecha límite. Fíjala en Reglas de horarios.',
-  needsDeadlineLink: 'Reglas de horarios',
+  needsDeadline: 'Fija una fecha límite para enviar recordatorios.',
+  needsDeadlineLink: 'Fija una fecha límite',
   oneTitle: name => `¿Recordar a ${name}?`,
   manyTitle: count => `¿Recordar a ${count} personas?`,
   manyTitleNone: 'Nadie a quien recordar por ahora',

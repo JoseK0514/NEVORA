@@ -221,3 +221,20 @@ it('deadline keeps the canonical roster return after save and rejects an externa
  data.set('rosterReturn','https://evil.invalid');
  await expect(setAvailabilityDeadlineAction(data)).rejects.toMatchObject({destination:'/app/schedule/settings?week=2030-10-07&deadlineSaved=1'});
 });
+
+
+it('deadline keeps Availability week, location and by-person source on save, clear and invalid input',async()=>{
+ const context='/app/availability?week=2030-10-07&location=loc-2&from=schedule&by=person&employeeId=E&filter=missing';
+ const data=form();data.set('returnTo','/app/availability');data.set('availabilityReturn',context);
+ for(const value of ['2030-10-06T09:00','']){
+  data.set('availabilityDeadline',value);
+  await expect(setAvailabilityDeadlineAction(data)).rejects.toMatchObject({destination:context+'&deadlineSaved=1'});
+ }
+ rs.clearAllMocks();data.set('availabilityDeadline','2026-03-08T02:30');
+ await expect(setAvailabilityDeadlineAction(data)).rejects.toMatchObject({destination:context+'&edit=deadline&error=INVALID_DEADLINE&availabilityDeadline=2026-03-08T02%3A30'});
+ expect(setAvailabilityDeadline).not.toHaveBeenCalled();
+});
+it.each(['https://evil.invalid/app/availability?week=2030-10-07','/app/availability?week=2030-10-14','/app/availability?week=2030-10-07&next=https://evil.invalid'])('deadline rejects mismatched or unapproved Availability context %s',async context=>{
+ const data=form();data.set('returnTo','/app/availability');data.set('availabilityReturn',context);
+ await expect(setAvailabilityDeadlineAction(data)).rejects.toMatchObject({destination:'/app/schedule?week=2030-10-07&deadlineSaved=1'});
+});
