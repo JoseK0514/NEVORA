@@ -82,6 +82,9 @@ it('records an Owner-confirmed missed shift, keeps worked time at zero, and reop
   expect(cleared.card.recordedNanoseconds).toBe('0');
   expect(cleared.card.entries).toEqual([]);
   expect(cleared.card.shiftOutcomes).toMatchObject([{status:'DID_NOT_WORK',assignmentId:'BL20-ASSIGNMENT'}]);
+  // The previous Preview reads the frozen source using the original status enum.
+  expect(cleared.source.shiftOutcomes).toBeUndefined();
+  expect(cleared.source).toMatchObject({resolvedShiftOutcomes:[{status:'DID_NOT_WORK',assignmentId:'BL20-ASSIGNMENT'}]});
   const own = await readTimecards(employee,period,f.db.executor);
   expect(own).toMatchObject({state:'ready',cards:[{card:{employeeId:'c34-a',entries:[],shiftOutcomes:[{status:'DID_NOT_WORK'}]}}]});
   expect(JSON.stringify(own)).not.toContain(missed.reason);

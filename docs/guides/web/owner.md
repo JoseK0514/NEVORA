@@ -229,9 +229,13 @@ with the employee.
 
 - If they worked, choose **Enter worked hours**. Enter the actual start and end
   times and send the correction to a different reviewer.
-- If they missed the shift, choose **Didn’t work this shift?** to check for a
-  matching absence report. **Review callout** opens the pending request. If
-  there is no matching report, leave the timecard in review.
+- Choose **Check for an absence report** to look for a pending callout. **Review
+  callout** opens that request.
+- If you confirm they missed a completed shift, choose **Didn’t work**. Record
+  whether they gave notice and add a short reason. The absence resolves that
+  shift without adding worked time. **Review absence** lets you undo the
+  record or link approved Sick leave or Vacation. If worked time arrives later,
+  review the shift again before approving the timecard.
 
 **Settings → Clocker → Shift matching** sets the **Early clock-in grace**, 0 to
 30 minutes. A punch up to that many minutes before a shift start counts toward

@@ -30,6 +30,7 @@ export type TimecardSource = Period & {
   employeeId: string; employeeName: string; timeZone: string;
   pendingCorrections: number; entries: TimecardEntry[]; corrections: TimecardCorrection[];
   shiftOutcomes?: TimecardShiftOutcome[];
+  resolvedShiftOutcomes?: TimecardShiftOutcome[];
 };
 export type TimecardIssue = 'period_open' | 'open_entry' | 'open_break' | 'pending_correction' | 'overlapping_time' | 'missing_shift_disposition';
 export type Timecard = TimecardSource & {
@@ -176,14 +177,17 @@ export function projectTimecard(source: unknown, observedAt: string): Timecard {
     return { id:v.id,kind:String(v.kind),status:v.status as TimecardCorrection['status'],reason:v.reason,revision:Number(v.revision),startAt,endAt };
   });
   const outcomes = source.shiftOutcomes === undefined ? [] : source.shiftOutcomes;
-  if (!Array.isArray(outcomes) || outcomes.length > 10000) throw new Error('Invalid shift outcomes');
-  const shiftOutcomes = outcomes.map((v): TimecardShiftOutcome => {
-    if (!record(v) || !text(v.assignmentId) || !text(v.locationId) || !text(v.date) ||
-        (v.status !== 'UNRESOLVED' && v.status !== 'APPROVED_CALLOUT' &&
-         v.status !== 'DID_NOT_WORK' && v.status !== 'APPROVED_LEAVE')) throw new Error('Invalid shift outcome');
-    const date=Temporal.PlainDate.from(v.date,{overflow:'reject'}).toString();
-    if (date!==v.date || date<Temporal.PlainDate.from(period.startDate).subtract({days:1}).toString() || date>period.endDate) throw new Error('Shift outcome is outside period');
-    const base:TimecardShiftOutcome={assignmentId:v.assignmentId,locationId:v.locationId,date,status:v.status};
+  const resolved = source.resolvedShiftOutcomes === undefined ? [] : source.resolvedShiftOutcomes;
+  if (!Array.isArray(outcomes) || !Array.isArray(resolved) || outcomes.length + resolved.length > 10000) {
+    throw new Error('Invalid shift outcomes');
+  }
+  const shiftOutcomes = [...outcomes, ...resolved].map((v, index): TimecardShiftOutcome => {
+    if (!record(v) || !text(v.assignmentId) || !text(v.locationId) || !text(v.date,10)) throw new Error('Invalid shift outcome');
+    const ordinary = v.status === 'UNRESOLVED' || v.status === 'APPROVED_CALLOUT';
+    const disposition = v.status === 'DID_NOT_WORK' || v.status === 'APPROVED_LEAVE';
+    if (!(index < outcomes.length ? ordinary : disposition)) throw new Error('Invalid shift outcome');
+    const date = parsePeriod(v.date,v.date).startDate;
+    const base:TimecardShiftOutcome={assignmentId:v.assignmentId,locationId:v.locationId,date,status:v.status as TimecardShiftOutcome['status']};
     if (v.attendance===undefined && (v.status==='UNRESOLVED'||v.status==='APPROVED_CALLOUT')) return base;
     const a=v.attendance;
     if (!record(a)||v.status==='APPROVED_CALLOUT'||!text(a.operationId,36)||typeof a.noNotice!=='boolean'

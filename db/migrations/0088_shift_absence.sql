@@ -99,7 +99,7 @@ $$;
 
 CREATE OR REPLACE FUNCTION nevora_timecard_source(p_workspace text,p_employee text,p_start date,p_end date)
 RETURNS jsonb LANGUAGE plpgsql AS $$
-DECLARE conflicting_day text; conflict_start date; conflict_end date; zone text; closing_zone text; boundaries jsonb; reviewed jsonb; first_at timestamptz; after_at timestamptz; entry_data jsonb; correction_data jsonb; pending integer; employee_name text; shift_outcomes jsonb;
+DECLARE conflicting_day text; conflict_start date; conflict_end date; zone text; closing_zone text; boundaries jsonb; reviewed jsonb; first_at timestamptz; after_at timestamptz; entry_data jsonb; correction_data jsonb; pending integer; employee_name text; shift_outcomes jsonb; resolved_shift_outcomes jsonb;
 BEGIN
   IF p_start IS NULL OR p_end IS NULL OR p_end<p_start OR p_end-p_start>30 THEN RAISE EXCEPTION 'nevora_timecard_INVALID'; END IF;
   SELECT trim(e.first_name||' '||e.last_name) INTO employee_name FROM employees e JOIN locations l ON l.id=e.primary_location_id
@@ -246,9 +246,8 @@ BEGIN
     WHERE NOT a.has_work OR e.operation_id IS NOT NULL AND NOT a.is_callout_approved
     ORDER BY a.date,a.start_at,a.id
     LIMIT 10001
-  )
-  SELECT COALESCE(jsonb_agg(
-    jsonb_build_object('assignmentId',a.id,'locationId',a.location_id,'date',a.date::text,
+  ), encoded AS (
+    SELECT a.date,a.start_at,a.id,jsonb_build_object('assignmentId',a.id,'locationId',a.location_id,'date',a.date::text,
       'status',CASE
         WHEN a.is_callout_approved THEN 'APPROVED_CALLOUT'
         WHEN a.operation_id IS NULL OR a.attendance_conflict THEN 'UNRESOLVED'
@@ -258,16 +257,26 @@ BEGIN
         THEN jsonb_build_object('attendance',jsonb_build_object('operationId',a.operation_id,
           'startAt',a.start_at::text,'endAt',a.end_at::text,'noNotice',COALESCE(a.no_notice,false),
           'conflict',CASE WHEN a.has_work THEN 'WORKED' WHEN a.attendance_conflict THEN 'LEAVE_CHANGED' END,
-          'leaveType',a.leave_kind)) ELSE '{}'::jsonb END
-    ORDER BY a.date,a.start_at,a.id),'[]'::jsonb) INTO shift_outcomes FROM outcomes a;
-  IF jsonb_array_length(shift_outcomes)>10000 THEN RAISE EXCEPTION 'nevora_timecard_SOURCE_LIMIT'; END IF;
+          'leaveType',a.leave_kind)) ELSE '{}'::jsonb END AS value
+    FROM outcomes a
+  )
+  -- Prior builds understand unresolved shifts and callouts. Resolved
+  -- attendance lives beside that enum so rollback can read frozen revisions.
+  SELECT COALESCE(jsonb_agg(value ORDER BY date,start_at,id)
+           FILTER(WHERE value->>'status' IN ('UNRESOLVED','APPROVED_CALLOUT')),'[]'::jsonb),
+         COALESCE(jsonb_agg(value ORDER BY date,start_at,id)
+           FILTER(WHERE value->>'status' IN ('DID_NOT_WORK','APPROVED_LEAVE')),'[]'::jsonb)
+    INTO shift_outcomes,resolved_shift_outcomes FROM encoded;
+  IF jsonb_array_length(shift_outcomes)+jsonb_array_length(resolved_shift_outcomes)>10000 THEN RAISE EXCEPTION 'nevora_timecard_SOURCE_LIMIT'; END IF;
 
   RETURN jsonb_build_object('employeeId',p_employee,'employeeName',employee_name,'timeZone',zone,
     'startDate',p_start::text,'endDate',p_end::text,'pendingCorrections',pending,'entries',entry_data,'corrections',correction_data)
     || CASE WHEN closing_zone<>zone THEN jsonb_build_object('periodEndTimeZone',closing_zone) ELSE '{}'::jsonb END
     || CASE WHEN boundaries IS NOT NULL THEN jsonb_build_object('periodBoundaries',boundaries) ELSE '{}'::jsonb END
     || CASE WHEN shift_outcomes='[]'::jsonb THEN '{}'::jsonb
-            ELSE jsonb_build_object('shiftOutcomes',shift_outcomes) END;
+            ELSE jsonb_build_object('shiftOutcomes',shift_outcomes) END
+    || CASE WHEN resolved_shift_outcomes='[]'::jsonb THEN '{}'::jsonb
+            ELSE jsonb_build_object('resolvedShiftOutcomes',resolved_shift_outcomes) END;
 END;
 $$;
 -- Locks follow the same order as publication and timecard review. The expected
@@ -347,7 +356,8 @@ BEGIN
   IF md5(source_data::text)<>p_hash OR COALESCE((SELECT revision FROM nevora_timecard_latest
     WHERE workspace_id=p_workspace AND employee_id=p_employee AND start_date=p_start AND end_date=p_end),0)<>p_revision
   THEN RAISE EXCEPTION 'nevora_shift_absence_CONFLICT'; END IF;
-  SELECT o INTO selected FROM jsonb_array_elements(source_data->'shiftOutcomes') o
+  SELECT o INTO selected FROM jsonb_array_elements(COALESCE(source_data->'shiftOutcomes','[]'::jsonb)
+    ||COALESCE(source_data->'resolvedShiftOutcomes','[]'::jsonb)) o
     WHERE o->>'assignmentId'=p_assignment AND o->>'locationId'=p_location;
   IF selected IS NULL OR selected->>'status'='APPROVED_CALLOUT' THEN RAISE EXCEPTION 'nevora_shift_absence_CONFLICT'; END IF;
 
@@ -404,7 +414,8 @@ RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,pu
   ), selected AS MATERIALIZED (
     SELECT o FROM authorized,
       LATERAL (SELECT nevora_timecard_source(p_workspace,p_employee,p_start,p_end) AS value) source,
-      jsonb_array_elements(value->'shiftOutcomes') o
+      jsonb_array_elements(COALESCE(value->'shiftOutcomes','[]'::jsonb)
+        ||COALESCE(value->'resolvedShiftOutcomes','[]'::jsonb)) o
     WHERE o->>'assignmentId'=p_assignment AND o->>'locationId'=p_location AND o->>'status'<>'APPROVED_CALLOUT'
       AND NOT EXISTS(SELECT 1 FROM nevora_timecard_latest f WHERE f.workspace_id=p_workspace AND f.employee_id=p_employee
         AND f.action='FINALIZE' AND f.start_date<=p_end AND f.end_date>=p_start)
