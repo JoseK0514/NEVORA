@@ -86,7 +86,7 @@ it("keeps every rule group and native fragment destination available from sectio
   expect(html).toContain('id="staffing-loc-1"');
   // Phase 2 (C9): Direction B for real, so the rules carry no older-kit parts (Quiet, Wave B).
   expect(html).not.toMatch(/class="[^"]*\b(?:q-(?!sheet|page q-sheet|sr")|wb-|wc-|wa-|sig-|nv-)/);
-  expect(html).toContain('Save staffing and hours');
+  expect(html).not.toContain('Save staffing and hours');
   expect(html).toMatch(/href="\/app\/schedule\?week=\d{4}-\d{2}-\d{2}"/);
 });
 

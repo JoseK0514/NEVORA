@@ -257,11 +257,13 @@
 :is(#c-root, html) .c-rules .rules-hours-count { margin-left: 6px; font-weight: 700; color: inherit; font-variant-numeric: tabular-nums; }
 :is(#c-root, html) .c-rules .c-rf-none { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 
-/* Save staffing and hours: under the two rules it saves, shown while either is open. */
+/* The two rule panels share one save action. Keep drafts visible when both panels are closed. */
 /* Keep translated save labels inside the form when text is enlarged. */
 :is(#c-root, html) .c-rules .c-rf-savebar > .c-btn { max-inline-size: 100%; white-space: normal !important; overflow-wrap: anywhere; }
 :is(#c-root, html) .c-rules .c-rf-savebar { display: none; flex-direction: column; gap: 8px; padding: 0 var(--b-inset, 16px) 16px; }
-:is(#c-root, html) .c-rules form.c-rf:has(> fieldset > .c-rules__rule[open]) > .c-rf-savebar, :is(#c-root, html) .c-rules form.c-rf:has(.c-rf-saved, .c-rf-error) > .c-rf-savebar { display: flex; }
+:is(#c-root, html) .c-rules form.c-rf:is([aria-busy="true"], :has(> fieldset > .c-rules__rule[open]), :has(> .c-rf-savebar > .c-rf-error)) > .c-rf-savebar { display: flex; }
+:is(#c-root, html) .c-rules .c-rf-closed-draft { display: none; margin: 0; padding: 0 var(--b-inset) var(--b-space-16); color: var(--b-ink2); }
+:is(#c-root, html) .c-rules form.c-rf:not(:has(> fieldset > .c-rules__rule[open])) > .c-rf-closed-draft { display: block; }
 
 /* Recurring coverage: Add coverage period, then a group per location, a period per row with Remove on its right. */
 :is(#c-root, html) .c-rules .c-rf-disc { border-radius: 14px; box-shadow: inset 0 0 0 1px var(--c-line); }
@@ -312,7 +314,7 @@
 }
 @media (min-width: 768px) {
   :is(#c-root, html) .c-rules .c-rules__sum { padding-inline: var(--b-inset-wide, 22px); }
-  :is(#c-root, html) .c-rules :is(.c-rules__body, .c-rf-savebar) { padding-inline: var(--b-inset-wide, 22px); }
+  :is(#c-root, html) .c-rules :is(.c-rules__body, .c-rf-savebar, .c-rf-closed-draft) { padding-inline: var(--b-inset-wide, 22px); }
 }
 /* The approval select (SelectField) at the kit field's size and edge, so it lines up with the minutes fields. */
 :is(#c-root, html) .c-rules .c-rf-selectfield .nevora-select-shell { position: relative; display: block; width: 100%; }

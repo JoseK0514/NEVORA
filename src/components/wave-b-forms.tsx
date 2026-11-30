@@ -120,9 +120,24 @@ export function RulesSaveForm({ action, children, bar, lang = "en" }: {
 }) {
   const t = copy[lang];
   const [pending, setPending] = useState(false);
+  const [hasChanges, setHasChanges] = useState(false);
   const [result, setResult] = useState<"saved" | string | null>(null);
   const busy = useRef(false), button = useRef<HTMLButtonElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const editedSectionId = useRef<string>(null);
+  const focusAfterSave = useRef(false);
   const [savedCount, setSavedCount] = useState(0);
+  useEffect(() => {
+    if (pending || result !== "saved" || !focusAfterSave.current) return;
+    focusAfterSave.current = false;
+    const frame = requestAnimationFrame(() => {
+      if (document.activeElement?.matches("button, a[href], input, select, textarea, summary")) return;
+      const section = editedSectionId.current ? document.getElementById(editedSectionId.current)?.closest("details") : null;
+      const target = section?.open ? section : formRef.current?.querySelector(".c-rules__rule[open]") ?? section;
+      target?.querySelector("summary")?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [pending, result]);
   // Focus captures what this editor saw. Only subsequent edits count, including
   // an unchecked box (absent from FormData). Returning to the start is a no-op.
   const startingValues = useRef(new Map<string, string>());
@@ -143,16 +158,23 @@ export function RulesSaveForm({ action, children, bar, lang = "en" }: {
       startingValues.current.set(name, initial);
     }
     if (value === startingValues.current.get(name)) changedNames.current.delete(name);
-    else changedNames.current.add(name);
+    else {
+      changedNames.current.add(name);
+      editedSectionId.current = target.closest<HTMLElement>(".c-rules__body")?.id ?? null;
+    }
+    setHasChanges(changedNames.current.size > 0);
+    setResult(null);
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy.current) return;
-    const data = new FormData(event.currentTarget);
+    if (busy.current || !changedNames.current.size) return;
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const submittedFromButton = (event.nativeEvent as SubmitEvent).submitter === button.current;
     data.set("rulesSaveMode", "changes");
     for (const name of changedNames.current) data.append("changedRule", name);
     busy.current = true;
-    const restoreFocus = preservePendingFields(event.currentTarget);
+    const restoreFocus = preservePendingFields(form);
     setPending(true); setResult(null);
     try {
       const saved = await action(data);
@@ -160,7 +182,9 @@ export function RulesSaveForm({ action, children, bar, lang = "en" }: {
       if (!saved.error) {
         for (const name of changedNames.current) startingValues.current.set(name, String(data.get(name) ?? ""));
         changedNames.current.clear();
+        setHasChanges(false);
         setSavedCount(count => count + 1);
+        focusAfterSave.current = submittedFromButton;
       }
     } catch {
       setResult(copy[lang].couldnSaveChangesTheyStillHere);
@@ -168,19 +192,23 @@ export function RulesSaveForm({ action, children, bar, lang = "en" }: {
       busy.current = false; setPending(false); restoreFocus();
     }
   }
-  return <form onSubmit={submit} onFocusCapture={event => track(event.target, false)}
+  return <form ref={formRef} onSubmit={submit} onFocusCapture={event => track(event.target, false)}
     onChange={event => track(event.target, true)} className="c-rf" aria-busy={pending || undefined}>
     {/* Leaving Scheduling rules with entries that are not saved asks first (Nov 21, 2026); a save starts clean. */}
     <FormDiscardGuard resetKey={savedCount} lang={lang} />
     <fieldset aria-disabled={pending || undefined} className="configuration-fields">{children}</fieldset>
-    {bar ? <div className="c-rf-savebar" role="group" aria-label={t.staffingWeeklyHours}>
-      {result === "saved"
-        ? <p className="c-rf-saved" role="status"><SavedMark /><span>{t.schedulingRulesSaved}</span></p>
-        : result
-          ? <p className="c-rf-error" role="alert"><WarningCircleIcon size={18} weight="bold" aria-hidden="true" /><span>{result}</span></p>
-          : null}
-      <button ref={button} className="c-btn" type="submit" aria-disabled={pending || undefined} aria-busy={pending || undefined}>{pending ? t.saving : t.saveStaffingHours}</button>
-    </div> : null}
+    {bar ? <>
+      <p className="c-sr" role="status">{result === "saved" ? t.schedulingRulesSaved : ""}</p>
+      {hasChanges && !pending && !result ? <p className="c-rf-closed-draft">{t.unsavedChanges}</p> : null}
+      {hasChanges || pending || result ? <div className="c-rf-savebar" role="group" aria-label={t.staffingWeeklyHours}>
+        {result === "saved"
+          ? <p className="c-rf-saved" aria-hidden="true"><SavedMark /><span>{t.schedulingRulesSaved}</span></p>
+          : result
+            ? <p className="c-rf-error" role="alert"><WarningCircleIcon size={18} weight="bold" aria-hidden="true" /><span>{result}</span></p>
+            : null}
+        {hasChanges || pending ? <button ref={button} className="c-btn" type="submit" aria-disabled={pending || undefined} aria-busy={pending || undefined}>{pending ? t.saving : t.saveStaffingHours}</button> : null}
+      </div> : null}
+    </> : null}
   </form>;
 }
 

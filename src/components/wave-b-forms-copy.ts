@@ -21,6 +21,7 @@ export const copy = {
     staffingWeeklyHours: "Staffing and weekly hours",
     // src/components/wave-b-forms.tsx:139
     schedulingRulesSaved: "Scheduling rules saved.",
+    unsavedChanges: "Unsaved changes",
     // src/components/wave-b-forms.tsx:143
     saveStaffingHours: "Save staffing and hours",
     // src/components/wave-b-forms.tsx:44, src/components/wave-b-forms.tsx:128, src/components/wave-b-forms.tsx:168
@@ -60,6 +61,7 @@ export const copy = {
     staffingWeeklyHours: "Personal y horas semanales",
     // src/components/wave-b-forms.tsx:139
     schedulingRulesSaved: "Reglas del horario guardadas.",
+    unsavedChanges: "Cambios sin guardar",
     // src/components/wave-b-forms.tsx:143
     saveStaffingHours: "Guardar personal y horas",
     // src/components/wave-b-forms.tsx:44, src/components/wave-b-forms.tsx:128, src/components/wave-b-forms.tsx:168
