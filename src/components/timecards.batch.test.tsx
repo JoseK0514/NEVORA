@@ -822,3 +822,16 @@ it.each([false,true])('recorded-hours approval ignores retained Finalize and exc
  expect(control(n=>n.type==='input'&&n.props['aria-label']==='Select PRIVATE ZERO').disabled).toBe(true);
  click('Review selected timecards');expect(html()).toContain('Approve 2 timecards?');expect(commands).toEqual([]);
 });
+
+it('separates actionable missing shift time from in-progress and untouched cards before approval opens',async()=>{
+ const issue=card('ISSUE'),ongoing=recordedCard('ONGOING');
+ rs.stubGlobal('fetch',async()=>Response.json({...ready(),observedAt:'2026-09-24T12:00:00Z',cards:[{...issue,source:{...issue.source,shiftOutcomes:[{assignmentId:'published-issue',locationId:'fixture-office',date:'2026-09-22',status:'UNRESOLVED'}]}},ongoing,card('OWNER')]}));
+ await mount();expect(html()).toContain('aria-label="Needs attention, 1"');expect(html()).toContain('aria-label="In progress, 1"');
+ click('Needs attention, 1');let shown=html();expect(shown).toContain('PRIVATE ISSUE');expect(shown).toContain('Missing shift time');expect(shown).not.toContain('PRIVATE ONGOING');expect(shown).not.toContain('Approve 1 ready');
+ click('In progress, 1');shown=html();expect(shown).toContain('PRIVATE ONGOING');expect(shown).not.toContain('PRIVATE ISSUE');expect(shown).not.toContain('Missing shift time');expect(commands).toEqual([]);
+});
+
+
+it('names an empty attention filter without claiming there are no approvals',async()=>{
+ transport();await mount();click('Needs attention, 0');expect(html()).toContain('No timecards need attention.');expect(html()).not.toContain('No approved timecards yet.');expect(commands).toEqual([]);
+});

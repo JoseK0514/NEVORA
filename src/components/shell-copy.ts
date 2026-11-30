@@ -77,6 +77,7 @@ const NAV_ES: Record<string, string> = {
   'Build and publish': 'Preparar y publicar',
   'Copy previous week': 'Copiar la semana anterior',
   'Schedule › More': 'Horario › Más',
+  'Schedule › Fill the week': 'Horario › Llenar la semana',
   'Review time-off requests': 'Revisar solicitudes de días libres',
   'Approve timecards': 'Aprobar tarjetas de tiempo',
   'Set a Clocker PIN': 'Asignar un PIN del Clocker',

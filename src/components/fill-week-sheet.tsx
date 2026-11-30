@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { BookmarkSimpleIcon } from "@phosphor-icons/react/dist/ssr/BookmarkSimple";
 import { CopyIcon } from "@phosphor-icons/react/dist/ssr/Copy";
 import { MagicWandIcon } from "@phosphor-icons/react/dist/ssr/MagicWand";
@@ -37,8 +37,9 @@ const idle: GenerationActionState = { status: "idle", message: "" };
 
 /** Fill the week (Jose, Nov 29, 2026): one sheet with the three ways to fill a week, each through its existing action:
  * Build draft from shift times, Copy previous week, or a saved week. Nothing reaches the team until Publish. */
-export function FillWeekSheet({ weekStart, weekLabel, previousWeekLabel, selectedLocation, actorId, hasShiftTimes, templates, rosterReturn, triggerClassName, iconOnly }: {
+export function FillWeekSheet({ weekStart, weekLabel, previousWeekLabel, selectedLocation, actorId, hasShiftTimes, templates, rosterReturn, triggerClassName, iconOnly, openCopy }: {
   weekStart: string; weekLabel: string; previousWeekLabel: string; selectedLocation: string; actorId: string;
+  openCopy?: boolean;
   rosterReturn?: string; hasShiftTimes: boolean; templates: { id: string; name: string }[]; triggerClassName: string;
   /** The phone band's round button: the icon, with the name for screen readers. */ iconOnly?: boolean;
 }) {
@@ -49,6 +50,10 @@ export function FillWeekSheet({ weekStart, weekLabel, previousWeekLabel, selecte
   const [selectedTemplate, setSelectedTemplate] = useState(templates[0]?.id);
   const template = templates.find(item => item.id === selectedTemplate) ?? templates[0];
   const trigger = useRef<HTMLButtonElement>(null);
+  // The roster renders desktop and phone entries; only the visible trigger owns a deep-linked sheet.
+  useEffect(() => {
+    if (openCopy && trigger.current?.getClientRects().length) { setChoice("copy"); setOpen(true); }
+  }, [openCopy]);
   const [operationId] = useState(() => crypto.randomUUID());
   const headingId = `fill-week-${weekStart}`;
   const close = () => { setOpen(false); trigger.current?.focus(); };

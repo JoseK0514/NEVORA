@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { finderItems, rankFinder } from './finder';
+import { finderItemHref, finderItems, rankFinder } from './finder';
 
 const data = { people: [{ id: 'E1', name: 'Alexandra Rivera', role: 'Employee' }, { id: 'E2', name: 'Morgan Rivera', role: 'Manager' }, { id: 'AR-9', name: 'Taylor Brooks', role: 'Lead' }], locations: [{ id: 'l1', name: 'Main Office' }] };
 
@@ -76,4 +76,14 @@ it('keeps disabled intake and updates out of Owner search while retaining the Re
  expect(items.some(item=>item.href==='/app/requests'||item.href.startsWith('/app/exchange')||item.href.startsWith('/app/updates'))).toBe(false);
  expect(rankFinder(items,'Alexandra')[0]?.href).toBe('/app/employees/E1');
  expect(rankFinder(items,'timecards').every(item=>!item.href.startsWith('/app/employees/'))).toBe(true);
+});
+
+
+it('opens the current reuse sheet with only canonical roster fields',()=>{
+ const copy=finderItems('OWNER',undefined,null).find(item=>item.id==='action:copy')!;
+ expect(copy).toMatchObject({href:'/app/schedule?fill=copy',detail:'Schedule › Fill the week'});
+ expect(finderItemHref(copy,'/app/schedule','week=2037-05-11&location=loc-1&day=2037-05-12&by=person&published=1&operation=secret')).toBe('/app/schedule?week=2037-05-11&location=loc-1&day=2037-05-12&by=person&fill=copy');
+ expect(finderItemHref(copy,'/app','week=2037-05-11')).toBe(copy.href);
+ expect(finderItemHref(copy,'/app/schedule','week=bad&location=loc-1')).toBe(copy.href);
+ expect(finderItemHref(copy,'/app/schedule','week=2037-05-11&week=2037-05-18')).toBe(copy.href);
 });

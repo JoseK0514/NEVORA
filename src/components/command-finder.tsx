@@ -10,7 +10,7 @@ import { MagnifyingGlassIcon, XCircleIcon } from "@phosphor-icons/react/ssr";
 import type { UserRole } from "@/lib/domain";
 import { B_WIDE } from "@/lib/b-viewport";
 import type { PayrollCapabilities } from "@/lib/payroll/contracts";
-import { finderItems, finderOverflow, rankFinder, type FinderData, type FinderItem } from "@/lib/finder";
+import { finderItemHref, finderItems, finderOverflow, rankFinder, type FinderData, type FinderItem } from "@/lib/finder";
 import { usePortalLang, type PortalLang } from "@/lib/i18n/portal-lang";
 import { FINDER_KEYWORDS_ES, FINDER_WORDS, navLabel } from "./shell-copy";
 import { navigationForRole, teamToolsForRole, type NavContext } from "@/lib/navigation";
@@ -177,11 +177,12 @@ export function CommandFinder({ role, payroll, context }: { role: UserRole; payr
   function go(index: number) {
     const item = results[index];
     if (!item) return;
+    const href = finderItemHref(item, pathname ?? "", search ?? "");
     close();
     // A form with edits that are not saved asks "Discard changes?" first (kit/use-discard-guard.ts); otherwise at once.
     leaveWithDiscardGuard(() => {
-      finderJourney.begin(window.location.pathname + window.location.search + window.location.hash, item.href, query, window.history);
-      router.push(item.href);
+      finderJourney.begin(window.location.pathname + window.location.search + window.location.hash, href, query, window.history);
+      router.push(href);
     });
   }
   function clear() {

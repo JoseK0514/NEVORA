@@ -385,7 +385,7 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
   // Closing F1 (NV-029): the card just approved or finalized, so its row and panel show the new state at once while the
   // fresh read runs in the background (the read's own state wins once it lands: a new revision).
   const [done,setDone]=useState<{employeeId:string;revision:number;action:'approved'|'finalized';name:string}|null>(null);
-  const [tab,setTab]=useState<'all'|'review'|'approved'>('all'),[selecting,setSelecting]=useState(false),[openId,setOpenId]=useState<string|null>(null);
+  const [tab,setTab]=useState<'all'|'review'|'attention'|'approved'>('all'),[selecting,setSelecting]=useState(false),[openId,setOpenId]=useState<string|null>(null);
   const [phone,setPhone]=useState(false);
   // Nov 1 upscale (review M5): from 1024px up the timecard panel is a non-modal inspector beside the live table.
   const [inspector,setInspector]=useState(false);
@@ -508,7 +508,11 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
     const exception=(item:TimecardItem)=>item.state!=='FINALIZED'&&rowStatus(item).tone==='review'&&item.card.issues.some(issue=>issue!=='period_open');
     // OW-016: the rows someone can act on now (an amber chip) come first, then the rest that need review, then by name.
     const exceptionFirst=(a:TimecardItem,b:TimecardItem)=>Number(exception(b))-Number(exception(a))||reviewFirst(a,b);
-    const listed=[...cards].sort(exceptionFirst).filter(item=>tab==='all'||(tab==='review'?needsReview(item):isApproved(item)));
+    const inProgress=cards.some(item=>needsReview(item)&&item.card.issues.includes('period_open'));
+    const progressOnly=inProgress&&!reviewSummary.counts.awaitingFinalization;
+    const reviewRow=(item:TimecardItem)=>needsReview(item)&&(!progressOnly||!exception(item));
+    const reviewCount=cards.filter(reviewRow).length;
+    const listed=[...cards].sort(exceptionFirst).filter(item=>tab==='all'||(tab==='attention'?exception(item):tab==='review'?reviewRow(item):isApproved(item)));
     // UI-9: people with no time yet share one row, opened in place; a link to one of them opens it. Closing F1 (NV-252): one person folds too.
     // It stays open while one of them is selected or open, and there's nothing to fold when no one has time yet.
     const idle=listed.filter(noTime),fold=idle.length>0&&listed.length>idle.length&&!showNoTime&&!idle.some(item=>openId===item.card.employeeId||selected.includes(item.card.employeeId));
@@ -784,9 +788,8 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
     // traced to rows; someone simply clocked in now (an open entry in a period that hasn't ended) isn't counted.
     const attentionRow=exception;
     const attention=cards.filter(attentionRow).length;
-    const inProgress=cards.some(item=>needsReview(item)&&item.card.issues.includes('period_open'));
     // Review B2 (NV-006): the filter never reads "Ready to approve", so it can't be mistaken for "Approve N ready".
-    const reviewLabel=inProgress&&!reviewSummary.counts.awaitingFinalization?T.inProgressFilter:T.needsReview;
+    const reviewLabel=progressOnly?T.inProgressFilter:T.needsReview;
     const percent=cards.length?Math.round(approvedCount/cards.length*100):0;
     const finalizedCount=cards.filter(item=>item.state==='FINALIZED').length,allFinalized=cards.length>0&&finalizedCount===cards.length;
     const sumNs=(pick:(item:TimecardItem)=>string)=>cards.reduce((sum,item)=>sum+(/^\d+$/.test(pick(item))?BigInt(pick(item)):BigInt(0)),BigInt(0)).toString();
@@ -1016,7 +1019,7 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
           <div className="c-card__head c-tc-tabs" role="group" aria-label={T.show}>
             {/* Review includes approved cards still awaiting finalization. The space keeps "All" and its count two words for
               * tools that read the drawn text against the name ("All, 12"); the flex row draws no gap for it. */}
-            {([['all',T.all,cards.length],['review',reviewLabel,reviewSummary.counts.review],['approved',T.approved,approvedCount]] as const).map(([value,label,count])=>
+            {([['all',T.all,cards.length],['attention',T.needsAttention,attention],['review',reviewLabel,reviewCount],['approved',T.approved,approvedCount]] as const).map(([value,label,count])=>
               <button key={value} type="button" aria-pressed={tab===value} aria-label={T.tabAria(label,count)} onClick={()=>setTab(value)}>{label}{' '}<em aria-hidden="true">{count}</em></button>)}
           </div>
           {/* ↑/↓ move focus between people (the shell's row navigation); while the inspector is open it follows. */}
@@ -1044,7 +1047,7 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
                   * text. The status sits at the card's right edge with a chevron, so the row shows it opens. */}
                 <td data-col="status"><span className="c-tc-st">{toneOf(item)?<BChip tone={toneOf(item)??'grey'}>{T.status(row.text)}</BChip>:<BStatusText dot={LIVE_DOT[row.text]}>{T.status(row.text)}</BStatusText>}{picking?null:<CaretRightIcon className="c-tc-chev" weight="bold" aria-hidden="true"/>}</span></td>
               </tr>;
-            }):<tr><td colSpan={cols} className="c-tc-none">{tab==='review'?T.noneToReview:T.noneApproved}</td></tr>}
+            }):<tr><td colSpan={cols} className="c-tc-none">{tab==='attention'?T.noneNeedAttention:tab==='review'?progressOnly?T.noneInProgress:T.noneToReview:T.noneApproved}</td></tr>}
             {fold?<tr className="c-tc-idle">{picking?<td className="c-tc-check" aria-hidden="true"/>:null}<td colSpan={cols-(picking?1:0)}>
               <button type="button" className="c-tc-idle__open" aria-expanded="false" onClick={()=>{setShowNoTime(true);const first=idle[0].card.employeeId;if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>document.getElementById(`timecard-${first}`)?.querySelector<HTMLElement>('.c-tc-person')?.focus());}}><span>{T.noTimeYetPeople(idle.length)}</span><span className="c-tc-idle__hours" aria-hidden="true">0 h</span><CaretDownIcon className="c-ic c-ic--s" weight="bold" aria-hidden="true"/></button>
             </td></tr>:null}</tbody>
