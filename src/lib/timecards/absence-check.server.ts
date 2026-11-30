@@ -18,10 +18,18 @@ export const absenceCheckSql=`WITH source AS MATERIALIZED (
  SELECT o FROM source,jsonb_array_elements(value->'shiftOutcomes') o
  WHERE o->>'assignmentId'=$5 AND o->>'locationId'=$6 AND o->>'status'='UNRESOLVED'
 ), published AS (
- SELECT p.* FROM schedule_publication_revision_shifts p JOIN schedule_publication_revisions r ON r.id=p.revision_id
+ SELECT p.source_shift_id,p.schedule_id,p.location_id,p.employee_id,p.date,p.start_time,p.end_time,p.position_id,p.is_designated_lead FROM schedule_publication_revision_shifts p JOIN schedule_publication_revisions r ON r.id=p.revision_id
  JOIN locations l ON l.id=p.location_id AND l.workspace_id=$1
  WHERE p.id=$5 AND p.employee_id=$2 AND p.location_id=$6 AND EXISTS(SELECT 1 FROM selected)
  AND r.id=(SELECT n.id FROM schedule_publication_revisions n WHERE n.week_start=r.week_start ORDER BY n.revision_number DESC LIMIT 1)
+ UNION ALL
+ -- This is the canonical 0087 identity, after current-source membership above.
+ -- Once any publication revision exists for the week, legacy rows cannot apply.
+ SELECT s.id,s.schedule_id,sc.location_id,s.employee_id,s.date,s.start_time,s.end_time,s.position_id,s.is_designated_lead
+ FROM shifts s JOIN schedules sc ON sc.id=s.schedule_id AND sc.status='PUBLISHED'
+ JOIN locations l ON l.id=sc.location_id AND l.workspace_id=$1
+ WHERE 'legacy:'||s.id=$5 AND s.employee_id=$2 AND sc.location_id=$6 AND EXISTS(SELECT 1 FROM selected)
+ AND NOT EXISTS(SELECT 1 FROM schedule_publication_revisions r WHERE r.week_start=sc.week_start)
 ), matching AS (
  SELECT c.id,c.source_terms,jsonb_build_object('shiftId',s.id,'scheduleId',s.schedule_id,'workspaceId',$1::text,
  'timeZone',w.time_zone,'weekStart',sc.week_start::text,'date',s.date::text,
@@ -37,12 +45,14 @@ export const absenceCheckSql=`WITH source AS MATERIALIZED (
  IS NOT DISTINCT FROM (p.schedule_id,p.location_id,p.employee_id,p.date,p.start_time,p.end_time,p.position_id,p.is_designated_lead)
 )
 SELECT (EXISTS(SELECT 1 FROM selected) AND EXISTS(SELECT 1 FROM published)) AS selected,
+ (left($5,7)='legacy:' AND EXISTS(SELECT 1 FROM published p JOIN shift_callouts c ON c.shift_id=p.source_shift_id AND c.employee_id=$2 AND c.status='PENDING')) AS older_pending,
  COALESCE((SELECT jsonb_agg(jsonb_build_object('id',id,'source',source_terms,'live',live_terms)) FROM matching),'[]'::jsonb) AS requests`;
-export function resolveAbsenceRows(row:{selected:boolean;requests:{id:string;source:ShiftTerms;live:ShiftTerms}[]}):AbsenceCheck {
+export function resolveAbsenceRows(row:{selected:boolean;older_pending?:boolean;requests:{id:string;source:ShiftTerms;live:ShiftTerms}[]}):AbsenceCheck {
  if(!row.selected)return {state:'stale'};
  const matches=row.requests.filter(r=>{try{return sameShiftTerms(r.source,r.live);}catch{return false;}});
  // Ambiguous duplicate reports are not a safe destination.
  if(matches.length>1)return {state:'unavailable'};
+ if(!matches.length&&row.older_pending)return {state:'older'};
  return {state:'ready',requestId:matches[0]?.id??null,validForMs:45000};
 }
 export async function readAbsenceCheck(proof:SessionMutationProof,input:AbsenceSelection,ex:SqlExecutor=neonNotificationExecutor()):Promise<AbsenceCheck> {

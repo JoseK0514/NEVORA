@@ -9,3 +9,5 @@ it('accepts only bounded private read envelopes and exact request destinations',
  expect(absenceRequestHref(id)).toBe(`/app/exchange?tab=pending&requestId=${id}#request-${id}`);
  for(const v of [{state:'ready',requestId:'/other',validForMs:1},{state:'ready',requestId:null,validForMs:0},{state:'unavailable',requestId:id}])expect(()=>parseAbsenceCheck(v)).toThrow();
 });
+
+it('retains an honest older-shift result without claiming the source changed',()=>{expect(parseAbsenceCheck({state:'older'})).toEqual({state:'older'});});

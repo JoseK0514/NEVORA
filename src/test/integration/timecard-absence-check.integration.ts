@@ -37,3 +37,20 @@ it('does not expose a pending link after live terms drift or an employee loses a
  // Terms revision changed even though wall-clock values returned to their original values.
  expect(await readAbsenceCheck(proof('owner'),selection(),db.executor)).toMatchObject({state:'ready',requestId:null});
 });
+it('resolves a genuine no-revision legacy outcome without a permanent refresh loop',async()=>{
+ await q("INSERT INTO schedules(id,location_id,week_start,status,created_by) VALUES('older-schedule','loc-1','2026-09-14','PUBLISHED','owner')");
+ await q("INSERT INTO shifts(id,schedule_id,employee_id,date,start_time,end_time) VALUES('older-shift','older-schedule','e1','2026-09-15','08:00','16:00')");
+ const older={employeeId:'e1',assignmentId:'legacy:older-shift',locationId:'loc-1',startDate:'2026-09-14',endDate:'2026-09-20'};
+ expect(await q("SELECT id FROM schedule_publication_revisions WHERE week_start='2026-09-14'")).toEqual([]);
+ expect(await readAbsenceCheck(proof('owner'),older,db.executor)).toMatchObject({state:'ready',requestId:null});
+ const {readShiftChangeTerms}=await import('../../lib/data/shift-change-snapshot');
+ const terms=await readShiftChangeTerms(proof('e1'),'older-shift',undefined,db.executor);
+ if(!terms)throw Error('Missing exact legacy fixture terms');
+ const id=randomUUID();
+ await q("INSERT INTO shift_callouts(id,shift_id,employee_id,reason_code,status,legacy_manual,assignment_episode_id,source_terms) VALUES($1,'older-shift','e1','ILLNESS','PENDING',false,$2,$3)",[id,terms.source.assignmentEpisodeId,JSON.stringify(terms.source)]);
+ expect(await readAbsenceCheck(proof('owner'),older,db.executor)).toMatchObject({state:'ready',requestId:id});
+ expect(await q("SELECT id FROM schedule_publication_revisions WHERE week_start='2026-09-14'")).toEqual([]);
+ for(const change of [{assignmentId:'legacy:other-shift'},{employeeId:'e2'},{locationId:'loc-2'}])expect(await readAbsenceCheck(proof('owner'),{...older,...change},db.executor)).toEqual({state:'stale'});
+ await q("UPDATE shift_callouts SET legacy_manual=true WHERE id=$1",[id]);
+ expect(await readAbsenceCheck(proof('owner'),older,db.executor)).toEqual({state:'older'});
+});
