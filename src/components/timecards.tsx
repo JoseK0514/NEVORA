@@ -266,6 +266,8 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
       if(!response.ok&&originFailure(response)){commandRef.current=null;setPending(null);expireProtected();setFailed(false);setMessage(ORIGIN_LINE);return;}
       if(response.status===401||response.status===403){commandRef.current=null;setPending(null);expireProtected();setSignInRequired(true);setMessage(response.status===401?T.sessionEndedView:T.accessChangedView);return;}
       const body=await response.json();
+      if(!isCurrent())return;
+      if(response.status===503&&body?.state==='unavailable'&&body.reason==='calendar_date_reconciliation'&&/^\d{4}-\d{2}-\d{2}$/.test(body.affectedDate)){expireProtected();setFailed(false);setMessage(T.calendarDateReconciliation(body.affectedDate));return;}
       if(response.status===503&&body?.state==='unavailable'&&body.reason==='calendar_reconciliation'){expireProtected();setFailed(false);setMessage(T.calendarReconciliation(body.reviewedPeriod&&/^\d{4}-\d{2}-\d{2}$/.test(body.reviewedPeriod.startDate)&&/^\d{4}-\d{2}-\d{2}$/.test(body.reviewedPeriod.endDate)?`${body.reviewedPeriod.startDate} – ${body.reviewedPeriod.endDate}`:`${selected.startDate} – ${selected.endDate}`));return;}
       if(!response.ok)throw new Error('Unavailable');
       const next=parseCurrentTimecards(body,selected);

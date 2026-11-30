@@ -247,7 +247,19 @@ it('reads an ordinary hundred-person weekly roster through the current source',a
   const started=performance.now();const result=await readTimecards(owner,period,f.db.executor);
   expect(result.state).toBe('ready');if(result.state!=='ready')throw Error('Expected ordinary roster');
   expect(result.cards.filter(c=>c.card.employeeId.startsWith('calendar-roster-'))).toHaveLength(100);
-  console.log(JSON.stringify({scenario:'ordinary-100-person-week',milliseconds:performance.now()-started,cards:result.cards.length}));
+  process.stdout.write(JSON.stringify({scenario:'ordinary-100-person-week',milliseconds:performance.now()-started,cards:result.cards.length})+'\n');
+});
+
+it('refuses only affected dates when repeated moves make the business date non-contiguous',async()=>{
+  await f.q("DELETE FROM time_entries WHERE id='D3-T'");await f.q("UPDATE workspaces SET time_zone='America/Los_Angeles'");
+  await f.q("INSERT INTO schedules(id,location_id,week_start,status,created_by) VALUES('repeat-zone','loc-1','2026-09-28','PUBLISHED','c34-owner')");
+  const [definition]=await f.q<{sql:string}>("SELECT pg_get_functiondef('record_workspace_time_zone_change()'::regprocedure) AS sql");
+  for(const [at,zone] of [['2026-09-28T04:30Z','America/Puerto_Rico'],['2026-09-28T05:00Z','America/Los_Angeles'],['2026-09-28T06:00Z','America/Puerto_Rico']]){
+    await f.q(definition.sql.replaceAll('clock_timestamp()',`TIMESTAMPTZ '${at}'`));await f.q('UPDATE workspaces SET time_zone=$1',[zone]);
+  }await f.q(definition.sql);
+  for(const day of ['2026-09-27','2026-09-28'])expect(await readTimecards(owner,{startDate:day,endDate:day},f.db.executor)).toEqual({state:'unavailable',reason:'calendar_date_reconciliation',affectedDate:'2026-09-28'});
+  expect((await readTimecards(owner,{startDate:'2026-09-29',endDate:'2026-09-29'},f.db.executor)).state).toBe('ready');
+  expect((await readTimecards(owner,{startDate:'2026-09-26',endDate:'2026-09-26'},f.db.executor)).state).toBe('ready');
 });
 
 describe('BL-20 published shifts with no effective time', () => {

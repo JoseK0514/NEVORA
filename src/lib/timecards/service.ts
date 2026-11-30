@@ -155,6 +155,8 @@ async function readTimecardsCore(proof:SessionMutationProof,requested:Period,exe
     const message=error instanceof Error?error.message:'';
     const code=object(error)?String(error.code):'';
     if(!/SOURCE_LIMIT|source limit|Timecards expired/.test(message))reportHandledServerError(error,'/app/timecards/read');
+    const dateConflict=message.match(/CALENDAR_DATE_RECONCILIATION_REQUIRED:(\d{4}-\d{2}-\d{2})/);
+    if(dateConflict)return {state:'unavailable',reason:'calendar_date_reconciliation',affectedDate:dateConflict[1]};
     const reconciliation=message.match(/CALENDAR_RECONCILIATION_REQUIRED:(\d{4}-\d{2}-\d{2}):(\d{4}-\d{2}-\d{2})/);
     if(reconciliation)return {state:'unavailable',reason:'calendar_reconciliation',reviewedPeriod:{startDate:reconciliation[1],endDate:reconciliation[2]}};
     return {state:'unavailable',reason:/SOURCE_LIMIT|source limit/.test(message)?'source_limit':['42P01','42883'].includes(code)?'schema_missing':'read_failed'};

@@ -20,7 +20,12 @@ RETURNS jsonb LANGUAGE sql STABLE SET search_path=pg_catalog,public AS $$
    SELECT civil_date::timestamp AT TIME ZONE workspace_zone_for_midnight(company,civil_date),
      workspace_zone_for_midnight(company,civil_date),NULL::jsonb WHERE NOT EXISTS(SELECT 1 FROM skipped)
  ) SELECT jsonb_build_object('date',civil_date::text,'timeZone',time_zone,'at',at::text)
-   ||CASE WHEN transition IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('transition',transition) END FROM boundary
+   ||CASE WHEN transition IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('transition',transition) END
+   ||CASE WHEN EXISTS(SELECT 1 FROM history h CROSS JOIN skipped s
+     WHERE h.previous_zone IS NOT NULL AND h.effective_at>s.effective_at
+       AND ((h.effective_at-interval '1 microsecond') AT TIME ZONE h.previous_zone)::date>=civil_date
+       AND (h.effective_at AT TIME ZONE h.time_zone)::date<civil_date)
+     THEN jsonb_build_object('reconciliationRequired',true) ELSE '{}'::jsonb END FROM boundary
 $$;
 
 REVOKE ALL ON FUNCTION workspace_timecard_day_boundary(text,date) FROM PUBLIC;
@@ -35,7 +40,7 @@ $grants$;
 
 CREATE OR REPLACE FUNCTION nevora_timecard_source(p_workspace text,p_employee text,p_start date,p_end date)
 RETURNS jsonb LANGUAGE plpgsql AS $$
-DECLARE conflict_start date; conflict_end date; zone text; closing_zone text; boundaries jsonb; reviewed jsonb; first_at timestamptz; after_at timestamptz; entry_data jsonb; correction_data jsonb; pending integer; employee_name text; shift_outcomes jsonb;
+DECLARE conflicting_day text; conflict_start date; conflict_end date; zone text; closing_zone text; boundaries jsonb; reviewed jsonb; first_at timestamptz; after_at timestamptz; entry_data jsonb; correction_data jsonb; pending integer; employee_name text; shift_outcomes jsonb;
 BEGIN
   IF p_start IS NULL OR p_end IS NULL OR p_end<p_start OR p_end-p_start>30 THEN RAISE EXCEPTION 'nevora_timecard_INVALID'; END IF;
   SELECT trim(e.first_name||' '||e.last_name) INTO employee_name FROM employees e JOIN locations l ON l.id=e.primary_location_id
@@ -52,6 +57,9 @@ BEGIN
       FROM generate_series(0,p_end-p_start+1) n
     )
     SELECT jsonb_agg(boundary ORDER BY day) INTO boundaries FROM days;
+    SELECT b->>'date' INTO conflicting_day FROM jsonb_array_elements(boundaries) b
+      WHERE b->>'reconciliationRequired'='true' ORDER BY b->>'date' LIMIT 1;
+    IF FOUND THEN RAISE EXCEPTION 'nevora_timecard_CALENDAR_DATE_RECONCILIATION_REQUIRED:%',conflicting_day; END IF;
     zone=boundaries->0->>'timeZone';closing_zone=boundaries->-1->>'timeZone';
     -- A previously reviewed neighbor is immutable. A calendar conflict must be
     -- reconciled through its existing review rather than counting overlapping time.

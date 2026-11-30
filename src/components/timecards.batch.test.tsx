@@ -844,3 +844,17 @@ it('explains an actual skipped midnight and preserves the Monday daily label',as
  expect(html()).toContain('the business date changed at');
  expect(html()).toContain('Hours before and after that instant stay separate.');
 });
+
+it('keeps a renewed source when an obsolete calendar-error body resolves later',async()=>{
+ let reads=0,release!:(body:unknown)=>void;
+ rs.stubGlobal('fetch',async()=>++reads===2?({ok:false,status:503,headers:new Headers(),json:()=>new Promise(resolve=>{release=resolve;})}):Response.json(ready()));
+ await mount();await rs.advanceTimersByTimeAsync(44000);expect(reads).toBe(2);
+ window.dispatchEvent(new Event('pagehide'));window.dispatchEvent(new Event('pageshow'));await flush();
+ expect(reads).toBe(3);expect(html()).toContain('PRIVATE E1');
+ release({state:'unavailable',reason:'calendar_reconciliation',reviewedPeriod:period});await flush();
+ expect(html()).toContain('PRIVATE E1');expect(html()).not.toContain('retained boundaries');
+});
+it.each(['en','es'] as const)('identifies ambiguous calendar dates honestly in %s',async lang=>{
+ host.lang=lang;rs.stubGlobal('fetch',async()=>Response.json({state:'unavailable',reason:'calendar_date_reconciliation',affectedDate:'2026-09-28'},{status:503}));
+ await mount();expect(html()).toContain('2026-09-28');expect(html()).toContain(lang==='en'?'Contact support':'Contacta a soporte');expect(html()).not.toContain('PRIVATE');
+});
