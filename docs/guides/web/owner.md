@@ -189,8 +189,9 @@ Refresh a changed review instead of approving from an old screen.
 In **Time exports**, **People in this export** shows who will be included.
 Until you choose people, **Create export** includes all finalized timecards,
 up to the first 100 people. The summary says when that limit applies and how
-many people are not finalized. Selecting people changes the export to that
-explicit selection; clearing it includes nobody until you choose again.
+many people still need finalization. The checked names match the people and
+hours shown above **Create export**. Uncheck a name to leave that person out.
+**Clear** removes everyone and disables **Create export** until you select someone.
 
 **Export history** (or **People and export history**, when shown) opens saved
 records for the period. When exports are unavailable, this section is called

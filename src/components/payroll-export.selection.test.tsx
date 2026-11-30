@@ -73,6 +73,7 @@ it('uses up to 100 finalized people only when the Owner leaves selection untouch
 
 it.each(['Clear','uncheck'])('keeps an explicit empty selection empty after %s with over 100 eligible people',async how=>{
  await mount(Array.from({length:101},(_,i)=>card(`E${i}`)));
+ click('Clear employee selection');
  chooseEmployee('E100',true);
  if(how==='Clear')click('Clear employee selection');
  else chooseEmployee('E100',false);
@@ -200,3 +201,39 @@ it.each(['en','es'] as const)('names default-all, explicit membership and cleare
 });
 
 it.each(['en','es'] as const)('names an untouched export with no eligible people in %s',async lang=>{language.value=lang;await mount([card('D1',false),card('D2',false),card('D3',false)]);expect(html()).toContain(lang==='en'?'No finalized people to include · 3 not finalized.':'No hay personas con horas finalizadas para incluir · 3 sin finalizar.');});
+
+it('shows exactly the default file members and subtracts only the person unchecked', async () => {
+ const first=card('E1',true,true);
+ const second=card('E2',true,true);
+ const longerEntry=second.source.entries[0];
+ longerEntry.endAt=longerEntry.rawEndAt='2026-09-22T11:00:00Z';
+ await mount([first,second,card('DRAFT',false)]);
+ const headline=()=>labelText(control(n=>n.props.className==='c-pay__strong').children as ReactNode);
+ expect(headline()).toBe('2 people · 4 h');
+ const box=(id:string)=>control(n=>n.type==='input' && n.props['aria-label']==='Export PRIVATE '+id);
+ expect(box('E1').checked).toBe(true);
+ expect(box('E2').checked).toBe(true);
+ expect(box('DRAFT').checked).toBe(false);
+ expect(box('DRAFT').disabled).toBe(true);
+ expect(control(n=>n.type==='button' && controlName(n)==='Clear employee selection').disabled).toBe(false);
+ chooseEmployee('E1',false);
+ expect(box('E2').checked).toBe(true);
+ expect(headline()).toBe('1 person · 3 h');
+ const commands:ExportCommand[]=[];
+ rs.stubGlobal('fetch',async(_path:string,init:RequestInit)=>{
+   commands.push(JSON.parse(String(init.body)));
+   return Response.json({state:'already_generated'},{status:409});
+ });
+ click('Create export');await flush();
+ expect(commands.map(command=>command.cards.map(row=>row.employeeId))).toEqual([['E2']]);
+});
+
+it('counts only the first hundred in the default file and clears that default in one step', async () => {
+ await mount(Array.from({length:101},(_,i)=>card('E'+i)));
+ expect(html()).toContain('100 people · ');
+ expect(html()).not.toContain('101 people · ');
+ expect(control(n=>n.type==='input' && n.props['aria-label']==='Export PRIVATE E100').checked).toBe(false);
+ click('Clear employee selection');
+ expect(labelText(control(n=>n.props.className==='c-pay__strong').children as ReactNode)).toBe('0 people · 0 h');
+ expect(control(n=>n.type==='button' && controlName(n)==='Create export').disabled).toBe(true);
+});
