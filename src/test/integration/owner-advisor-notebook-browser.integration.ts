@@ -106,7 +106,9 @@ it("persists private goals and tasks through the real Owner app, preserves delib
         await taskA.getByRole("button", { name: "Reopen task", exact: true }).click();
         await taskA.getByRole("button", { name: "Continue investigation", exact: true }).waitFor();
         await taskB.getByRole("button", { name: "Review current period", exact: true }).click();
-        await page.getByText(/Payroll readiness is unverified/).first().waitFor();
+        const periodReview = page.getByRole("region", { name: "Period exceptions", exact: true });
+        await periodReview.getByRole("heading", { name: "Recorded time", exact: true }).waitFor();
+        expect(await periodReview.innerText()).not.toMatch(/payroll/i);
         checks.push(`${engine}: A→B uses the selected objective, manual text survives switches, Owner closure/reopen is honest, current period uses the real read path`);
 
         phase = "editor discovery with a populated task list";
