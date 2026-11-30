@@ -133,7 +133,8 @@ it.each([
  try {
   const confirmed=await render({passwordUpdated:'1',ended:'1'});
   expect(confirmed).toContain(parts(title,body));
-  expect(confirmed).toMatch(note('green','status'));
+  expect(confirmed).toMatch(/<div class="b-callout" data-tone="green"><span class="b-callout__ic"/);
+  expect(confirmed).toMatch(/<span id="login-password-updated-announcement"[^>]*role="status"[^>]*><\/span>/);
   expect(confirmed.match(/class="b-callout"/g)).toHaveLength(1);
   expect(await render({})).not.toContain(title);
   expect(await render({passwordUpdated:'1',error:'invalid'})).not.toContain(title);
