@@ -18,5 +18,12 @@
   .fw__set { align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px; margin-top: -8px; color: var(--b-teal, #0B6E69); font-weight: 600; }
   .fw__after { margin: 0; color: var(--b-grey, #6A7176); font-size: 0.875rem; }
   .fw__saved { display: flex; flex-direction: column; gap: var(--b-space-12, 12px); }
-  .fw-open { display: inline-flex; align-items: center; gap: 8px; }
 }
+
+:is(#c-root, html) .app-shell[data-nv-b] .fw-open {
+  gap: var(--b-space-8);
+  min-height: var(--b-btn-h);
+}
+
+:is(#c-root, html) .app-shell[data-nv-b] .fw-open.b-btn--glass { min-height: var(--b-btn-h-band); }
+:is(#c-root, html) .app-shell[data-nv-b] .fw-open > svg { flex: none; }

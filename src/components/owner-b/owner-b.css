@@ -366,10 +366,11 @@
 :is(#c-root, html) .app-shell[data-nv-b] .b-week__d b { font-size: var(--b-fs-title-sm); font-weight: 600; color: var(--b-on-band); }
 :is(#c-root, html) .app-shell[data-nv-b] .b-week__d i { width: 5px; height: 5px; border-radius: 3px; background: transparent; }
 :is(#c-root, html) .app-shell[data-nv-b] .b-week__d i.has { background: rgb(255 255 255 / 0.55); }
-:is(#c-root, html) .app-shell[data-nv-b] .b-week__d i.gap { background: #FFC46B; }
-:is(#c-root, html) .app-shell[data-nv-b] .b-week__d[aria-current="date"], :is(#c-root, html) .app-shell[data-nv-b] .b-week__d[aria-pressed="true"] { background: #FFFFFF; color: var(--b-teal); }
-:is(#c-root, html) .app-shell[data-nv-b] .b-week__d:is([aria-current="date"], [aria-pressed="true"]) b { color: #0B3B38; }
-:is(#c-root, html) .app-shell[data-nv-b] .b-week__d:is([aria-current="date"], [aria-pressed="true"]) i.has { background: var(--b-teal); }
+:is(#c-root, html) .app-shell[data-nv-b] .b-week__gap { flex: none; color: inherit; }
+:is(#c-root, html) .app-shell[data-nv-b] .b-week__d[aria-current="date"]:not(:focus-visible) { outline: var(--b-focus-width) solid currentColor; outline-offset: calc(-1 * var(--b-focus-offset)); }
+:is(#c-root, html) .app-shell[data-nv-b] .b-week__d[aria-pressed="true"] { background: var(--b-btn-surface); color: var(--b-teal); }
+:is(#c-root, html) .app-shell[data-nv-b] .b-week__d[aria-pressed="true"] b { color: var(--b-teal); }
+:is(#c-root, html) .app-shell[data-nv-b] .b-week__d[aria-pressed="true"] i.has { background: var(--b-teal); }
 
 :is(#c-root, html) .app-shell[data-nv-b] .b-cover { display: block; padding: 0 var(--b-inset) 6px; }
 :is(#c-root, html) .app-shell[data-nv-b] .b-cover .b-bar { margin-top: 0; }

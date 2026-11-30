@@ -11,7 +11,7 @@ import { addDays, weekStartFor } from '../../lib/date-utils';
 
 /** Week by shift (Jose, Nov 29, 2026), with Jose's example: Main Office 6:00 AM – 2:30 PM and 2:30 – 8:00 PM with two
  * people each, West Office 7:00 AM – 3:00 PM and 3:00 – 9:00 PM with one each. Fictional people and shifts only. */
-it('shows shift times with their people, open seats, the week warning, By person and Fill the week', async () => {
+it('shows the same weekly coverage on desktop and phone alongside the shift board', async () => {
   const evidence = process.env.NEVORA_SHIFT_TIMES_EVIDENCE;
   if (!evidence) throw Error('Select an external shift times evidence directory.');
   const runtime = createRequire(resolve('tools/ci-browser-runtime/package.json'))('playwright');
@@ -20,7 +20,8 @@ it('shows shift times with their people, open seats, the week warning, By person
     defer(() => app.close());
     await seedOwnedApp(app.database.executor);
     const q = async (text: string, values: unknown[] = []) => (await app.database.executor.query({ text, values })) as Record<string, unknown>[];
-    const week = weekStartFor(addDays(businessDate(new Date(), 'America/Puerto_Rico'), 7));
+    const today = businessDate(new Date(), 'America/Puerto_Rico');
+    const week = weekStartFor(addDays(today, 7));
     await q(`INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id) VALUES
       ('WK-LUIS','Luis','Torres','555-0201','EMPLOYEE','loc-1'),('WK-ANA','Ana','Colón','555-0202','EMPLOYEE','loc-1'),
       ('WK-JAMES','James','Ortiz','555-0203','EMPLOYEE','loc-1'),('WK-ELENA','Elena','Ruiz','555-0205','EMPLOYEE','loc-1'),('WK-SOFIA','Sofía','Méndez','555-0204','EMPLOYEE','loc-2')`);
@@ -54,16 +55,17 @@ it('shows shift times with their people, open seats, the week warning, By person
         await page.goto(`${OWNED_COLLAB_ORIGIN}/app/schedule?week=${week}`);
         if (width > 1000) {
           const grid = page.locator('table.swb__grid');
+          await grid.getByRole('columnheader', { name: /Tue.*2 open seats/ }).waitFor();
           await grid.locator('th.swb__lab', { hasText: '6:00 AM – 2:30 PM' }).getByText('2 people', { exact: true }).waitFor();
           await grid.locator('th.swb__lab', { hasText: '3:00 PM – 9:00 PM' }).getByText('1 person', { exact: true }).waitFor();
           // Tuesday: the morning is full, the afternoon has one of two, the West morning is full, the West evening is open.
           expect(await grid.locator('a.swb-p').count()).toBe(4);
           const seats = await grid.locator('a.swb-open').evaluateAll((links: Element[]) => links.map(link => link.getAttribute('aria-label') ?? ''));
           expect(seats.filter((label: string) => label.includes('Tuesday'))).toEqual(['1 open seat, 2:30 PM – 8:00 PM, Tuesday, Main Office. Find people', '1 open seat, 3:00 PM – 9:00 PM, Tuesday, West Office. Find people']);
-          const coverage = page.locator('details.swb-coverage');
+          const coverage = page.locator('details.swb-coverage:visible');
           const summary = coverage.locator('summary');
-          await summary.getByText('26 shifts need coverage', { exact: true }).waitFor();
-          await summary.getByText('38 open seats', { exact: true }).waitFor();
+          await summary.getByText('Coverage this week', { exact: true }).waitFor();
+          await summary.getByText('26 shifts · 38 open seats', { exact: true }).waitFor();
           expect(await coverage.getByRole('list', { name: 'Main Office' }).count()).toBe(0);
           await summary.press('Enter');
           const main = coverage.getByRole('list', { name: 'Main Office' });
@@ -96,14 +98,38 @@ it('shows shift times with their people, open seats, the week warning, By person
           await page.getByRole('link', { name: 'By shift', exact: true }).click();
           await grid.waitFor();
         } else {
-          await page.getByRole('button', { name: /^Tue/ }).first().click();
+          const coverage = page.locator('details.swb-coverage:visible');
+          const summary = coverage.locator('summary');
+          await summary.getByText('Coverage this week', { exact: true }).waitFor();
+          await summary.getByText('25 shifts · 37 open seats', { exact: true }).waitFor();
+          expect(await coverage.getByRole('list').count()).toBe(0);
+          const tuesday = page.getByRole('button', { name: /^Tue.*1 open shift/ }).first();
+          await tuesday.locator('svg.b-week__gap').waitFor();
+          await tuesday.click();
           const day = page.locator('.swd');
           await day.getByText('Morning · 6:00 AM – 2:30 PM', { exact: true }).waitFor();
+          expect((await summary.boundingBox())!.y).toBeLessThan((await day.boundingBox())!.y);
+          await summary.getByText('25 shifts · 37 open seats', { exact: true }).waitFor();
+          await summary.click();
+          const main = coverage.getByRole('list', { name: 'Main Office' });
+          const west = coverage.getByRole('list', { name: 'West Office' });
+          expect(await main.getByRole('listitem').count()).toBe(12);
+          expect(await west.getByRole('listitem').count()).toBe(13);
+          const monday = west.getByRole('link', { name: /3:00 PM – 9:00 PM, Monday/ });
+          expect(new URL((await monday.getAttribute('href'))!, OWNED_COLLAB_ORIGIN).searchParams.get('rosterReturn')).toContain(`day=${tue}`);
+          await monday.click();
+          const cover = page.getByRole('dialog');
+          await cover.getByRole('heading', { name: /Monday.*3:00 PM – 9:00 PM/ }).waitFor();
+          await cover.getByRole('button', { name: 'Close' }).click();
+          await cover.waitFor({ state: 'hidden' });
+          expect(await monday.evaluate((element: Element) => element === document.activeElement)).toBe(true);
+          expect(await tuesday.getAttribute('aria-pressed')).toBe('true');
+          expect(await coverage.evaluate((element: HTMLDetailsElement) => element.open)).toBe(true);
+          await summary.click();
           // The desktop pass assigned Elena, so Tuesday's afternoon is full; West's evening is still open.
           await day.getByText('2 of 2', { exact: true }).first().waitFor();
           await day.getByText('0 of 1', { exact: true }).waitFor();
           await day.getByRole('link', { name: /^1 open seat, 3:00 PM – 9:00 PM/ }).click();
-          const cover = page.getByRole('dialog');
           await cover.getByRole('heading', { name: /3:00 PM – 9:00 PM/ }).waitFor();
           await cover.getByText(/Nobody is available|Elena Ruiz/).first().waitFor();
           await page.screenshot({ path: `${evidence}/cover-${engine}-${width}.png` });
@@ -111,7 +137,11 @@ it('shows shift times with their people, open seats, the week warning, By person
           await page.screenshot({ path: `${evidence}/week-${engine}-${width}.png`, fullPage: true });
         }
         // Fill the week opens one sheet with its choices; closing it changes nothing.
-        await page.getByRole('button', { name: 'Fill the week' }).first().click();
+        const fillWeek = page.getByRole('button', { name: 'Fill the week', exact: true }).first();
+        await fillWeek.locator('svg').waitFor();
+        expect((await fillWeek.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        expect(await fillWeek.getAttribute('class')).toContain(width > 1000 ? 'b-btn--glass' : 'b-btn--ghost');
+        await fillWeek.press('Enter');
         const sheet = page.getByRole('dialog');
         await sheet.getByRole('radio', { name: /Use shift times/ }).waitFor();
         expect(await sheet.getByRole('radio', { name: /Use shift times/ }).isChecked()).toBe(true);
@@ -120,8 +150,28 @@ it('shows shift times with their people, open seats, the week warning, By person
         await page.screenshot({ path: `${evidence}/fill-${engine}-${width}.png` });
         await sheet.getByRole('button', { name: 'Close' }).click();
         await sheet.waitFor({ state: 'hidden' });
+        expect(await fillWeek.evaluate((element: Element) => element === document.activeElement)).toBe(true);
         expect((await q("SELECT count(*)::int AS n FROM shifts WHERE id LIKE 'wk-%'"))[0].n).toBe(4); // Fill the week closed without filling
+        await page.goto(`${OWNED_COLLAB_ORIGIN}/app/schedule?week=${week}&location=loc-2`);
+        const scopedCoverage = page.locator('details.swb-coverage:visible');
+        await scopedCoverage.locator('summary').getByText('13 shifts · 13 open seats', { exact: true }).waitFor();
+        await scopedCoverage.locator('summary').click();
+        expect(await scopedCoverage.getByRole('list').count()).toBe(1);
+        await scopedCoverage.getByRole('list', { name: 'West Office' }).waitFor();
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+        if (width < 700) {
+          await page.setViewportSize({ width: 320, height });
+          await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+          expect(await scopedCoverage.evaluate((element: Element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+          await page.setViewportSize({ width, height });
+        }
+        await page.goto(`${OWNED_COLLAB_ORIGIN}/app/schedule?week=${weekStartFor(today)}`);
+        const currentDay = page.locator(width > 1000 ? 'table.swb__grid th[aria-current="date"]' : '.b-week__d[aria-current="date"]');
+        await currentDay.waitFor();
+        expect(await currentDay.locator('b').textContent()).toBe(String(Number(today.slice(8))));
+        if (width > 1000) await currentDay.getByText('Today', { exact: true }).waitFor();
+        else expect(await currentDay.evaluate((element: Element) => getComputedStyle(element).outlineStyle)).toBe('solid');
+        await page.screenshot({ path: `${evidence}/calendar-header-${engine}-${width}.png` });
         expect(errors).toEqual([]);
       } finally { await browser.close(); }
     }

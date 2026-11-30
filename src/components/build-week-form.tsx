@@ -264,9 +264,9 @@ export function BuildWeekForm({week,locations,positions,preferredLocation,back,l
                 <CorpField label={w.people} htmlFor={key+'-people-'+i}><input id={key+'-people-'+i} className="c-in" type="text" inputMode="numeric" pattern="[1-9]|[1-3][0-9]|40" maxLength={2} required
                   value={row.people||''} onChange={e=>{if (/^[0-9]{0,2}$/.test(e.target.value)) change(i,{people:Number(e.target.value)});}}/></CorpField>
               </div>
-              {row.days.length>1?<details><summary>{w.override}</summary>
-                <div className={styles.actions}>{row.days.map(index=><CorpButton key={index} type="button" kind="secondary" aria-label={w.split+' · '+day(index)}
-                  onClick={()=>split(i,index)}>{day(index,true)}</CorpButton>)}</div></details>:null}
+              {row.days.length>1?<details className={styles.override}><summary>{w.override}</summary>
+                <div className={styles.overrideDays}>{row.days.map(index=><CorpButton key={index} type="button" kind="secondary" aria-label={w.split+' · '+day(index)}
+                  onClick={()=>split(i,index)}>{day(index)}</CorpButton>)}</div></details>:null}
               {rows.length>1?<CorpButton type="button" kind="secondary" aria-label={w.remove+' '+(i+1)} onClick={()=>edit(rows.filter((_,j)=>i!==j))}>{w.remove}</CorpButton>:null}
             </div>
           </fieldset>)}
