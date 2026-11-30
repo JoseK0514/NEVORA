@@ -7,8 +7,30 @@ import { snapshotRead, statement, workspaceSql } from "@/lib/payroll/store";
 import type { PayrollRun } from "@/lib/payroll/contracts";
 import { checkOwner } from "./authority.server";
 import type { AdvisorStore } from "./store.server";
-import type { AdvisorSource, ToolCall, ToolResult } from "./contracts";
+import { AdvisorError, type AdvisorSource, type ToolCall, type ToolResult } from "./contracts";
 import { issueLabels, type PeriodReview } from "./workflow-contracts";
+
+import type { InvestigationFence } from "./investigation-fence.server";
+
+export function hasPayEvidence(result: Pick<ToolResult, "periodReview" | "sources">) {
+  return (result.periodReview !== undefined && result.periodReview.payroll.state !== "disabled") ||
+    result.sources.some(source => source.href === "/app/payroll");
+}
+
+/** The settings writer locks this workspace before appending its revision. Recheck under that lock
+ * at settlement and final observation, including replays of receipts created by older releases. */
+export function payInspectionFence(workspaceId: string): InvestigationFence {
+  const consent = {
+    text: `SELECT(CASE WHEN ${payToolsEnabledSql("$1")} THEN '1' ELSE 'advisor_pay_tools_disabled' END)::integer`,
+    values: [workspaceId],
+  };
+  return {
+    before: [{ text: "SELECT id FROM workspaces WHERE id=$1 FOR SHARE", values: [workspaceId] }, consent],
+    after: [consent],
+    expiresAt: new Date(Date.now() + 60_000).toISOString(),
+    checkFlags() { if (!payrollFeatureEnabled()) throw new AdvisorError("conflict"); },
+  };
+}
 
 /** Summarize bounded recorded timecard/payroll exception metadata for Owner review.
  * Stored statuses are historical evidence: readiness always remains unverified,
