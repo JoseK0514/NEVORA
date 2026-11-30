@@ -132,7 +132,7 @@ export function prepareReviewedWeeklyDraft(args: { source: GenerationSource; inp
     const id = randomUUID(); insertedIds.push(id); changedParents.add(String(parent.id));
     const row: GenerationSourceRow = { id, schedule_id: parent.id, employee_id: a.employeeId, date: a.date, start_time: `${a.startTime}:00`, end_time: `${a.endTime}:00`,
       notes: null, created_at: args.observedAt, updated_at: args.observedAt, is_designated_lead: !!a.isDesignatedLead, position_id: a.positionId ?? null,
-      assignment_origin: 'GENERATED', terms_revision: 1, generated_claims: a.generatedClaims };
+      assignment_origin: 'GENERATED', terms_revision: 1, legacy_is_published: false, generated_claims: a.generatedClaims };
     after.shifts.push(row);
     statements.push({ text: `INSERT INTO shifts(id,schedule_id,employee_id,date,start_time,end_time,notes,created_at,updated_at,is_designated_lead,position_id,assignment_origin,generated_claims)
       VALUES($1,$2,$3,$4,$5,$6,NULL,$7,$7,$8,$9,'GENERATED',$10::jsonb)`, values: [id, parent.id, a.employeeId, a.date, row.start_time, row.end_time, args.observedAt, !!a.isDesignatedLead, a.positionId ?? null, JSON.stringify(a.generatedClaims)] });

@@ -2321,6 +2321,15 @@
       "isolatedBehavior": "BOUND_APPLICATION"
     },
     {
+      "path": "src/app/app/schedule/build-week/actions.ts",
+      "tags": [
+        "server-action"
+      ],
+      "status": "CONVERTED",
+      "reason": "Build week and shift request actions require session mutation proof. Their data functions run on the bound application database and enforce location management or employee self-service authority.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
       "path": "src/app/app/schedule/copy-receipt/page.tsx",
       "tags": [
         "request-entrypoint"
