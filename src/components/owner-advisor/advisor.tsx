@@ -34,11 +34,11 @@ import type { NotebookEdit } from "@/lib/owner-advisor/notebook";
 import type { AttentionDisposition } from "@/lib/owner-advisor/briefing-contracts";
 /** Rondo's three other pages, as rows with their glyphs (the band no longer carries floating pills). */
 type GuidedTools = { weekly: boolean; knowledge: boolean; business: boolean; payroll?: boolean };
-const TOOLS: { key: keyof GuidedTools; href: string; icon: ReactNode }[] = [
+const TOOLS = [
   { key: "weekly", href: "/app/ai-manager/weekly", icon: <CalendarDotsIcon weight="bold" /> },
   { key: "knowledge", href: "/app/ai-manager/knowledge", icon: <BookOpenTextIcon weight="bold" /> },
   { key: "business", href: "/app/ai-manager/business", icon: <CashRegisterIcon weight="bold" /> },
-];
+] as const satisfies readonly { key: keyof GuidedTools; href: string; icon: ReactNode }[];
 /** `evidence`: the answer's checked business evidence. A business citation that has some opens its figures as a card;
  * every other source, and a business citation without evidence, stays the plain link. */
 /** `shownAt`: the time the card already says; a source observed at that same time doesn't say it again (Rondo fix, Nov 23). */
