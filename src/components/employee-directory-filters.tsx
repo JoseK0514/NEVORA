@@ -46,7 +46,7 @@ export function EmployeeDirectoryFilters({ children, className, pendingLabel, pe
   function applyButton() { return form.current?.querySelector<HTMLButtonElement>('button[data-apply]') ?? form.current?.querySelector<HTMLButtonElement>('button[type="submit"]') ?? null; }
 
   useEffect(() => {
-    const scope = linkNavigationScope ? form.current?.closest(linkNavigationScope) : null;
+    const scope = linkNavigationScope ? form.current?.closest<HTMLElement>(linkNavigationScope) : null;
     function cancelPendingSearch() {
       if (timer.current !== null) window.clearTimeout(timer.current);
     }

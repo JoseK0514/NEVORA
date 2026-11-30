@@ -256,7 +256,7 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
     await employee.getByRole('link',{name:'Fictional coaching follow-up'}).waitFor();
     steps.push('Spanish mobile To do opens the memo. The employee downloads it, acknowledges receipt, responds and finds the memo in Profile.');
     await visit(owner,'/app/employees/memos?tab=attention');
-    const responseBadge = owner.getByText('New response',{exact:true});
+    const responseBadge = owner.locator('#main-content').getByText('New response',{exact:true}).filter({visible:true});
     await responseBadge.waitFor();
     expect((await responseBadge.evaluate(measureRenderedContrast)).ratio).toBeGreaterThanOrEqual(4.5);
     await owner.getByRole('link',{name:'Fictional coaching follow-up'}).click();
