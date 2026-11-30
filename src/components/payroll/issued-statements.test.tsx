@@ -22,3 +22,9 @@ it('keeps previous statements visible when recipients cannot be loaded',()=>{
  expect(html).not.toContain('Add an employee in Team');
  expect(html).toContain('Fictional provider');
 });
+
+it.each(['en','es'] as const)('allows sharing without issuer or reference in %s',lang=>{
+ const html=renderToStaticMarkup(<PortalLangProvider lang={lang}><IssuedStatements actorId="owner" employees={[{id:'fictional',name:'Fictional Employee'}]}/></PortalLangProvider>);
+ for(const field of ['issuer','reference']){const input=html.match(new RegExp('<input[^>]*name="'+field+'"[^>]*>'))?.[0];expect(input).toBeTruthy();expect(input).not.toContain('required');}
+ expect(html).not.toMatch(/Provider reference|Referencia del proveedor|ask your provider|pide un PDF estático a tu proveedor/);
+});

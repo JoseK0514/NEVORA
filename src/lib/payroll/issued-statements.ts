@@ -48,8 +48,9 @@ export async function uploadIssuedStatement(proof:SessionMutationProof,input:unk
  enabled();
  if(proof.employee.role!=='OWNER')throw new PayrollError('ACCESS_DENIED',403);
  if(!input||typeof input!=='object'||Array.isArray(input))throw new PayrollError('INVALID_INPUT',400);
- const c=input as Record<string,unknown>;
- if(Object.keys(c).some(k=>!['operationId','employeeId','issuer','reference','startDate','endDate','payday','pdf'].includes(k))||!uuid(c.operationId)||!text(c.employeeId)||!text(c.issuer)||!text(c.reference))throw new PayrollError('INVALID_INPUT',400);
+ const raw=input as Record<string,unknown>;
+ const c={...raw,issuer:raw.issuer??'',reference:raw.reference??''} as Record<string,unknown>;
+ if(Object.keys(c).some(k=>!['operationId','employeeId','issuer','reference','startDate','endDate','payday','pdf'].includes(k))||!uuid(c.operationId)||!text(c.employeeId)||(c.issuer!==''&&!text(c.issuer))||(c.reference!==''&&!text(c.reference)))throw new PayrollError('INVALID_INPUT',400);
  try{
   for(const key of ['startDate','endDate','payday'])if(typeof c[key]!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(c[key] as string)||Temporal.PlainDate.from(c[key] as string).toString()!==c[key])throw Error();
   const days=Temporal.PlainDate.from(c.startDate as string).until(Temporal.PlainDate.from(c.endDate as string)).days;
@@ -58,9 +59,18 @@ export async function uploadIssuedStatement(proof:SessionMutationProof,input:unk
  const bytes=await validateIssuedPdf(c.pdf),sha=digest(bytes),hash=digest(stableExportJson({...c,pdf:sha})),id=randomUUID();
  const prefix=[...locks(),...authority(proof,'OWNER'),q(`SELECT (CASE WHEN EXISTS(SELECT 1 FROM employees e JOIN locations l ON l.id=e.primary_location_id WHERE e.id=$1 AND l.workspace_id=${ws}) THEN '1' ELSE 'payroll_authorization' END)::integer`,c.employeeId)];
  const result=await ex.transaction([...prefix,
-  q(`INSERT INTO issued_pay_statements(workspace_id,id,employee_id,actor_employee_id,operation_id,command_hash,issuer,reference,start_date,end_date,payday,sha256,content) VALUES(${ws},$1::uuid,$2,$3,$4::uuid,$5,$6,$7,$8::date,$9::date,$10::date,$11,$12) ON CONFLICT(workspace_id,actor_employee_id,operation_id) DO NOTHING`,id,c.employeeId,proof.employee.id,c.operationId,hash,c.issuer,c.reference,c.startDate,c.endDate,c.payday,sha,bytes),
-  q(`SELECT ${columns},command_hash FROM issued_pay_statements WHERE workspace_id=${ws} AND actor_employee_id=$1 AND operation_id=$2::uuid`,proof.employee.id,c.operationId),...authority(proof,'OWNER')]);
- const row=(result[prefix.length+1] as Row[])[0];
+  // Also adopt commands written by the previous application during rollout.
+  q(`INSERT INTO issued_statement_upload_receipts(workspace_id,actor_employee_id,operation_id,command_hash,statement_id) SELECT workspace_id,actor_employee_id,operation_id,command_hash,id FROM issued_pay_statements WHERE workspace_id=${ws} AND actor_employee_id=$1 AND operation_id=$2::uuid ON CONFLICT(workspace_id,actor_employee_id,operation_id) DO NOTHING`,proof.employee.id,c.operationId),
+  q(`INSERT INTO issued_pay_statements(workspace_id,id,employee_id,actor_employee_id,operation_id,command_hash,issuer,reference,start_date,end_date,payday,sha256,content)
+   SELECT ${ws},$1::uuid,$2,$3,$4::uuid,$5,$6,$7,$8::date,$9::date,$10::date,$11,$12
+   WHERE NOT EXISTS(SELECT 1 FROM issued_statement_upload_receipts WHERE workspace_id=${ws} AND actor_employee_id=$3 AND operation_id=$4::uuid)
+    AND NOT EXISTS(SELECT 1 FROM issued_pay_statements WHERE workspace_id=${ws} AND employee_id=$2 AND sha256=$11)`,id,c.employeeId,proof.employee.id,c.operationId,hash,c.issuer,c.reference,c.startDate,c.endDate,c.payday,sha,bytes),
+  q(`INSERT INTO issued_statement_upload_receipts(workspace_id,actor_employee_id,operation_id,command_hash,statement_id)
+   SELECT ${ws},$1,$2::uuid,$3,s.id FROM issued_pay_statements s
+   WHERE workspace_id=${ws} AND employee_id=$4 AND sha256=$5 AND issuer=$6 AND reference=$7 AND start_date=$8::date AND end_date=$9::date AND payday=$10::date
+   ORDER BY s.created_at,s.id LIMIT 1 ON CONFLICT(workspace_id,actor_employee_id,operation_id) DO NOTHING`,proof.employee.id,c.operationId,hash,c.employeeId,sha,c.issuer,c.reference,c.startDate,c.endDate,c.payday),
+  q(`SELECT ${columns},r.command_hash FROM issued_pay_statements s JOIN issued_statement_upload_receipts r ON r.workspace_id=s.workspace_id AND r.statement_id=s.id WHERE r.workspace_id=${ws} AND r.actor_employee_id=$1 AND r.operation_id=$2::uuid`,proof.employee.id,c.operationId),...authority(proof,'OWNER')]);
+ const row=(result[prefix.length+3] as Row[])[0];
  if(!row||row.command_hash!==hash)throw new PayrollError('PAYROLL_CONFLICT',409);
  return {statement:project(row)};
 }

@@ -756,3 +756,32 @@ it('paginates issued history without losing or repeating older immutable documen
  expect(older.statements).toHaveLength(2);expect(older.nextCursor).toBeNull();
  expect(new Set([...first.statements,...older.statements].map(row=>row.id)).size).toBe(102);
 });
+
+it('shares recipient and dates only, deduplicates PDF retries and retains immutable operation receipts',async()=>{
+ const pdf=await PDFDocument.create();pdf.addPage();const bytes=Buffer.from(await pdf.save({useObjectStreams:false}));
+ const input={operationId:randomUUID(),employeeId:'c34-a',startDate:'2026-10-05',endDate:'2026-10-11',payday:'2026-10-16',pdf:bytes.toString('base64')};
+ const first=await uploadIssuedStatement(proof,input,f.db.executor);
+ expect(first.statement.issuer).toBe('');expect(first.statement.reference).toBe('');
+ const duplicate={...input,operationId:randomUUID(),issuer:'',reference:''};
+ const [a,b]=await Promise.all([uploadIssuedStatement(proof,duplicate,f.db.executor),uploadIssuedStatement(proof,{...input,operationId:randomUUID()},f.db.executor)]);
+ expect(a).toEqual(first);expect(b).toEqual(first);
+ expect(await uploadIssuedStatement(proof,duplicate,f.db.executor)).toEqual(first);
+ expect(await f.q('SELECT count(*)::int n FROM issued_pay_statements')).toEqual([{n:1}]);
+ expect(await f.q('SELECT count(*)::int n FROM issued_statement_upload_receipts')).toEqual([{n:3}]);
+ await expect(uploadIssuedStatement(proof,{...duplicate,payday:'2026-10-17'},f.db.executor)).rejects.toThrow('PAYROLL_CONFLICT');
+ await expect(uploadIssuedStatement(proof,{...input,operationId:randomUUID(),startDate:'2026-10-06'},f.db.executor)).rejects.toThrow('PAYROLL_CONFLICT');
+ expect((await issuedStatementDocument(proof,first.statement.id,f.db.executor)).bytes).toEqual(bytes);
+ await expect(f.q('DELETE FROM issued_statement_upload_receipts')).rejects.toThrow('immutable');
+ await expect(f.q("UPDATE issued_statement_upload_receipts SET command_hash=repeat('a',64)")).rejects.toThrow('immutable');
+});
+
+it('adopts an original command written by the previous application without changing its document',async()=>{
+ const pdf=await PDFDocument.create();pdf.addPage();const bytes=Buffer.from(await pdf.save({useObjectStreams:false})),sha=createHash('sha256').update(bytes).digest('hex');
+ const input={operationId:randomUUID(),employeeId:'c34-a',issuer:'Original issuer',reference:'Original reference',startDate:'2026-10-05',endDate:'2026-10-11',payday:'2026-10-16',pdf:bytes.toString('base64')};
+ const {stableExportJson}=await import('../../lib/payroll-export/json');const hash=createHash('sha256').update(stableExportJson({...input,pdf:sha})).digest('hex'),id=randomUUID();
+ await f.q(`INSERT INTO issued_pay_statements(workspace_id,id,employee_id,actor_employee_id,operation_id,command_hash,issuer,reference,start_date,end_date,payday,sha256,content) SELECT id,$1::uuid,$2,'c34-owner',$3::uuid,$4,$5,$6,$7::date,$8::date,$9::date,$10,$11 FROM workspaces WHERE singleton`,[id,input.employeeId,input.operationId,hash,input.issuer,input.reference,input.startDate,input.endDate,input.payday,sha,bytes]);
+ await expect(uploadIssuedStatement(proof,{...input,reference:'changed'},f.db.executor)).rejects.toThrow('PAYROLL_CONFLICT');
+ expect((await uploadIssuedStatement(proof,input,f.db.executor)).statement.id).toBe(id);
+ expect((await issuedStatementDocument(proof,id,f.db.executor)).bytes).toEqual(bytes);
+ expect(await f.q('SELECT count(*)::int n FROM issued_statement_upload_receipts')).toEqual([{n:1}]);
+});
