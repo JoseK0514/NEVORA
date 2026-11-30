@@ -217,7 +217,7 @@ html body .app-shell .c-sched :is(:is(#schedule-more-actions, #b-schedule-more-a
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z'/%3E%3C/svg%3E") center / 16px 16px no-repeat; }
 html body .app-shell .c-sched :is(:is(#schedule-more-actions, #b-schedule-more-actions), :is(#schedule-location-menu, #b-schedule-location-menu)) .nevora-action-menu-item[aria-current="true"]::after { right: 16px; }
-html body .app-shell .c-sched :is(#schedule-more-actions, #b-schedule-more-actions) .nevora-action-menu-item > strong { flex: 1 1 auto; min-width: 0; display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: inherit !important; color: inherit !important; }
+html body .app-shell .c-sched :is(#schedule-more-actions, #b-schedule-more-actions) .nevora-action-menu-item > strong { flex: 1 1 auto; min-width: 0; display: block; overflow: visible; white-space: normal; overflow-wrap: anywhere; font: inherit !important; color: inherit !important; }
 html body .app-shell .c-sched :is(#schedule-more-actions, #b-schedule-more-actions) .nevora-action-menu-item > :not(strong):not(.c-menu-value):not(.c-menu-chev) { display: none !important; }
 html body .app-shell .c-sched :is(#schedule-more-actions, #b-schedule-more-actions) .c-menu-value { flex: none; font: 400 0.9375rem/1.25rem Inter, "Inter Fallback", -apple-system, sans-serif; color: #6B7075; white-space: nowrap; }
 html body .app-shell .c-sched :is(#schedule-more-actions, #b-schedule-more-actions) .c-menu-chev { flex: none; width: 16px; height: 16px; color: #A7ACB1; }
@@ -244,6 +244,8 @@ html body .app-shell .c-sched :is(:is(#schedule-more-actions, #b-schedule-more-a
   html body .app-shell .c-sched :is(:is(#schedule-more-actions, #b-schedule-more-actions), :is(#schedule-location-menu, #b-schedule-location-menu)) .nevora-action-menu-item { min-height: 40px !important; }
   html body .app-shell .c-sched :is(#schedule-more-actions, #b-schedule-more-actions) { min-width: 280px; }
 }
+/* Action names remain complete at enlarged text sizes; rows grow with wrapped labels. */
+html body .app-shell .c-sched :is(#schedule-more-actions, #b-schedule-more-actions) .nevora-action-menu-item { min-height: 48px !important; height: auto !important; padding: 8px 16px !important; }
 /* Phase 7 (Nov 17, 2026; UI-7, RA-21): reduced motion. The feedback above still shows; it no longer fades. */
 @media (prefers-reduced-motion: reduce) {
   html body .app-shell.nevora-portal.nevora-portal[data-nv-clean][data-nv-clean][data-nv-corp]:not(.cm-a):not(.cm-b):not(.cm-c):not(.cm-d) .c-sched .cm-sched-slot .cm-block { transition: none; }

@@ -80,3 +80,12 @@ it("rings a focused menu item in teal inside its box, over any band rule", () =>
   const layer = foundation.slice(foundation.indexOf("@layer nv-b {"));
   expect(layer).toMatch(/:is\(#c-root, html\) :is\(#c-root, body\) :is\(#c-root, \.app-shell\)\[data-nv-b\] \.nevora-action-menu-popover :is\(a, button, \[tabindex\]\):focus-visible \{\s*outline: var\(--b-focus-width\) solid var\(--b-focus\) !important; outline-offset: calc\(-1 \* var\(--b-focus-width\)\) !important; \}/);
 });
+
+it("keeps Schedule More action names readable when text grows", () => {
+  const css = readFileSync(fileURLToPath(new URL("../app/app/schedule/schedule-corp.css", import.meta.url)), "utf8");
+  const label = css.match(/\.nevora-action-menu-item > strong \{([^}]+)\}/)?.[1] ?? "";
+  expect(label).toMatch(/white-space:\s*normal/);
+  expect(label).toMatch(/overflow-wrap:\s*anywhere/);
+  expect(label).not.toMatch(/text-overflow:\s*ellipsis/);
+  expect(css).toMatch(/#b-schedule-more-actions\) \.nevora-action-menu-item \{[^}]*min-height:\s*48px !important;[^}]*padding:\s*8px 16px !important;/);
+});
