@@ -59,6 +59,14 @@ it('shows the same weekly coverage on desktop and phone alongside the shift boar
         await page.getByRole('button', { name: 'Sign in', exact: true }).click();
         await page.waitForURL((url: URL) => url.pathname === '/app');
         await page.goto(`${OWNED_COLLAB_ORIGIN}/app/schedule?week=${week}`);
+        const print = page.locator('section.schedule-print');
+        await print.waitFor({ state: 'attached' });
+        expect(await print.isVisible()).toBe(false);
+        await page.emulateMedia({ media: 'print' });
+        await print.getByText('Luis Torres', { exact: true }).waitFor();
+        expect(await page.locator('.c-page.c-sched > header.c-title').isVisible()).toBe(false);
+        await page.emulateMedia({ media: 'screen' });
+        await print.waitFor({ state: 'hidden' });
         if (width > 1000) {
           const grid = page.locator('table.swb__grid');
           await grid.getByRole('columnheader', { name: /Tue.*2 open seats/ }).waitFor();
