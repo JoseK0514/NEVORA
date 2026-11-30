@@ -251,7 +251,7 @@ November 15 and December 15 (exemption filings are due December 1).
 1. In **Timecards**, finish corrections and approve and finalize the timecards for the period.
 2. Open **Time exports** and check the people, period and time basis. The standard recorded-time CSV shows elapsed hours including breaks, break hours separately and the exact original durations. Give your payroll provider the file and any break-treatment information they require.
 3. If a timecard changes, use the receipt history to identify the earlier file. Review and finalize the corrected timecard, then reconcile the replacement with your provider. The original file stays available.
-4. After your provider issues a statement, open **Pay statements → Share issued PDF**. Choose the employee, enter the issuer, reference, period and payday, then attach their original static PDF. Check the recipient and confirm sharing.
+4. After your provider issues a statement, open **Pay statements → Share issued PDF**. Choose the employee, enter the period and payday, and add the optional issuer and reference if available. Attach their original static PDF, check the recipient and confirm sharing. Wait for **Statement shared.** before treating the upload as complete.
 5. The employee can now download that document from **Pay**. Earlier NEVORA statements remain available through the history link. Your payroll provider handles calculations, payments and corrections to issued documents.
 
 ## When information is unavailable
