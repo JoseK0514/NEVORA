@@ -84,6 +84,7 @@ export const CURRENT_MIGRATIONS = [
   '0083_timezone_history.sql',
   '0084_leave_paid_overlap.sql',
   '0085_issued_pay_statements.sql',
+  '0086_issued_statement_optional_metadata.sql',
 ] as const;
 
 /** This adapter deliberately does not use the application's DATABASE_URL. Every
