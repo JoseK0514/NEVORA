@@ -64,6 +64,7 @@ import { FillWeekSheet } from "@/components/fill-week-sheet";
 import { listScheduleTemplates } from "@/lib/data/schedule-templates";
 import { listEmployeeExchangeActivity, listOpenCoverage, type ExchangeRecord } from "@/lib/data/exchanges";
 import { PrintScheduleButton } from "@/components/print-schedule-button";
+import { SchedulePrint } from "./schedule-print";
 import { Celebration } from "@/components/celebration";
 import {
 addDays,
@@ -582,7 +583,7 @@ export default async function SchedulePage({
       {confirmedResult && params.deadlineSaved ? <CorpNote announce>{t.deadlineUpdated}</CorpNote> : null}
     </>,
   };
-  return withRepair(
+  return withRepair(<>
     <CorpPage className="c-sched c-page--wide" labelledBy="schedule-title" lang={pageLang}>
       <CorpTitle id="schedule-title" title={t.title}
         actions={<>
@@ -603,7 +604,6 @@ export default async function SchedulePage({
       {confirmedResult && !reviewDay && params.deleted ? <CorpNote announce>{t.shiftDeletedNote}</CorpNote> : null}
       {confirmedResult && params.deadlineSaved ? <CorpNote announce>{t.deadlineUpdated}</CorpNote> : null}
 
-      <p className="mws-print-title" aria-hidden="true">{workspace.name} · {formatWeekRange(weekStart)} · {locationName} · {t.timesIn(workspace.timeZone.replaceAll("_", " "))}</p>
       <ManagerIssueFocus prefix="schedule-" />
       {planningOpen ? <FocusOnArrival targetId="schedule-planning" /> : null}
       {planningCard()}
@@ -653,6 +653,9 @@ export default async function SchedulePage({
           locations={inView.map(location => ({ id: location.id, name: location.shortName }))} />
       </div> : null}
     </CorpPage>
+    <SchedulePrint workspaceName={workspace.name} timeZone={workspace.timeZone} locationName={locationName}
+      dates={dates} lang={lang} roster={roster} board={shiftBoard?.board} shifts={visibleShifts} openShifts={openShifts} changedShiftIds={changedShiftIds} />
+  </>
   );
   }
   if(!manager)return renderSchedule();
