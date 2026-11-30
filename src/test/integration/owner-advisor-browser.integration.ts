@@ -395,10 +395,18 @@ it.sequential.each(["chromium", "webkit"] as const)("checks Owner Rondo AI again
                   .inputValue(),
               ).toBe(value);
               checks.push(engine + ": real priority save and reload");
-              await page
-                .getByLabel("Your priorities", { exact: true })
-                .fill("Unsaved review");
-              await page.waitForTimeout(10000);
+              const priorities = page.getByLabel("Your priorities", { exact: true });
+              await priorities.focus();
+              await priorities.press("ControlOrMeta+a");
+              await priorities.pressSequentially("Unsaved review");
+              expect(await priorities.inputValue()).toBe("Unsaved review");
+              // A settled authority read is the boundary under test. First establish that
+              // the browser actually entered the draft, then wait for the next real GET.
+              const renewal = await page.waitForResponse((reply: {url():string;request():{method():string}}) =>
+                reply.url() === origin + "/api/owner/advisor" && reply.request().method() === "GET");
+              expect(renewal.status()).toBe(200);
+              expect(await renewal.finished()).toBeNull();
+              await page.waitForFunction(() => new Promise(resolve => requestAnimationFrame(() => resolve(true))));
               expect(
                 await page
                   .getByLabel("Your priorities", { exact: true })

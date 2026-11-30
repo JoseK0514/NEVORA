@@ -167,7 +167,10 @@ it.each(['chromium', 'webkit'])('%s reviews full weekly changes, rejects stale a
     try{
       await page.evaluate(()=>{void fetch('/app/ai-manager/weekly?__qa_drain=1',{cache:'no-store',headers:{RSC:'1'}}).then(response=>response.text()).catch(()=>{});});
       await runBeforeRecoveryDeadline(()=>probeSeen,performance.now()+20000);await expect.poll(()=>pendingShellReads.size,{timeout:20000}).toBe(0);expect(pendingRouterReads.size).toBeGreaterThan(0);
-      waiting=beforeHardNavigation().then(()=>{settled=true;});await expect.poll(()=>navigationAttempts).toBe(1);
+      waiting=beforeHardNavigation().then(()=>{settled=true;});
+      // The attempt is recorded synchronously. A nested expect.poll would contend
+      // with the intentional poll waiting on this same held server response.
+      expect(navigationAttempts).toBe(1);
       await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
       expect(settled).toBe(false);const heldReads=pendingRouterReads.size;expect(heldReads).toBeGreaterThan(0);
       holdProbe=false;releaseProbe();await waiting;expect(pendingRouterReads.size).toBe(0);
