@@ -168,15 +168,16 @@ export function RulesSaveForm({ action, children, bar, lang = "en" }: {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy.current || !changedNames.current.size) return;
-    const form = event.currentTarget;
-    const data = new FormData(form);
-    const submittedFromButton = (event.nativeEvent as SubmitEvent).submitter === button.current;
-    data.set("rulesSaveMode", "changes");
-    for (const name of changedNames.current) data.append("changedRule", name);
     busy.current = true;
-    const restoreFocus = preservePendingFields(form);
+    let restoreFocus: (() => void) | undefined;
     setPending(true); setResult(null);
     try {
+      const form = event.currentTarget;
+      const data = new FormData(form);
+      const submittedFromButton = (event.nativeEvent as SubmitEvent).submitter === button.current;
+      data.set("rulesSaveMode", "changes");
+      for (const name of changedNames.current) data.append("changedRule", name);
+      restoreFocus = preservePendingFields(form);
       const saved = await action(data);
       setResult(saved.error ? plain(saved.error, lang) : "saved");
       if (!saved.error) {
@@ -189,7 +190,7 @@ export function RulesSaveForm({ action, children, bar, lang = "en" }: {
     } catch {
       setResult(copy[lang].couldnSaveChangesTheyStillHere);
     } finally {
-      busy.current = false; setPending(false); restoreFocus();
+      busy.current = false; setPending(false); restoreFocus?.();
     }
   }
   return <form ref={formRef} onSubmit={submit} onFocusCapture={event => track(event.target, false)}
@@ -200,7 +201,7 @@ export function RulesSaveForm({ action, children, bar, lang = "en" }: {
     {bar ? <>
       <p className="c-sr" role="status">{result === "saved" ? t.schedulingRulesSaved : ""}</p>
       {hasChanges && !pending && !result ? <p className="c-rf-closed-draft">{t.unsavedChanges}</p> : null}
-      {hasChanges || pending || result ? <div className="c-rf-savebar" role="group" aria-label={t.staffingWeeklyHours}>
+      {hasChanges || pending || result ? <div className="c-rf-savebar">
         {result === "saved"
           ? <p className="c-rf-saved" aria-hidden="true"><SavedMark /><span>{t.schedulingRulesSaved}</span></p>
           : result

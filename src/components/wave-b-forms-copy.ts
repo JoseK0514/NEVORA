@@ -18,7 +18,6 @@ export const copy = {
     // src/components/wave-b-forms.tsx:48
     onlyOwnerCanSavePolicy: "Only an owner can save this policy.",
     // src/components/wave-b-forms.tsx:137
-    staffingWeeklyHours: "Staffing and weekly hours",
     // src/components/wave-b-forms.tsx:139
     schedulingRulesSaved: "Scheduling rules saved.",
     unsavedChanges: "Unsaved changes",
@@ -58,7 +57,6 @@ export const copy = {
     // src/components/wave-b-forms.tsx:48
     onlyOwnerCanSavePolicy: "Solo un dueño puede guardar esta política.",
     // src/components/wave-b-forms.tsx:137
-    staffingWeeklyHours: "Personal y horas semanales",
     // src/components/wave-b-forms.tsx:139
     schedulingRulesSaved: "Reglas del horario guardadas.",
     unsavedChanges: "Cambios sin guardar",

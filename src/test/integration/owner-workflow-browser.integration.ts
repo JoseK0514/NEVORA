@@ -68,6 +68,38 @@ it('hides Save staffing and hours after a confirmed save until a new edit', asyn
       await save.waitFor();
       await minimum.fill(next);
       expect(await save.isVisible(), 'edit reverted to the saved value').toBe(false);
+
+      const retryValue = String(Number(next) + 1);
+      await minimum.fill(retryValue);
+      const settingsUrl = page.url();
+      let failedRequests = 0;
+      await page.route(settingsUrl, async (route: {
+        request(): { method(): string; headers(): Record<string, string> };
+        fulfill(options: { status: number; body: string }): Promise<void>;
+        continue(): Promise<void>;
+      }) => {
+        if (route.request().method() === 'POST' && route.request().headers()['next-action']) {
+          failedRequests++;
+          await route.fulfill({ status: 503, body: 'Fictional connection interruption' });
+        } else await route.continue();
+      });
+      await form.evaluate((element: HTMLFormElement) => {
+        const submit = element.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+        element.requestSubmit(submit);
+        element.requestSubmit(submit);
+      });
+      await form.getByRole('alert').filter({ hasText: "Couldn’t save your changes" }).waitFor();
+      expect(failedRequests).toBe(1);
+      expect(await minimum.inputValue()).toBe(retryValue);
+      expect(await save.isVisible()).toBe(true);
+      await page.unroute(settingsUrl);
+      await save.click();
+      await form.locator('.c-rf-saved').waitFor();
+      expect(await save.isVisible()).toBe(false);
+      const [retried] = await app.database.executor.query<{ minimum_staff_per_shift: number }>({
+        text: "SELECT minimum_staff_per_shift FROM location_staffing_settings WHERE location_id = 'loc-1'", values: [],
+      });
+      expect(String(retried.minimum_staff_per_shift)).toBe(retryValue);
     }
   });
 }, 300000);
