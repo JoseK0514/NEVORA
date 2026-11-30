@@ -62,6 +62,7 @@ export default async function BuildWeekPage({searchParams}:{searchParams:Promise
   const context=new URLSearchParams({week,...(params.locationId?{locationId:params.locationId}:{}),...(returnTo?{rosterReturn:returnTo}:{})});
   const editorHref='/app/schedule/build-week?'+context;
   const openingsHref=editorHref+'&view=openings';
+  const retryHref=openingsOnly?openingsHref:editing?editorHref+'&view=edit':editorHref;
   const range=weekRange(week,lang);
   const frame=(children:React.ReactNode)=><CorpPage className={`c-page--narrow ${styles.page}`} label={title} lang={lang}>
     <CorpTitle title={title} sub={range} wide actions={<CorpButtonLink href={back} kind="secondary" size="sm">{w.back}</CorpButtonLink>}/>
@@ -131,7 +132,7 @@ export default async function BuildWeekPage({searchParams}:{searchParams:Promise
   if (result.state==='access') return frame(<CorpErrorCard title={w.changed} body={w.changeLocation}/>);
   if (result.state==='unavailable') {
     return frame(<CorpErrorCard title={w.failed} body={w.retry}
-      action={<CorpButtonLink native href={openingsOnly?openingsHref:editorHref}>{w.reload}</CorpButtonLink>}/>);
+      action={<CorpButtonLink native href={retryHref}>{w.reload}</CorpButtonLink>}/>);
   }
   const data=result.value,{snapshot}=data;
   if (data.view==='build') {

@@ -411,6 +411,10 @@ it('builds private openings from Schedule and follows an employee request throug
     await ownerPhone.reload();
     const buscar=ownerPhone.getByRole('button',{name:'Buscar cobertura',exact:true});
     await buscar.waitFor();
+    await buscar.click();
+    const mobilePicker=ownerPhone.getByLabel('Empleado',{exact:true});
+    expect(await mobilePicker.evaluate((element:HTMLSelectElement)=>Number.parseFloat(getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(16);
+    await ownerPhone.getByRole('button',{name:'Cancelar',exact:true}).click();
     await ownerPhone.evaluate(()=>{document.documentElement.style.fontSize='200%';});
     expect(await ownerPhone.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(0);
     await buscar.scrollIntoViewIfNeeded();
