@@ -7,9 +7,11 @@ import {interceptedInboxResponse,refreshInboxAndWaitForRows,withActorRole} from 
 import {waitForSheetEntrance,restoreSheetMotion,waitForPortalReady} from './browser-render-readiness.mjs';
 import {finishResponseByDeadline,runBeforeRecoveryDeadline} from './browser-response-deadline.mjs';
 import {waitForMobileAvailabilityForm} from './availability-form-readiness.mjs';
+import {createNavigationTouchObserver,waitForEmployeeNavigationRead} from './employee-navigation-readiness.mjs';
 
 export async function runScenario({app,context,page,engine,width,evidenceDirectory,axeFile,runtimeErrors:cellRuntimeErrors}){
  let stage='seed';cellRuntimeErrors.setStageReader(()=>stage);
+ const observeNativeTouch=await createNavigationTouchObserver(page),nativeTouchEvidence=[];
  const tabKey=process.platform==='darwin'&&engine==='webkit'?'Alt+Tab':'Tab',backTabKey=process.platform==='darwin'&&engine==='webkit'?'Alt+Shift+Tab':'Shift+Tab';
  const checks=[],contrast=[],focusTrace=[],expiryRecovery=[],runtimeErrors=[],loginAttempts=[],navigationAttempts=[],prefix=`navigation-${engine}-${width}`,headers={};
  let badgeBounds=null,retainedOverflowFailure=false,expectedRoleLabel;
@@ -126,7 +128,7 @@ export async function runScenario({app,context,page,engine,width,evidenceDirecto
    if(!await page.locator('.mobile-header a.c-top-avatar[href="/app/more"]').isVisible()){await page.locator('.mobile-nav a[href="/app"]').tap();await page.waitForURL(u=>u.pathname==='/app');await settle();}
    const more=page.locator('.mobile-header a.c-top-avatar[href="/app/more"]');await more.tap();await page.waitForURL(u=>u.pathname==='/app/more');await settle();}
   const root=mobile?(primary?page.locator('.mobile-nav'):page.locator('main')):page.locator('nav[aria-label="Primary navigation"]');
-  const destination=root.locator('a[href="'+href+'"]:visible').first();if(mobile){const rect=await destination.boundingBox();assert(rect);await destination.evaluate(e=>e.addEventListener('touchstart',()=>{window.__employeeNavigationTouch=true;},{once:true}));await page.evaluate(()=>{window.__employeeNavigationTouch=false;});await destination.tap({position:{x:rect.width-8,y:rect.height/2}});assert(await page.evaluate(()=>window.__employeeNavigationTouch),'Native mobile navigation dispatched touchstart');}else await destination.click();await page.waitForURL(u=>u.pathname===href);await settle();
+  const destination=root.locator('a[href="'+href+'"]:visible').first();if(mobile){const rect=await destination.boundingBox();assert(rect);nativeTouchEvidence.push(await observeNativeTouch(destination,()=>destination.tap({position:{x:rect.width-8,y:rect.height/2}})));}else await destination.click();await page.waitForURL(u=>u.pathname===href);await settle();
   // Both roles keep account pages outside primary section selection. Availability returned above to Schedule.
   const lit=null;
   await page.waitForFunction(({mobile,primary,href,lit})=>mobile?(primary?document.querySelector('.mobile-nav a[aria-current="page"]')?.getAttribute('href')===href:lit===null?!!document.querySelector('.mobile-nav a')&&!document.querySelector('.mobile-nav a.active,.mobile-nav a[aria-current]'):document.querySelector('.mobile-nav a[href="'+lit+'"]')?.classList.contains('active')):primary?document.querySelector('nav[aria-label="Primary navigation"] a[aria-current="page"]')?.getAttribute('href')===href:!document.querySelector('nav[aria-label="Primary navigation"] a[aria-current]'),{mobile,primary,href,lit});
@@ -252,7 +254,8 @@ export async function runScenario({app,context,page,engine,width,evidenceDirecto
     // The avatar owns More; neither role has an extra More tab.
     assert.equal(await page.locator('.mobile-nav a[href="/app/more"]').count(),0,'Employee and Lead open More from the avatar');assert.equal(await page.locator('.mobile-header a.c-top-avatar[href="/app/more"]').getAttribute('aria-current'),null);
    }else assert.equal(await page.locator('nav[aria-label="Primary navigation"] a[aria-current]').getAttribute('href'),section,'The actual parent workflow stays selected');
-   await page.goBack();await settle();
+   if(path==='/app/exchange')await waitForEmployeeNavigationRead(page,'exchange');
+   await page.goBack();await waitForEmployeeNavigationRead(page,'hub');await decided.waitFor();await settle();
   }
   checks.push('Requests_hub_preserves_TimeOff_ShiftRequests canonical URLs and selected ownership');
   await nav('/app/availability');assert.equal(new URL(page.url()).pathname,'/app/availability');
@@ -497,7 +500,7 @@ export async function runScenario({app,context,page,engine,width,evidenceDirecto
   }
   checks.push('long_content_safe_area_keyboard: real long identity, 200% root-font text reflow, bounds, reduced-motion and mobile bottom clearance');
   await screenshot('final');
-  await writeFile(join(evidenceDirectory,prefix+'-report.json'),JSON.stringify({engine,width,status:'passed',checks,contrast,focusTrace,expiryRecovery,runtimeErrors,loginAttempts,navigationAttempts,badgeBounds,settleFailure,kind:'actual authenticated owned Next/PostgreSQL; synthetic lifecycle events labeled in checks'},null,2));
+  await writeFile(join(evidenceDirectory,prefix+'-report.json'),JSON.stringify({engine,width,status:'passed',checks,contrast,focusTrace,expiryRecovery,runtimeErrors,loginAttempts,navigationAttempts,nativeTouchEvidence,badgeBounds,settleFailure,kind:'actual authenticated owned Next/PostgreSQL; synthetic lifecycle events labeled in checks'},null,2));
   return {checks};
- }catch(error){await screenshot('failure').catch(()=>{});await writeFile(join(evidenceDirectory,prefix+'-report.json'),JSON.stringify({engine,width,status:'failed',checks,contrast,focusTrace,expiryRecovery,runtimeErrors,loginAttempts,navigationAttempts,badgeBounds,settleFailure,error:String(error)},null,2));throw error;}
+ }catch(error){await screenshot('failure').catch(()=>{});await writeFile(join(evidenceDirectory,prefix+'-report.json'),JSON.stringify({engine,width,status:'failed',checks,contrast,focusTrace,expiryRecovery,runtimeErrors,loginAttempts,navigationAttempts,nativeTouchEvidence,badgeBounds,settleFailure,error:String(error)},null,2));throw error;}
 }
