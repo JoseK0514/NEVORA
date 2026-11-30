@@ -45,7 +45,7 @@ it('gives a Manager with several places a Location field in the sheet, with peop
  const html=await read();
  expect(m.read.mock.calls.map(call=>call[1].locationId)).toEqual(['loc-2','loc-3']);
  expect(html).toMatch(/<select id="create-shift-form-location"[^>]*name="locationId"[^>]*required/);
- expect(html).toContain('<option value="" disabled="" selected=""></option><option value="loc-2">West</option>');expect(html).not.toContain('Choose a location');expect(html).not.toContain('Choose a time');expect(html).toContain('<option value="" selected="">None</option>');expect(html).toContain('placeholder="Optional"');
+ expect(html).toContain('<option value="" disabled="" selected="">Choose a location</option><option value="loc-2">West</option>');expect(html).not.toContain('Choose a time');expect(html).toContain('<option value="" selected="">None</option>');expect(html).toContain('placeholder="Optional"');
  expect(html).toContain('<option value="loc-3">East</option>');
  expect(html).not.toContain('type="hidden" name="locationId"');
  expect(html).toContain('Local Worker');expect(html).toContain('East Worker');
@@ -67,6 +67,16 @@ it('does not turn forged prefills into a selected employee or qualification',asy
 
 it('keeps a prefilled person and position the scoped read offers',async()=>{const html=await read({locationId:'loc-2',employeeId:'LOCAL',positionId:'P1',date:'2026-10-14'});expect(html).toContain('<option value="LOCAL" selected="">Local Worker</option>');expect(html).toContain('<option value="P1" selected="">Authorized position</option>');expect(html).toContain('href="/app/schedule?week=2026-10-12&amp;location=loc-2&amp;day=2026-10-14#schedule-employee-LOCAL"');});
 
-it('says who to ask when no one works at the place yet',async()=>{people['loc-2']=[];try{const html=await read();expect(html).toContain('No one works at West yet. Ask an Owner to add people.');expect(html).toMatch(/<button type="submit" class="c-btn c-shift__submit" disabled="">/);}finally{people['loc-2']=[{id:'LOCAL',name:'Local Worker',positionIds:['P1']}];}});
+it('keeps a private opening available but explains an unavailable employee assignment',async()=>{
+ people['loc-2']=[];
+ try {
+   const draft=await read();
+   expect(draft).toContain('Save unassigned');
+   expect(draft).not.toMatch(/<button type="submit" class="c-btn c-shift__submit" disabled="">/);
+   const assigned=await read({employeeId:'LOCAL'});
+   expect(assigned).toContain('No one works at West yet. Ask an Owner to add people.');
+   expect(assigned).toMatch(/<button type="submit" class="c-btn c-shift__submit" disabled="">/);
+ } finally {people['loc-2']=[{id:'LOCAL',name:'Local Worker',positionIds:['P1']}];}
+});
 
 it.each(['EMPLOYEE','LEAD'])('denies %s before scoped or global catalog reads',async role=>{m.role=role;await expect(read({locationId:'loc-2'})).rejects.toThrow('forbidden');expect(m.read).not.toHaveBeenCalled();expect(m.global).not.toHaveBeenCalled();});
