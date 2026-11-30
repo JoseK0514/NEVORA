@@ -28,6 +28,7 @@ it.each(['chromium','webkit'].flatMap(engine => ['external','native_provisional'
     await visit('/login');await page.getByLabel('Employee ID',{exact:true}).fill(fixture.ids.owner);await page.getByLabel('Password',{exact:true}).fill(fixture.password);await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.waitForURL(app.url+'/app');
     await visit('/app/help');
     const helpQuestions = page.locator('details.c-help__q').filter({has: page.locator('a[href]')});
+    await helpQuestions.first().waitFor({state:'visible'});
     expect(await helpQuestions.count()).toBeGreaterThan(0);
     for (const question of await helpQuestions.all()) {
       const summary=question.locator('summary');await summary.focus();
@@ -40,7 +41,7 @@ it.each(['chromium','webkit'].flatMap(engine => ['external','native_provisional'
     const q=<T=Record<string,unknown>>(text:string,values:unknown[]=[])=>app.database.executor.query<T>({text,values});
     const roster=await q<{id:string}>('SELECT id FROM employees ORDER BY id');
     if(mode==='external'){
-      const before=await q('SELECT id,revision,status FROM payroll_runs ORDER BY id');
+      const before=await q('SELECT run_id,revision,payload,snapshot FROM payroll_run_revisions ORDER BY run_id,revision');
       for(const route of ['import','fix']){
         await visit('/app/payroll/'+route+'?run='+fixture.runId);
         await page.waitForURL(app.url+'/app/payroll/review?run='+fixture.runId+'&from=history');
@@ -51,7 +52,7 @@ it.each(['chromium','webkit'].flatMap(engine => ['external','native_provisional'
       }
       const refused=await context.request.post(app.url+'/api/payroll/runs',{headers:{origin:app.url,'x-nevora-payroll':'1'},data:{action:'IMPORT',operationId:randomUUID(),runId:fixture.runId}});
       expect(refused.status()).toBe(409);expect((await refused.json()).error).toBe('PAY_STATEMENTS_ONLY');
-      expect(await q('SELECT id,revision,status FROM payroll_runs ORDER BY id')).toEqual(before);
+      expect(await q('SELECT run_id,revision,payload,snapshot FROM payroll_run_revisions ORDER BY run_id,revision')).toEqual(before);
       checks.push('Release external mode: saved import/fix links restore read-only history; no upload controls; server rejects legacy write; persisted runs unchanged');
       expect(errors).toEqual([]);expect(external).toEqual([]);complete=true;return;
     }
