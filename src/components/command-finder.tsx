@@ -120,6 +120,9 @@ export function CommandFinder({ role, payroll, context }: { role: UserRole; payr
   const [placeholder, setPlaceholder] = useState<string | null>(null);
   const [remote, setRemote] = useState<Remote>({ state: "idle", data: null, at: 0 });
   const hint = useRef<HTMLElement>(null);
+  const pendingRead = useRef<AbortController | null>(null);
+  const sessionEnded = useRef(false);
+  function retireRead() { pendingRead.current?.abort(); pendingRead.current = null; }
 
   // Review B2 (NV-216): an Employee's or Lead's empty finder lists every one of their pages (they fit), not the first six.
   const perGroup = role === "EMPLOYEE" || role === "LEAD" ? 16 : 6;
@@ -137,17 +140,22 @@ export function CommandFinder({ role, payroll, context }: { role: UserRole; payr
   // where its top-bar button shows (desktop and tablets, not a phone held sideways).
   const own = role === "EMPLOYEE" || role === "LEAD";
   function load() {
+    if (sessionEnded.current) return;
     if (own) { setRemote({ state: "ready", data: null, at: Date.now() }); return; }
     if (remote.state === "loading" || (remote.state === "ready" && Date.now() - remote.at < FRESH_MS)) return;
+    retireRead();
+    const request = new AbortController(); pendingRead.current = request;
+    const current = () => pendingRead.current === request && !request.signal.aborted && !sessionEnded.current;
     setRemote(previous => ({ ...previous, state: "loading" }));
-    fetch("/api/manager/finder", { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json", "X-Nevora-Finder": "1" } })
+    fetch("/api/manager/finder", { signal: request.signal, credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json", "X-Nevora-Finder": "1" } })
       .then(response => response.ok ? response.json() : Promise.reject(new Error("unavailable")))
-      .then((body: { state: string } & Partial<FinderData>) => setRemote(body.state === "ready" ? { state: "ready", data: { people: body.people ?? [], locations: body.locations ?? [] }, at: Date.now() } : { state: "unavailable", data: null, at: 0 }))
-      .catch(() => setRemote({ state: "unavailable", data: null, at: 0 }));
+      .then((body: { state: string } & Partial<FinderData>) => { if (current()) setRemote(body.state === "ready" ? { state: "ready", data: { people: body.people ?? [], locations: body.locations ?? [] }, at: Date.now() } : { state: "unavailable", data: null, at: 0 }); })
+      .catch(() => { if (current()) setRemote({ state: "unavailable", data: null, at: 0 }); })
+      .finally(() => { if (pendingRead.current === request) pendingRead.current = null; });
   }
   function open(from?: HTMLElement | null, restoredQuery = "") {
     const element = dialog.current;
-    if (!element || element.open) return;
+    if (!element || element.open || sessionEnded.current) return;
     if (own && !window.matchMedia(B_WIDE).matches) return;
     returnTo.current = from ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     setQuery(restoredQuery); setActive(0); setKeyboard(false);
@@ -190,7 +198,7 @@ export function CommandFinder({ role, payroll, context }: { role: UserRole; payr
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") { event.preventDefault(); if (dialog.current?.open) close(); else open(); }
     };
     const fromElsewhere = (event: Event) => open((event as CustomEvent<OpenFinderDetail>).detail?.returnFocusTo);
-    const offline = () => { if (dialog.current?.open && !own) setRemote({ state: "offline", data: null, at: 0 }); };
+    const offline = () => { if (!own) { retireRead(); setRemote({ state: "offline", data: null, at: 0 }); } };
     const online = () => { if (dialog.current?.open) load(); };
     window.addEventListener("keydown", shortcut);
     window.addEventListener(OPEN_FINDER_EVENT, fromElsewhere);
@@ -215,7 +223,7 @@ export function CommandFinder({ role, payroll, context }: { role: UserRole; payr
     // Keep one listener through router commits. Next can synchronously render inside its own popstate listener;
     // removing/readding ours on that render would skip the very event that must restore the query.
     const restore = (event: PopStateEvent) => restoreFinder.current(finderJourney.restore(window.location.pathname + window.location.search + window.location.hash, event.state));
-    const end = () => { finderJourney.reset(); setQuery(""); setRemote({state: "idle", data: null, at: 0}); close(); };
+    const end = () => { sessionEnded.current = true; retireRead(); finderJourney.reset(); setQuery(""); setRemote({state: "idle", data: null, at: 0}); close(); };
     window.addEventListener("popstate", restore);
     window.addEventListener(PRIVATE_SESSION_ENDED, end);
     return () => { window.removeEventListener("popstate", restore); window.removeEventListener(PRIVATE_SESSION_ENDED, end); };
@@ -224,7 +232,7 @@ export function CommandFinder({ role, payroll, context }: { role: UserRole; payr
     const restoredQuery = finderJourney.commit(window.location.pathname + window.location.search + window.location.hash, window.history);
     if (restoredQuery !== null) restoreFinder.current(restoredQuery);
   }, [pathname, search]);
-  useEffect(() => () => finderJourney.reset(), []);
+  useEffect(() => () => { retireRead(); finderJourney.reset(); }, []);
 
   function keys(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key === "ArrowDown") { event.preventDefault(); setKeyboard(true); setActive(index => Math.min(results.length - 1, index + 1)); }

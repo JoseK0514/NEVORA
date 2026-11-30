@@ -68,3 +68,12 @@ describe('finder', () => {
     for (const role of ['EMPLOYEE', 'LEAD'] as const) expect(finderItems(role, payroll, null).some(i => i.href.startsWith('/app/settings/'))).toBe(false);
   });
 });
+
+
+it('keeps disabled intake and updates out of Owner search while retaining the Requests overview',()=>{
+ const items=finderItems('OWNER',undefined,data,{modules:{timeOff:false,marketplace:false,updates:false,payStatements:false,breaks:false}});
+ expect(items.some(item=>item.href==='/app/requests/hub')).toBe(true);
+ expect(items.some(item=>item.href==='/app/requests'||item.href.startsWith('/app/exchange')||item.href.startsWith('/app/updates'))).toBe(false);
+ expect(rankFinder(items,'Alexandra')[0]?.href).toBe('/app/employees/E1');
+ expect(rankFinder(items,'timecards').every(item=>!item.href.startsWith('/app/employees/'))).toBe(true);
+});
