@@ -48,7 +48,7 @@ export default async function ScheduleBuildPage({ searchParams }: {
           locations={source.data.locations} positions={source.data.positions} backHref={back} />
       ) : (
         <CorpCard footer={session.role === 'OWNER' ? <CorpButtonLink href="/app/settings/locations/new">{t.addLocation}</CorpButtonLink>
-          : <CorpButtonLink href={back}>{t.schedule}</CorpButtonLink>}>
+          : <CorpButtonLink href={back}>{t.back}</CorpButtonLink>}>
           <CorpBody>{session.role === 'OWNER' ? t.noLocations : t.noPermittedLocations}</CorpBody>
         </CorpCard>
       )}

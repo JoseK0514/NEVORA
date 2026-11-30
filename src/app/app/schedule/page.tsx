@@ -208,7 +208,7 @@ export default async function SchedulePage({
         triggerClassName={b ? "b-ib b-glass" : "c-icon-btn c-sched-more"} triggerContent={<DotsThreeIcon size={20} weight="bold" className={b ? undefined : "c-ic"} aria-hidden="true" />}>
         <div className="c-menu-card">
           <Link className="nevora-action-menu-item" href={scopedAddFromRoster}><strong>{planCopy.assign}</strong></Link>
-          {scopedPublish && b ? <Link className="nevora-action-menu-item" href={scopedPublish}><strong>{t.publish}</strong></Link> : null}
+          {scopedPublish && b ? <Link className="nevora-action-menu-item" href={scopedBuilder}><strong>{planCopy.title}</strong></Link> : null}
           {marketplace ? <Link className="nevora-action-menu-item" href={withRosterReturn("/app/exchange/open-shifts", scopedRosterReturn)}><strong>{t.postedOpenShifts}</strong></Link> : null}
         </div>
       </ActionMenu>;
@@ -230,11 +230,10 @@ export default async function SchedulePage({
           locationId={data.selectedLocationId ?? one?.id} openShifts={scopedOpen} absences={scopedAbsences}
           corp={{ weekLabel: compactWeekRange(weekStart), previousHref: `/app/schedule?week=${addDays(weekStart, -7)}${locQuery}`, nextHref: `/app/schedule?week=${addDays(weekStart, 7)}${locQuery}`,
             status: scopedStateCorp, addShiftHref: scopedAdd, todayHref: weekStart === currentWeek ? undefined : `/app/schedule?week=${currentWeek}${locQuery}`, observedAt: observedAt.toISOString() }}
-          // Recheck (Nov 23, 2026), each fact once on phones: the day card already names the day ("Today · Sun, Nov 22") and
-          // ends with Add shift for that day, so the band has no date line and no second Add shift (it keeps one when the
-          // roster is empty and the card offers Go to Team instead).
           b={{ sub: null, weekState: scopedState, toPlan: [],
-            actions: <>{scopedMore(true)}<BButtonLink href={scopedBuilder} kind="white"><PlusIcon size={15} weight="bold" aria-hidden="true" />{planCopy.title}</BButtonLink></>,
+            actions: <>{scopedMore(true)}{scopedPublish
+              ? <BButtonLink href={scopedPublish} kind="white" label={t.withWeek(t.publish, formatWeekRange(weekStart))}>{t.publish}</BButtonLink>
+              : <BButtonLink href={scopedBuilder} kind="white"><PlusIcon size={15} weight="bold" aria-hidden="true" />{planCopy.title}</BButtonLink>}</>,
             location: locationControl(true),
             notes: <>{repairNote("b")}<ScheduleRouteFeedback lang={lang} error={params.error} warning={params.warning} scoped reviewChange={params.updated==='1'||params.deleted==='1'} dismissHref={dismissHref}/>{openShifts === null ? <CorpNote>{t.openShiftsUnchecked}</CorpNote> : null}</> }}
           notices={<>

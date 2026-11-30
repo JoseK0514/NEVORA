@@ -1,6 +1,7 @@
 import { expect, it } from '@rstest/core';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
+import { writeFile } from 'node:fs/promises';
 import { seedOwnedApp, TEST_PASSWORD } from './owned-app-fixture';
 import { createOwnedNextApp } from './owned-next-app';
 import { withOwnedTestResources } from './owned-test-resources';
@@ -22,9 +23,10 @@ it('builds and reopens a private two-location week in English and Spanish', asyn
       const es = lang === 'es';
       const week = ['2026-12-07', '2026-12-14'][index++];
       const browser = await runtime[engine].launch();
+      const page = await browser.newPage({ serviceWorkers: 'block', viewport: { width, height: 900 }, reducedMotion: 'reduce' });
       try {
-        const page = await browser.newPage({ serviceWorkers: 'block', viewport: { width, height: 900 }, reducedMotion: 'reduce' });
-        await page.context().route('**/*', route => new URL(route.request().url()).origin === app.url ? route.continue() : route.abort());
+        await page.context().route('**/*', (route: { request(): { url(): string }; continue(): Promise<void>; abort(): Promise<void> }) =>
+          new URL(route.request().url()).origin === app.url ? route.continue() : route.abort());
         page.setDefaultTimeout(45000);
         const button = (name: string) => page.getByRole('button', { name, exact: true });
         const errors: string[] = [];
@@ -38,6 +40,8 @@ it('builds and reopens a private two-location week in English and Spanish', asyn
         await page.getByRole('link', { name: es ? 'Añadir turnos' : 'Add shifts', exact: true }).filter({ visible: true }).click();
         await page.waitForURL((url: URL) => url.pathname === '/app/schedule/week-plan' && url.searchParams.get('locationId') === 'loc-1');
         const appView = page.locator('.wp');
+        await appView.waitFor();
+        await page.screenshot({ path: `${evidence}/${lang}-start.png` });
         const start = es ? 'Inicio' : 'Start';
         const end = es ? 'Fin' : 'End';
         await appView.getByLabel(end, { exact: true }).selectOption('14:00');
@@ -103,6 +107,10 @@ it('builds and reopens a private two-location week in English and Spanish', asyn
         await appView.getByRole('link', { name: es ? 'Asignar turno' : 'Assign shift', exact: true }).first().click();
         await page.waitForURL((url: URL) => url.pathname === '/app/schedule/new' && url.searchParams.get('start') === '09:00' && url.searchParams.get('locationId') === 'loc-1');
         expect(errors).toEqual([]);
+      } catch (error) {
+        await writeFile(`${evidence}/${lang}-browser-failure.txt`, await page.locator('body').innerText());
+        await page.screenshot({ path: `${evidence}/${lang}-failure.png` });
+        throw error;
       } finally { await browser.close(); }
     }
   });

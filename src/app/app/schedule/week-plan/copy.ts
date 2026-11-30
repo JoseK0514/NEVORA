@@ -1,6 +1,6 @@
 export const weeklyPlanCopy = {
   en: {
-    title: 'Add shifts', schedule: 'Schedule', location: 'Location', preview: 'Preview week', edit: 'Edit hours', view: 'This week’s plan', weekendHours: 'Add weekend hours',
+    title: 'Add shifts', schedule: 'Schedule', location: 'Location', preview: 'Preview week', edit: 'Edit hours', hideHours: 'Hide hours', back: 'Back to schedule', view: 'This week’s plan', weekendHours: 'Add weekend hours',
     start: 'Start', end: 'End', people: 'People needed', position: 'Position (optional)', anyPosition: 'Any position',
     inactivePosition: 'Position unavailable', days: 'Days', weekdays: 'Weekdays', weekend: 'Weekend',
     add: 'Add shift hours', remove: 'Remove shift hours', copy: 'Use at other locations',
@@ -23,7 +23,7 @@ export const weeklyPlanCopy = {
     timeWithPosition: (position: string | undefined, time: string) => position ? `${time} · ${position}` : time,
   },
   es: {
-    title: 'Añadir turnos', schedule: 'Horario', location: 'Local', preview: 'Revisar semana', edit: 'Editar horas', view: 'Plan de esta semana', weekendHours: 'Añadir horas de fin de semana',
+    title: 'Añadir turnos', schedule: 'Horario', location: 'Local', preview: 'Revisar semana', edit: 'Editar horas', hideHours: 'Ocultar horas', back: 'Volver al horario', view: 'Plan de esta semana', weekendHours: 'Añadir horas de fin de semana',
     start: 'Inicio', end: 'Fin', people: 'Personas necesarias', position: 'Puesto (opcional)', anyPosition: 'Cualquier puesto',
     inactivePosition: 'Puesto no disponible', days: 'Días', weekdays: 'Entre semana', weekend: 'Fin de semana',
     add: 'Añadir horas de turno', remove: 'Quitar horas de turno', copy: 'Usar en otros locales',

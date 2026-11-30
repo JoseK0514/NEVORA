@@ -40,7 +40,7 @@
   gap: var(--b-space-12);
 }
 
-.wp__fields label,
+.wp__field,
 .wp__location {
   display: grid;
   min-width: 0;
@@ -88,7 +88,7 @@
   color: var(--b-ink2);
 }
 
-.wp__preview-day {
+.wp__preview-day + .wp__preview-day {
   border-top: 1px solid var(--wp-border);
 }
 
@@ -140,7 +140,7 @@
 .wp__mobile-week { display: none; }
 
 .wp :is(input, select, textarea, summary, button, a, [tabindex]):focus-visible {
-  outline: 2px solid var(--b-teal);
+  outline: 2px solid var(--b-teal, currentColor);
   outline-offset: 2px;
 }
 

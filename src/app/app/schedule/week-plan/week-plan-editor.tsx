@@ -50,19 +50,19 @@ function RowFields({ row, lang, positions, onChange, onRemove }: {
       </div>
     </fieldset>
     <div className="wp__fields">
-      <label htmlFor={id + "-start"}>{t.start}<select id={id + "-start"} autoComplete="off" className="c-field__input" value={row.startTime}
-        onChange={event => onChange({ startTime: event.currentTarget.value })}>{timeOptions(row.startTime, startTimes, lang)}</select></label>
-      <label htmlFor={id + "-end"}>{t.end}<select id={id + "-end"} autoComplete="off" className="c-field__input" value={row.endTime}
+      <div className="wp__field"><label htmlFor={id + "-start"}>{t.start}</label><select id={id + "-start"} autoComplete="off" className="c-field__input" value={row.startTime}
+        onChange={event => onChange({ startTime: event.currentTarget.value })}>{timeOptions(row.startTime, startTimes, lang)}</select></div>
+      <div className="wp__field"><label htmlFor={id + "-end"}>{t.end}</label><select id={id + "-end"} autoComplete="off" className="c-field__input" value={row.endTime}
         onChange={event => onChange({ endTime: event.currentTarget.value })}>{timeOptions(row.endTime, row.startTime === '00:00'
-          ? [...endTimes.filter(time => time !== '00:00'), '24:00'] : endTimes, lang)}</select></label>
-      <label htmlFor={id + "-people"}>{t.people}<input id={id + "-people"} autoComplete="off" className="c-field__input" type="number" inputMode="numeric" min={1} max={100} step={1}
-        value={Number.isNaN(row.people) ? '' : row.people} onChange={event => onChange({ people: event.currentTarget.valueAsNumber })} /></label>
-      {!!(positions.length || row.positionId) && <label htmlFor={id + "-position"}>{t.position}<select id={id + "-position"} autoComplete="off" className="c-field__input" value={row.positionId ?? ''}
+          ? [...endTimes.filter(time => time !== '00:00'), '24:00'] : endTimes, lang)}</select></div>
+      <div className="wp__field"><label htmlFor={id + "-people"}>{t.people}</label><input id={id + "-people"} autoComplete="off" className="c-field__input" type="number" inputMode="numeric" min={1} max={100} step={1}
+        value={Number.isNaN(row.people) ? '' : row.people} onChange={event => onChange({ people: event.currentTarget.valueAsNumber })} /></div>
+      {!!(positions.length || row.positionId) && <div className="wp__field"><label htmlFor={id + "-position"}>{t.position}</label><select id={id + "-position"} autoComplete="off" className="c-field__input" value={row.positionId ?? ''}
         onChange={event => onChange({ positionId: event.currentTarget.value || null })}>
         <option value="">{t.anyPosition}</option>
         {row.positionId && !positions.some(p => p.id === row.positionId) && <option value={row.positionId}>{t.inactivePosition}</option>}
         {positions.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-      </select></label>}
+      </select></div>}
     </div>
     <CorpButton type="button" kind="secondary" onClick={onRemove}>{t.remove}</CorpButton>
   </div>;
@@ -214,21 +214,23 @@ export function WeekPlanEditor({ weekStart, locationId, lang, locations, positio
     <CorpCard>
       <CorpBody>
         <div className="wp__flow">
-          {locations.length > 1 ? <label className="wp__location" htmlFor={editorId + '-location'}>{t.location}
+          {locations.length > 1 ? <div className="wp__location"><label htmlFor={editorId + '-location'}>{t.location}</label>
             <select className="c-field__input" id={editorId + '-location'} value={active}
               onChange={event => { choose(event.currentTarget.value); setEditingRow(null); setCopying(false); setTargets([]); setCopied(false); setError(null); }}>
               {locations.map(place => <option key={place.id} value={place.id}>{place.name}</option>)}
             </select>
-          </label> : <h2>{placeName(active)}</h2>}
+          </div> : <h2>{placeName(active)}</h2>}
           {!current.rows.length && <p>{t.empty}</p>}
           {current.rows.map(row => {
             const expanded = current.rows.length === 1 || editingRow === row.key;
             const panel = editorId + '-row-' + row.key;
+            const hours = times(formatTimeRange(row.startTime, row.endTime), lang);
+            const selectedDays = daysText(row.days, shiftTimesCopy[lang].dayShort);
             return <section key={row.key} className="wp__shift">
               {current.rows.length > 1 && <button className="c-btn c-btn--secondary wp__shift-toggle" type="button"
-                aria-expanded={expanded} aria-controls={panel} onClick={() => setEditingRow(expanded ? null : row.key)}>
-                <strong>{times(formatTimeRange(row.startTime, row.endTime), lang)}</strong>
-                <span>{daysText(row.days, shiftTimesCopy[lang].dayShort)}</span>
+                aria-expanded={expanded} aria-controls={panel} aria-label={`${hours} ${selectedDays} · ${expanded ? t.hideHours : t.edit}`} onClick={() => setEditingRow(expanded ? null : row.key)}>
+                <strong>{hours}</strong>
+                <span>{selectedDays}</span>
               </button>}
               <div id={panel} hidden={!expanded}>{expanded && <RowFields row={row} lang={lang} positions={positions}
                 onChange={patch => change(current.rows.map(item => item.key === row.key ? { ...item, ...patch } : item))}
