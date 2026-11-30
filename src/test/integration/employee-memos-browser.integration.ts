@@ -13,6 +13,8 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
   await mkdir(evidence,{recursive:true});
   const requireBrowser = createRequire(process.env.NEVORA_PLAYWRIGHT_RUNTIME_PACKAGE ?? resolve('tools/ci-browser-runtime/package.json'));
   const runtime = requireBrowser('playwright');
+  const engine = process.env.NEVORA_MEMOS_BROWSER_ENGINE ?? 'chromium';
+  if (engine!=='chromium' && engine!=='webkit') throw Error('Choose chromium or webkit for memo tests');
   const axeSource = await readFile(requireBrowser.resolve('axe-core/axe.min.js'),'utf8');
   const app = await createOwnedNextApp(evidence,{employeeMemosEnabled:true, pinDevTypeReferences:true});
   let browser: Awaited<ReturnType<typeof runtime.chromium.launch>> | undefined;
@@ -22,12 +24,12 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
   try {
     const q = (text:string,values:unknown[]=[])=>app.database.executor.query({text,values});
     await seedOwnedApp(app.database.executor);
-    await q("INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id) VALUES ('QAMEMO','Álex','Rivera','555-0111','EMPLOYEE','loc-1'),('QAPEER','Álex','Rivera','555-0112','EMPLOYEE','loc-2')");
+    await q("INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id) VALUES ('QAMEMO','Álex','Rivera','555-0111','EMPLOYEE','loc-1'),('QAPEER','Álex','Rivera','555-0112','EMPLOYEE','loc-2'),('QATWIN','Álex','Rivera','555-0113','EMPLOYEE','loc-1')");
     await q("INSERT INTO employee_credentials(employee_id,password_hash,must_change_password) SELECT e.id,c.password_hash,false FROM employees e CROSS JOIN employee_credentials c WHERE e.id IN ('QAMEMO','QAPEER') AND c.employee_id='QAOWNER'");
     await q("INSERT INTO employee_location_eligibility VALUES ('QAMEMO','loc-1'),('QAPEER','loc-2')");
     await q('INSERT INTO user_language_preferences(employee_id,language) VALUES ($1,$2)', ['QAMEMO','es']);
 
-    const activeBrowser = await runtime.chromium.launch({headless:true});
+    const activeBrowser = await runtime[engine].launch({headless:true});
     browser = activeBrowser;
     const open = async (id:string,width:number,height:number) => {
       const context = await activeBrowser.newContext({viewport:{width,height}, serviceWorkers:'block',reducedMotion:'reduce'});
@@ -82,13 +84,56 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
     expect((await motion()).index).toBe('2');
     expect((await motion()).transition).not.toMatch(/^0s/);
     steps.push('The existing segmented control moves its selected tile and removes travel in reduced motion.');
+    const readOnly = await activeBrowser.newContext({javaScriptEnabled:false,storageState:await owner.context().storageState()});
+    try {
+      const unhydrated = await readOnly.newPage();
+      await unhydrated.goto(app.url+'/app/employees/memos?tab=employees');
+      const field = unhydrated.getByRole('searchbox',{name:'Search by name or employee ID'});
+      await field.fill('QAPEER');
+      await field.press('Enter');
+      await unhydrated.getByRole('link',{name:/Álex Rivera.*Northside West Office.*QAPEER/}).waitFor();
+      expect(new URL(unhydrated.url()).searchParams.get('q')).toBe('QAPEER');
+    } finally { await readOnly.close(); }
     await owner.getByRole('link',{name:'New memo',exact:true}).click();
-    await owner.getByRole('searchbox',{name:'Search by name or employee ID'}).fill('alex rivera');
-    await owner.getByRole('button',{name:'Find employee',exact:true}).click();
-    await owner.getByRole('link',{name:/Álex Rivera.*Northside West Office.*QAPEER/}).waitFor();
+    const picker = owner.getByRole('searchbox',{name:'Search by name or employee ID'});
+    await picker.fill('no such employee test');
+    await owner.getByText('No employees match your search.').waitFor();
+    await picker.fill('al');
+    await picker.fill('alex rivera');
+    await expect.poll(()=>new URL(owner.url()).searchParams.get('q'),{timeout:10000}).toBe('alex rivera');
+    await owner.getByRole('link',{name:/Álex Rivera.*Northside West Office/}).waitFor();
+    await owner.getByRole('link',{name:/Álex Rivera.*Northside Main Office.*QATWIN/}).waitFor();
+    expect(await picker.inputValue()).toBe('alex rivera');
     const recipient=owner.getByRole('link',{name:/Álex Rivera.*Northside Main Office.*QAMEMO/});
     await recipient.focus();
     await owner.keyboard.press('Enter');
+    const template = owner.getByLabel('Template (optional)');
+    const subject = owner.getByLabel('Subject',{exact:true});
+    const facts = owner.getByLabel('What happened?');
+    const nextStep = owner.getByLabel('Next step (optional)');
+    await template.selectOption('starter-late');
+    await expect.poll(()=>subject.inputValue(),{timeout:10000}).toBe('Late arrival');
+    const factsPrompt = owner.getByText('Enter the scheduled start and the actual arrival time you verified.',{exact:true});
+    const stepPrompt = owner.getByText('Record what you agreed to do next and when you’ll check in.',{exact:true});
+    await factsPrompt.waitFor();
+    await stepPrompt.waitFor();
+    expect(await facts.getAttribute('aria-describedby')).toBe(await factsPrompt.getAttribute('id'));
+    expect(await nextStep.getAttribute('aria-describedby')).toBe(await stepPrompt.getAttribute('id'));
+    expect(await facts.inputValue()).toBe('');
+    expect(await nextStep.inputValue()).toBe('');
+    expect(await owner.getByRole('button',{name:'Replace text with template'}).count()).toBe(0);
+    await facts.fill('Scheduled at 8:00. Arrived at 8:12.');
+    await nextStep.fill('Check in on next Monday.');
+    await factsPrompt.waitFor();
+    await template.selectOption('starter-coaching');
+    await owner.getByRole('button',{name:'Keep my text'}).click();
+    expect(await facts.inputValue()).toBe('Scheduled at 8:00. Arrived at 8:12.');
+    expect(await nextStep.inputValue()).toBe('Check in on next Monday.');
+    await template.selectOption('');
+    await owner.getByRole('button',{name:'Replace text with template'}).click();
+    expect(await subject.inputValue()).toBe('');
+    expect(await facts.inputValue()).toBe('');
+    steps.push('Starter guides are persistent and linked to their fields. Switching a filled template offers to keep or replace both inputs.');
     await owner.getByRole('button',{name:'Save draft'}).click();
     await owner.waitForURL(/\/employees\/memos\/[a-f0-9-]+$/);
     await owner.getByRole('heading',{name:'Edit draft'}).waitFor();
@@ -116,6 +161,13 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
     await owner.getByRole('link',{name:'Fictional coaching follow-up'}).waitFor();
     const newMemo = owner.locator('#memos-history').getByRole('link',{name:'New memo'});
     expect((await newMemo.evaluate(measureRenderedContrast)).ratio).toBeGreaterThanOrEqual(4.5);
+    const aligned = await owner.locator('#memo-employee-workspace').evaluate((surface:HTMLElement)=>{
+      const x=(selector:string)=>surface.querySelector(selector)?.getBoundingClientRect().left;
+      return [x('.memo-search-field'),x('.memo-person__identity'),x('.memo-section-label'),
+        x('.memo-history-identity'),x('.memo-history-title'),x('.memo-history .c-row__main')];
+    });
+    expect(Math.abs(aligned[0]-aligned[1])).toBeLessThanOrEqual(1);
+    expect(Math.abs(aligned[3]-aligned[5])).toBeLessThanOrEqual(1);
     await audit(owner,'Owner desktop employee history');
     await shot(owner,'owner-history-desktop');
     await owner.getByRole('link',{name:'All memos',exact:true}).click();
@@ -127,7 +179,26 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
     await owner.getByRole('button',{name:'Save template'}).click();
     await owner.getByRole('link',{name:'Edit Coaching check-in',exact:true}).waitFor();
     await shot(owner,'owner-templates-desktop');
-    steps.push('Owner previews the exact recipient, sends a memo, opens the employee history and edits a starter template.');
+    await owner.getByRole('link',{name:'Add template',exact:true}).click();
+    await owner.getByLabel('Template name').fill('Fictional checklist');
+    await owner.getByLabel('Default subject').fill('Checklist follow-up');
+    await owner.getByLabel('Suggested next step (optional)').fill('Check the opening checklist together.');
+    await owner.getByRole('button',{name:'Save template'}).click();
+    await owner.getByRole('link',{name:'Use template · Fictional checklist'}).click();
+    await picker.fill('QAMEMO');
+    await owner.getByRole('link',{name:/Álex Rivera.*Northside Main Office.*QAMEMO/}).click();
+    await expect.poll(()=>subject.inputValue(),{timeout:10000}).toBe('Checklist follow-up');
+    expect(await nextStep.inputValue()).toBe('Check the opening checklist together.');
+    await owner.goto(app.url+'/app/employees/memos?tab=templates');
+    await owner.getByRole('link',{name:'Edit Fictional checklist',exact:true}).click();
+    await owner.getByText('Remove template',{exact:true}).click();
+    await owner.getByRole('button',{name:'Remove this template',exact:true}).click();
+    await owner.getByText('Select the confirmation to continue.').waitFor();
+    await owner.getByLabel('I want to remove this template.').check();
+    await owner.getByRole('button',{name:'Remove this template',exact:true}).click();
+    await owner.getByRole('link',{name:'Add template',exact:true}).waitFor();
+    expect(await owner.getByRole('link',{name:'Edit Fictional checklist',exact:true}).count()).toBe(0);
+    steps.push('Owner previews the exact recipient, sends a memo, opens employee history, and edits, applies and removes templates.');
 
     const employee = await open('QAMEMO',390,844);
     await employee.getByRole('link',{name:'Revisar tus memorandos',exact:true}).filter({visible:true}).waitFor();
@@ -169,13 +240,42 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
     await owner.getByRole('button',{name:'Mark reviewed'}).click();
     await owner.getByText('Owner reviewed',{exact:true}).waitFor();
     await owner.setViewportSize({width:390,height:844});
-    await owner.getByRole('link',{name:'Employee history'}).click();
-    await owner.getByRole('link',{name:'Choose another employee'}).waitFor();
+    await owner.goto(app.url+'/app/employees/memos?tab=employees&q=alex+rivera');
+    const phoneSearch = owner.getByRole('searchbox',{name:'Search by name or employee ID'});
+    await phoneSearch.waitFor();
+    await shot(owner,'owner-directory-mobile');
+    const phonePerson = owner.getByRole('link',{name:/Álex Rivera.*Northside Main Office.*QAMEMO/});
+    await phonePerson.click();
+    await owner.getByRole('heading',{name:'Álex Rivera',exact:true}).waitFor();
+    expect(await owner.evaluate(()=>document.activeElement?.id)).toBe('memo-phone-title');
+    expect(await phoneSearch.isVisible()).toBe(false);
+    expect(await segments.isVisible()).toBe(false);
     expect(await owner.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     expect(await owner.locator('.memo-mobile-header .b-hero').evaluate((element: HTMLElement)=>getComputedStyle(element).backgroundImage)).toContain('linear-gradient');
     await shot(owner,'owner-history-mobile');
-    expect((await owner.locator('#memos-history').getByRole('link',{name:'New memo'}).evaluate(measureRenderedContrast)).ratio).toBeGreaterThanOrEqual(4.5);
+    const phoneNew = owner.locator('.memo-mobile-header').getByRole('link',{name:'New memo'});
+    expect((await phoneNew.evaluate(measureRenderedContrast)).ratio).toBeGreaterThanOrEqual(4.5);
     await audit(owner,'Owner phone employee history');
+    await owner.locator('#memos-history').getByRole('link',{name:/Fictional coaching follow-up/}).click();
+    await owner.locator('.memo-mobile-header').getByRole('link',{name:'Memo history'}).click();
+    await owner.getByRole('heading',{name:'Álex Rivera',exact:true}).waitFor();
+    expect(new URL(owner.url()).searchParams.get('q')).toBe('alex rivera');
+    await phoneNew.click();
+    await owner.locator('.memo-mobile-header').getByRole('link',{name:'Memo history'}).click();
+    await owner.getByRole('heading',{name:'Álex Rivera',exact:true}).waitFor();
+    await owner.setViewportSize({width:320,height:844});
+    await owner.evaluate(()=>{document.documentElement.style.fontSize='200%';});
+    expect(await owner.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    await owner.evaluate(()=>{document.documentElement.style.fontSize='';});
+    await shot(owner,'owner-history-320-mobile');
+    await owner.locator('.memo-mobile-header').getByRole('link',{name:'Employees'}).click();
+    await phoneSearch.waitFor();
+    expect(await phoneSearch.inputValue()).toBe('alex rivera');
+    await owner.getByRole('link',{name:/Álex Rivera.*Northside West Office/}).click();
+    await owner.getByText('This employee has no issued memos.').waitFor();
+    await owner.locator('.memo-mobile-header').getByRole('link',{name:'Employees'}).click();
+    await phoneSearch.waitFor();
+    steps.push('Phone history opens directly, preserves the search on return, handles empty records and returns from both details and composing.');
     const overflowingTabs = ()=>segments.getByRole('link').evaluateAll((links:HTMLElement[]) => links.flatMap(link=>{
       const text = [...link.querySelectorAll('span')].find(span=>span.getClientRects().length);
       if (!text) return [link.innerText];
@@ -197,7 +297,7 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
           range.selectNodeContents(label);
           return range.getClientRects().length;
         })).toBe(1);
-        await shot(owner,'owner-history-320-mobile');
+        await shot(owner,'owner-directory-320-mobile');
       }
     }
     await owner.setViewportSize({width:320,height:844});
@@ -220,7 +320,7 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
     await writeFile(join(evidence,'next.failure.log'),await readFile(join(app.root,'next.log'),'utf8').catch(()=>''),{mode:0o600});
     throw error;
   } finally {
-    await writeFile(join(evidence,'results.json'),JSON.stringify({ steps, issues },null,2)+'\n',{mode:0o600});
+    await writeFile(join(evidence,'results.json'),JSON.stringify({ engine, steps, issues },null,2)+'\n',{mode:0o600});
     try { await browser?.close(); } finally { await app.close(); }
   }
 });

@@ -7,7 +7,7 @@ import { neonNotificationExecutor } from '../data/sql-executor';
 import { getWorkspace } from '../data/workspaces';
 import { isManagementAuthorizationError, managementSessionCheck } from '../data/management-session';
 import { mutationTransaction } from '../data/transaction-composition';
-import { starterMemoTemplates, type MemoAction, type MemoDetail, type MemoPerson, type MemoResult, type MemoSummary, type MemoTemplate } from './model';
+import { starterMemoTemplates, type MemoAction, type MemoDetail, type MemoDirectoryPerson, type MemoResult, type MemoSummary, type MemoTemplate } from './model';
 
 export const employeeMemosEnabled = () => process.env.NEVORA_EMPLOYEE_MEMOS_ENABLED === '1';
 const recipientRoles = ['EMPLOYEE', 'LEAD'] as const;
@@ -94,8 +94,9 @@ export async function listMemos(proof: SessionMutationProof, mode: MemoReadMode,
 
 export async function findMemoPeople(proof: SessionMutationProof, input: { search?: string; selected?: string; pick?: boolean; page?: number },
   executor = neonNotificationExecutor()) {
-  const { rows } = await memoRead<MemoPerson>(proof, true, workspace => ({
-    text: `SELECT e.id,${personLabel} AS name,l.name AS location,e.role,e.active,h.count AS "historyCount"
+  const { rows } = await memoRead<MemoDirectoryPerson>(proof, true, workspace => ({
+    text: `SELECT e.id,${personLabel} AS name,l.name AS location,e.role,e.active,h.count AS "historyCount",
+      (count(*) OVER (PARTITION BY ${normalize(personLabel)}, ${normalize('l.name')}))>1 AS "sharedIdentity"
       FROM employees e JOIN locations l ON l.id=e.primary_location_id
       CROSS JOIN LATERAL (SELECT count(*)::int AS count FROM employee_memos m
         WHERE m.workspace_id=$1 AND m.employee_id=e.id AND m.issued_at IS NOT NULL) h

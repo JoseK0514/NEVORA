@@ -164,14 +164,16 @@ function EmployeeActions({ memo, lang, proof }: { memo: MemoDetail; lang: AuthLa
   </CorpCard>;
 }
 
-export function MemoDocumentPage({ memo, lang, proof, owner, preview }: {
-  memo: MemoDetail; lang: AuthLang; proof: SessionMutationProof; owner: boolean; preview: boolean;
+export function MemoDocumentPage({ memo, lang, proof, owner, preview, historyReturn }: {
+  memo: MemoDetail; lang: AuthLang; proof: SessionMutationProof; owner: boolean; preview: boolean; historyReturn?: string;
 }) {
   const t = (en: string, es: string) => memoText(lang,en,es);
   const base = owner ? ownerMemos : employeeMemos;
   const draft = memo.state==='draft';
   return <MemoShell lang={lang} title={draft ? preview ? t('Preview memo','Revisar memorando') : t('Edit draft','Editar borrador') : memo.subject}
-    back={{ href:draft ? memoHref(base,{ tab:'drafts' }) : base,label:draft ? t('Drafts','Borradores') : t('Memos','Memorandos') }}>
+    back={historyReturn
+      ? { href:historyReturn,label:t('Memo history','Historial de memorandos') }
+      : { href:draft ? memoHref(base,{ tab:'drafts' }) : base,label:draft ? t('Drafts','Borradores') : t('Memos','Memorandos') }}>
     {draft ? <Draft memo={memo} lang={lang} proof={proof} preview={preview} /> : <div className="memo-stack">
       <CorpCard id="memo-content">
         <CorpBody><div className="memo-stack">
@@ -184,7 +186,7 @@ export function MemoDocumentPage({ memo, lang, proof, owner, preview }: {
           <div className="memo-actions">
             <a className="memo-link" href={'/api/employee-memos/'+memo.id} type="text/plain" download>{t('Download memo','Descargar memorando')}<span className="c-sr"> (TXT)</span></a>
             {owner && memo.attendanceChanged && <Link className="memo-link" href={timecardHref(memo)} prefetch={false}>{t('Open timecards','Abrir tarjetas de tiempo')}</Link>}
-            {owner && <Link className="memo-link" prefetch={false}
+            {owner && !historyReturn && <Link className="memo-link" prefetch={false}
               href={memoHref(base,{ tab:'employees',employee:memo.employeeId })}>{t('Employee history','Historial del empleado')}</Link>}
             {memo.replaces && <Link className="memo-link" href={base+'/'+memo.replaces} prefetch={false}>{t('View original','Ver el original')}</Link>}
             {memo.replacement && <Link className="memo-link" href={base+'/'+memo.replacement} prefetch={false}>{t('View replacement','Ver reemplazo')}</Link>}

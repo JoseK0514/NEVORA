@@ -10,7 +10,8 @@ const TYPE_DELAY = 300;
 /** Filters apply as you type (after a short pause) and as soon as a select
  * changes. The Apply button stays for keyboard users and no-JS forms. Typed
  * queries replace the history entry, so Back doesn't replay every keystroke. */
-export function EmployeeDirectoryFilters({ children, className, pendingLabel }: { children: ReactNode; className?: string;
+export function EmployeeDirectoryFilters({ children, className, pendingLabel, pendingClassName, action = "/app/employees" }: {
+  children: ReactNode; className?: string; action?: string; pendingClassName?: string;
   /** The status line while results update; a server parent passes it in the person's language. */
   pendingLabel?: string }) {
   const lang = usePortalLang();
@@ -22,12 +23,12 @@ export function EmployeeDirectoryFilters({ children, className, pendingLabel }: 
   function navigate(data: FormData, replace: boolean) {
     const params = new URLSearchParams();
     for (const [key, value] of data) if (typeof value === "string" && value) params.set(key, value);
-    const href = `/app/employees?${params.toString()}`;
+    const href = params.size ? `${action}?${params.toString()}` : action;
     startTransition(() => (replace ? router.replace(href, { scroll: false }) : router.push(href, { scroll: false })));
   }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending) return;
+    if (timer.current) window.clearTimeout(timer.current);
     const submitter = event.nativeEvent instanceof SubmitEvent ? event.nativeEvent.submitter : null;
     navigate(new FormData(event.currentTarget, submitter), false);
   }
@@ -35,6 +36,7 @@ export function EmployeeDirectoryFilters({ children, className, pendingLabel }: 
     const field = event.target;
     if (field instanceof HTMLSelectElement) { if (timer.current) window.clearTimeout(timer.current); navigate(new FormData(event.currentTarget, applyButton()), false); return; }
     if (!(field instanceof HTMLInputElement) || field.type !== "search") return;
+    if (event.nativeEvent instanceof InputEvent && event.nativeEvent.isComposing) return;
     if (timer.current) window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => {
       if (form.current) navigate(new FormData(form.current, applyButton()), true);
@@ -50,20 +52,22 @@ export function EmployeeDirectoryFilters({ children, className, pendingLabel }: 
     if (apply) { apply.tabIndex = -1; apply.setAttribute("aria-hidden", "true"); }
   }, []);
 
-  return <form ref={form} action="/app/employees" method="get" className={className ?? styles.toolbar} onSubmit={submit} onChange={typed} aria-busy={pending}>
+  return <form ref={form} action={action} method="get" className={className ?? styles.toolbar} onSubmit={submit} onChange={typed} onCompositionEnd={typed} aria-busy={pending}>
     {children}
-    {pending ? <p className={className ? "premium-note" : styles.pending} role="status">{pendingLabel ?? employeeTeamCopy(lang).updatingEmployees}</p> : null}
+    {pending ? <p className={pendingClassName ?? (className ? "premium-note" : styles.pending)} role="status">{pendingLabel ?? employeeTeamCopy(lang).updatingEmployees}</p> : null}
   </form>;
 }
 
 /** Reliability R-03: the search field keeps what the person is typing. A results page that arrives for an earlier
  * query never replaces the draft (or moves the caret) while the field has focus; a query that changes from elsewhere
  * (Clear search, Back) fills it in once the field isn't being typed in. */
-export function EmployeeSearchInput({ query, placeholder }: { query: string; placeholder: string }) {
+export function EmployeeSearchInput({ query, placeholder, id, autoComplete, maxLength = 128 }: {
+  query: string; placeholder: string; id?: string; autoComplete?: string; maxLength?: number;
+}) {
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const field = input.current;
     if (field && document.activeElement !== field && field.value !== query) field.value = query;
   }, [query]);
-  return <input ref={input} name="q" type="search" defaultValue={query} placeholder={placeholder} maxLength={128} />;
+  return <input ref={input} id={id} name="q" type="search" defaultValue={query} placeholder={placeholder} autoComplete={autoComplete} maxLength={maxLength} />;
 }

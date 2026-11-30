@@ -40,17 +40,19 @@ export function MarkMemoViewed({ intent }: { intent: MemoIntent }) {
   return null;
 }
 
-export function MemoInput({ name, label, max, initial = '', area, required, type = 'text', placeholder }: {
-  name: string; label: string; max?: number; initial?: string; area?: boolean; required?: boolean; type?: string; placeholder?: string;
+export function MemoInput({ name, label, max, initial = '', area, required, type = 'text', help }: {
+  name: string; label: string; max?: number; initial?: string; area?: boolean; required?: boolean; type?: 'text' | 'date'; help?: string;
 }) {
   const [value,setValue] = useState(initial);
   const feedback = useContext(FormError);
   const error = feedback.field === name ? feedback.error : undefined;
-  const id = useId(), errorId = id+'-error';
-  const fieldProps = { id,name,value,maxLength:max,required,placeholder,
-    'aria-invalid':error ? true : undefined, 'aria-describedby':error ? errorId : undefined };
+  const id = useId(), errorId = id+'-error', helpId = id+'-help';
+  const describedBy = [error ? errorId : '',help ? helpId : ''].filter(Boolean).join(' ');
+  const fieldProps = { id,name,value,maxLength:max,required,
+    'aria-invalid':error ? true : undefined, 'aria-describedby':describedBy || undefined };
   return <div className="memo-field">
     <label htmlFor={id}>{label}</label>
+    {help && <small className="memo-field-help" id={helpId}>{help}</small>}
     {area ? <textarea {...fieldProps} rows={3} onChange={event=>setValue(event.target.value)} /> :
       <input {...fieldProps} type={type} autoComplete="off" onChange={event=>setValue(event.target.value)} />}
     {error && <small className="memo-field-error" id={errorId}><WarningCircleIcon size={16} weight="bold" aria-hidden="true" /> {error}</small>}
@@ -67,39 +69,42 @@ function MemoCategorySelect({ lang, initial }: { lang: AuthLang; initial: MemoFi
   </label>;
 }
 
-const templatePrompts: Record<string, [string,string]> = {
-  'starter-late': ['Describe the scheduled and actual arrival times.', 'Indica la hora de entrada programada y la hora real.'],
-  'starter-punch': ['Describe which punch is missing and what you verified.', 'Indica cuál ponche falta y qué verificaste.'],
-  'starter-shift': ['Describe the shift, any notice received, and the facts you verified.', 'Indica el turno, si hubo aviso y qué hechos verificaste.'],
-  'starter-conduct': ['Describe what you observed and when it happened.', 'Describe lo que observaste y cuándo ocurrió.'],
-  'starter-coaching': ['Summarize the conversation and what you agreed to follow up on.', 'Resume la conversación y los acuerdos de seguimiento.'],
-};
-
 export function MemoEditFields({ lang, initial, templates, selected, draft }: {
   lang: AuthLang; initial: MemoFields; templates: MemoTemplate[]; selected?: string; draft: boolean;
 }) {
   const [choice, setChoice] = useState(selected ?? '');
   const [applied, setApplied] = useState(selected ?? '');
   const [queued, setQueued] = useState(false);
+  const [edited, setEdited] = useState(false);
   const [generation, setGeneration] = useState(0);
   const t = (en: string, es: string) => memoText(lang,en,es);
   const template = templates.find(item => item.id === applied);
-  const confirm = () => {
-    setApplied(choice);
+  const apply = (id: string) => {
+    setApplied(id);
     setGeneration(previous=>previous + 1);
+    setEdited(false);
     setQueued(false);
   };
-  const prompt = templatePrompts[applied];
-  return <>
+  return <div className="memo-edit-fields" onChange={event=>{
+    const field = event.target;
+    if ((field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement || field instanceof HTMLSelectElement) &&
+      ['subject','category','facts','nextStep'].includes(field.name)) setEdited(true);
+  }}>
     {!draft && templates.length ? <div className="memo-template-picker">
       <label className="memo-field"><span>{t('Template (optional)','Plantilla (opcional)')}</span>
-        <select value={choice} onChange={event => { setChoice(event.target.value); setQueued(true); }}>
+        <select value={choice} onChange={event=>{
+          const id = event.target.value;
+          setChoice(id);
+          if (id===applied) setQueued(false);
+          else if (edited) setQueued(true);
+          else apply(id);
+        }}>
           <option value="">{t('Blank memo','Memorando en blanco')}</option>
           {templates.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select>
       </label>
       {queued && <div className="memo-actions">
-        <button type="button" className="memo-button memo-button--secondary" onClick={confirm}>{t('Replace text with template','Reemplazar texto con la plantilla')}</button>
+        <button type="button" className="memo-button memo-button--secondary" onClick={()=>apply(choice)}>{t('Replace text with template','Reemplazar texto con la plantilla')}</button>
         <button type="button" className="memo-button memo-button--quiet" onClick={() => { setChoice(applied); setQueued(false); }}>{t('Keep my text','Conservar mi texto')}</button>
       </div>}
     </div> : null}
@@ -107,10 +112,10 @@ export function MemoEditFields({ lang, initial, templates, selected, draft }: {
     <MemoInput key={'subject'+generation} name="subject" label={t('Subject','Asunto')} initial={template?.subject ?? initial.subject} max={140} />
     <MemoCategorySelect key={'category'+generation} lang={lang} initial={template?.category ?? initial.category} />
     <MemoInput key={'facts'+generation} name="facts" label={t('What happened?','¿Qué ocurrió?')} initial={template?.facts ?? initial.facts}
-      placeholder={prompt ? t(...prompt) : undefined} max={4000} area />
+      help={template?.guide?.facts} max={4000} area />
     <MemoInput name="expectation" label={t('Policy or expectation (optional)','Política o expectativa (opcional)')} initial={initial.expectation} max={500} area />
-    <MemoInput key={'step'+generation} name="nextStep" label={t('Next step (optional)','Próximo paso (opcional)')} initial={template?.nextStep ?? initial.nextStep} max={2000} area />
-  </>;
+    <MemoInput key={'step'+generation} name="nextStep" label={t('Next step (optional)','Próximo paso (opcional)')} initial={template?.nextStep ?? initial.nextStep} help={template?.guide?.nextStep} max={2000} area />
+  </div>;
 }
 
 export function TemplateEditFields({ lang, template }: { lang: AuthLang; template?: MemoTemplate }) {
@@ -119,7 +124,7 @@ export function TemplateEditFields({ lang, template }: { lang: AuthLang; templat
     <MemoInput name="name" label={t('Template name','Nombre de la plantilla')} initial={template?.name} max={100} required />
     <MemoInput name="subject" label={t('Default subject','Asunto predeterminado')} initial={template?.subject} max={140} required />
     <MemoCategorySelect lang={lang} initial={template?.category ?? 'general'} />
-    <MemoInput name="facts" label={t('Suggested description (optional)','Descripción sugerida (opcional)')} initial={template?.facts} max={4000} area />
-    <MemoInput name="nextStep" label={t('Suggested next step (optional)','Próximo paso sugerido (opcional)')} initial={template?.nextStep} max={2000} area />
+    <MemoInput name="facts" label={t('Suggested description (optional)','Descripción sugerida (opcional)')} initial={template?.facts} help={template?.guide?.facts} max={4000} area />
+    <MemoInput name="nextStep" label={t('Suggested next step (optional)','Próximo paso sugerido (opcional)')} initial={template?.nextStep} help={template?.guide?.nextStep} max={2000} area />
   </>;
 }

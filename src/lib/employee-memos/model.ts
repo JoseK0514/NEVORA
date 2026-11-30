@@ -16,6 +16,7 @@ export type MemoPerson = {
   active: boolean;
   historyCount: number;
 };
+export type MemoDirectoryPerson = MemoPerson & { sharedIdentity: boolean };
 export type MemoFields = {
   category: MemoCategory;
   subject: string;
@@ -28,6 +29,7 @@ export type MemoTemplate = Pick<MemoFields, 'category' | 'subject' | 'facts' | '
   id: string;
   name: string;
   revision: number;
+  guide?: { facts: string; nextStep: string };
 };
 export type MemoSummary = {
   id: string;
@@ -75,17 +77,46 @@ export function isIncidentDate(value: string) {
 }
 
 const starters = [
-  ['starter-late','attendance','Late arrival','Llegada tarde'],
-  ['starter-punch','attendance','Missed punch','Ponche omitido'],
-  ['starter-shift','attendance','Missed shift','Turno no trabajado'],
-  ['starter-conduct','general','Workplace conduct','Conducta en el trabajo'],
-  ['starter-coaching','general','Coaching follow-up','Seguimiento de orientación'],
+  {
+    id:'starter-late', category:'attendance',
+    en:{ name:'Late arrival', facts:'Enter the scheduled start and the actual arrival time you verified.',
+      nextStep:'Record what you agreed to do next and when you’ll check in.' },
+    es:{ name:'Llegada tarde', facts:'Incluye la hora de entrada programada y la hora de llegada que verificaste.',
+      nextStep:'Anota el próximo paso acordado y cuándo le darán seguimiento.' },
+  },
+  {
+    id:'starter-punch', category:'attendance',
+    en:{ name:'Missed punch', facts:'Name the missing punch and how you verified the time worked.',
+      nextStep:'Note who will request or review the time correction.' },
+    es:{ name:'Ponche omitido', facts:'Indica cuál ponche falta y cómo verificaste el tiempo trabajado.',
+      nextStep:'Anota quién solicitará o revisará la corrección del ponche.' },
+  },
+  {
+    id:'starter-shift', category:'attendance',
+    en:{ name:'Missed shift', facts:'Record the scheduled shift, any notice received, and what you verified.',
+      nextStep:'Add the agreed follow-up and who will handle it.' },
+    es:{ name:'Turno no trabajado', facts:'Indica cuál era el turno, si recibiste algún aviso y qué verificaste.',
+      nextStep:'Anota el seguimiento acordado y quién se encargará.' },
+  },
+  {
+    id:'starter-conduct', category:'general',
+    en:{ name:'Workplace conduct', facts:'Describe what you observed, when it happened, and where.',
+      nextStep:'Record the agreed action and the date for any follow-up.' },
+    es:{ name:'Conducta en el trabajo', facts:'Describe lo que observaste, cuándo ocurrió y en qué lugar.',
+      nextStep:'Anota la acción acordada y la fecha de seguimiento, si aplica.' },
+  },
+  {
+    id:'starter-coaching', category:'general',
+    en:{ name:'Coaching follow-up', facts:'Summarize what you discussed and what the employee agreed to work on.',
+      nextStep:'Record what you’ll check at the next conversation and when.' },
+    es:{ name:'Seguimiento de orientación', facts:'Resume la conversación y en qué acordaron trabajar.',
+      nextStep:'Anota qué revisarán en la próxima conversación y cuándo.' },
+  },
 ] as const;
 
 export function starterMemoTemplates(lang: AuthLang): MemoTemplate[] {
-  return starters.map(([id, category, en, es]) => ({
-    id, category, revision: 0, name: lang === 'es' ? es : en, subject: lang === 'es' ? es : en,
-    facts: '', nextStep: '',
+  return starters.map(({id, category, [lang]: {name, facts, nextStep}}) => ({
+    id, category, revision:0, name, subject:name, facts:'', nextStep:'', guide:{ facts, nextStep },
   }));
 }
 

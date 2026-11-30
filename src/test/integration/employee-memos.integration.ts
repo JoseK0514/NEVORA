@@ -41,6 +41,12 @@ afterEach(async () => { await db?.dispose(); });
 it('finds same-name employees and keeps a draft and issued contents scoped to the exact recipient', async () => {
   const roster = await findMemoPeople(owner, { search: 'alex rivera', pick: true }, db.executor);
   expect(roster.people.map(person => [person.id, person.location])).toEqual([['QAMEMO','Northside Main Office'],['QAPEER','Northside West Office']]);
+  await q("INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id) VALUES ('QATWIN','Alex','Rivera','555-0114','EMPLOYEE','loc-1')");
+  const sameLocation = await findMemoPeople(owner,{search:'alex rivera'},db.executor);
+  expect(sameLocation.people.map(person=>[person.id,person.sharedIdentity])).toEqual([
+    ['QAMEMO',true],['QAPEER',false],['QATWIN',true],
+  ]);
+  expect((await findMemoPeople(employee,{search:'alex rivera'},db.executor)).people).toEqual([]);
   const id = await draft();
   expect(await readMemo(employee, id, false, db.executor)).toBeNull();
   expect(await run(manager, 'save', content)).toEqual({ status: 'denied' });
@@ -115,12 +121,20 @@ it('holds pending leave, detects changed source facts and blocks stale acknowled
 
 it('lets an Owner edit, add and remove templates while preserving copied drafts', async () => {
   const available = await listMemoTemplates(owner,'en',db.executor);
+  const spanish = await listMemoTemplates(owner,'es',db.executor);
   expect(available).toHaveLength(5);
+  expect(spanish).toHaveLength(5);
+  for (const starter of [...available,...spanish]) {
+    expect(starter).toMatchObject({ facts:'',nextStep:'',guide:{ facts:expect.any(String),nextStep:expect.any(String) } });
+  }
   const sample = available[0];
   const id = (await run(owner,'save',{ ...content, subject:sample.subject })).memoId!;
   const updated = { templateId:sample.id, revision:0, name:'Arrivals', subject:'Updated', category:sample.category, facts:'Use facts', nextStep:'Follow up' };
   expect((await run(owner,'template_save',updated)).status).toBe('ok');
   expect((await run(owner,'template_save',updated)).status).toBe('conflict');
+  const customized = (await listMemoTemplates(owner,'es',db.executor)).find(template=>template.id===sample.id);
+  expect(customized).toMatchObject({facts:'Use facts',nextStep:'Follow up'});
+  expect(customized?.guide).toBeUndefined();
   expect((await run(owner,'template_save',{ ...updated, templateId:undefined, name:'Another template' })).status).toBe('ok');
   expect((await run(owner,'template_delete',{ templateId:sample.id, revision:1 })).status).toBe('ok');
   expect((await listMemoTemplates(owner,'es',db.executor)).map(template=>template.id)).not.toContain(sample.id);
