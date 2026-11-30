@@ -658,7 +658,7 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
             })}
           </section>
           <CorpCard id="tc-days" label={T.days}>
-            {openItem.card.periodBoundaries?.filter(boundary=>boundary.transition).map(boundary=><CorpBody key={boundary.date}><p className="c-tc-sheet__note">{T.calendarTransition(shortDate(boundary.date,T.locale),stampShort(boundary.at,boundary.timeZone,T),timeZoneLabel(boundary.transition!.fromTimeZone),timeZoneLabel(boundary.timeZone))}</p></CorpBody>)}
+            {openItem.card.periodBoundaries?.filter(boundary=>boundary.transition).map(boundary=><CorpBody key={boundary.date}><p className="c-tc-sheet__note">{T.calendarTransition(shortDate(boundary.date,T.locale),new Intl.DateTimeFormat(T.locale,{timeZone:boundary.timeZone,timeStyle:'short'}).format(new Date(boundary.at)),timeZoneLabel(boundary.transition!.fromTimeZone),timeZoneLabel(boundary.timeZone))}</p></CorpBody>)}
             {days.length?<ul className="c-rows" aria-label={T.daysWithTime}>{days.map(day=><li key={day.date}><div className="c-row c-tc-day">
               <span className="c-tc-day__date">{day.label}</span>
               <span className="c-row__main"><span className="c-row__detail"><span><CorpTime>{day.times}</CorpTime></span></span></span>
