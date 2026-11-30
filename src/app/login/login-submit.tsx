@@ -13,7 +13,9 @@ export function LoginSubmit({ idle = "Sign in", busy = "Signing in…", classNam
   const button = useRef<HTMLButtonElement>(null);
   const passwordUpdated = useRef<HTMLSpanElement>(null);
   useEffect(() => {
-    if (passwordUpdated.current) passwordUpdated.current.textContent = passwordUpdatedMessage ?? "";
+    const region = passwordUpdated.current;
+    const message = passwordUpdatedMessage ?? "";
+    if (region && region.textContent !== message) region.textContent = message;
   }, [passwordUpdatedMessage]);
   useKeepFocusWhileBusy(button, pending);
   useEffect(() => {

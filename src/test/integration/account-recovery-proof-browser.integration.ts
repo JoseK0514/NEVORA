@@ -90,6 +90,18 @@ it('changes a fictional Owner password from Profile and requires the new passwor
    const context=await browser.newContext({viewport:{width,height:900},locale:lang==='es'?'es-PR':'en-US',serviceWorkers:'block',reducedMotion:'reduce'});
    try{
     await context.addCookies([{name:'nv-lang',value:lang,url:app.url}]);
+    await context.addInitScript(() => {
+     const announcements:string[]=[];
+     (window as Window&{passwordUpdateAnnouncements?:string[]}).passwordUpdateAnnouncements=announcements;
+     new MutationObserver(records=>{
+      for(const record of records){
+       if((record.target as HTMLElement).id!=='login-password-updated-announcement')continue;
+       for(const node of record.addedNodes){
+        if(node.textContent)announcements.push(node.textContent);
+       }
+      }
+     }).observe(document,{subtree:true,childList:true});
+    });
     const page=await context.newPage();page.setDefaultTimeout(35_000);
     let stage='sign in';
     const errors:string[]=[];page.on('pageerror',(error:Error)=>errors.push(stage+' '+error.message));
@@ -170,6 +182,7 @@ it('changes a fictional Owner password from Profile and requires the new passwor
     const feedback=page.locator('#login-password-updated-announcement');
     await expect.poll(()=>feedback.textContent()).toBe(auth.passwordUpdated);
     expect(await page.getByRole('status').filter({hasText:auth.passwordUpdated}).count()).toBe(1);
+    expect(await page.evaluate(()=>((window as Window&{passwordUpdateAnnouncements?:string[]}).passwordUpdateAnnouncements))).toEqual([auth.passwordUpdated]);
     expect(await page.locator('.b-callout[data-tone="green"]').getByRole('status').count()).toBe(0);
     expect(await page.getByText(auth.sessionEndedReturn,{exact:true}).count()).toBe(0);
     await page.screenshot({path:join(evidence,engine+'-'+width+'-sign-in.png'),fullPage:true});
