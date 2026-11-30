@@ -123,8 +123,8 @@ export default async function ScheduleSettingsPage({ searchParams }: {
       <CorpNav back={{ href: navigation.context, label: t.schedule }} title={settings.title} titleId="rules-title" phoneOnly />
       <CorpTitle title={settings.title} wide />
       <CorpCard ariaLabel={settings.title}><CorpRows>
-        <CorpRow href={navigation.times} title={settings.shiftTimes} detail={settings.shiftDetail} />
-        <CorpRow href={navigation.activity} title={settings.activity} detail={settings.activityDetail} />
+        <li><CorpRow href={navigation.times} title={settings.shiftTimes} detail={settings.shiftDetail} /></li>
+        <li><CorpRow href={navigation.activity} title={settings.activity} detail={settings.activityDetail} /></li>
       </CorpRows></CorpCard>
       <ManagerIssueFocus prefix="target-" /><ManagerIssueFocus prefix="staffing-" /><ManagerIssueFocus prefix="coverage-" /><KeepFocusClear />
       {params.error || params.deadlineSaved || params.saved || params.windowSaved || params.windowDeleted ? <TemplateFeedback key={JSON.stringify(params)}>

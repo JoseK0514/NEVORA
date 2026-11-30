@@ -356,3 +356,12 @@ it('carries the selected planner context on each recurring-period removal', asyn
   expect(removals.length).toBeGreaterThan(0);
   for (const form of removals) expect(form).toContain('name="rosterReturn" value="/app/schedule?week=2037-02-02&amp;location=loc-1&amp;day=2037-02-03"');
 });
+
+it('places both schedule destinations inside semantic list items', async () => {
+ const html=renderToStaticMarkup(await ScheduleSettingsPage({searchParams:Promise.resolve({week:'2030-10-07'})}));
+ const list=html.match(/<ul class="c-rows"[^>]*>([\s\S]*?)<\/ul>/)?.[1]??'';
+ expect(list.match(/<li>/g)).toHaveLength(2);
+ expect(list).toMatch(/^<li><a/);
+ expect(list).toContain('Shift times');
+ expect(list).toContain('Schedule activity');
+});
