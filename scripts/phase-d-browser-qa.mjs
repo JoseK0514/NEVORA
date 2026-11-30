@@ -280,7 +280,12 @@ try{
     // The access frame gives each view a 15 s window and then re-checks it (remounting the page); start the wide steps on a
     // fresh view. Choosing the same sole finalized person is a fresh business duplicate, not another successful export.
     await mp.setViewportSize({width:1440,height:1000});await mp.reload();await settled(mp);
-    await openPeople();assert.equal(await averyExport.isChecked(),false);await averyExport.check();assert.equal(await exportFiles.count(),0);
+    await openPeople();
+    assert.equal(await averyExport.isChecked(),true,'A fresh export shows its sole finalized employee checked');
+    await averyExport.uncheck();
+    assert.equal(await mp.getByRole('button',{name:'Create export',exact:true}).isDisabled(),true,'Removing the last employee disables export');
+    await averyExport.check();
+    assert.equal(await exportFiles.count(),0);
     const duplicateDownloads=[],observeDuplicateDownload=file=>duplicateDownloads.push(file.suggestedFilename());mp.on('download',observeDuplicateDownload);
     try{
       const duplicate=await createExport();exportEvidence.freshDuplicate={...duplicate,downloadEvents:duplicateDownloads};assert.equal(duplicate.status,409);assert.deepEqual(duplicate.body,{state:'already_generated'});
