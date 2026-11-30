@@ -28,8 +28,8 @@ export default async function ShiftRequestsPage({searchParams}:{searchParams:Pro
   });
   const retry='/app/schedule/shift-requests'+(returnTo?'?'+new URLSearchParams({rosterReturn:returnTo}):'');
   return <CorpPage className="c-page--narrow" label={w.title} lang={lang}>
-    <CorpNav back={{href:back,label:w.schedule}} title={w.title} phoneOnly/>
-    <CorpTitle title={w.title} wide actions={<CorpButtonLink href={back} kind="secondary" size="sm">{w.schedule}</CorpButtonLink>}/>
+    <CorpNav back={{href:back,label:w.schedule}}/>
+    <CorpTitle title={w.title} wide/>
     {requests?<EmployeePlanRequests requests={requests} intakeOpen={intakeOpen} lang={lang}/>
       :<CorpErrorCard title={w.error} body={w.retryHelp}
         action={<CorpButtonLink native href={retry}>{w.retry}</CorpButtonLink>}/>}

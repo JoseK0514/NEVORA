@@ -159,6 +159,7 @@ it('builds private openings from Schedule and follows an employee request throug
     await owner.getByRole('heading',{name:'2 draft openings saved',exact:true}).waitFor();
     expect((await q("SELECT state,remaining FROM schedule_plan_openings ORDER BY location_id")).map(row=>row.state)).toEqual(['PRIVATE','PRIVATE']);
     await owner.getByRole('link',{name:'Back to Schedule',exact:true}).click();
+    await owner.waitForURL(schedule);
     expect(owner.url()).toBe(schedule);
     await owner.getByRole('link',{name:'Unassigned · 2',exact:true}).filter({visible:true}).waitFor();
 

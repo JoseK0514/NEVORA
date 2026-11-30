@@ -3,7 +3,7 @@
 import {useId,useRef,useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {
-  CorpBody,CorpButton,CorpButtonLink,CorpCard,CorpField,
+  CorpBody,CorpButton,CorpButtonLink,CorpCard,CorpField,CorpTime,
 } from '@/components/corp/corp';
 import {BCallout} from '@/components/owner-b/b-kit';
 import {reviewBuildWeekAction,saveBuildWeekAction} from '@/app/app/schedule/build-week/actions';
@@ -30,11 +30,11 @@ const words={
     copy:'Apply to other locations',which:'Shifts to copy',whole:'Full week',copyButton:'Apply to selected locations',
     savedHours:'Use saved shift times',previous:'Start from last week',merge:'Adds these hours to what you’ve entered.',
     review:'Review week',reviewing:'Checking…',edit:'Edit plan',save:'Save draft',saving:'Saving…',return:'Back to Schedule',
-    reviewTitle:'Review by location',fixBeforeSave:'Resolve the marked items above to save this plan.',drafts:'Draft openings',privateHelp:'Employees can see shifts after you publish or open them for requests.',
+    reviewTitle:'Review by location',fixBeforeSave:'Resolve the marked items above to save this plan.',drafts:'Draft openings',privateHelp:'Unassigned shifts stay private until you open them for requests. Assignments are shared when you publish.',
     copied:'Hours copied.',loaded:'Hours added.',picked:(count:number)=>count===1?'1 location in this plan':count+' locations in this plan',
     added:(count:number)=>count===0?'No new openings to add':count===1?'1 opening to add':count+' openings to add',
     saved:(count:number)=>count===0?'No new openings needed':count===1?'1 draft opening saved':count+' draft openings saved',
-    count:(r:BuildWeekReviewRow)=>r.people+' needed · '+r.assigned+' assigned · '+r.private+' private · '+r.requests+' open for requests',
+    count:(r:BuildWeekReviewRow)=>[r.people+' needed',r.assigned?r.assigned+' assigned':'',r.private?r.private+' private':'',r.requests?r.requests+' open for requests':''].filter(Boolean).join(' · '),
     excess:(n:number)=>n+' more than planned. Existing shifts are kept.',
     inactive:(n:number)=>n+' inactive assignees. Check these shifts in Schedule.',
     outside:'Existing shifts outside these hours are kept.',viewDay:'View day in Schedule (opens in a new tab)',openings:'Manage openings',noLocations:'Add a location in Settings to build a week.',
@@ -56,11 +56,11 @@ const words={
     copy:'Aplicar en otras localidades',which:'Turnos que se copiarán',whole:'Semana completa',copyButton:'Aplicar en las localidades seleccionadas',
     savedHours:'Usar horas de turno guardadas',previous:'Empezar con la semana pasada',merge:'Añade estas horas a las que ingresaste.',
     review:'Revisar semana',reviewing:'Verificando…',edit:'Editar plan',save:'Guardar borrador',saving:'Guardando…',return:'Volver al horario',
-    reviewTitle:'Revisar por localidad',fixBeforeSave:'Corrige los puntos marcados arriba para guardar el plan.',drafts:'Turnos en borrador',privateHelp:'El equipo verá los turnos al publicar el horario o abrirlos para solicitudes.',
+    reviewTitle:'Revisar por localidad',fixBeforeSave:'Corrige los puntos marcados arriba para guardar el plan.',drafts:'Turnos en borrador',privateHelp:'Los turnos sin asignar son privados hasta que los abras para solicitudes. Las asignaciones se comparten al publicar el horario.',
     copied:'Horas copiadas.',loaded:'Horas añadidas.',picked:(count:number)=>count===1?'1 localidad en el plan':count+' localidades en el plan',
     added:(count:number)=>count===0?'No hay turnos nuevos por añadir':count===1?'1 turno por añadir':count+' turnos por añadir',
     saved:(count:number)=>count===0?'El plan no necesita más turnos':count===1?'1 turno guardado en borrador':count+' turnos guardados en borrador',
-    count:(r:BuildWeekReviewRow)=>r.people+' necesarios · '+r.assigned+' asignados · '+r.private+' privados · '+r.requests+' abiertos',
+    count:(r:BuildWeekReviewRow)=>[r.people+' necesarios',r.assigned?r.assigned+' asignados':'',r.private?r.private+' privados':'',r.requests?r.requests+' abiertos':''].filter(Boolean).join(' · '),
     excess:(n:number)=>n+' más de lo previsto. Los turnos se mantienen.',
     inactive:(n:number)=>n+' personas asignadas están inactivas. Revisa sus turnos en el horario.',
     outside:'Se mantienen los turnos fuera de estas horas.',viewDay:'Ver día en el horario (abre en otra pestaña)',openings:'Administrar turnos',noLocations:'Añade una localidad en Ajustes para planificar la semana.',
@@ -153,7 +153,7 @@ export function BuildWeekForm({week,locations,positions,preferredLocation,back,l
     finally {ref.current=false;setSaving(null);}
   }
   async function save() {
-    if (!review||ref.current) return;
+    if (!review||review.problems.length||ref.current) return;
     ref.current=true;setSaving('save');setFailure('');
     try {
       const result=await saveBuildWeekAction(week,reviewedRows,review.version,operation.current);
@@ -180,21 +180,23 @@ export function BuildWeekForm({week,locations,positions,preferredLocation,back,l
     {failure?<BCallout tone="red" role="alert">{failure}</BCallout>:null}
     {notice?<p role="status" className={styles.quiet}>{notice}</p>:null}
     {saved!==null?<CorpCard><CorpBody>
-      <h2 id={key+'-saved'} tabIndex={-1}>{w.saved(saved)}</h2>
+      <h2 id={key+'-saved'} className={styles.reviewTitle} tabIndex={-1}>{w.saved(saved)}</h2>
       <div className={styles.actions}>
         <CorpButtonLink href={back}>{w.return}</CorpButtonLink>
         {saved>0||hasOpenings?<CorpButtonLink kind="secondary" href="#week-openings">{w.openings}</CorpButtonLink>:null}
         <CorpButton kind="secondary" onClick={()=>returnToEditor()}>{w.edit}</CorpButton>
       </div>
-    </CorpBody></CorpCard>:review?<CorpCard><CorpBody>
-      <h2 id={key+'-review'} tabIndex={-1}>{w.reviewTitle}</h2>
-      <p>{w.added(review.review.total)}</p>
+    </CorpBody></CorpCard>:review?<CorpCard><CorpBody><div className={styles.stack}>
+      <div>
+        <h2 id={key+'-review'} className={styles.reviewTitle} tabIndex={-1}>{w.reviewTitle}</h2>
+        <p className={styles.quiet}>{w.added(review.review.total)}</p>
+      </div>
       {locations.filter(place=>review.review.rows.some(row=>row.locationId===place.id)).map(place=><section key={place.id} className={styles.site}>
-        <h3>{place.name}</h3>
+        <h3 className={styles.siteTitle}>{place.name}</h3>
         <ul className={styles.list}>{review.review.rows.filter(row=>row.locationId===place.id).map((row,index)=>{
           const problems=review.problems.filter(problem=>problem.row.locationId===row.locationId&&problem.row.date===row.date&&
             problem.row.startTime===row.startTime&&problem.row.endTime===row.endTime&&problem.row.positionId===row.positionId);
-          return <li key={index}><strong>{date(row.date)} · {row.startTime}–{row.endTime}{row.endTime<row.startTime?' · '+w.nextDay:''}</strong>
+          return <li key={index}><strong>{date(row.date)} · <CorpTime start={row.startTime} end={row.endTime} lang={lang}/>{row.endTime<row.startTime?' · '+w.nextDay:''}</strong>
             {position(row.positionId)?<span>{position(row.positionId)}</span>:null}
             <span>{w.count(row)}{row.add?' · '+w.added(row.add):''}</span>
             {row.excess?<span>{w.excess(row.excess)}</span>:null}
@@ -206,7 +208,7 @@ export function BuildWeekForm({week,locations,positions,preferredLocation,back,l
         })}</ul>
         {review.review.outsidePlan.some(row=>row.locationId===place.id)?<details><summary>{w.outside}</summary>
           <ul className={styles.list}>{review.review.outsidePlan.filter(row=>row.locationId===place.id).map(row=><li key={row.state+row.id}>
-            <span>{date(row.date)} · {row.startTime}–{row.endTime} · {position(row.positionId)??w.noPosition}</span>
+            <span>{date(row.date)} · <CorpTime start={row.startTime} end={row.endTime} lang={lang}/> · {position(row.positionId)??w.noPosition}</span>
           </li>)}</ul></details>:null}
       </section>)}
       <p className={styles.quiet}>{w.privateHelp}</p>
@@ -215,7 +217,7 @@ export function BuildWeekForm({week,locations,positions,preferredLocation,back,l
         <CorpButton type="button" disabled={!!saving} aria-disabled={review.problems.length>0||undefined} aria-describedby={review.problems.length?key+'-fix':undefined} aria-busy={saving==='save'||undefined} onClick={()=>void save()}>{saving==='save'?w.saving:w.save}</CorpButton>
         <CorpButton type="button" kind="secondary" disabled={!!saving} onClick={()=>returnToEditor()}>{w.edit}</CorpButton>
       </div>
-    </CorpBody></CorpCard>:<form onSubmit={submitReview} aria-busy={!!saving}>
+    </div></CorpBody></CorpCard>:<form onSubmit={submitReview} aria-busy={!!saving}>
       <CorpCard><CorpBody>
         <div className={styles.stack}>
           <CorpField label={w.location} htmlFor={key+'-location'}><select className="c-in" id={key+'-location'} value={location} onChange={e=>select(e.target.value)}>

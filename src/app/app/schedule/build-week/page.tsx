@@ -38,8 +38,8 @@ export default async function BuildWeekPage({searchParams}:{searchParams:Promise
   const schedule=lang==='es'?'Horario':'Schedule';
   const range=weekRange(week,lang);
   const frame=(children:React.ReactNode)=><CorpPage className="c-page--narrow" label={title} lang={lang}>
-    <CorpNav back={{href:back,label:schedule}} title={title} phoneOnly/>
-    <CorpTitle title={title} sub={range} wide actions={<CorpButtonLink href={back} kind="secondary" size="sm">{schedule}</CorpButtonLink>}/>
+    <CorpNav back={{href:back,label:schedule}}/>
+    <CorpTitle title={title} sub={range} wide/>
     {children}
   </CorpPage>;
   const load = async () => {
