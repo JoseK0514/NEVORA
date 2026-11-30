@@ -186,8 +186,15 @@ team requests**. In Help, **Add an employee** opens the new employee form.
 Another person's acceptance may still leave a request awaiting management.
 Refresh a changed review instead of approving from an old screen.
 
-In **Time exports**, **Who’s included and sent files** opens the period's people
-and saved records. **Latest downloads and notes** is a counted summary of the
+In **Time exports**, **People in this export** shows who will be included.
+Until you choose people, **Create export** includes all finalized timecards,
+up to the first 100 people. The summary says when that limit applies and how
+many people are not finalized. Selecting people changes the export to that
+explicit selection; clearing it includes nobody until you choose again.
+
+**Export history** (or **People and export history**, when shown) opens saved
+records for the period. When exports are unavailable, this section is called
+**People and period history**. **Latest downloads and notes** is a counted summary of the
 latest event of each kind, not the full history. **Load history** and **Load older
 events** show the full period history in pages, newest first, with loaded/total
 counts. All events in a snapshot are loaded only when the page says so.
