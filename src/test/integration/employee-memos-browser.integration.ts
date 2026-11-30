@@ -41,7 +41,7 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
       const page = await context.newPage();
       page.setDefaultTimeout(20000);
       page.setDefaultNavigationTimeout(45000);
-      page.on('pageerror',(error:Error)=>issues.push(error.message));
+      page.on('pageerror',(error:Error)=>issues.push(new URL(page.url()).pathname+': '+error.message));
       screenshotOnFailure=async()=>{ await page.screenshot({path:join(evidence,'failure.png'),fullPage:true}); };
       await page.goto(app.url+'/login');
       await page.getByLabel(AUTH_COPY.en.employeeId,{exact:true}).fill(id);
@@ -51,8 +51,14 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
       return page;
     };
     const shot = (page:Awaited<ReturnType<typeof open>>,name:string)=>page.screenshot({
-      path:join(evidence,name+'.png'), fullPage:!name.endsWith('-mobile'), style:'nextjs-portal{display:none!important}',
+      path:join(evidence,name+'.png'), fullPage:!name.endsWith('-mobile'), caret:'initial',
+      style:'nextjs-portal{display:none!important}',
     });
+    async function visit(page:Awaited<ReturnType<typeof open>>, path:string) {
+      // Test-driven hard navigations should let the preceding screen finish its background reads.
+      await page.waitForLoadState('networkidle');
+      await page.goto(app.url+path);
+    }
     const audit = async(page:Awaited<ReturnType<typeof open>>, surface:string) => {
       await page.addScriptTag({content:axeSource});
       const violations = await page.evaluate(async()=>{
@@ -64,7 +70,7 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
       expect(violations,surface).toEqual([]);
     };
     const owner = await open('QAOWNER',1440,950);
-    await owner.goto(app.url+'/app/employees');
+    await visit(owner,'/app/employees');
     await owner.getByRole('link',{name:/^Memos/}).filter({visible:true}).first().click();
     await owner.waitForURL('**/employees/memos');
     const segments = owner.getByRole('navigation',{name:'Memo sections'});
@@ -198,7 +204,7 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
     await owner.getByRole('link',{name:/Álex Rivera.*Northside Main Office.*QAMEMO/}).click();
     await expect.poll(()=>subject.inputValue(),{timeout:10000}).toBe('Checklist follow-up');
     expect(await nextStep.inputValue()).toBe('Check the opening checklist together.');
-    await owner.goto(app.url+'/app/employees/memos?tab=templates');
+    await visit(owner,'/app/employees/memos?tab=templates');
     await owner.getByRole('link',{name:'Edit Fictional checklist',exact:true}).click();
     const removeTemplate = owner.locator('summary').filter({hasText:'Remove template'});
     const removeConfirmation = owner.getByLabel('I want to remove this template.');
@@ -242,14 +248,14 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
     const activity = employee.locator('#memo-activity');
     await activity.getByText('Respuesta enviada',{exact:true}).waitFor();
     await activity.getByText('Gracias, lo revisaremos juntos.',{exact:true}).waitFor();
-    await employee.goto(app.url+'/app');
+    await visit(employee,'/app');
     await employee.locator('[data-home-state]:is([data-home-state=ready],[data-home-state=partial])').waitFor({state:'attached'});
     expect(await employee.getByRole('link',{name:'Revisar tus memorandos',exact:true}).filter({visible:true}).count()).toBe(0);
-    await employee.goto(app.url+'/app/profile');
+    await visit(employee,'/app/profile');
     await employee.locator('a[href="/app/profile/memos"]:visible').click();
     await employee.getByRole('link',{name:'Fictional coaching follow-up'}).waitFor();
     steps.push('Spanish mobile To do opens the memo. The employee downloads it, acknowledges receipt, responds and finds the memo in Profile.');
-    await owner.goto(app.url+'/app/employees/memos?tab=attention');
+    await visit(owner,'/app/employees/memos?tab=attention');
     const responseBadge = owner.getByText('New response',{exact:true});
     await responseBadge.waitFor();
     expect((await responseBadge.evaluate(measureRenderedContrast)).ratio).toBeGreaterThanOrEqual(4.5);
@@ -257,12 +263,12 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
     await owner.getByRole('button',{name:'Mark reviewed'}).click();
     await owner.getByText('Owner reviewed',{exact:true}).waitFor();
     screenshotOnFailure=async()=>{ await owner.screenshot({path:join(evidence,'failure.png'),fullPage:true}); };
-    await owner.goto(app.url+'/app/employees/memos?tab=employees&employee=QAMEMO');
+    await visit(owner,'/app/employees/memos?tab=employees&employee=QAMEMO');
     const desktopSearch = owner.getByRole('searchbox',{name:'Search by name or employee ID'});
     await desktopSearch.focus();
     await owner.setViewportSize({width:390,height:844});
     await expect.poll(()=>owner.evaluate(()=>document.activeElement?.id),{timeout:6000}).toBe('memo-phone-title');
-    await owner.goto(app.url+'/app/employees/memos?tab=employees&q=alex+rivera');
+    await visit(owner,'/app/employees/memos?tab=employees&q=alex+rivera');
     const phoneSearch = owner.getByRole('searchbox',{name:'Search by name or employee ID'});
     await phoneSearch.waitFor();
     await shot(owner,'owner-directory-mobile');
@@ -332,7 +338,7 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
     const foreign = await peer.request.get(app.url+'/api/employee-memos/'+id);
     expect(foreign.status()).toBe(404);
     expect(await foreign.text()).toBe('');
-    await peer.goto(app.url+'/app/profile/memos/'+id);
+    await visit(peer,'/app/profile/memos/'+id);
     await peer.getByRole('heading',{name:'Memo unavailable'}).waitFor();
     expect(await peer.locator('body').innerText()).not.toContain('Fictional coaching follow-up');
     steps.push('Owner receives and clears the response. A different employee cannot load the document or download it.');
