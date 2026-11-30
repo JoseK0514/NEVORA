@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "date": "2026-11-29",
   "scope": "Development web source only. Module availability and hosted services require separate acceptance. Native and production deployment are separate.",
-  "sourceSha": "85c798c6ab1497651e8f5c62a93b22224bbca047",
-  "applicationHash": "1eaa77c3c1f7800b34907d19ca6c7378371973fb3294ad059418609a83f9c216",
+  "sourceSha": "3600f499c386e420637d1f89e75aa07be9329dc7",
+  "applicationHash": "4f63b1ed1354e1c8a7d77e0d2029f2db8385e606f164c40335b81649c281821d",
   "sourceIndex": {
     "path": "docs/guides/web/sources.json",
     "sha256": "11e7e3865b4f123805c664967ef91d2e050caa3e85fe0fbfe6000a7842176b56"
@@ -14,7 +14,7 @@
       "title": "NEVORA Owner web guide",
       "markdown": {
         "path": "docs/guides/web/owner.md",
-        "sha256": "dcc547adb764a35425af00deea021423da3c6ad4f68552c7c71aee1060a2283b"
+        "sha256": "ee236c09930bd6bc869e43d119fa93e56a99aee91ea05ed659d8fb132a71c5b6"
       },
       "evidence": [
         {
@@ -264,7 +264,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/owner.pdf",
-        "sha256": "62d288f1e92ebf13e4a4f2922a146cade3c3ffd6ce66c97de7a9f96ac43cbfac",
+        "sha256": "ca69295c039d4f7a47713544b90c17fc7ae0a3e596a78632ab45e0a1e48e13ff",
         "pageCount": 10
       }
     },
@@ -399,7 +399,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/manager-lead.pdf",
-        "sha256": "801cca9a56ffffeb48bc219dcbf3383019c226af8ac56c12e39b9f3cdc319d85",
+        "sha256": "53a65ea8bf0a3baa7eb0f89ccc42f27ef988b687301a7557aafac5435c64efbd",
         "pageCount": 5
       }
     },
@@ -518,7 +518,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/employee.pdf",
-        "sha256": "9c8c5072b1ee3e8c14ca4b9a866d00a349c446960e56e1fdac68f2a6b087f55c",
+        "sha256": "3f82e041bb47b4bcb78ade687022d9f4a12871846756479de5724526f1da9de3",
         "pageCount": 4
       }
     },
@@ -693,7 +693,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/rondo.pdf",
-        "sha256": "0a9f6f4de1485fb44190a76e39c6f5acacfcb4467da364c0e087ae3a6bb424f8",
+        "sha256": "d3e4d6c91fb82910d04ba03c68019f9035f28dff46ed26b5eee190427b241722",
         "pageCount": 5
       }
     },
@@ -956,7 +956,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/developer.pdf",
-        "sha256": "091457f1a24d7d6a9ff9150cb31098167ef0db88528b0b405b845afb1289ff11",
+        "sha256": "474050d2b3f3ebceacf86e27b17b02b33ef9584344ee6b12f7f43c434f4ec33a",
         "pageCount": 7
       }
     },
@@ -1159,7 +1159,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/operations.pdf",
-        "sha256": "0df08491cb374c504a62bbc0e191c4a1ccc5ca36d293948d5d946261d0eb1a55",
+        "sha256": "c17a801761088072283e63017d5c784032301348eae8c02d6de23d596b98cec7",
         "pageCount": 7
       }
     }
