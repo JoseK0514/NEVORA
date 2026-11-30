@@ -1,7 +1,7 @@
 export const copy = {
   en: {
     // src/components/delegated-time-correction-form.tsx:18
-    anotherManagerMustReviewThisRequest: "Another manager must review this request.",
+    independentReviewRequired: "A different authorized reviewer must decide this request.",
     // src/components/delegated-time-correction-form.tsx:18
     theSourceChangedRefreshAndReviewItAgain: "The source changed. Refresh and review it again.",
     // src/components/delegated-time-correction-form.tsx:18
@@ -59,7 +59,7 @@ export const copy = {
     // src/components/delegated-time-correction-form.tsx:85
     reasonForCorrection: "Reason for correction",
     // src/components/delegated-time-correction-form.tsx:86
-    iVerifiedThisProposalAnotherManagerMustApproveIt: "I verified this proposal. Another manager must approve it.",
+    checkedHoursAndReason: "I checked the hours and the reason.",
     // src/components/delegated-time-correction-form.tsx:89
     sendCorrectionRequest: "Send correction request",
     // src/components/delegated-time-correction-form.tsx:93
@@ -71,9 +71,9 @@ export const copy = {
     // src/components/delegated-time-correction-form.tsx:79
     clockInClockOut: "Clock in / clock out",
     // src/components/owner-b/moments-copy.ts:105
-    anotherManagerReviewsItBeforeItChangesFirstSTime: "Another manager reviews it before it changes {first}’s time.",
+    hoursPendingApprovalNamed: "{first}’s hours will change when a different authorized reviewer approves this request.",
     // src/components/owner-b/moments-copy.ts:105
-    anotherManagerReviewsItBeforeItChangesTheirTime: "Another manager reviews it before it changes their time.",
+    hoursPendingApproval: "The hours will change when a different authorized reviewer approves this request.",
     // src/components/owner-b/moments-copy.ts:106
     seeCorrectionRequests: "See correction requests",
     // src/components/owner-b/moments-copy.ts:107
@@ -83,7 +83,7 @@ export const copy = {
   },
   es: {
     // src/components/delegated-time-correction-form.tsx:18
-    anotherManagerMustReviewThisRequest: "Otro gerente tiene que revisar esta solicitud.",
+    independentReviewRequired: "Otra persona con permiso de revisión debe decidir esta solicitud.",
     // src/components/delegated-time-correction-form.tsx:18
     theSourceChangedRefreshAndReviewItAgain: "El registro original cambió. Actualiza y revísalo otra vez.",
     // src/components/delegated-time-correction-form.tsx:18
@@ -141,7 +141,7 @@ export const copy = {
     // src/components/delegated-time-correction-form.tsx:85
     reasonForCorrection: "Razón de la corrección",
     // src/components/delegated-time-correction-form.tsx:86
-    iVerifiedThisProposalAnotherManagerMustApproveIt: "Verifiqué esta propuesta. Otro gerente tiene que aprobarla.",
+    checkedHoursAndReason: "Verifiqué las horas y el motivo.",
     // src/components/delegated-time-correction-form.tsx:89
     sendCorrectionRequest: "Enviar solicitud",
     // src/components/delegated-time-correction-form.tsx:93
@@ -153,9 +153,9 @@ export const copy = {
     // src/components/delegated-time-correction-form.tsx:79
     clockInClockOut: "Entrada / salida",
     // src/components/owner-b/moments-copy.ts:105
-    anotherManagerReviewsItBeforeItChangesFirstSTime: "Otro gerente la revisa antes de que cambie las horas de {first}.",
+    hoursPendingApprovalNamed: "Las horas de {first} cambiarán cuando otra persona con permiso de revisión apruebe la solicitud.",
     // src/components/owner-b/moments-copy.ts:105
-    anotherManagerReviewsItBeforeItChangesTheirTime: "Otro gerente la revisa antes de que cambie sus horas.",
+    hoursPendingApproval: "Las horas cambiarán cuando otra persona con permiso de revisión apruebe la solicitud.",
     // src/components/owner-b/moments-copy.ts:106
     seeCorrectionRequests: "Ver solicitudes de corrección",
     // src/components/owner-b/moments-copy.ts:107

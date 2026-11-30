@@ -59,3 +59,8 @@ it('names the cross-location copy action in English and Spanish', () => {
   expect(SCHEDULE_WORDS.en.page.copyPreviousWeekAll).toBe('Copy previous week for all locations');
   expect(SCHEDULE_WORDS.es.page.copyPreviousWeekAll).toBe('Copiar la semana anterior para todas las localidades');
 });
+
+it('describes required shift-request approval without excluding Owners',()=>{
+ expect(SCHEDULE_WORDS.en.rules.managerApproves).toBe('Approval required');
+ expect(SCHEDULE_WORDS.es.rules.managerApproves).toBe('Requiere aprobación');
+});

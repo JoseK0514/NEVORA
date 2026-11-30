@@ -41,7 +41,7 @@ export const copy = {
     // src/components/manager-time-corrections.tsx:67
     thisPeriodIsFinalizedReopenItInTimecardsBeforeReviewing: "This period is finalized. Reopen it in Timecards before reviewing this correction.",
     // src/components/manager-time-corrections.tsx:68
-    anotherManagerOrAnOwnerReviewsYourOwnRequest: "Another manager or an Owner reviews your own request.",
+    independentReviewRequired: "A different authorized reviewer must decide this request.",
     // src/components/manager-time-corrections.tsx:69
     theRecordedTimesChangedRefreshBeforeDeciding: "The recorded times changed. Refresh before deciding.",
     // src/components/manager-time-corrections.tsx:70
@@ -141,7 +141,7 @@ export const copy = {
     // src/components/manager-time-corrections.tsx:67
     thisPeriodIsFinalizedReopenItInTimecardsBeforeReviewing: "Este período está finalizado. Reábrelo en Tarjetas de tiempo antes de revisar esta corrección.",
     // src/components/manager-time-corrections.tsx:68
-    anotherManagerOrAnOwnerReviewsYourOwnRequest: "Otro gerente o el dueño revisa tu propia solicitud.",
+    independentReviewRequired: "Otra persona con permiso de revisión debe decidir esta solicitud.",
     // src/components/manager-time-corrections.tsx:69
     theRecordedTimesChangedRefreshBeforeDeciding: "Las horas registradas cambiaron. Actualiza antes de decidir.",
     // src/components/manager-time-corrections.tsx:70
@@ -219,7 +219,9 @@ const en = {
   rejectedNotice: 'Correction declined. The original recorded punch remains unchanged.',
   conflict: 'This request changed while you were reviewing it. Refresh to see the latest.',
   finalizedPeriod: 'This period is finalized. Reopen it in Timecards before reviewing this correction.',
-  selfReview: 'Another manager or an Owner reviews your own request.',
+  concernsYou: 'This correction changes your own hours.',
+  submittedByYou: 'You submitted this correction.',
+  selfReview: 'A different authorized reviewer must decide this request.',
   staleSource: 'The recorded times changed. Refresh before deciding.',
   overlap: 'These times overlap another entry.',
   liveState: 'This person is still clocked in. Correct it after they clock out.',
@@ -266,7 +268,9 @@ const es: typeof en = {
   rejectedNotice: copy.es.correctionDeclinedTheOriginalRecordedPunchRemainsUnchanged,
   conflict: copy.es.thisRequestChangedWhileYouWereReviewingItRefreshTo,
   finalizedPeriod: copy.es.thisPeriodIsFinalizedReopenItInTimecardsBeforeReviewing,
-  selfReview: copy.es.anotherManagerOrAnOwnerReviewsYourOwnRequest,
+  concernsYou: 'Esta corrección cambia tus propias horas.',
+  submittedByYou: 'Tú enviaste esta corrección.',
+  selfReview: copy.es.independentReviewRequired,
   staleSource: copy.es.theRecordedTimesChangedRefreshBeforeDeciding,
   overlap: copy.es.theseTimesOverlapAnotherEntry,
   liveState: copy.es.thisPersonIsStillClockedInCorrectItAfterThey,

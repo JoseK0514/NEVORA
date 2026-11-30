@@ -137,3 +137,65 @@ it('resolves only the current published missing assignment and flags an existing
  await f.q("UPDATE schedules SET status='DRAFT' WHERE id='context-week'");
  expect(await read()).toMatchObject({state:'unavailable'});
 });
+
+it('returns site-only independent-review advice without identities and distinguishes absent permission from qualified review',async()=>{
+ await f.q("INSERT INTO employee_credentials(employee_id,password_hash,must_change_password) VALUES('delegated-manager','fictional-unused',false),('c34-a','fictional-unused',false)");
+ const read=()=>readDelegatedTimeCorrections(owner,'c34-a',f.db.executor);
+ expect(await read()).toMatchObject({state:'ready',reviewPreflight:{status:'ready',independentlyReviewableLocationIds:[],targetCanSelfRequest:true}});
+ await grant('LOCATIONS');
+ const qualified=await read();
+ expect(qualified).toMatchObject({state:'ready',reviewPreflight:{status:'ready',independentlyReviewableLocationIds:['loc-1'],targetCanSelfRequest:true}});
+ if(qualified.state==='ready')expect(Object.keys(qualified.reviewPreflight!).sort()).toEqual(['hasOtherReviewerInWorkspace','independentlyReviewableLocationIds','scope','status','targetCanSelfRequest']);
+ expect((await applyWorkforceCommand(owner,{kind:'PERMISSION',operationId:randomUUID(),employeeId:manager.employee.id,locationId:'loc-1',permission:'REVIEW_TIME_EXCEPTION',granted:false,expectedRevision:1},f.db.executor)).state).toBe('saved');
+ expect(await read()).toMatchObject({reviewPreflight:{independentlyReviewableLocationIds:[]}});
+});
+it('reports no reviewer with only one Owner and never recommends self service to an inactive target or Owner',async()=>{
+ await f.q("INSERT INTO employee_credentials(employee_id,password_hash,must_change_password) VALUES('c34-a','fictional-unused',false)");
+ await f.q("UPDATE employees SET active=false WHERE id='delegated-manager'");
+ expect(await readDelegatedTimeCorrections(owner,'c34-a',f.db.executor)).toMatchObject({reviewPreflight:{status:'ready',independentlyReviewableLocationIds:[],targetCanSelfRequest:true}});
+ await f.q("UPDATE employees SET active=false WHERE id='c34-a'");
+ expect(await readDelegatedTimeCorrections(owner,'c34-a',f.db.executor)).toMatchObject({reviewPreflight:{targetCanSelfRequest:false}});
+ await f.q("UPDATE employees SET active=true,role='OWNER' WHERE id='c34-a'");
+ expect(await readDelegatedTimeCorrections(owner,'c34-a',f.db.executor)).toMatchObject({reviewPreflight:{independentlyReviewableLocationIds:[],targetCanSelfRequest:false}});
+});
+it('excludes a Manager with only another location scope and excludes proposer from the candidate set',async()=>{
+ await f.q("INSERT INTO employee_credentials(employee_id,password_hash,must_change_password) VALUES('delegated-manager','fictional-unused',false),('c34-owner','fictional-unused',false) ON CONFLICT(employee_id) DO NOTHING");
+ await grant();
+ const current=await readOwnerOperationalScope(owner,manager.employee.id,f.db.executor);if(current.state!=='ready')throw Error('missing scope');
+ expect((await assignOperationalScope(owner,manager.employee.id,{operationId:randomUUID(),action:'ASSIGN',expectedEmployeeVersion:current.data.current.employeeUpdatedAt,expectedScopeRevision:current.data.current.scopeRevision,expectedRoleGeneration:current.data.current.roleGeneration,scope:{mode:'LOCATIONS',locationIds:['loc-2']}},f.db.executor)).state).toBe('saved');
+ expect(await readDelegatedTimeCorrections(owner,'c34-a',f.db.executor)).toMatchObject({reviewPreflight:{independentlyReviewableLocationIds:[]}});
+ await grant();
+ expect(await readDelegatedTimeCorrections(manager,'c34-owner',f.db.executor)).toMatchObject({reviewPreflight:{independentlyReviewableLocationIds:[],targetCanSelfRequest:false}});
+});
+
+it('treats forced credential recovery as unavailable capability for reviewer and self-service target',async()=>{
+ await grant();
+ await f.q("INSERT INTO employee_credentials(employee_id,password_hash,must_change_password) VALUES('delegated-manager','fictional-unused',true),('c34-a','fictional-unused',true)");
+ expect(await readDelegatedTimeCorrections(owner,'c34-a',f.db.executor)).toMatchObject({reviewPreflight:{independentlyReviewableLocationIds:[],targetCanSelfRequest:false}});
+});
+
+it('does not suggest an unregistered target or count an unregistered independent Manager',async()=>{
+ await grant();
+ expect(await readDelegatedTimeCorrections(owner,'c34-a',f.db.executor)).toMatchObject({reviewPreflight:{independentlyReviewableLocationIds:[],targetCanSelfRequest:false}});
+ await f.q("INSERT INTO employee_credentials(employee_id,password_hash,must_change_password) VALUES('delegated-manager','fictional-unused',false),('c34-a','fictional-unused',false)");
+ expect(await readDelegatedTimeCorrections(owner,'c34-a',f.db.executor)).toMatchObject({reviewPreflight:{independentlyReviewableLocationIds:['loc-1'],targetCanSelfRequest:true}});
+});
+
+it('proves workspace-wide absence for inactive targets with recorded entry and break targets',async()=>{
+ await f.q("INSERT INTO break_entries(id,time_entry_id,break_start_at,break_end_at,version) VALUES('preflight-break','delegated-entry',$1,$2,1)",[ago(200),ago(190)]);
+ await f.q("UPDATE employees SET active=false WHERE id IN ('delegated-manager','c34-a')");
+ const result=await readDelegatedTimeCorrections(owner,'c34-a',f.db.executor);
+ expect(result).toMatchObject({state:'ready',reviewPreflight:{hasOtherReviewerInWorkspace:false,targetCanSelfRequest:false}});
+ if(result.state==='ready'){expect(result.targets.some(t=>t.kind==='ENTRY_BOUNDARY'&&t.timeEntryId==='delegated-entry')).toBe(true);expect(result.targets.some(t=>t.kind==='BREAK_BOUNDARY'&&t.breakEntryId==='preflight-break')).toBe(true);}
+});
+it('distinguishes a reviewer at another granted site from no reviewer anywhere',async()=>{
+ await f.q("DELETE FROM employee_location_eligibility WHERE employee_id='c34-a' AND location_id='loc-2'");
+ await f.q("INSERT INTO employee_credentials(employee_id,password_hash,must_change_password) VALUES('delegated-manager','fictional-unused',false)");
+ await grant();
+ expect((await applyWorkforceCommand(owner,{kind:'PERMISSION',operationId:randomUUID(),employeeId:manager.employee.id,locationId:'loc-2',permission:'REVIEW_TIME_EXCEPTION',granted:true,expectedRevision:0},f.db.executor)).state).toBe('saved');
+ const current=await readOwnerOperationalScope(owner,manager.employee.id,f.db.executor);if(current.state!=='ready')throw Error('missing scope');
+ expect((await assignOperationalScope(owner,manager.employee.id,{operationId:randomUUID(),action:'ASSIGN',expectedEmployeeVersion:current.data.current.employeeUpdatedAt,expectedScopeRevision:current.data.current.scopeRevision,expectedRoleGeneration:current.data.current.roleGeneration,scope:{mode:'LOCATIONS',locationIds:['loc-2']}},f.db.executor)).state).toBe('saved');
+ expect(await readDelegatedTimeCorrections(owner,'c34-a',f.db.executor)).toMatchObject({reviewPreflight:{hasOtherReviewerInWorkspace:true,independentlyReviewableLocationIds:[]}});
+ expect((await applyWorkforceCommand(owner,{kind:'PERMISSION',operationId:randomUUID(),employeeId:manager.employee.id,locationId:'loc-2',permission:'REVIEW_TIME_EXCEPTION',granted:false,expectedRevision:1},f.db.executor)).state).toBe('saved');
+ expect(await readDelegatedTimeCorrections(owner,'c34-a',f.db.executor)).toMatchObject({reviewPreflight:{hasOtherReviewerInWorkspace:false}});
+});

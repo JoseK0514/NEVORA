@@ -131,7 +131,7 @@ const en = {
     notSet: "Not set", noLocations: "No locations", needsSetup: "Needs setup", perShift: (n: number | null) => `${n} per shift`, varies: "Varies",
     people: (n: number) => `${n} ${n === 1 ? "person" : "people"}`, noTargets: "No targets",
     shifts: (n: number) => `${n} ${n === 1 ? "shift" : "shifts"}`, off: "Off",
-    unavailableValue: "Unavailable", mixed: "Mixed", managerApproves: "Manager approves", automatic: "Automatic",
+    unavailableValue: "Unavailable", mixed: "Mixed", managerApproves: "Approval required", automatic: "Automatic",
     errors: {
       INVALID_DEADLINE: "Enter a valid availability deadline.",
       DEADLINE_WORKSPACE_CHANGED: "Company settings changed. Check the deadline and try again.",
@@ -173,7 +173,7 @@ const en = {
     deadlineTitle: "Availability deadline", deadlineDate: "Date", deadlineTime: "Time", clearDeadline: "Clear deadline",
     deadlineFailure: "The availability deadline could not be saved. Try again.",
     save: "Save", saveDeadline: "Save deadline", weekOf: (week: string) => `Week of ${week}`,
-    requestsTitle: "Shift requests", requestsDetail: "Who approves swaps and covers",
+    requestsTitle: "Shift requests", requestsDetail: "Approval for swaps and coverage",
     policyFailed: "Couldn’t load this policy. Reload the page to try again.",
   },
   add: {
@@ -377,7 +377,7 @@ const es: typeof en = {
     notSet: "Sin fijar", noLocations: "Sin localidades", needsSetup: "Requiere configuración", perShift: (n: number | null) => `${n} por turno`, varies: "Varía",
     people: (n: number) => `${n} ${n === 1 ? "persona" : "personas"}`, noTargets: "Sin metas",
     shifts: (n: number) => `${n} ${n === 1 ? "turno" : "turnos"}`, off: "Desactivada",
-    unavailableValue: "No disponible", mixed: "Mixta", managerApproves: "Aprueba el gerente", automatic: "Automática",
+    unavailableValue: "No disponible", mixed: "Mixta", managerApproves: "Requiere aprobación", automatic: "Automática",
     errors: {
       INVALID_DEADLINE: "Ingresa una fecha límite de disponibilidad válida.",
       DEADLINE_WORKSPACE_CHANGED: "La configuración de la empresa cambió. Revisa la fecha límite e inténtalo de nuevo.",
@@ -419,7 +419,7 @@ const es: typeof en = {
     deadlineTitle: "Fecha límite de disponibilidad", deadlineDate: "Fecha", deadlineTime: "Hora", clearDeadline: "Quitar fecha límite",
     deadlineFailure: "No pudimos guardar la fecha límite de disponibilidad. Inténtalo de nuevo.",
     save: "Guardar", saveDeadline: "Guardar fecha límite", weekOf: (week: string) => `Semana del ${week}`,
-    requestsTitle: "Solicitudes de turnos", requestsDetail: "Quién aprueba cambios y coberturas",
+    requestsTitle: "Solicitudes de turnos", requestsDetail: "Aprobación de cambios y coberturas",
     policyFailed: "No pudimos cargar esta política. Recarga la página para intentarlo de nuevo.",
   },
   add: {

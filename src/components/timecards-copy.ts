@@ -53,7 +53,7 @@ export const copy = {
     // src/components/timecards.tsx:97
     inProgress: "In progress",
     // src/components/timecards.tsx:104
-    anotherManagerApprovesYourOwnTimecard: "Another manager approves your own timecard.",
+    anotherManagerApprovesYourOwnTimecard: "Another authorized reviewer approves your timecard.",
     // src/components/timecards.tsx:104
     resolveOpenTimeOverlapsAndPendingCorrectionsBeforeApproval: "Resolve open time, overlaps and pending corrections before approval.",
     // src/components/timecards.tsx:104
@@ -219,7 +219,7 @@ export const copy = {
     // src/components/timecards.tsx:627
     reopened: "Reopened",
     // src/components/timecards.tsx:647
-    aDifferentManagerMustReview: "A different manager must review",
+    aDifferentManagerMustReview: "Another authorized reviewer must review",
     // src/components/timecards.tsx:647
     resolveTimecardIssuesFirst: "Resolve timecard issues first",
     // src/components/timecards.tsx:655
@@ -457,7 +457,7 @@ export const copy = {
     // src/components/timecards.tsx:1087
     reopenInDetails: "Reopen in Details",
     // src/components/timecards.tsx:1088
-    needsADifferentManager: "Needs a different manager",
+    needsADifferentManager: "Needs another authorized reviewer",
     // src/components/timecards.tsx:1089
     approveAfterEndDate: "Approve after {endDate}",
     // src/components/timecards.tsx:1091
@@ -517,7 +517,7 @@ export const copy = {
     // src/components/timecards.tsx:1004
     notAvailableRightNow: "Not available right now",
     // src/components/timecards.tsx:1120
-    aDifferentManagerMustReview2: "a different manager must review",
+    aDifferentManagerMustReview2: "another authorized reviewer must review",
     // src/components/timecards.tsx:1120
     resolveTimecardIssuesFirst2: "resolve timecard issues first",
     // src/components/timecards.tsx:1120
@@ -687,7 +687,7 @@ export const copy = {
     // src/components/timecards.tsx:97
     inProgress: "En curso",
     // src/components/timecards.tsx:104
-    anotherManagerApprovesYourOwnTimecard: "Otro gerente aprueba tu propia tarjeta de tiempo.",
+    anotherManagerApprovesYourOwnTimecard: "Otra persona autorizada aprueba tu tarjeta de tiempo.",
     // src/components/timecards.tsx:104
     resolveOpenTimeOverlapsAndPendingCorrectionsBeforeApproval: "Resuelve el tiempo abierto, los solapamientos y las correcciones pendientes antes de aprobar.",
     // src/components/timecards.tsx:104
@@ -853,7 +853,7 @@ export const copy = {
     // src/components/timecards.tsx:627
     reopened: "Reabierta",
     // src/components/timecards.tsx:647
-    aDifferentManagerMustReview: "Debe revisarla otro gerente",
+    aDifferentManagerMustReview: "Debe revisarla otra persona autorizada",
     // src/components/timecards.tsx:647
     resolveTimecardIssuesFirst: "Primero resuelve los problemas de la tarjeta",
     // src/components/timecards.tsx:655
@@ -1091,7 +1091,7 @@ export const copy = {
     // src/components/timecards.tsx:1087
     reopenInDetails: "Reabrir en Detalles",
     // src/components/timecards.tsx:1088
-    needsADifferentManager: "Necesita otro gerente",
+    needsADifferentManager: "Necesita otra persona autorizada",
     // src/components/timecards.tsx:1089
     approveAfterEndDate: "Se aprueba después del {endDate}",
     // src/components/timecards.tsx:1091
@@ -1151,7 +1151,7 @@ export const copy = {
     // src/components/timecards.tsx:1004
     notAvailableRightNow: "No disponible ahora",
     // src/components/timecards.tsx:1120
-    aDifferentManagerMustReview2: "debe revisarla otro gerente",
+    aDifferentManagerMustReview2: "debe revisarla otra persona autorizada",
     // src/components/timecards.tsx:1120
     resolveTimecardIssuesFirst2: "primero resuelve los problemas de la tarjeta",
     // src/components/timecards.tsx:1120
@@ -1329,7 +1329,7 @@ const en = {
   } as Record<string, string>,
   // Command results
   blocked: {
-    self_review: 'Another manager approves your own timecard.',
+    self_review: 'Another authorized reviewer approves your timecard.',
     unresolved_time: 'Resolve open time, overlaps and pending corrections before approval.',
     missing_shift_disposition: 'Resolve the published shift with missing time before closing this timecard.',
     approval_required: 'Approve the latest version of this timecard before finalizing.',
@@ -1393,7 +1393,7 @@ const en = {
   reviewAccrual: 'Review paid time accrual',
   historyApproved: 'Approved', historyFinalized: 'Finalized', historyReopened: 'Reopened',
   // Select and review
-  differentManager: 'A different manager must review', resolveFirst: 'Resolve timecard issues first',
+  differentManager: 'Another authorized reviewer must review', resolveFirst: 'Resolve timecard issues first',
   select: 'Select', eachTimecard: 'Each timecard', selectedReview: 'Selected timecard review',
   timecardsInSet: 'Timecards in this set',
   selected: (n: number) => `${n} selected`,
@@ -1467,13 +1467,13 @@ const en = {
   chooseAnotherRange: 'Choose another date range to check recorded time.',
   employee: 'Employee', actions: 'Actions',
   noIssues: 'No issues found', retryPending: 'Retry pending action', reopenInDetails: 'Reopen in Details',
-  needsDifferentManager: 'Needs a different manager', finalizePeriod: 'Finalize period',
+  needsDifferentManager: 'Needs another authorized reviewer', finalizePeriod: 'Finalize period',
   details: 'Details', periodInformation: 'Period information',
   totalsChangeUntilEnds: (day: string) => `Totals can change until the period ends. Approval opens after ${day}.`,
   reviewEntriesResolve: 'Review the entries and resolve open time or corrections before approval.',
   totalsChangeUntilCloses: 'Totals can change until the period closes.',
   approvedNoHours: 'Approved with no recorded hours', finalizedNoHours: 'Finalized with no recorded hours', zeroReview: 'No recorded time', noRecordedApproval: 'No recorded hours to approve', zeroIndividual: 'Open this person to confirm no hours', zeroIndividualCount: (n:number)=>`${n} ${n===1?'timecard has':'timecards have'} no recorded time. Open a person to confirm no hours only after checking their shifts.`, zeroConfirm: 'I checked that no worked time is missing',
-  excluded: { zero: 'confirm no hours individually', self: 'a different manager must review', issues: 'resolve timecard issues first', state: 'incompatible current state' } as Record<string, string>,
+  excluded: { zero: 'confirm no hours individually', self: 'another authorized reviewer must review', issues: 'resolve timecard issues first', state: 'incompatible current state' } as Record<string, string>,
   excludedSuffix: (why: string) => ` · Excluded: ${why}`,
   selectFor: (action: 'APPROVE' | 'FINALIZE') => `Select for ${action === 'APPROVE' ? 'approval' : 'finalization'}`,
   reopenReason: 'Reopen reason', reopenPeriod: 'Reopen period',
@@ -1494,7 +1494,7 @@ const en = {
   notSelectable: (action: 'APPROVE' | 'FINALIZE', why: string) => `Not selectable for ${action === 'APPROVE' ? 'approval' : 'finalization'}: ${why}.`,
   // The heading and the viewer's own timecard
   headingManager: 'Review hours and close each pay period.', headingEmployee: 'Your hours, breaks and approvals.',
-  anotherApprovesRow: 'Another manager approves this one', anotherApprovesCard: 'Another manager approves your own timecard.',
+  anotherApprovesRow: 'Another authorized reviewer approves this one', anotherApprovesCard: 'Another authorized reviewer approves your timecard.',
   ownerApprovesRow: 'An Owner approves this one', ownerApprovesCard: 'An Owner approves your timecard.',
   namesApproveRow: (names: string[]) => `${names.join(' or ')} approves this one`,
   namesApproveCard: (names: string[]) => `${names.join(' or ')} approves your timecard.`,

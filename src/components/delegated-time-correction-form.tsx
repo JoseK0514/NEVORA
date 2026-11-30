@@ -19,7 +19,7 @@ import {WarningCircleIcon} from '@phosphor-icons/react/dist/ssr/WarningCircle';
 import {usePortalLang} from '@/lib/i18n/portal-lang';
 import {DELEGATED_TIME_CORRECTION_COPY} from './delegated-time-correction-copy';
 const foreground=()=>document.visibilityState!=='hidden'&&navigator.onLine;
-export function DelegatedTimeCorrectionForm({employeeId,actorId,authority,recoveryScope,period,assignmentId}:{employeeId:string;actorId:string;authority:string;recoveryScope:string;period?:Period;assignmentId?:string}){
+export function DelegatedTimeCorrectionForm({employeeId,actorId,authority,recoveryScope,period,assignmentId,viewerIsOwner=false,returnHref='/app/timecards',fromTimeExports=false}:{viewerIsOwner?:boolean;returnHref?:string;fromTimeExports?:boolean;employeeId:string;actorId:string;authority:string;recoveryScope:string;period?:Period;assignmentId?:string}){
  const lang=usePortalLang(),M=momentsCopy(lang),t=DELEGATED_TIME_CORRECTION_COPY[lang],failures=t.failures;
  const id=useId(),journal=delegatedJournalKey(typeof window==='undefined'?'':window.location.origin,recoveryScope,actorId,employeeId);
  const [attempt,setAttempt]=useState(()=>pendingDelegated(journal)),[view,setView]=useState<DelegatedTimeCorrections|null>(null),[choice,setChoice]=useState(''),[location,setLocation]=useState(''),[start,setStart]=useState(''),[end,setEnd]=useState(''),[reason,setReason]=useState(''),[confirmed,setConfirmed]=useState(false),[phase,setPhase]=useState<'idle'|'saving'|'unknown'|'saved'>(attempt?'unknown':'idle'),[message,setMessage]=useState(''),[receipt,setReceipt]=useState<string|null>(null);
@@ -52,12 +52,22 @@ export function DelegatedTimeCorrectionForm({employeeId,actorId,authority,recove
  const ready=view?.state==='ready'?view:null;
  const shift=ready?.shiftContext;
  const targets=ready?.targets??[],replacement=ready?.requests.find(r=>'adjustment:'+r.currentAdjustmentId===choice&&r.kind==='MISSING_ENTRY'&&r.status==='APPROVED'),target=targets.find(t=>JSON.stringify([t.kind,t.timeEntryId,t.breakEntryId])===choice);
+ // Eligibility here covers a new missing entry at a single location. Prior punches and adjustments can span locations.
+ const review = ready?.reviewPreflight;
+ const missingSite = shift?.locationId || location;
+ const hasNoReviewer = choice === 'missing' && !!missingSite && review?.status === 'ready'
+  && review.scope === 'new_missing_entry' && !review.independentlyReviewableLocationIds.includes(missingSite);
+ const noWorkspaceReviewer = review?.status === 'ready' && review.hasOtherReviewerInWorkspace === false;
+ const needsReviewer = (hasNoReviewer || noWorkspaceReviewer) && !shift?.blocked;
+ const hasPendingRequest = ready?.requests.some(request =>
+  request.status === 'PENDING' && (!missingSite || request.locationId === missingSite)
+ );
  function choose(value:string){setEndError(false);setChoice(value);setReason('');setConfirmed(false);setStart('');setEnd('');setLocation('');if(!ready)return;const selected=ready.targets.find(t=>JSON.stringify([t.kind,t.timeEntryId,t.breakEntryId])===value),old=ready.requests.find(r=>'adjustment:'+r.currentAdjustmentId===value&&r.status==='APPROVED');const context=selected?.context??old?.context;if(context?.state==='confirmed'){setStart(formatBusinessDateTimeInput(context.startAt,ready.timeZone));setEnd(formatBusinessDateTimeInput(context.endAt,ready.timeZone));}if(old)setLocation(old.locationId);}
  async function send(event?:FormEvent){
   event?.preventDefault();if(sending.current||!foreground()||current.current?.state!=='ready')return;
   let command=pending.current;
   if(!command){
-   if(shift?.blocked||!confirmed||!ready||(!target&&choice!=='missing'&&!replacement))return;
+   if(shift?.blocked||needsReviewer||!confirmed||!ready||(!target&&choice!=='missing'&&!replacement))return;
    try{command=parseCorrectionRequestCommand({operationId:crypto.randomUUID(),...(target?{kind:target.kind,timeEntryId:target.timeEntryId,...(target.breakEntryId?{breakEntryId:target.breakEntryId}:{})}:{kind:'MISSING_ENTRY',locationId:location,...(replacement?.currentAdjustmentId?{targetAdjustmentId:replacement.currentAdjustmentId,expectedBaseRevision:replacement.revision}:{})}),proposedStartAt:localDateTimeToInstant(start,ready.timeZone),proposedEndAt:localDateTimeToInstant(end,ready.timeZone),reason:reason.trim()});}
    catch{if(start&&end&&end<=start){setEndError(true);setMessage('');}else setMessage(t.chooseValid);return;}
    rememberDelegated(journal,command);pending.current=command;setAttempt(command);
@@ -77,20 +87,32 @@ export function DelegatedTimeCorrectionForm({employeeId,actorId,authority,recove
  // it, and the one step on.
  if(phase==='saved'&&ready)return <section className={styles.form+' c-dcorr'} aria-label={t.sectionLabel}>
   <div className="c-dcorr__sent" role="status"><h2 className="c-dcorr__t">{M.delegatedSent}</h2><p className="c-dcorr__s">{M.delegatedSentLine(first)}</p>
-   <Link className="c-btn c-btn--md" href={'/app/timecards/corrections#correction-'+receipt}>{M.seeCorrections}</Link></div>
+   {viewerIsOwner
+    ? <Link className="c-btn c-btn--md" href={'/app/timecards/corrections#correction-'+receipt}>{M.seeCorrections}</Link>
+    : <Link className="c-btn c-btn--md" href={returnHref}>{fromTimeExports ? t.backToExports : t.backToTime}</Link>}</div>
  </section>;
  return <section className={styles.form+' c-dcorr'} aria-label={t.sectionLabel}>
   {!ready?view?.state==='unavailable'?<p role="status">{t.unavailable}</p>
    // Review B #19: while the current information is read, the card holds the form's shape (the kit's placeholder bars).
    :<div className="c-dcorr__load" data-b-load="" role="status"><span className="b-sr">{M.loading}</span>{[0,1,2].map(row=><span key={row} className="c-dcorr__loadrow" aria-hidden="true"><span className="b-skel b-skel--short"/><span className="b-skel c-dcorr__loadfield"/></span>)}</div>:<>
    <p className="c-dcorr__intro">{t.correctingFor} <strong>{ready.employeeName}</strong>{t.inZone(lang === 'es' ? timeZoneLabel(ready.timeZone).replace(/ time$/, '') : timeZoneLabel(ready.timeZone))}</p>
+   {!shift?.blocked && !needsReviewer && !attempt ? <p id={id+'-reviewer'} className="c-dcorr__s">{t.reviewer}</p> : null}
    {shift?<div className={selectedStyles.context}><p><strong>{t.shiftDate(shift.date)}</strong><span>{ready.locations.find(l=>l.id===shift.locationId)?.name}</span></p><p>{t.actualHours}</p></div>:null}
-   {shift?.blocked&&!attempt?<p role="status">{shift.blocked==='finalized'?failures.finalized_period:t.pendingShift} {shift.requestId?<Link href={'/app/timecards/corrections#correction-'+shift.requestId}>{M.seeCorrections}</Link>:null}</p>:null}
+   {shift?.blocked&&!attempt?<p role="status">{shift.blocked==='finalized'?failures.finalized_period:t.pendingShift} {shift.requestId&&viewerIsOwner?<Link href={'/app/timecards/corrections#correction-'+shift.requestId}>{M.seeCorrections}</Link>:null}</p>:null}
    {phase==='saved'?null:attempt?<><p>{t.originalUnconfirmed}</p><p>{attempt.reason}</p></>:<form className={styles.form} onSubmit={send}>
     <fieldset className={styles.fields} disabled={phase==='saving'||!!shift?.blocked}>
-     {!shift?<div className="c-field"><label className="c-field__label" htmlFor={id+'-target'}>{t.timeToCorrect}</label><select id={id+'-target'} className="c-in" value={choice} onChange={e=>choose(e.target.value)} required><option value="">{t.chooseTime}</option><option value="missing">{t.missingTime}</option>{targets.map(item=><option key={JSON.stringify([item.kind,item.timeEntryId,item.breakEntryId])} value={JSON.stringify([item.kind,item.timeEntryId,item.breakEntryId])}>{item.kind==='BREAK_BOUNDARY'?t.break:t.clockInOut} · {formatBusinessDateTime(item.recordedStartAt,ready.timeZone,lang)}</option>)}{ready.requests.filter(r=>r.kind==='MISSING_ENTRY'&&r.status==='APPROVED'&&r.currentAdjustmentId).map(r=><option key={r.id} value={'adjustment:'+r.currentAdjustmentId}>{t.approvedMissing} · {formatBusinessDateTime(r.proposedStartAt,ready.timeZone,lang)}</option>)}</select></div>:null}
-     {target?<CorrectionComparison lang={lang} recordedStartAt={target.recordedStartAt} recordedEndAt={target.recordedEndAt} context={target.context} zone={ready.timeZone}/>:null}
-     {!shift&&(choice==='missing'||replacement)?<div className="c-field"><label className="c-field__label" htmlFor={id+'-location'}>{t.location}</label><select className="c-in" id={id+'-location'} value={location} onChange={e=>{setLocation(e.target.value);setConfirmed(false);}} disabled={!!replacement} required><option value="">{t.chooseLocation}</option>{ready.locations.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}</select></div>:null}
+     {!shift && !noWorkspaceReviewer?<div className="c-field"><label className="c-field__label" htmlFor={id+'-target'}>{t.timeToCorrect}</label><select id={id+'-target'} className="c-in" value={choice} onChange={e=>choose(e.target.value)} required><option value="">{t.chooseTime}</option><option value="missing">{t.missingTime}</option>{targets.map(item=><option key={JSON.stringify([item.kind,item.timeEntryId,item.breakEntryId])} value={JSON.stringify([item.kind,item.timeEntryId,item.breakEntryId])}>{item.kind==='BREAK_BOUNDARY'?t.break:t.clockInOut} · {formatBusinessDateTime(item.recordedStartAt,ready.timeZone,lang)}</option>)}{ready.requests.filter(r=>r.kind==='MISSING_ENTRY'&&r.status==='APPROVED'&&r.currentAdjustmentId).map(r=><option key={r.id} value={'adjustment:'+r.currentAdjustmentId}>{t.approvedMissing} · {formatBusinessDateTime(r.proposedStartAt,ready.timeZone,lang)}</option>)}</select></div>:null}
+     {target&&!noWorkspaceReviewer?<CorrectionComparison lang={lang} recordedStartAt={target.recordedStartAt} recordedEndAt={target.recordedEndAt} context={target.context} zone={ready.timeZone}/>:null}
+     {!shift&&!noWorkspaceReviewer&&(choice==='missing'||replacement)?<div className="c-field"><label className="c-field__label" htmlFor={id+'-location'}>{t.location}</label><select className="c-in" id={id+'-location'} value={location} onChange={e=>{setLocation(e.target.value);setConfirmed(false);}} disabled={!!replacement} required><option value="">{t.chooseLocation}</option>{ready.locations.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}</select></div>:null}
+     {needsReviewer && review?.status === 'ready' ? <div className={selectedStyles.context} role="status">
+      <p><strong>{noWorkspaceReviewer ? t.noWorkspaceReviewer : t.noReviewer}</strong></p>
+      {hasPendingRequest ? <p>{t.existingAtSite}</p> : review.targetCanSelfRequest
+       ? <p>{shift || !noWorkspaceReviewer ? t.askEmployee(first) : t.askEmployeeForCorrection(first)} {viewerIsOwner ? t.ownerCanReview : t.employeeRequestCanBeReviewed}</p>
+       : <p>{viewerIsOwner ? t.setupReviewer : t.askOwnerForReviewer}</p>}
+      {viewerIsOwner && (hasPendingRequest || review.targetCanSelfRequest)
+       ? <Link className="c-link" href="/app/timecards/corrections">{t.openQueue}</Link>
+       : viewerIsOwner ? <Link className="c-link" href="/app/employees">{t.goToTeam}</Link> : null}
+     </div> : <>
      {shift?<>
       <div className={selectedStyles.times}>{(['start','end'] as const).map(part=>{const value=part==='start'?start:end,set=part==='start'?setStart:setEnd;return <div className="c-field" key={part}>
        <label className="c-field__label" htmlFor={id+'-'+part+'-time'}>{part==='start'?t.startTime:t.endTime}</label>
@@ -107,10 +129,11 @@ export function DelegatedTimeCorrectionForm({employeeId,actorId,authority,recove
       {endError?<p className="c-field__error" id={id+'-end-error'} role="alert"><WarningCircleIcon weight="fill" aria-hidden="true"/>{M.endAfterStart}</p>:null}</div>
      </>}
      <div className="c-field"><label className="c-field__label" htmlFor={id+'-reason'}>{t.reason}</label><textarea className="c-in" id={id+'-reason'} value={reason} onChange={e=>{setReason(e.target.value);setConfirmed(false);}} required maxLength={500} rows={3}/></div>
-     <label className={styles.confirmation}><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/><span>{t.verified}</span></label>
+     <label className={styles.confirmation}><input type="checkbox" aria-describedby={shift?.blocked ? undefined : id+'-reviewer'} checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/><span>{t.verified}</span></label>
+     </>}
     </fieldset>
     {message&&phase!=='saving'?<p className="c-field__error" role="status"><WarningCircleIcon weight="fill" aria-hidden="true"/>{message}</p>:null}
-    <button className="c-btn c-btn--full" type="submit" aria-busy={phase==='saving'||undefined} disabled={phase==='saving'||!!shift?.blocked||!confirmed||!choice||!start.split('T')[1]||!end.split('T')[1]||!reason.trim()}><BBusyLabel busy={phase==='saving'}>{t.send}</BBusyLabel></button>
+    {!needsReviewer && <button className="c-btn c-btn--full" type="submit" aria-busy={phase==='saving'||undefined} disabled={phase==='saving'||!!shift?.blocked||!confirmed||!choice||!start.split('T')[1]||!end.split('T')[1]||!reason.trim()}><BBusyLabel busy={phase==='saving'}>{t.send}</BBusyLabel></button>}
    </form>}
   </>}
   {message&&(phase==='saving'||!ready||!!attempt)?<p role="status" className={phase==='saving'?'c-sr':undefined}>{message}</p>:null}

@@ -14,7 +14,7 @@ import {MANAGEMENT_CLOSE_COPY} from './management-close-copy';
 
 type View=Extract<ManagementCloseContext,{state:'ready'}>|{state:'ready';closed:true;observedAt:string;validForMs:number;authority:string}|{state:'unavailable';reason:string};
 const focused=()=>document.visibilityState!=='hidden'&&navigator.onLine;
-const blocked:Record<string,string>={self_review:'A different manager must close your punch.',stale_source:'This punch changed. Refresh and review it again.',invalid_interval:'Choose an end after the recorded start and breaks, no later than now.',overlap:'This end overlaps other recorded time. Review the timecard first.',finalized_period:'Reopen the finalized timecard through the existing review process first.',payroll_approved:'Start a payroll correction before changing time in this approved payroll period.'};
+const blocked:Record<string,string>={self_review:'Another authorized reviewer must close your punch.',stale_source:'This punch changed. Refresh and review it again.',invalid_interval:'Choose an end after the recorded start and breaks, no later than now.',overlap:'This end overlaps other recorded time. Review the timecard first.',finalized_period:'Reopen the finalized timecard through the existing review process first.',payroll_approved:'Start a payroll correction before changing time in this approved payroll period.'};
 
 /** Recovery is memory-only and bound to this actor/screen, never a new operation. */
 export function ManagementCloseForm({timeEntryId,actorId,timeZone,recoveryScope,onClosed}:{timeEntryId?:string;actorId:string;timeZone:string;recoveryScope:string;onClosed:()=>void}){

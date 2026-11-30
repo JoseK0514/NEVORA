@@ -18,7 +18,7 @@ const MESSAGES = {
   'Review the current punch before continuing.': 'Revisa el ponche actual antes de seguir.',
   'The original operation conflicts. Refresh and review the current punch.': 'La operación original tiene un conflicto. Actualiza y revisa el ponche actual.',
   'The result is unconfirmed. Retry the same close to check its saved result.': 'El resultado no está confirmado. Intenta el mismo cierre otra vez para revisar lo guardado.',
-  'A different manager must close your punch.': 'Otro gerente tiene que cerrar tu ponche.',
+  'Another authorized reviewer must close your punch.': 'Otra persona autorizada debe cerrar tu ponche.',
   'This punch changed. Refresh and review it again.': 'Este ponche cambió. Actualiza y revísalo otra vez.',
   'Choose an end after the recorded start and breaks, no later than now.': 'Elige una salida después de la entrada y los descansos guardados, no más tarde que ahora.',
   'This end overlaps other recorded time. Review the timecard first.': 'Esta salida se cruza con otro tiempo guardado. Revisa la tarjeta de tiempo primero.',

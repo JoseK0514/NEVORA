@@ -1,7 +1,7 @@
 export const copy = {
   en: {
     // src/components/management-close-form.tsx:14
-    aDifferentManagerMustCloseYourPunch: "A different manager must close your punch.",
+    aDifferentManagerMustCloseYourPunch: "Another authorized reviewer must close your punch.",
     // src/components/management-close-form.tsx:14
     thisPunchChangedRefreshAndReviewItAgain: "This punch changed. Refresh and review it again.",
     // src/components/management-close-form.tsx:14
@@ -73,7 +73,7 @@ export const copy = {
   },
   es: {
     // src/components/management-close-form.tsx:14
-    aDifferentManagerMustCloseYourPunch: "Otro gerente debe cerrar tu ponche.",
+    aDifferentManagerMustCloseYourPunch: "Otra persona autorizada debe cerrar tu ponche.",
     // src/components/management-close-form.tsx:14
     thisPunchChangedRefreshAndReviewItAgain: "El ponche cambió. Actualiza la página y revísalo de nuevo.",
     // src/components/management-close-form.tsx:14

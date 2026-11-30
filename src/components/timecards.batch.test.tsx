@@ -476,12 +476,16 @@ it('wide: the selected set is the kit card with kit buttons',async()=>{
  expect(reviewed).not.toContain('c-card c-tc-flow');
  expect(reviewed).toMatch(/class="b-btn b-btn--teal"[^>]*>Approve 1 timecard</);
 });
+it('phone: the independent review explanation has a wrapping status hook',async()=>{
+ phoneWindow();transport();await mountAll();
+ expect(html()).toContain('c-tc-sub c-tc-sub--independent');
+});
 it('phone: Select in the top bar opens eligible cards; self-review stays excluded with its reason',async()=>{
  phoneWindow();transport();await mountAll();
  expect(html()).toContain('c-page c-tc"');expect(html()).not.toContain('Selected timecard review');
  click('Select');const page=html();
  expect(page).toContain('Selected timecard review');expect(page).toContain('2 ready · 1 can’t be approved yet');
- expect(control(n=>n.type==='input'&&n.props['aria-label']==='Select PRIVATE OWNER').disabled).toBe(true);expect(page).toContain('A different manager must review');
+ expect(control(n=>n.type==='input'&&n.props['aria-label']==='Select PRIVATE OWNER').disabled).toBe(true);expect(page).toContain('Another authorized reviewer must review');
  expect(control(n=>n.type==='button'&&n.props.children==='Review selected timecards').disabled).toBe(true);
  check('Select all eligible timecards');expect(html()).toContain('2 selected');
 });

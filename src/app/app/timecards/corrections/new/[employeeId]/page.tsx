@@ -14,8 +14,6 @@ import {CorpPage,CorpNav,CorpTitle,CorpCard,CorpBody} from '@/components/corp/co
 import {DelegatedTimeCorrectionForm} from '@/components/delegated-time-correction-form';
 import { readPageLang } from '@/lib/i18n/page-lang.server';
 import { ROUTE_COPY } from '../../../../route-copy';
-/* Phase 2 gate (Nov 23): the title is drawn once per width (the phone band, or the wide title on desktop), and
- * "another manager" is said once, by the confirmation beside the Send button. */
 /** RA-25 (Nov 14, 2026): the tab and screen readers name the page as its heading does ("Request time correction · NEVORA"). */
 export async function generateMetadata() { return { title: ROUTE_COPY[await readPageLang()].requestCorrection }; }
 export default async function DelegatedCorrectionPage({params,searchParams}:{params:Promise<{employeeId:string}>;searchParams:Promise<{start?:string|string[];end?:string|string[];from?:string|string[];shift?:string|string[]}>}){const t = ROUTE_COPY[await readPageLang()];
@@ -32,5 +30,5 @@ export default async function DelegatedCorrectionPage({params,searchParams}:{par
  const origin=period&&from==='paid-time'?'paid-time':'timecards';
  const back=period?delegatedCorrectionLinks(employeeId,period,origin,assignmentId).back:'/app/timecards';
  const authority=correctionAuthority(proof),recoveryScope=delegatedRecoveryScope(workspace.id);
- return <ScopedReadFrame observation={scopedObservation(access)}><CorpPage className="c-page--narrow" labelledBy="delegated-title"><CorpNav back={{href:back,label:origin==='paid-time'?t.timeExports:t.time}} title={t.requestCorrection} phoneOnly/><CorpTitle id="delegated-title" title={t.requestCorrection} wide/><CorpCard><CorpBody><DelegatedTimeCorrectionForm key={JSON.stringify([recoveryScope,session.id,authority,employeeId,period,assignmentId])} assignmentId={assignmentId} period={period} employeeId={employeeId} actorId={session.id} authority={authority} recoveryScope={recoveryScope}/></CorpBody></CorpCard></CorpPage></ScopedReadFrame>;
+ return <ScopedReadFrame observation={scopedObservation(access)}><CorpPage className="c-page--narrow" labelledBy="delegated-title"><CorpNav back={{href:back,label:origin==='paid-time'?t.timeExports:t.time}} title={t.requestCorrection} phoneOnly/><CorpTitle id="delegated-title" title={t.requestCorrection} wide/><CorpCard><CorpBody><DelegatedTimeCorrectionForm returnHref={back} fromTimeExports={origin==='paid-time'} viewerIsOwner={session.role==='OWNER'} key={JSON.stringify([recoveryScope,session.id,authority,employeeId,period,assignmentId])} assignmentId={assignmentId} period={period} employeeId={employeeId} actorId={session.id} authority={authority} recoveryScope={recoveryScope}/></CorpBody></CorpCard></CorpPage></ScopedReadFrame>;
 }

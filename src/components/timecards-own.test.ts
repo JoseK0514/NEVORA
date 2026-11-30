@@ -11,7 +11,7 @@ describe('who approves the viewer’s own timecard (MG-004)', () => {
   it('falls back to "An Owner" when no name was read', () => {
     expect(ownApprover(false, [' ', ''])).toEqual({row: 'An Owner approves this one', card: 'An Owner approves your timecard.'});
   });
-  it('keeps the sentence an Owner always had', () => {
-    expect(ownApprover(true, ['Jose Natal']).card).toBe('Another manager approves your own timecard.');
+  it('describes independent approval for an Owner', () => {
+    expect(ownApprover(true, ['Jose Natal']).card).toBe('Another authorized reviewer approves your timecard.');
   });
 });

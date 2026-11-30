@@ -1,9 +1,9 @@
 export const copy = {
   en: {
     // src/components/timecards-own.ts:6
-    anotherManagerApprovesThisOne: "Another manager approves this one",
+    anotherManagerApprovesThisOne: "Another authorized reviewer approves this one",
     // src/components/timecards-own.ts:6
-    anotherManagerApprovesYourOwnTimecard: "Another manager approves your own timecard.",
+    anotherManagerApprovesYourOwnTimecard: "Another authorized reviewer approves your timecard.",
     // src/components/timecards-own.ts:8
     anOwnerApprovesThisOne: "An Owner approves this one",
     // src/components/timecards-own.ts:8
@@ -17,9 +17,9 @@ export const copy = {
   },
   es: {
     // src/components/timecards-own.ts:6
-    anotherManagerApprovesThisOne: "Otro gerente aprueba esta",
+    anotherManagerApprovesThisOne: "Otra persona autorizada aprueba esta",
     // src/components/timecards-own.ts:6
-    anotherManagerApprovesYourOwnTimecard: "Otro gerente aprueba tu propia tarjeta de tiempo.",
+    anotherManagerApprovesYourOwnTimecard: "Otra persona autorizada aprueba tu tarjeta de tiempo.",
     // src/components/timecards-own.ts:8
     anOwnerApprovesThisOne: "Un dueño aprueba esta",
     // src/components/timecards-own.ts:8

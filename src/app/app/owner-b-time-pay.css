@@ -782,3 +782,18 @@ html:not(.nv-any-lang) .c-exp .b-row__tx > .c-exp__dls {
     }
   }
 }
+
+@layer nv-b {
+  /* The Owner's independent-review next step must stay readable, including enlarged text. */
+  @media (max-width: 767px) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .b-screen #b-tc-team .b-row__s:has(.c-tc-sub--independent),
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .b-screen #b-tc-team .c-tc-sub--independent,
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .b-screen #b-tc-team .c-tc-sub--independent > span:first-child {
+      height: auto !important;
+      white-space: normal !important;
+      overflow: visible !important;
+      text-overflow: clip !important;
+      -webkit-line-clamp: none !important;
+    }
+  }
+}

@@ -109,11 +109,14 @@ describe('D2 manager correction surface',()=>{
     expect(html).toContain('the original clock times stay in the history.');
   });
 
-  it('disables self-review and explains that another reviewer is required',()=>{
-    const snapshot={...ready,requests:[{...ready.requests[0],isSelf:true,employeeName:'Owner QA'}]};
+  it.each([
+    [true, 'This correction changes your own hours.'],
+    [false, 'You submitted this correction.'],
+    [undefined, 'A different authorized reviewer must decide this request.'],
+  ] as const)('explains the self-review restriction when concernsActor is %s',(concernsActor, message)=>{
+    const snapshot={...ready,requests:[{...ready.requests[0],isSelf:true,concernsActor,employeeName:'Owner QA'}]};
     const html=renderToStaticMarkup(<ManagerTimeCorrectionsSurface snapshot={snapshot} loading={false} busyId={null} notice={null} onDecision={rs.fn()} onRetry={rs.fn()} retry={null}/>);
-    // B7 wording (NV-020): plain self-review note, Owner capitalised as a role.
-    expect(html).toContain('Another manager or an Owner reviews your own request.');
+    expect(html).toContain(message);
     expect(html).toMatch(/<button[^>]*disabled[^>]*>Approve<\/button>/);
     expect(html).toMatch(/<button[^>]*disabled[^>]*>Decline<\/button>/);
   });

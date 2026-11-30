@@ -106,7 +106,7 @@ const en = {
   earlierVersions: (count: number) => `Earlier versions (${count})`,
   // A correction a manager asks for on someone's behalf: sent is not approved.
   delegatedSent: "Correction request sent",
-  delegatedSentLine: (first: string) => first ? `Another manager reviews it before it changes ${first}’s time.` : "Another manager reviews it before it changes their time.",
+  delegatedSentLine: (first: string) => first ? formatPortalCopy(approvedDelegatedTimeCorrectionForm.en.hoursPendingApprovalNamed, { first }) : approvedDelegatedTimeCorrectionForm.en.hoursPendingApproval,
   seeCorrections: "See correction requests",
   endAfterStart: "End time must be after the start",
   loading: "Loading…",
@@ -197,7 +197,7 @@ const es: typeof en = {
   reopenReason: approvedTimecards.es.reasonForReopening,
   earlierVersions: (count: number) => formatPortalCopy(approvedTimecards.es.earlierVersionsCount, { count }),
   delegatedSent: "Solicitud de corrección enviada",
-  delegatedSentLine: (first: string) => first ? formatPortalCopy(approvedDelegatedTimeCorrectionForm.es.anotherManagerReviewsItBeforeItChangesFirstSTime, { first }) : approvedDelegatedTimeCorrectionForm.es.anotherManagerReviewsItBeforeItChangesTheirTime,
+  delegatedSentLine: (first: string) => first ? formatPortalCopy(approvedDelegatedTimeCorrectionForm.es.hoursPendingApprovalNamed, { first }) : approvedDelegatedTimeCorrectionForm.es.hoursPendingApproval,
   seeCorrections: approvedDelegatedTimeCorrectionForm.es.seeCorrectionRequests,
   endAfterStart: approvedDelegatedTimeCorrectionForm.es.endTimeMustBeAfterTheStart,
   loading: approvedDelegatedTimeCorrectionForm.es.loading,

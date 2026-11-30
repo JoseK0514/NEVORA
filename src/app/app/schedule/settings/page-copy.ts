@@ -45,7 +45,7 @@ export const copy = {
     // src/app/app/schedule/settings/page.tsx:102
     mixed: "Mixed",
     // src/app/app/schedule/settings/page.tsx:103
-    managerApproves: "Manager approves",
+    managerApproves: "Approval required",
     // src/app/app/schedule/settings/page.tsx:103
     automatic: "Automatic",
     // src/app/app/schedule/settings/page.tsx:117
@@ -193,7 +193,7 @@ export const copy = {
     // src/app/app/schedule/settings/page.tsx:237
     shiftRequests: "Shift requests",
     // src/app/app/schedule/settings/page.tsx:237
-    detail5: "Who approves swaps and covers",
+    detail5: "Approval for swaps and coverage",
     // src/app/app/schedule/settings/page.tsx:239
     couldnLoadPolicyReloadPageTry: "Couldn’t load this policy. Reload the page to try again.",
   },
@@ -243,7 +243,7 @@ export const copy = {
     // src/app/app/schedule/settings/page.tsx:102
     mixed: "Mixta",
     // src/app/app/schedule/settings/page.tsx:103
-    managerApproves: "Aprueba el gerente",
+    managerApproves: "Requiere aprobación",
     // src/app/app/schedule/settings/page.tsx:103
     automatic: "Automática",
     // src/app/app/schedule/settings/page.tsx:117
@@ -391,7 +391,7 @@ export const copy = {
     // src/app/app/schedule/settings/page.tsx:237
     shiftRequests: "Solicitudes de turno",
     // src/app/app/schedule/settings/page.tsx:237
-    detail5: "Quién aprueba cambios y coberturas",
+    detail5: "Aprobación de cambios y coberturas",
     // src/app/app/schedule/settings/page.tsx:239
     couldnLoadPolicyReloadPageTry: "No pudimos cargar esta política. Recarga la página para intentarlo de nuevo.",
   },

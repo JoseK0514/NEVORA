@@ -254,7 +254,16 @@ Use **Request time correction** for another employee’s entry, break or missing
 time. Check the employee, proposed local times and reason before **Send correction
 request**. A request leaves original punches unchanged. A different authorized
 reviewer must decide it; neither the employee nor the person who submitted it can
-approve or reject it. Follow current-source and finalized-period restrictions.
+approve or reject it. You can approve a request an employee submits. A Manager
+can review it only with **Review time exceptions** at every affected location.
+
+If you are the only reviewer and an employee has missing hours, ask them to
+open **Time** and choose **Fix a missed punch**. In **Time corrections**, compare
+the proposed hours with the record, then choose **Approve** or **Decline**.
+
+If you already submitted a request for those hours, open it in **Time corrections**. A different reviewer must decide that pending request. To give a
+Manager review access, open their **Access and sign-in** page in **Team** and
+set **Review time exceptions** for each affected location.
 
 ## Review insights, export hours and share pay statements
 

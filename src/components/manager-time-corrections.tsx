@@ -182,7 +182,7 @@ export function ManagerTimeCorrectionsSurface({
           {item.baseChanged?<p className="manager-correction-self" role="status">{t.baseChanged}</p>:null}
           <p className="manager-correction-reason"><span className="manager-correction-reason__k">{t.theirReason}</span><q>{item.reason}</q></p>
           {item.requestedByName?<p className="manager-correction-provenance">{t.requestedBy(item.requestedByName)}</p>:null}
-          {item.isSelf?<p className="manager-correction-self" role="note">{t.selfReview}</p>:null}
+          {item.isSelf?<p className="manager-correction-self" role="note">{item.concernsActor === undefined ? null : (item.concernsActor ? t.concernsYou : t.submittedByYou) + ' '}{t.selfReview}</p>:null}
           <CorrectionDecide name={item.employeeName} disabled={item.isSelf||busyId!==null||retry!==null} onDecision={decision=>decide(item,decision)} lang={lang}/>
         </article>)}
       </div>:notice===approvedNotice||notice===rejectedNotice?null:<div className="manager-corrections-state">{/* Phase 8 (a.md #10): the kit's empty state (grey tray, one line, one way on), left-aligned at a state card's width. */}
