@@ -1,7 +1,7 @@
 import { expect, it } from '@rstest/core';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
-import { seedOwnedApp, TEST_PASSWORD } from './owned-app-fixture';
+import { seedOwnedApp, seedOwnedScenario, TEST_PASSWORD } from './owned-app-fixture';
 import { OWNED_COLLAB_ORIGIN } from './owned-collab-origin';
 import { createOwnedNextApp } from './owned-next-app';
 import { withOwnedTestResources } from './owned-test-resources';
@@ -107,5 +107,89 @@ it('shows shift times with their people, open seats, the week warning, By person
         expect(errors).toEqual([]);
       } finally { await browser.close(); }
     }
+  });
+});
+
+it('builds private openings from Schedule and follows an employee request through approval', async () => {
+  const evidence=process.env.NEVORA_SHIFT_TIMES_EVIDENCE;
+  if (!evidence) throw Error('Select an external shift times evidence directory.');
+  const runtime=createRequire(resolve('tools/ci-browser-runtime/package.json'))('playwright');
+  await withOwnedTestResources(async defer=>{
+    const app=await createOwnedNextApp(evidence,{production:true,portalHttpsOrigin:OWNED_COLLAB_ORIGIN});
+    defer(()=>app.close());
+    await seedOwnedApp(app.database.executor);
+    const scenario=await seedOwnedScenario(app.database.executor,'BUILDWEEK',0);
+    const week=scenario.week;
+    const q=async(text:string,values:unknown[]=[])=>await app.database.executor.query({text,values}) as Record<string,unknown>[];
+    const proxy=await startOwnedTlsProxy({[OWNED_COLLAB_ORIGIN]:app.url});
+    defer(()=>proxy.close());
+    const desktop=await runtime.chromium.launch(),mobile=await runtime.webkit.launch();
+    defer(()=>desktop.close());
+    defer(()=>mobile.close());
+    const options={proxy:{server:proxy.server},ignoreHTTPSErrors:true,serviceWorkers:'block' as const,reducedMotion:'reduce' as const};
+    const owner=await desktop.newPage({...options,viewport:{width:1440,height:900}});
+    const employee=await mobile.newPage({...options,viewport:{width:390,height:844}});
+    const ownerPhone=await mobile.newPage({...options,viewport:{width:390,height:844}});
+    const login=async(page:typeof owner,id:string)=>{
+      await page.goto(OWNED_COLLAB_ORIGIN+'/login');
+      await page.getByLabel('Employee ID',{exact:true}).fill(id);
+      await page.getByLabel('Password',{exact:true}).fill(TEST_PASSWORD);
+      await page.getByRole('button',{name:'Sign in',exact:true}).click();
+      await page.waitForURL((url:URL)=>url.pathname==='/app');
+    };
+    for (const page of [owner,employee,ownerPhone]) page.setDefaultTimeout(25000);
+    await login(owner,'QAOWNER');
+    await login(employee,'QA-BUILDWEEK-A');
+    await login(ownerPhone,'QAOWNER');
+    const schedule=OWNED_COLLAB_ORIGIN+'/app/schedule?week='+week+'&by=person';
+    await owner.goto(schedule);
+    await owner.getByRole('link',{name:'Build week',exact:true}).filter({visible:true}).click();
+    const row=owner.getByRole('group',{name:'Shift 1',exact:true});
+    await row.getByLabel('Days',{exact:true}).selectOption('specific');
+    await row.getByLabel('Start',{exact:true}).fill('15:00');
+    await row.getByLabel('End',{exact:true}).fill('16:00');
+    await owner.getByText('Apply to other locations',{exact:true}).click();
+    await owner.getByRole('checkbox',{name:/West Office/}).check();
+    await owner.getByRole('button',{name:'Apply to selected locations'}).click();
+    await owner.getByRole('button',{name:'Review week',exact:true}).click();
+    await owner.getByRole('heading',{name:'Review by location',exact:true}).waitFor();
+    await owner.getByText('2 openings to add',{exact:true}).waitFor();
+    await owner.screenshot({path:evidence+'/build-week-owner-review.png',fullPage:true});
+    await owner.getByRole('button',{name:'Save draft',exact:true}).click();
+    await owner.getByRole('heading',{name:'2 draft openings saved',exact:true}).waitFor();
+    expect((await q("SELECT state,remaining FROM schedule_plan_openings ORDER BY location_id")).map(row=>row.state)).toEqual(['PRIVATE','PRIVATE']);
+    await owner.getByRole('link',{name:'Back to Schedule',exact:true}).click();
+    expect(owner.url()).toBe(schedule);
+    await owner.getByRole('link',{name:'Unassigned · 2',exact:true}).filter({visible:true}).waitFor();
+
+    await employee.goto(OWNED_COLLAB_ORIGIN+'/app/schedule?week='+week);
+    await employee.getByRole('link',{name:'Shift requests',exact:true}).filter({visible:true}).click();
+    await employee.getByText('There are no shifts available to request right now.',{exact:true}).waitFor();
+
+    await ownerPhone.goto(schedule);
+    await ownerPhone.getByRole('link',{name:'Unassigned · 2',exact:true}).filter({visible:true}).click();
+    const first=ownerPhone.locator('#week-openings li').filter({hasText:'Private draft'}).first();
+    await first.getByRole('button',{name:'Open for requests',exact:true}).click();
+    await ownerPhone.getByText('This opening is available for requests.',{exact:true}).waitFor();
+    await ownerPhone.screenshot({path:evidence+'/build-week-owner-mobile.png',fullPage:true});
+    expect(await ownerPhone.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(0);
+    await employee.reload();
+    await employee.getByRole('button',{name:'Request shift',exact:true}).click();
+    await employee.getByText('Request sent.',{exact:true}).waitFor();
+    await employee.screenshot({path:evidence+'/build-week-employee-request.png',fullPage:true});
+    await ownerPhone.reload();
+    await ownerPhone.getByRole('button',{name:/Approve request/}).click();
+    await ownerPhone.getByText('Saved. Publish the schedule when you’re ready to share the assignment.',{exact:true}).waitFor();
+    await employee.reload();
+    await employee.getByText('Selected · waiting for publication',{exact:true}).waitFor();
+    expect(await employee.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(0);
+
+    await owner.goto(OWNED_COLLAB_ORIGIN+'/app/schedule/new?week='+week+'&locationId=loc-2');
+    await owner.getByRole('switch',{name:'Leave unassigned'}).check();
+    await owner.getByLabel('Start',{exact:true}).selectOption('17:00');
+    await owner.getByLabel('End',{exact:true}).selectOption('18:00');
+    await owner.getByRole('button',{name:'Save unassigned',exact:true}).filter({visible:true}).click();
+    await owner.waitForURL((url:URL)=>url.pathname==='/app/schedule');
+    expect((await q("SELECT remaining FROM schedule_plan_openings WHERE location_id='loc-2' AND state='PRIVATE'")).length).toBe(2);
   });
 });

@@ -19,6 +19,7 @@ import {ManagerIssueFocus} from '@/components/manager-issue-focus';
 import { EmployeeMySchedule } from "@/components/employee-my-schedule";
 import './employee-schedule.css';
 import { readScopedCoverageGaps } from "@/lib/data/coverage-repair.server";
+import {readPlanOpeningCount} from "@/lib/data/build-week.server";
 import { getWorkspace } from "@/lib/data/workspaces";
 import { businessDate, businessTime } from "@/lib/business-time";
 import { SchedulePublicationChange } from "@/components/schedule-publication-change";
@@ -141,6 +142,18 @@ export default async function SchedulePage({
   const repairNote = (variant: "b" | "corp") => leaveRepair ? <LeaveRepairNote variant={variant} /> : null;
   // One read for the page (the phone screen and the desktop layout each draw a note from it).
   const withRepair = (node: ReactNode) => leaveRepair ? <LeaveRepairProvider key={`${weekStart}:${leaveRepair.id}`} weekStart={weekStart} employeeId={leaveRepair.employeeId} repairId={leaveRepair.id}>{node}</LeaveRepairProvider> : node;
+  const planningLinks = async (proof:Awaited<ReturnType<typeof requireSessionMutationProof>>,
+    locations:readonly string[], selected:string|null|undefined, returnTo:string) => {
+    if (!locations.length) return null;
+    const link='/app/schedule/build-week?'+new URLSearchParams({week:weekStart,...(selected?{locationId:selected}:{})});
+    const count=await readPlanOpeningCount(proof,weekStart,selected?[selected]:locations).catch(()=>null);
+    return <div className="c-sched-week-tasks">
+      <CorpButtonLink href={withRosterReturn(link,returnTo)} kind="secondary" size="sm">{lang==='es'?'Planificar semana':'Build week'}</CorpButtonLink>
+      {count?<CorpButtonLink href={withRosterReturn(link+'#week-openings',returnTo)} kind="secondary" size="sm">
+        {lang==='es'?'Sin asignar':'Unassigned'} · {count}
+      </CorpButtonLink>:null}
+    </div>;
+  };
   if(manager){
     const proof=await requireSessionMutationProof(),access=await readOperationalAuthority(proof);
     if(access.state==='unavailable')return <OperationalUnavailable lang={lang} title={t.unavailable} reason={access.reason}/>;
@@ -183,6 +196,8 @@ export default async function SchedulePage({
       const locQuery = data.selectedLocationId ? `&location=${encodeURIComponent(data.selectedLocationId)}` : "";
       const scopedAdd = `/app/schedule/new?week=${weekStart}${data.selectedLocationId ? `&locationId=${encodeURIComponent(data.selectedLocationId)}` : ""}`;
       const scopedAddFromRoster = withRosterReturn(scopedAdd, rosterHref(weekStart, data.selectedLocationId ?? undefined, scopedDay));
+      const scopedPlanning=await planningLinks(proof,data.locations.map(location=>location.id),selected?.id,
+        rosterHref(weekStart,selected?.id,scopedDay));
       const scopedPublish = canPublish ? withRosterReturn(`/app/schedule/publish?week=${encodeURIComponent(weekStart)}`, data.selectedLocationId || scopedDay ? rosterHref(weekStart, data.selectedLocationId ?? undefined, scopedDay) : undefined) : undefined;
       const drafts = data.shifts.filter(shift => shift.scheduleStatus === "DRAFT").length;
       const scopedState = !data.shifts.length ? { text: t.notStarted, tone: "glass" as const } : drafts ? { text: drafts === data.shifts.length ? t.draft : t.drafts(drafts), tone: "due" as const } : { text: t.published, tone: "ok" as const };
@@ -228,8 +243,9 @@ export default async function SchedulePage({
             actions: <>{scopedMore(true)}{scopedPublish ? <BButtonLink href={scopedPublish} kind="white" label={t.withWeek(t.publish, formatWeekRange(weekStart))}>{t.publish}</BButtonLink>
               : !scopedRoster.length ? <BButtonLink href={scopedAddFromRoster} kind="white" label={t.withWeek(t.addShift, formatWeekRange(weekStart))}><PlusIcon size={15} weight="bold" aria-hidden="true" />{t.addShift}</BButtonLink> : null}</>,
             location: locationControl(true),
-            notes: <>{repairNote("b")}<ScheduleRouteFeedback lang={lang} error={params.error} warning={params.warning} scoped reviewChange={params.updated==='1'||params.deleted==='1'} dismissHref={dismissHref}/>{openShifts === null ? <CorpNote>{t.openShiftsUnchecked}</CorpNote> : null}</> }}
+            notes: <>{scopedPlanning}{repairNote("b")}<ScheduleRouteFeedback lang={lang} error={params.error} warning={params.warning} scoped reviewChange={params.updated==='1'||params.deleted==='1'} dismissHref={dismissHref}/>{openShifts === null ? <CorpNote>{t.openShiftsUnchecked}</CorpNote> : null}</> }}
           notices={<>
+            {scopedPlanning}
             {repairNote("corp")}
             <ScheduleRouteFeedback lang={lang} error={params.error} warning={params.warning} scoped reviewChange={params.updated==='1'||params.deleted==='1'} dismissHref={dismissHref}/>
             {openShifts === null ? <CorpNote>{t.openShiftsUnchecked}</CorpNote> : null}
@@ -240,7 +256,8 @@ export default async function SchedulePage({
   const dayLabel = (date: string) => lang === "es" ? esDayLabel(date) : formatDayLabel(date);
   async function renderSchedule(){
   const dates = weekDates(weekStart);
-  const employeeSchedule=manager?null:await readEmployeeWeeklyReview(await requireSessionMutationProof(),weekStart);
+  const employeeProof=manager?null:await requireSessionMutationProof();
+  const employeeSchedule=employeeProof?await readEmployeeWeeklyReview(employeeProof,weekStart):null;
   const [locations, allShifts, employees, employeeAcknowledgement] =
     await Promise.all([
       manager?listLocations():Promise.resolve(employeeSchedule!.locations),
@@ -293,7 +310,7 @@ export default async function SchedulePage({
     // Ones that can't be claimed are listed apart with plain reasons. A failed check keeps
     // the shift listed as before; the marketplace re-checks it and the claim is checked on submit.
     const offered = (openCoverage ?? []).filter(row => row.actionable === true && row.status === 'OPEN');
-    const claimProof = offered.length ? await requireSessionMutationProof() : null;
+    const claimProof = offered.length ? employeeProof : null;
     const checks = new Map(await Promise.all(offered.map(async row => [row.id, row.requestRevision && Number.isSafeInteger(row.requestRevision)
       ? await readShiftChangeAvailability(claimProof!, { kind: 'ACCEPT', requestId: row.id, expectedRevision: row.requestRevision, operationId: randomUUID() }).catch(() => null)
       : null] as const)));
@@ -312,7 +329,7 @@ export default async function SchedulePage({
       ) : employeeAcknowledgement.acknowledged ? <span className="employee-quiet-status success">{t.confirmed}</span> : <span className="employee-quiet-status">{t.confirmationUnavailable}</span>
     ) : undefined;
     return <EmployeeMySchedule
-      lang={(await readPortalLanguage(await requireSessionMutationProof()).catch(()=>null))?.language??'en'}
+      lang={(await readPortalLanguage(employeeProof!).catch(()=>null))?.language??'en'}
       corporate={session.role === 'EMPLOYEE' || session.role === 'LEAD'}
       lead={session.role === 'LEAD'}
       modules={modules}
@@ -424,6 +441,8 @@ export default async function SchedulePage({
   const inView = selectedLocation === "all" ? locations : locations.filter(location => location.id === selectedLocation);
   // Week by shift (Jose, Nov 29, 2026): once the locations in view have shift times, the week shows them as rows with
   // their people and open seats; "By person" keeps the people grid one tap away.
+  const buildWeekLinks=await planningLinks(await requireSessionMutationProof(),inView.map(location=>location.id),
+    selectedLocation==="all"?null:selectedLocation,rosterReturn);
   const windowsInView = (coverageWindows ?? []).filter(window => inView.some(location => location.id === window.locationId));
   const viewHref = (by?: string) => `/app/schedule?week=${weekStart}${locationQuery}${by ? `&by=${by}` : ""}`;
   const shiftBoard = !byPerson && windowsInView.length ? {
@@ -549,6 +568,7 @@ export default async function SchedulePage({
         detail: drafted ? t.teamCantSee : t.nothingScheduled, action: drafted ? t.review : t.plan, label: drafted ? t.reviewAndPublish(location.shortName) : t.planLocation(location.shortName) };
     }),
     notes: <>
+      {buildWeekLinks}
       <div className="c-sched-week-tasks">{fillWeek("c-btn c-btn--secondary c-btn--sm fw-open")}{publishAction}</div>
       {planningCard("phone-planning-week")}
       {repairNote("b")}
@@ -594,6 +614,7 @@ export default async function SchedulePage({
         b={bSchedule}
         shiftBoard={shiftBoard}
         notices={<>
+          {buildWeekLinks}
           {byPerson && windowsInView.length ? <Link className="swb__switch swb__switch--notice" href={viewHref()}>{lang === "es" ? "Por turno" : "By shift"}</Link> : null}
           {/* Review F3 (NV-090): route errors and warnings sit under the band, above the grid, not inside the band. */}
           <ScheduleRouteFeedback lang={lang} error={params.error} warning={params.warning} scoped={!confirmedResult} reviewChange={hasResultHint && !confirmedResult} dismissHref={dismissHref}/>

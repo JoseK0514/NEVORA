@@ -1,0 +1,31 @@
+import {requireSessionMutationProof} from '@/lib/auth/session';
+import {SELF_SERVICE_ROLES,requireRoles} from '@/lib/auth/permissions';
+import {moduleEnabled} from '@/lib/workspace-presentation/current.server';
+import {readPageLang} from '@/lib/i18n/page-lang.server';
+import {readOwnPlanRequests} from '@/lib/data/schedule-plan-requests.server';
+import {rosterReturnHref} from '@/lib/scheduling/roster-return';
+import {CorpButtonLink,CorpErrorCard,CorpNav,CorpPage,CorpTitle} from '@/components/corp/corp';
+import {EmployeePlanRequests} from '@/components/employee-plan-requests';
+
+const copy={
+  en:{title:'Shift requests',schedule:'Schedule',error:'Couldn’t load shift requests',retryHelp:'Check your connection and try again.',retry:'Try again'},
+  es:{title:'Solicitudes de turnos',schedule:'Horario',error:'No se pudieron cargar las solicitudes',retryHelp:'Revisa tu conexión y vuelve a intentar.',retry:'Volver a intentar'},
+} as const;
+
+export default async function ShiftRequestsPage({searchParams}:{searchParams:Promise<{rosterReturn?:string}>}) {
+  await requireRoles(SELF_SERVICE_ROLES);
+  const [proof,lang,intakeOpen,params]=await Promise.all([
+    requireSessionMutationProof(),readPageLang(),moduleEnabled('marketplace'),searchParams,
+  ]);
+  const w=copy[lang];
+  const back=rosterReturnHref(params.rosterReturn)??'/app/schedule';
+  const requests=await readOwnPlanRequests(proof,intakeOpen).catch(()=>null);
+  const retry='/app/schedule/shift-requests?'+new URLSearchParams({rosterReturn:back});
+  return <CorpPage className="c-page--narrow" label={w.title} lang={lang}>
+    <CorpNav back={{href:back,label:w.schedule}} title={w.title} phoneOnly/>
+    <CorpTitle title={w.title} wide actions={<CorpButtonLink href={back} kind="secondary" size="sm">{w.schedule}</CorpButtonLink>}/>
+    {requests?<EmployeePlanRequests requests={requests} intakeOpen={intakeOpen} lang={lang}/>
+      :<CorpErrorCard title={w.error} body={w.retryHelp}
+        action={<CorpButtonLink native href={retry}>{w.retry}</CorpButtonLink>}/>}
+  </CorpPage>;
+}

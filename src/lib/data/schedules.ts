@@ -326,7 +326,9 @@ type ManualShiftSession = { weekStart: string; actorEmployeeId: string; proof: S
 
 /** The parent schedules, shifts and any held publication edits commit together.
  * The guarded writer validates the complete proposed ledger on every attempt. */
-export async function insertManualShifts(input: ManualShiftSession, shifts: readonly ManualShiftInput[], executor: SqlExecutor = neonNotificationExecutor()) {
+export async function insertManualShifts(input: ManualShiftSession, shifts: readonly ManualShiftInput[],
+  executor: SqlExecutor = neonNotificationExecutor(),
+  finish?: (assignmentIds:readonly string[]) => readonly SqlStatement[]) {
   const { proof, actorEmployeeId, weekStart } = input;
   assertManagementProof(proof, actorEmployeeId);
   if (!shifts.length || shifts.some(shift => !isDateInWeek(shift.date, weekStart))) throw new Error("Invalid shift week.");
@@ -356,6 +358,7 @@ export async function insertManualShifts(input: ManualShiftSession, shifts: read
           date: shift.date, startTime: shift.startTime, endTime: shift.endTime, notes: shift.notes, positionId: shift.positionId || undefined,
           isDesignatedLead: shift.isDesignatedLead ?? false, isCalloutApproved: false, hasExchangeHistory: false });
       }
+      if (finish) statements.push(...finish(ids));
       return { statements, afterSchedules, afterShifts, deferPublication: true };
     } }, executor);
   if (!result.committed) throw new Error("Schedule no longer exists.");

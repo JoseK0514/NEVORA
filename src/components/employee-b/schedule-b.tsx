@@ -41,7 +41,7 @@ export type ScheduleBProps = {
   swap: {title: string; detail: string; doneHref: string} | null;
   error: ReactNode;
   receipt: ReactNode;
-  open: {postedHref: string; coworker: {title: string; detail: string; href: string} | null} | null;
+  open: {postedHref: string; requestsHref?: string; coworker: {title: string; detail: string; href: string} | null} | null;
   unavailable: {retryHref: string} | null;
   list: {label: string; wholeWeekHref: string | null; rows: ReactNode; empty: string | null;
     /** Phase 4 (EM-013): on desktop the card beside "This week" shows one day (today, else the week's first shift day)
@@ -148,6 +148,8 @@ export function ScheduleB(props: ScheduleBProps) {
         <div className="b-card__h es-tw__h"><h2 id="b-this-week-h">{open && changes ? t.openAndChanges : open ? t.openShifts : t.scheduleChanges}</h2></div>
         <ul className="b-list">
           {open ? <BRow href={open.postedHref} lead={<BIcon tone="teal"><PlusIcon weight="bold"/></BIcon>} title={t.postedShifts}/> : null}
+          {open?.requestsHref ? <BRow href={open.requestsHref} lead={<BIcon tone="teal"><PlusIcon weight="bold"/></BIcon>}
+            title={lang==='es'?'Solicitudes de turnos':'Shift requests'}/> : null}
           {open?.coworker ? <BRow href={open.coworker.href} lead={<BIcon tone="teal"><UsersThreeIcon weight="bold"/></BIcon>}
             title={open.coworker.title} sub={open.coworker.detail}/> : null}
           {/* Round 2 (S4): under 360px the row's title reads "What changed" (the long one left a word alone on a second

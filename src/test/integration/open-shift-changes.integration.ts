@@ -1,3 +1,5 @@
+import {previewBuildWeek,readBuildWeek,saveBuildWeek,movePlanOpening} from '../../lib/data/build-week.server';
+import {assignPlanOpening,changeOwnPlanRequest,readOwnPlanRequests} from '../../lib/data/schedule-plan-requests.server';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it, rs } from '@rstest/core';
 import { assignOperationalScope, readOwnerOperationalScope } from '../../lib/company-access/operational-scope.server';
@@ -212,4 +214,43 @@ it('rolls back the claim receipt if the assignment write fails', async () => {
     .toEqual([{assignment_id: null, claimed_by: null}]);
   expect(await f.q('SELECT id FROM shifts WHERE date=$1', [posting.date])).toEqual([]);
   expect((await executeOpenShift(first, claim(posting.id), f.db.executor)).state).toBe('claimed');
+});
+
+it('saves a private two-location plan once and closes losing requests only when the last spot is filled', async () => {
+  const week='2035-11-05';
+  const rows=[
+    {locationId:'loc-1',date:'2035-11-06',startTime:'08:00',endTime:'12:00',positionId:'barista',people:1},
+    {locationId:'loc-2',date:'2035-11-08',startTime:'08:00',endTime:'12:00',positionId:'barista',people:2},
+  ];
+  const preview=await previewBuildWeek(f.owner,week,rows,f.db.executor);
+  expect(preview.review.total).toBe(3);
+  const operationId=randomUUID();
+  const lost:SqlExecutor={...f.db.executor,mutationTransaction:async statements=>{
+    await f.db.executor.transaction(statements);
+    throw new Error('Saved before reply was lost');
+  }};
+  expect(await saveBuildWeek(f.owner,week,rows,preview.version,operationId,lost)).toEqual({added:3});
+  expect(await saveBuildWeek(f.owner,week,rows,preview.version,operationId,f.db.executor)).toEqual({added:3});
+  expect((await previewBuildWeek(f.owner,week,rows,f.db.executor)).review.rows).toMatchObject([
+    {assigned:0,private:1,requests:0,add:0},{assigned:0,private:2,requests:0,add:0},
+  ]);
+  const {snapshot}=await readBuildWeek(f.owner,week,undefined,f.db.executor);
+  expect(snapshot.openings).toHaveLength(2);
+  expect(await readOwnPlanRequests(first,true,f.db.executor)).toEqual([]);
+  const opening=snapshot.openings.find(item=>item.locationId==='loc-1')!;
+  await movePlanOpening(f.owner,opening.id,'REQUESTS',f.db.executor);
+  await expect(changeOwnPlanRequest(first,opening.id,'REQUEST',f.db.executor)).resolves.toBeUndefined();
+  await expect(changeOwnPlanRequest(second,opening.id,'REQUEST',f.db.executor)).resolves.toBeUndefined();
+  const attempts=[first,second].map(who=>assignPlanOpening(f.owner,{
+    openingId:opening.id,employeeId:who.employee.id,operationId:randomUUID(),request:true,confirmWarnings:true,
+  },f.db.executor));
+  const completed=await Promise.allSettled(attempts);
+  expect(completed.map(item=>item.status).sort()).toEqual(['fulfilled','rejected']);
+  const selected=completed[0].status==='fulfilled'?first:second;
+  const unselected=selected===first?second:first;
+  expect(await readOwnPlanRequests(selected,true,f.db.executor)).toMatchObject([{id:opening.id,requestState:'APPROVED',published:false}]);
+  expect(await readOwnPlanRequests(unselected,true,f.db.executor)).toMatchObject([{id:opening.id,requestState:'FILLED',published:false}]);
+  expect((await previewBuildWeek(f.owner,week,[rows[0]],f.db.executor)).review.rows[0]).toMatchObject({assigned:1,private:0,requests:0,add:0});
+  expect(await f.q('SELECT employee_id FROM shifts WHERE date=$1',[rows[0].date])).toEqual([{employee_id:selected.employee.id}]);
+  expect(await readEmployeeSchedule(selected,week,f.db.executor)).toMatchObject({shifts:[]});
 });
