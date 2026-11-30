@@ -176,14 +176,25 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
     await shot(owner,'owner-history-mobile');
     expect((await owner.locator('#memos-history').getByRole('link',{name:'New memo'}).evaluate(measureRenderedContrast)).ratio).toBeGreaterThanOrEqual(4.5);
     await audit(owner,'Owner phone employee history');
+    const overflowingTabs = ()=>segments.getByRole('link').evaluateAll((links:HTMLElement[]) => links.flatMap(link=>{
+      const text = [...link.querySelectorAll('span')].find(span=>span.getClientRects().length);
+      if (!text) return [link.getAttribute('aria-label')];
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      const bounds = link.getBoundingClientRect();
+      return [...range.getClientRects()].some(rect=>rect.left<bounds.left-1||rect.right>bounds.right+1||
+        rect.top<bounds.top-1||rect.bottom>bounds.bottom+1) ? [link.getAttribute('aria-label')] : [];
+    }));
     for (const width of [320,390,768,1440]) {
       await owner.setViewportSize({width,height:900});
       expect(await owner.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-      expect(await segments.getByRole('link').evaluateAll((links:HTMLElement[])=>links.some(link=>link.scrollWidth>link.clientWidth+1))).toBe(false);
+      expect(await overflowingTabs(),'Memo labels at '+width+' pixels').toEqual([]);
+      if (width===320) await shot(owner,'owner-history-320-mobile');
     }
     await owner.setViewportSize({width:320,height:844});
     await owner.evaluate(()=>{document.documentElement.style.fontSize='200%';});
     expect(await owner.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    expect(await overflowingTabs(),'Memo labels at 200% root text').toEqual([]);
     steps.push('Owner tabs and history fit 320, 390, 768 and 1440 px. At 320 px the page still fits with 200% root text.');
 
     const peer = await open('QAPEER',390,844);

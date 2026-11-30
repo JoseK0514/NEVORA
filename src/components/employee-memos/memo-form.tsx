@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useActionState, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { WarningCircleIcon } from '@phosphor-icons/react/dist/ssr/WarningCircle';
 import type { AuthLang } from '@/lib/auth-copy';
 import { recordMemoView, submitMemo } from '@/lib/employee-memos/actions';
 import { initialMemoState, memoText, type MemoAction, type MemoFields, type MemoFormState, type MemoTemplate } from '@/lib/employee-memos/model';
@@ -19,8 +20,12 @@ export function MemoForm({ intent, children, lang }: { intent: MemoIntent; child
       <fieldset disabled={pending} className="memo-fieldset" aria-busy={pending || undefined}>{children}</fieldset>
     </FormError.Provider>
     <p className="memo-progress" role="status">{pending ? memoText(lang, 'Saving…', 'Guardando…') : ''}</p>
-    <p className={feedback.field ? 'memo-error c-sr' : 'memo-error'} role="alert">{feedback.error}</p>
+    <p className={feedback.field ? 'memo-error c-sr' : 'memo-error'} role="alert">{feedback.error && <><WarningCircleIcon size={16} weight="bold" aria-hidden="true" /> {feedback.error}</>}</p>
   </form>;
+}
+
+export function MemoConfirmation({ children }: { children: ReactNode }) {
+  return <label className="memo-check"><input type="checkbox" name="confirmed" value="yes" required />{children}</label>;
 }
 
 export function MarkMemoViewed({ intent }: { intent: MemoIntent }) {
@@ -48,7 +53,7 @@ export function MemoInput({ name, label, max, initial = '', area, required, type
     <label htmlFor={id}>{label}</label>
     {area ? <textarea {...fieldProps} rows={3} onChange={event=>setValue(event.target.value)} /> :
       <input {...fieldProps} type={type} autoComplete="off" onChange={event=>setValue(event.target.value)} />}
-    {error && <small className="memo-field-error" id={errorId}>{error}</small>}
+    {error && <small className="memo-field-error" id={errorId}><WarningCircleIcon size={16} weight="bold" aria-hidden="true" /> {error}</small>}
   </div>;
 }
 

@@ -5,7 +5,7 @@ import type { AuthLang } from '@/lib/auth-copy';
 import type { SessionMutationProof } from '@/lib/shift-changes/types';
 import { employeeMemos, memoDate, memoStatus, memoText, ownerMemos, type MemoDetail } from '@/lib/employee-memos/model';
 import { createMemoIntent } from '@/lib/employee-memos/service.server';
-import { MarkMemoViewed, MemoEditFields, MemoForm, MemoInput } from './memo-form';
+import { MarkMemoViewed, MemoConfirmation, MemoEditFields, MemoForm, MemoInput } from './memo-form';
 import { ComposerButtons, MemoLink, MemoShell, memoHref, roleLabel } from './workspace';
 
 function timecardHref(memo: MemoDetail) {
@@ -56,8 +56,7 @@ function Draft({ memo, lang, proof, preview }: { memo: MemoDetail; lang: AuthLan
       </MemoForm>
       <details className="memo-fold"><summary>{t('Discard draft','Descartar borrador')}</summary>
         <MemoForm intent={createMemoIntent(proof,'discard',memo.id,memo.revision)} lang={lang}>
-          <label className="memo-check"><input type="checkbox" name="confirmDiscard" value="yes" required />
-            {t('I want to discard this draft.','Quiero descartar este borrador.')}</label>
+          <MemoConfirmation>{t('I want to discard this draft.','Quiero descartar este borrador.')}</MemoConfirmation>
           <div className="memo-actions"><button type="submit" className="memo-button memo-button--danger">{t('Discard this draft','Descartar este borrador')}</button></div>
         </MemoForm>
       </details>
@@ -116,6 +115,7 @@ function OwnerActions({ memo, lang, proof }: { memo: MemoDetail; lang: AuthLang;
           <MemoForm intent={intent('withdraw')} lang={lang}>
             <p>{t('The withdrawn memo and your reason stay in the employee’s history.','El memorando retirado y el motivo quedarán en el historial del empleado.')}</p>
             <MemoInput name="note" label={t('Reason shown to employee','Motivo visible para el empleado')} max={4000} area required />
+            <MemoConfirmation>{t('I want to withdraw this memo.','Quiero retirar este memorando.')}</MemoConfirmation>
             <div className="memo-actions"><button type="submit" className="memo-button memo-button--danger">{t('Withdraw this memo','Retirar este memorando')}</button></div>
           </MemoForm>
         </details>
@@ -124,6 +124,7 @@ function OwnerActions({ memo, lang, proof }: { memo: MemoDetail; lang: AuthLang;
         <MemoForm intent={intent('restrict')} lang={lang}>
           <p>{t('Remove this copy from the recipient’s account and retain the activity for the Owner.','Retira esta copia de la cuenta del destinatario y conserva la actividad para el dueño.')}</p>
           <MemoInput name="note" label={t('Private reason','Motivo privado')} max={4000} area required />
+          <MemoConfirmation>{t('I want to remove this employee’s access.','Quiero retirar el acceso de esta persona.')}</MemoConfirmation>
           <div className="memo-actions"><button type="submit" className="memo-button memo-button--danger">{t('Remove recipient access','Retirar acceso al destinatario')}</button></div>
         </MemoForm>
       </details>

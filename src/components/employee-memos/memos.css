@@ -20,7 +20,7 @@
 .memo-person[aria-current="true"] { border-inline-start: 3px solid var(--memo-teal); padding-inline-start: 13px; background: var(--memo-tint); }
 .memo-section-label { padding: 10px 16px; margin: 0; font-size: 1rem; }
 .memo-tag { display: inline-block; border-radius: var(--b-radius-pill); background: var(--b-quiet); color: var(--memo-muted); padding: 4px 10px; font-size: .875rem; }
-.memo-tag--notice { background: var(--b-amber-50); color: var(--b-amber); }
+.memo-tag--notice { display: inline-flex; align-items: center; gap: var(--b-space-4); background: var(--b-amber-50); color: var(--b-amber); }
 .memo-search { align-items: end; }
 .memo-search .memo-field { flex: 1 1 12rem; }
 .memo-fieldset { display: grid; gap: 16px; margin: 0; padding: 0; border: 0; min-inline-size: 0; }
@@ -133,4 +133,29 @@
     flex: 1 1 9rem;
     min-height: var(--b-btn-h);
   }
+}
+
+/* The five equal slots keep the same geometry as the kit's sliding tile. Let
+ * the labels increase the track height at large text sizes. */
+@layer nv-b {
+  @media (max-width: 767px) {
+    html body .app-shell[data-nv-b] .memo-page .memo-segments .c-seg[data-slide] {
+      height: auto !important;
+      min-height: var(--b-btn-h) !important;
+    }
+    html body .app-shell[data-nv-b] .memo-page .memo-segments .c-seg[data-slide] > a {
+      height: auto !important;
+      min-height: var(--b-btn-h) !important;
+      min-width: 0 !important;
+      padding-inline: var(--b-space-2) !important;
+      padding-block: var(--b-space-4) !important;
+      white-space: normal !important;
+      font-size: var(--b-fs-caption) !important;
+      line-height: var(--b-lh-caption) !important;
+    }
+    .memo-tab-compact { min-width: 0; overflow-wrap: anywhere; }
+  }
+}
+@media (max-width: 359px) {
+  :is(#c-root, html) .memo-page > .memo-segments { margin-inline: calc(-1 * var(--b-space-4)); }
 }

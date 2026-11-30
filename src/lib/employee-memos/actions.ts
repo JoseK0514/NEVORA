@@ -72,8 +72,8 @@ async function submit(form: FormData, isView = false): Promise<MemoFormState> {
     });
     if (field(form, 'confirmRecipient') !== 'yes') return error(t('Confirm the recipient before sending.', 'Confirma la persona antes de enviar.'));
   }
-  if (action === 'discard' && field(form,'confirmDiscard')!=='yes') {
-    return error(t('Confirm you want to discard this draft.','Confirma que quieres descartar este borrador.'));
+  if (['discard','withdraw','restrict','template_delete'].includes(action) && field(form,'confirmed')!=='yes') {
+    return error(t('Select the confirmation to continue.','Marca la casilla de confirmación para continuar.'));
   }
   if (action === 'review') {
     const cursor = field(form, 'reviewCursor');

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { WarningCircleIcon } from '@phosphor-icons/react/dist/ssr/WarningCircle';
 import { BButtonLink, BHero } from '@/components/owner-b/b-kit';
 import type { ReactNode } from 'react';
 import { CorpBody, CorpButtonLink, CorpCard, CorpPage, CorpSegments, CorpTitle } from '@/components/corp/corp';
@@ -6,7 +7,7 @@ import type { AuthLang } from '@/lib/auth-copy';
 import type { SessionMutationProof } from '@/lib/shift-changes/types';
 import { employeeMemos, isMemoEmployeeId, memoDate, memoStatus, memoTabs, memoText, ownerMemos, type MemoPerson, type MemoSummary, type MemoTab } from '@/lib/employee-memos/model';
 import { createMemoIntent, findMemoPeople, listMemos, listMemoTemplates } from '@/lib/employee-memos/service.server';
-import { MemoEditFields, MemoForm, TemplateEditFields } from './memo-form';
+import { MemoConfirmation, MemoEditFields, MemoForm, TemplateEditFields } from './memo-form';
 import './memos.css';
 
 export type MemoQuery = Record<string, string | string[] | undefined>;
@@ -61,8 +62,8 @@ export function MemoRecords({ rows, zone, lang, empty, owner, attention = false,
       <small>{row.issuedAt ? t('Sent','Enviado') : t('Updated','Actualizado')} {memoDate(row.issuedAt ?? row.updatedAt,lang,zone)}</small>
     </div>
     <div className="memo-record__meta">
-      {attention && row.attendanceChanged && <span className="memo-tag memo-tag--notice">{t('Attendance changed','Cambió la asistencia')}</span>}
-      {attention && row.responseWaiting && <span className="memo-tag memo-tag--notice">{t('New response','Nueva respuesta')}</span>}
+      {attention && row.attendanceChanged && <span className="memo-tag memo-tag--notice"><WarningCircleIcon size={15} weight="bold" aria-hidden="true" />{t('Attendance changed','Cambió la asistencia')}</span>}
+      {attention && row.responseWaiting && <span className="memo-tag memo-tag--notice"><WarningCircleIcon size={15} weight="bold" aria-hidden="true" />{t('New response','Nueva respuesta')}</span>}
       <span className="memo-tag">{memoStatus(row,lang)}</span>
     </div>
   </li>)}</ul>;
@@ -153,6 +154,7 @@ async function TemplatesTab({ lang, proof, query }: { lang: AuthLang; proof: Ses
       {selected && <details className="memo-fold"><summary>{t('Remove template','Eliminar plantilla')}</summary>
         <MemoForm lang={lang} intent={createMemoIntent(proof,'template_delete',selected.id,selected.revision)}>
           <p>{t('This removes the template from the picker. Existing drafts and sent memos keep their text.','La plantilla dejará de aparecer en el selector. Los borradores y memorandos ya enviados conservarán su texto.')}</p>
+          <MemoConfirmation>{t('I want to remove this template.','Quiero eliminar esta plantilla.')}</MemoConfirmation>
           <div className="memo-actions"><button className="memo-button memo-button--danger" type="submit">{t('Remove this template','Eliminar esta plantilla')}</button></div>
         </MemoForm>
       </details>}
