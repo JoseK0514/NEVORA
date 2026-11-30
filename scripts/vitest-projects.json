@@ -312,6 +312,10 @@
     "config": "vitest.step4-local.config.mts"
   },
   {
+    "name": "timecard-absence-check-integration",
+    "config": "vitest.timecard-absence-check-integration.config.mts"
+  },
+  {
     "name": "timecards-integration",
     "config": "vitest.timecards-integration.config.mts"
   },
