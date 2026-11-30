@@ -98,3 +98,13 @@ The November 29 private build at `5fa227a6b` confirmed the export correction at 
 That phone walkthrough showed three completed setup rows above the Owner’s shortcuts and a headline that read “You’re all set” alongside unfinished setup. The daily Owner Home now distinguishes a quiet worklist from onboarding. Unfinished setup stays visible, completed steps can be reopened and a pending decision or timecard review appears above setup. A separate recurring-coverage walkthrough found that an overnight entry produced a generic time error. The revised message explains how to split the two calendar days at midnight.
 
 The [release checklist](/Users/josek0514/.codex/nevora-evidence/release-ready-20261129/live-owner-review/owner-audit/release-checks.md) tracks the current candidate and final CI. The [hosted Home investigation](/Users/josek0514/.codex/nevora-evidence/release-ready-20261129/live-owner-review/owner-audit/hosted-home-read.md) contains individual timings. The [hours walkthrough](/Users/josek0514/.codex/worktrees/nevora-owner-settings-final/.omo/evidence/hosted-hours-76ff/README.md) identifies the exact exported row, default membership, and independent Employee and Owner observations.
+
+## Review recorded hours after a time-zone change
+
+The November 30 release checks found a case where a published shift disappeared from both weeks. Moving a fictional workspace from Los Angeles to Puerto Rico at 04:30 UTC changed its local date from Sunday to Monday. The previous calculation treated 08:00 UTC as the start of Monday.
+
+A single punch spanning the change now contributes 15 minutes to Sunday and 15 minutes to Monday. The Owner sees the Monday shift once. Missing time on that shift keeps approval blocked and the correction action available. The released calculation uses the instant of the workspace change. It preserves previously approved or finalized records and issued exports. If multiple changes make a date occur in disconnected intervals, the screen identifies the date and directs the Owner to Help before export.
+
+A complete PostgreSQL test shard passed all 259 cases. Desktop and phone walkthroughs on a separate fictional workspace verified both weeks. The private release workspace retained its own original timezone for the database and hosted acceptance checks. Their results and the deployed revision are recorded in the [release checklist](/Users/josek0514/.codex/nevora-evidence/release-ready-20261129/live-owner-review/owner-audit/release-checks.md).
+
+The Owner and Employee guides also follow the independent statement-sharing task. The Owner can attach an existing pay stub, check the recipient and share it. Uploading does not require an hours export or a payroll provider.
