@@ -45,17 +45,17 @@ async function mount(cards=[card('E1'),card('DRAFT',false)],validForMs=45000){rs
 beforeEach(()=>{language.value='en';host.cursor=0;host.mounted=false;host.slots=[];host.effects=[];rs.useFakeTimers({toFake:['setTimeout','clearTimeout','setInterval','clearInterval','Date','performance']});rs.stubGlobal('window',new EventTarget());rs.stubGlobal('document',Object.assign(new EventTarget(),{visibilityState:'visible'}));rs.stubGlobal('navigator',{onLine:true});});
 afterEach(()=>{cleanup?.();cleanup=undefined;rs.unstubAllGlobals();rs.useRealTimers();});
 it('deliberately selects only visible finalized cards and exposes the exclusion count',async()=>{
- await mount();expect(html()).toContain('0 selected');click('Select all finalized timecards');expect(html()).toContain('1 selected');expect(html()).toContain('1 not finalized');
+ await mount();expect(html()).toContain('Includes all finalized people (1)');click('Select all finalized timecards');expect(html()).toContain('1 selected');expect(html()).toContain('1 not finalized');
  expect(control(n=>n.type==='input'&&n.props['aria-label']==='Export PRIVATE E1').checked).toBe(true);expect(control(n=>n.type==='input'&&n.props['aria-label']==='Export PRIVATE DRAFT').checked).toBe(false);
  click('Clear employee selection');expect(html()).toContain('0 selected');
 });
 it('selects at most 100 visible finalized cards and explicitly reports overflow',async()=>{
- await mount(Array.from({length:101},(_,i)=>card(`E${i}`)));click('Select all finalized timecards');expect(html()).toContain('100 selected');expect(html()).toContain('Select up to 100 people at a time.');
+ await mount(Array.from({length:101},(_,i)=>card(`E${i}`)));expect(html()).toContain('Includes the first 100 finalized people');click('Select all finalized timecards');expect(html()).toContain('100 selected');expect(html()).toContain('Select up to 100 people at a time.');
  expect(control(n=>n.type==='input'&&n.props['aria-label']==='Export PRIVATE E100').disabled).toBe(true);
 });
 
 function chooseEmployee(id:string, checked:boolean) {
- const box=control(n=>n.type==='input'&&n.props['aria-label']===`Export PRIVATE ${id}`);
+ const box=control(n=>n.type==='input'&&n.props['aria-label']===`${language.value==='es'?'Exportar las horas de':'Export'} PRIVATE ${id}`);
  (box.onChange as (event:unknown)=>void)({target:{checked}});
 }
 
@@ -186,3 +186,17 @@ it('keeps the Spanish visible selection label in its name and the full explanati
  click('Borrar selección de empleados');
  expect(nodes(render()).filter(n=>n.type==='input'&&n.props.type==='checkbox'&&n.props.checked)).toHaveLength(0);
 });
+
+it.each(['en','es'] as const)('names default-all, explicit membership and cleared selection truthfully in %s',async lang=>{
+ language.value=lang;
+ await mount([card('E1',true,true),card('D1',false),card('D2',false),card('D3',false)]);
+ expect(html()).toContain(lang==='en'?'Includes all finalized people (1) · 3 not finalized.':'Incluye a todas las personas con horas finalizadas (1) · 3 sin finalizar.');
+ expect(control(n=>n.type==='button'&&controlName(n)===(lang==='en'?'Create export':'Crear exportación')).disabled).toBe(false);
+ chooseEmployee('E1',true);
+ expect(html()).toContain(lang==='en'?'1 selected · 3 not finalized.':'Selección: 1 · Sin finalizar: 3.');
+ chooseEmployee('E1',false);
+ expect(html()).toContain(lang==='en'?'0 selected · 3 not finalized.':'Selección: 0 · Sin finalizar: 3.');
+ expect(control(n=>n.type==='button'&&controlName(n)===(lang==='en'?'Create export':'Crear exportación')).disabled).toBe(true);
+});
+
+it.each(['en','es'] as const)('names an untouched export with no eligible people in %s',async lang=>{language.value=lang;await mount([card('D1',false),card('D2',false),card('D3',false)]);expect(html()).toContain(lang==='en'?'No finalized people to include · 3 not finalized.':'No hay personas con horas finalizadas para incluir · 3 sin finalizar.');});

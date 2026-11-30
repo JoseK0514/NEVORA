@@ -134,6 +134,9 @@ export const copy = {
     selectedcountSelectedExcludedNotFinalizedSelectUpTo100People: "{selectedCount} selected · {excluded} not finalized. Select up to 100 people at a time.",
     // src/components/payroll-export.tsx:272
     selectedcountSelectedExcludedNotFinalized: "{selectedCount} selected · {excluded} not finalized.",
+    defaultAllPeople: "Includes all finalized people ({count}) · {excluded} not finalized.",
+    defaultFirstPeople: "Includes the first {count} finalized people · {excluded} not finalized.",
+    defaultNoPeople: "No finalized people to include · {excluded} not finalized.",
     // src/components/payroll-export.tsx:274
     selectAllFinalizedTimecards: "Select all finalized timecards",
     // src/components/payroll-export.tsx:274
@@ -329,6 +332,9 @@ export const copy = {
     selectedcountSelectedExcludedNotFinalizedSelectUpTo100People: "Selección: {selectedCount} · Sin finalizar: {excluded}. Puedes elegir hasta 100 personas a la vez.",
     // src/components/payroll-export.tsx:272
     selectedcountSelectedExcludedNotFinalized: "Selección: {selectedCount} · Sin finalizar: {excluded}.",
+    defaultAllPeople: "Incluye a todas las personas con horas finalizadas ({count}) · {excluded} sin finalizar.",
+    defaultFirstPeople: "Incluye a las primeras {count} personas con horas finalizadas · {excluded} sin finalizar.",
+    defaultNoPeople: "No hay personas con horas finalizadas para incluir · {excluded} sin finalizar.",
     // src/components/payroll-export.tsx:274
     selectAllFinalizedTimecards: "Seleccionar todas las tarjetas de tiempo finalizadas",
     // src/components/payroll-export.tsx:274
