@@ -1,3 +1,4 @@
+import {randomUUID} from 'node:crypto';
 import {expect,it,rs} from '@rstest/core';
 import {createRequire} from 'node:module';
 import {mkdir,writeFile} from 'node:fs/promises';
@@ -9,10 +10,10 @@ import {workerOnce} from '../../lib/payroll/worker';
 
 const runtime=createRequire(resolve('tools/ci-browser-runtime/package.json'))('playwright');
 
-it.each(['chromium','webkit'])('%s joins the delivered payroll UI to real imports, paid breaks and a reconciled manifest',async engine=>{
+it.each(['chromium','webkit'].flatMap(engine => ['external','native_provisional'].map(mode => ({engine,mode}))))('$engine $mode preserves release read-only records or explicitly isolated provisional import evidence',async ({engine,mode})=>{
   if(!process.env.NEVORA_ALL_UI_BROWSER_EVIDENCE)throw Error('External evidence required');
-  const evidence=resolve(process.env.NEVORA_ALL_UI_BROWSER_EVIDENCE,'claude-joined-'+engine);await mkdir(evidence,{recursive:true});
-  const app=await createOwnedNextApp(evidence,{payrollEnabled:true});
+  const evidence=resolve(process.env.NEVORA_ALL_UI_BROWSER_EVIDENCE,'claude-joined-'+engine+'-'+mode);await mkdir(evidence,{recursive:true});
+  const app=await createOwnedNextApp(evidence,{payrollEnabled:true,nativePayrollEnabled:mode==='native_provisional'});
   const browser=await runtime[engine].launch({headless:true}),context=await browser.newContext({viewport:{width:1440,height:1000},serviceWorkers:'block',reducedMotion:'reduce'});
   let page=await context.newPage();
   const errors:string[]=[],external:string[]=[],checks:string[]=[],network:{event:string;url:string;failure?:string}[]=[];
@@ -38,6 +39,22 @@ it.each(['chromium','webkit'])('%s joins the delivered payroll UI to real import
     }
     const q=<T=Record<string,unknown>>(text:string,values:unknown[]=[])=>app.database.executor.query<T>({text,values});
     const roster=await q<{id:string}>('SELECT id FROM employees ORDER BY id');
+    if(mode==='external'){
+      const before=await q('SELECT id,revision,status FROM payroll_runs ORDER BY id');
+      for(const route of ['import','fix']){
+        await visit('/app/payroll/'+route+'?run='+fixture.runId);
+        await page.waitForURL(app.url+'/app/payroll/review?run='+fixture.runId+'&from=history');
+        await page.getByText('This earlier record is read-only. Download existing statements or export approved hours.',{exact:true}).waitFor();
+        expect(await page.getByRole('button',{name:'Save amounts',exact:true}).count()).toBe(0);
+        expect(await page.getByRole('button',{name:'Choose a file',exact:true}).count()).toBe(0);
+        expect(await page.getByRole('link',{name:'Open time exports',exact:true}).getAttribute('href')).toBe('/app/payroll-export');
+      }
+      const refused=await context.request.post(app.url+'/api/payroll/runs',{headers:{origin:app.url,'x-nevora-payroll':'1'},data:{action:'IMPORT',operationId:randomUUID(),runId:fixture.runId}});
+      expect(refused.status()).toBe(409);expect((await refused.json()).error).toBe('PAY_STATEMENTS_ONLY');
+      expect(await q('SELECT id,revision,status FROM payroll_runs ORDER BY id')).toEqual(before);
+      checks.push('Release external mode: saved import/fix links restore read-only history; no upload controls; server rejects legacy write; persisted runs unchanged');
+      expect(errors).toEqual([]);expect(external).toEqual([]);complete=true;return;
+    }
     const csv='employeeId,gross,employeeDeductions,employerContributions,net\r\n'+roster.map(p=>p.id+','+(p.id===fixture.ids.a?'1000,123.40,70,876.60':'0,0,0,0')).join('\r\n')+'\r\n';
     await visit('/app/payroll/import?run='+fixture.runId);await page.getByRole('heading',{name:'Add the file from your payroll system',exact:true}).waitFor();
     const fileChooser=page.waitForEvent('filechooser');await page.getByRole('button',{name:'Choose a file',exact:true}).click();await (await fileChooser).setFiles({name:'fictional-payroll.csv',mimeType:'text/csv',buffer:Buffer.from(csv)});
@@ -169,5 +186,5 @@ it.each(['chromium','webkit'])('%s joins the delivered payroll UI to real import
     const pdf=await context.request.get(app.url+'/api/payroll/documents/'+statements[0].id,{headers:{'x-nevora-payroll':'1'}});expect(pdf.status()).toBe(200);expect((await pdf.body()).subarray(0,4).toString()).toBe('%PDF');
     checks.push('Actual reviewed approval, local PDF worker and separately confirmed statement publication; no delivery worker');
     expect(errors).toEqual([]);expect(external).toEqual([]);complete=true;
-  }finally{rs.unstubAllEnvs();if(!complete)await page.screenshot({path:resolve(evidence,'failure.png'),fullPage:true}).catch(()=>{});await context.close();await browser.close();await app.close();await writeFile(resolve(evidence,'joined-report.json'),JSON.stringify({complete,checks,errors,external,network,leaseControl,source:app.sourceHashes,data:'Owned fictional PostgreSQL only; real save/export/manifest, no forced success'},null,2));}
+  }finally{rs.unstubAllEnvs();if(!complete)await page.screenshot({path:resolve(evidence,'failure.png'),fullPage:true}).catch(()=>{});await context.close();await browser.close();await app.close();await writeFile(resolve(evidence,'joined-report.json'),JSON.stringify({complete,mode,checks,errors,external,network,leaseControl,source:app.sourceHashes,data:'Owned fictional PostgreSQL only; real save/export/manifest, no forced success'},null,2));}
 });

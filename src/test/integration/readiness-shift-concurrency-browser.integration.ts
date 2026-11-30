@@ -206,10 +206,13 @@ it('preserves reviewed intent across two real Manager sessions, generation and l
         trace({ engine, index: 0, event: 'old-idle-barrier-returned-with-pending-router-read' });
         const before = documentRequests[0], receiptCount = drainReceipts.length;
         nextProbe = open(0, probeDestination);
-        await expect.poll(() => drainReceipts.length).toBe(receiptCount + 1);
+        // open() records its drain synchronously before its first await. Do not start
+        // a second expect.poll while the deliberate held-read poll is pending.
+        expect(drainReceipts.length).toBe(receiptCount + 1);
+        trace({ engine, index: 0, event: 'held-read-drain-entered', pending: pendingRouterReads[0].size });
         expect(drainReceipts.at(-1)?.pending).toBeGreaterThan(0);
         expect(documentRequests[0]).toBe(before);
-        holdProbe = false; releaseProbe(); await nextProbe;
+        holdProbe = false; trace({ engine, index: 0, event: 'held-read-released' }); releaseProbe(); await nextProbe;
         expect(documentRequests[0]).toBeGreaterThan(before);
         routerReadControls.push({ engine, pendingAfterOldIdle, documentRequestsWhileHeld: before, documentRequestsAfterRelease: documentRequests[0], events: runtimeTrace.filter(value => value.engine === engine && value.index === 0).slice(-30) });
         checks.push(`${engine}: held real RSC read blocks next hard navigation until response completion`);
