@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "date": "2026-11-30",
   "scope": "Development web source only. Module availability and hosted services require separate acceptance. Native and production deployment are separate.",
-  "sourceSha": "5e52896021e9622491ea8cd19675d9126d632d55",
-  "applicationHash": "58c5d457a19a7a3dab80486c1c52805a9e4d0a1b4e852ae7080d7482da75f028",
+  "sourceSha": "45c63600603e2353cd19b75743881bff312b17b6",
+  "applicationHash": "d60169484b163adfe06084c5ede0b93d37833108f1f453f4665e00e497a51257",
   "sourceIndex": {
     "path": "docs/guides/web/sources.json",
     "sha256": "11e7e3865b4f123805c664967ef91d2e050caa3e85fe0fbfe6000a7842176b56"
@@ -14,7 +14,7 @@
       "title": "NEVORA Owner web guide",
       "markdown": {
         "path": "docs/guides/web/owner.md",
-        "sha256": "15ca9e198034919c0ed11f84bb1cdfbccc8c9c5e30113971fd01f4eaa297f03e"
+        "sha256": "b3c852084f6b6594d43d415898743d78d87cd6e2a27028486cf24ffe43d2775d"
       },
       "evidence": [
         {
@@ -87,11 +87,11 @@
         },
         {
           "path": "src/components/management-close-form.tsx",
-          "sha256": "4a51b84386356506823908818c9ffabeeeceea46e9bd68e6a63b6319cf90a2dc"
+          "sha256": "2752043026422d2cb89fc1aaf93940adabc69aa644dd9f4dc1b6c7965fe26748"
         },
         {
           "path": "src/components/delegated-time-correction-form.tsx",
-          "sha256": "f18f1f830fc9590c47c13d70e67f5b8c83d7535fbe0c0368acd8831d1a2f2425"
+          "sha256": "aeb90f5caba7a5ec61c5e44e77272c61f8d19051373148e343ed2a4e94f3cbdf"
         },
         {
           "path": "src/lib/payroll-export/service.ts",
@@ -264,7 +264,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/owner.pdf",
-        "sha256": "2546fe1164c0b21abcdae08564074351d87baa0578b787e8e0aa36137761c6dc",
+        "sha256": "a0e8b1b198d89faa86b7fa2d21dfda88721a34816afd2bb0c382a5cec41842d5",
         "pageCount": 11
       }
     },
@@ -326,11 +326,11 @@
         },
         {
           "path": "src/components/management-close-form.tsx",
-          "sha256": "4a51b84386356506823908818c9ffabeeeceea46e9bd68e6a63b6319cf90a2dc"
+          "sha256": "2752043026422d2cb89fc1aaf93940adabc69aa644dd9f4dc1b6c7965fe26748"
         },
         {
           "path": "src/components/delegated-time-correction-form.tsx",
-          "sha256": "f18f1f830fc9590c47c13d70e67f5b8c83d7535fbe0c0368acd8831d1a2f2425"
+          "sha256": "aeb90f5caba7a5ec61c5e44e77272c61f8d19051373148e343ed2a4e94f3cbdf"
         },
         {
           "path": "src/lib/payroll/source-coverage.ts",
@@ -399,7 +399,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/manager-lead.pdf",
-        "sha256": "f047d8342582ceff9a1bbedcf2a1da8fc5e3fb4fdcff14e885250f368a6a5810",
+        "sha256": "0193b6036e62dfa6cdd4b6bce99f7b36614663b88cf7e6b3ccbe771885c33e03",
         "pageCount": 5
       }
     },
@@ -518,7 +518,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/employee.pdf",
-        "sha256": "ff989c11f4c89e3dab0a1abc4e457d8b72789de1b011b8160c681740792f0570",
+        "sha256": "2c1c8d6735d42874b5fe8a4cbe742c2776e94c56b58de0790227e8c035e24fea",
         "pageCount": 4
       }
     },
@@ -693,7 +693,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/rondo.pdf",
-        "sha256": "b9fc4ac2f7adce5c2ef79eead051b6612a8e0f0dfb3b7a32926108d2abef1339",
+        "sha256": "6b66273419287a00568e716e35dbc477184c90ca50b59c5f3b0f6e1cf51b8261",
         "pageCount": 5
       }
     },
@@ -956,7 +956,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/developer.pdf",
-        "sha256": "54a267c2d1b9bafe7de08e5398d79a0c4307314d950584c5830267398eefd0fe",
+        "sha256": "707ce8955d87ed54591e68065147025e170e0df6551c3d041d29a9b7da1c42f7",
         "pageCount": 7
       }
     },
@@ -1159,7 +1159,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/operations.pdf",
-        "sha256": "f0e9562d63b8eaf2e1ee8738722ef8cb4096491054b2f62ebe14f1d4c89b6ca5",
+        "sha256": "cbdac2c418134007b1095368c5f3556fcb650f538a96bb54222703cbf1705941",
         "pageCount": 7
       }
     }
