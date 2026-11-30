@@ -4,6 +4,8 @@ import {readPageLang} from '@/lib/i18n/page-lang.server';
 import {businessDate} from '@/lib/business-time';
 import {addDays,isValidWeekStart,weekStartFor} from '@/lib/date-utils';
 import {moduleEnabled} from '@/lib/workspace-presentation/current.server';
+import {isManagementAuthorizationError} from '@/lib/data/management-session';
+import {isOperationalAuthorizationError} from '@/lib/company-access/operational-scope.server';
 import {readBuildWeek} from '@/lib/data/build-week.server';
 import {readPlanPeople} from '@/lib/data/schedule-plan-requests.server';
 import {getWorkspace} from '@/lib/data/workspaces';
@@ -30,7 +32,8 @@ export default async function BuildWeekPage({searchParams}:{searchParams:Promise
   const today=businessDate(new Date(),workspace.timeZone);
   const week=params.week&&isValidWeekStart(params.week)?params.week:weekStartFor(today);
   const previousWeek=addDays(week,-7);
-  const back=rosterReturnHref(params.rosterReturn)??`/app/schedule?week=`+encodeURIComponent(week);
+  const returnTo=rosterReturnHref(params.rosterReturn);
+  const back=returnTo??`/app/schedule?week=`+encodeURIComponent(week);
   const title=lang==='es'?'Planificar semana':'Build week';
   const schedule=lang==='es'?'Horario':'Schedule';
   const range=weekRange(week,lang);
@@ -70,14 +73,19 @@ export default async function BuildWeekPage({searchParams}:{searchParams:Promise
     const publishLocations=capabilities.permissions.filter(grant=>grant.permission==='PUBLISH_SCHEDULE').map(grant=>grant.locationId);
     return {snapshot,people,savedHours,previous,intakeOpen,publishLocations};
   };
-  const data=await load().catch(()=>null);
-  if (!data) {
-    const query=new URLSearchParams({week,...(params.locationId?{locationId:params.locationId}:{}),...(params.rosterReturn?{rosterReturn:params.rosterReturn}:{})});
+  const result=await load().then(value=>({state:'ready' as const,value})).catch(error=>({
+    state:isOperationalAuthorizationError(error)||isManagementAuthorizationError(error)?'access' as const:'unavailable' as const,
+  }));
+  if (result.state==='access') return frame(<CorpErrorCard
+    title={lang==='es'?'Cambió tu acceso al horario':'Your schedule access changed'}
+    body={lang==='es'?'Vuelve al horario y elige una localidad a la que tengas acceso.':'Go back to Schedule and choose one of your locations.'}/>);
+  if (result.state==='unavailable') {
+    const query=new URLSearchParams({week,...(params.locationId?{locationId:params.locationId}:{}),...(returnTo?{rosterReturn:returnTo}:{})});
     return frame(<CorpErrorCard title={lang==='es'?'No se pudo cargar el plan':'Couldn’t load the week plan'}
       body={lang==='es'?'Vuelve a intentarlo para cargar el horario y los turnos sin asignar.':'Try again to load the schedule and unassigned shifts.'}
       action={<CorpButtonLink native href={'/app/schedule/build-week?'+query}>{lang==='es'?'Volver a intentar':'Try again'}</CorpButtonLink>}/>);
   }
-  const {snapshot,people,savedHours,previous,intakeOpen,publishLocations}=data;
+  const {snapshot,people,savedHours,previous,intakeOpen,publishLocations}=result.value;
   return frame(<>
     <BuildWeekForm week={week} preferredLocation={params.locationId??''} back={back} lang={lang}
       locations={snapshot.locations} positions={snapshot.positions} savedHours={savedHours} previous={previous}

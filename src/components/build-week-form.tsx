@@ -32,8 +32,8 @@ const words={
     review:'Review week',reviewing:'Checking…',edit:'Edit plan',save:'Save draft',saving:'Saving…',return:'Back to Schedule',
     reviewTitle:'Review by location',fixBeforeSave:'Resolve the marked items above to save this plan.',drafts:'Draft openings',privateHelp:'Employees can see shifts after you publish or open them for requests.',
     copied:'Hours copied.',loaded:'Hours added.',picked:(count:number)=>count===1?'1 location in this plan':count+' locations in this plan',
-    added:(count:number)=>count===1?'1 opening to add':count+' openings to add',
-    saved:(count:number)=>count===1?'1 draft opening saved':count+' draft openings saved',
+    added:(count:number)=>count===0?'No new openings to add':count===1?'1 opening to add':count+' openings to add',
+    saved:(count:number)=>count===0?'No new openings needed':count===1?'1 draft opening saved':count+' draft openings saved',
     count:(r:BuildWeekReviewRow)=>r.people+' needed · '+r.assigned+' assigned · '+r.private+' private · '+r.requests+' open for requests',
     excess:(n:number)=>n+' more than planned. Existing shifts are kept.',
     inactive:(n:number)=>n+' inactive assignees. Check these shifts in Schedule.',
@@ -58,8 +58,8 @@ const words={
     review:'Revisar semana',reviewing:'Verificando…',edit:'Editar plan',save:'Guardar borrador',saving:'Guardando…',return:'Volver al horario',
     reviewTitle:'Revisar por localidad',fixBeforeSave:'Corrige los puntos marcados arriba para guardar el plan.',drafts:'Turnos en borrador',privateHelp:'El equipo verá los turnos al publicar el horario o abrirlos para solicitudes.',
     copied:'Horas copiadas.',loaded:'Horas añadidas.',picked:(count:number)=>count===1?'1 localidad en el plan':count+' localidades en el plan',
-    added:(count:number)=>count===1?'1 turno por añadir':count+' turnos por añadir',
-    saved:(count:number)=>count===1?'1 turno guardado en borrador':count+' turnos guardados en borrador',
+    added:(count:number)=>count===0?'No hay turnos nuevos por añadir':count===1?'1 turno por añadir':count+' turnos por añadir',
+    saved:(count:number)=>count===0?'El plan no necesita más turnos':count===1?'1 turno guardado en borrador':count+' turnos guardados en borrador',
     count:(r:BuildWeekReviewRow)=>r.people+' necesarios · '+r.assigned+' asignados · '+r.private+' privados · '+r.requests+' abiertos',
     excess:(n:number)=>n+' más de lo previsto. Los turnos se mantienen.',
     inactive:(n:number)=>n+' personas asignadas están inactivas. Revisa sus turnos en el horario.',
@@ -212,7 +212,7 @@ export function BuildWeekForm({week,locations,positions,preferredLocation,back,l
       <p className={styles.quiet}>{w.privateHelp}</p>
       {review.problems.length>0?<p id={key+'-fix'} role="status">{w.fixBeforeSave}</p>:null}
       <div className={styles.actions}>
-        <CorpButton type="button" disabled={!!saving||review.problems.length>0} aria-describedby={review.problems.length?key+'-fix':undefined} aria-busy={saving==='save'||undefined} onClick={()=>void save()}>{saving==='save'?w.saving:w.save}</CorpButton>
+        <CorpButton type="button" disabled={!!saving} aria-disabled={review.problems.length>0||undefined} aria-describedby={review.problems.length?key+'-fix':undefined} aria-busy={saving==='save'||undefined} onClick={()=>void save()}>{saving==='save'?w.saving:w.save}</CorpButton>
         <CorpButton type="button" kind="secondary" disabled={!!saving} onClick={()=>returnToEditor()}>{w.edit}</CorpButton>
       </div>
     </CorpBody></CorpCard>:<form onSubmit={submitReview} aria-busy={!!saving}>

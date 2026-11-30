@@ -20,12 +20,13 @@ export default async function ShiftRequestsPage({searchParams}:{searchParams:Pro
     requireSessionMutationProof(),readPageLang(),moduleEnabled('marketplace'),searchParams,
   ]);
   const w=copy[lang];
-  const back=rosterReturnHref(params.rosterReturn)??'/app/schedule';
+  const returnTo=rosterReturnHref(params.rosterReturn);
+  const back=returnTo??'/app/schedule';
   const requests=await readOwnPlanRequests(proof,intakeOpen).catch(error=>{
     if (isManagementAuthorizationError(error)) redirect('/login');
     return null;
   });
-  const retry='/app/schedule/shift-requests?'+new URLSearchParams({rosterReturn:back});
+  const retry='/app/schedule/shift-requests'+(returnTo?'?'+new URLSearchParams({rosterReturn:returnTo}):'');
   return <CorpPage className="c-page--narrow" label={w.title} lang={lang}>
     <CorpNav back={{href:back,label:w.schedule}} title={w.title} phoneOnly/>
     <CorpTitle title={w.title} wide actions={<CorpButtonLink href={back} kind="secondary" size="sm">{w.schedule}</CorpButtonLink>}/>

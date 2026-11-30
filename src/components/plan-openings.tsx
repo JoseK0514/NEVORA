@@ -147,7 +147,7 @@ function OpeningRow({opening,people,applicants,position,lang,intakeOpen,canPubli
         </select>
       </CorpField>:<p>{w.nobody}</p>}
       <div className={styles.actions}>
-        {people.length?<CorpButton type="submit" disabled={!employee||busy}>{w.save}</CorpButton>:null}
+        {people.length?<CorpButton type="submit" disabled={busy}>{w.save}</CorpButton>:null}
         <CorpButton type="button" kind="secondary" disabled={busy} onClick={reset}>{w.cancel}</CorpButton>
       </div>
     </form>:null}
