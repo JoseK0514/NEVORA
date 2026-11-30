@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "date": "2026-11-30",
   "scope": "Development web source only. Module availability and hosted services require separate acceptance. Native and production deployment are separate.",
-  "sourceSha": "7108087c1df9ad62acaf19572b0be2dd951c5f84",
-  "applicationHash": "d04961268505d346251cc7158f7f4d950abd6b8c66008c17d7a60c15225787a4",
+  "sourceSha": "6118f55fd8db501e8433d37efe0a3c50775f2a22",
+  "applicationHash": "00060452d046ad420e08d7b8bc2c20835c4efddc2a19b7d0f408df27fb212a87",
   "sourceIndex": {
     "path": "docs/guides/web/sources.json",
     "sha256": "11e7e3865b4f123805c664967ef91d2e050caa3e85fe0fbfe6000a7842176b56"
@@ -14,12 +14,12 @@
       "title": "NEVORA Owner web guide",
       "markdown": {
         "path": "docs/guides/web/owner.md",
-        "sha256": "e4076e0fcd657cee212d6aeb4de3d1e30301f8226ec254561cb677b12eb0acb1"
+        "sha256": "41c43f111670e8e9b0e7b9f541b5e07acb84472a7583734df3d1e8bedc76c6a5"
       },
       "evidence": [
         {
           "path": "src/lib/navigation.ts",
-          "sha256": "a1b1415fb63c9f212ef33e8aa29e4082520246f25f1f3a58a3fa2f639ac8b94e"
+          "sha256": "e3fecad90f27927019604749bbadf04607da5471e41742b6874786c225c7a0e3"
         },
         {
           "path": "src/lib/company-access/operational-scope.server.ts",
@@ -27,7 +27,7 @@
         },
         {
           "path": "src/app/app/settings/page.tsx",
-          "sha256": "83ec3b7c8e4007f59b2898ee98958da8d8791f91ef1568fa2a389870e0849760"
+          "sha256": "69e02006426e2abfcaa154234151e7d5a76bce9b713107dbe2d65ada9b24939d"
         },
         {
           "path": "src/app/app/employees/page.tsx",
@@ -35,11 +35,11 @@
         },
         {
           "path": "src/app/app/employees/new/page.tsx",
-          "sha256": "6c65b59c8c81ae0531871528192f89d165054a6be4d8cd05b8be67608240fce2"
+          "sha256": "839df0901532101925985949a8960c07aba6aabd637cacdfb592979de290226a"
         },
         {
           "path": "src/app/app/employees/[employeeId]/page.tsx",
-          "sha256": "83039f9710a04825445e445dbd9d653bfb57f06196db9b6e8935e26cf4a5c8ba"
+          "sha256": "413134cd47eef5d20cdd0990b906de6e98c052810df2048a5afee44ae141f2cc"
         },
         {
           "path": "src/components/company-access/employee-invitation-panel.tsx",
@@ -51,7 +51,7 @@
         },
         {
           "path": "src/app/app/schedule/page.tsx",
-          "sha256": "4c651db4cb1dec38bfa3dbcb9017dd3235805a196f18c89fd73714ca78f149b8"
+          "sha256": "1fe03105665966b441ac76b6b94664036c6df4eb1cf079821b32bad74c5c1b5b"
         },
         {
           "path": "src/app/app/schedule/publish/page.tsx",
@@ -63,7 +63,7 @@
         },
         {
           "path": "src/app/app/reports/page.tsx",
-          "sha256": "3863ef44ee0e7562b432cc0e78c7aa40f41dffecb92c4d94f659d9a3b76f77a2"
+          "sha256": "94752f7e9c0e4c91d8f7983c79fc3495cb999a50477f9011866536b67f9083ed"
         },
         {
           "path": "src/components/payroll/payroll-runs.tsx",
@@ -79,7 +79,7 @@
         },
         {
           "path": "src/app/app/help/page.tsx",
-          "sha256": "8b129e007a14d5b5ee08f8f9a1f57aa5c25a0cb15786229cd106f04adb056fdb"
+          "sha256": "d25e428b388e80f8926495b2fb088b516b22a457b82b54bdc8b620b8d8a37e28"
         },
         {
           "path": "src/lib/onboarding/admission.server.ts",
@@ -183,7 +183,7 @@
         },
         {
           "path": "src/app/app/reports/christmas-bonus/page.tsx",
-          "sha256": "d7918d5a2d1497408aec6dc518090cb465c07394c5a7c546e66f6fb65917512e"
+          "sha256": "d0cd01ddb038ec9caa62013b6e25993c4d7613d8170b062c147e4cf9a8bb8f61"
         },
         {
           "path": "src/lib/reports/christmas-bonus.ts",
@@ -264,7 +264,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/owner.pdf",
-        "sha256": "bd8b663840f14d89d71d07318ef9a0ea80a6a928a2ff01fb9af012666c05d75f",
+        "sha256": "03a4bcb56737a4dd08837e99592c7d204c2bfebe90a5c6fafe0aa26ce5b5575a",
         "pageCount": 11
       }
     },
@@ -282,7 +282,7 @@
         },
         {
           "path": "src/lib/navigation.ts",
-          "sha256": "a1b1415fb63c9f212ef33e8aa29e4082520246f25f1f3a58a3fa2f639ac8b94e"
+          "sha256": "e3fecad90f27927019604749bbadf04607da5471e41742b6874786c225c7a0e3"
         },
         {
           "path": "src/lib/company-access/model.ts",
@@ -302,7 +302,7 @@
         },
         {
           "path": "src/app/app/employees/[employeeId]/page.tsx",
-          "sha256": "83039f9710a04825445e445dbd9d653bfb57f06196db9b6e8935e26cf4a5c8ba"
+          "sha256": "413134cd47eef5d20cdd0990b906de6e98c052810df2048a5afee44ae141f2cc"
         },
         {
           "path": "src/app/app/schedule/settings/page.tsx",
@@ -318,11 +318,11 @@
         },
         {
           "path": "src/app/app/my-time/page.tsx",
-          "sha256": "461a710fbeca3180a3553a33f415450381a7dd1443ef62448e48bde45752f531"
+          "sha256": "2a0a4d4960a4ce8e77771b01fc98514f9db4887cb8c45b9393d45d904c5fe986"
         },
         {
           "path": "src/app/app/ai-manager/page.tsx",
-          "sha256": "1e9fae35952e291d0b8406f445c56e9b123d3263d5397e447325ea2fe55c9643"
+          "sha256": "3e0fe98cd8d0be4d6d69b6bfb9f9ff898f9765848c1ff9170c3b4acb2c272917"
         },
         {
           "path": "src/components/management-close-form.tsx",
@@ -378,7 +378,7 @@
         },
         {
           "path": "src/app/app/reports/christmas-bonus/page.tsx",
-          "sha256": "d7918d5a2d1497408aec6dc518090cb465c07394c5a7c546e66f6fb65917512e"
+          "sha256": "d0cd01ddb038ec9caa62013b6e25993c4d7613d8170b062c147e4cf9a8bb8f61"
         },
         {
           "path": "src/components/manager-attendance-review.tsx",
@@ -399,7 +399,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/manager-lead.pdf",
-        "sha256": "89b852561b97cd247ab22ef8de6789d001ad03479c22c01a384e002153ce3fd5",
+        "sha256": "f49134e524c552c2a65e36ce46a7515a5f3ead3f84fea3262a49d99849a0541c",
         "pageCount": 5
       }
     },
@@ -413,7 +413,7 @@
       "evidence": [
         {
           "path": "src/lib/navigation.ts",
-          "sha256": "a1b1415fb63c9f212ef33e8aa29e4082520246f25f1f3a58a3fa2f639ac8b94e"
+          "sha256": "e3fecad90f27927019604749bbadf04607da5471e41742b6874786c225c7a0e3"
         },
         {
           "path": "src/app/activate/page.tsx",
@@ -425,7 +425,7 @@
         },
         {
           "path": "src/app/app/schedule/page.tsx",
-          "sha256": "4c651db4cb1dec38bfa3dbcb9017dd3235805a196f18c89fd73714ca78f149b8"
+          "sha256": "1fe03105665966b441ac76b6b94664036c6df4eb1cf079821b32bad74c5c1b5b"
         },
         {
           "path": "src/app/app/availability/page.tsx",
@@ -453,11 +453,11 @@
         },
         {
           "path": "src/app/app/my-time/page.tsx",
-          "sha256": "461a710fbeca3180a3553a33f415450381a7dd1443ef62448e48bde45752f531"
+          "sha256": "2a0a4d4960a4ce8e77771b01fc98514f9db4887cb8c45b9393d45d904c5fe986"
         },
         {
           "path": "src/components/employee-time-panel.tsx",
-          "sha256": "55a6e3918d854533d1f8631d89a61472f87058ca252fb6221a496ed85eff4c4a"
+          "sha256": "7fa456a83f6614b63fb20c44520a72f41340154e53a4737062597631bc6d4014"
         },
         {
           "path": "src/app/app/my-pay/page.tsx",
@@ -477,7 +477,7 @@
         },
         {
           "path": "src/app/app/help/page.tsx",
-          "sha256": "8b129e007a14d5b5ee08f8f9a1f57aa5c25a0cb15786229cd106f04adb056fdb"
+          "sha256": "d25e428b388e80f8926495b2fb088b516b22a457b82b54bdc8b620b8d8a37e28"
         },
         {
           "path": "docs/handoffs/2026-11-16-backend-phase5-claude-contract-index.json",
@@ -518,7 +518,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/employee.pdf",
-        "sha256": "20b2f87682ee4bbf4b23e51105a40929a8833cafdf582d5ab2a4789b6860f441",
+        "sha256": "9bd6d7bc01d923c01391ee8221ce5ce2d125c8c24fd19ab0fb1bddaf7ba05975",
         "pageCount": 4
       }
     },
@@ -532,7 +532,7 @@
       "evidence": [
         {
           "path": "src/app/app/ai-manager/page.tsx",
-          "sha256": "1e9fae35952e291d0b8406f445c56e9b123d3263d5397e447325ea2fe55c9643"
+          "sha256": "3e0fe98cd8d0be4d6d69b6bfb9f9ff898f9765848c1ff9170c3b4acb2c272917"
         },
         {
           "path": "src/lib/owner-advisor/authority.server.ts",
@@ -564,7 +564,7 @@
         },
         {
           "path": "src/components/owner-advisor/advisor.tsx",
-          "sha256": "8c7cf9d86991239b37f1cacc573dd277209bc3cd9c44f8c2b94b52bc46c2a25c"
+          "sha256": "fb3e16c11b7d91d13478886995b7f48bfff1c530334011ed13b98732595e5f59"
         },
         {
           "path": "src/components/owner-advisor/notebook-panel.tsx",
@@ -580,7 +580,7 @@
         },
         {
           "path": "src/components/owner-advisor/workflows.tsx",
-          "sha256": "95ba9c7e7ffa3498dbae559489ccc3329d9e11ea2d544ea171894ff6a3c4ca8c"
+          "sha256": "df8b03d53f1ac98be34f404b5b50c0709f50ac1bb3aa28621efa0a76a440852e"
         },
         {
           "path": "docs/product/rondo-operating-contract.md",
@@ -693,7 +693,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/rondo.pdf",
-        "sha256": "0676b500b9950f5930d53c086851baa26c9c27bd82eb58f6316517ca3dbc3489",
+        "sha256": "366949b2d95cea69d136858e2d3e830638ef13f8e8bf89bf40f3e4821a509be2",
         "pageCount": 5
       }
     },
@@ -739,7 +739,7 @@
         },
         {
           "path": "src/lib/workspace-presentation/service.ts",
-          "sha256": "55c91f0e026aed69301c68e869fd675a7c9d72c4a340acc2c24a986696fd2772"
+          "sha256": "6bde817ef8de81aca65bf83eb5994c5d2ccf72d2cf79cfeb448af1178dea6283"
         },
         {
           "path": "src/lib/onboarding/admission.server.ts",
@@ -956,7 +956,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/developer.pdf",
-        "sha256": "2e50e78f194b1b5bcccedf6ac329357fbac1da499b18ee062fd544fbba45233d",
+        "sha256": "7d47f988411d18f7f6de2f387239cc5952f16d7c71caf0f6548b2f0ad9a6d96c",
         "pageCount": 7
       }
     },
@@ -970,7 +970,7 @@
       "evidence": [
         {
           "path": "docs/runbooks/self-service-onboarding.md",
-          "sha256": "e9dd1c95a0d3b20742d02f9c6547e4d3b7d61be77938fb5406c737834a245dad"
+          "sha256": "afc91d5998ad5734ef622df5fb2894839b675c843d688816277204528f9e01c0"
         },
         {
           "path": "ops/workforce/ENROLLMENT-RUNBOOK.md",
@@ -1159,7 +1159,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/operations.pdf",
-        "sha256": "e20b6f6e8878f507820aabb6b5d58d0f31373b1c92ff895e39d715d470c1e88a",
+        "sha256": "8787f25774be931cb750e173508fd0341299674c736e739588493a20afd601ed",
         "pageCount": 7
       }
     }
