@@ -237,5 +237,29 @@ it('builds private openings from Schedule and follows an employee request throug
     const savedDrafts=owner.locator('#week-openings').getByText('Private draft · 1 spot left',{exact:true});
     await savedDrafts.nth(1).waitFor({state:'visible'});
     expect(await savedDrafts.count()).toBe(2);
+
+    await ownerPhone.goto(owner.url());
+    await ownerPhone.getByRole('link',{name:'Edit saved draft',exact:true}).click();
+    await ownerPhone.getByRole('heading',{name:'Edit saved draft',exact:true}).waitFor();
+    const savedSaturday=ownerPhone.getByRole('group',{name:'Shift 1',exact:true});
+    const savedSunday=ownerPhone.getByRole('group',{name:'Shift 2',exact:true});
+    expect(await savedSaturday.getByLabel('Start',{exact:true}).inputValue()).toBe('00:00');
+    expect(await savedSunday.getByLabel('Start',{exact:true}).inputValue()).toBe('08:00');
+    await savedSunday.getByLabel('Start',{exact:true}).fill('09:00');
+    await savedSunday.getByLabel('End',{exact:true}).fill('17:00');
+    const spots=savedSunday.getByLabel('Unassigned spots',{exact:true});
+    await spots.fill('41');
+    expect(await spots.evaluate((input:HTMLInputElement)=>input.validity.rangeOverflow)).toBe(true);
+    await spots.fill('40');
+    expect(await spots.evaluate((input:HTMLInputElement)=>input.validity.valid)).toBe(true);
+    await ownerPhone.getByRole('button',{name:'Review week',exact:true}).click();
+    await ownerPhone.getByRole('heading',{name:'Spots to remove',exact:true}).waitFor();
+    await ownerPhone.getByRole('button',{name:'Save changes',exact:true}).click();
+    await ownerPhone.getByRole('heading',{name:'Draft updated',exact:true}).waitFor();
+    expect(await q("SELECT date::text, start_time::text, end_time::text, remaining FROM schedule_plan_openings WHERE week_start=$1 AND state='PRIVATE' ORDER BY date",[later])).toEqual([
+      {date:addDays(later,5),start_time:'00:00:00',end_time:'24:00:00',remaining:1},
+      {date:addDays(later,6),start_time:'09:00:00',end_time:'17:00:00',remaining:40},
+    ]);
+
   });
 });

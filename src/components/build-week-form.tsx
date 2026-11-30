@@ -1,6 +1,6 @@
 'use client';
 
-import {useId,useRef,useState} from 'react';
+import {useEffect,useId,useRef,useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {
   CorpBody,CorpButton,CorpButtonLink,CorpCard,CorpField,CorpTime,
@@ -8,7 +8,7 @@ import {
 import {BCallout} from '@/components/owner-b/b-kit';
 import {reviewBuildWeekAction,saveBuildWeekAction} from '@/app/app/schedule/build-week/actions';
 import {addDays,formatTimeRange} from '@/lib/date-utils';
-import {expandWeekPattern,type BuildWeekPattern,type BuildWeekRow,type BuildWeekReviewRow} from '@/lib/scheduling/build-week';
+import {expandWeekPattern,shiftPeopleLimit,type BuildWeekPattern,type BuildWeekRow,type BuildWeekReviewRow} from '@/lib/scheduling/build-week';
 import type {BuildReviewResult,BuildSaveResult} from '@/lib/data/build-week.server';
 import {rosterHref} from '@/lib/scheduling/roster-return';
 import {SchedulePlanSelect} from './schedule-plan-select';
@@ -40,6 +40,8 @@ const words={
     excess:(n:number)=>n+' more than planned. Existing shifts are kept.',
     inactive:(n:number)=>n+' inactive assignees. Check these shifts in Schedule.',
     outside:'Existing shifts outside these hours are kept.',viewDay:'View day in Schedule (opens in a new tab)',openings:'Manage openings',noLocations:'Add a location in Settings to build a week.',
+    editScope:'Edit unassigned spots in this private draft.', draftChanged:'The saved draft changed. Reload it to see the latest spots.',
+    reloadDraft:'Reload saved draft', spots:'Unassigned spots', saveChanges:'Save changes', updatedDraft:'Draft updated', oldSpots:'Spots to remove', spotLimit:'Up to 40 spots per shift.',
     changed:'The schedule changed. Your entries are still here. Review the week again.',
     invalid:'Check each shift’s days, hours, and number of people.',
     duplicate:'Two rows have the same hours, day, and position. Set the number of people in one row.',
@@ -67,6 +69,8 @@ const words={
     excess:(n:number)=>n+' más de lo previsto. Los turnos se mantienen.',
     inactive:(n:number)=>n+' personas asignadas están inactivas. Revisa sus turnos en el horario.',
     outside:'Se mantienen los turnos fuera de estas horas.',viewDay:'Ver día en el horario (abre en otra pestaña)',openings:'Administrar turnos',noLocations:'Añade una localidad en Ajustes para planificar la semana.',
+    editScope:'Edita los espacios sin asignar en este borrador privado.', draftChanged:'El borrador cambió. Vuelve a cargarlo para ver los espacios actuales.',
+    reloadDraft:'Volver a cargar el borrador', spots:'Espacios sin asignar', saveChanges:'Guardar cambios', updatedDraft:'Borrador actualizado', oldSpots:'Espacios que se quitarán', spotLimit:'Hasta 40 espacios por turno.',
     changed:'El horario cambió. Tus datos siguen aquí. Revisa la semana de nuevo.',
     invalid:'Revisa los días, las horas y la cantidad de personas de cada turno.',
     duplicate:'Dos filas tienen las mismas horas, día y puesto. Indica la cantidad de personas en una sola fila.',
@@ -91,12 +95,13 @@ function merge(target:BuildWeekPattern[],source:BuildWeekPattern[]) {
   return next;
 }
 
-export function BuildWeekForm({week,locations,positions,preferredLocation,back,lang,savedHours,previous,hasOpenings,openingsHref}:
+export function BuildWeekForm({week,locations,positions,preferredLocation,back,lang,savedHours,previous,hasOpenings,openingsHref,editLinks,editLabel,editDraft}:
   {week:string;locations:Item[];positions:Item[];preferredLocation:string;back:string;hasOpenings:boolean;openingsHref:string;lang:'en'|'es';
-    savedHours:BuildWeekSeeds;previous:BuildWeekSeeds}) {
+    savedHours:BuildWeekSeeds;previous:BuildWeekSeeds;editLinks:Record<string,string>;editLabel:string;
+    editDraft?:{revision:string;rows:BuildWeekPattern[]}}) {
   const w=words[lang],key=useId(),router=useRouter();
   const [location,setLocation]=useState(locations.find(item=>item.id===preferredLocation)?.id ?? locations[0]?.id ?? '');
-  const [draft,setDraft]=useState<Draft>({});
+  const [draft,setDraft]=useState<Draft>(()=>editDraft?{[location]:editDraft.rows}:{});
   const [targets,setTargets]=useState<string[]>([]);
   const [copy,setCopy]=useState('week');
   const [review,setReview]=useState<BuildReviewResult>();
@@ -106,6 +111,8 @@ export function BuildWeekForm({week,locations,positions,preferredLocation,back,l
   const [notice,setNotice]=useState('');
   const [saved,setSaved]=useState<BuildSaveResult|null>(null);
   const ref=useRef(false),operation=useRef('');
+  const errorRegion=useRef<HTMLDivElement>(null);
+  useEffect(()=>{if (failure) errorRegion.current?.focus();},[failure]);
   const rows=draft[location] ?? [empty()];
   const picked=new Set([location,...Object.keys(draft).filter(id=>draft[id].some(row=>row.startTime||row.endTime))]);
   const day=(index:number,short=false)=>intlDate(lang,addDays(week,index),{weekday:short?'short':'long'});
@@ -138,7 +145,7 @@ export function BuildWeekForm({week,locations,positions,preferredLocation,back,l
     });
     setNotice(w.copied);
   };
-  const message=(code:string)=>code==='changed'?w.changed:code==='invalid'?w.invalid:code==='duplicate'?w.duplicate:code==='denied'?w.denied:w.unavailable;
+  const message=(code:string)=>code==='changed'?(editDraft?w.draftChanged:w.changed):code==='invalid'?w.invalid:code==='duplicate'?w.duplicate:code==='denied'?w.denied:w.unavailable;
   async function submitReview(event:React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (ref.current) return;
@@ -148,7 +155,7 @@ export function BuildWeekForm({week,locations,positions,preferredLocation,back,l
         expandWeekPattern(week,id,patterns.filter(row=>row.startTime||row.endTime)));
       if (Object.values(draft).some(patterns=>patterns.some(row=>(row.startTime||row.endTime)&&row.days.length===0)) ||
           rows.some(row=>row.days.length===0)) {setFailure(w.invalid);return;}
-      const checked=await reviewBuildWeekAction(week,all);
+      const checked=await reviewBuildWeekAction(week,all,editDraft?.revision);
       if (checked.status==='error') {setFailure(message(checked.code));return;}
       operation.current=crypto.randomUUID();setReviewedRows(all);setReview(checked.value);
       requestAnimationFrame(()=>document.getElementById(key+'-review')?.focus());
@@ -159,7 +166,7 @@ export function BuildWeekForm({week,locations,positions,preferredLocation,back,l
     if (!review||review.problems.length||ref.current) return;
     ref.current=true;setSaving('save');setFailure('');
     try {
-      const result=await saveBuildWeekAction(week,reviewedRows,review.version,operation.current);
+      const result=await saveBuildWeekAction(week,reviewedRows,review.version,operation.current,editDraft?.revision);
       if (result.status==='error') {
         setFailure(message(result.code));
         if (result.code==='changed'||result.code==='denied') setReview(undefined);
@@ -181,11 +188,14 @@ export function BuildWeekForm({week,locations,positions,preferredLocation,back,l
 
   if (!locations.length) return <CorpCard><CorpBody><p>{w.noLocations}</p></CorpBody></CorpCard>;
   return <div className={styles.stack}>
-    {failure?<BCallout tone="red" role="alert">{failure}</BCallout>:null}
+    {failure?<div ref={errorRegion} tabIndex={-1}><BCallout tone="red" role="alert">{failure}</BCallout></div>:null}
+    {failure===w.draftChanged&&editLinks[location]?<div className={styles.actions}>
+      <CorpButtonLink native href={editLinks[location]} kind="secondary">{w.reloadDraft}</CorpButtonLink>
+    </div>:null}
     {notice?<p role="status" className={styles.quiet}>{notice}</p>:null}
     {saved!==null?<CorpCard><CorpBody>
-      <h2 id={key+'-saved'} className={styles.reviewTitle} tabIndex={-1}>{saved.removed&&!saved.added?w.removedSpots(saved.removed):w.saved(saved.added)}</h2>
-      {saved.added>0&&saved.removed?<p>{w.removedSpots(saved.removed)}</p>:null}
+      <h2 id={key+'-saved'} className={styles.reviewTitle} tabIndex={-1}>{editDraft?w.updatedDraft:saved.removed&&!saved.added?w.removedSpots(saved.removed):w.saved(saved.added)}</h2>
+      {(editDraft||saved.added>0)&&saved.removed?<p>{w.removedSpots(saved.removed)}</p>:null}
       <div className={styles.actions}>
         {saved.added>0||hasOpenings?<CorpButtonLink href={openingsHref}>{w.openings}</CorpButtonLink>:null}
         <CorpButtonLink kind="secondary" href={back}>{w.return}</CorpButtonLink>
@@ -221,19 +231,33 @@ export function BuildWeekForm({week,locations,positions,preferredLocation,back,l
             <span>{date(row.date)} · <CorpTime lang={lang}>{formatTimeRange(row.startTime,row.endTime)}</CorpTime> · {position(row.positionId)??w.noPosition}</span>
           </li>)}</ul></details>:null}
       </section>)}
-      <p className={styles.quiet}>{w.privateHelp}</p>
+      {review.review.retiredDrafts?.length?<section className={styles.site}>
+        <h3 className={styles.siteTitle}>{w.oldSpots}</h3>
+        <ul className={styles.list}>{review.review.retiredDrafts.map(row=><li key={row.id}>
+          <span>{date(row.date)} · <CorpTime lang={lang}>{formatTimeRange(row.startTime,row.endTime)}</CorpTime> · {position(row.positionId)??w.noPosition} · {w.removeSpots(row.count)}</span>
+        </li>)}</ul>
+      </section>:null}
+      <p className={styles.quiet}>{editDraft?w.editScope:w.privateHelp}</p>
       {review.problems.length>0?<p id={key+'-fix'} role="status">{w.fixBeforeSave}</p>:null}
       <div className={styles.actions}>
-        <CorpButton type="button" disabled={!!saving} aria-disabled={review.problems.length>0||undefined} aria-describedby={review.problems.length?key+'-fix':undefined} aria-busy={saving==='save'||undefined} onClick={()=>void save()}>{saving==='save'?w.saving:w.save}</CorpButton>
+        <CorpButton type="button" disabled={!!saving} aria-disabled={review.problems.length>0||undefined} aria-describedby={review.problems.length?key+'-fix':undefined} aria-busy={saving==='save'||undefined} onClick={()=>void save()}>{saving==='save'?w.saving:editDraft?w.saveChanges:w.save}</CorpButton>
         <CorpButton type="button" kind="secondary" disabled={!!saving} onClick={()=>returnToEditor()}>{w.edit}</CorpButton>
       </div>
     </div></CorpBody></CorpCard>:<form onSubmit={submitReview} autoComplete="off" aria-busy={!!saving}>
       <CorpCard><CorpBody>
         <div className={styles.stack}>
-          {hasOpenings?<CorpButtonLink href={openingsHref} kind="secondary">{w.openings}</CorpButtonLink>:null}
-          <CorpField label={w.location} htmlFor={key+'-location'}><SchedulePlanSelect id={key+'-location'} value={location} onChange={select}
-            options={locations.map(place=>({value:place.id,label:place.name}))}/></CorpField>
-          <p className={styles.quiet}>{w.picked(picked.size)}</p>
+          {editDraft?<div>
+            <p className={styles.siteTitle} id={key+'-location'} tabIndex={-1}>{name(location)}</p>
+            <p className={styles.quiet} id={key+'-spot-limit'}>{w.editScope} {w.spotLimit}</p>
+          </div>:<>
+            <CorpField label={w.location} htmlFor={key+'-location'}><SchedulePlanSelect id={key+'-location'} value={location} onChange={select}
+              options={locations.map(place=>({value:place.id,label:place.name}))}/></CorpField>
+            <p className={styles.quiet}>{w.picked(picked.size)}</p>
+            {editLinks[location]||hasOpenings?<div className={styles.actions}>
+              {editLinks[location]?<CorpButtonLink href={editLinks[location]} kind="secondary">{editLabel}</CorpButtonLink>:null}
+              {hasOpenings?<CorpButtonLink href={openingsHref} kind="secondary">{w.openings}</CorpButtonLink>:null}
+            </div>:null}
+          </>}
           {savedHours[location]?.length||previous[location]?.length?<div className={styles.actions}>
             {savedHours[location]?.length?<CorpButton type="button" kind="secondary" onClick={()=>importRows(savedHours)}>{w.savedHours}</CorpButton>:null}
             {previous[location]?.length?<CorpButton type="button" kind="secondary" onClick={()=>importRows(previous)}>{w.previous}</CorpButton>:null}
@@ -261,8 +285,11 @@ export function BuildWeekForm({week,locations,positions,preferredLocation,back,l
                 <CorpField label={w.position} htmlFor={key+'-position-'+i}><SchedulePlanSelect id={key+'-position-'+i} value={row.positionId??''}
                   onChange={value=>change(i,{positionId:value||null})}
                   options={[{value:'',label:w.noPosition},...positions.map(position=>({value:position.id,label:position.name}))]}/></CorpField>
-                <CorpField label={w.people} htmlFor={key+'-people-'+i}><input id={key+'-people-'+i} className="c-in" type="text" inputMode="numeric" pattern="[1-9]|[1-3][0-9]|40" maxLength={2} required
-                  value={row.people||''} onChange={e=>{if (/^[0-9]{0,2}$/.test(e.target.value)) change(i,{people:Number(e.target.value)});}}/></CorpField>
+                <CorpField label={editDraft?w.spots:w.people} htmlFor={key+'-people-'+i}>
+                  <input id={key+'-people-'+i} className={'c-in '+styles.peopleInput} type="number" inputMode="numeric"
+                    min={1} max={shiftPeopleLimit} step={1} required aria-describedby={editDraft?key+'-spot-limit':undefined}
+                    value={row.people||''} onChange={e=>change(i,{people:Number(e.target.value)})}/>
+                </CorpField>
               </div>
               {row.days.length>1?<details><summary>{w.override}</summary>
                 <div className={styles.actions}>{row.days.map(index=><CorpButton key={index} type="button" kind="secondary" aria-label={w.split+' · '+day(index)}
@@ -271,7 +298,7 @@ export function BuildWeekForm({week,locations,positions,preferredLocation,back,l
             </div>
           </fieldset>)}
           <div className={styles.actions}><CorpButton type="button" kind="secondary" onClick={()=>edit([...rows,empty()])}>{w.newShift}</CorpButton></div>
-          {locations.length>1?<details><summary>{w.copy}</summary><div className={styles.stack}>
+          {!editDraft&&locations.length>1?<details><summary>{w.copy}</summary><div className={styles.stack}>
             <CorpField label={w.which} htmlFor={key+'-copy'}><SchedulePlanSelect id={key+'-copy'} value={copy} onChange={setCopy} options={[
               {value:'week',label:w.whole},
               ...rows.map((_,i)=>({value:'row:'+i,label:w.shift+' '+(i+1)})),

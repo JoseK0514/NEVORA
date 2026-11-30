@@ -1,5 +1,5 @@
 import {describe, expect, it} from '@rstest/core';
-import {expandWeekPattern, parseBuildWeekRows, reviewBuildWeek} from './build-week';
+import {expandWeekPattern, parseBuildWeekRows, privateDraftPatterns, reviewBuildWeek, reviewPrivateDraft} from './build-week';
 
 const row = {locationId: 'main', date: '2026-12-01', startTime: '08:00', endTime: '16:00', positionId: 'barista', people: 2};
 const existing = {...row, id: '1', state: 'assigned' as const, count: 1};
@@ -63,6 +63,38 @@ describe('Build week', () => {
     const west = main.map(shift => ({...shift, locationId:'west', endTime:shift.date === '2026-12-05' && shift.startTime === '14:00' ? '17:00' : shift.endTime}));
     expect(parseBuildWeekRows('2026-11-30', [...main,...west])).toHaveLength(28);
     expect(main.find(shift=>shift.date==='2026-12-05'&&shift.startTime==='14:00')?.endTime).toBe('20:00');
+  });
+
+  it('reopens a saved weekend separately from weekdays and keeps an all-day override', () => {
+    const week = '2026-11-30';
+    const drafts = Array.from({length:7}, (_, index) => ({
+      ...row, date: '2026-12-0'+index, startTime:index===5?'00:00':'08:00', endTime:index===5?'24:00':'16:00',
+      remaining:index===6?2:1,
+    }));
+    drafts[0].date=week;
+    expect(privateDraftPatterns(week,drafts)).toEqual([
+      {days:[0,1,2,3,4],startTime:'08:00',endTime:'16:00',positionId:'barista',people:1},
+      {days:[5],startTime:'00:00',endTime:'24:00',positionId:'barista',people:1},
+      {days:[6],startTime:'08:00',endTime:'16:00',positionId:'barista',people:2},
+    ]);
+  });
+
+  it('replaces the old private spots without borrowing from assignments or request openings', () => {
+    const draft = {...existing,id:'private',state:'private' as const,reducible:true,count:2};
+    const requests = {...existing,id:'requests',state:'requests' as const,reducible:true};
+    const revised = {...row,startTime:'09:00',endTime:'17:00',people:1};
+    const result = reviewPrivateDraft([revised],[existing,draft,requests]);
+    expect(result.total).toBe(1);
+    expect(result.reductions).toEqual([{id:'private',count:2,covered:false}]);
+    expect(result.retiredDrafts?.map(item=>item.id)).toEqual(['private']);
+  });
+
+  it('keeps distinct positions and rejects 41 spots when saving a draft', () => {
+    const old = {...existing,id:'private',state:'private' as const,reducible:true,count:40};
+    const revised = {...row,positionId:null,people:40};
+    expect(reviewPrivateDraft([revised],[old])).toMatchObject({total:40,reductions:[{id:'private',count:40}]});
+    expect(parseBuildWeekRows('2026-11-30',[revised])).toHaveLength(1);
+    expect(()=>parseBuildWeekRows('2026-11-30',[{...revised,people:41}])).toThrow('INVALID_WEEK_PLAN');
   });
 
   it('admits overnight shifts, rejects duplicate staffing rows and keeps the week boundary', () => {

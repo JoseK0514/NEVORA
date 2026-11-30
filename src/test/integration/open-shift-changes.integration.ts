@@ -1,4 +1,4 @@
-import {previewBuildWeek,readBuildWeek,saveBuildWeek,movePlanOpening} from '../../lib/data/build-week.server';
+import {previewBuildWeek,readBuildWeek,saveBuildWeek,movePlanOpening,savedPrivateDraft} from '../../lib/data/build-week.server';
 import {assignPlanOpening,changeOwnPlanRequest,readOwnPlanRequests,readPlanPeople} from '../../lib/data/schedule-plan-requests.server';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it, rs } from '@rstest/core';
@@ -258,6 +258,44 @@ it('saves a private two-location plan once and closes losing requests only when 
   await publishScheduleWithRevision({weekStart:week,locationId:'loc-1',managerId:f.owner.employee.id},f.db.executor);
   expect(await readOwnPlanRequests(selected,true,f.db.executor)).toMatchObject([{id:opening.id,requestState:'APPROVED',published:true}]);
   expect((await readEmployeeSchedule(selected,week,f.db.executor)).shifts).toHaveLength(1);
+});
+
+it('edits private draft terms once, preserves request and other-location spots, and rejects stale and oversized edits', async () => {
+  const executor=f.db.executor, week='2035-11-19';
+  const original={locationId:'loc-1',date:week,startTime:'08:00',endTime:'12:00',positionId:'barista',people:2};
+  const requestRow={...original,date:'2035-11-24',people:1};
+  const otherRow={...original,locationId:'loc-2'};
+  const rows=[original,requestRow,otherRow];
+  const firstReview=await previewBuildWeek(f.owner,week,rows,executor);
+  await saveBuildWeek(f.owner,week,rows,firstReview.version,randomUUID(),executor);
+  const before=(await readBuildWeek(f.owner,week,undefined,executor)).snapshot.openings;
+  const request=before.find(item=>item.date===requestRow.date)!;
+  await movePlanOpening(f.owner,request.id,'REQUESTS',executor);
+  await changeOwnPlanRequest(first,request.id,'REQUEST',executor);
+  const read=(await readBuildWeek(f.owner,week,undefined,executor)).snapshot.openings;
+  const draft=savedPrivateDraft(week,read,'loc-1')!;
+  const pendingBefore=await readOwnPlanRequests(first,true,executor);
+  expect(pendingBefore.find(item=>item.id===request.id)?.requestState).toBe('PENDING');
+  expect(draft.rows).toEqual([{days:[0],startTime:'08:00',endTime:'12:00',positionId:'barista',people:2}]);
+
+  const edited={...original,startTime:'09:00',endTime:'13:00',people:40};
+  await expect(previewBuildWeek(f.owner,week,[{...edited,people:41}],executor,draft.revision)).rejects.toThrow('INVALID_WEEK_PLAN');
+  await expect(previewBuildWeek(f.owner,week,[edited,otherRow],executor,draft.revision)).rejects.toThrow('INVALID_WEEK_PLAN');
+  const reviewed=await previewBuildWeek(f.owner,week,[edited],executor,draft.revision);
+  expect(reviewed.review).toMatchObject({total:40,retiredDrafts:[{count:2}]});
+  const operation=randomUUID();
+  const save=()=>saveBuildWeek(f.owner,week,[edited],reviewed.version,operation,executor,'reconcile',draft.revision);
+  expect(await save()).toEqual({added:40,removed:2});
+  expect(await save()).toEqual({added:40,removed:2});
+  await expect(previewBuildWeek(f.owner,week,[edited],executor,draft.revision)).rejects.toThrow('BUILD_WEEK_CHANGED');
+  const after=(await readBuildWeek(f.owner,week,undefined,executor)).snapshot.openings;
+  expect(after).toHaveLength(3);
+  expect(after.find(item=>item.id===request.id)).toMatchObject({state:'REQUESTS',remaining:1});
+  expect(after.find(item=>item.locationId==='loc-2')).toEqual(before.find(item=>item.locationId==='loc-2'));
+  expect(savedPrivateDraft(week,after,'loc-1')?.rows).toEqual([
+    {days:[0],startTime:'09:00',endTime:'13:00',positionId:'barista',people:40},
+  ]);
+  expect(await readOwnPlanRequests(first,true,executor)).toEqual(pendingBefore);
 });
 
 it('blocks a short turnaround, asks for overtime review and leaves other requests pending while a spot remains', async () => {

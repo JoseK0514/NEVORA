@@ -14,6 +14,7 @@ export type BuildWeekReviewRow = BuildWeekRow & {
 export type BuildWeekReview = {
   rows: BuildWeekReviewRow[]; outsidePlan: PlannedSupply[]; total: number;
   reductions:{id:string;count:number;covered:boolean}[];
+  retiredDrafts?: PlannedSupply[];
 };
 
 export const buildWeekLimit = 350;
@@ -54,6 +55,51 @@ export function expandWeekPattern(week: string, locationId: string, patterns: re
     ...pattern, endTime:pattern.startTime==='00:00'&&pattern.endTime==='00:00'?'24:00':pattern.endTime,
     date: addDays(week,day), locationId,
   })));
+}
+
+/** Turn persisted private spots back into rows, keeping weekdays and weekends independently editable. */
+export function privateDraftPatterns(week: string, openings: readonly (ShiftTerms & {remaining:number})[]): BuildWeekPattern[] {
+  const dates = Array.from({length:7}, (_,index)=>addDays(week,index));
+  const totals = new Map<string,BuildWeekRow>();
+  for (const opening of openings) {
+    const {locationId,date,startTime,positionId,remaining} = opening;
+    const endTime = opening.endTime==='24:00' && startTime!=='00:00' ? '00:00' : opening.endTime;
+    const row = {locationId,date,startTime,endTime,positionId,people:remaining};
+    const key = buildWeekKey(row);
+    const total = totals.get(key);
+    if (total) total.people += remaining;
+    else totals.set(key,row);
+  }
+  const patterns = new Map<string,BuildWeekPattern>();
+  for (const {date,startTime,endTime,positionId,people} of totals.values()) {
+    const day = dates.indexOf(date);
+    const key = JSON.stringify([day<5,startTime,endTime,positionId,people]);
+    const existing = patterns.get(key);
+    if (existing) existing.days.push(day);
+    else patterns.set(key,{days:[day],startTime,endTime,positionId,people});
+  }
+  return [...patterns.values()].map(pattern=>({...pattern,days:pattern.days.sort((a,b)=>a-b)}));
+}
+
+/** An edit replaces private spots at one location. Exact positions matter, even when no position is specified. */
+export function reviewPrivateDraft(rows: readonly BuildWeekRow[], existing: readonly PlannedSupply[]): BuildWeekReview {
+  const edits = rows.map(row=>({...row,assigned:0,private:0,requests:0,inactive:0,add:row.people,reduce:0,excess:0}));
+  const byTerms = new Map(edits.map(row=>[buildWeekKey(row),row]));
+  const reductions: BuildWeekReview['reductions'] = [];
+  const retiredDrafts: PlannedSupply[] = [];
+  for (const draft of existing) {
+    if (draft.state!=='private' || !draft.reducible) continue;
+    const match = byTerms.get(buildWeekKey(draft));
+    const kept = Math.min(draft.count,match?.add??0);
+    const removed = draft.count-kept;
+    if (match) {
+      match.private += draft.count;
+      match.add -= kept;
+      match.reduce += removed;
+    } else retiredDrafts.push(draft);
+    if (removed) reductions.push({id:draft.id,count:removed,covered:false});
+  }
+  return {rows:edits, outsidePlan:[], retiredDrafts, reductions,total:edits.reduce((sum,row)=>sum+row.add,0)};
 }
 
 /** Reconcile planned headcount with current supply. Position-specific demand gets

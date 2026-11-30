@@ -8,7 +8,7 @@ import type {SessionMutationProof} from '../shift-changes/types';
 import {assertOperationalAccess, operationalScopeStatements} from '../company-access/operational-scope.server';
 import {workforcePermissionStatements} from '../workforce/authority.server';
 import {
-  buildWeekKey, parseBuildWeekRows, reviewBuildWeek, type BuildWeekReview, type PlannedSupply, type ShiftTerms,
+  buildWeekKey, parseBuildWeekRows, privateDraftPatterns, reviewBuildWeek, reviewPrivateDraft, type BuildWeekReview, type PlannedSupply, type ShiftTerms,
 } from '../scheduling/build-week';
 import {scheduleWeekLockStatements} from './notification-transactions';
 import {neonNotificationExecutor} from './sql-executor';
@@ -30,6 +30,12 @@ export const buildUuid = (value:unknown):value is string =>
   typeof value === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
 const hash = (value:unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const idsFor = (values:string[]) => [...new Set(values)].sort();
+
+export function savedPrivateDraft(week:string, openings:readonly PlanOpening[], locationId:string) {
+  const privateOpenings = openings.filter(opening=>opening.locationId===locationId && opening.state==='PRIVATE');
+  if (!privateOpenings.length) return null;
+  return {revision:hash(privateOpenings),rows:privateDraftPatterns(week,privateOpenings)};
+}
 export const planEmployeeLock = (id:string):SqlStatement => ({
   text:'SELECT id FROM employees WHERE id=$1 FOR SHARE',values:[id],
 });
@@ -100,8 +106,11 @@ function planScope(proof:SessionMutationProof, access:Admission, locations:reado
   return operationalScopeStatements(proof,access.workspace,{kind:'LOCATIONS',locationIds:locations},access.authority);
 }
 
-async function reviewed(proof:SessionMutationProof, week:string, input:unknown, executor:SqlExecutor) {
+async function reviewed(proof:SessionMutationProof, week:string, input:unknown, executor:SqlExecutor, editRevision?:string) {
   const rows = parseBuildWeekRows(week,input);
+  const editing = editRevision !== undefined;
+  if (editing && (typeof editRevision!=='string'||!/^[a-f0-9]{64}$/.test(editRevision)||
+    rows.some(row=>row.locationId!==rows[0].locationId))) throw new Error('INVALID_WEEK_PLAN');
   const read = await readBuildWeek(proof,week,idsFor(rows.map(row=>row.locationId)),executor);
   const {snapshot} = read;
   const problems = rows.flatMap(row => {
@@ -115,16 +124,18 @@ async function reviewed(proof:SessionMutationProof, week:string, input:unknown, 
     }
     return code ? [{row,code}] : [];
   });
-  const review = reviewBuildWeek(rows,snapshot.supplies);
-  return {...read,review,rows,problems,version:hash([read.access.workspace.timeZone,rows,snapshot])};
+  const draftChanged = editing && savedPrivateDraft(week,snapshot.openings,rows[0].locationId)?.revision!==editRevision;
+  const review = editing ? reviewPrivateDraft(rows,snapshot.supplies) : reviewBuildWeek(rows,snapshot.supplies);
+  return {...read,review,rows,problems,draftChanged,version:hash([read.access.workspace.timeZone,rows,snapshot,editRevision])};
 }
 
 export type BuildReviewResult = {review:BuildWeekReview;version:string;
   problems:{row:ShiftTerms;code:'location'|'position'|'archived'|'time'}[]};
 
 export async function previewBuildWeek(proof:SessionMutationProof, week:string, input:unknown,
-  executor:SqlExecutor=neonNotificationExecutor()):Promise<BuildReviewResult> {
-  const {review,version,problems} = await reviewed(proof,week,input,executor);
+  executor:SqlExecutor=neonNotificationExecutor(),editRevision?:string):Promise<BuildReviewResult> {
+  const {review,version,problems,draftChanged} = await reviewed(proof,week,input,executor,editRevision);
+  if (draftChanged) throw new Error('BUILD_WEEK_CHANGED');
   return {review,version,problems};
 }
 
@@ -136,15 +147,15 @@ export const planReceipt = (workspaceId:string, operationId:string, actorId:stri
 });
 
 export async function saveBuildWeek(proof:SessionMutationProof, week:string, input:unknown, version:string, operationId:string,
-  executor:SqlExecutor=neonNotificationExecutor(),mode:'reconcile'|'add-one'='reconcile'):Promise<BuildSaveResult> {
+  executor:SqlExecutor=neonNotificationExecutor(),mode:'reconcile'|'add-one'='reconcile',editRevision?:string):Promise<BuildSaveResult> {
   if (!buildUuid(operationId)||!/^[a-f0-9]{64}$/.test(version)) throw new Error('INVALID_WEEK_PLAN');
-  const command = await reviewed(proof,week,input,executor);
+  const command = await reviewed(proof,week,input,executor,editRevision);
   const {access,locations,review,snapshot,rows,problems} = command;
   const {workspace} = access;
   const actor = proof.employee.id;
   const guards = planScope(proof,access,locations);
-  if (mode==='add-one' && (rows.length!==1||rows[0].people!==1)) throw new Error('INVALID_WEEK_PLAN');
-  const requestHash = hash([week,rows,mode]);
+  if (mode==='add-one' && (rows.length!==1||rows[0].people!==1||editRevision!==undefined)) throw new Error('INVALID_WEEK_PLAN');
+  const requestHash = hash(editRevision===undefined?[week,rows,mode]:[week,rows,mode,editRevision]);
   const receiptQuery = {text:'SELECT actor_id,command_hash,result FROM schedule_plan_receipts WHERE workspace_id=$1 AND id=$2',
     values:[workspace.id,operationId]};
   const replay = async () => {
@@ -156,7 +167,7 @@ export async function saveBuildWeek(proof:SessionMutationProof, week:string, inp
   };
   const prior = await replay();
   if (prior) return prior;
-  if (version!==command.version || problems.length) throw new Error('BUILD_WEEK_CHANGED');
+  if (version!==command.version || problems.length || command.draftChanged) throw new Error('BUILD_WEEK_CHANGED');
   const reductions = new Map(mode==='reconcile'?review.reductions.map(item=>[item.id,item]):[]);
   const remainingPublic = new Map<string,string>();
   for (const opening of snapshot.openings) {

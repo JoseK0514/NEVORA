@@ -189,7 +189,7 @@ function OpeningRow({opening,people,applicants,position,lang,intakeOpen,canPubli
 export function PlanOpenings({openings,locations,positions,applicants,people,intakeOpen,lang,preferredLocation,publishLocations,editPlan}:{
   openings:PlanOpening[];locations:{id:string;name:string}[];positions:{id:string;name:string}[];
   applicants:PlanApplicant[];people:PlanPerson[];intakeOpen:boolean;lang:Language;
-  preferredLocation?:string;publishLocations:string[];editPlan:{href:string;label:string};
+  preferredLocation?:string;publishLocations:string[];editPlan:{href:string;label:string;drafts:Record<string,string>;draftLabel:string};
 }) {
   const [message,setMessage]=useState('');
   const [selection,setSelection]=useState(preferredLocation??'');
@@ -197,6 +197,7 @@ export function PlanOpenings({openings,locations,positions,applicants,people,int
   const w=copy[lang];
   const selected=locations.find(location=>location.id===selection)??locations.find(location=>openings.some(opening=>opening.locationId===location.id));
   const group=openings.filter(opening=>opening.locationId===selected?.id);
+  const editHref=selected&&editPlan.drafts[selected.id];
   const canPublish=!!selected&&publishLocations.includes(selected.id);
   return <CorpCard id="week-openings" ariaLabel={w.title}>
     <CorpBody><div className={styles.stack}>
@@ -211,7 +212,7 @@ export function PlanOpenings({openings,locations,positions,applicants,people,int
         applicants={applicants.filter(person=>person.openingId===opening.id)}
         people={people.filter(person=>person.locationIds.includes(opening.locationId)&&(!opening.positionId||person.positionIds.includes(opening.positionId)))}
         onSaved={setMessage}/>)}</ul>:<p>{w.empty}</p>}
-      <div className={styles.actions}><CorpButtonLink href={editPlan.href} kind="secondary">{editPlan.label}</CorpButtonLink></div>
+      <div className={styles.actions}><CorpButtonLink href={editHref||editPlan.href} kind="secondary">{editHref?editPlan.draftLabel:editPlan.label}</CorpButtonLink></div>
     </div></CorpBody>
   </CorpCard>;
 }

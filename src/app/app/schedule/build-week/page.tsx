@@ -7,14 +7,14 @@ import {moduleEnabled} from '@/lib/workspace-presentation/current.server';
 import {reportServerError} from '@/lib/server-error';
 import {isManagementAuthorizationError} from '@/lib/data/management-session';
 import {isOperationalAuthorizationError} from '@/lib/company-access/operational-scope.server';
-import {readBuildWeek} from '@/lib/data/build-week.server';
+import {readBuildWeek,savedPrivateDraft} from '@/lib/data/build-week.server';
 import {readPlanPeople} from '@/lib/data/schedule-plan-requests.server';
 import {getWorkspace} from '@/lib/data/workspaces';
 import {listWorkforcePermissions} from '@/lib/workforce/authority.server';
 import {listCoverageWindows,listLocationStaffingSettings} from '@/lib/data/schedule-health';
 import {rosterHref,rosterReturnHref} from '@/lib/scheduling/roster-return';
 import {weekRange} from '../schedule-copy';
-import {CorpButtonLink,CorpErrorCard,CorpPage,CorpTitle} from '@/components/corp/corp';
+import {CorpBody,CorpButtonLink,CorpCard,CorpErrorCard,CorpPage,CorpTitle} from '@/components/corp/corp';
 import {BuildWeekForm,type BuildWeekSeeds} from '@/components/build-week-form';
 import {PlanOpenings} from '@/components/plan-openings';
 import {safeBuildId,type BuildWeekPattern} from '@/lib/scheduling/build-week';
@@ -37,8 +37,10 @@ export default async function BuildWeekPage({searchParams}:{searchParams:Promise
   const returnTo=rosterReturnHref(params.rosterReturn);
   const back=returnTo??rosterHref(week,safeBuildId(params.locationId)?params.locationId:undefined);
   const openingsOnly=params.view==='openings';
+  const editing=params.view==='edit';
   const buildTitle=lang==='es'?'Planificar semana':'Build week';
-  const title=openingsOnly?(lang==='es'?'Turnos sin asignar':'Unassigned shifts'):buildTitle;
+  const editTitle=lang==='es'?'Editar borrador guardado':'Edit saved draft';
+  const title=openingsOnly?(lang==='es'?'Turnos sin asignar':'Unassigned shifts'):editing?editTitle:buildTitle;
   const schedule=lang==='es'?'Volver al horario':'Back to Schedule';
   const context=new URLSearchParams({week,...(params.locationId?{locationId:params.locationId}:{}),...(returnTo?{rosterReturn:returnTo}:{})});
   const editorHref='/app/schedule/build-week?'+context;
@@ -51,12 +53,24 @@ export default async function BuildWeekPage({searchParams}:{searchParams:Promise
   const load = async () => {
     const current=await readBuildWeek(proof,week);
     const {snapshot,locations}=current;
+    const privateLocations=new Set(snapshot.openings.filter(opening=>opening.state==='PRIVATE').map(opening=>opening.locationId));
+    const editLinks=Object.fromEntries(snapshot.locations.filter(location=>privateLocations.has(location.id)).map(location=>{
+      const query=new URLSearchParams(context);
+      query.set('locationId',location.id);
+      query.set('view','edit');
+      return [location.id,'/app/schedule/build-week?'+query];
+    }));
+    if (editing) {
+      const location=snapshot.locations.find(item=>item.id===params.locationId);
+      const editDraft=location && savedPrivateDraft(week,snapshot.openings,location.id);
+      return {view:'build' as const,snapshot,editLinks,editDraft,savedHours:{},previous:{}};
+    }
     if (openingsOnly) {
       const [people,intakeOpen,capabilities]=await Promise.all([
         readPlanPeople(proof,week,locations),moduleEnabled('marketplace'),listWorkforcePermissions(proof),
       ]);
       const publishLocations=capabilities.permissions.filter(grant=>grant.permission==='PUBLISH_SCHEDULE').map(grant=>grant.locationId);
-      return {view:'openings' as const,snapshot,people,intakeOpen,publishLocations};
+      return {view:'openings' as const,snapshot,people,intakeOpen,publishLocations,editLinks};
     }
     const [prior,windows,settings]=await Promise.all([
       readBuildWeek(proof,previousWeek,locations),listCoverageWindows(),listLocationStaffingSettings(),
@@ -82,7 +96,7 @@ export default async function BuildWeekPage({searchParams}:{searchParams:Promise
         positionId:item.positionId,people:Math.min(40,item.count)}});
     }
     for (const item of priorCounts.values()) add(previous,item.locationId,item.row);
-    return {view:'build' as const,snapshot,savedHours,previous};
+    return {view:'build' as const,snapshot,savedHours,previous,editLinks,editDraft:null};
   };
   const result=await load().then(value=>({state:'ready' as const,value})).catch(error=>{
     if (isOperationalAuthorizationError(error)||isManagementAuthorizationError(error)) return {state:'access' as const};
@@ -98,12 +112,19 @@ export default async function BuildWeekPage({searchParams}:{searchParams:Promise
       action={<CorpButtonLink native href={openingsOnly?openingsHref:editorHref}>{lang==='es'?'Volver a intentar':'Try again'}</CorpButtonLink>}/>);
   }
   const data=result.value,{snapshot}=data;
-  if (data.view==='build') return frame(<BuildWeekForm week={week} preferredLocation={params.locationId??''} back={back} lang={lang}
+  if (data.view==='build') {
+    if (editing&&!data.editDraft) return frame(<CorpCard footer={
+      <CorpButtonLink href={openingsHref}>{lang==='es'?'Ver turnos sin asignar':'View unassigned shifts'}</CorpButtonLink>}>
+      <CorpBody>{lang==='es'?'No hay un borrador privado en esta localidad.':'There’s no private draft at this location.'}</CorpBody>
+    </CorpCard>);
+    return frame(<BuildWeekForm key={week+':'+(params.locationId??'')+':'+editing} week={week} preferredLocation={params.locationId??''} back={back} lang={lang}
     locations={snapshot.locations} positions={snapshot.positions} savedHours={data.savedHours} previous={data.previous}
-    openingsHref={openingsHref} hasOpenings={snapshot.openings.length>0}/>);
+    openingsHref={openingsHref} hasOpenings={snapshot.openings.length>0}
+    editLinks={data.editLinks} editLabel={editTitle} editDraft={data.editDraft||undefined}/>);
+  }
   const {people,intakeOpen,publishLocations}=data;
   return frame(<PlanOpenings openings={snapshot.openings} locations={snapshot.locations} positions={snapshot.positions}
     applicants={people.applicants} people={people.people} intakeOpen={intakeOpen} lang={lang}
     preferredLocation={params.locationId} publishLocations={publishLocations}
-    editPlan={{href:editorHref,label:buildTitle}}/>);
+    editPlan={{href:editorHref,label:buildTitle,drafts:data.editLinks,draftLabel:editTitle}}/>);
 }

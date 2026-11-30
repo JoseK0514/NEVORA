@@ -24,16 +24,16 @@ function failure(error:unknown):Failure {
   return {status:'error',code:'unavailable'};
 }
 
-export async function reviewBuildWeekAction(week:string,rows:unknown):Promise<{status:'ready';value:BuildReviewResult}|Failure> {
+export async function reviewBuildWeekAction(week:string,rows:unknown,editRevision?:string):Promise<{status:'ready';value:BuildReviewResult}|Failure> {
   const proof=await requireSessionMutationProof();
-  try {return {status:'ready',value:await previewBuildWeek(proof,week,rows)};}
+  try {return {status:'ready',value:await previewBuildWeek(proof,week,rows,undefined,editRevision)};}
   catch(error){return failure(error);}
 }
 
-export async function saveBuildWeekAction(week:string,rows:unknown,version:string,operationId:string) {
+export async function saveBuildWeekAction(week:string,rows:unknown,version:string,operationId:string,editRevision?:string) {
   const proof=await requireSessionMutationProof();
   try {
-    const saved=await saveBuildWeek(proof,week,rows,version,operationId);
+    const saved=await saveBuildWeek(proof,week,rows,version,operationId,undefined,'reconcile',editRevision);
     revalidatePath('/app/schedule');
     return {status:'saved' as const,...saved};
   } catch(error){return failure(error);}
