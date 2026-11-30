@@ -319,19 +319,23 @@ it('blocks a short turnaround, asks for overtime review and leaves other request
   const profile={...fictionalProfile(),minimumRest:configured({minutes:660,timeBasis:'ELAPSED'}),
     projectedOvertime:configured({weeklyMinutes:60,timeBasis:'ELAPSED',routing:'MANAGER_REVIEW'})};
   await f.q('UPDATE employee_scheduling_settings SET operational_rule_profile=$1 WHERE employee_id=$2',[JSON.stringify(profile),first.employee.id]);
-  const command={openingId:opening.id,employeeId:first.employee.id,operationId:randomUUID(),request:true};
-  await expect(assignPlanOpening(f.owner,{...command,confirmWarnings:true},executor)).rejects.toMatchObject({
-    code:'MIN_REST',details:{actualRestMinutes:540,requiredRestMinutes:660,previousEndLocal:'2035-12-16T23:00',nextStartLocal:'2035-12-17T08:00'},
-  });
-  expect((await readOwnPlanRequests(first,true,executor)).find(row=>row.id===opening.id)?.requestState).toBe('PENDING');
-  await f.q("UPDATE shifts SET end_time='20:30' WHERE id='rest-prev-shift'");
-  expect(await assignPlanOpening(f.owner,{...command,confirmWarnings:false},executor)).toMatchObject({
-    status:'warnings',codes:['AVAILABILITY_NOT_SUBMITTED','PROJECTED_OVERTIME_REVIEW'],
-  });
-  expect(await assignPlanOpening(f.owner,{...command,confirmWarnings:true},executor)).toEqual({status:'saved'});
-  expect((await readOwnPlanRequests(second,true,executor)).find(row=>row.id===opening.id)).toMatchObject({requestState:'PENDING',remaining:1});
-  expect(await assignPlanOpening(f.owner,{openingId:opening.id,employeeId:second.employee.id,operationId:randomUUID(),
-    request:true,confirmWarnings:true},executor)).toEqual({status:'saved'});
+  try {
+    const command={openingId:opening.id,employeeId:first.employee.id,operationId:randomUUID(),request:true};
+    await expect(assignPlanOpening(f.owner,{...command,confirmWarnings:true},executor)).rejects.toMatchObject({
+      code:'MIN_REST',details:{actualRestMinutes:540,requiredRestMinutes:660,previousEndLocal:'2035-12-16T23:00',nextStartLocal:'2035-12-17T08:00'},
+    });
+    expect((await readOwnPlanRequests(first,true,executor)).find(row=>row.id===opening.id)?.requestState).toBe('PENDING');
+    await f.q("UPDATE shifts SET end_time='20:30' WHERE id='rest-prev-shift'");
+    expect(await assignPlanOpening(f.owner,{...command,confirmWarnings:false},executor)).toMatchObject({
+      status:'warnings',codes:['AVAILABILITY_NOT_SUBMITTED','PROJECTED_OVERTIME_REVIEW'],
+    });
+    expect(await assignPlanOpening(f.owner,{...command,confirmWarnings:true},executor)).toEqual({status:'saved'});
+    expect((await readOwnPlanRequests(second,true,executor)).find(row=>row.id===opening.id)).toMatchObject({requestState:'PENDING',remaining:1});
+    expect(await assignPlanOpening(f.owner,{openingId:opening.id,employeeId:second.employee.id,operationId:randomUUID(),
+      request:true,confirmWarnings:true},executor)).toEqual({status:'saved'});
+  } finally {
+    await f.q('UPDATE employee_scheduling_settings SET operational_rule_profile=$1 WHERE employee_id=$2',[JSON.stringify(fictionalProfile()),first.employee.id]);
+  }
 });
 
 
@@ -524,11 +528,12 @@ it('shows the Owner a Saturday coverage note with complete published history and
 });
 
 it.each([true, false])('reserves a claim for the Owner when enabled (already published=%s)', async alreadyPublished => {
-  const posting = post(alreadyPublished ? '2035-12-04' : '2035-12-11');
-  const weekStart = alreadyPublished ? '2035-12-03' : '2035-12-10';
+  const posting = post(alreadyPublished ? '2036-03-04' : '2035-12-11');
+  const weekStart = alreadyPublished ? '2036-03-03' : '2035-12-10';
   if (alreadyPublished) {
     await f.q("INSERT INTO schedules(id,location_id,week_start,created_by) VALUES('publish-before-claim','loc-1',$1,'owner')", [weekStart]);
-    await publishRevision({ locationId: 'loc-1', weekStart, managerId: 'owner', proof: f.owner }, f.db.executor);
+    await f.q("INSERT INTO shifts(id,schedule_id,employee_id,date,start_time,end_time) VALUES('published-before-claim','publish-before-claim','other',$1,'08:00','12:00')", [weekStart]);
+    expect(await publishRevision({ locationId: 'loc-1', weekStart, managerId: 'owner', proof: f.owner }, f.db.executor)).toMatchObject({published: true});
   }
   expect(await readOpenShiftOwnerConfirmation(f.owner, f.db.executor)).toBe(false);
   await expect(saveOpenShiftOwnerConfirmation(first, true, f.db.executor)).rejects.toThrow();
@@ -596,8 +601,9 @@ it('clears a reservation when the Owner removes the pending assignment', async (
   const posting = post('2036-01-15');
   await saveOpenShiftOwnerConfirmation(f.owner, true, f.db.executor);
   try {
-    await executeOpenShift(f.owner, posting, f.db.executor);
+    expect(await executeOpenShift(f.owner, posting, f.db.executor)).toEqual({state: 'posted', id: posting.id});
     const receipt = await executeOpenShift(first, claim(posting.id), f.db.executor);
+    expect(receipt).toMatchObject({state: 'claimed', visibility: 'pending'});
     if (receipt.state !== 'claimed') throw new Error('Claim did not commit');
     const shift = (await getShiftForManagement(receipt.assignmentId, f.db.executor))!;
     expect(await deleteShift(shift.id, f.owner, f.db.executor, shift.reviewVersion)).toBe(true);
