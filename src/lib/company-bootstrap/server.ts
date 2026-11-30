@@ -71,7 +71,6 @@ async function runtimeRoles(client:BootstrapClient,spec:PendingCompanySpec){
   if(role===spec.app)await client.query(`GRANT EXECUTE ON FUNCTION nevora_commerce_apply_capacity(text,text,text,integer) TO ${role.name}`);
   if(role===spec.app)await client.query(`GRANT EXECUTE ON FUNCTION conversation_apply(text,text,text,jsonb,text) TO ${role.name}`);
   if(role===spec.app&&quoted)await client.query(`GRANT SELECT,INSERT,UPDATE,DELETE ON ${quoted} TO ${role.name}`);
-  await client.query(`GRANT SELECT ON nevora_shift_absence_projection TO ${role.name}`);
   if(role===spec.app){
    await client.query(`REVOKE ALL ON shift_absence_events FROM ${role.name}; REVOKE INSERT,UPDATE,DELETE,TRUNCATE ON nevora_shift_absence_projection FROM ${role.name};
      GRANT EXECUTE ON FUNCTION nevora_shift_absence_command(uuid,text,text,text,text,date,date,text,text,integer,text,text,jsonb,text),

@@ -56,6 +56,8 @@ it('runs the canonical company SQL and Worker commerce connection using only a r
  const e=await enrollment(),db=getWorkspaceDb(e.binding),material=await readWorkerEnrollmentMaterial(e.binding);
  expect(await db.query({text:'SELECT current_user::text AS login',values:[]})).toEqual([{login:e.request.loginRole}]);
  expect(await readQueueHealth(db,'test')).toMatchObject({workspaceId:e.request.workspaceId});
+ expect(await db.query({text:'SELECT count(*)::int AS count FROM nevora_shift_absence_projection',values:[]})).toEqual([{count:0}]);
+ expect(await db.query({text:"SELECT has_any_column_privilege(current_user,'shift_absence_events','SELECT') AS can_read_audit",values:[]})).toEqual([{can_read_audit:false}]);
  await expect(db.query({text:'SELECT * FROM employee_credentials',values:[]})).rejects.toMatchObject({code:'42501'});
  rs.stubEnv('NEVORA_WORKSPACE_MODE','isolated');rs.stubEnv('NEVORA_COMMERCE_API_ORIGIN','https://fictional-commerce.example.invalid');rs.stubEnv('NEVORA_COMMERCE_WORKER_BINDING_KEY',undefined);rs.stubEnv('NEVORA_COMMERCE_BINDING_KEY',undefined);
  const connection=await withWorkspaceBinding(e.binding,isolatedCommerceConnection);expect(connection.role).toBe('WORKER');expect(connection.secret).toBe(material.commerceWorkerSecret);expect(connection.secret).not.toBe(workspaceInstanceSecret(ownerRoot,e.request));
