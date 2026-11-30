@@ -115,7 +115,7 @@ manager when the required action is unavailable.
 
 ## View pay and manage your account
 
-Open **Pay** or **My pay** to download your issued statements. Check the provider, period and payday before opening a PDF. The history link opens earlier statements generated in NEVORA. If a statement is missing or the amount needs review, ask the person who handles payroll at your company. You can request an hours correction from **Time**.
+Open **Pay** or **My pay** to download your issued statements. Choose the period and payday you want. If your employer included an issuer, its name appears with the document. The history link opens earlier statements generated in NEVORA. If a statement is missing or the amount needs review, ask the person who handles payroll at your company. You can request an hours correction from **Time**.
 
 **Requests** links to time corrections in **Time** and agreed-hours changes in **Availability**. To find an older swap or callout, open **Shift changes and callouts** and choose its submission month. Back from an individual decision returns to that month. Back from the list returns to Requests when you started there.
 

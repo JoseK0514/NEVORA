@@ -261,11 +261,19 @@ reached**, or needs a hire date. It shows no money and doesn't decide
 eligibility; confirm with your payroll provider or counsel before paying between
 November 15 and December 15 (exemption filings are due December 1).
 
-1. In **Timecards**, finish corrections and approve and finalize the timecards for the period.
-2. Open **Time exports** and check the people, period and time basis. The standard recorded-time CSV shows elapsed hours including breaks, break hours separately and the exact original durations. Give your payroll provider the file and any break-treatment information they require.
-3. If a timecard changes, use the receipt history to identify the earlier file. Review and finalize the corrected timecard, then reconcile the replacement with your provider. The original file stays available.
-4. After your provider issues a statement, open **Pay statements → Share issued PDF**. Choose the employee, enter the period and payday, and add the optional issuer and reference if available. Attach their original static PDF, check the recipient and confirm sharing. Wait for **Statement shared.** before treating the upload as complete.
-5. The employee can now download that document from **Pay**. Earlier NEVORA statements remain available through the history link. Your payroll provider handles calculations, payments and corrections to issued documents.
+### Share an employee’s pay statement
+
+1. Open **Pay statements**. Under **Issued pay statements**, choose the employee who should receive the document.
+2. Enter the period and payday. Attach the employee’s original static PDF. The issuer and reference are optional.
+3. Check the confirmation box and select **Share issued statement**. Wait for **Statement shared.** The employee can download the original from **Pay**. Earlier statements remain available through the history link.
+
+You can share an existing pay stub as soon as you have the PDF.
+
+### Export recorded hours
+
+1. In **Timecards**, finish corrections, approve the timecards and finalize the people and period you need.
+2. In **Time exports**, check the people, dates and time basis. The standard recorded-time CSV shows elapsed hours including breaks, break hours separately and the original durations.
+3. If a timecard changes, review and finalize the correction. Use the receipt history to find the original file. If you shared it, tell the recipient which export replaces it.
 
 ## When information is unavailable
 
