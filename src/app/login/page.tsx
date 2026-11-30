@@ -92,7 +92,7 @@ export default async function LoginPage({
             * amber means wait, green is done; each note leads with its icon. */}
           {error ? <BCallout tone={wait ? "amber" : "red"} icon={wait ? "wait" : "stop"} id="login-error" role="alert" title={error.title ?? undefined}>{withEmail(error.body)}</BCallout> : null}
           {activated ? <BCallout tone="green" role="status" title={activated.title ?? undefined}>{activated.body}</BCallout> : null}
-          {passwordUpdated ? <BCallout tone="green" role="status" title={passwordUpdated.title ?? undefined}>{passwordUpdated.body}</BCallout> : null}
+          {passwordUpdated ? <BCallout tone="green" title={passwordUpdated.title ?? undefined}>{passwordUpdated.body}</BCallout> : null}
           {endedNote ? <BCallout tone="teal" role="status" title={endedNote.title ?? undefined}>{endedNote.body}</BCallout> : null}
           <PasswordSignInMarker />
           <div className="q-fl">
@@ -114,7 +114,8 @@ export default async function LoginPage({
             <FieldInvalid id="login-password" />
             {mobile ? <Link className="ma-forgot ma-only" href="/forgot-access">{t.forgotAccess}</Link> : null}
           </div>
-          <LoginSubmit idle={t.signIn} busy={t.signingIn} className="q-btn" focusPassword={Boolean(params.error || params.activated)} />
+          <LoginSubmit idle={t.signIn} busy={t.signingIn} className="q-btn" focusPassword={Boolean(params.error || params.activated)}
+            passwordUpdatedMessage={passwordUpdated ? t.passwordUpdated : undefined} />
         </form>
         <PasskeySlot t={mobile ? {...t,passkeyPhone:t.passkeyDesktop,passkeyBusyPhone:t.passkeyBusyDesktop,passkeyNotFoundPhone:t.passkeyNotFoundDesktop,passkeyUnavailablePhone:t.passkeyUnavailableDesktop} : t} quiet lang={lang} />
       </AccessCard>

@@ -5,6 +5,8 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {createOwnedNextApp} from './owned-next-app';
 import {seedOwnedApp,seedOwnedScenarioOwner,TEST_PASSWORD} from './owned-app-fixture';
+import {passwordChangeCopy} from '../../app/app/profile/password/copy';
+import {AUTH_COPY} from '../../lib/auth-copy';
 
 it('retires reset A drafts and replies when proof B replaces it in the same tab',async()=>{
  const root=process.env.NEVORA_MOBILE_ACCESS_EVIDENCE;if(!root)throw Error('Select external proof-replacement evidence');
@@ -77,22 +79,24 @@ it('changes a fictional Owner password from Profile and requires the new passwor
  const evidence=join(root,'owner-password');await mkdir(evidence,{recursive:true});
  const runtime=createRequire(resolve('tools/ci-browser-runtime/package.json'))('playwright');
  const app=await createOwnedNextApp(evidence,{mobileAccessEnabled:true,passkeysEnabled:true,pinDevTypeReferences:true});
- const cells:{engine:string;width:number}[]=[];
+ const cells:{engine:string;width:number;lang:string}[]=[];
  try{
   await seedOwnedApp(app.database.executor);
   const original=TEST_PASSWORD, next='quiet Cafe\u0301  beneath summer stars';
-  for(const [engine,width] of [['chromium',1440],['webkit',390]] as const){
+  for(const [engine,width,lang] of [['chromium',1440,'en'],['webkit',390,'es']] as const){
+   const t=passwordChangeCopy[lang],auth=AUTH_COPY[lang];
    const id=await seedOwnedScenarioOwner(app.database.executor,'PW'+engine.toUpperCase());
    const browser=await runtime[engine].launch({headless:true});
-   const context=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block',reducedMotion:'reduce'});
+   const context=await browser.newContext({viewport:{width,height:900},locale:lang==='es'?'es-PR':'en-US',serviceWorkers:'block',reducedMotion:'reduce'});
    try{
-    const page=await context.newPage();page.setDefaultTimeout(25_000);
+    await context.addCookies([{name:'nv-lang',value:lang,url:app.url}]);
+    const page=await context.newPage();page.setDefaultTimeout(35_000);
     let stage='sign in';
     const errors:string[]=[];page.on('pageerror',(error:Error)=>errors.push(stage+' '+error.message));
     const signIn=async(password:string)=>{
-     await page.getByLabel('Employee ID',{exact:true}).fill(id);
-     await page.getByLabel('Password',{exact:true}).fill(password);
-     await page.getByRole('button',{name:'Sign in',exact:true}).click();
+     await page.getByLabel(auth.employeeId,{exact:true}).fill(id);
+     await page.getByLabel(auth.password,{exact:true}).fill(password);
+     await page.getByRole('button',{name:t.signIn,exact:true}).click();
     };
     await page.goto(app.url+'/login');
     await signIn(original);
@@ -107,48 +111,74 @@ it('changes a fictional Owner password from Profile and requires the new passwor
     }
     await page.waitForURL(app.url+'/app/profile');
     stage='open form';
-    await page.getByRole('link',{name:'Change password',exact:true}).click();
-    await page.getByRole('heading',{name:'Change password',exact:true}).waitFor();
-    await expect.poll(()=>page.getByLabel('Current password',{exact:true}).isEnabled()).toBe(true);
-    const current=page.getByLabel('Current password',{exact:true}),fresh=page.getByLabel('New password',{exact:true});
-    const confirm=page.getByLabel('Confirm new password',{exact:true});
-    expect(await page.getByRole('link',{name:'Cancel',exact:true}).getAttribute('href')).toBe('/app/profile');
+    await page.getByRole('link',{name:t.title,exact:true}).click();
+    await page.getByRole('heading',{name:t.title,exact:true}).waitFor();
+    await expect.poll(()=>page.getByLabel(t.current,{exact:true}).isEnabled()).toBe(true);
+    const current=page.getByLabel(t.current,{exact:true}),fresh=page.getByLabel(t.next,{exact:true});
+    const confirm=page.getByLabel(t.confirm,{exact:true});
+    expect(await page.getByRole('link',{name:t.cancel,exact:true}).getAttribute('href')).toBe('/app/profile');
     expect(await current.getAttribute('autocomplete')).toBe('current-password');
     expect(await fresh.getAttribute('autocomplete')).toBe('new-password');
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
     await page.screenshot({path:join(evidence,engine+'-'+width+'.png'),fullPage:true});
     stage='edit form';
-    await page.getByRole('button',{name:'Show current password',exact:true}).click();
+    await page.getByRole('button',{name:t.showCurrent,exact:true}).click();
     expect(await current.getAttribute('type')).toBe('text');
-    await page.getByRole('button',{name:'Show current password',exact:true}).press('Space');
+    await page.getByRole('button',{name:t.showCurrent,exact:true}).press('Space');
     expect(await current.getAttribute('type')).toBe('password');
     await current.fill('Incorrect fictional password');
     await fresh.fill(next);await confirm.fill(next+' extra');
-    const save=page.getByRole('button',{name:'Change password',exact:true});
-    await save.click();
-    await page.getByRole('alert').filter({hasText:'The new passwords don’t match.'}).waitFor();
+    const save=page.getByRole('button',{name:t.title,exact:true});
+    const alert=page.locator('#password-change-announcement');
+    expect(await alert.textContent()).toBe('');
+    const liveNode=await alert.elementHandle();
+    await confirm.press('Enter');
+    await expect.poll(()=>alert.textContent()).toBe(t.mismatch);
+    const error=page.locator('#password-change-result');
+    expect(await error.textContent()).toBe(t.mismatch);
+    expect(await error.getAttribute('role')).toBeNull();
+    expect(await confirm.getAttribute('aria-describedby')).toBe('password-change-result');
     expect(await confirm.evaluate((node:HTMLElement)=>document.activeElement===node)).toBe(true);
+    // The same already-mounted node handles an identical error after a retry.
+    expect(await alert.evaluate((node:HTMLElement,original:HTMLElement)=>node===original,liveNode)).toBe(true);
+    await confirm.fill(next+' again');
+    await expect.poll(()=>alert.textContent()).toBe('');
+    await confirm.press('Enter');
+    await expect.poll(()=>alert.textContent()).toBe(t.mismatch);
     await confirm.fill(next);await save.click();
-    await page.getByRole('alert').filter({hasText:'Your current password is incorrect.'}).waitFor();
+    await expect.poll(()=>error.textContent()).toBe(t.wrong_password);
     expect(await current.inputValue()).toBe('');
+    expect(await current.evaluate((node:HTMLElement)=>document.activeElement===node)).toBe(true);
+    expect(await current.getAttribute('aria-describedby')).toBe('password-change-result');
+    expect(await alert.textContent()).toBe('');
+    await page.screenshot({path:join(evidence,engine+'-'+width+'-error-focus.png'),fullPage:true});
     stage='save change';
     await current.fill(original);
     await fresh.fill(original+' ');await confirm.fill(original+' ');await save.click();
-    await page.getByRole('alert').filter({hasText:'Choose a password different from your current one.'}).waitFor();
+    await expect.poll(()=>error.textContent()).toBe(t.same_password);
+    expect(await fresh.evaluate((node:HTMLElement)=>document.activeElement===node)).toBe(true);
+    expect(await fresh.getAttribute('aria-describedby')).toBe('password-change-length password-change-result');
     await fresh.fill(next);await confirm.fill(next.normalize('NFC'));await save.click();
-    await page.getByRole('heading',{name:'Password changed',exact:true}).waitFor();
+    await page.getByRole('heading',{name:t.changed,exact:true}).waitFor();
+    await expect.poll(()=>page.evaluate(()=>document.activeElement?.textContent)).toBe(t.signInAgain);
+    expect(await alert.textContent()).toBe('');
+    await page.screenshot({path:join(evidence,engine+'-'+width+'-confirmed.png'),fullPage:true});
     stage='return to sign in';
-    await page.getByRole('link',{name:'Sign in',exact:true}).click();
+    await page.getByRole('link',{name:t.signIn,exact:true}).click();
     stage='verify credentials';
     await page.waitForURL((url:URL)=>url.pathname==='/login');
-    await page.getByRole('status').filter({hasText:'Password updated'}).waitFor();
-    expect(await page.getByText('You were signed out to keep your account safe').count()).toBe(0);
+    const feedback=page.locator('#login-password-updated-announcement');
+    await expect.poll(()=>feedback.textContent()).toBe(auth.passwordUpdated);
+    expect(await page.getByRole('status').filter({hasText:auth.passwordUpdated}).count()).toBe(1);
+    expect(await page.locator('.b-callout[data-tone="green"]').getByRole('status').count()).toBe(0);
+    expect(await page.getByText(auth.sessionEndedReturn,{exact:true}).count()).toBe(0);
     await page.screenshot({path:join(evidence,engine+'-'+width+'-sign-in.png'),fullPage:true});
     await signIn(original);
     await page.waitForURL((url:URL)=>url.pathname==='/login'&&url.searchParams.has('error'));
+    expect(await feedback.textContent()).toBe('');
     await signIn(engine==='chromium'?next.normalize('NFC'):next);await page.waitForURL(app.url+'/app');
     expect(errors).toEqual([]);
-    cells.push({engine,width});
+    cells.push({engine,width,lang});
    }finally{await context.close();await browser.close();}
   }
  }finally{

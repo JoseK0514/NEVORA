@@ -23,10 +23,13 @@ export function PasswordChangeForm({actorId,lang}:{actorId:string;lang:'en'|'es'
  const submitting=useRef(false);
  const form=useRef<HTMLFormElement>(null);
  const feedback=useRef<HTMLParagraphElement>(null);
+ const announcement=useRef<HTMLParagraphElement>(null);
  const state=result?.state;
  const done=state==='changed';
  const needsSignIn=state==='session_ended'||state==='unavailable';
  const focusField=state==='wrong_password'?currentId:state==='mismatch'?confirmId:state==='policy'||state==='same_password'?nextId:null;
+ const error=result?.state==='policy'?passwordRejectionMessage(lang,result.reason):
+   result&&result.state!=='changed'?t[result.state]:null;
 
  useEffect(()=>{
   function clear(){form.current?.reset();}
@@ -34,10 +37,19 @@ export function PasswordChangeForm({actorId,lang}:{actorId:string;lang:'en'|'es'
   return ()=>window.removeEventListener('pagehide',clear);
  },[]);
  useEffect(()=>{
-  if(!result)return;
-  const field=focusField?document.getElementById(focusField):null;
-  (field??feedback.current)?.focus();
- },[result,focusField]);
+  const live=announcement.current;
+  const target=result?(focusField?document.getElementById(focusField):feedback.current):null;
+  if(target&&document.activeElement!==target){
+   target.focus();
+   if(document.activeElement===target){
+    if(live)live.textContent='';
+    return;
+   }
+  }
+  // Moving focus reads the field's description. Use the live region when focus
+  // stays put, such as submitting mismatched passwords from the confirmation field.
+  if(live)live.textContent=error??'';
+ },[error,focusField,result]);
 
  async function submit(event:FormEvent<HTMLFormElement>){
   event.preventDefault();
@@ -86,15 +98,14 @@ export function PasswordChangeForm({actorId,lang}:{actorId:string;lang:'en'|'es'
   }
  }
 
- const error=result?.state==='policy'?passwordRejectionMessage(lang,result.reason):
-   result&&result.state!=='changed'?t[result.state]:null;
  const described=(id:string,help?:string)=>[help,focusField===id?'password-change-result':null].filter(Boolean).join(' ')||undefined;
  return <CorpPage className="c-page--narrow password-change" labelledBy="password-change-title" lang={lang}>
   <CorpTitle id="password-change-title" title={done?t.changed:t.title} focusTarget/>
   <CorpCard>
    <CorpBody>
+    <p id="password-change-announcement" ref={announcement} className="q-sr" role="alert" aria-atomic="true"/>
     {done||needsSignIn?<div className="password-change__form">
-     <p ref={feedback} tabIndex={-1} role={done?'status':'alert'}>{done?t.signInAgain:error}</p>
+     <p ref={feedback} tabIndex={-1}>{done?t.signInAgain:error}</p>
      <CorpButtonLink href={done?PASSWORD_UPDATED_SIGN_IN:'/login'} kind="primary" native>{t.signIn}</CorpButtonLink>
     </div>:<form ref={form} method="post" className="password-change__form" onSubmit={submit} aria-busy={busy}
      onInput={event=>{
@@ -112,12 +123,13 @@ export function PasswordChangeForm({actorId,lang}:{actorId:string;lang:'en'|'es'
        <PasswordInput id={nextId} name="newPassword" autoComplete="new-password" showLabel={t.showNew}
         required quiet aria-invalid={focusField===nextId} aria-describedby={described(nextId,'password-change-length')}/>
       </CorpField>
-      <CorpField label={t.confirm} htmlFor={confirmId} error={state==='mismatch'?t.mismatch:undefined} errorId="password-change-result">
+      <CorpField label={t.confirm} htmlFor={confirmId}>
        <PasswordInput id={confirmId} name="confirmation" autoComplete="new-password" showLabel={t.showConfirmation}
         required quiet aria-invalid={focusField===confirmId} aria-describedby={described(confirmId)}/>
+       {state==='mismatch'&&<span id="password-change-result" className="c-error">{t.mismatch}</span>}
       </CorpField>
       <p className="c-field__help">{t.effect}</p>
-      {error&&state!=='mismatch'&&<p id="password-change-result" className="c-error" role="alert" ref={feedback} tabIndex={-1}>{error}</p>}
+      {error&&state!=='mismatch'&&<p id="password-change-result" className="c-error" ref={feedback} tabIndex={-1}>{error}</p>}
       <div className="password-change__actions">
        <CorpButton type="submit" kind="primary">{busy?t.saving:t.save}</CorpButton>
        <CorpButtonLink href="/app/profile" kind="neutral">{t.cancel}</CorpButtonLink>
