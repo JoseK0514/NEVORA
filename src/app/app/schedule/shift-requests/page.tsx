@@ -1,4 +1,5 @@
 import {redirect} from 'next/navigation';
+import {reportServerError} from '@/lib/server-error';
 import {isManagementAuthorizationError} from '@/lib/data/management-session';
 import {requireSessionMutationProof} from '@/lib/auth/session';
 import {SELF_SERVICE_ROLES,requireRoles} from '@/lib/auth/permissions';
@@ -24,14 +25,18 @@ export default async function ShiftRequestsPage({searchParams}:{searchParams:Pro
   const back=returnTo??'/app/schedule';
   const requests=await readOwnPlanRequests(proof,intakeOpen).catch(error=>{
     if (isManagementAuthorizationError(error)) redirect('/login');
+    reportServerError(error,{route:'/app/schedule/shift-requests'});
     return null;
   });
   const retry='/app/schedule/shift-requests'+(returnTo?'?'+new URLSearchParams({rosterReturn:returnTo}):'');
   return <CorpPage className="c-page--narrow" label={w.title} lang={lang}>
-    <CorpNav back={{href:back,label:w.schedule}}/>
+    {requests?<CorpNav back={{href:back,label:w.schedule}}/>:null}
     <CorpTitle title={w.title} wide/>
     {requests?<EmployeePlanRequests requests={requests} intakeOpen={intakeOpen} lang={lang}/>
       :<CorpErrorCard title={w.error} body={w.retryHelp}
-        action={<CorpButtonLink native href={retry}>{w.retry}</CorpButtonLink>}/>}
+        action={<>
+          <CorpButtonLink native href={retry}>{w.retry}</CorpButtonLink>
+          <CorpButtonLink href={back} kind="secondary">{w.schedule}</CorpButtonLink>
+        </>}/>}
   </CorpPage>;
 }

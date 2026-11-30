@@ -4,6 +4,7 @@ import {readPageLang} from '@/lib/i18n/page-lang.server';
 import {businessDate} from '@/lib/business-time';
 import {addDays,isValidWeekStart,weekStartFor} from '@/lib/date-utils';
 import {moduleEnabled} from '@/lib/workspace-presentation/current.server';
+import {reportServerError} from '@/lib/server-error';
 import {isManagementAuthorizationError} from '@/lib/data/management-session';
 import {isOperationalAuthorizationError} from '@/lib/company-access/operational-scope.server';
 import {readBuildWeek} from '@/lib/data/build-week.server';
@@ -73,9 +74,11 @@ export default async function BuildWeekPage({searchParams}:{searchParams:Promise
     const publishLocations=capabilities.permissions.filter(grant=>grant.permission==='PUBLISH_SCHEDULE').map(grant=>grant.locationId);
     return {snapshot,people,savedHours,previous,intakeOpen,publishLocations};
   };
-  const result=await load().then(value=>({state:'ready' as const,value})).catch(error=>({
-    state:isOperationalAuthorizationError(error)||isManagementAuthorizationError(error)?'access' as const:'unavailable' as const,
-  }));
+  const result=await load().then(value=>({state:'ready' as const,value})).catch(error=>{
+    if (isOperationalAuthorizationError(error)||isManagementAuthorizationError(error)) return {state:'access' as const};
+    reportServerError(error,{route:'/app/schedule/build-week'});
+    return {state:'unavailable' as const};
+  });
   if (result.state==='access') return frame(<CorpErrorCard
     title={lang==='es'?'Cambió tu acceso al horario':'Your schedule access changed'}
     body={lang==='es'?'Vuelve al horario y elige una localidad a la que tengas acceso.':'Go back to Schedule and choose one of your locations.'}/>);

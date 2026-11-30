@@ -217,7 +217,7 @@ export function BuildWeekForm({week,locations,positions,preferredLocation,back,l
         <CorpButton type="button" disabled={!!saving} aria-disabled={review.problems.length>0||undefined} aria-describedby={review.problems.length?key+'-fix':undefined} aria-busy={saving==='save'||undefined} onClick={()=>void save()}>{saving==='save'?w.saving:w.save}</CorpButton>
         <CorpButton type="button" kind="secondary" disabled={!!saving} onClick={()=>returnToEditor()}>{w.edit}</CorpButton>
       </div>
-    </div></CorpBody></CorpCard>:<form onSubmit={submitReview} aria-busy={!!saving}>
+    </div></CorpBody></CorpCard>:<form onSubmit={submitReview} autoComplete="off" aria-busy={!!saving}>
       <CorpCard><CorpBody>
         <div className={styles.stack}>
           <CorpField label={w.location} htmlFor={key+'-location'}><select className="c-in" id={key+'-location'} value={location} onChange={e=>select(e.target.value)}>

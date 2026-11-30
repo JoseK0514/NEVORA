@@ -120,7 +120,7 @@ function OpeningRow({opening,people,applicants,position,lang,intakeOpen,canPubli
     }
   }
 
-  return <li className={styles.row} aria-busy={busy||undefined}>
+  return <li className={styles.row}>
     <div className={styles.rowHeading}>
       <div><strong>{heading}</strong>{' · '}<CorpTime start={opening.startTime} end={opening.endTime} lang={lang}/>{position?' · '+position:''}</div>
       <CorpPill tone={opening.state==='REQUESTS'?'green':'neutral'}>{opening.state==='REQUESTS'?w.requests:w.private} · {w.spots(opening.remaining)}</CorpPill>
@@ -177,8 +177,8 @@ function OpeningRow({opening,people,applicants,position,lang,intakeOpen,canPubli
         <CorpButton type="button" kind="secondary" disabled={busy} onClick={reset}>{w.cancel}</CorpButton>
       </div>
     </div>:null}
-    {busy?<p role="status">{w.saving}</p>:null}
-    {error?<p role="alert">{error}</p>:null}
+    <p role="status" className={busy?undefined:'c-sr'}>{busy?w.saving:''}</p>
+    <p role="alert" className={error?undefined:'c-sr'}>{error}</p>
   </li>;
 }
 
@@ -197,7 +197,7 @@ export function PlanOpenings({openings,locations,positions,applicants,people,int
   const canPublish=!!selected&&publishLocations.includes(selected.id);
   return <CorpCard id="week-openings" label={w.title}>
     <CorpBody><div className={styles.stack}>
-      {message?<p role="status">{message}</p>:null}
+      <p role="status" className={message?undefined:"c-sr"}>{message}</p>
       {openings.length?<p className={styles.quiet}>{w.intro}</p>:null}
       {selected&&locations.length>1?<CorpField label={w.location} htmlFor={locationField}>
         <select className="c-in" id={locationField} value={selected.id} onChange={event=>setSelection(event.target.value)}>
