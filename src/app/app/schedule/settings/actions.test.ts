@@ -328,3 +328,15 @@ it('rejects a changed field outside the current editable roster', async () => {
   expect(await saveScheduleHealthSettingsFormAction(data)).toHaveProperty('error');
   expect(mocks.saveSettings).not.toHaveBeenCalled();
 });
+
+it('explains how to split recurring coverage across midnight without writing',async()=>{
+ const data=new FormData();for(const [key,value]of Object.entries({locationId:'loc-1',dayOfWeek:'1',startTime:'22:00',endTime:'06:00'}))data.set(key,value);
+ expect(await addCoverageWindowFormAction(data)).toEqual({error:'For coverage across midnight, add two periods. End the first at 12:00 AM, then start the second at 12:00 AM on the next day.'});
+ expect(mocks.createWindow).not.toHaveBeenCalled();
+ expect(data.get('startTime')).toBe('22:00');expect(data.get('endTime')).toBe('06:00');
+});
+it.each([['1','22:00','00:00','24:00'],['2','00:00','06:00','06:00']])('accepts each daily part of overnight coverage',async(day,start,end,storedEnd)=>{
+ const data=new FormData();for(const[key,value]of Object.entries({locationId:'loc-1',dayOfWeek:day,startTime:start,endTime:end}))data.set(key,value);
+ expect(await addCoverageWindowFormAction(data)).toEqual({success:'Coverage window added.'});
+ expect(mocks.createWindow).toHaveBeenCalledWith(expect.objectContaining({dayOfWeek:Number(day),startTime:start,endTime:storedEnd}));
+});

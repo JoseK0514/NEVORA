@@ -161,7 +161,7 @@ async function addWindow(formData: FormData, inline=false) {
     dayOfWeek > 6 ||
     !/^\d{2}:\d{2}$/.test(startTime) ||
     !/^\d{2}:\d{2}$/.test(endTime) ||
-    startTime >= endTime ||
+    startTime === endTime ||
     (minimumStaff !== undefined &&
       (!Number.isInteger(minimumStaff) ||
         minimumStaff < 1 ||
@@ -169,6 +169,7 @@ async function addWindow(formData: FormData, inline=false) {
   ) {
     validationFailure('invalid_window',inline);
   }
+  if (startTime > endTime) validationFailure('overnight_window',inline);
 
   try {
     await createCoverageWindow({
@@ -220,6 +221,7 @@ const inputErrors:Record<string,string>={
  invalid_staffing:'Staffing requirements must be whole numbers between 1 and 100. Choose whether a designated Lead is required for each unconfigured location.',
  invalid_hours:'Targets and maximums must be between 0 and 168 hours.',
  invalid_window:'Enter a valid day, time range, and optional staffing override.',
+ overnight_window:'For coverage across midnight, add two periods. End the first at 12:00 AM, then start the second at 12:00 AM on the next day.',
  duplicate_window:'Coverage window could not be saved. Check duplicate periods, active positions, and whole-number quantities from 1 to 100.',
 };
 function validationFailure(code:string,inline:boolean):never {if(inline)throw new Error(inputErrors[code]);redirect(`/app/schedule/settings?error=${code}`);}

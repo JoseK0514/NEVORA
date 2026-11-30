@@ -5,6 +5,7 @@ export const copy = {
     // src/components/wave-b-forms.tsx:41
     targetsMaximumsMustBeFromHours: "Targets and maximums must be from 0 to 168 hours.",
     // src/components/wave-b-forms.tsx:42
+    splitOvernightCoverage: 'For coverage across midnight, add two periods. End the first at 12:00 AM, then start the second at 12:00 AM on the next day.',
     enterDayStartEndTimeStaff: "Enter a day, a start and end time, and staff numbers if you need them.",
     // src/components/wave-b-forms.tsx:43
     couldnAddPeriodMayAlreadyExist: "Couldn’t add this period. It may already exist, or a quantity isn’t a whole number from 1 to 100.",
@@ -43,6 +44,7 @@ export const copy = {
     // src/components/wave-b-forms.tsx:41
     targetsMaximumsMustBeFromHours: "Las metas y los máximos tienen que ser de 0 a 168 horas.",
     // src/components/wave-b-forms.tsx:42
+    splitOvernightCoverage: 'Para cobertura que cruza la medianoche, añade dos períodos. Termina el primero a las 12:00 a. m. y empieza el segundo a las 12:00 a. m. del día siguiente.',
     enterDayStartEndTimeStaff: "Ingresa un día, una hora de inicio y de fin, y la cantidad de personal si la necesitas.",
     // src/components/wave-b-forms.tsx:43
     couldnAddPeriodMayAlreadyExist: "No pudimos añadir este período. Puede que ya exista, o que una cantidad no sea un número entero del 1 al 100.",
