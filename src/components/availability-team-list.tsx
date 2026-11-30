@@ -90,8 +90,8 @@ export function AvailabilityTeamList({ employees, employeeId, before, remind = n
         // Someone who started but hasn't sent shows when they last changed it (the server's own wording of the time).
         const sources = new Set(employee.windows.map(window => window.source).filter(source => source !== undefined));
         const commonSource = sources.size === 1 ? employee.windows.find(window => window.source)?.source : undefined;
-        const detail = planning || filter === "all"
-          ? [locationScoped ? null : employee.locationName, employee.windows.length ? commonSource ? t.sources[commonSource] : t.hoursOnFile
+        const detail = planning || filter === "all" || !employee.submitted
+          ? [locationScoped ? null : employee.locationName, employee.windows.length ? commonSource && (employee.submitted || commonSource !== "WEEKLY") ? t.sources[commonSource] : t.hoursOnFile
             : employee.submitted ? words.page.unavailableAllWeek : t.noHours, employee.submitted ? t.sent : t.unconfirmed].filter(Boolean).join(" · ")
           : employee.submitted && employee.windowCount === 0 ? t.unavailableAllWeek(employee.locationName)
           : !employee.submitted && employee.updatedLabel ? t.updatedAt(employee.locationName, employee.updatedLabel) : employee.locationName;

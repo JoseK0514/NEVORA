@@ -42,7 +42,7 @@ rs.mock("@/lib/data/workspaces", () => ({ getWorkspace: async () => ({ timeZone:
 rs.mock("@/app/app/exchange/actions", () => ({ reviewExchangeAction: rs.fn(),shiftChangeAction:rs.fn(),reconcileShiftChangeAction:async()=>null }));
 rs.mock("@/app/app/exchange/callout/actions", () => ({ reviewCalloutAction: rs.fn() }));
 rs.mock("next/navigation", () => ({ useRouter:()=>({refresh:()=>{}}), redirect: (path: string) => { throw new Error(`redirect:${path}`); } }));
-rs.mock("next/link", () => ({ useLinkStatus: () => ({ pending: false }), default: ({href,children,prefetch,...props}: ComponentProps<"a"> & { prefetch?: boolean }) => { void prefetch; return createElement("a",{href,...props},children); } }));
+rs.mock("next/link", () => ({ useLinkStatus: () => ({ pending: false }), default: ({href,children,prefetch,scroll,...props}: ComponentProps<"a"> & { prefetch?: boolean; scroll?: boolean }) => { void prefetch; void scroll; return createElement("a",{href,...props},children); } }));
 
 beforeEach(() => { access.denied=false;access.role="MANAGER";access.lang="en";rs.clearAllMocks(); rs.mocked(requireSession).mockResolvedValue({id:"reviewer",firstName:"Alex",lastName:"Rivera",role:"MANAGER",primaryLocationId:"loc"}); });
 
@@ -64,14 +64,18 @@ it.each(["OWNER","MANAGER"] as const)("gives %s operational Time Off views and r
 it("distinguishes missing, intentionally unavailable and submitted windows without treating seeded hours as a submission", async () => {
   // Times are kept whole with no-break spaces; compare the words.
   const html = renderToStaticMarkup(await ManagerAvailability({ timeZone:"America/Puerto_Rico",currentWeek:"2026-09-28"})).replace(/\u00a0/g, " ");
-  // Quiet (v4): Not sent and Sent carry the counts; seeded hours on someone who hasn't sent don't count or show.
+  // Not sent and Sent count actual submissions; hours on file remain explicitly unconfirmed.
   // R12 / copy table 14: the kit's segmented control. Nov 1 upscale: counts read "Not sent 1", the figure in the kit's count style.
   // Phase 2 (C10): Not sent and Sent are the people card's filter chips (as on Team), each count said there only.
   expect(html).toContain(">Not sent<b>1</b></button>"); expect(html).toContain(">Sent<b>2</b></button>");
   expect(html).not.toMatch(/\(\d+\)<\/button>/);
   expect(html).not.toContain("2 of 3 sent");
   expect(html).not.toMatch(/class="[^"]*\b(?:q-(?!sheet|page q-sheet|sr")|wb-|wc-|wa-|sig-|nv-)/);
-  expect(html).toMatch(/Missing Person<\/span><span class="c-row__detail"><span>No primary location<\/span>/); expect(html).not.toContain("7:00 AM");
+  const missing = html.match(/<summary[^>]*>([\s\S]*?Missing Person[\s\S]*?)<\/summary>/)?.[1] ?? '';
+  expect(missing).toContain("No primary location");
+  expect(missing).toContain("Hours on file");
+  expect(missing).toContain("Week not submitted");
+  expect(html).toContain("7:00 AM – 3:00 PM");
   // A link to someone who has sent opens the Sent list with their hours.
   const sent = renderToStaticMarkup(await ManagerAvailability({ timeZone:"America/Puerto_Rico",currentWeek:"2026-09-28",employeeId:"available"})).replace(/\u00a0/g, " ");
   expect(sent).toContain("6:00 AM – 2:00 PM"); expect(sent).toContain("Unavailable all week"); expect(sent).not.toContain("7:00 AM");

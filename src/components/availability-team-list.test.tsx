@@ -1,3 +1,4 @@
+import { PortalLangProvider } from '@/lib/i18n/portal-lang';
 import { describe, expect, it } from '@rstest/core';
 import { renderToStaticMarkup } from "react-dom/server";
 import { AvailabilityTeamList, matchesAvailabilityFilter, type AvailabilityReviewEmployee } from "./availability-team-list";
@@ -68,4 +69,14 @@ describe("availability review filters", () => {
     expect(renderToStaticMarkup(<AvailabilityTeamList employees={[base]} missingDeadlineHref="/app/availability?week=2026-12-14&edit=deadline" />)).toContain('<a href="/app/availability?week=2026-12-14&amp;edit=deadline&amp;filter=missing">Set a deadline</a> to send reminders.');
     expect(renderToStaticMarkup(<AvailabilityTeamList employees={[base]} />)).not.toContain("Set a deadline");
   });
+});
+
+it.each([['en', 'Usual hours', 'Week not submitted'], ['es', 'Horario habitual', 'Semana sin enviar']] as const)('labels unsubmitted usual hours in the missing list in %s', (lang, source, status) => {
+  const html = renderToStaticMarkup(<PortalLangProvider lang={lang}><AvailabilityTeamList initialFilter="missing" employees={[{...base, windows:[{id:'usual', dayOfWeek:1, startTime:'07:00', endTime:'15:00', source:'NORMAL'}]}]} /></PortalLangProvider>);
+  const summary = html.match(/<summary[^>]*>([\s\S]*?)<\/summary>/)?.[1] ?? '';
+  expect(summary).toContain('Avery Rivera');
+  expect(summary).toContain(source);
+  expect(summary).toContain(status);
+  expect(html).toContain('7:00');
+  expect(matchesAvailabilityFilter({...base, windows:[]}, 'submitted')).toBe(false);
 });

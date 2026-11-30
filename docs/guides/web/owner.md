@@ -136,8 +136,8 @@ turns on once something changes.
    Review **Scheduling rules** for hours targets, staffing, recurring coverage,
    availability deadlines and shift-change policy. Only an Owner edits the
    trades-and-coverage policy.
-2. Build or fill the draft. Use the available manual shifts, **Copy previous
-   week**, **Week templates** or draft-building controls. Review each assignment,
+2. Build or fill the draft. Use manual shifts or **Fill the week**. Choose **Copy last week**
+   there to reuse the previous week, or choose an available saved week. Review each assignment,
    position, designated lead, availability conflict and coverage warning.
    If an edit or deletion says the shift changed since you opened it, keep your
    draft. **Unsaved changes to copy** retains the submitted fields; copy what
@@ -174,6 +174,9 @@ recorded-time changes, choose **Time corrections**. Open **Home → Things to do
 for work that needs attention today. To check who submitted weekly availability,
 open **Schedule → Availability**. For an employee's request to change their
 agreed working times, choose **Requests → Agreed availability changes**.
+A person in **Not sent** may have **Usual hours** or **Hours on file**. The row
+also says **Week not submitted**: those hours are not confirmation for this week.
+Open the row to inspect them without leaving the list.
 Select a person with a pending change to review their current agreement and
 the proposed change. After a decision, return to the list to see who is still waiting.
 Review the exact dates, people, request status and current rules before deciding.
@@ -199,7 +202,10 @@ does not activate them; use your existing employer communication channel while
 that workflow is unavailable.
 
 Use **Time** / **Timecards** to review actual punches, breaks, exceptions and
-corrections. Scheduling records describe planned work; they do not establish
+corrections. On desktop, **Needs attention** filters actual issues even while the
+period is open; on phones, use the **Attention** figure. **In progress** keeps
+ordinary unfinished work separate. Opening an issue does not make it eligible
+for approval. Scheduling records describe planned work; they do not establish
 attendance or hours worked. Employees use their location's enrolled **Clocker**
 to record punches. The personal time view is not a promise of phone clock-in.
 Review Clocker recovery and any photo requirements through the Owner tools.

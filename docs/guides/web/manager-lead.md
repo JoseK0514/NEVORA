@@ -34,10 +34,13 @@ from the published schedule) and shortcuts to the pages they can open.
 
 For planning, open **Schedule**, choose the week and location, and review
 availability and scheduling rules. Create or edit eligible assignments, review
-drafts and publish through the offered review. **Copy previous week** and
-**Week templates** are planning aids; inspect their resulting assignments and
+drafts and publish through the offered review. **Fill the week → Copy last week**
+and available saved weeks are planning aids; inspect their resulting assignments and
 warnings. Employees follow the published revision, not an unpublished edit.
 The Owner controls the trades-and-coverage policy.
+In Availability, **Not sent** can still show **Usual hours** or **Hours on file**.
+**Week not submitted** distinguishes those hours from this week’s confirmation.
+Open the person’s row to inspect the hours in place.
 
 Use **Time off** and **Shift requests** for decisions currently permitted to
 your account. Check the people, dates, status and current rules. A coworker's
@@ -58,6 +61,9 @@ workspace, **Insights → Christmas bonus hours** shows hours against the bonus
 thresholds; it shows no money and doesn't decide eligibility.
 
 Review actual punches and correction requests in **Time** / **Timecards**.
+Use **Needs attention** on desktop or **Attention** on phones to find actual
+issues during an open period. Ordinary unfinished work stays separate, and
+issues still must be resolved before approval.
 Use **Insights** and **Time exports** only for the period you intend. Planned
 shifts do not establish recorded attendance or final pay. Owner-only company
 settings and Clocker administration remain with the Owner.
