@@ -550,7 +550,7 @@
     :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] .c-sched .b-hero > .b-week:not(#g32a):not(#g32b) { margin-left: var(--b-gutter) !important; margin-right: var(--b-gutter) !important; }
   }
   :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] .c-sched .b-week > .b-week__days:not(#g34a):not(#g34b) { grid-template-columns: repeat(auto-fit, minmax(2.25rem, 1fr)) !important; row-gap: var(--b-space-4) !important; }
-  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] .c-sched .cm-roster:has(.c-sched-gridbar > .c-sched-week__nav):not(:has(.cm-grid__coverage)):not(:has(.cm-legend)) .c-sched-gridbar:not(#g35a):not(#g35b):where(:not(:lang(es):has(> .sb-cov))) { min-height: 0 !important; height: 0 !important; padding: 0 !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] .c-sched .cm-roster:has(.c-sched-gridbar > .c-sched-week__nav):not(:has(.cm-grid__coverage)):not(:has(.cm-legend)) .c-sched-gridbar:not(#g35a):not(#g35b):where(:not(:has(> .sb-cov))) { min-height: 0 !important; height: 0 !important; padding: 0 !important; }
 }
 
 /* Desktop week grid at large text (DS-6, Nov 23). Its text is in rem now, so at 200% it doubles; seven day columns of

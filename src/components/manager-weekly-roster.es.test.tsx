@@ -89,3 +89,10 @@ it("keeps the full planning note available on a narrow phone, in both languages"
   const css = readFileSync(join(__dirname, "../app/app/owner-b-schedule.css"), "utf8");
   expect(css).toMatch(/@media \(max-width: 767px\)\s*\{\s*#schedule-locations-to-plan:not\(\.nv-any-lang\) \.b-row__s\s*\{[^}]*-webkit-line-clamp: none !important;[^}]*overflow: visible !important;/);
 });
+
+it('reserves the coverage header height in every language before a focused day', () => {
+  const css = readFileSync(join(__dirname, "../app/app/owner-b-schedule.css"), "utf8");
+  const collapse = css.split('\n').find(line => line.includes(':not(#g35a)'))!;
+  expect(collapse).toContain(':where(:not(:has(> .sb-cov)))');
+  expect(collapse).not.toContain(':lang(');
+});
