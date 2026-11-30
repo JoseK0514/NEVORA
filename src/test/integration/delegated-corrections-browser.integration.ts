@@ -10,7 +10,7 @@ it('creates delegated proposals through real management UI and requires separate
  const evidence=process.env.NEVORA_DELEGATED_UI_EVIDENCE;if(!evidence)throw Error('Choose external delegated UI evidence');await mkdir(evidence,{recursive:true});
  const runtime=createRequire(resolve('tools/ci-browser-runtime/package.json'))('playwright'),app=await createOwnedNextApp(evidence),q=<T=Record<string,unknown>>(text:string,values:unknown[]=[])=>app.database.executor.query<T>({text,values});
  const period='start=2020-05-04&end=2020-05-10';
- const errors:string[]=[],checks:string[]=[],captures:string[]=[],releases:(()=>void)[]=[];let browser:{close():Promise<void>}|undefined,failure:(()=>Promise<void>)|undefined,complete=false;
+ const diagnostics:unknown[]=[];const errors:string[]=[],checks:string[]=[],captures:string[]=[],releases:(()=>void)[]=[];let browser:{close():Promise<void>}|undefined,failure:(()=>Promise<void>)|undefined,complete=false;
  try{
   await seedOwnedApp(app.database.executor);const password=await hashPassword(TEST_PASSWORD);
   await q("INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id) VALUES('R11-MANAGER','Fictional','Manager','r11-manager','MANAGER','loc-1')");await q("INSERT INTO employee_credentials(employee_id,password_hash,must_change_password) VALUES('R11-MANAGER',$1,false)",[password]);await assignOwnedManagerCompanyAccess(app.database.executor,'R11-MANAGER');
@@ -27,7 +27,11 @@ it('creates delegated proposals through real management UI and requires separate
    const contexts:{close():Promise<void>}[]=[];
    async function login(who:string){
     const context=await active.newContext({viewport:{width,height:1000},serviceWorkers:'block',reducedMotion:'reduce'});contexts.push(context);const page=await context.newPage();page.setDefaultTimeout(20000);
-    page.on('pageerror',(error:Error)=>errors.push(engine+' '+who+': '+error.message+' '+(error.stack??'')));
+    const record=(kind:string,detail:unknown)=>diagnostics.push({at:Date.now(),engine,who,kind,path:new URL(page.url()).pathname,detail});
+    page.on('requestfailed',(request:any)=>record('requestfailed',{method:request.method(),path:new URL(request.url()).pathname,error:request.failure()?.errorText}));
+    page.on('framenavigated',(frame:any)=>{if(frame===page.mainFrame())record('document-commit',new URL(frame.url()).pathname);});
+    page.on('request',(request:any)=>{if(request.isNavigationRequest()||new URL(request.url()).pathname==='/api/company-access/operational-authority')record('request',{method:request.method(),path:new URL(request.url()).pathname,document:request.isNavigationRequest()});});
+    page.on('pageerror',(error:Error)=>{record('pageerror',error.message);errors.push(engine+' '+who+': '+error.message+' '+(error.stack??''));});
     await context.route('**/*',async(route:{request():{url():string};abort():Promise<void>;continue():Promise<void>})=>{const u=new URL(route.request().url());if(['http:','https:'].includes(u.protocol)&&u.origin!==app.url){errors.push('External origin '+u.origin);await route.abort();}else await route.continue();});
     await page.goto(app.url+'/login');await page.getByLabel('Employee ID',{exact:true}).fill(who);await page.getByLabel('Password',{exact:true}).fill(TEST_PASSWORD);
     const reads=Promise.all(['/api/notifications','/api/manager/inbox-count'].map(path=>page.waitForResponse((r:{url():string;status():number})=>new URL(r.url()).pathname===path&&r.status()===200).then((r:{finished():Promise<unknown>})=>r.finished())));
@@ -72,5 +76,5 @@ it('creates delegated proposals through real management UI and requires separate
   }
   expect(errors).toEqual([]);complete=true;
  }catch(error){await failure?.().catch(()=>{});throw error;}
- finally{for(const release of releases)release();await browser?.close();await app.close();await writeFile(resolve(evidence,'results.json'),JSON.stringify({complete,checks,errors,captures,scope:'Owned current development only; no held Claude UI import, hosted/native/production or real payroll/provider action'},null,2));}
+ finally{for(const release of releases)release();await browser?.close();await app.close();await writeFile(resolve(evidence,'results.json'),JSON.stringify({complete,checks,errors,captures,diagnostics,scope:'Owned current development only; no held Claude UI import, hosted/native/production or real payroll/provider action'},null,2));}
 },360000);
