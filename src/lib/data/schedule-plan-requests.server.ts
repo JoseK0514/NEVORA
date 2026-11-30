@@ -206,4 +206,3 @@ export async function assignPlanOpening(proof:SessionMutationProof,input:{openin
     throw error;
   }
 }
-

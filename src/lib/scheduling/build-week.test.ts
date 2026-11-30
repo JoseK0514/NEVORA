@@ -62,4 +62,3 @@ describe('Build week', () => {
     expect(() => parseBuildWeekRows('2026-11-30', [{...late,date:'2026-12-07'}])).toThrow();
   });
 });
-

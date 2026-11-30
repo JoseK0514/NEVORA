@@ -9,6 +9,7 @@ import { mutateSchedulingRestrictions } from '../../lib/data/scheduling-restrict
 import type { SqlExecutor } from '../../lib/notifications/types';
 import type { SessionMutationProof } from '../../lib/shift-changes/types';
 import { applyWorkforceCommand } from '../../lib/workforce/settings.server';
+import {publishScheduleWithRevision} from './management-api';
 import { configured, fictionalProfile } from '../fixtures/shift-changes';
 import { companyAccessFixture, grantFixtureWorkforcePermission } from './company-access-fixture';
 
@@ -253,6 +254,9 @@ it('saves a private two-location plan once and closes losing requests only when 
   expect((await previewBuildWeek(f.owner,week,[rows[0]],f.db.executor)).review.rows[0]).toMatchObject({assigned:1,private:0,requests:0,add:0});
   expect(await f.q('SELECT employee_id FROM shifts WHERE date=$1',[rows[0].date])).toEqual([{employee_id:selected.employee.id}]);
   expect(await readEmployeeSchedule(selected,week,f.db.executor)).toMatchObject({shifts:[]});
+  await publishScheduleWithRevision({weekStart:week,locationId:'loc-1',managerId:f.owner.employee.id},f.db.executor);
+  expect(await readOwnPlanRequests(selected,true,f.db.executor)).toMatchObject([{id:opening.id,requestState:'APPROVED',published:true}]);
+  expect((await readEmployeeSchedule(selected,week,f.db.executor)).shifts).toHaveLength(1);
 });
 
 it('blocks a short turnaround, asks for overtime review and leaves other requests pending while a spot remains', async () => {
@@ -276,7 +280,7 @@ it('blocks a short turnaround, asks for overtime review and leaves other request
   expect((await readOwnPlanRequests(first,true,executor)).find(row=>row.id===opening.id)?.requestState).toBe('PENDING');
   await f.q("UPDATE shifts SET end_time='20:30' WHERE id='rest-prev-shift'");
   expect(await assignPlanOpening(f.owner,{...command,confirmWarnings:false},executor)).toMatchObject({
-    status:'warnings',codes:['PROJECTED_OVERTIME_REVIEW'],
+    status:'warnings',codes:['AVAILABILITY_NOT_SUBMITTED','PROJECTED_OVERTIME_REVIEW'],
   });
   expect(await assignPlanOpening(f.owner,{...command,confirmWarnings:true},executor)).toEqual({status:'saved'});
   expect((await readOwnPlanRequests(second,true,executor)).find(row=>row.id===opening.id)).toMatchObject({requestState:'PENDING',remaining:1});

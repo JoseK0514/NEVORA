@@ -10,6 +10,7 @@ import {getWorkspace} from '@/lib/data/workspaces';
 import {listWorkforcePermissions} from '@/lib/workforce/authority.server';
 import {listCoverageWindows,listLocationStaffingSettings} from '@/lib/data/schedule-health';
 import {rosterReturnHref} from '@/lib/scheduling/roster-return';
+import {weekRange} from '../schedule-copy';
 import {CorpButtonLink,CorpErrorCard,CorpNav,CorpPage,CorpTitle} from '@/components/corp/corp';
 import {BuildWeekForm,type BuildWeekSeeds} from '@/components/build-week-form';
 import {PlanOpenings} from '@/components/plan-openings';
@@ -32,8 +33,7 @@ export default async function BuildWeekPage({searchParams}:{searchParams:Promise
   const back=rosterReturnHref(params.rosterReturn)??`/app/schedule?week=`+encodeURIComponent(week);
   const title=lang==='es'?'Planificar semana':'Build week';
   const schedule=lang==='es'?'Horario':'Schedule';
-  const range=new Intl.DateTimeFormat(lang==='es'?'es-PR':'en-US',{month:'short',day:'numeric',timeZone:'UTC'})
-    .formatRange(new Date(week+'T12:00:00Z'),new Date(addDays(week,6)+'T12:00:00Z'));
+  const range=weekRange(week,lang);
   const frame=(children:React.ReactNode)=><CorpPage className="c-page--narrow" label={title} lang={lang}>
     <CorpNav back={{href:back,label:schedule}} title={title} phoneOnly/>
     <CorpTitle title={title} sub={range} wide actions={<CorpButtonLink href={back} kind="secondary" size="sm">{schedule}</CorpButtonLink>}/>

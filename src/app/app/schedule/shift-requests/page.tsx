@@ -1,3 +1,5 @@
+import {redirect} from 'next/navigation';
+import {isManagementAuthorizationError} from '@/lib/data/management-session';
 import {requireSessionMutationProof} from '@/lib/auth/session';
 import {SELF_SERVICE_ROLES,requireRoles} from '@/lib/auth/permissions';
 import {moduleEnabled} from '@/lib/workspace-presentation/current.server';
@@ -19,7 +21,10 @@ export default async function ShiftRequestsPage({searchParams}:{searchParams:Pro
   ]);
   const w=copy[lang];
   const back=rosterReturnHref(params.rosterReturn)??'/app/schedule';
-  const requests=await readOwnPlanRequests(proof,intakeOpen).catch(()=>null);
+  const requests=await readOwnPlanRequests(proof,intakeOpen).catch(error=>{
+    if (isManagementAuthorizationError(error)) redirect('/login');
+    return null;
+  });
   const retry='/app/schedule/shift-requests?'+new URLSearchParams({rosterReturn:back});
   return <CorpPage className="c-page--narrow" label={w.title} lang={lang}>
     <CorpNav back={{href:back,label:w.schedule}} title={w.title} phoneOnly/>

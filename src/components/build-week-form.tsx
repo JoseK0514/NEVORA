@@ -248,8 +248,8 @@ export function BuildWeekForm({week,locations,positions,preferredLocation,back,l
                 <CorpField label={w.position} htmlFor={key+'-position-'+i}><select id={key+'-position-'+i} className="c-in" value={row.positionId??''}
                   onChange={e=>change(i,{positionId:e.target.value||null})}><option value="">{w.noPosition}</option>
                   {positions.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></CorpField>
-                <CorpField label={w.people} htmlFor={key+'-people-'+i}><input id={key+'-people-'+i} className="c-in" type="number" min="1" max="40" required
-                  value={row.people||''} onChange={e=>change(i,{people:Number(e.target.value)})}/></CorpField>
+                <CorpField label={w.people} htmlFor={key+'-people-'+i}><input id={key+'-people-'+i} className="c-in" type="text" inputMode="numeric" pattern="[1-9]|[1-3][0-9]|40" maxLength={2} required
+                  value={row.people||''} onChange={e=>{if (/^[0-9]{0,2}$/.test(e.target.value)) change(i,{people:Number(e.target.value)});}}/></CorpField>
               </div>
               {row.days.length>1?<details><summary>{w.override}</summary>
                 <div className={styles.actions}>{row.days.map(index=><CorpButton key={index} type="button" kind="secondary" aria-label={w.split+' · '+day(index)}
@@ -277,4 +277,3 @@ export function BuildWeekForm({week,locations,positions,preferredLocation,back,l
     </form>}
   </div>;
 }
-

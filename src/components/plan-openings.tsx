@@ -16,7 +16,7 @@ const copy = {
     opened:'This opening is available for requests.',closed:'Opening closed.',changed:'This opening changed. Review the latest details.',
     error:'Couldn’t confirm the change. Check this opening before trying again.',warning:'Review schedule warnings',
     confirm:'Assign anyway',blocked:'This assignment conflicts with a scheduling rule. Review their hours or choose someone else.',
-    overtime:'This adds projected overtime.',target:'This exceeds the employee’s target hours.', preference:'This is outside their preferred hours.',
+    overtime:'This adds projected overtime.',target:'This exceeds the employee’s target hours.', preference:'This is outside their preferred hours.',usual:'This week’s availability wasn’t confirmed. NEVORA used their usual hours.',
     rest:(end:string,start:string,gap:string,limit:string)=>'The shifts leave '+gap+' of rest from '+end+' to '+start+'. The minimum is '+limit+'. Choose someone else or change the shift hours.',
     nobody:'No eligible employees at this location.',wait:'No pending requests.',inactive:'Inactive',
     spots:(count:number)=>count===1?'1 spot left':count+' spots left',hours:(value:number)=>value+' projected hours'},
@@ -27,7 +27,7 @@ const copy = {
     opened:'Ya se pueden solicitar espacios en este turno.',closed:'Se cerró el turno.',changed:'Este turno cambió. Revisa los detalles actualizados.',
     error:'No se pudo confirmar el cambio. Revisa el turno antes de volver a intentar.',warning:'Revisar avisos del horario',
     confirm:'Asignar de todas formas',blocked:'Esta asignación no cumple con una regla del horario. Revisa sus horas o elige a otra persona.',
-    overtime:'Este turno añade horas extra proyectadas.',target:'Este turno supera las horas previstas del empleado.',preference:'Este turno se sale de sus horas preferidas.',
+    overtime:'Este turno añade horas extra proyectadas.',target:'Este turno supera las horas previstas del empleado.',preference:'Este turno se sale de sus horas preferidas.',usual:'No se confirmó la disponibilidad de esta semana. NEVORA usó sus horas habituales.',
     rest:(end:string,start:string,gap:string,limit:string)=>'Hay '+gap+' de descanso entre '+end+' y '+start+'. El mínimo es de '+limit+'. Elige a otra persona o cambia las horas del turno.',
     nobody:'No hay personal elegible en esta localidad.',wait:'No hay solicitudes pendientes.',inactive:'Inactivo',
     spots:(count:number)=>count===1?'Queda 1 espacio':'Quedan '+count+' espacios',hours:(value:number)=>value+' horas proyectadas'},
@@ -48,6 +48,8 @@ function OpeningRow({opening,people,applicants,position,lang,intakeOpen,canPubli
   const inFlight=useRef(false);
   const operation=useRef<{id:string;key:string}>(null);
   const origin=useRef<HTMLButtonElement|null>(null);
+  const closeQuestion=useRef<HTMLParagraphElement>(null);
+  const closeId=personId+'-close';
   const heading=new Intl.DateTimeFormat(lang==='es'?'es-PR':'en-US',{
     weekday:'short',month:'short',day:'numeric',timeZone:'UTC',
   }).format(new Date(opening.date+'T12:00:00Z'));
@@ -132,6 +134,7 @@ function OpeningRow({opening,people,applicants,position,lang,intakeOpen,canPubli
         <CorpButton type="button" kind="secondary" disabled={busy} onClick={()=>void move('REQUESTS')}>{w.open}</CorpButton>:null}
       {opening.state==='PRIVATE'||canPublish?<CorpButton type="button" kind="secondary" disabled={busy} onClick={event=>{
         origin.current=event.currentTarget;setWarning(undefined);setMode('close');
+        requestAnimationFrame(()=>closeQuestion.current?.focus());
       }}>{w.close}</CorpButton>:null}
     </div>
     {mode==='assign'?<form className={styles.stack} onSubmit={event=>{event.preventDefault();void assign(employee,false);}}>
@@ -148,8 +151,9 @@ function OpeningRow({opening,people,applicants,position,lang,intakeOpen,canPubli
         <CorpButton type="button" kind="secondary" disabled={busy} onClick={reset}>{w.cancel}</CorpButton>
       </div>
     </form>:null}
-    {mode==='close'?<div className={styles.stack}>
-      <p>{w.confirmClose}</p>
+    {mode==='close'?<div className={styles.stack} role="group" aria-labelledby={closeId}
+      onKeyDown={event=>{if (event.key==='Escape'&&!busy) {event.stopPropagation();reset();}}}>
+      <p id={closeId} ref={closeQuestion} tabIndex={-1}>{w.confirmClose}</p>
       <div className={styles.actions}>
         <CorpButton type="button" disabled={busy} onClick={()=>void move('CLOSED')}>{w.close}</CorpButton>
         <CorpButton type="button" kind="secondary" disabled={busy} onClick={reset}>{w.cancel}</CorpButton>
@@ -167,7 +171,7 @@ function OpeningRow({opening,people,applicants,position,lang,intakeOpen,canPubli
     {warning?<div className={styles.stack} role="group" aria-label={w.warning}>
       <p role="status">{w.warning}{warning.hours.length?' · '+w.hours(warning.hours[0]):''}</p>
       <ul>{warning.codes.map((code,index)=><li key={index}>{code==='PROJECTED_OVERTIME_REVIEW'?w.overtime:
-        code==='TARGET_HOURS_EXCEEDED'?w.target:code==='PREFERENCE_NOT_MET'?w.preference:lang==='en'?warning.messages[index]:w.warning}</li>)}</ul>
+        code==='TARGET_HOURS_EXCEEDED'?w.target:code==='PREFERENCE_NOT_MET'?w.preference:code==='AVAILABILITY_NOT_SUBMITTED'?w.usual:lang==='en'?warning.messages[index]:w.warning}</li>)}</ul>
       <div className={styles.actions}>
         <CorpButton type="button" disabled={busy} onClick={()=>void assign(warning.employeeId,warning.request,true)}>{w.confirm}</CorpButton>
         <CorpButton type="button" kind="secondary" disabled={busy} onClick={reset}>{w.cancel}</CorpButton>

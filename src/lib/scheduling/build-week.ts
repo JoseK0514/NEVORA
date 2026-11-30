@@ -99,4 +99,3 @@ export function reviewBuildWeek(rows: readonly BuildWeekRow[], existing: readonl
   }
   return {rows:reviews,outsidePlan,total:reviews.reduce((sum,row) => sum+row.add,0)};
 }
-

@@ -329,7 +329,7 @@ export default async function SchedulePage({
       ) : employeeAcknowledgement.acknowledged ? <span className="employee-quiet-status success">{t.confirmed}</span> : <span className="employee-quiet-status">{t.confirmationUnavailable}</span>
     ) : undefined;
     return <EmployeeMySchedule
-      lang={(await readPortalLanguage(employeeProof!).catch(()=>null))?.language??'en'}
+      lang={(await readPortalLanguage(employeeProof!).catch(()=>null))?.language??lang}
       corporate={session.role === 'EMPLOYEE' || session.role === 'LEAD'}
       lead={session.role === 'LEAD'}
       modules={modules}

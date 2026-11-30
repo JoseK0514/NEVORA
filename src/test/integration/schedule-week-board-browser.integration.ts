@@ -179,6 +179,7 @@ it('builds private openings from Schedule and follows an employee request throug
     await employee.screenshot({path:evidence+'/build-week-employee-request.png',fullPage:true});
     await ownerPhone.reload();
     await ownerPhone.getByRole('button',{name:/Approve request/}).click();
+    await ownerPhone.getByRole('button',{name:'Assign anyway',exact:true}).click();
     await ownerPhone.getByText('Saved. Publish the schedule when you’re ready to share the assignment.',{exact:true}).waitFor();
     await employee.reload();
     await employee.getByText('Selected · waiting for publication',{exact:true}).waitFor();
