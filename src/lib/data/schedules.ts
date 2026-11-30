@@ -509,7 +509,8 @@ export async function updateShift(input: {
     return {statements:[...shiftReviewGuards(input.shiftId,version),
       ...(createDestination?[{text:'INSERT INTO schedules (id,location_id,week_start,created_by) VALUES ($1,$2,$3,$4)',values:[scheduleId,locationId,week,input.actorEmployeeId]}]:[]),
       {text:`UPDATE shifts SET assignment_origin='MANAGER',generated_claims=NULL,employee_id=$2,date=$3,start_time=$4,end_time=$5,notes=$6,is_designated_lead=$7,position_id=$8,schedule_id=$9,updated_at=clock_timestamp() WHERE id=$1`,
-      values:[input.shiftId,input.employeeId,input.date,input.startTime,input.endTime,input.notes ?? null,input.isDesignatedLead ?? false,positionId || null,scheduleId]}],
+      values:[input.shiftId,input.employeeId,input.date,input.startTime,input.endTime,input.notes ?? null,input.isDesignatedLead ?? false,positionId || null,scheduleId]},
+      ...(moved?[managementSessionCheck(input.proof,input.actorEmployeeId,['OWNER'])]:[])],
       afterSchedules:createDestination?[...state.schedules,{id:scheduleId,locationId,weekStart:week,status:'DRAFT',updatedAt:''}]:state.schedules,
       afterShifts:state.shifts.map(s=>s.sourceShiftId===input.shiftId?{...s,scheduleId,locationId,assignmentOrigin:'MANAGER',generatedClaims:null,positionId,employeeId:input.employeeId,date:input.date,startTime:input.startTime,endTime:input.endTime,notes:input.notes,isDesignatedLead:input.isDesignatedLead ?? false,isCalloutApproved:!moved && s.isCalloutApproved && s.employeeId===input.employeeId && s.date===input.date && s.startTime===input.startTime && s.endTime===input.endTime && (s.positionId||null)===(positionId||null) && s.isDesignatedLead===(input.isDesignatedLead??false)}:s),deferPublication:true};
   }},executor));

@@ -103,7 +103,7 @@ it('uses the actual minimal manual editor for scoped drafts without global emplo
  // The scoped form's hidden fields (the unconfirmed-save check opens the shift's day from them).
  expect(html).toContain('<input type="hidden" name="weekStart" value="2026-10-12"/><input type="hidden" name="locationId" value="main"/>');
  // The Manager's one place, fixed, with no reason line.
- expect(html).toMatch(/<input id="edit-shift-form-location" class="c-in c-shift__fixed" readOnly="" tabindex="-1" value="Managed"\/>/);expect(html).not.toContain('A shift keeps its location');
+ expect(html).toMatch(/<input id="edit-shift-form-location" class="c-in c-shift__fixed" readOnly="" value="Managed"\/>/);expect(html).not.toContain('A shift keeps its location');
  expect(html).toContain('class="c-shift__delete-row" aria-expanded="false">Delete shift</button>');expect(html).not.toContain('Delete this shift');
  expect(html).toContain('href="/app/schedule?week=2026-10-12&amp;location=main&amp;day=2026-10-14#schedule-employee-AVERY"');
  expect(mocks.shift).not.toHaveBeenCalled();expect(mocks.employees).not.toHaveBeenCalled();expect(mocks.locations).not.toHaveBeenCalled();

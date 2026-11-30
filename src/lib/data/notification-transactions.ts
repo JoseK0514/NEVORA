@@ -26,7 +26,7 @@ import { buildNotificationIntents } from '../notifications/recipients';
 import { loadWorkspaceNotificationConfig } from '../notifications/config';
 import { notificationIntentStatements } from './notifications';
 import type { SessionMutationProof } from '../shift-changes/types';
-import { assertManagementProof, managementSessionStatements } from './management-session';
+import { assertManagementProof, managementSessionCheck, managementSessionStatements } from './management-session';
 import { generationSourceSql, generationMutationGuards, type GenerationSource } from './generation-guards';
 import { ManualAssignmentConflictError, validateManualAssignments, type ManualAssignmentReview } from './manual-assignment-validation';
 import {validatePublicationRestrictions} from './publication-restrictions';
@@ -639,6 +639,7 @@ export function preparePublishedWeekChange(input: PublishedChangePlanInput): Pre
  if (input.sourceType === 'PUBLISH') {
   const scope = workforcePermissionStatements(input.proof, config.workspace!, 'PUBLISH_SCHEDULE',
     locationId && !crossLocationPublication ? [locationId] : null, input.publicationAuthority);
+  if (ownerPublication) scope.push(managementSessionCheck(input.proof,input.actorEmployeeId,['OWNER']));
   guards.push(...scope);
   statements.push(...scope);
  } else if (input.sourceType === 'MANAGER_MUTATION') {

@@ -26,7 +26,7 @@ import { SchedulePublicationChange } from "@/components/schedule-publication-cha
 import { listCapturedShiftPositions } from "@/lib/data/publication-revisions";
 import {ScheduleRouteFeedback, withoutRouteError} from '@/components/company-access/schedule-route-feedback';
 import Link from "next/link";
-import { redirect, unstable_rethrow } from "next/navigation";
+import { redirect } from "next/navigation";
 import { isManagementAuthorizationError } from "@/lib/data/management-session";
 
 import { CorpButtonLink, CorpCard, CorpNote, CorpPage, CorpRow, CorpRows, CorpTitle } from "@/components/corp/corp";
@@ -127,7 +127,6 @@ export default async function SchedulePage({
   let lang: ScheduleLang = "en";
   try { lang = (await readPortalLanguage(languageProof)).language; }
   catch (error) {
-    unstable_rethrow(error);
     if (isManagementAuthorizationError(error)) redirect("/login");
   }
   const t = scheduleWords(lang).page, M = momentsCopy(lang), pageLang = lang === "es" ? "es" : undefined;
