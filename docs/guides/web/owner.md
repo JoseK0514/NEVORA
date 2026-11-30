@@ -20,6 +20,9 @@ workplace's own address. Sign in there with the sign-in ID shown at the end.
 
 In **Company profile**, save the business time zone or choose the first day of the planning week.
 Shifts keep their scheduled local hours, and recorded punches keep their timestamps.
+If a time-zone change carries the business across midnight, the timecard shows the
+moment the business date changed. If Timecards asks for reconciliation, open
+**Help** with the affected dates before approving or exporting those hours.
 **Scheduling rules** shows the same planning week. Building, copying, and publishing schedules use Monday–Sunday weeks.
 
 In **Features and team terms**, you can pause new time-off or shift requests while earlier requests await a decision.
