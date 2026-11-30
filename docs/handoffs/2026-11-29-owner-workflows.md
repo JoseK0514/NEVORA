@@ -4,6 +4,17 @@
 
 The baseline is the November 29 Isla Verde Cafés Preview at `281c4b1dd`. The six screenshots are Owner observations on that deployment. The assembly branch is `nevora-release-ready`. A verified change needs a stated environment and an observed customer outcome.
 
+## November 30 follow-up on missing time
+
+The Northside local preview showed seven published shifts for Alexandra Rivera during November 23–29 and no clock-ins. The previous review confirmed that approval was blocked but missed what happened next. Seven identical-looking warnings crowded the drawer. The correction form made the Owner find the date and location again.
+
+| Owner’s task | Revised behavior | Observed on the Northside preview |
+| --- | --- | --- |
+| Check whether someone worked | The card says how many shifts need review and gives one date selector. The location sits beneath it. | Choosing Thursday, November 26 and opening **Enter worked hours** carried that date and location to the correction form. The clock times were blank. Both ways back restored Thursday on desktop and phone. |
+| Check a reported absence | **Didn’t work this shift?** looks for an existing employee callout for the selected assignment. A match opens that request. | The selected Northside shift had no matching report. The Owner saw why it remained in review. No attendance or absence was recorded for Alexandra. |
+
+An owner who has confirmed an unreported absence still lacks a way to record that outcome. NEVORA currently requires verified time or a matching approved callout to resolve a published shift. When I Work documents a manager’s ability to report a past absence. That is a separate product decision for NEVORA. [When I Work absence tracking](https://help.wheniwork.com/articles/how-tracking-absences-works/)
+
 ## Latest review
 
 The [Owner control audit](2026-11-29-owner-control-audit.md) tracks the 12 Schedule options, changes to linked records, and the evidence needed for each completed task.
