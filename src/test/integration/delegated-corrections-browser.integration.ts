@@ -2,6 +2,7 @@ import {expect,it} from '@rstest/core';
 import {createRequire} from 'node:module';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
 import {createOwnedNextApp} from './owned-next-app';
 import {seedOwnedApp,assignOwnedManagerCompanyAccess,grantOwnedManagerWorkforcePermission,TEST_PASSWORD} from './owned-app-fixture';
 import {hashPassword} from '../../lib/auth/password';
@@ -9,6 +10,7 @@ import {formatBusinessDateTimeInput} from '../../lib/business-time';
 it('creates delegated proposals through real management UI and requires separate review with private same-operation recovery',async()=>{
  const evidence=process.env.NEVORA_DELEGATED_UI_EVIDENCE;if(!evidence)throw Error('Choose external delegated UI evidence');await mkdir(evidence,{recursive:true});
  const runtime=createRequire(resolve('tools/ci-browser-runtime/package.json'))('playwright'),app=await createOwnedNextApp(evidence),q=<T=Record<string,unknown>>(text:string,values:unknown[]=[])=>app.database.executor.query<T>({text,values});
+ const {observePendingBrowserReads}=await import(pathToFileURL(resolve('scripts/browser-response-deadline.mjs')).href);
  const period='start=2020-05-04&end=2020-05-10';
  const diagnostics:unknown[]=[];const errors:string[]=[],checks:string[]=[],captures:string[]=[],releases:(()=>void)[]=[];let browser:{close():Promise<void>}|undefined,failure:(()=>Promise<void>)|undefined,complete=false;
  try{
@@ -27,6 +29,7 @@ it('creates delegated proposals through real management UI and requires separate
    const contexts:{close():Promise<void>}[]=[];
    async function login(who:string){
     const context=await active.newContext({viewport:{width,height:1000},serviceWorkers:'block',reducedMotion:'reduce'});contexts.push(context);const page=await context.newPage();page.setDefaultTimeout(20000);
+    const finishAuthority=observePendingBrowserReads(page,{origin:app.url,pathname:'/api/company-access/operational-authority',method:'GET'});
     const record=(kind:string,detail:unknown)=>diagnostics.push({at:Date.now(),engine,who,kind,path:new URL(page.url()).pathname,detail});
     page.on('requestfailed',(request:any)=>record('requestfailed',{method:request.method(),path:new URL(request.url()).pathname,error:request.failure()?.errorText}));
     page.on('framenavigated',(frame:any)=>{if(frame===page.mainFrame())record('document-commit',new URL(frame.url()).pathname);});
@@ -34,8 +37,14 @@ it('creates delegated proposals through real management UI and requires separate
     page.on('pageerror',(error:Error)=>{record('pageerror',error.message);errors.push(engine+' '+who+': '+error.message+' '+(error.stack??''));});
     await context.route('**/*',async(route:{request():{url():string};abort():Promise<void>;continue():Promise<void>})=>{const u=new URL(route.request().url());if(['http:','https:'].includes(u.protocol)&&u.origin!==app.url){errors.push('External origin '+u.origin);await route.abort();}else await route.continue();});
     await page.goto(app.url+'/login');await page.getByLabel('Employee ID',{exact:true}).fill(who);await page.getByLabel('Password',{exact:true}).fill(TEST_PASSWORD);
-    const reads=Promise.all(['/api/notifications','/api/manager/inbox-count'].map(path=>page.waitForResponse((r:{url():string;status():number})=>new URL(r.url()).pathname===path&&r.status()===200).then((r:{finished():Promise<unknown>})=>r.finished())));
-    await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.waitForURL(app.url+'/app');await reads;await page.locator('a[href="/app/timecards"]:visible').first().click();await page.waitForURL(app.url+'/app/timecards');return page;
+    const reads=Promise.all(['/api/notifications','/api/manager/inbox-count','/api/company-access/operational-authority'].map(path=>page.waitForResponse((r:{url():string;status():number})=>new URL(r.url()).pathname===path&&r.status()===200).then((r:{finished():Promise<unknown>})=>r.finished())));
+    await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.waitForURL(app.url+'/app');await reads;
+    // A URL commit precedes hydration. Keep the original hard period entry below, but let the
+    // actual Timecards reader and authority check finish before retiring their document.
+    const cards=page.waitForResponse((r:any)=>new URL(r.url()).pathname==='/api/timecards'&&r.request().method()==='POST'&&r.status()===200);
+    await page.locator('a[href="/app/timecards"]:visible').first().click();await page.waitForURL(app.url+'/app/timecards');
+    const response=await cards;expect(await response.finished()).toBeNull();expect((await response.json()).state).toBe('ready');
+    record('timecards-entry-ready',await finishAuthority());return page;
    }
    const page=await login(actor);failure=()=>page.screenshot({path:resolve(evidence,engine+'-failure.png'),fullPage:true}).then(()=>{});
    const board=app.url+'/app/timecards?'+period, form=app.url+'/app/timecards/corrections/new/'+employee+'?'+period;
