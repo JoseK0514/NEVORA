@@ -178,18 +178,27 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
     await audit(owner,'Owner phone employee history');
     const overflowingTabs = ()=>segments.getByRole('link').evaluateAll((links:HTMLElement[]) => links.flatMap(link=>{
       const text = [...link.querySelectorAll('span')].find(span=>span.getClientRects().length);
-      if (!text) return [link.getAttribute('aria-label')];
+      if (!text) return [link.innerText];
       const range = document.createRange();
       range.selectNodeContents(text);
       const bounds = link.getBoundingClientRect();
       return [...range.getClientRects()].some(rect=>rect.left<bounds.left-1||rect.right>bounds.right+1||
-        rect.top<bounds.top-1||rect.bottom>bounds.bottom+1) ? [link.getAttribute('aria-label')] : [];
+        rect.top<bounds.top-1||rect.bottom>bounds.bottom+1) ? [link.innerText] : [];
     }));
     for (const width of [320,390,768,1440]) {
       await owner.setViewportSize({width,height:900});
       expect(await owner.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
       expect(await overflowingTabs(),'Memo labels at '+width+' pixels').toEqual([]);
-      if (width===320) await shot(owner,'owner-history-320-mobile');
+      if (width===320) {
+        const preset = segments.getByRole('link',{name:'Presets',exact:true});
+        await preset.waitFor();
+        expect(await preset.locator('.memo-tab-narrow').evaluate((label:HTMLElement)=>{
+          const range=document.createRange();
+          range.selectNodeContents(label);
+          return range.getClientRects().length;
+        })).toBe(1);
+        await shot(owner,'owner-history-320-mobile');
+      }
     }
     await owner.setViewportSize({width:320,height:844});
     await owner.evaluate(()=>{document.documentElement.style.fontSize='200%';});

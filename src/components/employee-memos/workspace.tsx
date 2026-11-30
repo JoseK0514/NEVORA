@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { CaretLeftIcon } from '@phosphor-icons/react/dist/ssr/CaretLeft';
 import { WarningCircleIcon } from '@phosphor-icons/react/dist/ssr/WarningCircle';
 import { BButtonLink, BHero } from '@/components/owner-b/b-kit';
 import type { ReactNode } from 'react';
@@ -33,7 +34,7 @@ export function MemoShell({ lang, title, back, actions, phoneActions, children }
       <BHero title={title} titleId="memo-phone-title" back={back} right={phoneActions} />
     </div>
     <CorpTitle title={title} id="memo-title" actions={actions} sub={back &&
-      <Link className="memo-back" href={back.href} prefetch={false}><span aria-hidden="true">←</span> {back.label}</Link>} />
+      <Link className="memo-back" href={back.href} prefetch={false}><CaretLeftIcon weight="bold" size={16} aria-hidden="true" /> {back.label}</Link>} />
     {children}
   </CorpPage>;
 }
@@ -234,6 +235,7 @@ export async function OwnerMemoWorkspace({ lang, proof, query }: { lang: AuthLan
     drafts:t('Drafts','Borradores'),employees:t('Employees','Empleados'),templates:t('Templates','Plantillas') };
   const compact = { attention:t('Review','Revisar'),all:t('All','Todos'),drafts:labels.drafts,
     employees:t('People','Equipo'),templates:labels.templates };
+  const narrow = { ...compact, drafts:t('Drafts','Borrad.'),templates:t('Presets','Modelos') };
   const page = readPage(query);
   const showNew = !newMemo && !(tab==='employees' && isMemoEmployeeId(getParam(query,'employee')));
   const composeHref = memoHref(ownerMemos,{ view:'new' });
@@ -243,8 +245,8 @@ export async function OwnerMemoWorkspace({ lang, proof, query }: { lang: AuthLan
     actions={showNew && <CorpButtonLink href={composeHref} prefetch={false}>{t('New memo','Nuevo memorando')}</CorpButtonLink>}
     phoneActions={showNew && <BButtonLink kind="white" href={composeHref} prefetch={false}>{t('New memo','Nuevo memorando')}</BButtonLink>}>
     {!newMemo && <div className="memo-segments"><CorpSegments label={t('Memo sections','Secciones de memorandos')} items={memoTabs.map(item=>({
-      key:item,href:memoHref(ownerMemos,{ tab:item }),current:tab===item,prefetch:false,ariaLabel:labels[item],
-      label:<><span className="memo-tab-full">{labels[item]}</span><span className="memo-tab-compact">{compact[item]}</span></>,
+      key:item,href:memoHref(ownerMemos,{ tab:item }),current:tab===item,prefetch:false,
+      label:<><span className="memo-tab-full">{labels[item]}</span><span className="memo-tab-compact">{compact[item]}</span><span className="memo-tab-narrow">{narrow[item]}</span></>,
     }))} /></div>}
     {newMemo ? <CreateMemo proof={proof} lang={lang} query={query} /> :
       tab==='employees' ? <EmployeesTab proof={proof} lang={lang} query={query} /> :

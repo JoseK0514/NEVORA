@@ -77,7 +77,7 @@
 :is(#c-root, html) .memo-page .memo-record__body > a { min-block-size: 44px; }
 
 
-.memo-tab-compact { display: none; }
+.memo-tab-compact, .memo-tab-narrow { display: none; }
 @media (max-width: 679px) {
   .memo-tab-full { display: none; }
   .memo-tab-compact { display: inline; }
@@ -153,9 +153,11 @@
       font-size: var(--b-fs-caption) !important;
       line-height: var(--b-lh-caption) !important;
     }
-    .memo-tab-compact { min-width: 0; overflow-wrap: anywhere; }
+    :is(.memo-tab-compact, .memo-tab-narrow) { min-width: 0; overflow-wrap: anywhere; }
   }
 }
 @media (max-width: 359px) {
   :is(#c-root, html) .memo-page > .memo-segments { margin-inline: calc(-1 * var(--b-space-4)); }
+  .memo-tab-compact { display: none; }
+  .memo-tab-narrow { display: inline; }
 }
