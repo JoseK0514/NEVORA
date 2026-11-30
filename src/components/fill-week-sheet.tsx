@@ -56,7 +56,12 @@ export function FillWeekSheet({ weekStart, weekLabel, previousWeekLabel, selecte
   }, [openCopy]);
   const [operationId] = useState(() => crypto.randomUUID());
   const headingId = `fill-week-${weekStart}`;
-  const close = () => { setOpen(false); trigger.current?.focus(); };
+  const returnFocus = useRef(false);
+  const close = () => { returnFocus.current = true; setOpen(false); };
+  // The modal makes the opener inert until React removes it. Restore focus after that commit.
+  useEffect(() => {
+    if (!open && returnFocus.current) { returnFocus.current = false; trigger.current?.focus(); }
+  }, [open]);
   const option = (value: Choice, Icon: typeof CopyIcon, title: string, line: string, disabled = false) =>
     <label className="fw-choice" data-disabled={disabled || undefined}>
       <input type="radio" name="fill-choice" value={value} checked={choice === value} disabled={disabled} onChange={() => setChoice(value)} />
