@@ -20,6 +20,15 @@ describe('D4 current-authorized report source',()=>{
   const result=await report();expect(result.report.summary.recordedNanoseconds).toBe('28800000000000');expect(result.report.timeOff[0]).toMatchObject({id:'D4-TO',status:'PENDING',employeeId:'c34-a'});
   expect(JSON.stringify(result.source)).not.toContain('PRIVATE ABSENCE REASON');expect(result.report.attendance.limitations).toEqual([{entryId:'D4-T',breakId:null,reason:'schedule_not_captured'}]);expect(result.report.attendance.unavailableEmployeeIds).toEqual([]);expect(result.validForMs).toBeGreaterThan(0);
  });
+ it('includes future leave submitted during the week and preserves the leave-date report',async()=>{
+  await f.q(`INSERT INTO time_off_requests(id,employee_id,start_date,end_date,reason,status,created_at) VALUES
+   ('D4-SUBMITTED','c34-a','2026-10-07','2026-10-07','PRIVATE FUTURE REASON','PENDING','2026-09-21T04:00:00Z'),
+   ('D4-NEXT','c34-a','2026-10-08','2026-10-08','PRIVATE FUTURE REASON','PENDING','2026-09-28T04:00:00Z')`);
+  const result=await report();
+  expect(result.report.timeOffSubmitted.map(request=>request.id)).toEqual(['D4-SUBMITTED']);
+  expect(result.report.timeOff.map(request=>request.id)).toEqual(['D4-TO']);
+  expect(JSON.stringify(result.source)).not.toContain('PRIVATE FUTURE REASON');
+ });
  it('preserves finalized snapshots in reporting after an employee label changes',async()=>{
   const current=(await report()).report.cards.find(c=>c.source.employeeId==='c34-a')!;
   const command={employeeId:'c34-a',...period,expectedRevision:0,expectedSourceHash:current.sourceHash,action:'APPROVE' as const,operationId:randomUUID()};

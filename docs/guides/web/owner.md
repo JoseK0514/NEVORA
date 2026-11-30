@@ -290,9 +290,12 @@ set **Review time exceptions** for each affected location.
 
 ## Review insights, export hours and share pay statements
 
-**Insights** uses a selected reporting period. Verify that period and the
-underlying records before drawing conclusions. **Time exports** exports time
-data; it is distinct from payroll approval or sending money.
+**Insights** shows recorded time, including breaks, for the selected period.
+Open **People who called off** to see reports for shifts scheduled in that
+period. Open **People who requested time off** to see requests submitted in
+that period, including requests for future dates. Each count includes a person
+once, even when they appear on multiple records. **Time exports** exports time
+data for use outside NEVORA.
 
 In a Puerto Rico workspace, **Insights → Christmas bonus hours** shows each
 person's hours on finalized timecards for a bonus year (October 1 to
