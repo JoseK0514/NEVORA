@@ -426,6 +426,7 @@ it('builds private openings from Schedule and follows an employee request throug
     await flagged.getByRole('button',{name:'Assign anyway',exact:true}).click();
     await owner.getByText('Saved. Publish the schedule when you’re ready to share the assignment.',{exact:true}).waitFor();
     await owner.getByText(note,{exact:true}).waitFor({state:'hidden'});
+    expect(await owner.evaluate(()=>document.activeElement?.getAttribute('role'))).toBe('status');
     expect(await q(`SELECT state,remaining FROM schedule_plan_openings WHERE week_start=$1 AND date=$2`,
       [coverageWeek,saturdayDate])).toEqual([{state:'FILLED',remaining:0}]);
 
