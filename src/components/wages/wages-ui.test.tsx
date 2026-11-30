@@ -24,6 +24,7 @@ describe('WagesScreen', () => {
   it('shows each location: a rate with its next change, an explicit zero and a missing rate', () => {
     const html = renderToStaticMarkup(<WagesScreen {...base} initial={{ load: ready }} />);
     expect(html).toContain('Pay rate');
+    expect(html).toContain('Only Owners can see these rates. The schedule uses them to estimate labor cost.');
     expect(html).toContain('$18.25/h');
     expect(html).toContain('From Dec 1, 2026: $19.00/h');
     expect(html).toContain('$0.00/h');
@@ -48,13 +49,13 @@ describe('WagesScreen', () => {
     const html = renderToStaticMarkup(<WagesScreen {...base} initial={{ load: ready, step: 'edit', draft: { mode: 'set', locationIds: ['loiza'], date: '2026-12-01', rate: '19', reason: '' } }} />);
     for (const text of ['Set a rate', 'Remove the rate', 'Starts on', 'Hourly rate', 'inputMode="decimal"', 'Reason', 'Review', 'Puerto Rico time']) expect(html, text).toMatch(new RegExp(text.replace(/[$()]/g, '\\$&'), 'i'));
   });
-  it('reviews before and after per location, and says payroll asks to confirm', () => {
+  it('reviews before and after per location, and explains when the estimate changes', () => {
     const html = renderToStaticMarkup(<WagesScreen {...base} initial={{ load: ready, step: 'review', draft: { mode: 'set', locationIds: ['loiza', 'plaza'], date: '2026-12-15', rate: '20.50', reason: 'Year-end raise' } }} />);
     expect(html).toContain('Starts Dec 15, 2026');
     expect(html).toContain('was $19.00/h');
     expect(html).toContain('was No rate');
     expect(html).toContain('$20.50/h');
-    expect(html).toContain('Payroll will ask you to confirm');
+    expect(html).toContain('The schedule uses this change to estimate labor cost from its start date.');
     expect(html).toContain('Save rate');
   });
   it('an unconfirmed save is kept and checked again, never discarded', () => {

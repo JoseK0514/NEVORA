@@ -34,11 +34,9 @@ export default async function TimecardsPage({searchParams}:{searchParams:Promise
     const weekStart=weekStartFor(today.toString());
     let managerPeriod={startDate:weekStart,endDate:addDays(weekStart,6)};
     try{if(params.start&&params.end)managerPeriod=parsePeriod(params.start,params.end);}catch{/* Invalid navigation falls back to the current week. */}
-    // AR-11 (Nov 14, 2026): a finalized period says what comes next. The same capability read Payroll and More use decides
-    // whether this person prepares payroll or an Owner does; with payroll off (or the read unavailable) the page offers
-    // Time exports instead. Display only: Payroll's own page still checks access.
+    // Statement-only workspaces finish the period in Time exports. Native review is a separate capability.
     const payroll=proof&&payrollFeatureEnabled()?await readPayrollCapabilities(proof).catch(()=>null):null;
-    const payrollStep=payroll?.enabled?payroll.canReview?'prepare' as const:'owner' as const:undefined;
+    const payrollStep=payroll?.enabled&&payroll.internalCalculatorAvailable?payroll.canReview?'prepare' as const:'owner' as const:undefined;
     // MG-004: a Manager's own timecard names who approves it. The Owners come from the team list a Manager already sees
     // (the same read the closed Payroll page uses); a failed read falls back to "An Owner".
     const viewerIsOwner=session.role==='OWNER';

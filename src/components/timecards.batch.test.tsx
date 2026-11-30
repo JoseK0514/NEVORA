@@ -568,7 +568,7 @@ it('BR-1: a person’s time is a row figure and the week’s total a sentence, f
 it('BR-2, DEC8: says the two steps where they are taken (the sheet), not on the page, and names the button for a card with hours',async()=>{
  rs.stubGlobal('fetch',async()=>Response.json({...ready(),cards:[worked('E1',240),card('E2'),card('OWNER')]}));
  await mount();
- const steps='Approve each timecard, then finalize the week to lock it for payroll.';
+ const steps='Approve each timecard, then finalize the week to lock its hours.';
  // DEC8 (Jose, Nov 23, 2026): the page's summary already reads "1 to approve · 0 to finalize", so the line isn't on the page.
  expect(html()).not.toContain(steps);expect(html()).toContain('1 to approve · 0 to finalize');
  openFirstSheet();
@@ -577,7 +577,7 @@ it('BR-2, DEC8: says the two steps where they are taken (the sheet), not on the 
  expect(sheet).toContain('Request time correction');
  expect(sheet).toContain(steps);
 });
-it.each([['prepare','Prepare payroll','href="/app/payroll/prepare"'],['owner','All done. Your Owner runs payroll.',null],[undefined,'Download hours for payroll','href="/app/payroll-export?start=2026-09-21&amp;end=2026-09-27"']] as const)('AR-11: a finalized period leads on (%s)',async(step,title,link)=>{
+it.each([['prepare','Prepare payroll','href="/app/payroll/prepare"'],['owner','All done. Your Owner runs payroll.',null],[undefined,'Export finalized hours','href="/app/payroll-export?start=2026-09-21&amp;end=2026-09-27"']] as const)('AR-11: a finalized period leads on (%s)',async(step,title,link)=>{
  payrollStep=step;
  rs.stubGlobal('fetch',async()=>Response.json({...ready(),cards:[finalized('E1',240),finalized('E2',60)]}));
  await mount();const rendered=html();
@@ -700,7 +700,7 @@ it.each([['footer',true],['quiet line',false]] as const)('Finalize asks first (%
  expect(has(opener)).toBe(true);expect(question()).toBeUndefined();expect(html()).not.toContain('Finalize PRIVATE’s timecard?');
  // The first tap opens the question where the button was. Nothing is sent.
  click('Finalize timecard');
- expect(html()).toContain('<p class="b-ask__t" tabindex="-1">Finalize PRIVATE’s timecard?</p><p class="b-ask__s">It locks this timecard for payroll. Reopening it needs a reason.</p>');
+ expect(html()).toContain('<p class="b-ask__t" tabindex="-1">Finalize PRIVATE’s timecard?</p><p class="b-ask__s">This locks the recorded hours. Reopening it needs a reason.</p>');
  expect(html()).toMatch(/<div class="b-ask__acts"><button type="button" class="[^"]*b-ask__keep">Not yet<\/button><button type="button" class="[^"]*b-ask__go">Finalize timecard<\/button><\/div>/);
  expect(has(opener)).toBe(false);expect(question()?.tone).toBe('commit');expect(commands).toHaveLength(0);
  // Not yet: the button is back, nothing was sent.

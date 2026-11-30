@@ -98,7 +98,7 @@ const en = {
   finalizeTimecard: "Finalize timecard",
   // Jose (Nov 21, 2026): Finalize asks first, in the sheet, where its button was.
   finalizeAsk: (first: string) => first ? `Finalize ${first}’s timecard?` : "Finalize this timecard?",
-  finalizeAskLine: "It locks this timecard for payroll. Reopening it needs a reason.",
+  finalizeAskLine: "This locks the recorded hours. Reopening it needs a reason.",
   notYet: "Not yet",
   reopen: "Reopen",
   reopenTimecard: "Reopen timecard",

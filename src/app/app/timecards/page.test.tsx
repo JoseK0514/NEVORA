@@ -2,7 +2,7 @@ import type {ReactElement, ReactNode} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {afterEach, beforeEach, expect, it, rs} from '@rstest/core';
 
-const fixture=rs.hoisted(()=>({role:'MANAGER',denied:false,payroll:null as null|{enabled:boolean;canReview:boolean}|'fails',company:rs.fn(),locations:rs.fn(),observation:{state:'ready',data:{private:'never-client'},authority:'fictional-company',observedAt:'2026-10-20T12:00:00Z',validForMs:15000}}));
+const fixture=rs.hoisted(()=>({role:'MANAGER',denied:false,payroll:null as null|{enabled:boolean;canReview:boolean;internalCalculatorAvailable:boolean}|'fails',company:rs.fn(),locations:rs.fn(),observation:{state:'ready',data:{private:'never-client'},authority:'fictional-company',observedAt:'2026-10-20T12:00:00Z',validForMs:15000}}));
 rs.mock('@/lib/auth/session',()=>({requireSession:async()=>({id:'actor',role:fixture.role}),requireSessionMutationProof:async()=>({employee:{id:'actor',role:fixture.role},sessionTokenHash:'a'.repeat(64)})}));
 rs.mock('@/lib/company-access/operational-scope.server',()=>({withOperationalCompany:async(_proof:unknown,load:()=>Promise<unknown>)=>{fixture.company();return fixture.denied?{state:'unavailable',reason:'access_denied'}:{...fixture.observation,data:await load()};}}));
 rs.mock('@/lib/data/locations',()=>({listLocations:fixture.locations}));
@@ -58,7 +58,7 @@ it('opens an Employee’s timecards as Time’s Past timecards on every screen (
  expect(fixture.company).not.toHaveBeenCalled();
 });
 // AR-11 (Nov 14, 2026): the page tells the team view what follows a finalized period, from the capability read Payroll uses.
-it.each([[{enabled:true,canReview:true},'prepare'],[{enabled:true,canReview:false},'owner'],[{enabled:false,canReview:false},'none'],[null,'none'],['fails','none']] as const)('names the step after finalizing from payroll access %j',async(payroll,step)=>{
+it.each([[{enabled:true,canReview:true,internalCalculatorAvailable:true},'prepare'],[{enabled:true,canReview:false,internalCalculatorAvailable:true},'owner'],[{enabled:false,canReview:false,internalCalculatorAvailable:false},'none'],[{enabled:true,canReview:true,internalCalculatorAvailable:false},'none'],[{enabled:true,canReview:false,internalCalculatorAvailable:false},'none'],[null,'none'],['fails','none']] as const)('names the step after finalizing from payroll access %j',async(payroll,step)=>{
  fixture.payroll=payroll;
  expect(renderToStaticMarkup(await TimecardsPage({searchParams:Promise.resolve({})}))).toContain(`data-payroll-step="${step}"`);
 });

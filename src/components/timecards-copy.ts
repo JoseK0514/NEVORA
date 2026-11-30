@@ -167,9 +167,9 @@ export const copy = {
     // src/components/timecards.tsx:483
     you: "You",
     // src/components/timecards.tsx:520
-    approveEachTimecardThenFinalizeTheWeekToLockIt: "Approve each timecard, then finalize the week to lock it for payroll.",
+    approveEachTimecardThenFinalizeTheWeekToLockIt: "Approve each timecard, then finalize the week to lock its hours.",
     // src/components/timecards.tsx:520
-    approveEachTimecardThenFinalizeThePeriodToLockIt: "Approve each timecard, then finalize the period to lock it for payroll.",
+    approveEachTimecardThenFinalizeThePeriodToLockIt: "Approve each timecard, then finalize the period to lock its hours.",
     // src/components/timecards.tsx:546
     finalizeAfterTheWaitingCorrectionIsReviewed: "Finalize after the waiting correction is reviewed.",
     // src/components/timecards.tsx:546
@@ -295,7 +295,7 @@ export const copy = {
     // src/components/timecards.tsx:759
     allDoneYourOwnerRunsPayroll: "All done. Your Owner runs payroll.",
     // src/components/timecards.tsx:760
-    downloadHoursForPayroll: "Download hours for payroll",
+    downloadHoursForPayroll: "Export finalized hours",
     // src/components/timecards.tsx:761
     nextStep: "Next step",
     // src/components/timecards.tsx:767
@@ -307,7 +307,7 @@ export const copy = {
     // src/components/timecards.tsx:770
     noOneHasATimecardInThisPeriod: "No one has a timecard in this period.",
     // src/components/timecards.tsx:774
-    downloadApprovedHours: "Download approved hours",
+    downloadApprovedHours: "Export finalized hours",
     // src/components/timecards.tsx:775
     timeTools: "Time tools",
     // src/components/timecards.tsx:779
@@ -625,7 +625,7 @@ export const copy = {
     // src/components/owner-b/moments-copy.ts:96
     finalizeThisTimecard: "Finalize this timecard?",
     // src/components/owner-b/moments-copy.ts:97
-    itLocksThisTimecardForPayrollReopeningItNeedsA: "It locks this timecard for payroll. Reopening it needs a reason.",
+    itLocksThisTimecardForPayrollReopeningItNeedsA: "This locks the recorded hours. Reopening it needs a reason.",
     // src/components/owner-b/moments-copy.ts:98
     notYet: "Not yet",
     // src/components/owner-b/moments-copy.ts:99
@@ -801,9 +801,9 @@ export const copy = {
     // src/components/timecards.tsx:483
     you: "Tú",
     // src/components/timecards.tsx:520
-    approveEachTimecardThenFinalizeTheWeekToLockIt: "Aprueba cada tarjeta de tiempo y luego finaliza la semana para bloquearla para nómina.",
+    approveEachTimecardThenFinalizeTheWeekToLockIt: "Aprueba cada tarjeta de tiempo y luego finaliza la semana para cerrar las horas registradas.",
     // src/components/timecards.tsx:520
-    approveEachTimecardThenFinalizeThePeriodToLockIt: "Aprueba cada tarjeta de tiempo y luego finaliza el período para bloquearlo para nómina.",
+    approveEachTimecardThenFinalizeThePeriodToLockIt: "Aprueba cada tarjeta de tiempo y luego finaliza el período para cerrar las horas registradas.",
     // src/components/timecards.tsx:546
     finalizeAfterTheWaitingCorrectionIsReviewed: "Puedes finalizar cuando se revise la corrección pendiente.",
     // src/components/timecards.tsx:546
@@ -929,7 +929,7 @@ export const copy = {
     // src/components/timecards.tsx:759
     allDoneYourOwnerRunsPayroll: "Todo listo. Tu dueño procesa la nómina.",
     // src/components/timecards.tsx:760
-    downloadHoursForPayroll: "Descargar horas para la nómina",
+    downloadHoursForPayroll: "Exportar horas finalizadas",
     // src/components/timecards.tsx:761
     nextStep: "Próximo paso",
     // src/components/timecards.tsx:767
@@ -941,7 +941,7 @@ export const copy = {
     // src/components/timecards.tsx:770
     noOneHasATimecardInThisPeriod: "Nadie tiene tarjeta de tiempo en este período.",
     // src/components/timecards.tsx:774
-    downloadApprovedHours: "Descargar horas aprobadas",
+    downloadApprovedHours: "Exportar horas finalizadas",
     // src/components/timecards.tsx:775
     timeTools: "Herramientas de tiempo",
     // src/components/timecards.tsx:779
@@ -1259,7 +1259,7 @@ export const copy = {
     // src/components/owner-b/moments-copy.ts:96
     finalizeThisTimecard: "¿Finalizar esta tarjeta de tiempo?",
     // src/components/owner-b/moments-copy.ts:97
-    itLocksThisTimecardForPayrollReopeningItNeedsA: "Esta tarjeta de tiempo se bloquea para la nómina. Para reabrirla, indica el motivo.",
+    itLocksThisTimecardForPayrollReopeningItNeedsA: "Así se cierran las horas registradas. Para reabrirla, indica el motivo.",
     // src/components/owner-b/moments-copy.ts:98
     notYet: "Todavía no",
     // src/components/owner-b/moments-copy.ts:99
@@ -1366,7 +1366,7 @@ const en = {
   you: 'You',
   thisWeek: 'This week', lastWeek: 'Last week', earlier: 'Earlier', earlierWeeks: 'Earlier weeks', week: 'Week',
   earlierAria: (range: string) => `Earlier: ${range}. Show the week before`,
-  steps: (noun: 'week' | 'period') => `Approve each timecard, then finalize the ${noun} to lock it for payroll.`,
+  steps: (noun: 'week' | 'period') => `Approve each timecard, then finalize the ${noun} to lock its hours.`,
   approveVerb: 'Approve', finalizeVerb: 'Finalize',
   blockedWhy: (verb: string, why: 'correction' | 'open' | 'overlap' | 'other') => `${verb} after ${({ correction: 'the waiting correction is reviewed', open: 'the open time is closed', overlap: 'the overlapping time is fixed', other: 'the issues above are resolved' })[why]}.`,
   requestCorrection: 'Request time correction',
@@ -1409,8 +1409,8 @@ const en = {
   readyToApprove: 'Ready to approve', readyToFinalize: 'Ready to finalize',
   toApproveToFinalize: (approve: number, finalize: number) => `${approve} to approve · ${finalize} to finalize`,
   everyFinalized: (range: string) => `Every timecard for ${range} is finalized.`,
-  preparePayroll: 'Prepare payroll', ownerRunsPayroll: 'All done. Your Owner runs payroll.', downloadForPayroll: 'Download hours for payroll',
-  downloadApproved: 'Download approved hours',
+  preparePayroll: 'Prepare payroll', ownerRunsPayroll: 'All done. Your Owner runs payroll.', downloadForPayroll: 'Export finalized hours',
+  downloadApproved: 'Export finalized hours',
   nextStep: 'Next step',
   timecards: 'Timecards', noTimecardsWeek: 'No timecards this week', noOneHasTimecard: 'No one has a timecard in this period.',
   timeTools: 'Time tools', timeExports: 'Time exports', timeCorrections: 'Time corrections', fixesAsked: 'Fixes people asked for',
@@ -1572,7 +1572,7 @@ const es: typeof en = {
   you: copy.es.you,
   thisWeek: copy.es.thisWeek, lastWeek: copy.es.lastWeek, earlier: copy.es.earlier, earlierWeeks: copy.es.earlierWeeks, week: copy.es.week,
   earlierAria: (range: string) => formatPortalCopy(copy.es.earlierPeriodShowTheWeekBefore, { period: range }),
-  steps: (noun: 'week' | 'period') => noun === 'week' ? 'Aprueba cada tarjeta de tiempo y luego finaliza la semana para cerrarla para la nómina.' : 'Aprueba cada tarjeta de tiempo y luego finaliza el período para cerrarlo para la nómina.',
+  steps: (noun: 'week' | 'period') => noun === 'week' ? 'Aprueba cada tarjeta de tiempo y luego finaliza la semana para cerrar las horas registradas.' : 'Aprueba cada tarjeta de tiempo y luego finaliza el período para cerrar las horas registradas.',
   approveVerb: copy.es.approve, finalizeVerb: copy.es.finalize,
   blockedWhy: (verb: string, why: 'correction' | 'open' | 'overlap' | 'other') => `${verb} cuando ${({ correction: 'se revise la corrección pendiente', open: 'se cierre el tiempo abierto', overlap: 'se arreglen las horas solapadas', other: 'se resuelva lo de arriba' })[why]}.`,
   requestCorrection: copy.es.requestTimeCorrection,
