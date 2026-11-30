@@ -7,7 +7,7 @@ import {
 } from '@/components/corp/corp';
 import {BCallout} from '@/components/owner-b/b-kit';
 import {reviewBuildWeekAction,saveBuildWeekAction} from '@/app/app/schedule/build-week/actions';
-import {addDays} from '@/lib/date-utils';
+import {addDays,formatTimeRange} from '@/lib/date-utils';
 import {expandWeekPattern,type BuildWeekPattern,type BuildWeekRow,type BuildWeekReviewRow} from '@/lib/scheduling/build-week';
 import type {BuildReviewResult} from '@/lib/data/build-week.server';
 import {rosterHref} from '@/lib/scheduling/roster-return';
@@ -196,7 +196,7 @@ export function BuildWeekForm({week,locations,positions,preferredLocation,back,l
         <ul className={styles.list}>{review.review.rows.filter(row=>row.locationId===place.id).map((row,index)=>{
           const problems=review.problems.filter(problem=>problem.row.locationId===row.locationId&&problem.row.date===row.date&&
             problem.row.startTime===row.startTime&&problem.row.endTime===row.endTime&&problem.row.positionId===row.positionId);
-          return <li key={index}><strong>{date(row.date)} · <CorpTime start={row.startTime} end={row.endTime} lang={lang}/>{row.endTime<row.startTime?' · '+w.nextDay:''}</strong>
+          return <li key={index}><strong>{date(row.date)} · <CorpTime lang={lang}>{formatTimeRange(row.startTime,row.endTime)}</CorpTime>{row.endTime<row.startTime?' · '+w.nextDay:''}</strong>
             {position(row.positionId)?<span>{position(row.positionId)}</span>:null}
             <span>{w.count(row)}{row.add?' · '+w.added(row.add):''}</span>
             {row.excess?<span>{w.excess(row.excess)}</span>:null}
@@ -208,7 +208,7 @@ export function BuildWeekForm({week,locations,positions,preferredLocation,back,l
         })}</ul>
         {review.review.outsidePlan.some(row=>row.locationId===place.id)?<details><summary>{w.outside}</summary>
           <ul className={styles.list}>{review.review.outsidePlan.filter(row=>row.locationId===place.id).map(row=><li key={row.state+row.id}>
-            <span>{date(row.date)} · <CorpTime start={row.startTime} end={row.endTime} lang={lang}/> · {position(row.positionId)??w.noPosition}</span>
+            <span>{date(row.date)} · <CorpTime lang={lang}>{formatTimeRange(row.startTime,row.endTime)}</CorpTime> · {position(row.positionId)??w.noPosition}</span>
           </li>)}</ul></details>:null}
       </section>)}
       <p className={styles.quiet}>{w.privateHelp}</p>

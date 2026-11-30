@@ -1,6 +1,7 @@
 'use client';
 
 import {useRef,useState} from 'react';
+import {formatTimeRange} from '@/lib/date-utils';
 import {useRouter} from 'next/navigation';
 import {changePlanRequestAction} from '@/app/app/schedule/build-week/actions';
 import type {readOwnPlanRequests} from '@/lib/data/schedule-plan-requests.server';
@@ -63,7 +64,7 @@ function RequestRow({row,lang,intakeOpen,onSaved}:{row:Request;lang:Language;int
 
   return <li className={styles.row} aria-busy={busy||undefined}>
     <div className={styles.rowHeading}>
-      <strong>{day} · <CorpTime start={row.startTime} end={row.endTime} lang={lang}/></strong>
+      <strong>{day} · <CorpTime lang={lang}>{formatTimeRange(row.startTime,row.endTime)}</CorpTime></strong>
       {status?<CorpPill tone={row.published?'green':'neutral'}>{status}</CorpPill>:null}
     </div>
     <span>{[row.place,row.position].filter(Boolean).join(' · ')}</span>

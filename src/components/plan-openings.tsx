@@ -1,6 +1,7 @@
 'use client';
 
 import {useId,useRef,useState} from 'react';
+import {formatTimeRange} from '@/lib/date-utils';
 import {useRouter} from 'next/navigation';
 import {assignPlanOpeningAction,movePlanOpeningAction} from '@/app/app/schedule/build-week/actions';
 import type {PlanOpening} from '@/lib/data/build-week.server';
@@ -125,7 +126,7 @@ function OpeningRow({opening,people,applicants,position,lang,intakeOpen,canPubli
 
   return <li className={styles.row}>
     <div className={styles.rowHeading}>
-      <div><strong>{heading}</strong>{' · '}<CorpTime start={opening.startTime} end={opening.endTime} lang={lang}/>{position?' · '+position:''}</div>
+      <div><strong>{heading}</strong>{' · '}<CorpTime lang={lang}>{formatTimeRange(opening.startTime,opening.endTime)}</CorpTime>{position?' · '+position:''}</div>
       <CorpPill tone={state==='REQUESTS'?'green':'neutral'}>{state==='REQUESTS'?w.requests:w.private} · {w.spots(opening.remaining)}</CorpPill>
     </div>
     <div className={styles.actions}>
@@ -197,7 +198,7 @@ export function PlanOpenings({openings,locations,positions,applicants,people,int
   const selected=locations.find(location=>location.id===selection)??locations.find(location=>openings.some(opening=>opening.locationId===location.id));
   const group=openings.filter(opening=>opening.locationId===selected?.id);
   const canPublish=!!selected&&publishLocations.includes(selected.id);
-  return <CorpCard id="week-openings" label={w.title}>
+  return <CorpCard id="week-openings" ariaLabel={w.title}>
     <CorpBody><div className={styles.stack}>
       <p role="status" className={message?undefined:"c-sr"}>{message}</p>
       {openings.length?<p className={styles.quiet}>{w.intro}</p>:null}
