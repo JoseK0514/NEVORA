@@ -147,7 +147,7 @@ function RequestRow({row, lang, intakeOpen, onStart, onSaved}: {
             )}
           </span>
           <span className={styles.place}>
-            <MapPinIcon aria-hidden="true" weight="regular"/>
+            <MapPinIcon aria-hidden="true" weight="bold"/>
             <span>{[row.place, row.position].filter(Boolean).join(' · ')}</span>
           </span>
         </div>
@@ -197,7 +197,7 @@ export function EmployeePlanRequests({requests, intakeOpen, lang}: {
             {available.map(row => <RequestRow key={row.id} row={row} intakeOpen={intakeOpen} lang={lang}
               onStart={() => setNotice(null)} onSaved={setNotice}/>)}
           </ul>
-        ) : <BState kind="empty" title={w.none} icon={<CalendarBlankIcon weight="regular"/>} silent/>}
+        ) : <BState kind="empty" title={w.none} icon={<CalendarBlankIcon weight="bold"/>} silent/>}
       </BCard>
       {history.length ? (
         <BCard title={w.history} id="my-shift-requests">
