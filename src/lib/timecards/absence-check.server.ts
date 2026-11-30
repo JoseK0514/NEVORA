@@ -26,9 +26,12 @@ export const absenceCheckSql=`WITH source AS MATERIALIZED (
  -- This is the canonical 0087 identity, after current-source membership above.
  -- Once any publication revision exists for the week, legacy rows cannot apply.
  SELECT s.id,s.schedule_id,sc.location_id,s.employee_id,s.date,s.start_time,s.end_time,s.position_id,s.is_designated_lead
- FROM shifts s JOIN schedules sc ON sc.id=s.schedule_id AND sc.status='PUBLISHED'
+ FROM shifts s JOIN schedules sc ON sc.id=s.schedule_id
  JOIN locations l ON l.id=sc.location_id AND l.workspace_id=$1
  WHERE 'legacy:'||s.id=$5 AND s.employee_id=$2 AND sc.location_id=$6 AND EXISTS(SELECT 1 FROM selected)
+ AND s.legacy_is_published
+ AND NOT EXISTS(SELECT 1 FROM schedule_pending_edits e
+   WHERE e.shift_id=s.id AND e.week_start=sc.week_start AND e.published_at IS NULL)
  AND NOT EXISTS(SELECT 1 FROM schedule_publication_revisions r WHERE r.week_start=sc.week_start)
 ), matching AS (
  SELECT c.id,c.source_terms,jsonb_build_object('shiftId',s.id,'scheduleId',s.schedule_id,'workspaceId',$1::text,

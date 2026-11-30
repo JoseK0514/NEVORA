@@ -7,6 +7,7 @@ import {assignPlanOpeningAction,movePlanOpeningAction} from '@/app/app/schedule/
 import type {PlanOpening} from '@/lib/data/build-week.server';
 import type {PlanApplicant,PlanPerson} from '@/lib/data/schedule-plan-requests.server';
 import {CorpBody,CorpButton,CorpButtonLink,CorpCard,CorpField,CorpPill,CorpTime} from './corp/corp';
+import {SchedulePlanSelect} from './schedule-plan-select';
 import styles from './build-week.module.css';
 
 const copy = {
@@ -143,12 +144,9 @@ function OpeningRow({opening,people,applicants,position,lang,intakeOpen,canPubli
     </div>
     {mode==='assign'?<form className={styles.stack} onSubmit={event=>{event.preventDefault();void assign(employee,false);}}>
       {people.length?<CorpField label={w.person} htmlFor={personId}>
-        <select className="c-in" id={personId} value={employee} required disabled={busy} onChange={event=>{
-          setEmployee(event.target.value);setWarning(undefined);
-        }}>
-          <option value="">{w.choose}</option>
-          {people.map(person=><option key={person.id} value={person.id}>{person.name}</option>)}
-        </select>
+        <SchedulePlanSelect id={personId} value={employee} required disabled={busy}
+          onChange={value=>{setEmployee(value);setWarning(undefined);}}
+          options={[{value:'',label:w.choose},...people.map(person=>({value:person.id,label:person.name}))]}/>
       </CorpField>:<p>{w.nobody}</p>}
       <div className={styles.actions}>
         {people.length?<CorpButton type="submit" disabled={busy}>{w.save}</CorpButton>:null}
@@ -182,7 +180,7 @@ function OpeningRow({opening,people,applicants,position,lang,intakeOpen,canPubli
       </div>
     </div>:null}
     <p role="status" className={busy?undefined:'c-sr'}>{busy?w.saving:''}</p>
-    <p role="alert" className={error?undefined:'c-sr'}>{error}</p>
+    <p role="alert" className={error?styles.feedback:'c-sr'}>{error}</p>
   </li>;
 }
 
@@ -203,9 +201,8 @@ export function PlanOpenings({openings,locations,positions,applicants,people,int
       <p role="status" className={message?undefined:"c-sr"}>{message}</p>
       {openings.length?<p className={styles.quiet}>{w.intro}</p>:null}
       {selected&&locations.length>1?<CorpField label={w.location} htmlFor={locationField}>
-        <select className="c-in" id={locationField} value={selected.id} onChange={event=>setSelection(event.target.value)}>
-          {locations.map(location=><option key={location.id} value={location.id}>{location.name}</option>)}
-        </select>
+        <SchedulePlanSelect id={locationField} value={selected.id} onChange={setSelection}
+          options={locations.map(location=>({value:location.id,label:location.name}))}/>
       </CorpField>:null}
       {group.length?<ul className={styles.list}>{group.map(opening=><OpeningRow key={opening.id} opening={opening} lang={lang}
         intakeOpen={intakeOpen} canPublish={canPublish} position={positions.find(position=>position.id===opening.positionId)?.name}

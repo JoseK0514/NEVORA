@@ -9,6 +9,7 @@ import {readOwnPlanRequests} from '@/lib/data/schedule-plan-requests.server';
 import {rosterReturnHref} from '@/lib/scheduling/roster-return';
 import {CorpButtonLink,CorpErrorCard,CorpPage,CorpTitle} from '@/components/corp/corp';
 import {EmployeePlanRequests} from '@/components/employee-plan-requests';
+import styles from '@/components/build-week.module.css';
 
 const copy={
   en:{title:'Shift requests',schedule:'Schedule',error:'Couldn’t load shift requests',retryHelp:'Check your connection and try again.',retry:'Try again'},
@@ -29,7 +30,7 @@ export default async function ShiftRequestsPage({searchParams}:{searchParams:Pro
     return null;
   });
   const retry='/app/schedule/shift-requests'+(returnTo?'?'+new URLSearchParams({rosterReturn:returnTo}):'');
-  return <CorpPage className="c-page--narrow" label={w.title} lang={lang}>
+  return <CorpPage className={`c-page--narrow ${styles.page}`} label={w.title} lang={lang}>
     <CorpTitle title={w.title} wide actions={requests?<CorpButtonLink href={back} kind="secondary" size="sm">{w.schedule}</CorpButtonLink>:undefined}/>
     {requests?<EmployeePlanRequests requests={requests} intakeOpen={intakeOpen} lang={lang}/>
       :<CorpErrorCard title={w.error} body={w.retryHelp}

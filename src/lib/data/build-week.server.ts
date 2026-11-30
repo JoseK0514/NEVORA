@@ -8,7 +8,7 @@ import type {SessionMutationProof} from '../shift-changes/types';
 import {assertOperationalAccess, operationalScopeStatements} from '../company-access/operational-scope.server';
 import {workforcePermissionStatements} from '../workforce/authority.server';
 import {
-  parseBuildWeekRows, reviewBuildWeek, type BuildWeekReview, type PlannedSupply, type ShiftTerms,
+  buildWeekKey, parseBuildWeekRows, reviewBuildWeek, type BuildWeekReview, type PlannedSupply, type ShiftTerms,
 } from '../scheduling/build-week';
 import {scheduleWeekLockStatements} from './notification-transactions';
 import {neonNotificationExecutor} from './sql-executor';
@@ -49,17 +49,17 @@ const snapshotSql = `WITH openings AS (
 ), supplies AS (
   SELECT sh.id,sc.location_id AS "locationId",sh.date::text,sh.position_id AS "positionId",
     left(sh.start_time::text,5) AS "startTime",left(sh.end_time::text,5) AS "endTime",1 AS count,
-    CASE WHEN e.active THEN 'assigned' ELSE 'inactive' END AS state
+    CASE WHEN e.active THEN 'assigned' ELSE 'inactive' END AS state,false AS reducible
   FROM schedules sc JOIN locations l ON l.id=sc.location_id AND l.workspace_id=$1
   JOIN shifts sh ON sh.schedule_id=sc.id JOIN employees e ON e.id=sh.employee_id
   WHERE sc.week_start=$2 AND sc.location_id=ANY($3::text[]) AND sc.status<>'ARCHIVED'
     AND NOT EXISTS (SELECT FROM shift_callouts c WHERE `+currentCalloutReleaseSql('c','sh','sc')+`)
   UNION ALL
   SELECT id,"locationId",date,"positionId","startTime","endTime",remaining,
-    CASE WHEN state='REQUESTS' THEN 'requests' ELSE 'private' END
+    CASE WHEN state='REQUESTS' THEN 'requests' ELSE 'private' END,true
   FROM openings
   UNION ALL
-  SELECT id::text,location_id,date::text,position_id,left(start_time::text,5),left(end_time::text,5),1,'requests'
+  SELECT id::text,location_id,date::text,position_id,left(start_time::text,5),left(end_time::text,5),1,'requests',false
   FROM manager_open_shifts WHERE workspace_id=$1 AND location_id=ANY($3::text[])
     AND date BETWEEN $2::date AND $2::date+6
     AND claimed_by IS NULL AND withdrawn_by IS NULL AND starts_at>clock_timestamp()
@@ -128,13 +128,15 @@ export async function previewBuildWeek(proof:SessionMutationProof, week:string, 
   return {review,version,problems};
 }
 
-export const planReceipt = (workspaceId:string, operationId:string, actorId:string, commandHash:string, result:{added:number}):SqlStatement => ({
+export type BuildSaveResult = {added:number;removed?:number};
+
+export const planReceipt = (workspaceId:string, operationId:string, actorId:string, commandHash:string, result:BuildSaveResult):SqlStatement => ({
   text:'INSERT INTO schedule_plan_receipts(workspace_id,id,actor_id,command_hash,result) VALUES($1,$2,$3,$4,$5::jsonb)',
   values:[workspaceId,operationId,actorId,commandHash,JSON.stringify(result)],
 });
 
 export async function saveBuildWeek(proof:SessionMutationProof, week:string, input:unknown, version:string, operationId:string,
-  executor:SqlExecutor=neonNotificationExecutor(),mode:'reconcile'|'add-one'='reconcile'):Promise<{added:number}> {
+  executor:SqlExecutor=neonNotificationExecutor(),mode:'reconcile'|'add-one'='reconcile'):Promise<BuildSaveResult> {
   if (!buildUuid(operationId)||!/^[a-f0-9]{64}$/.test(version)) throw new Error('INVALID_WEEK_PLAN');
   const command = await reviewed(proof,week,input,executor);
   const {access,locations,review,snapshot,rows,problems} = command;
@@ -147,7 +149,7 @@ export async function saveBuildWeek(proof:SessionMutationProof, week:string, inp
     values:[workspace.id,operationId]};
   const replay = async () => {
     const reads = await readTransaction(executor,[...workspaceReadGuard(workspace),planEmployeeLock(actor),...guards,receiptQuery,...guards]);
-    const prior=reads[3+guards.length][0] as {actor_id:string;command_hash:string;result:{added:number}} | undefined;
+    const prior=reads[3+guards.length][0] as {actor_id:string;command_hash:string;result:BuildSaveResult} | undefined;
     if (!prior) return null;
     if (prior.actor_id!==actor || prior.command_hash!==requestHash) throw new Error('BUILD_WEEK_CHANGED');
     return prior.result;
@@ -155,7 +157,27 @@ export async function saveBuildWeek(proof:SessionMutationProof, week:string, inp
   const prior = await replay();
   if (prior) return prior;
   if (version!==command.version || problems.length) throw new Error('BUILD_WEEK_CHANGED');
-  const result = {added:mode==='add-one'?1:review.total};
+  const reductions = new Map(mode==='reconcile'?review.reductions.map(item=>[item.id,item]):[]);
+  const remainingPublic = new Map<string,string>();
+  for (const opening of snapshot.openings) {
+    if (opening.state!=='REQUESTS' || opening.remaining<=(reductions.get(opening.id)?.count??0)) continue;
+    remainingPublic.set(buildWeekKey(opening),opening.id);
+  }
+  const publicLocations = new Set<string>();
+  const updates=snapshot.openings.flatMap(opening=>{
+    const reduction=reductions.get(opening.id);
+    if (!reduction) return [];
+    if (opening.state==='REQUESTS') publicLocations.add(opening.locationId);
+    const remaining=opening.remaining-reduction.count;
+    const replacement=remaining===0 && opening.state==='REQUESTS' ? remainingPublic.get(buildWeekKey(opening)) : undefined;
+    return [{id:opening.id,remaining,replacement:replacement??null,
+      state:remaining>0?opening.state:reduction.covered?'FILLED':'CLOSED',
+      applicant_state:reduction.covered?'FILLED':'CLOSED'}];
+  });
+  const reductionGuards=publicLocations.size ? workforcePermissionStatements(proof,workspace,'PUBLISH_SCHEDULE',
+    [...publicLocations],access.authority) : [];
+  const removed=[...reductions.values()].reduce((total,item)=>total+item.count,0);
+  const result:BuildSaveResult = {added:mode==='add-one'?1:review.total,...(removed?{removed}:{})};
   const additions = review.rows.filter(row=>mode==='add-one'||row.add>0).map(row=>({
     id:randomUUID(), location_id:row.locationId,date:row.date,position_id:row.positionId,
     start_time:row.startTime,end_time:row.endTime, starts_at:shiftBoundaryInstants(row,workspace.timeZone).startAt, remaining:mode==='add-one'?1:row.add,
@@ -164,6 +186,20 @@ export async function saveBuildWeek(proof:SessionMutationProof, week:string, inp
     await mutationTransaction(executor,[
       ...workspaceReadGuard(workspace),...scheduleWeekLockStatements([week]),planEmployeeLock(actor),...guards,
       buildGuard('(SELECT snapshot FROM ('+snapshotSql+') latest)=$4::jsonb','changed',[workspace.id,week,locations,JSON.stringify(snapshot)]),
+      ...reductionGuards,
+      ...(updates.length?[{
+        text:`UPDATE schedule_plan_openings o SET remaining=x.remaining,state=x.state
+          FROM jsonb_to_recordset($2::jsonb) x(id uuid,remaining integer,state text)
+          WHERE o.workspace_id=$1 AND o.id=x.id`,values:[workspace.id,JSON.stringify(updates)],
+      },{
+        text:`UPDATE schedule_plan_requests r SET
+          state=CASE WHEN x.replacement IS NULL THEN x.applicant_state ELSE r.state END,
+          allocation_opening_id=COALESCE(x.replacement,r.allocation_opening_id),
+          updated_at=CASE WHEN x.replacement IS NULL THEN clock_timestamp() ELSE r.updated_at END
+          FROM jsonb_to_recordset($2::jsonb) x(id uuid,remaining integer,replacement uuid,applicant_state text)
+          WHERE r.workspace_id=$1 AND COALESCE(r.allocation_opening_id,r.opening_id)=x.id
+            AND r.state='PENDING' AND x.remaining=0`,values:[workspace.id,JSON.stringify(updates)],
+      }]:[]),
       {text:`INSERT INTO schedule_plan_openings
           (workspace_id,id,location_id,week_start,date,position_id,start_time,end_time,starts_at,time_zone,capacity,remaining,created_by)
         SELECT $1,r.id,r.location_id,$2,r.date,r.position_id,r.start_time,r.end_time,r.starts_at,$3,r.remaining,r.remaining,$4
@@ -171,7 +207,7 @@ export async function saveBuildWeek(proof:SessionMutationProof, week:string, inp
           starts_at timestamptz,remaining integer)`,
         values:[workspace.id,week,workspace.timeZone,actor,JSON.stringify(additions)]},
       planReceipt(workspace.id,operationId,actor,requestHash,result),
-      ...guards,
+      ...reductionGuards,...guards,
     ]);
     return result;
   } catch (error) {
@@ -202,14 +238,14 @@ export async function movePlanOpening(proof:SessionMutationProof, id:string, des
   await mutationTransaction(executor,[
     ...workspaceReadGuard(access.workspace),...scheduleWeekLockStatements([opening.week]),planEmployeeLock(proof.employee.id),...guards,
     buildGuard(`EXISTS(SELECT FROM schedule_plan_openings o JOIN locations l ON l.id=o.location_id
-      WHERE o.workspace_id=$1 AND o.id=$2 AND o.remaining>0 AND (o.state=$3 OR o.state IN ('PRIVATE','REQUESTS'))
+      WHERE o.workspace_id=$1 AND o.id=$2 AND o.remaining>0 AND (o.state=$3 OR o.state=$5 AND o.state IN ('PRIVATE','REQUESTS'))
         AND ($3='CLOSED' OR l.active AND o.starts_at>clock_timestamp() AND o.time_zone=$4
           AND NOT EXISTS(SELECT FROM schedules sc WHERE sc.location_id=o.location_id AND sc.week_start=o.week_start AND sc.status='ARCHIVED')
           AND (o.position_id IS NULL OR EXISTS(SELECT FROM positions p WHERE p.id=o.position_id AND p.workspace_id=$1 AND p.active))))`,
-      'changed',[workspace.id,id,destination,access.workspace.timeZone]),
+      'changed',[workspace.id,id,destination,access.workspace.timeZone,opening.state]),
     {text:`UPDATE schedule_plan_openings SET state=$3 WHERE workspace_id=$1 AND id=$2 AND state<>$3`,values:[workspace.id,id,destination]},
     ...(destination==='CLOSED' ? [{text:`UPDATE schedule_plan_requests SET state='CLOSED',updated_at=clock_timestamp()
-      WHERE workspace_id=$1 AND opening_id=$2 AND state='PENDING'`,values:[workspace.id,id]}]:[]),
+      WHERE workspace_id=$1 AND COALESCE(allocation_opening_id,opening_id)=$2 AND state='PENDING'`,values:[workspace.id,id]}]:[]),
     ...guards,
   ]);
 }

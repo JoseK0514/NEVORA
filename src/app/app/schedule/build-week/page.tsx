@@ -18,6 +18,7 @@ import {CorpButtonLink,CorpErrorCard,CorpPage,CorpTitle} from '@/components/corp
 import {BuildWeekForm,type BuildWeekSeeds} from '@/components/build-week-form';
 import {PlanOpenings} from '@/components/plan-openings';
 import type {BuildWeekPattern} from '@/lib/scheduling/build-week';
+import styles from '@/components/build-week.module.css';
 
 function add(source:BuildWeekSeeds,location:string,row:BuildWeekPattern):void {
   source[location]??=[];
@@ -43,7 +44,7 @@ export default async function BuildWeekPage({searchParams}:{searchParams:Promise
   const editorHref='/app/schedule/build-week?'+context;
   const openingsHref=editorHref+'&view=openings';
   const range=weekRange(week,lang);
-  const frame=(children:React.ReactNode)=><CorpPage className="c-page--narrow" label={title} lang={lang}>
+  const frame=(children:React.ReactNode)=><CorpPage className={`c-page--narrow ${styles.page}`} label={title} lang={lang}>
     <CorpTitle title={title} sub={range} wide actions={<CorpButtonLink href={back} kind="secondary" size="sm">{schedule}</CorpButtonLink>}/>
     {children}
   </CorpPage>;

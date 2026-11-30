@@ -13,13 +13,13 @@ type Request = Awaited<ReturnType<typeof readOwnPlanRequests>>[number];
 const text={
   en:{available:'Available to request',history:'My requests',intro:'Choose a shift you can work. After an Owner or Manager approves it, it will appear on your schedule when published.',
     none:'There are no shifts available to request right now.',pending:'Requested',selected:'Selected · waiting for publication',
-    published:'Scheduled',filled:'Shift filled',closed:'Opening closed',withdrawn:'Withdrawn',removed:'Assignment removed',
+    published:'Scheduled',filled:'Shift filled',closed:'Shift no longer available',withdrawn:'Withdrawn',
     request:'Request shift',withdraw:'Withdraw request',busy:'Saving…',requested:'Request sent.',withdrew:'Request withdrawn.',
     changed:'This opening changed. Check its current status.',failed:'Couldn’t confirm the change. Check its status before trying again.',
     blocked:'This shift conflicts with your schedule or availability.'},
   es:{available:'Turnos disponibles',history:'Mis solicitudes',intro:'Elige un turno que puedas trabajar. Cuando un dueño o gerente lo apruebe y publique el horario, verás el turno en tu horario.',
     none:'Ahora mismo no hay turnos disponibles para solicitar.',pending:'Solicitado',selected:'Seleccionado · pendiente de publicación',
-    published:'En el horario',filled:'Turno cubierto',closed:'Turno cerrado',withdrawn:'Retirada',removed:'Asignación eliminada',
+    published:'En el horario',filled:'Turno cubierto',closed:'El turno ya no está disponible',withdrawn:'Retirada',
     request:'Solicitar turno',withdraw:'Retirar solicitud',busy:'Guardando…',requested:'Se envió la solicitud.',withdrew:'Se retiró la solicitud.',
     changed:'Este turno cambió. Revisa su estado.',failed:'No se pudo confirmar el cambio. Revisa su estado antes de volver a intentar.',
     blocked:'Este turno coincide con otro turno o se sale de tu disponibilidad.'},
@@ -36,7 +36,7 @@ function RequestRow({row,lang,intakeOpen,onSaved}:{row:Request;lang:Language;int
     weekday:'short',month:'short',day:'numeric',timeZone:'UTC',
   }).format(new Date(row.date+'T12:00:00Z'));
   const actionable=row.state==='REQUESTS'&&row.requestable;
-  const status=row.requestState==='APPROVED'?(row.published?w.published:row.assignmentExists?w.selected:w.removed)
+  const status=row.requestState==='APPROVED'?(row.published?w.published:row.assignmentExists?w.selected:w.closed)
     : row.requestState==='PENDING'?w.pending
     : row.requestState==='FILLED'?w.filled:row.requestState==='CLOSED'?w.closed:row.requestState==='WITHDRAWN'?w.withdrawn:null;
   const operation=row.requestState==='PENDING'?'WITHDRAW':actionable&&intakeOpen&&(!row.requestState||row.requestState==='WITHDRAWN')?'REQUEST':null;

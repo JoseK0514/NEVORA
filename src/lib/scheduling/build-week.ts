@@ -6,12 +6,15 @@ export type ShiftTerms = {
 export type BuildWeekRow = ShiftTerms & {people: number};
 export type BuildWeekPattern = Omit<BuildWeekRow, 'locationId'|'date'> & {days: number[]};
 export type PlannedSupply = ShiftTerms & {
-  id: string; count: number; state: 'assigned'|'private'|'requests'|'inactive';
+  id: string; count: number; state: 'assigned'|'private'|'requests'|'inactive'; reducible?:boolean;
 };
 export type BuildWeekReviewRow = BuildWeekRow & {
-  assigned: number; private: number; requests: number; inactive: number; add: number; excess: number;
+  assigned: number; private: number; requests: number; inactive: number; add: number; reduce: number; excess: number;
 };
-export type BuildWeekReview = {rows: BuildWeekReviewRow[]; outsidePlan: PlannedSupply[]; total: number};
+export type BuildWeekReview = {
+  rows: BuildWeekReviewRow[]; outsidePlan: PlannedSupply[]; total: number;
+  reductions:{id:string;count:number;covered:boolean}[];
+};
 
 export const buildWeekLimit = 350;
 export const shiftPeopleLimit = 40;
@@ -55,7 +58,7 @@ export function expandWeekPattern(week: string, locationId: string, patterns: re
 /** Reconcile planned headcount with current supply. Position-specific demand gets
  * first use of a matching assignment or opening. Each source unit is used once. */
 export function reviewBuildWeek(rows: readonly BuildWeekRow[], existing: readonly PlannedSupply[]): BuildWeekReview {
-  const reviews: BuildWeekReviewRow[] = rows.map(row => ({...row, assigned:0, private:0, requests:0, inactive:0, add:0, excess:0}));
+  const reviews: BuildWeekReviewRow[] = rows.map(row => ({...row, assigned:0, private:0, requests:0, inactive:0, add:0, reduce:0, excess:0}));
   const priority = {assigned:0, requests:1, private:2, inactive:3} as const;
   const supply = new Map<string,{row:PlannedSupply; remaining:number}[]>();
   const touched = new Set(rows.map(row => JSON.stringify([row.locationId,row.date])));
@@ -67,7 +70,7 @@ export function reviewBuildWeek(rows: readonly BuildWeekRow[], existing: readonl
     supply.set(key,parts);
   }
   const ordered = [...reviews].sort((a,b) => Number(a.positionId===null)-Number(b.positionId===null));
-  for (const parts of supply.values()) parts.sort((a,b) => priority[a.row.state]-priority[b.row.state]);
+  for (const parts of supply.values()) parts.sort((a,b) => priority[a.row.state]-priority[b.row.state] || Number(!!a.row.reducible)-Number(!!b.row.reducible));
   for (const row of ordered) {
     let needed = row.people;
     for (const item of supply.get(interval(row)) ?? []) {
@@ -88,14 +91,18 @@ export function reviewBuildWeek(rows: readonly BuildWeekRow[], existing: readonl
     byInterval.set(key,group);
   }
   const outsidePlan: PlannedSupply[] = [];
+  const reductions:BuildWeekReview["reductions"]=[];
   for (const [key,parts] of supply) for (const {row,remaining} of parts) {
     if (!remaining) continue;
     const match = byInterval.get(key)?.find(review => review.positionId===null || review.positionId===row.positionId);
     if (!match) outsidePlan.push({...row,count:remaining});
     else {
       match[row.state] += remaining;
-      if (row.state !== 'inactive') match.excess += remaining;
+      if (row.reducible && (row.state==='private'||row.state==='requests')) {
+        match.reduce+=remaining;
+        reductions.push({id:row.id,count:remaining,covered:match.assigned>=match.people});
+      } else if (row.state !== 'inactive') match.excess += remaining;
     }
   }
-  return {rows:reviews,outsidePlan,total:reviews.reduce((sum,row) => sum+row.add,0)};
+  return {rows:reviews,outsidePlan,reductions,total:reviews.reduce((sum,row) => sum+row.add,0)};
 }

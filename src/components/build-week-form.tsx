@@ -9,8 +9,9 @@ import {BCallout} from '@/components/owner-b/b-kit';
 import {reviewBuildWeekAction,saveBuildWeekAction} from '@/app/app/schedule/build-week/actions';
 import {addDays,formatTimeRange} from '@/lib/date-utils';
 import {expandWeekPattern,type BuildWeekPattern,type BuildWeekRow,type BuildWeekReviewRow} from '@/lib/scheduling/build-week';
-import type {BuildReviewResult} from '@/lib/data/build-week.server';
+import type {BuildReviewResult,BuildSaveResult} from '@/lib/data/build-week.server';
 import {rosterHref} from '@/lib/scheduling/roster-return';
+import {SchedulePlanSelect} from './schedule-plan-select';
 import styles from './build-week.module.css';
 
 type Item={id:string;name:string};
@@ -30,7 +31,8 @@ const words={
     copy:'Apply to other locations',which:'Shifts to copy',whole:'Full week',copyButton:'Apply to selected locations',
     savedHours:'Use saved shift times',previous:'Start from last week',merge:'Adds these hours to what you’ve entered.',
     review:'Review week',reviewing:'Checking…',edit:'Edit plan',save:'Save draft',saving:'Saving…',return:'Back to Schedule',
-    reviewTitle:'Review by location',fixBeforeSave:'Resolve the marked items above to save this plan.',drafts:'Draft openings',privateHelp:'Unassigned shifts stay private until you open them for requests. Assignments are shared when you publish.',
+    reviewTitle:'Review by location',removeSpots:(n:number)=>n===1?'Remove 1 open spot':'Remove '+n+' open spots',
+    removedSpots:(n:number)=>n===1?'Removed 1 open spot':'Removed '+n+' open spots',fixBeforeSave:'Resolve the marked items above to save this plan.',drafts:'Draft openings',privateHelp:'Unassigned shifts stay private until you open them for requests. Assignments are shared when you publish.',
     copied:'Hours copied.',loaded:'Hours added.',picked:(count:number)=>count===1?'1 location in this plan':count+' locations in this plan',
     added:(count:number)=>count===0?'No new openings to add':count===1?'1 opening to add':count+' openings to add',
     saved:(count:number)=>count===0?'No new openings needed':count===1?'1 draft opening saved':count+' draft openings saved',
@@ -56,7 +58,8 @@ const words={
     copy:'Aplicar en otras localidades',which:'Turnos que se copiarán',whole:'Semana completa',copyButton:'Aplicar en las localidades seleccionadas',
     savedHours:'Usar horas de turno guardadas',previous:'Empezar con la semana pasada',merge:'Añade estas horas a las que ingresaste.',
     review:'Revisar semana',reviewing:'Verificando…',edit:'Editar plan',save:'Guardar borrador',saving:'Guardando…',return:'Volver al horario',
-    reviewTitle:'Revisar por localidad',fixBeforeSave:'Corrige los puntos marcados arriba para guardar el plan.',drafts:'Turnos en borrador',privateHelp:'Los turnos sin asignar son privados hasta que los abras para solicitudes. Las asignaciones se comparten al publicar el horario.',
+    reviewTitle:'Revisar por localidad',removeSpots:(n:number)=>n===1?'Quitar 1 espacio disponible':'Quitar '+n+' espacios disponibles',
+    removedSpots:(n:number)=>n===1?'Se quitó 1 espacio disponible':'Se quitaron '+n+' espacios disponibles',fixBeforeSave:'Corrige los puntos marcados arriba para guardar el plan.',drafts:'Turnos en borrador',privateHelp:'Los turnos sin asignar son privados hasta que los abras para solicitudes. Las asignaciones se comparten al publicar el horario.',
     copied:'Horas copiadas.',loaded:'Horas añadidas.',picked:(count:number)=>count===1?'1 localidad en el plan':count+' localidades en el plan',
     added:(count:number)=>count===0?'No hay turnos nuevos por añadir':count===1?'1 turno por añadir':count+' turnos por añadir',
     saved:(count:number)=>count===0?'El plan no necesita más turnos':count===1?'1 turno guardado en borrador':count+' turnos guardados en borrador',
@@ -101,7 +104,7 @@ export function BuildWeekForm({week,locations,positions,preferredLocation,back,l
   const [saving,setSaving]=useState<'review'|'save'|null>(null);
   const [failure,setFailure]=useState('');
   const [notice,setNotice]=useState('');
-  const [saved,setSaved]=useState<number|null>(null);
+  const [saved,setSaved]=useState<BuildSaveResult|null>(null);
   const ref=useRef(false),operation=useRef('');
   const rows=draft[location] ?? [empty()];
   const picked=new Set([location,...Object.keys(draft).filter(id=>draft[id].some(row=>row.startTime||row.endTime))]);
@@ -162,7 +165,7 @@ export function BuildWeekForm({week,locations,positions,preferredLocation,back,l
         if (result.code==='changed'||result.code==='denied') setReview(undefined);
         return;
       }
-      setSaved(result.added);setReview(undefined);router.refresh();
+      setSaved({added:result.added,removed:result.removed});setReview(undefined);router.refresh();
       requestAnimationFrame(()=>document.getElementById(key+'-saved')?.focus());
     } catch {setFailure(w.unavailable);}
     finally {ref.current=false;setSaving(null);}
@@ -180,16 +183,21 @@ export function BuildWeekForm({week,locations,positions,preferredLocation,back,l
     {failure?<BCallout tone="red" role="alert">{failure}</BCallout>:null}
     {notice?<p role="status" className={styles.quiet}>{notice}</p>:null}
     {saved!==null?<CorpCard><CorpBody>
-      <h2 id={key+'-saved'} className={styles.reviewTitle} tabIndex={-1}>{w.saved(saved)}</h2>
+      <h2 id={key+'-saved'} className={styles.reviewTitle} tabIndex={-1}>{saved.removed&&!saved.added?w.removedSpots(saved.removed):w.saved(saved.added)}</h2>
+      {saved.added>0&&saved.removed?<p>{w.removedSpots(saved.removed)}</p>:null}
       <div className={styles.actions}>
-        {saved>0||hasOpenings?<CorpButtonLink href={openingsHref}>{w.openings}</CorpButtonLink>:null}
+        {saved.added>0||hasOpenings?<CorpButtonLink href={openingsHref}>{w.openings}</CorpButtonLink>:null}
         <CorpButtonLink kind="secondary" href={back}>{w.return}</CorpButtonLink>
         <CorpButton kind="secondary" onClick={()=>returnToEditor()}>{w.edit}</CorpButton>
       </div>
     </CorpBody></CorpCard>:review?<CorpCard><CorpBody><div className={styles.stack}>
       <div>
         <h2 id={key+'-review'} className={styles.reviewTitle} tabIndex={-1}>{w.reviewTitle}</h2>
-        <p className={styles.quiet}>{w.added(review.review.total)}</p>
+        <p className={styles.quiet}>
+          {review.review.total||!review.review.reductions.length?w.added(review.review.total):null}
+          {review.review.total&&review.review.reductions.length?' · ':null}
+          {review.review.reductions.length?w.removeSpots(review.review.reductions.reduce((sum,item)=>sum+item.count,0)):null}
+        </p>
       </div>
       {locations.filter(place=>review.review.rows.some(row=>row.locationId===place.id)).map(place=><section key={place.id} className={styles.site}>
         <h3 className={styles.siteTitle}>{place.name}</h3>
@@ -199,6 +207,7 @@ export function BuildWeekForm({week,locations,positions,preferredLocation,back,l
           return <li key={index}><strong>{date(row.date)} · <CorpTime lang={lang}>{formatTimeRange(row.startTime,row.endTime)}</CorpTime>{row.endTime<row.startTime?' · '+w.nextDay:''}</strong>
             {position(row.positionId)?<span>{position(row.positionId)}</span>:null}
             <span>{w.count(row)}{row.add?' · '+w.added(row.add):''}</span>
+            {row.reduce?<span>{w.removeSpots(row.reduce)}</span>:null}
             {row.excess?<span>{w.excess(row.excess)}</span>:null}
             {row.inactive?<span>{w.inactive(row.inactive)}</span>:null}
             {problems.map(({code})=><span key={code}>{w[code+'Problem' as 'locationProblem'|'positionProblem'|'archivedProblem'|'timeProblem']}</span>)}
@@ -220,9 +229,8 @@ export function BuildWeekForm({week,locations,positions,preferredLocation,back,l
     </div></CorpBody></CorpCard>:<form onSubmit={submitReview} autoComplete="off" aria-busy={!!saving}>
       <CorpCard><CorpBody>
         <div className={styles.stack}>
-          <CorpField label={w.location} htmlFor={key+'-location'}><select className="c-in" id={key+'-location'} value={location} onChange={e=>select(e.target.value)}>
-            {locations.map(place=><option key={place.id} value={place.id}>{place.name}</option>)}
-          </select></CorpField>
+          <CorpField label={w.location} htmlFor={key+'-location'}><SchedulePlanSelect id={key+'-location'} value={location} onChange={select}
+            options={locations.map(place=>({value:place.id,label:place.name}))}/></CorpField>
           <p className={styles.quiet}>{w.picked(picked.size)}</p>
           {savedHours[location]?.length||previous[location]?.length?<div className={styles.actions}>
             {savedHours[location]?.length?<CorpButton type="button" kind="secondary" onClick={()=>importRows(savedHours)}>{w.savedHours}</CorpButton>:null}
@@ -231,11 +239,10 @@ export function BuildWeekForm({week,locations,positions,preferredLocation,back,l
           {rows.map((row,i)=><fieldset key={i} className={styles.row}>
             <legend>{w.shift} {i+1}</legend>
             <div className={styles.stack}>
-              <CorpField label={w.days} htmlFor={key+'-days-'+i}><select className="c-in" id={key+'-days-'+i}
+              <CorpField label={w.days} htmlFor={key+'-days-'+i}><SchedulePlanSelect id={key+'-days-'+i}
                 value={same(row.days,weekdays)?'wd':same(row.days,weekend)?'we':'specific'}
-                onChange={e=>change(i,{days:e.target.value==='wd'?weekdays:e.target.value==='we'?weekend:[row.days[0]??0]})}>
-                <option value="wd">{w.wd}</option><option value="we">{w.we}</option><option value="specific">{w.specific}</option>
-              </select></CorpField>
+                onChange={value=>change(i,{days:value==='wd'?weekdays:value==='we'?weekend:[row.days[0]??0]})}
+                options={[{value:'wd',label:w.wd},{value:'we',label:w.we},{value:'specific',label:w.specific}]}/></CorpField>
               {!same(row.days,weekdays)&&!same(row.days,weekend)?<div className={styles.days}>
                 {Array.from({length:7},(_,index)=><label key={index}><input type="checkbox" checked={row.days.includes(index)}
                   onChange={e=>change(i,{days:e.target.checked?[...row.days,index]:row.days.filter(day=>day!==index)})}/>
@@ -247,9 +254,9 @@ export function BuildWeekForm({week,locations,positions,preferredLocation,back,l
               </div>
               {row.startTime&&row.endTime&&(row.endTime<row.startTime||row.endTime==='24:00')?<p className={styles.quiet}>{w.nextDay}</p>:null}
               <div className={styles.fields}>
-                <CorpField label={w.position} htmlFor={key+'-position-'+i}><select id={key+'-position-'+i} className="c-in" value={row.positionId??''}
-                  onChange={e=>change(i,{positionId:e.target.value||null})}><option value="">{w.noPosition}</option>
-                  {positions.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></CorpField>
+                <CorpField label={w.position} htmlFor={key+'-position-'+i}><SchedulePlanSelect id={key+'-position-'+i} value={row.positionId??''}
+                  onChange={value=>change(i,{positionId:value||null})}
+                  options={[{value:'',label:w.noPosition},...positions.map(position=>({value:position.id,label:position.name}))]}/></CorpField>
                 <CorpField label={w.people} htmlFor={key+'-people-'+i}><input id={key+'-people-'+i} className="c-in" type="text" inputMode="numeric" pattern="[1-9]|[1-3][0-9]|40" maxLength={2} required
                   value={row.people||''} onChange={e=>{if (/^[0-9]{0,2}$/.test(e.target.value)) change(i,{people:Number(e.target.value)});}}/></CorpField>
               </div>
@@ -261,11 +268,11 @@ export function BuildWeekForm({week,locations,positions,preferredLocation,back,l
           </fieldset>)}
           <div className={styles.actions}><CorpButton type="button" kind="secondary" onClick={()=>edit([...rows,empty()])}>{w.newShift}</CorpButton></div>
           {locations.length>1?<details><summary>{w.copy}</summary><div className={styles.stack}>
-            <CorpField label={w.which} htmlFor={key+'-copy'}><select id={key+'-copy'} className="c-in" value={copy} onChange={e=>setCopy(e.target.value)}>
-              <option value="week">{w.whole}</option>
-              {rows.map((_,i)=><option key={i} value={'row:'+i}>{w.shift} {i+1}</option>)}
-              {Array.from({length:7},(_,i)=><option key={'day'+i} value={'day:'+i}>{day(i)}</option>)}
-            </select></CorpField>
+            <CorpField label={w.which} htmlFor={key+'-copy'}><SchedulePlanSelect id={key+'-copy'} value={copy} onChange={setCopy} options={[
+              {value:'week',label:w.whole},
+              ...rows.map((_,i)=>({value:'row:'+i,label:w.shift+' '+(i+1)})),
+              ...Array.from({length:7},(_,i)=>({value:'day:'+i,label:day(i)})),
+            ]}/></CorpField>
             <p className={styles.quiet}>{w.merge}</p>
             <div className={styles.days}>{locations.filter(place=>place.id!==location).map(place=><label key={place.id}>
               <input type="checkbox" checked={targets.includes(place.id)}

@@ -34,7 +34,9 @@ const employeeEligible = `EXISTS(SELECT FROM employees e WHERE e.id=$3 AND e.act
     WHERE ep.employee_id=$3 AND ep.position_id=o.position_id))`;
 const employeeCandidate = `o.state='REQUESTS' AND o.remaining>0 AND o.starts_at>clock_timestamp()
   AND o.time_zone=$4 AND l.active AND (`+employeeEligible+`)
-  AND NOT EXISTS(SELECT FROM schedules sc WHERE sc.location_id=o.location_id AND sc.week_start=o.week_start AND sc.status='ARCHIVED')`;
+  AND NOT EXISTS(SELECT FROM schedules sc WHERE sc.location_id=o.location_id AND sc.week_start=o.week_start AND sc.status='ARCHIVED')
+  AND NOT EXISTS(SELECT FROM schedule_plan_requests moved WHERE moved.workspace_id=o.workspace_id
+    AND moved.allocation_opening_id=o.id AND moved.employee_id=$3 AND moved.state='PENDING')`;
 
 export async function readOwnPlanRequests(proof:SessionMutationProof, intakeOpen:boolean, executor:SqlExecutor=neonNotificationExecutor()) {
   const session=employeeSession(proof), workspace=await getWorkspace(executor);
@@ -81,7 +83,7 @@ export async function changeOwnPlanRequest(proof:SessionMutationProof, id:string
          WHERE o.workspace_id=$1 AND o.id=$2 AND (`+employeeCandidate+`))`,'changed',[workspace.id,id,actor,workspace.timeZone]),
       {text:`INSERT INTO schedule_plan_requests(workspace_id,opening_id,employee_id,state)
           VALUES($1,$2,$3,'PENDING') ON CONFLICT(workspace_id,opening_id,employee_id)
-          DO UPDATE SET state='PENDING',updated_at=clock_timestamp() WHERE schedule_plan_requests.state='WITHDRAWN'`,
+          DO UPDATE SET state='PENDING',allocation_opening_id=NULL,updated_at=clock_timestamp() WHERE schedule_plan_requests.state='WITHDRAWN'`,
        values:[workspace.id,id,actor]},
     ]:[
       {text:`UPDATE schedule_plan_requests SET state='WITHDRAWN',updated_at=clock_timestamp()
@@ -110,11 +112,11 @@ export async function readPlanPeople(proof:SessionMutationProof,week:string,loca
       WHERE e.active AND EXISTS(SELECT FROM employee_location_eligibility el WHERE el.employee_id=e.id AND el.location_id=ANY($2::text[]))
       ORDER BY e.first_name,e.last_name,e.id`,values:[workspace.id,locationIds],
   },{
-    text:`SELECT r.opening_id AS "openingId",e.id AS "employeeId",concat_ws(' ',e.first_name,e.last_name) AS name,e.active
-      FROM schedule_plan_requests r JOIN schedule_plan_openings o ON o.workspace_id=r.workspace_id AND o.id=r.opening_id
+    text:`SELECT o.id AS "openingId",e.id AS "employeeId",concat_ws(' ',e.first_name,e.last_name) AS name,e.active
+      FROM schedule_plan_requests r JOIN schedule_plan_openings o ON o.workspace_id=r.workspace_id AND o.id=COALESCE(r.allocation_opening_id,r.opening_id)
       JOIN employees e ON e.id=r.employee_id
       WHERE o.workspace_id=$1 AND o.week_start=$2 AND o.location_id=ANY($3::text[]) AND o.state='REQUESTS'
-        AND o.starts_at>clock_timestamp() AND r.state='PENDING' ORDER BY r.updated_at,e.id`,values:[workspace.id,week,locationIds],
+        AND o.starts_at>clock_timestamp() AND r.state='PENDING' GROUP BY o.id,e.id ORDER BY MIN(r.updated_at),e.id`,values:[workspace.id,week,locationIds],
   },...guards.slice(3)]);
   return {people:results[guards.length] as unknown as PlanPerson[],applicants:results[guards.length+1] as unknown as PlanApplicant[]};
 }
@@ -184,18 +186,26 @@ export async function assignPlanOpening(proof:SessionMutationProof,input:{openin
         AND NOT EXISTS(SELECT FROM schedules sc WHERE sc.location_id=o.location_id AND sc.week_start=o.week_start AND sc.status='ARCHIVED')
         AND (NOT $6::boolean OR (
           (`+employeeEligible+`) AND EXISTS(SELECT FROM schedule_plan_requests r
-            WHERE r.workspace_id=o.workspace_id AND r.opening_id=o.id AND r.employee_id=$3 AND r.state='PENDING'))))`,
+            WHERE r.workspace_id=o.workspace_id AND COALESCE(r.allocation_opening_id,r.opening_id)=o.id AND r.employee_id=$3 AND r.state='PENDING'))))`,
         'changed',[workspace.id,openingId,employeeId,opening.state,workspace.timeZone,request]),
       {text:`UPDATE schedule_plan_openings SET remaining=remaining-1,
           state=CASE WHEN remaining=1 THEN 'FILLED' ELSE state END WHERE workspace_id=$1 AND id=$2`,
        values:[workspace.id,openingId]},
-      {text:`UPDATE schedule_plan_requests SET state='APPROVED',assignment_id=$4,updated_at=clock_timestamp()
-        WHERE workspace_id=$1 AND opening_id=$2 AND employee_id=$3 AND state='PENDING'`,
+      {text:`WITH selected AS (
+          SELECT opening_id FROM schedule_plan_requests
+          WHERE workspace_id=$1 AND COALESCE(allocation_opening_id,opening_id)=$2 AND employee_id=$3 AND state='PENDING'
+          ORDER BY (opening_id=$2) DESC,updated_at,opening_id LIMIT 1
+        )
+        UPDATE schedule_plan_requests r SET
+          state=CASE WHEN r.opening_id=(SELECT opening_id FROM selected) THEN 'APPROVED' ELSE 'FILLED' END,
+          assignment_id=CASE WHEN r.opening_id=(SELECT opening_id FROM selected) THEN $4::text ELSE NULL END,
+          updated_at=clock_timestamp()
+        WHERE r.workspace_id=$1 AND COALESCE(r.allocation_opening_id,r.opening_id)=$2 AND r.employee_id=$3 AND r.state='PENDING'`,
        values:[workspace.id,openingId,employeeId,id]},
       // This shares the same week lock and transaction with the new held shift.
       {text:`UPDATE schedule_plan_requests r SET state='FILLED',updated_at=clock_timestamp()
         FROM schedule_plan_openings o WHERE o.workspace_id=$1 AND o.id=$2 AND o.state='FILLED'
-          AND r.workspace_id=o.workspace_id AND r.opening_id=o.id AND r.state='PENDING'`,
+          AND r.workspace_id=o.workspace_id AND COALESCE(r.allocation_opening_id,r.opening_id)=o.id AND r.state='PENDING'`,
        values:[workspace.id,openingId]},
       planReceipt(workspace.id,operationId,actor,commandHash,{added:1}),
     ]});

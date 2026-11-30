@@ -26,3 +26,73 @@
 @media (prefers-reduced-motion: reduce) {
   .stack summary, .site summary { transition: none; animation: none; }
 }
+
+.stack, .list, .list li { grid-template-columns: minmax(0, 1fr); }
+.stack > *, .list > *, .fields > * { min-inline-size: 0; }
+.row, .rowHeading, .rowHeading > * { min-inline-size: 0; max-inline-size: 100%; }
+.rowHeading, .feedback { overflow-wrap: normal; word-break: normal; }
+.feedback { line-height: 1.45; }
+:global(:is(#c-root, html)) .page :global(.c-pill) {
+  display: inline-block;
+  height: auto;
+  min-height: 1.375em;
+  max-inline-size: 100%;
+  padding-block: .15em;
+  white-space: normal;
+  line-height: 1.35;
+}
+:global(:is(#c-root, html)) .page :global(.c-btn) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  min-height: var(--b-target, 44px);
+  height: auto;
+  padding-block: .55em;
+  line-height: 1.3;
+  white-space: normal;
+  text-align: center;
+}
+:global(:is(#c-root, html)) .page :global(.c-in) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  min-height: var(--b-target-touch, 48px);
+  height: auto;
+  padding-block: .55em;
+}
+.select {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .5rem;
+  min-block-size: var(--b-target-touch, 48px);
+  min-inline-size: 0;
+  padding: .45em .75rem;
+  border: 1px solid var(--b-field-edge);
+  border-radius: var(--b-radius-btn-sm);
+  background: var(--b-on-band);
+  color: var(--b-ink);
+  font-size: .9375rem;
+  line-height: 1.35;
+}
+.select > select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.select:focus-within { outline: var(--b-focus-width) solid var(--b-focus); outline-offset: var(--b-focus-offset); }
+.select[data-disabled] { opacity: .6; }
+.selectLabel { min-inline-size: 0; white-space: normal; overflow-wrap: anywhere; }
+
+@media (max-width: 600px) {
+  .fields { grid-template-columns: minmax(0, 1fr); }
+  .rowHeading { align-items: flex-start; flex-direction: column; }
+  :global(:is(#c-root, html)) .page :global(.c-title__row) { flex-wrap: wrap; }
+  :global(:is(#c-root, html)) .page :global(.c-title__row) > h1 {
+    flex: 1 0 100%;
+    min-inline-size: 0;
+    overflow-wrap: normal;
+    word-break: normal;
+    line-height: 1.15;
+  }
+  :global(:is(#c-root, html)) .page :global(.c-title__actions) {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    flex-wrap: wrap;
+  }
+}

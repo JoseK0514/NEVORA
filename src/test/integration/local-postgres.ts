@@ -87,6 +87,7 @@ export const CURRENT_MIGRATIONS = [
   '0086_issued_statement_optional_metadata.sql',
   '0087_timecard_transition_boundaries.sql',
   '0089_schedule_plan_openings.sql',
+  '0090_schedule_opening_reductions_and_publication.sql',
 ] as const;
 
 /** This adapter deliberately does not use the application's DATABASE_URL. Every
