@@ -20,7 +20,7 @@ it('verifies the combined auth, policy, employee and passkey UI in owned browser
     await q("INSERT INTO employees(id,first_name,last_name,email,phone,role,primary_location_id) VALUES('UI-EMPLOYEE','Fictional','Employee','employee@example.invalid','2025550141','EMPLOYEE','loc-1'),('UI-LEAD','Fictional','Lead','lead@example.invalid','2025550142','LEAD','loc-1')");
     const password = await hashPassword(TEST_PASSWORD);
     await q("INSERT INTO employee_credentials(employee_id,password_hash,must_change_password) VALUES('UI-EMPLOYEE',$1,false),('UI-LEAD',$1,false)",[password]);
-    await seedOwnedApp(app.database.executor);
+    await seedOwnedApp(app.database.executor,{payToolsEnabled:true});
     const origin = app.url.replace('127.0.0.1','localhost');
     for (const engine of ['chromium','webkit']) {
       const browser = await runtime[engine].launch({headless:true}); browsers.push(browser);

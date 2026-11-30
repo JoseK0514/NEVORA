@@ -151,11 +151,13 @@ export default async function DashboardPage({
   const previousWeek = addDays(weekStart, -7);
   const nextWeek = addDays(weekStart, 7);
 
-  const dailyOverview = session.role === 'OWNER' && view === 'overview' && !nativePayroll;
+  const presentation = await currentPresentation();
+  const useNativePay = nativePayroll && payrollFeatureEnabled() && presentation.modules.payStatements;
+  const dailyOverview = session.role === 'OWNER' && view === 'overview' && !useNativePay;
   const source = await withOperationalCompany(proof, async () => {
     if (dailyOverview) {
       if (process.env.NODE_ENV !== 'production') await (await import('@/lib/dev/inspection.server')).forceInspectionError('home-read');
-      return {kind: 'daily' as const, presentation: await currentPresentation()};
+      return {kind: 'daily' as const, presentation};
     }
     return {kind: 'weekly' as const, dashboard: await loadManagerDashboardData(weekStart, proof)};
   });
@@ -183,10 +185,10 @@ export default async function DashboardPage({
   const dashboardData = source.data.dashboard;
   const {dashboard,locations,availabilitySubmissionSummary,coverageRulesConfigured,managerActions,daySummaries,hourRows,latestRevision,coverageMinutes}=dashboardData;
 
-  const {modules}=await currentPresentation();
+  const {modules}=presentation;
   // MK1: Home's "Next payday" row, from the date My pay shows (none when pay statements are off or there's no schedule).
-  const nextPay=nativePayroll&&view==='overview'&&modules.payStatements?await readNextPay(workspace.timeZone):null;
-  const payrollStatus=nativePayroll&&session.role==='OWNER'&&view==='overview'&&modules.payStatements&&features.payroll?await readHomePayrollStatus(proof):null;
+  const nextPay=useNativePay&&view==='overview'?await readNextPay(workspace.timeZone):null;
+  const payrollStatus=useNativePay&&session.role==='OWNER'&&view==='overview'?await readHomePayrollStatus(proof):null;
   // SCRUM-218: the Owner's first-week setup card speaks the Owner's portal language (saved choice, then this device's).
   return (<ManagerCorrectionRecoveryBoundary key={recoveryKey}><ScopedReadFrame observation={scopedObservation(source.state==='ready'?source:null)}>
     <ManagerDashboard

@@ -1,3 +1,4 @@
+import { moduleEnabled } from "@/lib/workspace-presentation/current.server";
 import { readOffboardingWork } from "@/lib/company-access/offboarding.server";
 import { OffboardingReview } from "@/components/team/offboarding-review";
 import {clockerOwnerCopy} from '@/components/clocker-owner-copy';
@@ -72,7 +73,7 @@ export default async function EmployeeProfilePage({
   const source=await withOperationalCompany(proof,async()=>{
     // Employment dates (birth date included) are read only for the edit sheet, never for the overview or Access pages.
     const profile=await readOperationalEmployeeProfile(proof,employeeId,undefined,{employmentDates:editing==='core'});
-    if(profile.state==='unavailable')return {profile,positions:[],operational:null,profileUnavailable:false,invitation:null,pin:null,hours:null,bonusApplies:true};
+    if(profile.state==='unavailable')return {profile,positions:[],operational:null,profileUnavailable:false,invitation:null,pin:null,hours:null,bonusApplies:false};
     const positions=await listPositions({includeInactive:true});
     let operational=null,profileUnavailable=false;
     try{operational=await readOperationalRuleProfileView(proof,profile.data.profile.id);}catch{profileUnavailable=true;}
@@ -83,7 +84,7 @@ export default async function EmployeeProfilePage({
     let hours:PersonHours|null=null;if(!editing&&!accessView&&profile.data.profile.active){try{const read=await readOperationalEmployeeHours(proof,employeeId);if(read.state==='ready')hours=read.data;}catch{}}
     // Review 30 (D38): the edit sheet's hire date line names Christmas bonus hours only in a Puerto Rico workspace. A
     // failed read keeps today's line; it never takes the sheet down.
-    let bonusApplies=true;if(editing==='core'&&profile.data.employmentDates){try{bonusApplies=christmasBonusApplies((await getWorkspace()).timeZone);}catch{}}
+    let bonusApplies=false;if(editing==='core'&&profile.data.employmentDates&&await moduleEnabled("payStatements")){try{bonusApplies=christmasBonusApplies((await getWorkspace()).timeZone);}catch{}}
     return {profile,positions,operational,profileUnavailable,invitation,pin,hours,bonusApplies};
   });
   // G17 (Jose, Nov 23, 2026): the company-wide read refuses a Manager limited to some locations; the scoped read decides
@@ -199,7 +200,7 @@ export default async function EmployeeProfilePage({
           <li><CorpRow href={`/app/availability?employeeId=${encodeURIComponent(employee.id)}`} title={t.availability} chevron /></li>
           {/* Scheduling restrictions (U02): the times agreed with this person, kept apart from the availability they send. */}
           <li><CorpRow href={`${base}/restrictions`} title={t.restrictions} chevron /></li>
-          {actor.role === "OWNER" ? <li><CorpRow href={`${base}/pay`} title={t.payRate} chevron /></li> : null}
+          {actor.role === "OWNER" && await moduleEnabled("payStatements") ? <li><CorpRow href={`${base}/pay`} title={t.payRate} chevron /></li> : null}
           {actor.role === "OWNER" ? <li><CorpRow href={`${base}/time-off`} title={t.timeOffBalance} chevron /></li> : null}
         </CorpRows>
       </CorpCard>
@@ -312,7 +313,7 @@ export default async function EmployeeProfilePage({
   // Review 30 (D21): "Add hire date" on Christmas bonus hours opens this sheet with from=bonus (and the report's year). The
   // hire date takes focus, Cancel goes back to the report, and the saved state's next step returns there.
   const bonusYear = /^\d{4}$/.test(query.year ?? "") ? query.year : null;
-  const fromBonus = query.from === "bonus" ? { href: `/app/reports/christmas-bonus${bonusYear ? `?year=${bonusYear}` : ""}`, label: t.backToBonus, focusHire: true } : undefined;
+  const fromBonus = bonusApplies && query.from === "bonus" ? { href: `/app/reports/christmas-bonus${bonusYear ? `?year=${bonusYear}` : ""}`, label: t.backToBonus, focusHire: true } : undefined;
   return (<ScopedReadFrame observation={scopedObservation(source)}>
     <CorpPage className="c-sheetpage c-editemp" labelledBy="person-edit-title">
       <SheetMarker />

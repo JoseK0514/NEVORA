@@ -27,7 +27,7 @@ moment the business date changed. If Timecards asks for reconciliation, open
 
 In **Features and team terms**, you can pause new time-off or shift requests while earlier requests await a decision.
 Use the review links to finish them. Turning intake back on lets employees submit new requests again.
-Company updates and pay statements depend on availability in your workspace.
+Pay tools start off. In **Settings → Pay tools**, turn the switch on to see employee pay rates and scheduled pay estimates. Pay statements also appear when available in your workspace. Turning the switch off hides these tools and preserves saved rates and statements.
 
 Settings includes these current destinations:
 
@@ -65,7 +65,7 @@ published, grey for draft, amber for an open shift. Open one day on a computer
 or tablet to see it as a timeline, with each shift at its hours; **Full week**
 returns to the grid. On a phone, Full week lists all seven days. Open a shift or an employee and use the return link to keep your week and location selection.
 
-Open **Schedule options → Base scheduled pay → View calculation** to review the week in either view. Each location shows its hours at recorded rates, hours missing a rate, and priced subtotal. Dismissing a missing-rate reminder saves that preference in this browser. Its location breakdown stays available.
+With **Pay tools** on, open **Schedule options → Base scheduled pay → View calculation** to review the week in either view. Each location shows its hours at recorded rates, hours missing a rate, and priced subtotal. Dismissing a missing-rate reminder saves that preference in this browser. Its location breakdown stays available.
 
 On **Timecards**, **Approve N timecards** asks you to confirm the list first.
 **Finalize timecard** locks one person's recorded time for export; **Reopen** asks

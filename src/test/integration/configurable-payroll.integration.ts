@@ -1,3 +1,4 @@
+import { saveWorkspacePresentation } from '../../lib/workspace-presentation/service';
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { beforeEach, afterEach, it, expect } from '@rstest/core';
@@ -58,6 +59,7 @@ beforeEach(async () => {
   await f.q(
     await readFile("db/migrations/0032_company_access_invitations.sql", "utf8"),
   );
+  await saveWorkspacePresentation(proof, { section: 'modules', disabled: [], payToolsEnabled: true, expectedRevision: 0, operationId: randomUUID() }, f.db.executor);
 });
 afterEach(async () => {
   await f?.db.dispose();

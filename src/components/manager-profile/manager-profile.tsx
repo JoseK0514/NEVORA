@@ -73,7 +73,7 @@ export async function ManagerProfilePage({ proof, lang = 'en' }: { proof: Sessio
         // Review B5 (NV-061): in the phone app the row opens the app's own alert settings, so it follows the app's
         // registration config (as the shell's device popover does), not the browser's web-push switch.
         deviceAlerts: nativeApp ? !!readNativeRegistrationConfig(process.env) : readNotificationConfig(process.env).featureEnabled,
-        payrollAlerts: showPayrollPreparationAlerts(payrollFeatureEnabled()),
+        payrollAlerts: showPayrollPreparationAlerts(offersPay),
         changedBy,
         locationsWord: lang === 'es' ? 'localidades' : wordPreset(brand.words).en.locations.toLowerCase(),
         placeNames,

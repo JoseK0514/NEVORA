@@ -33,6 +33,22 @@ it('remembers the Owner pay reminder dismissal and uses the refreshed revision f
         await page.waitForURL((url: URL) => url.pathname === '/app');
         await page.goto(OWNED_COLLAB_ORIGIN + '/app/schedule?week=' + fixture.week);
         const estimate = page.locator('#schedule-labor-cost');
+        const scheduleUrl = page.url();
+        await page.locator('.c-page.c-sched').waitFor({state:'attached'});
+        expect(await estimate.count()).toBe(0);
+        const setPayTools = async (enabled:boolean) => {
+          await page.goto(OWNED_COLLAB_ORIGIN + '/app/settings/features');
+          const toggle=page.locator('#module-payStatements');
+          await toggle.waitFor({state:'visible'});
+          const saved=page.waitForResponse((response: { url():string; request():{method():string} }) =>
+            response.url().endsWith('/api/workspace-presentation') && response.request().method()==='POST');
+          await toggle.click();
+          expect((await saved).status()).toBe(200);
+          await page.reload();
+          expect(await toggle.isChecked()).toBe(enabled);
+        };
+        await setPayTools(true);
+        await page.goto(scheduleUrl);
         const dismiss = estimate.getByRole('button', { name: 'Dismiss pay rate reminder' });
         await dismiss.tap();
         await dismiss.waitFor({ state: 'hidden' });
@@ -48,6 +64,10 @@ it('remembers the Owner pay reminder dismissal and uses the refreshed revision f
         await estimate.getByRole('button', {name: 'Refresh'}).click();
         await estimate.getByRole('button', {name: 'Refresh'}).waitFor();
         expect(await dismiss.count()).toBe(0);
+        await setPayTools(false);
+        await page.goto(scheduleUrl);
+        await page.locator('.c-page.c-sched').waitFor({state:'attached'});
+        expect(await estimate.count()).toBe(0);
 
         // A copied batch row belongs to the same employee until the Owner assigns a different person.
         await page.goto(OWNED_COLLAB_ORIGIN + '/app/schedule/new?week=' + fixture.week + '&date=' + fixture.week);

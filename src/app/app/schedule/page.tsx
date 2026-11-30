@@ -495,7 +495,8 @@ export default async function SchedulePage({
   const changesMoment = !publishedMoment && confirmedResult && params.changesPublished ? { title: M.changesPublished, line: M.changesPublishedLine } : null;
   const doneMoment = publishedMoment ?? changesMoment;
   const doneKey = `${weekStart}:${params.published ?? "changes"}`;
-  const updatesOn = doneMoment ? pathEnabled("/app/updates", (await currentPresentation()).modules) : false;
+  const { modules } = await currentPresentation();
+  const updatesOn = doneMoment ? pathEnabled("/app/updates", modules) : false;
   /* Final polish (confirmations review A #4): the day opened after a shift is saved, changed or deleted ("day" in the
    * address, the actions' own redirect) keeps the Direction B frame. What was saved is one inline done line; the day and
    * place are a facts line with the way back to the week. Nothing about when this view appears changes. */
@@ -513,7 +514,7 @@ export default async function SchedulePage({
     ]} />;
   const moreItems = <div className="c-menu-card">
     <Link className="nevora-action-menu-item" href={`/app/availability?week=${weekStart}${locationQuery}&from=schedule${byPerson ? "&by=person" : ""}`}><strong>{t.availability}</strong></Link>
-    {(await currentPresentation()).modules.marketplace ? <Link className="nevora-action-menu-item" href={withRosterReturn("/app/exchange/open-shifts", rosterReturn)}><strong>{t.postedOpenShifts}</strong></Link> : null}
+    {modules.marketplace ? <Link className="nevora-action-menu-item" href={withRosterReturn("/app/exchange/open-shifts", rosterReturn)}><strong>{t.postedOpenShifts}</strong></Link> : null}
     <Link className="nevora-action-menu-item" href={withRosterReturn(`/app/schedule/templates?week=${weekStart}`, rosterReturn)}><strong>{t.reuseWeek}</strong></Link>
     {!publishLabel ? <Link className="nevora-action-menu-item" href={publishHref}><strong>{t.reviewWeek}</strong></Link> : null}
     <PrintScheduleButton />
@@ -626,7 +627,7 @@ export default async function SchedulePage({
           </section> : null}
           {reviewContext(false)}
         </>} />
-      {session.role === "OWNER" && inView.length > 0 ? <div className="b-keep c-schedule-pay">
+      {session.role === "OWNER" && modules.payStatements && inView.length > 0 ? <div className="b-keep c-schedule-pay">
         <LaborCostCard key={`${workspace.id}:${session.id}:${weekStart}:${selectedLocation}`} preferenceScope={`${workspace.id}:${session.id}`} weekStart={weekStart} lang={costLang}
           locations={inView.map(location => ({ id: location.id, name: location.shortName }))} />
       </div> : null}

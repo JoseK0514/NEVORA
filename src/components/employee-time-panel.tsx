@@ -13,6 +13,7 @@ import {employeeButtonClass} from './employee-corporate-ui';
 import {timeZoneLabel} from '../lib/time-zone-label';
 import {HoldHeight} from './kit/hold-height';
 import {SheetRow} from './quiet/quiet-sheet';
+import {usePresentation} from './presentation-context';
 import {usePortalLang,type PortalLang} from '@/lib/i18n/portal-lang';
 import {employeeTimeCopy,type EmployeeTimeCopy} from './employee-time-copy';
 import {LOCALE} from './employee-b/es-format';
@@ -62,6 +63,7 @@ function EntryDetails({entry,zone}:{entry:EmployeeTimeEntry;zone:string}){
 
 export function EmployeeTimeView({state,compact=false,corporate=false,onRefresh}:{state:EmployeeTimePanelState;compact?:boolean;corporate?:boolean;onRefresh:()=>void}){
  const {time,paused,refreshing}=state;
+ const payTools=usePresentation().modules.payStatements;
  const lang=usePortalLang(),t=employeeTimeCopy(lang);
  const ready=!paused&&time?.state==='ready'?time:null;
  const denied=time?.state==='unavailable'&&time.reason==='access_denied';
@@ -97,7 +99,7 @@ export function EmployeeTimeView({state,compact=false,corporate=false,onRefresh}
    <section className="employee-view-surface employee-time-today" aria-labelledby="employee-time-today-title">
     <header className="employee-time-section-heading"><h2 id="employee-time-today-title">{t.today}</h2><time dateTime={ready.date}>{new Intl.DateTimeFormat(LOCALE[lang],{timeZone:'UTC',month:'long',day:'numeric',year:'numeric'}).format(new Date(ready.date+'T12:00:00Z'))}</time></header>
     <dl className="employee-time-metrics"><div><dt><ClockIcon size={16} weight="bold" aria-hidden="true"/>{t.recordedTime}</dt><dd>{duration(ready.today.recordedSeconds)}</dd></div><div><dt><CoffeeIcon size={16} weight="bold" aria-hidden="true"/>{t.breakTime}</dt><dd>{duration(ready.today.breakSeconds)}</dd></div></dl>
-    <p className="employee-time-note">{t.todaysTotals}</p>
+    <p className="employee-time-note">{payTools ? t.todaysTotals : t.recordedHoursIncludeBreaks}</p>
     {ready.today.entries.length?<div className="employee-time-entries">{ready.today.entries.map(e=><EntryDetails key={e.id} entry={e} zone={ready.timeZone}/>)}</div>:<p className="employee-time-empty">{t.noPunchesToday}</p>}
    </section>:null}
  </>;
@@ -136,6 +138,7 @@ function EntrySheetRow({entry,zone}:{entry:EmployeeTimeEntry;zone:string}){
 }
 export function EmployeeTimeSignatureView({state,onRefresh,context}:{state:EmployeeTimePanelState;onRefresh:()=>void;context:MyTimeContext}){
  const {time,paused,refreshing}=state;
+ const payTools=usePresentation().modules.payStatements;
  const ready=!paused&&time?.state==='ready'?time:null;
  const denied=time?.state==='unavailable'&&time.reason==='access_denied';
  const unavailable=!denied&&time?.state==='unavailable';
@@ -145,7 +148,7 @@ export function EmployeeTimeSignatureView({state,onRefresh,context}:{state:Emplo
  const word=ready?status(current,t):paused?t.updatesPaused:denied?t.sessionEnded:unavailable?t.couldntLoadTime:t.loadingRecorded;
  const where=current&&ready?<> · {current.locationName}{t.since}<time dateTime={current.clockInAt}>{clockedInAt(current.clockInAt,ready.timeZone,ready.date,lang)}</time></>:null;
  return <div className="q-page q-mytime" data-nv-page="">
-  <div className="q-nav"><Link className="q-nav__l" href="/app/my-pay"><CaretLeftIcon weight="bold" className="q-ic q-ic--s" aria-hidden="true"/>{t.pay}</Link><span/><span/></div>
+  <div className="q-nav">{payTools && <Link className="q-nav__l" href="/app/my-pay"><CaretLeftIcon weight="bold" className="q-ic q-ic--s" aria-hidden="true"/>{t.pay}</Link>}<span/><span/></div>
   <div className="q-hd"><h1>{t.myTime}</h1><p role="status"><span data-state={ready?current?.state??'OFF_CLOCK':undefined} className="q-mytime__state">{todayLabel} · <span>{word}</span></span>{where}</p></div>
   <HoldHeight holding={!ready} memory="my-time-quiet">
    {ready?<>
@@ -156,14 +159,14 @@ export function EmployeeTimeSignatureView({state,onRefresh,context}:{state:Emplo
     </ul>
     <div className="q-grp"><h2 id="employee-time-today-title">{t.today}</h2></div>
     {ready.today.entries.length?<ul className="q-list" aria-labelledby="employee-time-today-title">{ready.today.entries.map(e=><EntrySheetRow key={e.id} entry={e} zone={ready.timeZone}/>)}</ul>:<p className="q-empty">{t.noPunchesToday}</p>}
-    <p className="q-help">{t.totalsIncludeBreaks}</p>
+    <p className="q-help">{payTools ? t.totalsIncludeBreaks : t.recordedHoursIncludeBreaks}</p>
     {ready.recent.entries.length?<>
      <div className="q-grp"><h2 id="employee-time-recent-title">{t.earlierEntries}</h2></div>
      <ul className="q-list" aria-labelledby="employee-time-recent-title">{ready.recent.entries.map(e=><EntrySheetRow key={e.id} entry={e} zone={ready.timeZone}/>)}</ul>
      {ready.recent.entries.length<ready.recent.total?<p className="q-help">{t.showingOf(ready.recent.entries.length,ready.recent.total)}</p>:null}
     </>:null}
     <div className="q-corrections"><EmployeeCorrectionCenter zone={ready.timeZone}/></div>
-    <p className="q-help">{context.payLine?<>{context.payLine}. </>:null}{t.updated} <time dateTime={ready.observedAt}>{new Intl.DateTimeFormat(LOCALE[lang],{timeZone:ready.timeZone,hour:'numeric',minute:'2-digit'}).format(new Date(ready.observedAt))}</time> · {zoneLabel(ready.timeZone,lang)}.</p>
+    <p className="q-help">{payTools && context.payLine?<>{context.payLine}. </>:null}{t.updated} <time dateTime={ready.observedAt}>{new Intl.DateTimeFormat(LOCALE[lang],{timeZone:ready.timeZone,hour:'numeric',minute:'2-digit'}).format(new Date(ready.observedAt))}</time> · {zoneLabel(ready.timeZone,lang)}.</p>
    </>:<div role="status" style={{marginTop:24}}>
     <p className="q-empty">{paused?t.returnOnline:denied?t.signInAgain:unavailable?t.checkConnection:t.checkingPunches}</p>
     {denied?<Link className="q-btn q-btn--sec" href="/login">{t.signIn}</Link>:unavailable?<button className="q-btn q-btn--sec" type="button" aria-busy={refreshing||undefined} onClick={onRefresh} disabled={paused||refreshing}>{t.tryAgain}</button>:null}

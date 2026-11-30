@@ -13,6 +13,7 @@ import {parsePeriod} from '@/lib/timecards/project';
 import {OwnerOnlyNotice} from '@/components/owner-only-notice';
 import {CorpPage} from '@/components/corp/corp';
 import {SheetMarker} from '@/components/team/team-forms';
+import {moduleGate} from '@/lib/workspace-presentation/current.server';
 import {PaidTimeExportFlow} from '@/components/payroll-import/export-flow';
 import {readPortalLanguage} from '@/lib/activation/language.server';
 import {readPageLang} from '@/lib/i18n/page-lang.server';
@@ -28,6 +29,8 @@ export default async function PaidTimeExportPage({searchParams}:{searchParams:Pr
     const lang=await readPageLang(), wording=copy[lang];
     return <OwnerOnlyNotice lang={lang} title={wording.paidTimeExport} reason={wording.timeExportsAreForOwnersAndManagers} help={wording.yourOwnHoursAreOnTime} next={{href:'/app/my-time',label:wording.openTime}}/>;
   }
+  const closed=await moduleGate('payStatements');
+  if(closed)return closed;
   const proof=await requireSessionMutationProof();
   let lang: keyof typeof copy = 'en';
   try { lang = (await readPortalLanguage(proof)).language; } catch { /* Use the existing English fallback. */ }

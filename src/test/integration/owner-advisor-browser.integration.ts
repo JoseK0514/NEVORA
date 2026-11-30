@@ -266,10 +266,10 @@ it.sequential.each(["chromium", "webkit"] as const)("checks Owner Rondo AI again
               await page.getByLabel('Period start', { exact: true }).fill('2026-10-01');
               await page.getByLabel('Period end', { exact: true }).fill('2026-10-07');
               await page.getByLabel('Review language', { exact: true }).selectOption('es');
-              await page.getByRole('button', { name: 'Review attendance and payroll', exact: true }).click();
+              await page.getByRole('button', { name: 'Review attendance', exact: true }).click();
               const periodReview = page.getByRole('region', { name: 'Excepciones del período', exact: true });
-              await periodReview.getByText(/Preparación de nómina sin verificar/).waitFor();
-              await periodReview.getByText('Nómina desactivada.', { exact: true }).waitFor();
+              await periodReview.getByRole('heading', { name: 'Tiempo registrado' }).waitFor();
+              expect(await periodReview.innerText()).not.toMatch(/nómina|payroll/i);
               for (const width of [320, 390, 1440]) {
                 await page.setViewportSize({ width, height: 1000 });
                 expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

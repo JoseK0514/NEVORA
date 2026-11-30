@@ -134,11 +134,11 @@ export default async function PlatformLayout({ children, sheet }: { children: Re
   const workspace = await getWorkspace();
   const proof = await requireSessionMutationProof();
   // Signed-in Spanish: the person's language for every client component (usePortalLang); English if the read fails.
-  const [operationalAuthority,payrollCapabilities,lang]=await Promise.all([readOperationalAuthority(proof),payrollFeatureEnabled()?readPayrollCapabilities(proof):Promise.resolve(undefined),
+  const [operationalAuthority,brand,lang]=await Promise.all([readOperationalAuthority(proof),currentBrand(),
     englishOnlyRelease() ? 'en' as const : readPortalLanguage(proof).then(result=>result.language as PortalLang).catch(():PortalLang=>'en')]);
   const preferenceCookie = "nevora_sidebar_" + createHash("sha256").update(workspace.id + ":" + session.id).digest("hex").slice(0,16);
   const initialCollapsed = (await cookies()).get(preferenceCookie)?.value === "collapsed";
-  const brand = await currentBrand();
+  const payrollCapabilities = brand.modules.payStatements && payrollFeatureEnabled() ? await readPayrollCapabilities(proof) : undefined;
   return (
     <PortalLangProvider lang={lang}><CommerceRecoveryBoundary enabled={recoveryEnabled} shell={<AppShell
       key={session.id}

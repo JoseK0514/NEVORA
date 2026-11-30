@@ -1,3 +1,4 @@
+import { ALL_MODULES_ON } from '@/lib/workspace-presentation/modules';
 import { readFileSync } from "node:fs";
 import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -189,7 +190,7 @@ it('puts daily Owner decisions first and keeps an accessible sidebar control', (
 
 it.each(['MANAGER','OWNER'] as const)('renders %s authorized primary tabs with payroll review', role=>{
  navigationMock.pathname='/app/payroll-export';
- const html=renderToStaticMarkup(<AppShell workspaceName="QA" operationalAuthority={company} payrollCapabilities={{enabled:true,canConfigure:true,canReview:true,canApprove:true,internalCalculatorAvailable:false,bankCompatibility:'UNVERIFIED'}} user={{id:'actor',firstName:'Sam',lastName:'Cruz',role}}>Content</AppShell>);
+ const html=renderToStaticMarkup(<AppShell workspaceName="QA" operationalAuthority={company} presentation={{modules:ALL_MODULES_ON}} payrollCapabilities={{enabled:true,canConfigure:true,canReview:true,canApprove:true,internalCalculatorAvailable:false,bankCompatibility:'UNVERIFIED'}} user={{id:'actor',firstName:'Sam',lastName:'Cruz',role}}>Content</AppShell>);
  const mobile=html.split('aria-label="Mobile navigation"')[1].split('</nav>')[0];
  expect([...mobile.matchAll(/href="([^"]+)"/g)].map(match=>match[1])).toEqual(role === 'OWNER' ? ['/app','/app/schedule','/app/requests/hub','/app/timecards','/app/employees'] : ['/app','/app/schedule','/app/timecards','/app/payroll','/app/employees']);
  if (role === 'MANAGER') expect(mobile).toContain('href="/app/payroll" class="mobile-nav-link active" aria-current="page"');
@@ -412,7 +413,7 @@ it.each(['EMPLOYEE','LEAD','OWNER','MANAGER'] as const)('lights no %s tab or sid
 const ownPay={enabled:true,canConfigure:false,canReview:false,canApprove:false,internalCalculatorAvailable:false,bankCompatibility:'UNVERIFIED'} as const;
 function shell(role:'OWNER'|'MANAGER'|'EMPLOYEE',pathname:string,payroll:ComponentProps<typeof AppShell>['payrollCapabilities']=ownPay){
  navigationMock.pathname=pathname;
- const html=renderToStaticMarkup(<AppShell workspaceName="Northside Café &amp; Bakery" operationalAuthority={company} payrollCapabilities={payroll} user={{id:'actor',firstName:'Sam',lastName:'Cruz',role}}>Content</AppShell>);
+ const html=renderToStaticMarkup(<AppShell workspaceName="Northside Café &amp; Bakery" operationalAuthority={company} presentation={{modules:ALL_MODULES_ON}} payrollCapabilities={payroll} user={{id:'actor',firstName:'Sam',lastName:'Cruz',role}}>Content</AppShell>);
  return {html,sidebar:html.split('aria-label="Primary navigation"')[1].split('</nav>')[0],mobile:html.split('aria-label="Mobile navigation"')[1].split('</nav>')[0],pill:html.split('class="portal-account-menu"')[1].split('</button>')[0],menu:html.split('id="portal-account-menu"')[1].split('</header>')[0]};
 }
 it('MG-006, MG-007: a Manager\'s sidebar reads Home, Things to do, Schedule, Time, Team, then an unnamed group with Scheduling rules and My pay',()=>{

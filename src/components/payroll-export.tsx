@@ -103,7 +103,7 @@ function IncludedSection({payroll,period,actorId,exportsDisabled,onExportsDisabl
  * a later render, and the page keeps its one effect (the timecards read). */
 const focusOnArrive=(node:HTMLElement|null)=>{node?.focus({preventScroll:true});};
 const employeeScopeKey=(ids:readonly string[])=>JSON.stringify([...ids].sort());
-export function PayrollExport({initialPeriod,actorId,tabs=null,today,exportsDisabled=false,timeZone}:{initialPeriod:Period;exportsDisabled?:boolean;timeZone?:string;actorId:string;tabs?:PayrollTab[]|null;
+export function PayrollExport({initialPeriod,actorId,tabs=null,today,exportsDisabled=false,timeZone,payToolsEnabled=false}:{initialPeriod:Period;payToolsEnabled?:boolean;exportsDisabled?:boolean;timeZone?:string;actorId:string;tabs?:PayrollTab[]|null;
  /** MG-010: the workspace's date, so a week that has not ended says when its timecards can be approved. */
  today?:string}){
   const lang = usePortalLang();
@@ -376,7 +376,7 @@ const FILES_READY=wording.filesReadyDownloadTheCSVAndItsTimeRecord;
    <div className="c-sec-label c-pay__sec"><h2 id="time-export-options">{wording.options}</h2></div>
    <div className="c-card">
    {/* U01: the way into the paid time export (every recorded break decided, sent in batches), for the dates shown. */}
-   <Link className="c-row c-exp__item c-exp__paid" href={`/app/payroll-export/paid-time?start=${period.startDate}&end=${period.endDate}`}><span className="c-row__main"><span className="c-row__title">{payrollImportCopy[lang].exp.entry.title}</span><span className="c-row__detail"><span>{payrollImportCopy[lang].exp.entry.line}</span></span></span><CaretRightIcon className="c-chev" weight="bold" aria-hidden="true"/></Link>
+   {payToolsEnabled && <Link className="c-row c-exp__item c-exp__paid" href={`/app/payroll-export/paid-time?start=${period.startDate}&end=${period.endDate}`}><span className="c-row__main"><span className="c-row__title">{payrollImportCopy[lang].exp.entry.title}</span><span className="c-row__detail"><span>{payrollImportCopy[lang].exp.entry.line}</span></span></span><CaretRightIcon className="c-chev" weight="bold" aria-hidden="true"/></Link>}
    <details className="c-exp__item" open={selection!==null||undefined}>
     <summary className="c-row"><span className="c-row__main"><span className="c-row__title">{wording.peopleInThisExport}</span><span className="c-row__detail"><span>{(selection===null ? formatPortalCopy(!visibleSelection.selected.length ? wording.defaultNoPeople : visibleSelection.overLimit ? wording.defaultFirstPeople : wording.defaultAllPeople, { count: visibleSelection.selected.length, excluded: visibleSelection.excluded }) : visibleSelection.overLimit ? formatPortalCopy(wording.selectedcountSelectedExcludedNotFinalizedSelectUpTo100People, { selectedCount: selected.length, excluded: visibleSelection.excluded }) : formatPortalCopy(wording.selectedcountSelectedExcludedNotFinalized, { selectedCount: selected.length, excluded: visibleSelection.excluded }))}</span></span></span><CaretRightIcon className="c-chev" weight="bold" aria-hidden="true"/></summary>
     <div className="c-exp__body">
@@ -390,7 +390,7 @@ const FILES_READY=wording.filesReadyDownloadTheCSVAndItsTimeRecord;
     </div>
    </details>
    {otherDates}
-   <PayrollExportMapping draft={draft} setDraft={setDraft} cards={cards??[]} reviewed={reviewed} setReviewed={setReviewed} disabled={locked} save={()=>void save()} />
+   <PayrollExportMapping payToolsEnabled={payToolsEnabled} draft={draft} setDraft={setDraft} cards={cards??[]} reviewed={reviewed} setReviewed={setReviewed} disabled={locked} save={()=>void save()} />
    </div>
   </section>:null}
   {/* QA A3-03 (Nov 21, 2026): past exports stay downloadable after this page clears a result. */}

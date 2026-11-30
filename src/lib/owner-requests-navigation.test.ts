@@ -15,7 +15,7 @@ describe('Owner Requests entry points', () => {
       expect(managementNavigationGroups(items)[0].items.map(item => item.href)).toContain(hub);
       expect(mobileTabsForRole('OWNER', caps).map(item => item.href)).toEqual(['/app', '/app/schedule', hub, '/app/timecards', '/app/employees']);
       expect(rankFinder(finderItems('OWNER', caps, null), 'requests').find(item => item.group === 'Pages')?.href).toBe(hub);
-      expect(mobileMoreForRole('OWNER', caps).some(item => item.href === '/app/payroll')).toBe(Boolean(caps?.canReview));
+      expect(mobileMoreForRole('OWNER', caps, {modules:ALL_MODULES_ON}).some(item => item.href === '/app/payroll')).toBe(Boolean(caps?.canReview));
     }
   });
   it('uses one parent for requests and retains Schedule, Time and Home ownership', () => {
@@ -31,7 +31,7 @@ describe('Owner Requests entry points', () => {
     }
     expect(activeMobileTab('OWNER', '/app/inbox', payroll)).toBe('/app');
     expect(activeMobileTab('OWNER', '/app/timecards/corrections', payroll)).toBe('/app/timecards');
-    expect(activeMobileTab('OWNER', '/app/payroll', payroll)).toBe('more');
+    expect(activeMobileTab('OWNER', '/app/payroll', payroll, {modules:ALL_MODULES_ON})).toBe('more');
     expect(activeMobileTab('OWNER', '/app/payroll-export')).toBe('/app/timecards');
   });
   it('keeps the overview while disabled intake modules hide their individual links', () => {

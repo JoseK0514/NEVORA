@@ -105,7 +105,7 @@ export function finderItems(role: UserRole, payroll: PayrollCapabilities | undef
   const settings: FinderItem[] = known.has('/app/settings') ? SETTINGS_PAGES.filter(page => !known.has(page.href) && pathEnabled(page.href, context.modules))
     .map(page => ({ id: `page:${page.href}`, group: 'Pages' as const, label: page.label, detail: 'Settings', href: page.href, keywords: page.keywords, searchOnly: true })) : [];
   // Every Settings page is closed to everyone but Owners (settings/layout.tsx), Payroll settings included.
-  if (known.has('/app/settings') && payroll?.enabled && payroll.canConfigure)
+  if (known.has('/app/settings') && payroll?.enabled && payroll.canConfigure && pathEnabled(PAYROLL_SETTINGS.href, context.modules))
     settings.push({ id: `page:${PAYROLL_SETTINGS.href}`, group: 'Pages' as const, label: PAYROLL_SETTINGS.label, detail: 'Payroll', href: PAYROLL_SETTINGS.href, keywords: PAYROLL_SETTINGS.keywords, searchOnly: true });
   const people = (data?.people ?? []).map(person => ({ id: `person:${person.id}`, group: 'People' as const, label: person.name, detail: person.role, href: `/app/employees/${encodeURIComponent(person.id)}`, keywords: person.id }));
   const locations = (data?.locations ?? []).map(location => ({ id: `location:${location.id}`, group: 'Locations' as const, label: location.name, detail: 'Schedule', href: `/app/schedule?location=${encodeURIComponent(location.id)}` }));

@@ -13,6 +13,8 @@ const en = {
   offBody: (workspace: string, lower: string) => `${workspace} doesn’t use ${lower} in NEVORA right now. Nothing has been deleted.`,
   // src/components/module-off.tsx:22
   turnOn: 'Turn it on in Settings',
+  payOff: 'Pay tools are off',
+  askOwner: 'Ask your owner if you need access.',
   // src/components/module-off.tsx:23
   askManager: 'Ask your manager if you need it.',
   // src/components/module-off.tsx:15
@@ -32,6 +34,8 @@ const es: typeof en = {
   offBody: (workspace, lower) => `${workspace} no usa ${lower} en NEVORA ahora. No se borró nada.`,
   // src/components/module-off.tsx:22
   turnOn: 'Activar en Configuración',
+  payOff: 'Herramientas de pago desactivadas',
+  askOwner: 'Pídele acceso al dueño.',
   // src/components/module-off.tsx:23
   askManager: 'Pregúntale a tu gerente si lo necesitas.',
   // src/components/module-off.tsx:15
@@ -47,7 +51,7 @@ const spanishNames: Record<ModuleId, string> = {
   timeOff: 'Días libres',
   marketplace: 'Cambios de turno y cubiertas',
   updates: 'Avisos de la empresa',
-  payStatements: 'Comprobantes de pago',
+  payStatements: 'Herramientas de pago',
   breaks: 'Descansos en el Clocker',
 };
 

@@ -1,3 +1,4 @@
+import { ALL_MODULES_ON } from "@/lib/workspace-presentation/modules";
 import { beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { PayrollRunsResponse } from '@/lib/payroll/contracts';
@@ -176,7 +177,7 @@ describe('Payroll details documents (R9)', () => {
 describe('Payroll tabs and forms', () => {
   it.each([['en', 'Time exports'], ['es', 'Exportar horas']] as const)('carries the biweekly pay period into the authorized export tab in %s', (lang, label) => {
     const biweekly = { ...current, frequency: 'BIWEEKLY' as const, period: { startDate: '2026-10-05', endDate: '2026-10-18' } };
-    const tabs = payrollTabs('OWNER', nativeCapabilities);
+    const tabs = payrollTabs('OWNER', nativeCapabilities, ALL_MODULES_ON);
     const html = renderToStaticMarkup(<PortalLangProvider lang={lang}><PayrollRuns recoveryScope="fictional" current={biweekly} tabs={tabs} /></PortalLangProvider>);
     const tabBar = withoutB(html).match(/<nav class="c-pay-tabs"[^>]*>(.*?)<\/nav>/)?.[1] ?? '';
     expect(tabBar).toMatch(new RegExp('href="/app/payroll-export\\?start=2026-10-05&amp;end=2026-10-18"[^>]*>' + label));
@@ -201,7 +202,7 @@ describe('Payroll tabs and forms', () => {
     }
   });
   it('leaves Timecards out and calls the runs page Pay runs, under the band title Payroll', () => {
-    const tabs = payrollTabs('OWNER', nativeCapabilities);
+    const tabs = payrollTabs('OWNER', nativeCapabilities, ALL_MODULES_ON);
     expect(tabs?.map(item => item.label)).toEqual(['Pay runs', 'Time exports', 'Settings']);
   });
   it('names every missing field in one message', () => {

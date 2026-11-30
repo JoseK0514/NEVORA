@@ -1,10 +1,11 @@
 import * as rstestOriginal0 from "@/lib/data/workspaces" with { rstest: 'importActual' };
 import {afterEach,beforeEach,expect,it,rs} from '@rstest/core';
 import {renderToStaticMarkup} from 'react-dom/server';
-const state=rs.hoisted(()=>({role:'OWNER',lang:'en',saved:rs.fn(),session:rs.fn(),path:'/app/billing',workspace:rs.fn()}));
+const state=rs.hoisted(()=>({role:'OWNER',payTools:true,lang:'en',saved:rs.fn(),session:rs.fn(),path:'/app/billing',workspace:rs.fn()}));
 rs.mock('@/lib/auth/session',()=>({requireSession:state.session,readSessionMutationProof:async()=>({employee:{id:'fictional'}})}));
 rs.mock('@/lib/activation/language.server',()=>({readSavedLanguage:state.saved}));
 rs.mock('@/lib/auth-lang.server',()=>({readAuthLang:async()=>state.lang}));
+rs.mock('@/lib/workspace-presentation/current.server',()=>({moduleEnabled:async()=>state.payTools}));
 rs.mock('@/lib/payroll/service',()=>({payrollFeatureEnabled:()=>true}));
 rs.mock('@/lib/data/workspaces', ()=>({...rstestOriginal0,getWorkspace:state.workspace}));
 rs.mock('next/navigation',()=>({notFound:()=>{throw Error('not_found');},usePathname:()=>state.path}));
@@ -15,7 +16,7 @@ import {billingDestination} from './billing';
 import {accessNotice,contactLabel,unreachableNotice} from './copy';
 import {clockerReturnPath} from '@/lib/commerce/recovery-routes';
 import {CommerceRecoveryBoundary} from '@/lib/commerce/recovery-boundary';
-beforeEach(()=>{rs.stubEnv('NEVORA_COMMERCE_ENABLED','true');state.role='OWNER';state.lang='en';state.saved.mockReset().mockResolvedValue(null);state.path='/app/billing';state.session.mockReset().mockImplementation(async()=>({id:'fictional',role:state.role}));state.workspace.mockReset().mockResolvedValue({timeZone:'America/Puerto_Rico'});});
+beforeEach(()=>{rs.stubEnv('NEVORA_COMMERCE_ENABLED','true');state.role='OWNER';state.payTools=true;state.lang='en';state.saved.mockReset().mockResolvedValue(null);state.path='/app/billing';state.session.mockReset().mockImplementation(async()=>({id:'fictional',role:state.role}));state.workspace.mockReset().mockResolvedValue({timeZone:'America/Puerto_Rico'});});
 it('keeps Owner billing status loading until an authenticated current read completes',async()=>{
  const html=renderToStaticMarkup(await BillingPage());expect(html).toContain('Checking workplace access');expect(html).toContain('disabled');expect(html).not.toContain('Active employees');
 });
@@ -108,4 +109,11 @@ it('uses the saved profile by default and confines an explicit language choice t
  expect(renderToStaticMarkup(await BillingPage(override))).toContain('Checking workplace access');
  expect((await generateMetadata({searchParams:Promise.resolve({billingLang:'unknown'})})).title).toBe('Facturación del negocio');
  expect((await generateMetadata()).title).toBe('Facturación del negocio');
+});
+
+it('keeps workplace access available without offering pay statements when pay tools are off',async()=>{
+ state.payTools=false;state.role='MANAGER';
+ const html=renderToStaticMarkup(await BillingPage());
+ expect(html).not.toContain('href="/app/my-pay"');
+ expect(html).toContain('Workplace access needs attention');
 });

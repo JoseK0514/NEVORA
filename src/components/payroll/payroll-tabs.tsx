@@ -1,4 +1,5 @@
 import { NavigationLink as Link } from '@/components/navigation-link';
+import type { EnabledModules } from '@/lib/workspace-presentation/modules';
 import type { UserRole } from '@/lib/domain';
 import type { PayrollCapabilities } from '@/lib/payroll/contracts';
 import { payrollTabsFor } from '@/lib/navigation';
@@ -10,8 +11,8 @@ export type PayrollTab = { href: string; label: string; mode?: 'external'|'nativ
 /** Owner premium (structure P3, visual-craft D): Payroll's own pages as tabs under the title. Timecards is not one of
  * them (it belongs to Time, and its tab moved the reader out of Payroll with no way back). The list and its access
  * rules are the ones the shell's retired "Time and pay" row used (navigation.ts payrollTabsFor). */
-export function payrollTabs(role: UserRole, payroll?: PayrollCapabilities): PayrollTab[] | null {
-  return payrollTabsFor(role, payroll);
+export function payrollTabs(role: UserRole, payroll: PayrollCapabilities | undefined, modules: EnabledModules): PayrollTab[] | null {
+  return payrollTabsFor(role, payroll, {modules});
 }
 
 /** 44px text tabs with a 2px teal line under the current one, on tablets and desktop (a phone reaches these pages from

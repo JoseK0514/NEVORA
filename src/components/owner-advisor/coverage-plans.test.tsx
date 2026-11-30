@@ -10,7 +10,8 @@ it("offers a selected-date comparison beside the existing provider-independent w
   const html = renderToStaticMarkup(<WorkflowControls date="2026-10-22" disabled={false} inspect={() => {}} />);
   expect(html).toContain("Compare day plans");
   expect(html).toContain("Prepare coverage options");
-  expect(html).toContain("Review attendance and payroll");
+  expect(html).toContain(">Review attendance<");
+  expect(html).not.toMatch(/payroll/i);
 });
 
 it("renders dated joint evidence, the unchanged baseline, exact people and publication tradeoffs without an executor", () => {

@@ -20,7 +20,7 @@ describe('Updates while its activation is held', () => {
   it('turns Updates off for a company that never saved settings', async () => {
     const read = await readActivePresentation('w', executor({ revision: null, settings: null, updatesLive: false }));
     expect(read.revision).toBe(0);
-    expect(read.modules).toMatchObject({ updates: false, timeOff: true, marketplace: true, payStatements: true, breaks: true });
+    expect(read.modules).toMatchObject({ updates: false, timeOff: true, marketplace: true, payStatements: false, breaks: true });
   });
   it('leaves the Owner’s switch in charge once activation opens', async () => {
     expect((await readActivePresentation('w', executor({ ...stored, updatesLive: true }))).modules.updates).toBe(true);

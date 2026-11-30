@@ -13,12 +13,13 @@ import styles from './payroll-export.module.css';
 
 
 type Props = {
+  payToolsEnabled?: boolean;
   draft: ExportProfile; setDraft: Dispatch<SetStateAction<ExportProfile>>;
   cards: TimecardItem[]; reviewed: boolean; setReviewed: (value: boolean) => void;
   disabled: boolean; save: () => void;
 };
 
-export function PayrollExportMapping({draft, setDraft, cards, reviewed, setReviewed, disabled, save}: Props) {
+export function PayrollExportMapping({payToolsEnabled = false, draft, setDraft, cards, reviewed, setReviewed, disabled, save}: Props) {
   const lang = usePortalLang();
   const wording = copy[lang];
 const sourceNames: Record<string, string> = {
@@ -34,10 +35,10 @@ const sourceNames: Record<string, string> = {
     <fieldset disabled={disabled} className={styles.mappingBody} {...fieldKeys}>
       <div className={styles.mappingSection}>
         <h3>{wording.productTemplate}</h3>
-        <p className={styles.note}>{wording.verifyTheExactProductAndCurrentAccountTemplateBeforeSaving}</p>
+        <p className={styles.note}>{payToolsEnabled ? wording.verifyTheExactProductAndCurrentAccountTemplateBeforeSaving : wording.matchFileTemplate}</p>
         <div className={styles.fieldGrid}>
           <label><span>{wording.profileName}</span><input autoComplete="off" value={draft.name} maxLength={120} onChange={e => setDraft({...draft, name: e.target.value})} /></label>
-          <label><span>{wording.payrollProductEdition}</span><input autoComplete="off" value={draft.product} maxLength={120} onChange={e => setDraft({...draft, product: e.target.value})} /></label>
+          <label><span>{payToolsEnabled ? wording.payrollProductEdition : wording.destinationSystem}</span><input autoComplete="off" value={draft.product} maxLength={120} onChange={e => setDraft({...draft, product: e.target.value})} /></label>
           <label className={styles.wideField}><span>{wording.fileLayout}</span><span className={styles.selectFrame}><select aria-label={wording.fileLayout} value={draft.format} onChange={e => { if (e.target.value === 'CUSTOM_CSV') setDraft({...draft, format: 'CUSTOM_CSV', columns: neutralProfile().columns}); }}>
             <option value="CUSTOM_CSV">{wording.configurableCSVFromAVerifiedTemplate}</option>{draft.format === 'ADP_RUN_GENERIC_V1' ? <option value="ADP_RUN_GENERIC_V1">{wording.adpRUNGenericV1VerifyAccountTemplate}</option> : null}
           </select></span></label>
@@ -64,7 +65,7 @@ const sourceNames: Record<string, string> = {
         <button type="button" className={styles.button} disabled={draft.format === 'ADP_RUN_GENERIC_V1' || draft.columns.length >= 20} onClick={() => setDraft({...draft, columns: [...draft.columns, {header: `Column ${draft.columns.length + 1}`, source: 'constant', constant: ''}]})}><PlusIcon size={18} weight="bold" aria-hidden="true" />{wording.addColumn}</button>
       </div>
       <div className={styles.mappingSection}>
-        <h3>{wording.providerEmployeeIdentifiers}</h3><p className={styles.note}>{wording.useTheIdentifiersFromYourPayrollSystemWhenYourTemplate}</p>
+        <h3>{wording.providerEmployeeIdentifiers}</h3><p className={styles.note}>{payToolsEnabled ? wording.useTheIdentifiersFromYourPayrollSystemWhenYourTemplate : wording.matchEmployeeIds}</p>
         <div className={styles.fieldGrid}>{cards.map(c => <label key={c.card.employeeId}><span>{c.card.employeeName}</span><input autoComplete="off" value={draft.employeeMappings.find(m => m.employeeId === c.card.employeeId)?.providerEmployeeId ?? ''} maxLength={100} onChange={e => setDraft({...draft, employeeMappings: [...draft.employeeMappings.filter(m => m.employeeId !== c.card.employeeId), ...(e.target.value ? [{employeeId: c.card.employeeId, providerEmployeeId: e.target.value}] : [])]})} /></label>)}</div>
       </div>
       <div className={styles.mappingFooter}>

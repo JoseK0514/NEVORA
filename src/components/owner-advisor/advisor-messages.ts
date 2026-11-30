@@ -8,7 +8,7 @@ import { copy as wordingWorkflows } from "./workflows-copy";
 import { copy as wordingNotebookPanel } from "./notebook-panel-copy";
 import { copy as wordingCoverageActions } from "./coverage-actions-copy";
 import { copy as wordingController } from "./controller-copy";
-import { issueLabel } from "@/lib/owner-advisor/workflow-contracts";
+import { attendanceReviewSummary, issueLabel } from "@/lib/owner-advisor/workflow-contracts";
 import { stateText, type Lang } from "./format";
 
 const en = {
@@ -111,6 +111,9 @@ const en = {
     coverageDate: "Coverage date",
     prepareOptions: "Prepare coverage options",
     compare: "Compare day plans",
+    attendanceTitle: "Attendance",
+    attendanceHelp: "Choose up to 31 days.",
+    reviewAttendance: "Review attendance",
     periodTitle: "Attendance and payroll period",
     periodStart: "Period start",
     periodEnd: "Period end",
@@ -130,6 +133,7 @@ const en = {
   /** The attendance and payroll period review, in the review's own language (its "Review language"). */
   period: {
     title: "Period exceptions",
+    attendanceSummary: attendanceReviewSummary.en,
     unverified: "Payroll readiness is unverified. Current financial rules and inputs must be reviewed in Payroll; an empty exception list does not establish correct pay.",
     observed: "Observed",
     partial: "This review is incomplete or a source is disabled/unavailable.",
@@ -199,6 +203,7 @@ const ES_ISSUES: Record<string, string> = {
   open_break: "Un descanso registrado no tiene fin.",
   pending_correction: "Una corrección de tiempo espera revisión.",
   overlapping_time: "Hay registros de tiempo superpuestos.",
+  missing_shift_disposition: issueLabel("missing_shift_disposition", "es"),
   no_records: "Sin tiempo registrado; revisa la población del período. Esto no establece una ausencia.",
   review_required: "La tarjeta de tiempo no está finalizada.",
   RULE_ACCEPTANCE_REQUIRED: "Se requiere aceptar las reglas de nómina.",
@@ -312,6 +317,9 @@ const es: AdvisorCopy = {
     coverageDate: wordingNotebookPanel.es.coverageDate,
     prepareOptions: wordingWorkflows.es.prepareOptions,
     compare: wordingWorkflows.es.compare,
+    attendanceTitle: "Asistencia",
+    attendanceHelp: "Elige hasta 31 días.",
+    reviewAttendance: "Revisar asistencia",
     periodTitle: wordingWorkflows.es.periodTitle,
     periodStart: wordingNotebookPanel.es.periodStart,
     periodEnd: wordingNotebookPanel.es.periodEnd,
@@ -330,6 +338,7 @@ const es: AdvisorCopy = {
   },
   period: {
     title: wordingWorkflows.es.periodExceptions,
+    attendanceSummary: attendanceReviewSummary.es,
     unverified: wordingWorkflows.es.unverified,
     observed: "Visto",
     partial: wordingWorkflows.es.partial,

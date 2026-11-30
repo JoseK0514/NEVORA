@@ -1,7 +1,7 @@
 import { requireRoles } from "@/lib/auth/permissions";
 import { requireSessionMutationProof } from "@/lib/auth/session";
 import { getWorkspace } from "@/lib/data/workspaces";
-import { payrollFeatureEnabled } from "@/lib/payroll/service";
+import { disabledList, enabledModules } from "@/lib/workspace-presentation/modules";
 import { readModuleBlockers, readPresentationHistory, updatesActivationHeld } from "@/lib/workspace-presentation/service";
 import { readSettings } from "@/lib/workspace-presentation/model";
 import { FeaturesEditor } from "@/components/features-editor";
@@ -27,9 +27,8 @@ export default async function FeaturesPage() {
         key={latest?.revision ?? 0}
         revision={latest?.revision ?? 0}
         preset={settings.words?.preset ?? "standard"}
-        disabled={settings.modules?.disabled ?? []}
+        disabled={disabledList(enabledModules(settings.modules?.disabled, settings.modules?.payToolsEnabled))}
         blockers={blockers}
-        payrollEnabled={payrollFeatureEnabled()}
         updatesHeld={updatesHeld}
       />
     </SettingsPageB>

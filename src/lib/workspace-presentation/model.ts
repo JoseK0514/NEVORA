@@ -16,7 +16,7 @@ export type PresentationSettings = {
   version: 1;
   brand: BrandSettings;
   words?: { preset: WordPresetId };
-  modules?: { disabled: ModuleId[] };
+  modules?: { disabled: ModuleId[]; payToolsEnabled?: true };
 };
 
 type Base = { operationId: string; expectedRevision: number };
@@ -24,7 +24,7 @@ type Base = { operationId: string; expectedRevision: number };
 export type PresentationCommand =
   | (Base & { section: "brand"; seed: string | null; logoAssetId: string | null })
   | (Base & { section: "words"; preset: WordPresetId })
-  | (Base & { section: "modules"; disabled: ModuleId[] });
+  | (Base & { section: "modules"; disabled: ModuleId[]; payToolsEnabled?: boolean });
 export type LogoCommand = { operationId: string; dataBase64: string };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -60,12 +60,16 @@ export function parsePresentationCommand(value: unknown): PresentationCommand {
     return { ...base, section, preset: value.preset as WordPresetId };
   }
   if (section === "modules") {
-    exactKeys(value, ["operationId", "expectedRevision", "section", "disabled"]);
+    const explicitPayChoice = Object.hasOwn(value, "payToolsEnabled");
+    exactKeys(value, ["operationId", "expectedRevision", "section", "disabled", ...(explicitPayChoice ? ["payToolsEnabled"] : [])]);
     const disabled = value.disabled;
     if (!Array.isArray(disabled) || disabled.length > MODULE_IDS.length || disabled.some(id => !MODULE_IDS.includes(id as ModuleId)) || new Set(disabled).size !== disabled.length)
       throw Error("Invalid presentation command");
     // Canonical order, so the same choice always hashes the same.
-    return { ...base, section, disabled: MODULE_IDS.filter(id => disabled.includes(id)) };
+    if (explicitPayChoice && (typeof value.payToolsEnabled !== "boolean" || value.payToolsEnabled === disabled.includes("payStatements")))
+      throw Error("Invalid presentation command");
+    return { ...base, section, disabled: MODULE_IDS.filter(id => disabled.includes(id)),
+      ...(explicitPayChoice ? { payToolsEnabled: value.payToolsEnabled as boolean } : {}) };
   }
   throw Error("Invalid presentation command");
 }
@@ -101,7 +105,11 @@ export function mergeSettings(latest: unknown, command: PresentationCommand): Pr
     ...(current.words ? { words: current.words } : {}), ...(current.modules ? { modules: current.modules } : {}) };
   if (command.section === "brand") next.brand = brandSettings(command.seed, command.logoAssetId);
   if (command.section === "words") next.words = { preset: command.preset };
-  if (command.section === "modules") next.modules = { disabled: command.disabled };
+  if (command.section === "modules") {
+    // Older clients only submit disabled IDs. An omitted ID can preserve an existing opt-in, but never grant one.
+    const optedIn = command.payToolsEnabled ?? current.modules?.payToolsEnabled;
+    next.modules = { disabled: command.disabled, ...(optedIn && !command.disabled.includes("payStatements") ? { payToolsEnabled: true } : {}) };
+  }
   return next;
 }
 
@@ -125,7 +133,10 @@ export function readSettings(value: unknown): PresentationSettings {
     },
   };
   if (plain(value.words) && WORD_PRESET_IDS.includes(value.words.preset as WordPresetId)) settings.words = { preset: value.words.preset as WordPresetId };
-  if (plain(value.modules) && Array.isArray(value.modules.disabled)) settings.modules = { disabled: MODULE_IDS.filter(id => (value.modules as { disabled: unknown[] }).disabled.includes(id)) };
+  if (plain(value.modules) && Array.isArray(value.modules.disabled)) {
+    const { disabled, payToolsEnabled } = value.modules;
+    settings.modules = { disabled: MODULE_IDS.filter(id => disabled.includes(id)), ...(payToolsEnabled === true ? { payToolsEnabled: true } : {}) };
+  }
   return settings;
 }
 
@@ -136,5 +147,6 @@ export function storedBrand(value: unknown): { tokens: BrandTokens | null; logoA
 }
 
 export function storedModules(value: unknown): EnabledModules {
-  return enabledModules(readSettings(value).modules?.disabled);
+  const modules = readSettings(value).modules;
+  return enabledModules(modules?.disabled, modules?.payToolsEnabled);
 }

@@ -7,6 +7,7 @@ import {
   correctionResponseHeaders,
 } from "../time-corrections/http.server";
 import { PayrollError, uuid } from "./model";
+import { moduleEnabled } from "../workspace-presentation/current.server";
 import { enabled } from "./store";
 import type { SessionMutationProof } from "../shift-changes/types";
 export const json = correctionJson;
@@ -59,6 +60,8 @@ export async function handle(
         { error: "AUTHENTICATION_REQUIRED", message: "Sign in again." },
         401,
       );
+    if (!(await moduleEnabled("payStatements")))
+      return json({ error: "MODULE_OFF" }, 404);
     const proof = await requireSessionMutationProof();
     let input: unknown;
     if (write) {

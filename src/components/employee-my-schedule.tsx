@@ -5,7 +5,7 @@ import {dateRange} from '@/lib/duration-format';
 import {accountToolFromSchedule} from '../lib/employee-account-tool-navigation';
 import {EmployeeMobileWeekPicker} from './employee-mobile/week-picker';
 import { keepWhole } from '@/lib/keep-whole';
-import { ALL_MODULES_ON, type EnabledModules } from '@/lib/workspace-presentation/modules';
+import { DEFAULT_MODULES, type EnabledModules } from '@/lib/workspace-presentation/modules';
 import type { ReactNode } from 'react';
 import { CalendarCheckIcon } from '@phosphor-icons/react/dist/ssr/CalendarCheck';
 import { CaretLeftIcon } from '@phosphor-icons/react/dist/ssr/CaretLeft';
@@ -136,7 +136,7 @@ export function EmployeeMySchedule(props: EmployeeMyScheduleProps & { corporate?
   // Corporate (Release 1, board G-E-Schedule): an Employee's week on the corporate kit; a Lead keeps the v5 view.
   if (props.corporate) return <EmployeeScheduleCorp {...props} />;
   const lang = props.lang ?? 'en', t = employeeScheduleCopy(lang);
-  const modules = props.modules ?? ALL_MODULES_ON;
+  const modules = props.modules ?? DEFAULT_MODULES;
   const view = modules.marketplace ? props.view ?? 'mine' : 'mine';
   const openCount = props.openShifts ? props.openShifts.available.length : null;
   const { weekStart, today, observedAt, timeZone, selectedDay, state, locations, acknowledged, confirmation, confirmationNeeded, error, receipt, changes } = props;

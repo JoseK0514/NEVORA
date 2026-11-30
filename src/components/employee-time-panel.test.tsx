@@ -1,6 +1,8 @@
 import {renderToStaticMarkup} from 'react-dom/server';
 import {expect,it} from '@rstest/core';
-import {EmployeeTimeView} from './employee-time-panel';
+import {ALL_MODULES_ON} from '@/lib/workspace-presentation/modules';
+import {PresentationProvider} from './presentation-context';
+import {EmployeeTimeSignatureView,EmployeeTimeView} from './employee-time-panel';
 import {projectEmployeeTime} from '../lib/employee-time';
 import type {EmployeeTimePanelState} from '../lib/employee-time-client';
 const raw=(extra:Record<string,unknown>={})=>({id:'entry',employee_id:'self',location_name:'Actual Office',clock_in_at:'2030-10-07T12:00:00Z',clock_out_at:null,status:'CLOCKED_IN',history_valid:true,breaks:[],...extra});
@@ -34,7 +36,7 @@ it('distinguishes empty actual time from disconnected timekeeping',()=>{const ht
 it('a failed read clears current state, counters and history',()=>{const html=render({state:'unavailable',reason:'read_failed'});expect(html).toContain('Couldn’t load your time records');expect(html).not.toMatch(/Off Clock|0m|Actual Office/);});
 it('a paused page exposes none of its earlier private history',()=>{const html=render(ready([raw()]),false,true);expect(html).toContain('Updates paused');expect(html).not.toContain('Actual Office');});
 it('offers reauthentication rather than stale activity after denial',()=>{const html=render({state:'unavailable',reason:'access_denied'});expect(html).toContain('Your session ended');expect(html).toContain('href="/login"');});
-it('shows actual status, location, recorded durations and non-payroll clarification',()=>{const html=render(ready([raw()]));expect(html).toContain('Clocked in');expect(html).toContain('Actual Office');expect(html).toMatch(/[>\s]4[\s\u00a0]h[<\s]/);expect(html).toContain('aren’t payroll hours');expect(html).toContain('Break time');});
+it('shows actual status, location, recorded durations and non-payroll clarification',()=>{const html=render(ready([raw()]));expect(html).toContain('Clocked in');expect(html).toContain('Actual Office');expect(html).toMatch(/[>\s]4[\s\u00a0]h[<\s]/);expect(html).toContain('Recorded hours include breaks.');expect(html).not.toContain('payroll');expect(html).toContain('Break time');});
 it('on-break state includes the original break name and open end',()=>{const html=render(ready([raw({status:'ON_BREAK',breaks:[{id:'b',break_start_at:'2030-10-07T15:45:00Z',break_end_at:null,break_type_id:'t',break_type_snapshot:{id:'t',version:1,name:'Meal break',category:'MEAL',targetMinutes:30}}]})]));expect(html).toContain('On break');expect(html).toContain('Meal break');expect(html).toContain('In progress');});
 it('compact Home mode retains navigation but does not duplicate the full history view',()=>{const html=render(ready([raw()]),true);expect(html).toContain('href="/app/my-time"');expect(html).toContain('Clocked in');expect(html).not.toContain('Recent entries');});
 it('labels the earlier history limit and its actual available total',()=>{const rows=Array.from({length:20},(_,n)=>raw({id:'old'+n,clock_in_at:`2030-09-${String(n+1).padStart(2,'0')}T12:00Z`,clock_out_at:`2030-09-${String(n+1).padStart(2,'0')}T16:00Z`,status:'CLOCKED_OUT'}));const html=render(ready(rows,25));expect(html).toContain('20 of 25');expect(html).toContain('most recent');});
@@ -62,4 +64,14 @@ it('makes an overnight entry end date explicit in the business timezone while re
  expect(html).toContain('dateTime="2030-10-06T05:00:34Z"');
  expect(html).toContain('7:30\u00a0PM');
  expect(html).toContain('1:00\u00a0AM');
+});
+
+it('restores the Pay link, payday and context only for an opted-in workspace',()=>{
+ const signature=<EmployeeTimeSignatureView state={{time:ready(),paused:false,refreshing:false}} onRefresh={()=>{}} context={{todayLabel:'Today',payLine:'Fictional test payday'}}/>;
+ const disabled=renderToStaticMarkup(signature);
+ expect(disabled).not.toMatch(/href="\/app\/my-pay"|Fictional test payday|payroll hours/);
+ const enabled=renderToStaticMarkup(<PresentationProvider modules={ALL_MODULES_ON}>{signature}</PresentationProvider>);
+ expect(enabled).toContain('href="/app/my-pay"');
+ expect(enabled).toContain('Fictional test payday');
+ expect(enabled).toContain('aren’t payroll hours');
 });

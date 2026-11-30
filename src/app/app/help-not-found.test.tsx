@@ -14,7 +14,7 @@ rs.mock("@/lib/company-access/operational-scope.server", () => ({ readOperationa
   if (fixture.failed) throw new Error("fictional read failure");
   return { state: "ready", employeeId: "fictional", role: "MANAGER", source: "LEGACY_ADOPTION", scope: { mode: fixture.scope, locationIds: fixture.scope === "COMPANY" ? [] : ["l1"] }, scopeRevision: 1, authority: "fictional", locations: [], observedAt: "2026-11-14T12:00:00Z", validForMs: 15000 };
 } }));
-rs.mock("@/lib/workspace-presentation/current.server", () => ({ currentBrand: async () => ({ words: "standard", modules: fixture.modules }) }));
+rs.mock("@/lib/workspace-presentation/current.server", () => ({ currentBrand: async () => ({ words: "standard", modules: fixture.modules ?? {timeOff:true, marketplace:true, updates:true, payStatements:true, breaks:true} }) }));
 
 import NotFound from "./not-found";
 import MissingPage from "./[...missing]/page";

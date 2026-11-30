@@ -6,6 +6,7 @@ import { PayrollSettings } from '@/components/payroll/payroll-settings';
 import { listEmployees, listLocations } from '@/lib/data/employees';
 import { listBreakTypes } from '@/lib/clocker/break-types.server';
 import type { NativeConfigurationSources } from '@/components/payroll/native-payroll-config';
+import { currentBrand, moduleGate } from '@/lib/workspace-presentation/current.server';
 import { getWorkspace } from '@/lib/data/workspaces';
 import { payrollRecoveryScope } from '@/components/payroll/recovery-scope';
 import { payrollTabs } from '@/components/payroll/payroll-tabs';
@@ -32,6 +33,8 @@ async function NoPayrollSetup() {
 export default async function PayrollSettingsPage({ searchParams }: { searchParams: Promise<{ open?: string | string[] }> }) {
   if (!payrollFeatureEnabled()) notFound();
   const proof = await requireSessionMutationProof();
+  const closed = await moduleGate('payStatements');
+  if (closed) return closed;
   const capabilities = await readPayrollCapabilities(proof);
   if (!capabilities.canConfigure) return <NoPayrollSetup />;
   const workspace = await getWorkspace();
@@ -45,5 +48,5 @@ export default async function PayrollSettingsPage({ searchParams }: { searchPara
   }
   if (nativeSources && !(await readPayrollCapabilities(proof)).canConfigure) return <NoPayrollSetup />;
   const openSetup = (await searchParams).open === 'setup';
-  return <PayrollSettings externalMode={readPayrollCalculationMode()==='external'} companyName={workspace.name} nativeSources={nativeSources} key={recoveryScope} recoveryScope={recoveryScope} timeZone={workspace.timeZone} openSetup={openSetup} tabs={payrollTabs(proof.employee.role, capabilities)} />;
+  return <PayrollSettings externalMode={readPayrollCalculationMode()==='external'} companyName={workspace.name} nativeSources={nativeSources} key={recoveryScope} recoveryScope={recoveryScope} timeZone={workspace.timeZone} openSetup={openSetup} tabs={payrollTabs(proof.employee.role, capabilities, (await currentBrand()).modules)} />;
 }

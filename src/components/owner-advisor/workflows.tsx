@@ -33,7 +33,7 @@ export function DateField({ id, label, value, onChange, min, required, disabled,
 /* Prepare your next step: two checks that read current records and work without an AI connection. Each is its own small
  * form (the same fields, names, limits and commands as before): its fields on one line when the card is wide enough,
  * then its buttons. */
-export function WorkflowControls({ date, disabled, inspect, weeklyEnabled, lang: langProp }: { weeklyEnabled?: boolean; date: string; disabled: boolean; inspect: (tool: Inspection) => void; lang?: Lang }) {
+export function WorkflowControls({ date, disabled, inspect, weeklyEnabled, payReviewEnabled = false, lang: langProp }: { weeklyEnabled?: boolean; payReviewEnabled?: boolean; date: string; disabled: boolean; inspect: (tool: Inspection) => void; lang?: Lang }) {
   const hookLang = useAdvisorLang();
   const lang = langProp ?? hookLang;
   const t = ADVISOR_COPY[lang].workflows;
@@ -59,7 +59,7 @@ export function WorkflowControls({ date, disabled, inspect, weeklyEnabled, lang:
           </div>
         </form>
         <form className="oa-check" aria-labelledby="oa-check-period" onSubmit={e => { e.preventDefault(); inspect({ name: "attendance_payroll_review", args: { startDate, endDate, language } }); }}>
-          <h3 className="oa-sub" id="oa-check-period">{t.periodTitle}</h3>
+          <h3 className="oa-sub" id="oa-check-period">{payReviewEnabled ? t.periodTitle : t.attendanceTitle}</h3>
           <div className="oa-fields">
             <DateField id="oa-period-start" label={t.periodStart} value={startDate} required disabled={disabled} onChange={setStartDate} year={year} lang={lang} />
             <DateField id="oa-period-end" label={t.periodEnd} value={endDate} min={startDate} required disabled={disabled} onChange={setEndDate} describedBy="oa-period-limit" year={year} lang={lang} />
@@ -70,9 +70,9 @@ export function WorkflowControls({ date, disabled, inspect, weeklyEnabled, lang:
               </select>
             </CorpField>}
           </div>
-          <p id="oa-period-limit" className="c-field__help oa-help">{t.periodHelp}</p>
+          <p id="oa-period-limit" className="c-field__help oa-help">{payReviewEnabled ? t.periodHelp : t.attendanceHelp}</p>
           <div className="oa-acts">
-            <CorpButton type="submit" kind="secondary" size="md" className="b-rowact b-rowact--go" disabled={disabled}>{t.reviewPeriod}</CorpButton>
+            <CorpButton type="submit" kind="secondary" size="md" className="b-rowact b-rowact--go" disabled={disabled}>{payReviewEnabled ? t.reviewPeriod : t.reviewAttendance}</CorpButton>
           </div>
         </form>
       </div>
@@ -82,12 +82,13 @@ export function WorkflowControls({ date, disabled, inspect, weeklyEnabled, lang:
 
 /* What a check found, inside the answer. Words, figures and links are the server's; dates, times and zones read as people
  * say them. The Spanish period review keeps its own language throughout. */
-export function WorkflowResults({ answer, reviewCoverage, lastSavedAt, clock = {}, lang: langProp }: { answer: AdvisorAnswer; lastSavedAt?: string | null; reviewCoverage?: (plans: NonNullable<AdvisorAnswer["coveragePlans"]>, index: number) => void; clock?: Clock; lang?: Lang }) {
+export function WorkflowResults({ answer, reviewCoverage, lastSavedAt, payReviewEnabled = false, clock = {}, lang: langProp }: { answer: AdvisorAnswer; payReviewEnabled?: boolean; lastSavedAt?: string | null; reviewCoverage?: (plans: NonNullable<AdvisorAnswer["coveragePlans"]>, index: number) => void; clock?: Clock; lang?: Lang }) {
   const hookLang = useAdvisorLang();
   const personLang = langProp ?? hookLang, t = ADVISOR_COPY[personLang].workflows;
   // The period review speaks its own language (chosen in "Review language"), whatever the person's.
   const p = answer.periodReview, lang: Lang = p?.language === "es" ? "es" : "en", r = ADVISOR_COPY[lang].period;
   const year = clock.today?.slice(0, 4);
+  const showPay = payReviewEnabled && p?.payroll.state !== "disabled";
   return <>
     {answer.coveragePlans && <CoveragePlanResults plans={answer.coveragePlans} lastSavedAt={lastSavedAt} review={reviewCoverage ? index => reviewCoverage(answer.coveragePlans!, index) : undefined} />}
     {answer.proposals && <section className="oa-result" aria-label={t.proposals}>
@@ -104,7 +105,7 @@ export function WorkflowResults({ answer, reviewCoverage, lastSavedAt, clock = {
     </section>}
     {p && <section lang={p.language} className="oa-result" aria-label={r.title}>
       <h3 className="oa-sub"><BSegs parts={[r.title, periodText(p.startDate, p.endDate, lang, year)]} /></h3>
-      <BCallout tone="amber">{r.unverified}</BCallout>
+      {showPay && <BCallout tone="amber">{r.unverified}</BCallout>}
       <p className="oa-facts">{r.observed} <time dateTime={p.observedAt}>{whenText(p.observedAt, clock.timeZone, clock.today, lang)}</time></p>
       {p.partial && <p className="oa-para">{r.partial}</p>}
       <h4 className="oa-sub oa-sub--minor">{r.recordedTime}</h4>
@@ -116,15 +117,17 @@ export function WorkflowResults({ answer, reviewCoverage, lastSavedAt, clock = {
           <ul className="oa-bullets">{c.issues.map(code => <li key={code}>{r.issue(code)}</li>)}</ul>
         </article>)}
       </>}
-      <h4 className="oa-sub oa-sub--minor">{r.runs}</h4>
-      {p.payroll.state !== "ready" ? <p className="oa-para">{r.payrollState(p.payroll.state === "disabled")}</p> : !p.payroll.runs.length ? <p className="oa-para">{r.noRun}</p> : p.payroll.runs.map(run => <article key={run.id} className="oa-block">
-        <p className="oa-facts"><BSegs parts={[periodText(run.startDate, run.endDate, lang, year), `${r.status}: ${r.state(run.status)}`, `${r.revision} ${run.revision}`]} /></p>
-        <p className="oa-para">{r.ruleRevision}: {run.ruleRevision ?? r.unavailable}</p>
-        {run.superseded && <p className="oa-para">{r.superseded}</p>}
-        {!run.coverageComplete && <p className="oa-para">{r.issue("LOCATION_COVERAGE_REQUIRED")}</p>}
-        <ul className="oa-bullets">{run.codes.map(code => <li key={code}>{r.issue(code)}</li>)}</ul>
-      </article>)}
-      <p className="oa-para oa-para--quiet">{r.footer}</p>
+      {showPay && <>
+        <h4 className="oa-sub oa-sub--minor">{r.runs}</h4>
+        {p.payroll.state !== "ready" ? <p className="oa-para">{r.payrollState(p.payroll.state === "disabled")}</p> : !p.payroll.runs.length ? <p className="oa-para">{r.noRun}</p> : p.payroll.runs.map(run => <article key={run.id} className="oa-block">
+          <p className="oa-facts"><BSegs parts={[periodText(run.startDate, run.endDate, lang, year), `${r.status}: ${r.state(run.status)}`, `${r.revision} ${run.revision}`]} /></p>
+          <p className="oa-para">{r.ruleRevision}: {run.ruleRevision ?? r.unavailable}</p>
+          {run.superseded && <p className="oa-para">{r.superseded}</p>}
+          {!run.coverageComplete && <p className="oa-para">{r.issue("LOCATION_COVERAGE_REQUIRED")}</p>}
+          <ul className="oa-bullets">{run.codes.map(code => <li key={code}>{r.issue(code)}</li>)}</ul>
+        </article>)}
+        <p className="oa-para oa-para--quiet">{r.footer}</p>
+      </>}
     </section>}
   </>;
 }

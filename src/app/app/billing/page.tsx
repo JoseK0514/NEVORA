@@ -9,6 +9,7 @@ import {copy as pageCopy} from './page-copy';
 import {readAuthLang} from '@/lib/auth-lang.server';
 import {commerceEnabled} from '@/lib/commerce/access';
 import {getWorkspace} from '@/lib/data/workspaces';
+import {moduleEnabled} from '@/lib/workspace-presentation/current.server';
 import {payrollFeatureEnabled} from '@/lib/payroll/service';
 import {QuietLegal} from '@/components/brand-legal';
 import {PortalSignout} from '@/components/portal-signout';
@@ -39,7 +40,7 @@ export const dynamic='force-dynamic';
 export default async function BillingPage({searchParams}:BillingParams={}){
  const session=await requireSession();
  if(!commerceEnabled())notFound();
- const lang=await billingLanguage({searchParams}),payrollEnabled=payrollFeatureEnabled(),owner=session.role==='OWNER';
+ const lang=await billingLanguage({searchParams}),payrollEnabled=payrollFeatureEnabled() && await moduleEnabled('payStatements'),owner=session.role==='OWNER';
  // JR-9: the Owner's dates read in the workplace's time zone when it can be read; without it they stay labelled UTC.
  const timeZone=owner?await getWorkspace().then(workspace=>workspace.timeZone).catch(()=>null):null;
  // The gate's own reason; only "the billing check could not be reached" changes what a non-Owner is told.

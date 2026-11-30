@@ -9,7 +9,7 @@ const language = rs.hoisted(() => ({ value: 'en' as 'en' | 'es' }));
 rs.mock('@/lib/i18n/portal-lang', () => ({ usePortalLang: () => language.value }));
 const savedAdp = (paid = false): ExportProfile => ({ ...neutralProfile(), format: 'ADP_RUN_GENERIC_V1', dateFormat: 'US', hourDecimals: 2,
   columns: (paid ? adpRunPaidColumns : adpRunColumns)('FICTIONAL', 'W', 'TEST', 'TEST'), employeeMappings: [{ employeeId: 'E', providerEmployeeId: '001' }] });
-const props = (draft = neutralProfile()) => ({ draft, setDraft: rs.fn(), cards: [], reviewed: true, setReviewed: rs.fn(), disabled: false, save: rs.fn() });
+const props = (draft = neutralProfile()) => ({ draft, payToolsEnabled: true, setDraft: rs.fn(), cards: [], reviewed: true, setReviewed: rs.fn(), disabled: false, save: rs.fn() });
 function nodes(value: ReactNode): ReactElement<Record<string, unknown>>[] {
   if (Array.isArray(value)) return value.flatMap(nodes);
   if (!value || typeof value !== 'object' || !('props' in value)) return [];
@@ -44,4 +44,12 @@ it.each([false, true])('retains the saved ADP layout and its actual hours source
   expect(parseExportProfile(input.draft)).toEqual(input.draft);
   if (paid) expect(() => assertReviewedPaidProfile(input.draft)).not.toThrow();
   else expect(() => assertReviewedPaidProfile(input.draft)).toThrow();
+});
+
+it.each(['en','es'] as const)('keeps a neutral %s file layout usable without directions to a hidden pay tool', lang => {
+  language.value = lang;
+  const html = renderToStaticMarkup(createElement(PayrollExportMapping, {...props(), payToolsEnabled: false}));
+  expect(html).toContain(lang === 'en' ? 'Destination system' : 'Sistema de destino');
+  expect(html).not.toMatch(/Payroll product|payroll system|Paid time export|Producto o edición de nómina|sistema de nómina|horas pagadas/i);
+  expect(html).toContain(copy[lang].saveMappingProfile);
 });

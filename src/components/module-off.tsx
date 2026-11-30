@@ -17,11 +17,11 @@ export function ModuleOff({ module, workspaceName, owner, held = false, lang = "
   </section>;
   return <section className="module-off" aria-labelledby="module-off-title" data-module-off={module}>
     <span className="module-off-icon" aria-hidden="true"><ToggleLeftIcon size={28} weight="bold" /></span>
-    <h1 id="module-off-title">{t.offTitle(name)}</h1>
+    <h1 id="module-off-title">{module === "payStatements" ? t.payOff : t.offTitle(name)}</h1>
     <p>{t.offBody(workspaceName ?? t.company, name.toLowerCase())}</p>
     {owner
-      ? <Link className="button primary" href="/app/settings/features">{t.turnOn}</Link>
-      : <p className="module-off-hint">{t.askManager}</p>}
+      ? <Link className="button primary" href={module === "payStatements" ? "/app/settings/features#module-payStatements" : "/app/settings/features"}>{t.turnOn}</Link>
+      : <p className="module-off-hint">{module === "payStatements" ? t.askOwner : t.askManager}</p>}
     <Link className="module-off-home" href="/app">{t.home}</Link>
   </section>;
 }

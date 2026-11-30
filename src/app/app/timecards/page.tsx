@@ -13,6 +13,7 @@ import {listEmployees} from '@/lib/data/employees';
 import {parsePeriod} from '@/lib/timecards/project';
 import {Timecards} from '@/components/timecards';
 import {addDays,weekStartFor} from '@/lib/date-utils';
+import {moduleEnabled} from '@/lib/workspace-presentation/current.server';
 import {payrollFeatureEnabled,readPayrollCapabilities} from '@/lib/payroll/service';
 import { readPageLang } from '@/lib/i18n/page-lang.server';
 import { ROUTE_COPY } from '../route-copy';
@@ -35,7 +36,7 @@ export default async function TimecardsPage({searchParams}:{searchParams:Promise
     let managerPeriod={startDate:weekStart,endDate:addDays(weekStart,6)};
     try{if(params.start&&params.end)managerPeriod=parsePeriod(params.start,params.end);}catch{/* Invalid navigation falls back to the current week. */}
     // Statement-only workspaces finish the period in Time exports. Native review is a separate capability.
-    const payroll=proof&&payrollFeatureEnabled()?await readPayrollCapabilities(proof).catch(()=>null):null;
+    const payroll=proof&&payrollFeatureEnabled()&&await moduleEnabled('payStatements')?await readPayrollCapabilities(proof).catch(()=>null):null;
     const payrollStep=payroll?.enabled&&payroll.internalCalculatorAvailable?payroll.canReview?'prepare' as const:'owner' as const:undefined;
     // MG-004: a Manager's own timecard names who approves it. The Owners come from the team list a Manager already sees
     // (the same read the closed Payroll page uses); a failed read falls back to "An Owner".

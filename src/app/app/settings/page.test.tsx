@@ -1,7 +1,7 @@
 import * as rstestOriginal0 from "react";
 import {beforeEach,it,expect,rs} from '@rstest/core';
 import {renderToStaticMarkup} from 'react-dom/server';
-const payroll = rs.hoisted(() => ({ enabled: false, canConfigure: false }));
+const payroll = rs.hoisted(() => ({ enabled: false, canConfigure: false, optedIn: false }));
 rs.mock('@/lib/auth/permissions',()=>({requireRoles:rs.fn()}));
 rs.mock('@/lib/auth/session',()=>({requireSessionMutationProof:async()=>({employee:{id:'fictional-owner',role:'OWNER'}})}));
 rs.mock('@/lib/payroll/service',()=>({payrollFeatureEnabled:()=>payroll.enabled,readPayrollCapabilities:async()=>({enabled:payroll.enabled,canConfigure:payroll.canConfigure})}));
@@ -13,10 +13,10 @@ rs.mock('@/lib/data/employees',()=>({listLocations:async()=>[{id:'l1'},{id:'l2'}
 rs.mock('@/lib/data/positions',()=>({listPositions:async()=>[{id:'p1'}]}));
 rs.mock('@/lib/clocker/break-types.server',()=>({listBreakTypes:async()=>reads.breaks}));
 rs.mock('@/lib/clocker/devices.server',()=>({listClockerDevices:async()=>reads.devices}));
-rs.mock('@/lib/workspace-presentation/current.server',()=>({currentPresentation:async()=>({words:'standard',modules:undefined})}));
+rs.mock('@/lib/workspace-presentation/current.server',()=>({currentPresentation:async()=>({words:'standard',modules:{payStatements:payroll.optedIn,timeOff:true,breaks:true,marketplace:true,updates:true}})}));
 import SettingsPage from './page';
 import {requireRoles} from '@/lib/auth/permissions';
-beforeEach(()=>{payroll.enabled=false;payroll.canConfigure=false;reads.devices=[];reads.breaks=[];});
+beforeEach(()=>{payroll.enabled=false;payroll.canConfigure=false;payroll.optedIn=false;reads.devices=[];reads.breaks=[];});
 it('Owner settings exposes working workspace, location and position destinations',async()=>{
  const html=renderToStaticMarkup(await SettingsPage());
  for(const path of ['workspace','locations','positions'])expect(html).toContain(`href="/app/settings/${path}"`);
@@ -70,7 +70,7 @@ it('keeps Clocker recovery reachable from Settings, returning there',async()=>{
 });
 
 it.each([[false,false],[true,false],[true,true]])('payroll configuration requires enabled=%s and canConfigure=%s',async(enabled,canConfigure)=>{
- payroll.enabled=enabled;payroll.canConfigure=canConfigure;
+ payroll.enabled=enabled;payroll.canConfigure=canConfigure;payroll.optedIn=true;
  const html=renderToStaticMarkup(await SettingsPage());
  expect(html.includes('href="/app/settings/payroll"')).toBe(enabled&&canConfigure);
  expect(html).toContain('href="/app/settings/company-policies"');
@@ -101,4 +101,11 @@ it('lists Plan and billing in Company only while billing is on for this deployme
 
 it('links the Owner settings hub to its activity log', async () => {
   expect(renderToStaticMarkup(await SettingsPage())).toContain('href="/app/settings/activity"');
+});
+
+it('shows the Owner where to turn pay on while keeping pay configuration hidden',async()=>{
+ payroll.enabled=true;payroll.canConfigure=true;
+ const html=renderToStaticMarkup(await SettingsPage());
+ expect(html).toContain('href="/app/settings/features#module-payStatements"');
+ expect(html).not.toContain('href="/app/settings/payroll"');
 });

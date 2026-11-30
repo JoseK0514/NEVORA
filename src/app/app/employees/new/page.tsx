@@ -1,3 +1,4 @@
+import {moduleEnabled} from "@/lib/workspace-presentation/current.server";
 import {scopedObservation} from '@/lib/company-access/observation';
 import Link from "next/link";
 import {ScopedReadFrame} from '@/components/company-access/scoped-read-frame';
@@ -29,9 +30,7 @@ export default async function NewEmployeePage({
   const session = await requireRoles(MANAGER_ROLES);
   const params=await searchParams;
   const t=EMPLOYEES_COPY[await readPageLang()];
-  // Review 30 (D38): the workspace's time zone says whether Christmas bonus hours exist here (Puerto Rico only). A failed
-  // read keeps today's line; it never takes the form down.
-  const source=await withOperationalCompany(await requireSessionMutationProof(),()=>Promise.all([listLocations(),listPositions(),getWorkspace().then(workspace=>christmasBonusApplies(workspace.timeZone)).catch(()=>true)]));
+  const source=await withOperationalCompany(await requireSessionMutationProof(),()=>Promise.all([listLocations(),listPositions(),moduleEnabled("payStatements").then(on=>on && getWorkspace().then(workspace=>christmasBonusApplies(workspace.timeZone)).catch(()=>false))]));
   if(source.state==='unavailable')return <OperationalUnavailable lang={await readPageLang()} title={t.addUnavailable} reason={source.reason}/>;
   const [locations,positions,bonusApplies]=source.data;
   const activeLocations = locations.filter((location) => location.active);

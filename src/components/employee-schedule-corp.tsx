@@ -2,7 +2,7 @@ import './employee-schedule-corp.css';
 import Link from 'next/link';
 import { keepWhole } from '@/lib/keep-whole';
 import {coworkerOfferLinks, postedShiftsFromSchedule} from '@/lib/employee-posted-shifts-navigation';
-import { ALL_MODULES_ON } from '@/lib/workspace-presentation/modules';
+import { DEFAULT_MODULES } from '@/lib/workspace-presentation/modules';
 import { CaretLeftIcon } from '@phosphor-icons/react/dist/ssr/CaretLeft';
 import { CaretRightIcon } from '@phosphor-icons/react/dist/ssr/CaretRight';
 import { InfoIcon } from '@phosphor-icons/react/dist/ssr/Info';
@@ -85,7 +85,7 @@ function sheetDay(shift: Shift, today: string, lang: ScheduleLang, t: ScheduleCo
 export function EmployeeScheduleCorp(props: EmployeeMyScheduleProps) {
   const lang = props.lang ?? 'en', t = employeeScheduleCopy(lang), w = workCopy(lang), M = momentsCopy(lang);
   const soonOf = (shift: Shift) => startsIn(shift, props.today, props.observedAt, props.timeZone, t);
-  const modules = props.modules ?? ALL_MODULES_ON;
+  const modules = props.modules ?? DEFAULT_MODULES;
   const view = modules.marketplace ? props.view ?? 'mine' : 'mine';
   const { weekStart, today, observedAt, timeZone, selectedDay, state, locations, acknowledged, confirmation, confirmationNeeded, error, receipt, changes } = props;
   // Unavailable reads cannot retain private rows, actionable links or receipts.

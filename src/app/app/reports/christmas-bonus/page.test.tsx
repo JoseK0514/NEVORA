@@ -4,6 +4,8 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import type {BonusYear} from '@/lib/reports/christmas-bonus';
 import ChristmasBonusPage from './page';
 
+const pay=rs.hoisted(()=>({enabled:true}));
+rs.mock('@/lib/workspace-presentation/current.server',()=>({moduleEnabled:async()=>pay.enabled}));
 const fixture=rs.hoisted(()=>({role:'MANAGER',denied:false,read:rs.fn(),workspace:rs.fn(),unavailable:false,timeZone:'America/Puerto_Rico'}));
 rs.mock('@/lib/auth/session',()=>({
  requireSession:async()=>({id:'actor',role:fixture.role}),
@@ -130,4 +132,12 @@ it('writes the closed, other time zone and failed states in Spanish',async()=>{
  expect(failed).toContain('No pudimos cargar las horas para el bono de Navidad');expect(failed).toContain('No se cambió nada.');
  language.fail=true;fixture.unavailable=false;
  expect(renderToStaticMarkup(await ChristmasBonusPage({searchParams:Promise.resolve({})}))).toContain('Informational only');
+});
+
+it('returns a saved bonus report link to Insights without reading anyone’s hours while pay tools are off',async()=>{
+ pay.enabled=false;
+ try {
+   await expect(ChristmasBonusPage({searchParams:Promise.resolve({year:'2025'})})).rejects.toThrow('redirect:/app/reports');
+   expect(fixture.read).not.toHaveBeenCalled();
+ } finally {pay.enabled=true;}
 });

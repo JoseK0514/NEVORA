@@ -4,11 +4,12 @@ import { beforeEach, expect, it, rs } from '@rstest/core';
 
 const m = rs.hoisted(() => ({
   actorId: "actor", actorRole: "MANAGER", active: true, offboarding: rs.fn(),
-  employeeRole: "EMPLOYEE",
+  employeeRole: "EMPLOYEE", payTools: false,
   profileUnavailable:false, invitation:rs.fn(), hours:rs.fn(), scoped:rs.fn(), profileOptions:[] as unknown[],
   clockerAccess:rs.fn(), redirected:[] as string[],
   lang: 'en' as 'en' | 'es',
 }));
+rs.mock('@/lib/workspace-presentation/current.server', () => ({ moduleEnabled: async (id: string) => id === 'payStatements' && m.payTools }));
 rs.mock('@/lib/company-access/offboarding.server', () => ({ readOffboardingWork: m.offboarding }));
 rs.mock('@/lib/i18n/page-lang.server', () => ({ readPageLang: async () => m.lang }));
 
@@ -80,7 +81,7 @@ import EmployeeProfilePage from "./page";
 
 beforeEach(() => {
   m.profileUnavailable=false;m.invitation.mockReset().mockResolvedValue({state:'ready',employeeId:'worker',employeeVersion:'2026-10-05 12:00:00+00',eligibility:'INVITABLE',registeredEmailMasked:'s***@example.invalid',invitationRevision:0,invitation:null,delivery:'UNAVAILABLE',deliveryAvailable:true,allowedCommands:['ISSUE'],retryAfterMs:null});
-  m.actorId="actor";m.active = true; m.offboarding.mockReset().mockResolvedValue({ state: "ready", data: { items: [], timeZone: "America/Puerto_Rico" } });
+  m.payTools=false; m.actorId="actor";m.active = true; m.offboarding.mockReset().mockResolvedValue({ state: "ready", data: { items: [], timeZone: "America/Puerto_Rico" } });
   m.actorRole = "MANAGER";
   m.employeeRole = "EMPLOYEE";
   m.redirected = [];
@@ -119,7 +120,7 @@ it('shows the person’s hours, opens their own availability and their own weekl
 });
 
 it('draws the person, Access and sign-in and the sheets in Puerto Rico Spanish when the person reads Spanish (es-rest)', async () => {
-  m.lang = 'es'; m.actorRole = 'OWNER';
+  m.lang = 'es'; m.actorRole = 'OWNER'; m.payTools = true;
   m.invitation.mockResolvedValue({state:'ready',employeeId:'worker',employeeVersion:'v',eligibility:'INVITABLE',registeredEmailMasked:'s***@example.invalid',invitationRevision:1,
     invitation:{id:'i1',state:'ISSUED',issuedAt:'2026-10-13T02:30:00Z',expiresAt:'2026-10-20T02:30:00Z',issuerName:'Owner'},delivery:'PROVIDER_ACCEPTED',allowedCommands:['ISSUE','REVOKE'],retryAfterMs:null});
   const page = (searchParams?: Record<string, string>) => EmployeeProfilePage({ params: Promise.resolve({ employeeId: 'worker' }), searchParams: searchParams && Promise.resolve(searchParams) }).then(renderToStaticMarkup);
@@ -367,4 +368,18 @@ it('names an unpublished week instead of reporting a failed read, in both langua
   expect(html).not.toContain(language==='en'?'The whole schedule couldn’t be read':'No pudimos leer todo el horario');
   expect(html).toContain('week=2026-10-12');
  }
+});
+
+it('opens pay rates only for an Owner whose company uses pay tools', async () => {
+  m.actorRole='OWNER';
+  const params=Promise.resolve({employeeId:'worker'});
+  const overview=async()=>renderToStaticMarkup(await EmployeeProfilePage({params}));
+  const link='/app/employees/worker/pay';
+  expect(await overview()).not.toContain(link);
+  const {default:EmployeePayPage}=await import('./pay/page');
+  await expect(EmployeePayPage({params})).rejects.toThrow('redirect /app/employees/worker');
+  m.payTools=true;
+  expect(await overview()).toContain(link);
+  m.actorRole='MANAGER';
+  expect(await overview()).not.toContain(link);
 });

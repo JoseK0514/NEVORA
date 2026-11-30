@@ -323,9 +323,9 @@ it('Corporate: the week card counts unpublished changes and the edited shift say
 
 // Release 1 fixes (review of Oct 31): distinct change counts, every held shift marked, Send an update only with Updates on,
 // and the per-location panel never publishes held changes it hasn't listed.
-const presentation=rs.hoisted(()=>({updates:true}));
-rs.mock('@/lib/workspace-presentation/current.server',()=>({currentPresentation:async()=>({modules:{timeOff:true,marketplace:true,updates:presentation.updates,payStatements:true,breaks:true}})}));
-beforeEach(()=>{presentation.updates=true;});
+const presentation=rs.hoisted(()=>({updates:true,payTools:false}));
+rs.mock('@/lib/workspace-presentation/current.server',()=>({currentPresentation:async()=>({modules:{timeOff:true,marketplace:true,updates:presentation.updates,payStatements:presentation.payTools,breaks:true}})}));
+beforeEach(()=>{presentation.updates=true;presentation.payTools=false;});
 const twoPublished=()=>{
  f.role='OWNER';f.locations=[{id:'main',shortName:'Main Office'},{id:'west',shortName:'West Office'}];
  f.statuses=[{locationId:'main',status:'PUBLISHED'},{locationId:'west',status:'PUBLISHED'}];
@@ -419,9 +419,12 @@ it('opens settings for the current week and keeps the selected roster available 
  expect(links.some(link=>link.searchParams.get('week')==='2026-10-05' && link.searchParams.get('rosterReturn')==='/app/schedule?week=2026-10-05')).toBe(true);
 });
 
-it('renders one pay estimate for the Owner and none for a Manager', async () => {
+it('only mounts the pay estimate when an Owner has enabled pay tools', async () => {
   f.role = 'OWNER';
   f.locations = [{ id: 'main', shortName: 'Main Office' }];
+  expect(await html()).not.toContain('id="schedule-labor-cost"');
+  expect(await page({ day: '2026-10-07' })).not.toContain('id="schedule-labor-cost"');
+  presentation.payTools = true;
   const output = await html();
   expect(output.match(/id="schedule-labor-cost"/g)).toHaveLength(1);
   expect(output).not.toContain('href="#schedule-labor-cost"');

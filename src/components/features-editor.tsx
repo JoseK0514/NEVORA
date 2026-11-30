@@ -17,10 +17,10 @@ import { FEATURES_EDITOR_COPY, featuresBusyText } from "./features-editor-copy";
 /** IS: after a save the page reloads this editor; the fresh one puts focus on its "Saved" line. */
 let focusSavedOnMount = false;
 const focusSavedAfterReload = () => { focusSavedOnMount = true; };
-type Command = { operationId: string; expectedRevision: number } & ({ section: "words"; preset: WordPresetId } | { section: "modules"; disabled: ModuleId[] });
+type Command = { operationId: string; expectedRevision: number } & ({ section: "words"; preset: WordPresetId } | { section: "modules"; disabled: ModuleId[]; payToolsEnabled?: boolean });
 
-export function FeaturesEditor({ revision, preset, disabled, blockers, payrollEnabled, updatesHeld = false }: {
-  revision: number; preset: WordPresetId; disabled: ModuleId[]; blockers: ModuleBlockers; payrollEnabled: boolean;
+export function FeaturesEditor({ revision, preset, disabled, blockers, updatesHeld = false }: {
+  revision: number; preset: WordPresetId; disabled: ModuleId[]; blockers: ModuleBlockers;
   /** Release 1: Updates' live activation is held on this database, so Updates is off whatever the switch says. */
   updatesHeld?: boolean;
 }) {
@@ -57,7 +57,11 @@ export function FeaturesEditor({ revision, preset, disabled, blockers, payrollEn
       commands = [];
       let expected = committed.current.revision;
       if (wordsChanged) commands.push({ operationId: crypto.randomUUID(), expectedRevision: expected++, section: "words", preset: words });
-      if (modulesChanged) commands.push({ operationId: crypto.randomUUID(), expectedRevision: expected, section: "modules", disabled: MODULE_IDS.filter(id => off.includes(id)) });
+      if (modulesChanged) {
+        const payChanged = off.includes("payStatements") !== committed.current.disabled.includes("payStatements");
+        commands.push({ operationId: crypto.randomUUID(), expectedRevision: expected, section: "modules",
+          disabled: MODULE_IDS.filter(id => off.includes(id)), ...(payChanged ? { payToolsEnabled: !off.includes("payStatements") } : {}) });
+      }
       hold(commands);
     }
     setBusy(true); setNotice(null);
@@ -109,11 +113,10 @@ export function FeaturesEditor({ revision, preset, disabled, blockers, payrollEn
         {MODULES.map(m => {
           const on = !off.includes(m.id), waiting = blockers[m.id] ?? 0;
           const held = m.id === "updates" && updatesHeld;
-          const unavailable = (m.requires === "payroll" && !payrollEnabled) || held;
-          const note = held ? t.comingLater : unavailable ? t.needsPayroll : waiting > 0 ? t.waiting(waiting) : null;
-          return <li key={m.id} data-on={on && !unavailable}>
-            <SwitchRowB id={`module-${m.id}`} label={t.modules?.[m.id] ?? m.name} description={note ?? undefined} checked={on && !unavailable}
-              disabled={editingUnavailable || unavailable} onChange={() => toggle(m.id)} />
+          const note = held ? t.comingLater : m.id === "payStatements" ? t.payToolsDescription : waiting > 0 ? t.waiting(waiting) : null;
+          return <li key={m.id} data-on={on && !held}>
+            <SwitchRowB id={`module-${m.id}`} label={t.modules?.[m.id] ?? m.name} description={note ?? undefined} checked={on && !held}
+              disabled={editingUnavailable || held} onChange={() => toggle(m.id)} />
           </li>;
         })}
       </ul></div>

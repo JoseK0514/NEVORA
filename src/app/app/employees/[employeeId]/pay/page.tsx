@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+import { moduleEnabled } from "@/lib/workspace-presentation/current.server";
 import { readPageLang } from "@/lib/i18n/page-lang.server";
 import { EMPLOYEES_COPY } from "../../employees-copy";
 import { scopedObservation } from "@/lib/company-access/observation";
@@ -13,7 +15,10 @@ import { getWorkspace } from "@/lib/data/workspaces";
 import { listEmployees } from "@/lib/data/employees";
 import { WagesScreen } from "@/components/wages/wages-screen";
 
-export async function generateMetadata() { return { title: EMPLOYEES_COPY[await readPageLang()].payRate }; }
+export async function generateMetadata() {
+  const words = EMPLOYEES_COPY[await readPageLang()];
+  return { title: (await moduleEnabled("payStatements")) ? words.payRate : words.teamMember };
+}
 
 /* SCRUM-214 (Nov 19, 2026): one person's pay rates, for Owners only (a Manager is sent to the restricted page before
  * anything is read). The page reads only the person's name and locations (the same scoped profile read as their page),
@@ -22,6 +27,7 @@ export async function generateMetadata() { return { title: EMPLOYEES_COPY[await 
 export default async function EmployeePayPage({ params }: { params: Promise<{ employeeId: string }> }) {
   await requireRoles(["OWNER"]);
   const { employeeId } = await params;
+  if (!(await moduleEnabled("payStatements"))) redirect(`/app/employees/${encodeURIComponent(employeeId)}`);
   const proof = await requireSessionMutationProof();
   let lang: "en" | "es" = "en";
   try { lang = (await readPortalLanguage(proof)).language; } catch { /* English until the language read answers */ }

@@ -2,6 +2,8 @@ import {afterEach,beforeEach,expect,it,rs} from '@rstest/core';
 import {renderToStaticMarkup} from 'react-dom/server';
 import ReportsPage from './page';
 
+const pay=rs.hoisted(()=>({enabled:true}));
+rs.mock('@/lib/workspace-presentation/current.server',()=>({moduleEnabled:async()=>pay.enabled}));
 const fixture=rs.hoisted(()=>({role:'MANAGER',denied:false,reports:rs.fn(),workspace:rs.fn()}));
 rs.mock('@/lib/auth/session',()=>({
  requireSession:async()=>({id:'actor',role:fixture.role}),
@@ -25,7 +27,7 @@ rs.mock('@/components/reports-entrance',()=>({ReportsEntrance:({children}:{child
 rs.mock('@/components/reports',()=>({Reports:(props:unknown)=>{fixture.reports(props);return <div>Protected period reports</div>;}}));
 rs.mock('@/lib/data/workspaces',()=>({getWorkspace:async()=>{fixture.workspace();return {timeZone:'America/Puerto_Rico'};}}));
 
-beforeEach(()=>{language.value='en';language.fail=false;fixture.role='MANAGER';fixture.denied=false;fixture.reports.mockClear();fixture.workspace.mockClear();rs.useFakeTimers();rs.setSystemTime(new Date('2026-10-20T12:00:00Z'));});
+beforeEach(()=>{pay.enabled=true;language.value='en';language.fail=false;fixture.role='MANAGER';fixture.denied=false;fixture.reports.mockClear();fixture.workspace.mockClear();rs.useFakeTimers();rs.setSystemTime(new Date('2026-10-20T12:00:00Z'));});
 afterEach(()=>{ rs.useRealTimers(); });
 
 it.each(['MANAGER','OWNER'])('keeps the clean Insights layout and period props inside the current authority frame for %s',async role=>{
@@ -66,4 +68,10 @@ it('writes the closed notice and the access card in Spanish, and is English when
  expect(denied).toContain('Informes no disponibles');expect(fixture.reports).not.toHaveBeenCalled();
  language.fail=true;fixture.denied=false;fixture.role='LEAD';
  expect(renderToStaticMarkup(await ReportsPage({searchParams:Promise.resolve({})}))).toContain('Insights is for Owners and Managers');
+});
+
+it('shows ordinary period reports with the yearly bonus entry removed when pay tools are off',async()=>{
+ pay.enabled=false;
+ expect(renderToStaticMarkup(await ReportsPage({searchParams:Promise.resolve({})}))).toContain('Protected period reports');
+ expect(fixture.reports).toHaveBeenCalledWith(expect.objectContaining({christmasBonus:false}));
 });

@@ -65,6 +65,9 @@ async function runtimeRoles(client:BootstrapClient,spec:PendingCompanySpec){
   if(role===spec.app)await client.query(`GRANT EXECUTE ON FUNCTION onboarding_owner_claim(text,text,bigint,text,uuid,text,text) TO ${role.name}`);
   await client.query(`GRANT SELECT ON nevora_commerce_installation TO ${role.name}`);
   await client.query(`GRANT EXECUTE ON FUNCTION workspace_timecard_day_boundary(text,date) TO ${role.name}`);
+  // These invoker-rights functions save the Owner's feature selection and attendance rules.
+  if(role===spec.app)await client.query(`GRANT EXECUTE ON FUNCTION public.nevora_set_workspace_presentation(uuid,text,text,integer,jsonb,text),
+    public.nevora_set_company_policy(uuid,text,text,text,integer,jsonb,text) TO ${role.name}`);
   if(role===spec.app)await client.query(`GRANT EXECUTE ON FUNCTION nevora_commerce_apply_capacity(text,text,text,integer) TO ${role.name}`);
   if(role===spec.app)await client.query(`GRANT EXECUTE ON FUNCTION conversation_apply(text,text,text,jsonb,text) TO ${role.name}`);
   if(role===spec.app&&quoted)await client.query(`GRANT SELECT,INSERT,UPDATE,DELETE ON ${quoted} TO ${role.name}`);

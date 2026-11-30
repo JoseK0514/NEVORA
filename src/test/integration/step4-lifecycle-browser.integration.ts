@@ -180,6 +180,18 @@ it(production?'exercises authenticated billing, staff import and paused Clocker 
   const secondSetup=await secondCall('/api/onboarding/state');expect(secondSetup.status).toBe(200);expect((await secondCall('/api/onboarding/people',{schemaVersion:1,operationId:randomUUID(),expectedVersion:secondSetup.body.snapshot.version,payload:{employee:{id:'EMP-1',firstName:'Fictional Second',lastName:'Company Employee',phone:'787-555-0124',email:null,role:'EMPLOYEE',primaryLocationId:secondSetup.body.configuration.locations[0].id,eligibleLocationIds:[secondSetup.body.configuration.locations[0].id],positionIds:[]}}})).status).toBe(200);
   expect((await secondCall('/api/commerce/status')).body).toMatchObject({state:'trial',operational:true,activeEmployees:2});expect((await second.resource.db.pool.query("SELECT count(*)::int n FROM employee_sessions WHERE employee_id='OWNER-1'")).rows).toEqual([{n:1}]);stages.push({stage:'second-provisioned-company-normal-owner-browser-distinct-app-principal-duplicate-local-person-id',state:'passed'});
   const call=async(path:string,body?:unknown,headers:Record<string,string>={})=>page.evaluate(async({path,body,headers}:{path:string;body?:unknown;headers:Record<string,string>})=>{const response=await fetch(path,{method:body===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',headers:{...(body===undefined?{}:{'content-type':'application/json'}),...(path.includes('/time-corrections')?{'x-nevora-time-correction':'1'}:{}),...(path.startsWith('/api/payroll/')?{'x-nevora-payroll':'1'}:{}),...headers},...(body===undefined?{}:{body:JSON.stringify(body)})});return {status:response.status,body:await response.json()};},{path,body,headers});
+  // Both freshly provisioned companies must opt in so later pay document isolation
+  // checks reach the normal object-access boundary for each company.
+  for (const ownerPage of [page, secondPage]) {
+   const status = await ownerPage.evaluate(async (operationId:string) => {
+    const response = await fetch('/api/workspace-presentation', {
+     method:'POST', headers:{'content-type':'application/json','x-nevora-presentation':'1'},
+     body:JSON.stringify({section:'modules',expectedRevision:0,operationId,disabled:[],payToolsEnabled:true}),
+    });
+    return response.status;
+   },randomUUID());
+   expect(status).toBe(200);
+  }
   let current=setup.body;
   const refresh=async()=>{const response=await call('/api/onboarding/state');expect(response.status).toBe(200);current=response.body;};
   const save=async(step:string,payload:unknown)=>{const command={schemaVersion:1,operationId:randomUUID(),expectedVersion:current.snapshot.version,payload};const result=await call('/api/onboarding/steps/'+step,command);expect(result.status).toBe(200);expect(result.body.state).toBe('saved');expect((await call('/api/onboarding/steps/'+step,command)).body.receipt).toEqual(result.body.receipt);await refresh();};

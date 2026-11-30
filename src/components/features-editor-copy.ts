@@ -109,7 +109,7 @@ const en = {
   wordsLabel: 'What to call people and places',
   features: 'Features',
   comingLater: 'Coming in a later release.',
-  needsPayroll: 'Available when payroll is on.',
+  payToolsDescription: 'Show pay rates, scheduled pay estimates and available pay statements.',
   saving: 'Saving…',
   savedLine: 'Saved',
   sessionEnded: 'Your session ended',
@@ -120,7 +120,7 @@ const en = {
   tryAgain: 'Try again',
 };
 const es: typeof en = {
-  modules: { timeOff: 'Días libres', marketplace: 'Cambios de turno y cubiertas', updates: 'Avisos de la empresa', payStatements: 'Comprobantes de pago', breaks: 'Descansos en el Clocker' },
+  modules: { timeOff: 'Días libres', marketplace: 'Cambios de turno y cubiertas', updates: 'Avisos de la empresa', payStatements: 'Herramientas de pago', breaks: 'Descansos en el Clocker' },
   presets: { standard: 'Estándar', retail: 'Tiendas', restaurant: 'Restaurante', field: 'Servicios de campo', care: 'Cuidado' },
   waiting: (count: number) => `${count === 1 ? '1 solicitud abierta' : `${count} solicitudes abiertas`}. Puedes revisar las solicitudes existentes aunque desactives esta función.`,
   reviewShifts: 'Revisar solicitudes de turno',
@@ -141,7 +141,7 @@ const es: typeof en = {
   wordsLabel: copy.es.whatToCallPeopleAndPlaces,
   features: copy.es.features,
   comingLater: copy.es.comingInALaterRelease,
-  needsPayroll: copy.es.availableWhenPayrollIsOn,
+  payToolsDescription: 'Muestra las tarifas por hora, el costo estimado de los turnos y los comprobantes de pago disponibles.',
   saving: copy.es.saving,
   savedLine: copy.es.saved,
   sessionEnded: copy.es.yourSessionEnded,

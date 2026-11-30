@@ -1,5 +1,6 @@
 export const copy = {
   en: {
+    payTools: "Pay tools", on: "On", off: "Off",
     // src/app/app/settings/page.tsx:102
     tabletsRow: "Clocker tablets",
     // src/app/app/settings/page.tsx:112
@@ -61,6 +62,7 @@ export const copy = {
     more: "More",
   },
   es: {
+    payTools: "Herramientas de pago", on: "Activadas", off: "Desactivadas",
     // src/app/app/settings/page.tsx:102
     tabletsRow: "Tabletas",
     // src/app/app/settings/page.tsx:112

@@ -9,7 +9,7 @@ rs.mock("next/navigation", () => ({ usePathname: () => "/app/help", useRouter: (
 rs.mock("@/lib/auth/session", () => ({ requireSession: async () => ({ id: "fictional", role: fixture.role, firstName: "Ana", lastName: "Colón" }),
   requireSessionMutationProof: async () => ({ employee: { id: "fictional", role: fixture.role }, sessionTokenHash: "a".repeat(64) }) }));
 rs.mock("@/lib/payroll/service", () => ({ payrollFeatureEnabled: () => fixture.payroll, readPayrollCapabilities: async () => ({enabled:true,canReview:true,internalCalculatorAvailable:fixture.native}) }));
-rs.mock("@/lib/workspace-presentation/current.server", () => ({ currentBrand: async () => ({ words: "standard", modules: undefined }) }));
+rs.mock("@/lib/workspace-presentation/current.server", () => ({ currentBrand: async () => ({ words: "standard", modules: {timeOff:true, marketplace:true, updates:true, payStatements:true, breaks:true} }) }));
 rs.mock("@/lib/i18n/page-lang.server", () => ({ readPageLang: async () => fixture.lang }));
 
 import HelpPage from "./page";

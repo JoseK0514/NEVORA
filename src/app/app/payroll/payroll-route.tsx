@@ -7,7 +7,7 @@ import { listEmployees } from '@/lib/data/employees';
 import { payrollRecoveryScope } from '@/components/payroll/recovery-scope';
 import { OwnerOnlyNotice, closedPayrollForManager, ownerNames } from '@/components/owner-only-notice';
 import { readOperationalAuthority } from '@/lib/company-access/operational-scope.server';
-import { currentBrand } from '@/lib/workspace-presentation/current.server';
+import { currentBrand, moduleGate } from '@/lib/workspace-presentation/current.server';
 import { navigationForRole } from '@/lib/navigation';
 import { currentPayPeriod } from '@/lib/payroll/pay-calendar.server';
 import { payrollTabs } from '@/components/payroll/payroll-tabs';
@@ -29,6 +29,8 @@ export async function PayrollRoute({ view, runId = null, fromHistory = false }: 
   const lang = await readPageLang(), t = ROUTE_COPY[lang];
   if (!payrollFeatureEnabled()) notFound();
   const proof = await requireSessionMutationProof();
+  const closed = await moduleGate('payStatements');
+  if (closed) return closed;
   const capabilities = await readPayrollCapabilities(proof);
   // PD9 / UX10: someone without payroll access who opens the link is told why, instead of a silent move to Home.
   // Review B2 (NV-137): the notice names who can help (the workspace's Owners, from the team list the person already sees).
@@ -71,7 +73,7 @@ export async function PayrollRoute({ view, runId = null, fromHistory = false }: 
   // the Owner already sees). Pay history uses them to name each statement's employee from its record, never its file name.
   const names = view === 'home' ? {} : await listEmployees().then(list => Object.fromEntries(list.map(employee => [employee.id, `${employee.firstName} ${employee.lastName}`.trim()]))).catch(() => ({}));
   return <PayrollRuns statementMode={statementMode} key={recoveryScope} recoveryScope={recoveryScope} current={current} canEditSettings={proof.employee.role === 'OWNER'}
-    view={view} runId={runId} fromHistory={fromHistory} names={names} company={workspace.name} timeZone={workspace.timeZone} tabs={view === 'home' ? payrollTabs(proof.employee.role, capabilities) : null} />;
+    view={view} runId={runId} fromHistory={fromHistory} names={names} company={workspace.name} timeZone={workspace.timeZone} tabs={view === 'home' ? payrollTabs(proof.employee.role, capabilities, (await currentBrand()).modules) : null} />;
 }
 
 export type PayrollSearch = Promise<{ run?: string | string[]; from?: string | string[] }>;

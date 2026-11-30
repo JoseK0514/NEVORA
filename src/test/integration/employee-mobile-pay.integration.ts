@@ -9,6 +9,7 @@ import {createOwnedNextApp} from './owned-next-app';
 import {seedOwnedApp,seedOwnedScenario,TEST_PASSWORD} from './owned-app-fixture';
 import {AUTH_COPY} from '../../lib/auth-copy';
 import {newRun,saveSettings} from '../../lib/payroll/service';
+import {saveWorkspacePresentation} from '../../lib/workspace-presentation/service';
 import {fixtureProof} from './shift-change-api';
 import {measureRenderedContrast} from '../../../scripts/browser-contrast.mjs';
 
@@ -23,7 +24,13 @@ it.each(engines)('%s shows own published statements, linked corrections and prot
  const runtime=createRequire(process.env.NEVORA_PLAYWRIGHT_RUNTIME_PACKAGE??resolve('tools/ci-browser-runtime/package.json'))('playwright');
  const app=await createOwnedNextApp(evidence,{payrollEnabled:true}),checks:{engine:string;name:string}[]=[],captures:string[]=[],contrasts:{engine:string;theme:string;width:number;subject:string;ratio:number}[]=[],messages:{engine:string;type:string;text:string;expected:boolean;stage:string}[]=[],media:Record<string,unknown>[]=[];
  const q=<T=Record<string,unknown>>(text:string,values:unknown[]=[])=>app.database.executor.query<T>({text,values});
- let presentation=0;const modules=async(disabled:string[])=>{await q("SELECT nevora_set_workspace_presentation($1,'workspace-fuel','QAOWNER',$2,$3,$4)",[randomUUID(),presentation,JSON.stringify({version:1,brand:{},modules:{disabled}}),createHash('sha256').update(String(presentation)).digest('hex')]);presentation++;};
+ let presentation=0;
+ const modules=async(disabled:('payStatements')[])=>{
+  const result=await saveWorkspacePresentation(await fixtureProof(app.database.executor,'QAOWNER'), {
+   expectedRevision:presentation,operationId:randomUUID(),section:'modules',disabled,payToolsEnabled:!disabled.includes('payStatements'),
+  },app.database.executor);
+  presentation=result.revision;
+ };
  // Fictional published statements, shaped exactly like the publication rows the payroll worker writes: one
  // company run per period (or one correction of it), with one document per person.
  type Period={startDate:string;endDate:string};
@@ -40,6 +47,7 @@ it.each(engines)('%s shows own published statements, linked corrections and prot
  let browser:{close():Promise<void>}|undefined,failed:(()=>Promise<void>)|undefined;
  try{
   await seedOwnedApp(app.database.executor);
+  await modules([]);
   // The payroll service checks its flag in this test process too; restore it right after the one setup call.
   const flag=process.env.NEVORA_PAYROLL_ENABLED;process.env.NEVORA_PAYROLL_ENABLED='true';
   try{await saveSettings(await fixtureProof(app.database.executor,'QAOWNER'),{action:'SAVE_SETTINGS',operationId:randomUUID(),expectedRevision:0,effectiveFrom:'2026-01-01',reason:'Fictional pay schedule',

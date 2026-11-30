@@ -12,6 +12,7 @@ import {parsePeriod} from '@/lib/timecards/project';
 import {PayrollExport} from '@/components/payroll-export';
 import {OwnerOnlyNotice} from '@/components/owner-only-notice';
 import {payrollFeatureEnabled,readPayrollCapabilities} from '@/lib/payroll/service';
+import {currentBrand} from '@/lib/workspace-presentation/current.server';
 import {payrollTabs} from '@/components/payroll/payroll-tabs';
 import './payroll-page.css';
 import { readPageLang } from '@/lib/i18n/page-lang.server';
@@ -33,6 +34,8 @@ export default async function PayrollExportPage({searchParams}:{searchParams:Pro
   try{if(params.start&&params.end)period=parsePeriod(params.start,params.end);}catch{/* Invalid navigation falls back to the current period. */}
   // Managers and Owners only (the notice above). Corporate (Release 1, board O-TimeExports): the page draws its own kit frame.
   // Owner premium: Payroll's tabs under the title; the same access read the shell makes for its section tabs.
-  const payroll=payrollFeatureEnabled()?await readPayrollCapabilities(proof).catch(()=>undefined):undefined;
-  return <ScopedReadFrame observation={scopedObservation(access)}><PayrollExport key={session.id} initialPeriod={period} exportsDisabled={payrollExportsDisabled()} timeZone={workspace.timeZone} actorId={session.id} tabs={payrollTabs(session.role,payroll)} today={today.toString()}/></ScopedReadFrame>;
+  const brand=await currentBrand();
+  const payToolsEnabled=!brand.fallback && brand.modules.payStatements;
+  const payroll=payToolsEnabled&&payrollFeatureEnabled()?await readPayrollCapabilities(proof).catch(()=>undefined):undefined;
+  return <ScopedReadFrame observation={scopedObservation(access)}><PayrollExport key={session.id} initialPeriod={period} exportsDisabled={payrollExportsDisabled()} timeZone={workspace.timeZone} actorId={session.id} payToolsEnabled={payToolsEnabled} tabs={payrollTabs(session.role,payroll,brand.modules)} today={today.toString()}/></ScopedReadFrame>;
 }

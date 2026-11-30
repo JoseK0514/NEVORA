@@ -1,7 +1,7 @@
 import { EmployeeRequestTracking } from "@/components/employee-request-tracking";
 import { employeeLeaveStatus } from "@/lib/employee-leave-status";
 import { keepWhole } from "@/lib/keep-whole";
-import { ALL_MODULES_ON, type EnabledModules } from "@/lib/workspace-presentation/modules";
+import { DEFAULT_MODULES, type EnabledModules } from "@/lib/workspace-presentation/modules";
 import { ArrowsLeftRightIcon } from "@phosphor-icons/react/dist/ssr/ArrowsLeftRight";
 import { CorpButtonLink, CorpCard, CorpRow, CorpRows } from "@/components/corp/corp";
 import type { PortalLang } from "@/lib/i18n/portal-lang";
@@ -17,7 +17,7 @@ export type HubTimeOffRequest = {
   startTime?: string | null; endTime?: string | null; createdAt: string;
 };
 
-export function RequestHub({ modules = ALL_MODULES_ON, requests, lang = "en" }: {
+export function RequestHub({ modules = DEFAULT_MODULES, requests, lang = "en" }: {
   modules?: EnabledModules;
   /** The person's own time-off requests, newest first; null when they couldn't be read. Omitted when time off is off. */
   requests?: readonly HubTimeOffRequest[] | null;

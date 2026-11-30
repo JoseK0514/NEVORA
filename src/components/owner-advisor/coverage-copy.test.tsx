@@ -65,7 +65,7 @@ describe("the coverage screens in Spanish", () => {
     const plans = ownerCoveragePlan(); plans.alternatives[0].assignments[0].positionId = null;
     const html = es(<CoveragePlanResults plans={plans} review={() => {}} />);
     for (const text of ["Comparación de planes del día · jue, 22 oct", "Incluye turnos en borrador", "Hora de Puerto Rico", "Horario actual", "Añade 4 h en 1 asignación",
-      "Cada plan es una opción aparte.", "Las horas añadidas no muestran costo laboral ni ahorros.", "Revisar cambios del borrador"]) expect(html).toContain(text);
+      "Cada plan es una opción aparte.", "Si el horario cambia, compara de nuevo.", "Revisar cambios del borrador"]) expect(html).toContain(text);
     expect(html).toMatch(/8:00\u00a0a\.\u00a0m\.\s–\s12:00\u00a0p\.\u00a0m\./);
     for (const text of ["Day plan comparison", "Current schedule", "Adds 4 h", "labor cost", "Puerto Rico time"]) expect(html).not.toContain(text);
   });

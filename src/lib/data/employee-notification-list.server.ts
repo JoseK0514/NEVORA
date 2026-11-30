@@ -2,7 +2,7 @@ import {notificationListPresentation} from '../notifications/list-presentation';
 import {addDays,isValidIsoDate} from '../date-utils';
 import 'server-only';
 import {activePresentationSql,readActivePresentation} from '../workspace-presentation/service';
-import {ALL_MODULES_ON,moduleForPath} from '../workspace-presentation/modules';
+import {DEFAULT_MODULES,moduleForPath} from '../workspace-presentation/modules';
 import {encodeMessageCursor,parseMessageCursor,type MessagePage} from '../employee-message-page';
 import type {SessionMutationProof} from '../shift-changes/types';
 import type {NotificationIntent,SqlExecutor,SqlStatement,SourceSnapshot} from '../notifications/types';
@@ -158,12 +158,12 @@ async function readNotificationObservation(proof:SessionMutationProof,environmen
   // remain removed. Neither batch enumerates unrelated requests or receipt history.
   let detailIds:string[]|undefined,receiptKeys:string[][]|undefined,communicationIds:string[]|undefined;
   async function project(db:SqlExecutor,candidates:Record<string,unknown>[],now:Date){
-   let modules:typeof ALL_MODULES_ON|undefined;
+   let modules:typeof DEFAULT_MODULES|undefined;
    async function currentModules(){
     if(modules)return modules;
     const [installed]=await db.query<{installed:boolean}>({text:"SELECT to_regclass('nevora_workspace_presentation_revisions') IS NOT NULL AS installed",values:[]});
     if(typeof installed?.installed!=='boolean')throw Error('Notification modules unavailable');
-    return modules=installed.installed?(await readActivePresentation(workspace.id,db,{strict:true})).modules:ALL_MODULES_ON;
+    return modules=installed.installed?(await readActivePresentation(workspace.id,db,{strict:true})).modules:DEFAULT_MODULES;
    }
    const state=sqlNotificationStateRepository(db,workspace),items:EmployeeNotificationItem[]=[];
    let partial=!paged&&candidates.length>LIMIT,expires=Infinity;

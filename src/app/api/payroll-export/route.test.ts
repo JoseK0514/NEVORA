@@ -1,14 +1,15 @@
 import * as rstestOriginal0 from "@/lib/payroll-export/service" with { rstest: 'importActual' };
 import {beforeEach,describe,expect,it,rs} from '@rstest/core';
-const f=rs.hoisted(()=>({session:{id:'M',role:'MANAGER'} as {id:string;role:string}|null,create:rs.fn()}));
+const f=rs.hoisted(()=>({payOn:true,session:{id:'M',role:'MANAGER'} as {id:string;role:string}|null,create:rs.fn()}));
 rs.mock('@/lib/auth/session',()=>({getSession:async()=>f.session,requireSessionMutationProof:async()=>({employee:f.session,sessionTokenHash:'a'.repeat(64)})}));
 rs.mock('@/lib/payroll-export/service',()=>{const actual=rstestOriginal0;return {...actual,createPayrollExport:f.create};});
+rs.mock('@/lib/workspace-presentation/current.server',()=>({moduleEnabled: async()=>f.payOn}));
 import {POST} from './route';
 import {decimalHours} from '@/lib/payroll-export/model';
 import {PayrollExportReviewError} from '@/lib/payroll-export/errors';
 const command={operationId:'11111111-1111-4111-8111-111111111111',profileId:null,profileRevision:0,startDate:'2026-09-21',endDate:'2026-09-27',cards:[{employeeId:'E',revision:2,sourceHash:'a'.repeat(32),finalizationOperationId:'22222222-2222-4222-8222-222222222222'}]};
 const request=(body:unknown=command,headers:Record<string,string>={})=>new Request('https://example.test/api/payroll-export',{method:'POST',headers:{origin:'https://example.test','content-type':'application/json','x-nevora-payroll-export':'1','x-nevora-actor':'M',...headers},body:JSON.stringify(body)});
-beforeEach(()=>{f.session={id:'M',role:'MANAGER'};f.create.mockReset();f.create.mockResolvedValue({operationId:command.operationId});});
+beforeEach(()=>{f.payOn=true;f.session={id:'M',role:'MANAGER'};f.create.mockReset();f.create.mockResolvedValue({operationId:command.operationId});});
 describe('D6 export transport',()=>{
  it('uses current server proof and private no-store response',async()=>{const r=await POST(request());expect(r.status).toBe(200);expect(r.headers.get('cache-control')).toContain('no-store');expect(f.create).toHaveBeenCalledOnce();});
  it.each(['EMPLOYEE','LEAD'])('refuses %s access',async role=>{f.session={id:'M',role};expect((await POST(request())).status).toBe(403);});
@@ -50,4 +51,14 @@ describe('D6 export transport',()=>{
   expect(response.status).toBe(400);expect(await response.json()).toEqual({state:'invalid',reason});
  });
  it('reports a business duplicate as a private non-retryable artifact conflict',async()=>{f.create.mockRejectedValue(new Error('nevora_export_ALREADY_GENERATED'));const response=await POST(request());expect(response.status).toBe(409);expect(await response.json()).toEqual({state:'already_generated'});expect(response.headers.get('cache-control')).toContain('no-store');});
+});
+
+it('keeps finalized-hour exports available while paid-time exports require opt-in', async () => {
+  f.payOn = false;
+  const paid = {...command, paidTime: {version: 1, breakTreatments: []}};
+  expect((await POST(request(paid))).status).toBe(404);
+  expect(f.create).not.toHaveBeenCalled();
+  expect((await POST(request(command))).status).toBe(200);
+  f.payOn = true;
+  expect((await POST(request(paid))).status).toBe(200);
 });

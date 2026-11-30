@@ -48,11 +48,11 @@ export default async function SettingsPage() {
   await requireRoles(["OWNER"]);
   const proof = await requireSessionMutationProof();
   const lang = await readPageLang(), t = SETTINGS_COPY[lang];
-  const payroll = payrollFeatureEnabled() ? await readPayrollCapabilities(proof) : undefined;
+  const presentation = await currentPresentation();
+  const payroll = presentation.modules.payStatements && payrollFeatureEnabled() ? await readPayrollCapabilities(proof) : undefined;
   // The Pay row names the pay schedule ("Weekly"), from the effective pay calendar.
   const pay = payroll?.canConfigure ? await currentPayPeriod().catch(() => null) : null;
   const frequency = pay?.frequency ? t.frequency[pay.frequency] : undefined;
-  const presentation = await currentPresentation();
   const words = wordPreset(presentation.words)[lang];
   // Each value is a fact the page below already holds; a failed read leaves the value out, never a wrong number.
   const [locations, positions, breakTypes, devices] = await Promise.all([
@@ -69,7 +69,7 @@ export default async function SettingsPage() {
   const count = (value: number | null | undefined) => value === null || value === undefined ? undefined : value === 0 ? t.noneYet : String(value);
   // Review B1 (NV-247): something waiting ("1 not set up") reads amber; plain counts stay grey.
   // Review B5 (NV-099): every navigation row leads with its Phosphor bold icon in a tinted circle, as on More, Team and Time.
-  const icons: Record<string, ReactNode> = { "/app/settings/activity": <ClockCounterClockwiseIcon weight="bold" />, "/app/settings/workspace": <BuildingsIcon weight="bold" />, "/app/settings/locations": <MapPinIcon weight="bold" />, "/app/settings/branding": <PaintBrushIcon weight="bold" />, "/app/settings/features": <ToggleRightIcon weight="bold" />, "/app/settings/company-policies": <ScrollIcon weight="bold" />, "/app/settings/positions": <BriefcaseIcon weight="bold" />, "/app/settings/breaks": <CoffeeIcon weight="bold" />, "/app/settings/time-off": <CalendarMinusIcon weight="bold" />, "/app/schedule/settings": <CalendarCheckIcon weight="bold" />, "/app/settings/clocker": <DeviceTabletIcon weight="bold" />, "/app/settings/clocker/pins": <PasswordIcon weight="bold" />, "/app/settings/clocker/photos": <CameraIcon weight="bold" />, "/app/settings/clocker/matching": <ClockCountdownIcon weight="bold" />, "/app/clocker-recovery?from=settings": <ArrowCounterClockwiseIcon weight="bold" />, "/app/settings/payroll": <CurrencyDollarIcon weight="bold" />, "/app/billing": <CreditCardIcon weight="bold" /> };
+  const icons: Record<string, ReactNode> = { "/app/settings/activity": <ClockCounterClockwiseIcon weight="bold" />, "/app/settings/workspace": <BuildingsIcon weight="bold" />, "/app/settings/locations": <MapPinIcon weight="bold" />, "/app/settings/branding": <PaintBrushIcon weight="bold" />, "/app/settings/features#module-payStatements": <CurrencyDollarIcon weight="bold" />, "/app/settings/features": <ToggleRightIcon weight="bold" />, "/app/settings/company-policies": <ScrollIcon weight="bold" />, "/app/settings/positions": <BriefcaseIcon weight="bold" />, "/app/settings/breaks": <CoffeeIcon weight="bold" />, "/app/settings/time-off": <CalendarMinusIcon weight="bold" />, "/app/schedule/settings": <CalendarCheckIcon weight="bold" />, "/app/settings/clocker": <DeviceTabletIcon weight="bold" />, "/app/settings/clocker/pins": <PasswordIcon weight="bold" />, "/app/settings/clocker/photos": <CameraIcon weight="bold" />, "/app/settings/clocker/matching": <ClockCountdownIcon weight="bold" />, "/app/clocker-recovery?from=settings": <ArrowCounterClockwiseIcon weight="bold" />, "/app/settings/payroll": <CurrencyDollarIcon weight="bold" />, "/app/billing": <CreditCardIcon weight="bold" /> };
   const row = (href: string, title: string, value?: string | number | null, tone: "soft" | "amber" = "soft") => pathEnabled(href, presentation.modules)
     // Review B5 (NV-247, NV-260): something waiting is an amber chip, not grey or amber text.
     ? <li key={href}><CorpRow href={href} title={title} icon={icons[href]} one value={tone === "amber" || value === null || value === undefined ? undefined : typeof value === "number" ? count(value) : value} valueTone="soft"
@@ -86,6 +86,7 @@ export default async function SettingsPage() {
           {row("/app/settings/locations", words.locations, locations?.length)}
           {row("/app/settings/branding", t.branding)}
           {row("/app/settings/features", t.featuresAndTerms)}
+          {row("/app/settings/features#module-payStatements", hubCopy[lang].payTools, presentation.fallback ? undefined : presentation.modules.payStatements ? hubCopy[lang].on : hubCopy[lang].off)}
           {row("/app/settings/company-policies", t.companyPolicies)}
           {row("/app/settings/activity", activityCopy[lang].title)}
           {/* Review Nov 14 (AR-13, JR-4): the subscription has a way in while the workplace is in good standing. Only where

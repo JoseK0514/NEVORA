@@ -42,7 +42,8 @@ export default async function MyTimePage({searchParams}:{searchParams:Promise<{v
   // P3-WR-09: a Lead's own time uses the same layout as an Employee's.
   const corporate=session.role==='EMPLOYEE'||session.role==='LEAD';
   // Only the older time panel renders a pay calendar.
-  const pay = corporate ? null : await currentPayPeriod();
+  const brand = await currentBrand();
+  const pay = !corporate && brand.modules.payStatements ? await currentPayPeriod() : null;
 
   // Signature (phase 1): the band says today's date until the punches arrive; the payday line follows the Clocker note.
   const zone=await getWorkspace().then(workspace=>workspace.timeZone).catch(()=>'UTC');
@@ -53,7 +54,7 @@ export default async function MyTimePage({searchParams}:{searchParams:Promise<{v
   // Corporate (board E-PastTimecards): an Employee's Past timecards open on last week, Monday to Sunday.
   if(corporate&&view==='cards'&&!(params.start&&params.end)){const monday=addDays(weekStartFor(today),-7);period={startDate:monday,endDate:addDays(monday,6)};}
   // Hours belongs to the Pay tab when Pay is shown (back to Pay); otherwise Hours is its own tab (no back link). Same rules as the layout.
-  const [payroll,brand]=await Promise.all([payrollFeatureEnabled()?readPayrollCapabilities(proof):Promise.resolve(undefined),currentBrand()]);
+  const payroll = session.role === 'LEAD' && brand.modules.payStatements && payrollFeatureEnabled() ? await readPayrollCapabilities(proof) : undefined;
   // Corporate (Release 1): an Employee's Time is its own tab; a Lead's Hours still sits under Pay.
   const parent=session.role==='LEAD'&&mobileTabsForRole(session.role,payroll,{modules:brand.modules}).some(tab=>tab.href==='/app/my-pay')?{href:'/app/my-pay',label:t.pay}:null;
   // Corporate (Release 1): an Employee sees the kit page on every screen, so the older desktop panel isn't rendered.

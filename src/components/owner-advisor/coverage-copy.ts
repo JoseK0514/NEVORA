@@ -111,7 +111,7 @@ const en = {
     noAssignments: "This plan has no assignments to save.",
     hasPublished: "This plan includes a published schedule, so it can’t be saved from here. Review it in Scheduling.",
     compareAgain: "Compare day plans again before saving this plan.",
-    limited: "These plans come from a limited search, so a better one may exist. If the schedule changes, compare again. Added hours don’t show labor cost or savings.",
+    limited: "These plans come from a limited search, so a better one may exist. If the schedule changes, compare again.",
   },
 };
 export type CoverageCopy = typeof en;

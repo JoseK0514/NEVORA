@@ -2,7 +2,7 @@ import {isTrackedShiftHistory} from './employee-exchange-navigation';
 import type { UserRole } from "@/lib/domain";
 import type { NavIconName } from "@/components/nav-icon";
 import type { PayrollCapabilities } from './payroll/contracts';
-import { ALL_MODULES_ON, pathEnabled, type EnabledModules } from './workspace-presentation/modules';
+import { DEFAULT_MODULES, pathEnabled, type EnabledModules } from './workspace-presentation/modules';
 import { type WordSlots } from './workspace-presentation/words';
 
 /** Company choices that shape navigation (B2): modules that are off disappear
@@ -172,7 +172,7 @@ export function managementNavigationGroups(items: NavigationItem[], tools: Navig
  * orders the items the role already has (plus the team tools passed in), and anything unlisted stays under "More". */
 export function moreNavigationGroups(items: NavigationItem[], tools: NavigationItem[] = []) {
   const definitions = [
-    {label: 'Time and pay', hrefs: ['/app/timecards', '/app/timecards/corrections', '/app/payroll', '/app/payroll-export', '/app/reports']},
+    {label: items.some(item => item.href === '/app/payroll' || item.href === '/app/my-pay') ? 'Time and pay' : 'Time', hrefs: ['/app/timecards', '/app/timecards/corrections', '/app/payroll', '/app/payroll-export', '/app/reports']},
     {label: 'Planning', hrefs: ['/app/schedule/templates', '/app/schedule/settings', '/app/updates', '/app/availability', '/app/exchange', '/app/requests']},
     {label: 'Account', hrefs: ['/app/profile', '/app/my-pay', '/app/settings']},
   ];
@@ -230,7 +230,7 @@ export function activeNavigationHref(role: UserRole, path: string, payroll?: Pay
  */
 export function navigationForRole(role: UserRole, payroll?: PayrollCapabilities, input: NavContext | OperationalAuthorityView = {}): NavigationItem[] {
   const context:NavContext = 'state' in input ? {operational:input} : input;
-  const modules = context.modules ?? ALL_MODULES_ON;
+  const modules = context.modules ?? DEFAULT_MODULES;
   // B7 wording (NV-119): the people page is "Team" everywhere (its H1 and tab); the vocabulary preset stays in sentences.
   // Development (Nov 15): an Owner with billing enabled also gets Plan and billing (Phase 9: the card, as on More; the gear
   // is Settings).
@@ -297,7 +297,7 @@ export function mobileTabsForRole(role: UserRole, payroll?: PayrollCapabilities,
     // Direction B (Nov 6, 2026): shift swaps, open shifts and Availability go back to Schedule, so they light Schedule.
     const shiftPages = ["/app/exchange", "/app/exchange/swap", "/app/exchange/callout", "/app/availability"];
     const tabs: MobileTab[] = [home, { ...schedule, owns: [...schedule.owns, ...shiftPages] }, { href: "/app/my-time", label: "Time", icon: "clock", owns: ["/app/my-time", "/app/timecards"] }];
-    if (payroll?.enabled && (context.modules ?? ALL_MODULES_ON).payStatements) tabs.push({ href: "/app/my-pay", label: "Pay", icon: "receipt", owns: ["/app/my-pay"] });
+    if (payroll?.enabled && (context.modules ?? DEFAULT_MODULES).payStatements) tabs.push({ href: "/app/my-pay", label: "Pay", icon: "receipt", owns: ["/app/my-pay"] });
     return [...tabs, { ...requests, owns: requests.owns.filter(href => !shiftPages.includes(href)) }];
   }
   const authorized = new Set(navigationForRole(role, payroll, context).map(item=>item.href));
@@ -368,7 +368,7 @@ export type SectionTabGroup = { label: string; items: { href: string; label: str
  * rules the retired "Time and pay" row used. Timecards belongs to Time and is not one of them. A lone tab is no tab row. */
 export function payrollTabsFor(role: UserRole, payroll?: PayrollCapabilities, context: NavContext = {}): SectionTabGroup["items"] | null {
   if (role === "EMPLOYEE" || role === "LEAD") return null;
-  const modules = context.modules ?? ALL_MODULES_ON;
+  const modules = context.modules ?? DEFAULT_MODULES;
   const authorized = new Set(navigationForRole(role, payroll, context).map(item => item.href));
   if (payroll?.canConfigure) authorized.add("/app/settings/payroll");
   const items = [

@@ -12,7 +12,7 @@ it('external payroll settings preserve periods, history and scoped access withou
  const checks:string[]=[],errors:string[]=[],captures:string[]=[],geometry:unknown[]=[];let complete=false;
  const q=(text:string,values:unknown[]=[])=>app.database.executor.query({text,values});
  try{
-  await seedOwnedApp(app.database.executor);
+  await seedOwnedApp(app.database.executor,{payToolsEnabled:true});
   await q("INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id) VALUES('EXT-M','Fictional','Manager','555-0711','MANAGER','loc-1')");
   await q("INSERT INTO employee_credentials(employee_id,password_hash,must_change_password) VALUES('EXT-M',$1,false)",[await hashPassword(TEST_PASSWORD)]);await assignOwnedManagerCompanyAccess(app.database.executor,'EXT-M');
   for(const engine of ['chromium','webkit'] as const){

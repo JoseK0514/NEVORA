@@ -5,6 +5,7 @@ import {parseCompanyPolicySettings} from '../../../../lib/business-improvements/
 import {policyUIRows} from '../../../../test/fixtures/company-policy-history-ui';
 import Page from './page';
 const source=rs.hoisted(()=>({fail:false,rows:[] as unknown[]}));
+rs.mock('@/lib/workspace-presentation/current.server',()=>({moduleEnabled:async()=>false}));
 rs.mock('@/lib/auth/permissions',()=>({requireRoles:async()=>{}}));
 rs.mock('@/lib/auth/session',()=>({requireSessionMutationProof:async()=>({})}));
 rs.mock('@/lib/data/workspaces',()=>({getWorkspace:async()=>({timeZone:'America/Puerto_Rico'})}));

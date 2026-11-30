@@ -22,7 +22,7 @@ it('keeps authorized Employee tasks usable in actual coarse landscape, light und
  const q=<T=Record<string,unknown>>(text:string,values:unknown[]=[])=>app.database.executor.query<T>({text,values});
  const results:unknown[]=[],failures:unknown[]=[],selectionControls:unknown[]=[];let browser:{close():Promise<void>}|undefined;
  try{
-  await seedOwnedApp(app.database.executor);
+  await seedOwnedApp(app.database.executor,{payToolsEnabled:true});
   for(const [index,engine]of ['chromium','webkit','firefox'].entries()){
    const f=await seedOwnedScenario(app.database.executor,'CLOSURE'+index,index),[actor,peer]=f.actors;
    await q("UPDATE employees SET role='EMPLOYEE' WHERE id=ANY($1::text[])",[f.actors]);

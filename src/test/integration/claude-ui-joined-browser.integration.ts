@@ -20,7 +20,7 @@ it.each(['chromium','webkit'].flatMap(engine => ['external','native_provisional'
   let complete=false,leaseControl:Record<string,unknown>|null=null;
   try{
     rs.stubEnv('NEVORA_PAYROLL_ENABLED','true');
-    await seedOwnedApp(app.database.executor);const fixture=await seedPayrollFixture(app.database.executor,{breaks:true,automaticPublish:false});
+    await seedOwnedApp(app.database.executor,{payToolsEnabled:true});const fixture=await seedPayrollFixture(app.database.executor,{breaks:true,automaticPublish:false});
     const observe=(view:any)=>{view.setDefaultTimeout(20000);view.on('pageerror',(e:Error)=>errors.push(view.url()+' '+e.stack));view.on('requestfailed',(r:any)=>network.push({event:'failed',url:r.url(),failure:r.failure()?.errorText}));};observe(page);
     await context.route('**/*',async(route:{request():{url():string};abort():Promise<void>;continue():Promise<void>})=>{const url=new URL(route.request().url());if(['http:','https:'].includes(url.protocol)&&url.origin!==app.url){external.push(url.origin);await route.abort();}else await route.continue();});
     // Each workflow opens in an authenticated tab. Existing navigation suites cover route transitions; no page error is filtered.

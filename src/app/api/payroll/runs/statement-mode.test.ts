@@ -7,6 +7,7 @@ rs.mock('@/lib/auth/session', () => ({
   getSession: async () => ({id: 'owner'}),
   requireSessionMutationProof: async () => ({employee: {id: 'owner', role: 'OWNER'}}),
 }));
+rs.mock('@/lib/workspace-presentation/current.server', () => ({moduleEnabled: async () => true}));
 rs.mock('@/lib/payroll/service', () => ({
   command: service.commands, runs: service.reads,
   readPayrollCapabilities: async () => ({canReview: service.canReview}),

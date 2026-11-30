@@ -9,14 +9,14 @@ import {
   mergeSettings, parseLogoCommand, parsePresentationCommand, presentationCommandHash, readSettings,
   type PresentationSettings,
 } from "./model";
-import { ALL_MODULES_ON, enabledModules, type EnabledModules, type ModuleBlockers, type ModuleId } from "./modules";
+import { DEFAULT_MODULES, enabledModules, type EnabledModules, type ModuleBlockers, type ModuleId } from "./modules";
 import type { WordPresetId } from "./words";
 import { communicationDevelopmentAllowedSql } from "../communications/sql";
 
 export type PresentationRevision = { operationId: string; revision: number; changedAt: string; changedKeys: string[]; settings: PresentationSettings };
 export type ActiveBrand = { style: Record<string, string> | undefined; tokens: BrandTokens | null; logoAssetId: string | null; revision: number };
 export type ActivePresentation = ActiveBrand & { modules: EnabledModules; words: WordPresetId };
-const NO_PRESENTATION: ActivePresentation = { style: undefined, tokens: null, logoAssetId: null, revision: 0, modules: ALL_MODULES_ON, words: "standard" };
+const NO_PRESENTATION: ActivePresentation = { style: undefined, tokens: null, logoAssetId: null, revision: 0, modules: DEFAULT_MODULES, words: "standard" };
 
 /**
  * Reads the latest stored presentation. The default mode falls back on any read
@@ -33,10 +33,10 @@ export async function readActivePresentation(workspaceId: string, executor: SqlE
       values: [workspaceId],
     });
     const held = rows[0]?.updatesLive === false;
-    if (!rows[0] || rows[0].revision === null || rows[0].revision === undefined) return held ? { ...NO_PRESENTATION, modules: { ...ALL_MODULES_ON, updates: false } } : NO_PRESENTATION;
+    if (!rows[0] || rows[0].revision === null || rows[0].revision === undefined) return held ? { ...NO_PRESENTATION, modules: { ...DEFAULT_MODULES, updates: false } } : NO_PRESENTATION;
     const settings = readSettings(rows[0].settings);
     const style = brandStyle(settings.brand.tokens);
-    const modules = enabledModules(settings.modules?.disabled);
+    const modules = enabledModules(settings.modules?.disabled, settings.modules?.payToolsEnabled);
     return { style, tokens: style ? settings.brand.tokens : null, logoAssetId: settings.brand.logoAssetId, revision: rows[0].revision,
       modules: held ? { ...modules, updates: false } : modules, words: settings.words?.preset ?? "standard" };
   } catch (error) {

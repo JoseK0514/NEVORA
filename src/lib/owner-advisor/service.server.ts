@@ -7,6 +7,7 @@ import { readOperationalInsights } from "./operational-insights.server";
 import { addDays } from "@/lib/date-utils";
 import { memoryDay } from "./memory";
 import "server-only";
+import { attendanceReviewSummary } from "./workflow-contracts";
 import type { SqlExecutor } from "@/lib/notifications/types";
 import type { SessionMutationProof } from "@/lib/shift-changes/types";
 import { admitOwner, checkOwner } from "./authority.server";
@@ -120,9 +121,10 @@ export async function advisorService(
         ? "Here are day plans to compare with the current schedule. Each plan is a separate option, so pick one rather than mixing them. Check the time each one leaves uncovered and any locations left out. Nothing was saved or published, and nobody was notified."
         : command.tool.name === "coverage_proposals"
         ? `Prepared ${result.proposals?.length ?? 0} coverage options from the current schedule, including drafts. Nothing has been saved. Review each exact replacement in Scheduling; other requirements may remain open.${result.partial ? " Some information or options are unavailable or omitted." : ""}`
+        : result.periodReview?.payroll.state === "disabled" ? attendanceReviewSummary[command.tool.args.language]
         : command.tool.args.language === "es"
-          ? "Revise las excepciones registradas del período. La preparación de nómina sigue sin verificar; abra Nómina para comprobar las reglas y los datos actuales. No se modificó ningún registro."
-          : "Review the period's recorded exceptions. Payroll readiness remains unverified; open Payroll to verify current rules and inputs. No records were changed.",
+          ? "Revisa las excepciones del período en las tarjetas de tiempo y los datos financieros en Nómina."
+          : "Review the period’s exceptions in Timecards and the financial records in Payroll.",
       sources: result.sources, ...(result.legalResearch ? { legalResearch: result.legalResearch } : {}), ...(result.proposals ? { proposals: result.proposals } : {}), ...(result.periodReview ? { periodReview: result.periodReview } : {}), ...(result.coveragePlans ? { coveragePlans: result.coveragePlans } : {}),
     }, ...(await observation()) };
   }

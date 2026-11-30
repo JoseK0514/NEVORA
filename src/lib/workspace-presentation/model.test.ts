@@ -2,7 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { DEFAULT_TOKENS } from "./derive";
 import { inspectLogo, LOGO_MAX_BYTES } from "./logo";
 import { DEFAULT_BRAND, brandSettings, mergeSettings, parseLogoCommand, parsePresentationCommand, presentationCommandHash, readSettings, storedBrand, storedModules } from "./model";
-import { ALL_MODULES_ON, MODULES, blockerText, enabledModules, moduleForPath, pathEnabled } from "./modules";
+import { DEFAULT_MODULES, ALL_MODULES_ON, MODULES, blockerText, enabledModules, moduleForPath, pathEnabled } from "./modules";
 import { WORD_PRESETS, lower, wordPreset } from "./words";
 
 const op = "3f1c2b9e-1a2b-4c3d-8e9f-0a1b2c3d4e5f";
@@ -94,6 +94,23 @@ describe("mergeSettings", () => {
     expect(brand.brand.tokens).toBeNull();
   });
 
+  it("only opens pay after a specific Owner choice and retains it through unrelated edits", () => {
+    const legacy = { version: 1, brand: DEFAULT_BRAND, modules: { disabled: [] } };
+    const modules = { operationId: op, expectedRevision: 0, section: "modules" as const, disabled: [] };
+    expect(storedModules(null).payStatements).toBe(false);
+    expect(storedModules(legacy).payStatements).toBe(false);
+    expect(storedModules(mergeSettings(legacy, modules)).payStatements).toBe(false);
+    const enabled = mergeSettings(legacy, parsePresentationCommand({ ...modules, payToolsEnabled: true }));
+    expect(storedModules(enabled).payStatements).toBe(true);
+    expect(storedModules(mergeSettings(enabled, { ...modules, disabled: ["updates"] })).payStatements).toBe(true);
+    const off = mergeSettings(enabled, { ...modules, disabled: ["payStatements"] });
+    expect(storedModules(off).payStatements).toBe(false);
+    expect(storedModules(mergeSettings(off, modules)).payStatements).toBe(false);
+    expect(storedModules({ ...legacy, modules: { disabled: [], payToolsEnabled: "true" } }).payStatements).toBe(false);
+    expect(() => parsePresentationCommand({ ...modules, payToolsEnabled: 1 })).toThrow();
+    expect(() => parsePresentationCommand({ ...modules, disabled: ["payStatements"], payToolsEnabled: true })).toThrow();
+  });
+
   it("stores a reset or a grey seed as the default", () => {
     expect(brandSettings(null, null).tokens).toBeNull();
     const grey = brandSettings("#808080", null);
@@ -109,8 +126,8 @@ describe("mergeSettings", () => {
       .toEqual({ tokens: DEFAULT_TOKENS, logoAssetId: null, seed: "#077572" });
     expect(readSettings({ version: 1, brand: {}, words: { preset: "x" }, modules: { disabled: ["breaks", "nope"] } }))
       .toEqual({ version: 1, brand: DEFAULT_BRAND, modules: { disabled: ["breaks"] } });
-    expect(storedModules({ version: 1, brand: {}, modules: { disabled: ["updates"] } })).toEqual({ ...ALL_MODULES_ON, updates: false });
-    expect(storedModules(null)).toEqual(ALL_MODULES_ON);
+    expect(storedModules({ version: 1, brand: {}, modules: { disabled: ["updates"] } })).toEqual({ ...DEFAULT_MODULES, updates: false });
+    expect(storedModules(null)).toEqual(DEFAULT_MODULES);
   });
 });
 
@@ -121,7 +138,12 @@ describe("modules", () => {
     expect(moduleForPath("/app/requests/hub")).toBeNull();
     expect(moduleForPath("/app/exchange/swap")).toBe("marketplace");
     expect(moduleForPath("/app/updates/compose")).toBe("updates");
-    expect(moduleForPath("/app/my-pay")).toBe("payStatements");
+    for (const path of ["/app/my-pay", "/app/payroll", "/app/payroll/run", "/app/settings/payroll", "/app/payroll-export/paid-time"]) {
+      expect(moduleForPath(path)).toBe("payStatements");
+      expect(pathEnabled(path)).toBe(false);
+      expect(pathEnabled(path, ALL_MODULES_ON)).toBe(true);
+    }
+    expect(moduleForPath("/app/payroll-export")).toBeNull();
     expect(moduleForPath("/app/settings/breaks")).toBe("breaks");
     expect(moduleForPath("/app/updatesx")).toBeNull();
     expect(moduleForPath("/app/schedule")).toBeNull();
@@ -130,7 +152,7 @@ describe("modules", () => {
   });
 
   it("ignores unknown ids and explains blockers", () => {
-    expect(enabledModules(["timeOff", "kudos", 7])).toEqual({ ...ALL_MODULES_ON, timeOff: false });
+    expect(enabledModules(["timeOff", "kudos", 7])).toEqual({ ...DEFAULT_MODULES, timeOff: false });
     expect(blockerText("timeOff", 1)).toBe("1 request for time off is waiting for a decision. Decide it first.");
     expect(blockerText("marketplace", 3)).toBe("3 shift requests (swaps, cover and can’t work) are still open. Let them finish first.");
     for (const m of MODULES) expect(m.offNote.length).toBeGreaterThan(20);

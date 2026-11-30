@@ -53,11 +53,11 @@ type HowTo = { href: string; title: string; icon?: ReactNode };
 async function howTo(role: UserRole, proof: SessionMutationProof, t: Words): Promise<HowTo[]> {
   try {
     const manager = isManagerRole(role);
-    const [operational, payroll, brand] = await Promise.all([
+    const [operational, brand] = await Promise.all([
       manager ? readOperationalAuthority(proof) : Promise.resolve(undefined),
-      payrollFeatureEnabled() ? readPayrollCapabilities(proof) : Promise.resolve(undefined),
       currentBrand(),
     ]);
+    const payroll = brand.modules.payStatements && payrollFeatureEnabled() ? await readPayrollCapabilities(proof) : undefined;
     const has = new Set(navigationForRole(role, payroll, { operational, modules: brand.modules }).map(entry => entry.href));
     const open = (href: string) => pathEnabled(href, brand.modules);
     if (manager) {

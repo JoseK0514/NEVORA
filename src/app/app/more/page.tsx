@@ -113,14 +113,14 @@ export default async function MorePage() {
   if (session.role === "EMPLOYEE" || session.role === "LEAD") return <EmployeeMoreCorp firstName={session.firstName} lastName={session.lastName} workspaceName={(await getWorkspace()).name} />;
   if (!isManagerRole(session.role)) redirect("/app");
   const proof = await requireSessionMutationProof();
-  const [operational, payroll, brand, workspace, lang] = await Promise.all([
+  const [operational, brand, workspace, lang] = await Promise.all([
     readOperationalAuthority(proof),
-    payrollFeatureEnabled() ? readPayrollCapabilities(proof) : Promise.resolve(undefined),
     currentBrand(),
     getWorkspace(),
     readPageLang(),
   ]);
   const W = SHELL_WORDS[lang], L = (text: string) => navLabel(text, lang);
+  const payroll = brand.modules.payStatements && payrollFeatureEnabled() ? await readPayrollCapabilities(proof) : undefined;
   const words = wordPreset(brand.words).en;
   const navigation = navigationForRole(session.role, payroll, { operational, modules: brand.modules, words, ownerAdvisorEnabled: readFeatureFlags(process.env).ownerAdvisor, managerAdvisorEnabled: readFeatureFlags(process.env).managerAdvisor });
   const has = (href: string) => navigation.some(entry => entry.href === href);

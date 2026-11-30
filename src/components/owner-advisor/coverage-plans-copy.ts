@@ -101,7 +101,7 @@ export const copy = {
     // src/components/owner-advisor/coverage-plans.tsx:82
     compareAgain: "Compare day plans again before saving this plan.",
     // src/components/owner-advisor/coverage-plans.tsx:84
-    limited: "These plans come from a limited search, so a better one may exist. If the schedule changes, compare again. Added hours don’t show labor cost or savings.",
+    limited: "These plans come from a limited search, so a better one may exist. If the schedule changes, compare again.",
     // src/components/owner-advisor/coverage-plans.tsx:51
     noScheduledShifts: "No shifts are on the schedule for this day yet.",
     // src/components/owner-advisor/coverage-plans.tsx:51
@@ -249,7 +249,7 @@ export const copy = {
     // src/components/owner-advisor/coverage-plans.tsx:82
     compareAgain: "Compara de nuevo los planes del día antes de guardar este plan.",
     // src/components/owner-advisor/coverage-plans.tsx:84
-    limited: "Estos planes salen de una búsqueda limitada, así que puede existir uno mejor. Si el horario cambia, compara de nuevo. Las horas añadidas no muestran costo laboral ni ahorros.",
+    limited: "Estos planes salen de una búsqueda limitada, así que puede existir uno mejor. Si el horario cambia, compara de nuevo.",
     // src/components/owner-advisor/coverage-plans.tsx:51
     noScheduledShifts: "Todavía no hay turnos en el horario de ese día.",
     // src/components/owner-advisor/coverage-plans.tsx:51

@@ -53,7 +53,7 @@ const MANAGEMENT: Entry[] = [
   // PTO screens: one person's time off balance (balances, then the history).
   [/^\/app\/employees\/[^/]+\/time-off$/, { ...detail, title: "Time off balance", cards: [{ head: true, rows: 2 }, { head: true, rows: 3 }] }],
   // SCRUM-214: one person's pay rates (rates now, then the history).
-  [/^\/app\/employees\/[^/]+\/pay$/, { ...detail, title: "Pay rate", cards: [{ head: true, rows: 3 }, { head: true, rows: 2 }] }],
+  [/^\/app\/employees\/[^/]+\/pay$/, { ...detail, title: "Team", cards: [{ head: true, rows: 3 }, { head: true, rows: 2 }] }],
   [/^\/app\/employees\/[^/]+\/restrictions$/, { ...detail, title: "When they can be scheduled", cards: [{ head: true, rows: 7 }, { head: true, lines: 2 }] }],
   // One person's Clocker PIN (Phase 6): back row, the title and the person's name (band 224), one form card.
   [/^\/app\/employees\/[^/]+\/clocker-pin$/, { ...detail, title: "Clocker PIN", cards: [{ head: true, lines: 4 }] }],
@@ -62,7 +62,7 @@ const MANAGEMENT: Entry[] = [
   ["/app/employees", { sub: true, strip: true, action: true, band: "strip", frame: "rail-desktop", cards: [{ rows: 8, avatar: true }, { rail: true, rows: 5 }] }],
   // Christmas bonus hours (opened from Insights): back row, title and the bonus year line with the year pill, then the
   // three cards the page has (Review 30, D20): the note and the two dates, the four counts, then people (no avatars).
-  ["/app/reports/christmas-bonus", { ...detail, action: true, title: "Christmas bonus hours", cards: [{ lines: 3, rows: 2 }, { head: true, stats: 4 }, { head: true, rows: 5 }] }],
+  ["/app/reports/christmas-bonus", { ...detail, action: true, title: "Insights", cards: [{ lines: 3, rows: 2 }, { head: true, stats: 4 }, { head: true, rows: 5 }] }],
   ["/app/reports", { title: "Insights", band: "short", frame: "wide", lift: false, cards: [{ head: true, stats: 3 }, { head: true, lines: 3 }] }],
   ["/app/updates/compose", titled],
   [/^\/app\/updates\/.+/, form],

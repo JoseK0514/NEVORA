@@ -1,3 +1,5 @@
+import {redirect} from "next/navigation";
+import {moduleEnabled} from "@/lib/workspace-presentation/current.server";
 import {scopedObservation} from '@/lib/company-access/observation';
 import {ScopedReadFrame} from '@/components/company-access/scoped-read-frame';
 import {requireSession,requireSessionMutationProof} from '@/lib/auth/session';
@@ -18,7 +20,8 @@ import { readPageLang } from '@/lib/i18n/page-lang.server';
 import { copy as pageWording } from './page-copy';
 
 export async function generateMetadata() {
-  return { title: pageWording[await readPageLang()].christmasBonus };
+  const t = pageWording[await readPageLang()];
+  return { title: await moduleEnabled("payStatements") ? t.christmasBonus : t.insights };
 }
 
 /** Insights' Christmas bonus hours: the same authority as Insights (Owners and Managers with current company-wide
@@ -26,6 +29,7 @@ export async function generateMetadata() {
  * is America/Puerto_Rico read it. The year defaults to the latest completed bonus year in the business time zone. */
 export default async function ChristmasBonusPage({searchParams}:{searchParams:Promise<{year?:string}>}){
   const session=await requireSession();
+  if (!(await moduleEnabled("payStatements"))) redirect("/app/reports");
   // Rondo Spanish (G98): the person's language (their saved choice, else the sign-in cookie or the browser's); a failed
   // read is English.
   const proof=await requireSessionMutationProof();

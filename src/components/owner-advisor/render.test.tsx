@@ -1,5 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { renderToStaticMarkup } from "react-dom/server";
+import { PresentationProvider } from "@/components/presentation-context";
+import { ALL_MODULES_ON, DEFAULT_MODULES } from "@/lib/workspace-presentation/modules";
 import { AdvisorScreen } from "./advisor";
 import { initialView } from "./controller";
 import { parseSnapshot } from "./public-response";
@@ -46,7 +48,7 @@ it("offers both explicit workflows without a provider and renders server-owned e
     text: "Prepared options", sources: [], proposals: [{ employeeName: "Fictional Ana", locationId: "L1", locationName: "North", date: "2026-10-22", startTime: "08:00", endTime: "12:00", positionName: "Barista", isDesignatedLead: false, scheduledHours: 12, targetHours: 20, publication: "DRAFT", review: "abc123" }],
   } }} actions={actions} />);
   expect(html).toContain("Prepare coverage options");
-  expect(html).toContain("Review attendance and payroll");
+  expect(html).toContain(">Review attendance<");
   expect(html).toContain("Fictional Ana");
   expect(html).toContain('/app/schedule/new?review=abc123');
   expect(html).toContain("Draft assignment");
@@ -217,7 +219,7 @@ describe("the page in Spanish", async () => {
       text: "Prepared options", sources: [], proposals: [{ employeeName: "Fictional Ana", locationId: "L1", locationName: "North", date: "2026-10-22", startTime: "08:00", endTime: "12:00", positionName: null, isDesignatedLead: true, scheduledHours: 12, targetHours: null, publication: "DRAFT", review: "abc123" }],
     } }} actions={actions} /></AdvisorLangProvider>);
     for (const text of ["Plan semanal", "Conocimiento de la empresa", "Registros del negocio", "Resumen en vivo", "Actualizar historial", "Prepara tu próximo paso", "Preparar opciones de cobertura",
-      "Revisar asistencia y nómina", "Idioma de la revisión", '<option value="es" selected="">Español</option>', "Las respuestas a preguntas escritas están desactivadas", "Conversación anterior",
+      ">Revisar asistencia<", "Idioma de la revisión", '<option value="es" selected="">Español</option>', "Las respuestas a preguntas escritas están desactivadas", "Conversación anterior",
       "Tu pregunta", "0/2000 caracteres", ">Preguntar<", "Prioridades del dueño", "Guardar prioridades",
       "Propuestas de cobertura", "jue, 22 oct", "Personal", "Líder de turno", "meta: sin definir", "Asignación en borrador", "Revisar el reemplazo exacto",
       "El resumen operativo actual no está disponible."]) expect(html, text).toContain(text);
@@ -240,10 +242,14 @@ describe("the page in Spanish", async () => {
   });
   it("keeps a period review in its own language: an English review on a Spanish page, a Spanish one with tú and localidad", () => {
     const period = (language: "en" | "es") => ({ startDate: "2026-10-01", endDate: "2026-10-07", language, observedAt: "2026-10-22T12:00:00Z", readiness: "unverified" as const, partial: false,
-      attendance: { state: "ready" as const, total: 1, employees: [{ name: "Fictional Luis", state: "NEEDS_REVIEW", revision: 2, locations: [], issues: ["no_records"], historical: false }] },
+      attendance: { state: "ready" as const, total: 1, employees: [{ name: "Fictional Luis", state: "NEEDS_REVIEW", revision: 2, locations: [], issues: ["no_records", "missing_shift_disposition"], historical: false }] },
       payroll: { state: "ready" as const, runs: [{ id: "r1", revision: 1, startDate: "2026-10-01", endDate: "2026-10-07", status: "BLOCKED", ruleRevision: null, superseded: false, coverageComplete: false, codes: ["SETTINGS_REQUIRED"] }] } });
-    const render = (language: "en" | "es") => renderToStaticMarkup(<AdvisorScreen lang="es" tools={{ weekly: true, knowledge: true, business: true }}
-      view={{ ...initialView, snapshot, answer: { text: "x", sources: [], periodReview: period(language) } }} actions={actions} />);
+    const render = (language: "en" | "es", payEnabled = true) => renderToStaticMarkup(<PresentationProvider modules={payEnabled ? ALL_MODULES_ON : DEFAULT_MODULES}><AdvisorScreen lang="es" tools={{ weekly: true, knowledge: true, business: true, payroll: true }}
+      view={{ ...initialView, snapshot, answer: { text: "x", sources: [{ label: "Payroll", href: "/app/payroll", observedAt: "2026-10-22T12:00:00Z" }], periodReview: period(language) } }} actions={actions} /></PresentationProvider>);
+    const off = render("es", false);
+    expect(off).toContain("Fictional Luis");
+    expect(off).toContain("Un turno publicado necesita una revisión de horas.");
+    expect(off).not.toMatch(/nómina|payroll|Bloqueado/i);
     const es = render("es");
     for (const text of ["Excepciones del período", "1–7 oct", "Sin localidad registrada en el período", "Necesita revisión", "revisa la población del período", "Estado registrado: Bloqueado",
       "La cobertura de localidades está incompleta.", "Revisa las correcciones", "No se infieren ponches", "Visto"]) expect(es, text).toContain(text);

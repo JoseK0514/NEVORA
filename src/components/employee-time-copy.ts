@@ -26,6 +26,7 @@ const en = {
   zone: (place: string) => `${place} time`,
   // Today and entries
   today: 'Today', recordedTime: 'Recorded time', breakTime: 'Break time',
+  recordedHoursIncludeBreaks: 'Recorded hours include breaks.',
   todaysTotals: 'Today’s totals. Hours include breaks and aren’t payroll hours.', noPunchesToday: 'No recorded punches today.',
   recentEntries: 'Recent entries', entries: (n: number) => `${n} ${n === 1 ? 'entry' : 'entries'}`,
   showingAll: (n: number) => `Showing ${n} earlier ${n === 1 ? 'entry' : 'entries'}`,
@@ -92,6 +93,7 @@ const es: typeof en = {
   placeholderStamp: approvedEmployeeTimePanel.es.oct00000AM, recordedOnly: approvedEmployeeTimePanel.es.recordedPunchesOnly, recordDetails: 'Detalles del registro',
   zone: (place: string) => `Hora de ${place}`,
   today: approvedEmployeeTimePanel.es.today, recordedTime: approvedEmployeeTimePanel.es.recordedTime, breakTime: approvedEmployeeTimePanel.es.breakTime,
+  recordedHoursIncludeBreaks: 'Las horas registradas incluyen los descansos.',
   todaysTotals: approvedEmployeeTimePanel.es.todaySTotalsHoursIncludeBreaksAndArenTPayroll, noPunchesToday: approvedEmployeeTimePanel.es.noRecordedPunchesToday,
   recentEntries: approvedEmployeeTimePanel.es.recentEntries, entries: (n: number) => `${n} ${n === 1 ? 'registro' : 'registros'}`,
   showingAll: (n: number) => `Se ${n === 1 ? 'muestra' : 'muestran'} ${n} ${n === 1 ? 'registro anterior' : 'registros anteriores'}`,

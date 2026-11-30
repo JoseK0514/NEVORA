@@ -26,10 +26,10 @@ function visit(children: ReactNode): ReactElement<Record<string, unknown>>[] {
   if (!actualReact.isValidElement<Record<string, unknown>>(children)) return [];
   return [children, ...visit(children.props.children as ReactNode)];
 }
-function draw(blockers = {}) {
+function draw(blockers = {}, disabled: ("payStatements" | "timeOff")[] = ["payStatements"]) {
   host.index = 0;
   host.effects = [];
-  return visit(FeaturesEditor({ revision: 1, preset: "standard", disabled: [], payrollEnabled: false, blockers }));
+  return visit(FeaturesEditor({ revision: 1, preset: "standard", disabled, blockers }));
 }
 const toggle = (nodes: ReturnType<typeof draw>) => nodes.find(n => n.type === SwitchRowB && n.props.id === "module-timeOff")!.props;
 
@@ -81,16 +81,36 @@ it.each(["en", "es"] as const)("saves vocabulary and pauses intake with waiting 
   const result = draw(blockers);
   expect(toggle(result).checked).toBe(false);
   expect(result.find(n => n.type === RadioRowB && n.props.value === "retail")?.props.checked).toBe(true);
-  expect(result.find(n => n.type === SwitchRowB && n.props.id === "module-payStatements")?.props.disabled).toBe(true);
+  expect(result.find(n => n.type === SwitchRowB && n.props.id === "module-payStatements")?.props.disabled).toBe(false);
   expect(result.find(n => n.props.href === "/app/requests?tab=pending")).toBeDefined();
   expect(result.find(n => n.props.href === "/app/exchange?tab=pending")).toBeDefined();
   expect(send.mock.calls.map(call => JSON.parse(String(call[1].body)))).toMatchObject([
     { section: "words", expectedRevision: 1, preset: "retail" },
-    { section: "modules", expectedRevision: 2, disabled: ["timeOff"] },
+    { section: "modules", expectedRevision: 2, disabled: ["timeOff", "payStatements"] },
   ]);
+  expect(JSON.parse(String(send.mock.calls[1][1].body))).not.toHaveProperty("payToolsEnabled");
   host.effects.forEach(effect => effect());
   await rs.advanceTimersByTimeAsync(850);
   expect(send).toHaveBeenCalledTimes(2);
+});
+
+it.each(["en", "es"] as const)("sends explicit owner consent only when changing the pay switch in %s", async lang => {
+  host.lang = lang;
+  rs.useFakeTimers();
+  rs.stubGlobal("window", { setTimeout, clearTimeout });
+  const send = rs.fn(() => new Promise<Response>(() => {}));
+  rs.stubGlobal("fetch", send);
+  const row = draw({}, ["payStatements"]).find(n => n.type === SwitchRowB && n.props.id === "module-payStatements")!;
+  expect(row.props).toMatchObject({ disabled: false, checked: false });
+  expect(row.props.label).toBe(lang === "en" ? "Pay tools" : "Herramientas de pago");
+  expect(row.props.description).toMatch(lang === "en" ? /estimates/ : /estimado/);
+  (row.props.onChange as () => void)();
+  draw({}, ["payStatements"]);
+  host.effects.forEach(effect => effect());
+  await Promise.resolve();
+  expect(send).toHaveBeenCalledWith("/api/workspace-presentation", expect.objectContaining({
+    body: expect.stringContaining('"payToolsEnabled":true')
+  }));
 });
 
 it('starts saving before navigating away can cancel a newly selected setting', async () => {

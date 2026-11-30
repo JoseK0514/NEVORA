@@ -1,5 +1,8 @@
 export const copy = {
   en: {
+    matchFileTemplate: "Match the column names and employee IDs to the system that will open this file.",
+    destinationSystem: "Destination system",
+    matchEmployeeIds: "Use the employee IDs required by your file template.",
     // src/components/payroll-export-mapping.tsx:12
     nevoraEmployeeID: "NEVORA employee ID",
     // src/components/payroll-export-mapping.tsx:12
@@ -85,6 +88,9 @@ export const copy = {
     mmDDYYYY: "MM/DD/YYYY",
   },
   es: {
+    matchFileTemplate: "Usa los nombres de columna y los identificadores que requiere el sistema de destino.",
+    destinationSystem: "Sistema de destino",
+    matchEmployeeIds: "Usa los identificadores de empleados que requiere la plantilla del archivo.",
     // src/components/payroll-export-mapping.tsx:12
     nevoraEmployeeID: "ID del empleado en NEVORA",
     // src/components/payroll-export-mapping.tsx:12

@@ -6,7 +6,7 @@ import {policyUIRows,policyUISettings} from '../test/fixtures/company-policy-his
 import {CompanyPolicyEditor,buildPolicySettings,CurrentPolicyRules} from './company-policy-editor';
 rs.mock('next/navigation',()=>({useRouter:()=>({refresh:()=>{}})}));
 const locations=[{id:'loc-1',name:'Northside',active:true}];
-const render=(rows=policyUIRows())=>renderToStaticMarkup(<CompanyPolicyEditor history={projectCompanyPolicyHistory(rows)} locations={locations} timeZone="America/Puerto_Rico"/>);
+const render=(rows=policyUIRows(),payTools=true)=>renderToStaticMarkup(<CompanyPolicyEditor payTools={payTools} history={projectCompanyPolicyHistory(rows,payTools)} locations={locations} timeZone="America/Puerto_Rico"/>);
 describe('Owner policy history display',()=>{
  it('uses the numerical current revision and keeps malformed older history readable',()=>{
   const html=render();expect(html).toContain('c-row__value--soft">Revision 3<');expect(html).toContain('Revision 2');/* B7 wording (NV-122): main text says "version"; History keeps revision numbers */expect(html).toContain('This version can’t be used');expect(html).toContain('Change details unavailable');expect(html).toContain('value="9"');expect(html).not.toContain('NEVER_RENDER_INVALID_PRIVATE_PAYLOAD');expect(html).not.toContain('private-invalid-key-metadata');
@@ -94,4 +94,18 @@ it('explains that attendance rules do not send reminders and links to their revi
     expect(html).toContain(lang === 'en' ? 'Review clock-ins' : 'Revisar ponches');
     expect(html).toContain(lang === 'en' ? 'do not send automatic clock-in or clock-out reminders' : 'No envían recordatorios automáticos de ponche de entrada o salida');
   }
+});
+
+it('keeps attendance and overtime controls while hiding private pay sections and historic fields',()=>{
+ const html=render(policyUIRows(),false);
+ expect(html).toContain('name="overtimeRisk.threshold"');
+ expect(html).toContain('name="lateness.threshold"');
+ for (const text of ['Labor settings','12.125 USD','900.50 USD','owner-method','They never change pay']) expect(html).not.toContain(text);
+});
+
+it('holds alert-only repair when the historical version contains unfamiliar private inputs',()=>{
+ const html=render(policyUIRows(false),false);
+ expect(html).toContain('full policy review');
+ expect(html).not.toContain('Start from version 1');
+ expect(html).not.toContain('private labor');
 });

@@ -19,6 +19,8 @@ import {
 import "./advisor.css";
 import { bindAdvisorLifecycle } from "./lifecycle";
 import { AttentionSection } from "./attention";
+import { usePresentation } from "@/components/presentation-context";
+import { moduleForPath } from "@/lib/workspace-presentation/modules";
 import { WorkflowControls, WorkflowResults } from "./workflows";
 import { NotebookPanel } from "./notebook-panel";
 import { CoverageActionPanel } from "./coverage-actions";
@@ -31,7 +33,7 @@ import { ADVISOR_COPY, type AdvisorCopy } from "./advisor-messages";
 import type { NotebookEdit } from "@/lib/owner-advisor/notebook";
 import type { AttentionDisposition } from "@/lib/owner-advisor/briefing-contracts";
 /** Rondo's three other pages, as rows with their glyphs (the band no longer carries floating pills). */
-type GuidedTools = { weekly: boolean; knowledge: boolean; business: boolean };
+type GuidedTools = { weekly: boolean; knowledge: boolean; business: boolean; payroll?: boolean };
 const TOOLS: { key: keyof GuidedTools; href: string; icon: ReactNode }[] = [
   { key: "weekly", href: "/app/ai-manager/weekly", icon: <CalendarDotsIcon weight="bold" /> },
   { key: "knowledge", href: "/app/ai-manager/knowledge", icon: <BookOpenTextIcon weight="bold" /> },
@@ -89,6 +91,8 @@ export function AdvisorScreen({
   const hookLang = useAdvisorLang();
   const lang = langProp ?? hookLang;
   const t = ADVISOR_COPY[lang].screen;
+  const { modules } = usePresentation();
+  const payReviewEnabled = Boolean(tools.payroll && modules.payStatements);
   const current = view.snapshot;
   const disabled = !current || !!view.busy || view.uncertain;
   const saved = current?.notebook?.state === "ready" ? current.notebook.notebook : undefined;
@@ -145,9 +149,9 @@ export function AdvisorScreen({
                   <article className="oa-answer" aria-label={t.latestAnswer}>
                     <h3 className="oa-sub">{t.answerTitle}</h3>
                     {view.answer.context?.notebookRevision !== undefined && view.answer.context.notebookRevision !== null && view.answer.context.notebookRevision !== saved?.revision && <BCallout tone="amber">{t.contextChanged}</BCallout>}
-                    <p className="oa-plain oa-answer__text">{comparisonPredatesSave(view.answer.coveragePlans, coverage?.view.lastSavedAt) && <strong>{t.earlierComparison}</strong>}{view.answer.text}</p>
-                    <WorkflowResults answer={view.answer} reviewCoverage={actions.reviewCoverage} lastSavedAt={coverage?.view.lastSavedAt} clock={clock} lang={lang} />
-                    <Sources sources={view.answer.sources} evidence={view.answer.businessEvidence} clock={clock} t={t} lang={lang} />
+                    <p className="oa-plain oa-answer__text">{comparisonPredatesSave(view.answer.coveragePlans, coverage?.view.lastSavedAt) && <strong>{t.earlierComparison}</strong>}{view.answer.periodReview && view.answer.periodReview.payroll.state !== "disabled" && !payReviewEnabled ? ADVISOR_COPY[view.answer.periodReview.language].period.attendanceSummary : view.answer.text}</p>
+                    <WorkflowResults payReviewEnabled={payReviewEnabled} answer={view.answer} reviewCoverage={actions.reviewCoverage} lastSavedAt={coverage?.view.lastSavedAt} clock={clock} lang={lang} />
+                    <Sources sources={payReviewEnabled ? view.answer.sources : view.answer.sources.filter(source => moduleForPath(source.href) !== "payStatements")} evidence={view.answer.businessEvidence} clock={clock} t={t} lang={lang} />
                   </article>
                 )}
                 <form
@@ -243,7 +247,7 @@ export function AdvisorScreen({
                       <Sources sources={current.briefing.sources} clock={clock} t={t} lang={lang} shownAt={data ? whenText(current.briefing.observedAt, clock.timeZone, clock.today, lang) : undefined} />
                     </CorpCard>
                   </CorpSection>
-                  <WorkflowControls weeklyEnabled={tools.weekly} date={workDate} disabled={disabled} inspect={tool => actions.inspect?.(tool)} lang={lang} />
+                  <WorkflowControls payReviewEnabled={payReviewEnabled} weeklyEnabled={tools.weekly} date={workDate} disabled={disabled} inspect={tool => actions.inspect?.(tool)} lang={lang} />
                 </div>
                 {TOOLS.some(tool => tools[tool.key]) && <nav className="oa-tools" aria-label={t.toolsLabel}>
                   <CorpCard as="div">

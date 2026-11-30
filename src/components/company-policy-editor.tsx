@@ -9,6 +9,7 @@ import {BState} from "./owner-b/b-kit";
 import {CorpFormFooter,CorpRow} from "./corp/corp";
 import {FieldB,ResultB,SwitchRowB} from "@/app/app/settings/settings-b-form";
 import {formatBusinessDateTimeInput,policyEffectiveInstant} from "@/lib/business-time";
+import {alertSettings} from "@/lib/business-improvements/company-policies/alerts";
 import type {CompanyPolicyHistory,PolicyScopeHistory,PolicyHistoryRevision} from "@/lib/business-improvements/company-policies/history";
 import type {CompanyPolicySettings,CompanyPolicyCommand} from "@/lib/business-improvements/company-policies/model";
 import {usePortalLang} from "@/lib/i18n/portal-lang";
@@ -20,6 +21,7 @@ const fields = [
 ] as const;
 type ValidRevision=Extract<PolicyHistoryRevision,{state:"valid"}>;
 type Draft={settings:CompanyPolicySettings;expectedRevision:number;recoveryFrom:ValidRevision|null};
+type PolicySubmission=CompanyPolicyCommand & { fields: "all"|"alerts" };
 type ReadState="ready"|"loading"|"unavailable"|"unauthorized";
 function selectedScope(history:CompanyPolicyHistory,locationId:string|null):PolicyScopeHistory {
   return history.scopes.find(item=>item.locationId===locationId)??{locationId,expectedRevision:0,state:"not_configured",selected:null};
@@ -99,21 +101,23 @@ export function CurrentPolicyRules({settings,scope,timeZone,lang}: {settings:Com
     return <li key={key}><strong>{label}</strong><dl>{details.map(([name,value])=><div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl></li>;
   })}</ul>;
 }
-export function CompanyPolicyEditor({history:initialHistory,locations,timeZone}:{history:CompanyPolicyHistory;locations:{id:string;name:string;active:boolean}[];timeZone:string}) {
+export function CompanyPolicyEditor({history:initialHistory,locations,timeZone,payTools:initialPayTools=false}:{payTools?:boolean;history:CompanyPolicyHistory;locations:{id:string;name:string;active:boolean}[];timeZone:string}) {
   const t=COMPANY_POLICY_COPY[usePortalLang()],when=(iso:string)=>t.when(iso,timeZone);
   const submitGate=useRef(false),readGate=useRef(false),noticeRef=useRef<HTMLDivElement>(null);
   const confirmedReceipt=useRef<number|null>(null);
+  const [payTools,setPayTools]=useState(initialPayTools);
   const [history,setHistory]=useState(initialHistory),[scope,setScope]=useState("");
   const [draft,setDraft]=useState<Draft|null>(()=>currentDraft(initialHistory,null));
   const [draftEpoch,setDraftEpoch]=useState(0),[modes,setModes]=useState<Record<string,string>>({});
   const [rawFields,setRawFields]=useState<Record<string,string>>({});
   const [notice,setNotice]=useState(""),[busy,setBusy]=useState(false),[readState,setReadState]=useState<ReadState>("ready");
-  const [pending,setPending]=useState<CompanyPolicyCommand|null>(null),[conflict,setConflict]=useState(false),[reviewed,setReviewed]=useState(false);
+  const [pending,setPending]=useState<PolicySubmission|null>(null),[conflict,setConflict]=useState(false),[reviewed,setReviewed]=useState(false);
   const formKey=`${scope}:${draftEpoch}`;
   const dirty=reviewed||Object.keys(rawFields).length>0||Object.keys(modes).length>0;
   const current=selectedScope(history,scope||null),company=selectedScope(history,null);
   const writable=!scope||locations.some(item=>item.id===scope&&item.active);
   const editableSettings=draft?.settings;
+  const canRepairAlerts = current.state !== "unavailable" || !current.selected.alertsRepairBlocked;
   const previousValid=history.revisions.filter((item):item is ValidRevision=>item.locationId===(scope||null)&&item.state==="valid"&&item.revision<current.expectedRevision).sort((a,b)=>b.revision-a.revision)[0];
   const scopeOptions=[...locations,...history.scopes.filter(item=>item.locationId&&!locations.some(location=>location.id===item.locationId)).map(item=>({id:item.locationId!,name:t.historicalLocation(item.locationId!),active:false}))];
   function announce(message:string){setNotice(message);requestAnimationFrame(()=>noticeRef.current?.focus({preventScroll:false}));}
@@ -124,17 +128,23 @@ export function CompanyPolicyEditor({history:initialHistory,locations,timeZone}:
     const protect=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue="";};
     window.addEventListener("beforeunload",protect);return()=>window.removeEventListener("beforeunload",protect);
   },[pending]);
-  async function refresh({receipt=confirmedReceipt.current??undefined,replaceDraft=false,retained=pending,conflicted=conflict}:{receipt?:number;replaceDraft?:boolean;retained?:CompanyPolicyCommand|null;conflicted?:boolean}={}){
+  async function refresh({receipt=confirmedReceipt.current??undefined,replaceDraft=false,retained=pending,conflicted=conflict}:{receipt?:number;replaceDraft?:boolean;retained?:PolicySubmission|null;conflicted?:boolean}={}){
     if(readGate.current)return;
     readGate.current=true;setReadState("loading");
     try{
       const response=await fetch("/api/company-policies",{cache:"no-store",credentials:"same-origin",headers:{"x-nevora-company-policies":"1"}});
       if(response.status===401||response.status===403){denyAccess();return;}
       if(!response.ok)throw Error();
-      const body=await response.json() as {state?:string;history?:CompanyPolicyHistory};
+      const body=await response.json() as {state?:string;history?:CompanyPolicyHistory;payTools?:boolean};
       if(body.state!=="ready"||!Array.isArray(body.history?.scopes)||!Array.isArray(body.history?.revisions))throw Error();
       const next=body.history!,latest=selectedScope(next,scope||null);
+      const showPay=body.payTools===true;
+      setPayTools(showPay);
+      if (!showPay) setDraft(prior=>prior ? {...prior,settings:alertSettings(prior.settings),recoveryFrom:prior.recoveryFrom?{...prior.recoveryFrom,settings:alertSettings(prior.recoveryFrom.settings)}:null}:null);
       setHistory(next);setReadState("ready");
+      if (payTools!==showPay && draft?.recoveryFrom && !retained) {
+        adoptCurrent(next);announce(t.versionLoaded(latest.expectedRevision));return;
+      }
       const reconciled=retained?next.revisions.find(item=>item.operationId===retained.operationId):undefined;
       if(reconciled){setPending(null);adoptCurrent(next);announce(t.earlierSaveWent(reconciled.revision,latest.expectedRevision));}
       else if(receipt!==undefined){adoptCurrent(next);announce(t.versionSaved(receipt,latest.expectedRevision));}
@@ -147,10 +157,13 @@ export function CompanyPolicyEditor({history:initialHistory,locations,timeZone}:
   }
   async function submit(form:HTMLFormElement){
     if(submitGate.current||readState!=="ready"||!writable||conflict||!draft||(!pending&&draft.recoveryFrom&&!reviewed))return;
-    const command=pending??{operationId:crypto.randomUUID(),expectedRevision:draft.expectedRevision,locationId:scope||null,settings:buildPolicySettings(new FormData(form),draft.settings,timeZone)};
-    setPending(command);submitGate.current=true;setBusy(true);setNotice(t.saving);
+    const fullReplacement=payTools && !!draft.recoveryFrom;
+    const submission:PolicySubmission=pending??{fields:fullReplacement?"all":"alerts",operationId:crypto.randomUUID(),expectedRevision:draft.expectedRevision,locationId:scope||null,
+      settings:buildPolicySettings(new FormData(form),fullReplacement?draft.settings:alertSettings(draft.settings),timeZone)};
+    const {fields:submittedFields,...command}=submission;
+    setPending(submission);submitGate.current=true;setBusy(true);setNotice(t.saving);
     try{
-      const response=await fetch("/api/company-policies",{method:"POST",cache:"no-store",credentials:"same-origin",headers:{"content-type":"application/json","x-nevora-company-policies":"1"},body:JSON.stringify(command)});
+      const response=await fetch("/api/company-policies",{method:"POST",cache:"no-store",credentials:"same-origin",headers:{"content-type":"application/json","x-nevora-company-policies":"1",...(submittedFields==="alerts"?{"x-nevora-policy-fields":"alerts"}:{})},body:JSON.stringify(command)});
       if(response.status===401||response.status===403){denyAccess();return;}
       if(response.status===400){setPending(null);announce(t.checkMinutes);return;}
       if(response.status===409){setPending(null);setConflict(true);announce(t.policiesChanged);await refresh({retained:null,conflicted:true});return;}
@@ -162,7 +175,7 @@ export function CompanyPolicyEditor({history:initialHistory,locations,timeZone}:
     }catch{announce(t.saveUnconfirmed);}
     finally{submitGate.current=false;setBusy(false);}
   }
-  function startRecovery(){if(!previousValid||!writable||pending||busy||readState!=="ready")return;setDraft({settings:previousValid.settings,expectedRevision:current.expectedRevision,recoveryFrom:previousValid});setDraftEpoch(value=>value+1);setModes({});setRawFields({});setReviewed(false);setConflict(false);announce(t.draftStarted(previousValid.revision,current.expectedRevision));}
+  function startRecovery(){if(!previousValid||!canRepairAlerts||!writable||pending||busy||readState!=="ready")return;setDraft({settings:previousValid.settings,expectedRevision:current.expectedRevision,recoveryFrom:previousValid});setDraftEpoch(value=>value+1);setModes({});setRawFields({});setReviewed(false);setConflict(false);announce(t.draftStarted(previousValid.revision,current.expectedRevision));}
   // Quiet (v4): at a location, a rule that follows the company is on when the company's rule is on.
   const inheritedOn=(key:(typeof fields)[number][0])=>{const settings=company.state==="valid"?company.selected.settings:null;const rule=key==="overtimeRisk"?settings?.labor?.overtimeRisk:settings?.attendance?.[key];return rule!==undefined&&rule!==null;};
   const disabledAll=busy||pending!==null||conflict||!writable;
@@ -195,10 +208,10 @@ export function CompanyPolicyEditor({history:initialHistory,locations,timeZone}:
     {readState!=="ready"?<section className="c-card policy-state" aria-busy={readState==="loading"}><BState silent kind={readState==="loading"?"loading":readState==="unauthorized"?"locked":"failed"} title={readState==="loading"?t.readingPolicies:readState==="unauthorized"?t.accessEndedTitle:t.unavailableTitle} line={readState==="loading"?t.readingLine:readState==="unauthorized"?t.signInLine:t.unavailableLine}><span className="cp-acts">{readState==="unauthorized"?<a className="c-btn c-btn--secondary" href="/login">{t.signInAgain}</a>:<button className="c-btn c-btn--secondary" type="button" disabled={readState==="loading"||busy} onClick={()=>void refresh()}><ArrowCounterClockwiseIcon weight="bold" className="c-ic" aria-hidden="true"/>{t.retryRead}</button>}</span></BState></section>:<>
       {scope&&company.state==="unavailable"?<section className="c-card policy-state"><BState silent kind="paused" title={t.defaultsNeedCorrection} line={t.companyVersionUnusable(company.expectedRevision)}/></section>:null}
       {!writable?<section className="c-card policy-state"><BState silent kind="locked" title={t.historicalTitle} line={t.historicalLine}/></section>:null}
-      {current.state==="unavailable"?<section className="c-card policy-state"><BState silent kind="paused" icon={<ShieldWarningIcon weight="bold"/>} title={t.versionUnusable(current.expectedRevision)} line={t.attendanceOff}>{previousValid&&writable?<><p className="cp-more">{t.canStartFrom(previousValid.revision,when(previousValid.changedAt))}</p><span className="cp-acts"><button className="c-btn c-btn--secondary" type="button" disabled={busy||pending!==null} onClick={startRecovery}>{t.startFrom(previousValid.revision)}</button></span></>:<p className="cp-more">{t.correctionHeld}</p>}</BState></section>:null}
-      {conflict?<section className="c-card policy-state"><BState silent kind="paused" title={t.freshReview} line={t.draftBelowNotSaved(current.expectedRevision)}>{current.state==="valid"?<details className="policy-current-comparison cp-details"><summary className="c-row c-row--one"><span className="c-row__main"><span className="c-row__title">{t.compareCurrent}</span></span><CaretRightIcon weight="bold" className="c-chev" aria-hidden="true"/></summary><div className="cp-details__body"><CurrentPolicyRules settings={current.selected.settings} scope={scope} timeZone={timeZone}/><PrivateLaborReview settings={current.selected.settings} scope={scope} timeZone={timeZone} t={t}/></div></details>:null}<span className="cp-acts"><button className="c-btn c-btn--secondary" type="button" disabled={busy||pending!==null} onClick={()=>{adoptCurrent(history);announce(t.draftDiscarded(current.expectedRevision));}}>{t.discardDraft}</button></span></BState></section>:null}
+      {current.state==="unavailable"?<section className="c-card policy-state"><BState silent kind="paused" icon={<ShieldWarningIcon weight="bold"/>} title={t.versionUnusable(current.expectedRevision)} line={t.attendanceOff}>{previousValid&&canRepairAlerts&&writable?<><p className="cp-more">{payTools?t.canStartFrom(previousValid.revision,when(previousValid.changedAt)):t.replacementAlerts(previousValid.revision)}</p><span className="cp-acts"><button className="c-btn c-btn--secondary" type="button" disabled={busy||pending!==null} onClick={startRecovery}>{t.startFrom(previousValid.revision)}</button></span></>:<p className="cp-more">{payTools?t.correctionHeld:t.alertsRepairHeld}</p>}</BState></section>:null}
+      {conflict?<section className="c-card policy-state"><BState silent kind="paused" title={t.freshReview} line={t.draftBelowNotSaved(current.expectedRevision)}>{current.state==="valid"?<details className="policy-current-comparison cp-details"><summary className="c-row c-row--one"><span className="c-row__main"><span className="c-row__title">{t.compareCurrent}</span></span><CaretRightIcon weight="bold" className="c-chev" aria-hidden="true"/></summary><div className="cp-details__body"><CurrentPolicyRules settings={current.selected.settings} scope={scope} timeZone={timeZone}/>{payTools?<PrivateLaborReview settings={current.selected.settings} scope={scope} timeZone={timeZone} t={t}/>:null}</div></details>:null}<span className="cp-acts"><button className="c-btn c-btn--secondary" type="button" disabled={busy||pending!==null} onClick={()=>{adoptCurrent(history);announce(t.draftDiscarded(current.expectedRevision));}}>{t.discardDraft}</button></span></BState></section>:null}
       {draft?<>
-        {draft.recoveryFrom?<section className="c-card policy-state"><BState silent kind="paused" title={t.reviewReplacement} line={t.startedFrom(draft.recoveryFrom.revision,when(draft.recoveryFrom.changedAt),draft.expectedRevision)}><p className="cp-more">{t.checkEveryRule}</p></BState></section>:null}
+        {draft.recoveryFrom?<section className="c-card policy-state"><BState silent kind="paused" title={payTools?t.reviewReplacement:t.repairAlerts} line={payTools?t.startedFrom(draft.recoveryFrom.revision,when(draft.recoveryFrom.changedAt),draft.expectedRevision):t.replacementAlerts(draft.recoveryFrom.revision)}><p className="cp-more">{payTools?t.checkEveryRule:t.checkAlerts}</p></BState></section>:null}
         {/* The rules are one card: the switch rows, each rule's fields under its row, the legal line as the card's note and
             Save in its footer (tablets and desktop) or on the band (phones), shown once something changed. */}
         <form id="policy-form" key={formKey} className="c-card c-setb-form policy-form" aria-labelledby="policy-form-label" aria-busy={busy}
@@ -244,20 +257,20 @@ export function CompanyPolicyEditor({history:initialHistory,locations,timeZone}:
             </fieldset></li>
           );
         })}</ul>
-        {draft.recoveryFrom?<label className="c-row cp-confirm policy-replacement-confirm"><input type="checkbox" className="cp-check" checked={reviewed} disabled={disabledAll} onChange={event=>setReviewed(event.target.checked)}/><span className="c-row__main"><span className="c-row__title cp-confirm__t">{t.reviewedConfirm(draft.expectedRevision)}</span></span></label>:null}
-        <p className="c-setb-cardnote q-policy-legal">{t.neverChangePay}</p>
+        {draft.recoveryFrom?<label className="c-row cp-confirm policy-replacement-confirm"><input type="checkbox" className="cp-check" checked={reviewed} disabled={disabledAll} onChange={event=>setReviewed(event.target.checked)}/><span className="c-row__main"><span className="c-row__title cp-confirm__t">{payTools?t.reviewedConfirm(draft.expectedRevision):t.reviewedAlerts}</span></span></label>:null}
+        {payTools?<p className="c-setb-cardnote q-policy-legal">{t.neverChangePay}</p>:null}
         {showSave?<CorpFormFooter><button type="submit" className="c-btn" disabled={busy||conflict||!writable||readState!=="ready"||pending!==null}>{busy?t.saving:t.save}</button></CorpFormFooter>:null}
         {pending||draft.recoveryFrom?<><CorpFormFooter><button className="c-btn" disabled={busy||conflict||!writable||(!pending&&draft.recoveryFrom!==null&&!reviewed)} type="submit">{busy?"Saving…":pending?"Try saving again":"Save replacement version"}</button></CorpFormFooter>
           <div className="c-only-phone c-setb-phoneacts"><button className="c-btn" disabled={busy||conflict||!writable||(!pending&&draft.recoveryFrom!==null&&!reviewed)} type="submit">{busy?"Saving…":pending?"Try saving again":"Save replacement version"}</button></div></>:null}
         </form>
-      </>:<p className="c-note q-policy-legal">{t.neverChangePay}</p>}
+      </>:payTools?<p className="c-note q-policy-legal">{t.neverChangePay}</p>:null}
       <section className="c-card" aria-label={t.reviewClockIns}>
         <p className="c-setb-cardnote">{t.reminderScope}</p>
         <ul className="c-rows"><li><CorpRow href="/app?view=attendance" title={t.reviewClockIns} chevron /></li></ul>
       </section>
       <section className="c-card" aria-labelledby="policy-records-label">
         <div className="c-card__head"><h2 className="c-card__label" id="policy-records-label">{t.records}</h2></div>
-        <ul className="c-rows">{draft?<li className="q-policy-private"><PrivateLaborReview settings={draft.settings} scope={scope} timeZone={timeZone} open={draft.recoveryFrom!==null} t={t}/></li>:null}<li><details className="cp-details"><summary className="c-row c-row--one"><span className="c-row__main"><span className="c-row__title">{t.history}</span></span><span className="c-row__value c-row__value--soft">{current.state==="not_configured"?t.noChangesYet:t.revision(current.expectedRevision)}</span><CaretRightIcon weight="bold" className="c-chev" aria-hidden="true"/></summary><div className="cp-details__body policy-history"><p>{t.historyIntro}</p><ul>{history.revisions.filter(item=>item.locationId===(scope||null)).sort((a,b)=>b.revision-a.revision).map(item=><li key={item.operationId}><strong>{t.revision(item.revision)}</strong> · {when(item.changedAt)}<br/>{item.state==="unavailable"?<span className="policy-history-unavailable">{t.unusableInHistory}</span>:item.revision===current.expectedRevision?t.currentRevision:t.earlierRevision}<br/>{item.changedKeys===null?t.changeDetailsUnavailable:item.changedKeys.map(key=>{const rule=fields.find(([name])=>key.includes(name));return rule?t.fields[rule[0]]:({"labor.compensation":t.compensationReference,"labor.rates":t.employeeRates,"labor.budgets":t.laborBudgets,"labor.calculationMethod":t.calculationReference}[key]??t.policySetting);}).join(", ")||t.noRuleChanges}</li>)}</ul>{!history.revisions.some(item=>item.locationId===(scope||null))?<p>{t.noSavedChanges}</p>:null}
+        <ul className="c-rows">{payTools&&draft?<li className="q-policy-private"><PrivateLaborReview settings={current.state==="valid"?current.selected.settings:previousValid?.settings??draft.settings} scope={scope} timeZone={timeZone} open={draft.recoveryFrom!==null} t={t}/></li>:null}<li><details className="cp-details"><summary className="c-row c-row--one"><span className="c-row__main"><span className="c-row__title">{t.history}</span></span><span className="c-row__value c-row__value--soft">{current.state==="not_configured"?t.noChangesYet:t.revision(current.expectedRevision)}</span><CaretRightIcon weight="bold" className="c-chev" aria-hidden="true"/></summary><div className="cp-details__body policy-history"><p>{t.historyIntro}</p><ul>{history.revisions.filter(item=>item.locationId===(scope||null)).sort((a,b)=>b.revision-a.revision).map(item=><li key={item.operationId}><strong>{t.revision(item.revision)}</strong> · {when(item.changedAt)}<br/>{item.state==="unavailable"?<span className="policy-history-unavailable">{t.unusableInHistory}</span>:item.revision===current.expectedRevision?t.currentRevision:t.earlierRevision}<br/>{item.changedKeys===null?t.changeDetailsUnavailable:item.changedKeys.map(key=>{const rule=fields.find(([name])=>key.includes(name));return rule?t.fields[rule[0]]:({"labor.compensation":t.compensationReference,"labor.rates":t.employeeRates,"labor.budgets":t.laborBudgets,"labor.calculationMethod":t.calculationReference}[key]??t.policySetting);}).join(", ")||t.noRuleChanges}</li>)}</ul>{!history.revisions.some(item=>item.locationId===(scope||null))?<p>{t.noSavedChanges}</p>:null}
         <span className="cp-acts"><button className="c-btn c-btn--secondary" type="button" disabled={busy} onClick={()=>void refresh()}>{t.refreshHistory}</button></span></div></details></li></ul>
       </section>
     </>}
