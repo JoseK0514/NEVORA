@@ -94,7 +94,7 @@ it('creates delegated proposals through real management UI and requires separate
     expect(returnedCard.issues).toContain('pending_correction');
     const inspector=page.locator('.c-tc-sheet:visible');
     await inspector.getByRole('heading',{name,exact:true}).waitFor();
-    expect(await inspector.locator('.c-tc-sheet__who').innerText()).toContain('May 4–10');
+    expect(await inspector.locator('.c-tc-sheet__who').innerText()).toContain('May\u00a04–10');
     await inspector.getByText('Correction awaiting review',{exact:true}).waitFor();
     await inspector.getByRole('button',{name:'Done',exact:true}).click();
     await inspector.waitFor({state:'hidden'});
