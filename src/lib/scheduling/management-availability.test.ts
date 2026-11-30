@@ -8,8 +8,13 @@ const rules=(unavailable:{dayOfWeek:number;startTime:string;endTime:string}[]=[]
 function input(){const i=automaticWeek(),e=i.employees[0];return {workspace:i.workspace,location:i.locations[0],candidate:{employeeId:e.id,locationId:'loc-1',date:'2026-10-10',startTime:'08:00',endTime:'16:00'},employee:e,existingShifts:[],availability:[],approvedTimeOff:[],managementRestrictions:rules()} as ValidateShiftInput&{managementRestrictions:ReturnType<typeof rules>};}
 
 it.each(['AUTOMATIC','MANAGER_SCHEDULE','SHIFT_EXCHANGE'] as const)('preferences do not block %s after management confirms no restrictions',mode=>{
- const result=validateShift({...input(),mode});expect(result.eligible).toBe(true);expect(result.canSave).toBe(true);
+ const result=validateShift({...input(),mode,availability:[{dayOfWeek:1,startTime:'09:00',endTime:'13:00'}]});expect(result.eligible).toBe(true);expect(result.canSave).toBe(true);
  expect(result.warnings).toContainEqual(expect.objectContaining({code:'PREFERENCE_NOT_MET'}));
+});
+it.each(['AUTOMATIC','MANAGER_SCHEDULE','SHIFT_EXCHANGE'] as const)('an agreed shift with no preferences on file has no conflict warning in %s',mode=>{
+ const result=validateShift({...input(),mode});
+ expect(result.canSave).toBe(true);
+ expect(result.warnings.map(issue=>issue.code)).not.toContain('PREFERENCE_NOT_MET');
 });
 it.each(['AUTOMATIC','MANAGER_SCHEDULE','SHIFT_EXCHANGE'] as const)('an agreed restriction blocks %s despite an employee preference',mode=>{
  const result=validateShift({...input(),mode,availability:[{dayOfWeek:6,startTime:'00:00',endTime:'24:00'}],managementRestrictions:rules([{dayOfWeek:6,startTime:'00:00',endTime:'24:00'}])});

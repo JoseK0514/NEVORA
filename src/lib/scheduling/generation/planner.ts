@@ -392,7 +392,7 @@ export function* planWeekSteps(source: GenerationInput, controls: PlannerControl
             if (!result.eligible) continue;
             options.push({
               candidate,
-              preferenceMissed: result.warnings.some(w=>w.code==='PREFERENCE_NOT_MET'),
+              preferenceMissed: !result.fitsPreferredHours,
               gain: served.reduce(
                 (sum, g) =>
                   sum +

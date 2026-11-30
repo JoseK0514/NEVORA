@@ -6,7 +6,7 @@ import { useRef, useState, type ReactNode, type FormEvent } from "react";
 import { ShiftReviewRecovery, shiftDraftText } from "./shift-review-recovery";
 import { SMALL_PARTS_COPY } from "./small-parts-copy";
 import { serverActionStarted } from "@/lib/server-action-flight";
-export type ConfigurationResult = { error?: string; success?: string; updatedAt?: string; issueCode?: string };
+export type ConfigurationResult = { error?: string; success?: string; updatedAt?: string; issueCode?: string; issueRow?: number };
 
 /** QA A3-01 (Nov 21, 2026): a lost or failed reply doesn't tell us whether the server saved. The shift may already be on
  * the schedule, so say that, keep the entries, and point to the shift's own day instead of inviting a blind second save. */
@@ -40,6 +40,7 @@ export function ConfigurationForm({
   holdAfterUnconfirmed = false,
   unconfirmedCheck,
   pendingFeedback,
+  validationAction,
 }: {
   action: (data: FormData) => Promise<ConfigurationResult>;
   children: ReactNode;
@@ -51,9 +52,10 @@ export function ConfigurationForm({
   /** A location Manager's shift form: after an unconfirmed save the fields stay locked until the schedule is checked
    * (the scoped editor's rule; the check link opens the shift's day). */
   holdAfterUnconfirmed?: boolean;
+  validationAction?: (result: ConfigurationResult) => ReactNode;
+  pendingFeedback?: { label: string; onChange: (pending: boolean) => void; lang?: "en" | "es" };
   /** A form that knows a better place to check after an unconfirmed outcome (G58: Review replacement checks Find cover):
    * its note and its check link replace the generic ones. */
-  pendingFeedback?: { label: string; onChange: (pending: boolean) => void; lang?: "en" | "es" };
   unconfirmedCheck?: { title: string; label: string; href: string };
 }) {
   const recovery = SMALL_PARTS_COPY[pendingFeedback?.lang ?? (pendingFeedback ? "es" : "en")].configuration;
@@ -114,7 +116,7 @@ export function ConfigurationForm({
       {result.error ? <div className="form-result">{unconfirmed
         // Unknown outcome: amber means "wait or check" (DESIGN.MD status colours); the action opens the shift's own day.
         ? <BCallout tone="amber" role="alert" title={result.error} action={unconfirmed.href ? { label: unconfirmedCheck?.label ?? recovery.checkSchedule, href: unconfirmed.href } : undefined} />
-        : <BCallout tone="red" role="alert" title={result.error} />}</div> : null}
+        : <BCallout tone="red" role="alert" title={result.error} action={validationAction?.(result)} />}</div> : null}
       {shiftVersion !== undefined && (result.issueCode === 'SHIFT_REVIEW_CONFLICT' || result.issueCode === 'ACCESS_DENIED') ? <ShiftReviewRecovery draft={submittedShift} /> : null}
       {result.success ? <div className="form-result"><BCallout tone="green" role="status" title={result.success} /></div> : null}
     </form>

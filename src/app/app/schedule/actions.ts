@@ -94,6 +94,8 @@ async function createShiftBatch(form: FormData, proof: Awaited<ReturnType<typeof
   const skips: Record<string, string | undefined> = RECEIPT_WORDS[lang].skips;
   const reason = (issue: { code: string; message: string }) => {
     if (issue.code === "SHIFT_OVERLAP") return words.overlap;
+    if (issue.code === "AVAILABILITY_HOURS_MISSING") return words.missingHours;
+    if (issue.code === "OUTSIDE_AVAILABILITY") return words.outsideUsualHours;
     return lang === "en" ? issue.message : route.editor[issue.code] ?? skips[issue.code] ?? words.notSaved;
   };
   const weekStart = String(form.get("weekStart") ?? "");
@@ -121,14 +123,14 @@ async function createShiftBatch(form: FormData, proof: Awaited<ReturnType<typeof
         contexts.set(key, await getShiftValidationContext({ ...shift, weekStart, date: weekStart, endDate: addDays(weekStart, 7) }));
       }
       const context = contexts.get(key);
-      let problem: { error: string; issueCode?: string } | undefined;
+      let problem: { error: string; issueCode?: string; issueRow?: number } | undefined;
       if (!context) problem = { error: `${words.shiftNumber(i + 1)} · ${words.unavailableAssignment}` };
       else {
         const others = shifts.filter((other, j) => i !== j && other.employeeId === shift.employeeId);
         const validation = validateShift({ ...context, candidate: shift, mode: "MANAGER_SCHEDULE",
           existingShifts: [...context.existingShifts, ...others] });
         const blocking = validation.blockers[0];
-        if (blocking) problem = { error: `${words.shiftNumber(i + 1)} (${shift.date}) · ${reason(blocking)}`, issueCode: blocking.code };
+        if (blocking) problem = { error: `${words.shiftNumber(i + 1)} (${shift.date}) · ${reason(blocking)}`, issueCode: blocking.code, issueRow: i };
         warningCode ??= validation.warnings[0]?.code;
       }
       if (problem) return await currentAdmission(proof, admission) ? problem : accessError();

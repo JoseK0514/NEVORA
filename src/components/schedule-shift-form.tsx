@@ -240,7 +240,11 @@ export function ScheduleShiftForm(props: ScheduleShiftFormProps) {
   async function save(data: FormData) {
     const result = await props.action(data);
     // A batch error already identifies its row. Keep the form's unknown-outcome recovery in either case.
-    return !batch && result.issueCode === "SHIFT_OVERLAP" && result.error ? { ...result, error: w.overlap } : result;
+    if (batch || !result.error) return result;
+    if (result.issueCode === "SHIFT_OVERLAP") return { ...result, error: w.overlap };
+    if (result.issueCode === "AVAILABILITY_HOURS_MISSING") return { ...result, error: w.missingHours };
+    if (result.issueCode === "OUTSIDE_AVAILABILITY") return { ...result, error: w.outsideUsualHours };
+    return result;
   }
 
   return <div className="c-shift">
@@ -256,6 +260,13 @@ export function ScheduleShiftForm(props: ScheduleShiftFormProps) {
       </button>
     </header>
     <ConfigurationForm pendingFeedback={{ label: w.saving, onChange: setSaving, lang }} action={save} reviewedShiftVersion={props.reviewedShiftVersion} id={formId} className="c-shift__form" holdAfterUnconfirmed={props.holdAfterUnconfirmed || batch}
+      validationAction={result => {
+        if (result.issueCode !== "AVAILABILITY_HOURS_MISSING" || (batch && result.issueRow === undefined)) return null;
+        const row = rows[result.issueRow ?? 0];
+        if (!row) return null;
+        const id = row.key ? `${formId}-${row.key}-person` : `${formId}-person`;
+        return <button type="button" className="c-btn c-btn--secondary" onClick={() => document.getElementById(id)?.focus()}>{w.chooseAnotherPerson}</button>;
+      }}
       unconfirmedCheck={batch ? { title: w.checkBatch, label: w.checkWeek, href: `/app/schedule?week=${props.weekStart}` } : undefined}>
       {Object.entries(props.hidden).map(([field, value]) => <input key={field} type="hidden" name={field} value={value} />)}
       {/* Premium pass (Nov 21, 2026; Jose's board pick 3A): the kit's red note, not a pink box. Words and alert role unchanged. */}

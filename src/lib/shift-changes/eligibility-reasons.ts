@@ -3,12 +3,13 @@ import type { ShiftChangeIssue } from './types';
 /** Open-shift eligibility reasons (B3). The server's existing rules decide; this
  * only names, in plain words, the rules that already refused a claim. Warning-only
  * codes never appear here: they don't stop a claim, so they aren't a reason. */
-export type EligibilityReason = 'overlap' | 'same_day' | 'time_off' | 'availability' | 'weekly_hours' | 'daily_hours' | 'shift_length' | 'rest' | 'break' | 'position' | 'role' | 'location' | 'lead' | 'coverage' | 'unconfirmed';
+export type EligibilityReason = 'overlap' | 'same_day' | 'time_off' | 'availability' | 'missing_availability' | 'weekly_hours' | 'daily_hours' | 'shift_length' | 'rest' | 'break' | 'position' | 'role' | 'location' | 'lead' | 'coverage' | 'unconfirmed';
 
 const BY_CODE: Partial<Record<ShiftChangeIssue['code'], EligibilityReason>> = {
   SHIFT_OVERLAP: 'overlap',
   MULTIPLE_SHIFTS_SAME_DAY: 'same_day',
   APPROVED_TIME_OFF: 'time_off',
+  AVAILABILITY_HOURS_MISSING: 'missing_availability',
   OUTSIDE_AVAILABILITY: 'availability',
   WEEKLY_AVAILABILITY_CONFLICT: 'availability',
   MAX_WEEKLY_HOURS: 'weekly_hours',
@@ -29,12 +30,13 @@ const BY_CODE: Partial<Record<ShiftChangeIssue['code'], EligibilityReason>> = {
 };
 
 /** Ordered by what a person can most easily act on or recognise first. */
-const ORDER: EligibilityReason[] = ['time_off', 'overlap', 'same_day', 'availability', 'weekly_hours', 'daily_hours', 'rest', 'shift_length', 'break', 'position', 'role', 'location', 'lead', 'coverage', 'unconfirmed'];
+const ORDER: EligibilityReason[] = ['time_off', 'overlap', 'same_day', 'availability', 'missing_availability', 'weekly_hours', 'daily_hours', 'rest', 'shift_length', 'break', 'position', 'role', 'location', 'lead', 'coverage', 'unconfirmed'];
 
 export const REASON_TEXT: Record<EligibilityReason, string> = {
   time_off: 'You have approved time off then',
   overlap: 'You already work during this time',
   same_day: 'You already have a shift that day',
+  missing_availability: 'Propose working hours in Requests',
   availability: 'It’s outside your availability',
   weekly_hours: 'It would go over your weekly hours limit',
   daily_hours: 'It would go over the daily hours limit',
@@ -54,6 +56,7 @@ export const REASON_TEXT_ES: Record<EligibilityReason, string> = {
   time_off: 'Tienes días libres aprobados en ese momento',
   overlap: 'Ya trabajas a esa hora',
   same_day: 'Ya tienes un turno ese día',
+  missing_availability: 'Propón tu horario de trabajo en Solicitudes',
   availability: 'Está fuera de tu disponibilidad',
   weekly_hours: 'Pasaría tu límite de horas semanales',
   daily_hours: 'Pasaría el límite de horas diarias',
