@@ -11,7 +11,7 @@ const command={operationId:'11111111-1111-4111-8111-111111111111',kind:'MISSING_
 const post=(body:unknown=command,overrides:Record<string,string>={})=>new Request(url,{method:'POST',headers:{...headers,...overrides},body:JSON.stringify(body)});
 beforeEach(()=>{rs.resetAllMocks();mocks.session.mockResolvedValue({id:'OWNER',role:'OWNER'});mocks.binding.mockResolvedValue(true);mocks.read.mockResolvedValue({state:'ready',employeeId:'WORKER'});mocks.submit.mockResolvedValue({status:'pending',operationId:command.operationId,requestId:command.operationId,revision:1});});
 it.each(['OWNER','MANAGER'])('admits %s through the distinct target-bound read/write and marks responses private',async role=>{
- mocks.session.mockResolvedValue({id:'OWNER',role});const get=await GET(new Request(url,{headers}),context),response=await POST(post(),context);expect(get.status).toBe(200);expect(response.status).toBe(202);expect(response.headers.get('cache-control')).toContain('no-store');expect(response.headers.get('vary')).toBe('Cookie');expect(mocks.read).toHaveBeenCalledWith('WORKER',undefined);expect(mocks.submit).toHaveBeenCalledWith('WORKER',expect.objectContaining({operationId:command.operationId}));
+ mocks.session.mockResolvedValue({id:'OWNER',role});const get=await GET(new Request(url,{headers}),context),response=await POST(post(),context);expect(get.status).toBe(200);expect(response.status).toBe(202);expect(response.headers.get('cache-control')).toContain('no-store');expect(response.headers.get('vary')).toBe('Cookie');expect(mocks.read).toHaveBeenCalledWith('WORKER',undefined,undefined);expect(mocks.submit).toHaveBeenCalledWith('WORKER',expect.objectContaining({operationId:command.operationId}));
 });
 it.each(['EMPLOYEE','LEAD'])('denies %s before reading target information',async role=>{mocks.session.mockResolvedValue({id:'OWNER',role});expect((await GET(new Request(url,{headers}),context)).status).toBe(403);expect((await POST(post(),context)).status).toBe(403);expect(mocks.read).not.toHaveBeenCalled();expect(mocks.submit).not.toHaveBeenCalled();});
 it('requires the current actor and originating session binding',async()=>{expect((await POST(post(command,{'x-nevora-actor':'OLD'}),context)).status).toBe(403);mocks.binding.mockResolvedValue(false);expect((await GET(new Request(url,{headers}),context)).status).toBe(403);expect(mocks.read).not.toHaveBeenCalled();expect(mocks.submit).not.toHaveBeenCalled();});
@@ -21,9 +21,16 @@ it('preserves commit uncertainty with the original operation and hides infrastru
 it('accepts only complete bounded business dates for historical reads',async()=>{
  const read=(period:string)=>GET(new Request(url,{headers:{...headers,'x-nevora-timecard-period':period}}),context);
  expect((await read('2020-05-04/2020-05-10')).status).toBe(200);
- expect(mocks.read).toHaveBeenCalledWith('WORKER',{startDate:'2020-05-04',endDate:'2020-05-10'});
+ expect(mocks.read).toHaveBeenCalledWith('WORKER',{startDate:'2020-05-04',endDate:'2020-05-10'},undefined);
  for(const value of ['2020-05-04','2020-02-30/2020-03-01','2020-05-04/2021-05-04','2020-05-10/2020-05-04']){
    expect((await read(value)).status).toBe(400);
  }
  expect(mocks.read).toHaveBeenCalledTimes(1);
+});
+
+it('accepts an opaque assignment only with a bounded period and keeps query admission closed',async()=>{
+ const h={...headers,'x-nevora-timecard-period':'2020-05-04/2020-05-10','x-nevora-published-assignment':encodeURIComponent('legacy:shift / 1')};
+ expect((await GET(new Request(url,{headers:h}),context)).status).toBe(200);expect(mocks.read).toHaveBeenCalledWith('WORKER',{startDate:'2020-05-04',endDate:'2020-05-10'},'legacy:shift / 1');
+ expect((await GET(new Request(url,{headers:{...headers,'x-nevora-published-assignment':'legacy:x'}}),context)).status).toBe(400);
+ expect((await GET(new Request(url+'?shift=legacy:x',{headers:h}),context)).status).toBe(400);
 });

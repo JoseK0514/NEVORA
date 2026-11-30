@@ -122,3 +122,18 @@ it('selects the exact historical timecard entries and current missing adjustment
  await grant('LOCATIONS');
  expect(await readDelegatedTimeCorrections(manager,'c34-a',f.db.executor,period)).toMatchObject({state:'unavailable',reason:'access_denied'});
 });
+
+it('resolves only the current published missing assignment and flags an existing pending request',async()=>{
+ const period={startDate:'2020-05-04',endDate:'2020-05-10'};
+ await f.q("INSERT INTO schedules(id,location_id,week_start,status,created_by) VALUES('context-week','loc-1','2020-05-04','PUBLISHED','c34-owner');INSERT INTO shifts(id,schedule_id,employee_id,date,start_time,end_time) VALUES('context-shift','context-week','c34-a','2020-05-05','08:00','16:00')");
+ const read=()=>readDelegatedTimeCorrections(owner,'c34-a',f.db.executor,period,'legacy:context-shift');
+ expect(await read()).toMatchObject({state:'ready',employeeId:'c34-a',shiftContext:{assignmentId:'legacy:context-shift',date:'2020-05-05',locationId:'loc-1',blocked:null,requestId:null}});
+ expect(await readDelegatedTimeCorrections(owner,'c34-b',f.db.executor,period,'legacy:context-shift')).toMatchObject({state:'unavailable'});
+ expect(await readDelegatedTimeCorrections(owner,'c34-a',f.db.executor,undefined,'legacy:context-shift')).toMatchObject({state:'unavailable'});
+ expect(await readDelegatedTimeCorrections(worker,'c34-a',f.db.executor,period,'legacy:context-shift')).toMatchObject({state:'unavailable',reason:'access_denied'});
+ const proposal:CorrectionRequestCommand={operationId:randomUUID(),kind:'MISSING_ENTRY',locationId:'loc-1',proposedStartAt:'2020-05-05T12:00Z',proposedEndAt:'2020-05-05T13:00Z',reason:'Person confirmed actual worked interval.'};
+ expect((await submit(owner,proposal)).status).toBe('pending');
+ expect(await read()).toMatchObject({state:'ready',shiftContext:{blocked:'pending',requestId:proposal.operationId}});
+ await f.q("UPDATE schedules SET status='DRAFT' WHERE id='context-week'");
+ expect(await read()).toMatchObject({state:'unavailable'});
+});

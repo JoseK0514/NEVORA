@@ -25,7 +25,9 @@ export async function GET(request:Request,context:Context){
    catch{return correctionJson({state:'unavailable'},400);}
   }
   const {employeeId}=await context.params;
-  const result=await getDelegatedTimeCorrections(employeeId,period);
+  let shift:string|undefined;try{const raw=request.headers.get('x-nevora-published-assignment');shift=raw===null?undefined:decodeURIComponent(raw);}catch{return correctionJson({state:'unavailable'},400);}
+  if(shift!==undefined&&(!period||!shift.trim()||shift.length>300||/[\p{Cc}\p{Cf}]/u.test(shift)))return correctionJson({state:'unavailable'},400);
+  const result=await getDelegatedTimeCorrections(employeeId,period,shift);
   return correctionJson(result,result.state==='ready'?200:result.reason==='access_denied'?403:503);
  }catch{return correctionJson({state:'unavailable'},503);}
 }

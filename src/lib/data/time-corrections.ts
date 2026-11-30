@@ -27,8 +27,8 @@ import type {DelegatedTimeCorrections} from '../time-corrections/delegated';
 const selfRoles = ['EMPLOYEE','LEAD'] as const;
 const managerRoles = ['OWNER','MANAGER'] as const;
 
-export async function getDelegatedTimeCorrections(employeeId:string,period?:Period):Promise<DelegatedTimeCorrections>{
- try{return await readDelegatedTimeCorrections(await requireSessionMutationProof(),employeeId,undefined,period);}catch{return {state:'unavailable',reason:'read_failed'};}
+export async function getDelegatedTimeCorrections(employeeId:string,period?:Period,assignmentId?:string):Promise<DelegatedTimeCorrections>{
+ try{return await readDelegatedTimeCorrections(await requireSessionMutationProof(),employeeId,undefined,period,assignmentId);}catch{return {state:'unavailable',reason:'read_failed'};}
 }
 export async function submitManagerDelegatedTimeCorrection(employeeId:string,input:CorrectionRequestCommand):Promise<CorrectionMutationResult>{
  return submitDelegatedTimeCorrection(await requireSessionMutationProof(),employeeId,input);

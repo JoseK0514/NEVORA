@@ -4,6 +4,10 @@ import { formatPortalCopy } from '@/lib/i18n/format-portal-copy';
 /* Signed-in Spanish (es-rest): the words of "Fix someone's time" (delegated-time-correction-form.tsx), English as written
  * and Puerto Rico Spanish (docs/design/voice.md: Ponche, Tarjeta de tiempo, Solicitud de corrección). */
 const en = {
+  shiftDate: (date:string) => `Published shift on ${date}.`,
+  actualHours: 'Enter only the hours the person confirms they worked. Scheduled hours are not recorded time.',
+  pendingShift: 'A missing-time request for this date and location is already waiting for review.',
+  date: 'Date', actualTime: 'Actual time',
   failures: {
     self_review: 'Another manager must review this request.',
     stale_source: 'The source changed. Refresh and review it again.',
@@ -41,6 +45,10 @@ const en = {
   refresh: 'Refresh correction information',
 };
 const es: typeof en = {
+  shiftDate: (date:string) => `Turno publicado del ${date}.`,
+  actualHours: 'Ingresa solo las horas que la persona confirma que trabajó. Las horas programadas no son tiempo registrado.',
+  pendingShift: 'Ya hay una solicitud de tiempo faltante para esta fecha y ubicación pendiente de revisión.',
+  date: 'Fecha', actualTime: 'Hora real',
   failures: {
     self_review: approvedDelegatedTimeCorrectionForm.es.anotherManagerMustReviewThisRequest,
     stale_source: approvedDelegatedTimeCorrectionForm.es.theSourceChangedRefreshAndReviewItAgain,

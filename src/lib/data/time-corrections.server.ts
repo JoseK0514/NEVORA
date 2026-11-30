@@ -1,3 +1,4 @@
+import {formatBusinessDateTimeInput} from '../business-time';
 import { EMPLOYEE_CORRECTIONS_PAGE_SIZE, type CorrectionHistoryPage } from '../employee-hours-identifiers';
 import { correctionFootprintCtes, missingChain } from '../time-corrections/footprint.server';
 import {assertWorkforcePermission,listWorkforcePermissions,workforcePermissionStatements} from '../workforce/authority.server';
@@ -5,7 +6,7 @@ import {assertOperationalAccess,operationalScopeStatements,isOperationalAuthoriz
 import {correctionAuthority} from '../time-corrections/authority.server';
 import {delegatedRecoveryScope} from '../time-corrections/delegated-authority.server';
 import { parsePeriod, type Period } from '../timecards/project';
-import type {DelegatedTimeCorrections} from '../time-corrections/delegated';
+import type {DelegatedTimeCorrections,DelegatedShiftContext} from '../time-corrections/delegated';
 import 'server-only';
 import { parseCorrectionActionCapture, type CorrectionActionCapture } from '../action-center/canonical-source';
 import { assembleCompleteReadPages } from '../complete-read-pages';
@@ -127,6 +128,9 @@ const datedCardCtes = `selected_card AS MATERIALIZED (
   SELECT leaf.request_id FROM nevora_time_correction_leaf_adjustments leaf
   JOIN period_entries ON period_entries.kind='ADJUSTMENT' AND period_entries.id=leaf.id::text
   WHERE leaf.workspace_id=$2 AND leaf.employee_id=$1 AND leaf.kind='MISSING_ENTRY'
+  UNION
+  SELECT (item->>'id')::uuid FROM selected_card CROSS JOIN LATERAL jsonb_array_elements(card->'corrections') item
+  WHERE item->>'status'='PENDING'
 ),`;
 
 const employeeSqlFor = ({exact=false,target=false,history=false,dated=false}={}) => `WITH ${dated ? datedCardCtes : ''}${history ? `matching_history AS MATERIALIZED (
@@ -349,22 +353,31 @@ export async function readEmployeeTimeCorrections(
 
 /** Same bounded correction context under current Company management authority;
  * target identity is checked inside the locked transaction, never impersonated. */
-export async function readDelegatedTimeCorrections(proof:SessionMutationProof,employeeId:string,executor:SqlExecutor=neonNotificationExecutor(),period?:Period):Promise<DelegatedTimeCorrections>{
+export async function readDelegatedTimeCorrections(proof:SessionMutationProof,employeeId:string,executor:SqlExecutor=neonNotificationExecutor(),period?:Period,assignmentId?:string):Promise<DelegatedTimeCorrections>{
  try{
   assertManagementProof(proof,proof?.employee?.id);
   if(!['OWNER','MANAGER'].includes(proof.employee.role)||!employeeId||employeeId.length>200||employeeId!==employeeId.trim()||/[\p{Cc}\p{Cf}]/u.test(employeeId)||employeeId===proof.employee.id)return {state:'unavailable',reason:'access_denied'};
   if(period)parsePeriod(period.startDate,period.endDate);
+  if(assignmentId!==undefined&&(!period||!assignmentId.trim()||assignmentId.length>300||/[\p{Cc}\p{Cf}]/u.test(assignmentId)))return {state:'unavailable',reason:'read_failed'};
   const access=await assertOperationalAccess(proof,{kind:'COMPANY'},executor),workspace=access.workspace;
   const guards=operationalScopeStatements(proof,workspace,{kind:'COMPANY'},access.authority);
   const prefix=[...workspaceReadGuard(workspace),{text:'SELECT id FROM employees WHERE id=ANY($1::text[]) ORDER BY id FOR SHARE',values:[[proof.employee.id,employeeId].sort()]},...guards];
-  const result=await executor.transaction([...prefix,{text:"SELECT trim(concat_ws(' ',e.first_name,e.last_name)) AS name FROM employees e JOIN locations l ON l.id=e.primary_location_id WHERE e.id=$1 AND l.workspace_id=$2",values:[employeeId,workspace.id]},{text:employeeSqlFor({dated:!!period}),values:[employeeId,workspace.id,workspace.timeZone,...(period?[period.startDate,period.endDate]:[])]},...guards]);
+  const result=await executor.transaction([...prefix,{text:"SELECT trim(concat_ws(' ',e.first_name,e.last_name)) AS name FROM employees e JOIN locations l ON l.id=e.primary_location_id WHERE e.id=$1 AND l.workspace_id=$2",values:[employeeId,workspace.id]},{text:employeeSqlFor({dated:!!period}),values:[employeeId,workspace.id,workspace.timeZone,...(period?[period.startDate,period.endDate]:[])]},...(assignmentId&&period?[{text:"SELECT nevora_timecard_source($1,$2,$3::date,$4::date) AS source, (SELECT action FROM nevora_timecard_latest WHERE workspace_id=$1 AND employee_id=$2 AND start_date=$3::date AND end_date=$4::date) AS action",values:[workspace.id,employeeId,period.startDate,period.endDate]}]:[]),...guards]);
   const target=result[prefix.length]?.[0] as {name?:string}|undefined,row=result[prefix.length+1]?.[0] as {totalRequests?:number;locationCount?:number;targetCount?:number;snapshot?:unknown}|undefined;
   if(!target?.name)return {state:'unavailable',reason:'access_denied'};
   if(!row||!Number.isSafeInteger(row.totalRequests)||!Number.isSafeInteger(row.locationCount)||!Number.isSafeInteger(row.targetCount)||!row.snapshot)return {state:'unavailable',reason:'read_failed'};
   if((row.totalRequests??0)>(period?EMPLOYEE_CORRECTIONS_PAGE_SIZE:10000)||(row.locationCount??0)>100||(row.targetCount??0)>100)return {state:'unavailable',reason:'source_limit'};
   const snapshot=parseEmployeeTimeCorrections(row.snapshot),validForMs=Math.floor(Math.min(15000,access.validForMs-(Date.now()-Date.parse(access.observedAt))));
   if(snapshot.state!=='ready'||validForMs<=0)return {state:'unavailable',reason:'read_failed'};
-  return {...snapshot,employeeId,employeeName:target.name,validForMs,authority:correctionAuthority(proof),recoveryScope:delegatedRecoveryScope(workspace.id)};
+  let shiftContext:DelegatedShiftContext|undefined;
+  if(assignmentId){
+   const context=result[prefix.length+2]?.[0] as {source?:{shiftOutcomes?:Array<{assignmentId:string;date:string;locationId:string;status:string}>};action?:string}|undefined;
+   const shift=context?.source?.shiftOutcomes?.find(s=>s.assignmentId===assignmentId&&s.status==='UNRESOLVED');
+   if(!shift||!snapshot.locations.some(l=>l.id===shift.locationId))return {state:'unavailable',reason:'read_failed'};
+   const pending=snapshot.requests.find(r=>r.status==='PENDING'&&r.kind==='MISSING_ENTRY'&&r.locationId===shift.locationId&&formatBusinessDateTimeInput(r.proposedStartAt,snapshot.timeZone).slice(0,10)===shift.date);
+   shiftContext={assignmentId,date:shift.date,locationId:shift.locationId,blocked:context?.action==='FINALIZE'?'finalized':pending?'pending':null,requestId:pending?.id??null};
+  }
+  return {...snapshot,...(shiftContext?{shiftContext}:{}),employeeId,employeeName:target.name,validForMs,authority:correctionAuthority(proof),recoveryScope:delegatedRecoveryScope(workspace.id)};
  }catch(error){return {state:'unavailable',reason:isManagementAuthorizationError(error)||isOperationalAuthorizationError(error)?'access_denied':schemaMissing(error)?'schema_missing':'read_failed'};}
 }
 

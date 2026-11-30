@@ -18,17 +18,19 @@ import { ROUTE_COPY } from '../../../../route-copy';
  * "another manager" is said once, by the confirmation beside the Send button. */
 /** RA-25 (Nov 14, 2026): the tab and screen readers name the page as its heading does ("Request time correction · NEVORA"). */
 export async function generateMetadata() { return { title: ROUTE_COPY[await readPageLang()].requestCorrection }; }
-export default async function DelegatedCorrectionPage({params,searchParams}:{params:Promise<{employeeId:string}>;searchParams:Promise<{start?:string|string[];end?:string|string[];from?:string|string[]}>}){const t = ROUTE_COPY[await readPageLang()];
+export default async function DelegatedCorrectionPage({params,searchParams}:{params:Promise<{employeeId:string}>;searchParams:Promise<{start?:string|string[];end?:string|string[];from?:string|string[];shift?:string|string[]}>}){const t = ROUTE_COPY[await readPageLang()];
  const session=await requireRoles(MANAGER_ROLES),proof=await requireSessionMutationProof(),workspace=await getWorkspace(),access=await withOperationalCompany(proof,async()=>null),{employeeId}=await params;
  if(access.state==='unavailable')return <OperationalUnavailable lang={await readPageLang()} title={t.requestCorrectionUnavailable} reason={access.reason}/>;
- const {start,end,from}=await searchParams;
+ const {start,end,from,shift}=await searchParams;
  let period:Period|undefined;
  if(start!==undefined||end!==undefined){
    if(typeof start!=='string'||typeof end!=='string')notFound();
    try{period=parsePeriod(start,end);}catch{notFound();}
  }
+ if(shift!==undefined&&(typeof shift!=='string'||!shift.trim()||shift.length>300||/[\p{Cc}\p{Cf}]/u.test(shift)||!period))notFound();
+ const assignmentId=typeof shift==='string'?shift:undefined;
  const origin=period&&from==='paid-time'?'paid-time':'timecards';
- const back=period?delegatedCorrectionLinks(employeeId,period,origin).back:'/app/timecards';
+ const back=period?delegatedCorrectionLinks(employeeId,period,origin,assignmentId).back:'/app/timecards';
  const authority=correctionAuthority(proof),recoveryScope=delegatedRecoveryScope(workspace.id);
- return <ScopedReadFrame observation={scopedObservation(access)}><CorpPage className="c-page--narrow" labelledBy="delegated-title"><CorpNav back={{href:back,label:origin==='paid-time'?t.timeExports:t.time}} title={t.requestCorrection} phoneOnly/><CorpTitle id="delegated-title" title={t.requestCorrection} wide/><CorpCard><CorpBody><DelegatedTimeCorrectionForm key={JSON.stringify([recoveryScope,session.id,authority,employeeId,period])} period={period} employeeId={employeeId} actorId={session.id} authority={authority} recoveryScope={recoveryScope}/></CorpBody></CorpCard></CorpPage></ScopedReadFrame>;
+ return <ScopedReadFrame observation={scopedObservation(access)}><CorpPage className="c-page--narrow" labelledBy="delegated-title"><CorpNav back={{href:back,label:origin==='paid-time'?t.timeExports:t.time}} title={t.requestCorrection} phoneOnly/><CorpTitle id="delegated-title" title={t.requestCorrection} wide/><CorpCard><CorpBody><DelegatedTimeCorrectionForm key={JSON.stringify([recoveryScope,session.id,authority,employeeId,period,assignmentId])} assignmentId={assignmentId} period={period} employeeId={employeeId} actorId={session.id} authority={authority} recoveryScope={recoveryScope}/></CorpBody></CorpCard></CorpPage></ScopedReadFrame>;
 }
