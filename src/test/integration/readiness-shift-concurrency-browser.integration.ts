@@ -115,6 +115,7 @@ it('preserves reviewed intent across two real Manager sessions, generation and l
           deletionLocatorControls.push({ engine, pendingLabel: pending, legacyMatches, canonicalForms: 1, disabledFieldsets: 1, nativeSubmitDisabled: true, unlockedDeletionRejectedWithUnrelatedDisabledEdit: true });
         }
       } finally { await controlContext.close(); }
+      const routerReadInputs: ({url:string;headers:Record<string,string>} | null)[] = [null,null,null];
       const pendingRouterReads = [new Set<object>(), new Set<object>(), new Set<object>()];
       // Development (31d32fa9): each page's own operational-authority reads, finished before it is left.
       const pendingAuthorityReads = [new Set<object>(), new Set<object>(), new Set<object>()];
@@ -124,7 +125,7 @@ it('preserves reviewed intent across two real Manager sessions, generation and l
         const requestIds = new WeakMap<object, number>();
         const kind = (address: string) => { const url = new URL(address); if (url.origin !== base) return null; const paths: Record<string, string> = { '/login': 'login', '/app': 'manager-home', '/app/schedule': 'schedule', '/app/schedule/edit': 'schedule-edit', '/api/manager/today': 'manager-today', '/api/company-access/operational-authority': 'authority', '/api/notifications': 'notifications', '/__nextjs_original-stack-frames': 'framework-frames' }; return paths[url.pathname] ?? null; };
         const requestMetadata = (request: TracedRequest) => { const resource = kind(request.url()); if (!resource) return null; if (!requestIds.has(request)) requestIds.set(request, ++requestSerials[n]); return { resource, requestId: requestIds.get(request), method: request.method(), document: request.isNavigationRequest(), rsc: request.headers().rsc === '1', serverAction: typeof request.headers()['next-action'] === 'string' }; };
-        p.on('request', (request: TracedRequest) => { const metadata = requestMetadata(request); if (metadata) { if (metadata.document) documentRequests[n]++; if (metadata.method === 'GET' && metadata.rsc && ['manager-home', 'schedule', 'schedule-edit'].includes(metadata.resource)) pendingRouterReads[n].add(request); trace({ engine, index: n, event: 'request', ...metadata }); } });
+        p.on('request', (request: TracedRequest) => { const metadata = requestMetadata(request); if (metadata) { if (metadata.document) documentRequests[n]++; if (metadata.method === 'GET' && metadata.rsc && ['manager-home', 'schedule', 'schedule-edit'].includes(metadata.resource)) { pendingRouterReads[n].add(request); if(metadata.resource==='schedule-edit') routerReadInputs[n]={url:request.url(),headers:Object.fromEntries(Object.entries(request.headers()).filter(([key])=>['rsc','next-router-state-tree','next-url','next-router-prefetch','next-router-segment-prefetch'].includes(key)))}; } trace({ engine, index: n, event: 'request', ...metadata }); } });
         p.on('response', (response: { request(): TracedRequest; status(): number }) => { const metadata = requestMetadata(response.request()); if (metadata) trace({ engine, index: n, event: 'response', status: response.status(), ...metadata }); });
         p.on('requestfinished', (request: TracedRequest) => { pendingRouterReads[n].delete(request); const metadata = requestMetadata(request); if (metadata) trace({ engine, index: n, event: 'finished', ...metadata }); });
         p.on('requestfailed', (request: TracedRequest) => { pendingRouterReads[n].delete(request); const metadata = requestMetadata(request); if (metadata) trace({ engine, index: n, event: 'failed', category: requestFailureCategory(request.failure()?.errorText), ...metadata }); });
@@ -192,13 +193,17 @@ it('preserves reviewed intent across two real Manager sessions, generation and l
       const probeSource = await seed(), probeDestination = await seed();
       await open(0, probeSource);
       await p0.waitForLoadState('networkidle');
+      const probeInput=routerReadInputs[0];
+      if(!probeInput?.headers['next-router-state-tree'])throw Error('No actual schedule RSC request available for held-read control');
       let releaseProbe: () => void = () => {}, probeArrived: () => void = () => {}, holdProbe = true;
       const probeGate = new Promise<void>(resolve => { releaseProbe = resolve; }), probeSeen = new Promise<void>(resolve => { probeArrived = resolve; });
       const probePattern = '**/app/schedule/edit?*';
-      await p0.route(probePattern, async (route: { request(): TracedRequest; continue(): Promise<void> }) => { if (holdProbe && route.request().headers().rsc === '1') { probeArrived(); await probeGate; } await route.continue(); });
+      await p0.route(probePattern, async (route: { request(): TracedRequest; continue(): Promise<void> }) => { if (holdProbe && route.request().headers().rsc === '1') { probeArrived(); await probeGate; trace({engine,index:0,event:'held-route-continuing'}); } await route.continue(); });
       let nextProbe: Promise<void> | undefined, probeTimer: ReturnType<typeof setTimeout> | undefined;
       try {
-        await p0.evaluate(() => { void fetch(location.pathname + location.search, { cache: 'no-store', headers: { RSC: '1' } }).then(response => response.text()).catch(() => {}); });
+        // Replay the real router request, including its tree/cache-key headers. A
+        // bare RSC:1 fetch is not a complete Next navigation request.
+        await p0.evaluate((input: {url:string;headers:Record<string,string>}) => { void fetch(input.url, { cache: 'no-store', headers: input.headers }).then(response => response.text()).catch(() => {}); },probeInput);
         await Promise.race([probeSeen, new Promise<never>((_, reject) => { probeTimer = setTimeout(() => reject(Error('Owned RSC control was not requested')), 10000); })]);
         await p0.waitForLoadState('networkidle');
         expect(pendingRouterReads[0].size).toBeGreaterThan(0);
