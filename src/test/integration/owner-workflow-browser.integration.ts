@@ -7,6 +7,66 @@ import { createOwnedNextApp } from './owned-next-app';
 import { withOwnedTestResources } from './owned-test-resources';
 import { startOwnedTlsProxy } from './owned-tls-proxy';
 
+it('hides Save staffing and hours after a confirmed save until a new edit', async () => {
+  const evidence = process.env.NEVORA_OWNER_INBOX_EVIDENCE;
+  if (!evidence) throw Error('Select an external Owner browser evidence directory.');
+  const runtime = createRequire(resolve('tools/ci-browser-runtime/package.json'))('playwright');
+  await withOwnedTestResources(async defer => {
+    const app = await createOwnedNextApp(evidence, { production: true, portalHttpsOrigin: OWNED_COLLAB_ORIGIN });
+    defer(() => app.close());
+    await seedOwnedApp(app.database.executor);
+    const proxy = await startOwnedTlsProxy({ [OWNED_COLLAB_ORIGIN]: app.url });
+    defer(() => proxy.close());
+
+    for (const [engine, width] of [['chromium', 1440], ['webkit', 390]] as const) {
+      const browser = await runtime[engine].launch();
+      defer(() => browser.close());
+      const page = await browser.newPage({ proxy: { server: proxy.server }, ignoreHTTPSErrors: true, serviceWorkers: 'block', viewport: { width, height: 900 } });
+      page.setDefaultTimeout(25000);
+      await page.goto(OWNED_COLLAB_ORIGIN + '/login');
+      await page.getByLabel('Employee ID', { exact: true }).fill('QAOWNER');
+      await page.getByLabel('Password', { exact: true }).fill(TEST_PASSWORD);
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+      await page.waitForURL((url: URL) => url.pathname === '/app');
+      await page.goto(OWNED_COLLAB_ORIGIN + '/app/schedule/settings');
+
+      const form = page.locator('form.c-rf').filter({ has: page.locator('#coverage-staffing') });
+      const staffing = form.locator('details:has(#coverage-staffing) > summary');
+      const minimum = form.locator('input[name="staffing-loc-1"]');
+      const save = form.getByRole('button', { name: 'Save staffing and hours', exact: true });
+      await staffing.click();
+      const next = String(Number(await minimum.inputValue()) + 1);
+      await minimum.fill(next);
+      await save.focus();
+      await page.keyboard.press('Enter');
+      await form.getByText('Scheduling rules saved.', { exact: true }).filter({ visible: true }).waitFor();
+      await form.screenshot({ path: `${evidence}/${engine}-saved.png` });
+      expect(await save.isVisible(), 'confirmed save while the section is open').toBe(false);
+      expect(await staffing.evaluate((summary: HTMLElement) => document.activeElement === summary)).toBe(true);
+      const [stored] = await app.database.executor.query<{ minimum_staff_per_shift: number }>({ text: "SELECT minimum_staff_per_shift FROM location_staffing_settings WHERE location_id = 'loc-1'" });
+      expect(String(stored.minimum_staff_per_shift)).toBe(next);
+
+      await staffing.click();
+      expect(await save.isVisible(), 'closed after save').toBe(false);
+      await form.screenshot({ path: `${evidence}/${engine}-closed.png` });
+      await staffing.click();
+      expect(await minimum.inputValue()).toBe(next);
+      expect(await save.isVisible(), 'reopened without editing').toBe(false);
+      await minimum.fill(String(Number(next) + 1));
+      await save.waitFor();
+      await form.screenshot({ path: `${evidence}/${engine}-edited.png` });
+      await staffing.click();
+      expect(await save.isVisible(), 'closed with an unsaved edit').toBe(false);
+      await form.getByText('Unsaved changes', { exact: true }).waitFor();
+      await staffing.click();
+      expect(await minimum.inputValue()).toBe(String(Number(next) + 1));
+      await save.waitFor();
+      await minimum.fill(next);
+      expect(await save.isVisible(), 'edit reverted to the saved value').toBe(false);
+    }
+  });
+}, 300000);
+
 it('remembers the Owner pay reminder dismissal and uses the refreshed revision for consecutive template edits', async () => {
   const evidence = process.env.NEVORA_OWNER_INBOX_EVIDENCE;
   if (!evidence) throw Error('Select an external Owner browser evidence directory.');
