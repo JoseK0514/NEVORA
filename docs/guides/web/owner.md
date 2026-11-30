@@ -7,7 +7,7 @@ hosted release. See the [guide index](README.md) for distribution scope.
 ## Start with your company
 
 Sign in to the company address supplied for your account. Review **Home** for
-current work, then open **More → Settings** for company configuration. An
+current work, then open **Settings** for company configuration. An
 existing company does not need to be recreated through signup. Production
 new-company admission defaults closed; provisioning needs its own explicit
 configuration and authorization. A signup page alone does not establish

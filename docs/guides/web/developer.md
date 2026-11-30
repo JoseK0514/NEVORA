@@ -13,8 +13,8 @@ Read [AGENTS.md](../../../AGENTS.md), the relevant repository skills,
 Fetch and reconcile `origin/development` before new integration work. Inspect
 status and ownership; preserve other agents' changes and use a detached worktree
 for isolation. The normal working branches are `development`, `main` and
-`claude-codex-collab-nevora`. Jose separately authorized `nevora-30-day-phase`;
-that specific exception does not authorize further branches. Reconcile any
+`claude-codex-collab-nevora`. Jose authorized `nevora-release-ready` for the November 29
+Owner and Employee assembly; that exception does not authorize further branches. Reconcile any
 held PR source through the inventory before publication. Main and production
 require Jose's explicit authorization.
 
