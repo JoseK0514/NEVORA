@@ -192,7 +192,7 @@ export default async function ScheduleSettingsPage({ searchParams }: {
                   <label className="c-field"><span className="c-field__label">{t.end}</span><input className="c-in" type="time" name="endTime" required aria-describedby="rules-end-hint" /><span className="c-field__help" id="rules-end-hint">{t.endHint}</span></label>
                   <div className="c-field c-rf-wide-phone">
                     <label className="c-field__label" htmlFor="rules-period-staff">{t.minimumStaff} <span className="c-rf-optional">{t.optional}</span></label>
-                    <input id="rules-period-staff" className="c-in" type="number" name="minimumStaff" min={1} max={100} step={1} placeholder={t.locationDefault} aria-label={t.minimumStaff} aria-describedby="rules-staff-hint" />
+                    <input id="rules-period-staff" className="c-in" type="number" name="minimumStaff" min={1} max={100} step={1} placeholder={t.locationDefault} aria-describedby="rules-staff-hint" />
                     <span className="c-field__help" id="rules-staff-hint">{t.staffHint}</span>
                   </div>
                 </div>

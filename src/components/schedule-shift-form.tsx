@@ -212,7 +212,7 @@ function ShiftFields({ props, row, addedAs, addRow, unassigned }: {
 
       <div className="c-field" hidden={unassigned}>
         <label className="c-field__label" htmlFor={id("note")}>{w.note}</label>
-        <textarea id={id("note")} className="c-in c-shift__note" name={field("notes")} disabled={unassigned} rows={1} defaultValue={props.notes ?? ""} enterKeyHint="done" autoComplete="off"
+        <textarea id={id("note")} className="c-in c-shift__note" name={field("notes")} disabled={unassigned} hidden={unassigned} rows={1} defaultValue={props.notes ?? ""} enterKeyHint="done" autoComplete="off"
           placeholder={w.optional} />
       </div>
 

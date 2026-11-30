@@ -37,7 +37,7 @@ function PostingButton({label, working, description, className, locked}: {
 }) {
   const {pending} = useFormStatus();
   return <button type="submit" className={className} disabled={locked && !pending}
-    aria-busy={pending || undefined} aria-disabled={pending || undefined} aria-label={pending ? working : description}
+    aria-busy={pending || undefined} aria-disabled={pending || undefined} aria-label={pending ? working : description ?? label}
     onClick={event => { if (pending) event.preventDefault(); }}>
     <BBusyLabel busy={pending} busyLabel={working} indicator="dots">{label}</BBusyLabel>
   </button>;
