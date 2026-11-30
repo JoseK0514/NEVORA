@@ -167,15 +167,13 @@ it('a location Manager with Publish schedules gets Publish; one without it gets 
  f.role='MANAGER';operationalPageFixture.scoped=true;operationalPageFixture.publish=true;
  const granted=await html();
  expect(granted).toMatch(/<a[^>]*href="\/app\/schedule\/publish\?week=[^"]+"[^>]*>Publish<\/a>/);
- expect(granted).toContain('Add shift');
+ expect(renderedLinks(granted, '/app/schedule/week-plan').some(link => link.searchParams.get('locationId') === 'loc')).toBe(true);
  operationalPageFixture.publish=false;
  const plain=await html();
  expect(plain).not.toMatch(/href="\/app\/schedule\/publish/);
- expect(plain).toContain('Add shift');
+ expect(renderedLinks(plain, '/app/schedule/week-plan').some(link => link.searchParams.get('locationId') === 'loc')).toBe(true);
 });
-// Recheck (Nov 23, 2026), the gate's point 4: one location is plain band text, not a button with an aria-label; the phone
-// band has no date line and no second Add shift (the day card names the day and ends with Add shift).
-it('a one-location Manager sees the place once, as text, and one Add shift per layout',async()=>{
+it('a one-location Manager gets a scoped weekly planner and a separate day-level assignment action',async()=>{
  f.role='MANAGER';operationalPageFixture.scoped=true;
  const output=await html();
  expect(output).toContain('<span class="c-sched-place">');
@@ -183,9 +181,13 @@ it('a one-location Manager sees the place once, as text, and one Add shift per l
  expect(output).toContain('<span class="sr-only">Location: </span>Managed</span>');
  expect(output).not.toContain('aria-label="Location: Managed"');
  const hero=output.slice(output.indexOf('<header class="b-hero'),output.indexOf('</header>',output.indexOf('<header class="b-hero')));
- expect(hero).not.toContain('Add shift');
+ expect(hero).not.toContain('>Add shift</a>');
  expect(hero).not.toContain('class="b-sub"');
- expect(output).toMatch(/class="b-add"[^>]*>.*?Add shift<\/a>/);
+ expect(hero).toContain('>Add shifts</a>');
+ const planners=renderedLinks(hero, '/app/schedule/week-plan');
+ expect(planners.map(({searchParams}) => [searchParams.get('week'), searchParams.get('locationId')]))
+  .toEqual([['2026-10-05','loc']]);
+ expect(output).toMatch(/class="b-add" href="\/app\/schedule\/new\?week=2026-10-05[^"]*"[^>]*>.*?Add shift<\/a>/);
 });
 
 it('company denial withholds global schedule rows and all editing controls',async()=>{f.role='MANAGER';operationalPageFixture.denied=true;const output=await html();expect(output).toContain('Company-wide access needed');expect(output).not.toContain('Add shift');expect(output).not.toContain('Publish');expect(f.managerReads).not.toHaveBeenCalled();});
@@ -400,16 +402,17 @@ it('names the title action by state: Publish changes while edits wait, nothing o
  f.pending=null; // a failed read: unknown, so Publish stays
  expect(await page({})).toMatch(/aria-label="Publish, [^"]*" class="c-btn c-btn--sm">Publish</);
 });
-// Gaps G33 (Nov 23, 2026): the company phone band does what the location Manager's does. The day card names the day and
-// ends with Add shift, so the band has no date line and no second Add shift; Publish stays on the band while edits wait.
-it('the company phone band offers Add shift for a populated week and Publish when changes wait',async()=>{
+it('the company phone band opens the weekly planner and keeps the day-level assignment and Publish actions',async()=>{
  twoPublished();f.pending={...moved(),hasPendingChanges:false,pendingCount:0,locations:[],changes:[],changedShiftIds:[]};
  const band=(out:string)=>out.slice(out.indexOf('<header class="b-hero'),out.indexOf('</header>',out.indexOf('<header class="b-hero')));
  const quiet=await page({});
  expect(band(quiet)).toContain('Schedule</h1>');
  expect(band(quiet)).not.toContain('class="b-sub"');
- expect(band(quiet)).toContain('aria-label="Add shift, ');
- expect(quiet).toMatch(/class="b-add"[^>]*>.*?Add shift<\/a>/);
+ expect(band(quiet)).toContain('>Add shifts</a>');
+ expect(renderedLinks(band(quiet), '/app/schedule/week-plan').map(({searchParams}) => searchParams.get('week')))
+  .toEqual(['2026-10-05']);
+ expect(band(quiet)).toContain('>Assign shift</strong></a>');
+ expect(quiet).toMatch(/class="b-add" href="\/app\/schedule\/new\?week=2026-10-05[^"]*"[^>]*>.*?Add shift<\/a>/);
  f.pending=moved();
  expect(await page({})).toMatch(/class="c-sched-week-tasks">[\s\S]*?Publish changes</);
 });
