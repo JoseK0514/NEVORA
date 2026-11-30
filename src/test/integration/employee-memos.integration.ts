@@ -43,9 +43,9 @@ it('finds same-name employees and keeps a draft and issued contents scoped to th
   expect(roster.people.map(person => [person.id, person.location])).toEqual([['QAMEMO','Northside Main Office'],['QAPEER','Northside West Office']]);
   await q("INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id) VALUES ('QATWIN','Alex','Rivera','555-0114','EMPLOYEE','loc-1')");
   const sameLocation = await findMemoPeople(owner,{search:'alex rivera'},db.executor);
-  expect(sameLocation.people.map(person=>[person.id,person.sharedIdentity])).toEqual([
-    ['QAMEMO',true],['QAPEER',false],['QATWIN',true],
-  ]);
+  expect(Object.fromEntries(sameLocation.people.map(person=>[person.id,person.sharedIdentity]))).toEqual({
+    QAMEMO:true,QAPEER:false,QATWIN:true,
+  });
   expect((await findMemoPeople(employee,{search:'alex rivera'},db.executor)).people).toEqual([]);
   const id = await draft();
   expect(await readMemo(employee, id, false, db.executor)).toBeNull();

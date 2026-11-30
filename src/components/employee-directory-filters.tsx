@@ -36,8 +36,8 @@ export function EmployeeDirectoryFilters({ children, className, pendingLabel, pe
     const field = event.target;
     if (field instanceof HTMLSelectElement) { if (timer.current) window.clearTimeout(timer.current); navigate(new FormData(event.currentTarget, applyButton()), false); return; }
     if (!(field instanceof HTMLInputElement) || field.type !== "search") return;
-    if (event.nativeEvent instanceof InputEvent && event.nativeEvent.isComposing) return;
     if (timer.current) window.clearTimeout(timer.current);
+    if (event.nativeEvent instanceof InputEvent && event.nativeEvent.isComposing) return;
     timer.current = window.setTimeout(() => {
       if (form.current) navigate(new FormData(form.current, applyButton()), true);
     }, TYPE_DELAY);

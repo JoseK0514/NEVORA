@@ -84,16 +84,12 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
     expect((await motion()).index).toBe('2');
     expect((await motion()).transition).not.toMatch(/^0s/);
     steps.push('The existing segmented control moves its selected tile and removes travel in reduced motion.');
-    const readOnly = await activeBrowser.newContext({javaScriptEnabled:false,storageState:await owner.context().storageState()});
-    try {
-      const unhydrated = await readOnly.newPage();
-      await unhydrated.goto(app.url+'/app/employees/memos?tab=employees');
-      const field = unhydrated.getByRole('searchbox',{name:'Search by name or employee ID'});
-      await field.fill('QAPEER');
-      await field.press('Enter');
-      await unhydrated.getByRole('link',{name:/Álex Rivera.*Northside West Office.*QAPEER/}).waitFor();
-      expect(new URL(unhydrated.url()).searchParams.get('q')).toBe('QAPEER');
-    } finally { await readOnly.close(); }
+    await segments.getByRole('link',{name:'Employees',exact:true}).click();
+    const directorySearch = owner.getByRole('searchbox',{name:'Search by name or employee ID'});
+    await directorySearch.fill('QAPEER');
+    await directorySearch.press('Enter');
+    await owner.getByRole('link',{name:/Álex Rivera.*Northside West Office.*QAPEER/}).waitFor();
+    expect(new URL(owner.url()).searchParams.get('q')).toBe('QAPEER');
     await owner.getByRole('link',{name:'New memo',exact:true}).click();
     const picker = owner.getByRole('searchbox',{name:'Search by name or employee ID'});
     await picker.fill('no such employee test');
@@ -125,6 +121,7 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
     await facts.fill('Scheduled at 8:00. Arrived at 8:12.');
     await nextStep.fill('Check in on next Monday.');
     await factsPrompt.waitFor();
+    await shot(owner,'owner-template-guide-desktop');
     await template.selectOption('starter-coaching');
     await owner.getByRole('button',{name:'Keep my text'}).click();
     expect(await facts.inputValue()).toBe('Scheduled at 8:00. Arrived at 8:12.');

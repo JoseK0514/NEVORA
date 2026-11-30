@@ -143,17 +143,15 @@ export function memoHistoryHref(employee: string, query: MemoQuery) {
 
 const canWriteTo = (person: MemoDirectoryPerson) => person.active && ['EMPLOYEE','LEAD'].includes(person.role);
 
-async function EmployeesTab({ lang, proof, query, selected }: {
+async function EmployeesTab({ lang, proof, query, selected, directory }: {
   lang: AuthLang; proof: SessionMutationProof; query: MemoQuery; selected?: MemoDirectoryPerson;
+  directory: Awaited<ReturnType<typeof findMemoPeople>>;
 }) {
   const t = (en: string, es: string) => memoText(lang,en,es);
   const search = getParam(query,'q').slice(0,100);
   const peoplePage = readPage(query,'peoplePage');
   const page = readPage(query);
-  const [directory, history] = await Promise.all([
-    findMemoPeople(proof,{ search,page:peoplePage }),
-    selected ? listMemos(proof,'history',{ employee:selected.id,page }) : Promise.resolve(null),
-  ]);
+  const history = selected ? await listMemos(proof,'history',{ employee:selected.id,page }) : null;
   const historyTitle = t('Memo history','Historial de memorandos');
   return <CorpCard as="div" id="memo-employee-workspace">
     <div className="memo-split" data-memo-person-selected={selected ? 'true' : undefined}>
@@ -282,9 +280,11 @@ export async function OwnerMemoWorkspace({ lang, proof, query }: { lang: AuthLan
   const narrow = { ...compact, drafts:t('Drafts','Borrad.'),templates:t('Presets','Modelos') };
   const page = readPage(query);
   const employee = getParam(query,'employee');
-  const directoryTab = !newMemo && tab==='employees';
-  const selected = directoryTab && isMemoEmployeeId(employee)
-    ? (await findMemoPeople(proof,{ selected:employee })).people[0] : undefined;
+  const [directory, chosen] = !newMemo && tab==='employees' ? await Promise.all([
+    findMemoPeople(proof,{ search:getParam(query,'q').slice(0,100),page:readPage(query,'peoplePage') }),
+    isMemoEmployeeId(employee) ? findMemoPeople(proof,{ selected:employee }) : null,
+  ]) : [null,null];
+  const selected = chosen?.people[0];
   const showNew = !newMemo && !selected;
   const composeHref = memoHref(ownerMemos,{ view:'new' });
   const listing = !newMemo && tab !== 'employees' && tab !== 'templates' ? await listMemos(proof,tab,{ page }) : null;
@@ -305,7 +305,7 @@ export async function OwnerMemoWorkspace({ lang, proof, query }: { lang: AuthLan
       label:<><span className="memo-tab-full">{labels[item]}</span><span className="memo-tab-compact">{compact[item]}</span><span className="memo-tab-narrow">{narrow[item]}</span></>,
     }))} /></div>}
     {newMemo ? <CreateMemo proof={proof} lang={lang} query={query} /> :
-      tab==='employees' ? <EmployeesTab proof={proof} lang={lang} query={query} selected={selected} /> :
+      directory ? <EmployeesTab proof={proof} lang={lang} query={query} selected={selected} directory={directory} /> :
       tab==='templates' ? <TemplatesTab proof={proof} lang={lang} query={query} /> :
       listing && <div className="memo-stack"><CorpCard ariaLabel={labels[tab]} id="memos-worklist">
         <MemoRecords lang={lang} owner rows={listing.rows} zone={listing.zone} attention={tab==='attention'}
