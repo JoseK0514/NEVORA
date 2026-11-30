@@ -136,7 +136,8 @@ turns on once something changes.
 1. Open **Schedule**, select the week and location, and check who is eligible.
    Review **Scheduling rules** for hours targets, staffing, recurring coverage,
    availability deadlines and shift-change policy. Only an Owner edits the
-   trades-and-coverage policy.
+   trades-and-coverage policy. For recurring overnight coverage, end the first
+   period at midnight and start the second at midnight on the following day.
 2. Build or fill the draft. Use manual shifts or **Fill the week**. Choose **Copy last week**
    there to reuse the previous week, or choose an available saved week. Review each assignment,
    position, designated lead, availability conflict and coverage warning.
