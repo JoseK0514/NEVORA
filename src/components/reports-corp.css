@@ -85,7 +85,7 @@
 @media (min-width: 768px) {
   :is(#c-root, html) .c-ins .c-ins__request-count { --ins-request-inset: var(--b-inset-wide); }
 }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   :is(#c-root, html) .c-ins .c-ins__request-count summary:hover { background: var(--b-hover); }
 }
 :is(#c-root, html) .c-ins .c-card__aside button.c-link { min-height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
@@ -110,7 +110,7 @@
 :is(#c-root, html) .c-ins .c-ins__chart[data-dense] { --c-ins-gap: 2px; }
 :is(#c-root, html) .c-ins .c-ins__pair { position: relative; }
 :is(#c-root, html) .c-ins .c-ins__pair::after { content: ""; position: absolute; left: calc(var(--c-ins-gap) / -2); right: calc(var(--c-ins-gap) / -2); bottom: -1px; height: 1px; background: var(--b-line, var(--c-line)); pointer-events: none; }
-:is(#c-root, html) .c-ins .c-ins__keys .c-ins__keynote { color: var(--b-grey, #6A7176); }
+:is(#c-root, html) .c-ins .c-ins__keys .c-ins__keynote { color: var(--b-grey, var(--c-grey)); }
 @layer nv-b {
   @media (max-width: 767px) {
     :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-ins :is(.c-ins__labor, .c-ins__chart, .c-ins__counted summary):not(#pc1):not(#pc2):not(#pc3):not(#pc4):not(#pc5):not(#pc6):not(#pc7) { padding-left: var(--b-inset) !important; padding-right: var(--b-inset) !important; }
