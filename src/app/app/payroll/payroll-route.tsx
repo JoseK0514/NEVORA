@@ -1,7 +1,7 @@
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { requireSessionMutationProof } from '@/lib/auth/session';
 import { payrollFeatureEnabled, readPayrollCapabilities } from '@/lib/payroll/service';
-import { PayrollRuns, type PayrollView } from '@/components/payroll/payroll-runs';
+import { PayrollRuns, StatementHome, type PayrollView } from '@/components/payroll/payroll-runs';
 import { getWorkspace } from '@/lib/data/workspaces';
 import { listEmployees } from '@/lib/data/employees';
 import { payrollRecoveryScope } from '@/components/payroll/recovery-scope';
@@ -52,7 +52,13 @@ export async function PayrollRoute({ view, runId = null, fromHistory = false }: 
     }
     return <OwnerOnlyNotice state lang={lang} title={t.payroll} reason={t.payrollForOwners} help={t.ownersCanGive} ownersCan={t.giveAccess} owners={owners} />;
   }
+  const statementMode = !capabilities.internalCalculatorAvailable;
+  if (statementMode) {
+    if (runId && (view === 'fix' || view === 'import')) redirect(`/app/payroll/review?run=${encodeURIComponent(runId)}&from=history`);
+    if (view === 'prepare' || (!runId && view !== 'home' && view !== 'history')) redirect('/app/payroll');
+  }
   const workspace = await getWorkspace();
+  if (statementMode && view === 'home') return <StatementHome canShare={proof.employee.role === 'OWNER'} company={workspace.name} />;
   const recoveryScope = payrollRecoveryScope(workspace.id, proof.employee.id);
   // U01: importing pay from another payroll system is its own step-by-step page, behind the same access check as every
   // Payroll page above (a Manager without the grant has already been shown the closed-page card).
@@ -60,11 +66,11 @@ export async function PayrollRoute({ view, runId = null, fromHistory = false }: 
     <SheetMarker />
     <PayrollImportFlow lang={lang} key={`${recoveryScope}:${runId ?? ''}`} runId={runId} recoveryScope={recoveryScope} actorId={proof.employee.id} />
   </CorpPage>;
-  const current = await currentPayPeriod().catch(() => null);
+  const current = statementMode ? null : await currentPayPeriod().catch(() => null);
   // Names for the people a review, fix list or Pay history statement refers to by reference (no pay data; the team list
   // the Owner already sees). Pay history uses them to name each statement's employee from its record, never its file name.
   const names = view === 'home' ? {} : await listEmployees().then(list => Object.fromEntries(list.map(employee => [employee.id, `${employee.firstName} ${employee.lastName}`.trim()]))).catch(() => ({}));
-  return <PayrollRuns key={recoveryScope} recoveryScope={recoveryScope} current={current} canEditSettings={proof.employee.role === 'OWNER'}
+  return <PayrollRuns statementMode={statementMode} key={recoveryScope} recoveryScope={recoveryScope} current={current} canEditSettings={proof.employee.role === 'OWNER'}
     view={view} runId={runId} fromHistory={fromHistory} names={names} company={workspace.name} timeZone={workspace.timeZone} tabs={view === 'home' ? payrollTabs(proof.employee.role, capabilities) : null} />;
 }
 

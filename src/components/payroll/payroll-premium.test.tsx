@@ -285,7 +285,11 @@ describe('Payroll scope and hand-offs (Nov 14 inspection)', () => {
     const render = (view: 'home' | 'prepare') => renderToStaticMarkup(<PortalLangProvider lang={lang}><PayrollRuns recoveryScope="fictional" current={current} view={view} /></PortalLangProvider>);
     boundary.data!.capabilities = { ...nativeCapabilities, internalCalculatorAvailable: false };
     const empty = render('home');
-    for (const section of [onlyB(empty), withoutB(empty)]) expect(section).toContain(scope);
+    for (const section of [onlyB(empty), withoutB(empty)]) {
+      expect(section).toContain(lang === 'en' ? 'View statements previously created in NEVORA.' : 'Consulta los comprobantes creados anteriormente en NEVORA.');
+      expect(section).not.toContain(scope);
+      expect(section).not.toContain('/app/payroll/import');
+    }
     boundary.data!.capabilities = nativeCapabilities;
     boundary.data!.runs = [importRun({ id: 'provider-run', status: 'WAITING_FOR_AMOUNTS', rows: null, totals: null, exceptions: ['WAITING_FOR_AMOUNTS'] })];
     const waiting = render('home');
@@ -540,4 +544,16 @@ it('does not present payment and tax instructions on an imported external histor
  expect(html).toContain('Net pay');
  expect(html).not.toContain('Pay each person their net pay.');
  expect(html).not.toContain('Send withheld taxes and employer contributions.');
+});
+
+it('keeps imported statement amounts readable without offering to draft, approve or publish payroll', () => {
+  boundary.data!.capabilities = { ...nativeCapabilities, internalCalculatorAvailable: false };
+  for (const status of ['REVIEW_REQUIRED', 'APPROVED'] as const) {
+    const run = nativeRun({ status, sourceAuthority: 'PROVIDER_IMPORT', nativeCalculation: undefined });
+    boundary.data!.runs = [run];
+    const html = renderToStaticMarkup(<PayrollRuns recoveryScope="fixture" view="review" runId={run.id} fromHistory />);
+    expect(html).toContain('Net pay');
+    expect(html).toContain('This earlier record is read-only.');
+    expect(html).not.toMatch(/href="\/app\/payroll\/(?:import|fix)|>Approve payroll<|>Fix this payroll<|>Share statements</);
+  }
 });

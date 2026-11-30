@@ -1,5 +1,6 @@
 import {providerRunCoverage} from './source-coverage';
 import {assertWorkerWorkspace} from '../workspace-routing/worker.server';
+import { schedulePayroll } from './schedule';
 import {readPayrollCalculationMode,assertNativeRunMutationEnabled} from './calculation-mode';
 import {assertIndependentPayrollApproval} from './approval-policy';
 import {PayrollError} from './model';
@@ -170,4 +171,12 @@ export async function workerOnce(ex: SqlExecutor = neonNotificationExecutor()) {
         return { processed: false };
     await processJob(job, ex);
     return { processed: true, jobId: job.id };
+}
+
+/** The deployed worker only claims jobs for a workspace running the payroll workflow. */
+export async function runScheduledPayroll(ex: SqlExecutor = neonNotificationExecutor()) {
+    enabled();
+    if (readPayrollCalculationMode() === 'external') return { processed: false };
+    await schedulePayroll(ex);
+    return workerOnce(ex);
 }

@@ -97,7 +97,8 @@ it('keeps historical native statements readable without native mutation controls
   boundary.data!.runs = [nativeRun({ status: 'APPROVED', documents: [{...statement, published:false}] })];
   const html = render();
   expect(html).not.toContain('Fix this payroll');
-  expect(html).toContain('Historical payroll');
+  expect(html).toContain('Earlier statement record');
+  expect(html).toContain('This earlier record is read-only.');
   expect(html).not.toContain('automatically');
   expect(html).toContain('/api/payroll/documents/');
 });

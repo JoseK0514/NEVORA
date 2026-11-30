@@ -10,6 +10,8 @@ type Frequency = 'WEEKLY' | 'BIWEEKLY' | 'SEMIMONTHLY' | 'MONTHLY';
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 const en = {
+  earlierStatementsLine: 'View statements previously created in NEVORA.', approvedHoursDownload: 'Download approved hours by person and pay period.',
+  loadingStatements: 'Loading pay statements…', missingRecord: 'This statement record is unavailable',
   generatedHistory: 'Earlier NEVORA statements', statementRecords: 'Statement records', historyScope: 'Earlier records created in NEVORA. Their dates, amounts and approval status are kept. These are not original issued PDFs and do not confirm payment.', noEarlierStatements: 'No earlier statement records',
   issuedStatements: 'Share an issued PDF',
   issuedStatementsLine: 'Share an original pay statement that has already been issued.',
@@ -228,6 +230,8 @@ const en = {
 };
 
 const es: typeof en = {
+  earlierStatementsLine: 'Consulta los comprobantes creados anteriormente en NEVORA.', approvedHoursDownload: 'Descarga las horas aprobadas por persona y período de pago.',
+  loadingStatements: 'Cargando comprobantes de pago…', missingRecord: 'Este registro de comprobante no está disponible',
   generatedHistory: 'Comprobantes anteriores de NEVORA', statementRecords: 'Registros de comprobantes', historyScope: 'Registros anteriores creados en NEVORA. Se conservan sus fechas, importes y estado de aprobación. No son PDF originales emitidos ni confirman un pago.', noEarlierStatements: 'No hay registros de comprobantes anteriores',
   issuedStatements: 'Compartir un PDF emitido',
   issuedStatementsLine: 'Comparte un comprobante de pago original que ya fue emitido.',

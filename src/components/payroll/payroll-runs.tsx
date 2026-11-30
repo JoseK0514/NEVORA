@@ -103,8 +103,8 @@ function Check({ checked, onChange, disabled, children }: { checked: boolean; on
   return <label className="c-pay__check"><input type="checkbox" checked={checked} disabled={disabled} onChange={event => onChange(event.target.checked)} /><span>{children}</span></label>;
 }
 
-export function PayrollRuns({ recoveryScope, current = null, canEditSettings = false, view = 'home', runId = null, fromHistory = false, names = {}, company, tabs = null, timeZone }: {
-  recoveryScope: string; current?: OpenPayPeriod | null; canEditSettings?: boolean; view?: PayrollView; runId?: string | null; fromHistory?: boolean; names?: Record<string, string>; company?: string; tabs?: PayrollTab[] | null;
+export function PayrollRuns({ recoveryScope, statementMode = false, current = null, canEditSettings = false, view = 'home', runId = null, fromHistory = false, names = {}, company, tabs = null, timeZone }: {
+  recoveryScope: string; statementMode?: boolean; current?: OpenPayPeriod | null; canEditSettings?: boolean; view?: PayrollView; runId?: string | null; fromHistory?: boolean; names?: Record<string, string>; company?: string; tabs?: PayrollTab[] | null;
   /** The workspace's zone: "today" (paydays, overdue periods) is the company's day, as on Home (review B2, NV-024). */
   timeZone?: string;
 }) {
@@ -119,12 +119,13 @@ export function PayrollRuns({ recoveryScope, current = null, canEditSettings = f
     if (next && (next !== runId || view === 'fix')) router.push(reviewHref(next));
   }, [operation.receipt, runId, router, view]);
   const data = !resource.loading && resource.data?.capabilities.canReview ? resource.data : null;
-  const state = resource.loading ? <StateCard>{c.loading}</StateCard>
+  const externalHistory = statementMode || data?.capabilities.internalCalculatorAvailable === false;
+  const state = resource.loading ? <StateCard>{externalHistory ? c.loadingStatements : c.loading}</StateCard>
     : resource.error ? <StateCard alert signedOut={resource.errorCode === 'SIGNED_OUT'} retry={() => resource.reload({ retry: true })}>{resource.error}</StateCard>
     : !data ? <StateCard alert>{c.cantReview}</StateCard> : null;
   const run = data && runId ? data.runs.find(item => item.id === runId) ?? null : null;
   const missingRun = data && (view === 'review' || view === 'fix' || view === 'people') && !run
-    ? <EmptyCard alert title={c.missingTitle} detail={c.missingLine} action={{ href: '/app/payroll', label: c.goToPayroll }} /> : null;
+    ? <EmptyCard alert title={externalHistory ? c.missingRecord : c.missingTitle} detail={c.missingLine} action={{ href: '/app/payroll', label: externalHistory ? c.payStatements : c.goToPayroll }} /> : null;
 
   // Backend (Nov 15, 2026): the runs read names the current period, its payday and the workplace's day (asOfDate). It is
   // the page's period once read; null means no effective pay schedule. Before it arrives (or from an older read) the
@@ -140,7 +141,6 @@ export function PayrollRuns({ recoveryScope, current = null, canEditSettings = f
     <Feedback operation={operation} />
     {state ?? (data && <PreparePayroll current={period} data={data} today={asOf} operation={operation} />)}
   </CorpPage>;
-  const externalHistory = !data?.capabilities.internalCalculatorAvailable;
   if (view === 'history') return <CorpPage className="c-payroll c-pay c-page--narrow" labelledBy="payroll-history-title">
     <Pushed back={{ href: '/app/payroll', label: externalHistory?c.payStatements:c.payroll }} title={externalHistory?c.generatedHistory:c.payrollHistory} id="payroll-history-title" />
     <Feedback operation={operation} />
@@ -153,7 +153,7 @@ export function PayrollRuns({ recoveryScope, current = null, canEditSettings = f
   </CorpPage>;
   if (view === 'people') return <CorpPage className="c-payroll c-pay c-page--narrow" labelledBy="payroll-people-title">
     {/* Round 5 (Nov 8): the way back is named like the page it returns to ("Payroll details" once approved). */}
-    <Pushed back={{ href: runId ? reviewHref(runId) : '/app/payroll', label: run?.status === 'APPROVED' ? c.backToRun : c.reviewPayroll }} title={c.peopleTitle} id="payroll-people-title" />
+    <Pushed back={{ href: runId ? reviewHref(runId) : '/app/payroll', label: externalHistory ? c.historicalPayroll : run?.status === 'APPROVED' ? c.backToRun : c.reviewPayroll }} title={c.peopleTitle} id="payroll-people-title" />
     {state ?? missingRun ?? (run && <PeopleAmounts run={run} replaced={!!data?.runs.some(item => item.correctionOf === run.id && item.status === 'APPROVED')} />)}
   </CorpPage>;
   return <CorpPage className="c-payroll c-pay c-page--narrow" labelledBy="payroll-review-title">
@@ -292,6 +292,21 @@ function currentRun(current: OpenPayPeriod | null, runs: PayrollRun[]) {
   return head;
 }
 
+export function StatementHome({ canShare, company, state }: { canShare: boolean; company?: string; state?: ReactNode }) {
+  const { runs: c } = usePayrollCopy();
+  const rows = [
+    ...(canShare ? [{ href: '/app/payroll/issued', title: c.issuedStatements, detail: c.issuedStatementsLine }] : []),
+    { href: '/app/payroll-export', title: c.timeExports, detail: c.approvedHoursDownload },
+    { href: '/app/timecards', title: c.timecards, detail: c.reviewTimecards },
+    { href: '/app/payroll/history', title: c.generatedHistory, detail: c.earlierStatementsLine },
+  ];
+  return <CorpPage className="c-payroll c-pay c-pay--home c-page--narrow" labelledBy="payroll-title">
+      <BScreen><BHero title={c.payStatements} titleId="b-payroll-title" sub={company}/><BStack>{state ?? <BCard><BList label={c.payStatements}>{rows.map(row=><BRow key={row.href} href={row.href} title={row.title} sub={row.detail}/>)}</BList></BCard>}</BStack></BScreen>
+      <CorpTitle id="payroll-title" title={c.payStatements} sub={company}/>
+      {state ?? <CorpCard label={c.payStatements}><CorpRows label={c.payStatements}>{rows.map(row=><li key={row.href}><CorpRow href={row.href} title={row.title} detail={row.detail} chevron/></li>)}</CorpRows></CorpCard>}
+    </CorpPage>;
+}
+
 /** Corporate (Release 1, board G-O-Payroll), round 2: one 720px column. Unpaid periods first, then Up next (the open
  * period, its payday, one status and its next step), Recent payrolls with the way to Pay history, then the phone's
  * tools (Time exports and Payroll settings are tabs on wider screens). */
@@ -300,13 +315,7 @@ function PayrollHome({ current, data, state, today, canEditSettings, company, op
 }) {
   const { runs: c, lang } = usePayrollCopy();
   if (!data?.capabilities.internalCalculatorAvailable) {
-    const issued={href:'/app/payroll/issued',title:c.issuedStatements,detail:c.issuedStatementsLine};
-    const rows=[...(canEditSettings?[issued]:[]),{href:'/app/payroll-export',title:c.timeExports,detail:c.downloadHours},{href:'/app/timecards',title:c.timecards,detail:c.reviewTimecards},{href:'/app/payroll/history',title:c.generatedHistory,detail:c.externalScope}];
-    return <CorpPage className="c-payroll c-pay c-pay--home c-page--narrow" labelledBy="payroll-title">
-      <BScreen><BHero title={c.payStatements} titleId="b-payroll-title" sub={company}/><BStack>{state ?? <BCard><BList label={c.payStatements}>{rows.map(row=><BRow key={row.href} href={row.href} title={row.title} sub={row.detail}/>)}</BList></BCard>}</BStack></BScreen>
-      <CorpTitle id="payroll-title" title={c.payStatements} sub={company}/>
-      {state ?? <CorpCard label={c.payStatements}><CorpRows label={c.payStatements}>{rows.map(row=><li key={row.href}><CorpRow href={row.href} title={row.title} detail={row.detail} chevron/></li>)}</CorpRows></CorpCard>}
-    </CorpPage>;
+    return <StatementHome canShare={canEditSettings} company={company} state={state} />;
   }
   const runs = data?.runs ?? [];
   const open = currentRun(current, runs);
@@ -507,20 +516,21 @@ function RunReview({ run, data, names, operation }: { run: PayrollRun; data: Pay
   const jobs = data.jobs.filter(job => job.runId === run.id);
   const canApproveNow = !locked && !operation.revisionConflict && reviewed && !!run.reviewToken && !!run.rows && !!run.totals && notes.blocking.length === 0;
   const unpublished = !native && run.documents.some(document => document.kind === 'EMPLOYEE_STATEMENT' && !document.published);
-  if (native && !capabilities.internalCalculatorAvailable) return <>
-    <HistoricalPayroll />
-    {approved && run.documents.length > 0 ? <Documents run={run} native={false} names={names} /> : null}
-  </>;
-  return <>
-    {/* Closing F1 (NV-237): the band already names the period and payday, so the card is "Totals". */}
-    <PayGroup id="payroll-run" label={c.totals}>
+  const totals = <PayGroup id="payroll-run" label={c.totals}>
       {run.totals ? <dl className="c-pay__totals">
         <div><dt>{c.grossPay}</dt><dd><Num>{formatPayrollMoney(run.totals.grossMinor, lang)}</Num></dd></div>
         <div><dt>{c.employeeDeductions}</dt><dd><Num>{`−${formatPayrollMoney(run.totals.deductionsMinor, lang)}`}</Num></dd></div>
         <div className="c-pay__net"><dt>{c.netPay}</dt><dd><Num>{formatPayrollMoney(run.totals.netMinor, lang)}</Num></dd></div>
-      </dl> : <CorpBody><p className="c-payroll__state">{run.status === 'WAITING_FOR_AMOUNTS' ? c.amountsAfterImport : run.status === 'BLOCKED' ? c.amountsAfterFix : c.noAmounts}</p></CorpBody>}
+      </dl> : <CorpBody><p className="c-payroll__state">{!capabilities.internalCalculatorAvailable ? c.noAmounts : run.status === 'WAITING_FOR_AMOUNTS' ? c.amountsAfterImport : run.status === 'BLOCKED' ? c.amountsAfterFix : c.noAmounts}</p></CorpBody>}
       {run.rows ? <CorpRows label={c.peopleTitle}><li><CorpRow href={`/app/payroll/people?run=${encodeURIComponent(run.id)}`} title={c.peopleTitle} value={<Num>{String(run.totals?.employeeCount ?? run.rows.length)}</Num>} valueTone="soft" chevron /></li></CorpRows> : null}
-    </PayGroup>
+    </PayGroup>;
+  if (!capabilities.internalCalculatorAvailable) return <>
+    <HistoricalPayroll />
+    {run.totals || run.rows?.length ? totals : null}
+    {approved && run.documents.length > 0 ? <Documents run={run} native={false} names={names} /> : null}
+  </>;
+  return <>
+    {totals}
     {replacement ? <CorpCard as="div" ariaLabel={c.correction}><CorpRows label={c.correction}><li>
       <CorpRow href={reviewHref(replacement.id)} bold title={replacement.status === 'APPROVED' ? c.replacedByCorrection : c.reviewDraftCorrection} chevron />
     </li></CorpRows></CorpCard> : null}
@@ -855,6 +865,6 @@ function PayHistory({ data, names, operation, hasSchedule, canEditSettings }: { 
         : <div className="c-empty c-pay__empty"><b>{external?c.noEarlierStatements:c.noPayrolls}</b><Link className="c-link c-link--l" href={!external && !hasSchedule && canEditSettings ? "/app/settings/payroll" : "/app/payroll"}>{external?c.payStatements:!hasSchedule && canEditSettings ? c.openSettings : c.goToPayroll}</Link></div>}
     </PayGroup>
     <PortalStatements runs={data.runs} names={names} />
-    {loose.length ? <Jobs jobs={loose} canApprove={data.capabilities.canApprove} locked={locked} operation={operation} /> : null}
+    {!external && loose.length ? <Jobs jobs={loose} canApprove={data.capabilities.canApprove} locked={locked} operation={operation} /> : null}
   </>;
 }
