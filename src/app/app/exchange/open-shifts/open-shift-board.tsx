@@ -92,12 +92,12 @@ export function OpenShiftBoard({ actorId, management, intakeOpen = true, postId,
               </select></div>
           </div>
           <div className="rs-field"><label className="rs-field__l" htmlFor="open-shift-date">{t.date}</label>
-            <input id="open-shift-date" className="c-in rs-in c-in--date" type="date" name="date" required defaultValue={defaults.date} data-empty={defaults.date ? undefined : ""} onInput={mark} /></div>
+            <input id="open-shift-date" className="c-in rs-in c-in--date" type="date" name="date" required autoComplete="off" defaultValue={defaults.date} data-empty={defaults.date ? undefined : ""} onInput={mark} /></div>
           <div className={styles.pair}>
             <div className="rs-field"><label className="rs-field__l" htmlFor="open-shift-start">{t.starts}</label>
-              <input id="open-shift-start" className="c-in rs-in c-in--time" type="time" name="startTime" required data-empty="" onInput={mark} /></div>
+              <input id="open-shift-start" className="c-in rs-in c-in--time" type="time" name="startTime" required autoComplete="off" data-empty="" onInput={mark} /></div>
             <div className="rs-field"><label className="rs-field__l" htmlFor="open-shift-end">{t.ends}</label>
-              <input id="open-shift-end" className="c-in rs-in c-in--time" type="time" name="endTime" required data-empty="" onInput={mark} /></div>
+              <input id="open-shift-end" className="c-in rs-in c-in--time" type="time" name="endTime" required autoComplete="off" data-empty="" onInput={mark} /></div>
           </div>
           <div className={styles.foot}><PostingButton className="b-btn b-btn--teal rs-act" label={t.postShift} working={t.posting} locked={pending} /></div>
         </form>

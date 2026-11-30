@@ -10,7 +10,7 @@ import {readTimecards} from '../../lib/timecards/service';
 import { mutateSchedulingRestrictions } from '../../lib/data/scheduling-restrictions.server';
 import { readOpenShiftOwnerConfirmation, saveOpenShiftOwnerConfirmation } from '../../lib/data/open-shift-policy.server';
 import { publishScheduleChanges, publishScheduleWithRevision as publishRevision } from '../../lib/data/publication-revisions';
-import { getShiftForManagement, updateShift } from '../../lib/data/schedules';
+import { deleteShift, getShiftForManagement, updateShift } from '../../lib/data/schedules';
 import { readSchedulePendingChanges } from '../../lib/company-access/operational-read.server';
 import { OpenShiftOwnerConfirmationError } from '../../lib/scheduling/open-shifts';
 import { PublicationLocationMoveError } from '../../lib/scheduling/pending-changes';
@@ -590,4 +590,22 @@ it('keeps a location move private until the Owner publishes both ends together',
   const after = (await publishScheduleChanges({ ...publish, draftLocationIds: ['loc-2'] }, f.db.executor)).revision!;
   expect(await f.q('SELECT location_id FROM schedule_publication_revision_shifts WHERE revision_id=$1 AND source_shift_id=$2', [after.id, shift.id]))
     .toEqual([{location_id: 'loc-2'}]);
+});
+
+it('clears a reservation when the Owner removes the pending assignment', async () => {
+  const posting = post('2036-01-15');
+  await saveOpenShiftOwnerConfirmation(f.owner, true, f.db.executor);
+  try {
+    await executeOpenShift(f.owner, posting, f.db.executor);
+    const receipt = await executeOpenShift(first, claim(posting.id), f.db.executor);
+    if (receipt.state !== 'claimed') throw new Error('Claim did not commit');
+    const shift = (await getShiftForManagement(receipt.assignmentId, f.db.executor))!;
+    expect(await deleteShift(shift.id, f.owner, f.db.executor, shift.reviewVersion)).toBe(true);
+    expect(await executeOpenShift(first, claim(posting.id), f.db.executor)).toEqual({state: 'withdrawn', id: posting.id});
+    expect((await listClaimableOpenShifts(first, f.db.executor)).find(row => row.id === posting.id)).toBeUndefined();
+    expect((await readManagedOpenShifts(f.owner, f.db.executor)).shifts.find(row => row.id === posting.id))
+      .toMatchObject({state: 'withdrawn'});
+  } finally {
+    await saveOpenShiftOwnerConfirmation(f.owner, false, f.db.executor);
+  }
 });

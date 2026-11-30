@@ -40,15 +40,19 @@ type Posting = OpenShiftView & {
   visibility: Extract<OpenShiftResult, { state: 'claimed' }>['visibility'] | null;
 };
 
+const capturedClaim = `EXISTS (
+  SELECT FROM schedule_publication_revision_shifts r WHERE r.source_shift_id=o.assignment_id
+)`;
 const projection = `o.id::text, o.location_id AS "locationId", l.name AS "locationName",
   o.position_id AS "positionId", p.name AS "positionName", o.date::text AS date,
   left(o.start_time::text,5) AS "startTime", left(o.end_time::text,5) AS "endTime",
   o.time_zone AS "timeZone", o.starts_at::text AS "startsAt", o.posted_by AS "postedBy",
   o.claimed_by AS "claimedBy", o.assignment_id AS "assignmentId",
-  CASE WHEN o.assignment_visibility='pending' AND EXISTS (
-    SELECT FROM schedule_publication_revision_shifts r WHERE r.source_shift_id=o.assignment_id
-  ) THEN 'published' ELSE o.assignment_visibility END AS visibility,
-  CASE WHEN o.claimed_by IS NOT NULL THEN 'filled'
+  CASE WHEN o.assignment_visibility='pending' AND ${capturedClaim}
+    THEN 'published' ELSE o.assignment_visibility END AS visibility,
+  CASE WHEN o.assignment_visibility='pending' AND NOT ${capturedClaim}
+         AND NOT EXISTS (SELECT FROM shifts sh WHERE sh.id=o.assignment_id AND sh.employee_id=o.claimed_by) THEN 'withdrawn'
+       WHEN o.claimed_by IS NOT NULL THEN 'filled'
        WHEN o.withdrawn_by IS NOT NULL THEN 'withdrawn'
        WHEN o.starts_at<=clock_timestamp() THEN 'expired'
        ELSE 'open' END AS state`;
@@ -63,7 +67,7 @@ const postingQuery = (workspaceId: string, id: string): SqlStatement => ({
 function publicPosting(row: Posting): OpenShiftView {
   const { id, locationId, locationName, positionId, positionName, date, startTime, endTime, state } = row;
   return { id, locationId, locationName, positionId, positionName, date, startTime, endTime, state,
-    ...(row.visibility === 'pending' ? { pendingOwnerConfirmation: true } : {}) };
+    ...(row.state === 'filled' && row.visibility === 'pending' ? { pendingOwnerConfirmation: true } : {}) };
 }
 
 function wasDenied(error: unknown) {

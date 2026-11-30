@@ -26,6 +26,8 @@ import { SchedulePublicationChange } from "@/components/schedule-publication-cha
 import { listCapturedShiftPositions } from "@/lib/data/publication-revisions";
 import {ScheduleRouteFeedback, withoutRouteError} from '@/components/company-access/schedule-route-feedback';
 import Link from "next/link";
+import { redirect, unstable_rethrow } from "next/navigation";
+import { isManagementAuthorizationError } from "@/lib/data/management-session";
 
 import { CorpButtonLink, CorpCard, CorpNote, CorpPage, CorpRow, CorpRows, CorpTitle } from "@/components/corp/corp";
 import { FocusOnArrival } from "@/components/kit/focus-on-arrival";
@@ -123,7 +125,11 @@ export default async function SchedulePage({
   // the read fails. Every word below comes from schedule-copy.ts in that language.
   const languageProof = await requireSessionMutationProof();
   let lang: ScheduleLang = "en";
-  try { lang = (await readPortalLanguage(languageProof)).language; } catch { /* The UI remains usable if the preference read fails. */ }
+  try { lang = (await readPortalLanguage(languageProof)).language; }
+  catch (error) {
+    unstable_rethrow(error);
+    if (isManagementAuthorizationError(error)) redirect("/login");
+  }
   const t = scheduleWords(lang).page, M = momentsCopy(lang), pageLang = lang === "es" ? "es" : undefined;
   /** "Oct 19–25" / "19–25 oct": the week on screen (formatWeekRange and the compact form are one range). */
   const compactWeekRange = (week: string) => weekRange(week, lang), formatWeekRange = compactWeekRange;
