@@ -20,7 +20,7 @@ it('shows shift times with their people, open seats, the week warning, By person
     defer(() => app.close());
     await seedOwnedApp(app.database.executor);
     const q = async (text: string, values: unknown[] = []) => (await app.database.executor.query({ text, values })) as Record<string, unknown>[];
-    const week = weekStartFor(businessDate(new Date(), 'America/Puerto_Rico'));
+    const week = weekStartFor(addDays(businessDate(new Date(), 'America/Puerto_Rico'), 7));
     await q(`INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id) VALUES
       ('WK-LUIS','Luis','Torres','555-0201','EMPLOYEE','loc-1'),('WK-ANA','Ana','Colón','555-0202','EMPLOYEE','loc-1'),
       ('WK-JAMES','James','Ortiz','555-0203','EMPLOYEE','loc-1'),('WK-ELENA','Elena','Ruiz','555-0205','EMPLOYEE','loc-1'),('WK-SOFIA','Sofía','Méndez','555-0204','EMPLOYEE','loc-2')`);
@@ -60,7 +60,25 @@ it('shows shift times with their people, open seats, the week warning, By person
           expect(await grid.locator('a.swb-p').count()).toBe(4);
           const seats = await grid.locator('a.swb-open').evaluateAll((links: Element[]) => links.map(link => link.getAttribute('aria-label') ?? ''));
           expect(seats.filter((label: string) => label.includes('Tuesday'))).toEqual(['1 open seat, 2:30 PM – 8:00 PM, Tuesday, Main Office. Find people', '1 open seat, 3:00 PM – 9:00 PM, Tuesday, West Office. Find people']);
-          await page.locator('.swb-warn').getByText(/shifts still need people$/).waitFor();
+          const coverage = page.locator('details.swb-coverage');
+          const summary = coverage.locator('summary');
+          await summary.getByText('26 shifts need coverage', { exact: true }).waitFor();
+          await summary.getByText('38 open seats', { exact: true }).waitFor();
+          expect(await coverage.getByRole('list', { name: 'Main Office' }).count()).toBe(0);
+          await summary.press('Enter');
+          const main = coverage.getByRole('list', { name: 'Main Office' });
+          const west = coverage.getByRole('list', { name: 'West Office' });
+          expect(await main.getByRole('listitem').count()).toBe(13);
+          expect(await west.getByRole('listitem').count()).toBe(13);
+          await main.getByText('2 open seats', { exact: true }).first().waitFor();
+          const coverageLink = main.getByRole('link', { name: /2:30 PM – 8:00 PM, Tuesday/ });
+          await coverageLink.press('Enter');
+          await page.getByRole('dialog').getByRole('heading', { name: /2:30 PM – 8:00 PM/ }).waitFor();
+          await page.keyboard.press('Escape');
+          await page.getByRole('dialog').waitFor({ state: 'hidden' });
+          expect(await coverageLink.evaluate((element: Element) => element === document.activeElement)).toBe(true);
+          await page.screenshot({ path: `${evidence}/coverage-${engine}-${width}.png` });
+          await summary.press('Enter');
           await page.screenshot({ path: `${evidence}/week-${engine}-${width}.png`, fullPage: true });
           // Who can cover: the open afternoon seat opens the sheet over the week; Elena is free and is assigned with one tap.
           await page.getByRole('link', { name: /^1 open seat, 2:30 PM – 8:00 PM, Tuesday/ }).click();
