@@ -1,4 +1,5 @@
 import { expect, it } from '@rstest/core';
+import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
@@ -9,6 +10,8 @@ import { withOwnedTestResources } from './owned-test-resources';
 import { startOwnedTlsProxy } from './owned-tls-proxy';
 import { businessDate } from '../../lib/business-time';
 import { addDays, weekStartFor } from '../../lib/date-utils';
+import { movePlanOpening, previewBuildWeek, readBuildWeek, saveBuildWeek } from '../../lib/data/build-week.server';
+import { fixtureProof } from './shift-change-api';
 
 /** Week by shift (Jose, Nov 29, 2026), with Jose's example: Main Office 6:00 AM – 2:30 PM and 2:30 – 8:00 PM with two
  * people each, West Office 7:00 AM – 3:00 PM and 3:00 – 9:00 PM with one each. Fictional people and shifts only. */
@@ -353,8 +356,8 @@ it('builds private openings from Schedule and follows an employee request throug
     const stale=new URL(url);
     stale.searchParams.set('week',addDays(later,7));
     await ownerPhone.goto(stale.href);
-    await ownerPhone.getByText('There’s no private draft at this location.',{exact:true}).waitFor();
-    await ownerPhone.getByRole('link',{name:'Build week',exact:true}).click();
+    await ownerPhone.getByText('This location has no private openings to edit. They may have been assigned or opened for requests. A new draft creates private openings for you to review.',{exact:true}).waitFor();
+    await ownerPhone.getByRole('link',{name:'Start a new draft',exact:true}).click();
     await ownerPhone.waitForURL((address:URL)=>!address.searchParams.has('view')
       &&address.searchParams.get('week')===stale.searchParams.get('week')
       &&address.searchParams.get('locationId')===stale.searchParams.get('locationId'));
@@ -363,6 +366,64 @@ it('builds private openings from Schedule and follows an employee request throug
       {date:addDays(later,5),start_time:'00:00:00',end_time:'24:00:00',remaining:1},
       {date:addDays(later,6),start_time:'09:00:00',end_time:'17:00:00',remaining:40},
     ]);
+
+    const coverageWeek=addDays(week,7);
+    const saturdayDate=addDays(coverageWeek,5);
+    const rows=[coverageWeek,saturdayDate].map(date=>({
+      date,locationId:'loc-1',positionId:'qa-pos',startTime:'08:00',endTime:'12:00',people:1,
+    }));
+    const executor=app.database.executor;
+    const proof=await fixtureProof(executor,'QAOWNER');
+    const plan=await previewBuildWeek(proof,coverageWeek,rows,executor);
+    await saveBuildWeek(proof,coverageWeek,rows,plan.version,randomUUID(),executor);
+    const openings=(await readBuildWeek(proof,coverageWeek,undefined,executor)).snapshot.openings;
+    for(const opening of openings)await movePlanOpening(proof,opening.id,'REQUESTS',executor);
+    const openingsUrl=OWNED_COLLAB_ORIGIN+'/app/schedule/build-week?week='+coverageWeek+'&locationId=loc-1&view=openings';
+    const note='Saturday needs coverage';
+    await owner.goto(openingsUrl);
+    expect(await owner.getByText(note,{exact:true}).count()).toBe(0);
+    await employee.reload();
+    const monday=employee.getByRole('listitem').filter({has:employee.locator('time[datetime="'+coverageWeek+'"]')});
+    await monday.getByRole('button',{name:'Request shift',exact:true}).click();
+    await employee.getByText('Request sent.',{exact:true}).waitFor();
+    expect(await employee.getByText(note,{exact:true}).count()).toBe(0);
+
+    await owner.reload();
+    const flagged=owner.getByRole('listitem').filter({hasText:note});
+    await flagged.getByText('QA BUILDWEEK Avery',{exact:true}).waitFor();
+    expect(await flagged.locator(':scope > div').evaluate((element: HTMLElement) =>
+      Number.parseFloat(getComputedStyle(element).paddingInlineStart))).toBeGreaterThanOrEqual(12);
+    const find=flagged.getByRole('button',{name:'Find cover',exact:true});
+    await find.scrollIntoViewIfNeeded();
+    await owner.screenshot({path:evidence+'/saturday-owner-desktop.png'});
+    await find.press('Enter');
+    const picker=flagged.getByLabel('Employee',{exact:true});
+    await picker.waitFor();
+    await owner.waitForFunction(()=>document.activeElement?.tagName==='SELECT');
+    expect(await picker.locator('option').nth(1).getAttribute('value')).toBe(scenario.actors[0]);
+    await flagged.getByRole('button',{name:'Cancel',exact:true}).click();
+    await owner.waitForFunction(()=>document.activeElement?.textContent?.trim()==='Find cover');
+
+    await ownerPhone.goto(openingsUrl);
+    await ownerPhone.getByRole('button',{name:'Find cover',exact:true}).scrollIntoViewIfNeeded();
+    await ownerPhone.screenshot({path:evidence+'/saturday-owner-mobile.png'});
+    await ownerPhone.context().addCookies([{name:'nv-lang',value:'es',url:OWNED_COLLAB_ORIGIN}]);
+    await ownerPhone.reload();
+    const buscar=ownerPhone.getByRole('button',{name:'Buscar cobertura',exact:true});
+    await buscar.waitFor();
+    await ownerPhone.evaluate(()=>{document.documentElement.style.fontSize='200%';});
+    expect(await ownerPhone.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(0);
+    await buscar.scrollIntoViewIfNeeded();
+    await ownerPhone.screenshot({path:evidence+'/saturday-owner-mobile-es-200.png'});
+
+    await find.click();
+    await picker.selectOption(scenario.actors[0]);
+    await flagged.getByRole('button',{name:'Save assignment',exact:true}).click();
+    await flagged.getByRole('button',{name:'Assign anyway',exact:true}).click();
+    await owner.getByText('Saved. Publish the schedule when you’re ready to share the assignment.',{exact:true}).waitFor();
+    await owner.getByText(note,{exact:true}).waitFor({state:'hidden'});
+    expect(await q(`SELECT state,remaining FROM schedule_plan_openings WHERE week_start=$1 AND date=$2`,
+      [coverageWeek,saturdayDate])).toEqual([{state:'FILLED',remaining:0}]);
 
   });
 });

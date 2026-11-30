@@ -1,5 +1,6 @@
 import {previewBuildWeek,readBuildWeek,saveBuildWeek,movePlanOpening,savedPrivateDraft} from '../../lib/data/build-week.server';
 import {assignPlanOpening,changeOwnPlanRequest,readOwnPlanRequests,readPlanPeople} from '../../lib/data/schedule-plan-requests.server';
+import {readOwnerSaturdayCoverage} from '../../lib/data/schedule-saturday-coverage.server';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it, rs } from '@rstest/core';
 import { assignOperationalScope, readOwnerOperationalScope } from '../../lib/company-access/operational-scope.server';
@@ -470,4 +471,48 @@ it('offers only requestable plan openings and keeps history when eligibility cha
   await expect(changeOwnPlanRequest(worker,available.id,'REQUEST',newLeave)).rejects.toThrow('build_week_changed');
   expect(await listed()).toMatchObject([{id:available.id,requestState:'WITHDRAWN',requestable:false}]);
   await expect(changeOwnPlanRequest(worker,available.id,'REQUEST',executor)).rejects.toMatchObject({code:'APPROVED_TIME_OFF'});
+});
+
+it('shows the Owner a Saturday coverage note with complete published history and removes it when covered', async () => {
+  const executor=f.db.executor, week='2036-02-18', previous='2036-02-11';
+  const candidates=[employee('saturday-target','6'),employee('saturday-overnight','7')];
+  await f.q(`INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id) VALUES
+    ('saturday-target','Coverage','QA','5550131','EMPLOYEE','loc-1'),
+    ('saturday-overnight','Overnight','QA','5550132','EMPLOYEE','loc-1');
+    INSERT INTO employee_sessions(token_hash,employee_id,expires_at) VALUES
+    (repeat('6',64),'saturday-target',clock_timestamp()+interval '1 hour'),
+    (repeat('7',64),'saturday-overnight',clock_timestamp()+interval '1 hour');
+    INSERT INTO employee_positions VALUES('saturday-target','barista'),('saturday-overnight','barista');
+    INSERT INTO employee_location_eligibility VALUES
+      ('saturday-target','loc-1'),('saturday-target','loc-2'),('saturday-overnight','loc-1');
+    INSERT INTO availability_windows(id,employee_id,day_of_week,start_time,end_time)
+      SELECT e.id||d,e.id,d,'00:00','24:00' FROM employees e CROSS JOIN generate_series(0,6) d
+      WHERE e.id IN ('saturday-target','saturday-overnight')`);
+  await f.q(`INSERT INTO schedules(id,location_id,week_start,status,created_by) VALUES
+    ('saturday-prior-home','loc-1',$1,'DRAFT','owner'),
+    ('saturday-prior-second','loc-2',$1,'DRAFT','owner')`,[previous]);
+  await f.q(`INSERT INTO shifts(id,schedule_id,employee_id,date,start_time,end_time) VALUES
+    ('saturday-prior-weekday','saturday-prior-second','saturday-target','2036-02-12','08:00','12:00'),
+    ('saturday-prior-overnight','saturday-prior-home','saturday-overnight','2036-02-15','22:00','02:00')`);
+  const rows=[
+    {date:'2036-02-18',locationId:'loc-1',positionId:'barista',startTime:'08:00',endTime:'10:00',people:2},
+    {date:'2036-02-23',locationId:'loc-1',positionId:'barista',startTime:'08:00',endTime:'10:00',people:1},
+  ];
+  const preview=await previewBuildWeek(f.owner,week,rows,executor);
+  await saveBuildWeek(f.owner,week,rows,preview.version,randomUUID(),executor);
+  const {snapshot:{openings:[weekday,saturday]}}=await readBuildWeek(f.owner,week,undefined,executor);
+  for(const opening of [weekday,saturday])await movePlanOpening(f.owner,opening.id,'REQUESTS',executor);
+  for(const worker of candidates)await changeOwnPlanRequest(worker,weekday.id,'REQUEST',executor);
+  const read=(proof=f.owner)=>readOwnerSaturdayCoverage(proof,week,['loc-1'],executor);
+  await publishScheduleWithRevision({weekStart:previous,locationId:'loc-1',managerId:f.owner.employee.id},executor);
+  expect(await read()).toEqual([]);
+  await publishScheduleWithRevision({weekStart:previous,locationId:'loc-2',managerId:f.owner.employee.id},executor);
+  expect(await read(candidates[0])).toEqual([]);
+  expect(await read(f.manager)).toEqual([]);
+  const notes=await read();
+  expect(notes).toEqual([{openingId:saturday.id,people:[{id:candidates[0].employee.id,name:'Coverage QA'}]}]);
+  await assignPlanOpening(f.owner,{
+    openingId:saturday.id,employeeId:candidates[0].employee.id,operationId:randomUUID(),request:false,confirmWarnings:true,
+  },executor);
+  expect(await read()).toEqual([]);
 });

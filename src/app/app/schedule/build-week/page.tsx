@@ -9,6 +9,8 @@ import {isManagementAuthorizationError} from '@/lib/data/management-session';
 import {isOperationalAuthorizationError} from '@/lib/company-access/operational-scope.server';
 import {readBuildWeek,savedPrivateDraft} from '@/lib/data/build-week.server';
 import {readPlanPeople} from '@/lib/data/schedule-plan-requests.server';
+import {readOwnerSaturdayCoverage} from '@/lib/data/schedule-saturday-coverage.server';
+import {openSaturdayShifts} from '@/lib/scheduling/saturday-coverage';
 import {getWorkspace} from '@/lib/data/workspaces';
 import {listWorkforcePermissions} from '@/lib/workforce/authority.server';
 import {listCoverageWindows,listLocationStaffingSettings} from '@/lib/data/schedule-health';
@@ -19,6 +21,23 @@ import {BuildWeekForm,type BuildWeekSeeds} from '@/components/build-week-form';
 import {PlanOpenings} from '@/components/plan-openings';
 import {safeBuildId,type BuildWeekPattern} from '@/lib/scheduling/build-week';
 import styles from '@/components/build-week.module.css';
+
+const copy={
+  en:{
+    openings:'Unassigned shifts', build:'Build week', edit:'Edit saved draft', back:'Back to Schedule',
+    changed:'Your schedule access changed', changeLocation:'Go back to Schedule and choose one of your locations.',
+    failed:'Couldn’t load the week plan', reload:'Reload week plan', retry:'Try again to load the schedule and unassigned shifts.',
+    noDraft:'This location has no private openings to edit. They may have been assigned or opened for requests. A new draft creates private openings for you to review.',
+    newDraft:'Start a new draft',
+  },
+  es:{
+    openings:'Turnos sin asignar', build:'Planificar semana', edit:'Editar borrador guardado', back:'Volver al horario',
+    changed:'Cambió tu acceso al horario', changeLocation:'Vuelve al horario y elige una localidad a la que tengas acceso.',
+    failed:'No se pudo cargar el plan', reload:'Volver a cargar el plan', retry:'Vuelve a intentarlo para cargar el horario y los turnos sin asignar.',
+    noDraft:'No hay turnos privados para editar en esta localidad. Es posible que ya estén asignados o abiertos para solicitudes. En un borrador nuevo puedes crear y revisar turnos privados.',
+    newDraft:'Empezar otro borrador',
+  },
+} as const;
 
 function add(source:BuildWeekSeeds,location:string,row:BuildWeekPattern):void {
   source[location]??=[];
@@ -38,16 +57,14 @@ export default async function BuildWeekPage({searchParams}:{searchParams:Promise
   const back=returnTo??rosterHref(week,safeBuildId(params.locationId)?params.locationId:undefined);
   const openingsOnly=params.view==='openings';
   const editing=params.view==='edit';
-  const buildTitle=lang==='es'?'Planificar semana':'Build week';
-  const editTitle=lang==='es'?'Editar borrador guardado':'Edit saved draft';
-  const title=openingsOnly?(lang==='es'?'Turnos sin asignar':'Unassigned shifts'):editing?editTitle:buildTitle;
-  const schedule=lang==='es'?'Volver al horario':'Back to Schedule';
+  const w=copy[lang];
+  const title=openingsOnly?w.openings:editing?w.edit:w.build;
   const context=new URLSearchParams({week,...(params.locationId?{locationId:params.locationId}:{}),...(returnTo?{rosterReturn:returnTo}:{})});
   const editorHref='/app/schedule/build-week?'+context;
   const openingsHref=editorHref+'&view=openings';
   const range=weekRange(week,lang);
   const frame=(children:React.ReactNode)=><CorpPage className={`c-page--narrow ${styles.page}`} label={title} lang={lang}>
-    <CorpTitle title={title} sub={range} wide actions={<CorpButtonLink href={back} kind="secondary" size="sm">{schedule}</CorpButtonLink>}/>
+    <CorpTitle title={title} sub={range} wide actions={<CorpButtonLink href={back} kind="secondary" size="sm">{w.back}</CorpButtonLink>}/>
     {children}
   </CorpPage>;
   const load = async () => {
@@ -66,11 +83,19 @@ export default async function BuildWeekPage({searchParams}:{searchParams:Promise
       return {view:'build' as const,snapshot,editLinks,editDraft,savedHours:{},previous:{}};
     }
     if (openingsOnly) {
-      const [people,intakeOpen,capabilities]=await Promise.all([
-        readPlanPeople(proof,week,locations),moduleEnabled('marketplace'),listWorkforcePermissions(proof),
+      const intake=moduleEnabled('marketplace');
+      const saturdayNotes=intake.then(enabled=>{
+        if(!enabled||proof.employee.role!=='OWNER'||!openSaturdayShifts(week,snapshot.openings).length)return [];
+        return readOwnerSaturdayCoverage(proof,week,locations).catch(error=>{
+          reportServerError(error,{route:'/app/schedule/build-week'});
+          return [];
+        });
+      });
+      const [people,intakeOpen,capabilities,notes]=await Promise.all([
+        readPlanPeople(proof,week,locations),intake,listWorkforcePermissions(proof),saturdayNotes,
       ]);
       const publishLocations=capabilities.permissions.filter(grant=>grant.permission==='PUBLISH_SCHEDULE').map(grant=>grant.locationId);
-      return {view:'openings' as const,snapshot,people,intakeOpen,publishLocations,editLinks};
+      return {view:'openings' as const,snapshot,people,intakeOpen,publishLocations,editLinks,notes};
     }
     const [prior,windows,settings]=await Promise.all([
       readBuildWeek(proof,previousWeek,locations),listCoverageWindows(),listLocationStaffingSettings(),
@@ -103,28 +128,26 @@ export default async function BuildWeekPage({searchParams}:{searchParams:Promise
     reportServerError(error,{route:'/app/schedule/build-week'});
     return {state:'unavailable' as const};
   });
-  if (result.state==='access') return frame(<CorpErrorCard
-    title={lang==='es'?'Cambió tu acceso al horario':'Your schedule access changed'}
-    body={lang==='es'?'Vuelve al horario y elige una localidad a la que tengas acceso.':'Go back to Schedule and choose one of your locations.'}/>);
+  if (result.state==='access') return frame(<CorpErrorCard title={w.changed} body={w.changeLocation}/>);
   if (result.state==='unavailable') {
-    return frame(<CorpErrorCard title={lang==='es'?'No se pudo cargar el plan':'Couldn’t load the week plan'}
-      body={lang==='es'?'Vuelve a intentarlo para cargar el horario y los turnos sin asignar.':'Try again to load the schedule and unassigned shifts.'}
-      action={<CorpButtonLink native href={openingsOnly?openingsHref:editorHref}>{lang==='es'?'Volver a intentar':'Try again'}</CorpButtonLink>}/>);
+    return frame(<CorpErrorCard title={w.failed} body={w.retry}
+      action={<CorpButtonLink native href={openingsOnly?openingsHref:editorHref}>{w.reload}</CorpButtonLink>}/>);
   }
   const data=result.value,{snapshot}=data;
   if (data.view==='build') {
     if (editing&&!data.editDraft) return frame(<CorpCard footer={
-      <CorpButtonLink href={editorHref}>{buildTitle}</CorpButtonLink>}>
-      <CorpBody>{lang==='es'?'No hay un borrador privado en esta localidad.':'There’s no private draft at this location.'}</CorpBody>
+      <CorpButtonLink href={editorHref}>{w.newDraft}</CorpButtonLink>}>
+      <CorpBody>{w.noDraft}</CorpBody>
     </CorpCard>);
     return frame(<BuildWeekForm key={week+':'+(params.locationId??'')+':'+editing} week={week} preferredLocation={params.locationId??''} back={back} lang={lang}
     locations={snapshot.locations} positions={snapshot.positions} savedHours={data.savedHours} previous={data.previous}
     openingsHref={openingsHref} hasOpenings={snapshot.openings.length>0}
-    editLinks={data.editLinks} editLabel={editTitle} editDraft={data.editDraft||undefined}/>);
+    editLinks={data.editLinks} editLabel={w.edit} editDraft={data.editDraft||undefined}/>);
   }
   const {people,intakeOpen,publishLocations}=data;
   return frame(<PlanOpenings openings={snapshot.openings} locations={snapshot.locations} positions={snapshot.positions}
     applicants={people.applicants} people={people.people} intakeOpen={intakeOpen} lang={lang}
+    saturdayNotes={data.notes}
     preferredLocation={params.locationId} publishLocations={publishLocations}
-    editPlan={{href:editorHref,label:buildTitle,drafts:data.editLinks,draftLabel:editTitle}}/>);
+    editPlan={{href:editorHref,label:w.build,drafts:data.editLinks,draftLabel:w.edit}}/>);
 }

@@ -14,7 +14,8 @@ import {ManualAssignmentConflictError} from './manual-assignment-validation';
 import {managementSessionStatements} from './management-session';
 import {scheduleWeekLockStatements} from './notification-transactions';
 import {getShiftValidationContext,insertManualShifts} from './schedules';
-import {mapSchedulingSourceFacts} from './scheduling-source-facts';
+import {mapSchedulingSourceFacts,type SchedulingSourceFacts} from './scheduling-source-facts';
+import type {GenerationEmployee} from '../scheduling/generation/types';
 import {neonNotificationExecutor} from './sql-executor';
 import {readTransaction,mutationTransaction} from './transaction-composition';
 import {getWorkspace, workspaceReadGuard} from './workspaces';
@@ -93,16 +94,22 @@ function planRequestValidator(source:GenerationSource, workspaceId:string, emplo
   const facts=mapSchedulingSourceFacts(source,{
     workspaceId,startDate:dates[0],endDate:addDays(dates.at(-1)!,1),retainAdjacentCommitments:true,
   });
-  const [employee]=facts.employees;
+  const employee=facts.employees.find(worker=>worker.id===employeeId);
   if (!employee) throw new PlanAssignmentError('This employee is unavailable for this shift.');
+  const validate=planRequestValidatorForFacts(facts);
+  return (opening:OwnRequest)=>validate(opening,employee);
+}
+
+export function planRequestValidatorForFacts(facts:SchedulingSourceFacts) {
   const locations=new Map(facts.locations.map(location=>[location.id,location]));
   const positions=new Map(facts.positions.map(position=>[position.id,position]));
-  return (opening:OwnRequest) => {
+  const shiftsByEmployee=Map.groupBy(facts.ledger,shift=>shift.employeeId);
+  return (opening:PlanOpening,employee:GenerationEmployee) => {
     const location=locations.get(opening.locationId);
     if (!location) throw new PlanAssignmentError('This location is unavailable for this shift.');
     return validateShift({
-      candidate:planCandidate(opening,employeeId),workspace:facts.workspace,location,
-      position:opening.positionId ? positions.get(opening.positionId) : undefined,employee,existingShifts:facts.ledger,
+      candidate:planCandidate(opening,employee.id),workspace:facts.workspace,location,
+      position:opening.positionId ? positions.get(opening.positionId) : undefined,employee,existingShifts:shiftsByEmployee.get(employee.id)??[],
       availability:employee.availability,weeklyAvailability:employee.weeklyAvailability,
       availabilityExceptions:employee.availabilityExceptions,managementRestrictions:employee.managementRestrictions,
       approvedTimeOff:employee.approvedTimeOff,operationalProfile:employee.operationalProfile,
