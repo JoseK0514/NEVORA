@@ -281,7 +281,7 @@ export function EmployeeDeleteB({state, period, workplace, outcomeRef, missingPe
       sub={receipt || ended ? undefined : t.sub} />
     <BStack>
       {lastOwner ? null : receipt ? <>
-        <div className="b-card" ref={outcomeRef} tabIndex={-1} role="status" aria-labelledby="b-deletion-done-title">
+        <div className="b-card" ref={outcomeRef} tabIndex={-1} role="group" aria-labelledby="b-deletion-done-title">
           <div className="b-card__h"><h2>{t.yourRequest}</h2><BChip tone="teal">{t.received}</BChip></div>
           <div className="eb-body"><p className="eb-lead" id="b-deletion-done-title">{state.kind === 'received' ? t.receivedLead : t.duplicateLead}</p><p className="eb-para">{t.keepReference}</p>
             <Reference key={state.reference} reference={state.reference} confirmedAt={state.confirmedAt} /></div>
@@ -295,7 +295,7 @@ export function EmployeeDeleteB({state, period, workplace, outcomeRef, missingPe
           <BCardNote>{t.askBefore}{support(state.reference)}{t.askAfter}</BCardNote>
         </BCard>
         <form action={logout}><BButton type="submit" kind="teal" big full>{t.done}</BButton></form>
-      </> : ended ? <div className="b-card" ref={outcomeRef} tabIndex={-1} role="alert" aria-labelledby="b-deletion-ended-title">
+      </> : ended ? <div className="b-card" ref={outcomeRef} tabIndex={-1} role="group" aria-labelledby="b-deletion-ended-title">
         <div className="eb-body"><h2 className="eb-lead" id="b-deletion-ended-title">{state.kind === 'signed_out' ? t.endedSignedOut : t.endedChanged}</h2>
           <p className="eb-para">{state.kind === 'signed_out' ? t.endedSignedOutText : t.endedChangedText}</p>
           <BButtonLink href={state.kind === 'signed_out' ? '/login' : '/app/profile'} kind="teal" full>{state.kind === 'signed_out' ? copy.common.signIn : t.goProfile}</BButtonLink></div>

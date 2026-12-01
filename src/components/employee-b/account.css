@@ -177,7 +177,9 @@
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-ref__v { font-size: var(--b-fs-title); line-height: var(--b-lh-title); font-weight: 600; letter-spacing: 0.01em; color: var(--b-ink); overflow-wrap: anywhere; }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-ref > .b-btn { margin-top: 10px; }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-ref > .eb-copied { padding: var(--b-space-4) 0 0; }
-:is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-ref > .eb-copied:empty { display: none; }
+/* Dec 1, 2026 (Profile E2E): the empty "Copied" region stays in the accessibility tree (visually hidden, not display:none),
+ * so the words it receives are announced. */
+:is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-ref > .eb-copied:empty { position: absolute; inline-size: 1px; block-size: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen :is(.eb-cardnote, .eb-para) a { color: var(--b-teal); font-weight: 600; overflow-wrap: anywhere; }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-list-top { box-shadow: inset 0 1px 0 var(--b-line); }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-row-plain { min-height: 56px; }
@@ -272,9 +274,8 @@
 :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .eb-delete-keep .c-in { height: 48px; padding: 0 52px 0 var(--b-gutter); border-radius: var(--b-radius-field); box-shadow: inset 0 0 0 1px var(--b-field-edge, #8C9397); font-size: 16px; }
 :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .eb-delete-keep .c-in:focus { box-shadow: inset 0 0 0 2px var(--b-teal); }
 :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .eb-delete-keep .c-in[aria-invalid="true"] { box-shadow: inset 0 0 0 2px var(--b-red); }
-:is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .eb-delete-keep .em-delete-eye { width: 40px; height: 40px; border-radius: var(--b-radius-pill); color: var(--b-grey); }
-/* Target size (Nov 23, 2026): the eye is drawn 40px; an invisible ring 2px out makes it answer on 44px. */
-:is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .eb-delete-keep .em-delete-eye::after { content: ""; position: absolute; inset: -2px; border-radius: inherit; }
+:is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .eb-delete-keep .em-delete-eye { width: var(--b-btn-h); height: var(--b-btn-h); border-radius: var(--b-radius-pill); color: var(--b-grey); }
+/* Target size (Dec 1, 2026, Profile E2E): the eye itself is 44px (it was drawn 40px with a ring that measured short). */
 :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .eb-delete-keep .em-delete-check { gap: var(--b-space-12); font-size: var(--b-fs-body); line-height: 1.45; color: var(--b-ink); }
 :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .eb-delete-keep .em-delete-check input { margin-top: 1px; accent-color: var(--b-teal); }
 :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .eb-delete-keep .c-error { margin-top: -10px; font-size: var(--b-fs-meta); line-height: var(--b-lh-meta); color: var(--b-red); }

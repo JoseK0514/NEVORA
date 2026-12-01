@@ -63,7 +63,7 @@ export function EmployeeDeletionView({account,view,action,outcomeRef,outcomeRefB
   {/* The last-Owner card is drawn once, here, under the phone's band too (b-keep). */}
   <div className={lastOwner?'em-account-stack b-keep':receipt||ended?'em-account-stack':'em-account-stack b-keep eb-delete-keep'} data-deletion-state={state.kind}>
    {lastOwner?lastOwner:receipt?<>
-    <div className="c-card" ref={outcomeRef} tabIndex={-1} role="status" aria-labelledby="deletion-done-title">
+    <div className="c-card" ref={outcomeRef} tabIndex={-1} role="group" aria-labelledby="deletion-done-title">
      <div className="c-card__head"><h2 className="c-card__label">{t.yourRequest}</h2><div className="c-card__aside"><CorpPill tone="teal">{t.received}</CorpPill></div></div>
      <div className="c-card__body"><h3 className="em-delete-lead" id="deletion-done-title">{state.kind==='received'?t.wasReceived:t.inProgress}</h3><p>{t.keepReference}</p>
       <Reference reference={state.reference} confirmedAt={state.confirmedAt}/></div>
@@ -78,12 +78,12 @@ export function EmployeeDeletionView({account,view,action,outcomeRef,outcomeRefB
      <div className="c-card__body em-delete-small"><p>{t.askLead}{support(state.reference)}{t.askTail}</p></div>
     </section>
     <form action={logout}><button type="submit" className="c-btn c-btn--full">{t.done}</button></form>
-   </>:ended?<div className="c-card" ref={outcomeRef} tabIndex={-1} role="alert" aria-labelledby="deletion-ended-title">
+   </>:ended?<div className="c-card" ref={outcomeRef} tabIndex={-1} role="group" aria-labelledby="deletion-ended-title">
      <div className="c-card__body"><h2 className="em-delete-lead" id="deletion-ended-title">{state.kind==='signed_out'?t.signedOut:t.otherAccount}</h2>
       <p>{state.kind==='signed_out'?t.notFound:t.nothingSentProfile}</p>
       <Link className="c-btn c-btn--full" href={state.kind==='signed_out'?'/login':'/app/profile'}>{state.kind==='signed_out'?t.signIn:t.goToProfile}</Link></div>
     </div>:<form action={action} noValidate aria-label={t.formLabel} aria-busy={pending} className="em-account-stack em-delete-form"
-     onSubmit={event=>{const field=event.currentTarget.elements.namedItem('password') as HTMLInputElement|null,next=!field?.value?'password':!confirmed?'confirm':null;setInvalid(next);if(!next)return;event.preventDefault();requestAnimationFrame(()=>(next==='password'?field:document.getElementById('deletion-understand'))?.focus());}}>
+     onSubmit={event=>{if(pending){event.preventDefault();return;}const field=event.currentTarget.elements.namedItem('password') as HTMLInputElement|null,next=!field?.value?'password':!confirmed?'confirm':null;setInvalid(next);if(!next)return;event.preventDefault();requestAnimationFrame(()=>(next==='password'?field:document.getElementById('deletion-understand'))?.focus());}}>
     <input type="hidden" name="account" value={account.employeeId}/>
     <input type="hidden" name="retry" value={retry?'1':'0'}/>
     <section className="c-card eb-desk" aria-labelledby="deletion-effects-title">
@@ -96,7 +96,7 @@ export function EmployeeDeletionView({account,view,action,outcomeRef,outcomeRefB
      <div className="c-card__body em-delete-copy"><p>{t.jobDetail}</p>{ownerLine}</div>
      <ul className="c-rows"><li><Link className="c-row c-row--one" href={keptHref}><span className="c-row__main"><span className="c-row__title c-row__title--b c-link--l em-delete-kept">{t.mayBeKept}</span></span><CaretRightIcon className="c-chev" weight="bold" aria-hidden="true"/></Link></li></ul>
     </section>
-    {!pending&&(state.kind==='failed'||state.kind==='unavailable'||state.kind==='uncertain'||state.kind==='busy'||(checking&&state.kind==='wrong_password'))?<div className={`c-callout${state.kind==='failed'?' c-callout--red':''} em-delete-outcome`} ref={outcomeRef} tabIndex={-1} role="alert" aria-labelledby="deletion-outcome-title">
+    {!pending&&(state.kind==='failed'||state.kind==='unavailable'||state.kind==='uncertain'||state.kind==='busy'||(checking&&state.kind==='wrong_password'))?<div className={`c-callout${state.kind==='failed'?' c-callout--red':''} em-delete-outcome`} ref={outcomeRef} tabIndex={-1} role="group" aria-labelledby="deletion-outcome-title">
      <div><b id="deletion-outcome-title">{state.kind==='failed'?t.notSent:state.kind==='unavailable'?t.unavailable:state.kind==='busy'?t.busy:t.unknown}</b>
       <p>{state.kind==='failed'?t.failed
        :state.kind==='unavailable'?<>{t.unavailableLead}{support()}{t.unavailableTail}</>
@@ -109,22 +109,25 @@ export function EmployeeDeletionView({account,view,action,outcomeRef,outcomeRefB
     <div className="eb-confirm"><h2 className="eb-confirm__h">{t.confirmYou}</h2>
     <div className="c-field">
      <label className="c-field__label" htmlFor="deletion-password">{t.passwordLabel}</label>
-     <span className="c-in__wrap"><input className="c-in em-delete-password" ref={passwordRef} id="deletion-password" name="password" type={shown?'text':'password'} autoComplete="current-password" required disabled={pending}
+     <span className="c-in__wrap"><input className="c-in em-delete-password" ref={passwordRef} id="deletion-password" name="password" type={shown?'text':'password'} autoComplete="current-password" required readOnly={pending} aria-disabled={pending||undefined}
       onChange={event=>{onPassword(event.target.value);setTyped({state,value:event.target.value!==''});if(invalid==='password')setInvalid(null);}}
       aria-describedby={passwordError?'deletion-password-help deletion-password-error':'deletion-password-help'} aria-invalid={passwordError?true:undefined}/>
       <button type="button" className="c-in__btn em-delete-eye" onClick={onShown} aria-pressed={shown} aria-label={t.showPassword}>{shown?<EyeSlashIcon size={22} weight="bold" aria-hidden="true"/>:<EyeIcon size={22} weight="bold" aria-hidden="true"/>}</button></span>
      <span className="c-sr" id="deletion-password-help">{t.passwordHelp}</span>
      {passwordError?<span className="c-error" id="deletion-password-error">{passwordError}</span>:null}
     </div>
-    <label className="em-delete-check" htmlFor="deletion-understand"><input id="deletion-understand" type="checkbox" checked={confirmed} disabled={pending}
-      onChange={event=>{onConfirmed(event.target.checked);if(event.target.checked&&invalid==='confirm')setInvalid(null);}}
+    <label className="em-delete-check" htmlFor="deletion-understand"><input id="deletion-understand" type="checkbox" checked={confirmed} aria-disabled={pending||undefined}
+      onClick={event=>{if(pending)event.preventDefault();}} onChange={event=>{onConfirmed(event.target.checked);if(event.target.checked&&invalid==='confirm')setInvalid(null);}}
       aria-describedby={invalid==='confirm'?'deletion-understand-error':undefined} aria-invalid={invalid==='confirm'?true:undefined}/>
      <span>{t.understand}</span></label>
     {invalid==='confirm'?<p className="c-error" id="deletion-understand-error">{t.checkBox}</p>:null}
+    {/* Dec 1, 2026 (Profile E2E): while the request is sending, the field, the box and the button stay focusable
+      * (read-only, aria-disabled, aria-busy) and a second submit is ignored, so focus never drops to the page. The outcome
+      * cards take focus when they arrive and are groups, not live regions, so each is read once. */}
     {/* Phase 8 (review C, row 4): the button and its note are one piece, so on a tablet they end on the 560px block's right
       * edge together and the note stays centred under the button. */}
     <div className="eb-delete-go">
-    {state.kind!=='unavailable'||manager?<button type="submit" className="c-btn c-btn--danger c-btn--full em-delete-confirm" data-armed={armed?'':undefined} disabled={pending}>{pending?(checking?t.checking:t.sending):checking?t.checkRequest:lang==='es'?<CompactActionLabel full={t.deleteMine} short={t.deleteMineShort} />:t.deleteMine}</button>:null}
+    {state.kind!=='unavailable'||manager?<button type="submit" className="c-btn c-btn--danger c-btn--full em-delete-confirm" data-armed={armed?'':undefined} aria-disabled={pending||undefined} aria-busy={pending||undefined}>{pending?(checking?t.checking:t.sending):checking?t.checkRequest:lang==='es'?<CompactActionLabel full={t.deleteMine} short={t.deleteMineShort} />:t.deleteMine}</button>:null}
     <p className="c-note c-note--center">{t.cantUndo}</p>
     </div>
     </div>
