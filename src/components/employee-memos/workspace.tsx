@@ -278,9 +278,7 @@ export async function OwnerMemoWorkspace({ lang, proof, query }: { lang: AuthLan
   const tab = memoTabs.includes(requested) ? requested : 'attention';
   const labels = { attention:t('Needs attention','Requieren atención'),all:t('All memos','Todos los memorandos'),
     drafts:t('Drafts','Borradores'),employees:t('Employees','Empleados'),templates:t('Templates','Plantillas') };
-  const compact = { attention:t('Review','Revisar'),all:t('All','Todos'),drafts:labels.drafts,
-    employees:t('People','Equipo'),templates:labels.templates };
-  const narrow = { ...compact, drafts:t('Drafts','Borrad.'),templates:t('Presets','Modelos') };
+  const tabLabels = { ...labels, attention:t('Review','Revisar') };
   const page = readPage(query);
   const employee = getParam(query,'employee');
   const [directory, chosen] = !newMemo && tab==='employees' ? await Promise.all([
@@ -305,7 +303,8 @@ export async function OwnerMemoWorkspace({ lang, proof, query }: { lang: AuthLan
       : showNew && <BButtonLink kind="white" href={composeHref} prefetch={false}>{t('New memo','Nuevo memorando')}</BButtonLink>}>
     {!newMemo && <div className="memo-segments"><CorpSegments label={t('Memo sections','Secciones de memorandos')} items={memoTabs.map(item=>({
       key:item,href:memoHref(ownerMemos,{ tab:item }),current:tab===item,prefetch:false,
-      label:<><span className="memo-tab-full">{labels[item]}</span><span className="memo-tab-compact">{compact[item]}</span><span className="memo-tab-narrow">{narrow[item]}</span></>,
+      ariaLabel:tabLabels[item],
+      label:<span aria-hidden="true">{item==='all' ? t('All','Todos') : tabLabels[item]}</span>,
     }))} /></div>}
     {newMemo ? <CreateMemo proof={proof} lang={lang} query={query} /> :
       directory ? <EmployeesTab proof={proof} lang={lang} query={query} selected={selected} directory={directory} /> :

@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { measureRenderedContrast } from '../../../scripts/browser-contrast.mjs';
-import { AUTH_COPY } from '../../lib/auth-copy';
+import { AUTH_COPY, AUTH_LANG_COOKIE } from '../../lib/auth-copy';
 import { seedOwnedApp, TEST_PASSWORD } from './owned-app-fixture';
 import { createOwnedNextApp } from './owned-next-app';
 
@@ -304,7 +304,7 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
     await owner.locator('.memo-mobile-header').getByRole('link',{name:'Employees'}).click();
     await phoneSearch.waitFor();
     steps.push('Phone history opens directly, preserves the search on return, handles empty records and returns from both details and composing.');
-    const overflowingTabs = ()=>segments.getByRole('link').evaluateAll((links:HTMLElement[]) => links.flatMap(link=>{
+    const overflowingTabs = (navigation = segments)=>navigation.getByRole('link').evaluateAll((links:HTMLElement[]) => links.flatMap(link=>{
       const text = [...link.querySelectorAll('span')].find(span=>span.getClientRects().length);
       if (!text) return [link.innerText];
       const range = document.createRange();
@@ -317,22 +317,26 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
       await owner.setViewportSize({width,height:900});
       expect(await owner.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
       expect(await overflowingTabs(),'Memo labels at '+width+' pixels').toEqual([]);
-      if (width===320) {
-        const preset = segments.getByRole('link',{name:'Presets',exact:true});
-        await preset.waitFor();
-        expect(await preset.locator('.memo-tab-narrow').evaluate((label:HTMLElement)=>{
-          const range=document.createRange();
-          range.selectNodeContents(label);
-          return range.getClientRects().length;
-        })).toBe(1);
-        await shot(owner,'owner-directory-320-mobile');
-      }
+      const review = segments.getByRole('link',{name:'Review',exact:true});
+      expect(await review.count()).toBe(1);
+      expect(await review.getAttribute('aria-label')).toBe('Review');
+      expect(await review.locator('span[aria-hidden="true"]').allTextContents()).toEqual(['Review']);
+      if (width===320) await shot(owner,'owner-directory-320-mobile');
     }
     await owner.setViewportSize({width:320,height:844});
     await owner.evaluate(()=>{document.documentElement.style.fontSize='200%';});
     expect(await owner.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     expect(await overflowingTabs(),'Memo labels at 200% root text').toEqual([]);
-    steps.push('Owner tabs and history fit 320, 390, 768 and 1440 px. At 320 px the page still fits with 200% root text.');
+    await owner.context().addCookies([{name:AUTH_LANG_COOKIE,value:'es',url:app.url}]);
+    await visit(owner,'/app/employees/memos?tab=employees');
+    const spanishSegments = owner.getByRole('navigation',{name:'Secciones de memorandos'});
+    const spanishReview = spanishSegments.getByRole('link',{name:'Revisar',exact:true});
+    await spanishReview.waitFor();
+    expect(await spanishReview.locator('span[aria-hidden="true"]').allTextContents()).toEqual(['Revisar']);
+    await owner.evaluate(()=>{document.documentElement.style.fontSize='200%';});
+    expect(await owner.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    expect(await overflowingTabs(spanishSegments),'Spanish memo labels at 200% root text').toEqual([]);
+    steps.push('Owner tabs have one spoken label and fit 320, 390, 768 and 1440 px. Both languages fit 320 px at 200% root text.');
 
     const peer = await open('QAPEER',390,844);
     const foreign = await peer.request.get(app.url+'/api/employee-memos/'+id);
