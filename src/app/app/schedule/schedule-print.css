@@ -1,0 +1,48 @@
+.schedule-print { display: none; }
+
+@media print {
+  @page nevora-schedule { size: landscape; margin: 10mm; }
+
+  @layer schedule-print-overrides {
+    /* Important declarations in a layer win over unlayered app chrome at paper widths. */
+    html body:has(.schedule-print) > :not(:has(.schedule-print)),
+    html body :has(.schedule-print) > :not(.schedule-print, :has(.schedule-print)) {
+      display: none !important;
+    }
+
+    html body:has(.schedule-print),
+    html body :has(.schedule-print) {
+      display: block !important;
+      position: static !important;
+      overflow: visible !important;
+      contain: none !important;
+      container-type: normal !important;
+      transform: none !important;
+      width: auto !important;
+      max-width: none !important;
+      height: auto !important;
+      min-height: 0 !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      background: #fff !important;
+      }
+  }
+
+  .schedule-print {
+    page: nevora-schedule;
+    display: block;
+    font: 10pt/1.35 Inter, "Inter Fallback", Arial, sans-serif;
+    color: var(--b-ink);
+  }
+
+  .schedule-print h1 { margin: 0 0 3mm; font-size: 17pt; }
+  .schedule-print p { margin: 0 0 4mm; }
+  .schedule-print table { width: 100%; table-layout: fixed; border-collapse: collapse; margin: 0 0 5mm; }
+  .schedule-print caption { text-align: start; font-weight: 700; padding: 0 0 2mm; break-after: avoid; }
+  .schedule-print thead { display: table-header-group; }
+  .schedule-print tr { break-inside: avoid; }
+  .schedule-print th, .schedule-print td { text-align: start; vertical-align: top; border: 1px solid color-mix(in srgb, var(--b-ink) 38%, white); padding: 2mm; overflow-wrap: anywhere; }
+  .schedule-print th:first-child { width: 16%; }
+  .schedule-print td div + div { border-top: 1px solid color-mix(in srgb, var(--b-ink) 15%, white); padding-top: 1mm; margin-top: 1mm; }
+  .schedule-print td span { display: block; }
+}

@@ -1,4 +1,4 @@
-import { publicationStatusHref, rosterHref, rosterReturnHref, withRosterReturn } from "@/lib/scheduling/roster-return";
+import { publishPlanningDate, publishReviewLocation, rosterHref, rosterReturnHref, schedulePublishHref, withRosterReturn } from "@/lib/scheduling/roster-return";
 import { routeTitle } from "@/app/app/route-titles";
 import Link from "next/link";
 import { BellIcon } from "@phosphor-icons/react/dist/ssr/Bell";
@@ -24,7 +24,7 @@ import { listScheduleStatuses, listWeekShifts } from "@/lib/data/schedules";
 import { getWorkspace } from "@/lib/data/workspaces";
 import { publishDraftsAction } from "./actions";
 import { publishScheduleAction, publishScheduleChangesAction } from "../actions";
-import { readManagerSchedulePublish, readSchedulePendingChanges } from "@/lib/company-access/operational-read.server";
+import { readManagerSchedulePublish, readOperationalPlanningWeek, readSchedulePendingChanges } from "@/lib/company-access/operational-read.server";
 import type { SchedulePendingChange } from "@/lib/scheduling/pending-changes";
 import { UnconfirmedActionForm } from "@/components/unconfirmed-action-form";
 import "@/components/schedule-shift-form.css";
@@ -45,20 +45,22 @@ const hm = (value: string) => { const [h, m] = value.split(":").map(Number); ret
  * chip already says Added or Removed, so those rows read "Wed, Nov 4 · 8:00 AM – 4:00 PM"; a changed shift names what
  * changed ("Tue, Nov 3 · Time changed · 12:00 PM – 8:00 PM → 2:00 PM – 8:00 PM"). A time range is full at every
  * width (`BWhen`, Nov 23, 2026) and never splits inside a time. */
-function ChangeDetail({ change, lang }: { change: SchedulePendingChange; lang: ScheduleLang }) {
+function ChangeDetail({ change, lang, locations }: { change: SchedulePendingChange; lang: ScheduleLang; locations: ReadonlyMap<string, string> }) {
   const span = (value: SchedulePendingChange["before"]) => value ? times(`${hm(value.startTime)} – ${hm(value.endTime)}`, lang) : "";
   const what = change.kind === "CHANGED" ? change.fields.map(field => scheduleWords(lang).publish.fields[field]).join(", ") : null;
   const moved = change.kind === "CHANGED" && change.fields.includes("TIME") && change.before && change.after;
+  const from = change.before && locations.get(change.before.locationId), to = change.after && locations.get(change.after.locationId);
+  const place = from && to && from !== to ? `${from} → ${to}` : null;
   const when: ReactNode = moved ? <><BWhen lang={lang} text={span(change.before)} />{" → "}<BWhen lang={lang} text={span(change.after)} /></>
     : span(change.after ?? change.before) ? <BWhen lang={lang} text={span(change.after ?? change.before)} /> : null;
-  return <BSegs parts={[shortDay(change.date, lang), what, when]} />;
+  return <BSegs parts={[shortDay(change.date, lang), what, place, when]} />;
 }
 /** One readiness warning: the amber Warning glyph (18px), the count at 600, then what it counts. */
 function Warn({ count, text }: { count?: number; text: string }) {
   return <li><WarningIcon className="c-publish__warn-ic" size={18} weight="bold" aria-hidden="true" /><span>{count !== undefined ? <><b className="c-num">{count}</b>{" "}</> : null}{text}</span></li>;
 }
 
-export default async function BuildAndPublishPage({ searchParams }: { searchParams: Promise<{ week?: string; review?: string; check?: string; location?: string; rosterReturn?: string }> }) {
+export default async function BuildAndPublishPage({ searchParams }: { searchParams: Promise<{ week?: string; review?: string; check?: string; location?: string; rosterReturn?: string; planningDate?: string }> }) {
   const session = await requireRoles(MANAGER_ROLES);
   const params = await searchParams;
   const workspace = await getWorkspace();
@@ -70,11 +72,18 @@ export default async function BuildAndPublishPage({ searchParams }: { searchPara
   const range = (week: string) => weekRange(week, lang);
   // Publish changes (Jose, Oct 29): edits to a published week wait here until the Owner publishes them once.
   const owner = session.role === "OWNER";
+  const returnTo = rosterReturnHref(params.rosterReturn);
+  const rosterLocation = owner ? publishReviewLocation(returnTo) : undefined;
+  const locationId = owner ? params.location ?? rosterLocation : undefined;
+  if (rosterLocation && rosterLocation !== locationId) return <OperationalUnavailable lang={lang} title={t.unavailable} reason="access_denied" />;
+  const planningDate = owner ? publishPlanningDate(weekStart, params.planningDate) : undefined;
   const source = owner ? await withOperationalCompany(proof, async () => {
-    const [locations, statuses, shifts, pendingRead] = await Promise.all([
+    const [allLocations, statuses, shifts, pendingRead, planning] = await Promise.all([
       listLocations(), listScheduleStatuses(weekStart).catch(() => null), listWeekShifts({ weekStart }),
-      readSchedulePendingChanges(proof, { weekStart }).catch(() => null),
+      readSchedulePendingChanges(proof, { weekStart, ...(locationId ? { locationId } : {}) }).catch(() => null),
+      planningDate ? readOperationalPlanningWeek(proof, planningDate).catch(() => null) : null,
     ]);
+    const locations = locationId === undefined ? allLocations : allLocations.filter(location => location.id === locationId);
     const pending = pendingRead?.state === "ready" ? pendingRead.data : null;
     // Plain data only: this result also travels to the client read frame.
     const statusById: Record<string, string | null> = Object.fromEntries(locations.map(location => [location.id, statuses ? statuses.find(row => row.locationId === location.id)?.status ?? "NONE" : null]));
@@ -87,8 +96,10 @@ export default async function BuildAndPublishPage({ searchParams }: { searchPara
         status: statusById[location.id],
         shiftCount: shifts.filter(shift => shift.locationId === location.id && !shift.isCalloutApproved).length,
       })),
-      incomplete: !statuses || !pending,
-      hasShifts: shifts.length > 0, pending, review: review.filter(item => item.readiness.hasWarnings),
+      incomplete: !statuses || !pending || (locationId !== undefined && !locations.length) || (planningDate && planning?.state !== "ready"),
+      planningWeeks: planning?.state === "ready" ? [...new Set(planning.data.days.map(day => day.scheduleWeekStart))] : [],
+      planningStart: planning?.state === "ready" ? planning.data.startDate : undefined,
+      pending, review: review.filter(item => item.readiness.hasWarnings),
     };
   }) : await readManagerSchedulePublish(proof, {
     weekStart,
@@ -100,6 +111,7 @@ export default async function BuildAndPublishPage({ searchParams }: { searchPara
     closed={!owner && source.reason === "access_denied" ? { title: t.permissionTitle, line: t.permissionLine, ...(lang === "es" ? { lang } : {}) } : undefined} />;
   if ("incomplete" in source.data && source.data.incomplete) return <OperationalUnavailable lang={lang} title={t.unavailable} reason="read_failed" />;
   const { locations, review } = source.data;
+  const locationNames = new Map(locations.map(location => [location.id, location.shortName]));
   const pending = "pending" in source.data ? source.data.pending : null;
   const drafts = locations.filter(location => location.status === "DRAFT");
   // QA A3-05: a Manager's read lists only the locations they may publish, so a ready read means they can publish them.
@@ -111,9 +123,15 @@ export default async function BuildAndPublishPage({ searchParams }: { searchPara
   };
   // Batch nav gate (Nov 23, 2026): once the whole week is published, the week's green Published says it once; the
   // location rows keep their shift counts without the same pill, and no closing line repeats it.
-  const returnTo = rosterReturnHref(params.rosterReturn);
-  const scheduleHref = returnTo ?? rosterHref(weekStart);
-  const statusCheck = { label: t.checkPublication, href: publicationStatusHref(weekStart, returnTo) };
+  const scheduleHref = returnTo ?? rosterHref(weekStart, locationId, undefined, false, planningDate);
+  const publishContext = { returnTo, location: locationId, planningDate };
+  const statusCheck = { label: t.checkPublication, href: schedulePublishHref(weekStart, { ...publishContext, check: "1" }) };
+  const planningWeeks = "planningWeeks" in source.data && source.data.planningWeeks.includes(weekStart) ? source.data.planningWeeks : [];
+  const otherWeek = planningWeeks.find(week => week !== weekStart);
+  const nextPlanningDate = ("planningStart" in source.data ? source.data.planningStart : undefined) ?? planningDate;
+  const byPerson = returnTo ? new URLSearchParams(returnTo.split("?")[1]).get("by") === "person" : false;
+  const allLocationsHref = schedulePublishHref(weekStart, { planningDate, returnTo: rosterHref(weekStart, undefined, undefined, byPerson, planningDate) });
+  const needsAllLocations = !!locationId && !!pending?.hasLocationMoves;
   // Closing F1 (NV-088): the week's state as the Schedule band says it: amber while something waits, green once published.
   const hasPublished = locations.some(location => location.status === "PUBLISHED");
   const allPublished = hasPublished && !pending?.hasPendingChanges && locations.every(location => location.status === "PUBLISHED");
@@ -139,6 +157,15 @@ export default async function BuildAndPublishPage({ searchParams }: { searchPara
             {pill}
           </div>
           {params.check === "1" ? <CorpNote announce>{t.statusChecked}</CorpNote> : null}
+          {locationId ? <CorpNote>{t.onlyLocation(locations[0].shortName)}{" "}<Link className="c-link" href={allLocationsHref}>{t.reviewAllLocations}</Link></CorpNote> : null}
+          {params.check === "locations" || needsAllLocations ? <CorpNote announce>{locationId ? t.locationMove : t.refreshMove}</CorpNote> : null}
+          {otherWeek ? <CorpCard id="publish-planning-week" label={t.splitPlanningWeek}>
+            <CorpBody><p>{t.oneWeekAtATime}</p></CorpBody>
+            <CorpRows label={t.splitPlanningWeek}><li><CorpRow
+              href={schedulePublishHref(otherWeek, { ...publishContext, planningDate: nextPlanningDate, returnTo: rosterHref(otherWeek, locationId, undefined, byPerson, nextPlanningDate) })}
+              title={t.reviewWeek(range(otherWeek))} chevron />
+            </li></CorpRows>
+          </CorpCard> : null}
           {/* Schedule simplification (Jose, Nov 29, 2026): building, copying and saved weeks live in Fill the week on the
             Schedule, so this sheet is only what will be published, what still needs people, and Publish. */}
           <CorpCard as="div" id="publish-locations" ariaLabel={t.locationsThisWeek}>
@@ -150,7 +177,7 @@ export default async function BuildAndPublishPage({ searchParams }: { searchPara
           </CorpCard>
           {pending?.hasPendingChanges ? <CorpCard id="publish-changes" label={t.changesNotPublishedCount(pending.pendingCount)}>
             <CorpRows label={t.changesNotPublished}>{pending.changes.map((change, index) => <li key={`${change.shiftId ?? "row"}-${index}`}>
-              <CorpRow href={change.shiftId && change.kind !== "REMOVED" ? withRosterReturn(`/app/schedule/edit?shiftId=${encodeURIComponent(change.shiftId)}`, scheduleHref) : undefined} bold title={change.employeeName} detail={<ChangeDetail change={change} lang={lang} />} trail={<CorpPill tone="amber">{change.kind === "ADDED" ? t.added : change.kind === "REMOVED" ? t.removed : t.changed}</CorpPill>} />
+              <CorpRow href={change.shiftId && change.kind !== "REMOVED" ? withRosterReturn(`/app/schedule/edit?shiftId=${encodeURIComponent(change.shiftId)}`, scheduleHref) : undefined} bold title={change.employeeName} detail={<ChangeDetail change={change} lang={lang} locations={locationNames} />} trail={<CorpPill tone="amber">{change.kind === "ADDED" ? t.added : change.kind === "REMOVED" ? t.removed : t.changed}</CorpPill>} />
             </li>)}</CorpRows>
             {pending.truncated ? <p className="c-publish__more">{t.andMore(pending.pendingCount - pending.changes.length)}</p> : null}
           </CorpCard> : null}
@@ -168,8 +195,11 @@ export default async function BuildAndPublishPage({ searchParams }: { searchPara
               </div>)}
             </CorpBody>
           </CorpCard> : null}
-          {(owner || managerCanPublish) && (!drafts.length && pending?.hasPendingChanges ? pending.canPublish ? <UnconfirmedActionForm action={publishScheduleChangesAction} className="c-publish__go" unconfirmed={{ title: t.changesUnconfirmed, check: statusCheck }}>
+          {!needsAllLocations && (owner || managerCanPublish) && (!drafts.length && pending?.hasPendingChanges ? pending.canPublish ? <UnconfirmedActionForm action={publishScheduleChangesAction} className="c-publish__go" unconfirmed={{ title: t.changesUnconfirmed, check: statusCheck }}>
             <input type="hidden" name="weekStart" value={weekStart} />
+            {locationId || returnTo ? <input type="hidden" name="rosterReturn" value={scheduleHref} /> : null}
+            {locationId ? <input type="hidden" name="locationId" value={locationId} /> : null}
+            {planningDate ? <input type="hidden" name="planningDate" value={planningDate} /> : null}
             {reviewedChanges ? <input type="hidden" name="confirmWarnings" value="yes" /> : null}
             <CorpNote icon={<BellIcon weight="bold" className="c-ic c-ic--s" aria-hidden="true" />}>{t.eachNotified}</CorpNote>
             <div className="c-publish__acts">{review.length ? <Link className="c-btn c-btn--secondary b-rowact b-rowact--quiet c-publish__back" href={scheduleHref}>{t.backToSchedule}</Link> : null}
@@ -180,6 +210,7 @@ export default async function BuildAndPublishPage({ searchParams }: { searchPara
           : drafts.length ? <UnconfirmedActionForm action={publishDraftsAction} className="c-publish__go" unconfirmed={{ title: t.draftsUnconfirmed, check: statusCheck }}>
             <input type="hidden" name="weekStart" value={weekStart} />
             <input type="hidden" name="rosterReturn" value={scheduleHref} />
+            {planningDate ? <input type="hidden" name="planningDate" value={planningDate} /> : null}
             {pending?.hasPendingChanges ? <input type="hidden" name="includeHeldChanges" value="yes" /> : null}
             {drafts.map(location => <input key={location.id} type="hidden" name="locationId" value={location.id} />)}
             {review.length ? <input type="hidden" name="confirmWarnings" value="yes" /> : null}
@@ -199,11 +230,12 @@ export default async function BuildAndPublishPage({ searchParams }: { searchPara
  * built and tested for them (its warning review returns here for that location, and it rechecks the grant through the write).
  * "anyway" only on the location whose warnings were reviewed. */
 function ManagerPublishForms({ t, weekStart, drafts, reviewed, notified }: {
-  t: ScheduleWords["publish"]; weekStart: string; drafts: { id: string; shortName: string }[]; reviewed: string[]; notified: ReactNode;
+  t: ScheduleWords["publish"]; weekStart: string; drafts: { id: string; shortName: string; ownerConfirmationNeeded?: boolean }[]; reviewed: string[]; notified: ReactNode;
 }) {
   return <div className="c-publish__go">
     {notified}
     {drafts.map(location => {
+      if (location.ownerConfirmationNeeded) return <CorpNote key={location.id}>{t.ownerConfirmsClaim(location.shortName)}</CorpNote>;
       const anyway = reviewed.includes(location.id);
       const locationHref = rosterHref(weekStart, location.id);
       return <UnconfirmedActionForm key={location.id} action={publishScheduleAction} unconfirmed={{

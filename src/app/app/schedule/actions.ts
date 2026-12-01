@@ -2,7 +2,8 @@
 
 import { availabilityReturnHref } from '@/lib/scheduling/availability-return';
 
-import { rosterReturnHref, withRosterReturn } from "@/lib/scheduling/roster-return";
+import { publishPlanningDate, publishReviewLocation, rosterHref, rosterReturnHref, schedulePublishHref, withRosterReturn } from "@/lib/scheduling/roster-return";
+import { PublicationLocationMoveError } from "@/lib/scheduling/pending-changes";
 import { rememberScheduleReceipt } from "@/lib/scheduling/route-receipt.server";
 import { hoursReturnHref } from "@/lib/scheduling/team-hours";
 import { requireSessionMutationProof } from "@/lib/auth/session";
@@ -41,6 +42,7 @@ import {assertOperationalAccess,assertOriginalOperationalAccess,isOperationalAut
 import {isManagementAuthorizationError} from '@/lib/data/management-session';
 import {readOperationalShiftEditor} from '@/lib/company-access/operational-read.server';
 import { coverageRepairUrl, CoverageRepairConflictError } from "@/lib/scheduling/coverage-repair";
+import { OpenShiftOwnerConfirmationError } from "@/lib/scheduling/open-shifts";
 
 function scheduleUrl(weekStart: string, suffix = "") {
   return `/app/schedule?week=${encodeURIComponent(weekStart)}${suffix}`;
@@ -312,7 +314,15 @@ export async function publishScheduleAction(formData: FormData) {
 
   let published:boolean;
   try{({published}=await publishScheduleWithRevision({locationId,weekStart,managerId:session.id,proof}));}
-  catch(error){if(denied(error))redirect('/app/schedule?error=ACCESS_DENIED');if(error instanceof ManualAssignmentConflictError){if(!await currentPublicationAdmission(proof,admission,locationId?[locationId]:null))redirect('/app/schedule?error=ACCESS_DENIED');redirect(scheduleUrl(weekStart,`&error=${encodeURIComponent(error.code)}`));}throw error;}
+  catch(error){
+    if(denied(error))redirect('/app/schedule?error=ACCESS_DENIED');
+    if(error instanceof ManualAssignmentConflictError || error instanceof OpenShiftOwnerConfirmationError){
+      if(!await currentPublicationAdmission(proof,admission,[locationId]))redirect('/app/schedule?error=ACCESS_DENIED');
+      const code=error instanceof OpenShiftOwnerConfirmationError?"OWNER_CONFIRMATION_REQUIRED":error.code;
+      redirect(scheduleUrl(weekStart,`&error=${encodeURIComponent(code)}`));
+    }
+    throw error;
+  }
   if(!await currentPublicationAdmission(proof,admission,locationId?[locationId]:null))redirect('/app/schedule?error=ACCESS_DENIED');
 
   revalidatePath("/app/schedule");
@@ -338,27 +348,42 @@ export async function publishScheduleChangesAction(formData: FormData) {
   const session = await requireRoles(MANAGER_ROLES);
   const proof = await requireSessionMutationProof();
   const weekStart = String(formData.get("weekStart") ?? "");
-  const locationId = String(formData.get("locationId") ?? "");
+  const [location, ...extraLocations] = formData.getAll("locationId");
+  const returnTo = rosterReturnHref(formData.get("rosterReturn"));
+  const rosterLocation = publishReviewLocation(returnTo);
+  const locationId = typeof location === "string" ? location : "";
+  if (!isValidWeekStart(weekStart) || extraLocations.length || (rosterLocation && locationId !== rosterLocation)) {
+    redirect("/app/schedule?error=INVALID_PUBLISH");
+  }
+  const context = { returnTo, location: locationId || undefined, planningDate: publishPlanningDate(weekStart, formData.get("planningDate")) };
   const confirmWarnings = formData.get("confirmWarnings") === "yes";
   let admission:Awaited<ReturnType<typeof assertOperationalAccess>>;
   try{admission=await assertWorkforcePermission(proof,'PUBLISH_SCHEDULE',locationId?[locationId]:null);}catch(error){if(denied(error))redirect('/app/schedule?error=ACCESS_DENIED');throw error;}
-  if (!isValidWeekStart(weekStart)) redirect("/app/schedule?error=INVALID_PUBLISH");
 
   if (!confirmWarnings) {
     const locationIds = locationId ? [locationId] : (await listScheduleStatuses(weekStart)).filter(s => s.status === "PUBLISHED").map(s => s.locationId);
     const readiness = await Promise.all(locationIds.map(id => getSchedulePublishReadiness(weekStart, id, admission.scope.mode === "LOCATIONS")));
     if(!await currentPublicationAdmission(proof,admission,locationId?[locationId]:null))redirect('/app/schedule?error=ACCESS_DENIED');
     // Release 1: the warnings are reviewed on Build and publish, where "Publish changes anyway" confirms.
-    if (readiness.some(r => r.hasWarnings)) redirect(`/app/schedule/publish?week=${encodeURIComponent(weekStart)}&review=changes${locationId?`&location=${encodeURIComponent(locationId)}`:""}#publish-review`);
+    if (readiness.some(r => r.hasWarnings)) redirect(schedulePublishHref(weekStart, { ...context, review: "changes" }));
   }
 
   let published:boolean;
-  try{({published}=await publishScheduleChanges({weekStart,managerId:session.id,proof,...(locationId?{locationId}:{})}));}
-  catch(error){if(denied(error))redirect('/app/schedule?error=ACCESS_DENIED');if(error instanceof ManualAssignmentConflictError){if(!await currentPublicationAdmission(proof,admission,locationId?[locationId]:null))redirect('/app/schedule?error=ACCESS_DENIED');redirect(scheduleUrl(weekStart,`&error=${encodeURIComponent(error.code)}`));}throw error;}
+  try{({published}=await publishScheduleChanges({weekStart,managerId:session.id,proof,...(locationId?{locationId}:{}),...(rosterLocation?{strictLocation:true}:{})}));}
+  catch(error){
+    if(denied(error))redirect('/app/schedule?error=ACCESS_DENIED');
+    if(error instanceof ManualAssignmentConflictError || error instanceof PublicationLocationMoveError || error instanceof OpenShiftOwnerConfirmationError){
+      if(!await currentPublicationAdmission(proof,admission,locationId?[locationId]:null))redirect('/app/schedule?error=ACCESS_DENIED');
+      if(error instanceof PublicationLocationMoveError)redirect(schedulePublishHref(weekStart,{...context,check:"locations"}));
+      if(error instanceof OpenShiftOwnerConfirmationError)redirect(`${returnTo??scheduleUrl(weekStart)}&error=OWNER_CONFIRMATION_REQUIRED`);
+      redirect(`${returnTo??scheduleUrl(weekStart)}&error=${encodeURIComponent(error.code)}`);
+    }
+    throw error;
+  }
   if(!await currentPublicationAdmission(proof,admission,locationId?[locationId]:null))redirect('/app/schedule?error=ACCESS_DENIED');
 
   revalidatePath("/app/schedule");
-  redirect(await rememberScheduleReceipt(proof, scheduleUrl(weekStart, published ? "&changesPublished=1" : "&error=NO_PENDING_CHANGES")));
+  redirect(await rememberScheduleReceipt(proof, `${returnTo??scheduleUrl(weekStart)}${published ? "&changesPublished=1" : "&error=NO_PENDING_CHANGES"}`));
 }
 
 /**
@@ -393,16 +418,21 @@ export async function updateShiftAction(formData: FormData) {
   const existing=company?await getShiftForManagement(shiftId):editor.data.shift;
   if(company&&!await currentAdmission(proof,admission))return accessError();
   if(!existing||!employeeId||!date||!startTime||!endTime||!isDateInWeek(date,existing.weekStart))redirect('/app/schedule?error=INVALID_SHIFT');
+  const locations = formData.getAll("locationId");
+  const locationId = locations.length === 0 ? existing.locationId : locations[0];
+  if (locations.length > 1 || typeof locationId !== "string" || !locationId) return accessError();
+  const moved = locationId !== existing.locationId;
+  if (moved && (!company || session.role !== "OWNER")) return accessError();
   if(!company&&(!editor.data.employeeOptions.some(e=>e.id===employeeId)||(positionId&&!editor.data.positionOptions.some(p=>p.id===positionId))))return accessError();
   const workspace=await getWorkspace();
   try{shiftBoundaryInstants({date,startTime,endTime},workspace.timeZone);}
   catch{redirect(`/app/schedule/edit?shiftId=${encodeURIComponent(shiftId)}&error=INVALID_SHIFT`);}
   let validation:ReturnType<typeof validateShift>|undefined;
   if(company){
-    const context=await getShiftValidationContext({employeeId,locationId:existing.locationId,positionId:positionId===undefined?existing.positionId:positionId||undefined,date,weekStart:existing.weekStart});
+    const context=await getShiftValidationContext({employeeId,locationId,positionId:positionId===undefined?existing.positionId:positionId||undefined,date,weekStart:existing.weekStart});
     if(!context){if(!await currentAdmission(proof,admission))return accessError();redirect(scheduleUrl(existing.weekStart,'&error=EMPLOYEE_NOT_FOUND'));}
     const adjusted=employeeId===existing.employeeId?prepareExchangeContext(context,existing):context;
-    validation=validateShift({candidate:{employeeId,locationId:existing.locationId,positionId:positionId===undefined?existing.positionId:positionId||undefined,date,startTime,endTime,isDesignatedLead},...adjusted,mode:'MANAGER_SCHEDULE'});
+    validation=validateShift({candidate:{employeeId,locationId,positionId:positionId===undefined?existing.positionId:positionId||undefined,date,startTime,endTime,isDesignatedLead},...adjusted,mode:'MANAGER_SCHEDULE'});
     const blocking=validation.issues.find(issue=>issue.severity==='error');
     if(!await currentAdmission(proof,admission))return accessError();
     if(blocking)return {error:blocking.message,issueCode:blocking.code};
@@ -422,10 +452,15 @@ export async function updateShiftAction(formData: FormData) {
       notes: notes || undefined,
       positionId,
       isDesignatedLead,
+      ...(moved ? { locationId } : {}),
     });
   } catch (error) {
     if(denied(error))return accessError();
     if(error instanceof ShiftReviewConflictError){if(!await currentAdmission(proof,admission))return accessError();return shiftConflict();}
+    if(error instanceof PublicationLocationMoveError){
+      if(!await currentAdmission(proof,admission))return accessError();
+      return {error:"Publish the current week before moving this shift to another location.",issueCode:"MOVE_NEEDS_PUBLICATION"};
+    }
     if(error instanceof ManualAssignmentConflictError){if(company&&!await currentAdmission(proof,admission))return accessError();return company?{error:error.message,issueCode:error.code}:{error:'Assignment is unavailable. Reload and try again.',issueCode:'SOURCE_CHANGED'};}
     throw error;
   }
@@ -439,9 +474,15 @@ export async function updateShiftAction(formData: FormData) {
   const warning = validation?.issues.find((issue) => issue.severity === "warning");
 
   returnToHoursReview(formData, warning?.code);
+  const origin = rosterReturnHref(formData.get("rosterReturn"));
+  if (moved && publishReviewLocation(origin)) {
+    const query = new URLSearchParams(origin?.split("?")[1]);
+    formData.set("rosterReturn", rosterHref(existing.weekStart, locationId, query.get("day") ? date : undefined,
+      query.get("by") === "person", publishPlanningDate(existing.weekStart, query.get("planningDate"))));
+  }
   redirect(
     await rememberScheduleReceipt(proof, shiftReturnUrl(formData,
-      { weekStart: existing.weekStart, locationId: existing.locationId, date, employeeId },
+      { weekStart: existing.weekStart, locationId, date, employeeId },
       `&updated=1${warning ? `&warning=${encodeURIComponent(warning.code)}` : ""}`,
     )),
   );

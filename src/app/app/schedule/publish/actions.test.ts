@@ -47,14 +47,32 @@ it("refuses an invalid week or no locations, and stops when access changes mid-w
   expect(f.published).toEqual([]);
 });
 
-it('reviews the held location warning and publishes the draft plus held changes together from the original roster', async () => {
- const data=form(['loc-2']);data.set('includeHeldChanges','yes');data.set('rosterReturn','/app/schedule?week=2026-10-26&location=loc-2');
+it('reviews the held location warning and publishes the draft plus held changes together from the all-locations roster', async () => {
+ const data=form(['loc-2']);data.set('includeHeldChanges','yes');data.set('rosterReturn','/app/schedule?week=2026-10-26&by=person');
  f.warnings['loc-1']=true;
- expect(await run(data)).toContain('rosterReturn=%2Fapp%2Fschedule%3Fweek%3D2026-10-26%26location%3Dloc-2#publish-review');
+ expect(await run(data)).toContain('rosterReturn=%2Fapp%2Fschedule%3Fweek%3D2026-10-26%26by%3Dperson#publish-review');
  expect(f.events).not.toContain('combined:loc-2');
  data.set('confirmWarnings','yes');
- expect(await run(data)).toBe('/app/schedule?week=2026-10-26&location=loc-2&published=all');
+ expect(await run(data)).toBe('/app/schedule?week=2026-10-26&by=person&published=all');
  expect(f.events.filter(event=>event.startsWith('combined:'))).toEqual(['combined:loc-2']);
+});
+
+it('keeps the reviewed location on warning redirects and refuses attempts to widen the publish', async () => {
+  const view = '/app/schedule?week=2026-10-26&location=loc-2';
+  const scoped = (locations: string[], combined = false) => {
+    const data = form(locations);
+    data.set('rosterReturn', view);
+    if (combined) data.set('includeHeldChanges', 'yes');
+    return data;
+  };
+  expect(await run(scoped(['loc-2', 'loc-3']))).toBe('/app/schedule?error=INVALID_PUBLISH');
+  expect(await run(scoped(['loc-2'], true))).toBe('/app/schedule?error=INVALID_PUBLISH');
+  f.warnings['loc-2'] = true;
+  expect(await run(scoped(['loc-2']))).toContain('review=1&location=loc-2');
+  const data = scoped(['loc-2']);
+  data.set('confirmWarnings', 'yes');
+  expect(await run(data)).toBe(`${view}&published=loc-2`);
+  expect(f.published).toEqual(['loc-2']);
 });
 
 it('reads current publication statuses when a second reviewer has already published a selected draft', async () => {

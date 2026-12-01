@@ -182,6 +182,28 @@ it('shows the same weekly coverage on desktop and phone alongside the shift boar
         const audit = await page.evaluate(`axe.run('${scope}', {runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa']}})`);
         expect(audit.violations.map((violation: { id: string }) => violation.id)).toEqual([]);
         await page.screenshot({ path: `${evidence}/calendar-header-${engine}-${width}.png` });
+
+        await page.goto(`${OWNED_COLLAB_ORIGIN}/app/schedule/publish?week=${week}&location=loc-2`);
+        const publishLocations = page.locator('#publish-locations');
+        await publishLocations.getByRole('link', { name: /West Office/ }).waitFor();
+        expect(await publishLocations.getByRole('link', { name: /Main Office/ }).count()).toBe(0);
+        await page.getByRole('link', { name: 'Review all locations' }).click();
+        await publishLocations.getByRole('link', { name: /Main Office/ }).waitFor();
+        await publishLocations.getByRole('link', { name: /West Office/ }).waitFor();
+
+        await page.goto(`${OWNED_COLLAB_ORIGIN}/app/schedule/settings?week=${week}`);
+        const claims = page.locator('details').filter({ has: page.locator('#rules-open-shift-claims') });
+        await claims.locator('summary').click();
+        const claimSetting = claims.getByLabel('When someone claims an open shift');
+        expect(await claimSetting.inputValue()).toBe('automatic');
+        await claimSetting.selectOption('owner');
+        await claims.getByRole('button', { name: 'Save open shift settings' }).click();
+        await claims.getByText('Open shift settings saved.', { exact: true }).waitFor();
+        expect(await q('SELECT owner_confirms_open_shifts FROM workspaces')).toEqual([{ owner_confirms_open_shifts: true }]);
+        await page.reload();
+        await claims.locator('summary').click();
+        expect(await claimSetting.inputValue()).toBe('owner');
+        await q('UPDATE workspaces SET owner_confirms_open_shifts=false');
         expect(errors).toEqual([]);
       } finally { await browser.close(); }
     }
