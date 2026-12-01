@@ -13,6 +13,21 @@ const indexSql=()=>readFile('db/migrations/0038_read_path_indexes.sql','utf8');
 type Database=Awaited<ReturnType<typeof createDisposableFoundationDatabase>>;
 async function owned<T>(run:(client:Client,database:Database)=>Promise<T>){const database=await createDisposableFoundationDatabase({mode:'current-runtime'}),client=new Client({connectionString:database.connectionString});try{await client.connect();return await run(client,database);}finally{await client.end();await database.dispose();}}
 
+// The historical fixtures end at 0084 at the latest. Keep later files out of
+// their initial schema so the upgrade exercises them with their prerequisites.
+const migrationsAfter0084 = [
+ '0085_issued_pay_statements.sql',
+ '0086_issued_statement_optional_metadata.sql',
+ '0087_timecard_transition_boundaries.sql',
+ '0088_shift_absence.sql',
+ '0089_schedule_plan_openings.sql',
+ '0090_schedule_opening_reductions_and_publication.sql',
+ '0091_open_shift_owner_confirmation.sql',
+ '0091_employee_memos.sql',
+ '0096_employee_contact_email.sql',
+ '0097_employee_contact_revision.sql',
+] as const satisfies readonly (typeof BASE_MIGRATIONS)[number][];
+
 it('adds employee contact email and revision while preserving the previous registered identity',async()=>{
  const database=await createDisposableFoundationDatabase({mode:'empty'});
  const client=new Client({connectionString:database.connectionString});
@@ -78,7 +93,9 @@ it.each([
  const database=await createDisposableFoundationDatabase({mode:'empty'}),client=new Client({connectionString:database.connectionString});
  try{
   await client.connect();
-  const legacy=BASE_MIGRATIONS.filter(file=>!additions.some(missing=>missing===file));
+  const expectedMissing=[...additions,...migrationsAfter0084];
+  const missingFromLegacy=new Set<string>(expectedMissing);
+  const legacy=BASE_MIGRATIONS.filter(file=>!missingFromLegacy.has(file));
   for(const file of legacy)await client.query(await readFile('db/migrations/'+file,'utf8'));
   await client.query("INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id) VALUES('R1-OWNER','Fictional','Upgrade','2025550141','OWNER','loc-1')");
   for(const file of FINAL_MIGRATIONS)await client.query(await readFile('db/migrations/'+file,'utf8'));
@@ -89,11 +106,13 @@ it.each([
     await client.query(`INSERT INTO payroll_run_revisions(workspace_id,run_id,revision,payload)
       SELECT id,$1,1,'{"status":"APPROVED"}'::jsonb FROM workspaces WHERE singleton`, [paidRun]);
   }
-  const applied=[...legacy,...FINAL_MIGRATIONS];const missing=missingMigrationFiles([...BASE_MIGRATIONS,...FINAL_MIGRATIONS],applied);expect(missing).toEqual(additions);
+  const applied=[...legacy,...FINAL_MIGRATIONS];const missing=missingMigrationFiles([...BASE_MIGRATIONS,...FINAL_MIGRATIONS],applied);expect(missing).toEqual(expectedMissing);
   for(const file of missing){await client.query(await readFile('db/migrations/'+file,'utf8'));applied.push(file as typeof applied[number]);}
   expect(missingMigrationFiles([...BASE_MIGRATIONS,...FINAL_MIGRATIONS],applied)).toEqual([]);
   expect((await client.query("SELECT to_regclass('schedule_revision_shifts_employee_date_idx')::text AS idx")).rows)
     .toEqual([{idx:'schedule_revision_shifts_employee_date_idx'}]);
+  expect((await client.query("SELECT to_regclass('workspace_time_zone_history')::text AS history")).rows)
+    .toEqual([{history:'workspace_time_zone_history'}]);
   expect((await client.query('SELECT id,name FROM workspaces ORDER BY id')).rows).toEqual(before);
   if (_label === 'Owner settings through 0080') {
     const [{time_zone: priorZone}] = (await client.query('SELECT time_zone FROM workspaces WHERE singleton')).rows;
@@ -156,7 +175,8 @@ it('upgrades the recorded Development schema and restores both its rollback back
    '0072_delegated_time_off.sql','0073_pto_timecard_accrual.sql',
    '0074_puerto_rico_pto.sql','0075_manager_open_shifts.sql','0076_location_addresses.sql',
    '0077_clocker_face_verification.sql','0078_clocker_picker.sql','0079_timecard_missing_shift_disposition.sql',
-  '0080_time_off_decline_note.sql','0081_owner_feature_intake.sql','0082_frozen_period_time_zones.sql','0083_timezone_history.sql','0084_leave_paid_overlap.sql',
+   '0080_time_off_decline_note.sql','0081_owner_feature_intake.sql','0082_frozen_period_time_zones.sql','0083_timezone_history.sql','0084_leave_paid_overlap.sql',
+   ...migrationsAfter0084,
   ]);
   for(const file of additions)await client.query(await readFile('db/migrations/'+file,'utf8'));
   expect(await state(client)).toEqual(before);
