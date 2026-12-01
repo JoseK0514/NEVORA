@@ -244,9 +244,9 @@ html:lang(es):is([data-text-step="150"], [data-text-step="200"]) .c-ins :is(.c-c
 }
 :is(#c-root, html) .c-ins #report-export-menu .cm-insights__menu-item svg { flex: none; }
 :is(#c-root, html) .c-ins #report-export-menu .cm-insights__menu-item:focus-visible { outline: var(--b-focus-width) solid var(--b-focus); outline-offset: calc(-1 * var(--b-focus-width)); }
-:is(#c-root, html) .c-ins #report-export-menu .cm-insights__menu-item:disabled { opacity: .5; cursor: default; }
+:is(#c-root, html) .c-ins #report-export-menu .cm-insights__menu-item:disabled { opacity: 1; color: var(--b-grey); cursor: default; }
 :is(#c-root, html) .c-ins #report-export-menu .cm-insights__menu-note { margin: 0; padding: var(--b-space-8) var(--b-space-12); font-size: var(--b-fs-meta); line-height: var(--b-lh-meta); color: var(--b-grey); }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
  :is(#c-root, html) .c-ins #report-export-menu .cm-insights__menu-item:not(:disabled):hover { background: var(--b-hover); }
 }
 
