@@ -201,3 +201,38 @@
 @media (max-width: 359px) {
   :is(#c-root, html) .memo-page > .memo-segments { margin-inline: calc(-1 * var(--b-space-4)); }
 }
+
+/* Profile E2E (Dec 1, 2026): an Employee's My memos and memo pages use the Direction B sub-page frame
+ * (EmployeeMemoShell). The list is kit rows inside the B screen; the memo's own cards are kept under the band (b-keep). */
+:is(#c-root, html) .app-shell[data-nv-b] .memo-page--employee .memo-empty {
+  margin: 0;
+  padding: var(--b-space-16) var(--b-inset) var(--b-space-20);
+  font-size: var(--b-fs-body-sm);
+  line-height: var(--b-lh-body-sm);
+  color: var(--b-grey);
+}
+:is(#c-root, html) .app-shell[data-nv-b] .memo-page--employee .memo-pages {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--b-space-8);
+}
+:is(#c-root, html) .app-shell[data-nv-b] .memo-page--employee .memo-pages > .b-btn { min-height: var(--b-btn-h); }
+:is(#c-root, html) .app-shell[data-nv-b] .memo-page--employee .memo-fold > summary {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--b-btn-h);
+}
+:is(#c-root, html) .app-shell[data-nv-b] .memo-page--employee .memo-keep .b-callout { margin: 0; }
+@media (min-width: 768px) {
+  :is(#c-root, html) .app-shell[data-nv-b] .memo-page--employee .memo-empty { padding-inline: var(--b-inset-wide); }
+  /* Activity rows start on the card's text edge (the 22px wide inset), as the card's title and body do. */
+  :is(#c-root, html) .memo-page--employee .memo-event { padding-inline: var(--b-inset-wide); }
+}
+@layer nv-b {
+  @media (min-width: 768px) {
+    /* The kit pads every disclosure in a card by the card inset; Decline and Send a response sit inside the card body,
+     * which is already inset, so they start on the body's edge (they stood 22px further in). */
+    html body .app-shell[data-nv-b] .memo-page--employee .c-card .memo-fold > summary { padding-inline: 0 !important; }
+  }
+}

@@ -20,7 +20,18 @@ export async function HEAD(request: Request, { params }: { params: Promise<{ mem
   }
 }
 
-export async function GET(_request: Request, { params }: { params: Promise<{memoId:string}> }) {
+/** Profile E2E (Dec 1, 2026): a failed read (the database or the session store) is a clean 503 with a short JSON reason,
+ * never a raw 500. The browser's download shows it as a failed download; nothing private is in the body. */
+export async function GET(request: Request, context: { params: Promise<{memoId:string}> }) {
+  try {
+    return await download(request, context);
+  } catch {
+    return Response.json({ state:'unavailable', message:'The memo couldn’t be downloaded. Try again.' },
+      { status:503, headers:{ ...privacy, 'Retry-After':'5' } });
+  }
+}
+
+async function download(_request: Request, { params }: { params: Promise<{memoId:string}> }) {
   const absent = () => new Response(null,{ status:404,headers:privacy });
   if (!employeeMemosEnabled()) return absent();
   const { memoId } = await params;
