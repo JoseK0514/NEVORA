@@ -81,7 +81,9 @@ it('splits Shifts into Open shifts and Missed clock-ins, keeps three cards at mo
   const moreCard = html.slice(html.indexOf('id="todo-more"'));
   expect(moreCard).not.toContain('href="/app/requests"');
   // Review B2 (NV-002): the entry is "Later and done" (plan ahead and earlier this week); waiting reviews moved onto the page.
-  expect(moreCard).toMatch(/href="\/app\/exchange".*href="\/app\/inbox\?view=more" aria-label="Later and done: plan ahead and earlier this week">.*Later and done/);
+  // WCAG 2.5.3 (Dec 1, 2026): each More row is named by its visible title, with no aria-label that differs.
+  expect(moreCard).toMatch(/href="\/app\/exchange".*href="\/app\/inbox\?view=more">.*Later and done/);
+  expect(moreCard).not.toContain('aria-label="Later and done');
   expect(html).not.toContain('More requests');
   expect(html).not.toContain('Older items');
   expect(html).not.toContain('Later and past');
@@ -121,7 +123,7 @@ it('puts urgent corrections with missed clock-ins in the Time card, and More req
   // No request waiting: the More card follows the two cards, and lists Time off requests too.
   const noRequests = page({snapshot: ready(urgent.filter(entry => entry.category !== 'requests')), today: today([shift('s1', 'not_clocked_in')]), coverageFirst: true});
   expect(noRequests.match(/class="c-card c-todo__card"/g)).toHaveLength(3);
-  expect(noRequests.slice(noRequests.indexOf('id="todo-more"'))).toContain('href="/app/requests" aria-label="All time off requests"');
+  expect(noRequests.slice(noRequests.indexOf('id="todo-more"'))).toMatch(/href="\/app\/requests">.*Time off requests/);
 });
 
 it('names the person and the dates on a request, and every row opens its full review (no decisions in the list)', () => {

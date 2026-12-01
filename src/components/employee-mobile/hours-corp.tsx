@@ -126,7 +126,7 @@ function DayCards({seconds:length,running,status,pill,line,punches,location,fix,
    <CorpRows label={t.punches}>
     {punches.map(punch=><li key={punch.key}><CorpRow bold title={punch.title} detail={punch.detail} one={!punch.detail} value={punch.value} valueTone={punch.soft?'soft':undefined}/></li>)}
     <li><CorpRow bold title={t.location} value={location} valueTone="soft" one/></li>
-    {fix?<li><CorpRow href={fix} label={t.requestCorrection} title={<><span className="c-hours-wide">{t.somethingWrong}</span><span className="c-hours-teal">{t.requestCorrection}</span></>} one/></li>:null}
+    {fix?<li><CorpRow href={fix} title={<><span className="c-hours-wide">{t.somethingWrong}</span><span className="c-hours-teal">{t.requestCorrection}</span></>} one/></li>:null}
    </CorpRows>
   </CorpCard>
   {notes.map(note=><CorpNote key={note}>{note}</CorpNote>)}
