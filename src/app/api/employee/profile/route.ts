@@ -3,10 +3,24 @@ import {readSessionMutationProof} from '@/lib/auth/session';
 import {isSelfServiceRole} from '@/lib/auth/permissions';
 import {readEmployeeProfile,saveOwnEmployeeContact} from '@/lib/data/employee-profile.server';
 import {EMPLOYEE_CONTACT_INTENT,parseEmployeeContact} from '@/lib/employee-contact';
-import {correctionBoundaryResponse,correctionJson,readCorrectionJson} from '@/lib/time-corrections/http.server';
+import {employeeViewAuthority} from '@/lib/employee-view-authority.server';
+import {correctionBoundaryResponse,correctionJson,correctionResponseHeaders,readCorrectionJson} from '@/lib/time-corrections/http.server';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 export const GET=createEmployeeViewGet('profile',readEmployeeProfile);
+
+export async function HEAD(request:Request) {
+  const reply=(status:number)=>new Response(null,{status,headers:correctionResponseHeaders});
+  if (request.headers.get('sec-fetch-site')==='cross-site') return reply(403);
+  try {
+    const proof=await readSessionMutationProof();
+    if (!proof) return reply(401);
+    if (!isSelfServiceRole(proof.employee.role) || request.headers.get('x-nevora-employee-view')!==employeeViewAuthority(proof,'profile')) return reply(403);
+    return reply(204);
+  } catch {
+    return reply(503);
+  }
+}
 
 export async function POST(request:Request) {
   const refused=correctionBoundaryResponse(request,true,EMPLOYEE_CONTACT_INTENT,12288,{state:'unavailable'});

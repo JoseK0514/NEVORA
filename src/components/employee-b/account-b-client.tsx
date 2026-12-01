@@ -94,7 +94,7 @@ export function EmployeeProfileB({state, onRetry, lang, passkeys, policies, endi
           <ul className="b-list"><li className="b-li"><div className="b-row eb-pref">
             <span className="b-row__tx"><span className="b-row__t" id="b-profile-language">{t.language}</span><span className="b-row__s" id="b-profile-language-hint" role={failed ? "status" : undefined}>{failed ? languageCopy.languageFailed : languageCopy.languageHint}</span></span>
             <div className="eb-lseg" role="group" aria-labelledby="b-profile-language" aria-describedby="b-profile-language-hint">
-              {([['en', 'English'], ['es', 'Español']] as const).map(([code, name]) => <button key={code} type="button" lang={code} aria-pressed={lang === code} disabled={busy} onClick={() => { if (code !== lang) void pick(code); }}>{name}</button>)}
+              {([['en', 'English'], ['es', 'Español']] as const).map(([code, name]) => <button key={code} type="button" lang={code} aria-pressed={lang === code} disabled={busy} onClick={() => void pick(code)}>{name}</button>)}
             </div>
           </div></li></ul>
         </BCard>}
@@ -233,7 +233,8 @@ export function EmployeeAlertsB({confirmationRef, feedbackRef, turnOffRef, endin
     <BHero back={back} title={t.title} titleId="b-alerts-title" sub={t.sub} />
     <BStack>
       {ending ? <BCard><p className="b-state eb-pad" role="status">{c.signingOut}</p></BCard> : <>
-        <section className="b-card" aria-labelledby="b-device-card-title" aria-busy={allowed && (busy || !s)}>
+        <section className="b-card" aria-labelledby="b-device-card-title" aria-busy={allowed && (busy || !s)}
+          data-device-state={!p.enabled ? 'disabled' : p.paused ? 'paused' : s?.accessChanged ? 'denied' : state ?? 'loading'}>
           <div className="b-card__h"><h2 id="b-device-card-title">{t.device}</h2>{chip}</div>
           <div className="b-notice eb-notice"><BIcon tone="grey"><BellIcon weight="bold" /></BIcon><span className="b-notice__tx">
             <span className="b-notice__t">{title}</span><span className="b-notice__s" role={checking ? 'status' : undefined}>{text}</span></span></div>

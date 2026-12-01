@@ -126,6 +126,15 @@ export async function listMemoTemplates(proof: SessionMutationProof, lang: AuthL
   return [...shared.values()];
 }
 
+export async function canReadEmployeeMemo(proof: SessionMutationProof, id: string, executor = neonNotificationExecutor()) {
+  const { rows } = await memoRead<{ present: 1 }>(proof, false, workspace => ({
+    text: `SELECT 1 AS present FROM employee_memos WHERE workspace_id=$1 AND id=$2
+      AND employee_id=$3 AND issued_at IS NOT NULL AND NOT restricted`,
+    values: [workspace, id, proof.employee.id],
+  }), executor);
+  return rows.length === 1;
+}
+
 export async function readMemo(proof: SessionMutationProof, id: string, owner: boolean, executor = neonNotificationExecutor()) {
   const { rows } = await memoRead<MemoDetail>(proof, owner, (workspace, zone) => ({
     text: `SELECT ${statuses},m.category,m.facts,m.expectation,m.next_step AS "nextStep",m.issuer_name AS issuer,

@@ -96,7 +96,9 @@ export async function saveOwnEmployeeContact(
     const results=await executor.transaction([...guards,{
       // Update only a reviewed version. A repeated submission can confirm that
       // its requested values are already stored without advancing the version.
-      text:`UPDATE employees e SET
+      // Advance only pending registrations tied to the immediately preceding
+      // version. A contact edit cannot revive a challenge made stale elsewhere.
+      text:`WITH contact_update AS (UPDATE employees e SET
         phone=COALESCE($4,e.phone),
         contact_email=CASE WHEN trim(COALESCE(e.contact_email,e.email,''))=$5 THEN e.contact_email ELSE $5 END,
         updated_at=GREATEST(clock_timestamp(),e.updated_at+interval '1 microsecond')
@@ -104,7 +106,10 @@ export async function saveOwnEmployeeContact(
           AND ($4::text IS NOT NULL OR trim(e.phone)=$3)
           AND ($7::boolean OR trim(COALESCE(e.contact_email,e.email,''))=$5)
           AND (trim(e.phone) IS DISTINCT FROM COALESCE($4,$3) OR trim(COALESCE(e.contact_email,e.email,''))<>$5)
-        RETURNING e.id`,
+        RETURNING e.id,e.updated_at)
+        UPDATE auth_passkey_challenges p SET employee_updated_at=contact_update.updated_at
+        FROM contact_update WHERE p.employee_id=contact_update.id AND p.purpose='register'
+          AND p.employee_updated_at=$6::timestamptz AND p.expires_at>clock_timestamp()`,
       values:[id,workspace.id,contact.phone,normalizedPhone,contact.email,contact.version,emailValid],
     },{
       text:`SELECT ${contactFields} FROM employees e WHERE ${contactScope}`,

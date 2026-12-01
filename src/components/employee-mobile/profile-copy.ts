@@ -10,7 +10,7 @@ const en = {
   // src/components/employee-mobile/profile.tsx:27
   languageHint: 'Choose your account’s language.',
   // src/components/employee-mobile/profile.tsx:30
-  languageFailed: 'We couldn’t save your language. Try again.',
+  languageFailed: 'We couldn’t confirm the language change. Try again.',
   // src/components/employee-mobile/profile.tsx:41
   more: 'More',
   // src/components/employee-mobile/profile.tsx:41
@@ -38,7 +38,7 @@ const es: typeof en = {
   // src/components/employee-mobile/profile.tsx:27
   languageHint: 'Elige el idioma de tu cuenta.',
   // src/components/employee-mobile/profile.tsx:30
-  languageFailed: 'No pudimos guardar el idioma. Inténtalo de nuevo.',
+  languageFailed: 'No pudimos confirmar el cambio de idioma. Inténtalo de nuevo.',
   // src/components/employee-mobile/profile.tsx:41
   more: 'Más',
   // src/components/employee-mobile/profile.tsx:41
