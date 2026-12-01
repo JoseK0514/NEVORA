@@ -35,7 +35,7 @@ export function EmployeeProfilePreferences({lang}:{lang:AuthLang}){
    <li><div className="c-row c-row--one em-account-pref">
     <span className="c-row__main"><span className="c-row__title c-row__title--b" id="em-profile-language">{t.language}</span><span className="c-row__detail"><span id="em-profile-language-hint" role={failed?'status':undefined}>{failed?t.languageFailed:t.languageHint}</span></span></span>
     <div className="c-seg em-account-seg" role="group" aria-labelledby="em-profile-language" aria-describedby="em-profile-language-hint">
-     {([['en','English'],['es','Español']] as const).map(([value,name])=><button key={value} type="button" lang={value} aria-pressed={lang===value} disabled={busy} onClick={()=>{if(value!==lang)void pick(value);}}>{name}</button>)}
+     {([['en','English'],['es','Español']] as const).map(([value,name])=><button key={value} type="button" lang={value} aria-pressed={lang===value} disabled={busy} onClick={()=>void pick(value)}>{name}</button>)}
     </div>
    </div></li>
   </CorpRows>

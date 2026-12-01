@@ -2,7 +2,7 @@ export const passwordChangeCopy = {
  en:{
   title:'Change password',cancel:'Cancel',current:'Current password',next:'New password',confirm:'Confirm new password',
   showCurrent:'Show current password',showNew:'Show new password',showConfirmation:'Show password confirmation',
-  length:'Use at least 15 characters.',effect:'You’ll be signed out on all devices after saving.',
+  length:'Use at least 15 characters.',effect:'You’ll be signed out on all devices after saving. Sign in to add your passkeys again and turn alerts back on.',
   save:'Change password',saving:'Changing password…',forgot:'Forgot password?',signIn:'Sign in',
   changed:'Password changed',signInAgain:'Sign in again with your new password.',
   wrong_password:'Your current password is incorrect.',
@@ -16,7 +16,7 @@ export const passwordChangeCopy = {
  es:{
   title:'Cambiar contraseña',cancel:'Cancelar',current:'Contraseña actual',next:'Contraseña nueva',confirm:'Confirma la contraseña nueva',
   showCurrent:'Mostrar contraseña actual',showNew:'Mostrar contraseña nueva',showConfirmation:'Mostrar confirmación de contraseña',
-  length:'Usa al menos 15 caracteres.',effect:'Al guardar, se cerrará la sesión en todos tus dispositivos.',
+  length:'Usa al menos 15 caracteres.',effect:'Al guardar, se cerrará la sesión en todos tus dispositivos. Inicia sesión para volver a añadir tus llaves de acceso y activar las alertas.',
   save:'Cambiar contraseña',saving:'Cambiando contraseña…',forgot:'¿Olvidaste tu contraseña?',signIn:'Iniciar sesión',
   changed:'Contraseña actualizada',signInAgain:'Inicia sesión de nuevo con tu contraseña nueva.',
   wrong_password:'Tu contraseña actual es incorrecta.',

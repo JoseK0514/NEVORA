@@ -99,6 +99,7 @@ export async function saveOwnEmployeeContact(
     const results=await executor.transaction([...guards,{
       // Update only a reviewed version. A repeated submission can confirm that
       // its requested values are already stored without advancing the version.
+      // The contact revision advances independently of the passkey and sign-in revision.
       text:`UPDATE employees e SET
         phone=CASE WHEN ${contactPhoneSql}=$3 THEN e.phone ELSE $4 END,
         contact_email=CASE WHEN ${contactEmailSql}=$5 THEN e.contact_email ELSE $5 END,
