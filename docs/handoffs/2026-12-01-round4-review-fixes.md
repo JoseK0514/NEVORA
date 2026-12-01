@@ -151,3 +151,75 @@ Owner Home options, with a recommendation each: https://claude.ai/artifact/KkNtP
 1. Desktop space under Today: A "This week" card (recommended) / B move First-week setup under Today / C leave.
 2. Hero figures: A Working now + Open shifts (recommended) / B Open shifts + Next payday / C Open shifts only.
 3. Phone order: A To-dos, Today, shortcuts, setup (recommended) / B To-dos, Today, setup, shortcuts / C as now.
+
+## Employee Profile fixes (inspection of build #1320, `13ef8bb277`)
+
+Jose asked for every finding in `docs/product/reviews/2026-12-01-employee-profile-e2e-build-1320.md` (on
+`claude-codex-collab-nevora`) to be fixed. `nevora-release-ready` (`07d9618b2`) was merged in first; four parallel
+work streams were merged on top. UI, client logic, one API route change, one new public page, and **one new migration**.
+
+| Commit | What |
+|---|---|
+| `bfa9afd79` | Merge `nevora-release-ready` into this branch |
+| `52bdfcf4f` | Profile page: contact rows open their field, Delete in its own "Account" card, language switch keeps focus and speaks while saving, offline holds loaded details, Back focuses the row, Profile-shaped placeholder |
+| `29e9cb7cd` | Merge: Calendar link and Device alerts (`claude/ef-cal`, 4 commits) |
+| `014ffb5ba` | Merge: Change password, Memos, Passkeys, Delete account, policy pages (`claude/ef-frames`, 6 commits) |
+| `e02c2b35a` | Merge: email confirmation and Edit contact details (`claude/ef-email`, 3 commits) |
+| `2f24dc130` | Back from Edit focuses Phone/Email; 44px back link on every Employee sub-page; language switch grows with text |
+| `b7aaf3925`, `f9ef60091` | Edit contact details and Change password: help and error lines wrap inside the card |
+| `0fd836c0d`, `f54d4da19` | `account-recovery-proof-browser`: opens Edit from the Phone row; Calendar's Back returns to its row |
+
+**Behaviour changes to know**
+- **Email change now waits for a confirmation link** (Jose, Nov 30). Migration `0099_employee_contact_email_confirmation`
+  adds `employee_contact_email_changes` (hashed single-use token, 24 h, one pending per employee, 5 links a day) and
+  view/save/confirm SQL functions. `contact_email` changes only on confirm; a new address already used by another active
+  employee (sign-in or contact, any case) is refused. `/api/employee/profile` gains DELETE (cancel pending); new public
+  `/confirm-email` page and `/api/auth/confirm-email` (`EMAIL_CHANGE` token purpose; nothing changes until Confirm is
+  pressed, so mail scanners can't confirm). Mail uses the recovery channel; with no transport an email change returns
+  `email_unavailable`. **Applying 0099 to any shared or preview database needs Jose's OK.**
+- Offline, Employee account reads **hold** what was loaded (read-only, within server validity) instead of clearing it
+  (`employee-account-panel.tsx`, the existing `offlineListener`); stepping away still clears.
+- Calendar: the 30 s background check keeps the last status and the just-created link; the link hides when the person
+  leaves the page or the window.
+- Change password: on a network error, 5xx or non-JSON reply the form keeps its values and checks the session with an
+  empty POST to the same endpoint (rejected as `invalid` 400 before any password check or rate limit).
+- Memo download failures return a 503 JSON reply instead of a raw 500. The shared date formatter now gives Spanish
+  dates ("1 dic 2026"), which also changes the Owner's Spanish memo dates.
+
+**Checks (Claude's container, Dec 1–2, 2026)**
+- `tsc` and `npm run lint` pass; onboarding inventory 12/12; manifest matches.
+- Full unit suite: 17,849 passed, 1 failed: `manual-publication.test.ts` (guides must be rebuilt, step below).
+- Integration (Postgres, by the email stream): `clocker-account-recovery` 40/40 (confirmation, replacement, expiry,
+  cancel, taken, limit, failed and international mail, conflict), `company-access-employee-profile` 14/14, passkeys +
+  `employee-mobile-profile-sql` 34/34, migration order, `release1-migrations`, `fresh-company-setup`.
+- Browser (owned production build, fictional data, Chromium and WebKit, 320/390/1440 and 390 at 200% text), 45 screens:
+  0 px overflow, 0 axe violations (WCAG 2.2 AA), no duplicate ids. Back returns focus to all 8 Profile rows; every
+  sub-page back link is 44 px. Language: focus kept after the reload, the current language doesn't reload, "Saving…"
+  and the failure line are announced. Calendar link still shown after 36 s. Offline Profile keeps the loaded details
+  ("Offline · updated …"). Password network error keeps the values and the session stays signed in. Contact errors
+  sit under their field; Save keeps focus while busy. Help lines on Edit contact details and Change password wrap
+  inside the card (re-checked after `f9ef60091`). The two "clipped" flags left (Delete's password help, the memo's
+  "(TXT)") are screen-reader-only text.
+- `account-recovery-proof-browser` (updated for the new Profile rows): 3/3 passed (Employee in Chromium at 1440 in English, Lead in WebKit at 390 in Spanish, plus the reset-view matrix).
+- **Updated but not run** (Codex please run): `employee-mobile-calendar`, `employee-memos-browser`,
+  `employee-mobile-deletion`.
+
+**Notes for Codex**
+- WebKit logs a `pageerror` on `/app/api/push/status` when leaving Device alerts quickly (existing code path in
+  `device-client.ts`; no visible effect).
+- With no mail transport, a save that changes both phone and email is refused whole (`email_unavailable`), and the
+  duplicate-email check runs after the transport check. Worth splitting so the phone still saves.
+- The language segment's visible pill is 36 px by kit design; its hit area is 44 px.
+- Guides: `manual-publication.test.ts` fails until the guide publication is rebuilt (step in the release section above).
+
+**Wording that needs Jose's OK before release** (trust, legal-adjacent or new): the recovery-email line; pending-email,
+confirmation-mail and confirm-page wording; "Your session ended, so your changes weren't saved."; the accented-address
+and five-links-a-day messages; the alerts turn-off confirmation; the hidden-link sentence and "Link created."; "Manage
+link", "Private link"; the password failure lines and the effect line without passkeys; memo statuses ("Needs your
+acknowledgement", "Acknowledged", "Declined", "Responded", "On hold"); the Delete account footer "You can't cancel this
+in the app."; "Your NEVORA sign-in, not your job" on the Profile row (reuses the delete page's subtitle).
+
+**Not done (needs a decision or new data)**: Spanish policy text (counsel); alerts on/off state on the Profile row (no
+read on Profile); Sign out on Profile; profile photo, emergency contact, role (scope); passkeys line in the password
+effect text per person (needs a passkey read on the page); memo action forms still disable their fieldset while
+sending (shared with Owner screens).
