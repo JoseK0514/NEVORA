@@ -214,10 +214,12 @@ html:lang(es):is([data-text-step="150"], [data-text-step="200"]) .c-ins :is(.c-c
 @media (max-width: 767px) {
  :is(#c-root, html) .c-ins #report-export-menu {
    position: fixed;
+   position-anchor: none;
    position-area: none;
    inset: auto var(--b-gutter) calc(var(--b-space-64) + env(safe-area-inset-bottom)) var(--b-gutter);
-   inline-size: auto;
-   max-inline-size: none;
+   inline-size: calc(100vw - 2 * var(--b-gutter));
+   min-inline-size: 0;
+   max-inline-size: calc(100vw - 2 * var(--b-gutter));
    max-block-size: calc(100dvh - 2 * var(--b-space-64));
    margin: 0;
    overflow-y: auto;

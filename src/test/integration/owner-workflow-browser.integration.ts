@@ -110,8 +110,9 @@ it('keeps recipient confirmation and unsaved Owner settings tied to what was rev
       }
       await page.getByRole('button', { name: lang === 'es' ? 'Exportar' : 'Export', exact: true }).filter({ visible: true }).click();
       const exportMenu = page.getByRole('group', { name: lang === 'es' ? 'Exportar este período' : 'Export this period' });
-      await exportMenu.getByRole('button', { name: lang === 'es' ? 'Descargar CSV' : 'Download CSV' }).waitFor();
-      await exportMenu.getByRole('button', { name: lang === 'es' ? 'Imprimir / Guardar PDF' : 'Print / Save PDF' }).waitFor();
+      for (const name of lang === 'es' ? ['Descargar CSV', 'Imprimir / Guardar PDF'] : ['Download CSV', 'Print / Save PDF']) {
+        await exportMenu.getByRole('button', { name, exact: true }).and(exportMenu.locator('button:enabled')).waitFor();
+      }
       await page.screenshot({ path: `${evidence}/${engine}-insights-export.png` });
       const widthCheck = await page.evaluate(() => ({
         viewport: innerWidth,
