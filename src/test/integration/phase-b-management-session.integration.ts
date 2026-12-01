@@ -20,7 +20,8 @@ import * as actions from '../../app/app/settings/actions';
 import { createShiftAction, setAvailabilityDeadlineAction } from '../../app/app/schedule/actions';
 import type { GenerationSource } from '../../lib/data/generation-guards';
 
-const businessMutation = (statements: readonly SqlStatement[]) => statements.some(statement => /^\s*(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\b/.test(statement.text));
+// A guarded business write can also appear on its own line inside a CTE.
+const businessMutation = (statements: readonly SqlStatement[]) => statements.some(statement => /^\s*(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\b/m.test(statement.text));
 
 const cases = [
   { key: 'createLocation', action: actions.createLocationAction, form: { name: 'Revoked Location', shortName: 'Revoked', clockerKey: 'revoked-location' }, sql: "SELECT id FROM locations WHERE clocker_key='revoked-location'" },
