@@ -33,13 +33,13 @@ export function EmployeeProfilePreferences({lang}:{lang:AuthLang}){
  if (englishOnlyRelease()) return null;
  // Employee Profile fixes (Dec 1, 2026): no card label (the card held only this row); the title is in both languages; the
  // hint speaks only while saving or after a failure, from a status region that is always there; busy buttons ignore
- // presses but keep focus; pressing the current language does nothing.
+ // presses but keep focus; reapplying the visible language keeps the page in place.
  return <CorpCard id="profile-display" ariaLabel={both}>
   <CorpRows>
    <li><div className="c-row c-row--one em-account-pref">
     <span className="c-row__main"><span className="c-row__title c-row__title--b" id="em-profile-language">{both}</span><span className="c-row__detail"><span id="em-profile-language-hint" className={failed?'em-lang-failed':undefined} role="status">{busy?t.languageSaving:failed?t.languageFailed:''}</span></span></span>
     <div className="c-seg em-account-seg" role="group" aria-labelledby="em-profile-language" aria-describedby="em-profile-language-hint" aria-busy={busy||undefined}>
-     {([['en','English'],['es','Español']] as const).map(([value,name])=><button key={value} type="button" lang={value} aria-pressed={lang===value} aria-disabled={busy||undefined} onClick={()=>{if(!busy&&value!==lang)void pick(value);}}>{name}</button>)}
+     {([['en','English'],['es','Español']] as const).map(([value,name])=><button key={value} type="button" lang={value} aria-pressed={lang===value} aria-disabled={busy||undefined} onClick={()=>{if(!busy)void pick(value,lang);}}>{name}</button>)}
     </div>
    </div></li>
   </CorpRows>

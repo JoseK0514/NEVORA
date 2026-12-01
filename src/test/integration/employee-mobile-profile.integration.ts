@@ -182,10 +182,14 @@ it('recovers a committed language change and lets a stale Profile tab select eit
   await english.waitFor();
   const executor=app.database.executor;
   await executor.query({text:"INSERT INTO user_language_preferences(employee_id,language) VALUES($1,'es')",values:[employee]});
-  await Promise.all([page.waitForEvent('load'),english.click()]);
+  await page.evaluate(()=>{document.documentElement.dataset.testLanguagePage='original';});
+  await english.click();
   const saved=async()=>((await executor.query<{language:string}>({text:'SELECT language FROM user_language_preferences WHERE employee_id=$1',values:[employee]}))[0]?.language);
   await expect.poll(saved).toBe('en');
   await expect.poll(()=>english.getAttribute('aria-pressed')).toBe('true');
+  await expect.poll(()=>english.getAttribute('aria-disabled')).toBeNull();
+  expect(await page.evaluate(()=>document.documentElement.dataset.testLanguagePage)).toBe('original');
+  expect(await english.evaluate((element:HTMLElement)=>document.activeElement===element)).toBe(true);
   await page.route('**/api/account/language',async(route:{request():BrowserRequest;continue():Promise<void>;fetch():Promise<unknown>;abort():Promise<void>})=>{
    if(route.request().method()!=='PUT')return route.continue();
    await route.fetch();
@@ -256,7 +260,7 @@ it('retires an open Employee memo after restriction and contact details after cr
   const ended=page.getByRole('heading',{name:'Your session ended',exact:true});
   await ended.waitFor();
   await expect.poll(()=>ended.evaluate((element:HTMLElement)=>document.activeElement===element)).toBe(true);
-  expect(await page.getByRole('link',{name:'Sign in again',exact:true}).getAttribute('href')).toContain('returnTo=%2Fapp%2Fprofile%2Fedit');
+  expect(await page.getByRole('link',{name:'Sign in',exact:true}).getAttribute('href')).toContain('returnTo=%2Fapp%2Fprofile%2Fedit');
  }finally{await browser.close();await app.close();}
 });
 

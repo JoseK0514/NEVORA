@@ -44,19 +44,22 @@ export function useProfileLanguageChange() {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
-  async function pick(language: PortalLang) {
+  async function pick(language: PortalLang, renderedLanguage?: PortalLang) {
     if (saving.current) return;
     saving.current = true;
     setBusy(true);
     setFailed(false);
-    if (await persistLanguage(language)) {
+    const saved = await persistLanguage(language);
+    // A different tab can change the saved language while this page still shows the previous choice.
+    // Reapply the explicit selection, then reload only when the translated page needs to change.
+    if (saved && language !== renderedLanguage) {
       try { sessionStorage.setItem(LANGUAGE_FOCUS, language); } catch { /* Focus starts at the top instead. */ }
       window.location.reload();
-    } else {
-      saving.current = false;
-      setBusy(false);
-      setFailed(true);
+      return;
     }
+    saving.current = false;
+    setBusy(false);
+    setFailed(!saved);
   }
 
   return { pick, busy, failed };

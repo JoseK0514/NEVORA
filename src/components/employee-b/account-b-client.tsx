@@ -122,7 +122,7 @@ export function EmployeeProfileB({state, onRetry, lang, passkeys, policies, endi
               * while a change is saving or after it failed; its status region is always there, so both are announced. */}
             <span className="b-row__tx"><span className="b-row__t" id="b-profile-language">{t.languageBoth}</span><span className={failed ? 'b-row__s eb-lang-failed' : 'b-row__s'} id="b-profile-language-hint" role="status">{busy ? languageCopy.languageSaving : failed ? languageCopy.languageFailed : ''}</span></span>
             <div className="eb-lseg" role="group" aria-labelledby="b-profile-language" aria-describedby="b-profile-language-hint" aria-busy={busy || undefined}>
-              {([['en', 'English'], ['es', 'Español']] as const).map(([code, name]) => <button key={code} type="button" lang={code} aria-pressed={lang === code} aria-disabled={busy || undefined} onClick={() => { if (!busy && code !== lang) void pick(code); }}>{name}</button>)}
+              {([['en', 'English'], ['es', 'Español']] as const).map(([code, name]) => <button key={code} type="button" lang={code} aria-pressed={lang === code} aria-disabled={busy || undefined} onClick={() => { if (!busy) void pick(code, lang); }}>{name}</button>)}
             </div>
           </div></li></ul>
         </BCard>}
