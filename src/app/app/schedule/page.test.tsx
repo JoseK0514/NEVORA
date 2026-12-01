@@ -294,7 +294,14 @@ it('Corporate: the week card names the week and its state, open shifts offer Fin
  expect(output).toContain('class="c-sched-week__label">Oct 5–11<');
  expect(output).toContain('>1 of 2 published</span>');
  expect(output).toContain('West Office isn’t planned');
- expect(output).toContain('aria-label="Plan West Office"');
+ // WCAG 2.5.3: the row is named by what it shows (title and line; the action too on phones), with no aria-label that differs.
+ expect(output).not.toContain('aria-label="Plan West Office"');
+ const planRows=[...output.matchAll(/<a [^>]*href="\/app\/schedule\?week=2026-10-05&amp;location=west&amp;plan=1#schedule-planning"[^>]*>[\s\S]*?<\/a>/g)].map(match=>match[0]);
+ expect(planRows).toHaveLength(2); // the phone row and the desktop row
+ for(const row of planRows){
+  expect(row).not.toContain('aria-label');
+  expect(row.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim()).toMatch(/^West Office isn’t planned Nothing scheduled this week( Plan)?$/);
+ }
  expect(output).toContain('href="/app/schedule?week=2026-10-05&amp;location=west&amp;plan=1#schedule-planning"');
  expect(renderedLinks(output, '/app/schedule/coverage').some(url=>{
   const origin=url.searchParams.get('rosterReturn'); url.searchParams.delete('rosterReturn');

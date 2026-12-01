@@ -130,10 +130,6 @@ export const copy = {
     review: 'Review',
     // src/app/app/schedule/page.tsx:540
     plan: 'Plan',
-    // src/app/app/schedule/page.tsx:540, src/app/app/schedule/page.tsx:617
-    reviewAndPublish: 'Review and publish {shortName}',
-    // src/app/app/schedule/page.tsx:540, src/app/app/schedule/page.tsx:617
-    planLocation: 'Plan {shortName}',
     // src/app/app/schedule/page.tsx:549, src/app/app/schedule/page.tsx:577
     shiftUpdatedPublishNotice: 'Shift saved. Publish changes when you’re ready to tell your team.',
     // src/app/app/schedule/page.tsx:549, src/app/app/schedule/page.tsx:577
@@ -298,10 +294,6 @@ export const copy = {
     review: 'Revisar',
     // src/app/app/schedule/page.tsx:540
     plan: 'Planificar',
-    // src/app/app/schedule/page.tsx:540, src/app/app/schedule/page.tsx:617
-    reviewAndPublish: 'Revisar y publicar {shortName}',
-    // src/app/app/schedule/page.tsx:540, src/app/app/schedule/page.tsx:617
-    planLocation: 'Planificar {shortName}',
     // src/app/app/schedule/page.tsx:549, src/app/app/schedule/page.tsx:577
     shiftUpdatedPublishNotice: 'Turno guardado. Publica los cambios cuando quieras avisarle a tu equipo.',
     // src/app/app/schedule/page.tsx:549, src/app/app/schedule/page.tsx:577

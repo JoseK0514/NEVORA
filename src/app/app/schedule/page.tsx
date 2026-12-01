@@ -578,7 +578,7 @@ export default async function SchedulePage({
     toPlan: toPlan.map(location => {
       const drafted = statusFor(location.id) === "DRAFT";
       return { id: location.id, href: planHref(location.id), title: drafted ? t.notPublishedTitle(location.shortName) : t.notPlannedTitle(location.shortName),
-        detail: drafted ? t.teamCantSee : t.nothingScheduled, action: drafted ? t.review : t.plan, label: drafted ? t.reviewAndPublish(location.shortName) : t.planLocation(location.shortName) };
+        detail: drafted ? t.teamCantSee : t.nothingScheduled, action: drafted ? t.review : t.plan };
     }),
     notes: <>
       {buildWeekLinks}
@@ -644,11 +644,12 @@ export default async function SchedulePage({
           ) : null}
           {repairNote("corp")}
           {/* Phase 8 (a.md #33): one location says it once ("Condado isn’t published"); the heading names several. */}
+          {/* WCAG 2.5.3 (Dec 1, 2026): each row is named by what it shows (its title and line), with no aria-label that differs. */}
           {toPlan.length ? <CorpCard label={toPlan.length > 1 ? t.notPublishedYet : undefined} ariaLabel={t.cantSeeYet}>
             <CorpRows label={t.cantSeeYet}>{toPlan.map(location => {
               const drafted = statusFor(location.id) === "DRAFT";
               return <li key={location.id}><CorpRow href={planHref(location.id)} bold title={drafted ? t.notPublishedTitle(location.shortName) : t.notPlannedTitle(location.shortName)}
-                detail={drafted ? t.teamCantSee : t.nothingScheduled} label={drafted ? t.reviewAndPublish(location.shortName) : t.planLocation(location.shortName)} chevron /></li>;
+                detail={drafted ? t.teamCantSee : t.nothingScheduled} chevron /></li>;
             })}</CorpRows>
           </CorpCard> : null}
           {generationReview ? <section className="c-card c-sched-plan mws-planning manager-issue-target" id="schedule-planning" tabIndex={-1} aria-labelledby="schedule-planning-title">
