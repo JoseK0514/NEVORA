@@ -12,7 +12,8 @@ these fixes, then for Codex to run CI and merge once everything passes.
 | Base | `ae3130486` (current head of `codex/nevora-round-4-fixes`; fast-forward) |
 | This note | `03e179704`, updated in the last commit (docs only) |
 | Owner Profile micro-interactions | `9ba90f461` (Jose asked for a full inspection, then all fixes) |
-| Into `nevora-release-ready` | merges cleanly (checked with `git merge-tree` against `13ef8bb27`) |
+| Merge of `nevora-release-ready` (`13ef8bb27`) | `c3827e81a`: two conflicts resolved, see below; the branch now merges into `nevora-release-ready` with no conflicts |
+| Into `nevora-release-ready` | merges cleanly (release-ready is merged in at `c3827e81a`) |
 
 UI and CSS only: no server, data contract, migration, payroll, tax, legal, billing or privacy wording change.
 
@@ -53,6 +54,14 @@ after Cancel, Back and Save; phone field: select-all replace, middle replace, se
 all correct; retry, password busy and mismatch, Edit save and discard guard unchanged. Rams quick_review (via rules):
 9 flags, all false positives on excerpts (labels and names exist, the double submit is guarded, a toggle pair needs
 no arrow keys).
+
+**Merge with `nevora-release-ready` (`c3827e81a`).** Release-ready changed the same language lines (PR #59): the save
+now confirms a lost reply with a GET before failing, a press always calls `pick`, and the failure says "We couldn’t
+confirm the language change. Try again." The merge keeps all of that, release-ready's wording included, and adds the
+Profile fixes (`aria-disabled` while busy, "Saving…" hint, error colour). Re-checked on the merged build: PUT then GET,
+then the failure in `rgb(180, 35, 24)` with focus on Español; every other check above unchanged. After the merge:
+`tsc` passes, 352 unit tests pass (language, profile, team, password, employee-mobile, core profile form),
+`scripts/onboarding-inventory.check.mjs` 12/12, `scripts/onboarding-manifest.mjs` passes.
 
 Not changed: the Employee Profile's language control shares the hook and has the same `disabled` focus drop; worth
 the same one-line fix in its own change.
@@ -99,7 +108,7 @@ CI (`.github/workflows/ci.yml`) runs on push to `development`, `main`, `claude-c
 ```bash
 git fetch origin claude/eager-meitner-wioy6k codex/nevora-round-4-fixes nevora-release-ready
 git switch codex/nevora-round-4-fixes
-git merge --ff-only origin/claude/eager-meitner-wioy6k     # ae3130486 -> fix commit + this note
+git merge --ff-only origin/claude/eager-meitner-wioy6k     # ae3130486 -> fixes, release-ready merge, this note
 npm ci && npm run typecheck && npm run lint && npm test     # same steps as CI's validate job
 git push origin codex/nevora-round-4-fixes
 # Open the PR codex/nevora-round-4-fixes -> nevora-release-ready as for #58/#59. Merge when CI is green;
