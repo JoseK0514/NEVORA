@@ -151,3 +151,28 @@
 :is(#q-root, html) .app-shell .premium-manager-profile .pmp-language .q-rt i { font-size: 0.8125rem; line-height: 1.125rem; }
 :is(#q-root, html) .app-shell .premium-manager-profile .pmp-language__seg { height: auto !important; min-height: var(--b-seg-h, 44px); }
 :is(#q-root, html) .app-shell .premium-manager-profile .pmp-language__seg > button { height: auto !important; min-height: var(--b-seg-item-h, 36px); font-size: 0.9375rem; line-height: 1.25rem; padding-block: 6px; }
+
+/* ---------- Owner Profile inspection (Dec 1, 2026) ---------- */
+/* An alert's detail, "Saving…" and a failed save share one cell, so the row keeps its height while it saves. The
+ * kit's `.q-rt i { display: block }` (an unlayered rule with an id in its :is()) outranked the cell, so the three
+ * lines stacked: rows grew to 128px (146px on a phone), "Saving…" sat beside the hidden detail, and the error
+ * wrapped one word per line in the icon's column. */
+:is(#q-root, html) :is(#q-root, body) .app-shell .premium-manager-profile .pmp-switch-row .q-rt > i.pmp-meta-stack { display: grid; margin-top: 2px; }
+:is(#q-root, html) :is(#q-root, body) .app-shell .premium-manager-profile .pmp-switch-row .q-rt > i.pmp-meta-stack > span { grid-area: 1 / 1; min-width: 0; }
+:is(#q-root, html) :is(#q-root, body) .app-shell .premium-manager-profile .pmp-switch-row .q-rt > i.pmp-meta-stack > span[data-shown="false"] { visibility: hidden; }
+:is(#q-root, html) :is(#q-root, body) .app-shell .premium-manager-profile .pmp-switch-row .q-rt > i.pmp-meta-stack > .pmp-save-error { display: grid; grid-template-columns: 1.0667em minmax(0, 1fr); column-gap: 6px; align-items: start; }
+:is(#q-root, html) :is(#q-root, body) .app-shell .premium-manager-profile .pmp-switch-row .q-rt > i.pmp-meta-stack > .pmp-save-error > svg { width: 1.0667em; height: 1.0667em; margin-top: calc((1lh - 1.0667em) / 2); }
+/* While English/Español saves, both ignore presses (aria-disabled keeps focus on the one pressed) and read as waiting. */
+:is(#q-root, html) .app-shell .premium-manager-profile .pmp-language__seg[aria-busy="true"] > button { opacity: .6; cursor: progress; }
+@layer nv-b {
+  /* A failed save, and a language that couldn't be saved, read in the error colour (the kit greys every row detail). */
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] .q-page.premium-manager-profile :is(.pmp-save-error, .pmp-save-error > span, .pmp-language .q-rt > i.pmp-language__failed):not(#pm1):not(#pm2):not(#pm3):not(#pm4):not(#pm5):not(#pm6):not(#pm7):not(#pm8) { color: var(--b-red) !important; }
+  /* The offline or failed note in Notifications starts on the rows' left edge. */
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] .q-page.premium-manager-profile .pmp-alerts-note:not(#pm1):not(#pm2):not(#pm3):not(#pm4):not(#pm5):not(#pm6):not(#pm7):not(#pm8) { margin: 0 !important; padding: 12px 16px 4px !important; }
+  /* Hover: Notifications and Privacy and terms tint like the rows that open a page, and nothing underlines
+   * (an underline reads as a link, and English/Español is a switch). */
+  @media (hover: hover) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] .q-page.premium-manager-profile .q-details > summary.q-row:hover:not(#pm1):not(#pm2):not(#pm3):not(#pm4):not(#pm5):not(#pm6):not(#pm7):not(#pm8) { background-color: var(--b-hover) !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] .q-page.premium-manager-profile :is(.q-details > summary.q-row:hover, .q-details > summary.q-row:hover b, .pmp-language__seg > button:hover):not(#pm1):not(#pm2):not(#pm3):not(#pm4):not(#pm5):not(#pm6):not(#pm7):not(#pm8) { text-decoration: none !important; }
+  }
+}

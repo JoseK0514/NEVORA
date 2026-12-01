@@ -63,7 +63,7 @@ export async function ManagerProfilePage({ proof, lang = 'en' }: { proof: Sessio
     } catch { authority = { state: 'unavailable' }; }
   }
   return <div className="q-page premium-manager-profile c-page--narrow" data-nv-page="" lang={lang}>
-    <QuietNav back={{ href: "/app/more", label: t.more }} right={owner ? <NavigationLink className="q-nav__r" href="/app/profile/edit" intent="auto">{t.edit}</NavigationLink> : undefined} />
+    <QuietNav back={{ href: "/app/more", label: t.more }} right={owner ? <NavigationLink id="profile-edit" className="q-nav__r" href="/app/profile/edit" intent="auto">{t.edit}</NavigationLink> : undefined} />
     <div className="pmp-content">
       <ManagerProfileLive key={proof.employee.id} initial={initial} identity={{
         employeeId: proof.employee.id,

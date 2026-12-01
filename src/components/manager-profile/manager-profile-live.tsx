@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CaretDownIcon } from '@phosphor-icons/react/dist/ssr/CaretDown';
 import { CaretRightIcon } from '@phosphor-icons/react/dist/ssr/CaretRight';
 import { LockSimpleIcon } from '@phosphor-icons/react/dist/ssr/LockSimple';
+import { WarningCircleIcon } from '@phosphor-icons/react/dist/ssr/WarningCircle';
 import { Dotted } from '@/components/employee-b/parts';
 
 import { phoneDisplay } from '@/components/team/phone';
@@ -130,6 +131,13 @@ function saveMessage(error: AlertSave['error'], t:ProfileWords) {
   return t.notSaved;
 }
 
+/** Owner Profile inspection (Dec 1, 2026): the row that opens Edit names itself in this page's address first, so the
+ * browser's Back returns here with that row focused (the hash effect below), as Cancel and Open profile do. */
+function markReturn(event: { currentTarget: HTMLElement }) {
+  const id = event.currentTarget.id;
+  try { if (id) window.history.replaceState(window.history.state, '', `#${id}`); } catch { /* Back still returns to Profile. */ }
+}
+
 /** One alert switch. Without onToggle (re-reading, or a size-holding copy) it reads as busy and ignores presses. */
 function TopicRow({ topic, save, on, onToggle, t, skeleton = false }: { topic: ManagerAlertTopic; t:ProfileWords; save?: AlertSave; on: boolean; onToggle?: (topic: ManagerAlertTopic, on: boolean) => void; skeleton?: boolean }) {
   const busy = !!save?.pending || !onToggle;
@@ -147,7 +155,7 @@ function TopicRow({ topic, save, on, onToggle, t, skeleton = false }: { topic: M
         <i className="pmp-meta-stack">
           <span data-shown={!save?.pending && !save?.error}>{topic.detail}</span>
           <span data-shown={!!save?.pending}>{t.saving}</span>
-          <span data-shown={!save?.pending && !!save?.error} className="pmp-save-error"><span>{saveMessage(save?.error ?? 'offline',t)}</span></span>
+          <span data-shown={!save?.pending && !!save?.error} className="pmp-save-error"><WarningCircleIcon weight="bold" aria-hidden="true" /><span>{saveMessage(save?.error ?? 'offline',t)}</span></span>
         </i></span>
       <span className="q-tog" aria-checked={on} aria-hidden="true" />
     </button>
@@ -191,12 +199,12 @@ export function ManagerProfileView({ identity, state, onRetry, saves = {}, overr
       {/* Review B5 (NV-259): Phone follows Email's pattern: an Owner edits it in their personal profile (a chevron); otherwise it is
         read-only and says so with a lock. */}
       <li data-row="phone" style={rowStyle('phone')}>{identity.owner
-        ? <NavigationLink className="q-row q-row--one" href="/app/profile/edit?field=phone" intent="auto"><span className="q-rt"><b>{t.phone}</b></span><span className="q-rv q-rv--l">{cell(snapshot => snapshot.contact.phone ? <Phone number={snapshot.contact.phone} /> : <span>{t.notAdded}</span>)}</span><CaretRightIcon weight="bold" className="q-chev" aria-hidden="true" /></NavigationLink>
+        ? <NavigationLink id="profile-phone" onClick={markReturn} className="q-row q-row--one" href="/app/profile/edit?field=phone" intent="auto"><span className="q-rt"><b>{t.phone}</b></span><span className="q-rv q-rv--l">{cell(snapshot => snapshot.contact.phone ? <Phone number={snapshot.contact.phone} /> : <span>{t.notAdded}</span>)}</span><CaretRightIcon weight="bold" className="q-chev" aria-hidden="true" /></NavigationLink>
         // Review Nov 11 (MG-013): a Manager's read-only value says who can change it, in a grey line under it (it was a bare lock).
         // Phase 8 (B #33): the value keeps the 16px lock beside it, as Company profile's locked values do (B5).
         : <div className="q-row q-row--one pmp-fixed"><span className="q-rt"><b>{t.phone}</b></span><span className="q-rv q-rv--l"><span className="pmp-fixed__value"><span className="pmp-fixed__text">{cell(snapshot => snapshot.contact.phone ? <Phone number={snapshot.contact.phone} /> : <span>{t.notAdded}</span>)}</span><LockSimpleIcon weight="bold" className="pmp-fixed__lock" aria-hidden="true" /><span className="sr-only">{`, ${changeLine}`}</span></span></span></div>}</li>
       <li data-row="email" style={rowStyle('email')}>{identity.owner
-        ? <NavigationLink className="q-row q-row--one pmp-email" href="/app/profile/edit?field=email" intent="auto"><span className="q-rt"><b>{t.email}</b></span><span className="q-rv q-rv--l">{cell(snapshot => snapshot.contact.email ? <Email address={snapshot.contact.email} /> : t.notAdded)}</span><CaretRightIcon weight="bold" className="q-chev" aria-hidden="true" /></NavigationLink>
+        ? <NavigationLink id="profile-email" onClick={markReturn} className="q-row q-row--one pmp-email" href="/app/profile/edit?field=email" intent="auto"><span className="q-rt"><b>{t.email}</b></span><span className="q-rv q-rv--l">{cell(snapshot => snapshot.contact.email ? <Email address={snapshot.contact.email} /> : t.notAdded)}</span><CaretRightIcon weight="bold" className="q-chev" aria-hidden="true" /></NavigationLink>
         : <div className="q-row q-row--one pmp-email pmp-fixed"><span className="q-rt"><b>{t.email}</b></span><span className="q-rv q-rv--l"><span className="pmp-fixed__value"><span className="pmp-fixed__text">{cell(snapshot => snapshot.contact.email ? <Email address={snapshot.contact.email} /> : <span>{t.notAdded}</span>)}</span><LockSimpleIcon weight="bold" className="pmp-fixed__lock" aria-hidden="true" /><span className="sr-only">{`, ${changeLine}`}</span></span></span></div>}</li>
       <li><div className="q-row q-row--one"><span className="q-rt"><b>{t.timeZone}</b></span><span className="q-rv q-rv--l">{identity.timeZone.replace(/ time$/, '')}</span></div></li>
       {/* Review Nov 11 (MG-013): what a Manager's access reaches, and what it covers. */}
@@ -211,7 +219,7 @@ export function ManagerProfileView({ identity, state, onRetry, saves = {}, overr
         <span className="q-rv q-rv--l">{onCount === null ? read.head ?? '' : onCount ? t.on : t.off}</span><CaretDownIcon className="q-chev q-chev--down" weight="bold" aria-hidden="true" /></summary>
         <ul className="q-list" id="profile-alerts-list" tabIndex={-1} aria-label={t.toldAbout}>
           {shown ? shown.alerts.map(topic => <TopicRow key={topic.id} topic={localizedTopic(topic,lang)} t={t} save={saves[topic.id]} on={overrides[topic.id] ?? topic.on} onToggle={ready ? onToggle : undefined} />)
-            : <li><p className="q-help" style={{ margin: '0 20px 12px 36px' }}>{read.kind === 'loading' ? t.checking : note}</p>
+            : <li><p className="q-help pmp-alerts-note">{read.kind === 'loading' ? t.checking : note}</p>
               {read.kind === 'failed' ? <button type="button" className="q-btn q-btn--sec" aria-busy={retrying || undefined} onClick={() => onRetry('alerts')}><Labels busy={retrying} idle={t.tryAgain} working={t.retrying} /></button> : null}</li>}
           <li><Link className="q-row q-row--one" href="/app/notifications" style={{ paddingLeft: 36 }}><span className="q-rt"><b>{t.allNotifications}</b></span><CaretRightIcon weight="bold" className="q-chev" aria-hidden="true" /></Link></li>
         </ul>

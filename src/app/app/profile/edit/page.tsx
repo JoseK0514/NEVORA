@@ -18,11 +18,14 @@ export default async function EditOwnProfile({searchParams}: {searchParams?: Pro
   const [source, lang] = await Promise.all([readOperationalEmployeeProfile(proof, proof.employee.id), readPageLang()]);
   if (source.state !== 'ready') return <OperationalUnavailable title={employeeTeamCopy(lang).editProfile} reason={source.reason} lang={lang} />;
   const field = (await searchParams)?.field;
+  // Owner Profile inspection (Dec 1, 2026): Cancel, Done and Open profile return to the row that opened this page, and
+  // Profile focuses it (its #hash), so a keyboard or screen-reader user carries on where they left off.
+  const returnHref = `/app/profile#${field === "email" || field === "phone" ? `profile-${field}` : "profile-edit"}`;
   return <ScopedReadFrame observation={scopedObservation(source)}>
     <CorpPage className="c-sheetpage c-editemp" labelledBy="person-edit-title">
       <SheetMarker />
       <EmployeeCoreProfileForm personal employee={source.data.profile} locations={[]} actorId={proof.employee.id}
-        actorRole={proof.employee.role} action={saveOwnProfileAction} cancelHref="/app/profile" />
+        actorRole={proof.employee.role} action={saveOwnProfileAction} cancelHref={returnHref} />
       {field === "email" || field === "phone" ? <FocusOnArrival targetId={`edit-${field}`} /> : null}
     </CorpPage>
   </ScopedReadFrame>;
