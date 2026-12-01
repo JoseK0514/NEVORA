@@ -10,7 +10,8 @@ these fixes, then for Codex to run CI and merge once everything passes.
 | Branch | `claude/eager-meitner-wioy6k` |
 | Fix commit | `d808c926b` "Round 4 review fixes: whole Today chart on desktop, swipe edges on phones; …" |
 | Base | `ae3130486` (current head of `codex/nevora-round-4-fixes`; fast-forward) |
-| This note | the commit after `d808c926b` (docs only) |
+| This note | `03e179704`, updated in the last commit (docs only) |
+| Owner Profile micro-interactions | `9ba90f461` (Jose asked for a full inspection, then all fixes) |
 | Into `nevora-release-ready` | merges cleanly (checked with `git merge-tree` against `13ef8bb27`) |
 
 UI and CSS only: no server, data contract, migration, payroll, tax, legal, billing or privacy wording change.
@@ -26,6 +27,35 @@ UI and CSS only: no server, data contract, migration, payroll, tax, legal, billi
 | Owner Profile language switch: 36px pills, pixel-sized text | Hit area covers the 44px track; hint and pills in rem, track grows with text | `src/components/manager-profile/manager-profile-upscale.css` |
 | Employee Time: "View timecard with approved corrections" link only line-tall | `eb-tap-link`: block padding gives a 44px touch area without moving text | `src/components/employee-b/time-b.tsx`, `time.css` |
 | Employee Home before the first punch: "0 min of 59.5 h" | "0 h of 59.5 h" | `src/components/employee-b/home-b.tsx` |
+
+## Owner Profile micro-interactions (`9ba90f461`, 11 files)
+
+A full browser inspection of the Owner Profile (hover, press, focus, keyboard order, every switch and disclosure,
+Edit, Change password, failure, offline and reduced motion; desktop Chromium and phone WebKit with touch) found these;
+all are fixed and re-checked in the browser.
+
+| Finding | Fix | File |
+|---|---|---|
+| Notification switch rows 128px tall (146px phone), switch below the title, "Saving…" floating mid-row, "Not saved. Try again." one word per line in grey | The detail/Saving/error cell is a grid again (an unlayered kit rule, `:is(#q-root, html) .q-rt i { display: block }`, outranked it); the error has its icon and the error colour. Rows are 64px | `manager-profile-upscale.css`, `manager-profile-live.tsx` |
+| Phone field: middle edits scrambled digits; Backspace over a separator removed the last digit | Caret kept after the same digit (`phoneEdit`, `phoneCaret`); separator deletes remove the digit beside the caret | `team/phone.ts`, `team/team-forms.tsx`, `phone-field.test.tsx` (5 new tests) |
+| First keystroke in the phone field lost (and select-all replace of an old 7-digit number) | The sheet's unsaved-changes check runs after the input event; inside it, the first `setChanged` re-rendered before React's handler and restored the old value. Shared by Edit employee too | `employee-core-profile-form.tsx` |
+| Language: focus dropped to the page while saving; no saving text | `aria-disabled` instead of `disabled`; hint says "Saving…" / "Guardando…"; failure in the error colour | `manager-language-row.tsx`, `employee-mobile/profile-copy.ts` |
+| Back from Edit landed at the top of the page | Rows and Edit have ids; Cancel, Done and Open profile return to `/app/profile#row`, and the row marks the address before leaving so Back does too (Profile's existing hash effect focuses it) | `manager-profile-live.tsx`, `manager-profile.tsx`, `profile/edit/page.tsx`, `employee-core-profile-form.tsx` |
+| Hover: disclosure rows underlined their title, other rows tinted; Español underlined | Disclosures tint like rows; no underlines | `manager-profile-upscale.css` |
+| Change password button didn't report busy | `aria-busy` while it works | `profile/password/password-change-form.tsx` |
+| Offline note in Notifications 20px further in than the rows | Starts on the rows' edge | `manager-profile-upscale.css`, `manager-profile-live.tsx` |
+
+Checks for this commit: `tsc` and `oxlint` pass; unit tests for manager-profile, team, password, employee-mobile,
+profile and the core profile form: 376 + 50 passed, 0 failed. Browser (owned production build, fictional data): rows
+64px desktop and phone; Saving under the title; error one line, `rgb(180, 35, 24)`, icon, focus kept; language focus
+stays on Español while saving and after a failure; hover tints match; focus returns to the Phone, Email or Edit row
+after Cancel, Back and Save; phone field: select-all replace, middle replace, separator Backspace and middle insert
+all correct; retry, password busy and mismatch, Edit save and discard guard unchanged. Rams quick_review (via rules):
+9 flags, all false positives on excerpts (labels and names exist, the double submit is guarded, a toggle pair needs
+no arrow keys).
+
+Not changed: the Employee Profile's language control shares the hook and has the same `disabled` focus drop; worth
+the same one-line fix in its own change.
 
 ## Checks run (Claude's container, Dec 1, 2026)
 
