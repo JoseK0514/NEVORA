@@ -33,7 +33,20 @@ it('keeps real Owner coverage first with matching selection, keyboard return and
     // Things to do (board O-Inbox): one card per kind with its count; each row opens the full review (no inline detail pane).
     await page.locator('.sidebar a[href="/app/inbox"]').click();await page.waitForURL(app.url+'/app/inbox');await page.locator('[data-todo-state="ready"]').waitFor({state:'attached'});await page.locator('#b-todo-not-clocked-in').waitFor();await page.locator('#b-todo-open').waitFor();
     const ordered=await page.locator('main section[id^="b-todo-"]').evaluateAll((els:HTMLElement[])=>els.map(el=>el.id));expect(ordered.slice(0,2)).toEqual(['b-todo-open','b-todo-not-clocked-in']);
-    const first=page.locator('main section[id^="b-todo-"]').first();expect(await first.innerText()).toContain('Today');expect(await page.locator('#b-todo-not-clocked-in a').first().innerText()).toContain('QA OWNERINBOX B');checks.push({engine,actor,name:'Actual SQL/session ordering and the first row agree'});
+    const first=page.locator('main section[id^="b-todo-"]').first();
+    expect(await first.innerText()).toContain('Today');
+    const runningShift=page.locator('#b-todo-not-clocked-in').getByRole('button',{name:/QA OWNERINBOX Blair/});
+    await runningShift.press('Enter');
+    const inspection=page.getByRole('dialog',{name:'Scheduled',exact:true});
+    await inspection.getByRole('heading',{name:'QA OWNERINBOX Blair',exact:true}).waitFor();
+    await inspection.getByText(/Northside Main Office.*Not clocked in/).waitFor();
+    expect(await inspection.getByRole('link',{name:'View schedule',exact:true}).getAttribute('href'))
+     .toBe('/app/schedule?week='+week+'&location=loc-1&day='+today);
+    await page.keyboard.press('Escape');
+    await inspection.waitFor({state:'hidden'});
+    await page.waitForFunction(()=>document.activeElement?.matches('#b-todo-not-clocked-in button'));
+    expect(await runningShift.evaluate((button:HTMLElement)=>button===document.activeElement)).toBe(true);
+    checks.push({engine,actor,name:'Coverage stays first; Enter opens the correct running shift and Escape returns focus to its row'});
     if(actor==='QAOWNER'){
      const cover=page.locator('#b-todo-open a').first(),target=await cover.getAttribute('href');expect(target).toBeTruthy();await cover.focus();await page.keyboard.press('Enter');await page.waitForURL((url:URL)=>url.pathname+url.search+url.hash===target||url.pathname===new URL(target!,app.url).pathname);await page.goBack();await page.waitForURL(app.url+'/app/inbox');await page.locator('#b-todo-open a').first().waitFor();checks.push({engine,actor,name:'Keyboard Enter on the first open shift opens its full review; Back returns to Things to do'});
      for(const theme of ['light','dark'])for(const width of [320,390,768,844,1024,1280,1440])for(const scale of [100,200]){

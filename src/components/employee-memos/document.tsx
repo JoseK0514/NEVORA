@@ -40,20 +40,26 @@ function Timeline({ memo, lang }: { memo: MemoDetail; lang: AuthLang }) {
     </li>)}</ol>
   </CorpCard>;
 }
-function Draft({ memo, lang, proof, preview }: { memo: MemoDetail; lang: AuthLang; proof: SessionMutationProof; preview: boolean }) {
+function Draft({ memo, lang, proof, preview, editable }: { memo: MemoDetail; lang: AuthLang; proof: SessionMutationProof; preview: boolean; editable: boolean }) {
   const t = (en: string, es: string) => memoText(lang,en,es);
   const base = ownerMemos+'/'+memo.id;
   const who = [roleLabel(memo.person.role,lang),memo.person.location,memo.employeeId].join(' · ');
   const complete = !!(memo.subject && memo.incidentDate && memo.facts);
-  if (!preview || !complete) return <CorpCard id="memo-draft" label={t('Draft','Borrador')}>
+  if (!editable || !preview || !complete) return <CorpCard id="memo-draft" label={t('Draft','Borrador')}>
     <CorpBody><div className="memo-stack">
       <div><strong>{memo.person.name}</strong><br /><span className="memo-muted">{who}</span></div>
-      <p className="memo-muted">{t('Add the incident date, subject and what happened before sending.','Añade la fecha, el asunto y lo que ocurrió antes de enviar.')}</p>
-      <MemoForm key={memo.revision} intent={createMemoIntent(proof,'save',memo.id,memo.revision)} lang={lang}>
-        <input type="hidden" name="employeeId" value={memo.employeeId} />
-        <MemoEditFields draft lang={lang} initial={memo} templates={[]} />
-        <ComposerButtons lang={lang} />
-      </MemoForm>
+      {editable ? <>
+        <p className="memo-muted">{t('Add the incident date, subject and what happened before sending.','Añade la fecha, el asunto y lo que ocurrió antes de enviar.')}</p>
+        <MemoForm key={memo.revision} intent={createMemoIntent(proof,'save',memo.id,memo.revision)} lang={lang}>
+          <input type="hidden" name="employeeId" value={memo.employeeId} />
+          <MemoEditFields draft lang={lang} initial={memo} templates={[]} />
+          <ComposerButtons lang={lang} />
+        </MemoForm>
+      </> : <>
+        <p className="memo-note">{t('This employee can no longer receive memos. You can review or discard this draft.','Esta persona ya no puede recibir memorandos. Puedes revisar o descartar este borrador.')}</p>
+        {memo.subject && <h2>{memo.subject}</h2>}
+        <Contents memo={memo} lang={lang} />
+      </>}
       <details className="memo-fold"><summary>{t('Discard draft','Descartar borrador')}</summary>
         <MemoForm intent={createMemoIntent(proof,'discard',memo.id,memo.revision)} lang={lang}>
           <MemoConfirmation>{t('I want to discard this draft.','Quiero descartar este borrador.')}</MemoConfirmation>
@@ -62,7 +68,6 @@ function Draft({ memo, lang, proof, preview }: { memo: MemoDetail; lang: AuthLan
       </details>
     </div></CorpBody>
   </CorpCard>;
-  const recipientAvailable = memo.person.active && ['EMPLOYEE','LEAD'].includes(memo.person.role);
   return <div className="memo-stack">
     <CorpCard id="memo-preview" label={memo.subject}>
       <CorpBody><div className="memo-stack">
@@ -72,8 +77,7 @@ function Draft({ memo, lang, proof, preview }: { memo: MemoDetail; lang: AuthLan
     </CorpCard>
     <CorpCard id="memo-delivery" label={t('Confirm and send','Confirmar y enviar')}>
       <CorpBody><div className="memo-stack">
-        {!recipientAvailable ? <p className="memo-note">{t('This employee can no longer receive memos.','Esta persona ya no puede recibir memorandos.')}</p> :
-          memo.attendanceBlocked ? <p className="memo-note">{t('This attendance memo is on hold. Review time off, callouts and punch corrections for this date before sending.','Este memorando de asistencia está en pausa. Revisa las ausencias, los avisos y las correcciones de ponches para esta fecha antes de enviarlo.')}</p> :
+        {memo.attendanceBlocked ? <p className="memo-note">{t('This attendance memo is on hold. Review time off, callouts and punch corrections for this date before sending.','Este memorando de asistencia está en pausa. Revisa las ausencias, los avisos y las correcciones de ponches para esta fecha antes de enviarlo.')}</p> :
           <MemoForm intent={createMemoIntent(proof,'send',memo.id,memo.revision)} lang={lang}>
             <input type="hidden" name="recipientName" value={memo.person.name} />
             <input type="hidden" name="recipientLocation" value={memo.person.location} />
@@ -175,11 +179,15 @@ export function MemoDocumentPage({ memo, lang, proof, owner, preview, historyRet
   const t = (en: string, es: string) => memoText(lang,en,es);
   const base = owner ? ownerMemos : employeeMemos;
   const draft = memo.state==='draft';
-  return <MemoShell lang={lang} title={draft ? preview ? t('Preview memo','Revisar memorando') : t('Edit draft','Editar borrador') : memo.subject}
+  const editable = memo.person.active && ['EMPLOYEE','LEAD'].includes(memo.person.role);
+  const draftTitle = editable
+    ? (preview ? t('Preview memo','Revisar memorando') : t('Edit draft','Editar borrador'))
+    : t('Saved draft','Borrador guardado');
+  return <MemoShell lang={lang} title={draft ? draftTitle : memo.subject}
     back={historyReturn
       ? { href:historyReturn,label:t('Memo history','Historial de memorandos') }
       : { href:draft ? memoHref(base,{ tab:'drafts' }) : base,label:draft ? t('Drafts','Borradores') : t('Memos','Memorandos') }}>
-    {draft ? <Draft memo={memo} lang={lang} proof={proof} preview={preview} /> : <div className="memo-stack">
+    {draft ? <Draft memo={memo} lang={lang} proof={proof} preview={preview} editable={editable} /> : <div className="memo-stack">
       <CorpCard id="memo-content">
         <CorpBody><div className="memo-stack">
           <div className="memo-record__meta"><span className="memo-tag">{memoStatus(memo,lang)}</span>

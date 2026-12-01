@@ -374,6 +374,38 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
     await peer.getByRole('heading',{name:'Memo unavailable'}).waitFor();
     expect(await peer.locator('body').innerText()).not.toContain('Fictional coaching follow-up');
     steps.push('Owner receives and clears the response. A different employee cannot load the document or download it.');
+
+    // This saved replacement already contains the original subject and facts.
+    screenshotOnFailure=async()=>{ await owner.screenshot({path:join(evidence,'failure.png'),fullPage:true}); };
+    await q("UPDATE employees SET active=false WHERE id='QAMEMO'");
+    await visit(owner,draftPath+'?view=preview');
+    const savedDraft=owner.locator('#memo-draft');
+    await savedDraft.getByText('Esta persona ya no puede recibir memorandos. Puedes revisar o descartar este borrador.',{exact:true}).waitFor();
+    await savedDraft.getByText('We reviewed the closing checklist during the team meeting.',{exact:true}).waitFor();
+    expect(await owner.getByRole('button',{name:/Guardar borrador|Revisar memorando|Enviar memorando/}).count()).toBe(0);
+    await owner.evaluate(()=>{document.documentElement.style.fontSize='200%';});
+    expect(await owner.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    await shot(owner,'owner-saved-draft-es-mobile');
+    await owner.context().addCookies([{name:AUTH_LANG_COOKIE,value:'en',url:app.url}]);
+    await owner.setViewportSize({width:1440,height:950});
+    await q("UPDATE employees SET active=true WHERE id='QAMEMO'");
+    await visit(owner,draftPath);
+    expect(await owner.getByLabel('Subject',{exact:true}).inputValue()).toBe('Fictional coaching follow-up');
+    await owner.getByRole('button',{name:'Save draft',exact:true}).waitFor();
+    await q("UPDATE employees SET active=false WHERE id='QAMEMO'");
+    await visit(owner,draftPath);
+    await savedDraft.getByText('This employee can no longer receive memos. You can review or discard this draft.',{exact:true}).waitFor();
+    expect(await owner.getByRole('button',{name:/Save draft|Preview memo|Send memo/}).count()).toBe(0);
+    await audit(owner,'Owner read-only draft');
+    await shot(owner,'owner-saved-draft-desktop');
+    await savedDraft.getByText('Discard draft',{exact:true}).click();
+    await savedDraft.getByLabel('I want to discard this draft.').check();
+    await savedDraft.getByRole('button',{name:'Discard this draft',exact:true}).click();
+    await owner.waitForURL('**?tab=drafts');
+    const replacementId=draftPath.split('/').at(-1);
+    const state=await q('SELECT state FROM employee_memos WHERE id=$1',[replacementId]);
+    expect(state.rows).toEqual([{state:'discarded'}]);
+    steps.push('An inactive recipient’s saved draft is readable in both languages, editable after reactivation and discardable while inactive.');
     expect(issues).toEqual([]);
   } catch (error) {
     await screenshotOnFailure?.().catch(()=>{});
