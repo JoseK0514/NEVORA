@@ -64,10 +64,14 @@ export function generationSourceGuard(source:GenerationSource):SqlStatement {
  * pre-existing assignments. The inserted episodes must be fresh and non-null. */
 export function generationInsertedSourceGuard(source:GenerationSource,insertedIds:readonly string[],previousEpisodes:readonly string[]):SqlStatement {
  if(!insertedIds.length)return generationSourceGuard(source);
+ // Only open-shift claims set this flag. Ordinary generated assignments
+ // receive the schema default, which is part of the actual after-state.
+ const newIds=new Set(insertedIds);
+ const expected={...source,shifts:source.shifts.map(shift=>newIds.has(String(shift.id))?{...shift,requires_owner_confirmation:false}:shift)};
  return {text:`WITH actual AS (SELECT ${generationSourceSql} AS source), normalized AS (
  SELECT jsonb_set(source,'{shifts}',COALESCE((SELECT jsonb_agg(CASE WHEN row->>'id'=ANY($2::text[]) THEN row-'assignment_episode_id' ELSE row END ORDER BY row->>'id' COLLATE "C") FROM jsonb_array_elements(source->'shifts') row),'[]'::jsonb)) AS source,
  NOT EXISTS(SELECT 1 FROM jsonb_array_elements(source->'shifts') row WHERE row->>'id'=ANY($2::text[]) AND (row->>'assignment_episode_id' IS NULL OR row->>'assignment_episode_id'=ANY($3::text[]))) AS fresh FROM actual)
- SELECT (CASE WHEN source=$1::jsonb AND fresh THEN '1' ELSE 'generation_source_conflict' END)::integer FROM normalized`,values:[JSON.stringify(source),[...insertedIds],[...previousEpisodes]]};
+ SELECT (CASE WHEN source=$1::jsonb AND fresh THEN '1' ELSE 'generation_source_conflict' END)::integer FROM normalized`,values:[JSON.stringify(expected),[...insertedIds],[...previousEpisodes]]};
 }
 /**
  * Global scheduling mutation protocol: workspace, sorted week locks, then input

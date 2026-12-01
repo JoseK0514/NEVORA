@@ -1,5 +1,7 @@
 import { diffPublishedShifts, type PublishedShiftSnapshot, type PublicationChangeType } from '../assistance/publication-diff';
 
+export class PublicationLocationMoveError extends Error {}
+
 /**
  * Publish changes (Jose, 2026-10-29). Data contract for the Schedule UI,
  * returned by readSchedulePendingChanges in
@@ -63,6 +65,7 @@ export type SchedulePendingChangesData = {
   truncated: boolean;
   /** Every held shift still on the schedule (added or changed, not removed), with no limit: the "Changed" marks. */
   changedShiftIds: string[];
+  hasLocationMoves?: boolean;
   /** Publish changes needs COMPANY scope; location-scoped Managers only see. */
   canPublish: boolean;
 };
@@ -121,5 +124,6 @@ export function buildSchedulePendingChanges(input: {
     weekStart: input.weekStart, hasPendingChanges: rows.length > 0 || input.neverCaptured, pendingCount: rows.length, neverCaptured: input.neverCaptured,
     latestRevision: input.latestRevision, locations, changes: rows.slice(0, limit), truncated: rows.length > limit,
     changedShiftIds: [...new Set(rows.flatMap(row => row.kind !== 'REMOVED' && row.shiftId ? [row.shiftId] : []))], canPublish: input.canPublish,
+    ...(rows.some(row => row.fields.includes('LOCATION')) ? { hasLocationMoves: true } : {}),
   };
 }
