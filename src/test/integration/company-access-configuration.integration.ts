@@ -17,7 +17,7 @@ rs.mock('@/lib/db',()=>{
 rs.mock('@/lib/auth/session',()=>({requireSessionMutationProof:async()=>ctx.proof}));
 rs.mock('@/lib/auth/permissions',()=>({MANAGER_ROLES:['OWNER','MANAGER'],requireRoles:async()=>ctx.proof!.employee}));
 rs.mock('next/cache',()=>({revalidatePath:()=>{if(ctx.cacheFails)throw Error('Owned cache failure');}}));
-rs.mock('next/navigation',()=>({redirect:(destination:string)=>{throw Object.assign(new Error('Owned redirect'),{destination});}}));
+rs.mock('next/navigation',()=>({unstable_rethrow:(error:unknown)=>{if(error instanceof Error&&'destination' in error)throw error;}, redirect:(destination:string)=>{throw Object.assign(new Error('Owned redirect'),{destination});}}));
 import {saveScheduleHealthSettingsFormAction,addCoverageWindowFormAction,replaceCoverageWindowPositionRequirementsAction,deleteCoverageWindowAction} from '../../app/app/schedule/settings/actions';
 import {saveEmployeeSchedulingProfileAction} from '../../app/app/employees/actions';
 type Fixture=Awaited<ReturnType<typeof setup>>;

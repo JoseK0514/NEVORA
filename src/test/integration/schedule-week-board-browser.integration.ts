@@ -127,11 +127,15 @@ it('shows the same weekly coverage on desktop and phone alongside the shift boar
           expect(await result.evaluate((node:HTMLElement)=>node===document.activeElement)).toBe(true);
           await cover.getByText('They’ll see the shift when you publish the schedule.',{exact:true}).waitFor();
           await page.screenshot({ path: evidence+'/assignment-confirmed-chromium.png' });
-          await cover.getByRole('button',{name:'Done',exact:true}).click();
+          await cover.getByRole('button',{name:'Done',exact:true}).press('Enter');
           await cover.waitFor({state:'hidden'});
           expect(page.url()).toBe(origin);
-          // A new shift in a draft week reads "Elena Ruiz, draft".
-          await grid.getByRole('link', { name: /^Elena Ruiz/ }).waitFor();
+          const assignment = grid.getByRole('link', { name: /^Elena Ruiz, Tuesday, 2:30 PM – 8:00 PM, Main Office, draft$/ });
+          await assignment.waitFor();
+          await assignment.and(grid.locator('a:focus')).waitFor({ timeout: 5000 }).catch(async (error: Error) => {
+            const focused = await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 240));
+            throw Error('Expected focus on the new assignment after Done. Current focus: ' + focused, { cause: error });
+          });
           expect((await q("SELECT count(*)::int AS n FROM shifts WHERE employee_id='WK-ELENA' AND date=$1 AND start_time='14:30' AND end_time='20:00'", [tue]))[0].n).toBe(1);
           expect(await page.getByRole('link', { name: /^1 open seat, 2:30 PM – 8:00 PM, Tuesday/ }).count()).toBe(0);
           // By person keeps the people grid one tap away, and By shift comes back.
@@ -179,11 +183,13 @@ it('shows the same weekly coverage on desktop and phone alongside the shift boar
           await cover.getByRole('button',{name:'Assign Maya',exact:true}).click();
           await cover.getByRole('heading',{name:'Shift assigned to Maya Cruz',exact:true}).waitFor();
           await page.screenshot({path:evidence+'/assignment-confirmed-webkit.png'});
-          await cover.getByRole('button',{name:'Done',exact:true}).click();
+          await cover.getByRole('button',{name:'Done',exact:true}).press('Enter');
           await cover.waitFor({state:'hidden'});
           expect(page.url()).toBe(origin);
           expect(await tuesday.getAttribute('aria-pressed')).toBe('true');
-          await day.getByRole('link',{name:/Maya Cruz/}).waitFor();
+          const assignment = day.getByRole('link',{name:/Maya Cruz/});
+          await assignment.waitFor();
+          await assignment.and(day.locator('a:focus')).waitFor({ timeout: 5000 });
           expect(await q("SELECT count(*)::int AS n FROM shifts WHERE employee_id='WK-MAYA' AND date=$1 AND start_time='15:00' AND end_time='21:00'",[tue])).toEqual([{n:1}]);
           await page.screenshot({ path: `${evidence}/week-${engine}-${width}.png`, fullPage: true });
         }
@@ -215,6 +221,27 @@ it('shows the same weekly coverage on desktop and phone alongside the shift boar
           await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
           expect(await scopedCoverage.evaluate((element: Element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
           await page.setViewportSize({ width, height });
+
+          // Filling another day's only open seat removes the opener while Tuesday is still selected.
+          await page.goto(`${OWNED_COLLAB_ORIGIN}/app/schedule?week=${week}&day=${tue}`);
+          const coverage = page.locator('details.swb-coverage:visible');
+          const summary = coverage.locator('summary');
+          await summary.press('Enter');
+          const monday = coverage.getByRole('list', {name:'West Office'}).getByRole('link',{name:/3:00 PM – 9:00 PM, Monday/});
+          await monday.press('Enter');
+          const cover = page.getByRole('dialog');
+          await cover.getByRole('radio',{name:/Maya Cruz/}).check();
+          await cover.getByRole('button',{name:'Assign Maya',exact:true}).click();
+          await cover.getByRole('heading',{name:'Shift assigned to Maya Cruz',exact:true}).waitFor();
+          await cover.getByRole('button',{name:'Done',exact:true}).press('Enter');
+          await cover.waitFor({state:'hidden'});
+          await monday.waitFor({state:'detached'});
+          await summary.and(coverage.locator('summary:focus')).waitFor({timeout:5000}).catch(async (error: Error) => {
+            const focused = await page.evaluate(() => document.activeElement?.outerHTML.slice(0,240));
+            throw Error('Expected focus to return to Coverage this week. Current focus: ' + focused, {cause:error});
+          });
+          expect(await page.locator('.b-week__d:visible').filter({hasText:/^Tue/}).getAttribute('aria-pressed')).toBe('true');
+          expect(await q("SELECT count(*)::int AS n FROM shifts WHERE employee_id='WK-MAYA' AND date=$1 AND start_time='15:00' AND end_time='21:00'",[addDays(tue,-1)])).toEqual([{n:1}]);
         }
         await page.goto(`${OWNED_COLLAB_ORIGIN}/app/schedule?week=${weekStartFor(today)}`);
         const currentDay = page.locator(width > 1000 ? 'table.swb__grid th[aria-current="date"]' : '.b-week__d[aria-current="date"]');

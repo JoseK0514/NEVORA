@@ -256,6 +256,19 @@ it('hides Save staffing and hours after a confirmed save until a new edit', asyn
       expect(String(retried.minimum_staff_per_shift)).toBe(retryValue);
       await form.screenshot({ path: `${evidence}/${engine}-retried.png` });
       await expectStaffingFocus();
+
+      await changeMinimum('ArrowUp', String(Number(retryValue) + 1));
+      await app.database.executor.query({
+        text: "UPDATE employee_sessions SET expires_at = now() - interval '1 second' WHERE employee_id = 'QAOWNER'",
+        values: [],
+      });
+      await save.press('Enter');
+      await page.waitForURL((url: URL) => url.pathname === '/login' && url.searchParams.get('ended') === '1');
+      await page.getByRole('button', { name: 'Sign in', exact: true }).waitFor();
+      const [afterExpiry] = await app.database.executor.query<{ minimum_staff_per_shift: number }>({
+        text: "SELECT minimum_staff_per_shift FROM location_staffing_settings WHERE location_id = 'loc-1'", values: [],
+      });
+      expect(String(afterExpiry.minimum_staff_per_shift)).toBe(retryValue);
     }
   });
 }, 300000);
@@ -372,6 +385,86 @@ it('remembers the Owner pay reminder dismissal and uses the refreshed revision f
     }
   });
 });
+
+it('keeps the Schedule header and time-off history separated at normal and large text sizes', async () => {
+  const evidence = process.env.NEVORA_OWNER_INBOX_EVIDENCE;
+  if (!evidence) throw Error('Select an external Owner browser evidence directory.');
+  const runtime = createRequire(resolve('tools/ci-browser-runtime/package.json'))('playwright');
+  await withOwnedTestResources(async defer => {
+    const app = await createOwnedNextApp(evidence, { production: true, portalHttpsOrigin: OWNED_COLLAB_ORIGIN });
+    defer(() => app.close());
+    await seedOwnedApp(app.database.executor);
+    const fixture = await seedOwnedScenario(app.database.executor, 'OWNERSPACING', 0);
+    const proxy = await startOwnedTlsProxy({ [OWNED_COLLAB_ORIGIN]: app.url });
+    defer(() => proxy.close());
+    const browser = await runtime.chromium.launch();
+    defer(() => browser.close());
+    const page = await browser.newPage({ proxy: { server: proxy.server }, ignoreHTTPSErrors: true,
+      serviceWorkers: 'block', reducedMotion: 'reduce', viewport: { width: 1440, height: 900 } });
+    page.setDefaultTimeout(20000);
+    await page.goto(OWNED_COLLAB_ORIGIN + '/login');
+    await page.getByLabel('Employee ID', { exact: true }).fill('QAOWNER');
+    await page.getByLabel('Password', { exact: true }).fill(TEST_PASSWORD);
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await page.waitForURL((url: URL) => url.pathname === '/app');
+
+    const gaps: { surface: string; width: number; textSize: number; gap: number }[] = [];
+    const historyLayout: { state: string; width: number; textSize: number; left: number; right: number; height: number }[] = [];
+    const weekUrl = OWNED_COLLAB_ORIGIN + '/app/schedule?week=' + fixture.week;
+    await page.goto(weekUrl);
+    await page.getByRole('link', { name: 'Build week', exact: true }).filter({ visible: true }).first().click();
+    await page.waitForURL((url: URL) => url.pathname === '/app/schedule/build-week');
+    await page.goBack();
+    await page.waitForURL(weekUrl);
+    const date = page.locator('.c-sched > header.c-title .c-title__sub').filter({visible:true});
+    const week = page.locator('.c-sched-gridbar > .c-sched-week__nav').filter({visible:true});
+    const bounds = async (locator: typeof date) => {
+      await locator.waitFor();
+      return (await locator.boundingBox())!;
+    };
+    for (const width of [1440, 950, 768]) {
+      await page.setViewportSize({width, height:900});
+      for (const textSize of [100, 200]) {
+        await page.evaluate((size: number) => { document.documentElement.style.fontSize = size === 200 ? '200%' : ''; }, textSize);
+        const subtitle = await bounds(date);
+        gaps.push({surface:'Schedule after Back',width,textSize,gap:(await bounds(week)).y - subtitle.y - subtitle.height});
+      }
+    }
+
+    const requests = OWNED_COLLAB_ORIGIN + '/app/requests?tab=pending';
+    const list = page.locator('.q-timeoff > .q-list').filter({visible:true});
+    const history = page.getByRole('link', { name: 'Withdrawn and cancelled requests', exact: true });
+    const measureRequests = async (state: string) => {
+      for (const width of [1440, 390, 320]) {
+        await page.setViewportSize({width,height:900});
+        for (const textSize of [100, 200]) {
+          await page.evaluate((size: number) => { document.documentElement.style.fontSize = size === 200 ? '200%' : ''; }, textSize);
+          const content = await bounds(list);
+          const button = await bounds(history);
+          gaps.push({surface:state,width,textSize,gap:button.y - content.y - content.height});
+          historyLayout.push({state,width,textSize,left:button.x - content.x,
+            right:button.x + button.width - content.x - content.width,height:button.height});
+        }
+      }
+    };
+    await page.goto(requests);
+    await list.getByText('New time off requests show up here.', { exact:true }).waitFor();
+    await measureRequests('Empty requests');
+    await history.click();
+    await page.waitForURL((url: URL) => url.searchParams.get('tab') === 'closed');
+    await page.getByRole('heading', {name:'Withdrawn and cancelled requests',exact:true}).waitFor();
+    await app.database.executor.query({
+      text: "INSERT INTO time_off_requests(id,employee_id,start_date,end_date,status) VALUES('owner-spacing',$1,$2,$2,'PENDING')",
+      values:[fixture.actors[0],fixture.sourceDate],
+    });
+    await page.goto(requests);
+    await list.getByText('QA OWNERSPACING Avery', {exact:true}).waitFor();
+    await measureRequests('Pending requests');
+
+    expect(gaps.filter(check => check.gap < 8)).toEqual([]);
+    expect(historyLayout.filter(check => Math.abs(check.left) > 1 || Math.abs(check.right) > 1 || check.height < 44)).toEqual([]);
+  });
+}, 300000);
 
 it('time-off Keep never decides; one explicit decision saves once from detail, list, Inbox and approved requests in English and Spanish', async () => {
   const evidence = process.env.NEVORA_OWNER_INBOX_EVIDENCE;

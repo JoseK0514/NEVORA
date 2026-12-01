@@ -7,7 +7,7 @@ import {parseWorkflowPolicyForm} from '@/lib/shift-changes/policy-form';
 import {saveShiftChangePolicy} from '@/lib/data/shift-change-policy';
 import {neonNotificationExecutor} from '@/lib/data/notification-transactions';
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { isManagementAuthorizationError } from "@/lib/data/management-session";
 import { timeMinutes } from "@/lib/scheduling/periods";
 import { MANAGER_ROLES, requireRoles } from "@/lib/auth/permissions";
@@ -240,7 +240,15 @@ function validationFailure(code:string,inline:boolean):never {if(inline)throw ne
 function readRequirements(data:FormData){return data.getAll('quotaPositionId').map(String).flatMap(positionId=>{const raw=String(data.get(`quota-${positionId}`)??'').trim();return raw?[{positionId,quantity:Number(raw)}]:[];});}
 export async function saveScheduleHealthSettingsAction(data:FormData):Promise<void>{await saveSettings(data);}
 export async function addCoverageWindowAction(data:FormData):Promise<void>{await addWindow(data);}
-export async function saveScheduleHealthSettingsFormAction(data:FormData){try{return (await saveSettings(data,true))!;}catch(error){return {error:error instanceof Error&&Object.values(inputErrors).includes(error.message)?error.message:'Settings could not be saved. Your entries are preserved.'};}}
+export async function saveScheduleHealthSettingsFormAction(data: FormData) {
+  try {
+    return (await saveSettings(data, true))!;
+  } catch (error) {
+    unstable_rethrow(error);
+    return { error: error instanceof Error && Object.values(inputErrors).includes(error.message)
+      ? error.message : 'Settings could not be saved. Your entries are preserved.' };
+  }
+}
 export async function addCoverageWindowFormAction(data:FormData){try{return (await addWindow(data,true))!;}catch(error){return {error:error instanceof Error&&Object.values(inputErrors).includes(error.message)?error.message:'Coverage window could not be saved. Your entries are preserved.'};}}
 export async function replaceCoverageWindowPositionRequirementsAction(data:FormData){
  const proof=await requireSessionMutationProof();
