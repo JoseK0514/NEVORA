@@ -94,7 +94,7 @@ const en = {
     } as Record<string, {detail: string; steps: readonly string[]; guide: string}>,
   },
   alerts: {
-    title: 'Alerts on this device', sub: 'Settings for this browser only', device: 'This device', blocked: 'Blocked', on: 'On', off: 'Off',
+    title: 'Alerts on this device', sub: 'Only on this phone or computer', device: 'This device', blocked: 'Blocked', on: 'On', off: 'Off',
     tNotEnabled: 'Your workplace hasn’t turned on device alerts', tPaused: 'Device settings paused', tAccess: 'Your access changed', tChecking: 'Checking this device…',
     tCleanup: 'Alerts may still be on', tOn: 'Alerts are on', tDenied: 'Permission is blocked', tRevoked: 'Device access changed', tInstall: 'Open from your Home Screen',
     tUnavailable: 'Alerts are unavailable', tError: 'We couldn’t verify this device', tOff: 'Alerts are off',
@@ -116,8 +116,9 @@ const en = {
     installOther: 'Open your browser menu and choose Install app or Add to Home Screen if offered. Open NEVORA from the new icon.',
     checkAgain: 'Check again', test: 'Test notification', retryTurnOff: 'Retry turn off', turnOff: 'Turn off alerts', notNow: 'Not now',
     confirmTitle: 'Turn off alerts here?',
-    confirmText1: 'NEVORA will try to stop alerts for this account in this browser. We’ll check the result before confirming they’re off.',
-    confirmText2: 'Your browser permission, other devices, and notifications in NEVORA stay the same. An alert already queued by your device may still appear.',
+    // Trust wording, waiting for Jose's OK (inspection Dec 1, 2026). Turning off stops this browser's alerts for this account
+    // (device-client.ts turnOff: the local subscription and the server's for this ownership); Notifications keep everything.
+    confirmText: 'You’ll stop getting schedule changes, request answers and updates on this phone or computer. You’ll still see them in Notifications.',
     keep: 'Keep current setup', setupFailed: 'Setup could not finish. You can ask your manager for help.',
   },
   deletion: {
@@ -256,7 +257,7 @@ const es: typeof en = {
     },
   },
   alerts: {
-    title: 'Alertas en este dispositivo', sub: 'Ajustes solo para este navegador', device: 'Este dispositivo', blocked: 'Bloqueadas', on: 'Activadas', off: 'Apagadas',
+    title: 'Alertas en este dispositivo', sub: 'Solo en este teléfono o computadora', device: 'Este dispositivo', blocked: 'Bloqueadas', on: 'Activadas', off: 'Desactivadas',
     tNotEnabled: 'Tu trabajo no ha activado las alertas en dispositivos', tPaused: 'Ajustes del dispositivo en pausa', tAccess: 'Tu acceso cambió', tChecking: 'Revisando este dispositivo…',
     tCleanup: 'Puede que las alertas sigan activadas', tOn: 'Las alertas están activadas', tDenied: 'El permiso está bloqueado', tRevoked: 'Cambió el acceso del dispositivo', tInstall: 'Ábrelo desde tu pantalla de inicio',
     tUnavailable: 'Las alertas no están disponibles', tError: 'No pudimos verificar este dispositivo', tOff: 'Las alertas están desactivadas',
@@ -278,8 +279,7 @@ const es: typeof en = {
     installOther: 'Abre el menú del navegador y elige Instalar app o Añadir a pantalla de inicio si aparece. Abre NEVORA desde el ícono nuevo.',
     checkAgain: 'Revisar de nuevo', test: 'Probar notificación', retryTurnOff: 'Reintentar desactivación', turnOff: 'Desactivar alertas', notNow: 'Ahora no',
     confirmTitle: '¿Desactivar las alertas aquí?',
-    confirmText1: 'NEVORA intentará detener las alertas de esta cuenta en este navegador. Revisaremos el resultado antes de confirmar que están desactivadas.',
-    confirmText2: 'El permiso de tu navegador, tus otros dispositivos y tus notificaciones en NEVORA no cambian. Puede que aún llegue una alerta que tu dispositivo ya tenía en cola.',
+    confirmText: 'Dejarás de recibir en este teléfono o computadora los cambios de horario, las respuestas a tus solicitudes y los avisos. Los seguirás viendo en Notificaciones.',
     keep: 'Mantener la configuración', setupFailed: 'No se pudo terminar la configuración. Puedes pedirle ayuda a tu gerente.',
   },
   deletion: {

@@ -232,7 +232,7 @@
 /* Add shifts to your calendar and Alerts on this device (inspection Dec 1, 2026, build 1320). */
 /* A card's status line is in the page from the first render, so its first message is announced; empty, it takes no room. */
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-live { outline: none; }
-:is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-body > .eb-live:empty:not(:first-child) { margin-top: calc(-1 * var(--b-space-12)); }
+:is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-body > .eb-live:empty:not(:first-child) { margin-top: calc(-1 * var(--eb-gap, var(--b-space-12))); }
 /* The one-time link shows whole: the field grows to its content (field-sizing, or calendar-parts.tsx where unsupported)
  * and the address breaks anywhere, so no line is cut in half. */
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-cal-link { field-sizing: content; min-height: 48px; overflow: hidden; font-size: 1rem; line-height: 1.375; word-break: break-all; overflow-wrap: anywhere; }
@@ -241,9 +241,10 @@
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-manage-row--danger .b-row__tt { color: var(--b-red); }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-manage-row[aria-disabled="true"] { cursor: default; }
 /* Alerts: the card's actions stack on its text edge; Turn off alerts and Not now are quiet text rows, not outlines. */
-:is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-alerts-acts { gap: var(--b-space-8); }
+:is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-alerts-acts { --eb-gap: var(--b-space-8); gap: var(--eb-gap); }
+:is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-alerts-acts:has(> .eb-live:only-child:empty) { padding: 0; }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-alerts-acts > .eb-textbtn { align-self: flex-start; margin-left: calc(-1 * var(--b-space-12)); }
-:is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-alerts-acts .b-callout { margin-bottom: var(--b-space-4); }
+:is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-alerts-acts > .eb-live { display: flex; flex-direction: column; gap: var(--b-space-8); }
 @media (prefers-reduced-motion: reduce) {
   :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-expand__caret { transition: none; }
 }
@@ -457,6 +458,6 @@
 @layer nv-b {
   @media (min-width: 768px) {
     html body .app-shell[data-nv-b][data-employee-mobile] .em-account-tool .b-screen .b-back { height: var(--b-target) !important; min-height: var(--b-target) !important; margin-top: -6px !important; margin-bottom: 4px !important; }
-    :is(#c-root, html) body .app-shell[data-nv-b][data-employee-mobile] .b-screen section.b-card[aria-labelledby="b-device-card-title"] .eb-alerts-acts > .b-btn { display: flex !important; width: fit-content !important; min-width: 96px !important; min-height: var(--b-btn-h) !important; height: var(--b-btn-h) !important; padding: 0 18px !important; font-size: var(--b-fs-body-sm) !important; line-height: var(--b-lh-body-sm) !important; font-weight: 600 !important; }
+    :is(#c-root, html) body .app-shell[data-nv-b][data-employee-mobile] .b-screen section.b-card[aria-labelledby="b-device-card-title"] .eb-alerts-acts > .b-btn { display: flex !important; width: fit-content !important; min-width: 96px !important; min-height: var(--b-btn-h) !important; height: var(--b-btn-h) !important; padding: 0 var(--b-inset) !important; font-size: var(--b-fs-body-sm) !important; line-height: var(--b-lh-body-sm) !important; font-weight: 600 !important; }
   }
 }

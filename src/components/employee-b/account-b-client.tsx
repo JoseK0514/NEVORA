@@ -205,18 +205,24 @@ type AlertsBProps = {snapshot: DeviceSnapshot | null; paused: boolean; enabled: 
   onReview(): void; onKeep(): void; onTurnOff(): void; onTest(): void; installMessage?: string; ending?: boolean;
   confirmationRef?: RefObject<HTMLDivElement | null>; feedbackRef?: RefObject<HTMLDivElement | null>; turnOffRef?: RefObject<HTMLButtonElement | null>};
 
-/** Alerts on this device (board E-NotificationSettings): one card with the state chip, what it means and its actions;
- * turning off is reviewed first. The device owner and its commands are the page's own. */
+/** Alerts on this device (board E-NotificationSettings): one card with the state chip, what it means, its messages and
+ * its actions: one solid teal main action (Turn on, Review setup, Add to Home Screen or Check again), Test notification as
+ * a quiet button, Turn off alerts as a quiet red text row; turning off is reviewed first. The state line and the message
+ * line are status regions from the first render. The device owner and its commands are the page's own. */
 export function EmployeeAlertsB({confirmationRef, feedbackRef, turnOffRef, ending, ...p}: AlertsBProps) {
   const s = p.snapshot, allowed = p.enabled && !p.paused && !s?.accessChanged, state = allowed ? s?.state : null, busy = state === 'loading' || state === 'pending', cleanup = !!s?.cleanupPending;
   const lang = usePortalLang(), copy = accountCopy(lang), t = copy.alerts, c = copy.common;
   const back = useAccountBack({href: '/app/notifications', label: c.notifications});
+  // The main button pressed last keeps its place and focus while its request runs (aria-disabled, no second press).
+  const [pressed, setPressed] = useState<string | null>(null);
   const title = !p.enabled ? t.tNotEnabled : p.paused ? t.tPaused : s?.accessChanged ? t.tAccess : !s ? t.tChecking : cleanup ? t.tCleanup : state === 'enabled' ? t.tOn : state === 'denied' ? t.tDenied : state === 'revoked' ? t.tRevoked : state === 'install' ? t.tInstall : state === 'unavailable' ? t.tUnavailable : state === 'error' ? t.tError : busy ? t.tChecking : t.tOff;
   const chip = !p.enabled ? <BChip>{c.unavailable}</BChip> : !allowed || !s || busy ? null : cleanup ? <BChip tone="amber">{c.check}</BChip> : state === 'enabled' ? <BChip tone="teal">{t.on}</BChip> : state === 'denied' ? <BChip tone="red">{t.blocked}</BChip> : state === 'error' || state === 'revoked' ? <BChip tone="amber">{c.check}</BChip> : <BChip>{t.off}</BChip>;
   const settled = allowed && s && !busy && !p.confirm;
-  const primary = settled && (state === 'ready' || state === 'dismissed') ? <BButton kind="teal" big full onClick={p.onEnable}>{state === 'dismissed' ? t.reviewSetup : t.turnOn}</BButton>
-    : settled && state === 'install' && p.canInstall ? <BButton kind="teal" big full onClick={p.onInstall}>{t.addHome}</BButton> : null;
   const recheck = settled && (state === 'error' || state === 'denied' || state === 'unavailable' || cleanup);
+  const main = allowed && s && busy ? pressed ? {label: pressed, run: () => {}} : null
+    : settled && (state === 'ready' || state === 'dismissed') ? {label: state === 'dismissed' ? t.reviewSetup : t.turnOn, run: p.onEnable}
+    : settled && state === 'install' && p.canInstall ? {label: t.addHome, run: p.onInstall}
+    : recheck ? {label: t.checkAgain, run: p.onRefresh} : null;
   const turnOff = settled && (state === 'enabled' || state === 'revoked' || state === 'error' || state === 'denied' && s.server.enabled);
   const test = settled && !cleanup && state === 'enabled' && s.server.localOwned && s.server.testAllowed;
   const text = !p.enabled ? t.xNotEnabled
@@ -224,34 +230,36 @@ export function EmployeeAlertsB({confirmationRef, feedbackRef, turnOffRef, endin
     : s?.accessChanged ? <><Link className="eb-textlink" href="/login">{t.xSignInAgain}</Link>{t.xAccessRest}</>
     : !s || busy ? state === 'pending' ? t.xPending : t.xChecking
     : cleanup ? t.xCleanup : state === 'enabled' ? t.xOn : state === 'denied' ? t.xDenied : state === 'revoked' ? t.xRevoked : state === 'install' ? t.xInstall : state === 'unavailable' ? t.xUnavailable : state === 'error' ? t.xError : state === 'dismissed' ? t.xDismissed : t.xReady;
-  const checking = p.enabled && !p.paused && !s?.accessChanged && (!s || busy);
+  // "Your notifications always stay in NEVORA…" only while alerts are off here (unavailable says it in its own words).
+  const offNote = settled && !cleanup && (state === 'ready' || state === 'dismissed' || state === 'denied' || state === 'install');
+  // Phase 9 (spec 2.2): a message's tone follows the card's chip: amber where it says Check (setup could not finish,
+  // turn-off pending), teal information otherwise. It is the card's own line now, not a callout under the card.
+  const message = allowed && s?.message ? <BCallout tone={cleanup || state === 'error' ? 'amber' : 'teal'}>{cleanup ? deviceAlertsCopy[lang].turnOffPending : state === 'error' ? t.setupFailed : deviceFeedback(s.message, lang)}</BCallout> : null;
+  const installed = allowed && p.installMessage ? <BCallout tone="teal">{deviceFeedback(p.installMessage, lang)}</BCallout> : null;
   return <BScreen back>
     <BHero back={back} title={t.title} titleId="b-alerts-title" sub={t.sub} />
     <BStack>
       {ending ? <BCard><p className="b-state eb-pad" role="status">{c.signingOut}</p></BCard> : <>
-        <section className="b-card" aria-labelledby="b-device-card-title" aria-busy={allowed && (busy || !s)}
+        <section className="b-card" id="b-device-card" tabIndex={-1} aria-labelledby="b-device-card-title"
           data-device-state={!p.enabled ? 'disabled' : p.paused ? 'paused' : s?.accessChanged ? 'denied' : state ?? 'loading'}>
           <div className="b-card__h"><h2 id="b-device-card-title">{t.device}</h2>{chip}</div>
           <div className="b-notice eb-notice"><BIcon tone="grey"><BellIcon weight="bold" /></BIcon><span className="b-notice__tx">
-            <span className="b-notice__t">{title}</span><span className="b-notice__s" role={checking ? 'status' : undefined}>{text}</span></span></div>
+            <span className="b-notice__t">{title}</span><span className="b-notice__s" role="status">{text}</span></span></div>
           {state === 'install' && s ? <p className="eb-para eb-pad">{s.capabilities.requiresStandalone ? t.installSafari : t.installOther}</p> : null}
-          {primary || recheck || test || turnOff || settled && state === 'ready' ? <div className="eb-body eb-body--acts">
-            {primary}
-            {recheck || test ? <div className="eb-btns">{recheck ? <BButton kind="quiet" onClick={p.onRefresh}>{t.checkAgain}</BButton> : null}{test ? <BButton kind="quiet" onClick={p.onTest}>{t.test}</BButton> : null}</div> : null}
-            {turnOff ? <button type="button" ref={turnOffRef} className="b-btn b-btn--full eb-btn-outline-danger" onClick={cleanup ? p.onTurnOff : p.onReview}>{cleanup ? t.retryTurnOff : t.turnOff}</button> : null}
+          <div className="eb-body eb-body--acts eb-alerts-acts">
+            {main ? <BButton kind="teal" big full keepFocus busy={busy} onClick={() => { setPressed(main.label); main.run(); }}>{main.label}</BButton> : null}
+            {test ? <BButton kind="quiet" full onClick={p.onTest}>{t.test}</BButton> : null}
+            {turnOff ? <button type="button" ref={turnOffRef} className="eb-textbtn eb-textbtn--danger" onClick={cleanup ? p.onTurnOff : p.onReview}>{cleanup ? t.retryTurnOff : t.turnOff}</button> : null}
             {settled && state === 'ready' ? <button type="button" className="eb-textbtn" onClick={p.onPostpone}>{t.notNow}</button> : null}
-          </div> : null}
-          {p.enabled ? <BCardNote>{t.xNotEnabled}</BCardNote> : null}
+            <div ref={feedbackRef} tabIndex={-1} className="eb-live" role="status">{message}{installed}</div>
+          </div>
+          {offNote ? <BCardNote>{t.xNotEnabled}</BCardNote> : null}
         </section>
         {allowed && p.confirm && !busy ? <div ref={confirmationRef} className="b-card" tabIndex={-1} role="group" aria-labelledby="b-device-turnoff-title">
           <div className="b-card__h"><h2 id="b-device-turnoff-title">{t.confirmTitle}</h2></div>
-          <div className="eb-body"><p className="eb-para">{t.confirmText1}</p><p className="eb-para">{t.confirmText2}</p>
-            <div className="eb-btns"><BButton kind="quiet" onClick={p.onKeep}>{t.keep}</BButton><button type="button" className="b-btn eb-btn-danger" onClick={p.onTurnOff}>{t.turnOff}</button></div></div>
+          <div className="eb-body"><p className="eb-para">{t.confirmText}</p>
+            <div className="eb-btns"><BButton kind="quiet" onClick={p.onKeep}>{t.keep}</BButton><button type="button" className="b-btn eb-btn-danger" onClick={() => { setPressed(null); p.onTurnOff(); }}>{t.turnOff}</button></div></div>
         </div> : null}
-        <div ref={feedbackRef} tabIndex={-1} className="eb-feedback">{/* Phase 9 (spec 2.2): the note's tone follows the card's chip: amber
-          * where it says Check (setup could not finish, turn-off pending), teal information otherwise. */}
-          {allowed && s?.message ? <BCallout tone={cleanup || state === 'error' ? 'amber' : 'teal'} role="status">{cleanup ? deviceAlertsCopy[lang].turnOffPending : state === 'error' ? t.setupFailed : deviceFeedback(s.message, lang)}</BCallout> : null}
-          {allowed && p.installMessage ? <BCallout tone="teal" role="status">{deviceFeedback(p.installMessage, lang)}</BCallout> : null}</div>
       </>}
     </BStack>
   </BScreen>;
