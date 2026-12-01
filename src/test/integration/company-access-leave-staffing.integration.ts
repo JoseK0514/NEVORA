@@ -79,10 +79,11 @@ it('clears private results if session revocation wins after the snapshot read',a
  let revoked=false;
  const executor:SqlExecutor={query:f.db.executor.query,async transaction(statements,signal){
   const rows=await f.db.executor.transaction(statements,signal);
-  if(!revoked&&statements.some(s=>s.text.includes('),pairs AS ('))){revoked=true;await f.q("DELETE FROM employee_sessions WHERE employee_id='manager'");}
+  if(!revoked&&statements.some(s=>s.text.includes('to_jsonb(pairs)'))){revoked=true;await f.q("DELETE FROM employee_sessions WHERE employee_id='manager'");}
   return rows;
  }};
  expect(await readLeaveStaffing(f.manager,selector,executor)).toEqual({state:'unavailable',reason:'access_denied'});
+ expect(revoked).toBe(true);
 });
 it('keeps one repair identity when two canonical decisions race',async()=>{
  const decide=()=>reviewTimeOffRequest({requestId,managerId:'manager',proof:f.manager,status:'APPROVED'},f.db.executor);
