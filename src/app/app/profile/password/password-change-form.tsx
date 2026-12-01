@@ -131,7 +131,7 @@ export function PasswordChangeForm({actorId,lang}:{actorId:string;lang:'en'|'es'
       <p className="c-field__help">{t.effect}</p>
       {error&&state!=='mismatch'&&<p id="password-change-result" className="c-error" ref={feedback} tabIndex={-1}>{error}</p>}
       <div className="password-change__actions">
-       <CorpButton type="submit" kind="primary">{busy?t.saving:t.save}</CorpButton>
+       <CorpButton type="submit" kind="primary" aria-busy={busy||undefined}>{busy?t.saving:t.save}</CorpButton>
        <CorpButtonLink href="/app/profile" kind="neutral">{t.cancel}</CorpButtonLink>
       </div>
      </fieldset>

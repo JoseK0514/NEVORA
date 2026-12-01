@@ -2,7 +2,7 @@
 
 import {useEmployeeNavigationLayout} from './employee-mobile/navigation-layout';
 import {useEmployeeMobile} from './employee-mobile/use-mobile';
-import {NavigationLink as Link} from './navigation-link';
+import {NavigationLink as Link, OFFLINE_LINK_EVENT} from './navigation-link';
 import {useLinkStatus} from 'next/link';
 import {EmployeeMessageProvider,EmployeeMessageReturn} from './employee-mobile/message-session';
 import {AppNavigationProvider,useIdentityReload} from './app-navigation';
@@ -161,6 +161,19 @@ function useOfflineHeldAt(online: boolean) {
     return () => { window.removeEventListener(OFFLINE_HELD_EVENT, held); window.removeEventListener("online", reset); };
   }, []);
   return online ? null : heldAt;
+}
+
+/** Owner Profile waiting states (Dec 1, 2026): a waiting link pressed offline stays on its page; for a few seconds the
+ * offline line asks the user to reconnect and open the link again. */
+function useOfflineLinkHeld(online: boolean) {
+  const [held, setHeld] = useState(false);
+  useEffect(() => {
+    let timer = 0;
+    const hold = () => { window.clearTimeout(timer); setHeld(true); timer = window.setTimeout(() => setHeld(false), 5000); };
+    window.addEventListener(OFFLINE_LINK_EVENT, hold);
+    return () => { window.clearTimeout(timer); window.removeEventListener(OFFLINE_LINK_EVENT, hold); };
+  }, []);
+  return online ? false : held;
 }
 
 /** The page's actions (pill buttons and submit buttons); links and rows that only open details stay usable offline. */
@@ -414,7 +427,8 @@ function AppShellView({
   }, [pathname]);
   const online = useOnline();
   const offlineHeldAt = useOfflineHeldAt(online);
-  const offlineLine = online ? null : offlineHeldAt ? W.offlineUpdated(localClock(clockTime(offlineHeldAt), lang)) : W.offline;
+  const offlineLinkHeld = useOfflineLinkHeld(online);
+  const offlineLine = online ? null : offlineLinkHeld ? W.offlineLinkHeld : offlineHeldAt ? W.offlineUpdated(localClock(clockTime(offlineHeldAt), lang)) : W.offline;
   // Phase 7: back online, the shell's pill keeps its words for its one exit (150ms, b-motion.css).
   const offlinePill = useExitValue(offlineLine !== null, offlineLine);
   useEffect(() => {
@@ -485,7 +499,7 @@ function AppShellView({
   const myPayInSidebar = sidebarItems.some(item => item.href === "/app/my-pay");
   const accountMenu = (
     <PortalAccountMenu initials={initials} name={`${user.firstName} ${user.lastName}`} detail={`${W.roles[user.role] ?? ""} · ${workspaceName}`} current={accountPage}>
-      {profilePage ? <Link href="/app/profile" className="nevora-action-menu-item"
+      {profilePage ? <Link waits href="/app/profile" className="nevora-action-menu-item"
         onClick={event => event.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover()}>{W.yourProfile}</Link> : null}
       {/* Account shortcuts keep the employee’s current section when it has a known return path. */}
       {employee ? <Link href={accountToolFromMenu('calendar', pathname, searchParams)} className="nevora-action-menu-item"

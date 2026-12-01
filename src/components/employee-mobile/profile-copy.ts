@@ -11,6 +11,7 @@ const en = {
   languageHint: 'Choose your account’s language.',
   // src/components/employee-mobile/profile.tsx:30
   languageFailed: 'We couldn’t confirm the language change. Try again.',
+  languageSaving: 'Saving…',
   // src/components/employee-mobile/profile.tsx:41
   more: 'More',
   // src/components/employee-mobile/profile.tsx:41
@@ -39,6 +40,7 @@ const es: typeof en = {
   languageHint: 'Elige el idioma de tu cuenta.',
   // src/components/employee-mobile/profile.tsx:30
   languageFailed: 'No pudimos confirmar el cambio de idioma. Inténtalo de nuevo.',
+  languageSaving: 'Guardando…',
   // src/components/employee-mobile/profile.tsx:41
   more: 'Más',
   // src/components/employee-mobile/profile.tsx:41

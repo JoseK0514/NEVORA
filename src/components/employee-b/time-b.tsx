@@ -113,7 +113,7 @@ const headChip=(status:{word:string;tone:StatusTone;open?:boolean},declined=fals
 
 export function RecordedWeekNote({start,partial,lang}:{start:string;partial:boolean;lang:PortalLang}){
  const t=timeCopy(lang);
- return <>{partial?t.recentOnly:t.includeBreaks}{' '}<Link href={cardsHref(weekOf(start))}>{t.timecardWithCorrections}</Link></>;
+ return <>{partial?t.recentOnly:t.includeBreaks}{' '}<Link className="eb-tap-link" href={cardsHref(weekOf(start))}>{t.timecardWithCorrections}</Link></>;
 }
 
 export function TimeTabB({data}:{data:Ready}){

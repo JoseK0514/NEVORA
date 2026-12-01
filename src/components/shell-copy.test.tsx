@@ -25,6 +25,11 @@ describe('shell copy tables', () => {
     for (const table of [SHELL_WORDS, FINDER_WORDS, VALIDATION_WORDS, DEVICE_WORDS]) expect(keys(table.es)).toEqual(keys(table.en));
   });
 
+  it('asks users to open a held offline link again after reconnecting', () => {
+    expect(SHELL_WORDS.en.offlineLinkHeld).toBe('You’re offline. Reconnect, then open the link again.');
+    expect(SHELL_WORDS.es.offlineLinkHeld).toBe('Estás sin conexión. Reconéctate y vuelve a abrir el enlace.');
+  });
+
   it('give every navigation, tab, group and finder label a Spanish name', () => {
     const labels = new Set<string>();
     for (const role of roles) for (const context of [{ operational: company, ownerAdvisorEnabled: true, managerAdvisorEnabled: true }, {}]) {

@@ -177,7 +177,10 @@ it('owner names expose active in-workspace owners only and refuse expired sessio
  const f=await fixture();try{
   const {readActiveOwnerNames}=await import('../../lib/data/owner-names.server');
   await f.q("INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id,active) VALUES('inactive-owner','Inactive','Owner','555009','OWNER','loc-1',false)");
-  const result=await readActiveOwnerNames(f.restricted,f.db.executor);expect(result).toMatchObject({state:'ready',owners:['Owner QA']});expect(JSON.stringify(result)).not.toMatch(/555|example.invalid|inactive-owner/);
+  const result=await readActiveOwnerNames(f.restricted,f.db.executor);
+  // Reject any extra fields without treating digits in the observation timestamp as contact data.
+  expect(result).toEqual({state:'ready',owners:['Owner QA'],observedAt:expect.any(String),validForMs:45000});
+  if(result.state==='ready')expect(Number.isFinite(Date.parse(result.observedAt))).toBe(true);
   await f.q("UPDATE employee_sessions SET expires_at=clock_timestamp()-interval '1 second' WHERE employee_id='restricted'");
   expect(await readActiveOwnerNames(f.restricted,f.db.executor)).toEqual({state:'unavailable',reason:'access_denied'});
  }finally{await f.db.dispose();}

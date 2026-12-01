@@ -81,18 +81,26 @@ function EmployeeCoreProfileEditor({employee,locations,actorId,actorRole,persona
     const read=()=>new URLSearchParams([...new FormData(form)].map(([key,value])=>[key,typeof value==='string'?value:value.name])).toString();
     let opened:string|null=null;
     const frame=requestAnimationFrame(()=>{opened=read();});
-    const check=()=>{if(opened===null)opened=read();setChanged(read()!==opened);};
+    // Owner Profile inspection (Dec 1, 2026): compare after the input event has finished. Run inside it, the first
+    // edit's setChanged re-rendered the sheet before React's own handler, which put the phone field's old value back,
+    // so the first digit typed (or a select-all replacement) was lost.
+    let timer=0;
+    const check=()=>{window.clearTimeout(timer);timer=window.setTimeout(()=>{if(opened===null)opened=read();setChanged(read()!==opened);},0);};
     form.addEventListener('input',check);form.addEventListener('change',check);
-    return()=>{cancelAnimationFrame(frame);form.removeEventListener('input',check);form.removeEventListener('change',check);};
+    return()=>{cancelAnimationFrame(frame);window.clearTimeout(timer);form.removeEventListener('input',check);form.removeEventListener('change',check);};
   },[formId]);
 
   return <>
     {/* Review 30 (D04): once the save is confirmed the sheet's Save goes and Cancel reads Done; the result replaces the form. */}
-    <FormHead titleId="person-edit-title" title={personal?t.editProfile:t.editEmployee} left={<FormHeadLink href={cancelHref??`/app/employees/${encodeURIComponent(employee.id)}`}>{saved?t.done:t.cancel}</FormHeadLink>}
+    <FormHead titleId="person-edit-title" title={personal?t.editProfile:t.editEmployee} left={saving
+      // Owner Profile waiting states (Dec 1, 2026): while the save is on its way Cancel can't leave the sheet, so the
+      // result is never lost to a press; it reads as unavailable until the save answers.
+      ? <button type="button" className="c-formhead__link" aria-disabled="true">{t.cancel}</button>
+      : <FormHeadLink href={cancelHref??`/app/employees/${encodeURIComponent(employee.id)}`}>{saved?t.done:t.cancel}</FormHeadLink>}
       right={saved||!changed||submitState==='blocked'?undefined:<button type="submit" form={formId} disabled={saving} aria-busy={saving}>{saving?t.savingProfile:t.save}</button>}/>
     <EmployeeAccessForm id={formId} action={action} employeeId={employee.id} build={(fields,id)=>coreCommandFromForm(fields,baseline.employee,baseline.ownerScope,actorRole,scope,id)} className="c-teamform employee-core-profile-form"
       done={{title:({first,last})=>t.savedTitle([first,last].filter(Boolean).join(' ')),line:personal?t.profileSaved:returnTo?t.savedLineBonus:t.savedLine,
-        next:()=>personal?{href:'/app/profile',label:t.openProfile}:returnTo??{href:`/app/employees/${encodeURIComponent(employee.id)}`,label:t.openProfile}}}
+        next:()=>personal?{href:cancelHref??'/app/profile',label:t.openProfile}:returnTo??{href:`/app/employees/${encodeURIComponent(employee.id)}`,label:t.openProfile}}}
       onSubmitStateChange={setSubmitState} onSaved={()=>setSaved(true)}>
       <input type="hidden" name="employeeId" value={employee.id} />
       <input type="hidden" name="active" value={active} />

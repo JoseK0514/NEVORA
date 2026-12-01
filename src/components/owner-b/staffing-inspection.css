@@ -14,6 +14,16 @@
 
 .staff-chart { overflow-x: auto; }
 .staff-chart__in { min-width: calc(var(--n) * (var(--b-target) + var(--b-space-4)) + var(--b-inset-wide) * 2); }
+/* Round 4 review (Dec 1, 2026): the strip read as cut off. With a pointer the bars needn't be a finger wide, so the whole
+ * day fits the card. On touch screens each bar keeps its 44px target; the strip stops on whole bars and both ends fade
+ * over the card's inset, so a bar is never sliced at the edge and the strip reads as one you can swipe. */
+@media (pointer: fine) { .staff-chart__in { min-width: 0; } .staff-hour { min-width: 0; } }
+@media (pointer: coarse) {
+  .staff-chart { scroll-snap-type: x proximity; scroll-padding-inline: var(--b-inset); overscroll-behavior-x: contain;
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--b-inset), #000 calc(100% - var(--b-inset)), transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0, #000 var(--b-inset), #000 calc(100% - var(--b-inset)), transparent 100%); }
+  .staff-hour { scroll-snap-align: start; }
+}
 
 .staff-inspection .b-row { padding-inline: 0 !important; }
 .staff-inspection__actions .b-btn { white-space: normal !important; text-align: center; }
