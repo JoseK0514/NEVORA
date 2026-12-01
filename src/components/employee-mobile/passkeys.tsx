@@ -6,7 +6,8 @@ import {KeyIcon} from '@phosphor-icons/react/dist/ssr/Key';
 import {createPasskeyManager,type PasskeyState} from '../../lib/passkeys/management';
 import {passkeysAvailable,passkeysFlagOn,type Passkey} from '../../lib/passkeys/client';
 import {useEmployeeMobile} from './use-mobile';
-import {BState} from '../owner-b/b-kit';
+import {BCallout,BState} from '../owner-b/b-kit';
+import {passkeysFeedbackCopy} from '../../lib/passkeys/management-copy';
 import {PASSKEY_COPY} from '../../lib/passkeys/copy';
 import './account-corp.css';
 import {usePortalLang,type PortalLang} from '@/lib/i18n/portal-lang';
@@ -17,6 +18,8 @@ const subscribe=()=>()=>{};
 const date=(value:string,lang:PortalLang)=>new Date(value).toLocaleDateString(ACCOUNT_LOCALE[lang],{month:'short',day:'numeric',year:'numeric'});
 type ViewProps={mobile?:boolean;state:PasskeyState;supported:boolean;confirm:Passkey|null;onAdd:()=>void;onRefresh:()=>void;onRemove:(id:string)=>void;onReview:(key:Passkey,button:HTMLButtonElement)=>void;onKeep:()=>void;onCancel:()=>void;addRef?:RefObject<HTMLButtonElement|null>;confirmationRef?:RefObject<HTMLDivElement|null>;feedbackRef?:RefObject<HTMLParagraphElement|null>};
 
+/** Busy controls stay focusable (aria-disabled, presses ignored), so focus never drops to the page (Profile E2E, Dec 1,
+ * 2026). */
 /** One presentation on every width (board style): a "Saved passkeys" card with one row per key, the review inline, and
  * one primary Add a passkey. The device ceremony, removal review and refresh are unchanged. */
 export function EmployeePasskeyView({state,supported,confirm,onAdd,onRefresh,onRemove,onReview,onKeep,onCancel,addRef,confirmationRef,feedbackRef}:ViewProps){
@@ -35,17 +38,17 @@ export function EmployeePasskeyView({state,supported,confirm,onAdd,onRefresh,onR
    {ready&&keys.length?<ul className="c-rows" aria-label={t.yours}>{keys.map(key=><li key={key.id}><div className="c-row">
     <span className="c-row__icon" aria-hidden="true"><KeyIcon weight="bold" className="c-ic"/></span>
     <span className="c-row__main"><span className="c-row__title c-row__title--b">{key.name}</span><span className="c-row__detail"><span>{t.addedLead}{date(key.createdAt,lang)} · {key.lastUsedAt?t.lastUsed.replace('{date}', date(key.lastUsedAt,lang)):t.notUsed}</span></span></span>
-    <button type="button" className="em-account-textbtn em-account-textbtn--danger" aria-label={t.removeLabel.replace('{name}', () => key.name)} disabled={busy||state.needsRefresh||!!reviewed} onClick={event=>onReview(key,event.currentTarget)}>{t.remove}</button>
+    <button type="button" className="em-account-textbtn em-account-textbtn--danger" aria-label={t.removeLabel.replace('{name}', () => key.name)} aria-disabled={busy||state.needsRefresh||!!reviewed||undefined} onClick={event=>{if(!busy&&!state.needsRefresh&&!reviewed)onReview(key,event.currentTarget);}}>{t.remove}</button>
    </div></li>)}</ul>:null}
    <div className="c-card__body em-passkeys-body">
-    {ready&&!keys.length?<p className="em-passkeys-empty"><b>{t.noneYet}</b>{t.passwordWorks}</p>:null}
-    {ready&&keys.length?null:<p className="em-passkeys-intro">{t.intro}</p>}
+    {/* Dec 1, 2026 (Profile E2E): the empty state is "None yet" and one line, what a passkey does. */}
+    {ready&&!keys.length?<p className="em-passkeys-empty"><b>{t.noneYet}</b>{t.intro}</p>:!ready?<p className="em-passkeys-intro">{t.intro}</p>:null}
     {status?<p className="c-note" role="status">{status}</p>:null}
     {state.phase==='denied'?<p className="c-note" role="status">{t.sessionChanged}<a className="c-link" href="/login">{t.signInAgain}</a>{t.signInAgainTail}</p>:null}
-    {ready&&!supported?<p className="c-note">{t.cantCreate}</p>:null}
+    {ready&&!supported?<BCallout tone="teal">{t.cantCreate}</BCallout>:null}
     {busy?<p className="c-note" role="status">{state.busy==='device'?t.busy.device:state.busy==='removing'?t.busy.removing:state.busy==='verifying'?t.busy.verifying:t.busy.options}</p>:null}
     <p className="em-passkeys-feedback c-note" role="status" aria-live="polite" tabIndex={-1} ref={feedbackRef}>{state.notice}</p>
-    {ready&&!reviewed&&supported?<button ref={addRef} type="button" className="c-btn c-btn--full" disabled={busy||state.needsRefresh} onClick={onAdd}>{lang==='es'?<CompactActionLabel full={t.add} short={t.addShort} />:t.add}</button>:null}
+    {ready&&!reviewed&&supported?<button ref={addRef} type="button" className="c-btn c-btn--full" aria-disabled={busy||state.needsRefresh||undefined} aria-busy={busy&&(state.busy==='device'||state.busy==='options'||state.busy==='verifying')||undefined} onClick={()=>{if(!busy&&!state.needsRefresh)onAdd();}}>{lang==='es'?<CompactActionLabel full={t.add} short={t.addShort} />:t.add}</button>:null}
     {busy&&(state.busy==='device'||state.busy==='options')?<button type="button" className="c-btn c-btn--secondary c-btn--full" onClick={onCancel}>{t.cancelSetup}</button>:null}
     {!busy&&(state.phase==='unavailable'||state.phase==='paused')?<button type="button" className="c-btn c-btn--secondary c-btn--full" onClick={onRefresh}>{t.refresh}</button>:null}
    </div>
@@ -55,7 +58,7 @@ export function EmployeePasskeyView({state,supported,confirm,onAdd,onRefresh,onR
    <div className="c-card__body">
     <p id="passkey-remove-body">{t.removeBody}</p>
     {keys.length===1?<p className="em-passkeys-last">{t.last}</p>:null}
-    <div className="c-btns"><button type="button" className="c-btn c-btn--secondary" disabled={busy} onClick={onKeep}>{t.keep}</button><button type="button" className="c-btn c-btn--danger" disabled={busy} onClick={()=>onRemove(reviewed.id)}>{t.removePasskey}</button></div>
+    <div className="c-btns"><button type="button" className="c-btn c-btn--secondary" aria-disabled={busy||undefined} onClick={()=>{if(!busy)onKeep();}}>{t.keep}</button><button type="button" className="c-btn c-btn--danger" aria-disabled={busy||undefined} aria-busy={state.busy==='removing'||undefined} onClick={()=>{if(!busy)onRemove(reviewed.id);}}>{t.removePasskey}</button></div>
    </div>
   </div>:null}
   <p className="c-note">{t.biometric}</p>
@@ -83,9 +86,9 @@ export function EmployeePasskeySection({authority}:{authority:string}){
  useEffect(()=>{if(confirm){confirmation.current?.focus();confirmation.current?.scrollIntoView({block:'nearest'});}},[confirm]);
  useEffect(()=>{
   if(!completion.current||state.busy||!state.notice||state.phase==='loading'||state.phase==='paused')return;
-  completion.current=null;const cancelled=/^Setup cancelled\./.test(state.notice);
+  completion.current=null;const cancelled=state.notice===passkeysFeedbackCopy[lang].cancelled;
   const frame=requestAnimationFrame(()=>{if(owner.current?.state.phase==='ended')return;const target=cancelled||!mobile?add.current:feedback.current;target?.focus();target?.scrollIntoView({block:'center'});});return()=>cancelAnimationFrame(frame);
- },[mobile,state.busy,state.notice,state.phase]);
+ },[lang,mobile,state.busy,state.notice,state.phase]);
  if(!flag)return null;
  return <div className="em-account-stack" data-passkey-owner=""><EmployeePasskeyView mobile={mobile} state={state} supported={supported} confirm={confirm} addRef={add} confirmationRef={confirmation} feedbackRef={feedback}
   onAdd={()=>{completion.current='add';void owner.current?.add();}} onRefresh={()=>void owner.current?.refresh()} onRemove={id=>{completion.current='remove';void owner.current?.remove(id);}} onCancel={()=>{completion.current='add';owner.current?.cancel();}}

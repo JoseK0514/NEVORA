@@ -14,7 +14,7 @@
 
 /* A text action (Not now, Reset link, Try again): 44px tall, teal 15/600; red for destructive, grey for quiet. */
 :is(#c-root, html) .c-page .em-account-textbtn { display: inline-flex; align-items: center; justify-content: center; align-self: center; min-height: 44px; margin: 0; padding: 0 8px; border: 0; background: none; color: var(--c-teal); font-family: inherit; font-weight: 600; font-size: 15px; line-height: 20px; cursor: pointer; }
-:is(#c-root, html) .c-page .em-account-textbtn:disabled { color: var(--c-faint); cursor: default; }
+:is(#c-root, html) .c-page .em-account-textbtn:is(:disabled, [aria-disabled="true"]) { color: var(--c-faint); cursor: default; }
 :is(#c-root, html) .c-page .em-account-textbtn--danger { color: var(--c-red); }
 :is(#c-root, html) .c-page .em-account-textbtn--quiet { color: var(--c-grey); font-weight: 400; font-size: 13px; line-height: 18px; }
 :is(#c-root, html) .c-page .c-card__body .em-account-textbtn { align-self: flex-start; margin-left: -8px; }
@@ -58,7 +58,10 @@
 
 /* Alerts on this device */
 :is(#c-root, html) .c-page .em-device-steps { color: var(--c-ink); }
-:is(#c-root, html) .c-page :is(.em-device-feedback, .em-passkeys-feedback):empty { display: none; }
+:is(#c-root, html) .c-page .em-device-feedback:empty { display: none; }
+/* Passkeys' live region stays in the accessibility tree while empty (visually hidden), so "added" and "removed" are
+ * announced (Profile E2E, Dec 1, 2026). */
+:is(#c-root, html) .c-page .em-passkeys-feedback:empty { position: absolute; inline-size: 1px; block-size: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 :is(#c-root, html) .c-page .em-device-feedback { display: flex; flex-direction: column; gap: 8px; }
 :is(#c-root, html) .c-page .em-device-feedback:focus { outline: none; }
 :is(#c-root, html) .c-page .em-device-confirmation .c-card__body { display: flex; flex-direction: column; gap: 8px; color: var(--c-ink2); }
