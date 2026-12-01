@@ -256,7 +256,7 @@ it('requests own account deletion with truthful unknown outcomes and a recoverab
    // React reset the field after the rejected reply; retrying is a deliberate re-entry.
    expect(await page.locator('#deletion-password').inputValue()).toBe('');await page.locator('#deletion-password').fill(TEST_PASSWORD);
    await page.locator('.em-delete-confirm').click();await expect.poll(()=>held).toBe(true);
-   expect(await page.locator('.em-delete-form').getAttribute('aria-busy')).toBe('true');expect(await page.locator('.em-delete-confirm').innerText()).toBe('Sending request…');expect(await page.locator('.em-delete-confirm').isDisabled()).toBe(true);expect(await own()).toEqual([]);await shot('pending');
+   expect(await page.locator('.em-delete-form').getAttribute('aria-busy')).toBe('true');expect(await page.locator('.em-delete-confirm').innerText()).toBe('Sending request…');expect(await page.locator('.em-delete-confirm').getAttribute('aria-disabled')).toBe('true');expect(await own()).toEqual([]);await shot('pending');
    release();await state('uncertain');expect(delivered).toBe(true);
    const [saved]=await own();expect(saved).toMatchObject({status:'received'});expect(await sessions(actor)).toBe(0);
    const unknown=await page.locator('.em-delete-outcome').innerText();expect(await page.locator('.em-delete-outcome.c-callout--red').count()).toBe(0);expect(unknown).toContain('We don’t know yet if your request was saved');expect(unknown).toContain('this sends your deletion request now');expect(unknown).not.toContain('Nothing was saved');expect(unknown).not.toContain(saved.reference);
@@ -268,7 +268,7 @@ it('requests own account deletion with truthful unknown outcomes and a recoverab
    /* B2: the receipt card on screen is the Direction B one. */await expect.poll(()=>focused(page.locator('.em-delete .b-card[aria-labelledby="b-deletion-done-title"]'))).toBe(true);
    expect(await page.locator('.em-delete .eb-ref__v').innerText()).toBe(saved.reference);expect((await own()).length).toBe(1);
    const receipt=await page.locator('.em-delete').innerText();
-   for(const text of ['Your deletion request was received','Changed your mind? Contact support before the request is processed.','Received','You’re signed out everywhere','we’ll email you when it’s done','We’ll never ask for your password'])expect(receipt).toContain(text);
+   for(const text of ['Your deletion request was received','You can’t cancel this in the app.','Received','You’re signed out everywhere','we’ll email you when it’s done','We’ll never ask for your password'])expect(receipt).toContain(text);
    expect(await page.locator('.em-delete :is(.c-nav__back,.b-back)').count()).toBe(0);expect(await page.locator('#deletion-password').count()).toBe(0);expect(await page.locator('.em-delete h1:visible').first().innerText()).toBe('Deletion requested');
    expect(await page.locator('.mobile-nav').evaluate((el:HTMLElement)=>getComputedStyle(el).display)).toBe('none');
    /* B2: the hidden corp receipt keeps its own copy of the link; the visible one is counted. */expect(await page.locator(`a[href="mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Account deletion '+saved.reference)}"]:visible`).count()).toBe(1);

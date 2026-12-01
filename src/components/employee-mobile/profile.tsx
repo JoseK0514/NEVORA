@@ -66,7 +66,7 @@ export function EmployeeProfilePage({authority,lang,policies,lead,name,employeeI
   // language change the page reloads with focus on the language just chosen.
   let target:string|null=null;
   const hash=location.hash.replace(/^#b-/,'#');
-  if(/^#profile-(account-deletion|passkeys|phone|email|contact|calendar-link|alerts-link|password|memos-link)$/.test(hash))target=hash.slice(1).replace('profile-contact','profile-phone');
+  if(/^#profile-(account-deletion|passkeys|phone|email|contact|calendar-link|alerts-link|password|memos|memos-link)$/.test(hash))target=hash.slice(1).replace('profile-contact','profile-phone').replace(/^profile-memos$/,'profile-memos-link');
   let language:string|null=null;
   try{language=sessionStorage.getItem(LANGUAGE_FOCUS);sessionStorage.removeItem(LANGUAGE_FOCUS);}catch{language=null;}
   if(!target&&!language)return;

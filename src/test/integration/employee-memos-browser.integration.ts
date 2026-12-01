@@ -252,9 +252,10 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
     await employee.waitForURL((url:URL)=>url.pathname==='/app/profile/memos'&&url.searchParams.get('view')==='todo');
     await employee.getByRole('link',{name:'Fictional coaching follow-up'}).click();
     await employee.getByRole('button',{name:'Confirmar recibo'}).waitFor();
-    const phoneTitle = employee.locator('.memo-mobile-header .b-title h1');
+    // Profile E2E (Dec 1, 2026): an Employee's memo uses the Direction B sub-page frame (band, back link, shell actions).
+    const phoneTitle = employee.locator('.memo-page--employee > .b-screen .b-title h1');
     await phoneTitle.waitFor();
-    expect(await employee.locator('.memo-mobile-header .b-hero').evaluate((element: HTMLElement)=>getComputedStyle(element).backgroundImage)).toContain('linear-gradient');
+    expect(await employee.locator('.memo-page--employee > .b-screen .b-hero').evaluate((element: HTMLElement)=>getComputedStyle(element).backgroundImage)).toContain('linear-gradient');
     await audit(employee,'Employee Spanish memo on a phone');
     await shot(employee,'employee-memo-mobile');
     await employee.setViewportSize({width:320,height:844});

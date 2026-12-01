@@ -3,12 +3,12 @@ import { CaretLeftIcon } from '@phosphor-icons/react/dist/ssr/CaretLeft';
 import { CheckIcon } from '@phosphor-icons/react/dist/ssr/Check';
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/ssr/MagnifyingGlass';
 import { WarningCircleIcon } from '@phosphor-icons/react/dist/ssr/WarningCircle';
-import { BButtonLink, BHero } from '@/components/owner-b/b-kit';
+import { BButtonLink, BCard, BChip, BHero, BRow, BScreen, BStack } from '@/components/owner-b/b-kit';
 import type { ReactNode } from 'react';
-import { CorpBody, CorpButtonLink, CorpCard, CorpPage, CorpRow, CorpRows, CorpSegments, CorpTitle } from '@/components/corp/corp';
+import { CorpBody, CorpButtonLink, CorpCard, CorpNav, CorpPage, CorpRow, CorpRows, CorpSegments, CorpTitle } from '@/components/corp/corp';
 import type { AuthLang } from '@/lib/auth-copy';
 import type { SessionMutationProof } from '@/lib/shift-changes/types';
-import { employeeMemoListQuery, employeeMemos, isMemoEmployeeId, memoHistoryOrigin, memoListDate, memoPreviewView, memoStatus, memoTabs, memoText, myMemosTitle, ownerMemos, reviewMemosTitle, withEmployeeMemoList, type MemoDirectoryPerson, type MemoSummary, type MemoTab } from '@/lib/employee-memos/model';
+import { employeeMemoChip, employeeMemoListQuery, employeeMemos, isMemoEmployeeId, memoHistoryOrigin, memoListDate, memoPreviewView, memoStatus, memoTabs, memoText, myMemosTitle, ownerMemos, reviewMemosTitle, withEmployeeMemoList, type MemoDirectoryPerson, type MemoSummary, type MemoTab } from '@/lib/employee-memos/model';
 import { createMemoIntent, findMemoPeople, listMemos, listMemoTemplates } from '@/lib/employee-memos/service.server';
 import { EmployeeDirectoryFilters, EmployeeSearchInput } from '@/components/employee-directory-filters';
 import { MemoMobileHeader } from './memo-mobile-header';
@@ -73,9 +73,44 @@ export function MemoRecords({ rows, zone, lang, empty, owner, attention = false,
     <div className="memo-record__meta">
       {attention && row.attendanceChanged && <span className="memo-tag memo-tag--notice"><WarningCircleIcon size={15} weight="bold" aria-hidden="true" />{t('Attendance changed','Cambió la asistencia')}</span>}
       {attention && row.responseWaiting && <span className="memo-tag memo-tag--notice"><WarningCircleIcon size={15} weight="bold" aria-hidden="true" />{t('New response','Nueva respuesta')}</span>}
-      <span className="memo-tag">{memoStatus(row,lang)}</span>
+      <span className="memo-tag">{owner ? memoStatus(row,lang) : employeeMemoChip(row,lang).label}</span>
     </div>
   </li>)}</ul>;
+}
+
+/** Profile → My memos for an Employee or Lead (Profile E2E, Dec 1, 2026): the Direction B sub-page frame Calendar has. The
+ * band holds the way back and the title, the shell's search, bell and avatar float over it, and the page's cards are lifted
+ * under it. `children` stay the page's own (b-keep: the memo's forms render once); `screen` is drawn inside the B screen
+ * (the list, which has no forms). The corporate title and nav stay for layouts without Direction B. Owner screens keep
+ * MemoShell. */
+export function EmployeeMemoShell({ lang, title, back, phoneAction, screen, children }: {
+  lang: AuthLang; title: string; back: { href: string; label: string }; phoneAction?: ReactNode; screen?: ReactNode; children: ReactNode;
+}) {
+  return <CorpPage className="memo-page memo-page--employee em-account c-page--narrow" lang={lang} labelledBy="memo-page-title">
+    <BScreen back>
+      <BHero back={back} title={title} titleId="b-memo-title" right={phoneAction} />
+      {screen ? <BStack>{screen}</BStack> : null}
+    </BScreen>
+    <CorpNav phoneOnly back={back} title={title} titleId="memo-page-title" right={phoneAction} />
+    <CorpTitle wide title={title} actions={phoneAction} />
+    {screen ? children : <div className="b-keep eb-keep memo-keep">{children}</div>}
+  </CorpPage>;
+}
+
+/** The Employee's memo list as kit rows: the subject, the date sent and what the memo asks of them, with a chevron. */
+function EmployeeMemoRows({ rows, zone, lang, empty, listQuery, label }: {
+  rows: MemoSummary[]; zone: string; lang: AuthLang; empty: string; listQuery: URLSearchParams; label: string;
+}) {
+  const t = (en: string, es: string) => memoText(lang,en,es);
+  return <BCard id="b-employee-memos" label={label}>
+    {rows.length ? <ul className="b-list">{rows.map(row => {
+      const chip = employeeMemoChip(row,lang);
+      return <BRow key={row.id} href={withEmployeeMemoList(employeeMemos + '/' + row.id, listQuery)} chevron
+        title={row.subject || t('Untitled memo','Memorando sin título')}
+        chip={<BChip tone={chip.tone}>{chip.label}</BChip>}
+        sub={(row.issuedAt ? t('Sent','Enviado') : t('Updated','Actualizado')) + ' ' + memoListDate(row,lang,zone)} />;
+    })}</ul> : <p className="memo-empty">{empty}</p>}
+  </BCard>;
 }
 
 function PeopleSearch({ lang, search, template, selected, resultsShown, picking = false }: {
@@ -336,28 +371,39 @@ export async function EmployeeMemoWorkspace({ lang, proof, query }: { lang: Auth
   const page = Number(listQuery.get('page'));
   const open = listQuery.get('view')==='todo';
   const data = await listMemos(proof,open ? 'employee-open' : 'employee',{ page });
-  return <MemoShell lang={lang} title={open ? reviewMemosTitle(lang) : myMemosTitle(lang)}
-    back={{ href:open ? '/app' : '/app/profile',label:open ? t('Home','Inicio') : t('Profile','Perfil') }}
-    actions={open && <CorpButtonLink href={employeeMemos} prefetch={false}>{t('My memos','Mis memorandos')}</CorpButtonLink>}
-    phoneActions={open && <BButtonLink kind="white" href={employeeMemos} prefetch={false}>{t('My memos','Mis memorandos')}</BButtonLink>}>
+  const title = open ? reviewMemosTitle(lang) : myMemosTitle(lang);
+  const empty = open ? t('You have no memos to review.','No tienes memorandos pendientes de revisar.') : t('You have no memos yet.','Todavía no tienes memorandos.');
+  const pageHref = (value: number) => memoHref(employeeMemos,{ view:open?'todo':undefined,page:value });
+  // Back to Profile lands on its My memos row (the Profile page focuses the row its hash names).
+  return <EmployeeMemoShell lang={lang} title={title}
+    back={{ href:open ? '/app' : '/app/profile#profile-memos',label:open ? t('Home','Inicio') : t('Profile','Perfil') }}
+    phoneAction={open && <BButtonLink kind="white" href={employeeMemos} prefetch={false}>{t('My memos','Mis memorandos')}</BButtonLink>}
+    screen={<>
+      <EmployeeMemoRows rows={data.rows} zone={data.zone} lang={lang} empty={empty} listQuery={listQuery} label={title} />
+      {page > 0 || data.more ? <nav className="memo-pages" aria-label={t('More results','Más resultados')}>
+        {page > 0 && <BButtonLink kind="quiet" href={pageHref(page-1)} prefetch={false}>{t('Previous','Anterior')}</BButtonLink>}
+        {data.more && <BButtonLink kind="quiet" href={pageHref(page+1)} prefetch={false}>{t('Next','Siguiente')}</BButtonLink>}
+      </nav> : null}
+    </>}>
+    {/* Layouts without Direction B: the corporate card, as before. */}
     <div className="memo-stack"><CorpCard id="employee-memos">
-      <MemoRecords lang={lang} owner={false} rows={data.rows} zone={data.zone} employeeListQuery={listQuery}
-        empty={open ? t('You have no memos to review.','No tienes memorandos pendientes de revisar.') : t('You have no memos yet.','Todavía no tienes memorandos.')} />
-    </CorpCard><Pages lang={lang} page={page} more={data.more} href={value=>memoHref(employeeMemos,{ view:open?'todo':undefined,page:value })} /></div>
-  </MemoShell>;
+      <MemoRecords lang={lang} owner={false} rows={data.rows} zone={data.zone} employeeListQuery={listQuery} empty={empty} />
+    </CorpCard><Pages lang={lang} page={page} more={data.more} href={pageHref} /></div>
+  </EmployeeMemoShell>;
 }
 
 export function MemoUnavailable({ lang, owner }: { lang: AuthLang; owner: boolean }) {
   const t = (en: string, es: string) => memoText(lang,en,es);
   const home = { href:'/app',label:t('Home','Inicio') };
-  return <MemoShell lang={lang} title={t('Memo unavailable','Memorando no disponible')} back={home}>
-    <CorpCard id="memo-unavailable">
-      <CorpBody><div className="memo-stack">
-        <p>{t('This memo may have been removed, or it may belong to another account.','Es posible que se haya retirado el memorando o que pertenezca a otra cuenta.')}</p>
-        <div className="memo-actions">
-          <MemoLink href={owner ? '/app/employees' : '/app/profile'} secondary>{owner ? t('Go to Team','Ir al equipo') : t('Go to Profile','Ir al perfil')}</MemoLink>
-        </div>
-      </div></CorpBody>
-    </CorpCard>
-  </MemoShell>;
+  const title = t('Memo unavailable','Memorando no disponible');
+  const card = <CorpCard id="memo-unavailable">
+    <CorpBody><div className="memo-stack">
+      <p>{t('This memo may have been removed, or it may belong to another account.','Es posible que se haya retirado el memorando o que pertenezca a otra cuenta.')}</p>
+      <div className="memo-actions">
+        <MemoLink href={owner ? '/app/employees' : '/app/profile'} secondary>{owner ? t('Go to Team','Ir al equipo') : t('Go to Profile','Ir al perfil')}</MemoLink>
+      </div>
+    </div></CorpBody>
+  </CorpCard>;
+  if (!owner) return <EmployeeMemoShell lang={lang} title={title} back={{ href:employeeMemos,label:myMemosTitle(lang) }}>{card}</EmployeeMemoShell>;
+  return <MemoShell lang={lang} title={title} back={home}>{card}</MemoShell>;
 }

@@ -147,7 +147,9 @@ export function EmployeeDocumentB({doc, sub, back, documents, lang = 'en'}: {doc
       </article> : null}
       {doc.sections.length ? <BCard title={sectionsTitle(doc.slug, t)} id="b-doc-sections">
         <ul className="b-list" lang="en">{doc.sections.map((section, index) => <li className="b-li" key={section.heading}><details className="eb-doc__sec" open={index === 0}>
-          <summary className="b-row b-row--link"><span className="b-row__tx"><span className="b-row__t"><span className="b-row__tt">{section.heading}</span></span></span>
+          {/* Profile E2E (Dec 1, 2026): each section title is a heading (h3 under the card's h2) inside its summary, so heading
+            * navigation finds it and the disclosure still opens in place. */}
+          <summary className="b-row b-row--link"><span className="b-row__tx"><span className="b-row__t"><span className="b-row__tt"><h3 className="eb-doc__h">{section.heading}</h3></span></span></span>
             <CaretDownIcon className="b-chev eb-doc__caret" size={18} weight="bold" aria-hidden="true" /></summary>
           <div className="eb-read eb-doc__body" id={`b-doc-s${index}`}>{section.blocks.map((block, index) => <BlockView key={index} block={block} context="employee" fromDeletion={fromDeletion} />)}</div>
         </details></li>)}</ul>

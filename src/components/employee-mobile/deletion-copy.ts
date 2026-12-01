@@ -48,7 +48,7 @@ const en = {
   // src/components/employee-mobile/deletion.tsx:71
   askLead: 'To ask about it, email ',
   // src/components/employee-mobile/deletion.tsx:71
-  askTail: ' with your reference. We’ll never ask for your password. Changed your mind? Contact support before the request is processed.',
+  askTail: ' with your reference. We’ll never ask for your password. You can’t cancel this in the app.',
   // src/components/employee-mobile/deletion.tsx:73
   done: 'Done',
   // src/components/employee-mobile/deletion.tsx:67
@@ -182,7 +182,7 @@ const es: typeof en = {
   // src/components/employee-mobile/deletion.tsx:71
   askLead: 'Para preguntar sobre ella, escribe a ',
   // src/components/employee-mobile/deletion.tsx:71
-  askTail: ' con tu referencia. Nunca te pediremos tu contraseña. ¿Cambiaste de idea? Comunícate con soporte antes de que se procese la solicitud.',
+  askTail: ' con tu referencia. Nunca te pediremos tu contraseña. No puedes cancelarlo en la app.',
   // src/components/employee-mobile/deletion.tsx:73
   done: 'Terminar',
   // src/components/employee-mobile/deletion.tsx:67
@@ -311,7 +311,7 @@ export const copy = {
     // src/components/employee-mobile/deletion.tsx:69, src/components/employee-mobile/deletion.tsx:89
     jobDetail: 'Deleting your NEVORA account doesn’t end your employment or remove records your employer has to keep.',
     // src/components/employee-mobile/deletion.tsx:71
-    askAboutEmailReferenceWeNever: 'To ask about it, email {reference} with your reference. We’ll never ask for your password. Changed your mind? Contact support before the request is processed.',
+    askAboutEmailReferenceWeNever: 'To ask about it, email {reference} with your reference. We’ll never ask for your password. You can’t cancel this in the app.',
     // src/components/employee-mobile/deletion.tsx:73
     done: 'Done',
     // src/components/employee-mobile/deletion.tsx:75
@@ -425,7 +425,7 @@ export const copy = {
     // src/components/employee-mobile/deletion.tsx:69, src/components/employee-mobile/deletion.tsx:89
     jobDetail: 'Eliminar tu cuenta de NEVORA no termina tu empleo ni borra los registros que tu patrono tiene que conservar.',
     // src/components/employee-mobile/deletion.tsx:71
-    askAboutEmailReferenceWeNever: 'Para consultarlo, envíe un correo electrónico a {reference} con tu referencia. Nunca le pediremos tu contraseña. ¿Ha cambiado de opinión? Contacte con el soporte antes de que se procese la solicitud',
+    askAboutEmailReferenceWeNever: 'Para consultarlo, envíe un correo electrónico a {reference} con tu referencia. Nunca le pediremos tu contraseña. No puedes cancelarlo en la app.',
     // src/components/employee-mobile/deletion.tsx:73
     done: 'Listo',
     // src/components/employee-mobile/deletion.tsx:75

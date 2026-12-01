@@ -30,7 +30,7 @@ export default async function EmployeePolicyPage({params,searchParams}:{params:P
  return <><BHost><EmployeeDocumentB doc={doc} sub={sub} back={back} lang={lang} documents={POLICY_DOCUMENTS}/></BHost><EmployeeProfileDocumentFrame title={title} sub={sub} back={back} backLabel={backLabel}>
   {lang==='es'?<p>{copy.doc.englishBody}</p>:null}<p className="em-document-summary" lang="en">{doc.summary}</p>
   {doc.sections.map((section,index)=><details lang="en" className="em-document-section" key={section.heading} open={index===0}>
-   <summary><span>{section.heading}</span><CaretDownIcon size={20} weight="bold" aria-hidden="true"/></summary>
+   <summary><h2 className="em-document-heading">{section.heading}</h2><CaretDownIcon size={20} weight="bold" aria-hidden="true"/></summary>
    <div>{section.blocks.map((block,index)=><BlockView key={index} block={block} context="employee" fromDeletion={fromDeletion}/>)}</div>
   </details>)}
   {doc.slug==='account-deletion'?<p><Link className="em-request-secondary" href="/app/account/delete">{copy.doc.reviewDeletion}</Link></p>:null}

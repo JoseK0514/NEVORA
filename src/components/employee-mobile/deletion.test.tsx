@@ -57,11 +57,11 @@ describe('Employee mobile account deletion',()=>{
  it('Direction B phone screen: the receipt and the ended outcomes, with no way back into the app',()=>{
   const receipt={state:{kind:'received' as const,reference:'DEL-7KQ2M9XA',confirmedAt:'2030-01-01 10:00:00+00'}};
   const b=renderB(receipt),plain=text(b);
-  for(const value of ['Deletion requested','Your deletion request was received','DEL-7KQ2M9XA','Received','Copy reference','You’re signed out everywhere','We aim to finish within 30 calendar days','Your job doesn’t change','Changed your mind? Contact support','Done'])expect(plain).toContain(value);
+  for(const value of ['Deletion requested','Your deletion request was received','DEL-7KQ2M9XA','Received','Copy reference','You’re signed out everywhere','We aim to finish within 30 calendar days','Your job doesn’t change','You can’t cancel this in the app.','Done'])expect(plain).toContain(value);
   expect(b).toContain('href="mailto:support@thevelani.com?subject=Account%20deletion%20DEL-7KQ2M9XA"');expect(b).not.toContain('b-back');expect(b).not.toContain('name="password"');
   expect(full(receipt)).not.toContain('b-keep');
   const unique=ids(full(receipt));expect(new Set(unique).size).toBe(unique.length);
-  const out=renderB({state:{kind:'signed_out'}});expect(text(out)).toContain('nothing was deleted');expect(out).toContain('href="/login"');expect(out).toContain('role="alert"');
+  const out=renderB({state:{kind:'signed_out'}});expect(text(out)).toContain('nothing was deleted');expect(out).toContain('href="/login"');expect(out).toContain('role="group"');expect(out).not.toMatch(/role="(alert|status)"[^>]*aria-labelledby="b-deletion-ended-title"/);
   expect(renderB({state:{kind:'changed'}})).toContain('href="/app/profile"');
  });
 
@@ -75,7 +75,11 @@ describe('Employee mobile account deletion',()=>{
   const html=render({pending:true,confirmed:true});
   expect(html).toContain('aria-busy="true"');
   expect(text(html)).toContain('Sending request…');
-  expect(html).toMatch(/<button type="submit"[^>]*disabled=""/);
+  // Busy keeps focus: the button is aria-disabled and aria-busy, never disabled; the field is read-only.
+  expect(html).toMatch(/<button type="submit"[^>]*aria-disabled="true" aria-busy="true"/);
+  expect(html).not.toMatch(/<button type="submit"[^>]*disabled=""/);
+  expect(html).toMatch(/id="deletion-password"[^>]*readOnly=""/);
+  expect(html).not.toMatch(/id="deletion-understand"[^>]* disabled=/);
  });
 
  it('says nothing was saved only for a rolled-back request',()=>{
@@ -109,13 +113,15 @@ describe('Employee mobile account deletion',()=>{
   expect(html).toContain('href="mailto:support@thevelani.com?subject=Account%20deletion%20DEL-7KQ2M9XA"');
   expect(html).not.toContain('c-nav__back');
   expect(html).not.toContain('name="password"');
-  expect(html).toContain('role="status"');
+  // The receipt takes focus, so it is a labelled group, not a live region as well (one announcement).
+  expect(html).toMatch(/tabindex="-1" role="group" aria-labelledby="deletion-done-title"/);
   expect(text(render({state:{kind:'duplicate',reference:'DEL-7KQ2M9XA',confirmedAt:'2030-01-01'}}))).toContain('A deletion request is already in progress');
  });
 
  it.each(['received','duplicate'] as const)('explains the approved support route on a %s receipt without offering in-app withdrawal',kind=>{
   const html=render({state:{kind,reference:'DEL-7KQ2M9XA',confirmedAt:'2030-01-01 10:00:00+00'}}),plain=text(html);
-  expect(plain).toContain('Changed your mind? Contact support before the request is processed.');
+  expect(plain).toContain('You can’t cancel this in the app.');
+  expect(plain).not.toContain('Changed your mind');
   expect(html).toContain('mailto:support@thevelani.com?subject=Account%20deletion%20DEL-7KQ2M9XA');
   expect(html).not.toMatch(/href=["'][^"']*(?:withdraw|cancel)/);
   expect(plain).not.toMatch(/will restore|cancel now|withdraw now/i);
