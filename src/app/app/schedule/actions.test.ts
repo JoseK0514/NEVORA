@@ -38,12 +38,25 @@ rs.mock('@/lib/data/employees',()=>({listEmployees:rs.fn()}));
 rs.mock('@/lib/data/schedules',()=>({listScheduleStatuses:m.statuses,insertShiftAtLocation:m.insert,insertShift:m.insert,updateShift:m.update,deleteShift:m.remove,ensureSchedule:async()=> 'a',getShiftValidationContext:async()=>({}),getShiftForManagement:async()=>({reviewVersion:'a'.repeat(64),id:'s',employeeId:'E',locationId:'loc-1',weekStart:m.existingWeek,date:'2030-10-08'}),listWeekShifts:async()=>m.shifts}));
 rs.mock('@/lib/data/schedule-templates',()=>({listTemplateShifts:async()=>[{employeeId:'E',locationId:'loc-1',positionId:'barista',dayOffset:6,startTime:m.templateStart,endTime:'17:00'},{employeeId:'BLOCKED',locationId:'loc-1',dayOffset:1,startTime:'09:00',endTime:'17:00'}],archiveScheduleTemplate:rs.fn(),createTemplateFromWeek:rs.fn()}));
 import { applyTemplateAction } from './templates/actions';
-import { createShiftAction,updateShiftAction,deleteShiftAction,publishScheduleAction,publishScheduleChangesAction,copyPreviousWeekAction,setAvailabilityDeadlineAction } from './actions';
+import { assignCoverSeatAction,createShiftAction,updateShiftAction,deleteShiftAction,publishScheduleAction,publishScheduleChangesAction,copyPreviousWeekAction,setAvailabilityDeadlineAction } from './actions';
 function form(){const data=new FormData();Object.entries({expectedReviewVersion:'a'.repeat(64),operationId:'11111111-1111-4111-8111-111111111111',shiftId:'s',employeeId:'E',locationId:'loc-1',weekStart:'2030-10-07',date:'2030-10-07',startTime:'09:00',endTime:'17:00',confirmWarnings:'yes'}).forEach(([k,v])=>data.set(k,v));return data;}
 beforeEach(()=>{rs.clearAllMocks();m.role='MANAGER';m.existingWeek='2030-10-07';m.templateStart='09:00';});
 it.each([['publish',publishScheduleAction,'&location=loc-1&published=loc-1'],['create',createShiftAction,'&location=loc-1&day=2030-10-07#schedule-employee-E'],['update',updateShiftAction,'&location=loc-1&day=2030-10-07&updated=1#schedule-employee-E'],['delete',deleteShiftAction,'&location=loc-1&day=2030-10-08&deleted=1#schedule-employee-E']] as const)('%s returns without provider contact or blanket acknowledgement invalidation',async(_,action,suffix)=>{
   await expect(action(form())).rejects.toMatchObject({destination:`/app/schedule?week=2030-10-07${suffix}`});
   expect(m.provider).not.toHaveBeenCalled();expect(m.send).not.toHaveBeenCalled();expect(m.clear).not.toHaveBeenCalled();
+});
+it('confirms an open-seat assignment after one write and keeps the same route', async () => {
+  const result = await assignCoverSeatAction(form());
+  expect(result).toMatchObject({ saved:true, shiftId:'new' });
+  expect(m.insert).toHaveBeenCalledTimes(1);
+  expect(m.insert).toHaveBeenCalledWith(expect.objectContaining({actorEmployeeId:'M',employeeId:'E',locationId:'loc-1'}));
+  expect(m.provider).not.toHaveBeenCalled();
+});
+it('refuses an invalid open-seat assignment inline without writing', async () => {
+  const data = form();
+  data.set('endTime','09:00');
+  await expect(assignCoverSeatAction(data)).resolves.toMatchObject({issueCode:'INVALID_SHIFT_TIMES'});
+  expect(m.insert).not.toHaveBeenCalled();
 });
 it.each([["create", createShiftAction], ["update", updateShiftAction], ["delete", deleteShiftAction]] as const)(
   "%s returns to the employee and week originally under review", async (_, action) => {

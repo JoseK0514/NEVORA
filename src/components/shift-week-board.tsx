@@ -63,7 +63,7 @@ function Person({ person, returnTo, compact }: { person: BoardPerson; returnTo: 
   const { w, lang } = useWords();
   const changed = lang === "es" ? "Cambiado" : "Changed";
   const first = person.name.split(/\s+/)[0] ?? person.name, short = compact ? `${first} ${person.name.split(/\s+/)[1]?.[0] ?? ""}.`.replace(/ \.$/, "") : person.name;
-  return <Link prefetch={false} className={`swb-p${person.draft ? " swb-p--draft" : ""}`} href={editHref(person, returnTo)} aria-label={`${person.name}${person.changed ? `, ${changed}` : person.draft ? `, ${w.draft}` : ""}`}>
+  return <Link prefetch={false} className={`swb-p${person.draft ? " swb-p--draft" : ""}`} href={editHref(person, returnTo)} data-cover-shift={person.shiftId} aria-label={`${person.name}${person.changed ? `, ${changed}` : person.draft ? `, ${w.draft}` : ""}`}>
     <BAvatar name={person.name} /><span className="swb-p__details"><span>{short}</span>{person.changed ? <BChip tone="amber">{changed}</BChip> : null}</span></Link>;
 }
 
@@ -93,9 +93,21 @@ function openCover(event: MouseEvent<HTMLAnchorElement>, open: ((seat: OpenSeatI
 /** Who can cover (Nov 29, 2026): an open seat opens the sheet over the week; without script it opens Find cover. */
 export function CoverHost({ weekStart, returnTo, children }: { weekStart: string; returnTo: string; children: ReactNode }) {
   const [seat, setSeat] = useState<OpenSeatInput | null>(null);
+  function close(shiftId?: string) {
+    setSeat(null);
+    if (!shiftId) return;
+    requestAnimationFrame(() => {
+      // A filled seat can disappear while the sheet is open. Move keyboard focus
+      // to the assignment when the browser has no remaining opener to restore.
+      if (document.activeElement !== document.body) return;
+      const assigned = Array.from(document.querySelectorAll<HTMLAnchorElement>(`a[data-cover-shift="${CSS.escape(shiftId)}"]`))
+        .find(link => link.getClientRects().length > 0);
+      (assigned ?? document.getElementById("main-content"))?.focus({ preventScroll: true });
+    });
+  }
   return <CoverOpen.Provider value={setSeat}>{children}
     {seat ? <CoverSheet seat={{ weekStart, date: seat.date, locationId: seat.locationId, startTime: seat.startTime, endTime: seat.endTime }}
-      title={`${seat.day} · ${seat.time}`} subtitle={seat.placeName} returnTo={returnTo} findHref={findHref(seat, returnTo)} onClose={() => setSeat(null)} /> : null}
+      title={`${seat.day} · ${seat.time}`} subtitle={seat.placeName} returnTo={returnTo} findHref={findHref(seat, returnTo)} onClose={close} /> : null}
   </CoverOpen.Provider>;
 }
 
@@ -162,7 +174,7 @@ export function ShiftWeekGrid({ board, dates, today, returnTo, byPersonHref, wee
           </th>;
         })}</tr></thead>
       {board.locations.map(location => <tbody key={location.id}>
-        <tr className="swb__loc"><th scope="colgroup" colSpan={dates.length + 1}>{location.name}</th></tr>
+        <tr className="swb__loc"><th scope="rowgroup" colSpan={dates.length + 1}>{location.name}</th></tr>
         {location.rows.map(row => {
           const label = range(row.startTime, row.endTime), need = Math.max(...row.cells.map(cell => cell.need));
           return <tr key={`${row.startTime}|${row.endTime}`}>

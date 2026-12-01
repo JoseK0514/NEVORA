@@ -30,12 +30,13 @@ it('shows the same weekly coverage on desktop and phone alongside the shift boar
     const week = weekStartFor(addDays(today, 7));
     await q(`INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id) VALUES
       ('WK-LUIS','Luis','Torres','555-0201','EMPLOYEE','loc-1'),('WK-ANA','Ana','Colón','555-0202','EMPLOYEE','loc-1'),
-      ('WK-JAMES','James','Ortiz','555-0203','EMPLOYEE','loc-1'),('WK-ELENA','Elena','Ruiz','555-0205','EMPLOYEE','loc-1'),('WK-SOFIA','Sofía','Méndez','555-0204','EMPLOYEE','loc-2')`);
+      ('WK-JAMES','James','Ortiz','555-0203','EMPLOYEE','loc-1'),('WK-ELENA','Elena','Ruiz','555-0205','EMPLOYEE','loc-1'),('WK-SOFIA','Sofía','Méndez','555-0204','EMPLOYEE','loc-2'),('WK-MAYA','Maya','Cruz','555-0206','EMPLOYEE','loc-2')`);
     // Only Jose's shift times: the fixture's all-day windows are removed first.
     await q('DELETE FROM location_coverage_windows');
-    // Elena can work at Main Office and is available every day, so Who can cover offers her.
-    await q("INSERT INTO employee_location_eligibility(employee_id,location_id) VALUES('WK-ELENA','loc-1')");
-    for (let day = 0; day < 7; day++) await q("INSERT INTO availability_windows(id,employee_id,day_of_week,start_time,end_time) VALUES($1,'WK-ELENA',$2,'00:00','24:00')", [`wk-elena-${day}`, day]);
+    // Elena covers Main Office and Maya covers West Office. Both are free for the tested shifts.
+    await q("INSERT INTO employee_location_eligibility(employee_id,location_id) VALUES('WK-ELENA','loc-1'),('WK-MAYA','loc-2')");
+    for (const worker of ['WK-ELENA','WK-MAYA'])
+      for (let day = 0; day < 7; day++) await q("INSERT INTO availability_windows(id,employee_id,day_of_week,start_time,end_time) VALUES($1,$2,$3,'00:00','24:00')", [worker+'-'+day,worker,day]);
     for (const [location, start, end, people] of [['loc-1', '06:00', '14:30', 2], ['loc-1', '14:30', '20:00', 2], ['loc-2', '07:00', '15:00', 1], ['loc-2', '15:00', '21:00', 1]] as const)
       for (const day of [0, 1, 2, 3, 4, 5, 6])
         await q('INSERT INTO location_coverage_windows(id,location_id,day_of_week,start_time,end_time,minimum_staff) VALUES($1,$2,$3,$4,$5,$6)', [`wk-${location}-${start}-${day}`, location, day, start, end, people]);
@@ -93,7 +94,34 @@ it('shows the same weekly coverage on desktop and phone alongside the shift boar
           const cover = page.getByRole('dialog');
           await cover.getByRole('radio', { name: /Elena Ruiz/ }).check();
           await page.screenshot({ path: `${evidence}/cover-${engine}-${width}.png` });
-          await cover.getByRole('button', { name: 'Assign Elena' }).click();
+          const origin = page.url();
+          let release!: () => void;
+          const hold = new Promise<void>(done => { release = done; });
+          const pause = async (route: { request(): {method(): string; headers(): Record<string,string>}; continue(): Promise<void> }) => {
+            if (route.request().method() === 'POST' && route.request().headers()['next-action']) await hold;
+            await route.continue();
+          };
+          await page.route(origin,pause);
+          try {
+            await cover.getByRole('button', { name: 'Assign Elena' }).press('Enter');
+            const pending = cover.getByRole('button',{name:'Assigning…',exact:true});
+            await pending.waitFor();
+            expect(await pending.isDisabled()).toBe(true);
+            expect(await cover.getByRole('radio',{name:/Elena Ruiz/}).isChecked()).toBe(true);
+          } finally { release(); }
+          const result = cover.getByRole('heading',{name:'Shift assigned to Elena Ruiz',exact:true});
+          try { await result.waitFor({timeout:10000}); } catch (error) {
+            const rows=await q("SELECT COUNT(*)::int AS n FROM shifts WHERE employee_id='WK-ELENA' AND date=$1 AND start_time='14:30' AND end_time='20:00'",[tue]);
+            await page.screenshot({path:evidence+'/open-seat-before-confirmation.png'});
+            throw new Error('Open-seat assignment committed rows: '+rows[0].n,{cause:error});
+          }
+          await page.unrouteAll({behavior:'wait'});
+          expect(await result.evaluate((node:HTMLElement)=>node===document.activeElement)).toBe(true);
+          await cover.getByText('They’ll see the shift when you publish the schedule.',{exact:true}).waitFor();
+          await page.screenshot({ path: evidence+'/assignment-confirmed-chromium.png' });
+          await cover.getByRole('button',{name:'Done',exact:true}).click();
+          await cover.waitFor({state:'hidden'});
+          expect(page.url()).toBe(origin);
           // A new shift in a draft week reads "Elena Ruiz, draft".
           await grid.getByRole('link', { name: /^Elena Ruiz/ }).waitFor();
           expect((await q("SELECT count(*)::int AS n FROM shifts WHERE employee_id='WK-ELENA' AND date=$1 AND start_time='14:30' AND end_time='20:00'", [tue]))[0].n).toBe(1);
@@ -109,7 +137,7 @@ it('shows the same weekly coverage on desktop and phone alongside the shift boar
           await summary.getByText('Coverage this week', { exact: true }).waitFor();
           await summary.getByText('25 shifts · 37 open seats', { exact: true }).waitFor();
           expect(await coverage.getByRole('list').count()).toBe(0);
-          const tuesday = page.getByRole('button', { name: /^Tue.*1 open shift/ }).first();
+          const tuesday = page.locator('.b-week__d:visible').filter({hasText:/^Tue/});
           await tuesday.locator('svg.b-week__gap').waitFor();
           await tuesday.click();
           const day = page.locator('.swd');
@@ -137,9 +165,18 @@ it('shows the same weekly coverage on desktop and phone alongside the shift boar
           await day.getByText('0 of 1', { exact: true }).waitFor();
           await day.getByRole('link', { name: /^1 open seat, 3:00 PM – 9:00 PM/ }).click();
           await cover.getByRole('heading', { name: /3:00 PM – 9:00 PM/ }).waitFor();
-          await cover.getByText(/Nobody is available|Elena Ruiz/).first().waitFor();
+          await cover.getByRole('radio',{name:/Maya Cruz/}).check();
           await page.screenshot({ path: `${evidence}/cover-${engine}-${width}.png` });
-          await cover.getByRole('button', { name: 'Close' }).click();
+          const origin=page.url();
+          await cover.getByRole('button',{name:'Assign Maya',exact:true}).click();
+          await cover.getByRole('heading',{name:'Shift assigned to Maya Cruz',exact:true}).waitFor();
+          await page.screenshot({path:evidence+'/assignment-confirmed-webkit.png'});
+          await cover.getByRole('button',{name:'Done',exact:true}).click();
+          await cover.waitFor({state:'hidden'});
+          expect(page.url()).toBe(origin);
+          expect(await tuesday.getAttribute('aria-pressed')).toBe('true');
+          await day.getByRole('link',{name:/Maya Cruz/}).waitFor();
+          expect(await q("SELECT count(*)::int AS n FROM shifts WHERE employee_id='WK-MAYA' AND date=$1 AND start_time='15:00' AND end_time='21:00'",[tue])).toEqual([{n:1}]);
           await page.screenshot({ path: `${evidence}/week-${engine}-${width}.png`, fullPage: true });
         }
         // Fill the week opens one sheet with its choices; closing it changes nothing.
@@ -160,7 +197,7 @@ it('shows the same weekly coverage on desktop and phone alongside the shift boar
         expect((await q("SELECT count(*)::int AS n FROM shifts WHERE id LIKE 'wk-%'"))[0].n).toBe(4); // Fill the week closed without filling
         await page.goto(`${OWNED_COLLAB_ORIGIN}/app/schedule?week=${week}&location=loc-2`);
         const scopedCoverage = page.locator('details.swb-coverage:visible');
-        await scopedCoverage.locator('summary').getByText('13 shifts · 13 open seats', { exact: true }).waitFor();
+        await scopedCoverage.locator('summary').getByText(width > 1000 ? '13 shifts · 13 open seats' : '12 shifts · 12 open seats', { exact: true }).waitFor();
         await scopedCoverage.locator('summary').click();
         expect(await scopedCoverage.getByRole('list').count()).toBe(1);
         await scopedCoverage.getByRole('list', { name: 'West Office' }).waitFor();
