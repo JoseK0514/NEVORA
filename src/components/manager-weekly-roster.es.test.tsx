@@ -7,6 +7,8 @@ import { ManagerWeeklyRoster } from "./manager-weekly-roster";
 import { PortalLangProvider } from "@/lib/i18n/portal-lang";
 import type { RosterEmployee } from "../lib/scheduling/manager-roster-presentation";
 import { weekDates } from "../lib/date-utils";
+import { CorpRow } from "./corp/corp";
+import { scheduleWords } from "../app/app/schedule/schedule-copy";
 
 rs.mock("next/link", () => ({ default: ({ children, ...props }: React.ComponentProps<"a">) => createElement("a", props, children) }));
 
@@ -22,7 +24,7 @@ const openShifts = [
   { id: "later", date: "2026-10-06", startTime: "16:00", endTime: "20:00", location: "Condado", href: "/app/schedule/coverage?shift=later" },
 ];
 const corp = { weekLabel: "5–11 oct", previousHref: "/p", nextHref: "/n", addShiftHref: "/app/schedule/new?week=2026-10-05", observedAt: "2026-10-06T19:13:00Z", todayHref: "/app/schedule?week=2026-10-12" };
-const b = { sub: null, actions: null, location: null, weekState: null, toPlan: [{ id: "x", href: "/x", title: "Condado", detail: "Borrador", action: "Revisar", label: "Revisar Condado" }],
+const b = { sub: null, actions: null, location: null, weekState: null, toPlan: [{ id: "x", href: "/x", title: "Condado", detail: "Borrador", action: "Revisar" }],
   coverage: { state: "ready" as const, staffing: { required: 480, covered: 240, percent: 50 }, positions: { required: 0, covered: 0, percent: null }, lead: { required: 0, covered: 0, percent: null } } };
 type Props = ComponentProps<typeof ManagerWeeklyRoster>;
 const render = (props: Partial<Props>, lang: "en" | "es" = "es") => renderToStaticMarkup(createElement(PortalLangProvider, { lang } as ComponentProps<typeof PortalLangProvider>,
@@ -96,4 +98,28 @@ it('reserves the coverage header height in every language before a focused day',
   const collapse = css.split('\n').find(line => line.includes(':not(#g35a)'))!;
   expect(collapse).toContain(':where(:not(:has(> .sb-cov)))');
   expect(collapse).not.toContain(':lang(');
+});
+
+// WCAG 2.5.3 Label in Name (axe label-content-name-mismatch): a location row on the "can't see yet" card is a link named
+// by what it shows (its title, its line and, on phones, its action), never by an aria-label that says it differently.
+it("names each location-to-plan row by its visible words, planned or drafted, in both languages", () => {
+  const link = (html: string) => html.match(/<a [^>]*href="\/plan"[^>]*>[\s\S]*?<\/a>/)?.[0] ?? "";
+  const words = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  for (const lang of ["en", "es"] as const) {
+    const t = scheduleWords(lang).page;
+    for (const drafted of [false, true]) {
+      const title = drafted ? t.notPublishedTitle("Main Office") : t.notPlannedTitle("Main Office");
+      const detail = drafted ? t.teamCantSee : t.nothingScheduled, action = drafted ? t.review : t.plan;
+      // Phones: the Direction B row, with its action at the end.
+      const phone = link(render({ corp, b: { ...b, toPlan: [{ id: "main", href: "/plan", title, detail, action }] } }, lang));
+      expect(phone, `${lang} ${drafted}`).toContain('class="b-row b-row--link"');
+      expect(phone, `${lang} ${drafted}`).not.toContain("aria-label");
+      expect(words(phone)).toBe(`${title} ${detail} ${action}`);
+      // Desktop: the Corporate row as the Schedule page draws it.
+      const desk = link(renderToStaticMarkup(createElement(CorpRow, { href: "/plan", bold: true, title, detail, chevron: true })));
+      expect(desk, `${lang} ${drafted}`).toContain('class="c-row"');
+      expect(desk, `${lang} ${drafted}`).not.toContain("aria-label");
+      expect(words(desk)).toBe(`${title} ${detail}`);
+    }
+  }
 });

@@ -49,7 +49,6 @@ const en = {
     notPublishedTitle: (name: string) => `${name} isn’t published`, notPlannedTitle: (name: string) => `${name} isn’t planned`,
     teamCantSee: "The team can’t see this week yet", nothingScheduled: "Nothing scheduled this week",
     review: "Review", plan: "Plan",
-    reviewAndPublish: (name: string) => `Review and publish ${name}`, planLocation: (name: string) => `Plan ${name}`,
     copiedShort: (copied: string, skipped: string) => `Copied ${copied} shift${copied === "1" ? "" : "s"} from the previous week.${Number(skipped) > 0 ? ` ${skipped} skipped because of scheduling conflicts.` : ""}`,
     copiedLong: (copied: string, skipped: string, warnings: string) => `Copied ${copied} shift${copied === "1" ? "" : "s"} from the previous week.`
       + (Number(skipped) > 0 ? ` ${skipped} shift${skipped === "1" ? "" : "s"} skipped because of current scheduling conflicts.` : "")
@@ -303,7 +302,6 @@ const es: typeof en = {
     notPublishedTitle: (name: string) => `${name} sin publicar`, notPlannedTitle: (name: string) => `${name} sin planificar`,
     teamCantSee: "El equipo aún no puede ver esta semana", nothingScheduled: "Nada programado esta semana",
     review: "Revisar", plan: "Planificar",
-    reviewAndPublish: (name: string) => `Revisar y publicar ${name}`, planLocation: (name: string) => `Planificar ${name}`,
     copiedShort: (copied: string, skipped: string) => `${copied === "1" ? "Se copió 1 turno" : `Se copiaron ${copied} turnos`} de la semana anterior.${Number(skipped) > 0 ? ` ${skipped} ${skipped === "1" ? "se omitió" : "se omitieron"} por conflictos del horario.` : ""}`,
     copiedLong: (copied: string, skipped: string, warnings: string) => `${copied === "1" ? "Se copió 1 turno" : `Se copiaron ${copied} turnos`} de la semana anterior.`
       + (Number(skipped) > 0 ? ` ${skipped === "1" ? "1 turno se omitió" : `${skipped} turnos se omitieron`} por conflictos actuales del horario.` : "")

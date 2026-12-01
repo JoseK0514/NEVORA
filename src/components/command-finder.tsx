@@ -246,8 +246,11 @@ export function CommandFinder({ role, payroll, context }: { role: UserRole; payr
   useEffect(() => { if (keyboard) document.getElementById(`command-finder-${current}`)?.scrollIntoView?.({ block: "nearest" }); }, [current, keyboard]);
 
   return <>
+    {/* WCAG 2.5.3: the visible text must read as the same words as the name ("Search Ctrl K"). Text checks such as axe's
+      label-content-name-mismatch join an element's text with no separator, so without the space between the label and
+      the hint the visible text reads "SearchCtrl K". The trigger is a flex or grid box, where that space is not drawn. */}
     <button ref={trigger} type="button" className="command-finder-trigger" aria-labelledby={`${triggerNameId}-label ${triggerNameId}-shortcut`} onClick={event => open(event.currentTarget)} aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K">
-      <MagnifyingGlassIcon size={18} weight="bold" aria-hidden="true" /><span id={`${triggerNameId}-label`}>{F.trigger}</span><kbd id={`${triggerNameId}-shortcut`} ref={hint} suppressHydrationWarning />
+      <MagnifyingGlassIcon size={18} weight="bold" aria-hidden="true" /><span id={`${triggerNameId}-label`}>{F.trigger}</span>{" "}<kbd id={`${triggerNameId}-shortcut`} ref={hint} suppressHydrationWarning />
     </button>
     {dialogHost ? createPortal(<dialog ref={dialog} className="command-finder" aria-label={own ? F.dialogOwn : F.dialog} onClose={closed}
       onClick={event => { if (event.target === event.currentTarget) close(); }}>

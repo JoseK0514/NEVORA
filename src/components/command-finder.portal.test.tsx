@@ -40,3 +40,31 @@ for(const [lang,label] of [['en','Search'],['es','Buscar']])it(`includes the vis
   expect(button.props['aria-keyshortcuts']).toBe('Meta+K Control+K');
   expect(button.props['aria-haspopup']).toBe('dialog');
 });
+
+// WCAG 2.5.3 (axe 4.14 label-content-name-mismatch): axe reads the trigger's on-screen text by joining its text nodes with
+// no separator, splits both texts into words at anything that is not a letter or digit, and needs the visible words to
+// appear in the name. Without a space between the label and the hint the visible text read "SearchCtrl K" ("searchctrl",
+// "k"), which is not in "Search Ctrl K" ("search", "ctrl", "k"). The hint is filled on the device: ⌘K on Apple, Ctrl K on
+// other fine pointers, nothing on touch.
+type Node={type?:unknown;props?:{id?:string;children?:actualReact.ReactNode}};
+const words=(text:string)=>text.normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim().split(/\s+/).filter(Boolean);
+const startsWith=(name:string[],visible:string[])=>visible.every((word,index)=>name[index]===word);
+it('the words in a text joined without a space are not in the spoken name (the failure this guards against)',()=>{
+  expect(startsWith(words('Search Ctrl K'),words('Search'+'Ctrl K'))).toBe(false);
+});
+for(const [lang,label] of [['en','Search'],['es','Buscar']])for(const hint of ['Ctrl K','⌘K',''])it(`the ${lang} trigger's visible text starts its accessible name with the hint "${hint}"`,()=>{
+  host.lang=lang;rs.stubGlobal('document',{querySelector:()=>null});
+  const button=CommandFinder({role:'OWNER'}).props.children[0] as Node&{props:{'aria-labelledby':string;children:actualReact.ReactNode}};
+  const children=actualReact.Children.toArray(button.props.children) as Node[];
+  const shortcutId=(children.find(child=>child.type==='kbd') as Node).props!.id;
+  // The text each child puts on screen, as the browser lays it out once the effect has filled the hint.
+  const text=(child:Node|string|number):string=>typeof child==='string'||typeof child==='number'?String(child)
+    :child.type==='kbd'?hint:typeof child.type==='string'?(actualReact.Children.toArray(child.props?.children) as Node[]).map(text).join(''):'';
+  const byId=new Map(children.filter(child=>typeof child==='object'&&child.props?.id).map(child=>[child.props!.id,text(child)]));
+  const visible=children.map(text).join('');
+  const name=button.props['aria-labelledby'].split(' ').map(id=>(byId.get(id)??'').trim()).filter(Boolean).join(' ');
+  expect(byId.get(shortcutId)).toBe(hint);
+  expect(name).toBe(hint?`${label} ${hint}`:label);
+  expect(words(visible)).toEqual(words(name));
+  expect(startsWith(words(name),words(label))).toBe(true);
+});

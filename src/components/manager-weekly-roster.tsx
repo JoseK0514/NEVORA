@@ -152,7 +152,7 @@ function liveState(shift: RosterShift, employeeId: string, today: Today | null, 
 export type RosterB = {
   sub: ReactNode; actions: ReactNode; location: ReactNode;
   weekState: { text: string; tone: "due" | "ok" | "glass" } | null;
-  toPlan: { id: string; href: string; title: string; detail: string; action: string; label: string }[];
+  toPlan: { id: string; href: string; title: string; detail: string; action: string }[];
   notes?: ReactNode;
   /** Nov 9, 2026: the week's coverage minutes (schedule health), null while unknown. */
   coverage?: CoverageMinutes | null;
@@ -611,7 +611,8 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
       {b.notes ? <div className="b-notes">{b.notes}</div> : null}
       {b.toPlan.length ? <BCard id="schedule-locations-to-plan" label={t.cantSeeYet}><BList label={t.cantSeeYet}>{b.toPlan.map(row =>
         // Phase 8 (a.md #33): the warning glyph is for failures; a week the team can't see yet is the amber "not seen" glyph.
-        <BRow key={row.id} lead={<BIcon tone="amber"><EyeSlashIcon weight="bold" /></BIcon>} title={row.title} sub={row.detail} href={row.href} label={row.label}
+        // WCAG 2.5.3 (Dec 1, 2026): the row is named by what it shows (title, line, action), with no aria-label that differs.
+        <BRow key={row.id} lead={<BIcon tone="amber"><EyeSlashIcon weight="bold" /></BIcon>} title={row.title} sub={row.detail} href={row.href}
           end={<span className="b-link">{row.action}<CaretRightIcon size={16} weight="bold" aria-hidden="true" /></span>} chevron={false} />)}</BList></BCard> : null}
       {shiftBoard ? <CoverHost weekStart={shiftBoard.weekStart} returnTo={rosterView}>
         <BoardCoverage board={shiftBoard.board} returnTo={rosterView} standalone />

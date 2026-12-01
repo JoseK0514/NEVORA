@@ -181,7 +181,7 @@
 :is(#c-root, html) .c-exp .c-exp__mapping p { font-size: 0.8125rem; line-height: 1.125rem; color: var(--c-grey); }
 :is(#c-root, html) .c-exp .c-exp__mapping select { appearance: none; -webkit-appearance: none; padding-right: 36px; }
 /* Saving a provider file layout is a secondary action here: Create export stays the page's one primary. */
-:is(#c-root, html) .c-exp .c-exp__mapping button[class*="__primary"] { min-height: 44px; border: 0; border-radius: 8px; background: #FFFFFF; box-shadow: inset 0 0 0 1px var(--c-field); color: var(--c-ink); font-family: inherit; font-weight: 500; font-size: 0.9375rem; line-height: 1.25rem; opacity: 1; }
+:is(#c-root, html) .c-exp .c-exp__mapping button[class*="__primary"] { min-height: 44px; border: 0; border-radius: 8px; background: var(--b-btn-surface); box-shadow: inset 0 0 0 1px var(--c-field); color: var(--c-ink); font-family: inherit; font-weight: 500; font-size: 0.9375rem; line-height: 1.25rem; opacity: 1; }
 :is(#c-root, html) .c-exp .c-exp__mapping button[class*="__primary"]:disabled { box-shadow: none; background: var(--c-neutral-bg); color: var(--c-faint); }
 :is(#c-root, html) .c-exp .c-exp__close .c-exp__legacy :is(button, .button) { min-height: 44px; }
 
@@ -253,8 +253,8 @@ html body .page-frame:has(.c-pay-tabs) > .section-tabs { display: none !importan
 /* R4: one secondary button: white, a 1px grey ring, ink 15/500 (no teal outline). Page-scoped until the kit restyles
  * .c-btn--secondary the same way. */
 :is(#c-root, html) :is(.c-pay, .c-pset, .c-exp) .c-btn--secondary { box-shadow: inset 0 0 0 1px var(--c-field); color: var(--c-ink) !important; font-weight: 500; }
-:is(#c-root, html) :is(.c-pay, .c-pset, .c-exp) .c-btn--secondary:hover:not(:disabled):not([aria-disabled="true"]) { background: #F7F8F8; }
-:is(#c-root, html) :is(.c-pay, .c-pset, .c-exp) .c-btn--secondary:active:not(:disabled):not([aria-disabled="true"]) { background: #EDEEEF; }
+:is(#c-root, html) :is(.c-pay, .c-pset, .c-exp) .c-btn--secondary:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--b-btn-surface-hover); }
+:is(#c-root, html) :is(.c-pay, .c-pset, .c-exp) .c-btn--secondary:active:not(:disabled):not([aria-disabled="true"]) { background: var(--b-btn-surface-press); }
 :is(#c-root, html) :is(.c-pay, .c-pset, .c-exp) .c-btn--secondary:disabled { box-shadow: none; }
 
 /* R5: a list card's section label sits above the card (13/500 grey, 16px in, 8px over the card); 32px between groups. */
@@ -306,7 +306,7 @@ html body .page-frame:has(.c-pay-tabs) > .section-tabs { display: none !importan
 :is(#c-root, html) .c-pay .c-pay__icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; color: var(--c-ink2); transition: background-color 120ms ease-out; }
 :is(#c-root, html) .c-pay .c-pay__icon-btn .c-ic { width: 20px; height: 20px; }
 :is(#c-root, html) .c-pay .c-pay__icon-btn:active { background: var(--c-neutral-bg); }
-@media (hover: hover) { :is(#c-root, html) .c-pay .c-pay__icon-btn:hover { background: #F7F8F8; color: var(--c-ink); } }
+@media (hover: hover) { :is(#c-root, html) .c-pay .c-pay__icon-btn:hover { background: var(--b-btn-surface-hover); color: var(--c-ink); } }
 @media (prefers-reduced-motion: reduce) { :is(#c-root, html) .c-pay .c-pay__icon-btn { transition: none; } }
 @media (max-width: 599px) {
   /* Phones: the name and its line take the full width, and View and Download sit on their own line under them. (They
@@ -326,16 +326,16 @@ html body .page-frame:has(.c-pay-tabs) > .section-tabs { display: none !importan
 /* Closing F1 (NV-255): the section count is the kit's teal-50 count pill (12.5px 700) at every width, with no inner span
    (the desktop band layer styles a label's first span as the 17px title). */
 /* Premium pass (Nov 21, 2026; Jose's board pick 1): a count beside a section title is a grey numeral, not a teal pill. */
-:is(#c-root, html) .c-pay .c-pay__sec .c-pay__count { display: inline; margin-left: 8px; padding: 0; border-radius: 0; background: none; color: #6A7176; font-size: 0.8438rem; line-height: 1.125rem; font-weight: 600; font-variant-numeric: tabular-nums; vertical-align: baseline; }
+:is(#c-root, html) .c-pay .c-pay__sec .c-pay__count { display: inline; margin-left: 8px; padding: 0; border-radius: 0; background: none; color: var(--b-grey); font-size: 0.8438rem; line-height: 1.125rem; font-weight: 600; font-variant-numeric: tabular-nums; vertical-align: baseline; }
 :is(#c-root, html) .c-pay .c-pay__sec .c-pay__count * { color: inherit; font: inherit; }
 
 /* Closing F1 (NV-081): an unopened period's quiet "Prepare" pill and the disclosure caret (turns when open). */
-:is(#c-root, html) .c-pay .c-row .c-pay__rowpill { flex: none; display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; background: #F0F2F3; color: #3F464B; font-size: 0.875rem; line-height: 1.125rem; font-weight: 600; white-space: nowrap; }
+:is(#c-root, html) .c-pay .c-row .c-pay__rowpill { flex: none; display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; background: var(--b-quiet); color: var(--b-ink2); font-size: 0.875rem; line-height: 1.125rem; font-weight: 600; white-space: nowrap; }
 /* Sweep 1: at large text a row's words never run under its pill. The text keeps at least 7.5rem (it has more at normal
  * size from 320 up, so nothing moves there); when that and the pill don't fit, the pill drops to its own line. */
 :is(#c-root, html) .c-pay .c-row:has(> .c-pay__rowpill) { flex-wrap: wrap; }
 :is(#c-root, html) .c-pay .c-row:has(> .c-pay__rowpill) > .c-row__main { min-width: 7.5rem; }
-:is(#c-root, html) .c-pay .c-row .c-pay__caret { flex: none; width: 16px; height: 16px; margin-left: 4px; color: #6A7176; transition: rotate 150ms ease-out; }
+:is(#c-root, html) .c-pay .c-row .c-pay__caret { flex: none; width: 16px; height: 16px; margin-left: 4px; color: var(--b-grey); transition: rotate 150ms ease-out; }
 :is(#c-root, html) .c-pay .c-row[aria-expanded="true"] .c-pay__caret { rotate: 180deg; }
 @media (prefers-reduced-motion: reduce) { :is(#c-root, html) .c-pay .c-row .c-pay__caret { transition: none; } }
 
