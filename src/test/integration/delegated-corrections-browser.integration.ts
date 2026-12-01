@@ -197,11 +197,15 @@ it('R4 reads paged revision 101 history and finalized same-day absence records t
    await page.getByRole('button',{name:/Fictional Read Worker/}).filter({visible:true}).first().click();
    await inspector.getByRole('button',{name:'Ver ausencia',exact:true}).first().click();
    const mobileRecord=inspector.getByRole('region',{name:'Ver ausencia',exact:true});
-   await mobileRecord.getByText('Called before the morning shift.',{exact:true}).waitFor();
+   const reason=mobileRecord.getByText('Called before the morning shift.',{exact:true});
+   await reason.waitFor();
    await mobileRecord.getByText('Aviso recibido',{exact:true}).waitFor();
    await page.evaluate(()=>{document.documentElement.style.fontSize='200%';});
    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true);
+   await reason.scrollIntoViewIfNeeded();
    const mobile=resolve(dir,'finalized-absence-'+width+'.png');await page.screenshot({path:mobile,fullPage:false});captures.push(mobile);
+   await mobileRecord.getByRole('button',{name:'Cerrar',exact:true}).press('Enter');
+   await mobileRecord.waitFor({state:'hidden'});
   }
   checks.push('Spanish phone shows the finalized record at 390 and 320 pixels with 200% text and no horizontal overflow.');
   expect(errors).toEqual([]);complete=true;
