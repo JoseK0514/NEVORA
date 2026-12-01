@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "date": "2026-12-01",
   "scope": "Development web source only. Module availability and hosted services require separate acceptance. Native and production deployment are separate.",
-  "sourceSha": "b8120e432a73ff8f3bfdcdcafe17e7fef6e20b3a",
-  "applicationHash": "99dbf5c9140e22360eb2b589b9bc4d3e742a86329aa6b15a14fdcc9efebf5134",
+  "sourceSha": "4dca81cdfd7d4f3c395f2113b17a09a4bc035de5",
+  "applicationHash": "8072c8c13a664d31f9ee5afc77d5c63f9595707c760f114ad77f4096efa46658",
   "sourceIndex": {
     "path": "docs/guides/web/sources.json",
     "sha256": "11e7e3865b4f123805c664967ef91d2e050caa3e85fe0fbfe6000a7842176b56"
@@ -91,11 +91,11 @@
         },
         {
           "path": "src/components/delegated-time-correction-form.tsx",
-          "sha256": "aeb90f5caba7a5ec61c5e44e77272c61f8d19051373148e343ed2a4e94f3cbdf"
+          "sha256": "ba23530ebdf4dcab960686aca064d8aa8514646e6e7f962f3affac3e5f7f373a"
         },
         {
           "path": "src/lib/payroll-export/service.ts",
-          "sha256": "a140db4ac8d4ee8ebd9a79520dfd6696e9bdbc3ea07a6baf1913496572901743"
+          "sha256": "e4345414c2889e3358e92320c2f5e8fd0faecac9319b99dd2cdd35edf5a0839e"
         },
         {
           "path": "src/lib/payroll/documents.ts",
@@ -119,7 +119,7 @@
         },
         {
           "path": "src/app/app/schedule/edit/page.tsx",
-          "sha256": "e721b919341663a124d81eacf4941ec4b0998bb4e95285e3ab1087a020180e3e"
+          "sha256": "4b75fe47751cf034d40fdadcc5d4ee70b01306043674fec0814ce7f964fe7ab2"
         },
         {
           "path": "src/components/company-access/scoped-shift-sheet.tsx",
@@ -231,11 +231,11 @@
         },
         {
           "path": "src/components/edit-location-form.tsx",
-          "sha256": "f691732ef5ce3663b279371ee23c3d23529a34efb1005d28a0a19f89d3acd5f7"
+          "sha256": "ed415f7e0db8ff677feea55f5eafb191aeaf6653ad1c7ae53ab506a13635cdcb"
         },
         {
           "path": "src/components/location-retirement-copy.ts",
-          "sha256": "7950e98bed188751b5f996f851bc67e9c6b9e004d94e9407631accaa9296687a"
+          "sha256": "dacbcc826625e86fd3f52b16b67b80f3d6d780b1e87818b9672cf351c6784d7c"
         },
         {
           "path": "src/app/app/settings/activity/activity-copy.ts",
@@ -264,7 +264,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/owner.pdf",
-        "sha256": "7202febf9520184fd3617883bee72b1d7c1ad4d515f94978f96e511add0261c4",
+        "sha256": "c92a56fc51c4308a71bbfdd0e192e029dfe03fe5f70b2a8b97ccb1b6a6421413",
         "pageCount": 11
       }
     },
@@ -330,7 +330,7 @@
         },
         {
           "path": "src/components/delegated-time-correction-form.tsx",
-          "sha256": "aeb90f5caba7a5ec61c5e44e77272c61f8d19051373148e343ed2a4e94f3cbdf"
+          "sha256": "ba23530ebdf4dcab960686aca064d8aa8514646e6e7f962f3affac3e5f7f373a"
         },
         {
           "path": "src/lib/payroll/source-coverage.ts",
@@ -338,7 +338,7 @@
         },
         {
           "path": "src/app/app/schedule/edit/page.tsx",
-          "sha256": "e721b919341663a124d81eacf4941ec4b0998bb4e95285e3ab1087a020180e3e"
+          "sha256": "4b75fe47751cf034d40fdadcc5d4ee70b01306043674fec0814ce7f964fe7ab2"
         },
         {
           "path": "src/components/company-access/scoped-shift-sheet.tsx",
@@ -374,7 +374,7 @@
         },
         {
           "path": "src/lib/company-access/employee-profile.server.ts",
-          "sha256": "d1c2f26becfdc6639ab32ae0f285a7550422104b177370f8976f33001f1232e0"
+          "sha256": "dbf49a4df85a0038ecf74eff0e89c4c9a8d069988182c411cbea38f7a4a86993"
         },
         {
           "path": "src/app/app/reports/christmas-bonus/page.tsx",
@@ -399,7 +399,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/manager-lead.pdf",
-        "sha256": "11b17048d699b11288d8368ff0a7fd9681d6c7d5d94694a067498b05c6cd4079",
+        "sha256": "f7651ecd5493dc1f084449f9adddee0291a51e4dcaca1c36eb5687ddd092e780",
         "pageCount": 5
       }
     },
@@ -518,7 +518,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/employee.pdf",
-        "sha256": "dd85f8dc6d972dfc868598220eb48f6a23cbcff18273d35b5469d5d49a3e9642",
+        "sha256": "ec63bb83950a3674c712027fc55242c0577d3d7caa5bd90b92f533b7ba4d7374",
         "pageCount": 4
       }
     },
@@ -693,7 +693,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/rondo.pdf",
-        "sha256": "1ea77ad17bb2c8342b8511d0cc7d8a3d2e8bf0f570b94e35b4c4b8126bd31cc9",
+        "sha256": "01a5f9290552c39ee5b48a8ae00f658d42c4dd7b04a68d32297dae62f9abf22e",
         "pageCount": 5
       }
     },
@@ -763,7 +763,7 @@
         },
         {
           "path": "db/migrations/order.ts",
-          "sha256": "bbfeee8eb71d3d8d1e9589c1fd4e03e22c8af16fd1311a306ea3bdbbf86f03a5"
+          "sha256": "0cabb1c6709df79a5f94f23e6641bd4839a47e0535f196508501bf19e6ee0ee2"
         },
         {
           "path": "scripts/release-build.mjs",
@@ -947,7 +947,7 @@
         },
         {
           "path": "src/test/integration/release1-migrations.integration.ts",
-          "sha256": "9f655eb0c3cc5b54b7ef619381c063fb701726a7dce64002aa3ca85086f3ae21"
+          "sha256": "f0d6a2589bfecc108d9c6b3ab16fbb3a557b8dfa15e4973a788898b251c8ac69"
         },
         {
           "path": "scripts/rehearsal/2026-11-18-development-baseline.json",
@@ -956,7 +956,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/developer.pdf",
-        "sha256": "128b4c62349a3cb8aba319f1966deb39c8be78a8a0bc87cdfba706404fe3ab3c",
+        "sha256": "17b270991b926f19adf9e4238dc0a5a6810149c9973a85c290427b1a76449009",
         "pageCount": 7
       }
     },
@@ -1130,7 +1130,7 @@
         },
         {
           "path": "src/test/integration/release1-migrations.integration.ts",
-          "sha256": "9f655eb0c3cc5b54b7ef619381c063fb701726a7dce64002aa3ca85086f3ae21"
+          "sha256": "f0d6a2589bfecc108d9c6b3ab16fbb3a557b8dfa15e4973a788898b251c8ac69"
         },
         {
           "path": "scripts/rehearsal/2026-11-18-development-baseline.json",
@@ -1159,7 +1159,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/operations.pdf",
-        "sha256": "0e6a2af2d37bd50e1fc63115d8167b208f60879631bffa0c37b3bda84ac41fe5",
+        "sha256": "263793ddd185a528a96ad4e8cc8fa2d5bf99a3b59484acce225dc227d948a7ef",
         "pageCount": 7
       }
     }
