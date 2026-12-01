@@ -1,5 +1,5 @@
-import {recordedByDay} from '@/lib/reports/recorded-days';
 'use client';
+import {recordedByDay} from '@/lib/reports/recorded-days';
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {announceFailure,clearsProtectedData,denialOf,failureRecovery,nevoraFailure} from '@/lib/http/nevora-failure';
 import {announceOfflineHeld,offlineListener, visibleWindowBlur} from '@/lib/offline-hold';
