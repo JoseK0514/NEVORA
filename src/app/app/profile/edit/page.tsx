@@ -42,7 +42,8 @@ export default async function EditOwnProfile({searchParams}: {searchParams?: Pro
       <EmployeeAccountFrame title={copy.edit} back={back} className="em-contact-page">
         {hero}
         <div className="b-keep eb-keep em-contact"><CorpCard><CorpBody>
-          <p className="em-contact__ended">{copy.sessionEnded}</p>
+          <h2 className="em-contact__ended" id="employee-contact-session-ended" tabIndex={-1}>{copy.sessionEnded}</h2>
+          <FocusOnArrival targetId="employee-contact-session-ended" />
           <BButtonLink href={`/login?ended=1&returnTo=${encodeURIComponent(EMPLOYEE_CONTACT_PATH)}`}>{copy.signIn}</BButtonLink>
         </CorpBody></CorpCard></div>
       </EmployeeAccountFrame>

@@ -253,7 +253,10 @@ it('retires an open Employee memo after restriction and contact details after cr
   await other.waitForURL(app.url+'/login');
   await page.bringToFront();
   await phone.waitFor({state:'detached'});
-  await page.getByRole('heading',{name:'Your session ended',exact:true}).waitFor();
+  const ended=page.getByRole('heading',{name:'Your session ended',exact:true});
+  await ended.waitFor();
+  await expect.poll(()=>ended.evaluate((element:HTMLElement)=>document.activeElement===element)).toBe(true);
+  expect(await page.getByRole('link',{name:'Sign in again',exact:true}).getAttribute('href')).toContain('returnTo=%2Fapp%2Fprofile%2Fedit');
  }finally{await browser.close();await app.close();}
 });
 
