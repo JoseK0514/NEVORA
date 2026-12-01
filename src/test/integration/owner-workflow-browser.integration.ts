@@ -34,10 +34,15 @@ it('hides Save staffing and hours after a confirmed save until a new edit', asyn
       const staffing = form.locator('details:has(#coverage-staffing) > summary');
       const minimum = form.locator('input[name="staffing-loc-1"]');
       const save = form.getByRole('button', { name: 'Save staffing and hours', exact: true });
+      async function changeMinimum(key: 'ArrowUp' | 'ArrowDown', expected: string) {
+        await minimum.click();
+        await minimum.press(key);
+        expect(await minimum.inputValue()).toBe(expected);
+      }
       await staffing.click();
       expect(await save.isVisible(), 'opened without editing').toBe(false);
       const next = String(Number(await minimum.inputValue()) + 1);
-      await minimum.fill(next);
+      await changeMinimum('ArrowUp', next);
       await save.focus();
       await page.keyboard.press('Enter');
       await form.locator('.c-rf-saved').getByText('Scheduling rules saved.', { exact: true }).waitFor();
@@ -58,7 +63,7 @@ it('hides Save staffing and hours after a confirmed save until a new edit', asyn
       await staffing.click();
       expect(await minimum.inputValue()).toBe(next);
       expect(await save.isVisible(), 'reopened without editing').toBe(false);
-      await minimum.fill(String(Number(next) + 1));
+      await changeMinimum('ArrowUp', String(Number(next) + 1));
       await save.waitFor();
       await form.screenshot({ path: `${evidence}/${engine}-edited.png` });
       await staffing.click();
@@ -67,11 +72,11 @@ it('hides Save staffing and hours after a confirmed save until a new edit', asyn
       await staffing.click();
       expect(await minimum.inputValue()).toBe(String(Number(next) + 1));
       await save.waitFor();
-      await minimum.fill(next);
+      await changeMinimum('ArrowDown', next);
       expect(await save.isVisible(), 'edit reverted to the saved value').toBe(false);
 
       const retryValue = String(Number(next) + 1);
-      await minimum.fill(retryValue);
+      await changeMinimum('ArrowUp', retryValue);
       const settingsUrl = page.url();
       let failedRequests = 0;
       await page.route(settingsUrl, async (route: {
