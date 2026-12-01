@@ -13,6 +13,7 @@ these fixes, then for Codex to run CI and merge once everything passes.
 | This note | `03e179704`, updated in the last commit (docs only) |
 | Owner Profile micro-interactions | `9ba90f461` (Jose asked for a full inspection, then all fixes) |
 | Merge of `nevora-release-ready` (`13ef8bb27`) | `c3827e81a`: two conflicts resolved, see below; the branch now merges into `nevora-release-ready` with no conflicts |
+| Owner Profile waiting states | `b24780aa9` (Jose asked for a waiting-state inspection, then all fixes) |
 | Into `nevora-release-ready` | merges cleanly (release-ready is merged in at `c3827e81a`) |
 
 UI and CSS only: no server, data contract, migration, payroll, tax, legal, billing or privacy wording change.
@@ -66,6 +67,31 @@ then the failure in `rgb(180, 35, 24)` with focus on Español; every other check
 Not changed: the Employee Profile's language control shares the hook and has the same `disabled` focus drop; worth
 the same one-line fix in its own change.
 
+## Owner Profile waiting states (`b24780aa9`)
+
+Inspected with the server slowed (page data held 3–4 s, first load on a throttled connection), as the Owner, phone and
+desktop. Found and fixed:
+
+| Finding | Fix | Files |
+|---|---|---|
+| Profile → Edit (Edit, Phone, Email), More (back), Privacy/Terms and the desktop account menu's "Your profile" showed nothing for the whole wait | `NavigationLink` gains opt-in `waits`: the link keeps its pressed tint (Back and Edit dim), sets `aria-busy`, and lights the shell's existing progress bar (`.c-nav-pending` → `.c-progress`) until the page arrives. Turned on only for those links (`QuietNav back.waits`, `QuietRow waits`, `CorpBackLink waits`) | `navigation-link.tsx`, `quiet/quiet.tsx`, `corp/corp-client.tsx`, `legal/account-privacy-links.tsx`, `app-shell.tsx`, `manager-profile*.tsx`, `b-motion.css` |
+| Edit had no placeholder; Change password borrowed Profile's ("Loading profile…") | `profile/edit/loading.tsx` and `profile/password/loading.tsx`, with `profile-edit` and `password` shapes (Owner and Employee) and Spanish loading lines | `corp/corp-client.tsx`, `shell-copy.ts` |
+| Offline, pressing Edit fell through to the browser's blank offline page, which stayed after reconnecting | A `waits` link pressed offline stays on the page and sends `nv:offline-link`; the shell's offline line says "You’re offline. That page opens when you’re back online." for 5 s (EN/ES) | `navigation-link.tsx`, `app-shell.tsx`, `shell-copy.ts` |
+| Phone: Profile's placeholder showed the shell header, then the page replaced it with Profile's band | In `@layer nv-b`, the Profile, Edit and Change password placeholders hide the header (a B rule showed it for any band) | `owner-b-shell.css` |
+| Edit: Cancel could leave mid-save | Cancel is an `aria-disabled` button while the save is on its way (the save gives up after 20 s). Change password's Cancel stays: its request has no time limit | `employee-core-profile-form.tsx`, `team-forms.css` |
+
+Checks: `tsc`, `oxlint` pass; full unit suite 17,785 passed, 2 failed before fixes: `legal-pages.test.tsx` (its
+`next/link` mock lacked `useLinkStatus`; mock updated, 32/32 pass) and `manual-publication.test.ts` (see below);
+touched areas after the last change 244/244. Browser re-run: every move shows its pressed look at once and the
+progress bar from 0.5 s; Change password and Edit placeholders in place; offline press stays on Profile with the
+line; Profile's placeholder no longer shows the header on a phone. Rams quick_review: 6 flags, 3 fixed (`aria-busy`
+on the waiting link, a focusable `aria-disabled` Cancel, Change password's Cancel left available), 3 not applicable.
+
+**Guide publication must be rebuilt.** `src/test/manual-publication.test.ts` pins `docs/guides/web/publication` to the
+whole application's content hash, so it fails on this branch since `d808c926b` (release-ready passes). The build needs
+the pinned Playwright 1.62.1 (`tools/ci-browser-runtime`); this container has 1.63.0, so Claude didn't rebuild it.
+No guide wording changed. Rebuild once the branch is in place (step 3 below).
+
 ## Checks run (Claude's container, Dec 1, 2026)
 
 - `npx tsc --noEmit -p .`: pass.
@@ -108,7 +134,9 @@ CI (`.github/workflows/ci.yml`) runs on push to `development`, `main`, `claude-c
 ```bash
 git fetch origin claude/eager-meitner-wioy6k codex/nevora-round-4-fixes nevora-release-ready
 git switch codex/nevora-round-4-fixes
-git merge --ff-only origin/claude/eager-meitner-wioy6k     # ae3130486 -> fixes, release-ready merge, this note
+git merge --ff-only origin/claude/eager-meitner-wioy6k     # ae3130486 -> fixes, release-ready merge, waiting states, this note
+node scripts/manuals/build-manuals.mjs --date 2026-12-01      # rebuild the guide publication for the new source
+git add docs/guides/web/publication && git commit -m "Rebuild guide publication"
 npm ci && npm run typecheck && npm run lint && npm test     # same steps as CI's validate job
 git push origin codex/nevora-round-4-fixes
 # Open the PR codex/nevora-round-4-fixes -> nevora-release-ready as for #58/#59. Merge when CI is green;
