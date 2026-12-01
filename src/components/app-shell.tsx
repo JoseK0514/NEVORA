@@ -164,7 +164,7 @@ function useOfflineHeldAt(online: boolean) {
 }
 
 /** Owner Profile waiting states (Dec 1, 2026): a waiting link pressed offline stays on its page; for a few seconds the
- * offline line says why (the page opens once back online), then returns to what it said. */
+ * offline line asks the user to reconnect and open the link again. */
 function useOfflineLinkHeld(online: boolean) {
   const [held, setHeld] = useState(false);
   useEffect(() => {

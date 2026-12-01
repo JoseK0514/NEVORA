@@ -15,7 +15,7 @@ type Props=Omit<ComponentProps<typeof NextLink>,'legacyBehavior'|'passHref'>&{
   * leaving the app for the browser's offline page. Opt-in, so pages adopt it one at a time. */
  waits?:boolean;
 };
-/** Sent when a waiting link is pressed offline; the shell's offline line says the page opens once back online. */
+/** Sent when a waiting link is pressed offline; the shell asks the user to reconnect and open it again. */
 export const OFFLINE_LINK_EVENT='nv:offline-link';
 function Waiting(){
  const {pending}=useLinkStatus(),mark=useRef<HTMLSpanElement>(null);
