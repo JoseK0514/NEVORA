@@ -37,6 +37,7 @@ import type {DeletionFormState} from '@/app/app/account/delete/actions';
 import {logout} from '@/app/login/actions';
 import './account.css';
 import { BRetryButton } from "../owner-b/b-retry-button";
+import {CalendarLinkField, CalendarManageCard} from './calendar-parts';
 
 /* Employee phones, Direction B, the Account group (mock e-profile, e-calendar, e-alerts, e-delete). Each screen draws the
  * read, state and commands its page already owns; the corporate layout beside it is what tablets and desktop show. */
@@ -159,52 +160,50 @@ export const CALENDAR_PROVIDERS = [
 type CalendarBProps = Omit<CalendarClientState, 'pendingKind'> & {pendingKind?: CalendarCommand['kind'] | null; onCommand: (kind: CalendarCommand['kind']) => void; onCopy: () => void; onRetry: () => void;
   confirmation: {kind: 'ROTATE' | 'REVOKE'; generation: string | null} | null; open: string | null; onOpen: (id: string | null) => void;
   onAsk: (kind: 'ROTATE' | 'REVOKE', button: HTMLButtonElement) => void; onCancel: () => void; onConfirm: () => void;
-  feedbackRef?: RefObject<HTMLDivElement | null>; confirmRef?: RefObject<HTMLDivElement | null>; resetRef?: RefObject<HTMLButtonElement | null>; revokeRef?: RefObject<HTMLButtonElement | null>};
+  feedbackRef?: RefObject<HTMLParagraphElement | null>; confirmRef?: RefObject<HTMLDivElement | null>; resetRef?: RefObject<HTMLButtonElement | null>; revokeRef?: RefObject<HTMLButtonElement | null>};
 
-/** Add to calendar (board E-Calendar): the link card with its status chip, what it does, the keep-it-private note and the
- * one primary action; the setup steps per calendar app; Reset and Revoke, each reviewed first. Same client owner. */
+/** Add shifts to your calendar (board E-Calendar): "Your calendar link" with its status chip, the keep-it-private note,
+ * the one-time link and the card's one main action; the setup steps per calendar app; Manage link (Get a new link, Turn off
+ * link), each reviewed first. Every message about the link is the card's own status line, present from the first render.
+ * Same client owner: the last status stays on screen while a check or a command runs. */
 export function EmployeeCalendarB({status, url, paused, busy, notice, pendingKind, onCommand, onCopy, onRetry, confirmation, open, onOpen, onAsk, onCancel, onConfirm, feedbackRef, confirmRef, resetRef, revokeRef}: CalendarBProps) {
-  const available = !paused && status && 'authority' in status, active = available && status.state === 'active', unknown = !!pendingKind;
+  const available = !paused && status && 'authority' in status, active = available && status.state === 'active';
+  // A request whose result is unknown, once nothing is running: only Retry original request is offered.
+  const recovering = !!pendingKind && !busy;
   const copy = accountCopy(usePortalLang()), t = copy.calendar, c = copy.common;
   const back = useAccountBack({href: '/app/more', label: c.more});
-  const currentUrl = active ? url : null, confirmationCurrent = active && !busy && !unknown && confirmation && confirmation.generation === status.generation;
+  // The button pressed last keeps its place and focus while its command runs (aria-disabled, no second press).
+  const [pressed, setPressed] = useState<string | null>(null);
+  const currentUrl = active ? url : null, confirmationCurrent = active && !busy && !recovering && confirmation && confirmation.generation === status.generation;
   // Final polish, round 2 (M2): a setting's state in a card header has one look, the chip: teal while it is on ("Active",
   // "On"), grey while it is off or unavailable, as on Alerts on this device. (Final review C, row 16, drew "Off" as words.)
   const chip = !available ? null : active ? <BChip tone="teal">{t.active}</BChip> : <BChip>{status.state === 'revoked' ? t.turnedOff : t.off}</BChip>;
+  // One line for every message: the state while there is no status to show, else the latest event (one per event).
+  const line = paused ? t.paused : busy && !notice ? t.saving : !status ? t.checking : !available ? status.state === 'unauthorized' ? t.unauthorized : t.failed : notice;
+  // The card's standing explanation, while no event message says it already.
+  const standing = !available || notice ? null : recovering ? t.unknown : active ? currentUrl ? null : t.shownOnce : status.state === 'revoked' ? t.revoked : null;
+  const main = !available ? null : busy ? pressed ? {label: pressed, run: () => {}} : null
+    : recovering ? {label: t.retry, run: onRetry}
+    : active ? currentUrl ? {label: t.copy, run: onCopy} : null
+    : status.canIssue ? {label: t.create, run: () => onCommand('ISSUE')} : null;
   return <BScreen back>
     <BHero back={back} title={t.title} titleId="b-calendar-title" sub={t.sub} />
     <BStack>
-      <section className="b-card" aria-labelledby="b-calendar-heading" aria-busy={busy}>
+      <section className="b-card" aria-labelledby="b-calendar-heading">
         <div className="b-card__h"><h2 id="b-calendar-heading">{t.subscription}</h2>{chip}</div>
         <div className="eb-body">
-          {paused ? <p className="b-state" role="status">{t.paused}</p> : busy ? <p className="b-state" role="status">{t.saving}</p> : !status ? <p className="b-state" role="status">{t.checking}</p> : !available ? <>
-            <p className="b-state" role="status">{status.state === 'unauthorized' ? t.unauthorized : t.failed}</p>
-            {status.state === 'unauthorized' ? <BButtonLink href="/login" kind="teal" full>{c.signIn}</BButtonLink> : <BRetryButton kind="quiet" full onClick={onRetry}>{c.tryAgain}</BRetryButton>}
-          </> : <>
-            {/* Phase 9 (spec 2.2): privacy information is the kit's teal callout with ShieldCheck (no circle in a tint). */}
-            <BCallout tone="teal" icon="privacy" title={t.privateTitle}>{t.privateText}</BCallout>
-            {active && <p className="eb-help-note">{t.calendarDelay} <Link className="eb-help-note__a" href="/app/schedule">{t.currentSchedule}</Link></p>}
-            {unknown ? <p className="eb-para">{t.unknown}</p>
-              : active ? currentUrl ? <div className="eb-in">
-                <label className="eb-label" htmlFor="b-calendar-link">{t.linkLabel}</label>
-                <textarea className="eb-input eb-input--area" id="b-calendar-link" readOnly spellCheck={false} autoComplete="off" value={currentUrl} rows={3} aria-describedby="b-calendar-link-hint" onFocus={event => {
-                  const field = event.currentTarget; field.select();
-                  requestAnimationFrame(() => { if (document.activeElement === field) field.select(); });
-                }} />
-                <p className="eb-hint" id="b-calendar-link-hint">{t.linkHint}</p>
-              </div> : <p className="eb-para">{t.shownOnce}</p>
-              : status.state === 'revoked' ? <p className="eb-para">{t.revoked}</p> : null}
-            {!status.canIssue && !active ? <p className="eb-para">{t.noLocation}</p> : null}
-          </>}
-          {available && !busy && !unknown ? active ? currentUrl ? <BButton kind="teal" big full onClick={onCopy}>{t.copy}</BButton> : null
-            : status.canIssue ? <BButton kind="teal" big full onClick={() => onCommand('ISSUE')}>{t.create}</BButton> : null : null}
+          {/* Phase 9 (spec 2.2): privacy information is the kit's teal callout with ShieldCheck (no circle in a tint). */}
+          {available ? <BCallout tone="teal" icon="privacy" title={t.privateTitle}>{t.privateText}</BCallout> : null}
+          {currentUrl ? <CalendarLinkField id="b-calendar-link" label={t.linkLabel} hint={t.linkHint} url={currentUrl} /> : null}
+          {standing ? <p className="eb-para">{standing}</p> : null}
+          {available && !status.canIssue && !active ? <p className="eb-para">{t.noLocation}</p> : null}
+          <p ref={feedbackRef} id="b-calendar-status" className="eb-para eb-live" role="status" tabIndex={-1}>{line}</p>
+          {main ? <BButton kind="teal" big full keepFocus busy={busy} busyLabel={t.saving} onClick={() => { setPressed(main.label); main.run(); }}>{main.label}</BButton>
+            : status && !paused && !available ? status.state === 'unauthorized' ? <BButtonLink href="/login" kind="teal" full>{c.signIn}</BButtonLink> : <BRetryButton kind="teal" full onClick={onRetry}>{c.tryAgain}</BRetryButton> : null}
         </div>
+        {active ? <p className="eb-help-note">{t.calendarDelay} <Link className="eb-help-note__a" href="/app/schedule">{t.currentSchedule}</Link></p> : null}
       </section>
-      <div ref={feedbackRef} tabIndex={-1} className={notice && !paused ? 'eb-feedback' : 'eb-feedback eb-feedback--empty'}>
-        {notice && !paused ? <BCallout tone="teal" role="status">{notice}</BCallout> : null}
-        {unknown && !paused && !busy && available ? <BButton kind="quiet" full onClick={onRetry}>{t.retry}</BButton> : null}
-      </div>
-      {available && !busy ? <>
+      {available ? <>
         <BCard title={t.providers} id="b-calendar-providers">
           <ul className="b-list">{CALENDAR_PROVIDERS.map(provider => {
             const expanded = open === provider.id, said = t.provider[provider.id];
@@ -223,12 +222,9 @@ export function EmployeeCalendarB({status, url, paused, busy, notice, pendingKin
         {confirmationCurrent ? <div ref={confirmRef} id="b-calendar-link-confirmation" className="b-card" role="group" aria-labelledby="b-calendar-confirm-title" tabIndex={-1}>
           <div className="b-card__h"><h2 id="b-calendar-confirm-title">{confirmation.kind === 'ROTATE' ? t.rotateTitle : t.revokeTitle}</h2></div>
           <div className="eb-body"><p className="eb-para">{confirmation.kind === 'ROTATE' ? t.rotateText : t.revokeText}</p>
-            <div className="eb-btns"><BButton kind="quiet" onClick={onCancel}>{t.keep}</BButton><button type="button" className="b-btn eb-btn-danger" onClick={onConfirm}>{confirmation.kind === 'ROTATE' ? t.newLink : t.turnOff}</button></div></div>
-        </div> : active && !unknown ? <div className="eb-manage">
-          {status.canIssue ? <button ref={resetRef} type="button" className="eb-textbtn eb-textbtn--danger" aria-controls="b-calendar-link-confirmation" aria-expanded={false} onClick={event => onAsk('ROTATE', event.currentTarget)}>{t.newLink}</button> : null}
-          {status.canIssue ? <p className="b-note">{t.oldStops}</p> : null}
-          <button ref={revokeRef} type="button" className="eb-textbtn" aria-controls="b-calendar-link-confirmation" aria-expanded={false} onClick={event => onAsk('REVOKE', event.currentTarget)}>{t.turnOff}</button>
-        </div> : null}
+            <div className="eb-btns"><BButton kind="quiet" onClick={onCancel}>{t.keep}</BButton><button type="button" className="b-btn eb-btn-danger" onClick={() => { setPressed(null); onConfirm(); }}>{confirmation.kind === 'ROTATE' ? t.newLink : t.turnOff}</button></div></div>
+        </div> : active && !recovering ? <CalendarManageCard title={t.manage} newLink={t.newLink} newLinkSub={t.newLinkSub} turnOff={t.turnOff} canIssue={status.canIssue} busy={busy}
+          onAsk={onAsk} resetRef={resetRef} revokeRef={revokeRef} /> : null}
       </> : null}
     </BStack>
   </BScreen>;
@@ -238,18 +234,24 @@ type AlertsBProps = {snapshot: DeviceSnapshot | null; paused: boolean; enabled: 
   onReview(): void; onKeep(): void; onTurnOff(): void; onTest(): void; installMessage?: string; ending?: boolean;
   confirmationRef?: RefObject<HTMLDivElement | null>; feedbackRef?: RefObject<HTMLDivElement | null>; turnOffRef?: RefObject<HTMLButtonElement | null>};
 
-/** Alerts on this device (board E-NotificationSettings): one card with the state chip, what it means and its actions;
- * turning off is reviewed first. The device owner and its commands are the page's own. */
+/** Alerts on this device (board E-NotificationSettings): one card with the state chip, what it means, its messages and
+ * its actions: one solid teal main action (Turn on, Review setup, Add to Home Screen or Check again), Test notification as
+ * a quiet button, Turn off alerts as a quiet red text row; turning off is reviewed first. The state line and the message
+ * line are status regions from the first render. The device owner and its commands are the page's own. */
 export function EmployeeAlertsB({confirmationRef, feedbackRef, turnOffRef, ending, ...p}: AlertsBProps) {
   const s = p.snapshot, allowed = p.enabled && !p.paused && !s?.accessChanged, state = allowed ? s?.state : null, busy = state === 'loading' || state === 'pending', cleanup = !!s?.cleanupPending;
   const lang = usePortalLang(), copy = accountCopy(lang), t = copy.alerts, c = copy.common;
   const back = useAccountBack({href: '/app/notifications', label: c.notifications});
+  // The main button pressed last keeps its place and focus while its request runs (aria-disabled, no second press).
+  const [pressed, setPressed] = useState<string | null>(null);
   const title = !p.enabled ? t.tNotEnabled : p.paused ? t.tPaused : s?.accessChanged ? t.tAccess : !s ? t.tChecking : cleanup ? t.tCleanup : state === 'enabled' ? t.tOn : state === 'denied' ? t.tDenied : state === 'revoked' ? t.tRevoked : state === 'install' ? t.tInstall : state === 'unavailable' ? t.tUnavailable : state === 'error' ? t.tError : busy ? t.tChecking : t.tOff;
   const chip = !p.enabled ? <BChip>{c.unavailable}</BChip> : !allowed || !s || busy ? null : cleanup ? <BChip tone="amber">{c.check}</BChip> : state === 'enabled' ? <BChip tone="teal">{t.on}</BChip> : state === 'denied' ? <BChip tone="red">{t.blocked}</BChip> : state === 'error' || state === 'revoked' ? <BChip tone="amber">{c.check}</BChip> : <BChip>{t.off}</BChip>;
   const settled = allowed && s && !busy && !p.confirm;
-  const primary = settled && (state === 'ready' || state === 'dismissed') ? <BButton kind="teal" big full onClick={p.onEnable}>{state === 'dismissed' ? t.reviewSetup : t.turnOn}</BButton>
-    : settled && state === 'install' && p.canInstall ? <BButton kind="teal" big full onClick={p.onInstall}>{t.addHome}</BButton> : null;
   const recheck = settled && (state === 'error' || state === 'denied' || state === 'unavailable' || cleanup);
+  const main = allowed && s && busy ? pressed ? {label: pressed, run: () => {}} : null
+    : settled && (state === 'ready' || state === 'dismissed') ? {label: state === 'dismissed' ? t.reviewSetup : t.turnOn, run: p.onEnable}
+    : settled && state === 'install' && p.canInstall ? {label: t.addHome, run: p.onInstall}
+    : recheck ? {label: t.checkAgain, run: p.onRefresh} : null;
   const turnOff = settled && (state === 'enabled' || state === 'revoked' || state === 'error' || state === 'denied' && s.server.enabled);
   const test = settled && !cleanup && state === 'enabled' && s.server.localOwned && s.server.testAllowed;
   const text = !p.enabled ? t.xNotEnabled
@@ -257,34 +259,36 @@ export function EmployeeAlertsB({confirmationRef, feedbackRef, turnOffRef, endin
     : s?.accessChanged ? <><Link className="eb-textlink" href="/login">{t.xSignInAgain}</Link>{t.xAccessRest}</>
     : !s || busy ? state === 'pending' ? t.xPending : t.xChecking
     : cleanup ? t.xCleanup : state === 'enabled' ? t.xOn : state === 'denied' ? t.xDenied : state === 'revoked' ? t.xRevoked : state === 'install' ? t.xInstall : state === 'unavailable' ? t.xUnavailable : state === 'error' ? t.xError : state === 'dismissed' ? t.xDismissed : t.xReady;
-  const checking = p.enabled && !p.paused && !s?.accessChanged && (!s || busy);
+  // "Your notifications always stay in NEVORA…" only while alerts are off here (unavailable says it in its own words).
+  const offNote = settled && !cleanup && (state === 'ready' || state === 'dismissed' || state === 'denied' || state === 'install');
+  // Phase 9 (spec 2.2): a message's tone follows the card's chip: amber where it says Check (setup could not finish,
+  // turn-off pending), teal information otherwise. It is the card's own line now, not a callout under the card.
+  const message = allowed && s?.message ? <BCallout tone={cleanup || state === 'error' ? 'amber' : 'teal'}>{cleanup ? deviceAlertsCopy[lang].turnOffPending : state === 'error' ? t.setupFailed : deviceFeedback(s.message, lang)}</BCallout> : null;
+  const installed = allowed && p.installMessage ? <BCallout tone="teal">{deviceFeedback(p.installMessage, lang)}</BCallout> : null;
   return <BScreen back>
     <BHero back={back} title={t.title} titleId="b-alerts-title" sub={t.sub} />
     <BStack>
       {ending ? <BCard><p className="b-state eb-pad" role="status">{c.signingOut}</p></BCard> : <>
-        <section className="b-card" aria-labelledby="b-device-card-title" aria-busy={allowed && (busy || !s)}
+        <section className="b-card" id="b-device-card" tabIndex={-1} aria-labelledby="b-device-card-title"
           data-device-state={!p.enabled ? 'disabled' : p.paused ? 'paused' : s?.accessChanged ? 'denied' : state ?? 'loading'}>
           <div className="b-card__h"><h2 id="b-device-card-title">{t.device}</h2>{chip}</div>
           <div className="b-notice eb-notice"><BIcon tone="grey"><BellIcon weight="bold" /></BIcon><span className="b-notice__tx">
-            <span className="b-notice__t">{title}</span><span className="b-notice__s" role={checking ? 'status' : undefined}>{text}</span></span></div>
+            <span className="b-notice__t">{title}</span><span className="b-notice__s" role="status">{text}</span></span></div>
           {state === 'install' && s ? <p className="eb-para eb-pad">{s.capabilities.requiresStandalone ? t.installSafari : t.installOther}</p> : null}
-          {primary || recheck || test || turnOff || settled && state === 'ready' ? <div className="eb-body eb-body--acts">
-            {primary}
-            {recheck || test ? <div className="eb-btns">{recheck ? <BButton kind="quiet" onClick={p.onRefresh}>{t.checkAgain}</BButton> : null}{test ? <BButton kind="quiet" onClick={p.onTest}>{t.test}</BButton> : null}</div> : null}
-            {turnOff ? <button type="button" ref={turnOffRef} className="b-btn b-btn--full eb-btn-outline-danger" onClick={cleanup ? p.onTurnOff : p.onReview}>{cleanup ? t.retryTurnOff : t.turnOff}</button> : null}
+          <div className="eb-body eb-body--acts eb-alerts-acts">
+            {main ? <BButton kind="teal" big full keepFocus busy={busy} onClick={() => { setPressed(main.label); main.run(); }}>{main.label}</BButton> : null}
+            {test ? <BButton kind="quiet" full onClick={p.onTest}>{t.test}</BButton> : null}
+            {turnOff ? <button type="button" ref={turnOffRef} className="eb-textbtn eb-textbtn--danger" onClick={cleanup ? p.onTurnOff : p.onReview}>{cleanup ? t.retryTurnOff : t.turnOff}</button> : null}
             {settled && state === 'ready' ? <button type="button" className="eb-textbtn" onClick={p.onPostpone}>{t.notNow}</button> : null}
-          </div> : null}
-          {p.enabled ? <BCardNote>{t.xNotEnabled}</BCardNote> : null}
+            <div ref={feedbackRef} tabIndex={-1} className="eb-live" role="status">{message}{installed}</div>
+          </div>
+          {offNote ? <BCardNote>{t.xNotEnabled}</BCardNote> : null}
         </section>
         {allowed && p.confirm && !busy ? <div ref={confirmationRef} className="b-card" tabIndex={-1} role="group" aria-labelledby="b-device-turnoff-title">
           <div className="b-card__h"><h2 id="b-device-turnoff-title">{t.confirmTitle}</h2></div>
-          <div className="eb-body"><p className="eb-para">{t.confirmText1}</p><p className="eb-para">{t.confirmText2}</p>
-            <div className="eb-btns"><BButton kind="quiet" onClick={p.onKeep}>{t.keep}</BButton><button type="button" className="b-btn eb-btn-danger" onClick={p.onTurnOff}>{t.turnOff}</button></div></div>
+          <div className="eb-body"><p className="eb-para">{t.confirmText}</p>
+            <div className="eb-btns"><BButton kind="quiet" onClick={p.onKeep}>{t.keep}</BButton><button type="button" className="b-btn eb-btn-danger" onClick={() => { setPressed(null); p.onTurnOff(); }}>{t.turnOff}</button></div></div>
         </div> : null}
-        <div ref={feedbackRef} tabIndex={-1} className="eb-feedback">{/* Phase 9 (spec 2.2): the note's tone follows the card's chip: amber
-          * where it says Check (setup could not finish, turn-off pending), teal information otherwise. */}
-          {allowed && s?.message ? <BCallout tone={cleanup || state === 'error' ? 'amber' : 'teal'} role="status">{cleanup ? deviceAlertsCopy[lang].turnOffPending : state === 'error' ? t.setupFailed : deviceFeedback(s.message, lang)}</BCallout> : null}
-          {allowed && p.installMessage ? <BCallout tone="teal" role="status">{deviceFeedback(p.installMessage, lang)}</BCallout> : null}</div>
       </>}
     </BStack>
   </BScreen>;

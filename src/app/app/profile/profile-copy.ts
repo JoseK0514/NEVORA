@@ -7,7 +7,7 @@ const en = {
   // src/components/owner-only-notice.tsx:29
   home: 'Home',
   // src/app/app/profile/calendar/page.tsx:7
-  calendar: 'Add to calendar',
+  calendar: 'Add shifts to your calendar',
   // src/app/app/profile/calendar/page.tsx:11
   calendarReason: 'Calendar links are for Employees and Leads',
   // src/app/app/profile/calendar/page.tsx:11
@@ -27,7 +27,7 @@ const es: typeof en = {
   // src/components/owner-only-notice.tsx:29
   home: 'Inicio',
   // src/app/app/profile/calendar/page.tsx:7
-  calendar: 'Añadir al calendario',
+  calendar: 'Añadir turnos a tu calendario',
   // src/app/app/profile/calendar/page.tsx:11
   calendarReason: 'Los enlaces de calendario son para empleados y líderes',
   // src/app/app/profile/calendar/page.tsx:11

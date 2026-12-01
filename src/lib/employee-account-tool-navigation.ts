@@ -45,10 +45,13 @@ export function accountToolFromMenu(tool: Tool, pathname: string | null, query: 
   return `/app/profile/${tool}${name ? '?from=' + name : ''}`;
 }
 
+/** Back to Profile lands on the row that opened the page: Profile focuses `#profile-…` (or its phone screen's `b-profile-…`). */
+const profileRows: Record<Tool, string> = {calendar: '#profile-calendar-link', 'device-alerts': '#profile-alerts-link'};
+
 export function accountToolReturn(tool: Tool, params: AccountToolParams) {
   const {from} = params;
   const origin: Origin = typeof from === 'string' && Object.hasOwn(origins, from)
     ? from as Origin : tool === 'calendar' ? 'more' : 'notifications';
   const query = origin === 'schedule' ? scheduleContext(params).toString() : '';
-  return {href: origins[origin].href + (query ? '?' + query : ''), label: origins[origin].label};
+  return {href: origins[origin].href + (query ? '?' + query : '') + (origin === 'profile' ? profileRows[tool] : ''), label: origins[origin].label};
 }

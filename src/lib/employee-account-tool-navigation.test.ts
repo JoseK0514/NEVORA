@@ -4,8 +4,10 @@ import {accountToolBack} from '../app/app/profile/account-tool-back';
 
 it('returns to the entry with its label in both languages, irrespective of the tool', () => {
   for (const tool of ['calendar', 'device-alerts'] as const) {
-    expect(accountToolBack(tool, {from: 'profile'}, 'en')).toEqual({href: '/app/profile', label: 'Profile'});
-    expect(accountToolBack(tool, {from: 'profile'}, 'es')).toEqual({href: '/app/profile', label: 'Perfil'});
+    // Inspection Dec 1, 2026: back to Profile lands on the row that opened the page, not at the top.
+    const row = tool === 'calendar' ? '#profile-calendar-link' : '#profile-alerts-link';
+    expect(accountToolBack(tool, {from: 'profile'}, 'en')).toEqual({href: '/app/profile' + row, label: 'Profile'});
+    expect(accountToolBack(tool, {from: 'profile'}, 'es')).toEqual({href: '/app/profile' + row, label: 'Perfil'});
     expect(accountToolBack(tool, {from: 'more'}, 'es')).toEqual({href: '/app/more', label: 'Más'});
     expect(accountToolBack(tool, {from: 'notifications'}, 'es')).toEqual({href: '/app/notifications', label: 'Notificaciones'});
   }

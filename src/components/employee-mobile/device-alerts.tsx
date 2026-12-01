@@ -68,9 +68,16 @@ function BrowserDeviceAlertsPage({enabled,back}:{enabled:boolean;back:{href:stri
  const snapshot=owner?.snapshot??null,paused=owner?.paused??false;
  const currentReview=!!review&&!paused&&!owner?.ending&&!snapshot?.accessChanged&&snapshot?.server.ownershipGeneration===review.generation;
  useEffect(()=>{if(currentReview){const review=shown(confirmation.current,bConfirmation.current);review?.focus();review?.scrollIntoView({block:'center'});}},[currentReview]);
- useEffect(()=>{if(!snapshot?.message||snapshot.message===lastMessage.current||paused)return;lastMessage.current=snapshot.message;requestAnimationFrame(()=>{const target=shown(feedback.current,bFeedback.current);target?.focus();target?.scrollIntoView({block:'center'});});},[paused,snapshot?.message]);
+ // A new message: a control in the message's own card that still has focus keeps it (the card's status line announces
+ // the message); focus that fell to the page goes to the message.
+ useEffect(()=>{if(!snapshot?.message||snapshot.message===lastMessage.current||paused)return;lastMessage.current=snapshot.message;requestAnimationFrame(()=>{const target=shown(feedback.current,bFeedback.current),focused=document.activeElement;if(target&&focused instanceof HTMLElement&&focused!==target&&focused!==document.body&&target.closest('.b-card')?.contains(focused))return;target?.focus();target?.scrollIntoView({block:'center'});});},[paused,snapshot?.message]);
+ // When a request ends and the control that started it is gone, focus goes to the card instead of falling to the page.
+ const working=snapshot?.state==='loading'||snapshot?.state==='pending',wasWorking=useRef(false);
+ useEffect(()=>{const ended=wasWorking.current&&!working;wasWorking.current=working;if(!ended)return;requestAnimationFrame(()=>{const focused=document.activeElement;if(!focused||focused===document.body)document.getElementById('b-device-card')?.focus();});},[working]);
  const actions={onEnable:()=>{if(snapshot?.state==='dismissed'){owner?.reopen();return;}owner?.enable();},onRefresh:()=>owner?.refresh(),onPostpone:()=>owner?.postpone(),onInstall:()=>owner?.install(),onReview:()=>setReview({generation:snapshot?.server.ownershipGeneration}),
-  onKeep:()=>{setReview(null);requestAnimationFrame(()=>shown(trigger.current,bTrigger.current)?.focus());},onTurnOff:()=>{if(review&&!currentReview)return;const generation=review?review.generation:snapshot?.cleanupPending?snapshot.cleanupGeneration:snapshot?.server.ownershipGeneration;setReview(null);owner?.turnOff(generation??null);},onTest:()=>owner?.test()};
+  onKeep:()=>{setReview(null);requestAnimationFrame(()=>shown(trigger.current,bTrigger.current)?.focus());},onTurnOff:()=>{if(review&&!currentReview)return;const generation=review?review.generation:snapshot?.cleanupPending?snapshot.cleanupGeneration:snapshot?.server.ownershipGeneration;setReview(null);owner?.turnOff(generation??null);
+   // The review closes as the request starts: focus goes to the alerts card (its state line says what is happening).
+   requestAnimationFrame(()=>document.getElementById('b-device-card')?.focus());},onTest:()=>owner?.test()};
  const view={snapshot,enabled,paused,canInstall:owner?.canInstall??false,confirm:currentReview,installMessage:owner?.installMessage,...actions};
  return <EmployeeAccountFrame className="em-account-tool" title={t.alerts} back={back}>
   <EmployeeAlertsB {...view} ending={!!owner?.ending} confirmationRef={bConfirmation} feedbackRef={bFeedback} turnOffRef={bTrigger}/>
