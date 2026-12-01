@@ -43,7 +43,7 @@ function revokeAfterRead(ex:SqlExecutor,source:string):SqlExecutor{
   return result;
  }};
 }
-it('retains inactive-roster completeness at300,301and601 with exact capture and current-authority denial',async()=>{
+it('retains inactive-roster completeness at 300, 301 and 601 with exact capture',async()=>{
  await roster(300);
  const at300=await readTimecards(owner,period,f.db.executor);expect(at300.state).toBe('ready');
  if(at300.state!=='ready')throw Error('Expected all300 retained cards');expect(at300.cards).toHaveLength(300);
@@ -62,10 +62,19 @@ it('retains inactive-roster completeness at300,301and601 with exact capture and 
  expect(threePages.view.cards.some(c=>c.card.employeeId==='R09-LARGE-0001')).toBe(true);expect(()=>prepareTimecardActionRows(threePages.capture!)).not.toThrow();
  console.log('R09_MEASUREMENT',JSON.stringify({source:'timecards-with-private-capture',totalRows:601,pages:3,elapsedMs,publicDtoBytes:Buffer.byteLength(JSON.stringify(threePages.view))}));
  const self=await readTimecards(employee,period,f.db.executor);expect(self.state).toBe('ready');if(self.state==='ready')expect(self.cards.map(c=>c.card.employeeId)).toEqual(['c34-a']);
+});
+it('refuses an incomplete private capture across 601 timecards',async()=>{
+ await roster(601);
  expect(await readTimecardsWithInternalCapture(owner,period,incompleteCapture(f.db.executor,'nevora_timecard_source','internalCurrentSources'))).toMatchObject({view:{state:'unavailable'},capture:null});
- for(const mode of ['missing','repeated'] as const){const corrupted=corruptPage(f.db.executor,'nevora_timecard_source',mode);
-  expect((await readTimecards(owner,period,corrupted.executor)).state).toBe('unavailable');expect(corrupted.injected()).toBe(true);
-  expect((await readActionCenter(owner,'2026-09-21',corrupted.executor,async()=>[])).state).toBe('unavailable');}
+});
+it.each(['missing','repeated'] as const)('refuses a %s page in Timecards and Things to do across 601 people',async(mode)=>{
+ await roster(601);
+ const corrupted=corruptPage(f.db.executor,'nevora_timecard_source',mode);
+ expect((await readTimecards(owner,period,corrupted.executor)).state).toBe('unavailable');expect(corrupted.injected()).toBe(true);
+ expect((await readActionCenter(owner,'2026-09-21',corrupted.executor,async()=>[])).state).toBe('unavailable');
+});
+it('keeps all 601 timecards available until current authority ends',async()=>{
+ await roster(601);
  const actions=await readActionCenter(owner,'2026-09-21',f.db.executor,async()=>[]);expect(actions.state).toBe('ready');
  expect(await readTimecards(owner,period,revokeAfterRead(f.db.executor,'nevora_timecard_source'))).toEqual({state:'unavailable',reason:'access_denied'});
  await f.q("INSERT INTO employee_sessions(token_hash,employee_id,expires_at) VALUES(repeat('a',64),'c34-owner',clock_timestamp()+interval '1 day')");
