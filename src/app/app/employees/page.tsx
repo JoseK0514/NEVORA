@@ -1,3 +1,4 @@
+import {employeeMemosEnabled} from "@/lib/employee-memos/service.server";
 import { readPageLang } from "@/lib/i18n/page-lang.server";
 import { EMPLOYEES_COPY } from "./employees-copy";
 import {scopedObservation} from '@/lib/company-access/observation';
@@ -39,6 +40,21 @@ export default async function EmployeesPage({ searchParams }: {
   let positions: Awaited<ReturnType<typeof listPositions>>;
   try { positions = await listPositions({ includeInactive: true }); }
   catch { return <OperationalUnavailable lang={lang} title={t.employeesUnavailable} reason="read_failed"/>; }
-  return <ScopedReadFrame observation={scopedObservation(source)}><EmployeeDirectory clockerRecovery={actor.role==='OWNER'} canImport={actor.role==='OWNER'&&rosterImportAvailable()} positions={positions} lang={lang} words={wordPreset((await currentPresentation()).words)[lang]} employees={employees} locations={locations} filters={filters}
-    visibleEmployees={filterDirectoryEmployees(employees, filters, new Map(positions.map(position => [position.id, position.name])))} showAll={(params as DirectorySearchParams).all === '1'} /></ScopedReadFrame>;
+  return (
+    <ScopedReadFrame observation={scopedObservation(source)}>
+      <EmployeeDirectory
+        memos={actor.role==='OWNER' && employeeMemosEnabled()}
+        clockerRecovery={actor.role==='OWNER'}
+        canImport={actor.role==='OWNER' && rosterImportAvailable()}
+        positions={positions}
+        lang={lang}
+        words={wordPreset((await currentPresentation()).words)[lang]}
+        employees={employees}
+        locations={locations}
+        filters={filters}
+        visibleEmployees={filterDirectoryEmployees(employees, filters, new Map(positions.map(position => [position.id, position.name])))}
+        showAll={(params as DirectorySearchParams).all === '1'}
+      />
+    </ScopedReadFrame>
+  );
 }

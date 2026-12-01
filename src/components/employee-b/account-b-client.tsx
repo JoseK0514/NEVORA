@@ -12,7 +12,7 @@ import {CalendarPlusIcon} from '@phosphor-icons/react/dist/ssr/CalendarPlus';
 import {SignOutIcon} from '@phosphor-icons/react/dist/ssr/SignOut';
 import {ClockIcon} from '@phosphor-icons/react/dist/ssr/Clock';
 import {BriefcaseIcon} from '@phosphor-icons/react/dist/ssr/Briefcase';
-import {BButton, BButtonLink, BCallout, BCard, BChip, BHero, BIcon, BScreen, BStack} from '../owner-b/b-kit';
+import {BButton, BButtonLink, BCallout, BCard, BChip, BHero, BIcon, BRow, BScreen, BStack} from '../owner-b/b-kit';
 import {BCardNote} from './parts';
 import {ACCOUNT_LOCALE, accountCopy} from './account-copy';
 import {usePortalLang} from '@/lib/i18n/portal-lang';
@@ -46,7 +46,9 @@ function Field({label, value, help}: {label: string; value: string; help?: strin
 
 /** Profile and settings (board E-Profile): Personal info as label-over-value rows, Display with the language switch,
  * Security. The read is the page's own (one controller for both presentations). */
-export function EmployeeProfileB({state, onRetry, lang, passkeys, policies, ending, name, employeeId}: {
+import { employeeMemos,memoText } from "@/lib/employee-memos/model";
+
+export function EmployeeProfileB({state, onRetry, lang, passkeys, policies, ending, name, employeeId, memos}: {
   state: PrivatePanelState<EmployeeViewSnapshot>; onRetry: () => void; lang: AuthLang; passkeys: boolean; policies: boolean; ending: boolean;
   /** Kept for callers; since Phase 4 (EM-030) the Calendar and alerts card shows for an Employee and a Lead alike. */
   lead?: boolean;
@@ -54,6 +56,7 @@ export function EmployeeProfileB({state, onRetry, lang, passkeys, policies, endi
   name?: string;
   /** The Employee ID this person signs in with, from the page's session (inspection Nov 14, BR-13). Hidden while paused, like Name. */
   employeeId?: string;
+  memos?: boolean;
 }) {
   const ready = !state.paused && state.snapshot?.state === 'ready' && state.snapshot.kind === 'profile' ? state.snapshot : null;
   const denied = state.snapshot?.state === 'unavailable' && state.snapshot.reason === 'access_denied';
@@ -81,6 +84,7 @@ export function EmployeeProfileB({state, onRetry, lang, passkeys, policies, endi
             {denied ? <BButtonLink href="/login" kind="teal" full>{c.signIn}</BButtonLink> : phase === 'unavailable' ? <BRetryButton kind="quiet" full onClick={onRetry}>{c.tryAgain}</BRetryButton> : null}
           </div>}
         </BCard>
+        {memos && !state.paused && !denied ? <BCard id="b-profile-memos"><ul className="b-list"><BRow href={employeeMemos} title={memoText(lang,"My memos","Mis memorandos")} chevron /></ul></BCard> : null}
         {!englishOnlyRelease() && <BCard title={t.display} id="b-profile-display">
           <ul className="b-list"><li className="b-li"><div className="b-row eb-pref">
             <span className="b-row__tx"><span className="b-row__t" id="b-profile-language">{t.language}</span><span className="b-row__s" id="b-profile-language-hint" role={failed ? "status" : undefined}>{failed ? languageCopy.languageFailed : languageCopy.languageHint}</span></span>

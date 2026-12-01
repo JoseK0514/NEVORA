@@ -332,6 +332,14 @@
     "config": "scripts/rehearsal/vitest.fixture-diagnostics.config.mts"
   },
   {
+    "name": "employee-memos",
+    "config": "vitest.employee-memos.config.mts"
+  },
+  {
+    "name": "employee-memos-browser",
+    "config": "vitest.employee-memos-browser.config.mts"
+  },
+  {
     "name": "external-payroll-settings-browser",
     "config": "vitest.external-payroll-settings-browser.config.mts"
   }

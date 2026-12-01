@@ -1,5 +1,6 @@
 'use client';
 
+import {employeeMemos,memoText} from "@/lib/employee-memos/model";
 import {createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode} from 'react';
 import {CalendarCheckIcon} from '@phosphor-icons/react/dist/ssr/CalendarCheck';
 import {ClockIcon} from '@phosphor-icons/react/dist/ssr/Clock';
@@ -404,12 +405,15 @@ export function EmployeeHomeB({snapshot, partial, todos, tasks, week, name, date
         {intro ?? null}
         {/* Review B6 (NV-162, NV-288): Things to do (with its deadlines) comes before a Lead's optional Today's team, so on
           * a phone the to-dos are higher and on desktop the focus order follows the columns (left, then right). */}
-        {todos.length || partial ? <BCard title={t.thingsToDo} id="b-home-todo" count={!todos.length ? undefined : tasks?.exact ? todos.length : reviewCopy(lang).atLeast(todos.length)}
+        {todos.length || partial || snapshot.memoTask ? <BCard title={t.thingsToDo} id="b-home-todo" count={snapshot.memoTask || !todos.length ? undefined : tasks?.exact ? todos.length : reviewCopy(lang).atLeast(todos.length)}
           // Review B2 (NV-037): the link opens Notifications, so it says so.
           link={todos.length > 3 ? {href: '/app/notifications', label: lang === 'es' ? <HomeLabel label={t.allNotifications} compact={t.allNotificationsCompact}/> : t.allNotifications, aria: t.seeAllNotifications} : undefined}>
           <BList>
             {/* Phase 4 (EM-002): the server's order. Phones and tablets show the first three, desktop the first five; a
               * required row outside them is kept (homeTodoPreview). Rows only desktop shows sit in their own list (eb-desk). */}
+            {snapshot.memoTask && <BRow href={employeeMemos+'?view=todo'} title={snapshot.memoTask==='pending'
+              ? memoText(lang,'Review your memos','Revisar tus memorandos')
+              : memoText(lang,'Memos unavailable','Memorandos no disponibles')} chevron />}
             {(todoLists[0]?.rows ?? []).map(todoRow)}
             {partial && !todoLists.length ? sourceRows : null}
           </BList>
@@ -426,7 +430,7 @@ export function EmployeeHomeB({snapshot, partial, todos, tasks, week, name, date
           {weekShown ? <WeekCard week={weekShown} time={!!hoursAuthority} lang={lang}/> : null}
           {weekShown ? <ComingUp week={weekShown} snapshot={snapshot} lead={lead} note={note} lang={lang}/> : note ? <BNote>{note}</BNote> : null}
         </div> : note ? <BNote>{note}</BNote> : null}
-        {!todos.length && !partial ? <BNote>{tasks?.allSet ? t.allSet : reviewCopy(lang).nothingToDo}</BNote> : null}
+        {!todos.length && !partial && !snapshot.memoTask ? <BNote>{tasks?.allSet ? t.allSet : reviewCopy(lang).nothingToDo}</BNote> : null}
       </> : <BCard title={t.nextShift} id="b-home-shift">
         {/* Review F2 (NV-075): the shared state card (icon circle, one line, one teal pill), not a full grey button. */}
         <BState kind={loading ? 'loading' : paused ? (typeof navigator !== 'undefined' && navigator.onLine === false ? 'offline' : 'paused') : denied ? 'locked' : 'failed'} line={waiting}
