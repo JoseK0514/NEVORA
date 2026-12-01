@@ -174,7 +174,7 @@ export function ShiftWeekGrid({ board, dates, today, returnTo, byPersonHref, wee
           </th>;
         })}</tr></thead>
       {board.locations.map(location => <tbody key={location.id}>
-        <tr className="swb__loc"><th scope="colgroup" colSpan={dates.length + 1}>{location.name}</th></tr>
+        <tr className="swb__loc"><th scope="rowgroup" colSpan={dates.length + 1}>{location.name}</th></tr>
         {location.rows.map(row => {
           const label = range(row.startTime, row.endTime), need = Math.max(...row.cells.map(cell => cell.need));
           return <tr key={`${row.startTime}|${row.endTime}`}>
