@@ -48,12 +48,14 @@ it('retires reset A drafts and replies when proof B replaces it in the same tab'
      const a=randomBytes(32).toString('base64url'),b=randomBytes(32).toString('base64url');
      await page.goto(app.url+'/reset-access#proof='+a);
      const proof=()=>page.locator('#reset-proof'),password=()=>page.locator('#reset-password'),confirm=()=>page.locator('#reset-confirm-password');
-     await expect.poll(()=>proof().inputValue()).toBe(a);
+     const waitForProof=(token:string)=>page.waitForFunction((expected:string)=>
+      document.querySelector<HTMLInputElement>('#reset-proof')?.value===expected && location.hash==='',token);
+     await waitForProof(a);
      await password().fill('Fictional original password 123!');await confirm().fill('Fictional original password 123!');
      await page.locator('form button[type="submit"]:visible').click();
      await page.waitForFunction(()=>((window as Window&{__resetWire?:{calls:unknown[]}}).__resetWire?.calls.length)===1);
      await page.evaluate((token:string)=>{location.hash='proof='+token;},b);
-     await expect.poll(()=>proof().inputValue()).toBe(b);
+     await waitForProof(b);
      expect(await password().inputValue(),'Selecting B clears the original password draft').toBe('');
      expect(await confirm().inputValue(),'Selecting B clears the original confirmation draft').toBe('');
      expect(await password().isEnabled(),'B has its own request state').toBe(true);
