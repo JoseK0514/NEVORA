@@ -39,9 +39,9 @@ test('the installed development graph contains none of the vulnerable glob chain
   for (const name of ['braces', 'micromatch', 'fast-glob', 'picomatch']) {
     assert.deepEqual(Object.keys(lock.packages).filter(path => path.endsWith('/' + name)), [], name + ' must be removed, not suppressed');
   }
-  assert.equal(json('tools/eslint-plugin-next/package.json').dependencies.glob, '14.0.4');
+  assert.equal(json('tools/eslint-plugin-next/package.json').dependencies.glob, '14.0.6');
   assert.equal(json('package.json').devDependencies['@nevora/eslint-plugin-next'], 'file:tools/eslint-plugin-next');
-  assert.equal(require('glob/package.json').version, '14.0.4');
+  assert.equal(require('glob/package.json').version, '14.0.6');
   for(const [path,pkg] of Object.entries(lock.packages))if(path.endsWith('/minimatch')&&Number(pkg.version?.split('.')[0])>=7)assert.ok(Number(pkg.version.split('.')[0])>=11,'No affected minimatch7-10 may remain in the installed graph');
 });
 

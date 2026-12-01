@@ -245,7 +245,7 @@
   "securityDependencyUpdate": {
     "date": "2026-11-08",
     "nodemailer": "Production mailer pinned10.4.0 in root.",
-    "glob": "Pinned14.0.4 in the existing local dependency seam.",
+    "glob": "Pinned 14.0.6 in the existing local dependency seam.",
     "typescriptEslint": "Pinned8.72.1; root estree anchor allows npm to enforce minimatch11.0.5 through linked local packages.",
     "retainedRuleBodies": "Unchanged; all original rule/severity and adversarial root-directory tests remain required.",
     "advisories": [
