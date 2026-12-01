@@ -56,7 +56,7 @@ async function memoRead<T>(proof: SessionMutationProof, owner: boolean, build: (
 
 const statuses = `m.id::text,m.revision,m.employee_id AS "employeeId",
   coalesce(m.recipient_name,${personLabel}) AS recipient,m.subject,coalesce(m.incident_date::text, '') AS "incidentDate",
-  m.updated_at::text AS "updatedAt",m.issued_at::text AS "issuedAt",m.state,m.restricted,
+  m.updated_at::text AS "updatedAt",m.issued_at::text AS "issuedAt",m.issued_zone AS "issuedZone",m.state,m.restricted,
   status.receipt,status.viewed,status.replaced,status."responseWaiting",status."reviewPending",
   coalesce(m.attendance_fingerprint<>attendance.fingerprint,false) AS "attendanceChanged"`;
 const statusJoin = `CROSS JOIN LATERAL (SELECT

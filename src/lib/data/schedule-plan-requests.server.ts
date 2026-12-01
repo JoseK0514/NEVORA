@@ -9,6 +9,7 @@ import {safeBuildId} from '../scheduling/build-week';
 import {validateShift} from '../scheduling/validate-shift';
 import {workforcePermissionStatements} from '../workforce/authority.server';
 import {buildGuard,buildUuid,planEmployeeLock,planOpeningColumns,planReceipt,readPlanOpening,type PlanOpening} from './build-week.server';
+import {employeeAllowedLocationsSql} from './employee-schedule';
 import {projectSchedulingSourceSql,type GenerationSource} from './generation-guards';
 import {ManualAssignmentConflictError} from './manual-assignment-validation';
 import {managementSessionStatements} from './management-session';
@@ -21,7 +22,11 @@ import {readTransaction,mutationTransaction} from './transaction-composition';
 import {getWorkspace, workspaceReadGuard} from './workspaces';
 
 type RequestState = 'PENDING'|'WITHDRAWN'|'APPROVED'|'FILLED'|'CLOSED';
-type OwnRequest = PlanOpening & {requestState:RequestState|null;place:string;position:string|null;published:boolean;assignmentExists:boolean;requestable:boolean};
+type AssignmentDetails = Pick<PlanOpening,'date'|'startTime'|'endTime'> & {place:string;position:string|null};
+type OwnRequestInput = PlanOpening & AssignmentDetails & {
+  requestState:RequestState|null;published:boolean;publishedAssignment:AssignmentDetails|null;assignmentExists:boolean;requestable:boolean;
+};
+type OwnRequest = OwnRequestInput & {conflictsWithTimeOff:boolean};
 export type PlanApplicant = {openingId:string;employeeId:string;name:string;active:boolean};
 export type PlanPerson = {id:string;name:string;locationIds:string[];positionIds:string[]};
 
@@ -67,37 +72,46 @@ async function readOwnPlanRequestInputs(proof:SessionMutationProof, workspace:Aw
   const session=employeeSession(proof);
   const guards=[...workspaceReadGuard(workspace),planEmployeeLock(proof.employee.id),...session];
   const results=await readTransaction(executor,[...guards,{
-    text:`WITH openings AS (
+    text:`WITH allowed AS (${employeeAllowedLocationsSql('$1','$3')}), openings AS (
       SELECT `+planOpeningColumns+`,o.starts_at AS "sortTime",l.name AS place,p.name AS position,
       CASE WHEN r.state='PENDING' AND o.starts_at<=clock_timestamp() THEN 'CLOSED' ELSE r.state END AS "requestState",
       ($2 AND (`+employeeCandidate+`)) AS requestable,
-      EXISTS(SELECT FROM schedule_publication_revision_shifts a WHERE a.source_shift_id=r.assignment_id AND a.employee_id=r.employee_id
-        AND a.revision_id=(SELECT latest.id FROM schedule_publication_revisions latest
-          WHERE latest.week_start=o.week_start ORDER BY latest.revision_number DESC LIMIT 1)) AS published,
+      published.assignment IS NOT NULL AS published,published.assignment AS "publishedAssignment",
       EXISTS(SELECT FROM shifts a WHERE a.id=r.assignment_id AND a.employee_id=r.employee_id) AS "assignmentExists"
       FROM schedule_plan_openings o JOIN locations l ON l.id=o.location_id AND l.workspace_id=o.workspace_id
       LEFT JOIN positions p ON p.id=o.position_id AND p.workspace_id=o.workspace_id
       LEFT JOIN schedule_plan_requests r ON r.workspace_id=o.workspace_id AND r.opening_id=o.id AND r.employee_id=$3
+      LEFT JOIN LATERAL (
+        SELECT jsonb_build_object('date',a.date::text,'startTime',left(a.start_time::text,5),'endTime',left(a.end_time::text,5),
+          'place',location.name,'position',a.position_name) AS assignment
+        FROM schedule_publication_revision_shifts a JOIN allowed site ON site.id=a.location_id
+        JOIN locations location ON location.id=site.id AND location.workspace_id=$1
+        WHERE a.source_shift_id=r.assignment_id AND a.employee_id=r.employee_id
+          AND a.revision_id=(SELECT latest.id FROM schedule_publication_revisions latest
+            WHERE latest.week_start=o.week_start ORDER BY latest.revision_number DESC LIMIT 1)
+      ) published ON true
       WHERE o.workspace_id=$1 AND ($5::uuid IS NULL OR o.id=$5)
         AND (r.state IS NOT NULL OR $2 AND (`+employeeCandidate+`))
     )
     SELECT COALESCE((SELECT jsonb_agg(to_jsonb(o)-'sortTime' ORDER BY NOT o."canOpen",o."sortTime",o.id)
       FROM openings o),'[]'::jsonb) AS openings,
-      CASE WHEN EXISTS(SELECT FROM openings WHERE requestable) THEN ${ownPlanSchedulingSource} END AS source`,
+      CASE WHEN EXISTS(SELECT FROM openings WHERE requestable OR "requestState"='PENDING') THEN ${ownPlanSchedulingSource} END AS source`,
     values:[workspace.id,intakeOpen,proof.employee.id,workspace.timeZone,openingId??null],
   },...session]);
-  return results[guards.length][0] as {openings:OwnRequest[];source:GenerationSource|null};
+  return results[guards.length][0] as {openings:OwnRequestInput[];source:GenerationSource|null};
 }
 
-function planRequestValidator(source:GenerationSource, workspaceId:string, employeeId:string, openings:readonly OwnRequest[]) {
-  const dates=openings.filter(opening=>opening.requestable).map(opening=>opening.date).sort();
+const needsRequestValidation = (opening:OwnRequestInput) => opening.requestable || opening.requestState==='PENDING';
+
+function planRequestValidator(source:GenerationSource, workspaceId:string, employeeId:string, openings:readonly OwnRequestInput[]) {
+  const dates=openings.filter(needsRequestValidation).map(opening=>opening.date).sort();
   const facts=mapSchedulingSourceFacts(source,{
     workspaceId,startDate:dates[0],endDate:addDays(dates.at(-1)!,1),retainAdjacentCommitments:true,
   });
   const employee=facts.employees.find(worker=>worker.id===employeeId);
   if (!employee) throw new PlanAssignmentError('This employee is unavailable for this shift.');
   const validate=planRequestValidatorForFacts(facts);
-  return (opening:OwnRequest)=>validate(opening,employee);
+  return (opening:OwnRequestInput)=>validate(opening,employee);
 }
 
 export function planRequestValidatorForFacts(facts:SchedulingSourceFacts) {
@@ -124,8 +138,11 @@ export async function readOwnPlanRequests(proof:SessionMutationProof, intakeOpen
   const validate=source&&planRequestValidator(source,workspace.id,proof.employee.id,openings);
   const visible:OwnRequest[]=[];
   for (const opening of openings) {
-    const requestable=Boolean(opening.requestable&&validate&&validate(opening).canSave);
-    if (opening.requestState!==null||requestable) visible.push({...opening,requestable});
+    const validation=needsRequestValidation(opening) ? validate?.(opening) : undefined;
+    const requestable=opening.requestable && Boolean(validation?.canSave);
+    const conflictsWithTimeOff=opening.requestState==='PENDING' &&
+      Boolean(validation?.blockers.some(issue=>issue.code==='APPROVED_TIME_OFF'));
+    if (opening.requestState!==null||requestable) visible.push({...opening,requestable,conflictsWithTimeOff});
     if (visible.length===150) break;
   }
   return visible;

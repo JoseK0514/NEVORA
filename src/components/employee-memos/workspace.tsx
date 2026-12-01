@@ -8,7 +8,7 @@ import type { ReactNode } from 'react';
 import { CorpBody, CorpButtonLink, CorpCard, CorpPage, CorpRow, CorpRows, CorpSegments, CorpTitle } from '@/components/corp/corp';
 import type { AuthLang } from '@/lib/auth-copy';
 import type { SessionMutationProof } from '@/lib/shift-changes/types';
-import { employeeMemos, isMemoEmployeeId, memoDate, memoHistoryOrigin, memoPreviewView, memoStatus, memoTabs, memoText, ownerMemos, type MemoDirectoryPerson, type MemoSummary, type MemoTab } from '@/lib/employee-memos/model';
+import { employeeMemos, isMemoEmployeeId, memoHistoryOrigin, memoListDate, memoPreviewView, memoStatus, memoTabs, memoText, ownerMemos, type MemoDirectoryPerson, type MemoSummary, type MemoTab } from '@/lib/employee-memos/model';
 import { createMemoIntent, findMemoPeople, listMemos, listMemoTemplates } from '@/lib/employee-memos/service.server';
 import { EmployeeDirectoryFilters, EmployeeSearchInput } from '@/components/employee-directory-filters';
 import { MemoMobileHeader } from './memo-mobile-header';
@@ -66,7 +66,7 @@ export function MemoRecords({ rows, zone, lang, empty, owner, attention = false,
     <div className="memo-record__body">
       <Link href={(owner ? ownerMemos : employeeMemos) + '/' + row.id} prefetch={false}>{row.subject || t('Untitled draft','Borrador sin título')}</Link>
       {showRecipient && <Link href={memoHref(ownerMemos,{ tab:'employees',employee:row.employeeId })} prefetch={false}>{row.recipient}</Link>}
-      <small>{row.issuedAt ? t('Sent','Enviado') : t('Updated','Actualizado')} {memoDate(row.issuedAt ?? row.updatedAt,lang,zone)}</small>
+      <small>{row.issuedAt ? t('Sent','Enviado') : t('Updated','Actualizado')} {memoListDate(row,lang,zone)}</small>
     </div>
     <div className="memo-record__meta">
       {attention && row.attendanceChanged && <span className="memo-tag memo-tag--notice"><WarningCircleIcon size={15} weight="bold" aria-hidden="true" />{t('Attendance changed','Cambió la asistencia')}</span>}
@@ -178,7 +178,7 @@ async function EmployeesTab({ lang, proof, query, selected, directory }: {
         <h2 className="memo-history-title" id="memo-history-title">{historyTitle}</h2>
         {history?.rows.length ? <CorpRows>{history.rows.map(memo=>{
           const timestamp = memo.issuedAt ?? memo.updatedAt;
-          const date = memoDate(timestamp,lang,history.zone);
+          const date = memoListDate(memo,lang,history.zone);
           const status = memoStatus(memo,lang);
           return <li key={memo.id}>
             <CorpRow bold href={memoHref(ownerMemos+'/'+memo.id,{ from:memoHistoryOrigin,q:search,peoplePage:peoplePage || undefined,page:page || undefined })}

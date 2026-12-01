@@ -18,6 +18,7 @@ const text = {
     none: 'There are no shifts available to request right now.',
     allDay: 'All day',
     pending: 'Requested',
+    pendingTimeOff: 'Requested · overlaps approved time off',
     selected: 'Selected · waiting for publication',
     published: 'Scheduled',
     filled: 'Shift filled',
@@ -44,6 +45,7 @@ const text = {
     none: 'Ahora mismo no hay turnos disponibles para solicitar.',
     allDay: 'Todo el día',
     pending: 'Solicitado',
+    pendingTimeOff: 'Solicitado · coincide con días libres aprobados',
     selected: 'Seleccionado · pendiente de publicación',
     published: 'En el horario',
     filled: 'Turno cubierto',
@@ -75,7 +77,7 @@ function requestStatus(row: Request, w: (typeof text)[Language]): {label: string
     case 'APPROVED':
       if (row.published) return {label: w.published, tone: 'green'};
       return row.assignmentExists ? {label: w.selected, tone: 'teal'} : {label: w.closed, tone: 'grey'};
-    case 'PENDING': return {label: w.pending, tone: 'amber'};
+    case 'PENDING': return {label: row.conflictsWithTimeOff ? w.pendingTimeOff : w.pending, tone: 'amber'};
     case 'FILLED': return {label: w.filled, tone: 'grey'};
     case 'CLOSED': return {label: w.closed, tone: 'grey'};
     case 'WITHDRAWN': return {label: w.withdrawn, tone: 'grey'};
@@ -98,9 +100,10 @@ function RequestRow({row, lang, intakeOpen, onStart, onSaved}: {
   const actions = useRef<HTMLDivElement>(null);
   const shiftId = useId();
   const errorId = useId();
+  const shift = row.publishedAssignment ?? row;
   const day = new Intl.DateTimeFormat(lang === 'es' ? 'es-PR' : 'en-US', {
     weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC',
-  }).format(new Date(row.date + 'T12:00:00Z'));
+  }).format(new Date(shift.date + 'T12:00:00Z'));
   const status = requestStatus(row, w);
   const canRequest = row.state === 'REQUESTS' && row.requestable && intakeOpen
     && (!row.requestState || row.requestState === 'WITHDRAWN');
@@ -137,18 +140,18 @@ function RequestRow({row, lang, intakeOpen, onStart, onSaved}: {
     <li className={styles.row}>
       <div className={styles.detail}>
         <div id={shiftId} className={styles.shift}>
-          <time className={styles.date} dateTime={row.date}>{day}</time>
+          <time className={styles.date} dateTime={shift.date}>{day}</time>
           <span className={styles.hours}>
-            {isAllDayRange(row.startTime, row.endTime) ? w.allDay : (
+            {isAllDayRange(shift.startTime, shift.endTime) ? w.allDay : (
               <>
-                <span className={styles.clockTime}><BWhen text={formatTime(row.startTime)} lang={lang}/>{' –'}</span>{' '}
-                <span className={styles.clockTime}><BWhen text={formatTime(row.endTime)} lang={lang}/></span>
+                <span className={styles.clockTime}><BWhen text={formatTime(shift.startTime)} lang={lang}/>{' –'}</span>{' '}
+                <span className={styles.clockTime}><BWhen text={formatTime(shift.endTime)} lang={lang}/></span>
               </>
             )}
           </span>
           <span className={styles.place}>
             <MapPinIcon aria-hidden="true" weight="bold"/>
-            <span>{[row.place, row.position].filter(Boolean).join(' · ')}</span>
+            <span>{[shift.place, shift.position].filter(Boolean).join(' · ')}</span>
           </span>
         </div>
         {status ? <div className={styles.status}><BStatusText dot={status.tone}><span>{status.label}</span></BStatusText></div> : null}

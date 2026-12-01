@@ -9,8 +9,10 @@ import {isValidWeekStart} from '../date-utils';
 import {assertEmployeeViewProof,employeeReadLimits,readEmployeeWorkspace} from './employee-profile.server';
 import {attentionGuards,attentionIntent,type AttentionIntent} from './employee-attention-receipts.server';
 import {employeeAllowedLocationsSql} from './employee-schedule';
+import {pendingOpenShiftConfirmationSql} from './held-edits-sql';
 import {managementSessionStatements} from './management-session';
 import {neonNotificationExecutor} from './notification-transactions';
+import {currentCalloutReleaseSql} from './shift-change-release';
 
 export type EmployeeWeeklyReview=Omit<EmployeeScheduleRead,'shifts'>&{shifts:(EmployeeScheduleRead['shifts'][number]&{positionName?:string|null})[];displayedRevisionId:string|null;acknowledgement:EmployeeAcknowledgementState;intent:AttentionIntent|null;readIntent:AttentionIntent|null;read:boolean;publicationChanges:ReturnType<typeof ownPublicationChanges>};
 const unavailable:EmployeeWeeklyReview={state:'unavailable',shifts:[],locations:[],displayedRevisionId:null,acknowledgement:{acknowledged:false,needsAcknowledgement:false},intent:null,readIntent:null,read:false,publicationChanges:[]};
@@ -38,13 +40,22 @@ export async function readEmployeeWeeklyReview(proof:SessionMutationProof,weekSt
     rs.location_id AS "locationId",l.address AS "locationAddress",rs.date::text AS date,left(rs.start_time::text,5) AS "startTime",left(rs.end_time::text,5) AS "endTime",
     rs.position_id AS "positionId",rs.position_name AS "positionName",rs.is_designated_lead AS "isDesignatedLead",rs.is_callout_approved AS "isCalloutApproved",'PUBLISHED'::text AS "scheduleStatus"
     FROM schedule_publication_revision_shifts rs JOIN allowed l ON l.id=rs.location_id WHERE rs.employee_id=$2 AND rs.revision_id=(SELECT id FROM latest)
-    ORDER BY rs.date,rs.start_time,rs.source_shift_id LIMIT 501)
+    UNION ALL
+    -- Before the first revision, only unchanged assignments marked as published during migration are visible.
+    SELECT sh.id,sh.schedule_id,sh.employee_id,''::text,s.location_id,l.address,sh.date::text,left(sh.start_time::text,5),left(sh.end_time::text,5),
+     sh.position_id,p.name,sh.is_designated_lead,EXISTS(SELECT 1 FROM shift_callouts c WHERE ${currentCalloutReleaseSql()}),'PUBLISHED'::text
+    FROM shifts sh JOIN schedules s ON s.id=sh.schedule_id JOIN allowed l ON l.id=s.location_id
+    LEFT JOIN positions p ON p.id=sh.position_id AND p.workspace_id=$1
+    WHERE NOT EXISTS(SELECT 1 FROM latest) AND s.week_start=$3::date AND s.status='PUBLISHED' AND sh.employee_id=$2
+     AND sh.legacy_is_published AND NOT ${pendingOpenShiftConfirmationSql()}
+     AND NOT EXISTS(SELECT 1 FROM schedule_pending_edits e WHERE e.shift_id=sh.id AND e.week_start=s.week_start AND e.published_at IS NULL)
+    ORDER BY date,"startTime",id LIMIT 501)
    SELECT EXISTS(SELECT 1 FROM schedule_publication_revision_shifts rs JOIN schedule_publication_revisions r ON r.id=rs.revision_id JOIN allowed l ON l.id=rs.location_id WHERE rs.employee_id=$2 AND r.week_start=$3::date) AS relevant,
     EXISTS(SELECT 1 FROM employee_attention_receipts WHERE workspace_id=$1 AND employee_id=$2 AND source_kind='SCHEDULE' AND source_id=$3::text AND source_version=(SELECT id FROM latest)) AS read,(SELECT id FROM latest) AS "revisionId",(SELECT id FROM ack) AS "acknowledgedRevisionId",
     (SELECT at FROM ack) AS "acknowledgedAt",EXISTS(SELECT 1 FROM confirmed_review) AS "historyAvailable",
     COALESCE((SELECT jsonb_agg(to_jsonb(history_before)) FROM history_before),'[]'::jsonb) AS "historyBefore",
     (SELECT count(*)>0 AND bool_and(EXISTS(SELECT 1 FROM schedules s WHERE s.location_id=l.id AND s.week_start=$3::date AND s.status='PUBLISHED')) FROM allowed l) AS complete,
-    COALESCE((SELECT jsonb_agg(to_jsonb(own)) FROM own),'[]'::jsonb) AS shifts,
+    COALESCE((SELECT jsonb_agg(to_jsonb(own) ORDER BY date,"startTime",id) FROM own),'[]'::jsonb) AS shifts,
     COALESCE((SELECT jsonb_agg(jsonb_build_object('id',id,'shortName',short_name) ORDER BY id) FROM allowed),'[]'::jsonb) AS locations,
     COALESCE((SELECT jsonb_agg(l.id ORDER BY l.id) FROM allowed l WHERE NOT EXISTS(SELECT 1 FROM schedules s WHERE s.location_id=l.id AND s.week_start=$3::date AND s.status='PUBLISHED')),'[]'::jsonb) AS unpublished,
     COALESCE((SELECT jsonb_agg(to_jsonb(before)) FROM before),'[]'::jsonb) AS before,
