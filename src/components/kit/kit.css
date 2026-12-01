@@ -299,11 +299,16 @@ a.nv-row:active { background: var(--nv-inset); }
 .nv-progress[data-tone="review"] .nv-progress__value { color: var(--nv-review-ink); }
 .nv-progress__note { font: var(--nv-t-callout); color: var(--nv-muted); }
 
-/* Figures: money, durations and times read as exact. */
-.nv-figure { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.nv-figure__minor { font-size: .6em; font-weight: 500; color: var(--nv-muted); vertical-align: .5em; }
-.nv-figure__unit { font-size: .72em; font-weight: 500; color: var(--nv-muted); margin-left: 1px; }
-.nv-figure__meridiem { font-size: .7em; font-weight: 500; margin-left: 2px; }
+/* Figures: money, durations and times read as exact. The cents, units and AM/PM stay in proportion to the number but are
+ * never drawn under the 12px floor; the floor is .75rem, so they still grow with the reader's text size. The cents are
+ * raised by three quarters of the gap between the number's size and their own, which keeps their tops level with the
+ * digits' tops whether or not the floor applies (unfloored, that is the original .5em: .75 × .4 = .3 of the number).
+ * --nv-figure-size is the number's size; it is registered so 1em resolves on .nv-figure, not on the cents. */
+@property --nv-figure-size { syntax: '<length>'; inherits: true; initial-value: 0px; }
+.nv-figure { --nv-figure-size: 1em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nv-figure__minor { font-size: max(.75rem, .6em); font-weight: 500; color: var(--nv-muted); vertical-align: calc((var(--nv-figure-size) - 1em) * .75); }
+.nv-figure__unit { font-size: max(.75rem, .72em); font-weight: 500; color: var(--nv-muted); margin-left: 1px; }
+.nv-figure__meridiem { font-size: max(.75rem, .7em); font-weight: 500; margin-left: 2px; }
 
 /* Freshness stamp */
 .nv-fresh { display: inline-flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; font: var(--nv-t-callout); color: var(--nv-muted); }

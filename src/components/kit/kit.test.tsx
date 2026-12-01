@@ -25,6 +25,27 @@ describe("kit tokens", () => {
     }
   });
 
+  it("keeps a figure's cents, units and AM/PM at the 12px floor in rem, in proportion above it", () => {
+    const rule = (name: string) => css.match(new RegExp(`\\.nv-figure__${name} \\{([^}]*)\\}`))?.[1] ?? "";
+    const sizeAt = (name: string, numberPx: number, rootPx = 16) => {
+      const match = rule(name).match(/font-size: max\(\.75rem, ([\d.]+)em\)/);
+      expect(match, name).not.toBeNull();
+      return Math.max(0.75 * rootPx, Number(match![1]) * numberPx);
+    };
+    // The number's sizes in use: callout/label 13–15, headline 16–17, corp figure 20, title-2 22, figure 28–30.
+    for (const numberPx of [13, 14, 15, 16, 17, 20, 22, 28, 30]) {
+      for (const name of ["minor", "unit", "meridiem"]) {
+        expect(sizeAt(name, numberPx), `${name} at ${numberPx}px`).toBeGreaterThanOrEqual(12);
+        expect(sizeAt(name, numberPx, 32), `${name} at ${numberPx}px, 200% text`).toBeGreaterThanOrEqual(24);
+      }
+    }
+    expect(sizeAt("minor", 30)).toBeCloseTo(18);
+    expect(sizeAt("unit", 30)).toBeCloseTo(21.6);
+    expect(css).toContain("@property --nv-figure-size { syntax: '<length>'; inherits: true; initial-value: 0px; }");
+    expect(css).toMatch(/\.nv-figure \{ --nv-figure-size: 1em;/);
+    expect(rule("minor")).toContain("vertical-align: calc((var(--nv-figure-size) - 1em) * .75)");
+  });
+
   it("uses only the agreed radii, one muted grey and teal-tinted shadows", () => {
     expect(css).toMatch(/--nv-r-card: 20px; --nv-r-control: 12px; --nv-r-inner: 8px; --nv-r-pill: 999px/);
     expect(css).toContain("--nv-muted: #5F666A");

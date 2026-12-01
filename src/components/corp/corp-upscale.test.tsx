@@ -34,7 +34,7 @@ describe("Nov 1 upscale: section labels, rows and hover", () => {
   it("puts section labels on the card's edge, 8px above the card, at 13/18 500 grey", () => {
     expect(kit).toContain(":is(#c-root, html) .c-section__label { margin: 0 0 -4px; font-size: 13px; line-height: 18px; font-weight: 500;");
     expect(kit).toContain(":is(#c-root, html) .c-sec-label { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 -4px; }");
-    expect(quietBridge).toContain(".q-grp { margin: 32px 16px 8px; font-size: 13px; line-height: 18px; font-weight: 500; color: #6B7075;");
+    expect(quietBridge).toContain(".q-grp { margin: 32px 16px 8px; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--b-grey);");
   });
   it("draws rows 60px for two lines and 52px for one, titles 15/500 and values 15/400 grey", () => {
     expect(kit).toMatch(/\.c-row \{[^}]*min-height: 60px;/);
@@ -46,20 +46,20 @@ describe("Nov 1 upscale: section labels, rows and hover", () => {
     // Employee rows: no 15/600 titles left (20/600 figures stay).
     expect(employeeBridge).not.toMatch(/(strong|dt) \{[^}]*font-size:15px !important; line-height:20px !important; font-weight:600 !important;/);
   });
-  it("gives every clickable row one hover (#F2F4F4) and pressed fill (#EDEEEF), 120ms ease-out, none with reduced motion", () => {
-    expect(kit).toContain("--c-row-hover: #F2F4F4; --c-row-press: #EDEEEF; --c-dur-row: 120ms;");
+  it("gives every clickable row one hover (--b-hover) and pressed fill (--b-press-tint), 120ms ease-out, none with reduced motion", () => {
+    expect(kit).toContain("--c-row-hover: var(--b-hover); --c-row-press: var(--b-press-tint); --c-dur-row: 120ms;");
     expect(kit).toContain("transition: background-color var(--c-dur-row) ease-out;");
     expect(kit).toMatch(/:is\(a, button, label, summary\)\.c-row:hover, [^{]*\{ background: var\(--c-row-hover\); \}/);
     expect(kit).toMatch(/:is\(a, button, label, summary\)\.c-row:active, [^{]*\{ background: var\(--c-row-press\); transition: none; \}/);
     expect(kit).not.toContain("background: #F7F8F8; transition-duration");
-    expect(quietBridge).toContain(".q-row:hover { background: #F2F4F4; }");
+    expect(quietBridge).toContain(".q-row:hover { background: var(--b-hover); }");
   });
 });
 
 describe("Nov 1 upscale: calm Employee statuses", () => {
   it("retires the blue tokens and draws Employee amber and blue pills as grey text", () => {
     for (const sheet of [kit, employeeBridge]) expect(sheet).not.toMatch(/#EAF0FD|#1D4ED8|--c-blue/i);
-    expect(employeeBridge).toMatch(/#employee-mobile\[data-nv-corp\] \.c-pill:is\(\.c-pill--amber, \.c-pill--blue\) \{\s*height:auto; padding:0; gap:0; border-radius:0; background:none; color:#6B7075; font-size:13px; line-height:18px; font-weight:500;/);
+    expect(employeeBridge).toMatch(/#employee-mobile\[data-nv-corp\] \.c-pill:is\(\.c-pill--amber, \.c-pill--blue\) \{\s*height:auto; padding:0; gap:0; border-radius:0; background:none; color:var\(--b-grey\); font-size:13px; line-height:18px; font-weight:500;/);
     // The pill keeps its words and its class (a page passes the same markup); only its look changes.
     // Phase 9 (spec 1.1): `blue` is the kit's quiet status words (b-status), the class kept.
     expect(html(<CorpPill tone="blue">Correction</CorpPill>)).toBe('<span class="c-pill c-pill--blue b-status">Correction</span>');
