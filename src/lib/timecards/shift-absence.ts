@@ -14,6 +14,7 @@ export type ShiftAbsenceCommand = AbsenceSelection & {
   decision: AbsenceDecision;
 };
 export type ShiftAbsenceDetail = {
+  readOnly?: boolean;
   startAt: string;
   endAt: string;
   timeZone: string;
@@ -60,13 +61,13 @@ export function parseShiftAbsenceCommand(value: unknown): ShiftAbsenceCommand {
 }
 
 export function parseShiftAbsenceDetail(value: unknown): ShiftAbsenceDetail {
-  if (!object(value) || !(value.notice === null || isNotice(value.notice)) || !(value.reason === null || note(value.reason))
+  if (!object(value) || !(value.readOnly === undefined || typeof value.readOnly === 'boolean') || !(value.notice === null || isNotice(value.notice)) || !(value.reason === null || note(value.reason))
     || typeof value.timeZone !== 'string' || !Array.isArray(value.leave) || value.leave.length > 100) throw Error('Invalid absence detail');
   const startAt = instant(value.startAt);
   const endAt = instant(value.endAt);
   Temporal.Instant.from(startAt).toZonedDateTimeISO(value.timeZone);
   if (Temporal.Instant.compare(startAt, endAt) >= 0) throw Error('Invalid absence interval');
-  return {startAt, endAt, timeZone: value.timeZone, notice: value.notice,
+  return {...(value.readOnly === undefined ? {} : {readOnly: value.readOnly}), startAt, endAt, timeZone: value.timeZone, notice: value.notice,
     noticeAt: value.noticeAt === null ? null : instant(value.noticeAt), reason: value.reason,
     leave: value.leave.map(row => {
       if (!object(row) || !uuid(row.id) || (row.kind !== 'SICK' && row.kind !== 'VACATION')) throw Error('Invalid approved leave');

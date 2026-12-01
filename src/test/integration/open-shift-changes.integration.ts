@@ -707,3 +707,86 @@ it('clears a reservation when the Owner removes the pending assignment', async (
     await saveOpenShiftOwnerConfirmation(f.owner, false, f.db.executor);
   }
 });
+
+it('rejects a 41st exact-window opening without a receipt and preserves independent windows', async () => {
+  const f=await createOpenShiftFixture(true);
+  try {
+    const ex=f.db.executor, week='2037-01-05';
+    const row={locationId:'loc-1',date:week,startTime:'08:00',endTime:'12:00',positionId:'barista',people:40};
+    const save=async(rows:typeof row[],mode:'reconcile'|'add-one'='reconcile',operation=randomUUID(),planWeek=week)=>{
+      const review=await previewBuildWeek(f.owner,planWeek,rows,ex);
+      return saveBuildWeek(f.owner,planWeek,rows,review.version,operation,ex,mode);
+    };
+    await save([row]);
+    const operation=randomUUID();
+    await expect(save([{...row,people:1}],'add-one',operation)).rejects.toThrow('BUILD_WEEK_LIMIT');
+    await expect(save([{...row,people:1}],'add-one',operation)).rejects.toThrow('BUILD_WEEK_LIMIT');
+    expect(await f.q('SELECT result FROM schedule_plan_receipts WHERE id=$1',[operation])).toEqual([]);
+    expect(savedPrivateDraft(week,(await readBuildWeek(f.owner,week,undefined,ex)).snapshot.openings,'loc-1')?.rows[0].people).toBe(40);
+    for(const independent of [{...row,locationId:'loc-2'},{...row,date:'2037-01-06'},
+      {...row,startTime:'13:00',endTime:'17:00'}]) {
+      const review=await previewBuildWeek(f.owner,week,[independent],ex);
+      expect(await saveBuildWeek(f.owner,week,[independent],review.version,randomUUID(),ex)).toEqual({added:40});
+    }
+    const anyPosition=[{...row,positionId:null,people:1}];
+    const anyReview=await previewBuildWeek(f.owner,week,anyPosition,ex);
+    expect(await saveBuildWeek(f.owner,week,anyPosition,anyReview.version,randomUUID(),ex,'add-one')).toEqual({added:1});
+    expect(await save([{...row,date:'2037-01-12'}],'reconcile',randomUUID(),'2037-01-12')).toEqual({added:40});
+  } finally {await f.db.dispose();}
+});
+
+it('serializes the 40th opening and replays its receipt across retries and double-clicks', async () => {
+  const f=await createOpenShiftFixture(true);
+  try {
+    const ex=f.db.executor,week='2037-01-19';
+    const row={locationId:'loc-1',date:week,startTime:'08:00',endTime:'12:00',positionId:'barista',people:39};
+    const preview=await previewBuildWeek(f.owner,week,[row],ex);
+    await saveBuildWeek(f.owner,week,[row],preview.version,randomUUID(),ex);
+    const one=[{...row,people:1}],review=await previewBuildWeek(f.owner,week,one,ex),operation=randomUUID();
+    const save=()=>saveBuildWeek(f.owner,week,one,review.version,operation,ex,'add-one');
+    expect(await Promise.all([save(),save()])).toEqual([{added:1},{added:1}]);
+    expect(await save()).toEqual({added:1});
+    const next=await previewBuildWeek(f.owner,week,one,ex);
+    const results=await Promise.allSettled([0,1].map(()=>saveBuildWeek(f.owner,week,one,next.version,randomUUID(),ex,'add-one')));
+    expect(results.every(result=>result.status==='rejected' && String(result.reason).includes('BUILD_WEEK_LIMIT'))).toBe(true);
+    expect(await f.q('SELECT sum(remaining)::integer AS total FROM schedule_plan_openings')).toEqual([{total:40}]);
+    expect(await f.q('SELECT count(*)::integer AS total FROM schedule_plan_receipts')).toEqual([{total:2}]);
+    const racingWeek='2037-02-02',racingRow={...row,date:racingWeek};
+    const initial=await previewBuildWeek(f.owner,racingWeek,[racingRow],ex);
+    await saveBuildWeek(f.owner,racingWeek,[racingRow],initial.version,randomUUID(),ex);
+    const racingOne=[{...racingRow,people:1}],racingReview=await previewBuildWeek(f.owner,racingWeek,racingOne,ex);
+    const raced=await Promise.allSettled([0,1].map(()=>saveBuildWeek(f.owner,racingWeek,racingOne,racingReview.version,randomUUID(),ex,'add-one')));
+    expect(raced.filter(result=>result.status==='fulfilled')).toHaveLength(1);
+    const rejected=raced.find(result=>result.status==='rejected');
+    expect(rejected?.status==='rejected' && String(rejected.reason).includes('BUILD_WEEK_CHANGED')).toBe(true);
+    expect(await f.q('SELECT sum(remaining)::integer AS total FROM schedule_plan_openings WHERE week_start=$1',[racingWeek])).toEqual([{total:40}]);
+    expect(await f.q('SELECT count(*)::integer AS total FROM schedule_plan_receipts')).toEqual([{total:4}]);
+  } finally {await f.db.dispose();}
+});
+
+it('includes posted demand in the limit and reduces a visible oversized legacy private draft to 40', async () => {
+  const f=await createOpenShiftFixture(true);
+  try {
+    const ex=f.db.executor,week='2037-01-26';
+    const row={locationId:'loc-1',date:week,startTime:'20:00',endTime:'24:00',positionId:'barista',people:40};
+    const preview=await previewBuildWeek(f.owner,week,[row],ex);
+    await saveBuildWeek(f.owner,week,[row],preview.version,randomUUID(),ex);
+    const [opening]=(await readBuildWeek(f.owner,week,undefined,ex)).snapshot.openings;
+    await movePlanOpening(f.owner,opening.id,'REQUESTS',ex);
+    const one=[{...row,endTime:'00:00',people:1}],review=await previewBuildWeek(f.owner,week,one,ex);
+    await expect(saveBuildWeek(f.owner,week,one,review.version,randomUUID(),ex,'add-one')).rejects.toThrow('BUILD_WEEK_LIMIT');
+    await f.q("UPDATE schedule_plan_openings SET state='PRIVATE'");
+    await f.q(`INSERT INTO schedule_plan_openings(workspace_id,id,location_id,week_start,date,position_id,start_time,end_time,starts_at,time_zone,capacity,remaining,created_by)
+      SELECT workspace_id,$1,location_id,week_start,date,position_id,start_time,'00:00',starts_at,time_zone,1,1,created_by
+      FROM schedule_plan_openings WHERE id=$2`,[randomUUID(),opening.id]);
+    const draft=savedPrivateDraft(week,(await readBuildWeek(f.owner,week,undefined,ex)).snapshot.openings,'loc-1')!;
+    expect(draft.rows).toEqual([{days:[0],startTime:'20:00',endTime:'00:00',positionId:'barista',people:41}]);
+    const independent=[{...row,locationId:'loc-2'}];
+    const independentReview=await previewBuildWeek(f.owner,week,independent,ex);
+    expect(await saveBuildWeek(f.owner,week,independent,independentReview.version,randomUUID(),ex)).toEqual({added:40});
+    expect(savedPrivateDraft(week,(await readBuildWeek(f.owner,week,undefined,ex)).snapshot.openings,'loc-1')?.rows[0].people).toBe(41);
+    const reduced=await previewBuildWeek(f.owner,week,[row],ex,draft.revision);
+    expect(await saveBuildWeek(f.owner,week,[row],reduced.version,randomUUID(),ex,'reconcile',draft.revision)).toEqual({added:0,removed:1});
+    expect(savedPrivateDraft(week,(await readBuildWeek(f.owner,week,undefined,ex)).snapshot.openings,'loc-1')?.rows[0].people).toBe(40);
+  } finally {await f.db.dispose();}
+});

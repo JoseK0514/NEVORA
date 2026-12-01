@@ -659,3 +659,89 @@ it('keeps all seven dates and the selected location when inspecting shifts on de
     }
   });
 });
+
+it('keeps the 40-spot opening limit understandable and lets Owners reduce a legacy oversized draft', async () => {
+  const evidence=process.env.NEVORA_OWNER_INBOX_EVIDENCE;
+  if (!evidence) throw Error('Select an external Owner browser evidence directory.');
+  const runtime=createRequire(resolve('tools/ci-browser-runtime/package.json'))('playwright');
+  await withOwnedTestResources(async defer=>{
+    const app=await createOwnedNextApp(evidence,{production:true,portalHttpsOrigin:OWNED_COLLAB_ORIGIN});
+    defer(()=>app.close());
+    await seedOwnedApp(app.database.executor);
+    const q=(text:string,values:unknown[]=[])=>app.database.executor.query({text,values});
+    const proxy=await startOwnedTlsProxy({[OWNED_COLLAB_ORIGIN]:app.url});
+    defer(()=>proxy.close());
+    for(const [engine,width,lang,week] of [['chromium',1440,'en','2037-03-02'],['webkit',390,'es','2037-03-09']] as const) {
+      await q(`INSERT INTO user_language_preferences(employee_id,language) VALUES('QAOWNER',$1)
+        ON CONFLICT(employee_id) DO UPDATE SET language=EXCLUDED.language`,[lang]);
+      const browser=await runtime[engine].launch();
+      try {
+        const context=await browser.newContext({proxy:{server:proxy.server},ignoreHTTPSErrors:true,
+          serviceWorkers:'block',viewport:{width,height:900},reducedMotion:'reduce',hasTouch:width===390});
+        await context.addCookies([{name:AUTH_LANG_COOKIE,value:lang,url:OWNED_COLLAB_ORIGIN}]);
+        const page=await context.newPage();
+        page.setDefaultTimeout(25000);
+        const visit=(path:string)=>page.goto(OWNED_COLLAB_ORIGIN+path,{waitUntil:'load'});
+        await visit('/login');
+        await page.getByLabel(AUTH_COPY[lang].employeeId,{exact:true}).fill('QAOWNER');
+        await page.getByLabel(AUTH_COPY[lang].password,{exact:true}).fill(TEST_PASSWORD);
+        await page.getByRole('button',{name:AUTH_COPY[lang].signIn,exact:true}).click();
+        await page.waitForURL((url:URL)=>url.pathname==='/app');
+        const plan='/app/schedule/build-week?week='+week+'&locationId=loc-1';
+        await visit(plan);
+        const row=page.getByRole('group',{name:lang==='es'?'Turno 1':'Shift 1',exact:true});
+        await row.getByLabel(lang==='es'?'Días':'Days',{exact:true}).selectOption('specific');
+        await row.getByLabel(lang==='es'?'Inicio':'Start',{exact:true}).fill('08:00');
+        await row.getByLabel(lang==='es'?'Fin':'End',{exact:true}).fill('12:00');
+        await row.getByLabel(lang==='es'?'Personas necesarias':'People needed',{exact:true}).fill('40');
+        const review=page.getByRole('button',{name:lang==='es'?'Revisar semana':'Review week',exact:true});
+        await review.click();
+        await page.getByRole('heading',{name:lang==='es'?'Revisar por localidad':'Review by location',exact:true}).waitFor();
+        await page.getByRole('button',{name:lang==='es'?'Guardar borrador':'Save draft',exact:true}).click();
+        await page.getByRole('heading',{name:lang==='es'?'40 turnos guardados en borrador':'40 draft openings saved',exact:true}).waitFor();
+        const count=()=>q(`SELECT sum(remaining)::integer AS total FROM schedule_plan_openings
+          WHERE week_start=$1 AND location_id='loc-1' AND state='PRIVATE'`,[week]);
+        expect(await count()).toEqual([{total:40}]);
+        const receipts=await q('SELECT count(*)::integer AS total FROM schedule_plan_receipts');
+        await visit('/app/schedule/new?week='+week+'&locationId=loc-1');
+        await page.getByRole('switch',{name:lang==='es'?'Dejar sin asignar':'Leave unassigned'}).check();
+        await page.locator('select[name=date]').selectOption(week);
+        await page.locator('select[name=startTime]').selectOption('08:00');
+        await page.locator('select[name=endTime]').selectOption('12:00');
+        const saveOne=page.getByRole('button',{name:lang==='es'?'Guardar sin asignar':'Save unassigned',exact:true}).filter({visible:true});
+        const message=lang==='es'
+          ?'Ya hay 40 espacios disponibles para esa localidad, fecha, puesto y horario. Reduce los espacios existentes antes de añadir otro.'
+          :'There are already 40 open spots for this location, date, position and time. Reduce the existing spots before adding another.';
+        for(const attempt of [1,2]) {
+          const response=page.waitForResponse((reply:{url():string;request():{method():string}})=>
+            reply.request().method()==='POST' && reply.url().includes('/app/schedule/new'));
+          await saveOne.click();
+          await (await response).finished();
+          await page.getByText(message,{exact:true}).waitFor();
+          expect(await count(),`attempt ${attempt}`).toEqual([{total:40}]);
+          expect(await q('SELECT count(*)::integer AS total FROM schedule_plan_receipts')).toEqual(receipts);
+        }
+        expect(await page.locator('select[name=startTime]').inputValue()).toBe('08:00');
+        expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+        await page.getByText(message,{exact:true}).scrollIntoViewIfNeeded();
+        await page.screenshot({path:`${evidence}/${engine}-opening-limit-${lang}.png`,fullPage:true});
+        // Reproduce historical persisted intent, independently of the fixed writer.
+        await q(`INSERT INTO schedule_plan_openings(workspace_id,id,location_id,week_start,date,position_id,start_time,end_time,starts_at,time_zone,capacity,remaining,created_by)
+          SELECT workspace_id,gen_random_uuid(),location_id,week_start,date,position_id,start_time,end_time,starts_at,time_zone,1,1,created_by
+          FROM schedule_plan_openings WHERE week_start=$1 AND location_id='loc-1' LIMIT 1`,[week]);
+        await visit(plan+'&view=edit');
+        const spots=page.getByLabel(lang==='es'?'Espacios sin asignar':'Unassigned spots',{exact:true});
+        expect(await spots.inputValue()).toBe('41');
+        expect(await spots.getAttribute('max')).toBe('40');
+        await page.screenshot({path:`${evidence}/${engine}-legacy-41-visible-${lang}.png`,fullPage:true});
+        await spots.fill('40');
+        await review.click();
+        await page.getByRole('heading',{name:lang==='es'?'Revisar por localidad':'Review by location',exact:true}).waitFor();
+        await page.getByRole('button',{name:lang==='es'?'Guardar cambios':'Save changes',exact:true}).click();
+        await page.getByRole('heading',{name:lang==='es'?'Borrador actualizado':'Draft updated',exact:true}).waitFor();
+        expect(await count()).toEqual([{total:40}]);
+        await page.screenshot({path:`${evidence}/${engine}-legacy-reduced-40-${lang}.png`,fullPage:true});
+      } finally {await browser.close();}
+    }
+  });
+},600000);

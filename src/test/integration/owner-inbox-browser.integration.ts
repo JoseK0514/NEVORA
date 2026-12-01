@@ -7,6 +7,7 @@ import {seedOwnedApp,seedOwnedScenario,assignOwnedManagerCompanyAccess,TEST_PASS
 import {publishScheduleWithRevision} from './management-api';
 import {businessDate} from '../../lib/business-time';
 import {weekStartFor} from '../../lib/date-utils';
+import {AUTH_LANG_COOKIE} from '../../lib/auth-copy';
 
 it('keeps real Owner coverage first with matching selection, keyboard return and preserved Manager order',async()=>{
  const evidence=process.env.NEVORA_OWNER_INBOX_EVIDENCE;if(!evidence)throw Error('Select explicit external Owner Inbox evidence');await mkdir(evidence,{recursive:true});
@@ -55,6 +56,44 @@ it('keeps real Owner coverage first with matching selection, keyboard return and
       const filename=evidence+'/'+engine+'-'+theme+'-'+width+'-'+scale+'.png';await page.screenshot({path:filename,fullPage:false});captures.push(filename);
      }
      checks.push({engine,actor,name:'Viewport reflow across 7 widths, both themes,100/200 text; viewport captures only'});
+    }
+    if((engine==='chromium'&&actor==='QAOWNER')||(engine==='webkit'&&actor===manager)){
+     // Finish the protected task read before the clock-ins read. Only the task
+     // list is emptied for this boundary test; the attendance reply is real.
+     const spanish=engine==='webkit';
+     await page.setViewportSize({width:spanish?390:1440,height:900});
+     await context.addCookies([{name:AUTH_LANG_COOKIE,value:spanish?'es':'en',url:app.url}]);
+     type HeldResponse={json():Promise<Record<string,unknown>>};
+     type HeldRoute={fetch():Promise<HeldResponse>;fulfill(value:{response:HeldResponse;json?:unknown}):Promise<void>};
+     let releaseClockIns:()=>void=()=>{};
+     const clockInsGate=new Promise<void>(resolve=>{releaseClockIns=resolve;});
+     await page.route('**/api/manager/action-center',async(route:HeldRoute)=>{
+      const response=await route.fetch(),data=await response.json();
+      await route.fulfill({response,json:data.state==='ready'
+       ? {...data,items:[],counts:{total:0,scheduling:0,requests:0,timekeeping:0}} : data});
+     });
+     await page.route('**/api/manager/today',async(route:HeldRoute)=>{
+      const response=await route.fetch();
+      await clockInsGate;
+      await route.fulfill({response});
+     });
+     try {
+      await page.reload({waitUntil:'domcontentloaded'});
+      const waiting=page.locator('.b-statecard[data-kind="loading"] .b-statecard__s');
+      const checking=spanish?'Verificando los ponches de entrada…':'Checking clock-ins…';
+      await waiting.filter({hasText:checking}).waitFor();
+      expect(await page.getByText(spanish?'Estás al día':'You’re all set',{exact:true}).count()).toBe(0);
+      expect(await page.locator('[data-todo-state="clear"]').count()).toBe(0);
+      if(spanish){
+       await page.evaluate(()=>{document.documentElement.style.fontSize='200%';});
+       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true);
+      }
+      const filename=evidence+'/'+engine+'-clock-ins-pending.png';
+      await page.screenshot({path:filename,fullPage:false});captures.push(filename);
+     } finally {releaseClockIns();}
+     await page.locator('#b-todo-not-clocked-in').getByRole('button',{name:/QA OWNERINBOX Blair/}).waitFor();
+     expect(await page.locator('[data-todo-state="clear"]').count()).toBe(0);
+     checks.push({engine,actor,name:'An empty task result stays pending until real clock-ins arrive; the missed punch then appears'});
     }
     await context.close();
    }

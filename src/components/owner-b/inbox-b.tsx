@@ -120,7 +120,7 @@ const HOME_GROUPS: Record<string, string[]> = {
   requests: ["time-off", "swaps", "cant-work", "requests"],
 };
 
-export function InboxB({ ready, families, waiting = [], closed = [], total, exact = true, uncheckedReviews = 0, connection, statusLine, todayFailed, onRefresh, back, later, scoped = false, lang: langProp }: {
+export function InboxB({ ready, families, waiting = [], closed = [], total, exact = true, uncheckedReviews = 0, connection, statusLine, todayFailed, checkingClockIns, onRefresh, back, later, scoped = false, lang: langProp }: {
   /** Signed-in Spanish: the language to draw in (defaults to the person's, from the app layout). */
   lang?: OwnerBLang;
   /** Phase 4 (U03): false when the count is a lower bound (clock-ins unread, or review facts missing): the band says
@@ -129,7 +129,7 @@ export function InboxB({ ready, families, waiting = [], closed = [], total, exac
   ready: Extract<ActionCenter, { state: "ready" }> | null; families: Family[]; waiting?: Group[];
   /** Phase 3 (MG-005): what can't be decided yet (timecards of a pay period still open): one grey card, no count pill. */
   closed?: Group[]; total: number | null; connection: ActionCenterConnection; statusLine: string;
-  todayFailed: boolean; onRefresh: () => void; back: boolean; later?: LaterCounts; scoped?: boolean;
+  todayFailed: boolean; checkingClockIns?: string; onRefresh: () => void; back: boolean; later?: LaterCounts; scoped?: boolean;
 }) {
   const [filter, setFilter] = useState<Filter>("all");
   const lang = useViewLang(langProp), c = ownerBCopy(lang).inbox, t: ReviewCopy = reviewCopy(lang), w: Words = { lang, c };
@@ -145,7 +145,7 @@ export function InboxB({ ready, families, waiting = [], closed = [], total, exac
   // the tabs add up to it. The timecards of a pay period that has ended are approved on Timecards; the band names them
   // after the count, so nothing on the page is outside what the band says.
   const timecards = waiting.filter(group => group.id.endsWith("timecards")).reduce((sum, group) => sum + count(group), 0);
-  const needs = total === null ? null : total === 0 ? exact ? c.nothing : t.notAllChecked : t.needYou(total, exact);
+  const needs = total === null || (total === 0 && checkingClockIns) ? null : total === 0 ? exact ? c.nothing : t.notAllChecked : t.needYou(total, exact);
   const holdMore = !ready && (connection === "loading" || connection === "reconnecting");
   // Attendance and requests can arrive independently. Retry the original destination when its group appears.
   const visibleGroups = [...shown.flatMap(family => family.groups), ...(filter === "all" || filter === "review" ? [...waiting, ...closed] : [])]
@@ -165,7 +165,7 @@ export function InboxB({ ready, families, waiting = [], closed = [], total, exac
     <BHero back={back ? { href: "/app", label: c.home } : undefined} title={c.title} titleId="b-todo-title"
       // Phase 8 (a.md #27): each fact on the band stays whole, so the line breaks only between facts (never "to approve"
       // alone). Final regression review: the kit's facts line (BSegs), so at 320 no line ends on the dot either.
-      sub={needs === null ? undefined : <><BSegs parts={[needs, timecards ? (lang === "es" ? c.timecardsToApprove(timecards) : c.timecardsToApprove(timecards).replace(/ /g, "\u00a0")) : null]} /><span role="status" className="b-sr">{statusLine}</span></>}>
+      sub={!ready ? undefined : <>{needs === null ? null : <BSegs parts={[needs, timecards ? (lang === "es" ? c.timecardsToApprove(timecards) : c.timecardsToApprove(timecards).replace(/ /g, "\u00a0")) : null]} />}<span role="status" className="b-sr">{statusLine}</span></>}>
       {families.length ? <BSeg label={c.show} items={[
         // Review F5 (NV-103): each count is the segmented control's count pill. Batch nav gate and final fixes K: the name is
         // the visible words with CorpCount's spoken space ("All 13"), never an aria-label.
@@ -184,7 +184,8 @@ export function InboxB({ ready, families, waiting = [], closed = [], total, exac
         : cards.length || waiting.length || closed.length ? <>{cards}{/* Review B2 (NV-002): reviews that wait are listed after today's cards. Phase 3
           (MG-005, OW-014): no "· waiting" suffix; what isn't open yet is one grey card at the bottom with no count pill. */}
           {filter === "all" || filter === "review" ? <>{waiting.map(group => <GroupCard key={group.id} group={group} items={items} staffing={staffing} checked={checked} w={w} />)}
-            {closed.map(group => <GroupCard key={group.id} group={group} items={items} staffing={staffing} checked={checked} quiet w={w} />)}</> : null}</> : exact ? <BCard label={c.title}><div className="b-notice"><BDoneMark still /><span className="b-notice__tx"><span className="b-notice__t">{c.allSet}</span><span className="b-notice__s">{c.nothingLine}</span></span></div></BCard>
+            {closed.map(group => <GroupCard key={group.id} group={group} items={items} staffing={staffing} checked={checked} quiet w={w} />)}</> : null}</> : checkingClockIns ? <BCard label={c.clockIns}><BState kind="loading" line={checkingClockIns} silent /></BCard>
+          : exact ? <BCard label={c.title}><div className="b-notice"><BDoneMark still /><span className="b-notice__tx"><span className="b-notice__t">{c.allSet}</span><span className="b-notice__s">{c.nothingLine}</span></span></div></BCard>
           : <BCard label={c.title}><div className="b-notice"><BIcon tone="amber"><BGlyph meaning="unknown" /></BIcon><span className="b-notice__tx"><span className="b-notice__t">{t.nothingListed}</span><span className="b-notice__s">{t.nothingListedLine}</span></span></div></BCard>}
       {ready && uncheckedReviews ? <p className="b-note">{t.correctionsUnchecked(uncheckedReviews)}</p> : null}
       {/* Review B5 (NV-250): on desktop the shortcuts stay in reach while the list scrolls (sticky), with one-line sub-lines.

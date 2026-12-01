@@ -98,3 +98,8 @@
   padding: var(--b-space-12, 12px) var(--b-inset-card, 18px);
   color: var(--b-ink);
 }
+
+.decision .record { display: grid; min-width: 0; gap: var(--b-space-4); margin: 0; }
+.decision .record :is(dt,dd) { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.decision .record dt { font-weight: 600; }
+.decision .record dd + dt { margin-top: var(--b-space-8); }

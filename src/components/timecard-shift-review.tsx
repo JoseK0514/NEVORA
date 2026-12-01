@@ -77,7 +77,7 @@ export function TimecardShiftReview({card, actorId, locations, initialShiftId, l
   const form = (shift: TimecardShiftOutcome) => <TimecardAbsenceDecision key={shift.assignmentId}
     actorId={actorId} selection={{employeeId:card.employeeId, startDate:card.startDate, endDate:card.endDate,
       locationId:shift.locationId, assignmentId:shift.assignmentId}} shift={shift}
-    expectedRevision={revision} expectedSourceHash={sourceHash} lang={lang} disabled={!showActions}
+    expectedRevision={revision} expectedSourceHash={sourceHash} lang={lang} disabled={!showActions} readOnly={finalized}
     onClose={closeDecision} onRefresh={onRefresh} onSaved={saved}/>;
   return <>
     <p ref={receiptFocus} className={styles.receipt} role="status" tabIndex={-1}>{receipt}</p>
@@ -123,11 +123,11 @@ export function TimecardShiftReview({card, actorId, locations, initialShiftId, l
         const attendance = shift.attendance!;
         return <div className={styles.shift} key={shift.assignmentId}>
           <strong>{absenceStatusText(shift,lang,true)}</strong>
-          <p>{dateLabel(shift)} · {siteLabel(shift)}</p>
+          <p>{dateLabel(shift)} · {formatClockTime(attendance.startAt,card.timeZone,t.locale)} – {formatClockTime(attendance.endAt,card.timeZone,t.locale)} · {siteLabel(shift)}</p>
           <p>{a.recorded(scheduledAbsenceDuration(attendance.startAt,attendance.endAt))}</p>
-          {showAbsenceAction && <button type="button" className="b-btn b-btn--quiet" hidden={decision === shift.assignmentId}
-            onClick={event => openDecision(shift.assignmentId,event.currentTarget)}>{a.review}</button>}
-          {viewerIsOwner && !finalized && decision === shift.assignmentId && form(shift)}
+          {viewerIsOwner && !own && !locked && <button type="button" className="b-btn b-btn--quiet" hidden={decision === shift.assignmentId}
+            onClick={event => openDecision(shift.assignmentId,event.currentTarget)}>{finalized?a.view:a.review}</button>}
+          {viewerIsOwner && !own && decision === shift.assignmentId && form(shift)}
         </div>;
       })}
     </section>}

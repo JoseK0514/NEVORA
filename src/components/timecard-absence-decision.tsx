@@ -21,13 +21,14 @@ type Props = {
   expectedSourceHash: string;
   lang: 'en'|'es';
   disabled: boolean;
+  readOnly?: boolean;
   onClose: () => void;
   onRefresh: () => Promise<void>;
   onSaved: (action: AbsenceDecision['action']) => Promise<void>;
 };
 
 export function TimecardAbsenceDecision({actorId, selection, shift, expectedRevision, expectedSourceHash, lang,
-  disabled, onClose, onRefresh, onSaved}: Props) {
+  disabled, readOnly = false, onClose, onRefresh, onSaved}: Props) {
   const t = shiftAbsenceCopy[lang];
   const noteId = useId();
   const errorId = useId();
@@ -46,6 +47,7 @@ export function TimecardAbsenceDecision({actorId, selection, shift, expectedRevi
   const query = new URLSearchParams(selection).toString();
   const requestHeaders = {'x-nevora-timecards':'1','x-nevora-actor':actorId};
   const active = !!shift.attendance;
+  const isReadOnly = readOnly || detail?.readOnly === true;
   const canRecord = shift.status !== 'APPROVED_LEAVE' && shift.attendance?.conflict !== 'WORKED';
   const refreshNeeded = failed || error === 'conflict' || error === 'finalized' || error === 'leave_changed';
 
@@ -75,7 +77,7 @@ export function TimecardAbsenceDecision({actorId, selection, shift, expectedRevi
   },[actorId,query]);
 
   async function send(command: ShiftAbsenceCommand) {
-    if (pending.current || disabled) return;
+    if (pending.current || disabled || isReadOnly) return;
     pending.current = true;
     setSaving(true);
     setError(null);
@@ -124,18 +126,23 @@ export function TimecardAbsenceDecision({actorId, selection, shift, expectedRevi
     begin({action:'RECORD',notice,noticeAt:date,reason:reason.trim()});
   }
 
+  const title = isReadOnly ? t.view : active ? t.review : t.open;
   const locked = saving || disabled || !!attempt || refreshNeeded;
-  return <section className={styles.decision} aria-label={active?t.review:t.open} onKeyDown={event => {
+  return <section className={styles.decision} aria-label={title} onKeyDown={event => {
     if (event.key === 'Escape' && !saving && !(event.target instanceof HTMLSelectElement)) {
       event.preventDefault();
       event.stopPropagation();
       onClose();
     }
   }}>
-    <h4 ref={heading} tabIndex={-1}>{active?t.review:t.open}</h4>
+    <h4 ref={heading} tabIndex={-1}>{title}</h4>
     {!detail && !failed && <p role="status">{t.load}</p>}
     {detail && <p>{clockRange(detail.startAt,detail.endAt,detail.timeZone,lang)}</p>}
-    <form onSubmit={submit}>
+    {isReadOnly ? <>
+      {detail && <AbsenceRecord detail={detail} lang={lang}/>}
+      {failed && <p role="alert">{t.unavailable}</p>}
+      <button type="button" className="b-btn b-btn--quiet" onClick={onClose}>{t.close}</button>
+    </> : <form onSubmit={submit}>
       {detail && (active || detail.leave.length>0) && <div className={styles.decisionActions}>
         {active && <button type="button" className="b-btn b-btn--quiet" disabled={locked} onClick={() => begin({action:'UNDO'})}>{t.undo}</button>}
         {shift.attendance?.conflict !== 'WORKED' && <button type="button" className="b-btn b-btn--quiet" disabled={locked}
@@ -174,6 +181,16 @@ export function TimecardAbsenceDecision({actorId, selection, shift, expectedRevi
           </button>}
         <button type="button" className="b-btn b-btn--quiet" disabled={saving} onClick={onClose}>{t.cancel}</button>
       </div>
-    </form>
+    </form>}
   </section>;
+}
+
+export function AbsenceRecord({detail,lang}:{detail:ShiftAbsenceDetail;lang:'en'|'es'}) {
+  const t=shiftAbsenceCopy[lang];
+  return <dl className={styles.record}>
+    <dt>{t.notice}</dt><dd>{detail.notice ? t[detail.notice] : '—'}</dd>
+    {detail.noticeAt && <><dt>{t.recordedNoticeAt}</dt><dd><time dateTime={detail.noticeAt}>{new Intl.DateTimeFormat(lang==='es'?'es-PR':'en-US',
+      {dateStyle:'medium',timeStyle:'short',timeZone:detail.timeZone}).format(new Date(detail.noticeAt))}</time></dd></>}
+    <dt>{t.reason}</dt><dd>{detail.reason ?? '—'}</dd>
+  </dl>;
 }

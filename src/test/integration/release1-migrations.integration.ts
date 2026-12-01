@@ -139,6 +139,8 @@ it('upgrades the recorded Development schema and restores both its rollback back
    '0088_shift_absence.sql','0089_schedule_plan_openings.sql','0090_schedule_opening_reductions_and_publication.sql',
    '0091_open_shift_owner_confirmation.sql','0091_employee_memos.sql','0092_current_published_assignments.sql',
   '0093_historical_timecard_corrections.sql',
+  '0094_finalized_correction_interlock.sql',
+  '0095_finalized_absence_details.sql',
   ]);
   for(const file of additions)await client.query(await readFile('db/migrations/'+file,'utf8'));
   expect(await state(client)).toEqual(before);

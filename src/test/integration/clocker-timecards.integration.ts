@@ -1,3 +1,6 @@
+import {readTimecardHistory} from '../../lib/timecards/history.server';
+import {prepareTimecardActionRows} from '../../lib/action-center/canonical-source';
+import {parseCurrentTimecards} from '../../lib/timecards/client';
 import {readShiftAbsence, recordShiftAbsence} from '../../lib/timecards/shift-absence.server';
 import type {AbsenceDecision} from '../../lib/timecards/shift-absence';
 import {createTimeOffRequest, reviewTimeOffRequest} from '../../lib/data/requests';
@@ -12,7 +15,7 @@ import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { Temporal } from '@js-temporal/polyfill';
 import { Client } from 'pg';
 import { createPunchFixture } from './clocker-punch-fixture';
-import { readTimecards, mutateTimecard, timecardReadSql } from '../../lib/timecards/service';
+import { readTimecards, readTimecardsWithInternalCapture, mutateTimecard, timecardReadSql } from '../../lib/timecards/service';
 import { batchExclusion, reviewTimecards, runReviewedBatch } from '../../lib/timecards/reviewed-batch';
 import { submitTimeCorrection, reviewTimeCorrection } from '../../lib/time-corrections/service';
 import type { SessionMutationProof } from '../../lib/shift-changes/types';
@@ -825,4 +828,64 @@ it('R3 preserves an approved legacy source hash through a location rename and st
  expect((await act('REOPEN')).status).toBe('reopened');
  await f.q("UPDATE time_entries SET clock_out_at='2026-09-22T21:00:00Z',version=version+1 WHERE id='D3-T'");
  expect((await card()).sourceHash).not.toBe(approved.sourceHash);expect((await act('FINALIZE')).status).toBe('blocked');
+});
+
+
+it('R4 keeps current cards and exports readable after 101 revisions', async () => {
+  for (let i=0;i<33;i++) { await act('APPROVE'); await act('FINALIZE'); await act('REOPEN'); }
+  await act('APPROVE');
+  expect((await act('FINALIZE')).status).toBe('finalized');
+  const current = await card();
+  expect(current.revision).toBe(101);
+  expect(current.state).toBe('FINALIZED');
+  expect(current.history[0].revision).toBe(101);
+  expect(current.history).toHaveLength(100);
+  expect(current.historyPaging).toEqual({total:101,nextBeforeRevision:2});
+  const full=await readTimecards(owner,period,f.db.executor);
+  expect(parseCurrentTimecards(full,period).cards.find(c=>c.card.employeeId==='c34-a')?.revision).toBe(101);
+  const request={...period,employeeId:'c34-a',revision:101,beforeRevision:2};
+  const older=await readTimecardHistory(owner,request,f.db.executor);
+  expect(older.history.map(h=>h.revision)).toEqual([1]);
+  expect(older.nextBeforeRevision).toBeNull();
+  expect(new Set([...current.history,...older.history].map(h=>h.operationId)).size).toBe(101);
+  expect(await readTimecardHistory(employee,request,f.db.executor)).toEqual(older);
+  await expect(readTimecardHistory(employee,{...request,employeeId:'c34-owner'},f.db.executor)).rejects.toThrow();
+  const captured=await readTimecardsWithInternalCapture(owner,period,f.db.executor);
+  expect(captured.capture).not.toBeNull();
+  expect(()=>prepareTimecardActionRows(captured.capture!)).not.toThrow();
+  const exported=await createPayrollExport(owner,{operationId:randomUUID(),...period,profileId:null,profileRevision:0,
+    cards:[{employeeId:'c34-a',revision:101,sourceHash:current.sourceHash,finalizationOperationId:current.history[0].operationId}]},f.db.executor);
+  expect(exported.model.rows[0].revision).toBe(101);
+  expect(exported.model.rows[0].recordedNanoseconds).toBe(current.card.recordedNanoseconds);
+  await act('REOPEN');
+  expect((await card()).revision).toBe(102);
+  // The previously observed chain is immutable even when a newer revision arrives.
+  expect(await readTimecardHistory(owner,request,f.db.executor)).toEqual(older);
+  const live=await card();
+  expect(live.state).toBe('REOPENED');
+  expect(live.historyPaging).toEqual({total:102,nextBeforeRevision:3});
+});
+
+it('R4 Owner reads the recorded absence after finalization without mutation authority', async () => {
+  await publishMissingShift();
+  await f.q(`INSERT INTO schedule_publication_revision_shifts
+    (id,revision_id,source_shift_id,schedule_id,location_id,employee_id,date,start_time,end_time,is_callout_approved)
+    VALUES('R4-SECOND','BL20-PUB','R4-SECOND-SHIFT','BL20-SCHEDULE','loc-1','c34-a','2026-09-22','17:00','18:00',false)`);
+  const second={...absenceSelection,assignmentId:'R4-SECOND'};
+  expect((await recordShiftAbsence(owner,{...absenceCommand(await card(),{...missed,reason:'No notice for second shift.'}),...second},f.db.executor)).status).toBe('saved');
+  const current=await card();
+  const command=absenceCommand(current,{...missed,notice:'RECEIVED',noticeAt:'2026-09-22T11:00:00Z',reason:'Called before the first shift.'});
+  expect((await recordShiftAbsence(owner,command,f.db.executor)).status).toBe('saved');
+  await act('APPROVE'); await act('FINALIZE');
+  expect(await readShiftAbsence(owner,absenceSelection,f.db.executor)).toMatchObject({
+    reason:'Called before the first shift.',notice:'RECEIVED',noticeAt:'2026-09-22T11:00:00Z',readOnly:true,
+  });
+  expect(await readShiftAbsence(owner,second,f.db.executor)).toMatchObject({reason:'No notice for second shift.',notice:'NONE',readOnly:true,
+    startAt:'2026-09-22T21:00:00Z',endAt:'2026-09-22T22:00:00Z'});
+  expect(await readShiftAbsence(owner,{...second,locationId:'loc-2'},f.db.executor)).toBeNull();
+  expect(await readShiftAbsence(employee,absenceSelection,f.db.executor)).toBeNull();
+  expect(await readShiftAbsence(proof('c34-manager','MANAGER','b'),absenceSelection,f.db.executor)).toBeNull();
+  for (const decision of [missed,{action:'UNDO'},{action:'CONVERT',leaveId:randomUUID()}] as AbsenceDecision[]) {
+    expect((await recordShiftAbsence(owner,absenceCommand(await card(),decision),f.db.executor)).status).toBe('finalized');
+  }
 });

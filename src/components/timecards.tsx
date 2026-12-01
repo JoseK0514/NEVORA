@@ -1,4 +1,5 @@
 'use client';
+import {TimecardHistoryPages} from './timecard-history-pages';
 
 import {classifyTimecardReview,summarizeTimecardReview} from '@/lib/timecards/review-summary';
 import {ManagementCloseForm} from './management-close-form';
@@ -708,12 +709,12 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
             // button only once every card is approved; until then it is a quiet line among the actions above.
             openItem.state==='APPROVED'?allApproved?<div className="c-tc-sheet__foot" data-ask={finalizeAsk?'':undefined}>{finalizeAsk?null:requestLink}{finalizeAsk??<button ref={finalizeOpener} type="button" className={btn('primary')} disabled={locked||own||!!openItem.card.issues.length} aria-busy={flies('FINALIZE')||undefined} onClick={()=>setAskFinalize(openItem.card.employeeId)}>{busyLabel(flies('FINALIZE'),M.finalizeTimecard)}</button>}</div>:null:
             <div className="c-tc-sheet__foot">{requestLink}{openEmpty?<label className={styles.zeroAcknowledgement}><input type="checkbox" aria-label={T.zeroConfirm} checked={zeroChecked===zeroKey} disabled={locked} onChange={e=>setZeroChecked(e.target.checked?zeroKey:null)}/><span>{T.zeroConfirm}</span></label>:null}<button type="button" className={btn('primary')} disabled={locked||own||!!openItem.card.issues.length||(openEmpty&&zeroChecked!==zeroKey)} aria-busy={flies('APPROVE')||undefined} onClick={()=>void act(openItem,'APPROVE')}>{busyLabel(flies('APPROVE'),openEmpty?T.approveNoHours:T.approveTimecard)}</button></div>}
-          {openItem.history.length?<details className="c-tc-sheet__more c-tc-sheet__history"><summary>{M.earlierVersions(openItem.history.length)}</summary>
-            {openItem.history.map(h=><div key={h.operationId}><h3>{h.action==='APPROVE'?T.historyApproved:h.action==='FINALIZE'?T.historyFinalized:T.historyReopened}</h3>
+          {openItem.history.length?<details className="c-tc-sheet__more c-tc-sheet__history"><summary>{M.earlierVersions(openItem.revision)}</summary>
+            <TimecardHistoryPages key={[managementRecoveryScope,actorId,openItem.card.employeeId,openItem.card.startDate,openItem.card.endDate,openItem.revision].join(':')} item={openItem} actorId={actorId} lang={lang}>{history=>history.map(h=><div key={h.operationId}><h3>{h.action==='APPROVE'?T.historyApproved:h.action==='FINALIZE'?T.historyFinalized:T.historyReopened}</h3>
               <p>{stampShort(h.occurredAt,openItem.card.timeZone,T)} · {h.actorName}{h.note?` · ${h.note}`:''}</p>
               <Details card={{...openItem.card,...h.snapshot}} short T={T}/>
               {accrualLink(h)}
-            </div>)}</details>:null}
+            </div>)}</TimecardHistoryPages></details>:null}
         </>:null}
         {/* QA r3: the sheet says only what concerns this card (an action in progress or its result), not the list's count. */}
         {openId&&!openItem&&busy?<p className="cm-tc-sheet__message c-tc-sheet__note" aria-live="polite">{message}</p>:null}
@@ -1107,11 +1108,11 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
         <MobileHomeDisclosure id={`mobile-timecard-${item.card.employeeId}`} label={T.dailyPunches} expandedLabel={T.closeDailyPunches}
           available={!busy && pending?.employeeId !== item.card.employeeId && !outcomes && !review}>
           <Details card={item.card} T={T}/>
-          {item.history.length?<details className={styles.history}><summary>{T.historicalRevisions(item.history.length)}</summary>
-            {item.history.map(h=><div key={h.operationId}><h3>{T.revision(h.revision)} · {h.action==='APPROVE'?T.historyApproved:h.action==='FINALIZE'?T.historyFinalized:T.historyReopened}</h3>
+          {item.history.length?<details className={styles.history}><summary>{T.historicalRevisions(item.revision)}</summary>
+            <TimecardHistoryPages key={[managementRecoveryScope,actorId,item.card.employeeId,item.card.startDate,item.card.endDate,item.revision].join(':')} item={item} actorId={actorId} lang={lang}>{history=>history.map(h=><div key={h.operationId}><h3>{T.revision(h.revision)} · {h.action==='APPROVE'?T.historyApproved:h.action==='FINALIZE'?T.historyFinalized:T.historyReopened}</h3>
               <p>{stamp(h.occurredAt,item.card.timeZone,T)} · {h.actorName}{h.note?` · ${h.note}`:''}</p>
               <Details card={{...item.card,...h.snapshot}} T={T}/>
-            </div>)}</details>:null}
+            </div>)}</TimecardHistoryPages></details>:null}
         </MobileHomeDisclosure>
       </article>)}
       </HoldHeight>
@@ -1185,11 +1186,11 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
           {item.state==='FINALIZED'&&pending?.employeeId!==id?<div className={styles.actions}><label>{T.reopenReason}<input value={notes[id]??''} maxLength={500} onChange={e=>setNotes({...notes,[id]:e.target.value})}/></label>
             <button type="button" className="button secondary" disabled={busy||!!pending||!!outcomes||own||!notes[id]?.trim()} onClick={()=>void act(item,'REOPEN')}>{T.reopenPeriod}</button></div>:null}
           {own?<p className={styles.note}>{T.anotherApprovesCard}</p>:null}
-          {item.history.length?<details className={styles.history}><summary>{T.historicalRevisions(item.history.length)}</summary>
-            {item.history.map(h=><div key={h.operationId}><h3>{T.revision(h.revision)} · {h.action==='APPROVE'?T.historyApproved:h.action==='FINALIZE'?T.historyFinalized:T.historyReopened}</h3>
+          {item.history.length?<details className={styles.history}><summary>{T.historicalRevisions(item.revision)}</summary>
+            <TimecardHistoryPages key={[managementRecoveryScope,actorId,item.card.employeeId,item.card.startDate,item.card.endDate,item.revision].join(':')} item={item} actorId={actorId} lang={lang}>{history=>history.map(h=><div key={h.operationId}><h3>{T.revision(h.revision)} · {h.action==='APPROVE'?T.historyApproved:h.action==='FINALIZE'?T.historyFinalized:T.historyReopened}</h3>
               <p>{stamp(h.occurredAt,item.card.timeZone,T)} · {h.actorName}{h.note?` · ${h.note}`:''}</p>
               <Details card={{...item.card,...h.snapshot}} T={T}/>
-            </div>)}</details>:null}
+            </div>)}</TimecardHistoryPages></details>:null}
         </details>
       </article>;
     })}</div>:null}
@@ -1213,11 +1214,11 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
             <button type="button" className="button secondary" disabled={busy||!!pending||!!outcomes||actorId===item.card.employeeId||item.state!=='APPROVED'||!!item.card.issues.length} onClick={()=>void act(item,'FINALIZE')}>{T.finalizePeriod}</button></>}
         {actorId===item.card.employeeId?<small>{T.anotherApprovesCard}</small>:null}
       </div>:null}
-      {item.history.length?<details className={styles.history}><summary>{T.historicalRevisions(item.history.length)}</summary>
-        {item.history.map(h=><div key={h.operationId}><h3>{T.revision(h.revision)} · {h.action==='APPROVE'?T.historyApproved:h.action==='FINALIZE'?T.historyFinalized:T.historyReopened}</h3>
+      {item.history.length?<details className={styles.history}><summary>{T.historicalRevisions(item.revision)}</summary>
+        <TimecardHistoryPages key={[managementRecoveryScope,actorId,item.card.employeeId,item.card.startDate,item.card.endDate,item.revision].join(':')} item={item} actorId={actorId} lang={lang}>{history=>history.map(h=><div key={h.operationId}><h3>{T.revision(h.revision)} · {h.action==='APPROVE'?T.historyApproved:h.action==='FINALIZE'?T.historyFinalized:T.historyReopened}</h3>
           <p>{stamp(h.occurredAt,item.card.timeZone,T)} · {h.actorName}{h.note?` · ${h.note}`:''}</p>
           <Details card={{...item.card,...h.snapshot}} T={T}/>
-        </div>)}</details>:null}
+        </div>)}</TimecardHistoryPages></details>:null}
       </MobileHomeDisclosure>
     </article>;})}
     </HoldHeight>}

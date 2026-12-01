@@ -30,7 +30,7 @@ const shift = (id: string, status: TodayShift['status']): TodayShift => ({id, em
 const today = (missed: TodayShift[]): Today => ({state: 'ready', observedAt: '2026-10-16T14:30:00Z', validForMs: 30000, timeZone: 'America/Puerto_Rico', today: '2026-10-16',
   counts: {scheduled: missed.length, clockedIn: 0, late: 0, notClockedIn: missed.length}, shifts: missed, missed});
 const page = (props: Partial<ComponentProps<typeof ThingsToDoPage>> = {}) =>
-  renderToStaticMarkup(createElement(ThingsToDoPage, {snapshot: null, connection: 'ready', onRefresh: () => {}, timeZone: 'America/Puerto_Rico', ...props}));
+  renderToStaticMarkup(createElement(ThingsToDoPage, {snapshot: null, today: today([]), connection: 'ready', onRefresh: () => {}, timeZone: 'America/Puerto_Rico', ...props}));
 
 const items = [
   item('TIME_OFF:r1', 'TIME_OFF', 'requests', 'REVIEW', {request: {startDate: '2026-11-12', endDate: '2026-11-12'}} as Partial<ActionItem>),
@@ -168,6 +168,23 @@ it('has a phone Back to Home, one live summary, and the same count as Home', () 
   expect(html).toContain('class="c-title c-title--wide"');
   // 1 no clock-in + 1 open shift + 2 requests + 1 time correction (Phase 3, MG-005) = 5, as on Home and the sidebar badge.
   expect(html.replace(/\u00a0/g, ' ')).toContain('role="status" class="c-sr">5 things to do today.</span>');
+});
+
+it('keeps the empty inbox pending while waiting for the independent clock-ins read', () => {
+  const pending = page({snapshot: ready([]), today: null});
+  expect(pending).toContain('Checking clock-ins…');
+  expect(pending).not.toContain('You’re all set');
+  expect(pending).not.toContain('data-todo-state="clear"');
+
+  const spanish = renderToStaticMarkup(<PortalLangProvider lang="es">
+    <ThingsToDoPage snapshot={ready([])} today={null} timeZone="America/Puerto_Rico" connection="ready" onRefresh={() => {}} />
+  </PortalLangProvider>);
+  expect(spanish).toContain('Verificando los ponches de entrada…');
+
+  const found = page({snapshot: ready([]), today: today([shift('late-read', 'not_clocked_in')])});
+  expect(found).toContain('Person late-read');
+  expect(found).not.toContain('Checking clock-ins…');
+  expect(page({snapshot: ready([]), today: today([])})).toContain('You’re all set');
 });
 
 it('says all set only for a ready, empty observation, and offers Try again or Sign in otherwise', () => {

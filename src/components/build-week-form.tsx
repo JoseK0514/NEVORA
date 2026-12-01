@@ -43,6 +43,7 @@ const words={
     editScope:'Edit unassigned spots in this private draft.', draftChanged:'The saved draft changed. Reload it to see the latest spots.',
     reloadDraft:'Reload saved draft', spots:'Unassigned spots', saveChanges:'Save changes', updatedDraft:'Draft updated', oldSpots:'Spots to remove', spotLimit:'Up to 40 spots per shift.',
     changed:'The schedule changed. Your entries are still here. Review the week again.',
+    limit:'Keep the total at 40 open spots or fewer for each location, date, position and time, including spots open for requests.',
     invalid:'Check each shift’s days, hours, and number of people.',
     duplicate:'Two rows have the same hours, day, and position. Set the number of people in one row.',
     denied:'You no longer have access to one of these locations.',
@@ -72,6 +73,7 @@ const words={
     editScope:'Edita los espacios sin asignar en este borrador privado.', draftChanged:'El borrador cambió. Vuelve a cargarlo para ver los espacios actuales.',
     reloadDraft:'Volver a cargar el borrador', spots:'Espacios sin asignar', saveChanges:'Guardar cambios', updatedDraft:'Borrador actualizado', oldSpots:'Espacios que se quitarán', spotLimit:'Hasta 40 espacios por turno.',
     changed:'El horario cambió. Tus datos siguen aquí. Revisa la semana de nuevo.',
+    limit:'Mantén un máximo de 40 espacios disponibles por localidad, fecha, puesto y horario, incluidos los abiertos para solicitudes.',
     invalid:'Revisa los días, las horas y la cantidad de personas de cada turno.',
     duplicate:'Dos filas tienen las mismas horas, día y puesto. Indica la cantidad de personas en una sola fila.',
     denied:'Ya no tienes acceso a una de estas localidades.',
@@ -145,7 +147,7 @@ export function BuildWeekForm({week,locations,positions,preferredLocation,back,l
     });
     setNotice(w.copied);
   };
-  const message=(code:string)=>code==='changed'?(editDraft?w.draftChanged:w.changed):code==='invalid'?w.invalid:code==='duplicate'?w.duplicate:code==='denied'?w.denied:w.unavailable;
+  const message=(code:string)=>code==='changed'?(editDraft?w.draftChanged:w.changed):code==='limit'?w.limit:code==='invalid'?w.invalid:code==='duplicate'?w.duplicate:code==='denied'?w.denied:w.unavailable;
   async function submitReview(event:React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (ref.current) return;
