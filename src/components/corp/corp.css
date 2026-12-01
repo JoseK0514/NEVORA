@@ -2,13 +2,16 @@
  * Every value here reproduces the approved boards: page #F5F6F6, white cards (radius 12; round 2: a cool 7% ring with a soft
  * two-layer shadow, --c-shadow-card), card header rows of 44px, 15px rows, 13px details, teal #0B6E69 for actions and the
  * current tab only. Round 2 (Oct 31, R1–R12) changes are marked "R<n>" beside the rule they change.
- * Rules are prefixed :is(#c-root, html) so they carry one id of weight over the older element rules on phone pages. */
+ * Rules are prefixed :is(#c-root, html) so they carry one id of weight over the older element rules on phone pages.
+ * Colours (Dec 1, 2026): the kit's palette reads the Direction B tokens (src/app/b-tokens.css). Its near-duplicates moved to
+ * the token for the same role: #1A1C1E ink, #4A4F54 ink 2, #6B7075 grey, #EDEEEF line (and the quiet fill), #E3E5E6 ring
+ * (the hairline), #D5D8DA field edge, #A7ACB1 faint (the disabled ink), #F5F6F6 canvas, #E6F1EF and #FEF4E6 tints. */
 
 :is(#c-root, html) .c-page {
-  --c-bg: #F5F6F6; --c-card: #FFFFFF; --c-ring: #E3E5E6; --c-line: #EDEEEF; --c-ink: #1A1C1E; --c-ink2: #4A4F54; --c-grey: #6B7075;
-  --c-faint: #A7ACB1; --c-field: #D5D8DA; --c-teal: #0B6E69; --c-teal-hover: #084F4B; --c-tint: #E6F1EF;
-  --c-amber-bg: #FEF4E6; --c-amber: #8A4B00; --c-red-bg: #FDECEA; --c-red: #B42318; --c-neutral-bg: #EDEEEF;
-  --c-badge-neutral-bg: #EDEEEF; --c-badge-neutral-ink: #1A1C1E; --c-av-bg: #EDEEEF; --c-av-ink: #4A4F54;
+  --c-bg: var(--b-canvas); --c-card: #FFFFFF; --c-ring: var(--b-hair); --c-line: var(--b-line); --c-ink: var(--b-ink); --c-ink2: var(--b-ink2); --c-grey: var(--b-grey);
+  --c-faint: var(--b-disabled-ink); --c-field: var(--b-field-edge); --c-teal: var(--b-teal); --c-teal-hover: var(--b-teal-press); --c-tint: var(--b-teal-50);
+  --c-amber-bg: var(--b-amber-50); --c-amber: var(--b-amber); --c-red-bg: var(--b-red-50); --c-red: var(--b-red); --c-neutral-bg: var(--b-quiet);
+  --c-badge-neutral-bg: var(--b-quiet); --c-badge-neutral-ink: var(--b-ink); --c-av-bg: var(--b-quiet); --c-av-ink: var(--b-ink2);
   display: flex; flex-direction: column; gap: 12px; min-height: 100%; margin: 0; padding: 16px 16px 24px; box-sizing: border-box;
   background: var(--c-bg); color: var(--c-ink); font-family: Inter, "Inter Fallback", -apple-system, BlinkMacSystemFont, sans-serif;
   font-size: 15px; line-height: 20px; font-weight: 400; letter-spacing: 0; font-optical-sizing: auto; font-variant-numeric: normal; /* Review B1 (NV-116): figures only on numbers (.c-num and the count classes) */
@@ -100,7 +103,7 @@
 :is(#c-root, html) .c-pill--teal { background: var(--c-tint); color: var(--c-teal); }
 :is(#c-root, html) .c-pill--amber { background: var(--c-amber-bg); color: var(--c-amber); }
 /* Review B1 (NV-071): done and published are green. */
-:is(#c-root, html) .c-pill--green { background: #E7F4EC; color: #1D6B45; }
+:is(#c-root, html) .c-pill--green { background: var(--b-green-50); color: var(--b-green); }
 :is(#c-root, html) .c-pill--blue { height: auto; padding: 0; border-radius: 0; background: none; color: var(--c-grey); font-weight: 500; }
 :is(#c-root, html) .c-pill--blue .c-pill__dot { display: none; }
 :is(#c-root, html) .c-pill--red { background: var(--c-red-bg); color: var(--c-red); }
@@ -129,10 +132,10 @@ html body #employee-mobile[data-nv-corp] .c-pill.b-chip.c-pill--amber { box-shad
 /* The size props (md, sm, xs) no longer change the size; they stay so callers need no change. */
 :is(#c-root, html) .c-btn:is(.c-btn--md, .c-btn--sm, .c-btn--xs) { height: 44px; padding: 0 16px; font-size: 15px; line-height: 20px; }
 /* Secondary, neutral and danger are one secondary style; danger keeps red words (the screen's one red, a destructive act). */
-:is(#c-root, html) .c-btn:is(.c-btn--secondary, .c-btn--neutral, .c-btn--danger) { height: 44px; padding: 0 16px; background: #FFFFFF; box-shadow: inset 0 0 0 1px var(--c-field); color: var(--c-ink) !important; font-size: 15px; line-height: 20px; font-weight: 500; }
+:is(#c-root, html) .c-btn:is(.c-btn--secondary, .c-btn--neutral, .c-btn--danger) { height: 44px; padding: 0 16px; background: var(--b-btn-surface); box-shadow: inset 0 0 0 1px var(--c-field); color: var(--c-ink) !important; font-size: 15px; line-height: 20px; font-weight: 500; }
 :is(#c-root, html) .c-btn.c-btn--danger { color: var(--c-red) !important; }
 @media (hover: hover) { :is(#c-root, html) .c-btn:is(.c-btn--secondary, .c-btn--neutral, .c-btn--danger):hover:not(:disabled):not([aria-disabled="true"]) { background: var(--b-hover); } }
-:is(#c-root, html) .c-btn:is(.c-btn--secondary, .c-btn--neutral, .c-btn--danger):active:not(:disabled):not([aria-disabled="true"]) { background: #EDEEEF; }
+:is(#c-root, html) .c-btn:is(.c-btn--secondary, .c-btn--neutral, .c-btn--danger):active:not(:disabled):not([aria-disabled="true"]) { background: var(--b-btn-surface-press); }
 :is(#c-root, html) .c-btn:disabled:not([aria-busy="true"], :has(.b-busy__on:not([data-b-off]), .wc-swap[data-state="pending"])), :is(#c-root, html) .c-btn[aria-disabled="true"]:not([aria-busy="true"], :has(.b-busy__on:not([data-b-off]), .wc-swap[data-state="pending"])) { background: var(--c-neutral-bg); box-shadow: none; color: var(--c-faint) !important; cursor: default; }
 :is(#c-root, html) .c-btns { display: flex; gap: 8px; }
 :is(#c-root, html) .c-btns > .c-btn { flex: 1; }
@@ -195,7 +198,7 @@ html body #employee-mobile[data-nv-corp] .c-pill.b-chip.c-pill--amber { box-shad
 :is(#c-root, html) .c-in__btn { position: absolute; right: 4px; top: 2px; height: 44px; padding: 0 10px; border: 0; background: none; color: var(--c-teal); font-size: 13px; font-weight: 600; cursor: pointer; }
 
 /* Switch 51×31 */
-:is(#c-root, html) .c-switch { flex: none; position: relative; width: 51px; height: 31px; margin: 0; border: 0; border-radius: 16px; background: #8C9397; appearance: none; -webkit-appearance: none; cursor: pointer; transition: background-color var(--c-dur-ui, 200ms) ease-out; }
+:is(#c-root, html) .c-switch { flex: none; position: relative; width: 51px; height: 31px; margin: 0; border: 0; border-radius: 16px; background: var(--b-field-edge); appearance: none; -webkit-appearance: none; cursor: pointer; transition: background-color var(--c-dur-ui, 200ms) ease-out; }
 :is(#c-root, html) .c-switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 14px; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16); transition: transform var(--c-dur-ui, 200ms) var(--c-ease, cubic-bezier(.32, .72, 0, 1)); }
 :is(#c-root, html) .c-switch:checked, :is(#c-root, html) .c-switch[aria-checked="true"] { background: var(--c-teal); }
 :is(#c-root, html) .c-switch:checked::after, :is(#c-root, html) .c-switch[aria-checked="true"]::after { transform: translateX(20px); }
@@ -222,7 +225,7 @@ html body #employee-mobile[data-nv-corp] .c-pill.b-chip.c-pill--amber { box-shad
 /* Logo: the NEVORA wordmark with WORKFORCE centred under it. */
 .c-lockup { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 44px; color: #0E1A3A; text-decoration: none; }
 .c-lockup .brand-wordmark { display: block; width: auto; height: 14px; }
-.c-lockup__word { display: block; font-family: Inter, "Inter Fallback", -apple-system, sans-serif; font-size: 9px; line-height: 12px; font-weight: 600; letter-spacing: 2.4px; margin-right: -2.4px; color: #6B7075; text-transform: uppercase; }
+.c-lockup__word { display: block; font-family: Inter, "Inter Fallback", -apple-system, sans-serif; font-size: 9px; line-height: 12px; font-weight: 600; letter-spacing: 2.4px; margin-right: -2.4px; color: var(--b-grey); text-transform: uppercase; }
 .c-lockup--l .brand-wordmark { height: 20px; }
 .c-lockup--l .c-lockup__word { font-size: 11px; letter-spacing: 3.2px; margin-right: -3.2px; }
 
@@ -243,7 +246,7 @@ html body #employee-mobile[data-nv-corp] .c-pill.b-chip.c-pill--amber { box-shad
   :is(#c-root, html) .c-btn:active:not(:disabled) { transform: none; }
 }
 @media (prefers-contrast: more) {
-  :is(#c-root, html) .c-page { --c-grey: #4A4F54; --c-line: #A7ACB1; --c-ring: #A7ACB1; }
+  :is(#c-root, html) .c-page { --c-grey: var(--b-ink2); --c-line: var(--b-field-edge); --c-ring: var(--b-field-edge); }
 }
 
 /* Home: the clock status under today's shift (the Time panel's compact row) sits in the card's footer. */
@@ -251,23 +254,23 @@ html body #employee-mobile[data-nv-corp] .c-pill.b-chip.c-pill--amber { box-shad
 :is(#c-root, html) .c-home-clock :is(.q-list, ul) { margin: 0; padding: 0; list-style: none; }
 :is(#c-root, html) .c-home-clock .q-row { min-height: 52px; padding: 8px 16px; gap: 12px; }
 :is(#c-root, html) .c-home-clock .q-row::after { display: none; }
-:is(#c-root, html) .c-home-clock .q-rt b { font-size: 15px; line-height: 20px; font-weight: 600; color: #1A1C1E; }
-:is(#c-root, html) .c-home-clock .q-rt i { font-size: 13px; line-height: 18px; color: #6B7075; letter-spacing: 0; }
-:is(#c-root, html) .c-home-clock :is(.q-av, .q-row__ic) { width: 22px; height: 22px; background: none; color: #4A4F54; }
-:is(#c-root, html) .c-home-clock .q-chev { width: 16px; height: 16px; color: #A7ACB1; }
+:is(#c-root, html) .c-home-clock .q-rt b { font-size: 15px; line-height: 20px; font-weight: 600; color: var(--b-ink); }
+:is(#c-root, html) .c-home-clock .q-rt i { font-size: 13px; line-height: 18px; color: var(--b-grey); letter-spacing: 0; }
+:is(#c-root, html) .c-home-clock :is(.q-av, .q-row__ic) { width: 22px; height: 22px; background: none; color: var(--b-ink2); }
+:is(#c-root, html) .c-home-clock .q-chev { width: 16px; height: 16px; color: var(--b-grey); }
 
 /* Controls in a title row: a 44px icon button ("…") and the neutral select-like control ("All locations ▾"). */
 :is(#c-root, html) .c-page .c-icon-btn { display: grid; place-items: center; width: 44px; height: 44px; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 8px; background: none; box-shadow: none; color: var(--c-ink2); cursor: pointer; }
 @media (hover: hover) { :is(#c-root, html) .c-page .c-icon-btn:hover { background: var(--c-neutral-bg); } }
-:is(#c-root, html) .c-page .c-select-btn { display: inline-flex; align-items: center; gap: 4px; height: 32px; min-height: 0; margin: 0; padding: 0 10px; border: 0; border-radius: 8px; background: #FFFFFF; box-shadow: 0 0 0 1px var(--c-field); color: var(--c-ink); font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+:is(#c-root, html) .c-page .c-select-btn { display: inline-flex; align-items: center; gap: 4px; height: 32px; min-height: 0; margin: 0; padding: 0 10px; border: 0; border-radius: 8px; background: var(--b-btn-surface); box-shadow: 0 0 0 1px var(--c-field); color: var(--c-ink); font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 :is(#c-root, html) .c-page .c-select-btn .c-ic { width: 14px; height: 14px; }
 :is(#c-root, html) .c-note--warn { color: var(--c-amber); }
 
 /* A bottom sheet on the corporate kit (boards E-ShiftDetail and the request sheets): as tall as its content, a centred
  * title with Done, then cards. The sheet container and its gestures are the Quiet sheet's. */
-:is(#c-root, html) dialog.q-sheet:has(.c-sheet) { height: auto; max-height: calc(100dvh - max(var(--q-safe-top, env(safe-area-inset-top, 0px)) + 4px, 24px)); background: #F5F6F6; }
+:is(#c-root, html) dialog.q-sheet:has(.c-sheet) { height: auto; max-height: calc(100dvh - max(var(--q-safe-top, env(safe-area-inset-top, 0px)) + 4px, 24px)); background: var(--b-canvas); }
 :is(#c-root, html) .c-sheet { display: flex; flex-direction: column; gap: 12px; padding: 0 16px 16px; color: var(--c-ink); font-family: Inter, "Inter Fallback", -apple-system, sans-serif; }
-:is(#c-root, html) .c-sheet .c-sheet__nav { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 48px; margin: 0 -16px; padding: 0 16px; box-shadow: inset 0 -1px 0 #EDEEEF; }
+:is(#c-root, html) .c-sheet .c-sheet__nav { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 48px; margin: 0 -16px; padding: 0 16px; box-shadow: inset 0 -1px 0 var(--b-line); }
 :is(#c-root, html) .c-sheet .c-sheet__title { margin: 0; font-size: 17px; line-height: 22px; font-weight: 600; }
 :is(#c-root, html) .c-sheet .c-sheet__done { justify-self: end; color: var(--c-teal); font-size: 15px; line-height: 20px; font-weight: 600; text-decoration: none; background: none; border: 0; padding: 0; cursor: pointer; }
 :is(#c-root, html) .c-sheet .c-sheet__shift { display: flex; flex-direction: column; gap: 2px; padding-top: 4px; }
@@ -278,7 +281,7 @@ html body #employee-mobile[data-nv-corp] .c-pill.b-chip.c-pill--amber { box-shad
 :is(#c-root, html) .c-sheet .c-sheet__note { margin: 0; }
 :is(#c-root, html) .c-sheet .c-sheet__nav { background: #FFFFFF; }
 :is(#c-root, html) .c-sheet .c-row__title { font-weight: 500; }
-:is(#c-root, html) .c-sheet .c-sheet__shift { margin: 0 -16px; padding: 12px 16px 14px; background: #FFFFFF; box-shadow: inset 0 -1px 0 #EDEEEF; }
+:is(#c-root, html) .c-sheet .c-sheet__shift { margin: 0 -16px; padding: 12px 16px 14px; background: #FFFFFF; box-shadow: inset 0 -1px 0 var(--b-line); }
 :is(#c-root, html) .c-sheet { padding-bottom: max(16px, env(safe-area-inset-bottom, 0px)); }
 
 /* A kit block inside an older page frame (the Employee Time tab): the kit's tokens and resets, no page padding. */
@@ -336,13 +339,13 @@ html body #employee-mobile[data-nv-corp] .c-pill.b-chip.c-pill--amber { box-shad
   --c-shadow-card: 0 0 0 1px rgb(16 24 32 / 0.07), 0 1px 2px rgb(16 24 32 / 0.05), 0 2px 8px -2px rgb(16 24 32 / 0.05);
   --c-shadow-pop: 0 0 0 1px rgb(16 24 32 / 0.06), 0 8px 24px -4px rgb(16 24 32 / 0.14);
   --c-num-features: "tnum" 1, "case" 1;
-  --c-meta: #6B7075; --c-past-ink: #6B7075; --c-ampm: #4A4F54;
+  --c-meta: var(--b-grey); --c-past-ink: var(--b-grey); --c-ampm: var(--b-ink2);
   --c-gap-group: 32px; --c-gap-item: 12px;
   /* Nov 1 upscale (kit consistency 4): one hover and one pressed fill for every clickable row, list row and table row. */
-  --c-row-hover: #F2F4F4; --c-row-press: #EDEEEF; --c-dur-row: 120ms;
+  --c-row-hover: var(--b-hover); --c-row-press: var(--b-press-tint); --c-dur-row: 120ms;
 }
 
-/* Pressed states (P4): every tap answers. Rows darken to #EDEEEF at once and fade back; text links, back links and
+/* Pressed states (P4): every tap answers. Rows take the press tint (--b-press-tint) at once and fade back; text links, back links and
  * header actions dim to .55; icon and select buttons fill; the filled button deepens. Desktop rows get a hover. */
 :is(#c-root, html) :is(a, button, label, summary).c-row, :is(#c-root, html) .c-clickable { cursor: pointer; transition: background-color var(--c-dur-row) ease-out; -webkit-tap-highlight-color: transparent; }
 @media (hover: hover) and (pointer: fine) {
@@ -351,9 +354,9 @@ html body #employee-mobile[data-nv-corp] .c-pill.b-chip.c-pill--amber { box-shad
 }
 :is(#c-root, html) :is(a, button, label, summary).c-row:active, :is(#c-root, html) .c-clickable:active,
 :is(#c-root, html) .c-clickable:active > :is(td, th) { background: var(--c-row-press); transition: none; }
-/* Grey text keeps 4.5:1 on those fills and on every frame of their fade (#6B7075 is only 4.3:1 on #EDEEEF): while a row is
- * hovered or pressed its grey is one step deeper, #63686D (4.8:1 on #EDEEEF, 5.1:1 on #F2F4F4). */
-@media (hover: hover) { :is(#c-root, html) :is(a, button, label, summary).c-row:is(:hover, :active), :is(#c-root, html) .c-clickable:is(:hover, :active) { --c-grey: #63686D; --c-meta: #63686D; } }
+/* Grey text keeps 4.5:1 on those fills and on every frame of their fade: while a row is hovered or pressed its grey is
+ * --b-grey-on-fill (#63686D before Dec 1, 2026). */
+@media (hover: hover) { :is(#c-root, html) :is(a, button, label, summary).c-row:is(:hover, :active), :is(#c-root, html) .c-clickable:is(:hover, :active) { --c-grey: var(--b-grey-on-fill); --c-meta: var(--b-grey-on-fill); } }
 :is(#c-root, html) .c-clickable > :is(td, th) { transition: background-color var(--c-dur-row) ease-out; }
 @media (prefers-reduced-motion: reduce) {
   :is(#c-root, html) :is(a, button, label, summary).c-row, :is(#c-root, html) .c-clickable, :is(#c-root, html) .c-clickable > :is(td, th) { transition: none; }
@@ -362,9 +365,9 @@ html body #employee-mobile[data-nv-corp] .c-pill.b-chip.c-pill--amber { box-shad
 :is(#c-root, html) .c-nav__right :is(a, button):not(.c-btn) { transition: opacity 150ms ease-out; -webkit-tap-highlight-color: transparent; }
 :is(#c-root, html) :is(.c-link, .c-nav__back, .c-sheet-head__l, .c-sheet-head__r, .c-sheet__done, .c-back):active,
 :is(#c-root, html) .c-nav__right :is(a, button):not(.c-btn):active { opacity: .55; transition: none; }
-:is(#c-root, html) .c-page :is(.c-icon-btn, .c-select-btn):active { background-color: #EDEEEF; }
+:is(#c-root, html) .c-page :is(.c-icon-btn, .c-select-btn):active { background-color: var(--b-btn-surface-press); }
 :is(#c-root, html) .c-seg > :is(a, button):not([aria-current="page"]):not([aria-pressed="true"]):not([aria-selected="true"]):active::before { background: rgba(26, 28, 30, .04); }
-:is(#c-root, html) .c-btn:not(.c-btn--secondary):not(.c-btn--neutral):not(.c-btn--danger):active:not(:disabled):not([aria-disabled="true"]) { background-color: #095C58; }
+:is(#c-root, html) .c-btn:not(.c-btn--secondary):not(.c-btn--neutral):not(.c-btn--danger):active:not(:disabled):not([aria-disabled="true"]) { background-color: var(--b-teal-press); }
 :is(#c-root, html) .c-btn { transition: background-color var(--c-dur-press) ease-out, transform var(--c-dur-press) ease-out; -webkit-tap-highlight-color: transparent; }
 /* No link preview or text selection on long-press of controls (T3); content text stays selectable. */
 @media (pointer: coarse) {
@@ -655,10 +658,10 @@ html body #employee-mobile[data-nv-corp] .c-pill.b-chip.c-pill--amber { box-shad
 /* Round 2 requests from the Team builder. A kit sheet rendered outside a .c-page (a dialog at the page's root) gets the
  * kit's colour tokens too, so its buttons, rings and text never fall back to transparent. */
 :is(#c-root, html) :is(dialog.q-sheet, .c-sheet) {
-  --c-bg: #F5F6F6; --c-card: #FFFFFF; --c-ring: #E3E5E6; --c-line: #EDEEEF; --c-ink: #1A1C1E; --c-ink2: #4A4F54; --c-grey: #6B7075;
-  --c-faint: #A7ACB1; --c-field: #D5D8DA; --c-teal: #0B6E69; --c-teal-hover: #084F4B; --c-tint: #E6F1EF;
-  --c-amber-bg: #FEF4E6; --c-amber: #8A4B00; --c-red-bg: #FDECEA; --c-red: #B42318; --c-neutral-bg: #EDEEEF;
-  --c-badge-neutral-bg: #EDEEEF; --c-badge-neutral-ink: #1A1C1E; --c-av-bg: #EDEEEF; --c-av-ink: #4A4F54;
+  --c-bg: var(--b-canvas); --c-card: #FFFFFF; --c-ring: var(--b-hair); --c-line: var(--b-line); --c-ink: var(--b-ink); --c-ink2: var(--b-ink2); --c-grey: var(--b-grey);
+  --c-faint: var(--b-disabled-ink); --c-field: var(--b-field-edge); --c-teal: var(--b-teal); --c-teal-hover: var(--b-teal-press); --c-tint: var(--b-teal-50);
+  --c-amber-bg: var(--b-amber-50); --c-amber: var(--b-amber); --c-red-bg: var(--b-red-50); --c-red: var(--b-red); --c-neutral-bg: var(--b-quiet);
+  --c-badge-neutral-bg: var(--b-quiet); --c-badge-neutral-ink: var(--b-ink); --c-av-bg: var(--b-quiet); --c-av-ink: var(--b-ink2);
 }
 /* A Cancel-style action in a sheet's bar that is disabled reads grey. */
 :is(#c-root, html) .c-sheet__nav .c-sheet-head__l:is(:disabled, [aria-disabled="true"]) { color: var(--c-grey); cursor: default; }

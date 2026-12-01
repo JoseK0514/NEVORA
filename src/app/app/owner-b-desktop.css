@@ -20,7 +20,7 @@
     :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] main.page-frame :is(.c-page, .q-page:not(.q-sheet)) { padding-top: 0 !important; background: transparent !important; }
 
     /* ---------- sidebar: calm white, the phone tab bar's teal pill marks where you are ---------- */
-    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] aside.sidebar { border: 0 !important; box-shadow: inset -1px 0 0 #E4E8E8 !important; z-index: 40 !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] aside.sidebar { border: 0 !important; box-shadow: inset -1px 0 0 var(--b-line) !important; z-index: 40 !important; }
     :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] aside.sidebar .nav-link { height: 40px !important; min-height: 40px !important; border-radius: var(--b-radius-field) !important; gap: var(--b-space-12) !important; color: var(--b-ink2) !important; font-size: var(--b-fs-body-sm) !important; font-weight: 500 !important; box-shadow: none !important; }
     html body .app-shell[data-nv-b] aside.sidebar .nav-link .nav-icon { color: var(--b-grey) !important; }
     :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] aside.sidebar .nav-link.active { color: var(--b-teal) !important; font-weight: 600 !important; }
@@ -368,7 +368,7 @@
     :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page > header.c-title .c-title__row:not(#nvd-none) { width: 100% !important; }
     :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page > header.c-title .c-title__actions:not(#nvd-none) { margin-left: auto !important; }
     /* Schedule's error line is a proper notice. */
-    html body .app-shell[data-nv-b] .c-page.c-sched > p.form-error { margin: 28px 0 0 !important; padding: var(--b-space-12) var(--b-space-16) !important; border-radius: var(--b-radius-field) !important; background: var(--b-red-50) !important; color: #8F1C13 !important; font-size: 0.875rem !important; position: relative !important; z-index: 1 !important; }
+    html body .app-shell[data-nv-b] .c-page.c-sched > p.form-error { margin: 28px 0 0 !important; padding: var(--b-space-12) var(--b-space-16) !important; border-radius: var(--b-radius-field) !important; background: var(--b-red-50) !important; color: var(--b-red) !important; font-size: 0.875rem !important; position: relative !important; z-index: 1 !important; }
 
     /* ---------- Inspection round 1b: main screens and shell ---------- */
     /* Menus that open from the band read dark on white (their labels were painted white). */
@@ -580,7 +580,7 @@
     /* Round 5 (Nov 7) D1: the timecard is a side sheet. Its dialog is also a .q-page, so the page rules above (now excluding
      * .q-sheet) had made it relative, full width and part of the flow: it opened under the list and its sticky bar painted
      * over the top bar. It sits under the 64px top bar on the right, below the header's z-index; the list keeps its room. */
-    html body .app-shell[data-nv-b] dialog.q-sheet[data-inspector]:has(.c-tc-sheet) { position: fixed !important; inset: 64px 0 0 auto !important; z-index: 29 !important; width: 420px !important; max-width: calc(100vw - 48px) !important; height: auto !important; max-height: none !important; margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: var(--nvd-canvas) !important; box-shadow: -1px 0 0 #E4E8E8, -18px 0 40px -28px rgb(var(--b-shadow-rgb) / .35) !important; overflow: auto !important; }
+    html body .app-shell[data-nv-b] dialog.q-sheet[data-inspector]:has(.c-tc-sheet) { position: fixed !important; inset: 64px 0 0 auto !important; z-index: 29 !important; width: 420px !important; max-width: calc(100vw - 48px) !important; height: auto !important; max-height: none !important; margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: var(--nvd-canvas) !important; box-shadow: -1px 0 0 var(--b-line), -18px 0 40px -28px rgb(var(--b-shadow-rgb) / .35) !important; overflow: auto !important; }
     html body .app-shell[data-nv-b] dialog.q-sheet:has(.c-tc-sheet) .c-tc-sheet__bar { top: 0 !important; background: var(--nvd-canvas) !important; }
     /* Round 5 (Nov 7) D1: one 22px inset in the sheet: who, days, the "Times in…" note and the punch rows. */
     html body .app-shell[data-nv-b] dialog.q-sheet:has(.c-tc-sheet) .c-tc-sheet__who { padding: 14px var(--b-inset-wide) !important; }
