@@ -7,7 +7,7 @@ import type {EmployeeViewSnapshot} from '../../lib/employee-view';
 import {timeZoneLabel} from '../../lib/time-zone-label';
 import {EMPLOYEE_CONTACT_PATH} from '../../lib/employee-contact';
 import {profileContactCopy} from './profile-contact-copy';
-import {CorpCard,CorpRow,CorpRows} from '../corp/corp';
+import {CorpButton,CorpCard,CorpRow,CorpRows} from '../corp/corp';
 import {usePortalLang} from '@/lib/i18n/portal-lang';
 import {accountCopy} from '../employee-b/account-copy';
 import {profileViewCopy} from './profile-view-copy';
@@ -37,7 +37,7 @@ export function EmployeeMobileProfileView({state,onRetry}:{state:PrivatePanelSta
    </CorpRows>
    {ready?null:<div className="c-card__body c-card__body--tight em-account-personal-status">
     <p className="c-note" role="status">{state.paused?t.paused:denied?t.denied:state.refreshing?t.checking:t.failed}</p>
-    {denied?<Link className="c-link" href="/login">{t.signIn}</Link>:phase==='unavailable'?<button className="c-link em-profile-retry" type="button" onClick={onRetry}>{t.tryAgain}</button>:null}
+    {denied?<Link className="c-link" href="/login">{t.signIn}</Link>:phase==='unavailable'?<CorpButton kind="secondary" size="sm" onClick={onRetry}>{t.tryAgain}</CorpButton>:null}
    </div>}
   </CorpCard>
  </div>;

@@ -1,8 +1,8 @@
 'use client';
 
-import {useRef,useState,type FormEvent} from 'react';
+import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {useRouter} from 'next/navigation';
-import {CorpButton,CorpButtonLink,CorpField,CorpPage,CorpTitle} from '@/components/corp/corp';
+import {CorpBody,CorpButton,CorpButtonLink,CorpCard,CorpField,CorpPage,CorpTitle} from '@/components/corp/corp';
 import {profileContactCopy} from '@/components/employee-mobile/profile-contact-copy';
 import {DiscardGuard} from '@/components/kit/discard-dialog';
 import {EMPLOYEE_CONTACT_API,EMPLOYEE_CONTACT_INTENT,parseEmployeeContact,type EmployeeContact,type EmployeeContactResult} from '@/lib/employee-contact';
@@ -17,6 +17,10 @@ export function EmployeeContactForm({initial,actorId,lang}:{
   const [error,setError]=useState<Exclude<EmployeeContactResult['state'],'saved'>|null>(null);
   const submitting=useRef(false);
   const dirty=contact.phone!==initial.phone||contact.email!==initial.email;
+
+  useEffect(()=>{
+    if (saved) document.getElementById('employee-contact-done')?.focus();
+  },[saved]);
 
   async function submit(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -58,30 +62,34 @@ export function EmployeeContactForm({initial,actorId,lang}:{
     }
   }
 
-  return <CorpPage className="c-sheetpage c-page--narrow" labelledBy="employee-contact-title" lang={lang}>
+  return <CorpPage className="c-page--narrow" labelledBy="employee-contact-title" lang={lang}>
     <CorpTitle id="employee-contact-title" title={t.edit} focusTarget/>
-    <form className="c-teamform" method="post" action={EMPLOYEE_CONTACT_API} noValidate onSubmit={submit} aria-busy={busy||undefined}>
-      {!saved&&<>
-        <CorpField htmlFor="employee-contact-phone" label={t.phone}>
-          <input id="employee-contact-phone" className="c-in" name="phone" type="tel" inputMode="tel" autoComplete="tel"
-            value={contact.phone} onChange={event=>{setContact({...contact,phone:event.target.value});if(error!=='conflict')setError(null);}}
-            readOnly={busy} aria-invalid={error==='invalid_phone'||undefined}
-            aria-describedby={error==='invalid_phone'?'employee-contact-problem':undefined}/>
-        </CorpField>
-        <CorpField htmlFor="employee-contact-email" label={t.email} help={<span id="employee-contact-email-help">{t.recovery}</span>}>
-          <input id="employee-contact-email" className="c-in" name="email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false}
-            value={contact.email} onChange={event=>{setContact({...contact,email:event.target.value});if(error!=='conflict')setError(null);}}
-            readOnly={busy} maxLength={254} aria-invalid={error==='invalid_email'||undefined}
-            aria-describedby={error==='invalid_email'?'employee-contact-email-help employee-contact-problem':'employee-contact-email-help'}/>
-        </CorpField>
-      </>}
-      <p id="employee-contact-problem" className={error?'c-error':'c-sr'} role="alert">{error?t[error]:''}</p>
-      <p className={saved?'c-note':'c-sr'} role="status">{saved?t.saved:''}</p>
-      <div className="c-form-foot">
-        <CorpButtonLink href="/app/profile" kind="secondary">{saved?t.done:t.cancel}</CorpButtonLink>
-        {!saved&&<CorpButton type="submit" disabled={!dirty||busy||error==='conflict'}>{busy?t.saving:t.save}</CorpButton>}
-      </div>
-    </form>
+    <CorpCard>
+      <CorpBody>
+        <form id="employee-contact-form" method="post" action={EMPLOYEE_CONTACT_API} noValidate onSubmit={submit} aria-busy={busy||undefined}>
+          {!saved&&<>
+            <CorpField htmlFor="employee-contact-phone" label={t.phone}>
+              <input id="employee-contact-phone" className="c-in" name="phone" type="tel" inputMode="tel" autoComplete="tel"
+                value={contact.phone} onChange={event=>{setContact({...contact,phone:event.target.value});if(error!=='conflict')setError(null);}}
+                readOnly={busy} aria-invalid={error==='invalid_phone'||undefined}
+                aria-describedby={error==='invalid_phone'?'employee-contact-problem':undefined}/>
+            </CorpField>
+            <CorpField htmlFor="employee-contact-email" label={t.email} help={<span id="employee-contact-email-help">{t.recovery}</span>}>
+              <input id="employee-contact-email" className="c-in" name="email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false}
+                value={contact.email} onChange={event=>{setContact({...contact,email:event.target.value});if(error!=='conflict')setError(null);}}
+                readOnly={busy} maxLength={254} aria-invalid={error==='invalid_email'||undefined}
+                aria-describedby={error==='invalid_email'?'employee-contact-email-help employee-contact-problem':'employee-contact-email-help'}/>
+            </CorpField>
+          </>}
+          <p id="employee-contact-problem" className={error?'c-error':'c-sr'} role="alert">{error?t[error]:''}</p>
+          <p className={saved?'c-note':'c-sr'} role="status">{saved?t.saved:''}</p>
+          <div className="c-btns">
+            <CorpButtonLink id={saved?'employee-contact-done':undefined} href="/app/profile" kind="secondary">{saved?t.done:t.cancel}</CorpButtonLink>
+            {!saved&&dirty&&<CorpButton type="submit" disabled={busy||error==='conflict'}>{busy?t.saving:t.save}</CorpButton>}
+          </div>
+        </form>
+      </CorpBody>
+    </CorpCard>
     <DiscardGuard dirty={dirty&&!saved}/>
   </CorpPage>;
 }

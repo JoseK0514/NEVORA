@@ -82,7 +82,7 @@ export function EmployeeProfileB({state, onRetry, lang, passkeys, policies, endi
             <Field label={t.timeZone} value={value(ready ? timeZoneLabel(ready.profile.timeZone).replace(/ time$/, '') : undefined)} />
             {ready ? <BRow href={EMPLOYEE_CONTACT_PATH} title={profileContactCopy[portalLang].edit} chevron /> : null}
           </ul>
-          {/* Phase 4 (EM-029): the values can't be changed here, so the card says who changes them. */}
+          {/* Employment details still come from the team record. */}
           {ready ? <BCardNote>{copy.personalNote}</BCardNote> : null}
           {ready ? null : <div className="eb-status">
             <p className="b-state" role="status">{state.paused ? t.paused : denied ? t.denied : state.refreshing ? t.checking : t.failed}</p>
@@ -187,7 +187,7 @@ export function EmployeeCalendarB({status, url, paused, busy, notice, pendingKin
                 <CaretDownIcon className="b-chev eb-expand__caret" size={18} weight="bold" aria-hidden="true" />
               </button>
               {expanded ? <div className="eb-steps" id={'b-calendar-steps-' + provider.id}><ol>{said.steps.map(step => <li key={step}>{step}</li>)}</ol>
-                <a className="eb-textlink" href={provider.guide[1]} target="_blank" rel="noreferrer">{said.guide}<span className="b-sr">{c.opensNewTab}</span></a></div> : null}
+                <a className="eb-textlink" href={provider.guide[1]} target="_blank" rel="noreferrer">{said.guide}{c.opensNewTab}</a></div> : null}
             </li>;
           })}</ul>
         </BCard>

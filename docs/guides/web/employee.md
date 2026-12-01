@@ -127,7 +127,12 @@ the shift, use your time correction request to report the actual hours.
 
 **Requests** links to time corrections in **Time** and agreed-hours changes in **Availability**. To find an older swap or callout, open **Shift changes and callouts** and choose its submission month. Back from an individual decision returns to that month. Back from the list returns to Requests when you started there.
 
-**Profile and settings** shows your personal account tools. Check your own phone and email if they are on file. Ask your manager to correct your employment details, including the locations where you can work. Passkeys, calendar
+Under **Profile and settings**, use **Edit contact details** to update the phone
+and email your team uses to contact you. Password recovery still uses your
+registered email. Choose **Change password** while signed in and enter your
+current password. After saving, sign in again with your new password.
+Ask your manager to correct your employment details, including the locations
+where you can work. Passkeys, calendar
 and device alerts are offered only when configured. Open Calendar or alerts from your profile, then use the labeled back link to return. Copy a newly created calendar link before switching windows. The calendar settings can stay visible on your other screen while the private link is concealed. Opening Calendar from Schedule keeps the week and day you selected. Browser notification consent,
 device enrollment and actual notification delivery are different states. Keep
 checking Schedule and Requests even if no alert arrives. Sign out on shared

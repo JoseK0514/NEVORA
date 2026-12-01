@@ -208,7 +208,7 @@ it('edits contact details and changes passwords from Employee and Lead Profile o
  await mkdir(evidence,{recursive:true});
  const tools=createRequire(resolve('tools/ci-browser-runtime/package.json'));
  const runtime=tools('playwright'),axe=tools('axe-core');
- const app=await createOwnedNextApp(evidence,{mobileAccessEnabled:true,deviceAlertsEnabled:true,pinDevTypeReferences:true});
+ const app=await createOwnedNextApp(evidence,{mobileAccessEnabled:true,pinDevTypeReferences:true});
  const cells:{engine:string;width:number;lang:string;role:string}[]=[];
  try {
   const executor=app.database.executor;
@@ -238,13 +238,21 @@ it('edits contact details and changes passwords from Employee and Lead Profile o
     await page.waitForURL(app.url+'/app');
     await page.goto(app.url+'/app/profile');
     const visible=(name:string)=>page.getByRole('link',{name,exact:true}).filter({visible:true});
+    for(const target of ['calendar','device-alerts']){
+     await page.locator(`a[href="/app/profile/${target}?from=profile"]:visible`).waitFor();
+    }
+    await visible(t.edit).waitFor();
+    await page.screenshot({path:join(evidence,engine+'-profile.png'),fullPage:true});
     await visible(t.edit).click();
     await page.getByRole('heading',{name:t.edit}).waitFor();
     const save=page.getByRole('button',{name:t.save,exact:true});
     const phone=page.getByLabel(t.phone,{exact:true}),email=page.getByLabel(t.email,{exact:true});
-    expect(await save.isDisabled()).toBe(true);
+    expect(await save.count()).toBe(0);
     await phone.fill('123');
-    await save.click();
+    const contactResponse=(response:{url:()=>string;request:()=>{method:()=>string}})=>
+     response.url()===app.url+'/api/employee/profile'&&response.request().method()==='POST';
+    const [invalid]=await Promise.all([page.waitForResponse(contactResponse),save.click()]);
+    expect(invalid.status()).toBe(422);
     await page.getByRole('alert').filter({hasText:t.invalid_phone}).waitFor();
     await expect.poll(()=>phone.evaluate((element:HTMLElement)=>document.activeElement===element)).toBe(true);
     const preferred=role.toLowerCase()+'-contact@example.invalid';
@@ -264,13 +272,15 @@ it('edits contact details and changes passwords from Employee and Lead Profile o
     await page.evaluate(()=>{document.documentElement.style.fontSize='';});
     const violations=await page.evaluate(async()=>{
      const result=await (window as unknown as {axe:{run:(selector:string,options:unknown)=>Promise<{violations:{id:string;impact:string}[]}>}}).axe
-      .run('form.c-teamform',{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}});
+      .run('#employee-contact-form',{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}});
      return result.violations.map(issue=>issue.id);
     });
     expect(violations).toEqual([]);
     await page.screenshot({path:join(evidence,engine+'-contact.png'),fullPage:true});
-    await save.click();
+    const [updated]=await Promise.all([page.waitForResponse(contactResponse),save.click()]);
+    expect(updated.status()).toBe(200);
     await page.getByRole('status').filter({hasText:t.saved}).waitFor();
+    await expect.poll(()=>visible(t.done).evaluate((element:HTMLElement)=>document.activeElement===element)).toBe(true);
     await visible(t.done).click();
     await page.waitForURL(app.url+'/app/profile');
     await page.getByText(preferred,{exact:true}).filter({visible:true}).first().waitFor();

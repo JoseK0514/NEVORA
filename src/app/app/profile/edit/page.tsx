@@ -15,6 +15,7 @@ import {isSelfServiceRole} from '@/lib/auth/permissions';
 import {readOwnEmployeeContact} from '@/lib/data/employee-profile.server';
 import {profileContactCopy} from '@/components/employee-mobile/profile-contact-copy';
 import {EmployeeContactForm} from './employee-contact-form';
+import './employee-contact.css';
 
 export default async function EditOwnProfile({searchParams}: {searchParams?: Promise<{field?: string}>} = {}) {
   const proof = await requireSessionMutationProof();
