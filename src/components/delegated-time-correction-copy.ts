@@ -6,8 +6,8 @@ import { formatPortalCopy } from '@/lib/i18n/format-portal-copy';
 const dateLabel=(date:string,lang:'en'|'es')=>new Intl.DateTimeFormat(lang==='es'?'es-PR':'en-US',{year:'numeric',month:'long',day:'numeric',timeZone:'UTC'}).format(new Date(date+'T12:00:00Z'));
 const en = {
   shiftDate: (date:string) => `Published shift · ${dateLabel(date,'en')}`,
-  actualHours: 'Enter only the hours the person confirms they worked. Scheduled hours are not recorded time.',
-  pendingShift: 'A missing-time request for this date and location is already waiting for review.',
+  actualHours: 'Enter the start and end times the person confirmed. Add a reason and check the box to send.',
+  pendingShift: 'A correction for this shift is already waiting for review.',
   date: 'Date', actualTime: 'Actual time',
   startTime: 'Start time', endTime: 'End time', differentEndDate: 'Ends on another date', endDate: 'End date',
   endDateSummary: (date:string)=>`End date: ${dateLabel(date,'en')}`,
@@ -63,8 +63,8 @@ const en = {
 };
 const es: typeof en = {
   shiftDate: (date:string) => `Turno publicado · ${dateLabel(date,'es')}`,
-  actualHours: 'Ingresa solo las horas que la persona confirma que trabajó. Las horas programadas no son tiempo registrado.',
-  pendingShift: 'Ya hay una solicitud de tiempo faltante para esta fecha y ubicación pendiente de revisión.',
+  actualHours: 'Ingresa las horas de inicio y fin que confirmó la persona. Añade el motivo y marca la casilla para enviar.',
+  pendingShift: 'Ya hay una corrección para este turno pendiente de revisión.',
   date: 'Fecha', actualTime: 'Hora real',
   startTime: 'Hora de inicio', endTime: 'Hora de fin', differentEndDate: 'Termina en otra fecha', endDate: 'Fecha de fin',
   endDateSummary: (date:string)=>`Fecha de fin: ${dateLabel(date,'es')}`,

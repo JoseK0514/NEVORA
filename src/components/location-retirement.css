@@ -40,5 +40,8 @@
     justify-content: center !important;
     margin-inline: 0 !important;
     padding-inline: var(--b-space-8) !important;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
   }
 }

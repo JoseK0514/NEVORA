@@ -9,12 +9,21 @@ it.each(['en','es'] as const)('renders original issued downloads separately from
  const employee=renderToStaticMarkup(<PortalLangProvider lang={lang}><IssuedStatements actorId="fictional"/></PortalLangProvider>);
  expect(employee).toContain('Fictional provider');expect(employee).toContain('href="/api/payroll/issued-statements/11111111-1111-4111-8111-111111111111" download=""');
  expect(employee).not.toContain('type="file"');
- const owner=renderToStaticMarkup(<PortalLangProvider lang={lang}><IssuedStatements actorId="owner" employees={[{id:'fictional',name:'Fictional Employee'}]}/></PortalLangProvider>);
+ const owner=renderToStaticMarkup(<PortalLangProvider lang={lang}><IssuedStatements actorId="owner" employees={[{id:'fictional',name:'Fictional Employee',locationName:'Condado'}]}/></PortalLangProvider>);
  expect(owner).toContain('Fictional Employee');expect(owner).toContain('type="file"');expect(owner).toContain('type="checkbox" required=""');
 });
 it('keeps history readable and offers Team when there is nobody to receive a statement',()=>{
  const html=renderToStaticMarkup(<PortalLangProvider lang="en"><IssuedStatements actorId="owner" employees={[]}/></PortalLangProvider>);
  expect(html).not.toContain('type="file"');expect(html).toContain('href="/app/employees"');expect(html).toContain('Fictional provider');
+});
+
+it.each(['en','es'] as const)('distinguishes statement recipients with the same name in %s',lang=>{
+ const html=renderToStaticMarkup(<PortalLangProvider lang={lang}><IssuedStatements actorId="owner" employees={[
+  {id:'QA-24',name:'Álex Rivera',locationName:'Condado'},
+  {id:'QA-96',name:'Álex Rivera',locationName:'San Juan'},
+ ]}/></PortalLangProvider>);
+ expect(html).toContain('>Álex Rivera · ID QA-24 · Condado</option>');
+ expect(html).toContain('>Álex Rivera · ID QA-96 · San Juan</option>');
 });
 
 it('keeps previous statements visible when recipients cannot be loaded',()=>{
@@ -25,13 +34,13 @@ it('keeps previous statements visible when recipients cannot be loaded',()=>{
 });
 
 it.each(['en','es'] as const)('allows sharing without issuer or reference in %s',lang=>{
- const html=renderToStaticMarkup(<PortalLangProvider lang={lang}><IssuedStatements actorId="owner" employees={[{id:'fictional',name:'Fictional Employee'}]}/></PortalLangProvider>);
+ const html=renderToStaticMarkup(<PortalLangProvider lang={lang}><IssuedStatements actorId="owner" employees={[{id:'fictional',name:'Fictional Employee',locationName:'Condado'}]}/></PortalLangProvider>);
  for(const field of ['issuer','reference']){const input=html.match(new RegExp('<input[^>]*name="'+field+'"[^>]*>'))?.[0];expect(input).toBeTruthy();expect(input).not.toContain('required');}
  expect(html).not.toMatch(/Provider reference|Referencia del proveedor|ask your provider|pide un PDF estático a tu proveedor/);
 });
 
 it.each(['en','es'] as const)('keeps the upload short and puts optional document details after the PDF in %s',lang=>{
- const html=renderToStaticMarkup(<PortalLangProvider lang={lang}><IssuedStatements actorId="owner" employees={[{id:'fictional',name:'Fictional Employee'}]}/></PortalLangProvider>);
+ const html=renderToStaticMarkup(<PortalLangProvider lang={lang}><IssuedStatements actorId="owner" employees={[{id:'fictional',name:'Fictional Employee',locationName:'Condado'}]}/></PortalLangProvider>);
  const optional=html.match(/<details[^>]*>[\s\S]*?<\/details>/)?.[0];
  expect(optional).toBeDefined();
  expect(optional).toContain('name="issuer"');
@@ -62,7 +71,7 @@ it('lets the issued-statement share action wrap without losing its target size',
 
 
 it.each(['en','es'] as const)('primes one polite upload status outside the disabled fieldset in %s',lang=>{
- const html=renderToStaticMarkup(<PortalLangProvider lang={lang}><IssuedStatements actorId="owner" employees={[{id:'fictional',name:'Fictional Employee'}]}/></PortalLangProvider>);
+ const html=renderToStaticMarkup(<PortalLangProvider lang={lang}><IssuedStatements actorId="owner" employees={[{id:'fictional',name:'Fictional Employee',locationName:'Condado'}]}/></PortalLangProvider>);
  expect(html).toMatch(/<\/fieldset><\/form><p[^>]*role="status"[^>]*aria-live="polite"[^>]*aria-atomic="true"[^>]*><\/p>/);
  expect(html.match(/aria-live="polite"/g)).toHaveLength(1);
 });

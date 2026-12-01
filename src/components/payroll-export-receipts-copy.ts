@@ -1,5 +1,7 @@
 export const copy = {
   en: {
+    olderExports: "View older exports",
+    newerExports: "View newer exports",
     sourceChanged: "Timecards changed · Stored file is unchanged",
     sourceUnchecked: "Current timecards not checked",
     sourceMatches: "Matches checked timecards",
@@ -23,6 +25,8 @@ export const copy = {
     recentExportsDidnTLoadReloadThePageToTry: "Recent exports didn’t load. Reload the page to try again.",
   },
   es: {
+    olderExports: "Ver exportaciones anteriores",
+    newerExports: "Ver exportaciones recientes",
     sourceChanged: "Las tarjetas cambiaron · El archivo guardado no cambió",
     sourceUnchecked: "Tarjetas actuales sin verificar",
     sourceMatches: "Coincide con las tarjetas verificadas",

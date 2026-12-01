@@ -31,6 +31,16 @@ const employeeLock = (id: string): SqlStatement => ({
 });
 const activePosting = 'o.claimed_by IS NULL AND o.withdrawn_by IS NULL AND o.starts_at>clock_timestamp()';
 
+/** Confirmation can reserve a seat only after the first publication snapshot
+ * has captured a legacy published week. Draft weeks can collect requests. */
+function ownerConfirmationReady(workspace:string,location:string,date:string) {
+  const week=`date_trunc('week',(${date})::timestamp)::date`;
+  return `NOT (EXISTS(SELECT 1 FROM workspaces w WHERE w.id=${workspace} AND w.owner_confirms_open_shifts)
+    AND EXISTS(SELECT 1 FROM schedules s WHERE s.location_id=${location} AND s.week_start=${week} AND s.status='PUBLISHED')
+    AND NOT EXISTS(SELECT 1 FROM schedule_publication_revisions r WHERE r.week_start=${week}))`;
+}
+const readyToPost=ownerConfirmationReady('$1','$3','$5::date');
+
 type Posting = OpenShiftView & {
   timeZone: string;
   startsAt: string;
@@ -138,7 +148,7 @@ export async function listClaimableOpenShifts(proof: SessionMutationProof, execu
   const result = await readTransaction(executor, [...guards, {
     text: `WITH candidate AS (
       SELECT ${projection} ${postings} AND (
-        (${activePosting} AND l.active AND p.active
+        (${activePosting} AND l.active AND p.active AND ${ownerConfirmationReady('o.workspace_id','o.location_id','o.date')}
           AND EXISTS (SELECT FROM employee_location_eligibility e WHERE e.employee_id=$2 AND e.location_id=l.id)
           AND EXISTS (SELECT FROM employee_positions e WHERE e.employee_id=$2 AND e.position_id=p.id))
         OR (o.claimed_by=$2 AND o.assignment_visibility='pending' AND o.starts_at>clock_timestamp()
@@ -209,6 +219,7 @@ async function managePosting(proof: SessionMutationProof, command: Exclude<OpenS
         WHERE $9::timestamptz>observed.at
         AND EXISTS(SELECT FROM locations WHERE workspace_id=$1 AND id=$3 AND active)
         AND EXISTS(SELECT FROM positions WHERE workspace_id=$1 AND id=$4 AND active)
+        AND ${readyToPost}
         ON CONFLICT (workspace_id,id) DO NOTHING`,
       values: [workspace.id, id, locationId, command.positionId, command.date, command.startTime, command.endTime,
         access.workspace.timeZone, startsAt, proof.employee.id],
@@ -232,10 +243,18 @@ async function managePosting(proof: SessionMutationProof, command: Exclude<OpenS
     }] : []),
     ...authorization,
   ];
-  const result = await mutationTransaction(executor, [...guards, mutation, postingQuery(workspace.id, id), ...authorization]);
+  const confirmationRead:SqlStatement[] = command.kind === 'post' ? [{
+    text:`SELECT ${ownerConfirmationReady('$1','$2','$3::date')} AS ready`,
+    values:[workspace.id,locationId,command.date],
+  }] : [];
+  const result = await mutationTransaction(executor, [...guards, mutation, postingQuery(workspace.id, id), ...confirmationRead, ...authorization]);
   const posting = result[guards.length + 1][0] as Posting | undefined;
   if (command.kind === 'post') {
-    if (!posting) return { state: 'invalid' };
+    if (!posting) {
+      const confirmation = result[guards.length+2][0] as {ready:boolean}|undefined;
+      if (confirmation?.ready===false) return { state:'ineligible', reason:'PUBLICATION_REVIEW_REQUIRED', id };
+      return { state: 'invalid' };
+    }
     return {state: unchangedPosting(posting, command, proof.employee.id) ? 'posted' : 'conflict', id};
   }
   if (!posting || posting.state === 'open') return {state: 'unavailable'};
@@ -253,12 +272,13 @@ async function claimPosting(proof: SessionMutationProof, id: string, executor: S
       SELECT to_jsonb(posting) AS posting,
         CASE WHEN state='open' THEN ${generationSourceSql} END AS source,
         CASE WHEN state='open' THEN ${notificationStateSql.replaceAll('$1', "ARRAY[date_trunc('week', posting.date::date)::date]")} END AS state,
+        ${ownerConfirmationReady('$1','posting."locationId"','posting.date')} AS "confirmationReady",
         clock_timestamp()::text AS "observedAt"
       FROM posting`,
     values: [workspace.id, id],
   }, ...session]);
   const row = result[readGuards.length][0] as {
-    posting: Posting; source: GenerationSource; state: GuardedWeekState; observedAt: string;
+    posting: Posting; source: GenerationSource; state: GuardedWeekState; observedAt: string; confirmationReady:boolean;
   } | undefined;
   if (!row) return { state: 'unavailable' };
   const { posting, source, state, observedAt } = row;
@@ -279,7 +299,7 @@ async function claimPosting(proof: SessionMutationProof, id: string, executor: S
   const requiresOwner = source.workspaces.find(row => row.id === workspace.id)?.owner_confirms_open_shifts === true;
   // Pre-revision published weeks still have live-row readers. Capture their
   // published baseline before reserving a new assignment on them.
-  if (requiresOwner && existing?.status === 'PUBLISHED' && !state.revisions.some(revision => revision.weekStart === weekStart)) {
+  if (!row.confirmationReady) {
     return { state: 'ineligible', reason: 'PUBLICATION_REVIEW_REQUIRED', id };
   }
   const visibility = requiresOwner ? 'pending' : existing?.status === 'DRAFT' ? 'draft' : 'published';

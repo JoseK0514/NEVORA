@@ -8,6 +8,7 @@ import type {Timecard, TimecardShiftOutcome} from '@/lib/timecards/project';
 import {DelegatedTimeCorrectionLink} from './delegated-time-correction-link';
 import {TimecardAbsenceCheck} from './timecard-absence-check';
 import {TIMECARDS_COPY, type TimecardsLang} from './timecards-copy';
+import {formatClockTime} from '@/lib/date-utils';
 import styles from './timecard-shift-review.module.css';
 
 type Props = {
@@ -49,6 +50,13 @@ export function TimecardShiftReview({card, actorId, locations, initialShiftId, l
   const day = new Intl.DateTimeFormat(t.locale, {weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC'});
   const dateLabel = (shift: TimecardShiftOutcome) => day.format(new Date(shift.date + 'T12:00:00Z'));
   const siteLabel = (shift: TimecardShiftOutcome) => names.get(shift.locationId) ?? t.locationUnavailable;
+  const shiftHours = (shift: TimecardShiftOutcome) => {
+    const scheduled=shift.scheduled;
+    if (!scheduled) return null;
+    return `${formatClockTime(scheduled.startAt,scheduled.timeZone,t.locale)} – ${formatClockTime(scheduled.endAt,scheduled.timeZone,t.locale)}`;
+  };
+  const selectedSchedule = selected?.scheduled;
+  const inProgress = selectedSchedule && Date.parse(selectedSchedule.endAt)>Date.parse(card.observedAt);
   const dayCounts = new Map<string,number>();
   for (const shift of missing) dayCounts.set(shift.date,(dayCounts.get(shift.date) ?? 0) + 1);
   const dayIndexes = new Map<string,number>();
@@ -69,14 +77,15 @@ export function TimecardShiftReview({card, actorId, locations, initialShiftId, l
   const form = (shift: TimecardShiftOutcome) => <TimecardAbsenceDecision key={shift.assignmentId}
     actorId={actorId} selection={{employeeId:card.employeeId, startDate:card.startDate, endDate:card.endDate,
       locationId:shift.locationId, assignmentId:shift.assignmentId}} shift={shift}
-    expectedRevision={revision} expectedSourceHash={sourceHash} lang={lang} disabled={!showActions}
+    expectedRevision={revision} expectedSourceHash={sourceHash} lang={lang} disabled={!showActions} readOnly={finalized}
     onClose={closeDecision} onRefresh={onRefresh} onSaved={saved}/>;
   return <>
     <p ref={receiptFocus} className={styles.receipt} role="status" tabIndex={-1}>{receipt}</p>
     {selected && <section className={styles.review} aria-labelledby="timecard-missing-heading">
       <div className={styles.intro}>
         <h3 id="timecard-missing-heading">{t.shiftsToCheck(missing.length)}</h3>
-        <p>{finalized ? t.finalizedShiftReview : own ? t.ownShiftReview : t.checkShiftHours(card.employeeName, !card.entries.length)}</p>
+        <p>{finalized ? t.finalizedShiftReview : inProgress ? t.shiftInProgress(formatClockTime(selectedSchedule.endAt,selectedSchedule.timeZone,t.locale))
+          : own ? t.ownShiftReview : t.checkShiftHours(card.employeeName, !card.entries.length)}</p>
       </div>
       <div className={styles.shift}>
         {missing.length > 1 ? <label className={styles.picker}>
@@ -86,15 +95,16 @@ export function TimecardShiftReview({card, actorId, locations, initialShiftId, l
               const index = (dayIndexes.get(shift.date) ?? 0) + 1;
               dayIndexes.set(shift.date,index);
               const date = dateLabel(shift);
+              const hours = shiftHours(shift);
               return <option key={shift.assignmentId} value={shift.assignmentId}>
-                {dayCounts.get(shift.date) === 1 ? date : t.sameDayShift(date,index,siteLabel(shift))}
+                {hours ? `${date} · ${hours} · ${siteLabel(shift)}` : dayCounts.get(shift.date) === 1 ? date : t.sameDayShift(date,index,siteLabel(shift))}
               </option>;
             })}
           </select>
-        </label> : <strong><time dateTime={selected.date}>{dateLabel(selected)}</time></strong>}
+        </label> : <strong><time dateTime={selected.date}>{dateLabel(selected)}</time>{shiftHours(selected) && ` · ${shiftHours(selected)}`}</strong>}
         <span className={styles.site}>{siteLabel(selected)}</span>
       </div>
-      {showActions && <div className={styles.actions} hidden={decision === selected.assignmentId}>
+      {showActions && !inProgress && <div className={styles.actions} hidden={decision === selected.assignmentId}>
         <DelegatedTimeCorrectionLink className={styles.worked} employeeId={card.employeeId} period={card}
           origin="timecards" assignmentId={selected.assignmentId}>
           {hasPending ? t.checkWorkedHours : t.enterWorkedHours}
@@ -105,7 +115,7 @@ export function TimecardShiftReview({card, actorId, locations, initialShiftId, l
         {showAbsenceAction && <button type="button" className="b-btn b-btn--quiet" hidden={decision === selected.assignmentId}
           onClick={event => openDecision(selected.assignmentId,event.currentTarget)}>{selected.attendance?a.review:a.open}</button>}
       </div>}
-      {viewerIsOwner && !finalized && decision === selected.assignmentId && form(selected)}
+      {viewerIsOwner && !finalized && !inProgress && decision === selected.assignmentId && form(selected)}
     </section>}
     {recorded.length > 0 && <section className={styles.review} aria-label={a.attendance}>
       <div className={styles.intro}><h3>{a.attendance}</h3></div>
@@ -113,11 +123,11 @@ export function TimecardShiftReview({card, actorId, locations, initialShiftId, l
         const attendance = shift.attendance!;
         return <div className={styles.shift} key={shift.assignmentId}>
           <strong>{absenceStatusText(shift,lang,true)}</strong>
-          <p>{dateLabel(shift)} · {siteLabel(shift)}</p>
+          <p>{dateLabel(shift)} · {formatClockTime(attendance.startAt,card.timeZone,t.locale)} – {formatClockTime(attendance.endAt,card.timeZone,t.locale)} · {siteLabel(shift)}</p>
           <p>{a.recorded(scheduledAbsenceDuration(attendance.startAt,attendance.endAt))}</p>
-          {showAbsenceAction && <button type="button" className="b-btn b-btn--quiet" hidden={decision === shift.assignmentId}
-            onClick={event => openDecision(shift.assignmentId,event.currentTarget)}>{a.review}</button>}
-          {viewerIsOwner && !finalized && decision === shift.assignmentId && form(shift)}
+          {viewerIsOwner && !own && !locked && <button type="button" className="b-btn b-btn--quiet" hidden={decision === shift.assignmentId}
+            onClick={event => openDecision(shift.assignmentId,event.currentTarget)}>{finalized?a.view:a.review}</button>}
+          {viewerIsOwner && !own && decision === shift.assignmentId && form(shift)}
         </div>;
       })}
     </section>}

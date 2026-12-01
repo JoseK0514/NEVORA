@@ -1,4 +1,5 @@
 'use client';
+import {markNotificationRead} from '@/lib/notification-read-client';
 import { visibleWindowBlur } from '@/lib/offline-hold';
 import {timeZoneLabel} from '../lib/time-zone-label';
 import {ArrowClockwiseIcon} from '@phosphor-icons/react/dist/ssr/ArrowClockwise';
@@ -87,7 +88,6 @@ export function EmployeeAccountPanel({kind,authority,notificationsEnabled=false,
  signature?:boolean}){
  const {state,refresh}=useEmployeeAccountRead(kind,authority,endpoint);
  return <EmployeeAccountView kind={kind} state={state} onRetry={refresh} notificationsEnabled={notificationsEnabled} signature={signature} quiet={quiet} employeeMobile={employeeMobile} corp={corp} onMarkRead={markReadAllowed?async id=>{
- const response=await fetch('/api/notifications/read',{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(8000),headers:{'Content-Type':'application/json','X-Nevora-Notification-Read':'1','X-Nevora-Employee-View':authority},body:JSON.stringify({notificationId:id})});
- if(!response.ok)throw Error('Read not confirmed');refresh();window.dispatchEvent(new Event('nevora:notifications-changed'));
+ await markNotificationRead(authority,id);refresh();
  }:undefined}/>;
 }

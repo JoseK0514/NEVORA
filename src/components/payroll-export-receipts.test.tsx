@@ -61,5 +61,5 @@ it('a reply it reads is read in full, as before',async()=>{
  mount();
  answer(reply(200));await tick();await tick();
  expect(cancelled).toBe(0);
- expect(fixture.states[0]).toEqual({state:'ready',receipts:[]});
+ expect(fixture.states[0]).toEqual({state:'ready',receipts:[],nextBefore:null});
 });

@@ -8,7 +8,7 @@ import type {SessionMutationProof} from '../shift-changes/types';
 import {assertOperationalAccess, operationalScopeStatements} from '../company-access/operational-scope.server';
 import {workforcePermissionStatements} from '../workforce/authority.server';
 import {
-  buildWeekKey, parseBuildWeekRows, privateDraftPatterns, reviewBuildWeek, reviewPrivateDraft, type BuildWeekReview, type PlannedSupply, type ShiftTerms,
+  buildWeekKey, shiftPeopleLimit, parseBuildWeekRows, privateDraftPatterns, reviewBuildWeek, reviewPrivateDraft, type BuildWeekReview, type PlannedSupply, type ShiftTerms,
 } from '../scheduling/build-week';
 import {scheduleWeekLockStatements} from './notification-transactions';
 import {neonNotificationExecutor} from './sql-executor';
@@ -219,6 +219,25 @@ export async function saveBuildWeek(proof:SessionMutationProof, week:string, inp
         FROM jsonb_to_recordset($5::jsonb) r(id uuid,location_id text,date date,position_id text,start_time time,end_time time,
           starts_at timestamptz,remaining integer)`,
         values:[workspace.id,week,workspace.timeZone,actor,JSON.stringify(additions)]},
+      // Validate the committed shape under the same week lock as reductions and
+      // inserts. Check only the edited windows: unrelated legacy drafts must
+      // remain independently editable, and their original counts stay visible.
+      buildGuard(`NOT EXISTS (
+        SELECT 1 FROM schedule_plan_openings o
+        WHERE o.workspace_id=$1 AND o.week_start=$2 AND o.remaining>0
+          AND (o.state='PRIVATE' OR o.state='REQUESTS' AND o.starts_at>clock_timestamp())
+          AND EXISTS (
+            SELECT 1 FROM jsonb_to_recordset($3::jsonb)
+              r("locationId" text,date date,"positionId" text,"startTime" time,"endTime" time)
+            WHERE o.location_id=r."locationId" AND o.date=r.date
+              AND o.position_id IS NOT DISTINCT FROM r."positionId" AND o.start_time=r."startTime"
+              AND (CASE WHEN o.end_time='24:00' AND o.start_time<>'00:00' THEN '00:00'::time ELSE o.end_time END)
+                =(CASE WHEN r."endTime"='24:00' AND r."startTime"<>'00:00' THEN '00:00'::time ELSE r."endTime" END)
+          )
+        GROUP BY o.location_id,o.date,o.position_id,o.start_time,
+          CASE WHEN o.end_time='24:00' AND o.start_time<>'00:00' THEN '00:00'::time ELSE o.end_time END
+        HAVING SUM(o.remaining)>$4
+      )`,'limit',[workspace.id,week,JSON.stringify(rows),shiftPeopleLimit]),
       planReceipt(workspace.id,operationId,actor,requestHash,result),
       ...reductionGuards,...guards,
     ]);
@@ -228,6 +247,7 @@ export async function saveBuildWeek(proof:SessionMutationProof, week:string, inp
     // after waiting for the same week lock. The receipt is actor and input bound.
     const completed = await replay();
     if (completed) return completed;
+    if (String(error).includes('build_week_limit')) throw new Error('BUILD_WEEK_LIMIT');
     if (String(error).includes('build_week_changed')) throw new Error('BUILD_WEEK_CHANGED');
     throw error;
   }

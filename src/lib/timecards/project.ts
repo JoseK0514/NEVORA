@@ -19,6 +19,7 @@ export type TimecardCorrection = {
 export type TimecardShiftOutcome = {
   assignmentId: string; locationId: string; date: string;
   status: 'UNRESOLVED' | 'APPROVED_CALLOUT' | 'DID_NOT_WORK' | 'APPROVED_LEAVE';
+  scheduled?: { startAt: string; endAt: string; timeZone: string };
   attendance?: {
     operationId: string; startAt: string; endAt: string; noNotice: boolean;
     conflict: 'WORKED' | 'LEAVE_CHANGED' | null; leaveType: 'SICK' | 'VACATION' | null;
@@ -188,6 +189,14 @@ export function projectTimecard(source: unknown, observedAt: string): Timecard {
     if (!(index < outcomes.length ? ordinary : disposition)) throw new Error('Invalid shift outcome');
     const date = parsePeriod(v.date,v.date).startDate;
     const base:TimecardShiftOutcome={assignmentId:v.assignmentId,locationId:v.locationId,date,status:v.status as TimecardShiftOutcome['status']};
+    if (v.scheduled!==undefined) {
+      const s=v.scheduled;
+      if (!record(s)||!text(s.timeZone,100)) throw new Error('Invalid scheduled shift');
+      const startAt=instant(s.startAt),endAt=instant(s.endAt);
+      if (ns(endAt)<=ns(startAt)) throw new Error('Invalid scheduled shift interval');
+      Temporal.Instant.from(startAt).toZonedDateTimeISO(s.timeZone);
+      base.scheduled={startAt,endAt,timeZone:s.timeZone};
+    }
     if (v.attendance===undefined && (v.status==='UNRESOLVED'||v.status==='APPROVED_CALLOUT')) return base;
     const a=v.attendance;
     if (!record(a)||v.status==='APPROVED_CALLOUT'||!text(a.operationId,36)||typeof a.noNotice!=='boolean'

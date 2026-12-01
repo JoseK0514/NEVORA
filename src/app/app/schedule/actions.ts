@@ -267,6 +267,8 @@ export async function createShiftAction(formData: FormData) {
     } catch(error) {
       if (denied(error)) return accessError();
       const message=error instanceof Error?error.message:"";
+      if (message==='BUILD_WEEK_LIMIT')
+        return {error:lang==="es"?"Ya hay 40 espacios disponibles para esa localidad, fecha, puesto y horario. Reduce los espacios existentes antes de añadir otro.":"There are already 40 open spots for this location, date, position and time. Reduce the existing spots before adding another."};
       if (/build_week_changed|BUILD_WEEK_CHANGED|INVALID_WEEK_PLAN/.test(message))
         return {error:lang==="es"?"Revisa los datos del turno y vuelve a guardar.":"Check the shift details and save again."};
       throw error;

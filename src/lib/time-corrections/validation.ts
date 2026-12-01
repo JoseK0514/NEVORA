@@ -24,6 +24,7 @@ export type CorrectionRequestCommand =
       operationId: string;
       kind: 'MISSING_ENTRY';
       locationId: string;
+      assignmentId?: string;
       targetAdjustmentId?: string;
       expectedBaseRevision?: number;
       proposedStartAt: string;
@@ -116,9 +117,11 @@ export function parseCorrectionRequestCommand(value: unknown): CorrectionRequest
     };
   }
   if (kind === 'MISSING_ENTRY') {
+    const assigned = Object.hasOwn(value, 'assignmentId');
     const targeted = Object.hasOwn(value, 'targetAdjustmentId') || Object.hasOwn(value, 'expectedBaseRevision');
     const keys = ['operationId', 'kind', 'locationId', 'proposedStartAt', 'proposedEndAt', 'reason',
-      ...(targeted ? ['targetAdjustmentId', 'expectedBaseRevision'] : [])];
+      ...(targeted ? ['targetAdjustmentId', 'expectedBaseRevision'] : []), ...(assigned ? ['assignmentId'] : [])];
+    if (assigned && (targeted || !text(value.assignmentId, 300))) throw new Error('Invalid correction assignment');
     if (!exactKeys(value, keys)) throw new Error('Invalid correction request');
     if (targeted && (!uuid(value.targetAdjustmentId) || !Number.isSafeInteger(value.expectedBaseRevision) || Number(value.expectedBaseRevision) < 1)) {
       throw new Error('Invalid correction base');
@@ -127,6 +130,7 @@ export function parseCorrectionRequestCommand(value: unknown): CorrectionRequest
       operationId: value.operationId,
       kind,
       locationId: id(value.locationId),
+      ...(assigned ? {assignmentId: value.assignmentId as string} : {}),
       ...(targeted ? { targetAdjustmentId: value.targetAdjustmentId as string, expectedBaseRevision: Number(value.expectedBaseRevision) } : {}),
       ...interval(value.proposedStartAt, value.proposedEndAt),
       reason: reason(value.reason),

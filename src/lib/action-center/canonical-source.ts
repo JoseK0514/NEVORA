@@ -337,7 +337,21 @@ export function prepareTimecardActionRows(input: TimecardActionCapture): Prepare
     if (!Array.isArray(referencedIds) || referencedIds.some(v=>!id(v)) ||
       new Set(referencedIds).size!==referencedIds.length ||
       referencedIds.some(v=>!references.some(r=>r.id===v))) throw Error('Invalid internal capture');
-    const sourceRequestIds=unique([...nowCard.corrections.map(r=>r.id),...p.history.flatMap(h=>h.snapshot.corrections.map(r=>r.id))]);
+    // Public cards carry a bounded history page. Internal archive references retain
+    // every revision's authorization footprint without transporting every snapshot.
+    const archive=raw.historyArchive===undefined ? p.history.map(h=>({revision:h.revision,occurredAt:h.occurredAt,
+      correctionIds:h.snapshot.corrections.map(c=>c.id),locationIds:unique([...h.snapshot.entries.map(e=>e.locationId),
+        ...[...(h.snapshot.shiftOutcomes??[]),...(h.snapshot.resolvedShiftOutcomes??[])].map(o=>o.locationId)])})) : rows(raw.historyArchive);
+    if(archive.length!==p.revision||archive.some((h,i)=>h.revision!==p.revision-i||typeof h.occurredAt!=='string'||
+      !Array.isArray(h.correctionIds)||h.correctionIds.some(v=>!id(v))||!Array.isArray(h.locationIds)||h.locationIds.some(v=>!id(v))))throw Error('Incomplete internal history archive');
+    for(const h of p.history) {
+      const saved=archive.find(r=>r.revision===h.revision)!;
+      const locations=unique([...h.snapshot.entries.map(e=>e.locationId),
+        ...[...(h.snapshot.shiftOutcomes??[]),...(h.snapshot.resolvedShiftOutcomes??[])].map(o=>o.locationId)]);
+      if(saved.occurredAt!==h.occurredAt||!equalData(unique(saved.correctionIds as string[]),unique(h.snapshot.corrections.map(c=>c.id)))||
+        !equalData(unique(saved.locationIds as string[]),locations))throw Error('Invalid internal history archive');
+    }
+    const sourceRequestIds=unique([...nowCard.corrections.map(r=>r.id),...archive.flatMap(h=>h.correctionIds as string[])]);
     if (sourceRequestIds.length!==referencedIds.length || sourceRequestIds.some(v=>!referencedIds.includes(v))) throw Error('Invalid internal capture');
     const nativeLocations=rows(footprint.locations);
     if (new Set(nativeLocations.map(l=>l.id)).size!==nativeLocations.length || nativeLocations.some(l=>!id(l.id)||l.workspaceId!==s.workspaceId)) throw Error('Invalid internal capture');
@@ -346,10 +360,10 @@ export function prepareTimecardActionRows(input: TimecardActionCapture): Prepare
       !id(r.locationId)||!locationSet.has(r.locationId)||!(r.snapshotLocationId===null||id(r.snapshotLocationId)&&locationSet.has(r.snapshotLocationId))) ||
       references.some(r=>!integer(r.revision,1)) || adjustments.some(r=>!integer(r.sourceRevision)||!id(r.requestId)||
         !references.some(h=>h.id===r.requestId)||!(r.supersedesId===null||id(r.supersedesId)))) throw Error('Invalid internal capture');
-    const latest=p.history.reduce<string|null>((at,h)=>at===null||Temporal.Instant.compare(h.occurredAt,at)>0?h.occurredAt:at,null);
-    const history=p.history.map(h=>({occurredAt:h.occurredAt,snapshot:{entries:h.snapshot.entries.map(e=>({locationId:e.locationId}))}}));
+    const latest=archive.reduce<string|null>((at,h)=>at===null||Temporal.Instant.compare(h.occurredAt as string,at)>0?h.occurredAt as string:at,null);
+    const history=archive.map(h=>({occurredAt:h.occurredAt as string,snapshot:{entries:(h.locationIds as string[]).map(locationId=>({locationId}))}}));
     const locations=[...p.source.entries.map(e=>e.locationId),...nowCard.entries.map(e=>e.locationId),
-      ...p.history.flatMap(h=>h.snapshot.entries.map(e=>e.locationId)),...nativeLocations.map(l=>l.id as string),
+      ...archive.flatMap(h=>h.locationIds as string[]),...nativeLocations.map(l=>l.id as string),
       ...[p.source,nowCard,...p.history.map(h=>h.snapshot)].flatMap(source=>
         [...(source.shiftOutcomes??[]),...(source.resolvedShiftOutcomes??[])].map(outcome=>outcome.locationId))];
     return action({kind:'TIMECARD',payload:{employeeId:p.card.employeeId,employeeName:p.card.employeeName,

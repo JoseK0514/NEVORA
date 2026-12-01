@@ -1,6 +1,7 @@
 import {notFound} from 'next/navigation';
 import {requireSession} from '@/lib/auth/session';
 import {listEmployees} from '@/lib/data/employees';
+import {listLocations} from '@/lib/data/locations';
 import {payrollFeatureEnabled} from '@/lib/payroll/service';
 import {moduleGate} from '@/lib/workspace-presentation/current.server';
 import {IssuedStatements} from '@/components/payroll/issued-statements';
@@ -15,6 +16,12 @@ export async function generateMetadata(){
 export default async function IssuedStatementsPage(){
  const session=await requireSession();if(session.role!=='OWNER'||!payrollFeatureEnabled())notFound();
  const closed=await moduleGate('payStatements');if(closed)return closed;
- const employees=await listEmployees().catch(()=>null);
- return <IssuedStatements actorId={session.id} directoryUnavailable={employees===null} employees={(employees??[]).map(e=>({id:e.id,name:`${e.firstName} ${e.lastName}`}))}/>;
+ const directory=await Promise.all([listEmployees(),listLocations({includeInactive:true})]).catch(()=>null);
+ const locations=new Map(directory?.[1].map(location=>[location.id,location.name]));
+ const employees=directory?.[0].map(employee=>({
+   id:employee.id,
+   name:`${employee.firstName} ${employee.lastName}`,
+   locationName:locations.get(employee.primaryLocationId)??null,
+ }))??[];
+ return <IssuedStatements actorId={session.id} directoryUnavailable={directory===null} employees={employees}/>;
 }

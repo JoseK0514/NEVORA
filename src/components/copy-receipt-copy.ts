@@ -21,6 +21,7 @@ const en = {
     PROJECTED_OVERTIME_REVIEW: 'May go into overtime', RULE_UNVERIFIABLE: 'A scheduling rule couldn’t be checked',
   } as Record<string, string>,
   skips: {
+    DESTINATION_ARCHIVED: 'This location’s week is archived. Choose another week.',
     TEMPLATE_UNAVAILABLE: 'The template isn’t available anymore', EMPLOYEE_UNAVAILABLE: 'Open shifts aren’t copied',
     ASSIGNMENT_UNAVAILABLE: 'The person or location isn’t available anymore', INVALID_LOCAL_TIME: 'The time doesn’t exist that day (clock change)',
     SHIFT_OVERLAP: 'Overlaps another shift', MULTIPLE_SHIFTS_SAME_DAY: 'Already has a shift that day', APPROVED_TIME_OFF: 'Approved time off',
@@ -50,6 +51,7 @@ const es: typeof en = {
     PROJECTED_OVERTIME_REVIEW: 'Podría generar horas extra', RULE_UNVERIFIABLE: 'No pudimos verificar una regla del horario',
   },
   skips: {
+    DESTINATION_ARCHIVED: 'La semana de esta localidad está archivada. Elige otra semana.',
     TEMPLATE_UNAVAILABLE: 'La plantilla ya no está disponible', EMPLOYEE_UNAVAILABLE: 'Los turnos disponibles no se copian',
     ASSIGNMENT_UNAVAILABLE: 'La persona o la localidad ya no está disponible', INVALID_LOCAL_TIME: 'Esa hora no existe ese día (cambio de hora)',
     SHIFT_OVERLAP: 'Se solapa con otro turno', MULTIPLE_SHIFTS_SAME_DAY: 'Ya tiene un turno ese día', APPROVED_TIME_OFF: 'Días libres aprobados',

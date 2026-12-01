@@ -11,7 +11,7 @@ import styles from './open-shifts.module.css';
 import { usePortalLang } from '@/lib/i18n/portal-lang';
 import { exchangeCopy, exchangeDay, exchangeTime } from '../exchange-copy';
 
-export function openShiftFeedback(result: OpenShiftResult, lang: 'en' | 'es') {
+export function openShiftFeedback(result: OpenShiftResult, lang: 'en' | 'es', management = false) {
   const t = exchangeCopy(lang);
   switch (result.state) {
     case 'posted': return t.feedbackPosted;
@@ -22,7 +22,7 @@ export function openShiftFeedback(result: OpenShiftResult, lang: 'en' | 'es') {
     case 'expired': return t.feedbackExpired;
     case 'ineligible':
       if (result.reason === 'SHIFT_OVERLAP') return t.claimOverlap;
-      if (result.reason === 'PUBLICATION_REVIEW_REQUIRED') return t.claimNeedsPublishReview;
+      if (result.reason === 'PUBLICATION_REVIEW_REQUIRED') return management ? t.postNeedsPublishReview : t.claimNeedsPublishReview;
       return (lang === 'en' ? schedulingIssueMessage(result.reason) : undefined) ?? t.feedbackIneligible;
     case 'conflict': return t.feedbackConflict;
     case 'invalid': return t.feedbackInvalid;
@@ -72,7 +72,7 @@ export function OpenShiftBoard({ actorId, management, intakeOpen = true, postId,
             <input type="hidden" name="actorId" value={actorId} />
             {Object.entries(state.retry).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
             <PostingButton className="b-btn b-btn--ghost rs-act" label={t.retryLast} working={t.retrying} locked={pending} />
-          </form> : undefined}>{openShiftFeedback(state.result, lang)}</BCallout>
+          </form> : undefined}>{openShiftFeedback(state.result, lang, true)}</BCallout>
       </div></CorpCard> : null}
       {intakeOpen && locations.length > 0 && positions.length > 0 ? <details className={styles.compose}><summary className="b-btn b-btn--quiet">{t.postOpenShift}</summary><CorpCard id="post-open-shift" ariaLabel={t.postOpenShift}>
         <form action={action} autoComplete="off" className={`rs-fields ${styles.post}`} onReset={event => event.currentTarget.querySelectorAll('input[type="date"], input[type="time"]').forEach(input => input.toggleAttribute('data-empty', !(input as HTMLInputElement).defaultValue))}>

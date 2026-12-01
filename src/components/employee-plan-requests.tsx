@@ -20,6 +20,7 @@ const text = {
     pending: 'Requested',
     selected: 'Selected · waiting for publication',
     published: 'Scheduled',
+    originalRequest: 'Originally requested',
     filled: 'Shift filled',
     closed: 'Shift no longer available',
     withdrawn: 'Withdrawn',
@@ -46,6 +47,7 @@ const text = {
     pending: 'Solicitado',
     selected: 'Seleccionado · pendiente de publicación',
     published: 'En el horario',
+    originalRequest: 'Solicitud original',
     filled: 'Turno cubierto',
     closed: 'El turno ya no está disponible',
     withdrawn: 'Retirada',
@@ -98,9 +100,13 @@ function RequestRow({row, lang, intakeOpen, onStart, onSaved}: {
   const actions = useRef<HTMLDivElement>(null);
   const shiftId = useId();
   const errorId = useId();
-  const day = new Intl.DateTimeFormat(lang === 'es' ? 'es-PR' : 'en-US', {
+  const dateFormat = new Intl.DateTimeFormat(lang === 'es' ? 'es-PR' : 'en-US', {
     weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC',
-  }).format(new Date(row.date + 'T12:00:00Z'));
+  });
+  const shown = row.scheduledAssignment ?? row;
+  const dateLabel = (date: string) => dateFormat.format(new Date(date + 'T12:00:00Z'));
+  const changedTerms = shown.date!==row.date || shown.startTime!==row.startTime ||
+    shown.endTime!==row.endTime || shown.place!==row.place || shown.position!==row.position;
   const status = requestStatus(row, w);
   const canRequest = row.state === 'REQUESTS' && row.requestable && intakeOpen
     && (!row.requestState || row.requestState === 'WITHDRAWN');
@@ -137,21 +143,27 @@ function RequestRow({row, lang, intakeOpen, onStart, onSaved}: {
     <li className={styles.row}>
       <div className={styles.detail}>
         <div id={shiftId} className={styles.shift}>
-          <time className={styles.date} dateTime={row.date}>{day}</time>
+          <time className={styles.date} dateTime={shown.date}>{dateLabel(shown.date)}</time>
           <span className={styles.hours}>
-            {isAllDayRange(row.startTime, row.endTime) ? w.allDay : (
+            {isAllDayRange(shown.startTime, shown.endTime) ? w.allDay : (
               <>
-                <span className={styles.clockTime}><BWhen text={formatTime(row.startTime)} lang={lang}/>{' –'}</span>{' '}
-                <span className={styles.clockTime}><BWhen text={formatTime(row.endTime)} lang={lang}/></span>
+                <span className={styles.clockTime}><BWhen text={formatTime(shown.startTime)} lang={lang}/>{' –'}</span>{' '}
+                <span className={styles.clockTime}><BWhen text={formatTime(shown.endTime)} lang={lang}/></span>
               </>
             )}
           </span>
           <span className={styles.place}>
             <MapPinIcon aria-hidden="true" weight="bold"/>
-            <span>{[row.place, row.position].filter(Boolean).join(' · ')}</span>
+            <span>{[shown.place, shown.position].filter(Boolean).join(' · ')}</span>
           </span>
         </div>
         {status ? <div className={styles.status}><BStatusText dot={status.tone}><span>{status.label}</span></BStatusText></div> : null}
+        {changedTerms && <p className={styles.original}>{w.originalRequest}{' · '}
+          <time dateTime={row.date}>{dateLabel(row.date)}</time>{' · '}
+          {isAllDayRange(row.startTime,row.endTime) ? w.allDay :
+            <><BWhen text={formatTime(row.startTime)} lang={lang}/>{' – '}<BWhen text={formatTime(row.endTime)} lang={lang}/></>}
+          {' · '}{[row.place,row.position].filter(Boolean).join(' · ')}
+        </p>}
       </div>
       {operation ? (
         <div className={styles.actions} ref={actions}>

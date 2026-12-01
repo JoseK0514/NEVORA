@@ -49,7 +49,7 @@ const en = {
   nothingLater: "Nothing later or done", nothingLaterLine: "Planning items and earlier gaps appear here.",
   allSet: "You’re all set", nothingLine: "Nothing needs you right now.",
   waiting: "Waiting for review",
-  clockInsFailed: "Clock-ins can’t be checked right now.", clockIns: "Clock-ins",
+  checkingClockIns: "Checking clock-ins…", clockInsFailed: "Clock-ins can’t be checked right now.", clockIns: "Clock-ins",
   limited: "Some attendance comparisons are unavailable.", whoIsWorking: "See who’s working",
   plan: {
     COVERAGE_GAP: "Open shifts later this week", TARGET_MISSING: "People without hour targets", DEADLINE_MISSING: "Availability deadline",
@@ -107,7 +107,7 @@ const es: InboxCopy = {
   nothingLater: "Nada para después ni hecho", nothingLaterLine: "Aquí aparecen lo que hay que planificar y los turnos sin cubrir anteriores.",
   allSet: "Estás al día", nothingLine: "No tienes nada pendiente ahora.",
   waiting: "Esperando revisión",
-  clockInsFailed: "No pudimos verificar las entradas ahora.", clockIns: "Entradas",
+  checkingClockIns: "Verificando los ponches de entrada…", clockInsFailed: "No pudimos verificar las entradas ahora.", clockIns: "Entradas",
   limited: "Algunas comparaciones de asistencia no están disponibles.", whoIsWorking: "Ver quién está en turno",
   plan: {
     COVERAGE_GAP: "Turnos disponibles más adelante esta semana", TARGET_MISSING: "Personas sin meta de horas", DEADLINE_MISSING: "Fecha límite de disponibilidad",

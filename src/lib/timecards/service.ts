@@ -9,7 +9,7 @@ import { getWorkspace, workspaceReadGuard } from '../data/workspaces';
 import { parsePeriod, type Period } from './project';
 import type { TimecardActionCapture } from '../action-center/canonical-source';
 import { assembleCompleteReadPages } from '../complete-read-pages';
-import { parseTimecardsResponse, TIMECARD_READ_PAGE_SIZE, type TimecardsResult } from './read-model';
+import { parseTimecardsResponse, TIMECARD_HISTORY_PAGE_SIZE, TIMECARD_READ_PAGE_SIZE, type TimecardsResult } from './read-model';
 export type { TimecardsResult } from './read-model';
 
 export type TimecardCommand = Period & { operationId:string;employeeId:string;expectedRevision:number;
@@ -109,10 +109,20 @@ SELECT s.page_index,jsonb_agg(jsonb_build_object(
   'history',COALESCE((SELECT jsonb_agg(jsonb_build_object('operationId',h.operation_id,'revision',h.revision,
     'action',h.action,'occurredAt',h.occurred_at::text,'actorName',trim(a.first_name||' '||a.last_name),
     'note',h.note,'sourceHash',h.source_hash,'snapshot',h.snapshot) ORDER BY h.revision DESC)
-    FROM timecard_revisions h JOIN employees a ON a.id=h.actor_employee_id
-    WHERE h.workspace_id=$1 AND h.employee_id=s.id AND h.start_date=$4::date AND h.end_date=$5::date),'[]'::jsonb)
+    FROM (SELECT * FROM timecard_revisions WHERE workspace_id=$1 AND employee_id=s.id
+      AND start_date=$4::date AND end_date=$5::date ORDER BY revision DESC LIMIT ${TIMECARD_HISTORY_PAGE_SIZE}) h
+    JOIN employees a ON a.id=h.actor_employee_id),'[]'::jsonb),
+  'historyPaging',jsonb_build_object('total',COALESCE(s.revision,0),'nextBeforeRevision',
+    CASE WHEN s.revision>${TIMECARD_HISTORY_PAGE_SIZE} THEN s.revision-${TIMECARD_HISTORY_PAGE_SIZE}+1 ELSE NULL END)
 ) ORDER BY s.id) AS cards${includeInternalCapture ? `,
-jsonb_agg(jsonb_build_object('employeeId',s.id,'source',s.current_source,'sourceHash',md5(s.current_source::text),'correctionFootprint',${timecardCorrectionCaptureSql}) ORDER BY s.id) AS "internalCurrentSources"` : ''}
+jsonb_agg(jsonb_build_object('employeeId',s.id,'source',s.current_source,'sourceHash',md5(s.current_source::text),'correctionFootprint',${timecardCorrectionCaptureSql},'historyArchive',COALESCE((SELECT jsonb_agg(jsonb_build_object(
+  'revision',h.revision,'occurredAt',h.occurred_at::text,
+  'correctionIds',COALESCE((SELECT jsonb_agg(c->>'id') FROM jsonb_array_elements(h.snapshot->'corrections') c),'[]'::jsonb),
+  'locationIds',COALESCE((SELECT jsonb_agg(l.id) FROM (
+    SELECT e->>'locationId' AS id FROM jsonb_array_elements(h.snapshot->'entries') e
+    UNION SELECT o->>'locationId' FROM jsonb_array_elements(COALESCE(h.snapshot->'shiftOutcomes','[]'::jsonb)||COALESCE(h.snapshot->'resolvedShiftOutcomes','[]'::jsonb)) o
+  ) l),'[]'::jsonb)) ORDER BY h.revision DESC) FROM timecard_revisions h
+  WHERE h.workspace_id=$1 AND h.employee_id=s.id AND h.start_date=$4::date AND h.end_date=$5::date),'[]'::jsonb)) ORDER BY s.id) AS "internalCurrentSources"` : ''}
 FROM sources s GROUP BY s.page_index
 )
 SELECT o.at::text AS "observedAt",(SELECT count(*)::integer FROM scope) AS "totalRows",

@@ -99,3 +99,13 @@ it.each(['add', 'edit'] as const)('reserves space for the localized saving state
     }
   }
 });
+
+it('offers only employees eligible for the chosen location and clears an ineligible Add shift prefill',()=>{
+ const employees=[{id:'main-person',firstName:'Ana',lastName:'QA',role:'EMPLOYEE' as const,active:true,positionIds:[],locationIds:['main']},
+  {id:'west-person',firstName:'Ben',lastName:'QA',role:'EMPLOYEE' as const,active:true,positionIds:[],locationIds:['west']}];
+ const html=renderToStaticMarkup(<ScheduleShiftForm {...formProps} employees={employees} locationId="main" employeeId="west-person" />);
+ expect(html).toContain('<option value="main-person">Ana QA</option>');
+ expect(html).not.toContain('Ben QA');
+ expect(html).toContain('selected="">Choose someone');
+ expect(html).toContain('value="22:00" selected=""');
+});

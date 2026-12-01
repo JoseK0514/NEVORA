@@ -1,8 +1,7 @@
+import {listCorrectionReviewPermissions,correctionReviewStatements} from '../time-corrections/review-authority.server';
 import {delegatedReviewPreflightSql} from '../time-corrections/review-preflight.server';
-import {formatBusinessDateTimeInput} from '../business-time';
 import { EMPLOYEE_CORRECTIONS_PAGE_SIZE, type CorrectionHistoryPage } from '../employee-hours-identifiers';
 import { correctionFootprintCtes, missingChain } from '../time-corrections/footprint.server';
-import {assertWorkforcePermission,listWorkforcePermissions,workforcePermissionStatements} from '../workforce/authority.server';
 import {assertOperationalAccess,operationalScopeStatements,isOperationalAuthorizationError} from '../company-access/operational-scope.server';
 import {correctionAuthority} from '../time-corrections/authority.server';
 import {delegatedRecoveryScope} from '../time-corrections/delegated-authority.server';
@@ -84,6 +83,7 @@ const contextJson=(kind:string)=>`CASE
 const publicRequestJson = (alias: string) => `jsonb_build_object(
   'id',${alias}.id::text,
   'kind',${alias}.kind,
+  'assignmentId',COALESCE((SELECT current.assignment_id FROM nevora_time_correction_assignment(${alias}.workspace_id,${alias}.employee_id,${alias}.source_snapshot) current LIMIT 1),${alias}.source_snapshot->>'assignmentId'),
   'status',CASE latest.event_kind WHEN 'APPROVED' THEN 'APPROVED' WHEN 'REJECTED' THEN 'REJECTED' ELSE 'PENDING' END,
   'revision',latest.revision,
   'currentAdjustmentId',CASE WHEN ${alias}.kind='MISSING_ENTRY' AND latest.event_kind='APPROVED'
@@ -134,7 +134,7 @@ const datedCardCtes = `selected_card AS MATERIALIZED (
   WHERE item->>'status'='PENDING'
 ),`;
 
-const employeeSqlFor = ({exact=false,target=false,history=false,dated=false}={}) => `WITH ${dated ? datedCardCtes : ''}${history ? `matching_history AS MATERIALIZED (
+const employeeSqlFor = ({exact=false,target=false,history=false,dated=false,assigned=false}={}) => `WITH ${dated ? datedCardCtes : ''}${history ? `matching_history AS MATERIALIZED (
   SELECT req.id FROM time_correction_requests req
   JOIN LATERAL (
     SELECT event_kind FROM time_correction_events WHERE request_id=req.id ORDER BY revision DESC LIMIT 1
@@ -195,9 +195,11 @@ const employeeSqlFor = ({exact=false,target=false,history=false,dated=false}={})
   ${contextJoins('$2','$1','t.kind','t.time_entry_id','t.break_entry_id','NULL::uuid')}
 ), eligible_locations AS MATERIALIZED (
   SELECT l.id,COALESCE(NULLIF(trim(l.short_name),''),trim(l.name)) AS name
-  FROM employee_location_eligibility elig
-  JOIN locations l ON l.id=elig.location_id
-  WHERE elig.employee_id=$1 AND l.workspace_id=$2 AND l.active
+  FROM locations l
+  WHERE l.workspace_id=$2 AND ((l.active AND EXISTS(SELECT 1 FROM employee_location_eligibility elig WHERE elig.employee_id=$1 AND elig.location_id=l.id))
+    ${assigned ? `OR (NOT l.active AND EXISTS(SELECT 1 FROM selected_card CROSS JOIN LATERAL jsonb_array_elements(card->'shiftOutcomes') item
+      CROSS JOIN LATERAL nevora_shift_absence_target($2,$1,item->>'assignmentId',l.id) target
+      WHERE item->>'assignmentId'=$6 AND item->>'locationId'=l.id AND item->>'status'='UNRESOLVED' AND target.end_at<=clock_timestamp()))` : ''})
   ORDER BY l.id
 )
 SELECT
@@ -273,6 +275,10 @@ const managerSqlFor = (includeInternalCapture = false) => `WITH observed AS MATE
   ) latest ON true
   WHERE r.workspace_id=$1 AND ($4::text[] IS NULL OR (
     $4::text[] @> ARRAY(WITH ${correctionFootprintCtes} SELECT id FROM location_ids WHERE id IS NOT NULL)
+    AND (loc.active OR EXISTS(SELECT 1 FROM nevora_time_correction_assignment(r.workspace_id,r.employee_id,r.source_snapshot) target
+      WHERE r.kind='MISSING_ENTRY' AND target.end_at<=clock_timestamp()
+        AND target.start_at=(r.source_snapshot->>'scheduledStartAt')::timestamptz
+        AND target.end_at=(r.source_snapshot->>'scheduledEndAt')::timestamptz))
   ))
   ORDER BY r.created_at,r.id
 ), rows AS MATERIALIZED (
@@ -363,7 +369,7 @@ export async function readDelegatedTimeCorrections(proof:SessionMutationProof,em
   const access=await assertOperationalAccess(proof,{kind:'COMPANY'},executor),workspace=access.workspace;
   const guards=operationalScopeStatements(proof,workspace,{kind:'COMPANY'},access.authority);
   const prefix=[...workspaceReadGuard(workspace),{text:'SELECT id FROM employees WHERE id=ANY($1::text[]) ORDER BY id FOR SHARE',values:[[proof.employee.id,employeeId].sort()]},...guards];
-  const result=await executor.transaction([...prefix,{text:"SELECT trim(concat_ws(' ',e.first_name,e.last_name)) AS name FROM employees e JOIN locations l ON l.id=e.primary_location_id WHERE e.id=$1 AND l.workspace_id=$2",values:[employeeId,workspace.id]},{text:employeeSqlFor({dated:!!period}),values:[employeeId,workspace.id,workspace.timeZone,...(period?[period.startDate,period.endDate]:[])]},...(assignmentId&&period?[{text:"SELECT nevora_timecard_source($1,$2,$3::date,$4::date) AS source, (SELECT action FROM nevora_timecard_latest WHERE workspace_id=$1 AND employee_id=$2 AND start_date=$3::date AND end_date=$4::date) AS action",values:[workspace.id,employeeId,period.startDate,period.endDate]}]:[]),delegatedReviewPreflightSql(workspace.id,employeeId,proof.employee.id),...guards]);
+  const result=await executor.transaction([...prefix,{text:"SELECT trim(concat_ws(' ',e.first_name,e.last_name)) AS name FROM employees e JOIN locations l ON l.id=e.primary_location_id WHERE e.id=$1 AND l.workspace_id=$2",values:[employeeId,workspace.id]},{text:employeeSqlFor({dated:!!period,assigned:!!assignmentId}),values:[employeeId,workspace.id,workspace.timeZone,...(period?[period.startDate,period.endDate]:[]),...(assignmentId?[assignmentId]:[])]},...(assignmentId&&period?[{text:"SELECT nevora_timecard_source($1,$2,$3::date,$4::date) AS source, (SELECT action FROM nevora_timecard_latest WHERE workspace_id=$1 AND employee_id=$2 AND start_date=$3::date AND end_date=$4::date) AS action",values:[workspace.id,employeeId,period.startDate,period.endDate]}]:[]),delegatedReviewPreflightSql(workspace.id,employeeId,proof.employee.id,assignmentId),...guards]);
   const target=result[prefix.length]?.[0] as {name?:string}|undefined,row=result[prefix.length+1]?.[0] as {totalRequests?:number;locationCount?:number;targetCount?:number;snapshot?:unknown}|undefined;
   if(!target?.name)return {state:'unavailable',reason:'access_denied'};
   if(!row||!Number.isSafeInteger(row.totalRequests)||!Number.isSafeInteger(row.locationCount)||!Number.isSafeInteger(row.targetCount)||!row.snapshot)return {state:'unavailable',reason:'read_failed'};
@@ -372,10 +378,10 @@ export async function readDelegatedTimeCorrections(proof:SessionMutationProof,em
   if(snapshot.state!=='ready'||validForMs<=0)return {state:'unavailable',reason:'read_failed'};
   let shiftContext:DelegatedShiftContext|undefined;
   if(assignmentId){
-   const context=result[prefix.length+2]?.[0] as {source?:{shiftOutcomes?:Array<{assignmentId:string;date:string;locationId:string;status:string}>};action?:string}|undefined;
+   const context=result[prefix.length+2]?.[0] as {source?:{shiftOutcomes?:Array<{assignmentId:string;date:string;locationId:string;status:string;scheduled?:{startAt:string;endAt:string}}>};action?:string}|undefined;
    const shift=context?.source?.shiftOutcomes?.find(s=>s.assignmentId===assignmentId&&s.status==='UNRESOLVED');
    if(!shift||!snapshot.locations.some(l=>l.id===shift.locationId))return {state:'unavailable',reason:'read_failed'};
-   const pending=snapshot.requests.find(r=>r.status==='PENDING'&&r.kind==='MISSING_ENTRY'&&r.locationId===shift.locationId&&formatBusinessDateTimeInput(r.proposedStartAt,snapshot.timeZone).slice(0,10)===shift.date);
+   const pending=snapshot.requests.find(r=>r.status==='PENDING'&&r.kind==='MISSING_ENTRY'&&r.locationId===shift.locationId&&(r.assignmentId ? r.assignmentId===assignmentId : !!shift.scheduled&&Date.parse(r.proposedStartAt)<Date.parse(shift.scheduled.endAt)&&Date.parse(r.proposedEndAt)>Date.parse(shift.scheduled.startAt)));
    shiftContext={assignmentId,date:shift.date,locationId:shift.locationId,blocked:context?.action==='FINALIZE'?'finalized':pending?'pending':null,requestId:pending?.id??null};
   }
   const preflight=result[prefix.length+(assignmentId&&period?3:2)]?.[0] as {hasOtherReviewerInWorkspace?:unknown;independentlyReviewableLocationIds?:unknown;targetCanSelfRequest?:unknown}|undefined;
@@ -405,7 +411,7 @@ async function readManagerTimeCorrectionsCore(
     return {state:'unavailable',reason:'access_denied'};
   }
   try {
-    const {access, permissions}=await listWorkforcePermissions(proof,executor);
+    const {access, permissions, historical}=await listCorrectionReviewPermissions(proof,executor);
     const workspace=access.workspace;
     const permitted = proof.employee.role === 'OWNER' ? null : permissions
       .filter(grant => grant.permission === 'REVIEW_TIME_EXCEPTION').map(grant => grant.locationId);
@@ -420,7 +426,7 @@ async function readManagerTimeCorrectionsCore(
         ? {state:'ready',observedAt:access.observedAt,timeZone:workspace.timeZone,requests:[],validForMs,authority:correctionAuthority(proof)}
         : {state:'unavailable',reason:'access_denied'};
     }
-    const permissionGuard=workforcePermissionStatements(proof,workspace,'REVIEW_TIME_EXCEPTION',permitted,access.authority);
+    const permissionGuard=correctionReviewStatements(proof,workspace,permitted,access.authority,historical);
     const guards=[
       ...workspaceReadGuard(workspace),
       {text:'SELECT id FROM employees WHERE id=$1 ORDER BY id FOR SHARE',values:[proof.employee.id]},
@@ -446,7 +452,7 @@ async function readManagerTimeCorrectionsCore(
       WHERE s.token_hash=$1 AND e.id=$2 AND e.active AND e.role IN ('OWNER','MANAGER') AND s.expires_at>clock_timestamp()`,
       values:[proof.sessionTokenHash,proof.employee.id,source.state==='ready'?source.observedAt:null]});
     if(!final)return {state:'unavailable',reason:'access_denied'};
-    await assertWorkforcePermission(proof,'REVIEW_TIME_EXCEPTION',permitted,executor,access);
+    await executor.transaction(correctionReviewStatements(proof,workspace,permitted,access.authority,historical));
     const remaining=Math.min(final.validForMs-Math.ceil(performance.now()-started),
       access.validForMs-(Date.now()-Date.parse(access.observedAt)));
     if(source.state!=='ready'||remaining<1)return {state:'unavailable',reason:'read_failed'};

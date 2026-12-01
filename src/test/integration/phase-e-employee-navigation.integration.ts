@@ -49,8 +49,12 @@ it('foreign recipient/source, stale version, cancelled, expired and environment-
  await q("INSERT INTO time_off_requests(id,employee_id,start_date,end_date,status) VALUES('foreign-source',$1,current_date+7,current_date+7,'APPROVED')",[scenario.actors[1]]);await intent('foreign-source-notice','TIME_OFF','foreign-source');
  expect(ids(await inbox())).toEqual(['current']);
 });
-it('unsupported legacy and row cap remain partial; infrastructure failure remains unavailable',async()=>{
- await q("INSERT INTO notifications(id,employee_id,type,title,body) VALUES('legacy',$1,'OLD','PRIVATE','PRIVATE')",[proof.employee.id]);expect(await inbox()).toMatchObject({state:'ready',coverage:'partial',items:[]});
+it('unscoped legacy notices stay hidden; current unreadable notices and row caps stay partial',async()=>{
+ await q("INSERT INTO notifications(id,employee_id,type,title,body) VALUES('legacy',$1,'OLD','PRIVATE','PRIVATE')",[proof.employee.id]);
+ expect(await inbox()).toMatchObject({state:'ready',coverage:'complete',items:[]});
+ await q("INSERT INTO notifications(id,employee_id,type,title,body,environment,purpose,due_at,expires_at) VALUES('legacy-current',$1,'OLD','PRIVATE','PRIVATE','test','EVENT',now()-interval '1 hour',now()+interval '1 day')",[proof.employee.id]);
+ expect(await inbox()).toMatchObject({state:'ready',coverage:'partial',items:[]});
+ await q("DELETE FROM notifications WHERE id='legacy-current'");
  for(let i=0;i<27;i++)await intent('cap-'+i);expect(await inbox()).toMatchObject({state:'ready',coverage:'partial'});
  expect(await inbox({...db.executor,transaction:async()=>{throw Error('PRIVATE SQL');}})).toEqual({state:'unavailable',reason:'read_failed'});
 });

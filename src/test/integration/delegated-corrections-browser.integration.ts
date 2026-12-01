@@ -7,6 +7,7 @@ import {createOwnedNextApp} from './owned-next-app';
 import {seedOwnedApp,assignOwnedManagerCompanyAccess,grantOwnedManagerWorkforcePermission,TEST_PASSWORD} from './owned-app-fixture';
 import {hashPassword} from '../../lib/auth/password';
 import {formatBusinessDateTimeInput} from '../../lib/business-time';
+import {AUTH_LANG_COOKIE} from '../../lib/auth-copy';
 it('creates delegated proposals through real management UI and requires separate review with private same-operation recovery',async()=>{
  const evidence=process.env.NEVORA_DELEGATED_UI_EVIDENCE;if(!evidence)throw Error('Choose external delegated UI evidence');await mkdir(evidence,{recursive:true});
  const runtime=createRequire(resolve('tools/ci-browser-runtime/package.json'))('playwright'),app=await createOwnedNextApp(evidence),q=<T=Record<string,unknown>>(text:string,values:unknown[]=[])=>app.database.executor.query<T>({text,values});
@@ -110,4 +111,104 @@ it('creates delegated proposals through real management UI and requires separate
   expect(errors).toEqual([]);complete=true;
  }catch(error){await failure?.().catch(()=>{});throw error;}
  finally{for(const release of releases)release();await browser?.close();await app.close();await writeFile(resolve(evidence,'results.json'),JSON.stringify({complete,checks,errors,captures,diagnostics,scope:'Owned current development only; no held Claude UI import, hosted/native/production or real payroll/provider action'},null,2));}
+},360000);
+
+it('R4 reads paged revision 101 history and finalized same-day absence records through Owner Timecards',async()=>{
+ const evidence=process.env.NEVORA_DELEGATED_UI_EVIDENCE;if(!evidence)throw Error('Choose external delegated UI evidence');
+ const dir=resolve(evidence,'r4-timecard-read');await mkdir(dir,{recursive:true});
+ const runtime=createRequire(resolve('tools/ci-browser-runtime/package.json'))('playwright');
+ const app=await createOwnedNextApp(dir),q=(text:string,values:unknown[]=[])=>app.database.executor.query({text,values});
+ const {fixtureProof}=await import('./shift-change-api');
+ const {readTimecards,mutateTimecard}=await import('../../lib/timecards/service');
+ const {recordShiftAbsence}=await import('../../lib/timecards/shift-absence.server');
+ const {randomUUID}=await import('node:crypto');
+ const period={startDate:'2020-05-04',endDate:'2020-05-10'},employeeId='R4-READ';
+ const checks:string[]=[],errors:string[]=[],captures:string[]=[];
+ let browser:any,page:any,complete=false;
+ try{
+  await seedOwnedApp(app.database.executor);
+  await q("INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id) VALUES('R4-READ','Fictional','Read Worker','r4-read','EMPLOYEE','loc-1')");
+  await q("INSERT INTO employee_location_eligibility(employee_id,location_id) VALUES('R4-READ','loc-1')");
+  await q("INSERT INTO schedule_publication_revisions(id,week_start,revision_number,source_type,created_by) VALUES('R4-PUB','2020-05-04',1,'PUBLISH','QAOWNER')");
+  await q(`INSERT INTO schedule_publication_revision_shifts(id,revision_id,source_shift_id,schedule_id,location_id,employee_id,date,start_time,end_time,is_callout_approved)
+   VALUES('R4-AM','R4-PUB','R4-AM-SOURCE','R4-SCHEDULE','loc-1','R4-READ','2020-05-05','08:00','12:00',false),
+         ('R4-PM','R4-PUB','R4-PM-SOURCE','R4-SCHEDULE','loc-1','R4-READ','2020-05-05','13:00','17:00',false)`);
+  const owner=await fixtureProof(app.database.executor,'QAOWNER');
+  async function current(){const result=await readTimecards(owner,period,app.database.executor);if(result.state!=='ready')throw Error('Fixture card unavailable');return result.cards.find(c=>c.card.employeeId===employeeId)!;}
+  for(const [assignmentId,notice,reason] of [['R4-AM','RECEIVED','Called before the morning shift.'],['R4-PM','NONE','No notice for the afternoon shift.']] as const){
+   const c=await current();expect((await recordShiftAbsence(owner,{...period,employeeId,assignmentId,locationId:'loc-1',operationId:randomUUID(),expectedRevision:c.revision,expectedSourceHash:c.sourceHash,
+    decision:{action:'RECORD',notice,noticeAt:notice==='RECEIVED'?'2020-05-05T11:00:00Z':null,reason}},app.database.executor)).status).toBe('saved');
+  }
+  for(let revision=0;revision<101;revision++){
+   const c=await current(),action=(['APPROVE','FINALIZE','REOPEN'] as const)[revision%3];
+   expect((await mutateTimecard(owner,{...period,employeeId,operationId:randomUUID(),expectedRevision:c.revision,expectedSourceHash:c.sourceHash,action,
+    ...(action==='REOPEN'?{note:'Fictional audit-history review.'}:{})},app.database.executor)).status).toBe(action==='APPROVE'?'approved':action==='FINALIZE'?'finalized':'reopened');
+  }
+  browser=await runtime.chromium.launch({headless:true});
+  const context=await browser.newContext({viewport:{width:1440,height:1000},serviceWorkers:'block',reducedMotion:'reduce'});
+  page=await context.newPage();page.setDefaultTimeout(30000);page.on('pageerror',(error:Error)=>errors.push(error.message));
+  await context.route('**/*',async(route:any)=>{const u=new URL(route.request().url());if(['http:','https:'].includes(u.protocol)&&u.origin!==app.url){errors.push('External origin '+u.origin);await route.abort();}else await route.continue();});
+  await page.goto(app.url+'/login');await page.getByLabel('Employee ID',{exact:true}).fill('QAOWNER');await page.getByLabel('Password',{exact:true}).fill(TEST_PASSWORD);
+  await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.waitForURL(app.url+'/app');
+  const read=page.waitForResponse((r:any)=>new URL(r.url()).pathname==='/api/timecards'&&r.request().method()==='POST'&&r.status()===200);
+  await page.goto(app.url+'/app/timecards?start=2020-05-04&end=2020-05-10');
+  const body=await (await read).json();const card=body.cards.find((c:any)=>c.card.employeeId===employeeId);
+  expect(card.revision).toBe(101);expect(card.history).toHaveLength(100);expect(card.historyPaging.nextBeforeRevision).toBe(2);
+  await page.locator('[id="timecard-'+employeeId+'"] button:visible').first().click();
+  const inspector=page.locator('.c-tc-sheet:visible');
+  await inspector.getByRole('button',{name:'View absence',exact:true}).first().click();
+  const record=inspector.locator('section[aria-label="View absence"]');
+  await record.getByText('Called before the morning shift.',{exact:true}).waitFor();
+  await record.getByText('They gave notice',{exact:true}).waitFor();
+  expect(await record.locator('input,select,textarea,form,[type="submit"]').count()).toBe(0);
+  const desktop=resolve(dir,'finalized-absence-1440.png');
+  await page.screenshot({path:desktop,fullPage:true});captures.push(desktop);
+  await record.getByRole('button',{name:'Close',exact:true}).press('Enter');
+  await record.waitFor({state:'hidden'});
+  await inspector.getByRole('button',{name:'View absence',exact:true}).nth(1).click();
+  await inspector.getByText('No notice for the afternoon shift.',{exact:true}).waitFor();
+  await inspector.locator('section[aria-label="View absence"]').getByRole('button',{name:'Close',exact:true}).click();
+  checks.push('Owner sees exact absence details for both same-day shifts, with no mutation controls and keyboard Close.');
+
+  const history=inspector.locator('details.c-tc-sheet__history');await history.locator('summary').click();
+  const olderButton=history.getByRole('button',{name:'View older versions',exact:true});
+  await page.route('**/api/timecards/history',async(route:any)=>{
+   await route.fulfill({status:503,json:{state:'unavailable'}});
+  },{times:1});
+  await olderButton.click();
+  await history.getByRole('alert').getByText('Versions couldn’t be loaded. Try again.',{exact:true}).waitFor();
+  expect(await olderButton.isEnabled()).toBe(true);
+  const older=page.waitForResponse((r:any)=>new URL(r.url()).pathname==='/api/timecards/history'&&r.status()===200);
+  await olderButton.click();
+  expect((await (await older).json()).history.map((h:any)=>h.revision)).toEqual([1]);
+  await olderButton.waitFor({state:'hidden'});
+  const newerButton=history.getByRole('button',{name:'View newer versions',exact:true});
+  await newerButton.waitFor();
+  const capture=resolve(dir,'revision-one.png');await page.screenshot({path:capture,fullPage:true});captures.push(capture);
+  const newer=page.waitForResponse((r:any)=>new URL(r.url()).pathname==='/api/timecards/history'&&r.status()===200);
+  await newerButton.click();
+  const latest=await (await newer).json();expect(latest.history).toHaveLength(100);expect(latest.history[0].revision).toBe(101);
+  checks.push('History retry works; older page reaches revision 1 and newer returns revisions 101–2 without gaps.');
+
+  await context.addCookies([{name:AUTH_LANG_COOKIE,value:'es',url:app.url}]);
+  for(const width of [390,320]){
+   await page.setViewportSize({width,height:1000});
+   await page.goto(app.url+'/app/timecards?start=2020-05-04&end=2020-05-10');
+   await page.getByRole('button',{name:/Fictional Read Worker/}).filter({visible:true}).first().click();
+   await inspector.getByRole('button',{name:'Ver ausencia',exact:true}).first().click();
+   const mobileRecord=inspector.getByRole('region',{name:'Ver ausencia',exact:true});
+   const reason=mobileRecord.getByText('Called before the morning shift.',{exact:true});
+   await reason.waitFor();
+   await mobileRecord.getByText('Aviso recibido',{exact:true}).waitFor();
+   await page.evaluate(()=>{document.documentElement.style.fontSize='200%';});
+   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true);
+   await reason.scrollIntoViewIfNeeded();
+   const mobile=resolve(dir,'finalized-absence-'+width+'.png');await page.screenshot({path:mobile,fullPage:false});captures.push(mobile);
+   await mobileRecord.getByRole('button',{name:'Cerrar',exact:true}).press('Enter');
+   await mobileRecord.waitFor({state:'hidden'});
+  }
+  checks.push('Spanish phone shows the finalized record at 390 and 320 pixels with 200% text and no horizontal overflow.');
+  expect(errors).toEqual([]);complete=true;
+ }catch(error){await page?.screenshot({path:resolve(dir,'failure.png'),fullPage:true}).catch(()=>{});throw error;}
+ finally{await browser?.close();await app.close();await writeFile(resolve(dir,'results.json'),JSON.stringify({complete,checks,errors,captures},null,2));}
 },360000);

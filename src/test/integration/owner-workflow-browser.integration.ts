@@ -1,11 +1,154 @@
 import { expect, it } from '@rstest/core';
 import { createRequire } from 'node:module';
+import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { seedOwnedApp, seedOwnedScenario, TEST_PASSWORD } from './owned-app-fixture';
 import { OWNED_COLLAB_ORIGIN } from './owned-collab-origin';
 import { createOwnedNextApp } from './owned-next-app';
 import { withOwnedTestResources } from './owned-test-resources';
 import { startOwnedTlsProxy } from './owned-tls-proxy';
+import { AUTH_COPY, AUTH_LANG_COOKIE } from '../../lib/auth-copy';
+
+it('keeps recipient confirmation and unsaved Owner settings tied to what was reviewed', async () => {
+  const evidence = process.env.NEVORA_OWNER_INBOX_EVIDENCE;
+  if (!evidence) throw Error('Select an external Owner browser evidence directory.');
+  const runtime = createRequire(resolve('tools/ci-browser-runtime/package.json'))('playwright');
+  await withOwnedTestResources(async defer => {
+    const app = await createOwnedNextApp(evidence, { payrollEnabled: true, pinDevTypeReferences: true });
+    defer(() => app.close());
+    await seedOwnedApp(app.database.executor, { payToolsEnabled: true });
+    await app.database.executor.query({ text: `INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id) VALUES
+      ('R2-TWIN-A','Álex','Rivera','555-0140','EMPLOYEE','loc-1'),
+      ('R2-TWIN-B','Álex','Rivera','555-0141','EMPLOYEE','loc-2')`, values: [] });
+    await app.database.executor.query({ text: `INSERT INTO employee_location_eligibility VALUES
+      ('R2-TWIN-A','loc-1'),('R2-TWIN-B','loc-2')`, values: [] });
+
+    for (const [engine, width, lang] of [['chromium', 1440, 'en'], ['webkit', 390, 'es']] as const) {
+      const browser = await runtime[engine].launch();
+      defer(() => browser.close());
+      const context = await browser.newContext({ viewport: { width, height: 900 }, serviceWorkers: 'block', reducedMotion: 'reduce' });
+      await context.addCookies([{ name: AUTH_LANG_COOKIE, value: lang, url: app.url }]);
+      const page = await context.newPage();
+      page.setDefaultTimeout(18000);
+      const visit = (path: string) => page.goto(app.url + path, { waitUntil: 'load' });
+      await visit('/login');
+      await page.getByLabel(AUTH_COPY[lang].employeeId, { exact: true }).fill('QAOWNER');
+      await page.getByLabel(AUTH_COPY[lang].password, { exact: true }).fill(TEST_PASSWORD);
+      await page.getByRole('button', { name: AUTH_COPY[lang].signIn, exact: true }).click();
+      await page.waitForURL(app.url + '/app');
+
+      await visit('/app/payroll/issued');
+      const picker = page.locator('select[name=employeeId]');
+      const firstRecipient = 'Álex Rivera · ID R2-TWIN-A · Northside Main Office';
+      const secondRecipient = 'Álex Rivera · ID R2-TWIN-B · Northside West Office';
+      expect(await picker.locator('option[value=R2-TWIN-A]').textContent()).toBe(firstRecipient);
+      expect(await picker.locator('option[value=R2-TWIN-B]').textContent()).toBe(secondRecipient);
+      const confirm = page.locator('input[name=confirmed]');
+      expect(await confirm.isDisabled()).toBe(true);
+      await picker.selectOption('R2-TWIN-A');
+      await page.locator('#issued-confirm-recipient').getByText(firstRecipient, { exact: true }).waitFor();
+      await confirm.check();
+      await picker.selectOption('R2-TWIN-B');
+      await page.locator('#issued-confirm-recipient').getByText(secondRecipient, { exact: true }).waitFor();
+      expect(await confirm.isChecked()).toBe(false);
+      if (lang === 'es') await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await confirm.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `${evidence}/${engine}-issued-recipient.png` });
+
+      const guard = page.getByRole('alertdialog', { name: lang === 'es' ? '¿Descartar los cambios?' : 'Discard changes?' });
+      const keep = guard.getByRole('button', { name: lang === 'es' ? 'Seguir editando' : 'Keep editing' });
+      const discard = guard.getByRole('button', { name: lang === 'es' ? 'Descartar cambios' : 'Discard changes' });
+      const settings = page.locator('a[href="/app/settings"]').filter({ visible: true }).first();
+      await visit('/app/settings/workspace');
+      const week = page.locator('#planning-week-start');
+      expect(await week.inputValue()).toBe('1');
+      await week.selectOption('0');
+      await page.locator('#profile-week button[type=submit]').waitFor();
+      await settings.click();
+      await guard.waitFor();
+      await keep.click();
+      expect(await week.inputValue()).toBe('0');
+      await settings.click();
+      await discard.click();
+      await page.waitForURL(app.url + '/app/settings');
+      await visit('/app/settings/workspace');
+      expect(await week.inputValue()).toBe('1');
+
+      if (lang === 'es') {
+        await page.locator('#workspace-name').fill('Empresa ficticia');
+        await settings.click();
+        await guard.waitFor();
+        await discard.click();
+        await page.waitForURL(app.url + '/app/settings');
+        await visit('/app/settings/positions');
+        await page.locator('#position-add').click();
+        const position = page.locator('dialog[open]').first();
+        await position.locator('input[name=name]').fill('Puesto ficticio');
+        await position.getByRole('button', { name: 'Cerrar', exact: true }).click();
+        await guard.waitFor();
+        await discard.click();
+        await position.waitFor({ state: 'hidden' });
+
+        await visit('/app/settings/locations/loc-1');
+        await page.locator('#edit-location-short-name').fill('Oficina ficticia');
+        await page.getByRole('button', { name: 'Guardar', exact: true }).filter({ visible: true }).first().click();
+        await page.getByText('Su enlace del Clocker no cambió.', { exact: true }).waitFor();
+        expect(await page.getByText('Localidad actualizada.', { exact: true }).count()).toBe(0);
+      }
+
+      await visit('/app/reports');
+      const lastWeek = page.getByRole('button', { name: lang === 'es' ? 'Semana pasada' : 'Last week', exact: true });
+      if (lang === 'en') await page.locator('[popovertarget="report-period-menu"]').click();
+      await lastWeek.click();
+      await page.waitForURL((url: URL) => url.searchParams.has('start') && url.searchParams.has('end'));
+      const period = new URL(page.url()).search;
+      await page.reload();
+      expect(new URL(page.url()).search).toBe(period);
+      if (lang === 'es') {
+        await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+        await page.waitForFunction(() => document.documentElement.dataset.textStep === '200');
+      }
+      await page.getByRole('button', { name: lang === 'es' ? 'Exportar' : 'Export', exact: true }).filter({ visible: true }).click();
+      const exportMenu = page.getByRole('group', { name: lang === 'es' ? 'Exportar este período' : 'Export this period' });
+      for (const name of lang === 'es' ? ['Descargar CSV', 'Imprimir / Guardar PDF'] : ['Download CSV', 'Print / Save PDF']) {
+        await exportMenu.getByRole('button', { name, exact: true }).and(exportMenu.locator('button:enabled')).waitFor();
+      }
+      await exportMenu.evaluate(async (menu: HTMLElement) => {
+        await Promise.allSettled(menu.getAnimations().map(animation => animation.finished));
+      });
+      await page.screenshot({ path: `${evidence}/${engine}-insights-export.png` });
+      const widthCheck = await page.evaluate(() => ({
+        viewport: innerWidth,
+        width: document.documentElement.scrollWidth,
+        elements: Array.from(document.querySelectorAll<HTMLElement>('.c-ins *')).flatMap(element => {
+          const rect = element.getBoundingClientRect();
+          return rect.width > 0 && rect.right > innerWidth ? [{ element: element.getAttribute('class') || element.tagName, right: Math.round(rect.right) }] : [];
+        }).slice(0, 12),
+      }));
+      expect(widthCheck.width, JSON.stringify(widthCheck)).toBeLessThanOrEqual(widthCheck.viewport);
+      const downloaded = page.waitForEvent('download');
+      await exportMenu.getByRole('button', { name: lang === 'es' ? 'Descargar CSV' : 'Download CSV', exact: true }).click();
+      const download = await downloaded;
+      const file = await download.path();
+      expect(download.suggestedFilename()).toMatch(/\.csv$/);
+      expect(await readFile(file, 'utf8')).toContain('time_off_submitted_summary');
+
+      await visit('/app/schedule/new?locationId=loc-1&employeeId=R2-TWIN-A&start=09%3A00&end=11%3A00');
+      const person = page.locator('select[name=employeeId]');
+      const place = page.locator('select[name=locationId]');
+      expect(await person.inputValue()).toBe('R2-TWIN-A');
+      expect(await person.locator('option[value=R2-TWIN-B]').count()).toBe(0);
+      await place.selectOption('loc-2');
+      expect(await person.inputValue()).toBe('');
+      expect(await person.locator('option[value=R2-TWIN-A]').count()).toBe(0);
+      expect(await person.locator('option[value=R2-TWIN-B]').count()).toBe(1);
+      expect(await page.locator('select[name=startTime]').inputValue()).toBe('09:00');
+      expect(await page.locator('select[name=endTime]').inputValue()).toBe('11:00');
+      await context.close();
+    }
+  });
+});
 
 it('hides Save staffing and hours after a confirmed save until a new edit', async () => {
   const evidence = process.env.NEVORA_OWNER_INBOX_EVIDENCE;
@@ -609,3 +752,89 @@ it('keeps all seven dates and the selected location when inspecting shifts on de
     }
   });
 });
+
+it('keeps the 40-spot opening limit understandable and lets Owners reduce a legacy oversized draft', async () => {
+  const evidence=process.env.NEVORA_OWNER_INBOX_EVIDENCE;
+  if (!evidence) throw Error('Select an external Owner browser evidence directory.');
+  const runtime=createRequire(resolve('tools/ci-browser-runtime/package.json'))('playwright');
+  await withOwnedTestResources(async defer=>{
+    const app=await createOwnedNextApp(evidence,{production:true,portalHttpsOrigin:OWNED_COLLAB_ORIGIN});
+    defer(()=>app.close());
+    await seedOwnedApp(app.database.executor);
+    const q=(text:string,values:unknown[]=[])=>app.database.executor.query({text,values});
+    const proxy=await startOwnedTlsProxy({[OWNED_COLLAB_ORIGIN]:app.url});
+    defer(()=>proxy.close());
+    for(const [engine,width,lang,week] of [['chromium',1440,'en','2037-03-02'],['webkit',390,'es','2037-03-09']] as const) {
+      await q(`INSERT INTO user_language_preferences(employee_id,language) VALUES('QAOWNER',$1)
+        ON CONFLICT(employee_id) DO UPDATE SET language=EXCLUDED.language`,[lang]);
+      const browser=await runtime[engine].launch();
+      try {
+        const context=await browser.newContext({proxy:{server:proxy.server},ignoreHTTPSErrors:true,
+          serviceWorkers:'block',viewport:{width,height:900},reducedMotion:'reduce',hasTouch:width===390});
+        await context.addCookies([{name:AUTH_LANG_COOKIE,value:lang,url:OWNED_COLLAB_ORIGIN}]);
+        const page=await context.newPage();
+        page.setDefaultTimeout(25000);
+        const visit=(path:string)=>page.goto(OWNED_COLLAB_ORIGIN+path,{waitUntil:'load'});
+        await visit('/login');
+        await page.getByLabel(AUTH_COPY[lang].employeeId,{exact:true}).fill('QAOWNER');
+        await page.getByLabel(AUTH_COPY[lang].password,{exact:true}).fill(TEST_PASSWORD);
+        await page.getByRole('button',{name:AUTH_COPY[lang].signIn,exact:true}).click();
+        await page.waitForURL((url:URL)=>url.pathname==='/app');
+        const plan='/app/schedule/build-week?week='+week+'&locationId=loc-1';
+        await visit(plan);
+        const row=page.getByRole('group',{name:lang==='es'?'Turno 1':'Shift 1',exact:true});
+        await row.getByLabel(lang==='es'?'Días':'Days',{exact:true}).selectOption('specific');
+        await row.getByLabel(lang==='es'?'Inicio':'Start',{exact:true}).fill('08:00');
+        await row.getByLabel(lang==='es'?'Fin':'End',{exact:true}).fill('12:00');
+        await row.getByLabel(lang==='es'?'Personas necesarias':'People needed',{exact:true}).fill('40');
+        const review=page.getByRole('button',{name:lang==='es'?'Revisar semana':'Review week',exact:true});
+        await review.click();
+        await page.getByRole('heading',{name:lang==='es'?'Revisar por localidad':'Review by location',exact:true}).waitFor();
+        await page.getByRole('button',{name:lang==='es'?'Guardar borrador':'Save draft',exact:true}).click();
+        await page.getByRole('heading',{name:lang==='es'?'40 turnos guardados en borrador':'40 draft openings saved',exact:true}).waitFor();
+        const count=()=>q(`SELECT sum(remaining)::integer AS total FROM schedule_plan_openings
+          WHERE week_start=$1 AND location_id='loc-1' AND state='PRIVATE'`,[week]);
+        expect(await count()).toEqual([{total:40}]);
+        const receipts=await q('SELECT count(*)::integer AS total FROM schedule_plan_receipts');
+        await visit('/app/schedule/new?week='+week+'&locationId=loc-1');
+        await page.getByRole('switch',{name:lang==='es'?'Dejar sin asignar':'Leave unassigned'}).check();
+        await page.locator('select[name=date]').selectOption(week);
+        await page.locator('select[name=startTime]').selectOption('08:00');
+        await page.locator('select[name=endTime]').selectOption('12:00');
+        const saveOne=page.getByRole('button',{name:lang==='es'?'Guardar sin asignar':'Save unassigned',exact:true}).filter({visible:true});
+        const message=lang==='es'
+          ?'Ya hay 40 espacios disponibles para esa localidad, fecha, puesto y horario. Reduce los espacios existentes antes de añadir otro.'
+          :'There are already 40 open spots for this location, date, position and time. Reduce the existing spots before adding another.';
+        for(const attempt of [1,2]) {
+          const response=page.waitForResponse((reply:{url():string;request():{method():string}})=>
+            reply.request().method()==='POST' && reply.url().includes('/app/schedule/new'));
+          await saveOne.click();
+          await (await response).finished();
+          await page.getByText(message,{exact:true}).waitFor();
+          expect(await count(),`attempt ${attempt}`).toEqual([{total:40}]);
+          expect(await q('SELECT count(*)::integer AS total FROM schedule_plan_receipts')).toEqual(receipts);
+        }
+        expect(await page.locator('select[name=startTime]').inputValue()).toBe('08:00');
+        expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+        await page.getByText(message,{exact:true}).scrollIntoViewIfNeeded();
+        await page.screenshot({path:`${evidence}/${engine}-opening-limit-${lang}.png`,fullPage:true});
+        // Reproduce historical persisted intent, independently of the fixed writer.
+        await q(`INSERT INTO schedule_plan_openings(workspace_id,id,location_id,week_start,date,position_id,start_time,end_time,starts_at,time_zone,capacity,remaining,created_by)
+          SELECT workspace_id,gen_random_uuid(),location_id,week_start,date,position_id,start_time,end_time,starts_at,time_zone,1,1,created_by
+          FROM schedule_plan_openings WHERE week_start=$1 AND location_id='loc-1' LIMIT 1`,[week]);
+        await visit(plan+'&view=edit');
+        const spots=page.getByLabel(lang==='es'?'Espacios sin asignar':'Unassigned spots',{exact:true});
+        expect(await spots.inputValue()).toBe('41');
+        expect(await spots.getAttribute('max')).toBe('40');
+        await page.screenshot({path:`${evidence}/${engine}-legacy-41-visible-${lang}.png`,fullPage:true});
+        await spots.fill('40');
+        await review.click();
+        await page.getByRole('heading',{name:lang==='es'?'Revisar por localidad':'Review by location',exact:true}).waitFor();
+        await page.getByRole('button',{name:lang==='es'?'Guardar cambios':'Save changes',exact:true}).click();
+        await page.getByRole('heading',{name:lang==='es'?'Borrador actualizado':'Draft updated',exact:true}).waitFor();
+        expect(await count()).toEqual([{total:40}]);
+        await page.screenshot({path:`${evidence}/${engine}-legacy-reduced-40-${lang}.png`,fullPage:true});
+      } finally {await browser.close();}
+    }
+  });
+},600000);

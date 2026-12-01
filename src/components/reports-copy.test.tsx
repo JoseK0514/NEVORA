@@ -48,6 +48,18 @@ const card = { employeeId: 'E1', employeeName: 'Ana Rivera', timeZone: 'America/
 const report = projectReports({ workspaceId: 'W1', timeZone: 'America/Puerto_Rico', observedAt: '2026-10-05T12:00:00Z', period, cards: [{ source: card, sourceHash: 'a'.repeat(32), revision: 0, state: 'DRAFT', history: [] }], schedules: [], requests: [], changes: [{ id: 'C1', requestId: 'X1', requestKind: 'EXCHANGE', eventKind: 'COMPLETED', requestRevision: 1, createdAt: `${day}T21:00:00Z`, sourceDate: day, employeeId: 'E1', outcomeMode: 'AUTOMATIC', kind: 'COVERAGE' }], publications: [], attendanceSources: [], publishedWeeks: ['2026-09-14', '2026-09-21'] });
 const spanish = (node: ReactNode) => renderToStaticMarkup(<PortalLangProvider lang="es">{node}</PortalLangProvider>).replace(/[  ]/g, ' ');
 
+describe('Insights unavailable daily projection',()=>{
+ it('does not call an unprojectable daily chart an empty period in either language',()=>{
+  const broken={...report,summary:{...report.summary,recordedNanoseconds:'1'}};
+  const view=createElement(CorpReportsView,{report:broken,state:'ready'});
+  const en=renderToStaticMarkup(view),es=spanish(view);
+  expect(en).toContain('Couldn’t show recorded time by day');
+  expect(en).not.toContain(REPORTS_COPY.en.noTimeInPeriodTitle);
+  expect(es).toContain('No se pudo mostrar el tiempo registrado por día');
+  expect(es).not.toContain(REPORTS_COPY.es.noTimeInPeriodTitle);
+ });
+});
+
 describe('Insights in Spanish (Rondo Spanish, G98)', () => {
   it('writes the page frame, periods and Export in Spanish', () => {
     const html = spanish(createElement(Reports, { initialPeriod: period, today: '2026-09-27' }));
@@ -149,4 +161,13 @@ it('offers the same period in Timecards when Insights needs a workspace update',
   expect(html).not.toContain('Check your connection');
   expect(html).toContain('Try again');
   expect(html).toContain('href="/app/timecards?start=2026-11-23&amp;end=2026-11-29"');
+});
+
+it.each(['en','es'] as const)('keeps a phone Export action and one shared CSV/PDF menu in %s',lang=>{
+ const html=renderToStaticMarkup(<PortalLangProvider lang={lang}><Reports initialPeriod={period} today="2026-09-27"/></PortalLangProvider>);
+ const nav=html.slice(html.indexOf('c-nav--phone'),html.indexOf('id="report-export-menu"'));
+ expect(nav).toContain('popoverTarget="report-export-menu"');
+ expect(nav).toContain(REPORTS_COPY[lang].export);
+ expect(html.match(/id="report-export-menu"/g)).toHaveLength(1);
+ expect(html).toContain(REPORTS_COPY[lang].downloadCsv);expect(html).toContain(REPORTS_COPY[lang].printPdf);
 });

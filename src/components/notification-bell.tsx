@@ -1,6 +1,7 @@
 'use client';
 import {usePathname} from 'next/navigation';
 import {useEffect,useId,useRef,useState} from 'react';
+import {markNotificationRead} from '@/lib/notification-read-client';
 import {NotificationPreview} from './notification-preview';
 import styles from './notification-preview.module.css';
 import {BellIcon} from '@phosphor-icons/react/dist/ssr/Bell';
@@ -53,7 +54,7 @@ export function useNotificationsSnapshot(authority:string){
 }
 
 /** The bell uses the existing private snapshot lifetime/fencing and inbox DTO. */
-export function NotificationBell({authority}:{authority:string}) {
+export function NotificationBell({authority,markReadAllowed=false}:{authority:string;markReadAllowed?:boolean}) {
  const pathname=usePathname();
  const trigger=useRef<HTMLButtonElement>(null),id=useId();
  const [open,setOpen]=useState(false);
@@ -66,7 +67,7 @@ export function NotificationBell({authority}:{authority:string}) {
   <span className={styles.bellRing} aria-hidden="true" />
   <BellIcon size={20} weight="bold" aria-hidden="true" focusable="false"/>
   {typeof count==='number'&&count>0?<span className="portal-notification-count" aria-hidden="true">{count}{partial?'+':''}</span>:!ready&&!state.refreshing?<span className="portal-notification-unavailable" aria-hidden="true">—</span>:null}
- </button><NotificationPreview id={id} trigger={trigger} ready={ready} refreshing={refreshing} issue={issue} onRetry={retry} onOpenChange={setOpen} pathname={pathname} /></>;
+ </button><NotificationPreview id={id} trigger={trigger} ready={ready} refreshing={refreshing} issue={issue} onRetry={retry} onMarkRead={markReadAllowed?id=>markNotificationRead(authority,id):undefined} onOpenChange={setOpen} pathname={pathname} /></>;
 }
 
 /** v5 One look (More page): the unread count beside Notifications, from the same private snapshot; nothing when zero. */

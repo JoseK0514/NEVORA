@@ -2,7 +2,7 @@ import 'server-only';
 import { assertOperationalAccess, assertOriginalOperationalAccess, isOperationalAuthorizationError, operationalScopeStatements } from '../company-access/operational-scope.server';
 import type { SqlExecutor } from '../notifications/types';
 import type { SessionMutationProof } from '../shift-changes/types';
-import { projectToday, EARLY_CLOCK_IN_MINUTES, type Today } from '../today/project';
+import { projectToday, type Today } from '../today/project';
 import { getWorkspace, workspaceReadGuard } from './workspaces';
 import { assertManagementProof, managementSessionStatements, isManagementAuthorizationError } from './management-session';
 import { neonNotificationExecutor } from './notification-transactions';
@@ -27,6 +27,7 @@ latest AS (
 shift_rows AS (
  SELECT sh.id,sh.employee_id AS "employeeId",e.first_name||' '||e.last_name AS "employeeName",sh.location_id AS "locationId",
   l.short_name AS "locationName",sh.position_name AS "positionName",sh.date::text AS date,
+  sh.source_shift_id,sh.schedule_id,sh.start_time,sh.end_time,sh.position_id,sh.is_designated_lead,
   ((sh.date+sh.start_time) AT TIME ZONE $3) AS start_at,
   ((sh.date+sh.end_time+CASE WHEN sh.end_time<=sh.start_time THEN interval '1 day' ELSE interval '0' END) AT TIME ZONE $3) AS end_at
  FROM schedule_publication_revision_shifts sh JOIN latest r ON r.id=sh.revision_id
@@ -36,10 +37,21 @@ shift_rows AS (
 ),
 entry_rows AS (
  SELECT t.id,t.employee_id AS "employeeId",t.location_id AS "locationId",t.clock_in_at::text AS "clockInAt",t.clock_out_at::text AS "clockOutAt",
-  EXISTS(SELECT 1 FROM break_entries b WHERE b.time_entry_id=t.id AND b.break_end_at IS NULL) AS "onBreak"
+  EXISTS(SELECT 1 FROM break_entries b WHERE b.time_entry_id=t.id AND b.break_end_at IS NULL) AS "onBreak",
+  CASE WHEN t.schedule_context IS NOT NULL THEN jsonb_build_object('shiftId',(
+   SELECT s.id FROM schedule_publication_revision_shifts captured JOIN shift_rows s
+    ON s."employeeId"=t.employee_id AND s."locationId"=t.location_id
+    AND (s.id=captured.id OR (s.source_shift_id=captured.source_shift_id AND s.schedule_id=captured.schedule_id
+      AND s.date=captured.date::text AND s.start_time=captured.start_time AND s.end_time=captured.end_time
+      AND s.position_id IS NOT DISTINCT FROM captured.position_id AND s.is_designated_lead=captured.is_designated_lead))
+   WHERE t.schedule_context->>'status'='MATCHED' AND captured.id=t.schedule_context #>> '{match,publishedShiftId}'
+     AND captured.revision_id=t.schedule_context #>> '{match,revisionId}'
+     AND captured.employee_id=t.employee_id AND captured.location_id=t.location_id
+   ORDER BY (s.id=captured.id) DESC,s.id LIMIT 1
+  )) END AS "capturedMatch"
  FROM time_entries t JOIN locations l ON l.id=t.location_id CROSS JOIN observed o
  WHERE l.workspace_id=$1 AND t.location_id IN (SELECT id FROM scope) AND t.clock_in_at<=o.at AND (t.clock_out_at IS NULL OR EXISTS(SELECT 1 FROM shift_rows s
-  WHERE s."employeeId"=t.employee_id AND s."locationId"=t.location_id AND t.clock_in_at<s.end_at AND t.clock_out_at>s.start_at-interval '${EARLY_CLOCK_IN_MINUTES} minutes'))
+  WHERE s."employeeId"=t.employee_id AND s."locationId"=t.location_id AND t.clock_in_at<s.end_at AND t.clock_out_at>s.start_at))
 )
 SELECT jsonb_build_object('observedAt',o.at,'expiresAt',(SELECT expires_at FROM employee_sessions WHERE token_hash=$2),'timeZone',$3::text,'today',d.today::text,
  'clockerRegistered',EXISTS(SELECT 1 FROM clocker_devices cd WHERE cd.location_id IN(SELECT id FROM scope) AND cd.active AND cd.credential_hash IS NOT NULL AND cd.revoked_at IS NULL),

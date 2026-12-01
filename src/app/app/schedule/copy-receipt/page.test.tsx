@@ -36,6 +36,15 @@ const row=(sourceId:string,status:'COMMITTED'|'SKIPPED',extra:Partial<CopyReceip
  employeeName:'Fictional Worker',date:'2026-10-19',startTime:'09:00',endTime:'17:00',locationName:'Condado',...extra});
 const receipt=(rows:CopyReceipt['rows'],extra:Partial<CopyReceipt>={}):CopyReceipt=>({operationId,command:{operationId,kind:'PREVIOUS_WEEK',weekStart:'2026-10-19'},rows,...extra});
 
+it.each(['en','es'] as const)('explains an archived destination and links to its week in %s',async lang=>{
+ language.value=lang;
+ fixtures.receipt=receipt([row('archived','SKIPPED',{reason:'DESTINATION_ARCHIVED',locationId:'archived-location'})]);
+ const html=await render();
+ expect(text(html)).toContain(lang==='en'?'This location’s week is archived. Choose another week.':'La semana de esta localidad está archivada. Elige otra semana.');
+ expect(html).toContain('/app/schedule?week=2026-10-19&amp;location=archived-location');
+ expect(text(html)).toContain(lang==='en'?'Nothing copied':'No se copió nada');
+});
+
 it('offers safe schedule inspection without inviting a new copy when the outcome is unknown',async()=>{
  const html=await render();
  expect(html).toContain('href="/app/schedule"');

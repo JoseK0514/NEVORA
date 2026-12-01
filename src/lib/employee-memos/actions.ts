@@ -3,7 +3,7 @@
 import { redirect } from 'next/navigation';
 import { readSessionMutationProof } from '@/lib/auth/session';
 import { readPageLang } from '@/lib/i18n/page-lang.server';
-import { applyMemoCommand, checkMemoIntent, employeeMemosEnabled } from './service.server';
+import { applyMemoCommand, checkMemoIntent, employeeMemosEnabled, readMemo } from './service.server';
 import { employeeMemos, isIncidentDate, isMemoEmployeeId, isMemoId, memoPreviewView, memoText, ownerMemos, type CommandStatus, type MemoAction, type MemoFormState } from './model';
 
 const actions: readonly MemoAction[] = ['save','send','discard','replace','withdraw','restrict','review','view','acknowledge','decline','respond','template_save','template_delete'];
@@ -89,8 +89,12 @@ async function submit(form: FormData, isView = false): Promise<MemoFormState> {
   }
 
   let result;
+  let resumedDraft: string | null = null;
   try {
     result = await applyMemoCommand(proof, operation, command);
+    if (result.status === 'conflict' && action === 'replace' && id) {
+      resumedDraft = (await readMemo(proof, id, true))?.replacementDraft ?? null;
+    }
   } catch {
     return error(t('We couldn’t confirm the change. Try again with the same information.', 'No pudimos confirmar el cambio. Inténtalo de nuevo con la misma información.'));
   }
@@ -102,6 +106,7 @@ async function submit(form: FormData, isView = false): Promise<MemoFormState> {
     attendance_hold: t('This memo is on hold because the attendance record needs another review.', 'Este memorando está en pausa porque hay que revisar el registro de asistencia.'),
     verify_attendance: t('Confirm that you reviewed the attendance record before sending.', 'Confirma que revisaste el registro de asistencia antes de enviar.'),
   };
+  if (resumedDraft) redirect(ownerMemos + '/' + resumedDraft);
   if (result.status !== 'ok') return error(failures[result.status]);
   if (action === 'view') return {};
   if (isTemplate) redirect(ownerMemos + '?tab=templates');

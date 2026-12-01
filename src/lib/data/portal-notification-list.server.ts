@@ -1,6 +1,6 @@
 import {notificationListPresentation} from '../notifications/list-presentation';
 import {notificationSubject} from './employee-notification-list.server';
-import {notificationOperationalAllowedSql,notificationOperationalGuard,isNotificationOperationalAuthorizationError} from './notification-operational-sql';
+import {notificationVisibleCandidateSql,notificationOperationalAllowedSql,notificationOperationalGuard,isNotificationOperationalAuthorizationError} from './notification-operational-sql';
 import 'server-only';
 import {readEmployeeNotificationList,notificationReadManifest} from './employee-notification-list.server';
 import {employeeReadLimits,employeeViewGuards} from './employee-profile.server';
@@ -20,7 +20,7 @@ const LIMIT=25,MAX_BYTES=1_000_000;
 const labels:Record<SourceKind,string>={SCHEDULE:'Schedule update',TIME_OFF:'Time-off update',EXCHANGE:'Shift request update',CALLOUT:'Can’t-work update',AVAILABILITY:'Availability update',MANAGER_SUMMARY:'Operations need review',SELF_TEST:'Device notification test',COMMUNICATION:'Team update',PAYROLL_PREPARATION:'Payroll preparation update',PAYROLL_STATEMENT:'Pay statement update'};
 const candidatesSql=(actor='$1',environment='$2',includeFace=false)=>{
  const ordinary=`SELECT id,created_at::text AS at,read_at::text AS read${includeFace?',false AS face,NULL::text AS "expiresAt"':''}
-   FROM notifications n WHERE employee_id=${actor} AND environment=${environment} AND cancelled_at IS NULL AND ${notificationOperationalAllowedSql()}`;
+   FROM notifications n WHERE employee_id=${actor} AND environment=${environment} AND ${notificationVisibleCandidateSql()} AND ${notificationOperationalAllowedSql()}`;
  if(!includeFace)return ordinary+' ORDER BY created_at DESC,id DESC LIMIT 26';
  return `SELECT * FROM (${ordinary} UNION ALL ${faceAlertCandidatesSql(actor)}) candidates ORDER BY "at"::timestamptz DESC,id DESC LIMIT 26`;
 };

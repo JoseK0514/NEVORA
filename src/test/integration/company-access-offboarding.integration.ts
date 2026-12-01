@@ -5,7 +5,78 @@ import { readOffboardingWork } from '../../lib/company-access/offboarding.server
 import { assignOperationalScope, readOwnerOperationalScope } from '../../lib/company-access/operational-scope.server';
 import { submitTimeCorrection, reviewTimeCorrection } from '../../lib/time-corrections/service';
 import type { SessionMutationProof } from '../../lib/shift-changes/types';
+import { updateShift, deleteShift, publishScheduleWithRevision, publishScheduleChanges } from './management-api';
+import { currentShiftFingerprintSql, currentShiftTermsSql } from '../../lib/data/shift-change-release';
 rs.mock('server-only', () => ({}));
+
+it.each(['revision', 'legacy'] as const)('keeps %s assignments open through held reassignment and deletion until publication', async mode => {
+  const f = await setup();
+  try {
+    await f.q(`UPDATE employees SET active=true WHERE id='target';
+      INSERT INTO employee_location_eligibility VALUES('other','loc-1');
+      INSERT INTO availability_windows(id,employee_id,day_of_week,start_time,end_time)
+        SELECT e||'-'||d,e,d,'00:00','24:00' FROM unnest(ARRAY['target','other']) e CROSS JOIN generate_series(0,6) d;`);
+    if (mode === 'revision') expect((await publishScheduleWithRevision({locationId:'loc-1',weekStart:'2090-01-02',managerId:'owner'},f.db.executor)).published).toBe(true);
+    else await f.q("UPDATE schedules SET status='PUBLISHED' WHERE id='offboarding-a'; UPDATE shifts SET legacy_is_published=true WHERE id='follow-a'");
+    await f.q("UPDATE employees SET active=false WHERE id='target'");
+    const shifts = async () => {
+      const result = await readOffboardingWork(f.owner,'target',f.db.executor);
+      if (result.state !== 'ready') throw Error('Offboarding unavailable');
+      return result.data.items.filter(item => item.kind === 'shift');
+    };
+    expect((await shifts()).map(s=>s.id).sort()).toEqual(['follow-a','follow-b']);
+    await updateShift({shiftId:'follow-a',employeeId:'other',date:'2090-01-03',startTime:'08:00',endTime:'09:00',actorEmployeeId:'owner'},f.db.executor);
+    expect(await shifts()).toEqual(expect.arrayContaining([expect.objectContaining({id:'follow-a',publishWeek:'2090-01-02'})]));
+    await deleteShift('follow-a','owner',f.db.executor);
+    expect(await shifts()).toEqual(expect.arrayContaining([expect.objectContaining({id:'follow-a',publishWeek:'2090-01-02'})]));
+    expect((await publishScheduleChanges({weekStart:'2090-01-02',managerId:'owner'},f.db.executor)).published).toBe(true);
+    expect((await shifts()).map(s=>s.id)).toEqual(['follow-b']);
+    await deleteShift('follow-b','owner',f.db.executor);
+    expect(await shifts()).toEqual([]);
+  } finally { await f.db.dispose(); }
+});
+
+it('keeps leave conflicts and unreviewed callouts open, honors exact legacy releases and published released snapshots', async () => {
+  const f=await setup();
+  try {
+    await f.q(`UPDATE schedules SET status='PUBLISHED' WHERE id='offboarding-a';
+      UPDATE shifts SET legacy_is_published=true WHERE id='follow-a';
+      INSERT INTO shift_callouts(id,shift_id,employee_id,reason_code,status) VALUES('offboarding-callout','follow-a','target','OTHER','PENDING');
+      INSERT INTO time_off_requests(id,employee_id,start_date,end_date,status) VALUES('offboarding-leave','target','2090-01-04','2090-01-04','APPROVED')`);
+    const ids=async()=>{const result=await readOffboardingWork(f.owner,'target',f.db.executor);if(result.state!=='ready')throw Error('Offboarding unavailable');return result.data.items.filter(i=>i.kind==='shift').map(i=>i.id).sort();};
+    expect(await ids()).toEqual(['follow-a','follow-b']);
+    await f.q(`UPDATE shift_callouts c SET status='APPROVED',assignment_episode_id=sh.assignment_episode_id,
+      reviewed_terms_fingerprint=${currentShiftFingerprintSql()},source_terms=${currentShiftTermsSql()}
+      FROM shifts sh JOIN schedules s ON s.id=sh.schedule_id WHERE c.shift_id=sh.id AND c.id='offboarding-callout'`);
+    expect(await ids()).toEqual(['follow-b']);
+    await f.q("UPDATE shifts SET start_time='07:00' WHERE id='follow-a'");
+    expect(await ids()).toEqual(['follow-a','follow-b']);
+    await f.q(`INSERT INTO schedule_publication_revisions(id,week_start,revision_number,source_type,created_by)
+      VALUES('offboarding-release','2090-01-02',1,'CALLOUT','owner');
+      INSERT INTO schedule_publication_revision_shifts(id,revision_id,source_shift_id,schedule_id,location_id,employee_id,date,start_time,end_time,is_callout_approved)
+      VALUES('offboarding-released-row','offboarding-release','follow-a','offboarding-a','loc-1','target','2090-01-03','07:00','09:00',true)`);
+    expect(await ids()).toEqual(['follow-b']);
+    await f.q("DELETE FROM shifts WHERE id='follow-a'");
+    expect(await ids()).toEqual(['follow-b']);
+  } finally { await f.db.dispose(); }
+});
+
+it('uses an older owning week for future published work and lets its latest empty revision close it', async () => {
+  const f=await setup();
+  try {
+    await f.q(`INSERT INTO schedule_publication_revisions(id,week_start,revision_number,source_type,created_by)
+      VALUES('offboarding-old-week','2020-01-06',1,'PUBLISH','owner');
+      INSERT INTO schedule_publication_revision_shifts(id,revision_id,source_shift_id,schedule_id,location_id,employee_id,date,start_time,end_time)
+      VALUES('offboarding-old-row','offboarding-old-week','removed-future-shift','removed-schedule','loc-1','target','2090-01-05','07:00','09:00')`);
+    const before=await readOffboardingWork(f.owner,'target',f.db.executor);
+    expect(before).toMatchObject({state:'ready',data:{items:expect.arrayContaining([expect.objectContaining({id:'removed-future-shift',publishWeek:'2020-01-06'})])}});
+    await f.q(`INSERT INTO schedule_publication_revisions(id,week_start,revision_number,source_type,created_by)
+      VALUES('offboarding-empty-week','2020-01-06',2,'PUBLISH','owner')`);
+    const after=await readOffboardingWork(f.owner,'target',f.db.executor);
+    expect(after.state).toBe('ready');
+    if(after.state==='ready')expect(after.data.items.some(i=>i.id==='removed-future-shift')).toBe(false);
+  } finally { await f.db.dispose(); }
+});
 
 async function setup() {
   const f = await companyAccessFixture();

@@ -21,8 +21,11 @@ import {readTransaction,mutationTransaction} from './transaction-composition';
 import {getWorkspace, workspaceReadGuard} from './workspaces';
 
 type RequestState = 'PENDING'|'WITHDRAWN'|'APPROVED'|'FILLED'|'CLOSED';
-type OwnRequest = PlanOpening & {requestState:RequestState|null;place:string;position:string|null;published:boolean;assignmentExists:boolean;requestable:boolean};
-export type PlanApplicant = {openingId:string;employeeId:string;name:string;active:boolean};
+type ScheduledAssignment = {date:string;startTime:string;endTime:string;place:string;position:string|null};
+type OwnRequest = PlanOpening & {requestState:RequestState|null;place:string;position:string|null;published:boolean;
+  scheduledAssignment:ScheduledAssignment|null;assignmentExists:boolean;requestable:boolean};
+export type PlanApplicant = {openingId:string;employeeId:string;name:string;active:boolean;
+  approvalBlocker:'EMPLOYEE_INACTIVE'|'LOCATION_NOT_ELIGIBLE'|'POSITION_INELIGIBLE'|null};
 export type PlanPerson = {id:string;name:string;locationIds:string[];positionIds:string[]};
 
 function employeeSession(proof:SessionMutationProof) {
@@ -30,11 +33,15 @@ function employeeSession(proof:SessionMutationProof) {
   return managementSessionStatements(proof,proof.employee.id,[proof.employee.role]);
 }
 
-const employeeEligible = `EXISTS(SELECT FROM employees e WHERE e.id=$3 AND e.active AND e.role IN ('EMPLOYEE','LEAD'))
-  AND EXISTS(SELECT FROM employee_location_eligibility el WHERE el.employee_id=$3 AND el.location_id=o.location_id)
-  AND (o.position_id IS NULL OR EXISTS(SELECT FROM employee_positions ep
+const employeeEligibility = (id:string) => ({
+  active:`EXISTS(SELECT FROM employees worker WHERE worker.id=${id} AND worker.active AND worker.role IN ('EMPLOYEE','LEAD'))`,
+  location:`EXISTS(SELECT FROM employee_location_eligibility el WHERE el.employee_id=${id} AND el.location_id=o.location_id)`,
+  position:`(o.position_id IS NULL OR EXISTS(SELECT FROM employee_positions ep
     JOIN positions p ON p.id=ep.position_id AND p.active AND p.workspace_id=o.workspace_id
-    WHERE ep.employee_id=$3 AND ep.position_id=o.position_id))`;
+    WHERE ep.employee_id=${id} AND ep.position_id=o.position_id))`,
+});
+const employeeEligible = Object.values(employeeEligibility('$3')).join(' AND ');
+const applicantEligibility = employeeEligibility('e.id');
 const employeeCandidate = `o.state='REQUESTS' AND o.remaining>0 AND o.starts_at>clock_timestamp()
   AND o.time_zone=$4 AND l.active AND (`+employeeEligible+`)
   AND NOT EXISTS(SELECT FROM schedules sc WHERE sc.location_id=o.location_id AND sc.week_start=o.week_start AND sc.status='ARCHIVED')
@@ -71,13 +78,22 @@ async function readOwnPlanRequestInputs(proof:SessionMutationProof, workspace:Aw
       SELECT `+planOpeningColumns+`,o.starts_at AS "sortTime",l.name AS place,p.name AS position,
       CASE WHEN r.state='PENDING' AND o.starts_at<=clock_timestamp() THEN 'CLOSED' ELSE r.state END AS "requestState",
       ($2 AND (`+employeeCandidate+`)) AS requestable,
-      EXISTS(SELECT FROM schedule_publication_revision_shifts a WHERE a.source_shift_id=r.assignment_id AND a.employee_id=r.employee_id
-        AND a.revision_id=(SELECT latest.id FROM schedule_publication_revisions latest
-          WHERE latest.week_start=o.week_start ORDER BY latest.revision_number DESC LIMIT 1)) AS published,
+      published.assignment IS NOT NULL AS published,published.assignment AS "scheduledAssignment",
       EXISTS(SELECT FROM shifts a WHERE a.id=r.assignment_id AND a.employee_id=r.employee_id) AS "assignmentExists"
       FROM schedule_plan_openings o JOIN locations l ON l.id=o.location_id AND l.workspace_id=o.workspace_id
       LEFT JOIN positions p ON p.id=o.position_id AND p.workspace_id=o.workspace_id
       LEFT JOIN schedule_plan_requests r ON r.workspace_id=o.workspace_id AND r.opening_id=o.id AND r.employee_id=$3
+      LEFT JOIN LATERAL (
+        SELECT jsonb_build_object('date',a.date::text,'startTime',left(a.start_time::text,5),'endTime',left(a.end_time::text,5),
+          'place',site.name,'position',a.position_name) AS assignment
+        FROM schedule_publication_revision_shifts a JOIN schedule_publication_revisions v ON v.id=a.revision_id
+        JOIN locations site ON site.id=a.location_id AND site.workspace_id=o.workspace_id AND site.active
+        JOIN employee_location_eligibility eligible ON eligible.location_id=site.id AND eligible.employee_id=r.employee_id
+        WHERE r.state='APPROVED' AND a.source_shift_id=r.assignment_id AND a.employee_id=r.employee_id AND NOT a.is_callout_approved
+          AND NOT EXISTS (SELECT 1 FROM schedule_publication_revisions latest
+            WHERE latest.week_start=v.week_start AND latest.revision_number>v.revision_number)
+        ORDER BY v.created_at DESC,v.id LIMIT 1
+      ) published ON true
       WHERE o.workspace_id=$1 AND ($5::uuid IS NULL OR o.id=$5)
         AND (r.state IS NOT NULL OR $2 AND (`+employeeCandidate+`))
     )
@@ -189,11 +205,14 @@ export async function readPlanPeople(proof:SessionMutationProof,week:string,loca
       WHERE e.active AND EXISTS(SELECT FROM employee_location_eligibility el WHERE el.employee_id=e.id AND el.location_id=ANY($2::text[]))
       ORDER BY e.first_name,e.last_name,e.id`,values:[workspace.id,locationIds],
   },{
-    text:`SELECT o.id AS "openingId",e.id AS "employeeId",concat_ws(' ',e.first_name,e.last_name) AS name,e.active
+    text:`SELECT o.id AS "openingId",e.id AS "employeeId",concat_ws(' ',e.first_name,e.last_name) AS name,e.active,
+      CASE WHEN NOT (${applicantEligibility.active}) THEN 'EMPLOYEE_INACTIVE'
+        WHEN NOT (${applicantEligibility.location}) THEN 'LOCATION_NOT_ELIGIBLE'
+        WHEN NOT (${applicantEligibility.position}) THEN 'POSITION_INELIGIBLE' END AS "approvalBlocker"
       FROM schedule_plan_requests r JOIN schedule_plan_openings o ON o.workspace_id=r.workspace_id AND o.id=COALESCE(r.allocation_opening_id,r.opening_id)
       JOIN employees e ON e.id=r.employee_id
       WHERE o.workspace_id=$1 AND o.week_start=$2 AND o.location_id=ANY($3::text[]) AND o.state='REQUESTS'
-        AND o.starts_at>clock_timestamp() AND r.state='PENDING' GROUP BY o.id,e.id ORDER BY MIN(r.updated_at),e.id`,values:[workspace.id,week,locationIds],
+        AND o.starts_at>clock_timestamp() AND r.state='PENDING' GROUP BY o.workspace_id,o.id,e.id ORDER BY MIN(r.updated_at),e.id`,values:[workspace.id,week,locationIds],
   },...guards.slice(3)]);
   return {people:results[guards.length] as unknown as PlanPerson[],applicants:results[guards.length+1] as unknown as PlanApplicant[]};
 }

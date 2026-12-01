@@ -8,7 +8,7 @@ import {movePlanOpening,previewBuildWeek,saveBuildWeek,type BuildReviewResult} f
 import {assignPlanOpening,changeOwnPlanRequest,PlanAssignmentError} from '@/lib/data/schedule-plan-requests.server';
 import {ManualAssignmentConflictError} from '@/lib/data/manual-assignment-validation';
 
-type Failure = {status:'error'; code:'changed'|'denied'|'invalid'|'duplicate'|'disabled'|'unavailable'; message?:string;issue?:string;details?:Record<string,string|number|boolean>};
+type Failure = {status:'error'; code:'changed'|'limit'|'denied'|'invalid'|'duplicate'|'disabled'|'unavailable'; message?:string;issue?:string;details?:Record<string,string|number|boolean>};
 
 function failure(error:unknown):Failure {
   const message=error instanceof Error ? error.message : '';
@@ -16,6 +16,7 @@ function failure(error:unknown):Failure {
     return {status:'error',code:'denied'};
   if (/BUILD_WEEK_CHANGED|build_week_changed/.test(message)) return {status:'error',code:'changed'};
   if (/feature_intake_closed:marketplace/.test(message)) return {status:'error',code:'disabled'};
+  if (message==='BUILD_WEEK_LIMIT') return {status:'error',code:'limit'};
   if (message==='INVALID_WEEK_PLAN') return {status:'error',code:'invalid'};
   if (message==='DUPLICATE_WEEK_ROW') return {status:'error',code:'duplicate'};
   if (error instanceof ManualAssignmentConflictError)

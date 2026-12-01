@@ -36,10 +36,10 @@ async function capture(ids:string[]){
 }
 async function seed(requestedDate?:string,includeSecondLocation=true){
  await q("UPDATE locations SET name='Fictional main office',short_name='Main Office' WHERE id='loc-1'");
- await q("INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id) VALUES('calendar-owner','Fictional','Owner','555-0100','OWNER','loc-1'),('calendar-self','Fictional','Self','555-0101','EMPLOYEE','loc-1'),('calendar-other','Fictional','Other','555-0102','EMPLOYEE','loc-1')");
+ await q("INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id) VALUES('calendar-owner','Fictional','Owner','555-0100','OWNER','loc-1'),('calendar-self','Fictional','Self','555-0101','EMPLOYEE','loc-1'),('calendar-other','Fictional','Other','555-0102','EMPLOYEE','loc-1'),('calendar-cover','Fictional','Cover','555-0103','EMPLOYEE','loc-1')");
  await q("INSERT INTO employee_location_eligibility VALUES('calendar-self','loc-1')");if(includeSecondLocation)await q("INSERT INTO employee_location_eligibility VALUES('calendar-self','loc-2')");
- // Every newly published commitment must be eligible, including the private coworker.
- await q("INSERT INTO employee_location_eligibility VALUES('calendar-other','loc-1')");
+ // The overlapping coworker stays private; the replacement must be free to take the shift.
+ await q("INSERT INTO employee_location_eligibility VALUES('calendar-other','loc-1'),('calendar-cover','loc-1')");
  await q("INSERT INTO employee_sessions(token_hash,employee_id,expires_at) VALUES(repeat('a',64),'calendar-owner',now()+interval '1 day'),(repeat('b',64),'calendar-self',now()+interval '1 day')");
  await installFixtureCompanyAccess(db.executor);
  const date=requestedDate??addDays(businessDate(new Date(),'America/Puerto_Rico'),1),week=weekStartFor(date);
@@ -59,8 +59,8 @@ it('label rename and republish increase sequence while preserving UID and origin
 });
 it('reassignment cancellation references former own boundaries without recipient or location disclosure and own return suppresses it',async()=>{
  const {token,week}=await seed();const initial=await readCalendarFeed(token,db.executor);if(initial.state!=='ready')throw Error('No feed');
- await q("UPDATE shifts SET employee_id='calendar-other' WHERE id='calendar-shift'");await publishScheduleWithRevision({locationId:'loc-1',weekStart:week,managerId:owner.employee.id,proof:owner},db.executor);
- const removed=await readCalendarFeed(token,db.executor);if(removed.state!=='ready')throw Error('No feed');expect(removed.events).toHaveLength(1);expect(removed.events[0]).toMatchObject({uid:initial.events[0].uid,status:'CANCELLED',location:null,startAt:initial.events[0].startAt});expect(removed.events[0].sequence).toBeGreaterThan(initial.events[0].sequence);expect(JSON.stringify(removed)).not.toContain('calendar-other');expect((await q('SELECT count(*)::integer AS n FROM calendar_removals'))[0].n).toBe(1);
+ await q("UPDATE shifts SET employee_id='calendar-cover' WHERE id='calendar-shift'");await publishScheduleWithRevision({locationId:'loc-1',weekStart:week,managerId:owner.employee.id,proof:owner},db.executor);
+ const removed=await readCalendarFeed(token,db.executor);if(removed.state!=='ready')throw Error('No feed');expect(removed.events).toHaveLength(1);expect(removed.events[0]).toMatchObject({uid:initial.events[0].uid,status:'CANCELLED',location:null,startAt:initial.events[0].startAt});expect(removed.events[0].sequence).toBeGreaterThan(initial.events[0].sequence);expect(JSON.stringify(removed)).not.toMatch(/calendar-(other|cover)|Fictional Cover/);expect((await q('SELECT count(*)::integer AS n FROM calendar_removals'))[0].n).toBe(1);
  await q("UPDATE shifts SET employee_id='calendar-self' WHERE id='calendar-shift'");await publishScheduleWithRevision({locationId:'loc-1',weekStart:week,managerId:owner.employee.id,proof:owner},db.executor);const returned=await readCalendarFeed(token,db.executor);if(returned.state!=='ready')throw Error('No feed');expect(returned.events).toHaveLength(1);expect(returned.events[0].status).toBe('CONFIRMED');expect(returned.events[0].uid).toBe(initial.events[0].uid);
 });
 it('callout release produces canonical cancellation in the same published batch',async()=>{
@@ -112,7 +112,7 @@ it('disjoint source writers serialize their commits through the shared clock and
  }finally{await first.query('ROLLBACK');await second.query('ROLLBACK');await first.end();await second.end();}
 });
 it('removal metadata is omitted after 60 days while canonical history is retained',async()=>{
- const {token,week}=await seed(addDays(businessDate(new Date(),'America/Puerto_Rico'),90));await q("UPDATE shifts SET employee_id='calendar-other' WHERE id='calendar-shift'");await publishScheduleWithRevision({locationId:'loc-1',weekStart:week,managerId:owner.employee.id,proof:owner},db.executor);const history=await q('SELECT * FROM schedule_publication_revision_shifts ORDER BY id');
+ const {token,week}=await seed(addDays(businessDate(new Date(),'America/Puerto_Rico'),90));await q("UPDATE shifts SET employee_id='calendar-cover' WHERE id='calendar-shift'");await publishScheduleWithRevision({locationId:'loc-1',weekStart:week,managerId:owner.employee.id,proof:owner},db.executor);const history=await q('SELECT * FROM schedule_publication_revision_shifts ORDER BY id');
  const clockErrors:string[]=[];
  const at=(days:number)=>({...db.executor,transaction:(statements:Parameters<typeof db.executor.transaction>[0],signal?:AbortSignal)=>db.executor.transaction(statements.map(s=>s.text.includes('calendar_feed_observation')?{...s,text:s.text.replace('SELECT clock_timestamp() at',`SELECT (clock_timestamp()+interval '${days} days') AS at`)}:s),signal).catch(error=>{clockErrors.push(String(error.message));throw error;})});
  const retained=await readCalendarFeed(token,at(59));expect(clockErrors).toEqual([]);if(retained.state!=='ready')throw Error('No feed');expect(retained.events).toHaveLength(1);expect(retained.events[0].status).toBe('CANCELLED');const expired=await readCalendarFeed(token,at(61));expect(clockErrors).toEqual([]);if(expired.state!=='ready')throw Error('No feed');expect(expired.events).toEqual([]);expect(await q('SELECT * FROM schedule_publication_revision_shifts ORDER BY id')).toEqual(history);expect(await q('SELECT * FROM calendar_removals')).toHaveLength(1);

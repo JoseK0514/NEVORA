@@ -1,4 +1,5 @@
 'use client';
+import {recordedByDay} from '@/lib/reports/recorded-days';
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {announceFailure,clearsProtectedData,denialOf,failureRecovery,nevoraFailure} from '@/lib/http/nevora-failure';
 import {announceOfflineHeld,offlineListener, visibleWindowBlur} from '@/lib/offline-hold';
@@ -8,7 +9,7 @@ import type {CSSProperties} from 'react';
 import Link from 'next/link';
 import {Temporal} from '@js-temporal/polyfill';
 import {projectReports,type PeriodReports,type ReportHours,type ReportRequest} from '@/lib/reports/project';
-import {formatRecordedHours,parsePeriod,projectTimecard,type Period} from '@/lib/timecards/project';
+import {formatRecordedHours,parsePeriod,type Period} from '@/lib/timecards/project';
 import {formatDateRange,formatDisplayDate} from '@/lib/date-utils';
 import {dateRange,dateRangeText,durationSentence,minutesFromNanoseconds} from '@/lib/duration-format';
 import {DownloadSimpleIcon} from '@phosphor-icons/react/dist/ssr/DownloadSimple';
@@ -73,25 +74,13 @@ export function presetPeriods(today?:string):Record<'now'|'week'|'month',Period>
   const monday=thisMonday.subtract({days:7});
   return {now:{startDate:thisMonday.toString(),endDate:today},week:{startDate:monday.toString(),endDate:monday.add({days:6}).toString()},month:{startDate:day.subtract({days:29}).toString(),endDate:today}};}catch{return null;}
 }
+/** Match Timecards: persist only applied dates, keeping the current history entry. */
+export function persistReportPeriod(period:Period,browser:{location:Pick<Location,'href'>;history:Pick<History,'state'|'replaceState'>}=window){
+ try{const url=new URL(browser.location.href);url.searchParams.set('start',period.startDate);url.searchParams.set('end',period.endDate);browser.history.replaceState(browser.history.state,'',url);}catch{/* No address to update. */}
+}
 const samePeriod=(a:Period,b:Period)=>a.startDate===b.startDate&&a.endDate===b.endDate;
 const closeMenu=(id:string)=>{try{const menu=document.getElementById?.(id);if(isPopoverOpen(menu))menu.hidePopover();}catch{/* No popover support: nothing is open. */}};
 
-/** Recorded time per day of the period, clipped the same way the report clips each location. Decoration data only:
- * every value is also written out for screen readers. Null when a day can't be computed. */
-function recordedByDay(report:PeriodReports):{date:string;minutes:number}[]|null{
- try{
-  const days:string[]=[];
-  for(let day=Temporal.PlainDate.from(report.period.startDate);Temporal.PlainDate.compare(day,Temporal.PlainDate.from(report.period.endDate))<=0;day=day.add({days:1}))days.push(day.toString());
-  return days.map(date=>{
-   let total=BigInt(0);
-   for(const item of report.cards){
-    if(!item.card.entries.length)continue;
-    total+=BigInt(projectTimecard({...item.source,startDate:date,endDate:date,entries:item.card.entries,pendingCorrections:0,corrections:[]},report.observedAt).recordedNanoseconds);
-   }
-   return {date,minutes:Number(total/MINUTE_NS)};
-  });
- }catch{return null;}
-}
 const dayName=(date:string,locale='en-US')=>new Intl.DateTimeFormat(locale,{weekday:'short',timeZone:'UTC'}).format(new Date(`${date}T12:00:00Z`));
 const dayLabel=(date:string,locale='en-US')=>keepWhole(new Intl.DateTimeFormat(locale,{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'}).format(new Date(`${date}T12:00:00Z`)));
 const shortDay=(date:string,locale='en-US')=>keepWhole(new Intl.DateTimeFormat(locale,{month:'short',day:'numeric',timeZone:'UTC'}).format(new Date(`${date}T12:00:00Z`)));
@@ -202,7 +191,7 @@ export function ReportsView({report,state,onThisWeek}:{report:PeriodReports|null
      <Total nanoseconds={report.summary.recordedNanoseconds}/>
      <p className="cm-chart__range">{rangeText(report.period,true,locale)}</p>
      {/* MK5 / PD4: a period with no recorded time says so in the chart, instead of an empty frame. */}
-     {report.summary.recordedNanoseconds==='0'?<div className="cm-chart__empty">
+     {!days?<p className="cm-chart__empty" role="status">{c.dailyTimeUnavailable}</p>:report.summary.recordedNanoseconds==='0'?<div className="cm-chart__empty">
       <p className="cm-chart__empty-title">{c.noTimeInPeriodTitle}</p>
       {toFinish?<p><Link className="nv-link" href={href}>{c.notFinished(toFinish)}</Link></p>:null}
       {onThisWeek?<p><button type="button" className="nv-link cm-chart__empty-link" onClick={onThisWeek}>{c.seeThisWeek}</button></p>:null}
@@ -252,8 +241,8 @@ function QuietFigure({title,value,children,href}:{title:string;value:string;chil
 }
 
 /** Monday to Sunday of a week-long period, so "This week so far" shows the whole week (days still to come are empty). */
-function wholeWeek(days:{date:string;minutes:number}[]|null,period:Period):{date:string;minutes:number|null}[]|null{
- if(!days)return null;
+export function wholeWeek(days:{date:string;minutes:number}[]|null,period:Period,pad=false):{date:string;minutes:number|null}[]|null{
+ if(!days||!pad)return days;
  try{
   const start=Temporal.PlainDate.from(period.startDate);
   if(start.dayOfWeek!==1||days.length>=7||start.until(Temporal.PlainDate.from(period.endDate)).days>6)return days;
@@ -319,7 +308,7 @@ function RequestCount({title,basis,empty,requests,copy:c}:{title:string;basis:st
  </details>;
 }
 
-export function CorpReportsView({report,state,period,onRetry}:{report:PeriodReports|null;state:State;period?:Period;onRetry?:()=>void}){
+export function CorpReportsView({report,state,period,onRetry,padWeek=false}:{report:PeriodReports|null;state:State;period?:Period;padWeek?:boolean;onRetry?:()=>void}){
  const {c,rv:t}=useCopy(),locale=c.locale;
  const spanish = locale === 'es-PR';
  const {chart, compact} = useChartWeekdayFit(spanish, report);
@@ -335,7 +324,7 @@ export function CorpReportsView({report,state,period,onRetry}:{report:PeriodRepo
  }
  const recorded=BigInt(report.summary.recordedNanoseconds);
  const callouts=report.callouts.filter(request=>request.status!=='CANCELLED');
- const days=wholeWeek(recordedByDay(report),report.period);
+ const days=wholeWeek(recordedByDay(report),report.period,padWeek);
  // Phase 4 (U09, OW-026): the published schedule's time per day, behind each day's recorded bar. Sparse: a day in the
  // period with no row has no published schedule (no bar, and the line under the chart names it); never a zero.
  const plan=days?scheduledDays(report,days.filter(day=>day.minutes!==null).map(day=>day.date)):null;
@@ -380,6 +369,7 @@ export function CorpReportsView({report,state,period,onRetry}:{report:PeriodRepo
     {report.scheduledByDay?.state==='unpublished'?<p className="c-ins__reason">{t.scheduleIncomplete}</p>:null}
    </div>:null}</>
     :days&&days.some(day=>(day.minutes??0)>0)?<div className="c-empty c-empty--card"><b className="c-empty__title">{c.notEnoughData}</b><span className="c-empty__body">{c.chartAppears}</span></div>
+    :!days?<div className="c-empty c-empty--card" role="status"><b className="c-empty__title">{c.dailyTimeUnavailable}</b></div>
     :<div className="c-empty c-empty--card"><b className="c-empty__title">{c.noTimeInPeriodTitle}</b><span className="c-empty__body">{c.hoursAppear}</span></div>}
    <details className="c-ins__counted">
     <summary>{c.howWeCountTitle}<CaretDownIcon className="c-ic c-ic--s" weight="bold" aria-hidden="true"/></summary>
@@ -482,7 +472,7 @@ export function Reports({initialPeriod,today,christmasBonus=true}:{initialPeriod
    if(!active||!focused||validUntil<=performance.now())return;
    const current=generation;exportController?.abort();exportController=new AbortController();setExporting(true);setNotice('');
    try{
-    const response=await fetch('/api/reports/export',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'content-type':'application/json','x-nevora-reports':'1'},body:JSON.stringify(period),signal:exportController.signal});
+    const response=await fetch('/api/reports/export',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'content-type':'application/json','x-nevora-reports':'1','x-nevora-report-language':locale==='es-PR'?'es':'en'},body:JSON.stringify(period),signal:exportController.signal});
     if(!active||generation!==current)return;
     if(!response.ok){const code=nevoraFailure(response);announceFailure(code);if(code&&clearsProtectedData(failureRecovery(code))){clear(failureRecovery(code)==='origin'?'unavailable':denialOf(code,response.status)==='not_allowed'?'not_allowed':'access_lost');return;}}
     if(response.status===401||response.status===403){clear(denialOf(null,response.status)==='not_allowed'?'not_allowed':'access_lost');return;}
@@ -512,7 +502,7 @@ export function Reports({initialPeriod,today,christmasBonus=true}:{initialPeriod
   const media=window.matchMedia('print'),printChange=()=>media.matches?beginPrint():endPrint();
   void load();window.addEventListener('blur',blur);window.addEventListener('focus',focus);window.addEventListener('beforeprint',beginPrint);window.addEventListener('afterprint',endPrint);media.addEventListener('change',printChange);window.addEventListener('pageshow',refresh);window.addEventListener('storage',accountChanged);window.addEventListener('online',reconnect);window.addEventListener('offline',offline);window.addEventListener('pagehide',hide);document.addEventListener('visibilitychange',visibility);
   return()=>{active=false;clear('unavailable');window.removeEventListener('blur',blur);window.removeEventListener('focus',focus);window.removeEventListener('beforeprint',beginPrint);window.removeEventListener('afterprint',endPrint);media.removeEventListener('change',printChange);window.removeEventListener('pageshow',refresh);window.removeEventListener('storage',accountChanged);window.removeEventListener('online',reconnect);window.removeEventListener('offline',offline);window.removeEventListener('pagehide',hide);document.removeEventListener('visibilitychange',visibility);};
- },[period]);
+ },[period,locale]);
  const changed=draft.startDate!==period.startDate||draft.endDate!==period.endDate;
  const busy=state==='loading'||state==='reconnecting';
  const applyingPeriod=busy&&!changed;
@@ -526,7 +516,7 @@ export function Reports({initialPeriod,today,christmasBonus=true}:{initialPeriod
   closeMenu('report-period-menu');
   if(next==='custom'){setCustom(true);setDraft(period);return;}
   if(!presets)return;
-  setCustom(false);setNotice('');setDraft(presets[next]);if(!samePeriod(period,presets[next]))setPeriod(presets[next]);
+  setCustom(false);setNotice('');setDraft(presets[next]);if(!samePeriod(period,presets[next])){setPeriod(presets[next]);persistReportPeriod(presets[next]);}
  };
  // R13: one period control per width. Tablets and desktop: the period menu (This week so far, Last week, Last 30 days,
  // Custom period…) and Export, in the title row (R4, so the top bar no longer carries page tools). Phones: the segments,
@@ -537,18 +527,13 @@ export function Reports({initialPeriod,today,christmasBonus=true}:{initialPeriod
     <div id="report-period-menu" className="cm-insights__menu" popover="auto" role="group" aria-label={c.reportPeriod}>
      {MODES.map(item=><button key={item.mode} type="button" className="cm-insights__menu-item" aria-pressed={mode===item.mode} disabled={item.mode!=='custom'&&(!presets||held)} onClick={()=>choose(item.mode)}>{item.mode==='custom'?c.customPeriodMenu:item.long}{mode===item.mode?<CheckIcon className="cm-insights__menu-check" size={16} weight="bold" aria-hidden="true"/>:null}</button>)}
     </div>
-    <button type="button" className="cm-insights__button cm-insights__export" popoverTarget="report-export-menu" aria-busy={exporting||undefined}><ExportIcon size={18} weight="bold" aria-hidden="true"/><span className="cm-insights__export-text">{c.export}</span></button>
-    <div id="report-export-menu" className="cm-insights__menu" popover="auto" role="group" aria-label={c.exportPeriod}>
-     <button className="cm-insights__menu-item" type="button" aria-label={exporting?c.preparingCsv:c.downloadCsv} aria-busy={exporting||undefined} disabled={!report||exporting} onClick={()=>{closeMenu('report-export-menu');void exportRef.current();}}><DownloadSimpleIcon size={18} weight="bold" aria-hidden="true"/>{exporting?c.preparingCsv:c.downloadCsv}</button>
-     <button className="cm-insights__menu-item" type="button" aria-label={c.printPdf} disabled={!report} onClick={()=>{closeMenu('report-export-menu');printRef.current();}}><PrinterIcon size={18} weight="bold" aria-hidden="true"/>{c.printPdf}</button>
-     <p className="cm-insights__menu-note">{c.pdfNote}</p>
-    </div>
+    <button type="button" className="cm-insights__button cm-insights__export" popoverTarget="report-export-menu" aria-label={c.export} aria-busy={exporting||undefined}><ExportIcon size={18} weight="bold" aria-hidden="true"/><span className="cm-insights__export-text">{c.export}</span></button>
    </div>
 </>;
  // Release 1 (board O-Insights): back to More, the period, then the cards in the kit's column. The full report stays
  // rendered for Print / Save PDF only (print shows it; the screen shows the board's cards).
  const custom_=mode==='custom'?<CorpCard id="ins-custom" label={c.customPeriod} aside={c.oneTo31}>
-  <form className="c-ins__custom" onSubmit={e=>{e.preventDefault();if(applyingPeriod)return;try{setPeriod(parsePeriod(draft.startDate,draft.endDate));setNotice('');}catch{setNotice(PERIOD_ERROR);document.getElementById?.('report-first-day')?.focus();}}}>
+  <form className="c-ins__custom" onSubmit={e=>{e.preventDefault();if(applyingPeriod)return;try{const applied=parsePeriod(draft.startDate,draft.endDate);setPeriod(applied);persistReportPeriod(applied);setNotice('');}catch{setNotice(PERIOD_ERROR);document.getElementById?.('report-first-day')?.focus();}}}>
    <div className="c-field__row">
     <div className="c-field"><label className="c-field__label" htmlFor="report-first-day">{c.firstDay}</label><input id="report-first-day" className="c-in" type="date" value={draft.startDate} required aria-invalid={notice===PERIOD_ERROR||undefined} aria-describedby={notice===PERIOD_ERROR?"report-period-error report-period-context":"report-period-context"} onChange={e=>setDraft({...draft,startDate:e.target.value})}/></div>
     <div className="c-field"><label className="c-field__label" htmlFor="report-last-day">{c.lastDay}</label><input id="report-last-day" className="c-in" type="date" value={draft.endDate} required aria-invalid={notice===PERIOD_ERROR||undefined} aria-describedby={notice===PERIOD_ERROR?"report-period-error report-period-context":"report-period-context"} onChange={e=>setDraft({...draft,endDate:e.target.value})}/></div>
@@ -559,7 +544,12 @@ export function Reports({initialPeriod,today,christmasBonus=true}:{initialPeriod
   </form>
  </CorpCard>:null;
  const page=<CorpPage className="c-ins" labelledBy="ins-title">
-  <CorpNav back={{href:'/app/more',label:c.more}} title={c.insights} phoneOnly/>
+  <CorpNav back={{href:'/app/more',label:c.more}} title={c.insights} phoneOnly right={<button type="button" className="c-btn c-btn--secondary c-btn--sm" popoverTarget="report-export-menu" aria-busy={exporting||undefined}>{c.export}</button>}/>
+  <div id="report-export-menu" className="cm-insights__menu" popover="auto" role="group" aria-label={c.exportPeriod}>
+     <button className="cm-insights__menu-item" type="button" aria-label={exporting?c.preparingCsv:c.downloadCsv} aria-busy={exporting||undefined} disabled={!report||exporting} onClick={()=>{closeMenu('report-export-menu');void exportRef.current();}}><DownloadSimpleIcon size={18} weight="bold" aria-hidden="true"/>{exporting?c.preparingCsv:c.downloadCsv}</button>
+     <button className="cm-insights__menu-item" type="button" aria-label={c.printPdf} disabled={!report} onClick={()=>{closeMenu('report-export-menu');printRef.current();}}><PrinterIcon size={18} weight="bold" aria-hidden="true"/>{c.printPdf}</button>
+     <p className="cm-insights__menu-note">{c.pdfNote}</p>
+  </div>
   <CorpTitle id="ins-title" title={c.insights} wide actions={tools}/>
   <div className="c-seg c-ins__seg" role="group" aria-label={c.reportPeriod} data-report-entrance="">
    {MODES.map(item=><button key={item.mode} type="button" aria-pressed={mode===item.mode} disabled={item.mode!=='custom'&&(!presets||busy||held)} onClick={()=>choose(item.mode)}>{item.short}</button>)}
@@ -569,7 +559,7 @@ export function Reports({initialPeriod,today,christmasBonus=true}:{initialPeriod
   <p className="c-ins__range c-num">{`${period.startDate===period.endDate?dayLabel(period.startDate,locale):quietRange(period,locale)}${mode==='now'?c.soFar:''} · ${c.allLocations}`}</p>
   {custom_}
   {notice&&notice!==PERIOD_ERROR?<p className="c-ins__error" id="report-export-error" role="alert">{notice===EXPORT_ERROR?c.exportError:notice}</p>:null}
-  <div className="wb-insights c-ins__body" data-report-entrance=""><CorpReportsView report={report} state={state} period={period} onRetry={()=>reloadRef.current()}/></div>
+  <div className="wb-insights c-ins__body" data-report-entrance=""><CorpReportsView report={report} state={state} period={period} padWeek={mode==='now'} onRetry={()=>reloadRef.current()}/></div>
   {/* Christmas bonus hours: a yearly report of its own (Oct 1 to Sep 30), so it opens as a page, not a period here.
       Puerto Rico workspaces only; the page enforces the same rule. */}
   {/* Review 30 (D10): the card says what it is ("Yearly reports"), so the row no longer reads as part of the period. */}

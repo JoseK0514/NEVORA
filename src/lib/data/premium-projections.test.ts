@@ -39,7 +39,7 @@ it('never represents a failed source or wrong role as zero',async()=>{
   expect(await readInboxCount({...proof,employee:{...proof.employee,role:'EMPLOYEE'}},executor)).toEqual({state:'unavailable'});
 });
 it('describes copy receipt rows without changing source identities or time units',()=>{
-  expect(describeCopyRow({employeeId:'e',locationId:'l',dayOffset:1,startTime:'08:00',endTime:'16:00'},'2026-10-19',{employees:[{id:'e',first_name:'Fictional',last_name:'Person'}],locations:[{id:'l',short_name:'QA Office'}]})).toEqual({employeeName:'Fictional Person',locationName:'QA Office',date:'2026-10-20',startTime:'08:00',endTime:'16:00'});
+  expect(describeCopyRow({employeeId:'e',locationId:'l',dayOffset:1,startTime:'08:00',endTime:'16:00'},'2026-10-19',{employees:[{id:'e',first_name:'Fictional',last_name:'Person'}],locations:[{id:'l',short_name:'QA Office'}]})).toEqual({locationId:'l',employeeName:'Fictional Person',locationName:'QA Office',date:'2026-10-20',startTime:'08:00',endTime:'16:00'});
 });
 it('preserves a decided request and its reviewer timestamp in the team projection',async()=>{
   mocks.query.mockResolvedValue([{id:'r',employee_id:'e',employee_name:'Fictional Employee',start_date:'2026-10-20',end_date:'2026-10-21',status:'APPROVED',created_at:'2026-10-19T12:00:00Z',reviewed_at:new Date('2026-10-19T13:00:00Z'),reviewer_name:'Fictional Manager'}]);

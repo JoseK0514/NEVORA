@@ -22,14 +22,14 @@
   :is(#c-root, html) .c-ins .c-ins__tools .cm-insights__button:active { background: var(--c-neutral-bg); transition: none; }
   :is(#c-root, html) .c-ins .c-ins__tools .cm-insights__button:focus-visible { outline: 2px solid var(--c-teal); outline-offset: 2px; }
   /* The menus: cool greys, the kit's 8px radius inside a 12px panel, opening under their button towards the page. */
-  :is(#c-root, html) .c-ins .c-ins__tools .cm-insights__menu { border: 0; border-radius: 12px; box-shadow: 0 0 0 1px rgb(16 24 32 / .06), 0 8px 24px -4px rgb(16 24 32 / .14); color: var(--c-ink); }
-  :is(#c-root, html) .c-ins .c-ins__tools .cm-insights__menu-item { min-height: 2.75rem; border-radius: 8px; color: var(--c-ink); font: 400 0.9375rem/1.25rem Inter, "Inter Fallback", -apple-system, sans-serif; }
-  :is(#c-root, html) .c-ins .c-ins__tools .cm-insights__menu-item[aria-pressed="true"] { font-weight: 500; }
-  :is(#c-root, html) .c-ins .c-ins__tools .cm-insights__menu-item > svg { color: var(--c-teal); }
-  @media (hover: hover) { :is(#c-root, html) .c-ins .c-ins__tools .cm-insights__menu-item:not(:disabled):hover { background: var(--b-hover); } }
-  :is(#c-root, html) .c-ins .c-ins__tools .cm-insights__menu-note { border-top: 1px solid var(--c-line); font: 400 0.8125rem/1.125rem Inter, "Inter Fallback", -apple-system, sans-serif; color: var(--c-grey); }
+  :is(#c-root, html) .c-ins .cm-insights__menu { border: 0; border-radius: 12px; box-shadow: 0 0 0 1px rgb(16 24 32 / .06), 0 8px 24px -4px rgb(16 24 32 / .14); color: var(--c-ink); }
+  :is(#c-root, html) .c-ins .cm-insights__menu-item { min-height: 2.75rem; border-radius: 8px; color: var(--c-ink); font: 400 0.9375rem/1.25rem Inter, "Inter Fallback", -apple-system, sans-serif; }
+  :is(#c-root, html) .c-ins .cm-insights__menu-item[aria-pressed="true"] { font-weight: 500; }
+  :is(#c-root, html) .c-ins .cm-insights__menu-item > svg { color: var(--c-teal); }
+  @media (hover: hover) { :is(#c-root, html) .c-ins .cm-insights__menu-item:not(:disabled):hover { background: var(--b-hover); } }
+  :is(#c-root, html) .c-ins .cm-insights__menu-note { border-top: 1px solid var(--c-line); font: 400 0.8125rem/1.125rem Inter, "Inter Fallback", -apple-system, sans-serif; color: var(--c-grey); }
   @supports (anchor-name: --c-ins-a) {
-    :is(#c-root, html) .c-ins .c-ins__tools .cm-insights__menu { position-area: bottom span-left; margin-top: 6px; position-try-fallbacks: flip-block; }
+    :is(#c-root, html) .c-ins .cm-insights__menu { position-area: bottom span-left; margin-top: 6px; position-try-fallbacks: flip-block; }
   }
 }
 :is(#c-root, html) .c-ins .c-ins__custom { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px 16px; }
@@ -194,3 +194,60 @@ html:lang(es):is([data-text-step="150"], [data-text-step="200"]) .c-ins :is(.c-c
 .c-ins__chart[data-initials] .c-ins__day-initial {
   display: inline;
 }
+
+/* The same Export menu serves the phone header and wide title controls. */
+:is(#c-root, html) .c-ins #report-export-menu {
+ max-inline-size: calc(100vw - 2 * var(--b-gutter));
+ box-sizing: border-box;
+ padding: var(--b-space-8);
+ border: 0;
+ border-radius: var(--b-radius-menu);
+ background: var(--c-card);
+ color: var(--b-ink);
+ box-shadow: var(--b-elev-2);
+}
+:is(#c-root, html) .c-ins #report-export-menu:popover-open {
+ display: flex;
+ flex-direction: column;
+ gap: var(--b-space-4);
+}
+@media (max-width: 767px) {
+ :is(#c-root, html) .c-ins #report-export-menu {
+   position: fixed;
+   position-anchor: none;
+   position-area: none;
+   inset: auto var(--b-gutter) calc(var(--b-space-64) + env(safe-area-inset-bottom)) var(--b-gutter);
+   inline-size: calc(100vw - 2 * var(--b-gutter));
+   min-inline-size: 0;
+   max-inline-size: calc(100vw - 2 * var(--b-gutter));
+   max-block-size: calc(100dvh - 2 * var(--b-space-64));
+   margin: 0;
+   overflow-y: auto;
+ }
+}
+:is(#c-root, html) .c-ins #report-export-menu .cm-insights__menu-item {
+ min-block-size: var(--b-target);
+ white-space: normal;
+ overflow-wrap: anywhere;
+ height: auto;
+ display: flex;
+ align-items: center;
+ gap: var(--b-space-8);
+ padding: var(--b-space-8) var(--b-space-12);
+ border: 0;
+ border-radius: var(--b-radius-small);
+ background: transparent;
+ color: var(--b-ink);
+ font: inherit;
+ text-align: start;
+ cursor: pointer;
+}
+:is(#c-root, html) .c-ins #report-export-menu .cm-insights__menu-item svg { flex: none; }
+:is(#c-root, html) .c-ins #report-export-menu .cm-insights__menu-item:focus-visible { outline: var(--b-focus-width) solid var(--b-focus); outline-offset: calc(-1 * var(--b-focus-width)); }
+:is(#c-root, html) .c-ins #report-export-menu .cm-insights__menu-item:disabled { opacity: 1; color: var(--b-grey); cursor: default; }
+:is(#c-root, html) .c-ins #report-export-menu .cm-insights__menu-note { margin: 0; padding: var(--b-space-8) var(--b-space-12); font-size: var(--b-fs-meta); line-height: var(--b-lh-meta); color: var(--b-grey); }
+@media (hover: hover) and (pointer: fine) {
+ :is(#c-root, html) .c-ins #report-export-menu .cm-insights__menu-item:not(:disabled):hover { background: var(--b-hover); }
+}
+
+:is(#c-root, html) .c-ins #report-export-menu .cm-insights__menu-item:not(:disabled):active { background: var(--b-press-tint); }

@@ -849,6 +849,30 @@ it('offers one dated correction action for seven missing shifts and keeps approv
  expect(commands).toEqual([]);
 });
 
+it('names the scheduled hours of each same-day unresolved shift in the picker',async()=>{
+ const empty=card('E1');
+ const outcome={locationId:'fixture-office',date:'2026-09-22',status:'UNRESOLVED'};
+ const shift=(assignmentId:string,startAt:string,endAt:string)=>({...outcome,assignmentId,scheduled:{startAt,endAt,timeZone:'America/Puerto_Rico'}});
+ const shifts=[shift('morning','2026-09-22T13:00:00Z','2026-09-22T15:00:00Z'),
+  shift('afternoon','2026-09-22T18:00:00Z','2026-09-22T20:00:00Z')];
+ rs.stubGlobal('fetch',async()=>Response.json({...ready(),cards:[{...empty,source:{...empty.source,shiftOutcomes:shifts}}]}));
+ await mount();openFirstSheet();
+ expect(html()).toMatch(/<option[^>]*value="morning"[^>]*>[^<]*9:00 AM – 11:00 AM/);
+ expect(html()).toMatch(/<option[^>]*value="afternoon"[^>]*>[^<]*2:00 PM – 4:00 PM/);
+});
+
+it('keeps the overnight shift visible but defers absence decisions until its scheduled end',async()=>{
+ viewerIsOwner=true;
+ const empty=card('E1');
+ const shift={assignmentId:'overnight',locationId:'fixture-office',date:'2026-09-27',status:'UNRESOLVED',
+  scheduled:{startAt:'2026-09-28T03:55:00Z',endAt:'2026-09-28T12:00:00Z',timeZone:'America/Puerto_Rico'}};
+ rs.stubGlobal('fetch',async()=>Response.json({...ready(),observedAt:'2026-09-28T10:50:00Z',cards:[{...empty,source:{...empty.source,shiftOutcomes:[shift]}}]}));
+ await mount();openFirstSheet();
+ expect(html()).toContain('Shift in progress');
+ expect(html()).toContain('8:00 AM');
+ expect(html()).not.toMatch(/Didn.t work|Enter worked hours|Approve with no hours/);
+});
+
 it.each([false,true])('recorded-hours approval ignores retained Finalize and excludes empty cards (phone=%s)',async(phone)=>{
  if(phone)phoneWindow();
  const approved=card('APPROVED');

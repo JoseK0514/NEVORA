@@ -132,7 +132,7 @@ rs.mock('@/lib/company-access/operational-scope.server', () => ({ ...rstestOrigi
 
 rs.mock('@/lib/workforce/authority.server', () => ({ ...actualAuthority,
   listWorkforcePermissions: async () => ({
-    access: { workspace, authority: 'a'.repeat(64) },
+    access: { workspace, authority: 'a'.repeat(64), scope:{mode:'LOCATIONS',locationIds:['loc-1']} },
     permissions: [{ permission:'REVIEW_TIME_EXCEPTION', locationId:'loc-1' }],
   }),
   assertWorkforcePermission: async () => ({ workspace, authority: 'a'.repeat(64) }),

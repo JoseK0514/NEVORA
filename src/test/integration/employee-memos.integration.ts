@@ -91,8 +91,11 @@ it('preserves a corrected copy and removes an incorrectly addressed copy from em
   const id = await draft();
   expect((await issue(id)).status).toBe('ok');
   const replacement = (await run(owner, 'replace', { memoId: id, revision: 1 })).memoId!;
+  expect(await readMemo(owner,id,true,db.executor)).toMatchObject({ replacementDraft: replacement, replacement: null });
+  expect(await readMemo(employee,id,false,db.executor)).toMatchObject({ replacementDraft: null, replacement: null });
   expect(await readMemo(employee,replacement,false,db.executor)).toBeNull();
   expect((await issue(replacement)).status).toBe('ok');
+  expect(await readMemo(owner,id,true,db.executor)).toMatchObject({ replacementDraft: null, replacement });
   expect(await readMemo(employee,id,false,db.executor)).toMatchObject({ replacement, replaced: true, state: 'withdrawn' });
   expect(await readMemo(employee,replacement,false,db.executor)).toMatchObject({ replaces: id });
   expect((await run(owner, 'restrict', { memoId: id, revision: 1, note: 'Fictional access correction.' })).status).toBe('ok');

@@ -64,6 +64,29 @@ it('a Company copy commits all source locations once; restriction suppresses its
   await denied(()=>readScheduleCopyCommand(f.manager,command.operationId,f.db.executor));await denied(()=>readScheduleCopyReceipt(f.manager,command.operationId,f.db.executor));await denied(()=>executeScheduleCopy(f.manager,command,f.db.executor));expect(await snapshot(f)).toEqual(before);
  }finally{await close(f);}
 });
+it.each(['already archived','archived before write'] as const)('copy skips a destination %s and preserves valid sites and exact replay', async mode => {
+ const f=await setup();try{
+  await f.q("INSERT INTO schedules(id,location_id,week_start,status,created_by) VALUES('archived-destination','loc-1','2026-10-19',$1,'owner')",[mode==='already archived'?'ARCHIVED':'DRAFT']);
+  const base=f.db.executor;let raced=false;
+  const ex:SqlExecutor={...base,transaction:async(statements,signal)=>{
+   if(mode==='archived before write'&&!raced&&statements.some(s=>s.text.startsWith('INSERT INTO shifts'))){
+    raced=true;await f.q("UPDATE schedules SET status='ARCHIVED' WHERE id='archived-destination'");
+   }
+   return base.transaction(statements,signal);
+  }};
+  const command={operationId:randomUUID(),kind:'PREVIOUS_WEEK' as const,weekStart:'2026-10-19'};
+  const result=await executeScheduleCopy(f.owner,command,ex);
+  expect(result.rows).toEqual(expect.arrayContaining([
+   expect.objectContaining({sourceId:'global-shift-a',status:'SKIPPED',reason:'DESTINATION_ARCHIVED',shiftId:null}),
+   expect.objectContaining({sourceId:'global-shift-b',status:'COMMITTED'}),
+  ]));
+  expect(await f.q("SELECT id FROM shifts WHERE schedule_id='archived-destination'")).toEqual([]);
+  expect(await f.q("SELECT s.location_id,count(*)::integer AS n FROM shifts sh JOIN schedules s ON s.id=sh.schedule_id WHERE s.week_start='2026-10-19' GROUP BY s.location_id")).toEqual([{location_id:'loc-2',n:1}]);
+  expect(await executeScheduleCopy(f.owner,command,ex)).toEqual(result);
+  expect(await readScheduleCopyReceipt(f.owner,command.operationId,ex)).toEqual(result);
+  if(mode==='archived before write')expect(raced).toBe(true);
+ }finally{await close(f);}
+});
 it.each(['unassigned','revoked','role cycle'] as const)('global scheduling methods all reject current %s authority before private sources',async kind=>{
  const f=await setup();try{
   let proof=f.manager;

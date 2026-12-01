@@ -9,13 +9,13 @@ import { isPayrollExportDisabled } from "./payroll-export-availability";
 import { copy } from './payroll-export-receipts-copy';
 
 import { useEffect, useState } from "react";
-import { BCard, BList, BRow, BSegs } from "@/components/owner-b/b-kit";
+import { BButton, BCard, BList, BRow, BSegs } from "@/components/owner-b/b-kit";
 import { stableExportJson } from "@/lib/payroll-export/json";
 import { denialOf, nevoraFailure } from "@/lib/http/nevora-failure";
 import type { PayrollExportReceiptSummary } from "@/lib/payroll-export/service";
 
 type Receipt = PayrollExportReceiptSummary;
-type ListState = { state: "loading" } | { state: "ready"; receipts: Receipt[] } | { state: "unavailable"; notAllowed: boolean };
+type ListState = { state: "loading" } | { state: "ready"; receipts: Receipt[]; nextBefore: string | null } | { state: "unavailable"; notAllowed: boolean };
 
 const day = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const englishRange = (start: string, end: string) => `${day(start)} – ${day(end)}`;
@@ -48,26 +48,34 @@ export function PayrollExportReceipts({ actorId, refreshKey, onExportsDisabled }
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
+  const scope = `${actorId}:${refreshKey}`;
+  const [navigation,setNavigation] = useState<{scope:string;before:string|null;previous:(string|null)[]}>({scope,before:null,previous:[]});
+  const current = navigation.scope === scope ? navigation : {scope,before:null,previous:[]};
+  const before = current.before;
+
   useEffect(() => {
+    let generation = 0;
     let active = true;
     // G59 (Nov 23, 2026): when the card leaves (the page pauses on blur, or the period changes) its read is cancelled, and
     // a reply it won't read is released. An unread reply body kept the request open for good: a paused Time exports page
     // never went network-idle, and each one held a connection.
     const abort = new AbortController();
     const load = async () => {
+      const requestGeneration = ++generation;
       if (document.visibilityState === "hidden") { setList({ state: "loading" }); return; }
       try {
-        const response = await fetch("/api/payroll-export/receipts", { method: "GET", cache: "no-store", credentials: "same-origin", headers: headersFor(actorId), signal: abort.signal });
-        if (!active) { release(response); return; }
+        const response = await fetch("/api/payroll-export/receipts", { method: "GET", cache: "no-store", credentials: "same-origin", headers: {...headersFor(actorId), ...(before ? {"x-nevora-export-before":before} : {})}, signal: abort.signal });
+        if (!active || requestGeneration !== generation) { release(response); return; }
         if (!response.ok) { if(response.status===403 && onExportsDisabled && isPayrollExportDisabled(response.status,await response.json().catch(()=>null))){if(active)onExportsDisabled();return;} release(response); setList({ state: "unavailable", notAllowed: denialOf(nevoraFailure(response), response.status) === "not_allowed" }); return; }
-        const body = await response.json() as { state?: string; receipts?: Receipt[] };
-        setList(body.state === "ready" && Array.isArray(body.receipts) ? { state: "ready", receipts: body.receipts } : { state: "unavailable", notAllowed: false });
-      } catch { if (active) setList({ state: "unavailable", notAllowed: false }); }
+        const body = await response.json() as { state?: string; receipts?: Receipt[]; nextBefore?: string | null };
+        if (!active || requestGeneration !== generation) return;
+        setList(body.state === "ready" && Array.isArray(body.receipts) ? { state: "ready", receipts: body.receipts, nextBefore: typeof body.nextBefore === "string" ? body.nextBefore : null } : { state: "unavailable", notAllowed: false });
+      } catch { if (active && requestGeneration === generation) setList({ state: "unavailable", notAllowed: false }); }
     };
     void load();
     document.addEventListener("visibilitychange", load);
     return () => { active = false; abort.abort(); document.removeEventListener("visibilitychange", load); };
-  }, [actorId, refreshKey, onExportsDisabled]);
+  }, [actorId, refreshKey, onExportsDisabled, before]);
 
   async function again(receipt: Receipt, file: "csv" | "record") {
     setBusy(`${receipt.operationId}:${file}`); setMessage(null);
@@ -92,7 +100,7 @@ export function PayrollExportReceipts({ actorId, refreshKey, onExportsDisabled }
   if (list.state === "loading") return null;
   if (list.state === "unavailable") return list.notAllowed ? null
     : <BCard title={wording.recentExports}><p className="b-state" role="status">{wording.recentExportsDidnTLoadReloadThePageToTry}</p></BCard>;
-  if (!list.receipts.length) return null;
+  if (!list.receipts.length && !before && !list.nextBefore) return null;
   return <BCard title={wording.recentExports}>
     <BList label={wording.recentExports}>{list.receipts.map(receipt => <BRow key={receipt.operationId}
       title={range(receipt.period.startDate, receipt.period.endDate)}
@@ -104,6 +112,10 @@ export function PayrollExportReceipts({ actorId, refreshKey, onExportsDisabled }
           aria-label={formatPortalCopy(wording.timeRecordForPeriod, { period: range(receipt.period.startDate, receipt.period.endDate) })} onClick={() => void again(receipt, "record")}>{wording.timeRecord}</button>
       </span>} />)}
     </BList>
+    <div className="c-exp__dls">
+      {current.previous.length ? <BButton kind="quiet" disabled={busy!==null} onClick={()=>{setList({state:"loading"});setNavigation({scope,before:current.previous[current.previous.length-1],previous:current.previous.slice(0,-1)});}}>{wording.newerExports}</BButton> : null}
+      {list.nextBefore ? <BButton kind="quiet" disabled={busy!==null} onClick={()=>{setList({state:"loading"});setNavigation({scope,before:list.nextBefore,previous:[...current.previous,before]});}}>{wording.olderExports}</BButton> : null}
+    </div>
     {message ? <p className="b-state" role="alert">{message}</p> : null}
   </BCard>;
 }

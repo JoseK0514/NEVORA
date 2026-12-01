@@ -36,6 +36,7 @@ export type CopyOutcome = {
   shiftId: string | null;
   /** An existing destination assignment to inspect. No shift was inserted for this row. */
   existingShiftId?: string;
+  locationId?: string;
   /** Optional for receipts persisted before this additive display projection. */
   employeeName?: string|null;date?: string;startTime?: string;endTime?: string;locationName?: string|null;
 };
@@ -59,7 +60,7 @@ type SourceRow = {
 type CopySource = { version: unknown; rows: SourceRow[] };
 export function describeCopyRow(row:Pick<SourceRow,'employeeId'|'locationId'|'dayOffset'|'startTime'|'endTime'>,weekStart:string,source:Pick<GenerationSource,'employees'|'locations'>) {
   const employee=source.employees.find(e=>e.id===row.employeeId),location=source.locations.find(l=>l.id===row.locationId);
-  return {employeeName:employee?[employee.first_name,employee.last_name].filter(Boolean).join(' ')||null:null,
+  return {locationId:row.locationId,employeeName:employee?[employee.first_name,employee.last_name].filter(Boolean).join(' ')||null:null,
     locationName:typeof location?.short_name==='string'?location.short_name:typeof location?.name==='string'?location.name:null,date:addDays(weekStart,row.dayOffset),startTime:row.startTime,endTime:row.endTime};
 }
 type Operation = {
@@ -308,6 +309,13 @@ export async function executeScheduleCopy(
         }
         if (drift) {
           outcome.reason = "SOURCE_CHANGED";
+          continue;
+        }
+        // generationMutationGuards rechecks this exact source after acquiring
+        // the destination write locks. A concurrent archive rebuilds the receipt.
+        if (afterSchedules.some(schedule => schedule.weekStart === command.weekStart &&
+          schedule.locationId === row.locationId && schedule.status === "ARCHIVED")) {
+          outcome.reason = "DESTINATION_ARCHIVED";
           continue;
         }
         if (!row.employeeId) {

@@ -15,9 +15,9 @@ beforeEach(async()=>{
  await f.q(`INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id) VALUES('scope-mgr','Morgan','QA','558','MANAGER','loc-1');
   INSERT INTO employee_sessions(token_hash,employee_id,expires_at) VALUES(repeat('c',64),'scope-mgr',now()+interval '1 day');
   INSERT INTO schedule_publication_revisions(id,week_start,revision_number,source_type,created_by) VALUES('scope-pub',date_trunc('week',clock_timestamp() AT TIME ZONE 'America/Puerto_Rico'),1,'PUBLISH','c34-owner');
-  INSERT INTO schedule_publication_revision_shifts(id,revision_id,schedule_id,location_id,employee_id,date,start_time,end_time) VALUES
-   ('scope-a','scope-pub','scope-schedule-2','loc-2','c34-a',(clock_timestamp() AT TIME ZONE 'America/Puerto_Rico')::date,'00:00','24:00'),
-   ('scope-b','scope-pub','scope-schedule-1','loc-1','c34-b',(clock_timestamp() AT TIME ZONE 'America/Puerto_Rico')::date,'00:00','24:00');`);
+  INSERT INTO schedule_publication_revision_shifts(id,revision_id,source_shift_id,schedule_id,location_id,employee_id,date,start_time,end_time) VALUES
+   ('scope-a','scope-pub','scope-source-a','scope-schedule-2','loc-2','c34-a',(clock_timestamp() AT TIME ZONE 'America/Puerto_Rico')::date,'00:00','24:00'),
+   ('scope-b','scope-pub','scope-source-b','scope-schedule-1','loc-1','c34-b',(clock_timestamp() AT TIME ZONE 'America/Puerto_Rico')::date,'00:00','24:00');`);
  for(const [device,pin] of [[2,'0123'],[0,'4567']] as const){
   const {proof:clocker}=await f.identity(device,pin),service=new ClockerPunchService(f.key,f.db.executor),view=await service.read(clocker),s=view.snapshot;
   await service.execute(clocker,{commandId:randomUUID(),action:'CLOCK_IN',verificationId:view.verificationId,
@@ -66,4 +66,43 @@ it('a manager with no grant row is denied, not shown an empty day',async()=>{
 it('a LOCATIONS grant with no locations shows nothing',async()=>{
  await installGrantStorage();await grant('LOCATIONS');
  expect(await views(manager)).toMatchObject({shiftPeople:[],floor:[],clockedIn:0});
+});
+
+it('shows a live punch with no captured match on the floor without attaching it to a shift',async()=>{
+ await f.q(`INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id)
+   VALUES('r4-early','Fictional','Early','r4-early','EMPLOYEE','loc-1');
+  WITH timing AS (
+   SELECT date_trunc('minute',statement_timestamp() AT TIME ZONE 'America/Puerto_Rico')-interval '7 minutes' AS starts
+  )
+  INSERT INTO schedule_publication_revision_shifts(id,revision_id,source_shift_id,schedule_id,location_id,employee_id,date,start_time,end_time)
+   SELECT 'r4-early-shift','scope-pub','r4-early-source','scope-schedule-1','loc-1','r4-early',starts::date,starts::time,
+     (starts+interval '30 minutes')::time FROM timing;
+  INSERT INTO time_entries(id,employee_id,location_id,device_id,clock_in_at,status,version,schedule_context)
+   SELECT 'r4-early-punch','r4-early','loc-1',t.device_id, p.at,'CLOCKED_IN',1,
+     jsonb_build_object('version',1,'status','UNMATCHED','timeZone','America/Puerto_Rico','capturedAt',p.at,
+       'candidateCount',0,'reviewedRevisionIds',jsonb_build_array('scope-pub'),'reason','NO_MATCH','match',NULL)
+   FROM time_entries t CROSS JOIN LATERAL (
+     SELECT (s.date+s.start_time-interval '5 minutes') AT TIME ZONE 'America/Puerto_Rico' AS at
+     FROM schedule_publication_revision_shifts s WHERE s.id='r4-early-shift'
+   ) p WHERE t.employee_id='c34-b'`);
+ const v=await views(owner);
+ expect(v).toMatchObject({floor:expect.arrayContaining(['r4-early']),clockedIn:3});
+ expect(v.today).toMatchObject({shifts:expect.arrayContaining([
+  expect.objectContaining({id:'r4-early-shift',status:'not_clocked_in',firstClockInAt:null}),
+ ])});
+});
+
+it('retains a recorded match after identical publication and does not rematch changed terms',async()=>{
+ const before=await readToday(owner,f.db.executor);
+ expect(before).toMatchObject({shifts:expect.arrayContaining([expect.objectContaining({id:'scope-a',status:'clocked_in'})])});
+ await f.q(`INSERT INTO schedule_publication_revisions(id,week_start,revision_number,source_type,created_by)
+    SELECT 'scope-next',week_start,revision_number+1,'PUBLISH',created_by FROM schedule_publication_revisions WHERE id='scope-pub';
+  INSERT INTO schedule_publication_revision_shifts(id,revision_id,source_shift_id,schedule_id,location_id,employee_id,date,start_time,end_time)
+    SELECT id||'-next','scope-next',source_shift_id,schedule_id,location_id,employee_id,date,
+      CASE WHEN id='scope-b' THEN '00:01'::time ELSE start_time END,end_time
+    FROM schedule_publication_revision_shifts WHERE revision_id='scope-pub'`);
+ const after=await readToday(owner,f.db.executor);
+ expect(after).toMatchObject({counts:{clockedIn:2},shifts:expect.arrayContaining([
+  expect.objectContaining({id:'scope-a-next',status:'clocked_in'}),expect.objectContaining({id:'scope-b-next',firstClockInAt:null}),
+ ])});
 });

@@ -3,7 +3,7 @@ import {randomUUID} from 'node:crypto';
 import {companyAccessFixture} from './company-access-fixture';
 import {readOwnerOperationalScope,assignOperationalScope,isOperationalAuthorizationError} from '../../lib/company-access/operational-scope.server';
 import {isManagementAuthorizationError} from '../../lib/data/management-session';
-import {saveShiftTime} from '../../lib/data/schedule-health';
+import {saveShiftTime,saveShiftTimes} from '../../lib/data/schedule-health';
 rs.mock('server-only',()=>({}));
 
 type Row={day_of_week:number;start_time:string;end_time:string;minimum_staff:number|null};
@@ -49,5 +49,22 @@ it('adds, edits, refuses a duplicate, keeps position needs and removes a shift t
   const denied=await saveShiftTime({locationId:'loc-2',startTime:'15:00',endTime:'21:00',minimumStaff:1,days:[1],actorEmployeeId:f.manager.employee.id,proof:f.manager},f.db.executor).catch((error:unknown)=>error);
   expect(isOperationalAuthorizationError(denied)||isManagementAuthorizationError(denied)).toBe(true);
   expect(await rows(f)).toEqual([1,2,3,4,5,6].map(d=>`${d} 06:00-14:00 x2`));
+ }finally{await f.db.dispose();}
+});
+
+it('rolls back every copied shift time when the second insert fails, then retries without duplicates',async()=>{
+ const f=await companyAccessFixture();
+ try{
+  const shifts=[{startTime:'06:00',endTime:'14:00',minimumStaff:2,days:[1,2]},
+   {startTime:'14:00',endTime:'22:00',minimumStaff:3,days:[1,2]}];
+  const copy=()=>saveShiftTimes({shifts,locationId:'loc-2',actorEmployeeId:'owner',proof:f.owner},f.db.executor);
+  await f.q(`CREATE FUNCTION fail_second_copy() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+   IF NEW.location_id='loc-2' AND NEW.start_time=time '14:00' THEN RAISE EXCEPTION 'fixture second copy failure'; END IF; RETURN NEW; END $$;
+   CREATE TRIGGER fail_second_copy BEFORE INSERT ON location_coverage_windows FOR EACH ROW EXECUTE FUNCTION fail_second_copy()`);
+  await expect(copy()).rejects.toThrow('fixture second copy failure');
+  expect(await rows(f)).toEqual([]);
+  await f.q('DROP TRIGGER fail_second_copy ON location_coverage_windows');
+  await copy();await copy();
+  expect(await rows(f)).toEqual(['1 06:00-14:00 x2','2 06:00-14:00 x2','1 14:00-22:00 x3','2 14:00-22:00 x3']);
  }finally{await f.db.dispose();}
 });

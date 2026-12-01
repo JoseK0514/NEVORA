@@ -33,7 +33,9 @@ rs.mock('@/lib/data/coverage-repair.server',  () => {
 });
 rs.mock('@/app/app/schedule/actions', () => ({ createShiftAction: rs.fn() }));
 rs.mock('@/lib/data/workspaces', () => ({ getWorkspace: async () => ({ timeZone: 'America/Puerto_Rico' }) }));
-rs.mock('@/lib/data/employees', () => ({ listEmployees: async () => m.source!.employees.map(e => ({ id: e.id, firstName: e.first_name, lastName: e.last_name, role: e.role, active: e.active, positionIds: m.source!.employee_positions.filter(p => p.employee_id === e.id).map(p => p.position_id) })), listLocations: async () => [{ id: 'loc-1', shortName: 'Fictional South' }] }));
+rs.mock('@/lib/data/employees', () => ({ listEmployees: async () => m.source!.employees.map(e => ({ id: e.id, firstName: e.first_name, lastName: e.last_name, role: e.role, active: e.active,
+  eligibleLocationIds: m.source!.employee_location_eligibility.filter(location => location.employee_id === e.id).map(location => location.location_id),
+  positionIds: m.source!.employee_positions.filter(p => p.employee_id === e.id).map(p => p.position_id) })), listLocations: async () => [{ id: 'loc-1', shortName: 'Fictional South' }] }));
 rs.mock('@/lib/data/positions', () => ({ listPositions: async () => assignmentFacts().positions }));
 rs.mock('@/lib/data/hour-fairness', () => ({ listHourFairness: async () => [] }));
 rs.mock('@/lib/data/schedules', () => ({ getShiftValidationContext: async (input: Record<string, unknown>) => {

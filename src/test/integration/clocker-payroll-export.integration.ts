@@ -5,7 +5,7 @@ import {afterEach,beforeEach,describe,expect,it} from '@rstest/core';
 import {createPunchFixture} from './clocker-punch-fixture';
 import {readTimecards,mutateTimecard} from '../../lib/timecards/service';
 import {reviewTimeCorrection,submitTimeCorrection} from '../../lib/time-corrections/service';
-import {createPayrollExport,listOwnPayrollExportReceipts,readExportProfiles,readOwnPayrollExportReceipt,saveExportProfile,type ExportCommand} from '../../lib/payroll-export/service';
+import {createPayrollExport,listOwnPayrollExportReceipts,listOwnPayrollExportReceiptPage,readExportProfiles,readOwnPayrollExportReceipt,saveExportProfile,type ExportCommand} from '../../lib/payroll-export/service';
 import {adpRunPaidColumns,canonicalPayrollExport,mappedPayrollCsv,neutralPaidProfile,neutralProfile,recordedHoursProfile} from '../../lib/payroll-export/model';
 import {stableExportJson} from '../../lib/payroll-export/json';
 import type {SessionMutationProof} from '../../lib/shift-changes/types';
@@ -129,6 +129,26 @@ describe('D6 mapping and immutable export protocol',()=>{
   expect((await readOwnPayrollExportReceipt(proof, nextInput.operationId, ex))?.csv).toBe(next.csv);
   expect(await createPayrollExport(proof, firstInput, ex)).toEqual(first);
   expect(await f.q('SELECT count(*)::int AS n FROM payroll_export_receipts')).toEqual([{ n: 2 }]);
+ });
+ it('pages through eleven generated receipts and recovers the oldest without a duplicate export',async()=>{
+  const made:Awaited<ReturnType<typeof createPayrollExport>>[]=[];
+  const commands:ExportCommand[]=[];
+  for(let index=0;index<11;index++){
+   const date=`2026-09-${String(index+1).padStart(2,'0')}`;
+   await f.q(`INSERT INTO time_entries(id,employee_id,location_id,device_id,clock_in_at,clock_out_at,status,version)
+    VALUES($1,'c34-a','loc-1',$2,$3::timestamptz,$4::timestamptz,'CLOCKED_OUT',1)`,[`history-${index}`,f.devices[0].device.id,`${date}T12:00:00Z`,`${date}T13:00:00Z`]);
+   const selected={startDate:date,endDate:date};await finalize(selected);
+   const input=await command(selected);commands.push(input);made.push(await createPayrollExport(proof,input,f.db.executor));
+  }
+  const first=await listOwnPayrollExportReceiptPage(proof,null,f.db.executor);
+  expect(first.receipts).toHaveLength(10);expect(first.nextBefore).not.toBeNull();
+  const last=await listOwnPayrollExportReceiptPage(proof,first.nextBefore,f.db.executor);
+  expect(last.receipts).toHaveLength(1);expect(last.nextBefore).toBeNull();
+  expect(new Set([...first.receipts,...last.receipts].map(row=>row.operationId)).size).toBe(11);
+  expect(last.receipts[0].operationId).toBe(made[0].operationId);
+  expect(await readOwnPayrollExportReceipt(proof,last.receipts[0].operationId,f.db.executor)).toEqual(made[0]);
+  await expect(createPayrollExport(proof,{...commands[0],operationId:randomUUID()},f.db.executor)).rejects.toThrow('ALREADY_GENERATED');
+  expect(await f.q('SELECT count(*)::integer n FROM payroll_export_receipts')).toEqual([{n:11}]);
  });
  // QA A3-03 (Nov 21, 2026): the page clears a generated file when its view expires and a second export is refused, so the
  // stored receipt is how the person gets the same file again: their own only, verified, never regenerated.

@@ -103,9 +103,7 @@ export default async function EditShiftPage({
   const location = locations.find((item) => item.id === shift.locationId);
   const activeLocations = locations.filter(item => item.active);
   const canMove = session.role === "OWNER" && location?.active && activeLocations.length > 1;
-  const employeeLocations = new Map(employees.map(employee => [employee.id, employee.eligibleLocationIds]));
-  const employeeChoices = shiftFormEmployees(employees, shift.employeeId).map(employee =>
-    canMove ? { ...employee, locationIds: employeeLocations.get(employee.id) } : employee);
+  const employeeChoices = shiftFormEmployees(employees, shift.employeeId);
   // W2: Cancel returns to this shift's location, day and person.
   const returnUrl = `/app/schedule?week=${shift.weekStart}&location=${encodeURIComponent(shift.locationId)}&day=${shift.date}#schedule-employee-${encodeURIComponent(shift.employeeId)}`;
   const day = dayLabel(shift.date);

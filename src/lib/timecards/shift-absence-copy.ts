@@ -4,7 +4,7 @@ import type {TimecardShiftOutcome} from './project';
 
 export const shiftAbsenceCopy = {
   en: {
-    open: 'Didn’t work', review: 'Review absence', notice: 'Did they let you know?', choose: 'Choose an answer',
+    view: 'View absence', close: 'Close', recordedNoticeAt: 'Notice received', readOnly: 'Recorded at finalization', open: 'Didn’t work', review: 'Review absence', notice: 'Did they let you know?', choose: 'Choose an answer',
     NONE: 'No notice received', RECEIVED: 'They gave notice', UNKNOWN: 'Not sure',
     noticeAt: 'When did they tell you? (optional)', reason: 'Reason', privateNote: 'Keep it brief. Leave out medical details.',
     load: 'Checking the shift…', unavailable: 'This shift couldn’t be checked. Refresh the timecard and try again.',
@@ -27,7 +27,7 @@ export const shiftAbsenceCopy = {
     recorded: (scheduled: string) => '0 h worked · '+scheduled+' scheduled',
   },
   es: {
-    open: 'No trabajó', review: 'Revisar ausencia', notice: '¿Avisó que iba a faltar?', choose: 'Elige una respuesta',
+    view: 'Ver ausencia', close: 'Cerrar', recordedNoticeAt: 'Aviso recibido', readOnly: 'Registrado al finalizar', open: 'No trabajó', review: 'Revisar ausencia', notice: '¿Avisó que iba a faltar?', choose: 'Elige una respuesta',
     NONE: 'No avisó', RECEIVED: 'Sí, avisó', UNKNOWN: 'No sé',
     noticeAt: '¿Cuándo avisó? (opcional)', reason: 'Motivo', privateNote: 'Escribe un motivo breve, sin detalles médicos.',
     load: 'Verificando el turno…', unavailable: 'No se pudo verificar el turno. Actualiza la tarjeta e inténtalo de nuevo.',

@@ -1,8 +1,14 @@
+import {createElement, type ComponentProps} from 'react';
 import {expect, it, rs} from '@rstest/core';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {NotificationPreviewItems, latestNotifications} from './notification-preview';
 import {PortalLangProvider} from '@/lib/i18n/portal-lang';
 import type {EmployeeNotifications} from '@/lib/employee-view';
+const clickedLinks = rs.hoisted(() => new Map<string, () => void>());
+rs.mock('./navigation-link', () => ({NavigationLink: ({href, onClick, prefetch: _prefetch, ...props}: ComponentProps<'a'> & {prefetch?: boolean}) => {
+  if(href && onClick) clickedLinks.set(href, onClick as () => void);
+  return createElement('a', {href, ...props});
+}}));
 const items = [1, 5, 2, 4, 3].map(n => ({id: `test-${n}`, label: 'Schedule update', at: `2026-11-2${n}T12:00:00Z`, href: `/app/notifications/open?notificationId=test-${n}`, reviewState: 'unread' as const}));
 const ready: EmployeeNotifications = {state:'ready', kind:'notifications', items, observedAt:'2026-11-28T12:00:00Z', validForMs:45000, coverage:'complete'};
 it('shows four newest permitted rows without grouping or changing the source list', () => {
@@ -41,4 +47,17 @@ it.each(['en','es'] as const)('offers retry only for a failed read and describes
  expect(render('denied')).toContain(lang==='es'?'Ya no tienes acceso':'no longer have access');
  expect(render('ended')).toContain('href="/login"');
  for(const issue of ['offline','denied','ended'] as const)expect(render(issue)).not.toContain(lang==='es'?'Intentar de nuevo':'Try again');
+});
+
+
+it('marks only the opened unread preview notice without blocking navigation or marking the disclosure', async () => {
+ const close=rs.fn(), mark=rs.fn(async()=>{});
+ const snapshot={...ready,items:[{...items[0],reviewState:'unread' as const},{...items[1],reviewState:'read' as const}]};
+ clickedLinks.clear();
+ renderToStaticMarkup(<NotificationPreviewItems ready={snapshot} refreshing={false} close={close} onMarkRead={mark}/>);
+ expect(mark).not.toHaveBeenCalled();
+ clickedLinks.get(items[0].href)!();
+ expect(close).toHaveBeenCalledTimes(1);expect(mark).toHaveBeenCalledWith(items[0].id);
+ clickedLinks.get(items[1].href)!();clickedLinks.get('/app/notifications')!();
+ expect(mark).toHaveBeenCalledTimes(1);
 });

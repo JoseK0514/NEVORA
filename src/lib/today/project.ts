@@ -3,7 +3,6 @@
  * and which finished shifts have no punches. Wording stays factual: a shift
  * "started, not clocked in", never a "no-show". */
 export const START_GRACE_MINUTES = 5;
-export const EARLY_CLOCK_IN_MINUTES = 90;
 
 export type TodayShiftStatus = "upcoming" | "starting" | "not_clocked_in" | "no_punches" | "clocked_in" | "on_break" | "done";
 export type TodayShift = {
@@ -19,7 +18,7 @@ export type Today =
   | { state: "unavailable"; reason: "access_denied" | "read_failed" | "schema_missing" };
 
 type RawShift = { id: string; employeeId: string; employeeName: string; locationId: string; locationName: string; positionName: string | null; date: string; startAt: string; endAt: string };
-type RawEntry = { id: string; employeeId: string; locationId: string; clockInAt: string; clockOutAt: string | null; onBreak: boolean };
+type RawEntry = { id: string; employeeId: string; locationId: string; clockInAt: string; clockOutAt: string | null; onBreak: boolean; capturedMatch?: { shiftId: string | null } | null };
 
 const fail = (): Today => ({ state: "unavailable", reason: "read_failed" });
 const object = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -46,18 +45,20 @@ export function shiftStatus(shift: { startAt: string; endAt: string }, entries: 
   return { status: "not_clocked_in", firstClockInAt: null, late: false, lateMinutes:null };
 }
 
-/** A punch belongs to a shift when it is the same person at the same place and
- * overlaps the shift, allowing a clock-in up to 90 minutes early. */
-export function overlaps(shift: RawShift, entry: RawEntry, now: number) {
+/** Captured punches belong to their recorded assignment. Legacy punches use
+ * actual overlap, without inferring an early clock-in allowance. */
+function belongsToShift(shift: RawShift, entry: RawEntry) {
   if (entry.employeeId !== shift.employeeId || entry.locationId !== shift.locationId) return false;
-  const inAt = ms(entry.clockInAt), outAt = entry.clockOutAt === null ? now : ms(entry.clockOutAt);
-  return inAt < ms(shift.endAt) && outAt > ms(shift.startAt) - EARLY_CLOCK_IN_MINUTES * MINUTE;
+  const start = ms(shift.startAt), inAt = ms(entry.clockInAt);
+  if (inAt >= ms(shift.endAt) || (entry.clockOutAt !== null && ms(entry.clockOutAt) <= start)) return false;
+  if (entry.capturedMatch) return entry.capturedMatch.shiftId === shift.id;
+  return entry.clockOutAt !== null || inAt >= start;
 }
 
 /**
  * Projects validated shifts/punches into one expiring read, without writing time
  * or declaring an absence. Counts use distinct open-punch employees; shift rows
- * use overlap matching and can therefore have a different count.
+ * use the recorded assignment and can therefore have a different count.
  */
 export function projectToday(source: unknown): Today {
   if (!object(source) || !Array.isArray(source.shifts) || !Array.isArray(source.entries) || !text(source.timeZone) || !text(source.today)) return fail();
@@ -69,7 +70,8 @@ export function projectToday(source: unknown): Today {
   for (const row of source.entries) {
     if (!object(row) || !text(row.id) || !text(row.employeeId) || !text(row.locationId) || !Number.isFinite(ms(row.clockInAt)) ||
         !(row.clockOutAt === null || Number.isFinite(ms(row.clockOutAt))) || typeof row.onBreak !== "boolean") return fail();
-    if (ms(row.clockInAt) > now) return fail();
+    const match = row.capturedMatch;
+    if (ms(row.clockInAt) > now || (match != null && (!object(match) || !(match.shiftId === null || text(match.shiftId))))) return fail();
     entries.push(row as RawEntry);
   }
   const seen = new Set<string>(), shifts: TodayShift[] = [];
@@ -81,7 +83,7 @@ export function projectToday(source: unknown): Today {
     const raw = row as RawShift;
     // Yesterday's overnight shifts only count while they are still running today.
     if (raw.date !== source.today && ms(raw.endAt) <= now) continue;
-    const matched = entries.filter(e => overlaps(raw, e, now));
+    const matched = entries.filter(entry => belongsToShift(raw, entry));
     shifts.push({ id: raw.id, employeeId: raw.employeeId, employeeName: raw.employeeName, locationId: raw.locationId, locationName: raw.locationName,
       positionName: raw.positionName, startAt: raw.startAt, endAt: raw.endAt, ...shiftStatus(raw, matched, now) });
   }

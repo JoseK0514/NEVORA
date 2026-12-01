@@ -9,7 +9,7 @@ import { XIcon } from "@phosphor-icons/react/dist/ssr/X";
 import { CorpButton, CorpCard, CorpRow, CorpRows } from "@/components/corp/corp";
 import { QuietSheet } from "@/components/quiet/quiet-sheet";
 import { toast } from "@/components/toaster";
-import { saveShiftTimeAction, type ShiftTimeResult } from "./actions";
+import { copyShiftTimesAction, saveShiftTimeAction, type ShiftTimeResult } from "./actions";
 import { shiftTimesCopy, type ShiftTimesLang } from "./shift-times-copy";
 import { daysText, partOfShift, timeChoices, WEEK_ORDER, type ShiftTime } from "./shift-times-model";
 
@@ -57,11 +57,9 @@ export function ShiftTimesCard({ locationId, locationName, shifts, copyFrom, lan
   async function copy() {
     if (!copyFrom || busy) return;
     setBusy("copy");
-    for (const shift of copyFrom.shifts) {
-      const result = await saveShiftTimeAction({ locationId, previous: null, startTime: shift.startTime, endTime: shift.endTime, people: shift.people, days: shift.days })
-        .catch((): ShiftTimeResult => ({ ok: false, reason: "failed" }));
-      if (!result.ok) { setBusy(null); toast(reasonText(result), "info"); startRefresh(() => router.refresh()); return; }
-    }
+    const result = await copyShiftTimesAction({ locationId, shifts: copyFrom.shifts })
+      .catch((): ShiftTimeResult => ({ ok: false, reason: "failed" }));
+    if (!result.ok) { setBusy(null); toast(reasonText(result), "info"); return; }
     setBusy(null);
     toast(t.copied);
     startRefresh(() => router.refresh());

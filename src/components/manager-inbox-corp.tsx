@@ -306,7 +306,7 @@ export function groupThingsToDo(snapshot: Extract<ActionCenter, { state: "ready"
   ].filter(group => group.rows.length);
   // Phase 4 (U03): the count with its completeness. When today's clock-ins couldn't be read, or a correction's review
   // facts are missing, the count is a lower bound ("at least") and the page never offers all-clear.
-  const total: NeedsYouTotal = needsYouTotal(value, { clockInsUnavailable: today?.state === "unavailable" });
+  const total: NeedsYouTotal = needsYouTotal(value, { clockInsUnavailable: today?.state !== "ready" });
   return { value, families, waiting, closed, more, total };
 }
 
@@ -368,7 +368,13 @@ export function ThingsToDoPage({ snapshot, today = null, connection, onRefresh, 
   const laterCounts = { plan: moreCount("plan"), earlier: moreCount("earlier") };
   const shown = moreView ? more.length : families.length + waiting.length + closed.length;
   const todayFailed = today?.state === "unavailable";
-  const summary = value ? `${toDoSentence(value.count, exact, lang)}${todayFailed ? ` ${c.clockInsFailed}` : ""}${grouped?.total.uncheckedReviews ? ` ${t.correctionsUnchecked(grouped.total.uncheckedReviews)}` : ""}` : c.status[connection];
+  const checkingClockIns = !moreView && today === null ? c.checkingClockIns : undefined;
+  const summary = value ? [
+    checkingClockIns && !value.count ? checkingClockIns : toDoSentence(value.count, exact, lang),
+    checkingClockIns && value.count ? checkingClockIns : todayFailed ? c.clockInsFailed : null,
+    grouped?.total.uncheckedReviews ? t.correctionsUnchecked(grouped.total.uncheckedReviews) : null,
+  ].filter(Boolean).join(" ") : c.status[connection];
+  const pageState = shown ? "ready" : moreView || exact ? "clear" : checkingClockIns ? "loading" : "partial";
   let body: ReactNode;
   if (!ready && (connection === "unavailable" || connection === "ready")) {
     // P3: the kit's one error card.
@@ -380,6 +386,10 @@ export function ThingsToDoPage({ snapshot, today = null, connection, onRefresh, 
     body = <CorpCard as="div" ariaLabel={c.title}><CorpBody>
       <p className="c-todo__state" aria-busy={connection === "loading" || connection === "reconnecting" || undefined}>{c.status[connection]}</p>
       {connection === "access_lost" ? <CorpButtonLink href="/login" kind="secondary" size="md" native>{c.signIn}</CorpButtonLink> : null}
+    </CorpBody></CorpCard>;
+  } else if (!shown && checkingClockIns) {
+    body = <CorpCard as="div" ariaLabel={c.clockIns}><CorpBody>
+      <p className="c-todo__state" aria-busy="true">{checkingClockIns}</p>
     </CorpBody></CorpCard>;
   } else if (!shown) {
     // A10: the kit's empty card, never one bare line.
@@ -404,9 +414,9 @@ export function ThingsToDoPage({ snapshot, today = null, connection, onRefresh, 
   const title = moreView ? c.later : c.title;
   // A7: a single-column page, capped at the kit's narrow width on desktop.
   return <CorpPage className="c-todo c-page--narrow" labelledBy="todo-title">
-    <div data-todo-state={ready ? (shown ? "ready" : "clear") : connection} hidden />
+    <div data-todo-state={ready ? pageState : connection} hidden />
     {/* Direction B: the phone screen (phones under data-nv-b); tablets and desktop keep the cards below. */}
-    {moreView ? <LaterB ready={!!ready} groups={more} statusLine={summary} onRefresh={onRefresh} connection={connection} /> : <InboxB ready={ready} families={families} waiting={waiting} closed={closed} later={ready ? laterCounts : undefined} total={value ? value.count : null} exact={exact} uncheckedReviews={grouped?.total.uncheckedReviews ?? 0} connection={connection} statusLine={summary} todayFailed={!!ready && todayFailed} onRefresh={onRefresh} back scoped={scoped} />}
+    {moreView ? <LaterB ready={!!ready} groups={more} statusLine={summary} onRefresh={onRefresh} connection={connection} /> : <InboxB ready={ready} families={families} waiting={waiting} closed={closed} later={ready ? laterCounts : undefined} total={value ? value.count : null} exact={exact} uncheckedReviews={grouped?.total.uncheckedReviews ?? 0} connection={connection} statusLine={summary} todayFailed={!!ready && todayFailed} checkingClockIns={checkingClockIns} onRefresh={onRefresh} back scoped={scoped} />}
     {/* Phone: "‹ Home" over the page; when Things to do is a tab of its own the shell hides it and the large title shows. */}
     <CorpNav back={moreView ? { href: "/app/inbox", label: c.title } : { href: "/app", label: c.home }} title={title} phoneOnly />
     <CorpTitle id="todo-title" title={title} sub={moreView ? undefined : <span role="status" className="c-sr">{summary}</span>} wide />

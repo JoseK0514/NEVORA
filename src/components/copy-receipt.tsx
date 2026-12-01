@@ -166,7 +166,8 @@ export function CopyReceiptView({ receipt, rosterReturn, lang = "en" }: { receip
           {reason.id === "MAX_WEEKLY_HOURS" && <WarningIcon className="c-copy__warn c-copy__warn--limit" weight="fill" aria-hidden="true" />}
           <span>{reason.label}</span>
         </Kind>
-        <PersonRows rows={reason.rows} withPlace={withPlace} lang={lang} href={reason.id === "SHIFT_OVERLAP" ? own => inspectShift(own, "existingShiftId") : undefined} />
+        <PersonRows rows={reason.rows} withPlace={withPlace} lang={lang} href={reason.id === "SHIFT_OVERLAP" ? own => inspectShift(own, "existingShiftId")
+          : reason.id === "DESTINATION_ARCHIVED" ? own => rosterHref(command.weekStart, new Set(own.map(row => row.locationId)).size === 1 ? own[0].locationId : undefined) : undefined} />
         {reason.id === "MAX_WEEKLY_HOURS" && <CorpBody><CorpButtonLink kind="secondary" href={withRosterReturn(`/app/schedule/settings?week=${command.weekStart}&open=hours#target-hours`, rosterReturn)}>{W.reviewHours}</CorpButtonLink></CorpBody>}
       </section>)}
     </CorpCard> : null}
