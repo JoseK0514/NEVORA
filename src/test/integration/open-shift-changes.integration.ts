@@ -35,22 +35,114 @@ const post = (date: string, locationId = 'loc-1') => ({
 });
 const claim = (id: string) => ({kind: 'claim' as const, id});
 
-beforeAll(async () => {
-  f = await companyAccessFixture({database: 'exchange'});
-  await f.q(`INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id)
-    VALUES('other','Other','QA','555004','EMPLOYEE','loc-1');
-    INSERT INTO employee_sessions(token_hash,employee_id,expires_at)
-    VALUES(repeat('c',64),'target',clock_timestamp()+interval '1 hour'),
-          (repeat('d',64),'other',clock_timestamp()+interval '1 hour');
-    INSERT INTO positions(id,workspace_id,name) VALUES('barista','workspace-fuel','Barista');
-    INSERT INTO employee_positions VALUES('target','barista'),('other','barista');
-    INSERT INTO employee_location_eligibility VALUES('target','loc-1'),('target','loc-2'),('other','loc-1');
-    INSERT INTO availability_windows(id,employee_id,day_of_week,start_time,end_time)
-      SELECT e.id||d,e.id,d,'00:00','24:00' FROM employees e CROSS JOIN generate_series(0,6) d WHERE e.id IN ('target','other');`);
-  await f.q(`INSERT INTO employee_scheduling_settings(employee_id,target_weekly_hours,maximum_weekly_hours,operational_rule_profile)
-    VALUES('target',40,40,$1),('other',40,40,$1)`, [JSON.stringify(fictionalProfile())]);
-});
+async function createOpenShiftFixture(standalone = false) {
+  const original = process.env.FUEL_TEST_DATABASE_URL!;
+  const database = new URL(original);
+  if (standalone) database.pathname += '_' + randomUUID().slice(0,8);
+  let f: Awaited<ReturnType<typeof companyAccessFixture>>;
+  try {
+    if (standalone) process.env.FUEL_TEST_DATABASE_URL=database.href;
+    f=await companyAccessFixture({database:'exchange'});
+  } finally {
+    process.env.FUEL_TEST_DATABASE_URL=original;
+  }
+  try {
+    await f.q(`INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id)
+      VALUES('other','Other','QA','555004','EMPLOYEE','loc-1');
+      INSERT INTO employee_sessions(token_hash,employee_id,expires_at)
+      VALUES(repeat('c',64),'target',clock_timestamp()+interval '1 hour'),
+            (repeat('d',64),'other',clock_timestamp()+interval '1 hour');
+      INSERT INTO positions(id,workspace_id,name) VALUES('barista','workspace-fuel','Barista');
+      INSERT INTO employee_positions VALUES('target','barista'),('other','barista');
+      INSERT INTO employee_location_eligibility VALUES('target','loc-1'),('target','loc-2'),('other','loc-1');
+      INSERT INTO availability_windows(id,employee_id,day_of_week,start_time,end_time)
+        SELECT e.id||d,e.id,d,'00:00','24:00' FROM employees e CROSS JOIN generate_series(0,6) d WHERE e.id IN ('target','other');`);
+    await f.q(`INSERT INTO employee_scheduling_settings(employee_id,target_weekly_hours,maximum_weekly_hours,operational_rule_profile)
+      VALUES('target',40,40,$1),('other',40,40,$1)`, [JSON.stringify(fictionalProfile())]);
+    return f;
+  } catch (error) {
+    await f.db.dispose();
+    throw error;
+  }
+}
+beforeAll(async () => { f=await createOpenShiftFixture(); });
 afterAll(async () => f?.db.dispose());
+
+it('keeps approved request history tied to the latest published hours', async () => {
+  const f=await createOpenShiftFixture(true);
+  try {
+    const ex=f.db.executor, week='2036-03-03';
+    const row={locationId:'loc-1',date:week,startTime:'09:00',endTime:'11:00',positionId:'barista',people:1};
+    const preview=await previewBuildWeek(f.owner,week,[row],ex);
+    await saveBuildWeek(f.owner,week,[row],preview.version,randomUUID(),ex);
+    const [opening]=(await readBuildWeek(f.owner,week,undefined,ex)).snapshot.openings;
+    await movePlanOpening(f.owner,opening.id,'REQUESTS',ex);
+    await changeOwnPlanRequest(first,opening.id,'REQUEST',ex);
+    await assignPlanOpening(f.owner,{openingId:opening.id,employeeId:first.employee.id,operationId:randomUUID(),request:true,confirmWarnings:true},ex);
+    await publishScheduleWithRevision({weekStart:week,locationId:'loc-1',managerId:f.owner.employee.id},ex);
+    const [assignment]=await f.q<{id:string}>("SELECT id FROM shifts WHERE employee_id='target' AND date=$1",[week]);
+    const shift=(await getShiftForManagement(assignment.id,ex))!;
+    await updateShift({shiftId:assignment.id,expectedReviewVersion:shift.reviewVersion,employeeId:first.employee.id,date:week,
+      startTime:'10:00',endTime:'13:00',actorEmployeeId:f.owner.employee.id,proof:f.owner},ex);
+    const request=async()=>(await readOwnPlanRequests(first,true,ex)).find(item=>item.id===opening.id);
+    expect(await request()).toMatchObject({published:true,scheduledAssignment:{startTime:'09:00',endTime:'11:00'}});
+    await publishScheduleChanges({weekStart:week,managerId:f.owner.employee.id,proof:f.owner},ex);
+    expect(await request()).toMatchObject({published:true,startTime:'09:00',endTime:'11:00',scheduledAssignment:{startTime:'10:00',endTime:'13:00'}});
+  } finally {
+    await f.db.dispose();
+  }
+});
+
+it('reports an outstanding applicant’s lost qualification before the Owner submits approval', async () => {
+  const f=await createOpenShiftFixture(true);
+  try {
+    const ex=f.db.executor, week='2036-03-10';
+    const row={locationId:'loc-1',date:week,startTime:'09:00',endTime:'11:00',positionId:'barista',people:1};
+    const preview=await previewBuildWeek(f.owner,week,[row],ex);
+    await saveBuildWeek(f.owner,week,[row],preview.version,randomUUID(),ex);
+    const [opening]=(await readBuildWeek(f.owner,week,undefined,ex)).snapshot.openings;
+    await movePlanOpening(f.owner,opening.id,'REQUESTS',ex);
+    await changeOwnPlanRequest(first,opening.id,'REQUEST',ex);
+    await f.q("DELETE FROM employee_positions WHERE employee_id=$1 AND position_id='barista'",[first.employee.id]);
+    try {
+      expect((await readPlanPeople(f.owner,week,['loc-1'],ex)).applicants).toMatchObject([
+        {openingId:opening.id,employeeId:first.employee.id,approvalBlocker:'POSITION_INELIGIBLE'},
+      ]);
+      await expect(assignPlanOpening(f.owner,{openingId:opening.id,employeeId:first.employee.id,operationId:randomUUID(),request:true,confirmWarnings:true},ex))
+        .rejects.toMatchObject({code:'POSITION_INELIGIBLE'});
+      expect((await readOwnPlanRequests(first,true,ex)).find(item=>item.id===opening.id)?.requestState).toBe('PENDING');
+    } finally {
+      await f.q("INSERT INTO employee_positions VALUES($1,'barista')",[first.employee.id]);
+    }
+    expect((await readPlanPeople(f.owner,week,['loc-1'],ex)).applicants[0]).toMatchObject({approvalBlocker:null});
+    await movePlanOpening(f.owner,opening.id,'CLOSED',ex);
+  } finally {
+    await f.db.dispose();
+  }
+});
+
+it('needs a captured schedule before posting or claiming in a legacy week with Owner confirmation', async () => {
+  const f=await createOpenShiftFixture(true);
+  try {
+    const ex=f.db.executor, week='2036-03-17';
+    const old=post(week), next=post(week);
+    await f.q("INSERT INTO schedules(id,location_id,week_start,status,created_by) VALUES('legacy-open-revision','loc-1',$1,'PUBLISHED','owner')",[week]);
+    expect(await executeOpenShift(f.owner,old,ex)).toMatchObject({state:'posted'});
+    await saveOpenShiftOwnerConfirmation(f.owner,true,ex);
+    try {
+      expect(await executeOpenShift(f.owner,next,ex)).toMatchObject({state:'ineligible',reason:'PUBLICATION_REVIEW_REQUIRED'});
+      expect((await listClaimableOpenShifts(first,ex)).some(item=>item.id===old.id)).toBe(false);
+      expect(await executeOpenShift(first,claim(old.id),ex)).toMatchObject({state:'ineligible',reason:'PUBLICATION_REVIEW_REQUIRED'});
+      await publishScheduleChanges({weekStart:week,managerId:f.owner.employee.id,proof:f.owner},ex);
+      expect((await listClaimableOpenShifts(first,ex)).some(item=>item.id===old.id)).toBe(true);
+      expect(await executeOpenShift(f.owner,next,ex)).toMatchObject({state:'posted'});
+    } finally {
+      await saveOpenShiftOwnerConfirmation(f.owner,false,ex);
+    }
+  } finally {
+    await f.db.dispose();
+  }
+});
 
 it('gives one assignment to the first of two concurrent eligible claimants', async () => {
   const posting = post('2035-10-02');

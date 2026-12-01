@@ -17,6 +17,8 @@ import { readEmployeeExchange } from '../../lib/data/employee-exchange.server';
 import { readNotificationWeekState } from '../../lib/data/notification-transactions';
 import { shiftBoundaryInstants } from '../../lib/business-time';
 import { reviewTimeOffRequest } from '../../lib/data/requests';
+import { readLeaveStaffing } from '../../lib/time-off-staffing/service.server';
+import { mutateTimecard, readTimecards } from '../../lib/timecards/service';
 
 // Publish changes (Jose, 2026-10-29), end to end on disposable PostgreSQL with
 // fictional people: edits to a published week are held (live row + history),
@@ -36,6 +38,42 @@ beforeEach(async () => {
   await installFixtureCompanyAccess(db.executor);
 });
 afterEach(async () => { await db?.dispose(); });
+
+it('keeps the legacy published assignment in the same schedule, leave coverage and timecard reads after a held edit', async () => {
+  const historicalWeek = '2026-09-21';
+  const period = { startDate: historicalWeek, endDate: '2026-09-27' };
+  await q("INSERT INTO schedules(id,location_id,week_start,status,created_by) VALUES ('pc-legacy','loc-1',$1,'PUBLISHED','owner')", [historicalWeek]);
+  await q(`INSERT INTO shifts(id,schedule_id,employee_id,date,start_time,end_time,legacy_is_published)
+    VALUES ('pc-legacy-shift','pc-legacy','ana','2026-09-22','08:00','12:00',true)`);
+  const owner = await fixtureProof(db.executor, 'owner');
+  const ana = await fixtureProof(db.executor, 'ana');
+  const expectLegacy = async () => {
+    expect(await readEmployeeWeeklyReview(ana, historicalWeek, db.executor)).toMatchObject({
+      shifts: [{ id: 'pc-legacy-shift', startTime: '08:00', endTime: '12:00' }], displayedRevisionId: null,
+    });
+    expect(await readLeaveStaffing(owner, { weekStart: historicalWeek, requestId: 'pc-legacy-leave' }, db.executor)).toMatchObject({
+      state: 'ready', items: [{ shiftId: 'pc-legacy-shift', startTime: '08:00', endTime: '12:00' }],
+    });
+    const response = await readTimecards(owner, period, db.executor);
+    if (response.state !== 'ready') throw Error('Expected timecards');
+    const card = response.cards.find(row => row.card.employeeId === 'ana')!;
+    expect(card.card).toMatchObject({ issues: ['missing_shift_disposition'], shiftOutcomes: [{ assignmentId: 'legacy:pc-legacy-shift', status: 'UNRESOLVED' }] });
+    expect(await mutateTimecard(owner, { ...period, employeeId: 'ana', expectedRevision: card.revision, expectedSourceHash: card.sourceHash,
+      action: 'APPROVE', operationId: randomUUID() }, db.executor)).toMatchObject({ status: 'blocked', reason: 'missing_shift_disposition' });
+  };
+  await updateShift({ shiftId: 'pc-legacy-shift', employeeId: 'ana', actorEmployeeId: 'owner',
+    date: '2026-09-22', startTime: '13:00', endTime: '17:00' }, db.executor);
+  await insertShift({ scheduleId: 'pc-legacy', employeeId: 'ben', actorEmployeeId: 'owner',
+    date: '2026-09-23', startTime: '09:00', endTime: '11:00' }, db.executor);
+  const ben = await fixtureProof(db.executor, 'ben');
+  expect(await readEmployeeWeeklyReview(ben, historicalWeek, db.executor)).toMatchObject({ shifts: [] });
+  await q(`INSERT INTO time_off_requests(id,employee_id,start_date,end_date,start_time,end_time)
+    VALUES ('pc-legacy-leave','ana','2026-09-22','2026-09-22','09:00','11:00')`);
+  expect(await reviewTimeOffRequest({ requestId: 'pc-legacy-leave', managerId: 'owner', proof: owner, status: 'APPROVED' }, db.executor)).toBe(true);
+  await expectLegacy();
+  await deleteShift('pc-legacy-shift', 'owner', db.executor);
+  await expectLegacy();
+});
 
 it('blocks publishing one location when its draft overlaps a still-published shift elsewhere', async () => {
   const ana = await fixtureProof(db.executor, 'ana');

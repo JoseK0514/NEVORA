@@ -106,12 +106,16 @@ function OwnerActions({ memo, lang, proof }: { memo: MemoDetail; lang: AuthLang;
           <input type="hidden" name="reviewCursor" value={memo.reviewCursor} />
           <div className="memo-actions"><button type="submit" className="memo-button">{t('Mark reviewed','Marcar como revisado')}</button></div>
         </MemoForm>}
-        <details className="memo-fold"><summary>{t('Create a corrected copy','Crear una copia corregida')}</summary>
+        {memo.replacementDraft ? <div className="memo-actions">
+          <MemoLink href={ownerMemos+'/'+memo.replacementDraft} secondary>
+            {t('Continue replacement draft','Continuar el borrador de reemplazo')}
+          </MemoLink>
+        </div> : <details className="memo-fold"><summary>{t('Create a corrected copy','Crear una copia corregida')}</summary>
           <MemoForm intent={intent('replace')} lang={lang}>
             <p>{t('The current copy stays active until you send the replacement. Both copies remain in the employee’s history.','La copia actual seguirá activa hasta que envíes el reemplazo. Ambas copias quedarán en el historial del empleado.')}</p>
             <div className="memo-actions"><button type="submit" className="memo-button memo-button--secondary">{t('Start replacement draft','Crear borrador de reemplazo')}</button></div>
           </MemoForm>
-        </details>
+        </details>}
         <details className="memo-fold"><summary aria-label={withdrawLabel}><span aria-hidden="true">{withdrawLabel}</span></summary>
           <MemoForm intent={intent('withdraw')} lang={lang}>
             <p>{t('The withdrawn memo and your reason stay in the employee’s history.','El memorando retirado y el motivo quedarán en el historial del empleado.')}</p>

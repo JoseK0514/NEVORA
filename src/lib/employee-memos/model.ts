@@ -61,6 +61,7 @@ export type MemoDetail = MemoSummary & MemoFields & {
   reviewCursor: string;
   replaces: string | null;
   replacement: string | null;
+  replacementDraft: string | null;
   events: { kind: MemoEventKind; time: string; name: string; note: string | null }[];
 };
 export type MemoAction = 'save' | 'send' | 'discard' | 'replace' | 'withdraw' | 'restrict' | 'review' |

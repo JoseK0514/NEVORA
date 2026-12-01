@@ -19,12 +19,14 @@ export function readScope(v:unknown):ScopeSelection|null {
  throw new Error(M.chooseLocation);
 }
 function selectedScope(v:ScopeSelection|null):ScopeSelection{if(!v)throw new Error(M.chooseScope);return readScope(v)!;}
-function profile(f:FormData,currentPhone?:string):CoreProfileInput {
+function profile(f:FormData,currentPhone?:string,currentEmail?:string):CoreProfileInput {
  const active=choice(f.get('active'),['true','false']);
  const raw=f.get('phone');
  const phone=typeof raw==='string'?(normalizePhoneNumber(raw)??(raw===currentPhone?raw:null)):null;
  if(phone===null)throw new Error(M.phone);
- return {firstName:text(f.get('firstName')).trim(),lastName:text(f.get('lastName')).trim(),phone,email:String(f.get('email')??'').trim()||null,role:choice(f.get('role'),roles),primaryLocationId:text(f.get('primaryLocationId')),active:active==='true'};
+ const rawEmail=String(f.get('email')??'');
+ const email=rawEmail===currentEmail?currentEmail:rawEmail.trim()||null;
+ return {firstName:text(f.get('firstName')).trim(),lastName:text(f.get('lastName')).trim(),phone,email,role:choice(f.get('role'),roles),primaryLocationId:text(f.get('primaryLocationId')),active:active==='true'};
 }
 /** The three optional date inputs, or undefined when the form has none (the
  * Deactivate/Reactivate form), so its command leaves the stored dates alone.
@@ -38,7 +40,7 @@ export function employmentDatesFromForm(f:FormData):EmploymentDates|undefined {
  return dates;
 }
 export function coreCommandFromForm(f:FormData,employee:EmployeeManagementProfile,current:OwnerScopeContext|null,actorRole:UserRole,scope:ScopeSelection|null,operationId:string):EmployeeCoreAccessCommand {
- const next=profile(f,employee.phone),dates=employmentDatesFromForm(f);const command:EmployeeCoreAccessCommand={operationId,employeeId:employee.id,expectedEmployeeUpdatedAt:employee.updatedAt,profile:next,...(dates?{employmentDates:dates}:{})};
+ const next=profile(f,employee.phone,employee.email),dates=employmentDatesFromForm(f);const command:EmployeeCoreAccessCommand={operationId,employeeId:employee.id,expectedEmployeeUpdatedAt:employee.updatedAt,profile:next,...(dates?{employmentDates:dates}:{})};
  if(actorRole==='OWNER'&&next.role==='MANAGER'&&next.active&&(employee.role!=='MANAGER'||!employee.active)){
   if(!current||current.employeeId!==employee.id||current.employeeUpdatedAt!==employee.updatedAt)throw new Error(M.reloadScope);
   command.managerTransitionScope={expectedScopeRevision:current.scopeRevision,expectedRoleGeneration:current.roleGeneration,scope:selectedScope(scope)};

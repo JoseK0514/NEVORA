@@ -75,6 +75,14 @@
   overflow-wrap: break-word;
 }
 
+.original {
+  margin: 0;
+  color: var(--b-ink2);
+  font-size: var(--b-fs-body-sm);
+  line-height: var(--b-lh-body-sm);
+  overflow-wrap: anywhere;
+}
+
 .status :global(.b-dot) {
   flex: none;
 }

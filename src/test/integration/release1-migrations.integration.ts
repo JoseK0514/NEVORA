@@ -171,7 +171,7 @@ it('marks only previously published legacy assignments during the scheduling upg
  const migration='0090_schedule_opening_reductions_and_publication.sql';
  try{
   await client.connect();
-  for(const file of BASE_MIGRATIONS.filter(file=>file!==migration))await client.query(await readFile('db/migrations/'+file,'utf8'));
+  for(const file of BASE_MIGRATIONS.slice(0,BASE_MIGRATIONS.indexOf(migration)))await client.query(await readFile('db/migrations/'+file,'utf8'));
   await client.query("INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id) VALUES('legacy-owner','Fixture','Owner','5550168','OWNER','loc-1')");
   await client.query("INSERT INTO schedules(id,location_id,week_start,status,created_by) VALUES('legacy-upgrade','loc-1','2026-09-21','PUBLISHED','legacy-owner')");
   await client.query("INSERT INTO shifts(id,schedule_id,employee_id,date,start_time,end_time) VALUES ('previously-published','legacy-upgrade','legacy-owner','2026-09-21','08:00','12:00'),('unpublished-addition','legacy-upgrade','legacy-owner','2026-09-22','08:00','12:00')");

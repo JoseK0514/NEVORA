@@ -135,6 +135,8 @@ export async function readMemo(proof: SessionMutationProof, id: string, owner: b
         AND ($4 OR NOT old.restricted)) AS replaces,
       (SELECT next.id::text FROM employee_memos next WHERE next.workspace_id=m.workspace_id AND next.replaces_id=m.id
         AND next.issued_at IS NOT NULL AND ($4 OR NOT next.restricted)) AS replacement,
+      (SELECT next.id::text FROM employee_memos next WHERE $4 AND NOT m.restricted AND m.state='issued'
+        AND next.workspace_id=m.workspace_id AND next.replaces_id=m.id AND next.state='draft') AS "replacementDraft",
       jsonb_build_object('id',e.id,'name',${personLabel},'location',l.name,'role',e.role,'active',e.active,'historyCount',0) AS person,
       (SELECT coalesce(jsonb_agg(jsonb_build_object('kind',h.kind,'time',h.occurred_at,'name',h.actor_name,'note',h.note)
         ORDER BY h.sequence),'[]'::jsonb) FROM employee_memo_events h WHERE h.workspace_id=m.workspace_id AND h.memo_id=m.id

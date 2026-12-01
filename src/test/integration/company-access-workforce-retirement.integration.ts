@@ -258,6 +258,27 @@ it('saves an Owner contact edit after their original primary location retires', 
   }
 });
 
+it('deactivates an employee with an unchanged malformed legacy email, and rejects a new malformed email', async () => {
+  const f = await companyAccessFixture();
+  const ex = f.db.executor;
+  try {
+    const legacy = ' malformed legacy address ';
+    await f.q("UPDATE employees SET email=$1 WHERE id='target'", [legacy]);
+    await f.q("INSERT INTO employee_sessions(token_hash,employee_id,expires_at) VALUES(repeat('d',64),'target',now()+interval '1 hour')");
+    const version = (await getEmployeeManagementProfile('target', ex))!.updatedAt;
+    const profile = { firstName: 'Target', lastName: 'QA', phone: '555003', role: 'EMPLOYEE' as const, active: false, primaryLocationId: 'loc-1' };
+    const save = (email: string) => saveEmployeeCoreAccessProfile(f.owner, {
+      operationId: randomUUID(), employeeId: 'target', expectedEmployeeUpdatedAt: version, profile: {...profile,email},
+    }, ex);
+    expect(await save('new broken address')).toMatchObject({ state: 'invalid' });
+    expect(await save(legacy)).toMatchObject({ state: 'saved', receipt: { active: false } });
+    expect(await f.q("SELECT email,active FROM employees WHERE id='target'")).toEqual([{ email:legacy, active:false }]);
+    expect(await f.q("SELECT count(*)::integer AS n FROM employee_sessions WHERE employee_id='target'")).toEqual([{ n:0 }]);
+  } finally {
+    await f.db.dispose();
+  }
+});
+
 it('sees a punch committed while retirement waits for the workspace lock', async () => {
   const f = await companyAccessFixture();
   const punchWriter = new Client({ connectionString: f.db.connectionString });

@@ -309,6 +309,8 @@ export type EmployeeCoreMutationInput = {
     /** Null preserves the stored phone on an authorized, versioned edit. */
     phone: string | null;
     email?: string;
+    /** A lifecycle action may retain a verified unchanged legacy email. */
+    preserveOriginalEmail?: boolean;
     role: UserRole;
     primaryLocationId: string;
     active: boolean;
@@ -475,7 +477,7 @@ export async function prepareEmployeeProfileMutation(input: EmployeeCoreMutation
         SET first_name=$1,
             last_name=$2,
             phone=COALESCE($3,phone),
-            email=$4,
+            email=CASE WHEN ${input.preserveOriginalEmail ? 'true' : 'false'} THEN email ELSE $4 END,
             role=$5,
             primary_location_id=$6,
             active=$7,${input.employmentDates ? `

@@ -131,7 +131,8 @@ it('records only the missed afternoon assignment when the employee already worke
   const originalPunches = await punchRows();
   const before = await card();
   expect(before.card.shiftOutcomes).toEqual([
-    {assignmentId:'DOUBLE-PM',locationId:'loc-1',date:'2026-09-22',status:'UNRESOLVED'},
+    {assignmentId:'DOUBLE-PM',locationId:'loc-1',date:'2026-09-22',status:'UNRESOLVED',
+      scheduled:{startAt:'2026-09-22T17:00:00Z',endAt:'2026-09-22T21:00:00Z',timeZone:'America/Puerto_Rico'}},
   ]);
   const morning = {...absenceCommand(before,missed),assignmentId:'DOUBLE-AM'};
   expect(await recordShiftAbsence(owner,morning,f.db.executor)).toEqual({status:'conflict'});

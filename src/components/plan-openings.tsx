@@ -26,6 +26,9 @@ const copy = {
     morePeople:(count:number)=>count+' more',
     saturdayHistory:(date:string)=>'Requested other shifts this week. No Saturday request yet. No assignment on '+date+'.',
     nobody:'No eligible employees at this location.',wait:'No pending requests.',inactive:'Inactive',
+    approvalBlockers:{EMPLOYEE_INACTIVE:'This employee can’t be assigned to this opening.',
+      LOCATION_NOT_ELIGIBLE:'This employee is no longer eligible at this location.',
+      POSITION_INELIGIBLE:'This employee no longer qualifies for this position.'},
     spots:(count:number)=>count===1?'1 spot left':count+' spots left',hours:(value:number)=>new Intl.NumberFormat('en-US').format(value)+' projected hours'},
   es:{title:'Turnos sin asignar',location:'Localidad de los turnos sin asignar',empty:'No hay turnos sin asignar en esta localidad.',intro:'Asigna a alguien o permite que el personal elegible solicite un espacio.',private:'Borrador privado',
     requests:'Abierto para solicitudes',assign:'Asignar a alguien',person:'Empleado',choose:'Elegir a alguien',approve:'Aprobar solicitud',
@@ -40,6 +43,9 @@ const copy = {
     morePeople:(count:number)=>count===1?'1 persona más':count+' personas más',
     saturdayHistory:(date:string)=>'Otros turnos solicitados esta semana. Sin solicitud para el sábado ni turno asignado el '+date+'.',
     nobody:'No hay personal elegible en esta localidad.',wait:'No hay solicitudes pendientes.',inactive:'Inactivo',
+    approvalBlockers:{EMPLOYEE_INACTIVE:'No se puede asignar a esta persona a este turno.',
+      LOCATION_NOT_ELIGIBLE:'Esta persona ya no puede trabajar en esta localidad.',
+      POSITION_INELIGIBLE:'Esta persona ya no cumple con los requisitos del puesto.'},
     spots:(count:number)=>count===1?'Queda 1 espacio':'Quedan '+count+' espacios',hours:(value:number)=>new Intl.NumberFormat('es-PR').format(value)+' horas proyectadas'},
 } as const;
 
@@ -198,9 +204,10 @@ function OpeningRow({opening,people,applicants,position,lang,intakeOpen,canPubli
       {applicants.map(applicant=><li key={applicant.employeeId} className={styles.rowHeading}>
         <div>
           <span>{applicant.name}</span>
-          {applicant.active?null:<p className={styles.quiet}>{w.inactive}</p>}
+          {applicant.approvalBlocker ? <p className={styles.quiet}>{w.approvalBlockers[applicant.approvalBlocker]}</p>
+            : applicant.active ? null : <p className={styles.quiet}>{w.inactive}</p>}
         </div>
-        <CorpButton type="button" kind="secondary" disabled={busy||!applicant.active||!canPublish}
+        <CorpButton type="button" kind="secondary" disabled={busy||!applicant.active||!!applicant.approvalBlocker||!canPublish}
           aria-label={w.approve+' · '+applicant.name} onClick={event=>{
             origin.current=event.currentTarget;setMode(null);void assign(applicant.employeeId,true);
           }}>{w.approve}</CorpButton>

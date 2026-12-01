@@ -37,7 +37,7 @@ export async function readEmployeeWeeklyReview(proof:SessionMutationProof,weekSt
    own AS (SELECT rs.source_shift_id AS id,rs.schedule_id AS "scheduleId",rs.employee_id AS "employeeId",''::text AS "employeeName",
     rs.location_id AS "locationId",l.address AS "locationAddress",rs.date::text AS date,left(rs.start_time::text,5) AS "startTime",left(rs.end_time::text,5) AS "endTime",
     rs.position_id AS "positionId",rs.position_name AS "positionName",rs.is_designated_lead AS "isDesignatedLead",rs.is_callout_approved AS "isCalloutApproved",'PUBLISHED'::text AS "scheduleStatus"
-    FROM schedule_publication_revision_shifts rs JOIN allowed l ON l.id=rs.location_id WHERE rs.employee_id=$2 AND rs.revision_id=(SELECT id FROM latest)
+    FROM nevora_current_published_assignments($1,$3::date,$3::date) rs JOIN allowed l ON l.id=rs.location_id WHERE rs.employee_id=$2
     ORDER BY rs.date,rs.start_time,rs.source_shift_id LIMIT 501)
    SELECT EXISTS(SELECT 1 FROM schedule_publication_revision_shifts rs JOIN schedule_publication_revisions r ON r.id=rs.revision_id JOIN allowed l ON l.id=rs.location_id WHERE rs.employee_id=$2 AND r.week_start=$3::date) AS relevant,
     EXISTS(SELECT 1 FROM employee_attention_receipts WHERE workspace_id=$1 AND employee_id=$2 AND source_kind='SCHEDULE' AND source_id=$3::text AND source_version=(SELECT id FROM latest)) AS read,(SELECT id FROM latest) AS "revisionId",(SELECT id FROM ack) AS "acknowledgedRevisionId",
