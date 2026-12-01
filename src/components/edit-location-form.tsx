@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { CaretDownIcon } from "@phosphor-icons/react/ssr";
+import { CaretDownIcon, CheckIcon } from "@phosphor-icons/react/ssr";
 import { unstable_rethrow } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { CatalogLocation } from "@/lib/data/locations";
@@ -46,7 +46,8 @@ export function EditLocationForm({ location, action, readCurrent, words: givenWo
   const [notice, setNotice] = useState<"idle" | "saved" | "blocked" | "inactive" | "failed" | "check" | "review">("idle");
   const [confirmation, setConfirmation] = useState<FormData | null>(null);
   const [pending, setPending] = useState<"saving" | "checking" | null>(null);
-  const [copyStatus, setCopyStatus] = useState("");
+  const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">("idle");
+  const copied = copyStatus === "copied";
   const submitting = useRef(false);
   const feedback = useRef<HTMLDivElement>(null);
   const keep = useRef<HTMLButtonElement>(null);
@@ -66,6 +67,11 @@ export function EditLocationForm({ location, action, readCurrent, words: givenWo
     const frame = requestAnimationFrame(() => keep.current?.focus());
     return () => cancelAnimationFrame(frame);
   }, [confirmation]);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopyStatus("idle"), 2500);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
 
   // Keep the revision with the values the Owner reviewed. A background refresh may update an untouched form only.
   const [seen, setSeen] = useState(location.updatedAt);
@@ -160,9 +166,9 @@ export function EditLocationForm({ location, action, readCurrent, words: givenWo
   async function copyLink() {
     try {
       await navigator.clipboard.writeText(new URL(clockerHref, window.location.origin).href);
-      setCopyStatus(t.linkCopied);
+      setCopyStatus("copied");
     } catch {
-      setCopyStatus(t.couldntCopy);
+      setCopyStatus("failed");
     }
   }
 
@@ -191,9 +197,16 @@ export function EditLocationForm({ location, action, readCurrent, words: givenWo
               {/* The Clocker only works at an active location, so an inactive one shows no link to open or copy. */}
               <li>{saved.active ? <div className="c-row c-row--one c-setb-linkrow">
                 <span className="c-row__main"><Link className="c-row__title c-setb-rowlink" href={clockerHref}>{t.clockerLink}</Link></span>
-                <span className="c-row__trail"><button type="button" className="c-btn c-btn--secondary c-btn--sm c-setb-copy" onClick={copyLink} aria-label={t.copyLink}>{t.copy}</button></span>
+                <span className="c-row__trail">
+                  <button type="button" className="c-btn c-btn--secondary c-btn--sm c-setb-copy" onClick={copyLink} aria-label={t.copyLink}>
+                    {copied && <CheckIcon data-copy-confirmation size={16} weight="bold" aria-hidden="true" />}
+                    {t.copy}
+                  </button>
+                </span>
               </div> : <CorpRow title={t.clockerLink} value={status.unavailableInactive} valueTone="soft" one />}
-                <p role="status" className={copyStatus ? "c-setb-cardnote" : "c-sr"}>{saved.active ? copyStatus : ""}</p>
+                <p role="status" className={saved.active && copyStatus === "failed" ? "c-setb-cardnote" : "c-sr"}>
+                  {saved.active && (copied ? t.linkCopied : copyStatus === "failed" ? t.couldntCopy : null)}
+                </p>
               </li>
               <li><CorpRow href="/app/schedule/settings#coverage-staffing" title={t.staffing} value={staffing ?? t.notSet} valueTone="soft" one chevron /></li>
               <li>{eligible?.length ? <details>
