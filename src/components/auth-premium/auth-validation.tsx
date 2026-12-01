@@ -54,7 +54,13 @@ export function AuthValidation() {
     };
     form.addEventListener("submit", onSubmit, true);
     form.addEventListener("input", onInput);
-    return () => { form.removeEventListener("submit", onSubmit, true); form.removeEventListener("input", onInput); form.noValidate = false; };
+    // The smooth language switch (Dec 1, 2026) re-renders the page in place, so React updates each field's
+    // data-msg-* words but not a message already written under it: re-word any shown message in the new language.
+    const reword = new MutationObserver(records => {
+      for (const { target } of records) if (target instanceof HTMLInputElement && target.dataset.clientInvalid) show(target, messageFor(target));
+    });
+    reword.observe(form, { subtree: true, attributes: true, attributeFilter: ["data-msg-required", "data-msg-invalid"] });
+    return () => { reword.disconnect(); form.removeEventListener("submit", onSubmit, true); form.removeEventListener("input", onInput); form.noValidate = false; };
   }, []);
   return <span ref={marker} hidden />;
 }
