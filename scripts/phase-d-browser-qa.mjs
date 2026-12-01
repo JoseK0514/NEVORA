@@ -325,10 +325,37 @@ try{
     // canonical recorded total alone, with no planned figure or over/under-plan pill; the full report (print) keeps the
     // "Scheduled vs recorded" section with its unavailable-plan status, checked under print below.
     const labor=mp.locator('#ins-labor');await labor.waitFor();assert.match(await labor.locator('.c-ins__labor b').innerText(),/^8\s*h$/);assert.equal(await labor.locator('.c-ins__labor span').count(),0);assert.match(await labor.innerText(),/^Recorded time, including breaks/);assert.equal(await labor.locator('.c-ins__bar').count(),0);assert.equal(await labor.locator('.c-pill').count(),0);assert.doesNotMatch(await labor.innerText(),/planned|plan/);assert.equal(await mp.locator('#ins-days > .c-card__head > .c-card__aside').count(),0,'The period total is said once, on Recorded time, including breaks');assert.equal(await mp.locator('#ins-days .c-ins__chart').count(),0,'One recorded day does not produce a misleading chart');assert(await mp.locator('#ins-days').getByText('Not enough data yet',{exact:true}).isVisible());assert(await mp.locator('#ins-days').getByText('The chart appears once two days have recorded time.',{exact:true}).isVisible());assert.equal(await mp.locator('#ins-days').getByText('No recorded time in this period',{exact:true}).count(),0);
-    // Current contract: unavailable comparisons and absent cover requests are explained, never fabricated as zero/dash tiles.
-    {const protectedReply=await mp.request.post(app.url+'/api/reports',{headers:{origin:app.url,'x-nevora-reports':'1'},data:{startDate:'2026-09-21',endDate:'2026-09-27'}});assert.equal(protectedReply.status(),200);const facts=projectReports((await protectedReply.json()).source);assert.deepEqual(facts.period,{startDate:'2026-09-21',endDate:'2026-09-27'});assert.equal(facts.summary.recordedNanoseconds,String(8n*60n*60n*1000000000n));assert.notEqual(facts.attendance.state,'ready');assert.equal(facts.attendance.groups.flatMap(group=>group.observations).filter(item=>item.kind==='CLOCK_IN_AFTER_SCHEDULE_START').length,0);assert.equal(facts.coverageReliability.observedCoverageRequests,0);
-     const attendance=mp.locator('#ins-attendance');assert.deepEqual((await attendance.locator('dt').allInnerTexts()).map(value=>value.replace(/\s+/g,' ').trim()),['Approved time-off dates']);assert.deepEqual((await attendance.locator('dd').allInnerTexts()).map(value=>value.replace(/\s+/g,' ').trim()),['0']);assert.deepEqual((await attendance.locator('.c-ins__reason').allInnerTexts()).map(value=>value.trim()),['Each date counts once per request, including partial days.','No one asked for cover this period.']);assert.equal(await attendance.locator('.c-ins__check').getByText('1 clock‑in couldn’t be compared with the schedule',{exact:true}).count(),1);assert(await attendance.locator('.c-ins__check').getByText('1 clock‑in couldn’t be compared with the schedule',{exact:true}).isVisible());assert.equal(await attendance.getByText('Late clock‑ins',{exact:true}).count(),0);assert.equal(await attendance.getByText('Cover filled',{exact:true}).count(),0);}
-    const printReport=mp.locator('.c-ins-print');assert.equal(await printReport.locator('[role="status"]').filter({hasText:'Scheduled totals and differences are unavailable'}).count(),1,'The full report keeps the unpublished-plan status');checked(engine+': report canonical totals and unpublished-plan distinction');
+    const protectedReply=await mp.request.post(app.url+'/api/reports',{headers:{origin:app.url,'x-nevora-reports':'1'},data:{startDate:'2026-09-21',endDate:'2026-09-27'}});
+    assert.equal(protectedReply.status(),200);
+    const facts=projectReports((await protectedReply.json()).source);
+    assert.deepEqual(facts.period,{startDate:'2026-09-21',endDate:'2026-09-27'});
+    assert.equal(facts.summary.recordedNanoseconds,String(8n*60n*60n*1000000000n));
+    assert.notEqual(facts.attendance.state,'ready');
+    assert.equal(facts.attendance.groups.flatMap(group=>group.observations).filter(item=>item.kind==='CLOCK_IN_AFTER_SCHEDULE_START').length,0);
+    assert.equal(facts.coverageReliability.observedCoverageRequests,0);
+    assert.equal(facts.callouts.filter(request=>request.status!=='CANCELLED').length,0);
+    assert.equal(facts.timeOffSubmitted.length,0);
+
+    const requests=mp.locator('#ins-requests');
+    for(const [label,empty,basis] of [
+      ['People who called off','No one called off for these dates.','For shifts scheduled in this period. Each person is counted once.'],
+      ['People who requested time off','No one requested time off in this period.','Submitted in this period, including requests for future dates. Each person is counted once.'],
+    ]){
+      const disclosure=requests.locator('details').filter({has:mp.getByText(label,{exact:true})});
+      const summary=disclosure.locator('summary');
+      await summary.waitFor();
+      assert.equal(await summary.locator('strong').innerText(),'0');
+      assert.equal(await disclosure.getAttribute('open'),null);
+      await summary.click();
+      await disclosure.getByText(empty,{exact:true}).waitFor();
+      await disclosure.getByText(basis,{exact:true}).waitFor();
+      await summary.click();
+    }
+    assert.equal(await mp.locator('#ins-attendance').count(),0,'The interactive report keeps historical attendance and coverage out of the summary');
+    const printReport=mp.locator('.c-ins-print');
+    assert.equal(await printReport.locator('[role="status"]').filter({hasText:'Scheduled totals and differences are unavailable'}).count(),1,'The full report keeps the unpublished-plan status');
+    assert.equal(await printReport.getByText('No one asked for cover this period.',{exact:true}).count(),1,'The full report retains coverage history');
+    checked(engine+': report canonical totals and unpublished-plan distinction');
     for(const width of [320,375,390,430,768,1024,1440]){await mp.setViewportSize({width,height:1000});assert(await mp.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+2));checked(`${engine}: reports geometry ${width}`);}
     await mp.getByLabel('First day',{exact:true}).focus();assert(await mp.getByLabel('First day',{exact:true}).evaluate(e=>document.activeElement===e));await mp.keyboard.press(process.platform==='darwin'&&engine==='webkit'?'Alt+Tab':'Tab');assert(await mp.getByLabel('First day',{exact:true}).evaluate(first=>{const active=document.activeElement;return document.hasFocus()&&!!active&&!!first.form?.contains(active)&&active.getClientRects().length>0;}),'Native Tab keeps visible focus inside the real period form');checked(engine+': report native date focus and Tab within the period form');
     const reportScreen=join(evidence,`${engine}-reports-390.png`);await mp.setViewportSize({width:390,height:1000});await mp.screenshot({path:reportScreen,fullPage:true});report.screenshots.push(reportScreen);
