@@ -4,11 +4,13 @@ import { useRef, useState } from 'react';
 import type { PortalLang } from '@/lib/i18n/portal-lang';
 
 const languageUrl = '/api/account/language';
+const languageIntent = {'X-Nevora-Language-Preference': '1'};
 const requestOptions = () => ({
   cache: 'no-store' as const,
   credentials: 'same-origin' as const,
   redirect: 'error' as const,
   signal: AbortSignal.timeout(4500),
+  headers: languageIntent,
 });
 
 async function persistLanguage(language: PortalLang) {
@@ -16,7 +18,7 @@ async function persistLanguage(language: PortalLang) {
     const response = await fetch(languageUrl, {
       ...requestOptions(),
       method: 'PUT',
-      headers: {'Content-Type': 'application/json', 'X-Nevora-Language-Preference': '1'},
+      headers: {...languageIntent, 'Content-Type': 'application/json'},
       body: JSON.stringify({ language }),
     });
     if (response.ok) return true;

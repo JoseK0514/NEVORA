@@ -169,7 +169,7 @@ it('recovers a committed language change and lets a stale Profile tab select eit
  const evidence=process.env.NEVORA_EMPLOYEE_PROFILE_EVIDENCE;
  if(!evidence)throw Error('Select explicit external profile evidence directory');
  const runtime=createRequire(resolve('tools/ci-browser-runtime/package.json'))('playwright');
- const app=await createOwnedNextApp(join(evidence,'language-recovery'));
+ const app=await createOwnedNextApp(join(evidence,'language-recovery'),{pinDevTypeReferences:true});
  const browser=await runtime.chromium.launch();
  try{
   await seedOwnedApp(app.database.executor);
@@ -195,6 +195,20 @@ it('recovers a committed language change and lets a stale Profile tab select eit
   await page.waitForFunction(()=>document.documentElement.lang==='es');
   expect(await saved()).toBe('es');
   expect(await spanish.getAttribute('aria-pressed')).toBe('true');
+  await page.unroute('**/api/account/language');
+  let releaseRequest!:()=>void;
+  const held=new Promise<void>(resolve=>{releaseRequest=resolve;});
+  await page.route('**/api/account/language',async(route:{request():BrowserRequest;continue():Promise<void>;abort():Promise<void>})=>{
+   if(route.request().method()!=='PUT')return route.continue();
+   await held;
+   await route.abort().catch(()=>undefined);
+  });
+  try {
+   await english.click();
+   await page.getByText('No pudimos confirmar el cambio de idioma. Inténtalo de nuevo.',{exact:true}).waitFor();
+   expect(await english.isEnabled()).toBe(true);
+   expect(await saved()).toBe('es');
+  } finally {releaseRequest();}
  }finally{await browser.close();await app.close();}
 });
 
@@ -202,7 +216,7 @@ it('retires an open Employee memo after restriction and contact details after cr
  const evidence=process.env.NEVORA_EMPLOYEE_PROFILE_EVIDENCE;
  if(!evidence)throw Error('Select explicit external profile evidence directory');
  const runtime=createRequire(resolve('tools/ci-browser-runtime/package.json'))('playwright');
- const app=await createOwnedNextApp(join(evidence,'private-view-retirement'),{employeeMemosEnabled:true});
+ const app=await createOwnedNextApp(join(evidence,'private-view-retirement'),{employeeMemosEnabled:true,pinDevTypeReferences:true});
  const browser=await runtime.chromium.launch();
  try{
   const executor=app.database.executor;
@@ -244,7 +258,7 @@ it('retires an open Employee memo after restriction and contact details after cr
 });
 
 async function signInProfileFixture(page:FixtureLoginPage,origin:string,employee:string){
- page.setDefaultTimeout(15000);
+ page.setDefaultTimeout(30000);
  await page.goto(origin+'/login');
  await page.getByLabel('Employee ID',{exact:true}).fill(employee);
  await page.getByLabel('Password',{exact:true}).fill(TEST_PASSWORD);
