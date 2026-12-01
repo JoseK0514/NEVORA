@@ -276,9 +276,15 @@ export async function OwnerMemoWorkspace({ lang, proof, query }: { lang: AuthLan
   const newMemo = getParam(query,'view')==='new';
   const requested = getParam(query,'tab') as MemoTab;
   const tab = memoTabs.includes(requested) ? requested : 'attention';
-  const labels = { attention:t('Needs attention','Requieren atención'),all:t('All memos','Todos los memorandos'),
-    drafts:t('Drafts','Borradores'),employees:t('Employees','Empleados'),templates:t('Templates','Plantillas') };
-  const tabLabels = { ...labels, attention:t('Review','Revisar') };
+  const tabLabels = {
+    attention:t('Review','Revisar'),
+    all:t('All','Todos'),
+    drafts:t('Drafts','Borradores'),
+    employees:t('People','Equipo'),
+    templates:t('Presets','Modelos'),
+  };
+  const listLabels = { ...tabLabels, attention:t('Needs attention','Requieren atención'),
+    all:t('All memos','Todos los memorandos') };
   const page = readPage(query);
   const employee = getParam(query,'employee');
   const [directory, chosen] = !newMemo && tab==='employees' ? await Promise.all([
@@ -304,12 +310,12 @@ export async function OwnerMemoWorkspace({ lang, proof, query }: { lang: AuthLan
     {!newMemo && <div className="memo-segments"><CorpSegments label={t('Memo sections','Secciones de memorandos')} items={memoTabs.map(item=>({
       key:item,href:memoHref(ownerMemos,{ tab:item }),current:tab===item,prefetch:false,
       ariaLabel:tabLabels[item],
-      label:<span aria-hidden="true">{item==='all' ? t('All','Todos') : tabLabels[item]}</span>,
+      label:<span aria-hidden="true">{tabLabels[item]}</span>,
     }))} /></div>}
     {newMemo ? <CreateMemo proof={proof} lang={lang} query={query} /> :
       directory ? <EmployeesTab proof={proof} lang={lang} query={query} selected={selected} directory={directory} /> :
       tab==='templates' ? <TemplatesTab proof={proof} lang={lang} query={query} /> :
-      listing && <div className="memo-stack"><CorpCard ariaLabel={labels[tab]} id="memos-worklist">
+      listing && <div className="memo-stack"><CorpCard ariaLabel={listLabels[tab]} id="memos-worklist">
         <MemoRecords lang={lang} owner rows={listing.rows} zone={listing.zone} attention={tab==='attention'}
           empty={tab==='attention' ? t('No memos need your attention.','Ningún memorando requiere tu atención.') :
             tab==='drafts' ? t('No drafts yet.','Todavía no hay borradores.') : t('No memos have been sent yet.','Todavía no se han enviado memorandos.')} />

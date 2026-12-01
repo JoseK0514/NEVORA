@@ -90,7 +90,7 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
     expect((await motion()).index).toBe('2');
     expect((await motion()).transition).not.toMatch(/^0s/);
     steps.push('The existing segmented control moves its selected tile and removes travel in reduced motion.');
-    await segments.getByRole('link',{name:'Employees',exact:true}).click();
+    await segments.getByRole('link',{name:'People',exact:true}).click();
     const directorySearch = owner.getByRole('searchbox',{name:'Search by name or employee ID'});
     expect(await directorySearch.getAttribute('placeholder')).toBe('Name or ID');
     await directorySearch.fill('QAPEER');
@@ -154,7 +154,10 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
     await owner.getByLabel('Next step (optional)').fill('Review the checklist together next week.');
     await owner.getByLabel('What happened?').fill('');
     await owner.getByRole('button',{name:'Preview memo'}).click();
-    await owner.getByText('Describe what happened in up to 4,000 characters.',{exact:true}).filter({visible:true}).first().waitFor();
+    const factsError = owner.getByText('Describe what happened in up to 4,000 characters.',{exact:true}).filter({visible:true}).first();
+    await factsError.waitFor();
+    expect(await facts.getAttribute('aria-invalid')).toBe('true');
+    expect((await facts.getAttribute('aria-describedby'))?.split(' ')).toContain(await factsError.getAttribute('id'));
     expect(await owner.getByLabel('Subject',{exact:true}).inputValue()).toBe('Fictional coaching follow-up');
     await owner.getByLabel('What happened?').fill('We reviewed the closing checklist during the team meeting.');
     await owner.getByRole('button',{name:'Preview memo'}).click();
@@ -178,7 +181,7 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
     expect(Math.abs(aligned[3]-aligned[5])).toBeLessThanOrEqual(1);
     await audit(owner,'Owner desktop employee history');
     await shot(owner,'owner-history-desktop');
-    await owner.getByRole('link',{name:'All memos',exact:true}).click();
+    await segments.getByRole('link',{name:'All',exact:true}).click();
     await owner.getByRole('link',{name:'Fictional coaching follow-up'}).waitFor();
     await shot(owner,'owner-all-desktop');
     await owner.getByRole('link',{name:'Templates',exact:true}).click();
@@ -321,7 +324,15 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
       expect(await review.count()).toBe(1);
       expect(await review.getAttribute('aria-label')).toBe('Review');
       expect(await review.locator('span[aria-hidden="true"]').allTextContents()).toEqual(['Review']);
-      if (width===320) await shot(owner,'owner-directory-320-mobile');
+      if (width===320) {
+        const presets = segments.getByRole('link',{name:'Presets',exact:true});
+        expect(await presets.locator('span').evaluate((label:HTMLElement)=>{
+          const range=document.createRange();
+          range.selectNodeContents(label);
+          return range.getClientRects().length;
+        })).toBe(1);
+        await shot(owner,'owner-directory-320-mobile');
+      }
     }
     await owner.setViewportSize({width:320,height:844});
     await owner.evaluate(()=>{document.documentElement.style.fontSize='200%';});
