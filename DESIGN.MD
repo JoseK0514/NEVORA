@@ -592,6 +592,14 @@ item names the lines it supersedes; line numbers are from the file before this s
 - **Signed-out pages (Phase 5, built Nov 17, 2026; see `docs/product/review-2026-11-14/fixes/phase-5/README.md`).**
   - *Front door.* The bare domain goes to sign-in. The panel carries the wordmark, the headline and three proof rows
     at its foot; no eyebrow.
+  - *Sign-in illustration (Jose, Dec 1, 2026).* On a desktop (1024px and up) the sign-in panel shows Welcome's
+    illustration (`/assets/illustrations/mobile-access-welcome.png`) under the headline, in a 22px card on the band's
+    glass (`--b-glass` fill, `--b-glass-edge` hairline, `--b-elev-2`), on the same left edge as the headline and the proof
+    rows; 480px wide, 560px from 1600px. The headline and card are one group (24px inside, 40px around) that shrinks the
+    card on short screens. It replaces the support sentence: people signing in already know the product, and Welcome explains
+    it (density rule 5). It is decorative (`alt=""`) and loads eagerly on desktop. Below 1024px (phones, tablets in
+    portrait) the layout is unchanged; 1024px-wide tablets in landscape get the panel, as before. Other signed-out pages
+    keep the headline and support sentence; Welcome keeps the illustration alone.
   - *One card rule.* On all six pages the card holds the form and its one filled button. Alternatives are text links
     24px under the card (`nav.q-auth__links`), never a second button inside it.
   - *Phone band.* Row 1: wordmark and language pill. Row 2: the back link. Hit areas 48px.
