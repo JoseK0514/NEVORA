@@ -2,7 +2,7 @@ import {previewBuildWeek,readBuildWeek,saveBuildWeek,movePlanOpening,savedPrivat
 import {assignPlanOpening,changeOwnPlanRequest,readOwnPlanRequests,readPlanPeople} from '../../lib/data/schedule-plan-requests.server';
 import {readOwnerSaturdayCoverage} from '../../lib/data/schedule-saturday-coverage.server';
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it, rs } from '@rstest/core';
+import { afterAll, beforeAll, expect, it, rs } from '@rstest/core';
 import { assignOperationalScope, readOwnerOperationalScope } from '../../lib/company-access/operational-scope.server';
 import { executeOpenShift, listClaimableOpenShifts, readManagedOpenShifts } from '../../lib/data/open-shifts.server';
 import { readEmployeeSchedule } from '../../lib/data/employee-schedule';
@@ -36,8 +36,8 @@ const post = (date: string, locationId = 'loc-1') => ({
 });
 const claim = (id: string) => ({kind: 'claim' as const, id});
 
-async function seedExchangeFixture() {
-  const f = await companyAccessFixture({database: 'exchange'});
+beforeAll(async () => {
+  f = await companyAccessFixture({database: 'exchange'});
   await f.q(`INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id)
     VALUES('other','Other','QA','555004','EMPLOYEE','loc-1');
     INSERT INTO employee_sessions(token_hash,employee_id,expires_at)
@@ -50,11 +50,6 @@ async function seedExchangeFixture() {
       SELECT e.id||d,e.id,d,'00:00','24:00' FROM employees e CROSS JOIN generate_series(0,6) d WHERE e.id IN ('target','other');`);
   await f.q(`INSERT INTO employee_scheduling_settings(employee_id,target_weekly_hours,maximum_weekly_hours,operational_rule_profile)
     VALUES('target',40,40,$1),('other',40,40,$1)`, [JSON.stringify(fictionalProfile())]);
-  return f;
-}
-
-beforeAll(async () => {
-  f = await seedExchangeFixture();
 });
 afterAll(async () => f?.db.dispose());
 
@@ -622,81 +617,73 @@ it('clears a reservation when the Owner removes the pending assignment', async (
   }
 });
 
-describe('Employee schedule and request history', () => {
-  let fixture: Awaited<ReturnType<typeof seedExchangeFixture>>;
-  beforeAll(async () => {
-    fixture = await seedExchangeFixture();
+it('shows only established, unedited legacy assignments before the first publication revision', async () => {
+  const weekStart = '2036-04-07';
+  const date = '2036-04-08';
+  await f.q(`INSERT INTO schedules(id,location_id,week_start,status,created_by) VALUES
+    ('round3-legacy-north','loc-1',$1,'PUBLISHED','owner'),('round3-legacy-west','loc-2',$1,'PUBLISHED','owner')`, [weekStart]);
+  await f.q(`INSERT INTO shifts(id,schedule_id,employee_id,date,start_time,end_time,legacy_is_published) VALUES
+    ('round3-legacy-own','round3-legacy-north','target',$1,'07:00','11:00',true),
+    ('round3-legacy-edited','round3-legacy-north','target',$1,'13:00','16:00',true),
+    ('round3-unpublished-own','round3-legacy-west','target',$1,'17:00','19:00',false),
+    ('round3-legacy-other','round3-legacy-north','other',$1,'07:00','11:00',true)`, [date]);
+  await f.q(`INSERT INTO schedule_pending_edits(id,workspace_id,week_start,location_id,schedule_id,shift_id,kind,before_snapshot,after_snapshot,actor_employee_id)
+    VALUES(gen_random_uuid(),'workspace-fuel',$1,'loc-1','round3-legacy-north','round3-legacy-edited','UPDATE','{}','{}','owner')`, [weekStart]);
+  const review = await readEmployeeWeeklyReview(first, weekStart, f.db.executor);
+  expect(review).toMatchObject({state:'published', displayedRevisionId:null, intent:null,
+    shifts:[{id:'round3-legacy-own', startTime:'07:00', endTime:'11:00'}]});
+  expect(await readEmployeeWeeklyReview(second, weekStart, f.db.executor)).toMatchObject({
+    shifts:[{id:'round3-legacy-other'}],
   });
-  afterAll(async () => fixture?.db.dispose());
+  await f.q(`INSERT INTO schedule_publication_revisions(id,week_start,revision_number,source_type,created_by)
+    VALUES('round3-empty-revision',$1,1,'PUBLISH','owner')`, [weekStart]);
+  expect(await readEmployeeWeeklyReview(first, weekStart, f.db.executor)).toMatchObject({shifts:[]});
+});
 
-  it('shows only established, unedited legacy assignments before the first publication revision', async () => {
-    const weekStart = '2036-02-04';
-    const date = '2036-02-05';
-    await fixture.q(`INSERT INTO schedules(id,location_id,week_start,status,created_by) VALUES
-      ('round3-legacy-north','loc-1',$1,'PUBLISHED','owner'),('round3-legacy-west','loc-2',$1,'PUBLISHED','owner')`, [weekStart]);
-    await fixture.q(`INSERT INTO shifts(id,schedule_id,employee_id,date,start_time,end_time,legacy_is_published) VALUES
-      ('round3-legacy-own','round3-legacy-north','target',$1,'07:00','11:00',true),
-      ('round3-legacy-edited','round3-legacy-north','target',$1,'13:00','16:00',true),
-      ('round3-unpublished-own','round3-legacy-west','target',$1,'17:00','19:00',false),
-      ('round3-legacy-other','round3-legacy-north','other',$1,'07:00','11:00',true)`, [date]);
-    await fixture.q(`INSERT INTO schedule_pending_edits(id,workspace_id,week_start,location_id,schedule_id,shift_id,kind,before_snapshot,after_snapshot,actor_employee_id)
-      VALUES(gen_random_uuid(),'workspace-fuel',$1,'loc-1','round3-legacy-north','round3-legacy-edited','UPDATE','{}','{}','owner')`, [weekStart]);
-    const review = await readEmployeeWeeklyReview(first, weekStart, fixture.db.executor);
-    expect(review).toMatchObject({state:'published', displayedRevisionId:null, intent:null,
-      shifts:[{id:'round3-legacy-own', startTime:'07:00', endTime:'11:00'}]});
-    expect(await readEmployeeWeeklyReview(second, weekStart, fixture.db.executor)).toMatchObject({
-      shifts:[{id:'round3-legacy-other'}],
-    });
-    await fixture.q(`INSERT INTO schedule_publication_revisions(id,week_start,revision_number,source_type,created_by)
-      VALUES('round3-empty-revision',$1,1,'PUBLISH','owner')`, [weekStart]);
-    expect(await readEmployeeWeeklyReview(first, weekStart, fixture.db.executor)).toMatchObject({shifts:[]});
-  });
+async function roundThreeOpening(week: string, date: string, startTime: string, endTime: string) {
+  const executor = f.db.executor;
+  const rows = [{locationId:'loc-1', date, startTime, endTime, positionId:'barista', people:1}];
+  const preview = await previewBuildWeek(f.owner, week, rows, executor);
+  await saveBuildWeek(f.owner, week, rows, preview.version, randomUUID(), executor);
+  const opening = (await readBuildWeek(f.owner, week, undefined, executor)).snapshot.openings.find(row=>row.date===date)!;
+  await movePlanOpening(f.owner, opening.id, 'REQUESTS', executor);
+  await changeOwnPlanRequest(first, opening.id, 'REQUEST', executor);
+  return opening;
+}
 
-  async function roundThreeOpening(week: string, date: string, startTime: string, endTime: string) {
-    const executor = fixture.db.executor;
-    const rows = [{locationId:'loc-1', date, startTime, endTime, positionId:'barista', people:1}];
-    const preview = await previewBuildWeek(fixture.owner, week, rows, executor);
-    await saveBuildWeek(fixture.owner, week, rows, preview.version, randomUUID(), executor);
-    const opening = (await readBuildWeek(fixture.owner, week, undefined, executor)).snapshot.openings.find(row=>row.date===date)!;
-    await movePlanOpening(fixture.owner, opening.id, 'REQUESTS', executor);
-    await changeOwnPlanRequest(first, opening.id, 'REQUEST', executor);
-    return opening;
-  }
+it('keeps request history on the published assignment until the next publication', async () => {
+  const executor = f.db.executor, week = '2036-04-14', date = '2036-04-15';
+  const opening = await roundThreeOpening(week,date,'08:00','12:00');
+  await assignPlanOpening(f.owner,{openingId:opening.id,employeeId:first.employee.id,operationId:randomUUID(),request:true,confirmWarnings:true},executor);
+  const publish = {weekStart:week,locationId:'loc-1',managerId:'owner',proof:f.owner};
+  const request = async () => (await readOwnPlanRequests(first,true,executor)).find(row=>row.id===opening.id);
+  expect(await request()).toMatchObject({requestState:'APPROVED',published:false,publishedAssignment:null});
+  await publishRevision(publish,executor);
+  const [assignment] = await f.q<{id:string}>('SELECT assignment_id AS id FROM schedule_plan_requests WHERE opening_id=$1 AND employee_id=$2',[opening.id,first.employee.id]);
+  const shift = (await getShiftForManagement(assignment.id,executor))!;
+  await updateShift({shiftId:assignment.id,expectedReviewVersion:shift.reviewVersion,employeeId:first.employee.id,
+    date,startTime:'10:00',endTime:'14:00',positionId:'barista',actorEmployeeId:'owner',proof:f.owner},executor);
+  expect(await request()).toMatchObject({published:true,publishedAssignment:{date,startTime:'08:00',endTime:'12:00',position:'Barista'}});
+  await publishScheduleChanges(publish,executor);
+  expect(await request()).toMatchObject({published:true,startTime:'08:00',publishedAssignment:{date,startTime:'10:00',endTime:'14:00',position:'Barista'}});
+  const updated = (await getShiftForManagement(assignment.id,executor))!;
+  await deleteShift(assignment.id,f.owner,executor,updated.reviewVersion);
+  await publishScheduleChanges(publish,executor);
+  expect(await request()).toMatchObject({published:false,publishedAssignment:null});
+});
 
-  it('keeps request history on the published assignment until the next publication', async () => {
-    const executor = fixture.db.executor, week = '2036-02-11', date = '2036-02-12';
-    const opening = await roundThreeOpening(week,date,'08:00','12:00');
-    await assignPlanOpening(fixture.owner,{openingId:opening.id,employeeId:first.employee.id,operationId:randomUUID(),request:true,confirmWarnings:true},executor);
-    const publish = {weekStart:week,locationId:'loc-1',managerId:'owner',proof:fixture.owner};
-    const request = async () => (await readOwnPlanRequests(first,true,executor)).find(row=>row.id===opening.id);
-    expect(await request()).toMatchObject({requestState:'APPROVED',published:false,publishedAssignment:null});
-    await publishRevision(publish,executor);
-    const [assignment] = await fixture.q<{id:string}>('SELECT assignment_id AS id FROM schedule_plan_requests WHERE opening_id=$1 AND employee_id=$2',[opening.id,first.employee.id]);
-    const shift = (await getShiftForManagement(assignment.id,executor))!;
-    await updateShift({shiftId:assignment.id,expectedReviewVersion:shift.reviewVersion,employeeId:first.employee.id,
-      date,startTime:'10:00',endTime:'14:00',positionId:'barista',actorEmployeeId:'owner',proof:fixture.owner},executor);
-    expect(await request()).toMatchObject({published:true,publishedAssignment:{date,startTime:'08:00',endTime:'12:00',position:'Barista'}});
-    await publishScheduleChanges(publish,executor);
-    expect(await request()).toMatchObject({published:true,startTime:'08:00',publishedAssignment:{date,startTime:'10:00',endTime:'14:00',position:'Barista'}});
-    const updated = (await getShiftForManagement(assignment.id,executor))!;
-    await deleteShift(assignment.id,fixture.owner,executor,updated.reviewVersion);
-    await publishScheduleChanges(publish,executor);
-    expect(await request()).toMatchObject({published:false,publishedAssignment:null});
-  });
-
-  it('identifies approved time off on a pending overnight request, even when intake is closed', async () => {
-    const executor = fixture.db.executor, week = '2036-02-18', date = '2036-02-19';
-    const opening = await roundThreeOpening(week,date,'22:00','03:00');
-    const request = async (intake = true) => (await readOwnPlanRequests(first,intake,executor)).find(row=>row.id===opening.id);
-    await fixture.q(`INSERT INTO time_off_requests(id,employee_id,start_date,end_date,start_time,end_time,status)
-      VALUES('round3-leave','target','2036-02-20','2036-02-20','03:00','05:00','APPROVED')`);
-    expect(await request()).toMatchObject({requestState:'PENDING',conflictsWithTimeOff:false});
-    await fixture.q("UPDATE time_off_requests SET start_time='02:00' WHERE id='round3-leave'");
-    expect(await request()).toMatchObject({requestState:'PENDING',conflictsWithTimeOff:true,requestable:false});
-    expect(await request(false)).toMatchObject({requestState:'PENDING',conflictsWithTimeOff:true});
-    await expect(assignPlanOpening(fixture.owner,{openingId:opening.id,employeeId:first.employee.id,operationId:randomUUID(),
-      request:true,confirmWarnings:true},executor)).rejects.toMatchObject({code:'APPROVED_TIME_OFF'});
-    await fixture.q("UPDATE time_off_requests SET status='CANCELLED',cancelled_by='owner',cancelled_at=clock_timestamp() WHERE id='round3-leave'");
-    expect(await request()).toMatchObject({requestState:'PENDING',conflictsWithTimeOff:false,requestable:true});
-  });
+it('identifies approved time off on a pending overnight request, even when intake is closed', async () => {
+  const executor = f.db.executor, week = '2036-04-21', date = '2036-04-22';
+  const opening = await roundThreeOpening(week,date,'22:00','03:00');
+  const request = async (intake = true) => (await readOwnPlanRequests(first,intake,executor)).find(row=>row.id===opening.id);
+  await f.q(`INSERT INTO time_off_requests(id,employee_id,start_date,end_date,start_time,end_time,status)
+    VALUES('round3-leave','target','2036-04-23','2036-04-23','03:00','05:00','APPROVED')`);
+  expect(await request()).toMatchObject({requestState:'PENDING',conflictsWithTimeOff:false});
+  await f.q("UPDATE time_off_requests SET start_time='02:00' WHERE id='round3-leave'");
+  expect(await request()).toMatchObject({requestState:'PENDING',conflictsWithTimeOff:true,requestable:false});
+  expect(await request(false)).toMatchObject({requestState:'PENDING',conflictsWithTimeOff:true});
+  await expect(assignPlanOpening(f.owner,{openingId:opening.id,employeeId:first.employee.id,operationId:randomUUID(),
+    request:true,confirmWarnings:true},executor)).rejects.toMatchObject({code:'APPROVED_TIME_OFF'});
+  await f.q("UPDATE time_off_requests SET status='CANCELLED',cancelled_by='owner',cancelled_at=clock_timestamp() WHERE id='round3-leave'");
+  expect(await request()).toMatchObject({requestState:'PENDING',conflictsWithTimeOff:false,requestable:true});
 });
