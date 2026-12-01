@@ -1725,6 +1725,16 @@
       "isolatedBehavior": "BOUND_APPLICATION"
     },
     {
+      "path": "src/app/api/timecards/history/route.ts",
+      "tags": [
+        "shared-executor",
+        "request-entrypoint"
+      ],
+      "status": "CONVERTED",
+      "reason": "The company-bound executor verifies current management authority or employee self-access and pins history to the selected timecard revision. The same-origin response is private and uncached.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
       "path": "src/app/api/timecards/shift-absence/route.ts",
       "tags": [
         "shared-executor",
