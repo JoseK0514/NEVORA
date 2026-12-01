@@ -207,7 +207,8 @@ export function RulesSaveForm({ action, children, bar, lang = "en" }: {
         setSavedCount(count => count + 1);
         focusAfterSave.current = focusedSave;
       }
-    } catch {
+    } catch (error) {
+      unstable_rethrow(error);
       setResult(copy[lang].couldnSaveChangesTheyStillHere);
     } finally {
       busy.current = false; setPending(false); restoreFocus?.();

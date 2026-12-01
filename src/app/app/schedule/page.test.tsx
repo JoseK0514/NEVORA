@@ -5,12 +5,31 @@ import SchedulePage from './page';
 import {rememberScheduleReceipt} from '@/lib/scheduling/route-receipt.server';
 import {managementProof} from '@/test/fixtures/management';
 
+const languageFixture = rs.hoisted(() => ({
+  failed: false,
+  cookies: new Map<string, string>(),
+}));
+rs.mock('next/headers', () => ({
+  cookies: async () => ({ get: (name: string) => ({ value: languageFixture.cookies.get(name) }) }),
+  headers: async () => new Headers(),
+}));
+rs.mock('@/lib/activation/language.server', () => ({
+  readPortalLanguage: async () => {
+    if (languageFixture.failed) throw new Error('Language lookup unavailable');
+    return { state: 'ready', savedLanguage: 'en', language: 'en' };
+  },
+}));
+
 const receiptCookies = rs.hoisted(() => new Map<string, string>());
 rs.mock('@/lib/workspace-routing/cookies.server', () => ({workspaceCookies: async () => ({
   get: (key: string) => ({value: receiptCookies.get(key)}),
   set: (key: string, value: string) => receiptCookies.set(key, value),
 })}));
-beforeEach(() => { receiptCookies.clear(); });
+beforeEach(() => {
+  receiptCookies.clear();
+  languageFixture.failed = false;
+  languageFixture.cookies.clear();
+});
 const f=rs.hoisted(()=>({pending:null as unknown,positions:[] as {id:string,name:string}[], shifts:[] as Record<string,unknown>[], employees:[] as Record<string,unknown>[], history:[] as Record<string,unknown>[], captured:[] as Record<string,unknown>[], managerReads:rs.fn(), dashboard:null as unknown, statuses:[] as {locationId:string,status:string}[], locations:[] as {id:string,shortName:string}[],enabled:true,active:true,role:'EMPLOYEE',reads:rs.fn(),before:[{sourceShiftId:'self-shift',employeeId:'self',locationId:'2',date:'2026-10-05',startTime:'08:00',endTime:'12:00',isDesignatedLead:false,isCalloutApproved:false}],after:[{sourceShiftId:'self-shift',employeeId:'self',locationId:'2',date:'2026-10-05',startTime:'09:00',endTime:'12:00',isDesignatedLead:false,isCalloutApproved:false}]}));
 rs.mock('next/navigation',()=>({useRouter:()=>({push:rs.fn()})}));
 rs.mock('next/link',()=>({default:({children,...props}:React.ComponentProps<'a'>)=>createElement('a',props,children)}));
@@ -86,6 +105,17 @@ it('keeps all seven dates, multiple assignments and directly bound future shift 
 rs.mock("@/lib/data/workspaces",()=>({getWorkspace:async()=>({timeZone:"America/Puerto_Rico"})}));
 
 
+
+it('keeps the last signed-in Spanish language when the Schedule preference lookup fails', async () => {
+  f.role = 'MANAGER';
+  f.locations = [{ id: 'main', shortName: 'Main Office' }, { id: 'west', shortName: 'West Office' }];
+  languageFixture.failed = true;
+  languageFixture.cookies.set('nv-portal-lang', 'es');
+  languageFixture.cookies.set('nv-lang', 'en');
+  const output = await html();
+  expect(output).toContain('lang="es"');
+  expect(output).toContain('>Todas las localidades</a>');
+});
 
 it('renders every location through the measured selector with a safe expanded fallback', async () => {
   f.role = 'MANAGER';

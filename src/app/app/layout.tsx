@@ -95,7 +95,8 @@ import {isCommerceRecoveryRoute, RECOVERY_ROUTE_HEADER} from '@/lib/commerce/rec
 import {CommerceRecoveryBoundary} from '@/lib/commerce/recovery-boundary';
 import { englishOnlyRelease } from '@/lib/i18n/release-language';
 import {readPortalLanguage} from '@/lib/activation/language.server';
-import {PortalLangProvider,type PortalLang} from '@/lib/i18n/portal-lang';
+import {readSignedInLanguageFallback} from '@/lib/auth-lang.server';
+import {PortalLangProvider} from '@/lib/i18n/portal-lang';
 
 export const metadata: Metadata = {
   // Review fix (23/24 of 50): one title per page, so tab changes are announced and tabs are tellable apart.
@@ -133,9 +134,8 @@ export default async function PlatformLayout({ children, sheet }: { children: Re
   }
   const workspace = await getWorkspace();
   const proof = await requireSessionMutationProof();
-  // Signed-in Spanish: the person's language for every client component (usePortalLang); English if the read fails.
   const [operationalAuthority,brand,lang]=await Promise.all([readOperationalAuthority(proof),currentBrand(),
-    englishOnlyRelease() ? 'en' as const : readPortalLanguage(proof).then(result=>result.language as PortalLang).catch(():PortalLang=>'en')]);
+    englishOnlyRelease() ? 'en' as const : readPortalLanguage(proof).then(result=>result.language).catch(readSignedInLanguageFallback)]);
   const preferenceCookie = "nevora_sidebar_" + createHash("sha256").update(workspace.id + ":" + session.id).digest("hex").slice(0,16);
   const initialCollapsed = (await cookies()).get(preferenceCookie)?.value === "collapsed";
   const payrollCapabilities = brand.modules.payStatements && payrollFeatureEnabled() ? await readPayrollCapabilities(proof) : undefined;

@@ -21,6 +21,9 @@ rs.mock("@/lib/auth/permissions", () => ({
 }));
 
 rs.mock("next/navigation", () => ({
+  unstable_rethrow: (error: unknown) => {
+    if (error instanceof Error && error.message.startsWith('redirect:')) throw error;
+  },
   redirect: (path: string) => {
     throw new Error(`redirect:${path}`);
   },
@@ -224,7 +227,16 @@ it("configured checkbox explicitly supports false through its form-presence mark
   ], proof: managementProof("trusted-manager", mocks.role as "OWNER" | "MANAGER") }));
 });
 
-rs.mock('@/lib/auth/session',()=>({requireSessionMutationProof:async()=>managementProof('trusted-manager', mocks.role as 'OWNER'|'MANAGER'|'EMPLOYEE'|'LEAD')}));
+rs.mock('@/lib/auth/session',()=>({requireSessionMutationProof:async()=>{
+  if (mocks.signedOut) throw new Error('redirect:/login?ended=1');
+  return managementProof('trusted-manager', mocks.role as 'OWNER'|'MANAGER'|'EMPLOYEE'|'LEAD');
+}}));
+
+it('redirects an expired inline staffing save to sign in without writing settings', async () => {
+  mocks.signedOut = true;
+  await expect(saveScheduleHealthSettingsFormAction(form())).rejects.toThrow('redirect:/login?ended=1');
+  expect(mocks.saveSettings).not.toHaveBeenCalled();
+});
 
 rs.mock('@/lib/data/shift-change-policy',()=>({saveShiftChangePolicy:rs.fn()}));
 rs.mock('@/lib/data/notification-transactions',()=>({neonNotificationExecutor:()=>({})}));
