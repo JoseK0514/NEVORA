@@ -58,7 +58,7 @@ export function EmployeeProfilePage({authority,lang,policies,lead,name,employeeI
  useEffect(()=>{
   // Older links (Schedule's "Add shifts to your calendar") point at Profile's calendar section, now its own page.
   if(location.hash==='#employee-calendar-title'){router.replace('/app/profile/calendar');return;}
-  if(!/^#profile-(account-deletion|passkeys)$/.test(location.hash))return;
+  if(!/^#profile-(account-deletion|passkeys|calendar-link|alerts-link)$/.test(location.hash))return;
   // The row on screen: the phone screen's (b-…) or this layout's.
   const frame=requestAnimationFrame(()=>{const id=location.hash.slice(1);shown(document.getElementById(id),document.getElementById('b-'+id))?.focus();});
   return()=>cancelAnimationFrame(frame);
@@ -84,8 +84,8 @@ function ProfileBody({authority,lang,passkeys,policies,ending,lead,name,employee
    <EmployeeProfilePreferences lang={lang}/>
    <CorpCard id="profile-calendar-alerts" label={tools.calendarAlerts}>
     <CorpRows>
-     <li><CorpRow href="/app/profile/calendar?from=profile" title={tools.addCalendar} chevron/></li>
-     <li><CorpRow href="/app/profile/device-alerts?from=profile" title={tools.alerts} chevron/></li>
+     <li><CorpRow id="profile-calendar-link" href="/app/profile/calendar?from=profile" title={tools.addCalendar} chevron/></li>
+     <li><CorpRow id="profile-alerts-link" href="/app/profile/device-alerts?from=profile" title={tools.alerts} chevron/></li>
     </CorpRows>
    </CorpCard>
    <CorpCard id="profile-security" label={t.security}>

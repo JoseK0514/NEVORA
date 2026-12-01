@@ -36,6 +36,7 @@ import type {DeletionFormState} from '@/app/app/account/delete/actions';
 import {logout} from '@/app/login/actions';
 import './account.css';
 import { BRetryButton } from "../owner-b/b-retry-button";
+import {CalendarLinkField, CalendarManageCard} from './calendar-parts';
 
 /* Employee phones, Direction B, the Account group (mock e-profile, e-calendar, e-alerts, e-delete). Each screen draws the
  * read, state and commands its page already owns; the corporate layout beside it is what tablets and desktop show. */
@@ -130,52 +131,50 @@ export const CALENDAR_PROVIDERS = [
 type CalendarBProps = Omit<CalendarClientState, 'pendingKind'> & {pendingKind?: CalendarCommand['kind'] | null; onCommand: (kind: CalendarCommand['kind']) => void; onCopy: () => void; onRetry: () => void;
   confirmation: {kind: 'ROTATE' | 'REVOKE'; generation: string | null} | null; open: string | null; onOpen: (id: string | null) => void;
   onAsk: (kind: 'ROTATE' | 'REVOKE', button: HTMLButtonElement) => void; onCancel: () => void; onConfirm: () => void;
-  feedbackRef?: RefObject<HTMLDivElement | null>; confirmRef?: RefObject<HTMLDivElement | null>; resetRef?: RefObject<HTMLButtonElement | null>; revokeRef?: RefObject<HTMLButtonElement | null>};
+  feedbackRef?: RefObject<HTMLParagraphElement | null>; confirmRef?: RefObject<HTMLDivElement | null>; resetRef?: RefObject<HTMLButtonElement | null>; revokeRef?: RefObject<HTMLButtonElement | null>};
 
-/** Add to calendar (board E-Calendar): the link card with its status chip, what it does, the keep-it-private note and the
- * one primary action; the setup steps per calendar app; Reset and Revoke, each reviewed first. Same client owner. */
+/** Add shifts to your calendar (board E-Calendar): "Your calendar link" with its status chip, the keep-it-private note,
+ * the one-time link and the card's one main action; the setup steps per calendar app; Manage link (Get a new link, Turn off
+ * link), each reviewed first. Every message about the link is the card's own status line, present from the first render.
+ * Same client owner: the last status stays on screen while a check or a command runs. */
 export function EmployeeCalendarB({status, url, paused, busy, notice, pendingKind, onCommand, onCopy, onRetry, confirmation, open, onOpen, onAsk, onCancel, onConfirm, feedbackRef, confirmRef, resetRef, revokeRef}: CalendarBProps) {
-  const available = !paused && status && 'authority' in status, active = available && status.state === 'active', unknown = !!pendingKind;
+  const available = !paused && status && 'authority' in status, active = available && status.state === 'active';
+  // A request whose result is unknown, once nothing is running: only Retry original request is offered.
+  const recovering = !!pendingKind && !busy;
   const copy = accountCopy(usePortalLang()), t = copy.calendar, c = copy.common;
   const back = useAccountBack({href: '/app/more', label: c.more});
-  const currentUrl = active ? url : null, confirmationCurrent = active && !busy && !unknown && confirmation && confirmation.generation === status.generation;
+  // The button pressed last keeps its place and focus while its command runs (aria-disabled, no second press).
+  const [pressed, setPressed] = useState<string | null>(null);
+  const currentUrl = active ? url : null, confirmationCurrent = active && !busy && !recovering && confirmation && confirmation.generation === status.generation;
   // Final polish, round 2 (M2): a setting's state in a card header has one look, the chip: teal while it is on ("Active",
   // "On"), grey while it is off or unavailable, as on Alerts on this device. (Final review C, row 16, drew "Off" as words.)
   const chip = !available ? null : active ? <BChip tone="teal">{t.active}</BChip> : <BChip>{status.state === 'revoked' ? t.turnedOff : t.off}</BChip>;
+  // One line for every message: the state while there is no status to show, else the latest event (one per event).
+  const line = paused ? t.paused : busy && !notice ? t.saving : !status ? t.checking : !available ? status.state === 'unauthorized' ? t.unauthorized : t.failed : notice;
+  // The card's standing explanation, while no event message says it already.
+  const standing = !available || notice ? null : recovering ? t.unknown : active ? currentUrl ? null : t.shownOnce : status.state === 'revoked' ? t.revoked : null;
+  const main = !available ? null : busy ? pressed ? {label: pressed, run: () => {}} : null
+    : recovering ? {label: t.retry, run: onRetry}
+    : active ? currentUrl ? {label: t.copy, run: onCopy} : null
+    : status.canIssue ? {label: t.create, run: () => onCommand('ISSUE')} : null;
   return <BScreen back>
     <BHero back={back} title={t.title} titleId="b-calendar-title" sub={t.sub} />
     <BStack>
-      <section className="b-card" aria-labelledby="b-calendar-heading" aria-busy={busy}>
+      <section className="b-card" aria-labelledby="b-calendar-heading">
         <div className="b-card__h"><h2 id="b-calendar-heading">{t.subscription}</h2>{chip}</div>
         <div className="eb-body">
-          {paused ? <p className="b-state" role="status">{t.paused}</p> : busy ? <p className="b-state" role="status">{t.saving}</p> : !status ? <p className="b-state" role="status">{t.checking}</p> : !available ? <>
-            <p className="b-state" role="status">{status.state === 'unauthorized' ? t.unauthorized : t.failed}</p>
-            {status.state === 'unauthorized' ? <BButtonLink href="/login" kind="teal" full>{c.signIn}</BButtonLink> : <BRetryButton kind="quiet" full onClick={onRetry}>{c.tryAgain}</BRetryButton>}
-          </> : <>
-            {/* Phase 9 (spec 2.2): privacy information is the kit's teal callout with ShieldCheck (no circle in a tint). */}
-            <BCallout tone="teal" icon="privacy" title={t.privateTitle}>{t.privateText}</BCallout>
-            {active && <p className="eb-help-note">{t.calendarDelay} <Link className="eb-help-note__a" href="/app/schedule">{t.currentSchedule}</Link></p>}
-            {unknown ? <p className="eb-para">{t.unknown}</p>
-              : active ? currentUrl ? <div className="eb-in">
-                <label className="eb-label" htmlFor="b-calendar-link">{t.linkLabel}</label>
-                <textarea className="eb-input eb-input--area" id="b-calendar-link" readOnly spellCheck={false} autoComplete="off" value={currentUrl} rows={3} aria-describedby="b-calendar-link-hint" onFocus={event => {
-                  const field = event.currentTarget; field.select();
-                  requestAnimationFrame(() => { if (document.activeElement === field) field.select(); });
-                }} />
-                <p className="eb-hint" id="b-calendar-link-hint">{t.linkHint}</p>
-              </div> : <p className="eb-para">{t.shownOnce}</p>
-              : status.state === 'revoked' ? <p className="eb-para">{t.revoked}</p> : null}
-            {!status.canIssue && !active ? <p className="eb-para">{t.noLocation}</p> : null}
-          </>}
-          {available && !busy && !unknown ? active ? currentUrl ? <BButton kind="teal" big full onClick={onCopy}>{t.copy}</BButton> : null
-            : status.canIssue ? <BButton kind="teal" big full onClick={() => onCommand('ISSUE')}>{t.create}</BButton> : null : null}
+          {/* Phase 9 (spec 2.2): privacy information is the kit's teal callout with ShieldCheck (no circle in a tint). */}
+          {available ? <BCallout tone="teal" icon="privacy" title={t.privateTitle}>{t.privateText}</BCallout> : null}
+          {currentUrl ? <CalendarLinkField id="b-calendar-link" label={t.linkLabel} hint={t.linkHint} url={currentUrl} /> : null}
+          {standing ? <p className="eb-para">{standing}</p> : null}
+          {available && !status.canIssue && !active ? <p className="eb-para">{t.noLocation}</p> : null}
+          <p ref={feedbackRef} id="b-calendar-status" className="eb-para eb-live" role="status" tabIndex={-1}>{line}</p>
+          {main ? <BButton kind="teal" big full keepFocus busy={busy} busyLabel={t.saving} onClick={() => { setPressed(main.label); main.run(); }}>{main.label}</BButton>
+            : status && !paused && !available ? status.state === 'unauthorized' ? <BButtonLink href="/login" kind="teal" full>{c.signIn}</BButtonLink> : <BRetryButton kind="teal" full onClick={onRetry}>{c.tryAgain}</BRetryButton> : null}
         </div>
+        {active ? <p className="eb-help-note">{t.calendarDelay} <Link className="eb-help-note__a" href="/app/schedule">{t.currentSchedule}</Link></p> : null}
       </section>
-      <div ref={feedbackRef} tabIndex={-1} className={notice && !paused ? 'eb-feedback' : 'eb-feedback eb-feedback--empty'}>
-        {notice && !paused ? <BCallout tone="teal" role="status">{notice}</BCallout> : null}
-        {unknown && !paused && !busy && available ? <BButton kind="quiet" full onClick={onRetry}>{t.retry}</BButton> : null}
-      </div>
-      {available && !busy ? <>
+      {available ? <>
         <BCard title={t.providers} id="b-calendar-providers">
           <ul className="b-list">{CALENDAR_PROVIDERS.map(provider => {
             const expanded = open === provider.id, said = t.provider[provider.id];
@@ -194,12 +193,9 @@ export function EmployeeCalendarB({status, url, paused, busy, notice, pendingKin
         {confirmationCurrent ? <div ref={confirmRef} id="b-calendar-link-confirmation" className="b-card" role="group" aria-labelledby="b-calendar-confirm-title" tabIndex={-1}>
           <div className="b-card__h"><h2 id="b-calendar-confirm-title">{confirmation.kind === 'ROTATE' ? t.rotateTitle : t.revokeTitle}</h2></div>
           <div className="eb-body"><p className="eb-para">{confirmation.kind === 'ROTATE' ? t.rotateText : t.revokeText}</p>
-            <div className="eb-btns"><BButton kind="quiet" onClick={onCancel}>{t.keep}</BButton><button type="button" className="b-btn eb-btn-danger" onClick={onConfirm}>{confirmation.kind === 'ROTATE' ? t.newLink : t.turnOff}</button></div></div>
-        </div> : active && !unknown ? <div className="eb-manage">
-          {status.canIssue ? <button ref={resetRef} type="button" className="eb-textbtn eb-textbtn--danger" aria-controls="b-calendar-link-confirmation" aria-expanded={false} onClick={event => onAsk('ROTATE', event.currentTarget)}>{t.newLink}</button> : null}
-          {status.canIssue ? <p className="b-note">{t.oldStops}</p> : null}
-          <button ref={revokeRef} type="button" className="eb-textbtn" aria-controls="b-calendar-link-confirmation" aria-expanded={false} onClick={event => onAsk('REVOKE', event.currentTarget)}>{t.turnOff}</button>
-        </div> : null}
+            <div className="eb-btns"><BButton kind="quiet" onClick={onCancel}>{t.keep}</BButton><button type="button" className="b-btn eb-btn-danger" onClick={() => { setPressed(null); onConfirm(); }}>{confirmation.kind === 'ROTATE' ? t.newLink : t.turnOff}</button></div></div>
+        </div> : active && !recovering ? <CalendarManageCard title={t.manage} newLink={t.newLink} newLinkSub={t.newLinkSub} turnOff={t.turnOff} canIssue={status.canIssue} busy={busy}
+          onAsk={onAsk} resetRef={resetRef} revokeRef={revokeRef} /> : null}
       </> : null}
     </BStack>
   </BScreen>;
