@@ -8,7 +8,7 @@ export type ReportHours={id:string;name:string;recordedNanoseconds:string;breakN
 export type ReportSchedule={id:string;employeeId:string;locationId:string;locationName:string;positionId:string|null;positionName:string|null;
   date:string;startTime:string;endTime:string;startZone?:string;endZone?:string;revisionId:string;revisionNumber:number;isCalloutApproved:boolean};
 export type ReportRequest={id:string;kind:'TIME_OFF'|'EXCHANGE'|'CALLOUT';employeeId:string;employeeName:string;status:string;
-  date:string;endDate:string;createdAt:string;locationId:string|null};
+  date:string;endDate:string;createdAt:string;locationId:string|null;locationName?:string};
 export type ReportChange={id:string;requestId:string;requestKind:'EXCHANGE'|'CALLOUT';eventKind:string;requestRevision:number;
   createdAt:string;sourceDate:string;employeeId:string;outcomeMode:string|null;kind:'COVERAGE'|'SWAP'|'UNKNOWN'};
 export type ReportPublication={id:string;revisionNumber:number;createdAt:string;sourceType:string};
@@ -22,6 +22,7 @@ export type PeriodReports={
   attendance:{state:'ready'|'limited';groups:AttendanceGroup[];limitations:ComparisonLimitation[];unavailableEmployeeIds:string[]};
   overtime:{state:'unavailable';reason:string};
   callouts:ReportRequest[];shiftChanges:ReportChange[];timeOff:ReportRequest[];
+  timeOffSubmitted:ReportRequest[];
   coverageReliability:{completedCoverageRequests:number;observedCoverageRequests:number;unclassifiedEvents:number;score:null;definition:string};
   scheduleStability:{revisionCount:number;revisions:ReportPublication[];score:null;definition:string};
   approvals:{employeeId:string;employeeName:string;state:TimecardItem['state'];revision:number;issueCount:number;sourceHash:string}[];
@@ -44,7 +45,8 @@ function schedule(v:unknown):ReportSchedule{
 function request(v:unknown):ReportRequest{
   if(!record(v)||!text(v.id)||!['TIME_OFF','EXCHANGE','CALLOUT'].includes(String(v.kind))||!text(v.employeeId)||!text(v.employeeName)||
     !['PENDING','APPROVED','DENIED','CANCELLED','OPEN','EMPLOYEE_PENDING','MANAGER_PENDING','EXPIRED'].includes(String(v.status))||
-    !date(v.date)||!date(v.endDate)||!at(v.createdAt)||!nullable(v.locationId))throw new Error('Invalid request source');
+    !date(v.date)||!date(v.endDate)||!at(v.createdAt)||!nullable(v.locationId)||
+    (v.locationName!==undefined&&!text(v.locationName)))throw new Error('Invalid request source');
   return v as ReportRequest;
 }
 function change(v:unknown):ReportChange{
@@ -160,13 +162,20 @@ export function projectReports(value:unknown):PeriodReports{
   }
   const coverage=changes.filter(e=>e.requestKind==='EXCHANGE'&&e.kind==='COVERAGE');
   const completedCoverageRequests=new Set(coverage.filter(e=>e.eventKind==='COMPLETED').map(e=>e.requestId)).size;
+  const timeOffRequests=requests.filter(r=>r.kind==='TIME_OFF');
+  const timeOffSubmitted=timeOffRequests.filter(r=>{
+    const submitted=Temporal.Instant.from(r.createdAt).epochNanoseconds;
+    return submitted>=first&&submitted<after;
+  });
   return {state:'ready',version:1,workspaceId:value.workspaceId,timeZone:value.timeZone,observedAt:value.observedAt,period,
     summary:{employeeCount:cards.length,entryCount,recordedNanoseconds:recorded.toString(),breakNanoseconds:breakTime.toString()},
     hoursByEmployee:[...byEmployee.values()],hoursByLocation:[...byLocation.values()],hoursByPosition:[...byPosition.values()],scheduleVsActual,
     scheduledByDay:{state:planComplete?'complete':'unpublished',basis:'latest_published_elapsed_v1',rows:[...dailyPlan.values()].sort((a,b)=>a.employeeId.localeCompare(b.employeeId)||a.date.localeCompare(b.date)).map(({nanoseconds,...day})=>({...day,scheduledNanoseconds:!planComplete||day.unresolvedScheduleCount?null:nanoseconds.toString()}))},
     attendance:{state:limitations.length||unavailableEmployeeIds.length?'limited':'ready',groups,limitations,unavailableEmployeeIds},
     overtime:{state:'unavailable',reason:'Overtime needs your pay rules and employee classifications. Hours here aren’t payroll hours.'},
-    callouts:requests.filter(r=>r.kind==='CALLOUT'),timeOff:requests.filter(r=>r.kind==='TIME_OFF'),shiftChanges:changes,
+    callouts:requests.filter(r=>r.kind==='CALLOUT'),
+    timeOff:timeOffRequests.filter(r=>r.date<=period.endDate&&r.endDate>=period.startDate),
+    timeOffSubmitted,shiftChanges:changes,
     coverageReliability:{completedCoverageRequests,observedCoverageRequests:new Set(coverage.map(e=>e.requestId)).size,
       unclassifiedEvents:changes.filter(e=>e.requestKind==='EXCHANGE'&&e.kind==='UNKNOWN').length,score:null,
       definition:'Coverage requests in this period and how many were filled. A count, not a reliability score.'},

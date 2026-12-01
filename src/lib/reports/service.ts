@@ -49,11 +49,14 @@ const reportSql=`WITH cards AS MATERIALIZED (${timecardReadSql}), calendar AS MA
  SELECT jsonb_build_object('id',t.id,'kind','TIME_OFF','employeeId',t.employee_id,'employeeName',trim(e.first_name||' '||e.last_name),
  'status',t.status,'date',t.start_date::text,'endDate',t.end_date::text,'createdAt',t.created_at::text,'locationId',NULL) AS value
  FROM time_off_requests t JOIN employees e ON e.id=t.employee_id JOIN locations l ON l.id=e.primary_location_id
- WHERE l.workspace_id=$1 AND t.start_date<=$5::date AND t.end_date>=$4::date
+ CROSS JOIN bounds b
+ WHERE l.workspace_id=$1 AND (
+   (t.start_date<=$5::date AND t.end_date>=$4::date) OR (t.created_at>=b.first_at AND t.created_at<b.after_at)
+ )
  UNION ALL
  SELECT jsonb_build_object('id',c.id,'kind','CALLOUT','employeeId',c.employee_id,'employeeName',trim(e.first_name||' '||e.last_name),
  'status',c.status,'date',COALESCE(c.source_terms->>'date',sh.date::text),'endDate',COALESCE(c.source_terms->>'date',sh.date::text),
- 'createdAt',c.created_at::text,'locationId',s.location_id)
+ 'createdAt',c.created_at::text,'locationId',s.location_id,'locationName',l.name)
  FROM shift_callouts c JOIN employees e ON e.id=c.employee_id JOIN shifts sh ON sh.id=c.shift_id
  JOIN schedules s ON s.id=sh.schedule_id JOIN locations l ON l.id=s.location_id
  WHERE l.workspace_id=$1 AND COALESCE(c.source_terms->>'date',sh.date::text) BETWEEN $4::text AND $5::text

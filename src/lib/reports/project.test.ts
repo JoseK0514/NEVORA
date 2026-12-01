@@ -56,6 +56,15 @@ describe('D4 report definitions and provenance',()=>{
     const report=projectReports({...data,cards:[],schedules:[]});
     expect(report.summary.recordedNanoseconds).toBe('0');expect(report.hoursByEmployee).toEqual([]);
   });
+  it('separates time off submitted during the business week from time off taken in the week',()=>{
+    const base={kind:'TIME_OFF',employeeId:'E1',employeeName:'Avery',status:'PENDING',locationId:null};
+    const future={...base,id:'future',date:'2026-10-05',endDate:'2026-10-06',createdAt:'2026-09-21T04:00:00Z'};
+    const overlap={...base,id:'overlap',date:'2026-09-23',endDate:'2026-09-23',createdAt:'2026-09-21T03:59:59Z'};
+    const nextWeek={...future,id:'next',createdAt:'2026-09-28T04:00:00Z'};
+    const report=projectReports({...data,requests:[future,overlap,nextWeek]});
+    expect(report.timeOffSubmitted.map(request=>request.id)).toEqual(['future']);
+    expect(report.timeOff.map(request=>request.id)).toEqual(['overlap']);
+  });
   it('counts approved coverage outcomes using distinct historical request identity',()=>{
     const event={id:'C1',requestId:'X1',requestKind:'EXCHANGE',eventKind:'COMPLETED',requestRevision:2,createdAt:'2026-09-23T12:00:00Z',sourceDate:'2026-09-22',employeeId:'E1',outcomeMode:'AUTOMATIC',kind:'COVERAGE'};
     expect(projectReports({...data,changes:[event,{...event,id:'C2',requestRevision:3}]}).coverageReliability.completedCoverageRequests).toBe(1);
