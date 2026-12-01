@@ -139,9 +139,14 @@ it('recovers a mobile time-off submission after reload and identifies timezone b
   await page.getByText('No saved request was found. Enter the details again to send it.',{exact:true}).waitFor();
   expect(await page.getByLabel('Reason (optional)',{exact:true}).inputValue()).toBe('');
   await fill(first,'Fictional note entered again');
+  const committing=page.waitForResponse((response:{url():string;request():{method():string}})=>
+   response.url()===formPath&&response.request().method()==='POST');
   await send().click();
-  await page.getByRole('heading',{name:'Request recorded',exact:true}).waitFor();
+  const commitResponse=await committing;
+  expect(await commitResponse.text()).toContain('"state":"complete","requestId":"'+firstId+'"');
   expect(await count()).toEqual([{id:firstId}]);
+  try{await page.getByRole('heading',{name:'Request recorded',exact:true}).waitFor();}
+  catch(error){await page.screenshot({path:resolve(evidence,'retry-receipt-failed.png')});throw error;}
   await page.getByRole('button',{name:'Make another request',exact:true}).click();
   await fill(second,'Second fictional request');
   drop='after';
