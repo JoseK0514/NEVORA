@@ -192,7 +192,9 @@ export function EditLocationForm({ location, action, readCurrent, words: givenWo
               <li>{saved.active ? <div className="c-row c-row--one c-setb-linkrow">
                 <span className="c-row__main"><Link className="c-row__title c-setb-rowlink" href={clockerHref}>{t.clockerLink}</Link></span>
                 <span className="c-row__trail"><button type="button" className="c-btn c-btn--secondary c-btn--sm c-setb-copy" onClick={copyLink} aria-label={t.copyLink}>{t.copy}</button></span>
-              </div> : <CorpRow title={t.clockerLink} value={status.unavailableInactive} valueTone="soft" one />}</li>
+              </div> : <CorpRow title={t.clockerLink} value={status.unavailableInactive} valueTone="soft" one />}
+                <p role="status" className={copyStatus ? "c-setb-cardnote" : "c-sr"}>{saved.active ? copyStatus : ""}</p>
+              </li>
               <li><CorpRow href="/app/schedule/settings#coverage-staffing" title={t.staffing} value={staffing ?? t.notSet} valueTone="soft" one chevron /></li>
               <li>{eligible?.length ? <details>
                 <summary className="c-row c-row--one"><span className="c-row__main"><span className="c-row__title">{t.whoCanWork}</span></span>
@@ -204,7 +206,7 @@ export function EditLocationForm({ location, action, readCurrent, words: givenWo
           </FieldErrors>
         </fieldset>
         {dirty && notice !== "check" && !confirmation ? <CorpFormFooter><button type="submit" className="c-btn" disabled={Boolean(pending)}><ButtonLabel pending={Boolean(pending)} idle={t.save} busy={pending === "checking" ? rt.checking : t.saving} /></button></CorpFormFooter> : null}
-        <p role="status" className="c-sr">{dirty ? t.unsaved : t.saved}{copyStatus ? `. ${copyStatus}` : ""}</p>
+        <p role="status" className="c-sr">{dirty ? t.unsaved : t.saved}</p>
         <noscript><p className="c-setb-cardnote">{t.noScript}</p></noscript>
         {/* Leaving with edits that are not saved asks first (Nov 21, 2026). */}
         <DiscardGuard dirty={dirty} lang={lang} />
@@ -215,7 +217,7 @@ export function EditLocationForm({ location, action, readCurrent, words: givenWo
           <p className="b-discard__s" id="retire-detail">{rt.consequence}</p>
           <div className="b-discard__acts">
             <button type="button" ref={keep} className="b-btn b-btn--quiet b-discard__keep" onClick={keepActive}>{rt.keep(wordPresetId === "restaurant")}</button>
-            <button type="button" className="b-btn b-btn--quiet b-discard__go" aria-label={rt.deactivateName(saved.name)} onClick={() => void save(confirmation)}>{rt.deactivate}</button>
+            <button type="button" className="b-btn b-btn--quiet b-discard__go" onClick={() => void save(confirmation)}>{rt.deactivate(saved.name)}</button>
           </div>
         </div>}
       </QuietSheet>

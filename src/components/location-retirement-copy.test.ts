@@ -17,8 +17,8 @@ it("gives every server retirement blocker its localized recovery action", () => 
 });
 
 it("names the location in the confirmation action and keeps natural Spanish wording", () => {
-  expect(copy.en.deactivateName("Condado")).toBe("Deactivate Condado");
-  expect(copy.es.deactivateName("Condado")).toBe("Desactivar Condado");
+  expect(copy.en.deactivate("Condado")).toBe("Deactivate Condado");
+  expect(copy.es.deactivate("Condado")).toBe("Desactivar Condado");
   expect(copy.es.keep(false)).toBe("Mantener activa");
   expect(copy.es.keep(true)).toBe("Mantener activo");
 });

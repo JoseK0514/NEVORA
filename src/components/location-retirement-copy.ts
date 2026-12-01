@@ -18,7 +18,7 @@ const en = {
   confirm: (name: string) => `Deactivate ${name}?`,
   consequence: "The Clocker link will stop working here. Past schedules and time records will stay available.",
   keep: (_restaurant: boolean) => "Keep active",
-  deactivate: "Deactivate", deactivateName: (name: string) => `Deactivate ${name}`,
+  deactivate: (name: string) => `Deactivate ${name}`,
   blocked: (name: string) => `${name} can’t be deactivated yet`,
   resolve: "Review the work below before deactivating. Each link opens in a new tab so you can return to your edits.",
   blockers: {
@@ -29,7 +29,7 @@ const en = {
     TIME_CORRECTIONS: "Review pending time corrections",
     SHIFT_REQUESTS: "Review pending shift requests",
   },
-  inactive: (name: string) => `${name} is inactive`,
+  inactive: (name: string) => `Deactivated ${name}`,
   history: "The Clocker link is unavailable. Past schedules and time records are kept.",
   check: "Check again", checking: "Checking saved details…",
   unknown: "Saved details unavailable", checkFirst: "Your entries are kept. Check the saved details before trying again.",
@@ -41,7 +41,7 @@ const es: typeof en = {
   confirm: name => `¿Desactivar ${name}?`,
   consequence: "El enlace de Clocker dejará de funcionar aquí. Los horarios y registros de tiempo anteriores seguirán disponibles.",
   keep: restaurant => restaurant ? "Mantener activo" : "Mantener activa",
-  deactivate: "Desactivar", deactivateName: name => `Desactivar ${name}`,
+  deactivate: name => `Desactivar ${name}`,
   blocked: name => `No se puede desactivar ${name} todavía`,
   resolve: "Revisa los pendientes antes de desactivar. Cada enlace abre en otra pestaña para que puedas volver a tus cambios.",
   blockers: {
