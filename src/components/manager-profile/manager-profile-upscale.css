@@ -141,3 +141,13 @@
 @media (max-width: 767px) {
   :is(#q-root, html) .premium-manager-profile .pmp-language__seg { max-width: none; }
 }
+
+/* Round 4 review (Dec 1, 2026): English/Español are 36px pills inside the 44px track; each one's touch area now covers the
+ * track's height (the Employee Profile's switch already does this), so a thumb on the track's edge still picks a language. */
+:is(#q-root, html) .premium-manager-profile .pmp-language__seg > button { position: relative; }
+:is(#q-root, html) .premium-manager-profile .pmp-language__seg > button::after { content: ""; position: absolute; inset: -4px 0; }
+/* Round 4 review (Dec 1, 2026): the language hint and English/Español were set in pixels, so at a larger text size they
+ * stayed small while the rest of Profile grew. They follow the text size now, and the track grows with them. */
+:is(#q-root, html) .app-shell .premium-manager-profile .pmp-language .q-rt i { font-size: 0.8125rem; line-height: 1.125rem; }
+:is(#q-root, html) .app-shell .premium-manager-profile .pmp-language__seg { height: auto !important; min-height: var(--b-seg-h, 44px); }
+:is(#q-root, html) .app-shell .premium-manager-profile .pmp-language__seg > button { height: auto !important; min-height: var(--b-seg-item-h, 36px); font-size: 0.9375rem; line-height: 1.25rem; padding-block: 6px; }
