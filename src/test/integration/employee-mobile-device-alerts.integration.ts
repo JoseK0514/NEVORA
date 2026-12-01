@@ -42,6 +42,10 @@ it('integrates own current-device enrollment, protected cleanup and mobile state
    await context.route('**/*',async(route:{request():{url():string};continue():Promise<void>;abort():Promise<void>})=>{const url=new URL(route.request().url());if(['http:','https:'].includes(url.protocol)&&url.origin!==new URL(origin).origin){errors.push({engine,stage,message:'External request blocked: '+url.origin,expected:false});await route.abort();}else await route.continue();});
    const panel=page.locator('.em-device:visible, .b-screen:visible .b-stack:has(#b-device-card-title)');
    const state=(value:string)=>page.locator('[data-device-state="'+value+'"]:visible').waitFor();
+   const visibleNav=async()=>{
+    const nav=page.locator('.mobile-nav:visible');
+    return await nav.count()?nav.boundingBox():null;
+   };
    const shot=async(name:string)=>{const file=engine+'-'+name+'.png';await page.screenshot({path:evidence+'/'+file,fullPage:false,style:'nextjs-portal {visibility:hidden;}'});captures.push(file);};
    const counts=()=>page.evaluate('window.__deviceCounts()') as Promise<{prompts:number;subscribes:number;owns:number}>;
    // Board E-NotificationSettings: Alerts opens from Notifications' "Settings" link and goes back to Notifications.
@@ -75,7 +79,7 @@ it('integrates own current-device enrollment, protected cleanup and mobile state
     expect(capability.width).toBe(844);expect(capability.height).toBe(390);expect(capability.coarse).toBe(true);expect(capability.teal.trim()).not.toBe('');expect(await page.locator('#employee-mobile').getAttribute('data-employee-mobile')).toBe('true');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     const measured=await panel.locator('.em-device-body > p, .b-notice__s').first().evaluate(measureRenderedContrast);contrasts.push({engine,theme,width:844,ratio:measured.ratio});expect(measured.ratio).toBeGreaterThanOrEqual(4.5);const boxes=[];
     for(const control of [panel.getByRole('button',{name:'Turn off alerts',exact:true})]){
-     await control.evaluate((el:HTMLElement)=>el.scrollIntoView({block:'center'}));const box=await control.boundingBox(),nav=await page.locator('.mobile-nav:visible').boundingBox();if(nav){expect(nav.y).toBeGreaterThanOrEqual(0);expect(nav.y+nav.height).toBeLessThanOrEqual(391);}expect(box!.width).toBeGreaterThanOrEqual(44);expect(box!.height).toBeGreaterThanOrEqual(44);expect(box!.y).toBeGreaterThanOrEqual(0);expect(box!.y+box!.height).toBeLessThanOrEqual((nav?.y??390)+1);boxes.push({text:await control.innerText(),box,nav});await shot(theme+'-coarse-landscape-'+boxes.length);
+     await control.evaluate((el:HTMLElement)=>el.scrollIntoView({block:'center'}));const box=await control.boundingBox(),nav=await visibleNav();if(nav){expect(nav.y).toBeGreaterThanOrEqual(0);expect(nav.y+nav.height).toBeLessThanOrEqual(391);}expect(box!.width).toBeGreaterThanOrEqual(44);expect(box!.height).toBeGreaterThanOrEqual(44);expect(box!.y).toBeGreaterThanOrEqual(0);expect(box!.y+box!.height).toBeLessThanOrEqual((nav?.y??390)+1);boxes.push({text:await control.innerText(),box,nav});await shot(theme+'-coarse-landscape-'+boxes.length);
     }
     landscapes.push({engine,theme,capability,boxes});expect(await page.evaluate(()=>matchMedia('(pointer:coarse)').matches)).toBe(true);
    }
@@ -91,7 +95,7 @@ it('integrates own current-device enrollment, protected cleanup and mobile state
     expect(await page.evaluate(()=>matchMedia('(pointer:coarse)').matches&&document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
     const guidance=panel.locator('.em-device-feedback p[role="status"], .eb-feedback [role="status"]');expect(await guidance.innerText()).toContain('block NEVORA notifications');expect((await guidance.evaluate(measureRenderedContrast)).ratio).toBeGreaterThanOrEqual(4.5);
     const retry=panel.getByRole('button',{name:'Retry turn off',exact:true});await retry.scrollIntoViewIfNeeded();await retry.evaluate((el:HTMLElement)=>{const nav=document.querySelector('.mobile-nav');const bottom=nav?.checkVisibility()?nav.getBoundingClientRect().top:innerHeight;window.scrollBy(0,Math.max(0,el.getBoundingClientRect().bottom-bottom+16));});
-    const box=await retry.boundingBox(),nav=await page.locator('.mobile-nav:visible').boundingBox();expect(box!.width).toBeGreaterThanOrEqual(44);expect(box!.height).toBeGreaterThanOrEqual(44);expect(box!.y).toBeGreaterThanOrEqual(0);expect(box!.y+box!.height).toBeLessThanOrEqual((nav?.y??size.height)+1);
+    const box=await retry.boundingBox(),nav=await visibleNav();expect(box!.width).toBeGreaterThanOrEqual(44);expect(box!.height).toBeGreaterThanOrEqual(44);expect(box!.y).toBeGreaterThanOrEqual(0);expect(box!.y+box!.height).toBeLessThanOrEqual((nav?.y??size.height)+1);
     await shot('cleanup-pending-'+theme+'-'+size.width+'-text200');
    }
    await page.setViewportSize({width:390,height:844});await page.evaluate(()=>{document.documentElement.style.fontSize='100%';document.documentElement.dataset.textStep='100';window.scrollTo(0,0);});record('Pending turn-off shows its immediate settings safeguard after passive recovery, with readable contrast, reflow and reachable44px retry at200% in portrait/landscape');
