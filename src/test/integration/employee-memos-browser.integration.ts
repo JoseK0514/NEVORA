@@ -93,6 +93,7 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
     await segments.getByRole('link',{name:'People',exact:true}).click();
     const directorySearch = owner.getByRole('searchbox',{name:'Search by name or employee ID'});
     expect(await directorySearch.getAttribute('placeholder')).toBe('Name or ID');
+    expect(await directorySearch.getAttribute('aria-label')).toBe('Search by name or employee ID');
     await directorySearch.fill('QAPEER');
     await directorySearch.press('Enter');
     await owner.getByRole('link',{name:/Álex Rivera.*Northside West Office.*QAPEER/}).waitFor();
@@ -169,7 +170,9 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
     await owner.getByText('Sent',{exact:true}).first().waitFor();
     await owner.getByRole('link',{name:'Employee history'}).click();
     await owner.getByRole('heading',{name:'With memo history'}).waitFor();
-    await owner.getByRole('link',{name:'Fictional coaching follow-up'}).waitFor();
+    const historyLink = owner.locator('#memos-history').getByRole('link',{name:/^Fictional coaching follow-up, .+, Sent$/});
+    await historyLink.waitFor();
+    expect(await historyLink.locator('[aria-hidden="true"]').first().textContent()).toBe('Fictional coaching follow-up');
     const newMemo = owner.locator('#memos-history').getByRole('link',{name:'New memo'});
     expect((await newMemo.evaluate(measureRenderedContrast)).ratio).toBeGreaterThanOrEqual(4.5);
     const aligned = await owner.locator('#memo-employee-workspace').evaluate((surface:HTMLElement)=>{
@@ -184,7 +187,7 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
     await segments.getByRole('link',{name:'All',exact:true}).click();
     await owner.getByRole('link',{name:'Fictional coaching follow-up'}).waitFor();
     await shot(owner,'owner-all-desktop');
-    await owner.getByRole('link',{name:'Templates',exact:true}).click();
+    await segments.getByRole('link',{name:'Presets',exact:true}).click();
     await owner.getByRole('link',{name:'Edit Coaching follow-up',exact:true}).click();
     await owner.getByLabel('Template name').fill('Coaching check-in');
     await owner.getByRole('button',{name:'Save template'}).click();

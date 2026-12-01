@@ -98,6 +98,7 @@ function OwnerActions({ memo, lang, proof }: { memo: MemoDetail; lang: AuthLang;
   const t = (en: string, es: string) => memoText(lang,en,es);
   const intent = (action: 'review'|'replace'|'withdraw'|'restrict') => createMemoIntent(proof,action,memo.id,memo.revision);
   if (memo.restricted) return null;
+  const withdrawLabel = t('Withdraw memo','Retirar memorando');
   return <CorpCard id="memo-management" label={t('Manage memo','Gestionar memorando')}>
     <CorpBody><div className="memo-stack">
       {memo.state==='issued' && <>
@@ -111,7 +112,7 @@ function OwnerActions({ memo, lang, proof }: { memo: MemoDetail; lang: AuthLang;
             <div className="memo-actions"><button type="submit" className="memo-button memo-button--secondary">{t('Start replacement draft','Crear borrador de reemplazo')}</button></div>
           </MemoForm>
         </details>
-        <details className="memo-fold"><summary>{t('Withdraw memo','Retirar memorando')}</summary>
+        <details className="memo-fold"><summary aria-label={withdrawLabel}><span aria-hidden="true">{withdrawLabel}</span></summary>
           <MemoForm intent={intent('withdraw')} lang={lang}>
             <p>{t('The withdrawn memo and your reason stay in the employee’s history.','El memorando retirado y el motivo quedarán en el historial del empleado.')}</p>
             <MemoInput name="note" label={t('Reason shown to employee','Motivo visible para el empleado')} max={4000} area required />

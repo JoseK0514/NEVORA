@@ -88,7 +88,6 @@ function PeopleSearch({ lang, search, template, selected, resultsShown, picking 
     {template && <input type="hidden" name="template" value={template} />}
     {selected && <input type="hidden" name="employee" value={selected} />}
     <label className="memo-search-field" htmlFor={inputId}>
-      <span className="c-sr">{label}</span>
       <MagnifyingGlassIcon size={18} weight="bold" aria-hidden="true" />
       <EmployeeSearchInput id={inputId} query={search} label={label}
         placeholder={t('Name or ID','Nombre o ID')} maxLength={100} autoComplete="off" />
@@ -177,12 +176,18 @@ async function EmployeesTab({ lang, proof, query, selected, directory }: {
           </CorpButtonLink>}
         </div>}
         <h2 className="memo-history-title" id="memo-history-title">{historyTitle}</h2>
-        {history?.rows.length ? <CorpRows>{history.rows.map(memo=><li key={memo.id}>
-          <CorpRow bold href={memoHref(ownerMemos+'/'+memo.id,{ from:memoHistoryOrigin,q:search,peoplePage:peoplePage || undefined,page:page || undefined })}
-            prefetch={false} title={memo.subject} detail={<time dateTime={memo.issuedAt ?? memo.updatedAt}>
-              {memoDate(memo.issuedAt ?? memo.updatedAt,lang,history.zone)}</time>}
-            trail={<span className="memo-history-status">{memoStatus(memo,lang)}</span>} chevron />
-        </li>)}</CorpRows> : <CorpBody>{selected
+        {history?.rows.length ? <CorpRows>{history.rows.map(memo=>{
+          const timestamp = memo.issuedAt ?? memo.updatedAt;
+          const date = memoDate(timestamp,lang,history.zone);
+          const status = memoStatus(memo,lang);
+          return <li key={memo.id}>
+            <CorpRow bold href={memoHref(ownerMemos+'/'+memo.id,{ from:memoHistoryOrigin,q:search,peoplePage:peoplePage || undefined,page:page || undefined })}
+              prefetch={false} label={`${memo.subject}, ${date}, ${status}`}
+              title={<span aria-hidden="true">{memo.subject}</span>}
+              detail={<time aria-hidden="true" dateTime={timestamp}>{date}</time>}
+              trail={<span className="memo-history-status" aria-hidden="true">{status}</span>} chevron />
+          </li>;
+        })}</CorpRows> : <CorpBody>{selected
           ? t('This employee has no issued memos.','Esta persona no tiene memorandos enviados.')
           : t('Select an employee to see their memo history.','Selecciona una persona para ver su historial de memorandos.')}</CorpBody>}
         {history && (page > 0 || history.more) && <CorpBody><Pages page={page} more={history.more} lang={lang}
