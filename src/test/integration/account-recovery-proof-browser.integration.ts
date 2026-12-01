@@ -276,8 +276,9 @@ it('edits contact details and changes passwords from Employee and Lead Profile o
      await guide.waitFor();
      expect(await guide.innerText()).toBe(calendarCopy.calendar.provider.apple.guide+calendarCopy.common.opensNewTab);
      expect(await guide.getAttribute('target')).toBe('_blank');
-     await calendar.locator('a[href="/app/profile"]:visible').click();
-     await page.waitForURL(origin+'/app/profile');
+     // Back carries the row's hash so Profile puts focus back on the Calendar row.
+     await calendar.locator('a[href="/app/profile#profile-calendar-link"]:visible').click();
+     await page.waitForURL(origin+'/app/profile#profile-calendar-link');
     }
     const schedule=origin+'/app/schedule?week='+week+'&day='+sunday;
     await page.goto(schedule);
