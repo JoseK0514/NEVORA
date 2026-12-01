@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { CaretDownIcon, CheckIcon } from "@phosphor-icons/react/ssr";
 import { unstable_rethrow } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import type { CatalogLocation } from "@/lib/data/locations";
 import { QuietSheet } from "./quiet/quiet-sheet";
 import { LOCATION_RETIREMENT_COPY, recoveryRoutes, type LocationSaveResult } from "./location-retirement-copy";
@@ -18,6 +18,7 @@ import { FieldB, ResultB, SwitchRowB } from "@/app/app/settings/settings-b-form"
 import { ButtonLabel, FieldErrors, useFieldErrors } from "@/app/app/settings/wave-c-form";
 
 type Draft = Pick<CatalogLocation, "name" | "shortName" | "active" | "address">;
+const subscribe = () => () => {};
 
 /** Edit location in Settings' Direction B form. Save shows once something changes;
  * a lost answer keeps the entries and asks to check Locations before trying again. */
@@ -34,6 +35,7 @@ export function EditLocationForm({ location, action, readCurrent, words: givenWo
 }) {
   const lang = usePortalLang();
   const t = LOCATION_FORMS_COPY[lang], words = givenWords ?? t.defaultWords;
+  const ready = useSyncExternalStore(subscribe, () => true, () => false);
   const status = lang === "es" && wordPresetId === "restaurant" ? RESTAURANT_STATUS_ES : t;
   const place = lower(words.location);
   const rt = LOCATION_RETIREMENT_COPY[lang];
@@ -177,7 +179,7 @@ export function EditLocationForm({ location, action, readCurrent, words: givenWo
     <>
       <form noValidate id="edit-location-form" onSubmit={submit} aria-busy={Boolean(pending)} className="c-card c-setb-form" aria-label={t.editPlace(place)}
         data-save-on-change="" data-dirty={dirty && notice !== "check" && !confirmation ? "" : undefined} {...handlers}>
-        <fieldset disabled={Boolean(pending)} className="c-setb-fieldset">
+        <fieldset disabled={!ready || Boolean(pending)} className="c-setb-fieldset">
           <input type="hidden" name="id" value={location.id} />
           <input type="hidden" name="expectedUpdatedAt" value={saved.updatedAt ?? ""} />
           <FieldErrors errors={errors}>
