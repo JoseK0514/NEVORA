@@ -18,6 +18,7 @@ rs.mock("next/link", () => ({
     createElement("a", { href, ...props }, children),
 }));
 rs.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: rs.fn() }),
   notFound: () => { throw new Error("notFound"); },
   redirect: (to: string) => { m.redirected.push(to); throw new Error("redirect " + to); },
 }));
@@ -319,11 +320,14 @@ it.each(['en', 'es'] as const)('reopening an inactive person shows their current
   m.actorRole = 'OWNER'; m.active = false; m.lang = lang;
   m.offboarding.mockResolvedValue({ state: 'ready', data: { timeZone: 'America/Puerto_Rico', items: [
     { kind: 'shift', id: 'future-other-location', date: '2030-10-10', location: 'Fictional Other' },
+    { kind: 'shift', id: 'held-reassignment', date: '2030-10-10', location: 'Fictional Other', publishWeek: '2030-10-07' },
     { kind: 'entry', id: 'old-open-entry', date: '2030-09-04', location: 'Fictional Main' },
     { kind: 'correction', id: 'pending-correction', date: '2030-09-04', location: null },
   ] } });
   const html = renderToStaticMarkup(await EmployeeProfilePage({ params: Promise.resolve({ employeeId: 'worker' }) }));
   expect(html).toContain('id="person-offboarding"');
+  expect(html).toContain('/app/schedule/publish?week=2030-10-07');
+  expect(html).toContain(lang==='en'?'Publish assignment changes':'Publicar cambios de asignación');
   expect(html).toContain('href="/app/schedule/edit?shiftId=future-other-location"');
   expect(html).toContain('href="/app/timecards?start=2030-09-02&amp;end=2030-09-08#timecard-worker"');
   expect(html).toContain('href="/app/timecards/corrections#correction-pending-correction"');
@@ -331,14 +335,16 @@ it.each(['en', 'es'] as const)('reopening an inactive person shows their current
   expect(html).toContain(lang === 'es' ? 'Seguimiento de la salida' : 'Offboarding follow-up');
   expect(m.offboarding).toHaveBeenCalledWith(expect.objectContaining({ employee: expect.objectContaining({ role: 'OWNER' }) }), 'worker');
 });
-it('shows verified empty and unavailable offboarding reads distinctly, only on inactive Owner overviews', async () => {
+it.each(['en', 'es'] as const)('shows verified empty and retryable unavailable offboarding reads distinctly in %s, only on inactive Owner overviews', async lang => {
   const page = () => EmployeeProfilePage({ params: Promise.resolve({ employeeId: 'worker' }) }).then(renderToStaticMarkup);
-  m.actorRole = 'OWNER'; m.active = false;
-  expect(await page()).toContain('No future assignments');
+  m.actorRole = 'OWNER'; m.active = false; m.lang = lang;
+  const clear = lang==='en'?'No future assignments':'No hay asignaciones futuras';
+  expect(await page()).toContain(clear);
   m.offboarding.mockResolvedValue({ state: 'unavailable' });
   const failed = await page();
-  expect(failed).toContain('Couldn’t check remaining work');
-  expect(failed).not.toContain('No future assignments');
+  expect(failed).toContain(lang==='en'?'Couldn’t check remaining work':'No pudimos verificar los pendientes');
+  expect(failed).toContain(lang==='en'?'>Try again</button>':'>Intentar de nuevo</button>');
+  expect(failed).not.toContain(clear);
   m.offboarding.mockClear(); m.active = true;
   expect(await page()).not.toContain('person-offboarding');
   m.active = false; m.actorRole = 'MANAGER';

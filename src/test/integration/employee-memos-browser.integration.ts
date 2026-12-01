@@ -378,6 +378,7 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
     // This saved replacement already contains the original subject and facts.
     screenshotOnFailure=async()=>{ await owner.screenshot({path:join(evidence,'failure.png'),fullPage:true}); };
     await q("UPDATE employees SET active=false WHERE id='QAMEMO'");
+    await owner.setViewportSize({width:390,height:844});
     await visit(owner,draftPath+'?view=preview');
     const savedDraft=owner.locator('#memo-draft');
     await savedDraft.getByText('Esta persona ya no puede recibir memorandos. Puedes revisar o descartar este borrador.',{exact:true}).waitFor();
@@ -399,12 +400,17 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
     await audit(owner,'Owner read-only draft');
     await shot(owner,'owner-saved-draft-desktop');
     await savedDraft.getByText('Discard draft',{exact:true}).click();
-    await savedDraft.getByLabel('I want to discard this draft.').check();
-    await savedDraft.getByRole('button',{name:'Discard this draft',exact:true}).click();
+    const confirmDiscard=savedDraft.getByLabel('I want to discard this draft.');
+    const discard=savedDraft.getByRole('button',{name:'Discard this draft',exact:true});
+    await discard.click();
+    expect(await confirmDiscard.evaluate((input:HTMLInputElement)=>input.validity.valueMissing)).toBe(true);
+    expect(new URL(owner.url()).pathname).toBe(draftPath);
+    await confirmDiscard.check();
+    await discard.click();
     await owner.waitForURL('**?tab=drafts');
     const replacementId=draftPath.split('/').at(-1);
     const state=await q('SELECT state FROM employee_memos WHERE id=$1',[replacementId]);
-    expect(state.rows).toEqual([{state:'discarded'}]);
+    expect(state).toEqual([{state:'discarded'}]);
     steps.push('An inactive recipient’s saved draft is readable in both languages, editable after reactivation and discardable while inactive.');
     expect(issues).toEqual([]);
   } catch (error) {

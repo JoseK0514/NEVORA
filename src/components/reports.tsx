@@ -1,3 +1,4 @@
+import {recordedByDay} from '@/lib/reports/recorded-days';
 'use client';
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {announceFailure,clearsProtectedData,denialOf,failureRecovery,nevoraFailure} from '@/lib/http/nevora-failure';
@@ -8,7 +9,7 @@ import type {CSSProperties} from 'react';
 import Link from 'next/link';
 import {Temporal} from '@js-temporal/polyfill';
 import {projectReports,type PeriodReports,type ReportHours,type ReportRequest} from '@/lib/reports/project';
-import {formatRecordedHours,parsePeriod,projectTimecard,type Period} from '@/lib/timecards/project';
+import {formatRecordedHours,parsePeriod,type Period} from '@/lib/timecards/project';
 import {formatDateRange,formatDisplayDate} from '@/lib/date-utils';
 import {dateRange,dateRangeText,durationSentence,minutesFromNanoseconds} from '@/lib/duration-format';
 import {DownloadSimpleIcon} from '@phosphor-icons/react/dist/ssr/DownloadSimple';
@@ -80,22 +81,6 @@ export function persistReportPeriod(period:Period,browser:{location:Pick<Locatio
 const samePeriod=(a:Period,b:Period)=>a.startDate===b.startDate&&a.endDate===b.endDate;
 const closeMenu=(id:string)=>{try{const menu=document.getElementById?.(id);if(isPopoverOpen(menu))menu.hidePopover();}catch{/* No popover support: nothing is open. */}};
 
-/** Recorded time per day of the period, clipped the same way the report clips each location. Decoration data only:
- * every value is also written out for screen readers. Null when a day can't be computed. */
-function recordedByDay(report:PeriodReports):{date:string;minutes:number}[]|null{
- try{
-  const days:string[]=[];
-  for(let day=Temporal.PlainDate.from(report.period.startDate);Temporal.PlainDate.compare(day,Temporal.PlainDate.from(report.period.endDate))<=0;day=day.add({days:1}))days.push(day.toString());
-  return days.map(date=>{
-   let total=BigInt(0);
-   for(const item of report.cards){
-    if(!item.card.entries.length)continue;
-    total+=BigInt(projectTimecard({...item.source,startDate:date,endDate:date,entries:item.card.entries,pendingCorrections:0,corrections:[]},report.observedAt).recordedNanoseconds);
-   }
-   return {date,minutes:Number(total/MINUTE_NS)};
-  });
- }catch{return null;}
-}
 const dayName=(date:string,locale='en-US')=>new Intl.DateTimeFormat(locale,{weekday:'short',timeZone:'UTC'}).format(new Date(`${date}T12:00:00Z`));
 const dayLabel=(date:string,locale='en-US')=>keepWhole(new Intl.DateTimeFormat(locale,{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'}).format(new Date(`${date}T12:00:00Z`)));
 const shortDay=(date:string,locale='en-US')=>keepWhole(new Intl.DateTimeFormat(locale,{month:'short',day:'numeric',timeZone:'UTC'}).format(new Date(`${date}T12:00:00Z`)));
@@ -206,7 +191,7 @@ export function ReportsView({report,state,onThisWeek}:{report:PeriodReports|null
      <Total nanoseconds={report.summary.recordedNanoseconds}/>
      <p className="cm-chart__range">{rangeText(report.period,true,locale)}</p>
      {/* MK5 / PD4: a period with no recorded time says so in the chart, instead of an empty frame. */}
-     {report.summary.recordedNanoseconds==='0'?<div className="cm-chart__empty">
+     {!days?<p className="cm-chart__empty" role="status">{c.dailyTimeUnavailable}</p>:report.summary.recordedNanoseconds==='0'?<div className="cm-chart__empty">
       <p className="cm-chart__empty-title">{c.noTimeInPeriodTitle}</p>
       {toFinish?<p><Link className="nv-link" href={href}>{c.notFinished(toFinish)}</Link></p>:null}
       {onThisWeek?<p><button type="button" className="nv-link cm-chart__empty-link" onClick={onThisWeek}>{c.seeThisWeek}</button></p>:null}
@@ -384,6 +369,7 @@ export function CorpReportsView({report,state,period,onRetry,padWeek=false}:{rep
     {report.scheduledByDay?.state==='unpublished'?<p className="c-ins__reason">{t.scheduleIncomplete}</p>:null}
    </div>:null}</>
     :days&&days.some(day=>(day.minutes??0)>0)?<div className="c-empty c-empty--card"><b className="c-empty__title">{c.notEnoughData}</b><span className="c-empty__body">{c.chartAppears}</span></div>
+    :!days?<div className="c-empty c-empty--card" role="status"><b className="c-empty__title">{c.dailyTimeUnavailable}</b></div>
     :<div className="c-empty c-empty--card"><b className="c-empty__title">{c.noTimeInPeriodTitle}</b><span className="c-empty__body">{c.hoursAppear}</span></div>}
    <details className="c-ins__counted">
     <summary>{c.howWeCountTitle}<CaretDownIcon className="c-ic c-ic--s" weight="bold" aria-hidden="true"/></summary>
@@ -541,7 +527,7 @@ export function Reports({initialPeriod,today,christmasBonus=true}:{initialPeriod
     <div id="report-period-menu" className="cm-insights__menu" popover="auto" role="group" aria-label={c.reportPeriod}>
      {MODES.map(item=><button key={item.mode} type="button" className="cm-insights__menu-item" aria-pressed={mode===item.mode} disabled={item.mode!=='custom'&&(!presets||held)} onClick={()=>choose(item.mode)}>{item.mode==='custom'?c.customPeriodMenu:item.long}{mode===item.mode?<CheckIcon className="cm-insights__menu-check" size={16} weight="bold" aria-hidden="true"/>:null}</button>)}
     </div>
-    <button type="button" className="cm-insights__button cm-insights__export" popoverTarget="report-export-menu" aria-busy={exporting||undefined}><ExportIcon size={18} weight="bold" aria-hidden="true"/><span className="cm-insights__export-text">{c.export}</span></button>
+    <button type="button" className="cm-insights__button cm-insights__export" popoverTarget="report-export-menu" aria-label={c.export} aria-busy={exporting||undefined}><ExportIcon size={18} weight="bold" aria-hidden="true"/><span className="cm-insights__export-text">{c.export}</span></button>
    </div>
 </>;
  // Release 1 (board O-Insights): back to More, the period, then the cards in the kit's column. The full report stays

@@ -813,3 +813,16 @@ it('preserves explicit zero-hour server approval and immutable history while blo
  expect(()=>reviewTimecards(openPeriod,owner.employee.id,[open],['c34-a'],'APPROVE',randomUUID)).toThrow('not eligible');
  expect(await act('APPROVE',openPeriod)).toMatchObject({status:'blocked',reason:'unresolved_time'});
 });
+
+
+it('R3 preserves an approved legacy source hash through a location rename and still detects recorded work changes',async()=>{
+ expect((await act('APPROVE')).status).toBe('approved');const approved=await card();
+ const history=await f.q("SELECT to_jsonb(r) AS value FROM timecard_revisions r ORDER BY revision");
+ await f.q("UPDATE locations SET name='Renamed historical office',short_name='Renamed' WHERE id='loc-1'");
+ const renamed=await card();expect(renamed.state).toBe('APPROVED');expect(renamed.sourceHash).toBe(approved.sourceHash);expect(renamed.source.entries[0].locationName).toBe(approved.source.entries[0].locationName);
+ expect(await f.q("SELECT to_jsonb(r) AS value FROM timecard_revisions r ORDER BY revision")).toEqual(history);
+ expect((await act('FINALIZE')).status).toBe('finalized');
+ expect((await act('REOPEN')).status).toBe('reopened');
+ await f.q("UPDATE time_entries SET clock_out_at='2026-09-22T21:00:00Z',version=version+1 WHERE id='D3-T'");
+ expect((await card()).sourceHash).not.toBe(approved.sourceHash);expect((await act('FINALIZE')).status).toBe('blocked');
+});

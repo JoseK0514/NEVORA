@@ -13,9 +13,10 @@ function timecardHref(memo: MemoDetail) {
   return memoHref('/app/timecards',{ start,end:addDays(start,6) })+'#timecard-'+encodeURIComponent(memo.employeeId);
 }
 
-function Contents({ memo, lang }: { memo: MemoDetail; lang: AuthLang }) {
+function Contents({ memo, lang, showSubject = false }: { memo: MemoDetail; lang: AuthLang; showSubject?: boolean }) {
   const t = (en: string, es: string) => memoText(lang,en,es);
   const sections = [
+    [t('Subject','Asunto'),showSubject ? memo.subject : ''],
     [t('Incident date','Fecha del incidente'),memo.incidentDate ? memoDate(memo.incidentDate,lang) : ''],
     [t('What happened','Lo que ocurrió'),memo.facts],
     [t('Policy or expectation','Política o expectativa'),memo.expectation],
@@ -45,7 +46,7 @@ function Draft({ memo, lang, proof, preview, editable }: { memo: MemoDetail; lan
   const base = ownerMemos+'/'+memo.id;
   const who = [roleLabel(memo.person.role,lang),memo.person.location,memo.employeeId].join(' · ');
   const complete = !!(memo.subject && memo.incidentDate && memo.facts);
-  if (!editable || !preview || !complete) return <CorpCard id="memo-draft" label={t('Draft','Borrador')}>
+  if (!editable || !preview || !complete) return <CorpCard id="memo-draft" label={editable ? t('Draft','Borrador') : undefined}>
     <CorpBody><div className="memo-stack">
       <div><strong>{memo.person.name}</strong><br /><span className="memo-muted">{who}</span></div>
       {editable ? <>
@@ -57,8 +58,7 @@ function Draft({ memo, lang, proof, preview, editable }: { memo: MemoDetail; lan
         </MemoForm>
       </> : <>
         <p className="memo-note">{t('This employee can no longer receive memos. You can review or discard this draft.','Esta persona ya no puede recibir memorandos. Puedes revisar o descartar este borrador.')}</p>
-        {memo.subject && <h2>{memo.subject}</h2>}
-        <Contents memo={memo} lang={lang} />
+        <Contents memo={memo} lang={lang} showSubject />
       </>}
       <details className="memo-fold"><summary>{t('Discard draft','Descartar borrador')}</summary>
         <MemoForm intent={createMemoIntent(proof,'discard',memo.id,memo.revision)} lang={lang}>

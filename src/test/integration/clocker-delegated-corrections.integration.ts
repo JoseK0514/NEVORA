@@ -1,3 +1,5 @@
+import {readTimecards,mutateTimecard} from '../../lib/timecards/service';
+import {recordShiftAbsence} from '../../lib/timecards/shift-absence.server';
 import { applyWorkforceCommand } from '../../lib/workforce/settings.server';
 import {randomUUID} from 'node:crypto';
 import {afterEach,beforeEach,expect,it} from '@rstest/core';
@@ -202,4 +204,113 @@ it('distinguishes a reviewer at another granted site from no reviewer anywhere',
  expect(await readDelegatedTimeCorrections(owner,'c34-a',f.db.executor)).toMatchObject({reviewPreflight:{hasOtherReviewerInWorkspace:true,independentlyReviewableLocationIds:[]}});
  expect((await applyWorkforceCommand(owner,{kind:'PERMISSION',operationId:randomUUID(),employeeId:manager.employee.id,locationId:'loc-2',permission:'REVIEW_TIME_EXCEPTION',granted:false,expectedRevision:1},f.db.executor)).state).toBe('saved');
  expect(await readDelegatedTimeCorrections(owner,'c34-a',f.db.executor)).toMatchObject({reviewPreflight:{hasOtherReviewerInWorkspace:false}});
+});
+
+
+const historicalPeriod={startDate:'2020-05-04',endDate:'2020-05-10'};
+async function historicalAssignments(){
+ await f.q(`INSERT INTO schedule_publication_revisions(id,week_start,revision_number,source_type,created_by)
+ VALUES('r3-pub','2020-05-04',1,'PUBLISH','c34-owner');
+ INSERT INTO schedule_publication_revision_shifts(id,revision_id,source_shift_id,schedule_id,location_id,employee_id,date,start_time,end_time)
+ VALUES('r3-am','r3-pub','r3-am-shift','r3-week','loc-1','c34-a','2020-05-05','08:00','12:00'),
+ ('r3-pm','r3-pub','r3-pm-shift','r3-week','loc-1','c34-a','2020-05-05','13:00','17:00'),
+ ('r3-night','r3-pub','r3-night-shift','r3-week','loc-1','c34-a','2020-05-06','22:00','06:00')`);
+}
+const historicalProposal=():Extract<CorrectionRequestCommand,{kind:'MISSING_ENTRY'}>=>({operationId:randomUUID(),kind:'MISSING_ENTRY',locationId:'loc-1',proposedStartAt:'2020-05-05T12:00:00Z',proposedEndAt:'2020-05-05T16:00:00Z',reason:'Verified historical work.'});
+it('R3 keeps a legacy morning proposal separate from an afternoon missing shift',async()=>{
+ await historicalAssignments();const proposal=historicalProposal();expect((await submit(owner,proposal)).status).toBe('pending');
+ expect(await readDelegatedTimeCorrections(owner,'c34-a',f.db.executor,historicalPeriod,'r3-am')).toMatchObject({state:'ready',shiftContext:{blocked:'pending',requestId:proposal.operationId}});
+ expect(await readDelegatedTimeCorrections(owner,'c34-a',f.db.executor,historicalPeriod,'r3-pm')).toMatchObject({state:'ready',shiftContext:{blocked:null,requestId:null}});
+});
+it('R3 opens the verified historical shift at a retired location',async()=>{
+ await historicalAssignments();await grant();
+ await f.q("INSERT INTO employee_credentials(employee_id,password_hash,must_change_password) VALUES('delegated-manager','fictional-unused',false)");
+ await f.q("UPDATE locations SET active=false WHERE id='loc-1';DELETE FROM employee_location_eligibility WHERE employee_id='c34-a' AND location_id='loc-1'");
+ expect(await readDelegatedTimeCorrections(owner,'c34-a',f.db.executor,historicalPeriod,'r3-am')).toMatchObject({state:'ready',locations:expect.arrayContaining([expect.objectContaining({id:'loc-1'})]),shiftContext:{blocked:null},reviewPreflight:{independentlyReviewableLocationIds:['loc-1']}});
+});
+
+it('R3 saves retired-site work only with a verified assignment and permits an independent retained Company reviewer',async()=>{
+ await historicalAssignments();await grant();
+ await f.q("UPDATE locations SET active=false WHERE id='loc-1';DELETE FROM employee_location_eligibility WHERE employee_id='c34-a' AND location_id='loc-1'");
+ const original=await f.q('SELECT to_jsonb(p) AS value FROM schedule_publication_revision_shifts p ORDER BY id');
+ const generic=historicalProposal();expect((await submit(owner,generic)).status).toBe('unavailable');
+ const assigned={...generic,assignmentId:'r3-am'};
+ expect((await submit(owner,{...assigned,assignmentId:'r3-pm'})).status).toBe('blocked');
+ expect((await submit(owner,assigned,'c34-b')).status).toBe('blocked');
+ const saved=await submit(owner,assigned);expect(saved.status).toBe('pending');expect(await submit(owner,assigned)).toEqual(saved);
+ expect(await readManagerTimeCorrections(manager,f.db.executor)).toMatchObject({state:'ready',requests:expect.arrayContaining([expect.objectContaining({id:assigned.operationId,assignmentId:'r3-am'})])});
+ expect((await review(owner,assigned.operationId)).status).toBe('blocked');
+ expect((await review(manager,assigned.operationId)).status).toBe('approved');
+ expect(await f.q('SELECT location_id,effective_start_at::text FROM time_correction_adjustments')).toEqual([{location_id:'loc-1',effective_start_at:'2020-05-05 12:00:00+00'}]);
+ expect(await f.q('SELECT to_jsonb(p) AS value FROM schedule_publication_revision_shifts p ORDER BY id')).toEqual(original);
+ expect(await f.q("SELECT active FROM locations WHERE id='loc-1'")).toEqual([{active:false}]);
+});
+it('R3 binds non-overlapping proposals to one assignment and serializes concurrent requests',async()=>{
+ await historicalAssignments();const a={...historicalProposal(),assignmentId:'r3-am',proposedEndAt:'2020-05-05T13:00:00Z'};
+ const b={...a,operationId:randomUUID(),proposedStartAt:'2020-05-05T14:00:00Z',proposedEndAt:'2020-05-05T15:00:00Z'};
+ const outcomes=await Promise.all([submit(owner,a),submit(owner,b)]);expect(outcomes.map(r=>r.status).sort()).toEqual(['conflict','pending']);
+ expect(await f.q('SELECT count(*)::int AS n FROM time_correction_requests')).toEqual([{n:1}]);
+ const night={...a,operationId:randomUUID(),assignmentId:'r3-night',proposedStartAt:'2020-05-07T04:00:00Z',proposedEndAt:'2020-05-07T08:00:00Z'};
+ expect((await submit(owner,night)).status).toBe('pending');
+ expect(await readDelegatedTimeCorrections(owner,'c34-a',f.db.executor,historicalPeriod,'r3-night')).toMatchObject({state:'ready',shiftContext:{blocked:'pending',requestId:night.operationId}});
+ expect(await readDelegatedTimeCorrections(owner,'c34-a',f.db.executor,historicalPeriod,'r3-pm')).toMatchObject({state:'ready',shiftContext:{blocked:null}});
+});
+
+it('R3 preserves active-site eligibility and rejects callouts, worked and superseded assignments',async()=>{
+ await historicalAssignments();const assigned={...historicalProposal(),assignmentId:'r3-am'};
+ await f.q("DELETE FROM employee_location_eligibility WHERE employee_id='c34-a' AND location_id='loc-1'");
+ expect((await submit(owner,assigned)).status).toBe('unavailable');
+ await f.q("INSERT INTO employee_location_eligibility(employee_id,location_id) VALUES('c34-a','loc-1')");
+ await f.q(`INSERT INTO schedule_publication_revision_shifts(id,revision_id,source_shift_id,schedule_id,location_id,employee_id,date,start_time,end_time,is_callout_approved)
+ VALUES('r3-callout','r3-pub','r3-callout-shift','r3-week','loc-1','c34-a','2020-05-08','08:00','12:00',true)`);
+ expect((await submit(owner,{...assigned,assignmentId:'r3-callout',proposedStartAt:'2020-05-08T12:00:00Z',proposedEndAt:'2020-05-08T16:00:00Z'})).status).toBe('blocked');
+ await f.q("INSERT INTO time_entries(id,employee_id,location_id,device_id,clock_in_at,clock_out_at,status,version) VALUES('r3-work','c34-a','loc-1',$1,'2020-05-05T12:00:00Z','2020-05-05T13:00:00Z','CLOCKED_OUT',1)",[f.devices[0].device.id]);
+ expect((await submit(owner,assigned)).status).toBe('blocked');
+ await f.q("INSERT INTO schedule_publication_revisions(id,week_start,revision_number,source_type,created_by) VALUES('r3-republish','2020-05-04',2,'PUBLISH','c34-owner')");
+ expect((await submit(owner,{...assigned,assignmentId:'r3-pm',proposedStartAt:'2020-05-05T17:00:00Z',proposedEndAt:'2020-05-05T19:00:00Z'})).status).toBe('blocked');
+ expect(await f.q('SELECT count(*)::int AS n FROM time_correction_requests')).toEqual([{n:0}]);
+});
+it('R3 rejects a resolved absence and preserves the finalized-period interlock',async()=>{
+ await historicalAssignments();let view=await readTimecards(owner,historicalPeriod,f.db.executor);if(view.state!=='ready')throw Error('Ready card required');
+ const current=view.cards.find(c=>c.source.employeeId==='c34-a')!;
+ expect((await recordShiftAbsence(owner,{operationId:randomUUID(),employeeId:'c34-a',assignmentId:'r3-am',locationId:'loc-1',...historicalPeriod,expectedRevision:current.revision,expectedSourceHash:current.sourceHash,decision:{action:'RECORD',notice:'NONE',noticeAt:null,reason:'Confirmed absent'}},f.db.executor)).status).toBe('saved');
+ expect((await submit(owner,{...historicalProposal(),assignmentId:'r3-am'})).status).toBe('blocked');
+ // Finalize the empty prior week, then publish its historical assignment. The
+ // correction must honor the already-finalized source even if the schedule arrives later.
+ const closed={startDate:'2020-04-27',endDate:'2020-05-03'};
+ for(const action of ['APPROVE','FINALIZE'] as const){
+  view=await readTimecards(owner,closed,f.db.executor);if(view.state!=='ready')throw Error('Ready card required');const card=view.cards.find(c=>c.source.employeeId==='c34-a')!;
+  expect((await mutateTimecard(owner,{operationId:randomUUID(),employeeId:'c34-a',...closed,action,expectedRevision:card.revision,expectedSourceHash:card.sourceHash},f.db.executor)).status).toBe(action==='APPROVE'?'approved':'finalized');
+ }
+ await f.q(`INSERT INTO schedule_publication_revisions(id,week_start,revision_number,source_type,created_by) VALUES('r3-final-pub','2020-04-27',1,'PUBLISH','c34-owner');
+ INSERT INTO schedule_publication_revision_shifts(id,revision_id,source_shift_id,schedule_id,location_id,employee_id,date,start_time,end_time)
+ VALUES('r3-final','r3-final-pub','r3-final-shift','r3-final-week','loc-1','c34-a','2020-04-28','08:00','12:00')`);
+ expect(await submit(owner,{...historicalProposal(),assignmentId:'r3-final',proposedStartAt:'2020-04-28T12:00:00Z',proposedEndAt:'2020-04-28T16:00:00Z'})).toEqual({status:'blocked',reason:'finalized_period'});
+ expect(await f.q('SELECT count(*)::int AS n FROM time_correction_requests')).toEqual([{n:0}]);
+});
+it('R3 does not extend a retired-site grant to an unrelated correction or a revoked Company reviewer',async()=>{
+ await historicalAssignments();await grant();const generic=historicalProposal();expect((await submit(owner,{...generic,proposedStartAt:'2020-05-04T12:00:00Z',proposedEndAt:'2020-05-04T13:00:00Z'})).status).toBe('pending');
+ await f.q("UPDATE locations SET active=false WHERE id='loc-1'");
+ const assigned={...historicalProposal(),assignmentId:'r3-am'};expect((await submit(owner,assigned)).status).toBe('pending');
+ const queue=await readManagerTimeCorrections(manager,f.db.executor);expect(queue.state).toBe('ready');if(queue.state==='ready')expect(queue.requests.map(r=>r.id)).toEqual([assigned.operationId]);
+ expect((await review(manager,generic.operationId)).status).toBe('unavailable');
+ await f.q("UPDATE employees SET active=false WHERE id='delegated-manager'");
+ expect((await review(manager,assigned.operationId)).status).toBe('unavailable');
+ expect(await f.q('SELECT count(*)::int AS n FROM time_correction_adjustments')).toEqual([{n:0}]);
+});
+
+it('R3 follows an identical republication without losing the immutable pending assignment or its reviewer',async()=>{
+ await historicalAssignments();await grant();
+ await f.q(`INSERT INTO schedules(id,location_id,week_start,status,created_by) VALUES('r3-week','loc-1','2020-05-04','PUBLISHED','c34-owner');
+ INSERT INTO shifts(id,schedule_id,employee_id,date,start_time,end_time) VALUES('r3-am-shift','r3-week','c34-a','2020-05-05','08:00','12:00')`);
+ const assigned={...historicalProposal(),assignmentId:'r3-am'};expect((await submit(owner,assigned)).status).toBe('pending');
+ const before=await f.q('SELECT to_jsonb(r) AS value FROM time_correction_requests r');
+ await f.q(`INSERT INTO schedule_publication_revisions(id,week_start,revision_number,source_type,created_by) VALUES('r3-identical-pub','2020-05-04',2,'PUBLISH','c34-owner');
+ INSERT INTO schedule_publication_revision_shifts(id,revision_id,source_shift_id,schedule_id,location_id,employee_id,date,start_time,end_time)
+ VALUES('r3-am-new','r3-identical-pub','r3-am-shift','r3-week','loc-1','c34-a','2020-05-05','08:00','12:00');
+ UPDATE locations SET active=false WHERE id='loc-1'`);
+ expect(await readDelegatedTimeCorrections(owner,'c34-a',f.db.executor,historicalPeriod,'r3-am-new')).toMatchObject({state:'ready',shiftContext:{blocked:'pending',requestId:assigned.operationId}});
+ expect((await submit(owner,{...assigned,operationId:randomUUID(),assignmentId:'r3-am-new'})).status).toBe('conflict');
+ expect((await review(manager,assigned.operationId)).status).toBe('approved');
+ expect(await f.q('SELECT to_jsonb(r) AS value FROM time_correction_requests r')).toEqual(before);
 });

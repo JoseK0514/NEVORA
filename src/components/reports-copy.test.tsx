@@ -48,6 +48,18 @@ const card = { employeeId: 'E1', employeeName: 'Ana Rivera', timeZone: 'America/
 const report = projectReports({ workspaceId: 'W1', timeZone: 'America/Puerto_Rico', observedAt: '2026-10-05T12:00:00Z', period, cards: [{ source: card, sourceHash: 'a'.repeat(32), revision: 0, state: 'DRAFT', history: [] }], schedules: [], requests: [], changes: [{ id: 'C1', requestId: 'X1', requestKind: 'EXCHANGE', eventKind: 'COMPLETED', requestRevision: 1, createdAt: `${day}T21:00:00Z`, sourceDate: day, employeeId: 'E1', outcomeMode: 'AUTOMATIC', kind: 'COVERAGE' }], publications: [], attendanceSources: [], publishedWeeks: ['2026-09-14', '2026-09-21'] });
 const spanish = (node: ReactNode) => renderToStaticMarkup(<PortalLangProvider lang="es">{node}</PortalLangProvider>).replace(/[  ]/g, ' ');
 
+describe('Insights unavailable daily projection',()=>{
+ it('does not call an unprojectable daily chart an empty period in either language',()=>{
+  const broken={...report,summary:{...report.summary,recordedNanoseconds:'1'}};
+  const view=createElement(CorpReportsView,{report:broken,state:'ready'});
+  const en=renderToStaticMarkup(view),es=spanish(view);
+  expect(en).toContain('Couldn’t show recorded time by day');
+  expect(en).not.toContain(REPORTS_COPY.en.noTimeInPeriodTitle);
+  expect(es).toContain('No se pudo mostrar el tiempo registrado por día');
+  expect(es).not.toContain(REPORTS_COPY.es.noTimeInPeriodTitle);
+ });
+});
+
 describe('Insights in Spanish (Rondo Spanish, G98)', () => {
   it('writes the page frame, periods and Export in Spanish', () => {
     const html = spanish(createElement(Reports, { initialPeriod: period, today: '2026-09-27' }));

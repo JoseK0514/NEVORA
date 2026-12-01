@@ -68,7 +68,7 @@ export function DelegatedTimeCorrectionForm({employeeId,actorId,authority,recove
   let command=pending.current;
   if(!command){
    if(shift?.blocked||needsReviewer||!confirmed||!ready||(!target&&choice!=='missing'&&!replacement))return;
-   try{command=parseCorrectionRequestCommand({operationId:crypto.randomUUID(),...(target?{kind:target.kind,timeEntryId:target.timeEntryId,...(target.breakEntryId?{breakEntryId:target.breakEntryId}:{})}:{kind:'MISSING_ENTRY',locationId:location,...(replacement?.currentAdjustmentId?{targetAdjustmentId:replacement.currentAdjustmentId,expectedBaseRevision:replacement.revision}:{})}),proposedStartAt:localDateTimeToInstant(start,ready.timeZone),proposedEndAt:localDateTimeToInstant(end,ready.timeZone),reason:reason.trim()});}
+   try{command=parseCorrectionRequestCommand({operationId:crypto.randomUUID(),...(target?{kind:target.kind,timeEntryId:target.timeEntryId,...(target.breakEntryId?{breakEntryId:target.breakEntryId}:{})}:{kind:'MISSING_ENTRY',locationId:location,...(shift?{assignmentId:shift.assignmentId}:{}),...(replacement?.currentAdjustmentId?{targetAdjustmentId:replacement.currentAdjustmentId,expectedBaseRevision:replacement.revision}:{})}),proposedStartAt:localDateTimeToInstant(start,ready.timeZone),proposedEndAt:localDateTimeToInstant(end,ready.timeZone),reason:reason.trim()});}
    catch{if(start&&end&&end<=start){setEndError(true);setMessage('');}else setMessage(t.chooseValid);return;}
    rememberDelegated(journal,command);pending.current=command;setAttempt(command);
   }

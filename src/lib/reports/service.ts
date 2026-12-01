@@ -6,6 +6,8 @@ import {assertManagementProof,isManagementAuthorizationError,managementSessionSt
 import {neonNotificationExecutor} from '../data/notification-transactions';
 import {getWorkspace,workspaceReadGuard} from '../data/workspaces';
 import {timecardReadSql} from '../timecards/service';
+import {TIMECARD_READ_PAGE_SIZE} from '../timecards/read-model';
+import {assembleCompleteReadPages} from '../complete-read-pages';
 import {parsePeriod,type Period} from '../timecards/project';
 import {projectReports,type PeriodReports} from './project';
 
@@ -88,7 +90,8 @@ SELECT jsonb_build_object('workspaceId',$1::text,'timeZone',(SELECT zone FROM ca
  'publications',COALESCE((SELECT jsonb_agg(value) FROM historical h WHERE h.employee_id=ids.employee_id),'[]'::jsonb),
  'coverage',jsonb_build_object('entriesComplete',true,'breaksComplete',true,'publicationsComplete',true)))
  FROM (SELECT DISTINCT employee_id FROM raw) ids),'[]'::jsonb)) AS source,
- (SELECT expires_at::text FROM employee_sessions WHERE token_hash=$6) AS "expiresAt" FROM cards c`;
+ (SELECT expires_at::text FROM employee_sessions WHERE token_hash=$6) AS "expiresAt",
+ c."observedAt",c."totalRows",c."pageIndex" FROM cards c ORDER BY c."pageIndex"`;
 export type ReportsResult={state:'ready';source:unknown;report:PeriodReports;validForMs:number}|{state:'unavailable';reason:'access_denied'|'read_failed'|'source_limit'|'schema_missing'};
 async function readReportsCore(proof:SessionMutationProof,requested:Period,executor:SqlExecutor=neonNotificationExecutor()):Promise<ReportsResult>{
  try{assertManagementProof(proof,proof?.employee?.id);}catch{return {state:'unavailable',reason:'access_denied'};}
@@ -98,9 +101,14 @@ async function readReportsCore(proof:SessionMutationProof,requested:Period,execu
   const workspace=await getWorkspace(executor);
   const guards=[...workspaceReadGuard(workspace),{text:'SELECT e.id FROM employees e JOIN locations l ON l.id=e.primary_location_id WHERE l.workspace_id=$1 ORDER BY e.id FOR SHARE OF e',values:[workspace.id]},...managementSessionStatements(proof,proof.employee.id)];
   const results=await executor.transaction([...guards,{text:reportSql,values:[workspace.id,true,proof.employee.id,period.startDate,period.endDate,proof.sessionTokenHash]},...managementSessionStatements(proof,proof.employee.id)]);
-  const row=results[guards.length]?.[0] as {source:unknown;expiresAt:string}|undefined;
-  if(!row)throw new Error('Missing report');
-  const report=projectReports(row.source);
+  const pages=results[guards.length] as {source:Record<string,unknown>;expiresAt:string;observedAt:string;totalRows:number;pageIndex:number}[];
+  const complete=assembleCompleteReadPages(pages.map(page=>{
+   if(!page.source||page.source.observedAt!==page.observedAt)throw new Error('Stale report page');
+   return {...page,cards:page.source.cards};
+  }),'cards',TIMECARD_READ_PAGE_SIZE);
+  const row=pages[0];
+  const source={...row.source,cards:complete.rows,paging:complete.paging};
+  const report=projectReports(source);
   // Authority can disappear while projecting after locks are released. Give the
   // client a short lifetime bounded by the original observation and expiry.
   const started=performance.now();
@@ -110,7 +118,7 @@ async function readReportsCore(proof:SessionMutationProof,requested:Period,execu
   const deadline=[Temporal.Instant.from(report.observedAt).epochMilliseconds+15000,Temporal.Instant.from(row.expiresAt).epochMilliseconds,Temporal.Instant.from(final.expiresAt).epochMilliseconds].reduce((a,b)=>Math.min(a,b));
   const validForMs=Math.floor(deadline-Temporal.Instant.from(final.at).epochMilliseconds-(performance.now()-started));
   if(validForMs<=0)return {state:'unavailable',reason:'access_denied'};
-  return {state:'ready',source:row.source,report,validForMs:Math.min(15000,validForMs)};
+  return {state:'ready',source,report,validForMs:Math.min(15000,validForMs)};
  }catch(error){
   if(isManagementAuthorizationError(error))return {state:'unavailable',reason:'access_denied'};
   const code=error&&typeof error==='object'&&'code' in error?String(error.code):'';

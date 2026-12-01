@@ -83,7 +83,7 @@ function add(map:Map<string,ReportHours>,id:string,name:string,recorded:string,b
 export function projectReports(value:unknown):PeriodReports{
   if(!record(value)||!text(value.workspaceId)||!text(value.timeZone,100)||!at(value.observedAt)||!record(value.period))throw new Error('Invalid report source');
   const period=parsePeriod(String(value.period.startDate),String(value.period.endDate));
-  const cards=parseTimecardsResponse({observedAt:value.observedAt,cards:value.cards},period).cards;
+  const cards=parseTimecardsResponse({observedAt:value.observedAt,cards:value.cards,paging:value.paging},period).cards;
   if(cards.some(c=>c.card.timeZone!==value.timeZone))throw new Error('Incorrect report timezone');
   const schedules=unique(list(value.schedules).map(schedule)),requests=unique(list(value.requests).map(request));
   const changes=unique(list(value.changes).map(change)),publications=unique(list(value.publications).map(publication));
