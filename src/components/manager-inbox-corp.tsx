@@ -344,9 +344,9 @@ const moreCard = (timeOffShown: boolean, scoped: boolean, c: InboxCopy = EN.c) =
   <h2 className="c-section__label" id="todo-more-label">{c.more}</h2>
   <div className="c-card">
     <CorpRows label={c.more}>
-      {timeOffShown ? null : <li><CorpRow href="/app/requests" label={c.allTimeOffLabel} title={c.timeOffRequests} one chevron /></li>}
-      {!scoped && <li><CorpRow href="/app/exchange" label={c.allShiftRequestsLabel} title={c.shiftRequests} one chevron /></li>}
-      <li><CorpRow href="/app/inbox?view=more" label={c.laterLabel} title={c.later} one chevron /></li>
+      {timeOffShown ? null : <li><CorpRow href="/app/requests" title={c.timeOffRequests} one chevron /></li>}
+      {!scoped && <li><CorpRow href="/app/exchange" title={c.shiftRequests} one chevron /></li>}
+      <li><CorpRow href="/app/inbox?view=more" title={c.later} one chevron /></li>
     </CorpRows>
   </div>
 </section>;

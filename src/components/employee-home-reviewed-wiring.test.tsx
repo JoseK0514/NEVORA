@@ -121,7 +121,7 @@ describe('reviewed Home renderer uses the original release boundary', () => {
     const input = snapshot(); input.sources.communications = {...input.sources.communications, state: 'partial', reason: 'source_cap'};
     const state = released(input), view = adapter(state); expect(view.props.status).toBe('partial'); expect(view.props.ownTimeSlot).not.toBeNull();
     const markup = html(state); expect(markup).toContain('PRIVATE_ASSIGNMENT_LOCATION'); expect(markup).toContain('1 known item');
-    expect(markup).toContain('partially shown — more records are available'); expect(markup).not.toContain('all set');
+    expect(markup).toContain('Partially shown — more records are available'); expect(markup).not.toContain('aria-label="Open '); expect(markup).not.toContain('all set');
     expect(markup).toContain('href="/app/updates"');
   });
 

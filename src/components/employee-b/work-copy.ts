@@ -87,7 +87,6 @@ const words = {
     review: 'Review', reviewItem: (title: string) => `Review: ${title}`,
     sourceNeedsReview: 'A changed schedule needs review', sourceUnchecked: 'Couldn’t be checked',
     sourcePartlyShown: 'Partly shown — more records are available', sourcePartly: 'Partly checked',
-    openSource: (name: string, state: string) => `Open ${name}, ${state}`,
     welcomeBack: (name: string) => `Welcome back, ${name}`, homeTitle: 'Home',
     thingsToDo: 'Things to do', allNotifications: 'All notifications', seeAllNotifications: 'See all notifications',
     // src/components/employee-b/home-b.tsx:412
@@ -178,7 +177,6 @@ const words = {
     review: 'Revisar', reviewItem: (title: string) => `Revisar: ${title}`,
     sourceNeedsReview: 'Un horario cambiado necesita revisión', sourceUnchecked: 'No pudimos verificar',
     sourcePartlyShown: 'Se muestra en parte: hay más registros', sourcePartly: 'Verificado en parte',
-    openSource: (name: string, state: string) => `Abrir ${name}, ${state}`,
     welcomeBack: (name: string) => `Hola de nuevo, ${name}`, homeTitle: 'Inicio',
     thingsToDo: 'Pendientes', allNotifications: 'Todas las notificaciones', seeAllNotifications: 'Ver todas las notificaciones',
     // src/components/employee-b/home-b.tsx:412

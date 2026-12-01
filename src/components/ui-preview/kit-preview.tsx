@@ -60,7 +60,6 @@ export function KitHomeSample() {
               meta="Time off · Oct 28–29"
               status={<Status tone="review">Waiting</Status>}
               href={sample}
-              label="Alexandra Rivera, time off Oct 28 to 29, waiting"
             />
             <Row
               leading={<Tile tone="urgent"><TimerIcon size={20} weight="bold" /></Tile>}
@@ -68,7 +67,6 @@ export function KitHomeSample() {
               meta="Thursday · Main Office"
               status={<Status tone="urgent">Fix</Status>}
               href={sample}
-              label="Jordan Pérez has no clock-out on Thursday, fix"
             />
           </Rows>
         </Card>

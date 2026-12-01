@@ -166,7 +166,7 @@ function SourceRows({snapshot, lang}: {snapshot: HomeSnapshot; lang: HomeLang}) 
     const state = source.state === 'unavailable'
       ? (source.reason === 'review_unavailable' ? c.needsReview : c.couldntCheck)
       : source.reason === 'source_cap' ? c.partiallyShown : c.partlyChecked;
-    return <QuietRow key={key} href={sourceDestinations[key]} avatar={<WarningCircleIcon weight="bold" className="q-ic" aria-hidden="true"/>} title={c.sources[key]} detail={state} label={c.openWithState(c.sources[key], state)}/>;
+    return <QuietRow key={key} href={sourceDestinations[key]} avatar={<WarningCircleIcon weight="bold" className="q-ic" aria-hidden="true"/>} title={c.sources[key]} detail={state}/>;
   });
 }
 

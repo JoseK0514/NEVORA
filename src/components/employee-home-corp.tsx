@@ -214,7 +214,7 @@ export function EmployeeHomeCorpView({home, status, refreshing, onRetry, intro, 
               const source = snapshot.sources[key];
               const state = source.state === 'unavailable' ? (source.reason === 'review_unavailable' ? c.needsReview : c.couldntCheck)
                 : source.reason === 'source_cap' ? c.partlyShown : c.partlyChecked;
-              return <li key={key}><CorpRow href={sourceDestinations[key]} title={c.sources[key]} detail={state} label={c.openWithState(c.sources[key], state)}/></li>;
+              return <li key={key}><CorpRow href={sourceDestinations[key]} title={c.sources[key]} detail={state}/></li>;
             }) : null}
           </CorpRows>
         </CorpCard> : <CorpNote center>{tasks.allSet ? c.allSetNothing : reviewCopy(lang).nothingToDo}</CorpNote>}

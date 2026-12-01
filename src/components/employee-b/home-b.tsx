@@ -390,7 +390,7 @@ export function EmployeeHomeB({snapshot, partial, todos, tasks, week, name, date
     const source = snapshot.sources[key];
     const state = source.state === 'unavailable' ? (source.reason === 'review_unavailable' ? t.sourceNeedsReview : t.sourceUnchecked)
       : source.reason === 'source_cap' ? t.sourcePartlyShown : t.sourcePartly;
-    return <BRow key={key} href={sourceDestinations[key]} title={sourceNamesFor(lang)[key]} sub={state} label={t.openSource(sourceNamesFor(lang)[key].toLowerCase(), state.toLowerCase())}/>;
+    return <BRow key={key} href={sourceDestinations[key]} title={sourceNamesFor(lang)[key]} sub={state}/>;
   }) : null;
   const screen = <BScreen>
     {/* A Lead's desktop: Message today's team is the band's white action (eb-desk); phones use the Today's team card. */}
