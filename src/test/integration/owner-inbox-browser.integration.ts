@@ -39,7 +39,7 @@ it('keeps real Owner coverage first with matching selection, keyboard return and
     await runningShift.press('Enter');
     const inspection=page.getByRole('dialog',{name:'Scheduled',exact:true});
     await inspection.getByRole('heading',{name:'QA OWNERINBOX Blair',exact:true}).waitFor();
-    await inspection.getByText(/Northside Main Office.*Not clocked in/).waitFor();
+    await inspection.getByText('Main Office · Customer Support · Not clocked in',{exact:true}).waitFor();
     expect(await inspection.getByRole('link',{name:'View schedule',exact:true}).getAttribute('href'))
      .toBe('/app/schedule?week='+week+'&location=loc-1&day='+today);
     await page.keyboard.press('Escape');
