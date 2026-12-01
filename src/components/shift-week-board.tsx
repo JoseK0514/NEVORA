@@ -10,7 +10,7 @@ import { UsersThreeIcon } from "@phosphor-icons/react/dist/ssr/UsersThree";
 import { usePortalLang } from "@/lib/i18n/portal-lang";
 import { formatTime, formatTimeRange, isAllDayRange, weekStartFor } from "@/lib/date-utils";
 import { withRosterReturn } from "@/lib/scheduling/roster-return";
-import { BAvatar } from "./owner-b/b-kit";
+import { BAvatar, BChip } from "./owner-b/b-kit";
 import type { BoardCell, BoardPerson, OpenSeat, ShiftBoard } from "@/app/app/schedule/shift-board-model";
 import { partOfShift } from "@/app/app/schedule/shift-times/shift-times-model";
 import "./shift-week-board.css";
@@ -60,10 +60,11 @@ function useWords() {
 }
 
 function Person({ person, returnTo, compact }: { person: BoardPerson; returnTo: string; compact?: boolean }) {
-  const { w } = useWords();
+  const { w, lang } = useWords();
+  const changed = lang === "es" ? "Cambiado" : "Changed";
   const first = person.name.split(/\s+/)[0] ?? person.name, short = compact ? `${first} ${person.name.split(/\s+/)[1]?.[0] ?? ""}.`.replace(/ \.$/, "") : person.name;
-  return <Link prefetch={false} className={`swb-p${person.draft ? " swb-p--draft" : ""}`} href={editHref(person, returnTo)} data-cover-shift={person.shiftId} aria-label={`${person.name}${person.draft ? `, ${w.draft}` : ""}`}>
-    <BAvatar name={person.name} /><span>{short}</span></Link>;
+  return <Link prefetch={false} className={`swb-p${person.draft ? " swb-p--draft" : ""}`} href={editHref(person, returnTo)} data-cover-shift={person.shiftId} aria-label={`${person.name}${person.changed ? `, ${changed}` : person.draft ? `, ${w.draft}` : ""}`}>
+    <BAvatar name={person.name} /><span className="swb-p__details"><span>{short}</span>{person.changed ? <BChip tone="amber">{changed}</BChip> : null}</span></Link>;
 }
 
 function Seats({ cell, place, placeName, time, day, returnTo, compact }: { cell: BoardCell; place: string; placeName: string; time: { start: string; end: string; label: string }; day: string; returnTo: string; compact?: boolean }) {

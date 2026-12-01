@@ -5,8 +5,8 @@ import { isAllDayRange } from "@/lib/date-utils";
 import { businessDateStart, shiftPeriod, timeMinutes } from "@/lib/scheduling/periods";
 import { groupShiftTimes, type CoverageWindowLike } from "./shift-times/shift-times-model";
 
-export type BoardShift = { id: string; date: string; locationId: string; startTime: string; endTime: string; employeeId: string; draft: boolean };
-export type BoardPerson = { shiftId: string; employeeId: string; name: string; draft: boolean };
+export type BoardShift = { id: string; date: string; locationId: string; startTime: string; endTime: string; employeeId: string; draft: boolean; changed?: boolean };
+export type BoardPerson = { shiftId: string; employeeId: string; name: string; draft: boolean; changed?: boolean };
 export type BoardCell = { date: string; people: BoardPerson[]; need: number; open: number; ended?: boolean };
 export type BoardRow = { startTime: string; endTime: string; cells: BoardCell[] };
 export type BoardLocation = { id: string; name: string; rows: BoardRow[]; other: BoardCell[] };
@@ -44,7 +44,7 @@ export function buildShiftBoard(input: {
     for (const shift of input.shifts.filter(item => item.locationId === location.id)) {
       const index = input.dates.indexOf(shift.date);
       if (index < 0) continue;
-      const person = { shiftId: shift.id, employeeId: shift.employeeId, name: input.names.get(shift.employeeId) ?? "", draft: shift.draft };
+      const person = { shiftId: shift.id, employeeId: shift.employeeId, name: input.names.get(shift.employeeId) ?? "", draft: shift.draft, changed: shift.changed };
       const own = span(shift.startTime, shift.endTime);
       // The best fit, not the biggest overlap: overlap over the two spans together, so a 6:00 AM – 2:30 PM shift sits in a
       // 6:00 AM – 2:30 PM shift time rather than in an all-day window that also covers it.

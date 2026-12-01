@@ -5,6 +5,7 @@ import {assertManagementProof, managementSessionStatements} from './management-s
 import {neonNotificationExecutor} from './notification-transactions';
 import {getWorkspace, workspaceReadGuard} from './workspaces';
 import {currentCalloutReleaseSql} from './shift-change-release';
+import {pendingOpenShiftConfirmationSql} from './held-edits-sql';
 import type {ScheduleShiftRow} from './schedules';
 
 export type EmployeeScheduleState = 'published'|'unpublished'|'unavailable';
@@ -35,7 +36,8 @@ export async function readEmployeeSchedule(proof:SessionMutationProof,weekStart:
     sh.position_id AS "positionId",sh.is_designated_lead AS "isDesignatedLead",
     EXISTS(SELECT 1 FROM shift_callouts c WHERE ${currentCalloutReleaseSql()}) AS "isCalloutApproved",'PUBLISHED'::text AS "scheduleStatus"
    FROM shifts sh JOIN schedules s ON s.id=sh.schedule_id JOIN employees e ON e.id=sh.employee_id JOIN allowed l ON l.id=s.location_id
-   WHERE sh.employee_id=$2 AND s.week_start=$3::date AND s.status='PUBLISHED' ORDER BY sh.date,sh.start_time,sh.id LIMIT 501
+   WHERE sh.employee_id=$2 AND s.week_start=$3::date AND s.status='PUBLISHED' AND NOT ${pendingOpenShiftConfirmationSql()}
+   ORDER BY sh.date,sh.start_time,sh.id LIMIT 501
   ) SELECT (SELECT complete FROM coverage) AS complete,
    COALESCE((SELECT jsonb_agg(to_jsonb(own)) FROM own),'[]') AS shifts,
    COALESCE((SELECT jsonb_agg(jsonb_build_object('id',id,'shortName',short_name) ORDER BY id) FROM allowed),'[]') AS locations,

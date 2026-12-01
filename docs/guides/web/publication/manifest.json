@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "date": "2026-11-30",
   "scope": "Development web source only. Module availability and hosted services require separate acceptance. Native and production deployment are separate.",
-  "sourceSha": "f627c9bfc35991dd6687b952ab1b8746ca0a38b4",
-  "applicationHash": "cf238f32dc1b2320d2912341244fb0cdf470cba86c53a78a6e0ed74b73c1d593",
+  "sourceSha": "9afa547326dac71e966585c9b873ea5d3726a42a",
+  "applicationHash": "62610cb42de936028e33a8b17b4e5220c5985441bd6e8ef290d9394dd0e1e176",
   "sourceIndex": {
     "path": "docs/guides/web/sources.json",
     "sha256": "11e7e3865b4f123805c664967ef91d2e050caa3e85fe0fbfe6000a7842176b56"
@@ -14,7 +14,7 @@
       "title": "NEVORA Owner web guide",
       "markdown": {
         "path": "docs/guides/web/owner.md",
-        "sha256": "1dc71d407f232d18d23793e07d3fad2fec86fc8c639748ddcc3c8fac284928f4"
+        "sha256": "e4da1bb1a991c31278feb5d981e8dcd9e6f85bc33b73a0c6b66522acd357fdc1"
       },
       "evidence": [
         {
@@ -51,15 +51,15 @@
         },
         {
           "path": "src/app/app/schedule/page.tsx",
-          "sha256": "ebcc6398b77ee07a32f4dd8fb345113e5d84e0f38936082f14852d5655e20f81"
+          "sha256": "6645faa9344dce83d2b9496f62751000deddc0ced09824b1946a8e9f6c6f71d4"
         },
         {
           "path": "src/app/app/schedule/publish/page.tsx",
-          "sha256": "4a87144ed0df8127eb662ce282796b5a3d2c0f435a720fc2e2c8288443bf2308"
+          "sha256": "04c690416fa9e7a0461858ec58604c8b23ff64db858d19a037b6fc231bd552cf"
         },
         {
           "path": "src/app/app/schedule/settings/page.tsx",
-          "sha256": "743a5580ae8734487285dad9121ff9081dfd670f2a07c7a4de14951e60733c93"
+          "sha256": "2cb53fc0c0f732ee043f02e9f100c6c693a74f81b209ac1f6a17d347c8473971"
         },
         {
           "path": "src/app/app/reports/page.tsx",
@@ -119,7 +119,7 @@
         },
         {
           "path": "src/app/app/schedule/edit/page.tsx",
-          "sha256": "cb5e445fd0b3f89bec30d499b0b7e48c0e837a986fddd0e7f0c7438ef2f3d890"
+          "sha256": "e721b919341663a124d81eacf4941ec4b0998bb4e95285e3ab1087a020180e3e"
         },
         {
           "path": "src/components/company-access/scoped-shift-sheet.tsx",
@@ -264,7 +264,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/owner.pdf",
-        "sha256": "50d240d6582e92b1f429d320ab0a43e003387d6086b99b40ca3e1c95f6845ad2",
+        "sha256": "d9792871411aaa596bde7c45a136e1727a8c292ac04b0a7e8ace53362254aef3",
         "pageCount": 11
       }
     },
@@ -306,7 +306,7 @@
         },
         {
           "path": "src/app/app/schedule/settings/page.tsx",
-          "sha256": "743a5580ae8734487285dad9121ff9081dfd670f2a07c7a4de14951e60733c93"
+          "sha256": "2cb53fc0c0f732ee043f02e9f100c6c693a74f81b209ac1f6a17d347c8473971"
         },
         {
           "path": "src/lib/payroll/service.ts",
@@ -338,7 +338,7 @@
         },
         {
           "path": "src/app/app/schedule/edit/page.tsx",
-          "sha256": "cb5e445fd0b3f89bec30d499b0b7e48c0e837a986fddd0e7f0c7438ef2f3d890"
+          "sha256": "e721b919341663a124d81eacf4941ec4b0998bb4e95285e3ab1087a020180e3e"
         },
         {
           "path": "src/components/company-access/scoped-shift-sheet.tsx",
@@ -399,7 +399,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/manager-lead.pdf",
-        "sha256": "ee521089f5c0638af86d5aeaf1d373ca199896b40b9baea2c3c729a2f8b2c4a9",
+        "sha256": "1b71350959b42618c0efd4de4650470fda7714cdf62f24b682cb6cc2c10b9094",
         "pageCount": 5
       }
     },
@@ -425,7 +425,7 @@
         },
         {
           "path": "src/app/app/schedule/page.tsx",
-          "sha256": "ebcc6398b77ee07a32f4dd8fb345113e5d84e0f38936082f14852d5655e20f81"
+          "sha256": "6645faa9344dce83d2b9496f62751000deddc0ced09824b1946a8e9f6c6f71d4"
         },
         {
           "path": "src/app/app/availability/page.tsx",
@@ -518,7 +518,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/employee.pdf",
-        "sha256": "b850e5b95bacb9bd08137887b3237c669185a12f08a96572d17363d9a8e4e8d4",
+        "sha256": "9285c3f9ec266e50d0ed2cc876e3508fe43e5d02740db01a4314e755302ae6a5",
         "pageCount": 4
       }
     },
@@ -693,7 +693,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/rondo.pdf",
-        "sha256": "3bfe601d514dadbef0d981785c4d17a1b63d3698f55adb4f81a05669b6d46db6",
+        "sha256": "c3db087c679201366ad462515952fb6b56c871a96506c4a6ece5efa2e17c2dc3",
         "pageCount": 5
       }
     },
@@ -755,7 +755,7 @@
         },
         {
           "path": "src/lib/communications/service.server.ts",
-          "sha256": "a867e3fb6e71634f7b7d3c366c49bd4ea2edc89d5f41b193451a90985e591f0d"
+          "sha256": "e909dbd4ab581c3cf0fcd5dda2b4aef19c5ff84de2e8dc113c80f35469c2da60"
         },
         {
           "path": "src/lib/owner-advisor/coverage-actions.server.ts",
@@ -763,7 +763,7 @@
         },
         {
           "path": "db/migrations/order.ts",
-          "sha256": "0cdcfb76d22891ddef508680cc00976a10facfcac6c00d2759c149f5703349c5"
+          "sha256": "a3582982297cff542f5603d9ecb0d7e516babda4ea4f8ed2ce666d3606ede6b5"
         },
         {
           "path": "scripts/release-build.mjs",
@@ -956,7 +956,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/developer.pdf",
-        "sha256": "fc34bb351612ca973a2581da3d54bcdba56e4fe25d1217491f31466d5e35b614",
+        "sha256": "c9689d3ea0a0dba547ae1906e93831539f0faa86fa9ef84cd6821ba7097e9645",
         "pageCount": 7
       }
     },
@@ -1030,7 +1030,7 @@
         },
         {
           "path": "src/lib/communications/service.server.ts",
-          "sha256": "a867e3fb6e71634f7b7d3c366c49bd4ea2edc89d5f41b193451a90985e591f0d"
+          "sha256": "e909dbd4ab581c3cf0fcd5dda2b4aef19c5ff84de2e8dc113c80f35469c2da60"
         },
         {
           "path": "services/hosted/neon/runtime-profile.ts",
@@ -1159,7 +1159,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/operations.pdf",
-        "sha256": "779377c40ca5e82b0cef7b8412729c5c068cc9e9b4a3a70c64d078217ec3c4c1",
+        "sha256": "625fa10feb049c87e8a700cfbf664e387795c24714d4b50f54972dfca228d217",
         "pageCount": 7
       }
     }

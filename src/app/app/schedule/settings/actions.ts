@@ -11,6 +11,7 @@ import { redirect } from "next/navigation";
 import { isManagementAuthorizationError } from "@/lib/data/management-session";
 import { timeMinutes } from "@/lib/scheduling/periods";
 import { MANAGER_ROLES, requireRoles } from "@/lib/auth/permissions";
+import { saveOpenShiftOwnerConfirmation } from "@/lib/data/open-shift-policy.server";
 import {
   createCoverageWindow,
   replaceCoverageWindowPositionRequirements,
@@ -23,6 +24,17 @@ import {
 async function configurationAdmission(proof:Awaited<ReturnType<typeof requireSessionMutationProof>>,inline:boolean){
  try{await assertOperationalAccess(proof,{kind:'COMPANY'});}
  catch(error){if(!inline&&(isOperationalAuthorizationError(error)||isManagementAuthorizationError(error)))redirect('/app/schedule/settings?error=ACCESS_DENIED');throw error;}
+}
+
+export async function saveOpenShiftConfirmationAction(formData: FormData) {
+  const proof = await requireSessionMutationProof();
+  const values = formData.getAll("claimPublication");
+  if (proof.employee.role !== "OWNER" || values.length !== 1 || !["automatic", "owner"].includes(String(values[0]))) {
+    return { error: "Couldn’t save changes. Try again." };
+  }
+  await saveOpenShiftOwnerConfirmation(proof, values[0] === "owner");
+  revalidatePath("/app/schedule/settings");
+  return {};
 }
 /**
  * Shared inline/redirect adapter for staffing and hour targets. Preserve explicit

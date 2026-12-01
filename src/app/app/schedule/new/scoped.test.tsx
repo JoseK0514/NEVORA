@@ -23,7 +23,7 @@ it('opens the Owner’s Add shift sheet at a Manager’s one place, with no sepa
  expect(html).not.toContain('Choose a location');
  expect(html).toContain('<h1 class="c-shift__title">Add shift</h1>');
  // The place is shown fixed (the read-only look, no reason line) and posted as the scoped form posted it.
- expect(html).toMatch(/<input id="create-shift-form-location" class="c-in c-shift__fixed" readOnly="" tabindex="-1" value="West"\/>/);
+ expect(html).toMatch(/<input id="create-shift-form-location" class="c-in c-shift__fixed" readOnly="" value="West"\/>/);
  expect(html).not.toContain('A shift keeps its location');
  expect(html).toContain('<input type="hidden" name="locationId" value="loc-2"/>');
  expect(html).toContain('<input type="hidden" name="weekStart" value="2026-10-12"/>');

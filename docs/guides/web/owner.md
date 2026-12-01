@@ -156,9 +156,11 @@ turns on once something changes.
    If a deletion's outcome is unknown, it may already have completed. Further
    deletion submissions stop. Copy any needed draft values, then explicitly
    reload and review the current schedule before starting another change.
-3. Open **Publish** or **Publish changes**. Review the listed draft locations,
-   pending changes and blockers. Draft assignments and unpublished edits are not
-   the employee's current published schedule.
+3. Open **Publish** or **Publish changes**. When the schedule is filtered to
+   one location, the review and publish action apply to that location. Select
+   **Review all locations** for a broader release or to publish a shift moved
+   between locations. Choose the new location in **Edit shift**. The move stays
+   private until both locations are published together.
 4. Publish the reviewed scope. Check the resulting published state. Review
    confirmation status separately; publication and a queued notification do
    not prove that each person read or accepted the schedule.
@@ -188,8 +190,9 @@ draft is not a general instruction to publish every outstanding change.
 
 **Week starts on** in Scheduling rules sets the seven days Schedule shows
 together (Monday by default). With another day, Schedule shows the planning week
-in its schedule weeks, each with its own dates and **Open**. Publishing,
-published schedules and payroll keep their Monday-to-Sunday weeks.
+in its schedule weeks, each with its own dates and **Open**. Publish review
+shows a link to the other Monday-to-Sunday publication week when the planning
+week spans two. Review and publish each week separately.
 
 ## Review requests and recorded time
 
@@ -524,5 +527,10 @@ itself."
 Review leave in **Requests → Time off**. Approve or decline a waiting request. When you cancel an approval, the employee can see that management cancelled it. A paid approval uses the policy linked to the request. Cancellation returns that deduction, and withdrawing a waiting request leaves the balance untouched. Reopen the record when checking an interrupted decision.
 
 An employee can find coworkers’ offers and shifts posted by management from **Schedule → Open shifts**. Review pending coworker transfers in **Requests → Shift requests**. Review a posted shift in **Schedule → Posted open shifts**. The filled posting and the assignment identify who claimed it. Check the publication status before promising the shift to the employee.
+
+Open **Schedule settings → Open shift claims** and choose **Wait for the
+Owner** to reserve new claims until you publish the schedule. The employee can
+see the reservation under **Open shifts**. Select **Publish automatically**
+for future claims to follow the location's usual publication rules.
 
 Use the employee's timecard to review a correction and its effective hours. A Sunday-night punch can span two workweeks. Compare the part inside each week and use the original record for both punch times and breaks.

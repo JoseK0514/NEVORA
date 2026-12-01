@@ -44,9 +44,9 @@ export type ScheduleShiftFormProps = {
   action: (data: FormData) => Promise<ConfigurationResult>;
   employees: ShiftFormChoice[];
   positions: Pick<Position, "id" | "name" | "active">[];
-  /** Add: the locations to choose from. */
+  /** The selectable locations for a new shift or an Owner moving a shift. */
   locations?: { id: string; shortName: string }[];
-  /** Edit: the shift's location, shown as it is (a shift keeps its location). Add: a location Manager's one place. */
+  /** Read-only location for a form that is limited to one place. */
   fixedLocation?: string;
   /** The line under a fixed location; null for none (a location Manager's one place needs no reason). */
   fixedLocationHelp?: string | null;
@@ -156,7 +156,7 @@ function ShiftFields({ props, row, addedAs, addRow, unassigned }: {
           {props.fixedLocation !== undefined
             ? <>
               {/* Review B5 (NV-085): one read-only look (the Company profile pattern): a grey value with a lock and the reason. */}
-              <span className="c-readonly"><input id={id("location")} className="c-in c-shift__fixed" value={props.fixedLocation} readOnly tabIndex={-1} aria-describedby={fixedHelp ? id("location-help") : undefined} /><LockSimpleIcon className="c-readonly__lock" size={16} weight="bold" aria-hidden="true" /></span>
+              <span className="c-readonly"><input id={id("location")} className="c-in c-shift__fixed" value={props.fixedLocation} readOnly aria-describedby={fixedHelp ? id("location-help") : undefined} /><LockSimpleIcon className="c-readonly__lock" size={16} weight="bold" aria-hidden="true" /></span>
               {fixedHelp ? <span className="c-field__help" id={id("location-help")}>{fixedHelp}</span> : null}
             </>
             : <><select id={id("location")} className={location ? "c-in" : "c-in c-shift__empty"} name={field("locationId")} value={location} required onChange={event => { changeLocation(event.target.value); }}>
@@ -212,7 +212,7 @@ function ShiftFields({ props, row, addedAs, addRow, unassigned }: {
 
       <div className="c-field" hidden={unassigned}>
         <label className="c-field__label" htmlFor={id("note")}>{w.note}</label>
-        <textarea id={id("note")} className="c-in c-shift__note" name={field("notes")} disabled={unassigned} rows={1} defaultValue={props.notes ?? ""} enterKeyHint="done" autoComplete="off"
+        <textarea id={id("note")} className="c-in c-shift__note" name={field("notes")} disabled={unassigned} hidden={unassigned} rows={1} defaultValue={props.notes ?? ""} enterKeyHint="done" autoComplete="off"
           placeholder={w.optional} />
       </div>
 
@@ -260,6 +260,7 @@ export function ScheduleShiftForm(props: ScheduleShiftFormProps) {
     if (result.issueCode === "SHIFT_OVERLAP") return { ...result, error: w.overlap };
     if (result.issueCode === "AVAILABILITY_HOURS_MISSING") return { ...result, error: w.missingHours };
     if (result.issueCode === "OUTSIDE_AVAILABILITY") return { ...result, error: w.outsideUsualHours };
+    if (result.issueCode === "MOVE_NEEDS_PUBLICATION") return { ...result, error: w.moveNeedsPublication };
     return result;
   }
 
