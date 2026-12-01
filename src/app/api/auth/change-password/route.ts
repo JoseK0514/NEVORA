@@ -3,7 +3,7 @@ import {cookies} from 'next/headers';
 import {readSessionMutationProof} from '@/lib/auth/session';
 import {SESSION_COOKIE} from '@/lib/auth/session-cookie';
 import {clientAddress} from '@/lib/auth/login-limits.server';
-import {PASSWORD_CHANGE_API,PASSWORD_CHANGE_INTENT,PASSWORD_UPDATED_COOKIE,type PasswordChangeResult} from '@/lib/auth/password-change';
+import {canChangeOwnPassword,PASSWORD_CHANGE_API,PASSWORD_CHANGE_INTENT,PASSWORD_UPDATED_COOKIE,type PasswordChangeResult} from '@/lib/auth/password-change';
 import {normalizePassword} from '@/lib/auth/password-requirements';
 import {changeOwnPassword} from '@/lib/auth/recovery.server';
 import {recoveryDelivery} from '@/lib/auth/recovery-delivery.server';
@@ -24,7 +24,7 @@ export async function POST(request:Request){
   if(refused)return refused;
   try{
    const proof=await readSessionMutationProof();
-   if(proof?.employee.role!=='OWNER'||request.headers.get('x-nevora-actor')!==proof.employee.id){
+   if(!proof||!canChangeOwnPassword(proof.employee.role)||request.headers.get('x-nevora-actor')!==proof.employee.id){
     return correctionJson({state:'session_ended'},401);
    }
    const body=await readCorrectionJson(request,MAX_BYTES).catch(()=>null);

@@ -5,15 +5,38 @@ import {scopedObservation} from '@/lib/company-access/observation';
 import {readPageLang} from '@/lib/i18n/page-lang.server';
 import {OperationalUnavailable} from '@/components/company-access/operational-unavailable';
 import {ScopedReadFrame} from '@/components/company-access/scoped-read-frame';
-import {CorpPage} from '@/components/corp/corp';
+import {CorpBody,CorpButtonLink,CorpCard,CorpPage,CorpTitle} from '@/components/corp/corp';
 import {FocusOnArrival} from '@/components/kit/focus-on-arrival';
 import {SheetMarker} from '@/components/team/team-forms';
 import {EmployeeCoreProfileForm} from '@/components/employee-core-profile-form';
 import {employeeTeamCopy} from '@/components/employee-team-copy';
 import {saveOwnProfileAction} from '../../employees/actions';
+import {isSelfServiceRole} from '@/lib/auth/permissions';
+import {readOwnEmployeeContact} from '@/lib/data/employee-profile.server';
+import {profileContactCopy} from '@/components/employee-mobile/profile-contact-copy';
+import {EmployeeContactForm} from './employee-contact-form';
+import {EmployeePrivateDocument} from '@/components/employee-mobile/private-document';
+import {employeeViewAuthority} from '@/lib/employee-view-authority.server';
+import {EMPLOYEE_CONTACT_API} from '@/lib/employee-contact';
+import './employee-contact.css';
 
 export default async function EditOwnProfile({searchParams}: {searchParams?: Promise<{field?: string}>} = {}) {
   const proof = await requireSessionMutationProof();
+  if (isSelfServiceRole(proof.employee.role)) {
+    const [initial,lang]=await Promise.all([readOwnEmployeeContact(proof),readPageLang()]);
+    if (!initial) return <OperationalUnavailable title={profileContactCopy[lang].edit}
+      reason="read_failed" lang={lang} />;
+    const authority=employeeViewAuthority(proof,'profile');
+    const copy=profileContactCopy[lang];
+    return <EmployeePrivateDocument key={authority} endpoint={EMPLOYEE_CONTACT_API} authority={authority} lang={lang} denied={
+      <CorpPage className="c-page--narrow" lang={lang}>
+        <CorpTitle title={copy.sessionEnded}/>
+        <CorpCard><CorpBody><CorpButtonLink href="/login">{copy.signIn}</CorpButtonLink></CorpBody></CorpCard>
+      </CorpPage>
+    }>
+      <EmployeeContactForm initial={initial} actorId={proof.employee.id} lang={lang}/>
+    </EmployeePrivateDocument>;
+  }
   if (proof.employee.role !== 'OWNER') redirect('/app/profile');
   const [source, lang] = await Promise.all([readOperationalEmployeeProfile(proof, proof.employee.id), readPageLang()]);
   if (source.state !== 'ready') return <OperationalUnavailable title={employeeTeamCopy(lang).editProfile} reason={source.reason} lang={lang} />;

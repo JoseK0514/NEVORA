@@ -22,8 +22,9 @@ import {getWorkspace, workspaceReadGuard} from './workspaces';
 
 type RequestState = 'PENDING'|'WITHDRAWN'|'APPROVED'|'FILLED'|'CLOSED';
 type ScheduledAssignment = {date:string;startTime:string;endTime:string;place:string;position:string|null};
-type OwnRequest = PlanOpening & {requestState:RequestState|null;place:string;position:string|null;published:boolean;
+type OwnRequestInput = PlanOpening & {requestState:RequestState|null;place:string;position:string|null;published:boolean;
   scheduledAssignment:ScheduledAssignment|null;assignmentExists:boolean;requestable:boolean};
+type OwnRequest = OwnRequestInput & {conflictsWithTimeOff:boolean};
 export type PlanApplicant = {openingId:string;employeeId:string;name:string;active:boolean;
   approvalBlocker:'EMPLOYEE_INACTIVE'|'LOCATION_NOT_ELIGIBLE'|'POSITION_INELIGIBLE'|null};
 export type PlanPerson = {id:string;name:string;locationIds:string[];positionIds:string[]};
@@ -99,21 +100,23 @@ async function readOwnPlanRequestInputs(proof:SessionMutationProof, workspace:Aw
     )
     SELECT COALESCE((SELECT jsonb_agg(to_jsonb(o)-'sortTime' ORDER BY NOT o."canOpen",o."sortTime",o.id)
       FROM openings o),'[]'::jsonb) AS openings,
-      CASE WHEN EXISTS(SELECT FROM openings WHERE requestable) THEN ${ownPlanSchedulingSource} END AS source`,
+      CASE WHEN EXISTS(SELECT FROM openings WHERE requestable OR "requestState"='PENDING') THEN ${ownPlanSchedulingSource} END AS source`,
     values:[workspace.id,intakeOpen,proof.employee.id,workspace.timeZone,openingId??null],
   },...session]);
-  return results[guards.length][0] as {openings:OwnRequest[];source:GenerationSource|null};
+  return results[guards.length][0] as {openings:OwnRequestInput[];source:GenerationSource|null};
 }
 
-function planRequestValidator(source:GenerationSource, workspaceId:string, employeeId:string, openings:readonly OwnRequest[]) {
-  const dates=openings.filter(opening=>opening.requestable).map(opening=>opening.date).sort();
+const needsRequestValidation = (opening:OwnRequestInput) => opening.requestable || opening.requestState==='PENDING';
+
+function planRequestValidator(source:GenerationSource, workspaceId:string, employeeId:string, openings:readonly OwnRequestInput[]) {
+  const dates=openings.filter(needsRequestValidation).map(opening=>opening.date).sort();
   const facts=mapSchedulingSourceFacts(source,{
     workspaceId,startDate:dates[0],endDate:addDays(dates.at(-1)!,1),retainAdjacentCommitments:true,
   });
   const employee=facts.employees.find(worker=>worker.id===employeeId);
   if (!employee) throw new PlanAssignmentError('This employee is unavailable for this shift.');
   const validate=planRequestValidatorForFacts(facts);
-  return (opening:OwnRequest)=>validate(opening,employee);
+  return (opening:OwnRequestInput)=>validate(opening,employee);
 }
 
 export function planRequestValidatorForFacts(facts:SchedulingSourceFacts) {
@@ -140,9 +143,11 @@ export async function readOwnPlanRequests(proof:SessionMutationProof, intakeOpen
   const validate=source&&planRequestValidator(source,workspace.id,proof.employee.id,openings);
   const visible:OwnRequest[]=[];
   for (const opening of openings) {
-    const requestable=Boolean(opening.requestable&&validate&&validate(opening).canSave);
-    if (opening.requestState!==null||requestable) visible.push({...opening,requestable});
-    if (visible.length===150) break;
+    const validation=needsRequestValidation(opening) ? validate?.(opening) : undefined;
+    const requestable=opening.requestable && Boolean(validation?.canSave);
+    const conflictsWithTimeOff=opening.requestState==='PENDING' &&
+      Boolean(validation?.blockers.some(issue=>issue.code==='APPROVED_TIME_OFF'));
+    if (opening.requestState!==null||requestable) visible.push({...opening,requestable,conflictsWithTimeOff});
   }
   return visible;
 }

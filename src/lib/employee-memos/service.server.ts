@@ -56,7 +56,7 @@ async function memoRead<T>(proof: SessionMutationProof, owner: boolean, build: (
 
 const statuses = `m.id::text,m.revision,m.employee_id AS "employeeId",
   coalesce(m.recipient_name,${personLabel}) AS recipient,m.subject,coalesce(m.incident_date::text, '') AS "incidentDate",
-  m.updated_at::text AS "updatedAt",m.issued_at::text AS "issuedAt",m.state,m.restricted,
+  m.updated_at::text AS "updatedAt",m.issued_at::text AS "issuedAt",m.issued_zone AS "issuedZone",m.state,m.restricted,
   status.receipt,status.viewed,status.replaced,status."responseWaiting",status."reviewPending",
   coalesce(m.attendance_fingerprint<>attendance.fingerprint,false) AS "attendanceChanged"`;
 const statusJoin = `CROSS JOIN LATERAL (SELECT
@@ -124,6 +124,15 @@ export async function listMemoTemplates(proof: SessionMutationProof, lang: AuthL
     else shared.set(template.id, template);
   }
   return [...shared.values()];
+}
+
+export async function canReadEmployeeMemo(proof: SessionMutationProof, id: string, executor = neonNotificationExecutor()) {
+  const { rows } = await memoRead<{ present: 1 }>(proof, false, workspace => ({
+    text: `SELECT 1 AS present FROM employee_memos WHERE workspace_id=$1 AND id=$2
+      AND employee_id=$3 AND issued_at IS NOT NULL AND NOT restricted`,
+    values: [workspace, id, proof.employee.id],
+  }), executor);
+  return rows.length === 1;
 }
 
 export async function readMemo(proof: SessionMutationProof, id: string, owner: boolean, executor = neonNotificationExecutor()) {

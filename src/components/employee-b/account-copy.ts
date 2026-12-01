@@ -27,7 +27,7 @@ const en = {
   // Availability
   availabilityNoteLead: 'One-off days off go in', availabilityNoteLink: 'Requests',
   // Profile
-  personalNote: 'Ask your manager to correct your work details.', deleteTitle: 'Delete my account', deleteSub: 'Ends your access to this workspace', signOut: 'Sign out',
+  personalNote: 'Ask your manager to update your name or work location.', deleteTitle: 'Delete my account', deleteSub: 'Ends your access to this workspace', signOut: 'Sign out',
   roleEmployee: 'Employee', roleLead: 'Lead',
   // Page not found
   openSchedule: 'Open Schedule',
@@ -63,8 +63,8 @@ const en = {
     support: 'Support', englishBody: 'The document is in English.', inPolicy: 'In this policy', inTerms: 'In these terms', onPage: 'On this page', reviewDeletion: 'Review deletion request', links: 'NEVORA policies and help',
   },
   profile: {
-    title: 'Profile and settings', personal: 'Personal info', contactPhone: 'Phone on file', contactEmail: 'Email on file', listLabel: 'Your work profile', name: 'Name', employeeId: 'Employee ID', idHelp: 'You sign in with this ID.',
-    locations: 'Locations', timeZone: 'Time zone',
+    title: 'Profile and settings', personal: 'Personal info', contactPhone: 'Mobile phone', contactEmail: 'Contact email', listLabel: 'Your work profile', name: 'Name', employeeId: 'Employee ID', idHelp: 'You sign in with this ID.',
+    locations: 'Locations', noLocations: 'No active work locations', timeZone: 'Time zone',
     paused: 'Profile paused. Return to this window while online to refresh.', denied: 'Your access changed. Sign in again to check your current details.',
     checking: 'Checking your current work details…', failed: 'We couldn’t load your details.',
     display: 'Display', language: 'Language',
@@ -195,7 +195,7 @@ const es: typeof en = {
   actionNeeded: 'Pendiente', needsAnswer: 'Por responder', unread: 'sin leer',
   waiting: 'En espera', decided: 'Decididas',
   availabilityNoteLead: 'Los días libres sueltos van en', availabilityNoteLink: 'Solicitudes',
-  personalNote: 'Si algún dato del trabajo está incorrecto, pídele a tu gerente que lo corrija.', deleteTitle: 'Eliminar mi cuenta', deleteSub: 'Termina tu acceso a esta empresa', signOut: 'Cerrar sesión',
+  personalNote: 'Pídele a tu gerente que actualice tu nombre o localidad de trabajo.', deleteTitle: 'Eliminar mi cuenta', deleteSub: 'Termina tu acceso a esta empresa', signOut: 'Cerrar sesión',
   roleEmployee: 'Empleado', roleLead: 'Líder',
   openSchedule: 'Abrir Horario',
   updatesSub: 'Mensajes para tu equipo',
@@ -225,8 +225,8 @@ const es: typeof en = {
     support: 'Soporte', englishBody: 'El documento está en inglés.', inPolicy: 'En esta política', inTerms: 'En estos términos', onPage: 'En esta página', reviewDeletion: 'Revisar solicitud de eliminación', links: 'Políticas y ayuda de NEVORA',
   },
   profile: {
-    title: 'Perfil y configuración', personal: 'Datos personales', contactPhone: 'Teléfono registrado', contactEmail: 'Correo registrado', listLabel: 'Tu perfil de trabajo', name: 'Nombre', employeeId: 'ID de empleado', idHelp: 'Inicias sesión con este ID.',
-    locations: 'Localidades', timeZone: 'Zona horaria',
+    title: 'Perfil y configuración', personal: 'Datos personales', contactPhone: 'Celular', contactEmail: 'Correo de contacto', listLabel: 'Tu perfil de trabajo', name: 'Nombre', employeeId: 'ID de empleado', idHelp: 'Inicias sesión con este ID.',
+    locations: 'Localidades', noLocations: 'No tienes localidades de trabajo activas', timeZone: 'Zona horaria',
     paused: 'Perfil en pausa. Vuelve a esta ventana con conexión para actualizarlo.', denied: 'Tu acceso cambió. Inicia sesión de nuevo para revisar tus datos actuales.',
     checking: 'Revisando tus datos de trabajo actuales…', failed: 'No pudimos cargar tus datos.',
     display: 'Pantalla', language: 'Idioma',

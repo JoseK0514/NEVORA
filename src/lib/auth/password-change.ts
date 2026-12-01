@@ -1,4 +1,9 @@
 import type {PasswordRejection} from './password-requirements';
+import type {UserRole} from '../domain';
+
+export function canChangeOwnPassword(role: UserRole) {
+  return role === 'OWNER' || role === 'EMPLOYEE' || role === 'LEAD';
+}
 
 export type PasswordChangeResult =
   | {state:'changed'|'wrong_password'|'same_password'|'session_ended'|'limited'|'mismatch'|'invalid'|'unavailable'}

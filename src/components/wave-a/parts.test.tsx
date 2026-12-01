@@ -42,8 +42,16 @@ describe("Wave C Notice", () => {
     if (tone === "done") expect(markup).toContain('<span class="b-ico b-ico--green b-donemark" aria-hidden="true"><svg class="b-donemark__tick"');
     else expect(markup).toContain(`<span class="b-ico b-ico--${color}" aria-hidden="true">${glyph(meaning)}</span>`);
     // The one action sits under the words, inside the text column.
-    expect(markup).toMatch(/<span class="b-notice__s">It opens tomorrow\.<\/span><span class="wc-note__act"><button type="button">Next: staffing<\/button><\/span><\/span>/);
+    expect(markup).toContain('<div class="b-notice__tx"><span class="b-notice__t">Location added</span><span class="b-notice__s">It opens tomorrow.</span><span class="wc-note__act"><button type="button">Next: staffing</button></span></div>');
     expect(markup).not.toContain("q-note");
+  });
+
+  it("keeps recovery links in a list under the notice text", () => {
+    const details = <ul role="list"><li><a href="#affected-shift">Review the shift</a></li></ul>;
+    const markup = html(<WaveCNotice tone="urgent" title="Check published shifts" details={details}>
+      Correct the shift before changing the time zone.
+    </WaveCNotice>);
+    expect(markup).toContain('<div class="b-notice__tx"><span class="b-notice__t">Check published shifts</span><span class="b-notice__s">Correct the shift before changing the time zone.</span><ul role="list"><li><a href="#affected-shift">Review the shift</a></li></ul></div>');
   });
 });
 

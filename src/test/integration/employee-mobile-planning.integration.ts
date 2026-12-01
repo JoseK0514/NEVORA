@@ -3,10 +3,14 @@ import {createRequire} from 'node:module';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {createOwnedNextApp} from './owned-next-app';
+import {OWNED_COLLAB_ORIGIN} from './owned-collab-origin';
+import {startOwnedTlsProxy} from './owned-tls-proxy';
 import {seedOwnedApp,seedOwnedScenario,TEST_PASSWORD} from './owned-app-fixture';
 import {fixtureProof} from './shift-change-api';
 import {replaceAvailability} from '../../lib/data/availability';
-import {addDays} from '../../lib/date-utils';
+import {timeoffCopy} from '../../components/employee-mobile/copy/timeoff';
+import {addDays,weekStartFor} from '../../lib/date-utils';
+import {publishScheduleWithRevision} from '../../lib/data/publication-revisions';
 import {measureRenderedContrast} from '../../../scripts/browser-contrast.mjs';
 it('integrates own mobile time-off and availability with canonical saves, drafts, current permission and deliberate recovery',async()=>{
  const evidence=process.env.NEVORA_EMPLOYEE_PLANNING_EVIDENCE;if(!evidence)throw Error('Choose external NEVORA_EMPLOYEE_PLANNING_EVIDENCE');await mkdir(evidence,{recursive:true});
@@ -50,12 +54,12 @@ it('integrates own mobile time-off and availability with canonical saves, drafts
    const start=addDays(f.week,1),end=addDays(f.week,2),note='PRIVATE_TIMEOFF_'+index,noteField=page.getByLabel('Reason (optional)',{exact:true});await page.getByLabel('From',{exact:true}).fill(start);await page.getByLabel('To',{exact:true}).fill(end);await noteField.fill(note);await matrix('Send request','timeoff-full-form');
    await reread('new');expect(await noteField.inputValue()).toBe(note);expected=true;await context.setOffline(true);await page.locator('.em-planning:visible[data-planning-state="paused"]').waitFor();expect(await page.locator('.em-planning:visible').innerText()).not.toContain(note);expect(await page.locator('.em-planning:visible input').count()).toBe(0);await context.setOffline(false);await ready('new');expected=false;expect(await noteField.inputValue()).toBe(note);record('Time-off draft survives a return-to-app reread and offline in memory while private form fields release');
    await noteField.focus();await page.keyboard.press('Tab');if(await page.evaluate(()=>document.hasFocus()))expect(await page.getByRole('button',{name:'Send request',exact:true}).evaluate((el:HTMLElement)=>document.activeElement===el)).toBe(true);else{await page.locator('.em-planning:visible[data-planning-state="paused"]').waitFor();await page.getByRole('heading',{name:'Request time off',exact:true}).click();await ready();}record('Native form Tab remains in its task or browser blur releases private facts');
-   let dropped=false;stage='timeoff-lost-response';await page.route('**/app/requests*',async(route:{request():{method():string;headers():Record<string,string>};fetch(options:{timeout:number}):Promise<unknown>;abort():Promise<void>;continue():Promise<void>})=>{if(!dropped&&route.request().method()==='POST'&&route.request().headers()['next-action']){dropped=true;await route.fetch({timeout:10000});await route.abort();return;}await route.continue();});expected=true;await page.getByRole('button',{name:'Send request',exact:true}).click();await page.getByRole('button',{name:'Check submission status',exact:true}).waitFor();expect(dropped).toBe(true);expect(await noteField.isDisabled()).toBe(true);await shot('timeoff-uncertain');await page.getByRole('button',{name:'Check submission status',exact:true}).click();await page.getByRole('heading',{name:'Request recorded',exact:true}).waitFor();expected=false;await page.unroute('**/app/requests*');expect(await page.getByRole('heading',{name:'Request recorded',exact:true}).evaluate((el:HTMLElement)=>document.activeElement===el)).toBe(true);const own=await q<{id:string;start_date:string;end_date:string}>('SELECT id,start_date::text,end_date::text FROM time_off_requests WHERE employee_id=$1',[actor]);expect(own).toHaveLength(1);expect(own[0].start_date).toBe(start);expect(own[0].end_date).toBe(end);record('Lost committed full-day response reconciles one original request and focuses known receipt');
+   let dropped=false;stage='timeoff-lost-response';await page.route('**/app/requests*',async(route:{request():{method():string;headers():Record<string,string>};fetch(options:{timeout:number}):Promise<unknown>;abort():Promise<void>;continue():Promise<void>})=>{if(!dropped&&route.request().method()==='POST'&&route.request().headers()['next-action']){dropped=true;await route.fetch({timeout:10000});await route.abort();return;}await route.continue();});expected=true;await page.getByRole('button',{name:'Send request',exact:true}).click();await page.getByRole('button',{name:'Check submission status',exact:true}).waitFor();expect(dropped).toBe(true);expect(await noteField.isDisabled()).toBe(true);await shot('timeoff-uncertain');await page.getByRole('button',{name:'Check submission status',exact:true}).click();await page.getByRole('heading',{name:timeoffCopy.en.requestSent,exact:true}).waitFor();expected=false;await page.unroute('**/app/requests*');expect(await page.getByRole('heading',{name:timeoffCopy.en.requestSent,exact:true}).evaluate((el:HTMLElement)=>document.activeElement===el)).toBe(true);const own=await q<{id:string;start_date:string;end_date:string}>('SELECT id,start_date::text,end_date::text FROM time_off_requests WHERE employee_id=$1',[actor]);expect(own).toHaveLength(1);expect(own[0].start_date).toBe(start);expect(own[0].end_date).toBe(end);record('Lost committed full-day response reconciles one original request and focuses known receipt');
    await page.getByRole('link',{name:'View my request',exact:true}).click();await page.waitForURL(/\/app\/requests\?requestId=/);expect(new URL(page.url()).searchParams.get('requestId')).toBe(own[0].id);await ready(own[0].id);expect(await page.locator('.em-planning:visible').innerText()).toContain(note);expect(await page.locator('.em-planning:visible [data-employee-status="PENDING"]').count()).toBe(1);/* Upscale S4: the state is said once, in the decision row (no pill in the card head). */expect((await page.locator('.em-planning:visible .tof-who .c-row__title').innerText()).replace(/\s+/g,' ')).toBe('Waiting for your manager');expect(await page.locator('.em-planning:visible [data-employee-status="PENDING"] .c-card__head .c-pill').count()).toBe(0);await shot('timeoff-own-detail');
-   await page.goBack();await page.waitForURL(app.url+'/app/requests?tab=new');await ready('new');await page.getByRole('heading',{name:'Request recorded',exact:true}).waitFor();await page.getByRole('button',{name:'Make another request',exact:true}).click();expect(await noteField.inputValue()).toBe('');expect(await page.getByRole('button',{name:'Send request',exact:true}).isEnabled()).toBe(true);record('A mounted known receipt can deliberately start a new, empty request');
+   await page.goBack();await page.waitForURL(app.url+'/app/requests?tab=new');await ready('new');await page.getByRole('heading',{name:timeoffCopy.en.requestSent,exact:true}).waitFor();await page.getByRole('button',{name:'Make another request',exact:true}).click();expect(await noteField.inputValue()).toBe('');expect(await page.getByRole('button',{name:'Send request',exact:true}).isEnabled()).toBe(true);record('A mounted known receipt can deliberately start a new, empty request');
    await page.getByRole('link',{name:'Cancel',exact:true}).click();await page.waitForURL(app.url+'/app/requests');await ready('list');await page.locator('[id="timeoff-'+own[0].id+'"]').click();await page.waitForURL(app.url+'/app/requests?requestId='+own[0].id);await ready(own[0].id);await page.locator('.em-planning:visible .c-nav__back').click();await page.waitForURL(app.url+'/app/requests/hub');await hubReady();expect(await page.locator('#requests-waiting a[href="/app/requests?requestId='+own[0].id+'"]').count()).toBe(1);/* Upscale S4/S7: the card says once who it waits on; the row carries no grey "Waiting" (no pill). */expect(await page.locator('#requests-waiting-label').innerText()).toBe('Waiting for your manager');expect(await page.locator('#requests-waiting a[href="/app/requests?requestId='+own[0].id+'"] :is(.c-row__trail,.c-pill)').count()).toBe(0);expect(await page.locator('.c-ereq:visible .c-title__sub').innerText()).toMatch(/^(Time off and shift changes you’ve sent|Time off you’ve asked for)$/);record('Exact own detail shows note and Waiting status; the list row opens it and back goes to Requests, whose Waiting card lists it');
    await page.goto(app.url+'/app/requests?tab=my#request-'+own[0].id);await page.waitForURL(app.url+'/app/requests?requestId='+own[0].id);await ready(own[0].id);expect(await page.locator('.em-planning:visible').innerText()).toContain(note);record('Retained legacy request fragments resolve to the exact protected own detail');
-   stage='partial-request';await load('/app/requests');await ready('list');await page.getByRole('link',{name:'Request time off',exact:true}).click();await ready('new');await page.getByRole('button',{name:'Part of day',exact:true}).click();expect(await page.getByRole('button',{name:'Part of day',exact:true}).getAttribute('aria-pressed')).toBe('true');await page.getByLabel('Date',{exact:true}).fill(addDays(f.week,3));await page.getByLabel('Start',{exact:true}).fill('10:00');await page.getByLabel('End',{exact:true}).fill('12:30');await matrix('Send request','timeoff-partial-form');await page.getByRole('button',{name:'Send request',exact:true}).click();await page.getByRole('heading',{name:'Request recorded',exact:true}).waitFor();await page.getByRole('link',{name:'View my request',exact:true}).click();await page.waitForURL(/\/app\/requests\?requestId=/);await ready(new URL(page.url()).searchParams.get('requestId')!);expect(await page.locator('.em-planning:visible').innerText()).toContain('Part of day');const [partial]=await q<{id:string}>('SELECT id FROM time_off_requests WHERE employee_id=$1 AND start_time IS NOT NULL',[actor]);expect(partial).toBeTruthy();await page.getByRole('button',{name:'Withdraw request',exact:true}).click();expect((await q('SELECT status FROM time_off_requests WHERE id=$1',[partial.id]))[0].status).toBe('PENDING');await page.getByRole('button',{name:'Withdraw',exact:true}).click();await page.getByText('Request withdrawn. Your scheduled shifts stay the same.',{exact:true}).waitFor();await page.locator('.em-planning:visible [data-employee-status="CANCELLED"]').waitFor();await ready();expect((await q('SELECT status FROM time_off_requests WHERE id=$1',[partial.id]))[0].status).toBe('CANCELLED');await shot('timeoff-withdrawn');await page.locator('.em-planning:visible .c-nav__back').click();await page.waitForURL(app.url+'/app/requests/hub');await hubReady();const decidedRow=page.locator('#requests-decided a[href="/app/requests?requestId='+partial.id+'"]');expect(await decidedRow.innerText()).toContain('Withdrawn');await page.getByRole('link',{name:'See all decided requests',exact:true}).click();await page.waitForURL(app.url+'/app/requests?filter=decided');await ready('list');expect(await page.locator('[id="timeoff-'+partial.id+'"]').innerText()).toContain('Withdrawn');record('Own partial-day submission and confirmed pending withdrawal persist; Requests moves it to Decided and Decided lists it as Withdrawn');
+   stage='partial-request';await load('/app/requests');await ready('list');await page.getByRole('link',{name:'Request time off',exact:true}).click();await ready('new');await page.getByRole('button',{name:'Part of day',exact:true}).click();expect(await page.getByRole('button',{name:'Part of day',exact:true}).getAttribute('aria-pressed')).toBe('true');await page.getByLabel('Date',{exact:true}).fill(addDays(f.week,3));await page.getByLabel('Start',{exact:true}).fill('10:00');await page.getByLabel('End',{exact:true}).fill('12:30');await matrix('Send request','timeoff-partial-form');await page.getByRole('button',{name:'Send request',exact:true}).click();await page.getByRole('heading',{name:timeoffCopy.en.requestSent,exact:true}).waitFor();await page.getByRole('link',{name:'View my request',exact:true}).click();await page.waitForURL(/\/app\/requests\?requestId=/);await ready(new URL(page.url()).searchParams.get('requestId')!);expect(await page.locator('.em-planning:visible').innerText()).toContain('Part of day');const [partial]=await q<{id:string}>('SELECT id FROM time_off_requests WHERE employee_id=$1 AND start_time IS NOT NULL',[actor]);expect(partial).toBeTruthy();await page.getByRole('button',{name:'Withdraw request',exact:true}).click();expect((await q('SELECT status FROM time_off_requests WHERE id=$1',[partial.id]))[0].status).toBe('PENDING');await page.getByRole('button',{name:'Withdraw',exact:true}).click();await page.getByText('Request withdrawn. Your scheduled shifts stay the same.',{exact:true}).waitFor();await page.locator('.em-planning:visible [data-employee-status="CANCELLED"]').waitFor();await ready();expect((await q('SELECT status FROM time_off_requests WHERE id=$1',[partial.id]))[0].status).toBe('CANCELLED');await shot('timeoff-withdrawn');await page.locator('.em-planning:visible .c-nav__back').click();await page.waitForURL(app.url+'/app/requests/hub');await hubReady();const decidedRow=page.locator('#requests-decided a[href="/app/requests?requestId='+partial.id+'"]');expect(await decidedRow.innerText()).toContain('Withdrawn');await page.getByRole('link',{name:'See all decided requests',exact:true}).click();await page.waitForURL(app.url+'/app/requests?filter=decided');await ready('list');expect(await page.locator('[id="timeoff-'+partial.id+'"]').innerText()).toContain('Withdrawn');record('Own partial-day submission and confirmed pending withdrawal persist; Requests moves it to Decided and Decided lists it as Withdrawn');
    stage='usual-availability';await load('/app/availability');/* Board E-Availability: an Employee's Availability lights the Schedule tab (a Lead keeps the v5 tab bar). */if(index!==1)expect(await page.locator('.mobile-nav a[aria-current="page"]').innerText()).toBe('Schedule');expect(await page.locator('.em-planning:visible .c-nav__back').innerText()).toBe('Schedule');await openDay('Monday');expect(await sheet.locator('input[type="time"]').count()).toBe(4);await page.getByLabel('Monday start time 1',{exact:true}).fill('08:00');await closeDay();await openDay('Friday');await sheet.getByRole('button',{name:'Add another time',exact:true}).click();await closeDay();await page.getByRole('button',{name:'Save',exact:true}).click();await sheet.getByRole('heading',{name:'Friday',exact:true}).waitFor();await sheet.getByRole('alert').waitFor();const invalidFriday=page.getByLabel('Friday start time 2',{exact:true});await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='Friday start time 2');expect(await invalidFriday.getAttribute('aria-invalid')).toBe('true');expect(await invalidFriday.getAttribute('aria-describedby')).toBeTruthy();await shot('availability-invalid-friday');await page.getByRole('button',{name:'Remove Friday time 2',exact:true}).click();await closeDay();record('Invalid overlapping Friday hours open that day and focus the actual invalid field with its error association');await matrix('Save','availability-usual');await reread('normal');await openDay('Monday');expect(await page.getByLabel('Monday start time 1',{exact:true}).inputValue()).toBe('08:00');await closeDay();
    expected=true;await context.setOffline(true);await page.locator('.em-planning:visible[data-planning-state="paused"]').waitFor();expect(await page.locator('.em-planning:visible input').count()).toBe(0);expect(await sheet.count()).toBe(0);await context.setOffline(false);await ready();expected=false;await openDay('Monday');expect(await page.getByLabel('Monday start time 1',{exact:true}).inputValue()).toBe('08:00');await closeDay();record('Split usual hours and edited draft survive reread/pause; private editor releases');
    await q("UPDATE availability_windows SET end_time='15:00' WHERE employee_id=$1 AND day_of_week=2",[actor]);await reread('normal');await page.getByRole('heading',{name:'Saved hours changed',exact:true}).waitFor();await shot('availability-conflict');/* Kit buttons carry a transparent 44px hit border (B4); the painted buttons stay 8px apart and the hit areas never overlap. */const painted=(name:string)=>page.getByRole('button',{name,exact:true}).evaluate((el:HTMLElement)=>{const box=el.getBoundingClientRect(),style=getComputedStyle(el);return {top:box.top+parseFloat(style.borderTopWidth),bottom:box.bottom-parseFloat(style.borderBottomWidth),hitTop:box.top,hitBottom:box.bottom};});const keep=await painted('Keep my edited days'),useSaved=await painted('Use saved hours');expect(useSaved.top-keep.bottom).toBeGreaterThanOrEqual(8);expect(useSaved.hitTop).toBeGreaterThanOrEqual(keep.hitBottom);await page.getByRole('button',{name:'Keep my edited days',exact:true}).click();await page.getByRole('button',{name:'Save',exact:true}).click();await page.getByRole('heading',{name:'Usual hours saved',exact:true}).waitFor();expect((await q<{time:string}>("SELECT end_time::text AS time FROM availability_windows WHERE employee_id=$1 AND day_of_week=2",[actor]))[0].time).toBe('15:00:00');expect((await q<{time:string}>("SELECT start_time::text AS time FROM availability_windows WHERE employee_id=$1 AND day_of_week=1 ORDER BY start_time LIMIT 1",[actor]))[0].time).toBe('08:00:00');record('Deliberate draft rebase preserves the newer unedited Tuesday hours');
@@ -70,4 +74,145 @@ it('integrates own mobile time-off and availability with canonical saves, drafts
   const unmatched=messages.filter(row=>row.type==='pageerror'||row.type==='error'&&(!row.expected||!/Failed to (fetch|load resource)|Load failed|NetworkError|status of (401|403|503)/.test(row.text)));expect(unmatched).toEqual([]);
  }catch(error){await failure?.().catch(()=>{});throw error;}
  finally{await browser?.close();await app.close();await writeFile(evidence+'/results.json',JSON.stringify({checks,captures,contrasts,messages,failedRequests},null,2));}
+});
+
+it('recovers a mobile time-off submission after reload and identifies timezone blocker shifts in Owner Settings',async()=>{
+ const root=process.env.NEVORA_EMPLOYEE_PLANNING_EVIDENCE;
+ if(!root)throw Error('Choose external NEVORA_EMPLOYEE_PLANNING_EVIDENCE');
+ const evidence=resolve(root,'round-4');
+ await mkdir(evidence,{recursive:true});
+ const runtime=createRequire(resolve('tools/ci-browser-runtime/package.json'))('playwright');
+ const origin=OWNED_COLLAB_ORIGIN;
+ const app=await createOwnedNextApp(evidence,{production:true,portalHttpsOrigin:origin});
+ const proxy=await startOwnedTlsProxy({[origin]:app.url}).catch(async error=>{await app.close();throw error;});
+ const ex=app.database.executor;
+ const q=<T=Record<string,unknown>>(text:string,values:unknown[]=[])=>ex.query<T>({text,values});
+ let browser:{close():Promise<void>}|undefined;
+ try{
+  await seedOwnedApp(ex);
+  const {actors,week}=await seedOwnedScenario(ex,'ROUND4',0,{mixedRoleSwap:true});
+  const activeBrowser=await runtime.chromium.launch({headless:true,proxy:{server:proxy.server}});
+  browser=activeBrowser;
+  const employee=await activeBrowser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',ignoreHTTPSErrors:true});
+  const page=await employee.newPage();
+  page.setDefaultTimeout(30000);
+  const signIn=async(target:typeof page,actor:string)=>{
+   await target.goto(origin+'/login');
+   await target.getByLabel('Employee ID',{exact:true}).fill(actor);
+   await target.getByLabel('Password',{exact:true}).fill(TEST_PASSWORD);
+   await target.getByRole('button',{name:'Sign in',exact:true}).click();
+   await target.waitForURL(origin+'/app');
+  };
+  const formPath=origin+'/app/requests?tab=new';
+  const ready=()=>page.locator('.em-planning:visible[data-planning-state="ready"][data-planning-selection="new"]').waitFor();
+  const send=()=>page.getByRole('button',{name:'Send request',exact:true});
+  const status=()=>page.getByRole('button',{name:'Check submission status',exact:true});
+  const count=()=>q<{id:string}>('SELECT id FROM time_off_requests WHERE employee_id=$1 ORDER BY start_date',[actors[1]]);
+  const stored=()=>page.evaluate(()=>Object.keys(sessionStorage)
+   .filter(key=>key.startsWith('nevora:timeoff:submission:')).map(key=>sessionStorage.getItem(key)));
+  const fill=async(date:string,note:string)=>{
+   await page.getByLabel('From',{exact:true}).fill(date);
+   await page.getByLabel('To',{exact:true}).fill(date);
+   await page.getByLabel('Reason (optional)',{exact:true}).fill(note);
+  };
+  type ActionResponse={text():Promise<string>};
+  let drop:'before'|'after'|'capture'|null=null;
+  const commitReceipt=Promise.withResolvers<{state:string;requestId:string}|undefined>();
+  await page.route('**/app/requests*',async(route:{request():{method():string;headers():Record<string,string>};fetch(options:{timeout:number}):Promise<ActionResponse>;fulfill(options:{response:ActionResponse}):Promise<void>;abort():Promise<void>;continue():Promise<void>})=>{
+   if(!drop||route.request().method()!=='POST'||!route.request().headers()['next-action'])return route.continue();
+   const mode=drop;
+   drop=null;
+   if(mode==='capture'){
+    const response=await route.fetch({timeout:20000});
+    const captured=(await response.text()).match(/"state":"([a-z]+)","requestId":"([a-z0-9-]+)"/);
+    commitReceipt.resolve(captured?{state:captured[1],requestId:captured[2]}:undefined);
+    await route.fulfill({response});
+    return;
+   }
+   if(mode==='after')await route.fetch({timeout:20000});
+   await route.abort();
+  });
+  await signIn(page,actors[1]);
+  await page.goto(formPath);
+  await ready();
+  await send().click();
+  expect(await page.locator('#tof-from').getAttribute('aria-invalid')).toBe('true');
+  const first=addDays(week,1), second=addDays(week,3);
+  await fill(first,'Fictional note in memory only');
+  drop='before';
+  await send().click();
+  await status().waitFor();
+  const [firstId]=await stored();
+  expect(firstId).toMatch(/^[0-9a-f-]{36}$/);
+  expect(await count()).toEqual([]);
+  await page.reload();
+  await ready();
+  await status().waitFor();
+  expect(await send().count()).toBe(0);
+  await status().click();
+  await page.getByText('No saved request was found. Enter the details again to send it.',{exact:true}).waitFor();
+  expect(await page.getByLabel('Reason (optional)',{exact:true}).inputValue()).toBe('');
+  await fill(first,'Fictional note entered again');
+  drop='capture';
+  await send().click();
+  expect(await commitReceipt.promise).toEqual({state:'complete',requestId:firstId});
+  expect(await count()).toEqual([{id:firstId}]);
+  try{await page.getByRole('heading',{name:timeoffCopy.en.requestSent,exact:true}).waitFor();}
+  catch(error){await page.screenshot({path:resolve(evidence,'retry-receipt-failed.png')});throw error;}
+  await page.getByRole('button',{name:'Make another request',exact:true}).click();
+  await fill(second,'Second fictional request');
+  drop='after';
+  await send().click();
+  await status().waitFor();
+  const [secondId]=await stored();
+  expect(secondId).toMatch(/^[0-9a-f-]{36}$/);
+  expect(await count()).toEqual([{id:firstId},{id:secondId}]);
+  await page.reload();
+  await ready();
+  await status().waitFor();
+  await page.screenshot({path:resolve(evidence,'employee-check-after-reload.png'),animations:'disabled'});
+  expect(await send().count()).toBe(0);
+  await status().click();
+  await page.getByRole('heading',{name:timeoffCopy.en.requestSent,exact:true}).waitFor();
+  expect(await page.getByRole('link',{name:'View my request',exact:true}).getAttribute('href')).toBe('/app/requests?requestId='+secondId);
+  expect(await count()).toEqual([{id:firstId},{id:secondId}]);
+  await expect.poll(stored,{timeout:5000}).toEqual([]);
+  await employee.close();
+
+  const nextMarch=(year:number)=>{
+   const march=new Date(Date.UTC(year,2,1));
+   return addDays(march.toISOString().slice(0,10),(7-march.getUTCDay())%7+7);
+  };
+  const now=new Date(),thisMarch=nextMarch(now.getUTCFullYear());
+  const invalidDate=thisMarch>now.toISOString().slice(0,10)?thisMarch:nextMarch(now.getUTCFullYear()+1);
+  const invalidWeek=weekStartFor(invalidDate);
+  await q("INSERT INTO schedules(id,location_id,week_start,status,created_by) VALUES('qa-round4-zone','loc-2',$1,'DRAFT','QAOWNER') ON CONFLICT(location_id,week_start) DO NOTHING",[invalidWeek]);
+  await q(`INSERT INTO shifts(id,schedule_id,employee_id,date,start_time,end_time)
+   SELECT 'qa-zone-gap',id,$2,$1,'02:30','04:30' FROM schedules WHERE location_id='loc-2' AND week_start=$3`,[invalidDate,actors[2],invalidWeek]);
+  const ownerProof=await fixtureProof(ex,'QAOWNER');
+  await publishScheduleWithRevision({locationId:'loc-2',weekStart:invalidWeek,managerId:'QAOWNER',proof:ownerProof},ex);
+  const owner=await activeBrowser.newContext({viewport:{width:1440,height:900},serviceWorkers:'block',ignoreHTTPSErrors:true});
+  const ownerPage=await owner.newPage();
+  ownerPage.setDefaultTimeout(30000);
+  await signIn(ownerPage,'QAOWNER');
+  await ownerPage.goto(origin+'/app/settings/workspace');
+  await ownerPage.getByLabel('Time zone',{exact:true}).selectOption('America/New_York');
+  await ownerPage.getByRole('form',{name:'Company profile',exact:true}).getByRole('button',{name:'Save',exact:true}).click();
+  const alert=ownerPage.getByRole('alert').filter({hasText:'Correct and publish the shifts below'});
+  await alert.waitFor();
+  const link=alert.getByRole('link',{name:/2:30 AM.*4:30 AM.*West Office/});
+  expect(await link.getAttribute('href')).toContain('/app/schedule/edit?shiftId=qa-zone-gap');
+  expect(await q('SELECT time_zone FROM workspaces WHERE singleton')).toEqual([{time_zone:'America/Puerto_Rico'}]);
+  await ownerPage.screenshot({path:resolve(evidence,'owner-timezone-blocker-desktop.png')});
+  await ownerPage.setViewportSize({width:390,height:844});
+  await ownerPage.evaluate(()=>{document.documentElement.style.fontSize='200%';});
+  await ownerPage.waitForFunction(()=>document.documentElement.dataset.textStep==='200');
+  expect(await ownerPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  const linkBox=await link.boundingBox();
+  expect(linkBox.x+linkBox.width).toBeLessThanOrEqual(391);
+  await ownerPage.screenshot({path:resolve(evidence,'owner-timezone-blocker-mobile.png'),fullPage:true});
+  await owner.close();
+ }finally{
+  try{await browser?.close();}finally{try{await proxy.close();}finally{await app.close();}}
+ }
 });

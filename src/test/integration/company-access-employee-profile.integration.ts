@@ -6,6 +6,8 @@ import type {CoreProfileInput,EmployeeCoreAccessCommand,ScopeSelection,CreateEmp
 rs.mock('server-only',()=>({}));
 import {readOwnerOperationalScope,readOperationalAuthority} from '../../lib/company-access/operational-scope.server';
 import {saveEmployeeCoreAccessProfile,createEmployeeWithAccess,readEmployeeCoreAccessOperation} from '../../lib/company-access/employee-profile.server';
+import {readOwnEmployeeContact,saveOwnEmployeeContact} from '../../lib/data/employee-profile.server';
+import {readOperationalEmployeeProfile} from '../../lib/company-access/operational-read.server';
 type Fixture=Awaited<ReturnType<typeof companyAccessFixture>>;
 async function command(f:Fixture,id='target',change:Partial<CoreProfileInput>={},scope?:ScopeSelection):Promise<EmployeeCoreAccessCommand>{
  const read=await readOwnerOperationalScope(f.owner,id,f.db.executor);if(read.state!=='ready')throw Error('Owner context');
@@ -28,6 +30,22 @@ it('keeps the exact legacy phone on an unrelated edit and rejects a different in
   const repair=await command(f,'target',{phone:'(787) 555-0126'});
   expect(await saveEmployeeCoreAccessProfile(f.owner,repair,f.db.executor)).toMatchObject({state:'saved'});
   expect(await f.q("SELECT phone FROM employees WHERE id='target'")).toEqual([{phone:'787-555-0126'}]);
+ }finally{await f.db.dispose();}
+});
+it('refreshes the Owner Team form after the Employee changes their own contact details',async()=>{
+ const f=await companyAccessFixture();try{
+  await f.q("INSERT INTO employee_sessions(token_hash,employee_id,expires_at) VALUES(repeat('c',64),'target',clock_timestamp()+interval '1 hour')");
+  const proof={employee:{id:'target',firstName:'Target',lastName:'QA',role:'EMPLOYEE' as const,primaryLocationId:'loc-1'},sessionTokenHash:'c'.repeat(64)};
+  const oldForm=await command(f,'target',{firstName:'Edited in Team'}), ex=f.db.executor;
+  const employeeForm=await readOwnEmployeeContact(proof,ex);
+  if(!employeeForm)throw Error('Employee contact fixture unavailable');
+  expect(await saveOwnEmployeeContact(proof,{...employeeForm,phone:'787-555-0140'},ex)).toMatchObject({state:'saved'});
+  expect(await saveEmployeeCoreAccessProfile(f.owner,oldForm,ex)).toMatchObject({state:'conflict',reason:'employee_changed'});
+  const refreshed=await readOperationalEmployeeProfile(f.owner,'target',ex,{employmentDates:true});
+  expect(refreshed).toMatchObject({state:'ready',data:{profile:{phone:'787-555-0140'}}});
+  const newForm=await command(f,'target',{firstName:'Edited in Team',phone:'787-555-0140'});
+  expect(await saveEmployeeCoreAccessProfile(f.owner,newForm,ex)).toMatchObject({state:'saved'});
+  expect(await readOwnEmployeeContact(proof,ex)).toMatchObject({phone:'787-555-0140'});
  }finally{await f.db.dispose();}
 });
 it('Owner promotion and scope commit once with the new generation, exact versions and one canonical replay receipt',async()=>{

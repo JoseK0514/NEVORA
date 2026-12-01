@@ -183,6 +183,9 @@ export default async function EmployeeProfilePage({
           {dial ? <a className="c-person__act" href={`tel:${dial}`} aria-label={t.call(name)}><PhoneIcon weight="bold" className="c-ic" aria-hidden="true" /></a> : null}
           {dial ? <a className="c-person__act" href={`sms:${dial}`} aria-label={t.message(name)}><ChatTextIcon weight="bold" className="c-ic" aria-hidden="true" /></a> : null}
         </div>
+        {employee.contactEmail ? <CorpRows>
+          <li><CorpRow title={lang === 'es' ? 'Correo de contacto' : 'Contact email'} detail={employee.contactEmail}/></li>
+        </CorpRows> : null}
       </CorpCard>
       {offboarding !== undefined ? <OffboardingReview employeeId={employee.id} work={offboarding?.state === "ready" ? offboarding.data : null} lang={lang} /> : null}
       {hours ? <CorpCard id="person-hours" label={t.hours}>

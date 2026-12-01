@@ -18,6 +18,9 @@ import {useEmployeeMobile} from './use-mobile';
 import {usePortalLang} from '@/lib/i18n/portal-lang';
 import {EmployeeAccountBack} from './account-back';
 import {profileCopy} from './profile-copy';
+import {accountCopy} from '../employee-b/account-copy';
+import {PASSWORD_CHANGE_PATH} from '../../lib/auth/password-change';
+import {passwordChangeCopy} from '../../app/app/profile/password/copy';
 import './requests.css';
 import './profile.css';
 import './account-corp.css';
@@ -32,7 +35,7 @@ export function EmployeeProfilePreferences({lang}:{lang:AuthLang}){
    <li><div className="c-row c-row--one em-account-pref">
     <span className="c-row__main"><span className="c-row__title c-row__title--b" id="em-profile-language">{t.language}</span><span className="c-row__detail"><span id="em-profile-language-hint" role={failed?'status':undefined}>{failed?t.languageFailed:t.languageHint}</span></span></span>
     <div className="c-seg em-account-seg" role="group" aria-labelledby="em-profile-language" aria-describedby="em-profile-language-hint">
-     {([['en','English'],['es','Español']] as const).map(([value,name])=><button key={value} type="button" lang={value} aria-pressed={lang===value} disabled={busy} onClick={()=>{if(value!==lang)void pick(value);}}>{name}</button>)}
+     {([['en','English'],['es','Español']] as const).map(([value,name])=><button key={value} type="button" lang={value} aria-pressed={lang===value} disabled={busy} onClick={()=>void pick(value)}>{name}</button>)}
     </div>
    </div></li>
   </CorpRows>
@@ -60,32 +63,38 @@ export function EmployeeProfilePage({authority,lang,policies,lead,name,employeeI
   const frame=requestAnimationFrame(()=>{const id=location.hash.slice(1);shown(document.getElementById(id),document.getElementById('b-'+id))?.focus();});
   return()=>cancelAnimationFrame(frame);
  },[router]);
- const security=passkeys||policies;
  return <CorpPage className="em-account c-page--narrow" labelledBy="profile-title">
   <CorpNav phoneOnly back={{href:'/app/more',label:t.more}} title={t.title} titleId="profile-title"/>
   <CorpTitle wide title={t.title}/>
   <noscript><p className="c-note">{t.noscript}</p></noscript>
-  <ProfileBody key={authority} authority={authority} lang={lang} passkeys={passkeys} policies={policies} security={security} ending={ending} lead={lead} name={name} employeeId={employeeId} memos={memos}/>
+  <ProfileBody key={authority} authority={authority} lang={lang} passkeys={passkeys} policies={policies} ending={ending} lead={lead} name={name} employeeId={employeeId} memos={memos}/>
  </CorpPage>;
 }
 
 /** One own read for both presentations: the phone screen (Direction B) and the cards tablets and desktop show. Keyed by
  * the authority, as the panel was. */
-function ProfileBody({authority,lang,passkeys,policies,security,ending,lead,name,employeeId,memos}:{memos?:boolean;authority:string;lang:AuthLang;passkeys:boolean;policies:boolean;security:boolean;ending:boolean;lead?:boolean;name?:string;employeeId?:string}){
- const {state,refresh}=useEmployeeAccountRead('profile',authority),t=profileCopy[usePortalLang()];
+function ProfileBody({authority,lang,passkeys,policies,ending,lead,name,employeeId,memos}:{memos?:boolean;authority:string;lang:AuthLang;passkeys:boolean;policies:boolean;ending:boolean;lead?:boolean;name?:string;employeeId?:string}){
+ const portalLang=usePortalLang();
+ const {state,refresh}=useEmployeeAccountRead('profile',authority),t=profileCopy[portalLang],tools=accountCopy(portalLang).profile;
  return <>
   <EmployeeProfileB state={state} onRetry={refresh} lang={lang} passkeys={passkeys} policies={policies} ending={ending} lead={lead} name={name} employeeId={employeeId} memos={memos}/>
   {ending?<p className="c-note" role="status">{t.signingOut}</p>:<>
    <ProfileSignInId.Provider value={employeeId}><EmployeeAccountView kind="profile" state={state} onRetry={refresh} quiet employeeMobile/></ProfileSignInId.Provider>
    {memos?<CorpCard id="profile-memos"><CorpRows><li><CorpRow href={employeeMemos} title={memoText(lang,"My memos","Mis memorandos")} chevron prefetch={false}/></li></CorpRows></CorpCard>:null}
    <EmployeeProfilePreferences lang={lang}/>
-   {/* Review F2 (NV-100): "Security" only while it holds passkeys; with deletion alone it is "Account" (as on the B screen). */}
-   {security?<CorpCard id="profile-security" label={passkeys?t.security:t.account}>
+   <CorpCard id="profile-calendar-alerts" label={tools.calendarAlerts}>
     <CorpRows>
+     <li><CorpRow href="/app/profile/calendar?from=profile" title={tools.addCalendar} chevron/></li>
+     <li><CorpRow href="/app/profile/device-alerts?from=profile" title={tools.alerts} chevron/></li>
+    </CorpRows>
+   </CorpCard>
+   <CorpCard id="profile-security" label={t.security}>
+    <CorpRows>
+     <li><CorpRow href={PASSWORD_CHANGE_PATH} title={passwordChangeCopy[portalLang].title} prefetch={false} chevron/></li>
      {passkeys?<li><CorpRow id="profile-passkeys" href="/app/profile/passkeys" title={t.passkeys} bold one/></li>:null}
      {policies?<li><CorpRow id="profile-account-deletion" href="/app/account/delete" title={t.deleteAccount} bold one danger/></li>:null}
     </CorpRows>
-   </CorpCard>:null}
+   </CorpCard>
   </>}
  </>;
 }

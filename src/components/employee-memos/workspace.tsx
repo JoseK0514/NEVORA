@@ -8,7 +8,7 @@ import type { ReactNode } from 'react';
 import { CorpBody, CorpButtonLink, CorpCard, CorpPage, CorpRow, CorpRows, CorpSegments, CorpTitle } from '@/components/corp/corp';
 import type { AuthLang } from '@/lib/auth-copy';
 import type { SessionMutationProof } from '@/lib/shift-changes/types';
-import { employeeMemos, isMemoEmployeeId, memoDate, memoHistoryOrigin, memoPreviewView, memoStatus, memoTabs, memoText, ownerMemos, type MemoDirectoryPerson, type MemoSummary, type MemoTab } from '@/lib/employee-memos/model';
+import { employeeMemoListQuery, employeeMemos, isMemoEmployeeId, memoHistoryOrigin, memoListDate, memoPreviewView, memoStatus, memoTabs, memoText, myMemosTitle, ownerMemos, reviewMemosTitle, withEmployeeMemoList, type MemoDirectoryPerson, type MemoSummary, type MemoTab } from '@/lib/employee-memos/model';
 import { createMemoIntent, findMemoPeople, listMemos, listMemoTemplates } from '@/lib/employee-memos/service.server';
 import { EmployeeDirectoryFilters, EmployeeSearchInput } from '@/components/employee-directory-filters';
 import { MemoMobileHeader } from './memo-mobile-header';
@@ -57,16 +57,18 @@ function Pages({ page, more, href, lang }: { page: number; more: boolean; href: 
   </nav>;
 }
 
-export function MemoRecords({ rows, zone, lang, empty, owner, attention = false, showRecipient = owner }: {
+export function MemoRecords({ rows, zone, lang, empty, owner, attention = false, showRecipient = owner, employeeListQuery }: {
   rows: MemoSummary[]; zone: string; lang: AuthLang; empty: string; owner: boolean; attention?: boolean; showRecipient?: boolean;
+  employeeListQuery?: URLSearchParams;
 }) {
   const t = (en: string, es: string) => memoText(lang,en,es);
   if (!rows.length) return <CorpBody>{empty}</CorpBody>;
   return <ul className="memo-list">{rows.map(row => <li className="memo-record" key={row.id}>
     <div className="memo-record__body">
-      <Link href={(owner ? ownerMemos : employeeMemos) + '/' + row.id} prefetch={false}>{row.subject || t('Untitled draft','Borrador sin título')}</Link>
+      <Link href={owner ? ownerMemos + '/' + row.id
+        : withEmployeeMemoList(employeeMemos + '/' + row.id, employeeListQuery ?? new URLSearchParams())} prefetch={false}>{row.subject || t('Untitled draft','Borrador sin título')}</Link>
       {showRecipient && <Link href={memoHref(ownerMemos,{ tab:'employees',employee:row.employeeId })} prefetch={false}>{row.recipient}</Link>}
-      <small>{row.issuedAt ? t('Sent','Enviado') : t('Updated','Actualizado')} {memoDate(row.issuedAt ?? row.updatedAt,lang,zone)}</small>
+      <small>{row.issuedAt ? t('Sent','Enviado') : t('Updated','Actualizado')} {memoListDate(row,lang,zone)}</small>
     </div>
     <div className="memo-record__meta">
       {attention && row.attendanceChanged && <span className="memo-tag memo-tag--notice"><WarningCircleIcon size={15} weight="bold" aria-hidden="true" />{t('Attendance changed','Cambió la asistencia')}</span>}
@@ -178,7 +180,7 @@ async function EmployeesTab({ lang, proof, query, selected, directory }: {
         <h2 className="memo-history-title" id="memo-history-title">{historyTitle}</h2>
         {history?.rows.length ? <CorpRows>{history.rows.map(memo=>{
           const timestamp = memo.issuedAt ?? memo.updatedAt;
-          const date = memoDate(timestamp,lang,history.zone);
+          const date = memoListDate(memo,lang,history.zone);
           const status = memoStatus(memo,lang);
           return <li key={memo.id}>
             <CorpRow bold href={memoHref(ownerMemos+'/'+memo.id,{ from:memoHistoryOrigin,q:search,peoplePage:peoplePage || undefined,page:page || undefined })}
@@ -330,15 +332,16 @@ export async function OwnerMemoWorkspace({ lang, proof, query }: { lang: AuthLan
 
 export async function EmployeeMemoWorkspace({ lang, proof, query }: { lang: AuthLang; proof: SessionMutationProof; query: MemoQuery }) {
   const t = (en: string, es: string) => memoText(lang,en,es);
-  const page = readPage(query);
-  const open = getParam(query,'view')==='todo';
+  const listQuery = employeeMemoListQuery(getParam(query,'view'), getParam(query,'page'));
+  const page = Number(listQuery.get('page'));
+  const open = listQuery.get('view')==='todo';
   const data = await listMemos(proof,open ? 'employee-open' : 'employee',{ page });
-  return <MemoShell lang={lang} title={open ? t('Review your memos','Revisar tus memorandos') : t('My memos','Mis memorandos')}
+  return <MemoShell lang={lang} title={open ? reviewMemosTitle(lang) : myMemosTitle(lang)}
     back={{ href:open ? '/app' : '/app/profile',label:open ? t('Home','Inicio') : t('Profile','Perfil') }}
     actions={open && <CorpButtonLink href={employeeMemos} prefetch={false}>{t('My memos','Mis memorandos')}</CorpButtonLink>}
     phoneActions={open && <BButtonLink kind="white" href={employeeMemos} prefetch={false}>{t('My memos','Mis memorandos')}</BButtonLink>}>
     <div className="memo-stack"><CorpCard id="employee-memos">
-      <MemoRecords lang={lang} owner={false} rows={data.rows} zone={data.zone}
+      <MemoRecords lang={lang} owner={false} rows={data.rows} zone={data.zone} employeeListQuery={listQuery}
         empty={open ? t('You have no memos to review.','No tienes memorandos pendientes de revisar.') : t('You have no memos yet.','Todavía no tienes memorandos.')} />
     </CorpCard><Pages lang={lang} page={page} more={data.more} href={value=>memoHref(employeeMemos,{ view:open?'todo':undefined,page:value })} /></div>
   </MemoShell>;

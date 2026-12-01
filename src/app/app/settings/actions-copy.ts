@@ -8,6 +8,8 @@ const en = {
   // settings/actions.ts
   saveFailed: 'Changes could not be saved. Check the name and key for duplicates, then try again.',
   profileSaved: 'Company profile saved.',
+  timeZoneShifts: 'Correct and publish the shifts below before changing the time zone. Their local times are skipped or repeated in the new zone.',
+  timeZoneMoreShifts: (count: number) => `After these, ${count} more ${count === 1 ? 'shift needs' : 'shifts need'} review.`,
   locationAdded: 'Location added. Open Locations, then Scheduling Rules to finish setup.',
   locationUpdated: 'Location updated.',
   clockerLinkUnchanged: 'Its Clocker link is unchanged.',
@@ -38,6 +40,8 @@ export type SettingsActionsCopy = typeof en;
 const es: SettingsActionsCopy = {
   saveFailed: 'No se pudieron guardar los cambios. Revisa que el nombre y la clave no estén repetidos e inténtalo de nuevo.',
   profileSaved: 'Perfil de la empresa guardado.',
+  timeZoneShifts: 'Corrige y publica los turnos de abajo antes de cambiar la zona horaria. Sus horas locales se saltan o se repiten en la nueva zona.',
+  timeZoneMoreShifts: (count: number) => count === 1 ? 'Después de estos, queda un turno por revisar.' : `Después de estos, quedan ${count} turnos por revisar.`,
   locationAdded: 'Localidad añadida. Abre Localidades y luego Reglas del horario para terminar la configuración.',
   locationUpdated: 'Localidad actualizada.',
   clockerLinkUnchanged: 'Su enlace del Clocker no cambió.',

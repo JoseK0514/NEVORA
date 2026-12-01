@@ -4,7 +4,7 @@ import {createDisposableExchangeDatabase} from './local-postgres';
 import {seedOwnedApp} from './owned-app-fixture';
 import {fixtureProof} from './shift-change-api';
 import {readEmployeePlanning} from '../../lib/data/employee-planning.server';
-import {mutateEmployeePlanning,reconcileEmployeePlanning} from '../../lib/data/employee-planning-write.server';
+import {checkOwnTimeOffSubmission,mutateEmployeePlanning,reconcileEmployeePlanning} from '../../lib/data/employee-planning-write.server';
 import {replaceWeeklyAvailability} from '../../lib/data/week-settings';
 import {replaceAvailability} from '../../lib/data/availability';
 import type {AvailabilityPlanning,PlanningCommand,PlanningHours} from '../../lib/employee-planning';
@@ -12,6 +12,16 @@ import type {SqlExecutor,SqlStatement} from '../../lib/notifications/types';
 async function setup(){const db=await createDisposableExchangeDatabase({mode:'current-runtime'});await seedOwnedApp(db.executor);const q=<T=Record<string,unknown>>(text:string,values:unknown[]=[])=>db.executor.query<T>({text,values});await q("INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id) VALUES('PLAN-A','Fictional','Employee','555-0191','EMPLOYEE','loc-1'),('PLAN-B','Fictional','Peer','555-0192','LEAD','loc-2')");return {db,q,proof:await fixtureProof(db.executor,'PLAN-A'),peer:await fixtureProof(db.executor,'PLAN-B')};}
 const hours:PlanningHours[]=[{dayOfWeek:1,startTime:'09:00',endTime:'12:00'},{dayOfWeek:1,startTime:'13:00',endTime:'17:00'},{dayOfWeek:2,startTime:'10:00',endTime:'16:00'}];
 const request=():Extract<PlanningCommand,{kind:'request'}>=>({kind:'request',requestId:randomUUID(),startDate:'2026-11-16',endDate:'2026-11-17',startTime:null,endTime:null,note:'Fictional own request'});
+it('checks a recovered time-off ID without exposing the request body or another employee’s submission',async()=>{
+ const {db,proof,peer}=await setup();
+ try{
+  const submission=request(),id=submission.requestId;
+  expect(await checkOwnTimeOffSubmission(proof,id,db.executor)).toEqual({state:'missing',requestId:id});
+  expect(await mutateEmployeePlanning(proof,submission,db.executor)).toEqual({state:'complete',requestId:id});
+  expect(await checkOwnTimeOffSubmission(peer,id,db.executor)).toEqual({state:'missing',requestId:id});
+  expect(await checkOwnTimeOffSubmission(proof,id,db.executor)).toEqual({state:'complete',requestId:id});
+ }finally{await db.dispose();}
+});
 it('isolates Employee/Lead own full/partial requests, immutable retry and permitted first withdrawal',async()=>{const {db,q,proof,peer}=await setup();try{
  for(const p of [proof,peer]){const c=request();expect((await mutateEmployeePlanning(p,c,db.executor)).state).toBe('complete');expect((await mutateEmployeePlanning(p,c,db.executor)).state).toBe('complete');expect((await mutateEmployeePlanning(p,{...c,note:'Different intent'},db.executor)).state).toBe('conflict');const foreign=await readEmployeePlanning(p,db.executor,'timeoff',p===proof?(await q<{id:string}>("SELECT id FROM time_off_requests WHERE employee_id='PLAN-B' LIMIT 1"))[0]?.id??'missing':(await q<{id:string}>("SELECT id FROM time_off_requests WHERE employee_id='PLAN-A' LIMIT 1"))[0].id);expect(foreign.state==='ready'&&foreign.view==='timeoff'&&foreign.data.requests.length).toBe(0);}
  const c={...request(),endDate:'2026-11-16',startTime:'09:00',endTime:'12:30'};expect((await mutateEmployeePlanning(proof,c,db.executor)).state).toBe('complete');const w={kind:'withdraw',requestId:c.requestId,confirmed:true};expect((await mutateEmployeePlanning(peer,w,db.executor)).state).toBe('conflict');expect((await mutateEmployeePlanning(proof,w,db.executor)).state).toBe('complete');const [first]=await q<{reviewed_at:string}>('SELECT reviewed_at::text FROM time_off_requests WHERE id=$1',[c.requestId]);expect((await mutateEmployeePlanning(proof,w,db.executor)).state).toBe('complete');expect((await q('SELECT reviewed_at::text FROM time_off_requests WHERE id=$1',[c.requestId]))[0].reviewed_at).toBe(first.reviewed_at);

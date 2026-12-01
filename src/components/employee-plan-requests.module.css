@@ -11,6 +11,14 @@
   margin: 0;
 }
 
+.pages {
+  padding: 0 var(--b-inset) var(--b-inset);
+}
+
+.board > :global(#pending-shift-requests) {
+  grid-column: 1 / -1;
+}
+
 .board .row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
