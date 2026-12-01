@@ -48,7 +48,18 @@ it('integrates the own finite Calendar lifecycle, deliberate mobile setup and ex
    await page.evaluate(()=>{Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{}}});});await panel.getByRole('button',{name:'Copy calendar link',exact:true}).click();await panel.getByRole('status').filter({hasText:'Link copied.'}).waitFor();await shot('calendar-link-once-redacted');record('Actual own issue and peer isolation; controlled clipboard failure/success, focusing the link selects all of it; evidence redacts the secret');
    const feed=await page.request.get(firstUrl);expect(feed.status()).toBe(200);expect(await feed.text()).not.toMatch(/PRIVATE NOTE|PRIVATE COWORKER/);
    stage='provider-and-reflow';
-   await privateField.focus();await page.keyboard.press(forwardKey);expect(await panel.getByRole('button',{name:'Copy calendar link',exact:true}).evaluate((el:HTMLElement)=>document.activeElement===el&&getComputedStyle(el).outlineStyle!=='none'&&parseFloat(getComputedStyle(el).outlineWidth)>=2)).toBe(true);await page.keyboard.press(forwardKey);const apple=panel.getByRole('button',{name:/^Apple Calendar/});expect(await apple.evaluate((el:HTMLElement)=>document.activeElement===el)).toBe(true);record('Native '+forwardKey+' traversal uses visible focus: the link, Copy calendar link, then the calendar apps');
+   await privateField.focus();
+   await page.keyboard.press(forwardKey);
+   expect(await panel.getByRole('button',{name:'Copy calendar link',exact:true}).evaluate((el:HTMLElement)=>
+    document.activeElement===el&&getComputedStyle(el).outlineStyle!=='none'&&parseFloat(getComputedStyle(el).outlineWidth)>=2)).toBe(true);
+   await page.keyboard.press(forwardKey);
+   const schedule=panel.getByRole('link',{name:'View your current schedule',exact:true});
+   expect(await schedule.getAttribute('href')).toBe('/app/schedule');
+   expect(await schedule.evaluate((el:HTMLElement)=>document.activeElement===el&&el.matches(':focus-visible'))).toBe(true);
+   await page.keyboard.press(forwardKey);
+   const apple=panel.getByRole('button',{name:/^Apple Calendar/});
+   expect(await apple.evaluate((el:HTMLElement)=>document.activeElement===el)).toBe(true);
+   record('Native '+forwardKey+' traversal reaches the link, Copy calendar link, current schedule, and the calendar apps in order');
    // "Set up your calendar app": one app's steps open at a time; Enter on the focused row opens and closes them.
    for(const name of ['Apple Calendar','Google Calendar','Outlook']){const button=panel.getByRole('button',{name:new RegExp('^'+name)});await button.click();expect(await button.getAttribute('aria-expanded')).toBe('true');await panel.locator('#'+(await button.getAttribute('aria-controls'))).waitFor();}
    await apple.focus();await page.keyboard.press('Enter');expect(await apple.getAttribute('aria-expanded')).toBe('true');await page.keyboard.press('Enter');expect(await apple.getAttribute('aria-expanded')).toBe('false');await page.keyboard.press('Enter');expect(await apple.getAttribute('aria-expanded')).toBe('true');
