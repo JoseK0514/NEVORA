@@ -2,7 +2,8 @@ export const passwordChangeCopy = {
  en:{
   title:'Change password',cancel:'Cancel',current:'Current password',next:'New password',confirm:'Confirm new password',
   showCurrent:'Show current password',showNew:'Show new password',showConfirmation:'Show password confirmation',
-  length:'Use at least 15 characters.',effect:'You’ll be signed out on all devices after saving. Sign in to add your passkeys again and turn alerts back on.',
+  length:'Use at least 15 characters. 3 or 4 words you’ll remember work well.',effect:'You’ll be signed out on all devices after saving. Sign in to add your passkeys again and turn alerts back on.',
+  effectNoPasskeys:'You’ll be signed out on all devices after saving. Sign in to turn alerts back on.',profile:'Profile',
   save:'Change password',saving:'Changing password…',forgot:'Forgot password?',signIn:'Sign in',
   changed:'Password changed',signInAgain:'Sign in again with your new password.',
   wrong_password:'Your current password is incorrect.',
@@ -12,11 +13,14 @@ export const passwordChangeCopy = {
   limited:'Too many attempts. Wait before trying again.',
   invalid:'Check the password fields and try again.',
   unavailable:'We couldn’t confirm the change. Try signing in with your new password.',
+  unreachable:'Couldn’t reach NEVORA. Your password hasn’t changed. Try again.',
+  unreachable_unknown:'Couldn’t reach NEVORA. Try again.',
  },
  es:{
   title:'Cambiar contraseña',cancel:'Cancelar',current:'Contraseña actual',next:'Contraseña nueva',confirm:'Confirma la contraseña nueva',
   showCurrent:'Mostrar contraseña actual',showNew:'Mostrar contraseña nueva',showConfirmation:'Mostrar confirmación de contraseña',
-  length:'Usa al menos 15 caracteres.',effect:'Al guardar, se cerrará la sesión en todos tus dispositivos. Inicia sesión para volver a añadir tus llaves de acceso y activar las alertas.',
+  length:'Usa al menos 15 caracteres. Funcionan bien 3 o 4 palabras que recuerdes.',effect:'Al guardar, se cerrará la sesión en todos tus dispositivos. Inicia sesión para volver a añadir tus llaves de acceso y activar las alertas.',
+  effectNoPasskeys:'Al guardar, se cerrará la sesión en todos tus dispositivos. Inicia sesión para volver a activar las alertas.',profile:'Perfil',
   save:'Cambiar contraseña',saving:'Cambiando contraseña…',forgot:'¿Olvidaste tu contraseña?',signIn:'Iniciar sesión',
   changed:'Contraseña actualizada',signInAgain:'Inicia sesión de nuevo con tu contraseña nueva.',
   wrong_password:'Tu contraseña actual es incorrecta.',
@@ -26,5 +30,7 @@ export const passwordChangeCopy = {
   limited:'Demasiados intentos. Espera antes de intentar de nuevo.',
   invalid:'Revisa los campos de contraseña e inténtalo de nuevo.',
   unavailable:'No pudimos confirmar el cambio. Intenta iniciar sesión con la contraseña nueva.',
+  unreachable:'No pudimos conectar con NEVORA. Tu contraseña no cambió. Inténtalo de nuevo.',
+  unreachable_unknown:'No pudimos conectar con NEVORA. Inténtalo de nuevo.',
  },
 } as const;

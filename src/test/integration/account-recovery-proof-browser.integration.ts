@@ -137,7 +137,7 @@ it('changes a fictional Owner password from Profile and requires the new passwor
     await expect.poll(()=>page.getByLabel(t.current,{exact:true}).isEnabled()).toBe(true);
     const current=page.getByLabel(t.current,{exact:true}),fresh=page.getByLabel(t.next,{exact:true});
     const confirm=page.getByLabel(t.confirm,{exact:true});
-    expect(await page.getByRole('link',{name:t.cancel,exact:true}).getAttribute('href')).toBe('/app/profile');
+    expect(await page.getByRole('link',{name:t.cancel,exact:true}).getAttribute('href')).toBe('/app/profile#profile-password');
     expect(await current.getAttribute('autocomplete')).toBe('current-password');
     expect(await fresh.getAttribute('autocomplete')).toBe('new-password');
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
