@@ -97,7 +97,10 @@ also follow your employer's contact procedure; an app request does not guarantee
 that a manager has seen it.
 
 When management opens a planned shift for requests, use **Schedule → Shift requests**.
-A request asks management to select you. Check it there after you send it.
+A request asks management to select you. See it under **Awaiting a decision**,
+where you can withdraw while it is pending. Use **Request history** to see past
+decisions. Overnight shifts show the day they end, and **Schedule** returns you
+to the week and day you were viewing.
 If selected, wait for publication and use the published schedule to see when you work.
 
 ## Record and check your time
@@ -132,7 +135,10 @@ and email your team uses to contact you. Password recovery still uses your
 registered email. Choose **Change password** while signed in and enter your
 current password. After saving, sign in again with your new password.
 Ask your manager to correct your employment details, including the locations
-where you can work. Passkeys, calendar
+where you can work. You can still edit your contact details and open **My memos**
+when you have no active work location. If Home asks you to review a memo, open
+**Review your memos**. Use the back link after reading or responding to return to
+that list. Passkeys, calendar
 and device alerts are offered only when configured. Open Calendar or alerts from your profile, then use the labeled back link to return. Copy a newly created calendar link before switching windows. The calendar settings can stay visible on your other screen while the private link is concealed. Opening Calendar from Schedule keeps the week and day you selected. Browser notification consent,
 device enrollment and actual notification delivery are different states. Keep
 checking Schedule and Requests even if no alert arrives. Sign out on shared
