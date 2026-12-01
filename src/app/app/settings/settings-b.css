@@ -96,7 +96,25 @@
 :is(#c-root, html) .c-page.c-setb .c-setb-dlg__acts { display: flex; flex-direction: column-reverse; gap: var(--b-space-8); padding: var(--b-space-24) var(--b-space-20) 0; }
 :is(#c-root, html) .c-page.c-setb .c-setb-dlg__acts > .c-btn { width: 100%; }
 :is(#c-root, html) .c-page.c-setb .c-setb-dlg .c-setb-result { margin: var(--b-space-16) var(--b-space-20) 0; }
-.c-setb-error-links { display: grid; gap: var(--b-space-12); margin-block: var(--b-space-12); padding-inline: var(--b-space-20); overflow-wrap: anywhere; }
+:is(#c-root, html) .c-setb-result .c-setb-error-links {
+  margin: var(--b-space-12) 0 0;
+  padding: 0;
+  list-style: none;
+}
+:is(#c-root, html) .c-setb-result .c-setb-error-links li + li { border-top: 1px solid var(--b-line); }
+:is(#c-root, html) .c-setb-result .c-setb-error-links a {
+  display: block;
+  min-height: 44px;
+  padding-block: var(--b-space-8);
+  color: var(--b-teal);
+  font-size: var(--b-fs-body-sm);
+  line-height: var(--b-lh-body-sm);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: .16em;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 :is(#c-root, html) .c-page.c-setb .c-setb-swatches { display: grid; grid-template-columns: repeat(4, 56px); justify-content: space-between; row-gap: var(--b-space-16); }
 :is(#c-root, html) .c-page.c-setb .c-setb-swatches button { display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border: 0; border-radius: var(--b-radius-pill); color: #FFFFFF; cursor: pointer; }
 :is(#c-root, html) .c-page.c-setb .c-setb-swatches button svg { width: 24px; height: 24px; }

@@ -88,7 +88,7 @@ export function RadioRowB({ name, value, checked, onChange, disabled, title, det
 
 /** The result of a save or an action, in the kit's notice card under the form, focused so it is read once. */
 export function ResultB({ tone, title, children, action, innerRef, details }: { tone: "done" | "urgent" | "info"; title?: ReactNode; children?: ReactNode; action?: ReactNode; innerRef?: Ref<HTMLDivElement>; details?: ReactNode }) {
-  return <div ref={innerRef} tabIndex={-1} className="c-setb-result" role={tone === "urgent" ? "alert" : "status"}><Notice tone={tone} title={title} action={action}>{children}</Notice>{details}</div>;
+  return <div ref={innerRef} tabIndex={-1} className="c-setb-result" role={tone === "urgent" ? "alert" : "status"}><Notice tone={tone} title={title} action={action} details={details}>{children}</Notice></div>;
 }
 
 /** The settings save form, as one white card. Phones save from the band (the page's `phoneRight`, `form={id}`); tablets
@@ -169,8 +169,8 @@ export function SettingsFormB({ id, action, children, messages = {}, submitLabel
       <p className="c-sr" role="status" aria-live="polite">{pending ? pendingLabel : ""}</p>
     </form>
     {result.error || result.success ? <ResultB innerRef={feedback} tone={result.error ? "urgent" : "done"} title={result.error ? errorTitle : successTitle}
-      details={result.errorLinks?.length ? <ul className="c-setb-error-links">
-        {result.errorLinks.map(({ href, label }) => <li key={href+' '+label}><a className="c-link" href={href}>{label}</a></li>)}
+      details={result.errorLinks?.length ? <ul className="c-setb-error-links" role="list">
+        {result.errorLinks.map(({ href, label }) => <li key={href+' '+label}><a href={href}>{label}</a></li>)}
       </ul> : undefined}>{result.error || (showServerSuccess ? result.success : null)}</ResultB> : null}
   </>;
 }

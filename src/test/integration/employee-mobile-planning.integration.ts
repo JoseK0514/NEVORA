@@ -170,7 +170,7 @@ it('recovers a mobile time-off submission after reload and identifies timezone b
   await page.reload();
   await ready();
   await status().waitFor();
-  await page.screenshot({path:resolve(evidence,'employee-check-after-reload.png')});
+  await page.screenshot({path:resolve(evidence,'employee-check-after-reload.png'),animations:'disabled'});
   expect(await send().count()).toBe(0);
   await status().click();
   await page.getByRole('heading',{name:timeoffCopy.en.requestSent,exact:true}).waitFor();
@@ -206,7 +206,10 @@ it('recovers a mobile time-off submission after reload and identifies timezone b
   await ownerPage.screenshot({path:resolve(evidence,'owner-timezone-blocker-desktop.png')});
   await ownerPage.setViewportSize({width:390,height:844});
   await ownerPage.evaluate(()=>{document.documentElement.style.fontSize='200%';});
+  await ownerPage.waitForFunction(()=>document.documentElement.dataset.textStep==='200');
   expect(await ownerPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  const linkBox=await link.boundingBox();
+  expect(linkBox.x+linkBox.width).toBeLessThanOrEqual(391);
   await ownerPage.screenshot({path:resolve(evidence,'owner-timezone-blocker-mobile.png'),fullPage:true});
   await owner.close();
  }finally{
