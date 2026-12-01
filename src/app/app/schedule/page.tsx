@@ -26,6 +26,8 @@ import { SchedulePublicationChange } from "@/components/schedule-publication-cha
 import { listCapturedShiftPositions } from "@/lib/data/publication-revisions";
 import {ScheduleRouteFeedback, withoutRouteError} from '@/components/company-access/schedule-route-feedback';
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { isManagementAuthorizationError } from "@/lib/data/management-session";
 
 import { CorpButtonLink, CorpCard, CorpNote, CorpPage, CorpRow, CorpRows, CorpTitle } from "@/components/corp/corp";
 import { FocusOnArrival } from "@/components/kit/focus-on-arrival";
@@ -35,7 +37,7 @@ import { readWeeklyApprovedAbsences } from "@/lib/data/weekly-approved-absences.
 import { loadScheduleWeekCoverage } from "@/lib/data/manager-dashboard";
 import { assignedHours, type RosterEmployee } from "@/lib/scheduling/manager-roster-presentation";
 
-import { rosterHref, withRosterReturn } from "@/lib/scheduling/roster-return";
+import { rosterHref, schedulePublishHref, withRosterReturn } from "@/lib/scheduling/roster-return";
 import { ScheduleLocationMenu } from "@/components/schedule-location-menu";
 import { PlusIcon } from "@phosphor-icons/react/dist/ssr/Plus";
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/ssr/DotsThree";
@@ -123,8 +125,12 @@ export default async function SchedulePage({
     location: params.location && /^[A-Za-z0-9_-]{1,100}$/.test(params.location) ? params.location : undefined }) : undefined;
   // Signed-in Spanish: the person's language (their saved choice, else the nv-lang cookie or the browser's); English if
   // the read fails. Every word below comes from schedule-copy.ts in that language.
+  const languageProof = await requireSessionMutationProof();
   let lang: ScheduleLang = "en";
-  try { lang = (await readPortalLanguage(await requireSessionMutationProof())).language; } catch { /* English */ }
+  try { lang = (await readPortalLanguage(languageProof)).language; }
+  catch (error) {
+    if (isManagementAuthorizationError(error)) redirect("/login");
+  }
   const t = scheduleWords(lang).page, M = momentsCopy(lang), pageLang = lang === "es" ? "es" : undefined;
   /** "Oct 19–25" / "19–25 oct": the week on screen (formatWeekRange and the compact form are one range). */
   const compactWeekRange = (week: string) => weekRange(week, lang), formatWeekRange = compactWeekRange;
@@ -387,6 +393,7 @@ export default async function SchedulePage({
   const pending = pendingRead?.state === "ready" && pendingRead.data.hasPendingChanges ? pendingRead.data : null;
   // Every held shift (no list cap), so each edited row says Changed however many there are.
   const changedShiftIds = pending ? pending.changedShiftIds : [];
+  const changedShifts = new Set(changedShiftIds);
   const statusFor = (locationId: string) => scheduleStatuses ? scheduleStatuses.find(row => row.locationId === locationId)?.status ?? "NONE" : null;
   const targetsById = new Map((hourTargets ?? []).map(target => [target.employeeId, target]));
   const capturedByShift = new Map(capturedPositions.map(shift => [shift.sourceShiftId, shift]));
@@ -453,7 +460,7 @@ export default async function SchedulePage({
       dates, locations: inView.map(location => ({ id: location.id, name: location.shortName })), windows: windowsInView,
       defaults: new Map((staffingSettings ?? []).flatMap(setting => setting.minimumStaffPerShift ? [[setting.locationId, setting.minimumStaffPerShift] as const] : [])),
       shifts: visibleShifts.filter(shift => !shift.isCalloutApproved).map(shift => ({ id: shift.id, date: shift.date, locationId: shift.locationId,
-        startTime: shift.startTime, endTime: shift.endTime, employeeId: shift.employeeId, draft: shift.scheduleStatus === "DRAFT" })),
+        startTime: shift.startTime, endTime: shift.endTime, employeeId: shift.employeeId, draft: shift.scheduleStatus === "DRAFT", changed: changedShifts.has(shift.id) })),
       names: new Map(employees.map(employee => [employee.id, `${employee.firstName} ${employee.lastName}`])),
     }),
     byPersonHref: viewHref("person"), returnTo: rosterReturn, weekStart,
@@ -482,8 +489,14 @@ export default async function SchedulePage({
   const planningWindow: PlanningWindow | null = planningRead?.state === "ready" && planningRead.data.startsOn !== 1 ? planningRead.data : null;
   const locationName = selectedLocation === "all" ? t.allLocations : locations.find(location => location.id === selectedLocation)?.shortName ?? "";
   // Publish opens Build and publish (board O-BuildPublish): the week's drafts and one "Publish N drafts".
-  const returnToRoster = selectedLocation !== "all" || reviewDay || byPerson ? rosterReturn : undefined;
-  const publishHref = withRosterReturn(`/app/schedule/publish?week=${weekStart}`, returnToRoster);
+  const publishPlanningDate = planningRead?.state === "ready" && new Set(planningRead.data.days.map(day => day.scheduleWeekStart)).size > 1
+    ? planningRead.data.startDate : undefined;
+  const returnToRoster = selectedLocation !== "all" || reviewDay || byPerson || publishPlanningDate
+    ? rosterHref(weekStart, selectedLocation === "all" ? undefined : selectedLocation, reviewDay, byPerson, publishPlanningDate) : undefined;
+  const publishHref = schedulePublishHref(weekStart, {
+    location: session.role === "OWNER" && selectedLocation !== "all" ? selectedLocation : undefined,
+    returnTo: returnToRoster, planningDate: publishPlanningDate,
+  });
   // Publish is the page's main action while something is waiting; once every location is published with nothing held, it steps back.
   const nothingToPublish = !!scheduleStatuses && locations.length > 0 && locations.every(location => statusFor(location.id) === "PUBLISHED") && pendingRead?.state === "ready" && !pending;
   // An incomplete read keeps publication review available. A settled week keeps its review in More.

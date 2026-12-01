@@ -39,7 +39,7 @@ export default async function EditShiftPage({
 }: {
   searchParams: Promise<{ rosterReturn?: string; shiftId?: string; error?: string; hoursReturn?: string }>;
 }) {
-  await requireRoles(MANAGER_ROLES);
+  const session = await requireRoles(MANAGER_ROLES);
   const params = await searchParams;
   const rosterReturn = rosterReturnHref(params.rosterReturn);
   const hoursReturn = hoursReturnHref(params.hoursReturn);
@@ -101,6 +101,11 @@ export default async function EditShiftPage({
   }
 
   const location = locations.find((item) => item.id === shift.locationId);
+  const activeLocations = locations.filter(item => item.active);
+  const canMove = session.role === "OWNER" && location?.active && activeLocations.length > 1;
+  const employeeLocations = new Map(employees.map(employee => [employee.id, employee.eligibleLocationIds]));
+  const employeeChoices = shiftFormEmployees(employees, shift.employeeId).map(employee =>
+    canMove ? { ...employee, locationIds: employeeLocations.get(employee.id) } : employee);
   // W2: Cancel returns to this shift's location, day and person.
   const returnUrl = `/app/schedule?week=${shift.weekStart}&location=${encodeURIComponent(shift.locationId)}&day=${shift.date}#schedule-employee-${encodeURIComponent(shift.employeeId)}`;
   const day = dayLabel(shift.date);
@@ -122,8 +127,8 @@ export default async function EditShiftPage({
   // shift (its own form, never nested) under the save.
   return (<ScopedReadFrame observation={scopedObservation(source)}>
     <CorpPage className="c-shift-page" label={t.title} lang={pageLang}>
-      <ScheduleShiftForm key={shift.id} mode="edit" formId="edit-shift-form" action={updateShiftAction} reviewedShiftVersion={shift.reviewVersion} employees={shiftFormEmployees(employees,shift.employeeId)} positions={positions}
-        fixedLocation={location?.shortName ?? shift.locationId} weekStart={shift.weekStart} date={shift.date}
+      <ScheduleShiftForm key={shift.id} mode="edit" formId="edit-shift-form" action={updateShiftAction} reviewedShiftVersion={shift.reviewVersion} employees={employeeChoices} positions={positions}
+        {...(canMove ? { locations: activeLocations.map(({ id, shortName }) => ({ id, shortName })), locationId: shift.locationId } : { fixedLocation: location?.shortName ?? shift.locationId })} weekStart={shift.weekStart} date={shift.date}
         employeeId={shift.employeeId} positionId={shift.positionId ?? ""} startTime={shift.startTime} endTime={shift.endTime}
         isDesignatedLead={shift.isDesignatedLead} notes={shift.notes ?? ""} hidden={{ shiftId: shift.id, ...(hoursReturn ? { hoursReturn } : {}), ...(rosterReturn ? { rosterReturn } : {}) }} cancelHref={hoursReturn ?? rosterReturn ?? returnUrl}
         status={status} subtitle={subtitle} error={errorBody ? { title: t.notSaved, body: errorBody } : undefined}

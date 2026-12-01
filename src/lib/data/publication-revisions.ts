@@ -140,21 +140,21 @@ export async function recordPublishedWeekRevision(input: {
 
 /** Publish one location while capturing the resulting whole-week projection through the shared atomic protocol. */
 export async function publishScheduleWithRevision(input: {
-  locationId: string; weekStart: string; managerId: string; proof: SessionMutationProof; draftOnly?: boolean;
+  locationId: string; weekStart: string; managerId: string; proof: SessionMutationProof; draftOnly?: boolean; strictLocation?: boolean;
 }, executor?: SqlExecutor): Promise<{ published: boolean; revision?: PublicationRevision }> {
   const result = await commitPublishedWeekChange({weekStarts:[input.weekStart],actorEmployeeId:input.managerId,proof:input.proof,sourceType:'PUBLISH',publicationLocationId:input.locationId,
     build: state => {
       const schedule=state.schedules.find(s=>s.locationId===input.locationId && s.weekStart===input.weekStart);
       if (!schedule || (input.draftOnly && schedule.status !== "DRAFT")) return {statements:[],afterSchedules:state.schedules,afterShifts:state.shifts};
       return {statements:[{text:`UPDATE schedules SET status='PUBLISHED',published_by=$2,published_at=now() WHERE id=$1`,values:[schedule.id,input.managerId]}],
-        afterSchedules:state.schedules.map(s=>s.id===schedule.id?{...s,status:'PUBLISHED'}:s),afterShifts:state.shifts,publishWeekStarts:[input.weekStart],revisionSourceId:schedule.id,affectedLocationId:input.locationId,publicationLocationId:input.locationId};
+        afterSchedules:state.schedules.map(s=>s.id===schedule.id?{...s,status:'PUBLISHED'}:s),afterShifts:state.shifts,publishWeekStarts:[input.weekStart],revisionSourceId:schedule.id,affectedLocationId:input.locationId,publicationLocationId:input.locationId,strictPublicationLocation:input.strictLocation};
     }},executor);
   return {published:result.committed,...(result.revisions[0]?{revision:result.revisions[0]}:{})};
 }
 
 /** Release held edits for one authorized location, or use the Owner's whole-week command. */
 export async function publishScheduleChanges(input: {
-  weekStart: string; managerId: string; proof: SessionMutationProof; locationId?: string; draftLocationIds?: readonly string[];
+  weekStart: string; managerId: string; proof: SessionMutationProof; locationId?: string; draftLocationIds?: readonly string[]; strictLocation?: boolean;
 }, executor?: SqlExecutor): Promise<{ published: boolean; revision?: PublicationRevision }> {
   const selectedDrafts = new Set(input.draftLocationIds);
   if (selectedDrafts.size && (input.proof.employee.role !== 'OWNER' || input.locationId)) throw new OperationalAuthorizationError();
@@ -173,7 +173,7 @@ export async function publishScheduleChanges(input: {
       const ids = new Set(drafts.map(schedule => schedule.id));
       return {statements:drafts.length ? [{text:"UPDATE schedules SET status='PUBLISHED',published_by=$2,published_at=now() WHERE id=ANY($1::text[])",values:[[...ids],input.managerId]}] : [{text:'SELECT 1 AS publish_changes',values:[]}],
         afterSchedules:state.schedules.map(schedule => ids.has(schedule.id) ? {...schedule,status:'PUBLISHED' as const} : schedule),afterShifts:state.shifts,
-        publishWeekStarts:[input.weekStart],affectedLocationId:locationId,publicationLocationId:locationId};
+        publishWeekStarts:[input.weekStart],affectedLocationId:locationId,publicationLocationId:locationId,strictPublicationLocation:input.strictLocation};
     }},executor);
   return {published:result.committed&&result.revisions.length>0,...(result.revisions[0]?{revision:result.revisions[0]}:{})};
 }
