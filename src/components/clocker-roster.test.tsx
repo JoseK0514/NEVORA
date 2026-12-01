@@ -111,6 +111,8 @@ it('keeps the way out reachable: sticky on the iPad, under a bounded name list o
  expect(phone).toMatch(/\.np-tiles \{ max-height: max\(13rem, calc\(100svh - 27rem\)\); overflow-y: auto;/);expect(phone).toMatch(/\.np-foot \{ position: static;/);
  const css=readFileSync(new URL('./clocker-name-picker.css',import.meta.url),'utf8');
  expect(css).toMatch(/\.np-foot \{ position: sticky; bottom: 0;/);expect(css).toContain('scroll-padding-bottom: 8rem');
+ // The picker's one column is the card's width, never the tiles' max-content (the names ran past the card at 390).
+ expect(css).toMatch(/\.np \{ display: grid; grid-template-columns: minmax\(0, 1fr\);/);
  expect(css).toMatch(/\.np-tile \{[^}]*min-height: 64px/);expect(css).toMatch(/\.np-tile:focus-visible \{ outline: 3px solid/);
  const html=renderToStaticMarkup(<ClockerNamePicker people={twelve} lang="en" onPick={()=>{}} onUseId={()=>{}}/>);
  const foot=html.slice(html.indexOf('class="np-foot"'));expect(foot).toContain('Use Employee ID');expect(foot).not.toContain('np-hint');
