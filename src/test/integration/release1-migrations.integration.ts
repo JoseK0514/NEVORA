@@ -12,6 +12,32 @@ import {createDisposableFoundationDatabase} from './local-postgres';
 const indexSql=()=>readFile('db/migrations/0038_read_path_indexes.sql','utf8');
 type Database=Awaited<ReturnType<typeof createDisposableFoundationDatabase>>;
 async function owned<T>(run:(client:Client,database:Database)=>Promise<T>){const database=await createDisposableFoundationDatabase({mode:'current-runtime'}),client=new Client({connectionString:database.connectionString});try{await client.connect();return await run(client,database);}finally{await client.end();await database.dispose();}}
+
+it('adds employee contact email to the previous release while preserving registered email',async()=>{
+ const database=await createDisposableFoundationDatabase({mode:'empty'});
+ const client=new Client({connectionString:database.connectionString});
+ const migration='0096_employee_contact_email.sql';
+ const source='R1-CONTACT',registered='registered@example.invalid',contact='preferred@example.invalid';
+ try {
+  await client.connect();
+  for(const file of BASE_MIGRATIONS.filter(file=>file!==migration)){
+   await client.query(await readFile('db/migrations/'+file,'utf8'));
+  }
+  await client.query(
+   "INSERT INTO employees(id,first_name,last_name,phone,email,role,primary_location_id) VALUES($1,'Fictional','Upgrade','7875550140',$2,'EMPLOYEE','loc-1')",
+   [source,registered],
+  );
+  for(const file of FINAL_MIGRATIONS)await client.query(await readFile('db/migrations/'+file,'utf8'));
+  await client.query(await readFile('db/migrations/'+migration,'utf8'));
+  expect((await client.query(
+   'SELECT email,contact_email,COALESCE(contact_email,email) AS displayed FROM employees WHERE id=$1',[source],
+  )).rows).toEqual([{email:registered,contact_email:null,displayed:registered}]);
+  await client.query('UPDATE employees SET contact_email=$2 WHERE id=$1',[source,contact]);
+  expect((await client.query('SELECT email,contact_email FROM employees WHERE id=$1',[source])).rows)
+   .toEqual([{email:registered,contact_email:contact}]);
+ }finally{await client.end();await database.dispose();}
+});
+
 it('rejects a same-name index with a different definition before skipping it',()=>owned(async client=>{
  await client.query('DROP INDEX time_entries_clock_out_idx; CREATE INDEX time_entries_clock_out_idx ON time_entries(clock_in_at)');
  await expect(client.query(await indexSql())).rejects.toThrow('release1_read_index_definition_mismatch');

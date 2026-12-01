@@ -8,6 +8,8 @@ import {seedOwnedApp,seedOwnedScenario,seedOwnedScenarioOwner,TEST_PASSWORD} fro
 import {passwordChangeCopy} from '../../app/app/profile/password/copy';
 import {AUTH_COPY} from '../../lib/auth-copy';
 import {profileContactCopy} from '../../components/employee-mobile/profile-contact-copy';
+import {accountCopy} from '../../components/employee-b/account-copy';
+import {momentsCopy} from '../../components/owner-b/moments-copy';
 
 it('retires reset A drafts and replies when proof B replaces it in the same tab',async()=>{
  const root=process.env.NEVORA_MOBILE_ACCESS_EVIDENCE;if(!root)throw Error('Select external proof-replacement evidence');
@@ -238,9 +240,22 @@ it('edits contact details and changes passwords from Employee and Lead Profile o
     await page.waitForURL(app.url+'/app');
     await page.goto(app.url+'/app/profile');
     const visible=(name:string)=>page.getByRole('link',{name,exact:true}).filter({visible:true});
-    for(const target of ['calendar','device-alerts']){
-     await page.locator(`a[href="/app/profile/${target}?from=profile"]:visible`).waitFor();
+    const profileLink=(target:string)=>page.locator(`a[href="/app/profile/${target}?from=profile"]:visible`);
+    if(engine==='webkit'){
+     await profileLink('calendar').click();
+     await page.waitForURL(app.url+'/app/profile/calendar?from=profile');
+     const calendar=page.locator('.em-calendar-page .b-screen:visible');
+     await calendar.getByRole('button',{name:/Apple Calendar/}).click();
+     const calendarCopy=accountCopy(lang);
+     const guide=calendar.getByRole('link',{name:calendarCopy.calendar.provider.apple.guide+calendarCopy.common.opensNewTab,exact:true});
+     await guide.waitFor();
+     expect(await guide.innerText()).toBe(calendarCopy.calendar.provider.apple.guide+calendarCopy.common.opensNewTab);
+     expect(await guide.getAttribute('target')).toBe('_blank');
+     await calendar.locator('a[href="/app/profile"]:visible').click();
+     await page.waitForURL(app.url+'/app/profile');
     }
+    await profileLink('calendar').waitFor();
+    await profileLink('device-alerts').waitFor();
     await visible(t.edit).waitFor();
     await page.screenshot({path:join(evidence,engine+'-profile.png'),fullPage:true});
     await visible(t.edit).click();
@@ -249,6 +264,10 @@ it('edits contact details and changes passwords from Employee and Lead Profile o
     const phone=page.getByLabel(t.phone,{exact:true}),email=page.getByLabel(t.email,{exact:true});
     expect(await save.count()).toBe(0);
     await phone.fill('123');
+    await visible(t.cancel).click();
+    const discard=page.getByRole('alertdialog',{name:momentsCopy(lang).discardTitle});
+    await discard.getByRole('button',{name:momentsCopy(lang).discardKeep}).click();
+    expect(await phone.inputValue()).toBe('123');
     const contactResponse=(response:{url:()=>string;request:()=>{method:()=>string}})=>
      response.url()===app.url+'/api/employee/profile'&&response.request().method()==='POST';
     const [invalid]=await Promise.all([page.waitForResponse(contactResponse),save.click()]);
@@ -299,6 +318,7 @@ it('edits contact details and changes passwords from Employee and Lead Profile o
     await page.waitForURL((url:URL)=>url.pathname==='/login');
     await signIn(next);
     await page.waitForURL(app.url+'/app');
+    await page.getByRole('main').waitFor();
     cells.push({engine,width,lang,role});
    } finally {
     await context.close();

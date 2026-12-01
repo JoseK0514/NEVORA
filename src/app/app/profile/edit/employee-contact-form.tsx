@@ -90,6 +90,6 @@ export function EmployeeContactForm({initial,actorId,lang}:{
         </form>
       </CorpBody>
     </CorpCard>
-    <DiscardGuard dirty={dirty&&!saved}/>
+    <DiscardGuard dirty={dirty&&!saved} lang={lang}/>
   </CorpPage>;
 }
