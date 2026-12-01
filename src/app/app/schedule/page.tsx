@@ -3,6 +3,7 @@ import { routeTitle } from "@/app/app/route-titles";
 import type { ReactNode } from "react";
 import { LaborCostCard } from "@/components/wages/labor-cost-card";
 import { readPortalLanguage } from "@/lib/activation/language.server";
+import { readSignedInLanguageFallback } from "@/lib/auth-lang.server";
 import { PlanningWindowCard, type PlanningWindow } from "@/components/workforce/planning-window-card";
 import { readOperationalPlanningWeek } from "@/lib/company-access/operational-read.server";
 import {scopedObservation} from '@/lib/company-access/observation';
@@ -123,14 +124,11 @@ export default async function SchedulePage({
   // checked, so no other query text is echoed into the page).
   const dismissHref = params.error ? withoutRouteError("/app/schedule", { week: validWeek(params.week) ? params.week : undefined,
     location: params.location && /^[A-Za-z0-9_-]{1,100}$/.test(params.location) ? params.location : undefined }) : undefined;
-  // Signed-in Spanish: the person's language (their saved choice, else the nv-lang cookie or the browser's); English if
-  // the read fails. Every word below comes from schedule-copy.ts in that language.
   const languageProof = await requireSessionMutationProof();
-  let lang: ScheduleLang = "en";
-  try { lang = (await readPortalLanguage(languageProof)).language; }
-  catch (error) {
+  const lang: ScheduleLang = await readPortalLanguage(languageProof).then(result => result.language).catch(error => {
     if (isManagementAuthorizationError(error)) redirect("/login");
-  }
+    return readSignedInLanguageFallback();
+  });
   const t = scheduleWords(lang).page, M = momentsCopy(lang), pageLang = lang === "es" ? "es" : undefined;
   /** "Oct 19–25" / "19–25 oct": the week on screen (formatWeekRange and the compact form are one range). */
   const compactWeekRange = (week: string) => weekRange(week, lang), formatWeekRange = compactWeekRange;

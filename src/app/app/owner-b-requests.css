@@ -211,6 +211,18 @@
     :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] .q-page .q-requests > li.q-request:not(#pg1):not(#pg2):not(#pg3):not(#pg4):not(#pg5):not(#pg6):not(#pg7) > :is(.q-row, details > summary.q-row):hover:not(:active) { background: transparent !important; }
   }
   /* ---------- Time off requests ---------- */
+  .app-shell[data-nv-b] .q-page.q-timeoff > .q-list + a.b-btn--ghost {
+    margin-block-start: var(--b-space-12) !important;
+    min-height: var(--b-btn-h) !important;
+    text-align: center;
+  }
+  @media (max-width: 767px) {
+    .app-shell[data-nv-b] .q-page.q-timeoff > .q-list + a.b-btn--ghost {
+      display: flex !important;
+      width: auto !important;
+      margin-inline: var(--b-space-16) !important;
+    }
+  }
   /* #18: while the amber "not confirmed yet" note stands in for Decline and Approve, the line about who is told has
    * nothing to belong to. */
   :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] .c-request .c-request__foot:has(.tod-unknown):not(#pg1):not(#pg2):not(#pg3):not(#pg4):not(#pg5):not(#pg6):not(#pg7) > .c-note { display:none !important; }

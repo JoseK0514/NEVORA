@@ -16,7 +16,7 @@ rs.mock('@/lib/db', () => {
 rs.mock('next/headers', () => ({ cookies: async () => ({ get: (name: string) => name === 'fuel_session' && context.token ? { value: context.token } : undefined }) }));
 rs.mock('@/lib/data/notification-transactions',  () => ({ ...rs.requireActual<typeof import('@/lib/data/notification-transactions')>('@/lib/data/notification-transactions'), neonNotificationExecutor: () => context.executor! }));
 rs.mock('next/cache', () => ({ revalidatePath: rs.fn() }));
-rs.mock('next/navigation', () => ({ redirect: (destination: string) => { throw Object.assign(new Error('redirect'), { destination }); } }));
+rs.mock('next/navigation', () => ({unstable_rethrow:(error:unknown)=>{if(error instanceof Error&&'destination' in error)throw error;},  redirect: (destination: string) => { throw Object.assign(new Error('redirect'), { destination }); } }));
 
 import * as actions from '../../app/app/schedule/settings/actions';
 import * as health from '../../lib/data/schedule-health';
