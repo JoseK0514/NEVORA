@@ -303,6 +303,8 @@ it('edits contact details and changes passwords from Employee and Lead Profile o
     await visible(t.done).click();
     await page.waitForURL(app.url+'/app/profile');
     await page.getByText(preferred,{exact:true}).filter({visible:true}).first().waitFor();
+    await page.getByText(accountCopy(lang).profile.contactEmail,{exact:true}).filter({visible:true}).waitFor();
+    await page.screenshot({path:join(evidence,engine+'-profile.png'),fullPage:true});
     const stored=await executor.query({text:'SELECT phone,email,contact_email,role FROM employees WHERE id=$1',values:[id]});
     expect(stored).toEqual([{phone:'787-555-0142',email:registered,contact_email:preferred,role}]);
     await visible(password.title).click();
