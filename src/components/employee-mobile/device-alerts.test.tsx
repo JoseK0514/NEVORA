@@ -83,6 +83,6 @@ it('while a request runs no main action is offered twice, and the review says wh
 });
 it('Spanish: the chip and the title say "desactivadas" alike, and the band says where the setting applies',async()=>{
  const {PortalLangProvider}=await import('@/lib/i18n/portal-lang');
- const html=renderToStaticMarkup(createElement(PortalLangProvider,{lang:'es',children:createElement(EmployeeAlertsB,{snapshot:ready,paused:false,enabled:true,canInstall:false,confirm:false,onEnable:()=>{},onRefresh:()=>{},onPostpone:()=>{},onInstall:()=>{},onReview:()=>{},onKeep:()=>{},onTurnOff:()=>{},onTest:()=>{}})}));
+ const html=renderToStaticMarkup(<PortalLangProvider lang="es"><EmployeeAlertsB snapshot={ready} paused={false} enabled canInstall={false} confirm={false} onEnable={()=>{}} onRefresh={()=>{}} onPostpone={()=>{}} onInstall={()=>{}} onReview={()=>{}} onKeep={()=>{}} onTurnOff={()=>{}} onTest={()=>{}}/></PortalLangProvider>);
  expect(html).toContain('b-chip--grey">Desactivadas<');expect(html).toContain('Las alertas están desactivadas');expect(html).toContain('Solo en este teléfono o computadora');expect(html).not.toContain('Apagadas');
 });
