@@ -47,11 +47,11 @@ describe("Wave C Notice", () => {
   });
 
   it("keeps recovery links in a list under the notice text", () => {
-    const details = <ul role="list"><li><a href="/app/schedule">Review the shift</a></li></ul>;
+    const details = <ul role="list"><li><a href="#affected-shift">Review the shift</a></li></ul>;
     const markup = html(<WaveCNotice tone="urgent" title="Check published shifts" details={details}>
       Correct the shift before changing the time zone.
     </WaveCNotice>);
-    expect(markup).toContain('<div class="b-notice__tx"><span class="b-notice__t">Check published shifts</span><span class="b-notice__s">Correct the shift before changing the time zone.</span><ul role="list"><li><a href="/app/schedule">Review the shift</a></li></ul></div>');
+    expect(markup).toContain('<div class="b-notice__tx"><span class="b-notice__t">Check published shifts</span><span class="b-notice__s">Correct the shift before changing the time zone.</span><ul role="list"><li><a href="#affected-shift">Review the shift</a></li></ul></div>');
   });
 });
 
