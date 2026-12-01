@@ -1,5 +1,6 @@
 import {getSession,requireSessionMutationProof} from '@/lib/auth/session';
 import {homeAuthority,readEmployeeHome} from '@/lib/data/employee-home.server';
+import {employeeMemosEnabled,hasOpenMemo} from '@/lib/employee-memos/service.server';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 const json=(value:object,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'no-store, private','Vary':'Cookie','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'}});
@@ -17,6 +18,10 @@ export async function GET(request:Request):Promise<Response>{
   const proof=await requireSessionMutationProof();
   if(proof.employee.id!==session.id||proof.employee.role!==session.role||request.headers.get('x-nevora-home')!==homeAuthority(proof))return json({state:'unauthorized',reason:'access_denied'},403);
   const read=await readEmployeeHome(proof);
+  if(employeeMemosEnabled()&&'snapshot' in read){
+   const pending=await hasOpenMemo(proof).catch(()=>null);
+   if(pending!==false) return json({...read,allSet:false,snapshot:{...read.snapshot,memoTask:pending?'pending':'unavailable'}});
+  }
   return json(read,read.state==='unauthorized'?403:read.state==='unavailable'?503:200);
  }catch{return json({state:'unavailable',reason:'read_failed'},503);}
 }

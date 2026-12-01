@@ -145,6 +145,8 @@ function weekTodo(item: AttentionItem, week?: HomeWeek | null, lang: HomeLang = 
   return {title: own ? own.title : c.confirmSchedule, detail: <><time dateTime={item.ref.id}>{weekRange(item.ref.id, lang)}</time>{count}</>};
 }
 
+import {employeeMemos,memoText} from "@/lib/employee-memos/model";
+
 export function EmployeeHomeCorpView({home, status, refreshing, onRetry, intro, displayName, timeZone, workspaceName, week, b, teamMessage = false}: EmployeeHomeQuietViewProps & {b?: HomeBExtras}) {
   const lang = usePortalLang(), c = employeeHomeCopy(lang);
   const online = typeof navigator === 'undefined' || navigator.onLine !== false;
@@ -199,8 +201,11 @@ export function EmployeeHomeCorpView({home, status, refreshing, onRetry, intro, 
         {weekShown ? <ComingUp week={weekShown} snapshot={snapshot} lang={lang}/> : null}
         {/* Board C-Employee: one thing to do is its own card ("Confirm next week's schedule … Review"); several share a
           * "Things to do" header. The action reads as a teal text link, not a pill. */}
-        {todos.length || partial ? <CorpCard id="employee-home-todo" label={todos.length === 1 && !partial ? undefined : c.thingsToDo} ariaLabel={todos.length === 1 && !partial ? c.thingsToDo : undefined}>
+        {todos.length || partial || snapshot.memoTask ? <CorpCard id="employee-home-todo" label={todos.length === 1 && !partial ? undefined : c.thingsToDo} ariaLabel={todos.length === 1 && !partial ? c.thingsToDo : undefined}>
           <CorpRows>
+            {snapshot.memoTask && <li><CorpRow href={employeeMemos+'?view=todo'} title={snapshot.memoTask==='pending'
+              ? memoText(lang,'Review your memos','Revisar tus memorandos')
+              : memoText(lang,'Memos unavailable','Memorandos no disponibles')} chevron prefetch={false}/></li>}
             {todos.slice(0, 3).map(({key, item, week: confirm}) => <li key={key}><CorpRow href={item.href} title={keepWhole(confirm ? weekTodo(item, week, lang).title : todoTitle(item, lang))} bold={todos.length === 1 && !partial}
               detail={confirm ? weekTodo(item, week, lang).detail : item.deadlineAt ? c.respondBy(keepWhole(fmt(snapshot.timeZone, {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}, lang).format(new Date(item.deadlineAt)))) : undefined}
               trail={item.required ? <span className="c-ehome__act">{c.review}</span> : undefined}/></li>)}

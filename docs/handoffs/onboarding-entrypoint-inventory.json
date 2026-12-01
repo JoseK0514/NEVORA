@@ -938,6 +938,24 @@
       "isolatedBehavior": "BOUND_APPLICATION"
     },
     {
+      "path": "src/app/api/employee-memos/[memoId]/route.ts",
+      "tags": [
+        "request-entrypoint"
+      ],
+      "status": "CONVERTED",
+      "reason": "Uses the request-bound memo read and current session. Only an authorized Owner or the recipient can download an issued memo. Responses are private and never cached.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/lib/employee-memos/actions.ts",
+      "tags": [
+        "server-action"
+      ],
+      "status": "CONVERTED",
+      "reason": "Uses the bound company database and current session. Mutations require an Owner or the authorized recipient, plus an intent bound to the action, memo, operation and revision.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
       "path": "src/app/api/employee/exchange/route.ts",
       "tags": [
         "request-entrypoint"

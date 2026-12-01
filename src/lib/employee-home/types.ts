@@ -18,5 +18,5 @@ export type HomeSnapshot={observedAt:string;authority:string;timeZone:string;val
  sources:Record<HomeSource,SourceObservation>;publicationState:'complete'|'partial'|'unavailable';
  nextShift:PublishedAssignment|null;currentShift:PublishedAssignment|null;attention:AttentionItem[];
  /** Names of the person's own locations that have not published this week, when partial. */
- unpublishedLocations?:string[]};
+ unpublishedLocations?:string[];memoTask?:'pending'|'unavailable'};
 export type EmployeeHomeRead={state:'ready'|'partial';snapshot:HomeSnapshot;allSet:boolean;tasks?:import('./task-summary').HomeTaskSummary}|{state:'unauthorized'|'unavailable';reason:string};
