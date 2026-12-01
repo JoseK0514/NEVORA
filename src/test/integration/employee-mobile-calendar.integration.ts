@@ -90,7 +90,9 @@ it('integrates the own finite Calendar lifecycle, deliberate mobile setup and ex
     });
     await page.frameLocator('#calendar-focus-fixture').getByRole('textbox',{name:'Second window'}).focus();
     await privateField.waitFor({state:'detached'});
-    expect(await page.evaluate(()=>({visibility:document.visibilityState,trusted:(document.activeElement as HTMLElement)?.dataset.trusted}))).toEqual({visibility:'visible',trusted:'true'});
+    expect(await page.evaluate(()=>document.visibilityState)).toBe('visible');
+    // The blur can move focus as the one-time field is removed. Read the event from the fixture that recorded it.
+    expect(await page.locator('#calendar-focus-fixture').getAttribute('data-trusted')).toBe('true');
    }
    await ready('active');
    expect(await privateField.count()).toBe(0);
