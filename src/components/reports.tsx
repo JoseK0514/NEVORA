@@ -542,7 +542,6 @@ export function Reports({initialPeriod,today,christmasBonus=true}:{initialPeriod
      {MODES.map(item=><button key={item.mode} type="button" className="cm-insights__menu-item" aria-pressed={mode===item.mode} disabled={item.mode!=='custom'&&(!presets||held)} onClick={()=>choose(item.mode)}>{item.mode==='custom'?c.customPeriodMenu:item.long}{mode===item.mode?<CheckIcon className="cm-insights__menu-check" size={16} weight="bold" aria-hidden="true"/>:null}</button>)}
     </div>
     <button type="button" className="cm-insights__button cm-insights__export" popoverTarget="report-export-menu" aria-busy={exporting||undefined}><ExportIcon size={18} weight="bold" aria-hidden="true"/><span className="cm-insights__export-text">{c.export}</span></button>
-
    </div>
 </>;
  // Release 1 (board O-Insights): back to More, the period, then the cards in the kit's column. The full report stays
@@ -560,11 +559,11 @@ export function Reports({initialPeriod,today,christmasBonus=true}:{initialPeriod
  </CorpCard>:null;
  const page=<CorpPage className="c-ins" labelledBy="ins-title">
   <CorpNav back={{href:'/app/more',label:c.more}} title={c.insights} phoneOnly right={<button type="button" className="c-btn c-btn--secondary c-btn--sm" popoverTarget="report-export-menu" aria-busy={exporting||undefined}>{c.export}</button>}/>
-      <div id="report-export-menu" className="cm-insights__menu" popover="auto" role="group" aria-label={c.exportPeriod}>
+  <div id="report-export-menu" className="cm-insights__menu" popover="auto" role="group" aria-label={c.exportPeriod}>
      <button className="cm-insights__menu-item" type="button" aria-label={exporting?c.preparingCsv:c.downloadCsv} aria-busy={exporting||undefined} disabled={!report||exporting} onClick={()=>{closeMenu('report-export-menu');void exportRef.current();}}><DownloadSimpleIcon size={18} weight="bold" aria-hidden="true"/>{exporting?c.preparingCsv:c.downloadCsv}</button>
      <button className="cm-insights__menu-item" type="button" aria-label={c.printPdf} disabled={!report} onClick={()=>{closeMenu('report-export-menu');printRef.current();}}><PrinterIcon size={18} weight="bold" aria-hidden="true"/>{c.printPdf}</button>
      <p className="cm-insights__menu-note">{c.pdfNote}</p>
-    </div>
+  </div>
   <CorpTitle id="ins-title" title={c.insights} wide actions={tools}/>
   <div className="c-seg c-ins__seg" role="group" aria-label={c.reportPeriod} data-report-entrance="">
    {MODES.map(item=><button key={item.mode} type="button" aria-pressed={mode===item.mode} disabled={item.mode!=='custom'&&(!presets||busy||held)} onClick={()=>choose(item.mode)}>{item.short}</button>)}

@@ -43,7 +43,7 @@
 :is(#c-root, html) .c-pay .c-pay__check { display: flex; align-items: flex-start; gap: 12px; min-height: 44px; padding: 12px 0 4px; font-size: 0.9375rem; line-height: 1.25rem; color: var(--c-ink); cursor: pointer; }
 :is(#c-root, html) .c-pay .c-pay__check input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--c-teal); cursor: pointer; }
 :is(#c-root, html) .c-pay .c-card__body .c-pay__check { padding-top: 0; }
-:is(#c-root, html) .c-pay .c-pay__confirm-recipient { overflow-wrap: anywhere; }
+:is(#c-root, html) .c-pay .c-pay__confirm-recipient { overflow-wrap: anywhere; font-size: var(--b-fs-meta); line-height: var(--b-lh-meta); }
 
 /* Fix list: one card per problem, the fix as a secondary button under a hairline. */
 :is(#c-root, html) .c-pay .c-pay__fix { padding: 14px 16px; }

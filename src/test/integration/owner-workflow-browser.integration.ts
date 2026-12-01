@@ -38,8 +38,8 @@ it('keeps recipient confirmation and unsaved Owner settings tied to what was rev
 
       await visit('/app/payroll/issued');
       const picker = page.locator('select[name=employeeId]');
-      const firstRecipient = 'Álex Rivera · Northside Main Office · ID R2-TWIN-A';
-      const secondRecipient = 'Álex Rivera · Northside West Office · ID R2-TWIN-B';
+      const firstRecipient = 'Álex Rivera · ID R2-TWIN-A · Northside Main Office';
+      const secondRecipient = 'Álex Rivera · ID R2-TWIN-B · Northside West Office';
       expect(await picker.locator('option[value=R2-TWIN-A]').textContent()).toBe(firstRecipient);
       expect(await picker.locator('option[value=R2-TWIN-B]').textContent()).toBe(secondRecipient);
       const confirm = page.locator('input[name=confirmed]');

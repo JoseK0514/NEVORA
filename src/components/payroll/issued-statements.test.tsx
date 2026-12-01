@@ -22,8 +22,8 @@ it.each(['en','es'] as const)('distinguishes statement recipients with the same 
   {id:'QA-24',name:'Álex Rivera',locationName:'Condado'},
   {id:'QA-96',name:'Álex Rivera',locationName:'San Juan'},
  ]}/></PortalLangProvider>);
- expect(html).toContain('>Álex Rivera · Condado · ID QA-24</option>');
- expect(html).toContain('>Álex Rivera · San Juan · ID QA-96</option>');
+ expect(html).toContain('>Álex Rivera · ID QA-24 · Condado</option>');
+ expect(html).toContain('>Álex Rivera · ID QA-96 · San Juan</option>');
 });
 
 it('keeps previous statements visible when recipients cannot be loaded',()=>{

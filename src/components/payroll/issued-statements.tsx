@@ -86,7 +86,7 @@ function decode(value:unknown):{statements:IssuedStatement[];nextCursor:string|n
  return {statements:rows,nextCursor:typeof next==='string'?next:null};
 }
 type StatementRecipient = {id:string;name:string;locationName:string|null};
-const recipientLabel = (employee:StatementRecipient) => [employee.name,employee.locationName,`ID ${employee.id}`].filter(Boolean).join(' · ');
+const recipientLabel = (employee:StatementRecipient) => [employee.name,`ID ${employee.id}`,employee.locationName].filter(Boolean).join(' · ');
 
 export function IssuedStatements({actorId,employees,pageTitle,directoryUnavailable=false}:{actorId:string;directoryUnavailable?:boolean;pageTitle?:string;employees?:StatementRecipient[]}){
  const lang=usePortalLang(),t=copy[lang];
