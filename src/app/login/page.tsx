@@ -1,5 +1,6 @@
 import {mobileAccessMetadata} from "@/components/mobile-access/metadata.server";
 import Link from "next/link";
+import Image from "next/image";
 import { cookies } from "next/headers";
 import { PASSWORD_UPDATED_COOKIE } from "@/lib/auth/password-change";
 import {mobileAccessEnabled} from "@/components/mobile-access/config.server";
@@ -81,7 +82,11 @@ export default async function LoginPage({
   // Mock 7 (review B4, NV-192): with mobile Access on the greeting and the workspace sit on the teal band above the card,
   // as without it; the card holds only the form.
   return (
-    <QuietAuthShell lang={lang} t={t}>
+    // Sign in (Dec 1, 2026): Welcome's illustration in the desktop brand panel, under the product line. The panel shows from
+    // 1024px, where the picture is the largest thing on screen, so it loads eagerly; `sizes` follows the panel's width and
+    // ends in 1px, so below 1024px (panel hidden) the browser takes the smallest file. Decorative, as on Welcome.
+    <QuietAuthShell lang={lang} t={t} artWithLine brandArt={<Image src="/assets/illustrations/mobile-access-welcome.png" width={1536} height={1024} alt=""
+      loading="eager" fetchPriority="high" sizes="(min-width: 1600px) 560px, (min-width: 1440px) 480px, (min-width: 1280px) 420px, (min-width: 1024px) 320px, 1px" />}>
       {mobile ? greeting : null}
       <AccessCard mobile={mobile}>
         {mobile ? null : greeting}

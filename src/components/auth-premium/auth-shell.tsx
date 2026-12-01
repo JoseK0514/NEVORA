@@ -49,7 +49,7 @@ export function AuthProof({ t }: { t: AuthCopy }) {
  * Phase 5 (Nov 17, 2026): the panel has no eyebrow (it repeated the wordmark above it) and ends with the proof rows
  * (PB-011). What a page offers besides its form sits under the card as text links: a `nav.q-auth__links`, or a
  * `div.q-auth__under` holding one, as the column's last child (PB-015; auth-b.css places it at every width). */
-export function QuietAuthShell({ lang, t, back, backLabel, helpFrom="login", brandArt, hero, footerHelp=true, children }: { lang: AuthLang; t: AuthCopy; back?: string; backLabel?:string;helpFrom?:"login"|"recover"|"reset"|"activate"; brandArt?: ReactNode; hero?: ReactNode; footerHelp?: boolean; children: ReactNode }) {
+export function QuietAuthShell({ lang, t, back, backLabel, helpFrom="login", brandArt, artWithLine=false, hero, footerHelp=true, children }: { lang: AuthLang; t: AuthCopy; back?: string; backLabel?:string;helpFrom?:"login"|"recover"|"reset"|"activate"; brandArt?: ReactNode; artWithLine?: boolean; hero?: ReactNode; footerHelp?: boolean; children: ReactNode }) {
   const mobile=mobileAccessEnabled();
   return (
     <main id={mobile ? "mobile-access-page" : undefined} className="q-page q-auth" data-nv-page="" data-mobile-access={mobile ? "true" : undefined} lang={lang}>
@@ -57,7 +57,14 @@ export function QuietAuthShell({ lang, t, back, backLabel, helpFrom="login", bra
         * form card (auth-b.css shows it from 1024px); phones and tablets carry the brand in the band above the card. */}
       <aside className="q-auth__brand" aria-label="NEVORA">
         <span className="q-auth__brandmark"><BrandWordmark /></span>
-        {brandArt ? <div className="q-auth__brandart">{brandArt}</div>
+        {/* Sign in (Dec 1, 2026): `artWithLine` keeps the product line above the illustration, which sits in a card. It
+          * replaces the support sentence: people signing in already know the product and Welcome explains it (density
+          * rule 5). The line and the card are one group, so they stay together on tall screens and shrink together on
+          * short ones. Welcome keeps the illustration alone. */}
+        {brandArt ? artWithLine
+            ? <div className="q-auth__brandgroup"><div className="q-auth__brandcopy"><p className="q-auth__line"><TwoLines text={t.bandLine} /></p></div>
+              <div className="q-auth__brandart q-auth__brandart--card">{brandArt}</div></div>
+            : <div className="q-auth__brandart">{brandArt}</div>
           : <div className="q-auth__brandcopy"><p className="q-auth__line"><TwoLines text={t.bandLine} /></p><p className="q-auth__support">{t.panelSupport}</p></div>}
         <AuthProof t={t} />
       </aside>
