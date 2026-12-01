@@ -6,6 +6,7 @@ import {randomBytes,createHash} from 'node:crypto';
 import {createOwnedNextApp} from './owned-next-app';
 import {seedOwnedApp,seedOwnedScenario} from './owned-app-fixture';
 import {fictionalAuthenticator} from './passkey-authenticator.test-support';
+import {B_PHONE} from '../../lib/b-viewport';
 import {measureRenderedContrast} from '../../../scripts/browser-contrast.mjs';
 type Route={request():{method():string;failure():{errorText:string}|null};fetch(options?:{timeout:number}):Promise<{status():number}>;fulfill(options:{response:unknown}):Promise<void>;continue():Promise<void>;abort():Promise<void>};
 it('integrates own passkeys through real server verification and deliberate mobile recovery in three engines',async()=>{
@@ -47,20 +48,20 @@ it('integrates own passkeys through real server verification and deliberate mobi
    });
    // Passkeys is its own page (Profile → Security → Passkeys): the Saved passkeys card, the inline removal review beside it.
    const owner=page.locator('[data-passkey-owner]'),panel=page.locator('.em-passkeys'),ready=()=>page.locator('.em-passkeys[data-passkey-state="ready"]').waitFor();
-   const shot=async(name:string)=>{const sample=await page.evaluate(()=>{
+   const shot=async(name:string)=>{const sample=await page.evaluate((phoneQuery:string)=>{
     const visible=(el:Element)=>Boolean(el.getClientRects().length)&&getComputedStyle(el).visibility!=='hidden',rootSize=parseFloat(getComputedStyle(document.documentElement).fontSize),elements=[...document.querySelectorAll<HTMLElement>('#employee-mobile :is(h1,h2,h3,p,dt,dd,small,summary,button,a,b,strong,span,label)')].filter(visible);
     const heading=elements.find(el=>el.tagName==='H2'&&el.textContent?.trim()==='Passkeys'),button=elements.find(el=>el.tagName==='BUTTON'&&el.textContent?.trim()==='Add a passkey');
     const style=(el:HTMLElement|undefined)=>{if(!el)return null;const s=getComputedStyle(el),r=el.getBoundingClientRect();return {fontSize:s.fontSize,fontWeight:s.fontWeight,letterSpacing:s.letterSpacing,boxShadow:s.boxShadow,outline:s.outline,hover:el.matches(':hover'),focusVisible:el.matches(':focus-visible'),left:r.left,right:r.right};};
     let firstLetter=null;const clips=[];
     if(heading){const walker=document.createTreeWalker(heading,NodeFilter.SHOW_TEXT),text=walker.nextNode();if(text?.textContent){const range=document.createRange();range.setStart(text,0);range.setEnd(text,1);const box=range.getBoundingClientRect();firstLetter={left:box.left,right:box.right};}for(let el:HTMLElement|null=heading;el;el=el.parentElement){const css=getComputedStyle(el);if(['hidden','clip','auto','scroll'].includes(css.overflowX)){const box=el.getBoundingClientRect();clips.push({tag:el.tagName,className:el.className,left:box.left,right:box.right,overflow:css.overflowX});}}}
-    const polishErrors:string[]=[],mobile=matchMedia('(max-width:767px), (max-height:500px) and (orientation:landscape) and (pointer:coarse)').matches;
+    const polishErrors:string[]=[],mobile=matchMedia(phoneQuery).matches;
     if(mobile){
      for(const selector of ['.em-profile > .em-request-heading .em-request-back','.em-profile > .em-request-heading p','.em-profile-facts dd'])for(const el of [...document.querySelectorAll<HTMLElement>(selector)].filter(visible)){const size=parseFloat(getComputedStyle(el).fontSize)*16/rootSize;if(Math.abs(size-16)>.02)polishErrors.push(selector+' must use the16px body token at the current text scale; got '+size);}
      if(button&&!button.matches(':hover')&&getComputedStyle(button).boxShadow!=='none')polishErrors.push('Primary Add a passkey retains an unrelated inset shadow');
      if(firstLetter)for(const clip of clips)if(!['BODY','HTML'].includes(clip.tag)&&firstLetter.left-clip.left<1)polishErrors.push('Heading first-letter ink has no room at a clipping boundary');
     }
     return {width:innerWidth,height:innerHeight,theme:document.documentElement.dataset.theme,rootSize,heading:style(heading),button:style(button),firstLetter,clips,polishErrors,type:elements.filter(el=>[...el.childNodes].some(node=>node.nodeType===Node.TEXT_NODE&&Boolean(node.textContent?.trim()))).map(el=>{const css=getComputedStyle(el);return {tag:el.tagName,className:el.className,size:parseFloat(css.fontSize),weight:css.fontWeight};})};
-   });presentation.push({engine,name,...sample});if(sample.polishErrors.length)polishFailures.push({engine,name,issues:sample.polishErrors});const path=evidence+'/'+engine+'-'+name+'.png';await page.screenshot({path,fullPage:false,caret:'initial',style:'nextjs-portal {visibility:hidden;}'});captures.push(path);};
+   },B_PHONE);presentation.push({engine,name,...sample});if(sample.polishErrors.length)polishFailures.push({engine,name,issues:sample.polishErrors});const path=evidence+'/'+engine+'-'+name+'.png';await page.screenshot({path,fullPage:false,caret:'initial',style:'nextjs-portal {visibility:hidden;}'});captures.push(path);};
    const critical=async(name:string,capture:string,help=false)=>{await ready();const control=help?panel.locator('summary'):owner.getByRole('button',{name,exact:true});await control.focus();await control.evaluate((el:HTMLElement)=>el.scrollIntoView({block:'center'}));const box=await control.boundingBox(),nav=await page.locator('.mobile-nav:visible').boundingBox();expect(box!.width).toBeGreaterThanOrEqual(44);expect(box!.height).toBeGreaterThanOrEqual(44);expect(box!.x).toBeGreaterThanOrEqual(0);expect(box!.x+box!.width).toBeLessThanOrEqual(await page.evaluate(()=>innerWidth));expect(box!.y).toBeGreaterThanOrEqual(0);expect(box!.y+box!.height).toBeLessThanOrEqual(nav!.y);expect(await control.evaluate((el:HTMLElement)=>el.scrollWidth<=el.clientWidth+1&&el.scrollHeight<=el.clientHeight+1)).toBe(true);const measured=await control.evaluate(measureRenderedContrast);contrasts.push({engine,theme:await page.evaluate(()=>document.documentElement.dataset.theme??'light'),width:await page.evaluate(()=>innerWidth),subject:help?'help':name,ratio:measured.ratio});expect(measured.ratio).toBeGreaterThanOrEqual(4.5);await shot(capture);};
    failed=async()=>{await shot('FAILURE-'+stage);await writeFile(evidence+'/'+engine+'-failure.html',await page.content());};
    const record=(name:string)=>checks.push({engine,name});

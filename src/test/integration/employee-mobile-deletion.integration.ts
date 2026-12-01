@@ -164,7 +164,13 @@ it('requests own account deletion with truthful unknown outcomes and a recoverab
    stage='open-from-profile';/* An Employee reaches More from the header avatar (corporate shell); a Lead from its More tab. */await page.locator('a[href="/app/more"]:visible').first().click();await page.waitForURL(app.url+'/app/more');await page.locator('a[href="/app/profile"]:visible').first().click();await page.waitForURL(app.url+'/app/profile');
    // The own ID is visible only after the Profile controller hydrates.
    await page.locator('#b-profile-personal').getByText(actor,{exact:true}).waitFor();
-   await page.locator('a#b-profile-account-deletion:visible').click();await page.waitForURL(app.url+'/app/account/delete');await state('idle');await idle();
+   const deletionLink=page.locator('a#b-profile-account-deletion:visible');
+   await deletionLink.evaluate((element:HTMLElement)=>element.scrollIntoView({block:'center',behavior:'instant'}));
+   await expect.poll(()=>deletionLink.evaluate((element:HTMLElement)=>{
+    const {x,y,width,height}=element.getBoundingClientRect();
+    return element.contains(document.elementFromPoint(x+width/2,y+height/2));
+   })).toBe(true);
+   await deletionLink.click();await page.waitForURL(app.url+'/app/account/delete');await state('idle');await idle();
    const body=await page.locator('.em-delete').innerText();
    for(const text of ['What we delete','keeps','What may be kept','Enter your password to confirm','with your password or a passkey','This can’t be undone.',POLICY_FACTS.DELETION_COMPLETION_PERIOD!])expect(body).toContain(text);
    expect(await page.locator('.em-delete input[name="account"]').inputValue()).toBe(actor);
