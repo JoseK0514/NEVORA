@@ -15,12 +15,12 @@ const es=(node:React.ReactNode)=>renderToStaticMarkup(<PortalLangProvider lang="
 const own:EmployeeProfile={state:'ready',kind:'profile',observedAt:'2026-10-27T12:00:00Z',validForMs:45000,profile:{name:'Fictional name',role:'Lead',workspace:'Fictional workplace',timeZone:'America/Puerto_Rico',locations:['Main Office','West Office']}};
 it('Profile and settings: title, Display, Security and its rows in Spanish',()=>{
  const html=withoutB(es(<EmployeeProfilePage authority={'a'.repeat(64)} lang="es" policies/>));
- for(const text of ['Perfil y configuración','>Más<','Información personal','Pantalla','Idioma','Seguridad','Llaves de acceso','Eliminar mi cuenta','Verificando tus datos de trabajo actuales…'])expect(html).toContain(text);
- for(const text of ['Profile and settings','Personal info','>Display<','Security','Passkeys','Delete my account'])expect(html).not.toContain(text);
+ for(const text of ['Perfil y configuración','>Más<','Información personal','Idioma · Language','Seguridad','Llaves de acceso','Entra con tu huella o tu cara','Cuenta','Eliminar mi cuenta','Tu acceso a NEVORA, no tu trabajo','Verificando tus datos de trabajo actuales…'])expect(html).toContain(text);
+ for(const text of ['Profile and settings','Personal info','>Display<','>Pantalla<','Security','>Passkeys<','Delete my account'])expect(html).not.toContain(text);
  expect(html).toMatch(/lang="es" aria-pressed="true"[^>]*>Español/);
 });
 it('Display alone, and the document frame back link',()=>{
- const html=es(<EmployeeProfilePreferences lang="en"/>);expect(html).toContain('Idioma');expect(html).not.toContain('Language');
+ const html=es(<EmployeeProfilePreferences lang="en"/>);expect(html).toContain('Idioma · Language');expect(html).not.toContain('Elige el idioma de tu cuenta.');
  const doc=es(<EmployeeProfileDocumentFrame title="Fictional doc" sub="Fictional sub" back="/app/profile">Body</EmployeeProfileDocumentFrame>);expect(doc).toContain('>Perfil<');expect(doc).not.toContain('Profile');
 });
 it('Personal info rows and read states in Spanish',()=>{

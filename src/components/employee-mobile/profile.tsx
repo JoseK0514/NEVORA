@@ -11,7 +11,8 @@ import {ProfileSignInId} from './profile-view';
 import {shown} from '../employee-b/account-host';
 import {QuietHeader,QuietNav,QuietPage} from '../quiet/quiet';
 import {CorpCard,CorpNav,CorpPage,CorpRow,CorpRows,CorpTitle} from '../corp/corp';
-import {useProfileLanguageChange} from './use-profile-language-change';
+import {LANGUAGE_FOCUS,useProfileLanguageChange} from './use-profile-language-change';
+import {markProfileReturn} from '../employee-b/account-b-client';
 import {passkeysFlagOn} from '../../lib/passkeys/client';
 import type {AuthLang} from '../../lib/auth-copy';
 import {useEmployeeMobile} from './use-mobile';
@@ -27,15 +28,18 @@ import './account-corp.css';
 
 /** Board E-Profile, "Display": the account language as a segmented control. */
 export function EmployeeProfilePreferences({lang}:{lang:AuthLang}){
- const t=profileCopy[usePortalLang()];
+ const portalLang=usePortalLang(),t=profileCopy[portalLang],both=accountCopy(portalLang).profile.languageBoth;
  const {pick,busy,failed}=useProfileLanguageChange();
  if (englishOnlyRelease()) return null;
- return <CorpCard id="profile-display" label={t.display}>
+ // Employee Profile fixes (Dec 1, 2026): no card label (the card held only this row); the title is in both languages; the
+ // hint speaks only while saving or after a failure, from a status region that is always there; busy buttons ignore
+ // presses but keep focus; pressing the current language does nothing.
+ return <CorpCard id="profile-display" ariaLabel={both}>
   <CorpRows>
    <li><div className="c-row c-row--one em-account-pref">
-    <span className="c-row__main"><span className="c-row__title c-row__title--b" id="em-profile-language">{t.language}</span><span className="c-row__detail"><span id="em-profile-language-hint" role={failed?'status':undefined}>{failed?t.languageFailed:t.languageHint}</span></span></span>
-    <div className="c-seg em-account-seg" role="group" aria-labelledby="em-profile-language" aria-describedby="em-profile-language-hint">
-     {([['en','English'],['es','Español']] as const).map(([value,name])=><button key={value} type="button" lang={value} aria-pressed={lang===value} disabled={busy} onClick={()=>void pick(value)}>{name}</button>)}
+    <span className="c-row__main"><span className="c-row__title c-row__title--b" id="em-profile-language">{both}</span><span className="c-row__detail"><span id="em-profile-language-hint" className={failed?'em-lang-failed':undefined} role="status">{busy?t.languageSaving:failed?t.languageFailed:''}</span></span></span>
+    <div className="c-seg em-account-seg" role="group" aria-labelledby="em-profile-language" aria-describedby="em-profile-language-hint" aria-busy={busy||undefined}>
+     {([['en','English'],['es','Español']] as const).map(([value,name])=><button key={value} type="button" lang={value} aria-pressed={lang===value} aria-disabled={busy||undefined} onClick={()=>{if(!busy&&value!==lang)void pick(value);}}>{name}</button>)}
     </div>
    </div></li>
   </CorpRows>
@@ -58,9 +62,20 @@ export function EmployeeProfilePage({authority,lang,policies,lead,name,employeeI
  useEffect(()=>{
   // Older links (Schedule's "Add shifts to your calendar") point at Profile's calendar section, now its own page.
   if(location.hash==='#employee-calendar-title'){router.replace('/app/profile/calendar');return;}
-  if(!/^#profile-(account-deletion|passkeys)$/.test(location.hash))return;
+  // Back from a page Profile opened (its back link or the browser's Back) focuses the row that opened it; after a
+  // language change the page reloads with focus on the language just chosen.
+  let target:string|null=null;
+  const hash=location.hash.replace(/^#b-/,'#');
+  if(/^#profile-(account-deletion|passkeys|phone|email|contact|calendar-link|alerts-link|password|memos-link)$/.test(hash))target=hash.slice(1).replace('profile-contact','profile-phone');
+  let language:string|null=null;
+  try{language=sessionStorage.getItem(LANGUAGE_FOCUS);sessionStorage.removeItem(LANGUAGE_FOCUS);}catch{language=null;}
+  if(!target&&!language)return;
   // The row on screen: the phone screen's (b-…) or this layout's.
-  const frame=requestAnimationFrame(()=>{const id=location.hash.slice(1);shown(document.getElementById(id),document.getElementById('b-'+id))?.focus();});
+  const frame=requestAnimationFrame(()=>{
+   if(target){shown(document.getElementById(target),document.getElementById('b-'+target))?.focus();return;}
+   const pressed=[...document.querySelectorAll<HTMLButtonElement>(`button[lang="${language}"][aria-pressed]`)].find(button=>button.offsetParent!==null);
+   pressed?.focus();
+  });
   return()=>cancelAnimationFrame(frame);
  },[router]);
  return <CorpPage className="em-account c-page--narrow" labelledBy="profile-title">
@@ -80,21 +95,22 @@ function ProfileBody({authority,lang,passkeys,policies,ending,lead,name,employee
   <EmployeeProfileB state={state} onRetry={refresh} lang={lang} passkeys={passkeys} policies={policies} ending={ending} lead={lead} name={name} employeeId={employeeId} memos={memos}/>
   {ending?<p className="c-note" role="status">{t.signingOut}</p>:<>
    <ProfileSignInId.Provider value={employeeId}><EmployeeAccountView kind="profile" state={state} onRetry={refresh} quiet employeeMobile/></ProfileSignInId.Provider>
-   {memos?<CorpCard id="profile-memos"><CorpRows><li><CorpRow href={employeeMemos} title={memoText(lang,"My memos","Mis memorandos")} chevron prefetch={false}/></li></CorpRows></CorpCard>:null}
    <EmployeeProfilePreferences lang={lang}/>
    <CorpCard id="profile-calendar-alerts" label={tools.calendarAlerts}>
     <CorpRows>
-     <li><CorpRow href="/app/profile/calendar?from=profile" title={tools.addCalendar} chevron/></li>
-     <li><CorpRow href="/app/profile/device-alerts?from=profile" title={tools.alerts} chevron/></li>
+     <li><CorpRow id="profile-calendar-link" href="/app/profile/calendar?from=profile" title={tools.addCalendar} detail={tools.calendarSub} chevron onLinkClick={markProfileReturn}/></li>
+     <li><CorpRow id="profile-alerts-link" href="/app/profile/device-alerts?from=profile" title={tools.alerts} detail={accountCopy(portalLang).alertsSub} chevron onLinkClick={markProfileReturn}/></li>
     </CorpRows>
    </CorpCard>
+   {memos?<CorpCard id="profile-memos"><CorpRows><li><CorpRow id="profile-memos-link" href={employeeMemos} title={memoText(lang,"My memos","Mis memorandos")} detail={tools.memosSub} chevron prefetch={false} onLinkClick={markProfileReturn}/></li></CorpRows></CorpCard>:null}
    <CorpCard id="profile-security" label={t.security}>
     <CorpRows>
-     <li><CorpRow href={PASSWORD_CHANGE_PATH} title={passwordChangeCopy[portalLang].title} prefetch={false} chevron/></li>
-     {passkeys?<li><CorpRow id="profile-passkeys" href="/app/profile/passkeys" title={t.passkeys} bold one/></li>:null}
-     {policies?<li><CorpRow id="profile-account-deletion" href="/app/account/delete" title={t.deleteAccount} bold one danger/></li>:null}
+     <li><CorpRow id="profile-password" href={PASSWORD_CHANGE_PATH} title={passwordChangeCopy[portalLang].title} prefetch={false} chevron onLinkClick={markProfileReturn}/></li>
+     {passkeys?<li><CorpRow id="profile-passkeys" href="/app/profile/passkeys" title={t.passkeys} detail={tools.passkeysSub} bold onLinkClick={markProfileReturn}/></li>:null}
     </CorpRows>
    </CorpCard>
+   {/* Deleting the account is its own last card, away from the routine security rows. */}
+   {policies?<CorpCard id="profile-account" label={tools.account}><CorpRows><li><CorpRow id="profile-account-deletion" href="/app/account/delete" title={t.deleteAccount} detail={accountCopy(portalLang).deleteSub} bold danger onLinkClick={markProfileReturn}/></li></CorpRows></CorpCard>:null}
   </>}
  </>;
 }

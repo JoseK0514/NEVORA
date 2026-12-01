@@ -132,7 +132,9 @@ const EMPLOYEE: Record<string, Shape> = {
   review: { title: "Time off", parts: [SEG, card({ rows: 3 })] },
   availability: { title: "Availability", sub: true, parts: [card({ head: true, rows: 7, one: true })] },
   exchange: { title: "Shift requests", parts: [SEG, card({ rows: 3 })] },
-  profile: { parts: [card({ rows: 1, avatar: true }), card({ rows: 4, one: true })] },
+  // Employee Profile fixes (Dec 1, 2026): Personal info's label-over-value rows, then the settings rows (no avatar rows,
+  // which Profile doesn't have, so nothing jumps when it arrives).
+  profile: { parts: [card({ head: true, rows: 6 }), card({ rows: 2, one: true }), card({ head: true, rows: 2, one: true })] },
   // An Employee's own contact details (Edit) and password.
   "profile-edit": { narrow: true, parts: [card({ rows: 2, one: true, button: true })] },
   password: { narrow: true, parts: [card({ rows: 3, one: true, button: true })] },

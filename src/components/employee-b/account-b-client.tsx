@@ -2,7 +2,7 @@
 
 import { englishOnlyRelease } from '@/lib/i18n/release-language';
 import Link from 'next/link';
-import {useRef, useState, type ReactNode, type RefObject} from 'react';
+import {useRef, useState, useSyncExternalStore, type ReactNode, type RefObject} from 'react';
 import {KeyIcon} from '@phosphor-icons/react/dist/ssr/Key';
 import {TrashIcon} from '@phosphor-icons/react/dist/ssr/Trash';
 import {CaretRightIcon} from '@phosphor-icons/react/dist/ssr/CaretRight';
@@ -12,7 +12,9 @@ import {CalendarPlusIcon} from '@phosphor-icons/react/dist/ssr/CalendarPlus';
 import {SignOutIcon} from '@phosphor-icons/react/dist/ssr/SignOut';
 import {ClockIcon} from '@phosphor-icons/react/dist/ssr/Clock';
 import {BriefcaseIcon} from '@phosphor-icons/react/dist/ssr/Briefcase';
-import {BButton, BButtonLink, BCallout, BCard, BChip, BHero, BIcon, BRow, BScreen, BStack} from '../owner-b/b-kit';
+import {LockKeyIcon} from '@phosphor-icons/react/dist/ssr/LockKey';
+import {EnvelopeSimpleIcon} from '@phosphor-icons/react/dist/ssr/EnvelopeSimple';
+import {BButton, BButtonLink, BCallout, BCard, BChip, BHero, BIcon, BScreen, BStack} from '../owner-b/b-kit';
 import {BCardNote} from './parts';
 import {ACCOUNT_LOCALE, accountCopy} from './account-copy';
 import {usePortalLang} from '@/lib/i18n/portal-lang';
@@ -22,7 +24,6 @@ import {timeZoneLabel} from '../../lib/time-zone-label';
 import type {AuthLang} from '../../lib/auth-copy';
 import {useProfileLanguageChange} from '../employee-mobile/use-profile-language-change';
 import {profileCopy} from '../employee-mobile/profile-copy';
-import {profileContactCopy} from '../employee-mobile/profile-contact-copy';
 import {EMPLOYEE_CONTACT_PATH} from '../../lib/employee-contact';
 import {PASSWORD_CHANGE_PATH} from '../../lib/auth/password-change';
 import {passwordChangeCopy} from '../../app/app/profile/password/copy';
@@ -42,14 +43,31 @@ import { BRetryButton } from "../owner-b/b-retry-button";
 
 const Chev = () => <CaretRightIcon className="b-chev" size={18} weight="bold" aria-hidden="true" />;
 
-/** A read-only field: a small grey label over its value, and an optional grey line saying what the value is for. */
-function Field({label, value, help}: {label: string; value: string; help?: string}) {
+/** A read-only field: a small grey label over its value, and an optional grey line saying what the value is for. With
+ * `href` the row opens the place to change it (contact details), and names itself in the address first so Back returns
+ * to it (Employee Profile fixes, Dec 1, 2026). */
+function Field({label, value, help, href, id}: {label: string; value: string; help?: string; href?: string; id?: string}) {
   // Phase 8 (review C, row 13): the hint belongs to the value; from 768px it sits under the value, not in the label column.
-  return <li className="b-li"><div className="b-row eb-field"><span className="b-row__tx"><span className="b-row__s">{label}</span><span className="b-row__t">{value}</span>{help ? <span className="b-row__s eb-field__help">{help}</span> : null}</span></div></li>;
+  const body = <span className="b-row__tx"><span className="b-row__s">{label}</span><span className="b-row__t">{value}</span>{help ? <span className="b-row__s eb-field__help">{help}</span> : null}</span>;
+  return <li className="b-li">{href
+    ? <Link id={id} className="b-row b-row--link eb-field" href={href} onClick={markProfileReturn}>{body}<Chev /></Link>
+    : <div className="b-row eb-field">{body}</div>}</li>;
 }
 
-/** Profile and settings (board E-Profile): Personal info as label-over-value rows, Display with the language switch,
- * Security. The read is the page's own (one controller for both presentations). */
+/** Employee Profile fixes (Dec 1, 2026): a Profile row that opens another page names itself in Profile's address before
+ * leaving, so the browser's Back (as well as the page's own back link) returns focus to it. */
+export function markProfileReturn(event: {currentTarget: HTMLElement}) {
+  const id = event.currentTarget.id.replace(/^b-/, '');
+  try { if (id) window.history.replaceState(window.history.state, '', `#${id}`); } catch { /* Back still returns to Profile. */ }
+}
+
+/** The device's own time zone, or null before hydration (so the row shows until it can be compared). */
+const subscribeNone = () => () => {};
+const deviceZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return null; } };
+const serverZone = () => null;
+
+/** Profile and settings (board E-Profile): Personal info as label-over-value rows, Language, Calendar and alerts,
+ * Security, then Account. The read is the page's own (one controller for both presentations). */
 import { employeeMemos,memoText } from "@/lib/employee-memos/model";
 
 export function EmployeeProfileB({state, onRetry, lang, passkeys, policies, ending, name, employeeId, memos}: {
@@ -65,9 +83,17 @@ export function EmployeeProfileB({state, onRetry, lang, passkeys, policies, endi
   const ready = !state.paused && state.snapshot?.state === 'ready' && state.snapshot.kind === 'profile' ? state.snapshot : null;
   const denied = state.snapshot?.state === 'unavailable' && state.snapshot.reason === 'access_denied';
   const phase = state.paused ? 'paused' : ready ? 'ready' : denied ? 'denied' : state.refreshing ? 'loading' : 'unavailable';
-  const value = (text: string | undefined) => text ?? '–';
   const portalLang = usePortalLang(), copy = accountCopy(portalLang), t = copy.profile, c = copy.common;
+  // A value that can't be shown is said in words ("–" reads as nothing, or "en dash", to a screen reader).
+  const value = (text: string | undefined) => text ?? t.unavailable;
   const languageCopy = profileCopy[portalLang], {pick, busy, failed} = useProfileLanguageChange();
+  const zone = useSyncExternalStore(subscribeNone, deviceZone, serverZone);
+  // Time zone earns its row only when it isn't the zone this phone is already in.
+  const showZone = !ready || zone === null || zone !== ready.profile.timeZone;
+  const contactHref = (field: 'phone' | 'email') => `${EMPLOYEE_CONTACT_PATH}?field=${field}`;
+  const rowLink = (id: string, href: string, icon: ReactNode, title: string, sub?: string, tone: 'grey' | 'red' = 'grey') =>
+    <li className="b-li"><Link id={id} className="b-row b-row--link" href={href} onClick={markProfileReturn}><BIcon tone={tone}>{icon}</BIcon>
+      <span className="b-row__tx"><span className="b-row__t"><span className="b-row__tt">{title}</span></span>{sub ? <span className="b-row__s">{sub}</span> : null}</span><Chev /></Link></li>;
   return <BScreen back>
     <BHero back={{href: '/app/more', label: c.more}} title={t.title} titleId="b-profile-title" />
     <BStack>
@@ -76,11 +102,11 @@ export function EmployeeProfileB({state, onRetry, lang, passkeys, policies, endi
           <ul className="b-list" aria-label={t.listLabel}>
             <Field label={t.name} value={value(ready?.profile.name ?? (state.paused ? undefined : name))} />
             <Field label={t.employeeId} value={value(state.paused ? undefined : employeeId)} help={t.idHelp} />
-            {ready?.profile.phone ? <Field label={t.contactPhone} value={ready.profile.phone} /> : null}
-            {ready?.profile.email ? <Field label={t.contactEmail} value={ready.profile.email} /> : null}
+            {/* Both contact rows always show (an empty one says so), and each opens the edit page at its own field. */}
+            {ready ? <Field id="b-profile-phone" label={t.contactPhone} value={ready.profile.phone || t.notAdded} href={contactHref('phone')} /> : null}
+            {ready ? <Field id="b-profile-email" label={t.contactEmail} value={ready.profile.email || t.notAdded} href={contactHref('email')} /> : null}
             <Field label={t.locations} value={ready ? ready.profile.locations.join(' · ') || t.noLocations : value(undefined)} />
-            <Field label={t.timeZone} value={value(ready ? timeZoneLabel(ready.profile.timeZone).replace(/ time$/, '') : undefined)} />
-            {ready ? <BRow href={EMPLOYEE_CONTACT_PATH} title={profileContactCopy[portalLang].edit} chevron /> : null}
+            {showZone ? <Field label={t.timeZone} value={value(ready ? timeZoneLabel(ready.profile.timeZone).replace(/ time$/, '') : undefined)} /> : null}
           </ul>
           {/* Employment details still come from the team record. */}
           {ready ? <BCardNote>{copy.personalNote}</BCardNote> : null}
@@ -89,31 +115,34 @@ export function EmployeeProfileB({state, onRetry, lang, passkeys, policies, endi
             {denied ? <BButtonLink href="/login" kind="teal" full>{c.signIn}</BButtonLink> : phase === 'unavailable' ? <BRetryButton kind="quiet" full onClick={onRetry}>{c.tryAgain}</BRetryButton> : null}
           </div>}
         </BCard>
-        {memos && !state.paused && !denied ? <BCard id="b-profile-memos"><ul className="b-list"><BRow href={employeeMemos} title={memoText(lang,"My memos","Mis memorandos")} chevron /></ul></BCard> : null}
-        {!englishOnlyRelease() && <BCard title={t.display} id="b-profile-display">
+        {!englishOnlyRelease() && <BCard id="b-profile-display">
           <ul className="b-list"><li className="b-li"><div className="b-row eb-pref">
-            <span className="b-row__tx"><span className="b-row__t" id="b-profile-language">{t.language}</span><span className="b-row__s" id="b-profile-language-hint" role={failed ? "status" : undefined}>{failed ? languageCopy.languageFailed : languageCopy.languageHint}</span></span>
-            <div className="eb-lseg" role="group" aria-labelledby="b-profile-language" aria-describedby="b-profile-language-hint">
-              {([['en', 'English'], ['es', 'Español']] as const).map(([code, name]) => <button key={code} type="button" lang={code} aria-pressed={lang === code} disabled={busy} onClick={() => void pick(code)}>{name}</button>)}
+            {/* The title is in both languages, so someone stuck in the wrong one can still find it. The hint speaks only
+              * while a change is saving or after it failed; its status region is always there, so both are announced. */}
+            <span className="b-row__tx"><span className="b-row__t" id="b-profile-language">{t.languageBoth}</span><span className={failed ? 'b-row__s eb-lang-failed' : 'b-row__s'} id="b-profile-language-hint" role="status">{busy ? languageCopy.languageSaving : failed ? languageCopy.languageFailed : ''}</span></span>
+            <div className="eb-lseg" role="group" aria-labelledby="b-profile-language" aria-describedby="b-profile-language-hint" aria-busy={busy || undefined}>
+              {([['en', 'English'], ['es', 'Español']] as const).map(([code, name]) => <button key={code} type="button" lang={code} aria-pressed={lang === code} aria-disabled={busy || undefined} onClick={() => { if (!busy && code !== lang) void pick(code); }}>{name}</button>)}
             </div>
           </div></li></ul>
         </BCard>}
         {/* Phase 4 (EM-030): the same card for an Employee and a Lead; both use both features. */}
         <div className="eb-calalerts"><BCard title={t.calendarAlerts} id="b-profile-calendar"><ul className="b-list">
-          <li className="b-li"><Link className="b-row b-row--link" href="/app/profile/calendar?from=profile"><BIcon tone="grey"><CalendarPlusIcon weight="bold" /></BIcon>
-            <span className="b-row__tx"><span className="b-row__t"><span className="b-row__tt">{t.addCalendar}</span></span><span className="b-row__s">{t.calendarSub}</span></span><Chev /></Link></li>
-          <li className="b-li"><Link className="b-row b-row--link" href="/app/profile/device-alerts?from=profile"><BIcon tone="grey"><BellIcon weight="bold" /></BIcon>
-            <span className="b-row__tx"><span className="b-row__t"><span className="b-row__tt">{t.alerts}</span></span><span className="b-row__s">{copy.alertsSub}</span></span><Chev /></Link></li>
+          {rowLink('b-profile-calendar-link', '/app/profile/calendar?from=profile', <CalendarPlusIcon weight="bold" />, t.addCalendar, t.calendarSub)}
+          {rowLink('b-profile-alerts-link', '/app/profile/device-alerts?from=profile', <BellIcon weight="bold" />, t.alerts, copy.alertsSub)}
         </ul></BCard></div>
+        {memos && !state.paused && !denied ? <BCard id="b-profile-memos"><ul className="b-list">
+          {rowLink('b-profile-memos-link', employeeMemos, <EnvelopeSimpleIcon weight="bold" />, memoText(lang, "My memos", "Mis memorandos"), t.memosSub)}
+        </ul></BCard> : null}
         <BCard title={t.security} id="b-profile-security">
           <ul className="b-list">
-            <BRow href={PASSWORD_CHANGE_PATH} title={passwordChangeCopy[portalLang].title} chevron />
-            {passkeys ? <li className="b-li"><Link id="b-profile-passkeys" className="b-row b-row--link" href="/app/profile/passkeys"><BIcon tone="grey"><KeyIcon weight="bold" /></BIcon>
-              <span className="b-row__tx"><span className="b-row__t"><span className="b-row__tt">{t.passkeys}</span></span></span><Chev /></Link></li> : null}
-            {policies ? <li className="b-li"><Link id="b-profile-account-deletion" className="b-row b-row--link" href="/app/account/delete"><BIcon tone="red"><TrashIcon weight="bold" /></BIcon>
-              <span className="b-row__tx"><span className="b-row__t"><span className="b-row__tt">{copy.deleteTitle}</span></span><span className="b-row__s">{copy.deleteSub}</span></span><Chev /></Link></li> : null}
+            {rowLink('b-profile-password', PASSWORD_CHANGE_PATH, <LockKeyIcon weight="bold" />, passwordChangeCopy[portalLang].title)}
+            {passkeys ? rowLink('b-profile-passkeys', '/app/profile/passkeys', <KeyIcon weight="bold" />, t.passkeys, t.passkeysSub) : null}
           </ul>
         </BCard>
+        {/* Deleting the account is its own last card, away from the routine security rows. */}
+        {policies ? <BCard title={t.account} id="b-profile-account"><ul className="b-list">
+          {rowLink('b-profile-account-deletion', '/app/account/delete', <TrashIcon weight="bold" />, copy.deleteTitle, copy.deleteSub, 'red')}
+        </ul></BCard> : null}
       </>}
     </BStack>
   </BScreen>;

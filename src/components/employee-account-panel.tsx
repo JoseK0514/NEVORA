@@ -1,6 +1,6 @@
 'use client';
 import {markNotificationRead} from '@/lib/notification-read-client';
-import { visibleWindowBlur } from '@/lib/offline-hold';
+import { offlineListener, visibleWindowBlur } from '@/lib/offline-hold';
 import {timeZoneLabel} from '../lib/time-zone-label';
 import {ArrowClockwiseIcon} from '@phosphor-icons/react/dist/ssr/ArrowClockwise';
 import Link from 'next/link';
@@ -74,10 +74,14 @@ export function useEmployeeAccountRead(kind:EmployeeViewKind,authority:string,en
   document.addEventListener('visibilitychange',sync);
   window.addEventListener('nevora:signout',signout);
   if(kind==='notifications')window.addEventListener('nevora:notifications-changed',sync);
-  for(const event of ['blur','pagehide','offline'])window.addEventListener(event,pause);
+  // Employee Profile fixes (Dec 1, 2026): losing the connection holds what was loaded, read-only, within its server
+  // validity (as Requests and Home do); stepping away still clears it.
+  const offline=offlineListener({pause:()=>controller.pause(),hold:()=>controller.hold()});
+  for(const event of ['blur','pagehide'])window.addEventListener(event,pause);
+  window.addEventListener('offline',offline);
   for(const event of ['pageshow','online','storage'])window.addEventListener(event,sync);
   void Promise.resolve().then(()=>{if(mounted)sync();});
-  return ()=>{mounted=false;controller.stop();control.current=null;document.removeEventListener('visibilitychange',sync);window.removeEventListener('nevora:signout',signout);if(kind==='notifications')window.removeEventListener('nevora:notifications-changed',sync);for(const event of ['blur','pagehide','offline'])window.removeEventListener(event,pause);for(const event of ['pageshow','online','storage'])window.removeEventListener(event,sync);};
+  return ()=>{mounted=false;controller.stop();control.current=null;document.removeEventListener('visibilitychange',sync);window.removeEventListener('nevora:signout',signout);if(kind==='notifications')window.removeEventListener('nevora:notifications-changed',sync);for(const event of ['blur','pagehide'])window.removeEventListener(event,pause);window.removeEventListener('offline',offline);for(const event of ['pageshow','online','storage'])window.removeEventListener(event,sync);};
  },[authority,kind,endpoint]);
  return {state,refresh:()=>control.current?.refresh()};
 }

@@ -36,6 +36,9 @@ async function persistLanguage(language: PortalLang) {
   }
 }
 
+/** Employee Profile fixes (Dec 1, 2026): the language just chosen, so the reloaded page can focus its button again. */
+export const LANGUAGE_FOCUS = 'nv:language-focus';
+
 export function useProfileLanguageChange() {
   const saving = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -47,6 +50,7 @@ export function useProfileLanguageChange() {
     setBusy(true);
     setFailed(false);
     if (await persistLanguage(language)) {
+      try { sessionStorage.setItem(LANGUAGE_FOCUS, language); } catch { /* Focus starts at the top instead. */ }
       window.location.reload();
     } else {
       saving.current = false;

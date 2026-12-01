@@ -27,7 +27,7 @@ const en = {
   // Availability
   availabilityNoteLead: 'One-off days off go in', availabilityNoteLink: 'Requests',
   // Profile
-  personalNote: 'Ask your manager to update your name or work location.', deleteTitle: 'Delete my account', deleteSub: 'Ends your access to this workspace', signOut: 'Sign out',
+  personalNote: 'Ask your manager to update your name or work location.', deleteTitle: 'Delete my account', deleteSub: 'Your NEVORA sign-in, not your job', signOut: 'Sign out',
   roleEmployee: 'Employee', roleLead: 'Lead',
   // Page not found
   openSchedule: 'Open Schedule',
@@ -68,8 +68,8 @@ const en = {
     paused: 'Profile paused. Return to this window while online to refresh.', denied: 'Your access changed. Sign in again to check your current details.',
     checking: 'Checking your current work details…', failed: 'We couldn’t load your details.',
     display: 'Display', language: 'Language',
-    calendarAlerts: 'Calendar and alerts', addCalendar: 'Add to calendar', calendarSub: 'Apple, Google or Outlook', alerts: 'Alerts on this device',
-    security: 'Security', account: 'Account', passkeys: 'Passkeys',
+    calendarAlerts: 'Calendar and alerts', addCalendar: 'Add shifts to your calendar', calendarSub: 'Apple, Google or Outlook', alerts: 'Alerts on this device',
+    security: 'Security', account: 'Account', passkeys: 'Passkeys', passkeysSub: 'Sign in with your fingerprint or face', notAdded: 'Not added', unavailable: 'Not available', memosSub: 'Memos your manager sent you', languageBoth: 'Language · Idioma',
   },
   calendar: {
     title: 'Add to calendar', sub: 'Keep your shifts in the calendar you already use', subscription: 'Subscription', active: 'Active', turnedOff: 'Turned off', off: 'Off',
@@ -195,7 +195,7 @@ const es: typeof en = {
   actionNeeded: 'Pendiente', needsAnswer: 'Por responder', unread: 'sin leer',
   waiting: 'En espera', decided: 'Decididas',
   availabilityNoteLead: 'Los días libres sueltos van en', availabilityNoteLink: 'Solicitudes',
-  personalNote: 'Pídele a tu gerente que actualice tu nombre o localidad de trabajo.', deleteTitle: 'Eliminar mi cuenta', deleteSub: 'Termina tu acceso a esta empresa', signOut: 'Cerrar sesión',
+  personalNote: 'Pídele a tu gerente que actualice tu nombre o localidad de trabajo.', deleteTitle: 'Eliminar mi cuenta', deleteSub: 'Tu acceso a NEVORA, no tu trabajo', signOut: 'Cerrar sesión',
   roleEmployee: 'Empleado', roleLead: 'Líder',
   openSchedule: 'Abrir Horario',
   updatesSub: 'Mensajes para tu equipo',
@@ -230,8 +230,8 @@ const es: typeof en = {
     paused: 'Perfil en pausa. Vuelve a esta ventana con conexión para actualizarlo.', denied: 'Tu acceso cambió. Inicia sesión de nuevo para revisar tus datos actuales.',
     checking: 'Revisando tus datos de trabajo actuales…', failed: 'No pudimos cargar tus datos.',
     display: 'Pantalla', language: 'Idioma',
-    calendarAlerts: 'Calendario y alertas', addCalendar: 'Añadir al calendario', calendarSub: 'Apple, Google u Outlook', alerts: 'Alertas en este dispositivo',
-    security: 'Seguridad', account: 'Cuenta', passkeys: 'Llaves de acceso',
+    calendarAlerts: 'Calendario y alertas', addCalendar: 'Añadir turnos a tu calendario', calendarSub: 'Apple, Google u Outlook', alerts: 'Alertas en este dispositivo',
+    security: 'Seguridad', account: 'Cuenta', passkeys: 'Llaves de acceso', passkeysSub: 'Entra con tu huella o tu cara', notAdded: 'Sin añadir', unavailable: 'No disponible', memosSub: 'Memorandos que te envió tu gerente', languageBoth: 'Idioma · Language',
   },
   calendar: {
     title: 'Añadir al calendario', sub: 'Ten tus turnos en el calendario que ya usas', subscription: 'Suscripción', active: 'Activo', turnedOff: 'Desactivado', off: 'Apagado',

@@ -139,3 +139,14 @@ html:has(#employee-mobile) body #employee-mobile.app-shell.nevora-portal[data-em
     }
   }
 }
+
+/* ---------- Employee Profile fixes (Dec 1, 2026) ---------- */
+/* Tablets and desktop: the language switch is 44px tall and grows with the text; the chosen language has an edge; a
+ * failure reads in red; the empty hint takes no space; the manager note sits under Personal info. */
+:is(#c-root, html) .c-page .em-account-pref .em-account-seg { height: auto; min-height: 2.75rem; }
+:is(#c-root, html) .c-page .em-account-pref .em-account-seg > button { font-size: 0.875rem; }
+:is(#c-root, html) .c-page .em-account-pref .em-account-seg > button[aria-pressed="true"]::before { box-shadow: inset 0 0 0 1px #8A9196; }
+:is(#c-root, html) .c-page .em-account-pref .em-account-seg[aria-busy="true"] > button { opacity: .6; cursor: progress; }
+:is(#c-root, html) .c-page .em-account-pref .em-lang-failed { color: var(--c-danger, #B42318); }
+:is(#c-root, html) .c-page .em-account-pref .c-row__detail:has(> span:empty) { height: 0; margin: 0; overflow: hidden; } /* collapsed, not display:none: the status region stays announced */
+:is(#c-root, html) .c-page .em-account-personal-note { margin: 0; padding: 0.5rem var(--c-inset, 22px) 1rem; }

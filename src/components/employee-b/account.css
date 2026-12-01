@@ -50,7 +50,7 @@
 
   /* Inspection round 1 (Account). */
   /* The language switch keeps the mock's 34px thumbs (the app's 44px button floor doesn't apply inside a segment). */
-  html body .app-shell[data-nv-b] .b-screen .eb-lseg button { min-height: 34px !important; height: 34px !important; }
+  html body .app-shell[data-nv-b] .b-screen .eb-lseg button { min-height: 2.5rem !important; height: auto !important; }
   /* Label-over-value rows are 63px like the mock. */
   /* The search field ends in an ellipsis instead of cutting a word. */
   /* Delete account: the "I understand" box. Final review C (row 11): the kit's one checkbox (spec 3.5): 20px, 6px
@@ -434,3 +434,12 @@
  * keyboard focus scrolled to it, 0.34 px past the edge, so the bottom of its focus ring was cut. The reading-status
  * actions keep a 16px gap from the edges when focus brings them into view. */
 .app-shell[data-nv-b] #b-update-status .eb-status :is(button, a[href]) { scroll-margin-block: var(--b-space-16); }
+
+/* ---------- Employee Profile fixes (Dec 1, 2026) ---------- */
+/* The language switch grows with the text (it was 14px in a fixed 34px track), its hit area reaches 44px, the chosen
+ * language has an edge as well as its white thumb (about 1.1:1 against the track alone), and a failure reads in red. */
+:is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-lseg button { height: auto; min-height: 2.5rem; padding-block: 0.375rem; font-size: 0.9375rem; line-height: 1.25rem; }
+:is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-lseg button[aria-pressed="true"] { box-shadow: var(--b-shadow-thumb), inset 0 0 0 1px var(--b-grey); }
+:is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-lseg[aria-busy="true"] > button { opacity: .6; cursor: progress; }
+:is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-pref .eb-lang-failed { color: var(--b-red); }
+:is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-pref .b-row__s:empty { height: 0; margin: 0; overflow: hidden; } /* collapsed, not display:none, so the status region stays announced */
