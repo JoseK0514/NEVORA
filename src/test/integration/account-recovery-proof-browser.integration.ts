@@ -4,9 +4,10 @@ import {randomBytes} from 'node:crypto';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {createOwnedNextApp} from './owned-next-app';
-import {seedOwnedApp,seedOwnedScenarioOwner,TEST_PASSWORD} from './owned-app-fixture';
+import {seedOwnedApp,seedOwnedScenario,seedOwnedScenarioOwner,TEST_PASSWORD} from './owned-app-fixture';
 import {passwordChangeCopy} from '../../app/app/profile/password/copy';
 import {AUTH_COPY} from '../../lib/auth-copy';
+import {profileContactCopy} from '../../components/employee-mobile/profile-contact-copy';
 
 it('retires reset A drafts and replies when proof B replaces it in the same tab',async()=>{
  const root=process.env.NEVORA_MOBILE_ACCESS_EVIDENCE;if(!root)throw Error('Select external proof-replacement evidence');
@@ -195,6 +196,106 @@ it('changes a fictional Owner password from Profile and requires the new passwor
    }finally{await context.close();await browser.close();}
   }
  }finally{
+  await app.close();
+  await writeFile(join(evidence,'results.json'),JSON.stringify({complete:cells.length===2,cells},null,2));
+ }
+},180_000);
+
+it('edits contact details and changes passwords from Employee and Lead Profile on desktop and phone',async()=>{
+ const root=process.env.NEVORA_MOBILE_ACCESS_EVIDENCE;
+ if(!root)throw Error('Select external Employee Profile evidence');
+ const evidence=join(root,'employee-profile-self-service');
+ await mkdir(evidence,{recursive:true});
+ const tools=createRequire(resolve('tools/ci-browser-runtime/package.json'));
+ const runtime=tools('playwright'),axe=tools('axe-core');
+ const app=await createOwnedNextApp(evidence,{mobileAccessEnabled:true,deviceAlertsEnabled:true,pinDevTypeReferences:true});
+ const cells:{engine:string;width:number;lang:string;role:string}[]=[];
+ try {
+  const executor=app.database.executor;
+  await seedOwnedApp(executor);
+  const {actors}=await seedOwnedScenario(executor,'PROFILECONTACT',0,{mixedRoleSwap:true});
+  for(const [engine,width,lang,role,id] of [
+   ['chromium',1440,'en','EMPLOYEE',actors[1]],['webkit',390,'es','LEAD',actors[0]],
+  ] as const){
+   const t=profileContactCopy[lang],password=passwordChangeCopy[lang],auth=AUTH_COPY[lang];
+   const browser=await runtime[engine].launch({headless:true});
+   const context=await browser.newContext({viewport:{width,height:900},locale:lang==='es'?'es-PR':'en-US',
+    serviceWorkers:'block',reducedMotion:'reduce'});
+   try {
+    const registered=role.toLowerCase()+'-recovery@example.invalid';
+    await executor.query({text:'UPDATE employees SET email=$1 WHERE id=$2',values:[registered,id]});
+    await context.addCookies([{name:'nv-lang',value:lang,url:app.url}]);
+    await context.addInitScript({content:axe.source});
+    const page=await context.newPage();
+    page.setDefaultTimeout(30_000);
+    const signIn=async(candidate:string)=>{
+     await page.getByLabel(auth.employeeId,{exact:true}).fill(id);
+     await page.getByLabel(auth.password,{exact:true}).fill(candidate);
+     await page.getByRole('button',{name:password.signIn,exact:true}).click();
+    };
+    await page.goto(app.url+'/login');
+    await signIn(TEST_PASSWORD);
+    await page.waitForURL(app.url+'/app');
+    await page.goto(app.url+'/app/profile');
+    const visible=(name:string)=>page.getByRole('link',{name,exact:true}).filter({visible:true});
+    await visible(t.edit).click();
+    await page.getByRole('heading',{name:t.edit}).waitFor();
+    const save=page.getByRole('button',{name:t.save,exact:true});
+    const phone=page.getByLabel(t.phone,{exact:true}),email=page.getByLabel(t.email,{exact:true});
+    expect(await save.isDisabled()).toBe(true);
+    await phone.fill('123');
+    await save.click();
+    await page.getByRole('alert').filter({hasText:t.invalid_phone}).waitFor();
+    await expect.poll(()=>phone.evaluate((element:HTMLElement)=>document.activeElement===element)).toBe(true);
+    const preferred=role.toLowerCase()+'-contact@example.invalid';
+    await phone.fill('(787) 555-0142');
+    await email.fill(preferred);
+    for(const sample of [320,390,768,1440]){
+     await page.setViewportSize({width:sample,height:900});
+     await page.evaluate(()=>{document.documentElement.style.fontSize='200%';});
+     for(const control of [phone,email,save]){
+      const box=await control.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.x).toBeGreaterThanOrEqual(0);
+      expect(box!.x+box!.width).toBeLessThanOrEqual(sample+1);
+     }
+    }
+    await page.setViewportSize({width,height:900});
+    await page.evaluate(()=>{document.documentElement.style.fontSize='';});
+    const violations=await page.evaluate(async()=>{
+     const result=await (window as unknown as {axe:{run:(selector:string,options:unknown)=>Promise<{violations:{id:string;impact:string}[]}>}}).axe
+      .run('form.c-teamform',{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}});
+     return result.violations.map(issue=>issue.id);
+    });
+    expect(violations).toEqual([]);
+    await page.screenshot({path:join(evidence,engine+'-contact.png'),fullPage:true});
+    await save.click();
+    await page.getByRole('status').filter({hasText:t.saved}).waitFor();
+    await visible(t.done).click();
+    await page.waitForURL(app.url+'/app/profile');
+    await page.getByText(preferred,{exact:true}).filter({visible:true}).first().waitFor();
+    const stored=await executor.query({text:'SELECT phone,email,contact_email,role FROM employees WHERE id=$1',values:[id]});
+    expect(stored).toEqual([{phone:'787-555-0142',email:registered,contact_email:preferred,role}]);
+    await visible(password.title).click();
+    await page.getByRole('heading',{name:password.title,exact:true}).waitFor();
+    const next='quiet lanterns beneath snowy mountains';
+    await page.getByLabel(password.current,{exact:true}).fill(TEST_PASSWORD);
+    await page.getByLabel(password.next,{exact:true}).fill(next);
+    await page.getByLabel(password.confirm,{exact:true}).fill(next);
+    await page.getByRole('button',{name:password.save,exact:true}).click();
+    await page.getByRole('heading',{name:password.changed,exact:true}).waitFor();
+    await page.screenshot({path:join(evidence,engine+'-password-confirmed.png'),fullPage:true});
+    await visible(password.signIn).click();
+    await page.waitForURL((url:URL)=>url.pathname==='/login');
+    await signIn(next);
+    await page.waitForURL(app.url+'/app');
+    cells.push({engine,width,lang,role});
+   } finally {
+    await context.close();
+    await browser.close();
+   }
+  }
+ } finally {
   await app.close();
   await writeFile(join(evidence,'results.json'),JSON.stringify({complete:cells.length===2,cells},null,2));
  }

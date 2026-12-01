@@ -22,6 +22,10 @@ import {timeZoneLabel} from '../../lib/time-zone-label';
 import type {AuthLang} from '../../lib/auth-copy';
 import {useProfileLanguageChange} from '../employee-mobile/use-profile-language-change';
 import {profileCopy} from '../employee-mobile/profile-copy';
+import {profileContactCopy} from '../employee-mobile/profile-contact-copy';
+import {EMPLOYEE_CONTACT_PATH} from '../../lib/employee-contact';
+import {PASSWORD_CHANGE_PATH} from '../../lib/auth/password-change';
+import {passwordChangeCopy} from '../../app/app/profile/password/copy';
 import type {CalendarCommand} from '../../lib/calendar/types';
 import type {CalendarClientState} from '../../lib/calendar/client';
 import type {DeviceSnapshot} from '../../lib/notifications/device-client';
@@ -76,6 +80,7 @@ export function EmployeeProfileB({state, onRetry, lang, passkeys, policies, endi
             {ready?.profile.email ? <Field label={t.contactEmail} value={ready.profile.email} /> : null}
             <Field label={t.locations} value={value(ready?.profile.locations.join(' · '))} />
             <Field label={t.timeZone} value={value(ready ? timeZoneLabel(ready.profile.timeZone).replace(/ time$/, '') : undefined)} />
+            {ready ? <BRow href={EMPLOYEE_CONTACT_PATH} title={profileContactCopy[portalLang].edit} chevron /> : null}
           </ul>
           {/* Phase 4 (EM-029): the values can't be changed here, so the card says who changes them. */}
           {ready ? <BCardNote>{copy.personalNote}</BCardNote> : null}
@@ -100,15 +105,15 @@ export function EmployeeProfileB({state, onRetry, lang, passkeys, policies, endi
           <li className="b-li"><Link className="b-row b-row--link" href="/app/profile/device-alerts?from=profile"><BIcon tone="grey"><BellIcon weight="bold" /></BIcon>
             <span className="b-row__tx"><span className="b-row__t"><span className="b-row__tt">{t.alerts}</span></span><span className="b-row__s">{copy.alertsSub}</span></span><Chev /></Link></li>
         </ul></BCard></div>
-        {/* Review B6 (NV-293): "Security" when it holds passkeys; "Account" when deletion is all it holds. */}
-        {passkeys || policies ? <BCard title={passkeys ? t.security : t.account} id="b-profile-security">
+        <BCard title={t.security} id="b-profile-security">
           <ul className="b-list">
+            <BRow href={PASSWORD_CHANGE_PATH} title={passwordChangeCopy[portalLang].title} chevron />
             {passkeys ? <li className="b-li"><Link id="b-profile-passkeys" className="b-row b-row--link" href="/app/profile/passkeys"><BIcon tone="grey"><KeyIcon weight="bold" /></BIcon>
               <span className="b-row__tx"><span className="b-row__t"><span className="b-row__tt">{t.passkeys}</span></span></span><Chev /></Link></li> : null}
             {policies ? <li className="b-li"><Link id="b-profile-account-deletion" className="b-row b-row--link" href="/app/account/delete"><BIcon tone="red"><TrashIcon weight="bold" /></BIcon>
               <span className="b-row__tx"><span className="b-row__t"><span className="b-row__tt">{copy.deleteTitle}</span></span><span className="b-row__s">{copy.deleteSub}</span></span><Chev /></Link></li> : null}
           </ul>
-        </BCard> : null}
+        </BCard>
       </>}
     </BStack>
   </BScreen>;

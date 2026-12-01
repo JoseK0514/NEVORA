@@ -11,9 +11,19 @@ import {SheetMarker} from '@/components/team/team-forms';
 import {EmployeeCoreProfileForm} from '@/components/employee-core-profile-form';
 import {employeeTeamCopy} from '@/components/employee-team-copy';
 import {saveOwnProfileAction} from '../../employees/actions';
+import {isSelfServiceRole} from '@/lib/auth/permissions';
+import {readOwnEmployeeContact} from '@/lib/data/employee-profile.server';
+import {profileContactCopy} from '@/components/employee-mobile/profile-contact-copy';
+import {EmployeeContactForm} from './employee-contact-form';
 
 export default async function EditOwnProfile({searchParams}: {searchParams?: Promise<{field?: string}>} = {}) {
   const proof = await requireSessionMutationProof();
+  if (isSelfServiceRole(proof.employee.role)) {
+    const [initial,lang]=await Promise.all([readOwnEmployeeContact(proof),readPageLang()]);
+    if (!initial) return <OperationalUnavailable title={profileContactCopy[lang].edit}
+      reason="read_failed" lang={lang} />;
+    return <EmployeeContactForm key={proof.employee.id} initial={initial} actorId={proof.employee.id} lang={lang}/>;
+  }
   if (proof.employee.role !== 'OWNER') redirect('/app/profile');
   const [source, lang] = await Promise.all([readOperationalEmployeeProfile(proof, proof.employee.id), readPageLang()]);
   if (source.state !== 'ready') return <OperationalUnavailable title={employeeTeamCopy(lang).editProfile} reason={source.reason} lang={lang} />;

@@ -27,7 +27,7 @@ const en = {
   // Availability
   availabilityNoteLead: 'One-off days off go in', availabilityNoteLink: 'Requests',
   // Profile
-  personalNote: 'Ask your manager to correct your work details.', deleteTitle: 'Delete my account', deleteSub: 'Ends your access to this workspace', signOut: 'Sign out',
+  personalNote: 'Ask your manager to update your name or work location.', deleteTitle: 'Delete my account', deleteSub: 'Ends your access to this workspace', signOut: 'Sign out',
   roleEmployee: 'Employee', roleLead: 'Lead',
   // Page not found
   openSchedule: 'Open Schedule',
@@ -195,7 +195,7 @@ const es: typeof en = {
   actionNeeded: 'Pendiente', needsAnswer: 'Por responder', unread: 'sin leer',
   waiting: 'En espera', decided: 'Decididas',
   availabilityNoteLead: 'Los días libres sueltos van en', availabilityNoteLink: 'Solicitudes',
-  personalNote: 'Si algún dato del trabajo está incorrecto, pídele a tu gerente que lo corrija.', deleteTitle: 'Eliminar mi cuenta', deleteSub: 'Termina tu acceso a esta empresa', signOut: 'Cerrar sesión',
+  personalNote: 'Pídele a tu gerente que actualice tu nombre o localidad de trabajo.', deleteTitle: 'Eliminar mi cuenta', deleteSub: 'Termina tu acceso a esta empresa', signOut: 'Cerrar sesión',
   roleEmployee: 'Empleado', roleLead: 'Líder',
   openSchedule: 'Abrir Horario',
   updatesSub: 'Mensajes para tu equipo',

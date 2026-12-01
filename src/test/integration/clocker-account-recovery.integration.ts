@@ -9,6 +9,7 @@ rs.mock('../../lib/data/notification-transactions', ()=>({...rs.requireActual<ty
 import {ClockerPunchService} from '../../lib/clocker/punches.server';
 import {submitTimeCorrection,reviewTimeCorrection} from '../../lib/time-corrections/service';
 import {createSession} from '../../lib/auth/session';
+import {readEmployeeProfile,readOwnEmployeeContact,saveOwnEmployeeContact} from '../../lib/data/employee-profile.server';
 let f:Awaited<ReturnType<typeof createPunchFixture>>;
 const owner:SessionMutationProof={employee:{id:'c34-owner',role:'OWNER',firstName:'Owner',lastName:'QA',primaryLocationId:'loc-1'},sessionTokenHash:'a'.repeat(64)};
 beforeEach(async()=>{f=await createPunchFixture({breaks:true,companyAccess:true});const old=await hashPassword('Fictional previous password');await f.q('INSERT INTO employee_credentials(employee_id,password_hash,must_change_password) SELECT id,$1,false FROM employees',[old]);await f.q("UPDATE employees SET email='avery@example.invalid' WHERE id='c34-a'; INSERT INTO employee_sessions(token_hash,employee_id,expires_at) VALUES(repeat('b',64),'c34-a',now()+interval '1 day'),(repeat('c',64),'c34-a',now()+interval '1 day'); INSERT INTO schedules(id,location_id,week_start,status,created_by) VALUES('UX1-S','loc-1','2030-10-07','DRAFT','c34-owner'); INSERT INTO shifts(id,schedule_id,employee_id,date,start_time,end_time) VALUES('UX1-D','UX1-S','c34-a','2030-10-07','08:00','12:00');");});
@@ -200,7 +201,7 @@ it('lets a signed-in Owner change their own password once and ends only their se
 });
 
 
-it('limits repeated current-password checks and rejects non-Owners',async()=>{
+it('limits repeated current-password checks and keeps the Manager role outside self-service',async()=>{
  const current='Fictional previous password',next='quiet meadows under winter skies';
  const manager:SessionMutationProof={...owner,employee:{...owner.employee,role:'MANAGER'}};
  expect(await changeOwnPassword(manager,current,next,null,f.db.executor)).toEqual({state:'session_ended'});
@@ -209,6 +210,63 @@ it('limits repeated current-password checks and rejects non-Owners',async()=>{
  }
  expect(await changeOwnPassword(owner,current,next,null,f.db.executor)).toEqual({state:'limited'});
  expect((await f.q("SELECT count(*)::int AS n FROM employee_sessions WHERE employee_id='c34-owner'"))[0].n).toBe(1);
+});
+
+const selfContactProof:SessionMutationProof={employee:{
+ id:'c34-a',role:'EMPLOYEE',firstName:'Avery',lastName:'QA',primaryLocationId:'loc-1',
+},sessionTokenHash:'b'.repeat(64)};
+
+it('saves employee contact details and keeps the registered recovery address',async()=>{
+ const ex=f.db.executor;
+ const before=await readOwnEmployeeContact(selfContactProof,ex);
+ expect(before).toMatchObject({email:'avery@example.invalid'});
+ if(!before)throw Error('Employee contact fixture unavailable');
+ const input={...before,phone:'(787) 555-0123',email:'work-contact@example.invalid'};
+ const result=await saveOwnEmployeeContact(selfContactProof,input,ex);
+ expect(result).toMatchObject({state:'saved',contact:{phone:'787-555-0123',email:input.email}});
+ expect(await saveOwnEmployeeContact(selfContactProof,input,ex)).toEqual(result);
+ expect(await readEmployeeProfile(selfContactProof,ex)).toMatchObject({
+  state:'ready',kind:'profile',profile:{phone:'787-555-0123',email:input.email},
+ });
+ expect(await f.q("SELECT email,contact_email FROM employees WHERE id='c34-a'")).toEqual([
+  {email:'avery@example.invalid',contact_email:input.email},
+ ]);
+ const send=rs.fn();
+ await requestPasswordRecovery('c34-a',input.email,{send},ex);
+ expect(send).not.toHaveBeenCalled();
+ await requestPasswordRecovery('c34-a','avery@example.invalid',{send},ex);
+ expect(send).toHaveBeenCalledOnce();
+});
+
+it('rejects invalid contact changes and chooses one concurrent edit without touching another employee',async()=>{
+ const ex=f.db.executor;
+ const before=await readOwnEmployeeContact(selfContactProof,ex);
+ if(!before)throw Error('Employee contact fixture unavailable');
+ expect(await saveOwnEmployeeContact(selfContactProof,{...before,phone:'not a phone'},ex)).toEqual({state:'invalid_phone'});
+ expect(await saveOwnEmployeeContact(selfContactProof,{...before,email:'wrong address'},ex)).toEqual({state:'invalid_email'});
+ expect(await readOwnEmployeeContact(selfContactProof,ex)).toEqual(before);
+ const other=await f.q("SELECT phone,email FROM employees WHERE id='c34-b'");
+ const attempts=await Promise.all(['first@example.invalid','second@example.invalid'].map(email=>
+  saveOwnEmployeeContact(selfContactProof,{...before,email},ex)));
+ expect(attempts.map(result=>result.state).sort()).toEqual(['conflict','saved']);
+ expect(await f.q("SELECT phone,email FROM employees WHERE id='c34-b'")).toEqual(other);
+ await f.q("DELETE FROM employee_sessions WHERE employee_id='c34-a'");
+ expect(await saveOwnEmployeeContact(selfContactProof,before,ex)).toEqual({state:'unavailable'});
+});
+
+it.each(['EMPLOYEE','LEAD'] as const)('lets a signed-in %s change their own password without touching the Owner',async role=>{
+ const ex=f.db.executor;
+ await f.q("UPDATE employees SET role=$1 WHERE id='c34-a'",[role]);
+ const proof={...selfContactProof,employee:{...selfContactProof.employee,role}};
+ const current='Fictional previous password',next='quiet meadows under winter skies';
+ expect(await changeOwnPassword(proof,'incorrect fictional password',next,null,ex)).toEqual({state:'wrong_password'});
+ expect(await changeOwnPassword(proof,current,next,null,ex)).toEqual({state:'changed'});
+ expect(await f.q("SELECT employee_id FROM employee_sessions ORDER BY employee_id")).toEqual([{employee_id:'c34-owner'}]);
+ const [saved]=await f.q<{hash:string}>("SELECT password_hash AS hash FROM employee_credentials WHERE employee_id='c34-a'");
+ const [other]=await f.q<{hash:string}>("SELECT password_hash AS hash FROM employee_credentials WHERE employee_id='c34-owner'");
+ expect(await verifyPassword(next,saved.hash)).toBe(true);
+ expect(await verifyPassword(current,saved.hash)).toBe(false);
+ expect(await verifyPassword(current,other.hash)).toBe(true);
 });
 
 it('rejects accent encoding and surrounding spaces as the only change to a legacy Owner password',async()=>{

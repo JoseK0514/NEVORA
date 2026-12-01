@@ -24,10 +24,12 @@ type EmployeeRow = {
 };
 
 type EmployeeManagementRow = EmployeeRow & {
+  contact_email: string | null;
   updated_at: string;
 };
 
 export type EmployeeManagementProfile = Employee & {
+  contactEmail?: string;
   updatedAt: string;
 };
 
@@ -216,6 +218,7 @@ export async function getEmployeeManagementProfile(
       e.last_name,
       e.phone,
       e.email,
+      e.contact_email,
       e.role,
       e.primary_location_id,
       e.active,
@@ -246,6 +249,7 @@ export async function getEmployeeManagementProfile(
     lastName: row.last_name,
     phone: row.phone,
     email: row.email ?? undefined,
+    ...(row.contact_email ? {contactEmail: row.contact_email} : {}),
     role: row.role,
     primaryLocationId: row.primary_location_id,
     eligibleLocationIds: row.eligible_location_ids ?? [],

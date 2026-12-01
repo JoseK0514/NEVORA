@@ -5,6 +5,8 @@ import {createContext,useContext} from 'react';
 import type {PrivatePanelState} from '../../lib/private-snapshot-client';
 import type {EmployeeViewSnapshot} from '../../lib/employee-view';
 import {timeZoneLabel} from '../../lib/time-zone-label';
+import {EMPLOYEE_CONTACT_PATH} from '../../lib/employee-contact';
+import {profileContactCopy} from './profile-contact-copy';
 import {CorpCard,CorpRow,CorpRows} from '../corp/corp';
 import {usePortalLang} from '@/lib/i18n/portal-lang';
 import {accountCopy} from '../employee-b/account-copy';
@@ -31,6 +33,7 @@ export function EmployeeMobileProfileView({state,onRetry}:{state:PrivatePanelSta
     {ready?.profile.email ? <li><CorpRow title={contact.contactEmail} bold one value={ready.profile.email} valueTone="soft"/></li> : null}
     <li><CorpRow title={t.locations} bold one value={value(ready?.profile.locations.join(' · '))} valueTone="soft"/></li>
     <li><CorpRow title={t.timeZone} bold one value={value(ready?timeZoneLabel(ready.profile.timeZone).replace(/ time$/,''):undefined)} valueTone="soft"/></li>
+    {ready?<li><CorpRow title={profileContactCopy[lang].edit} href={EMPLOYEE_CONTACT_PATH} prefetch={false} chevron/></li>:null}
    </CorpRows>
    {ready?null:<div className="c-card__body c-card__body--tight em-account-personal-status">
     <p className="c-note" role="status">{state.paused?t.paused:denied?t.denied:state.refreshing?t.checking:t.failed}</p>
