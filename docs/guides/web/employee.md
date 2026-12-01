@@ -150,7 +150,9 @@ erasure, and withdrawal is a Support procedure rather than an in-app undo.
 
 Return online and refresh. A loading, paused or unavailable view does not mean
 there are no shifts, punches, requests or statements. After an uncertain action,
-use its recovery/check control before repeating it. Use **More → Help** for
+use its recovery/check control before repeating it. On mobile, if you reload
+after sending time off, use **Check submission status** in the same tab. If
+the request was recorded, you can open it from the receipt. Use **More → Help** for
 technical support. **Fix a missed punch** opens the correction form. **Swap or
 give away a shift** opens your schedule so you can choose the shift. Contact
 your employer for work decisions. Include a safe page

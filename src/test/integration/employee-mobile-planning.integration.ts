@@ -3,6 +3,8 @@ import {createRequire} from 'node:module';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {createOwnedNextApp} from './owned-next-app';
+import {OWNED_COLLAB_ORIGIN} from './owned-collab-origin';
+import {startOwnedTlsProxy} from './owned-tls-proxy';
 import {seedOwnedApp,seedOwnedScenario,TEST_PASSWORD} from './owned-app-fixture';
 import {fixtureProof} from './shift-change-api';
 import {replaceAvailability} from '../../lib/data/availability';
@@ -79,26 +81,28 @@ it('recovers a mobile time-off submission after reload and identifies timezone b
  const evidence=resolve(root,'round-4');
  await mkdir(evidence,{recursive:true});
  const runtime=createRequire(resolve('tools/ci-browser-runtime/package.json'))('playwright');
- const app=await createOwnedNextApp(evidence);
+ const origin=OWNED_COLLAB_ORIGIN;
+ const app=await createOwnedNextApp(evidence,{production:true,portalHttpsOrigin:origin});
+ const proxy=await startOwnedTlsProxy({[origin]:app.url}).catch(async error=>{await app.close();throw error;});
  const ex=app.database.executor;
  const q=<T=Record<string,unknown>>(text:string,values:unknown[]=[])=>ex.query<T>({text,values});
  let browser:{close():Promise<void>}|undefined;
  try{
   await seedOwnedApp(ex);
   const {actors,week}=await seedOwnedScenario(ex,'ROUND4',0,{mixedRoleSwap:true});
-  const activeBrowser=await runtime.chromium.launch({headless:true});
+  const activeBrowser=await runtime.chromium.launch({headless:true,proxy:{server:proxy.server}});
   browser=activeBrowser;
-  const employee=await activeBrowser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
+  const employee=await activeBrowser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',ignoreHTTPSErrors:true});
   const page=await employee.newPage();
   page.setDefaultTimeout(30000);
   const signIn=async(target:typeof page,actor:string)=>{
-   await target.goto(app.url+'/login');
+   await target.goto(origin+'/login');
    await target.getByLabel('Employee ID',{exact:true}).fill(actor);
    await target.getByLabel('Password',{exact:true}).fill(TEST_PASSWORD);
    await target.getByRole('button',{name:'Sign in',exact:true}).click();
-   await target.waitForURL(app.url+'/app');
+   await target.waitForURL(origin+'/app');
   };
-  const formPath=app.url+'/app/requests?tab=new';
+  const formPath=origin+'/app/requests?tab=new';
   const ready=()=>page.locator('.em-planning:visible[data-planning-state="ready"][data-planning-selection="new"]').waitFor();
   const send=()=>page.getByRole('button',{name:'Send request',exact:true});
   const status=()=>page.getByRole('button',{name:'Check submission status',exact:true});
@@ -110,11 +114,20 @@ it('recovers a mobile time-off submission after reload and identifies timezone b
    await page.getByLabel('To',{exact:true}).fill(date);
    await page.getByLabel('Reason (optional)',{exact:true}).fill(note);
   };
-  let drop:'before'|'after'|null=null;
-  await page.route('**/app/requests*',async(route:{request():{method():string;headers():Record<string,string>};fetch(options:{timeout:number}):Promise<unknown>;abort():Promise<void>;continue():Promise<void>})=>{
+  type ActionResponse={text():Promise<string>};
+  let drop:'before'|'after'|'capture'|null=null;
+  const commitReceipt=Promise.withResolvers<{state:string;requestId:string}|undefined>();
+  await page.route('**/app/requests*',async(route:{request():{method():string;headers():Record<string,string>};fetch(options:{timeout:number}):Promise<ActionResponse>;fulfill(options:{response:ActionResponse}):Promise<void>;abort():Promise<void>;continue():Promise<void>})=>{
    if(!drop||route.request().method()!=='POST'||!route.request().headers()['next-action'])return route.continue();
    const mode=drop;
    drop=null;
+   if(mode==='capture'){
+    const response=await route.fetch({timeout:20000});
+    const captured=(await response.text()).match(/"state":"([a-z]+)","requestId":"([a-z0-9-]+)"/);
+    commitReceipt.resolve(captured?{state:captured[1],requestId:captured[2]}:undefined);
+    await route.fulfill({response});
+    return;
+   }
    if(mode==='after')await route.fetch({timeout:20000});
    await route.abort();
   });
@@ -139,11 +152,9 @@ it('recovers a mobile time-off submission after reload and identifies timezone b
   await page.getByText('No saved request was found. Enter the details again to send it.',{exact:true}).waitFor();
   expect(await page.getByLabel('Reason (optional)',{exact:true}).inputValue()).toBe('');
   await fill(first,'Fictional note entered again');
-  const committing=page.waitForResponse((response:{url():string;request():{method():string}})=>
-   response.url()===formPath&&response.request().method()==='POST');
+  drop='capture';
   await send().click();
-  const commitResponse=await committing;
-  expect(await commitResponse.text()).toContain('"state":"complete","requestId":"'+firstId+'"');
+  expect(await commitReceipt.promise).toEqual({state:'complete',requestId:firstId});
   expect(await count()).toEqual([{id:firstId}]);
   try{await page.getByRole('heading',{name:'Request recorded',exact:true}).waitFor();}
   catch(error){await page.screenshot({path:resolve(evidence,'retry-receipt-failed.png')});throw error;}
@@ -179,11 +190,11 @@ it('recovers a mobile time-off submission after reload and identifies timezone b
    SELECT 'qa-zone-gap',id,$2,$1,'02:30','04:30' FROM schedules WHERE location_id='loc-2' AND week_start=$3`,[invalidDate,actors[2],invalidWeek]);
   const ownerProof=await fixtureProof(ex,'QAOWNER');
   await publishScheduleWithRevision({locationId:'loc-2',weekStart:invalidWeek,managerId:'QAOWNER',proof:ownerProof},ex);
-  const owner=await activeBrowser.newContext({viewport:{width:1440,height:900},serviceWorkers:'block'});
+  const owner=await activeBrowser.newContext({viewport:{width:1440,height:900},serviceWorkers:'block',ignoreHTTPSErrors:true});
   const ownerPage=await owner.newPage();
   ownerPage.setDefaultTimeout(30000);
   await signIn(ownerPage,'QAOWNER');
-  await ownerPage.goto(app.url+'/app/settings/workspace');
+  await ownerPage.goto(origin+'/app/settings/workspace');
   await ownerPage.getByLabel('Time zone',{exact:true}).selectOption('America/New_York');
   await ownerPage.getByRole('button',{name:'Save',exact:true}).filter({visible:true}).click();
   const alert=ownerPage.getByRole('alert').filter({hasText:'Correct and publish the shifts below'});
@@ -198,6 +209,6 @@ it('recovers a mobile time-off submission after reload and identifies timezone b
   await ownerPage.screenshot({path:resolve(evidence,'owner-timezone-blocker-mobile.png'),fullPage:true});
   await owner.close();
  }finally{
-  try{await browser?.close();}finally{await app.close();}
+  try{await browser?.close();}finally{try{await proxy.close();}finally{await app.close();}}
  }
 });
