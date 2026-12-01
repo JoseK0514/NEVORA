@@ -13,7 +13,7 @@ import {reportHandledServerError} from '../server-error';
 import {passwordRejection} from './password-policy';
 import type {PasswordRejection} from './password-requirements';
 import type {AccountEmailContext} from './account-email-copy';
-import {PASSWORD_CHANGE_API,type PasswordChangeResult} from './password-change';
+import {canChangeOwnPassword,PASSWORD_CHANGE_API,type PasswordChangeResult} from './password-change';
 import type {ReviewedLoginCredential} from './session-issuance';
 const hash=(value:string)=>createHash('sha256').update(value).digest('hex');
 const safeId=(v:string)=>v.trim().length>0&&v.trim().length<=200&&!/[\u0000-\u001f\u007f]/.test(v);
@@ -159,11 +159,12 @@ export async function resetPasswordWithProof(token:string,password:string,execut
  }
 }
 
-/** Change the current Owner's credential after proving knowledge of the existing
+/** Change the signed-in account's credential after proving knowledge of the existing
  * password. The second authorization check shares the replacement transaction. */
 export async function changeOwnPassword(proof:SessionMutationProof,current:string,next:string,address:string|null,
  executor:SqlExecutor=neonNotificationExecutor(),delivery:Pick<RecoveryDelivery,'notifyReset'>|null=null):Promise<PasswordChangeResult>{
- if(proof.employee.role!=='OWNER')return {state:'session_ended'};
+ const role=proof.employee.role;
+ if(!canChangeOwnPassword(role))return {state:'session_ended'};
  if(!current)return {state:'invalid'};
  const normalizedNext=normalizePassword(next);
  if(isPasswordTooLong(normalizedNext))return {state:'policy',reason:'too_long'};
@@ -174,9 +175,9 @@ export async function changeOwnPassword(proof:SessionMutationProof,current:strin
    text:`SELECT c.password_hash AS hash,c.password_updated_at::text AS version
      FROM employee_sessions s JOIN employees e ON e.id=s.employee_id
      JOIN locations l ON l.id=e.primary_location_id JOIN employee_credentials c ON c.employee_id=e.id
-     WHERE s.token_hash=$1 AND e.id=$2 AND l.workspace_id=$3 AND e.active AND e.role='OWNER'
+     WHERE s.token_hash=$1 AND e.id=$2 AND l.workspace_id=$3 AND e.active AND e.role=$4
        AND s.expires_at>clock_timestamp() AND NOT c.must_change_password`,
-   values:[proof.sessionTokenHash,id,workspace.id],
+   values:[proof.sessionTokenHash,id,workspace.id,role],
   });
   if(!reviewed)return {state:'session_ended'};
   const admission=await admitLogin(id,address,executor);
@@ -192,7 +193,7 @@ export async function changeOwnPassword(proof:SessionMutationProof,current:strin
    ...workspaceReadGuard(workspace),
    {text:'SELECT id FROM employees WHERE id=$1 FOR UPDATE',values:[id]},
    {text:'SELECT employee_id FROM employee_credentials WHERE employee_id=$1 FOR UPDATE',values:[id]},
-   ...managementSessionStatements(proof,id,['OWNER']),
+   ...managementSessionStatements(proof,id,[role]),
    {text:`SELECT (CASE WHEN EXISTS(
       SELECT 1 FROM employees e JOIN locations l ON l.id=e.primary_location_id
       JOIN employee_credentials c ON c.employee_id=e.id

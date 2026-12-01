@@ -8,7 +8,7 @@ export function PlanningFeedback({operation,onRetry}:{operation:PlanningOperatio
  const {pending,uncertain,result}=usePlanningOperation(operation),heading=useRef<HTMLParagraphElement>(null),t=useMobileCopy(planningFeedbackCopy);
  useEffect(()=>{if(result&&!pending)heading.current?.focus();},[result,pending]);
  if(pending)return <p className="tof-feedback em-planning-feedback" role="status">{t.pending}</p>;
- if(uncertain)return <section className="tof-feedback em-planning-feedback" aria-label={t.status}><p ref={heading} tabIndex={-1}>{t.uncertain}</p><button className="c-btn c-btn--secondary c-btn--md c-btn--full" type="button" onClick={onRetry}>{t.checkStatus}</button></section>;
+ if(uncertain)return <section className="tof-feedback em-planning-feedback" aria-label={t.status}><p ref={heading} tabIndex={-1}>{operation.restored?t.restored:t.uncertain}</p><button className="c-btn c-btn--secondary c-btn--md c-btn--full" type="button" onClick={onRetry}>{t.checkStatus}</button></section>;
  if(!result||result.state==='complete')return null;
- return <p ref={heading} tabIndex={-1} className="tof-feedback em-planning-feedback" role="status">{t.messages[result.state]}</p>;
+ return <p ref={heading} tabIndex={-1} className="tof-feedback em-planning-feedback" role="status">{operation.restored&&result.state==='missing'?t.restoredMissing:t.messages[result.state]}</p>;
 }

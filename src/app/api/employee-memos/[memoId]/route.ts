@@ -1,9 +1,25 @@
 import { readSessionMutationProof } from '@/lib/auth/session';
 import { readPageLang } from '@/lib/i18n/page-lang.server';
 import { isMemoId, memoDate, memoText } from '@/lib/employee-memos/model';
-import { employeeMemosEnabled, readMemo } from '@/lib/employee-memos/service.server';
+import { canReadEmployeeMemo, employeeMemosEnabled, readMemo } from '@/lib/employee-memos/service.server';
+import { employeeViewAuthority } from '@/lib/employee-view-authority.server';
 
 const privacy = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' };
+export async function HEAD(request: Request, { params }: { params: Promise<{ memoId: string }> }) {
+  const reply = (status: number) => new Response(null, { status, headers: privacy });
+  if (request.headers.get('sec-fetch-site') === 'cross-site') return reply(403);
+  const { memoId } = await params;
+  if (!employeeMemosEnabled() || !isMemoId(memoId)) return reply(404);
+  try {
+    const proof = await readSessionMutationProof();
+    if (!proof) return reply(401);
+    if (request.headers.get('x-nevora-employee-view') !== employeeViewAuthority(proof, 'memos')) return reply(403);
+    return reply(await canReadEmployeeMemo(proof, memoId) ? 204 : 404);
+  } catch {
+    return reply(503);
+  }
+}
+
 export async function GET(_request: Request, { params }: { params: Promise<{memoId:string}> }) {
   const absent = () => new Response(null,{ status:404,headers:privacy });
   if (!employeeMemosEnabled()) return absent();

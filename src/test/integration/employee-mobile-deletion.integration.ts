@@ -162,12 +162,20 @@ it('requests own account deletion with truthful unknown outcomes and a recoverab
 
    await page.goto(app.url+'/login');await login(page,actor);await idle();
    stage='open-from-profile';/* An Employee reaches More from the header avatar (corporate shell); a Lead from its More tab. */await page.locator('a[href="/app/more"]:visible').first().click();await page.waitForURL(app.url+'/app/more');await page.locator('a[href="/app/profile"]:visible').first().click();await page.waitForURL(app.url+'/app/profile');
-   /* B2: the visible Profile row is the Direction B screen's. */await page.locator('a#b-profile-account-deletion').click();await page.waitForURL(app.url+'/app/account/delete');await state('idle');await idle();
+   // The own ID is visible only after the Profile controller hydrates.
+   await page.locator('#b-profile-personal').getByText(actor,{exact:true}).waitFor();
+   const deletionLink=page.locator('a#b-profile-account-deletion:visible');
+   await deletionLink.evaluate((element:HTMLElement)=>element.scrollIntoView({block:'center',behavior:'instant'}));
+   await expect.poll(()=>deletionLink.evaluate((element:HTMLElement)=>{
+    const {x,y,width,height}=element.getBoundingClientRect();
+    return element.contains(document.elementFromPoint(x+width/2,y+height/2));
+   })).toBe(true);
+   await deletionLink.click();await page.waitForURL(app.url+'/app/account/delete');await state('idle');await idle();
    const body=await page.locator('.em-delete').innerText();
    for(const text of ['What we delete','keeps','What may be kept','Enter your password to confirm','with your password or a passkey','This can’t be undone.',POLICY_FACTS.DELETION_COMPLETION_PERIOD!])expect(body).toContain(text);
    expect(await page.locator('.em-delete input[name="account"]').inputValue()).toBe(actor);
    expect(body.indexOf('What we delete')).toBeLessThan(body.indexOf('Enter your password to confirm'));
-   /* The retention disclosure moved to the What may be kept page (board); its schedule is there. */await page.getByRole('link',{name:'What may be kept',exact:true}).click();await page.waitForURL(app.url+'/app/profile/account-deletion');/* B2: the policy page is the Direction B screen; its later sections are rows in #b-doc-sections. */const kept=page.locator('#b-doc-sections details.eb-doc__sec').filter({has:page.locator('summary',{hasText:'What may be kept'})});await kept.locator('summary').click();expect(await kept.innerText()).toContain(POLICY_FACTS.RETENTION_SCHEDULE!.slice(0,60));await page.goBack();await page.waitForURL(app.url+'/app/account/delete');await state('idle');
+   /* The retention disclosure moved to the What may be kept page (board); its schedule is there. */await page.getByRole('link',{name:'What may be kept',exact:true}).click();await page.waitForURL(app.url+'/app/profile/account-deletion?from=deletion');/* B2: the policy page is the Direction B screen; its later sections are rows in #b-doc-sections. */const kept=page.locator('#b-doc-sections details.eb-doc__sec').filter({has:page.locator('summary',{hasText:'What may be kept'})});await kept.locator('summary').click();expect(await kept.innerText()).toContain(POLICY_FACTS.RETENTION_SCHEDULE!.slice(0,60));await page.goBack();await page.waitForURL(app.url+'/app/account/delete');await state('idle');
    record('Profile row opens the deletion review: own account, actual consequences, retention disclosure, password last');
    /* B2: consequences are the screen's notices, back is the hero's link, and "This can’t be undone." sits in the form's Confirm it’s you group. */await matrix('review',[['title','.em-delete h1:visible'],['consequence','#b-deletion-effects .b-notice__s'],['confirm','.em-delete-confirm'],['back','.em-delete .b-back'],['label','.em-delete .c-field__label'],['undone','.em-delete-form .eb-delete-go > .c-note']]);
    record('Review light/dark at 320/390/430, sampled contrast, 44px targets, token type, 200% text with actions above navigation');

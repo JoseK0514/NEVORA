@@ -22,6 +22,10 @@ import {timeZoneLabel} from '../../lib/time-zone-label';
 import type {AuthLang} from '../../lib/auth-copy';
 import {useProfileLanguageChange} from '../employee-mobile/use-profile-language-change';
 import {profileCopy} from '../employee-mobile/profile-copy';
+import {profileContactCopy} from '../employee-mobile/profile-contact-copy';
+import {EMPLOYEE_CONTACT_PATH} from '../../lib/employee-contact';
+import {PASSWORD_CHANGE_PATH} from '../../lib/auth/password-change';
+import {passwordChangeCopy} from '../../app/app/profile/password/copy';
 import type {CalendarCommand} from '../../lib/calendar/types';
 import type {CalendarClientState} from '../../lib/calendar/client';
 import type {DeviceSnapshot} from '../../lib/notifications/device-client';
@@ -74,10 +78,11 @@ export function EmployeeProfileB({state, onRetry, lang, passkeys, policies, endi
             <Field label={t.employeeId} value={value(state.paused ? undefined : employeeId)} help={t.idHelp} />
             {ready?.profile.phone ? <Field label={t.contactPhone} value={ready.profile.phone} /> : null}
             {ready?.profile.email ? <Field label={t.contactEmail} value={ready.profile.email} /> : null}
-            <Field label={t.locations} value={value(ready?.profile.locations.join(' · '))} />
+            <Field label={t.locations} value={ready ? ready.profile.locations.join(' · ') || t.noLocations : value(undefined)} />
             <Field label={t.timeZone} value={value(ready ? timeZoneLabel(ready.profile.timeZone).replace(/ time$/, '') : undefined)} />
+            {ready ? <BRow href={EMPLOYEE_CONTACT_PATH} title={profileContactCopy[portalLang].edit} chevron /> : null}
           </ul>
-          {/* Phase 4 (EM-029): the values can't be changed here, so the card says who changes them. */}
+          {/* Employment details still come from the team record. */}
           {ready ? <BCardNote>{copy.personalNote}</BCardNote> : null}
           {ready ? null : <div className="eb-status">
             <p className="b-state" role="status">{state.paused ? t.paused : denied ? t.denied : state.refreshing ? t.checking : t.failed}</p>
@@ -89,7 +94,7 @@ export function EmployeeProfileB({state, onRetry, lang, passkeys, policies, endi
           <ul className="b-list"><li className="b-li"><div className="b-row eb-pref">
             <span className="b-row__tx"><span className="b-row__t" id="b-profile-language">{t.language}</span><span className="b-row__s" id="b-profile-language-hint" role={failed ? "status" : undefined}>{failed ? languageCopy.languageFailed : languageCopy.languageHint}</span></span>
             <div className="eb-lseg" role="group" aria-labelledby="b-profile-language" aria-describedby="b-profile-language-hint">
-              {([['en', 'English'], ['es', 'Español']] as const).map(([code, name]) => <button key={code} type="button" lang={code} aria-pressed={lang === code} disabled={busy} onClick={() => { if (code !== lang) void pick(code); }}>{name}</button>)}
+              {([['en', 'English'], ['es', 'Español']] as const).map(([code, name]) => <button key={code} type="button" lang={code} aria-pressed={lang === code} disabled={busy} onClick={() => void pick(code)}>{name}</button>)}
             </div>
           </div></li></ul>
         </BCard>}
@@ -100,15 +105,15 @@ export function EmployeeProfileB({state, onRetry, lang, passkeys, policies, endi
           <li className="b-li"><Link className="b-row b-row--link" href="/app/profile/device-alerts?from=profile"><BIcon tone="grey"><BellIcon weight="bold" /></BIcon>
             <span className="b-row__tx"><span className="b-row__t"><span className="b-row__tt">{t.alerts}</span></span><span className="b-row__s">{copy.alertsSub}</span></span><Chev /></Link></li>
         </ul></BCard></div>
-        {/* Review B6 (NV-293): "Security" when it holds passkeys; "Account" when deletion is all it holds. */}
-        {passkeys || policies ? <BCard title={passkeys ? t.security : t.account} id="b-profile-security">
+        <BCard title={t.security} id="b-profile-security">
           <ul className="b-list">
+            <BRow href={PASSWORD_CHANGE_PATH} title={passwordChangeCopy[portalLang].title} chevron />
             {passkeys ? <li className="b-li"><Link id="b-profile-passkeys" className="b-row b-row--link" href="/app/profile/passkeys"><BIcon tone="grey"><KeyIcon weight="bold" /></BIcon>
               <span className="b-row__tx"><span className="b-row__t"><span className="b-row__tt">{t.passkeys}</span></span></span><Chev /></Link></li> : null}
             {policies ? <li className="b-li"><Link id="b-profile-account-deletion" className="b-row b-row--link" href="/app/account/delete"><BIcon tone="red"><TrashIcon weight="bold" /></BIcon>
               <span className="b-row__tx"><span className="b-row__t"><span className="b-row__tt">{copy.deleteTitle}</span></span><span className="b-row__s">{copy.deleteSub}</span></span><Chev /></Link></li> : null}
           </ul>
-        </BCard> : null}
+        </BCard>
       </>}
     </BStack>
   </BScreen>;
@@ -182,7 +187,7 @@ export function EmployeeCalendarB({status, url, paused, busy, notice, pendingKin
                 <CaretDownIcon className="b-chev eb-expand__caret" size={18} weight="bold" aria-hidden="true" />
               </button>
               {expanded ? <div className="eb-steps" id={'b-calendar-steps-' + provider.id}><ol>{said.steps.map(step => <li key={step}>{step}</li>)}</ol>
-                <a className="eb-textlink" href={provider.guide[1]} target="_blank" rel="noreferrer">{said.guide}<span className="b-sr">{c.opensNewTab}</span></a></div> : null}
+                <a className="eb-textlink" href={provider.guide[1]} target="_blank" rel="noreferrer">{said.guide}{c.opensNewTab}</a></div> : null}
             </li>;
           })}</ul>
         </BCard>
@@ -228,7 +233,8 @@ export function EmployeeAlertsB({confirmationRef, feedbackRef, turnOffRef, endin
     <BHero back={back} title={t.title} titleId="b-alerts-title" sub={t.sub} />
     <BStack>
       {ending ? <BCard><p className="b-state eb-pad" role="status">{c.signingOut}</p></BCard> : <>
-        <section className="b-card" aria-labelledby="b-device-card-title" aria-busy={allowed && (busy || !s)}>
+        <section className="b-card" aria-labelledby="b-device-card-title" aria-busy={allowed && (busy || !s)}
+          data-device-state={!p.enabled ? 'disabled' : p.paused ? 'paused' : s?.accessChanged ? 'denied' : state ?? 'loading'}>
           <div className="b-card__h"><h2 id="b-device-card-title">{t.device}</h2>{chip}</div>
           <div className="b-notice eb-notice"><BIcon tone="grey"><BellIcon weight="bold" /></BIcon><span className="b-notice__tx">
             <span className="b-notice__t">{title}</span><span className="b-notice__s" role={checking ? 'status' : undefined}>{text}</span></span></div>

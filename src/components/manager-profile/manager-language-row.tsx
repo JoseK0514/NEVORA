@@ -16,7 +16,7 @@ export function ManagerLanguageRow({ lang }: { lang: ProfileLang }) {
   return <li><div className="q-row pmp-language">
     <span className="q-rt"><b id="pmp-language">{t.language}</b><i id="pmp-language-hint" className={failed ? 'pmp-language__failed' : undefined} role="status">{busy ? t.languageSaving : failed ? t.languageFailed : t.languageHint}</i></span>
     <div className="c-seg pmp-language__seg" role="group" aria-labelledby="pmp-language" aria-describedby="pmp-language-hint" aria-busy={busy || undefined}>
-      {([['en', 'English'], ['es', 'Español']] as const).map(([value, name]) => <button key={value} type="button" lang={value} aria-pressed={lang === value} aria-disabled={busy || undefined} onClick={() => { if (!busy && value !== lang) void pick(value); }}>{name}</button>)}
+      {([['en', 'English'], ['es', 'Español']] as const).map(([value, name]) => <button key={value} type="button" lang={value} aria-pressed={lang === value} aria-disabled={busy || undefined} onClick={() => { if (!busy) void pick(value); }}>{name}</button>)}
     </div>
   </div></li>;
 }

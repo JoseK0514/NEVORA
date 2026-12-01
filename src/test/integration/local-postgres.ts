@@ -95,6 +95,9 @@ export const CURRENT_MIGRATIONS = [
   '0093_historical_timecard_corrections.sql',
   '0094_finalized_correction_interlock.sql',
   '0095_finalized_absence_details.sql',
+  '0096_employee_contact_email.sql',
+  '0097_employee_contact_revision.sql',
+  '0098_calendar_workspace_time_zone.sql',
 ] as const;
 
 /** This adapter deliberately does not use the application's DATABASE_URL. Every

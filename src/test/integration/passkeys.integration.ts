@@ -5,6 +5,7 @@ import { fictionalAuthenticator } from "./passkey-authenticator.test-support";
 import { PasskeyService } from "../../lib/auth/passkeys/service.server";
 import { consumeLoginAttempt } from "../../lib/auth/login-limits";
 import { prepareSession } from "../../lib/auth/session-issuance";
+import { readOwnEmployeeContact, saveOwnEmployeeContact } from "../../lib/data/employee-profile.server";
 import type { SessionMutationProof } from "../../lib/shift-changes/types";
 
 describe("passkeys with real signed WebAuthn messages and owned PostgreSQL", () => {
@@ -51,6 +52,26 @@ describe("passkeys with real signed WebAuthn messages and owned PostgreSQL", () 
     expect(await q("SELECT employee_id FROM employee_sessions WHERE token_hash=$1", [session.tokenHash])).toEqual([{ employee_id: "PK-FICTIONAL" }]);
     expect((await service.list(proof))[0].lastUsedAt).not.toBeNull();
     expect(await q("SELECT event FROM auth_passkey_audit ORDER BY created_at")).toEqual([{ event: "register" }, { event: "sign_in" }]);
+  });
+  it("finishes a passkey registration after the employee saves contact details", async () => {
+    const device = fictionalAuthenticator(), token = flow();
+    const options = await service.registrationOptions(proof, token);
+    const contact = await readOwnEmployeeContact(proof, db.executor);
+    if (!contact) throw Error("Fictional contact is unavailable");
+    expect(await saveOwnEmployeeContact(proof, { ...contact, phone: "7875550138" }, db.executor)).toMatchObject({ state: "saved" });
+    const passkey = await service.register(proof, token, device.register(options.challenge, config.origin, config.rpID), "Fictional passkey");
+    expect(await service.list(proof)).toEqual([passkey]);
+  });
+  it("keeps an enrollment invalidated by an earlier account update when contact details are saved later", async () => {
+    const device = fictionalAuthenticator(), token = flow();
+    const options = await service.registrationOptions(proof, token);
+    await q("UPDATE employees SET updated_at=clock_timestamp(), role='LEAD' WHERE id='PK-FICTIONAL'");
+    const lead: SessionMutationProof = { ...proof, employee: { ...proof.employee, role: "LEAD" } };
+    const contact = await readOwnEmployeeContact(lead, db.executor);
+    if (!contact) throw Error("Fictional contact is unavailable");
+    expect(await saveOwnEmployeeContact(lead, { ...contact, phone: "7875550138" }, db.executor)).toMatchObject({ state: "saved" });
+    await expect(service.register(lead, token, device.register(options.challenge, config.origin, config.rpID), "Fictional passkey"))
+      .rejects.toMatchObject({ code: "not_found" });
   });
   it.each(["origin", "rp", "user", "uv", "signature"])("rejects a wrong %s and consumes the attempted challenge", async mode => {
     const { device, handle } = await enrolled(), token = flow(), options = await service.loginOptions(token);

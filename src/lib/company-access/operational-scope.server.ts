@@ -147,7 +147,7 @@ export async function readOwnerOperationalScope(proof:SessionMutationProof,emplo
  try {
   const workspace=await getWorkspace(executor),start=locks(proof,workspace,[employeeId],true);
   const rows=await readTransaction(executor,[...start,currentRow(workspace.id,proof.employee.id,proof.sessionTokenHash),
-   {text:`SELECT e.id AS "employeeId",e.updated_at::text AS "employeeUpdatedAt",e.role,e.active,v.generation::text AS "roleGeneration",COALESCE(g.revision,0) AS "scopeRevision",
+   {text:`SELECT e.id AS "employeeId",GREATEST(e.updated_at,e.contact_updated_at)::text AS "employeeUpdatedAt",e.role,e.active,v.generation::text AS "roleGeneration",COALESCE(g.revision,0) AS "scopeRevision",
      g.role_generation::text AS "grantGeneration",g.action,g.mode,COALESCE(g.location_ids,'{}') AS "locationIds",${validSelectionSql} AS "selectionValid"
      FROM employees e JOIN locations home ON home.id=e.primary_location_id JOIN workspaces w ON w.id=home.workspace_id
      JOIN operational_subject_versions v ON v.workspace_id=w.id AND v.employee_id=e.id LEFT JOIN operational_scopes_current g ON g.workspace_id=w.id AND g.employee_id=e.id
@@ -203,7 +203,7 @@ export async function assignOperationalScope(proof:SessionMutationProof,employee
   const scope=command.action==='ASSIGN'?command.scope:null;
   const statements:SqlStatement[]=[...start,
    {text:"SELECT(CASE WHEN NOT EXISTS(SELECT 1 FROM company_access_operations WHERE workspace_id=$1 AND actor_employee_id=$2 AND operation_id=$3) THEN '1' ELSE 'company_access_scope_replay' END)::integer",values:[workspace.id,proof.employee.id,command.operationId]},
-   {text:"SELECT(CASE WHEN EXISTS(SELECT 1 FROM employees e JOIN operational_subject_versions v ON v.employee_id=e.id AND v.workspace_id=$1 WHERE e.id=$2 AND e.active AND e.role='MANAGER' AND e.updated_at::text=$3 AND v.generation::text=$4) THEN '1' ELSE 'company_access_scope_employee_changed' END)::integer",values:[workspace.id,employeeId,command.expectedEmployeeVersion,command.expectedRoleGeneration]},
+   {text:"SELECT(CASE WHEN EXISTS(SELECT 1 FROM employees e JOIN operational_subject_versions v ON v.employee_id=e.id AND v.workspace_id=$1 WHERE e.id=$2 AND e.active AND e.role='MANAGER' AND GREATEST(e.updated_at,e.contact_updated_at)::text=$3 AND v.generation::text=$4) THEN '1' ELSE 'company_access_scope_employee_changed' END)::integer",values:[workspace.id,employeeId,command.expectedEmployeeVersion,command.expectedRoleGeneration]},
    {text:"SELECT(CASE WHEN COALESCE((SELECT max(revision) FROM operational_scope_revisions WHERE workspace_id=$1 AND employee_id=$2),0)=$3 THEN '1' ELSE 'company_access_scope_changed' END)::integer",values:[workspace.id,employeeId,command.expectedScopeRevision]},
    {text:`INSERT INTO operational_scope_revisions(workspace_id,employee_id,revision,role_generation,action,mode,location_ids,source,actor_employee_id,operation_id)
     VALUES($1,$2,company_access_next_revision($3),$4::bigint,$5,$6,$7,'OWNER_ASSIGNMENT',$8,$9)`,values:[workspace.id,employeeId,command.expectedScopeRevision,command.expectedRoleGeneration,command.action,scope?.mode??null,scope?.locationIds??[],proof.employee.id,command.operationId]},

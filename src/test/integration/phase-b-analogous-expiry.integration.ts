@@ -75,9 +75,14 @@ for (const scenario of scenarios) for (const expires of [false, true]) {
       pending = action().then(value => ({ value }), error => ({ error }));
       let observed = false;
       for (let n = 0; n < 500; n++) {
-        const [row] = await q<{ blocked: boolean; statement: string }>('SELECT cardinality(pg_blocking_pids(pid))>0 AS blocked,query AS statement FROM pg_stat_activity WHERE pid=$1', [pid]);
-        // Poll for matching activity AND live blocking; a cross-statement statistics sample is not yet proof.
-        if (row?.blocked && row.statement.toLowerCase().includes(expectedQuery)) { observed = true; break; }
+        const [row] = await q<{ blocked: boolean; statement: string; workspaceWrite: boolean }>(`SELECT
+          cardinality(pg_blocking_pids(pid))>0 AS blocked,query AS statement,
+          EXISTS(SELECT FROM pg_locks pending WHERE pending.pid=$1 AND pending.relation='workspaces'::regclass
+            AND pending.mode='RowExclusiveLock' AND NOT pending.granted) AS "workspaceWrite"
+          FROM pg_stat_activity WHERE pid=$1`, [pid]);
+        // PostgreSQL can truncate the zone-check CTE before its UPDATE text. Its pending write lock still identifies the DML.
+        const waitingForWrite = scenario === 'workspace-update' ? row?.workspaceWrite : row?.statement.toLowerCase().includes(expectedQuery);
+        if (row?.blocked && waitingForWrite) { observed = true; break; }
         await new Promise(resolve => setTimeout(resolve, 10));
       }
       expect(observed, 'The actual later DML was blocked after authorization').toBe(true);

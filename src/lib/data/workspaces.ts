@@ -4,7 +4,7 @@ import type { Workspace } from '../domain';
 import type { SqlExecutor, SqlStatement } from '../notifications/types';
 import { neonNotificationExecutor } from './sql-executor';
 import { validateWorkspaceProfile } from '../workspace/validation';
-import {WorkspaceUnavailableError, WorkspaceInactiveError} from '../workspace/errors';
+import {WorkspaceUnavailableError, WorkspaceInactiveError,WorkspaceTimeZoneShiftsError,type WorkspaceTimeZoneShift} from '../workspace/errors';
 export {WorkspaceUnavailableError, WorkspaceInactiveError} from '../workspace/errors';
 
 import type { SessionMutationProof } from "../shift-changes/types";
@@ -65,6 +65,44 @@ const operationalRecords = `EXISTS (SELECT 1 FROM schedules)
  OR EXISTS (SELECT 1 FROM time_off_requests)
  OR EXISTS (SELECT 1 FROM time_entries)
  OR EXISTS (SELECT 1 FROM staff_task_templates)`;
+
+// Run after the exclusive workspace lock. Publication takes a shared
+// workspace lock before writing its revision, so a concurrent publish either
+// appears here or has to validate against the new business time zone.
+const saveProfileSql = `WITH zone_change AS MATERIALIZED (
+  SELECT id, LEAST((statement_timestamp() AT TIME ZONE time_zone)::date,
+    (statement_timestamp() AT TIME ZONE $2)::date)-31 AS earliest_event_date
+  FROM workspaces WHERE singleton AND active AND time_zone IS DISTINCT FROM $2
+), latest AS (
+  SELECT DISTINCT ON (r.week_start) r.id,r.week_start
+  FROM zone_change w CROSS JOIN schedule_publication_revisions r
+  WHERE r.week_start >= w.earliest_event_date-7
+  ORDER BY r.week_start,r.revision_number DESC,r.id
+), conflicts AS MATERIALIZED (
+  SELECT rs.source_shift_id AS id,rs.date::text AS date,left(rs.start_time::text,5) AS "startTime",
+    left(rs.end_time::text,5) AS "endTime",r.week_start::text AS week,l.id AS "locationId",l.short_name AS location,
+    concat_ws(' ',employee.first_name,employee.last_name) AS employee,
+    EXISTS(SELECT 1 FROM shifts live WHERE live.id=rs.source_shift_id) AS editable
+  FROM latest r JOIN schedule_publication_revision_shifts rs ON rs.revision_id=r.id
+  JOIN schedules s ON s.id=rs.schedule_id AND s.status='PUBLISHED'
+  JOIN locations l ON l.id=rs.location_id AND l.active JOIN zone_change w ON w.id=l.workspace_id
+  JOIN employees employee ON employee.id=rs.employee_id
+  CROSS JOIN LATERAL (SELECT date_trunc('minute',rs.date+rs.start_time) AS starts,
+    date_trunc('minute',rs.date+rs.end_time) AS ends) AS wall
+  WHERE rs.source_shift_id IS NOT NULL AND NOT rs.is_callout_approved
+    AND rs.date >= w.earliest_event_date
+    AND (rs.start_time>=time '24:00' OR wall.starts=wall.ends OR
+      NOT nevora_calendar_unique_local_time(wall.starts,$2) OR
+      NOT nevora_calendar_unique_local_time(CASE WHEN wall.ends<wall.starts THEN wall.ends+interval '1 day' ELSE wall.ends END,$2))
+), edited AS (
+  UPDATE workspaces SET name=$1,time_zone=$2,updated_at=GREATEST(clock_timestamp(),updated_at+interval '1 microsecond')
+  WHERE singleton=true AND active=true AND NOT EXISTS (SELECT 1 FROM conflicts) RETURNING ${fields}
+)
+SELECT edited.*, summary.count AS "conflictCount", (
+  SELECT jsonb_agg(to_jsonb(sample) ORDER BY sample.date,sample."startTime",sample.id)
+  FROM (SELECT * FROM conflicts ORDER BY date,"startTime",id LIMIT 12) sample
+) AS "conflictShifts"
+FROM (SELECT count(*)::integer AS count FROM conflicts) summary LEFT JOIN edited ON true`;
 /**
  * Save under an exclusive workspace lock and current Owner session. Once any
  * operational calendar/time record exists, only an Owner who reviewed the current
@@ -90,11 +128,14 @@ export async function saveWorkspaceProfile(input: { name: string; timeZone: stri
           WHERE w.singleton=true AND w.time_zone IS DISTINCT FROM $1 AND o.time_zone=w.time_zone
             AND o.state='REQUESTS' AND o.remaining>0 AND o.starts_at>clock_timestamp()
         ) THEN 'workspace_open_shifts_timezone_locked' ELSE '1' END)::integer`, values: [profile.timeZone] },
-      { text: `UPDATE workspaces SET name=$1,time_zone=$2,updated_at=GREATEST(clock_timestamp(),updated_at+interval '1 microsecond') WHERE singleton=true AND active=true RETURNING ${fields}`, values: [profile.name, profile.timeZone] },
+      { text: saveProfileSql, values: [profile.name, profile.timeZone] },
     ];
     const result = await mutationTransaction(executor,[...statements, ...managementSessionStatements(input.proof, input.actorEmployeeId, ['OWNER'])]);
-    const workspace = result[statements.length - 1]?.[0] as Workspace | undefined;
-    if (!workspace) throw new WorkspaceUnavailableError();
+    const row = result[statements.length - 1]?.[0] as (Workspace & {conflictCount:number;conflictShifts:WorkspaceTimeZoneShift[]|null}) | undefined;
+    if (!row) throw new WorkspaceUnavailableError();
+    const {conflictCount,conflictShifts,...workspace}=row;
+    if (conflictCount && conflictShifts?.length) throw new WorkspaceTimeZoneShiftsError(conflictShifts,conflictCount);
+    if (!workspace.id) throw new WorkspaceUnavailableError();
     return workspace;
   } catch (error) {
     const message = error instanceof Error ? error.message : '';

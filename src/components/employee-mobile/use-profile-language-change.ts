@@ -3,6 +3,39 @@
 import { useRef, useState } from 'react';
 import type { PortalLang } from '@/lib/i18n/portal-lang';
 
+const languageUrl = '/api/account/language';
+const languageIntent = {'X-Nevora-Language-Preference': '1'};
+const requestOptions = () => ({
+  cache: 'no-store' as const,
+  credentials: 'same-origin' as const,
+  redirect: 'error' as const,
+  signal: AbortSignal.timeout(4500),
+  headers: languageIntent,
+});
+
+async function persistLanguage(language: PortalLang) {
+  try {
+    const response = await fetch(languageUrl, {
+      ...requestOptions(),
+      method: 'PUT',
+      headers: {...languageIntent, 'Content-Type': 'application/json'},
+      body: JSON.stringify({ language }),
+    });
+    if (response.ok) return true;
+    if (response.status < 500) return false;
+  } catch {
+    // A timed-out or dropped response can follow a successful commit.
+  }
+  try {
+    const response = await fetch(languageUrl, requestOptions());
+    if (!response.ok) return false;
+    const current = await response.json();
+    return current?.state === 'ready' && current.savedLanguage === language;
+  } catch {
+    return false;
+  }
+}
+
 export function useProfileLanguageChange() {
   const saving = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -13,17 +46,9 @@ export function useProfileLanguageChange() {
     saving.current = true;
     setBusy(true);
     setFailed(false);
-    try {
-      const response = await fetch('/api/account/language', {
-        method: 'PUT',
-        headers: {'Content-Type': 'application/json', 'X-Nevora-Language-Preference': '1'},
-        body: JSON.stringify({ language }),
-        credentials: 'same-origin',
-        redirect: 'error',
-      });
-      if (!response.ok) throw new Error('Language preference unavailable');
+    if (await persistLanguage(language)) {
       window.location.reload();
-    } catch {
+    } else {
       saving.current = false;
       setBusy(false);
       setFailed(true);

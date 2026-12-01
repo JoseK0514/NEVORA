@@ -2,6 +2,21 @@ import type { AuthLang } from '../auth-copy';
 
 export const ownerMemos = '/app/employees/memos';
 export const employeeMemos = '/app/profile/memos';
+export function employeeMemoListQuery(view: unknown, page: unknown) {
+  const query = new URLSearchParams();
+  if (view === 'todo') query.set('view', 'todo');
+  if (typeof page === 'string' && /^\d{1,5}$/.test(page) && Number(page) > 0 && Number(page) <= 10000) {
+    query.set('page', String(Number(page)));
+  }
+  return query;
+}
+
+export function withEmployeeMemoList(path: string, query: URLSearchParams) {
+  return query.size ? path + '?' + query.toString() : path;
+}
+
+export const myMemosTitle = (lang: AuthLang) => memoText(lang, 'My memos', 'Mis memorandos');
+export const reviewMemosTitle = (lang: AuthLang) => memoText(lang, 'Review your memos', 'Revisar tus memorandos');
 export const memoHistoryOrigin = 'employees';
 export const memoPreviewView = 'preview';
 export const memoTabs = ['attention', 'all', 'drafts', 'employees', 'templates'] as const;
@@ -42,6 +57,7 @@ export type MemoSummary = {
   incidentDate: string;
   updatedAt: string;
   issuedAt: string | null;
+  issuedZone: string | null;
   state: MemoState;
   receipt: Receipt;
   viewed: boolean;
@@ -129,6 +145,12 @@ export function memoDate(value: string, lang: AuthLang, zone = 'UTC', withTime =
   return new Intl.DateTimeFormat(lang === 'es' ? 'es-PR' : 'en-US', {
     timeZone: zone, dateStyle: 'medium', ...(withTime ? { timeStyle: 'short' } : {}),
   }).format(new Date(value));
+}
+
+export function memoListDate(record: Pick<MemoSummary, 'issuedAt' | 'issuedZone' | 'updatedAt'>, lang: AuthLang, workspaceZone: string) {
+  return record.issuedAt
+    ? memoDate(record.issuedAt, lang, record.issuedZone ?? workspaceZone)
+    : memoDate(record.updatedAt, lang, workspaceZone);
 }
 
 export function memoStatus(record: MemoSummary, lang: AuthLang) {
