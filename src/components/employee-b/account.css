@@ -35,8 +35,9 @@
    * every role. */
   html body .app-shell[data-nv-b] .eb-delete-keep .c-field { min-width: 0 !important; max-width: 100% !important; }
   /* Employee Profile fixes (Dec 1, 2026): Edit contact details and Change password are .b-keep cards too, so their help and
-   * error lines ran past the card ("…Password re", "…3 or 4 words you'll remember"). They wrap here. */
-  html body .app-shell[data-nv-b] :is(.em-contact, .password-change__keep) { white-space: normal !important; }
+   * error lines ran past the card ("…Password re", "…3 or 4 words you'll remember"). The kit's .b-keep rule (b-foundation.css,
+   * three ids) outranks any rule on the card itself, so the card's children reset it and everything inside inherits. */
+  html body .app-shell[data-nv-b] :is(.em-contact, .password-change__keep) > * { white-space: normal !important; }
   html body .app-shell[data-nv-b] :is(.em-contact, .password-change__keep) .c-field { min-width: 0 !important; max-width: 100% !important; }
   html body .app-shell[data-nv-b] :is(.em-contact, .password-change__keep) :is(.c-field__label, .c-field__help, .c-error, .c-note) { max-width: 100% !important; overflow-wrap: break-word !important; }
   html body .app-shell[data-nv-b] .eb-delete-keep .c-field__label { display: block !important; max-width: 100% !important; white-space: normal !important; overflow-wrap: break-word !important; }
