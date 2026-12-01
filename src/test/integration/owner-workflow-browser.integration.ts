@@ -1,5 +1,6 @@
 import { expect, it } from '@rstest/core';
 import { createRequire } from 'node:module';
+import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { seedOwnedApp, seedOwnedScenario, TEST_PASSWORD } from './owned-app-fixture';
 import { OWNED_COLLAB_ORIGIN } from './owned-collab-origin';
@@ -113,6 +114,9 @@ it('keeps recipient confirmation and unsaved Owner settings tied to what was rev
       for (const name of lang === 'es' ? ['Descargar CSV', 'Imprimir / Guardar PDF'] : ['Download CSV', 'Print / Save PDF']) {
         await exportMenu.getByRole('button', { name, exact: true }).and(exportMenu.locator('button:enabled')).waitFor();
       }
+      await exportMenu.evaluate(async (menu: HTMLElement) => {
+        await Promise.allSettled(menu.getAnimations().map(animation => animation.finished));
+      });
       await page.screenshot({ path: `${evidence}/${engine}-insights-export.png` });
       const widthCheck = await page.evaluate(() => ({
         viewport: innerWidth,
@@ -123,6 +127,12 @@ it('keeps recipient confirmation and unsaved Owner settings tied to what was rev
         }).slice(0, 12),
       }));
       expect(widthCheck.width, JSON.stringify(widthCheck)).toBeLessThanOrEqual(widthCheck.viewport);
+      const downloaded = page.waitForEvent('download');
+      await exportMenu.getByRole('button', { name: lang === 'es' ? 'Descargar CSV' : 'Download CSV', exact: true }).click();
+      const download = await downloaded;
+      const file = await download.path();
+      expect(download.suggestedFilename()).toMatch(/\.csv$/);
+      expect(await readFile(file, 'utf8')).toContain('time_off_submitted_summary');
 
       await visit('/app/schedule/new?locationId=loc-1&employeeId=R2-TWIN-A&start=09%3A00&end=11%3A00');
       const person = page.locator('select[name=employeeId]');
