@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "date": "2026-12-01",
   "scope": "Development web source only. Module availability and hosted services require separate acceptance. Native and production deployment are separate.",
-  "sourceSha": "de43edb99ab924780ff60152aba424c17028a287",
-  "applicationHash": "014d410e0f7d310d388bbc848a114681842313f6530a0782861a395fc345ea77",
+  "sourceSha": "9828c6c1e9c37183fce60ff225664b74cab31911",
+  "applicationHash": "b33be36098dd94dfa97a40bc7748308c0d6e35ca471fd508b017bd43c9d80e24",
   "sourceIndex": {
     "path": "docs/guides/web/sources.json",
     "sha256": "11e7e3865b4f123805c664967ef91d2e050caa3e85fe0fbfe6000a7842176b56"
@@ -14,7 +14,7 @@
       "title": "NEVORA Owner web guide",
       "markdown": {
         "path": "docs/guides/web/owner.md",
-        "sha256": "cbdfe2f2ea86ca752d6c4c75298c52dc16040bda91b9b38aebd8b9d045c7d7b4"
+        "sha256": "fccd2d70742addea182901f7bf28afc79f77aaf68353690281e30ce527dd9119"
       },
       "evidence": [
         {
@@ -23,7 +23,7 @@
         },
         {
           "path": "src/lib/company-access/operational-scope.server.ts",
-          "sha256": "154042f0bf7e00293214bbe25887c26460a01b8308e7739fc7452ca7fd7dfa69"
+          "sha256": "e3e1b56688852c827bca464fb445dae003abfda8065dda015d16c8eaa965440e"
         },
         {
           "path": "src/app/app/settings/page.tsx",
@@ -39,7 +39,7 @@
         },
         {
           "path": "src/app/app/employees/[employeeId]/page.tsx",
-          "sha256": "866e1b64c538aff1734d33af337bd25f772728d111f43320da37056ab4b1729c"
+          "sha256": "197e1d8ce0a6dbe4abee98afe6871cbcbe7e9a3d13d16ccf722066b8aa3d1915"
         },
         {
           "path": "src/components/company-access/employee-invitation-panel.tsx",
@@ -107,7 +107,7 @@
         },
         {
           "path": "src/lib/auth/recovery.server.ts",
-          "sha256": "a8c543dc541288edf5ffb61e12d96caa0c8a8ec26821ae401b2b3a70f6b08d02"
+          "sha256": "d5cf6d4013b0add348dc5e09363071d07a43e029619fb6be71b57b5922d795da"
         },
         {
           "path": "docs/handoffs/2026-11-15-inspection-backend-remaining.md",
@@ -264,7 +264,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/owner.pdf",
-        "sha256": "386ebf1e53cab17b7aa8676ef993c902f473ab3748d0781257024e8471604c9b",
+        "sha256": "65086b0b4b4b2858965df2d00f47235951c6898a2c5b6a9d074a6fa52903d55c",
         "pageCount": 11
       }
     },
@@ -290,7 +290,7 @@
         },
         {
           "path": "src/lib/company-access/operational-scope.server.ts",
-          "sha256": "154042f0bf7e00293214bbe25887c26460a01b8308e7739fc7452ca7fd7dfa69"
+          "sha256": "e3e1b56688852c827bca464fb445dae003abfda8065dda015d16c8eaa965440e"
         },
         {
           "path": "src/components/company-access/scoped-operational-views.tsx",
@@ -302,7 +302,7 @@
         },
         {
           "path": "src/app/app/employees/[employeeId]/page.tsx",
-          "sha256": "866e1b64c538aff1734d33af337bd25f772728d111f43320da37056ab4b1729c"
+          "sha256": "197e1d8ce0a6dbe4abee98afe6871cbcbe7e9a3d13d16ccf722066b8aa3d1915"
         },
         {
           "path": "src/app/app/schedule/settings/page.tsx",
@@ -374,7 +374,7 @@
         },
         {
           "path": "src/lib/company-access/employee-profile.server.ts",
-          "sha256": "dbf49a4df85a0038ecf74eff0e89c4c9a8d069988182c411cbea38f7a4a86993"
+          "sha256": "35393965f06d6465435582ac7d1e9754bc416bbbdc5b3d78f30555fc2abe9393"
         },
         {
           "path": "src/app/app/reports/christmas-bonus/page.tsx",
@@ -399,7 +399,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/manager-lead.pdf",
-        "sha256": "615f06a22c06019a88d71fe0d655c46f7befb5df4c1d3dd7148022191bdcc800",
+        "sha256": "da16190ced712d11f6e12757bdb4c83a12aced2bdb9788954a34c030e7c214e0",
         "pageCount": 5
       }
     },
@@ -408,7 +408,7 @@
       "title": "NEVORA Employee web guide",
       "markdown": {
         "path": "docs/guides/web/employee.md",
-        "sha256": "b31a17c45d46d1ae898a8f39ca8024c308052153495cb0fe97c00b9064b0a5d7"
+        "sha256": "d5d7e9a2928d2692bc1ade6db2c085ed552e435251e15982b031be898cf090e0"
       },
       "evidence": [
         {
@@ -469,7 +469,7 @@
         },
         {
           "path": "src/components/employee-mobile/profile.tsx",
-          "sha256": "7247617d74c04cd993bcb687c904d40328096c86403be1e08b603e0825a7033e"
+          "sha256": "d9e32946c840ce0542e4cc9c99e12a078d6b498097c039ffb31dcf1376552c88"
         },
         {
           "path": "src/app/app/account/delete/page.tsx",
@@ -518,7 +518,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/employee.pdf",
-        "sha256": "375d2275d33640703ebb435d749a0a753fa0b30818f0502331a5a54586cc2576",
+        "sha256": "c9f5570d54ddbfddcadfbed5c8e363e9cb4fa29efbf42327b50104924d66a8d0",
         "pageCount": 4
       }
     },
@@ -693,7 +693,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/rondo.pdf",
-        "sha256": "9ef72e6669251ff38ef2e57dad48aa2be04db14b81c8c3e9e61a7ff74eab5da6",
+        "sha256": "7a88bb2b4586c30ab4eb384a31db291b5a31fb04b11c2cd5340d99df2208174d",
         "pageCount": 5
       }
     },
@@ -727,7 +727,7 @@
         },
         {
           "path": "src/lib/company-access/operational-scope.server.ts",
-          "sha256": "154042f0bf7e00293214bbe25887c26460a01b8308e7739fc7452ca7fd7dfa69"
+          "sha256": "e3e1b56688852c827bca464fb445dae003abfda8065dda015d16c8eaa965440e"
         },
         {
           "path": "src/lib/payroll/native/scope.ts",
@@ -735,7 +735,7 @@
         },
         {
           "path": "src/lib/private-snapshot-client.ts",
-          "sha256": "5ae0d3b97dbac537d6a5847c48e9f7e2c945181c28894dfe625d5d4f39c832d1"
+          "sha256": "73b57e1948065faca1a59b72c25b311960309172ffd5ae8f474d35f4c458fb72"
         },
         {
           "path": "src/lib/workspace-presentation/service.ts",
@@ -763,7 +763,7 @@
         },
         {
           "path": "db/migrations/order.ts",
-          "sha256": "0cabb1c6709df79a5f94f23e6641bd4839a47e0535f196508501bf19e6ee0ee2"
+          "sha256": "c1194736846c49ad3b88ee1981a92075b048a0c4964dac2e7b0d55b75daba441"
         },
         {
           "path": "scripts/release-build.mjs",
@@ -811,7 +811,7 @@
         },
         {
           "path": "src/lib/auth/recovery.server.ts",
-          "sha256": "a8c543dc541288edf5ffb61e12d96caa0c8a8ec26821ae401b2b3a70f6b08d02"
+          "sha256": "d5cf6d4013b0add348dc5e09363071d07a43e029619fb6be71b57b5922d795da"
         },
         {
           "path": "docs/handoffs/2026-11-15-inspection-backend-remaining.md",
@@ -947,7 +947,7 @@
         },
         {
           "path": "src/test/integration/release1-migrations.integration.ts",
-          "sha256": "f0d6a2589bfecc108d9c6b3ab16fbb3a557b8dfa15e4973a788898b251c8ac69"
+          "sha256": "3b4b32c4217bd256bbc057622f253384947ab0d8b5eb56844736a93506ab773c"
         },
         {
           "path": "scripts/rehearsal/2026-11-18-development-baseline.json",
@@ -956,7 +956,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/developer.pdf",
-        "sha256": "6d3fa599e37b7fa50f22915609a564a58e4508f64bc31377628d23abc1afcfaf",
+        "sha256": "6d824b8b9f470de8094b72ea2c0e05322dc94b0faa6d3ad7e0b40fa6880a4a8d",
         "pageCount": 7
       }
     },
@@ -1062,7 +1062,7 @@
         },
         {
           "path": "src/lib/auth/recovery.server.ts",
-          "sha256": "a8c543dc541288edf5ffb61e12d96caa0c8a8ec26821ae401b2b3a70f6b08d02"
+          "sha256": "d5cf6d4013b0add348dc5e09363071d07a43e029619fb6be71b57b5922d795da"
         },
         {
           "path": "docs/handoffs/2026-11-15-inspection-backend-remaining.md",
@@ -1130,7 +1130,7 @@
         },
         {
           "path": "src/test/integration/release1-migrations.integration.ts",
-          "sha256": "f0d6a2589bfecc108d9c6b3ab16fbb3a557b8dfa15e4973a788898b251c8ac69"
+          "sha256": "3b4b32c4217bd256bbc057622f253384947ab0d8b5eb56844736a93506ab773c"
         },
         {
           "path": "scripts/rehearsal/2026-11-18-development-baseline.json",
@@ -1159,7 +1159,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/operations.pdf",
-        "sha256": "990015461553f8f152d52ee0b05fb4f10f4900dcf2120616d8d31af8641252ff",
+        "sha256": "54558ccf284dc23b3d7d176bb64fcec2bb9f0baa6621a3c9ad59fcfc70d02a5d",
         "pageCount": 7
       }
     }
