@@ -98,6 +98,7 @@ export const CURRENT_MIGRATIONS = [
   '0096_employee_contact_email.sql',
   '0097_employee_contact_revision.sql',
   '0098_calendar_workspace_time_zone.sql',
+  '0099_employee_contact_email_confirmation.sql',
 ] as const;
 
 /** This adapter deliberately does not use the application's DATABASE_URL. Every
