@@ -7,6 +7,7 @@ import {createOwnedNextApp} from './owned-next-app';
 import {seedOwnedApp,assignOwnedManagerCompanyAccess,grantOwnedManagerWorkforcePermission,TEST_PASSWORD} from './owned-app-fixture';
 import {hashPassword} from '../../lib/auth/password';
 import {formatBusinessDateTimeInput} from '../../lib/business-time';
+import {AUTH_LANG_COOKIE} from '../../lib/auth-copy';
 it('creates delegated proposals through real management UI and requires separate review with private same-operation recovery',async()=>{
  const evidence=process.env.NEVORA_DELEGATED_UI_EVIDENCE;if(!evidence)throw Error('Choose external delegated UI evidence');await mkdir(evidence,{recursive:true});
  const runtime=createRequire(resolve('tools/ci-browser-runtime/package.json'))('playwright'),app=await createOwnedNextApp(evidence),q=<T=Record<string,unknown>>(text:string,values:unknown[]=[])=>app.database.executor.query<T>({text,values});
@@ -160,27 +161,49 @@ it('R4 reads paged revision 101 history and finalized same-day absence records t
   await record.getByText('Called before the morning shift.',{exact:true}).waitFor();
   await record.getByText('They gave notice',{exact:true}).waitFor();
   expect(await record.locator('input,select,textarea,form,[type="submit"]').count()).toBe(0);
-  for(const width of [1440,390,320]){
-   await page.setViewportSize({width,height:1000});
-   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true);
-   const capture=resolve(dir,'finalized-absence-'+width+'.png');await page.screenshot({path:capture,fullPage:true});captures.push(capture);
-  }
-  await record.getByRole('button',{name:'Close',exact:true}).focus();await page.keyboard.press('Enter');await record.waitFor({state:'hidden'});
+  const desktop=resolve(dir,'finalized-absence-1440.png');
+  await page.screenshot({path:desktop,fullPage:true});captures.push(desktop);
+  await record.getByRole('button',{name:'Close',exact:true}).press('Enter');
+  await record.waitFor({state:'hidden'});
   await inspector.getByRole('button',{name:'View absence',exact:true}).nth(1).click();
   await inspector.getByText('No notice for the afternoon shift.',{exact:true}).waitFor();
   await inspector.locator('section[aria-label="View absence"]').getByRole('button',{name:'Close',exact:true}).click();
-  checks.push('Owner sees the exact two same-day absence reasons and notice; readonly record has no mutation controls; keyboard Close; 1440/390/320 no horizontal overflow');
+  checks.push('Owner sees exact absence details for both same-day shifts, with no mutation controls and keyboard Close.');
+
   const history=inspector.locator('details.c-tc-sheet__history');await history.locator('summary').click();
+  const olderButton=history.getByRole('button',{name:'View older versions',exact:true});
+  await page.route('**/api/timecards/history',async(route:any)=>{
+   await route.fulfill({status:503,json:{state:'unavailable'}});
+  },{times:1});
+  await olderButton.click();
+  await history.getByRole('alert').getByText('Versions couldn’t be loaded. Try again.',{exact:true}).waitFor();
+  expect(await olderButton.isEnabled()).toBe(true);
   const older=page.waitForResponse((r:any)=>new URL(r.url()).pathname==='/api/timecards/history'&&r.status()===200);
-  await history.getByRole('button',{name:'View older versions',exact:true}).click();
+  await olderButton.click();
   expect((await (await older).json()).history.map((h:any)=>h.revision)).toEqual([1]);
-  expect(await history.getByRole('button',{name:'View older versions',exact:true}).count()).toBe(0);
-  await history.getByRole('button',{name:'View newer versions',exact:true}).waitFor();
+  await olderButton.waitFor({state:'hidden'});
+  const newerButton=history.getByRole('button',{name:'View newer versions',exact:true});
+  await newerButton.waitFor();
   const capture=resolve(dir,'revision-one.png');await page.screenshot({path:capture,fullPage:true});captures.push(capture);
   const newer=page.waitForResponse((r:any)=>new URL(r.url()).pathname==='/api/timecards/history'&&r.status()===200);
-  await history.getByRole('button',{name:'View newer versions',exact:true}).click();
+  await newerButton.click();
   const latest=await (await newer).json();expect(latest.history).toHaveLength(100);expect(latest.history[0].revision).toBe(101);
-  checks.push('Current card at 101 loads; older page reaches revision 1, newest page returns revisions 101–2 without dropped/duplicate audit revisions');
+  checks.push('History retry works; older page reaches revision 1 and newer returns revisions 101–2 without gaps.');
+
+  await context.addCookies([{name:AUTH_LANG_COOKIE,value:'es',url:app.url}]);
+  for(const width of [390,320]){
+   await page.setViewportSize({width,height:1000});
+   await page.goto(app.url+'/app/timecards?start=2020-05-04&end=2020-05-10');
+   await page.getByRole('button',{name:/Fictional Read Worker/}).filter({visible:true}).first().click();
+   await inspector.getByRole('button',{name:'Ver ausencia',exact:true}).first().click();
+   const mobileRecord=inspector.getByRole('region',{name:'Ver ausencia',exact:true});
+   await mobileRecord.getByText('Called before the morning shift.',{exact:true}).waitFor();
+   await mobileRecord.getByText('Aviso recibido',{exact:true}).waitFor();
+   await page.evaluate(()=>{document.documentElement.style.fontSize='200%';});
+   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true);
+   const mobile=resolve(dir,'finalized-absence-'+width+'.png');await page.screenshot({path:mobile,fullPage:false});captures.push(mobile);
+  }
+  checks.push('Spanish phone shows the finalized record at 390 and 320 pixels with 200% text and no horizontal overflow.');
   expect(errors).toEqual([]);complete=true;
  }catch(error){await page?.screenshot({path:resolve(dir,'failure.png'),fullPage:true}).catch(()=>{});throw error;}
  finally{await browser?.close();await app.close();await writeFile(resolve(dir,'results.json'),JSON.stringify({complete,checks,errors,captures},null,2));}
