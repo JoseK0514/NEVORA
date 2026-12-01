@@ -103,13 +103,24 @@ it('keeps recipient confirmation and unsaved Owner settings tied to what was rev
       const period = new URL(page.url()).search;
       await page.reload();
       expect(new URL(page.url()).search).toBe(period);
-      if (lang === 'es') await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+      if (lang === 'es') {
+        await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+        await page.waitForFunction(() => document.documentElement.dataset.textStep === '200');
+      }
       await page.getByRole('button', { name: lang === 'es' ? 'Exportar' : 'Export', exact: true }).filter({ visible: true }).click();
       const exportMenu = page.getByRole('group', { name: lang === 'es' ? 'Exportar este período' : 'Export this period' });
       await exportMenu.getByRole('button', { name: lang === 'es' ? 'Descargar CSV' : 'Download CSV' }).waitFor();
       await exportMenu.getByRole('button', { name: lang === 'es' ? 'Imprimir / Guardar PDF' : 'Print / Save PDF' }).waitFor();
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await page.screenshot({ path: `${evidence}/${engine}-insights-export.png` });
+      const widthCheck = await page.evaluate(() => ({
+        viewport: innerWidth,
+        width: document.documentElement.scrollWidth,
+        elements: Array.from(document.querySelectorAll<HTMLElement>('.c-ins *')).flatMap(element => {
+          const rect = element.getBoundingClientRect();
+          return rect.width > 0 && rect.right > innerWidth ? [{ element: element.getAttribute('class') || element.tagName, right: Math.round(rect.right) }] : [];
+        }).slice(0, 12),
+      }));
+      expect(widthCheck.width, JSON.stringify(widthCheck)).toBeLessThanOrEqual(widthCheck.viewport);
 
       await visit('/app/schedule/new?locationId=loc-1&employeeId=R2-TWIN-A&start=09%3A00&end=11%3A00');
       const person = page.locator('select[name=employeeId]');
