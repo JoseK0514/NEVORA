@@ -398,10 +398,10 @@ export async function runScenario({app,context,page,engine,width,evidenceDirecto
    try{await lock.query('BEGIN');await lock.query('LOCK TABLE notifications IN ACCESS EXCLUSIVE MODE');await refreshNotifications();await inboxUnavailable().waitFor();assert.equal(await page.locator(inboxRows).count(),0);}
    finally{await lock.query('ROLLBACK');await lock.end();}
    await inboxTryAgain().click();await ready('notifications');
-   await q("INSERT INTO notifications(id,employee_id,type,title,body) VALUES($1,$2,'LEGACY','PRIVATE','PRIVATE')",['legacy-'+label,actor]);await refreshNotifications();await inboxPartial().waitFor();assert.equal(await page.locator(inboxLinks).count(),1);
+   await q("INSERT INTO notifications(id,employee_id,type,title,body,environment,purpose,due_at,expires_at) VALUES($1,$2,'LEGACY','PRIVATE','PRIVATE','test','EVENT',now()-interval '1 hour',now()+interval '1 day')",['legacy-'+label,actor]);await refreshNotifications();await inboxPartial().waitFor();assert.equal(await page.locator(inboxLinks).count(),1);
    await q('DELETE FROM notifications WHERE id=$1',['legacy-'+label]);await q("UPDATE time_off_requests SET status='DENIED' WHERE id=$1",[requestId]);await refreshNotifications();await inboxEmpty().waitFor();
    await q("UPDATE time_off_requests SET status='APPROVED' WHERE id=$1",[requestId]);await refreshInboxAndWaitForRows(page,refreshNotifications,[noticeId],undefined,inboxOptions);await ready('notifications');
-   checks.push('Actual PostgreSQL lock timeout renders unavailable+Retry; legacy source renders partial; authorized source exclusion renders empty; recovery reauthorizes');
+   checks.push('Actual PostgreSQL lock timeout renders unavailable+Retry; unreadable current source renders partial; authorized source exclusion renders empty; recovery reauthorizes');
   }
   stage='api';await nav('/app/profile');await ready('profile');
   if(width===390){
