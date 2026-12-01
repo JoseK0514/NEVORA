@@ -289,6 +289,7 @@ try {
     const page = await owner.newPage();
     activePage = page;
     page.setDefaultTimeout(15000);
+    await page.clock.install();
     async function expectClearedDuringRevalidation(trigger, status = 200) {
       let release;
       const waitForRelease = new Promise(resolve => { release = resolve; });
@@ -412,11 +413,22 @@ try {
     assert.equal(await page.getByText('Nothing to review', { exact: true }).count(), 0);
     checked(engine + ': unavailable clears healthy empty state');
 
-    fixture = { status: 200, payload: { ...fixtureReady(), validForMs: 120 } };
-    await refresh.click();
-    await page.getByText('Clock-in after scheduled start', { exact: true }).waitFor();
-    await page.getByText('Attendance unavailable', { exact: true }).waitFor({ timeout: 3000 });
-    assert.equal(await page.getByText('Sign in again', { exact: true }).count(), 0);
+    const freshnessWindow = 120;
+    fixture = { status: 200, payload: { ...fixtureReady(), validForMs: freshnessWindow } };
+    // The short fixture window must start expiring only after the test can observe the ready state.
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+    try {
+      await refresh.click();
+      const warning = page.getByText('Clock-in after scheduled start', { exact: true });
+      await warning.waitFor();
+      await page.clock.runFor(freshnessWindow - 1);
+      assert.equal(await warning.isVisible(), true);
+      await page.clock.runFor(1);
+      await page.getByText('Attendance unavailable', { exact: true }).waitFor({ timeout: 3000 });
+      assert.equal(await page.getByText('Sign in again', { exact: true }).count(), 0);
+    } finally {
+      await page.clock.resume();
+    }
     checked(engine + ': expired source freshness is not mislabeled as sign-in failure');
 
     fixture = { status: 403, payload: { state: 'unavailable', reason: 'access_denied' } };
