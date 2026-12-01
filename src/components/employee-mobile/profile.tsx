@@ -41,12 +41,14 @@ export function EmployeeProfilePreferences({lang}:{lang:AuthLang}){
 
 const subscribeNothing=()=>()=>{};
 
-type Props={authority:string;lang:AuthLang;policies:boolean;/** A Lead (desktop adds Calendar and alerts). */lead?:boolean;
+import {employeeMemos,memoText} from "@/lib/employee-memos/model";
+
+type Props={memos?:boolean;authority:string;lang:AuthLang;policies:boolean;/** A Lead (desktop adds Calendar and alerts). */lead?:boolean;
  /** The signed-in name the shell already shows (review B6, NV-285): Name says it while the profile read is unavailable. */name?:string;
  /** The Employee ID this person signs in with, from the page's session (inspection Nov 14, BR-13). */employeeId?:string};
 /** Board E-Profile: Personal info, Display and Security cards under "‹ More · Profile and settings", on every width.
  * Calendar, passkeys and device alerts are their own pages; Help, Privacy and Sign out live on More. */
-export function EmployeeProfilePage({authority,lang,policies,lead,name,employeeId}:Props){
+export function EmployeeProfilePage({authority,lang,policies,lead,name,employeeId,memos}:Props){
  const router=useRouter(),[ending,setEnding]=useState(false),t=profileCopy[usePortalLang()];
  const passkeys=useSyncExternalStore(subscribeNothing,passkeysFlagOn,passkeysFlagOn);
  useEffect(()=>{const end=()=>setEnding(true);window.addEventListener('nevora:signout',end);return()=>window.removeEventListener('nevora:signout',end);},[]);
@@ -63,18 +65,19 @@ export function EmployeeProfilePage({authority,lang,policies,lead,name,employeeI
   <CorpNav phoneOnly back={{href:'/app/more',label:t.more}} title={t.title} titleId="profile-title"/>
   <CorpTitle wide title={t.title}/>
   <noscript><p className="c-note">{t.noscript}</p></noscript>
-  <ProfileBody key={authority} authority={authority} lang={lang} passkeys={passkeys} policies={policies} security={security} ending={ending} lead={lead} name={name} employeeId={employeeId}/>
+  <ProfileBody key={authority} authority={authority} lang={lang} passkeys={passkeys} policies={policies} security={security} ending={ending} lead={lead} name={name} employeeId={employeeId} memos={memos}/>
  </CorpPage>;
 }
 
 /** One own read for both presentations: the phone screen (Direction B) and the cards tablets and desktop show. Keyed by
  * the authority, as the panel was. */
-function ProfileBody({authority,lang,passkeys,policies,security,ending,lead,name,employeeId}:{authority:string;lang:AuthLang;passkeys:boolean;policies:boolean;security:boolean;ending:boolean;lead?:boolean;name?:string;employeeId?:string}){
+function ProfileBody({authority,lang,passkeys,policies,security,ending,lead,name,employeeId,memos}:{memos?:boolean;authority:string;lang:AuthLang;passkeys:boolean;policies:boolean;security:boolean;ending:boolean;lead?:boolean;name?:string;employeeId?:string}){
  const {state,refresh}=useEmployeeAccountRead('profile',authority),t=profileCopy[usePortalLang()];
  return <>
-  <EmployeeProfileB state={state} onRetry={refresh} lang={lang} passkeys={passkeys} policies={policies} ending={ending} lead={lead} name={name} employeeId={employeeId}/>
+  <EmployeeProfileB state={state} onRetry={refresh} lang={lang} passkeys={passkeys} policies={policies} ending={ending} lead={lead} name={name} employeeId={employeeId} memos={memos}/>
   {ending?<p className="c-note" role="status">{t.signingOut}</p>:<>
    <ProfileSignInId.Provider value={employeeId}><EmployeeAccountView kind="profile" state={state} onRetry={refresh} quiet employeeMobile/></ProfileSignInId.Provider>
+   {memos?<CorpCard id="profile-memos"><CorpRows><li><CorpRow href={employeeMemos} title={memoText(lang,"My memos","Mis memorandos")} chevron prefetch={false}/></li></CorpRows></CorpCard>:null}
    <EmployeeProfilePreferences lang={lang}/>
    {/* Review F2 (NV-100): "Security" only while it holds passkeys; with deletion alone it is "Account" (as on the B screen). */}
    {security?<CorpCard id="profile-security" label={passkeys?t.security:t.account}>

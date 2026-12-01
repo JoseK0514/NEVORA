@@ -96,6 +96,7 @@ export const BASE_MIGRATIONS = [
   '0089_schedule_plan_openings.sql',
   '0090_schedule_opening_reductions_and_publication.sql',
   '0091_open_shift_owner_confirmation.sql',
+  '0091_employee_memos.sql',
 ] as const;
 
 /** Applied last, in exactly this order, once the company and Owner exist:

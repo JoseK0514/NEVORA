@@ -1,7 +1,8 @@
 
 import { DEFAULT_WORDS, WORD_PRESETS, lower, type WordSlots } from "@/lib/workspace-presentation/words";
-import { Key, MagnifyingGlass, Plus, Timer, UploadSimple, UserCheck, UserMinus } from "@phosphor-icons/react/dist/ssr";
+import { Note, Key, MagnifyingGlass, Plus, Timer, UploadSimple, UserCheck, UserMinus } from "@phosphor-icons/react/dist/ssr";
 import type { Employee, Location, Position } from "@/lib/domain";
+import { memoText, ownerMemos } from "@/lib/employee-memos/model";
 import { employeeInitials } from "@/lib/employee-display";
 import { employeeTeamCopy, type TeamLang } from "./employee-team-copy";
 import { hasDirectoryFilters, type DirectoryFilters } from "@/lib/employee-directory";
@@ -16,7 +17,7 @@ import { TeamB, type TeamBPerson } from "./owner-b/team-b";
 /** How many people the People card shows before "See all" (Jose: don't overwhelm). */
 export const TEAM_SHOWN = 8;
 
-export function EmployeeDirectory({ employees, visibleEmployees, locations, filters, positions = [], recovery = true, clockerRecovery = false, canImport = false, words: wordsIn = DEFAULT_WORDS.en, showAll = false, lang = "en" }: {
+export function EmployeeDirectory({ employees, visibleEmployees, locations, filters, positions = [], recovery = true, clockerRecovery = false, canImport = false, memos = false, words: wordsIn = DEFAULT_WORDS.en, showAll = false, lang = "en" }: {
   /** The person's language (signed-in Spanish); the page passes readPortalLanguage. English by default. */
   lang?: TeamLang;
   /** Position names for each person's detail line. */
@@ -27,6 +28,7 @@ export function EmployeeDirectory({ employees, visibleEmployees, locations, filt
   clockerRecovery?: boolean;
   /** Owners see "Import a staff list" (the roster import is Owner-only). */
   canImport?: boolean;
+  memos?: boolean;
   /** Company vocabulary (B2). */
   words?: WordSlots;
   employees: readonly Employee[]; visibleEmployees: readonly Employee[];
@@ -70,9 +72,12 @@ export function EmployeeDirectory({ employees, visibleEmployees, locations, filt
   // the title already says how many (each fact once).
   const seeAll = !all && active.length > TEAM_SHOWN ? { href: "/app/employees?all=1", label: t.seeAll } : undefined;
   // Nov 14, 2026 inspection: Availability is one tap from Team (AR-9), and an Owner can import a staff list.
+  const memoTitle = memoText(lang,"Memos","Memorandos");
+  const memoDetail = memoText(lang,"Write memos and see employee history","Redacta memorandos y consulta el historial");
   const bTools = [
     { href: "/app?view=team", title: t.hoursThisWeek, detail: t.hoursThisWeekDetail, icon: "hours" as const },
     { href: "/app/availability", title: t.availability, detail: t.availabilityDetail, icon: "availability" as const },
+    ...(memos ? [{ href: ownerMemos, title: memoTitle, detail: memoDetail, icon: "memo" as const }] : []),
     ...(canImport ? [{ href: "/app/employees/import", title: t.importList, detail: t.importListDetail, icon: "import" as const }] : []),
     ...(recovery ? [{ href: "/app/account-recovery", title: t.helpSignIn, detail: clockerRecovery ? t.resetPasswordOrPin : t.resetPasswordOrSignIn, icon: "key" as const }] : []),
     ...(!all && inactiveCount ? [{ href: "/app/employees?all=1#team-inactive", title: t.inactivePeople, detail: t.noLongerActive(inactiveCount), icon: "inactive" as const }] : []),
@@ -120,6 +125,7 @@ export function EmployeeDirectory({ employees, visibleEmployees, locations, filt
           {/* Phase 8 (a.md #39): each tool leads with its circle, as on the phone and in Things to do's rail. */}
           <li><CorpRow href="/app?view=team" bold icon={<Timer className="c-ic" weight="bold" />} title={t.hoursThisWeek} detail={t.hoursThisWeekDetail} chevron /></li>
           <li><CorpRow href="/app/availability" bold icon={<UserCheck className="c-ic" weight="bold" />} title={t.availability} detail={t.availabilityDetail} chevron /></li>
+          {memos ? <li><CorpRow href={ownerMemos} bold icon={<Note className="c-ic" weight="bold" />} title={memoTitle} detail={memoDetail} chevron prefetch={false} /></li> : null}
           {canImport ? <li><CorpRow href="/app/employees/import" bold icon={<UploadSimple className="c-ic" weight="bold" />} title={t.importList} detail={t.importListDetail} chevron /></li> : null}
           {/* Board G-O-Team: one row for both ways back in. Its page resets a password and, for an Owner, links to Employee PINs. */}
           {recovery ? <li><CorpRow href="/app/account-recovery" bold icon={<Key className="c-ic" weight="bold" />} title={t.helpSignIn} detail={clockerRecovery ? t.resetPasswordOrPin : t.resetPasswordOrSignIn} chevron /></li> : null}

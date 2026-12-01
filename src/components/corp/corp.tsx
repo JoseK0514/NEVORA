@@ -222,12 +222,12 @@ export function CorpNoValue({ label = "Not available" }: { label?: string }) {
 /** Segmented control made of links (or buttons via `onSelect`). Round 2 (R12): one white thumb slides to the current
  * segment (200ms on the kit curve; no travel with reduced motion). The thumb is CSS, from --n and --i set here; the shell's
  * CorpMotion carries it across a page change that remounts the control. */
-export function CorpSegments({ label, items }: { label: string; items: { key?: string; href?: string; onSelect?: () => void; label: ReactNode; current?: boolean; ariaLabel?: string }[] }) {
+export function CorpSegments({ label, items }: { label: string; items: { key?: string; href?: string; onSelect?: () => void; label: ReactNode; current?: boolean; ariaLabel?: string; prefetch?: boolean }[] }) {
   const current = items.findIndex(item => item.current);
   const style = { "--n": items.length, "--i": Math.max(0, current) } as CSSProperties;
   return <nav className="c-seg" aria-label={label} data-slide="" data-slide-none={current < 0 ? "" : undefined} style={style}>
     {items.map((item, index) => item.href
-      ? <Link key={item.key ?? item.href} href={item.href} aria-current={item.current ? "page" : undefined} aria-label={item.ariaLabel}>{countLabel(item.label)}</Link>
+      ? <Link key={item.key ?? item.href} href={item.href} prefetch={item.prefetch} aria-current={item.current ? "page" : undefined} aria-label={item.ariaLabel}>{countLabel(item.label)}</Link>
       : <button key={item.key ?? index} type="button" aria-pressed={item.current ? "true" : "false"} aria-label={item.ariaLabel} onClick={item.onSelect}>{countLabel(item.label)}</button>)}
   </nav>;
 }

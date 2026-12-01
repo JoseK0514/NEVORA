@@ -1,5 +1,6 @@
 "use client";
 import { useState, type ReactNode } from "react";
+import { NoteIcon } from "@phosphor-icons/react/dist/ssr/Note";
 import { PlusIcon } from "@phosphor-icons/react/dist/ssr/Plus";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/ssr/MagnifyingGlass";
 import { TimerIcon } from "@phosphor-icons/react/dist/ssr/Timer";
@@ -22,7 +23,7 @@ import { BAvatar, BButtonLink, BCard, BChip, BFilters, BHero, BIcon, BList, BRow
 /** `href`: the person's page; a location Manager's rows have none (that page needs company-wide access), so they aren't links. */
 export type TeamBPerson = { id: string; name: string; detail: string; href?: string; active: boolean };
 type Filter = "all" | "working" | "late" | "off";
-export type TeamBToolIcon = "hours" | "availability" | "import" | "key" | "inactive";
+export type TeamBToolIcon = "hours" | "availability" | "import" | "key" | "inactive" | "memo";
 
 
 export function TeamB({ people, inactive, total, query, filtered, people_word, person_word, seeAll, tools, searchHidden, status, limit, right, clearHref = "/app/employees", searchPlaceholder, locationFilter, lang: langProp }: {
@@ -73,7 +74,7 @@ export function TeamB({ people, inactive, total, query, filtered, people_word, p
   // Premium pass FA (final verification A #15): Hours this week is the timer, the navigation's glyph for it (ChartBar is
   // Insights').
   const icon = (name: TeamBToolIcon) => name === "hours" ? <TimerIcon weight="bold" /> : name === "availability" ? <UserCheckIcon weight="bold" />
-    : name === "import" ? <UploadSimpleIcon weight="bold" /> : name === "key" ? <KeyIcon weight="bold" /> : <UserMinusIcon weight="bold" />;
+    : name === "memo" ? <NoteIcon weight="bold" /> : name === "import" ? <UploadSimpleIcon weight="bold" /> : name === "key" ? <KeyIcon weight="bold" /> : <UserMinusIcon weight="bold" />;
   return <BScreen>
     <BHero title={c.title} titleId="b-team-title" sub={sub} right={right ?? <BButtonLink href="/app/employees/new" kind="white" label={c.addPerson(person_word)}><PlusIcon size={17} weight="bold" aria-hidden="true" />{c.add}</BButtonLink>}>
       {locationFilter}
