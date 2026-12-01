@@ -1,7 +1,7 @@
 /* Insights (board O-Insights) at every width, in the kit's column. The full report is rendered for print only. */
 :is(#c-root, html) .c-ins .c-ins-print { display: none; }
 @media print {
-  :is(#c-root, html) .c-page.c-ins { display: block; max-width: none; padding: 0; background: #FFFFFF; }
+  :is(#c-root, html) .c-page.c-ins { display: block; max-width: none; padding: 0; background: var(--c-card); }
   :is(#c-root, html) .c-page.c-ins > :not(.c-ins-print) { display: none !important; }
   :is(#c-root, html) .c-ins .c-ins-print { display: block; }
 }
@@ -12,14 +12,14 @@
   :is(#c-root, html) .c-ins .c-ins__seg { display: none; }
   :is(#c-root, html) .c-ins .c-ins__tools { display: flex; align-items: center; gap: 8px; }
   :is(#c-root, html) .c-ins .c-ins__tools .cm-insights__button { display: inline-flex; align-items: center; gap: 8px; height: auto; min-height: 2.75rem; padding: 0 14px 0 16px;
-    border: 0; border-radius: 8px; background: #FFFFFF; box-shadow: inset 0 0 0 1px var(--c-field); color: var(--c-ink); font: 500 0.9375rem/1.25rem Inter, "Inter Fallback", -apple-system, sans-serif;
+    border: 0; border-radius: 8px; background: var(--c-card); box-shadow: inset 0 0 0 1px var(--c-field); color: var(--c-ink); font: 500 0.9375rem/1.25rem Inter, "Inter Fallback", -apple-system, sans-serif;
     letter-spacing: 0; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color var(--c-dur-press, 120ms) ease-out; }
   :is(#c-root, html) .c-ins .c-ins__tools .cm-insights__export { padding: 0 16px 0 14px; }
   :is(#c-root, html) .c-ins .c-ins__tools .cm-insights__button::after { content: none; }
   :is(#c-root, html) .c-ins .c-ins__tools .cm-insights__button > svg { flex: none; color: var(--c-grey); }
   :is(#c-root, html) .c-ins .c-ins__tools .cm-insights__export-text { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
   @media (hover: hover) and (pointer: fine) { :is(#c-root, html) .c-ins .c-ins__tools .cm-insights__button:hover { background: var(--b-hover); } }
-  :is(#c-root, html) .c-ins .c-ins__tools .cm-insights__button:active { background: #EDEEEF; transition: none; }
+  :is(#c-root, html) .c-ins .c-ins__tools .cm-insights__button:active { background: var(--c-neutral-bg); transition: none; }
   :is(#c-root, html) .c-ins .c-ins__tools .cm-insights__button:focus-visible { outline: 2px solid var(--c-teal); outline-offset: 2px; }
   /* The menus: cool greys, the kit's 8px radius inside a 12px panel, opening under their button towards the page. */
   :is(#c-root, html) .c-ins .c-ins__tools .cm-insights__menu { border: 0; border-radius: 12px; box-shadow: 0 0 0 1px rgb(16 24 32 / .06), 0 8px 24px -4px rgb(16 24 32 / .14); color: var(--c-ink); }
@@ -43,15 +43,8 @@
 :is(#c-root, html) .c-ins .c-ins__title { font-size: 1.0625rem; line-height: 1.375rem; font-weight: 600; }
 :is(#c-root, html) .c-ins .c-ins__state { margin: 4px 0 0; font-size: 0.9375rem; line-height: 1.25rem; color: var(--c-ink2); }
 :is(#c-root, html) .c-ins [role="status"] + .c-btn { margin-top: 12px; }
-:is(#c-root, html) .c-ins .c-ins__labor { display: flex; align-items: baseline; gap: 8px; padding: 14px 16px 0; }
-/* Rule 4: the number and its context at one size ("24 h 7 min", "24 h 7 min of 30 h planned"). */
-:is(#c-root, html) .c-ins .c-ins__labor { flex-wrap: wrap; gap: 0 6px; }
-:is(#c-root, html) .c-ins .c-ins__labor :is(b, span) { font-size: 1.25rem; line-height: 1.625rem; font-weight: 600; letter-spacing: -0.36px; color: var(--c-ink); }
-/* R1: the key figure is 20/26 600; its context sits at the same size, quieter (rule 4: never a big number and a small one). */
-:is(#c-root, html) .c-ins .c-ins__labor span { font-weight: 400; color: var(--c-ink2); }
-:is(#c-root, html) .c-ins .c-ins__labor:last-child { padding-bottom: 14px; }
-:is(#c-root, html) .c-ins .c-ins__bar { display: block; height: 6px; margin: 10px 16px 16px; overflow: hidden; border-radius: 3px; background: var(--c-neutral-bg); }
-:is(#c-root, html) .c-ins .c-ins__bar > span { display: block; height: 100%; border-radius: 3px; background: var(--c-teal); }
+:is(#c-root, html) .c-ins .c-ins__labor { padding: 14px 16px; }
+:is(#c-root, html) .c-ins .c-ins__labor b { font-size: 1.25rem; line-height: 1.625rem; font-weight: 600; letter-spacing: -0.36px; color: var(--c-ink); }
 :is(#c-root, html) .c-ins .c-ins__link { display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: 0 16px; box-shadow: inset 0 1px 0 var(--c-line); color: var(--c-teal); font-size: 0.9375rem; line-height: 1.25rem; font-weight: 600; }
 :is(#c-root, html) .c-ins .c-ins__aside { font-size: 0.8125rem; line-height: 1.125rem; color: var(--c-grey); }
 :is(#c-root, html) .c-ins .c-ins__chart { display: grid; grid-template-columns: repeat(var(--c-bars, 7), minmax(0, 1fr)); gap: 8px; align-items: end; height: 176px; padding: 16px 16px 12px; }
@@ -59,33 +52,51 @@
 :is(#c-root, html) .c-ins .c-ins__col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; height: 100%; min-width: 0; }
 :is(#c-root, html) .c-ins .c-ins__col small { font-size: 0.8125rem; line-height: 1rem; color: var(--c-ink2); }
 :is(#c-root, html) .c-ins .c-ins__col i { display: block; width: 100%; max-width: 32px; min-height: 2px; border-radius: 4px 4px 0 0; background: var(--c-teal); }
-:is(#c-root, html) .c-ins .c-ins__col i.c-ins__zero { min-height: 0; height: 2px; border-radius: 1px; background: #EDEEEF; }
+:is(#c-root, html) .c-ins .c-ins__col i.c-ins__zero { min-height: 0; height: 2px; border-radius: 1px; background: var(--c-neutral-bg); }
 :is(#c-root, html) .c-ins .c-ins__col em { min-height: 16px; font-style: normal; font-size: 0.8125rem; line-height: 1rem; color: var(--c-grey); }
-:is(#c-root, html) .c-ins .c-ins__counted { border-radius: 12px; background: #FFFFFF; box-shadow: 0 0 0 1px var(--c-ring); }
+:is(#c-root, html) .c-ins .c-ins__counted { border-radius: 12px; background: var(--c-card); box-shadow: 0 0 0 1px var(--c-ring); }
 :is(#c-root, html) .c-ins .c-ins__counted summary { display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 0 16px; color: var(--c-teal); font-size: 0.9375rem; line-height: 1.25rem; font-weight: 600; list-style: none; cursor: pointer; }
 :is(#c-root, html) .c-ins .c-ins__counted summary::-webkit-details-marker { display: none; }
 :is(#c-root, html) .c-ins .c-ins__counted[open] summary .c-ic { transform: rotate(180deg); }
 :is(#c-root, html) .c-ins .c-ins__counted ul { margin: 0; padding: 0 16px 0 32px; list-style: disc; font-size: 0.8125rem; line-height: 1.125rem; color: var(--c-ink2); }
 :is(#c-root, html) .c-ins .c-ins__counted li + li { margin-top: 6px; }
 :is(#c-root, html) .c-ins .c-ins__counted p { margin: 10px 16px 14px; font-size: 0.8125rem; line-height: 1.125rem; color: var(--c-grey); }
+:is(#c-root, html) .c-ins .c-ins__request-count { --ins-request-inset: var(--b-inset); }
+:is(#c-root, html) .c-ins .c-ins__request-count + .c-ins__request-count { border-top: 1px solid var(--b-line); }
+:is(#c-root, html) .c-ins .c-ins__request-count summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 3.25rem;
+  padding: 8px var(--ins-request-inset);
+  color: var(--b-teal);
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+:is(#c-root, html) .c-ins .c-ins__request-count summary::-webkit-details-marker { display: none; }
+:is(#c-root, html) .c-ins .c-ins__request-count summary:focus-visible { outline: var(--b-focus-width) solid var(--b-focus); outline-offset: calc(-1 * var(--b-focus-width)); }
+:is(#c-root, html) .c-ins .c-ins__request-count summary:active { background: var(--b-press-tint); }
+:is(#c-root, html) .c-ins .c-ins__request-count[open] summary .c-ic { transform: rotate(180deg); }
+:is(#c-root, html) .c-ins .c-ins__request-count summary strong { color: var(--b-ink); }
+:is(#c-root, html) .c-ins .c-ins__request-count p { margin: 0; padding: 0 var(--ins-request-inset) 12px; color: var(--b-grey); }
+:is(#c-root, html) .c-ins .c-ins__request-count :is(.c-row__title, .c-row__detail) { white-space: normal; overflow-wrap: anywhere; }
+@media (min-width: 768px) {
+  :is(#c-root, html) .c-ins .c-ins__request-count { --ins-request-inset: var(--b-inset-wide); }
+}
+@media (hover: hover) and (pointer: fine) {
+  :is(#c-root, html) .c-ins .c-ins__request-count summary:hover { background: var(--b-hover); }
+}
 :is(#c-root, html) .c-ins .c-card__aside button.c-link { min-height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
 /* Hours by person names the person whose hours these are: a long name wraps rather than being cut off (reflow). */
 :is(#c-root, html) .c-ins #ins-people .c-row__title { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
-/* A stat's label wraps on a narrow phone rather than running into the next column. Nov 1 upscale: figures are numbers or
- * the kit's grey "—"; why a figure is missing is one 13px line under the figures. */
-:is(#c-root, html) .c-ins #ins-attendance :is(.c-stat__label, .c-stat__value) { white-space: normal; overflow: visible; }
-:is(#c-root, html) .c-ins #ins-attendance .c-ins__reason { margin: 0; padding: 0 16px 14px; font-size: 0.8125rem; line-height: 1.125rem; color: var(--c-grey); }
-/* A narrow phone: the attendance labels may take two lines; the numbers stay on one baseline. */
-@media (max-width: 359px) {
-  :is(#c-root, html) .c-ins #ins-attendance .c-stat { display: flex; flex-direction: column; justify-content: space-between; }
-}
 /* Every tap answers (phone P4). */
-:is(#c-root, html) .c-ins .c-ins__counted summary { -webkit-tap-highlight-color: transparent; transition: opacity 150ms ease-out; }
+:is(#c-root, html) .c-ins .c-ins__counted summary { -webkit-tap-highlight-color: transparent; }
+@media (prefers-reduced-motion: no-preference) {
+  :is(#c-root, html) .c-ins .c-ins__counted summary { transition: opacity var(--b-dur-press) var(--b-ease-out); }
+}
 :is(#c-root, html) .c-ins .c-ins__counted summary:active { opacity: .55; transition: none; }
-/* Review B5 (NV-072): over plan, the planned part (teal) then the excess (amber), side by side. */
-:is(#c-root, html) .c-ins .c-ins__bar[data-over] { display: flex; }
-:is(#c-root, html) .c-ins .c-ins__bar[data-over] > span { flex: none; border-radius: 3px 0 0 3px; }
-:is(#c-root, html) .c-ins .c-ins__bar[data-over] > .c-ins__bar-over { flex: 1 1 auto; border-radius: 0 3px 3px 0; background: #E9A23B; }
 /* Phase 7 (Nov 17, 2026; UI-7, RA-21): reduced motion. The feedback above still shows; it no longer fades. */
 @media (prefers-reduced-motion: reduce) {
   :is(#c-root, html) .c-ins .c-ins__tools .cm-insights__button, :is(#c-root, html) .c-ins .c-ins__counted summary { transition: none; }
@@ -98,19 +109,11 @@
 :is(#c-root, html) .c-ins .c-ins__chart { --c-ins-gap: 8px; gap: var(--c-ins-gap); }
 :is(#c-root, html) .c-ins .c-ins__chart[data-dense] { --c-ins-gap: 2px; }
 :is(#c-root, html) .c-ins .c-ins__pair { position: relative; }
-:is(#c-root, html) .c-ins .c-ins__pair::after { content: ""; position: absolute; left: calc(var(--c-ins-gap) / -2); right: calc(var(--c-ins-gap) / -2); bottom: -1px; height: 1px; background: var(--b-line, #E3E5E6); pointer-events: none; }
-:is(#c-root, html) .c-ins .c-ins__keys .c-ins__keynote { color: var(--b-grey, #6A7176); }
-:is(#c-root, html) .c-ins #ins-attendance .c-ins__check { padding: 0 16px 14px; }
-:is(#c-root, html) .c-ins #ins-attendance .c-ins__check:last-child { padding-bottom: 16px; }
+:is(#c-root, html) .c-ins .c-ins__pair::after { content: ""; position: absolute; left: calc(var(--c-ins-gap) / -2); right: calc(var(--c-ins-gap) / -2); bottom: -1px; height: 1px; background: var(--b-line, var(--c-line)); pointer-events: none; }
+:is(#c-root, html) .c-ins .c-ins__keys .c-ins__keynote { color: var(--b-grey, var(--c-grey)); }
 @layer nv-b {
-  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-ins #ins-attendance .c-stat:not(#pc1):not(#pc2):not(#pc3):not(#pc4):not(#pc5):not(#pc6):not(#pc7) { padding-top: 0 !important; }
   @media (max-width: 767px) {
-    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-ins :is(.c-ins__labor, .c-ins__chart, .c-ins__counted summary, .c-stats, #ins-attendance .c-ins__check):not(#pc1):not(#pc2):not(#pc3):not(#pc4):not(#pc5):not(#pc6):not(#pc7) { padding-left: var(--b-inset) !important; padding-right: var(--b-inset) !important; }
-    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-ins .c-ins__bar:not(#pc1):not(#pc2):not(#pc3):not(#pc4):not(#pc5):not(#pc6):not(#pc7) { margin-left: var(--b-inset) !important; margin-right: var(--b-inset) !important; }
-    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-ins .c-stats > .c-stat:first-child:not(#pc1):not(#pc2):not(#pc3):not(#pc4):not(#pc5):not(#pc6):not(#pc7) { padding-left: 0 !important; }
-  }
-  @media (min-width: 768px) {
-    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-ins #ins-attendance .c-ins__check:not(#pc1):not(#pc2):not(#pc3):not(#pc4):not(#pc5):not(#pc6):not(#pc7) { padding-left: var(--b-inset-wide) !important; padding-right: var(--b-inset-wide) !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-ins :is(.c-ins__labor, .c-ins__chart, .c-ins__counted summary):not(#pc1):not(#pc2):not(#pc3):not(#pc4):not(#pc5):not(#pc6):not(#pc7) { padding-left: var(--b-inset) !important; padding-right: var(--b-inset) !important; }
   }
 }
 

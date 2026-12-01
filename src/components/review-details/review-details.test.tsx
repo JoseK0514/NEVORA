@@ -21,7 +21,7 @@ rs.mock("@/app/app/requests/actions", () => ({ reviewTimeOffAction: async () => 
 rs.mock("@/components/leave-staffing/use-leave-staffing", () => ({ useLeaveStaffing: () => ({ state: { status: "loading" } }) }));
 const { OwnerHomeCorp } = await import("../owner-home-corp");
 const { ThingsToDoPage } = await import("../manager-inbox-corp");
-const { CorpReportsView } = await import("../reports");
+const { CorpReportsView, ReportsView } = await import("../reports");
 const { ScheduleCoverageLine } = await import("../schedule-coverage-line");
 const { CoverageFigures } = await import("../coverage-minutes/coverage-minutes");
 
@@ -301,14 +301,22 @@ describe("U09: Reports, scheduled against recorded by day", () => {
     expect(text(html)).not.toMatch(/published schedule|Scheduled time not available/);
     expect(text(html)).toContain("Mon, Sep 21: 8 h recorded Tue");
   });
-  it("cover requests are a history of what was seen, with the empty and the unread cases told apart", () => {
-    const seen = text(view(projectReports(source([]))));
-    expect(seen).toContain("Cover requests filled 1 of 3 seen");
-    expect(seen).toContain(t.coverSeenExplain);
-    const noneSeen = text(view(projectReports(source([], undefined, []))));
+  it("the full report distinguishes observed coverage requests from empty and unclassified history", () => {
+    const full = (report: ReturnType<typeof projectReports>) =>
+      text(renderToStaticMarkup(<ReportsView report={report} state="ready" />));
+
+    const observed = projectReports(source([]));
+    expect(observed.coverageReliability).toMatchObject({ observedCoverageRequests: 3, completedCoverageRequests: 1 });
+    expect(full(observed)).toContain("1 of 3 coverage requests seen in this period were filled.");
+    expect(full(observed)).toContain(observed.coverageReliability.definition);
+    expect(view(observed)).not.toContain("coverage requests seen in this period were filled");
+
+    const noneSeen = full(projectReports(source([], undefined, [])));
     expect(noneSeen).toContain("No one asked for cover this period.");
-    expect(noneSeen).not.toContain("Cover requests filled 0");
-    const unread = text(view(projectReports(source([], undefined, [{ ...change("C9", "X9", "CREATED"), kind: "UNKNOWN" }]))));
-    expect(unread).toContain("1 older shift change could not be read, so there may be more.");
+    expect(noneSeen).not.toContain("0 of 0 coverage requests");
+
+    const unread = projectReports(source([], undefined, [{ ...change("C9", "X9", "CREATED"), kind: "UNKNOWN" }]));
+    expect(unread.coverageReliability.unclassifiedEvents).toBe(1);
+    expect(full(unread)).toContain("1 older change couldn’t be classified.");
   });
 });

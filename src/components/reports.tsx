@@ -7,7 +7,7 @@ import type React from 'react';
 import type {CSSProperties} from 'react';
 import Link from 'next/link';
 import {Temporal} from '@js-temporal/polyfill';
-import {projectReports,type PeriodReports,type ReportHours} from '@/lib/reports/project';
+import {projectReports,type PeriodReports,type ReportHours,type ReportRequest} from '@/lib/reports/project';
 import {formatRecordedHours,parsePeriod,projectTimecard,type Period} from '@/lib/timecards/project';
 import {formatDateRange,formatDisplayDate} from '@/lib/date-utils';
 import {dateRange,dateRangeText,durationSentence,minutesFromNanoseconds} from '@/lib/duration-format';
@@ -25,12 +25,10 @@ import {InfoIcon} from '@phosphor-icons/react/dist/ssr/Info';
 import {Avatar,Card,KitLink,Row,Rows,StatGrid,Status,Tile,type KitTone} from './kit/kit';
 import {keepWhole} from '../lib/keep-whole';
 import {CaretRightIcon} from '@phosphor-icons/react/dist/ssr/CaretRight';
-import { CorpBody,CorpButton,CorpButtonLink,CorpCard,CorpLink,CorpNav,CorpPage,CorpPill,CorpRow,CorpRows,CorpStats,CorpTitle } from './corp/corp';
+import { CorpBody,CorpButton,CorpButtonLink,CorpCard,CorpLink,CorpNav,CorpPage,CorpRow,CorpRows,CorpTitle } from './corp/corp';
 import './reports-corp.css';
 import {scheduledDays} from '@/lib/reports/scheduled-days';
 import {reviewCopy} from './review-details/copy';
-import {BCallout} from './owner-b/b-kit';
-import {Explain} from './review-details/explain';
 import {usePortalLang} from '@/lib/i18n/portal-lang';
 import {REPORTS_COPY,type ChangeEvent,type ChangeWhat,type ReportMode,type ReportState,type ReportsCopy} from './reports-messages';
 /** access_lost: signed out (sign in again). not_allowed: signed in without access to insights (QA A3-06). */
@@ -309,6 +307,18 @@ function useChartWeekdayFit(spanish: boolean, report: PeriodReports | null) {
  return { chart, compact };
 }
 
+function RequestCount({title,basis,empty,requests,copy:c}:{title:string;basis:string;empty:string;requests:ReportRequest[];copy:ReportsCopy}){
+ const count=new Set(requests.map(request=>request.employeeId)).size;
+ const sorted=[...requests].sort((a,b)=>a.date.localeCompare(b.date)||a.employeeName.localeCompare(b.employeeName,c.locale)||a.id.localeCompare(b.id));
+ return <details className="c-ins__request-count">
+  <summary><span>{title}</span><strong className="c-num">{count.toLocaleString(c.locale)}</strong><CaretDownIcon className="c-ic c-ic--s" weight="bold" aria-hidden="true"/></summary>
+  <p>{basis}</p>
+  {sorted.length?<CorpRows>{sorted.map(request=><li key={request.id}><CorpRow title={request.employeeName}
+   detail={[request.endDate===request.date?displayDate(request.date,c.locale):displayRange(request.date,request.endDate,c.locale),request.locationName].filter(Boolean).join(' · ')}
+   value={statusText(c.requestStatus,request.status)}/></li>)}</CorpRows>:<p>{empty}</p>}
+ </details>;
+}
+
 export function CorpReportsView({report,state,period,onRetry}:{report:PeriodReports|null;state:State;period?:Period;onRetry?:()=>void}){
  const {c,rv:t}=useCopy(),locale=c.locale;
  const spanish = locale === 'es-PR';
@@ -324,24 +334,7 @@ export function CorpReportsView({report,state,period,onRetry}:{report:PeriodRepo
    {state==='access_lost'?<CorpButtonLink href="/login" kind="secondary" size="md">{c.signIn}</CorpButtonLink>:null}</CorpBody></CorpCard>;
  }
  const recorded=BigInt(report.summary.recordedNanoseconds);
- const planned=report.planCoverage.state==='complete'&&report.scheduleVsActual.every(r=>r.scheduledNanoseconds!==null)
-  ?report.scheduleVsActual.reduce((sum,r)=>sum+BigInt(r.scheduledNanoseconds??'0'),BigInt(0)):null;
- const gap=planned!==null?planned-recorded:null;
- const percent=planned&&planned>BigInt(0)?Math.min(100,Number(recorded*BigInt(100)/planned)):0;
- const offDays=timeOffDays(report);
- const late=report.attendance.groups.reduce((total,group)=>total+group.observations.filter(o=>o.kind==='CLOCK_IN_AFTER_SCHEDULE_START').length,0);
- const cover=report.coverageReliability;
- const lateKnown=report.attendance.state==='ready'||late>0;
- // Nov 14 inspection: the reason under an empty figure is one short line that says why it is empty (the same words
- // the printed report uses). The figure slot keeps the kit's grey dash: words there would wrap at figure size.
- // Phase 4 (U09): cover requests are a history of what was seen in the period. None seen is said as such, and older
- // changes that could not be read mean there may be more; neither is a full staffing figure.
- // Phase 8 (a.md #32, b.md #30): the line names how many clock-ins could not be compared (the read lists each one), or
- // whose clock-ins could not be read, instead of "some".
- const unmatched=new Set(report.attendance.limitations.map(item=>item.entryId)).size,unread=report.attendance.unavailableEmployeeIds.length;
- const lateReason=report.attendance.state==='ready'?null:
-  [unmatched?c.notCompared(unmatched):null,unread?c.notRead(unread):null].filter(Boolean).join(' ')||c.someNotCompared;
- const coverReasons=[cover.observedCoverageRequests?null:t.coverNoneSeen,cover.unclassifiedEvents?t.coverUnread(cover.unclassifiedEvents):null].filter((line):line is string=>!!line);
+ const callouts=report.callouts.filter(request=>request.status!=='CANCELLED');
  const days=wholeWeek(recordedByDay(report),report.period);
  // Phase 4 (U09, OW-026): the published schedule's time per day, behind each day's recorded bar. Sparse: a day in the
  // period with no row has no published schedule (no bar, and the line under the chart names it); never a zero.
@@ -353,30 +346,12 @@ export function CorpReportsView({report,state,period,onRetry}:{report:PeriodRepo
  const unconfirmed=plan?[...plan].filter(([,day])=>day.state==='unconfirmed').map(([date])=>date):[];
  const named=(dates:string[])=>dates.length<=3?dates.map(date=>dayLabel(date,locale)).join(', '):c.days(dates.length);
  return <>
-  <CorpCard id="ins-labor" label={c.recordedIncludingBreaks} footer={<CorpLink href={timecardsHref(report.period)}>{c.reviewTimecards}</CorpLink>} aside={gap!==null&&gap!==BigInt(0)?<CorpPill tone={gap>BigInt(0)?'neutral':'amber'}>{gap>BigInt(0)?c.underPlan(spoken(gap)):c.overPlan(spoken(gap))}</CorpPill>:undefined}>{/* Review B5 (NV-072): over plan is an amber chip */}
-   <div className="c-ins__labor"><b className="c-num">{spoken(recorded)}</b>{planned!==null?<span className="c-num">{c.ofPlanned(spoken(planned))}</span>:null}</div>
-   {/* Review B5 (NV-072): over plan, the planned part is teal and the excess amber (the bar never looks calm and full). */}
-   {planned!==null?gap!==null&&gap<BigInt(0)&&recorded>BigInt(0)
-    ?<span className="c-ins__bar" data-over="" aria-hidden="true"><span style={{width:`${Number(planned*BigInt(100)/recorded)}%`}}/><span className="c-ins__bar-over"/></span>
-    :<span className="c-ins__bar" aria-hidden="true"><span style={{width:`${percent}%`}}/></span>:null}
+  <CorpCard id="ins-labor" label={c.recordedIncludingBreaks} footer={<CorpLink href={timecardsHref(report.period)}>{c.reviewTimecards}</CorpLink>}>
+   <div className="c-ins__labor"><b className="c-num">{spoken(recorded)}</b></div>
   </CorpCard>
-  <CorpCard id="ins-attendance" label={c.attendance}>
-   {/* Nov 1 upscale (review S14): a figure slot never holds words. A zero is "0"; a figure the period can't give is the
-     kit's grey "—", and the reason is one 13px line under the figures. Figures are ink (R3). */}
-   {/* Review Nov 11 (OW-026): a figure the period cannot give is left out (it was a tile holding a grey dash); the line
-     under the figures still says why it is missing. Time off always has a figure, so the card is never empty. */}
-   <CorpStats items={[
-    ...(lateKnown?[{label:c.lateClockIns,value:late}]:[]),
-    ...(cover.observedCoverageRequests?[{label:t.coverSeen,value:t.coverSeenValue(cover.completedCoverageRequests,cover.observedCoverageRequests)}]:[]),
-    {label:c.approvedTimeOffDates,value:offDays},
-   ]}/>
-   {/* Polish (Nov 20, 2026): clock-ins that could not be compared are something to check, so the sentence is the kit's
-     amber note (it was a grey line under a lone figure); the quieter facts about cover stay a grey line. */}
-   {lateReason?<div className="c-ins__check"><BCallout tone="amber" icon="check" title={lateReason.replace(/\.$/,'')}>{c.lateIncomplete}</BCallout></div>:null}
-   <p className="c-ins__reason">{c.timeOffDatesDefinition}</p>
-   {coverReasons.length?<p className="c-ins__reason">{coverReasons.join(' ')}</p>:null}
-   {/* Phase 8 (a.md #32): the explanation is for the cover figure, so it shows only beside it (one explainer per card). */}
-   {cover.observedCoverageRequests?<div className="c-ins__explain"><Explain text={t.coverSeenExplain} label={t.explain}/></div>:null}
+  <CorpCard id="ins-requests" ariaLabel={c.requestActivity}>
+   <RequestCount title={c.peopleCalledOff} basis={c.calledOffBasis} empty={c.noCalloutsInPeriod} requests={callouts} copy={c}/>
+   <RequestCount title={c.peopleRequestedTimeOff} basis={c.timeOffSubmittedBasis} empty={c.noTimeOffSubmitted} requests={report.timeOffSubmitted} copy={c}/>
   </CorpCard>
   {/* R13: the period's total is said once, in Recorded time; this card shows how it falls across the days. */}
   <CorpCard id="ins-days" label={c.hoursByDay}>
@@ -540,6 +515,7 @@ export function Reports({initialPeriod,today,christmasBonus=true}:{initialPeriod
  },[period]);
  const changed=draft.startDate!==period.startDate||draft.endDate!==period.endDate;
  const busy=state==='loading'||state==='reconnecting';
+ const applyingPeriod=busy&&!changed;
  // IS-B26: an export failure comes into view above the tab bar.
  useEffect(()=>{if(notice&&notice!==PERIOD_ERROR)document.getElementById?.('report-export-error')?.scrollIntoView?.({block:'nearest'});},[notice]);
  const presets=presetPeriods(today);
@@ -572,14 +548,14 @@ export function Reports({initialPeriod,today,christmasBonus=true}:{initialPeriod
  // Release 1 (board O-Insights): back to More, the period, then the cards in the kit's column. The full report stays
  // rendered for Print / Save PDF only (print shows it; the screen shows the board's cards).
  const custom_=mode==='custom'?<CorpCard id="ins-custom" label={c.customPeriod} aside={c.oneTo31}>
-  <form className="c-ins__custom" onSubmit={e=>{e.preventDefault();try{setPeriod(parsePeriod(draft.startDate,draft.endDate));setNotice('');}catch{setNotice(PERIOD_ERROR);document.getElementById?.('report-first-day')?.focus();}}}>
+  <form className="c-ins__custom" onSubmit={e=>{e.preventDefault();if(applyingPeriod)return;try{setPeriod(parsePeriod(draft.startDate,draft.endDate));setNotice('');}catch{setNotice(PERIOD_ERROR);document.getElementById?.('report-first-day')?.focus();}}}>
    <div className="c-field__row">
     <div className="c-field"><label className="c-field__label" htmlFor="report-first-day">{c.firstDay}</label><input id="report-first-day" className="c-in" type="date" value={draft.startDate} required aria-invalid={notice===PERIOD_ERROR||undefined} aria-describedby={notice===PERIOD_ERROR?"report-period-error report-period-context":"report-period-context"} onChange={e=>setDraft({...draft,startDate:e.target.value})}/></div>
     <div className="c-field"><label className="c-field__label" htmlFor="report-last-day">{c.lastDay}</label><input id="report-last-day" className="c-in" type="date" value={draft.endDate} required aria-invalid={notice===PERIOD_ERROR||undefined} aria-describedby={notice===PERIOD_ERROR?"report-period-error report-period-context":"report-period-context"} onChange={e=>setDraft({...draft,endDate:e.target.value})}/></div>
    </div>
    {notice===PERIOD_ERROR&&<p className="c-error" id="report-period-error" role="alert">{c.periodError}</p>}
    <p className="c-ins__applied" id="report-period-context"><span>{c.appliedPeriod}</span>{keepWhole(locale==='en-US'?periodLabel(period):displayRange(period.startDate,period.endDate,locale))}{changed&&<strong>{c.datesChanged}</strong>}</p>
-   <button className="c-btn c-btn--full c-btn--md" type="submit" aria-busy={busy||undefined}>{busy?c.loading:c.viewPeriod}</button>
+   <button className="c-btn c-btn--full c-btn--md" type="submit" aria-busy={applyingPeriod||undefined} disabled={applyingPeriod}>{applyingPeriod?c.loading:c.viewPeriod}</button>
   </form>
  </CorpCard>:null;
  const page=<CorpPage className="c-ins" labelledBy="ins-title">

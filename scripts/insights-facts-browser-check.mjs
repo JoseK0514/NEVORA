@@ -25,7 +25,11 @@ import {projectReports} from './src/lib/reports/project';
 import {PortalLangProvider} from './src/lib/i18n/portal-lang';
 ${styles.map(p=>`import ${JSON.stringify(p)};`).join('\n')}
 ${fixture}
-const source={...report,attendance:{...report.attendance,state:'limited',groups:[{entryId:'T1',employeeId:'E1',locationId:'L1',sourceVersion:1,observations:[{kind:'CLOCK_IN_AFTER_SCHEDULE_START'}]}],limitations:[{entryId:'T2'}],unavailableEmployeeIds:['E2']},timeOff:[{id:'off1',kind:'TIME_OFF',employeeId:'E1',employeeName:'Ana Rivera',status:'APPROVED',date:day,endDate:day,createdAt:report.observedAt,locationId:null}]};
+const request={employeeId:'E1',employeeName:'Ana Rivera',status:'APPROVED',createdAt:day+'T12:00:00Z',locationId:'L1',locationName:'Condado'};
+const source={...report,
+ callouts:[{...request,id:'callout1',kind:'CALLOUT',date:day,endDate:day},{...request,id:'callout2',kind:'CALLOUT',status:'CANCELLED',employeeId:'E2',employeeName:'Luis Ortiz',date:day,endDate:day}],
+ timeOffSubmitted:[{...request,id:'off1',kind:'TIME_OFF',date:'2026-10-06',endDate:'2026-10-06'},{...request,id:'off2',kind:'TIME_OFF',date:'2026-10-08',endDate:'2026-10-08'}],
+};
 const lang=new URLSearchParams(location.search).get('lang')||'en';
 createRoot(document.getElementById('app')).render(<PortalLangProvider lang={lang}><div className="app-shell nevora-portal" data-nv-b="" data-role="OWNER"><aside className="sidebar" aria-hidden="true"/><div className="app-main"><main className="page-frame"><div className="c-page c-ins"><CorpReportsView report={source} state="ready"/></div></main></div></div></PortalLangProvider>);
 `,resolveDir:root,loader:'tsx'},bundle:true,write:false,outdir:'/tmp/nevora-insights-facts',format:'iife',jsx:'automatic',define:{'process.env':'{}'},loader:{'.ttf':'dataurl','.woff2':'dataurl','.woff':'dataurl','.png':'dataurl','.svg':'dataurl'},plugins:[{name:'fixture-next',setup(b){
@@ -42,14 +46,28 @@ try {for(const [engine,type] of Object.entries({chromium,webkit})){const browser
  await page.locator('#ins-labor').waitFor();
  await page.getByRole('heading',{name:lang==='en'?'Recorded time, including breaks':'Tiempo registrado, incluidos los descansos',exact:true}).waitFor();
  assert.match(await page.locator('.c-ins__labor b').innerText(),/^8\s*h$/);
- assert.equal(await page.locator('#ins-attendance dd').first().innerText(),'1');
- for(const fact of lang==='en'?['Approved time-off dates','Each date counts once per request, including partial days.','Only clock-ins that could be compared are counted.']:['Fechas de días libres','Cada fecha aprobada cuenta una vez por solicitud, aunque sea parte del día.','Solo se cuentan las entradas que se pudieron comparar.']) assert(await page.getByText(fact,{exact:true}).isVisible());
- const notice=await page.locator('.c-ins__check').innerText();assert.match(notice,lang==='en'?/1 clock.in couldn’t be compared/:/1 entrada no se pudo comparar/);assert.match(notice,lang==='en'?/1 person’s clock.ins couldn’t be read/:/entradas de 1 persona/);
+ const disclosures=page.locator('#ins-requests details');
+ const labels=lang==='en'?[
+  'People who called off','People who requested time off',
+ ]:['Personas que avisaron que no podían trabajar','Personas que solicitaron días libres'];
+ assert.equal(await disclosures.count(),2);
+ for(const [index,label] of labels.entries()){
+  const disclosure=disclosures.nth(index);
+  const summary=disclosure.locator('summary');
+  assert.equal(await summary.locator('span').innerText(),label);
+  assert.equal(await summary.locator('strong').innerText(),'1');
+  assert.equal(await disclosure.getAttribute('open'),null);
+  await summary.press('Enter');
+  await disclosure.getByText('Ana Rivera',{exact:true}).first().waitFor();
+  assert.equal(await disclosure.getByText('Ana Rivera',{exact:true}).count(),index+1);
+  assert.equal(await disclosure.getByText('Luis Ortiz',{exact:true}).count(),0);
+  if(index===1)assert.equal(await disclosure.getByText(lang==='en'?/Oct (6|8)/:/[68] oct/i).count(),2);
+ }
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'No horizontal overflow');
- const geometry=await page.locator('#ins-labor h2,#ins-attendance .c-stat:last-child dt,.c-ins__reason,.c-ins__check').evaluateAll(nodes=>nodes.map(el=>({text:el.textContent,width:el.getBoundingClientRect().width,scrollWidth:el.scrollWidth,clientWidth:el.clientWidth})));
+ const geometry=await page.locator('#ins-labor h2,#ins-requests summary span,#ins-requests details > p').evaluateAll(nodes=>nodes.map(el=>({text:el.textContent,width:el.getBoundingClientRect().width,scrollWidth:el.scrollWidth,clientWidth:el.clientWidth})));
  await writeFile(resolve(out,`${engine}-${lang}-${width}-geometry.json`),JSON.stringify(geometry,null,2));
  await page.screenshot({path:resolve(out,`${engine}-${lang}-${width}.png`),fullPage:true});
  assert(geometry.every(item=>item.scrollWidth<=item.clientWidth+1),'All changed text fits its box');
- assert.deepEqual(errors,[]);results.push({engine,lang,width,status:'pass',notice,geometry,errors});await page.close();
+ assert.deepEqual(errors,[]);results.push({engine,lang,width,status:'pass',geometry,errors});await page.close();
  }}finally{await browser.close();}}}finally{server.close();await writeFile(resolve(out,'browser.json'),JSON.stringify({scope:'Actual CorpReportsView + application styles, fictional projected report; component render, not authenticated route acceptance',results},null,2)+'\n');}
 console.log(JSON.stringify({status:'pass',cells:results.length,out}));
