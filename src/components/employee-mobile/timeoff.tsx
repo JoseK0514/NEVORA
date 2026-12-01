@@ -13,8 +13,8 @@ import {CalendarBlankIcon} from '@phosphor-icons/react/dist/ssr/CalendarBlank';
 import {ClockIcon} from '@phosphor-icons/react/dist/ssr/Clock';
 import {BCallout,BState} from '../owner-b/b-kit';
 import {TimeOffB,TimeOffStateB} from '../employee-b/timeoff-b';
-import {parsePlanningCommand,type PlanningRequest,type PlanningCommand} from '@/lib/employee-planning';
-import {saveEmployeePlanningAction,checkEmployeePlanningAction} from '@/app/app/employee-planning/actions';
+import {parsePlanningCommand,planningRequestId,type PlanningRequest,type PlanningCommand} from '@/lib/employee-planning';
+import {saveEmployeePlanningAction,checkEmployeePlanningAction,checkEmployeeTimeOffSubmissionAction} from '@/app/app/employee-planning/actions';
 import {formatTime,isValidIsoDate} from '@/lib/date-utils';
 import {useMobileLang} from './mobile-lang';
 import {timeText} from './mobile-format';
@@ -47,8 +47,10 @@ export function EmployeeTimeOff({authority,selection,filter,intakeOpen=true}:{au
  const lang=useMobileLang(),t=timeoffCopy[lang],e=t.errors;
  const panel=usePlanning(authority,'timeoff',selection),read=panel.read?.view==='timeoff'?panel.read:null;
  const [draft,setDraft]=useState<Draft>(empty),[operation,setOperation]=useState(()=>new PlanningOperation()),id=useRef<string|null>(null),[withdrawals]=useState(()=>new PlanningOperations());
+ const storageKey='nevora:timeoff:submission:'+authority,restoredStorage=useRef(false);
  const [errors,setErrors]=useState<{message:string;field:string}[]>([]),errorId=useId(),form=useRef<HTMLFormElement>(null),receipt=useRef<HTMLHeadingElement>(null);
- const {pending,uncertain,complete}=usePlanningOperation(operation),locked=pending||uncertain||complete;
+ const {pending,uncertain,complete,result}=usePlanningOperation(operation);
+ const recoveryOnly=operation.restored&&result?.state!=='missing',locked=pending||uncertain||complete||recoveryOnly;
  // Review F2 (NV-112): each problem sits under its own field (From and To each get theirs), all marked at once.
  const setError=(value:{message:string;field:string}|null)=>setErrors(value?[value]:[]);
  const errorFor=(name:string)=>errors.find(item=>item.field===name);
@@ -56,10 +58,25 @@ export function EmployeeTimeOff({authority,selection,filter,intakeOpen=true}:{au
  const listHref=timeOffListHref(filter),isNew=selection==='new',isList=selection==='list';
  const returnToList=!isList && isTimeOffListFilter(filter);
  const row=read?.data.requests[0];
+ useEffect(()=>{
+  if(restoredStorage.current)return;
+  restoredStorage.current=true;
+  try {
+   const stored=sessionStorage.getItem(storageKey);
+   if(planningRequestId(stored)){id.current=stored;operation.restoreRequest(stored);}
+  } catch { /* Restricted storage still supports checking within this page. */ }
+ },[operation,storageKey]);
+ useEffect(()=>{
+  if(!complete)return;
+  try {if(sessionStorage.getItem(storageKey)===result?.requestId)sessionStorage.removeItem(storageKey);}catch{}
+ },[complete,result?.requestId,storageKey]);
  useEffect(()=>{if(complete&&isNew&&read?.enabled)receipt.current?.focus();},[complete,isNew,read?.enabled]);
  const send=async(command:PlanningCommand)=>{const result=await saveEmployeePlanningAction(command);panel.accept(result);return result;};
  const check=async(command:PlanningCommand)=>{const result=await checkEmployeePlanningAction(command);panel.accept(result);return result;};
- const retry=()=>{void operation.retry(check,send,panel.allowed);};
+ const retry=()=>{
+  if(operation.restored)void operation.checkRestoredRequest(checkEmployeeTimeOffSubmissionAction,panel.allowed);
+  else void operation.retry(check,send,panel.allowed);
+ };
  const title=isNew?t.newTitle:t.title;
  const shown=read?timeOffRows(read.data.requests,filter):[];
  const changeStart=(value:string)=>{setDraft(d=>({...d,startDate:value,endDate:endForLeaveStart(d.startDate,d.endDate,value)}));setError(null);};
@@ -75,9 +92,9 @@ export function EmployeeTimeOff({authority,selection,filter,intakeOpen=true}:{au
      <BState kind="done" heading titleRef={receipt} title={t.requestSent} line={t.timeOffLine} action={{label:t.viewRequest,href:'/app/requests?requestId='+operation.result?.requestId}}
       quiet={<button className="b-done__quiet" type="button" onClick={()=>{setOperation(new PlanningOperation());id.current=null;setDraft(empty);}}>{t.anotherRequest}</button>}/></section>
     :<form ref={form} className="tof-form b-keep" noValidate aria-busy={pending} onSubmit={event=>{
-     event.preventDefault();if(locked||!panel.allowed())return;
+     event.preventDefault();if(!restoredStorage.current||locked||!panel.allowed())return;
      id.current??=crypto.randomUUID();const command=parsePlanningCommand({kind:'request',requestId:id.current,startDate:draft.startDate,endDate:draft.partial?draft.startDate:draft.endDate,startTime:draft.partial?draft.startTime:null,endTime:draft.partial?draft.endTime:null,note:draft.note.trim(),...(draft.ptoPolicyId?{ptoPolicyId:draft.ptoPolicyId}:{})});
-     if(!command){const found:{field:string;message:string}[]=[];
+     if(command?.kind!=='request'){const found:{field:string;message:string}[]=[];
       if(!isValidIsoDate(draft.startDate))found.push({field:'startDate',message:draft.startDate?e.validDate:draft.partial?e.chooseDate:e.chooseStart});
       if(!draft.partial&&!isValidIsoDate(draft.endDate))found.push({field:'endDate',message:draft.endDate?e.validDate:e.chooseEnd});
       else if(!draft.partial&&isValidIsoDate(draft.startDate)&&draft.endDate<draft.startDate)found.push({field:'endDate',message:e.endAfterStart});
@@ -85,8 +102,10 @@ export function EmployeeTimeOff({authority,selection,filter,intakeOpen=true}:{au
       else if(draft.partial&&!found.length)found.push({field:'endTime',message:e.endTime});
       if(!found.length)found.push({field:'note',message:e.note});
       setErrors(found);form.current?.querySelector<HTMLElement>('[name="'+found[0].field+'"]')?.focus();return;}
+     // Save only the handle before dispatch. Keep notes and dates out of tab storage.
+     try {sessionStorage.setItem(storageKey,command.requestId);}catch{}
      setError(null);void operation.submit(command,send,panel.allowed);
-    }}><fieldset disabled={locked} className="tof-fields"><legend className="nv-sr">{t.timeAway}</legend>
+    }}>{!recoveryOnly&&<><fieldset disabled={locked} className="tof-fields"><legend className="nv-sr">{t.timeAway}</legend>
      <div className="c-seg tof-seg" role="group" aria-label={t.howLong}><button type="button" aria-pressed={!draft.partial} onClick={()=>{setDraft(d=>({...d,partial:false}));setError(null);}}>{t.allDay}</button><button type="button" aria-pressed={draft.partial} onClick={()=>{setDraft(d=>({...d,partial:true}));setError(null);}}>{t.partOfDay}</button></div>
      {draft.partial?<>
       <PickField id="tof-date" name="startDate" type="date" label={t.date} value={draft.startDate} {...fieldError('startDate')} onChange={changeStart}/>
@@ -107,10 +126,10 @@ export function EmployeeTimeOff({authority,selection,filter,intakeOpen=true}:{au
     <p className="c-note tof-approve">{t.approve}</p>
     {/* Direction B (phones): the same words as the kit's callout (Phase 9, spec 2.2: the HourglassMedium wait glyph, no
       * circle in a tint), teal because it is information about what happens next, not a warning; hidden elsewhere. */}
-    <div className="eb-tof-approve"><BCallout tone="teal" icon="wait" title={t.approvesIt}>{t.keepShifts}</BCallout></div>
+    <div className="eb-tof-approve"><BCallout tone="teal" icon="wait" title={t.approvesIt}>{t.keepShifts}</BCallout></div></>}
     <PlanningFeedback operation={operation} onRetry={retry}/>
     {/* Upscale M2: Send is pinned in the sheet's footer (hairline above, safe area below). */}
-    <div className="tof-foot"><button className="c-btn c-btn--full" type="submit" disabled={locked||!read.enabled}>{pending?t.sending:t.send}</button></div></form>
+    {!recoveryOnly&&<div className="tof-foot"><button className="c-btn c-btn--full" type="submit" disabled={locked||!read.enabled}>{pending?t.sending:t.send}</button></div>}</form>
    :isList?<>
     <nav className="c-seg" aria-label={t.listLabel}><Link href="/app/requests?filter=all" aria-current={filter==='all'?'page':undefined}>{t.all}</Link><Link href="/app/requests" aria-current={filter==='waiting'?'page':undefined}>{t.waiting}</Link><Link href="/app/requests?filter=decided" aria-current={filter==='decided'?'page':undefined}>{t.decided}</Link></nav>
     <section className="c-card" aria-label={filter==='all'?t.listLabel:filter==='decided'?t.decidedRequests:t.waitingRequests}>{shown.length?<ul className="c-rows">{shown.map(r=><TimeOffListRow key={r.id} id={'timeoff-'+r.id} lang={lang} request={r} href={timeOffDetailHref(r.id,filter)}/>)}</ul>

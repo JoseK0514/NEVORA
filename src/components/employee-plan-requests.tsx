@@ -5,7 +5,7 @@ import {CalendarBlankIcon, MapPinIcon} from '@phosphor-icons/react';
 import {useRouter} from 'next/navigation';
 import {changePlanRequestAction} from '@/app/app/schedule/build-week/actions';
 import type {readOwnPlanRequests} from '@/lib/data/schedule-plan-requests.server';
-import {formatTime, isAllDayRange} from '@/lib/date-utils';
+import {addDays, formatTime, isAllDayRange} from '@/lib/date-utils';
 import {BButton, BCallout, BCard, BState, BStatusText, BWhen, type BTone} from './owner-b/b-kit';
 import styles from './employee-plan-requests.module.css';
 
@@ -14,7 +14,11 @@ type Request = Awaited<ReturnType<typeof readOwnPlanRequests>>[number];
 const text = {
   en: {
     available: 'Available to request',
-    history: 'My requests',
+    waiting: 'Awaiting a decision',
+    history: 'Request history',
+    showMore: 'Show more',
+    showFewer: 'Show fewer',
+    ends: 'Ends',
     none: 'There are no shifts available to request right now.',
     allDay: 'All day',
     pending: 'Requested',
@@ -41,7 +45,11 @@ const text = {
   },
   es: {
     available: 'Turnos disponibles',
-    history: 'Mis solicitudes',
+    waiting: 'Pendientes de decisión',
+    history: 'Historial de solicitudes',
+    showMore: 'Mostrar más',
+    showFewer: 'Mostrar menos',
+    ends: 'Termina el',
     none: 'Ahora mismo no hay turnos disponibles para solicitar.',
     allDay: 'Todo el día',
     pending: 'Solicitado',
@@ -107,6 +115,10 @@ function RequestRow({row, lang, intakeOpen, onStart, onSaved}: {
   const dateLabel = (date: string) => dateFormat.format(new Date(date + 'T12:00:00Z'));
   const changedTerms = shown.date!==row.date || shown.startTime!==row.startTime ||
     shown.endTime!==row.endTime || shown.place!==row.place || shown.position!==row.position;
+  const allDay = isAllDayRange(shown.startTime, shown.endTime);
+  const endTime = shown.endTime.slice(0, 5);
+  const endDate = !allDay && (endTime < shown.startTime.slice(0, 5) || endTime === '24:00')
+    ? addDays(shown.date, 1) : null;
   const status = requestStatus(row, w);
   const canRequest = row.state === 'REQUESTS' && row.requestable && intakeOpen
     && (!row.requestState || row.requestState === 'WITHDRAWN');
@@ -145,13 +157,14 @@ function RequestRow({row, lang, intakeOpen, onStart, onSaved}: {
         <div id={shiftId} className={styles.shift}>
           <time className={styles.date} dateTime={shown.date}>{dateLabel(shown.date)}</time>
           <span className={styles.hours}>
-            {isAllDayRange(shown.startTime, shown.endTime) ? w.allDay : (
+            {allDay ? w.allDay : (
               <>
                 <span className={styles.clockTime}><BWhen text={formatTime(shown.startTime)} lang={lang}/>{' –'}</span>{' '}
                 <span className={styles.clockTime}><BWhen text={formatTime(shown.endTime)} lang={lang}/></span>
               </>
             )}
           </span>
+          {endDate && <span className={styles.place}>{w.ends} <time dateTime={endDate}>{dateLabel(endDate)}</time></span>}
           <span className={styles.place}>
             <MapPinIcon aria-hidden="true" weight="bold"/>
             <span>{[shown.place, shown.position].filter(Boolean).join(' · ')}</span>
@@ -179,6 +192,30 @@ function RequestRow({row, lang, intakeOpen, onStart, onSaved}: {
   );
 }
 
+const requestPageSize = 25;
+
+function RequestList({requests, lang, intakeOpen, onStart, onSaved}: {
+  requests: Request[];
+  lang: Language;
+  intakeOpen: boolean;
+  onStart: () => void;
+  onSaved: (notice: Notice) => void;
+}) {
+  const [limit, setLimit] = useState(requestPageSize);
+  const w = text[lang], expanded = limit >= requests.length;
+  return <>
+    <ul className={styles.list}>
+      {requests.slice(0, limit).map(row => <RequestRow key={row.id} row={row} intakeOpen={intakeOpen} lang={lang}
+        onStart={onStart} onSaved={onSaved}/>)}
+    </ul>
+    {requests.length > requestPageSize && <div className={styles.pages}>
+      <BButton type="button" kind="ghost" onClick={() => setLimit(expanded ? requestPageSize : limit + requestPageSize)}>
+        {expanded ? w.showFewer : w.showMore}
+      </BButton>
+    </div>}
+  </>;
+}
+
 export function EmployeePlanRequests({requests, intakeOpen, lang}: {
   requests: Request[];
   intakeOpen: boolean;
@@ -188,7 +225,9 @@ export function EmployeePlanRequests({requests, intakeOpen, lang}: {
   const [notice, setNotice] = useState<Notice | null>(null);
   const noticeTitle = useRef<HTMLElement>(null);
   const available = requests.filter(row => !row.requestState);
-  const history = requests.filter(row => row.requestState);
+  const waiting = requests.filter(row => row.requestState === 'PENDING');
+  const history = requests.filter(row => row.requestState && row.requestState !== 'PENDING');
+  const listProps = {lang, intakeOpen, onStart: () => setNotice(null), onSaved: setNotice};
   const noticeLabel = notice?.operation === 'REQUEST' ? w.requested : notice ? w.withdrew : '';
 
   useEffect(() => {
@@ -203,20 +242,16 @@ export function EmployeePlanRequests({requests, intakeOpen, lang}: {
             titleRef={notice.moveFocus ? noticeTitle : undefined} silent/>
         ) : null}
       </div>
+      {waiting.length ? <BCard title={w.waiting} id="pending-shift-requests">
+        <RequestList requests={waiting} {...listProps}/>
+      </BCard> : null}
       <BCard title={w.available} id="available-shifts">
-        {available.length ? (
-          <ul className={styles.list}>
-            {available.map(row => <RequestRow key={row.id} row={row} intakeOpen={intakeOpen} lang={lang}
-              onStart={() => setNotice(null)} onSaved={setNotice}/>)}
-          </ul>
-        ) : <BState kind="empty" title={w.none} icon={<CalendarBlankIcon weight="bold"/>} silent/>}
+        {available.length ? <RequestList requests={available} {...listProps}/>
+          : <BState kind="empty" title={w.none} icon={<CalendarBlankIcon weight="bold"/>} silent/>}
       </BCard>
       {history.length ? (
         <BCard title={w.history} id="my-shift-requests">
-          <ul className={styles.list}>
-            {history.map(row => <RequestRow key={row.id} row={row} intakeOpen={intakeOpen} lang={lang}
-              onStart={() => setNotice(null)} onSaved={setNotice}/>)}
-          </ul>
+          <RequestList requests={history} {...listProps}/>
         </BCard>
       ) : null}
     </div>

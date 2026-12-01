@@ -142,7 +142,6 @@ export async function readOwnPlanRequests(proof:SessionMutationProof, intakeOpen
   for (const opening of openings) {
     const requestable=Boolean(opening.requestable&&validate&&validate(opening).canSave);
     if (opening.requestState!==null||requestable) visible.push({...opening,requestable});
-    if (visible.length===150) break;
   }
   return visible;
 }

@@ -91,7 +91,7 @@ export async function readEmployeeCoreAccessOperation(proof:SessionMutationProof
 }
 type Target={phone:string;email:string|null;role:UserRole;active:boolean;roleGeneration:string;scopeRevision:number;employeeVersion:string};
 async function target(proof:SessionMutationProof,employeeId:string,ex:SqlExecutor):Promise<Target|null> {
- const read=await withOperationalCompany(proof,()=>ex.query<Target>({text:`SELECT e.phone,e.email,e.role,e.active,e.updated_at::text AS "employeeVersion",v.generation::text AS "roleGeneration",COALESCE(g.revision,0) AS "scopeRevision"
+ const read=await withOperationalCompany(proof,()=>ex.query<Target>({text:`SELECT e.phone,e.email,e.role,e.active,GREATEST(e.updated_at,e.contact_updated_at)::text AS "employeeVersion",v.generation::text AS "roleGeneration",COALESCE(g.revision,0) AS "scopeRevision"
   FROM employees e JOIN locations l ON l.id=e.primary_location_id JOIN workspaces w ON w.id=l.workspace_id JOIN operational_subject_versions v ON v.workspace_id=w.id AND v.employee_id=e.id
   LEFT JOIN operational_scopes_current g ON g.workspace_id=w.id AND g.employee_id=e.id WHERE w.singleton AND w.active AND e.id=$1`,values:[employeeId]}),ex);
  if(read.state!=='ready')throw Error('operational_authorization');return read.data[0]??null;

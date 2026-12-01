@@ -21,7 +21,7 @@ export function parseEmployeeView(value:unknown,kind:EmployeeViewKind):EmployeeV
  if(v.state!=='ready'||v.kind!==kind||typeof v.validForMs!=='number'||!Number.isFinite(v.validForMs)||v.validForMs<=0||v.validForMs>45000)throw Error('Unavailable view');
  const lifetime={state:'ready' as const,observedAt:instant(v.observedAt),validForMs:v.validForMs};
  if(kind==='profile'){
-  const p=record(v.profile);if(!['Employee','Lead'].includes(String(p.role))||!Array.isArray(p.locations)||!p.locations.length||p.locations.length>100)throw Error('Unavailable view');
+  const p=record(v.profile);if(!['Employee','Lead'].includes(String(p.role))||!Array.isArray(p.locations)||p.locations.length>100)throw Error('Unavailable view');
   for(const key of ['email','phone'])if(p[key]!==undefined&&p[key]!==null&&(typeof p[key]!=='string'||String(p[key]).length>254))throw Error('Unavailable view');
   return {...lifetime,kind,profile:{...(p.email===undefined?{}:{email:p.email as string|null}),...(p.phone===undefined?{}:{phone:p.phone as string|null}),name:text(p.name),role:p.role as 'Employee'|'Lead',workspace:text(p.workspace),timeZone:text(p.timeZone),locations:p.locations.map(l=>text(l))}};
  }

@@ -19,6 +19,9 @@ the workplace is prepared, then chooses the Owner password on the new
 workplace's own address. Sign in there with the sign-in ID shown at the end.
 
 In **Company profile**, save the business time zone or choose the first day of the planning week.
+If a published shift falls in a skipped or repeated hour in the new time zone,
+the save lists the shifts you need to fix. Open the listed shifts, publish the
+corrections, and then return to **Company profile** to save the time zone.
 Shifts keep their scheduled local hours, and recorded punches keep their timestamps.
 If a time-zone change carries the business across midnight, the timecard shows the
 moment the business date changed. If Timecards asks for reconciliation, open

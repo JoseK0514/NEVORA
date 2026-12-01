@@ -1,0 +1,13 @@
+#employee-contact-form {
+  display: grid;
+  gap: var(--b-space-16);
+}
+
+#employee-contact-form :is(.c-note, .c-error) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+#employee-contact-form .c-btns {
+  flex-wrap: wrap;
+}

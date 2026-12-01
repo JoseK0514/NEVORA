@@ -2,6 +2,7 @@ import './employee-schedule-corp.css';
 import Link from 'next/link';
 import { keepWhole } from '@/lib/keep-whole';
 import {coworkerOfferLinks, postedShiftsFromSchedule} from '@/lib/employee-posted-shifts-navigation';
+import {withRosterReturn} from '@/lib/scheduling/roster-return';
 import { DEFAULT_MODULES } from '@/lib/workspace-presentation/modules';
 import { CaretLeftIcon } from '@phosphor-icons/react/dist/ssr/CaretLeft';
 import { CaretRightIcon } from '@phosphor-icons/react/dist/ssr/CaretRight';
@@ -115,7 +116,7 @@ export function EmployeeScheduleCorp(props: EmployeeMyScheduleProps) {
   } : null;
   const review = confirmation && state !== 'unavailable';
   // A chosen day (?day=…) narrows the list to that day; otherwise the list is the week (only what's still ahead this week).
-  const requestsHref = '/app/schedule/shift-requests?rosterReturn='+encodeURIComponent('/app/schedule?week='+weekStart);
+  const requestsHref = withRosterReturn('/app/schedule/shift-requests', offerLinks.schedule);
   const postedHref = postedShiftsFromSchedule(weekStart, chosen);
   const listed = chosen ? shifts.filter(shift => shift.date === chosen)
     : weekStart === currentWeek ? shifts.filter(shift => hasNotEnded(shift, observedAt, timeZone)) : shifts;

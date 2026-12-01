@@ -359,6 +359,34 @@ it('saves a private two-location plan once and closes losing requests only when 
   expect((await readEmployeeSchedule(selected,week,f.db.executor)).shifts).toHaveLength(1);
 });
 
+it('keeps a new opening and a live withdrawal available after 150 closed requests',async()=>{
+ const ex=f.db.executor, openingId=randomUUID(), worker=employee('request-history-worker','e');
+ const proof={...worker,sessionTokenHash:'e'.repeat(63)+'0'};
+ await ex.transaction([
+  {text:"INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id) VALUES($1,'History','QA','555004','EMPLOYEE','loc-1')",values:[proof.employee.id]},
+  {text:"INSERT INTO employee_sessions(token_hash,employee_id,expires_at) VALUES($2,$1,clock_timestamp()+interval '1 hour')",values:[proof.employee.id,proof.sessionTokenHash]},
+  {text:"INSERT INTO employee_location_eligibility VALUES($1,'loc-1')",values:[proof.employee.id]},
+  {text:`INSERT INTO availability_windows(id,employee_id,day_of_week,start_time,end_time)
+    SELECT $1||d,$1,d,'00:00','24:00' FROM generate_series(0,6) d`,values:[proof.employee.id]},
+  {text:'INSERT INTO employee_scheduling_settings(employee_id,target_weekly_hours,maximum_weekly_hours,operational_rule_profile) VALUES($1,40,40,$2)',values:[proof.employee.id,JSON.stringify(fictionalProfile())]},
+ ]);
+ await f.q(`WITH history AS (
+   INSERT INTO schedule_plan_openings(workspace_id,id,location_id,week_start,date,start_time,end_time,starts_at,time_zone,capacity,remaining,state,created_by)
+   SELECT 'workspace-fuel',md5('closed-history-'||i)::uuid,'loc-1','2039-11-07','2039-11-08','08:00','12:00',
+     '2039-11-08 08:00:00-04','America/Puerto_Rico',1,0,'CLOSED','owner' FROM generate_series(1,150) i
+   RETURNING workspace_id,id
+ ) INSERT INTO schedule_plan_requests(workspace_id,opening_id,employee_id,state)
+   SELECT workspace_id,id,$1,'CLOSED' FROM history`,[proof.employee.id]);
+ await f.q(`INSERT INTO schedule_plan_openings(workspace_id,id,location_id,week_start,date,start_time,end_time,starts_at,time_zone,capacity,remaining,state,created_by)
+   VALUES('workspace-fuel',$1,'loc-1','2039-11-07','2039-11-09','08:00','12:00','2039-11-09 08:00:00-04','America/Puerto_Rico',1,1,'REQUESTS','owner')`,[openingId]);
+ const listed=async()=>(await readOwnPlanRequests(proof,true,ex)).find(row=>row.id===openingId);
+ expect(await listed()).toMatchObject({requestable:true,requestState:null});
+ await changeOwnPlanRequest(proof,openingId,'REQUEST',ex);
+ expect(await listed()).toMatchObject({requestState:'PENDING'});
+ await changeOwnPlanRequest(proof,openingId,'WITHDRAW',ex);
+ expect(await listed()).toMatchObject({requestable:true,requestState:'WITHDRAWN'});
+});
+
 it('edits private draft terms once, preserves request and other-location spots, and rejects stale and oversized edits', async () => {
   const executor=f.db.executor, week='2035-11-19';
   const original={locationId:'loc-1',date:week,startTime:'08:00',endTime:'12:00',positionId:'barista',people:2};
