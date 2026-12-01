@@ -14,7 +14,7 @@ const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&
 const keys=(v:Record<string,unknown>,names:string[])=>Object.keys(v).length===names.length&&names.every(k=>Object.hasOwn(v,k));
 const str=(v:unknown,max=300):v is string=>typeof v==='string'&&v.length>0&&v.length<=max;
 export const planningId=(v:unknown):v is string=>typeof v==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/.test(v);
-const uuid=(v:unknown):v is string=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(v);
+export const planningRequestId=(v:unknown):v is string=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(v);
 const instant=(v:unknown)=>typeof v==='string'&&Number.isFinite(Date.parse(v));
 const clock=(v:unknown):v is string=>typeof v==='string'&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v);
 const hash=(v:unknown)=>typeof v==='string'&&/^[a-f0-9]{32}$/.test(v);
@@ -43,8 +43,8 @@ export function planningChangedDays(base:PlanningHours[],windows:PlanningHours[]
 export function mergePlanningDraft(latest:PlanningHours[],draft:PlanningHours[],changedDays:number[]){const changed=new Set(changedDays);return [...latest.filter(w=>!changed.has(w.dayOfWeek)),...draft.filter(w=>changed.has(w.dayOfWeek))].sort((a,b)=>a.dayOfWeek-b.dayOfWeek||a.startTime.localeCompare(b.startTime));}
 export function parsePlanningCommand(v:unknown):PlanningCommand|null{
  if(!object(v))return null;
- if(v.kind==='request'&&keys(v,['kind','requestId','startDate','endDate','startTime','endTime','note',...(Object.hasOwn(v,'ptoPolicyId')?['ptoPolicyId']:[])])&&(!Object.hasOwn(v,'ptoPolicyId')||isWorkforceUuid(v.ptoPolicyId))&&uuid(v.requestId)&&typeof v.startDate==='string'&&isValidIsoDate(v.startDate)&&typeof v.endDate==='string'&&isValidIsoDate(v.endDate)&&v.startDate<=v.endDate&&typeof v.note==='string'&&v.note.length<=250&&v.note===v.note.trim()&&((v.startTime===null&&v.endTime===null)||(clock(v.startTime)&&(clock(v.endTime)||v.endTime==='24:00')&&v.startTime<v.endTime&&v.startDate===v.endDate)))return (typeof v.ptoPolicyId==='string'?{...v,ptoPolicyId:v.ptoPolicyId.toLowerCase()}:v) as PlanningCommand;
- if(v.kind==='withdraw'&&keys(v,['kind','requestId','confirmed'])&&uuid(v.requestId)&&v.confirmed===true)return v as PlanningCommand;
+ if(v.kind==='request'&&keys(v,['kind','requestId','startDate','endDate','startTime','endTime','note',...(Object.hasOwn(v,'ptoPolicyId')?['ptoPolicyId']:[])])&&(!Object.hasOwn(v,'ptoPolicyId')||isWorkforceUuid(v.ptoPolicyId))&&planningRequestId(v.requestId)&&typeof v.startDate==='string'&&isValidIsoDate(v.startDate)&&typeof v.endDate==='string'&&isValidIsoDate(v.endDate)&&v.startDate<=v.endDate&&typeof v.note==='string'&&v.note.length<=250&&v.note===v.note.trim()&&((v.startTime===null&&v.endTime===null)||(clock(v.startTime)&&(clock(v.endTime)||v.endTime==='24:00')&&v.startTime<v.endTime&&v.startDate===v.endDate)))return (typeof v.ptoPolicyId==='string'?{...v,ptoPolicyId:v.ptoPolicyId.toLowerCase()}:v) as PlanningCommand;
+ if(v.kind==='withdraw'&&keys(v,['kind','requestId','confirmed'])&&planningRequestId(v.requestId)&&v.confirmed===true)return v as PlanningCommand;
  if(v.kind==='availability'&&keys(v,['kind','selection','basis','windows','changedDays','confirmEmpty'])&&(v.selection==='normal'||planningWeek(v.selection))&&hash(v.basis)&&validPlanningHours(v.windows)&&Array.isArray(v.changedDays)&&v.changedDays.length<=7&&new Set(v.changedDays).size===v.changedDays.length&&v.changedDays.every(d=>Number.isInteger(d)&&d>=0&&d<=6)&&typeof v.confirmEmpty==='boolean'&&(v.windows.length>0||v.confirmEmpty))return v as PlanningCommand;
  return null;
 }

@@ -6,7 +6,8 @@ import {createOwnedNextApp} from './owned-next-app';
 import {seedOwnedApp,seedOwnedScenario,TEST_PASSWORD} from './owned-app-fixture';
 import {fixtureProof} from './shift-change-api';
 import {replaceAvailability} from '../../lib/data/availability';
-import {addDays} from '../../lib/date-utils';
+import {addDays,weekStartFor} from '../../lib/date-utils';
+import {publishScheduleWithRevision} from '../../lib/data/publication-revisions';
 import {measureRenderedContrast} from '../../../scripts/browser-contrast.mjs';
 it('integrates own mobile time-off and availability with canonical saves, drafts, current permission and deliberate recovery',async()=>{
  const evidence=process.env.NEVORA_EMPLOYEE_PLANNING_EVIDENCE;if(!evidence)throw Error('Choose external NEVORA_EMPLOYEE_PLANNING_EVIDENCE');await mkdir(evidence,{recursive:true});
@@ -70,4 +71,128 @@ it('integrates own mobile time-off and availability with canonical saves, drafts
   const unmatched=messages.filter(row=>row.type==='pageerror'||row.type==='error'&&(!row.expected||!/Failed to (fetch|load resource)|Load failed|NetworkError|status of (401|403|503)/.test(row.text)));expect(unmatched).toEqual([]);
  }catch(error){await failure?.().catch(()=>{});throw error;}
  finally{await browser?.close();await app.close();await writeFile(evidence+'/results.json',JSON.stringify({checks,captures,contrasts,messages,failedRequests},null,2));}
+});
+
+it('recovers a mobile time-off submission after reload and identifies timezone blocker shifts in Owner Settings',async()=>{
+ const root=process.env.NEVORA_EMPLOYEE_PLANNING_EVIDENCE;
+ if(!root)throw Error('Choose external NEVORA_EMPLOYEE_PLANNING_EVIDENCE');
+ const evidence=resolve(root,'round-4');
+ await mkdir(evidence,{recursive:true});
+ const runtime=createRequire(resolve('tools/ci-browser-runtime/package.json'))('playwright');
+ const app=await createOwnedNextApp(evidence);
+ const ex=app.database.executor;
+ const q=<T=Record<string,unknown>>(text:string,values:unknown[]=[])=>ex.query<T>({text,values});
+ let browser:{close():Promise<void>}|undefined;
+ try{
+  await seedOwnedApp(ex);
+  const {actors,week}=await seedOwnedScenario(ex,'ROUND4',0,{mixedRoleSwap:true});
+  const activeBrowser=await runtime.chromium.launch({headless:true});
+  browser=activeBrowser;
+  const employee=await activeBrowser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
+  const page=await employee.newPage();
+  page.setDefaultTimeout(30000);
+  const signIn=async(target:typeof page,actor:string)=>{
+   await target.goto(app.url+'/login');
+   await target.getByLabel('Employee ID',{exact:true}).fill(actor);
+   await target.getByLabel('Password',{exact:true}).fill(TEST_PASSWORD);
+   await target.getByRole('button',{name:'Sign in',exact:true}).click();
+   await target.waitForURL(app.url+'/app');
+  };
+  const formPath=app.url+'/app/requests?tab=new';
+  const ready=()=>page.locator('.em-planning:visible[data-planning-state="ready"][data-planning-selection="new"]').waitFor();
+  const send=()=>page.getByRole('button',{name:'Send request',exact:true});
+  const status=()=>page.getByRole('button',{name:'Check submission status',exact:true});
+  const count=()=>q<{id:string}>('SELECT id FROM time_off_requests WHERE employee_id=$1 ORDER BY start_date',[actors[1]]);
+  const stored=()=>page.evaluate(()=>Object.keys(sessionStorage)
+   .filter(key=>key.startsWith('nevora:timeoff:submission:')).map(key=>sessionStorage.getItem(key)));
+  const fill=async(date:string,note:string)=>{
+   await page.getByLabel('From',{exact:true}).fill(date);
+   await page.getByLabel('To',{exact:true}).fill(date);
+   await page.getByLabel('Reason (optional)',{exact:true}).fill(note);
+  };
+  let drop:'before'|'after'|null=null;
+  await page.route('**/app/requests*',async(route:{request():{method():string;headers():Record<string,string>};fetch(options:{timeout:number}):Promise<unknown>;abort():Promise<void>;continue():Promise<void>})=>{
+   if(!drop||route.request().method()!=='POST'||!route.request().headers()['next-action'])return route.continue();
+   const mode=drop;
+   drop=null;
+   if(mode==='after')await route.fetch({timeout:20000});
+   await route.abort();
+  });
+  await signIn(page,actors[1]);
+  await page.goto(formPath);
+  await ready();
+  await send().click();
+  expect(await page.locator('#tof-from').getAttribute('aria-invalid')).toBe('true');
+  const first=addDays(week,1), second=addDays(week,3);
+  await fill(first,'Fictional note in memory only');
+  drop='before';
+  await send().click();
+  await status().waitFor();
+  const [firstId]=await stored();
+  expect(firstId).toMatch(/^[0-9a-f-]{36}$/);
+  expect(await count()).toEqual([]);
+  await page.reload();
+  await ready();
+  await status().waitFor();
+  expect(await send().count()).toBe(0);
+  await status().click();
+  await page.getByText('No saved request was found. Enter the details again to send it.',{exact:true}).waitFor();
+  expect(await page.getByLabel('Reason (optional)',{exact:true}).inputValue()).toBe('');
+  await fill(first,'Fictional note entered again');
+  await send().click();
+  await page.getByRole('heading',{name:'Request recorded',exact:true}).waitFor();
+  expect(await count()).toEqual([{id:firstId}]);
+  await page.getByRole('button',{name:'Make another request',exact:true}).click();
+  await fill(second,'Second fictional request');
+  drop='after';
+  await send().click();
+  await status().waitFor();
+  const [secondId]=await stored();
+  expect(secondId).toMatch(/^[0-9a-f-]{36}$/);
+  expect(await count()).toEqual([{id:firstId},{id:secondId}]);
+  await page.reload();
+  await ready();
+  await status().waitFor();
+  await page.screenshot({path:resolve(evidence,'employee-check-after-reload.png')});
+  expect(await send().count()).toBe(0);
+  await status().click();
+  await page.getByRole('heading',{name:'Request recorded',exact:true}).waitFor();
+  expect(await page.getByRole('link',{name:'View my request',exact:true}).getAttribute('href')).toBe('/app/requests?requestId='+secondId);
+  expect(await count()).toEqual([{id:firstId},{id:secondId}]);
+  await expect.poll(stored,{timeout:5000}).toEqual([]);
+  await employee.close();
+
+  const nextMarch=(year:number)=>{
+   const march=new Date(Date.UTC(year,2,1));
+   return addDays(march.toISOString().slice(0,10),(7-march.getUTCDay())%7+7);
+  };
+  const now=new Date(),thisMarch=nextMarch(now.getUTCFullYear());
+  const invalidDate=thisMarch>now.toISOString().slice(0,10)?thisMarch:nextMarch(now.getUTCFullYear()+1);
+  const invalidWeek=weekStartFor(invalidDate);
+  await q("INSERT INTO schedules(id,location_id,week_start,status,created_by) VALUES('qa-round4-zone','loc-2',$1,'DRAFT','QAOWNER') ON CONFLICT(location_id,week_start) DO NOTHING",[invalidWeek]);
+  await q(`INSERT INTO shifts(id,schedule_id,employee_id,date,start_time,end_time)
+   SELECT 'qa-zone-gap',id,$2,$1,'02:30','04:30' FROM schedules WHERE location_id='loc-2' AND week_start=$3`,[invalidDate,actors[2],invalidWeek]);
+  const ownerProof=await fixtureProof(ex,'QAOWNER');
+  await publishScheduleWithRevision({locationId:'loc-2',weekStart:invalidWeek,managerId:'QAOWNER',proof:ownerProof},ex);
+  const owner=await activeBrowser.newContext({viewport:{width:1440,height:900},serviceWorkers:'block'});
+  const ownerPage=await owner.newPage();
+  ownerPage.setDefaultTimeout(30000);
+  await signIn(ownerPage,'QAOWNER');
+  await ownerPage.goto(app.url+'/app/settings/workspace');
+  await ownerPage.getByLabel('Time zone',{exact:true}).selectOption('America/New_York');
+  await ownerPage.getByRole('button',{name:'Save',exact:true}).filter({visible:true}).click();
+  const alert=ownerPage.getByRole('alert').filter({hasText:'Correct and publish the shifts below'});
+  await alert.waitFor();
+  const link=alert.getByRole('link',{name:/2:30 AM.*4:30 AM.*West Office/});
+  expect(await link.getAttribute('href')).toContain('/app/schedule/edit?shiftId=qa-zone-gap');
+  expect(await q('SELECT time_zone FROM workspaces WHERE singleton')).toEqual([{time_zone:'America/Puerto_Rico'}]);
+  await ownerPage.screenshot({path:resolve(evidence,'owner-timezone-blocker-desktop.png')});
+  await ownerPage.setViewportSize({width:390,height:844});
+  await ownerPage.evaluate(()=>{document.documentElement.style.fontSize='200%';});
+  expect(await ownerPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await ownerPage.screenshot({path:resolve(evidence,'owner-timezone-blocker-mobile.png'),fullPage:true});
+  await owner.close();
+ }finally{
+  try{await browser?.close();}finally{await app.close();}
+ }
 });

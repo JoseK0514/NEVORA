@@ -1,7 +1,7 @@
 import 'server-only';
 import type {SessionMutationProof} from '../shift-changes/types';
 import type {SqlExecutor} from '../notifications/types';
-import {parsePlanningCommand,sameHours,type PlanningCommand,type PlanningResult} from '../employee-planning';
+import {parsePlanningCommand,planningRequestId,sameHours,type PlanningCommand,type PlanningResult} from '../employee-planning';
 import {assertEmployeeViewProof} from './employee-profile.server';
 import {neonNotificationExecutor} from './notification-transactions';
 import {readEmployeePlanning,planningContext,planningModuleAdmission} from './employee-planning.server';
@@ -13,6 +13,16 @@ import {planningBasis} from './employee-planning-basis';
 import {workspaceReadGuard} from './workspaces';
 import {managementSessionStatements,isManagementAuthorizationError} from './management-session';
 const result=(state:PlanningResult['state'],command?:PlanningCommand):PlanningResult=>({state,requestId:command&&command.kind!=='availability'?command.requestId:null});
+/** A reload recovers the original request by its opaque ID. The browser
+ * doesn't have to retain the dates, policy or private note to ask for status. */
+export async function checkOwnTimeOffSubmission(proof:SessionMutationProof,requestId:unknown,executor:SqlExecutor=neonNotificationExecutor()):Promise<PlanningResult>{
+ if(!planningRequestId(requestId))return result('invalid');
+ const read=await readEmployeePlanning(proof,executor,'timeoff',requestId);
+ if(read.state!=='ready')return {state:read.reason==='access_denied'?'denied':'unknown',requestId};
+ if(read.view!=='timeoff')return {state:'unknown',requestId};
+ const ownRequest=read.data.requests.find(row=>row.id===requestId&&!row.enteredBy);
+ return {state:ownRequest?'complete':read.enabled?'missing':'disabled',requestId};
+}
 /** Protected canonical readback. Matching saved availability proves current state, never a unique operation receipt. */
 export async function reconcileEmployeePlanning(proof:SessionMutationProof,input:unknown,executor:SqlExecutor=neonNotificationExecutor()):Promise<PlanningResult>{
  const command=parsePlanningCommand(input);if(!command)return result('invalid');

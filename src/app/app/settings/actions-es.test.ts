@@ -23,6 +23,7 @@ import { createLocationAction, saveWorkspaceProfileAction, updateLocationAction 
 import { saveClockerGraceAction } from './clocker/matching/actions';
 import { ClockerScheduleGraceError } from '@/lib/clocker/schedule-grace.server';
 import { LocationConcurrencyError } from '@/lib/data/locations';
+import { WorkspaceTimeZoneShiftsError } from '@/lib/workspace/errors';
 
 const form = (values: Record<string, string>) => { const data = new FormData(); for (const [key, value] of Object.entries(values)) data.set(key, value); return data; };
 beforeEach(() => { rs.clearAllMocks(); m.lang = 'es'; m.headers.mockResolvedValue(new Headers({ host: 'localhost:3000', origin: 'http://localhost:3000' })); });
@@ -59,4 +60,18 @@ it('answers Shift matching in Spanish, codes unchanged', async () => {
   m.lang = 'en';
   expect((await saveClockerGraceAction(form({ earlyClockInGraceMinutes: '45', expectedVersion: '0' }))) as { message: string })
     .toMatchObject({ message: 'Enter a whole number of minutes from 0 to 30.' });
+});
+
+it('returns localized recovery links for published shifts that block a time zone change', async () => {
+  const shift = { id: 'fixture-shift', date: '2027-03-14', week: '2027-03-08',
+    startTime: '02:30', endTime: '04:30', locationId: 'l1', location: 'Condado', employee: 'Ana Ficticia', editable: true };
+  m.workspace.mockRejectedValueOnce(new WorkspaceTimeZoneShiftsError([shift, {...shift, id:'removed', editable:false}], 3));
+  const result = await saveWorkspaceProfileAction(form({ name: 'Café Fictional', timeZone:'America/New_York', expectedUpdatedAt:'reviewed' }));
+  expect(result.error).toContain('Corrige y publica los turnos');
+  expect(result.error).toContain('queda');
+  expect(result.errorLinks?.[0]).toMatchObject({
+    label: expect.stringContaining('Condado · Ana Ficticia'),
+    href: expect.stringContaining('/app/schedule/edit?shiftId=fixture-shift&rosterReturn='),
+  });
+  expect(result.errorLinks?.[1].href).toContain('/app/schedule/publish?week=2027-03-08&review=changes');
 });

@@ -26,6 +26,7 @@ const migrationsAfter0084 = [
  '0091_employee_memos.sql',
  '0096_employee_contact_email.sql',
  '0097_employee_contact_revision.sql',
+ '0098_calendar_workspace_time_zone.sql',
 ] as const satisfies readonly (typeof BASE_MIGRATIONS)[number][];
 
 it('adds employee contact email and revision while preserving the previous registered identity',async()=>{

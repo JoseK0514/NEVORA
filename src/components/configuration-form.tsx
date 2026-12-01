@@ -6,7 +6,7 @@ import { useRef, useState, type ReactNode, type FormEvent } from "react";
 import { ShiftReviewRecovery, shiftDraftText } from "./shift-review-recovery";
 import { SMALL_PARTS_COPY } from "./small-parts-copy";
 import { serverActionStarted } from "@/lib/server-action-flight";
-export type ConfigurationResult = { error?: string; success?: string; updatedAt?: string; issueCode?: string; issueRow?: number };
+export type ConfigurationResult = { error?: string; errorLinks?: { label: string; href: string }[]; success?: string; updatedAt?: string; issueCode?: string; issueRow?: number };
 
 /** QA A3-01 (Nov 21, 2026): a lost or failed reply doesn't tell us whether the server saved. The shift may already be on
  * the schedule, so say that, keep the entries, and point to the shift's own day instead of inviting a blind second save. */

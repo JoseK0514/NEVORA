@@ -3,12 +3,16 @@ import { revalidatePath } from "next/cache";
 import { requireSessionMutationProof } from "@/lib/auth/session";
 import { requireRoles } from "@/lib/auth/permissions";
 import { getWorkspace, saveWorkspaceProfile, WorkspaceConcurrencyError } from "@/lib/data/workspaces";
+import { WorkspaceTimeZoneShiftsError } from "@/lib/workspace/errors";
 import { createLocation, updateLocation, LocationConcurrencyError } from "@/lib/data/locations";
 import { LOCATION_RETIREMENT_BLOCKED, LocationRetirementBlockedError, type LocationRetirementBlocker } from "@/lib/data/location-retirement";
 import { createPosition, updatePosition, PositionConcurrencyError } from "@/lib/data/positions";
 import type { ConfigurationResult } from "@/components/configuration-form";
 import { readPageLang } from "@/lib/i18n/page-lang.server";
 import { serverMessage } from "@/lib/i18n/server-messages";
+import { formatTimeRange } from "@/lib/date-utils";
+import { wholeSpanishTimes } from "@/lib/i18n/whole-spanish-times";
+import { rosterHref, schedulePublishHref, withRosterReturn } from "@/lib/scheduling/roster-return";
 import { SETTINGS_ACTIONS_COPY } from "./actions-copy";
 const value = (data: FormData, key: string) =>
   String(data.get(key) ?? "").trim();
@@ -52,6 +56,26 @@ export async function saveWorkspaceProfileAction(
     revalidatePath("/app", "layout");
     return { success: SETTINGS_ACTIONS_COPY[await readPageLang()].profileSaved, updatedAt: workspace.updatedAt };
   } catch (error) {
+    if (error instanceof WorkspaceTimeZoneShiftsError) {
+      const lang = await readPageLang(), copy = SETTINGS_ACTIONS_COPY[lang];
+      const date = new Intl.DateTimeFormat(lang === 'es' ? 'es-PR' : 'en-US', {
+        weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC',
+      });
+      const more = error.count - error.shifts.length;
+      return {
+        error: more > 0 ? copy.timeZoneShifts + ' ' + copy.timeZoneMoreShifts(more) : copy.timeZoneShifts,
+        errorLinks: error.shifts.map(shift => {
+          const time = formatTimeRange(shift.startTime, shift.endTime);
+          const location = rosterHref(shift.week, shift.locationId, shift.date);
+          return {
+            label: [date.format(new Date(shift.date + 'T12:00:00Z')), lang === 'es' ? wholeSpanishTimes(time) : time, shift.location, shift.employee].join(' · '),
+            href: shift.editable
+              ? withRosterReturn('/app/schedule/edit?shiftId=' + encodeURIComponent(shift.id), location)
+              : schedulePublishHref(shift.week, { location: shift.locationId, returnTo: location, review: 'changes' }),
+          };
+        }),
+      };
+    }
     return await failure(error);
   }
 }
