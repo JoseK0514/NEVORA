@@ -142,8 +142,10 @@ export function starterMemoTemplates(lang: AuthLang): MemoTemplate[] {
 export const memoText = (lang: AuthLang, en: string, es: string) => lang === 'es' ? es : en;
 
 export function memoDate(value: string, lang: AuthLang, zone = 'UTC', withTime = false) {
-  return new Intl.DateTimeFormat(lang === 'es' ? 'es-PR' : 'en-US', {
-    timeZone: zone, dateStyle: 'medium', ...(withTime ? { timeStyle: 'short' } : {}),
+  // Profile E2E (Dec 1, 2026): Spanish reads "1 dic 2026, 6:12 p. m." (the es locale, 12-hour). es-PR's medium date
+  // was "12/01/2026", which reads as January 12 elsewhere.
+  return new Intl.DateTimeFormat(lang === 'es' ? 'es' : 'en-US', {
+    timeZone: zone, dateStyle: 'medium', ...(withTime ? { timeStyle: 'short', hourCycle: 'h12' } : {}),
   }).format(new Date(value));
 }
 
@@ -151,6 +153,19 @@ export function memoListDate(record: Pick<MemoSummary, 'issuedAt' | 'issuedZone'
   return record.issuedAt
     ? memoDate(record.issuedAt, lang, record.issuedZone ?? workspaceZone)
     : memoDate(record.updatedAt, lang, workspaceZone);
+}
+
+/** The Employee's own view of a memo's state (Profile E2E, Dec 1, 2026): what it asks of them, not the sender's "Sent" or
+ * "Viewed". The receipt comes from the memo's events. Receipt, refusal and response stay distinct (AGENTS.md): a refusal
+ * reads "Declined"; "Responded" needs the events, so only the detail (which has them) says it. Closed memos keep their
+ * own words, quiet. */
+export function employeeMemoChip(record: MemoSummary & { events?: { kind: MemoEventKind }[] }, lang: AuthLang): { label: string; tone: 'amber' | 'green' | 'grey' } {
+  const t = (en: string, es: string) => memoText(lang, en, es);
+  if (record.restricted || record.replaced || record.state !== 'issued') return { label: memoStatus(record, lang), tone: 'grey' };
+  if (record.receipt === 'acknowledged') return { label: t('Acknowledged', 'Recibo confirmado'), tone: 'green' };
+  if (record.receipt === 'declined') return record.events?.some(event => event.kind === 'response')
+    ? { label: t('Responded', 'Respondido'), tone: 'grey' } : { label: t('Declined', 'Rechazado'), tone: 'grey' };
+  return { label: t('Needs your acknowledgement', 'Necesita tu confirmación'), tone: 'amber' };
 }
 
 export function memoStatus(record: MemoSummary, lang: AuthLang) {

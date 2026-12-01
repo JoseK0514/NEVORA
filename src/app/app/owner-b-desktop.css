@@ -300,13 +300,15 @@
     html body .app-shell[data-nv-b] :is(.q-list, .c-rows, .c-card, .c-section, .wc-card, .b-card) :is(a, button, summary, label, select):focus-visible { outline: 2px solid var(--b-teal) !important; outline-offset: -2px !important; }
     html body .app-shell[data-nv-b] .q-row:has(.q-sr:focus-visible), .q-row:has(input.q-sr:focus-visible) { outline: 2px solid var(--b-teal) !important; outline-offset: -2px !important; }
     html body .app-shell[data-nv-b] .c-coprof :is(.c-coprof__field, .q-fl):focus-within { outline: 0 !important; box-shadow: none !important; }
-    /* Corporate pushed pages: the back link is a row above the title on the band (it was drawn under the title). */
+    /* Corporate pushed pages: the back link is a row above the title on the band (it was drawn under the title). Dec 1, 2026
+     * (Profile E2E): the row stays 32px, so the title doesn't move, and the link itself is 44px tall, centred on the row, so its
+     * hit area and measured box are 44px. */
     /* Review F3 (NV-253): a page with the Payroll tabs on its band (Payroll, Time exports, Payroll settings) has no back link
      * above them on tablets and desktop: the tabs are its navigation. */
     html body .app-shell[data-nv-b] .c-page:has(> nav.c-pay-tabs) > .c-nav--phone:has(> .c-nav__back) { display: none !important; }
     html body .app-shell[data-nv-b] .c-page > .c-nav--phone:has(> .c-nav__back) { display: flex !important; position: static !important; align-items: center !important; height: 32px !important; min-height: 32px !important; margin: 0 0 10px !important; padding: 0 !important; background: none !important; box-shadow: none !important; border: 0 !important; border-image: none !important; }
     html body .app-shell[data-nv-b] .c-page > .c-nav--phone:has(> .c-nav__back) > :not(.c-nav__back) { display: none !important; }
-    html body .app-shell[data-nv-b] .c-page > .c-nav--phone > .c-nav__back { position: static !important; display: inline-flex !important; align-items: center !important; gap: 6px !important; height: 32px !important; min-height: 32px !important; padding: 0 var(--b-space-12) 0 6px !important; margin: 0 0 0 -6px !important; border-radius: var(--b-radius-pill) !important; color: var(--b-on-band-2) !important; font-size: 0.875rem !important; font-weight: 600 !important; background: none !important; transform: none !important; }
+    html body .app-shell[data-nv-b] .c-page > .c-nav--phone > .c-nav__back { position: static !important; display: inline-flex !important; align-items: center !important; gap: 6px !important; height: var(--b-btn-h) !important; min-height: var(--b-btn-h) !important; padding: 0 var(--b-space-12) 0 6px !important; margin: 0 0 0 -6px !important; border-radius: var(--b-radius-pill) !important; color: var(--b-on-band-2) !important; font-size: 0.875rem !important; font-weight: 600 !important; background: none !important; transform: none !important; }
     html body .app-shell[data-nv-b] .c-page > .c-nav--phone > .c-nav__back svg { color: inherit !important; }
     /* One column: Quiet pages put their header and content on the same 296px edge as corporate pages. */
     /* Round 5 (Nov 7) D1: not on a sheet dialog (position: relative put the timecard sheet in the flow). */

@@ -11,19 +11,21 @@ afterEach(()=>{flags.passkeys=true;});
 const full=(policies=true)=>renderToStaticMarkup(<EmployeeProfilePage authority={'a'.repeat(64)} lang="en" policies={policies}/>);
 // The corporate layout (tablets and desktop) and the phone screen (Direction B): both render, CSS shows one.
 const page=(policies=true)=>withoutB(full(policies)),phone=(policies=true)=>onlyB(full(policies));
-it('Display offers the account language as a segmented choice and no appearance choice (Release 1 is light only)',()=>{
+it('Language offers the account language as a segmented choice and no appearance choice (Release 1 is light only)',()=>{
  const html=renderToStaticMarkup(<EmployeeProfilePreferences lang="es"/>);
- expect(html).toContain('Display');expect(html).toContain('Language');/* Jose, Nov 26, 2026: the whole portal follows it now */expect(html).toContain('Choose your account’s language.');
+ // Employee Profile fixes (Dec 1, 2026): no "Display" card label; the title in both languages; the hint only while saving or after a failure.
+ expect(html).not.toContain('>Display<');expect(html).toContain('Language · Idioma');expect(html).toContain('role="status"');expect(html).not.toContain('Choose your account’s language.');
  expect(html).toMatch(/lang="es" aria-pressed="true"[^>]*>Español/);expect(html).toMatch(/lang="en" aria-pressed="false"[^>]*>English/);
  expect(html).not.toContain('Appearance');expect(html).not.toContain('<select');
 });
 it('desktop Profile includes contact context, display, device alerts and security',()=>{
  const html=page();
  expect(html).toContain('Profile and settings');expect(html).toContain('href="/app/more"');expect(html).toContain('Personal info');expect(html).toContain('Checking your current work details');
- expect(html.indexOf('Personal info')).toBeLessThan(html.indexOf('Display'));expect(html.indexOf('Display')).toBeLessThan(html.indexOf('Security'));
+ expect(html.indexOf('Personal info')).toBeLessThan(html.indexOf('Language · Idioma'));expect(html.indexOf('Language · Idioma')).toBeLessThan(html.indexOf('Security'));expect(html.indexOf('Security')).toBeLessThan(html.indexOf('Delete my account'));
  expect(html).toContain('href="/app/profile/passkeys"');expect(html).toContain('href="/app/account/delete"');expect(html).toContain('Delete my account');
  expect(html).toContain('Alerts on this device');expect(html).toContain('href="/app/profile/device-alerts?from=profile"');expect(html).toContain('href="/app/profile/password"');
- for(const gone of ['Sign out','Refresh details','Your information only','Add shifts to your calendar','Create private link','Privacy Policy','Terms of Use','Edit profile'])expect(html).not.toContain(gone);
+ expect(html).toContain('Add shifts to your calendar');
+ for(const gone of ['Sign out','Refresh details','Your information only','Create private link','Privacy Policy','Terms of Use','Edit profile'])expect(html).not.toContain(gone);
 });
 it('Security shows only what exists: no passkey row when passkeys are off, no delete row when policies are unpublished',()=>{
  flags.passkeys=false;expect(page()).not.toContain('/app/profile/passkeys');expect(page()).toContain('Delete my account');
@@ -31,10 +33,10 @@ it('Security shows only what exists: no passkey row when passkeys are off, no de
 });
 it('Direction B phone screen: Personal info as label-over-value rows, the language switch, Security with a red Delete my account',()=>{
  const html=phone(),text=html.replace(/<[^>]+>/g,' ');
- for(const value of ['Profile and settings','Personal info','Name','Locations','Time zone','Checking your current work details','Display','Language',/* Jose, Nov 26, 2026 */'Choose your account’s language.','Security','Passkeys','Delete my account'])expect(text).toContain(value);
+ for(const value of ['Profile and settings','Personal info','Name','Locations','Time zone','Checking your current work details','Language · Idioma','Security','Passkeys','Sign in with your fingerprint or face','Account','Delete my account','Your NEVORA sign-in, not your job'])expect(text).toContain(value);
  expect(html).toContain('href="/app/more"');expect(html).toContain('href="/app/profile/passkeys"');expect(html).toContain('href="/app/account/delete"');expect(html).toContain('id="b-profile-account-deletion"');
  expect(html).toMatch(/lang="en" aria-pressed="true"[^>]*>English/);expect(html).toMatch(/lang="es" aria-pressed="false"[^>]*>Español/);
- expect(html).toContain('b-ico b-ico--red');expect(html.indexOf('Personal info')).toBeLessThan(html.indexOf('Display'));expect(html.indexOf('Display')).toBeLessThan(html.indexOf('Security'));
+ expect(html).toContain('b-ico b-ico--red');expect(html.indexOf('Personal info')).toBeLessThan(html.indexOf('Language · Idioma'));expect(html.indexOf('Language · Idioma')).toBeLessThan(html.indexOf('Security'));expect(html.indexOf('Security')).toBeLessThan(html.indexOf('Delete my account'));
  for(const gone of ['Sign out','Edit profile','<input','<select'])expect(html).not.toContain(gone);
  flags.passkeys=false;expect(phone()).not.toContain('/app/profile/passkeys');
  expect(phone(false)).toContain('Security');expect(phone(false)).toContain('href="/app/profile/password"');expect(phone(false)).not.toContain('Delete my account');

@@ -31,10 +31,10 @@ describe('44px targets on narrow phones', () => {
     expect(mediaBefore(css, at)).toBe('@media (max-width: 359px) {');
   });
 
-  it('gives the drawn 40px show-password eye a 44px hit ring (I6)', () => {
+  it('draws the show-password eye on Delete account at 44px (I6; Profile E2E, Dec 1, 2026)', () => {
     const css = read('../../components/employee-b/account.css');
-    expect(css).toMatch(/\.eb-delete-keep \.em-delete-eye \{ width: 40px; height: 40px;/);
-    expect(css).toMatch(/\.eb-delete-keep \.em-delete-eye::after \{ content: ""; position: absolute; inset: -2px; border-radius: inherit; \}/);
+    expect(css).toMatch(/\.eb-delete-keep \.em-delete-eye \{ width: var\(--b-btn-h\); height: var\(--b-btn-h\);/);
+    expect(css).not.toMatch(/\.em-delete-eye \{ width: 40px/);
   });
 });
 

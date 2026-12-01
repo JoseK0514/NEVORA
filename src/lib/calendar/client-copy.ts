@@ -3,7 +3,9 @@ export const calendarFeedbackCopy = {
     // src/lib/calendar/client.ts:6
     unknown: 'The result is unknown. Retry the original request to finish checking it. No new request will be created.',
     // src/lib/calendar/client.ts:42
-    created: 'Link created. Copy it now to use it in your calendar app.',
+    created: 'Link created.',
+    // src/lib/calendar/client.ts: the link left the screen (the person left the page or the window)
+    hidden: 'For your privacy the link is hidden now. Get a new link if you didn’t copy it.',
     // src/lib/calendar/client.ts:42
     changedBeforeShown: 'The link changed before it could be shown. Review its current status.',
     // src/lib/calendar/client.ts:61
@@ -25,7 +27,9 @@ export const calendarFeedbackCopy = {
     // src/lib/calendar/client.ts:6
     unknown: 'No pudimos confirmar el resultado. Reintenta la solicitud original para verificarla. No se creará una solicitud nueva.',
     // src/lib/calendar/client.ts:42
-    created: 'Se creó el enlace. Cópialo ahora para usarlo en tu aplicación de calendario.',
+    created: 'Se creó el enlace.',
+    // src/lib/calendar/client.ts: the link left the screen (the person left the page or the window)
+    hidden: 'Por tu privacidad, ya ocultamos el enlace. Obtén un enlace nuevo si no lo copiaste.',
     // src/lib/calendar/client.ts:42
     changedBeforeShown: 'El enlace cambió antes de mostrarse. Verifica su estado actual.',
     // src/lib/calendar/client.ts:61

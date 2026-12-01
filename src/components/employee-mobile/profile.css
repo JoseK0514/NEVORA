@@ -51,6 +51,7 @@
  html:has(#employee-mobile) body #employee-mobile.app-shell.nevora-portal[data-employee-mobile="true"] .em-document-section > summary::-webkit-details-marker { display:none; }
  html:has(#employee-mobile) body #employee-mobile.app-shell.nevora-portal[data-employee-mobile="true"] .em-document-section > summary svg { flex:none; color:var(--em-teal); }
  html:has(#employee-mobile) body #employee-mobile.app-shell.nevora-portal[data-employee-mobile="true"] .em-document-section[open] > summary svg { transform:rotate(180deg); }
+ html:has(#employee-mobile) body #employee-mobile.app-shell.nevora-portal[data-employee-mobile="true"] .em-document-section > summary .em-document-heading { margin:0; font:inherit; color:inherit; letter-spacing:inherit; }
  html:has(#employee-mobile) body #employee-mobile.app-shell.nevora-portal[data-employee-mobile="true"] .em-document-section > div { padding:0 0 var(--em-space-4); overflow-wrap:anywhere; }
  html:has(#employee-mobile) body #employee-mobile.app-shell.nevora-portal[data-employee-mobile="true"] .em-document-section p { margin:0 0 var(--em-space-3); }
  html:has(#employee-mobile) body #employee-mobile.app-shell.nevora-portal[data-employee-mobile="true"] .em-document-section p:last-child { margin-bottom:0; }

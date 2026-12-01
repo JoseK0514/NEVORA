@@ -1,7 +1,7 @@
 export const copy = {
   en: {
     // src/app/app/profile/calendar/page.tsx:7, src/app/app/profile/calendar/page.tsx:11, src/app/app/profile/calendar/page.tsx:13
-    addCalendar: 'Add to calendar',
+    addCalendar: 'Add shifts to your calendar',
     // src/app/app/profile/calendar/page.tsx:11
     reason: 'Calendar links are for Employees and Leads',
     // src/app/app/profile/calendar/page.tsx:11
@@ -9,7 +9,7 @@ export const copy = {
   },
   es: {
     // src/app/app/profile/calendar/page.tsx:7, src/app/app/profile/calendar/page.tsx:11, src/app/app/profile/calendar/page.tsx:13
-    addCalendar: 'Añadir al calendario',
+    addCalendar: 'Añadir turnos a tu calendario',
     // src/app/app/profile/calendar/page.tsx:11
     reason: 'Los enlaces del calendario son para empleados y leads',
     // src/app/app/profile/calendar/page.tsx:11

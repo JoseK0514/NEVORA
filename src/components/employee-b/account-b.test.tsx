@@ -169,6 +169,8 @@ describe('Help and the policy pages', () => {
     for (const section of PRIVACY.sections) expect(plain.split(section.heading).length - 1).toBeGreaterThanOrEqual(1);
     expect(html.match(/<details class="eb-doc__sec" open="">/g)).toHaveLength(1);expect(html.match(/<details class="eb-doc__sec"/g)).toHaveLength(PRIVACY.sections.length);
     expect(plain.indexOf('In this policy')).toBeLessThan(plain.indexOf(PRIVACY.sections[0]!.heading));
+    // Profile E2E (Dec 1, 2026): each section title is an h3 inside its summary, under the card's h2.
+    expect(html.match(/<summary class="b-row b-row--link"><span class="b-row__tx"><span class="b-row__t"><span class="b-row__tt"><h3 class="eb-doc__h">/g)).toHaveLength(PRIVACY.sections.length);
     expect(html).toContain('href="/app/profile#profile-privacy"');expect(html).not.toContain('aria-current="page"');expect(html).not.toContain('href="/app/profile/privacy"');expect(html).toContain('href="/app/profile/terms"');expect(html).not.toMatch(/eb-doc__links[^]*·[^]*<\/nav>/);
     const terms = renderToStaticMarkup(<EmployeeDocumentB doc={TERMS} sub="x" back="/app/profile#profile-terms" documents={POLICY_DOCUMENTS} />);
     expect(text(terms)).toContain(TERMS.summary);

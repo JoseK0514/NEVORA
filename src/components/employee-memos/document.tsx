@@ -1,12 +1,13 @@
 import Link from 'next/link';
 import { CorpBody, CorpCard } from '@/components/corp/corp';
+import { BCallout, BChip } from '@/components/owner-b/b-kit';
 import { addDays, weekStartFor } from '@/lib/date-utils';
 import type { AuthLang } from '@/lib/auth-copy';
 import type { SessionMutationProof } from '@/lib/shift-changes/types';
-import { employeeMemos, memoDate, memoStatus, memoText, myMemosTitle, ownerMemos, reviewMemosTitle, withEmployeeMemoList, type MemoDetail } from '@/lib/employee-memos/model';
+import { employeeMemoChip, employeeMemos, memoDate, memoStatus, memoText, myMemosTitle, ownerMemos, reviewMemosTitle, withEmployeeMemoList, type MemoDetail } from '@/lib/employee-memos/model';
 import { createMemoIntent } from '@/lib/employee-memos/service.server';
 import { MarkMemoViewed, MemoConfirmation, MemoEditFields, MemoForm, MemoInput } from './memo-form';
-import { ComposerButtons, MemoLink, MemoShell, memoHref, roleLabel } from './workspace';
+import { ComposerButtons, EmployeeMemoShell, MemoLink, MemoShell, memoHref, roleLabel } from './workspace';
 
 function timecardHref(memo: MemoDetail) {
   const start = weekStartFor(memo.incidentDate);
@@ -151,7 +152,9 @@ function EmployeeActions({ memo, lang, proof, listQuery }: {
     {!memo.viewed && <MarkMemoViewed intent={intent('view')} />}
     <CorpBody><div className="memo-stack">
       {!memo.receipt && <>
-        {held && <p className="memo-note">{t('The attendance record changed. You can send a response while the Owner reviews the memo.','El registro de asistencia cambió. Puedes enviar una respuesta mientras el dueño revisa el memorando.')}</p>}
+        {/* Profile E2E (Dec 1, 2026): a memo on hold says so up front, in an amber note, instead of a teal Acknowledge
+          * that would only fail. */}
+        {held && <BCallout tone="amber" title={t('On hold','En pausa')}>{t('The attendance record changed. You can send a response while the Owner reviews the memo.','El registro de asistencia cambió. Puedes enviar una respuesta mientras el dueño revisa el memorando.')}</BCallout>}
         {!held && <div>
           <p className="memo-card-copy">{t('Confirming receipt only says you received this memo. You can send a response separately.','Confirmar el recibo solo indica que recibiste este memorando. Puedes enviar una respuesta por separado.')}</p>
           <MemoForm lang={lang} intent={intent('acknowledge')}>
@@ -193,16 +196,17 @@ export function MemoDocumentPage({ memo, lang, proof, owner, preview, historyRet
   const draftTitle = editable
     ? (preview ? t('Preview memo','Revisar memorando') : t('Edit draft','Editar borrador'))
     : t('Saved draft','Borrador guardado');
-  return <MemoShell lang={lang} title={draft ? draftTitle : memo.subject}
-    back={historyReturn
-      ? { href:historyReturn,label:t('Memo history','Historial de memorandos') }
-      : !owner && employeeListQuery
-        ? { href:withEmployeeMemoList(base,employeeListQuery), label:employeeListQuery.has('view') ? reviewMemosTitle(lang) : myMemosTitle(lang) }
-        : { href:draft ? memoHref(base,{ tab:'drafts' }) : base,label:draft ? t('Drafts','Borradores') : t('Memos','Memorandos') }}>
-    {draft ? <Draft memo={memo} lang={lang} proof={proof} preview={preview} editable={editable} /> : <div className="memo-stack">
+  const back = historyReturn
+    ? { href:historyReturn,label:t('Memo history','Historial de memorandos') }
+    : !owner && employeeListQuery
+      ? { href:withEmployeeMemoList(base,employeeListQuery), label:employeeListQuery.has('view') ? reviewMemosTitle(lang) : myMemosTitle(lang) }
+      : !owner ? { href:base,label:myMemosTitle(lang) }
+      : { href:draft ? memoHref(base,{ tab:'drafts' }) : base,label:draft ? t('Drafts','Borradores') : t('Memos','Memorandos') };
+  const chip = owner ? null : employeeMemoChip(memo,lang);
+  const content = draft ? <Draft memo={memo} lang={lang} proof={proof} preview={preview} editable={editable} /> : <div className="memo-stack">
       <CorpCard id="memo-content">
         <CorpBody><div className="memo-stack">
-          <div className="memo-record__meta"><span className="memo-tag">{memoStatus(memo,lang)}</span>
+          <div className="memo-record__meta">{chip ? <BChip tone={chip.tone}>{chip.label}</BChip> : <span className="memo-tag">{memoStatus(memo,lang)}</span>}
             {memo.issuedAt && <span className="memo-muted">{memoDate(memo.issuedAt,lang,memo.zone,true)}</span>}
           </div>
           <div><strong>{memo.recipient}</strong> <span className="memo-muted">{memo.location}</span></div>
@@ -220,6 +224,8 @@ export function MemoDocumentPage({ memo, lang, proof, owner, preview, historyRet
       </CorpCard>
       {owner ? <OwnerActions memo={memo} lang={lang} proof={proof} /> : <EmployeeActions memo={memo} lang={lang} proof={proof} listQuery={employeeListQuery} />}
       <Timeline memo={memo} lang={lang} />
-    </div>}
-  </MemoShell>;
+    </div>;
+  const title = draft ? draftTitle : memo.subject;
+  if (!owner) return <EmployeeMemoShell lang={lang} title={title} back={back}>{content}</EmployeeMemoShell>;
+  return <MemoShell lang={lang} title={title} back={back}>{content}</MemoShell>;
 }

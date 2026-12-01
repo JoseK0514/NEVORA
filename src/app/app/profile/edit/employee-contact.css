@@ -1,13 +1,111 @@
-#employee-contact-form {
+/* Employee Profile, Edit contact details (Employee Profile inspection, Dec 1, 2026). Tokens only (src/app/b-tokens.css).
+ * The page is Calendar's Direction B sub-page frame (EmployeeAccountFrame + EmployeeHeroB): the band with "‹ Profile"
+ * and the title, and the form kept under it as the screen's card (b-keep). */
+.em-contact__form {
   display: grid;
   gap: var(--b-space-16);
+  min-inline-size: 0;
 }
 
-#employee-contact-form :is(.c-note, .c-error) {
+.em-contact__form .c-field {
+  min-inline-size: 0;
+}
+
+.em-contact__form p {
   margin: 0;
+}
+
+.em-contact__help,
+.em-contact__pending,
+.em-contact__notice {
   overflow-wrap: anywhere;
 }
 
-#employee-contact-form .c-btns {
+/* Field errors: the shared form-validation line (FieldErrorLine: the 16px bold warning glyph, then the words), red
+ * 13.5/18, directly under the field it is about. */
+.em-contact__error {
+  margin: var(--b-space-4) 0 0;
+  color: var(--b-red);
+  font-size: var(--b-fs-meta);
+  line-height: var(--b-lh-meta);
+}
+
+.em-contact__pending:focus:not(:focus-visible),
+.em-contact__notice:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.em-contact__pending:focus-visible,
+.em-contact__notice:focus-visible {
+  outline: 2px solid var(--b-teal);
+  outline-offset: 2px;
+  border-radius: var(--b-radius-field);
+}
+
+.em-contact__acts {
+  display: flex;
   flex-wrap: wrap;
+  gap: var(--b-space-8);
+}
+
+:is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] .em-contact .em-contact__inline {
+  min-block-size: var(--b-target);
+  padding-inline: var(--b-space-16);
+}
+
+/* The kit's button rules carry an id (:is(#c-root, html)); these match their weight. */
+/* Phones: the main action first and full width, Cancel a quiet full-width button under it. */
+.em-contact__actions {
+  display: grid;
+  gap: var(--b-space-8);
+}
+
+:is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] .em-contact .em-contact__actions .b-btn {
+  inline-size: 100%;
+  min-block-size: var(--b-btn-h-full);
+}
+
+.em-contact__ended {
+  margin: 0 0 var(--b-space-16);
+}
+
+@media (max-width: 767px) {
+  .em-contact__actions {
+    padding-block-end: env(safe-area-inset-bottom, 0px);
+  }
+}
+
+/* Tablets and desktop: the buttons sit on the field block's right edge at their own width, as on Change password. */
+@media (min-width: 768px) {
+  .em-contact__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+  }
+
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] .em-contact .em-contact__actions .b-btn {
+    inline-size: auto;
+    min-block-size: var(--b-btn-h);
+    padding-inline: var(--b-space-20);
+  }
+}
+
+/* A form's block stops at 560px (--b-frame-form), and the desktop way back is a 44px target drawn 44px tall. Its
+ * margins absorb the extra 12px so the title keeps its place (--b-title-top-back). The page frame's rules are in the
+ * nv-b layer, so these are too. */
+@layer nv-b {
+  @media (min-width: 768px) {
+    html body .app-shell[data-nv-b][data-employee-mobile] .c-page.em-contact-page:has(> .b-screen--back) > .b-keep.em-contact {
+      max-width: var(--b-frame-form) !important;
+    }
+
+    html body .app-shell[data-nv-b][data-employee-mobile] .c-page.em-contact-page > .b-screen .b-hero > .b-back {
+      height: var(--b-target) !important;
+      min-height: var(--b-target) !important;
+      /* The approved link is 32px tall with 10px under it; the 12px it grows by is split above and below. */
+      margin-top: calc((32px - var(--b-target)) / 2) !important;
+      margin-bottom: calc(10px - (var(--b-target) - 32px) / 2) !important;
+    }
+  }
 }

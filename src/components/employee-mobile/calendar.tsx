@@ -16,9 +16,9 @@ type Props=Omit<CalendarClientState,'pendingKind'>&{pendingKind?:CalendarCommand
 
 const PROVIDERS=CALENDAR_PROVIDERS;
 
-/** Board E-Calendar: "Subscription" (status pill, what it does, one primary action), "Set up your calendar app"
- * (setup steps per calendar app), then Reset link in red. The client owner, commands and confirmations are unchanged:
- * the private URL is shown once after it's created, Reset (rotate) and Revoke ask first. */
+/** Board E-Calendar: "Your calendar link" (status pill, what it does, one primary action), "Set up your calendar app"
+ * (setup steps per calendar app), then Get a new link and Turn off link. The client owner, commands and confirmations are
+ * unchanged: the private URL is shown once after it's created, Get a new link (rotate) and Turn off (revoke) ask first. */
 export function EmployeeMobileCalendarView({status,url,paused,busy,notice,pendingKind,onCommand,onCopy,onRetry}:Props){
  const lang=usePortalLang(),t=calendarCopy[lang],providerWords=accountCopy(lang).calendar.provider;
  const [confirmation,setConfirmation]=useState<{kind:'ROTATE'|'REVOKE';generation:string|null}|null>(null);
@@ -27,12 +27,16 @@ export function EmployeeMobileCalendarView({status,url,paused,busy,notice,pendin
  const recoveryReady=Boolean(pendingKind&&!paused&&!busy&&status&&'authority'in status);
  const feedback=useRef<HTMLDivElement>(null),confirm=useRef<HTMLDivElement>(null),trigger=useRef<HTMLButtonElement|null>(null),link=useRef<HTMLTextAreaElement>(null),resetButton=useRef<HTMLButtonElement>(null),revokeButton=useRef<HTMLButtonElement>(null);
  // The phone screen (Direction B) draws the same state; focus goes to whichever of the two is on screen.
- const bFeedback=useRef<HTMLDivElement>(null),bConfirm=useRef<HTMLDivElement>(null),bReset=useRef<HTMLButtonElement>(null),bRevoke=useRef<HTMLButtonElement>(null);
+ const bFeedback=useRef<HTMLParagraphElement>(null),bConfirm=useRef<HTMLDivElement>(null),bReset=useRef<HTMLButtonElement>(null),bRevoke=useRef<HTMLButtonElement>(null);
  useEffect(()=>{
   const changed=notice!==priorNotice.current;
   priorNotice.current=notice;
   if(!notice||(!changed&&!recoveryReady)||!document.hasFocus())return;
-  const target=shown(feedback.current,bFeedback.current);
+  const target=shown<HTMLElement>(feedback.current,bFeedback.current);
+  // A control in the message's own card that still has focus keeps it (Copy, Create, Retry): the card's status line is
+  // beside it and announces the message. Focus that fell to the page goes to the message.
+  const focused=document.activeElement;
+  if(target&&focused instanceof HTMLElement&&focused!==target&&target.closest('.b-card')?.contains(focused))return;
   if(target)revealFeedback(target);
  },[notice,recoveryReady]);
  const available=!paused&&status&&'authority'in status,active=available&&status.state==='active',unknown=!!pendingKind;
@@ -42,7 +46,9 @@ export function EmployeeMobileCalendarView({status,url,paused,busy,notice,pendin
  function ask(kind:'ROTATE'|'REVOKE',button:HTMLButtonElement){if(!active||busy||unknown)return;trigger.current=button;setConfirmation({kind,generation:status.generation});requestAnimationFrame(()=>{const review=shown(confirm.current,bConfirm.current);if(review&&!review.contains(document.activeElement))revealFeedback(review);});}
  // The review replaces Reset link and Revoke link, so Keep returns focus to the button that was drawn again in its place.
  function cancel(){const kind=confirmation?.kind;setConfirmation(null);requestAnimationFrame(()=>{const target=trigger.current?.isConnected?trigger.current:kind==='REVOKE'?shown(revokeButton.current,bRevoke.current):shown(resetButton.current,bReset.current);target?.focus();});}
- function confirmNow(){if(!confirmation||!status||!('authority'in status))return;if(confirmation.kind==='ROTATE'&&!status.canIssue)return;const kind=confirmation.kind;setConfirmation(null);onCommand(kind);}
+ // The review closes as its command starts; focus goes to the link card's status line, which says "Saving…" and then the
+ // result, instead of falling to the page.
+ function confirmNow(){if(!confirmation||!status||!('authority'in status))return;if(confirmation.kind==='ROTATE'&&!status.canIssue)return;const kind=confirmation.kind;setConfirmation(null);onCommand(kind);requestAnimationFrame(()=>shown<HTMLElement>(feedback.current,bFeedback.current)?.focus());}
  const pill=!available?null:active?<CorpPill tone="teal">{t.active}</CorpPill>:<CorpPill>{status.state==='revoked'?t.turnedOff:t.off}</CorpPill>;
  return <><EmployeeCalendarB {...{status,url,paused,busy,notice,pendingKind,onCommand,onCopy,onRetry,confirmation,open}} onOpen={setOpen} onAsk={ask} onCancel={cancel} onConfirm={confirmNow} feedbackRef={bFeedback} confirmRef={bConfirm} resetRef={bReset} revokeRef={bRevoke}/>
  <section className="em-account-stack em-calendar" aria-labelledby="employee-calendar-heading" data-calendar-setting data-calendar-state={paused?'paused':busy?'working':status?.state??'loading'}>
@@ -90,9 +96,9 @@ export function EmployeeMobileCalendarView({status,url,paused,busy,notice,pendin
      <div className="c-btns em-calendar-confirm-actions"><button type="button" className="c-btn c-btn--secondary" onClick={cancel}>{t.keepLink}</button><button type="button" className="c-btn c-btn--danger" onClick={confirmNow}>{confirmation.kind==='ROTATE'?t.getNew:t.turnOff}</button></div>
     </div>
    </div>:active&&!unknown?<div className="em-calendar-manage">
-    {status.canIssue?<button ref={resetButton} type="button" className="em-account-textbtn em-account-textbtn--danger" aria-controls="calendar-link-confirmation" aria-expanded={false} onClick={event=>ask('ROTATE',event.currentTarget)}>{t.getNew}</button>:null}
+    {status.canIssue?<button ref={resetButton} type="button" className="em-account-textbtn" onClick={event=>ask('ROTATE',event.currentTarget)}>{t.getNew}</button>:null}
     {status.canIssue?<p className="c-note c-note--center">{t.oldStops}</p>:null}
-    <button ref={revokeButton} type="button" className="em-account-textbtn em-account-textbtn--quiet" aria-controls="calendar-link-confirmation" aria-expanded={false} onClick={event=>ask('REVOKE',event.currentTarget)}>{t.turnOff}</button>
+    <button ref={revokeButton} type="button" className="em-account-textbtn em-account-textbtn--danger" onClick={event=>ask('REVOKE',event.currentTarget)}>{t.turnOff}</button>
    </div>:null}
   </>:null}
  </section></>;

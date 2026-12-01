@@ -11,7 +11,7 @@ const en = {
   // src/components/employee-mobile/calendar.tsx:36
   off: 'Off',
   // src/components/employee-mobile/calendar.tsx:16
-  subscription: 'Subscription',
+  subscription: 'Your calendar link',
   // src/components/employee-mobile/calendar.tsx:42
   paused: 'Calendar settings paused. Your link will be checked when you’re online and this page is open.',
   // src/components/employee-mobile/calendar.tsx:42
@@ -31,9 +31,9 @@ const en = {
   // src/components/employee-mobile/calendar.tsx:47
   previousPending: 'Your previous request still needs to be checked before you can change this link.',
   // src/components/employee-mobile/calendar.tsx:49
-  linkLabel: 'Your private calendar link',
+  linkLabel: 'Private link',
   // src/components/employee-mobile/calendar.tsx:53
-  shownOnce: 'Shown once. Copy it now, or reset it later to get a new link.',
+  shownOnce: 'Shown once. Copy it now. If you lose it, get a new link.',
   // src/components/employee-mobile/calendar.tsx:54
   privacyOnce: 'For your privacy the link is shown only once. Get a new link if you need to copy it again.',
   // src/components/employee-mobile/calendar.tsx:55
@@ -75,7 +75,7 @@ const es: typeof en = {
   // src/components/employee-mobile/calendar.tsx:36
   off: 'Inactiva',
   // src/components/employee-mobile/calendar.tsx:16
-  subscription: 'Suscripción',
+  subscription: 'Tu enlace de calendario',
   // src/components/employee-mobile/calendar.tsx:42
   paused: 'Ajustes del calendario en pausa. Revisaremos tu enlace cuando tengas conexión y esta página esté abierta.',
   // src/components/employee-mobile/calendar.tsx:42
@@ -95,9 +95,9 @@ const es: typeof en = {
   // src/components/employee-mobile/calendar.tsx:47
   previousPending: 'Tu solicitud anterior todavía tiene que verificarse antes de que puedas cambiar este enlace.',
   // src/components/employee-mobile/calendar.tsx:49
-  linkLabel: 'Tu enlace privado del calendario',
+  linkLabel: 'Enlace privado',
   // src/components/employee-mobile/calendar.tsx:53
-  shownOnce: 'Se muestra una sola vez. Cópialo ahora o restablécelo luego para obtener un enlace nuevo.',
+  shownOnce: 'Se muestra una sola vez. Cópialo ahora. Si lo pierdes, obtén un enlace nuevo.',
   // src/components/employee-mobile/calendar.tsx:54
   privacyOnce: 'Por tu privacidad, el enlace se muestra una sola vez. Obtén un enlace nuevo si necesitas copiarlo otra vez.',
   // src/components/employee-mobile/calendar.tsx:55
@@ -142,7 +142,7 @@ export const copy = {
     // src/components/employee-mobile/calendar.tsx:36
     off: 'Off',
     // src/components/employee-mobile/calendar.tsx:40
-    subscription: 'Subscription',
+    subscription: 'Your calendar link',
     // src/components/employee-mobile/calendar.tsx:42
     paused: 'Calendar settings paused. Your link will be checked when you’re online and this page is open.',
     // src/components/employee-mobile/calendar.tsx:42
@@ -164,7 +164,7 @@ export const copy = {
     // src/components/employee-mobile/calendar.tsx:49
     privateCalendarLink: 'Your private calendar link',
     // src/components/employee-mobile/calendar.tsx:53
-    shownOnce: 'Shown once. Copy it now, or reset it later to get a new link.',
+    shownOnce: 'Shown once. Copy it now. If you lose it, get a new link.',
     // src/components/employee-mobile/calendar.tsx:54
     privacyOnce: 'For your privacy the link is shown only once. Get a new link if you need to copy it again.',
     // src/components/employee-mobile/calendar.tsx:55
@@ -206,7 +206,7 @@ export const copy = {
     // src/components/employee-mobile/calendar.tsx:36
     off: 'Inactiva',
     // src/components/employee-mobile/calendar.tsx:40
-    subscription: 'Suscripción',
+    subscription: 'Tu enlace de calendario',
     // src/components/employee-mobile/calendar.tsx:42
     paused: 'Configuración del calendario en pausa. Vuelve a esta ventana para verificar tu enlace.',
     // src/components/employee-mobile/calendar.tsx:42
@@ -228,7 +228,7 @@ export const copy = {
     // src/components/employee-mobile/calendar.tsx:49
     privateCalendarLink: 'Tu enlace privado del calendario',
     // src/components/employee-mobile/calendar.tsx:53
-    shownOnce: 'Se muestra una sola vez. Cópialo ahora o genera otro enlace más adelante.',
+    shownOnce: 'Se muestra una sola vez. Cópialo ahora. Si lo pierdes, obtén un enlace nuevo.',
     // src/components/employee-mobile/calendar.tsx:54
     privacyOnce: 'Por tu privacidad, el enlace se muestra una vez. Si necesitas copiarlo otra vez, genera otro.',
     // src/components/employee-mobile/calendar.tsx:55
