@@ -21,7 +21,7 @@ beforeEach(() => {
   rs.clearAllMocks();
   mocks.roles.mockResolvedValue({ id: "OWNER", role: "OWNER" });
   mocks.shift.mockResolvedValue({ id: "test-shift", employeeId: "AVERY", employeeName: "Avery Rivera", locationId: "main", weekStart: "2026-10-12", date: "2026-10-14", startTime: "08:00", endTime: "16:00", notes: "Opening team", isDesignatedLead: true, positionId: "support" });
-  mocks.employees.mockResolvedValue([{ id: "AVERY", firstName: "Avery", lastName: "Rivera", active: true, role: "LEAD", positionIds: ["support"] }]);
+  mocks.employees.mockResolvedValue([{ id: "AVERY", firstName: "Avery", lastName: "Rivera", active: true, role: "LEAD", positionIds: ["support"], eligibleLocationIds: ["main"] }]);
   mocks.locations.mockResolvedValue([{ id: "main", name: "Main Office" }]);
   mocks.positions.mockResolvedValue([{ id: "support", name: "Support", active: true }]);
 });
@@ -72,7 +72,7 @@ it("keeps invalid shift redirects and announced validation errors", async () => 
 });
 
 it("exposes the complete selected employee name when a native select may truncate it", async () => {
-  mocks.employees.mockResolvedValue([{ id: "AVERY", firstName: "Alexandra", lastName: "Montgomery-Williams", active: true, role: "LEAD", positionIds: ["support"] }]);
+  mocks.employees.mockResolvedValue([{ id: "AVERY", firstName: "Alexandra", lastName: "Montgomery-Williams", active: true, role: "LEAD", positionIds: ["support"], eligibleLocationIds: ["main"] }]);
   const { default: Page } = await import("./page");
   const html = renderToStaticMarkup(await Page({ searchParams: Promise.resolve({ shiftId: "test-shift" }) }));
   expect(html).toContain("Selected employee: Alexandra Montgomery-Williams");

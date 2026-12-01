@@ -63,6 +63,7 @@ it('keeps recipient confirmation and unsaved Owner settings tied to what was rev
       const week = page.locator('#planning-week-start');
       expect(await week.inputValue()).toBe('1');
       await week.selectOption('0');
+      await page.locator('#profile-week button[type=submit]').waitFor();
       await settings.click();
       await guard.waitFor();
       await keep.click();

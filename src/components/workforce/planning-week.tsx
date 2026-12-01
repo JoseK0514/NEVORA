@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { DiscardGuard } from "@/components/kit/discard-dialog";
 import { WEEKDAYS } from "./weekdays";
@@ -18,10 +18,14 @@ const words = {
     conflict: "Alguien lo cambió después de que abriste la página. Recarga para verlo.", reload: "Recargar", failed: "No se guardó. Inténtalo de nuevo.", readOnly: (owner: string) => `${owner} lo configura.` },
 };
 type Command = { kind: "PLANNING_CALENDAR"; operationId: string; startsOn: number; expectedRevision: number };
+const subscribe = () => () => {};
+const hydrated = () => true;
+const server = () => false;
 
 export function PlanningWeekFields({ startsOn, revision, canEdit, owner, lang = "en", labelHidden = false }: { startsOn: number; revision: number; canEdit: boolean; owner: string; lang?: "en" | "es";
   /** Phase 2 (C9): the rule's own row already names it ("Week starts on"), so the field's label is read only. */ labelHidden?: boolean }) {
   const t = words[lang], days = WEEKDAYS[lang], router = useRouter();
+  const ready = useSyncExternalStore(subscribe, hydrated, server);
   const [value, setValue] = useState(startsOn);
   const [saved, setSaved] = useState({ startsOn, revision });
   const [state, setState] = useState<"idle" | "saving" | "saved" | "unknown" | "conflict" | "failed">("idle");
@@ -45,7 +49,7 @@ export function PlanningWeekFields({ startsOn, revision, canEdit, owner, lang = 
       command.current = null; setState("failed");
     } catch { setState("unknown"); }
   }
-  const locked = state === "saving" || state === "unknown";
+  const locked = !ready || state === "saving" || state === "unknown";
   const dirty = value !== saved.startsOn;
   return <form lang={lang} className="c-rf c-rf-inline" onSubmit={event => { event.preventDefault(); if (dirty && !locked) void send(false); }}>
     <div className="c-field"><label className={labelHidden ? "sr-only" : "c-field__label"} htmlFor="planning-week-start">{t.label}</label>

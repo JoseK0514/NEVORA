@@ -10,5 +10,6 @@ export function shiftFormEmployees(employees: readonly Employee[], retainedEmplo
     // never cross the browser boundary. Creation does not admit a query prefill.
     .filter(employee => employee.active || employee.id === retainedEmployeeId)
     .map(employee => ({ id: employee.id, firstName: employee.firstName, lastName: employee.lastName,
-      role: employee.role, active: employee.active, positionIds: [...(employee.positionIds ?? [])], locationIds: [...employee.eligibleLocationIds] }));
+      role: employee.role, active: employee.active, positionIds: [...(employee.positionIds ?? [])],
+      ...(employee.active ? { locationIds: [...employee.eligibleLocationIds] } : {}) }));
 }

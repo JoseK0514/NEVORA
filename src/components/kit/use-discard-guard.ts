@@ -1,6 +1,6 @@
 'use client';
 
-import {useCallback, useContext, useEffect, useRef, useState} from 'react';
+import {useCallback, useContext, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {AppRouterContext} from 'next/dist/shared/lib/app-router-context.shared-runtime';
 import {onRouterTransition} from '@/lib/navigation-coordinator';
 
@@ -268,14 +268,14 @@ export function useDiscardGuard(dirty: boolean) {
   const router = useContext(AppRouterContext);
   const [asking, setAsking] = useState(false);
   const entry = useRef<GuardEntry | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const current = windowHub();
     if (!current) return;
     const mine = current.add({dirty: false, navigate: href => { if (router) router.push(href); else window.location.assign(href); }, ask: setAsking});
     entry.current = mine;
     return () => { current.remove(mine); entry.current = null; setAsking(false); };
   }, [router]);
-  useEffect(() => { if (entry.current) windowHub()?.setDirty(entry.current, dirty); }, [dirty, router]);
+  useLayoutEffect(() => { if (entry.current) windowHub()?.setDirty(entry.current, dirty); }, [dirty, router]);
   const keep = useCallback(() => { windowHub()?.keep(); }, []);
   const discard = useCallback(() => { windowHub()?.discard(); }, []);
   const leave = useCallback((run: () => void) => leaveWithDiscardGuard(run), []);
