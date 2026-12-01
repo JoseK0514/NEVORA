@@ -197,7 +197,7 @@ it('recovers a mobile time-off submission after reload and identifies timezone b
   await signIn(ownerPage,'QAOWNER');
   await ownerPage.goto(origin+'/app/settings/workspace');
   await ownerPage.getByLabel('Time zone',{exact:true}).selectOption('America/New_York');
-  await ownerPage.getByRole('button',{name:'Save',exact:true}).filter({visible:true}).click();
+  await ownerPage.getByRole('form',{name:'Company profile',exact:true}).getByRole('button',{name:'Save',exact:true}).click();
   const alert=ownerPage.getByRole('alert').filter({hasText:'Correct and publish the shifts below'});
   await alert.waitFor();
   const link=alert.getByRole('link',{name:/2:30 AM.*4:30 AM.*West Office/});
