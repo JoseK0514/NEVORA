@@ -239,4 +239,12 @@
       :is(#c-root, html) :is(.app-shell[data-nv-b], body) .b-callout:is([role="status"], [role="alert"]) { opacity: 0; }
     }
   }
+
+  /* ---------- Owner Profile waiting states (Dec 1, 2026) ---------- */
+  /* A link whose page is on its way (NavigationLink `waits`) keeps its pressed tint until the page arrives, so the press
+   * reads as taken through the shell's 300ms before the progress bar shows; the band's Back and Edit stay dimmed. Its
+   * marker is out of the flow, so a row never moves while it waits. */
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] :is(a.q-row, a.c-row, .nevora-action-menu-item):has(> .nv-link-pending):not(#p7a):not(#p7b):not(#p7c):not(#p7d):not(#p7e):not(#p7f):not(#p7g):not(#p7h) { background-image: linear-gradient(var(--b-press-tint), var(--b-press-tint)) !important; cursor: progress !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] :is(.q-nav__l, .q-nav__r):has(> .nv-link-pending):not(#p7a):not(#p7b):not(#p7c):not(#p7d):not(#p7e):not(#p7f):not(#p7g):not(#p7h) { opacity: .55 !important; cursor: progress !important; }
+  :is(#c-root, html) .nv-link-pending { position: absolute !important; width: 0 !important; height: 0 !important; overflow: hidden !important; pointer-events: none !important; }
 }

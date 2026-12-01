@@ -238,6 +238,12 @@
       height: var(--bs-cover-below, 36px) !important; margin-top: calc(-1 * var(--bs-cover-below, 36px)) !important; background: #FBFCFC !important;
     }
   }
+  /* Owner Profile waiting states (Dec 1, 2026): Profile, Edit profile and Change password draw their own top (the band's
+   * More and Edit, or a sheet's Cancel). Their placeholders draw a B band too, which the rule above answers with the
+   * shell's header, so the top switched from the wordmark to the page's own when the page arrived. */
+  @media (max-width: 767px) {
+    html:is(:root, [data-theme]) body .app-shell[data-nv-corp][data-nv-b][data-nv-b][data-nv-b]:not([data-corp-root]):has(.route-skeleton:is([data-route="profile"], [data-route="profile-edit"], [data-route="password"])) .mobile-header { display: none !important; }
+  }
   /* ================= end of Phase 9, package P4 ================= */
 }
 

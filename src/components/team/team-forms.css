@@ -76,6 +76,8 @@
 :is(#c-root, html) .c-page.c-sheetpage { background: #FFFFFF; }
 :is(#c-root, html) .c-formhead .c-nav__right :is(a, button) { min-width: 44px; justify-content: flex-end; }
 :is(#c-root, html) .c-formhead .c-formhead__link { min-width: 44px; }
+/* Owner Profile waiting states (Dec 1, 2026): Cancel while a save is on its way. */
+:is(#c-root, html) .c-formhead__link[aria-disabled="true"] { opacity: .45; cursor: default; }
 @media (max-width: 767px) { :is(#c-root, html) .c-page.c-sheetpage { min-height: 100dvh; } }
 :is(#c-root, html) .c-page.c-access { min-height: 100%; }
 /* Narrow phones: a long back label ("‹ Alexandra") and the title share the row instead of overlapping. */

@@ -117,6 +117,8 @@ type ShellWords = {
   roles: Record<'OWNER' | 'MANAGER' | 'LEAD' | 'EMPLOYEE', string>;
   offlineUpdated: (time: string) => string;
   offline: string;
+  /** A page link pressed offline stays on this page (NavigationLink `waits`). */
+  offlineLinkHeld: string;
   logoAlt: (company: string) => string;
   expandSidebar: string;
   collapseSidebar: string;
@@ -181,6 +183,7 @@ const en: ShellWords = {
   roles: { OWNER: 'Owner', MANAGER: 'Manager', LEAD: 'Lead', EMPLOYEE: 'Employee' },
   offlineUpdated: time => `Offline · updated ${time}`,
   offline: 'You’re offline. Reconnect to see the latest.',
+  offlineLinkHeld: 'You’re offline. That page opens when you’re back online.',
   logoAlt: company => `${company} logo`,
   expandSidebar: 'Expand sidebar',
   collapseSidebar: 'Collapse sidebar',
@@ -240,6 +243,7 @@ const es: ShellWords = {
   roles: { OWNER: 'Dueño', MANAGER: 'Gerente', LEAD: 'Líder de turno', EMPLOYEE: 'Empleado' },
   offlineUpdated: time => `Sin conexión · actualizado ${time}`,
   offline: 'Estás sin conexión. Conéctate para ver lo más reciente.',
+  offlineLinkHeld: 'Estás sin conexión. Esa página se abre cuando vuelvas a conectarte.',
   logoAlt: company => `Logo de ${company}`,
   expandSidebar: 'Abrir el menú lateral',
   collapseSidebar: 'Cerrar el menú lateral',
@@ -408,7 +412,7 @@ const LOADING_ES: Record<string, string> = {
   'company profile': 'el perfil de la empresa', 'features and team terms': 'las funciones y términos', 'help someone sign in': 'la ayuda para iniciar sesión', 'location': 'la localidad',
   'locations': 'las localidades', 'positions': 'las posiciones', 'settings': 'la configuración', 'time off policies': 'las políticas de días libres', 'availability': 'la disponibilidad',
   'import pay': 'la importación de pago', 'inbox': 'los pendientes', 'insights': 'los informes', 'notifications': 'las notificaciones', 'paid time export': 'la exportación de tiempo pagado',
-  'pay rates': 'las tarifas de pago', 'payroll settings': 'la configuración de nómina', 'payroll': 'la nómina', 'profile': 'el perfil', 'punch photo settings': 'la configuración de fotos de ponche',
+  'pay rates': 'las tarifas de pago', 'payroll settings': 'la configuración de nómina', 'payroll': 'la nómina', 'profile': 'el perfil', 'your details': 'tus datos', 'the password form': 'el formulario de contraseña', 'punch photo settings': 'la configuración de fotos de ponche',
   'punch photos': 'las fotos de ponche', 'requests': 'las solicitudes', 'schedule': 'el horario', 'scheduling rules': 'las reglas del horario', 'shift matching': 'la coincidencia con el turno',
   'shift requests': 'los cambios de turno', 'team': 'el equipo', 'templates': 'las plantillas', 'the clocker pin': 'el PIN del Clocker', 'the agreement': 'el acuerdo',
   'the copy result': 'el resultado de la copia', 'the new employee form': 'el formulario de empleado nuevo', 'the report form': 'el formulario', 'the shift': 'el turno',

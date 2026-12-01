@@ -1,6 +1,7 @@
 import "./quiet.css";
 import type { CSSProperties, ReactNode } from "react";
 import Link from "next/link";
+import { NavigationLink } from "../navigation-link";
 import { dateRange } from "@/lib/duration-format";
 import { FinderBackLink } from "../finder-back-link";
 import { CorpBackLink } from "../corp/corp-client";
@@ -26,10 +27,10 @@ export function QuietBarIcon({ href, label, children }: { href: string; label: s
 }
 
 /** A pushed page's bar: back (or Cancel) on the left, an optional title, an optional action on the right. */
-export function QuietNav({ back, left, title, right }: { back?: { href: string; label: string }; left?: ReactNode; title?: ReactNode; right?: ReactNode }) {
+export function QuietNav({ back, left, title, right }: { back?: { href: string; label: string; waits?: boolean }; left?: ReactNode; title?: ReactNode; right?: ReactNode }) {
   return <div className="q-nav">
     {/* Owner premium P6: the back link goes back in history when its page is the previous one (no loop, scroll kept). */}
-    {back ? <CorpBackLink className="q-nav__l" href={back.href}><CaretLeftIcon weight="bold" className="q-ic q-ic--s" aria-hidden="true" />{back.label}</CorpBackLink> : <FinderBackLink className="q-nav__l" empty={left ?? <span />} />}
+    {back ? <CorpBackLink className="q-nav__l" href={back.href} waits={back.waits}><CaretLeftIcon weight="bold" className="q-ic q-ic--s" aria-hidden="true" />{back.label}</CorpBackLink> : <FinderBackLink className="q-nav__l" empty={left ?? <span />} />}
     {title ? <span className="q-nav__t">{title}</span> : <span />}
     {right ?? <span />}
   </div>;
@@ -83,9 +84,11 @@ export type QuietRowProps = {
   icon?: ReactNode;
   /** v5 One look: "tint" draws the avatar as a teal-tinted circle (a row that needs you); "danger" makes the title red. */
   variant?: "tint" | "danger";
+  /** The row shows that its page is on its way, and stays put offline (NavigationLink `waits`). */
+  waits?: boolean;
 };
 
-export function QuietRow({ title, detail, value, tone, avatar, href, control, chevron, label, one, id, bare, icon, variant }: QuietRowProps) {
+export function QuietRow({ title, detail, value, tone, avatar, href, control, chevron, label, one, id, bare, icon, variant, waits }: QuietRowProps) {
   const leading = avatar === undefined || avatar === null ? null
     : avatar === "open" ? <span className="q-av q-av--open" aria-hidden="true"><PlusIcon weight="bold" className="q-ic" aria-hidden="true" /></span>
     : typeof avatar === "string" ? <span className={variant === "tint" ? "q-av q-av--tint" : "q-av"} aria-hidden="true">{avatar}</span>
@@ -101,7 +104,7 @@ export function QuietRow({ title, detail, value, tone, avatar, href, control, ch
     {control}
     {showChev ? <CaretRightIcon weight="bold" className="q-chev" aria-hidden="true" /> : null}
   </>;
-  const row = href ? <Link className={className} href={href} aria-label={label}>{body}</Link> : <div className={className} aria-label={label}>{body}</div>;
+  const row = href ? waits ? <NavigationLink waits className={className} href={href} aria-label={label}>{body}</NavigationLink> : <Link className={className} href={href} aria-label={label}>{body}</Link> : <div className={className} aria-label={label}>{body}</div>;
   return bare ? row : <li id={id}>{row}</li>;
 }
 
