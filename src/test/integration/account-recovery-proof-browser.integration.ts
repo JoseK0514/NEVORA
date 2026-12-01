@@ -296,7 +296,7 @@ it('edits contact details and changes passwords from Employee and Lead Profile o
     await page.getByRole('heading',{name:t.edit}).waitFor();
     const save=page.getByRole('button',{name:t.save,exact:true});
     const phone=page.getByLabel(t.phone,{exact:true}),email=page.getByLabel(t.email,{exact:true});
-    expect(await save.isDisabled()).toBe(true);
+    expect(await save.getAttribute('aria-disabled')).toBe('true');
     await phone.fill('123');
     await visible(t.cancel).click();
     const discard=page.getByRole('alertdialog',{name:momentsCopy(lang).discardTitle});
@@ -304,18 +304,19 @@ it('edits contact details and changes passwords from Employee and Lead Profile o
     expect(await phone.inputValue()).toBe('123');
     const contactResponse=(response:{url:()=>string;request:()=>{method:()=>string}})=>
      response.url()===origin+'/api/employee/profile'&&response.request().method()==='POST';
-    const [invalid]=await Promise.all([page.waitForResponse(contactResponse),save.click()]);
-    expect(invalid.status()).toBe(422);
-    await page.getByRole('alert').filter({hasText:t.invalid_phone}).waitFor();
+    // A value the form can already tell is wrong is said under its field without a request.
+    await save.click();
+    await page.locator('#employee-contact-phone-error').filter({hasText:t.invalid_phone}).waitFor();
     await expect.poll(()=>phone.evaluate((element:HTMLElement)=>document.activeElement===element)).toBe(true);
-    const preferred=role.toLowerCase()+'-contact@example.invalid';
-    await phone.fill('(787) 555-0142');
+    // Pasted with a direction mark and a non-breaking hyphen, as a contact card gives it.
+    await phone.fill('\u200e(787) 555\u20110142');
     await email.fill('name@example..invalid');
-    const [invalidEmail]=await Promise.all([page.waitForResponse(contactResponse),save.click()]);
-    expect(invalidEmail.status()).toBe(422);
-    await page.getByRole('alert').filter({hasText:t.invalid_email}).waitFor();
+    await save.click();
+    await page.locator('#employee-contact-email-error').filter({hasText:t.invalid_email}).waitFor();
     await expect.poll(()=>email.evaluate((element:HTMLElement)=>document.activeElement===element)).toBe(true);
-    await email.fill(preferred);
+    // A new contact email waits for its link (company-access-employee-contact-email.integration.ts covers it); this
+    // run saves the phone alone, which applies at once.
+    await email.fill(registered);
     for(const sample of [320,390,768,1440]){
      await page.setViewportSize({width:sample,height:900});
      await page.evaluate(()=>{document.documentElement.style.fontSize='200%';});
@@ -348,21 +349,23 @@ it('edits contact details and changes passwords from Employee and Lead Profile o
     try {
      await save.click();
      await Promise.race([committed.promise,updating]);
-     expect(await page.getByRole('button',{name:t.cancel,exact:true}).isDisabled()).toBe(true);
-     expect(await visible(t.cancel).count()).toBe(0);
+     // While the save runs, Save says so and keeps focus (aria-disabled); Cancel stays a working link.
+     expect(await page.getByRole('button',{name:t.saving,exact:true}).getAttribute('aria-disabled')).toBe('true');
+     expect(await visible(t.cancel).count()).toBe(1);
      expect(await discard.count()).toBe(0);
     } finally {release.resolve();}
     const updated=await updating;
     expect(updated.status()).toBe(200);
-    await page.getByRole('status').filter({hasText:t.saved}).waitFor();
-    await expect.poll(()=>visible(t.done).evaluate((element:HTMLElement)=>document.activeElement===element)).toBe(true);
+    const savedTitle=page.getByRole('heading',{name:t.savedTitle,exact:true});
+    await savedTitle.waitFor();
+    await expect.poll(()=>savedTitle.evaluate((element:HTMLElement)=>document.activeElement===element)).toBe(true);
     await visible(t.done).click();
-    await page.waitForURL(origin+'/app/profile');
-    await page.getByText(preferred,{exact:true}).filter({visible:true}).first().waitFor();
+    await page.waitForURL((url:URL)=>url.pathname==='/app/profile');
+    await page.getByText(registered,{exact:true}).filter({visible:true}).first().waitFor();
     await page.getByText(accountCopy(lang).profile.contactEmail,{exact:true}).filter({visible:true}).waitFor();
     await page.screenshot({path:join(evidence,engine+'-profile.png'),fullPage:true});
     const stored=await executor.query({text:'SELECT phone,email,contact_email,role FROM employees WHERE id=$1',values:[id]});
-    expect(stored).toEqual([{phone:'787-555-0142',email:registered,contact_email:preferred,role}]);
+    expect(stored).toEqual([{phone:'787-555-0142',email:registered,contact_email:null,role}]);
     await visible(password.title).click();
     await page.getByRole('heading',{name:password.title,exact:true}).waitFor();
     const next='quiet lanterns beneath snowy mountains';
