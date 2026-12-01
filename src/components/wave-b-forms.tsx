@@ -133,17 +133,31 @@ export function RulesSaveForm({ action, children, bar, lang = "en" }: {
   const [savedCount, setSavedCount] = useState(0);
   useLayoutEffect(() => {
     if (pending || result !== "saved" || !focusAfterSave.current) return;
-    const active = document.activeElement;
-    if (active && active !== document.body && active !== document.documentElement) {
-      focusAfterSave.current = false;
-      return;
-    }
     const section = editedSectionId.current ? document.getElementById(editedSectionId.current)?.closest("details") : null;
     const target = section?.open ? section : formRef.current?.querySelector(".c-rules__rule[open]") ?? section;
     const summary = target?.querySelector("summary");
-    summary?.focus({ preventScroll: true });
-    if (document.activeElement === summary) focusAfterSave.current = false;
-  }, [pending, result]);
+    if (!summary) return;
+    const active = document.activeElement;
+    if (active && active !== summary && active !== document.body && active !== document.documentElement) {
+      focusAfterSave.current = false;
+      return;
+    }
+    if (active !== summary) summary.focus({ preventScroll: true });
+    // The action can refresh the page after the receipt appears and blur its heading.
+    // Keep the handoff available across that render until the person moves on.
+    const listeners = new AbortController();
+    const options = { capture: true, signal: listeners.signal };
+    function endHandoff() {
+      focusAfterSave.current = false;
+      listeners.abort();
+    }
+    document.addEventListener("keydown", endHandoff, options);
+    document.addEventListener("pointerdown", endHandoff, options);
+    document.addEventListener("focusin", event => {
+      if (event.target !== summary && event.target !== document.body && event.target !== document.documentElement) endHandoff();
+    }, options);
+    return () => listeners.abort();
+  }, [children, pending, result]);
   // Focus captures what this editor saw. Only subsequent edits count, including
   // an unchecked box (absent from FormData). Returning to the start is a no-op.
   const startingValues = useRef(new Map<string, string>());
@@ -180,7 +194,7 @@ export function RulesSaveForm({ action, children, bar, lang = "en" }: {
     try {
       const form = event.currentTarget;
       const data = new FormData(form);
-      const submittedFromButton = (event.nativeEvent as SubmitEvent).submitter === button.current;
+      const focusedSave = document.activeElement === button.current && (event.nativeEvent as SubmitEvent).submitter === button.current;
       data.set("rulesSaveMode", "changes");
       for (const name of changedNames.current) data.append("changedRule", name);
       restoreFocus = preservePendingFields(form);
@@ -191,7 +205,7 @@ export function RulesSaveForm({ action, children, bar, lang = "en" }: {
         changedNames.current.clear();
         setHasChanges(false);
         setSavedCount(count => count + 1);
-        focusAfterSave.current = submittedFromButton;
+        focusAfterSave.current = focusedSave;
       }
     } catch {
       setResult(copy[lang].couldnSaveChangesTheyStillHere);

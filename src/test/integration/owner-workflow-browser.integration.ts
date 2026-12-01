@@ -39,6 +39,13 @@ it('hides Save staffing and hours after a confirmed save until a new edit', asyn
         await minimum.press(key);
         expect(await minimum.inputValue()).toBe(expected);
       }
+      async function expectStaffingFocus() {
+        await staffing.and(form.locator('summary:focus')).waitFor({ timeout: 5000 }).catch(async (error: Error) => {
+          const focused = await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 200));
+          throw Error(`Expected focus on the staffing heading. Current focus: ${focused}`, { cause: error });
+        });
+        expect(await staffing.evaluate((heading: HTMLElement) => getComputedStyle(heading).outlineStyle)).toBe('solid');
+      }
       await staffing.click();
       expect(await save.isVisible(), 'opened without editing').toBe(false);
       const next = String(Number(await minimum.inputValue()) + 1);
@@ -48,14 +55,11 @@ it('hides Save staffing and hours after a confirmed save until a new edit', asyn
       await form.locator('.c-rf-saved').getByText('Scheduling rules saved.', { exact: true }).waitFor();
       await form.getByRole('status').filter({ hasText: 'Scheduling rules saved.' }).waitFor();
       expect(await save.isVisible(), 'confirmed save while the section is open').toBe(false);
-      await staffing.and(form.locator('summary:focus')).waitFor({ timeout: 5000 }).catch(async (error: Error) => {
-        const focused = await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 200));
-        throw Error(`Expected focus on the staffing heading. Current focus: ${focused}`, { cause: error });
-      });
-      expect(await staffing.evaluate((heading: HTMLElement) => getComputedStyle(heading).outlineStyle)).toBe('solid');
+      await expectStaffingFocus();
       await form.screenshot({ path: `${evidence}/${engine}-saved.png` });
       const [stored] = await app.database.executor.query<{ minimum_staff_per_shift: number }>({ text: "SELECT minimum_staff_per_shift FROM location_staffing_settings WHERE location_id = 'loc-1'", values: [] });
       expect(String(stored.minimum_staff_per_shift)).toBe(next);
+      await expectStaffingFocus();
 
       await staffing.click();
       expect(await save.isVisible(), 'closed after save').toBe(false);
@@ -99,13 +103,16 @@ it('hides Save staffing and hours after a confirmed save until a new edit', asyn
       expect(await minimum.inputValue()).toBe(retryValue);
       expect(await save.isVisible()).toBe(true);
       await page.unroute(settingsUrl);
-      await save.click();
+      await save.focus();
+      await page.keyboard.press('Enter');
       await form.locator('.c-rf-saved').waitFor();
       expect(await save.isVisible()).toBe(false);
       const [retried] = await app.database.executor.query<{ minimum_staff_per_shift: number }>({
         text: "SELECT minimum_staff_per_shift FROM location_staffing_settings WHERE location_id = 'loc-1'", values: [],
       });
       expect(String(retried.minimum_staff_per_shift)).toBe(retryValue);
+      await form.screenshot({ path: `${evidence}/${engine}-retried.png` });
+      await expectStaffingFocus();
     }
   });
 }, 300000);
