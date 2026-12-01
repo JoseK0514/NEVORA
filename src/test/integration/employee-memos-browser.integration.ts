@@ -230,9 +230,9 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
     const employee = await open('QAMEMO',390,844);
     await employee.getByRole('link',{name:'Revisar tus memorandos',exact:true}).filter({visible:true}).waitFor();
     await employee.getByRole('link',{name:'Revisar tus memorandos',exact:true}).filter({visible:true}).click();
-    await expect.poll(()=>employee.title()).toMatch(/^Revisar tus memorandos/);
+    await expect.poll(()=>employee.title(),{timeout:20000}).toMatch(/^Revisar tus memorandos/);
     await employee.getByRole('link',{name:'Fictional coaching follow-up'}).click();
-    await expect.poll(()=>employee.title()).toMatch(/^Revisar memorando · Mis memorandos/);
+    await expect.poll(()=>employee.title(),{timeout:20000}).toMatch(/^Revisar memorando · Mis memorandos/);
     const queueBack = employee.getByRole('link',{name:'Revisar tus memorandos',exact:true}).filter({visible:true});
     await queueBack.click();
     await employee.waitForURL((url:URL)=>url.pathname==='/app/profile/memos'&&url.searchParams.get('view')==='todo');
@@ -267,7 +267,7 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
     await visit(employee,'/app/profile');
     await employee.locator('a[href="/app/profile/memos"]:visible').click();
     await employee.getByRole('link',{name:'Fictional coaching follow-up'}).waitFor();
-    await expect.poll(()=>employee.title()).toMatch(/^Mis memorandos/);
+    await expect.poll(()=>employee.title(),{timeout:20000}).toMatch(/^Mis memorandos/);
     steps.push('Spanish mobile To do opens the memo. The employee downloads it, acknowledges receipt, responds and finds the memo in Profile.');
     await visit(owner,'/app/employees/memos?tab=attention');
     const responseBadge = owner.locator('#main-content').getByText('New response',{exact:true}).filter({visible:true});

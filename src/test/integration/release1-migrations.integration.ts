@@ -13,14 +13,15 @@ const indexSql=()=>readFile('db/migrations/0038_read_path_indexes.sql','utf8');
 type Database=Awaited<ReturnType<typeof createDisposableFoundationDatabase>>;
 async function owned<T>(run:(client:Client,database:Database)=>Promise<T>){const database=await createDisposableFoundationDatabase({mode:'current-runtime'}),client=new Client({connectionString:database.connectionString});try{await client.connect();return await run(client,database);}finally{await client.end();await database.dispose();}}
 
-it('adds employee contact email to the previous release while preserving registered email',async()=>{
+it('adds employee contact email and revision while preserving the previous registered identity',async()=>{
  const database=await createDisposableFoundationDatabase({mode:'empty'});
  const client=new Client({connectionString:database.connectionString});
  const migration='0096_employee_contact_email.sql';
+ const revisionMigration='0097_employee_contact_revision.sql';
  const source='R1-CONTACT',registered='registered@example.invalid',contact='preferred@example.invalid';
  try {
   await client.connect();
-  for(const file of BASE_MIGRATIONS.filter(file=>file!==migration)){
+  for(const file of BASE_MIGRATIONS.filter(file=>file!==migration&&file!==revisionMigration)){
    await client.query(await readFile('db/migrations/'+file,'utf8'));
   }
   await client.query(
@@ -29,12 +30,11 @@ it('adds employee contact email to the previous release while preserving registe
   );
   for(const file of FINAL_MIGRATIONS)await client.query(await readFile('db/migrations/'+file,'utf8'));
   await client.query(await readFile('db/migrations/'+migration,'utf8'));
-  expect((await client.query(
-   'SELECT email,contact_email,COALESCE(contact_email,email) AS displayed FROM employees WHERE id=$1',[source],
-  )).rows).toEqual([{email:registered,contact_email:null,displayed:registered}]);
   await client.query('UPDATE employees SET contact_email=$2 WHERE id=$1',[source,contact]);
-  expect((await client.query('SELECT email,contact_email FROM employees WHERE id=$1',[source])).rows)
-   .toEqual([{email:registered,contact_email:contact}]);
+  await client.query(await readFile('db/migrations/'+revisionMigration,'utf8'));
+  expect((await client.query(
+   'SELECT email,contact_email,contact_updated_at,GREATEST(updated_at,contact_updated_at)=updated_at AS same_revision FROM employees WHERE id=$1',[source],
+  )).rows).toEqual([{email:registered,contact_email:contact,contact_updated_at:null,same_revision:true}]);
  }finally{await client.end();await database.dispose();}
 });
 

@@ -68,6 +68,7 @@ export function EmployeeContactForm({initial,actorId,lang}:{
       <CorpBody>
         <form id="employee-contact-form" method="post" action={EMPLOYEE_CONTACT_API} noValidate onSubmit={submit} aria-busy={busy||undefined}>
           {!saved&&<>
+            <p className="c-note">{t.saveHint}</p>
             <CorpField htmlFor="employee-contact-phone" label={t.phone}>
               <input id="employee-contact-phone" className="c-in" name="phone" type="tel" inputMode="tel" autoComplete="tel"
                 value={contact.phone} onChange={event=>{setContact({...contact,phone:event.target.value});if(error!=='conflict')setError(null);}}
@@ -87,7 +88,7 @@ export function EmployeeContactForm({initial,actorId,lang}:{
             {busy
               ? <CorpButton type="button" kind="secondary" disabled>{t.cancel}</CorpButton>
               : <CorpButtonLink id={saved?'employee-contact-done':undefined} href="/app/profile" kind="secondary">{saved?t.done:t.cancel}</CorpButtonLink>}
-            {!saved&&dirty&&<CorpButton type="submit" disabled={busy||error==='conflict'}>{busy?t.saving:t.save}</CorpButton>}
+            {!saved&&<CorpButton type="submit" disabled={!dirty||busy||error==='conflict'}>{busy?t.saving:t.save}</CorpButton>}
           </div>
         </form>
       </CorpBody>

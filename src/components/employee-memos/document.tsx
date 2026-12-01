@@ -74,7 +74,7 @@ function Draft({ memo, lang, proof, preview }: { memo: MemoDetail; lang: AuthLan
       <CorpBody><div className="memo-stack">
         {!recipientAvailable ? <p className="memo-note">{t('This employee can no longer receive memos.','Esta persona ya no puede recibir memorandos.')}</p> :
           memo.attendanceBlocked ? <p className="memo-note">{t('This attendance memo is on hold. Review time off, callouts and punch corrections for this date before sending.','Este memorando de asistencia está en pausa. Revisa las ausencias, los avisos y las correcciones de ponches para esta fecha antes de enviarlo.')}</p> :
-          <MemoForm intent={createMemoIntent(proof,'send',memo.id,memo.revision)} lang={lang}>
+          <MemoForm intent={createMemoIntent(proof,'send',memo.id,memo.revision)} lang={lang} autoComplete="off">
             <input type="hidden" name="recipientName" value={memo.person.name} />
             <input type="hidden" name="recipientLocation" value={memo.person.location} />
             <input type="hidden" name="recipientRole" value={memo.person.role} />
@@ -112,7 +112,7 @@ function OwnerActions({ memo, lang, proof }: { memo: MemoDetail; lang: AuthLang;
             <div className="memo-actions"><button type="submit" className="memo-button memo-button--secondary">{t('Start replacement draft','Crear borrador de reemplazo')}</button></div>
           </MemoForm>
         </details>
-        <details className="memo-fold"><summary aria-label={withdrawLabel}><span aria-hidden="true">{withdrawLabel}</span></summary>
+        <details className="memo-fold"><summary>{withdrawLabel}</summary>
           <MemoForm intent={intent('withdraw')} lang={lang}>
             <p>{t('The withdrawn memo and your reason stay in the employee’s history.','El memorando retirado y el motivo quedarán en el historial del empleado.')}</p>
             <MemoInput name="note" label={t('Reason shown to employee','Motivo visible para el empleado')} max={4000} area required />

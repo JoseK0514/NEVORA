@@ -294,7 +294,7 @@ it('edits contact details and changes passwords from Employee and Lead Profile o
     await page.getByRole('heading',{name:t.edit}).waitFor();
     const save=page.getByRole('button',{name:t.save,exact:true});
     const phone=page.getByLabel(t.phone,{exact:true}),email=page.getByLabel(t.email,{exact:true});
-    expect(await save.count()).toBe(0);
+    expect(await save.isDisabled()).toBe(true);
     await phone.fill('123');
     await visible(t.cancel).click();
     const discard=page.getByRole('alertdialog',{name:momentsCopy(lang).discardTitle});

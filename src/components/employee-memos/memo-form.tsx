@@ -11,10 +11,12 @@ const entries = (intent: MemoIntent) => Object.entries(intent).map(([key, value]
 
 const FormError = createContext<MemoFormState>(initialMemoState);
 
-export function MemoForm({ intent, children, lang }: { intent: MemoIntent; children: ReactNode; lang: AuthLang }) {
+export function MemoForm({ intent, children, lang, autoComplete }: {
+  intent: MemoIntent; children: ReactNode; lang: AuthLang; autoComplete?: 'off';
+}) {
   const [state, action, pending] = useActionState(submitMemo, initialMemoState);
   const feedback = pending ? initialMemoState : state;
-  return <form action={action} className="memo-form" noValidate>
+  return <form action={action} className="memo-form" noValidate autoComplete={autoComplete}>
     {entries(intent).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
     <FormError.Provider value={feedback}>
       <fieldset disabled={pending} className="memo-fieldset" aria-busy={pending || undefined}>{children}</fieldset>
