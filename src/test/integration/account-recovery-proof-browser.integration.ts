@@ -259,8 +259,10 @@ it('edits contact details and changes passwords from Employee and Lead Profile o
     await page.goto(origin+'/app/profile');
     const visible=(name:string)=>page.getByRole('link',{name,exact:true}).filter({visible:true});
     const profileLink=(target:string)=>page.locator(`a[href="/app/profile/${target}?from=profile"]:visible`);
-    await visible(t.edit).waitFor();
-    await visible(lang==='es'?'Mis memorandos':'My memos').waitFor();
+    // Phone and Email open Edit contact details; there is no separate Edit row.
+    const phoneRow=page.locator('a[href="/app/profile/edit?field=phone"]:visible');
+    await phoneRow.waitFor();
+    await page.locator('a[href="/app/profile/memos"]:visible').waitFor();
     await page.getByText(accountCopy(lang).profile.noLocations,{exact:true}).filter({visible:true}).waitFor();
     await executor.query({text:"UPDATE locations SET active=true WHERE id='loc-1'",values:[]});
     await executor.query({text:"INSERT INTO employee_location_eligibility VALUES($1,'loc-2')",values:[id]});
@@ -290,9 +292,9 @@ it('edits contact details and changes passwords from Employee and Lead Profile o
     await page.goto(origin+'/app/profile');
     await profileLink('calendar').waitFor();
     await profileLink('device-alerts').waitFor();
-    await visible(t.edit).waitFor();
+    await phoneRow.waitFor();
     await page.screenshot({path:join(evidence,engine+'-profile.png'),fullPage:true});
-    await visible(t.edit).click();
+    await phoneRow.click();
     await page.getByRole('heading',{name:t.edit}).waitFor();
     const save=page.getByRole('button',{name:t.save,exact:true});
     const phone=page.getByLabel(t.phone,{exact:true}),email=page.getByLabel(t.email,{exact:true});
