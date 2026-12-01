@@ -423,8 +423,8 @@ export async function prepareEmployeeProfileMutation(input: EmployeeCoreMutation
       values: [input.primaryLocationId, workspace.id],
     },
     {
-      // Deactivation can retain the employee's existing primary location after
-      // retirement. An active account or a different primary still needs an active site.
+      // A retired primary can be retained by an existing profile or during
+      // deactivation. A transfer, role change or reactivation needs an active site.
       text: `SELECT (CASE WHEN EXISTS (
         SELECT 1
         FROM locations l
@@ -434,8 +434,8 @@ export async function prepareEmployeeProfileMutation(input: EmployeeCoreMutation
           AND (
             l.active=true
             OR (
-              NOT $4::boolean
-              AND target.primary_location_id=l.id
+              target.primary_location_id=l.id
+              AND (NOT $4::boolean OR target.active AND target.role=$5)
             )
           )
       ) THEN '1' ELSE 'employee_profile_location_invalid' END)::integer`,
@@ -444,6 +444,7 @@ export async function prepareEmployeeProfileMutation(input: EmployeeCoreMutation
         input.employeeId,
         workspace.id,
         input.active,
+        input.role,
       ],
     },
     ...managementSessionStatements(input.proof, input.actorEmployeeId),

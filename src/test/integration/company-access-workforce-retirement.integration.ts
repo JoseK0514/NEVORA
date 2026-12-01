@@ -7,6 +7,8 @@ import { getEmployeeManagementProfile } from '../../lib/data/employees';
 import { readEmployeeWeeklyReview } from '../../lib/data/employee-weekly-review.server';
 import { findActiveLocationByClockerKey, listLocations, updateLocation } from '../../lib/data/locations';
 import { executeOpenShift } from '../../lib/data/open-shifts.server';
+import { movePlanOpening, previewBuildWeek, readBuildWeek, saveBuildWeek } from '../../lib/data/build-week.server';
+import { changeOwnPlanRequest } from '../../lib/data/schedule-plan-requests.server';
 import { listPositions, updatePosition } from '../../lib/data/positions';
 import { publishScheduleChanges, publishScheduleWithRevision } from '../../lib/data/publication-revisions';
 import { deleteShift, getShiftForManagement, insertShiftAtLocation, updateShift } from '../../lib/data/schedules';
@@ -205,6 +207,52 @@ it('surfaces site-specific open postings and pending shift requests without chan
     await expect(f.retire()).rejects.toMatchObject({ blockers: ['SCHEDULE', 'OPEN_TIME', 'TIME_CORRECTIONS'] });
     expect(await f.q('SELECT status FROM shift_callouts')).toEqual([{ status: 'DENIED' }]);
     expect(await f.q('SELECT withdrawn_by FROM manager_open_shifts')).toEqual([{ withdrawn_by: 'owner' }]);
+  } finally {
+    await f.db.dispose();
+  }
+});
+
+it('blocks retirement while future staffing spots or their requests still need a decision', async () => {
+  const f = await companyAccessFixture();
+  const ex = f.db.executor;
+  try {
+    await f.q("INSERT INTO employee_sessions(token_hash,employee_id,expires_at) VALUES(repeat('d',64),'target',now()+interval '1 hour'); INSERT INTO employee_location_eligibility VALUES('target','loc-1')");
+    await f.q("INSERT INTO availability_windows(id,employee_id,day_of_week,start_time,end_time) SELECT 'target-'||day,'target',day,'00:00','24:00' FROM generate_series(0,6) day");
+    const location = (await listLocations({}, ex)).find(row => row.id === 'loc-1')!;
+    const retire = () => updateLocation({ ...location, expectedUpdatedAt: location.updatedAt, active: false, actorEmployeeId: 'owner', proof: f.owner }, ex);
+    const rows = [{ locationId: 'loc-1', date: week, startTime: '10:00', endTime: '12:00', positionId: null, people: 1 }];
+    const preview = await previewBuildWeek(f.owner, week, rows, ex);
+    await saveBuildWeek(f.owner, week, rows, preview.version, randomUUID(), ex);
+    const [opening] = (await readBuildWeek(f.owner, week, undefined, ex)).snapshot.openings;
+    await expect(retire()).rejects.toMatchObject({ blockers: ['STAFFING_OPENINGS'] });
+
+    await movePlanOpening(f.owner, opening.id, 'REQUESTS', ex);
+    await changeOwnPlanRequest(worker, opening.id, 'REQUEST', ex);
+    await expect(retire()).rejects.toMatchObject({ blockers: ['STAFFING_OPENINGS'] });
+    expect(await f.q("SELECT state FROM schedule_plan_requests WHERE opening_id=$1", [opening.id])).toEqual([{ state: 'PENDING' }]);
+
+    await movePlanOpening(f.owner, opening.id, 'CLOSED', ex);
+    expect(await f.q("SELECT state FROM schedule_plan_requests WHERE opening_id=$1", [opening.id])).toEqual([{ state: 'CLOSED' }]);
+    expect(await retire()).toMatchObject({ active: false });
+  } finally {
+    await f.db.dispose();
+  }
+});
+
+it('saves an Owner contact edit after their original primary location retires', async () => {
+  const f = await companyAccessFixture();
+  const ex = f.db.executor;
+  try {
+    const location = (await listLocations({}, ex)).find(row => row.id === 'loc-1')!;
+    await updateLocation({ ...location, expectedUpdatedAt: location.updatedAt, active: false, actorEmployeeId: 'owner', proof: f.owner }, ex);
+    const savedVersion = await getEmployeeManagementProfile('owner', ex);
+    expect(savedVersion).toBeTruthy();
+    const result = await saveEmployeeCoreAccessProfile(f.owner, {
+      operationId: randomUUID(), employeeId: 'owner', expectedEmployeeUpdatedAt: savedVersion!.updatedAt,
+      profile: { firstName: 'Owner', lastName: 'QA', email: 'owner-updated@example.invalid', phone: '555001', role: 'OWNER', active: true, primaryLocationId: 'loc-1' },
+    }, ex);
+    expect(result).toMatchObject({ state: 'saved' });
+    expect(await getEmployeeManagementProfile('owner', ex)).toMatchObject({ email: 'owner-updated@example.invalid', primaryLocationId: 'loc-1', active: true });
   } finally {
     await f.db.dispose();
   }

@@ -2,7 +2,7 @@ import 'server-only';
 import { assertOperationalAccess, assertOriginalOperationalAccess, isOperationalAuthorizationError, operationalScopeStatements } from '../company-access/operational-scope.server';
 import type { SqlExecutor } from '../notifications/types';
 import type { SessionMutationProof } from '../shift-changes/types';
-import { projectToday, EARLY_CLOCK_IN_MINUTES, type Today } from '../today/project';
+import { projectToday, type Today } from '../today/project';
 import { getWorkspace, workspaceReadGuard } from './workspaces';
 import { assertManagementProof, managementSessionStatements, isManagementAuthorizationError } from './management-session';
 import { neonNotificationExecutor } from './notification-transactions';
@@ -39,7 +39,7 @@ entry_rows AS (
   EXISTS(SELECT 1 FROM break_entries b WHERE b.time_entry_id=t.id AND b.break_end_at IS NULL) AS "onBreak"
  FROM time_entries t JOIN locations l ON l.id=t.location_id CROSS JOIN observed o
  WHERE l.workspace_id=$1 AND t.location_id IN (SELECT id FROM scope) AND t.clock_in_at<=o.at AND (t.clock_out_at IS NULL OR EXISTS(SELECT 1 FROM shift_rows s
-  WHERE s."employeeId"=t.employee_id AND s."locationId"=t.location_id AND t.clock_in_at<s.end_at AND t.clock_out_at>s.start_at-interval '${EARLY_CLOCK_IN_MINUTES} minutes'))
+  WHERE s."employeeId"=t.employee_id AND s."locationId"=t.location_id AND t.clock_in_at<s.end_at AND t.clock_out_at>s.start_at))
 )
 SELECT jsonb_build_object('observedAt',o.at,'expiresAt',(SELECT expires_at FROM employee_sessions WHERE token_hash=$2),'timeZone',$3::text,'today',d.today::text,
  'clockerRegistered',EXISTS(SELECT 1 FROM clocker_devices cd WHERE cd.location_id IN(SELECT id FROM scope) AND cd.active AND cd.credential_hash IS NOT NULL AND cd.revoked_at IS NULL),

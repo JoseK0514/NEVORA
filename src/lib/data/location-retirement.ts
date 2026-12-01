@@ -2,6 +2,7 @@ import type { SqlStatement } from '../notifications/types';
 
 const blockerMessages = {
   SCHEDULE: 'Resolve ongoing and future shifts in Schedule and publish any changes.',
+  STAFFING_OPENINGS: 'Close the future unassigned shifts and their pending requests in Schedule.',
   OPEN_SHIFT_POSTINGS: 'Withdraw unused postings in Posted open shifts.',
   OPEN_TIME: 'Close open punches in Timecards using verified times.',
   TIME_CORRECTIONS: 'Decide pending requests in Time corrections.',
@@ -54,6 +55,10 @@ export function locationRetirementGuard(locationId: string, workspaceId: string,
           SELECT 1 FROM commitments c, observed
           WHERE ((c.date + (c.end_time < c.start_time)::integer + c.end_time) AT TIME ZONE $3)>observed.at
         ) THEN 'SCHEDULE' END,
+        CASE WHEN EXISTS (
+          SELECT 1 FROM site JOIN schedule_plan_openings o ON o.location_id=site.id, observed
+          WHERE o.workspace_id=$2 AND o.state IN ('PRIVATE','REQUESTS') AND o.starts_at>observed.at
+        ) THEN 'STAFFING_OPENINGS' END,
         CASE WHEN EXISTS (
           SELECT 1 FROM site JOIN manager_open_shifts o ON o.location_id=site.id, observed
           WHERE o.workspace_id=$2 AND o.claimed_by IS NULL AND o.withdrawn_at IS NULL AND o.starts_at>observed.at

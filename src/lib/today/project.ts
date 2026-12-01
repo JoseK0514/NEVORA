@@ -46,12 +46,14 @@ export function shiftStatus(shift: { startAt: string; endAt: string }, entries: 
   return { status: "not_clocked_in", firstClockInAt: null, late: false, lateMinutes:null };
 }
 
-/** A punch belongs to a shift when it is the same person at the same place and
- * overlaps the shift, allowing a clock-in up to 90 minutes early. */
+/** Closed punches must overlap the shift. An open punch can be shown early. */
 export function overlaps(shift: RawShift, entry: RawEntry, now: number) {
   if (entry.employeeId !== shift.employeeId || entry.locationId !== shift.locationId) return false;
-  const inAt = ms(entry.clockInAt), outAt = entry.clockOutAt === null ? now : ms(entry.clockOutAt);
-  return inAt < ms(shift.endAt) && outAt > ms(shift.startAt) - EARLY_CLOCK_IN_MINUTES * MINUTE;
+  const start = ms(shift.startAt), inAt = ms(entry.clockInAt);
+  if (inAt >= ms(shift.endAt)) return false;
+  return entry.clockOutAt === null
+    ? now > start - EARLY_CLOCK_IN_MINUTES * MINUTE
+    : ms(entry.clockOutAt) > start;
 }
 
 /**

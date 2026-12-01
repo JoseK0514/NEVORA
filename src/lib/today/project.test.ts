@@ -58,6 +58,20 @@ describe("projectToday", () => {
     expect(today.shifts.map(s => s.id)).toEqual(["N"]);
   });
 
+  it("does not use a closed morning punch for the same person's afternoon shift", () => {
+    const employeeId = "E-A";
+    const today = ready(projectToday(source(
+      [shift("morning", -315, -75, { employeeId }), shift("afternoon", -15, 225, { employeeId })],
+      [entry(employeeId, -315, -75)],
+    )));
+    expect(today.shifts.map(s => [s.id, s.status])).toEqual([
+      ["morning", "done"], ["afternoon", "not_clocked_in"],
+    ]);
+    expect(today.missed.map(s => s.id)).toEqual(["afternoon"]);
+    expect(today.counts.notClockedIn).toBe(1);
+    expect(today.shifts[1].firstClockInAt).toBeNull();
+  });
+
   it("refuses malformed or expired sources instead of guessing", () => {
     expect(projectToday(null).state).toBe("unavailable");
     expect(projectToday({ ...source([shift("A", 0, 60)]), expiresAt: at(-1) }).state).toBe("unavailable");

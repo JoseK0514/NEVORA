@@ -214,8 +214,8 @@ export function EditLocationForm({ location, action, readCurrent, words: givenWo
           <h2 className="b-discard__t" id="retire-title">{rt.confirm(saved.name)}</h2>
           <p className="b-discard__s" id="retire-detail">{rt.consequence}</p>
           <div className="b-discard__acts">
-            <button type="button" ref={keep} className="b-btn b-btn--quiet b-discard__keep" onClick={keepActive}>{wordPresetId === "restaurant" ? rt.keepRestaurant : rt.keep}</button>
-            <button type="button" className="b-btn b-btn--quiet b-discard__go" onClick={() => void save(confirmation)}>{rt.deactivate}</button>
+            <button type="button" ref={keep} className="b-btn b-btn--quiet b-discard__keep" onClick={keepActive}>{rt.keep(wordPresetId === "restaurant")}</button>
+            <button type="button" className="b-btn b-btn--quiet b-discard__go" aria-label={rt.deactivateName(saved.name)} onClick={() => void save(confirmation)}>{rt.deactivate}</button>
           </div>
         </div>}
       </QuietSheet>

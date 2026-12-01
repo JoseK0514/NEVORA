@@ -5,6 +5,7 @@ import { fixtureProof } from './shift-change-api';
 import { insertShift, updateShift, deleteShift, publishScheduleWithRevision, publishScheduleChanges } from './management-api';
 import { readSchedulePendingChanges } from '../../lib/company-access/operational-read.server';
 import { readEmployeePublishedAssignments } from '../../lib/data/employee-published-assignments.server';
+import { readEmployeeWeeklyReview } from '../../lib/data/employee-weekly-review.server';
 import { getCalloutShift, getPublishedShift, listEmployeePublishedShifts, listSwapTargets } from '../../lib/data/exchanges';
 import { randomUUID } from 'node:crypto';
 import { executeShiftChange, readShiftChangeAvailability, PUBLISH_CHANGES_FIRST } from '../../lib/data/shift-changes';
@@ -15,6 +16,7 @@ import { readShiftChangeHistoryView } from '../../lib/data/shift-change-views';
 import { readEmployeeExchange } from '../../lib/data/employee-exchange.server';
 import { readNotificationWeekState } from '../../lib/data/notification-transactions';
 import { shiftBoundaryInstants } from '../../lib/business-time';
+import { reviewTimeOffRequest } from '../../lib/data/requests';
 
 // Publish changes (Jose, 2026-10-29), end to end on disposable PostgreSQL with
 // fictional people: edits to a published week are held (live row + history),
@@ -34,6 +36,78 @@ beforeEach(async () => {
   await installFixtureCompanyAccess(db.executor);
 });
 afterEach(async () => { await db?.dispose(); });
+
+it('blocks publishing one location when its draft overlaps a still-published shift elsewhere', async () => {
+  const ana = await fixtureProof(db.executor, 'ana');
+  const base = { scheduleId: 'pc-week', date: '2030-10-08', startTime: '08:00', endTime: '12:00', actorEmployeeId: 'owner', employeeId: 'ana' };
+  const shiftId = await insertShift(base, db.executor);
+  await publishScheduleWithRevision({ locationId: 'loc-1', weekStart: week, managerId: 'owner' }, db.executor);
+  await updateShift({ ...base, shiftId, startTime: '13:00', endTime: '17:00' }, db.executor);
+  await q("INSERT INTO employee_location_eligibility VALUES ('ana','loc-2')");
+  await q("INSERT INTO schedules(id,location_id,week_start,created_by) VALUES ('pc-loc2','loc-2',$1,'owner')", [week]);
+  await q("INSERT INTO shifts(id,schedule_id,employee_id,date,start_time,end_time) VALUES ('pc-overlap','pc-loc2','ana','2030-10-08','09:00','11:00')");
+  const notifications = await count('notifications');
+  const publish = { locationId: 'loc-2', weekStart: week, managerId: 'owner' };
+  await expect(publishScheduleWithRevision(publish, db.executor)).rejects.toMatchObject({ code: 'SHIFT_OVERLAP' });
+  expect(await q("SELECT status FROM schedules WHERE id='pc-loc2'")).toEqual([{ status: 'DRAFT' }]);
+  expect(await count('notifications')).toBe(notifications);
+  expect(await readEmployeeWeeklyReview(ana, week, db.executor)).toMatchObject({
+    shifts: [{ id: shiftId, startTime: '08:00', endTime: '12:00' }],
+  });
+  // The same-time Location B draft is valid once the held Location A move is published.
+  expect((await publishScheduleChanges({ weekStart: week, managerId: 'owner' }, db.executor)).published).toBe(true);
+  expect((await publishScheduleWithRevision(publish, db.executor)).revision).toBeTruthy();
+});
+
+it('blocks publishing a draft after overlapping time off is approved', async () => {
+  const base = { scheduleId: 'pc-week', date: '2030-10-08', startTime: '08:00', endTime: '12:00', actorEmployeeId: 'owner', employeeId: 'ana' };
+  await insertShift(base, db.executor);
+  const owner = await fixtureProof(db.executor, 'owner');
+  await q(`INSERT INTO time_off_requests(id,employee_id,start_date,end_date,start_time,end_time)
+    VALUES('pc-leave','ana','2030-10-08','2030-10-08','11:00','13:00')`);
+  expect(await reviewTimeOffRequest({ requestId: 'pc-leave', managerId: 'owner', proof: owner, status: 'APPROVED' }, db.executor)).toBe(true);
+  const notifications = await count('notifications');
+  const publish = { locationId: 'loc-1', weekStart: week, managerId: 'owner' };
+  await expect(publishScheduleWithRevision(publish, db.executor)).rejects.toMatchObject({ code: 'APPROVED_TIME_OFF' });
+  expect(await q("SELECT status FROM schedules WHERE id='pc-week'")).toEqual([{ status: 'DRAFT' }]);
+  expect(await count('schedule_publication_revisions')).toBe(0);
+  expect(await count('notifications')).toBe(notifications);
+  expect(await reviewTimeOffRequest({ requestId: 'pc-leave', managerId: 'owner', proof: owner, status: 'CANCELLED' }, db.executor)).toBe(true);
+  expect((await publishScheduleWithRevision(publish, db.executor)).revision).toBeTruthy();
+});
+
+it('blocks publishing an overnight shift that overlaps a published shift in the next week', async () => {
+  const nextWeek = '2030-10-14';
+  await q("INSERT INTO schedules(id,location_id,week_start,created_by) VALUES ('pc-next','loc-1',$1,'owner')", [nextWeek]);
+  await q("INSERT INTO shifts(id,schedule_id,employee_id,date,start_time,end_time) VALUES ('pc-next-shift','pc-next','ana','2030-10-14','00:30','02:00')");
+  await publishScheduleWithRevision({ locationId: 'loc-1', weekStart: nextWeek, managerId: 'owner' }, db.executor);
+  await q("INSERT INTO shifts(id,schedule_id,employee_id,date,start_time,end_time) VALUES ('pc-overnight','pc-week','ana','2030-10-13','22:00','01:00')");
+  const publish = { locationId: 'loc-1', weekStart: week, managerId: 'owner' };
+  await expect(publishScheduleWithRevision(publish, db.executor)).rejects.toMatchObject({ code: 'SHIFT_OVERLAP' });
+  await q("UPDATE shifts SET end_time='00:30' WHERE id='pc-overnight'");
+  expect((await publishScheduleWithRevision(publish, db.executor)).revision).toBeTruthy();
+});
+
+it('rechecks leave after planning a publication and before saving it', async () => {
+  const owner = await fixtureProof(db.executor, 'owner');
+  await insertShift({ scheduleId: 'pc-week', date: '2030-10-08', startTime: '08:00', endTime: '12:00', actorEmployeeId: 'owner', employeeId: 'ana' }, db.executor);
+  await q("INSERT INTO time_off_requests(id,employee_id,start_date,end_date) VALUES ('pc-race','ana','2030-10-08','2030-10-08')");
+  const original = db.executor;
+  let decided = false;
+  const executor = {
+    ...original,
+    async transaction(...args: Parameters<typeof original.transaction>) {
+      if (!decided && args[0].some(statement => statement.text.includes('INSERT INTO schedule_publication_revisions'))) {
+        decided = true;
+        expect(await reviewTimeOffRequest({ requestId: 'pc-race', managerId: 'owner', proof: owner, status: 'APPROVED' }, original)).toBe(true);
+      }
+      return original.transaction(...args);
+    },
+  };
+  await expect(publishScheduleWithRevision({ locationId: 'loc-1', weekStart: week, managerId: 'owner' }, executor)).rejects.toMatchObject({ code: 'APPROVED_TIME_OFF' });
+  expect(decided).toBe(true);
+  expect(await count('schedule_publication_revisions')).toBe(0);
+});
 
 it('holds a published edit, shows it to the Owner only, then publishes it once with one notification set', async () => {
   const base = { scheduleId: 'pc-week', date: '2030-10-08', startTime: '09:00', endTime: '17:00', actorEmployeeId: 'owner' };
