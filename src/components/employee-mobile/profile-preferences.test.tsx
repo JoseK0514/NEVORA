@@ -17,16 +17,17 @@ it('Display offers the account language as a segmented choice and no appearance 
  expect(html).toMatch(/lang="es" aria-pressed="true"[^>]*>Español/);expect(html).toMatch(/lang="en" aria-pressed="false"[^>]*>English/);
  expect(html).not.toContain('Appearance');expect(html).not.toContain('<select');
 });
-it('board E-Profile: Personal info, Display and Security under "More · Profile and settings", nothing else',()=>{
+it('desktop Profile includes contact context, display, device alerts and security',()=>{
  const html=page();
  expect(html).toContain('Profile and settings');expect(html).toContain('href="/app/more"');expect(html).toContain('Personal info');expect(html).toContain('Checking your current work details');
  expect(html.indexOf('Personal info')).toBeLessThan(html.indexOf('Display'));expect(html.indexOf('Display')).toBeLessThan(html.indexOf('Security'));
  expect(html).toContain('href="/app/profile/passkeys"');expect(html).toContain('href="/app/account/delete"');expect(html).toContain('Delete my account');
- for(const gone of ['Sign out','Refresh details','Your information only','Add shifts to your calendar','Create private link','Alerts on this device','Privacy Policy','Terms of Use','Edit profile'])expect(html).not.toContain(gone);
+ expect(html).toContain('Alerts on this device');expect(html).toContain('href="/app/profile/device-alerts?from=profile"');expect(html).toContain('href="/app/profile/password"');
+ for(const gone of ['Sign out','Refresh details','Your information only','Add shifts to your calendar','Create private link','Privacy Policy','Terms of Use','Edit profile'])expect(html).not.toContain(gone);
 });
 it('Security shows only what exists: no passkey row when passkeys are off, no delete row when policies are unpublished',()=>{
  flags.passkeys=false;expect(page()).not.toContain('/app/profile/passkeys');expect(page()).toContain('Delete my account');
- expect(page(false)).not.toContain('Security');expect(page(false)).not.toContain('Delete my account');
+ expect(page(false)).toContain('Security');expect(page(false)).toContain('href="/app/profile/password"');expect(page(false)).not.toContain('Delete my account');
 });
 it('Direction B phone screen: Personal info as label-over-value rows, the language switch, Security with a red Delete my account',()=>{
  const html=phone(),text=html.replace(/<[^>]+>/g,' ');
@@ -35,7 +36,8 @@ it('Direction B phone screen: Personal info as label-over-value rows, the langua
  expect(html).toMatch(/lang="en" aria-pressed="true"[^>]*>English/);expect(html).toMatch(/lang="es" aria-pressed="false"[^>]*>Español/);
  expect(html).toContain('b-ico b-ico--red');expect(html.indexOf('Personal info')).toBeLessThan(html.indexOf('Display'));expect(html.indexOf('Display')).toBeLessThan(html.indexOf('Security'));
  for(const gone of ['Sign out','Edit profile','<input','<select'])expect(html).not.toContain(gone);
- flags.passkeys=false;expect(phone()).not.toContain('/app/profile/passkeys');expect(phone(false)).not.toContain('Security');
+ flags.passkeys=false;expect(phone()).not.toContain('/app/profile/passkeys');
+ expect(phone(false)).toContain('Security');expect(phone(false)).toContain('href="/app/profile/password"');expect(phone(false)).not.toContain('Delete my account');
  const ids=[...full().matchAll(/\sid="([^"]+)"/g)].map(match=>match[1]);expect(new Set(ids).size).toBe(ids.length);
 });
 it('Personal info shows the Employee ID a person signs in with, from the page’s session, on both layouts (inspection Nov 14, BR-13)',()=>{

@@ -92,6 +92,7 @@ export const CURRENT_MIGRATIONS = [
   '0091_open_shift_owner_confirmation.sql',
   '0091_employee_memos.sql',
   '0096_employee_contact_email.sql',
+  '0097_employee_contact_revision.sql',
 ] as const;
 
 /** This adapter deliberately does not use the application's DATABASE_URL. Every

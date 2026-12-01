@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { readSessionMutationProof } from '@/lib/auth/session';
 import { readPageLang } from '@/lib/i18n/page-lang.server';
 import { applyMemoCommand, checkMemoIntent, employeeMemosEnabled } from './service.server';
-import { employeeMemos, isIncidentDate, isMemoEmployeeId, isMemoId, memoPreviewView, memoText, ownerMemos, type CommandStatus, type MemoAction, type MemoFormState } from './model';
+import { employeeMemoListQuery, employeeMemos, isIncidentDate, isMemoEmployeeId, isMemoId, memoPreviewView, memoText, ownerMemos, withEmployeeMemoList, type CommandStatus, type MemoAction, type MemoFormState } from './model';
 
 const actions: readonly MemoAction[] = ['save','send','discard','replace','withdraw','restrict','review','view','acknowledge','decline','respond','template_save','template_delete'];
 const employeeActions: readonly MemoAction[] = ['view','acknowledge','decline','respond'];
@@ -108,6 +108,7 @@ async function submit(form: FormData, isView = false): Promise<MemoFormState> {
   if (action === 'discard') redirect(ownerMemos + '?tab=drafts');
   const next = result.memoId ?? id;
   const root = own ? employeeMemos : ownerMemos;
+  if (own) redirect(withEmployeeMemoList(root + '/' + next, employeeMemoListQuery(field(form,'list-view'),field(form,'list-page'))));
   if (action === 'save' && field(form, 'next') === memoPreviewView) redirect(root + '/' + next + '?view=' + memoPreviewView);
   redirect(root + '/' + next);
 }

@@ -31,7 +31,7 @@ export function EmployeeMobileProfileView({state,onRetry}:{state:PrivatePanelSta
     <li><CorpRow title={t.employeeId} bold detail={t.signInWithId} value={value(state.paused?undefined:signInId)} valueTone="soft"/></li>
     {ready?.profile.phone ? <li><CorpRow title={contact.contactPhone} bold one value={ready.profile.phone} valueTone="soft"/></li> : null}
     {ready?.profile.email ? <li><CorpRow title={contact.contactEmail} bold one value={ready.profile.email} valueTone="soft"/></li> : null}
-    <li><CorpRow title={t.locations} bold one value={value(ready?.profile.locations.join(' · '))} valueTone="soft"/></li>
+    <li><CorpRow title={t.locations} bold one value={ready ? ready.profile.locations.join(' · ') || contact.noLocations : value(undefined)} valueTone="soft"/></li>
     <li><CorpRow title={t.timeZone} bold one value={value(ready?timeZoneLabel(ready.profile.timeZone).replace(/ time$/,''):undefined)} valueTone="soft"/></li>
     {ready?<li><CorpRow title={profileContactCopy[lang].edit} href={EMPLOYEE_CONTACT_PATH} prefetch={false} chevron/></li>:null}
    </CorpRows>

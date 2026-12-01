@@ -84,12 +84,14 @@ export function EmployeeContactForm({initial,actorId,lang}:{
           <p id="employee-contact-problem" className={error?'c-error':'c-sr'} role="alert">{error?t[error]:''}</p>
           <p className={saved?'c-note':'c-sr'} role="status">{saved?t.saved:''}</p>
           <div className="c-btns">
-            <CorpButtonLink id={saved?'employee-contact-done':undefined} href="/app/profile" kind="secondary">{saved?t.done:t.cancel}</CorpButtonLink>
+            {busy
+              ? <CorpButton type="button" kind="secondary" disabled>{t.cancel}</CorpButton>
+              : <CorpButtonLink id={saved?'employee-contact-done':undefined} href="/app/profile" kind="secondary">{saved?t.done:t.cancel}</CorpButtonLink>}
             {!saved&&dirty&&<CorpButton type="submit" disabled={busy||error==='conflict'}>{busy?t.saving:t.save}</CorpButton>}
           </div>
         </form>
       </CorpBody>
     </CorpCard>
-    <DiscardGuard dirty={dirty&&!saved} lang={lang}/>
+    <DiscardGuard dirty={dirty&&!saved&&!busy} lang={lang}/>
   </CorpPage>;
 }

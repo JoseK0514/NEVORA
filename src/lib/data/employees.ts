@@ -222,7 +222,7 @@ export async function getEmployeeManagementProfile(
       e.role,
       e.primary_location_id,
       e.active,
-      e.updated_at::text AS updated_at,
+      GREATEST(e.updated_at,e.contact_updated_at)::text AS updated_at,
       ARRAY(
         SELECT elig.location_id
         FROM employee_location_eligibility elig
@@ -271,7 +271,7 @@ export async function getEmployeeEmploymentDates(
   executor: SqlExecutor,
 ): Promise<(EmploymentDates & { updatedAt: string }) | null> {
   const rows = await executor.query<EmploymentDates & { updatedAt: string }>({
-    text: `SELECT e.updated_at::text AS "updatedAt",to_char(e.hire_date,'YYYY-MM-DD') AS "hireDate",
+    text: `SELECT GREATEST(e.updated_at,e.contact_updated_at)::text AS "updatedAt",to_char(e.hire_date,'YYYY-MM-DD') AS "hireDate",
       to_char(e.termination_date,'YYYY-MM-DD') AS "terminationDate",to_char(e.birth_date,'YYYY-MM-DD') AS "birthDate"
       FROM employees e WHERE e.id=$1 LIMIT 1`,
     values: [employeeId],
@@ -393,7 +393,7 @@ export async function prepareEmployeeProfileMutation(input: EmployeeCoreMutation
     {
       text: `SELECT (CASE WHEN EXISTS (
         SELECT 1 FROM employees
-        WHERE id=$1 AND updated_at::text=$2
+        WHERE id=$1 AND GREATEST(updated_at,contact_updated_at)::text=$2
       ) THEN '1' ELSE 'employee_profile_stale' END)::integer`,
       values: [input.employeeId, input.expectedUpdatedAt],
     },
@@ -485,7 +485,7 @@ export async function prepareEmployeeProfileMutation(input: EmployeeCoreMutation
             hire_date=$9::date,
             termination_date=$10::date,
             birth_date=$11::date,` : ""}
-            updated_at=GREATEST(clock_timestamp(),updated_at+interval '1 microsecond')
+            updated_at=GREATEST(clock_timestamp(),GREATEST(updated_at,contact_updated_at)+interval '1 microsecond')
         WHERE id=$8
         RETURNING updated_at::text AS "updatedAt"`,
       values: [
@@ -557,7 +557,7 @@ export async function saveEmployeeSchedulingProfile(
         text: "SELECT (CASE WHEN EXISTS(SELECT 1 FROM employees WHERE id=$1 AND active=true AND role IN ('OWNER','MANAGER')) AND EXISTS(SELECT 1 FROM employees WHERE id=$2) THEN '1' ELSE 'profile_permission_denied' END)::integer",
         values: [input.actorEmployeeId, input.employeeId],
       },
-      { text: "SELECT (CASE WHEN EXISTS(SELECT 1 FROM employees WHERE id=$1 AND updated_at::text=$2) THEN '1' ELSE 'profile_stale' END)::integer", values: [input.employeeId, input.expectedUpdatedAt] },
+      { text: "SELECT (CASE WHEN EXISTS(SELECT 1 FROM employees WHERE id=$1 AND GREATEST(updated_at,contact_updated_at)::text=$2) THEN '1' ELSE 'profile_stale' END)::integer", values: [input.employeeId, input.expectedUpdatedAt] },
       {
         text: "SELECT id FROM locations WHERE id=ANY($1::text[]) OR id=(SELECT primary_location_id FROM employees WHERE id=$2) ORDER BY id FOR SHARE",
         values: [locations, input.employeeId],
@@ -591,7 +591,7 @@ export async function saveEmployeeSchedulingProfile(
         text: "INSERT INTO employee_location_eligibility(employee_id,location_id) SELECT $1,id FROM (SELECT unnest($2::text[]) id UNION SELECT primary_location_id FROM employees WHERE id=$1) requested ON CONFLICT DO NOTHING",
         values: [input.employeeId, locations],
       },
-      { text: "UPDATE employees SET updated_at=GREATEST(clock_timestamp(),updated_at+interval '1 microsecond') WHERE id=$1 RETURNING updated_at::text AS \"updatedAt\"", values: [input.employeeId] },
+      { text: "UPDATE employees SET updated_at=GREATEST(clock_timestamp(),GREATEST(updated_at,contact_updated_at)+interval '1 microsecond') WHERE id=$1 RETURNING updated_at::text AS \"updatedAt\"", values: [input.employeeId] },
     ];
     const result = await sql.transaction([...statements, ...operationalScopeStatements(input.proof,workspace,{kind:'COMPANY'})]);
     const written = result[statements.length - 1]?.[0] as { updatedAt: string } | undefined;

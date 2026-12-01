@@ -4,12 +4,16 @@ import {randomBytes} from 'node:crypto';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {createOwnedNextApp} from './owned-next-app';
+import {OWNED_COLLAB_ORIGIN} from './owned-collab-origin';
+import {startOwnedTlsProxy} from './owned-tls-proxy';
 import {seedOwnedApp,seedOwnedScenario,seedOwnedScenarioOwner,TEST_PASSWORD} from './owned-app-fixture';
 import {passwordChangeCopy} from '../../app/app/profile/password/copy';
 import {AUTH_COPY} from '../../lib/auth-copy';
 import {profileContactCopy} from '../../components/employee-mobile/profile-contact-copy';
 import {accountCopy} from '../../components/employee-b/account-copy';
 import {momentsCopy} from '../../components/owner-b/moments-copy';
+import {addDays} from '../../lib/date-utils';
+import {SESSION_COOKIE} from '../../lib/auth/session-cookie';
 
 it('retires reset A drafts and replies when proof B replaces it in the same tab',async()=>{
  const root=process.env.NEVORA_MOBILE_ACCESS_EVIDENCE;if(!root)throw Error('Select external proof-replacement evidence');
@@ -210,23 +214,31 @@ it('edits contact details and changes passwords from Employee and Lead Profile o
  await mkdir(evidence,{recursive:true});
  const tools=createRequire(resolve('tools/ci-browser-runtime/package.json'));
  const runtime=tools('playwright'),axe=tools('axe-core');
- const app=await createOwnedNextApp(evidence,{mobileAccessEnabled:true,pinDevTypeReferences:true});
+ const origin=OWNED_COLLAB_ORIGIN;
+ const app=await createOwnedNextApp(evidence,{production:true,portalHttpsOrigin:origin,mobileAccessEnabled:true,
+  employeeMemosEnabled:true});
+ const proxy=await startOwnedTlsProxy({[origin]:app.url}).catch(async error=>{await app.close();throw error;});
  const cells:{engine:string;width:number;lang:string;role:string}[]=[];
  try {
   const executor=app.database.executor;
   await seedOwnedApp(executor);
-  const {actors}=await seedOwnedScenario(executor,'PROFILECONTACT',0,{mixedRoleSwap:true});
+  const {actors,week}=await seedOwnedScenario(executor,'PROFILECONTACT',0,{mixedRoleSwap:true});
+  const sunday=addDays(week,6), night=addDays(week,1), morning=addDays(week,2);
+  await executor.query({text:`INSERT INTO schedule_plan_openings
+   (workspace_id,id,location_id,week_start,date,start_time,end_time,starts_at,time_zone,capacity,remaining,state,created_by)
+   VALUES('workspace-fuel',$1,'loc-1',$2,$3,'22:00','06:00',$4,'America/Puerto_Rico',1,1,'REQUESTS','QAOWNER')`,
+   values:['11111111-1111-4111-8111-111111111111',week,night,night+'T22:00:00-04:00']});
   for(const [engine,width,lang,role,id] of [
    ['chromium',1440,'en','EMPLOYEE',actors[1]],['webkit',390,'es','LEAD',actors[0]],
   ] as const){
    const t=profileContactCopy[lang],password=passwordChangeCopy[lang],auth=AUTH_COPY[lang];
-   const browser=await runtime[engine].launch({headless:true});
+   const browser=await runtime[engine].launch({headless:true,proxy:{server:proxy.server}});
    const context=await browser.newContext({viewport:{width,height:900},locale:lang==='es'?'es-PR':'en-US',
-    serviceWorkers:'block',reducedMotion:'reduce'});
+    serviceWorkers:'block',reducedMotion:'reduce',ignoreHTTPSErrors:true});
    try {
     const registered=role.toLowerCase()+'-recovery@example.invalid';
     await executor.query({text:'UPDATE employees SET email=$1 WHERE id=$2',values:[registered,id]});
-    await context.addCookies([{name:'nv-lang',value:lang,url:app.url}]);
+    await context.addCookies([{name:'nv-lang',value:lang,url:origin}]);
     await context.addInitScript({content:axe.source});
     const page=await context.newPage();
     page.setDefaultTimeout(30_000);
@@ -235,15 +247,24 @@ it('edits contact details and changes passwords from Employee and Lead Profile o
      await page.getByLabel(auth.password,{exact:true}).fill(candidate);
      await page.getByRole('button',{name:password.signIn,exact:true}).click();
     };
-    await page.goto(app.url+'/login');
+    await page.goto(origin+'/login');
     await signIn(TEST_PASSWORD);
-    await page.waitForURL(app.url+'/app');
-    await page.goto(app.url+'/app/profile');
+    await page.waitForURL(origin+'/app');
+    expect((await context.cookies(origin)).find((cookie:{name:string})=>cookie.name===SESSION_COOKIE))
+     .toMatchObject({secure:true,httpOnly:true});
+    await executor.query({text:"DELETE FROM employee_location_eligibility WHERE employee_id=$1 AND location_id='loc-2'",values:[id]});
+    await executor.query({text:"UPDATE locations SET active=false WHERE id='loc-1'",values:[]});
+    await page.goto(origin+'/app/profile');
     const visible=(name:string)=>page.getByRole('link',{name,exact:true}).filter({visible:true});
     const profileLink=(target:string)=>page.locator(`a[href="/app/profile/${target}?from=profile"]:visible`);
+    await visible(t.edit).waitFor();
+    await visible(lang==='es'?'Mis memorandos':'My memos').waitFor();
+    await page.getByText(accountCopy(lang).profile.noLocations,{exact:true}).filter({visible:true}).waitFor();
+    await executor.query({text:"UPDATE locations SET active=true WHERE id='loc-1'",values:[]});
+    await executor.query({text:"INSERT INTO employee_location_eligibility VALUES($1,'loc-2')",values:[id]});
     if(engine==='webkit'){
      await profileLink('calendar').click();
-     await page.waitForURL(app.url+'/app/profile/calendar?from=profile');
+     await page.waitForURL(origin+'/app/profile/calendar?from=profile');
      const calendar=page.locator('.em-calendar-page .b-screen:visible');
      await calendar.getByRole('button',{name:/Apple Calendar/}).click();
      const calendarCopy=accountCopy(lang);
@@ -252,8 +273,19 @@ it('edits contact details and changes passwords from Employee and Lead Profile o
      expect(await guide.innerText()).toBe(calendarCopy.calendar.provider.apple.guide+calendarCopy.common.opensNewTab);
      expect(await guide.getAttribute('target')).toBe('_blank');
      await calendar.locator('a[href="/app/profile"]:visible').click();
-     await page.waitForURL(app.url+'/app/profile');
+     await page.waitForURL(origin+'/app/profile');
     }
+    const schedule=origin+'/app/schedule?week='+week+'&day='+sunday;
+    await page.goto(schedule);
+    await visible(lang==='es'?'Solicitudes de turnos':'Shift requests').click();
+    const overnight=page.locator('#available-shifts li').filter({has:page.locator(`time[datetime="${night}"]`)});
+    await overnight.locator(`time[datetime="${morning}"]`).waitFor();
+    await page.evaluate(()=>{document.documentElement.style.fontSize='200%';});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    await page.screenshot({path:join(evidence,engine+'-overnight-request.png'),fullPage:true});
+    await visible(lang==='es'?'Horario':'Schedule').and(page.locator(`a[href="/app/schedule?week=${week}&day=${sunday}"]`)).click();
+    await page.waitForURL(schedule);
+    await page.goto(origin+'/app/profile');
     await profileLink('calendar').waitFor();
     await profileLink('device-alerts').waitFor();
     await visible(t.edit).waitFor();
@@ -269,13 +301,18 @@ it('edits contact details and changes passwords from Employee and Lead Profile o
     await discard.getByRole('button',{name:momentsCopy(lang).discardKeep}).click();
     expect(await phone.inputValue()).toBe('123');
     const contactResponse=(response:{url:()=>string;request:()=>{method:()=>string}})=>
-     response.url()===app.url+'/api/employee/profile'&&response.request().method()==='POST';
+     response.url()===origin+'/api/employee/profile'&&response.request().method()==='POST';
     const [invalid]=await Promise.all([page.waitForResponse(contactResponse),save.click()]);
     expect(invalid.status()).toBe(422);
     await page.getByRole('alert').filter({hasText:t.invalid_phone}).waitFor();
     await expect.poll(()=>phone.evaluate((element:HTMLElement)=>document.activeElement===element)).toBe(true);
     const preferred=role.toLowerCase()+'-contact@example.invalid';
     await phone.fill('(787) 555-0142');
+    await email.fill('name@example..invalid');
+    const [invalidEmail]=await Promise.all([page.waitForResponse(contactResponse),save.click()]);
+    expect(invalidEmail.status()).toBe(422);
+    await page.getByRole('alert').filter({hasText:t.invalid_email}).waitFor();
+    await expect.poll(()=>email.evaluate((element:HTMLElement)=>document.activeElement===element)).toBe(true);
     await email.fill(preferred);
     for(const sample of [320,390,768,1440]){
      await page.setViewportSize({width:sample,height:900});
@@ -296,12 +333,29 @@ it('edits contact details and changes passwords from Employee and Lead Profile o
     });
     expect(violations).toEqual([]);
     await page.screenshot({path:join(evidence,engine+'-contact.png'),fullPage:true});
-    const [updated]=await Promise.all([page.waitForResponse(contactResponse),save.click()]);
+    const committed=Promise.withResolvers<void>(), release=Promise.withResolvers<void>();
+    await page.route(origin+'/api/employee/profile',async (route:{request():{method():string};continue():Promise<void>;
+     fetch():Promise<unknown>;fulfill(options:{response:unknown}):Promise<void>})=>{
+     if(route.request().method()!=='POST')return route.continue();
+     const response=await route.fetch();
+     committed.resolve();
+     await release.promise;
+     await route.fulfill({response});
+    },{times:1});
+    const updating=page.waitForResponse(contactResponse);
+    try {
+     await save.click();
+     await Promise.race([committed.promise,updating]);
+     expect(await page.getByRole('button',{name:t.cancel,exact:true}).isDisabled()).toBe(true);
+     expect(await visible(t.cancel).count()).toBe(0);
+     expect(await discard.count()).toBe(0);
+    } finally {release.resolve();}
+    const updated=await updating;
     expect(updated.status()).toBe(200);
     await page.getByRole('status').filter({hasText:t.saved}).waitFor();
     await expect.poll(()=>visible(t.done).evaluate((element:HTMLElement)=>document.activeElement===element)).toBe(true);
     await visible(t.done).click();
-    await page.waitForURL(app.url+'/app/profile');
+    await page.waitForURL(origin+'/app/profile');
     await page.getByText(preferred,{exact:true}).filter({visible:true}).first().waitFor();
     await page.getByText(accountCopy(lang).profile.contactEmail,{exact:true}).filter({visible:true}).waitFor();
     await page.screenshot({path:join(evidence,engine+'-profile.png'),fullPage:true});
@@ -319,8 +373,24 @@ it('edits contact details and changes passwords from Employee and Lead Profile o
     await visible(password.signIn).click();
     await page.waitForURL((url:URL)=>url.pathname==='/login');
     await signIn(next);
-    await page.waitForURL(app.url+'/app');
+    await page.waitForURL(origin+'/app');
     await page.getByRole('main').waitFor();
+    if(engine==='chromium'){
+     const ownerContext=await browser.newContext({viewport:{width,height:900},ignoreHTTPSErrors:true,serviceWorkers:'block'});
+     try {
+      const owner=await ownerContext.newPage();
+      await owner.goto(origin+'/login');
+      await owner.getByLabel(auth.employeeId,{exact:true}).fill('QAOWNER');
+      await owner.getByLabel(auth.password,{exact:true}).fill(TEST_PASSWORD);
+      await owner.getByRole('button',{name:password.signIn,exact:true}).click();
+      await owner.waitForURL(origin+'/app');
+      await owner.goto(origin+'/app/profile');
+      await owner.locator('a[href="/app/profile/edit?field=phone"]:visible').waitFor();
+      await owner.locator('a[href="/app/profile/edit?field=email"]:visible').waitFor();
+      await owner.getByRole('link',{name:password.title,exact:true}).filter({visible:true}).waitFor();
+      await owner.screenshot({path:join(evidence,'chromium-owner-profile.png'),fullPage:true});
+     } finally {await ownerContext.close();}
+    }
     cells.push({engine,width,lang,role});
    } finally {
     await context.close();
@@ -328,7 +398,7 @@ it('edits contact details and changes passwords from Employee and Lead Profile o
    }
   }
  } finally {
-  await app.close();
+  try {await proxy.close();} finally {await app.close();}
   await writeFile(join(evidence,'results.json'),JSON.stringify({complete:cells.length===2,cells},null,2));
  }
-},180_000);
+},360_000);

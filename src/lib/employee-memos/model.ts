@@ -2,6 +2,21 @@ import type { AuthLang } from '../auth-copy';
 
 export const ownerMemos = '/app/employees/memos';
 export const employeeMemos = '/app/profile/memos';
+export function employeeMemoListQuery(view: unknown, page: unknown) {
+  const query = new URLSearchParams();
+  if (view === 'todo') query.set('view', 'todo');
+  if (typeof page === 'string' && /^\d{1,5}$/.test(page) && Number(page) > 0 && Number(page) <= 10000) {
+    query.set('page', String(Number(page)));
+  }
+  return query;
+}
+
+export function withEmployeeMemoList(path: string, query: URLSearchParams) {
+  return query.size ? path + '?' + query.toString() : path;
+}
+
+export const myMemosTitle = (lang: AuthLang) => memoText(lang, 'My memos', 'Mis memorandos');
+export const reviewMemosTitle = (lang: AuthLang) => memoText(lang, 'Review your memos', 'Revisar tus memorandos');
 export const memoHistoryOrigin = 'employees';
 export const memoPreviewView = 'preview';
 export const memoTabs = ['attention', 'all', 'drafts', 'employees', 'templates'] as const;

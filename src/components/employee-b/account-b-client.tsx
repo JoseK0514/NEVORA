@@ -78,7 +78,7 @@ export function EmployeeProfileB({state, onRetry, lang, passkeys, policies, endi
             <Field label={t.employeeId} value={value(state.paused ? undefined : employeeId)} help={t.idHelp} />
             {ready?.profile.phone ? <Field label={t.contactPhone} value={ready.profile.phone} /> : null}
             {ready?.profile.email ? <Field label={t.contactEmail} value={ready.profile.email} /> : null}
-            <Field label={t.locations} value={value(ready?.profile.locations.join(' · '))} />
+            <Field label={t.locations} value={ready ? ready.profile.locations.join(' · ') || t.noLocations : value(undefined)} />
             <Field label={t.timeZone} value={value(ready ? timeZoneLabel(ready.profile.timeZone).replace(/ time$/, '') : undefined)} />
             {ready ? <BRow href={EMPLOYEE_CONTACT_PATH} title={profileContactCopy[portalLang].edit} chevron /> : null}
           </ul>

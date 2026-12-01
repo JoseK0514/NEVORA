@@ -3,7 +3,7 @@ import { CorpBody, CorpCard } from '@/components/corp/corp';
 import { addDays, weekStartFor } from '@/lib/date-utils';
 import type { AuthLang } from '@/lib/auth-copy';
 import type { SessionMutationProof } from '@/lib/shift-changes/types';
-import { employeeMemos, memoDate, memoStatus, memoText, ownerMemos, type MemoDetail } from '@/lib/employee-memos/model';
+import { employeeMemos, memoDate, memoStatus, memoText, myMemosTitle, ownerMemos, reviewMemosTitle, withEmployeeMemoList, type MemoDetail } from '@/lib/employee-memos/model';
 import { createMemoIntent } from '@/lib/employee-memos/service.server';
 import { MarkMemoViewed, MemoConfirmation, MemoEditFields, MemoForm, MemoInput } from './memo-form';
 import { ComposerButtons, MemoLink, MemoShell, memoHref, roleLabel } from './workspace';
@@ -132,7 +132,9 @@ function OwnerActions({ memo, lang, proof }: { memo: MemoDetail; lang: AuthLang;
     </div></CorpBody>
   </CorpCard>;
 }
-function EmployeeActions({ memo, lang, proof }: { memo: MemoDetail; lang: AuthLang; proof: SessionMutationProof }) {
+function EmployeeActions({ memo, lang, proof, listQuery }: {
+  memo: MemoDetail; lang: AuthLang; proof: SessionMutationProof; listQuery?: URLSearchParams;
+}) {
   const t = (en: string, es: string) => memoText(lang,en,es);
   if (memo.state!=='issued') return null;
   const intent = (action:'acknowledge'|'decline'|'respond'|'view') => createMemoIntent(proof,action,memo.id,memo.revision);
@@ -145,11 +147,13 @@ function EmployeeActions({ memo, lang, proof }: { memo: MemoDetail; lang: AuthLa
         {!held && <div>
           <p className="memo-card-copy">{t('Confirming receipt only says you received this memo. You can send a response separately.','Confirmar el recibo solo indica que recibiste este memorando. Puedes enviar una respuesta por separado.')}</p>
           <MemoForm lang={lang} intent={intent('acknowledge')}>
+            <MemoListFields query={listQuery} />
             <div className="memo-actions"><button type="submit" className="memo-button">{t('Acknowledge receipt','Confirmar recibo')}</button></div>
           </MemoForm>
         </div>}
         <details className="memo-fold"><summary>{t('Decline to acknowledge','Rechazar confirmación')}</summary>
           <MemoForm lang={lang} intent={intent('decline')}>
+            <MemoListFields query={listQuery} />
             <p>{t('The Owner will see that you declined. A response is optional.','El dueño verá que rechazaste la confirmación. Puedes responder si deseas.')}</p>
             <div className="memo-actions"><button type="submit" className="memo-button memo-button--secondary">{t('Decline confirmation','Rechazar la confirmación')}</button></div>
           </MemoForm>
@@ -157,6 +161,7 @@ function EmployeeActions({ memo, lang, proof }: { memo: MemoDetail; lang: AuthLa
       </>}
       <details className="memo-fold"><summary>{t('Send a response','Enviar una respuesta')}</summary>
         <MemoForm lang={lang} intent={intent('respond')}>
+          <MemoListFields query={listQuery} />
           <MemoInput name="note" label={t('Response to the Owner','Respuesta al dueño')} max={4000} area required />
           <div className="memo-actions"><button type="submit" className="memo-button memo-button--secondary">{t('Submit response','Enviar respuesta')}</button></div>
         </MemoForm>
@@ -165,8 +170,13 @@ function EmployeeActions({ memo, lang, proof }: { memo: MemoDetail; lang: AuthLa
   </CorpCard>;
 }
 
-export function MemoDocumentPage({ memo, lang, proof, owner, preview, historyReturn }: {
+function MemoListFields({ query }: { query?: URLSearchParams }) {
+  return query && Array.from(query, ([name,value]) => <input key={name} type="hidden" name={'list-'+name} value={value} />);
+}
+
+export function MemoDocumentPage({ memo, lang, proof, owner, preview, historyReturn, employeeListQuery }: {
   memo: MemoDetail; lang: AuthLang; proof: SessionMutationProof; owner: boolean; preview: boolean; historyReturn?: string;
+  employeeListQuery?: URLSearchParams;
 }) {
   const t = (en: string, es: string) => memoText(lang,en,es);
   const base = owner ? ownerMemos : employeeMemos;
@@ -174,7 +184,9 @@ export function MemoDocumentPage({ memo, lang, proof, owner, preview, historyRet
   return <MemoShell lang={lang} title={draft ? preview ? t('Preview memo','Revisar memorando') : t('Edit draft','Editar borrador') : memo.subject}
     back={historyReturn
       ? { href:historyReturn,label:t('Memo history','Historial de memorandos') }
-      : { href:draft ? memoHref(base,{ tab:'drafts' }) : base,label:draft ? t('Drafts','Borradores') : t('Memos','Memorandos') }}>
+      : !owner && employeeListQuery
+        ? { href:withEmployeeMemoList(base,employeeListQuery), label:employeeListQuery.has('view') ? reviewMemosTitle(lang) : myMemosTitle(lang) }
+        : { href:draft ? memoHref(base,{ tab:'drafts' }) : base,label:draft ? t('Drafts','Borradores') : t('Memos','Memorandos') }}>
     {draft ? <Draft memo={memo} lang={lang} proof={proof} preview={preview} /> : <div className="memo-stack">
       <CorpCard id="memo-content">
         <CorpBody><div className="memo-stack">
@@ -194,7 +206,7 @@ export function MemoDocumentPage({ memo, lang, proof, owner, preview, historyRet
           </div>
         </div></CorpBody>
       </CorpCard>
-      {owner ? <OwnerActions memo={memo} lang={lang} proof={proof} /> : <EmployeeActions memo={memo} lang={lang} proof={proof} />}
+      {owner ? <OwnerActions memo={memo} lang={lang} proof={proof} /> : <EmployeeActions memo={memo} lang={lang} proof={proof} listQuery={employeeListQuery} />}
       <Timeline memo={memo} lang={lang} />
     </div>}
   </MemoShell>;

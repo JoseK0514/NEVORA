@@ -2,6 +2,7 @@ import {beforeEach,afterEach,it,expect,rs} from '@rstest/core';
 import {createHash,randomBytes,randomUUID} from 'node:crypto';
 import {createPunchFixture} from './clocker-punch-fixture';
 import {changeOwnPassword,issueInitialPasswordReplacement,issueAssistedRecovery,requestPasswordRecovery,resetPasswordWithProof} from '../../lib/auth/recovery.server';
+import {parseEmployeeContact} from '../../lib/employee-contact';
 import {hashPassword,verifyPassword} from '../../lib/auth/password';
 import type {SessionMutationProof} from '../../lib/shift-changes/types';
 rs.mock('next/headers',()=>({cookies:async()=>({set:rs.fn()})}));
@@ -244,6 +245,7 @@ it('rejects invalid contact changes and chooses one concurrent edit without touc
  if(!before)throw Error('Employee contact fixture unavailable');
  expect(await saveOwnEmployeeContact(selfContactProof,{...before,phone:'not a phone'},ex)).toEqual({state:'invalid_phone'});
  expect(await saveOwnEmployeeContact(selfContactProof,{...before,email:'wrong address'},ex)).toEqual({state:'invalid_email'});
+ expect(await saveOwnEmployeeContact(selfContactProof,{...before,email:'name@example..invalid'},ex)).toEqual({state:'invalid_email'});
  expect(await readOwnEmployeeContact(selfContactProof,ex)).toEqual(before);
  const other=await f.q("SELECT phone,email FROM employees WHERE id='c34-b'");
  const attempts=await Promise.all(['first@example.invalid','second@example.invalid'].map(email=>
@@ -252,6 +254,31 @@ it('rejects invalid contact changes and chooses one concurrent edit without touc
  expect(await f.q("SELECT phone,email FROM employees WHERE id='c34-b'")).toEqual(other);
  await f.q("DELETE FROM employee_sessions WHERE employee_id='c34-a'");
  expect(await saveOwnEmployeeContact(selfContactProof,before,ex)).toEqual({state:'unavailable'});
+});
+
+it('honors an issued recovery link after a contact-only edit',async()=>{
+ const ex=f.db.executor, send=rs.fn();
+ await requestPasswordRecovery('c34-a','avery@example.invalid',{send},ex);
+ expect(send).toHaveBeenCalledOnce();
+ const before=await readOwnEmployeeContact(selfContactProof,ex);
+ if(!before)throw Error('Employee contact fixture unavailable');
+ expect(await saveOwnEmployeeContact(selfContactProof,{...before,email:'work@example.invalid'},ex))
+  .toMatchObject({state:'saved'});
+ expect(await resetPasswordWithProof(send.mock.calls[0][1],'quiet mornings under winter skies',ex))
+  .toEqual({state:'reset'});
+});
+
+it('lets a legacy email with trailing whitespace survive a phone-only edit',async()=>{
+ const ex=f.db.executor;
+ await f.q("UPDATE employees SET email=$1 WHERE id='c34-a'",['avery@example.invalid\t']);
+ const before=await readOwnEmployeeContact(selfContactProof,ex);
+ expect(before?.email).toBe('avery@example.invalid');
+ const input=parseEmployeeContact({...before,phone:'787-555-0124'});
+ if(!input)throw Error('Email whitespace blocked the form input');
+ expect(await saveOwnEmployeeContact(selfContactProof,input,ex))
+  .toMatchObject({state:'saved',contact:{phone:input.phone,email:input.email}});
+ expect(await f.q("SELECT email,contact_email FROM employees WHERE id='c34-a'"))
+  .toEqual([{email:'avery@example.invalid\t',contact_email:null}]);
 });
 
 it.each(['EMPLOYEE','LEAD'] as const)('lets a signed-in %s change their own password without touching the Owner',async role=>{

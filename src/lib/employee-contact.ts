@@ -13,6 +13,14 @@ export function parseEmployeeContact(value: unknown): EmployeeContact | null {
   if (typeof phone !== 'string' || phone.length > 2048 ||
       typeof email !== 'string' || email.length > 254 ||
       typeof version !== 'string' || !version || version.length > 100 ||
-      /[\p{Cc}\p{Cf}]/u.test(phone + email + version)) return null;
+      /[\p{Cc}\p{Cf}]/u.test(phone.trim() + email.trim() + version)) return null;
   return {phone: phone.trim(), email: email.trim(), version};
+}
+
+export function validEmployeeContactEmail(email: string) {
+  if (!email) return true;
+  const [local, domain, extra] = email.split('@');
+  return extra === undefined && email.length <= 254 && local.length <= 64
+    && /^[a-z0-9!#$%&'*+\-/=?^_`{|}~]+(?:\.[a-z0-9!#$%&'*+\-/=?^_`{|}~]+)*$/i.test(local)
+    && !!domain && /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(domain);
 }

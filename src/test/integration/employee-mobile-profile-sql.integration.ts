@@ -44,10 +44,10 @@ it('bounds the lease by actual session expiry and refuses expired or revoked ses
   expect(await readEmployeeProfile(proof,db.executor)).toEqual({state:'unavailable',reason:'access_denied'});
  }finally{await db.dispose();}
 });
-it('keeps the existing active eligible-location requirement without inventing an empty profile',async()=>{
+it('keeps account access when there is no active eligible work location',async()=>{
  const {db,q,proof}=await setup();try{
   await q("UPDATE employees SET primary_location_id='loc-2' WHERE id='PROFILE-A';DELETE FROM employee_location_eligibility WHERE employee_id='PROFILE-A';UPDATE locations SET active=false WHERE id='loc-2'");
-  expect(await readEmployeeProfile(proof,db.executor)).toEqual({state:'unavailable',reason:'access_denied'});
+  expect(await readEmployeeProfile(proof,db.executor)).toMatchObject({state:'ready',kind:'profile',profile:{name:'Own Person',locations:[]}});
   await q("INSERT INTO employee_location_eligibility VALUES('PROFILE-A','loc-1')");
   expect(await readEmployeeProfile(proof,db.executor)).toMatchObject({state:'ready',kind:'profile',profile:{locations:['Main Office']}});
  }finally{await db.dispose();}
