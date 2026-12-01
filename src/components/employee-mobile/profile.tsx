@@ -71,11 +71,14 @@ export function EmployeeProfilePage({authority,lang,policies,lead,name,employeeI
   try{language=sessionStorage.getItem(LANGUAGE_FOCUS);sessionStorage.removeItem(LANGUAGE_FOCUS);}catch{language=null;}
   if(!target&&!language)return;
   // The row on screen: the phone screen's (b-…) or this layout's.
-  const frame=requestAnimationFrame(()=>{
-   if(target){shown(document.getElementById(target),document.getElementById('b-'+target))?.focus();return;}
-   const pressed=[...document.querySelectorAll<HTMLButtonElement>(`button[lang="${language}"][aria-pressed]`)].find(button=>button.offsetParent!==null);
-   pressed?.focus();
-  });
+  // Rows that come from the profile read (Phone, Email) appear only once it arrives: keep looking for up to 4s.
+  let frame=0,tries=0;
+  const attempt=()=>{
+   const element=target?shown(document.getElementById(target),document.getElementById('b-'+target)):[...document.querySelectorAll<HTMLButtonElement>(`button[lang="${language}"][aria-pressed]`)].find(button=>button.offsetParent!==null);
+   if(element){element.focus();return;}
+   if(++tries<240)frame=requestAnimationFrame(attempt);
+  };
+  frame=requestAnimationFrame(attempt);
   return()=>cancelAnimationFrame(frame);
  },[router]);
  return <CorpPage className="em-account c-page--narrow" labelledBy="profile-title">

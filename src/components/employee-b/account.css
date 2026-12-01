@@ -467,11 +467,11 @@
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-pref .eb-lang-failed { color: var(--b-red); }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-pref .b-row__s:empty { height: 0; margin: 0; overflow: hidden; } /* collapsed, not display:none, so the status region stays announced */
 /* Inspection Dec 1, 2026 (build 1320): from 768px the calendar and alerts pages' way back is a 44px target where it is
- * drawn (it was 32px with a larger invisible hit area), in the same place: 6px up and 6px less below keep the title where
+ * drawn on every Employee sub-page (Profile E2E fixes; it was 32px with a larger invisible hit area), in the same place: 6px up and 6px less below keep the title where
  * it was. The alerts card's buttons are sized to their words, as the calendar card's are (employee-b-account.css). */
 @layer nv-b {
   @media (min-width: 768px) {
-    html body .app-shell[data-nv-b][data-employee-mobile] .em-account-tool .b-screen .b-back { height: var(--b-target) !important; min-height: var(--b-target) !important; margin-top: -6px !important; margin-bottom: 4px !important; }
+    html body .app-shell[data-nv-b][data-employee-mobile] .b-screen .b-back { height: var(--b-target) !important; min-height: var(--b-target) !important; margin-top: -6px !important; margin-bottom: 4px !important; }
     :is(#c-root, html) body .app-shell[data-nv-b][data-employee-mobile] .b-screen section.b-card[aria-labelledby="b-device-card-title"] .eb-alerts-acts > .b-btn { display: flex !important; width: fit-content !important; min-width: 96px !important; min-height: var(--b-btn-h) !important; height: var(--b-btn-h) !important; padding: 0 var(--b-inset) !important; font-size: var(--b-fs-body-sm) !important; line-height: var(--b-lh-body-sm) !important; font-weight: 600 !important; }
   }
 }
