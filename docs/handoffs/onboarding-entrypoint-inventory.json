@@ -642,6 +642,15 @@
       "isolatedBehavior": "BOUND_APPLICATION"
     },
     {
+      "path": "src/app/api/auth/confirm-email/route.ts",
+      "tags": [
+        "request-entrypoint"
+      ],
+      "status": "CONVERTED",
+      "reason": "Employee contact email confirmation (Nov 30, 2026). Public same-origin POST of the link sent to a new contact address. The bearer arrives in a company/incarnation/purpose (EMAIL_CHANGE) envelope and is matched by its SHA-256 hash to one open, unexpired request on the shared scoped executor; it changes only that employee's contact_email, never the registered sign-in and recovery email. Existing domain authorization remains required.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
       "path": "src/app/api/auth/reset-access/route.ts",
       "tags": [
         "request-entrypoint"

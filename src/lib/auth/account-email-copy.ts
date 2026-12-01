@@ -41,3 +41,12 @@ export function passwordChangedEmail(origin:string,context?:AccountEmailContext)
   `Se acaba de cambiar la contraseña de tu cuenta de ${company} y se cerró la sesión en todos los dispositivos.\n\nSi fuiste tú, no tienes que hacer nada más. Si no fuiste tú, comunícate de inmediato con tu empresa.\n\n${link}`,
  ],['Sign in','Iniciar sesión'],context);
 }
+/** Employee contact email confirmation (Jose, Nov 30, 2026): sent to the NEW contact address. The contact email changes
+ * only when its owner opens the link and confirms; password reset emails keep going to the registered address. */
+export function contactEmailConfirmEmail(link:string,context?:AccountEmailContext):AccountEmail{
+ const company=context?textValue(context.companyName,200):'NEVORA';
+ return build(link,['Confirm your contact email for NEVORA','Confirma tu correo de contacto para NEVORA'],[
+  `You asked to use this address as your contact email for your ${company} account. Open the link and confirm to finish. Until you do, your contact email stays the same. Password reset emails still go to the email your account was set up with.${deadline(context,'en')}\n\n${link}\n\nIf you didn't ask for this, ignore this email. Nothing changes.`,
+  `Pediste usar esta dirección como tu correo de contacto en tu cuenta de ${company}. Abre el enlace y confirma para terminar. Hasta que lo hagas, tu correo de contacto sigue igual. Los correos para restablecer tu contraseña siguen llegando al correo con el que se creó tu cuenta.${deadline(context,'es')}\n\n${link}\n\nSi no lo pediste, ignora este correo. No cambia nada.`,
+ ],['Confirm email','Confirmar correo'],context);
+}

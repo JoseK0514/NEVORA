@@ -31,6 +31,7 @@ const migrationsAfter0084 = [
  '0096_employee_contact_email.sql',
  '0097_employee_contact_revision.sql',
  '0098_calendar_workspace_time_zone.sql',
+ '0099_employee_contact_email_confirmation.sql',
 ] as const satisfies readonly (typeof BASE_MIGRATIONS)[number][];
 
 it('adds employee contact email and revision while preserving the previous registered identity',async()=>{
@@ -38,10 +39,12 @@ it('adds employee contact email and revision while preserving the previous regis
  const client=new Client({connectionString:database.connectionString});
  const migration='0096_employee_contact_email.sql';
  const revisionMigration='0097_employee_contact_revision.sql';
+ // 0099 reads contact_email in its functions, so it follows the two files under test, as in BASE_MIGRATIONS.
+ const confirmationMigration='0099_employee_contact_email_confirmation.sql';
  const source='R1-CONTACT',registered='registered@example.invalid',contact='preferred@example.invalid';
  try {
   await client.connect();
-  for(const file of BASE_MIGRATIONS.filter(file=>file!==migration&&file!==revisionMigration)){
+  for(const file of BASE_MIGRATIONS.filter(file=>file!==migration&&file!==revisionMigration&&file!==confirmationMigration)){
    await client.query(await readFile('db/migrations/'+file,'utf8'));
   }
   await client.query(
@@ -52,6 +55,7 @@ it('adds employee contact email and revision while preserving the previous regis
   await client.query(await readFile('db/migrations/'+migration,'utf8'));
   await client.query('UPDATE employees SET contact_email=$2 WHERE id=$1',[source,contact]);
   await client.query(await readFile('db/migrations/'+revisionMigration,'utf8'));
+  await client.query(await readFile('db/migrations/'+confirmationMigration,'utf8'));
   expect((await client.query(
    'SELECT email,contact_email,contact_updated_at,GREATEST(updated_at,contact_updated_at)=updated_at AS same_revision FROM employees WHERE id=$1',[source],
   )).rows).toEqual([{email:registered,contact_email:contact,contact_updated_at:null,same_revision:true}]);

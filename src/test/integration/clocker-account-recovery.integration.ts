@@ -10,7 +10,7 @@ rs.mock('../../lib/data/notification-transactions', ()=>({...rs.requireActual<ty
 import {ClockerPunchService} from '../../lib/clocker/punches.server';
 import {submitTimeCorrection,reviewTimeCorrection} from '../../lib/time-corrections/service';
 import {createSession} from '../../lib/auth/session';
-import {readEmployeeProfile,readOwnEmployeeContact,saveOwnEmployeeContact} from '../../lib/data/employee-profile.server';
+import {cancelOwnEmployeeContactEmail,confirmEmployeeContactEmail,readEmployeeProfile,readOwnEmployeeContact,saveOwnEmployeeContact} from '../../lib/data/employee-profile.server';
 let f:Awaited<ReturnType<typeof createPunchFixture>>;
 const owner:SessionMutationProof={employee:{id:'c34-owner',role:'OWNER',firstName:'Owner',lastName:'QA',primaryLocationId:'loc-1'},sessionTokenHash:'a'.repeat(64)};
 beforeEach(async()=>{f=await createPunchFixture({breaks:true,companyAccess:true});const old=await hashPassword('Fictional previous password');await f.q('INSERT INTO employee_credentials(employee_id,password_hash,must_change_password) SELECT id,$1,false FROM employees',[old]);await f.q("UPDATE employees SET email='avery@example.invalid' WHERE id='c34-a'; INSERT INTO employee_sessions(token_hash,employee_id,expires_at) VALUES(repeat('b',64),'c34-a',now()+interval '1 day'),(repeat('c',64),'c34-a',now()+interval '1 day'); INSERT INTO schedules(id,location_id,week_start,status,created_by) VALUES('UX1-S','loc-1','2030-10-07','DRAFT','c34-owner'); INSERT INTO shifts(id,schedule_id,employee_id,date,start_time,end_time) VALUES('UX1-D','UX1-S','c34-a','2030-10-07','08:00','12:00');");});
@@ -216,64 +216,150 @@ it('limits repeated current-password checks and keeps the Manager role outside s
 const selfContactProof:SessionMutationProof={employee:{
  id:'c34-a',role:'EMPLOYEE',firstName:'Avery',lastName:'QA',primaryLocationId:'loc-1',
 },sessionTokenHash:'b'.repeat(64)};
-
-it('saves employee contact details and keeps the registered recovery address',async()=>{
- const ex=f.db.executor;
- const before=await readOwnEmployeeContact(selfContactProof,ex);
- expect(before).toMatchObject({email:'avery@example.invalid'});
+async function contactNow(){
+ const before=await readOwnEmployeeContact(selfContactProof,f.db.executor);
  if(!before)throw Error('Employee contact fixture unavailable');
- const input={...before,phone:'(787) 555-0123',email:'work-contact@example.invalid'};
+ return before;
+}
+const typed=(before:{phone:string;email:string;version:string},change:Partial<{phone:string;email:string}>)=>({phone:before.phone,email:before.email,version:before.version,...change});
+function mailbox(){
+ const confirm=rs.fn(async(_email:string,_proof:string,_context:unknown)=>{});
+ return {delivery:{confirm},confirm,proof:(call=0)=>confirm.mock.calls[call][1]};
+}
+const hashed=(token:string)=>createHash('sha256').update(token).digest('hex');
+
+it('saves a pasted phone at once and keeps the registered recovery address',async()=>{
+ const ex=f.db.executor,before=await contactNow();
+ expect(before).toMatchObject({email:'avery@example.invalid',pending:null});
+ // A phone pasted from a contact card: a direction mark and a non-breaking hyphen.
+ const input=typed(before,{phone:'‎(787) 555‑0123'});
  const result=await saveOwnEmployeeContact(selfContactProof,input,ex);
- expect(result).toMatchObject({state:'saved',contact:{phone:'787-555-0123',email:input.email}});
+ expect(result).toMatchObject({state:'saved',contact:{phone:'787-555-0123',email:'avery@example.invalid',pending:null}});
  expect(await saveOwnEmployeeContact(selfContactProof,input,ex)).toEqual(result);
- expect(await readEmployeeProfile(selfContactProof,ex)).toMatchObject({
-  state:'ready',kind:'profile',profile:{phone:'787-555-0123',email:input.email},
- });
- expect(await f.q("SELECT email,contact_email FROM employees WHERE id='c34-a'")).toEqual([
-  {email:'avery@example.invalid',contact_email:input.email},
+ expect(await f.q("SELECT phone,email,contact_email FROM employees WHERE id='c34-a'")).toEqual([
+  {phone:'787-555-0123',email:'avery@example.invalid',contact_email:null},
  ]);
+});
+
+it('changes the contact email only after the link sent to the new address is opened, newest link only',async()=>{
+ const ex=f.db.executor,before=await contactNow(),mail=mailbox();
+ const asked=await saveOwnEmployeeContact(selfContactProof,typed(before,{phone:'787-555-0123',email:'work-contact@example.invalid'}),ex,mail);
+ expect(asked).toMatchObject({state:'saved',sentTo:'work-contact@example.invalid',
+  contact:{phone:'787-555-0123',email:'avery@example.invalid',pending:{email:'work-contact@example.invalid'}}});
+ expect(mail.confirm).toHaveBeenCalledOnce();
+ expect(mail.confirm.mock.calls[0][0]).toBe('work-contact@example.invalid');
+ expect(mail.confirm.mock.calls[0][2]).toMatchObject({firstName:'Avery',timeZone:expect.any(String)});
+ const first=mail.proof();
+ expect(first).toMatch(/^[A-Za-z0-9_-]{43}$/);
+ const [row]=await f.q<{token_hash:string;lifetime:number;previous_email:string}>(
+  "SELECT token_hash,EXTRACT(EPOCH FROM expires_at-requested_at)::int AS lifetime,previous_email FROM employee_contact_email_changes");
+ expect(row).toEqual({token_hash:hashed(first),lifetime:24*60*60,previous_email:'avery@example.invalid'});
+ // Nothing changed yet: Profile and the manager's page read the confirmed address.
+ expect(await f.q("SELECT email,contact_email FROM employees WHERE id='c34-a'")).toEqual([{email:'avery@example.invalid',contact_email:null}]);
+ expect(await readEmployeeProfile(selfContactProof,ex)).toMatchObject({state:'ready',profile:{email:'avery@example.invalid',phone:'787-555-0123'}});
+ if(asked.state!=='saved')throw Error('Email change not requested');
+ // A newer request replaces the older one; the older link stops working.
+ const again=await saveOwnEmployeeContact(selfContactProof,typed(asked.contact,{email:'second@example.invalid'}),ex,mail);
+ expect(again).toMatchObject({state:'saved',sentTo:'second@example.invalid',contact:{pending:{email:'second@example.invalid'}}});
+ const second=mail.proof(1);
+ expect(await f.q("SELECT count(*)::int AS n FROM employee_contact_email_changes WHERE confirmed_at IS NULL AND cancelled_at IS NULL")).toEqual([{n:1}]);
+ expect(await confirmEmployeeContactEmail(first,ex)).toEqual({state:'invalid'});
+ expect(await confirmEmployeeContactEmail(second,ex)).toEqual({state:'confirmed',email:'second@example.invalid'});
+ expect(await confirmEmployeeContactEmail(second,ex)).toEqual({state:'confirmed',email:'second@example.invalid'});
+ expect(await confirmEmployeeContactEmail('x'.repeat(43),ex)).toEqual({state:'invalid'});
+ expect(await f.q("SELECT email,contact_email FROM employees WHERE id='c34-a'")).toEqual([{email:'avery@example.invalid',contact_email:'second@example.invalid'}]);
+ expect(await readOwnEmployeeContact(selfContactProof,ex)).toMatchObject({email:'second@example.invalid',pending:null});
+ // Password recovery still goes to the registered address only.
  const send=rs.fn();
- await requestPasswordRecovery('c34-a',input.email,{send},ex);
+ await requestPasswordRecovery('c34-a','second@example.invalid',{send},ex);
  expect(send).not.toHaveBeenCalled();
  await requestPasswordRecovery('c34-a','avery@example.invalid',{send},ex);
  expect(send).toHaveBeenCalledOnce();
 });
 
+it('refuses an address another active employee uses as sign-in or contact email, in any case',async()=>{
+ const ex=f.db.executor,before=await contactNow(),mail=mailbox();
+ await f.q("UPDATE employees SET email='blair@example.invalid',contact_email='blair.work@example.invalid' WHERE id='c34-b'");
+ for(const email of ['blair@example.invalid','BLAIR.WORK@example.invalid']){
+  expect(await saveOwnEmployeeContact(selfContactProof,typed(before,{phone:'787-555-0199',email}),ex,mail)).toEqual({state:'email_taken'});
+ }
+ expect(mail.confirm).not.toHaveBeenCalled();
+ expect(await readOwnEmployeeContact(selfContactProof,ex)).toEqual(before);
+ // An address taken after the link went out is refused when the link is opened.
+ const asked=await saveOwnEmployeeContact(selfContactProof,typed(before,{email:'later@example.invalid'}),ex,mail);
+ expect(asked.state).toBe('saved');
+ await f.q("UPDATE employees SET contact_email='later@example.invalid' WHERE id='c34-b'");
+ expect(await confirmEmployeeContactEmail(mail.proof(),ex)).toEqual({state:'taken'});
+ await f.q("UPDATE employees SET active=false WHERE id='c34-b'");
+ expect(await confirmEmployeeContactEmail(mail.proof(),ex)).toEqual({state:'confirmed',email:'later@example.invalid'});
+});
+
+it('withdraws a request on Cancel, refuses an expired link and limits links to five a day',async()=>{
+ const ex=f.db.executor,before=await contactNow(),mail=mailbox();
+ const asked=await saveOwnEmployeeContact(selfContactProof,typed(before,{email:'one@example.invalid'}),ex,mail);
+ expect(asked.state).toBe('saved');
+ expect(await cancelOwnEmployeeContactEmail(selfContactProof,ex)).toEqual({state:'cancelled',contact:{...before,pending:null}});
+ expect(await confirmEmployeeContactEmail(mail.proof(),ex)).toEqual({state:'invalid'});
+ await saveOwnEmployeeContact(selfContactProof,typed(before,{email:'two@example.invalid'}),ex,mail);
+ await f.q("UPDATE employee_contact_email_changes SET requested_at=requested_at-interval '2 days',expires_at=clock_timestamp()-interval '1 minute' WHERE token_hash=$1",[hashed(mail.proof(1))]);
+ expect(await readOwnEmployeeContact(selfContactProof,ex)).toMatchObject({pending:null});
+ expect(await confirmEmployeeContactEmail(mail.proof(1),ex)).toEqual({state:'expired'});
+ for(let i=0;i<4;i++)expect((await saveOwnEmployeeContact(selfContactProof,typed(before,{email:`n${i}@example.invalid`}),ex,mail)).state).toBe('saved');
+ expect(await saveOwnEmployeeContact(selfContactProof,typed(before,{email:'six@example.invalid'}),ex,mail)).toEqual({state:'email_limited'});
+ expect(await f.q("SELECT email,contact_email FROM employees WHERE id='c34-a'")).toEqual([{email:'avery@example.invalid',contact_email:null}]);
+});
+
+it('says why a link could not go out, keeps a phone saved with it and accepts an internationalised address',async()=>{
+ const ex=f.db.executor,before=await contactNow();
+ expect(await saveOwnEmployeeContact(selfContactProof,typed(before,{phone:'787-555-0150',email:'new@example.invalid'}),ex)).toEqual({state:'email_unavailable'});
+ expect(await readOwnEmployeeContact(selfContactProof,ex)).toEqual(before);
+ const failing={confirm:rs.fn(async()=>{throw Error('fictional transport refused');})};
+ const plain=await saveOwnEmployeeContact(selfContactProof,typed(before,{phone:'787-555-0150',email:'new@example.invalid'}),ex,{delivery:failing});
+ expect(plain).toMatchObject({state:'email_not_sent',contact:{phone:'787-555-0150',email:'avery@example.invalid',pending:null}});
+ if(plain.state!=='email_not_sent')throw Error('Expected a failed link');
+ const accented=await saveOwnEmployeeContact(selfContactProof,typed(plain.contact,{email:'josé@correo.mx'}),ex,{delivery:failing});
+ expect(accented).toMatchObject({state:'email_unsupported',contact:{pending:null}});
+ expect(await f.q("SELECT count(*)::int AS n FROM employee_contact_email_changes WHERE cancelled_at IS NULL")).toEqual([{n:0}]);
+ const mail=mailbox();
+ const sent=await saveOwnEmployeeContact(selfContactProof,typed(plain.contact,{email:'josé@correo.mx'}),ex,mail);
+ expect(sent).toMatchObject({state:'saved',sentTo:'josé@correo.mx',contact:{pending:{email:'josé@correo.mx'}}});
+ expect(await confirmEmployeeContactEmail(mail.proof(),ex)).toEqual({state:'confirmed',email:'josé@correo.mx'});
+});
+
 it('rejects invalid contact changes and chooses one concurrent edit without touching another employee',async()=>{
- const ex=f.db.executor;
- const before=await readOwnEmployeeContact(selfContactProof,ex);
- if(!before)throw Error('Employee contact fixture unavailable');
- expect(await saveOwnEmployeeContact(selfContactProof,{...before,phone:'not a phone'},ex)).toEqual({state:'invalid_phone'});
- expect(await saveOwnEmployeeContact(selfContactProof,{...before,email:'wrong address'},ex)).toEqual({state:'invalid_email'});
- expect(await saveOwnEmployeeContact(selfContactProof,{...before,email:'name@example..invalid'},ex)).toEqual({state:'invalid_email'});
+ const ex=f.db.executor,before=await contactNow(),mail=mailbox();
+ expect(await saveOwnEmployeeContact(selfContactProof,typed(before,{phone:'not a phone'}),ex,mail)).toEqual({state:'invalid_phone'});
+ expect(await saveOwnEmployeeContact(selfContactProof,typed(before,{email:'wrong address'}),ex,mail)).toEqual({state:'invalid_email'});
+ expect(await saveOwnEmployeeContact(selfContactProof,typed(before,{email:'name@example..invalid'}),ex,mail)).toEqual({state:'invalid_email'});
  expect(await readOwnEmployeeContact(selfContactProof,ex)).toEqual(before);
  const other=await f.q("SELECT phone,email FROM employees WHERE id='c34-b'");
- const attempts=await Promise.all(['first@example.invalid','second@example.invalid'].map(email=>
-  saveOwnEmployeeContact(selfContactProof,{...before,email},ex)));
+ const attempts=await Promise.all(['787-555-0101','787-555-0102'].map(phone=>saveOwnEmployeeContact(selfContactProof,typed(before,{phone}),ex)));
  expect(attempts.map(result=>result.state).sort()).toEqual(['conflict','saved']);
+ // The conflict carries the latest details, so the screen can load them.
+ const saved=attempts.find(result=>result.state==='saved'),conflict=attempts.find(result=>result.state==='conflict');
+ expect(conflict).toEqual({state:'conflict',contact:saved&&'contact' in saved?saved.contact:null});
  expect(await f.q("SELECT phone,email FROM employees WHERE id='c34-b'")).toEqual(other);
  await f.q("DELETE FROM employee_sessions WHERE employee_id='c34-a'");
  expect(await saveOwnEmployeeContact(selfContactProof,before,ex)).toEqual({state:'unavailable'});
+ expect(await cancelOwnEmployeeContactEmail(selfContactProof,ex)).toEqual({state:'unavailable'});
 });
 
-it('honors an issued recovery link after a contact-only edit',async()=>{
- const ex=f.db.executor, send=rs.fn();
+it('honors an issued recovery link after a confirmed contact email change',async()=>{
+ const ex=f.db.executor, send=rs.fn(), mail=mailbox();
  await requestPasswordRecovery('c34-a','avery@example.invalid',{send},ex);
  expect(send).toHaveBeenCalledOnce();
- const before=await readOwnEmployeeContact(selfContactProof,ex);
- if(!before)throw Error('Employee contact fixture unavailable');
- expect(await saveOwnEmployeeContact(selfContactProof,{...before,email:'work@example.invalid'},ex))
-  .toMatchObject({state:'saved'});
- expect(await resetPasswordWithProof(send.mock.calls[0][1],'quiet mornings under winter skies',ex))
-  .toEqual({state:'reset'});
+ const before=await contactNow();
+ expect(await saveOwnEmployeeContact(selfContactProof,typed(before,{email:'work@example.invalid'}),ex,mail)).toMatchObject({state:'saved'});
+ expect(await confirmEmployeeContactEmail(mail.proof(),ex)).toMatchObject({state:'confirmed'});
+ expect(await resetPasswordWithProof(send.mock.calls[0][1],'quiet mornings under winter skies',ex)).toEqual({state:'reset'});
 });
 
 it('lets a legacy email with trailing whitespace survive a phone-only edit',async()=>{
  const ex=f.db.executor;
  await f.q("UPDATE employees SET email=$1 WHERE id='c34-a'",['avery@example.invalid\t']);
- const before=await readOwnEmployeeContact(selfContactProof,ex);
- expect(before?.email).toBe('avery@example.invalid');
- const input=parseEmployeeContact({...before,phone:'787-555-0124'});
+ const before=await contactNow();
+ expect(before.email).toBe('avery@example.invalid');
+ const input=parseEmployeeContact(typed(before,{phone:'787-555-0124'}));
  if(!input)throw Error('Email whitespace blocked the form input');
  expect(await saveOwnEmployeeContact(selfContactProof,input,ex))
   .toMatchObject({state:'saved',contact:{phone:input.phone,email:input.email}});
