@@ -256,6 +256,11 @@
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-doc__first > .eb-read { margin-top: var(--b-space-8); }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-doc__caret { transition-property: rotate; transition-duration: var(--b-dur-hover); transition-timing-function: var(--b-ease-out); }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen :is(.eb-doc__first, .eb-doc__sec)[open] > summary .eb-doc__caret { rotate: 180deg; }
+:is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-doc__h { margin: 0; font: inherit; color: inherit; letter-spacing: inherit; text-wrap: balance; }
+/* Profile E2E (Dec 1, 2026): with reduced motion the policy caret flips to its open position without turning. */
+@media (prefers-reduced-motion: reduce) {
+  :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-doc__caret { transition: none; }
+}
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-doc__sec > summary { min-height: 56px; padding: 10px var(--b-inset); }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-doc__body { padding: 0 var(--b-inset) 18px; }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-doc__links { display: flex; flex-wrap: wrap; gap: 0 18px; padding: 0 var(--b-inset); font-size: var(--b-fs-meta); line-height: var(--b-lh-meta); font-weight: 600; }
