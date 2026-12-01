@@ -14,6 +14,11 @@ const en = {
   time: (time: string) => formatTime(time),
   ends: (date: string) => { const day = formatDayLabel(date); return `Ends ${day.weekday}, ${day.day}`; },
   shiftLead: 'Shift lead', openShift: 'Open shift', allDay: 'All day',
+  assignment: {
+    assigned: (name: string) => `Shift assigned to ${name}`,
+    publish: 'They’ll see the shift when you publish the schedule.',
+    done: 'Done',
+  },
   review: {
     warnings: { TARGET_HOURS_EXCEEDED: 'Goes over their weekly target', AVAILABILITY_NOT_SUBMITTED: 'Availability not confirmed' } as Record<string, string>,
     notifyOnPublish: (first: string) => `We’ll notify ${first} when you publish.`, seesOnPublish: (first: string) => `${first} sees it once you publish the week.`,
@@ -47,6 +52,11 @@ const es: typeof en = {
   time: esTime,
   ends: (date: string) => `Termina ${esDay(date)}`,
   shiftLead: 'Líder del turno', openShift: 'Turno disponible', allDay: 'Todo el día',
+  assignment: {
+    assigned: (name: string) => `Turno asignado a ${name}`,
+    publish: 'Podrá ver el turno cuando publiques el horario.',
+    done: 'Listo',
+  },
   review: {
     warnings: { TARGET_HOURS_EXCEEDED: 'Pasa de su meta semanal', AVAILABILITY_NOT_SUBMITTED: 'Disponibilidad sin confirmar' },
     notifyOnPublish: (first: string) => `Le avisaremos a ${first} cuando publiques.`, seesOnPublish: (first: string) => `${first} lo verá cuando publiques la semana.`,
