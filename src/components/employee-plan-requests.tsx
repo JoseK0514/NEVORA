@@ -22,6 +22,7 @@ const text = {
     none: 'There are no shifts available to request right now.',
     allDay: 'All day',
     pending: 'Requested',
+    pendingTimeOff: 'Requested · overlaps approved time off',
     selected: 'Selected · waiting for publication',
     published: 'Scheduled',
     originalRequest: 'Originally requested',
@@ -53,6 +54,7 @@ const text = {
     none: 'Ahora mismo no hay turnos disponibles para solicitar.',
     allDay: 'Todo el día',
     pending: 'Solicitado',
+    pendingTimeOff: 'Solicitado · coincide con días libres aprobados',
     selected: 'Seleccionado · pendiente de publicación',
     published: 'En el horario',
     originalRequest: 'Solicitud original',
@@ -85,7 +87,7 @@ function requestStatus(row: Request, w: (typeof text)[Language]): {label: string
     case 'APPROVED':
       if (row.published) return {label: w.published, tone: 'green'};
       return row.assignmentExists ? {label: w.selected, tone: 'teal'} : {label: w.closed, tone: 'grey'};
-    case 'PENDING': return {label: w.pending, tone: 'amber'};
+    case 'PENDING': return {label: row.conflictsWithTimeOff ? w.pendingTimeOff : w.pending, tone: 'amber'};
     case 'FILLED': return {label: w.filled, tone: 'grey'};
     case 'CLOSED': return {label: w.closed, tone: 'grey'};
     case 'WITHDRAWN': return {label: w.withdrawn, tone: 'grey'};

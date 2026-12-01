@@ -57,6 +57,7 @@ export type MemoSummary = {
   incidentDate: string;
   updatedAt: string;
   issuedAt: string | null;
+  issuedZone: string | null;
   state: MemoState;
   receipt: Receipt;
   viewed: boolean;
@@ -144,6 +145,12 @@ export function memoDate(value: string, lang: AuthLang, zone = 'UTC', withTime =
   return new Intl.DateTimeFormat(lang === 'es' ? 'es-PR' : 'en-US', {
     timeZone: zone, dateStyle: 'medium', ...(withTime ? { timeStyle: 'short' } : {}),
   }).format(new Date(value));
+}
+
+export function memoListDate(record: Pick<MemoSummary, 'issuedAt' | 'issuedZone' | 'updatedAt'>, lang: AuthLang, workspaceZone: string) {
+  return record.issuedAt
+    ? memoDate(record.issuedAt, lang, record.issuedZone ?? workspaceZone)
+    : memoDate(record.updatedAt, lang, workspaceZone);
 }
 
 export function memoStatus(record: MemoSummary, lang: AuthLang) {

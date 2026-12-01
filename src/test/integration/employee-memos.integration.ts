@@ -5,6 +5,7 @@ import { seedOwnedApp } from './owned-app-fixture';
 import { fixtureProof } from './shift-change-api';
 import type { SessionMutationProof } from '../../lib/shift-changes/types';
 import type { MemoAction } from '../../lib/employee-memos/model';
+import { getWorkspace, saveWorkspaceProfile } from '../../lib/data/workspaces';
 
 rs.mock('server-only', () => ({}));
 import { applyMemoCommand, checkMemoIntent, createMemoIntent, findMemoPeople, listMemos, listMemoTemplates, readMemo } from '../../lib/employee-memos/service.server';
@@ -37,6 +38,23 @@ beforeEach(async () => {
   [owner, employee, peer, manager] = await Promise.all(['QAOWNER','QAMEMO','QAPEER','QAMGR'].map(id => fixtureProof(db.executor, id)));
 });
 afterEach(async () => { await db?.dispose(); });
+
+it('keeps the issuance time zone on memo list rows after a company time-zone change', async () => {
+  const id = randomUUID();
+  const issued = '2026-11-25T04:30:00Z';
+  const workspace = await getWorkspace(db.executor);
+  await q(`INSERT INTO employee_memos(workspace_id,id,employee_id,author_id,state,category,subject,incident_date,
+    facts,expectation,next_step,created_at,updated_at,issued_at,issued_by,issued_zone)
+    VALUES($1,$2,'QAMEMO','QAOWNER','issued','general','Fictional memo','2026-11-25','Fictional details','','',$3,$3,$3,'QAOWNER',$4)`,
+    [workspace.id,id,issued,workspace.timeZone]);
+  await saveWorkspaceProfile({ name:workspace.name,timeZone:'America/New_York',actorEmployeeId:'QAOWNER',
+    proof:owner,expectedUpdatedAt:workspace.updatedAt },db.executor);
+  for (const [proof,mode] of [[employee,'employee'],[employee,'employee-open'],[owner,'history']] as const) {
+    const result = await listMemos(proof,mode,{employee:'QAMEMO'},db.executor);
+    expect(result).toMatchObject({zone:'America/New_York',rows:[{id,issuedZone:'America/Puerto_Rico'}]});
+  }
+  expect(await readMemo(employee,id,false,db.executor)).toMatchObject({zone:'America/Puerto_Rico'});
+});
 
 it('finds same-name employees and keeps a draft and issued contents scoped to the exact recipient', async () => {
   const roster = await findMemoPeople(owner, { search: 'alex rivera', pick: true }, db.executor);
