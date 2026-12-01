@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import {markNotificationRead} from '@/lib/notification-read-client';
 import {Fragment, useRef, useState, type ReactNode} from 'react';
 import {BellIcon} from '@phosphor-icons/react/dist/ssr/Bell';
 import {CaretDownIcon} from '@phosphor-icons/react/dist/ssr/CaretDown';
@@ -44,10 +45,8 @@ export function ManagerNotifications({authority, role, notice}: {authority: stri
   const markRead = async (id: string) => {
     if (gate.current) return; gate.current = true; setSavingId(id); setReadFailed(false);
     try {
-      const response = await fetch('/api/notifications/read', {method: 'POST', credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(8000),
-        headers: {'Content-Type': 'application/json', 'X-Nevora-Notification-Read': '1', 'X-Nevora-Employee-View': authority}, body: JSON.stringify({notificationId: id})});
-      if (!response.ok) throw Error('Read not confirmed');
-      refresh(); window.dispatchEvent(new Event('nevora:notifications-changed'));
+      await markNotificationRead(authority, id);
+      refresh();
     } catch { setReadFailed(true); } finally { gate.current = false; setSavingId(null); }
   };
   const unread = ready ? ready.items.filter(item => item.reviewState === 'unread').length : 0;

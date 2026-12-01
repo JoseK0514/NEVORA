@@ -60,3 +60,18 @@ it('answers Shift matching in Spanish, codes unchanged', async () => {
   expect((await saveClockerGraceAction(form({ earlyClockInGraceMinutes: '45', expectedVersion: '0' }))) as { message: string })
     .toMatchObject({ message: 'Enter a whole number of minutes from 0 to 30.' });
 });
+
+it('returns the Clocker detail separately from a confirmed location save in Spanish', async () => {
+  m.location.mockResolvedValueOnce({ id: 'l1', active: true, updatedAt: 'next.123457' });
+  expect(await updateLocationAction(form({ id: 'l1', name: 'Condado', shortName: 'Condado', active: 'on', expectedUpdatedAt: 'x' })))
+    .toEqual({ success: 'Localidad actualizada.', clockerNotice: 'Su enlace del Clocker no cambió.', updatedAt: 'next.123457' });
+});
+
+it.each(['en','es'] as const)('gives an actionable %s error when posted open shifts prevent a time-zone change',async(lang)=>{
+ m.lang=lang;
+ m.workspace.mockRejectedValueOnce(new Error('Time zone cannot change while future open shifts are accepting requests. Resolve or close them in Build week, then change the time zone and repost any remaining openings.'));
+ const result=await saveWorkspaceProfileAction(form({name:'Fictional',timeZone:'America/New_York',expectedUpdatedAt:'reviewed'}));
+ expect(result.error).toContain(lang==='es'?'Planificar semana':'Build week');
+ expect(result.error).toContain(lang==='es'?'vuelve a publicar':'repost');
+ expect(result).not.toHaveProperty('success');
+});

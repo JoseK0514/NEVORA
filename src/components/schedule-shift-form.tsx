@@ -33,7 +33,7 @@ import { LockSimpleIcon } from "@phosphor-icons/react/dist/ssr/LockSimple";
 
 const initialsOf = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join("").toUpperCase();
 /** A person the form can choose. `locationIds` (a location Manager's scoped read) limits them to those places. */
-export type ShiftFormChoice = ShiftFormEmployee & { locationIds?: string[] };
+export type ShiftFormChoice = ShiftFormEmployee;
 
 export type ScheduleShiftFormProps = {
   mode: "add" | "edit";
@@ -92,7 +92,8 @@ function ShiftFields({ props, row, addedAs, addRow, unassigned }: {
   const words = scheduleCopy(usePortalLang()), w = words.shiftForm, dayText = words.dayText;
   const field = (name: string) => shiftFieldName(row, name);
   const everyone = employees.filter(item => item.active);
-  const [person, setPerson] = useState(props.employeeId ?? "");
+  const [person, setPerson] = useState(() => employees.some(item => item.id === props.employeeId &&
+    (props.mode === "edit" || !props.locationId || !item.locationIds || item.locationIds.includes(props.locationId))) ? props.employeeId! : "");
   const [position, setPosition] = useState(props.positionId ?? "");
   const [location, setLocation] = useState(props.locationId ?? "");
   // A location Manager's people are limited to the chosen place (each carries the places they can work).
@@ -128,7 +129,11 @@ function ShiftFields({ props, row, addedAs, addRow, unassigned }: {
   const changeLocation = (next: string) => {
     setLocation(next);
     // Someone who can't work at the newly chosen place is no longer chosen.
-    if (person && !everyone.some(item => item.id === person && worksAt(item, next))) changePerson("");
+    if (person && !everyone.some(item => item.id === person && worksAt(item, next))) {
+      // Changing place keeps the reviewed date, hours and note, including an added next-day row.
+      inherited.current = { start: false, end: false };
+      changePerson("");
+    }
   };
 
   const personnel = <div className="c-field">

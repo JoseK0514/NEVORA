@@ -10,6 +10,7 @@ rs.mock('react', () => ({
     if (initial && typeof initial === 'object' && 'state' in initial && initial.state === 'loading') {
       return actualReact.useState({
         state: 'ready',
+        nextBefore: 'fictional-cursor',
         receipts: [{ operationId: 'fictional-receipt', people: 2, period: { startDate: '2026-12-07', endDate: '2026-12-13' }, createdAt: '2026-12-14T16:20:00Z' }],
       });
     }
@@ -37,4 +38,9 @@ it('retains the original English receipt controls and period formatting', () => 
   expect(html).toContain('aria-label="Download CSV for Dec 7 – Dec 13"');
   expect(html).toContain('Exported ');
   expect(html).toContain('2 people');
+});
+
+it('offers older export history in both languages',()=>{
+ expect(render('en')).toContain('View older exports');
+ expect(render('es')).toContain('Ver exportaciones anteriores');
 });

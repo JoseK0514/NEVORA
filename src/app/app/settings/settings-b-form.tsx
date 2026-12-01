@@ -115,7 +115,7 @@ export function SettingsFormB({ id, action, children, messages = {}, submitLabel
   reviewedUpdatedAt?: string;
 }) {
   // Signed-in Spanish: the form's own defaults follow the person's language; a caller's words are its own.
-  const t = SETTINGS_COPY[usePortalLang()];
+  const lang = usePortalLang(), t = SETTINGS_COPY[lang];
   const submitLabel = givenSubmit ?? t.save, pendingLabel = givenPending ?? t.saving, successTitle = givenSuccess ?? t.saved, errorTitle = givenError ?? t.notSaved;
   const [result, setResult] = useState<ConfigurationResult>({});
   const [pending, setPending] = useState(false);
@@ -165,7 +165,7 @@ export function SettingsFormB({ id, action, children, messages = {}, submitLabel
         <FieldErrors errors={errors}>{children}</FieldErrors>
       </fieldset>
       {showSave || cancel ? <CorpFormFooter>{cancel ?? null}{showSave ? <button type="submit" className="c-btn" disabled={pending || disabled} aria-busy={pending || undefined}><BBusyLabel busy={pending} busyLabel={pendingLabel}>{submitLabel}</BBusyLabel></button> : null}</CorpFormFooter> : null}
-      {saveOnChange ? <DiscardGuard dirty={dirty} /> : <FormDiscardGuard resetKey={savedCount} />}
+      {saveOnChange ? <DiscardGuard dirty={dirty} lang={lang} /> : <FormDiscardGuard resetKey={savedCount} lang={lang} />}
       <p className="c-sr" role="status" aria-live="polite">{pending ? pendingLabel : ""}</p>
     </form>
     {result.error || result.success ? <ResultB innerRef={feedback} tone={result.error ? "urgent" : "done"} title={result.error ? errorTitle : successTitle}>{result.error || (showServerSuccess ? result.success : null)}</ResultB> : null}

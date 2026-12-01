@@ -6,6 +6,126 @@ import { OWNED_COLLAB_ORIGIN } from './owned-collab-origin';
 import { createOwnedNextApp } from './owned-next-app';
 import { withOwnedTestResources } from './owned-test-resources';
 import { startOwnedTlsProxy } from './owned-tls-proxy';
+import { AUTH_COPY, AUTH_LANG_COOKIE } from '../../lib/auth-copy';
+
+it('keeps recipient confirmation and unsaved Owner settings tied to what was reviewed', async () => {
+  const evidence = process.env.NEVORA_OWNER_INBOX_EVIDENCE;
+  if (!evidence) throw Error('Select an external Owner browser evidence directory.');
+  const runtime = createRequire(resolve('tools/ci-browser-runtime/package.json'))('playwright');
+  await withOwnedTestResources(async defer => {
+    const app = await createOwnedNextApp(evidence, { payrollEnabled: true, pinDevTypeReferences: true });
+    defer(() => app.close());
+    await seedOwnedApp(app.database.executor, { payToolsEnabled: true });
+    await app.database.executor.query({ text: `INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id) VALUES
+      ('R2-TWIN-A','Álex','Rivera','555-0140','EMPLOYEE','loc-1'),
+      ('R2-TWIN-B','Álex','Rivera','555-0141','EMPLOYEE','loc-2')`, values: [] });
+    await app.database.executor.query({ text: `INSERT INTO employee_location_eligibility VALUES
+      ('R2-TWIN-A','loc-1'),('R2-TWIN-B','loc-2')`, values: [] });
+
+    for (const [engine, width, lang] of [['chromium', 1440, 'en'], ['webkit', 390, 'es']] as const) {
+      const browser = await runtime[engine].launch();
+      defer(() => browser.close());
+      const context = await browser.newContext({ viewport: { width, height: 900 }, serviceWorkers: 'block', reducedMotion: 'reduce' });
+      await context.addCookies([{ name: AUTH_LANG_COOKIE, value: lang, url: app.url }]);
+      const page = await context.newPage();
+      page.setDefaultTimeout(18000);
+      const visit = (path: string) => page.goto(app.url + path, { waitUntil: 'load' });
+      await visit('/login');
+      await page.getByLabel(AUTH_COPY[lang].employeeId, { exact: true }).fill('QAOWNER');
+      await page.getByLabel(AUTH_COPY[lang].password, { exact: true }).fill(TEST_PASSWORD);
+      await page.getByRole('button', { name: AUTH_COPY[lang].signIn, exact: true }).click();
+      await page.waitForURL(app.url + '/app');
+
+      await visit('/app/payroll/issued');
+      const picker = page.locator('select[name=employeeId]');
+      const firstRecipient = 'Álex Rivera · Northside Main Office · ID R2-TWIN-A';
+      const secondRecipient = 'Álex Rivera · Northside West Office · ID R2-TWIN-B';
+      expect(await picker.locator('option[value=R2-TWIN-A]').textContent()).toBe(firstRecipient);
+      expect(await picker.locator('option[value=R2-TWIN-B]').textContent()).toBe(secondRecipient);
+      const confirm = page.locator('input[name=confirmed]');
+      expect(await confirm.isDisabled()).toBe(true);
+      await picker.selectOption('R2-TWIN-A');
+      await page.locator('#issued-confirm-recipient').getByText(firstRecipient, { exact: true }).waitFor();
+      await confirm.check();
+      await picker.selectOption('R2-TWIN-B');
+      await page.locator('#issued-confirm-recipient').getByText(secondRecipient, { exact: true }).waitFor();
+      expect(await confirm.isChecked()).toBe(false);
+      if (lang === 'es') await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await confirm.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `${evidence}/${engine}-issued-recipient.png` });
+
+      const guard = page.getByRole('alertdialog', { name: lang === 'es' ? '¿Descartar los cambios?' : 'Discard changes?' });
+      const keep = guard.getByRole('button', { name: lang === 'es' ? 'Seguir editando' : 'Keep editing' });
+      const discard = guard.getByRole('button', { name: lang === 'es' ? 'Descartar cambios' : 'Discard changes' });
+      const settings = page.locator('a[href="/app/settings"]').filter({ visible: true }).first();
+      await visit('/app/settings/workspace');
+      const week = page.locator('#planning-week-start');
+      expect(await week.inputValue()).toBe('1');
+      await week.selectOption('0');
+      await settings.click();
+      await guard.waitFor();
+      await keep.click();
+      expect(await week.inputValue()).toBe('0');
+      await settings.click();
+      await discard.click();
+      await page.waitForURL(app.url + '/app/settings');
+      await visit('/app/settings/workspace');
+      expect(await week.inputValue()).toBe('1');
+
+      if (lang === 'es') {
+        await page.locator('#workspace-name').fill('Empresa ficticia');
+        await settings.click();
+        await guard.waitFor();
+        await discard.click();
+        await page.waitForURL(app.url + '/app/settings');
+        await visit('/app/settings/positions');
+        await page.locator('#position-add').click();
+        const position = page.locator('dialog[open]').first();
+        await position.locator('input[name=name]').fill('Puesto ficticio');
+        await position.getByRole('button', { name: 'Cerrar', exact: true }).click();
+        await guard.waitFor();
+        await discard.click();
+        await position.waitFor({ state: 'hidden' });
+
+        await visit('/app/settings/locations/loc-1');
+        await page.locator('#edit-location-short-name').fill('Oficina ficticia');
+        await page.getByRole('button', { name: 'Guardar', exact: true }).filter({ visible: true }).first().click();
+        await page.getByText('Su enlace del Clocker no cambió.', { exact: true }).waitFor();
+        expect(await page.getByText('Localidad actualizada.', { exact: true }).count()).toBe(0);
+      }
+
+      await visit('/app/reports');
+      const lastWeek = page.getByRole('button', { name: lang === 'es' ? 'Semana pasada' : 'Last week', exact: true });
+      if (lang === 'en') await page.locator('[popovertarget="report-period-menu"]').click();
+      await lastWeek.click();
+      await page.waitForURL((url: URL) => url.searchParams.has('start') && url.searchParams.has('end'));
+      const period = new URL(page.url()).search;
+      await page.reload();
+      expect(new URL(page.url()).search).toBe(period);
+      if (lang === 'es') await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+      await page.getByRole('button', { name: lang === 'es' ? 'Exportar' : 'Export', exact: true }).filter({ visible: true }).click();
+      const exportMenu = page.getByRole('group', { name: lang === 'es' ? 'Exportar este período' : 'Export this period' });
+      await exportMenu.getByRole('button', { name: lang === 'es' ? 'Descargar CSV' : 'Download CSV' }).waitFor();
+      await exportMenu.getByRole('button', { name: lang === 'es' ? 'Imprimir / Guardar PDF' : 'Print / Save PDF' }).waitFor();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await page.screenshot({ path: `${evidence}/${engine}-insights-export.png` });
+
+      await visit('/app/schedule/new?locationId=loc-1&employeeId=R2-TWIN-A&start=09%3A00&end=11%3A00');
+      const person = page.locator('select[name=employeeId]');
+      const place = page.locator('select[name=locationId]');
+      expect(await person.inputValue()).toBe('R2-TWIN-A');
+      expect(await person.locator('option[value=R2-TWIN-B]').count()).toBe(0);
+      await place.selectOption('loc-2');
+      expect(await person.inputValue()).toBe('');
+      expect(await person.locator('option[value=R2-TWIN-A]').count()).toBe(0);
+      expect(await person.locator('option[value=R2-TWIN-B]').count()).toBe(1);
+      expect(await page.locator('select[name=startTime]').inputValue()).toBe('09:00');
+      expect(await page.locator('select[name=endTime]').inputValue()).toBe('11:00');
+      await context.close();
+    }
+  });
+});
 
 it('hides Save staffing and hours after a confirmed save until a new edit', async () => {
   const evidence = process.env.NEVORA_OWNER_INBOX_EVIDENCE;

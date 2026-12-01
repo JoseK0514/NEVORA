@@ -1,3 +1,4 @@
+import {notificationVisibleCandidateSql} from './notification-operational-sql';
 import {notificationListPresentation} from '../notifications/list-presentation';
 import {addDays,isValidIsoDate} from '../date-utils';
 import 'server-only';
@@ -24,9 +25,9 @@ import {NOTIFICATION_KINDS,NOTIFICATION_LABELS} from '../notification-labels';
 const LIMIT=25,MAX_READS=64,MAX_BYTES=1_000_000,BUDGET_MS=8000;
 const supported=NOTIFICATION_KINDS;
 const labels=NOTIFICATION_LABELS;
-// Cancelled notices were superseded (for example by a republished schedule) and have no current intent; they are
-// neither listed nor counted as unchecked, and they never use up the page window.
-const candidateSql=(actor='$1',paged=false,at?:string,id?:string)=>`SELECT id,read_at::text AS read${paged?`,to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "cursorAt"`:''} FROM notifications WHERE employee_id=${actor} AND cancelled_at IS NULL${at&&id?` AND (created_at,id)<(${at}::timestamptz,${id}::text)`:''} ORDER BY created_at DESC,id DESC LIMIT 26`;
+// Exclude internal, out-of-environment and out-of-window notices before the
+// bounded scan. Current candidates still pass every canonical source check.
+const candidateSql=(actor='$1',environment='$2',paged=false,at?:string,id?:string)=>`SELECT id,read_at::text AS read${paged?`,to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "cursorAt"`:''} FROM notifications WHERE employee_id=${actor} AND environment=${environment} AND ${notificationVisibleCandidateSql('notifications')}${at&&id?` AND (created_at,id)<(${at}::timestamptz,${id}::text)`:''} ORDER BY created_at DESC,id DESC LIMIT 26`;
 const pageResult=(value:EmployeeViewSnapshot,nextCursor:string|null=null):MessagePage<EmployeeViewSnapshot>=>({value,nextCursor});
 const ownReceiptSql=(p:string[])=>`SELECT source_kind,source_id,source_version FROM employee_attention_receipts WHERE workspace_id=${p[0]} AND employee_id=${p[1]}
  AND (source_kind,source_id,source_version) IN (SELECT * FROM unnest(${p[2]}::text[],${p[3]}::text[],${p[4]}::text[]))`;
@@ -141,7 +142,7 @@ async function readNotificationObservation(proof:SessionMutationProof,environmen
   // Inbox history does not require a still-active operational location. Each
   // source's canonical open policy owns location eligibility, including history.
   const guards=employeeViewGuards(proof,workspace,false);
-  const discovery=await executor.transaction([...limits,...guards,{text:candidateSql('$1',paged,before?'$2':undefined,before?'$3':undefined),values:[proof.employee.id,...(before?[before.at,before.id]:[])]}],signal);
+  const discovery=await executor.transaction([...limits,...guards,{text:candidateSql('$1','$2',paged,before?'$3':undefined,before?'$4':undefined),values:[proof.employee.id,environment,...(before?[before.at,before.id]:[])]}],signal);
   const initial=requireRows(discovery[limits.length+guards.length]);
   const manifest=notificationReadManifest(),cache=new Map<string,Promise<Record<string,unknown>[]>>();
   const collecting:SqlExecutor={transaction:async()=>{throw Error('Unexpected notification transaction');},query:async<T>(statement:SqlStatement)=>{
@@ -222,14 +223,14 @@ async function readNotificationObservation(proof:SessionMutationProof,environmen
    return {items,coverage:partial?'partial' as const:'complete' as const,expires};
   }
   await project(collecting,initial,new Date());budget();
-  const entries=[...manifest.entries.values()],values:unknown[]=[proof.employee.id,proof.sessionTokenHash,proof.employee.role,workspace.id,...(before?[before.at,before.id]:[])];
+  const entries=[...manifest.entries.values()],values:unknown[]=[proof.employee.id,proof.sessionTokenHash,proof.employee.role,workspace.id,environment,...(before?[before.at,before.id]:[])];
   const observations=entries.map(entry=>{
    const args=entry.values.map(value=>{values.push(value);return `$${values.length}`;});
    return jsonRows(entry.template.sql(args));
   });
   // facts materializes before at. Both Exchange projectors replay their explicit
   // clock field with this final DB time; source snapshots themselves are intact.
-  const finalSql=`WITH facts AS MATERIALIZED (SELECT ${jsonRows(candidateSql('$1',paged,before?'$5':undefined,before?'$6':undefined))} AS candidates,
+  const finalSql=`WITH facts AS MATERIALIZED (SELECT ${jsonRows(candidateSql('$1','$5',paged,before?'$6':undefined,before?'$7':undefined))} AS candidates,
     jsonb_build_array(${observations.join(',')}) AS reads), observed AS MATERIALIZED (SELECT facts.*,clock_timestamp() AS at FROM facts)
    SELECT candidates,reads,to_jsonb(at) AS "observedAt",
     (SELECT LEAST(45000,FLOOR(EXTRACT(EPOCH FROM (s.expires_at-at))*1000)) FROM employee_sessions s JOIN employees e ON e.id=s.employee_id

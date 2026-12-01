@@ -90,3 +90,12 @@ it.each(["en", "es"] as const)("returns Owner shift review to Requests in %s", a
     expect(html).not.toContain('href="/app/inbox"');
   }
 });
+
+
+it.each(["en", "es"] as const)("opens only the addressed Open cover row in %s", async lang => {
+  f.coverage = ["cover", "other"].map(id => ({ ...cover, id, status: "OPEN", targetEmployeeId: undefined, targetEmployeeName: undefined }));
+  const html = renderToStaticMarkup(<PortalLangProvider lang={lang}>{await ManagerShiftRequests({timeZone: "America/Puerto_Rico", tab: "coverage", requestId: "cover", lang})}</PortalLangProvider>);
+  expect(html).toMatch(/id="request-cover"[^>]*tabindex="-1"[^>]*data-selected="true"/);
+  expect(html.match(/<details[^>]* open=""/g)).toHaveLength(1);
+  expect(html).toContain('href="/app/exchange?tab=coverage"');
+});

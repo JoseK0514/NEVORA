@@ -17,9 +17,6 @@ import { CorpFormFooter, CorpRow, CorpRows } from "./corp/corp";
 import { FieldB, ResultB, SwitchRowB } from "@/app/app/settings/settings-b-form";
 import { ButtonLabel, FieldErrors, useFieldErrors } from "@/app/app/settings/wave-c-form";
 
-/** TC-17: the notice title already says it was updated; keep only what the server adds. */
-const successBody = (text?: string) => text?.replace(/^[^.]*updated\.\s*/i, "") || undefined;
-
 type Draft = Pick<CatalogLocation, "name" | "shortName" | "active" | "address">;
 
 /** Edit location in Settings' Direction B form. Save shows once something changes;
@@ -236,7 +233,7 @@ export function EditLocationForm({ location, action, readCurrent, words: givenWo
       </QuietSheet>
       {pending === "checking" && <ResultB tone="info" title={rt.checking} />}
       {notice === "inactive" && <ResultB innerRef={feedback} tone="done" title={rt.inactive(saved.name)}>{rt.history}</ResultB>}
-      {notice === "saved" && <ResultB innerRef={feedback} tone="done" title={t.updated(words.location)}>{successBody(result.success)}</ResultB>}
+      {notice === "saved" && <ResultB innerRef={feedback} tone="done" title={t.updated(words.location)}>{result.clockerNotice}</ResultB>}
       {notice === "failed" && <ResultB innerRef={feedback} tone="urgent" title={t.changesNotSaved}>{result.error}</ResultB>}
       {notice === "blocked" && <ResultB innerRef={feedback} tone="urgent" title={rt.blocked(saved.name)}
         action={<span className="location-retirement-links">{result.locationRetirementBlockers?.map(code =>

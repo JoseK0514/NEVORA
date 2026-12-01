@@ -1,12 +1,12 @@
 import {getSession,requireSessionMutationProof} from '@/lib/auth/session';
 import {isOperationalAuthorizationError} from '@/lib/company-access/operational-scope.server';
-import {listOwnPayrollExportReceipts,readOwnPayrollExportReceipt} from '@/lib/payroll-export/service';
+import {listOwnPayrollExportReceiptPage,readOwnPayrollExportReceipt} from '@/lib/payroll-export/service';
 import {payrollExportLaunchRefusal} from '@/lib/payroll-export/launch-guard.server';
 import {correctionBoundary,correctionJson,readCorrectionJson} from '@/lib/time-corrections/http.server';
 export const runtime='nodejs';export const dynamic='force-dynamic';
 
 /** QA A3-03 (Nov 21, 2026): the person's own past exports, so a file isn't lost when the page clears it. GET lists the
- * latest ten (period, people, when; no names or hours); POST {operationId} returns that receipt's stored file. Same
+ * next ten (period, people, when; no names or hours); POST {operationId} returns that receipt's stored file. Same
  * admission as /api/payroll-export: session, the same actor, Owner or Manager, and current company access. */
 async function admitted(request:Request){
  const session=await getSession();if(!session)return correctionJson({state:'unavailable'},401);
@@ -19,7 +19,9 @@ const refused=(error:unknown)=>isOperationalAuthorizationError(error)||(error in
 export async function GET(request:Request){
  const boundary=correctionBoundary(request,false,'x-nevora-payroll-export');if(boundary)return correctionJson({state:'unavailable'},boundary);
  try{const denied=await admitted(request);if(denied)return denied;
-  return correctionJson({state:'ready',receipts:await listOwnPayrollExportReceipts(await requireSessionMutationProof())});}
+  const before=request.headers.get('x-nevora-export-before');
+  if(before!==null&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(before))return correctionJson({state:'invalid'},400);
+  return correctionJson({state:'ready',...await listOwnPayrollExportReceiptPage(await requireSessionMutationProof(),before)});}
  catch(error){return correctionJson({state:'unavailable'},refused(error)?403:503);}
 }
 

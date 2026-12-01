@@ -1,8 +1,8 @@
 import {beforeEach,describe,expect,it,rs} from '@rstest/core';
-const state=rs.hoisted(()=>({session:{id:'E1',role:'MANAGER'} as {id:string;role:string}|null,read:rs.fn()}));
+const state=rs.hoisted(()=>({session:{id:'E1',role:'MANAGER'} as {id:string;role:string}|null,read:rs.fn(),csv:rs.fn(()=>"\uFEFFmodel,scope\r\n1,fictional\r\n")}));
 rs.mock('@/lib/auth/session',()=>({getSession:async()=>state.session,requireSessionMutationProof:async()=>({employee:state.session,sessionTokenHash:'a'.repeat(64)})}));
 rs.mock('@/lib/reports/service',()=>({readReports:state.read}));
-rs.mock('@/lib/reports/csv',()=>({reportCsv:()=>"\uFEFFmodel,scope\r\n1,fictional\r\n"}));
+rs.mock('@/lib/reports/csv',()=>({reportCsv:state.csv}));
 import {POST} from './route';
 const req=(body:unknown={startDate:'2026-09-21',endDate:'2026-09-27'},headers:Record<string,string>={})=>new Request('https://example.test/api/reports',{
   method:'POST',headers:{origin:'https://example.test','content-type':'application/json','x-nevora-reports':'1',...headers},body:JSON.stringify(body)});
@@ -28,4 +28,9 @@ describe('private report read transport',()=>{
     state.read.mockResolvedValue({state:'unavailable',reason:'read_failed'});
     expect((await POST(req())).status).toBe(503);
   });
+});
+
+it.each(['en','es'] as const)('uses the requested report language for submitted-period CSV copy (%s)',async lang=>{
+ const response=await POST(req(undefined,{'x-nevora-report-language':lang}));
+ expect(response.status).toBe(200);expect(state.csv).toHaveBeenLastCalledWith({},lang);
 });

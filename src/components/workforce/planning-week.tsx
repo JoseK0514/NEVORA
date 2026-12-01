@@ -1,6 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { DiscardGuard } from "@/components/kit/discard-dialog";
 import { WEEKDAYS } from "./weekdays";
 
 /* SCRUM-215 (Nov 19, 2026): "Week starts on" in Scheduling rules. The Owner saves PLANNING_CALENDAR (startsOn 0 Sunday
@@ -45,7 +46,8 @@ export function PlanningWeekFields({ startsOn, revision, canEdit, owner, lang = 
     } catch { setState("unknown"); }
   }
   const locked = state === "saving" || state === "unknown";
-  return <form lang={lang} className="c-rf c-rf-inline" onSubmit={event => { event.preventDefault(); if (value !== saved.startsOn && !locked) void send(false); }}>
+  const dirty = value !== saved.startsOn;
+  return <form lang={lang} className="c-rf c-rf-inline" onSubmit={event => { event.preventDefault(); if (dirty && !locked) void send(false); }}>
     <div className="c-field"><label className={labelHidden ? "sr-only" : "c-field__label"} htmlFor="planning-week-start">{t.label}</label>
       <select id="planning-week-start" className="c-in" value={value} disabled={locked} aria-describedby="planning-week-help" onChange={event => { setValue(Number(event.target.value)); if (state !== "unknown") setState("idle"); }}>
         {[1, 2, 3, 4, 5, 6, 0].map(day => <option key={day} value={day}>{days[day][0].toUpperCase() + days[day].slice(1)}</option>)}</select>
@@ -54,6 +56,7 @@ export function PlanningWeekFields({ startsOn, revision, canEdit, owner, lang = 
       : state === "unknown" ? <p className="c-rf-error" role="alert"><span>{t.unknown}</span> <button type="button" className="c-btn c-btn--secondary" onClick={() => void send(true)}>{t.check}</button></p>
       : state === "conflict" ? <p className="c-rf-error" role="alert"><span>{t.conflict}</span> <button type="button" className="c-btn c-btn--secondary" onClick={() => window.location.reload()}>{t.reload}</button></p>
       : state === "failed" ? <p className="c-rf-error" role="alert"><span>{t.failed}</span></p> : null}
-    {state !== "unknown" ? <button type="submit" className="c-btn c-btn--secondary" disabled={locked || value === saved.startsOn} aria-busy={state === "saving" || undefined}>{state === "saving" ? t.saving : t.save}</button> : null}
+    {state !== "unknown" && dirty ? <button type="submit" className="c-btn c-btn--secondary" disabled={locked} aria-busy={state === "saving" || undefined}>{state === "saving" ? t.saving : t.save}</button> : null}
+    <DiscardGuard dirty={dirty} lang={lang} />
   </form>;
 }

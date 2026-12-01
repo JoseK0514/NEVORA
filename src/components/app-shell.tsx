@@ -634,7 +634,7 @@ function AppShellView({
           {!employee && navigation.some(item => item.href === "/app/schedule") ? <Link href="/app/schedule/new" className="cm-add-shift"><PlusIcon size={14} weight="bold" aria-hidden="true" />{W.addShift}</Link> : null}
           {/* Employee desktop (Nov 8, 2026): Employees search their own pages (desktop only; see employee-b-desktop.css). */}
           {(!employee && (user.role === "OWNER" || operational.navigation?.state === "ready" && operational.navigation.scope?.mode === "COMPANY")) || employee ? <CommandFinder role={user.role} payroll={payrollCapabilities} context={context} /> : null}
-          {notificationAuthority ? <NotificationBell key={JSON.stringify([notificationAuthority,operationalAuthority?.state==='ready'?operationalAuthority.authority:null])} authority={notificationAuthority} /> : null}
+          {notificationAuthority ? <NotificationBell key={JSON.stringify([notificationAuthority,operationalAuthority?.state==='ready'?operationalAuthority.authority:null])} authority={notificationAuthority} markReadAllowed={user.role === "OWNER" || user.role === "MANAGER"} /> : null}
           {/* Upscale B2: one desktop top bar for every role, Search · bell · avatar. The Employee "+" retired (New request
             lives on Requests). */}
           {accountMenu}

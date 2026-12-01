@@ -364,45 +364,29 @@ export async function deleteCoverageWindow(windowId: string, proof: SessionMutat
  * Editing (`previous`) keeps each kept day's row and its position requirements, removes unchosen days and adds new
  * ones; `days: []` with `previous` removes the shift time. A time that already exists on a chosen day is updated, not
  * duplicated; moving onto another shift time's exact hours on the same day is refused by the window's unique key. */
+export type ShiftTimeInput = {
+  previous?: { startTime: string; endTime: string } | null;
+  startTime: string; endTime: string; minimumStaff: number; days: number[];
+};
+
 export async function saveShiftTime(
-  input: {
-    locationId: string;
-    previous?: { startTime: string; endTime: string } | null;
-    startTime: string;
-    endTime: string;
-    minimumStaff: number;
-    days: number[];
-    actorEmployeeId: string;
-    proof: SessionMutationProof;
-  },
+  input: ShiftTimeInput & { locationId: string; actorEmployeeId: string; proof: SessionMutationProof },
+  executor?: SqlExecutor,
+) {
+  return saveShiftTimes({ ...input, shifts: [input] }, executor);
+}
+
+/** Copy the reviewed shift times atomically. A retry of the same times updates the same daily rows. */
+export async function saveShiftTimes(
+  input: { locationId: string; shifts: ShiftTimeInput[]; actorEmployeeId: string; proof: SessionMutationProof },
   executor?: SqlExecutor,
 ) {
   assertManagementProof(input.proof, input.actorEmployeeId);
-  const days = [...new Set(input.days)].sort((a, b) => a - b);
-  const period = (start: string, end: string) => /^\d{2}:\d{2}$/.test(start) && /^\d{2}:\d{2}$/.test(end) && timeMinutes(start) < timeMinutes(end, true);
-  if (days.some(day => !Number.isInteger(day) || day < 0 || day > 6) || (!days.length && !input.previous) ||
-    !period(input.startTime, input.endTime) || (input.previous && !period(input.previous.startTime, input.previous.endTime)) ||
-    !Number.isInteger(input.minimumStaff) || input.minimumStaff < 1 || input.minimumStaff > 100)
+  if (!Array.isArray(input.shifts) || !input.shifts.length || input.shifts.length > 200)
     throw new Error("Enter a valid coverage period and staffing minimum.");
+  const writes = input.shifts.flatMap(shift => shiftTimeWrites(input.locationId, shift));
   const sql = executor ?? neonNotificationExecutor();
   const { workspace } = await assertOperationalAccess(input.proof, { kind: 'COMPANY' }, sql);
-  const prev = input.previous ?? null;
-  const writes: SqlStatement[] = [];
-  if (prev) {
-    writes.push({ text: 'DELETE FROM location_coverage_windows WHERE location_id=$1 AND start_time=$2 AND end_time=$3 AND NOT (day_of_week = ANY($4::smallint[]))',
-      values: [input.locationId, prev.startTime, prev.endTime, days] });
-    if (prev.startTime !== input.startTime || prev.endTime !== input.endTime)
-      writes.push({ text: 'UPDATE location_coverage_windows SET start_time=$4, end_time=$5, updated_at=now() WHERE location_id=$1 AND start_time=$2 AND end_time=$3',
-        values: [input.locationId, prev.startTime, prev.endTime, input.startTime, input.endTime] });
-  }
-  if (days.length) {
-    writes.push({ text: 'UPDATE location_coverage_windows SET minimum_staff=$4, updated_at=now() WHERE location_id=$1 AND start_time=$2 AND end_time=$3 AND day_of_week = ANY($5::smallint[])',
-      values: [input.locationId, input.startTime, input.endTime, input.minimumStaff, days] });
-    writes.push({ text: `INSERT INTO location_coverage_windows(id,location_id,day_of_week,start_time,end_time,minimum_staff)
-      SELECT $6||'-'||d, $1, d, $2, $3, $4 FROM unnest($5::smallint[]) AS d
-      WHERE NOT EXISTS (SELECT 1 FROM location_coverage_windows w WHERE w.location_id=$1 AND w.day_of_week=d AND w.start_time=$2 AND w.end_time=$3)`,
-      values: [input.locationId, input.startTime, input.endTime, input.minimumStaff, days, randomUUID()] });
-  }
   await mutationTransaction(sql, [
     ...workspaceReadGuard(workspace),
     { text: 'SELECT id FROM employees WHERE id=$1 ORDER BY id FOR SHARE', values: [input.actorEmployeeId] },
@@ -414,6 +398,33 @@ export async function saveShiftTime(
     ...writes,
     ...operationalScopeStatements(input.proof, workspace, { kind: 'COMPANY' }),
   ]);
+}
+
+function shiftTimeWrites(locationId: string, input: ShiftTimeInput): SqlStatement[] {
+  const days = [...new Set(input.days)].sort((a, b) => a - b);
+  const period = (start: string, end: string) => /^\d{2}:\d{2}$/.test(start) && /^\d{2}:\d{2}$/.test(end) && timeMinutes(start) < timeMinutes(end, true);
+  if (days.some(day => !Number.isInteger(day) || day < 0 || day > 6) || (!days.length && !input.previous) ||
+    !period(input.startTime, input.endTime) || (input.previous && !period(input.previous.startTime, input.previous.endTime)) ||
+    !Number.isInteger(input.minimumStaff) || input.minimumStaff < 1 || input.minimumStaff > 100)
+    throw new Error("Enter a valid coverage period and staffing minimum.");
+  const prev = input.previous ?? null;
+  const writes: SqlStatement[] = [];
+  if (prev) {
+    writes.push({ text: 'DELETE FROM location_coverage_windows WHERE location_id=$1 AND start_time=$2 AND end_time=$3 AND NOT (day_of_week = ANY($4::smallint[]))',
+      values: [locationId, prev.startTime, prev.endTime, days] });
+    if (prev.startTime !== input.startTime || prev.endTime !== input.endTime)
+      writes.push({ text: 'UPDATE location_coverage_windows SET start_time=$4, end_time=$5, updated_at=now() WHERE location_id=$1 AND start_time=$2 AND end_time=$3',
+        values: [locationId, prev.startTime, prev.endTime, input.startTime, input.endTime] });
+  }
+  if (days.length) {
+    writes.push({ text: 'UPDATE location_coverage_windows SET minimum_staff=$4, updated_at=now() WHERE location_id=$1 AND start_time=$2 AND end_time=$3 AND day_of_week = ANY($5::smallint[])',
+      values: [locationId, input.startTime, input.endTime, input.minimumStaff, days] });
+    writes.push({ text: `INSERT INTO location_coverage_windows(id,location_id,day_of_week,start_time,end_time,minimum_staff)
+      SELECT $6||'-'||d, $1, d, $2, $3, $4 FROM unnest($5::smallint[]) AS d
+      WHERE NOT EXISTS (SELECT 1 FROM location_coverage_windows w WHERE w.location_id=$1 AND w.day_of_week=d AND w.start_time=$2 AND w.end_time=$3)`,
+      values: [locationId, input.startTime, input.endTime, input.minimumStaff, days, randomUUID()] });
+  }
+  return writes;
 }
 
 /** Replace the full requirement set; an inactive position can remain only with its already-held unchanged quantity. */

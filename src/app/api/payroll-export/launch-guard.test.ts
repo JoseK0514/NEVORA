@@ -30,7 +30,7 @@ rs.mock("@/lib/auth/session", () => ({
 rs.mock("@/lib/payroll-export/service", () => ({
   ...exportService,
   createPayrollExport: fake.create,
-  listOwnPayrollExportReceipts: fake.listReceipts,
+  listOwnPayrollExportReceiptPage: fake.listReceipts,
   readOwnPayrollExportReceipt: fake.retrieveReceipt,
   readExportProfiles: fake.listProfiles,
   saveExportProfile: fake.saveProfile,
@@ -106,7 +106,7 @@ beforeEach(() => {
     filename: "fictional-payroll.csv",
     sha256: "b".repeat(64),
   });
-  fake.listReceipts.mockResolvedValue([{ operationId }]);
+  fake.listReceipts.mockResolvedValue({receipts:[{ operationId }],nextBefore:null});
   fake.retrieveReceipt.mockResolvedValue(savedFile);
   fake.listProfiles.mockResolvedValue([neutralProfile()]);
   fake.saveProfile.mockResolvedValue(neutralProfile());

@@ -13,6 +13,9 @@ import { assertManagementProof, managementSessionStatements } from "./management
 export class WorkspaceTimezoneLockedError extends Error {
   constructor() { super('Changing the business timezone requires a separately reviewed conversion because operational records already exist.'); }
 }
+export class WorkspaceOpenShiftsTimezoneError extends Error {
+  constructor() { super('Time zone cannot change while future open shifts are accepting requests. Resolve or close them in Build week, then change the time zone and repost any remaining openings.'); }
+}
 export class WorkspaceConcurrencyError extends Error {
   constructor() { super('Workspace configuration changed; reload and try again.'); }
 }
@@ -80,6 +83,13 @@ export async function saveWorkspaceProfile(input: { name: string; timeZone: stri
       input.expectedUpdatedAt !== undefined
         ? { text: `SELECT (CASE WHEN EXISTS (SELECT 1 FROM workspaces WHERE singleton=true AND updated_at::text=$1) THEN '1' ELSE 'workspace_version_conflict' END)::integer`, values: [input.expectedUpdatedAt] }
         : { text: `SELECT (CASE WHEN EXISTS (SELECT 1 FROM workspaces WHERE singleton=true AND time_zone IS DISTINCT FROM $1) AND (${operationalRecords}) THEN 'workspace_timezone_locked' ELSE '1' END)::integer`, values: [profile.timeZone] },
+      // Opening writers share-lock this same workspace before their week locks. Check in a fresh
+      // statement after FOR UPDATE so a posting committed while we waited cannot be stranded.
+      { text: `SELECT (CASE WHEN EXISTS (
+          SELECT 1 FROM workspaces w JOIN schedule_plan_openings o ON o.workspace_id=w.id
+          WHERE w.singleton=true AND w.time_zone IS DISTINCT FROM $1 AND o.time_zone=w.time_zone
+            AND o.state='REQUESTS' AND o.remaining>0 AND o.starts_at>clock_timestamp()
+        ) THEN 'workspace_open_shifts_timezone_locked' ELSE '1' END)::integer`, values: [profile.timeZone] },
       { text: `UPDATE workspaces SET name=$1,time_zone=$2,updated_at=GREATEST(clock_timestamp(),updated_at+interval '1 microsecond') WHERE singleton=true AND active=true RETURNING ${fields}`, values: [profile.name, profile.timeZone] },
     ];
     const result = await mutationTransaction(executor,[...statements, ...managementSessionStatements(input.proof, input.actorEmployeeId, ['OWNER'])]);
@@ -89,6 +99,7 @@ export async function saveWorkspaceProfile(input: { name: string; timeZone: stri
   } catch (error) {
     const message = error instanceof Error ? error.message : '';
     if (message.includes('workspace_version_conflict')) throw new WorkspaceConcurrencyError();
+    if (message.includes('workspace_open_shifts_timezone_locked')) throw new WorkspaceOpenShiftsTimezoneError();
     if (message.includes('workspace_timezone_locked')) throw new WorkspaceTimezoneLockedError();
     if (message.includes('workspace_permission_denied')) throw new WorkspacePermissionError();
     if (message.includes('workspace_unavailable')) throw new WorkspaceUnavailableError();

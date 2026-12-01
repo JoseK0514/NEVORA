@@ -92,7 +92,7 @@ export function PositionDialog({ editing, createAction, updateAction, onClose }:
   const sending = useRef(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const t = SETTINGS_COPY[usePortalLang()];
+  const lang = usePortalLang(), t = SETTINGS_COPY[lang];
   const { errors, handlers, clear } = useFieldErrors({ name: { missing: t.enterPositionName } });
   const position = editing.kind === "edit" ? editing.position : null;
   const id = position ? `position-${position.id}` : "new-position";
@@ -133,7 +133,7 @@ export function PositionDialog({ editing, createAction, updateAction, onClose }:
   return <dialog ref={dialog} className="c-setb-dlg wc-dialog" aria-labelledby={titleId} onCancel={event => { event.preventDefault(); askClose(); }}>
     <form noValidate onSubmit={submit} aria-busy={pending} {...handlers}
       onInput={() => { if (error) setError(null); }}>
-      <FormDiscardGuard />
+      <FormDiscardGuard lang={lang} />
       <div className="c-setb-dlg__head">
         <div><h2 className="c-setb-dlg__title" id={titleId}>{position ? t.editPosition : t.newPosition}</h2></div>
         <button type="button" className="c-setb-dlg__close" aria-label={t.close} disabled={pending} onClick={askClose}><XIcon weight="bold" aria-hidden="true" /></button>

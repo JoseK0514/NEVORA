@@ -1,7 +1,7 @@
 'use client';
 
 import {NavigationLink as Link} from './navigation-link';
-import {useEffect, useRef, useSyncExternalStore, type RefObject} from 'react';
+import {useEffect, useRef, useState, useSyncExternalStore, type RefObject} from 'react';
 import {createPortal} from 'react-dom';
 import {CaretRightIcon} from '@phosphor-icons/react/dist/ssr/CaretRight';
 import {XIcon} from '@phosphor-icons/react/dist/ssr/X';
@@ -18,11 +18,12 @@ export function latestNotifications(items: EmployeeNotifications['items']) {
 }
 
 type PreviewIssue = 'offline' | 'paused' | 'ended' | 'denied' | 'failed';
-type PreviewRead = {ready: EmployeeNotifications | null; refreshing: boolean; issue?: PreviewIssue; onRetry?: () => void};
+type PreviewRead = {ready: EmployeeNotifications | null; refreshing: boolean; issue?: PreviewIssue; onRetry?: () => void; onMarkRead?: (id: string) => Promise<void>};
 const subscribeToMount = () => () => {};
 
-/** One disclosure of the existing fenced snapshot. Opening never fetches or marks anything read. */
-export function NotificationPreview({id, trigger, ready, refreshing, issue, onRetry, onOpenChange, pathname}: PreviewRead & {
+/** Opening the disclosure only shows the existing fenced snapshot. Each unread
+ * management notice uses the normal read command when its own link is opened. */
+export function NotificationPreview({id, trigger, ready, refreshing, issue, onRetry, onMarkRead, onOpenChange, pathname}: PreviewRead & {
   id: string; trigger: RefObject<HTMLButtonElement | null>; onOpenChange: (open: boolean) => void; pathname: string | null;
 }) {
   const menu = useRef<HTMLDivElement>(null);
@@ -85,12 +86,13 @@ export function NotificationPreview({id, trigger, ready, refreshing, issue, onRe
   if (!mounted) return null;
   return createPortal(<div id={id} ref={menu} popover="auto" role="dialog" aria-labelledby={`${id}-title`} className={styles.preview} data-notification-preview="">
     <div className={styles.heading}><h2 tabIndex={-1} id={`${id}-title`}>{t.title}</h2><button type="button" onClick={() => {close(); trigger.current?.focus();}} aria-label={t.close}><XIcon size={20} weight="bold" aria-hidden="true" /></button></div>
-    <NotificationPreviewItems ready={ready} refreshing={refreshing} issue={issue} onRetry={onRetry} close={close} />
+    <NotificationPreviewItems ready={ready} refreshing={refreshing} issue={issue} onRetry={onRetry} onMarkRead={onMarkRead} close={close} />
   </div>, document.body);
 }
 
-export function NotificationPreviewItems({ready, refreshing, issue, onRetry, close}: PreviewRead & {close: () => void}) {
+export function NotificationPreviewItems({ready, refreshing, issue, onRetry, onMarkRead, close}: PreviewRead & {close: () => void}) {
   const lang = usePortalLang(), t = NOTIFICATION_COPY[lang];
+  const [readFailed, setReadFailed] = useState(false);
   const status = issue === 'ended' ? t.sessionTitle : issue === 'denied' ? t.accessChanged :
     issue === 'offline' ? t.offline : issue === 'paused' ? t.pausedTitle : refreshing ? t.loading : t.failedTitle;
   return <>
@@ -108,13 +110,19 @@ export function NotificationPreviewItems({ready, refreshing, issue, onRetry, clo
       {ready.coverage === 'partial' ? <p role="status" className={styles.status}>{t.partial}</p> : null}
       {ready.items.length ? <ul className={styles.items}>{latestNotifications(ready.items).map(item => {
         const text = rowText(item, lang);
-        return <li key={item.id}><Link href={item.href} prefetch={false} onClick={close} className={styles.item}>
+        return <li key={item.id}><Link href={item.href} prefetch={false} onClick={() => {
+          close();
+          if (item.reviewState === 'unread' && onMarkRead) {
+            setReadFailed(false); void onMarkRead(item.id).catch(() => setReadFailed(true));
+          }
+        }} className={styles.item}>
           <span className={styles.title}>{text.title}</span>
           {text.detail ? <span className={styles.detail}>{text.detail}</span> : null}
           <span className={styles.meta}><time dateTime={item.at}>{relativeTimeFor(lang, item.at, ready.timeZone)}</time>{item.reviewState === 'unread' ? <span>{t.reviewUnread}</span> : null}</span>
         </Link></li>;
       })}</ul> : ready.coverage === 'complete' ? <p className={styles.status}>{t.nothingNew}</p> : null}
     </>}
+    {readFailed ? <p role="status" className={styles.status}>{t.readFailed}</p> : null}
     <Link href="/app/notifications" prefetch={false} onClick={close} className={styles.all}>{t.seeAll}<CaretRightIcon size={16} weight="bold" aria-hidden="true" /></Link>
   </>;
 }

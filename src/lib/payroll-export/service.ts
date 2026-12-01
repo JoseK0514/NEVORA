@@ -125,10 +125,18 @@ export async function readOwnPayrollExportReceipt(proof:SessionMutationProof,ope
  const verified=rows[0]?storedPayload(rows[0].payload,operationId):null;await recheck();return verified;
 }
 export async function listOwnPayrollExportReceipts(proof:SessionMutationProof,executor:SqlExecutor=neonNotificationExecutor()):Promise<PayrollExportReceiptSummary[]>{
- const {rows,recheck}=await ownReceipts(proof,{text:'SELECT operation_id,created_at,payload FROM payroll_export_receipts WHERE workspace_id=$1 AND actor_employee_id=$2 ORDER BY created_at DESC LIMIT 10',values:[]},executor);
+ return (await listOwnPayrollExportReceiptPage(proof,null,executor)).receipts;
+}
+export async function listOwnPayrollExportReceiptPage(proof:SessionMutationProof,before:string|null=null,executor:SqlExecutor=neonNotificationExecutor()):Promise<{receipts:PayrollExportReceiptSummary[];nextBefore:string|null}>{
+ if(before!==null&&!RECEIPT_ID.test(before))throw new Error('nevora_export_INVALID_RECEIPT');
+ const {rows,recheck}=await ownReceipts(proof,{text:`SELECT operation_id,created_at,payload FROM payroll_export_receipts
+ WHERE workspace_id=$1 AND actor_employee_id=$2
+ AND ($3::uuid IS NULL OR (created_at,operation_id) < (SELECT created_at,operation_id FROM payroll_export_receipts WHERE workspace_id=$1 AND actor_employee_id=$2 AND operation_id=$3::uuid))
+ ORDER BY created_at DESC,operation_id DESC LIMIT 11`,values:[before]},executor);
+ const page=rows.slice(0,10);
  const summaries:PayrollExportReceiptSummary[]=[];
  const periods=new Map<string,Awaited<ReturnType<typeof readTimecards>>>();
- for(const row of rows){
+ for(const row of page){
   let p:PayrollExportPayload;
   try{p=storedPayload(row.payload,String(row.operation_id));}catch{continue;}
   const model=p.model,key=`${model.period.startDate}:${model.period.endDate}`;
@@ -143,5 +151,5 @@ export async function listOwnPayrollExportReceipts(proof:SessionMutationProof,ex
   }catch{/* Unchecked history stays downloadable; never label a failed source check current. */}
   summaries.push({operationId:String(row.operation_id),createdAt:new Date(row.created_at).toISOString(),period:{startDate:model.period.startDate,endDate:model.period.endDate},people:model.rows.length,csvSha256:p.csvSha256,sourceState});
  }
- await recheck();return summaries;
+ await recheck();return {receipts:summaries,nextBefore:rows.length>10?String(page[page.length-1].operation_id):null};
 }

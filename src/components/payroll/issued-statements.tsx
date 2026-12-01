@@ -85,12 +85,17 @@ function decode(value:unknown):{statements:IssuedStatement[];nextCursor:string|n
  if(next!==null&&next!==undefined&&(typeof next!=='string'||next.length>512))throw Error('Invalid cursor');
  return {statements:rows,nextCursor:typeof next==='string'?next:null};
 }
-export function IssuedStatements({actorId,employees,pageTitle,directoryUnavailable=false}:{actorId:string;directoryUnavailable?:boolean;pageTitle?:string;employees?:{id:string;name:string}[]}){
+type StatementRecipient = {id:string;name:string;locationName:string|null};
+const recipientLabel = (employee:StatementRecipient) => [employee.name,employee.locationName,`ID ${employee.id}`].filter(Boolean).join(' · ');
+
+export function IssuedStatements({actorId,employees,pageTitle,directoryUnavailable=false}:{actorId:string;directoryUnavailable?:boolean;pageTitle?:string;employees?:StatementRecipient[]}){
  const lang=usePortalLang(),t=copy[lang];
  const [cursor,setCursor]=useState<string|null>(null);
  const endpoint=employees?'/api/payroll/issued-statements/company':'/api/payroll/issued-statements';
  const resource=usePayrollResource(endpoint+(cursor?`?before=${encodeURIComponent(cursor)}`:''),decode);
  const [busy,setBusy]=useState(false),[message,setMessage]=useState('');
+ const [employeeId,setEmployeeId]=useState('');
+ const recipient=employees?.find(employee=>employee.id===employeeId);
  const pending=useRef<{fingerprint:string;operationId:string}|null>(null);
  const submissionFocus=useRef<ReturnType<typeof trackIssuedStatementFocus>|null>(null);
  useEffect(()=>{if(!busy){submissionFocus.current?.restore();submissionFocus.current=null;}},[busy]);
@@ -98,6 +103,7 @@ export function IssuedStatements({actorId,employees,pageTitle,directoryUnavailab
  async function submit(event:FormEvent<HTMLFormElement>){
   event.preventDefault();if(busy)return;
   const form=event.currentTarget,values=new FormData(form),file=values.get('pdf');
+  if(!recipient||values.get('employeeId')!==recipient.id||values.get('confirmed')!=='on'){setMessage(t.confirmHelp);return;}
   if(!(file instanceof File)||file.size<1||file.size>2*1024*1024){setMessage(t.invalid);return;}
   submissionFocus.current=trackIssuedStatementFocus(form);
   setBusy(true);setMessage('');
@@ -111,14 +117,14 @@ export function IssuedStatements({actorId,employees,pageTitle,directoryUnavailab
    const response=await fetch('/api/payroll/issued-statements',{method:'POST',cache:'no-store',credentials:'same-origin',headers:{'content-type':'application/json','x-nevora-payroll':'1','x-nevora-actor':actorId},body:JSON.stringify({...body,operationId:pending.current.operationId})});
    if(!response.ok){const refusal=await response.json().catch(()=>({}));setMessage(refusal.error==='INVALID_ISSUED_PDF'?t.unsupportedPdf:refusal.error==='INVALID_INPUT'?t.invalidDetails:refusal.error==='ACCESS_DENIED'?t.accessChanged:refusal.error==='PAYROLL_CONFLICT'?t.conflict:t.failed);return;}
    const result=await response.json();if(!result.statement?.id)throw Error();
-   pending.current=null;form.reset();setCursor(null);setMessage(t.saved);void resource.reload();
+   pending.current=null;form.reset();setEmployeeId('');setCursor(null);setMessage(t.saved);void resource.reload();
   }catch{setMessage(t.failed);}finally{setBusy(false);}
  }
  return <CorpPage className="c-payroll c-pay c-page--narrow">
   {employees||pageTitle?<CorpTitle id="issued-statements-title" title={pageTitle??t.title}/>:null}
   <CorpCard label={employees?undefined:t.title} ariaLabel={t.title}><CorpBody><p>{employees?t.line:t.employeeLine}</p></CorpBody>
    {employees?.length?<CorpBody><form onSubmit={submit} className="c-form"><fieldset disabled={busy} className="c-pay__fieldset">
-    <label className="c-field"><span className="c-field__label">{t.person}</span><select name="employeeId" className="c-in" required defaultValue=""><option value="" disabled>{t.person}</option>{employees.map(e=><option key={e.id} value={e.id}>{e.name}</option>)}</select></label>
+    <label className="c-field"><span className="c-field__label">{t.person}</span><select name="employeeId" className="c-in" required value={employeeId} onChange={event=>{setEmployeeId(event.target.value);setMessage('');}}><option value="" disabled>{t.person}</option>{employees.map(employee=><option key={employee.id} value={employee.id}>{recipientLabel(employee)}</option>)}</select></label>
     {(['startDate','endDate','payday'] as const).map(key=><label className="c-field" key={key}><span className="c-field__label">{key==='startDate'?t.start:key==='endDate'?t.end:t.payday}</span><input name={key} className="c-in" type="date" required/></label>)}
     <label className="c-field"><span className="c-field__label">{t.file}</span><input name="pdf" className="c-in" type="file" accept="application/pdf,.pdf" required aria-describedby="issued-pdf-help"/></label>
     <p id="issued-pdf-help" className="c-note">{t.help}</p>
@@ -126,7 +132,8 @@ export function IssuedStatements({actorId,employees,pageTitle,directoryUnavailab
      <summary>{t.details}</summary>
      {(['issuer','reference'] as const).map(key=><label className="c-field" key={key}><span className="c-field__label">{t[key]}</span><input name={key} className="c-in" type="text" maxLength={160}/></label>)}
     </details>
-    <label className="c-pay__check"><input type="checkbox" required name="confirmed" aria-describedby="issued-confirm-help" onInvalid={()=>setMessage(t.confirmHelp)} onChange={()=>setMessage('')}/><span id="issued-confirm-help">{t.confirm}</span></label>
+    {recipient?<p id="issued-confirm-recipient" className="c-note c-pay__confirm-recipient">{recipientLabel(recipient)}</p>:null}
+    <label className="c-pay__check"><input key={recipient?.id} type="checkbox" required name="confirmed" disabled={!recipient} aria-describedby={recipient?'issued-confirm-recipient':undefined} onInvalid={()=>setMessage(t.confirmHelp)} onChange={()=>setMessage('')}/><span>{t.confirm}</span></label>
     <CorpButton type="submit" className="c-pay__share-issued" full disabled={busy} aria-busy={busy}>{busy?t.pending:t.upload}</CorpButton>
    </fieldset></form><p className={busy||!message?'c-sr':undefined} role="status" aria-live="polite" aria-atomic="true">{busy?t.pending:message}</p></CorpBody>:directoryUnavailable?<CorpBody><p role="alert">{t.directoryFailure}</p><CorpButtonLink href="/app/payroll/issued" native kind="secondary">{t.retry}</CorpButtonLink></CorpBody>:employees?<CorpBody><p>{t.noPeople}</p><CorpButtonLink href="/app/employees" kind="secondary">{t.openTeam}</CorpButtonLink></CorpBody>:null}
    {resource.loading?<CorpBody><p role="status">{t.loading}</p></CorpBody>:resource.error?<CorpBody><p role="alert">{resource.error}</p><CorpButton kind="secondary" onClick={()=>void resource.reload({retry:true})}>{t.retry}</CorpButton></CorpBody>:resource.data?.statements.length?<>

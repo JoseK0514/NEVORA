@@ -150,3 +150,12 @@ it('offers the same period in Timecards when Insights needs a workspace update',
   expect(html).toContain('Try again');
   expect(html).toContain('href="/app/timecards?start=2026-11-23&amp;end=2026-11-29"');
 });
+
+it.each(['en','es'] as const)('keeps a phone Export action and one shared CSV/PDF menu in %s',lang=>{
+ const html=renderToStaticMarkup(<PortalLangProvider lang={lang}><Reports initialPeriod={period} today="2026-09-27"/></PortalLangProvider>);
+ const nav=html.slice(html.indexOf('c-nav--phone'),html.indexOf('id="report-export-menu"'));
+ expect(nav).toContain('popoverTarget="report-export-menu"');
+ expect(nav).toContain(REPORTS_COPY[lang].export);
+ expect(html.match(/id="report-export-menu"/g)).toHaveLength(1);
+ expect(html).toContain(REPORTS_COPY[lang].downloadCsv);expect(html).toContain(REPORTS_COPY[lang].printPdf);
+});

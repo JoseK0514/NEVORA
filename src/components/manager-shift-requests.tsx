@@ -260,10 +260,10 @@ export async function ManagerShiftRequests({ tab, error, requestId, timeZone, la
     </ul></CorpCard> : <CorpCard ariaLabel={c.waitingCard}><BState kind="empty" title={c.caughtUp} line={c.caughtUpLine} /></CorpCard>) : null}
 
     {selected.id === "coverage" ? (liveCoverage.length ? <CorpCard ariaLabel={c.coverageCard}><ul className="c-shreq__list">
-      {liveCoverage.map(exchange => <li className="c-shreq__item" key={exchange.id}>
+      {liveCoverage.map(exchange => <li className="c-shreq__item" id={`request-${exchange.id}`} tabIndex={-1} key={exchange.id} data-selected={requestId === exchange.id ? "true" : undefined}>
         {/* Each fact once (e67dc07e): every row on Open cover is a cover request nobody has picked up, so the tab says it and
             the rows carry only who asked and when (and a name, should someone have picked it up). */}
-        <RequestDetails name={exchange.requestedByName} head={{ ...exchangeHead(exchange, year, c), kind: "", who: exchange.targetEmployeeName ? coverResult(exchange, c) : undefined }} sent={sent(exchange.createdAt)} aged={aged(exchange.createdAt)} open={false}
+        <RequestDetails name={exchange.requestedByName} head={{ ...exchangeHead(exchange, year, c), kind: "", who: exchange.targetEmployeeName ? coverResult(exchange, c) : undefined }} sent={sent(exchange.createdAt)} aged={aged(exchange.createdAt)} open={requestId === exchange.id}
           hint={c.showShift}><ExchangeFacts exchange={exchange} year={year} c={c} /></RequestDetails>
         {exchange.requestRevision ? <ShiftChangeForm fields={{ kind: "MANAGER_CLOSE", requestId: exchange.id, expectedRevision: exchange.requestRevision }} className="c-shreq__form"
           outcome={{ closed: { tone: "closed", icon: <ArrowsLeftRightIcon weight="bold" />, title: t.requestClosed, line: t.keepsShift(exchange.requestedByName) } }}>

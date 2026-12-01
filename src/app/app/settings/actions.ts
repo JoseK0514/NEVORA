@@ -77,7 +77,10 @@ export async function createLocationAction(
     return await failure(error);
   }
 }
-export type UpdateLocationResult = ConfigurationResult & { locationRetirementBlockers?: LocationRetirementBlocker[] };
+export type UpdateLocationResult = ConfigurationResult & {
+  clockerNotice?: string;
+  locationRetirementBlockers?: LocationRetirementBlocker[];
+};
 
 /** Uses the rendered update version to reject stale edits; location Clocker identity is retained. */
 export async function updateLocationAction(
@@ -97,7 +100,8 @@ export async function updateLocationAction(
       proof,
     });
     revalidatePath("/app", "layout");
-    return { success: SETTINGS_ACTIONS_COPY[await readPageLang()].locationUpdated, updatedAt: location.updatedAt };
+    const copy = SETTINGS_ACTIONS_COPY[await readPageLang()];
+    return { success: copy.locationUpdated, clockerNotice: location.active ? copy.clockerLinkUnchanged : undefined, updatedAt: location.updatedAt };
   } catch (error) {
     if (error instanceof LocationRetirementBlockedError) {
       return { error: error.message, issueCode: LOCATION_RETIREMENT_BLOCKED, locationRetirementBlockers: error.blockers };
