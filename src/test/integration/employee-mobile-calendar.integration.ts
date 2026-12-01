@@ -8,6 +8,7 @@ import {seedOwnedApp,seedOwnedScenario,TEST_PASSWORD} from './owned-app-fixture'
 import {AUTH_COPY} from '../../lib/auth-copy';
 import {measureRenderedContrast} from '../../../scripts/browser-contrast.mjs';
 import type {CalendarCommand} from '../../lib/calendar/types';
+import {calendarFeedbackCopy} from '../../lib/calendar/client-copy';
 type Route={request():{method():string;url():string;headers():Record<string,string>;postDataJSON():unknown};fetch():Promise<unknown>;fulfill(options:{response:unknown}):Promise<void>;continue():Promise<void>;abort():Promise<void>};
 const redact=(value:string)=>value.replace(/(\/api\/calendar\/)[A-Za-z0-9_-]{43}/g,'$1[REDACTED]');
 it('integrates the own finite Calendar lifecycle, deliberate mobile setup and exact recovery in three engines',async()=>{
@@ -97,9 +98,9 @@ it('integrates the own finite Calendar lifecycle, deliberate mobile setup and ex
    await ready('active');
    expect(await privateField.count()).toBe(0);
    expect(await panel.getByRole('button',{name:'Turn off link',exact:true}).isVisible()).toBe(true);
-   await panel.getByRole('status').filter({hasText:'Link copied.'}).waitFor();
+   await panel.getByRole('status').filter({hasText:calendarFeedbackCopy.en.hidden}).waitFor();
    if(engine!=='firefox')await page.locator('#calendar-focus-fixture').evaluate((frame:HTMLElement)=>frame.remove());
-   record('Visible window blur keeps status, controls and the copy receipt, and conceals the one-time link ('+(engine==='firefox'?'simulated blur':'trusted blur')+')');
+   record('Visible window blur preserves the active state and controls, conceals the one-time link and explains why ('+(engine==='firefox'?'simulated blur':'trusted blur')+')');
    // Headless pages keep their visibility; simulate that boundary independently of the real offline network below.
    await page.evaluate(()=>{Object.defineProperty(document,'visibilityState',{value:'hidden',configurable:true});document.dispatchEvent(new Event('visibilitychange'));});
    await ready('paused');expect(await panel.getByRole('button',{name:'Turn off link',exact:true}).count()).toBe(0);
