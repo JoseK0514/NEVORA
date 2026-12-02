@@ -1,6 +1,12 @@
 export const copy = {
   en: {
     payTools: "Pay tools", on: "On", off: "Off",
+    // Wave 2 (Dec 2, 2026; review finding 19): row values and the one-time gloss of "Clocker".
+    clockerGloss: "Clocker, your time clock",
+    needPinOne: "1 needs a PIN",
+    needPinMany: "{count} need a PIN",
+    allSet: "Everyone has one",
+    earlyMinutes: "{minutes} min early",
     // src/app/app/settings/page.tsx:102
     tabletsRow: "Clocker tablets",
     // src/app/app/settings/page.tsx:112
@@ -63,6 +69,11 @@ export const copy = {
   },
   es: {
     payTools: "Herramientas de pago", on: "Activadas", off: "Desactivadas",
+    clockerGloss: "Clocker, tu reloj de ponche",
+    needPinOne: "1 sin PIN",
+    needPinMany: "{count} sin PIN",
+    allSet: "Todos tienen uno",
+    earlyMinutes: "{minutes} min antes",
     // src/app/app/settings/page.tsx:102
     tabletsRow: "Tabletas",
     // src/app/app/settings/page.tsx:112

@@ -10,6 +10,9 @@ import { listLocations } from "@/lib/data/employees";
 import { listPositions } from "@/lib/data/positions";
 import { listBreakTypes } from "@/lib/clocker/break-types.server";
 import { listClockerDevices } from "@/lib/clocker/devices.server";
+import { listOwnerClockerPinStatuses } from "@/lib/clocker/pin-operations.server";
+import { readClockerScheduleGrace } from "@/lib/clocker/schedule-grace.server";
+import { readClockerPhotoPolicyAction } from "./clocker/photos/actions";
 import { WholeWordHeading } from "@/components/whole-word-heading";
 import { CorpCard, CorpNav, CorpPage, CorpPill, CorpRow, CorpRows, CorpSection, CorpTitle } from "@/components/corp/corp";
 import { activityCopy } from "./activity/activity-copy";
@@ -34,6 +37,7 @@ import { commerceEnabled } from "@/lib/commerce/access";
 import type { ReactNode } from "react";
 import { readPageLang } from "@/lib/i18n/page-lang.server";
 import { SETTINGS_COPY } from "./settings-copy";
+import { formatPortalCopy } from "@/lib/i18n/format-portal-copy";
 import "./settings-corp.css";
 import "./settings-b.css";
 import { copy as hubCopy } from "./page-copy";
@@ -55,17 +59,27 @@ export default async function SettingsPage() {
   const frequency = pay?.frequency ? t.frequency[pay.frequency] : undefined;
   const words = wordPreset(presentation.words)[lang];
   // Each value is a fact the page below already holds; a failed read leaves the value out, never a wrong number.
-  const [locations, positions, breakTypes, devices] = await Promise.all([
+  const owner = { employeeId: proof.employee.id, sessionTokenHash: proof.sessionTokenHash };
+  // Wave 2 (Dec 2, 2026; review finding 19): Clocker PINs, Punch photos and Shift matching name their value from the read
+  // each linked page makes. The other rows have no read on the server that is cheap enough (Time off policies loads in
+  // the browser, Company policies reads its history, Scheduling rules several tables), so they stay as names.
+  const [locations, positions, breakTypes, devices, pins, photos, grace] = await Promise.all([
     listLocations({ includeInactive: false }).catch(() => null),
     listPositions().catch(() => null),
-    listBreakTypes({ employeeId: proof.employee.id, sessionTokenHash: proof.sessionTokenHash }).then(rows => rows.filter(row => row.active)).catch(() => null),
-    listClockerDevices({ employeeId: proof.employee.id, sessionTokenHash: proof.sessionTokenHash }).catch(() => null),
+    listBreakTypes(owner).then(rows => rows.filter(row => row.active)).catch(() => null),
+    listClockerDevices(owner).catch(() => null),
+    listOwnerClockerPinStatuses(owner).catch(() => null),
+    readClockerPhotoPolicyAction().then(result => result.state === "available" ? result.policy.enabled : null).catch(() => null),
+    readClockerScheduleGrace(owner).catch(() => null),
   ]);
   // Clocker tablets (C2): the same read the page uses. Tablets waiting for setup come first, so the count never says 0
   // while the page lists two; otherwise the number in use; nothing at all reads "Set up".
   const waiting = devices?.filter(device => ["UNREGISTERED", "PENDING", "EXPIRED"].includes(device.state)).length ?? 0;
   const inUse = devices?.filter(device => device.state === "ACTIVE").length ?? 0;
   const tablets = devices === null ? null : waiting ? t.notSetUp(waiting) : inUse || 0;
+  // Clocker PINs: the "No PIN" tab of its own page (active people without a PIN), amber while anyone waits.
+  const pinsNeeded = pins === null ? null : pins.filter(person => person.active && !person.configured).length;
+  const pinValue = pinsNeeded === null ? null : pinsNeeded === 1 ? hubCopy[lang].needPinOne : pinsNeeded ? formatPortalCopy(hubCopy[lang].needPinMany, { count: pinsNeeded }) : hubCopy[lang].allSet;
   const count = (value: number | null | undefined) => value === null || value === undefined ? undefined : value === 0 ? t.noneYet : String(value);
   // Review B1 (NV-247): something waiting ("1 not set up") reads amber; plain counts stay grey.
   // Review B5 (NV-099): every navigation row leads with its Phosphor bold icon in a tinted circle, as on More, Team and Time.
@@ -102,12 +116,13 @@ export default async function SettingsPage() {
           {row("/app/schedule/settings", t.schedulingRules)}
         </CorpRows>
       </CorpCard></CorpSection>
-      <CorpSection id="settings-clocker" label={t.clocker}><CorpCard as="div">
+      {/* Wave 2 (finding 19): the one place "Clocker" is tied to "time clock", the word Home's setup and Help use. */}
+      <CorpSection id="settings-clocker" label={hubCopy[lang].clockerGloss}><CorpCard as="div">
         <CorpRows label={t.clocker}>
           {row("/app/settings/clocker", hubCopy[lang].tabletsRow, tablets, waiting ? "amber" : "soft")}
-          {row("/app/settings/clocker/pins", t.clockerPins)}
-          {row("/app/settings/clocker/photos", t.punchPhotos)}
-          {row("/app/settings/clocker/matching", t.shiftMatching)}
+          {row("/app/settings/clocker/pins", t.clockerPins, pinValue, pinsNeeded ? "amber" : "soft")}
+          {row("/app/settings/clocker/photos", t.punchPhotos, photos === null ? null : photos ? hubCopy[lang].on : hubCopy[lang].off)}
+          {row("/app/settings/clocker/matching", t.shiftMatching, grace === null ? null : formatPortalCopy(hubCopy[lang].earlyMinutes, { minutes: grace.earlyClockInGraceMinutes }))}
           {/* Team's "Clocker PIN" row used to open this by mistake (A2); its place is with the other Clocker tools. */}
           {row("/app/clocker-recovery?from=settings", t.clockerRecovery)}
         </CorpRows>

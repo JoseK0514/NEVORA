@@ -6,7 +6,7 @@ const access=rs.hoisted(()=>({denied:false}));
 rs.mock('@/lib/company-access/operational-scope.server',()=>({withOperationalCompany:async(_proof:unknown,load:()=>Promise<unknown>)=>access.denied?{state:'unavailable',reason:'access_denied'}:{state:'ready',data:await load(),coverage:{kind:'COMPANY',locationIds:[]},authority:'fixture',observedAt:'2026-10-14T12:00:00Z',validForMs:15000}}));
 rs.mock('@/lib/auth/session',()=>({requireSessionMutationProof:async()=>({employee:{id:'reviewer',role:'MANAGER'},sessionTokenHash:'a'.repeat(64)})}));
 
-const m = rs.hoisted(() => ({ role: "MANAGER", noLocations: false, importAvailable: false }));
+const m = rs.hoisted(() => ({ role: "MANAGER", noLocations: false, importAvailable: false, employees: undefined as { id: string; role: string }[] | null | undefined }));
 rs.mock("@/lib/onboarding/roster-import-available.server", () => ({ rosterImportAvailable: () => m.importAvailable }));
 beforeEach(() => { m.importAvailable = false; m.role = "MANAGER"; m.noLocations = false; access.denied=false; });
 
@@ -19,6 +19,7 @@ rs.mock("@/lib/auth/permissions", () => ({
   requireRoles: async () => ({ id: "actor", role: m.role }),
 }));
 rs.mock("@/lib/data/employees", () => ({
+  listEmployees: async () => { if (m.employees === null) throw Error("read failed"); return m.employees ?? []; },
   listLocations: async () => [
     { id:"loc",workspaceId:"w",clockerKey:"loc",name:"Main Office",shortName:"Main",active: !m.noLocations },
   ],
@@ -123,4 +124,15 @@ it.each([
   m.importAvailable = available;
   const html = renderToStaticMarkup(await NewEmployeePage({ searchParams: Promise.resolve({}) }));
   expect(html.includes('href="/app/employees/import"')).toBe(visible);
+});
+
+it("suggests the next Employee ID from staff IDs, leaves Owners out, and stays blank when the read fails", async () => {
+  const input = (html: string) => html.match(/<input[^>]*id="new-id"[^>]*>/)?.[0] ?? "";
+  m.employees = [{ id: "OWNER-1", role: "OWNER" }, { id: "0041", role: "EMPLOYEE" }, { id: "0042", role: "MANAGER" }];
+  expect(input(renderToStaticMarkup(await NewEmployeePage({ searchParams: Promise.resolve({}) })))).toContain('value="0043"');
+  m.employees = [{ id: "OWNER-1", role: "OWNER" }, { id: "DM-01", role: "EMPLOYEE" }];
+  expect(input(renderToStaticMarkup(await NewEmployeePage({ searchParams: Promise.resolve({}) })))).not.toContain("value=");
+  m.employees = null;
+  expect(input(renderToStaticMarkup(await NewEmployeePage({ searchParams: Promise.resolve({}) })))).not.toContain("value=");
+  m.employees = undefined;
 });
