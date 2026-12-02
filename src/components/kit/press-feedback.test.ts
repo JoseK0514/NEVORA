@@ -23,6 +23,7 @@ describe('openingTarget', () => {
     expect(openingTarget(click(), link('/app/schedule', {target: '_blank'}), HERE)).toBeNull();
     expect(openingTarget(click(), link('/app/export.csv', {download: ''}), HERE)).toBeNull();
     expect(openingTarget(click(), link('/app/schedule', {'aria-disabled':'true'}), HERE)).toBeNull();
+    expect(openingTarget(click(), link('/app/schedule?shift=1', {'aria-haspopup':'dialog'}), HERE)).toBeNull();
     expect(openingTarget(click(), link('https://example.com/app'), HERE)).toBeNull();
     expect(openingTarget(click(), link('/login'), HERE)).toBeNull();
     expect(openingTarget(click(), link('/application'), HERE)).toBeNull();

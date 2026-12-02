@@ -1,6 +1,7 @@
 'use client';
 
 import {useEffect, useRef} from 'react';
+import {onRouterTransition} from '@/lib/navigation-coordinator';
 
 /* Phase 7 (Nov 17, 2026): a press from the keyboard shows the same feedback as a tap. `:active` covers a pointer and
  * Space on a button; Enter on a link, a row or a tab gets nothing from the browser. For 150ms after the key goes down the
@@ -30,7 +31,7 @@ const OPENS = 'a[href]:is(.mobile-nav-link, .c-row, .q-row, .b-row--link, .b-row
  * download, this same page, or a click something else already handled). */
 export function openingTarget(event: Pick<MouseEvent, 'defaultPrevented' | 'button' | 'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey'>, link: HTMLAnchorElement, here: string): string | null {
   if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return null;
-  if ((link.target && link.target !== '_self') || link.hasAttribute('download') || link.getAttribute('aria-disabled') === 'true') return null;
+  if ((link.target && link.target !== '_self') || link.hasAttribute('download') || link.getAttribute('aria-disabled') === 'true' || link.getAttribute('aria-haspopup') === 'dialog') return null;
   const current = new URL(here), target = new URL(link.href, here);
   if (target.origin !== current.origin || (target.pathname !== '/app' && !target.pathname.startsWith('/app/'))) return null;
   if (target.pathname === current.pathname && target.search === current.search) return null;
@@ -48,6 +49,7 @@ export function PressFeedback({address}: {address: string}) {
     let touched: HTMLElement[] = [];
     let touchTimer: ReturnType<typeof setTimeout> | undefined;
     let down: {id: number; x: number; y: number; at: number} | null = null;
+    let candidate: {link: HTMLAnchorElement; destination: string; at: number} | null = null;
     let opening: {marked: Element[]; kept: HTMLElement[]} | null = null;
     let openingTimer: ReturnType<typeof setTimeout> | undefined;
     const release = () => {
@@ -104,6 +106,7 @@ export function PressFeedback({address}: {address: string}) {
     };
     const onPointerCancel = (event: PointerEvent) => { if (down && event.pointerId === down.id) untouch(); };
     const stopOpening = () => {
+      candidate = null;
       if (openingTimer !== undefined) { clearTimeout(openingTimer); openingTimer = undefined; }
       if (!opening) return;
       for (const element of opening.marked) element.removeAttribute(element.matches('.c-progress') ? 'data-run' : 'data-nv-opening');
@@ -111,17 +114,25 @@ export function PressFeedback({address}: {address: string}) {
       opening = null;
     };
     clearOpening.current = stopOpening;
-    // Capture phase, before React: the router's own link handler cancels the browser's default to navigate in the app,
-    // so a cancelled click can't tell us anything afterwards. The presses that stay on the page are left out here: the
-    // tab you are on (same address) and any press while offline (NavigationLink keeps it on the page).
-    // Only tabs and list rows take the opening mark (Jose's first scope): their clicks only navigate, so a capture-phase
-    // guess can't leave a mark on a link whose own handler opens a sheet instead.
+    // Remember the control before React sees the click. Wait for Next's actual transition before showing page progress:
+    // a row can cancel the click to open a sheet, and a notification can fail before it begins navigating.
     const onClick = (event: MouseEvent) => {
+      candidate = null;
       if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
       const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>(OPENS) : null;
-      const shell = link?.closest('.app-shell');
-      if (!link || !shell) return;
-      if (!openingTarget(event, link, window.location.href)) return;
+      if (!link?.closest('.app-shell')) return;
+      const destination = openingTarget(event, link, window.location.href);
+      if (destination) candidate = {link, destination, at: performance.now()};
+    };
+    const stopTransitions = onRouterTransition(href => {
+      if (!candidate) return;
+      const {link, destination, at} = candidate;
+      candidate = null;
+      const target = new URL(href, window.location.href), expected = new URL(destination, window.location.href);
+      if (target.origin !== expected.origin || target.pathname !== expected.pathname ||
+          target.searchParams.toString() !== expected.searchParams.toString() || performance.now() - at > OPENING_MAX_MS) return;
+      const shell = link.closest('.app-shell');
+      if (!shell) return;
       stopOpening();
       // The touch mark stays until the page shows and leaves with the opening mark, so nothing changes mid-render.
       let kept: HTMLElement[] = [];
@@ -132,7 +143,7 @@ export function PressFeedback({address}: {address: string}) {
       if (progress) { progress.setAttribute('data-run', ''); marked.push(progress); }
       opening = {marked, kept};
       openingTimer = setTimeout(stopOpening, OPENING_MAX_MS);
-    };
+    });
     const leave = () => { release(); untouch(); };
     document.addEventListener('keydown', onKeyDown, true);
     document.addEventListener('pointerdown', onPointerDown, {capture: true, passive: true});
@@ -147,6 +158,7 @@ export function PressFeedback({address}: {address: string}) {
     window.addEventListener('popstate', stopOpening);
     return () => {
       leave();
+      stopTransitions();
       stopOpening();
       clearOpening.current = null;
       document.removeEventListener('keydown', onKeyDown, true);
