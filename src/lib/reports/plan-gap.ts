@@ -86,5 +86,8 @@ export function planComparison(report: PeriodReports): PlanComparison {
       gap: unreadable.has(employeeId) ? {state: 'unconfirmed'} : gapOf(worked, plan)};
   }).filter(person => person.gap.state !== 'empty')
     .sort((a, b) => (a.name ?? '￿').localeCompare(b.name ?? '￿') || a.employeeId.localeCompare(b.employeeId));
-  return {through, total: unreadable.size ? {state: 'unconfirmed'} : gapOf(totalRecorded, totalPlanned), people};
+  const total: PlanGap = unreadable.size ? {state: 'unconfirmed'} : gapOf(totalRecorded, totalPlanned);
+  // Nothing planned or recorded before today says nothing about today or later days (a business closed Mondays, say),
+  // so a running period waits for today instead of reading "Nothing scheduled".
+  return {through, total: total.state === 'empty' && through === 'yesterday' ? {state: 'not_yet'} : total, people};
 }

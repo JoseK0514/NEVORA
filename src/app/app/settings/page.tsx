@@ -122,7 +122,7 @@ export default async function SettingsPage() {
           {row("/app/settings/clocker", hubCopy[lang].tabletsRow, tablets, waiting ? "amber" : "soft")}
           {row("/app/settings/clocker/pins", t.clockerPins, pinValue, pinsNeeded ? "amber" : "soft")}
           {row("/app/settings/clocker/photos", t.punchPhotos, photos === null ? null : photos ? hubCopy[lang].on : hubCopy[lang].off)}
-          {row("/app/settings/clocker/matching", t.shiftMatching, grace === null ? null : formatPortalCopy(hubCopy[lang].earlyMinutes, { minutes: grace.earlyClockInGraceMinutes }))}
+          {row("/app/settings/clocker/matching", t.shiftMatching, grace === null ? null : grace.earlyClockInGraceMinutes === 0 ? hubCopy[lang].noEarly : formatPortalCopy(hubCopy[lang].earlyMinutes, { minutes: grace.earlyClockInGraceMinutes }))}
           {/* Team's "Clocker PIN" row used to open this by mistake (A2); its place is with the other Clocker tools. */}
           {row("/app/clocker-recovery?from=settings", t.clockerRecovery)}
         </CorpRows>

@@ -135,7 +135,7 @@ it('names the Clocker PIN, punch photo and shift matching values, amber while pe
  html=renderToStaticMarkup(await SettingsPage());
  expect(html).toContain('Clocker PINs</span></span><span class="c-row__value c-row__value--soft">Everyone has one<');
  expect(html).toContain('Punch photos</span></span><span class="c-row__value c-row__value--soft">Off<');
- expect(html).toContain('Shift matching</span></span><span class="c-row__value c-row__value--soft">0 min early<');
+ expect(html).toContain('Shift matching</span></span><span class="c-row__value c-row__value--soft">No early clock-in<');
  // Photo capture that isn't available here says nothing rather than "Off".
  reads.photos={state:'unavailable'};
  expect(renderToStaticMarkup(await SettingsPage())).toContain('Punch photos</span></span><svg');

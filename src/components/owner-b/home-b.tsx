@@ -493,7 +493,8 @@ export function dayHours(shifts: TodayShift[], observedAt: string, span = 1) {
   const step = span * HOUR;
   const hours = Array.from({ length: Math.ceil(Math.round((until - from) / HOUR) / span) }, (_, index) => {
     const at = from + index * step;
-    return { at, people: new Set(spans.filter(span => span.start < at + step && span.end > at).map(span => span.id)).size, state: now >= at + step ? "past" as const : now >= at ? "now" as const : "next" as const };
+    // The last bar ends with the day's last shift, not a full span later.
+    return { at, end: Math.min(at + step, until), people: new Set(spans.filter(span => span.start < at + step && span.end > at).map(span => span.id)).size, state: now >= at + step ? "past" as const : now >= at ? "now" as const : "next" as const };
   });
   const peak = hours.reduce((best, hour) => hour.people > best.people ? hour : best, hours[0]);
   return { hours, peak, people: new Set(spans.map(span => span.id)).size, minutes: Math.round(spans.reduce((total, span) => total + (span.end - span.start), 0) / 60_000) };
@@ -559,7 +560,6 @@ function DayChart({ shifts, timeZone, observedAt, w, onSelectHour }: { shifts: T
   // The one time format (Nov 23, 2026): "7:00 AM", kept whole (it was "7 AM").
   const hourText = (at: number) => keepWhole(formatClockTime(at, timeZone, locale));
   const max = Math.max(1, day.peak.people);
-  const step = CHART_SPAN_HOURS * HOUR;
   // Two hours per bar (Dec 2, 2026): a label under the first bar, then every second, so the labels never touch ("11:00
   // AM" is about two bars wide in the Owner's desktop column). The last bar carries none, and a label that meets "Now" is
   // hidden where it is measured (data-collides-with-now).
@@ -572,7 +572,7 @@ function DayChart({ shifts, timeZone, observedAt, w, onSelectHour }: { shifts: T
     <div ref={chartRef} className="staff-chart"><div className="staff-chart__in" style={{ "--n": day.hours.length } as CSSProperties}>
     <div className="b-tdy-bars" role="group" style={{ "--n": day.hours.length } as CSSProperties}
       aria-label={c.byHour}>
-      {day.hours.map(hour => <button key={hour.at} type="button" className="staff-hour" data-state={hour.state} aria-label={`${hourText(hour.at)} – ${hourText(hour.at + step)}${hour.state === "now" ? ` · ${c.now}` : ""} · ${hour.people} ${hour.people === 1 ? c.person : c.personMany}`} onClick={() => onSelectHour(hour.at, CHART_SPAN_HOURS)}><i aria-hidden="true" style={{height: `${Math.max(6, Math.round(hour.people / max * 100))}%`}} /></button>)}
+      {day.hours.map(hour => <button key={hour.at} type="button" className="staff-hour" data-state={hour.state} aria-label={`${hourText(hour.at)} – ${hourText(hour.end)}${hour.state === "now" ? ` · ${c.now}` : ""} · ${hour.people} ${hour.people === 1 ? c.person : c.personMany}`} onClick={() => onSelectHour(hour.at, CHART_SPAN_HOURS)}><i aria-hidden="true" style={{height: `${Math.max(6, Math.round(hour.people / max * 100))}%`}} /></button>)}
     </div>
     <div ref={labelsRef} className="b-tdy-l" aria-hidden="true" style={{ "--n": day.hours.length } as CSSProperties}>
       {day.hours.map((hour, index) => <span key={hour.at} data-state={hour.state}>{hour.state === "now" ? c.now

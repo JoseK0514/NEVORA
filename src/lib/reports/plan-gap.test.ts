@@ -72,6 +72,13 @@ describe('Insights: recorded time against the published plan',()=>{
     const older=build();delete older.scheduledByDay;
     expect(planComparison(older).total).toEqual({state:'unavailable'});
   });
+  it('this week so far with nothing planned or recorded before today waits for today, never "Nothing scheduled"',()=>{
+    // Tuesday 11:00 AM at a business closed Mondays: Ana has today's shift and is on the clock.
+    const result=planComparison(build({endDate:'2026-09-27',observedAt:'2026-09-22T15:00:00Z',
+      ana:[entry('T1','2026-09-22','12:00',null)],schedules:[shift('S1','E1','2026-09-22','08:00','17:00')]}));
+    expect(result.through).toBe('yesterday');
+    expect(result.total).toEqual({state:'not_yet'});
+  });
   it('nothing scheduled and nothing recorded is empty, not "on plan"',()=>{
     const result=planComparison(build({ana:[],schedules:[]}));
     expect(result.total).toEqual({state:'empty'});expect(isCompared(result.total)).toBe(false);expect(result.people).toEqual([]);

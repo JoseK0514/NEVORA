@@ -6,7 +6,7 @@ export const copy = {
     needPinOne: "1 needs a PIN",
     needPinMany: "{count} need a PIN",
     allSet: "Everyone has one",
-    earlyMinutes: "{minutes} min early",
+    earlyMinutes: "{minutes} min early", noEarly: "No early clock-in",
     // src/app/app/settings/page.tsx:102
     tabletsRow: "Clocker tablets",
     // src/app/app/settings/page.tsx:112
@@ -73,7 +73,7 @@ export const copy = {
     needPinOne: "1 sin PIN",
     needPinMany: "{count} sin PIN",
     allSet: "Todos tienen uno",
-    earlyMinutes: "{minutes} min antes",
+    earlyMinutes: "{minutes} min antes", noEarly: "Sin ponche temprano",
     // src/app/app/settings/page.tsx:102
     tabletsRow: "Tabletas",
     // src/app/app/settings/page.tsx:112
