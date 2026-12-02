@@ -264,7 +264,7 @@ export async function readScopedCoverageActions(proof: SessionMutationProof, wee
 export async function readScopedCoverageGaps(proof: SessionMutationProof, weekStart: string, locationId?: string, executor?: SqlExecutor) {
   const result = await readScopedCoverageActions(proof, weekStart, locationId, executor);
   if (result.state !== 'ready') return result;
-  return { ...result, data: result.data.map(({id,title,detail,href}) => ({id,title,detail,href})) };
+  return { ...result, data: result.data.map(({id,title,detail,href,openPlaces}) => ({id,title,detail,href,openPlaces})) };
 }
 
 function safeCandidates(facts: SchedulingSourceFacts, locationId: string, candidates: ReturnType<typeof rankForPeriod>) {

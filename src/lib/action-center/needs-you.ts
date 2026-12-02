@@ -49,8 +49,12 @@ export function needsYou(items: readonly ActionItem[], today: string | undefined
  * that needs 2 more people is 2 open shifts, as the Schedule's week counts them. A shift time missing only its Lead or a
  * position is one thing to do. */
 export function openShiftCount(items: readonly Pick<ActionItem, 'type' | 'openPlaces'>[]) {
-  return items.reduce((total, item) => total + (item.type === 'COVERAGE_GAP' ? itemWeight(item) : 0), 0);
+  return items.reduce((total, item) => total + (item.type === 'COVERAGE_GAP' ? openPlacesOf(item) : 0), 0);
 }
+/** Places nobody fills on one coverage item: 0 for a shift time missing only its Lead or a position (a to-do, not an open
+ * shift, matching the Schedule's week). Items without the figure (setup, older reads) count as one. */
+export const openPlacesOf = (item: Pick<ActionItem, 'openPlaces'>) =>
+  Number.isInteger(item.openPlaces) && item.openPlaces! >= 0 ? item.openPlaces! : 1;
 const itemWeight = (item: Pick<ActionItem, 'type' | 'openPlaces'>) =>
   item.type === 'COVERAGE_GAP' && Number.isInteger(item.openPlaces) && item.openPlaces! > 1 ? item.openPlaces! : 1;
 
@@ -77,7 +81,7 @@ export function needsYouDetail(value: Pick<NeedsYou, 'noClockIn' | 'now' | 'requ
     value.noClockIn.length ? plural(value.noClockIn.length, 'shift with no clock\u2011in', 'shifts with no clock\u2011in') : '',
     // F8: name the kind when every urgent item is the same kind.
     value.now.length - urgentRequests
-      ? value.now.every(item => item.type === 'COVERAGE_GAP') ? plural(openShiftCount(value.now), 'open shift', 'open shifts') : plural(value.now.length - urgentRequests, 'urgent item', 'urgent items')
+      ? value.now.every(item => item.type === 'COVERAGE_GAP' && openPlacesOf(item) > 0) ? plural(openShiftCount(value.now), 'open shift', 'open shifts') : plural(value.now.length - urgentRequests, 'urgent item', 'urgent items')
       : '',
     value.requests.length + urgentRequests ? plural(value.requests.length + urgentRequests, 'request', 'requests') : '',
   ].filter(Boolean);

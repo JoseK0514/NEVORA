@@ -47,7 +47,7 @@ import { absencesOn, fullDayAbsence, type WeeklyApprovedAbsences, assignedMinute
  * Both are rendered and the width picks one in CSS (clean-manager/schedule.css), so nothing jumps after hydration. */
 
 /** An uncovered coverage block from the existing coverage read, with its Find cover link. */
-export type RosterOpenShift = { id: string; date: string; startTime: string; endTime: string; location: string; href: string };
+export type RosterOpenShift = { id: string; date: string; startTime: string; endTime: string; location: string; href: string; openPlaces?: number };
 
 /** One time style across the app (TC-25, Owner premium): "8:00 AM", kept whole on one line; midnight reads "12:00 AM" at
  * either end, like every other time (no "midnight"). */
@@ -261,8 +261,9 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
   const nowClock = corp?.observedAt ? businessClock(corp.observedAt, timeZone) : null;
   const ended = (open: RosterOpenShift) => open.date < today
     || (open.date === today && nowClock !== null && !overnight(open) && !open.endTime.startsWith("00:00") && open.endTime.slice(0, 5) <= nowClock);
-  // Open shifts still to come, one per place nobody fills (Dec 2, 2026): the board's seats, or the server's rows (one place each).
-  const phoneCoverage: { date: string; open: number }[] = shiftBoard?.board.open ?? openShifts.filter(row => !ended(row)).map(row => ({ date: row.date, open: 1 }));
+  // Open shifts still to come, one per place nobody fills (Dec 2, 2026): the board's seats, or the server's rows (each row's
+  // places; a row without the figure counts as one).
+  const phoneCoverage: { date: string; open: number }[] = shiftBoard?.board.open ?? openShifts.filter(row => !ended(row)).map(row => ({ date: row.date, open: row.openPlaces ?? 1 }));
   // Quiet (v4, approved Oct 23): the week strip, then the chosen day: avatar, name, "8:00 AM – 4:00 PM · Front desk".
   // Gaps G12 (Nov 23, 2026): every roster row is named by what it shows (the person, the time, the place, the state), with no
   // aria-label that says it in other words ("Edit …'s shift", "Find cover for the open shift…").

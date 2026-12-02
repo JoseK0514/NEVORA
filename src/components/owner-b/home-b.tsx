@@ -329,7 +329,8 @@ function NeedsYouCard({ value, connection, offline, gapRows, openHref, today, on
   const rows: ReactNode[] = [];
   if (gapRows.length) {
     const next = gapRows[0];
-    const single = gapRows.length === 1;
+    // One open shift, not one row: a row can hold several places (Dec 2, 2026 review).
+    const single = gapRows.length === 1 && openShiftCount(value.now) <= 1;
     rows.push(<BRow key="gaps" lead={<BIcon tone="amber"><CalendarBlankIcon weight="bold" /></BIcon>} title={single ? c.coverOne : c.chooseShift}
       sub={single ? <>{`${c.next}${next.isToday ? c.nextToday : ""}`}<BWhen text={next.title} /></> : c.openShiftCount(openShiftCount(value.now))}
       href={openHref} trail={single ? <BButtonLink href={next.href} kind="ghost" label={c.findCoverFor(next.title)}>{c.findCover}</BButtonLink> : undefined} />);

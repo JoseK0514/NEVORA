@@ -66,7 +66,13 @@ describe('needs you (F1)', () => {
     // One place on the first shift time, two on the second, and the time-off request.
     expect(value.count).toBe(4);
     expect(openShiftCount(value.now)).toBe(3);
-    expect(openShiftCount([item('TIME_OFF:a', 'TIME_OFF', 'requests'), {...two, openPlaces: 0}])).toBe(1);
+    // A shift time missing only its Lead or a position fills every place: a to-do, not an open shift (review, Dec 2).
+    const leadOnly = {...two, id: 'gap-lead', openPlaces: 0};
+    expect(openShiftCount([item('TIME_OFF:a', 'TIME_OFF', 'requests'), leadOnly])).toBe(0);
+    const onlyLead = needsYou([leadOnly], '2026-10-18');
+    expect(onlyLead.count).toBe(1);
+    expect(needsYouDetail(onlyLead)).toBe('1\u00a0urgent item needs you.');
+    expect(openShiftCount([leadOnly, {...two, openPlaces: 1}])).toBe(1);
   });
 
   it('never counts planning or earlier work, and drops nothing', () => {

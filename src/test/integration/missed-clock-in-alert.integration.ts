@@ -1,7 +1,7 @@
 import {it,expect,rs} from '@rstest/core';
 import {companyAccessFixture} from './company-access-fixture';
 rs.mock('server-only',()=>({}));
-import {runMissedClockInAlerts} from '../../lib/notifications/missed-clock-in-alerts';
+import {runMissedClockInAlerts,missedClockInCandidatesSql} from '../../lib/notifications/missed-clock-in-alerts';
 import {sqlNotificationStateRepository} from '../../lib/data/notification-state';
 import {notificationIntentStatements} from '../../lib/data/notifications';
 import {notificationPolicyFor} from '../../lib/notifications/policy';
@@ -56,7 +56,11 @@ it('stores one urgent alert per Owner and Company Manager for the person who has
   for(const row of rows)expect(row).toMatchObject({urgency:'high',purpose:'EVENT',push_state:'pending',type:'MISSED_CLOCK_IN',title:'Someone hasn’t clocked in',body:'Open NEVORA to see who.',cancelled_at:null});
   // Early clock-in, approved time off, approved can't-work and a shift that hasn't started: nothing.
   expect(rows.some(r=>/^(early|leave|cantwork|later)\|/.test(r.source_id))).toBe(false);
-  // A later scan stores nothing new (stable event key).
+  // A later scan stores nothing new (stable event key), and the alerted shift no longer takes a candidate place, so
+  // later shifts aren't starved behind the limit.
+  const candidates=(env:string)=>f.q<{employeeId:string}>(missedClockInCandidatesSql(),[ZONE,10,env]);
+  expect((await candidates('test')).map(r=>r.employeeId)).not.toContain('ana');
+  expect((await candidates('other')).map(r=>r.employeeId)).toContain('ana');
   expect(await runMissedClockInAlerts(d)).toBe(0);
   expect(await stored(f)).toHaveLength(2);
  }finally{await f.db.dispose();}
