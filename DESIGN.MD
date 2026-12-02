@@ -408,6 +408,46 @@ rules they name; anything not named stays as approved. Delivered in four waves; 
 - **Kept as they are.** Clock-in stays on the tablet only; staff don't see coworkers' names (Nov 8 rule); the example
   week for trial owners and the Home "This week" card are later work.
 
+### As built in Wave 2 (Dec 2, 2026)
+
+- **Home.** The band's first figure reads "Clocked in 2 of 3 on shift now" (people on shift at this moment and how many
+  of them have clocked in, from Today; no extra read). Today lists people first (not clocked in, late and still on the
+  clock at the top), then the People and Scheduled figures, then the chart; "Peak" is dropped. Each chart bar covers two
+  hours, is at least 24px wide with a mouse or trackpad and 44px on touch, and choosing one lists everyone scheduled in
+  that block. Things to do keeps its 3-row cap on phones (6 on desktop) and ends with "See N more" / "Ver N más" when
+  rows are hidden. Shortcuts read "Add shift", "Add employee", "Send update", "Review time off" ("Añadir turno",
+  "Añadir empleado", "Enviar aviso", "Revisar días libres"); phone tiles wrap to two lines instead of using short names
+  (replaces the Nov 20 one-line tile rule). Phone order: First-week setup, Things to do, Today, shortcuts until the first
+  schedule is published; then Things to do, Today, shortcuts, setup. Once a step is done, setup folds on phones to one
+  row, "N of 5 complete · Next: step".
+- **Schedule week actions.** One highlighted action per week state. Nothing planned: Fill the week (teal in the phone
+  row, white on the desktop band). Drafts or held changes: Publish (or Publish changes), with Fill the week beside it as
+  a quiet button. Everything published: nothing highlighted; on phones Fill the week moves into the ⋯ menu. "Set shifts
+  needed" (formerly Build week; "Definir turnos necesarios") and "Unassigned shifts · N" live in the ⋯ menu. An empty
+  week offers no Review schedule.
+- **Phone Schedule.** A plain visit opens the full week scrolled to today. Days before today fold into one "Earlier this
+  week" row ("Mon–Tue · N shifts"; "Días anteriores") that unfolds them in place; folded days aren't rendered until
+  opened. Today's heading carries a teal Today chip.
+- **Desktop week by shift.** Row labels read "Needs N" ("Se necesitan N"). A tile shows its own hours as a second grey
+  line on All day and Other shifts rows, and wherever the person's hours differ from the row's. The tile is still named
+  by its visible words first.
+- **Adding an employee.** The finish shows "<Name> added", "Next, get them ready to work." and the next steps as kit rows,
+  each opening its existing flow: Send invitation (Owner, email given), Set Clocker PIN (Owner, the person isn't an
+  Owner), Add a shift (person and location chosen). Open profile and Add another are quiet links under the rows; this
+  finish has no filled button. The person's page says "No Clocker PIN yet" in the line under their name, from the page's
+  own PIN read; a failed read says nothing. Add employee suggests the next Employee ID, editable, only when every
+  existing non-Owner ID is a number (zero-padding kept).
+- **Settings values.** Clocker PINs shows "N need a PIN" as an amber chip, or "Everyone has one"; Punch photos shows On
+  or Off; Shift matching shows "10 min early". Each comes from the linked page's own read; a failed read leaves the value
+  out. The Clocker group heading reads "Clocker, your time clock" ("Clocker, tu reloj de ponche").
+- **Team search.** Changing the location or opening See all keeps the search; only Clear search drops it.
+- **Insights.** The first card reads "{recorded} recorded · {gap} under/over plan" (no chip, no bar, no plus sign),
+  compared day by day: a finished period whole, a period that runs to today only through yesterday ("… through
+  yesterday"). With no published or readable plan it says why ("Not compared with the plan: …"), never 0 or a
+  difference. A closed "By person" row lists each person's recorded time and plan difference. On phones the period
+  switch is the band's glass track with a white thumb. Late clock-ins stay off.
+- **Employee Requests (desktop).** Decided and Shift requests share one right-column box; Waiting spans no rows.
+
 ## Inspection fixes (November 15, 2026)
 
 Source: the Nov 14 inspection, [docs/product/review-2026-11-14](docs/product/review-2026-11-14/README.md), and its fix

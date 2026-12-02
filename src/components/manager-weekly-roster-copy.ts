@@ -495,6 +495,9 @@ const en = {
   gridPeople: (n: number) => plural(n, "person", "people"), gridOpen: "Open shifts",
   coveredThisWeek: "Covered this week",
   fullWeek: "Full week",
+  /** Phone week (Dec 2, 2026, Jose): the days before today fold into one row; "Mon–Tue · 23 shifts" under it. */
+  earlierDays: "Earlier this week",
+  earlierDetail: (days: string, shifts: number) => `${days} · ${plural(shifts, "shift", "shifts")}`,
   caption: (zone: string) => `Team schedule. Times in ${zone}. Select a shift to edit.`,
   thisWeek: " this week", thisDay: " this day",
   openChip: (n: number) => `${n} open`,
@@ -559,6 +562,8 @@ const es: typeof en = {
   gridPeople: (n: number) => `${n} pers.`, gridOpen: "Disponibles",
   coveredThisWeek: "Cubierto esta semana",
   fullWeek: "Semana completa",
+  earlierDays: "Días anteriores",
+  earlierDetail: (days: string, shifts: number) => `${days} · ${plural(shifts, "turno", "turnos")}`,
   caption: (zone: string) => `Horario del equipo. Horas de ${zone}. Selecciona un turno para editarlo.`,
   thisWeek: " esta semana", thisDay: " este día",
   openChip: (n: number) => `${n} disp.`,

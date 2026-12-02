@@ -9,12 +9,13 @@ import { phoneDisplay } from '../team/phone';
 import './staffing-inspection.css';
 
 export const STAFFING_COPY = {
-  en: {backToHour: (hour: string) => `Back to ${hour}`, close: 'Close', scheduled: 'Scheduled', clockedIn: 'Clocked in', punch: 'Clock-in', breakStart: 'Break started', onBreak: 'On break', notClockedIn: 'Not clocked in', missed: 'No punches for this shift', done: 'Shift ended', upcoming: 'Upcoming', profile: 'View profile', schedule: 'View schedule', timecard: 'Review timecard', call: 'Call', noPhone: 'No phone number saved', contactUnavailable: 'Contact details unavailable', checking: 'Checking contact details…', empty: 'No one is scheduled in this hour', hour: 'Scheduled in this hour'},
-  es: {backToHour: (hour: string) => `Volver a las ${hour}`, close: 'Cerrar', scheduled: 'Programado', clockedIn: 'En turno', punch: 'Ponche de entrada', breakStart: 'Inicio del descanso', onBreak: 'En descanso', notClockedIn: 'Sin ponchar entrada', missed: 'Sin ponches en este turno', done: 'Turno terminado', upcoming: 'Próximo turno', profile: 'Ver perfil', schedule: 'Ver horario', timecard: 'Revisar tarjeta de tiempo', call: 'Llamar', noPhone: 'Sin número de teléfono guardado', contactUnavailable: 'Datos de contacto no disponibles', checking: 'Verificando datos de contacto…', empty: 'No hay personas programadas en esta hora', hour: 'Programados en esta hora'},
+  en: {backToHour: (hour: string) => `Back to ${hour}`, close: 'Close', scheduled: 'Scheduled', clockedIn: 'Clocked in', punch: 'Clock-in', breakStart: 'Break started', onBreak: 'On break', notClockedIn: 'Not clocked in', missed: 'No punches for this shift', done: 'Shift ended', upcoming: 'Upcoming', profile: 'View profile', schedule: 'View schedule', timecard: 'Review timecard', call: 'Call', noPhone: 'No phone number saved', contactUnavailable: 'Contact details unavailable', checking: 'Checking contact details…', empty: 'No one is scheduled in this hour', hour: 'Scheduled in this hour', emptyHours: 'No one is scheduled in these hours', hours: 'Scheduled in these hours'},
+  es: {backToHour: (hour: string) => `Volver a las ${hour}`, close: 'Cerrar', scheduled: 'Programado', clockedIn: 'En turno', punch: 'Ponche de entrada', breakStart: 'Inicio del descanso', onBreak: 'En descanso', notClockedIn: 'Sin ponchar entrada', missed: 'Sin ponches en este turno', done: 'Turno terminado', upcoming: 'Próximo turno', profile: 'Ver perfil', schedule: 'Ver horario', timecard: 'Revisar tarjeta de tiempo', call: 'Llamar', noPhone: 'Sin número de teléfono guardado', contactUnavailable: 'Datos de contacto no disponibles', checking: 'Verificando datos de contacto…', empty: 'No hay personas programadas en esta hora', hour: 'Programados en esta hora', emptyHours: 'No hay personas programadas en estas horas', hours: 'Programados en estas horas'},
 };
-export type StaffSelection = {employeeId: string; fromHour?: {hour: number; shiftId: string}} | {hour: number; returnShiftId?: string};
-export function shiftsInHour(shifts: TodayShift[], hour: number) {
-  return shifts.filter(shift => Date.parse(shift.startAt) < hour + 3_600_000 && Date.parse(shift.endAt) > hour);
+/** A stretch of Today's chart: `hour` is its start and `hours` its length (Home's bars are two hours, Dec 2, 2026). */
+export type StaffSelection = {employeeId: string; fromHour?: {hour: number; hours?: number; shiftId: string}} | {hour: number; hours?: number; returnShiftId?: string};
+export function shiftsInHour(shifts: TodayShift[], hour: number, hours = 1) {
+  return shifts.filter(shift => Date.parse(shift.startAt) < hour + hours * 3_600_000 && Date.parse(shift.endAt) > hour);
 }
 export function staffingStatus(shift: TodayShift, lang: 'en' | 'es') {
   const t = STAFFING_COPY[lang];
@@ -75,7 +76,7 @@ function InspectionBody({selection, shifts, open, timeZone, lang, onSelect}: {se
     if (focusedSelection.current === selection) return;
     focusedSelection.current = selection;
     if ('hour' in selection && selection.returnShiftId) {
-      const index = shiftsInHour(shifts, selection.hour).findIndex(shift => shift.id === selection.returnShiftId);
+      const index = shiftsInHour(shifts, selection.hour, selection.hours).findIndex(shift => shift.id === selection.returnShiftId);
       const row = body.current?.querySelectorAll<HTMLButtonElement>('.b-list li button')[index];
       if (row) { row.focus({preventScroll: true}); return; }
     }
@@ -83,17 +84,18 @@ function InspectionBody({selection, shifts, open, timeZone, lang, onSelect}: {se
     if (heading) { heading.tabIndex = -1; heading.focus({preventScroll: true}); }
   }, [selection, shifts]);
   const time = (at: number | string) => formatClockTime(at, timeZone, lang === 'es' ? 'es-PR' : 'en-US');
-  const selected = 'hour' in selection ? shiftsInHour(shifts, selection.hour) : [];
+  const selected = 'hour' in selection ? shiftsInHour(shifts, selection.hour, selection.hours) : [];
+  const several = 'hour' in selection && (selection.hours ?? 1) > 1;
   const fromHour = 'employeeId' in selection ? selection.fromHour : undefined;
   return <div ref={body} className="staff-inspection" lang={lang}>
     <div className="staff-inspection__close">
-      {fromHour ? <BButton big kind="ghost" onClick={() => onSelect({hour: fromHour.hour, returnShiftId: fromHour.shiftId})}>{t.backToHour(time(fromHour.hour))}</BButton> : null}
+      {fromHour ? <BButton big kind="ghost" onClick={() => onSelect({hour: fromHour.hour, hours: fromHour.hours, returnShiftId: fromHour.shiftId})}>{t.backToHour(time(fromHour.hour))}</BButton> : null}
       <BButton big kind="ghost" onClick={() => close?.()}>{t.close}</BButton>
     </div>
     {'employeeId' in selection ? <StaffingPersonDetails employeeId={selection.employeeId} shifts={shifts} open={open} timeZone={timeZone} lang={lang}/> : <>
-      <h2>{time(selection.hour)} – {time(selection.hour + 3_600_000)}</h2>
-      <BList label={t.hour}>{selected.map(shift => <BRow key={shift.id} title={shift.employeeName} sub={`${time(shift.startAt)} – ${time(shift.endAt)} · ${shift.locationName}`} end={staffingStatus(shift, lang)} onClick={() => onSelect({employeeId: shift.employeeId, fromHour: {hour: selection.hour, shiftId: shift.id}})}/>)}</BList>
-      {!selected.length ? <p>{t.empty}</p> : null}
+      <h2>{time(selection.hour)} – {time(selection.hour + (selection.hours ?? 1) * 3_600_000)}</h2>
+      <BList label={several ? t.hours : t.hour}>{selected.map(shift => <BRow key={shift.id} title={shift.employeeName} sub={`${time(shift.startAt)} – ${time(shift.endAt)} · ${shift.locationName}`} end={staffingStatus(shift, lang)} onClick={() => onSelect({employeeId: shift.employeeId, fromHour: {hour: selection.hour, hours: selection.hours, shiftId: shift.id}})}/>)}</BList>
+      {!selected.length ? <p>{several ? t.emptyHours : t.empty}</p> : null}
     </>}
   </div>;
 }

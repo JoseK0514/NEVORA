@@ -14,7 +14,7 @@ export class WorkspaceTimezoneLockedError extends Error {
   constructor() { super('Changing the business timezone requires a separately reviewed conversion because operational records already exist.'); }
 }
 export class WorkspaceOpenShiftsTimezoneError extends Error {
-  constructor() { super('Time zone cannot change while future open shifts are accepting requests. Resolve or close them in Build week, then change the time zone and repost any remaining openings.'); }
+  constructor() { super('Time zone cannot change while future open shifts are accepting requests. Resolve or close them in Set shifts needed (Schedule, ⋯ menu), then change the time zone and repost any remaining openings.'); }
 }
 export class WorkspaceConcurrencyError extends Error {
   constructor() { super('Workspace configuration changed; reload and try again.'); }

@@ -87,11 +87,10 @@ function Shortcuts({ items, place, c }: { items: HomeShortcut[]; place: "band" |
   if (!items.length) return null;
   return <nav className={`b-qa b-qa--${place}`} aria-label={c.shortcuts}><ul>
     {items.map(key => <li key={key}>
-      <Link className="b-qa__a" href={SHORTCUTS[key].href} aria-description={key === "employee" ? c.employeeShortcutDescription || undefined : undefined}>
+      {/* Dec 2 UX review (finding 7): the label is the whole action in both languages, never a shortened noun. */}
+      <Link className="b-qa__a" href={SHORTCUTS[key].href}>
         <span className="b-qa__ic" aria-hidden="true">{SHORTCUTS[key].icon}</span>
-        <span className="b-qa__l">{key === "shift" && c.shiftShortcutShort !== c.shortcut.shift
-          ? <HomeFitLabel full={c.shortcut.shift} short={c.shiftShortcutShort} kind="shortcut" />
-          : c.shortcut[key]}</span>
+        <span className="b-qa__l">{c.shortcut[key]}</span>
       </Link>
     </li>)}
   </ul></nav>;
@@ -114,9 +113,17 @@ type Words = { lang: OwnerBLang; c: OwnerBCopy["home"]; t: ReviewCopy; locale: s
 
 /** Closing F1 (NV-095): Things to do shows up to six rows; below 1024px the card keeps three (owner-home-corp.css). */
 const NEEDS_ROWS = 6;
+const NEEDS_ROWS_NARROW = 3;
 
 const working = (shift: TodayShift) => shift.status === "clocked_in" || shift.status === "on_break";
 const people = (shifts: TodayShift[]) => new Set(shifts.map(shift => shift.employeeId)).size;
+/** Dec 2 UX review (finding 2): the people whose shift is running at this moment, and how many of them are on the clock
+ * (clocked in or on break). Today's shift status is the match for this specific shift, including its location and punch age. */
+export function onShiftNow(shifts: TodayShift[], observedAt: string) {
+  const now = Date.parse(observedAt);
+  const running = shifts.filter(shift => Date.parse(shift.startAt) <= now && now < Date.parse(shift.endAt));
+  return { onShift: people(running), clockedIn: people(running.filter(working)) };
+}
 const utc = (date: string) => new Date(`${date}T12:00:00Z`);
 const fmt = (date: string, options: Intl.DateTimeFormatOptions, locale = "en-US") => new Intl.DateTimeFormat(locale, { timeZone: "UTC", ...options }).format(utc(date)).replace(/\./g, "");
 const nextDay = (date: string) => new Date(Date.parse(`${date}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
@@ -135,12 +142,12 @@ const clockText = (iso: string, timeZone: string, lang: OwnerBLang = "en") =>
 /** Phase 8 (a.md #11, #36): Team's live word, and Employee Home's sentence for a punch that runs past the shift's end. */
 const stillOn = (w: Words, time: string | null) => time ? w.c.stillClockedInSince(time) : w.c.stillClockedIn;
 
-function HomeFitLabel({ full, short, kind }: { full: string; short: string; kind: "shortcut" | "stat" | "attendance" }) {
+function HomeFitLabel({ full, short, kind }: { full: string; short: string; kind: "stat" | "attendance" }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [fit, setFit] = useState<"full" | "compact" | "wrap">("full");
   useLayoutEffect(() => {
     const label = ref.current;
-    const tile = label?.closest(".b-qa__a, .b-live__a, .b-live__i");
+    const tile = label?.closest(".b-live__a, .b-live__i");
     const metric = label?.parentElement;
     const canvas = document.createElement("canvas").getContext("2d");
     if (!tile || !metric || !label || !canvas) return;
@@ -151,12 +158,7 @@ function HomeFitLabel({ full, short, kind }: { full: string; short: string; kind
       canvas.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
       const textWidth = (text: string) => canvas.measureText(text).width + (parseFloat(style.letterSpacing) || 0) * (text.length - 1);
       const layout = getComputedStyle(tile);
-      const icon = tile.querySelector(".b-qa__ic");
-      const leading = icon && !layout.flexDirection.startsWith("column")
-        ? icon.getBoundingClientRect().width + (parseFloat(layout.columnGap) || 0) : 0;
-      const available = kind === "shortcut"
-        ? tile.clientWidth - parseFloat(layout.paddingLeft) - parseFloat(layout.paddingRight) - leading
-        : tileBox.right - parseFloat(layout.paddingRight) - label.getBoundingClientRect().left;
+      const available = tileBox.right - parseFloat(layout.paddingRight) - label.getBoundingClientRect().left;
       setFit(textWidth(full) <= available ? "full" : kind === "attendance" && textWidth(short) > available ? "wrap" : "compact");
     };
     measure();
@@ -166,7 +168,7 @@ function HomeFitLabel({ full, short, kind }: { full: string; short: string; kind
     document.fonts?.addEventListener("loadingdone", measure);
     return () => { observer.disconnect(); document.fonts?.removeEventListener("loadingdone", measure); };
   }, [full, short, kind]);
-  return <span ref={ref} data-wrap={fit === "wrap" || undefined} className={kind === "attendance" ? "b-home-attendance-label" : kind === "stat" ? "b-home-open-label" : "b-home-shift-label"}>{fit !== "full" ? <>{short}<span className="b-sr"> ({full})</span></> : full}</span>;
+  return <span ref={ref} data-wrap={fit === "wrap" || undefined} className={kind === "attendance" ? "b-home-attendance-label" : "b-home-open-label"}>{fit !== "full" ? <>{short}<span className="b-sr"> ({full})</span></> : full}</span>;
 }
 
 export function HomeB(props: HomeBProps) {
@@ -176,8 +178,11 @@ export function HomeB(props: HomeBProps) {
   const ready = today?.state === "ready" ? today : null;
   const gaps = value ? value.now.filter(item => item.type === "COVERAGE_GAP") : null;
   const open = monitor?.state === "ready" ? monitor.employees : null;
-  const scheduled = ready ? (ready.shifts.length ? people(ready.shifts) : ready.counts.scheduled) : 0;
-  const onShift = ready ? (open ? new Set(open.map(person => person.employeeId)).size : people(ready.shifts.filter(working)) || ready.counts.clockedIn) : 0;
+  // Dec 2 UX review (finding 2): "2 of 3 on shift now". While anyone's shift is running the figure is how many of those
+  // people are on the clock, out of them; with no shift running it is everyone on the clock, with no "of".
+  const shiftNow = ready ? onShiftNow(ready.shifts, ready.observedAt) : null;
+  const onShift = !ready ? 0 : shiftNow?.onShift ? shiftNow.clockedIn
+    : open ? new Set(open.map(person => person.employeeId)).size : people(ready.shifts.filter(working)) || ready.counts.clockedIn;
   const checking = !ready || (monitorPending && !open && ready.counts.clockedIn > 0);
   // Jose's attendance words (Nov 11, 2026): a shift in progress with no punch is "Not clocked in"; "Missed" is only a shift
   // that ended with no punch. The tile is the live figure, so it reads "Missed" only when nobody is waiting to clock in.
@@ -248,13 +253,18 @@ export function HomeB(props: HomeBProps) {
     : props.setup ? <BCard label={c.finishSetup}><div className="b-setup"><HomeSetupProgress.Provider value={ready?.setupProgress ?? null}>{props.setup}</HomeSetupProgress.Provider></div></BCard> : null}</Fragment>;
   const work = <NeedsYouCard key="work" {...props} reviewPeriod={reviewPeriod} reviewExact={timecardReview?.exact ?? true} gapRows={gapRows} openHref={openHref} w={w} />;
   const hasDailyWork = dailyOwner && (Boolean(value?.count) || Boolean(reviewPeriod));
+  // Dec 2 decisions (Jose): First-week setup leads Home until the first schedule is published (Today's setup facts say
+  // so); after that it follows Things to do, Today and the shortcuts. Without those facts the Nov 29 order holds.
+  const published = ready?.setupProgress?.publishedSchedule;
+  const setupFirst = published === false || (published === undefined && !hasDailyWork);
+  const shortcuts = props.week?.shortcuts && !holdBelow ? <Shortcuts items={props.week.shortcuts} place="stack" c={c} /> : null;
   return <BScreen>
     <BHero big eyebrow={eyebrow} title={lang === "es" ? <WholeWordHeading text={title} /> : title} offlineInTitle={!value && offline} sub={<><span role="status" className="b-sr">{props.summary}</span></>}>
       {/* Review B1 (NV-117): the date is a fact on the band, not a glass button. */}
       <div className="b-hrow"><span className="b-date" aria-hidden="true"><CalendarBlankIcon size={15} weight="bold" />{props.dateLabel}</span>{props.week?.place ?? null}</div>
       <div className="b-home-strip">
       <BLive label={c.rightNow} items={[
-        ...(noClock ? [clockTile] : [{ label: c.clockedIn, dot: "live" as const, value: checking ? CORP_NO_VALUE : onShift, small: !checking && scheduled ? `/${scheduled}` : undefined,
+        ...(noClock ? [clockTile] : [{ label: c.clockedIn, dot: "live" as const, value: checking ? CORP_NO_VALUE : onShift, small: !checking && shiftNow?.onShift ? <>{" "}<span className="b-home-of">{c.ofOnShiftNow(shiftNow.onShift)}</span></> : undefined,
           href: checking ? undefined : attendanceHref },
         attendance]),
         { label: lang === "es" ? <HomeFitLabel full={c.openShifts} short={c.openShiftsShort} kind="stat" /> : c.openShifts, dot: gaps?.length ? "warn" : undefined, value: gaps ? gaps.length : CORP_NO_VALUE, href: gaps?.length ? openHref : undefined },
@@ -276,12 +286,14 @@ export function HomeB(props: HomeBProps) {
         {props.billing ?? null}
         {/* SCRUM-218 (Nov 19, 2026): the Owner's setup slot is the first-week card, a whole card of its own with its own
           read; the older setup rows (the preview) keep their "Finish setting up" card. */}
-        {hasDailyWork ? [work, setup] : [setup, work]}
-        {props.week?.shortcuts && !holdBelow ? <Shortcuts items={props.week.shortcuts} place="stack" c={c} /> : null}
+        {setupFirst ? setup : null}
+        {work}
         {/* Jose (Nov 22, 2026: no fact twice): once Things to do lists who hasn't clocked in, Today doesn't list them again.
           Gaps G56 (Nov 23, 2026): while Things to do's read is on its way, Today waits for it, so it doesn't list those
-          people, then drop them and move. A read that failed (or offline) keeps them on Today. */}
-        {dailyOwner ? null : attendanceCard}
+          people, then drop them and move. A read that failed (or offline) keeps them on Today.
+          Dec 2 UX review (finding 3): on phones and tablets Today comes straight after Things to do, then the shortcuts,
+          then setup once the first schedule is out. */}
+        {dailyOwner ? null : <>{attendanceCard}{shortcuts}{setupFirst ? null : setup}</>}
       </div>
       <div className="b-home-col b-home-col--b">
         {dailyOwner ? attendanceCard : holdBelow ? null : <>
@@ -290,6 +302,9 @@ export function HomeB(props: HomeBProps) {
         {props.week && props.week.thisWeek !== false ? <ThisWeek week={props.week} today={ready?.today ?? props.businessDay} w={w} /> : null}
         </>}
       </div>
+      {/* The daily Owner's Today is the right column on desktop, so what follows it on a phone is a third wrapper: under
+        * Things to do on desktop (owner-b-home.css), after Today in the phone and tablet stack. */}
+      {dailyOwner ? <div className="b-home-col b-home-col--c">{shortcuts}{setupFirst ? null : setup}</div> : null}
     </BStack>
   </BScreen>;
 }
@@ -367,7 +382,8 @@ function NeedsYouCard({ value, connection, offline, gapRows, openHref, today, on
       href={`/app/timecards?start=${startDate}&end=${endDate}`} />);
   }
   const requests = [...value.now.filter(item => item.category === "requests"), ...value.requests];
-  for (const item of requests.slice(0, Math.max(0, NEEDS_ROWS - rows.length))) {
+  // Every row is built; the card draws the first six (three below 1024px) and says how many more there are.
+  for (const item of requests) {
     const person = itemPerson(item);
     const facts = item.request;
     // Nov 14, 2026 inspection (BR-7): a shift request names both people when the read carries the other one. Phase 3
@@ -380,15 +396,21 @@ function NeedsYouCard({ value, connection, offline, gapRows, openHref, today, on
   }
   const others = value.now.filter(item => item.type !== "COVERAGE_GAP" && item.category !== "requests" && !isStaffingRepair(item));
   // Phase 9 (spec 3.2): these wait on this person, so the circle is amber, with the timecards' Clock (it was a grey calendar).
-  if (rows.length < NEEDS_ROWS && others.length) rows.push(<BRow key="others" lead={<BIcon tone="amber"><ClockIcon weight="bold" /></BIcon>}
+  if (others.length) rows.push(<BRow key="others" lead={<BIcon tone="amber"><ClockIcon weight="bold" /></BIcon>}
     title={c.toReview(others.length)} sub={c.toReviewSub} href="/app/inbox#todo-review" />);
   // Phase 4 (U03): an empty card with a source unread says what could not be checked instead of "Nothing needs you".
   // Jose (Nov 22, 2026: no fact twice): the band's title already says how many things need you ("At least N" when it is
   // a lower bound), so the card carries no count pill; the open-shift row's count is the band's Open shifts figure.
   const total = needsYouTotal(value, { clockInsUnavailable: today?.state === "unavailable" });
+  // Dec 2 UX review (finding 3): a card that leaves rows out ends with "See N more" (Things to do, where the rest are).
+  // Phones and tablets draw three rows and desktop six (owner-home-corp.css), so each width has its own foot and only
+  // one is displayed at a width (owner-b-home.css).
+  const more = (shown: number, width: "narrow" | "wide") => rows.length > shown
+    ? <Link className="b-on-more b-needs-more" data-width={width} href="/app/inbox" aria-label={c.seeMoreToDoAria(rows.length - shown)}>{c.seeMoreToDo(rows.length - shown)}</Link> : null;
   return <BCard title={c.thingsToDo} id="b-home-needs" link={{ href: "/app/inbox", label: c.seeAll, aria: c.seeAllAria }}>
     {rows.length ? <BList label={c.thingsToDo}>{rows.slice(0, NEEDS_ROWS)}</BList>
       : <p className="b-state">{total.clockInsUnchecked ? c.clockInsUnchecked : total.exact ? c.nothing : c.notAllCheckedLine}</p>}
+    {more(NEEDS_ROWS_NARROW, "narrow")}{more(NEEDS_ROWS, "wide")}
     {rows.length && !total.exact ? <p className="b-card__note b-home-partial" role="note">{total.clockInsUnchecked ? t.clockInsUnchecked : t.correctionsUnchecked(total.uncheckedReviews)}</p> : null}
   </BCard>;
 }
@@ -402,7 +424,13 @@ function OnNow({ shifts, open, timeZone, observedAt, waitingListed = false, atte
   const byStart = (a: TodayShift, b: TodayShift) => a.startAt.localeCompare(b.startAt) || a.employeeName.localeCompare(b.employeeName);
   const seen = new Set<string>();
   const once = (shift: TodayShift) => seen.has(shift.employeeId) ? false : (seen.add(shift.employeeId), true);
-  const on = [...shifts.filter(working).sort(byStart), ...(waitingListed ? [] : shifts.filter(shift => shift.status === "not_clocked_in").sort(byStart))].filter(once);
+  // Dec 2 UX review (finding 2): the people who need a look come first (not clocked in, clocked in late, still on the
+  // clock after their shift), then everyone else on, each group by start time.
+  const exceptional = (shift: TodayShift) => shift.status === "not_clocked_in" || (shift.status === "clocked_in" && Date.parse(observedAt) > Date.parse(shift.endAt))
+    || (shift.status !== "on_break" && shift.late);
+  // A person's shift on the clock wins over another of theirs with no punch (one row each, as before).
+  const on = [...shifts.filter(working).sort(byStart), ...(waitingListed ? [] : shifts.filter(shift => shift.status === "not_clocked_in").sort(byStart))].filter(once)
+    .sort((a, b) => Number(exceptional(b)) - Number(exceptional(a)) || byStart(a, b));
   // A real clock-in can have no scheduled match. Keep that person visible, with the actual start only;
   // a matching Today row remains the single row for that person. Retired monitor data supplies no extras.
   const extra = (open ?? []).filter(person => !seen.has(person.employeeId)).filter(person => (seen.add(person.employeeId), true))
@@ -411,9 +439,8 @@ function OnNow({ shifts, open, timeZone, observedAt, waitingListed = false, atte
   const next = shifts.filter(shift => shift.status === "upcoming" || shift.status === "starting").sort(byStart)[0];
   // A row names its place only when the card shows more than one (a single place is named once, on the band or nowhere).
   const places = new Set([...shifts.map(shift => shift.locationName), ...(open ?? []).map(person => person.locationName)]).size > 1;
+  // Dec 2 UX review (finding 2): who is in and who isn't leads the card; the day's plan (figures and bars) follows.
   return <BCard title={c.today} id="b-home-on" link={{ href: attendanceHref, label: c.seeEveryone, aria: c.seeEveryoneAria }}>
-    <DayChart shifts={shifts} timeZone={timeZone} observedAt={observedAt} w={w} onSelectHour={hour => setSelection({hour})} />
-    <StaffingInspection selection={selection} onSelect={setSelection} onClose={() => setSelection(null)} shifts={shifts} open={open ?? []} timeZone={timeZone} lang={lang} />
     {total ? <BList label={c.onNow}>{[...on.map(shift => {
       const waiting = shift.status === "not_clocked_in";
       // Phase 8 (a.md #36): someone still on the clock after their shift ended says so in amber, in the words Employee
@@ -442,23 +469,31 @@ function OnNow({ shifts, open, timeZone, observedAt, waitingListed = false, atte
     {/* Premium pass FA (final verification A #22, B #25): the people the card leaves out are one teal action to the list of
       * everyone, on the rows' text edge (it was grey "+1 more" text that did nothing). */}
     {total > ON_NOW_ROWS ? <Link className="b-on-more" href={attendanceHref} aria-label={c.seeMoreAria(total - ON_NOW_ROWS)}>{c.seeMore(total - ON_NOW_ROWS)}</Link> : null}
+    <DayChart shifts={shifts} timeZone={timeZone} observedAt={observedAt} w={w} onSelectHour={(hour, hours) => setSelection({hour, hours})} />
+    <StaffingInspection selection={selection} onSelect={setSelection} onClose={() => setSelection(null)} shifts={shifts} open={open ?? []} timeZone={timeZone} lang={lang} />
   </BCard>;
 }
 
-/** Final polish (Nov 20, 2026): today's schedule as one picture. Each bar is one hour of the day and its height is how
- * many people the published schedule has working in that hour; hours already past are grey, the current hour is teal.
- * Three figures above it: people scheduled today, their scheduled hours, and the most people on at once. Everything is
- * counted from Today's shifts (the read Home already has): nothing is estimated, and a day with no shifts draws nothing. */
+/** Final polish (Nov 20, 2026): today's schedule as one picture. Each bar is a stretch of the day (`span` hours, from the
+ * first shift's hour) and its height is how many people the published schedule has working in it; stretches already past
+ * are grey, the current one is teal. Two figures go with it: people scheduled today and their scheduled hours (Dec 2,
+ * 2026: "Peak" is gone, and Home draws two hours per bar). Everything is counted from Today's shifts (the read Home
+ * already has): nothing is estimated, and a day with no shifts draws nothing. */
 const HOUR = 3_600_000;
-export function dayHours(shifts: TodayShift[], observedAt: string) {
+export const CHART_SPAN_HOURS = 2;
+export function dayHours(shifts: TodayShift[], observedAt: string, span = 1) {
   const spans = shifts.map(shift => ({ id: shift.employeeId, start: Date.parse(shift.startAt), end: Date.parse(shift.endAt) })).filter(span => Number.isFinite(span.start) && span.end > span.start);
   if (!spans.length) return null;
   const from = Math.floor(Math.min(...spans.map(span => span.start)) / HOUR) * HOUR;
-  const until = Math.min(from + 24 * HOUR, Math.ceil(Math.max(...spans.map(span => span.end)) / HOUR) * HOUR);
+  const until = Math.min(from + 24 * HOUR, Math.max(...spans.map(span => span.end)));
   const now = Date.parse(observedAt);
-  const hours = Array.from({ length: Math.round((until - from) / HOUR) }, (_, index) => {
-    const at = from + index * HOUR;
-    return { at, people: new Set(spans.filter(span => span.start < at + HOUR && span.end > at).map(span => span.id)).size, state: now >= at + HOUR ? "past" as const : now >= at ? "now" as const : "next" as const };
+  const step = span * HOUR;
+  const hours = Array.from({ length: Math.ceil((until - from) / step) }, (_, index) => {
+    const at = from + index * step;
+    const end = Math.min(at + step, until);
+    const people = new Set(spans.filter(shift => shift.start < end && shift.end > at).map(shift => shift.id)).size;
+    const state = now >= end ? "past" as const : now >= at ? "now" as const : "next" as const;
+    return { at, end, people, state };
   });
   const peak = hours.reduce((best, hour) => hour.people > best.people ? hour : best, hours[0]);
   return { hours, peak, people: new Set(spans.map(span => span.id)).size, minutes: Math.round(spans.reduce((total, span) => total + (span.end - span.start), 0) / 60_000) };
@@ -476,7 +511,7 @@ export function initialStaffingScroll(viewport: {left: number; width: number; sc
     viewport.scrollLeft + hour.left - viewport.left + hour.width / 2 - viewport.width / 2));
 }
 
-function DayChart({ shifts, timeZone, observedAt, w, onSelectHour }: { shifts: TodayShift[]; timeZone: string; observedAt: string; w: Words; onSelectHour: (hour: number) => void }) {
+function DayChart({ shifts, timeZone, observedAt, w, onSelectHour }: { shifts: TodayShift[]; timeZone: string; observedAt: string; w: Words; onSelectHour: (hour: number, hours: number) => void }) {
   const labelsRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<HTMLDivElement>(null);
   const positioned = useRef(false);
@@ -518,32 +553,29 @@ function DayChart({ shifts, timeZone, observedAt, w, onSelectHour }: { shifts: T
       for (const tick of ticks) tick.removeAttribute("data-collides-with-now");
     };
   }, [w.lang, observedAt, shifts, timeZone]);
-  const day = dayHours(shifts, observedAt);
+  const day = dayHours(shifts, observedAt, CHART_SPAN_HOURS);
   if (!day) return null;
   const { c, locale } = w;
   // The one time format (Nov 23, 2026): "7:00 AM", kept whole (it was "7 AM").
   const hourText = (at: number) => keepWhole(formatClockTime(at, timeZone, locale));
   const max = Math.max(1, day.peak.people);
-  // A label under the first hour, then every fourth (every fifth on a long day), so the labels never touch. Nov 23, 2026:
-  // the one time format ("11:00 AM") is about three bars wide on a 320px phone, so the three hours either side of "Now"
-  // and the last three bars carry none.
-  const every = day.hours.length > 15 ? 5 : 4;
-  const nowAt = day.hours.findIndex(hour => hour.state === "now");
+  // Two hours per bar (Dec 2, 2026): a label under the first bar, then every second, so the labels never touch ("11:00
+  // AM" is about two bars wide in the Owner's desktop column). The last bar carries none, and a label that meets "Now" is
+  // hidden where it is measured (data-collides-with-now).
   return <div className="b-tdy">
     <div className="b-kv">
       <div><b className="c-num">{day.people}</b><span>{day.people === 1 ? c.person : c.personMany}</span></div>
       <div><b className="c-num">{durationTotal(day.minutes).replace(" ", "\u00a0")}</b><span>{c.scheduled}</span></div>
-      <div><b className="c-num">{day.peak.people}</b><span>{c.peak(hourText(day.peak.at))}</span></div>
     </div>
     <p className="b-days-cap">{c.byHour}</p>
     <div ref={chartRef} className="staff-chart"><div className="staff-chart__in" style={{ "--n": day.hours.length } as CSSProperties}>
     <div className="b-tdy-bars" role="group" style={{ "--n": day.hours.length } as CSSProperties}
       aria-label={c.byHour}>
-      {day.hours.map(hour => <button key={hour.at} type="button" className="staff-hour" data-state={hour.state} aria-label={`${hourText(hour.at)}${hour.state === "now" ? ` · ${c.now}` : ""} · ${hour.people} ${hour.people === 1 ? c.person : c.personMany}`} onClick={() => onSelectHour(hour.at)}><i aria-hidden="true" style={{height: `${Math.max(6, Math.round(hour.people / max * 100))}%`}} /></button>)}
+      {day.hours.map(hour => <button key={hour.at} type="button" className="staff-hour" data-state={hour.state} aria-label={`${hourText(hour.at)} – ${hourText(hour.end)}${hour.state === "now" ? ` · ${c.now}` : ""} · ${hour.people} ${hour.people === 1 ? c.person : c.personMany}`} onClick={() => onSelectHour(hour.at, (hour.end - hour.at) / HOUR)}><i aria-hidden="true" style={{height: `${Math.max(6, Math.round(hour.people / max * 100))}%`}} /></button>)}
     </div>
     <div ref={labelsRef} className="b-tdy-l" aria-hidden="true" style={{ "--n": day.hours.length } as CSSProperties}>
       {day.hours.map((hour, index) => <span key={hour.at} data-state={hour.state}>{hour.state === "now" ? c.now
-        : index % every === 0 && index < day.hours.length - 3 && (nowAt < 0 || Math.abs(index - nowAt) > 3) ? hourText(hour.at) : ""}</span>)}
+        : index % 2 === 0 && index < day.hours.length - 1 ? hourText(hour.at) : ""}</span>)}
     </div>
     </div></div>
   </div>;

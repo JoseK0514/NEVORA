@@ -5,6 +5,7 @@ import {useEffect,useRef,useState,type FormEvent,type ReactNode} from 'react';
 import type {CreateEmployeeWithAccessCommand,EmployeeCoreAccessCommand,EmployeeCoreAccessResult} from '@/lib/company-access/model';
 import {EMPLOYMENT_DATE_FIELDS} from '@/lib/employment-dates';
 import {BButtonLink,BState} from '../owner-b/b-kit';
+import {CorpRow} from '../corp/corp';
 import {readEmployeeResult} from './commands';
 import styles from './company-access.module.css';
 import {accessCopy,commandMessage,type AccessLang} from './access-copy';
@@ -19,8 +20,13 @@ export type EmployeeSavedState={title:(names:{first:string;last:string})=>string
  quiet?:{label:string;href:string};
  /** The result ends the flow: the kit's page finish (56px mark, centred, the next step as the one filled button). */
  finish?:boolean;
+ /** Wave 2 (Jose, Dec 2, 2026, review finding 15): a finish that lists what is left to do, as rows under the line. With
+  * steps, `next` and `quiet` are the two quiet links under them and the finish has no filled button. */
+ steps?:{label:string;list:(receipt:Saved)=>EmployeeNextStep[]};
  /** The result stands on the canvas, not in a form sheet: its own card class. */
  className?:string};
+/** One next step on the finish: a row that opens the existing flow for this person. */
+export type EmployeeNextStep={href:string;title:string;detail:string;icon:ReactNode};
 type FieldRefusal={field:string;message:string};
 /** The date fields the server can refuse by name (the inputs share the command's field names). */
 const REFUSABLE=new Set<string>(EMPLOYMENT_DATE_FIELDS);
@@ -34,13 +40,19 @@ const fieldWords=(message:string)=>message.trim().replace(/\.$/,'');
 export function EmployeeSavedBlock({id,done,names,receipt}:{id?:string;done:EmployeeSavedState;names:{first:string;last:string};receipt:Saved}){
  const title=useRef<HTMLElement>(null);
  useEffect(()=>{title.current?.focus();},[]);
- const next=done.next(receipt),quiet=done.quiet;
+ const next=done.next(receipt),quiet=done.quiet,steps=done.finish?done.steps?.list(receipt)??[]:[];
  // eslint-disable-next-line next-preserved/no-html-link-for-pages -- a full load on purpose: the same route must start empty
  const second=quiet?<a className="b-done__quiet" href={quiet.href}>{quiet.label}</a>:null;
+ // Wave 2 (finding 15): the steps are rows (icon, title, one line, chevron), each opening the flow it names; the profile
+ // and Add another stay as two quiet links under them, so no step looks like the only way on.
+ const stepList=steps.length?<ul className={`c-rows ${styles.nextSteps}`} aria-label={done.steps?.label}>
+  {steps.map(step=><li key={step.href}><CorpRow href={step.href} bold icon={step.icon} title={step.title} detail={step.detail} chevron/></li>)}
+ </ul>:null;
  return <section className={`c-card c-teamform-done${done.finish?` ${styles.finish}`:''}${done.className?` ${done.className}`:''}`} aria-labelledby={id?`${id}-done`:undefined}>
   <BState kind="done" size={done.finish?'finish':undefined} heading titleRef={title} title={<span id={id?`${id}-done`:undefined}>{done.title(names)}</span>} line={done.line}
-   action={done.finish?{href:next.href,label:next.label}:undefined} quiet={done.finish?second:undefined}>
-   {done.finish?null:<div className={`b-state-actions ${styles.doneActs}`}><BButtonLink href={next.href} kind="ghost">{next.label}</BButtonLink>{second}</div>}
+   action={done.finish&&!stepList?{href:next.href,label:next.label}:undefined}
+   quiet={done.finish?stepList?<div className={styles.finishLinks}><Link className="b-done__quiet" href={next.href}>{next.label}</Link>{second}</div>:second:undefined}>
+   {done.finish?stepList:<div className={`b-state-actions ${styles.doneActs}`}><BButtonLink href={next.href} kind="ghost">{next.label}</BButtonLink>{second}</div>}
   </BState>
  </section>;
 }

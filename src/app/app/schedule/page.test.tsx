@@ -181,7 +181,7 @@ it('Add shift preserves the selected second-location destination',async()=>{
 
 it('forged acknowledged query does not manufacture success without canonical receipt',async()=>{const output=renderToStaticMarkup(await SchedulePage({searchParams:Promise.resolve({week:'2026-10-05',acknowledged:'1'})}));expect(output).not.toContain('Schedule confirmed.');});
 
-const operationalPageFixture=rs.hoisted(()=>({denied:false,scoped:false,publish:false}));
+const operationalPageFixture=rs.hoisted(()=>({denied:false,scoped:false,publish:false,draft:false}));
 rs.mock('@/lib/workforce/authority.server',()=>({listWorkforcePermissions:async()=>({access:{},permissions:operationalPageFixture.publish?[{locationId:'main',permission:'PUBLISH_SCHEDULE'}]:[]})}));
 rs.mock('@/lib/company-access/operational-scope.server',()=>({isOperationalAuthorizationError:()=>false,readOperationalAuthority:async()=>({state:'ready',authority:'fixture',observedAt:'2026-10-14T12:00:00Z',validForMs:15000,locations:[{id:'main',name:'Managed location',shortName:'Managed'}],scope:{mode:operationalPageFixture.scoped?'LOCATIONS':'COMPANY',locationIds:operationalPageFixture.scoped?['loc']:[]}}),withOperationalCompany:async(_proof:unknown,load:()=>Promise<unknown>)=>operationalPageFixture.denied?{state:'unavailable',reason:'access_denied'}:{state:'ready',data:await load(),authority:'fixture',observedAt:'2026-10-14T12:00:00Z',validForMs:15000}}));
 // Composition only; mounted body lifetime is covered by the browser harness.
@@ -190,13 +190,23 @@ rs.mock('@/lib/data/coverage-repair.server', () => ({readScopedCoverageGaps: asy
  data:[{id:'local-gap',title:'Coverage gap at Managed location',detail:'8:00 AM–9:00 AM',href:`/app/schedule/coverage?repair=local&date=${weekStart}&start=08:00&end=09:00&locationId=loc`}],
 })}));
 rs.mock('@/components/company-access/scoped-read-frame',()=>({ScopedReadFrame:({children,unavailable}:{children?:React.ReactNode;unavailable?:React.ReactNode})=>children??unavailable??null}));
-beforeEach(()=>{operationalPageFixture.denied=false;operationalPageFixture.scoped=false;operationalPageFixture.publish=false;});
+beforeEach(()=>{operationalPageFixture.denied=false;operationalPageFixture.scoped=false;operationalPageFixture.publish=false;operationalPageFixture.draft=false;});
 
 // QA A3-05 (Nov 21, 2026): a location Manager holding Publish schedules had no way to publish from the schedule.
 it('a location Manager with Publish schedules gets Publish; one without it gets no publish control (Phase 2, Nov 22, 2026)',async()=>{
  f.role='MANAGER';operationalPageFixture.scoped=true;operationalPageFixture.publish=true;
+ // Dec 2, 2026 (Jose): one highlighted action per week state. A week with drafts leads with Publish (white on the band)…
+ operationalPageFixture.draft=true;
+ const drafted=await html();
+ expect(drafted).toMatch(/<a[^>]*href="\/app\/schedule\/publish\?week=[^"]+"[^>]*>Publish<\/a>/);
+ expect(drafted).toMatch(/class="b-btn b-btn--white"[^>]*>Publish<\/a>/);
+ // …and a published week keeps the publish review one tap away under "…", with nothing highlighted.
+ operationalPageFixture.draft=false;
  const granted=await html();
- expect(granted).toMatch(/<a[^>]*href="\/app\/schedule\/publish\?week=[^"]+"[^>]*>Publish<\/a>/);
+ expect(granted).not.toMatch(/>Publish<\/a>/);
+ expect(granted).toMatch(/<a class="nevora-action-menu-item" href="\/app\/schedule\/publish\?week=[^"]+"><strong>Review published schedule<\/strong><\/a>/);
+ expect(granted).toContain('<strong>Set shifts needed</strong>');
+ expect(granted).not.toContain('Build week');
  expect(granted).toContain('Add shift');
  operationalPageFixture.publish=false;
  const plain=await html();
@@ -221,7 +231,7 @@ it('a one-location Manager sees the place once, as text, and one Add shift per l
 it('company denial withholds global schedule rows and all editing controls',async()=>{f.role='MANAGER';operationalPageFixture.denied=true;const output=await html();expect(output).toContain('Company-wide access needed');expect(output).not.toContain('Add shift');expect(output).not.toContain('Publish');expect(f.managerReads).not.toHaveBeenCalled();});
 it('an operational company denial does not remove the Employee self schedule',async()=>{operationalPageFixture.denied=true;const output=await html();expect(output).toContain('c-esched');expect(output).toContain('aria-label="Days in this week"');expect(output).not.toContain('Company-wide access needed');expect(f.managerReads).not.toHaveBeenCalled();});
 
-rs.mock('@/lib/company-access/operational-read.server',()=>({readSchedulePendingChanges:async()=>f.pending?{state:'ready',data:f.pending}:{state:'unavailable',reason:'read_failed'},readOperationalSchedule:async(_proof:unknown,query:{weekStart:string;locationId?:string})=>({state:'ready',authority:'fixture',observedAt:'2026-10-14T12:00:00Z',validForMs:15000,coverage:{kind:'LOCATIONS',locationIds:['loc']},data:{weekStart:query.weekStart,selectedLocationId:query.locationId??null,locations:[{id:'loc',name:'Managed location',shortName:'Managed',active:true}],shifts:[{id:'local-shift',scheduleId:'local-week',employeeId:'local',employeeName:'Local Shift',locationId:'loc',date:'2026-10-05',startTime:'08:00',endTime:'12:00',positionName:'Recorded position',isDesignatedLead:false,isCalloutApproved:false,scheduleStatus:'PUBLISHED'}],roster:[],companyControls:{state:'requires_company'}}})}));
+rs.mock('@/lib/company-access/operational-read.server',()=>({readSchedulePendingChanges:async()=>f.pending?{state:'ready',data:f.pending}:{state:'unavailable',reason:'read_failed'},readOperationalSchedule:async(_proof:unknown,query:{weekStart:string;locationId?:string})=>({state:'ready',authority:'fixture',observedAt:'2026-10-14T12:00:00Z',validForMs:15000,coverage:{kind:'LOCATIONS',locationIds:['loc']},data:{weekStart:query.weekStart,selectedLocationId:query.locationId??null,locations:[{id:'loc',name:'Managed location',shortName:'Managed',active:true}],shifts:[{id:'local-shift',scheduleId:'local-week',employeeId:'local',employeeName:'Local Shift',locationId:'loc',date:'2026-10-05',startTime:'08:00',endTime:'12:00',positionName:'Recorded position',isDesignatedLead:false,isCalloutApproved:false,scheduleStatus:operationalPageFixture.draft?'DRAFT':'PUBLISHED'}],roster:[],companyControls:{state:'requires_company'}}})}));
 it('uses the actual scoped schedule DTO without loading the canonical full roster',async()=>{f.role='MANAGER';operationalPageFixture.scoped=true;const output=await html();expect(output).toContain('Local Shift');expect(output).toContain('Recorded position');const future=renderToStaticMarkup(await SchedulePage({searchParams:Promise.resolve({week:'2030-10-07'})}));expect(future).toContain('/app/schedule/coverage?repair=local&amp;date=2030-10-07');expect(future).toContain('aria-label="Fill the open shift');expect(output).not.toContain('Build and publish');expect(output).not.toContain('Copy previous week');expect(f.managerReads).not.toHaveBeenCalled();});
 
 // G27 (Nov 23, 2026): after a save the scoped Schedule opens on the saved day (`day=` from the actions' redirect), on the
@@ -450,6 +460,45 @@ it('the company phone band offers Add shift for a populated week and Publish whe
  f.pending=moved();
  expect(await page({})).toMatch(/class="c-sched-week-tasks">[\s\S]*?Publish changes</);
 });
+// Dec 2, 2026 (Jose; findings 11 and 38): one highlighted action per week state, and "Build week" is "Set shifts needed"
+// under "…". The phone's row holds the one solid action; the desktop band draws it white and the rest glass.
+it('leads each week state with one action: Fill the week, Publish, or nothing once published',async()=>{
+ const settled=()=>({...moved(),hasPendingChanges:false,pendingCount:0,locations:[],changes:[],changedShiftIds:[]});
+ const tasks=(out:string)=>out.match(/<div class="c-sched-week-tasks">[\s\S]*?<\/div>/)?.[0]??'';
+ const desktop=(out:string)=>out.slice(out.indexOf('<span class="c-sched-actions">'),out.indexOf('</header>'));
+ const phoneMenu=(out:string)=>out.slice(out.indexOf('id="b-schedule-more-actions"'),out.indexOf('</div></div>',out.indexOf('id="b-schedule-more-actions"')));
+ f.role='OWNER';f.locations=[{id:'main',shortName:'Main Office'}];f.employees=[{id:'worker',active:true,firstName:'Fictional',lastName:'Worker',role:'EMPLOYEE'}];
+ // Nothing planned: Fill the week is the one solid action, and no "Review schedule" on an empty week.
+ f.statuses=[{locationId:'main',status:'NONE'}];f.shifts=[];f.pending=settled();
+ const empty=await page({});
+ expect(tasks(empty)).toContain('class="b-btn b-btn--teal fw-open"');
+ expect(tasks(empty)).not.toMatch(/c-btn/);
+ expect(desktop(empty)).toContain('class="b-btn b-btn--white fw-open"');
+ expect(empty).not.toContain('Review schedule');
+ expect(empty).not.toContain('Review published schedule');
+ expect(empty).not.toContain('Build week');
+ expect(empty).toContain('<strong>Set shifts needed</strong>');
+ expect(empty).not.toMatch(/class="c-sched-week-tasks">[^]*?Set shifts needed/);
+ // Drafts: Publish leads; Fill the week stays beside it, quiet.
+ f.statuses=[{locationId:'main',status:'DRAFT'}];
+ f.shifts=[{id:'d1',employeeId:'worker',locationId:'main',date:'2026-10-05',startTime:'06:00',endTime:'14:00',scheduleStatus:'DRAFT'}];
+ const draft=await page({});
+ expect(tasks(draft)).toMatch(/^<div class="c-sched-week-tasks"><a [^>]*class="c-btn c-btn--sm">Publish<\/a><button [^>]*class="b-btn b-btn--ghost fw-open"/);
+ expect(desktop(draft)).toContain('class="b-btn b-btn--glass fw-open"');
+ expect(desktop(draft)).not.toContain('b-btn--white');
+ // Published: no highlighted action. The phone has no row; Fill the week is in its "…" menu, and the desktop band keeps
+ // it as glass beside a glass Add shift.
+ f.statuses=[{locationId:'main',status:'PUBLISHED'}];f.shifts=[{...f.shifts[0],scheduleStatus:'PUBLISHED'}];
+ const published=await page({});
+ expect(published).not.toContain('class="c-sched-week-tasks"');
+ expect(phoneMenu(published)).toMatch(/<button type="button" class="nevora-action-menu-item" aria-haspopup="dialog"><strong>Fill the week<\/strong><\/button>/);
+ expect(phoneMenu(published)).toContain('Review published schedule');
+ expect(desktop(published)).toContain('class="b-btn b-btn--glass fw-open"');
+ expect(desktop(published)).not.toMatch(/b-btn--white|class="c-btn c-btn--sm"/);
+ // Spanish names the menu row for what it makes.
+ languageFixture.failed=true;languageFixture.cookies.set('nv-portal-lang','es');
+ expect(await page({})).toContain('<strong>Definir turnos necesarios</strong>');
+});
 it('opens settings for the current week and keeps the selected roster available there',async()=>{
  f.role='OWNER';f.locations=[{id:'main',shortName:'Main Office'}];
  const links=renderedLinks(await html(), '/app/schedule/settings');
@@ -508,6 +557,9 @@ it('keeps By person and the selected location when moving to another schedule we
 
 it('keeps the selected roster view when opening an editor or changing location',async()=>{
  f.role='OWNER';f.locations=[{id:'west',shortName:'West Office'},{id:'east',shortName:'East Office'}];
+ // A drafted week, so Publish is on the page (Dec 2, 2026: an empty week has no publish or review link).
+ f.statuses=[{locationId:'west',status:'DRAFT'}];
+ f.shifts=[{id:'d1',employeeId:'worker',locationId:'west',date:'2026-10-05',startTime:'06:00',endTime:'14:00',scheduleStatus:'DRAFT'}];
  const output=await page({by:'person',location:'west'});
  const expected='/app/schedule?week=2026-10-05&location=west&by=person';
  for(const path of ['/app/schedule/new','/app/schedule/templates','/app/schedule/settings','/app/schedule/publish']){

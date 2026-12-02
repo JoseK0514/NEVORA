@@ -6,7 +6,7 @@ const m = rs.hoisted(() => ({
   actorId: "actor", actorRole: "MANAGER", active: true, offboarding: rs.fn(),
   employeeRole: "EMPLOYEE", payTools: false,
   profileUnavailable:false, invitation:rs.fn(), hours:rs.fn(), scoped:rs.fn(), profileOptions:[] as unknown[],
-  clockerAccess:rs.fn(), redirected:[] as string[],
+  clockerAccess:rs.fn(), redirected:[] as string[], pin:rs.fn(),
   lang: 'en' as 'en' | 'es',
 }));
 rs.mock('@/lib/workspace-presentation/current.server', () => ({ moduleEnabled: async (id: string) => id === 'payStatements' && m.payTools }));
@@ -23,6 +23,8 @@ rs.mock("next/navigation", () => ({
   redirect: (to: string) => { m.redirected.push(to); throw new Error("redirect " + to); },
 }));
 rs.mock("@/lib/clocker/location-access.server", () => ({ readClockerLocationAccess: m.clockerAccess }));
+// The page's own PIN read; by default it fails, as it did here before it was mocked (no PIN line, no PIN value).
+rs.mock("@/lib/clocker/pins.server", () => ({ readEmployeeClockerPin: m.pin }));
 rs.mock("@/components/team/clocker-location-access", () => ({
   ClockerLocationSheet: ({ employeeId, baseline }: { employeeId: string; baseline: { mode: string } }) => createElement("div", { "data-testid": "clocker-sheet", "data-employee": employeeId, "data-mode": baseline.mode }),
   ClockerLocationReturnFocus: () => null,
@@ -86,6 +88,7 @@ beforeEach(() => {
   m.actorRole = "MANAGER";
   m.employeeRole = "EMPLOYEE";
   m.redirected = [];
+  m.pin.mockReset().mockRejectedValue(new Error("fictional PIN read failure"));
   m.clockerAccess.mockReset().mockResolvedValue({ employeeId: "worker", mode: "ASSIGNED", locationIds: [], updatedAt: "2026-11-24T12:00:00.000000Z" });
   m.lang = 'en';
   m.hours.mockReset().mockResolvedValue({state:'ready',authority:'fixture',observedAt:'2026-10-14T12:00:00Z',validForMs:15000,coverage:{kind:'COMPANY',locationIds:[]},
@@ -188,6 +191,33 @@ it("allows an Owner to manage another Owner", async () => {
     await EmployeeProfilePage({ params: Promise.resolve({ employeeId: "worker" }), searchParams: Promise.resolve({ edit: "1" }) }),
   );
   expect(html).toContain('data-testid="employee-core-form"');
+});
+
+// Wave 2 (Jose, Dec 2, 2026; review finding 15): a missing Clocker PIN is said near the top, beside the sign-in state.
+it('says "No Clocker PIN yet" under the name for an Owner, from the page’s own PIN read, in both languages',async()=>{
+ const overview=async()=>renderToStaticMarkup(await EmployeeProfilePage({params:Promise.resolve({employeeId:'worker'})}));
+ m.actorRole='OWNER';m.pin.mockResolvedValue({employeeId:'worker',configured:false,version:0});
+ let html=await overview();
+ expect(html).toContain('<span class="c-title__sub">Not invited yet · No Clocker PIN yet</span>');
+ expect(html).toContain('<p class="c-phone-sub">Not invited yet · No Clocker PIN yet</p>');
+ // The Access row still names both, as before.
+ expect(html).toMatch(/Access and sign-in<\/span><span class="c-row__detail"><span>Not invited yet · No Clocker PIN yet</);
+ m.lang='es';
+ expect(await overview()).toContain('<span class="c-title__sub">Aún sin invitar · Aún sin PIN de Clocker</span>');
+ m.lang='en';
+ // With a PIN, or when the PIN read fails, the line says only where sign-in stands.
+ m.pin.mockResolvedValue({employeeId:'worker',configured:true,version:1});
+ expect(await overview()).toContain('<span class="c-title__sub">Not invited yet</span>');
+ m.pin.mockRejectedValue(new Error('fictional PIN read failure'));
+ html=await overview();
+ expect(html).toContain('<span class="c-title__sub">Not invited yet</span>');
+ expect(html).not.toContain('No Clocker PIN yet');
+ // A Manager's page reads no PIN and says nothing about it; nor does an Owner's page about another Owner.
+ m.pin.mockResolvedValue({employeeId:'worker',configured:false,version:0});
+ m.actorRole='MANAGER';
+ expect(await overview()).not.toContain('No Clocker PIN yet');
+ m.actorRole='OWNER';m.employeeRole='OWNER';
+ expect(await overview()).not.toContain('No Clocker PIN yet');
 });
 
 it('links only an Owner managing a non-Owner employee to the separate Clocker PIN screen',async()=>{

@@ -183,7 +183,7 @@ describe("Direction B phone screen (Owner and Manager Home)", () => {
     const shifts = [shift("a", "clocked_in"), ...quiet];
     for (const registered of [true, undefined, false]) {
       const out = phone({ today: { ...today(shifts), ...(registered === undefined ? {} : { clockerRegistered: registered }) } as Today, setup: <span>setup</span> });
-      expect(out).toContain('<a href="/app?view=attendance" class="b-live__a"><span class="b-live__l"><span class="b-dot b-dot--live" aria-hidden="true"></span>Clocked in</span><span class="b-sr">\u00a0</span><span class="b-live__v">1<small>/3</small></span>');
+      expect(out).toContain('<a href="/app?view=attendance" class="b-live__a"><span class="b-live__l"><span class="b-dot b-dot--live" aria-hidden="true"></span>Clocked in</span><span class="b-sr">\u00a0</span><span class="b-live__v">1<small> <span class="b-home-of">of\u00a03 on\u00a0shift\u00a0now</span></small></span>');
       expect(out).not.toContain(">Time clock<");
       expect(out).not.toContain("Not set up");
     }
@@ -324,7 +324,7 @@ describe("Direction B phone screen (Owner and Manager Home)", () => {
     // people on the clock.
     expect(card.slice(card.indexOf('aria-label="On now"')).match(/<li class="b-li">/g)).toHaveLength(2);
     expect(card).toContain('<h2 id="b-home-on-h">Today</h2>');
-    expect(card).toContain("People scheduled by hour");
+    expect(card).toContain("People scheduled, two hours per bar");
     // The row's name is its visible text (no aria-label that differs from it).
     expect(card.match(/<button type="button" class="b-row b-row--link"/g)).toHaveLength(2);
     expect(card).toContain('class="staff-hour"');

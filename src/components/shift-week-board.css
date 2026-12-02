@@ -26,6 +26,9 @@
   .swb-p .swb-p__details { display: grid; flex: 1 1 auto; min-width: 0; justify-items: start; gap: 2px; }
   .swb-p .swb-p__name { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
   .swb-p .swb-p__details .b-chip { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+  /* Finding 13 (Dec 2, 2026, Wave 2): the tile's own hours, as a quieter second line under the name. A range breaks
+   * only after its dash (keepWhole), so "8:00 AM –" / "2:00 PM" stacks in a narrow tile instead of splitting a time. */
+  .swb-p .swb-p__time { max-width: 100%; color: var(--b-ink2); font-size: var(--b-fs-caption, 0.78125rem); line-height: var(--b-lh-caption, 1rem); font-weight: 500; white-space: normal; }
   .swb-p .b-av { --s: 24px; flex: none; }
   .swb-p--draft { box-shadow: inset 0 0 0 1.5px var(--b-teal-edge); background: var(--b-btn-surface); }
   .swb-open { display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 8px; border: 1.5px dashed var(--b-amber-solid); border-radius: var(--b-radius-btn); background: var(--b-amber-50); color: var(--b-amber); font-size: 0.8125rem; font-weight: 600; text-decoration: none; }

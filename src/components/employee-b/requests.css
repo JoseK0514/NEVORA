@@ -270,3 +270,9 @@
 .eb-history-filter { padding: var(--b-space-16); }
 .eb-history-filters { display: flex; align-items: center; flex-wrap: wrap; gap: var(--b-space-8); margin-top: var(--b-space-8); }
 .eb-history-filters input { min-height: 44px; max-width: 100%; padding-inline: var(--b-space-12); }
+
+/* Wave 2 (finding 41): Decided and Shift requests sit in one box (.eb-reqside), so the desktop grid can give them one
+ * column without row spans. Everywhere it stacks its cards with the stack's own gap, so phones look the same. */
+@layer nv-b {
+  html body .app-shell[data-nv-b] .b-stack > .eb-reqside { display: flex !important; flex-direction: column !important; gap: inherit !important; min-width: 0 !important; }
+}

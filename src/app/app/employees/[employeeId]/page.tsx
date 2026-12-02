@@ -142,6 +142,9 @@ export default async function EmployeeProfilePage({
     : invitation.invitation?.state === "EXPIRED" ? t.invitationExpired : t.notInvited;
   const signInOpen = signIn && signIn !== t.signInActive ? signIn : null;
   const pinOpen = pinShown && pin && !pin.configured ? t.noPin : null;
+  // Wave 2 (Jose, Dec 2, 2026; review finding 15): a missing Clocker PIN is said near the top, beside the sign-in state
+  // ("Not invited yet · No Clocker PIN yet"), from the PIN read the page already makes. A failed read says nothing here.
+  const topLine = [signIn, pinOpen].filter(Boolean).join(" · ") || null;
   // The person's hours as figures. Phase 8 (a.md #31): the scheduled figures are null when the schedule read was not
   // complete, so a dash would read as "none"; the row says the figure isn't available and why. Worked time keeps the dash.
   const minutes = (value: number | null) => value === null ? CORP_NO_VALUE : durationSentence(value, "0 h");
@@ -158,8 +161,8 @@ export default async function EmployeeProfilePage({
     <TeamLiveProvider>
     <CorpPage className="c-person c-page--narrow" labelledBy="person-title">
       <TeamProfileBack><CorpNav back={{ href: "/app/employees", label: t.team }} title={name} titleId="person-nav-title" right={canManageCore ? <Link href={`${base}?edit=1`}>{t.edit}</Link> : undefined} phoneOnly /></TeamProfileBack>
-      <CorpTitle id="person-title" title={name} sub={signIn ?? undefined} wide actions={canManageCore ? <CorpButtonLink href={`${base}?edit=1`} kind="secondary" size="sm">{t.edit}</CorpButtonLink> : undefined} />
-      {signIn ? <p className="c-phone-sub">{signIn}</p> : null}
+      <CorpTitle id="person-title" title={name} sub={topLine ?? undefined} wide actions={canManageCore ? <CorpButtonLink href={`${base}?edit=1`} kind="secondary" size="sm">{t.edit}</CorpButtonLink> : undefined} />
+      {topLine ? <p className="c-phone-sub">{topLine}</p> : null}
       {/* Owner premium R7: what they do and where first; the employee ID moves to the detail line, and their state is grey
         words beside it (R3), not a header or a pill. */}
       <CorpCard id="person-who" ariaLabel={name}>

@@ -1,6 +1,7 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { CircleIcon } from "@phosphor-icons/react/dist/ssr/Circle";
+import { CaretDownIcon } from "@phosphor-icons/react/dist/ssr/CaretDown";
 import { BCard, BChip, BDoneMark, BList, BRow, BState } from "@/components/owner-b/b-kit";
 import { activationCopy } from "@/lib/activation/copy";
 import type { FirstWeekProgress, FirstWeekStepId } from "@/lib/activation/first-week";
@@ -15,9 +16,9 @@ export type SetupLang = "en" | "es";
 type Load = { state: "loading" } | { state: "ready"; progress: FirstWeekProgress } | { state: "unavailable" | "signed_out" | "hidden" };
 
 const words = {
-  en: { count: (done: number, total: number) => `${done} of ${total} complete`, next: "Next step", completedSteps: "Completed steps", locationAndRules: activationCopy.en.steps.LOCATION_AND_RULES, busy: "Loading setup progress", unavailableTitle: "Setup progress is unavailable right now",
+  en: { count: (done: number, total: number) => `${done} of ${total} complete`, next: "Next step", nextIs: (step: string) => `Next: ${step}`, completedSteps: "Completed steps", locationAndRules: activationCopy.en.steps.LOCATION_AND_RULES, busy: "Loading setup progress", unavailableTitle: "Setup progress is unavailable right now",
     tryAgain: "Try again", checking: "Checking…", signedOut: "Your session ended. Sign in again to see your setup progress.", signIn: "Sign in" },
-  es: { count: (done: number, total: number) => `${done} de ${total} ${total === 1 ? "paso" : "pasos"} ${done === 1 ? "completado" : "completados"}`, next: "Próximo paso", completedSteps: "Pasos completados", locationAndRules: "Configura localidades y reglas de personal",
+  es: { count: (done: number, total: number) => `${done} de ${total} ${total === 1 ? "paso" : "pasos"} ${done === 1 ? "completado" : "completados"}`, next: "Próximo paso", nextIs: (step: string) => `Próximo: ${step}`, completedSteps: "Pasos completados", locationAndRules: "Configura localidades y reglas de personal",
     busy: "Cargando el progreso de la configuración", unavailableTitle: "El progreso no está disponible ahora", tryAgain: "Intentar de nuevo", checking: "Verificando…",
     signedOut: "Tu sesión terminó. Inicia sesión de nuevo para ver el progreso de la configuración.", signIn: "Iniciar sesión" },
 };
@@ -56,8 +57,21 @@ async function read(signal?: AbortSignal): Promise<Load> {
   }
 }
 
-export function FirstWeekSetupCard({ lang = "en", initial }: { lang?: SetupLang; initial?: Load }) {
+/** Dec 2 UX review (finding 3): phones are below 768px (the kit's phone width). The server and the first render say
+ * "not a phone"; the card's progress arrives after that, from its own read, so nothing changes shape on hydration. */
+const PHONE = "(max-width: 767px)";
+const subscribePhone = (notify: () => void) => {
+  const query = window.matchMedia(PHONE);
+  query.addEventListener("change", notify);
+  return () => query.removeEventListener("change", notify);
+};
+const usePhone = () => useSyncExternalStore(subscribePhone, () => window.matchMedia(PHONE).matches, () => false);
+
+export function FirstWeekSetupCard({ lang = "en", initial, fold }: { lang?: SetupLang; initial?: Load;
+  /** Tests: draw the phone's folded card (or not) whatever the width. */
+  fold?: boolean }) {
   const t = activationCopy[lang], w = words[lang];
+  const phone = usePhone();
   const [load, setLoad] = useState<Load>(initial ?? { state: "loading" });
   const [retrying, setRetrying] = useState(false);
   const inflight = useRef<AbortController | null>(null);
@@ -117,14 +131,35 @@ export function FirstWeekSetupCard({ lang = "en", initial }: { lang?: SetupLang;
       title={title} sub={next ? w.next : undefined}
       chip={done ? <BChip tone="green">{t.complete}</BChip> : next ? null : <BChip tone="grey">{t.pending}</BChip>} />;
   }
-  return <BCard id="fw-setup" title={t.checklist} meta={<span className="fw-count">{w.count(progress.completedCount, total)}</span>}>
-    <div className="fw-track" role="progressbar" aria-label={t.checklist} aria-valuemin={0} aria-valuemax={total} aria-valuenow={progress.completedCount} aria-valuetext={w.count(progress.completedCount, total)}>
+  const track = <div className="fw-track" role="progressbar" aria-label={t.checklist} aria-valuemin={0} aria-valuemax={total} aria-valuenow={progress.completedCount} aria-valuetext={w.count(progress.completedCount, total)}>
       {progress.steps.map((step, index) => <span key={step.id} className="fw-track__seg" data-done={index < progress.completedCount || undefined} />)}
-    </div>
+    </div>;
+  const steps = <>
+    {track}
     <BList label={t.checklist}>{remaining.map(stepRow)}</BList>
     {completed.length > 0 && <details className="fw-completed">
       <summary>{w.completedSteps}</summary>
       <BList label={w.completedSteps}>{completed.map(stepRow)}</BList>
     </details>}
+  </>;
+  // Dec 2 decisions (Jose): on a phone, setup that has started folds to one row (the count and the next step), so Things
+  // to do and Today stay near the top; the row opens to the same track and steps. Tablets and desktop keep the card.
+  const nextStep = progress.steps.find(step => step.id === progress.nextStep);
+  if ((fold ?? phone) && progress.completedCount > 0 && nextStep) {
+    const nextTitle = nextStep.id === "LOCATION_AND_RULES" ? w.locationAndRules : t.steps[nextStep.id];
+    return <BCard id="fw-setup" label={t.checklist}>
+      <details className="fw-fold">
+        <summary className="fw-fold__s">
+          <span className="fw-mark" data-next="" aria-hidden="true"><CircleIcon weight="bold" /></span>
+          <span className="fw-fold__tx"><span className="fw-fold__t">{t.checklist}</span>
+            <span className="fw-fold__d">{w.count(progress.completedCount, total)} · {w.nextIs(nextTitle)}</span></span>
+          <CaretDownIcon className="fw-fold__caret" size={16} weight="bold" aria-hidden="true" />
+        </summary>
+        {steps}
+      </details>
+    </BCard>;
+  }
+  return <BCard id="fw-setup" title={t.checklist} meta={<span className="fw-count">{w.count(progress.completedCount, total)}</span>}>
+    {steps}
   </BCard>;
 }

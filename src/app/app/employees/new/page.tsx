@@ -8,7 +8,8 @@ import {requireSessionMutationProof} from '@/lib/auth/session';
 import { CorpPage } from "@/components/corp/corp";
 import { SheetMarker } from "@/components/team/team-forms";
 import { MANAGER_ROLES, requireRoles } from "@/lib/auth/permissions";
-import { listLocations } from "@/lib/data/employees";
+import { listEmployees, listLocations } from "@/lib/data/employees";
+import { suggestNextEmployeeId } from "@/components/company-access/next-employee-id";
 import { listPositions } from "@/lib/data/positions";
 import { getWorkspace } from "@/lib/data/workspaces";
 import { christmasBonusApplies } from "@/lib/reports/christmas-bonus";
@@ -30,16 +31,19 @@ export default async function NewEmployeePage({
   const session = await requireRoles(MANAGER_ROLES);
   const params=await searchParams;
   const t=EMPLOYEES_COPY[await readPageLang()];
-  const source=await withOperationalCompany(await requireSessionMutationProof(),()=>Promise.all([listLocations(),listPositions(),moduleEnabled("payStatements").then(on=>on && getWorkspace().then(workspace=>christmasBonusApplies(workspace.timeZone)).catch(()=>false))]));
+  const source=await withOperationalCompany(await requireSessionMutationProof(),()=>Promise.all([listLocations(),listPositions(),moduleEnabled("payStatements").then(on=>on && getWorkspace().then(workspace=>christmasBonusApplies(workspace.timeZone)).catch(()=>false)),
+    // Wave 2 (Jose, Dec 2, 2026): the next Employee ID, from everyone but Owners (their sign-in IDs, such as "OWNER-1", aren't
+    // part of the numbering). A failed read leaves the field blank, as before.
+    listEmployees().then(employees=>suggestNextEmployeeId(employees.filter(employee=>employee.role!=="OWNER").map(employee=>employee.id))).catch(()=>undefined)]));
   if(source.state==='unavailable')return <OperationalUnavailable lang={await readPageLang()} title={t.addUnavailable} reason={source.reason}/>;
-  const [locations,positions,bonusApplies]=source.data;
+  const [locations,positions,bonusApplies,suggestedId]=source.data;
   const activeLocations = locations.filter((location) => location.active);
 
   // Release 1 (boards O-AddEmployee, O-AddEmployeePay): a sheet in two steps; the form carries its own header.
   return (
     <ScopedReadFrame observation={scopedObservation(source)}><CorpPage className="c-addemp c-sheetpage" labelledBy="new-employee-title">
       <SheetMarker />
-      <NewEmployeeForm canImport={session.role === "OWNER" && rosterImportAvailable()} actorRole={session.role} locations={activeLocations} positions={positions} action={createEmployeeFormAction} bonusApplies={bonusApplies} notice={<>
+      <NewEmployeeForm canImport={session.role === "OWNER" && rosterImportAvailable()} actorRole={session.role} locations={activeLocations} positions={positions} action={createEmployeeFormAction} bonusApplies={bonusApplies} suggestedId={suggestedId} notice={<>
         {params.error ? <p className="c-error" role="alert">{t.addErrors[params.error] ?? t.addIncomplete}</p> : null}
         {!activeLocations.length ? <p className="c-note" role="status">{session.role === "OWNER" ? <span>{t.addLocationFirst}{" "}<Link className="c-link c-link--l" href="/app/settings/locations">{t.locations}</Link></span> : t.askOwnerLocation}</p> : null}
       </>}/>

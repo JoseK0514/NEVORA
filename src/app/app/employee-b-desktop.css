@@ -265,8 +265,10 @@
     /* Requests: Waiting on the left, Decided and Shift requests on the right. */
     html body .app-shell[data-nv-b][data-employee-mobile] .c-ereq > .b-screen .b-stack:has(> #b-requests-waiting) { display: grid !important; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr) !important; grid-auto-flow: row dense !important; align-items: start !important; }
     html body .app-shell[data-nv-b][data-employee-mobile] .c-ereq > .b-screen .b-stack:has(> #b-requests-waiting) > * { grid-column: 1 / -1 !important; }
-    html body .app-shell[data-nv-b][data-employee-mobile] .c-ereq > .b-screen .b-stack:has(> #b-requests-waiting) > #b-requests-waiting { grid-column: 1 !important; grid-row: span 4 !important; }
-    html body .app-shell[data-nv-b][data-employee-mobile] .c-ereq > .b-screen .b-stack:has(> #b-requests-waiting) > :is(#b-requests-decided, .eb-shiftreq) { grid-column: 2 !important; }
+    /* Wave 2 (finding 41): the right column is one box (.eb-reqside), so Waiting takes one row and the next card starts
+     * 20px under the taller column (a four-row span left a 145px hole above "Track a request"). */
+    html body .app-shell[data-nv-b][data-employee-mobile] .c-ereq > .b-screen .b-stack:has(> #b-requests-waiting) > #b-requests-waiting { grid-column: 1 !important; grid-row: auto !important; }
+    html body .app-shell[data-nv-b][data-employee-mobile] .c-ereq > .b-screen .b-stack:has(> #b-requests-waiting) > .eb-reqside { grid-column: 2 !important; }
     html body .app-shell[data-nv-b][data-employee-mobile] .b-screen .eb-shiftreq { display: block !important; }
 
     /* Pick up and swap: two columns. */

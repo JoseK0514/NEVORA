@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "date": "2026-12-02",
   "scope": "Development web source only. Module availability and hosted services require separate acceptance. Native and production deployment are separate.",
-  "sourceSha": "8e3f339a2b5326d8dfad4860977fb59f9171dfa5",
-  "applicationHash": "2a8d25659efb3e5510ffaa73a074ac4f069d15e24ba4f14ff415de7b4608b0a5",
+  "sourceSha": "4b48195733fadd64ed76322919b0c6af7bc8e8ba",
+  "applicationHash": "96312bdb8af27b6bbb1e08c3ee949891f8a30e5642531f10b66e6dd29356eebf",
   "sourceIndex": {
     "path": "docs/guides/web/sources.json",
     "sha256": "11e7e3865b4f123805c664967ef91d2e050caa3e85fe0fbfe6000a7842176b56"
@@ -14,7 +14,7 @@
       "title": "NEVORA Owner web guide",
       "markdown": {
         "path": "docs/guides/web/owner.md",
-        "sha256": "fccd2d70742addea182901f7bf28afc79f77aaf68353690281e30ce527dd9119"
+        "sha256": "00f5f9c2dbb3be00c0196d424a06a7e01aeb06f2ba49a89d9cd84c01a06127e6"
       },
       "evidence": [
         {
@@ -27,7 +27,7 @@
         },
         {
           "path": "src/app/app/settings/page.tsx",
-          "sha256": "69e02006426e2abfcaa154234151e7d5a76bce9b713107dbe2d65ada9b24939d"
+          "sha256": "0a18e0f93d12883b37ca1339381100193729e17a327261333e873cc5f164c940"
         },
         {
           "path": "src/app/app/employees/page.tsx",
@@ -35,11 +35,11 @@
         },
         {
           "path": "src/app/app/employees/new/page.tsx",
-          "sha256": "839df0901532101925985949a8960c07aba6aabd637cacdfb592979de290226a"
+          "sha256": "2e58cbdf710d2ffa08a22aba4955445a2c632865c9d4a58978a199e3402b3613"
         },
         {
           "path": "src/app/app/employees/[employeeId]/page.tsx",
-          "sha256": "197e1d8ce0a6dbe4abee98afe6871cbcbe7e9a3d13d16ccf722066b8aa3d1915"
+          "sha256": "5e38d288c773a9e6fc73822d43980195f13b223c76efd6ab791d9cf8575faed9"
         },
         {
           "path": "src/components/company-access/employee-invitation-panel.tsx",
@@ -51,7 +51,7 @@
         },
         {
           "path": "src/app/app/schedule/page.tsx",
-          "sha256": "eed0ad63a62d58af80bc1f604973e0c8f50875764194bc9a584814d78e5bbada"
+          "sha256": "e6ac8c83d997487fdcf8408cb622fb7c2b192e82d7de36e447e0604fb1bae591"
         },
         {
           "path": "src/app/app/schedule/publish/page.tsx",
@@ -131,11 +131,11 @@
         },
         {
           "path": "src/components/payroll-period-close.tsx",
-          "sha256": "711a46ba42cd0272e331f6cf328b38356e8447b87dfb2d79d6c4ed9137b1ce14"
+          "sha256": "5447bc8e6e8d7f909c01dae1f0d932474982ccb50234f84cc8582fb94852286f"
         },
         {
           "path": "src/components/period-close-history.tsx",
-          "sha256": "94544252607601a3631d505a11e02f7930c7af483d5af6cfcacd05734ff1557a"
+          "sha256": "2e649e2b418c931e35afc8b9db42d70b8adc7a42e2ac7bbc050f12c7b0a6de4d"
         },
         {
           "path": "docs/handoffs/2026-11-16-backend-phase5-claude-contract-index.json",
@@ -264,7 +264,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/owner.pdf",
-        "sha256": "355b0f360409d4e7b18754834adee2e262f5defe71476675fa82954ba150c030",
+        "sha256": "b43107b9b3dcf63d1c1a330d32abd26012ba435e4ccbc60907762017fad57433",
         "pageCount": 11
       }
     },
@@ -302,7 +302,7 @@
         },
         {
           "path": "src/app/app/employees/[employeeId]/page.tsx",
-          "sha256": "197e1d8ce0a6dbe4abee98afe6871cbcbe7e9a3d13d16ccf722066b8aa3d1915"
+          "sha256": "5e38d288c773a9e6fc73822d43980195f13b223c76efd6ab791d9cf8575faed9"
         },
         {
           "path": "src/app/app/schedule/settings/page.tsx",
@@ -350,11 +350,11 @@
         },
         {
           "path": "src/components/payroll-period-close.tsx",
-          "sha256": "711a46ba42cd0272e331f6cf328b38356e8447b87dfb2d79d6c4ed9137b1ce14"
+          "sha256": "5447bc8e6e8d7f909c01dae1f0d932474982ccb50234f84cc8582fb94852286f"
         },
         {
           "path": "src/components/period-close-history.tsx",
-          "sha256": "94544252607601a3631d505a11e02f7930c7af483d5af6cfcacd05734ff1557a"
+          "sha256": "2e649e2b418c931e35afc8b9db42d70b8adc7a42e2ac7bbc050f12c7b0a6de4d"
         },
         {
           "path": "docs/handoffs/2026-11-16-backend-phase5-claude-contract-index.json",
@@ -399,7 +399,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/manager-lead.pdf",
-        "sha256": "bb757db8ec810ea0a2228747982a52aa64e7216796bf3b8e3985a4d5e71a5565",
+        "sha256": "0d06ddf6141e340acb75137f02d2eaa3a35da979c59e60377fbcfe0a5fe665cd",
         "pageCount": 5
       }
     },
@@ -425,7 +425,7 @@
         },
         {
           "path": "src/app/app/schedule/page.tsx",
-          "sha256": "eed0ad63a62d58af80bc1f604973e0c8f50875764194bc9a584814d78e5bbada"
+          "sha256": "e6ac8c83d997487fdcf8408cb622fb7c2b192e82d7de36e447e0604fb1bae591"
         },
         {
           "path": "src/app/app/availability/page.tsx",
@@ -518,7 +518,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/employee.pdf",
-        "sha256": "26e3892319c3b0b88a2a7f4270c469ea4d882bc95820a1e3003350d80c1a094b",
+        "sha256": "3b3df4444a765cfa6588d58b784f61cfbf510ba9274371acfcec36dfff062fd1",
         "pageCount": 4
       }
     },
@@ -693,7 +693,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/rondo.pdf",
-        "sha256": "85eebd00487436b0e69257c954530993493d06e00e88c8a6cb539ffeb38ac09f",
+        "sha256": "3f43138d02d1a033d397ba93d159144ace357a5e858091bb7b25b0988121a492",
         "pageCount": 5
       }
     },
@@ -956,7 +956,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/developer.pdf",
-        "sha256": "8b22cd68917bb64ebcfc826c4bb83bf07b9810e4efcabcc3eb52d13c8f89caa2",
+        "sha256": "0ef9c9a1faddd59033f3c4e2c3e0ab7a5117d523c544afa6b6cbdd729aadddb1",
         "pageCount": 7
       }
     },
@@ -1159,7 +1159,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/operations.pdf",
-        "sha256": "ed45aa8c63a43428e2ebfca9379472df217d07377edee082c92cefcb423187dc",
+        "sha256": "42161df28399d19cc47cafdbb611818ebcbdc758509a96090f11c4f4f92a79a6",
         "pageCount": 7
       }
     }

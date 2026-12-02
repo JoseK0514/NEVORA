@@ -626,3 +626,59 @@
   }
   :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b]:not([data-employee-mobile]) .c-person a.c-person__act[href]:active:not(#p8a):not(#p8b):not(#p8c):not(#p8d):not(#p8e) { background: var(--b-btn-surface-press) !important; }
 }
+
+/* Dec 2 UX review, Wave 2 (Home "on plan"; findings 2, 3 and 7; Jose's Dec 2 decisions).
+ * - Band: "2 of 3 on shift now". On a narrow tile "on shift now" takes a second line under "2 of 3" (each part stays whole).
+ * - Today: the people rows lead the card and the day's plan (two figures, then two-hour bars) follows under a hairline.
+ * - Things to do: a card that leaves rows out ends with "See N more", a teal action on the rows' text edge (Today's "See
+ *   N more"). Below 1024px the card draws three rows and from 1024px six, so each width shows its own foot.
+ * - Shortcut tiles: the label is the whole action ("Review time off", "Añadir empleado"); on a phone it takes a second
+ *   line instead of being shortened, and the icon centres on the label.
+ * - The daily Owner's third wrapper (shortcuts and setup after Today on phones) sits under Things to do on desktop.
+ * - First-week setup on a phone, once started: one row (title, count and next step) that opens to the steps. */
+@layer nv-b {
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-home-strip .b-live__v small:has(> .b-home-of):not(#w2a):not(#w2b):not(#w2c):not(#w2d):not(#w2e):not(#w2f):not(#w2g) { white-space: normal !important; line-height: var(--b-lh-meta) !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-home-strip .b-live__v:has(> small > .b-home-of):not(#w2a):not(#w2b):not(#w2c):not(#w2d):not(#w2e):not(#w2f):not(#w2g) { white-space: normal !important; }
+
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen #b-home-on > .b-tdy:not(:first-child):not(#w2a):not(#w2b):not(#w2c):not(#w2d):not(#w2e):not(#w2f):not(#w2g) { margin-top: var(--b-space-4) !important; padding-top: var(--b-space-16) !important; border-top: 1px solid var(--b-line) !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen #b-home-on > .b-tdy ~ :is(.b-list, .b-state):not(#w2a):not(#w2b):not(#w2c):not(#w2d):not(#w2e):not(#w2f):not(#w2g) { border-top: 0 !important; }
+
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen #b-home-needs > a.b-needs-more:not(#w2a):not(#w2b):not(#w2c):not(#w2d):not(#w2e):not(#w2f):not(#w2g) { display: inline-flex !important; align-items: center !important; min-height: var(--b-btn-h) !important; margin: 0 0 var(--b-space-4) !important; padding: 0 var(--b-inset) !important; color: var(--b-teal) !important; font-size: var(--b-fs-body-sm) !important; line-height: var(--b-lh-body-sm) !important; font-weight: 600 !important; text-decoration: none !important; border-radius: var(--b-radius-small) !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen #b-home-needs > a.b-needs-more:focus-visible:not(#w2a):not(#w2b):not(#w2c):not(#w2d):not(#w2e):not(#w2f):not(#w2g) { outline: var(--b-focus-width) solid var(--b-focus) !important; outline-offset: calc(-1 * var(--b-focus-width)) !important; }
+  @media (min-width: 768px) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen #b-home-needs > a.b-needs-more:not(#w2a):not(#w2b):not(#w2c):not(#w2d):not(#w2e):not(#w2f):not(#w2g) { padding: 0 var(--b-inset-wide) !important; }
+  }
+  @media (max-width: 1023px) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen #b-home-needs > a.b-needs-more[data-width="wide"]:not(#w2a):not(#w2b):not(#w2c):not(#w2d):not(#w2e):not(#w2f):not(#w2g) { display: none !important; }
+  }
+  @media (min-width: 1024px) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen #b-home-needs > a.b-needs-more[data-width="narrow"]:not(#w2a):not(#w2b):not(#w2c):not(#w2d):not(#w2e):not(#w2f):not(#w2g) { display: none !important; }
+  }
+
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa--stack .b-qa__a:not(#w2a):not(#w2b):not(#w2c):not(#w2d):not(#w2e):not(#w2f):not(#w2g) { align-items: center !important; white-space: normal !important; box-sizing: border-box !important; height: 100% !important; } /* a two-line name grows its row; the tile beside it matches */
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa--stack .b-qa__ic:not(#w2a):not(#w2b):not(#w2c):not(#w2d):not(#w2e):not(#w2f):not(#w2g) { margin-block: 0 !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa--stack .b-qa__l:not(#w2a):not(#w2b):not(#w2c):not(#w2d):not(#w2e):not(#w2f):not(#w2g) { overflow-wrap: normal !important; word-break: normal !important; hyphens: none !important; text-wrap: balance !important; }
+
+  @media (min-width: 1024px) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-stack:has(> .b-home-col--c #fw-setup):not(#w2a):not(#w2b):not(#w2c):not(#w2d):not(#w2e):not(#w2f):not(#w2g) { grid-template-rows: auto 1fr !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-stack:has(> .b-home-col--c #fw-setup) > .b-home-col--b:not(#w2a):not(#w2b):not(#w2c):not(#w2d):not(#w2e):not(#w2f):not(#w2g) { grid-row: 1 / span 2 !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-home-col--c:not(#w2a):not(#w2b):not(#w2c):not(#w2d):not(#w2e):not(#w2f):not(#w2g) { grid-column: 1 !important; grid-row: 2 !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-home-col--c:not(:has(#fw-setup)):not(#w2a):not(#w2b):not(#w2c):not(#w2d):not(#w2e):not(#w2f):not(#w2g) { display: none !important; }
+  }
+}
+
+:is(#c-root, html) .app-shell[data-nv-b] #fw-setup .fw-fold > .fw-fold__s { display: flex; align-items: center; gap: var(--b-space-12); box-sizing: border-box; min-block-size: 64px; padding: var(--b-space-12) var(--b-inset); list-style: none; cursor: pointer; border-radius: inherit; }
+:is(#c-root, html) .app-shell[data-nv-b] #fw-setup .fw-fold > .fw-fold__s::-webkit-details-marker { display: none; }
+:is(#c-root, html) .app-shell[data-nv-b] #fw-setup .fw-fold > .fw-fold__s:focus-visible { outline: var(--b-focus-width) solid var(--b-focus); outline-offset: calc(-1 * var(--b-focus-width)); }
+:is(#c-root, html) .app-shell[data-nv-b] #fw-setup .fw-fold__tx { display: flex; flex: 1 1 auto; flex-direction: column; min-inline-size: 0; }
+:is(#c-root, html) .app-shell[data-nv-b] #fw-setup .fw-fold__t { color: var(--b-ink); font-weight: 600; }
+:is(#c-root, html) .app-shell[data-nv-b] #fw-setup .fw-fold__d { color: var(--b-grey); font-size: var(--b-fs-meta); line-height: var(--b-lh-meta); text-wrap: pretty; }
+:is(#c-root, html) .app-shell[data-nv-b] #fw-setup .fw-fold__caret { flex: none; color: var(--b-grey); }
+:is(#c-root, html) .app-shell[data-nv-b] #fw-setup .fw-fold[open] > .fw-fold__s { border-block-end: 1px solid var(--b-line); margin-block-end: var(--b-space-12); }
+:is(#c-root, html) .app-shell[data-nv-b] #fw-setup .fw-fold[open] > .fw-fold__s .fw-fold__caret { rotate: 180deg; }
+@media (prefers-reduced-motion: no-preference) {
+  :is(#c-root, html) .app-shell[data-nv-b] #fw-setup .fw-fold__caret { transition: rotate var(--b-dur-hover) var(--b-ease-out); }
+}
+@media (hover: hover) and (pointer: fine) {
+  :is(#c-root, html) .app-shell[data-nv-b] #fw-setup .fw-fold > .fw-fold__s:hover { background: var(--b-hover); }
+}

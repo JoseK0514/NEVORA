@@ -412,7 +412,9 @@ it('keeps the Schedule header and time-off history separated at normal and large
     const historyLayout: { state: string; width: number; textSize: number; left: number; right: number; height: number }[] = [];
     const weekUrl = OWNED_COLLAB_ORIGIN + '/app/schedule?week=' + fixture.week;
     await page.goto(weekUrl);
-    await page.getByRole('link', { name: 'Build week', exact: true }).filter({ visible: true }).first().click();
+    // Dec 2, 2026 (Jose; findings 11 and 38): Build week is "Set shifts needed" in the week's options menu.
+    await page.getByRole('button', { name: 'More schedule actions', exact: true }).filter({ visible: true }).first().click();
+    await page.getByRole('link', { name: 'Set shifts needed', exact: true }).filter({ visible: true }).first().click();
     await page.waitForURL((url: URL) => url.pathname === '/app/schedule/build-week');
     await page.goBack();
     await page.waitForURL(weekUrl);

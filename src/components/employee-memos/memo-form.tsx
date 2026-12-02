@@ -2,6 +2,7 @@
 
 import { createContext, useActionState, useContext, useEffect, useId, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react';
 import { WarningCircleIcon } from '@phosphor-icons/react/dist/ssr/WarningCircle';
+import { BBusyLabel } from '@/components/owner-b/b-kit';
 import type { AuthLang } from '@/lib/auth-copy';
 import { recordMemoView, submitMemo } from '@/lib/employee-memos/actions';
 import { initialMemoState, memoText, type MemoAction, type MemoFields, type MemoFormState, type MemoTemplate } from '@/lib/employee-memos/model';
@@ -10,7 +11,7 @@ export type MemoIntent = { action: MemoAction; id: string; revision: number; ope
 const entries = (intent: MemoIntent) => Object.entries(intent).map(([key, value]) => [key, String(value)] as const);
 
 const FormError = createContext<MemoFormState>(initialMemoState);
-const FormPending = createContext(false);
+const FormPending = createContext<{ pending: boolean; submitterKey?: string }>({ pending: false });
 
 export function MemoForm({ intent, children, lang, autoComplete }: {
   intent: MemoIntent; children: ReactNode; lang: AuthLang; autoComplete?: 'off';
@@ -18,31 +19,48 @@ export function MemoForm({ intent, children, lang, autoComplete }: {
   const [state, action, pending] = useActionState(submitMemo, initialMemoState);
   const feedback = pending ? initialMemoState : state;
   const submitted = useRef(false);
+  const [submitter, setSubmitter] = useState<{ key: string; label: string }>();
+  const pendingLabel = pending ? submitter?.label : undefined;
   useEffect(() => {
     if (!pending) submitted.current = false;
   }, [pending, state]);
   return <form action={action} className="memo-form" noValidate autoComplete={autoComplete} onSubmit={event => {
-    if (submitted.current || pending) event.preventDefault();
-    else submitted.current = true;
+    if (submitted.current || pending) {
+      event.preventDefault();
+      return;
+    }
+    submitted.current = true;
+    const button = (event.nativeEvent as SubmitEvent).submitter;
+    const key = button?.getAttribute('data-memo-submit-key');
+    const label = button?.getAttribute('data-memo-pending-label');
+    setSubmitter(key && label ? { key, label } : undefined);
   }}>
     {entries(intent).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
     <FormError.Provider value={feedback}>
-      <FormPending.Provider value={pending}>
+      <FormPending.Provider value={{ pending, submitterKey: submitter?.key }}>
         <fieldset className="memo-fieldset">{children}</fieldset>
       </FormPending.Provider>
     </FormError.Provider>
-    <p className="memo-progress" role="status">{pending ? memoText(lang, 'Saving…', 'Guardando…') : ''}</p>
+    <p className={pendingLabel ? 'memo-progress c-sr' : 'memo-progress'} role="status">
+      {pending ? pendingLabel ?? memoText(lang, 'Saving…', 'Guardando…') : ''}
+    </p>
     <p className={feedback.field ? 'memo-error c-sr' : 'memo-error'} role="alert">{feedback.error && <><WarningCircleIcon size={16} weight="bold" aria-hidden="true" /> {feedback.error}</>}</p>
   </form>;
 }
 
-export function MemoSubmit(props: Omit<ComponentPropsWithoutRef<'button'>, 'type' | 'disabled' | 'aria-disabled'>) {
-  const pending = useContext(FormPending);
-  return <button {...props} type="submit" aria-disabled={pending || undefined} />;
+export function MemoSubmit({ children, pendingLabel, ...props }: Omit<ComponentPropsWithoutRef<'button'>,
+  'type' | 'disabled' | 'aria-disabled' | 'aria-busy'> & { pendingLabel?: string }) {
+  const key = useId();
+  const { pending, submitterKey } = useContext(FormPending);
+  const busy = pending && submitterKey === key;
+  return <button {...props} type="submit" aria-disabled={pending || undefined} aria-busy={busy || undefined}
+    data-memo-submit-key={pendingLabel ? key : undefined} data-memo-pending-label={pendingLabel}>
+    {pendingLabel ? <BBusyLabel busy={busy} busyLabel={pendingLabel}>{children}</BBusyLabel> : children}
+  </button>;
 }
 
 export function MemoConfirmation({ children, name = 'confirmed' }: { children: ReactNode; name?: 'confirmed' | 'confirmRecipient' | 'verified' }) {
-  const pending = useContext(FormPending);
+  const { pending } = useContext(FormPending);
   const [checked,setChecked] = useState(false);
   return <label className="memo-check"><input type="checkbox" name={name} value="yes" required checked={checked}
     aria-disabled={pending || undefined} onChange={event => { if (!pending) setChecked(event.currentTarget.checked); }}

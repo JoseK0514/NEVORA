@@ -10,6 +10,7 @@ import { UsersThreeIcon } from "@phosphor-icons/react/dist/ssr/UsersThree";
 import { usePortalLang } from "@/lib/i18n/portal-lang";
 import { formatTime, formatTimeRange, isAllDayRange, weekStartFor } from "@/lib/date-utils";
 import { withRosterReturn } from "@/lib/scheduling/roster-return";
+import { keepWhole } from "@/lib/keep-whole";
 import { BAvatar, BChip } from "./owner-b/b-kit";
 import type { BoardCell, BoardPerson, OpenSeat, ShiftBoard } from "@/app/app/schedule/shift-board-model";
 import { partOfShift } from "@/app/app/schedule/shift-times/shift-times-model";
@@ -18,7 +19,7 @@ import "./shift-week-board.css";
 const words = {
   en: {
     shift: "Shift", other: "Other shifts", open: "Open", openSeat: "Open shift", findPeople: "Find people", byPerson: "By person",
-    of: (have: number, need: number) => `${have} of ${need}`, person: (n: number) => n === 1 ? "1 person" : `${n} people`,
+    of: (have: number, need: number) => `${have} of ${need}`, needs: (n: number) => `Needs ${n}`,
     unfilled: (n: number) => n === 1 ? "1 shift went unfilled" : `${n} shifts went unfilled`,
     coverage: "Coverage this week", today: "Today",
     shifts: (n: number) => n === 1 ? "1 shift" : `${n} shifts`,
@@ -29,7 +30,7 @@ const words = {
   },
   es: {
     shift: "Turno", other: "Otros turnos", open: "Libre", openSeat: "Turno disponible", findPeople: "Buscar personas", byPerson: "Por persona",
-    of: (have: number, need: number) => `${have} de ${need}`, person: (n: number) => n === 1 ? "1 persona" : `${n} personas`,
+    of: (have: number, need: number) => `${have} de ${need}`, needs: (n: number) => `${n === 1 ? "Se necesita" : "Se necesitan"} ${n}`,
     unfilled: (n: number) => n === 1 ? "Quedó 1 turno sin cubrir" : `Quedaron ${n} turnos sin cubrir`,
     coverage: "Cobertura de esta semana", today: "Hoy",
     shifts: (n: number) => n === 1 ? "1 turno" : `${n} turnos`,
@@ -59,16 +60,31 @@ function useWords() {
   return { lang, w, range, day, shiftName, clock: (time: string) => lang === "es" ? esTimes(formatTime(time)) : formatTime(time) };
 }
 
-function Person({ person, date, placeName, returnTo, compact }: { person: BoardPerson; date: string; placeName: string; returnTo: string; compact?: boolean }) {
+/** Whether a tile shows its own hours: always on an "All day" or "Other shifts" row (`row` null or all day), and on a
+ * shift-time row only when the person's hours differ from the row's (people are placed by best overlap). */
+export function showsOwnHours(person: Pick<BoardPerson, "startTime" | "endTime">, row: { startTime: string; endTime: string } | null) {
+  if (!row || isAllDayRange(row.startTime, row.endTime)) return true;
+  return person.startTime.slice(0, 5) !== row.startTime.slice(0, 5) || person.endTime.slice(0, 5) !== row.endTime.slice(0, 5);
+}
+
+function Person({ person, date, placeName, returnTo, compact, row }: { person: BoardPerson; date: string; placeName: string; returnTo: string; compact?: boolean;
+  /** The shift time the tile sits under; null on "Other shifts". Omitted: the tile shows no hours of its own. */ row?: { startTime: string; endTime: string } | null }) {
   const { w, lang, range, day } = useWords();
   const changed = lang === "es" ? "Cambiado" : "Changed";
   const first = person.name.split(/\s+/)[0] ?? person.name, short = compact ? `${first} ${person.name.split(/\s+/)[1]?.[0] ?? ""}.`.replace(/ \.$/, "") : person.name;
-  // WCAG 2.5.3 Label in Name (Dec 2, 2026): the link is named by what it shows ("Ana R.", then "Changed"), and the full
-  // name, day, time, place and draft state follow as hidden words, so voice control can say what it sees.
-  const more = [...short === person.name ? [] : [person.name], day(date, "long"), range(person.startTime, person.endTime), placeName];
+  // Finding 13 (Dec 2, 2026, Wave 2): a tile carries its own hours as a second line wherever the row doesn't already say
+  // them ("All day", "Other shifts", or a person whose hours differ from the row's shift time).
+  const hours = range(person.startTime, person.endTime);
+  const ownHours = row !== undefined && showsOwnHours(person, row);
+  // WCAG 2.5.3 Label in Name (Dec 2, 2026): the link is named by what it shows ("Ana R.", its hours when shown, then
+  // "Changed"), and the full name, day, time, place and draft state follow as hidden words, so voice control can say what
+  // it sees.
+  const more = [...short === person.name ? [] : [person.name], day(date, "long"), ...ownHours ? [] : [hours], placeName];
   if (person.draft) more.push(w.draft);
   return <Link prefetch={false} className={`swb-p${person.draft ? " swb-p--draft" : ""}`} href={editHref(person, returnTo)} data-cover-shift={person.shiftId}>
-    <BAvatar name={person.name} /><span className="swb-p__details"><span className="swb-p__name">{short}</span>{person.changed ? <BChip tone="amber">{changed}</BChip> : null}</span>
+    <BAvatar name={person.name} /><span className="swb-p__details"><span className="swb-p__name">{short}</span>
+      {ownHours ? <span className="swb-p__time c-num">{hours.split(" – ").map(part => keepWhole(part)).join(" – ")}</span> : null}
+      {person.changed ? <BChip tone="amber">{changed}</BChip> : null}</span>
     <span className="b-sr">{`, ${more.join(", ")}`}</span></Link>;
 }
 
@@ -205,14 +221,14 @@ export function ShiftWeekGrid({ board, dates, today, returnTo, byPersonHref, wee
         {location.rows.map(row => {
           const label = range(row.startTime, row.endTime), need = Math.max(...row.cells.map(cell => cell.need));
           return <tr key={`${row.startTime}|${row.endTime}`}>
-            <th scope="row" className="swb__lab"><b>{shiftName(row.startTime, row.endTime)}</b>{isAllDayRange(row.startTime, row.endTime) ? null : <span>{label}</span>}<span>{w.person(need)}</span></th>
+            <th scope="row" className="swb__lab"><b>{shiftName(row.startTime, row.endTime)}</b>{isAllDayRange(row.startTime, row.endTime) ? null : <span>{label}</span>}{need ? <span>{w.needs(need)}</span> : null}</th>
             {row.cells.filter(cell => dates.includes(cell.date)).map(cell => <td key={cell.date} data-off={!cell.need && !cell.people.length || undefined}>
-              <div className="swb__cell">{cell.people.map(person => <Person key={person.shiftId} person={person} date={cell.date} placeName={location.name} returnTo={returnTo} compact />)}
+              <div className="swb__cell">{cell.people.map(person => <Person key={person.shiftId} person={person} date={cell.date} placeName={location.name} returnTo={returnTo} compact row={row} />)}
                 <Seats cell={cell} place={location.id} placeName={location.name} day={day(cell.date, "long")} time={{ start: row.startTime, end: row.endTime, label }} returnTo={returnTo} compact /></div></td>)}
           </tr>;
         })}
         {location.other.some(cell => cell.people.length) ? <tr className="swb__other"><th scope="row" className="swb__lab"><b>{w.other}</b></th>
-          {location.other.filter(cell => dates.includes(cell.date)).map(cell => <td key={cell.date}><div className="swb__cell">{cell.people.map(person => <Person key={person.shiftId} person={person} date={cell.date} placeName={location.name} returnTo={returnTo} compact />)}</div></td>)}</tr> : null}
+          {location.other.filter(cell => dates.includes(cell.date)).map(cell => <td key={cell.date}><div className="swb__cell">{cell.people.map(person => <Person key={person.shiftId} person={person} date={cell.date} placeName={location.name} returnTo={returnTo} compact row={null} />)}</div></td>)}</tr> : null}
       </tbody>)}
     </table></div>
     <BoardCoverage board={board} returnTo={returnTo} />
@@ -232,9 +248,9 @@ export function ShiftDayBoard({ board, date, returnTo }: { board: ShiftBoard; da
     {board.locations.length > 1 ? <h3 className="swd__place">{location.name}</h3> : null}
     {rows.map(({ row, cell }) => { const label = range(row.startTime, row.endTime); return <div key={`${row.startTime}|${row.endTime}`} className="swd__shift">
       <div className="swd__h"><span>{isAllDayRange(row.startTime, row.endTime) ? label : `${shiftName(row.startTime, row.endTime)} · ${label}`}</span><span className="c-num">{w.of(cell.people.length, cell.need)}</span></div>
-      <div className="swd__seats">{cell.people.map(person => <Person key={person.shiftId} person={person} date={date} placeName={location.name} returnTo={returnTo} />)}
+      <div className="swd__seats">{cell.people.map(person => <Person key={person.shiftId} person={person} date={date} placeName={location.name} returnTo={returnTo} row={row} />)}
         <Seats cell={cell} place={location.id} placeName={location.name} day={day(date, "long")} time={{ start: row.startTime, end: row.endTime, label }} returnTo={returnTo} /></div>
     </div>; })}
-    {other ? <div className="swd__shift"><div className="swd__h"><span>{w.other}</span></div><div className="swd__seats">{other.people.map(person => <Person key={person.shiftId} person={person} date={date} placeName={location.name} returnTo={returnTo} />)}</div></div> : null}
+    {other ? <div className="swd__shift"><div className="swd__h"><span>{w.other}</span></div><div className="swd__seats">{other.people.map(person => <Person key={person.shiftId} person={person} date={date} placeName={location.name} returnTo={returnTo} row={null} />)}</div></div> : null}
   </section>)}</div>;
 }

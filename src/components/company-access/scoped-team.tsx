@@ -51,17 +51,20 @@ export function ScopedTeam({ data, query, locationId, showAll, words: wordsProp,
     ...(several && !place && places(employee).length < data.locations.length ? places(employee) : [])].filter(Boolean).join(" · ");
   const name = (employee: ScopedDirectory["employees"][number]) => `${employee.firstName} ${employee.lastName}`;
   const href = (employee: ScopedDirectory["employees"][number]) => `/app/employees/${encodeURIComponent(employee.id)}`;
-  const keep = (extra: Record<string, string>) => { const params = new URLSearchParams(); if (place && several) params.set("location", place.id); for (const [key, value] of Object.entries(extra)) params.set(key, value); const text = params.toString(); return `/app/employees${text ? `?${text}` : ""}`; };
+  // The Team address with the chosen place and `extra`. Wave 2 (Dec 2, 2026): the search (?q) is not kept here, so
+  // keep({}) is Clear search; the links that only change the place or the length of the list pass `searched` to keep it.
+  const keep = (extra: Record<string, string>, locationParam: string | null = place && several ? place.id : null) => { const params = new URLSearchParams(); if (locationParam) params.set("location", locationParam); for (const [key, value] of Object.entries(extra)) if (value) params.set(key, value); const text = params.toString(); return `/app/employees${text ? `?${text}` : ""}`; };
+  const searched = { q: query };
   // "See all", without the count: the band says how many (each count once).
   const limit = teamListLimit(shown.length, all);
-  const seeAll = limit ? { href: keep({ all: "1" }), label: t.seeAll } : undefined;
+  const seeAll = limit ? { href: keep({ ...searched, all: "1" }), label: t.seeAll } : undefined;
   const placeHidden = place && several ? <input type="hidden" name="location" value={place.id} /> : null;
   // The place, as the location Manager's Schedule shows it: a chip for one place, a menu of places for several.
   const placeControl = (b: boolean) => several
     ? <ActionMenu id={b ? "b-team-location-menu" : "team-location-menu"} label={t.location} title={t.location} ariaLabel={t.locationIs(placeName)} align="end"
         triggerClassName={b ? "b-btn b-btn--glass" : "c-select-btn c-team-loc"} triggerContent={<><MapPinIcon size={15} weight="bold" className={b ? undefined : "c-ic"} aria-hidden="true" />{placeName}<CaretDownIcon size={13} weight="bold" aria-hidden="true" /></>}>
-        <Link className="nevora-action-menu-item" href="/app/employees" aria-current={place ? undefined : "page"}><strong>{t.allLocations}</strong></Link>
-        {data.locations.map(location => <Link key={location.id} className="nevora-action-menu-item" href={`/app/employees?location=${encodeURIComponent(location.id)}`} aria-current={place?.id === location.id ? "page" : undefined}><strong>{location.shortName || location.name}</strong></Link>)}
+        <Link className="nevora-action-menu-item" href={keep(searched, null)} aria-current={place ? undefined : "page"}><strong>{t.allLocations}</strong></Link>
+        {data.locations.map(location => <Link key={location.id} className="nevora-action-menu-item" href={keep(searched, location.id)} aria-current={place?.id === location.id ? "page" : undefined}><strong>{location.shortName || location.name}</strong></Link>)}
       </ActionMenu>
     : <span className={b ? "b-btn b-btn--glass b-team-place" : "c-select-btn c-team-loc"}><MapPinIcon size={15} weight="bold" className={b ? undefined : "c-ic"} aria-hidden="true" /><span className={b ? "b-sr" : "c-sr"}>{t.locationPrefix}</span>{placeName}</span>;
   const bPerson = (employee: ScopedDirectory["employees"][number]): TeamBPerson => ({ id: employee.id, name: name(employee), detail: detail(employee), href: href(employee), active: true });

@@ -43,8 +43,14 @@
 :is(#c-root, html) .c-ins .c-ins__title { font-size: 1.0625rem; line-height: 1.375rem; font-weight: 600; }
 :is(#c-root, html) .c-ins .c-ins__state { margin: 4px 0 0; font-size: 0.9375rem; line-height: 1.25rem; color: var(--c-ink2); }
 :is(#c-root, html) .c-ins [role="status"] + .c-btn { margin-top: 12px; }
-:is(#c-root, html) .c-ins .c-ins__labor { padding: 14px 16px; }
+/* Wave 2 (Dec 2, 2026; findings 18, 40): the answer line, "83 h 42 min recorded · 6 h under plan". The figure and its
+ * context at one size (rule 4: never a big number beside a small one); the context is quieter and wraps as a whole. */
+:is(#c-root, html) .c-ins .c-ins__labor { margin: 0; padding: 14px 16px; font-size: 1.25rem; line-height: 1.625rem; }
 :is(#c-root, html) .c-ins .c-ins__labor b { font-size: 1.25rem; line-height: 1.625rem; font-weight: 600; letter-spacing: -0.36px; color: var(--c-ink); }
+:is(#c-root, html) .c-ins .c-ins__labor span { font-size: 1.25rem; line-height: 1.625rem; font-weight: 400; color: var(--b-ink2, var(--c-ink2)); }
+/* "By person" opens under the answer, on the card's own line, like the request counts. */
+:is(#c-root, html) .c-ins .c-ins__labor + .c-ins__by-person { border-top: 1px solid var(--b-line, var(--c-line)); }
+:is(#c-root, html) .c-ins .c-ins__by-person .c-row__value { white-space: normal; text-align: end; }
 :is(#c-root, html) .c-ins .c-ins__link { display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: 0 16px; box-shadow: inset 0 1px 0 var(--c-line); color: var(--c-teal); font-size: 0.9375rem; line-height: 1.25rem; font-weight: 600; }
 :is(#c-root, html) .c-ins .c-ins__aside { font-size: 0.8125rem; line-height: 1.125rem; color: var(--c-grey); }
 :is(#c-root, html) .c-ins .c-ins__chart { display: grid; grid-template-columns: repeat(var(--c-bars, 7), minmax(0, 1fr)); gap: 8px; align-items: end; height: 176px; padding: 16px 16px 12px; }
@@ -251,3 +257,19 @@ html:lang(es):is([data-text-step="150"], [data-text-step="200"]) .c-ins :is(.c-c
 }
 
 :is(#c-root, html) .c-ins #report-export-menu .cm-insights__menu-item:not(:disabled):active { background: var(--b-press-tint); }
+
+/* Wave 2 (Dec 2, 2026; finding 40): on phones the period switch sits on the band (its track is the band's glass
+ * painted solid, rgb(31 125 120), so contrast checkers can read the white words: 5.0:1), so it is the band's glass track with a
+ * white thumb, as on Timecards and Things to do (DESIGN.MD "One segmented control"). The shared hero rules reach it only
+ * when it follows the bar directly; the Export menu sits between them here, so the same look is set for this switch. */
+@layer nv-b {
+  @media (max-width: 767px) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b]:not([data-employee-mobile]):not(#ig1):not(#ig2):not(#ig3):not(#ig4):not(#ig5):not(#ig6):not(#ig7):not(#ig8):not(#ig9):not(#ig10) .c-page.c-ins > .c-seg.c-ins__seg { border: 0 !important; border-image: none !important; outline: 0 !important; background: var(--b-glass) !important; background-color: rgb(31 125 120) !important; box-shadow: inset 0 0 0 1px var(--b-glass-edge) !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b]:not([data-employee-mobile]):not(#ig1):not(#ig2):not(#ig3):not(#ig4):not(#ig5):not(#ig6):not(#ig7):not(#ig8):not(#ig9):not(#ig10) .c-page.c-ins > .c-seg.c-ins__seg::before { display: none !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b]:not([data-employee-mobile]):not(#ig1):not(#ig2):not(#ig3):not(#ig4):not(#ig5):not(#ig6):not(#ig7):not(#ig8):not(#ig9):not(#ig10) .c-page.c-ins > .c-seg.c-ins__seg > button { border: 0 !important; color: var(--b-on-band) !important; background: transparent !important; box-shadow: none !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b]:not([data-employee-mobile]):not(#ig1):not(#ig2):not(#ig3):not(#ig4):not(#ig5):not(#ig6):not(#ig7):not(#ig8):not(#ig9):not(#ig10) .c-page.c-ins > .c-seg.c-ins__seg > button::before { display: none !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b]:not([data-employee-mobile]):not(#ig1):not(#ig2):not(#ig3):not(#ig4):not(#ig5):not(#ig6):not(#ig7):not(#ig8):not(#ig9):not(#ig10) .c-page.c-ins > .c-seg.c-ins__seg > button[aria-pressed="true"] { color: #0B3B38 !important; background: #FFFFFF !important; box-shadow: var(--b-shadow-thumb) !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b]:not([data-employee-mobile]):not(#ig1):not(#ig2):not(#ig3):not(#ig4):not(#ig5):not(#ig6):not(#ig7):not(#ig8):not(#ig9):not(#ig10) .c-page.c-ins > .c-seg.c-ins__seg > button:disabled:not([aria-pressed="true"]) { color: var(--b-on-band) !important; opacity: .6 !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b]:not([data-employee-mobile]):not(#ig1):not(#ig2):not(#ig3):not(#ig4):not(#ig5):not(#ig6):not(#ig7):not(#ig8):not(#ig9):not(#ig10) .c-page.c-ins > .c-seg.c-ins__seg > button:focus-visible { outline: 2px solid var(--b-focus-on-band) !important; outline-offset: 2px !important; }
+  }
+}

@@ -127,6 +127,9 @@ export function RequestsHubB({sub, newHref, waiting, decided, forManager, waitin
         {waiting.length ? <BList>{waiting.map(row => <RequestRowB key={row.key} row={row}/>)}</BList>
           : waitingExtra && !extraCount ? null : <BEmpty icon={<ClipboardTextIcon weight="bold"/>} title={copy.nothingWaiting} sub={copy.nothingWaitingSub}/>}
       </BCard> : null}
+      {/* Wave 2 (finding 41): Decided and Shift requests share one column box, so on desktop the Waiting card no longer
+        * spans empty grid rows (it left a 145px hole above "Track a request"). On phones the box is the stack's own column. */}
+      {(decided && decided.length) || shiftRequests ? <div className="eb-reqside">
       {decided && decided.length ? <BCard id="b-requests-decided" title={copy.decided}>
         <BList>{decided.map(row => <RequestRowB key={row.key} row={row}/>)}</BList>
       </BCard> : null}
@@ -138,6 +141,7 @@ export function RequestsHubB({sub, newHref, waiting, decided, forManager, waitin
         <BRow href="/app/exchange" lead={<BIcon tone="teal"><ArrowsLeftRightIcon weight="bold"/></BIcon>} title={copy.pickUpAndSwap} sub={copy.pickUpAndSwapSub}/>
         <BRow href="/app/schedule?intent=swap" lead={<BIcon tone="teal"><ArrowsLeftRightIcon weight="bold"/></BIcon>} title={copy.swapOrGiveAway} sub={copy.chooseOneShift}/>
       </BList></BCard></div> : null}
+      </div> : null}
       {tracking}
     </BStack>
   </BScreen>;
