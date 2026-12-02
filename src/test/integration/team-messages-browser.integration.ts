@@ -3,8 +3,11 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { expect, it } from '@rstest/core';
 import { hashPassword } from '../../lib/auth/password';
-import { createOwnedNextApp } from './owned-next-app';
+import { SESSION_COOKIE } from '../../lib/auth/session-cookie';
+import { createOwnedNextApp, ownedProductionRequested } from './owned-next-app';
 import { seedOwnedApp, TEST_PASSWORD } from './owned-app-fixture';
+import { OWNED_COLLAB_ORIGIN } from './owned-collab-origin';
+import { startOwnedTlsProxy } from './owned-tls-proxy';
 
 it('lets an Owner and Employee find Team messages and exchange a private reply on desktop and mobile', async () => {
   const evidence = process.env.NEVORA_EMPLOYEE_MESSAGES_EVIDENCE;
@@ -12,7 +15,13 @@ it('lets an Owner and Employee find Team messages and exchange a private reply o
   const browserRequire = createRequire(process.env.NEVORA_PLAYWRIGHT_RUNTIME_PACKAGE ??
     resolve('tools/ci-browser-runtime/package.json'));
   const { chromium, webkit } = browserRequire('playwright-core');
-  const app = await createOwnedNextApp(evidence);
+  const production = ownedProductionRequested();
+  const app = await createOwnedNextApp(evidence, { production, ...(production ? { portalHttpsOrigin: OWNED_COLLAB_ORIGIN } : {}) });
+  const origin = production ? OWNED_COLLAB_ORIGIN : app.url;
+  const proxy = production ? await startOwnedTlsProxy({ [origin]: app.url }).catch(async error => {
+    await app.close();
+    throw error;
+  }) : null;
   const checks: { engine: string; test: string }[] = [];
   const q = (text: string, values: unknown[] = []) => app.database.executor.query({ text, values });
   try {
@@ -33,19 +42,26 @@ it('lets an Owner and Employee find Team messages and exchange a private reply o
       try {
         await q("DELETE FROM user_language_preferences WHERE employee_id='TM-SAM'");
         const login = async (id: string, width: number) => {
-          const session = await browser.newContext({ viewport: { width, height: 910 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
+          const session = await browser.newContext({
+            viewport: { width, height: 910 }, reducedMotion: 'reduce', serviceWorkers: 'block',
+            ...(proxy ? { proxy: { server: proxy.server }, ignoreHTTPSErrors: true } : {}),
+          });
           const page = await session.newPage();
-          await page.goto(app.url + '/login');
+          await page.goto(origin + '/login');
           await page.getByLabel('Employee ID', { exact: true }).fill(id);
           await page.getByLabel('Password', { exact: true }).fill(TEST_PASSWORD);
           await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-          await page.waitForURL(app.url + '/app');
+          await page.waitForURL(origin + '/app');
+          if (production) {
+            expect((await session.cookies(origin)).some((cookie: { name: string; secure: boolean }) =>
+              cookie.name === SESSION_COOKIE && cookie.secure)).toBe(true);
+          }
           return page;
         };
         const owner = await login('QAOWNER', 1440);
         const stats = () => owner.locator('.tm-page');
         await owner.locator('a[href="/app/team-messages"]:visible').first().click();
-        await owner.waitForURL(app.url + '/app/team-messages');
+        await owner.waitForURL(origin + '/app/team-messages');
         const newConversation = stats().getByRole('button', { name: 'New conversation', exact: true });
         await newConversation.waitFor();
         if (engine === 'chromium') await stats().getByText('No conversations yet', { exact: true }).waitFor();
@@ -90,9 +106,9 @@ it('lets an Owner and Employee find Team messages and exchange a private reply o
         record('Lost send response recovered the original saved message exactly once');
 
         const employee = await login('TM-ALEX', 390);
-        await employee.goto(app.url + '/app/more');
+        await employee.goto(origin + '/app/more');
         await employee.locator('a[href="/app/team-messages"]:visible').first().click();
-        await employee.waitForURL(app.url + '/app/team-messages');
+        await employee.waitForURL(origin + '/app/team-messages');
         const mobile = employee.locator('.tm-page');
         await mobile.getByRole('button', { name: new RegExp(thread) }).click();
         await mobile.getByText(ownerMessage, { exact: true }).waitFor();
@@ -150,7 +166,7 @@ it('lets an Owner and Employee find Team messages and exchange a private reply o
         record('Employee started a private one-to-one conversation and sent a message');
 
         const outside = await login('TM-SAM', 390);
-        await outside.goto(app.url + '/app/team-messages');
+        await outside.goto(origin + '/app/team-messages');
         await outside.getByText('No conversations yet', { exact: true }).waitFor();
         expect(await outside.getByText(ownerMessage, { exact: true }).count()).toBe(0);
         record('The other location did not receive the group conversation');
@@ -166,7 +182,10 @@ it('lets an Owner and Employee find Team messages and exchange a private reply o
       }
     }
   } finally {
-    await writeFile(resolve(evidence, 'team-messages-browser.json'), JSON.stringify(checks, null, 2) + '\n');
-    await app.close();
+    try {
+      await writeFile(resolve(evidence, 'team-messages-browser.json'), JSON.stringify(checks, null, 2) + '\n');
+    } finally {
+      try { await proxy?.close(); } finally { await app.close(); }
+    }
   }
 });
