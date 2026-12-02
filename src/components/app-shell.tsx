@@ -710,7 +710,7 @@ function AppShellView({
       <SidebarRailTooltip sidebar={sidebarRef} enabled={railed} />
       <SheetGestures />
       {/* Phase 7: a press from the keyboard shows the same feedback as a tap (b-motion.css). */}
-      <PressFeedback />
+      <PressFeedback address={location} />
       {/* Round 2 (R12): tab lines, the sidebar tint and segment thumbs slide to the current item. */}
       <CorpMotion />
       <Toaster />
