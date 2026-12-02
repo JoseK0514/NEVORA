@@ -89,7 +89,9 @@ function Draft({ memo, lang, proof, preview, editable }: { memo: MemoDetail; lan
               {t('I confirmed this is the right employee.','Confirmé que esta es la persona correcta.')}</MemoConfirmation>
             {memo.category==='attendance' && <MemoConfirmation name="verified">
               {t('I checked the schedule, punches, reported absences and approved time off.','Revisé el horario, los ponches, las ausencias reportadas y el tiempo libre aprobado.')}</MemoConfirmation>}
-            <div className="memo-actions"><MemoSubmit className="memo-button">{t('Send memo','Enviar memorando')}</MemoSubmit></div>
+            <div className="memo-actions">
+              <MemoSubmit className="memo-button" pendingLabel={t('Sending memo…','Enviando memorando…')}>{t('Send memo','Enviar memorando')}</MemoSubmit>
+            </div>
           </MemoForm>}
         <div className="memo-actions"><MemoLink href={base} secondary>{t('Back to draft','Volver al borrador')}</MemoLink>
           {memo.category==='attendance' && !!memo.incidentDate && <Link className="memo-link" prefetch={false}

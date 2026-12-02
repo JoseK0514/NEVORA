@@ -122,6 +122,19 @@ it('preserves a corrected copy and removes an incorrectly addressed copy from em
   expect(await readMemo(owner,id,true,db.executor)).toMatchObject({ restricted: true });
 });
 
+it('opens a general memo even when the attendance query cannot initialize', async () => {
+  const id = await draft();
+  await q(`SET check_function_bodies = off;
+    CREATE OR REPLACE FUNCTION public.nevora_employee_memo_attendance(p_workspace text,p_employee text,p_day date,p_zone text)
+    RETURNS TABLE (fingerprint text, blocked boolean)
+    LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public SET TimeZone='UTC'
+    AS $$ SELECT fingerprint,blocked FROM public.unavailable_attendance_fixture $$;
+    RESET check_function_bodies;`);
+  expect(await readMemo(owner,id,true,db.executor)).toMatchObject({
+    id, category:'general', attendanceFingerprint:null, attendanceBlocked:false,
+  });
+});
+
 it('holds pending leave, detects changed source facts and blocks stale acknowledgement', async () => {
   const id = await draft('attendance');
   const before = await readMemo(owner,id,true,db.executor);

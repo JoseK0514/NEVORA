@@ -70,24 +70,24 @@ it('shows the same weekly coverage on desktop and phone alongside the shift boar
         await print.waitFor({ state: 'hidden' });
         if (width > 1000) {
           const grid = page.locator('table.swb__grid');
-          await grid.getByRole('columnheader', { name: /Tue.*2 open seats/ }).waitFor();
-          await grid.locator('th.swb__lab', { hasText: '6:00 AM – 2:30 PM' }).getByText('2 people', { exact: true }).waitFor();
-          await grid.locator('th.swb__lab', { hasText: '3:00 PM – 9:00 PM' }).getByText('1 person', { exact: true }).waitFor();
+          await grid.getByRole('columnheader', { name: /Tue.*2 open shifts/ }).waitFor();
+          await grid.locator('th.swb__lab', { hasText: '6:00 AM – 2:30 PM' }).getByText('Needs 2', { exact: true }).waitFor();
+          await grid.locator('th.swb__lab', { hasText: '3:00 PM – 9:00 PM' }).getByText('Needs 1', { exact: true }).waitFor();
           // Tuesday: the morning is full, the afternoon has one of two, the West morning is full, the West evening is open.
           expect(await grid.locator('a.swb-p').count()).toBe(4);
           const seats = await grid.locator('a.swb-open').evaluateAll((links: Element[]) => links.map(link => link.getAttribute('aria-label') ?? ''));
-          expect(seats.filter((label: string) => label.includes('Tuesday'))).toEqual(['1 open seat, 2:30 PM – 8:00 PM, Tuesday, Main Office. Find people', '1 open seat, 3:00 PM – 9:00 PM, Tuesday, West Office. Find people']);
+          expect(seats.filter((label: string) => label.includes('Tuesday'))).toEqual(['1 open shift, 2:30 PM – 8:00 PM, Tuesday, Main Office. Find people', '1 open shift, 3:00 PM – 9:00 PM, Tuesday, West Office. Find people']);
           const coverage = page.locator('details.swb-coverage:visible');
           const summary = coverage.locator('summary');
           await summary.getByText('Coverage this week', { exact: true }).waitFor();
-          await summary.getByText('26 shifts · 38 open seats', { exact: true }).waitFor();
+          await summary.getByText('26 shifts · 38 open shifts', { exact: true }).waitFor();
           expect(await coverage.getByRole('list', { name: 'Main Office' }).count()).toBe(0);
           await summary.press('Enter');
           const main = coverage.getByRole('list', { name: 'Main Office' });
           const west = coverage.getByRole('list', { name: 'West Office' });
           expect(await main.getByRole('listitem').count()).toBe(13);
           expect(await west.getByRole('listitem').count()).toBe(13);
-          await main.getByText('2 open seats', { exact: true }).first().waitFor();
+          await main.getByText('2 open shifts', { exact: true }).first().waitFor();
           const coverageLink = main.getByRole('link', { name: /2:30 PM – 8:00 PM, Tuesday/ });
           await coverageLink.press('Enter');
           await page.getByRole('dialog').getByRole('heading', { name: /2:30 PM – 8:00 PM/ }).waitFor();
@@ -98,7 +98,7 @@ it('shows the same weekly coverage on desktop and phone alongside the shift boar
           await summary.press('Enter');
           await page.screenshot({ path: `${evidence}/week-${engine}-${width}.png`, fullPage: true });
           // Who can cover: the open afternoon seat opens the sheet over the week; Elena is free and is assigned with one tap.
-          await page.getByRole('link', { name: /^1 open seat, 2:30 PM – 8:00 PM, Tuesday/ }).click();
+          await page.getByRole('link', { name: /^1 open shift, 2:30 PM – 8:00 PM, Tuesday/ }).click();
           const cover = page.getByRole('dialog');
           await cover.getByRole('radio', { name: /Elena Ruiz/ }).check();
           await page.screenshot({ path: `${evidence}/cover-${engine}-${width}.png` });
@@ -130,14 +130,14 @@ it('shows the same weekly coverage on desktop and phone alongside the shift boar
           await cover.getByRole('button',{name:'Done',exact:true}).press('Enter');
           await cover.waitFor({state:'hidden'});
           expect(page.url()).toBe(origin);
-          const assignment = grid.getByRole('link', { name: /^Elena Ruiz, Tuesday, 2:30 PM – 8:00 PM, Main Office, draft$/ });
+          const assignment = grid.getByRole('link', { name: /^Elena R\..*Elena Ruiz, Tuesday, 2:30 PM – 8:00 PM, Main Office, draft$/ });
           await assignment.waitFor();
           await assignment.and(grid.locator('a:focus')).waitFor({ timeout: 5000 }).catch(async (error: Error) => {
             const focused = await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 240));
             throw Error('Expected focus on the new assignment after Done. Current focus: ' + focused, { cause: error });
           });
           expect((await q("SELECT count(*)::int AS n FROM shifts WHERE employee_id='WK-ELENA' AND date=$1 AND start_time='14:30' AND end_time='20:00'", [tue]))[0].n).toBe(1);
-          expect(await page.getByRole('link', { name: /^1 open seat, 2:30 PM – 8:00 PM, Tuesday/ }).count()).toBe(0);
+          expect(await page.getByRole('link', { name: /^1 open shift, 2:30 PM – 8:00 PM, Tuesday/ }).count()).toBe(0);
           // By person keeps the people grid one tap away, and By shift comes back.
           await page.getByRole('link', { name: 'By person', exact: true }).click();
           await page.locator('table.cm-grid').waitFor();
@@ -147,7 +147,7 @@ it('shows the same weekly coverage on desktop and phone alongside the shift boar
           const coverage = page.locator('details.swb-coverage:visible');
           const summary = coverage.locator('summary');
           await summary.getByText('Coverage this week', { exact: true }).waitFor();
-          await summary.getByText('25 shifts · 37 open seats', { exact: true }).waitFor();
+          await summary.getByText('25 shifts · 37 open shifts', { exact: true }).waitFor();
           expect(await coverage.getByRole('list').count()).toBe(0);
           const tuesday = page.locator('.b-week__d:visible').filter({hasText:/^Tue/});
           await tuesday.locator('svg.b-week__gap').waitFor();
@@ -155,7 +155,7 @@ it('shows the same weekly coverage on desktop and phone alongside the shift boar
           const day = page.locator('.swd');
           await day.getByText('Morning · 6:00 AM – 2:30 PM', { exact: true }).waitFor();
           expect((await summary.boundingBox())!.y).toBeLessThan((await day.boundingBox())!.y);
-          await summary.getByText('25 shifts · 37 open seats', { exact: true }).waitFor();
+          await summary.getByText('25 shifts · 37 open shifts', { exact: true }).waitFor();
           await summary.click();
           const main = coverage.getByRole('list', { name: 'Main Office' });
           const west = coverage.getByRole('list', { name: 'West Office' });
@@ -175,7 +175,7 @@ it('shows the same weekly coverage on desktop and phone alongside the shift boar
           // The desktop pass assigned Elena, so Tuesday's afternoon is full; West's evening is still open.
           await day.getByText('2 of 2', { exact: true }).first().waitFor();
           await day.getByText('0 of 1', { exact: true }).waitFor();
-          await day.getByRole('link', { name: /^1 open seat, 3:00 PM – 9:00 PM/ }).click();
+          await day.getByRole('link', { name: /^1 open shift, 3:00 PM – 9:00 PM/ }).click();
           await cover.getByRole('heading', { name: /3:00 PM – 9:00 PM/ }).waitFor();
           await cover.getByRole('radio',{name:/Maya Cruz/}).check();
           await page.screenshot({ path: `${evidence}/cover-${engine}-${width}.png` });
@@ -211,7 +211,7 @@ it('shows the same weekly coverage on desktop and phone alongside the shift boar
         expect((await q("SELECT count(*)::int AS n FROM shifts WHERE id LIKE 'wk-%'"))[0].n).toBe(4); // Fill the week closed without filling
         await page.goto(`${OWNED_COLLAB_ORIGIN}/app/schedule?week=${week}&location=loc-2`);
         const scopedCoverage = page.locator('details.swb-coverage:visible');
-        await scopedCoverage.locator('summary').getByText(width > 1000 ? '13 shifts · 13 open seats' : '12 shifts · 12 open seats', { exact: true }).waitFor();
+        await scopedCoverage.locator('summary').getByText(width > 1000 ? '13 shifts · 13 open shifts' : '12 shifts · 12 open shifts', { exact: true }).waitFor();
         await scopedCoverage.locator('summary').click();
         expect(await scopedCoverage.getByRole('list').count()).toBe(1);
         await scopedCoverage.getByRole('list', { name: 'West Office' }).waitFor();
@@ -346,14 +346,16 @@ it('builds private openings from Schedule and follows an employee request throug
     await owner.getByRole('link',{name:'Back to Schedule',exact:true}).last().click();
     await owner.waitForURL(schedule);
     expect(owner.url()).toBe(schedule);
-    await owner.getByRole('link',{name:'Unassigned · 2',exact:true}).filter({visible:true}).waitFor();
+    await owner.getByRole('button',{name:'More schedule actions',exact:true}).filter({visible:true}).click();
+    await owner.getByRole('link',{name:'Unassigned shifts · 2',exact:true}).filter({visible:true}).waitFor();
 
     await employee.goto(OWNED_COLLAB_ORIGIN+'/app/schedule?week='+week);
     await employee.getByRole('link',{name:'Shift requests',exact:true}).filter({visible:true}).click();
     await employee.getByText('There are no shifts available to request right now.',{exact:true}).waitFor();
 
     await ownerPhone.goto(schedule);
-    await ownerPhone.getByRole('link',{name:'Unassigned · 2',exact:true}).filter({visible:true}).click();
+    await ownerPhone.getByRole('button',{name:'More schedule actions',exact:true}).filter({visible:true}).click();
+    await ownerPhone.getByRole('link',{name:'Unassigned shifts · 2',exact:true}).filter({visible:true}).click();
     await ownerPhone.waitForURL((url:URL)=>url.searchParams.get('view')==='openings');
     expect(await ownerPhone.getByRole('button',{name:'Review week',exact:true}).count()).toBe(0);
     const first=ownerPhone.locator('#week-openings li').filter({hasText:'Private draft'}).first();

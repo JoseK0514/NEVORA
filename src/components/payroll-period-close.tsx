@@ -1,6 +1,5 @@
 "use client";
 import { visibleWindowBlur } from '@/lib/offline-hold';
-import { wholeSpanishTimes } from '@/lib/i18n/whole-spanish-times';
 import { usePortalLang } from '@/lib/i18n/portal-lang';
 import { formatPortalCopy } from '@/lib/i18n/format-portal-copy';
 import { isPayrollExportDisabled } from "./payroll-export-availability";
@@ -12,15 +11,13 @@ import { formatRecordedHours } from "@/lib/timecards/project";
 import type { readPeriodClose, MemberReview } from "@/lib/period-close/service";
 import { MobileHomeDisclosure } from "./mobile-home-disclosure";
 import { payrollReviewIssues, payrollReviewState } from "./payroll-review-copy";
-import { PeriodCloseHistory } from "./period-close-history";
+import { PeriodCloseHistory, periodHistoryTime } from "./period-close-history";
 type Review = Awaited<ReturnType<typeof readPeriodClose>>;
 type PendingCommand = { action: string; command: unknown };
 /** `startOpen` (AR-4, Nov 14 inspection): the page was opened from Payroll's blocker, so a phone shows the list at once
  * instead of behind its "Choose who’s included" disclosure. */
 type Props={period:Period;actorId:string;startOpen?:boolean;exportsDisabled?:boolean;onExportsDisabled?:()=>void};
 /** AR-4: plain words for this tool's labels and notices. Commands, payloads and what the server checks are unchanged. */
-/** A stored timestamp ("2026-11-14 23:35:01+00") as "Nov 14, 2026, 7:35 PM"; the stored text if it can't be read. */
-const whenText=(value:string,lang:keyof typeof copy)=>{const date=new Date(value.replace(' ','T').replace(/([+-]\d{2})$/,'$1:00'));return Number.isNaN(date.getTime())?value:lang==='es'?wholeSpanishTimes(new Intl.DateTimeFormat('es-PR',{dateStyle:'medium',timeStyle:'short',hour12:true}).format(date)):new Intl.DateTimeFormat('en-US',{dateStyle:'medium',timeStyle:'short'}).format(date);};
 /** The list sits behind a phone disclosure, except when the page was opened for it (AR-4). */
 function ListDisclosure({open,children,...rest}:ComponentProps<typeof MobileHomeDisclosure>&{open:boolean}){
   return open?<>{children}</>:<MobileHomeDisclosure {...rest}>{children}</MobileHomeDisclosure>;
@@ -441,7 +438,7 @@ const EVENT_LABELS:Record<string,string>={ARTIFACT_SERVED:wording.downloadReques
                   <li key={event.id}>
                     {formatPortalCopy(wording.eventlabelCreatedAtByName, {
                       eventLabel: EVENT_LABELS[event.kind] ?? wording.recorded,
-                      createdAt: whenText(event.createdAt, lang),
+                      createdAt: periodHistoryTime(event.createdAt, lang),
                       name: review.members.find((member) => member.employeeId === event.actorId)?.name ?? (lang === 'es' ? 'alguien de tu equipo' : 'someone on your team'),
                     })}
                     {event.payload.destination && (
