@@ -35,10 +35,8 @@ describe('tap response styles', () => {
     expect(motion).toContain('.mobile-nav:has([data-nv-opening]) .mobile-nav-link.active:not([data-nv-opening])');
     expect(motion).toContain('a[href][data-nv-opening]:not(.mobile-nav-link');
   });
-  it('keeps the glyph dip behind reduced motion', () => {
-    const dip = motion.indexOf('.mobile-nav-link[data-b-pressed] svg { scale: .92');
-    expect(dip).toBeGreaterThan(-1);
-    expect(motion.lastIndexOf('@media (prefers-reduced-motion: no-preference)', dip)).toBeGreaterThan(motion.lastIndexOf('}\n  }', dip));
+  it('animates nothing on the tab while its page renders', () => {
+    expect(motion).not.toContain('.mobile-nav-link[data-b-pressed] svg');
   });
   it('runs the progress bar for an opening link too', () => {
     expect(shell).toContain(':has(:is(.mobile-nav-pending, .c-nav-pending, [data-nv-opening])) .c-progress');

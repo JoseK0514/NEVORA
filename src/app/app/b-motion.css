@@ -252,7 +252,8 @@
    * Measured on a production build at 390 (CPU 4x slower): a tab or a row drew nothing while the finger was down, and the
    * first change came 120 to 190ms after the touch. kit/press-feedback.tsx now marks the control outside React:
    * `data-b-pressed` from the touch, `data-nv-opening` on the link whose page is opening, until the address changes.
-   * A tab turns teal from the touch (its glyph dips to 0.92 where motion is on) and keeps that look while its page opens;
+   * A tab turns teal from the touch and keeps that look while its page opens (no glyph animation: anything that moves
+   * while the new page renders costs it style passes, measured);
    * the tab it leaves goes grey, as the router's own pending mark already drew once React got to it. A row tints from the
    * touch and keeps the tint until its page shows. Tabs never take the row tint. */
   :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] .mobile-nav .mobile-nav-link:is([data-b-pressed], [data-nv-opening]):not(#p7a):not(#p7b):not(#p7c):not(#p7d):not(#p7e):not(#p7f):not(#p7g):not(#p7h),
@@ -262,10 +263,6 @@
   /* The employee phone bar draws its current tab on a teal wash (employee-mobile/mobile.css); a touched or opening tab
    * takes the same wash. */
   :is(#c-root, html) :is(#c-root, body) #employee-mobile.app-shell[data-nv-b][data-employee-mobile="true"] .mobile-nav .mobile-nav-link:is([data-b-pressed], [data-nv-opening]):not(#p7a):not(#p7b):not(#p7c):not(#p7d):not(#p7e):not(#p7f):not(#p7g):not(#p7h) { color: var(--em-teal) !important; background: var(--em-wash) !important; }
-  @media (prefers-reduced-motion: no-preference) {
-    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] .mobile-nav .mobile-nav-link svg { transition: scale var(--b-dur-press) var(--b-ease-out); }
-    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] .mobile-nav .mobile-nav-link[data-b-pressed] svg { scale: .92; transition-duration: 0s; }
-  }
   /* A row (or any other link that isn't a button) keeps its pressed tint while its page opens. */
   :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] a[href][data-nv-opening]:not(.mobile-nav-link, .b-btn, .c-btn, .q-btn, .q-bs, .wc-btn, .nv-btn, .b-ink__btn, .b-live__a, .b-back, .b-row__hit):not(#p7a):not(#p7b):not(#p7c):not(#p7d):not(#p7e):not(#p7f):not(#p7g):not(#p7h) { background-image: linear-gradient(var(--b-press-tint-own), var(--b-press-tint-own)) !important; cursor: progress !important; }
   :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] .b-row:has(> .b-row__hit[data-nv-opening]):not(#p7a):not(#p7b):not(#p7c):not(#p7d):not(#p7e):not(#p7f):not(#p7g):not(#p7h) { background-image: linear-gradient(var(--b-press-tint-own), var(--b-press-tint-own)) !important; cursor: progress !important; }

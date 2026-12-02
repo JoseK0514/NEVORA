@@ -14,7 +14,8 @@ import {useEffect} from 'react';
  * - `data-b-pressed` from the moment a finger or pen touches a control, held at least PRESS_MIN_MS so a quick tap still
  *   draws, and dropped at once when the touch turns into a scroll or moves off the control.
  * - `data-nv-opening` on the link whose page is opening, from the tap until the address changes (or OPENING_MAX_MS):
- *   the tab takes the current look and a row keeps its tint (b-motion.css), and the shell's progress bar runs. */
+ *   the tab takes the current look and a row keeps its tint (b-motion.css), and the shell's progress bar runs. A link
+ *   that opens a page keeps its press mark until then too, so nothing changes while the new page renders. */
 const PRESSABLE = 'a[href], button, summary, [role="button"], [role="tab"], [role="menuitem"], [role="option"]';
 const HOLD_MS = 150;
 const PRESS_MIN_MS = 120;
@@ -86,6 +87,7 @@ export function PressFeedback() {
     const stopOpening = () => {
       if (watch !== undefined) { clearInterval(watch); watch = undefined; }
       opening?.link.removeAttribute('data-nv-opening');
+      opening?.link.removeAttribute('data-b-pressed');
       opening = null;
     };
     // Bubble phase on the document: after React's own handlers, so a link whose click was handled (the tab you are on
@@ -96,6 +98,9 @@ export function PressFeedback() {
       const target = openingTarget(event, link, window.location.href);
       if (!target) return;
       stopOpening();
+      // The press mark stays on the link until the page shows and both marks go together: each mark that changes while the
+      // new page renders costs the page a style pass (measured, Dec 2, 2026).
+      if (pressed === link) { if (timer !== undefined) clearTimeout(timer); timer = undefined; pressed = null; down = null; }
       opening = {link, from: window.location.href, at: performance.now()};
       link.setAttribute('data-nv-opening', '');
       // The router moves the address when the new page is shown; the mark goes then (or after OPENING_MAX_MS).
