@@ -1,5 +1,5 @@
 import {describe, expect, it} from '@rstest/core';
-import {scheduledDays} from './scheduled-days';
+import {scheduledDays, unpublishedWeeks, weekStart} from './scheduled-days';
 import type {PeriodReports} from './project';
 
 /* Phase 4 (U09): PeriodReports.scheduledByDay (contract 2026-11-16 backend phase 3, section 4): sparse published days,
@@ -12,7 +12,7 @@ const report = (rows: Source['rows'], state: Source['state'] = 'complete') => ({
 const week = ['2030-10-07', '2030-10-08', '2030-10-09', '2030-10-10', '2030-10-11', '2030-10-12', '2030-10-13'];
 
 describe('scheduled time by day', () => {
-  it('sparse: a day with no row is "no published schedule", never zero', () => {
+  it('sparse: a day with no row is "nothing scheduled", never zero', () => {
     const days = scheduledDays(report([row('e1', '2030-10-07', 8), row('e2', '2030-10-07', 6), row('e1', '2030-10-09', 4.5)]), week)!;
     expect(days.get('2030-10-07')).toEqual({state: 'scheduled', minutes: 840});
     expect(days.get('2030-10-09')).toEqual({state: 'scheduled', minutes: 270});
@@ -45,6 +45,22 @@ describe('scheduled time by day', () => {
   it('an older payload, or a basis this screen does not know, draws nothing and claims nothing', () => {
     expect(scheduledDays({}, week)).toBeNull();
     expect(scheduledDays({scheduledByDay: {state: 'complete', basis: 'draft_forecast_v9' as 'latest_published_elapsed_v1', rows: [row('e1', '2030-10-07', 8)]}}, week)).toBeNull();
+  });
+  it('W1-B: a day in an unpublished week is "unpublished", and the published days keep their time', () => {
+    const days = ['2030-09-30', '2030-10-06', ...week];
+    const plan = scheduledDays({...report([row('e1', '2030-10-07', 8)], 'unpublished'), planCoverage: {state: 'unpublished', unpublishedWeeks: ['2030-09-30']}}, days)!;
+    expect(plan.get('2030-09-30')).toEqual({state: 'unpublished'});
+    expect(plan.get('2030-10-06')).toEqual({state: 'unpublished'});
+    expect(plan.get('2030-10-07')).toEqual({state: 'scheduled', minutes: 480});
+    expect(plan.get('2030-10-08')).toEqual({state: 'none'});
+  });
+  it('W1-B: names only the unpublished weeks that hold the days shown, Monday to Sunday', () => {
+    expect(weekStart('2030-10-13')).toBe('2030-10-07');
+    expect(weekStart('2030-10-07')).toBe('2030-10-07');
+    const coverage = {planCoverage: {state: 'unpublished' as const, unpublishedWeeks: ['2030-09-30', '2030-10-14']}};
+    expect(unpublishedWeeks(coverage, ['2030-10-03', '2030-10-04', ...week])).toEqual([{start: '2030-09-30', end: '2030-10-06'}]);
+    expect(unpublishedWeeks({planCoverage: {state: 'complete', unpublishedWeeks: []}}, week)).toEqual([]);
+    expect(unpublishedWeeks({}, week)).toEqual([]);
   });
   it('ignores rows outside the days asked for', () => {
     const days = scheduledDays(report([row('e1', '2030-10-20', 8)]), week)!;

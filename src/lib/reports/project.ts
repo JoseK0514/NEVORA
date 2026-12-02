@@ -78,8 +78,9 @@ function add(map:Map<string,ReportHours>,id:string,name:string,recorded:string,b
 }
 /** Validate one captured report source and aggregate canonical effective/finalized
  * time as decimal nanosecond strings. Recorded elapsed includes breaks; scheduled
- * comparison uses the latest published plan and returns null for incomplete plans
- * or unresolved boundaries. This projection does not calculate paid hours or scores. */
+ * comparison uses the latest published plan. A period total is null when any week
+ * of the period is unpublished; a day is null only when its own week is unpublished
+ * or a boundary is unresolved. This projection does not calculate paid hours or scores. */
 export function projectReports(value:unknown):PeriodReports{
   if(!record(value)||!text(value.workspaceId)||!text(value.timeZone,100)||!at(value.observedAt)||!record(value.period))throw new Error('Invalid report source');
   const period=parsePeriod(String(value.period.startDate),String(value.period.endDate));
@@ -90,11 +91,15 @@ export function projectReports(value:unknown):PeriodReports{
   const attendanceSources=list(value.attendanceSources);
   const publishedWeeks=list(value.publishedWeeks);
   if(publishedWeeks.some(w=>!date(w))||new Set(publishedWeeks).size!==publishedWeeks.length)throw new Error('Invalid publication coverage');
-  const firstPlanDay=Temporal.PlainDate.from(period.startDate).subtract({days:1});
-  let week=firstPlanDay.subtract({days:firstPlanDay.dayOfWeek-1});
+  // Each day is judged by its own Monday-to-Sunday week. The source also reads the day before the period, only so a
+  // published overnight shift can carry into day one; that earlier week's publication never blanks the period's days.
+  // A week with no publication has no published shift to carry, so it affects only its own days.
+  const weekOf=(day:string)=>{const d=Temporal.PlainDate.from(day);return d.subtract({days:d.dayOfWeek-1}).toString();};
+  let week=Temporal.PlainDate.from(weekOf(period.startDate));
   const unpublishedWeeks:string[]=[];
   while(Temporal.PlainDate.compare(week,Temporal.PlainDate.from(period.endDate))<=0){if(!publishedWeeks.includes(week.toString()))unpublishedWeeks.push(week.toString());week=week.add({days:7});}
   const planComplete=unpublishedWeeks.length===0;
+  const dayPublished=(day:string)=>!unpublishedWeeks.includes(weekOf(day));
   const baseZone = value.timeZone;
   const midnight = new Map<string, {timeZone: string; at: string}>();
   if (value.calendar !== undefined) {
@@ -170,7 +175,7 @@ export function projectReports(value:unknown):PeriodReports{
   return {state:'ready',version:1,workspaceId:value.workspaceId,timeZone:value.timeZone,observedAt:value.observedAt,period,
     summary:{employeeCount:cards.length,entryCount,recordedNanoseconds:recorded.toString(),breakNanoseconds:breakTime.toString()},
     hoursByEmployee:[...byEmployee.values()],hoursByLocation:[...byLocation.values()],hoursByPosition:[...byPosition.values()],scheduleVsActual,
-    scheduledByDay:{state:planComplete?'complete':'unpublished',basis:'latest_published_elapsed_v1',rows:[...dailyPlan.values()].sort((a,b)=>a.employeeId.localeCompare(b.employeeId)||a.date.localeCompare(b.date)).map(({nanoseconds,...day})=>({...day,scheduledNanoseconds:!planComplete||day.unresolvedScheduleCount?null:nanoseconds.toString()}))},
+    scheduledByDay:{state:planComplete?'complete':'unpublished',basis:'latest_published_elapsed_v1',rows:[...dailyPlan.values()].sort((a,b)=>a.employeeId.localeCompare(b.employeeId)||a.date.localeCompare(b.date)).map(({nanoseconds,...day})=>({...day,scheduledNanoseconds:!dayPublished(day.date)||day.unresolvedScheduleCount?null:nanoseconds.toString()}))},
     attendance:{state:limitations.length||unavailableEmployeeIds.length?'limited':'ready',groups,limitations,unavailableEmployeeIds},
     overtime:{state:'unavailable',reason:'Overtime needs your pay rules and employee classifications. Hours here aren’t payroll hours.'},
     callouts:requests.filter(r=>r.kind==='CALLOUT'),

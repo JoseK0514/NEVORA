@@ -88,6 +88,44 @@ describe('D4 report definitions and provenance',()=>{
   });
 });
 
+describe('W1-B: each day follows its own week publication', () => {
+  // Dec 2 capture: this week (Nov 30 to Dec 6) published through the normal publish path; last week (Nov 23 to 29) has
+  // time entries but no schedule at all.
+  const shift = (id: string, date: string, startTime = '08:00', endTime = '16:00') => ({...data.schedules[0], id, date, startTime, endTime});
+  const eight = '28800000000000';
+  const range = (startDate: string, endDate: string, publishedWeeks: string[], schedules: unknown[]) =>
+    projectReports({...data, cards: [], observedAt: '2026-12-31T12:00:00Z', period: {startDate, endDate}, publishedWeeks, schedules});
+  it('a published current week alone shows its scheduled time, though the week before has no schedule', () => {
+    const report = range('2026-11-30', '2026-12-06', ['2026-11-30'], [shift('S1', '2026-11-30'), shift('S2', '2026-12-01')]);
+    expect(report.planCoverage).toEqual({state: 'complete', unpublishedWeeks: []});
+    expect(report.scheduledByDay).toMatchObject({state: 'complete', rows: [
+      {date: '2026-11-30', scheduledNanoseconds: eight}, {date: '2026-12-01', scheduledNanoseconds: eight}]});
+    expect(report.scheduleVsActual[0].scheduledNanoseconds).toBe('57600000000000');
+  });
+  it('a published overnight Sunday shift still carries into Monday', () => {
+    const report = range('2026-11-30', '2026-12-06', ['2026-11-23', '2026-11-30'], [shift('S0', '2026-11-29', '22:00', '06:00')]);
+    expect(report.scheduledByDay?.rows).toEqual([{employeeId: 'E1', date: '2026-11-30', scheduledNanoseconds: '21600000000000', unresolvedScheduleCount: 0}]);
+  });
+  it('a range with one published week and one week with no schedule keeps the published days and names the missing week', () => {
+    const report = range('2026-11-23', '2026-12-06', ['2026-11-30'], [shift('S1', '2026-11-30'), shift('S2', '2026-12-01')]);
+    expect(report.planCoverage).toEqual({state: 'unpublished', unpublishedWeeks: ['2026-11-23']});
+    expect(report.scheduledByDay?.rows.map(row => [row.date, row.scheduledNanoseconds])).toEqual([['2026-11-30', eight], ['2026-12-01', eight]]);
+    // The period total still can't be given: part of it has no published plan.
+    expect(report.scheduleVsActual[0].scheduledNanoseconds).toBeNull();
+  });
+  it('on 30 days one missing week blanks only its own days', () => {
+    const schedules = ['2026-11-03', '2026-11-10', '2026-11-17', '2026-11-25', '2026-12-01'].map((date, index) => shift(`S${index}`, date));
+    const report = range('2026-11-02', '2026-12-01', ['2026-11-02', '2026-11-09', '2026-11-16', '2026-11-30'], schedules);
+    expect(report.planCoverage.unpublishedWeeks).toEqual(['2026-11-23']);
+    expect(report.scheduledByDay?.rows.map(row => [row.date, row.scheduledNanoseconds])).toEqual([
+      ['2026-11-03', eight], ['2026-11-10', eight], ['2026-11-17', eight], ['2026-11-25', null], ['2026-12-01', eight]]);
+  });
+  it('a published week whose overnight shift runs into an unpublished week leaves that Monday unknown', () => {
+    const report = range('2026-11-23', '2026-11-30', ['2026-11-23'], [shift('S1', '2026-11-29', '22:00', '06:00')]);
+    expect(report.scheduledByDay?.rows.map(row => [row.date, row.scheduledNanoseconds])).toEqual([['2026-11-29', '7200000000000'], ['2026-11-30', null]]);
+  });
+});
+
 it('splits an overnight shift at the recorded business midnight after a zone change', () => {
   const calendar = Array.from({length: 9}, (_, index) => {
     const date = '2026-09-' + String(20 + index);
