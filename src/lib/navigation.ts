@@ -342,6 +342,16 @@ export function mobileMoreForRole(role: UserRole, payroll?: PayrollCapabilities,
 /** The tab that owns the current page: a tab href, "more", or none. Review Nov 14 (BR-4): a page that is not one of the
  * tabs and belongs to none of them (More, Insights, Settings and its pages, Profile, Notifications, Help, Updates) lights
  * no tab; the bar never says Home while another page is open. "more" matches no tab either (phones have no More tab). */
+/** The phone tab that carries the Things to do count (the sidebar badge's number and Home's headline). A To do tab
+ * carries it. Dec 2 UX review (Wave 1 F, Jose approved Dec 2, 2026): the Owner's bar has no To do tab, because Home holds
+ * Things to do there, so Home carries the one count. No other tab gets a count, so nothing is counted twice (the time-off
+ * requests are part of that number). Employees and Leads have no count. */
+export function needsYouTabHref(role: UserRole, tabs: readonly Pick<MobileTab, "href">[]): string | null {
+  if (role === "EMPLOYEE" || role === "LEAD") return null;
+  if (tabs.some(tab => tab.href === "/app/inbox")) return "/app/inbox";
+  return role === "OWNER" && tabs.some(tab => tab.href === "/app") ? "/app" : null;
+}
+
 export function activeMobileTab(role: UserRole, path: string, payroll?: PayrollCapabilities, context: NavContext = {}): string | undefined {
   const bare = path.split(/[?#]/)[0];
   const tabs = mobileTabsForRole(role, payroll, context);

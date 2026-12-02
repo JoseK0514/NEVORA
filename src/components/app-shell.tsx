@@ -24,7 +24,7 @@ import { SheetGestures } from "./sheet-gestures";
 import { Toaster } from "./toaster";
 import { FormValidation } from "./form-validation";
 import type { UserRole } from "@/lib/domain";
-import { employeeNavigationGroups, teamToolHolder, teamToolsForRole, activeMobileTab, activeNavigationHref, managementNavigationGroups, mobileTabsForRole, navigationForRole, sectionTabsFor, sidebarActiveHref, sidebarNavigation, type NavContext } from "@/lib/navigation";
+import { employeeNavigationGroups, teamToolHolder, teamToolsForRole, activeMobileTab, activeNavigationHref, managementNavigationGroups, mobileTabsForRole, navigationForRole, needsYouTabHref, sectionTabsFor, sidebarActiveHref, sidebarNavigation, type NavContext } from "@/lib/navigation";
 import { SectionTabs } from "./section-tabs";
 import { isPopoverOpen, hidePopover } from "./kit/popover-open";
 import { useExitValue } from "./kit/overlay-exit";
@@ -264,6 +264,8 @@ function AppShellView({
   const context:NavContext = {...presentation, operational:operational.navigation??undefined};
   const navigation = navigationForRole(user.role, payrollCapabilities, context);
   const mobileTabs = mobileTabsForRole(user.role, payrollCapabilities, context);
+  // Dec 2 UX review (Wave 1 F): the one tab that carries the Things to do count (To do, or the Owner's Home).
+  const countTab = needsYouTabHref(user.role, mobileTabs);
   // Release 1: a few pages are views of another page (Schedule activity, Open shifts), so the query takes part.
   const location = `${pathname ?? ""}${search?.toString() ? `?${search.toString()}` : ""}`;
   const activeTab = activeMobileTab(user.role, location, payrollCapabilities, context);
@@ -670,8 +672,9 @@ function AppShellView({
             <>
               {mobileTabs.map((item) => {
                 const active = item.href === activeTab;
-                // F1: the Inbox tab carries the same "needs you" count as Home and Inbox, read aloud with the tab's name.
-                const needsYou = item.href === "/app/inbox" && inboxCount !== null && inboxCount > 0 ? inboxCount : null;
+                // F1: the Inbox tab carries the same "needs you" count as Home and Inbox, read aloud with the tab's name. Dec 2
+                // (Wave 1 F, Jose): on the Owner's bar, where Home holds Things to do, the Home tab carries it; only one tab does.
+                const needsYou = item.href === countTab && inboxCount !== null && inboxCount > 0 ? inboxCount : null;
 
                 return (
                   <Link

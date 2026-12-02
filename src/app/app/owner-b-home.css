@@ -557,6 +557,21 @@
   }
 }
 
+/* Dec 2 UX review, Wave 1 C: wherever the Today card is narrow (every phone, and the Owner's 353px desktop column), a
+ * person's status drops under the name and its line, as on Team (DESIGN.MD premium pass: "On phones a status drops under
+ * the name and its sub-line"). Beside the name, an amber "Clocked in late · 14 min" split "Elena / Santos" over two lines
+ * and the shift time over three (a 123px row against Team's 64px). The card is an inline-size container measured in rem,
+ * so enlarged text stacks the rows sooner; the Manager's wide column keeps the status beside the name. */
+@layer nv-b {
+  @container (max-width: 30rem) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen #b-home-on .b-row:has(> .b-row__end > :is(.b-chip, .b-status)):not(#wc1):not(#wc2):not(#wc3) { display: grid !important; grid-template-columns: auto minmax(0, 1fr) auto !important; column-gap: var(--b-space-12) !important; row-gap: var(--b-space-4) !important; align-items: center !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen #b-home-on .b-row:has(> .b-row__end > :is(.b-chip, .b-status)) > :not(.b-row__tx, .b-row__end, .b-chev):not(#wc1):not(#wc2):not(#wc3) { grid-column: 1 !important; grid-row: 1 / 3 !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen #b-home-on .b-row:has(> .b-row__end > :is(.b-chip, .b-status)) > .b-row__tx:not(#wc1):not(#wc2):not(#wc3) { grid-column: 2 !important; grid-row: 1 !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen #b-home-on .b-row:has(> .b-row__end > :is(.b-chip, .b-status)) > .b-row__end:not(#wc1):not(#wc2):not(#wc3) { grid-column: 2 !important; grid-row: 2 !important; justify-self: start !important; align-items: flex-start !important; margin-inline-start: 0 !important; max-inline-size: 100% !important; text-align: start !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen #b-home-on .b-row:has(> .b-row__end > :is(.b-chip, .b-status)) > .b-chev:not(#wc1):not(#wc2):not(#wc3) { grid-column: 3 !important; grid-row: 1 / 3 !important; margin-left: 0 !important; }
+  }
+}
+
 /* English flag B9 (Nov 26, 2026): at 1024 the band's "Add employee" shortcut was cut to "Add empl…" (13px hidden). A band
  * shortcut's label wraps to a second line instead of ending in an ellipsis. Spanish uses a shorter word, so it fits. */
 @layer nv-b {

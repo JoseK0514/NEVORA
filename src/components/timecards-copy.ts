@@ -1430,6 +1430,9 @@ const en = {
   attentionShowing: (n: number) => `Attention, ${n}. Showing these only; show everyone`,
   attentionShow: (n: number) => `Attention, ${n}. Show these only`,
   toApprove: (n: number) => `${n} ${n === 1 ? 'timecard' : 'timecards'} to approve`,
+  /** Dec 2 UX review (Wave 1 F): This week's line to the ended period whose timecards wait (Things to do's words). */
+  waitingToApprove: (n: number, exact: boolean) => `${exact ? '' : 'At least '}${n} ${n === 1 ? 'timecard' : 'timecards'} to approve`,
+  payPeriodEnded: 'Pay period ended',
   needFirst: (n: number) => `${n} need${n === 1 ? 's' : ''} attention first`,
   recordedTotal: (total: string) => `${total} recorded`,
   review: 'Review', approval: 'Approval',
@@ -1648,6 +1651,8 @@ const es: typeof en = {
   attentionShowing: (n: number) => `Atención, ${n}. Solo se muestran estas; ver todas`,
   attentionShow: (n: number) => `Atención, ${n}. Ver solo estas`,
   toApprove: (n: number) => `${esPlural(n, 'tarjeta de tiempo', 'tarjetas de tiempo')} por aprobar`,
+  waitingToApprove: (n: number, exact: boolean) => `${exact ? '' : 'Al menos '}${esPlural(n, 'tarjeta de tiempo', 'tarjetas de tiempo')} por aprobar`,
+  payPeriodEnded: 'Período de pago terminado',
   needFirst: (n: number) => `${n} ${n === 1 ? 'requiere' : 'requieren'} atención primero`,
   recordedTotal: (total: string) => `${total} registradas`,
   review: copy.es.review, approval: copy.es.approval,

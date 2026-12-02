@@ -39,6 +39,8 @@ const en = {
     missedClockIns: (n: number) => plural(n, "missed clock-in", "missed clock-ins"), missedClockIn: "Missed clock-in",
     corrections: (n: number) => plural(n, "time correction", "time corrections"),
     toReview: (n: number) => plural(n, "item to review", "items to review"), toReviewSub: "Time corrections and timecards",
+    /** Dec 2 UX review (Wave 1 F): the Review timecards row's count, in Things to do's words ("8 timecards"). */
+    timecardCount: (n: number, exact = true) => `${exact ? "" : "At least "}${plural(n, "timecard", "timecards")}`,
     seeAll: "See all", seeAllAria: "See all things to do",
     clockInsUnchecked: "Clock-ins can’t be checked right now.", nothing: "Nothing needs you right now.",
     notAllCheckedLine: "Some of this list could not be checked. Try again in a moment.",
@@ -148,6 +150,7 @@ const es: OwnerBCopy = {
     missedClockIns: n => plural(n, "entrada sin ponchar", "entradas sin ponchar"), missedClockIn: "Entrada sin ponchar",
     corrections: n => `${n} ${n === 1 ? "corrección de tiempo" : "correcciones de tiempo"}`,
     toReview: n => plural(n, "asunto por revisar", "asuntos por revisar"), toReviewSub: "Correcciones de tiempo y tarjetas de tiempo",
+    timecardCount: (n, exact = true) => `${exact ? "" : "Al menos "}${plural(n, "tarjeta de tiempo", "tarjetas de tiempo")}`,
     seeAll: "Ver todo", seeAllAria: "Ver todo en Pendientes",
     clockInsUnchecked: "No pudimos verificar las entradas ahora.", nothing: "No tienes nada pendiente ahora.",
     notAllCheckedLine: "No pudimos verificar parte de la lista. Inténtalo de nuevo en un momento.",

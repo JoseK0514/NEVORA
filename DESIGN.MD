@@ -871,8 +871,10 @@ item names the lines it supersedes; line numbers are from the file before this s
   - *Today.* Home's "On now" card is "Today": three figures (people scheduled today, their scheduled hours, the most
     people on at once and its hour), then one bar per hour of today's published schedule, its height the people working
     in that hour. Past hours are grey, the current hour is teal and labelled "Now", later hours teal-tint. Everything is
-    counted from Today's shifts; a day with no shifts draws no chart. From 768px the people on now keep their rows under
-    it. On phones the card shows too (it was hidden): one row of faces, "5 clocked in", opens the list of everyone. The
+    counted from Today's shifts; a day with no shifts draws no chart. The people on now have their rows in the card at
+    every width, phones included (it was hidden there, then one row of faces; rows since Nov 28). Wherever the card is
+    narrow (phones and the Owner's desktop column, below 30rem), a row's status sits on its own line under the name and
+    shift time, as on Team (Dec 2, 2026). "See everyone" opens the list of everyone. The
     bars rise once when the read arrives (300ms, 14ms apart) and are still under reduced motion.
   - *Shortcuts.* Four links: Add shift, Add employee, Send update, Time off (the last two only while their module is
     on). On desktop they are 36px glass pills on the band, in the rail's column beside the live figures, which now

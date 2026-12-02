@@ -522,3 +522,61 @@ it('puts an actionable daily review ahead of setup and gives a quiet day its own
   expect(quiet).toContain('Nothing urgent today');
   expect(quiet.indexOf('Setup pending here')).toBeLessThan(quiet.indexOf('Things to do'));
 });
+
+// Dec 2 UX review, Wave 1 (Jose approved Dec 2, 2026).
+describe("Home after the Dec 2 review", () => {
+  const ended = (id: string, mine: boolean) => item(id, "TIMECARD", "REVIEW", "timekeeping", { href: "/app/timecards?start=2026-10-19&end=2026-10-25",
+    review: reviewFacts(false, !mine, "TIMECARD", { startDate: "2026-10-19", endDate: "2026-10-25" }) });
+  const props = (role: "OWNER" | "MANAGER", cards: ActionItem[]): ComponentProps<typeof HomeB> => ({
+    today: today([]), monitor: monitor([]), monitorPending: false, offline: false,
+    value: needsYou([], "2026-10-30"), connection: "ready", timecards: cards, timecardsReady: true, businessDay: "2026-10-30",
+    dateLabel: "Friday", summary: "", greeting: "Welcome back, Alex", week: { role, firstName: "Alex", days: [], people: 0, scheduledHours: 0 },
+  });
+  const timecardsRow = (html: string) => html.match(/<a href="\/app\/timecards\?start=2026-10-19&amp;end=2026-10-25" class="b-row b-row--link">[\s\S]*?<\/a>/)?.[0] ?? "";
+
+  // F (1): the Review timecards row carries the number, in Things to do's words, for the Owner and an approving Manager.
+  it.each(["OWNER", "MANAGER"] as const)("shows the %s the timecards waiting with their number when pay tools are off", role => {
+    const row = timecardsRow(renderToStaticMarkup(<HomeB {...props(role, [ended("a", true), ended("b", true), ended("c", false)])} />));
+    expect(row).toContain('<span class="b-row__tt">Review timecards</span>');
+    // The card another reviewer approves is not counted.
+    expect(row).toMatch(/<span class="b-segs__i">Oct\s19–25<\/span><span class="b-segs__i"><span class="b-sr"> · <\/span>2 timecards<\/span>/);
+    const es = timecardsRow(renderToStaticMarkup(<HomeB {...props(role, [ended("a", true)])} lang="es" />));
+    expect(es).toContain("1 tarjeta de tiempo");
+  });
+  it("gives a Manager who can't approve the period no timecards row", () => {
+    expect(timecardsRow(renderToStaticMarkup(<HomeB {...props("MANAGER", [ended("c", false)])} />))).toBe("");
+  });
+  it("says a lower bound when some cards' review facts are missing", () => {
+    const unknown = item("u", "TIMECARD", "REVIEW", "timekeeping", { href: "/app/timecards?start=2026-10-19&end=2026-10-25", review: reviewFacts(null, false, "TIMECARD", { startDate: "2026-10-19", endDate: "2026-10-25" }) });
+    expect(timecardsRow(renderToStaticMarkup(<HomeB {...props("OWNER", [ended("a", true), unknown])} />))).toContain("At least 1 timecard");
+  });
+
+  // C: a Today row is named by what it shows, in the order it shows it (axe label-content-name-mismatch).
+  it("names each Today row by its visible words, with no label that reorders them", () => {
+    const late = { ...shift("d", "clocked_in"), late: true, firstClockInAt: "2026-10-30T13:14:00Z", employeeName: "Elena Santos" };
+    const out = renderToStaticMarkup(<HomeB {...base} timecardsReady today={today([late, shift("a", "clocked_in")])} />);
+    const card = out.slice(out.indexOf('id="b-home-on"'));
+    const rows = card.match(/<button type="button" class="b-row b-row--link"[^>]*>/g) ?? [];
+    expect(rows).toHaveLength(2);
+    for (const row of rows) expect(row).toBe('<button type="button" class="b-row b-row--link">');
+    // Name, then time, then the status: the order a reader hears is the order on screen.
+    const elena = card.slice(card.indexOf("Elena Santos"));
+    expect(elena.indexOf("Elena Santos")).toBeLessThan(elena.search(/9:00\sAM/));
+    expect(elena.search(/9:00\sAM/)).toBeLessThan(elena.indexOf("Clocked in late"));
+  });
+  // C: wherever the Today card is narrow, the status drops under the name and its line, as on Team.
+  it("stacks a Today row's status under its name and time wherever the card is narrow", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const sheet = readFileSync(join(__dirname, "../app/app/owner-b-home.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    const row = "#b-home-on .b-row:has(> .b-row__end > :is(.b-chip, .b-status))";
+    const start = sheet.indexOf(`@container (max-width: 30rem) {\n    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen ${row}`);
+    expect(start).toBeGreaterThan(-1);
+    const block = sheet.slice(start, sheet.indexOf("\n  }\n", start));
+    expect(block).toContain(`${row}:not(#wc1):not(#wc2):not(#wc3) { display: grid !important; grid-template-columns: auto minmax(0, 1fr) auto !important;`);
+    expect(block).toContain(`${row} > .b-row__tx:not(#wc1):not(#wc2):not(#wc3) { grid-column: 2 !important; grid-row: 1 !important; }`);
+    expect(block).toMatch(/> \.b-row__end:not\(#wc1\):not\(#wc2\):not\(#wc3\) \{ grid-column: 2 !important; grid-row: 2 !important; justify-self: start !important;[^}]*margin-inline-start: 0 !important;/);
+    // The Today card is the size container (in rem, so enlarged text stacks the rows sooner).
+    expect(sheet).toMatch(/\.b-screen #b-home-on:not\(#fp1\)[^{]*\{ container-type: inline-size; \}/);
+  });
+});

@@ -13,6 +13,7 @@ import {HoldHeight} from './kit/hold-height';
 import {TimecardShiftReview} from './timecard-shift-review';
 import {TimecardHistoryPages} from './timecard-history-pages';
 import {DelegatedTimeCorrectionLink} from './delegated-time-correction-link';
+import {useWaitingTimecards} from './timecards-waiting';
 import {usePrivateFragmentFocus} from './private-fragment-focus';
 import {useCallback,useEffect,useRef,useState,type CSSProperties,type FormEvent,type KeyboardEvent as ReactKeyboardEvent,type ReactNode} from 'react';
 import {formatRecordedHours,recordedClockInCount,overlapNanoseconds,parsePeriod,timecardDayBoundaries,type Period,type Timecard} from '@/lib/timecards/project';
@@ -28,7 +29,7 @@ import {employeeButtonClass,employeeInputClass,employeeRowClass} from './employe
 import {employeeTimecardPresentation} from './employee-timecard-presentation';
 import {addDays,weekStartFor} from '@/lib/date-utils';
 import type {TimecardIssue} from '@/lib/timecards/project';
-import {CorpAvatar,CorpBody,CorpButton,CorpButtonLink,CorpCard,CorpDuration,CorpEmpty,CorpErrorCard,CorpPage,CorpRow,CorpRows,CorpStats,CorpTime,CorpTitle} from './corp/corp';
+import {CorpAvatar,CorpBody,CorpButton,CorpButtonLink,CorpCard,CorpCount,CorpDuration,CorpEmpty,CorpErrorCard,CorpPage,CorpRow,CorpRows,CorpStats,CorpTime,CorpTitle} from './corp/corp';
 import {QuietSheet,SheetCancel} from './quiet/quiet-sheet';
 import './timecards-corp.css';
 import {BAvatar,BBusyLabel,BButton,BCallout,BCard,BChip,BDoneMark,BHero,BIcon,BList,BLive,BRow,BScreen,BSeg,BSegs,BStack,BState,BStatusText} from './owner-b/b-kit';
@@ -497,6 +498,10 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
     if(samePeriod(next,period))return;
     setOpenId(null);setSelecting(false);setTab('all');setAttentionOnly(false);setDraft(next);setPeriod(next);
   },[addressKey,initialPeriod,period]);
+  // Dec 2 UX review (Wave 1 F): the timecards waiting for this person (Things to do's and Home's count), for the Last week
+  // tab ("Last week 8") and This week's line to them. Managers and Owners only; no count until the read confirms one.
+  const waitingWeek=weekStartFor(today??initialPeriod.endDate);
+  const waitingCards=useWaitingTimecards(manager,waitingWeek,actorId,today,shiftPeriod({startDate:waitingWeek,endDate:addDays(waitingWeek,6)},-1));
   if(manager){
     const ready=currentActor&&data?.state==='ready';
     const closeSheet=()=>{
@@ -512,6 +517,8 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
     const thisWeekStart=weekStartFor(today??initialPeriod.endDate);
     const thisWeek={startDate:thisWeekStart,endDate:addDays(thisWeekStart,6)},lastWeek=shiftPeriod(thisWeek,-1);
     const periodName=samePeriod(period,thisWeek)?'This week':samePeriod(period,lastWeek)?'Last week':null;
+    // The Last week tab says how many timecards wait there; its name is the words it shows ("Last week 8").
+    const lastWeekLabel=waitingCards?.lastWeek?<>{T.lastWeek}<CorpCount>{waitingCards.lastWeek}</CorpCount></>:T.lastWeek;
     const open=!!today&&period.endDate>=today;
     const reviewSummary=summarizeTimecardReview({period,cards}),approvedCount=cards.filter(isApproved).length;
     const othersSummary=summarizeTimecardReview({period,cards:cards.filter(item=>item.card.employeeId!==actorId)});
@@ -792,7 +799,7 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
     const segStyle={'--n':3,'--i':periodName==='This week'?0:periodName==='Last week'?1:2} as CSSProperties;
     const seg=<div className="c-seg c-tc-seg" role="group" aria-label={T.week} ref={periodRef} style={segStyle} data-slide="">
       <button type="button" aria-pressed={periodName==='This week'} disabled={paused||busy||!!pending} onClick={()=>goTo(thisWeek)}>{T.thisWeek}</button>
-      <button type="button" aria-pressed={periodName==='Last week'} disabled={paused||busy||!!pending} onClick={()=>goTo(lastWeek)}>{T.lastWeek}</button>
+      <button type="button" aria-pressed={periodName==='Last week'} disabled={paused||busy||!!pending} onClick={()=>goTo(lastWeek)}>{lastWeekLabel}</button>
       {/* Owner premium (integration): older weeks stay one tap away (each tap goes one week further back). */}
       <button type="button" aria-pressed={periodName===null} aria-label={periodName===null?T.earlierAria(rangeText(period)):T.earlierWeeks} disabled={paused||busy||!!pending} onClick={()=>goTo(shiftPeriod(periodName===null?period:lastWeek,-1))}>{T.earlier}</button>
     </div>;
@@ -872,6 +879,13 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
       {/* A9: employees' time corrections are reviewed under Time. */}
       <li><CorpRow href="/app/timecards/corrections" icon={<PencilSimpleIcon className="c-ic" weight="bold"/>} title={T.timeCorrections} detail={T.fixesAsked} chevron/></li>
     </CorpRows></CorpCard>;
+    // Dec 2 UX review (Wave 1 F): This week can't be approved yet, so when an ended period's timecards wait for this person,
+    // one row at the top says how many and opens that period (the count Home and Things to do show).
+    const waitingFacts=periodName==='This week'&&!showBulk&&!selecting&&waitingCards?{title:T.waitingToApprove(waitingCards.period.count,waitingCards.exact),
+      detail:<BSegs parts={[rangeText(waitingCards.period),T.payPeriodEnded]}/>,open:()=>goTo({startDate:waitingCards.period.startDate,endDate:waitingCards.period.endDate})}:null;
+    const waitingCard=waitingFacts?<CorpCard as="div" ariaLabel={T.readyToApprove}><CorpRows label={T.readyToApprove}>
+      <li><CorpRow onClick={waitingFacts.open} icon={<ClockIcon className="c-ic" weight="bold"/>} title={waitingFacts.title} detail={waitingFacts.detail} bold chevron/></li>
+    </CorpRows></CorpCard>:null;
     if(phone){
       const rows=[...cards].sort(exceptionFirst);
       const attentionShown=attentionOnly&&attention>0;
@@ -884,7 +898,7 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
         <BHero title={T.timecards} titleId="b-tc-title" sub={phoneSubtitle} right={canSelect?<BButton kind="glass" onClick={toggleSelecting}>{T.select}</BButton>:undefined}>
           <BSeg label={T.week} items={[
             {key:'this',label:T.thisWeek,current:periodName==='This week',onSelect:()=>{if(!paused&&!busy&&!pending)goTo(thisWeek);}},
-            {key:'last',label:T.lastWeek,current:periodName==='Last week',onSelect:()=>{if(!paused&&!busy&&!pending)goTo(lastWeek);}},
+            {key:'last',label:lastWeekLabel,current:periodName==='Last week',onSelect:()=>{if(!paused&&!busy&&!pending)goTo(lastWeek);}},
             {key:'earlier',label:T.earlier,current:periodName===null,aria:periodName===null?T.earlierAria(rangeText(period)):T.earlierWeeks,onSelect:()=>{if(!paused&&!busy&&!pending)goTo(shiftPeriod(periodName===null?period:lastWeek,-1));}},
           ]}/>
           <BLive label={T.thisPeriod} items={[
@@ -896,6 +910,9 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
           ]}/>
         </BHero>
         <BStack>
+          {waitingFacts?<BCard id="b-tc-waiting" label={T.readyToApprove}><BList label={T.readyToApprove}>
+            <BRow onClick={waitingFacts.open} lead={<BIcon tone="amber"><ClockIcon weight="bold"/></BIcon>} title={waitingFacts.title} sub={waitingFacts.detail}/>
+          </BList></BCard>:null}
           {stateCard}
           {emptyCard}
           {nextStep?<BCard label={T.nextStep}><BList label={T.nextStep}>
@@ -945,7 +962,7 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
       if(showBulk||selecting){
         const weekSeg=<BSeg label={T.week} items={[
           {key:'this',label:T.thisWeek,current:periodName==='This week',onSelect:()=>{if(!paused&&!busy&&!pending)goTo(thisWeek);}},
-          {key:'last',label:T.lastWeek,current:periodName==='Last week',onSelect:()=>{if(!paused&&!busy&&!pending)goTo(lastWeek);}},
+          {key:'last',label:lastWeekLabel,current:periodName==='Last week',onSelect:()=>{if(!paused&&!busy&&!pending)goTo(lastWeek);}},
           {key:'earlier',label:T.earlier,current:periodName===null,aria:periodName===null?T.earlierAria(rangeText(period)):T.earlierWeeks,onSelect:()=>{if(!paused&&!busy&&!pending)goTo(shiftPeriod(periodName===null?period:lastWeek,-1));}},
         ]}/>;
         return <CorpPage className="c-tc" labelledBy="b-tc-title">
@@ -986,6 +1003,7 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
         {bScreen}
         <CorpTitle id="tc-title" title={T.timecards} sub={phoneSubtitle} actions={selectButton}/>
         {seg}
+        {waitingCard}
         <HoldHeight holding={!ready} memory="timecards-manager" className="c-tc-hold">
           {stateCard}
           {emptyCard}
@@ -1024,6 +1042,7 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
     return <CorpPage className="c-tc c-tc-desk" labelledBy="tc-title">
       <CorpTitle id="tc-title" title={T.timecards} sub={subtitle} actions={selectButton}/>
       {seg}
+      {waitingCard}
       <HoldHeight holding={!ready} memory="timecards-manager" className="c-tc-hold">
         {stateCard}
         {emptyCard}

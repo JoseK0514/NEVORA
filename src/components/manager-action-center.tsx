@@ -109,12 +109,14 @@ export function ActionCenterSurface({snapshot,connection,onRefresh,expanded=fals
 }
 /** The live, authority-checked action center read shared by Home Tasks and the
  * Inbox. It pauses offline and in background tabs and never keeps items past their validity. */
-export function useActionCenter(weekStart:string,actorId:string,inlineAccessDenied=false,scoped=false){
+export function useActionCenter(weekStart:string,actorId:string,inlineAccessDenied=false,scoped=false,enabled=true){
  const [snapshot,setSnapshot]=useState<ActionCenter|null>(null),[connection,setConnection]=useState<Connection>('loading');
  const controller=useRef<ReturnType<typeof createPrivateSnapshotController<ActionCenter>>|null>(null);
  // Why the last read was refused; the shared ActionCenter shape keeps one access_denied reason for both.
  const denial=useRef<Denial|null>(null);
  useEffect(()=>{
+  // Dec 2 UX review (Wave 1 F): a page that only sometimes needs the read (Timecards, for its waiting count) turns it off.
+  if(!enabled)return;
   const c=createPrivateSnapshotController<ActionCenter>(value=>{
    // IS-P4-01: a re-read (the 30-second poll or Refresh) keeps the confirmed read on screen until the new one lands. The controller still
    // clears it when its validity runs out, when a read fails, offline and in the background, so nothing stale outlives its window.
@@ -130,7 +132,7 @@ export function useActionCenter(weekStart:string,actorId:string,inlineAccessDeni
   const current=(event?:Event)=>{if(event?.type==='focus'&&(event.target!==window||active))return;active=document.visibilityState==='visible'&&navigator.onLine;if(active)c.start();else c.pause();},pause=(event?:Event)=>{if(visibleWindowBlur(event))return;active=false;c.pause();},online=()=>{setConnection('reconnecting');current();};
   for(const name of ['focus','pageshow','storage','nevora:time-correction-changed'])window.addEventListener(name,current);const offline=offlineListener({pause:()=>pause(),hold:()=>{active=false;c.hold();}});for(const name of ['blur','pagehide'])window.addEventListener(name,pause);window.addEventListener('offline',offline);window.addEventListener('online',online);document.addEventListener('visibilitychange',current);current();
   return()=>{c.stop();controller.current=null;for(const name of ['focus','pageshow','storage','nevora:time-correction-changed'])window.removeEventListener(name,current);for(const name of ['blur','pagehide'])window.removeEventListener(name,pause);window.removeEventListener('offline',offline);window.removeEventListener('online',online);document.removeEventListener('visibilitychange',current);};
- },[weekStart,actorId,inlineAccessDenied,scoped]);
+ },[weekStart,actorId,inlineAccessDenied,scoped,enabled]);
  return {snapshot,connection,refresh:()=>controller.current?.refresh()};
 }
 export type ActionCenterConnection=Connection;
