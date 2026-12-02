@@ -3,8 +3,10 @@
   margin-block-start: var(--b-space-16);
 }
 
-:is(#c-root, html) .app-shell[data-nv-b] .c-team:not(.c-team--scoped) .b-hero > .b-title + .nevora-action-menu {
-  margin-block-start: var(--b-space-8);
+/* Dec 2, 2026 review (W1-E): on phones the location filter sits in the band's padded row (.b-hrow), on the title's 20px
+ * inset as on Schedule; it keeps its 8px gap under the title. */
+:is(#c-root, html) .app-shell[data-nv-b] .c-team:not(.c-team--scoped) .b-hero > .b-title + .b-hrow {
+  padding-block-start: var(--b-space-8);
 }
 
 /* Team (board G-O-Team): the 48px search field with its magnifier, and the empty line. */

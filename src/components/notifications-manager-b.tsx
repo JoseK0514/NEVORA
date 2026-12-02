@@ -103,7 +103,7 @@ export function ManagerNotifications({authority, role, notice}: {authority: stri
       </BCard>)
       // An empty notification list says nothing about the team's outstanding requests.
       : <BCard label={t.title}><BState kind="empty" icon={<BellIcon weight="bold" />} title={ready?.coverage === 'partial' ? (filter === 'unread' ? t.noUnreadHere : t.noneHere) : filter === 'unread' ? t.caughtUp : t.nothingNew}
-        line={filter === 'unread' ? (ready?.coverage === 'partial' ? undefined : t.nothingUnread) : role === 'MANAGER' ? t.requestsThere : undefined}
+        line={filter === 'unread' ? (ready?.coverage === 'partial' ? undefined : t.nothingUnread) : role === 'MANAGER' ? t.requestsThere : t.ownerWillShow}
         action={filter === 'unread' ? undefined : requestsLink} /></BCard>}
       {savingId && <p className="b-note mb-note" role="status">{t.markingRead}</p>}
       {readFailed ? <p className="b-note mb-note" role="status">{t.readFailed}</p> : null}

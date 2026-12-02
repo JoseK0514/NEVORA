@@ -7,31 +7,58 @@ rs.mock("./manager-today", () => ({ useToday: () => ({ snapshot: { state: "ready
 rs.mock("next/navigation", () => ({ useRouter: () => ({ push: rs.fn(), replace: rs.fn() }), usePathname: () => "/app/employees", useSearchParams: () => new URLSearchParams() }));
 rs.mock("./clean/use-clock-monitor", () => ({ useClockMonitor: () => ({ monitor: { state: "ready", employees: [] } }) }));
 
-import { EmployeeDirectory, TEAM_SHOWN } from "./employee-directory";
+import { EmployeeDirectory, TEAM_FITS, TEAM_SHOWN, teamListLimit } from "./employee-directory";
 
 const place: Location = { id: "loc-1", workspaceId: "w", clockerKey: "k", name: "Fictional Place", shortName: "Place", active: true };
 const person = (index: number): Employee => ({ id: `p${index}`, firstName: `Person`, lastName: String.fromCharCode(65 + index), phone: "", role: "EMPLOYEE",
   primaryLocationId: "loc-1", eligibleLocationIds: ["loc-1"], positionIds: [], active: true });
-const twelve = Array.from({ length: 12 }, (_, index) => person(index));
-const render = (showAll = false) => renderToStaticMarkup(<EmployeeDirectory employees={twelve} visibleEmployees={twelve} locations={[place]} showAll={showAll}
-  filters={{ query: "", status: "all", role: "", location: "" }} />);
+const team = (size: number) => Array.from({ length: size }, (_, index) => person(index));
+const thirteen = team(13);
+const render = (showAll = false, people = thirteen, locations = [place]) => renderToStaticMarkup(<EmployeeDirectory employees={people} visibleEmployees={people}
+  locations={locations} showAll={showAll} filters={{ query: "", status: "all", role: "", location: "" }} />);
 const text = (markup: string) => markup.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 
 // Gaps G49 (Nov 23, 2026): the company Team says how many people once. "See all" (phones and desktop) carries no count,
 // as a location Manager's Team says it, and no aria-label that says it differently.
 it("says how many people once: the title counts them, See all doesn't", () => {
-  expect(TEAM_SHOWN).toBeLessThan(twelve.length);
+  expect(TEAM_FITS).toBeLessThan(thirteen.length);
   const html = render();
   const words = text(html);
-  // The phone band and the desktop title, one per layout ("Off today 12" is the filter's own fact).
-  expect(words.match(/\b12 employees\b/g)).toHaveLength(2);
-  expect(html).toContain('<p class="b-sub">12 employees</p>');
-  expect(html).toContain('<span class="c-title__sub">12 employees</span>');
-  expect(words.match(/\b12\b/g)).toHaveLength(4);
-  expect(words.match(/Off today 12\b/g)).toHaveLength(2);
+  // The phone band and the desktop title, one per layout ("Off today 13" is the filter's own fact).
+  expect(words.match(/\b13 employees\b/g)).toHaveLength(2);
+  expect(html).toContain('<p class="b-sub">13 employees</p>');
+  expect(html).toContain('<span class="c-title__sub">13 employees</span>');
+  expect(words.match(/\b13\b/g)).toHaveLength(4);
+  expect(words.match(/Off today 13\b/g)).toHaveLength(2);
   expect(words).not.toMatch(/See all \d/);
   expect(html.match(/>See all</g)).toHaveLength(2);
   expect(html).not.toMatch(/aria-label="See all/);
   // With everyone shown there is nothing more to see.
   expect(render(true)).not.toContain("See all");
+});
+
+// Jose (Dec 2, 2026 review, W1-E): a team that nearly fits (up to 12) is shown whole under All, with no "See all"; a larger
+// team keeps the 8-row cap and "See all". The filters still count everyone either way.
+const listed = (html: string) => new Set([...text(html).matchAll(/Person ([A-Z])\b/g)].map(match => match[1])).size;
+it("shows the whole team up to 12 people and keeps the cap and See all above that", () => {
+  expect([TEAM_SHOWN, TEAM_FITS]).toEqual([8, 12]);
+  expect([teamListLimit(11), teamListLimit(12), teamListLimit(13), teamListLimit(13, true)]).toEqual([undefined, undefined, 8, undefined]);
+  for (const size of [11, 12]) {
+    const html = render(false, team(size));
+    expect(html).not.toContain("See all");
+    expect(listed(html)).toBe(size);
+    // The last person by name is on both layouts (the phone list and the desktop card).
+    expect(text(html).match(new RegExp(`Person ${String.fromCharCode(64 + size)}\\b`, "g"))).toHaveLength(2);
+  }
+  const big = render();
+  expect(big.match(/>See all</g)).toHaveLength(2);
+  expect(listed(big)).toBe(TEAM_SHOWN);
+  expect(text(big)).toContain("Off today 13");
+});
+
+// Dec 2, 2026 review (W1-E): on phones the location control sits in the band's padded row, inset like the title and search,
+// as Schedule's does (it was flush with the screen's left edge). No empty row without places.
+it("puts the phone location control in the band's padded row", () => {
+  expect(render(false, team(3))).toMatch(/<div class="b-hrow"><div class="nevora-action-menu"><button[^>]*popoverTarget="b-directory-location-menu"/);
+  expect(render(false, team(3), [])).not.toContain('class="b-hrow"');
 });

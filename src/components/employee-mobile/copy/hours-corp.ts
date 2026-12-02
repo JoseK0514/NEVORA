@@ -37,7 +37,7 @@ const en = {
     thisWeek: 'This week · ', inProgress: 'In progress', hours: 'Hours', breaks: 'Breaks', weekTime: 'This week’s time',
     breakDetail: (duration: string) => ` · ${duration} break`,
     noTimeYet: 'No time recorded yet this week',
-    fixMissed: 'Fix a missed punch',
+    fixMissed: 'Fix my time',
     hoursIncludeBreaks: 'Hours include breaks.',
   },
   day: {
@@ -81,7 +81,7 @@ const en = {
     decisions: 'Decisions', waitingReview: 'Waiting for review',
     noDecided: 'No decided requests in your recent history.',
     noWaiting: 'No requests are waiting in your recent history.',
-    fixMyTime: 'Fix my time', fixMissed: 'Fix a missed punch',
+    fixMyTime: 'Fix my time', fixMissed: 'Fix my time',
     showing: (n: number) => `Showing your ${n} most recent requests.`,
     fromTime: 'To fix a day you already clocked, open it from Time.',
   },

@@ -35,7 +35,7 @@ it.each(["EMPLOYEE", "LEAD"])("retains the request destinations for %s", async (
   // New time off and shift activity lead to the canonical employee screens.
   expect(html).toContain('href="/app/requests?tab=new"');
   expect(html).toContain('>Request time off<');expect(html).not.toContain('>New request<');
-  expect(html).toContain('Track your time off, shift changes, time corrections and agreed hours.');
+  expect(html).toContain('Track your time off, shift changes, correction requests and agreed hours.');
   expect(html).toContain('href="/app/exchange"');
   expect(auth.proof).toHaveBeenCalledOnce();
 });
@@ -46,7 +46,7 @@ it.each(["MANAGER"])("explains to %s that the page is for employees, before rend
   const html = renderToStaticMarkup(await RequestsHubPage());
   expect(html).toContain("This Requests page is for employees");
   expect(html).toContain('href="/app/inbox"');
-  expect(html).not.toContain("Track your time off, shift changes, time corrections and agreed hours.");
+  expect(html).not.toContain("Track your time off, shift changes, correction requests and agreed hours.");
 });
 
 it("does not render the hub when session verification rejects access", async () => {

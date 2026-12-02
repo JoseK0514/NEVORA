@@ -372,6 +372,42 @@ Inter throughout, ink `#111517`, grey `#6A7176`, Phosphor bold icons in tinted c
 48px+ targets, light only. Status colours: red stops you, amber means wait or check, green is done, teal is information.
 The screenshot harness for checking it is in `tools/ui-scan/`.
 
+## Product decisions, Dec 2, 2026 (Jose)
+
+From the Dec 2 UX review (`docs/product/ux-review-2026-12-02.md`, 55 findings, all approved). These supersede the older
+rules they name; anything not named stays as approved. Delivered in four waves; the tracker shows what has shipped.
+
+- **Early clock-in (supersedes "A clock-in up to 90 minutes early is allowed" in the attendance rules below, the
+  Dec 1 "nothing is inferred from an early punch" behaviour for display, and the Nov 18 zero-minute default for new
+  businesses).** Anyone on the clock at the shift's location while their shift is running is shown as clocked in on
+  Home, Things to do, Schedule and Team, with the real clock-in time, and is never listed as "Not clocked in". New
+  businesses start with a 10-minute early clock-in allowance, changeable in time clock setup. Recorded and paid time
+  stay exactly as punched. Which shift a punch shows on: a punch the tablet matched to a shift shows on that shift only;
+  any other punch shows on each shift it overlaps that starts at most 90 minutes after the clock-in, and carries on to
+  a later shift that starts at most 90 minutes after the earlier one ends (one punch through a split shift covers
+  both). A forgotten punch from an earlier shift or day never marks today's shift clocked in, and an open punch never
+  touches a shift that hasn't started.
+- **Home.** The band reads "2 of 3 on shift now" (people on shift at this moment), not clocked-in over everyone
+  scheduled today. In the Today card, people rows (late and not clocked in first) come above the hour chart; "Peak" is
+  dropped; the chart uses two-hour bars. On phones, Today sits directly under Things to do, First-week setup folds to
+  one row once started, and a cut list ends with a "See N more" row. The Owner's phone Home tab may carry one count.
+- **Schedule on phones.** Opens on the full week scrolled to today, earlier days folded. One highlighted action per week
+  state (nothing planned: "Fill the week"; draft: "Publish"; published: none). "Build week" is renamed "Set shifts
+  needed" and moves to the ⋯ menu. Supersedes the Nov 28 "always from Monday" opening.
+- **Open shift** means a place on a shift time that nobody fills, on every screen. Leftover uncovered minutes are a note
+  on the day ("15 min uncovered at close"), never a to-do or a shift count. One name: "Open shift" / "Turno disponible".
+- **Insights.** A published week always shows its scheduled hours. One line compares recorded with planned time
+  ("83 h 42 min recorded · 6 h under plan"); the late clock-ins count returns only after the early clock-in rule ships.
+- **Adding an employee.** The finish screen lists Send invitation, Set Clocker PIN and Add a shift; the person's page
+  shows a missing Clocker PIN near the top; the next Employee ID is suggested when existing IDs are numbers.
+- **Employee app.** Arriving from "Can't work" or "Swap shift" shows the shift chooser first; Requests has a "Can't work
+  a shift" row; the Schedule tab's second "Shift requests" is "Extra shifts".
+- **New owners.** First-week setup leads Home until the first schedule is published, and open shifts aren't counted
+  before there is a team. Setup steps carry a one-line reason. Spanish uses "Localidad" for a location; the sign-in ID
+  is "Employee ID" everywhere.
+- **Kept as they are.** Clock-in stays on the tablet only; staff don't see coworkers' names (Nov 8 rule); the example
+  week for trial owners and the Home "This week" card are later work.
+
 ## Inspection fixes (November 15, 2026)
 
 Source: the Nov 14 inspection, [docs/product/review-2026-11-14](docs/product/review-2026-11-14/README.md), and its fix
@@ -839,8 +875,10 @@ item names the lines it supersedes; line numbers are from the file before this s
   - *Today.* Home's "On now" card is "Today": three figures (people scheduled today, their scheduled hours, the most
     people on at once and its hour), then one bar per hour of today's published schedule, its height the people working
     in that hour. Past hours are grey, the current hour is teal and labelled "Now", later hours teal-tint. Everything is
-    counted from Today's shifts; a day with no shifts draws no chart. From 768px the people on now keep their rows under
-    it. On phones the card shows too (it was hidden): one row of faces, "5 clocked in", opens the list of everyone. The
+    counted from Today's shifts; a day with no shifts draws no chart. The people on now have their rows in the card at
+    every width, phones included (it was hidden there, then one row of faces; rows since Nov 28). Wherever the card is
+    narrow (phones and the Owner's desktop column, below 30rem), a row's status sits on its own line under the name and
+    shift time, as on Team (Dec 2, 2026). "See everyone" opens the list of everyone. The
     bars rise once when the read arrives (300ms, 14ms apart) and are still under reduced motion.
   - *Shortcuts.* Four links: Add shift, Add employee, Send update, Time off (the last two only while their module is
     on). On desktop they are 36px glass pills on the band, in the rail's column beside the live figures, which now
@@ -1659,7 +1697,7 @@ The visible text of every page, for owner, employee and both payroll roles, was 
   - The route is read-only, for Owners and managers, and needs the `X-Nevora-Today` header. Responses are private and uncached.
   - One SQL snapshot compares today's published shifts with the punches actually recorded.
   - Published shifts come from the latest publication revision of each week, so they match what employees were shown. Approved callouts are left out, and yesterday's overnight shifts count only while still running.
-- **Matching:** a punch belongs to a shift when it is the same person at the same place and overlaps the shift. A clock-in up to 90 minutes early is allowed. Nothing is inferred.
+- **Matching:** a punch belongs to a shift when it is the same person at the same place and overlaps the shift. A clock-in up to 90 minutes early is allowed. Nothing is inferred. *(Superseded for display by "Product decisions, Dec 2, 2026".)*
 - **States, worded factually:**
   - Starts later, and Starting now (the first 5 minutes).
   - Started, not clocked in (more than 5 minutes after start, no punch).

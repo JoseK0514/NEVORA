@@ -48,7 +48,7 @@ try {for(const [engine,type] of Object.entries({chromium,webkit})){const browser
  assert.match(await page.locator('.c-ins__labor b').innerText(),/^8\s*h$/);
  const disclosures=page.locator('#ins-requests details');
  const labels=lang==='en'?[
-  'People who called off','People who requested time off',
+  'People who sent a can’t-work request','People who requested time off',
  ]:['Personas que avisaron que no podían trabajar','Personas que solicitaron días libres'];
  assert.equal(await disclosures.count(),2);
  for(const [index,label] of labels.entries()){

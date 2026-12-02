@@ -10,7 +10,7 @@ import {MISSED_SHIFT_PATH,accessChanged,checkSubmission,clockText,correctionPayl
 
 const WIDTHS=[320,375,390,430,768,1024,1440];
 // Corporate Time (Release 1): a recorded day is fixed on its Fix my time sheet (edit=entry:<id>); its breaks are choices
-// under "What to fix"; a missed shift is "Fix a missed punch" (edit=new). The sheet sends through the
+// under "What to fix"; a missed shift is "Fix my time" (edit=new). The sheet sends through the
 // saveEmployeeHoursCorrection Server Action and, while an original outcome is unconfirmed, offers only "Check submission
 // status", which resends that exact operation.
 const ENTRY_FIX='/app/my-time?view=corrections&edit='+encodeURIComponent('entry:d2-browser-entry');

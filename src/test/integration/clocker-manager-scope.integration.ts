@@ -68,7 +68,7 @@ it('a LOCATIONS grant with no locations shows nothing',async()=>{
  expect(await views(manager)).toMatchObject({shiftPeople:[],floor:[],clockedIn:0});
 });
 
-it('shows a live punch with no captured match on the floor without attaching it to a shift',async()=>{
+it('counts a live punch with no captured match, made before the start, as clocked in for the running shift (Dec 2 rule)',async()=>{
  await f.q(`INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id)
    VALUES('r4-early','Fictional','Early','r4-early','EMPLOYEE','loc-1');
   WITH timing AS (
@@ -88,11 +88,16 @@ it('shows a live punch with no captured match on the floor without attaching it 
  const v=await views(owner);
  expect(v).toMatchObject({floor:expect.arrayContaining(['r4-early']),clockedIn:3});
  expect(v.today).toMatchObject({shifts:expect.arrayContaining([
-  expect.objectContaining({id:'r4-early-shift',status:'not_clocked_in',firstClockInAt:null}),
+  expect.objectContaining({id:'r4-early-shift',status:'clocked_in',late:false,firstClockInAt:expect.any(String)}),
  ])});
 });
 
-it('retains a recorded match after identical publication and does not rematch changed terms',async()=>{
+// Jose, Dec 2, 2026 (DESIGN.MD "Product decisions"): anyone on the clock at the shift's location while it runs is shown
+// as clocked in. A punch whose recorded shift was republished with changed terms is therefore shown on the new shift
+// (it is not "Not clocked in"), but its recorded match, which time records rely on, is never rewritten.
+it('retains a recorded match after identical publication, shows changed terms as clocked in, and never rewrites the record',async()=>{
+ const recorded=async()=>(await f.q(`SELECT id,schedule_context::text AS context FROM time_entries WHERE employee_id IN ('c34-a','c34-b') ORDER BY id`));
+ const contextBefore=await recorded();
  const before=await readToday(owner,f.db.executor);
  expect(before).toMatchObject({shifts:expect.arrayContaining([expect.objectContaining({id:'scope-a',status:'clocked_in'})])});
  await f.q(`INSERT INTO schedule_publication_revisions(id,week_start,revision_number,source_type,created_by)
@@ -103,6 +108,7 @@ it('retains a recorded match after identical publication and does not rematch ch
     FROM schedule_publication_revision_shifts WHERE revision_id='scope-pub'`);
  const after=await readToday(owner,f.db.executor);
  expect(after).toMatchObject({counts:{clockedIn:2},shifts:expect.arrayContaining([
-  expect.objectContaining({id:'scope-a-next',status:'clocked_in'}),expect.objectContaining({id:'scope-b-next',firstClockInAt:null}),
+  expect.objectContaining({id:'scope-a-next',status:'clocked_in'}),expect.objectContaining({id:'scope-b-next',status:'clocked_in',firstClockInAt:expect.any(String)}),
  ])});
+ expect(await recorded()).toEqual(contextBefore);
 });

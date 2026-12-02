@@ -51,7 +51,7 @@ export const copy = {
     // src/components/employee-b/time-b.tsx:129
     noTimeRecordedYetThisWeek: "No time recorded yet this week",
     // src/components/employee-b/time-b.tsx:130
-    fixAMissedPunch: "Fix a missed punch",
+    fixAMissedPunch: "Fix my time",
     // src/components/employee-b/time-b.tsx:132
     hoursIncludeBreaks: "Hours include breaks.",
     // src/components/employee-b/time-b.tsx:140
@@ -245,7 +245,7 @@ export const copy = {
     // src/components/employee-b/time-b.tsx:129
     noTimeRecordedYetThisWeek: "Todavía no hay tiempo registrado esta semana",
     // src/components/employee-b/time-b.tsx:130
-    fixAMissedPunch: "Corregir un ponche",
+    fixAMissedPunch: "Corregir mi tiempo",
     // src/components/employee-b/time-b.tsx:132
     hoursIncludeBreaks: "Las horas incluyen los descansos.",
     // src/components/employee-b/time-b.tsx:140

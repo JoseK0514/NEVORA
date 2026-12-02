@@ -1,6 +1,6 @@
 import { ALL_MODULES_ON } from './workspace-presentation/modules';
 import { describe, expect, it } from "@rstest/core";
-import { activeMobileTab, activeNavigationHref, managementNavigationGroups, mobileMoreForRole, mobileTabsForRole, navigationForRole, sectionTabsFor, teamToolsForRole } from "./navigation";
+import { activeMobileTab, activeNavigationHref, managementNavigationGroups, mobileMoreForRole, mobileTabsForRole, navigationForRole, needsYouTabHref, sectionTabsFor, teamToolsForRole } from "./navigation";
 import type { PayrollCapabilities } from './payroll/contracts';
 
 const payToolsOn = { modules: ALL_MODULES_ON };
@@ -236,4 +236,15 @@ it('names external payroll destinations for the statement workflow', () => {
  const external = {...payroll, canReview:true, canConfigure:true};
  expect(navigationForRole('OWNER', external, payToolsOn).find(item => item.href === '/app/payroll')?.label).toBe('Pay statements');
  expect(navigationForRole('OWNER', {...external, internalCalculatorAvailable:true}, payToolsOn).find(item => item.href === '/app/payroll')?.label).toBe('Payroll');
+});
+
+// Dec 2 UX review (Wave 1 F, Jose approved Dec 2, 2026): one tab carries the Things to do count.
+describe("the phone tab with the Things to do count", () => {
+  it("is To do where the bar has one, Home on the Owner's bar, and nothing for Employees and Leads", () => {
+    expect(needsYouTabHref("OWNER", mobileTabsForRole("OWNER", undefined, payToolsOn))).toBe("/app");
+    expect(needsYouTabHref("MANAGER", mobileTabsForRole("MANAGER", undefined, { operational: company }))).toBe("/app/inbox");
+    for (const role of ["EMPLOYEE", "LEAD"] as const) expect(needsYouTabHref(role, mobileTabsForRole(role))).toBeNull();
+    // A Manager's bar without To do (Payroll in its place) is unchanged: no count moves to Home without Jose's say.
+    expect(needsYouTabHref("MANAGER", [{ href: "/app" }, { href: "/app/payroll" }])).toBeNull();
+  });
 });

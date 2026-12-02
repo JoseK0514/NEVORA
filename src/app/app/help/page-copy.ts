@@ -21,7 +21,7 @@ export const copy = {
     // src/app/app/help/page.tsx:72
     swapOrGiveAway: 'Swap or give away a shift',
     // src/app/app/help/page.tsx:73
-    fixMissed: 'Fix a missed punch',
+    fixMissed: 'Fix my time',
     // src/app/app/help/page.tsx:74
     seePayStatement: 'See your pay statement',
     // src/app/app/help/page.tsx:92
@@ -85,7 +85,7 @@ export const copy = {
     // src/app/app/help/page.tsx:72
     swapOrGiveAway: 'Cambiar o ceder un turno',
     // src/app/app/help/page.tsx:73
-    fixMissed: 'Corregir un ponche',
+    fixMissed: 'Corregir mi tiempo',
     // src/app/app/help/page.tsx:74
     seePayStatement: 'Vea tu estado de pago',
     // src/app/app/help/page.tsx:92

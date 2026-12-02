@@ -842,7 +842,7 @@ it('offers one dated correction action for seven missing shifts and keeps approv
  expect(shown).toContain('Shift to review');
  expect(shown.match(/>Enter worked hours</g)).toHaveLength(1);
  expect(shown).toContain('shift=legacy%3Ashift-0');
- expect(shown).toContain('1 approved call-out');
+ expect(shown).toContain('1 approved can’t-work request');
  expect(shown).not.toContain('Published shift</strong>');
  expect(shown).not.toContain('No hours this week');
  expect(shown).not.toContain('Approve with no hours');

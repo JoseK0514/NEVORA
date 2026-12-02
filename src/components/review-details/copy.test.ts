@@ -9,7 +9,7 @@ function rendered(copy: ReviewCopy): Record<string, string[]> {
   return Object.fromEntries(Object.entries(copy).map(([key, value]) => {
     if (typeof value === 'string') return [key, [value]];
     const call = value as (...args: never[]) => string;
-    const args: unknown[][] = key === 'coverSeenValue' ? [[1, 3]] : key === 'dayRecorded' ? [['Mon, Sep 21', '8 h']] : key === 'fullyStaffedValue' ? [[25]]
+    const args: unknown[][] = key === 'noPublishedWeeks' ? [[['Nov 23–29']], [['Nov 2–8', 'Nov 23–29']]] : key === 'coverSeenValue' ? [[1, 3]] : key === 'dayRecorded' ? [['Mon, Sep 21', '8 h']] : key === 'fullyStaffedValue' ? [[25]]
       : ['toApprove', 'toReview', 'needYou'].includes(key) ? [[1, true], [2, true], [1, false], [3, false]]
       : ['shiftOf', 'pickedUpBy', 'waitingFor'].includes(key) ? [['Ana'], ['Carlos']] : ['endsOn', 'lateBy', 'dayScheduled'].includes(key) ? [['12 min']] : [[1], [2]];
     return [key, args.map(list => (call as (...a: unknown[]) => string)(...list))];
@@ -46,5 +46,11 @@ describe('review details copy', () => {
     // Coverage labels say what they measure and what they are not.
     for (const line of [en.staffingExplain, en.fullyStaffedExplain, en.scheduledExplain]) expect(line).toMatch(/not pay/);
     for (const line of [es.staffingExplain, es.fullyStaffedExplain, es.scheduledExplain]) expect(line).toMatch(/ni paga/);
+  });
+  it('names the weeks with no published schedule, one or several', () => {
+    expect(en.noPublishedWeeks(['Nov 23–29'])).toBe('No published schedule for Nov 23–29');
+    expect(en.noPublishedWeeks(['Nov 2–8', 'Nov 9–15', 'Nov 23–29'])).toBe('No published schedule for Nov 2–8, Nov 9–15 and Nov 23–29');
+    expect(es.noPublishedWeeks(['23–29 nov'])).toBe('Sin horario publicado para la semana del 23–29 nov');
+    expect(es.noPublishedWeeks(['2–8 nov', '23–29 nov'])).toBe('Sin horario publicado para las semanas del 2–8 nov y del 23–29 nov');
   });
 });

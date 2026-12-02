@@ -16,6 +16,11 @@ import { TeamB, type TeamBPerson } from "./owner-b/team-b";
 
 /** How many people the People card shows before "See all" (Jose: don't overwhelm). */
 export const TEAM_SHOWN = 8;
+/** Jose (Dec 2, 2026 review, W1-E): a team that nearly fits, up to this many, is shown whole, with no "See all"; a larger
+ * team keeps the TEAM_SHOWN cap. */
+export const TEAM_FITS = 12;
+/** The All list's cap for a team of `count`: none while the whole team is asked for or nearly fits. */
+export const teamListLimit = (count: number, showAll = false) => showAll || count <= TEAM_FITS ? undefined : TEAM_SHOWN;
 
 export function EmployeeDirectory({ employees, visibleEmployees, locations, filters, positions = [], recovery = true, clockerRecovery = false, canImport = false, memos = false, words: wordsIn = DEFAULT_WORDS.en, showAll = false, lang = "en" }: {
   /** The person's language (signed-in Spanish); the page passes readPortalLanguage. English by default. */
@@ -49,6 +54,7 @@ export function EmployeeDirectory({ employees, visibleEmployees, locations, filt
   const inactive = visibleEmployees.filter(employee => !employee.active).sort(byName);
   const activeCount = employees.filter(employee => employee.active).length;
   const all = showAll || filtered;
+  const limit = teamListLimit(active.length, all);
   const where = (employee: Employee) => { const location = locationsById.get(employee.primaryLocationId); return location ? `${location.shortName}${location.active ? "" : t.inactiveSuffix}` : t.locationNotAssigned; };
   // The position first; a Manager or Owner also shows their role (Owner premium R7: the screen matches what it announces).
   // Lead is on hold, so it is never added.
@@ -70,7 +76,7 @@ export function EmployeeDirectory({ employees, visibleEmployees, locations, filt
   const inactiveCount = employees.filter(employee => !employee.active).length;
   // Gaps G49 (Nov 23, 2026): "See all", without the count, on phones and desktop, as a location Manager's Team says it:
   // the title already says how many (each fact once).
-  const seeAll = !all && active.length > TEAM_SHOWN ? { href: "/app/employees?all=1", label: t.seeAll } : undefined;
+  const seeAll = limit ? { href: "/app/employees?all=1", label: t.seeAll } : undefined;
   // Nov 14, 2026 inspection: Availability is one tap from Team (AR-9), and an Owner can import a staff list.
   const memoTitle = memoText(lang,"Memos","Memorandos");
   const memoDetail = memoText(lang,"Write memos and see employee history","Redacta memorandos y consulta el historial");
@@ -85,10 +91,10 @@ export function EmployeeDirectory({ employees, visibleEmployees, locations, filt
   return (
     <TeamLiveProvider>
     <CorpPage className="c-team c-page--narrow" labelledBy="team-title">
-      <TeamB people={active.map(bPerson)} limit={all ? undefined : TEAM_SHOWN} inactive={inactive.length && (all || !active.length) ? inactive.map(bPerson) : []} total={activeCount} query={filters.query} filtered={filtered}
+      <TeamB people={active.map(bPerson)} limit={limit} inactive={inactive.length && (all || !active.length) ? inactive.map(bPerson) : []} total={activeCount} query={filters.query} filtered={filtered}
         people_word={words.people} person_word={person} tools={bTools} status={filters.status}
         seeAll={seeAll}
-        locationFilter={<DirectoryLocationFilter locations={locations} filters={filters} lang={lang} phone/>}
+        locationFilter={locations.length ? <DirectoryLocationFilter locations={locations} filters={filters} lang={lang} phone/> : undefined}
         searchHidden={<>{filters.role ? <input type="hidden" name="role" value={filters.role} /> : null}{filters.location ? <input type="hidden" name="location" value={filters.location} /> : null}</>} />
       <CorpTitle id="team-title" title={t.team} sub={t.countOf(activeCount, activeCount === 1 ? person : people)}
         subAside={<DirectoryLocationFilter locations={locations} filters={filters} lang={lang}/>}
@@ -110,7 +116,7 @@ export function EmployeeDirectory({ employees, visibleEmployees, locations, filt
       {active.length ? <CorpSection id="team-people" label={filtered ? t.matches(active.length) : t.people}
         aside={seeAll ? <CorpLink href={seeAll.href}>{seeAll.label}</CorpLink> : undefined}>
         {/* Closing F1 (NV-091): the phone's filters and live chips, with a chevron on each row (team-desk-people.tsx). */}
-        <TeamDeskPeople peopleLabel={people} limit={all ? undefined : TEAM_SHOWN} rows={active.map(employee => {
+        <TeamDeskPeople peopleLabel={people} limit={limit} rows={active.map(employee => {
           const name = `${employee.firstName} ${employee.lastName}`;
           return { id: employee.id, name, initials: employeeInitials(employee.firstName, employee.lastName), detail: `${role(employee)} · ${where(employee)}`,
             href: `/app/employees/${encodeURIComponent(employee.id)}` };

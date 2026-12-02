@@ -27,7 +27,7 @@ const en = {
   openShifts: 'Open shifts', openTab: 'Open shifts', forYou: 'For you', myRequests: 'My requests', schedule: 'Schedule',
   // The phone's first frame
   swapShift: 'Swap shift', offerForCover: 'Offer for cover', cantWorkThisShift: 'Can’t work this shift',
-  hubSub: 'Track your time off, shift changes, time corrections and agreed hours.', requestDetails: 'Request details', cancel: 'Cancel',
+  hubSub: 'Track your time off, shift changes, correction requests and agreed hours.', requestDetails: 'Request details', cancel: 'Cancel',
   // Time off
   timeOff: 'Time off', timeOffRequests: 'Time-off requests', allDay: 'All day', days: (n: number) => `${n} days`,
   noTimeOffInNevora: 'Your workplace doesn’t use time off in NEVORA.',
@@ -87,7 +87,7 @@ const es: typeof en = {
   reviewSwap: 'Revisar la solicitud de cambio', reviewSwaps: 'Revisar solicitudes de cambio',
   openShifts: 'Turnos disponibles', openTab: 'Disponibles', forYou: 'Para ti', myRequests: 'Mis solicitudes', schedule: 'Horario',
   swapShift: 'Cambiar turno', offerForCover: 'Ofrecer para cubrir', cantWorkThisShift: 'No puedo trabajar este turno',
-  hubSub: 'Consulta tus días libres, cambios de turno, correcciones de tiempo y horario acordado.', requestDetails: 'Detalles de la solicitud', cancel: 'Cancelar',
+  hubSub: 'Consulta tus días libres, cambios de turno, solicitudes de corrección y horario acordado.', requestDetails: 'Detalles de la solicitud', cancel: 'Cancelar',
   timeOff: 'Días libres', timeOffRequests: 'Solicitudes de días libres', allDay: 'Todo el día', days: (n: number) => `${n} días`,
   noTimeOffInNevora: 'Tu trabajo no usa días libres en NEVORA.',
   earlierSubmission: 'Todavía hay que verificar una solicitud de días libres anterior.', returnToSubmission: 'Volver a mi solicitud',

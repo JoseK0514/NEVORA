@@ -45,10 +45,11 @@ describe("projectToday", () => {
     expect(today.missed.map(s => s.id)).toEqual(["E", "C"]);
   });
 
-  it("uses factual overlap for legacy punches without inferring early clock-in grace", () => {
-    expect(ready(projectToday(source([shift("A", -10, 470)], [entry("E-A", -95, null)]))).shifts[0].status).toBe("not_clocked_in");
-    expect(ready(projectToday(source([shift("A", -10, 470)], [entry("E-A", -9, null)]))).shifts[0].status).toBe("clocked_in");
+  it("counts anyone on the clock at the shift's location while the shift runs, including an early punch", () => {
+    expect(ready(projectToday(source([shift("A", -10, 470)], [entry("E-A", -95, null)]))).shifts[0]).toMatchObject({ status: "clocked_in", late: false, lateMinutes: 0, firstClockInAt: at(-95) });
+    expect(ready(projectToday(source([shift("A", -10, 470)], [entry("E-A", -9, null)]))).shifts[0]).toMatchObject({ status: "clocked_in", late: true, lateMinutes: 1 });
     expect(ready(projectToday(source([shift("A", 60, 540)], [entry("E-A", -40, -35)]))).shifts[0].status).toBe("upcoming");
+    // Someone else's punch, or the same person at another location, never counts.
     expect(ready(projectToday(source([shift("A", -10, 470)], [entry("E-B", -12, null)]))).shifts[0].status).toBe("not_clocked_in");
     expect(ready(projectToday(source([shift("A", -10, 470)], [entry("E-A", -12, null, { locationId: "L2" })]))).shifts[0].status).toBe("not_clocked_in");
   });
@@ -56,13 +57,99 @@ describe("projectToday", () => {
   it("counts open punches while honoring the recorded shift match", () => {
     const rows = [shift("A", -5, 470), shift("next", 60, 120, {employeeId: "E-A"})];
     const unmatched = ready(projectToday(source(rows, [entry("E-A", -10, null, {capturedMatch: {shiftId: null}})])));
-    expect(unmatched.counts.clockedIn).toBe(1);
-    expect(unmatched.shifts.map(x => x.status)).toEqual(["not_clocked_in", "upcoming"]);
+    expect(unmatched.counts).toMatchObject({ clockedIn: 1, notClockedIn: 0 });
+    expect(unmatched.shifts.map(x => x.status)).toEqual(["clocked_in", "upcoming"]);
+    expect(unmatched.missed).toEqual([]);
 
     const matched = ready(projectToday(source(rows, [entry("E-A", -10, null, {capturedMatch: {shiftId: "A"}})])));
     expect(matched.shifts.map(x => x.status)).toEqual(["clocked_in", "upcoming"]);
+    // A closed punch that overlaps the shift finishes it, matched or not.
     const closedUnmatched = ready(projectToday(source(rows, [entry("E-A", -10, -1, {capturedMatch: {shiftId: null}})])));
-    expect(closedUnmatched.shifts[0].status).toBe("not_clocked_in");
+    expect(closedUnmatched.shifts.map(x => x.status)).toEqual(["done", "upcoming"]);
+  });
+
+  it("shows an early open punch on the running shift as clocked in, not late, and keeps it out of the missed list", () => {
+    const today = ready(projectToday(source([shift("A", -240, 120), shift("B", -240, 120)],
+      [entry("E-A", -242, null, { capturedMatch: { shiftId: null } }), entry("E-B", -242, null, { onBreak: true })])));
+    expect(today.shifts.map(s => [s.id, s.status, s.late, s.firstClockInAt])).toEqual([["A", "clocked_in", false, at(-242)], ["B", "on_break", false, at(-242)]]);
+    expect(today.counts).toEqual({ scheduled: 2, clockedIn: 2, late: 0, notClockedIn: 0 });
+    expect(today.missed).toEqual([]);
+  });
+
+  it("finishes an ended shift from an early closed punch that overlaps it, never 'No punches recorded'", () => {
+    const today = ready(projectToday(source([shift("A", -480, -2)], [entry("E-A", -485, -1, { capturedMatch: { shiftId: null } })])));
+    expect(today.shifts[0]).toMatchObject({ status: "done", late: false, firstClockInAt: at(-485) });
+    expect(today.missed).toEqual([]);
+    // A closed punch that ended before the shift began does not count.
+    expect(ready(projectToday(source([shift("A", -480, -2)], [entry("E-A", -540, -481)]))).shifts[0].status).toBe("no_punches");
+  });
+
+  it("counts an unmatched punch only from 90 minutes before the start; a tablet match counts regardless", () => {
+    const status = (inOffset: number, extra: Record<string, unknown> = {}) =>
+      ready(projectToday(source([shift("A", -10, 470)], [entry("E-A", inOffset, null, extra)]))).shifts[0].status;
+    expect(status(-99)).toBe("clocked_in"); // 89 min before the start
+    expect(status(-100)).toBe("clocked_in"); // exactly 90 min
+    expect(status(-101)).toBe("not_clocked_in"); // 91 min
+    expect(status(-101, { capturedMatch: { shiftId: null } })).toBe("not_clocked_in");
+    expect(status(-101, { capturedMatch: { shiftId: "A" } })).toBe("clocked_in");
+    // A forgotten open punch from the previous day never marks today's running shift clocked in.
+    const forgotten = ready(projectToday(source([shift("A", -10, 470)], [entry("E-A", -24 * 60 - 30, null)])));
+    expect(forgotten.shifts[0]).toMatchObject({ status: "not_clocked_in", firstClockInAt: null });
+    expect(forgotten.counts).toMatchObject({ clockedIn: 1, notClockedIn: 1 });
+    expect(forgotten.missed.map(s => s.id)).toEqual(["A"]);
+  });
+
+  it("never takes a punch the tablet matched to another shift", () => {
+    const rows = [shift("A", -30, 450), shift("other", -60, 30, { employeeId: "E-A" })];
+    const today = ready(projectToday(source(rows, [entry("E-A", -35, null, { capturedMatch: { shiftId: "other" } })])));
+    expect(Object.fromEntries(today.shifts.map(s => [s.id, s.status]))).toEqual({ other: "clocked_in", A: "not_clocked_in" });
+    expect(today.counts.notClockedIn).toBe(1);
+    // A match to a shift that is not shown today attaches to nothing.
+    const gone = ready(projectToday(source([shift("A", -30, 450)], [entry("E-A", -35, null, { capturedMatch: { shiftId: "yesterday" } })])));
+    expect(gone.shifts[0].status).toBe("not_clocked_in");
+    expect(gone.counts).toMatchObject({ clockedIn: 1, notClockedIn: 1 });
+  });
+
+  it("carries one punch through back-to-back or split shifts, and leaves a later shift upcoming", () => {
+    const employeeId = "E-A";
+    // A punch at the morning start, never closed, covers the afternoon too: the afternoon starts 55 minutes after
+    // the morning ends. The evening hasn't started, so it stays upcoming. Nobody shows as missed.
+    const split = ready(projectToday(source(
+      [shift("morning", -300, -60, { employeeId }), shift("afternoon", -5, 235, { employeeId }), shift("evening", 300, 480, { employeeId })],
+      [entry(employeeId, -300, null)],
+    )));
+    expect(split.shifts.map(s => [s.id, s.status])).toEqual([["morning", "clocked_in"], ["afternoon", "clocked_in"], ["evening", "upcoming"]]);
+    expect(split.missed).toEqual([]);
+    expect(split.counts).toMatchObject({ clockedIn: 1, notClockedIn: 0 });
+    // A punch within 90 minutes of both shift starts shows on both.
+    const near = ready(projectToday(source(
+      [shift("short", -60, -10, { employeeId }), shift("next", -5, 235, { employeeId })],
+      [entry(employeeId, -60, null)],
+    )));
+    expect(near.shifts.map(s => [s.id, s.status])).toEqual([["short", "clocked_in"], ["next", "clocked_in"]]);
+    // A closed punch over two shifts with a 20-minute gap finishes both, never "No punches recorded".
+    const closed = ready(projectToday(source(
+      [shift("first", -300, -120, { employeeId }), shift("second", -100, -10, { employeeId })],
+      [entry(employeeId, -305, -20)],
+    )));
+    expect(closed.shifts.map(s => [s.id, s.status])).toEqual([["first", "done"], ["second", "done"]]);
+    // A gap of more than 90 minutes breaks the chain: the forgotten morning punch doesn't count for the afternoon.
+    const gap = ready(projectToday(source(
+      [shift("morning", -400, -200, { employeeId }), shift("afternoon", -30, 210, { employeeId })],
+      [entry(employeeId, -400, null)],
+    )));
+    expect(gap.shifts.map(s => [s.id, s.status])).toEqual([["morning", "clocked_in"], ["afternoon", "not_clocked_in"]]);
+    expect(gap.missed.map(s => s.id)).toEqual(["afternoon"]);
+    // A tablet match stays with its own shift and does not carry on.
+    const matched = ready(projectToday(source(
+      [shift("short", -60, -10, { employeeId }), shift("next", -5, 235, { employeeId })],
+      [entry(employeeId, -60, null, { capturedMatch: { shiftId: "short" } })],
+    )));
+    expect(matched.shifts.map(s => [s.id, s.status])).toEqual([["short", "clocked_in"], ["next", "not_clocked_in"]]);
+    // Two people with early punches on the same shift time each keep their own row.
+    const pair = ready(projectToday(source([shift("A", -10, 470), shift("B", -10, 470)], [entry("E-A", -12, null), entry("E-B", -13, null)])));
+    expect(pair.shifts.map(s => s.status)).toEqual(["clocked_in", "clocked_in"]);
+    expect(pair.counts).toMatchObject({ clockedIn: 2, notClockedIn: 0 });
   });
 
   it("keeps yesterday's overnight shift only while it is still running", () => {

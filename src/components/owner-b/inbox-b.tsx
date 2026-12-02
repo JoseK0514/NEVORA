@@ -222,13 +222,17 @@ export function LaterB({ ready, groups, statusLine, onRefresh, connection = "una
   </BScreen>;
 }
 
+/* WCAG 2.5.3 Label in Name (Dec 2, 2026): a Not clocked in row is named by what it shows, in reading order (name, how
+ * long, when the shift began), with the state said after it for a listener who reached the row without its card title. */
+const notClockedInAfter = (lang: OwnerBLang) => <span className="b-sr">{`, ${ATTENDANCE[lang].notClockedIn}`}</span>;
+
 function RunningShiftRow({row, current, lang}: {row: Row; current: NonNullable<Row["currentShift"]>; lang: OwnerBLang}) {
   const [selection, setSelection] = useState<StaffSelection | null>(null);
   const {shift, timeZone} = current;
   return <>
     <BRow lead={<BAvatar name={row.title} ring="late" />} title={row.title} sub={keepParts(row.detail, lang)}
-      chip={row.value ? <BStatusText label={`${ATTENDANCE[lang].notClockedIn} · ${row.value}`}>{row.value}</BStatusText> : undefined}
-      label={row.label} onClick={() => setSelection({employeeId: shift.employeeId})} />
+      chip={row.value ? <BStatusText>{row.value}</BStatusText> : undefined} extra={notClockedInAfter(lang)}
+      onClick={() => setSelection({employeeId: shift.employeeId})} />
     {selection && <StaffingInspection selection={selection} onSelect={setSelection} onClose={() => setSelection(null)}
       shifts={[shift]} open={[]} timeZone={timeZone} lang={lang} />}
   </>;
@@ -261,8 +265,9 @@ function GroupCard({ group, items, staffing, checked, quiet, w }: { group: Group
       // with no dot (the amber dot beside "1 h" read as a second, different status from Team's chip).
       if (row.currentShift) return <RunningShiftRow key={row.key} row={row} current={row.currentShift} lang={lang} />;
       if (group.id === "missed" || group.id === "not-clocked-in") return <BRow key={row.key} lead={<BAvatar name={row.title} ring="late" />} title={row.title}
-        chip={row.value ? group.id === "not-clocked-in" ? <BStatusText label={`${A.notClockedIn} · ${row.value}`}>{row.value}</BStatusText>
-          : <BChip tone="amber" dot>{`${A.notClockedIn} · ${row.value}`}</BChip> : undefined} sub={keepParts(row.detail, lang)} label={row.label} href={row.href} />;
+        chip={row.value ? group.id === "not-clocked-in" ? <BStatusText>{row.value}</BStatusText>
+          : <BChip tone="amber" dot>{`${A.notClockedIn} · ${row.value}`}</BChip> : undefined} sub={keepParts(row.detail, lang)}
+        {...group.id === "not-clocked-in" ? {extra: notClockedInAfter(lang)} : {label: row.label}} href={row.href} />;
       const item = items.get(row.key);
       const requestId = group.id === "time-off" ? requestIdOf(item) : null;
       if (requestId) {

@@ -276,23 +276,49 @@ describe("U09: Reports, scheduled against recorded by day", () => {
     expect(html.match(/class="c-ins__plan"/g)).toHaveLength(4);
     expect(html.match(/data-plan="none"/g)).toHaveLength(3);
     expect(out).toContain("Recorded Scheduled");
-    expect(out).toContain("No published schedule: Wed, Sep 23, Sat, Sep 26, Sun, Sep 27");
+    expect(out).toContain("Nothing scheduled: Wed, Sep 23, Sat, Sep 26, Sun, Sep 27");
+    expect(out).not.toContain("No published schedule");
     // Read aloud, each day says both figures; a missing day is not "0 h scheduled".
     expect(out).toContain("Mon, Sep 21: 8 h recorded, 8 h scheduled");
     expect(out).toContain("Thu, Sep 24: 8 h recorded, 2 h scheduled");
     expect(out).toContain("Fri, Sep 25: no hours recorded, 6 h scheduled");
-    expect(out).toContain("Wed, Sep 23: no hours recorded, no published schedule");
+    expect(out).toContain("Wed, Sep 23: no hours recorded, nothing scheduled");
     expect(out).not.toMatch(/0 min scheduled|0 h scheduled/);
     expect(out).toContain(t.scheduledExplain);
   });
-  it("partial: an unpublished week has no scheduled figures, and the card says why", () => {
-    const report = projectReports(source([plan("S1", "2026-09-21"), plan("S2", "2026-09-22")], ["2026-09-14"]));
+  it("partial: an unpublished week has no scheduled figures, and the card names that week", () => {
+    const report = projectReports(source([], ["2026-09-14"]));
     expect(report.scheduledByDay?.state).toBe("unpublished");
     const html = view(report), out = text(html);
     expect(html).not.toContain('class="c-ins__plan"');
-    expect(out).toContain("Scheduled time not available: Mon, Sep 21, Tue, Sep 22");
-    expect(out).toContain(t.scheduleIncomplete);
-    expect(out).toContain("Mon, Sep 21: 8 h recorded, scheduled time not available");
+    expect(out).toContain("No published schedule for Sep 21–27");
+    expect(out).not.toMatch(/Scheduled time not available|Nothing scheduled|Part of this period/);
+    expect(out).toContain("Mon, Sep 21: 8 h recorded, no published schedule");
+    // No light bar is drawn, so the legend has no "Scheduled" key.
+    expect(out).toContain("Recorded Numbers above the bars");
+    expect(html).not.toContain('data-key="plan"');
+  });
+  it("W1-B: a published week shows its scheduled bars though the week before has no schedule", () => {
+    const report = projectReports(source([plan("S1", "2026-09-21"), plan("S2", "2026-09-22")], ["2026-09-21"]));
+    expect(report.scheduledByDay?.state).toBe("complete");
+    const html = view(report), out = text(html);
+    expect(html.match(/class="c-ins__plan"/g)).toHaveLength(2);
+    expect(html).toContain('data-key="plan"');
+    expect(out).not.toMatch(/No published schedule|Scheduled time not available|Part of this period/);
+    expect(out).toContain("Mon, Sep 21: 8 h recorded, 8 h scheduled");
+  });
+  it("W1-B: two weeks, one with no schedule: the published week keeps its bars and only the missing week is named", () => {
+    const period = { startDate: "2026-09-14", endDate: "2026-09-27" };
+    const base = source([plan("S1", "2026-09-21"), plan("S2", "2026-09-22")], ["2026-09-21"]);
+    const cards = base.cards.map(card => ({ ...card, source: { ...card.source, ...period, entries: [entry("T0", "2026-09-15"), ...card.source.entries] } }));
+    const report = projectReports({ ...base, period, cards });
+    expect(report.planCoverage.unpublishedWeeks).toEqual(["2026-09-14"]);
+    const html = renderToStaticMarkup(<CorpReportsView report={report} state="ready" />), out = text(html);
+    expect(html.match(/class="c-ins__plan"/g)).toHaveLength(2);
+    expect(html).toContain('data-key="plan"');
+    expect(out).toContain("No published schedule for Sep 14–20");
+    expect(out).not.toMatch(/Scheduled time not available|Part of this period/);
+    expect(out).not.toMatch(/No published schedule for Sep 21/);
   });
   it("an older report without the daily schedule draws no light bars and claims nothing about the schedule", () => {
     const report = projectReports(source([plan("S1", "2026-09-21")])); delete report.scheduledByDay;

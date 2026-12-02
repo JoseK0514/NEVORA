@@ -19,18 +19,19 @@ const text = (markup: string) => markup.replace(/<[^>]+>/g, ' ').replace(/\s+/g,
 const place: Location = {id: 'loc-1', workspaceId: 'w', clockerKey: 'k', name: 'Lugar Ficticio', shortName: 'Lugar', active: true};
 const person = (index: number, active = true): Employee => ({id: `p${index}`, firstName: 'Persona', lastName: String.fromCharCode(65 + index), phone: '', role: index === 0 ? 'MANAGER' : 'EMPLOYEE',
   primaryLocationId: 'loc-1', eligibleLocationIds: ['loc-1'], positionIds: [], active});
-const team = [...Array.from({length: 10}, (_, index) => person(index)), person(11, false)];
+// 13 active people: more than Team shows whole (Dec 2, 2026: up to 12), so "Ver todos" shows.
+const team = [...Array.from({length: 13}, (_, index) => person(index)), person(14, false)];
 
 it('Team directory: Spanish title, count, tools and search with the Spanish company words', () => {
   const html = es(<EmployeeDirectory lang="es" employees={team} visibleEmployees={team} locations={[place]} canImport filters={{query: '', status: 'all', role: '', location: ''}}/>), words = text(html);
   // The phone band and its filters are owner-b/team-b.tsx (another area); this checks the parts this file says.
   expect(html).toContain('placeholder="Buscar personas"');
-  for (const phrase of ['Equipo', '10 empleados', 'Añadir empleado', 'Buscar empleados', 'Aplicar búsqueda', 'Horas esta semana', 'Importar una lista de personal', 'Ayudar a alguien a iniciar sesión', 'Personas inactivas', '1 ya no está activa', 'Gerente · Lugar', 'Ver todos'])
+  for (const phrase of ['Equipo', '13 empleados', 'Añadir empleado', 'Buscar empleados', 'Aplicar búsqueda', 'Horas esta semana', 'Importar una lista de personal', 'Ayudar a alguien a iniciar sesión', 'Personas inactivas', '1 ya no está activa', 'Gerente · Lugar', 'Ver todos'])
     expect(words).toContain(phrase);
   for (const phrase of ['Hours this week', 'Add employee', 'Inactive people', 'Help someone sign in', 'Scheduled hours']) expect(words).not.toContain(phrase);
   // English stays as it was without a language.
   const en = text(renderToStaticMarkup(<EmployeeDirectory employees={team} visibleEmployees={team} locations={[place]} filters={{query: '', status: 'all', role: '', location: ''}}/>));
-  expect(en).toContain('Hours this week');expect(en).toContain('10 employees');expect(html).toContain('aria-label="Herramientas del equipo"');
+  expect(en).toContain('Hours this week');expect(en).toContain('13 employees');expect(html).toContain('aria-label="Herramientas del equipo"');
 });
 
 it('Team directory: a search with no match says so in Spanish', () => {

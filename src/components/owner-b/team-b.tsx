@@ -77,7 +77,9 @@ export function TeamB({ people, inactive, total, query, filtered, people_word, p
     : name === "memo" ? <NoteIcon weight="bold" /> : name === "import" ? <UploadSimpleIcon weight="bold" /> : name === "key" ? <KeyIcon weight="bold" /> : <UserMinusIcon weight="bold" />;
   return <BScreen>
     <BHero title={c.title} titleId="b-team-title" sub={sub} right={right ?? <BButtonLink href="/app/employees/new" kind="white" label={c.addPerson(person_word)}><PlusIcon size={17} weight="bold" aria-hidden="true" />{c.add}</BButtonLink>}>
-      {locationFilter}
+      {/* Dec 2, 2026 review (W1-E): the location control sits in the band's padded row, inset like the title and search,
+        as Schedule's does (it was flush with the screen's left edge). */}
+      {locationFilter ? <div className="b-hrow">{locationFilter}</div> : null}
       <EmployeeDirectoryFilters className="b-search b-glass">
         {/* Nov 14, 2026 inspection (BR-11): the magnifier is the Apply button, on a 44px target (employee-directory-corp.css);
           it was a 1px control. Search still applies as you type, and Enter still submits. */}

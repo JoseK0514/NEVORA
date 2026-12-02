@@ -39,7 +39,7 @@ import { ownerBCopy, clockIn, ATTENDANCE, type OwnerBCopy, type OwnerBLang } fro
 import { WholeWordHeading } from "@/components/whole-word-heading";
 import { useViewLang } from "./use-owner-lang";
 import type { ReviewCopy } from "@/components/review-details/copy";
-import { BAvatar, BButtonLink, BCard, BChip, BGlyph, BHero, BIcon, BInk, BList, BLive, BRow, BScreen, BStack, BState, BStatusText, BSwapNames, BWhen, partOfDay, type BLiveItem } from "./b-kit";
+import { BAvatar, BButtonLink, BCard, BChip, BGlyph, BHero, BIcon, BInk, BList, BLive, BRow, BScreen, BSegs, BStack, BState, BStatusText, BSwapNames, BWhen, partOfDay, type BLiveItem } from "./b-kit";
 import { StaffingInspection, type StaffSelection } from "./staffing-inspection";
 import { ERROR_SCREENS_COPY } from "@/components/error-screens-copy";
 
@@ -207,10 +207,15 @@ export function HomeB(props: HomeBProps) {
   // Phase 4 (U03): the count with its completeness. With today's clock-ins unread (or review facts missing) the count is
   // a lower bound: the title says "At least N", and a zero is never "You’re all set".
   const total = value ? needsYouTotal(value, { clockInsUnavailable: today?.state === "unavailable" }) : null;
-  const dailyOwner = props.week?.role === "OWNER" && !props.nextPay && !props.payrollStatus;
-  const reviewPeriod = dailyOwner && props.timecardsReady
-    ? paydayReview(props.timecards, props.businessDay).periods[0]
+  const noPayday = !props.nextPay && !props.payrollStatus;
+  const dailyOwner = props.week?.role === "OWNER" && noPayday;
+  // Dec 2 UX review (Wave 1 F): with no Payday tile (pay tools off), the timecards of an ended pay period are a row under
+  // Things to do for the Owner and for a Manager who can approve them, with the number ("Nov 23–29 · 8 timecards", the
+  // words Things to do uses). paydayReview counts only the cards this person may approve, so a Manager who can't gets no row.
+  const timecardReview = noPayday && (props.week?.role === "OWNER" || props.week?.role === "MANAGER") && props.timecardsReady
+    ? paydayReview(props.timecards, props.businessDay)
     : undefined;
+  const reviewPeriod = timecardReview?.periods[0];
   const quietTitle = dailyOwner ? c.quietDay : c.allSet;
   const title = value && total ? value.count === 0 ? reviewPeriod ? c.reviewTimecards : total.exact ? quietTitle : t.notAllChecked : t.needYou(value.count, total.exact)
     : offline ? c.offline : connection === "paused" ? c.paused : c.checkingToday;
@@ -241,7 +246,7 @@ export function HomeB(props: HomeBProps) {
     : null;
   const setup = <Fragment key="setup">{props.setupCard ? props.setup
     : props.setup ? <BCard label={c.finishSetup}><div className="b-setup"><HomeSetupProgress.Provider value={ready?.setupProgress ?? null}>{props.setup}</HomeSetupProgress.Provider></div></BCard> : null}</Fragment>;
-  const work = <NeedsYouCard key="work" {...props} reviewPeriod={reviewPeriod} gapRows={gapRows} openHref={openHref} w={w} />;
+  const work = <NeedsYouCard key="work" {...props} reviewPeriod={reviewPeriod} reviewExact={timecardReview?.exact ?? true} gapRows={gapRows} openHref={openHref} w={w} />;
   const hasDailyWork = dailyOwner && (Boolean(value?.count) || Boolean(reviewPeriod));
   return <BScreen>
     <BHero big eyebrow={eyebrow} title={lang === "es" ? <WholeWordHeading text={title} /> : title} offlineInTitle={!value && offline} sub={<><span role="status" className="b-sr">{props.summary}</span></>}>
@@ -289,7 +294,7 @@ export function HomeB(props: HomeBProps) {
   </BScreen>;
 }
 
-function NeedsYouCard({ value, connection, offline, gapRows, openHref, today, onRetry, reviewPeriod, w }: HomeBProps & { reviewPeriod?: PaydayPeriod; gapRows: (ReturnType<typeof gapRow> & { isToday: boolean })[]; openHref: string; w: Words }) {
+function NeedsYouCard({ value, connection, offline, gapRows, openHref, today, onRetry, reviewPeriod, reviewExact = true, w }: HomeBProps & { reviewPeriod?: PaydayPeriod; reviewExact?: boolean; gapRows: (ReturnType<typeof gapRow> & { isToday: boolean })[]; openHref: string; w: Words }) {
   const { c, t, lang } = w, A = ATTENDANCE[lang];
   const failedNow = !value && !offline && (connection === "unavailable" || connection === "ready");
   // English flag A6 (Nov 26, 2026): Try again reads again ("loading") without swapping the failed card for "Checking…",
@@ -356,9 +361,9 @@ function NeedsYouCard({ value, connection, offline, gapRows, openHref, today, on
       sub={firstNames(names)} href="/app/inbox#todo-corrections" />);
   }
   if (reviewPeriod) {
-    const { startDate, endDate } = reviewPeriod;
+    const { startDate, endDate, count } = reviewPeriod;
     rows.push(<BRow key="closed-timecards" lead={<BIcon tone="amber"><ClockIcon weight="bold" /></BIcon>}
-      title={c.reviewTimecards} sub={shortRange(startDate, endDate, w.locale)}
+      title={c.reviewTimecards} sub={<BSegs parts={[shortRange(startDate, endDate, w.locale), c.timecardCount(count, reviewExact)]} />}
       href={`/app/timecards?start=${startDate}&end=${endDate}`} />);
   }
   const requests = [...value.now.filter(item => item.category === "requests"), ...value.requests];
@@ -422,10 +427,12 @@ function OnNow({ shifts, open, timeZone, observedAt, waitingListed = false, atte
         : shift.status !== "on_break" && shift.late ? lateText(shift, A.late, t) : null;
       const state = exception ?? (shift.status === "on_break" ? c.onBreak : c.clockedIn);
       const when = `${clockText(shift.startAt, timeZone, lang)} – ${clockText(shift.endAt, timeZone, lang)}`;
+      // Dec 2 UX review (Wave 1 C): the row is named by what it shows, in the order it shows it (name, time and place,
+      // status). Its old label put the status before the time, so voice control and screen readers heard other words
+      // (axe label-content-name-mismatch).
       return <BRow key={shift.id} onClick={() => setSelection({employeeId: shift.employeeId})} lead={<BAvatar name={shift.employeeName} ring={waiting || shift.late || over ? "late" : "on"} />} title={shift.employeeName}
         sub={keepWhole(places ? `${when} · ${shift.locationName}` : when)}
-        end={exception ? <BChip tone="amber" dot>{exception}</BChip> : <BStatusText dot={shift.status === "on_break" ? undefined : "green"}>{state}</BStatusText>}
-        label={`${shift.employeeName}, ${state}, ${when}${places ? `, ${shift.locationName}` : ""}`} />;
+        end={exception ? <BChip tone="amber" dot>{exception}</BChip> : <BStatusText dot={shift.status === "on_break" ? undefined : "green"}>{state}</BStatusText>} />;
     }), ...extra.map(person => <BRow key={`clock:${person.timeEntryId}`} onClick={() => setSelection({employeeId: person.employeeId})} lead={<BAvatar name={person.employeeName} ring="on" />} title={person.employeeName}
       // Jose (Nov 22, 2026: no wording twice): the row's status already says "Clocked in", so the line says since when
       // (Who's working's words).

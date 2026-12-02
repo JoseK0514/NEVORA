@@ -11,7 +11,9 @@
   .swb__day-open { display: block; margin-block-start: var(--b-space-4); color: var(--b-amber); overflow-wrap: anywhere; }
   .swb__grid col, .swb__corner, .swb__lab { width: 196px; }
   .swb__corner { vertical-align: bottom !important; padding-left: var(--b-inset, 18px) !important; }
-  .swb__switch { display: inline-flex; align-items: center; min-height: 44px; color: var(--b-teal); font-weight: 600; text-decoration: none; }
+  /* globals.css gives every link `color: inherit` outside the layers, which used to win and draw this link in the
+   * corner's grey; it reads as a link, not a column heading (Dec 2, 2026). */
+  .swb__switch { display: inline-flex; align-items: center; min-height: 44px; color: var(--b-teal) !important; font-weight: 600; text-decoration: none; }
   .swb__loc th { padding: var(--b-space-8, 8px) var(--b-inset, 18px) !important; background: var(--b-canvas); color: var(--b-ink2); font-size: 0.8125rem; font-weight: 700; letter-spacing: .02em; }
   .swb__lab { padding-left: var(--b-inset, 18px) !important; font-weight: 400; }
   .swb__lab b { display: block; font-weight: 600; }
@@ -19,8 +21,10 @@
   .swb__cell { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
   td[data-off] { background: repeating-linear-gradient(135deg, transparent 0 6px, rgb(16 40 38 / .025) 6px 12px); }
   .swb-p { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 36px; padding: 4px 6px; border-radius: 10px; background: var(--b-canvas); color: var(--b-ink); font-size: 0.84375rem; font-weight: 500; text-decoration: none; }
-  .swb-p span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  .swb-p .swb-p__details { display: grid; min-width: 0; justify-items: start; gap: 2px; }
+  /* Whole names (DESIGN.MD, "Whole names in the schedule grid"): a name wraps in full inside its tile and the tile grows
+   * taller; nothing is clipped or ended with "…". A single word wider than the tile breaks rather than spill. */
+  .swb-p .swb-p__details { display: grid; flex: 1 1 auto; min-width: 0; justify-items: start; gap: 2px; }
+  .swb-p .swb-p__name { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
   .swb-p .swb-p__details .b-chip { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
   .swb-p .b-av { --s: 24px; flex: none; }
   .swb-p--draft { box-shadow: inset 0 0 0 1.5px var(--b-teal-edge); background: var(--b-btn-surface); }

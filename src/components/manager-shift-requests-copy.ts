@@ -121,11 +121,11 @@ export const copy = {
     // src/components/manager-shift-requests.tsx:260
     hint: "Show both shifts",
     // src/components/manager-shift-requests.tsx:270
-    declineTheCallOutFromEmployeename: "Decline the call-out from {employeeName}?",
+    declineTheCallOutFromEmployeename: "Decline the can’t-work request from {employeeName}?",
     // src/components/manager-shift-requests.tsx:270
-    keepTheCallOutFromEmployeename: "Keep the call-out from {employeeName}",
+    keepTheCallOutFromEmployeename: "Keep the can’t-work request from {employeeName}",
     // src/components/manager-shift-requests.tsx:270
-    declineTheCallOutFromEmployeename2: "Decline the call-out from {employeeName}",
+    declineTheCallOutFromEmployeename2: "Decline the can’t-work request from {employeeName}",
     // src/components/manager-shift-requests.tsx:255, src/components/manager-shift-requests.tsx:274
     ariaLabel: "Waiting shift requests",
     // src/components/manager-shift-requests.tsx:274
@@ -279,11 +279,11 @@ export const copy = {
     // src/components/manager-shift-requests.tsx:260
     hint: "Mostrar ambos turnos",
     // src/components/manager-shift-requests.tsx:270
-    declineTheCallOutFromEmployeename: "¿Rechazar el aviso de ausencia de {employeeName}?",
+    declineTheCallOutFromEmployeename: "¿Rechazar la solicitud de No puedo trabajar de {employeeName}?",
     // src/components/manager-shift-requests.tsx:270
-    keepTheCallOutFromEmployeename: "Conservar el aviso de ausencia de {employeeName}",
+    keepTheCallOutFromEmployeename: "Conservar la solicitud de No puedo trabajar de {employeeName}",
     // src/components/manager-shift-requests.tsx:270
-    declineTheCallOutFromEmployeename2: "Rechazar el aviso de ausencia de {employeeName}",
+    declineTheCallOutFromEmployeename2: "Rechazar la solicitud de No puedo trabajar de {employeeName}",
     // src/components/manager-shift-requests.tsx:255, src/components/manager-shift-requests.tsx:274
     ariaLabel: "Solicitudes de turno en espera",
     // src/components/manager-shift-requests.tsx:274
@@ -420,9 +420,9 @@ const en = {
   askWhat: (what: string) => `Decline the ${what}?`,
   keepWhat: (what: string) => `Keep the ${what}`,
   goWhat: (what: string) => `Decline the ${what}`,
-  calloutAsk: (name: string) => `Decline the call-out from ${name}?`,
-  calloutKeep: (name: string) => `Keep the call-out from ${name}`,
-  calloutGo: (name: string) => `Decline the call-out from ${name}`,
+  calloutAsk: (name: string) => `Decline the can’t-work request from ${name}?`,
+  calloutKeep: (name: string) => `Keep the can’t-work request from ${name}`,
+  calloutGo: (name: string) => `Decline the can’t-work request from ${name}`,
   // Close request on Open cover.
   closing: 'Closing…',
   closeLabel: (name: string) => `Close the coverage request from ${name}. The shift stays with them.`,

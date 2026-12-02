@@ -277,7 +277,7 @@ const correctionChip=(status:PublicCorrectionItem['status'],lang:PortalLang,head
 export function CorrectionsB({snapshot,decided,page=1}:{page?:number;snapshot:Extract<EmployeeTimeCorrections,{state:'ready'}>;decided:boolean}){
  const filter=decided?'decided':'waiting',links=correctionHistoryLinks(filter,page,snapshot.totalRequests);
  const zone=snapshot.timeZone,rows=snapshot.requests.filter(r=>decided?r.status!=='PENDING':r.status==='PENDING'),{lang,T}=useTimeWords();
- // Desktop: Fix a missed punch is the band's white action (the card's own row is the phone's).
+ // Desktop: Fix my time is the band's white action (the card's own row is the phone's).
  return <HoursBScreen right={<span className="eb-desk"><BButtonLink href="/app/my-time?view=corrections&edit=new" kind="white"><PencilSimpleIcon size={16} weight="bold" aria-hidden="true"/>{T.fixMissed}</BButtonLink></span>} hero={<BSeg label={T.correctionRequests} items={[{key:'waiting',label:T.waiting,href:'/app/my-time?view=corrections',current:!decided},{key:'decided',label:T.decided,href:'/app/my-time?view=corrections&filter=decided',current:decided}]}/>}>
   <BCard label={decided?T.decisions:T.waitingForReview}>
    <BList label={decided?T.decisions:T.waitingForReview}>

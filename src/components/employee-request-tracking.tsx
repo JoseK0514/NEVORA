@@ -5,12 +5,12 @@ import type { PortalLang } from '@/lib/i18n/portal-lang';
 
 const copy = {
   en: {
-    title: 'Track a request', leave: 'Time-off requests', shifts: 'Shift changes and callouts',
-    corrections: 'Time corrections', agreements: 'Agreed hours changes',
+    title: 'Track a request', leave: 'Time-off requests', shifts: 'Shift changes and can’t-work requests',
+    corrections: 'Correction requests', agreements: 'Agreed hours changes',
   },
   es: {
-    title: 'Consultar una solicitud', leave: 'Solicitudes de días libres', shifts: 'Cambios de turno y reportes de ausencia',
-    corrections: 'Correcciones de tiempo', agreements: 'Cambios al horario acordado',
+    title: 'Consultar una solicitud', leave: 'Solicitudes de días libres', shifts: 'Cambios de turno y solicitudes de no puedo trabajar',
+    corrections: 'Solicitudes de corrección', agreements: 'Cambios al horario acordado',
   },
 };
 

@@ -28,7 +28,7 @@ import {keepWhole} from '../lib/keep-whole';
 import {CaretRightIcon} from '@phosphor-icons/react/dist/ssr/CaretRight';
 import { CorpBody,CorpButton,CorpButtonLink,CorpCard,CorpLink,CorpNav,CorpPage,CorpRow,CorpRows,CorpTitle } from './corp/corp';
 import './reports-corp.css';
-import {scheduledDays} from '@/lib/reports/scheduled-days';
+import {scheduledDays,unpublishedWeeks} from '@/lib/reports/scheduled-days';
 import {reviewCopy} from './review-details/copy';
 import {usePortalLang} from '@/lib/i18n/portal-lang';
 import {REPORTS_COPY,type ChangeEvent,type ChangeWhat,type ReportMode,type ReportState,type ReportsCopy} from './reports-messages';
@@ -325,14 +325,18 @@ export function CorpReportsView({report,state,period,onRetry,padWeek=false}:{rep
  const recorded=BigInt(report.summary.recordedNanoseconds);
  const callouts=report.callouts.filter(request=>request.status!=='CANCELLED');
  const days=wholeWeek(recordedByDay(report),report.period,padWeek);
- // Phase 4 (U09, OW-026): the published schedule's time per day, behind each day's recorded bar. Sparse: a day in the
- // period with no row has no published schedule (no bar, and the line under the chart names it); never a zero.
- const plan=days?scheduledDays(report,days.filter(day=>day.minutes!==null).map(day=>day.date)):null;
+ // Phase 4 (U09, OW-026): the published schedule's time per day, behind each day's recorded bar. Sparse: a day in a
+ // published week with no row has nothing scheduled (no bar, and the line under the chart names it); never a zero.
+ // W1-B: each day follows its own week's publication; an unpublished week is named once, as a week.
+ const shown=days?days.filter(day=>day.minutes!==null).map(day=>day.date):[];
+ const plan=days?scheduledDays(report,shown):null;
  const planOf=(date:string)=>plan?.get(date);
  const planMinutes=(date:string)=>{const day=planOf(date);return day?.state==='scheduled'?day.minutes:0;};
  const most=days?Math.max(1,...days.map(day=>Math.max(day.minutes??0,planMinutes(day.date)))):1;
  const noPlan=plan?[...plan].filter(([,day])=>day.state==='none').map(([date])=>date):[];
  const unconfirmed=plan?[...plan].filter(([,day])=>day.state==='unconfirmed').map(([date])=>date):[];
+ const missingWeeks=plan?unpublishedWeeks(report,shown).map(week=>keepWhole(dateRange(week.start,week.end,{year:'never',locale}))):[];
+ const planBars=!!days&&days.some(day=>planMinutes(day.date)>0);
  const named=(dates:string[])=>dates.length<=3?dates.map(date=>dayLabel(date,locale)).join(', '):c.days(dates.length);
  return <>
   <CorpCard id="ins-labor" label={c.recordedIncludingBreaks} footer={<CorpLink href={timecardsHref(report.period)}>{c.reviewTimecards}</CorpLink>}>
@@ -361,12 +365,12 @@ export function CorpReportsView({report,state,period,onRetry,padWeek=false}:{rep
    </div><ul className="c-sr" aria-label={c.hoursByDay}>{days.filter(day=>spanish||day.minutes!==null).map(day=>{const planned=planOf(day.date);
     const date = spanish ? fullSpanishDay.format(new Date(day.date+'T12:00:00Z')) : dayLabel(day.date,locale);
     if (day.minutes === null) return <li key={day.date}>{date}</li>;
-    return <li key={day.date}>{t.dayRecorded(date,day.minutes?spoken(BigInt(day.minutes!)*MINUTE_NS):c.noHours)}{planned?`, ${planned.state==='scheduled'?t.dayScheduled(spoken(BigInt(planned.minutes)*MINUTE_NS)):planned.state==='none'?t.noPublishedSchedule.toLowerCase():t.scheduleUnconfirmed.toLowerCase()}`:''}</li>;})}</ul>
+    return <li key={day.date}>{t.dayRecorded(date,day.minutes?spoken(BigInt(day.minutes!)*MINUTE_NS):c.noHours)}{planned?`, ${planned.state==='scheduled'?t.dayScheduled(spoken(BigInt(planned.minutes)*MINUTE_NS)):planned.state==='none'?t.nothingScheduled.toLowerCase():planned.state==='unpublished'?t.noPublishedSchedule.toLowerCase():t.scheduleUnconfirmed.toLowerCase()}`:''}</li>;})}</ul>
    {plan?<div className="c-ins__legend">
-    <p className="c-ins__keys"><span><i data-key="recorded" aria-hidden="true"/>{t.recordedLegend}</span><span><i data-key="plan" aria-hidden="true"/>{t.scheduledLegend}</span>{days.length<=7?<span className="c-ins__keynote">{t.figuresLegend}</span>:null}</p>
-    {noPlan.length?<p className="c-ins__reason">{`${t.noPublishedSchedule}: ${named(noPlan)}`}</p>:null}
+    <p className="c-ins__keys"><span><i data-key="recorded" aria-hidden="true"/>{t.recordedLegend}</span>{planBars?<span><i data-key="plan" aria-hidden="true"/>{t.scheduledLegend}</span>:null}{days.length<=7?<span className="c-ins__keynote">{t.figuresLegend}</span>:null}</p>
+    {missingWeeks.length?<p className="c-ins__reason">{t.noPublishedWeeks(missingWeeks)}</p>:null}
+    {noPlan.length?<p className="c-ins__reason">{`${t.nothingScheduled}: ${named(noPlan)}`}</p>:null}
     {unconfirmed.length?<p className="c-ins__reason">{`${t.scheduleUnconfirmed}: ${named(unconfirmed)}`}</p>:null}
-    {report.scheduledByDay?.state==='unpublished'?<p className="c-ins__reason">{t.scheduleIncomplete}</p>:null}
    </div>:null}</>
     :days&&days.some(day=>(day.minutes??0)>0)?<div className="c-empty c-empty--card"><b className="c-empty__title">{c.notEnoughData}</b><span className="c-empty__body">{c.chartAppears}</span></div>
     :!days?<div className="c-empty c-empty--card" role="status"><b className="c-empty__title">{c.dailyTimeUnavailable}</b></div>

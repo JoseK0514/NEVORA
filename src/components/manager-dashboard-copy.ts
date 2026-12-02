@@ -16,7 +16,7 @@ export const DASHBOARD_COPY = {
   },
   es: {
     // manager-dashboard.tsx:135–141 at 8c6ee1b67
-    revision: { PUBLISH: 'Horario publicado', OPEN_SHIFT: 'Turno disponible tomado', EXCHANGE: 'Cambio de turno aplicado', CALLOUT: 'Aviso de ausencia aplicado', other: 'Horario publicado actualizado' },
+    revision: { PUBLISH: 'Horario publicado', OPEN_SHIFT: 'Turno disponible tomado', EXCHANGE: 'Cambio de turno aplicado', CALLOUT: 'Solicitud de no puedo trabajar aplicada', other: 'Horario publicado actualizado' },
     // manager-dashboard.tsx:198–223 at 8c6ee1b67
     confirmations: 'Confirmaciones del horario', noConfirmations: 'Esta semana no hay turnos publicados para confirmar.', confirmed: 'Confirmado', pendingConfirmation: 'Pendiente de confirmar',
     viewShift: 'Ver turno', viewWeek: 'Ver semana',

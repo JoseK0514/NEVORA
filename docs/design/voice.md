@@ -68,8 +68,8 @@ Jose, Nov 26, 2026: 'ponche/ponchar' is the one word for a punch; 'espacio de tr
 | Things waiting on a manager | Things to do (tab: To do) | Pendientes | Inbox, tasks, actions |
 | Days or hours off | Time off; time-off request | Días libres; solicitud de días libres | leave, PTO, tiempo libre |
 | One clock event | Punch | Ponche | clock action, acción de tiempo |
-| Clocked-in state | Clocked in | En turno | Working, On the clock |
-| Ask to change a punch | Correction request; "Fix a punch" | Solicitud de corrección; "Corregir un ponche" | proposal, submission |
+| Clocked-in state | Clocked in (the Team filter keeps "On the clock", Jose, Dec 2, 2026) | En turno | Working; "On the clock" anywhere but the Team filter |
+| Ask to change a punch | Correction request; "Fix my time" (Dec 2, 2026) | Solicitud de corrección; "Corregir mi tiempo" | proposal, submission, "Fix a missed punch" |
 | Can't work a shift | Can't work; can't-work request | No puedo trabajar | callout, Unable to work |
 | Take back a request | Withdraw request | Retirar solicitud | Cancel request |
 | Unassigned shift | Open shift | Turno disponible | gap, coverage gap |

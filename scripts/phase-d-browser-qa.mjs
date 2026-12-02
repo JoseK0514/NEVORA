@@ -338,7 +338,7 @@ try{
 
     const requests=mp.locator('#ins-requests');
     for(const [label,empty,basis] of [
-      ['People who called off','No one called off for these dates.','For shifts scheduled in this period. Each person is counted once.'],
+      ['People who sent a can’t-work request','No one sent a can’t-work request for these dates.','For shifts scheduled in this period. Each person is counted once.'],
       ['People who requested time off','No one requested time off in this period.','Submitted in this period, including requests for future dates. Each person is counted once.'],
     ]){
       const disclosure=requests.locator('details').filter({has:mp.getByText(label,{exact:true})});
@@ -427,7 +427,7 @@ try{
       assert.deepEqual(moreCards.map(card=>card.id),['todo-plan','todo-earlier'].filter(id=>moreCards.some(card=>card.id===id)),'Later and done follows the approved order');
       await mp.goto(centerUrl);await readyInbox();
     }
-    const planCount=moreCards.find(card=>card.id==='todo-plan')?.count??0,earlierCount=moreCards.find(card=>card.id==='todo-earlier')?.count??0;const laterDescription=[planCount?`${planCount} planned`:null,earlierCount?`${earlierCount} done`:null].filter(Boolean).join(' · ')||'Nothing later or done';assert.equal((await moreRow.locator('.b-row__s').innerText()).trim(),laterDescription);assert.equal(await moreRow.getAttribute('href'),'/app/inbox?view=more','The visible later/done counts retain their canonical destination');
+    const planCount=moreCards.find(card=>card.id==='todo-plan')?.count??0,earlierCount=moreCards.find(card=>card.id==='todo-earlier')?.count??0;const laterDescription=[planCount?`${planCount} to plan`:null,earlierCount?`${earlierCount} done`:null].filter(Boolean).join(' · ')||'Nothing later or done';assert.equal((await moreRow.locator('.b-row__s').innerText()).trim(),laterDescription);assert.equal(await moreRow.getAttribute('href'),'/app/inbox?view=more','The visible later/done counts retain their canonical destination');
     (report.inboxVisibility??=[]).push({engine,cards:cardCounts,more:moreCards});
     const expectedTotal=inboxActions.items.filter(item=>!['TIMECARD','TIME_CORRECTION'].includes(item.type)||item.review?.actorMayReview===true&&item.review.unavailableReason!=='facts_unavailable').length+(todaySource.state==='ready'?todaySource.missed.length:0);
     assert.equal(sum(cardCounts)+sum(moreCards),expectedTotal,'Things to do and Later and done represent every eligible canonical action and current missed shift exactly once');

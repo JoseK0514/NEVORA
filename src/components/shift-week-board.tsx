@@ -17,25 +17,25 @@ import "./shift-week-board.css";
 
 const words = {
   en: {
-    shift: "Shift", other: "Other shifts", open: "Open", openSeat: "Open seat", findPeople: "Find people", byPerson: "By person",
+    shift: "Shift", other: "Other shifts", open: "Open", openSeat: "Open shift", findPeople: "Find people", byPerson: "By person",
     of: (have: number, need: number) => `${have} of ${need}`, person: (n: number) => n === 1 ? "1 person" : `${n} people`,
-    unfilled: (n: number) => n === 1 ? "1 seat was unfilled" : `${n} seats were unfilled`,
+    unfilled: (n: number) => n === 1 ? "1 shift went unfilled" : `${n} shifts went unfilled`,
     coverage: "Coverage this week", today: "Today",
     shifts: (n: number) => n === 1 ? "1 shift" : `${n} shifts`,
-    openSeats: (n: number) => n === 1 ? "1 open seat" : `${n} open seats`,
+    openSeats: (n: number) => n === 1 ? "1 open shift" : `${n} open shifts`,
     nothing: "No shifts this day",
-    openAria: (time: string, day: string, place: string, n: number) => `${n === 1 ? "1 open seat" : `${n} open seats`}, ${time}, ${day}, ${place}. Find people`,
+    openAria: (time: string, day: string, place: string, n: number) => `${n === 1 ? "1 open shift" : `${n} open shifts`}, ${time}, ${day}, ${place}. Find people`,
     names: { morning: "Morning", afternoon: "Afternoon", evening: "Evening" }, draft: "draft", locale: "en-US", setTimes: "Shift times",
   },
   es: {
-    shift: "Turno", other: "Otros turnos", open: "Libre", openSeat: "Puesto libre", findPeople: "Buscar personas", byPerson: "Por persona",
+    shift: "Turno", other: "Otros turnos", open: "Libre", openSeat: "Turno disponible", findPeople: "Buscar personas", byPerson: "Por persona",
     of: (have: number, need: number) => `${have} de ${need}`, person: (n: number) => n === 1 ? "1 persona" : `${n} personas`,
-    unfilled: (n: number) => n === 1 ? "Quedó 1 puesto sin cubrir" : `Quedaron ${n} puestos sin cubrir`,
+    unfilled: (n: number) => n === 1 ? "Quedó 1 turno sin cubrir" : `Quedaron ${n} turnos sin cubrir`,
     coverage: "Cobertura de esta semana", today: "Hoy",
     shifts: (n: number) => n === 1 ? "1 turno" : `${n} turnos`,
-    openSeats: (n: number) => n === 1 ? "1 puesto libre" : `${n} puestos libres`,
+    openSeats: (n: number) => n === 1 ? "1 turno disponible" : `${n} turnos disponibles`,
     nothing: "No hay turnos este día",
-    openAria: (time: string, day: string, place: string, n: number) => `${n === 1 ? "1 puesto libre" : `${n} puestos libres`}, ${time}, ${day}, ${place}. Buscar personas`,
+    openAria: (time: string, day: string, place: string, n: number) => `${n === 1 ? "1 turno disponible" : `${n} turnos disponibles`}, ${time}, ${day}, ${place}. Buscar personas`,
     names: { morning: "Mañana", afternoon: "Tarde", evening: "Noche" }, draft: "borrador", locale: "es-PR", setTimes: "Horarios de turno",
   },
 } as const;
@@ -63,11 +63,13 @@ function Person({ person, date, placeName, returnTo, compact }: { person: BoardP
   const { w, lang, range, day } = useWords();
   const changed = lang === "es" ? "Cambiado" : "Changed";
   const first = person.name.split(/\s+/)[0] ?? person.name, short = compact ? `${first} ${person.name.split(/\s+/)[1]?.[0] ?? ""}.`.replace(/ \.$/, "") : person.name;
-  const label = [person.name, day(date, "long"), range(person.startTime, person.endTime), placeName];
-  if (person.draft) label.push(w.draft);
-  if (person.changed) label.push(changed);
-  return <Link prefetch={false} className={`swb-p${person.draft ? " swb-p--draft" : ""}`} href={editHref(person, returnTo)} data-cover-shift={person.shiftId} aria-label={label.join(", ")}>
-    <BAvatar name={person.name} /><span className="swb-p__details"><span>{short}</span>{person.changed ? <BChip tone="amber">{changed}</BChip> : null}</span></Link>;
+  // WCAG 2.5.3 Label in Name (Dec 2, 2026): the link is named by what it shows ("Ana R.", then "Changed"), and the full
+  // name, day, time, place and draft state follow as hidden words, so voice control can say what it sees.
+  const more = [...short === person.name ? [] : [person.name], day(date, "long"), range(person.startTime, person.endTime), placeName];
+  if (person.draft) more.push(w.draft);
+  return <Link prefetch={false} className={`swb-p${person.draft ? " swb-p--draft" : ""}`} href={editHref(person, returnTo)} data-cover-shift={person.shiftId}>
+    <BAvatar name={person.name} /><span className="swb-p__details"><span className="swb-p__name">{short}</span>{person.changed ? <BChip tone="amber">{changed}</BChip> : null}</span>
+    <span className="b-sr">{`, ${more.join(", ")}`}</span></Link>;
 }
 
 function Seats({ cell, place, placeName, time, day, returnTo, compact }: { cell: BoardCell; place: string; placeName: string; time: { start: string; end: string; label: string }; day: string; returnTo: string; compact?: boolean }) {
