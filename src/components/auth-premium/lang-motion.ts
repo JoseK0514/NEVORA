@@ -1,10 +1,8 @@
 /* The signed-out pages' language change (Jose, Dec 1, 2026: "make the English / Spanish a smooth switch"). GSAP per the
- * design OS (references/motion-gsap.md): opacity only, the b-tokens durations (exit 0.15s, enter 0.30s), power2.out and
- * expo.out, nothing that moves layout or blocks input. The words dip out, the server renders the page in the new language
+ * signed-out design: opacity only, with a 0.15s exit and 0.30s enter. The browser animations do not move layout or
+ * block input. The words dip out, the server renders the page in the new language
  * in place (router.refresh: no reload, so typed fields, scroll and focus stay), and the words come back. The fade and
  * the refresh start together; nothing waits for the motion. Under prefers-reduced-motion nothing animates. */
-import gsap from 'gsap';
-
 export const LANG_MOTION = { exit: 0.15, enter: 0.3 } as const;
 
 /** What dips: the words on the page, not the band, the panel colour, the wordmark or the language switch itself (it keeps
@@ -23,19 +21,42 @@ function targets(): Element[] {
   try { return [...document.querySelectorAll(LANG_FADE_SELECTOR)]; } catch { return []; }
 }
 
-/** The words fade out; resolves when they're out (at once under reduced motion or when there is nothing to fade). */
-export function fadeWordsOut(): Promise<void> {
-  const els = targets();
-  if (prefersReducedMotion() || !els.length) return Promise.resolve();
-  return new Promise(resolve => {
-    gsap.to(els, { opacity: 0, duration: LANG_MOTION.exit, ease: 'power2.out', overwrite: 'auto', onComplete: () => resolve(), onInterrupt: () => resolve() });
-  });
+const activeFades = new Map<Element, Animation>();
+
+function cancelFade(element: Element, animation: Animation) {
+  if (activeFades.get(element) !== animation) return;
+  activeFades.delete(element);
+  animation.cancel();
 }
 
-/** The words come back. Always clears the inline opacity at the end, so nothing can stay hidden. */
+function fade(element: Element, opacity: number, seconds: number, easing: string) {
+  const currentOpacity = getComputedStyle(element).opacity;
+  activeFades.get(element)?.cancel();
+  const animation = element.animate([{opacity: currentOpacity}, {opacity}], {
+    duration: seconds * 1000, easing, fill: 'forwards',
+  });
+  activeFades.set(element, animation);
+  return animation;
+}
+
+/** Fade the old words if the browser supports motion. The language refresh starts independently. */
+export async function fadeWordsOut(): Promise<void> {
+  if (prefersReducedMotion() || typeof Element.prototype.animate !== 'function') return;
+  await Promise.all(targets().map(element =>
+    fade(element, 0, LANG_MOTION.exit, 'cubic-bezier(.215,.61,.355,1)').finished.catch(() => undefined)));
+}
+
+/** Restore the new words, including interrupted switches, and release every retained opacity effect. */
 export function fadeWordsIn() {
-  const els = targets();
-  if (!els.length) return;
-  if (prefersReducedMotion()) { gsap.set(els, { clearProps: 'opacity' }); return; }
-  gsap.to(els, { opacity: 1, duration: LANG_MOTION.enter, ease: 'expo.out', overwrite: 'auto', clearProps: 'opacity' });
+  const elements = new Set(targets());
+  const skipMotion = prefersReducedMotion() || typeof Element.prototype.animate !== 'function';
+  for (const [element, animation] of activeFades) {
+    if (skipMotion || !elements.has(element)) cancelFade(element, animation);
+  }
+  if (skipMotion) return;
+  for (const element of elements) {
+    const animation = fade(element, 1, LANG_MOTION.enter, 'cubic-bezier(.19,1,.22,1)');
+    const release = () => cancelFade(element, animation);
+    void animation.finished.then(release, release);
+  }
 }
