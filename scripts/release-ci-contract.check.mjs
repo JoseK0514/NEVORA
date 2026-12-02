@@ -17,7 +17,9 @@ test('the collaboration branch receives the same CI push gates as development',(
 });
 
 test('release validation scans the production build for development-only markers',()=>{
- const steps=workflow.jobs.validate.steps;
+ const validation=workflow.jobs.validate;
+ assert(validation['timeout-minutes']>=40,'Validation needs at least 40 minutes for the unit suite, production builds, and audits');
+ const steps=validation.steps;
  const build=steps.findIndex(step=>step.run==='node scripts/release-build.mjs');
  const scan=steps.findIndex(step=>step.run==='npm run test:dev:production');
  assert(build>=0&&scan>build,'Production marker gate must follow the source-bound build');
