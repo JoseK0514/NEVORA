@@ -32,7 +32,7 @@ const en = {
   // Page not found
   openSchedule: 'Open Schedule',
   // Phase 8 (review C, copy table): More's Updates row and Profile's alerts row say what they are for.
-  updatesSub: 'Messages for your team',
+  updatesSub: 'Announcements from your workplace',
   alertsSub: 'Turn alerts on or off',
   // Phase 8 (review C, row 19): one verb for an update that needs you.
   toAcknowledge: 'To confirm', otherUpdates: 'Other updates',
@@ -145,7 +145,7 @@ const en = {
     subWeek: (range: string) => `Used for the week of ${range}`, subUsual: 'Your usual week, used to build your schedule',
   },
   messages: {
-    checking: 'Checking…', unconfirmed: 'We couldn’t confirm it was sent. Check its status before sending anything new.', committed: 'Sent. Refresh to see its status.',
+    checking: 'Checking…', unconfirmed: 'We couldn’t confirm it was sent. Check its status before sending anything new.', committed: 'Saved.',
     conflict: 'This update or its audience changed. Review the current details before submitting again.', signedOut: 'Your session ended. Sign in again to continue.',
     blocked: 'This update changed. Refresh to see the latest.', checkFailed: 'We couldn’t check it. Refresh to continue.',
     submissionStatus: 'Submission status', checkStatus: 'Check submission status', retrySubmission: 'Retry original submission',
@@ -198,7 +198,7 @@ const es: typeof en = {
   personalNote: 'Pídele a tu gerente que actualice tu nombre o localidad de trabajo.', deleteTitle: 'Eliminar mi cuenta', deleteSub: 'Termina tu acceso a esta empresa', signOut: 'Cerrar sesión',
   roleEmployee: 'Empleado', roleLead: 'Líder',
   openSchedule: 'Abrir Horario',
-  updatesSub: 'Mensajes para tu equipo',
+  updatesSub: 'Anuncios de tu trabajo',
   alertsSub: 'Activa o desactiva las alertas',
   toAcknowledge: 'Por confirmar', otherUpdates: 'Otros avisos',
   folded: (n: number) => `${n} notificaciones`,
@@ -307,7 +307,7 @@ const es: typeof en = {
     subWeek: (range: string) => `Para la semana del ${range}`, subUsual: 'Tu semana habitual, para preparar tu horario',
   },
   messages: {
-    checking: 'Revisando…', unconfirmed: 'No pudimos confirmar que se envió. Revisa su estado antes de enviar algo nuevo.', committed: 'Enviado. Actualiza para ver su estado.',
+    checking: 'Revisando…', unconfirmed: 'No pudimos confirmar que se envió. Revisa su estado antes de enviar algo nuevo.', committed: 'Guardado.',
     conflict: 'Este aviso o sus destinatarios cambiaron. Revisa los datos actuales antes de enviarlo otra vez.', signedOut: 'Tu sesión terminó. Inicia sesión de nuevo para continuar.',
     blocked: 'Este aviso cambió. Actualiza para ver lo más reciente.', checkFailed: 'No pudimos revisarlo. Actualiza para continuar.',
     submissionStatus: 'Estado del envío', checkStatus: 'Revisar estado del envío', retrySubmission: 'Reintentar el envío original',

@@ -13,7 +13,7 @@ export type ConversationCommand=
  | Current&{kind:'SET_MUTED';muted:boolean}
  | Current&{kind:'LEAVE'};
 export type ConversationQuery=
- | {kind:'CONTEXT';employeeCursor:string|null;locationCursor:string|null}
+ | {kind:'CONTEXT';employeeCursor:string|null;locationCursor:string|null;locationId?:string|null;search?:string}
  | {kind:'INBOX';cursor:string|null;archived:boolean}
  | {kind:'DETAIL';conversationId:string;membershipEpoch:string}
  | {kind:'HISTORY';conversationId:string;membershipEpoch:string;cursor:string|null};

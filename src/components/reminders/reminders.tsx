@@ -193,6 +193,9 @@ export function ReminderControl({employeeId, name}: {employeeId: string; name: s
   const ui = useContext(Context);
   const state = ui?.store.state(employeeId);
   if (!ui || !state) return null;
+  // Fuel review (Dec 2, 2026): where reminders aren't released (the hosted preview holds them), offer nothing rather than
+  // a control that can only say "On hold". A hold that follows a send the person made (kept) still shows its result.
+  if (state.phase === 'held' && state.reason === 'activation_held' && !state.kept) return <Seen employeeId={employeeId} want={ui.store.want}>{null}</Seen>;
   return <Seen employeeId={employeeId} want={ui.store.want}><ReminderControlView id={ui.rowId(employeeId)} name={name} line={ui.line(state)} phase={state.phase} lang={ui.lang} offline={ui.store.offline} onAction={action => ui.act(employeeId, action)} /></Seen>;
 }
 

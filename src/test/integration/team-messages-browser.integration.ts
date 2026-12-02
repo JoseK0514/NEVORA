@@ -62,7 +62,8 @@ it('lets an Owner and Employee find Team messages and exchange a private reply o
         const stats = () => owner.locator('.tm-page');
         await owner.locator('a[href="/app/team-messages"]:visible').first().click();
         await owner.waitForURL(origin + '/app/team-messages');
-        const newConversation = stats().getByRole('button', { name: 'New conversation', exact: true });
+        // Fuel review (Dec 2, 2026): the phone hero and the desktop band each carry the button; only one shows.
+        const newConversation = stats().getByRole('button', { name: 'New conversation', exact: true }).filter({ visible: true });
         await newConversation.waitFor();
         if (engine === 'chromium') await stats().getByText('No conversations yet', { exact: true }).waitFor();
         await newConversation.focus();
@@ -97,8 +98,8 @@ it('lets an Owner and Employee find Team messages and exchange a private reply o
           await route.abort();
         });
         await stats().getByLabel('Your message', { exact: true }).press('Control+Enter');
-        await stats().getByRole('button', { name: 'Check status', exact: true }).waitFor();
-        await stats().getByRole('button', { name: 'Check status', exact: true }).click();
+        await stats().getByRole('button', { name: 'Check if it sent', exact: true }).waitFor();
+        await stats().getByRole('button', { name: 'Check if it sent', exact: true }).click();
         await stats().getByText(ownerMessage, { exact: true }).waitFor();
         expect(committed).toBe(true);
         expect(await q('SELECT count(*)::int AS count FROM conversation_messages WHERE body=$1', [ownerMessage]))
@@ -112,8 +113,8 @@ it('lets an Owner and Employee find Team messages and exchange a private reply o
         const mobile = employee.locator('.tm-page');
         await mobile.getByRole('button', { name: new RegExp(thread) }).click();
         await mobile.getByText(ownerMessage, { exact: true }).waitFor();
-        await mobile.getByRole('button', { name: 'Mark as read', exact: true }).click();
-        await mobile.getByText('Marked as read', { exact: true }).waitFor();
+        // Opening the thread at its newest messages marks it read in the background.
+        await expect.poll(async () => (await q("SELECT read_through::int AS through FROM conversation_members WHERE employee_id='TM-ALEX' AND ended_at IS NULL"))[0]?.through, { timeout: 15000 }).toBeGreaterThan(0);
         const reply = 'I will check before opening · ' + engine;
         const replyField = mobile.getByLabel('Your message', { exact: true });
         await replyField.fill(reply);
@@ -122,12 +123,12 @@ it('lets an Owner and Employee find Team messages and exchange a private reply o
         expect(await employee.evaluate(() => document.activeElement?.id)).toBe('team-reply');
         await owner.bringToFront();
         await stats().getByText(reply, { exact: true }).waitFor({ timeout: 25000 });
-        record('Employee found messages from More, marked the thread read, and replied to the Owner');
+        record('Employee found messages from More, the thread was marked read on opening, and the Employee replied to the Owner');
 
         for (const width of [320, 390, 768, 1440]) {
           await employee.setViewportSize({ width, height: 910 });
           expect(await mobile.evaluate((node: HTMLElement) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
-          const send = mobile.getByRole('button', { name: 'Send', exact: true });
+          const send = mobile.getByRole('button', { name: 'Send message', exact: true });
           expect(await send.evaluate((node: HTMLElement) => node.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
         }
         await employee.setViewportSize({ width: 320, height: 910 });
@@ -151,8 +152,9 @@ it('lets an Owner and Employee find Team messages and exchange a private reply o
           record('Automated WCAG A and AA checks found no violations on the Team Messages thread');
         }
 
-        await mobile.getByRole('button', { name: 'Back to messages', exact: true }).click();
-        await mobile.getByRole('button', { name: 'New conversation', exact: true }).click();
+        // The hero's back link returns to the inbox in place.
+        await mobile.getByRole('link', { name: 'Team messages' }).filter({ visible: true }).click();
+        await mobile.getByRole('button', { name: 'New conversation', exact: true }).filter({ visible: true }).click();
         const colleague = mobile.getByRole('radio', { name: 'Fictional Owner', exact: true });
         await colleague.waitFor();
         expect(await mobile.getByRole('radio', { name: 'Group', exact: true }).count()).toBe(0);
@@ -161,7 +163,7 @@ it('lets an Owner and Employee find Team messages and exchange a private reply o
         await mobile.getByRole('heading', { name: 'Fictional Owner', exact: true }).waitFor();
         const direct = 'I can cover the counter · ' + engine;
         await mobile.getByLabel('Your message', { exact: true }).fill(direct);
-        await mobile.getByRole('button', { name: 'Send', exact: true }).click();
+        await mobile.getByRole('button', { name: 'Send message', exact: true }).click();
         await mobile.getByText(direct, { exact: true }).waitFor();
         record('Employee started a private one-to-one conversation and sent a message');
 
@@ -173,8 +175,8 @@ it('lets an Owner and Employee find Team messages and exchange a private reply o
         await q("INSERT INTO user_language_preferences(employee_id,language) VALUES('TM-SAM','es')");
         await outside.reload();
         await outside.getByRole('heading', { name: 'Mensajes del equipo', exact: true }).waitFor();
-        await outside.getByRole('button', { name: 'Nueva conversación', exact: true }).click();
-        await outside.getByLabel('Ubicación', { exact: true }).waitFor();
+        await outside.getByRole('button', { name: 'Nueva conversación', exact: true }).filter({ visible: true }).click();
+        await outside.getByLabel('Localidad', { exact: true }).waitFor();
         expect(await outside.locator('.tm-page').getAttribute('lang')).toBe('es');
         record('Spanish preference localized the inbox and new conversation on mobile');
       } finally {

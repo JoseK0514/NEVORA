@@ -9,9 +9,9 @@ export const copy = {
     // src/lib/workspace-presentation/modules.ts:23
     employeesCantOfferSwapOrPickUpShiftsShifts: "Employees can’t offer, swap or pick up shifts. Shifts already traded stay as they are.",
     // src/lib/workspace-presentation/modules.ts:24
-    announcementsPeopleCanBeAskedToConfirm: "Announcements people can be asked to confirm.",
+    announcementsPeopleCanBeAskedToConfirm: "Announcements people can be asked to confirm, and private messages between teammates.",
     // src/lib/workspace-presentation/modules.ts:25
-    updatesAreHiddenFromEveryoneAndNothingNewCan: "Updates are hidden from everyone and nothing new can be posted. Past updates are kept.",
+    updatesAreHiddenFromEveryoneAndNothingNewCan: "Updates and team messages are hidden from everyone. Past ones are kept.",
     // src/lib/workspace-presentation/modules.ts:26
     employeesSeeTheirStatementsInNevora: "Employees see their statements in NEVORA.",
     // src/lib/workspace-presentation/modules.ts:27
@@ -35,7 +35,7 @@ export const copy = {
     // src/lib/workspace-presentation/modules.ts:22
     shiftSwapsAndCover: "Shift swaps and cover",
     // src/lib/workspace-presentation/modules.ts:24
-    companyUpdates: "Company updates",
+    companyUpdates: "Updates and team messages",
     // src/lib/workspace-presentation/modules.ts:26
     payStatements: "Pay statements",
     // src/lib/workspace-presentation/modules.ts:28
@@ -53,9 +53,9 @@ export const copy = {
     // src/lib/workspace-presentation/modules.ts:23
     employeesCantOfferSwapOrPickUpShiftsShifts: "Los empleados no pueden ofrecer, intercambiar ni tomar turnos. Los intercambios ya hechos se conservan.",
     // src/lib/workspace-presentation/modules.ts:24
-    announcementsPeopleCanBeAskedToConfirm: "Avisos que puedes pedirle al equipo que confirme.",
+    announcementsPeopleCanBeAskedToConfirm: "Avisos que puedes pedir que el equipo confirme y mensajes privados entre compañeros.",
     // src/lib/workspace-presentation/modules.ts:25
-    updatesAreHiddenFromEveryoneAndNothingNewCan: "Nadie puede ver ni publicar avisos. Los avisos anteriores se conservan.",
+    updatesAreHiddenFromEveryoneAndNothingNewCan: "Los avisos y los mensajes del equipo quedan ocultos para todos. Los anteriores se conservan.",
     // src/lib/workspace-presentation/modules.ts:26
     employeesSeeTheirStatementsInNevora: "Los empleados ven sus comprobantes de pago en NEVORA.",
     // src/lib/workspace-presentation/modules.ts:27
@@ -79,7 +79,7 @@ export const copy = {
     // src/lib/workspace-presentation/modules.ts:22
     shiftSwapsAndCover: "Cambios de turno y cobertura",
     // src/lib/workspace-presentation/modules.ts:24
-    companyUpdates: "Avisos de la empresa",
+    companyUpdates: "Avisos y mensajes del equipo",
     // src/lib/workspace-presentation/modules.ts:26
     payStatements: "Comprobantes de pago",
     // src/lib/workspace-presentation/modules.ts:28

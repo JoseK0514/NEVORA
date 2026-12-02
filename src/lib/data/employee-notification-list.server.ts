@@ -2,7 +2,7 @@ import {notificationVisibleCandidateSql} from './notification-operational-sql';
 import {notificationListPresentation} from '../notifications/list-presentation';
 import {addDays,isValidIsoDate} from '../date-utils';
 import 'server-only';
-import {activePresentationSql,readActivePresentation} from '../workspace-presentation/service';
+import {activePresentationSql,readActivePresentation,updatesActivationSql} from '../workspace-presentation/service';
 import {DEFAULT_MODULES,moduleForPath} from '../workspace-presentation/modules';
 import {encodeMessageCursor,parseMessageCursor,type MessagePage} from '../employee-message-page';
 import type {SessionMutationProof} from '../shift-changes/types';
@@ -73,6 +73,7 @@ type Template={name:string;args:number;sql:(args:string[])=>string;clockField?:'
 const templates:Template[]=[
  {name:'presentationInstalled',args:0,sql:()=>"SELECT to_regclass('nevora_workspace_presentation_revisions') IS NOT NULL AS installed"},
  {name:'presentation',args:1,sql:p=>activePresentationSql(p[0])},
+ {name:'updatesActivation',args:1,sql:p=>updatesActivationSql(p[0])},
  {name:'ownReceipt',args:5,sql:ownReceiptSql},
  {name:'ownCommunicationStatus',args:3,sql:ownCommunicationStatusSql},
  {name:'ownCommunicationStatuses',args:3,sql:ownCommunicationStatusesSql},

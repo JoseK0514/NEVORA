@@ -113,7 +113,8 @@ export function FeaturesEditor({ revision, preset, disabled, blockers, updatesHe
         {MODULES.map(m => {
           const on = !off.includes(m.id), waiting = blockers[m.id] ?? 0;
           const held = m.id === "updates" && updatesHeld;
-          const note = held ? t.comingLater : m.id === "payStatements" ? t.payToolsDescription : waiting > 0 ? t.waiting(waiting) : null;
+          // Fuel review (Dec 2, 2026): the one switch covers Updates and Team messages, so it says so, and what turning it off does.
+          const note = held ? t.comingLater : m.id === "payStatements" ? t.payToolsDescription : m.id === "updates" ? (on ? t.updatesDescription : t.updatesOffNote) : waiting > 0 ? t.waiting(waiting) : null;
           return <li key={m.id} data-on={on && !held}>
             <SwitchRowB id={`module-${m.id}`} label={t.modules?.[m.id] ?? m.name} description={note ?? undefined} checked={on && !held}
               disabled={editingUnavailable || held} onChange={() => toggle(m.id)} />

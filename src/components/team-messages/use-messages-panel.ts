@@ -10,7 +10,8 @@ export type ThreadSelection = { id: string; epoch: string };
 export type MessagesView =
   | { kind: 'inbox'; pages: string[] }
   | { kind: 'thread'; thread: ThreadSelection; pages: string[] }
-  | { kind: 'compose'; peoplePages: string[]; locationPages: string[] };
+  /* The people picker reads one location at a time (`place`, null: the first on the page) and an optional name filter. */
+  | { kind: 'compose'; peoplePages: string[]; locationPages: string[]; place: string | null; search: string };
 
 type Ready = Extract<Resource, { state: 'ready' }>;
 type Thread = Pick<Ready, 'state' | 'authority' | 'observedAt' | 'validForMs'> & {
@@ -34,6 +35,7 @@ async function loadPanel(view: MessagesView, authority: string, signal: AbortSig
   if (view.kind === 'compose') {
     const context = await read({
       kind: 'CONTEXT', employeeCursor: cursor(view.peoplePages), locationCursor: cursor(view.locationPages),
+      locationId: view.place, search: view.search,
     });
     return context.state === 'ready' && context.kind === 'CONTEXT' ? context : unavailable(context);
   }

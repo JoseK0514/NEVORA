@@ -10,8 +10,8 @@ it('pairs every module availability message in both languages',()=>{
 it('localizes the Updates availability screen without changing access or component classes',()=>{
  const english=renderToStaticMarkup(<ModuleOff module="updates" owner held/>);
  const spanish=renderToStaticMarkup(<ModuleOff module="updates" owner held lang="es"/>);
- expect(english).toContain('Company updates are coming in a later release');
- expect(spanish).toContain('Avisos de la empresa: próximamente');
+ expect(english).toContain('Updates and team messages are coming in a later release');
+ expect(spanish).toContain('Avisos y mensajes del equipo: próximamente');
  for(const markup of [english,spanish]){
   expect(markup).toContain('class="module-off"');
   expect(markup).toContain('data-module-off="updates"');
@@ -19,7 +19,7 @@ it('localizes the Updates availability screen without changing access or compone
   expect(markup).not.toContain('/app/settings/features');
  }
  const manager=renderToStaticMarkup(<ModuleOff module="updates" owner={false} lang="es"/>);
- expect(manager).toContain('Tu empresa no usa avisos de la empresa en NEVORA ahora.');
+ expect(manager).toContain('Tu empresa no usa avisos y mensajes del equipo en NEVORA ahora.');
  expect(manager).toContain('Pregúntale a tu gerente');
  expect(renderToStaticMarkup(<ModuleOff module="updates" workspaceName="Example" owner lang="es"/>))
   .toContain('href="/app/settings/features"');

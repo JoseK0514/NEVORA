@@ -67,7 +67,7 @@ const es: typeof en = {
     turnOn: 'Activar en Configuración',
     askManager: 'Pregúntale a tu gerente si lo necesitas.',
     home: 'Volver a Inicio ›',
-    names: { timeOff: 'Días libres', marketplace: 'Cambios de turno y cubiertas', updates: 'Avisos de la empresa', payStatements: 'Comprobantes de pago', breaks: 'Descansos en el Clocker' },
+    names: { timeOff: 'Días libres', marketplace: 'Cambios de turno y cubiertas', updates: 'Avisos y mensajes del equipo', payStatements: 'Comprobantes de pago', breaks: 'Descansos en el Clocker' },
   },
   blocked: {
     whyOthers: 'Por qué otros turnos no están disponibles',

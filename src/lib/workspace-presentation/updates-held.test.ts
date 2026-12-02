@@ -3,8 +3,12 @@ import type { SqlExecutor } from '../notifications/types';
 import { readActivePresentation, updatesActivationHeld } from './service';
 
 /* Release 1: Updates counts as off wherever its live activation (D04) is held; the Owner's switch applies once it opens. */
-const executor = (row: Record<string, unknown> | null, fail = false): SqlExecutor => ({
-  query: async <T,>() => { if (fail) throw Error('down'); return (row ? [row] : []) as T[]; },
+const executor = (row: Record<string, unknown> | null, fail = false, activationFails = false): SqlExecutor => ({
+  query: async <T,>(q: { text: string }) => {
+    if (fail) throw Error('down');
+    if (q.text.includes('AS "updatesLive"')) { if (activationFails) throw Error('activation down'); return [{ updatesLive: row?.updatesLive }] as T[]; }
+    return (row ? [row] : []) as T[];
+  },
   transaction: async () => [],
 });
 const stored = { revision: 3, settings: { version: 1, brand: { tokens: null, logoAssetId: null }, modules: { disabled: ['timeOff'] } } };
@@ -26,6 +30,13 @@ describe('Updates while its activation is held', () => {
     expect((await readActivePresentation('w', executor({ ...stored, updatesLive: true }))).modules.updates).toBe(true);
     const off = { ...stored, settings: { ...stored.settings, modules: { disabled: ['updates'] } }, updatesLive: true };
     expect((await readActivePresentation('w', executor(off))).modules.updates).toBe(false);
+  });
+  it('holds only Updates when the activation check itself fails', async () => {
+    const read = await readActivePresentation('w', executor({ ...stored, updatesLive: true }, false, true), { strict: true });
+    expect(read.modules.updates).toBe(false);
+    expect(read.modules.timeOff).toBe(false);
+    expect(read.modules.marketplace).toBe(true);
+    expect(read.revision).toBe(3);
   });
   it('reports held unless the database proves activation is open', async () => {
     expect(await updatesActivationHeld(executor({ live: false }))).toBe(true);

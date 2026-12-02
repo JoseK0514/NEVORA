@@ -12,7 +12,7 @@ export async function conversationHttp(request:Request,action:ConversationAction
  try{
  const session=await getSession();if(!session)return correctionJson({state:'blocked',reason:'authentication_required'},401);
  const proof=await requireSessionMutationProof();if(proof.employee.id!==session.id||proof.employee.role!==session.role||!['OWNER','MANAGER','EMPLOYEE','LEAD'].includes(session.role))return correctionJson({state:'blocked',reason:'access_denied'},403);
- if(!await moduleEnabled('updates'))return correctionJson({state:'unavailable',reason:'module_off'},404);
+ if(!await moduleEnabled('updates'))return correctionJson(action==='command'||action==='operation'?{status:'unavailable',reason:'module_off'}:{state:'unavailable',reason:'module_off'},404);
  let input:unknown=action==='context'?{kind:'CONTEXT',employeeCursor:null,locationCursor:null}:null;
  if(method==='POST')try{input=await readCorrectionJson(request,MAX_COMMAND_BYTES);}catch{return correctionJson({state:'invalid',reason:'invalid_request'},400);}
  let result;
