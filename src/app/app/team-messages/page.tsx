@@ -25,7 +25,7 @@ export default async function TeamMessagesPage() {
   }
   const unavailable = access?.state === 'unavailable';
   // Turned off: each role gets its own next step (the Owner can turn it on; others ask). No access: who to ask.
-  return <ManagerMessagesPage className="tm-page" titleId="team-messages-title" title={t.title} back={{ href: '/app/more', label: t.more }}
+  return <ManagerMessagesPage className="tm-page" lang={lang} titleId="team-messages-title" title={t.title} back={{ href: '/app/more', label: t.more }}
     cards={<BCard>
       <BState kind={unavailable ? 'failed' : 'locked'} title={!enabled ? t.disabled : unavailable ? t.failed : t.denied}
         line={unavailable ? undefined : !enabled ? t.offLine(role) : t.deniedLine(role)}
