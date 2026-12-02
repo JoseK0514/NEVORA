@@ -15,11 +15,16 @@ it("provides the same keys and formatter arguments in both languages", () => {
   expect(copyEntries(OWNER_B_COPY.es).sort()).toEqual(copyEntries(OWNER_B_COPY.en).sort());
 });
 
-it("keeps the Home employee action available to screen readers with the approved short label", () => {
-  expect(OWNER_B_COPY.es.home.shortcut.employee).toBe("Empleado");
-  expect(OWNER_B_COPY.es.home.employeeShortcutDescription).toBe("Añadir empleado");
-  expect(OWNER_B_COPY.en.home.shortcut.employee).toBe("Add employee");
-  expect(OWNER_B_COPY.en.home.employeeShortcutDescription).toBe("");
+it("names every Home shortcut by what it does, starting with a verb, in both languages (Dec 2 UX review, finding 7)", () => {
+  expect(OWNER_B_COPY.en.home.shortcut).toEqual({ shift: "Add shift", employee: "Add employee", update: "Send update", timeOff: "Review time off" });
+  expect(OWNER_B_COPY.es.home.shortcut).toEqual({ shift: "Añadir turno", employee: "Añadir empleado", update: "Enviar aviso", timeOff: "Revisar días libres" });
+});
+
+it("says the band's figure out of the people on shift now, and the foot of a cut Things to do card", () => {
+  expect(OWNER_B_COPY.en.home.ofOnShiftNow(3)).toBe("of 3 on shift now");
+  expect(OWNER_B_COPY.es.home.ofOnShiftNow(3)).toBe("de 3 con turno ahora");
+  expect([OWNER_B_COPY.en.home.seeMoreToDo(3), OWNER_B_COPY.en.home.seeMoreToDoAria(3)]).toEqual(["See 3 more", "See 3 more things to do"]);
+  expect([OWNER_B_COPY.es.home.seeMoreToDo(3), OWNER_B_COPY.es.home.seeMoreToDoAria(3)]).toEqual(["Ver 3 más", "Ver 3 más en Pendientes"]);
 });
 
 it("keeps the compact Spanish Home and Pendientes action in its accessible name", () => {
@@ -47,11 +52,6 @@ it("keeps both Spanish labels for the open-shift count on Home", () => {
   expect(OWNER_B_COPY.es.home.openShifts).toBe("Turnos disponibles");
 });
 
-it("keeps the add-shift shortcut action in the compact Spanish wording", () => {
-  expect(OWNER_B_COPY.es.home.shiftShortcutShort).toBe("Turno");
-  expect(OWNER_B_COPY.es.home.shortcut.shift).toBe("Añadir turno");
-  expect(OWNER_B_COPY.en.home.shiftShortcutShort).toBe(OWNER_B_COPY.en.home.shortcut.shift);
-});
 
 
 it("keeps the compact review actions and the complete link names for Manager Home", () => {

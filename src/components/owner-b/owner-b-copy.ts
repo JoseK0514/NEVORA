@@ -17,14 +17,16 @@ const en = {
   greeting: { "Good morning": "Good morning", "Good afternoon": "Good afternoon", "Good evening": "Good evening" } as Record<string, string>,
   home: {
     shortcuts: "Shortcuts",
-    shortcut: { shift: "Add shift", employee: "Add employee", update: "Send update", timeOff: "Time off" },
-    // home-b.tsx:83 — English already names the action in full.
-    shiftShortcutShort: "Add shift",
-    employeeShortcutDescription: "",
+    /** Dec 2 UX review (finding 7): every shortcut starts with a verb and says what it does; on a phone a tile's label
+     * takes a second line instead of being shortened (docs/design/voice.md: buttons start with a verb). */
+    shortcut: { shift: "Add shift", employee: "Add employee", update: "Send update", timeOff: "Review time off" },
     quietDay: "Nothing urgent today", allSet: "You’re all set", offline: "You’re offline", paused: "Paused while you’re away", checkingToday: "Checking today…",
     // src/components/owner-b/home-b.tsx:184
     notClockedInShort: "Not clocked in",
-    rightNow: "Right now", clockedIn: "Clocked in", openShifts: "Open shifts", openShiftsShort: "Open shifts", timeClock: "Time clock", notSetUp: "Not set up",
+    rightNow: "Right now", clockedIn: "Clocked in",
+    /** Dec 2 UX review (finding 2): the band's Clocked in figure is out of the people whose shift is running now ("2 of 3
+     * on shift now"), never out of everyone scheduled today. Each part stays whole, so it breaks only before "on". */
+    ofOnShiftNow: (n: number) => `of${NB}${n} on${NB}shift${NB}now`, openShifts: "Open shifts", openShiftsShort: "Open shifts", timeClock: "Time clock", notSetUp: "Not set up",
     finishSetup: "Finish setting up",
     thingsToDo: "Things to do", didntLoad: "Things to do didn’t load", checkConnection: "Check your connection, then try again.", tryAgain: "Try again",
     updatesReconnect: "Updates when you reconnect.", updatesBack: "Updates when you’re back.", signInAgain: "Sign in again to see what needs you.",
@@ -42,6 +44,8 @@ const en = {
     /** Dec 2 UX review (Wave 1 F): the Review timecards row's count, in Things to do's words ("8 timecards"). */
     timecardCount: (n: number, exact = true) => `${exact ? "" : "At least "}${plural(n, "timecard", "timecards")}`,
     seeAll: "See all", seeAllAria: "See all things to do",
+    /** Dec 2 UX review (finding 3): the foot of a Things to do card that shows fewer rows than it has. */
+    seeMoreToDo: (n: number) => `See ${n} more`, seeMoreToDoAria: (n: number) => `See ${n} more things to do`,
     clockInsUnchecked: "Clock-ins can’t be checked right now.", nothing: "Nothing needs you right now.",
     notAllCheckedLine: "Some of this list could not be checked. Try again in a moment.",
     requestKind: { TIME_OFF: "Time-off request", EXCHANGE: "Shift request", CALLOUT: "Can’t-work request" } as Record<string, string>,
@@ -51,8 +55,9 @@ const en = {
     stillClockedIn: "Still clocked in", stillClockedInSince: workCopy("en").stillClockedIn, inSince: (time: string) => `In since ${time}`,
     nobody: "Nobody is working right now.", nobodyNext: (time: string) => `Nobody is working right now. Next shift starts ${time}.`,
     seeMore: (n: number) => `See ${n} more`, seeMoreAria: (n: number) => `See ${n} more working today`,
-    person: "Person", personMany: "People", scheduled: "Scheduled", peak: (time: string) => `Peak, ${time}`,
-    byHour: "People scheduled by hour", now: "Now",
+    person: "Person", personMany: "People", scheduled: "Scheduled",
+    /** Dec 2 UX review (finding 2): two hours per bar, so every bar is a target a pointer or a finger can hit. */
+    byHour: "People scheduled, two hours per bar", now: "Now",
     payroll: "Payroll", payrollUnavailable: "Payroll status isn’t available right now", openPayroll: "Open payroll",
     overdueLabel: "Pay periods with no payroll", reviewLabel: "Payroll schedule needs review",
     hasNoPayroll: (range: string) => `${range} has no payroll`,
@@ -129,14 +134,12 @@ const es: OwnerBCopy = {
   greeting: { "Good morning": "Buenos días", "Good afternoon": "Buenas tardes", "Good evening": "Buenas noches" },
   home: {
     shortcuts: "Atajos",
-    shortcut: { shift: "Añadir turno", employee: "Empleado", update: "Enviar aviso", timeOff: "Días libres" },
-    // home-b.tsx:83 — The visible label names the person and the description explains the action.
-    shiftShortcutShort: "Turno",
-    employeeShortcutDescription: "Añadir empleado",
+    shortcut: { shift: "Añadir turno", employee: "Añadir empleado", update: "Enviar aviso", timeOff: "Revisar días libres" },
     quietDay: "Nada urgente hoy", allSet: "Estás al día", offline: "No tienes conexión", paused: "En pausa mientras no estás", checkingToday: "Revisando el día…",
     // src/components/owner-b/home-b.tsx:184
     notClockedInShort: "Sin ponchar",
-    rightNow: "Ahora mismo", clockedIn: "En turno", openShifts: "Turnos disponibles", openShiftsShort: "Sin cubrir", timeClock: "Clocker", notSetUp: "Sin configurar",
+    rightNow: "Ahora mismo", clockedIn: "En turno",
+    ofOnShiftNow: n => `de${NB}${n} con${NB}turno${NB}ahora`, openShifts: "Turnos disponibles", openShiftsShort: "Sin cubrir", timeClock: "Clocker", notSetUp: "Sin configurar",
     finishSetup: "Termina la configuración",
     thingsToDo: "Pendientes", didntLoad: "No pudimos cargar Pendientes", checkConnection: "Revisa tu conexión e inténtalo de nuevo.", tryAgain: "Intentar de nuevo",
     updatesReconnect: "Se actualiza cuando vuelvas a conectarte.", updatesBack: "Se actualiza cuando regreses.", signInAgain: "Inicia sesión otra vez para ver lo que te espera.",
@@ -152,6 +155,7 @@ const es: OwnerBCopy = {
     toReview: n => plural(n, "asunto por revisar", "asuntos por revisar"), toReviewSub: "Correcciones de tiempo y tarjetas de tiempo",
     timecardCount: (n, exact = true) => `${exact ? "" : "Al menos "}${plural(n, "tarjeta de tiempo", "tarjetas de tiempo")}`,
     seeAll: "Ver todo", seeAllAria: "Ver todo en Pendientes",
+    seeMoreToDo: n => `Ver ${n} más`, seeMoreToDoAria: n => `Ver ${n} más en Pendientes`,
     clockInsUnchecked: "No pudimos verificar las entradas ahora.", nothing: "No tienes nada pendiente ahora.",
     notAllCheckedLine: "No pudimos verificar parte de la lista. Inténtalo de nuevo en un momento.",
     requestKind: { TIME_OFF: "Solicitud de días libres", EXCHANGE: "Cambio de turno", CALLOUT: "No puedo trabajar" },
@@ -161,8 +165,8 @@ const es: OwnerBCopy = {
     stillClockedIn: "Sigue en turno", stillClockedInSince: time => `Turno activo desde ${withSpanishHourArticle(time)}`, inSince: time => `En turno desde ${withSpanishHourArticle(time)}`,
     nobody: "Nadie está trabajando ahora.", nobodyNext: time => `Nadie está trabajando ahora. El próximo turno empieza a las ${time}.`,
     seeMore: n => `Ver ${n} más`, seeMoreAria: n => `Ver ${n} más que trabajan hoy`,
-    person: "Persona", personMany: "Personas", scheduled: "Programado", peak: time => `Máximo, ${time}`,
-    byHour: "Personas programadas por hora", now: "Ahora",
+    person: "Persona", personMany: "Personas", scheduled: "Programado",
+    byHour: "Personas programadas, dos horas por barra", now: "Ahora",
     payroll: "Nómina", payrollUnavailable: "El estado de la nómina no está disponible ahora", openPayroll: "Abrir nómina",
     overdueLabel: "Períodos de pago sin nómina", reviewLabel: "El calendario de nómina necesita revisión",
     hasNoPayroll: range => `${range} no tiene nómina`,

@@ -47,7 +47,7 @@ it("is the company Manager's Direction B Home: the band names the place, three l
   const html = render({ locationId: "loc-2" });
   expect(html).toContain("Good ");
   expect(html).toContain('class="b-date b-place">Condado</span>');
-  for (const label of ["Clocked in", "Not clocked in", "Open shifts", "Things to do", "Find cover", "Add shift", "Time off", "Today", "This week", "Shifts by day"]) expect(html).toContain(label);
+  for (const label of ["Clocked in", "Not clocked in", "Open shifts", "Things to do", "Find cover", "Add shift", "Review time off", "Today", "This week", "Shifts by day"]) expect(html).toContain(label);
   // Nothing this Manager can't open or that has no scoped read: payroll, timecard counts, company-wide shortcuts.
   for (const absent of ["Payroll", "payday", "Timecards", "Add employee", "Send update", "company-wide"]) expect(html).not.toContain(absent);
   // Each fact once (Jose, Nov 22, 2026): the band's title has the count and the band's figure the open shifts, so the
