@@ -110,28 +110,42 @@ describe("projectToday", () => {
     expect(gone.counts).toMatchObject({ clockedIn: 1, notClockedIn: 1 });
   });
 
-  it("gives one punch to one shift: the running one first, and leaves a later shift upcoming", () => {
+  it("carries one punch through back-to-back or split shifts, and leaves a later shift upcoming", () => {
     const employeeId = "E-A";
-    // A punch at the morning start, never closed, stays with the morning shift: the afternoon starts more than
-    // 90 minutes after it, so the afternoon reads not clocked in and the morning is not "Missed".
+    // A punch at the morning start, never closed, covers the afternoon too: the afternoon starts 55 minutes after
+    // the morning ends. The evening hasn't started, so it stays upcoming. Nobody shows as missed.
     const split = ready(projectToday(source(
       [shift("morning", -300, -60, { employeeId }), shift("afternoon", -5, 235, { employeeId }), shift("evening", 300, 480, { employeeId })],
       [entry(employeeId, -300, null)],
     )));
-    expect(split.shifts.map(s => [s.id, s.status])).toEqual([["morning", "clocked_in"], ["afternoon", "not_clocked_in"], ["evening", "upcoming"]]);
-    expect(split.missed.map(s => s.id)).toEqual(["afternoon"]);
-    // Within 90 minutes of both, the running shift takes it.
+    expect(split.shifts.map(s => [s.id, s.status])).toEqual([["morning", "clocked_in"], ["afternoon", "clocked_in"], ["evening", "upcoming"]]);
+    expect(split.missed).toEqual([]);
+    expect(split.counts).toMatchObject({ clockedIn: 1, notClockedIn: 0 });
+    // A punch within 90 minutes of both shift starts shows on both.
     const near = ready(projectToday(source(
       [shift("short", -60, -10, { employeeId }), shift("next", -5, 235, { employeeId })],
       [entry(employeeId, -60, null)],
     )));
-    expect(near.shifts.map(s => [s.id, s.status])).toEqual([["short", "no_punches"], ["next", "clocked_in"]]);
-    // With no running shift, the earliest overlapping shift takes it.
-    const early = ready(projectToday(source(
+    expect(near.shifts.map(s => [s.id, s.status])).toEqual([["short", "clocked_in"], ["next", "clocked_in"]]);
+    // A closed punch over two shifts with a 20-minute gap finishes both, never "No punches recorded".
+    const closed = ready(projectToday(source(
       [shift("first", -300, -120, { employeeId }), shift("second", -100, -10, { employeeId })],
       [entry(employeeId, -305, -20)],
     )));
-    expect(early.shifts.map(s => [s.id, s.status])).toEqual([["first", "done"], ["second", "no_punches"]]);
+    expect(closed.shifts.map(s => [s.id, s.status])).toEqual([["first", "done"], ["second", "done"]]);
+    // A gap of more than 90 minutes breaks the chain: the forgotten morning punch doesn't count for the afternoon.
+    const gap = ready(projectToday(source(
+      [shift("morning", -400, -200, { employeeId }), shift("afternoon", -30, 210, { employeeId })],
+      [entry(employeeId, -400, null)],
+    )));
+    expect(gap.shifts.map(s => [s.id, s.status])).toEqual([["morning", "clocked_in"], ["afternoon", "not_clocked_in"]]);
+    expect(gap.missed.map(s => s.id)).toEqual(["afternoon"]);
+    // A tablet match stays with its own shift and does not carry on.
+    const matched = ready(projectToday(source(
+      [shift("short", -60, -10, { employeeId }), shift("next", -5, 235, { employeeId })],
+      [entry(employeeId, -60, null, { capturedMatch: { shiftId: "short" } })],
+    )));
+    expect(matched.shifts.map(s => [s.id, s.status])).toEqual([["short", "clocked_in"], ["next", "not_clocked_in"]]);
     // Two people with early punches on the same shift time each keep their own row.
     const pair = ready(projectToday(source([shift("A", -10, 470), shift("B", -10, 470)], [entry("E-A", -12, null), entry("E-B", -13, null)])));
     expect(pair.shifts.map(s => s.status)).toEqual(["clocked_in", "clocked_in"]);

@@ -57,6 +57,17 @@ export async function requestOwnerBootstrapGrant(session:VerifiedSignupSession,v
   return {state:'ready',operationId,url:result.origin+'/onboarding/activate#proof='+encodeURIComponent(envelope),expiresAt:result.expires};
  }catch(error){return error instanceof ControlCommitUnknown?{state:'outcome_unknown',operationId}:{state:'unavailable'};}
 }
+/** Dec 2, 2026: the new company's first active Owner gets the 10-minute early clock-in allowance (version 1, audited
+ * by the table's trigger). Best effort after the activation commits, and again on a replayed activation: a failure
+ * leaves the allowance at 0, which the Owner can change in time clock setup, and never blocks activation. An existing
+ * setting is kept. A failure is recorded on the server with the database error code only (no company, person or SQL). */
+async function grantNewCompanyEarlyGrace(executor:SqlExecutor,workspaceId:string,ownerId:string){
+ await executor.query(newCompanyEarlyGraceStatement(workspaceId,ownerId)).catch((error:unknown)=>{
+  const code=error&&typeof error==='object'&&'code'in error&&/^[0-9A-Z]{5}$/.test(String(error.code))?String(error.code):'unknown';
+  console.warn('owner_activation_default_grace_failed',{code});
+ });
+}
+
 /** Uses the same real scrypt format and process work bound as employee claims.
  * No session is issued here; normal sign-in recovers any lost response/cookie. */
 export async function activateInitialOwner(binding:WorkspaceBinding,value:unknown,executor:SqlExecutor=getWorkspaceDb(binding),signal?:AbortSignal):Promise<OwnerActivationResult>{
@@ -75,7 +86,11 @@ export async function activateInitialOwner(binding:WorkspaceBinding,value:unknow
   const call=async(hash:string|null)=> (await executor.query<{state:string;employee_id:string|null}>(statement(hash),signal))[0];
   release=tryAcquireInvitationPasswordWork();if(!release)return {state:'unavailable'};
   const admitted=await call(null);
-  if(admitted?.state==='activated')return {state:'activated',employeeId:admitted.employee_id!,nextAction:'SIGN_IN'};
+  if(admitted?.state==='activated'){
+   // A retry after a lost response: the earlier attempt may have stopped before the allowance was written.
+   await grantNewCompanyEarlyGrace(executor,r.id,admitted.employee_id!);
+   return {state:'activated',employeeId:admitted.employee_id!,nextAction:'SIGN_IN'};
+  }
   if(admitted?.state!=='admitted')return {state:admitted?.state==='conflict'?'conflict':admitted?.state==='limited'?'limited':'invalid'};
   const subjects=await executor.query<{employeeId:string;companyName:string;workspaceVersion:string}>({text:`SELECT e.id AS "employeeId",w.name AS "companyName",w.updated_at::text AS "workspaceVersion" FROM public.employees e JOIN public.locations l ON l.id=e.primary_location_id JOIN public.workspaces w ON w.id=l.workspace_id WHERE w.id=$1 AND w.singleton AND w.active AND e.role='OWNER' AND NOT e.active AND NOT EXISTS(SELECT 1 FROM public.employee_credentials c WHERE c.employee_id=e.id) LIMIT 2`,values:[r.id]});
   if(subjects.length!==1)return {state:'invalid'};
@@ -87,14 +102,7 @@ export async function activateInitialOwner(binding:WorkspaceBinding,value:unknow
   attempted=true;const results=await executor.transaction([statement(hash),{text:`SELECT (CASE WHEN EXISTS(SELECT 1 FROM public.workspaces WHERE singleton AND active AND id=$1 AND name=$2 AND updated_at::text=$3) THEN '1' ELSE 'owner_password_context_changed' END)::integer`,values:[r.id,subjects[0].companyName,subjects[0].workspaceVersion]}],signal);
   const committed=results[0]?.[0] as {state:string;employee_id:string|null}|undefined;
   if(committed?.state==='activated'){
-   // Dec 2, 2026: the new company's first active Owner gets the 10-minute early clock-in allowance (version 1, audited
-   // by the table's trigger). Best effort after the activation commits: a failure leaves the allowance at 0, which the
-   // Owner can change in time clock setup, and never blocks activation. An existing setting is kept. A failure is
-   // recorded on the server with the database error code only (no company, person or SQL text).
-   await executor.query(newCompanyEarlyGraceStatement(r.id,committed.employee_id!)).catch((error:unknown)=>{
-    const code=error&&typeof error==='object'&&'code'in error&&/^[0-9A-Z]{5}$/.test(String(error.code))?String(error.code):'unknown';
-    console.warn('owner_activation_default_grace_failed',{code});
-   });
+   await grantNewCompanyEarlyGrace(executor,r.id,committed.employee_id!);
    return {state:'activated',employeeId:committed.employee_id!,nextAction:'SIGN_IN'};
   }
   return {state:committed?.state==='conflict'?'conflict':'invalid'};

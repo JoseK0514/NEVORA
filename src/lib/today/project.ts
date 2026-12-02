@@ -58,33 +58,41 @@ function overlaps(shift: RawShift, entry: RawEntry) {
  * Dec 2, 2026 (Jose): someone on the clock at the shift's location while their
  * shift is running counts as clocked in for it, even when they punched in
  * before the start, and a closed punch that overlaps a shift finishes it.
- * Each entry goes to one shift at most:
+ * Which shifts an entry shows on:
  * - a punch the tablet matched to a shift belongs to that shift only, never to
  *   another one (a match to a shift not shown today attaches to nothing);
- * - any other entry by the same person at the same location may attach only
- *   to a shift it overlaps whose start is at most 90 minutes after the
- *   clock-in (the attendance rules' early window), so a forgotten open punch
- *   from an earlier shift or day never marks today's shift clocked in. Among
- *   those it goes to the running shift, else the earliest one. An open entry
- *   never attaches to a shift that has not started, so a later shift stays
- *   upcoming.
+ * - any other entry by the same person at the same location shows on each
+ *   shift it overlaps whose start is at most 90 minutes after the clock-in
+ *   (the attendance rules' early window), and carries on to a later shift
+ *   that starts at most 90 minutes after an earlier one it shows on ends, so
+ *   one punch through a split shift or a short gap covers both. A forgotten
+ *   open punch from an earlier shift or day never marks today's shift clocked
+ *   in. An open entry never attaches to a shift that has not started, so a
+ *   later shift stays upcoming.
  * Recorded and paid time are untouched: this only decides which row shows
  * the punch.
  */
 function assignEntries(shifts: RawShift[], entries: RawEntry[], now: number) {
   const byShift = new Map<string, RawEntry[]>(shifts.map(shift => [shift.id, []]));
+  const window = EARLY_WINDOW_MINUTES * MINUTE;
   for (const entry of entries) {
     const own = shifts.filter(shift => shift.employeeId === entry.employeeId && shift.locationId === entry.locationId && overlaps(shift, entry));
     const captured = entry.capturedMatch?.shiftId ?? null;
-    let target: RawShift | undefined;
-    if (captured !== null) target = own.find(shift => shift.id === captured);
-    else {
-      const candidates = own.filter(shift => ms(entry.clockInAt) >= ms(shift.startAt) - EARLY_WINDOW_MINUTES * MINUTE &&
-          (entry.clockOutAt !== null || ms(shift.startAt) <= now))
-        .sort((a, b) => ms(a.startAt) - ms(b.startAt) || a.id.localeCompare(b.id));
-      target = candidates.find(shift => ms(shift.startAt) <= now && now < ms(shift.endAt)) ?? candidates[0];
+    if (captured !== null) {
+      const target = own.find(shift => shift.id === captured);
+      if (target) byShift.get(target.id)!.push(entry);
+      continue;
     }
-    if (target) byShift.get(target.id)!.push(entry);
+    const clockIn = ms(entry.clockInAt);
+    let lastEnd: number | null = null;
+    for (const shift of [...own].sort((a, b) => ms(a.startAt) - ms(b.startAt) || a.id.localeCompare(b.id))) {
+      const start = ms(shift.startAt);
+      if (entry.clockOutAt === null && start > now) continue;
+      const early = clockIn >= start - window, chained = lastEnd !== null && start - lastEnd <= window;
+      if (!early && !chained) continue;
+      byShift.get(shift.id)!.push(entry);
+      lastEnd = Math.max(lastEnd ?? -Infinity, ms(shift.endAt));
+    }
   }
   return byShift;
 }

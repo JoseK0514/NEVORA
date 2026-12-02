@@ -382,7 +382,11 @@ rules they name; anything not named stays as approved. Delivered in four waves; 
   businesses).** Anyone on the clock at the shift's location while their shift is running is shown as clocked in on
   Home, Things to do, Schedule and Team, with the real clock-in time, and is never listed as "Not clocked in". New
   businesses start with a 10-minute early clock-in allowance, changeable in time clock setup. Recorded and paid time
-  stay exactly as punched.
+  stay exactly as punched. Which shift a punch shows on: a punch the tablet matched to a shift shows on that shift only;
+  any other punch shows on each shift it overlaps that starts at most 90 minutes after the clock-in, and carries on to
+  a later shift that starts at most 90 minutes after the earlier one ends (one punch through a split shift covers
+  both). A forgotten punch from an earlier shift or day never marks today's shift clocked in, and an open punch never
+  touches a shift that hasn't started.
 - **Home.** The band reads "2 of 3 on shift now" (people on shift at this moment), not clocked-in over everyone
   scheduled today. In the Today card, people rows (late and not clocked in first) come above the hour chart; "Peak" is
   dropped; the chart uses two-hour bars. On phones, Today sits directly under Things to do, First-week setup folds to
