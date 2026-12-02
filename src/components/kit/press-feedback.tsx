@@ -1,6 +1,6 @@
 'use client';
 
-import {useEffect} from 'react';
+import {useEffect, useRef} from 'react';
 
 /* Phase 7 (Nov 17, 2026): a press from the keyboard shows the same feedback as a tap. `:active` covers a pointer and
  * Space on a button; Enter on a link, a row or a tab gets nothing from the browser. For 150ms after the key goes down the
@@ -30,14 +30,16 @@ const OPENS = 'a[href]:is(.mobile-nav-link, .c-row, .q-row, .b-row--link, .b-row
  * download, this same page, or a click something else already handled). */
 export function openingTarget(event: Pick<MouseEvent, 'defaultPrevented' | 'button' | 'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey'>, link: HTMLAnchorElement, here: string): string | null {
   if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return null;
-  if ((link.target && link.target !== '_self') || link.hasAttribute('download')) return null;
+  if ((link.target && link.target !== '_self') || link.hasAttribute('download') || link.getAttribute('aria-disabled') === 'true') return null;
   const current = new URL(here), target = new URL(link.href, here);
-  if (target.origin !== current.origin || !target.pathname.startsWith('/app')) return null;
+  if (target.origin !== current.origin || (target.pathname !== '/app' && !target.pathname.startsWith('/app/'))) return null;
   if (target.pathname === current.pathname && target.search === current.search) return null;
   return target.pathname + target.search;
 }
 
-export function PressFeedback() {
+export function PressFeedback({address}: {address: string}) {
+  const clearOpening = useRef<(() => void) | null>(null);
+
   useEffect(() => {
     // Keyboard (Phase 7): `data-b-pressed` for HOLD_MS.
     let pressed: HTMLElement | null = null;
@@ -46,8 +48,8 @@ export function PressFeedback() {
     let touched: HTMLElement[] = [];
     let touchTimer: ReturnType<typeof setTimeout> | undefined;
     let down: {id: number; x: number; y: number; at: number} | null = null;
-    let opening: {marked: Element[]; kept: HTMLElement[]; from: string; at: number} | null = null;
-    let watch: ReturnType<typeof setInterval> | undefined;
+    let opening: {marked: Element[]; kept: HTMLElement[]} | null = null;
+    let openingTimer: ReturnType<typeof setTimeout> | undefined;
     const release = () => {
       if (timer !== undefined) { clearTimeout(timer); timer = undefined; }
       pressed?.removeAttribute('data-b-pressed');
@@ -72,7 +74,7 @@ export function PressFeedback() {
       if (event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
       if (event.key !== 'Enter' && event.key !== ' ') return;
       const target = pressable(event.target);
-      if (!target || target !== event.target) return;
+      if (!target || target !== event.target || target.isContentEditable) return;
       // Space activates a link nowhere; a text field inside a label is not a press.
       if (event.key === ' ' && target.matches('a[href]')) return;
       release();
@@ -102,12 +104,13 @@ export function PressFeedback() {
     };
     const onPointerCancel = (event: PointerEvent) => { if (down && event.pointerId === down.id) untouch(); };
     const stopOpening = () => {
-      if (watch !== undefined) { clearInterval(watch); watch = undefined; }
+      if (openingTimer !== undefined) { clearTimeout(openingTimer); openingTimer = undefined; }
       if (!opening) return;
       for (const element of opening.marked) element.removeAttribute(element.matches('.c-progress') ? 'data-run' : 'data-nv-opening');
       for (const element of opening.kept) element.removeAttribute('data-nv-touch');
       opening = null;
     };
+    clearOpening.current = stopOpening;
     // Capture phase, before React: the router's own link handler cancels the browser's default to navigate in the app,
     // so a cancelled click can't tell us anything afterwards. The presses that stay on the page are left out here: the
     // tab you are on (same address) and any press while offline (NavigationLink keeps it on the page).
@@ -127,12 +130,8 @@ export function PressFeedback() {
       const marked: Element[] = [...withRow(link), ...(nav ? [nav] : [])];
       for (const element of marked) element.setAttribute('data-nv-opening', '');
       if (progress) { progress.setAttribute('data-run', ''); marked.push(progress); }
-      opening = {marked, kept, from: window.location.href, at: performance.now()};
-      // The router moves the address when the new page is shown; the marks go then (or after OPENING_MAX_MS).
-      watch = setInterval(() => {
-        if (!opening) return stopOpening();
-        if (window.location.href !== opening.from || !link.isConnected || performance.now() - opening.at > OPENING_MAX_MS) stopOpening();
-      }, 50);
+      opening = {marked, kept};
+      openingTimer = setTimeout(stopOpening, OPENING_MAX_MS);
     };
     const leave = () => { release(); untouch(); };
     document.addEventListener('keydown', onKeyDown, true);
@@ -142,11 +141,14 @@ export function PressFeedback() {
     document.addEventListener('pointercancel', onPointerCancel, {capture: true, passive: true});
     document.addEventListener('click', onClick, true);
     window.addEventListener('blur', leave);
+    window.addEventListener('offline', stopOpening);
+    window.addEventListener('pagehide', stopOpening);
     window.addEventListener('pageshow', stopOpening);
     window.addEventListener('popstate', stopOpening);
     return () => {
       leave();
       stopOpening();
+      clearOpening.current = null;
       document.removeEventListener('keydown', onKeyDown, true);
       document.removeEventListener('pointerdown', onPointerDown, true);
       document.removeEventListener('pointermove', onPointerMove, true);
@@ -154,9 +156,15 @@ export function PressFeedback() {
       document.removeEventListener('pointercancel', onPointerCancel, true);
       document.removeEventListener('click', onClick, true);
       window.removeEventListener('blur', leave);
+      window.removeEventListener('offline', stopOpening);
+      window.removeEventListener('pagehide', stopOpening);
       window.removeEventListener('pageshow', stopOpening);
       window.removeEventListener('popstate', stopOpening);
     };
   }, []);
+
+  // The shell receives the rendered address from Next, including query-only changes.
+  useEffect(() => { clearOpening.current?.(); }, [address]);
+
   return null;
 }
