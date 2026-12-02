@@ -240,8 +240,10 @@ export const topicCopy = {
     // src/lib/management-profile.ts:5
     'unable-to-work': {label:'Can’t work',detail:'When someone can’t make a shift'},
     // src/lib/management-profile.ts:6
-    'clock-review': {label:'Clock-ins to review',detail:'When a clock-in needs your review'},
+    'missed-clock-in': {label:'Hasn’t clocked in',detail:'When someone’s shift has started and they haven’t clocked in'},
     // src/lib/management-profile.ts:7
+    'clock-review': {label:'Clock-ins to review',detail:'When a clock-in needs your review'},
+    // src/lib/management-profile.ts:8
     'payroll-ready': {label:'Payroll ready to review',detail:'When a pay period is ready for you'},
   },
   es: {
@@ -252,8 +254,10 @@ export const topicCopy = {
     // src/lib/management-profile.ts:5
     'unable-to-work': {label:'No puedo trabajar',detail:'Cuando alguien no puede trabajar su turno'},
     // src/lib/management-profile.ts:6
-    'clock-review': {label:'Entradas por revisar',detail:'Cuando un ponche de entrada requiere revisión'},
+    'missed-clock-in': {label:'No ha ponchado entrada',detail:'Cuando el turno de alguien ya empezó y no ha ponchado entrada'},
     // src/lib/management-profile.ts:7
+    'clock-review': {label:'Entradas por revisar',detail:'Cuando un ponche de entrada requiere revisión'},
+    // src/lib/management-profile.ts:8
     'payroll-ready': {label:'Nómina por revisar',detail:'Cuando un período de pago está listo para revisar'},
   },
 } as const satisfies Record<ProfileLang, Record<string,{label:string;detail:string}>>;

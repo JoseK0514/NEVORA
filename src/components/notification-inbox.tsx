@@ -10,6 +10,7 @@ import {CalendarMinusIcon} from '@phosphor-icons/react/dist/ssr/CalendarMinus';
 import {ArrowsLeftRightIcon} from '@phosphor-icons/react/dist/ssr/ArrowsLeftRight';
 import {MegaphoneIcon} from '@phosphor-icons/react/dist/ssr/Megaphone';
 import {UserCheckIcon} from '@phosphor-icons/react/dist/ssr/UserCheck';
+import {ClockCountdownIcon} from '@phosphor-icons/react/dist/ssr/ClockCountdown';
 import {UserMinusIcon} from '@phosphor-icons/react/dist/ssr/UserMinus';
 import {WarningCircleIcon} from '@phosphor-icons/react/dist/ssr/WarningCircle';
 import {ArrowClockwiseIcon} from '@phosphor-icons/react/dist/ssr/ArrowClockwise';
@@ -39,7 +40,7 @@ import {INBOX_COPY,clockFor,whenLongFor} from './notification-inbox-copy';
 /* Premium pass FA (final verification A #14): one glyph per meaning. "Things to do are waiting" is Things to do's tray (the
  * sidebar's glyph; ListChecks drew a checklist), and a can't-work notice is the person stepping out (UserMinus), as on
  * Things to do; the red WarningCircle is the stop glyph. */
-export const notificationIcons={schedule:CalendarBlankIcon,timeOff:CalendarMinusIcon,exchange:ArrowsLeftRightIcon,update:MegaphoneIcon,availability:UserCheckIcon,callout:UserMinusIcon,device:DeviceMobileIcon,operations:TrayIcon,payroll:WalletIcon,statement:ReceiptIcon};
+export const notificationIcons={schedule:CalendarBlankIcon,timeOff:CalendarMinusIcon,exchange:ArrowsLeftRightIcon,update:MegaphoneIcon,availability:UserCheckIcon,callout:UserMinusIcon,device:DeviceMobileIcon,operations:TrayIcon,attendance:ClockCountdownIcon,payroll:WalletIcon,statement:ReceiptIcon};
 export const reviewLabels:Record<NotificationReviewState,string>=INBOX_COPY.en.review;
 const filterOrder:NotificationFilter[]=['all','unread','required'];
 

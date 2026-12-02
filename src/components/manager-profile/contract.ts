@@ -13,10 +13,11 @@ const TOPICS: ManagerAlertTopic[] = [
   { id: 'time-off', label: 'Time-off requests', detail: 'When someone asks for time off', on: false },
   { id: 'shift-changes', label: 'Shift requests', detail: 'When someone asks to swap or give up a shift', on: false },
   { id: 'unable-to-work', label: 'Can’t work', detail: 'When someone can’t make a shift', on: false },
+  { id: 'missed-clock-in', label: 'Hasn’t clocked in', detail: 'When someone’s shift has started and they haven’t clocked in', on: false },
   { id: 'clock-review', label: 'Clock-ins to review', detail: 'When a clock-in needs your review', on: false },
   { id: 'payroll-ready', label: 'Payroll ready to review', detail: 'When a pay period is ready for you', on: false },
 ];
-export const ALERT_TOPIC_SIZING = { owner: TOPICS, manager: TOPICS.slice(0, 4) } as const;
+export const ALERT_TOPIC_SIZING = { owner: TOPICS, manager: TOPICS.slice(0, 5) } as const;
 export type ManagerProfileLocations = { scope: 'all' | 'assigned'; names: string[] };
 export type ManagerProfileSnapshot =
   | { state: 'ready'; observedAt: string; validForMs: number; contact: { email: string | null; phone: string | null }; locations: ManagerProfileLocations; alerts: ManagerAlertTopic[] }

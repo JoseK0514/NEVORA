@@ -68,3 +68,11 @@ it('finds the translated title in a Spanish notification search',()=>{
  expect(filterNotifications([item],'unread','Pendientes','es')).toEqual([]);
  expect(filterNotifications([item],'all','Pendientes')).toEqual([]);
 });
+
+it('shows a stored "Someone hasn’t clocked in" alert with the person, in English and Spanish (finding 50)',()=>{
+ const item={label:'Someone hasn’t clocked in',eventType:'MISSED_CLOCK_IN',names:['Ana Rivera'],count:null,outcome:null,subject:{kind:'requestDate' as const,startDate:'2026-12-02',endDate:'2026-12-02'}};
+ expect(notificationTitle(item)).toEqual({title:'Someone hasn’t clocked in',detail:'Dec 2 · Ana Rivera'});
+ expect(notificationTitle(item,'es').title).toBe('Alguien no ha ponchado entrada');
+ expect(notificationPresentation(item.label,item.eventType)).toEqual({icon:'attendance',destination:'See who hasn’t clocked in',action:'See who'});
+ expect(notificationPresentation(item.label,item.eventType,'es')).toEqual({icon:'attendance',destination:'Ve quién no ha ponchado entrada',action:'Ver quién'});
+});

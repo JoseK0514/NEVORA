@@ -20,8 +20,8 @@ export type Today =
   | { state: "ready"; observedAt: string; validForMs: number; timeZone: string; today: string; clockerRegistered?:boolean;setupProgress?:SetupProgress; counts: TodayCounts; shifts: TodayShift[]; missed: TodayShift[] }
   | { state: "unavailable"; reason: "access_denied" | "read_failed" | "schema_missing" };
 
-type RawShift = { id: string; employeeId: string; employeeName: string; locationId: string; locationName: string; positionName: string | null; positionId?: string | null; date: string; startAt: string; endAt: string };
-type RawEntry = { id: string; employeeId: string; locationId: string; clockInAt: string; clockOutAt: string | null; onBreak: boolean; capturedMatch?: { shiftId: string | null } | null };
+export type RawShift = { id: string; employeeId: string; employeeName: string; locationId: string; locationName: string; positionName: string | null; positionId?: string | null; date: string; startAt: string; endAt: string };
+export type RawEntry = { id: string; employeeId: string; locationId: string; clockInAt: string; clockOutAt: string | null; onBreak: boolean; capturedMatch?: { shiftId: string | null } | null };
 
 const fail = (): Today => ({ state: "unavailable", reason: "read_failed" });
 const object = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -76,7 +76,7 @@ function overlaps(shift: RawShift, entry: RawEntry) {
  * Recorded and paid time are untouched: this only decides which row shows
  * the punch.
  */
-function assignEntries(shifts: RawShift[], entries: RawEntry[], now: number) {
+export function assignEntries(shifts: RawShift[], entries: RawEntry[], now: number) {
   const byShift = new Map<string, RawEntry[]>(shifts.map(shift => [shift.id, []]));
   const window = EARLY_WINDOW_MINUTES * MINUTE;
   for (const entry of entries) {

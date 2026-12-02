@@ -13,6 +13,7 @@ import { buildPushEnvelope } from './payloads';
 import { nextRoutineTime, retryDecision } from './policy';
 import { createPushSender, type PushSender } from './provider';
 import { runReminders, type ReminderDeps } from './reminders';
+import { runMissedClockInAlerts } from './missed-clock-in-alerts';
 import type { DeliveryClaim, DeliveryCompletion, DeliveryRepository, NotificationConfig, NotificationIntent, ProviderResult, SqlExecutor, SubscriptionRepository, WorkerReport } from './types';
 export type WorkerDeps = ReminderDeps & {
     sender: PushSender;
@@ -296,7 +297,13 @@ export async function runWorker(command: WorkerCommand, deps: WorkerDeps, option
     try {
         const maintenance=options.maintenance!==false && scoped.config.workspace ? await limits.call(()=>runShiftChangeMaintenance({...scoped,cursor:options.cursor})) : undefined;
         if(!enabled(scoped.config))return {...emptyReport(),disabled:true,...(maintenance?{maintenance}:{})};
-        return {...await limits.call(() => runReminders(scoped)),...(maintenance?{maintenance}:{})};
+        // Finding 50: shift-time alerts go first and take at most a quarter of the run. A failure here never
+        // blocks routine reminders; the next run tries again (one stored alert per recipient per shift).
+        const started=scoped.clock().getTime();
+        let missedClockIn:WorkerReport['missedClockIn'];
+        try{missedClockIn={stored:await limits.call(()=>runMissedClockInAlerts(scoped,()=>scoped.clock().getTime()-started<scoped.config.policy.budgetMs/4))};}
+        catch{missedClockIn={stored:0,unavailable:true};}
+        return {...await limits.call(() => runReminders(scoped)),...(maintenance?{maintenance}:{}),missedClockIn};
     }
     finally {
         limits.close();
