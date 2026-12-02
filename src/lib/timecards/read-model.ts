@@ -7,7 +7,9 @@ export type TimecardHistoryPaging = {total: number; nextBeforeRevision: number |
 export type TimecardHistory = { operationId: string; revision: number; action:'APPROVE'|'FINALIZE'|'REOPEN';
   occurredAt:string; actorName:string; note:string|null; sourceHash:string; snapshot:TimecardSource };
 export type TimecardItem = { source:TimecardSource; card:Timecard; sourceHash:string; revision:number;
-  state:'DRAFT'|'APPROVED'|'FINALIZED'|'REOPENED'|'NEEDS_REVIEW'; history:TimecardHistory[]; historyPaging?: TimecardHistoryPaging };
+  state:'DRAFT'|'APPROVED'|'FINALIZED'|'REOPENED'|'NEEDS_REVIEW'; history:TimecardHistory[]; historyPaging?: TimecardHistoryPaging;
+  /** A summary read (readTimecardSummaries): `history` is empty because it was not read, not because there is none. */
+  historyOmitted?: true };
 export type TimecardProjection = {weeklyHoursLimit?:number|null;paging?:CompleteReadManifest;state:'ready';observedAt:string;period:Period;cards:TimecardItem[]};
 export type TimecardsResult = (TimecardProjection & {validForMs:number})|{
   state:'unavailable';reviewedPeriod?:Period;affectedDate?:string;reason:'calendar_date_reconciliation'|'calendar_reconciliation'|'access_denied'|'source_limit'|'read_failed'|'schema_missing'};
@@ -21,7 +23,7 @@ const safeText=(v:unknown,max=300):v is string=>typeof v==='string'&&v===v.trim(
  * complete descending chain or an explicitly bounded first page for this period.
  * Missing continuation metadata and mixed identities fail closed.
  */
-export function parseTimecardsResponse(v:unknown,period:Period):TimecardProjection {
+export function parseTimecardsResponse(v:unknown,period:Period,options:{history?:'omitted'}={}):TimecardProjection {
   if(!object(v)||!safeText(v.observedAt,100)||!Array.isArray(v.cards))throw new Error('Invalid timecards');
   const paging=completeReadManifest(v.paging,v.cards.length,TIMECARD_READ_PAGE_SIZE);
   let entries=0,corrections=0,shiftOutcomes=0;
@@ -33,6 +35,11 @@ export function parseTimecardsResponse(v:unknown,period:Period):TimecardProjecti
     entries+=card.entries.length;corrections+=card.corrections.length;
     shiftOutcomes+=card.shiftOutcomes?.length??0;
     if(entries>10000||corrections>10000||shiftOutcomes>10000)throw new Error('Timecard source limit');
+    // A summary read carries no history page at all: an empty list and no paging, or it fails closed.
+    if(options.history==='omitted'){
+      if(raw.history.length||raw.historyPaging!==undefined)throw new Error('Unexpected history in summary');
+      return {source:raw.source as TimecardSource,card,sourceHash:raw.sourceHash,revision:Number(raw.revision),state:raw.state as TimecardItem['state'],history:[],historyOmitted:true};
+    }
     const history=parseTimecardHistory(raw.history,card.employeeId,period,Number(raw.revision)+1);
     const historyPaging=raw.historyPaging===undefined?undefined:parseHistoryPaging(raw.historyPaging,Number(raw.revision),history);
     if(!historyPaging && history.length!==Number(raw.revision))throw new Error('Incomplete revision history');

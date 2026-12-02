@@ -51,6 +51,15 @@ export function intentProps(prefetch:(href:string,options:{kind:PrefetchKind})=>
   onTouchStart:((event)=>{events.onTouchStart?.(event);warm();}) satisfies NonNullable<IntentEvents['onTouchStart']>,
  };
 }
+/** A plain Next link that prefetches on intent unless its caller chose `prefetch` explicitly. Phase 2 speed fix (Dec 1,
+ * 2026): links in the shared B and corporate kits, Home's shortcuts and the shell's brand and Help links still prefetched
+ * on sight, so every access-frame renewal (router.refresh clears the router cache) fetched them again: 9 extra page
+ * renders every ~10 s on an idle Owner Home at 1440. Same intent rule as the tab bar and sidebar above. */
+export function IntentLink({intent='auto',...rest}:Props){
+ const router=useContext(AppRouterContext);
+ const props=rest.prefetch!==undefined||typeof rest.href!=='string'?rest:{...rest,...intentProps((href,options)=>router?.prefetch(href,options),rest.href,intent,rest)};
+ return <NextLink {...props}/>;
+}
 function Completion({attempt,coordinator}:{readonly attempt:NavigationAttempt|null;readonly coordinator:NavigationCoordinator}){
  const {pending}=useLinkStatus();
  useEffect(()=>{if(attempt)coordinator.observe(attempt,pending);},[attempt,coordinator,pending]);

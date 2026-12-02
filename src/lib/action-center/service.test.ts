@@ -13,7 +13,8 @@ rs.mock('../company-access/company-result.server',()=>({readCompanyResult:async(
 rs.mock('../data/workspaces',()=>({getWorkspace:async()=>({id:'workspace-test',timeZone:'America/Puerto_Rico'}),workspaceReadGuard:()=>[]}));
 rs.mock('../data/attendance-review.server',()=>({readAttendanceReview:readers.attendance}));
 rs.mock('../data/time-corrections.server',()=>({readManagerTimeCorrections:readers.corrections}));
-rs.mock('../timecards/service',()=>({readTimecards:readers.cards}));
+// Phase 2: the task count reads Timecards through the summary read (no history page).
+rs.mock('../timecards/service',()=>({readTimecardSummaries:readers.cards}));
 rs.mock('../time-off-staffing/service.server',()=>({readLeaveStaffing:readers.staffing}));
 rs.mock('../workspace-presentation/service',()=>({readActivePresentation:readers.presentation}));
 rs.mock('../data/action-request-facts.server',()=>({withActionRequestFacts:async(_proof:unknown,_workspace:unknown,items:unknown)=>items}));

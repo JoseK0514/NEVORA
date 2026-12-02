@@ -510,7 +510,7 @@ function AppShellView({
         onClick={event => event.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover()}>{W.alertsOnDevice}</Link> : null}
       {notificationsEnabled && !profilePage ? <button type="button" className="nevora-action-menu-item" popoverTarget="portal-device-settings">{W.deviceSettings}</button> : null}
       {/* Review B2 (NV-011): Help is one click away at every width (on desktop it was only a back-link target or in Ctrl K). */}
-      <Link href="/app/help" className="nevora-action-menu-item"
+      <Link intent="auto" href="/app/help" className="nevora-action-menu-item"
         onClick={event => event.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover()}>{W.help}</Link>
       {/* Review F5 (NV-011): an Employee's or Lead's phone More lists Help and Privacy and terms together ("Help and legal");
         * on tablets and desktop the account menu holds both, so nothing More reaches is further away there. */}
@@ -552,7 +552,7 @@ function AppShellView({
       <a className="portal-skip-link" href="#main-content">{W.skipToContent}</a>
       <aside className="sidebar" data-collapsed={railed} ref={sidebarRef}>
         <div className="sidebar-heading">
-        <Link href="/app" className="brand sidebar-brand" aria-label={W.homeLinkName}>
+        <Link intent="auto" href="/app" className="brand sidebar-brand" aria-label={W.homeLinkName}>
           <AuthBrand />
         </Link>
         {companyLogo}
@@ -619,7 +619,7 @@ function AppShellView({
         </PortalSignout>
 
         {/* Review B2 (NV-011): a Help link above "Powered by" on tablets and desktop. Phase 9: its glyph is the entries' 20px. */}
-        <Link href="/app/help" className="sidebar-help-link" aria-current={pathname === "/app/help" ? "page" : undefined}><QuestionIcon size={20} weight={pathname === "/app/help" ? "fill" : "bold"} aria-hidden="true" /><span className="nav-label">{W.help}</span></Link>
+        <Link intent="auto" href="/app/help" className="sidebar-help-link" aria-current={pathname === "/app/help" ? "page" : undefined}><QuestionIcon size={20} weight={pathname === "/app/help" ? "fill" : "bold"} aria-hidden="true" /><span className="nav-label">{W.help}</span></Link>
         <div className="sidebar-platform-footer">
           <span>{workspaceName}</span>
           <small>{NUVORA_BRAND.poweredBy}</small>
@@ -639,13 +639,13 @@ function AppShellView({
               {pageItem ? <li>{!homeView && pathname !== pageItem.href ? <Link href={pageItem.href}>{L(pageItem.label)}</Link> : <span aria-current="page">{L(pageItem.label)}</span>}</li> : null}
             </ol>
           </nav> : null}
-          <Link href="/app" className="brand compact" aria-label={W.homeLinkName}>
+          <Link intent="auto" href="/app" className="brand compact" aria-label={W.homeLinkName}>
             <AuthBrand />
           </Link>
           {companyLogo}
           <div className="mobile-header-actions">
           {/* v3: the desktop top bar's one action (Owner and Manager); phones add shifts from Schedule. */}
-          {!employee && navigation.some(item => item.href === "/app/schedule") ? <Link href="/app/schedule/new" className="cm-add-shift"><PlusIcon size={14} weight="bold" aria-hidden="true" />{W.addShift}</Link> : null}
+          {!employee && navigation.some(item => item.href === "/app/schedule") ? <Link intent="auto" href="/app/schedule/new" className="cm-add-shift"><PlusIcon size={14} weight="bold" aria-hidden="true" />{W.addShift}</Link> : null}
           {/* Employee desktop (Nov 8, 2026): Employees search their own pages (desktop only; see employee-b-desktop.css). */}
           {(!employee && (user.role === "OWNER" || operational.navigation?.state === "ready" && operational.navigation.scope?.mode === "COMPANY")) || employee ? <CommandFinder role={user.role} payroll={payrollCapabilities} context={context} /> : null}
           {notificationAuthority ? <NotificationBell key={JSON.stringify([notificationAuthority,operationalAuthority?.state==='ready'?operationalAuthority.authority:null])} authority={notificationAuthority} markReadAllowed={user.role === "OWNER" || user.role === "MANAGER"} /> : null}

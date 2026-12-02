@@ -1,7 +1,7 @@
 import { esTime } from '../employee-b/es-format';
 import "./owner-b.css";
 import { OfflineGlyph } from "./b-glyphs";
-import Link from "next/link";
+import {IntentLink as Link} from "../navigation-link";
 import {FinderBackLink} from "../finder-back-link";
 import { isValidElement, cloneElement } from "react";
 import type { ReactNode, CSSProperties, Ref, MouseEventHandler } from "react";

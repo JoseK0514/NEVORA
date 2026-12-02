@@ -1,7 +1,7 @@
 import { faceTint } from "@/lib/face-tint";
 import { BState } from "../owner-b/b-kit";
 import "./corp.css";
-import Link from "next/link";
+import {IntentLink as Link} from "../navigation-link";
 import { cloneElement, isValidElement } from "react";
 import type { MouseEvent, ReactNode, ButtonHTMLAttributes, AnchorHTMLAttributes, CSSProperties } from "react";
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/ssr/CaretLeft";

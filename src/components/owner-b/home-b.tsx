@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import {IntentLink as Link} from "../navigation-link";
 import { CompactActionLabel } from "../compact-action-label";
 import { Fragment, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { dateRange, durationTotal } from "@/lib/duration-format";
