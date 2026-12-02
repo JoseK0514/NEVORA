@@ -282,7 +282,10 @@ it('edits contact details and changes passwords from Employee and Lead Profile o
     }
     const schedule=origin+'/app/schedule?week='+week+'&day='+sunday;
     await page.goto(schedule);
-    await visible(lang==='es'?'Solicitudes de turnos':'Shift requests').click();
+    const extraShifts=page.getByRole('link',{name:lang==='es'?/^Turnos extra\b/:/^Extra shifts\b/})
+      .and(page.locator('a[href^="/app/schedule/shift-requests"]')).filter({visible:true});
+    await extraShifts.click();
+    await page.waitForURL((url:URL)=>url.pathname==='/app/schedule/shift-requests');
     const overnight=page.locator('#available-shifts li').filter({has:page.locator(`time[datetime="${night}"]`)});
     await overnight.locator(`time[datetime="${morning}"]`).waitFor();
     await page.evaluate(()=>{document.documentElement.style.fontSize='200%';});

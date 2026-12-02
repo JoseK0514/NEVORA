@@ -321,10 +321,13 @@ try{
     // the explicit fixture grants before entering the next review scenario.
     await grantOwnedManagerWorkforcePermission(app.database.executor,'D3-M','loc-1','REVIEW_TIME_EXCEPTION');
     await grantOwnedManagerWorkforcePermission(app.database.executor,'D3-M','loc-1','APPROVE_LEAVE');
-    // Insights (board O-Insights): the screen shows the board's cards. With no published plan the Recorded time, including breaks card shows the
-    // canonical recorded total alone, with no planned figure or over/under-plan pill; the full report (print) keeps the
-    // "Scheduled vs recorded" section with its unavailable-plan status, checked under print below.
-    const labor=mp.locator('#ins-labor');await labor.waitFor();assert.match(await labor.locator('.c-ins__labor b').innerText(),/^8\s*h$/);assert.equal(await labor.locator('.c-ins__labor span').count(),0);assert.match(await labor.innerText(),/^Recorded time, including breaks/);assert.equal(await labor.locator('.c-ins__bar').count(),0);assert.equal(await labor.locator('.c-pill').count(),0);assert.doesNotMatch(await labor.innerText(),/planned|plan/);assert.equal(await mp.locator('#ins-days > .c-card__head > .c-card__aside').count(),0,'The period total is said once, on Recorded time, including breaks');assert.equal(await mp.locator('#ins-days .c-ins__chart').count(),0,'One recorded day does not produce a misleading chart');assert(await mp.locator('#ins-days').getByText('Not enough data yet',{exact:true}).isVisible());assert(await mp.locator('#ins-days').getByText('The chart appears once two days have recorded time.',{exact:true}).isVisible());assert.equal(await mp.locator('#ins-days').getByText('No recorded time in this period',{exact:true}).count(),0);
+    // Insights preserves the canonical recorded total and explains why an unpublished period has no plan comparison.
+    const labor=mp.locator('#ins-labor');await labor.waitFor();
+    assert.match(await labor.locator('.c-ins__labor b').innerText(),/^8\s*h$/);
+    assert.equal(await labor.locator('.c-ins__labor span').innerText(),'recorded · Not compared with the plan: part of this period isn’t published');
+    assert.match(await labor.innerText(),/^Recorded time, including breaks/);
+    assert.equal(await labor.locator('.c-ins__bar').count(),0);assert.equal(await labor.locator('.c-pill').count(),0);
+    assert.equal(await mp.locator('#ins-days > .c-card__head > .c-card__aside').count(),0,'The period total is said once, on Recorded time, including breaks');assert.equal(await mp.locator('#ins-days .c-ins__chart').count(),0,'One recorded day does not produce a misleading chart');assert(await mp.locator('#ins-days').getByText('Not enough data yet',{exact:true}).isVisible());assert(await mp.locator('#ins-days').getByText('The chart appears once two days have recorded time.',{exact:true}).isVisible());assert.equal(await mp.locator('#ins-days').getByText('No recorded time in this period',{exact:true}).count(),0);
     const protectedReply=await mp.request.post(app.url+'/api/reports',{headers:{origin:app.url,'x-nevora-reports':'1'},data:{startDate:'2026-09-21',endDate:'2026-09-27'}});
     assert.equal(protectedReply.status(),200);
     const facts=projectReports((await protectedReply.json()).source);

@@ -309,7 +309,9 @@ async function CreateMemo({ lang, proof, query }: { lang: AuthLang; proof: Sessi
 export function ComposerButtons({ lang }: { lang: AuthLang }) {
   return <div className="memo-actions">
     <MemoSubmit name="next" value="draft" className="memo-button memo-button--secondary">{memoText(lang,'Save draft','Guardar borrador')}</MemoSubmit>
-    <MemoSubmit name="next" value={memoPreviewView} className="memo-button">{memoText(lang,'Preview memo','Revisar memorando')}</MemoSubmit>
+    <MemoSubmit name="next" value={memoPreviewView} className="memo-button" pendingLabel={memoText(lang,'Preparing preview…','Preparando vista previa…')}>
+      {memoText(lang,'Preview memo','Revisar memorando')}
+    </MemoSubmit>
   </div>;
 }
 

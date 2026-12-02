@@ -172,11 +172,9 @@ const initialsOf=(name:string)=>name.split(/\s+/).filter(Boolean).slice(0,2).map
 const roleOf=(card:Timecard)=>card.entries.find(entry=>entry.positionName)?.positionName??null;
 /** UI-9: a draft with nothing recorded and nothing to review folds into one "no time yet" row. */
 const noTime=(item:TimecardItem)=>!needsReview(item)&&!isApproved(item)&&!item.card.entries.length&&!item.history.length&&item.card.recordedNanoseconds==='0';
-/** Dec 2, 2026 review (#29): Timecards on day one. The period read lists everyone in the company (active or not), so a
- * single card that is the viewing Owner's own, with no time, means the Owner is still alone. This page can't see whether
- * time was ever recorded, so an established company's empty week never comes here: it has more than one card. */
-export const timecardsFirstRun=(cards:readonly TimecardItem[],actorId:string,viewerIsOwner:boolean)=>
-  viewerIsOwner&&cards.length===1&&cards[0].card.employeeId===actorId&&noTime(cards[0]);
+/** The period can be empty in an established workspace, so setup needs explicit confirmation from the read. */
+export const timecardsFirstRun=(cards:readonly TimecardItem[],actorId:string,viewerIsOwner:boolean,timeClockSetupNeeded?:boolean)=>
+  viewerIsOwner&&timeClockSetupNeeded===true&&cards.length===1&&cards[0].card.employeeId===actorId&&noTime(cards[0]);
 const byName=(a:TimecardItem,b:TimecardItem)=>a.card.employeeName.localeCompare(b.card.employeeName);
 const reviewFirst=(a:TimecardItem,b:TimecardItem)=>Number(needsReview(b))-Number(needsReview(a))||byName(a,b);
 
@@ -749,7 +747,7 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
     const showBulk=!!(selected.length||review||result||(pending&&(!busy||checking)&&!mine)||selecting);
     // Dec 2, 2026 review (#29): one state card with one way on (set up the time clock) in place of the period's figures,
     // its summary and the one-row table. Select and a set's review never apply: the Owner can't approve their own card.
-    const firstRun=!!ready&&viewerIsOwner===true&&!showBulk&&!selecting&&timecardsFirstRun(cards,actorId,true);
+    const firstRun=!!ready&&!showBulk&&!selecting&&timecardsFirstRun(cards,actorId,viewerIsOwner===true,data?.state==='ready'&&data.timeClockSetupNeeded===true);
     const firstRunState=firstRun?<BState kind="empty" silent icon={<ClockIcon weight="bold"/>} title={T.firstRunTitle} line={T.firstRunLine}
       action={{label:T.firstRunAction,href:'/app/settings/clocker'}}/>:null;
     // The set's result replaces the select panel, so the checkboxes leave with it until Done.

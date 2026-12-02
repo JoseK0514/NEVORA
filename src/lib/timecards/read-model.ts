@@ -8,7 +8,7 @@ export type TimecardHistory = { operationId: string; revision: number; action:'A
   occurredAt:string; actorName:string; note:string|null; sourceHash:string; snapshot:TimecardSource };
 export type TimecardItem = { source:TimecardSource; card:Timecard; sourceHash:string; revision:number;
   state:'DRAFT'|'APPROVED'|'FINALIZED'|'REOPENED'|'NEEDS_REVIEW'; history:TimecardHistory[]; historyPaging?: TimecardHistoryPaging };
-export type TimecardProjection = {weeklyHoursLimit?:number|null;paging?:CompleteReadManifest;state:'ready';observedAt:string;period:Period;cards:TimecardItem[]};
+export type TimecardProjection = {weeklyHoursLimit?:number|null;timeClockSetupNeeded?:true;paging?:CompleteReadManifest;state:'ready';observedAt:string;period:Period;cards:TimecardItem[]};
 export type TimecardsResult = (TimecardProjection & {validForMs:number})|{
   state:'unavailable';reviewedPeriod?:Period;affectedDate?:string;reason:'calendar_date_reconciliation'|'calendar_reconciliation'|'access_denied'|'source_limit'|'read_failed'|'schema_missing'};
 const object = (v:unknown):v is Record<string,unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -41,7 +41,8 @@ export function parseTimecardsResponse(v:unknown,period:Period):TimecardProjecti
   if(new Set(cards.map(c=>c.card.employeeId)).size!==cards.length)throw new Error('Duplicate timecards');
   // No persisted company weekly-hours ceiling exists. Scheduling personal maxima and
   // overtime-risk thresholds are different contracts; neither defines this limit.
-  return {state:'ready',observedAt:v.observedAt,period,cards,weeklyHoursLimit:null,...(paging?{paging}:{})};
+  return {state:'ready',observedAt:v.observedAt,period,cards,weeklyHoursLimit:null,
+    ...(v.timeClockSetupNeeded===true?{timeClockSetupNeeded:true}:{}),...(paging?{paging}:{})};
 }
 
 
