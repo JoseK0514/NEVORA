@@ -17,20 +17,20 @@ import "./shift-week-board.css";
 
 const words = {
   en: {
-    shift: "Shift", other: "Other shifts", open: "Open", openSeat: "Open seat", findPeople: "Find people", byPerson: "By person",
+    shift: "Shift", other: "Other shifts", open: "Open", openSeat: "Open shift", findPeople: "Find people", byPerson: "By person",
     of: (have: number, need: number) => `${have} of ${need}`, person: (n: number) => n === 1 ? "1 person" : `${n} people`,
-    unfilled: (n: number) => n === 1 ? "1 seat was unfilled" : `${n} seats were unfilled`,
+    unfilled: (n: number) => n === 1 ? "1 shift went unfilled" : `${n} shifts went unfilled`,
     coverage: "Coverage this week", today: "Today",
     shifts: (n: number) => n === 1 ? "1 shift" : `${n} shifts`,
-    openSeats: (n: number) => n === 1 ? "1 open seat" : `${n} open seats`,
+    openSeats: (n: number) => n === 1 ? "1 open shift" : `${n} open shifts`,
     nothing: "No shifts this day",
-    openAria: (time: string, day: string, place: string, n: number) => `${n === 1 ? "1 open seat" : `${n} open seats`}, ${time}, ${day}, ${place}. Find people`,
+    openAria: (time: string, day: string, place: string, n: number) => `${n === 1 ? "1 open shift" : `${n} open shifts`}, ${time}, ${day}, ${place}. Find people`,
     names: { morning: "Morning", afternoon: "Afternoon", evening: "Evening" }, draft: "draft", locale: "en-US", setTimes: "Shift times",
   },
   es: {
     shift: "Turno", other: "Otros turnos", open: "Libre", openSeat: "Turno disponible", findPeople: "Buscar personas", byPerson: "Por persona",
     of: (have: number, need: number) => `${have} de ${need}`, person: (n: number) => n === 1 ? "1 persona" : `${n} personas`,
-    unfilled: (n: number) => n === 1 ? "Quedó 1 puesto sin cubrir" : `Quedaron ${n} puestos sin cubrir`,
+    unfilled: (n: number) => n === 1 ? "Quedó 1 turno sin cubrir" : `Quedaron ${n} turnos sin cubrir`,
     coverage: "Cobertura de esta semana", today: "Hoy",
     shifts: (n: number) => n === 1 ? "1 turno" : `${n} turnos`,
     openSeats: (n: number) => n === 1 ? "1 turno disponible" : `${n} turnos disponibles`,

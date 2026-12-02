@@ -161,7 +161,7 @@ const es: ReviewCopy = {
   scheduleUnconfirmed: 'Tiempo programado no disponible',
   nothingScheduled: 'Nada programado',
   scheduledExplain: 'La barra clara es el tiempo del horario publicado de ese día. Un día sin barra clara no tiene nada programado, o su semana no está publicada. No son horas trabajadas ni paga.',
-  noPublishedWeeks: weeks => weeks.length > 1 ? `Sin horario publicado para las semanas del ${weeks.slice(0, -1).join(', ')} y ${weeks[weeks.length - 1]}` : `Sin horario publicado para la semana del ${weeks[0]}`,
+  noPublishedWeeks: weeks => weeks.length > 1 ? `Sin horario publicado para las semanas del ${weeks.slice(0, -1).join(', del ')} y del ${weeks[weeks.length - 1]}` : `Sin horario publicado para la semana del ${weeks[0]}`,
   dayRecorded: (day, recorded) => `${day}: ${recorded} registrado`,
   dayScheduled: scheduled => `${scheduled} programado`,
   coverSeen: 'Coberturas completadas',

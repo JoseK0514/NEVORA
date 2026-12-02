@@ -518,7 +518,8 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
     const thisWeek={startDate:thisWeekStart,endDate:addDays(thisWeekStart,6)},lastWeek=shiftPeriod(thisWeek,-1);
     const periodName=samePeriod(period,thisWeek)?'This week':samePeriod(period,lastWeek)?'Last week':null;
     // The Last week tab says how many timecards wait there; its name is the words it shows ("Last week 8").
-    const lastWeekLabel=waitingCards?.lastWeek?<>{T.lastWeek}<CorpCount>{waitingCards.lastWeek}</CorpCount></>:T.lastWeek;
+    // When the read was capped, the count is a floor: it shows "8+", as the waiting line says "At least".
+    const lastWeekLabel=waitingCards?.lastWeek?<>{T.lastWeek}<CorpCount>{waitingCards.exact?waitingCards.lastWeek:`${waitingCards.lastWeek}+`}</CorpCount></>:T.lastWeek;
     const open=!!today&&period.endDate>=today;
     const reviewSummary=summarizeTimecardReview({period,cards}),approvedCount=cards.filter(isApproved).length;
     const othersSummary=summarizeTimecardReview({period,cards:cards.filter(item=>item.card.employeeId!==actorId)});

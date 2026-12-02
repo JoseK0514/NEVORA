@@ -51,6 +51,6 @@ describe('review details copy', () => {
     expect(en.noPublishedWeeks(['Nov 23–29'])).toBe('No published schedule for Nov 23–29');
     expect(en.noPublishedWeeks(['Nov 2–8', 'Nov 9–15', 'Nov 23–29'])).toBe('No published schedule for Nov 2–8, Nov 9–15 and Nov 23–29');
     expect(es.noPublishedWeeks(['23–29 nov'])).toBe('Sin horario publicado para la semana del 23–29 nov');
-    expect(es.noPublishedWeeks(['2–8 nov', '23–29 nov'])).toBe('Sin horario publicado para las semanas del 2–8 nov y 23–29 nov');
+    expect(es.noPublishedWeeks(['2–8 nov', '23–29 nov'])).toBe('Sin horario publicado para las semanas del 2–8 nov y del 23–29 nov');
   });
 });

@@ -26,9 +26,10 @@ export function waitingTimecards(items: readonly ActionItem[], today: string, la
 }
 
 /** The waiting count for a Manager's or Owner's Timecards (off for anyone else, and before the workspace date is known).
+ * It reads the current scope, so a Manager assigned to some locations counts only theirs, as the timecards list shows.
  * A refused or failed read shows no count, never a zero, and says nothing on the page (the period's own read reports). */
 export function useWaitingTimecards(enabled: boolean, weekStart: string, actorId: string, today: string | undefined, lastWeek: Week): WaitingTimecards | null {
-  const {snapshot, connection} = useActionCenter(weekStart, actorId, true, false, enabled && !!today);
+  const {snapshot, connection} = useActionCenter(weekStart, actorId, true, true, enabled && !!today);
   if (!enabled || !today || connection !== 'ready' || snapshot?.state !== 'ready') return null;
   return waitingTimecards(snapshot.items.filter(item => item.type === 'TIMECARD'), today, lastWeek);
 }
