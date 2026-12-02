@@ -37,7 +37,7 @@ it.each([true, false])('prevents an unreviewable new missing-time request before
  host.hasReviewer = false;
  const html = render();
  expect(html).toContain('No other reviewer for this location');
- expect(html).toContain('Fix a missed punch');
+ expect(html).toContain('Fix my time');
  expect(html).toContain('Time corrections');
  expect(html).not.toContain('<textarea');
  expect(html).not.toContain('type="submit"');
@@ -48,7 +48,7 @@ it('routes an Owner to Team when the employee cannot request the correction', ()
  host.selfService = false;
  const html = render();
  expect(html).toContain('href="/app/employees"');
- expect(html).not.toContain('Fix a missed punch');
+ expect(html).not.toContain('Fix my time');
 });
 it('directs an Owner to check existing pending requests before asking the employee to submit', () => {
  host.hasReviewer = false;
@@ -56,7 +56,7 @@ it('directs an Owner to check existing pending requests before asking the employ
  const html = render();
  expect(html).toContain('pending request');
  expect(html).toContain('href="/app/timecards/corrections"');
- expect(html).not.toContain('Fix a missed punch');
+ expect(html).not.toContain('Fix my time');
 });
 
 it('shows a sole Owner the employee route before asking for a time target', () => {
@@ -65,7 +65,7 @@ it('shows a sole Owner the employee route before asking for a time target', () =
  host.selected = false;
  const html = render();
  expect(html).toContain('No one else can review this correction');
- expect(html).toContain('Fix a missed punch');
+ expect(html).toContain('Fix my time');
  expect(html).not.toContain('<select');
  expect(html).not.toContain('<textarea');
 });

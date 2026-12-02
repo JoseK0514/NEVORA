@@ -5,6 +5,8 @@ import {EmployeeDocumentB, EmployeeHelpB, EmployeeMoreB} from './account-b';
 import {EmployeeNotificationsB, EmployeeUpdateB, EmployeeUpdatesB, type NotificationsBList, type UpdatesBList} from './messages-b';
 import {POLICY_DOCUMENTS, PRIVACY, SUPPORT, TERMS} from '../../lib/legal/policies';
 import type {ReadyUpdate} from '../employee-mobile/messages-view';
+import {PresentationProvider} from '../presentation-context';
+import {ALL_MODULES_ON} from '../../lib/workspace-presentation/modules';
 
 /* Employee phones, Direction B, the Account group: the screens draw what their pages pass (fictional data only). */
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
@@ -57,6 +59,13 @@ describe('Notifications', () => {
     expect(html).toContain('id="b-message-n1"');expect(html).toContain('href="/app/schedule"');expect(plain).toContain('Oct 30');
     expect(plain.indexOf('Today')).toBeLessThan(plain.indexOf('Yesterday'));expect(plain.indexOf('Yesterday')).toBeLessThan(plain.indexOf('Earlier'));
     const unique = ids(html);expect(new Set(unique).size).toBe(unique.length);
+  });
+  // W1-G (Dec 2, 2026): the empty line promises pay notices only while the company has pay tools on.
+  it('leaves pay out of the empty line when pay tools are off', () => {
+    const off = text(renderToStaticMarkup(<EmployeeNotificationsB list={list({items: []})} />));
+    expect(off).toContain('New schedule and request notices will show here.');expect(off).not.toContain('pay notices');
+    const on = text(renderToStaticMarkup(<PresentationProvider modules={ALL_MODULES_ON}><EmployeeNotificationsB list={list({items: []})} /></PresentationProvider>));
+    expect(on).toContain('New schedule, request and pay notices will show here.');
   });
   // Phase 8 (review C, row 18): the same reminder sent twice is one row that opens in place, each notice read on its own.
   it('folds the same notice sent more than once into one row that opens in place', () => {
@@ -138,6 +147,11 @@ describe('Updates', () => {
   it('a search with no match, an empty page and a confirm in flight', () => {
     expect(text(renderToStaticMarkup(<EmployeeUpdatesB list={list({search: 'nothing like this'})} />))).toContain('No matches on this page');
     const empty = text(renderToStaticMarkup(<EmployeeUpdatesB list={list({items: []})} />));expect(empty).toContain('No current updates');expect(empty).toContain('Write an update');
+    // W1-G (Dec 2, 2026): the empty line says what will appear; no search or Show over nothing, but both stay while older pages exist.
+    expect(empty).toContain('Updates for your team will show here.');expect(empty).not.toContain('There are no current items');
+    expect(renderToStaticMarkup(<EmployeeUpdatesB list={list({items: []})} />)).not.toContain('b-updates-search');
+    expect(renderToStaticMarkup(<EmployeeUpdatesB list={list({items: [], more: true})} />)).toContain('b-updates-search');
+    expect(renderToStaticMarkup(<EmployeeUpdatesB list={list()} />)).toContain('b-updates-filter');
     expect(renderToStaticMarkup(<EmployeeUpdatesB list={list({busy: true})} />)).toMatch(/aria-label="Confirm Holiday hours" disabled=""/);
     expect(text(renderToStaticMarkup(<EmployeeUpdatesB list={null} notice={{copy: 'Updates are turned off for your workspace. Your other employee tools remain available.'}} />))).toContain('Updates are turned off');
   });

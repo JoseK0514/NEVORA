@@ -108,3 +108,22 @@ it('preserves the unpaid option on transient failure and does not claim a retain
   expect(paid).toContain('Selected policy not checked');
   expect(paid).not.toContain('no longer available');
 });
+
+// W1-G (Dec 2, 2026): with no paid-time option in NEVORA, one sentence answers "is this paid?" in place of the menu
+// and its three lines; it claims only what NEVORA knows and never says "unpaid".
+it('replaces the empty paid-time menu with one sentence when the company has no paid-time options', () => {
+  for (const lang of ['en', 'es'] as const) {
+    const html = renderToStaticMarkup(<RequestPolicyFields value="" dates={dates} lang={lang} load={{ ...load, policies: [] }} onChange={() => {}} retry={() => {}} />);
+    expect(html).not.toContain('<select');
+    expect(html).toContain('<input type="hidden" name="ptoPolicyId" value=""/>');
+    expect(html).toContain(lang === 'en'
+      ? 'Your workplace doesn’t track paid time off in NEVORA, so ask your manager if this time is paid.'
+      : 'Tu trabajo no registra días libres pagados en NEVORA, así que pregúntale a tu gerente si te pagan este tiempo.');
+    for (const old of ['No paid-time balance', 'No paid-time policies', 'Paid time<', 'Sin usar un balance pagado', 'No hay políticas', 'No se descuenta']) expect(html).not.toContain(old);
+    expect(html.toLowerCase()).not.toMatch(/unpaid|no pagad/);
+  }
+  // A policy exists: the menu and its lines are unchanged.
+  const paid = renderToStaticMarkup(<RequestPolicyFields value="" dates={dates} lang="en" load={load} onChange={() => {}} retry={() => {}} />);
+  expect(paid).toContain('<option value="" selected="">No paid-time balance</option>'); expect(paid).toContain('No paid-time balance is charged.');
+  expect(paid).not.toContain('doesn’t track paid time off');
+});

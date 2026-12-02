@@ -38,7 +38,7 @@ describe('Time tab (e-time)',()=>{
   expect(plain).toContain('Right now');expect(plain).toContain('Not clocked in');expect(plain).toContain('Clock in on the Condado tablet');
   expect(plain).toContain('This week · Oct 26–Nov 1');expect(plain).toContain('In progress');
   expect(b).toContain('href="/app/my-time?entry=own-1"');expect(b).toContain('id="b-hours-entry-own-1"');expect(plain).toContain('30 min break');
-  expect(b).toContain('href="/app/my-time?view=corrections&amp;edit=new"');expect(plain).toContain('Fix a missed punch');expect(plain).toContain('Hours include breaks.');
+  expect(b).toContain('href="/app/my-time?view=corrections&amp;edit=new"');expect(plain).toContain('Fix my time');expect(plain).toContain('Hours include breaks.');
   // Final polish, round 2 (T1), Nov 23, 2026: a day row's range is Range, which breaks only after the dash, so a 320px row
   // reads "7:59 AM –" over "4:01 PM"; the link's spoken label is the plain range.
   expect(b).toContain('<span id="b-hours-entry-own-1"><span class="b-sr">Monday, October 26, </span><span class="eb-nb">7:59\u00a0AM\u00a0–</span> <span class="eb-nb">4:01\u00a0PM</span></span>');
@@ -128,7 +128,7 @@ describe('Your corrections (e-corrections) and Fix my time (e-fix)',()=>{
   const b=onlyB(inPage(head,<CorpCorrections snapshot={empty} decisions={[]} requestId={null} filter="waiting" onRefresh={noop}/>)),plain=text(b);
   expect(b).toMatch(/class="b-seg b-glass"/);expect(b).toMatch(/aria-current="page" href="\/app\/my-time\?view=corrections"|href="\/app\/my-time\?view=corrections" aria-current="page"/);
   expect(plain).toContain('Nothing waiting for review');/* B7 wording (NV-035) */expect(plain).toContain('Requests you send stay here until your manager decides.');
-  expect(plain).toContain('Fix a missed punch');expect(plain).toContain('To fix a day you already clocked, open it from Time.');
+  expect(plain).toContain('Fix my time');expect(plain).toContain('To fix a day you already clocked, open it from Time.');
   expect(text(onlyB(inPage(head,<CorpCorrections snapshot={empty} decisions={[]} requestId={null} filter="decided" onRefresh={noop}/>)))).toContain('No decided requests');
  });
  const snapshot={state:'ready' as const,authority:'a'.repeat(64),observedAt:'2026-10-27T18:00:00Z',timeZone:zone,totalRequests:0,locations:[{id:'loc-1',name:'Condado'}],requests:[],targets:[]};

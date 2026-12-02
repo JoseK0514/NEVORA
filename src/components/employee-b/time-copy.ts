@@ -31,7 +31,7 @@ const en = {
   rightNow: 'Right now', thisWeekDot: 'This week · ', inProgress: 'In progress',
   weekTime: 'This week’s time', breakSub: (duration: string) => `${duration} break`,
   recentOnly: 'Only recent punches are shown here.', timecardWithCorrections: 'View timecard with approved corrections',
-  noTimeYet: 'No time recorded yet this week', fixMissed: 'Fix a missed punch', includeBreaks: 'Hours include breaks.',
+  noTimeYet: 'No time recorded yet this week', fixMissed: 'Fix my time', includeBreaks: 'Hours include breaks.',
   yourRequests: 'Your correction requests',
   lastWeek: 'Last week', noHoursRecorded: 'No hours recorded', notApprovedYet: 'Not approved yet',
   // One day

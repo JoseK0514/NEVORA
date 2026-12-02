@@ -18,7 +18,7 @@ const en = {
   partialHidden: (kind: Kind) => `Some current ${kind === 'notifications' ? 'notices' : 'updates'} couldn’t be checked, so they aren’t listed.`,
   tryOrRefresh: 'Try a different search or show All, or refresh to check again.', refreshAgain: 'Refresh to check again.',
   noMatches: 'No matches on this page', empty: {notifications: 'No current notifications', updates: 'No current updates'},
-  tryDifferent: 'Try a different search or show All.', noItems: 'There are no current items on this page.',
+  tryDifferent: 'Try a different search or show All.', noItems: 'There are no current items on this page.', updatesWillShow: 'Updates for your team will show here.',
   olderElsewhere: ' Older items may be on another page.',
   // Detail
   content: 'Update content',
@@ -59,7 +59,7 @@ const es: typeof en = {
   partialHidden: (kind: Kind) => kind === 'notifications' ? 'No pudimos verificar algunas notificaciones actuales, así que no aparecen.' : 'No pudimos verificar algunos avisos actuales, así que no aparecen.',
   tryOrRefresh: 'Prueba otra búsqueda o muestra Todos, o actualiza para verificar de nuevo.', refreshAgain: 'Actualiza para verificar de nuevo.',
   noMatches: 'No hay resultados en esta página', empty: {notifications: 'No hay notificaciones actuales', updates: 'No hay avisos actuales'},
-  tryDifferent: 'Prueba otra búsqueda o muestra Todos.', noItems: 'No hay elementos actuales en esta página.',
+  tryDifferent: 'Prueba otra búsqueda o muestra Todos.', noItems: 'No hay elementos actuales en esta página.', updatesWillShow: 'Aquí verás los avisos para tu equipo.',
   olderElsewhere: ' Puede haber elementos anteriores en otra página.',
   content: 'Contenido del aviso',
   audience: (n: number) => `Audiencia original: ${n} ${n === 1 ? 'destinatario' : 'destinatarios'}`,

@@ -28,14 +28,14 @@ const words = {
     names: { morning: "Morning", afternoon: "Afternoon", evening: "Evening" }, draft: "draft", locale: "en-US", setTimes: "Shift times",
   },
   es: {
-    shift: "Turno", other: "Otros turnos", open: "Libre", openSeat: "Puesto libre", findPeople: "Buscar personas", byPerson: "Por persona",
+    shift: "Turno", other: "Otros turnos", open: "Libre", openSeat: "Turno disponible", findPeople: "Buscar personas", byPerson: "Por persona",
     of: (have: number, need: number) => `${have} de ${need}`, person: (n: number) => n === 1 ? "1 persona" : `${n} personas`,
     unfilled: (n: number) => n === 1 ? "Quedó 1 puesto sin cubrir" : `Quedaron ${n} puestos sin cubrir`,
     coverage: "Cobertura de esta semana", today: "Hoy",
     shifts: (n: number) => n === 1 ? "1 turno" : `${n} turnos`,
-    openSeats: (n: number) => n === 1 ? "1 puesto libre" : `${n} puestos libres`,
+    openSeats: (n: number) => n === 1 ? "1 turno disponible" : `${n} turnos disponibles`,
     nothing: "No hay turnos este día",
-    openAria: (time: string, day: string, place: string, n: number) => `${n === 1 ? "1 puesto libre" : `${n} puestos libres`}, ${time}, ${day}, ${place}. Buscar personas`,
+    openAria: (time: string, day: string, place: string, n: number) => `${n === 1 ? "1 turno disponible" : `${n} turnos disponibles`}, ${time}, ${day}, ${place}. Buscar personas`,
     names: { morning: "Mañana", afternoon: "Tarde", evening: "Noche" }, draft: "borrador", locale: "es-PR", setTimes: "Horarios de turno",
   },
 } as const;

@@ -5,13 +5,13 @@ import {isStaffingRepair} from '../lib/time-off-staffing/present';
 /* Signed-in Spanish (es-rest): each action's link label in English as written and in Puerto Rico Spanish. */
 const COPY={
  en:{labels:{
-  COVERAGE_GAP:'View coverage gap',TIME_OFF:'Review time off',EXCHANGE:'Review shift request',CALLOUT:'Review callout',
+  COVERAGE_GAP:'View coverage gap',TIME_OFF:'Review time off',EXCHANGE:'Review shift request',CALLOUT:'Review can’t-work request',
   HOURS_REVIEW:'Review weekly hours',TARGET_MISSING:'Set hour target',AVAILABILITY_MISSING:'View availability',
   ACKNOWLEDGEMENT_MISSING:'View confirmation',DEADLINE_MISSING:'Set deadline',COVERAGE_RULES_MISSING:'Configure coverage',
   ATTENDANCE:'Review attendance',TIME_CORRECTION:'Review correction',TIMECARD:'Review timecard',
  } as Record<ActionItem['type'],string>,viewIssue:'View issue',fillShift:'Fill shift',configureStaffing:'Configure staffing'},
  es:{labels:{
-  COVERAGE_GAP:'Ver turno sin cubrir',TIME_OFF:'Revisar días libres',EXCHANGE:'Revisar solicitud de turno',CALLOUT:'Revisar no puedo trabajar',
+  COVERAGE_GAP:'Ver turno sin cubrir',TIME_OFF:'Revisar días libres',EXCHANGE:'Revisar solicitud de turno',CALLOUT:'Revisar solicitud de no puedo trabajar',
   HOURS_REVIEW:'Revisar horas semanales',TARGET_MISSING:'Fijar meta de horas',AVAILABILITY_MISSING:'Ver disponibilidad',
   ACKNOWLEDGEMENT_MISSING:'Ver confirmación',DEADLINE_MISSING:'Fijar fecha límite',COVERAGE_RULES_MISSING:'Configurar cobertura',
   ATTENDANCE:'Revisar asistencia',TIME_CORRECTION:'Revisar corrección',TIMECARD:'Revisar tarjeta de tiempo',

@@ -129,7 +129,7 @@ it('one question at a time: opening the question on another request closes the f
   ask={{question:t.askDeclineCallout,consequence:t.staysOnShift(id),keep:t.keepRequest,go:t.decline,groupLabel:`Decline ${id}?`,keepLabel:`Keep ${id}`,goLabel:`Decline ${id}`}}/></ShiftChangeForm></li>)}</ul>;
  render();tap('Decline the report r1');expect(asks().map(n=>n.props['aria-label'])).toEqual(['Decline r1?']);
  tap('Decline the report r2');expect(asks().map(n=>n.props['aria-label'])).toEqual(['Decline r2?']);
- expect(text()).toContain('Decline this call-out?');expect(text()).toContain('r2 stays on the shift.');expect(sends.shift).toHaveLength(0);
+ expect(text()).toContain('Decline this can’t-work request?');expect(text()).toContain('r2 stays on the shift.');expect(sends.shift).toHaveLength(0);
 });
 
 it('time off request page: Decline asks first; the commit is the same decision=DENIED submit, Approve stays one tap',async()=>{

@@ -338,7 +338,7 @@ try{
 
     const requests=mp.locator('#ins-requests');
     for(const [label,empty,basis] of [
-      ['People who called off','No one called off for these dates.','For shifts scheduled in this period. Each person is counted once.'],
+      ['People who sent a can’t-work request','No one sent a can’t-work request for these dates.','For shifts scheduled in this period. Each person is counted once.'],
       ['People who requested time off','No one requested time off in this period.','Submitted in this period, including requests for future dates. Each person is counted once.'],
     ]){
       const disclosure=requests.locator('details').filter({has:mp.getByText(label,{exact:true})});

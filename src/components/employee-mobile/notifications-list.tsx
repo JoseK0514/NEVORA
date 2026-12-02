@@ -13,6 +13,7 @@ import {ACCOUNT_LOCALE,accountCopy,type AccountLang} from '../employee-b/account
 import {LOCALE,type MobileLang} from './mobile-format';
 import {useMobileLang} from './mobile-lang';
 import {notificationsListCopy} from './copy/notifications-list';
+import {usePresentation} from '../presentation-context';
 import './account-corp.css';
 
 export type NotificationTab='all'|'unread';
@@ -129,6 +130,7 @@ export function notificationHeadline(item:EmployeeNotificationItem,lang:AccountL
  * plain (no zone name). */
 export function EmployeeNotificationList({items,partial,tab,onTab,timeZone,onOpen,opening=null,more=false,hasNewer=false,now}:{items:EmployeeNotificationItem[];partial:boolean;tab:NotificationTab;onTab:(tab:NotificationTab)=>void;timeZone?:string;onOpen?:(event:MouseEvent<HTMLAnchorElement>,id:string,href:string)=>void;opening?:string|null;more?:boolean;hasNewer?:boolean;now?:Date}){
  const lang=useMobileLang(),t=notificationsListCopy[lang],zone=timeZone??Intl.DateTimeFormat().resolvedOptions().timeZone,at=now??new Date();
+ const payTools=usePresentation().modules.payStatements;
  const unread=items.filter(item=>item.reviewState==='unread').length;
  const shown=tab==='unread'?items.filter(item=>item.reviewState==='unread'):items;
  const groups=(['Today','Yesterday','Earlier'] as const).map(name=>({name,rows:shown.filter(item=>notificationGroup(item.at,zone,at)===name)})).filter(group=>group.rows.length);
@@ -148,7 +150,7 @@ export function EmployeeNotificationList({items,partial,tab,onTab,timeZone,onOpe
      <span className="c-row__main"><span className={isUnread?'c-row__title c-row__title--b':'c-row__title'}>{title}</span><span className="c-row__detail"><BSegs parts={[required?t.actionNeeded:null,...facts,time].flatMap(part=>part?part.split(/[\s\u00a0]+·[\s\u00a0]+/):[])}/></span></span>
      {busy?<span className="em-notif-spin b-spin b-spin--sm" aria-hidden="true"/>:isUnread?<span className="em-notif-dot" aria-hidden="true"/>:null}
     </Link></li>;})}</ul>
-  </CorpCard>):<CorpCard><p className="c-empty"><b>{tab==='unread'?(partial||more||hasNewer?t.noUnreadHere:t.caughtUp):partial?t.nothingConfirmed:t.noCurrent}</b>{tab==='unread'&&!partial&&!more&&!hasNewer?t.noUnread:partial?t.someUnchecked:t.willShow}{more?t.olderElsewhere:''}</p></CorpCard>}
+  </CorpCard>):<CorpCard><p className="c-empty"><b>{tab==='unread'?(partial||more||hasNewer?t.noUnreadHere:t.caughtUp):partial?t.nothingConfirmed:t.noCurrent}</b>{tab==='unread'&&!partial&&!more&&!hasNewer?t.noUnread:partial?t.someUnchecked:payTools?t.willShow:t.willShowNoPay}{more?t.olderElsewhere:''}</p></CorpCard>}
  </>;
 }
 

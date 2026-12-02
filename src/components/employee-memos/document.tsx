@@ -78,7 +78,7 @@ function Draft({ memo, lang, proof, preview, editable }: { memo: MemoDetail; lan
     </CorpCard>
     <CorpCard id="memo-delivery" label={t('Confirm and send','Confirmar y enviar')}>
       <CorpBody><div className="memo-stack">
-        {memo.attendanceBlocked ? <p className="memo-note">{t('This attendance memo is on hold. Review time off, callouts and punch corrections for this date before sending.','Este memorando de asistencia está en pausa. Revisa las ausencias, los avisos y las correcciones de ponches para esta fecha antes de enviarlo.')}</p> :
+        {memo.attendanceBlocked ? <p className="memo-note">{t('This attendance memo is on hold. Review time off, can’t-work requests and punch corrections for this date before sending.','Este memorando de asistencia está en pausa. Revisa los días libres, las solicitudes de no puedo trabajar y las correcciones de ponches para esta fecha antes de enviarlo.')}</p> :
           <MemoForm intent={createMemoIntent(proof,'send',memo.id,memo.revision)} lang={lang} autoComplete="off">
             <input type="hidden" name="recipientName" value={memo.person.name} />
             <input type="hidden" name="recipientLocation" value={memo.person.location} />

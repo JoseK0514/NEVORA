@@ -90,7 +90,7 @@ it("gives an Employee or Lead their own How to jobs, following the company's mod
   for (const role of ["EMPLOYEE", "LEAD"]) {
     fixture.role = role; fixture.payroll = true; fixture.modules = undefined;
     let out = renderToStaticMarkup(await HelpPage());
-    const jobs = [["/app/schedule", "Confirm your schedule"], ["/app/requests?tab=new", "Ask for time off"], ["/app/schedule?intent=swap", "Swap or give away a shift"], ["/app/my-time?view=corrections&amp;edit=new", "Fix a missed punch"], ["/app/my-pay", "See your pay statement"]];
+    const jobs = [["/app/schedule", "Confirm your schedule"], ["/app/requests?tab=new", "Ask for time off"], ["/app/schedule?intent=swap", "Swap or give away a shift"], ["/app/my-time?view=corrections&amp;edit=new", "Fix my time"], ["/app/my-pay", "See your pay statement"]];
     // The Direction B card (the one an Employee sees) and the kit rows carry the same jobs.
     expect(rowLinks(out, "b-help-how")).toEqual(jobs);
     expect(rowLinks(out, "help-how")).toEqual(jobs);
@@ -98,7 +98,7 @@ it("gives an Employee or Lead their own How to jobs, following the company's mod
     expect(out).not.toContain("Add an employee");
     fixture.payroll = false; fixture.modules = { timeOff: false, marketplace: false, updates: true, payStatements: true, breaks: true };
     out = renderToStaticMarkup(await HelpPage());
-    expect(rowLinks(out, "b-help-how")).toEqual([["/app/schedule", "Confirm your schedule"], ["/app/my-time?view=corrections&amp;edit=new", "Fix a missed punch"]]);
+    expect(rowLinks(out, "b-help-how")).toEqual([["/app/schedule", "Confirm your schedule"], ["/app/my-time?view=corrections&amp;edit=new", "Fix my time"]]);
   }
 });
 it("keeps the rest of Help when the How to reads fail", async () => {

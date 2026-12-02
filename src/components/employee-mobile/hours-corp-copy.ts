@@ -53,7 +53,7 @@ export const copy = {
     // src/components/employee-mobile/hours-corp.tsx:97
     noTimeRecordedYetThisWeek: "No time recorded yet this week",
     // src/components/employee-mobile/hours-corp.tsx:98
-    fixAMissedPunch: "Fix a missed punch",
+    fixAMissedPunch: "Fix my time",
     // src/components/employee-mobile/hours-corp.tsx:101
     hoursIncludeBreaks: "Hours include breaks.",
     // src/components/employee-mobile/hours-corp.tsx:109
@@ -369,7 +369,7 @@ export const copy = {
     // src/components/employee-mobile/hours-corp.tsx:97
     noTimeRecordedYetThisWeek: "Todavía no hay tiempo registrado esta semana",
     // src/components/employee-mobile/hours-corp.tsx:98
-    fixAMissedPunch: "Corregir un ponche",
+    fixAMissedPunch: "Corregir mi tiempo",
     // src/components/employee-mobile/hours-corp.tsx:101
     hoursIncludeBreaks: "Las horas incluyen los descansos.",
     // src/components/employee-mobile/hours-corp.tsx:109

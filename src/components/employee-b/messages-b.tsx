@@ -30,6 +30,7 @@ import {Dotted} from './parts';
 import {ACCOUNT_LOCALE, accountCopy, type AccountCopy, type AccountLang} from './account-copy';
 import {updateAuthorContext} from '../communication-copy';
 import {usePortalLang} from '@/lib/i18n/portal-lang';
+import {usePresentation} from '../presentation-context';
 import './account.css';
 
 /* Employee phones, Direction B: Notifications, Updates, an update and Write an update (mock e-notifications,
@@ -140,6 +141,8 @@ export type NotificationsBList = {items: EmployeeNotificationItem[]; partial: bo
  * with a grey icon for its kind (an update that needs you is amber), its time and a teal dot while unread. */
 export function EmployeeNotificationsB({settingsHref, list, recovery, returnHref, status, pager, opening, openError}: Shared & {settingsHref?: string; list?: NotificationsBList | null}) {
   const lang = usePortalLang(), A = accountCopy(lang), c = A.common, t = A.messages;
+  // W1-G (Dec 2, 2026): the empty line promises pay notices only while pay tools are on.
+  const payTools = usePresentation().modules.payStatements;
   const zone = list?.timeZone ?? 'UTC', at = list?.now ?? new Date();
   const unread = list ? list.items.filter(item => item.reviewState === 'unread').length : 0;
   const limited = Boolean(list && (list.partial || list.more || list.hasNewer));
@@ -194,7 +197,7 @@ export function EmployeeNotificationsB({settingsHref, list, recovery, returnHref
             : <Fragment key={fold.key}><FoldRow id={`b-fold-${group.name.toLowerCase()}-${fold.items[0].id}`} items={fold.items} zone={zone} earlier={group.name === 'Earlier'} open={!!opened[fold.key]}
                 onToggle={() => setOpened(current => ({...current, [fold.key]: !current[fold.key]}))}/>{opened[fold.key] ? fold.items.map(item => notificationRow(item, group.name, true)) : null}</Fragment>)}</ul>
         </BCard>) : <BCard><div className="eb-empty"><BIcon tone="grey"><BellIcon weight="bold" /></BIcon><b>{list.tab === 'unread' ? (limited ? t.noUnreadHere : t.caughtUp) : list.partial ? t.nothingConfirmed : t.noNotifications}</b>
-          <span>{list.tab === 'unread' && !limited ? t.noUnread : list.partial ? t.partialEmpty : t.willShow}{list.more ? t.olderItems : ''}</span></div></BCard>}
+          <span>{list.tab === 'unread' && !limited ? t.noUnread : list.partial ? t.partialEmpty : payTools ? t.willShow : t.willShowNoPay}{list.more ? t.olderItems : ''}</span></div></BCard>}
       </> : null}
       <Pager pager={pager} />
       {opening ? <p className="b-sr" role="status">{t.opening}</p> : null}
@@ -219,13 +222,15 @@ export function EmployeeUpdatesB({list, notice, recovery, returnHref, status, pa
     && row.item.title.toLocaleLowerCase().includes(list.search.trim().toLocaleLowerCase())) : [];
   const confirm = matches.filter(row => row.required), earlier = matches.filter(row => !row.required);
   const narrowed = !!list && (!!list.search || list.filter !== 'all');
+  // W1-G (Dec 2, 2026): no search or Show over an empty list; kept while older pages exist or a search is set.
+  const tools = !!list && (rows.length > 0 || list.more || narrowed);
   return <BScreen back>
     {/* Write an update is the band's action at every width (review B6, NV-166), never a row under the read items. Phase 4
       * (EM-021): the glass pill at every width, since writing is a secondary action for an hourly employee and the page's
       * one filled button is Acknowledge. The pencil means compose everywhere. */}
     <BHero back={{href: '/app/more', label: A.common.more}} title={t.updates} titleId="b-updates-title"
       right={list ? <Link className="b-btn b-btn--glass eb-write" href="/app/updates/compose" onClick={list.onCompose}><PencilSimpleIcon size={16} weight="bold" aria-hidden="true" />{t.write}</Link> : undefined}>
-      {list ? <div className="eb-tools">
+      {tools && list ? <div className="eb-tools">
         <label className="b-search b-glass eb-tools__search"><MagnifyingGlassIcon size={18} weight="bold" aria-hidden="true" /><span className="b-sr">{t.search}</span>
           <input id="b-updates-search" type="search" maxLength={120} value={list.search} onChange={event => list.onSearch(event.target.value)} autoComplete="off" placeholder={t.searchPlaceholder} /></label>
         <label className="eb-select b-glass"><span className="b-sr">{t.show}</span><span className="eb-select__v" aria-hidden="true">{t.filter[list.filter]}</span>

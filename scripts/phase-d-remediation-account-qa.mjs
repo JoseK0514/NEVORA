@@ -22,7 +22,7 @@ const q=(text,values=[])=>app.database.executor.query({text,values});
 const headers=()=>({'X-Nevora-Time-Correction':'1',Origin:app.url,'Content-Type':'application/json'});
 const local=instant=>Temporal.Instant.from(instant).toZonedDateTimeISO('America/Puerto_Rico').toPlainDateTime().toString().slice(0,16);
 async function record(name,fn){activeCase=name;let observations={};try{await fn(v=>Object.assign(observations,v));results.push({name,result:'PASS',observations});}catch(e){results.push({name,result:'FAIL',observations,error:String(e.stack??e)});}await writeFile(dir+'/report.json',JSON.stringify({checkpoint,tree,sourceClean,results,consoleErrors,runtimeErrors},null,2));console.log(name+': '+results.at(-1).result);}
-// Managers stay on the 390px phone. Employees use corporate Time (Release 1) at 768px: "Fix a missed punch" opens the Fix my
+// Managers stay on the 390px phone. Employees use corporate Time (Release 1) at 768px: "Fix my time" opens the Fix my
 // time sheet, which sends through the saveEmployeeHoursCorrection Server Action and keeps one exact-operation recovery
 // ("Check submission status") while the outcome is unconfirmed. Its Day field offers the last 31 days, so these
 // browser-driven missed shifts use recent business dates.

@@ -39,6 +39,9 @@ it('says where requests are when nothing is new, and keeps the state card in the
   expect(owner).toContain('href="/app/requests/hub"');
   expect(owner).toContain('Review team requests');
   expect(owner).not.toContain('Requests from your team are in Things to do.');
+  // W1-G (Dec 2, 2026): the Owner's "Nothing new" says what will show here; the Manager keeps its own line.
+  expect(owner).toContain('Nothing new');expect(owner).toContain('Reminders about open shifts, requests and availability will show here.');
+  expect(render(ready([]))).not.toContain('Reminders about open shifts');
   expect(render(ready([]))).toContain('Requests from your team are in Things to do.');
   expect(render(ready([]))).toContain('href="/app/inbox"');
   expect(render({state: 'unavailable', reason: 'read_failed'})).toContain('Notifications didn’t load');

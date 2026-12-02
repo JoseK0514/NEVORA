@@ -26,7 +26,7 @@ export function taskGroupHeading(type:ActionItem['type'],count:number,title:stri
   case 'AVAILABILITY_MISSING':return `${plural(count,'employee hasn’t','employees haven’t')} submitted availability`;
   case 'ACKNOWLEDGEMENT_MISSING':return `${plural(count,'employee hasn’t','employees haven’t')} acknowledged the schedule`;
   case 'TIME_OFF':return plural(count,'time-off request','time-off requests');
-  case 'CALLOUT':return plural(count,'unable-to-work request','unable-to-work requests');
+  case 'CALLOUT':return plural(count,'can’t-work request','can’t-work requests');
   case 'EXCHANGE':return plural(count,'shift request','shift requests');
   case 'TARGET_MISSING':return plural(count,'weekly hour target missing','weekly hour targets missing');
   case 'HOURS_REVIEW':return `${plural(count,'employee','employees')} outside their hour target`;
