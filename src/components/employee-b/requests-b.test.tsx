@@ -163,3 +163,13 @@ it.each(['all','decided'])('keeps the %s time-off list when opening and cancelli
   expect(page('list')).toContain('href="/app/requests?tab=new&amp;filter='+filter+'"');
   expect(page('new')).toContain('href="/app/requests?filter='+filter+'"');
 });
+
+it('puts Decided and Shift requests in one column box, so the desktop Waiting card spans no empty rows (Wave 2, finding 41)', () => {
+  const decided = [{key: 'd1', href: '/app/requests/d1', kind: 'timeOff' as const, title: 'Time off', sub: 'Tue, Nov 3', chip: {tone: 'green' as const, text: 'Approved'}}];
+  const both = renderToStaticMarkup(<RequestsHubB sub="s" newHref={null} forManager={false} waiting={[]} decided={decided} shiftRequests/>);
+  const side = both.slice(both.indexOf('class="eb-reqside"'));
+  expect(side.indexOf('id="b-requests-decided"')).toBeGreaterThan(0);
+  expect(side.indexOf('eb-shiftreq')).toBeGreaterThan(side.indexOf('id="b-requests-decided"'));
+  expect(both.indexOf('id="b-requests-waiting"')).toBeLessThan(both.indexOf('class="eb-reqside"'));
+  expect(renderToStaticMarkup(<RequestsHubB sub="s" newHref={null} forManager={false} waiting={[]} decided={[]}/>)).not.toContain('eb-reqside');
+});

@@ -29,6 +29,7 @@ import {CaretRightIcon} from '@phosphor-icons/react/dist/ssr/CaretRight';
 import { CorpBody,CorpButton,CorpButtonLink,CorpCard,CorpLink,CorpNav,CorpPage,CorpRow,CorpRows,CorpTitle } from './corp/corp';
 import './reports-corp.css';
 import {scheduledDays,unpublishedWeeks} from '@/lib/reports/scheduled-days';
+import {isCompared,planComparison,type PlanGap} from '@/lib/reports/plan-gap';
 import {reviewCopy} from './review-details/copy';
 import {usePortalLang} from '@/lib/i18n/portal-lang';
 import {REPORTS_COPY,type ChangeEvent,type ChangeWhat,type ReportMode,type ReportState,type ReportsCopy} from './reports-messages';
@@ -308,6 +309,26 @@ function RequestCount({title,basis,empty,requests,copy:c}:{title:string;basis:st
  </details>;
 }
 
+/** Wave 2 (Dec 2, 2026; findings 18 and 54): "6 h under plan", or why the plan can't be compared. Never a zero or a
+ * guessed difference; the in-progress period says the comparison stops at yesterday. */
+const gapWords=(gap:PlanGap,c:ReportsCopy,soFar=false)=>{
+ if(!isCompared(gap))return c.planNotCompared[gap.state];
+ const words=gap.state==='on'?c.onPlan:gap.state==='over'?c.overPlan(spoken(BigInt(gap.minutes)*MINUTE_NS)):c.underPlan(spoken(BigInt(gap.minutes)*MINUTE_NS));
+ return soFar?c.throughYesterday(words):words;
+};
+
+/** Each person's recorded time against the published plan (the printed report's table, on the screen), closed by
+ * default like the request counts. */
+function PlanByPerson({people,soFar,copy:c}:{people:ReturnType<typeof planComparison>['people'];soFar:boolean;copy:ReportsCopy}){
+ return <details className="c-ins__request-count c-ins__by-person">
+  <summary><span>{c.byPerson}</span><strong className="c-num">{people.length.toLocaleString(c.locale)}</strong><CaretDownIcon className="c-ic c-ic--s" weight="bold" aria-hidden="true"/></summary>
+  <p>{soFar?c.byPersonBasisSoFar:c.byPersonBasis}</p>
+  <CorpRows>{people.map(person=><li key={person.employeeId}><CorpRow title={person.name??c.formerEmployee}
+   detail={c.personRecorded(spoken(BigInt(person.recordedNanoseconds)))}
+   value={isCompared(person.gap)?gapWords(person.gap,c):c.personNotCompared}/></li>)}</CorpRows>
+ </details>;
+}
+
 export function CorpReportsView({report,state,period,onRetry,padWeek=false}:{report:PeriodReports|null;state:State;period?:Period;padWeek?:boolean;onRetry?:()=>void}){
  const {c,rv:t}=useCopy(),locale=c.locale;
  const spanish = locale === 'es-PR';
@@ -323,6 +344,7 @@ export function CorpReportsView({report,state,period,onRetry,padWeek=false}:{rep
    {state==='access_lost'?<CorpButtonLink href="/login" kind="secondary" size="md">{c.signIn}</CorpButtonLink>:null}</CorpBody></CorpCard>;
  }
  const recorded=BigInt(report.summary.recordedNanoseconds);
+ const comparison=planComparison(report);
  const callouts=report.callouts.filter(request=>request.status!=='CANCELLED');
  const days=wholeWeek(recordedByDay(report),report.period,padWeek);
  // Phase 4 (U09, OW-026): the published schedule's time per day, behind each day's recorded bar. Sparse: a day in a
@@ -339,8 +361,10 @@ export function CorpReportsView({report,state,period,onRetry,padWeek=false}:{rep
  const planBars=!!days&&days.some(day=>planMinutes(day.date)>0);
  const named=(dates:string[])=>dates.length<=3?dates.map(date=>dayLabel(date,locale)).join(', '):c.days(dates.length);
  return <>
+  {/* Wave 2 (findings 18, 40, 54): the card leads with the answer, "83 h 42 min recorded · 6 h under plan". */}
   <CorpCard id="ins-labor" label={c.recordedIncludingBreaks} footer={<CorpLink href={timecardsHref(report.period)}>{c.reviewTimecards}</CorpLink>}>
-   <div className="c-ins__labor"><b className="c-num">{spoken(recorded)}</b></div>
+   <p className="c-ins__labor"><b className="c-num">{spoken(recorded)}</b> <span className="c-num">{`${c.recordedWord} · ${gapWords(comparison.total,c,comparison.through==='yesterday')}`}</span></p>
+   {comparison.people.length&&(isCompared(comparison.total)||comparison.total.state==='unconfirmed')?<PlanByPerson people={comparison.people} soFar={comparison.through==='yesterday'} copy={c}/>:null}
   </CorpCard>
   <CorpCard id="ins-requests" ariaLabel={c.requestActivity}>
    <RequestCount title={c.peopleCalledOff} basis={c.calledOffBasis} empty={c.noCalloutsInPeriod} requests={callouts} copy={c}/>

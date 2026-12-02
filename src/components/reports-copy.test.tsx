@@ -142,7 +142,8 @@ it.each(['en', 'es'] as const)('counts distinct people and lists the records for
  }
  expect(html).toContain(c.timeOffSubmittedBasis);
  expect(html).toContain('Santurce');
- expect(html.match(/>Ana Rivera</g)).toHaveLength(4);
+ // Two call-offs, two time-off requests, and the "By person" plan row (Wave 2).
+ expect(html.match(/>Ana Rivera</g)).toHaveLength(5);
  expect(html).not.toContain('Cancelled person');
  expect(html).not.toContain(c.approvedTimeOffDates);
 });
@@ -170,4 +171,41 @@ it.each(['en','es'] as const)('keeps a phone Export action and one shared CSV/PD
  expect(nav).toContain(REPORTS_COPY[lang].export);
  expect(html.match(/id="report-export-menu"/g)).toHaveLength(1);
  expect(html).toContain(REPORTS_COPY[lang].downloadCsv);expect(html).toContain(REPORTS_COPY[lang].printPdf);
+});
+
+/* Wave 2 (Dec 2, 2026; findings 18 and 54): the first card leads with the answer. */
+describe('Insights answer line', () => {
+ const plain = (node: ReactNode, lang: 'en' | 'es' = 'en') => renderToStaticMarkup(<PortalLangProvider lang={lang}>{node}</PortalLangProvider>).replace(/[\u00a0\u202f]/g, ' ');
+ const shift = (id: string, date: string, startTime: string, endTime: string) => ({ id, employeeId: 'E1', locationId: 'L1', locationName: 'Condado', positionId: null, positionName: null, date, startTime, endTime, revisionId: 'R1', revisionNumber: 1, isCalloutApproved: false });
+ const source = (overrides: Record<string, unknown> = {}) => projectReports({ workspaceId: 'W1', timeZone: 'America/Puerto_Rico', observedAt: '2026-10-05T12:00:00Z', period,
+  cards: [{ source: card, sourceHash: 'a'.repeat(32), revision: 0, state: 'DRAFT', history: [] }], schedules: [shift('S1', day, '08:00', '18:00')], requests: [], changes: [], publications: [], attendanceSources: [], publishedWeeks: ['2026-09-14', '2026-09-21'], ...overrides });
+
+ it.each([['en', '8 h recorded · 2 h under plan'], ['es', '8 h registrado · 2 h por debajo del plan']] as const)('says recorded and under plan on one line in %s', (lang, line) => {
+  const html = plain(<CorpReportsView report={source()} state="ready" />, lang);
+  expect(html).toContain('<p class="c-ins__labor"><b class="c-num">8 h</b> <span class="c-num">' + line.slice(4) + '</span></p>');
+  expect(html).toContain(REPORTS_COPY[lang].byPerson);
+  expect(html).toContain(REPORTS_COPY[lang].underPlan('2 h'));
+ });
+ it('says over plan without a plus sign', () => {
+  expect(plain(<CorpReportsView report={source({ schedules: [shift('S1', day, '08:00', '14:00')] })} state="ready" />)).toContain('recorded · 2 h over plan');
+ });
+ it.each(['en', 'es'] as const)('names a missing plan in %s and shows no difference or zero', lang => {
+  const html = plain(<CorpReportsView report={source({ publishedWeeks: [] })} state="ready" />, lang);
+  expect(html).toContain(REPORTS_COPY[lang].planNotCompared.unpublished);
+  expect(html).not.toContain(REPORTS_COPY[lang].byPerson);
+  expect(html).not.toMatch(/0 min (under|over) plan|por (debajo|encima) del plan/);
+ });
+ it('compares this week so far through yesterday only', () => {
+  const week = { startDate: '2026-09-21', endDate: '2026-09-23' };
+  const report = projectReports({ workspaceId: 'W1', timeZone: 'America/Puerto_Rico', observedAt: '2026-09-23T15:00:00Z', period: week,
+   cards: [{ source: { ...card, ...week }, sourceHash: 'a'.repeat(32), revision: 0, state: 'DRAFT', history: [] }],
+   schedules: [shift('S1', day, '08:00', '18:00'), shift('S2', '2026-09-23', '08:00', '17:00')], requests: [], changes: [], publications: [], attendanceSources: [], publishedWeeks: ['2026-09-21'] });
+  const html = plain(<CorpReportsView report={report} state="ready" padWeek />);
+  expect(html).toContain('8 h</b> <span class="c-num">recorded · 2 h under plan through yesterday</span>');
+  expect(html).toContain(REPORTS_COPY.en.byPersonBasisSoFar);
+ });
+ it('never counts late clock-ins (Jose, Dec 2: not until the early clock-in rule has shipped)', () => {
+  const html = plain(<CorpReportsView report={source()} state="ready" />);
+  expect(html).not.toMatch(/late clock|Late clock/i);
+ });
 });
