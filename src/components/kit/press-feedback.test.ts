@@ -40,7 +40,8 @@ describe('tap response styles', () => {
   it('reads the marks without :has() and animates nothing (same-build A/B, Dec 2, 2026)', () => {
     const block = motion.slice(motion.indexOf('Tap response (Dec 2, 2026, Jose)'));
     const rules = block.split('\n').filter(line => !line.trim().startsWith('*') && !line.trim().startsWith('/*'));
-    expect(rules.join('\n')).not.toMatch(/:has\(|transition|animation|scale/);
+    expect(rules.join('\n')).not.toMatch(/:has\(|animation|scale|transition:\s*(?!none\b)\S/);
+    expect(rules.join('\n')).toMatch(/::before \{ background: var\(--b-teal-50\) !important; opacity: 1 !important; transform: none !important; transition: none !important; \}/);
   });
   it('runs the progress bar for an opening link too', () => {
     expect(shell).toContain('.c-progress[data-run] { animation: c-progress-in 1ms linear 300ms both; }');
