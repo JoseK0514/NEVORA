@@ -339,6 +339,9 @@ html body .app-shell[data-nv-b] :is(.b-glass, .b-btn--glass, nav.c-pay-tabs, nav
 :is(#c-root, html) body .app-shell[data-nv-b] .b-statecard__main > :is(.b-statecard__t, .b-statecard__s) { max-width: 100%; overflow-wrap: break-word; }
 :is(#c-root, html) body .app-shell[data-nv-b] .b-statecard :is(.b-state-actions, .b-closed-actions) { max-width: 100%; }
 :is(#c-root, html) body .app-shell[data-nv-b] .b-statecard :is(.b-btn, .b-closed-also) { max-width: 100%; white-space: normal; text-align: center; }
+/* Wave 3 (finding 27): on the switched-off page "Back to Home ›" can be the card's only action. Its -8px start margin (which
+ * lines its text up with the sentence) shrinks the fit-content row by 8px, so a 100% cap wrapped the "›" onto its own line. */
+:is(#c-root, html) body .app-shell[data-nv-b] .cm-module-off .b-statecard .b-closed-also { max-width: none; }
 :is(#c-root, html) body .app-shell[data-nv-b] .b-statecard__s { margin: 0; font-size: var(--b-fs-body-sm); line-height: var(--b-lh-body-sm); color: var(--b-ink2); }
 :is(#c-root, html) body .app-shell[data-nv-b] .b-statecard__main > .b-btn { margin-top: 10px; min-height: var(--b-btn-h); padding: 0 18px; font-size: var(--b-fs-body-sm); line-height: var(--b-lh-body-sm); }
 :is(#c-root, html) body .app-shell[data-nv-b] .b-spin { display: block; width: 20px; height: 20px; border-radius: 50%; border: 2.5px solid currentColor; border-right-color: transparent; }

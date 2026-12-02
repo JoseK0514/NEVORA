@@ -172,6 +172,9 @@ const initialsOf=(name:string)=>name.split(/\s+/).filter(Boolean).slice(0,2).map
 const roleOf=(card:Timecard)=>card.entries.find(entry=>entry.positionName)?.positionName??null;
 /** UI-9: a draft with nothing recorded and nothing to review folds into one "no time yet" row. */
 const noTime=(item:TimecardItem)=>!needsReview(item)&&!isApproved(item)&&!item.card.entries.length&&!item.history.length&&item.card.recordedNanoseconds==='0';
+/** The period can be empty in an established workspace, so setup needs explicit confirmation from the read. */
+export const timecardsFirstRun=(cards:readonly TimecardItem[],actorId:string,viewerIsOwner:boolean,timeClockSetupNeeded?:boolean)=>
+  viewerIsOwner&&timeClockSetupNeeded===true&&cards.length===1&&cards[0].card.employeeId===actorId&&noTime(cards[0]);
 const byName=(a:TimecardItem,b:TimecardItem)=>a.card.employeeName.localeCompare(b.card.employeeName);
 const reviewFirst=(a:TimecardItem,b:TimecardItem)=>Number(needsReview(b))-Number(needsReview(a))||byName(a,b);
 
@@ -742,6 +745,11 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
     // keeps its mode and shows no second control; with no panel on that card, the list's panel carries the note.
     const result=kept??outcomes;
     const showBulk=!!(selected.length||review||result||(pending&&(!busy||checking)&&!mine)||selecting);
+    // Dec 2, 2026 review (#29): one state card with one way on (set up the time clock) in place of the period's figures,
+    // its summary and the one-row table. Select and a set's review never apply: the Owner can't approve their own card.
+    const firstRun=!!ready&&!showBulk&&!selecting&&timecardsFirstRun(cards,actorId,viewerIsOwner===true,data?.state==='ready'&&data.timeClockSetupNeeded===true);
+    const firstRunState=firstRun?<BState kind="empty" silent icon={<ClockIcon weight="bold"/>} title={T.firstRunTitle} line={T.firstRunLine}
+      action={{label:T.firstRunAction,href:'/app/settings/clocker'}}/>:null;
     // The set's result replaces the select panel, so the checkboxes leave with it until Done.
     const picking=selecting&&!result;
     const exclusionShort=(item:TimecardItem)=>{const exclusion=batchExclusion(item,actorId,batchAction);return exclusion?{zero:T.zeroIndividual,self:T.differentManager,issues:T.resolveFirst,state:item.state==='FINALIZED'?M.alreadyFinalized:batchAction==='APPROVE'?M.alreadyApproved:M.approveFirst}[exclusion]:null;};
@@ -831,11 +839,11 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
     // G52 (Nov 23, 2026): a part keeps its date whole (BSegs' keepWhole) but is no longer one unbreakable run, so at 200%
     // text on a 320px phone "Approval opens Mon, Nov 30" wraps after "opens" instead of running off the screen. A part
     // still moves to the next line whole whenever it fits there.
-    const subtitle=<BSegs parts={ready?[rangeText(period),T.people(cards.length),folded&&cards.length?T.approvalOpens(approveFrom(period)):null]:[rangeText(period)]}/>;
+    const subtitle=<BSegs parts={ready&&!firstRun?[rangeText(period),T.people(cards.length),folded&&cards.length?T.approvalOpens(approveFrom(period)):null]:[rangeText(period)]}/>;
     // G89 (Nov 23, 2026): on phones the Team card's title carries the count ("Team 12"), so the band says the week (and
     // when approval opens) without "12 people"; with no Team card the count stays in the band.
-    const phoneSubtitle=ready&&cards.length?<BSegs parts={[rangeText(period),folded?T.approvalOpens(approveFrom(period)):null]}/>:subtitle;
-    const summary=ready&&cards.length&&!showBulk&&!folded?<CorpCard as="div" ariaLabel={T.periodOverview}>
+    const phoneSubtitle=ready&&cards.length&&!firstRun?<BSegs parts={[rangeText(period),folded?T.approvalOpens(approveFrom(period)):null]}/>:subtitle;
+    const summary=ready&&cards.length&&!showBulk&&!folded&&!firstRun?<CorpCard as="div" ariaLabel={T.periodOverview}>
       <div className="c-card__body">
         <div className="c-tc-sum"><b>{summaryTitle}</b>
           {!open&&approvalEligible.length?<CorpButton size="md" onClick={beginApproval}>{T.approveReady(Math.min(approvalEligible.length,100))}</CorpButton>:null}</div>
@@ -902,13 +910,13 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
             {key:'last',label:lastWeekLabel,current:periodName==='Last week',onSelect:()=>{if(!paused&&!busy&&!pending)goTo(lastWeek);}},
             {key:'earlier',label:T.earlier,current:periodName===null,aria:periodName===null?T.earlierAria(rangeText(period)):T.earlierWeeks,onSelect:()=>{if(!paused&&!busy&&!pending)goTo(shiftPeriod(periodName===null?period:lastWeek,-1));}},
           ]}/>
-          <BLive label={T.thisPeriod} items={[
+          {firstRun?null:<BLive label={T.thisPeriod} items={[
             {label:T.recorded,value:ready?recordedWhole:'—'},
             // BR-2: the tile names the step under way. Approved counts up first; once every card is approved it counts Finalized.
             {label:allApproved?T.finalized:T.approved,value:ready?allApproved?finalizedCount:approvedCount:'—',small:ready&&cards.length?`/${cards.length}`:undefined},
             // Closing F1 (NV-006): Attention filters the list to the timecards it counts (each has an amber chip).
             {label:T.attention,dot:attention?'warn':undefined,value:ready?attention:'—',...(ready&&attention?{onSelect:()=>setAttentionOnly(on=>!on),pressed:attentionOnly,aria:attentionOnly?T.attentionShowing(attention):T.attentionShow(attention)}:{})},
-          ]}/>
+          ]}/>}
         </BHero>
         <BStack>
           {waitingFacts?<BCard id="b-tc-waiting" label={T.readyToApprove}><BList label={T.readyToApprove}>
@@ -919,16 +927,16 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
           {nextStep?<BCard label={T.nextStep}><BList label={T.nextStep}>
             <BRow href={nextStep.href??undefined} lead={<BDoneMark still/>} title={nextStep.title} sub={nextStepWhy}/>
           </BList></BCard>:null}
-          {ready&&!open&&zeroEligible.length?<BCard title={approvalEligible.length?T.zeroReview:T.noRecordedApproval}><p className="b-state">{T.zeroIndividualCount(zeroEligible.length)}</p></BCard>:null}
+          {!firstRun&&ready&&!open&&zeroEligible.length?<BCard title={approvalEligible.length?T.zeroReview:T.noRecordedApproval}><p className="b-state">{T.zeroIndividualCount(zeroEligible.length)}</p></BCard>:null}
           {/* Phase 9 (spec 3.4): timecards waiting for this person's approval lead with the timecards' Clock in amber (it was a
             * teal Check, the "done" glyph). */}
-          {ready&&cards.length&&!open&&approvalEligible.length?<BCard label={T.readyToApprove}><div className="b-notice"><BIcon tone="amber"><ClockIcon weight="bold"/></BIcon>
+          {firstRun?null:ready&&cards.length&&!open&&approvalEligible.length?<BCard label={T.readyToApprove}><div className="b-notice"><BIcon tone="amber"><ClockIcon weight="bold"/></BIcon>
             <span className="b-notice__tx"><span className="b-notice__t">{T.toApprove(Math.min(approvalEligible.length,100))}</span><span className="b-notice__s">{/* Review B2 (NV-006): every count names its week. Gate check (Nov 23, 2026): whole parts (BSegs), so at 320px the
               * line breaks after the week, never inside it ("Nov 16– / 22"). */}<BSegs parts={[rangeText(period),attention?T.needFirst(attention):T.recordedTotal(recordedTotal)]}/></span></span>
             <BButton onClick={beginApproval}>{T.review}</BButton></div></BCard>
           :ready&&cards.length&&open&&approvedCount?<BCard label={T.approval}><div className="b-notice"><span className="b-notice__tx"><span className="b-notice__t">{summaryTitle}</span><span className="b-notice__s">{T.canApproveRest(approveFrom(period))}</span></span></div></BCard>:null}
           
-          {ready&&cards.length?<BCard id="b-tc-team" title={attentionShown?T.needsAttention:T.team} count={attentionShown?phoneRows.length:cards.length}
+          {firstRun?<BCard id="b-tc-first-run">{firstRunState}</BCard>:ready&&cards.length?<BCard id="b-tc-team" title={attentionShown?T.needsAttention:T.team} count={attentionShown?phoneRows.length:cards.length}
             chip={attentionShown?<button type="button" className="b-card__a" onClick={()=>setAttentionOnly(false)}>{T.showAll}</button>:undefined}>
             <BList label={attentionShown?T.timecardsNeedingAttention:T.timecardsInPeriod}>{phoneRows.map(item=>{
               const id=item.card.employeeId,name=item.card.employeeName,row=rowCue(item),hours=noTime(item)?'':compactHours(item.card.recordedNanoseconds),tone=toneOf(item);
@@ -1012,7 +1020,7 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
           {summary}
           {bulkPanel}
           {/* Copy table 39: the card lists the whole team, so no See all. */}
-          {ready&&cards.length?<CorpCard id="tc-team" label={T.teamCount(cards.length)}>
+          {firstRun?<CorpCard as="div" id="tc-first-run">{firstRunState}</CorpCard>:ready&&cards.length?<CorpCard id="tc-team" label={T.teamCount(cards.length)}>
             <ul className="c-rows" aria-label={T.timecardsInPeriod}>
             {picking?<li><label className="c-row c-row--one c-tc-pick"><input type="checkbox" className="c-tc-box" aria-label={T.selectAllEligibleLabel} checked={allEligible} disabled={locked||!eligible.length} onChange={e=>selectAll(e.target.checked)}/>
               <span className="c-row__main"><span className="c-row__title c-row__title--b">{T.selectAllEligible}</span></span><span className="c-row__value">{Math.min(eligible.length,100)}</span></label></li>:null}
@@ -1050,7 +1058,7 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
         {nextStepCard}
         {summary}
         {bulkPanel}
-        {ready&&cards.length?<section className="c-card c-tc-tablecard" aria-label={T.timecards}>
+        {firstRun?<CorpCard as="div" id="tc-first-run">{firstRunState}</CorpCard>:ready&&cards.length?<section className="c-card c-tc-tablecard" aria-label={T.timecards}>
           <div className="c-card__head c-tc-tabs" role="group" aria-label={T.show}>
             {/* Review includes approved cards still awaiting finalization. The space keeps "All" and its count two words for
               * tools that read the drawn text against the name ("All, 12"); the flex row draws no gap for it. */}

@@ -26,6 +26,8 @@ const en = {
   inactiveCount: (n: number) => `Inactive (${n})`, inactivePeopleLabel: (people: string) => `Inactive ${people}`,
   teamTools: 'Team tools',
   updatingEmployees: 'Updating employees…',
+  // Dec 2, 2026 review (#29, #31, W1-E): Team while the Owner is the only person.
+  firstRunTitle: 'It’s just you so far', firstRunLine: 'Add the people who work with you to schedule them and see their hours.',
   // Edit employee (employee-core-profile-form.tsx)
   editProfile: 'Edit profile', profileSaved: 'Your profile is updated.', savingProfile: 'Saving…', editEmployee: 'Edit employee', done: 'Done', cancel: 'Cancel', save: 'Save',
   savedTitle: (name: string) => `${name || 'Employee'}’s details saved`,
@@ -87,6 +89,7 @@ const es: typeof en = {
   inactiveCount: (n: number) => `Inactivos (${n})`, inactivePeopleLabel: (people: string) => `${people} inactivos`,
   teamTools: 'Herramientas del equipo',
   updatingEmployees: 'Actualizando empleados…',
+  firstRunTitle: 'Por ahora solo estás tú', firstRunLine: 'Añade a las personas que trabajan contigo para programarlas y ver sus horas.',
   editProfile: 'Editar perfil', profileSaved: 'Tu perfil está actualizado.', savingProfile: 'Guardando…', editEmployee: 'Editar empleado', done: 'Listo', cancel: 'Cancelar', save: 'Guardar',
   savedTitle: (name: string) => `Se guardaron los datos de ${name || 'empleado'}`,
   savedLineBonus: 'Las horas del bono de Navidad muestran los datos guardados.', savedLine: 'Su perfil muestra los datos guardados.', openProfile: 'Abrir perfil',

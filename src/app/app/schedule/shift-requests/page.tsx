@@ -11,9 +11,11 @@ import {CorpPage} from '@/components/corp/corp';
 import {BHero, BScreen, BStack} from '@/components/owner-b/b-kit';
 import {EmployeePlanRequests, EmployeePlanRequestsUnavailable} from '@/components/employee-plan-requests';
 
+/* Wave 3 (finding 23, Jose, Dec 2, 2026): the Schedule row that opens this page is "Extra shifts" (it was a second
+ * "Shift requests", the Requests card's name for Pick up and swap), so the page takes the same name. The URL is unchanged. */
 const copy={
-  en:{title:'Shift requests',schedule:'Schedule',description:'Approved shifts appear on your schedule once they’re published.'},
-  es:{title:'Solicitudes de turnos',schedule:'Horario',description:'Los turnos aprobados aparecen en tu horario cuando se publican.'},
+  en:{title:'Extra shifts',schedule:'Schedule',description:'Approved shifts appear on your schedule once they’re published.'},
+  es:{title:'Turnos extra',schedule:'Horario',description:'Los turnos aprobados aparecen en tu horario cuando se publican.'},
 } as const;
 
 export default async function ShiftRequestsPage({searchParams}:{searchParams:Promise<{rosterReturn?:string}>}) {

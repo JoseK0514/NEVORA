@@ -21,7 +21,9 @@ const inFilter = (filter: Filter, state: TeamState | null) => filter === "all" |
  * matches. The filters wait for the live read, so nothing is ever counted as "Off" before it is known. */
 /** Jose (Nov 23, 2026: each count once), for every role (gaps G24): the title already says the total, so All carries no
  * count; the clocked-in count is the filter's alone. */
-export function TeamDeskPeople({ rows, limit, peopleLabel }: { rows: TeamDeskRow[]; limit?: number; peopleLabel: string }) {
+export function TeamDeskPeople({ rows, limit, peopleLabel, filters = true }: { rows: TeamDeskRow[]; limit?: number; peopleLabel: string;
+  /** Dec 2, 2026 review (#29): no status filters while the Owner is the only person (the Team first-run card). */
+  filters?: boolean }) {
   const live = useTeamLive();
   const t = TEAM_COPY[usePortalLang()];
   const [selectedFilter, setFilter] = useState<Filter>("all");
@@ -34,7 +36,7 @@ export function TeamDeskPeople({ rows, limit, peopleLabel }: { rows: TeamDeskRow
   const listed = filter === "all" && limit ? shown.slice(0, limit) : shown;
   return <CorpCard as="div">
     {live.unavailable ? <p className="c-note" role="status">{t.attendanceUnavailable}</p> : null}
-    {live.ready && rows.length ? <BFilters label={t.show} items={[
+    {filters && live.ready && rows.length ? <BFilters label={t.show} items={[
       { key: "all", label: t.all, current: filter === "all", onSelect: () => setFilter("all") },
       { key: "working", label: t.onTheClock, count: count("working"), current: filter === "working", onSelect: () => setFilter("working") },
       { key: "late", label: t.notClockedInFilter, count: count("late"), current: filter === "late", onSelect: () => setFilter("late") },

@@ -448,6 +448,30 @@ rules they name; anything not named stays as approved. Delivered in four waves; 
   switch is the band's glass track with a white thumb. Late clock-ins stay off.
 - **Employee Requests (desktop).** Decided and Shift requests share one right-column box; Waiting spans no rows.
 
+### As built in Wave 3 (Dec 2, 2026)
+
+- **New owners.** While the Owner is alone (Today's team size is 1 or less), open shifts are not counted anywhere: the
+  Home headline, the Open shifts figure, Things to do and the nav badge agree, and the shifts are listed under Later and
+  done as "Open shifts this week" ("Turnos disponibles esta semana"). First-week setup is the first card and stays open
+  on phones until the first schedule is published (replaces Wave 2's fold-after-one-step). Every setup step has a
+  one-line reason. Spanish uses "localidad" for a location in setup copy (voice.md glossary).
+- **Team and Timecards on day one.** While the Owner is the only person, Team shows one state card, "It's just you so
+  far", with Add employee and, when import is on, a quiet "Import a staff list" link; search, location control, status
+  filters and tools are hidden. Timecards for an Owner alone with no time shows "No hours yet" with "Set up the time
+  clock"; the figures strip and approve cards are hidden. Established businesses are unchanged.
+- **Employee "Can't work" and "Swap shift".** Arriving with that intent puts the "Choose the shift" card first under the
+  week (phone and desktop), listing this week's shifts the action applies to; each row opens the existing shift panel.
+  The prompt names the panel's row in quotes and says "Open the shift, then choose …". Requests has a "Can't work a
+  shift" row. The Schedule tab's rows read "Shifts posted by management" (second line "Open shifts you can pick up") and
+  "Extra shifts" ("Turnos extra"; "Ask for shifts in an upcoming week"); the page it opens has the same title.
+- **Switched-off features.** One Direction B page for every switched-off feature and role: band title, one white card
+  with the existing sentences and one "Back to Home" link (Owners also get "Turn it on in Settings").
+- **Time off with no paid option.** No menu; one sentence: "Your workplace doesn't track paid time off in NEVORA. This
+  request won't use a paid balance." The request sends what it sent before.
+- **Help and sign-in.** Common questions add the tablet, wrong-schedule and forgot-to-clock-out answers (Owner only),
+  each ending with a link to the page that fixes it. The owner's activation finish opens /login?activated=1; sign-in
+  focuses the first empty field. Signup calls the ID "Employee ID" ("ID de empleado").
+
 ## Inspection fixes (November 15, 2026)
 
 Source: the Nov 14 inspection, [docs/product/review-2026-11-14](docs/product/review-2026-11-14/README.md), and its fix
@@ -887,7 +911,8 @@ item names the lines it supersedes; line numbers are from the file before this s
     schedule shows the planning week as two parts, each with its schedule week's own label and a way to open it;
     publishing and history keep their Monday weeks.
   - *First-week setup.* Owner Home's setup slot is the five server-confirmed steps with a five-part track: a done step is
-    a green check and "Complete", the next one a teal ring named "Next step", later ones "To do". It reads again when the
+    a green check and "Complete", the next one a teal ring and a teal "Next step" chip, later ones "To do"; each row
+    carries its one-line reason under the title (Wave 3, Dec 2, 2026). It reads again when the
     Owner comes back to the tab. A failed read is "unavailable right now" with Try again, never "nothing to do"; a
     finished setup leaves Home. The older coverage and hour-target items stay in Things to do.
   - *Pay rate.* An Owner-only page under each person (Team › person › Pay rate): rates now by location ("No rate" is

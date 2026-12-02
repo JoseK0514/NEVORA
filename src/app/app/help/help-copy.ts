@@ -1,6 +1,6 @@
 /* Signed-in Spanish (es-rest): the words of Help's own frame (titles, How to, the question titles), in English and Puerto
  * Rico Spanish (docs/design/voice.md). The answers come from the support policy (src/lib/legal) and stay as published. */
-import { POLICY_FACTS } from '@/lib/legal/policies';
+import { POLICY_FACTS, type Inline } from '@/lib/legal/policies';
 
 const en = {
   help: 'Help',
@@ -30,6 +30,23 @@ const en = {
   openBefore: 'Open ',
   helpSomeone: 'Help someone sign in',
   openAfter: ' to verify them and give them a one-time reset link. They never need to share a password or a verification code with you.',
+  // Wave 3 (finding 20, Jose, Dec 2, 2026): the three questions owners hit, each answer ending with the page to open.
+  // Every step names the screen's own words (Clocker PINs, Clock in at, Publish changes, Close open punch).
+  tabletQ: 'The tablet won’t let someone clock in',
+  tabletA: ['Check that they’re typing the Employee ID and PIN you gave them. If they have no PIN or forgot it, open ', {strong: 'Clocker PINs'},
+    ' and set a new one. If the tablet says “Too many attempts”, wait a few minutes. If it still won’t take them, open their page in ', {strong: 'Team'},
+    ' and check that ', {strong: 'Clock in at'}, ' includes that location.'] as Inline[],
+  tabletGo: 'Open Clocker PINs',
+  wrongScheduleQ: 'I published the wrong schedule',
+  wrongScheduleA: ['A published week can’t be taken back, but you can correct it. Open ', {strong: 'Schedule'},
+    ', go to that week and edit or delete the wrong shifts. Your team keeps seeing the published version until you choose ',
+    {strong: 'Publish changes'}, '. Then each person with a change can see it in their schedule.'] as Inline[],
+  wrongScheduleGo: 'Open Schedule',
+  noClockOutQ: 'Someone forgot to clock out',
+  noClockOutA: ['Open ', {strong: 'Timecards'}, ' and open that person’s timecard. Choose ', {strong: 'Close open punch'},
+    ', enter the end time you confirmed with them and a reason, then choose ', {strong: 'Record close'},
+    '. Nothing closes a punch on its own.'] as Inline[],
+  noClockOutGo: 'Open Timecards',
   shiftTimeOffPay: 'Shift, time off or pay',
   askManager: 'Ask your manager',
   reportProblem: 'Report a problem',
@@ -66,6 +83,21 @@ const es: typeof en = {
   openBefore: 'Abre ',
   helpSomeone: 'Ayudar a alguien a iniciar sesión',
   openAfter: ' para verificar a la persona y darle un enlace de un solo uso para restablecer. Nunca tiene que compartir contigo una contraseña ni un código de verificación.',
+  tabletQ: 'La tableta no deja ponchar a alguien',
+  tabletA: ['Confirma que esté escribiendo el ID de empleado y el PIN que le diste. Si no tiene PIN o lo olvidó, abre ', {strong: 'PIN de Clocker'},
+    ' y crea uno nuevo. Si la tableta dice “Demasiados intentos”, espera unos minutos. Si aún no le deja ponchar, abre su página en ', {strong: 'Equipo'},
+    ' y revisa que ', {strong: 'Puede ponchar en'}, ' incluya esa localidad.'],
+  tabletGo: 'Abrir PIN de Clocker',
+  wrongScheduleQ: 'Publiqué el horario equivocado',
+  wrongScheduleA: ['Una semana publicada no se puede retirar, pero sí se puede corregir. Abre ', {strong: 'Horario'},
+    ', ve a esa semana y edita o elimina los turnos equivocados. Tu equipo sigue viendo la versión publicada hasta que elijas ',
+    {strong: 'Publicar cambios'}, '. Entonces cada persona con un cambio lo puede ver en su horario.'],
+  wrongScheduleGo: 'Abrir Horario',
+  noClockOutQ: 'Alguien olvidó ponchar salida',
+  noClockOutA: ['Abre ', {strong: 'Tarjetas de tiempo'}, ' y abre la tarjeta de esa persona. Elige ', {strong: 'Cerrar ponche abierto'},
+    ', escribe la hora de salida que confirmaste con la persona y una razón, y elige ', {strong: 'Guardar cierre'},
+    '. Ningún ponche se cierra solo.'],
+  noClockOutGo: 'Abrir Tarjetas de tiempo',
   shiftTimeOffPay: 'Turnos, días libres o pago',
   askManager: 'Pregúntale a tu gerente',
   reportProblem: 'Reportar un problema',

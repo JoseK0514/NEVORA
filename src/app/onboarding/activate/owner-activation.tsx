@@ -111,7 +111,9 @@ export function OwnerActivation({ lang, workspaceName, signupResumeUrl }: { lang
       <SignupSteps current={3} c={t.progress} />
       <div className="q-fl"><label htmlFor="su-owner-id">{a.idLabel}</label>
         <input id="su-owner-id" className="q-in su-id" value={employeeId} readOnly autoComplete="off" onFocus={event => event.currentTarget.select()} /></div>
-      <Link href="/login" className="q-btn">{a.signIn}</Link>
+      {/* Wave 3 (finding 30, Jose, Dec 2, 2026): as after an employee's activation, sign-in shows the green "account is set
+        up" note and the first-time "Welcome". */}
+      <Link href="/login?activated=1" className="q-btn">{a.signIn}</Link>
     </div>
   </>;
   if (phase === "invalid") return <><SignupHeader title={a.invalidTitle} sub={a.invalidBody} />{backCard}</>;

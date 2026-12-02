@@ -78,7 +78,10 @@ export function ShiftSheetRow({shift, href, closeHref, title, detail, initiallyO
 
 /** Corporate (Release 1, board E-ShiftDetail; Nov 1 upscale S5, S12): the same row and sheet on the corporate kit. The row is a kit row (day in
  * the lead column, hours and place); the sheet shows the shift in full, then Swap, Offer for cover and I can't work. */
-export function ShiftSheetCorpRow({shift, href, closeHref, lead, title, detail, trail, initiallyOpen = false, b}: {shift: ShiftSheetShift; href: string; closeHref: string; lead?: string; title: string; detail: string; trail?: ReactNode; initiallyOpen?: boolean;
+export function ShiftSheetCorpRow({shift, href, closeHref, lead, title, detail, trail, initiallyOpen = false, b, idPrefix = 'shift'}: {shift: ShiftSheetShift; href: string; closeHref: string; lead?: string; title: string; detail: string; trail?: ReactNode; initiallyOpen?: boolean;
+  /** Wave 3 (finding 22): the same shift can have a second row on the page (Schedule's "Choose the shift" card lists it
+   * too), so each row's panel names its title with its own id. */
+  idPrefix?: string;
   /** Direction B (Employee phones): the same row and sheet, drawn as the phone screen's row (day lead, a chip beside the hours, a chevron). */
   b?: {lead: ReactNode; chip?: ReactNode; label?: string; /** The facts line when the caller draws it (Schedule joins a time fact to it on narrow phones); else `detail`. */ sub?: ReactNode}}) {
   const [open, setOpen] = useState(initiallyOpen);
@@ -102,12 +105,12 @@ export function ShiftSheetCorpRow({shift, href, closeHref, lead, title, detail, 
       {/* Board G-E-Schedule: a row with a status pill has no chevron. */}
       {trail ? null : <CaretRightIcon className="c-chev" weight="bold" aria-hidden="true"/>}
     </Link>}
-    <QuietSheet open={open} labelledBy={`shift-${shift.id}-title`} onClose={() => {
+    <QuietSheet open={open} labelledBy={`${idPrefix}-${shift.id}-title`} onClose={() => {
       setOpen(false);
       if (initiallyOpen && window.location.search.includes('shift=')) window.history.replaceState(window.history.state, '', closeHref);
     }}>
       <div className="c-sheet c-esheet" data-corp="">
-        <div className="c-sheet__nav"><span/><h1 className="c-sheet__title" id={`shift-${shift.id}-title`}>{shift.day}</h1><SheetCancel href={closeHref} className="c-sheet__done">{t.done}</SheetCancel></div>
+        <div className="c-sheet__nav"><span/><h1 className="c-sheet__title" id={`${idPrefix}-${shift.id}-title`}>{shift.day}</h1><SheetCancel href={closeHref} className="c-sheet__done">{t.done}</SheetCancel></div>
         <div className="c-card c-sheet__shift c-esheet__card">
           <b className="c-big">{shift.hours}</b>
           <span className="c-sheet__place">{facts}</span>

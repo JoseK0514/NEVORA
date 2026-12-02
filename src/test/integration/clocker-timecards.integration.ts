@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { Temporal } from '@js-temporal/polyfill';
 import { Client } from 'pg';
 import { createPunchFixture } from './clocker-punch-fixture';
+import { createDisposableFoundationDatabase } from './local-postgres';
 import { readTimecards, readTimecardsWithInternalCapture, mutateTimecard, timecardReadSql } from '../../lib/timecards/service';
 import { batchExclusion, reviewTimecards, runReviewedBatch } from '../../lib/timecards/reviewed-batch';
 import { submitTimeCorrection, reviewTimeCorrection } from '../../lib/time-corrections/service';
@@ -64,6 +65,32 @@ const absenceSelection = {employeeId:'c34-a', assignmentId:'BL20-ASSIGNMENT',loc
 const missed = {action:'RECORD',notice:'NONE',noticeAt:null,reason:'Owner confirmed the shift was missed.'} as const;
 const absenceCommand = (item: Awaited<ReturnType<typeof card>>, decision: AbsenceDecision, operationId = randomUUID()) =>
   ({...absenceSelection,operationId,expectedRevision:item.revision,expectedSourceHash:item.sourceHash,decision});
+
+it('keeps time clock setup guidance off an empty week once the solo Owner has recorded time', async () => {
+  await f.db.dispose();
+  const db=await createDisposableFoundationDatabase({mode:'current-runtime'});
+  const q=(text:string)=>db.executor.query({text,values:[]});
+  try {
+    await q(`INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id)
+      VALUES('c34-owner','Solo','Owner','555','OWNER','loc-1');
+      INSERT INTO employee_sessions(token_hash,employee_id,expires_at) VALUES(repeat('a',64),'c34-owner',now()+interval '1 day');
+      INSERT INTO clocker_devices(id,location_id,name,active) VALUES('FIRST-RUN-TABLET','loc-1','Fictional tablet',false)`);
+    const read=async()=>{
+      const next=await readTimecards(owner,period,db.executor);
+      expect(next.state).toBe('ready');
+      if(next.state!=='ready')throw new Error('Expected ready fixture');
+      return parseCurrentTimecards(next,period);
+    };
+    const newCompany=await read();
+    expect(newCompany.timeClockSetupNeeded).toBe(true);
+    expect(newCompany.cards.map(item=>item.card.employeeId)).toEqual(['c34-owner']);
+    await q(`INSERT INTO time_entries(id,employee_id,location_id,device_id,clock_in_at,clock_out_at,status,version)
+      VALUES('FIRST-RUN-OLD-PUNCH','c34-owner','loc-1','FIRST-RUN-TABLET','2026-09-10T12:00:00Z','2026-09-10T20:00:00Z','CLOCKED_OUT',1)`);
+    const established=await read();
+    expect(established.cards[0].card.entries).toHaveLength(0);
+    expect(established.timeClockSetupNeeded).toBeUndefined();
+  } finally { await db.dispose(); }
+});
 
 it('records an Owner-confirmed missed shift, keeps worked time at zero, and reopens review on Undo', async () => {
   await publishMissingShift();

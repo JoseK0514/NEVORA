@@ -117,8 +117,8 @@ it('replaces the empty paid-time menu with one sentence when the company has no 
     expect(html).not.toContain('<select');
     expect(html).toContain('<input type="hidden" name="ptoPolicyId" value=""/>');
     expect(html).toContain(lang === 'en'
-      ? 'Your workplace doesn’t track paid time off in NEVORA, so ask your manager if this time is paid.'
-      : 'Tu trabajo no registra días libres pagados en NEVORA, así que pregúntale a tu gerente si te pagan este tiempo.');
+      ? 'Your workplace doesn’t track paid time off in NEVORA. This request won’t use a paid balance.'
+      : 'Tu trabajo no registra días libres pagados en NEVORA. Esta solicitud no usará un balance pagado.');
     for (const old of ['No paid-time balance', 'No paid-time policies', 'Paid time<', 'Sin usar un balance pagado', 'No hay políticas', 'No se descuenta']) expect(html).not.toContain(old);
     expect(html.toLowerCase()).not.toMatch(/unpaid|no pagad/);
   }

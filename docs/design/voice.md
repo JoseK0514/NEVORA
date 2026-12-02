@@ -77,6 +77,7 @@ Jose, Nov 26, 2026: 'ponche/ponchar' is the one word for a punch; 'espacio de tr
 | Pay document | Pay statement | Comprobante de pago | paycheck, statement |
 | Pay section | Pay (Employee), Payroll (Owner) | Pago, Nómina | Pay statements (as a tab) |
 | The business | Company (Owner); workplace (Employee) | Empresa; tu trabajo | workspace |
+| A place the business runs (Jose, Dec 2, 2026) | Location | Localidad | local, ubicación, sucursal |
 | Message to the team | Update | Aviso | Communication, notice |
 | Signing in | Sign in, Sign out | Iniciar sesión, Cerrar sesión | Log in |
 

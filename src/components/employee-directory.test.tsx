@@ -7,7 +7,7 @@ rs.mock("./manager-today", () => ({ useToday: () => ({ snapshot: { state: "ready
 rs.mock("next/navigation", () => ({ useRouter: () => ({ push: rs.fn(), replace: rs.fn() }), usePathname: () => "/app/employees", useSearchParams: () => new URLSearchParams() }));
 rs.mock("./clean/use-clock-monitor", () => ({ useClockMonitor: () => ({ monitor: { state: "ready", employees: [] } }) }));
 
-import { EmployeeDirectory, TEAM_FITS, TEAM_SHOWN, teamListLimit } from "./employee-directory";
+import { EmployeeDirectory, TEAM_FITS, TEAM_SHOWN, isTeamFirstRun, teamListLimit } from "./employee-directory";
 
 const place: Location = { id: "loc-1", workspaceId: "w", clockerKey: "k", name: "Fictional Place", shortName: "Place", active: true };
 const person = (index: number): Employee => ({ id: `p${index}`, firstName: `Person`, lastName: String.fromCharCode(65 + index), phone: "", role: "EMPLOYEE",
@@ -61,4 +61,46 @@ it("shows the whole team up to 12 people and keeps the cap and See all above tha
 it("puts the phone location control in the band's padded row", () => {
   expect(render(false, team(3))).toMatch(/<div class="b-hrow"><div class="nevora-action-menu"><button[^>]*popoverTarget="b-directory-location-menu"/);
   expect(render(false, team(3), [])).not.toContain('class="b-hrow"');
+});
+
+// Dec 2, 2026 review (#29, #31, W1-E): while the Owner is the only person, one state card stands in for the search, the
+// status filters and the tools: Add employee is its one button and, for an Owner who can import, a quiet import link.
+const owner: Employee = { ...person(0), id: "owner", firstName: "Fictional", lastName: "Owner", role: "OWNER" };
+const renderWith = (people: Employee[], options: { canImport?: boolean; query?: string; lang?: "en" | "es" } = {}) => renderToStaticMarkup(<EmployeeDirectory
+  employees={people} visibleEmployees={people} locations={[place]} canImport={options.canImport} lang={options.lang}
+  filters={{ query: options.query ?? "", status: "all", role: "", location: "" }} />);
+it("shows one first-run card instead of the filters and tools while the Owner is alone", () => {
+  expect(isTeamFirstRun([owner], false)).toBe(true);
+  expect(isTeamFirstRun([owner], true)).toBe(false);
+  expect(isTeamFirstRun([owner, person(1)], false)).toBe(false);
+  expect(isTeamFirstRun([{ ...owner, active: false }], false)).toBe(false);
+  expect(isTeamFirstRun([{ ...owner, role: "MANAGER" }], false)).toBe(false);
+  const html = renderWith([owner], { canImport: true });
+  const words = text(html);
+  // Phone and desktop each draw the card once.
+  expect(words.match(/It’s just you so far/g)).toHaveLength(2);
+  expect(words.match(/Add the people who work with you to schedule them and see their hours\./g)).toHaveLength(2);
+  expect(html.match(/<a class="b-link" href="\/app\/employees\/import">Import a staff list<\/a>/g)).toHaveLength(2);
+  // The Owner's own row stays; the search, the location control, the status filters and the tools go.
+  expect(words).toContain("Fictional Owner");
+  expect(html).not.toContain("Search people");
+  expect(html).not.toContain("b-filters");
+  expect(html).not.toContain("/app/availability");
+  expect(html).not.toContain("/app/account-recovery");
+  expect(html).not.toContain("Team tools");
+  // Without import the card has its one button and no link.
+  const plain = renderWith([owner]);
+  expect(plain).not.toContain("/app/employees/import");
+  expect(plain).toContain("It’s just you so far");
+  // A second person, or a search, brings back the everyday page.
+  const two = renderWith([owner, person(1)], { canImport: true });
+  expect(two).not.toContain("It’s just you so far");
+  expect(two).toContain("/app/availability");
+  expect(renderWith([owner], { query: "zz" })).not.toContain("It’s just you so far");
+});
+it("says the first-run card in Spanish", () => {
+  const words = text(renderWith([owner], { canImport: true, lang: "es" }));
+  expect(words).toContain("Por ahora solo estás tú");
+  expect(words).toContain("Añade a las personas que trabajan contigo para programarlas y ver sus horas.");
+  expect(words).toContain("Importar una lista de personal");
 });

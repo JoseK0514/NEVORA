@@ -153,6 +153,8 @@ it('draws both Shift requests rows, and My requests’ start row, as teal circle
   const card = hub.slice(hub.indexOf('eb-shiftreq'));
   expect(card.split(arrows)).toHaveLength(3);expect(card).not.toContain('b-ico--grey');
   expect(card).toMatch(/href="\/app\/exchange".*Pick up and swap.*href="\/app\/schedule\?intent=swap".*Swap or give away a shift/);
+  // Wave 3 (finding 22): a third row starts a can't-work request on Schedule, asking for the shift (UserMinus, teal).
+  expect(card).toMatch(/href="\/app\/schedule\?intent=callout".*Can’t work a shift.*Choose one of your shifts/);
   const mine = renderToStaticMarkup(<MyScheduleCardB/>);
   expect(mine).toContain(arrows);expect(mine).not.toContain('b-ico--grey');
 });

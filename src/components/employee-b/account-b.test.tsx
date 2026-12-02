@@ -148,7 +148,7 @@ describe('Updates', () => {
     expect(text(renderToStaticMarkup(<EmployeeUpdatesB list={list({search: 'nothing like this'})} />))).toContain('No matches on this page');
     const empty = text(renderToStaticMarkup(<EmployeeUpdatesB list={list({items: []})} />));expect(empty).toContain('No current updates');expect(empty).toContain('Write an update');
     // W1-G (Dec 2, 2026): the empty line says what will appear; no search or Show over nothing, but both stay while older pages exist.
-    expect(empty).toContain('Updates for your team will show here.');expect(empty).not.toContain('There are no current items');
+    expect(empty).toContain('Team updates will show here.');expect(empty).not.toContain('There are no current items');
     expect(renderToStaticMarkup(<EmployeeUpdatesB list={list({items: []})} />)).not.toContain('b-updates-search');
     expect(renderToStaticMarkup(<EmployeeUpdatesB list={list({items: [], more: true})} />)).toContain('b-updates-search');
     expect(renderToStaticMarkup(<EmployeeUpdatesB list={list()} />)).toContain('b-updates-filter');

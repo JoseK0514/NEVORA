@@ -128,8 +128,9 @@ export function FirstWeekSetupCard({ lang = "en", initial, fold }: { lang?: Setu
     const title = step.id === "LOCATION_AND_RULES" ? w.locationAndRules : t.steps[step.id];
     return <BRow key={step.id} href={step.href}
       lead={done ? <BDoneMark still /> : <span className="fw-mark" data-next={next || undefined} aria-hidden="true"><CircleIcon weight="bold" /></span>}
-      title={title} sub={next ? w.next : undefined}
-      chip={done ? <BChip tone="green">{t.complete}</BChip> : next ? null : <BChip tone="grey">{t.pending}</BChip>} />;
+      // Dec 2 decisions (Jose): every step says in one line why it matters; the next step's name moves to its chip.
+      title={title} sub={t.reasons[step.id]}
+      chip={done ? <BChip tone="green">{t.complete}</BChip> : next ? <BChip tone="teal">{w.next}</BChip> : <BChip tone="grey">{t.pending}</BChip>} />;
   }
   const track = <div className="fw-track" role="progressbar" aria-label={t.checklist} aria-valuemin={0} aria-valuemax={total} aria-valuenow={progress.completedCount} aria-valuetext={w.count(progress.completedCount, total)}>
       {progress.steps.map((step, index) => <span key={step.id} className="fw-track__seg" data-done={index < progress.completedCount || undefined} />)}
@@ -144,8 +145,10 @@ export function FirstWeekSetupCard({ lang = "en", initial, fold }: { lang?: Setu
   </>;
   // Dec 2 decisions (Jose): on a phone, setup that has started folds to one row (the count and the next step), so Things
   // to do and Today stay near the top; the row opens to the same track and steps. Tablets and desktop keep the card.
+  // Until the first schedule is published, setup leads Home and stays open on every width.
   const nextStep = progress.steps.find(step => step.id === progress.nextStep);
-  if ((fold ?? phone) && progress.completedCount > 0 && nextStep) {
+  const beforeFirstSchedule = progress.steps.some(step => step.id === "FIRST_SCHEDULE_PUBLISHED" && step.status === "pending");
+  if ((fold ?? phone) && progress.completedCount > 0 && nextStep && !beforeFirstSchedule) {
     const nextTitle = nextStep.id === "LOCATION_AND_RULES" ? w.locationAndRules : t.steps[nextStep.id];
     return <BCard id="fw-setup" label={t.checklist}>
       <details className="fw-fold">

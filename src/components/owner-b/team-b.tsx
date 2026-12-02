@@ -26,7 +26,7 @@ type Filter = "all" | "working" | "late" | "off";
 export type TeamBToolIcon = "hours" | "availability" | "import" | "key" | "inactive" | "memo";
 
 
-export function TeamB({ people, inactive, total, query, filtered, people_word, person_word, seeAll, tools, searchHidden, status, limit, right, clearHref = "/app/employees", searchPlaceholder, locationFilter, lang: langProp }: {
+export function TeamB({ people, inactive, total, query, filtered, people_word, person_word, seeAll, tools, searchHidden, status, limit, right, clearHref = "/app/employees", searchPlaceholder, locationFilter, firstRun, lang: langProp }: {
   people: TeamBPerson[]; inactive: TeamBPerson[]; total: number; query: string; filtered: boolean; people_word: string; person_word: string;
   /** "See all" when the list is cut short (the band says how many). */ seeAll?: { href: string; label: string };
   tools: { href: string; title: string; detail: string; icon: TeamBToolIcon }[];
@@ -37,6 +37,8 @@ export function TeamB({ people, inactive, total, query, filtered, people_word, p
   /** Where Clear search goes (the page without ?q, keeping a chosen place). */ clearHref?: string;
   /** The search field's placeholder. */ searchPlaceholder?: string;
   /** Optional location filter, preserving the Add action in the band. */ locationFilter?: ReactNode;
+  /** Dec 2, 2026 review (#29, W1-E): the Owner is the only person. This state card stands in for the search, the status
+   * filters and the tools. */ firstRun?: ReactNode;
   /** Signed-in Spanish: the language to draw in (defaults to the person's, from the app layout). */ lang?: OwnerBLang;
 }) {
   const lang = useViewLang(langProp), c = ownerBCopy(lang).team;
@@ -80,18 +82,18 @@ export function TeamB({ people, inactive, total, query, filtered, people_word, p
       {/* Dec 2, 2026 review (W1-E): the location control sits in the band's padded row, inset like the title and search,
         as Schedule's does (it was flush with the screen's left edge). */}
       {locationFilter ? <div className="b-hrow">{locationFilter}</div> : null}
-      <EmployeeDirectoryFilters className="b-search b-glass">
+      {firstRun ? null : <EmployeeDirectoryFilters className="b-search b-glass">
         {/* Nov 14, 2026 inspection (BR-11): the magnifier is the Apply button, on a 44px target (employee-directory-corp.css);
           it was a 1px control. Search still applies as you type, and Enter still submits. */}
         <button type="submit" name="status" value={status} className="b-search__go" data-apply="" tabIndex={-1}><MagnifyingGlassIcon size={19} weight="bold" aria-hidden="true" /><span className="b-sr">{c.apply}</span></button>
         {searchHidden}
         <label className="b-search__in"><span className="b-sr">{c.search(lowerPeople)}</span><EmployeeSearchInput query={query} placeholder={searchPlaceholder ?? c.searchPlaceholder} /></label>
-      </EmployeeDirectoryFilters>
+      </EmployeeDirectoryFilters>}
     </BHero>
     <BStack>
       <BCard label={filtered ? c.matches(people.length) : people_word}>
         {live.unavailable ? <p className="b-note" role="status">{c.attendanceUnavailable}</p> : null}
-        {live.ready && people.length ? <BFilters label={c.show} items={[
+        {!firstRun && live.ready && people.length ? <BFilters label={c.show} items={[
           { key: "all", label: c.all, current: filter === "all", onSelect: () => setFilter("all") },
           { key: "working", label: c.onClock, count: working, current: filter === "working", onSelect: () => setFilter("working") },
           { key: "late", label: c.notClockedIn, count: late, current: filter === "late", onSelect: () => setFilter("late") },
@@ -104,7 +106,7 @@ export function TeamB({ people, inactive, total, query, filtered, people_word, p
             {!people.length && total && query ? <div className="b-state-actions b-team-clear"><BButtonLink href={clearHref} kind="ghost">{c.clear}</BButtonLink></div> : null}</>}
       </BCard>
       {inactive.length ? <BCard title={c.inactive} count={inactive.length}><BList label={c.inactivePeople(lowerPeople)}>{inactive.map(row)}</BList></BCard> : null}
-      {tools.length ? <BCard label={c.tools}><BList label={c.tools}>{tools.map(tool =>
+      {firstRun ? <BCard>{firstRun}</BCard> : tools.length ? <BCard label={c.tools}><BList label={c.tools}>{tools.map(tool =>
         // Phase 9 (spec 3.2): every tool row opens a page, so its circle is teal (Inactive people's was grey).
         <BRow key={tool.href} href={tool.href} lead={<BIcon tone="teal">{icon(tool.icon)}</BIcon>} title={tool.title} sub={tool.detail} />)}</BList></BCard> : null}
     </BStack>

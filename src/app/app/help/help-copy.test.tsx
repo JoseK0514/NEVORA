@@ -73,3 +73,21 @@ it.each(["en", "es"])("names actual schedule and external pay destinations in %s
   expect(native).toContain(lang==='en'?'Prepare payroll':'Preparar la nómina');
   expect(native).not.toContain(lang==='en'?'Manage pay statements':'Administrar comprobantes de pago');
 });
+
+// Wave 3 (finding 20, Jose, Dec 2, 2026): the Owner's three urgent questions, each ending with the page to open.
+it.each(["en", "es"])("answers the Owner's tablet, wrong-schedule and missed clock-out questions in %s", async lang => {
+  fixture.lang = lang;
+  const html = renderToStaticMarkup(await HelpPage()), out = text(html), t = HELP_COPY[lang as "en" | "es"];
+  for (const words of [t.tabletQ, t.wrongScheduleQ, t.noClockOutQ, t.tabletGo, t.wrongScheduleGo, t.noClockOutGo]) expect(out).toContain(words);
+  for (const href of ["/app/settings/clocker/pins", "/app/schedule", "/app/timecards"])
+    expect(html).toMatch(new RegExp(`<details class="c-help__q">(?:(?!</details>).)*href="${href}"`, "s"));
+  expect(out).toContain(lang === "en" ? "Close open punch" : "Cerrar ponche abierto");
+  // "How to" stays links (Jose, Dec 2, 2026).
+  expect(html).toContain('href="/app/settings/clocker"');
+});
+
+it.each(["MANAGER", "EMPLOYEE"])("keeps the Owner's questions off Help for %s", async role => {
+  fixture.role = role; fixture.lang = "en";
+  const out = text(renderToStaticMarkup(await HelpPage()));
+  for (const words of [HELP_COPY.en.tabletQ, HELP_COPY.en.wrongScheduleQ, HELP_COPY.en.noClockOutQ]) expect(out).not.toContain(words);
+});

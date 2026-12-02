@@ -140,6 +140,9 @@ export function RequestsHubB({sub, newHref, waiting, decided, forManager, waitin
           * carry the swap arrows, the one glyph for shift requests (Help's "Swap or give away a shift" has it too). */}
         <BRow href="/app/exchange" lead={<BIcon tone="teal"><ArrowsLeftRightIcon weight="bold"/></BIcon>} title={copy.pickUpAndSwap} sub={copy.pickUpAndSwapSub}/>
         <BRow href="/app/schedule?intent=swap" lead={<BIcon tone="teal"><ArrowsLeftRightIcon weight="bold"/></BIcon>} title={copy.swapOrGiveAway} sub={copy.chooseOneShift}/>
+        {/* Wave 3 (finding 22, Jose, Dec 2, 2026): Can't work starts here too, on Schedule asking for the shift (Home's Can't
+          * work shortcut opens the same place); UserMinus is the one glyph for can't work. */}
+        <BRow href="/app/schedule?intent=callout" lead={<BIcon tone="teal"><UserMinusIcon weight="bold"/></BIcon>} title={copy.cantWorkAShift} sub={copy.chooseOneShift}/>
       </BList></BCard></div> : null}
       </div> : null}
       {tracking}

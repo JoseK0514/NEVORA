@@ -1,7 +1,7 @@
 import {describe, expect, it} from '@rstest/core';
-import {isOwnReview, needsYou, needsYouDetail, needsYouSentence} from './needs-you';
+import {isOwnReview, needsYou, needsYouDetail, needsYouSentence, noTeamYet} from './needs-you';
 import type {ActionItem} from './project';
-import type {TodayShift} from '../today/project';
+import type {Today, TodayShift} from '../today/project';
 import {reviewFacts} from './review-facts';
 
 const item = (id: string, type: ActionItem['type'], category: ActionItem['category'], priority: ActionItem['priority'] = 'REVIEW', dateTime?: string): ActionItem =>
@@ -25,6 +25,28 @@ describe('needs you (F1)', () => {
     expect(value.requests.map(entry => entry.id)).toEqual(['TIME_OFF:a']);
     expect(value.planning.map(entry => entry.id)).toEqual(['target', 'deadline']);
     expect(value.past.map(entry => entry.id)).toEqual(['gap-earlier']);
+  });
+
+  it('before there is a team, lists today\'s open shifts under planning and leaves them out of the count (Jose, Dec 2)', () => {
+    const value = needsYou(items, '2026-10-18', [], undefined, {noTeam: true});
+    expect(value.count).toBe(1);
+    expect(value.now).toEqual([]);
+    expect(value.planning.map(entry => entry.id)).toEqual(['gap-today', 'target', 'deadline']);
+    expect(value.past.map(entry => entry.id)).toEqual(['gap-earlier']);
+    expect(needsYou(items, '2026-10-18', [], undefined, {noTeam: false}).count).toBe(2);
+  });
+
+  it('has no team only for an Owner whose company has nobody else active', () => {
+    const ready = (teamSize: number): Today => ({state: 'ready', observedAt: '2026-10-18T12:00:00Z', validForMs: 60_000, timeZone: 'America/Puerto_Rico', today: '2026-10-18',
+      counts: {scheduled: 0, clockedIn: 0, late: 0, notClockedIn: 0}, shifts: [], missed: [],
+      setupProgress: {teamSize, publishedSchedule: false, registeredClocks: 0, peopleWithPins: 0, paySchedule: false}});
+    expect(noTeamYet(ready(1), 'OWNER')).toBe(true);
+    expect(noTeamYet(ready(0), 'OWNER')).toBe(true);
+    expect(noTeamYet(ready(2), 'OWNER')).toBe(false);
+    expect(noTeamYet(ready(1), 'MANAGER')).toBe(false);
+    expect(noTeamYet({...ready(1), setupProgress: undefined} as Today, 'OWNER')).toBe(false);
+    expect(noTeamYet({state: 'unavailable', reason: 'read_failed'} as Today, 'OWNER')).toBe(false);
+    expect(noTeamYet(null, 'OWNER')).toBe(false);
   });
 
   it('counts coverage gaps for today only; later gaps are planning (clean Manager v3)', () => {
