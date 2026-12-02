@@ -60,7 +60,9 @@ export function activePresentationSql(workspaceParam: string) {
 }
 /** Kept apart from the settings read so a failed activation check holds Updates only, never the other modules. */
 export function updatesActivationSql(workspaceParam: string) {
-  return `SELECT ${updatesLiveSql(workspaceParam)} AS "updatesLive"`;
+  // The workspace parameter is always referenced: outside the Fuel preview the activation check doesn't use it, and
+  // Postgres refuses a parameter it can't type.
+  return `SELECT ${updatesLiveSql(workspaceParam)} AS "updatesLive",${workspaceParam}::text AS "workspaceId"`;
 }
 export async function updatesActivationHeld(executor: SqlExecutor = neonNotificationExecutor()): Promise<boolean> {
   try { return (await executor.query<{ live: boolean }>({ text: `SELECT ${updatesLiveSql()} AS live`, values: [] }))[0]?.live !== true; }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import type { SqlExecutor } from '../notifications/types';
-import { readActivePresentation, updatesActivationHeld } from './service';
+import { readActivePresentation, updatesActivationHeld, updatesActivationSql } from './service';
 
 /* Release 1: Updates counts as off wherever its live activation (D04) is held; the Owner's switch applies once it opens. */
 const executor = (row: Record<string, unknown> | null, fail = false, activationFails = false): SqlExecutor => ({
@@ -44,4 +44,8 @@ describe('Updates while its activation is held', () => {
     expect(await updatesActivationHeld(executor(null, true))).toBe(true);
     expect(await updatesActivationHeld(executor({ live: true }))).toBe(false);
   });
+});
+
+it('references the workspace parameter in the activation read, so Postgres can type it outside the Fuel preview', () => {
+  expect(updatesActivationSql('$1')).toContain('$1::text');
 });
