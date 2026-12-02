@@ -24,6 +24,7 @@ const HOLD_MS = 150;
 const PRESS_MIN_MS = 120;
 const MOVE_SLOP_PX = 10;
 const OPENING_MAX_MS = 10_000;
+const OPENS = 'a[href]:is(.mobile-nav-link, .c-row, .q-row, .b-row--link, .b-row__hit)';
 
 /** The in-app page a click on this link opens, or null when it opens nothing new here (another site, a new tab, a
  * download, this same page, or a click something else already handled). */
@@ -107,10 +108,14 @@ export function PressFeedback() {
       for (const element of opening.kept) element.removeAttribute('data-nv-touch');
       opening = null;
     };
-    // Bubble phase on the document: after React's own handlers, so a link whose click was handled (the tab you are on
-    // scrolls to the top, an offline press stays) is left alone.
+    // Capture phase, before React: the router's own link handler cancels the browser's default to navigate in the app,
+    // so a cancelled click can't tell us anything afterwards. The presses that stay on the page are left out here: the
+    // tab you are on (same address) and any press while offline (NavigationLink keeps it on the page).
+    // Only tabs and list rows take the opening mark (Jose's first scope): their clicks only navigate, so a capture-phase
+    // guess can't leave a mark on a link whose own handler opens a sheet instead.
     const onClick = (event: MouseEvent) => {
-      const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>(OPENS) : null;
       const shell = link?.closest('.app-shell');
       if (!link || !shell) return;
       if (!openingTarget(event, link, window.location.href)) return;
@@ -135,7 +140,7 @@ export function PressFeedback() {
     document.addEventListener('pointermove', onPointerMove, {capture: true, passive: true});
     document.addEventListener('pointerup', onPointerUp, {capture: true, passive: true});
     document.addEventListener('pointercancel', onPointerCancel, {capture: true, passive: true});
-    document.addEventListener('click', onClick);
+    document.addEventListener('click', onClick, true);
     window.addEventListener('blur', leave);
     window.addEventListener('pageshow', stopOpening);
     window.addEventListener('popstate', stopOpening);
@@ -147,7 +152,7 @@ export function PressFeedback() {
       document.removeEventListener('pointermove', onPointerMove, true);
       document.removeEventListener('pointerup', onPointerUp, true);
       document.removeEventListener('pointercancel', onPointerCancel, true);
-      document.removeEventListener('click', onClick);
+      document.removeEventListener('click', onClick, true);
       window.removeEventListener('blur', leave);
       window.removeEventListener('pageshow', stopOpening);
       window.removeEventListener('popstate', stopOpening);
