@@ -24,7 +24,7 @@ export default async function TeamMessagesPage() {
       : <div className="tm-page">
         <BHero title={t.title} titleId="team-messages-title" />
         <div className="tm-content"><BCard>
-          <BState kind={unavailable ? 'failed' : 'locked'} title={unavailable ? t.failed : t.denied}
+          <BState kind={unavailable ? 'failed' : 'locked'} title={!enabled ? t.disabled : unavailable ? t.failed : t.denied}
             line={unavailable ? undefined : t.deniedLine}
             action={unavailable ? undefined : { label: t.home, href: '/app' }}>
             {unavailable && <CorpRetryButton>{t.retry}</CorpRetryButton>}

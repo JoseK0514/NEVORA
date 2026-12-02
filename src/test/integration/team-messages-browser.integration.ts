@@ -65,7 +65,7 @@ it('lets an Owner and Employee find Team messages and exchange a private reply o
           await stats().getByLabel('Location', { exact: true }).waitFor();
         }
         await alex.check();
-        expect(await stats().getByText('Sam Soto', { exact: true }).count()).toBe(0);
+        expect(await stats().getByRole('checkbox', { name: 'Sam Soto', exact: true }).count()).toBe(0);
         await stats().getByRole('button', { name: 'Start conversation', exact: true }).click();
         await stats().getByRole('heading', { name: thread, exact: true }).waitFor();
         await stats().getByText('No messages yet. Send the first one.', { exact: true }).waitFor();

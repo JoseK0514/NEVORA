@@ -5,24 +5,27 @@
   min-inline-size: 0;
 }
 
-html .app-shell[data-nv-b] .tm-page .b-hero {
+:is(#c-root, html) .app-shell[data-nv-b] .tm-page .b-hero {
   border-radius: var(--b-radius-card);
   padding: var(--b-space-20);
 }
 
-html .app-shell[data-nv-b] .tm-page .b-title {
+:is(#c-root, html) .app-shell[data-nv-b] .tm-page .b-title {
   align-items: center;
   flex-wrap: wrap;
   padding: 0;
 }
 
+.tm-page .b-title h1 { overflow-wrap: anywhere; }
+.tm-page .b-title__right { max-inline-size: 100%; }
+
 .tm-page .b-hero > .b-btn {
   margin-block-start: var(--b-space-12);
 }
 
-.tm-page .b-btn {
-  block-size: auto;
-  min-block-size: var(--b-target);
+:is(#c-root, html) .app-shell[data-nv-b] .tm-page :is(.b-btn, .c-btn) {
+  height: auto;
+  min-height: var(--b-target);
   max-inline-size: 100%;
   white-space: normal;
 }
@@ -127,7 +130,7 @@ html .app-shell[data-nv-b] .tm-page .b-title {
   display: grid;
   gap: var(--b-space-12);
   max-block-size: min(50vh, 35rem);
-  overflow-y: scroll;
+  overflow-y: auto;
   overscroll-behavior: contain;
   padding: var(--b-space-20);
 }
@@ -242,7 +245,7 @@ html .app-shell[data-nv-b] .tm-page .b-title {
 .tm-loading span + span { inline-size: 45%; }
 
 @media (max-width: 480px) {
-  html .app-shell[data-nv-b] .tm-page .b-hero { padding: var(--b-space-16); }
+  :is(#c-root, html) .app-shell[data-nv-b] .tm-page .b-hero { padding: var(--b-space-16); }
   .tm-padded, .tm-reply, .tm-messages, .tm-loading { padding: var(--b-space-16); }
   .tm-row { padding-inline: var(--b-space-16); }
   .tm-reply .tm-actions > *, .tm-form .tm-actions > * { flex: 1 1 100%; }

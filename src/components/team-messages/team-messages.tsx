@@ -44,7 +44,8 @@ export function TeamMessages({ authority, viewer, lang, timeZone }: {
   });
   const data = panel.snapshot?.state === 'ready' ? panel.snapshot : null;
   const requestFailed = panel.snapshot?.state === 'unavailable' ? panel.snapshot : null;
-  const denied = ['access_denied', 'module_off'].includes(requestFailed?.reason ?? '');
+  const disabled = requestFailed?.reason === 'module_off';
+  const denied = disabled || requestFailed?.reason === 'access_denied';
   const online = !panel.paused && typeof navigator !== 'undefined' && navigator.onLine;
   const canWrite = !!data && online && !pending;
 
@@ -168,7 +169,7 @@ export function TeamMessages({ authority, viewer, lang, timeZone }: {
       {!data && <BCard>
         {requestFailed || panel.paused
           ? <BState kind={panel.paused ? 'offline' : denied ? 'locked' : 'failed'}
-              title={panel.paused ? t.offline : denied ? t.denied : t.failed}
+              title={panel.paused ? t.offline : disabled ? t.disabled : denied ? t.denied : t.failed}
               line={denied ? t.deniedLine : undefined}
               action={panel.paused ? undefined : denied ? { label: t.home, href: '/app' } :
                 { label: t.retry, onClick: panel.refresh }} />
@@ -197,7 +198,7 @@ export function TeamMessages({ authority, viewer, lang, timeZone }: {
           timeZone={timeZone} latest={currentPages.length === 0} />
         {!thread.conversation.archived && <form className="tm-reply" onSubmit={event => sendReply(event, thread.conversation)}>
           <label htmlFor="team-reply">{t.reply}</label>
-          <textarea id="team-reply" rows={3} value={reply} onChange={event => setReply(event.target.value)}
+          <textarea id="team-reply" rows={3} autoComplete="off" inputMode="text" value={reply} onChange={event => setReply(event.target.value)}
             onKeyDown={event => {
               if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey) || event.nativeEvent.isComposing) return;
               event.preventDefault();
@@ -243,7 +244,7 @@ export function TeamMessages({ authority, viewer, lang, timeZone }: {
           </fieldset>}
           {wantsGroup && <div className="tm-field">
             <label htmlFor="team-group-name">{t.groupName}</label>
-            <input id="team-group-name" value={groupName} disabled={!!pending || !online} maxLength={120} required
+            <input id="team-group-name" autoComplete="off" inputMode="text" value={groupName} disabled={!!pending || !online} maxLength={120} required
               onChange={event => setGroupName(event.target.value)} />
           </div>}
           <fieldset>
