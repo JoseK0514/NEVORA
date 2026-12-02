@@ -127,8 +127,11 @@
     font: 600 var(--b-type-meta);
   }
 
+  /* Option C (Jose, Dec 2, 2026): no tint behind words. Others' messages are white with the card's line; the person's
+   * own are solid teal with white words. */
   .tm-bubble {
-    background: var(--b-quiet);
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--b-line);
     border-radius: var(--b-radius-field);
     color: var(--b-ink);
     max-inline-size: min(100%, 34rem);
@@ -136,7 +139,9 @@
     padding: var(--b-space-12) var(--b-space-16);
   }
 
-  .tm-own .tm-bubble { background: var(--b-teal-50); }
+  .tm-own .tm-bubble { background: var(--b-teal); box-shadow: none; color: var(--b-on-band); }
+  .tm-own .tm-message-meta,
+  .tm-own .tm-message-meta strong { color: var(--b-on-band); }
 
   .tm-message-meta {
     display: flex;
