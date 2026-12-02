@@ -131,6 +131,26 @@ SELECT o.at::text AS "observedAt",(SELECT count(*)::integer FROM scope) AS "tota
 FROM observed o LEFT JOIN pages p ON true ORDER BY p.page_index`;
 export const timecardReadSql=timecardReadSqlFor();
 
+// The selected period can be empty even after a solo Owner has recorded time.
+// This Owner-only fact comes from the same authorized transaction as the cards.
+const timeClockSetupSql = `SELECT CASE WHEN EXISTS(SELECT 1 FROM employees WHERE id=$2 AND role='OWNER') AND NOT EXISTS(
+    SELECT 1 FROM employees e JOIN locations l ON l.id=e.primary_location_id
+    WHERE l.workspace_id=$1 AND e.id<>$2
+  ) THEN NOT EXISTS(
+    SELECT 1 FROM time_entries t JOIN locations l ON l.id=t.location_id
+    WHERE l.workspace_id=$1 AND t.employee_id=$2
+  ) AND NOT EXISTS(
+    SELECT 1 FROM time_correction_adjustments a
+    WHERE a.workspace_id=$1 AND a.employee_id=$2 AND a.kind='MISSING_ENTRY'
+  ) AND NOT EXISTS(
+    SELECT 1 FROM timecard_revisions r
+    WHERE r.workspace_id=$1 AND r.employee_id=$2 AND r.snapshot->'entries'->0 IS NOT NULL
+  ) AND NOT EXISTS(
+    SELECT 1 FROM clocker_devices d JOIN locations l ON l.id=d.location_id
+    WHERE l.workspace_id=$1 AND d.enrolled_at IS NOT NULL
+  ) ELSE false END AS "timeClockSetupNeeded"`;
+
+
 async function readTimecardsCore(proof:SessionMutationProof,requested:Period,executor:SqlExecutor=neonNotificationExecutor(),capture?: (value: TimecardActionCapture) => void):Promise<TimecardsResult> {
   try{assertManagementProof(proof,proof?.employee?.id);}catch{return {state:'unavailable',reason:'access_denied'};}
   const period=parsePeriod(requested.startDate,requested.endDate);
@@ -141,11 +161,15 @@ async function readTimecardsCore(proof:SessionMutationProof,requested:Period,exe
       {text:'SELECT e.id FROM employees e JOIN locations l ON l.id=e.primary_location_id WHERE l.workspace_id=$1 AND ($2::boolean OR e.id=$3) ORDER BY e.id FOR SHARE OF e',values:[workspace.id,manager(proof),proof.employee.id]},
       ...managementSessionStatements(proof,proof.employee.id,readRoles),
     ];
+    const readSetup=proof.employee.role==='OWNER'&&!capture;
     const results=await executor.transaction([...guards,{text:capture ? timecardReadSqlFor(true) : timecardReadSql,values:[workspace.id,manager(proof),proof.employee.id,period.startDate,period.endDate]},
+      ...(readSetup?[{text:timeClockSetupSql,values:[workspace.id,proof.employee.id]}]:[]),
       ...managementSessionStatements(proof,proof.employee.id,readRoles)]);
     const pages=results[guards.length];
     const complete=assembleCompleteReadPages(pages,'cards',TIMECARD_READ_PAGE_SIZE);
+    const setup=readSetup?results[guards.length+1]?.[0]:undefined;
     const result=parseTimecardsResponse({observedAt:complete.observedAt,cards:complete.rows,
+      ...(object(setup)&&setup.timeClockSetupNeeded===true?{timeClockSetupNeeded:true}:{}),
       ...(complete.rows.length>TIMECARD_READ_PAGE_SIZE?{paging:complete.paging}:{})},period);
     if(!manager(proof)&&result.cards.some(c=>c.card.employeeId!==proof.employee.id))throw new Error('Incorrect scope');
     const authority=await executor.query<{remaining:number}>({text:`SELECT floor(LEAST(45000,EXTRACT(epoch FROM(s.expires_at-clock_timestamp()))*1000))::integer AS remaining
