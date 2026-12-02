@@ -19,6 +19,13 @@ it('Profile and settings: title, Display, Security and its rows in Spanish',()=>
  for(const text of ['Profile and settings','Personal info','>Display<','>Pantalla<','Security','>Passkeys<','Delete my account'])expect(html).not.toContain(text);
  expect(html).toMatch(/lang="es" aria-pressed="true"[^>]*>Español/);
 });
+it('both Profile layouts show the device status and offer the signed-in employee a way to sign out',()=>{
+ const html=es(<EmployeeProfilePage authority={'a'.repeat(64)} lang="es" policies={false}/>);
+ expect(html.match(/Cerrar sesión<\/button>/g)).toHaveLength(2);
+ expect(html.match(/Las alertas de tu trabajo no están disponibles/g)).toHaveLength(2);
+ expect(html.match(/href="\/app\/profile\/device-alerts\?from=profile"/g)).toHaveLength(2);
+ expect(html).not.toContain('Eliminar mi cuenta');
+});
 it('Display alone, and the document frame back link',()=>{
  const html=es(<EmployeeProfilePreferences lang="en"/>);expect(html).toContain('Idioma · Language');expect(html).not.toContain('Elige el idioma de tu cuenta.');
  const doc=es(<EmployeeProfileDocumentFrame title="Fictional doc" sub="Fictional sub" back="/app/profile">Body</EmployeeProfileDocumentFrame>);expect(doc).toContain('>Perfil<');expect(doc).not.toContain('Profile');

@@ -6,7 +6,7 @@
 .memo-button--secondary { background: var(--memo-tint); color: var(--memo-teal); }
 .memo-button--quiet { background: transparent; color: var(--memo-teal); }
 .memo-button--danger { background: var(--b-red-50); color: var(--b-red); }
-.memo-button:disabled { background: var(--b-disabled-bg); color: var(--b-disabled-ink); cursor: wait; }
+.memo-button:is(:disabled, [aria-disabled="true"]) { background: var(--b-disabled-bg); color: var(--b-disabled-ink); cursor: not-allowed; }
 .memo-split { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
 .memo-split > section { min-inline-size: 0; }
 .memo-stack { display: grid; gap: 16px; min-inline-size: 0; }
