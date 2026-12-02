@@ -95,7 +95,8 @@ export async function runScenario({app,page,context,engine,width,evidenceDirecto
   await page.bringToFront();await page.goto(app.url+'/app/profile#employee-calendar-title');await page.waitForURL(url=>url.pathname==='/app/profile/calendar');await panel.waitFor();await state('none');
   // The approved Schedule board (G-E-Schedule) has no calendar control. Phones reach it from the header avatar's More page
   // (board E-More, "Add shifts to your calendar"); wider viewports, which have no More page, from the account menu.
-  await page.goto(app.url+'/app/schedule');await currentPageReady();
+  // An owned dev build compiles Schedule on first navigation. Wait for the portal's existing readiness check.
+  await page.goto(app.url+'/app/schedule',{waitUntil:'commit',timeout:30_000});await currentPageReady();
   if(phone){await page.getByRole('link',{name:/^More, /}).click();await page.waitForURL(url=>url.pathname==='/app/more');}
   else await page.getByRole('button',{name:/, account menu$/}).click();
   const calendarEntry=(phone?page.locator('main'):page.locator('#portal-account-menu')).getByRole('link',{name:/^Add shifts to your calendar(?:,| |$)/});const calendarHref=new URL(await calendarEntry.getAttribute('href'), app.url);
