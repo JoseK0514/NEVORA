@@ -31,14 +31,16 @@ describe('tap response styles', () => {
   const motion = readFileSync(join(process.cwd(), 'src/app/app/b-motion.css'), 'utf8');
   const shell = readFileSync(join(process.cwd(), 'src/app/app/corp-shell.css'), 'utf8');
   it('lights a touched or opening tab, greys the tab it leaves, and keeps a row tinted while its page opens', () => {
-    expect(motion).toContain('.mobile-nav .mobile-nav-link:is([data-b-pressed], [data-nv-opening])');
-    expect(motion).toContain('.mobile-nav:has([data-nv-opening]) .mobile-nav-link.active:not([data-nv-opening])');
-    expect(motion).toContain('a[href][data-nv-opening]:not(.mobile-nav-link');
+    expect(motion).toContain('.mobile-nav .mobile-nav-link:is([data-nv-touch], [data-nv-opening])');
+    expect(motion).toContain('.mobile-nav[data-nv-opening] .mobile-nav-link.active:not([data-nv-opening])');
+    expect(motion).toContain(':is(a[href], .b-row):is([data-nv-touch], [data-nv-opening]):not(.mobile-nav-link');
   });
-  it('animates nothing on the tab while its page renders', () => {
-    expect(motion).not.toContain('.mobile-nav-link[data-b-pressed] svg');
+  it('reads the marks without :has() and animates nothing (same-build A/B, Dec 2, 2026)', () => {
+    const block = motion.slice(motion.indexOf('Tap response (Dec 2, 2026, Jose)'));
+    const rules = block.split('\n').filter(line => !line.trim().startsWith('*') && !line.trim().startsWith('/*'));
+    expect(rules.join('\n')).not.toMatch(/:has\(|transition|animation|scale/);
   });
   it('runs the progress bar for an opening link too', () => {
-    expect(shell).toContain(':has(:is(.mobile-nav-pending, .c-nav-pending, [data-nv-opening])) .c-progress');
+    expect(shell).toContain('.c-progress[data-run] { animation: c-progress-in 1ms linear 300ms both; }');
   });
 });

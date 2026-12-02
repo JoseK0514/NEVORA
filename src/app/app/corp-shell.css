@@ -374,12 +374,15 @@ html:is(:root, [data-theme]) body .app-shell[data-nv-corp] .portal-account-avata
  * desktop. Reduced motion: a still bar. */
 .c-progress { display: none; }
 :is(#c-root, html) .app-shell[data-nv-corp] .c-progress { position: fixed; top: var(--q-safe-top, env(safe-area-inset-top, 0px)); left: 0; right: 0; z-index: 2147483000; display: block; height: 2px; overflow: hidden; pointer-events: none; opacity: 0; }
-:is(#c-root, html) .app-shell[data-nv-corp]:has(:is(.mobile-nav-pending, .c-nav-pending, [data-nv-opening])) .c-progress { animation: c-progress-in 1ms linear 300ms both; }
+:is(#c-root, html) .app-shell[data-nv-corp]:has(:is(.mobile-nav-pending, .c-nav-pending)) .c-progress { animation: c-progress-in 1ms linear 300ms both; }
+/* Tap response (Dec 2, 2026): kit/press-feedback.tsx marks the bar itself while a tapped link's page opens (no :has()). */
+:is(#c-root, html) .app-shell[data-nv-corp] .c-progress[data-run] { animation: c-progress-in 1ms linear 300ms both; }
+:is(#c-root, html) .app-shell[data-nv-corp] .c-progress[data-run] > i { animation: c-progress-run 1.2s linear infinite; }
 :is(#c-root, html) .app-shell[data-nv-corp] .c-progress > i { position: absolute; top: 0; bottom: 0; left: 0; width: 30%; background: var(--b-teal); }
-:is(#c-root, html) .app-shell[data-nv-corp]:has(:is(.mobile-nav-pending, .c-nav-pending, [data-nv-opening])) .c-progress > i { animation: c-progress-run 1.2s linear infinite; }
+:is(#c-root, html) .app-shell[data-nv-corp]:has(:is(.mobile-nav-pending, .c-nav-pending)) .c-progress > i { animation: c-progress-run 1.2s linear infinite; }
 @keyframes c-progress-in { to { opacity: 1; } }
 @keyframes c-progress-run { from { transform: translateX(-100%); } to { transform: translateX(333%); } }
-@media (prefers-reduced-motion: reduce) { :is(#c-root, html) .app-shell[data-nv-corp]:has(:is(.mobile-nav-pending, .c-nav-pending, [data-nv-opening])) .c-progress > i { animation: none; } }
+@media (prefers-reduced-motion: reduce) { :is(#c-root, html) .app-shell[data-nv-corp]:has(:is(.mobile-nav-pending, .c-nav-pending)) .c-progress > i, :is(#c-root, html) .app-shell[data-nv-corp] .c-progress[data-run] > i { animation: none; } }
 
 /* P11: going offline keeps the page that was loaded, with one quiet line over it. */
 .c-offline { display: none; }
