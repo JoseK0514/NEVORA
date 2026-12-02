@@ -1,9 +1,5 @@
-/* The signed-out pages' language change (Jose, Dec 1, 2026: "make the English / Spanish a smooth switch"). GSAP per the
- * design OS (references/motion-gsap.md): opacity only, the b-tokens durations (exit 0.15s, enter 0.30s), power2.out and
- * expo.out, nothing that moves layout or blocks input. The words dip out, the server renders the page in the new language
- * in place (router.refresh: no reload, so typed fields, scroll and focus stay), and the words come back. The fade and
- * the refresh start together; nothing waits for the motion. Under prefers-reduced-motion nothing animates. */
-import gsap from 'gsap';
+/* Fade the signed-out copy during an in-place language refresh. Use native opacity animations with the Direction B
+ * timings. The refresh starts immediately, and reduced motion skips the fade. */
 
 export const LANG_MOTION = { exit: 0.15, enter: 0.3 } as const;
 
@@ -15,6 +11,8 @@ export const LANG_FADE_SELECTOR = [
   'main.q-auth .q-auth__foot',
 ].join(', ');
 
+const active = new Map<Element, Animation>();
+
 export function prefersReducedMotion() {
   try { return typeof window === 'undefined' || window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return true; }
 }
@@ -23,19 +21,39 @@ function targets(): Element[] {
   try { return [...document.querySelectorAll(LANG_FADE_SELECTOR)]; } catch { return []; }
 }
 
-/** The words fade out; resolves when they're out (at once under reduced motion or when there is nothing to fade). */
-export function fadeWordsOut(): Promise<void> {
-  const els = targets();
-  if (prefersReducedMotion() || !els.length) return Promise.resolve();
-  return new Promise(resolve => {
-    gsap.to(els, { opacity: 0, duration: LANG_MOTION.exit, ease: 'power2.out', overwrite: 'auto', onComplete: () => resolve(), onInterrupt: () => resolve() });
+function fadeWordsTo(opacity: 0 | 1, duration: number, easing: string): Promise<void> {
+  const samples = prefersReducedMotion() ? [] : targets()
+    .filter(element => typeof element.animate === 'function')
+    .map(element => ({ element, opacity: getComputedStyle(element).opacity }));
+
+  // Read the current opacity before cancelling a fade so a fast refresh can reverse it without a flash.
+  for (const animation of active.values()) animation.cancel();
+  active.clear();
+
+  const finished = samples.map(({ element, opacity: from }) => {
+    const animation = element.animate([{ opacity: from }, { opacity }], {
+      duration: duration * 1000,
+      easing,
+      fill: 'both',
+    });
+    active.set(element, animation);
+    return animation.finished.then(() => {
+      // Let the next fade read the held exit opacity. After entry, restore the element's own CSS.
+      if (opacity === 1 && active.get(element) === animation) {
+        active.delete(element);
+        animation.cancel();
+      }
+    }, () => { /* A new language state interrupted this fade. */ });
   });
+  return Promise.all(finished).then(() => undefined);
 }
 
-/** The words come back. Always clears the inline opacity at the end, so nothing can stay hidden. */
+/** The words fade out; resolves when they're out (at once under reduced motion or when there is nothing to fade). */
+export function fadeWordsOut(): Promise<void> {
+  return fadeWordsTo(0, LANG_MOTION.exit, 'cubic-bezier(0.33, 1, 0.68, 1)');
+}
+
+/** Restore natural opacity once the new copy has faded in. */
 export function fadeWordsIn() {
-  const els = targets();
-  if (!els.length) return;
-  if (prefersReducedMotion()) { gsap.set(els, { clearProps: 'opacity' }); return; }
-  gsap.to(els, { opacity: 1, duration: LANG_MOTION.enter, ease: 'expo.out', overwrite: 'auto', clearProps: 'opacity' });
+  void fadeWordsTo(1, LANG_MOTION.enter, 'cubic-bezier(0.16, 1, 0.3, 1)');
 }
