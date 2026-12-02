@@ -59,7 +59,7 @@ export async function runScenario({app,page,context,engine,width,evidenceDirecto
  const retry=()=>panel.getByRole('button',{name:'Retry original request',exact:true});
  const retryRead=()=>panel.getByRole('button',{name:'Try again',exact:true});
  // Reset (rotate) and Revoke sit under the link card while it is active; each opens a consequence confirmation first.
- const management=()=>panel.locator('.em-calendar-manage,.eb-manage');
+ const management=()=>panel.locator('.em-calendar-manage, #b-calendar-manage');
  // B7 wording: kind 'Reset' presses "Get a new link"; kind 'Revoke' presses "Turn off link".
  const confirmChange=async kind=>{const before=await operationCount();const group=panel.getByRole('group',{name:kind==='Reset'?'Get a new calendar link?':'Turn off your calendar link?',exact:true});await group.waitFor();assert.equal(await operationCount(),before,'Confirmation precedes the calendar mutation');await group.getByRole('button',{name:kind==='Reset'?'Get a new link':'Turn off link',exact:true}).click();};
  // The status pill names the link's state (Off, Active, Revoked) once the current status is read.
