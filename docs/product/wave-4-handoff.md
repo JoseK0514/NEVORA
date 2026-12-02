@@ -30,7 +30,9 @@ sent; no push, email or SMS went out.
 - Not run: the F1 canonical suite (needs `F_F1_OWNED_LEASE`); `phase-e-communications-schema` passes except the test
   that needs the Phase E evidence directory.
 - Browser (Chromium, owned Next.js + PostgreSQL, fictional "Luna Coffee Co."): each part at 390 and 1440, Spanish at
-  390, keyboard paths; counts compared across screens; a full pass of the combined branch. Evidence in
+  390, keyboard paths; counts compared across screens. After the review fixes: a full 73-screen pass of the branch head
+  (0 axe issues, no sideways scroll) and the cover flow again; that rerun's location-scoped Manager step timed out waiting
+  for a locator, so that path's evidence is from the earlier slice run. Before/after images in
   `docs/product/evidence/wave-4/`.
 - Independent review (agent): nothing blocking; four issues fixed (see Review fixes above). Noted, not changed: the
   reminders worker spends its budget on earlier jobs first; partial time off excuses the whole shift from the alert; during a
