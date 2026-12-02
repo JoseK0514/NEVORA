@@ -289,3 +289,6 @@
 /* Every action here can be a touch target (Send, Start, Check if it sent, paging): the 44px floor at every width. The
  * kit's button height rule is unlayered, so this one is too; its higher specificity then decides. */
 :is(#c-root, html) .app-shell[data-nv-b] .tm-page .tm-actions > .b-btn { min-height: var(--b-target); }
+
+/* The kit resets list padding outside its layer; the message history keeps its card inset. */
+:is(#c-root, html) .app-shell[data-nv-b] .tm-page ol.tm-messages { padding: var(--b-space-16) var(--b-inset); }

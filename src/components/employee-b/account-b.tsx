@@ -59,7 +59,7 @@ export function EmployeeMoreB({name, place, availability, has, count, lang = 'en
           {has.availability ? <BRow href="/app/availability" lead={grey(<UserCheckIcon weight="bold" />)} title={t.availability} sub={availability ?? undefined} /> : null}
           {has.notifications ? <BRow href="/app/notifications" lead={grey(<BellIcon weight="bold" />)} title={c.notifications} chip={count} sub={t.notificationsSub} /> : null}
           {has.updates ? <BRow href="/app/updates" lead={grey(<MegaphoneIcon weight="bold" />)} title={t.updates} sub={copy.updatesSub} /> : null}
-          {has.messages ? <BRow href="/app/team-messages" lead={grey(<ChatTextIcon weight="bold" />)} title={navLabel("Team messages", lang)} /> : null}
+          {has.messages ? <BRow href="/app/team-messages" lead={grey(<ChatTextIcon weight="bold" />)} title={navLabel("Team messages", lang)} sub={copy.messagesSub} /> : null}
           <BRow href="/app/profile/calendar" lead={grey(<CalendarPlusIcon weight="bold" />)} title={t.calendar} sub={t.calendarSub} />
         </BList>
       </BCard>

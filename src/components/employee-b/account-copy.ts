@@ -33,6 +33,7 @@ const en = {
   openSchedule: 'Open Schedule',
   // Phase 8 (review C, copy table): More's Updates row and Profile's alerts row say what they are for.
   updatesSub: 'Announcements from your workplace',
+  messagesSub: 'Private conversations with your team',
   alertsSub: 'Turn alerts on or off',
   // Phase 8 (review C, row 19): one verb for an update that needs you.
   toAcknowledge: 'To confirm', otherUpdates: 'Other updates',
@@ -199,6 +200,7 @@ const es: typeof en = {
   roleEmployee: 'Empleado', roleLead: 'Líder',
   openSchedule: 'Abrir Horario',
   updatesSub: 'Anuncios de tu trabajo',
+  messagesSub: 'Conversaciones privadas con tu equipo',
   alertsSub: 'Activa o desactiva las alertas',
   toAcknowledge: 'Por confirmar', otherUpdates: 'Otros avisos',
   folded: (n: number) => `${n} notificaciones`,
