@@ -114,7 +114,7 @@ it('lets an Owner and Employee find Team messages and exchange a private reply o
         await mobile.getByRole('button', { name: new RegExp(thread) }).click();
         await mobile.getByText(ownerMessage, { exact: true }).waitFor();
         // Opening the thread at its newest messages marks it read in the background.
-        await expect.poll(async () => (await q("SELECT read_through::int AS through FROM conversation_members WHERE employee_id='TM-ALEX' AND ended_at IS NULL"))[0]?.through, { timeout: 15000 }).toBeGreaterThan(0);
+        await expect.poll(async () => ((await q("SELECT read_through::int AS through FROM conversation_members WHERE employee_id='TM-ALEX' AND ended_at IS NULL"))[0] as { through?: number } | undefined)?.through, { timeout: 15000 }).toBeGreaterThan(0);
         const reply = 'I will check before opening · ' + engine;
         const replyField = mobile.getByLabel('Your message', { exact: true });
         await replyField.fill(reply);

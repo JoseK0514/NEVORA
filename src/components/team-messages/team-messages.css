@@ -285,3 +285,7 @@
   }
 
 }
+
+/* Every action here can be a touch target (Send, Start, Check if it sent, paging): the 44px floor at every width. The
+ * kit's button height rule is unlayered, so this one is too; its higher specificity then decides. */
+:is(#c-root, html) .app-shell[data-nv-b] .tm-page .tm-actions > .b-btn { min-height: var(--b-target); }
