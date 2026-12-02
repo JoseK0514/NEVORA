@@ -7,8 +7,8 @@ import { focusAfterRetry } from "@/components/kit/focus-after-retry";
 import { useActionCenter, mobileActionDetail, type ActionCenterConnection } from "./manager-action-center";
 import { useToday } from "./manager-today";
 import { gapPlace, itemEntry, lateBy, planLabel, shiftEntry } from "./manager-inbox";
-import { workspaceNow } from "@/lib/action-center/inbox";
-import { needsYou } from "@/lib/action-center/needs-you";
+import { isLaterCoverageGap, workspaceNow } from "@/lib/action-center/inbox";
+import { needsYou, noTeamYet } from "@/lib/action-center/needs-you";
 import { concernsActor, needsYouTotal, reviewRoute, timecardPeriod, type NeedsYouTotal } from "@/lib/action-center/review-routing";
 import { coverOutcomeText, otherShiftLine, swapShifts } from "@/lib/action-center/request-details";
 import { reviewCopy, type ReviewCopy } from "@/components/review-details/copy";
@@ -204,12 +204,12 @@ function shiftRow(shift: TodayShift, timeZone: string, observedAt: string | unde
 }
 
 /** Plan ahead: one row per kind. One item opens itself; several expand in place to expose every exact task. */
-function planRows(items: ActionItem[], timeZone: string, w: W = EN): Row[] {
+function planRows(items: ActionItem[], timeZone: string, w: W = EN, titles: Partial<Record<ActionItem["type"], string>> = {}): Row[] {
   const byType = new Map<ActionItem["type"], ActionItem[]>();
   for (const item of items) byType.set(item.type, [...(byType.get(item.type) ?? []), item]);
   return [...byType].map(([type, list]) => {
     const first = itemRow(list[0], timeZone, false, w);
-    const title = (w.lang === "en" ? planLabel[type] : w.c.plan[type]) ?? first.title;
+    const title = titles[type] ?? (w.lang === "en" ? planLabel[type] : w.c.plan[type]) ?? first.title;
     return list.length === 1 ? { ...first, title, label: first.label }
       : { key: `plan:${type}`, href: "", children: list.map(item => itemRow(item, timeZone, false, w)), label: `${title}, ${list.length}`, title, value: String(list.length), valueTone: "soft" };
   });
@@ -227,12 +227,15 @@ function planRows(items: ActionItem[], timeZone: string, w: W = EN): Row[] {
  * links still land. The headings' counts add up to the sidebar badge. Everything else the action center holds
  * (corrections and timecards that aren't urgent, planning and earlier gaps) is on Older items and is never counted.
  * Presentation only: the same reads and the same counts as before. */
-export function groupThingsToDo(snapshot: Extract<ActionCenter, { state: "ready" }>, today: Today | null, timeZone: string, coverageFirst: boolean, scoped = false, lang: PortalLang = "en") {
+export function groupThingsToDo(snapshot: Extract<ActionCenter, { state: "ready" }>, today: Today | null, timeZone: string, coverageFirst: boolean, scoped = false, lang: PortalLang = "en", role?: string) {
   const w = wordsFor(lang), { c } = w;
   const row = (item: ActionItem) => itemRow(item, timeZone, false, w);
   const day = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(snapshot.observedAt));
-  const value = needsYou(snapshot.items, day, today?.state === "ready" ? today.missed : [], workspaceNow(snapshot.observedAt, timeZone));
+  // Dec 2 decisions (Jose): before there is a team, today's open shifts are listed under Older items, not counted.
+  const value = needsYou(snapshot.items, day, today?.state === "ready" ? today.missed : [], workspaceNow(snapshot.observedAt, timeZone), { noTeam: noTeamYet(today, role) });
   const urgent = value.now, later = value.planning;
+  // With today's open shifts among them (no team yet), the planning row isn't only "later this week".
+  const heldToday = later.some(item => item.type === "COVERAGE_GAP" && !isLaterCoverageGap(item, day));
   const of = (types: ActionItem["type"][], list: ActionItem[]) => list.filter(item => types.includes(item.type));
   const requests = [...urgent.filter(item => item.category === "requests"), ...value.requests];
   const known: ActionItem["type"][] = ["TIME_OFF", "EXCHANGE", "CALLOUT"];
@@ -298,7 +301,7 @@ export function groupThingsToDo(snapshot: Extract<ActionCenter, { state: "ready"
     return { ...row, href, label: `${row.title}, ${row.detail}, ${c.viewDay}` };
   });
   const more: Group[] = [
-    { id: "plan", title: c.groups.plan, rows: planRows(later.filter(item => !timeKinds.includes(item.type)), timeZone, w), count: later.filter(item => !timeKinds.includes(item.type)).length },
+    { id: "plan", title: c.groups.plan, rows: planRows(later.filter(item => !timeKinds.includes(item.type)), timeZone, w, heldToday ? { COVERAGE_GAP: c.openShiftsThisWeek } : {}), count: later.filter(item => !timeKinds.includes(item.type)).length },
     // Earlier this week: one row per kind (a week of past coverage gaps is one row with its count, not a long list).
     { id: "earlier", title: c.groups.earlier, rows: earlierGaps.length > 1
       ? [{ key: "earlier:gaps", href: "", children: earlierGaps, label: c.gapsEarlier(value.past.length), title: c.coverageGaps, value: String(value.past.length), valueTone: "soft" as const }]
@@ -316,10 +319,10 @@ export const toDoSentence = (n: number, exact = true, lang: PortalLang = "en") =
 
 const groupCount = (group: Group) => group.count ?? group.rows.length;
 
-export function ManagerInboxCorp({ weekStart, actorId, timeZone, coverageFirst = false, view = "today", scoped = false }: { weekStart: string; actorId: string; timeZone: string; coverageFirst?: boolean; view?: "today" | "more"; scoped?: boolean }) {
+export function ManagerInboxCorp({ weekStart, actorId, timeZone, coverageFirst = false, view = "today", scoped = false, role }: { weekStart: string; actorId: string; timeZone: string; coverageFirst?: boolean; view?: "today" | "more"; scoped?: boolean; role?: string }) {
   const { snapshot, connection, refresh } = useActionCenter(weekStart, actorId, true);
   const { snapshot: today, refresh: refreshToday } = useToday();
-  return <ThingsToDoPage snapshot={snapshot} today={today} connection={connection} onRefresh={() => { refresh(); refreshToday(); }} timeZone={timeZone} coverageFirst={coverageFirst} view={view} scoped={scoped} />;
+  return <ThingsToDoPage snapshot={snapshot} today={today} connection={connection} onRefresh={() => { refresh(); refreshToday(); }} timeZone={timeZone} coverageFirst={coverageFirst} view={view} scoped={scoped} role={role} />;
 }
 
 const rowOf = (row: Row): ReactNode => row.children ? <li key={row.key}><details className="c-todo-plan"><summary aria-label={row.label}><span>{row.title}</span><span>{row.value}</span></summary><CorpRows label={row.title}>{row.children.map(rowOf)}</CorpRows></details></li> : <li key={row.key}>
@@ -352,14 +355,16 @@ const moreCard = (timeOffShown: boolean, scoped: boolean, c: InboxCopy = EN.c) =
 </section>;
 
 /** Presentation only: the released action center observation and today's shifts. */
-export function ThingsToDoPage({ snapshot, today = null, connection, onRefresh, timeZone, coverageFirst = false, view = "today", scoped = false }: {
+export function ThingsToDoPage({ snapshot, today = null, connection, onRefresh, timeZone, coverageFirst = false, view = "today", scoped = false, role }: {
   snapshot: ActionCenter | null; today?: Today | null; connection: ActionCenterConnection; onRefresh: () => void; timeZone: string; coverageFirst?: boolean;
   /** "more": Older items, the items Things to do doesn't count (its own page, Back to Things to do). */
   view?: "today" | "more"; scoped?: boolean;
+  /** The signed-in role, for the no-team rule (an Owner with nobody else yet). */
+  role?: string;
 }) {
   const lang = usePortalLang(), { c, t } = wordsFor(lang);
   const ready = connection === "ready" && snapshot?.state === "ready" ? snapshot : null;
-  const grouped = ready ? groupThingsToDo(ready, today, timeZone, coverageFirst, scoped, lang) : null;
+  const grouped = ready ? groupThingsToDo(ready, today, timeZone, coverageFirst, scoped, lang, role) : null;
   const value = grouped?.value ?? null, more = grouped?.more ?? [], families = grouped?.families ?? [], waiting = grouped?.waiting ?? [], closed = grouped?.closed ?? [];
   const exact = grouped?.total.exact ?? true;
   const moreView = view === "more";

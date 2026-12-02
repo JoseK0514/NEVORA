@@ -38,6 +38,8 @@ const en = {
   approveFrom: (day: string) => `You can approve these from ${day}.`,
   gapsEarlier: (n: number) => `Coverage gaps earlier this week, ${n}`,
   coverageGaps: "Coverage gaps", viewDay: "View this day",
+  /** Dec 2 (Jose): before there is a team, today's open shifts wait here with the later ones. */
+  openShiftsThisWeek: "Open shifts this week",
   nothingToDo: "Nothing to do right now.",
   thingsToDo: (n: number) => `${n} ${n === 1 ? "thing" : "things"} to do today.`,
   seeAllTimeOffLabel: "See all time off requests", seeAllTimeOff: "See all time off",
@@ -96,6 +98,7 @@ const es: InboxCopy = {
   approveFrom: (day: string) => `Puedes aprobarlas desde el ${day}.`,
   gapsEarlier: (n: number) => `Turnos sin cubrir antes esta semana, ${n}`,
   coverageGaps: "Turnos sin cubrir", viewDay: "Ver este día",
+  openShiftsThisWeek: "Turnos disponibles esta semana",
   nothingToDo: "No hay nada pendiente ahora.",
   thingsToDo: (n: number) => `${n} ${n === 1 ? "pendiente" : "pendientes"} para hoy.`,
   seeAllTimeOffLabel: "Ver todas las solicitudes de días libres", seeAllTimeOff: "Ver todos los días libres",

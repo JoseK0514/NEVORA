@@ -2,7 +2,7 @@ import 'server-only';
 import {assertOperationalAccess,assertOriginalOperationalAccess} from '../company-access/operational-scope.server';
 import {readActionCenterForCurrentScope} from '../action-center/service';
 import {workspaceNow} from '../action-center/inbox';
-import {needsYou} from '../action-center/needs-you';
+import {needsYou,noTeamYet} from '../action-center/needs-you';
 import {readToday} from './today.server';
 import {weekStartFor} from '../date-utils';
 import {assertManagementProof} from './management-session';
@@ -22,6 +22,6 @@ export async function readInboxCount(proof:SessionMutationProof,executor:SqlExec
     // Both private sources must still be live; never turn a partial read into zero.
     if(Date.parse(actions.observedAt)>Date.parse(today.observedAt)+today.validForMs)return {state:'unavailable'};
     await assertOriginalOperationalAccess(proof,access,executor);
-    return {state:'ready',count:needsYou(actions.items,today.today,today.missed,workspaceNow(actions.observedAt,today.timeZone)).count,observedAt:actions.observedAt};
+    return {state:'ready',count:needsYou(actions.items,today.today,today.missed,workspaceNow(actions.observedAt,today.timeZone),{noTeam:noTeamYet(today,proof.employee.role)}).count,observedAt:actions.observedAt};
   }catch{return {state:'unavailable'};}
 }

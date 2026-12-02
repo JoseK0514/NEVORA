@@ -129,17 +129,19 @@ describe("the shortcuts (finding 7)", () => {
 
 describe("First-week setup on a phone (finding 3)", () => {
   const facts = (done: string[]) => projectFirstWeek({ hasActiveLocation: true, ...Object.fromEntries(["ROSTER", "LOCATION_AND_RULES", "FIRST_SCHEDULE_PUBLISHED", "TABLET_SETUP", "FIRST_TIMECARD_REVIEW"].map(id => [id, done.includes(id)])) });
-  it("folds to one row once started: the count and the next step, opening to the steps", () => {
-    const out = renderToStaticMarkup(<FirstWeekSetupCard fold initial={{ state: "ready", progress: facts(["ROSTER"]) }} />);
+  it("folds to one row once the first schedule is published: the count and the next step, opening to the steps", () => {
+    const out = renderToStaticMarkup(<FirstWeekSetupCard fold initial={{ state: "ready", progress: facts(["ROSTER", "FIRST_SCHEDULE_PUBLISHED"]) }} />);
     expect(out).toMatch(/^<section class="b-card" id="fw-setup" aria-label="First-week setup"><details class="fw-fold"><summary class="fw-fold__s">/);
     expect(out).toContain('<span class="fw-fold__t">First-week setup</span>');
-    expect(out).toContain("1 of 5 complete · Next: Set up locations and staffing rules");
+    expect(out).toContain("2 of 5 complete · Next: Set up locations and staffing rules");
     expect(out.indexOf("</summary>")).toBeLessThan(out.indexOf('class="fw-track"'));
-    expect(renderToStaticMarkup(<FirstWeekSetupCard lang="es" fold initial={{ state: "ready", progress: facts(["ROSTER"]) }} />))
-      .toContain("1 de 5 pasos completado · Próximo: Configura localidades y reglas de personal");
+    expect(renderToStaticMarkup(<FirstWeekSetupCard lang="es" fold initial={{ state: "ready", progress: facts(["ROSTER", "FIRST_SCHEDULE_PUBLISHED"]) }} />))
+      .toContain("2 de 5 pasos completados · Próximo: Configura localidades y reglas de personal");
   });
-  it("keeps the whole card before anything is done, and on tablets and desktop", () => {
+  it("keeps the whole card before anything is done, until the first schedule is published, and on tablets and desktop", () => {
     expect(renderToStaticMarkup(<FirstWeekSetupCard fold initial={{ state: "ready", progress: facts([]) }} />)).not.toContain("fw-fold");
+    // Jose (Dec 2): setup leads Home, open, until the first schedule is out.
+    expect(renderToStaticMarkup(<FirstWeekSetupCard fold initial={{ state: "ready", progress: facts(["ROSTER", "LOCATION_AND_RULES"]) }} />)).not.toContain("fw-fold");
     expect(renderToStaticMarkup(<FirstWeekSetupCard initial={{ state: "ready", progress: facts(["ROSTER"]) }} />)).not.toContain("fw-fold");
   });
 });

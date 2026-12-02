@@ -39,6 +39,6 @@ export default async function InboxPage({ searchParams }: { searchParams?: Promi
       </ScopedReadFrame>;
     }
   }
-  return <ManagerInboxCorp weekStart={weekStart} actorId={session.id} timeZone={workspace.timeZone} coverageFirst view={view} />;
+  return <ManagerInboxCorp weekStart={weekStart} actorId={session.id} timeZone={workspace.timeZone} coverageFirst view={view} role={session.role} />;
 }
 

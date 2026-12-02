@@ -1,6 +1,6 @@
 import type {ActionItem} from './project';
 import {inboxSections} from './inbox';
-import type {TodayShift} from '../today/project';
+import type {Today, TodayShift} from '../today/project';
 
 /** F1: one "needs you" count for Home, the Inbox and every summary line.
  * It counts what a manager must act on today: shifts with no clock-in, the
@@ -23,13 +23,24 @@ export type NeedsYou = {
   count: number;
 };
 
-export function needsYou(items: readonly ActionItem[], today: string | undefined, noClockIn: readonly TodayShift[] = [], localNow?: string): NeedsYou {
+/** Dec 2 decisions (Jose): before there is a team, nobody can fill an open shift, so a staffing need isn't counted.
+ * "No team yet" is an Owner whose company has nobody active but them (Today's setup facts: the team counts the Owner).
+ * Only an Owner can be signed in to such a company, and an Owner's Today is company-wide, so a Manager never matches. */
+export function noTeamYet(today: Today | null | undefined, role: string | undefined) {
+  return role === 'OWNER' && today?.state === 'ready' && !!today.setupProgress && today.setupProgress.teamSize <= 1;
+}
+
+export function needsYou(items: readonly ActionItem[], today: string | undefined, noClockIn: readonly TodayShift[] = [], localNow?: string,
+  options: {noTeam?: boolean} = {}): NeedsYou {
   const sections = inboxSections([...items], today, localNow);
   const pick = (id: string) => sections.find(section => section.id === id)?.items ?? [];
-  const now = pick('urgent'), requests = pick('requests'), rest = pick('exceptions');
+  const urgent = pick('urgent'), requests = pick('requests'), rest = pick('exceptions');
+  // Before there is a team, today's open shifts move to planning: still listed (Older items), never counted.
+  const held = options.noTeam ? urgent.filter(item => item.type === 'COVERAGE_GAP') : [];
+  const now = held.length ? urgent.filter(item => item.type !== 'COVERAGE_GAP') : urgent;
   const corrections = rest.filter(isOpenCorrection);
   return {
-    noClockIn: [...noClockIn], now, requests, corrections, planning: rest.filter(item => !isOpenCorrection(item)), past: pick('past'),
+    noClockIn: [...noClockIn], now, requests, corrections, planning: [...held, ...rest.filter(item => !isOpenCorrection(item))], past: pick('past'),
     count: noClockIn.length + now.length + requests.length + corrections.length,
   };
 }

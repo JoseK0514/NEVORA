@@ -38,6 +38,16 @@ describe('FirstWeekSetupCard', () => {
     expect(html).toContain('Configura localidades y reglas de personal');
     expect(html).toContain('Próximo paso');
   });
+  it('gives every step a one-line reason, and names the next step on its chip (Jose, Dec 2)', () => {
+    const html = renderToStaticMarkup(<FirstWeekSetupCard initial={{ state: 'ready', progress: facts(['ROSTER']) }} />);
+    for (const reason of ['So you have people to put on the schedule', 'So we know how many people each location needs', 'Your team sees their shifts once you publish',
+      'So your team can clock in at work', 'So hours are right before payday']) expect(html).toContain(`<span class="b-row__s">${reason}</span>`);
+    expect(html).toContain('<span class="b-chip b-chip--teal">Next step</span>');
+    const es = renderToStaticMarkup(<FirstWeekSetupCard lang="es" initial={{ state: 'ready', progress: facts(['ROSTER']) }} />);
+    expect(es).toContain('Para saber cuánta gente necesita cada localidad');
+    expect(es).toContain('<span class="b-chip b-chip--teal">Próximo paso</span>');
+    expect(es).not.toMatch(/ubicaci|\blocal\b/i);
+  });
   it('says temporarily unavailable with Try again, never nothing to do', () => {
     const html = renderToStaticMarkup(<FirstWeekSetupCard initial={{ state: 'unavailable' }} />);
     expect(html).toContain('Setup progress is unavailable right now');
