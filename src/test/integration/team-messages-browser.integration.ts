@@ -99,9 +99,11 @@ it('lets an Owner and Employee find Team messages and exchange a private reply o
         await mobile.getByRole('button', { name: 'Mark as read', exact: true }).click();
         await mobile.getByText('Marked as read', { exact: true }).waitFor();
         const reply = 'I will check before opening · ' + engine;
-        await mobile.getByLabel('Your message', { exact: true }).fill(reply);
-        await mobile.getByRole('button', { name: 'Send', exact: true }).click();
+        const replyField = mobile.getByLabel('Your message', { exact: true });
+        await replyField.fill(reply);
+        await replyField.press('Control+Enter');
         await mobile.getByText(reply, { exact: true }).waitFor();
+        expect(await employee.evaluate(() => document.activeElement?.id)).toBe('team-reply');
         await owner.bringToFront();
         await stats().getByText(reply, { exact: true }).waitFor({ timeout: 25000 });
         record('Employee found messages from More, marked the thread read, and replied to the Owner');

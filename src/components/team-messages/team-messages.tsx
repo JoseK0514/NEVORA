@@ -67,7 +67,8 @@ export function TeamMessages({ authority, viewer, lang, timeZone }: {
     if (receipt.kind === 'SEND') {
       setReply('');
       setNotice(t.sent);
-      setView(current => current.kind === 'thread' ? { ...current, pages: [] } : current);
+      if (view.kind === 'thread' && view.pages.length) setView({ ...view, pages: [] });
+      else panel.refresh();
     } else if (receipt.kind === 'MARK_READ') {
       setNotice(t.read);
       panel.refresh();
@@ -198,12 +199,13 @@ export function TeamMessages({ authority, viewer, lang, timeZone }: {
           timeZone={timeZone} latest={currentPages.length === 0} />
         {!thread.conversation.archived && <form className="tm-reply" onSubmit={event => sendReply(event, thread.conversation)}>
           <label htmlFor="team-reply">{t.reply}</label>
-          <textarea id="team-reply" rows={3} autoComplete="off" inputMode="text" value={reply} onChange={event => setReply(event.target.value)}
+          <textarea id="team-reply" rows={3} autoComplete="off" inputMode="text" aria-describedby="team-reply-shortcut"
+            value={reply} onChange={event => setReply(event.target.value)}
             onKeyDown={event => {
               if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey) || event.nativeEvent.isComposing) return;
               event.preventDefault();
               event.currentTarget.form?.requestSubmit();
-            }} disabled={!!pending || !online} maxLength={4000} />
+            }} readOnly={!!pending} disabled={!online} maxLength={4000} />
           <div className="tm-actions">
             <BButton type="submit" disabled={!canWrite || !reply.trim()}><PaperPlaneTiltIcon weight="bold" aria-hidden="true" />{t.send}</BButton>
             {thread.conversation.unread > 0 && currentPages.length === 0 && <BButton kind="quiet" disabled={!canWrite}
@@ -213,6 +215,7 @@ export function TeamMessages({ authority, viewer, lang, timeZone }: {
                 throughSequence: thread.messages[0]?.sequence ?? '0',
               })}>{t.markRead}</BButton>}
           </div>
+          <p id="team-reply-shortcut" className="tm-meta tm-shortcut">{t.sendShortcut}</p>
         </form>}
       </BCard>}
       {context && view.kind === 'compose' && <BCard label={t.new}>
