@@ -104,7 +104,7 @@ function withFilter(href: string, filter: InboxFilter, item?: string) {
 const requestNote = "The dates, the length and any note are on the request. Approve or decline it there.";
 /** TCD-02: what the pane's button leads to, item by item. */
 const typeNote: Partial<Record<ActionItem["type"], string>> = {
-  COVERAGE_GAP: "This shift still needs people. Open the coverage gap to fill it.",
+  COVERAGE_GAP: "This shift still needs people. Open it to find cover.",
   TARGET_MISSING: "Set a weekly hour target in Scheduling rules.",
   HOURS_REVIEW: "Their scheduled hours are outside their weekly target. Check the schedule.",
   AVAILABILITY_MISSING: "Only they can send it. Open Availability to see who hasn’t.",

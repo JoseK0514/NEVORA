@@ -20,7 +20,7 @@ import { gapRow } from "@/components/manager-inbox-corp";
 import { itemPerson, presentItem, splitNoClockIn } from "@/lib/action-center/present";
 import { isStaffingRepair, minutesText, repairWhen } from "@/lib/time-off-staffing/present";
 import { actionCenterNavigation } from "@/components/action-center-navigation";
-import type { NeedsYou } from "@/lib/action-center/needs-you";
+import { openShiftCount, type NeedsYou } from "@/lib/action-center/needs-you";
 import { needsYouTotal, paydayReview, type PaydayPeriod } from "@/lib/action-center/review-routing";
 import { lateText } from "@/lib/action-center/request-details";
 import { reviewCopy } from "@/components/review-details/copy";
@@ -270,7 +270,7 @@ export function HomeB(props: HomeBProps) {
         ...(noClock ? [clockTile] : [{ label: c.clockedIn, dot: "live" as const, value: checking ? CORP_NO_VALUE : onShift, small: !checking && shiftNow?.onShift ? <>{" "}<span className="b-home-of">{c.ofOnShiftNow(shiftNow.onShift)}</span></> : undefined,
           href: checking ? undefined : attendanceHref },
         attendance]),
-        { label: lang === "es" ? <HomeFitLabel full={c.openShifts} short={c.openShiftsShort} kind="stat" /> : c.openShifts, dot: gaps?.length ? "warn" : undefined, value: gaps ? gaps.length : CORP_NO_VALUE, href: gaps?.length ? openHref : undefined },
+        { label: lang === "es" ? <HomeFitLabel full={c.openShifts} short={c.openShiftsShort} kind="stat" /> : c.openShifts, dot: gaps?.length ? "warn" : undefined, value: gaps ? openShiftCount(gaps) : CORP_NO_VALUE, href: gaps?.length ? openHref : undefined },
       ]} />
       {props.week?.shortcuts ? <Shortcuts items={props.week.shortcuts} place="band" c={c} /> : null}
       </div>
@@ -331,7 +331,7 @@ function NeedsYouCard({ value, connection, offline, gapRows, openHref, today, on
     const next = gapRows[0];
     const single = gapRows.length === 1;
     rows.push(<BRow key="gaps" lead={<BIcon tone="amber"><CalendarBlankIcon weight="bold" /></BIcon>} title={single ? c.coverOne : c.chooseShift}
-      sub={single ? <>{`${c.next}${next.isToday ? c.nextToday : ""}`}<BWhen text={next.title} /></> : c.openShiftCount(gapRows.length)}
+      sub={single ? <>{`${c.next}${next.isToday ? c.nextToday : ""}`}<BWhen text={next.title} /></> : c.openShiftCount(openShiftCount(value.now))}
       href={openHref} trail={single ? <BButtonLink href={next.href} kind="ghost" label={c.findCoverFor(next.title)}>{c.findCover}</BButtonLink> : undefined} />);
   }
   // Nov 9, 2026: approved leave over a published shift: "Fill Maria Rivera’s shift" (one) or "Fill 2 shifts for approved

@@ -72,7 +72,8 @@ Jose, Nov 26, 2026: 'ponche/ponchar' is the one word for a punch; 'espacio de tr
 | Ask to change a punch | Correction request; "Fix my time" (Dec 2, 2026) | Solicitud de corrección; "Corregir mi tiempo" | proposal, submission, "Fix a missed punch" |
 | Can't work a shift | Can't work; can't-work request | No puedo trabajar | callout, Unable to work |
 | Take back a request | Withdraw request | Retirar solicitud | Cancel request |
-| Unassigned shift | Open shift | Turno disponible | gap, coverage gap |
+| A place on a shift time nobody fills (Jose, Dec 2, 2026; counted per place: a shift time needing 2 more people is 2 open shifts) | Open shift | Turno disponible | gap, coverage gap, open seat, "Turnos sin cubrir" (as the name) |
+| Minutes inside a filled shift time nobody works (a note on the day, never a to-do or a count) | 15 min uncovered at close | 15 min sin cubrir al cierre | open shift, gap |
 | Period time record | Timecard | Tarjeta de tiempo | time sheet |
 | Pay document | Pay statement | Comprobante de pago | paycheck, statement |
 | Pay section | Pay (Employee), Payroll (Owner) | Pago, Nómina | Pay statements (as a tab) |

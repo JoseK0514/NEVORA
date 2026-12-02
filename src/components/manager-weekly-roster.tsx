@@ -35,7 +35,7 @@ import { keepWhole } from "../lib/keep-whole";
 import { WarningIcon } from "@phosphor-icons/react/dist/ssr/Warning";
 import { EyeSlashIcon } from "@phosphor-icons/react/dist/ssr/EyeSlash";
 import { faceTint } from "@/lib/face-tint";
-import { BoardCoverage, CoverHost, ShiftDayBoard, ShiftWeekGrid } from "./shift-week-board";
+import { BoardCoverage, CoverHost, DayUncoveredNotes, ShiftDayBoard, ShiftWeekGrid } from "./shift-week-board";
 import type { ShiftBoard } from "@/app/app/schedule/shift-board-model";
 import { compactRange, BAvatar, BButtonLink, BCard, BChip, BHero, BIcon, BList, BRow, BScreen, BSegs, BStack, BStatusText } from "./owner-b/b-kit";
 import { axisPlace, dayAxis, type AxisPlace } from "../lib/scheduling/day-axis";
@@ -261,7 +261,8 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
   const nowClock = corp?.observedAt ? businessClock(corp.observedAt, timeZone) : null;
   const ended = (open: RosterOpenShift) => open.date < today
     || (open.date === today && nowClock !== null && !overnight(open) && !open.endTime.startsWith("00:00") && open.endTime.slice(0, 5) <= nowClock);
-  const phoneCoverage = shiftBoard?.board.open ?? openShifts.filter(row => !ended(row));
+  // Open shifts still to come, one per place nobody fills (Dec 2, 2026): the board's seats, or the server's rows (one place each).
+  const phoneCoverage: { date: string; open: number }[] = shiftBoard?.board.open ?? openShifts.filter(row => !ended(row)).map(row => ({ date: row.date, open: 1 }));
   // Quiet (v4, approved Oct 23): the week strip, then the chosen day: avatar, name, "8:00 AM – 4:00 PM · Front desk".
   // Gaps G12 (Nov 23, 2026): every roster row is named by what it shows (the person, the time, the place, the state), with no
   // aria-label that says it in other words ("Edit …'s shift", "Find cover for the open shift…").
@@ -270,7 +271,8 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
     detail={[t.clock(`${clock(shift.startTime)} – ${clock(shift.endTime)}`), shift.position || shift.location || employee.role, shift.status === "PUBLISHED" ? null : statusWord(shift.status, t)].filter(Boolean).join(" · ")} />;
   const weekStrip = <div className="q-week" role="group" aria-label={t.scheduleDay}>
     {dates.map(date => {
-      const count = shiftsOn(date).length + openShifts.filter(open => open.date === date).length;
+      // Dec 2, 2026 (Jose): a day's total is the shifts people work; open shifts keep their own marks.
+      const count = shiftsOn(date).length;
       const day = t.dayLabel(date);
       return <button key={date} type="button" aria-pressed={focus === date} data-today={date === today || undefined}
         aria-label={`${t.longWeekday(date)}, ${day.day}${date === today ? t.todaySr : ""}, ${count ? t.shifts(count) : t.noShifts}`}
@@ -293,7 +295,7 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
   const showMore = () => { setMoreDay(phoneDay); requestAnimationFrame(() => document.querySelector<HTMLElement>(`#schedule-day .q-list > li:nth-child(${SHOWN_QUIET + 1}) :is(a, button)`)?.focus()); };
   const absenceKnown = (employeeId: string) => absences.state === "ready" && absences.employeeIds.includes(employeeId);
   const dayAbsences = employees.map(employee => ({employee, rows: absencesOn(absences, employee.id, phoneDay)})).filter(entry => entry.rows.length);
-  const dayList = <QuietSection id="schedule-day" title={t.longWeekday(phoneDay)} aside={t.shifts(dayRows.length)}>
+  const dayList = <QuietSection id="schedule-day" title={t.longWeekday(phoneDay)} aside={t.shifts(dayShifts.length)}>
     <ul className="q-list" aria-label={t.shiftsOn(t.longWeekday(phoneDay))}>
       {(showAll ? dayRows : dayRows.slice(0, SHOWN_QUIET)).map(row => row.node)}
       {!showAll && dayRows.length > SHOWN_QUIET ? <li className="cm-more"><button type="button" className="q-row q-row--one cm-more__button" onClick={showMore}><span className="q-rt"><b>{t.showMore(dayRows.length - SHOWN_QUIET)}</b></span></button></li> : null}
@@ -324,7 +326,7 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
     </div>
     <div className="c-sched-days" role="group" aria-label={t.scheduleDay}>
       {dates.map(date => {
-        const count = shiftsOn(date).length + openShifts.filter(open => open.date === date).length;
+        const count = shiftsOn(date).length;
         const day = t.dayLabel(date);
         return <button key={date} type="button" aria-pressed={focus === date} data-today={date === today || undefined}
           aria-label={`${t.longWeekday(date)}, ${day.day}${date === today ? t.todaySr : ""}, ${count ? t.shifts(count) : t.noShifts}`}
@@ -385,7 +387,7 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
   ].sort((a, b) => a.start.localeCompare(b.start));
   const SHOWN_CORP = 5;
   const corpDayLabel = `${phoneDay === today ? t.todayLead : ""}${t.cardDay(phoneDay)}`;
-  const corpDay = corp ? <CorpCard id="schedule-day" label={corpDayLabel} aside={<span className="c-sched-day__count">{`${t.shifts(corpRows.length)}${corpHours ? ` · ${corpHours}` : ""}`}</span>}>
+  const corpDay = corp ? <CorpCard id="schedule-day" label={corpDayLabel} aside={<span className="c-sched-day__count">{`${t.shifts(dayShifts.length)}${corpHours ? ` · ${corpHours}` : ""}`}</span>}>
     {corpRows.length ? <ul className="c-rows" aria-label={t.shiftsOn(t.longWeekday(phoneDay))}>
       {(showAll ? corpRows : corpRows.slice(0, SHOWN_CORP)).map(row => row.node)}
     </ul> : <p className="c-sched-day__empty">{t.nothingScheduled}</p>}
@@ -574,16 +576,17 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
     return <section className="cm-agenda__day" key={date} id={date === today ? "schedule-agenda-today" : undefined} aria-label={t.cardDay(date)}>
       <h3><button type="button" className="cm-agenda__heading" data-today={date === today || undefined} onClick={() => setFocus(date)}>
         <span className="cm-agenda__date">{t.cardDay(date)}{date === today ? <BChip tone="teal">{t.today}</BChip> : null}</span>
-        <span className="cm-agenda__count">{t.shifts(rows.length)}<CaretRightIcon size={15} weight="bold" aria-hidden="true" /></span>
+        <span className="cm-agenda__count">{t.shifts(shiftsOn(date).length)}<CaretRightIcon size={15} weight="bold" aria-hidden="true" /></span>
       </button></h3>
       {rows.length ? <BList label={t.shiftsOn(t.longWeekday(date))}>{rows.map(row => row.node)}</BList> : null}
+      {shiftBoard ? <DayUncoveredNotes board={shiftBoard.board} date={date} /> : null}
       {leave.length ? <BList label={t.approvedTimeOffOn(t.longWeekday(date))}>{leave.map(({employee, rows: off}) =>
         <BRow key={employee.id} lead={<BAvatar name={employee.name} />} title={employee.name} sub={absenceText(off, t)} />)}</BList> : null}
     </section>;
   };
   const renderWeekAgenda = () => {
     const foldDays = earlierDates.length === 1 ? t.cardDay(earlierDates[0]) : earlierDates.length ? `${t.dayLabel(earlierDates[0]).weekday}–${t.dayLabel(earlierDates[earlierDates.length - 1]).weekday}` : "";
-    const foldCount = earlierDates.reduce((count, date) => count + shiftsOn(date).length + openShifts.filter(open => open.date === date).length, 0);
+    const foldCount = earlierDates.reduce((count, date) => count + shiftsOn(date).length, 0);
     return <BCard id="schedule-week-agenda" title={t.fullWeek}>
       {earlierDates.length ? <button type="button" className="cm-agenda__fold" aria-expanded={showEarlier} aria-controls={showEarlier ? earlierId : undefined}
         onClick={() => setShowEarlier(open => !open)}>
@@ -597,7 +600,7 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
     </BCard>;
   };
   // The date and Today label wrap independently in the day card.
-  const phoneSchedule = employees.length ? focus === "all" ? renderWeekAgenda() : <BCard id="b-schedule-day" title={<BSegs parts={[phoneDay === today ? t.today : null, t.cardDay(phoneDay)]} />} meta={<span className="c-num">{`${t.shifts(bRows.length)}${corpHours ? ` · ${corpHours}` : ""}`}</span>}>
+  const phoneSchedule = employees.length ? focus === "all" ? renderWeekAgenda() : <BCard id="b-schedule-day" title={<BSegs parts={[phoneDay === today ? t.today : null, t.cardDay(phoneDay)]} />} meta={<span className="c-num">{`${t.shifts(shiftsOn(phoneDay).length)}${corpHours ? ` · ${corpHours}` : ""}`}</span>}>
     {fullWeekControl}
     {shiftBoard ? <ShiftDayBoard board={shiftBoard.board} date={phoneDay} returnTo={rosterView} /> : <>
       {bRows.length ? <BList label={t.shiftsOn(t.longWeekday(phoneDay))}>{(showAll ? bRows : bRows.slice(0, SHOWN_B)).map(row => row.node)}</BList> : <p className="b-state">{t.nothingScheduled}</p>}
@@ -621,8 +624,8 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
             <NavigationLink scroll={false} intent="full" className="b-week__arrow" href={corp.previousHref} aria-label={t.previousWeek}><CaretLeftIcon size={18} weight="bold" aria-hidden="true" /></NavigationLink>
             <NavigationLink scroll={false} intent="full" className="b-week__arrow" href={corp.nextHref} aria-label={t.nextWeek}><CaretRightIcon size={18} weight="bold" aria-hidden="true" /></NavigationLink></span></div>
         <div className="b-week__days" role="group" aria-label={t.scheduleDay}>{dates.map(date => {
-          const shifts = shiftsOn(date).length, dayOpen = openShifts.filter(row => row.date === date);
-          const total = shifts + dayOpen.length, open = phoneCoverage.filter(row => row.date === date).length;
+          // Dec 2, 2026 (Jose): the day's total is the shifts people work; open shifts are the mark and their own count.
+          const shifts = shiftsOn(date).length, total = shifts, open = phoneCoverage.reduce((count, row) => count + (row.date === date ? row.open : 0), 0);
           const day = t.dayLabel(date);
           // Recheck (Nov 23, 2026): the name starts with what the button shows ("Mon 16"), and the rest is hidden text, so the
           // spoken name never differs from the visible one (axe label-content-name-mismatch on every day).

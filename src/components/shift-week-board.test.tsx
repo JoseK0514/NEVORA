@@ -76,7 +76,7 @@ it.each(['en', 'es'] as const)('shows hours on tiles whose row does not say them
     expect(tile('match')).not.toContain('swb-p__time');
     // On "Other shifts" the tile shows them, and its accessible name starts with the words it shows, without repeating them.
     const evening = tile('evening');
-    expect(evening).toContain('class="swb-p__time c-num"');
+    expect(evening).toContain('class="swb-p__time"');
     const spoken = evening.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
     const shown = evening.replace(/<span class="b-sr">[\s\S]*?<\/span>/, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
     expect(spoken.startsWith(shown)).toBe(true);

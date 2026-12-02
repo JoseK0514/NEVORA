@@ -41,9 +41,18 @@ export function needsYou(items: readonly ActionItem[], today: string | undefined
   const corrections = rest.filter(isOpenCorrection);
   return {
     noClockIn: [...noClockIn], now, requests, corrections, planning: [...held, ...rest.filter(item => !isOpenCorrection(item))], past: pick('past'),
-    count: noClockIn.length + now.length + requests.length + corrections.length,
+    count: noClockIn.length + now.reduce((total, item) => total + itemWeight(item), 0) + requests.length + corrections.length,
   };
 }
+
+/** One meaning of open shift (Jose, Dec 2, 2026): an open shift is one place on a shift time nobody fills, so a shift time
+ * that needs 2 more people is 2 open shifts, as the Schedule's week counts them. A shift time missing only its Lead or a
+ * position is one thing to do. */
+export function openShiftCount(items: readonly Pick<ActionItem, 'type' | 'openPlaces'>[]) {
+  return items.reduce((total, item) => total + (item.type === 'COVERAGE_GAP' ? itemWeight(item) : 0), 0);
+}
+const itemWeight = (item: Pick<ActionItem, 'type' | 'openPlaces'>) =>
+  item.type === 'COVERAGE_GAP' && Number.isInteger(item.openPlaces) && item.openPlaces! > 1 ? item.openPlaces! : 1;
 
 /** Independent-review identity is server data, never localized presentation. */
 export const isOwnReview = (item: Pick<ActionItem, 'type' | 'review'>) => (item.type === 'TIMECARD' || item.type === 'TIME_CORRECTION') && item.review?.independentReviewRequired===true;
@@ -68,7 +77,7 @@ export function needsYouDetail(value: Pick<NeedsYou, 'noClockIn' | 'now' | 'requ
     value.noClockIn.length ? plural(value.noClockIn.length, 'shift with no clock\u2011in', 'shifts with no clock\u2011in') : '',
     // F8: name the kind when every urgent item is the same kind.
     value.now.length - urgentRequests
-      ? value.now.every(item => item.type === 'COVERAGE_GAP') ? plural(value.now.length, 'coverage gap', 'coverage gaps') : plural(value.now.length - urgentRequests, 'urgent item', 'urgent items')
+      ? value.now.every(item => item.type === 'COVERAGE_GAP') ? plural(openShiftCount(value.now), 'open shift', 'open shifts') : plural(value.now.length - urgentRequests, 'urgent item', 'urgent items')
       : '',
     value.requests.length + urgentRequests ? plural(value.requests.length + urgentRequests, 'request', 'requests') : '',
   ].filter(Boolean);

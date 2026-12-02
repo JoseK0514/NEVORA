@@ -430,7 +430,8 @@ export default async function SchedulePage({
     }),
   }));
 
-  // Open shifts: the uncovered coverage blocks behind Home's and the Inbox's counts, each with its existing Find cover link.
+  // Open shifts (Dec 2, 2026: places on a shift time nobody fills, open-shift-rule.ts): the same rows behind Home's and
+  // Things to do's counts, each with its existing Find cover link.
   const openShifts: RosterOpenShift[] = (weekRead?.gaps ?? []).flatMap(item => {
     const link = new URL(item.href, "https://nevora.invalid");
     if (link.pathname !== "/app/schedule/coverage") return [];

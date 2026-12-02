@@ -8,7 +8,7 @@ import { useActionCenter, mobileActionDetail, type ActionCenterConnection } from
 import { useToday } from "./manager-today";
 import { gapPlace, itemEntry, lateBy, planLabel, shiftEntry } from "./manager-inbox";
 import { isLaterCoverageGap, workspaceNow } from "@/lib/action-center/inbox";
-import { needsYou, noTeamYet } from "@/lib/action-center/needs-you";
+import { needsYou, noTeamYet, openShiftCount } from "@/lib/action-center/needs-you";
 import { concernsActor, needsYouTotal, reviewRoute, timecardPeriod, type NeedsYouTotal } from "@/lib/action-center/review-routing";
 import { coverOutcomeText, otherShiftLine, swapShifts } from "@/lib/action-center/request-details";
 import { reviewCopy, type ReviewCopy } from "@/components/review-details/copy";
@@ -250,7 +250,9 @@ export function groupThingsToDo(snapshot: Extract<ActionCenter, { state: "ready"
   const repair: Group = { id: "repair", title: c.groups.repair, rows: urgent.filter(isStaffingRepair).map(item => ({ ...row(item),
     title: repairTitle(item, lang), detail: local(w, plain(midnight(repairWhen(item, lang)))), ...(item.ownerEmployeeId === null ? { value: c.notAssigned, valueTone: "amber" as const } : {}) })) };
   const open: Group = { id: "open", title: c.groups.open, rows: of(["COVERAGE_GAP"], urgent).map(item => gapRow(item, timeZone, day, lang))
-    .map(gap => ({ ...gap, detail: gap.detail?.replace(/ (\d+) open$/, " $1\u00a0open") })) };
+    .map(gap => ({ ...gap, detail: gap.detail?.replace(/ (\d+) open$/, " $1\u00a0open") })),
+    // Dec 2, 2026 (one meaning of open shift): the heading counts places nobody fills, as Home and the Schedule do.
+    count: openShiftCount(of(["COVERAGE_GAP"], urgent)) };
   const time: Group[] = [
     { id: "not-clocked-in", title: ATTENDANCE[lang].notClockedIn, rows: noClockIn.running.map(shift => shiftRow(shift, timeZone, snapshot.observedAt, places, scoped, w)) },
     { id: "missed", title: c.groups.missed, rows: noClockIn.ended.map(shift => shiftRow(shift, timeZone, snapshot.observedAt, places, scoped, w)) },

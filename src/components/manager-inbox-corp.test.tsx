@@ -215,13 +215,13 @@ it('reads "Need 1 employee" as "Needs 1 person", midnight as 12:00 AM and a whol
   expect(html).not.toContain('midnight');
 });
 
-it('groups a week of earlier coverage gaps into one row with its count', () => {
+it('groups a week of earlier open shifts into one row with its count', () => {
   const past = (id: string, day: string, locationId: string) => item(id, 'COVERAGE_GAP', 'scheduling', 'URGENT', {title: 'Coverage gap at Condado', detail: `${day} · midnight–6:00 AM · Need 1 employee`, dateTime: day+'T00:00', locationId, href: `/app/schedule?shift=${id}`});
   const html = page({snapshot: ready([past('p1','2026-10-12','west'), past('p2','2026-10-13','east'), past('p3','2026-10-14','west')]), view: 'more'});
   expect(html).toMatch(count('Earlier this week', 3));
-  expect(html).toContain('<summary aria-label="Coverage gaps earlier this week, 3">');
+  expect(html).toContain('<summary aria-label="Open shifts earlier this week, 3">');
   expect(html).toContain('/app/schedule?week=2026-10-12&amp;location=east&amp;day=2026-10-13');
-  expect(html).toMatch(/Coverage gaps<\/span><span>3</);
+  expect(html).toMatch(/Open shifts<\/span><span>3</);
   expect(page({snapshot: ready([past('p1','2026-10-12','west'), past('p2','2026-10-13','east'), past('p3','2026-10-14','west')])})).toContain('You’re all set');
 });
 

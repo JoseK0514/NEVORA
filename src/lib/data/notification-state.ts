@@ -20,7 +20,8 @@ import { mapAvailabilityInputs } from './availability-inputs';
 import { resolveAvailabilityWeek } from '../scheduling/availability';
 import { buildAvailabilitySubmissionState } from '../assistance/availability-submission';
 import { buildManagerActionItems, type ManagerActionItem } from '../assistance/manager-actions';
-import { calculateScheduleHealth, type HealthCoverageWindow, type HealthLocation, type HealthEmployee } from '../scheduling/schedule-health';
+import type { HealthCoverageWindow, HealthLocation, HealthEmployee } from '../scheduling/schedule-health';
+import { calculateOpenShifts } from '../scheduling/open-shift-rule';
 import { addDays, weekDates, weekStartFor } from '../date-utils';
 import { canAccessPublishedAssignment, destinationForSource, isReviewRole, isSelfServiceRecipient } from '../notifications/destinations';
 import { nextRoutineTime } from '../notifications/policy';
@@ -445,10 +446,12 @@ async function readCoverageSource(week: string, executor: SqlExecutor,timeZone:s
         executor.query<HealthEmployee>({text:notificationReadSql.coverageEmployees(),values:[]}),
         executor.query<Position>({text:notificationReadSql.coveragePositions(),values:[]}),
     ]);
-    const health = calculateScheduleHealth({locations,coverageWindows,positions,weekDates:weekDates(week),employees,
-        shifts:state.shifts.filter(s=>!s.isCalloutApproved && state.schedules.some(schedule=>schedule.id===s.scheduleId && schedule.status!=='ARCHIVED')).map(s=>({...s,positionId:s.positionId || undefined,id:s.sourceShiftId}))});
-    // Health supports existing-shift fallback for its UI. Notifications require an actual configured window.
-    const coverageGaps = health.coverageBlocks.filter(b=>!b.covered && coverageWindows.some(w=>w.locationId===b.locationId && w.dayOfWeek===new Date(`${b.date}T12:00:00Z`).getUTCDay() && w.startTime<b.endTime && w.endTime>b.startTime)).map(b=>({...b,requiresLead:!b.leadCovered}));
+    // One meaning of open shift (Jose, Dec 2, 2026): "A shift needs cover" is a place on a configured shift time that
+    // nobody fills (or its missing Lead or position), the count Home and the Schedule show. Leftover minutes inside a
+    // filled shift time are a note on the Schedule, never a reminder.
+    const coverageGaps = calculateOpenShifts({locations,coverageWindows,positions,weekDates:weekDates(week),employees,
+        shifts:state.shifts.filter(s=>!s.isCalloutApproved && state.schedules.some(schedule=>schedule.id===s.scheduleId && schedule.status!=='ARCHIVED')).map(s=>({...s,positionId:s.positionId || undefined,id:s.sourceShiftId}))})
+        .filter(b=>!b.covered).map(b=>({...b,requiresLead:!b.leadCovered}));
     return {kind:'MANAGER_SUMMARY',source:{kind:'MANAGER_SUMMARY',id:week,version:'configured'},updatedAt:'',weekStart:week,
         items:buildManagerActionItems({weekStart:week,coverageGaps,availabilityDeadlineSet:true,coverageRulesConfigured:true}),expiresAt:new Date(notificationBoundary(`${addDays(week,7)}T00:00`,timeZone)).toISOString()};
 }
