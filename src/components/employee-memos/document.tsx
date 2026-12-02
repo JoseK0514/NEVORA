@@ -85,10 +85,10 @@ function Draft({ memo, lang, proof, preview, editable }: { memo: MemoDetail; lan
             <input type="hidden" name="recipientRole" value={memo.person.role} />
             <input type="hidden" name="fingerprint" value={memo.attendanceFingerprint ?? ''} />
             <p>{t('This memo will appear in the employee’s private To do list.','El memorando aparecerá en la lista privada de tareas del empleado.')}</p>
-            <label className="memo-check"><input type="checkbox" name="confirmRecipient" value="yes" required />
-              {t('I confirmed this is the right employee.','Confirmé que esta es la persona correcta.')}</label>
-            {memo.category==='attendance' && <label className="memo-check"><input type="checkbox" name="verified" value="yes" required />
-              {t('I checked the schedule, punches, reported absences and approved time off.','Revisé el horario, los ponches, las ausencias reportadas y el tiempo libre aprobado.')}</label>}
+            <MemoConfirmation name="confirmRecipient">
+              {t('I confirmed this is the right employee.','Confirmé que esta es la persona correcta.')}</MemoConfirmation>
+            {memo.category==='attendance' && <MemoConfirmation name="verified">
+              {t('I checked the schedule, punches, reported absences and approved time off.','Revisé el horario, los ponches, las ausencias reportadas y el tiempo libre aprobado.')}</MemoConfirmation>}
             <div className="memo-actions"><MemoSubmit className="memo-button">{t('Send memo','Enviar memorando')}</MemoSubmit></div>
           </MemoForm>}
         <div className="memo-actions"><MemoLink href={base} secondary>{t('Back to draft','Volver al borrador')}</MemoLink>

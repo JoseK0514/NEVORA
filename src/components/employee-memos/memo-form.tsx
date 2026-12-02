@@ -41,8 +41,12 @@ export function MemoSubmit(props: Omit<ComponentPropsWithoutRef<'button'>, 'type
   return <button {...props} type="submit" aria-disabled={pending || undefined} />;
 }
 
-export function MemoConfirmation({ children }: { children: ReactNode }) {
-  return <label className="memo-check"><input type="checkbox" name="confirmed" value="yes" required />{children}</label>;
+export function MemoConfirmation({ children, name = 'confirmed' }: { children: ReactNode; name?: 'confirmed' | 'confirmRecipient' | 'verified' }) {
+  const pending = useContext(FormPending);
+  const [checked,setChecked] = useState(false);
+  return <label className="memo-check"><input type="checkbox" name={name} value="yes" required checked={checked}
+    aria-disabled={pending || undefined} onChange={event => { if (!pending) setChecked(event.currentTarget.checked); }}
+  />{children}</label>;
 }
 
 export function MarkMemoViewed({ intent }: { intent: MemoIntent }) {
