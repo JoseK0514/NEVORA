@@ -30,8 +30,10 @@ it.each(['en', 'es'] as const)('names the actual shift and both states on calend
   const week = <ShiftWeekGrid board={board} dates={[date]} today={date} returnTo={returnTo} byPersonHref={returnTo} weekStart="2026-11-30" />;
   for (const view of [day, week]) {
     const html = renderToStaticMarkup(<PortalLangProvider lang={lang}>{view}</PortalLangProvider>);
-    const first = html.match(/data-cover-shift="first" aria-label="([^"]+)"/)?.[1];
-    const second = html.match(/data-cover-shift="second" aria-label="([^"]+)"/)?.[1];
+    // Dec 2, 2026 (WCAG 2.5.3): no aria-label; the tile is named by its own text, the extra facts in its hidden words.
+    const name = (id: string) => html.match(new RegExp(`data-cover-shift="${id}"[^>]*>([\\s\\S]*?)</a>`))?.[1]?.replace(/<[^>]+>/g, ' ');
+    const first = name('first');
+    const second = name('second');
     expect(first).toContain('Ana Colón');
     expect(first).toContain('Calle Loíza');
     expect(first).toContain(lang === 'es' ? 'martes' : 'Tuesday');

@@ -249,8 +249,10 @@ it('Direction B (phones): glass filters with counts, Find cover on each open shi
   expect(html).not.toContain('b-btn--teal');
   // Jose's attendance words (Nov 11, 2026): a running shift is "Not clocked in", with how long ago it started.
   expect(html).toContain('id="b-todo-not-clocked-in-h">Not clocked in<span class="b-pill">1</span>');
-  // Phase 8 (a.md #11): the chip reads as Team's does.
-  expect(html).toContain('>Not clocked in · 2 h 30 min<');
+  // Phase 8 (a.md #11) and WCAG 2.5.3 (Dec 2, 2026): the row shows how long, quietly, and says the state after the words
+  // it shows, so its spoken name starts with them.
+  expect(html).toContain('<span class="b-status">2 h 30 min</span>');
+  expect(html).toContain('<span class="b-sr">, Not clocked in</span>');
   expect(html).not.toContain('Missed clock-ins');
   // AR-9: Availability sits with the request lists.
   expect(html).toMatch(/href="\/app\/availability"[^>]*>.*Availability.*Who can work and when/);
@@ -354,7 +356,21 @@ it('opens shift details in place for a person who has not clocked in and preserv
   const running = shift('running', 'not_clocked_in');
   const args = {snapshot: ready([]), today: today([running]), coverageFirst: true};
   const owner = onlyB(page(args));
-  expect(owner).toContain('aria-label="View scheduled shift for ' + running.employeeName + '"');
+  // WCAG 2.5.3 (Dec 2, 2026): the row is named by what it shows, in reading order, with the state said after it.
+  const row = owner.match(/<button type="button" class="b-row b-row--link"[^>]*>[\s\S]*?<\/button>/)?.[0] ?? '';
+  expect(row).not.toContain('aria-label');
+  const strip = (html: string) => html.replace(/<span [^>]*aria-hidden="true"[^>]*>[^<]*<\/span>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  expect(strip(row)).toBe(strip(row.replace(/<span class="b-sr">[^<]*<\/span>/g, '')) + ' , Not clocked in');
+  expect(strip(row)).toMatch(new RegExp('^' + running.employeeName + ' 2 h 30 min Shift began'));
+  const spanish = onlyB(renderToStaticMarkup(<PortalLangProvider lang="es"><ThingsToDoPage {...args} connection="ready" onRefresh={() => {}} timeZone="America/Puerto_Rico" /></PortalLangProvider>));
+  const fila = spanish.match(/<button type="button" class="b-row b-row--link"[^>]*>[\s\S]*?<\/button>/)?.[0] ?? '';
+  expect(fila).not.toContain('aria-label');
+  expect(strip(fila)).toBe(strip(fila.replace(/<span class="b-sr">[^<]*<\/span>/g, '')) + ' , Sin ponchar');
+  expect(strip(fila)).toMatch(new RegExp('^' + running.employeeName + ' 2 h 30 min'));
+  // A scoped manager's row is a link to the day, named the same way.
+  const scopedRow = onlyB(page({...args, scoped: true})).match(/<a class="b-row b-row--link"[^>]*day=[^>]*>[\s\S]*?<\/a>/)?.[0] ?? '';
+  expect(scopedRow).not.toContain('aria-label');
+  expect(strip(scopedRow)).toMatch(new RegExp('^' + running.employeeName + ' 2 h 30 min .* , Not clocked in$'));
   expect(owner).not.toContain('#person-who');
   expect(onlyB(page({...args,scoped:true}))).toContain('&amp;day=' + running.startAt.slice(0,10));
 });

@@ -63,11 +63,13 @@ function Person({ person, date, placeName, returnTo, compact }: { person: BoardP
   const { w, lang, range, day } = useWords();
   const changed = lang === "es" ? "Cambiado" : "Changed";
   const first = person.name.split(/\s+/)[0] ?? person.name, short = compact ? `${first} ${person.name.split(/\s+/)[1]?.[0] ?? ""}.`.replace(/ \.$/, "") : person.name;
-  const label = [person.name, day(date, "long"), range(person.startTime, person.endTime), placeName];
-  if (person.draft) label.push(w.draft);
-  if (person.changed) label.push(changed);
-  return <Link prefetch={false} className={`swb-p${person.draft ? " swb-p--draft" : ""}`} href={editHref(person, returnTo)} data-cover-shift={person.shiftId} aria-label={label.join(", ")}>
-    <BAvatar name={person.name} /><span className="swb-p__details"><span>{short}</span>{person.changed ? <BChip tone="amber">{changed}</BChip> : null}</span></Link>;
+  // WCAG 2.5.3 Label in Name (Dec 2, 2026): the link is named by what it shows ("Ana R.", then "Changed"), and the full
+  // name, day, time, place and draft state follow as hidden words, so voice control can say what it sees.
+  const more = [...short === person.name ? [] : [person.name], day(date, "long"), range(person.startTime, person.endTime), placeName];
+  if (person.draft) more.push(w.draft);
+  return <Link prefetch={false} className={`swb-p${person.draft ? " swb-p--draft" : ""}`} href={editHref(person, returnTo)} data-cover-shift={person.shiftId}>
+    <BAvatar name={person.name} /><span className="swb-p__details"><span className="swb-p__name">{short}</span>{person.changed ? <BChip tone="amber">{changed}</BChip> : null}</span>
+    <span className="b-sr">{`, ${more.join(", ")}`}</span></Link>;
 }
 
 function Seats({ cell, place, placeName, time, day, returnTo, compact }: { cell: BoardCell; place: string; placeName: string; time: { start: string; end: string; label: string }; day: string; returnTo: string; compact?: boolean }) {
