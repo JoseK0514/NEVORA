@@ -130,7 +130,7 @@ it('shows the same weekly coverage on desktop and phone alongside the shift boar
           await cover.getByRole('button',{name:'Done',exact:true}).press('Enter');
           await cover.waitFor({state:'hidden'});
           expect(page.url()).toBe(origin);
-          const assignment = grid.getByRole('link', { name: /^Elena Ruiz, Tuesday, 2:30 PM – 8:00 PM, Main Office, draft$/ });
+          const assignment = grid.getByRole('link', { name: /^Elena R\..*Elena Ruiz, Tuesday, 2:30 PM – 8:00 PM, Main Office, draft$/ });
           await assignment.waitFor();
           await assignment.and(grid.locator('a:focus')).waitFor({ timeout: 5000 }).catch(async (error: Error) => {
             const focused = await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 240));
