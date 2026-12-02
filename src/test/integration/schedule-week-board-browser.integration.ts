@@ -350,7 +350,10 @@ it('builds private openings from Schedule and follows an employee request throug
     await owner.getByRole('link',{name:'Unassigned shifts · 2',exact:true}).filter({visible:true}).waitFor();
 
     await employee.goto(OWNED_COLLAB_ORIGIN+'/app/schedule?week='+week);
-    await employee.getByRole('link',{name:'Shift requests',exact:true}).filter({visible:true}).click();
+    const extraShifts=employee.getByRole('link',{name:/^Extra shifts\b/})
+      .and(employee.locator('a[href^="/app/schedule/shift-requests"]')).filter({visible:true});
+    await extraShifts.click();
+    await employee.waitForURL((url:URL)=>url.pathname==='/app/schedule/shift-requests');
     await employee.getByText('There are no shifts available to request right now.',{exact:true}).waitFor();
 
     await ownerPhone.goto(schedule);
