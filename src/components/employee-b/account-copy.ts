@@ -31,9 +31,8 @@ const en = {
   roleEmployee: 'Employee', roleLead: 'Lead',
   // Page not found
   openSchedule: 'Open Schedule',
-  // Phase 8 (review C, copy table): More's Updates row and Profile's alerts row say what they are for.
+  // Phase 8 (review C, copy table): More's Updates row says what it is for.
   updatesSub: 'Messages for your team',
-  alertsSub: 'Turn alerts on or off',
   // Phase 8 (review C, row 19): one verb for an update that needs you.
   toAcknowledge: 'To confirm', otherUpdates: 'Other updates',
   // Phase 8 (review C, row 18): the same notice sent more than once, folded into one row.
@@ -200,7 +199,6 @@ const es: typeof en = {
   roleEmployee: 'Empleado', roleLead: 'Líder',
   openSchedule: 'Abrir Horario',
   updatesSub: 'Mensajes para tu equipo',
-  alertsSub: 'Activa o desactiva las alertas',
   toAcknowledge: 'Por confirmar', otherUpdates: 'Otros avisos',
   folded: (n: number) => `${n} notificaciones`,
   privateTitle: 'No envíes datos privados por correo',

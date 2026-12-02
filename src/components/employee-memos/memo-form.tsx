@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useActionState, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { createContext, useActionState, useContext, useEffect, useId, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react';
 import { WarningCircleIcon } from '@phosphor-icons/react/dist/ssr/WarningCircle';
 import type { AuthLang } from '@/lib/auth-copy';
 import { recordMemoView, submitMemo } from '@/lib/employee-memos/actions';
@@ -10,20 +10,35 @@ export type MemoIntent = { action: MemoAction; id: string; revision: number; ope
 const entries = (intent: MemoIntent) => Object.entries(intent).map(([key, value]) => [key, String(value)] as const);
 
 const FormError = createContext<MemoFormState>(initialMemoState);
+const FormPending = createContext(false);
 
 export function MemoForm({ intent, children, lang, autoComplete }: {
   intent: MemoIntent; children: ReactNode; lang: AuthLang; autoComplete?: 'off';
 }) {
   const [state, action, pending] = useActionState(submitMemo, initialMemoState);
   const feedback = pending ? initialMemoState : state;
-  return <form action={action} className="memo-form" noValidate autoComplete={autoComplete}>
+  const submitted = useRef(false);
+  useEffect(() => {
+    if (!pending) submitted.current = false;
+  }, [pending, state]);
+  return <form action={action} className="memo-form" noValidate autoComplete={autoComplete} onSubmit={event => {
+    if (submitted.current || pending) event.preventDefault();
+    else submitted.current = true;
+  }}>
     {entries(intent).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
     <FormError.Provider value={feedback}>
-      <fieldset disabled={pending} className="memo-fieldset" aria-busy={pending || undefined}>{children}</fieldset>
+      <FormPending.Provider value={pending}>
+        <fieldset className="memo-fieldset">{children}</fieldset>
+      </FormPending.Provider>
     </FormError.Provider>
     <p className="memo-progress" role="status">{pending ? memoText(lang, 'Saving…', 'Guardando…') : ''}</p>
     <p className={feedback.field ? 'memo-error c-sr' : 'memo-error'} role="alert">{feedback.error && <><WarningCircleIcon size={16} weight="bold" aria-hidden="true" /> {feedback.error}</>}</p>
   </form>;
+}
+
+export function MemoSubmit(props: Omit<ComponentPropsWithoutRef<'button'>, 'type' | 'disabled' | 'aria-disabled'>) {
+  const pending = useContext(FormPending);
+  return <button {...props} type="submit" aria-disabled={pending || undefined} />;
 }
 
 export function MemoConfirmation({ children }: { children: ReactNode }) {

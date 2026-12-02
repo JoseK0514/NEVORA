@@ -35,6 +35,7 @@ import {deviceAlertsCopy} from '../employee-mobile/device-alerts-copy';
 import {deviceFeedback} from '../employee-mobile/device-feedback-copy';
 import type {DeletionFormState} from '@/app/app/account/delete/actions';
 import {logout} from '@/app/login/actions';
+import {PortalSignout} from '../portal-signout';
 import './account.css';
 import { BRetryButton } from "../owner-b/b-retry-button";
 import {CalendarLinkField, CalendarManageCard} from './calendar-parts';
@@ -71,7 +72,7 @@ const serverZone = () => null;
  * Security, then Account. The read is the page's own (one controller for both presentations). */
 import { employeeMemos,memoText } from "@/lib/employee-memos/model";
 
-export function EmployeeProfileB({state, onRetry, lang, passkeys, policies, ending, name, employeeId, memos}: {
+export function EmployeeProfileB({state, onRetry, lang, passkeys, policies, ending, name, employeeId, memos, alertStatus}: {
   state: PrivatePanelState<EmployeeViewSnapshot>; onRetry: () => void; lang: AuthLang; passkeys: boolean; policies: boolean; ending: boolean;
   /** Kept for callers; since Phase 4 (EM-030) the Calendar and alerts card shows for an Employee and a Lead alike. */
   lead?: boolean;
@@ -80,6 +81,7 @@ export function EmployeeProfileB({state, onRetry, lang, passkeys, policies, endi
   /** The Employee ID this person signs in with, from the page's session (inspection Nov 14, BR-13). Hidden while paused, like Name. */
   employeeId?: string;
   memos?: boolean;
+  alertStatus: string;
 }) {
   const ready = !state.paused && state.snapshot?.state === 'ready' && state.snapshot.kind === 'profile' ? state.snapshot : null;
   const denied = state.snapshot?.state === 'unavailable' && state.snapshot.reason === 'access_denied';
@@ -129,7 +131,7 @@ export function EmployeeProfileB({state, onRetry, lang, passkeys, policies, endi
         {/* Phase 4 (EM-030): the same card for an Employee and a Lead; both use both features. */}
         <div className="eb-calalerts"><BCard title={t.calendarAlerts} id="b-profile-calendar"><ul className="b-list">
           {rowLink('b-profile-calendar-link', '/app/profile/calendar?from=profile', <CalendarPlusIcon weight="bold" />, t.addCalendar, t.calendarSub)}
-          {rowLink('b-profile-alerts-link', '/app/profile/device-alerts?from=profile', <BellIcon weight="bold" />, t.alerts, copy.alertsSub)}
+          {rowLink('b-profile-alerts-link', '/app/profile/device-alerts?from=profile', <BellIcon weight="bold" />, t.alerts, alertStatus)}
         </ul></BCard></div>
         {memos && !state.paused && !denied ? <BCard id="b-profile-memos"><ul className="b-list">
           {rowLink('b-profile-memos-link', employeeMemos, <EnvelopeSimpleIcon weight="bold" />, memoText(lang, "My memos", "Mis memorandos"), t.memosSub)}
@@ -140,10 +142,11 @@ export function EmployeeProfileB({state, onRetry, lang, passkeys, policies, endi
             {passkeys ? rowLink('b-profile-passkeys', '/app/profile/passkeys', <KeyIcon weight="bold" />, t.passkeys, t.passkeysSub) : null}
           </ul>
         </BCard>
-        {/* Deleting the account is its own last card, away from the routine security rows. */}
+        {/* Deleting the account stays separate from routine security actions. */}
         {policies ? <BCard title={t.account} id="b-profile-account"><ul className="b-list">
           {rowLink('b-profile-account-deletion', '/app/account/delete', <TrashIcon weight="bold" />, copy.deleteTitle, copy.deleteSub, 'red')}
         </ul></BCard> : null}
+        <PortalSignout className="eb-signout"><button type="submit" className="eb-signout__btn"><SignOutIcon size={18} weight="bold" aria-hidden="true" />{copy.signOut}</button></PortalSignout>
       </>}
     </BStack>
   </BScreen>;

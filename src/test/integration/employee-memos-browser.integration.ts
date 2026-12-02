@@ -267,8 +267,36 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
     expect(downloaded.status()).toBe(200);
     expect(downloaded.headers()['cache-control']).toBe('private, no-store');
     expect(await downloaded.text()).toContain('We reviewed the closing checklist');
-    await employee.getByRole('button',{name:'Confirmar recibo'}).click();
+    const acknowledge = employee.getByRole('button',{name:'Confirmar recibo'});
+    const memoPath = new URL(employee.url()).pathname;
+    let acknowledgementRequests = 0;
+    let releaseAcknowledgement = () => {};
+    const holdAcknowledgement = new Promise<void>(resolve => { releaseAcknowledgement = resolve; });
+    await employee.route((url:URL) => url.pathname === memoPath,async (route: {
+      request(): { method():string; postData():string|null }; continue():Promise<void>;
+    }) => {
+      if (route.request().method() === 'POST' && route.request().postData()?.includes('acknowledge')) {
+        acknowledgementRequests++;
+        await holdAcknowledgement;
+      }
+      await route.continue();
+    });
+    try {
+      await acknowledge.focus();
+      await acknowledge.press('Enter');
+      await expect.poll(() => acknowledgementRequests).toBe(1);
+      const progress = employee.locator('.memo-form').filter({has:acknowledge}).getByRole('status');
+      await progress.filter({hasText:'Guardando…'}).waitFor();
+      expect(await acknowledge.getAttribute('aria-disabled')).toBe('true');
+      expect(await acknowledge.evaluate((button:HTMLElement) => document.activeElement === button)).toBe(true);
+      await acknowledge.press('Enter');
+      expect(await acknowledgementRequests).toBe(1);
+      expect(await acknowledge.evaluate((button:HTMLElement) => document.activeElement === button)).toBe(true);
+    } finally {
+      releaseAcknowledgement();
+    }
     await employee.getByText('Recibo confirmado',{exact:true}).first().waitFor();
+    expect(acknowledgementRequests).toBe(1);
     expect(new URL(employee.url()).searchParams.get('view')).toBe('todo');
     await employee.getByText('Enviar una respuesta',{exact:true}).click();
     await employee.getByLabel('Respuesta al dueño').fill('Gracias, lo revisaremos juntos.');

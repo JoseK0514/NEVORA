@@ -199,7 +199,7 @@ function blockOfflineActions(event: Event) {
  */
 export function AppShell(props:AppShellProps){
  const employee=['EMPLOYEE','LEAD'].includes(props.user.role);
- const content=employee?<EmployeeDeviceProvider key={props.notificationAuthority} authority={props.notificationAuthority} enabled={!props.nativeApp&&(props.notificationsEnabled??false)}><AppShellView {...props}/></EmployeeDeviceProvider>:<AppShellView {...props}/>;
+ const content=employee?<EmployeeDeviceProvider key={props.notificationAuthority} authority={props.notificationAuthority} enabled={props.notificationsEnabled??false} nativeApp={props.nativeApp}><AppShellView {...props}/></EmployeeDeviceProvider>:<AppShellView {...props}/>;
  return <AppNavigationProvider key={JSON.stringify([props.user.id,props.user.role])}>{props.messagesAuthority&&props.communicationAuthority&&employee?<EmployeeMessageProvider key={props.messagesAuthority} authority={props.messagesAuthority} core={props.communicationAuthority}>{content}</EmployeeMessageProvider>:content}</AppNavigationProvider>;
 }
 
