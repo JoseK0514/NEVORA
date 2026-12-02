@@ -70,6 +70,56 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
       expect(violations,surface).toEqual([]);
     };
     const owner = await open('QAOWNER',1440,950);
+    type MemoLocator = ReturnType<typeof owner.locator>;
+    const checkWaiting = async (form: MemoLocator, idle: string, waiting: string, capture: string) => {
+      let requests = 0;
+      let release = () => {};
+      const held = new Promise<void>(resolve => { release = resolve; });
+      let forwarded = () => {};
+      const requestForwarded = new Promise<void>(resolve => { forwarded = resolve; });
+      const memoPath = new URL(owner.url()).pathname;
+      const matches = (url: URL) => url.pathname === memoPath;
+      const intercept = async (route: { request(): { method(): string; headers(): Record<string,string> }; continue(): Promise<void> }) => {
+        if (route.request().method() === 'POST' && route.request().headers()['next-action']) {
+          requests++;
+          await held;
+          try { await route.continue(); }
+          finally { forwarded(); }
+        } else {
+          await route.continue();
+        }
+      };
+      await owner.route(matches, intercept);
+      try {
+        const original = form.getByRole('button',{name:idle,exact:true});
+        const before = await original.boundingBox();
+        await original.press('Enter');
+        await expect.poll(() => requests).toBe(1);
+        await expect.poll(() => form.locator('button[aria-disabled="true"]').count()).toBeGreaterThan(0);
+        expect(await form.getByRole('status').textContent()).toBe(waiting);
+        const busy = form.getByRole('button',{name:waiting,exact:true});
+        await busy.waitFor();
+        expect(await busy.getAttribute('aria-busy')).toBe('true');
+        expect(await busy.getAttribute('aria-disabled')).toBe('true');
+        expect(await busy.evaluate((button: HTMLElement) => document.activeElement === button)).toBe(true);
+        expect((await busy.boundingBox())?.width).toBe(before?.width);
+        await busy.press('Enter');
+        expect(requests).toBe(1);
+        await busy.screenshot({path:join(evidence,capture+'.png'), animations:'disabled'});
+        if (capture.endsWith('-mobile')) {
+          await owner.evaluate(()=>{document.documentElement.style.fontSize='200%';});
+          expect(await busy.evaluate((button: HTMLElement) => {
+            const bounds = button.getBoundingClientRect();
+            return bounds.left >= 0 && bounds.right <= innerWidth && button.scrollWidth <= button.clientWidth;
+          })).toBe(true);
+          await owner.evaluate(()=>{document.documentElement.style.fontSize='';});
+        }
+      } finally {
+        release();
+        if (requests) await requestForwarded;
+        await owner.unroute(matches, intercept);
+      }
+    };
     await visit(owner,'/app/employees');
     await owner.getByRole('link',{name:/^Memos/}).filter({visible:true}).first().click();
     await owner.waitForURL('**/employees/memos');
@@ -154,9 +204,12 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
     await owner.getByLabel('What happened?').fill('We reviewed the closing checklist during the team meeting.');
     await owner.getByLabel('Next step (optional)').fill('Review the checklist together next week.');
     await owner.getByLabel('What happened?').fill('');
-    await owner.getByRole('button',{name:'Preview memo'}).click();
+    const composer = owner.locator('.memo-form').filter({has:owner.locator('button[name=next][value=preview]')});
+    await checkWaiting(composer,'Preview memo','Preparing preview…','owner-preview-waiting-desktop');
     const factsError = owner.getByText('Describe what happened in up to 4,000 characters.',{exact:true}).filter({visible:true}).first();
     await factsError.waitFor();
+    await composer.getByRole('button',{name:'Preview memo',exact:true}).waitFor();
+    expect(await composer.getByRole('status').textContent()).toBe('');
     expect(await facts.getAttribute('aria-invalid')).toBe('true');
     expect((await facts.getAttribute('aria-describedby'))?.split(' ')).toContain(await factsError.getAttribute('id'));
     expect(await owner.getByLabel('Subject',{exact:true}).inputValue()).toBe('Fictional coaching follow-up');
@@ -165,10 +218,20 @@ it('sends and acknowledges a private memo across desktop and mobile', async () =
     await owner.waitForURL('**?view=preview');
     await owner.getByText('QAMEMO',{exact:false}).waitFor();
     await shot(owner,'owner-preview-desktop');
-    await owner.getByLabel('I confirmed this is the right employee.').check();
-    await owner.getByRole('button',{name:'Send memo',exact:true}).click();
-    await owner.getByText('Sent',{exact:true}).first().waitFor();
+    const previewPath = new URL(owner.url()).pathname + '?view=preview';
+    await owner.setViewportSize({width:390,height:844});
+    await owner.context().addCookies([{name:AUTH_LANG_COOKIE,value:'es',url:app.url}]);
+    await visit(owner,previewPath);
+    await owner.getByLabel('Confirmé que esta es la persona correcta.').check();
+    const send = owner.locator('.memo-form').filter({has:owner.locator('input[name=action][value=send]')});
+    await checkWaiting(send,'Enviar memorando','Enviando memorando…','owner-send-waiting-mobile');
+    await owner.getByText('Enviado',{exact:true}).first().waitFor();
     const originalMemo = new URL(owner.url()).pathname;
+    await owner.setViewportSize({width:1440,height:950});
+    await owner.context().addCookies([{name:AUTH_LANG_COOKIE,value:'en',url:app.url}]);
+    await visit(owner,originalMemo);
+    await owner.getByText('Sent',{exact:true}).first().waitFor();
+    steps.push('Preview and send show action-specific waiting text through the live region and focused button, reject repeat submits, and clear on validation or success.');
     await owner.getByText('Create a corrected copy',{exact:true}).click();
     await owner.getByRole('button',{name:'Start replacement draft'}).click();
     await owner.waitForURL((url:URL)=>url.pathname!==originalMemo && /^\/app\/employees\/memos\/[a-f0-9-]+$/.test(url.pathname));
