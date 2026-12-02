@@ -403,9 +403,12 @@ test('the same immutable candidate runs the existing web Mobile Access gate',()=
  for(const step of job.steps)assert.equal(step['continue-on-error'],undefined);
 });
 
-test('conversations SQL is a mandatory owned release gate with retained evidence',()=>{
- const config=readFileSync('vitest.conversations-integration.config.mts','utf8');
- assert(config.includes("include:['src/test/integration/conversations.integration.ts']"));
+test('conversations SQL is a mandatory owned release gate with retained evidence',async()=>{
+ const {default:config}=await import('../vitest.conversations-integration.config.mts');
+ assert.deepEqual(config.include,[
+  'src/test/integration/conversations.integration.ts',
+  'src/test/integration/fuel-communications-preview.integration.ts',
+ ]);
  const verify=job=>{
   assert.equal(job.if,undefined);assert.equal(job['continue-on-error'],undefined);
   const step=job.steps.find(s=>s.run==='node scripts/payroll-postgres.mjs vitest.conversations-integration.config.mts --reporter=json --outputFile="$RUNNER_TEMP/conversations.json"');
