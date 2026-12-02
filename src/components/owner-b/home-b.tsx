@@ -118,14 +118,11 @@ const NEEDS_ROWS_NARROW = 3;
 const working = (shift: TodayShift) => shift.status === "clocked_in" || shift.status === "on_break";
 const people = (shifts: TodayShift[]) => new Set(shifts.map(shift => shift.employeeId)).size;
 /** Dec 2 UX review (finding 2): the people whose shift is running at this moment, and how many of them are on the clock
- * (clocked in or on break, by Today's shifts or the clock-in monitor). From Today's read; nothing is estimated. */
-export function onShiftNow(shifts: TodayShift[], open: ClockMonitorEmployee[] | null, observedAt: string) {
+ * (clocked in or on break). Today's shift status is the match for this specific shift, including its location and punch age. */
+export function onShiftNow(shifts: TodayShift[], observedAt: string) {
   const now = Date.parse(observedAt);
   const running = shifts.filter(shift => Date.parse(shift.startAt) <= now && now < Date.parse(shift.endAt));
-  const clocked = new Set(open?.map(person => person.employeeId));
-  const onShift = new Set(running.map(shift => shift.employeeId));
-  const clockedIn = new Set(running.filter(shift => working(shift) || clocked.has(shift.employeeId)).map(shift => shift.employeeId));
-  return { onShift: onShift.size, clockedIn: clockedIn.size };
+  return { onShift: people(running), clockedIn: people(running.filter(working)) };
 }
 const utc = (date: string) => new Date(`${date}T12:00:00Z`);
 const fmt = (date: string, options: Intl.DateTimeFormatOptions, locale = "en-US") => new Intl.DateTimeFormat(locale, { timeZone: "UTC", ...options }).format(utc(date)).replace(/\./g, "");
@@ -183,7 +180,7 @@ export function HomeB(props: HomeBProps) {
   const open = monitor?.state === "ready" ? monitor.employees : null;
   // Dec 2 UX review (finding 2): "2 of 3 on shift now". While anyone's shift is running the figure is how many of those
   // people are on the clock, out of them; with no shift running it is everyone on the clock, with no "of".
-  const shiftNow = ready ? onShiftNow(ready.shifts, open, ready.observedAt) : null;
+  const shiftNow = ready ? onShiftNow(ready.shifts, ready.observedAt) : null;
   const onShift = !ready ? 0 : shiftNow?.onShift ? shiftNow.clockedIn
     : open ? new Set(open.map(person => person.employeeId)).size : people(ready.shifts.filter(working)) || ready.counts.clockedIn;
   const checking = !ready || (monitorPending && !open && ready.counts.clockedIn > 0);
@@ -488,13 +485,15 @@ export function dayHours(shifts: TodayShift[], observedAt: string, span = 1) {
   const spans = shifts.map(shift => ({ id: shift.employeeId, start: Date.parse(shift.startAt), end: Date.parse(shift.endAt) })).filter(span => Number.isFinite(span.start) && span.end > span.start);
   if (!spans.length) return null;
   const from = Math.floor(Math.min(...spans.map(span => span.start)) / HOUR) * HOUR;
-  const until = Math.min(from + 24 * HOUR, Math.ceil(Math.max(...spans.map(span => span.end)) / HOUR) * HOUR);
+  const until = Math.min(from + 24 * HOUR, Math.max(...spans.map(span => span.end)));
   const now = Date.parse(observedAt);
   const step = span * HOUR;
-  const hours = Array.from({ length: Math.ceil(Math.round((until - from) / HOUR) / span) }, (_, index) => {
+  const hours = Array.from({ length: Math.ceil((until - from) / step) }, (_, index) => {
     const at = from + index * step;
-    // The last bar ends with the day's last shift, not a full span later.
-    return { at, end: Math.min(at + step, until), people: new Set(spans.filter(span => span.start < at + step && span.end > at).map(span => span.id)).size, state: now >= at + step ? "past" as const : now >= at ? "now" as const : "next" as const };
+    const end = Math.min(at + step, until);
+    const people = new Set(spans.filter(shift => shift.start < end && shift.end > at).map(shift => shift.id)).size;
+    const state = now >= end ? "past" as const : now >= at ? "now" as const : "next" as const;
+    return { at, end, people, state };
   });
   const peak = hours.reduce((best, hour) => hour.people > best.people ? hour : best, hours[0]);
   return { hours, peak, people: new Set(spans.map(span => span.id)).size, minutes: Math.round(spans.reduce((total, span) => total + (span.end - span.start), 0) / 60_000) };
@@ -572,7 +571,7 @@ function DayChart({ shifts, timeZone, observedAt, w, onSelectHour }: { shifts: T
     <div ref={chartRef} className="staff-chart"><div className="staff-chart__in" style={{ "--n": day.hours.length } as CSSProperties}>
     <div className="b-tdy-bars" role="group" style={{ "--n": day.hours.length } as CSSProperties}
       aria-label={c.byHour}>
-      {day.hours.map(hour => <button key={hour.at} type="button" className="staff-hour" data-state={hour.state} aria-label={`${hourText(hour.at)} – ${hourText(hour.end)}${hour.state === "now" ? ` · ${c.now}` : ""} · ${hour.people} ${hour.people === 1 ? c.person : c.personMany}`} onClick={() => onSelectHour(hour.at, CHART_SPAN_HOURS)}><i aria-hidden="true" style={{height: `${Math.max(6, Math.round(hour.people / max * 100))}%`}} /></button>)}
+      {day.hours.map(hour => <button key={hour.at} type="button" className="staff-hour" data-state={hour.state} aria-label={`${hourText(hour.at)} – ${hourText(hour.end)}${hour.state === "now" ? ` · ${c.now}` : ""} · ${hour.people} ${hour.people === 1 ? c.person : c.personMany}`} onClick={() => onSelectHour(hour.at, (hour.end - hour.at) / HOUR)}><i aria-hidden="true" style={{height: `${Math.max(6, Math.round(hour.people / max * 100))}%`}} /></button>)}
     </div>
     <div ref={labelsRef} className="b-tdy-l" aria-hidden="true" style={{ "--n": day.hours.length } as CSSProperties}>
       {day.hours.map((hour, index) => <span key={hour.at} data-state={hour.state}>{hour.state === "now" ? c.now

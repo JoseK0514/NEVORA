@@ -34,17 +34,24 @@ const html = (extra: Partial<ComponentProps<typeof HomeB>> = {}) => renderToStat
 
 describe("the band's Clocked in figure (finding 2)", () => {
   it("counts the people whose shift is running now, and how many of them are on the clock", () => {
-    expect(onShiftNow(day, null, NOW)).toEqual({ onShift: 3, clockedIn: 2 });
-    // The monitor knows someone clocked in that Today's read hadn't caught yet.
-    const open = (monitor(["a", "b", "c"]) as Extract<ClockMonitor, { state: "ready" }>).employees;
-    expect(onShiftNow(day, open, NOW)).toEqual({ onShift: 3, clockedIn: 3 });
-    expect(onShiftNow(day, null, "2026-10-31T05:00:00Z")).toEqual({ onShift: 0, clockedIn: 0 });
+    expect(onShiftNow(day, NOW)).toEqual({ onShift: 3, clockedIn: 2 });
+    const matched = day.map(shift => shift.employeeId === "c" ? { ...shift, status: "on_break" as const } : shift);
+    expect(onShiftNow(matched, NOW)).toEqual({ onShift: 3, clockedIn: 3 });
+    expect(onShiftNow(day, "2026-10-31T05:00:00Z")).toEqual({ onShift: 0, clockedIn: 0 });
   });
   it("reads “2 of 3 on shift now”, never out of everyone scheduled today", () => {
     const out = html();
     expect(out).toContain('<span class="b-live__v">2<small> <span class="b-home-of">of 3 on shift now</span></small></span>');
     expect(out).not.toContain("<small>/5</small>");
     expect(html({ lang: "es" })).toContain('<span class="b-home-of">de 3 con turno ahora</span>');
+  });
+  it.each([
+    { locationId: "west", clockInAt: "2026-10-30T17:02:00Z" },
+    { locationId: "main", clockInAt: "2026-10-29T17:02:00Z" },
+  ])("does not count a monitor punch on the shift when Today has not matched it (%p)", (punch) => {
+    const raw = monitor(["a", "b", "c"]) as Extract<ClockMonitor, { state: "ready" }>;
+    const open = { ...raw, employees: raw.employees.map(person => person.employeeId === "c" ? { ...person, ...punch } : person) };
+    expect(html({ monitor: open })).toContain('<span class="b-live__v">2<small> <span class="b-home-of">of 3 on shift now</span></small></span>');
   });
   it("says only who is on the clock when nobody's shift is running", () => {
     const out = html({ today: today([shift("a", "clocked_in", "2026-10-30T11:00:00Z", "2026-10-30T15:00:00Z")]), monitor: monitor(["a"]) });
@@ -78,6 +85,15 @@ describe("the Today card (finding 2)", () => {
     expect(blocks.hours.map(block => block.state)).toEqual(["past", "past", "past", "past", "now", "next", "next", "next"]);
     // One hour per bar is still what dayHours draws by default.
     expect(dayHours(day, NOW)!.hours).toHaveLength(16);
+  });
+  it("ends the final bar at the last scheduled minute and marks it past once it ends", () => {
+    const shifts = [shift("a", "done", "2026-10-30T13:00:00Z", "2026-10-30T17:30:00Z")];
+    const closing = Date.parse("2026-10-30T17:30:00Z");
+    const observedAt = "2026-10-30T17:45:00Z";
+    const blocks = dayHours(shifts, observedAt, 2)!;
+    expect(blocks.hours).toHaveLength(3);
+    expect(blocks.hours.at(-1)).toMatchObject({ end: closing, people: 1, state: "past" });
+    expect(dayHours(shifts, "2026-10-30T17:29:00Z", 2)!.hours.at(-1)?.state).toBe("now");
   });
   it("lists the people of a two-hour bar", () => {
     expect(shiftsInHour(day, Date.parse("2026-10-30T19:00:00Z"), 2).map(item => item.id)).toEqual(["a", "b", "c"]);
