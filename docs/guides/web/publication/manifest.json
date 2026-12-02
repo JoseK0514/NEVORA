@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "date": "2026-12-02",
   "scope": "Development web source only. Module availability and hosted services require separate acceptance. Native and production deployment are separate.",
-  "sourceSha": "4b6d5b4106d049d598c0e88ef9d703c151472c39",
-  "applicationHash": "71be6f63459b044a0c98c06656c779e166b2e9cc177784758cd0385a01b2e679",
+  "sourceSha": "3f5b8af3b2b5d1fb45eb92570569ec6003b1551e",
+  "applicationHash": "ea6bb7255203e21b84aa60d6b81957a700b3eaa1d2931a3070b4fad38fca9738",
   "sourceIndex": {
     "path": "docs/guides/web/sources.json",
     "sha256": "11e7e3865b4f123805c664967ef91d2e050caa3e85fe0fbfe6000a7842176b56"
@@ -14,7 +14,7 @@
       "title": "NEVORA Owner web guide",
       "markdown": {
         "path": "docs/guides/web/owner.md",
-        "sha256": "fccd2d70742addea182901f7bf28afc79f77aaf68353690281e30ce527dd9119"
+        "sha256": "00f5f9c2dbb3be00c0196d424a06a7e01aeb06f2ba49a89d9cd84c01a06127e6"
       },
       "evidence": [
         {
@@ -27,7 +27,7 @@
         },
         {
           "path": "src/app/app/settings/page.tsx",
-          "sha256": "69e02006426e2abfcaa154234151e7d5a76bce9b713107dbe2d65ada9b24939d"
+          "sha256": "0a18e0f93d12883b37ca1339381100193729e17a327261333e873cc5f164c940"
         },
         {
           "path": "src/app/app/employees/page.tsx",
@@ -35,11 +35,11 @@
         },
         {
           "path": "src/app/app/employees/new/page.tsx",
-          "sha256": "839df0901532101925985949a8960c07aba6aabd637cacdfb592979de290226a"
+          "sha256": "2e58cbdf710d2ffa08a22aba4955445a2c632865c9d4a58978a199e3402b3613"
         },
         {
           "path": "src/app/app/employees/[employeeId]/page.tsx",
-          "sha256": "197e1d8ce0a6dbe4abee98afe6871cbcbe7e9a3d13d16ccf722066b8aa3d1915"
+          "sha256": "5e38d288c773a9e6fc73822d43980195f13b223c76efd6ab791d9cf8575faed9"
         },
         {
           "path": "src/components/company-access/employee-invitation-panel.tsx",
@@ -51,7 +51,7 @@
         },
         {
           "path": "src/app/app/schedule/page.tsx",
-          "sha256": "eed0ad63a62d58af80bc1f604973e0c8f50875764194bc9a584814d78e5bbada"
+          "sha256": "e6ac8c83d997487fdcf8408cb622fb7c2b192e82d7de36e447e0604fb1bae591"
         },
         {
           "path": "src/app/app/schedule/publish/page.tsx",
@@ -264,7 +264,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/owner.pdf",
-        "sha256": "f1e6aee9f4e994113b4c3d32db3909f6213fb16ddef12c305dfdd92ecc91da82",
+        "sha256": "40580eb2d72e213bc7360510d1273d730c8910c373be503bc8d1c56c5d89b761",
         "pageCount": 11
       }
     },
@@ -302,7 +302,7 @@
         },
         {
           "path": "src/app/app/employees/[employeeId]/page.tsx",
-          "sha256": "197e1d8ce0a6dbe4abee98afe6871cbcbe7e9a3d13d16ccf722066b8aa3d1915"
+          "sha256": "5e38d288c773a9e6fc73822d43980195f13b223c76efd6ab791d9cf8575faed9"
         },
         {
           "path": "src/app/app/schedule/settings/page.tsx",
@@ -399,7 +399,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/manager-lead.pdf",
-        "sha256": "ae5c2de5627eaae4ce57e5a86f9ce9f94aea870ab4d71f9c30adeb3419bf7b13",
+        "sha256": "875ab01cb47fae6aac27fa8c946c248b1f8ee0c9a96cae586c04eed554ec7dc4",
         "pageCount": 5
       }
     },
@@ -425,7 +425,7 @@
         },
         {
           "path": "src/app/app/schedule/page.tsx",
-          "sha256": "eed0ad63a62d58af80bc1f604973e0c8f50875764194bc9a584814d78e5bbada"
+          "sha256": "e6ac8c83d997487fdcf8408cb622fb7c2b192e82d7de36e447e0604fb1bae591"
         },
         {
           "path": "src/app/app/availability/page.tsx",
@@ -518,7 +518,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/employee.pdf",
-        "sha256": "9357b77508fd3fb874cabf5e1570174e4c5e11b4554b4cb7a8374cf3f082cf15",
+        "sha256": "c77a7208de1c82440f7a051fe6bb9a9c05953ee28c86d8e0567cb9e5492a6618",
         "pageCount": 4
       }
     },
@@ -693,7 +693,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/rondo.pdf",
-        "sha256": "28e08123614fd4f8a9976d0e898f2944977068d8bbfdb66ee541410b3a6f9dd6",
+        "sha256": "1986f9be240a2cce44362360af007e9e7056ba0380446a6139c24b7502821969",
         "pageCount": 5
       }
     },
@@ -956,7 +956,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/developer.pdf",
-        "sha256": "5899ed8ee4de81cddff35c2299b0f98825b4d765b735e61cd610274668c0604a",
+        "sha256": "a3ac9587997c12b081fd3bd149d6be2d40a2d9534642f353d597303bcc901626",
         "pageCount": 7
       }
     },
@@ -1159,7 +1159,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/operations.pdf",
-        "sha256": "ac3b95ac2f64300bfa32cd3cefc33aca54a4b5972ead8b5c27a8296e5fb64622",
+        "sha256": "888290c47e1f569c8480b9d61653421ee33837e4a2c1037f4325f822bee73118",
         "pageCount": 7
       }
     }
