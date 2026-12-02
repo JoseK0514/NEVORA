@@ -247,4 +247,28 @@
   :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] :is(a.q-row, a.c-row, .nevora-action-menu-item):has(> .nv-link-pending):not(#p7a):not(#p7b):not(#p7c):not(#p7d):not(#p7e):not(#p7f):not(#p7g):not(#p7h) { background-image: linear-gradient(var(--b-press-tint), var(--b-press-tint)) !important; cursor: progress !important; }
   :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] :is(.q-nav__l, .q-nav__r):has(> .nv-link-pending):not(#p7a):not(#p7b):not(#p7c):not(#p7d):not(#p7e):not(#p7f):not(#p7g):not(#p7h) { opacity: .55 !important; cursor: progress !important; }
   :is(#c-root, html) .nv-link-pending { position: absolute !important; width: 0 !important; height: 0 !important; overflow: hidden !important; pointer-events: none !important; }
+
+  /* ---------- Tap response (Dec 2, 2026, Jose) ----------
+   * Measured on a production build at 390 (CPU 4x slower): a tab or a row drew nothing while the finger was down, and the
+   * first change came 120 to 190ms after the touch. kit/press-feedback.tsx now marks the control outside React:
+   * `data-nv-touch` from the touch, `data-nv-opening` on the link whose page is opening, until the address changes (on a
+   * .b-row's covering link, the row carries the marks too; while a page opens, the tab bar carries `data-nv-opening` and
+   * the progress bar `data-run`). A tab turns teal from the touch and keeps that look while its page opens; the tab it
+   * leaves goes grey. A row tints from the touch and keeps the tint until its page shows. Nothing here uses :has() or
+   * animates: a same-build A/B showed that :has() rules matching these marks, and anything moving, slowed the new page's
+   * render by 100 to 200ms. Buttons keep the browser's own press. */
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] .mobile-nav .mobile-nav-link:is([data-nv-touch], [data-nv-opening]):not(#p7a):not(#p7b):not(#p7c):not(#p7d):not(#p7e):not(#p7f):not(#p7g):not(#p7h),
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] .mobile-nav .mobile-nav-link:is([data-nv-touch], [data-nv-opening]):not(#p7a):not(#p7b):not(#p7c):not(#p7d):not(#p7e):not(#p7f):not(#p7g):not(#p7h) span { color: var(--b-teal) !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] .mobile-nav[data-nv-opening] .mobile-nav-link.active:not([data-nv-opening]):not(#p7a):not(#p7b):not(#p7c):not(#p7d):not(#p7e):not(#p7f):not(#p7g):not(#p7h),
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] .mobile-nav[data-nv-opening] .mobile-nav-link.active:not([data-nv-opening]):not(#p7a):not(#p7b):not(#p7c):not(#p7d):not(#p7e):not(#p7f):not(#p7g):not(#p7h) span { color: var(--b-grey) !important; background: none !important; }
+  /* The Direction B bar draws its current tab's pill as ::before (owner-b-shell.css): the pill moves with the colour. */
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b]:not([data-employee-mobile="true"]) .mobile-nav .mobile-nav-link:is([data-nv-touch], [data-nv-opening]):not(#p7a):not(#p7b):not(#p7c):not(#p7d):not(#p7e):not(#p7f):not(#p7g):not(#p7h)::before { background: var(--b-teal-50) !important; opacity: 1 !important; transform: none !important; transition: none !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b]:not([data-employee-mobile="true"]) .mobile-nav[data-nv-opening] .mobile-nav-link.active:not([data-nv-opening]):not(#p7a):not(#p7b):not(#p7c):not(#p7d):not(#p7e):not(#p7f):not(#p7g):not(#p7h)::before { opacity: 0 !important; transition: none !important; }
+  /* The employee phone bar draws its current tab on a teal wash (employee-mobile/mobile.css); a touched or opening tab
+   * takes the same wash, and the tab it leaves loses it. */
+  :is(#c-root, html) :is(#c-root, body) #employee-mobile.app-shell[data-nv-b][data-employee-mobile="true"] .mobile-nav .mobile-nav-link:is([data-nv-touch], [data-nv-opening]):not(#p7a):not(#p7b):not(#p7c):not(#p7d):not(#p7e):not(#p7f):not(#p7g):not(#p7h) { color: var(--em-teal) !important; background: var(--em-wash) !important; }
+  :is(#c-root, html) :is(#c-root, body) #employee-mobile.app-shell[data-nv-b][data-employee-mobile="true"] .mobile-nav[data-nv-opening] .mobile-nav-link.active:not([data-nv-opening]):not(#p7a):not(#p7b):not(#p7c):not(#p7d):not(#p7e):not(#p7f):not(#p7g):not(#p7h) { color: var(--em-muted) !important; background: transparent !important; }
+  /* Rows and other links that aren't buttons: the press tint from the touch until the page shows. */
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] :is(a[href], .b-row):is([data-nv-touch], [data-nv-opening]):not(.mobile-nav-link, .b-btn, .c-btn, .q-btn, .q-bs, .wc-btn, .nv-btn, .b-ink__btn, .b-live__a, .b-back, .b-row__hit):not(#p7a):not(#p7b):not(#p7c):not(#p7d):not(#p7e):not(#p7f):not(#p7g):not(#p7h) { background-image: linear-gradient(var(--b-press-tint-own), var(--b-press-tint-own)) !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] :is(a[href], .b-row)[data-nv-opening]:not(#p7a) { cursor: progress !important; }
 }
