@@ -1,262 +1,299 @@
-.tm-page {
-  color: var(--b-ink);
-  margin-inline: auto;
-  max-inline-size: var(--b-read, 51rem);
-  min-inline-size: 0;
+/* Team messages (Fuel review fixes, Dec 2, 2026). The frame is the Updates frame (messages-manager-b.css): this file only
+ * lays out what sits inside the cards. Type uses the kit's type tokens so every line grows with text size; insets use
+ * the card inset; the phone breakpoint is the kit's 767px. Same cascade layer as the kit. */
+@layer nv-b {
+  .tm-page .b-card { min-inline-size: 0; }
+
+  .tm-padded,
+  .tm-reply,
+  .tm-field,
+  .tm-form fieldset {
+    display: grid;
+    gap: var(--b-space-12);
+    min-inline-size: 0;
+  }
+
+  .tm-padded,
+  .tm-reply { padding: var(--b-space-16) var(--b-inset); }
+
+  .tm-form { display: grid; gap: var(--b-space-20); }
+
+  /* Labels and legends: body size at 600, so a label never outgrows the text it names. */
+  .tm-form legend,
+  .tm-field > label,
+  .tm-reply > label,
+  .tm-label {
+    margin: 0;
+    padding: 0;
+    color: var(--b-ink);
+    font: 600 var(--b-type-body);
+  }
+
+  .tm-meta,
+  .tm-status {
+    margin: 0;
+    color: var(--b-grey);
+    font: 500 var(--b-type-meta);
+  }
+
+  .tm-status { flex: 1 1 12rem; min-inline-size: 0; }
+
+  .tm-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--b-space-8) var(--b-space-12);
+  }
+
+  .tm-pager { padding: var(--b-space-12) var(--b-inset); border-block-start: 1px solid var(--b-line); }
+  .tm-pager--top { border-block-start: 0; border-block-end: 1px solid var(--b-line); }
+  .tm-form .tm-pager { padding: 0; border: 0; }
+
+  /* Inbox rows. */
+  .tm-list,
+  .tm-messages,
+  .tm-picked-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .tm-list li + li { border-block-start: 1px solid var(--b-line); }
+
+  .tm-row {
+    appearance: none;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--b-space-12);
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: inherit;
+    inline-size: 100%;
+    min-block-size: var(--b-target);
+    padding: var(--b-space-12) var(--b-inset);
+    text-align: start;
+    font: 400 var(--b-type-body);
+    cursor: pointer;
+  }
+
+  .tm-list li:first-child .tm-row { border-start-start-radius: var(--b-radius-card); border-start-end-radius: var(--b-radius-card); }
+  .tm-list li:last-child .tm-row { border-end-start-radius: var(--b-radius-card); border-end-end-radius: var(--b-radius-card); }
+
+  @media (hover: hover) {
+    .tm-row:hover:not(:disabled) { background: var(--b-hover); }
+  }
+
+  .tm-row-copy {
+    display: grid;
+    gap: var(--b-space-2);
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .tm-row-copy strong { font-weight: 600; }
+
+  .tm-unread {
+    color: var(--b-teal);
+    font: 600 var(--b-type-meta);
+  }
+
+  .tm-chevron { color: var(--b-grey); inline-size: var(--b-ic-inline); block-size: var(--b-ic-inline); }
+
+  /* A thread: messages grouped by day, the composer under them. */
+  .tm-history { position: relative; }
+
+  .tm-messages {
+    display: grid;
+    gap: var(--b-space-12);
+    max-block-size: min(60vh, 40rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: var(--b-space-16) var(--b-inset);
+  }
+
+  .tm-messages > li { display: flex; min-inline-size: 0; }
+  .tm-messages > .tm-own { justify-content: end; }
+
+  .tm-day {
+    justify-content: center;
+    padding-block: var(--b-space-4);
+  }
+
+  .tm-day h3 {
+    margin: 0;
+    color: var(--b-grey);
+    font: 600 var(--b-type-meta);
+  }
+
+  /* Option C (Jose, Dec 2, 2026): no tint behind words. Others' messages are white with the card's line; the person's
+   * own are solid teal with white words. */
+  .tm-bubble {
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--b-line);
+    border-radius: var(--b-radius-field);
+    color: var(--b-ink);
+    max-inline-size: min(100%, 34rem);
+    min-inline-size: 0;
+    padding: var(--b-space-12) var(--b-space-16);
+  }
+
+  .tm-own .tm-bubble { background: var(--b-teal); box-shadow: none; color: var(--b-on-band); }
+  .tm-own .tm-message-meta,
+  .tm-own .tm-message-meta strong { color: var(--b-on-band); }
+
+  .tm-message-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--b-space-4) var(--b-space-12);
+    margin: 0;
+    color: var(--b-grey);
+    font: 500 var(--b-type-meta);
+    overflow-wrap: anywhere;
+  }
+
+  .tm-message-meta strong { color: var(--b-ink); font-weight: 600; }
+
+  .tm-body {
+    margin: var(--b-space-4) 0 0;
+    font: 400 var(--b-type-body);
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+
+  .tm-pill {
+    position: absolute;
+    inset-block-end: var(--b-space-12);
+    inset-inline-start: 50%;
+    transform: translateX(-50%);
+    appearance: none;
+    border: 0;
+    border-radius: var(--b-radius-pill);
+    background: var(--b-teal);
+    box-shadow: var(--b-elev-2);
+    color: var(--b-on-band);
+    cursor: pointer;
+    font: 600 var(--b-type-meta);
+    min-block-size: var(--b-target);
+    padding: 0 var(--b-space-16);
+    max-inline-size: calc(100% - 2 * var(--b-inset));
+  }
+
+  .tm-reply { border-block-start: 1px solid var(--b-line); }
+  .tm-reply textarea { resize: vertical; inline-size: 100%; box-sizing: border-box; font: 400 var(--b-type-body); }
+
+  @media (hover: none), (pointer: coarse) {
+    .tm-shortcut { display: none; }
+  }
+
+  /* New conversation. */
+  .tm-form fieldset {
+    border: 0;
+    margin: 0;
+    padding: 0;
+  }
+
+  .tm-form legend { padding-block-end: var(--b-space-4); }
+
+  .tm-form :is(select, input:not([type="checkbox"], [type="radio"])) { inline-size: 100%; box-sizing: border-box; }
+
+  .tm-people { display: grid; gap: var(--b-space-8); }
+
+  .tm-choice-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--b-space-8);
+  }
+
+  .tm-option {
+    align-items: center;
+    border: 1px solid var(--b-field-edge);
+    border-radius: var(--b-radius-field);
+    cursor: pointer;
+    display: flex;
+    gap: var(--b-space-12);
+    min-block-size: var(--b-target);
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    padding: var(--b-space-4) var(--b-space-12);
+    font: 400 var(--b-type-body);
+  }
+
+  /* A selected row is one of the tints the system allows behind words. */
+  .tm-option:has(input:checked) { background: var(--b-teal-50); border-color: var(--b-teal-edge); }
+
+  @media (hover: hover) {
+    .tm-option:hover:not(:has(input:checked, input:disabled)) { background: var(--b-hover); }
+  }
+
+  .tm-option input {
+    accent-color: var(--b-teal);
+    flex: none;
+    margin: 0;
+  }
+
+  .tm-picked { display: grid; gap: var(--b-space-8); }
+
+  .tm-picked-list {
+    display: grid;
+    border: 1px solid var(--b-line);
+    border-radius: var(--b-radius-field);
+  }
+
+  .tm-picked-list > li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--b-space-12);
+    min-block-size: var(--b-target);
+    padding-inline: var(--b-space-12) var(--b-space-4);
+    font: 400 var(--b-type-body);
+  }
+
+  .tm-picked-list > li + li { border-block-start: 1px solid var(--b-line); }
+  .tm-picked-name { overflow-wrap: anywhere; }
+
+  .tm-remove {
+    appearance: none;
+    display: inline-grid;
+    place-items: center;
+    border: 0;
+    border-radius: var(--b-radius-btn);
+    background: transparent;
+    color: var(--b-grey);
+    cursor: pointer;
+    inline-size: var(--b-target);
+    block-size: var(--b-target);
+  }
+
+  .tm-remove svg { inline-size: var(--b-ic-inline); block-size: var(--b-ic-inline); }
+
+  @media (hover: hover) {
+    .tm-remove:hover:not(:disabled) { background: var(--b-hover); color: var(--b-ink); }
+  }
+
+  .tm-page :is(button, input, select, textarea, .tm-messages):focus-visible {
+    outline: var(--b-focus-width) solid var(--b-focus);
+    outline-offset: var(--b-focus-offset);
+  }
+
+  .tm-row:focus-visible,
+  .tm-messages:focus-visible { outline-offset: calc(-1 * var(--b-focus-width)); }
+
+  .tm-page .b-callout { margin: 0; }
+
+  /* Phones: the composer's buttons run the card's width. */
+  @media (max-width: 767px) {
+    .tm-reply .tm-actions > .b-btn,
+    .tm-form > .tm-actions > .b-btn { flex: 1 1 100%; }
+  }
+
 }
 
-:is(#c-root, html) .app-shell[data-nv-b] .tm-page .b-hero {
-  border-radius: var(--b-radius-card);
-  padding: var(--b-space-20);
-}
+/* Every action here can be a touch target (Send, Start, Check if it sent, paging): the 44px floor at every width. The
+ * kit's button height rule is unlayered, so this one is too; its higher specificity then decides. */
+:is(#c-root, html) .app-shell[data-nv-b] .tm-page .tm-actions > .b-btn { min-height: var(--b-target); }
 
-:is(#c-root, html) .app-shell[data-nv-b] .tm-page .b-title {
-  align-items: center;
-  flex-wrap: wrap;
-  padding: 0;
-}
-
-.tm-page .b-title h1 { overflow-wrap: anywhere; }
-.tm-page .b-title__right { max-inline-size: 100%; }
-
-.tm-page .b-hero > .b-btn {
-  margin-block-start: var(--b-space-12);
-}
-
-:is(#c-root, html) .app-shell[data-nv-b] .tm-page :is(.b-btn, .c-btn) {
-  height: auto;
-  min-height: var(--b-target);
-  max-inline-size: 100%;
-  white-space: normal;
-}
-
-.tm-page .b-btn svg {
-  flex: none;
-  inline-size: var(--b-ic-inline, 1rem);
-  block-size: var(--b-ic-inline, 1rem);
-}
-
-.tm-content,
-.tm-padded,
-.tm-reply,
-.tm-field {
-  display: grid;
-  gap: var(--b-space-12);
-  min-inline-size: 0;
-}
-
-.tm-content {
-  padding-block-start: var(--b-space-16);
-  padding-block-end: var(--b-space-24);
-}
-
-.tm-content > .b-card + .b-card {
-  margin-block-start: 0;
-}
-
-.tm-status:empty { display: none; }
-
-.tm-padded,
-.tm-reply,
-.tm-loading {
-  padding: var(--b-space-20);
-}
-
-.tm-status,
-.tm-meta,
-.tm-message-meta {
-  font-size: var(--b-fs-meta);
-  color: var(--b-grey-on-fill);
-}
-
-.tm-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--b-space-8);
-}
-
-.tm-list,
-.tm-messages {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.tm-list li + li { border-block-start: 1px solid var(--b-line); }
-
-.tm-row {
-  appearance: none;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--b-space-12);
-  border: 0;
-  border-radius: var(--b-radius-control, .625rem);
-  background: transparent;
-  color: inherit;
-  inline-size: 100%;
-  min-block-size: var(--b-target);
-  padding: var(--b-space-12) var(--b-space-20);
-  text-align: start;
-  cursor: pointer;
-}
-
-@media (hover: hover) {
-  .tm-row:hover:not(:disabled),
-  .tm-option:hover { background: var(--b-teal-50); }
-}
-
-.tm-row-copy,
-.tm-option,
-.tm-message-meta {
-  overflow-wrap: anywhere;
-}
-
-.tm-row-copy {
-  display: grid;
-  gap: var(--b-space-2);
-}
-
-.tm-unread {
-  color: var(--b-teal);
-  font-size: var(--b-fs-meta);
-  font-weight: 600;
-}
-
-.tm-chevron { color: var(--b-grey-on-fill); }
-
-.tm-messages {
-  display: grid;
-  gap: var(--b-space-12);
-  max-block-size: min(50vh, 35rem);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: var(--b-space-20);
-}
-
-.tm-messages li { display: flex; min-inline-size: 0; }
-.tm-messages .tm-own { justify-content: end; }
-
-.tm-bubble {
-  background: var(--b-quiet);
-  border-radius: var(--b-radius-field);
-  color: var(--b-ink);
-  max-inline-size: min(100%, 34rem);
-  min-inline-size: 0;
-  padding: var(--b-space-12) var(--b-space-16);
-}
-
-.tm-own .tm-bubble { background: var(--b-teal-50); }
-
-.tm-bubble p,
-.tm-note p {
-  margin: var(--b-space-4) 0 0;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-
-.tm-message-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--b-space-4) var(--b-space-12);
-}
-
-.tm-reply { border-block-start: 1px solid var(--b-line); }
-
-.tm-reply :is(textarea, input),
-.tm-form :is(select, input:not([type="checkbox"], [type="radio"])) {
-  border: 1px solid var(--b-field-edge);
-  border-radius: var(--b-radius-field);
-  background: var(--b-card, var(--c-card));
-  color: var(--b-ink);
-  box-sizing: border-box;
-  font: inherit;
-  min-block-size: var(--b-target);
-  min-inline-size: 0;
-  padding: var(--b-space-8) var(--b-space-12);
-  inline-size: 100%;
-}
-
-.tm-reply textarea { resize: vertical; }
-
-.tm-shortcut { margin: 0; }
-
-@media (hover: none), (pointer: coarse) {
-  .tm-shortcut { display: none; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  :is(#c-root, html) .app-shell[data-nv-b] .tm-page .b-hero > .b-title { animation: none; }
-}
-
-.tm-form fieldset {
-  border: 0;
-  margin: 0;
-  min-inline-size: 0;
-  padding: 0;
-}
-
-.tm-form legend,
-.tm-field > label,
-.tm-form > label,
-.tm-reply > label { font-weight: 600; }
-
-.tm-form legend { padding-block-end: var(--b-space-8); }
-
-.tm-people { display: grid; gap: var(--b-space-8); }
-
-.tm-choice-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--b-space-8);
-}
-
-.tm-option {
-  align-items: center;
-  border: 1px solid var(--b-field-edge);
-  border-radius: var(--b-radius-field);
-  cursor: pointer;
-  display: flex;
-  gap: var(--b-space-8);
-  min-block-size: var(--b-target);
-  padding: var(--b-space-4) var(--b-space-12);
-}
-
-.tm-option:has(input:checked) { background: var(--b-teal-50); }
-
-.tm-option input {
-  accent-color: var(--b-teal);
-  flex: none;
-  margin: 0;
-}
-
-.tm-page :is(a, button, input, select, textarea, .tm-messages):focus-visible {
-  outline: var(--b-focus-width) solid var(--b-focus);
-  outline-offset: var(--b-focus-offset);
-}
-
-.tm-page .b-hero button:focus-visible { outline-color: var(--b-focus-on-band); }
-.tm-row:focus-visible, .tm-messages:focus-visible { outline-offset: calc(-1 * var(--b-focus-width)); }
-
-.tm-loading {
-  display: grid;
-  gap: var(--b-space-12);
-  color: var(--b-grey);
-}
-
-.tm-loading span {
-  background: var(--b-quiet);
-  border-radius: var(--b-radius-pill);
-  block-size: var(--b-space-16);
-  inline-size: 70%;
-}
-
-.tm-loading span + span { inline-size: 45%; }
-
-@media (max-width: 480px) {
-  :is(#c-root, html) .app-shell[data-nv-b] .tm-page .b-hero { padding: var(--b-space-16); }
-  .tm-padded, .tm-reply, .tm-messages, .tm-loading { padding: var(--b-space-16); }
-  .tm-row { padding-inline: var(--b-space-16); }
-  .tm-reply .tm-actions > *, .tm-form .tm-actions > * { flex: 1 1 100%; }
-}
+/* The kit resets list padding outside its layer; the message history keeps its card inset. */
+:is(#c-root, html) .app-shell[data-nv-b] .tm-page ol.tm-messages { padding: var(--b-space-16) var(--b-inset); }

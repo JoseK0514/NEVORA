@@ -25,35 +25,44 @@ const NO_PRESENTATION: ActivePresentation = { style: undefined, tokens: null, lo
  * outage cannot reopen a module the company disabled.
  */
 export async function readActivePresentation(workspaceId: string, executor: SqlExecutor = neonNotificationExecutor(), { strict = false }: { strict?: boolean } = {}): Promise<ActivePresentation> {
+  let rows: { revision: number | null; settings: unknown }[];
   try {
-    const rows = await executor.query<{ revision: number | null; settings: unknown; updatesLive?: boolean }>({
-      // Release 1: the same database check that holds Updates' live activation (D04) is read with the settings, so
-      // Updates counts as off wherever its reads and posts are held. The Owner's own switch still applies once it opens.
-      text: activePresentationSql("$1"),
-      values: [workspaceId],
-    });
-    const updatesLive = rows[0]?.updatesLive === true;
-    if (!rows[0] || rows[0].revision === null || rows[0].revision === undefined) return updatesLive ? { ...NO_PRESENTATION, modules: DEFAULT_MODULES } : NO_PRESENTATION;
-    const settings = readSettings(rows[0].settings);
-    const style = brandStyle(settings.brand.tokens);
-    const modules = enabledModules(settings.modules?.disabled, settings.modules?.payToolsEnabled);
-    return { style, tokens: style ? settings.brand.tokens : null, logoAssetId: settings.brand.logoAssetId, revision: rows[0].revision,
-      modules: updatesLive ? modules : { ...modules, updates: false }, words: settings.words?.preset ?? "standard" };
+    rows = await executor.query<{ revision: number | null; settings: unknown }>({ text: activePresentationSql("$1"), values: [workspaceId] });
   } catch (error) {
     const code = error && typeof error === "object" && "code" in error ? String((error as { code: unknown }).code) : "";
     if (strict && !["42P01", "42703"].includes(code)) throw error;
     return NO_PRESENTATION;
   }
+  // Release 1: Updates' live activation (D04) is its own read. Any failure there holds Updates and Team messages only;
+  // the company's other switches, brand and words still come from the settings read above.
+  let updatesLive = false;
+  try {
+    updatesLive = (await executor.query<{ updatesLive: boolean }>({ text: updatesActivationSql("$1"), values: [workspaceId] }))[0]?.updatesLive === true;
+  } catch {
+    updatesLive = false;
+  }
+  if (!rows[0] || rows[0].revision === null || rows[0].revision === undefined) return updatesLive ? { ...NO_PRESENTATION, modules: DEFAULT_MODULES } : NO_PRESENTATION;
+  const settings = readSettings(rows[0].settings);
+  const style = brandStyle(settings.brand.tokens);
+  const modules = enabledModules(settings.modules?.disabled, settings.modules?.payToolsEnabled);
+  return { style, tokens: style ? settings.brand.tokens : null, logoAssetId: settings.brand.logoAssetId, revision: rows[0].revision,
+    modules: updatesLive ? modules : { ...modules, updates: false }, words: settings.words?.preset ?? "standard" };
 }
 export const readActiveBrand = readActivePresentation;
 
 function updatesLiveSql(workspaceParam?: string): string {
   return `COALESCE((${communicationActivationAllowedSql(workspaceParam)}),false)`;
 }
-/** The one active-presentation read. Readers with a statement allowlist (the notification list) build theirs from this. */
+/** The active-presentation reads. Readers with a statement allowlist (the notification list) build theirs from these. */
 export function activePresentationSql(workspaceParam: string) {
-  return `SELECT p.revision,p.settings,${updatesLiveSql(workspaceParam)} AS "updatesLive" FROM (SELECT 1) one
+  return `SELECT p.revision,p.settings FROM (SELECT 1) one
         LEFT JOIN LATERAL (SELECT revision,settings FROM nevora_workspace_presentation_revisions WHERE workspace_id=${workspaceParam} ORDER BY revision DESC LIMIT 1) p ON true`;
+}
+/** Kept apart from the settings read so a failed activation check holds Updates only, never the other modules. */
+export function updatesActivationSql(workspaceParam: string) {
+  // The workspace parameter is always referenced: outside the Fuel preview the activation check doesn't use it, and
+  // Postgres refuses a parameter it can't type.
+  return `SELECT ${updatesLiveSql(workspaceParam)} AS "updatesLive",${workspaceParam}::text AS "workspaceId"`;
 }
 export async function updatesActivationHeld(executor: SqlExecutor = neonNotificationExecutor()): Promise<boolean> {
   try { return (await executor.query<{ live: boolean }>({ text: `SELECT ${updatesLiveSql()} AS live`, values: [] }))[0]?.live !== true; }

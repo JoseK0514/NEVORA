@@ -110,6 +110,8 @@ const en = {
   features: 'Features',
   comingLater: 'Coming in a later release.',
   payToolsDescription: 'Show pay rates, scheduled pay estimates and available pay statements.',
+  updatesDescription: 'Announcements people can be asked to confirm, and private messages between teammates.',
+  updatesOffNote: 'Updates and team messages are hidden from everyone. Past ones are kept.',
   saving: 'Saving…',
   savedLine: 'Saved',
   sessionEnded: 'Your session ended',
@@ -120,7 +122,7 @@ const en = {
   tryAgain: 'Try again',
 };
 const es: typeof en = {
-  modules: { timeOff: 'Días libres', marketplace: 'Cambios de turno y cubiertas', updates: 'Avisos de la empresa', payStatements: 'Herramientas de pago', breaks: 'Descansos en el Clocker' },
+  modules: { timeOff: 'Días libres', marketplace: 'Cambios de turno y cubiertas', updates: 'Avisos y mensajes del equipo', payStatements: 'Herramientas de pago', breaks: 'Descansos en el Clocker' },
   presets: { standard: 'Estándar', retail: 'Tiendas', restaurant: 'Restaurante', field: 'Servicios de campo', care: 'Cuidado' },
   waiting: (count: number) => `${count === 1 ? '1 solicitud abierta' : `${count} solicitudes abiertas`}. Puedes revisar las solicitudes existentes aunque desactives esta función.`,
   reviewShifts: 'Revisar solicitudes de turno',
@@ -142,6 +144,8 @@ const es: typeof en = {
   features: copy.es.features,
   comingLater: copy.es.comingInALaterRelease,
   payToolsDescription: 'Muestra las tarifas por hora, el costo estimado de los turnos y los comprobantes de pago disponibles.',
+  updatesDescription: 'Avisos que puedes pedir que el equipo confirme y mensajes privados entre compañeros.',
+  updatesOffNote: 'Los avisos y los mensajes del equipo quedan ocultos para todos. Los anteriores se conservan.',
   saving: copy.es.saving,
   savedLine: copy.es.saved,
   sessionEnded: copy.es.yourSessionEnded,

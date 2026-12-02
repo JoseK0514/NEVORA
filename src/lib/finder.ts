@@ -24,7 +24,8 @@ const PAGE_KEYWORDS: Record<string, string> = {
   '/app/employees': 'people staff employees directory',
   '/app/timecards': 'hours punches time sheets timesheets approve',
   '/app/reports': 'reports insights hours analytics',
-  '/app/updates': 'announcements messages news',
+  '/app/updates': 'announcements news',
+  '/app/team-messages': 'messages chat conversations',
   '/app/schedule/settings': 'coverage hour targets rules staffing',
   '/app/schedule/templates': 'patterns templates repeat',
 };

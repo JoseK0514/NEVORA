@@ -20,8 +20,8 @@ jobs:
   validate:
     name: validate
     runs-on: ubuntu-24.04
-    # Unit tests alone take 14-15 minutes on hosted runners (maxWorkers=1), so 20 left too little room.
-    timeout-minutes: 30
+    # Wave 3 unit tests took nearly 24 minutes on a hosted runner. Allow time for both builds and the audits.
+    timeout-minutes: 40
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

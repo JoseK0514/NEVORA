@@ -2,7 +2,8 @@ import 'server-only';
 import type {SessionMutationProof} from '../shift-changes/types';
 import type {SqlExecutor} from '../notifications/types';
 import type {Conversation,ConversationQuery,Message,Resource} from './types';
-import {access,authority,boundedExecutor,clock,denied,fence,locks,memberGuard,observation,sql,type Access} from './access.server';
+import {access,authority,boundedExecutor,clock,denied,digest,fence,locks,memberGuard,observation,sql,type Access} from './access.server';
+import {PEOPLE_PAGE} from './wire';
 import {parseQuery,safeId,sequence,uuid} from './model';
 import {openCursor,sealCursor} from './cursor.server';
 import {neonNotificationExecutor} from '../data/notification-transactions';
@@ -24,19 +25,30 @@ export async function readConversations(p:SessionMutationProof,input:Conversatio
  try{
  const a=await access(p,ex),params=[a.workspace.id,p.employee.id],prefix=[...locks(a),...authority(p,a)];
  if(query.kind==='CONTEXT'){
-  const ec=openCursor(a,'people',query.employeeCursor),lc=openCursor(a,'locations',query.locationCursor);
-  if(ec&&!safeId(ec.after)||lc&&!safeId(lc.after))throw Error('conversation_cursor_invalid');
+  // The picker's form (locationId and search present): people at one location, by name, PEOPLE_PAGE at a time. The bare
+  // form only bootstraps authority (the page's first read) and keeps its old small page.
+  const picker=query.locationId!==undefined,search=query.search??'',pageSize=picker?PEOPLE_PAGE:4;
+  const peopleResource=picker?'people:'+digest([query.locationId??null,search,query.locationCursor]):'people';
+  const ec=openCursor(a,peopleResource,query.employeeCursor),lc=openCursor(a,'locations',query.locationCursor);
+  if(ec&&(!safeId(ec.after)||picker&&(typeof ec.name!=='string'||ec.name.length>1000))||lc&&!safeId(lc.after))throw Error('conversation_cursor_invalid');
+  const people=picker
+   ?sql(`WITH target AS(SELECT COALESCE($4::text,(SELECT id FROM locations WHERE workspace_id=$1 AND active AND id=ANY($2::text[]) AND($5::text IS NULL OR id>$5) ORDER BY id LIMIT 1)) AS id),
+    candidates AS(SELECT e.id,e.first_name||' '||e.last_name AS name,target.id AS location FROM employees e,target WHERE e.active AND e.id<>$6 AND target.id=ANY($2::text[]) AND conversation_person_allowed($1,e.id,target.id))
+    SELECT id,name,ARRAY[location] AS "eligibleLocationIds" FROM candidates WHERE($7::text='' OR strpos(lower(name),lower($7::text))>0) AND($3::text IS NULL OR(name,id)>($8::text,$3::text)) ORDER BY name,id LIMIT ${pageSize+1}`,
+    [a.workspace.id,a.locations,ec?.after??null,query.locationId??null,lc?.after??null,p.employee.id,search,ec?.name??null])
+   :sql(`SELECT e.id,e.first_name||' '||e.last_name AS name,ARRAY(SELECT l.id FROM locations l WHERE l.id=ANY($2::text[]) AND conversation_person_allowed($1,e.id,l.id) ORDER BY l.id) AS "eligibleLocationIds" FROM employees e WHERE e.active AND EXISTS(SELECT 1 FROM locations l WHERE l.id=ANY($2::text[]) AND conversation_person_allowed($1,e.id,l.id)) AND($3::text IS NULL OR e.id>$3) ORDER BY e.id LIMIT 5`,[a.workspace.id,a.locations,ec?.after??null]);
   const r=await ex.transaction([...prefix,
    sql('SELECT id,name FROM locations WHERE workspace_id=$1 AND active AND id=ANY($2::text[]) AND($3::text IS NULL OR id>$3) ORDER BY id LIMIT 101',[a.workspace.id,a.locations,lc?.after??null]),
-   sql(`SELECT e.id,e.first_name||' '||e.last_name AS name,ARRAY(SELECT l.id FROM locations l WHERE l.id=ANY($2::text[]) AND conversation_person_allowed($1,e.id,l.id) ORDER BY l.id) AS "eligibleLocationIds" FROM employees e WHERE e.active AND EXISTS(SELECT 1 FROM locations l WHERE l.id=ANY($2::text[]) AND conversation_person_allowed($1,e.id,l.id)) AND($3::text IS NULL OR e.id>$3) ORDER BY e.id LIMIT 5`,[a.workspace.id,a.locations,ec?.after??null]),
+   people,
    sql("SELECT to_regclass('public.staff_task_instances') IS NOT NULL AS available"),clock(p),...authority(p,a)]);
   await fence(p,a,ex);const locations=rows<{id:string;name:string}>(r,prefix.length),employees=rows<{id:string;name:string;eligibleLocationIds:string[]}>(r,prefix.length+1);
-  const result={state:'ready' as const,kind:'CONTEXT' as const,management:a.management,taskContextAvailable:!!(r[prefix.length+2][0] as {available:boolean}).available,locations:locations.slice(0,100),employees:employees.slice(0,4),nextLocationCursor:locations.length>100?sealCursor(a,'locations',{after:locations[99].id}):null,nextEmployeeCursor:null as string|null,...observation(r[prefix.length+3][0],start,a)};
+  const result={state:'ready' as const,kind:'CONTEXT' as const,management:a.management,taskContextAvailable:!!(r[prefix.length+2][0] as {available:boolean}).available,locations:locations.slice(0,100),employees:employees.slice(0,pageSize),nextLocationCursor:locations.length>100?sealCursor(a,'locations',{after:locations[99].id}):null,nextEmployeeCursor:null as string|null,...observation(r[prefix.length+3][0],start,a)};
   // Preserve identifiers exactly. JSON escaping can double their serialized cost;
   // trim the people page against actual bytes and resume after its last returned row.
   for(;;){
    if(employees.length>0&&result.employees.length===0)throw Error('conversation_capacity');
-   result.nextEmployeeCursor=employees.length>result.employees.length?sealCursor(a,'people',{after:result.employees[result.employees.length-1].id}):null;
+   const last=result.employees[result.employees.length-1];
+   result.nextEmployeeCursor=employees.length>result.employees.length?sealCursor(a,peopleResource,picker?{after:last.id,name:last.name}:{after:last.id}):null;
    if(new TextEncoder().encode(JSON.stringify(result)).length<=1_000_000)return result;
    if(result.employees.length===0)throw Error('conversation_capacity');
    result.employees.pop();

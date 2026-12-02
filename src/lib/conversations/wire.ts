@@ -1,5 +1,7 @@
 import type {CommandResult,Conversation,ConversationCommand,ConversationQuery,Message,Resource} from './types';
 import {record,exact,safeId,sequence,uuid} from './model';
+/** The largest people page the server sends (reads.server.ts). */
+export const PEOPLE_PAGE=50;
 const integer=(v:unknown,min=0,max=2147483647)=>typeof v==='number'&&Number.isInteger(v)&&v>=min&&v<=max;
 const timestamp=(v:unknown)=>typeof v==='string'&&v.length<=40&&Number.isFinite(Date.parse(v));
 const cursor=(v:unknown)=>v===null||typeof v==='string'&&v.length>=32&&v.length<=4096&&/^[A-Za-z0-9_-]+$/.test(v);
@@ -18,7 +20,7 @@ export function parseResource(input:unknown,expectedAuthority:string|null,query:
  if(['invalid','blocked','unavailable'].includes(String(input.state)))return exact(input,['state','reason'])&&typeof input.reason==='string'&&input.reason.length<=100?input as Resource:null;
  const v=input,base=['state','kind','authority','observedAt','validForMs'];if(v.state!=='ready'||v.kind!==query.kind||typeof v.authority!=='string'||!/^[a-f0-9]{64}$/.test(v.authority)||expectedAuthority!==null&&v.authority!==expectedAuthority||!timestamp(v.observedAt)||!integer(v.validForMs,1,15000))return null;
  if(v.kind==='CONTEXT'){
- if(!exact(v,[...base,'management','taskContextAvailable','locations','employees','nextEmployeeCursor','nextLocationCursor'])||typeof v.management!=='boolean'||typeof v.taskContextAvailable!=='boolean'||!Array.isArray(v.locations)||v.locations.length>100||!v.locations.every(l=>record(l)&&exact(l,['id','name'])&&safeId(l.id)&&text(l.name,500))||!Array.isArray(v.employees)||v.employees.length>4||!v.employees.every(e=>record(e)&&exact(e,['id','name','eligibleLocationIds'])&&safeId(e.id)&&text(e.name,500)&&Array.isArray(e.eligibleLocationIds)&&e.eligibleLocationIds.length<=1000&&e.eligibleLocationIds.every(safeId)&&new Set(e.eligibleLocationIds).size===e.eligibleLocationIds.length)||!cursor(v.nextEmployeeCursor)||!cursor(v.nextLocationCursor))return null;
+ if(!exact(v,[...base,'management','taskContextAvailable','locations','employees','nextEmployeeCursor','nextLocationCursor'])||typeof v.management!=='boolean'||typeof v.taskContextAvailable!=='boolean'||!Array.isArray(v.locations)||v.locations.length>100||!v.locations.every(l=>record(l)&&exact(l,['id','name'])&&safeId(l.id)&&text(l.name,500))||!Array.isArray(v.employees)||v.employees.length>PEOPLE_PAGE||!v.employees.every(e=>record(e)&&exact(e,['id','name','eligibleLocationIds'])&&safeId(e.id)&&text(e.name,500)&&Array.isArray(e.eligibleLocationIds)&&e.eligibleLocationIds.length<=1000&&e.eligibleLocationIds.every(safeId)&&new Set(e.eligibleLocationIds).size===e.eligibleLocationIds.length)||!cursor(v.nextEmployeeCursor)||!cursor(v.nextLocationCursor))return null;
  }else if(v.kind==='INBOX'){
  if(!exact(v,[...base,'conversations','nextCursor'])||!Array.isArray(v.conversations)||v.conversations.length>25||!v.conversations.every(conversation)||new Set(v.conversations.map(c=>c.id)).size!==v.conversations.length||!cursor(v.nextCursor))return null;
  }else if(v.kind==='DETAIL'&&query.kind==='DETAIL'){

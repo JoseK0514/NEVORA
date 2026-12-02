@@ -37,7 +37,7 @@ const en = {
   recovery: {
     checking: 'Checking…',
     unknown: 'We couldn’t confirm it was sent. Check its status before sending anything new.',
-    committed: 'Sent. Refresh to see its status.',
+    committed: 'Saved.',
     conflict: 'This update or its audience changed. Review the current details before submitting again.',
     signedOut: 'Your session ended. Sign in again to continue.',
     blocked: 'This update changed. Refresh to see the latest.',
@@ -76,7 +76,7 @@ const es: typeof en = {
   recovery: {
     checking: 'Verificando…',
     unknown: 'No pudimos confirmar que se envió. Verifica su estado antes de enviar algo nuevo.',
-    committed: 'Enviado. Actualiza para ver su estado.',
+    committed: 'Guardado.',
     conflict: 'Este aviso o su audiencia cambió. Revisa los detalles actuales antes de enviarlo otra vez.',
     signedOut: 'Tu sesión terminó. Inicia sesión de nuevo para continuar.',
     blocked: 'Este aviso cambió. Actualiza para ver lo más reciente.',

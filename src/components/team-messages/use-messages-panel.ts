@@ -10,7 +10,8 @@ export type ThreadSelection = { id: string; epoch: string };
 export type MessagesView =
   | { kind: 'inbox'; pages: string[] }
   | { kind: 'thread'; thread: ThreadSelection; pages: string[] }
-  | { kind: 'compose'; peoplePages: string[]; locationPages: string[] };
+  /* The people picker reads one location at a time (`place`, null: the first on the page) and an optional name filter. */
+  | { kind: 'compose'; peoplePages: string[]; locationPages: string[]; place: string | null; search: string };
 
 type Ready = Extract<Resource, { state: 'ready' }>;
 type Thread = Pick<Ready, 'state' | 'authority' | 'observedAt' | 'validForMs'> & {
@@ -34,6 +35,7 @@ async function loadPanel(view: MessagesView, authority: string, signal: AbortSig
   if (view.kind === 'compose') {
     const context = await read({
       kind: 'CONTEXT', employeeCursor: cursor(view.peoplePages), locationCursor: cursor(view.locationPages),
+      locationId: view.place, search: view.search,
     });
     return context.state === 'ready' && context.kind === 'CONTEXT' ? context : unavailable(context);
   }
@@ -56,7 +58,7 @@ function unavailable(resource: Resource): Panel {
   return failure(resource.state === 'ready' ? 'read_failed' : resource.reason);
 }
 
-export function useMessagesPanel(view: MessagesView, authority: string, onClear: (reason: 'paused' | 'access' | 'session') => void) {
+export function useMessagesPanel(view: MessagesView, authority: string, onClear: (reason: 'paused' | 'access' | 'session' | 'invalid_cursor') => void) {
   const [current, setCurrent] = useState<{ view: MessagesView; state: PrivatePanelState<Panel> } | null>(null);
   const control = useRef<ReturnType<typeof createPrivateSnapshotController<Panel>> | null>(null);
   const clear = useRef(onClear);
@@ -66,7 +68,11 @@ export function useMessagesPanel(view: MessagesView, authority: string, onClear:
     const controller = createPrivateSnapshotController<Panel>(
       state => {
         if (state.paused) clear.current('paused');
-        else if (state.snapshot?.state === 'unavailable' && ['access_denied', 'module_off'].includes(state.snapshot.reason)) clear.current('access');
+        else if (state.snapshot?.state === 'unavailable') {
+          const { reason } = state.snapshot;
+          if (reason === 'invalid_cursor') clear.current(reason);
+          else if (reason === 'access_denied' || reason === 'module_off') clear.current('access');
+        }
         setCurrent({ view, state });
       },
       signal => loadPanel(view, authority, signal),

@@ -50,7 +50,7 @@ export const MODULE_OFF_COPY = {en, es};
 const spanishNames: Record<ModuleId, string> = {
   timeOff: 'Días libres',
   marketplace: 'Cambios de turno y cubiertas',
-  updates: 'Avisos de la empresa',
+  updates: 'Avisos y mensajes del equipo',
   payStatements: 'Herramientas de pago',
   breaks: 'Descansos en el Clocker',
 };

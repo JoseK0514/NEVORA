@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, rs } from '@rstest/core';
 import { communicationIntentAllowedSql } from '../communications/sql';
-import { activePresentationSql, readActivePresentation, updatesActivationHeld } from './service';
+import { activePresentationSql, readActivePresentation, updatesActivationHeld, updatesActivationSql } from './service';
 
 const endpoint = 'ep-raspy-water-bc43f4oj.c-16.us-east-1.aws.neon.tech';
 const preview = {
@@ -21,7 +21,8 @@ afterEach(() => { rs.unstubAllEnvs(); });
 describe('Fuel hosted communications activation', () => {
   it('requires database approval for the exact Fuel Preview and keeps hosted push closed', async () => {
     stagePreview();
-    expect(activePresentationSql('$1')).toContain('public.nevora_fuel_communications_preview($1)');
+    expect(updatesActivationSql('$1')).toContain('public.nevora_fuel_communications_preview($1)');
+    expect(activePresentationSql('$1')).not.toContain('nevora_fuel_communications_preview');
     const statements: string[] = [];
     expect(await updatesActivationHeld({
       query: async <T,>(query: { text: string }) => {
@@ -44,14 +45,17 @@ describe('Fuel hosted communications activation', () => {
     ['with another runtime endpoint', { NEVORA_APP_DATABASE_URL: 'postgresql://app@ep-other.c-16.us-east-1.aws.neon.tech/fuel_demo_20261201' }],
   ] satisfies [string, Partial<typeof preview>][])('preserves the local-only predicate %s', (_label, overrides) => {
     stagePreview(overrides);
-    expect(activePresentationSql('$1')).toContain('fuel-phase3-disposable');
-    expect(activePresentationSql('$1')).not.toContain('nevora_fuel_communications_preview');
+    expect(updatesActivationSql('$1')).toContain('fuel-phase3-disposable');
+    expect(updatesActivationSql('$1')).not.toContain('nevora_fuel_communications_preview');
   });
 
   it('keeps Updates off when an opted-in Preview has no activation migration yet', async () => {
     stagePreview();
     const presentation = await readActivePresentation('fuel', {
-      query: async () => { throw Object.assign(new Error('undefined function'), { code: '42883' }); },
+      query: async <T,>(q: { text: string }) => {
+        if (q.text.includes('"updatesLive"')) throw Object.assign(new Error('undefined function'), { code: '42883' });
+        return [{ revision: null, settings: null }] as T[];
+      },
       transaction: async () => [],
     });
     expect(presentation.modules.updates).toBe(false);
