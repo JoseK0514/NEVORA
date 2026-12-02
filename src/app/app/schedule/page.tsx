@@ -193,8 +193,9 @@ export default async function SchedulePage({
       const scopedOpen: RosterOpenShift[] = (openShifts ?? []).flatMap(item => {
         const link = new URL(item.href, "https://nevora.invalid");
         const date = link.searchParams.get("date") ?? "", startTime = link.searchParams.get("start") ?? "", endTime = link.searchParams.get("end") ?? "";
-        if (!scopedDates.includes(date) || !startTime || !endTime) return [];
-        return [{ id: item.id, date, startTime, endTime, location: shortName(link.searchParams.get("locationId") ?? ""), href: item.href }];
+        // A shift time missing only its Lead or a position is a to-do, not an open shift (Dec 2, 2026).
+        if (!scopedDates.includes(date) || !startTime || !endTime || item.openPlaces === 0) return [];
+        return [{ id: item.id, date, startTime, endTime, location: shortName(link.searchParams.get("locationId") ?? ""), href: item.href, openPlaces: item.openPlaces }];
       });
       const one = data.locations.length === 1 ? data.locations[0] : null;
       const selected = data.selectedLocationId ? data.locations.find(l => l.id === data.selectedLocationId) ?? null : one;
@@ -430,14 +431,16 @@ export default async function SchedulePage({
     }),
   }));
 
-  // Open shifts: the uncovered coverage blocks behind Home's and the Inbox's counts, each with its existing Find cover link.
+  // Open shifts (Dec 2, 2026: places on a shift time nobody fills, open-shift-rule.ts): the same rows behind Home's and
+  // Things to do's counts, each with its existing Find cover link.
   const openShifts: RosterOpenShift[] = (weekRead?.gaps ?? []).flatMap(item => {
     const link = new URL(item.href, "https://nevora.invalid");
     if (link.pathname !== "/app/schedule/coverage") return [];
     const date = link.searchParams.get("date") ?? "", startTime = link.searchParams.get("start") ?? "", endTime = link.searchParams.get("end") ?? "";
     const locationId = link.searchParams.get("locationId") ?? item.locationId ?? "";
-    if (!dates.includes(date) || !startTime || !endTime || (selectedLocation !== "all" && locationId !== selectedLocation)) return [];
-    return [{ id: item.id, date, startTime, endTime, location: locations.find(location => location.id === locationId)?.shortName ?? "", href: item.href }];
+    // A shift time missing only its Lead or a position is a to-do, not an open shift (Dec 2, 2026).
+    if (!dates.includes(date) || !startTime || !endTime || item.openPlaces === 0 || (selectedLocation !== "all" && locationId !== selectedLocation)) return [];
+    return [{ id: item.id, date, startTime, endTime, location: locations.find(location => location.id === locationId)?.shortName ?? "", href: item.href, openPlaces: item.openPlaces }];
   });
 
   const planHref = (locationId: string) => `/app/schedule?week=${weekStart}&location=${encodeURIComponent(locationId)}${statusFor(locationId) === "DRAFT" ? `&publishCheck=${encodeURIComponent(locationId)}` : "&plan=1"}#schedule-planning`;

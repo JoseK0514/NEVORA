@@ -12,6 +12,7 @@ import {getWeekSettings} from './week-settings';
 import {listEmployees,listLocations} from './employees';
 import {getLatestPublicationRevision} from './publication-revisions';
 import {calculateScheduleHealth} from '../scheduling/schedule-health';
+import {calculateOpenShifts} from '../scheduling/open-shift-rule';
 import {buildManagerDashboardStatus} from '../dashboard-status';
 import {businessDate} from '../business-time';
 import {buildManagerActionItems,buildCoverageActions,markUpcomingCoverage} from '../assistance/manager-actions';
@@ -42,7 +43,7 @@ async function readWeekHealth(weekStart: string) {
     listWeekShifts({ weekStart, byBusinessWorkweek: true }),
     listPositions({ includeInactive: true }),
   ]);
-  const health = calculateScheduleHealth({
+  const healthInput: Parameters<typeof calculateScheduleHealth>[0] & {weekDates: string[]} = {
     positions,
     shifts: healthShifts.filter(shift => !shift.isCalloutApproved).map((shift) => ({
       id: shift.id,
@@ -72,14 +73,19 @@ async function readWeekHealth(weekStart: string) {
     })),
     coverageWindows,
     weekDates: weekDates(weekStart),
-  });
-  return { health, healthShifts, positions, employeeTargets, staffingSettings, coverageWindows };
+  };
+  const health = calculateScheduleHealth(healthInput);
+  // One meaning of open shift (Jose, Dec 2, 2026): places on a shift time nobody fills, the Schedule board's count.
+  const openShifts = calculateOpenShifts(healthInput);
+  return { health, openShifts, healthShifts, positions, employeeTargets, staffingSettings, coverageWindows };
 }
 
 type WeekHealth = ReturnType<typeof calculateScheduleHealth>;
+type OpenShiftBlocks = ReturnType<typeof calculateOpenShifts>;
 
-function gapInputs(health: WeekHealth) {
-  return health.coverageBlocks
+/** Open shifts (and a missing Lead or position on a shift time) for Home, Things to do, Schedule and reminders. */
+function gapInputs(openShifts: OpenShiftBlocks) {
+  return openShifts
       .filter((block) => !block.covered)
       .map((block) => ({
         key: block.key,
@@ -104,8 +110,8 @@ function coverageTotals(health: WeekHealth) {
 /** The Schedule grid consumes only staffing coverage. Use the dashboard's same business-week shifts, requirements and destinations. */
 export async function loadScheduleWeekCoverage(weekStart: string, proof: SessionMutationProof, executor: SqlExecutor = neonNotificationExecutor()) {
   const { guards } = await admitScheduleRead(weekStart, proof, executor);
-  const { health } = await readWeekHealth(weekStart);
-  const gaps = buildCoverageActions(weekStart, gapInputs(health));
+  const { health, openShifts } = await readWeekHealth(weekStart);
+  const gaps = buildCoverageActions(weekStart, gapInputs(openShifts));
   await executor.transaction(guards);
   return { gaps, coverageMinutes: coverageTotals(health) };
 }
@@ -125,7 +131,7 @@ async function loadManagerDashboardDataCore(weekStart:string,proof:SessionMutati
     employees,
     locations,
     latestRevision,
-    { health, healthShifts, positions, employeeTargets, staffingSettings, coverageWindows },
+    { health, openShifts, healthShifts, positions, employeeTargets, staffingSettings, coverageWindows },
   ] = await Promise.all([
     listWeekShifts({ weekStart }),
     listScheduleStatuses(weekStart),
@@ -187,7 +193,7 @@ async function loadManagerDashboardDataCore(weekStart:string,proof:SessionMutati
 
   const actionInput: Parameters<typeof buildManagerActionItems>[0] = {
     weekStart,
-    coverageGaps: gapInputs(health),
+    coverageGaps: gapInputs(openShifts),
     hourIssues: [
       ...health.hourBalances.flatMap((balance) =>
         balance.status === "ON_TARGET"
@@ -263,7 +269,7 @@ async function loadManagerDashboardDataCore(weekStart:string,proof:SessionMutati
   });
 
   const dates = weekDates(weekStart);
-  const coverageGaps = health.coverageBlocks.filter((block) => !block.covered);
+  const coverageGaps = openShifts.filter((block) => !block.covered);
   const daySummaries = dates.map((date) => ({
     date,
     weekday: new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", {

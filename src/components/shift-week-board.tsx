@@ -12,7 +12,7 @@ import { formatTime, formatTimeRange, isAllDayRange, weekStartFor } from "@/lib/
 import { withRosterReturn } from "@/lib/scheduling/roster-return";
 import { keepWhole } from "@/lib/keep-whole";
 import { BAvatar, BChip } from "./owner-b/b-kit";
-import type { BoardCell, BoardPerson, OpenSeat, ShiftBoard } from "@/app/app/schedule/shift-board-model";
+import type { BoardCell, BoardPerson, OpenSeat, ShiftBoard, UncoveredStretch } from "@/app/app/schedule/shift-board-model";
 import { partOfShift } from "@/app/app/schedule/shift-times/shift-times-model";
 import "./shift-week-board.css";
 
@@ -27,6 +27,9 @@ const words = {
     nothing: "No shifts this day",
     openAria: (time: string, day: string, place: string, n: number) => `${n === 1 ? "1 open shift" : `${n} open shifts`}, ${time}, ${day}, ${place}. Find people`,
     names: { morning: "Morning", afternoon: "Afternoon", evening: "Evening" }, draft: "draft", locale: "en-US", setTimes: "Shift times",
+    // Dec 2, 2026 (Jose): minutes inside a filled shift time that nobody works are a note on the day, not an open shift.
+    uncovered: { close: (time: string) => `${time} uncovered at close`, open: (time: string) => `${time} uncovered at opening`,
+      at: (time: string, range: string) => `${time} uncovered, ${range}`, several: (time: string, n: number) => `${time} uncovered at ${n} times` },
   },
   es: {
     shift: "Turno", other: "Otros turnos", open: "Libre", openSeat: "Turno disponible", findPeople: "Buscar personas", byPerson: "Por persona",
@@ -38,6 +41,8 @@ const words = {
     nothing: "No hay turnos este día",
     openAria: (time: string, day: string, place: string, n: number) => `${n === 1 ? "1 turno disponible" : `${n} turnos disponibles`}, ${time}, ${day}, ${place}. Buscar personas`,
     names: { morning: "Mañana", afternoon: "Tarde", evening: "Noche" }, draft: "borrador", locale: "es-PR", setTimes: "Horarios de turno",
+    uncovered: { close: (time: string) => `${time} sin cubrir al cierre`, open: (time: string) => `${time} sin cubrir al abrir`,
+      at: (time: string, range: string) => `${time} sin cubrir, ${range}`, several: (time: string, n: number) => `${time} sin cubrir en ${n} momentos` },
   },
 } as const;
 type Lang = keyof typeof words;
@@ -58,6 +63,29 @@ function useWords() {
   const day = (date: string, weekday: "short" | "long" = "short") => new Date(`${date}T12:00:00Z`).toLocaleDateString(w.locale, { weekday, timeZone: "UTC" });
   const shiftName = (start: string, end: string) => isAllDayRange(start, end) ? range(start, end) : w.names[partOfShift(start)];
   return { lang, w, range, day, shiftName, clock: (time: string) => lang === "es" ? esTimes(formatTime(time)) : formatTime(time) };
+}
+
+/** "15 min", "2 h", "1 h 15 min": a stretch's length, the same in both languages. */
+const minutesText = (minutes: number) => { const h = Math.floor(minutes / 60), m = minutes % 60; return [h ? `${h} h` : "", m ? `${m} min` : ""].filter(Boolean).join(" "); };
+
+/** Dec 2, 2026 (Jose): one quiet line for a filled shift time's uncovered minutes, "15 min uncovered at close". Several
+ * stretches in one shift time are one line with their total. */
+export function UncoveredNote({ stretches, place }: { stretches: readonly UncoveredStretch[]; place?: string }) {
+  const { w, range } = useWords();
+  const total = minutesText(stretches.reduce((sum, item) => sum + item.minutes, 0));
+  const one = stretches.length === 1 ? stretches[0] : null;
+  const text = !one ? w.uncovered.several(total, stretches.length) : one.edge === "close" ? w.uncovered.close(total)
+    : one.edge === "open" ? w.uncovered.open(total) : w.uncovered.at(total, range(one.startTime, one.endTime));
+  return <span className="swb-note">{place ? `${place}: ${text}` : text}</span>;
+}
+
+/** The uncovered-minutes notes on one day, across the board's shift times (phones' full week). */
+export function DayUncoveredNotes({ board, date }: { board: ShiftBoard; date: string }) {
+  const notes = board.locations.flatMap(location => location.rows.flatMap(row => {
+    const cell = row.cells.find(item => item.date === date);
+    return cell?.uncovered?.length ? [{ key: `${location.id}|${row.startTime}|${row.endTime}`, place: board.locations.length > 1 ? location.name : undefined, stretches: cell.uncovered }] : [];
+  }));
+  return notes.length ? <div className="swb-notes">{notes.map(note => <UncoveredNote key={note.key} stretches={note.stretches} place={note.place} />)}</div> : null;
 }
 
 /** Whether a tile shows its own hours: always on an "All day" or "Other shifts" row (`row` null or all day), and on a
@@ -83,7 +111,7 @@ function Person({ person, date, placeName, returnTo, compact, row }: { person: B
   if (person.draft) more.push(w.draft);
   return <Link prefetch={false} className={`swb-p${person.draft ? " swb-p--draft" : ""}`} href={editHref(person, returnTo)} data-cover-shift={person.shiftId}>
     <BAvatar name={person.name} /><span className="swb-p__details"><span className="swb-p__name">{short}</span>
-      {ownHours ? <span className="swb-p__time c-num">{hours.split(" – ").map(part => keepWhole(part)).join(" – ")}</span> : null}
+      {ownHours ? <span className="swb-p__time">{hours.split(" – ").map(part => keepWhole(part)).join("\u00a0– ")}</span> : null}
       {person.changed ? <BChip tone="amber">{changed}</BChip> : null}</span>
     <span className="b-sr">{`, ${more.join(", ")}`}</span></Link>;
 }
@@ -224,7 +252,8 @@ export function ShiftWeekGrid({ board, dates, today, returnTo, byPersonHref, wee
             <th scope="row" className="swb__lab"><b>{shiftName(row.startTime, row.endTime)}</b>{isAllDayRange(row.startTime, row.endTime) ? null : <span>{label}</span>}{need ? <span>{w.needs(need)}</span> : null}</th>
             {row.cells.filter(cell => dates.includes(cell.date)).map(cell => <td key={cell.date} data-off={!cell.need && !cell.people.length || undefined}>
               <div className="swb__cell">{cell.people.map(person => <Person key={person.shiftId} person={person} date={cell.date} placeName={location.name} returnTo={returnTo} compact row={row} />)}
-                <Seats cell={cell} place={location.id} placeName={location.name} day={day(cell.date, "long")} time={{ start: row.startTime, end: row.endTime, label }} returnTo={returnTo} compact /></div></td>)}
+                <Seats cell={cell} place={location.id} placeName={location.name} day={day(cell.date, "long")} time={{ start: row.startTime, end: row.endTime, label }} returnTo={returnTo} compact />
+                {cell.uncovered?.length ? <UncoveredNote stretches={cell.uncovered} /> : null}</div></td>)}
           </tr>;
         })}
         {location.other.some(cell => cell.people.length) ? <tr className="swb__other"><th scope="row" className="swb__lab"><b>{w.other}</b></th>
@@ -250,6 +279,7 @@ export function ShiftDayBoard({ board, date, returnTo }: { board: ShiftBoard; da
       <div className="swd__h"><span>{isAllDayRange(row.startTime, row.endTime) ? label : `${shiftName(row.startTime, row.endTime)} · ${label}`}</span><span className="c-num">{w.of(cell.people.length, cell.need)}</span></div>
       <div className="swd__seats">{cell.people.map(person => <Person key={person.shiftId} person={person} date={date} placeName={location.name} returnTo={returnTo} row={row} />)}
         <Seats cell={cell} place={location.id} placeName={location.name} day={day(date, "long")} time={{ start: row.startTime, end: row.endTime, label }} returnTo={returnTo} /></div>
+      {cell.uncovered?.length ? <UncoveredNote stretches={cell.uncovered} /> : null}
     </div>; })}
     {other ? <div className="swd__shift"><div className="swd__h"><span>{w.other}</span></div><div className="swd__seats">{other.people.map(person => <Person key={person.shiftId} person={person} date={date} placeName={location.name} returnTo={returnTo} row={null} />)}</div></div> : null}
   </section>)}</div>;

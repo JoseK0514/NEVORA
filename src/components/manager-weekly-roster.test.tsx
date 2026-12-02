@@ -148,7 +148,7 @@ it("corporate (board G-O-Schedule): a week card with the week and its state, the
   // Today's card: the shift with its time column, the open shift (the whole row opens Find cover, with a chevron), the
   // count with hours, and Add shift on this day.
   expect(output).toContain("Today · Tue, Oct 6");
-  expect(output).toContain("2 shifts · 4 h");
+  expect(output).toContain("1 shift · 4 h");
   // Owner premium: one time format; midnight reads 12:00 AM.
   // R2: each end is the kit's time (CorpTime: a quieter AM/PM joined by a narrow no-break space).
   expect(output).toMatch(/c-sched-row__time" aria-hidden="true"><b><span class="c-time">8:00\s<span class="c-ampm">PM<\/span><\/span><\/b><span><span class="c-time">12:00\s<span class="c-ampm">AM<\/span>/);
@@ -263,7 +263,7 @@ it("says one location once and keeps the key for a mixed week", () => {
   // The week strip's days are named by what they show, then hidden text (no aria-label that differs from it).
   const strip = render(employees);
   expect(strip).not.toMatch(/class="b-week__d"[^>]*aria-label/);
-  expect(strip).toMatch(/<span>Tue<\/span><span class="sr-only"> <\/span><b class="c-num">6<\/b><span class="sr-only">, today, 2 shifts, 1 open shift<\/span>/);
+  expect(strip).toMatch(/<span>Tue<\/span><span class="sr-only"> <\/span><b class="c-num">6<\/b><span class="sr-only">, today, 1 shift, 1 open shift<\/span>/);
 });
 
 // Release sweep (Nov 23, WCAG 2.5.3): both "Today" links name themselves starting with the word they show.
@@ -285,7 +285,8 @@ it("makes seven desktop days actionable and keeps the originating view on each s
   expect(timeline).toContain(`class="cm-kbtn" href="${week}"`);
 });
 
-it('counts past open rows in day-strip totals without advertising them as actionable gaps',()=>{
+// Dec 2, 2026 (Jose): a day's total counts the shifts people work, never open rows, and an ended open row isn't actionable.
+it('leaves open rows out of day totals and never advertises a past one as actionable',()=>{
  const output=renderToStaticMarkup(createElement(ManagerWeeklyRoster,{
   employees,dates:weekDates('2026-10-05'),today:'2026-10-06',timeZone:'America/Puerto_Rico',
   openShifts:[{id:'ended-gap',date:'2026-10-05',startTime:'08:00',endTime:'16:00',location:'Main Office',href:'/fill-ended'}],
@@ -293,11 +294,11 @@ it('counts past open rows in day-strip totals without advertising them as action
   b:{sub:null,actions:null,location:null,weekState:null,toPlan:[]},
  }));
  const strip=output.match(/<button[^>]*class="b-week__d"[^>]*>[\s\S]*?<\/button>/)?.[0];
- expect(strip).toContain('2 shifts');
+ expect(strip).toContain('1 shift');
  expect(strip).not.toContain('open shift');
  expect(strip).not.toContain('class="gap"');
  const agenda=output.slice(output.indexOf('id="schedule-week-agenda"'));
- expect(agenda.slice(0,agenda.indexOf('</h3>'))).toContain('2 shifts');
+ expect(agenda.slice(0,agenda.indexOf('</h3>'))).toContain('1 shift');
  expect(agenda).not.toContain('href="/fill-ended');
 });
 
@@ -315,8 +316,8 @@ it('folds the days before today into one row and marks today in the week agenda'
  expect(fold).toContain('aria-expanded="false"');
  expect(fold).not.toContain('aria-controls');
  expect(fold).toContain('<b>Earlier this week</b>');
- // Monday and Tuesday: Avery's two shifts and Monday's open shift.
- expect(fold).toMatch(/<span>[^<]+–[^<]+ · 3 shifts<\/span>/);
+ // Monday and Tuesday: Avery's two shifts (Monday's open shift isn't a shift anyone works).
+ expect(fold).toMatch(/<span>[^<]+–[^<]+ · 2 shifts<\/span>/);
  // The folded days are not in the page; today and the days after it are, and today is the scroll target.
  expect(agenda).not.toContain('class="cm-agenda__earlier"');
  expect(agenda).not.toContain('/fill-mon');

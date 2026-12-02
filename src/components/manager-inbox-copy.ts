@@ -36,8 +36,8 @@ const en = {
   },
   families: { open: "Open shifts", time: "Time", requests: "Requests" },
   approveFrom: (day: string) => `You can approve these from ${day}.`,
-  gapsEarlier: (n: number) => `Coverage gaps earlier this week, ${n}`,
-  coverageGaps: "Coverage gaps", viewDay: "View this day",
+  gapsEarlier: (n: number) => `Open shifts earlier this week, ${n}`,
+  coverageGaps: "Open shifts", viewDay: "View this day",
   /** Dec 2 (Jose): before there is a team, today's open shifts wait here with the later ones. */
   openShiftsThisWeek: "Open shifts this week",
   nothingToDo: "Nothing to do right now.",
@@ -96,8 +96,8 @@ const es: InboxCopy = {
   },
   families: { open: "Turnos disponibles", time: "Tiempo", requests: "Solicitudes" },
   approveFrom: (day: string) => `Puedes aprobarlas desde el ${day}.`,
-  gapsEarlier: (n: number) => `Turnos sin cubrir antes esta semana, ${n}`,
-  coverageGaps: "Turnos sin cubrir", viewDay: "Ver este día",
+  gapsEarlier: (n: number) => `Turnos disponibles antes esta semana, ${n}`,
+  coverageGaps: "Turnos disponibles", viewDay: "Ver este día",
   openShiftsThisWeek: "Turnos disponibles esta semana",
   nothingToDo: "No hay nada pendiente ahora.",
   thingsToDo: (n: number) => `${n} ${n === 1 ? "pendiente" : "pendientes"} para hoy.`,
@@ -157,7 +157,7 @@ export const copy = {
     // src/components/manager-inbox.tsx:103
     requestNote: 'The dates, the length and any note are on the request. Approve or decline it there.',
     // src/components/manager-inbox.tsx:106
-    shiftStillNeedsPeopleOpenCoverage: 'This shift still needs people. Open the coverage gap to fill it.',
+    shiftStillNeedsPeopleOpenCoverage: 'This shift still needs people. Open it to find cover.',
     // src/components/manager-inbox.tsx:107
     setWeeklyHourTargetInScheduling: 'Set a weekly hour target in Scheduling rules.',
     // src/components/manager-inbox.tsx:108

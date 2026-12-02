@@ -17,7 +17,7 @@ import {faceAlertCandidatesSql,faceAlertId,faceAlertScope,faceAlertWorkspace} fr
 import {FACE_ALERT_EVENT,FACE_ALERT_TITLE} from '../clocker/face-verification/contracts';
 
 const LIMIT=25,MAX_BYTES=1_000_000;
-const labels:Record<SourceKind,string>={SCHEDULE:'Schedule update',TIME_OFF:'Time-off update',EXCHANGE:'Shift request update',CALLOUT:'Can’t-work update',AVAILABILITY:'Availability update',MANAGER_SUMMARY:'Operations need review',SELF_TEST:'Device notification test',COMMUNICATION:'Team update',PAYROLL_PREPARATION:'Payroll preparation update',PAYROLL_STATEMENT:'Pay statement update'};
+const labels:Record<SourceKind,string>={SCHEDULE:'Schedule update',TIME_OFF:'Time-off update',EXCHANGE:'Shift request update',CALLOUT:'Can’t-work update',AVAILABILITY:'Availability update',MANAGER_SUMMARY:'Operations need review',SELF_TEST:'Device notification test',COMMUNICATION:'Team update',PAYROLL_PREPARATION:'Payroll preparation update',PAYROLL_STATEMENT:'Pay statement update',MISSED_CLOCK_IN:'Someone hasn’t clocked in'};
 const candidatesSql=(actor='$1',environment='$2',includeFace=false)=>{
  const ordinary=`SELECT id,created_at::text AS at,read_at::text AS read${includeFace?',false AS face,NULL::text AS "expiresAt"':''}
    FROM notifications n WHERE employee_id=${actor} AND environment=${environment} AND ${notificationVisibleCandidateSql()} AND ${notificationOperationalAllowedSql()}`;

@@ -38,6 +38,10 @@ export type ManagerActionItem = {
   endDateTime?: string;
   employeeId?: string;
   locationId?: string;
+  /** An open shift's places nobody fills, when more than one (Dec 2, 2026: one open shift is one place on a shift time,
+   * so a shift time needing 2 more people counts as 2). Absent means 1. */
+  /** Places on the shift time nobody fills (0 when only a Lead or a position is missing). */
+  openPlaces?: number;
 };
 
 export type ManagerCoverageGapInput = {
@@ -122,6 +126,7 @@ function coverageAction(
     detail: `${gapWhen(gap)} · ${missingPositions.map(position => `${position.positionName}: ${position.missing} open`).join('; ')}${gap.gap > 0 ? ` · Need ${gap.gap} employees overall` : ''}${gap.requiresLead ? ' · Shift lead required' : ''}`,
     href: repairHref,
     dateTime: `${gap.date}T${gap.startTime}`, endDateTime: gapEnd(gap), locationId: gap.locationId,
+    openPlaces: gap.gap,
   };
   const leadOnly = gap.gap === 0;
   const people = gap.gap === 1 ? "1 employee" : `${gap.gap} employees`;
@@ -140,6 +145,7 @@ function coverageAction(
     dateTime: `${gap.date}T${gap.startTime}`,
     endDateTime: gapEnd(gap),
     locationId: gap.locationId,
+    openPlaces: gap.gap,
   };
 }
 

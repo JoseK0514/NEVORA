@@ -112,3 +112,14 @@ it('retains a recorded match after identical publication, shows changed terms as
  ])});
  expect(await recorded()).toEqual(contextBefore);
 });
+// Finding 14 (Dec 2, 2026): Today carries each published shift's position, so "Find someone to cover" asks for the same
+// position. A shift with no position carries none (older payloads parse unchanged).
+it('Today carries the published position id with the position name, and nothing for a shift without one',async()=>{
+ await f.q(`INSERT INTO positions(id,workspace_id,name) VALUES('scope-pos','workspace-fuel','Barista QA');
+  INSERT INTO schedule_publication_revision_shifts(id,revision_id,source_shift_id,schedule_id,location_id,employee_id,date,start_time,end_time,position_id,position_name) VALUES
+   ('scope-c','scope-pub','scope-source-c','scope-schedule-1','loc-1','c34-b',(clock_timestamp() AT TIME ZONE 'America/Puerto_Rico')::date,'00:00','24:00','scope-pos','Barista QA');`);
+ const today=await readToday(owner,f.db.executor);
+ if(today.state!=='ready')throw new Error('Today unavailable');
+ expect(today.shifts.find(s=>s.id==='scope-c')).toMatchObject({positionId:'scope-pos',positionName:'Barista QA'});
+ expect(today.shifts.find(s=>s.id==='scope-b')).not.toHaveProperty('positionId');
+});

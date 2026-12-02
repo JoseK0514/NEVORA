@@ -39,17 +39,17 @@ it("reads the week grid, its open shifts and its people in Spanish", () => {
     "Cubierto esta semana", "aria-label=\"Semana anterior\"", "aria-label=\"Semana siguiente\"", "aria-label=\"Hoy, ir a esta semana\">Hoy</a>",
     "data-k=\"published\">Publicado", "data-k=\"draft\">Borrador", "data-k=\"open\">Disponible", "Horario del equipo", "Añadir un turno para Ana Colón, jue 8 oct", "+ Añadir"]) expect(out).toContain(words);
   // The phone day card and the Direction B day: today, its open shifts, Draft and the counts.
-  for (const words of ["Hoy · mar, 6 oct", "Turno disponible", "Sin asignar", "Sin cubrir", "3 turnos · 8 h", "Añadir turno", "aria-label=\"Turnos del martes\"", "aria-label=\"Día del horario\"",
-    "martes, 6 oct, hoy, 3 turnos", "Cubrir el turno disponible, 4:00 p. m. a 8:00 p. m.", "Horario", "Localidades que el equipo aún no puede ver", ", hoy, 3 turnos, 1 turno disponible"])
+  for (const words of ["Hoy · mar, 6 oct", "Turno disponible", "Sin asignar", "Sin cubrir", "1 turno · 8 h", "Añadir turno", "aria-label=\"Turnos del martes\"", "aria-label=\"Día del horario\"",
+    "martes, 6 oct, hoy, 1 turno", "Cubrir el turno disponible, 4:00 p. m. a 8:00 p. m.", "Horario", "Localidades que el equipo aún no puede ver", ", hoy, 1 turno, 1 turno disponible"])
     expect(out).toContain(words);
-  // At 15:13 Puerto Rico, Tuesday has one assigned shift, the ended 06–10 opening,
-  // and the upcoming 16–20 opening: three historical rows, only one actionable gap.
+  // At 15:13 Puerto Rico, Tuesday has one assigned shift, the ended 06–10 opening, and the upcoming 16–20 opening:
+  // the day's total is the one shift people work (Dec 2, 2026), and one open shift is still to come.
   const tuesdayStrip = [...out.matchAll(/<button[^>]*class="b-week__d"[^>]*>[\s\S]*?<\/button>/g)][1]?.[0];
-  expect(tuesdayStrip).toContain(", hoy, 3 turnos, 1 turno disponible");
+  expect(tuesdayStrip).toContain(", hoy, 1 turno, 1 turno disponible");
   expect(tuesdayStrip).toContain('aria-current="date"');
   expect(tuesdayStrip).toContain('class="b-week__gap"');
   const agendaTuesday = out.slice(out.indexOf('aria-label="mar, 6 oct"'));
-  expect(agendaTuesday.slice(0, agendaTuesday.indexOf('</h3>'))).toContain('3 turnos');
+  expect(agendaTuesday.slice(0, agendaTuesday.indexOf('</h3>'))).toContain('1 turno');
   expect(visible(out)).toContain(" Borrador ");
   expect(visible(out)).toMatch(/4:00\s*p\.\s*m\. – 8:00\s*p\.\s*m\./);
   for (const english of ["Open shift", "Open shifts", "No one assigned", "Not filled", "Needs cover", "Find cover", "Previous week", "Next week", "Go to this week", ">Today<", "Today ·",
@@ -130,8 +130,8 @@ it("folds the earlier days in Spanish and names today", () => {
   const agenda = out.slice(out.indexOf('id="schedule-week-agenda"'));
   const fold = agenda.match(/<button type="button" class="cm-agenda__fold"[^>]*>[\s\S]*?<\/button>/)?.[0] ?? "";
   expect(fold).toContain("<b>Días anteriores</b>");
-  // Monday and Tuesday: Ana's two shifts and the three open shifts.
-  expect(fold).toMatch(/<span>[^<]+–[^<]+ · 5 turnos<\/span>/);
+  // Monday and Tuesday: Ana's two shifts. Open shifts aren't shifts people work, so the total leaves them out (Dec 2, 2026).
+  expect(fold).toMatch(/<span>[^<]+–[^<]+ · 2 turnos<\/span>/);
   const today = agenda.slice(agenda.indexOf('id="schedule-agenda-today"'));
   expect(today.slice(0, today.indexOf("</h3>"))).toContain("Hoy");
   for (const english of ["Earlier this week", " shifts<", ">Today<"]) expect(agenda, english).not.toContain(english);

@@ -12,7 +12,7 @@ import { readAttendanceReview, readAttendanceReviewWithInternalCapture } from '.
 import { readTimecards, readTimecardsWithInternalCapture } from '../../lib/timecards/service';
 import { loadManagerDashboardData, loadManagerDashboardDataWithInternalCapture } from '../../lib/data/manager-dashboard';
 import { buildManagerActionItems } from '../../lib/assistance/manager-actions';
-import { calculateScheduleHealth } from '../../lib/scheduling/schedule-health';
+import { calculateOpenShifts } from '../../lib/scheduling/open-shift-rule';
 import { weekDates } from '../../lib/date-utils';
 import { projectAttendance } from '../../lib/attendance/project';
 import { getTenantProofFacts } from '../../lib/tenancy/resolve.server';
@@ -380,13 +380,14 @@ async function scheduling(c:F1OwnedCase,f:Awaited<ReturnType<typeof base>>,week:
 const SC01:F1NativeCallback={id:'SC01',async run(c){
   const f=await base(c),week=await schedule(c,f),r=await scheduling(c,f,week),s=r.capture!;
   assert.deepEqual(r.view.managerActions,buildManagerActionItems(s.actionInput));
-  const health=calculateScheduleHealth({positions:s.positions,
+  // One meaning of open shift (Dec 2, 2026): the action input's coverage is the shared open-shift rule on the same capture.
+  const healthInput={positions:s.positions,
     shifts:s.healthShifts.filter(x=>!x.isCalloutApproved).map(x=>({id:x.id,employeeId:x.employeeId,employeeName:x.employeeName,
       locationId:x.locationId,date:x.date,startTime:x.startTime,endTime:x.endTime,positionId:x.positionId,isDesignatedLead:x.isDesignatedLead})),
     locations:s.staffingSettings.map(x=>({id:x.locationId,name:x.locationName,minimumStaffPerShift:x.minimumStaffPerShift,requiresDesignatedLead:x.requiresDesignatedLead})),
     employees:s.employeeTargets.map(x=>({id:x.employeeId,name:x.employeeName,eligibleLocationIds:x.eligibleLocationIds,positionIds:x.positionIds,
-      role:x.role,active:true,targetWeeklyHours:x.targetWeeklyHours})),coverageWindows:s.coverageWindows,weekDates:weekDates(week)});
-  assert.deepEqual(s.actionInput.coverageGaps,health.coverageBlocks.filter(b=>!b.covered).map(b=>({key:b.key,locationId:b.locationId,
+      role:x.role,active:true,targetWeeklyHours:x.targetWeeklyHours})),coverageWindows:s.coverageWindows,weekDates:weekDates(week)};
+  assert.deepEqual(s.actionInput.coverageGaps,calculateOpenShifts(healthInput).filter(b=>!b.covered).map(b=>({key:b.key,locationId:b.locationId,
     locationName:b.locationName,date:b.date,startTime:b.startTime,endTime:b.endTime,gap:b.gap,positionCoverage:b.positionCoverage,requiresLead:b.requiresLead&&!b.leadCovered})));
   const native=await q<{id:string;start:string;end:string}>(c,`SELECT id,start_time::text start,end_time::text "end" FROM public.shifts ORDER BY id`);
   for(const n of native){const actual=s.healthShifts.find(x=>x.id===n.id)!;assert.ok(actual);assert.equal(actual.startTime,n.start.slice(0,5));assert.equal(actual.endTime,n.end.slice(0,5));}

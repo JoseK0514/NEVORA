@@ -11,7 +11,7 @@ import type { WeekSettings } from '../data/week-settings';
 import type { AvailabilitySubmissionListItem } from '../data/availability-submissions';
 
 export type PushEnvironment = 'test' | 'production';
-export type SourceKind = 'SCHEDULE' | 'TIME_OFF' | 'EXCHANGE' | 'CALLOUT' | 'AVAILABILITY' | 'MANAGER_SUMMARY' | 'SELF_TEST' | 'COMMUNICATION' | 'PAYROLL_PREPARATION' | 'PAYROLL_STATEMENT';
+export type SourceKind = 'SCHEDULE' | 'TIME_OFF' | 'EXCHANGE' | 'CALLOUT' | 'AVAILABILITY' | 'MANAGER_SUMMARY' | 'SELF_TEST' | 'COMMUNICATION' | 'PAYROLL_PREPARATION' | 'PAYROLL_STATEMENT' | 'MISSED_CLOCK_IN';
 /** SELF_TEST id = internal subscription id, version = verified ownership generation. */
 export type SourceRef = { kind: SourceKind; id: string; version: string };
 /** Durable logical intent, independent of device delivery attempts. dueAt/expiresAt
@@ -43,7 +43,9 @@ export type SourceSnapshot =
   | (SnapshotBase<'CALLOUT'> & { kind: 'CALLOUT'; record: CalloutRecord })
   | (SnapshotBase<'AVAILABILITY'> & { kind: 'AVAILABILITY'; settings: WeekSettings; submissions: readonly AvailabilitySubmissionListItem[] })
   | (SnapshotBase<'MANAGER_SUMMARY'> & { kind: 'MANAGER_SUMMARY'; weekStart: string; items: readonly ManagerActionItem[]; expiresAt: string })
-  | (SnapshotBase<'SELF_TEST'> & { kind: 'SELF_TEST'; employeeId: string; expiresAt: string });
+  | (SnapshotBase<'SELF_TEST'> & { kind: 'SELF_TEST'; employeeId: string; expiresAt: string })
+  /** id = missedClockInKey (person|location|date|start). Status is decided against the reader's clock, never stored. */
+  | (SnapshotBase<'MISSED_CLOCK_IN'> & { kind: 'MISSED_CLOCK_IN'; shift: import('./missed-clock-in').MissedClockInShift; observation: import('./missed-clock-in').MissedClockInObservation });
 export type PushEnvelope = { notificationId: string; kind: string; ownershipGeneration: string; expiresAt: string; tag: string; title: string; body: string };
 export type SqlStatement = { text: string; values: readonly unknown[] };
 /** transaction executes ordered statements atomically and returns matching result
@@ -52,7 +54,7 @@ export type SqlStatement = { text: string; values: readonly unknown[] };
 export type SqlExecutor = { mutationTransaction?(statements:readonly SqlStatement[],signal?:AbortSignal):Promise<unknown[][]>; readTransaction?(statements:readonly SqlStatement[],signal?:AbortSignal):Promise<unknown[][]>; query<T>(statement: SqlStatement, signal?: AbortSignal): Promise<T[]>; transaction(statements: readonly SqlStatement[], signal?: AbortSignal): Promise<unknown[][]> };
 export type SourceCheck = { deliverable: boolean; reason: string; effectiveVersion: string; expiresAt: string; destination?: string };
 export type ProviderResult = { kind: 'accepted' } | { kind: 'retry'; errorClass: string; retryAfterSeconds?: number } | { kind: 'invalid_subscription' } | { kind: 'failed'; errorClass: string };
-export type WorkerReport = { maintenance?:import('../data/shift-change-maintenance').MaintenanceReport; claimed: number; accepted: number; retried: number; failed: number; expired: number; cancelled: number; noSubscription: number; disabled: boolean };
+export type WorkerReport = { maintenance?:import('../data/shift-change-maintenance').MaintenanceReport; missedClockIn?: { stored: number; unavailable?: true }; claimed: number; accepted: number; retried: number; failed: number; expired: number; cancelled: number; noSubscription: number; disabled: boolean };
 export type NotificationPolicy = {
   timeZone: string; quietStartHour: 21; quietEndHour: 7;
   availabilityLeadHours: 24; acknowledgementDelayHours: 24; managerCollectionMinutes: 5; urgentLeadHours: 12;

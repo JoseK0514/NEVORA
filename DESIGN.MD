@@ -472,6 +472,32 @@ rules they name; anything not named stays as approved. Delivered in four waves; 
   each ending with a link to the page that fixes it. The owner's activation finish opens /login?activated=1; sign-in
   focuses the first empty field. Signup calls the ID "Employee ID" ("ID de empleado").
 
+### As built in Wave 4 (Dec 2, 2026)
+
+- **Open shift.** One rule on every screen and on the server: an open shift is a place on a shift time that nobody
+  fills (people needed minus people assigned, per shift time per day; `src/lib/scheduling/open-shift-rule.ts`). Home's
+  Open shifts figure, Things to do, the nav badge, the desktop week, the phone strip and Full week, and "A shift needs
+  cover" reminders all read it. A shift time missing only its Lead or a position fills every place: it stays a to-do
+  ("No lead scheduled at …"), not an open shift. Day totals count shifts people work. One name: "Open shift" / "Turno
+  disponible".
+- **Uncovered minutes.** Time inside a filled shift time that nobody works is a quiet grey caption on that day, not an
+  open shift, a count, a to-do or a reminder: "15 min uncovered at close", "… at opening", "… , 2:00 PM–3:00 PM" or
+  "… at N times" ("sin cubrir al cierre / al abrir / en N momentos"). Stretches under 15 minutes get no note. Publish
+  checks still use the minute-based health (to align later).
+- **Week tiles.** A tile's hours wrap only after the dash, which stays with the start time ("8:00 AM –" / "2:00 PM"),
+  inside the tile; they don't use the no-wrap number style.
+- **Not clocked in.** The person's sheet leads with "Find someone to cover" ("Buscar a alguien que cubra"), then Call.
+  It opens the who-can-cover list inside the sheet for the rest of the shift (from now, rounded to 5 minutes, or the
+  start; same location and position), with "Back to {name}". The person's own shift stays on the schedule ("{name}'s
+  shift stays on the schedule."); nothing is recorded as an absence. No cover is offered with under 15 minutes left. A
+  location-scoped Manager goes to the Find cover page.
+- **Hasn't clocked in alert.** Owners and company-wide Managers get "Someone hasn't clocked in" 10 minutes after a
+  published shift starts with no clock-in by the early clock-in rule: once per person per shift, on the urgent path
+  (not held for quiet hours), withdrawn if they clock in or the absence is approved, expiring at shift end. Each scan
+  takes the newest starts first and skips shifts already alerted. No names on
+  the lock screen. A sixth alert switch, "Hasn't clocked in", default on. Tapping it opens Things to do › Not clocked in.
+- **Notifications.** While the Notifications page is open, the bell uses the page's read instead of its own.
+
 ## Inspection fixes (November 15, 2026)
 
 Source: the Nov 14 inspection, [docs/product/review-2026-11-14](docs/product/review-2026-11-14/README.md), and its fix

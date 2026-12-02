@@ -15,7 +15,7 @@ const FIXED_LABELS = [
   'Schedule update', 'Time-off update', 'Time off update',
   'Shift request update', 'Can’t-work update', 'Callout update',
   'Unable to work update', 'Availability update', 'Device notification test',
-  'Pay statement update', 'Payroll preparation update',
+  'Pay statement update', 'Payroll preparation update', 'Someone hasn’t clocked in',
 ] as const;
 
 const en = {
@@ -37,6 +37,7 @@ const en = {
     availability: { destination: 'Review your availability', action: 'View availability' } as Presentation,
     callout: { destination: 'Review your can’t-work request', action: 'View can’t-work request' } as Presentation,
     operations: { destination: 'Review current operational actions', action: 'Review actions' } as Presentation,
+    attendance: { destination: 'See who hasn’t clocked in', action: 'See who' } as Presentation,
     payroll: { destination: 'Review the current payroll period', action: 'Review payroll' } as Presentation,
     statement: { destination: 'Open your current pay statement', action: 'View statement' } as Presentation,
     test: { destination: 'Review this device notification test', action: 'View test' } as Presentation,
@@ -59,7 +60,7 @@ const es: NotificationTextCopy = {
     'Shift request update': 'Cambio en una solicitud de turno', 'Can’t-work update': 'Cambio en no puedo trabajar', 'Callout update': 'Cambio en no puedo trabajar',
     'Unable to work update': 'Cambio en no puedo trabajar', 'Availability update': 'Cambio en la disponibilidad',
     'Device notification test': 'Prueba de notificación del dispositivo', 'Pay statement update': 'Cambio en el comprobante de pago',
-    'Payroll preparation update': 'Cambio en la preparación de nómina',
+    'Payroll preparation update': 'Cambio en la preparación de nómina', 'Someone hasn’t clocked in': 'Alguien no ha ponchado entrada',
   },
   rowTitles: { 'Operations need review': { title: 'Tienes pendientes esperando', detail: 'Turnos disponibles, solicitudes o disponibilidad sin enviar' } },
   weekOf: 'Semana del ',
@@ -77,6 +78,7 @@ const es: NotificationTextCopy = {
     availability: { destination: 'Revisa tu disponibilidad', action: 'Ver disponibilidad' },
     callout: { destination: 'Revisa tu solicitud de no puedo trabajar', action: 'Ver solicitud de no puedo trabajar' },
     operations: { destination: 'Revisa las acciones pendientes', action: 'Revisar acciones' },
+    attendance: { destination: 'Ve quién no ha ponchado entrada', action: 'Ver quién' },
     payroll: { destination: 'Revisa el período de nómina actual', action: 'Revisar nómina' },
     statement: { destination: 'Abre tu comprobante de pago actual', action: 'Ver comprobante' },
     test: { destination: 'Revisa esta prueba de notificación del dispositivo', action: 'Ver prueba' },

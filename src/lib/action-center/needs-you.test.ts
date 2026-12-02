@@ -1,5 +1,5 @@
 import {describe, expect, it} from '@rstest/core';
-import {isOwnReview, needsYou, needsYouDetail, needsYouSentence, noTeamYet} from './needs-you';
+import {isOwnReview, needsYou, needsYouDetail, needsYouSentence, noTeamYet, openShiftCount} from './needs-you';
 import type {ActionItem} from './project';
 import type {Today, TodayShift} from '../today/project';
 import {reviewFacts} from './review-facts';
@@ -59,6 +59,22 @@ describe('needs you (F1)', () => {
     expect(needsYou([later], undefined).now.map(entry => entry.id)).toEqual(['gap-later']);
   });
 
+  it('counts an open shift per place nobody fills (Jose, Dec 2, 2026)', () => {
+    const two = {...item('gap-two', 'COVERAGE_GAP', 'scheduling', 'URGENT', '2026-10-18T14:00:00'), openPlaces: 2};
+    const value = needsYou([...items, two], '2026-10-18');
+    expect(value.now.map(entry => entry.id)).toEqual(['gap-today', 'gap-two']);
+    // One place on the first shift time, two on the second, and the time-off request.
+    expect(value.count).toBe(4);
+    expect(openShiftCount(value.now)).toBe(3);
+    // A shift time missing only its Lead or a position fills every place: a to-do, not an open shift (review, Dec 2).
+    const leadOnly = {...two, id: 'gap-lead', openPlaces: 0};
+    expect(openShiftCount([item('TIME_OFF:a', 'TIME_OFF', 'requests'), leadOnly])).toBe(0);
+    const onlyLead = needsYou([leadOnly], '2026-10-18');
+    expect(onlyLead.count).toBe(1);
+    expect(needsYouDetail(onlyLead)).toBe('1\u00a0urgent item needs you.');
+    expect(openShiftCount([leadOnly, {...two, openPlaces: 1}])).toBe(1);
+  });
+
   it('never counts planning or earlier work, and drops nothing', () => {
     const value = needsYou(items, '2026-10-18');
     expect(value.count).toBe(2);
@@ -71,7 +87,7 @@ describe('needs you (F1)', () => {
     expect(plain(needsYouSentence(value.count))).toBe('5 things need you today.');
     expect(plain(needsYouSentence(1))).toBe('1 thing needs you today.');
     expect(needsYouSentence(0)).toBe('Nothing needs you right now.');
-    expect(plain(needsYouDetail(value))).toBe('3 shifts with no clock-in, 1 coverage gap and 1 request need you.');
+    expect(plain(needsYouDetail(value))).toBe('3 shifts with no clock-in, 1 open shift and 1 request need you.');
     expect(plain(needsYouDetail(needsYou([item('TIME_OFF:a', 'TIME_OFF', 'requests')], '2026-10-18')))).toBe('1 request needs you.');
     expect(plain(needsYouDetail(needsYou([item('x', 'TIME_CORRECTION', 'timekeeping', 'URGENT'), item('g', 'COVERAGE_GAP', 'scheduling', 'URGENT')], '2026-10-18')))).toBe('2 urgent items need you.');
   });

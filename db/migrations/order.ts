@@ -105,6 +105,7 @@ export const BASE_MIGRATIONS = [
   '0097_employee_contact_revision.sql',
   '0098_calendar_workspace_time_zone.sql',
   '0099_employee_contact_email_confirmation.sql',
+  '0100_missed_clock_in_alert.sql',
 ] as const;
 
 /** Applied last, in exactly this order, once the company and Owner exist:

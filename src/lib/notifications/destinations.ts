@@ -14,6 +14,7 @@ export function canAccessPublishedAssignment(recipient: RecipientAccess, shift: 
 }
 const ROUTE_PARAMS: Record<string, readonly string[]> = {
   '/app': [],
+  '/app/inbox': [],
   '/app/billing': [],
   '/app/account/delete': [],
   '/app/payroll': [],
@@ -136,13 +137,18 @@ export function destinationForSource(source: SourceSnapshot, recipient: Recipien
       return isSelfServiceRecipient(recipient) && source.recipientIds.includes(recipient.employeeId) ? safeReturnTo('/app/updates/'+source.source.id) : null;
     case 'SELF_TEST':
       return source.employeeId === recipient.employeeId ? '/app' : null;
+    case 'MISSED_CLOCK_IN':
+      // Things to do, where the person's not-clocked-in row opens their panel. Owners and Managers only.
+      return isReviewRole(recipient) ? safeReturnTo('/app/inbox') : null;
   }
 }
 
-/** Append only a derived fragment after the existing route/query validation. */
+/** Append only a derived fragment after the existing route/query validation. Things to do opens on its
+ * "Not clocked in" card, as Home's link does (finding 50). */
 export function withRequestFragment(candidate: string): string | null {
   const safe = safeReturnTo(candidate);
   if (!safe) return null;
+  if (safe === '/app/inbox') return '/app/inbox#todo-not-clocked-in';
   const url = new URL(safe, 'https://fuel.invalid');
   const id = url.searchParams.get('requestId');
   return id && ['/app/requests', '/app/exchange'].includes(url.pathname) ? `${safe}#request-${encodeURIComponent(id)}` : safe;

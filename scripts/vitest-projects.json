@@ -172,6 +172,10 @@
     "config": "vitest.management-profile-integration.config.mts"
   },
   {
+    "name": "missed-clock-in-integration",
+    "config": "vitest.missed-clock-in-integration.config.mts"
+  },
+  {
     "name": "mobile-access-browser",
     "config": "vitest.mobile-access-browser.config.mts"
   },

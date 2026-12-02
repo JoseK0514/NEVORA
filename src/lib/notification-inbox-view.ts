@@ -80,6 +80,7 @@ export function notificationPresentation(label:string,eventType?:string,lang:Not
   case 'Callout update':
   case 'Unable to work update':return {icon:'callout' as const,...p.callout};
   case 'Operations need review':return {icon:'operations' as const,...p.operations};
+  case 'Someone hasn’t clocked in':return {icon:'attendance' as const,...p.attendance};
   case 'Payroll preparation update':return {icon:'payroll' as const,...p.payroll};
   case 'Pay statement update':return {icon:'statement' as const,...p.statement};
   case 'Device notification test':return {icon:'device' as const,...p.test};

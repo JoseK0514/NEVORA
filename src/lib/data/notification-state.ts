@@ -20,10 +20,12 @@ import { mapAvailabilityInputs } from './availability-inputs';
 import { resolveAvailabilityWeek } from '../scheduling/availability';
 import { buildAvailabilitySubmissionState } from '../assistance/availability-submission';
 import { buildManagerActionItems, type ManagerActionItem } from '../assistance/manager-actions';
-import { calculateScheduleHealth, type HealthCoverageWindow, type HealthLocation, type HealthEmployee } from '../scheduling/schedule-health';
+import type { HealthCoverageWindow, HealthLocation, HealthEmployee } from '../scheduling/schedule-health';
+import { calculateOpenShifts } from '../scheduling/open-shift-rule';
 import { addDays, weekDates, weekStartFor } from '../date-utils';
 import { canAccessPublishedAssignment, destinationForSource, isReviewRole, isSelfServiceRecipient } from '../notifications/destinations';
 import { nextRoutineTime } from '../notifications/policy';
+import { isMissedClockIn, missedClockInKey, parseMissedClockInKey, recipientCoversLocation, MISSED_CLOCK_IN_TYPE, type MissedClockInObservation, type MissedClockInShift } from '../notifications/missed-clock-in';
 import { buildAcknowledgementState } from '../assistance/acknowledgement-state';
 export const notificationReadSql = {
     operationalRecipient:notificationOperationalRecipientSql,
@@ -52,6 +54,41 @@ export const notificationReadSql = {
     calloutTerms: (id='$1') => `SELECT c.id FROM shift_callouts c JOIN shifts sh ON sh.id=c.shift_id JOIN schedules s ON s.id=sh.schedule_id JOIN locations l ON l.id=s.location_id AND l.active=true JOIN employee_location_eligibility elig ON elig.employee_id=c.employee_id AND elig.location_id=l.id WHERE c.id=${id} AND (c.legacy_manual OR c.source_terms=${currentShiftTermsSql()}) AND s.status='PUBLISHED' AND sh.employee_id=c.employee_id`,
     selfTest: (id='$1',version='$2') => `SELECT employee_id, expires_at FROM push_subscriptions WHERE id=${id} AND generation=${version} AND status='active'`,
     locations: (ids='$1') => `SELECT id FROM locations WHERE id=ANY(${ids}::text[]) AND active=true`,
+    /** Finding 50: one person's published shifts at one location around a day, from the latest publication of each week
+     * (an approved can't-work is left out, as on Home), each marked excused when approved time off or a recorded absence
+     * covers it, and that person's punches there. Status is decided in memory against the reader's clock. */
+    missedClockIn: (employee='$1', location='$2', day='$3', zone='$4') => `WITH latest AS (
+      SELECT DISTINCT ON (r.week_start) r.id FROM schedule_publication_revisions r
+      WHERE r.week_start IN (date_trunc('week',(${day}::date-1)::timestamp)::date,date_trunc('week',${day}::date::timestamp)::date,date_trunc('week',(${day}::date+1)::timestamp)::date)
+      ORDER BY r.week_start,r.revision_number DESC,r.id
+    ), shift_rows AS (
+      SELECT sh.id,sh.employee_id,e.first_name||' '||e.last_name AS employee_name,sh.location_id,l.short_name AS location_name,sh.position_name,sh.date,
+        sh.start_time,sh.end_time,sh.source_shift_id,sh.schedule_id,sh.position_id,sh.is_designated_lead,
+        ((sh.date+sh.start_time) AT TIME ZONE ${zone}) AS start_at,
+        ((sh.date+sh.end_time+CASE WHEN sh.end_time<=sh.start_time THEN interval '1 day' ELSE interval '0' END) AT TIME ZONE ${zone}) AS end_at
+      FROM schedule_publication_revision_shifts sh JOIN latest r ON r.id=sh.revision_id
+      JOIN employees e ON e.id=sh.employee_id JOIN locations l ON l.id=sh.location_id AND l.active=true
+      WHERE sh.employee_id=${employee} AND sh.location_id=${location} AND sh.date BETWEEN ${day}::date-1 AND ${day}::date+1 AND NOT sh.is_callout_approved
+    )
+    SELECT COALESCE((SELECT jsonb_agg(jsonb_build_object('id',s.id,'employeeId',s.employee_id,'employeeName',s.employee_name,'locationId',s.location_id,
+        'locationName',s.location_name,'positionName',s.position_name,'date',s.date::text,'startTime',left(s.start_time::text,5),'startAt',s.start_at,'endAt',s.end_at,
+        'excused',EXISTS(SELECT 1 FROM time_off_requests o WHERE o.employee_id=s.employee_id AND o.status='APPROVED' AND s.date BETWEEN o.start_date AND o.end_date
+            AND (o.start_time IS NULL OR (o.end_time>s.start_time AND (s.end_time<=s.start_time OR o.start_time<s.end_time))))
+          OR COALESCE((SELECT a.action IN ('RECORD','CONVERT') FROM shift_absence_events a WHERE a.employee_id=s.employee_id AND a.location_id=s.location_id AND a.starts_at=s.start_at ORDER BY a.sequence DESC LIMIT 1),false))
+        ORDER BY s.start_at,s.id) FROM shift_rows s),'[]'::jsonb) AS shifts,
+      COALESCE((SELECT jsonb_agg(jsonb_build_object('id',t.id,'employeeId',t.employee_id,'locationId',t.location_id,'clockInAt',t.clock_in_at,'clockOutAt',t.clock_out_at,'onBreak',false,
+        'capturedMatch',CASE WHEN t.schedule_context IS NOT NULL THEN jsonb_build_object('shiftId',(
+          SELECT s.id FROM schedule_publication_revision_shifts captured JOIN shift_rows s
+            ON s.employee_id=t.employee_id AND s.location_id=t.location_id
+            AND (s.id=captured.id OR (s.source_shift_id=captured.source_shift_id AND s.schedule_id=captured.schedule_id
+              AND s.date=captured.date AND s.start_time=captured.start_time AND s.end_time=captured.end_time
+              AND s.position_id IS NOT DISTINCT FROM captured.position_id AND s.is_designated_lead=captured.is_designated_lead))
+          WHERE t.schedule_context->>'status'='MATCHED' AND captured.id=t.schedule_context #>> '{match,publishedShiftId}'
+            AND captured.revision_id=t.schedule_context #>> '{match,revisionId}'
+            AND captured.employee_id=t.employee_id AND captured.location_id=t.location_id
+          ORDER BY (s.id=captured.id) DESC,s.id LIMIT 1)) END) ORDER BY t.clock_in_at,t.id)
+        FROM time_entries t WHERE t.employee_id=${employee} AND t.location_id=${location}
+          AND t.clock_in_at<(SELECT max(end_at) FROM shift_rows) AND (t.clock_out_at IS NULL OR t.clock_out_at>(SELECT min(start_at) FROM shift_rows))),'[]'::jsonb) AS entries`,
     availability: (week='$1') => `SELECT availability_deadline::text AS deadline,updated_at::text,
       (SELECT COALESCE(jsonb_agg(jsonb_build_object('employeeId',id,'employeeName',first_name || ' ' || last_name) ORDER BY id),'[]') FROM employees WHERE active=true AND role IN ('EMPLOYEE','LEAD')) AS employees,
       (SELECT COALESCE(jsonb_agg(w ORDER BY to_jsonb(w)),'[]') FROM availability_windows w) AS normal,
@@ -61,7 +98,7 @@ export const notificationReadSql = {
       FROM schedule_week_settings WHERE week_start=${week}`,
 };
 
-const SOURCE_KINDS: readonly SourceKind[] = ['SCHEDULE', 'TIME_OFF', 'EXCHANGE', 'CALLOUT', 'AVAILABILITY', 'MANAGER_SUMMARY', 'SELF_TEST', 'COMMUNICATION', 'PAYROLL_PREPARATION', 'PAYROLL_STATEMENT'];
+const SOURCE_KINDS: readonly SourceKind[] = ['SCHEDULE', 'TIME_OFF', 'EXCHANGE', 'CALLOUT', 'AVAILABILITY', 'MANAGER_SUMMARY', 'SELF_TEST', 'COMMUNICATION', 'PAYROLL_PREPARATION', 'PAYROLL_STATEMENT', 'MISSED_CLOCK_IN'];
 function instant(value: unknown): string | null {
     const time = value instanceof Date ? value.getTime() : Date.parse(String(value));
     return Number.isFinite(time) ? new Date(time).toISOString() : null;
@@ -160,6 +197,7 @@ export function sqlNotificationStateRepository(executor: SqlExecutor = neonNotif
                 }
                 return {kind:'MANAGER_SUMMARY',source:{...source,kind:'MANAGER_SUMMARY'},updatedAt:intent.dueAt,weekStart:'',items,expiresAt:intent.expiresAt};
             }
+            if (source.kind === 'MISSED_CLOCK_IN') return readMissedClockInSource(source,executor,(workspace ?? await getWorkspace(executor)).timeZone);
             if (source.kind === 'COMMUNICATION') {
                 const [row]=await executor.query<{version:string;updated_at:string;expires_at:string|null;recipient_ids:string[];missing_acknowledgement_recipient_ids:string[]}>({text:notificationReadSql.communication(),values:[source.id]});
                 return row && Array.isArray(row.recipient_ids) ? {kind:'COMMUNICATION',source:{kind:'COMMUNICATION',id:source.id,version:row.version},updatedAt:row.updated_at,expiresAt:row.expires_at,recipientIds:row.recipient_ids,missingAcknowledgementRecipientIds:row.missing_acknowledgement_recipient_ids} : null;
@@ -194,6 +232,7 @@ export function sqlNotificationStateRepository(executor: SqlExecutor = neonNotif
                 }
                 const locationIds=source?.kind==='EXCHANGE' ? [source.record.sourceShift.locationId,...(source.record.targetShift ? [source.record.targetShift.locationId] : [])]
                     : source?.kind==='CALLOUT' ? [source.record.locationId]
+                    : source?.kind==='MISSED_CLOCK_IN' ? [source.shift.locationId]
                     : source?.kind==='SCHEDULE' && recipient ? [...source.previousShifts,...source.currentShifts].filter(s=>canAccessPublishedAssignment(recipient,s)).map(s=>s.locationId) : [];
                 if(locationIds.length) {
                     const active=await executor.query<{id:string}>({text:notificationReadSql.locations(),values:[[...new Set(locationIds)]]});
@@ -288,6 +327,12 @@ export function evaluateNotificationSource(intent: NotificationIntent, recipient
     } else if (source.kind==='SELF_TEST') {
         if (intent.purpose!=='TEST' || source.employeeId!==recipient.employeeId) return rejected(intent,'test_access_lost');
         expiry = Math.min(expiry,Date.parse(source.expiresAt));
+    } else if (source.kind==='MISSED_CLOCK_IN') {
+        // Re-decided at every send and open: once they clock in, are excused or the shift ends, the alert is over.
+        const key=parseMissedClockInKey(source.source.id);
+        if (intent.type!==MISSED_CLOCK_IN_TYPE || intent.purpose!=='EVENT' || !key || !recipientCoversLocation(recipient,source.shift.locationId) || recipient.employeeId===source.shift.employeeId) return rejected(intent,'operational_access_lost');
+        if (!isMissedClockIn(source.observation,key,now.getTime())) return rejected(intent,'attendance_resolved');
+        expiry = Math.min(expiry,Date.parse(source.shift.endAt));
     } else {
         if (intent.purpose==='SUMMARY') return rejected(intent,'collection_seed');
         const record = source.record;
@@ -355,6 +400,31 @@ export function summarySourceItems(source: SourceSnapshot): ManagerActionItem[] 
     return [];
 }
 
+/** The shift named by the key, from one canonical read. Absent (removed, reassigned, can't-work approved, location
+ * closed) means nothing to alert about. */
+async function readMissedClockInSource(source: SourceRef, executor: SqlExecutor, timeZone: string): Promise<SourceSnapshot | null> {
+    const key = parseMissedClockInKey(source.id);
+    if (!key) return null;
+    const [row] = await executor.query<{shifts:unknown;entries:unknown}>({text:notificationReadSql.missedClockIn(),values:[key.employeeId,key.locationId,key.date,timeZone]});
+    if (!row || !Array.isArray(row.shifts) || !Array.isArray(row.entries)) return null;
+    const shifts: MissedClockInShift[] = [];
+    for (const raw of row.shifts as Record<string,unknown>[]) {
+        const startAt = instant(raw.startAt), endAt = instant(raw.endAt);
+        if (!startAt || !endAt || typeof raw.id!=='string' || typeof raw.employeeName!=='string' || typeof raw.locationName!=='string' || typeof raw.date!=='string' || typeof raw.startTime!=='string' || typeof raw.excused!=='boolean') return null;
+        shifts.push({id:raw.id,employeeId:String(raw.employeeId),employeeName:raw.employeeName,locationId:String(raw.locationId),locationName:raw.locationName,positionName:typeof raw.positionName==='string'?raw.positionName:null,date:raw.date,startTime:raw.startTime,startAt,endAt,excused:raw.excused});
+    }
+    const entries: MissedClockInObservation['entries'][number][] = [];
+    for (const raw of row.entries as Record<string,unknown>[]) {
+        const clockInAt = instant(raw.clockInAt), clockOutAt = raw.clockOutAt === null ? null : instant(raw.clockOutAt);
+        const match = raw.capturedMatch as {shiftId?:unknown}|null|undefined;
+        if (!clockInAt || (raw.clockOutAt !== null && !clockOutAt) || typeof raw.id!=='string') return null;
+        entries.push({id:raw.id,employeeId:String(raw.employeeId),locationId:String(raw.locationId),clockInAt,clockOutAt,onBreak:false,
+            capturedMatch:match && typeof match==='object' ? {shiftId:typeof match.shiftId==='string'?match.shiftId:null} : null});
+    }
+    const shift = shifts.find(candidate => missedClockInKey(candidate) === missedClockInKey(key));
+    if (!shift) return null;
+    return {kind:'MISSED_CLOCK_IN',source:{kind:'MISSED_CLOCK_IN',id:source.id,version:'v1'},updatedAt:shift.startAt,shift,observation:{shifts,entries}};
+}
 async function readAvailabilitySource(week: string, executor: SqlExecutor): Promise<SourceSnapshot | null> {
     const [row] = await executor.query<{deadline:string|null;updated_at:string;employees:{employeeId:string;employeeName:string}[];normal:Record<string,unknown>[];weekly:Record<string,unknown>[];submissions:Record<string,unknown>[];exceptions:Record<string,unknown>[]}>({text:notificationReadSql.availability(),values:[week]});
     if (!row?.deadline) return null;
@@ -376,10 +446,12 @@ async function readCoverageSource(week: string, executor: SqlExecutor,timeZone:s
         executor.query<HealthEmployee>({text:notificationReadSql.coverageEmployees(),values:[]}),
         executor.query<Position>({text:notificationReadSql.coveragePositions(),values:[]}),
     ]);
-    const health = calculateScheduleHealth({locations,coverageWindows,positions,weekDates:weekDates(week),employees,
-        shifts:state.shifts.filter(s=>!s.isCalloutApproved && state.schedules.some(schedule=>schedule.id===s.scheduleId && schedule.status!=='ARCHIVED')).map(s=>({...s,positionId:s.positionId || undefined,id:s.sourceShiftId}))});
-    // Health supports existing-shift fallback for its UI. Notifications require an actual configured window.
-    const coverageGaps = health.coverageBlocks.filter(b=>!b.covered && coverageWindows.some(w=>w.locationId===b.locationId && w.dayOfWeek===new Date(`${b.date}T12:00:00Z`).getUTCDay() && w.startTime<b.endTime && w.endTime>b.startTime)).map(b=>({...b,requiresLead:!b.leadCovered}));
+    // One meaning of open shift (Jose, Dec 2, 2026): "A shift needs cover" is a place on a configured shift time that
+    // nobody fills (or its missing Lead or position), the count Home and the Schedule show. Leftover minutes inside a
+    // filled shift time are a note on the Schedule, never a reminder.
+    const coverageGaps = calculateOpenShifts({locations,coverageWindows,positions,weekDates:weekDates(week),employees,
+        shifts:state.shifts.filter(s=>!s.isCalloutApproved && state.schedules.some(schedule=>schedule.id===s.scheduleId && schedule.status!=='ARCHIVED')).map(s=>({...s,positionId:s.positionId || undefined,id:s.sourceShiftId}))})
+        .filter(b=>!b.covered).map(b=>({...b,requiresLead:!b.leadCovered}));
     return {kind:'MANAGER_SUMMARY',source:{kind:'MANAGER_SUMMARY',id:week,version:'configured'},updatedAt:'',weekStart:week,
         items:buildManagerActionItems({weekStart:week,coverageGaps,availabilityDeadlineSet:true,coverageRulesConfigured:true}),expiresAt:new Date(notificationBoundary(`${addDays(week,7)}T00:00`,timeZone)).toISOString()};
 }

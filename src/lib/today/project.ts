@@ -7,6 +7,9 @@ export const START_GRACE_MINUTES = 5;
 export type TodayShiftStatus = "upcoming" | "starting" | "not_clocked_in" | "no_punches" | "clocked_in" | "on_break" | "done";
 export type TodayShift = {
   id: string; employeeId: string; employeeName: string; locationId: string; locationName: string; positionName: string | null;
+  /** The published shift's position (Dec 2, 2026, finding 14: cover asks for the same position). Optional: older reads
+   * and previews have none. */
+  positionId?: string | null;
   startAt: string; endAt: string; status: TodayShiftStatus; firstClockInAt: string | null; late: boolean;
   /** Elapsed whole minutes after scheduled start; null means no recorded punch. */
   lateMinutes?:number|null;
@@ -17,12 +20,13 @@ export type Today =
   | { state: "ready"; observedAt: string; validForMs: number; timeZone: string; today: string; clockerRegistered?:boolean;setupProgress?:SetupProgress; counts: TodayCounts; shifts: TodayShift[]; missed: TodayShift[] }
   | { state: "unavailable"; reason: "access_denied" | "read_failed" | "schema_missing" };
 
-type RawShift = { id: string; employeeId: string; employeeName: string; locationId: string; locationName: string; positionName: string | null; date: string; startAt: string; endAt: string };
-type RawEntry = { id: string; employeeId: string; locationId: string; clockInAt: string; clockOutAt: string | null; onBreak: boolean; capturedMatch?: { shiftId: string | null } | null };
+export type RawShift = { id: string; employeeId: string; employeeName: string; locationId: string; locationName: string; positionName: string | null; positionId?: string | null; date: string; startAt: string; endAt: string };
+export type RawEntry = { id: string; employeeId: string; locationId: string; clockInAt: string; clockOutAt: string | null; onBreak: boolean; capturedMatch?: { shiftId: string | null } | null };
 
 const fail = (): Today => ({ state: "unavailable", reason: "read_failed" });
 const object = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const text = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= 400;
+const optionalId = (v: unknown) => v === undefined || v === null || (text(v) && v.length <= 200);
 const ms = (v: unknown) => (typeof v === "string" ? Date.parse(v) : NaN);
 const MINUTE = 60_000;
 
@@ -72,7 +76,7 @@ function overlaps(shift: RawShift, entry: RawEntry) {
  * Recorded and paid time are untouched: this only decides which row shows
  * the punch.
  */
-function assignEntries(shifts: RawShift[], entries: RawEntry[], now: number) {
+export function assignEntries(shifts: RawShift[], entries: RawEntry[], now: number) {
   const byShift = new Map<string, RawEntry[]>(shifts.map(shift => [shift.id, []]));
   const window = EARLY_WINDOW_MINUTES * MINUTE;
   for (const entry of entries) {
@@ -120,7 +124,7 @@ export function projectToday(source: unknown): Today {
   const seen = new Set<string>(), kept: RawShift[] = [];
   for (const row of source.shifts) {
     if (!object(row) || !text(row.id) || !text(row.employeeId) || !text(row.employeeName) || !text(row.locationId) || !text(row.locationName) ||
-        !(row.positionName === null || text(row.positionName)) || !text(row.date) || !Number.isFinite(ms(row.startAt)) || !Number.isFinite(ms(row.endAt)) ||
+        !(row.positionName === null || text(row.positionName)) || !optionalId(row.positionId) || !text(row.date) || !Number.isFinite(ms(row.startAt)) || !Number.isFinite(ms(row.endAt)) ||
         ms(row.endAt) <= ms(row.startAt) || seen.has(row.id)) return fail();
     seen.add(row.id);
     const raw = row as RawShift;
@@ -130,7 +134,7 @@ export function projectToday(source: unknown): Today {
   }
   const assigned = assignEntries(kept, entries, now);
   const shifts: TodayShift[] = kept.map(raw => ({ id: raw.id, employeeId: raw.employeeId, employeeName: raw.employeeName, locationId: raw.locationId,
-    locationName: raw.locationName, positionName: raw.positionName, startAt: raw.startAt, endAt: raw.endAt, ...shiftStatus(raw, assigned.get(raw.id)!, now) }));
+    locationName: raw.locationName, positionName: raw.positionName, ...(raw.positionId ? { positionId: raw.positionId } : {}), startAt: raw.startAt, endAt: raw.endAt, ...shiftStatus(raw, assigned.get(raw.id)!, now) }));
   shifts.sort((a, b) => ms(a.startAt) - ms(b.startAt) || a.employeeName.localeCompare(b.employeeName) || a.id.localeCompare(b.id));
   const missed = shifts.filter(s => s.status === "not_clocked_in" || s.status === "no_punches");
   const counts: TodayCounts = {
@@ -154,7 +158,7 @@ const STATUSES: TodayShiftStatus[] = ["upcoming", "starting", "not_clocked_in", 
 const count = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
 function shiftOk(v: unknown): v is TodayShift {
   return object(v) && text(v.id) && text(v.employeeId) && text(v.employeeName) && text(v.locationId) && text(v.locationName) &&
-    (v.positionName === null || text(v.positionName)) && Number.isFinite(ms(v.startAt)) && Number.isFinite(ms(v.endAt)) &&
+    (v.positionName === null || text(v.positionName)) && optionalId(v.positionId) && Number.isFinite(ms(v.startAt)) && Number.isFinite(ms(v.endAt)) &&
     STATUSES.includes(v.status as TodayShiftStatus) && (v.firstClockInAt === null || Number.isFinite(ms(v.firstClockInAt))) && typeof v.late === "boolean" && (v.lateMinutes===undefined ||
       v.lateMinutes===(v.firstClockInAt===null?null:Math.max(0,Math.floor((ms(v.firstClockInAt)-ms(v.startAt))/MINUTE)))) ;
 }
