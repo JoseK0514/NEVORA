@@ -1,0 +1,124 @@
+import { createRequire } from 'node:module';
+import { readFile, writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { expect, it } from '@rstest/core';
+import { hashPassword } from '../../lib/auth/password';
+import { createOwnedNextApp } from './owned-next-app';
+import { seedOwnedApp, TEST_PASSWORD } from './owned-app-fixture';
+
+it('lets an Owner and Employee find Team messages and exchange a private reply on desktop and mobile', async () => {
+  const evidence = process.env.NEVORA_EMPLOYEE_MESSAGES_EVIDENCE;
+  if (!evidence) throw new Error('Choose external NEVORA_EMPLOYEE_MESSAGES_EVIDENCE');
+  const { chromium, webkit } = createRequire(process.env.NEVORA_PLAYWRIGHT_RUNTIME_PACKAGE ??
+    resolve('tools/ci-browser-runtime/package.json'))('playwright-core');
+  const app = await createOwnedNextApp(evidence);
+  const checks: { engine: string; test: string }[] = [];
+  const q = (text: string, values: unknown[] = []) => app.database.executor.query({ text, values });
+  try {
+    await seedOwnedApp(app.database.executor);
+    for (const migration of ['0062_conversations.sql', '0100_fuel_communications_preview.sql']) {
+      await q(await readFile('db/migrations/' + migration, 'utf8'));
+    }
+    await q(`INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id) VALUES
+      ('TM-ALEX','Alex','Rivera','7875550101','EMPLOYEE','loc-1'),
+      ('TM-SAM','Sam','Soto','7875550102','EMPLOYEE','loc-2')`);
+    for (const id of ['TM-ALEX', 'TM-SAM']) {
+      await q('INSERT INTO employee_credentials(employee_id,password_hash,must_change_password) VALUES($1,$2,false)', [id, await hashPassword(TEST_PASSWORD)]);
+    }
+
+    for (const [engine, browserType] of [['chromium', chromium], ['webkit', webkit]] as const) {
+      const browser = await browserType.launch({ headless: true });
+      const record = (test: string) => checks.push({ engine, test });
+      try {
+        const login = async (id: string, width: number) => {
+          const session = await browser.newContext({ viewport: { width, height: 910 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
+          const page = await session.newPage();
+          await page.goto(app.url + '/login');
+          await page.getByLabel('Employee ID', { exact: true }).fill(id);
+          await page.getByLabel('Password', { exact: true }).fill(TEST_PASSWORD);
+          await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+          await page.waitForURL(app.url + '/app');
+          return page;
+        };
+        const owner = await login('QAOWNER', 1440);
+        const stats = () => owner.locator('.tm-page');
+        await owner.locator('a[href="/app/team-messages"]:visible').first().click();
+        await owner.waitForURL(app.url + '/app/team-messages');
+        const newConversation = stats().getByRole('button', { name: 'New conversation', exact: true });
+        await newConversation.waitFor();
+        if (engine === 'chromium') await stats().getByText('No conversations yet', { exact: true }).waitFor();
+        await newConversation.focus();
+        await owner.keyboard.press('Enter');
+        await stats().getByLabel('Location', { exact: true }).waitFor();
+        expect(await owner.evaluate(() => document.activeElement?.id)).toBe('team-messages-title');
+        await stats().getByRole('radio', { name: 'Group', exact: true }).check();
+        const thread = 'Opening shift · ' + engine;
+        await stats().getByLabel('Group name', { exact: true }).fill(thread);
+        await stats().getByLabel('Alex Rivera', { exact: true }).check();
+        expect(await stats().getByText('Sam Soto', { exact: true }).count()).toBe(0);
+        await stats().getByRole('button', { name: 'Start conversation', exact: true }).click();
+        await stats().getByRole('heading', { name: thread, exact: true }).waitFor();
+        await stats().getByText('No messages yet. Send the first one.', { exact: true }).waitFor();
+        record('Owner keyboard flow created a group for the selected location');
+
+        const ownerMessage = 'Please check the receiving area · ' + engine;
+        await stats().getByLabel('Your message', { exact: true }).fill(ownerMessage);
+        let committed = false;
+        await owner.route('**/api/conversations/commands', async (route: { request(): { postDataJSON(): { kind: string } }; fetch(): Promise<{ ok(): boolean }>; abort(): Promise<void>; continue(): Promise<void> }) => {
+          if (route.request().postDataJSON().kind !== 'SEND' || committed) { await route.continue(); return; }
+          const response = await route.fetch();
+          committed = response.ok();
+          await route.abort();
+        });
+        await stats().getByRole('button', { name: 'Send', exact: true }).click();
+        await stats().getByRole('button', { name: 'Check status', exact: true }).waitFor();
+        await stats().getByRole('button', { name: 'Check status', exact: true }).click();
+        await stats().getByText(ownerMessage, { exact: true }).waitFor();
+        expect(committed).toBe(true);
+        expect(await q('SELECT count(*)::int AS count FROM conversation_messages WHERE body=$1', [ownerMessage]))
+          .toEqual([{ count: 1 }]);
+        record('Lost send response recovered the original saved message exactly once');
+
+        const employee = await login('TM-ALEX', 390);
+        await employee.goto(app.url + '/app/more');
+        await employee.locator('a[href="/app/team-messages"]:visible').first().click();
+        await employee.waitForURL(app.url + '/app/team-messages');
+        const mobile = employee.locator('.tm-page');
+        await mobile.getByRole('button', { name: new RegExp(thread) }).click();
+        await mobile.getByText(ownerMessage, { exact: true }).waitFor();
+        await mobile.getByRole('button', { name: 'Mark as read', exact: true }).click();
+        await mobile.getByText('Marked as read', { exact: true }).waitFor();
+        const reply = 'I will check before opening · ' + engine;
+        await mobile.getByLabel('Your message', { exact: true }).fill(reply);
+        await mobile.getByRole('button', { name: 'Send', exact: true }).click();
+        await mobile.getByText(reply, { exact: true }).waitFor();
+        await owner.bringToFront();
+        await stats().getByText(reply, { exact: true }).waitFor({ timeout: 25000 });
+        record('Employee found messages from More, marked the thread read, and replied to the Owner');
+
+        for (const width of [320, 390, 768, 1440]) {
+          await employee.setViewportSize({ width, height: 910 });
+          expect(await mobile.evaluate((node: HTMLElement) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+          const send = mobile.getByRole('button', { name: 'Send', exact: true });
+          expect(await send.evaluate((node: HTMLElement) => node.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+        }
+        await employee.setViewportSize({ width: 320, height: 910 });
+        await employee.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+        expect(await mobile.evaluate((node: HTMLElement) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+        await employee.screenshot({ path: resolve(evidence, engine + '-team-messages-mobile.png'), fullPage: false });
+        record('No panel overflow at 320, 390, 768 or 1440px, or at 320px with 200% text');
+
+        const outside = await login('TM-SAM', 390);
+        await outside.goto(app.url + '/app/team-messages');
+        await outside.getByText('No conversations yet', { exact: true }).waitFor();
+        expect(await outside.getByText(ownerMessage, { exact: true }).count()).toBe(0);
+        record('The other location did not receive the group conversation');
+      } finally {
+        await browser.close();
+      }
+    }
+  } finally {
+    await writeFile(resolve(evidence, 'team-messages-browser.json'), JSON.stringify(checks, null, 2) + '\n');
+    await app.close();
+  }
+});

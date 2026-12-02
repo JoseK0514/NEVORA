@@ -104,7 +104,7 @@ export const CURRENT_MIGRATIONS = [
  * batch exclusively leases a connection: concurrent tests exercise actual
  * PostgreSQL locks. Reset successful sessions before reuse; failed or aborted
  * sessions are destroyed so a late cancellation cannot reach another batch. */
-async function createOwnedDatabase(prefix: 'fuel_phase3_test_' | 'nevora_foundation_test_' | 'nevora_generation_test_' | 'nevora_exchange_test_', migrations: number): Promise<{
+async function createOwnedDatabase(prefix: 'fuel_phase3_test_' | 'nevora_foundation_test_' | 'nevora_generation_test_' | 'nevora_exchange_test_', migrations: number, expectedFuelDatabase?: 'fuel_demo_20261201'): Promise<{
   executor: SqlExecutor; connectionString: string; dispose(): Promise<void>;
 }> {
   if (process.env.DATABASE_URL) throw new Error('Refusing DATABASE_URL; unset it before disposable SQL tests.');
@@ -113,11 +113,13 @@ async function createOwnedDatabase(prefix: 'fuel_phase3_test_' | 'nevora_foundat
     throw new Error('SQL prerequisites: FUEL_TEST_DATABASE_URL must name a NEW loopback database with the required disposable prefix; FUEL_TEST_ALLOW_DESTRUCTIVE_TEARDOWN=yes is required.');
   }
   const target = new URL(value);
-  const name = decodeURIComponent(target.pathname.slice(1));
+  const requestedName = decodeURIComponent(target.pathname.slice(1));
   if (!['postgres:', 'postgresql:'].includes(target.protocol) || !['127.0.0.1', 'localhost', '[::1]'].includes(target.hostname)
-    || !new RegExp(`^${prefix}[a-z0-9_]{1,40}$`).test(name) || target.search || target.hash) {
+    || !new RegExp(`^${prefix}[a-z0-9_]{1,40}$`).test(requestedName) || target.search || target.hash) {
     throw new Error('Refusing non-disposable/remote SQL target.');
   }
+  const name = expectedFuelDatabase ?? requestedName;
+  target.pathname = '/' + name;
   const adminUrl = new URL(target); adminUrl.pathname = '/postgres';
   const admin = new Client({ connectionString: adminUrl.href, connectionTimeoutMillis: 3000 });
   await admin.connect();
@@ -246,6 +248,11 @@ async function createOwnedDatabase(prefix: 'fuel_phase3_test_' | 'nevora_foundat
 export function createDisposableFoundationDatabase({ mode }: { mode: 'upgrade' | 'empty' | 'phase-c-base' | 'phase-d2-base' | 'current-runtime' }) {
   return createOwnedDatabase('nevora_foundation_test_', mode === 'current-runtime' ? CURRENT_MIGRATIONS.length : mode === 'phase-c-base' ? 10 : mode === 'phase-d2-base' ? 17 : mode === 'upgrade' ? 7 : 0);
 }
+/** The hosted gate needs the literal Fuel name, on the same validated owned loopback only. */
+export function createDisposableFuelCommunicationsPreviewDatabase() {
+  return createOwnedDatabase('nevora_foundation_test_', 0, 'fuel_demo_20261201');
+}
+
 export function createDisposableNotificationDatabase({beforePayrollNotices=false}: {beforePayrollNotices?:boolean}={}) {
   return createOwnedDatabase('fuel_phase3_test_', beforePayrollNotices ? CURRENT_MIGRATIONS.indexOf('0029_payroll_private_notices.sql') : CURRENT_MIGRATIONS.length);
 }

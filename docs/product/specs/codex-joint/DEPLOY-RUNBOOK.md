@@ -123,12 +123,39 @@ Preferred rollback: rebuild with passkeys off and restore the approved app artif
 | `NEVORA_PAYROLL_ENABLED` | Current approved exact boolean setting; never turn payroll on to show the new topic |
 | `NEVORA_CLOCKER_PUNCH_ENABLED`, `NEVORA_CLOCKER_PIN_KEY`, `NEVORA_CLOCKER_ORIGIN` | Existing separately authorized Clocker state/key/origin; activation stays separate |
 | `NEVORA_CLOCKER_UI_V2` | No longer read (Nov 8, 2026). Direction B is the only Clocker presentation; leaving the variable set is harmless and it can be removed from the environment. Punch enablement and Owner-only Clocker administration stay independent |
-| Company updates (no variable) | Off by itself in Release 1: while Updates' live activation is held (`communicationDevelopmentGuard`, D04), the app reads Updates as off on any database but an owned local test database. Home, More and the menus leave it out, nothing new can be posted, past updates are kept, and Settings → Features shows it as "Coming in a later release". Opening D04 later needs its own review; the Owner's switch then decides again. No setting to change at deploy |
+| Company Updates and Team Messages | The D04 hold still applies on hosted workspaces by default. The Fuel Preview exception requires both the dedicated app opt-in and the database approval below. The Owner’s Updates setting still applies after the Preview opens. |
 | `NEVORA_APP_DATABASE_URL`, `NEVORA_WORKER_DATABASE_URL` | Deferred tenant-runtime principals are not a fallback for this single-company release; configure only with separate tenancy authorization |
 | `NEVORA_DEV_FORCE_ERRORS`, `NEVORA_DEV_CAPTURE_DELIVERY`, `NEVORA_DEV_CAPTURE_OUT` | **Unset** in Production build/runtime settings |
 | `NEVORA_OWNED_APP_*`, `NEVORA_PREMIUM_*`, `FUEL_TEST_DATABASE_URL`, `FUEL_TEST_ALLOW_DESTRUCTIVE_TEARDOWN`, `PREVIEW_OUT` | **Absent** from Production; owned test transport is never an app deployment option |
 
 Production-absence test: `npm run test:dev:production` deliberately sets both dev flags during a production build, then scans every artifact for their names/cookie/capture markers. Passing proves the switch/capture code is erased even if those flags were accidentally supplied. It does **not** prove the live Vercel key inventory is empty. That live inventory check remains open until Vercel plugin access/metadata is available; do not report “confirmed unset” from a local shell or source search.
+
+## Fuel Preview communications
+
+The Fuel Preview exception requires both of these approvals:
+
+- Install `0100_fuel_communications_preview.sql` on the Fuel Neon target using
+  the installer identity. The migration starts with an empty approval table.
+  After verifying the Fuel project, database and workspace, the installer may
+  add that workspace to `public.nevora_fuel_communications_preview_approval`.
+  The app and worker roles cannot edit the approval. An approval grants no
+  access to individual updates or conversations.
+- Set `NEVORA_FUEL_COMMUNICATIONS_PREVIEW=1` only on the
+  `nevora-fuel-demo` Preview branch in the NEVORA Vercel project. The runtime
+  checks Vercel’s system environment values and requires both application
+  connection URLs to point to the Fuel Neon endpoint and database.
+
+Keep external delivery disabled. The existing local-only rule still controls
+communications push dispatch. On the protected candidate, verify a location
+announcement and its acknowledgement and confirm the other location cannot
+read it. Verify that a conversation member can send and that a removed member
+loses access. Confirm the Owner’s Updates switch still closes both features.
+Move the public Fuel link only after the full communications release passes
+its desktop and mobile checks.
+
+To close the Preview immediately, remove its database approval. Preserve
+the migration and communications history. Remove the Preview opt-in and
+restore the previous tested deployment if a build rollback is needed.
 
 ## Rollback, including 0033
 

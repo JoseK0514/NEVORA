@@ -25,6 +25,7 @@ import { DotsThreeIcon } from "@phosphor-icons/react/dist/ssr/DotsThree";
 import { ArrowRightIcon } from "@phosphor-icons/react/dist/ssr/ArrowRight";
 import { ArrowClockwiseIcon } from "@phosphor-icons/react/dist/ssr/ArrowClockwise";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/ssr/CaretRight";
+import { ChatTextIcon } from "@phosphor-icons/react/dist/ssr/ChatText";
 import { MegaphoneIcon } from "@phosphor-icons/react/dist/ssr/Megaphone";
 import { BellIcon } from "@phosphor-icons/react/dist/ssr/Bell";
 import { TrayIcon } from "@phosphor-icons/react/dist/ssr/Tray";
@@ -75,6 +76,7 @@ const icons = {
   refresh: ArrowClockwiseIcon,
   chevronRight: CaretRightIcon,
   updates: MegaphoneIcon,
+  messages: ChatTextIcon,
   notifications: BellIcon,
   inbox: TrayIcon,
   reports: ChartBarIcon,

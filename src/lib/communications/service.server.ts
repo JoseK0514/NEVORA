@@ -22,7 +22,7 @@ import {assertManagementProof,managementSessionStatements,isManagementAuthorizat
 import {readEmployeeWorkspace,employeeReadLimits} from '../data/employee-profile.server';
 import {workspaceReadGuard} from '../data/workspaces';
 import {neonNotificationExecutor} from '../data/notification-transactions';
-import {communicationDevelopmentAllowedSql,communicationRecipientAllowedSql} from './sql';
+import {communicationActivationAllowedSql,communicationDevelopmentAllowedSql,communicationRecipientAllowedSql} from './sql';
 export {communicationRecipientAllowedSql} from './sql';
 import {notificationPolicyFor} from '../notifications/policy';
 import {buildNotificationIntents} from '../notifications/recipients';
@@ -68,18 +68,23 @@ function limitedLifetime<T extends {validForMs:number}>(lifetime:T,w:Communicati
  * stays committed if the response is suppressed by subsequently lost authority. */
 async function responseFence(proof:SessionMutationProof,w:CommunicationWorkspace,executor:SqlExecutor,signal:AbortSignal){
  if(!management(proof))return;
- await executor.transaction([...employeeReadLimits,communicationDevelopmentGuard,...workspaceReadGuard(w),{text:'SELECT id FROM employees WHERE id=$1 FOR SHARE',values:[proof.employee.id]},...currentAuthority(proof,w)],signal);
+ await executor.transaction([...employeeReadLimits,communicationActivationGuard(),...workspaceReadGuard(w),{text:'SELECT id FROM employees WHERE id=$1 FOR SHARE',values:[proof.employee.id]},...currentAuthority(proof,w)],signal);
  limitedLifetime({validForMs:15000},w);
 }
-/** D04 live activation is held. A flag or database name alone is insufficient:
- * actual PostgreSQL loopback address AND disposable ownership comment required. */
-export const communicationDevelopmentGuard:SqlStatement={text:`SELECT (CASE WHEN ${communicationDevelopmentAllowedSql()} THEN '1' ELSE 'communication_activation_held' END)::integer`,values:[]};
+/** Scheduled reminders keep their local-only release boundary. */
+export const communicationDevelopmentGuard: SqlStatement = {
+ text:`SELECT (CASE WHEN ${communicationDevelopmentAllowedSql()} THEN '1' ELSE 'communication_activation_held' END)::integer`,
+ values:[],
+};
+function communicationActivationGuard(): SqlStatement {
+ return {text:`SELECT (CASE WHEN ${communicationActivationAllowedSql()} THEN '1' ELSE 'communication_activation_held' END)::integer`,values:[]};
+}
 function proofValid(proof:SessionMutationProof){assertManagementProof(proof,proof?.employee?.id);if(!['OWNER','MANAGER','EMPLOYEE','LEAD'].includes(proof.employee.role))throw Error('communication_authority');}
 /** Range locks protect new grants/assignments as well as existing rows. Existing
  * workspace/employee/catalog/source/session order is retained. Locks/timeouts
  * bound contention; authority is observed only after every source/root wait. */
 function guards(proof:SessionMutationProof,w:CommunicationWorkspace,root?:string):SqlStatement[]{
- return [...employeeReadLimits,communicationDevelopmentGuard,...workspaceReadGuard(w),
+ return [...employeeReadLimits,communicationActivationGuard(),...workspaceReadGuard(w),
   {text:'LOCK TABLE employees IN SHARE MODE',values:[]},
   {text:'SELECT id FROM employees ORDER BY id FOR SHARE',values:[]},
   {text:'SELECT id FROM locations WHERE workspace_id=$1 ORDER BY id FOR SHARE',values:[w.id]},

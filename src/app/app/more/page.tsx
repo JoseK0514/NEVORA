@@ -17,6 +17,7 @@ import { Temporal } from "@js-temporal/polyfill";
 import { readReports } from "@/lib/reports/service";
 import type { SessionMutationProof } from "@/lib/shift-changes/types";
 import { ChartBarIcon } from "@phosphor-icons/react/dist/ssr/ChartBar";
+import { ChatTextIcon } from "@phosphor-icons/react/dist/ssr/ChatText";
 import { MegaphoneIcon } from "@phosphor-icons/react/dist/ssr/Megaphone";
 import { WalletIcon } from "@phosphor-icons/react/dist/ssr/Wallet";
 import { ReceiptIcon } from "@phosphor-icons/react/dist/ssr/Receipt";
@@ -66,7 +67,7 @@ async function EmployeeMoreCorp({ firstName, lastName, workspaceName }: { firstN
   return <CorpPage className="c-more c-more--employee" labelledBy="more-title">
     {/* Direction B on a phone (mock e-more): the same rows, links, values and Sign out. */}
     <EmployeeMoreB lang={lang} name={name} place={[...locations, workspaceName].join(" · ")} availability={availability}
-      has={{ availability: has.has("/app/availability"), notifications: has.has("/app/notifications"), updates: has.has("/app/updates") }} count={count} />
+      has={{ availability: has.has("/app/availability"), notifications: has.has("/app/notifications"), updates: has.has("/app/updates"), messages: has.has("/app/team-messages") }} count={count} />
     <CorpNav back={{ href: "/app", label: L("Home") }} title={L("More")} titleId="more-title" />
     <CorpCard as="div" ariaLabel={L("Profile")}>
       <CorpRows><li><CorpRow avatar={<CorpAvatar name={name} initials={initialsOf(name)} />} title={name} detail={[...locations, workspaceName].join(" · ")} bold /></li>
@@ -77,6 +78,7 @@ async function EmployeeMoreCorp({ firstName, lastName, workspaceName }: { firstN
         {has.has("/app/availability") ? <li><CorpRow href="/app/availability" title={L("Availability")} one value={availability ?? undefined} valueTone="soft" chevron /></li> : null}
         {has.has("/app/notifications") ? <li><CorpRow href="/app/notifications" title={L("Notifications")} one value={count} /></li> : null}
         {has.has("/app/updates") ? <li><CorpRow href="/app/updates" title={L("Updates")} one /></li> : null}
+        {has.has("/app/team-messages") ? <li><CorpRow href="/app/team-messages" title={L("Team messages")} one /></li> : null}
         <li><CorpRow href="/app/profile/calendar" title={W.addToCalendar} one /></li>
       </CorpRows>
     </CorpCard>
@@ -131,7 +133,7 @@ export default async function MorePage() {
   const places = operational.state === "ready" && operational.scope?.mode === "LOCATIONS" ? operational.locations.map(location => location.shortName || location.name) : [];
   // Review B1 (NV-099): every navigation row leads with its Phosphor bold icon (a tinted circle, as Team and Timecards rows
   // do) and ends with its chevron; a row may end in a grey value before the chevron ("24 h this week").
-  const rowIcons: Record<string, ReactNode> = { "/app/payroll": <WalletIcon weight="bold" />, "/app/reports": <ChartBarIcon weight="bold" />, "/app/updates": <MegaphoneIcon weight="bold" />,
+  const rowIcons: Record<string, ReactNode> = { "/app/payroll": <WalletIcon weight="bold" />, "/app/reports": <ChartBarIcon weight="bold" />, "/app/updates": <MegaphoneIcon weight="bold" />, "/app/team-messages": <ChatTextIcon weight="bold" />,
     "/app/my-pay": <ReceiptIcon weight="bold" />, "/app/ai-manager": <ChatsCircleIcon weight="bold" />, "/app/settings": <GearSixIcon weight="bold" />,
     "/app/schedule/settings": <SlidersHorizontalIcon weight="bold" />, "/app/help": <QuestionIcon weight="bold" />, "/app/billing": <CreditCardIcon weight="bold" /> };
   const row = (href: string, title: string, value?: ReactNode) =>
@@ -157,11 +159,12 @@ export default async function MorePage() {
         avatar={<CorpAvatar initials={initialsOf(name)} name={name} />} chevron /></li></CorpRows>
     </CorpCard></CorpSection>
     {/* Owner premium R5: each group is a section, 32px from the next (12px inside one); More's groups need no visible label. */}
-    {(owner && has("/app/payroll")) || has("/app/reports") || has("/app/updates") || has("/app/my-pay") || has("/app/ai-manager") ? <CorpSection ariaLabel={W.work}><CorpCard as="div">
+    {(owner && has("/app/payroll")) || has("/app/reports") || has("/app/updates") || has("/app/team-messages") || has("/app/my-pay") || has("/app/ai-manager") ? <CorpSection ariaLabel={W.work}><CorpCard as="div">
       <CorpRows label={W.work}>
         {owner && has("/app/payroll") ? row("/app/payroll", label("/app/payroll", "Payroll")) : null}
         {has("/app/reports") ? row("/app/reports", label("/app/reports", "Insights"), <Suspense fallback={null}><WeekHours proof={proof} timeZone={workspace.timeZone} lang={lang} /></Suspense>) : null}
         {has("/app/updates") ? row("/app/updates", label("/app/updates", "Updates")) : null}
+        {has("/app/team-messages") ? row("/app/team-messages", label("/app/team-messages", "Team messages")) : null}
         {/* Your own pay: on a phone More is the only way to it (desktop has it in the account menu too). */}
         {has("/app/my-pay") ? row("/app/my-pay", W.myPay) : null}
         {has("/app/ai-manager") ? row("/app/ai-manager", label("/app/ai-manager", "Rondo AI")) : null}
@@ -177,7 +180,7 @@ export default async function MorePage() {
       </CorpRows>
     </CorpCard></CorpSection>
     <CorpSection id="more-signout" ariaLabel={W.signOut}><CorpCard as="div">
-      <PortalSignout className="c-more__signout"><button type="submit" className="c-row c-row--one c-more__signout-row"><span className="c-row__icon" aria-hidden="true"><SignOutIcon weight="bold" /></span><span className="c-row__main"><span className="c-row__title">{W.signOut}</span></span></button></PortalSignout>
+      <PortalSignout className="c-more__signout"><button type="submit" aria-label={W.signOut} className="c-row c-row--one c-more__signout-row"><span className="c-row__icon" aria-hidden="true"><SignOutIcon weight="bold" /></span><span className="c-row__main"><span className="c-row__title">{W.signOut}</span></span></button></PortalSignout>
     </CorpCard></CorpSection>
   </CorpPage>;
 }

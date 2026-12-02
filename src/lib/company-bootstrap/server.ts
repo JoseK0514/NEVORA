@@ -58,7 +58,7 @@ async function runtimeRoles(client:BootstrapClient,spec:PendingCompanySpec){
   await client.query('INSERT INTO onboarding_runtime_roles(kind,login_role) VALUES($1,$2)',[kind,role.name]);
  }
  await client.query(`REVOKE CONNECT,TEMPORARY ON DATABASE ${spec.databaseName} FROM PUBLIC; REVOKE CREATE ON SCHEMA public FROM PUBLIC`);
- const business=await client.query<{name:string}>(`SELECT c.relname AS name FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind IN('r','p','v','m','f') AND NOT starts_with(c.relname,'clocker_face_') AND NOT starts_with(c.relname,'employee_memo') AND c.relname NOT IN('onboarding_workspace_identity','onboarding_runtime_roles','onboarding_provision_receipts','onboarding_initial_owner','onboarding_owner_grants','onboarding_owner_activation_receipts','onboarding_restore_receipts','nevora_commerce_installation') ORDER BY c.relname`);
+ const business=await client.query<{name:string}>(`SELECT c.relname AS name FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind IN('r','p','v','m','f') AND NOT starts_with(c.relname,'clocker_face_') AND NOT starts_with(c.relname,'employee_memo') AND c.relname NOT IN('onboarding_workspace_identity','onboarding_runtime_roles','onboarding_provision_receipts','onboarding_initial_owner','onboarding_owner_grants','onboarding_owner_activation_receipts','onboarding_restore_receipts','nevora_commerce_installation','nevora_fuel_communications_preview_approval') ORDER BY c.relname`);
  const quoted=business.rows.map(r=>'"'+r.name.replaceAll('"','""')+'"').join(',');
  for(const role of [spec.app,spec.worker]){
   await client.query(`GRANT CONNECT ON DATABASE ${spec.databaseName} TO ${role.name}; GRANT USAGE ON SCHEMA public TO ${role.name}`);
@@ -69,7 +69,7 @@ async function runtimeRoles(client:BootstrapClient,spec:PendingCompanySpec){
   if(role===spec.app)await client.query(`GRANT EXECUTE ON FUNCTION public.nevora_set_workspace_presentation(uuid,text,text,integer,jsonb,text),
     public.nevora_set_company_policy(uuid,text,text,text,integer,jsonb,text) TO ${role.name}`);
   if(role===spec.app)await client.query(`GRANT EXECUTE ON FUNCTION nevora_commerce_apply_capacity(text,text,text,integer) TO ${role.name}`);
-  if(role===spec.app)await client.query(`GRANT EXECUTE ON FUNCTION conversation_apply(text,text,text,jsonb,text) TO ${role.name}`);
+  if(role===spec.app)await client.query(`GRANT EXECUTE ON FUNCTION conversation_apply(text,text,text,jsonb,text), public.nevora_fuel_communications_preview(text) TO ${role.name}`);
   if(role===spec.app&&quoted)await client.query(`GRANT SELECT,INSERT,UPDATE,DELETE ON ${quoted} TO ${role.name}`);
   if(role===spec.app){
    await client.query(`GRANT SELECT ON employee_memos,employee_memo_templates,employee_memo_events TO ${role.name};

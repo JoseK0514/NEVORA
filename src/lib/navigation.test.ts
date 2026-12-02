@@ -59,7 +59,7 @@ describe("role navigation", () => {
 });
 
 it.each(['EMPLOYEE','LEAD'] as const)('Home_Schedule_MyTime_More_all_routes_reachable for %s in explicit order',role=>{
- expect(navigationForRole(role).map(item=>item.href)).toEqual(['/app','/app/schedule','/app/my-time','/app/requests/hub','/app/availability','/app/updates','/app/notifications','/app/profile']);
+ expect(navigationForRole(role).map(item=>item.href)).toEqual(['/app','/app/schedule','/app/my-time','/app/requests/hub','/app/availability','/app/updates','/app/team-messages','/app/notifications','/app/profile']);
 });
 
 describe('phone tabs', () => {
@@ -236,4 +236,12 @@ it('names external payroll destinations for the statement workflow', () => {
  const external = {...payroll, canReview:true, canConfigure:true};
  expect(navigationForRole('OWNER', external, payToolsOn).find(item => item.href === '/app/payroll')?.label).toBe('Pay statements');
  expect(navigationForRole('OWNER', {...external, internalCalculatorAvailable:true}, payToolsOn).find(item => item.href === '/app/payroll')?.label).toBe('Payroll');
+});
+
+
+it.each(['OWNER', 'EMPLOYEE', 'LEAD'] as const)('hides Team messages for %s when Updates are off', role => {
+  expect(navigationForRole(role).some(item => item.href === '/app/team-messages')).toBe(true);
+  expect(navigationForRole(role, undefined, { modules: {
+    timeOff: true, marketplace: true, updates: false, payStatements: false, breaks: true,
+  } }).some(item => item.href === '/app/team-messages')).toBe(false);
 });

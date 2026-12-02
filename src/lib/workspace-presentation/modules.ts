@@ -46,7 +46,7 @@ export function moduleForPath(path: string): ModuleId | null {
   if (under("/app/requests/hub")) return null;
   if (under("/app/requests")) return "timeOff";
   if (under("/app/exchange")) return "marketplace";
-  if (under("/app/updates")) return "updates";
+  if (under("/app/updates") || under("/app/team-messages")) return "updates";
   if (under("/app/my-pay") || under("/app/payroll") || under("/app/settings/payroll") || under("/app/payroll-export/paid-time")) return "payStatements";
   if (under("/app/settings/breaks")) return "breaks";
   return null;

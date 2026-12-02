@@ -5,6 +5,7 @@ import {communicationFixtureUrl} from './src/test/integration/employee-mobile-co
 const groups=[
  {name:'employee',prefix:'nevora_exchange_test_',include:[
   'src/test/integration/employee-mobile-communications.integration.ts',
+  'src/test/integration/team-messages-browser.integration.ts',
   'src/test/integration/employee-mobile-communications-review.integration.ts',
   'src/test/integration/employee-mobile-communications-sql.integration.ts',
   'src/test/integration/employee-mobile-hours-sql.integration.ts',

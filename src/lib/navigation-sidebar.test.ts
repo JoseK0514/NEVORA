@@ -13,7 +13,7 @@ describe("desktop sidebar (D3)", () => {
     // Clean Manager (v3): Scheduling rules stays for Owners too (shown under Plan), instead of hiding under Settings.
     // Release 1 (corporate board C-Owner): Inbox reads "Things to do" and Timecards reads "Time".
     // Release 1 ("don't overwhelm"): Scheduling rules opens from Schedule's menu, More and Settings, so Schedule holds it.
-    expect(labels("OWNER")).toEqual(["Home", "Things to do", "Schedule", "Requests", "Updates", "Team", "Timecards", "Insights", "Pay statements", "Settings"]);
+    expect(labels("OWNER")).toEqual(["Home", "Things to do", "Schedule", "Requests", "Updates", "Team messages", "Team", "Timecards", "Insights", "Pay statements", "Settings"]);
     // The full list still drives phones, More menus and the finder.
     expect(navigationForRole("OWNER", payroll, payToolsOn).map(item => item.href)).toEqual(expect.arrayContaining(["/app/availability", "/app/exchange", "/app/payroll-export", "/app/schedule/templates", "/app/schedule/settings", "/app/my-pay"]));
   });
@@ -52,7 +52,7 @@ describe("desktop sidebar (D3)", () => {
     // Payroll is there only because this fixture lets the Manager review payroll; without it the list is the finding's five.
     expect(groups.map(group => [group.label, group.items.map(item => item.label)])).toEqual([
       ["", ["Home", "Things to do", "Schedule", "Time", "Pay statements", "Team"]],
-      ["", ["Insights", "Updates", "Scheduling rules", "My pay"]],
+      ["", ["Insights", "Updates", "Team messages", "Scheduling rules", "My pay"]],
     ]);
     const own = { enabled: true, canReview: false, canConfigure: false } as never;
     const plain = managementNavigationGroups(sidebarNavigation("MANAGER", navigationForRole("MANAGER", own, { operational: company, ...payToolsOn })), [], "MANAGER");
@@ -77,7 +77,7 @@ describe("desktop sidebar (D3)", () => {
     const items = sidebarNavigation("EMPLOYEE", navigationForRole("EMPLOYEE", own, payToolsOn));
     // Release 1 (boards C-Employee, E-More): the phone tabs' names and order, then what More lists.
     // Jose (Nov 15, 2026, item 12): Notifications is the top bar's bell for every role, so it has no sidebar entry.
-    expect(items.map(item => item.label)).toEqual(["Home", "Schedule", "Time", "Pay", "Requests", "Updates"]);
+    expect(items.map(item => item.label)).toEqual(["Home", "Schedule", "Time", "Pay", "Requests", "Updates", "Team messages"]);
     expect(sidebarActiveHref("EMPLOYEE", "/app/availability", items, own, payToolsOn)).toBe("/app/schedule");
     // Profile lives in the account menu: no sidebar entry lights up for it (D5 fix: it used to light Home).
     expect(sidebarActiveHref("EMPLOYEE", "/app/profile", items, own, payToolsOn)).toBeUndefined();

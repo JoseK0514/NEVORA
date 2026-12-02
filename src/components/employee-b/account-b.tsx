@@ -3,6 +3,8 @@ import Link from 'next/link';
 import type {CSSProperties, ReactNode} from 'react';
 import {UserCheckIcon} from '@phosphor-icons/react/dist/ssr/UserCheck';
 import {BellIcon} from '@phosphor-icons/react/dist/ssr/Bell';
+import {ChatTextIcon} from '@phosphor-icons/react/dist/ssr/ChatText';
+import {navLabel} from '@/components/shell-copy';
 import {MegaphoneIcon} from '@phosphor-icons/react/dist/ssr/Megaphone';
 import {CalendarPlusIcon} from '@phosphor-icons/react/dist/ssr/CalendarPlus';
 import {ShieldCheckIcon} from '@phosphor-icons/react/dist/ssr/ShieldCheck';
@@ -37,7 +39,7 @@ const firstSentence = (text: string) => text.trim().match(/^.*?[.!?](?=\s|$)/)?.
  * and legal, and Sign out on its own. Only places the company has switched on; values are the page's own reads. */
 export function EmployeeMoreB({name, place, availability, has, count, lang = 'en'}: {
   name: string; place: string; availability: string | null; count: ReactNode;
-  has: {availability: boolean; notifications: boolean; updates: boolean};
+  has: {availability: boolean; notifications: boolean; updates: boolean; messages?: boolean};
   /** The person's language (server-safe screen: the page passes it). */ lang?: AccountLang;
 }) {
   const copy = accountCopy(lang), t = copy.more, c = copy.common;
@@ -57,6 +59,7 @@ export function EmployeeMoreB({name, place, availability, has, count, lang = 'en
           {has.availability ? <BRow href="/app/availability" lead={grey(<UserCheckIcon weight="bold" />)} title={t.availability} sub={availability ?? undefined} /> : null}
           {has.notifications ? <BRow href="/app/notifications" lead={grey(<BellIcon weight="bold" />)} title={c.notifications} chip={count} sub={t.notificationsSub} /> : null}
           {has.updates ? <BRow href="/app/updates" lead={grey(<MegaphoneIcon weight="bold" />)} title={t.updates} sub={copy.updatesSub} /> : null}
+          {has.messages ? <BRow href="/app/team-messages" lead={grey(<ChatTextIcon weight="bold" />)} title={navLabel("Team messages", lang)} /> : null}
           <BRow href="/app/profile/calendar" lead={grey(<CalendarPlusIcon weight="bold" />)} title={t.calendar} sub={t.calendarSub} />
         </BList>
       </BCard>

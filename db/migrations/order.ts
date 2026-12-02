@@ -113,6 +113,7 @@ export const FINAL_MIGRATIONS = [
   '0032_company_access_invitations.sql',
   '0042_company_invitation_lifetime.sql',
   '0062_conversations.sql',
+  '0100_fuel_communications_preview.sql',
 ] as const;
 
 /** Held Phase F tenant preparation. Never applied to any deployed chain;

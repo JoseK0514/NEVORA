@@ -8,11 +8,13 @@ import {employeeReadLimits} from '../data/employee-profile.server';
 import {assertManagementProof,managementSessionStatements} from '../data/management-session';
 import {assertOperationalAccess,operationalScopeStatements} from '../company-access/operational-scope.server';
 import {safeId} from './model';
-import {communicationDevelopmentAllowedSql} from '../communications/sql';
+import {communicationActivationAllowedSql} from '../communications/sql';
 export const sql=(text:string,values:readonly unknown[]=[]):SqlStatement=>({text,values});
 export const digest=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 export const conversationAuthority=(p:SessionMutationProof,generation='1')=>digest(['nevora:conversations:v1',p.employee.id,p.employee.role,p.sessionTokenHash,generation]);
-export const activationGuard=sql(`SELECT(CASE WHEN ${communicationDevelopmentAllowedSql()} THEN '1' ELSE 'conversation_activation_held' END)::integer`);
+function activationGuard() {
+ return sql(`SELECT(CASE WHEN ${communicationActivationAllowedSql()} THEN '1' ELSE 'conversation_activation_held' END)::integer`);
+}
 export type Access={workspace:Workspace;management:boolean;operational:Awaited<ReturnType<typeof assertOperationalAccess>>|null;generation:string;authority:string;signature:string;locations:string[];taskInstalled:boolean;key:string};
 /** No credentials or timers leak through pooled connections. Every statement is bounded. */
 export function boundedExecutor(ex:SqlExecutor):SqlExecutor{
@@ -20,7 +22,7 @@ export function boundedExecutor(ex:SqlExecutor):SqlExecutor{
  const transaction=async(s:readonly SqlStatement[],signal?:AbortSignal)=>{const combined=signal?AbortSignal.any([deadline,signal]):deadline;combined.throwIfAborted();return(await ex.transaction([...employeeReadLimits,...s],combined)).slice(employeeReadLimits.length);};
  return {transaction,readTransaction:transaction,mutationTransaction:transaction,query:async<T>(s:SqlStatement,signal?:AbortSignal)=>(await transaction([s],signal))[0] as T[]};
 }
-export function locks(a:Access){return [activationGuard,sql('SELECT id FROM workspaces WHERE singleton ORDER BY id FOR NO KEY UPDATE'),...workspaceReadGuard(a.workspace).slice(1),
+export function locks(a:Access){return [activationGuard(),sql('SELECT id FROM workspaces WHERE singleton ORDER BY id FOR NO KEY UPDATE'),...workspaceReadGuard(a.workspace).slice(1),
  sql('LOCK TABLE employees IN SHARE MODE'),sql('SELECT id FROM employees ORDER BY id FOR SHARE'),sql('LOCK TABLE locations,employee_location_eligibility,operational_subject_versions,operational_scopes_current IN SHARE MODE'),sql('SELECT id FROM locations ORDER BY id FOR SHARE'),
  sql('LOCK TABLE schedules,shifts,shift_callouts IN SHARE MODE'),...(a.taskInstalled?[sql('LOCK TABLE staff_task_templates,staff_task_instances IN SHARE MODE')]:[]),sql('SELECT pg_advisory_xact_lock_shared(hashtextextended($1,0))',['workspace-presentation:'+a.workspace.id])];}
 export function authority(p:SessionMutationProof,a:Access){return [...managementSessionStatements(p,p.employee.id,[p.employee.role]),...workspaceReadGuard(a.workspace).slice(1),
@@ -30,7 +32,7 @@ export function authority(p:SessionMutationProof,a:Access){return [...management
  sql(`SELECT(CASE WHEN (to_regclass('public.staff_task_instances') IS NOT NULL)=$2::boolean AND NOT COALESCE((SELECT(settings#>'{modules,disabled}')?'updates' FROM nevora_workspace_presentation_revisions WHERE workspace_id=$1 ORDER BY revision DESC LIMIT 1),false) THEN '1' ELSE 'conversation_denied' END)::integer`,[a.workspace.id,a.taskInstalled])];}
 export async function access(p:SessionMutationProof,ex:SqlExecutor):Promise<Access>{
  assertManagementProof(p,p?.employee?.id);if(!['OWNER','MANAGER','EMPLOYEE','LEAD'].includes(p.employee.role))throw Error('conversation_denied');
- await ex.query(activationGuard);
+ await ex.query(activationGuard());
  const management=['OWNER','MANAGER'].includes(p.employee.role),operational=management?await assertOperationalAccess(p,undefined,ex):null,workspace=operational?.workspace??await getWorkspace(ex);
  const [version]=await ex.query<{generation:string}>(sql('SELECT generation::text FROM operational_subject_versions WHERE workspace_id=$1 AND employee_id=$2',[workspace.id,p.employee.id]));if(!version)throw Error('conversation_denied');
  const locations=await ex.query<{id:string}>(sql('SELECT id FROM locations WHERE workspace_id=$1 AND active AND conversation_person_allowed($1,$2,id) ORDER BY id LIMIT 1001',[workspace.id,p.employee.id]));if(locations.length>1000||locations.some(l=>!safeId(l.id)))throw Error('conversation_capacity');

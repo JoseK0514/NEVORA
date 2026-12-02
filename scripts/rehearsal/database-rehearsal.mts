@@ -475,7 +475,7 @@ try {
       const priorBase = base.filter(name => !['0035_passkeys.sql', '0060_monotonic_login_fence.sql'].includes(name));
       const priorFinal = ['0031_native_payroll.sql', '0032_company_access_invitations.sql', '0042_company_invitation_lifetime.sql'];
       const missing = readMigrationPlan(process.cwd(), [...priorBase, ...priorFinal]).missing;
-      assert.deepEqual(missing, ['0035_passkeys.sql', '0060_monotonic_login_fence.sql', '0062_conversations.sql'], 'Review the pre-passkey upgrade dependency chain.');
+      assert.deepEqual(missing, ['0035_passkeys.sql', '0060_monotonic_login_fence.sql', '0062_conversations.sql', '0100_fuel_communications_preview.sql'], 'Review the pre-passkey upgrade dependency chain.');
       await migrations(client, priorBase); const f = await seedPeople(client);
       await migrations(client, priorFinal); await enrich(client, f);
       const before = await tableState(client);

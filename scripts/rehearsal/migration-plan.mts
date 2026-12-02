@@ -9,6 +9,7 @@ import { requireMigrationCoverage } from './guards.mts';
 const heldContract = ['0026_tenant_ownership_expand.sql', '0027_tenant_ownership_validate.sql'];
 const finalContract = ['0031_native_payroll.sql', '0032_company_access_invitations.sql', '0042_company_invitation_lifetime.sql'];
 const sharedFinalContract = [...finalContract, '0062_conversations.sql'];
+const fuelFinalContract = [...sharedFinalContract, '0100_fuel_communications_preview.sql'];
 const installerPath = 'scripts/company-setup.ts';
 const adapterPath = 'src/test/integration/local-postgres.ts';
 const manifestPath = 'db/migrations/order.ts';
@@ -165,7 +166,9 @@ export function readMigrationPlan(root: string, applied: readonly string[] = [])
     held = [...heldContract];
   }
   assert.deepEqual(base, adapterBase, 'Disposable adapter and actual installer disagree about base migration order.');
-  assert.deepEqual(final, shared ? sharedFinalContract : finalContract, 'Review the final native-payroll/Company Access/conversations order.');
+  const expectedFinal = !shared ? finalContract :
+    final.includes('0100_fuel_communications_preview.sql') ? fuelFinalContract : sharedFinalContract;
+  assert.deepEqual(final, expectedFinal, 'Review the final native-payroll/Company Access/conversations order.');
   assert.deepEqual(held, heldContract, 'Held tenancy migrations cannot enter this rehearsal.');
   const current = [...base, ...final];
   requireMigrationCoverage(readdirSync(join(root, 'db/migrations')).filter(file => file.endsWith('.sql')), current, held);

@@ -163,7 +163,9 @@ it('upgrades the recorded Development schema and restores both its rollback back
   await client.connect();
   expect(baseline.sourceSha).toBe('22107a24272f2347bbb59a3da1f54319632772a5');
   expect(BASE_MIGRATIONS.slice(0,baseline.base.length)).toEqual(baseline.base.map(f=>f.name));
-  expect(FINAL_MIGRATIONS).toEqual(baseline.postCompany.map(f=>f.name));
+  expect(FINAL_MIGRATIONS.slice(0, baseline.postCompany.length)).toEqual(baseline.postCompany.map(f=>f.name));
+  const finalAdditions = FINAL_MIGRATIONS.slice(baseline.postCompany.length);
+  expect(finalAdditions).toEqual(['0100_fuel_communications_preview.sql']);
   for(const file of [...baseline.base,...baseline.postCompany])expect(createHash('sha256').update(await readFile('db/migrations/'+file.name)).digest('hex'),file.name).toBe(file.sha256);
   for(const file of baseline.base)await client.query(await readFile('db/migrations/'+file.name,'utf8'));
   await client.query("INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id) VALUES('R1-RESTORE','Fictional','Restore','2025550198','OWNER','loc-1')");
@@ -183,7 +185,7 @@ it('upgrades the recorded Development schema and restores both its rollback back
    '0080_time_off_decline_note.sql','0081_owner_feature_intake.sql','0082_frozen_period_time_zones.sql','0083_timezone_history.sql','0084_leave_paid_overlap.sql',
    ...migrationsAfter0084,
   ]);
-  for(const file of additions)await client.query(await readFile('db/migrations/'+file,'utf8'));
+  for(const file of [...additions,...finalAdditions])await client.query(await readFile('db/migrations/'+file,'utf8'));
   expect(await state(client)).toEqual(before);
   expect((await client.query("SELECT hire_date,termination_date,birth_date FROM employees WHERE id='R1-RESTORE'")).rows).toEqual([{hire_date:null,termination_date:null,birth_date:null}]);
   expect((await client.query('SELECT count(*)::int n FROM clocker_schedule_match_policy')).rows).toEqual([{n:0}]);

@@ -9,6 +9,7 @@ import { readMigrationPlan } from './migration-plan.mts';
 const base = ['0001_initial.sql', '0002_schedule_health.sql', '0023_employee_attention_receipts.sql', '0023_template_ownership.sql'];
 const final = ['0031_native_payroll.sql', '0032_company_access_invitations.sql', '0042_company_invitation_lifetime.sql'];
 const sharedFinal = [...final, '0062_conversations.sql'];
+const fuelFinal = [...sharedFinal, '0100_fuel_communications_preview.sql'];
 const held = ['0026_tenant_ownership_expand.sql', '0027_tenant_ownership_validate.sql'];
 const list = (files: string[]) => JSON.stringify(files);
 function fixture(manifest = false) {
@@ -141,7 +142,7 @@ test('rejects unsafe migration paths and duplicate files', () => {
 test('reads this checkout actual installer/adapter/inventory', () => {
   const plan = readMigrationPlan(process.cwd());
   assert.equal(plan.current[0], '0001_initial.sql');
-  assert.deepEqual(plan.final, sharedFinal);
+  assert.deepEqual(plan.final, fuelFinal);
   assert.ok(plan.current.includes('0018_timecards.sql'));
   assert.ok(!plan.current.some(file => held.includes(file)));
 });
@@ -154,7 +155,7 @@ test('plans only missing full filenames when an upgraded database already has th
 });
 test('orders the missing passkey dependency chain before later final migrations without reapplying adoption', () => {
   const current = readMigrationPlan(process.cwd()).current;
-  const deferred = ['0035_passkeys.sql', '0060_monotonic_login_fence.sql', '0062_conversations.sql'];
+  const deferred = ['0035_passkeys.sql', '0060_monotonic_login_fence.sql', '0062_conversations.sql', '0100_fuel_communications_preview.sql'];
   const applied = current.filter(file => !deferred.includes(file));
   assert.deepEqual(readMigrationPlan(process.cwd(), applied).missing, deferred);
 });

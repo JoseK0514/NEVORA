@@ -31,6 +31,8 @@ it('atomically installs only canonical migrations, a pending Owner without crede
    expect((await appClient.query('SELECT count(*)::int n FROM owner_advisor_memories')).rows[0].n).toBe(0);
    expect((await appClient.query("SELECT to_regprocedure('owner_advisor_save_memory(text,text,uuid,text,integer,jsonb,jsonb)') IS NOT NULL AS installed")).rows[0].installed).toBe(true);
    await expect(appClient.query('SELECT token_digest FROM onboarding_owner_grants')).rejects.toMatchObject({code:'42501'});
+   expect((await appClient.query('SELECT public.nevora_fuel_communications_preview(NULL) AS enabled')).rows).toEqual([{enabled:false}]);
+   await expect(appClient.query('SELECT * FROM public.nevora_fuel_communications_preview_approval')).rejects.toMatchObject({code:'42501'});
    await expect(appClient.query('UPDATE onboarding_workspace_identity SET incarnation=2')).rejects.toMatchObject({code:'42501'});
    const ledgerAccess = "SELECT has_table_privilege(current_user,'workspace_time_zone_history','SELECT') AS read,has_table_privilege(current_user,'workspace_time_zone_history','INSERT,UPDATE,DELETE,TRUNCATE') AS write";
    expect((await appClient.query(ledgerAccess)).rows[0]).toEqual({read:true,write:false});
@@ -55,6 +57,7 @@ it('atomically installs only canonical migrations, a pending Owner without crede
    await expect(workerClient.query("INSERT INTO employee_sessions(token_hash,employee_id,expires_at) VALUES($1,'OWNER-1',clock_timestamp()+interval '1 hour')",['a'.repeat(64)])).rejects.toMatchObject({code:'42501'});
    await expect(workerClient.query("UPDATE employees SET role='EMPLOYEE' WHERE id='OWNER-1'")).rejects.toMatchObject({code:'42501'});
    await expect(workerClient.query('SELECT password_hash FROM employee_credentials')).rejects.toMatchObject({code:'42501'});
+   await expect(workerClient.query('SELECT public.nevora_fuel_communications_preview(NULL)')).rejects.toMatchObject({code:'42501'});
    expect((await workerClient.query("SELECT has_function_privilege(current_user,'nevora_submit_delegated_time_correction(uuid,text,text,text,text,text,text,text,timestamptz,timestamptz,text,text)','EXECUTE') AS base,has_function_privilege(current_user,'nevora_submit_delegated_time_correction(uuid,text,text,text,text,text,text,text,timestamptz,timestamptz,text,text,uuid,integer)','EXECUTE') AS supersession")).rows[0]).toEqual({base:false,supersession:false});
    expect((await workerClient.query("SELECT has_function_privilege(current_user,'nevora_submit_assigned_time_correction(uuid,text,text,text,text,text,timestamptz,timestamptz,text,text)','EXECUTE') AS assigned")).rows[0]).toEqual({assigned:false});
    expect((await workerClient.query(`SELECT has_table_privilege(current_user,'management_time_closes','SELECT') AS read,

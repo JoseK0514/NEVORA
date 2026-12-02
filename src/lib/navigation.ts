@@ -27,6 +27,7 @@ const managementNavigation: NavigationItem[] = [
   { href: "/app/requests", label: "Time off", icon: "timeOff" },
   { href: "/app/exchange", label: "Shift requests", icon: "exchange" },
   { href: "/app/updates", label: "Updates", icon: "updates" },
+  { href: "/app/team-messages", label: "Team messages", icon: "messages" },
   { href: "/app/employees", label: "Team", icon: "employees" },
   { href: "/app/timecards", label: "Timecards", icon: "clock" },
   { href: "/app/reports", label: "Insights", icon: "reports" },
@@ -42,6 +43,7 @@ const employeeNavigation: NavigationItem[] = [
   { href: "/app/requests/hub", label: "Requests", icon: "requests" },
   { href: "/app/availability", label: "Availability", icon: "availability" },
   { href: "/app/updates", label: "Updates", icon: "updates" },
+  { href: "/app/team-messages", label: "Team messages", icon: "messages" },
   { href: "/app/notifications", label: "Notifications", icon: "notifications" },
   { href: "/app/profile", label: "Profile", icon: "employee" },
 ];
@@ -161,7 +163,7 @@ export function managementNavigationGroups(items: NavigationItem[], tools: Navig
   const manager = role === "MANAGER";
   const definitions = [
     {label:'', hrefs:manager?['/app','/app/inbox','/app/schedule','/app/timecards','/app/timecards/corrections','/app/payroll','/app/employees']:['/app','/app/inbox','/app/schedule','/app/requests/hub','/app/timecards','/app/employees','/app/payroll']},
-    {label:manager?'':'Business tools', hrefs:['/app/ai-manager','/app/reports','/app/updates','/app/schedule/settings','/app/schedule/templates','/app/availability','/app/exchange','/app/requests','/app/payroll-export','/app/my-pay','/app/settings']},
+    {label:manager?'':'Business tools', hrefs:['/app/ai-manager','/app/reports','/app/updates','/app/team-messages','/app/schedule/settings','/app/schedule/templates','/app/availability','/app/exchange','/app/requests','/app/payroll-export','/app/my-pay','/app/settings']},
   ];
   const groups = definitions.map(group=>({label:group.label,items:group.hrefs.flatMap(href=>items.filter(item=>item.href===href))}));
   if (tools.length) groups.splice(1, 0, {label:'Team tools', items:tools});
@@ -173,7 +175,7 @@ export function managementNavigationGroups(items: NavigationItem[], tools: Navig
 export function moreNavigationGroups(items: NavigationItem[], tools: NavigationItem[] = []) {
   const definitions = [
     {label: items.some(item => item.href === '/app/payroll' || item.href === '/app/my-pay') ? 'Time and pay' : 'Time', hrefs: ['/app/timecards', '/app/timecards/corrections', '/app/payroll', '/app/payroll-export', '/app/reports']},
-    {label: 'Planning', hrefs: ['/app/schedule/templates', '/app/schedule/settings', '/app/updates', '/app/availability', '/app/exchange', '/app/requests']},
+    {label: 'Planning', hrefs: ['/app/schedule/templates', '/app/schedule/settings', '/app/updates', '/app/team-messages', '/app/availability', '/app/exchange', '/app/requests']},
     {label: 'Account', hrefs: ['/app/profile', '/app/my-pay', '/app/settings']},
   ];
   const listed = new Set(definitions.flatMap(group => group.hrefs));
