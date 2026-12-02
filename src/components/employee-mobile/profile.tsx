@@ -22,6 +22,8 @@ import {profileCopy} from './profile-copy';
 import {accountCopy} from '../employee-b/account-copy';
 import {PASSWORD_CHANGE_PATH} from '../../lib/auth/password-change';
 import {passwordChangeCopy} from '../../app/app/profile/password/copy';
+import {PortalSignout} from '../portal-signout';
+import {useProfileAlertStatus} from './use-profile-alert-status';
 import './requests.css';
 import './profile.css';
 import './account-corp.css';
@@ -54,7 +56,7 @@ type Props={memos?:boolean;authority:string;lang:AuthLang;policies:boolean;/** A
  /** The signed-in name the shell already shows (review B6, NV-285): Name says it while the profile read is unavailable. */name?:string;
  /** The Employee ID this person signs in with, from the page's session (inspection Nov 14, BR-13). */employeeId?:string};
 /** Board E-Profile: Personal info, Display and Security cards under "‹ More · Profile and settings", on every width.
- * Calendar, passkeys and device alerts are their own pages; Help, Privacy and Sign out live on More. */
+ * Calendar, passkeys and device alerts are their own pages. Help and Privacy live on More. */
 export function EmployeeProfilePage({authority,lang,policies,lead,name,employeeId,memos}:Props){
  const router=useRouter(),[ending,setEnding]=useState(false),t=profileCopy[usePortalLang()];
  const passkeys=useSyncExternalStore(subscribeNothing,passkeysFlagOn,passkeysFlagOn);
@@ -94,15 +96,16 @@ export function EmployeeProfilePage({authority,lang,policies,lead,name,employeeI
 function ProfileBody({authority,lang,passkeys,policies,ending,lead,name,employeeId,memos}:{memos?:boolean;authority:string;lang:AuthLang;passkeys:boolean;policies:boolean;ending:boolean;lead?:boolean;name?:string;employeeId?:string}){
  const portalLang=usePortalLang();
  const {state,refresh}=useEmployeeAccountRead('profile',authority),t=profileCopy[portalLang],tools=accountCopy(portalLang).profile;
+ const alertStatus=useProfileAlertStatus(portalLang);
  return <>
-  <EmployeeProfileB state={state} onRetry={refresh} lang={lang} passkeys={passkeys} policies={policies} ending={ending} lead={lead} name={name} employeeId={employeeId} memos={memos}/>
+  <EmployeeProfileB state={state} onRetry={refresh} lang={lang} passkeys={passkeys} policies={policies} ending={ending} lead={lead} name={name} employeeId={employeeId} memos={memos} alertStatus={alertStatus}/>
   {ending?<p className="c-note" role="status">{t.signingOut}</p>:<>
    <ProfileSignInId.Provider value={employeeId}><EmployeeAccountView kind="profile" state={state} onRetry={refresh} quiet employeeMobile/></ProfileSignInId.Provider>
    <EmployeeProfilePreferences lang={lang}/>
    <CorpCard id="profile-calendar-alerts" label={tools.calendarAlerts}>
     <CorpRows>
      <li><CorpRow id="profile-calendar-link" href="/app/profile/calendar?from=profile" title={tools.addCalendar} detail={tools.calendarSub} chevron onLinkClick={markProfileReturn}/></li>
-     <li><CorpRow id="profile-alerts-link" href="/app/profile/device-alerts?from=profile" title={tools.alerts} detail={accountCopy(portalLang).alertsSub} chevron onLinkClick={markProfileReturn}/></li>
+     <li><CorpRow id="profile-alerts-link" href="/app/profile/device-alerts?from=profile" title={tools.alerts} detail={alertStatus} chevron onLinkClick={markProfileReturn}/></li>
     </CorpRows>
    </CorpCard>
    {memos?<CorpCard id="profile-memos"><CorpRows><li><CorpRow id="profile-memos-link" href={employeeMemos} title={memoText(lang,"My memos","Mis memorandos")} detail={tools.memosSub} chevron prefetch={false} onLinkClick={markProfileReturn}/></li></CorpRows></CorpCard>:null}
@@ -112,8 +115,9 @@ function ProfileBody({authority,lang,passkeys,policies,ending,lead,name,employee
      {passkeys?<li><CorpRow id="profile-passkeys" href="/app/profile/passkeys" title={t.passkeys} detail={tools.passkeysSub} bold onLinkClick={markProfileReturn}/></li>:null}
     </CorpRows>
    </CorpCard>
-   {/* Deleting the account is its own last card, away from the routine security rows. */}
+   {/* Deleting the account stays separate from routine security actions. */}
    {policies?<CorpCard id="profile-account" label={tools.account}><CorpRows><li><CorpRow id="profile-account-deletion" href="/app/account/delete" title={t.deleteAccount} detail={accountCopy(portalLang).deleteSub} bold danger onLinkClick={markProfileReturn}/></li></CorpRows></CorpCard>:null}
+   <PortalSignout><button type="submit" className="c-btn c-btn--secondary c-btn--full">{accountCopy(portalLang).signOut}</button></PortalSignout>
   </>}
  </>;
 }
