@@ -7,7 +7,7 @@ import {openingTarget} from './press-feedback';
 const HERE = 'https://nevora.test/app/requests/hub';
 const click = (over: Partial<MouseEvent> = {}) => ({defaultPrevented: false, button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, ...over});
 const link = (href: string, attrs: Record<string, string> = {}) =>
-  ({href: new URL(href, HERE).href, target: attrs.target ?? '', hasAttribute: (name: string) => name in attrs}) as unknown as HTMLAnchorElement;
+  ({href: new URL(href, HERE).href, target: attrs.target ?? '', hasAttribute: (name: string) => name in attrs, getAttribute: (name: string) => attrs[name] ?? null}) as unknown as HTMLAnchorElement;
 
 describe('openingTarget', () => {
   it('names the in-app page a plain tap opens', () => {
@@ -22,8 +22,10 @@ describe('openingTarget', () => {
     expect(openingTarget(click({button: 1}), link('/app/schedule'), HERE)).toBeNull();
     expect(openingTarget(click(), link('/app/schedule', {target: '_blank'}), HERE)).toBeNull();
     expect(openingTarget(click(), link('/app/export.csv', {download: ''}), HERE)).toBeNull();
+    expect(openingTarget(click(), link('/app/schedule', {'aria-disabled':'true'}), HERE)).toBeNull();
     expect(openingTarget(click(), link('https://example.com/app'), HERE)).toBeNull();
     expect(openingTarget(click(), link('/login'), HERE)).toBeNull();
+    expect(openingTarget(click(), link('/application'), HERE)).toBeNull();
   });
 });
 
