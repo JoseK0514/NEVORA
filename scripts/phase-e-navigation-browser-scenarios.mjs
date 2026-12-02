@@ -414,11 +414,13 @@ export async function runScenario({app,context,page,engine,width,evidenceDirecto
    await context.route('**/api/employee/profile',async route=>{if(held)return route.continue();held=true;const response=await route.fetch();assert.equal(response.status(),200);reached();await gate;await route.fulfill({response});});
    await refreshProfile();await seen;await page.evaluate(()=>{Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'});document.dispatchEvent(new Event('visibilitychange'));});release();await page.waitForTimeout(100);
    await page.locator('[data-private-view="profile"][data-profile-state="paused"]').waitFor({state:'attached'});
-   const privateLabels=['Name','Employee ID','Locations','Time zone'],placeholders=privateLabels.map(label=>({label,value:'–'}));
+   const privateLabels=['Name','Employee ID','Locations','Time zone'],placeholders=privateLabels.map(label=>({label,value:'Not available'}));
    const legacyRows=await page.locator('[data-private-view="profile"] #profile-personal .c-row').evaluateAll(rows=>rows.map(row=>({label:row.querySelector('.c-row__title')?.textContent,value:row.querySelector('.c-row__value')?.textContent})));
    assert.deepEqual(legacyRows,placeholders,'Paused profile clears all four fields, including the sign-in Employee ID');
    const visibleRows=await page.locator('.b-screen:has(#b-profile-title):visible #b-profile-personal .eb-field').evaluateAll(rows=>rows.map(row=>({label:row.querySelector('.b-row__s')?.textContent,value:row.querySelector('.b-row__t')?.textContent})));
-   assert.deepEqual(visibleRows,placeholders,'The visible profile also retains only the four labeled static placeholders');await context.unroute('**/api/employee/profile');await page.evaluate(()=>{delete document.visibilityState;document.dispatchEvent(new Event('visibilitychange'));});await ready('profile');
+   assert.deepEqual(visibleRows,placeholders,'The visible profile also retains only the four labeled static placeholders');
+   assert.equal(await page.locator('#profile-personal a[href^="/app/profile/edit"], #b-profile-personal a[href^="/app/profile/edit"]').count(),0,'A hidden Profile cannot show Phone or Email edit links');
+   await context.unroute('**/api/employee/profile');await page.evaluate(()=>{delete document.visibilityState;document.dispatchEvent(new Event('visibilitychange'));});await ready('profile');
    checks.push('Delayed real authenticated GET cannot repaint after hiding (transport held; no fixture response content)');
    // Actual session replacement through login binds the old mounted view out.
    stage='replacement';await login(scenario.actors[1]);assert.equal((await get(endpoint,binding)).status(),403);await login(actor);await nav('/app/profile');await ready('profile');checks.push('Actual account/session replacement rejects former mounted-view binding');
