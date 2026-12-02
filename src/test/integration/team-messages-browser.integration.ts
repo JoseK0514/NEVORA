@@ -9,8 +9,9 @@ import { seedOwnedApp, TEST_PASSWORD } from './owned-app-fixture';
 it('lets an Owner and Employee find Team messages and exchange a private reply on desktop and mobile', async () => {
   const evidence = process.env.NEVORA_EMPLOYEE_MESSAGES_EVIDENCE;
   if (!evidence) throw new Error('Choose external NEVORA_EMPLOYEE_MESSAGES_EVIDENCE');
-  const { chromium, webkit } = createRequire(process.env.NEVORA_PLAYWRIGHT_RUNTIME_PACKAGE ??
-    resolve('tools/ci-browser-runtime/package.json'))('playwright-core');
+  const browserRequire = createRequire(process.env.NEVORA_PLAYWRIGHT_RUNTIME_PACKAGE ??
+    resolve('tools/ci-browser-runtime/package.json'));
+  const { chromium, webkit } = browserRequire('playwright-core');
   const app = await createOwnedNextApp(evidence);
   const checks: { engine: string; test: string }[] = [];
   const q = (text: string, values: unknown[] = []) => app.database.executor.query({ text, values });
@@ -30,6 +31,7 @@ it('lets an Owner and Employee find Team messages and exchange a private reply o
       const browser = await browserType.launch({ headless: true });
       const record = (test: string) => checks.push({ engine, test });
       try {
+        await q("DELETE FROM user_language_preferences WHERE employee_id='TM-SAM'");
         const login = async (id: string, width: number) => {
           const session = await browser.newContext({ viewport: { width, height: 910 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
           const page = await session.newPage();
@@ -51,10 +53,18 @@ it('lets an Owner and Employee find Team messages and exchange a private reply o
         await owner.keyboard.press('Enter');
         await stats().getByLabel('Location', { exact: true }).waitFor();
         expect(await owner.evaluate(() => document.activeElement?.id)).toBe('team-messages-title');
+        await stats().getByLabel('Location', { exact: true }).selectOption('loc-1');
         await stats().getByRole('radio', { name: 'Group', exact: true }).check();
         const thread = 'Opening shift · ' + engine;
         await stats().getByLabel('Group name', { exact: true }).fill(thread);
-        await stats().getByLabel('Alex Rivera', { exact: true }).check();
+        const alex = stats().getByRole('checkbox', { name: 'Alex Rivera', exact: true });
+        while (!(await alex.count())) {
+          const more = stats().getByRole('button', { name: 'More people', exact: true });
+          if (!(await more.count())) throw new Error('Alex not available in the Main Office. ' + await stats().innerText());
+          await more.click();
+          await stats().getByLabel('Location', { exact: true }).waitFor();
+        }
+        await alex.check();
         expect(await stats().getByText('Sam Soto', { exact: true }).count()).toBe(0);
         await stats().getByRole('button', { name: 'Start conversation', exact: true }).click();
         await stats().getByRole('heading', { name: thread, exact: true }).waitFor();
@@ -70,7 +80,7 @@ it('lets an Owner and Employee find Team messages and exchange a private reply o
           committed = response.ok();
           await route.abort();
         });
-        await stats().getByRole('button', { name: 'Send', exact: true }).click();
+        await stats().getByLabel('Your message', { exact: true }).press('Control+Enter');
         await stats().getByRole('button', { name: 'Check status', exact: true }).waitFor();
         await stats().getByRole('button', { name: 'Check status', exact: true }).click();
         await stats().getByText(ownerMessage, { exact: true }).waitFor();
@@ -106,13 +116,49 @@ it('lets an Owner and Employee find Team messages and exchange a private reply o
         await employee.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
         expect(await mobile.evaluate((node: HTMLElement) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
         await employee.screenshot({ path: resolve(evidence, engine + '-team-messages-mobile.png'), fullPage: false });
+        await employee.evaluate(() => { document.documentElement.style.fontSize = ''; });
+        await employee.setViewportSize({ width: 390, height: 910 });
         record('No panel overflow at 320, 390, 768 or 1440px, or at 320px with 200% text');
+
+        if (engine === 'chromium') {
+          await employee.addScriptTag({ path: browserRequire.resolve('axe-core/axe.min.js') });
+          const violations = await employee.evaluate(async () => {
+            const { axe } = window as unknown as { axe: { run(selector: string, options: unknown): Promise<{
+              violations: { id: string; nodes: { target: string[] }[] }[];
+            }> } };
+            const { violations } = await axe.run('.tm-page', { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] });
+            return violations.map(({ id, nodes }) => ({ id, nodes: nodes.map(node => node.target) }));
+          });
+          expect(violations).toEqual([]);
+          record('Automated WCAG A and AA checks found no violations on the Team Messages thread');
+        }
+
+        await mobile.getByRole('button', { name: 'Back to messages', exact: true }).click();
+        await mobile.getByRole('button', { name: 'New conversation', exact: true }).click();
+        const colleague = mobile.getByRole('radio', { name: 'Fictional Owner', exact: true });
+        await colleague.waitFor();
+        expect(await mobile.getByRole('radio', { name: 'Group', exact: true }).count()).toBe(0);
+        await colleague.check();
+        await mobile.getByRole('button', { name: 'Start conversation', exact: true }).click();
+        await mobile.getByRole('heading', { name: 'Fictional Owner', exact: true }).waitFor();
+        const direct = 'I can cover the counter · ' + engine;
+        await mobile.getByLabel('Your message', { exact: true }).fill(direct);
+        await mobile.getByRole('button', { name: 'Send', exact: true }).click();
+        await mobile.getByText(direct, { exact: true }).waitFor();
+        record('Employee started a private one-to-one conversation and sent a message');
 
         const outside = await login('TM-SAM', 390);
         await outside.goto(app.url + '/app/team-messages');
         await outside.getByText('No conversations yet', { exact: true }).waitFor();
         expect(await outside.getByText(ownerMessage, { exact: true }).count()).toBe(0);
         record('The other location did not receive the group conversation');
+        await q("INSERT INTO user_language_preferences(employee_id,language) VALUES('TM-SAM','es')");
+        await outside.reload();
+        await outside.getByRole('heading', { name: 'Mensajes del equipo', exact: true }).waitFor();
+        await outside.getByRole('button', { name: 'Nueva conversación', exact: true }).click();
+        await outside.getByLabel('Ubicación', { exact: true }).waitFor();
+        expect(await outside.locator('.tm-page').getAttribute('lang')).toBe('es');
+        record('Spanish preference localized the inbox and new conversation on mobile');
       } finally {
         await browser.close();
       }

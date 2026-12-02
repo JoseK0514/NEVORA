@@ -418,7 +418,7 @@ function shell(role:'OWNER'|'MANAGER'|'EMPLOYEE',pathname:string,payroll:Compone
 }
 it('MG-006, MG-007: a Manager\'s sidebar reads Home, Things to do, Schedule, Time, Team, then an unnamed group with Scheduling rules and My pay',()=>{
  const {sidebar,menu}=shell('MANAGER','/app');
- expect([...sidebar.matchAll(/class="nav-label">([^<]+)</g)].map(match=>match[1])).toEqual(['Home','Things to do','Schedule','Time','Team','Insights','Updates','Scheduling rules','My pay']);
+ expect([...sidebar.matchAll(/class="nav-label">([^<]+)</g)].map(match=>match[1])).toEqual(['Home','Things to do','Schedule','Time','Team','Insights','Updates','Team messages','Scheduling rules','My pay']);
  expect(sidebar).not.toContain('sidebar-group-label');
  expect(sidebar.match(/class="sidebar-nav-group"/g)).toHaveLength(2);
  // My pay has one place on tablets and desktop: the sidebar, not the account menu as well.
@@ -466,7 +466,7 @@ it('TB-001, TB-009: the current sidebar entry\'s glyph is filled and the others 
 });
 it('an Employee\'s account menu and sidebar are unchanged by the Manager rules',()=>{
  const {sidebar,pill}=shell('EMPLOYEE','/app/profile');
- expect([...sidebar.matchAll(/class="nav-label">([^<]+)</g)].map(match=>match[1])).toEqual(['Home','Schedule','Time','Pay','Requests','Updates']);
+ expect([...sidebar.matchAll(/class="nav-label">([^<]+)</g)].map(match=>match[1])).toEqual(['Home','Schedule','Time','Pay','Requests','Updates','Team messages']);
  expect(sidebar).toContain('<h2 class="sidebar-group-label">More</h2>');
  expect(pill).not.toContain('aria-current');
 });

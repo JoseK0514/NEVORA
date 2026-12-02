@@ -44,6 +44,7 @@ export function TeamMessages({ authority, viewer, lang, timeZone }: {
   });
   const data = panel.snapshot?.state === 'ready' ? panel.snapshot : null;
   const requestFailed = panel.snapshot?.state === 'unavailable' ? panel.snapshot : null;
+  const denied = ['access_denied', 'module_off'].includes(requestFailed?.reason ?? '');
   const online = !panel.paused && typeof navigator !== 'undefined' && navigator.onLine;
   const canWrite = !!data && online && !pending;
 
@@ -166,10 +167,11 @@ export function TeamMessages({ authority, viewer, lang, timeZone }: {
       </BCard>}
       {!data && <BCard>
         {requestFailed || panel.paused
-          ? <BState kind={panel.paused ? 'offline' : 'failed'}
-              title={panel.paused ? t.offline : ['access_denied', 'module_off'].includes(requestFailed?.reason ?? '') ? t.denied : t.failed}
-              action={panel.paused || ['access_denied', 'module_off'].includes(requestFailed?.reason ?? '') ? undefined
-                : { label: t.retry, onClick: panel.refresh }} />
+          ? <BState kind={panel.paused ? 'offline' : denied ? 'locked' : 'failed'}
+              title={panel.paused ? t.offline : denied ? t.denied : t.failed}
+              line={denied ? t.deniedLine : undefined}
+              action={panel.paused ? undefined : denied ? { label: t.home, href: '/app' } :
+                { label: t.retry, onClick: panel.refresh }} />
           : <div className="tm-loading" role="status"><span aria-hidden="true" /><span aria-hidden="true" />{t.loading}</div>}
       </BCard>}
       {data?.kind === 'INBOX' && <BCard label={t.title}>
@@ -195,7 +197,12 @@ export function TeamMessages({ authority, viewer, lang, timeZone }: {
           timeZone={timeZone} latest={currentPages.length === 0} />
         {!thread.conversation.archived && <form className="tm-reply" onSubmit={event => sendReply(event, thread.conversation)}>
           <label htmlFor="team-reply">{t.reply}</label>
-          <textarea id="team-reply" rows={3} value={reply} onChange={event => setReply(event.target.value)} disabled={!!pending || !online} maxLength={4000} />
+          <textarea id="team-reply" rows={3} value={reply} onChange={event => setReply(event.target.value)}
+            onKeyDown={event => {
+              if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey) || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              event.currentTarget.form?.requestSubmit();
+            }} disabled={!!pending || !online} maxLength={4000} />
           <div className="tm-actions">
             <BButton type="submit" disabled={!canWrite || !reply.trim()}><PaperPlaneTiltIcon weight="bold" aria-hidden="true" />{t.send}</BButton>
             {thread.conversation.unread > 0 && currentPages.length === 0 && <BButton kind="quiet" disabled={!canWrite}
@@ -243,7 +250,7 @@ export function TeamMessages({ authority, viewer, lang, timeZone }: {
             <legend>{t.people}</legend>
             {eligible.length === 0 && <p>{context.nextEmployeeCursor || currentPages.length ? t.nobody : t.nobodyHere}</p>}
             <div className="tm-people">{eligible.map(person => <label className="tm-option" key={person.id}>
-              <input name="conversation-person" type={wantsGroup ? 'checkbox' : 'radio'} checked={selected.has(person.id)}
+              <input name="conversation-person" type={wantsGroup ? 'checkbox' : 'radio'} aria-label={person.name} checked={selected.has(person.id)}
                 disabled={!!pending || !online || wantsGroup && selected.size >= 19 && !selected.has(person.id)} onChange={event => {
                   setPeople(!wantsGroup ? [person.id] : event.target.checked ? [...people, person.id] : people.filter(id => id !== person.id));
                 }} />
@@ -277,7 +284,7 @@ function MessageList({ messages, conversation, viewer, t, timeZone, latest }: {
   if (messages.length === 0) return <p className="tm-padded">{t.noMessages}</p>;
   const names = new Map(conversation.members.map(person => [person.employeeId, person.name]));
   const format = new Intl.DateTimeFormat(t.timeLocale, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone });
-  return <ol className="tm-messages" ref={list} onScroll={event => {
+  return <ol className="tm-messages" aria-label={t.history} tabIndex={0} ref={list} onScroll={event => {
     const { scrollHeight, clientHeight, scrollTop } = event.currentTarget;
     nearLatest.current = scrollHeight - clientHeight - scrollTop <= 48;
   }}>{[...messages].reverse().map(message => <li className={message.authorId === viewer ? 'tm-own' : undefined} key={message.id}>

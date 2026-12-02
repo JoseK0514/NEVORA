@@ -99,8 +99,10 @@ html .app-shell[data-nv-b] .tm-page .b-title {
   cursor: pointer;
 }
 
-.tm-row:hover:not(:disabled),
-.tm-option:hover { background: var(--b-teal-50); }
+@media (hover: hover) {
+  .tm-row:hover:not(:disabled),
+  .tm-option:hover { background: var(--b-teal-50); }
+}
 
 .tm-row-copy,
 .tm-option,
@@ -125,7 +127,7 @@ html .app-shell[data-nv-b] .tm-page .b-title {
   display: grid;
   gap: var(--b-space-12);
   max-block-size: min(50vh, 35rem);
-  overflow: auto;
+  overflow-y: scroll;
   overscroll-behavior: contain;
   padding: var(--b-space-20);
 }
@@ -156,8 +158,6 @@ html .app-shell[data-nv-b] .tm-page .b-title {
   flex-wrap: wrap;
   gap: var(--b-space-4) var(--b-space-12);
 }
-
-.tm-route-retry { padding: 0 var(--b-space-20) var(--b-space-20); text-align: center; }
 
 .tm-reply { border-block-start: 1px solid var(--b-line); }
 
@@ -218,13 +218,13 @@ html .app-shell[data-nv-b] .tm-page .b-title {
   margin: 0;
 }
 
-.tm-page :is(a, button, input, select, textarea):focus-visible {
+.tm-page :is(a, button, input, select, textarea, .tm-messages):focus-visible {
   outline: var(--b-focus-width) solid var(--b-focus);
   outline-offset: var(--b-focus-offset);
 }
 
 .tm-page .b-hero button:focus-visible { outline-color: var(--b-focus-on-band); }
-.tm-row:focus-visible { outline-offset: calc(-1 * var(--b-focus-width)); }
+.tm-row:focus-visible, .tm-messages:focus-visible { outline-offset: calc(-1 * var(--b-focus-width)); }
 
 .tm-loading {
   display: grid;
