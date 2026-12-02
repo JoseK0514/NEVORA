@@ -66,6 +66,15 @@ export function TeamMessages({ authority, viewer, role, lang, timeZone }: {
     setReply(''); setGroup(false); setGroupName(''); setPeople([]); setNames({}); setSearch('');
   }, []);
   const panel = useMessagesPanel(view, authority, reason => {
+    // Restart an expired page after the read completes while keeping the draft and filter.
+    if (reason === 'invalid_cursor') {
+      setView(current => {
+        if (current.kind !== 'compose') return current.pages.length ? { ...current, pages: [] } : current;
+        if (!current.peoplePages.length && !current.locationPages.length && current.place === null) return current;
+        return { ...current, peoplePages: [], locationPages: [], place: null };
+      });
+      return;
+    }
     // A pause (tab hidden, window left, offline while away) keeps what the person typed and picked; only server data
     // goes. Losing the session or access clears everything.
     if (reason === 'paused') return;
@@ -109,14 +118,6 @@ export function TeamMessages({ authority, viewer, role, lang, timeZone }: {
     document.addEventListener('click', back, true);
     return () => document.removeEventListener('click', back, true);
   }, [view.kind, changeView]);
-
-  // An expired or foreign page cursor can't be read again: start the list over rather than failing on every retry.
-  useEffect(() => {
-    if (requestFailed?.reason !== 'invalid_cursor') return;
-    setView(current => current.kind === 'compose'
-      ? { ...current, peoplePages: [], locationPages: [], place: null }
-      : current.pages.length ? { ...current, pages: [] } : current);
-  }, [requestFailed]);
 
   // The name filter applies after a short pause in typing.
   useEffect(() => {
@@ -422,20 +423,16 @@ function MessageList({ messages, conversation, viewer, t, timeZone, latest, foll
   messages: Message[]; conversation: Conversation; viewer: string; t: MessagesCopy; timeZone: string; latest: boolean; follow: number;
 }) {
   const list = useRef<HTMLOListElement>(null);
-  const nearLatest = useRef(true);
-  // While the reader is up in the history, the loaded window stays put; newer messages wait behind a pill.
-  const [shown, setShown] = useState(messages);
+  // Scrolling back holds the current window. Sending a reply follows the newest page again.
+  const [held, setHeld] = useState<{ follow: number; messages: Message[] } | null>(null);
+  const holding = latest && held?.follow === follow;
+  const shown = holding ? held.messages : messages;
   const newest = messages[0]?.sequence ?? '0';
-  const shownNewest = shown[0]?.sequence ?? '0';
-  const waiting = latest && BigInt(newest) > BigInt(shownNewest);
-  useEffect(() => {
-    if (!latest || nearLatest.current || shown.length === 0) setShown(messages);
-  }, [messages, latest, shown.length]);
-  useEffect(() => { nearLatest.current = true; setShown(messages); }, [follow]); // eslint-disable-line react-hooks/exhaustive-deps
   const shownKey = shown[0]?.sequence;
+  const waiting = holding && BigInt(newest) > BigInt(shownKey ?? '0');
   useEffect(() => {
-    if (latest && nearLatest.current && list.current) list.current.scrollTop = list.current.scrollHeight;
-  }, [latest, shownKey]);
+    if (latest && !holding && list.current) list.current.scrollTop = list.current.scrollHeight;
+  }, [latest, holding, shownKey, follow]);
   const format = useMemo(() => ({
     time: new Intl.DateTimeFormat(t.timeLocale, { hour: 'numeric', minute: '2-digit', timeZone }),
     day: new Intl.DateTimeFormat(t.timeLocale, { weekday: 'short', month: 'short', day: 'numeric', timeZone }),
@@ -463,13 +460,13 @@ function MessageList({ messages, conversation, viewer, t, timeZone, latest, foll
   }
   return <div className="tm-history">
     <ol className="tm-messages" aria-label={t.history} tabIndex={0} ref={list} onScroll={event => {
+      if (!latest) return;
       const { scrollHeight, clientHeight, scrollTop } = event.currentTarget;
-      nearLatest.current = scrollHeight - clientHeight - scrollTop <= 48;
-      if (nearLatest.current && waiting) setShown(messages);
+      const nearLatest = scrollHeight - clientHeight - scrollTop <= 48;
+      setHeld(current => nearLatest ? null : current?.follow === follow ? current : { follow, messages: shown });
     }}>{items}</ol>
     {waiting && <button type="button" className="tm-pill" onClick={() => {
-      nearLatest.current = true;
-      setShown(messages);
+      setHeld(null);
       window.requestAnimationFrame(() => { if (list.current) list.current.scrollTop = list.current.scrollHeight; list.current?.focus(); });
     }}>{t.newMessages}</button>}
   </div>;

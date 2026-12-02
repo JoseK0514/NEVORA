@@ -58,7 +58,7 @@ function unavailable(resource: Resource): Panel {
   return failure(resource.state === 'ready' ? 'read_failed' : resource.reason);
 }
 
-export function useMessagesPanel(view: MessagesView, authority: string, onClear: (reason: 'paused' | 'access' | 'session') => void) {
+export function useMessagesPanel(view: MessagesView, authority: string, onClear: (reason: 'paused' | 'access' | 'session' | 'invalid_cursor') => void) {
   const [current, setCurrent] = useState<{ view: MessagesView; state: PrivatePanelState<Panel> } | null>(null);
   const control = useRef<ReturnType<typeof createPrivateSnapshotController<Panel>> | null>(null);
   const clear = useRef(onClear);
@@ -68,7 +68,11 @@ export function useMessagesPanel(view: MessagesView, authority: string, onClear:
     const controller = createPrivateSnapshotController<Panel>(
       state => {
         if (state.paused) clear.current('paused');
-        else if (state.snapshot?.state === 'unavailable' && ['access_denied', 'module_off'].includes(state.snapshot.reason)) clear.current('access');
+        else if (state.snapshot?.state === 'unavailable') {
+          const { reason } = state.snapshot;
+          if (reason === 'invalid_cursor') clear.current(reason);
+          else if (reason === 'access_denied' || reason === 'module_off') clear.current('access');
+        }
         setCurrent({ view, state });
       },
       signal => loadPanel(view, authority, signal),

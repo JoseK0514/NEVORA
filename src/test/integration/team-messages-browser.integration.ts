@@ -125,6 +125,45 @@ it('lets an Owner and Employee find Team messages and exchange a private reply o
         await stats().getByText(reply, { exact: true }).waitFor({ timeout: 25000 });
         record('Employee found messages from More, the thread was marked read on opening, and the Employee replied to the Owner');
 
+        const history = stats().getByRole('list', { name: 'Message history', exact: true });
+        const longMessage = Array.from({ length: 32 }, (_, index) => `History fixture line ${index + 1}`).join('\n');
+        const ownerReply = stats().getByLabel('Your message', { exact: true });
+        const historySend = owner.waitForRequest((request: { url(): string; postDataJSON(): { kind?: string } | null }) =>
+          request.url().endsWith('/api/conversations/commands') && request.postDataJSON()?.kind === 'SEND');
+        await ownerReply.fill(longMessage);
+        await ownerReply.press('Control+Enter');
+        const { conversationId } = (await historySend).postDataJSON();
+        await history.getByText('History fixture line 32', { exact: false }).waitFor();
+        await expect.poll(() => history.evaluate((element: HTMLElement) => element.scrollTop)).toBeGreaterThan(48);
+        await history.evaluate((element: HTMLElement) => { element.scrollTop = 0; });
+        const newMessage = 'Arrived while reading earlier messages · ' + engine;
+        const sent = await employee.evaluate(async ({ conversationId, newMessage }: { conversationId: string; newMessage: string }) => {
+          const post = (path: string, data: unknown) => fetch(path, {
+            method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Nevora-Conversation': '1' },
+            body: JSON.stringify(data),
+          });
+          const inbox = await post('/api/conversations/query', { kind: 'INBOX', cursor: null, archived: false });
+          const { authority, conversations } = await inbox.json();
+          const conversation = conversations.find((item: { id: string }) => item.id === conversationId);
+          if (!conversation) return 'conversation_unavailable';
+          const response = await post('/api/conversations/commands', {
+            kind: 'SEND', authority, conversationId, membershipEpoch: conversation.membershipEpoch,
+            expectedRevision: conversation.revision, operationId: crypto.randomUUID(), messageId: crypto.randomUUID(), body: newMessage,
+          });
+          return (await response.json()).status;
+        }, { conversationId, newMessage });
+        expect(sent).toBe('committed');
+        await owner.evaluate(() => window.dispatchEvent(new Event('focus')));
+        const showNew = stats().getByRole('button', { name: 'New messages ↓', exact: true });
+        await showNew.waitFor();
+        expect(await history.getByText(newMessage, { exact: true }).count()).toBe(0);
+        expect(await history.evaluate((element: HTMLElement) => element.scrollTop)).toBe(0);
+        await showNew.focus();
+        await owner.keyboard.press('Enter');
+        await history.getByText(newMessage, { exact: true }).waitFor();
+        await expect.poll(() => history.evaluate((element: HTMLElement) => document.activeElement === element)).toBe(true);
+        record('Incoming messages preserve the reading position until the Owner reveals them with the keyboard');
+
         for (const width of [320, 390, 768, 1440]) {
           await employee.setViewportSize({ width, height: 910 });
           expect(await mobile.evaluate((node: HTMLElement) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
