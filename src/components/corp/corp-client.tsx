@@ -39,7 +39,7 @@ function samePlace(a: string, b: string) {
 
 /** A back link that behaves like Back (P6): when the page it names is the previous entry, it goes back in history, so no
  * new entry is added (no swipe-back loop) and the browser restores that page's scroll. Otherwise it is an ordinary link. */
-export function CorpBackLink({ href, className, children, label }: { href: string; className?: string; children: ReactNode; label?: string }) {
+export function CorpBackLink({ href, className, children, label, waits }: { href: string; className?: string; children: ReactNode; label?: string; waits?: boolean }) {
   const matchesVisit = useContext(BackLinkHistoryMatch);
   const finderVisit = useFinderReturn(), lang = usePortalLang(), router = useContext(AppRouterContext);
   const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
@@ -53,7 +53,7 @@ export function CorpBackLink({ href, className, children, label }: { href: strin
   };
   // Gap closure (Nov 23, 2026): the back link sits in every page's title bar, so it prefetches on intent; on sight it fetched
   // the parent page again after each access renewal (6 reads a minute on Payroll export).
-  return <NavigationLink className={className} href={finderVisit?.origin ?? href} aria-label={finderVisit ? finderBackLabel(lang) : label} onClick={onClick} intent="auto">{finderVisit ? <><CaretLeftIcon className="c-ic" size={20} weight="bold" aria-hidden="true" />{finderBackLabel(lang)}</> : children}</NavigationLink>;
+  return <NavigationLink className={className} href={finderVisit?.origin ?? href} aria-label={finderVisit ? finderBackLabel(lang) : label} onClick={onClick} intent="auto" waits={waits}>{finderVisit ? <><CaretLeftIcon className="c-ic" size={20} weight="bold" aria-hidden="true" />{finderBackLabel(lang)}</> : children}</NavigationLink>;
 }
 
 /** The error card's "Try again": refreshes the current page's server data. */
@@ -111,6 +111,9 @@ const OWNER: Record<string, Shape> = {
   updates: { title: "Updates", parts: [SEG, card({ rows: 3 })] },
   exports: { title: "Time exports", narrow: true, parts: [card({ head: true, lines: [20, 13], button: true }), card({ rows: 3 })] },
   profile: { parts: [card({ rows: 2, avatar: true }), card({ rows: 4, one: true })] },
+  // Owner Profile waiting states (Dec 1, 2026): Edit profile and Change password, each a single narrow card of fields.
+  "profile-edit": { narrow: true, parts: [card({ rows: 5, one: true })] },
+  password: { narrow: true, parts: [card({ rows: 3, one: true, button: true })] },
   // An Owner's or Manager's own pay statements.
   mypay: { parts: [card({ head: true, lines: [20, 13] }), card({ head: true, rows: 2 })] },
 };
@@ -130,6 +133,9 @@ const EMPLOYEE: Record<string, Shape> = {
   availability: { title: "Availability", sub: true, parts: [card({ head: true, rows: 7, one: true })] },
   exchange: { title: "Shift requests", parts: [SEG, card({ rows: 3 })] },
   profile: { parts: [card({ rows: 1, avatar: true }), card({ rows: 4, one: true })] },
+  // An Employee's own contact details (Edit) and password.
+  "profile-edit": { narrow: true, parts: [card({ rows: 2, one: true, button: true })] },
+  password: { narrow: true, parts: [card({ rows: 3, one: true, button: true })] },
 };
 const FALLBACK: Shape = { parts: [card({ head: true, lines: [20, 13] }), card({ rows: 4 })] };
 

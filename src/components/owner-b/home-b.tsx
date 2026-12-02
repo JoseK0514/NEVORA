@@ -532,7 +532,7 @@ function DayChart({ shifts, timeZone, observedAt, w, onSelectHour }: { shifts: T
     <div ref={chartRef} className="staff-chart"><div className="staff-chart__in" style={{ "--n": day.hours.length } as CSSProperties}>
     <div className="b-tdy-bars" role="group" style={{ "--n": day.hours.length } as CSSProperties}
       aria-label={c.byHour}>
-      {day.hours.map(hour => <button key={hour.at} type="button" className="staff-hour" data-state={hour.state} aria-label={`${hourText(hour.at)} · ${hour.people} ${hour.people === 1 ? c.person : c.personMany}`} onClick={() => onSelectHour(hour.at)}><i aria-hidden="true" style={{height: `${Math.max(6, Math.round(hour.people / max * 100))}%`}} /></button>)}
+      {day.hours.map(hour => <button key={hour.at} type="button" className="staff-hour" data-state={hour.state} aria-label={`${hourText(hour.at)}${hour.state === "now" ? ` · ${c.now}` : ""} · ${hour.people} ${hour.people === 1 ? c.person : c.personMany}`} onClick={() => onSelectHour(hour.at)}><i aria-hidden="true" style={{height: `${Math.max(6, Math.round(hour.people / max * 100))}%`}} /></button>)}
     </div>
     <div ref={labelsRef} className="b-tdy-l" aria-hidden="true" style={{ "--n": day.hours.length } as CSSProperties}>
       {day.hours.map((hour, index) => <span key={hour.at} data-state={hour.state}>{hour.state === "now" ? c.now

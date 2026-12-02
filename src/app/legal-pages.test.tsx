@@ -2,7 +2,7 @@ import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, rs } from '@rstest/core';
 
-rs.mock("next/link", () => ({ default: ({ href, children, ...props }: ComponentProps<"a">) => createElement("a", { href, ...props }, children) }));
+rs.mock("next/link", () => ({ default: ({ href, children, ...props }: ComponentProps<"a">) => createElement("a", { href, ...props }, children), useLinkStatus: () => ({ pending: false }) }));
 rs.mock("next/image", () => ({ default: () => null }));
 rs.mock("next/navigation", () => ({ notFound: () => { throw new Error("NEXT_NOT_FOUND"); } }));
 rs.mock("@/components/brand-mark", () => ({ BrandMark: () => null, BrandWordmark: () => null }));

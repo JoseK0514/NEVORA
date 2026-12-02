@@ -4,10 +4,10 @@ import "./team-forms.css";
 import Link from "next/link";
 import { usePortalLang } from "@/lib/i18n/portal-lang";
 import { TEAM_COPY } from "@/components/team-copy";
-import { useId, useState, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/ssr/CaretDown";
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/ssr/CaretLeft";
-import { phoneInput, phoneTyping } from "./phone";
+import { phoneCaret, phoneEdit, phoneTyping } from "./phone";
 import { normalizePhoneNumber } from "@/lib/phone";
 
 /* Team forms on the corporate kit (boards O-AddEmployee, O-AddEmployeePay, O-EditEmployee). Presentation only: every
@@ -41,12 +41,24 @@ export function PhoneField({ id, name, defaultValue = "", required, autoComplete
   const [legacy] = useState(() => preserveLegacy && defaultValue.trim() !== "" && normalizePhoneNumber(defaultValue) === null ? defaultValue : null);
   const [value, setValue] = useState(() => legacy ?? phoneTyping(defaultValue));
   const unchangedLegacy = legacy !== null && value === legacy;
-  return <input id={id} className="c-in" name={name} type="tel" inputMode="tel" autoComplete={autoComplete} enterKeyHint={enterKeyHint} value={value} required={required && !unchangedLegacy}
+  // Owner Profile inspection (Dec 1, 2026): reformatting replaces the whole value, which sends the caret to the end; put it
+  // back after the same digit, so a correction in the middle of a number stays in the middle.
+  const input = useRef<HTMLInputElement>(null), caretDigits = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const field = input.current, digits = caretDigits.current;
+    caretDigits.current = null;
+    if (!field || digits === null || document.activeElement !== field) return;
+    const at = phoneCaret(field.value, digits);
+    field.setSelectionRange(at, at);
+  }, [value]);
+  return <input ref={input} id={id} className="c-in" name={name} type="tel" inputMode="tel" autoComplete={autoComplete} enterKeyHint={enterKeyHint} value={value} required={required && !unchangedLegacy}
     placeholder="(787) 555-0123" maxLength={14} pattern={unchangedLegacy ? undefined : String.raw`\(\d{3}\) \d{3}-\d{4}`} title={t.phoneTitle} data-missing={missing}
     onChange={event => {
       const next = event.target.value;
       // Only a real deletion may remove an adjacent digit; pasting the same raw number keeps every digit.
-      const formatted = phoneInput(next, value, (event.nativeEvent as InputEvent).inputType);
+      const edit = phoneEdit(next, value, (event.nativeEvent as InputEvent).inputType, event.target.selectionStart);
+      const formatted = edit.value;
+      caretDigits.current = edit.digitsBefore;
       const restoredLegacy = legacy !== null && formatted !== "" && formatted === phoneTyping(legacy);
       setValue(restoredLegacy ? legacy : formatted);
     }} />;

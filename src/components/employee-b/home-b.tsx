@@ -149,13 +149,16 @@ function Figures({week, payday, worked, lang}: {week: HomeWeek | null; payday?: 
   // DEC1 (Jose, Nov 23, 2026; each fact once): the band leaves the shift to the shift card right under it, so its figures
   // are the two things nothing else on Home says, hours worked and payday. Each figure's link is named by its visible text.
   const items: BLiveItem[] = [];
+  // Round 4 review (Dec 1, 2026): before the first punch of the week the figure read "0 min of 59.5 h", minutes against
+  // hours, which looked like an error. Nothing worked yet reads in the same unit as the scheduled total.
+  const workedText = worked === 0 ? '0 h' : worked === null ? '' : compactDuration(worked * 60);
   // Phase 4 (EM-007): the figure and its caption read as one sentence ("17 h of 56 h", "worked this week"). Worked time
   // reads as the Time tab writes it ("43 h 34"); the scheduled total stays in hours.
   // Phase 8 (review C, row 11): under 360px the figure stands alone and "of 56 h this week" is the line under it, so the
   // figure clears the tile's divider (employee-b-work.css shows one of the two lines).
-  if (worked !== null && scheduled) items.push({label: t.hours, value: compactDuration(worked * 60), small: `\u00a0${t.ofHours(hoursNumber(scheduled))}`,
+  if (worked !== null && scheduled) items.push({label: t.hours, value: workedText, small: `\u00a0${t.ofHours(hoursNumber(scheduled))}`,
     meta: <><span className="eb-of-w">{t.workedThisWeek}</span><span className="eb-of-n">{lang === 'es' ? keepWhole(t.ofHoursThisWeek(hoursNumber(scheduled))) : t.ofHoursThisWeek(hoursNumber(scheduled))}</span></>, href: '/app/my-time'});
-  else if (worked !== null) items.push({label: t.hours, value: compactDuration(worked * 60), meta: t.workedThisWeek, href: '/app/my-time'});
+  else if (worked !== null) items.push({label: t.hours, value: workedText, meta: t.workedThisWeek, href: '/app/my-time'});
   else if (scheduled !== null) items.push({label: t.hours, value: `${hoursNumber(scheduled)} h`, meta: t.scheduledThisWeek, href: '/app/schedule'});
   // Phase 4 (EM-007): one format for the date at every width ("Fri, Nov 20"), as on Pay, and how far off it is.
   if (payday && week) items.push({label: lang === 'es' ? <HomeLabel label={t.scheduledPayday} compact={t.scheduledPaydayCompact}/> : t.scheduledPayday, value: shortDay(payday, lang),

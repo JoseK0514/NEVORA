@@ -252,3 +252,6 @@ html:lang(es) .eb-sofar > [aria-hidden="true"] { white-space: nowrap; }
 @media (width < 360px) {
   html:not(.nv-any-lang)[data-text-step="200"] #b-hours-now > .b-card__h { flex-wrap: wrap; }
 }
+/* Round 4 review (Dec 1, 2026): the timecard link sits inside a sentence, so it was only as tall as its line. Padding on an
+ * inline link grows its touch area to 44px without moving the text around it. */
+.eb-tap-link { padding-block: 14px; }
