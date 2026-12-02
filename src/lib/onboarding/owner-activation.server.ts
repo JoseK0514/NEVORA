@@ -18,6 +18,7 @@ import {tryAcquireInvitationPasswordWork} from '../auth/invitations/admission.se
 import {connectBootstrap} from './provisioning/connection.server';
 import type {BootstrapConnector} from './provisioning/provider';
 import type {ProvisionedResource} from './provisioning/model';
+import {newCompanyEarlyGraceStatement} from '../clocker/new-company-grace';
 
 export type BootstrapRedirect={state:'ready';operationId:string;url:string;expiresAt:string}|{state:'pending';operationId:string;pollAfterMs:number}|{state:'invalid'|'unavailable'}|{state:'limited';retryAfterMs:number}|{state:'outcome_unknown';operationId:string};
 export type OwnerActivationResult={state:'activated';employeeId:string;nextAction:'SIGN_IN'}|{state:'invalid'|'conflict'|'limited'|'unavailable';passwordReason?:PasswordRejection}|{state:'outcome_unknown';operationId:string};
@@ -85,7 +86,17 @@ export async function activateInitialOwner(binding:WorkspaceBinding,value:unknow
   // credential and receipt without changing the function's lock order.
   attempted=true;const results=await executor.transaction([statement(hash),{text:`SELECT (CASE WHEN EXISTS(SELECT 1 FROM public.workspaces WHERE singleton AND active AND id=$1 AND name=$2 AND updated_at::text=$3) THEN '1' ELSE 'owner_password_context_changed' END)::integer`,values:[r.id,subjects[0].companyName,subjects[0].workspaceVersion]}],signal);
   const committed=results[0]?.[0] as {state:string;employee_id:string|null}|undefined;
-  if(committed?.state==='activated')return {state:'activated',employeeId:committed.employee_id!,nextAction:'SIGN_IN'};
+  if(committed?.state==='activated'){
+   // Dec 2, 2026: the new company's first active Owner gets the 10-minute early clock-in allowance (version 1, audited
+   // by the table's trigger). Best effort after the activation commits: a failure leaves the allowance at 0, which the
+   // Owner can change in time clock setup, and never blocks activation. An existing setting is kept. A failure is
+   // recorded on the server with the database error code only (no company, person or SQL text).
+   await executor.query(newCompanyEarlyGraceStatement(r.id,committed.employee_id!)).catch((error:unknown)=>{
+    const code=error&&typeof error==='object'&&'code'in error&&/^[0-9A-Z]{5}$/.test(String(error.code))?String(error.code):'unknown';
+    console.warn('owner_activation_default_grace_failed',{code});
+   });
+   return {state:'activated',employeeId:committed.employee_id!,nextAction:'SIGN_IN'};
+  }
   return {state:committed?.state==='conflict'?'conflict':'invalid'};
  }catch(error){const code=error&&typeof error==='object'&&'code'in error?String(error.code):'';return attempted&&(!/^[0-9A-Z]{5}$/.test(code)||code.startsWith('08'))?{state:'outcome_unknown',operationId:value.operationId.toLowerCase()}:{state:'unavailable'};}
  finally{release?.();}

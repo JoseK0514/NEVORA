@@ -68,7 +68,7 @@ it('a LOCATIONS grant with no locations shows nothing',async()=>{
  expect(await views(manager)).toMatchObject({shiftPeople:[],floor:[],clockedIn:0});
 });
 
-it('shows a live punch with no captured match on the floor without attaching it to a shift',async()=>{
+it('counts a live punch with no captured match, made before the start, as clocked in for the running shift (Dec 2 rule)',async()=>{
  await f.q(`INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id)
    VALUES('r4-early','Fictional','Early','r4-early','EMPLOYEE','loc-1');
   WITH timing AS (
@@ -88,7 +88,7 @@ it('shows a live punch with no captured match on the floor without attaching it 
  const v=await views(owner);
  expect(v).toMatchObject({floor:expect.arrayContaining(['r4-early']),clockedIn:3});
  expect(v.today).toMatchObject({shifts:expect.arrayContaining([
-  expect.objectContaining({id:'r4-early-shift',status:'not_clocked_in',firstClockInAt:null}),
+  expect.objectContaining({id:'r4-early-shift',status:'clocked_in',late:false,firstClockInAt:expect.any(String)}),
  ])});
 });
 
