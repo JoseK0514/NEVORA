@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "date": "2026-12-02",
   "scope": "Development web source only. Module availability and hosted services require separate acceptance. Native and production deployment are separate.",
-  "sourceSha": "bd501f4d9afffeb65d5f0ce1c9b6479a54246d64",
-  "applicationHash": "fdd0357b15dadab6089702717f3ff4895dfaa69632bbd732880d423409e4d17f",
+  "sourceSha": "4b48195733fadd64ed76322919b0c6af7bc8e8ba",
+  "applicationHash": "96312bdb8af27b6bbb1e08c3ee949891f8a30e5642531f10b66e6dd29356eebf",
   "sourceIndex": {
     "path": "docs/guides/web/sources.json",
     "sha256": "11e7e3865b4f123805c664967ef91d2e050caa3e85fe0fbfe6000a7842176b56"
@@ -131,11 +131,11 @@
         },
         {
           "path": "src/components/payroll-period-close.tsx",
-          "sha256": "711a46ba42cd0272e331f6cf328b38356e8447b87dfb2d79d6c4ed9137b1ce14"
+          "sha256": "5447bc8e6e8d7f909c01dae1f0d932474982ccb50234f84cc8582fb94852286f"
         },
         {
           "path": "src/components/period-close-history.tsx",
-          "sha256": "94544252607601a3631d505a11e02f7930c7af483d5af6cfcacd05734ff1557a"
+          "sha256": "2e649e2b418c931e35afc8b9db42d70b8adc7a42e2ac7bbc050f12c7b0a6de4d"
         },
         {
           "path": "docs/handoffs/2026-11-16-backend-phase5-claude-contract-index.json",
@@ -264,7 +264,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/owner.pdf",
-        "sha256": "c90e0227eaa8472732194ef760a967bad04bf649bf3bee898bc90362fb8d01ed",
+        "sha256": "b43107b9b3dcf63d1c1a330d32abd26012ba435e4ccbc60907762017fad57433",
         "pageCount": 11
       }
     },
@@ -350,11 +350,11 @@
         },
         {
           "path": "src/components/payroll-period-close.tsx",
-          "sha256": "711a46ba42cd0272e331f6cf328b38356e8447b87dfb2d79d6c4ed9137b1ce14"
+          "sha256": "5447bc8e6e8d7f909c01dae1f0d932474982ccb50234f84cc8582fb94852286f"
         },
         {
           "path": "src/components/period-close-history.tsx",
-          "sha256": "94544252607601a3631d505a11e02f7930c7af483d5af6cfcacd05734ff1557a"
+          "sha256": "2e649e2b418c931e35afc8b9db42d70b8adc7a42e2ac7bbc050f12c7b0a6de4d"
         },
         {
           "path": "docs/handoffs/2026-11-16-backend-phase5-claude-contract-index.json",
@@ -399,7 +399,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/manager-lead.pdf",
-        "sha256": "9fbc441478ba4dcfee778267417ef1cc29143da71ffe00f631ea3635b0456b6b",
+        "sha256": "0d06ddf6141e340acb75137f02d2eaa3a35da979c59e60377fbcfe0a5fe665cd",
         "pageCount": 5
       }
     },
@@ -518,7 +518,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/employee.pdf",
-        "sha256": "eca0ce40abeaa3a22ad3345e245aacb2a95a0ae447b0d48285feff24ff4b0312",
+        "sha256": "3b3df4444a765cfa6588d58b784f61cfbf510ba9274371acfcec36dfff062fd1",
         "pageCount": 4
       }
     },
@@ -693,7 +693,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/rondo.pdf",
-        "sha256": "9dea6bd9a352488dc72840120fcd31c22062f44f9bcfe5bda92309c12f15497c",
+        "sha256": "3f43138d02d1a033d397ba93d159144ace357a5e858091bb7b25b0988121a492",
         "pageCount": 5
       }
     },
@@ -956,7 +956,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/developer.pdf",
-        "sha256": "8683ef3a9c851f1218aec79e3c857a856df1df5f73b791268e112f3fda66a2bf",
+        "sha256": "0ef9c9a1faddd59033f3c4e2c3e0ab7a5117d523c544afa6b6cbdd729aadddb1",
         "pageCount": 7
       }
     },
@@ -1159,7 +1159,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/operations.pdf",
-        "sha256": "b9512f009105b530df6d2efa7ff79290ceadfb021a681a103ba7d51b1c92b76d",
+        "sha256": "42161df28399d19cc47cafdbb611818ebcbdc758509a96090f11c4f4f92a79a6",
         "pageCount": 7
       }
     }
