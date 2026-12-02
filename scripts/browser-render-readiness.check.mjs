@@ -32,7 +32,7 @@ for(const engine of ['chromium','webkit']){
    await page.evaluate(()=>{document.querySelector('section').style.opacity='';document.querySelector('section').style.animation='entrance 1s linear infinite';});
    await assert.rejects(waitForControlPaint(paint,100),/Timeout|original deadline/,'Infinite motion never becomes accepted paint');
    result.observations.push({phase:'Real ancestor motion blocks measurement; completion preserves21:1; permanent opacity and infinite motion remain refused',paintSettled});
-   await page.setContent('<style>@keyframes moving{from{transform:translateY(24px)}to{transform:translateY(0)}}button{animation:moving 1s linear both paused}@media(prefers-reduced-motion:reduce){button{animation-duration:1ms}}</style><section data-calendar-setting><button>Copy calendar link</button><p role="status" tabindex="-1">Link created.</p></section>');
+   await page.setContent('<style>@keyframes moving{from{transform:translateY(24px)}to{transform:translateY(0)}}button{animation:moving 1s linear both paused}@media(prefers-reduced-motion:reduce){button{animation-duration:1ms}}</style><section data-calendar-setting><button><span class="b-busy__idle">Copy calendar link</span><span aria-hidden="true" hidden>Saving your calendar request…</span></button><p role="status" tabindex="-1">Link created.</p></section>');
    await page.evaluate(()=>{window.fixtureClicks=0;document.querySelector('button').addEventListener('click',()=>window.fixtureClicks++);});
    let settled=false;const waiting=waitForCalendarCopyReady(page,'Link created.','notice').then(()=>{settled=true;});
    const render=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));

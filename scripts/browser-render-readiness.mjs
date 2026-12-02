@@ -34,7 +34,9 @@ export async function waitForCalendarCopyReady(page, noticeText, focusTarget) {
   const ready = await page.waitForFunction(({text, focusTarget}) => {
     const root = [...document.querySelectorAll('.b-screen:has(#b-calendar-title), [data-calendar-setting]')].find(element => element.getClientRects().length > 0);
     const notice = [...(root?.querySelectorAll('[role="status"]') ?? [])].find(element => element.textContent === text);
-    const copy = [...(root?.querySelectorAll('button') ?? [])].find(element => element.textContent === 'Copy calendar link');
+    // BButton keeps its hidden busy label in the DOM to avoid shifting the button's width.
+    const copy = [...(root?.querySelectorAll('button') ?? [])].find(element =>
+      (element.querySelector('.b-busy__idle:not([data-b-off])')?.textContent ?? element.textContent) === 'Copy calendar link');
     const onCopy = copy === document.activeElement;
     const onNotice = notice === document.activeElement;
     const focusReady = focusTarget === 'copy' ? onCopy : focusTarget === 'notice' ? onNotice : onCopy || onNotice;
