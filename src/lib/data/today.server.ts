@@ -62,7 +62,7 @@ SELECT jsonb_build_object('observedAt',o.at,'expiresAt',(SELECT expires_at FROM 
   'peopleWithPins',(SELECT count(*) FROM employees e JOIN employee_clocker_pins p ON p.employee_id=e.id AND p.workspace_id=$1 WHERE e.active AND e.primary_location_id IN(SELECT id FROM scope)),
   'paySchedule',$5::text[] IS NULL AND EXISTS(SELECT 1 FROM payroll_setting_revisions ps WHERE ps.workspace_id=$1 AND ps.effective_from<=d.today)),
  'shifts',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',s.id,'employeeId',s."employeeId",'employeeName',s."employeeName",'locationId',s."locationId",
-   'locationName',s."locationName",'positionName',s."positionName",'date',s.date,'startAt',s.start_at,'endAt',s.end_at) ORDER BY s.start_at,s.id) FROM shift_rows s),'[]'::jsonb),
+   'locationName',s."locationName",'positionName',s."positionName",'positionId',s.position_id,'date',s.date,'startAt',s.start_at,'endAt',s.end_at) ORDER BY s.start_at,s.id) FROM shift_rows s),'[]'::jsonb),
  'entries',COALESCE((SELECT jsonb_agg(x ORDER BY x."clockInAt",x.id) FROM entry_rows x),'[]'::jsonb)) AS snapshot
 FROM observed o CROSS JOIN day d`;
 

@@ -4,6 +4,7 @@
   .cv__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--b-space-12, 12px); }
   :is(#c-root, html) body .cv__head h2 { margin: 0 !important; font-size: var(--b-fs-title, 1.25rem) !important; line-height: 1.3 !important; font-weight: 700 !important; letter-spacing: -0.01em; text-wrap: balance; }
   .cv__head p { margin: 2px 0 0; color: var(--b-grey, #6A7176); }
+  .cv__head p.cv__note { margin-top: var(--b-space-8, 8px); color: var(--b-ink2, #3F464B); }
   .cv__x { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--b-quiet, #F0F2F3); color: var(--b-ink, #111517); cursor: pointer; }
   .cv__x svg { width: 18px; height: 18px; }
   .cv__state, .cv__error { margin: 0; color: var(--b-ink2, #3F464B); }

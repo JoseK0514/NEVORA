@@ -32,3 +32,13 @@
 
 .staff-inspection .b-row { padding-inline: 0 !important; }
 .staff-inspection__actions .b-btn { white-space: normal !important; text-align: center; }
+
+/* Finding 14 (Dec 2, 2026): who can cover the rest of a shift opens inside the person's sheet, under its Back and Close,
+ * so the list sits on the sheet's own inset (no second padding) and keeps the list's own paragraph spacing. */
+.staff-inspection--cover .cv { padding: var(--b-space-12) 0 0; }
+.staff-inspection--cover .cv p { margin: 0 !important; }
+.staff-inspection--cover .cv .cv__head p { margin: 2px 0 0 !important; font-size: var(--b-fs-body-sm) !important; line-height: 1.35 !important; }
+.staff-inspection--cover .cv .cv__head p.cv__note { margin-top: var(--b-space-8) !important; color: var(--b-ink2); }
+/* Wave 4: the sheet moves focus to its heading so a screen reader starts there; the heading isn't a control, so no ring
+ * (the same rule as other Direction B headings focused this way). */
+.staff-inspection h2[tabindex="-1"]:focus, .staff-inspection h2[tabindex="-1"]:focus-visible { outline: none !important; box-shadow: none !important; }

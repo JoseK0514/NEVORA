@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { unstable_rethrow } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { isAllDayRange } from "@/lib/date-utils";
 import { coverDraftShiftUrl } from "@/lib/scheduling/coverage-repair";
 import { withRosterReturn } from "@/lib/scheduling/roster-return";
@@ -66,6 +66,23 @@ function AssignmentResult({ result, lang }: { result: Assignment; lang: AccessLa
 export function CoverSheet({ seat, title, subtitle, returnTo, findHref, onClose }: {
   seat: CoverSeat; title: string; subtitle: string; returnTo: string; findHref: string; onClose: (shiftId?: string) => void;
 }) {
+  const assignedShift = useRef<string | undefined>(undefined);
+  const headingId = coverHeadingId(seat);
+  return <QuietSheet open onClose={() => onClose(assignedShift.current)} labelledBy={headingId}>
+    <CoverPanel seat={seat} title={title} subtitle={subtitle} returnTo={returnTo} findHref={findHref} onAssigned={shiftId => { assignedShift.current = shiftId; }} />
+  </QuietSheet>;
+}
+
+const coverHeadingId = (seat: CoverSeat) => `cover-${seat.date}-${seat.startTime}`;
+
+/** The who-can-cover list itself, inside a sheet: CoverSheet's for an open seat, and the not-clocked-in person's sheet
+ * for the rest of their shift (Dec 2, 2026, finding 14), which has its own Back and Close (`closeButton` false) and a
+ * line under the title (`note`). With `followScoped`, a location-limited Manager, whom this read refuses, goes on to the
+ * Find cover page, which reads within their locations. */
+export function CoverPanel({ seat, title, subtitle, returnTo, findHref, onAssigned, closeButton = true, note, followScoped }: {
+  seat: CoverSeat; title: string; subtitle: string; returnTo: string; findHref: string; onAssigned?: (shiftId: string) => void;
+  closeButton?: boolean; note?: string; followScoped?: boolean;
+}) {
   const lang = usePortalLang() === "es" ? "es" : "en";
   const t = words[lang];
   const [read, setRead] = useState<CoverRead | null>(null);
@@ -75,13 +92,21 @@ export function CoverSheet({ seat, title, subtitle, returnTo, findHref, onClose 
   const [assigned, setAssigned] = useState<Assignment | null>(null);
   const inFlight = useRef(false);
   const [saving, startSave] = useTransition();
-  const { weekStart, date, locationId, startTime, endTime } = seat;
+  const { weekStart, date, locationId, startTime, endTime, positionId } = seat;
+  const router = useRouter();
+  const scopedFollowed = useRef(false);
   useEffect(() => {
     let live = true;
-    readCoverPeopleAction({ weekStart, date, locationId, startTime, endTime }).then(result => { if (live) { setRead(result); if (result.state === "ready") setChosen(result.people[0]?.employeeId ?? ""); } },
+    readCoverPeopleAction({ weekStart, date, locationId, startTime, endTime, ...(positionId ? { positionId } : {}) }).then(result => { if (live) { setRead(result); if (result.state === "ready") setChosen(result.people[0]?.employeeId ?? ""); } },
       () => { if (live) setRead({ state: "unavailable", reason: "failed" }); });
     return () => { live = false; };
-  }, [weekStart, date, locationId, startTime, endTime]);
+  }, [weekStart, date, locationId, startTime, endTime, positionId]);
+  useEffect(() => {
+    if (!followScoped || scopedFollowed.current || read?.state !== "unavailable" || read.reason !== "scoped") return;
+    scopedFollowed.current = true;
+    router.push(findHref);
+  }, [followScoped, read, router, findHref]);
+  const following = !!followScoped && read?.state === "unavailable" && read.reason === "scoped";
   const people: CoverPerson[] = read?.state === "ready" ? read.people : [];
   const person = people.find(item => item.employeeId === chosen);
   const allDay = isAllDayRange(startTime, endTime);
@@ -92,13 +117,14 @@ export function CoverSheet({ seat, title, subtitle, returnTo, findHref, onClose 
     inFlight.current = true;
     setError("");
     const form = new FormData();
-    for (const [key, value] of Object.entries({ weekStart, employeeId: person.employeeId, locationId, date, startTime, endTime })) {
+    for (const [key, value] of Object.entries({ weekStart, employeeId: person.employeeId, locationId, date, startTime, endTime, ...(positionId ? { positionId } : {}) })) {
       form.set(key, value);
     }
     startSave(async () => {
       try {
         const result = await assignCoverSeatAction(form);
         if ("saved" in result) {
+          onAssigned?.(result.shiftId);
           setAssigned({ name: person.name, shiftId: result.shiftId, warning: result.warning });
         } else {
           const route = accessCopy(lang).route;
@@ -112,14 +138,13 @@ export function CoverSheet({ seat, title, subtitle, returnTo, findHref, onClose 
       }
     });
   }
-  const headingId = `cover-${date}-${startTime}`;
+  const headingId = coverHeadingId(seat);
   const problemId = headingId + "-problem";
-  return <QuietSheet open onClose={() => onClose(assigned?.shiftId)} labelledBy={headingId}>
-    <div className="cv">
-      <header className="cv__head"><div><h2 id={headingId}>{title}</h2><p>{subtitle}</p></div>
-        <CoverClose label={t.close} /></header>
+  return <div className="cv">
+      <header className="cv__head"><div><h2 id={headingId}>{title}</h2><p>{subtitle}</p>{note ? <p className="cv__note">{note}</p> : null}</div>
+        {closeButton ? <CoverClose label={t.close} /> : null}</header>
       {assigned ? <AssignmentResult result={assigned} lang={lang} /> : <>
-        {!read ? <p className="cv__state" role="status">{t.loading}</p>
+        {!read || following ? <p className="cv__state" role="status">{t.loading}</p>
           : read.state !== "ready" ? <div className="cv__state" role="alert">{t.failed} <Link href={findHref}>{t.more}</Link></div>
           : !people.length ? <div className="cv__state" role="status">{allDay ? t.wholeDayEmpty : t.none} <Link href={allDay ? hoursHref : findHref}>{allDay ? t.setHours : t.more}</Link></div>
           : <fieldset className="cv__list" disabled={saving || unconfirmed} aria-describedby={error || unconfirmed ? problemId : undefined}><legend className="cv__cap">{t.available}</legend>
@@ -143,6 +168,5 @@ export function CoverSheet({ seat, title, subtitle, returnTo, findHref, onClose 
         {unconfirmed ? null : person && allDay ? <Link className="b-btn b-btn--teal b-btn--full" href={hoursHref}>{t.setHours}</Link> : person ? <button type="button" className="b-btn b-btn--teal b-btn--full" onClick={assign} disabled={saving} aria-busy={saving || undefined} aria-describedby={error ? problemId : undefined}>
           {saving ? t.assigning : t.assign(first(person.name))}</button> : null}
       </>}
-    </div>
-  </QuietSheet>;
+    </div>;
 }

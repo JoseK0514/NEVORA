@@ -192,3 +192,20 @@ describe("parseToday", () => {
     expect(parseToday("x").state).toBe("unavailable");
   });
 });
+
+// Finding 14 (Dec 2, 2026): the published position travels with each shift, so cover asks for the same position; a read
+// without it (older servers, previews) still parses.
+it('carries an optional position id through the projection and the browser check', () => {
+  const observedAt = "2026-12-02T20:00:00.000Z";
+  const source = { observedAt, expiresAt: "2026-12-02T20:01:00.000Z", timeZone: "America/Puerto_Rico", today: "2026-12-02", entries: [], shifts: [
+    { id: "a", employeeId: "E-a", employeeName: "Fictional A", locationId: "L1", locationName: "Main", positionName: "Barista", positionId: "pos-1", date: "2026-12-02", startAt: "2026-12-02T18:00:00.000Z", endAt: "2026-12-02T23:00:00.000Z" },
+    { id: "b", employeeId: "E-b", employeeName: "Fictional B", locationId: "L1", locationName: "Main", positionName: null, positionId: null, date: "2026-12-02", startAt: "2026-12-02T18:00:00.000Z", endAt: "2026-12-02T23:00:00.000Z" },
+  ] };
+  const today = projectToday(source);
+  if (today.state !== "ready") throw new Error("unavailable");
+  expect(today.shifts.map(shift => shift.positionId)).toEqual(["pos-1", undefined]);
+  expect(parseToday(JSON.parse(JSON.stringify(today))).state).toBe("ready");
+  expect(projectToday({ ...source, shifts: [{ ...source.shifts[0], positionId: 7 }] }).state).toBe("unavailable");
+  const { positionId: _drop, ...older } = today.shifts[0];
+  expect(parseToday(JSON.parse(JSON.stringify({ ...today, shifts: [older], missed: [] }))).state).toBe("ready");
+});

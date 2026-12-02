@@ -118,7 +118,11 @@ export function WhosWorkingView({ monitor, today, refreshing = false, todayRefre
     </CorpBody></CorpCard> : null}
     {late.length ? <CorpCard id="who-late" label={headed(ATTENDANCE_WORDS.notClockedIn, late.length)}><ul className="c-rows" aria-label={ATTENDANCE_WORDS.notClockedIn}>{late.map(shift => <li key={shift.id}>
       <CorpRow onClick={() => setSelection({employeeId: shift.employeeId})} bold title={shift.employeeName} avatar={<CorpAvatar name={shift.employeeName} initials={initials(shift.employeeName)} />}
-        detail={<BSegs parts={[t.due(clock(shift.startAt, timeZone)), places ? shift.locationName : null]} />} value={day ? lateBy(shift.startAt, day.observedAt) : undefined} valueTone="amber" chevron />
+        detail={<BSegs parts={[t.due(clock(shift.startAt, timeZone)), places ? shift.locationName : null]} />} valueTone="amber" chevron
+        /* Finding 14 (Dec 2, 2026, WCAG 2.5.3): the row opens this person's sheet, so it is named by what it shows and then
+          * the state its card title gives ("Ana Rivera Due 6:00 PM 3 h 56 min, Not clocked in"), hidden after the visible
+          * words. `late` comes from Today, so `day` is set here. */
+        value={<>{day ? lateBy(shift.startAt, day.observedAt) : null}<span className="c-sr">{`, ${ATTENDANCE_WORDS.notClockedIn}`}</span></>} />
     </li>)}</ul></CorpCard> : null}
     {none.length ? <CorpCard id="who-none" label={headed(t.missed, none.length)}><ul className="c-rows" aria-label={t.missedLabel}>{none.map(shift => <li key={shift.id}>
       <CorpRow onClick={() => setSelection({employeeId: shift.employeeId})} bold title={shift.employeeName} avatar={<CorpAvatar name={shift.employeeName} initials={initials(shift.employeeName)} />}
