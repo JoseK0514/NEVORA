@@ -25,7 +25,9 @@ it('desktop Profile includes contact context, display, device alerts and securit
  expect(html).toContain('href="/app/profile/passkeys"');expect(html).toContain('href="/app/account/delete"');expect(html).toContain('Delete my account');
  expect(html).toContain('Alerts on this device');expect(html).toContain('href="/app/profile/device-alerts?from=profile"');expect(html).toContain('href="/app/profile/password"');
  expect(html).toContain('Add shifts to your calendar');
- for(const gone of ['Sign out','Refresh details','Your information only','Create private link','Privacy Policy','Terms of Use','Edit profile'])expect(html).not.toContain(gone);
+ expect(html.match(/Sign out<\/button>/g)).toHaveLength(1);
+ expect(html.indexOf('Delete my account')).toBeLessThan(html.indexOf('Sign out'));
+ for(const gone of ['Refresh details','Your information only','Create private link','Privacy Policy','Terms of Use','Edit profile'])expect(html).not.toContain(gone);
 });
 it('Security shows only what exists: no passkey row when passkeys are off, no delete row when policies are unpublished',()=>{
  flags.passkeys=false;expect(page()).not.toContain('/app/profile/passkeys');expect(page()).toContain('Delete my account');
@@ -37,7 +39,9 @@ it('Direction B phone screen: Personal info as label-over-value rows, the langua
  expect(html).toContain('href="/app/more"');expect(html).toContain('href="/app/profile/passkeys"');expect(html).toContain('href="/app/account/delete"');expect(html).toContain('id="b-profile-account-deletion"');
  expect(html).toMatch(/lang="en" aria-pressed="true"[^>]*>English/);expect(html).toMatch(/lang="es" aria-pressed="false"[^>]*>Español/);
  expect(html).toContain('b-ico b-ico--red');expect(html.indexOf('Personal info')).toBeLessThan(html.indexOf('Language · Idioma'));expect(html.indexOf('Language · Idioma')).toBeLessThan(html.indexOf('Security'));expect(html.indexOf('Security')).toBeLessThan(html.indexOf('Delete my account'));
- for(const gone of ['Sign out','Edit profile','<input','<select'])expect(html).not.toContain(gone);
+ expect(html.match(/Sign out<\/button>/g)).toHaveLength(1);
+ expect(html.indexOf('Delete my account')).toBeLessThan(html.indexOf('Sign out'));
+ for(const gone of ['Edit profile','<input','<select'])expect(html).not.toContain(gone);
  flags.passkeys=false;expect(phone()).not.toContain('/app/profile/passkeys');
  expect(phone(false)).toContain('Security');expect(phone(false)).toContain('href="/app/profile/password"');expect(phone(false)).not.toContain('Delete my account');
  const ids=[...full().matchAll(/\sid="([^"]+)"/g)].map(match=>match[1]);expect(new Set(ids).size).toBe(ids.length);

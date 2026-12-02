@@ -12,7 +12,7 @@ import { employeeMemoChip, employeeMemoListQuery, employeeMemos, isMemoEmployeeI
 import { createMemoIntent, findMemoPeople, listMemos, listMemoTemplates } from '@/lib/employee-memos/service.server';
 import { EmployeeDirectoryFilters, EmployeeSearchInput } from '@/components/employee-directory-filters';
 import { MemoMobileHeader } from './memo-mobile-header';
-import { MemoConfirmation, MemoEditFields, MemoForm, TemplateEditFields } from './memo-form';
+import { MemoConfirmation, MemoEditFields, MemoForm, MemoSubmit, TemplateEditFields } from './memo-form';
 import './memos.css';
 
 export type MemoQuery = Record<string, string | string[] | undefined>;
@@ -245,7 +245,7 @@ async function TemplatesTab({ lang, proof, query }: { lang: AuthLang; proof: Ses
       <MemoForm lang={lang} intent={createMemoIntent(proof,'template_save',selected?.id,selected?.revision)}>
         <TemplateEditFields key={requested} lang={lang} template={selected} />
         <div className="memo-actions">
-          <button className="memo-button" type="submit">{t('Save template','Guardar plantilla')}</button>
+          <MemoSubmit className="memo-button">{t('Save template','Guardar plantilla')}</MemoSubmit>
           <Link className="memo-link" href={templatesHref} prefetch={false}>{t('Cancel','Cancelar')}</Link>
         </div>
       </MemoForm>
@@ -253,7 +253,7 @@ async function TemplatesTab({ lang, proof, query }: { lang: AuthLang; proof: Ses
         <MemoForm lang={lang} intent={createMemoIntent(proof,'template_delete',selected.id,selected.revision)}>
           <p>{t('This removes the template from the picker. Existing drafts and sent memos keep their text.','La plantilla dejará de aparecer en el selector. Los borradores y memorandos ya enviados conservarán su texto.')}</p>
           <MemoConfirmation>{t('I want to remove this template.','Quiero eliminar esta plantilla.')}</MemoConfirmation>
-          <div className="memo-actions"><button className="memo-button memo-button--danger" type="submit">{t('Remove this template','Eliminar esta plantilla')}</button></div>
+          <div className="memo-actions"><MemoSubmit className="memo-button memo-button--danger">{t('Remove this template','Eliminar esta plantilla')}</MemoSubmit></div>
         </MemoForm>
       </details>}
     </div></CorpBody>
@@ -308,8 +308,8 @@ async function CreateMemo({ lang, proof, query }: { lang: AuthLang; proof: Sessi
 
 export function ComposerButtons({ lang }: { lang: AuthLang }) {
   return <div className="memo-actions">
-    <button name="next" value="draft" className="memo-button memo-button--secondary" type="submit">{memoText(lang,'Save draft','Guardar borrador')}</button>
-    <button name="next" value={memoPreviewView} className="memo-button" type="submit">{memoText(lang,'Preview memo','Revisar memorando')}</button>
+    <MemoSubmit name="next" value="draft" className="memo-button memo-button--secondary">{memoText(lang,'Save draft','Guardar borrador')}</MemoSubmit>
+    <MemoSubmit name="next" value={memoPreviewView} className="memo-button">{memoText(lang,'Preview memo','Revisar memorando')}</MemoSubmit>
   </div>;
 }
 

@@ -6,7 +6,7 @@ import type { AuthLang } from '@/lib/auth-copy';
 import type { SessionMutationProof } from '@/lib/shift-changes/types';
 import { employeeMemoChip, employeeMemos, memoDate, memoStatus, memoText, myMemosTitle, ownerMemos, reviewMemosTitle, withEmployeeMemoList, type MemoDetail } from '@/lib/employee-memos/model';
 import { createMemoIntent } from '@/lib/employee-memos/service.server';
-import { MarkMemoViewed, MemoConfirmation, MemoEditFields, MemoForm, MemoInput } from './memo-form';
+import { MarkMemoViewed, MemoConfirmation, MemoEditFields, MemoForm, MemoSubmit, MemoInput } from './memo-form';
 import { ComposerButtons, EmployeeMemoShell, MemoLink, MemoShell, memoHref, roleLabel } from './workspace';
 
 function timecardHref(memo: MemoDetail) {
@@ -64,7 +64,7 @@ function Draft({ memo, lang, proof, preview, editable }: { memo: MemoDetail; lan
       <details className="memo-fold"><summary>{t('Discard draft','Descartar borrador')}</summary>
         <MemoForm intent={createMemoIntent(proof,'discard',memo.id,memo.revision)} lang={lang}>
           <MemoConfirmation>{t('I want to discard this draft.','Quiero descartar este borrador.')}</MemoConfirmation>
-          <div className="memo-actions"><button type="submit" className="memo-button memo-button--danger">{t('Discard this draft','Descartar este borrador')}</button></div>
+          <div className="memo-actions"><MemoSubmit className="memo-button memo-button--danger">{t('Discard this draft','Descartar este borrador')}</MemoSubmit></div>
         </MemoForm>
       </details>
     </div></CorpBody>
@@ -85,11 +85,11 @@ function Draft({ memo, lang, proof, preview, editable }: { memo: MemoDetail; lan
             <input type="hidden" name="recipientRole" value={memo.person.role} />
             <input type="hidden" name="fingerprint" value={memo.attendanceFingerprint ?? ''} />
             <p>{t('This memo will appear in the employee’s private To do list.','El memorando aparecerá en la lista privada de tareas del empleado.')}</p>
-            <label className="memo-check"><input type="checkbox" name="confirmRecipient" value="yes" required />
-              {t('I confirmed this is the right employee.','Confirmé que esta es la persona correcta.')}</label>
-            {memo.category==='attendance' && <label className="memo-check"><input type="checkbox" name="verified" value="yes" required />
-              {t('I checked the schedule, punches, reported absences and approved time off.','Revisé el horario, los ponches, las ausencias reportadas y el tiempo libre aprobado.')}</label>}
-            <div className="memo-actions"><button type="submit" className="memo-button">{t('Send memo','Enviar memorando')}</button></div>
+            <MemoConfirmation name="confirmRecipient">
+              {t('I confirmed this is the right employee.','Confirmé que esta es la persona correcta.')}</MemoConfirmation>
+            {memo.category==='attendance' && <MemoConfirmation name="verified">
+              {t('I checked the schedule, punches, reported absences and approved time off.','Revisé el horario, los ponches, las ausencias reportadas y el tiempo libre aprobado.')}</MemoConfirmation>}
+            <div className="memo-actions"><MemoSubmit className="memo-button">{t('Send memo','Enviar memorando')}</MemoSubmit></div>
           </MemoForm>}
         <div className="memo-actions"><MemoLink href={base} secondary>{t('Back to draft','Volver al borrador')}</MemoLink>
           {memo.category==='attendance' && !!memo.incidentDate && <Link className="memo-link" prefetch={false}
@@ -109,7 +109,7 @@ function OwnerActions({ memo, lang, proof }: { memo: MemoDetail; lang: AuthLang;
       {memo.state==='issued' && <>
         {memo.reviewPending && <MemoForm intent={intent('review')} lang={lang}>
           <input type="hidden" name="reviewCursor" value={memo.reviewCursor} />
-          <div className="memo-actions"><button type="submit" className="memo-button">{t('Mark reviewed','Marcar como revisado')}</button></div>
+          <div className="memo-actions"><MemoSubmit className="memo-button">{t('Mark reviewed','Marcar como revisado')}</MemoSubmit></div>
         </MemoForm>}
         {memo.replacementDraft ? <div className="memo-actions">
           <MemoLink href={ownerMemos+'/'+memo.replacementDraft} secondary>
@@ -118,7 +118,7 @@ function OwnerActions({ memo, lang, proof }: { memo: MemoDetail; lang: AuthLang;
         </div> : <details className="memo-fold"><summary>{t('Create a corrected copy','Crear una copia corregida')}</summary>
           <MemoForm intent={intent('replace')} lang={lang}>
             <p>{t('The current copy stays active until you send the replacement. Both copies remain in the employee’s history.','La copia actual seguirá activa hasta que envíes el reemplazo. Ambas copias quedarán en el historial del empleado.')}</p>
-            <div className="memo-actions"><button type="submit" className="memo-button memo-button--secondary">{t('Start replacement draft','Crear borrador de reemplazo')}</button></div>
+            <div className="memo-actions"><MemoSubmit className="memo-button memo-button--secondary">{t('Start replacement draft','Crear borrador de reemplazo')}</MemoSubmit></div>
           </MemoForm>
         </details>}
         <details className="memo-fold"><summary aria-label={withdrawLabel}><span aria-hidden="true">{withdrawLabel}</span></summary>
@@ -126,7 +126,7 @@ function OwnerActions({ memo, lang, proof }: { memo: MemoDetail; lang: AuthLang;
             <p>{t('The withdrawn memo and your reason stay in the employee’s history.','El memorando retirado y el motivo quedarán en el historial del empleado.')}</p>
             <MemoInput name="note" label={t('Reason shown to employee','Motivo visible para el empleado')} max={4000} area required />
             <MemoConfirmation>{t('I want to withdraw this memo.','Quiero retirar este memorando.')}</MemoConfirmation>
-            <div className="memo-actions"><button type="submit" className="memo-button memo-button--danger">{t('Withdraw this memo','Retirar este memorando')}</button></div>
+            <div className="memo-actions"><MemoSubmit className="memo-button memo-button--danger">{t('Withdraw this memo','Retirar este memorando')}</MemoSubmit></div>
           </MemoForm>
         </details>
       </>}
@@ -135,7 +135,7 @@ function OwnerActions({ memo, lang, proof }: { memo: MemoDetail; lang: AuthLang;
           <p>{t('Remove this copy from the recipient’s account and retain the activity for the Owner.','Retira esta copia de la cuenta del destinatario y conserva la actividad para el dueño.')}</p>
           <MemoInput name="note" label={t('Private reason','Motivo privado')} max={4000} area required />
           <MemoConfirmation>{t('I want to remove this employee’s access.','Quiero retirar el acceso de esta persona.')}</MemoConfirmation>
-          <div className="memo-actions"><button type="submit" className="memo-button memo-button--danger">{t('Remove recipient access','Retirar acceso al destinatario')}</button></div>
+          <div className="memo-actions"><MemoSubmit className="memo-button memo-button--danger">{t('Remove recipient access','Retirar acceso al destinatario')}</MemoSubmit></div>
         </MemoForm>
       </details>
     </div></CorpBody>
@@ -159,14 +159,14 @@ function EmployeeActions({ memo, lang, proof, listQuery }: {
           <p className="memo-card-copy">{t('Confirming receipt only says you received this memo. You can send a response separately.','Confirmar el recibo solo indica que recibiste este memorando. Puedes enviar una respuesta por separado.')}</p>
           <MemoForm lang={lang} intent={intent('acknowledge')}>
             <MemoListFields query={listQuery} />
-            <div className="memo-actions"><button type="submit" className="memo-button">{t('Acknowledge receipt','Confirmar recibo')}</button></div>
+            <div className="memo-actions"><MemoSubmit className="memo-button">{t('Acknowledge receipt','Confirmar recibo')}</MemoSubmit></div>
           </MemoForm>
         </div>}
         <details className="memo-fold"><summary>{t('Decline to acknowledge','Rechazar confirmación')}</summary>
           <MemoForm lang={lang} intent={intent('decline')}>
             <MemoListFields query={listQuery} />
             <p>{t('The Owner will see that you declined. A response is optional.','El dueño verá que rechazaste la confirmación. Puedes responder si deseas.')}</p>
-            <div className="memo-actions"><button type="submit" className="memo-button memo-button--secondary">{t('Decline confirmation','Rechazar la confirmación')}</button></div>
+            <div className="memo-actions"><MemoSubmit className="memo-button memo-button--secondary">{t('Decline confirmation','Rechazar la confirmación')}</MemoSubmit></div>
           </MemoForm>
         </details>
       </>}
@@ -174,7 +174,7 @@ function EmployeeActions({ memo, lang, proof, listQuery }: {
         <MemoForm lang={lang} intent={intent('respond')}>
           <MemoListFields query={listQuery} />
           <MemoInput name="note" label={t('Response to the Owner','Respuesta al dueño')} max={4000} area required />
-          <div className="memo-actions"><button type="submit" className="memo-button memo-button--secondary">{t('Submit response','Enviar respuesta')}</button></div>
+          <div className="memo-actions"><MemoSubmit className="memo-button memo-button--secondary">{t('Submit response','Enviar respuesta')}</MemoSubmit></div>
         </MemoForm>
       </details>
     </div></CorpBody>
