@@ -111,7 +111,7 @@ function Person({ person, date, placeName, returnTo, compact, row }: { person: B
   if (person.draft) more.push(w.draft);
   return <Link prefetch={false} className={`swb-p${person.draft ? " swb-p--draft" : ""}`} href={editHref(person, returnTo)} data-cover-shift={person.shiftId}>
     <BAvatar name={person.name} /><span className="swb-p__details"><span className="swb-p__name">{short}</span>
-      {ownHours ? <span className="swb-p__time">{hours.split(" – ").map(part => keepWhole(part)).join(" – ")}</span> : null}
+      {ownHours ? <span className="swb-p__time">{hours.split(" – ").map(part => keepWhole(part)).join("\u00a0– ")}</span> : null}
       {person.changed ? <BChip tone="amber">{changed}</BChip> : null}</span>
     <span className="b-sr">{`, ${more.join(", ")}`}</span></Link>;
 }
