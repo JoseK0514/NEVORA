@@ -66,10 +66,14 @@ const statusJoin = `CROSS JOIN LATERAL (SELECT
   coalesce(max(sequence) FILTER(WHERE kind IN ('response','declined')),0)>coalesce(max(sequence) FILTER(WHERE kind='reviewed'),0) AS "reviewPending",
   coalesce(max(sequence) FILTER(WHERE kind IN ('response','declined')),0)::text AS "reviewCursor"
   FROM employee_memo_events WHERE workspace_id=m.workspace_id AND memo_id=m.id) status`;
-const attendanceJoin = `LEFT JOIN LATERAL (
-  SELECT a.* FROM public.nevora_employee_memo_attendance(m.workspace_id,m.employee_id,m.incident_date,coalesce(m.issued_zone,$2)) a
-  WHERE m.category='attendance' AND m.incident_date IS NOT NULL AND m.state IN ('draft','issued')
-) attendance ON true`;
+// Guard the function call itself. PostgreSQL can start a lateral function scan
+// before it applies a WHERE filter, even when a memo has no attendance data.
+const attendanceJoin = `LEFT JOIN LATERAL jsonb_to_record(
+  CASE WHEN m.category='attendance' AND m.incident_date IS NOT NULL AND m.state IN ('draft','issued')
+    THEN (SELECT jsonb_build_object('fingerprint', facts.fingerprint, 'blocked', facts.blocked)
+      FROM public.nevora_employee_memo_attendance(m.workspace_id,m.employee_id,m.incident_date,coalesce(m.issued_zone,$2)) facts)
+  END
+) AS attendance(fingerprint text, blocked boolean) ON true`;
 
 export async function listMemos(proof: SessionMutationProof, mode: MemoReadMode, input: { employee?: string; page?: number } = {},
   executor = neonNotificationExecutor()) {
