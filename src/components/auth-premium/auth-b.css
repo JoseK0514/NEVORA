@@ -87,13 +87,14 @@
 @media (min-width: 1024px) {
   :is(#q-root, html) :is(#q-root, body) main.q-page.q-auth.q-auth:not(.q-doc) { display: grid !important; grid-template-columns: minmax(0, 600fr) minmax(0, 840fr) !important; grid-template-rows: minmax(0, 1fr) auto !important;
     min-height: 100dvh !important; padding: 0 !important; max-width: none !important; }
-  :is(#q-root, html) :is(#q-root, body) main.q-page.q-auth.q-auth:not(.q-doc) > .q-auth__brand { grid-column: 1; grid-row: 1 / span 2; position: sticky; top: 0; display: flex; flex-direction: column; justify-content: space-between; height: 100dvh; box-sizing: border-box;
+  /* Keep enlarged copy on its contrast background when it needs more than one viewport. */
+  :is(#q-root, html) :is(#q-root, body) main.q-page.q-auth.q-auth:not(.q-doc) > .q-auth__brand { grid-column: 1; grid-row: 1 / span 2; align-self: start; position: sticky; top: 0; display: flex; flex-direction: column; justify-content: space-between; min-height: 100dvh; box-sizing: border-box;
     padding: 44px 56px var(--b-space-40); background: var(--ab-band); color: var(--b-on-band); }
   :is(#q-root, html) .q-auth__brandmark { display: block; width: 134px; }
   :is(#q-root, html) .q-auth__brandmark svg { display: block; width: 134px !important; height: auto !important; }
   :is(#q-root, html) .q-auth__brandmark :is(img, span, svg) { filter: brightness(0) invert(1); }
   :is(#q-root, html) .q-auth__eyebrow { margin: 0 0 var(--b-space-12); font-size: var(--b-fs-body); font-weight: 600; color: var(--b-on-band-2); } /* Review F3 (NV-003): the band's two whites only. */
-  :is(#q-root, html) .q-auth__line { margin: 0; line-height: 1.12; font-weight: 700; letter-spacing: -0.035em; }
+  :is(#q-root, html) .q-auth__line { margin: 0; line-height: 1.12; font-weight: 700; letter-spacing: -0.035em; overflow-wrap: anywhere; }
   :is(#q-root, html) .q-auth__support { max-width: 30ch; margin: 18px 0 0; font-size: var(--b-fs-title-sm); line-height: 1.6; color: var(--b-on-band-2); }
   :is(#q-root, html) .q-auth__powered { font-size: var(--b-fs-meta); color: var(--b-on-band); }
   :is(#q-root, html) :is(#q-root, body) main.q-page.q-auth.q-auth:not(.q-doc) > .q-auth__col { grid-column: 2; grid-row: 1; align-self: center; justify-self: center; position: relative; box-sizing: border-box; width: 440px !important; max-width: calc(100% - 48px) !important;
@@ -328,7 +329,6 @@
   :is(#q-root, html) :is(#q-root, body) main.q-page.q-auth.q-auth:not(.q-doc) .q-auth__back::after { content: ""; position: absolute; inset: -2px 0; }
   /* The brand line never outweighs the form and never breaks inside a half (NV-310). */
   :is(#q-root, html) .q-auth__line { font-size: clamp(2.25rem, 3.4vw, 2.875rem) !important; }
-  :is(#q-root, html) .q-auth__half { white-space: nowrap; }
   /* Welcome's illustration lives in the brand panel (NV-197). */
   :is(#q-root, html) .q-auth__brandart img { display: block; width: 100%; max-width: 440px; height: auto; margin: 0 auto; }
   /* Sign in (Dec 1, 2026): the product line and the illustration are one group between the wordmark and the proof rows.

@@ -19,8 +19,8 @@ import { SignedOutFooter } from "./signed-out-footer";
 /* The sign-in pages' shell. Review F2 (NV-233): the retired E4 shell (AuthShell, its decorative device and mark, and
  * WorkspaceEyebrow) had no callers and is gone; QuietAuthShell is the one shell. */
 
-/** "Your week, / in one place.": the brand line breaks after its first comma, as in the approved design. Each half is
- * its own span so a narrow desktop never breaks inside one (review B4, NV-310). */
+/** "Your week, / in one place.": the brand line breaks after its first comma. At large text sizes, each half can wrap
+ * inside the panel. */
 function TwoLines({ text }: { text: string }) {
   const at = text.indexOf(", ");
   return at < 0 ? <>{text}</> : <><span className="q-auth__half">{text.slice(0, at + 1)}</span><br /><span className="q-auth__half">{text.slice(at + 2)}</span></>;

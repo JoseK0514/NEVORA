@@ -5,12 +5,28 @@ import {resolve,join} from 'node:path';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {createOwnedNextApp} from './owned-next-app';
 
+function desktopBrandGeometry() {
+ const panel = document.querySelector('.q-auth__brand');
+ const proof = panel?.querySelector('.q-auth__proof');
+ const title = panel?.querySelector('.q-auth__line');
+ if (!panel || !proof || !title) throw Error('Expected desktop brand panel, title and proof');
+ const bounds = panel.getBoundingClientRect();
+ const proofBounds = proof.getBoundingClientRect();
+ const range = document.createRange();
+ range.selectNodeContents(title);
+ return {
+  proofInside: proofBounds.height > 0 && proofBounds.bottom <= bounds.bottom + 1,
+  titleInside: [...range.getClientRects()].every(rect => rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1),
+  documentFits: document.documentElement.scrollWidth <= innerWidth + 1,
+ };
+}
+
 it('keeps one mobile Access presentation in short touch landscape and preserves unsent fields through rotation',async()=>{
  const root=process.env.NEVORA_MOBILE_ACCESS_EVIDENCE;if(!root)throw Error('Select external NEVORA_MOBILE_ACCESS_EVIDENCE');
  const evidence=join(root,'landscape');await mkdir(evidence,{recursive:true});
  const runtime=createRequire(process.env.NEVORA_PLAYWRIGHT_RUNTIME_PACKAGE??resolve('tools/ci-browser-runtime/package.json'))('playwright');
  const app=await createOwnedNextApp(evidence,{mobileAccessEnabled:true,mobileSupportEnabled:true,pinDevTypeReferences:true});
- const failures:unknown[]=[],measurements:unknown[]=[],rotations:unknown[]=[];let complete=false;
+ const failures:unknown[]=[],measurements:unknown[]=[],rotations:unknown[]=[],desktopBrand:unknown[]=[];let complete=false;
  try{
   for(const engine of ['chromium','webkit','firefox']){
    const browser=await runtime[engine].launch({headless:true});
@@ -65,8 +81,33 @@ it('keeps one mobile Access presentation in short touch landscape and preserves 
      }
     }
     await context.close();
+    if (engine === 'chromium') {
+     const desktop = await browser.newContext({serviceWorkers: 'block'});
+     try {
+      const page = await desktop.newPage();
+      for (const viewport of [{width: 1024, height: 640}, {width: 1280, height: 600}]) {
+       await page.setViewportSize(viewport);
+       for (const lang of ['en', 'es']) {
+        await desktop.addCookies([{name: 'nv-lang', value: lang, url: app.url}]);
+        for (const path of ['/login', '/forgot-access', '/reset-access', '/activate']) {
+         expect((await page.goto(app.url + path))?.status()).toBe(200);
+         await page.evaluate(async () => {
+          document.documentElement.style.fontSize = '200%';
+          await document.fonts.ready;
+         });
+         const geometry = await page.evaluate(desktopBrandGeometry);
+         const sample = {viewport, lang, path, ...geometry};
+         desktopBrand.push(sample);
+         if (!geometry.proofInside || !geometry.titleInside || !geometry.documentFits) failures.push(sample);
+        }
+       }
+      }
+     } finally {
+      await desktop.close();
+     }
+    }
    }finally{await browser.close();}
   }
   expect(failures).toEqual([]);complete=true;
- }finally{await writeFile(join(evidence,'results.json'),JSON.stringify({complete,scope:'Owned local public Access pages, native touch contexts, no submitted credentials/provider delivery',measurements,rotations,failures},null,2));await app.close();}
+ }finally{await writeFile(join(evidence,'results.json'),JSON.stringify({complete,scope:'Owned local public Access pages, native touch and desktop contexts, no submitted credentials/provider delivery',measurements,rotations,desktopBrand,failures},null,2));await app.close();}
 },360000);

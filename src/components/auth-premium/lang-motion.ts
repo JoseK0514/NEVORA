@@ -1,7 +1,6 @@
-/* The signed-out pages' language change (Jose, Dec 1, 2026: "make the English / Spanish a smooth switch"). Preserve the
- * sign-in design: opacity only, with a 0.15s exit and 0.30s enter. Motion does not move layout or block input. The words dip out, the server renders the page in the new language
- * in place (router.refresh: no reload, so typed fields, scroll and focus stay), and the words come back. The fade and
- * the refresh start together; nothing waits for the motion. Under prefers-reduced-motion nothing animates. */
+/* Fade the signed-out copy during an in-place language refresh. Use native opacity animations with the Direction B
+ * timings. The refresh starts immediately, and reduced motion skips the fade. */
+
 export const LANG_MOTION = { exit: 0.15, enter: 0.3 } as const;
 
 /** What dips: the words on the page, not the band, the panel colour, the wordmark or the language switch itself (it keeps
@@ -12,6 +11,8 @@ export const LANG_FADE_SELECTOR = [
   'main.q-auth .q-auth__foot',
 ].join(', ');
 
+const active = new Map<Element, Animation>();
+
 export function prefersReducedMotion() {
   try { return typeof window === 'undefined' || window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return true; }
 }
@@ -20,42 +21,39 @@ function targets(): Element[] {
   try { return [...document.querySelectorAll(LANG_FADE_SELECTOR)]; } catch { return []; }
 }
 
-const activeFades = new Map<Element, Animation>();
+function fadeWordsTo(opacity: 0 | 1, duration: number, easing: string): Promise<void> {
+  const samples = prefersReducedMotion() ? [] : targets()
+    .filter(element => typeof element.animate === 'function')
+    .map(element => ({ element, opacity: getComputedStyle(element).opacity }));
 
-function cancelFade(element: Element, animation: Animation) {
-  if (activeFades.get(element) !== animation) return;
-  activeFades.delete(element);
-  animation.cancel();
-}
+  // Read the current opacity before cancelling a fade so a fast refresh can reverse it without a flash.
+  for (const animation of active.values()) animation.cancel();
+  active.clear();
 
-function fade(element: Element, opacity: number, seconds: number, easing: string) {
-  const currentOpacity = getComputedStyle(element).opacity;
-  activeFades.get(element)?.cancel();
-  const animation = element.animate([{opacity: currentOpacity}, {opacity}], {
-    duration: seconds * 1000, easing, fill: 'forwards',
+  const finished = samples.map(({ element, opacity: from }) => {
+    const animation = element.animate([{ opacity: from }, { opacity }], {
+      duration: duration * 1000,
+      easing,
+      fill: 'both',
+    });
+    active.set(element, animation);
+    return animation.finished.then(() => {
+      // Let the next fade read the held exit opacity. After entry, restore the element's own CSS.
+      if (opacity === 1 && active.get(element) === animation) {
+        active.delete(element);
+        animation.cancel();
+      }
+    }, () => { /* A new language state interrupted this fade. */ });
   });
-  activeFades.set(element, animation);
-  return animation;
+  return Promise.all(finished).then(() => undefined);
 }
 
-/** Fade the old words if the browser supports motion. The language refresh starts independently. */
-export async function fadeWordsOut(): Promise<void> {
-  if (prefersReducedMotion() || typeof Element.prototype.animate !== 'function') return;
-  await Promise.all(targets().map(element =>
-    fade(element, 0, LANG_MOTION.exit, 'cubic-bezier(.215,.61,.355,1)').finished.catch(() => undefined)));
+/** The words fade out; resolves when they're out (at once under reduced motion or when there is nothing to fade). */
+export function fadeWordsOut(): Promise<void> {
+  return fadeWordsTo(0, LANG_MOTION.exit, 'cubic-bezier(0.33, 1, 0.68, 1)');
 }
 
-/** Restore the new words, including interrupted switches, and release every retained opacity effect. */
+/** Restore natural opacity once the new copy has faded in. */
 export function fadeWordsIn() {
-  const elements = new Set(targets());
-  const skipMotion = prefersReducedMotion() || typeof Element.prototype.animate !== 'function';
-  for (const [element, animation] of activeFades) {
-    if (skipMotion || !elements.has(element)) cancelFade(element, animation);
-  }
-  if (skipMotion) return;
-  for (const element of elements) {
-    const animation = fade(element, 1, LANG_MOTION.enter, 'cubic-bezier(.19,1,.22,1)');
-    const release = () => cancelFade(element, animation);
-    void animation.finished.then(release, release);
-  }
+  void fadeWordsTo(1, LANG_MOTION.enter, 'cubic-bezier(0.16, 1, 0.3, 1)');
 }
