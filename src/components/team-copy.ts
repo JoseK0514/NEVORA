@@ -3,6 +3,8 @@
  * Jose's (src/lib/action-center/present.ts, ATTENDANCE_WORDS). */
 import {ATTENDANCE_WORDS} from '@/lib/action-center/present';
 import {esTimes} from '@/components/copy-receipt-copy';
+import {STATUS_TEXT} from '@/lib/today/project';
+import {copy as timeBCopy} from '@/components/employee-b/time-b-copy';
 
 const en = {
   notClockedIn: ATTENDANCE_WORDS.notClockedIn as string,
@@ -12,6 +14,10 @@ const en = {
   onBreak: 'On break',
   offToday: 'Off today',
   starts: (time: string) => `Starts ${time}`,
+  // Dec 2, 2026 review (W1-E): a shift today that has ended. The approved attendance words (DESIGN.MD, "States, worded
+  // factually"), as Home's Today list says them.
+  finished: STATUS_TEXT.done,
+  noPunches: STATUS_TEXT.no_punches,
   show: 'Show',
   all: 'All',
   onTheClock: 'On the clock',
@@ -59,6 +65,10 @@ const es: typeof en = {
   onBreak: 'En descanso',
   offToday: 'Libre hoy',
   starts: (time: string) => `Empieza ${esTimes(time).replaceAll(' ', '\u00a0')}`,
+  // The approved Spanish: Home's hour sheet says "Turno terminado" for an ended shift (owner-b/staffing-inspection.tsx) and
+  // the employee's Time says "Sin ponches registrados" (employee-b/time-b-copy.ts).
+  finished: 'Turno terminado',
+  noPunches: timeBCopy.es.noPunchesRecorded,
   show: 'Mostrar',
   all: 'Todos',
   onTheClock: 'En turno',

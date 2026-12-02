@@ -8,7 +8,7 @@ import { DEFAULT_WORDS, lower, type WordSlots } from "@/lib/workspace-presentati
 import { ActionMenu } from "@/components/action-menu";
 import { CorpBody, CorpButtonLink, CorpCard, CorpLink, CorpPage, CorpSection, CorpTitle } from "@/components/corp/corp";
 import { EmployeeDirectoryFilters, EmployeeSearchInput } from "@/components/employee-directory-filters";
-import { TEAM_SHOWN } from "@/components/employee-directory";
+import { teamListLimit } from "@/components/employee-directory";
 import { TeamB, type TeamBPerson } from "@/components/owner-b/team-b";
 import { TeamDeskPeople } from "@/components/team-desk-people";
 import { TeamLiveProvider } from "@/components/team-live";
@@ -53,7 +53,8 @@ export function ScopedTeam({ data, query, locationId, showAll, words: wordsProp,
   const href = (employee: ScopedDirectory["employees"][number]) => `/app/employees/${encodeURIComponent(employee.id)}`;
   const keep = (extra: Record<string, string>) => { const params = new URLSearchParams(); if (place && several) params.set("location", place.id); for (const [key, value] of Object.entries(extra)) params.set(key, value); const text = params.toString(); return `/app/employees${text ? `?${text}` : ""}`; };
   // "See all", without the count: the band says how many (each count once).
-  const seeAll = !all && shown.length > TEAM_SHOWN ? { href: keep({ all: "1" }), label: t.seeAll } : undefined;
+  const limit = teamListLimit(shown.length, all);
+  const seeAll = limit ? { href: keep({ all: "1" }), label: t.seeAll } : undefined;
   const placeHidden = place && several ? <input type="hidden" name="location" value={place.id} /> : null;
   // The place, as the location Manager's Schedule shows it: a chip for one place, a menu of places for several.
   const placeControl = (b: boolean) => several
@@ -66,7 +67,7 @@ export function ScopedTeam({ data, query, locationId, showAll, words: wordsProp,
   const bPerson = (employee: ScopedDirectory["employees"][number]): TeamBPerson => ({ id: employee.id, name: name(employee), detail: detail(employee), href: href(employee), active: true });
   return <TeamLiveProvider partial locationId={several ? place?.id : undefined}>
     <CorpPage className="c-team c-team--scoped c-page--narrow" labelledBy="team-title">
-      <TeamB people={shown.map(bPerson)} limit={all ? undefined : TEAM_SHOWN} inactive={[]} total={here.length} query={query} filtered={!!query}
+      <TeamB people={shown.map(bPerson)} limit={limit} inactive={[]} total={here.length} query={query} filtered={!!query}
         people_word={words.people} person_word={person} tools={[]} status="all" seeAll={seeAll} right={placeControl(true)} searchHidden={placeHidden}
         clearHref={keep({})} searchPlaceholder={t.searchByName} />
       <CorpTitle id="team-title" title={t.title} sub={`${here.length} ${here.length === 1 ? person : people}`} actions={placeControl(false)} />
@@ -83,7 +84,7 @@ export function ScopedTeam({ data, query, locationId, showAll, words: wordsProp,
       <p className="c-sr" role="status" aria-live="polite" aria-atomic="true">{query ? t.shownOf(shown.length, here.length, here.length === 1 ? person : people) : ""}</p>
       {shown.length ? <CorpSection id="team-people" label={query ? t.matches(shown.length) : t.people}
         aside={seeAll ? <CorpLink href={seeAll.href}>{seeAll.label}</CorpLink> : undefined}>
-        <TeamDeskPeople peopleLabel={people} limit={all ? undefined : TEAM_SHOWN} rows={shown.map(employee => ({ id: employee.id, name: name(employee),
+        <TeamDeskPeople peopleLabel={people} limit={limit} rows={shown.map(employee => ({ id: employee.id, name: name(employee),
           initials: employeeInitials(employee.firstName, employee.lastName), detail: detail(employee), href: href(employee) }))} />
       </CorpSection> : <CorpCard as="div" ariaLabel={people}><CorpBody>
         <p className="c-team__empty">{here.length ? t.noMatch(people, query) : place ? t.noneAt(people, placeName) : t.none(people)}</p>
