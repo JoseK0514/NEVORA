@@ -112,8 +112,8 @@ export async function runScenario({app,page,context,engine,width,evidenceDirecto
   const stored=JSON.stringify(await q('SELECT * FROM calendar_subscriptions WHERE employee_id=$1',[fixture.actors[0]]))+JSON.stringify(await q('SELECT * FROM calendar_operations WHERE actor_employee_id=$1',[fixture.actors[0]]));assert.equal(stored.includes(firstUrl),false);assert.equal(stored.includes(new URL(firstUrl).pathname.split('/')[3]),false);
  });
  await step('Completed controlled clipboard write shows copied feedback only after completion',async()=>{
-  await waitForCalendarCopyReady(page,copy.created,'notice');
-  await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:()=>new Promise(resolve=>{window.finishFictionalCopy=resolve;})}}));await panel.getByRole('button',{name:copy.copyLink,exact:true}).click();assert.equal(await panel.getByText('Link copied.',{exact:true}).count(),0);await page.evaluate(()=>window.finishFictionalCopy?.());await panel.getByText('Link copied.',{exact:true}).waitFor();
+  await waitForCalendarCopyReady(page,copy.created,'notice-or-copy');
+  await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:()=>new Promise(resolve=>{window.finishFictionalCopy=resolve;})}}));const action=panel.getByRole('button',{name:copy.copyLink,exact:true});await action.focus();await page.keyboard.press('Enter');assert.equal(await panel.getByText('Link copied.',{exact:true}).count(),0);await page.evaluate(()=>window.finishFictionalCopy?.());await panel.getByText('Link copied.',{exact:true}).waitFor();
  });
  await step('Clipboard rejection offers keyboard-accessible manual select without false copied success',async()=>{
   await waitForCalendarCopyReady(page,'Link copied.','copy');
@@ -141,7 +141,7 @@ export async function runScenario({app,page,context,engine,width,evidenceDirecto
   await panel.getByRole('button',{name:'Get a new link',exact:true}).click();await confirmChange('Reset');await panel.getByText(copy.created,{exact:true}).waitFor();secondUrl=await panel.getByLabel(copy.linkField,{exact:true}).inputValue();assert.equal(firstUrl===secondUrl,false);const old=await page.request.get(firstUrl,{headers:{'If-None-Match':'"fictional-old"'}});assert.equal(old.status(),404);assert.equal(await old.text(),'Calendar unavailable.');const replacement=await page.request.get(secondUrl);assert.equal(replacement.status(),200);assert.equal(await replacement.text(),firstBody);
  });
  await step('Delayed completed clipboard response after hide cannot restore copied notice or private URL',async()=>{
-  await waitForCalendarCopyReady(page,copy.created,'notice');
+  await waitForCalendarCopyReady(page,copy.created,'notice-or-copy');
   await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:()=>new Promise(resolve=>{window.finishFictionalCopy=resolve;})}}));await panel.getByRole('button',{name:copy.copyLink,exact:true}).click();await page.evaluate(()=>window.dispatchEvent(new Event('blur')));await page.evaluate(()=>window.finishFictionalCopy?.());await noUrl();assert.equal(await panel.getByText('Link copied.',{exact:true}).count(),0);await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await state('active');await noUrl();
  });
  await step('Lost issuance response retries the same committed operation without recovering the raw URL',async()=>{
