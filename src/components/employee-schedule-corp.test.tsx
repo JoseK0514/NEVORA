@@ -124,6 +124,11 @@ it('Wave 3 (finding 22): arriving from Can’t work or Swap shift, the chooser c
   const swap = html({...next, intent: 'swap'});
   expect(swap).toContain('Open the shift, then choose “Swap with someone”.');
   expect(swap).toContain('href="/app/exchange/swap?sourceShiftId=w"');
+  // A chosen day narrows the list, not the chooser: its links open the shift in the whole week (review fix).
+  const dayChosen = html({...next, intent: 'callout', selectedDay: '2026-11-02'});
+  const chosenCard = dayChosen.slice(dayChosen.indexOf('id="b-choose"'));
+  expect(chosenCard).toContain('href="/app/schedule?week=2026-11-02&amp;intent=callout&amp;shift=w"');
+  expect(chosenCard.slice(0, chosenCard.indexOf('</section>'))).not.toContain('day=2026-11-02&amp;intent=callout&amp;shift=w');
   // Without an intent there is no chooser.
   expect(html(next)).not.toContain('id="b-choose"');
   // No duplicate ids: each row's panel title has its own id.

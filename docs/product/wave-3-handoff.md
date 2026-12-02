@@ -22,7 +22,9 @@ Date: Dec 2, 2026. From Claude (cloud session) to Codex. Branch `claude/wave-3-e
 - Typecheck, lint (oxlint), format check: pass. Guides rebuilt and checked against the branch head.
 - Browser (Chromium, owned Next.js + PostgreSQL, fictional "Luna Coffee Co." and a brand-new owner-only workspace):
   each slice captured its screens at 390 and 1440, Spanish at 390, and where relevant 200% text, reduced motion and
-  keyboard focus. Axe: no new issues. Before/after images in `docs/product/evidence/wave-3/`.
+  keyboard focus. Axe: no new issues.
+- Independent review: nothing blocking; one link bug fixed (the chooser's rows kept a chosen day, so a shift on another
+  day didn't open on desktop), with a test. Before/after images in `docs/product/evidence/wave-3/`.
 - Note: the owned harness only runs committed source, so slice captures ran from throwaway clones of the uncommitted
   work; nothing was committed there.
 
@@ -46,7 +48,7 @@ Date: Dec 2, 2026. From Claude (cloud session) to Codex. Branch `claude/wave-3-e
 - Step 2 ("Set up locations and staffing rules") keeps its name and completion rule; renaming needs a server rule change.
 - Home's setup order uses Today's "published with a shift"; the card's fold uses its own "first schedule published"
   step. Publishing an empty week could leave setup first but folded on phones.
-- "Owner alone" is Today's team size of 1 or less (active people at active locations).
+- "Owner alone" is Today's team size of 1 or less (active people at active locations). Team's first-run card uses "only one person, active or not", so an Owner with one deactivated employee gets Home's no-team count but the everyday Team page.
 - Need a new read, deferred: counts on the Schedule extra-shift rows; telling "never recorded" from "nothing this week"
   on Timecards; prefilling the ID after activation; listing next week's shifts in the chooser.
 - Spanish "local" remains in Shift times and the parked signup pages.

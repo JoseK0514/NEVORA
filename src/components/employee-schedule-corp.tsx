@@ -126,6 +126,9 @@ export function EmployeeScheduleCorp(props: EmployeeMyScheduleProps) {
     : weekStart === currentWeek ? shifts.filter(shift => hasNotEnded(shift, observedAt, timeZone)) : shifts;
   const dayHref = (date: string) => `/app/schedule?week=${weekStart}&day=${date}${keep}`;
   const listHref = chosen ? dayHref(chosen) : `/app/schedule?week=${weekStart}${keep}`;
+  // The chooser lists the whole week, so its links drop a chosen day: a ?shift= link then opens that shift's panel in the
+  // week list, never a day list that doesn't hold it.
+  const chooseHref = `/app/schedule?week=${weekStart}${keep}`;
   const sheetShift = (shift: Shift): ShiftSheetShift => {
     const ends = overnight(shift) ? addDays(shift.date, 1) : null;
     return {
@@ -218,10 +221,10 @@ export function EmployeeScheduleCorp(props: EmployeeMyScheduleProps) {
       swap={choosePrompt ? { ...choosePrompt, doneHref: `/app/schedule?week=${weekStart}`,
         // Wave 3 (finding 22): each listed shift is the same row and panel as in the list below (its own panel, mounted once
         // in the layout that shows); a shared ?shift= link still opens the list's panel, so this one starts closed.
-        rows: choosable.length ? choosable.map(shift => <PhoneOnly key={shift.id} fallback={<li className="b-li"><Link className="b-row b-row--link" href={`${listHref}&shift=${encodeURIComponent(shift.id)}`} scroll={false}>
+        rows: choosable.length ? choosable.map(shift => <PhoneOnly key={shift.id} fallback={<li className="b-li"><Link className="b-row b-row--link" href={`${chooseHref}&shift=${encodeURIComponent(shift.id)}`} scroll={false}>
           {chooseLead(shift)}<span className="b-row__tx"><span className="b-row__t"><span className="b-row__tt">{hours(shift, lang)}</span>{bChip(shift) ?? null}</span><span className="b-row__s">{bSub(shift)}</span><AssignmentAddress address={shift.locationAddress}/></span>
           <CaretRightIcon className="b-chev" size={18} weight="bold" aria-hidden="true" /></Link></li>}>
-          <ShiftSheetCorpRow idPrefix="choose" shift={sheetShift(shift)} title={hours(shift, lang)} detail={rowDetail(shift)} href={`${listHref}&shift=${encodeURIComponent(shift.id)}`} closeHref={listHref}
+          <ShiftSheetCorpRow idPrefix="choose" shift={sheetShift(shift)} title={hours(shift, lang)} detail={rowDetail(shift)} href={`${chooseHref}&shift=${encodeURIComponent(shift.id)}`} closeHref={chooseHref}
             b={{ lead: chooseLead(shift), chip: bChip(shift), sub: bSub(shift) }} />
         </PhoneOnly>) : null } : null}
       error={error ? <>{t.confirmFailed} {typeof error === 'string' ? error : t.reviewTryAgain}</> : null}
@@ -310,7 +313,7 @@ export function EmployeeScheduleCorp(props: EmployeeMyScheduleProps) {
       <CorpBody tight><p className="c-esched__state">{choosePrompt.detail}</p></CorpBody>
       {choosable.length ? <CorpRows>{choosable.map(shift => <NotPhone key={shift.id}><ShiftSheetCorpRow idPrefix="choose-c" shift={sheetShift(shift)} lead={keepWhole(`${dayFmt(shift.date, { weekday: 'short' }, lang)} ${Number(shift.date.slice(8))}`)}
         title={hours(shift, lang)} detail={[shift.positionName, nameOf(shift.locationId) || t.locationUnavailable, overnight(shift) ? endsOf(shift) : null].filter(Boolean).join(' · ')}
-        href={`${listHref}&shift=${encodeURIComponent(shift.id)}`} closeHref={listHref} /></NotPhone>)}</CorpRows> : null}
+        href={`${chooseHref}&shift=${encodeURIComponent(shift.id)}`} closeHref={chooseHref} /></NotPhone>)}</CorpRows> : null}
     </CorpCard> : null}
 
     {error ? <p className="c-error" role="alert">{t.confirmFailed} {typeof error === 'string' ? error : t.reviewTryAgain}</p> : null}
