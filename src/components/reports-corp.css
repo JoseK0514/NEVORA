@@ -258,12 +258,13 @@ html:lang(es):is([data-text-step="150"], [data-text-step="200"]) .c-ins :is(.c-c
 
 :is(#c-root, html) .c-ins #report-export-menu .cm-insights__menu-item:not(:disabled):active { background: var(--b-press-tint); }
 
-/* Wave 2 (Dec 2, 2026; finding 40): on phones the period switch sits on the band, so it is the band's glass track with a
+/* Wave 2 (Dec 2, 2026; finding 40): on phones the period switch sits on the band (its track is the band's glass
+ * painted solid, rgb(31 125 120), so contrast checkers can read the white words: 5.0:1), so it is the band's glass track with a
  * white thumb, as on Timecards and Things to do (DESIGN.MD "One segmented control"). The shared hero rules reach it only
  * when it follows the bar directly; the Export menu sits between them here, so the same look is set for this switch. */
 @layer nv-b {
   @media (max-width: 767px) {
-    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b]:not([data-employee-mobile]):not(#ig1):not(#ig2):not(#ig3):not(#ig4):not(#ig5):not(#ig6):not(#ig7):not(#ig8):not(#ig9):not(#ig10) .c-page.c-ins > .c-seg.c-ins__seg { border: 0 !important; border-image: none !important; outline: 0 !important; background: var(--b-glass) !important; box-shadow: inset 0 0 0 1px var(--b-glass-edge) !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b]:not([data-employee-mobile]):not(#ig1):not(#ig2):not(#ig3):not(#ig4):not(#ig5):not(#ig6):not(#ig7):not(#ig8):not(#ig9):not(#ig10) .c-page.c-ins > .c-seg.c-ins__seg { border: 0 !important; border-image: none !important; outline: 0 !important; background: var(--b-glass) !important; background-color: rgb(31 125 120) !important; box-shadow: inset 0 0 0 1px var(--b-glass-edge) !important; }
     :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b]:not([data-employee-mobile]):not(#ig1):not(#ig2):not(#ig3):not(#ig4):not(#ig5):not(#ig6):not(#ig7):not(#ig8):not(#ig9):not(#ig10) .c-page.c-ins > .c-seg.c-ins__seg::before { display: none !important; }
     :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b]:not([data-employee-mobile]):not(#ig1):not(#ig2):not(#ig3):not(#ig4):not(#ig5):not(#ig6):not(#ig7):not(#ig8):not(#ig9):not(#ig10) .c-page.c-ins > .c-seg.c-ins__seg > button { border: 0 !important; color: var(--b-on-band) !important; background: transparent !important; box-shadow: none !important; }
     :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b]:not([data-employee-mobile]):not(#ig1):not(#ig2):not(#ig3):not(#ig4):not(#ig5):not(#ig6):not(#ig7):not(#ig8):not(#ig9):not(#ig10) .c-page.c-ins > .c-seg.c-ins__seg > button::before { display: none !important; }

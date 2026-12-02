@@ -182,7 +182,7 @@ describe('Insights answer line', () => {
 
  it.each([['en', '8 h recorded · 2 h under plan'], ['es', '8 h registrado · 2 h por debajo del plan']] as const)('says recorded and under plan on one line in %s', (lang, line) => {
   const html = plain(<CorpReportsView report={source()} state="ready" />, lang);
-  expect(html).toContain('<p class="c-ins__labor"><b class="c-num">8 h</b> <span class="c-num">' + line.slice(4) + '</span></p>');
+  expect(html).toContain('<p class="c-ins__labor"><b class="c-num">8 h</b> <span>' + line.slice(4) + '</span></p>');
   expect(html).toContain(REPORTS_COPY[lang].byPerson);
   expect(html).toContain(REPORTS_COPY[lang].underPlan('2 h'));
  });
@@ -201,7 +201,7 @@ describe('Insights answer line', () => {
    cards: [{ source: { ...card, ...week }, sourceHash: 'a'.repeat(32), revision: 0, state: 'DRAFT', history: [] }],
    schedules: [shift('S1', day, '08:00', '18:00'), shift('S2', '2026-09-23', '08:00', '17:00')], requests: [], changes: [], publications: [], attendanceSources: [], publishedWeeks: ['2026-09-21'] });
   const html = plain(<CorpReportsView report={report} state="ready" padWeek />);
-  expect(html).toContain('8 h</b> <span class="c-num">recorded · 2 h under plan through yesterday</span>');
+  expect(html).toContain('8 h</b> <span>recorded · 2 h under plan through yesterday</span>');
   expect(html).toContain(REPORTS_COPY.en.byPersonBasisSoFar);
  });
  it('never counts late clock-ins (Jose, Dec 2: not until the early clock-in rule has shipped)', () => {

@@ -363,7 +363,7 @@ export function CorpReportsView({report,state,period,onRetry,padWeek=false}:{rep
  return <>
   {/* Wave 2 (findings 18, 40, 54): the card leads with the answer, "83 h 42 min recorded · 6 h under plan". */}
   <CorpCard id="ins-labor" label={c.recordedIncludingBreaks} footer={<CorpLink href={timecardsHref(report.period)}>{c.reviewTimecards}</CorpLink>}>
-   <p className="c-ins__labor"><b className="c-num">{spoken(recorded)}</b> <span className="c-num">{`${c.recordedWord} · ${gapWords(comparison.total,c,comparison.through==='yesterday')}`}</span></p>
+   <p className="c-ins__labor"><b className="c-num">{spoken(recorded)}</b> <span>{`${c.recordedWord} · ${gapWords(comparison.total,c,comparison.through==='yesterday')}`}</span></p>
    {comparison.people.length&&(isCompared(comparison.total)||comparison.total.state==='unconfirmed')?<PlanByPerson people={comparison.people} soFar={comparison.through==='yesterday'} copy={c}/>:null}
   </CorpCard>
   <CorpCard id="ins-requests" ariaLabel={c.requestActivity}>
