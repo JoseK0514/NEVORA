@@ -42,3 +42,20 @@ describe('canonical recorded-time review summary',()=>{
   expect(actions).toHaveLength(5);expect(actions.find(a=>a.id==='setup')?.category).toBe('scheduling');
  });
 });
+
+describe('summary read (no history page) for the task count',()=>{
+ it('classifies every card exactly as the full read does, from revision alone',()=>{
+  const full=mixed();
+  const summary=parseTimecardsResponse({observedAt,cards:full.map(card=>({source:card.source,state:card.state,revision:card.revision,sourceHash:card.sourceHash,history:[]}))},period,{history:'omitted'}).cards;
+  expect(summary.every(card=>card.historyOmitted===true&&card.history.length===0)).toBe(true);
+  expect(summary.map(classifyTimecardReview)).toEqual(full.map(classifyTimecardReview));
+  expect(summarizeTimecardReview({period,cards:summary})).toEqual(summarizeTimecardReview({period,cards:full}));
+ });
+ it('fails closed when a summary carries history, and the full read still requires complete history',()=>{
+  const [card]=mixed().slice(1,2);
+  const raw={source:card.source,state:card.state,revision:card.revision,sourceHash:card.sourceHash};
+  expect(()=>parseTimecardsResponse({observedAt,cards:[{...raw,history:card.history}]},period,{history:'omitted'})).toThrow('Unexpected history in summary');
+  expect(()=>parseTimecardsResponse({observedAt,cards:[{...raw,history:[],historyPaging:{total:1,nextBeforeRevision:null}}]},period,{history:'omitted'})).toThrow('Unexpected history in summary');
+  expect(()=>parseTimecardsResponse({observedAt,cards:[{...raw,history:[]}]},period)).toThrow('Incomplete revision history');
+ });
+});

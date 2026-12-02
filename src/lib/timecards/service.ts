@@ -89,7 +89,9 @@ SELECT jsonb_build_object(
 
 // Finalization freezes the reviewed source. Approval remains tied to the current
 // source hash, so subsequent changes surface as NEEDS_REVIEW rather than approval.
-const timecardReadSqlFor=(includeInternalCapture = false)=>`WITH observed AS MATERIALIZED (
+/** `withHistory` false is the task count's read (readTimecardSummaries): every card's state and revision without its
+ * history page, which carries up to TIMECARD_HISTORY_PAGE_SIZE full snapshots per card. */
+const timecardReadSqlFor=(includeInternalCapture = false,withHistory = true)=>`WITH observed AS MATERIALIZED (
   SELECT clock_timestamp() AS at
 ), scope AS MATERIALIZED (
   SELECT e.id,((row_number() OVER (ORDER BY e.id)-1)/${TIMECARD_READ_PAGE_SIZE})::integer AS page_index
@@ -106,14 +108,14 @@ SELECT s.page_index,jsonb_agg(jsonb_build_object(
   'revision',COALESCE(s.revision,0),'state',CASE WHEN s.action='FINALIZE' THEN 'FINALIZED'
     WHEN s.action='REOPEN' THEN 'REOPENED' WHEN s.action='APPROVE' AND s.source_hash=md5(s.current_source::text) THEN 'APPROVED'
     WHEN s.action='APPROVE' THEN 'NEEDS_REVIEW' ELSE 'DRAFT' END,
-  'history',COALESCE((SELECT jsonb_agg(jsonb_build_object('operationId',h.operation_id,'revision',h.revision,
+${withHistory ? `  'history',COALESCE((SELECT jsonb_agg(jsonb_build_object('operationId',h.operation_id,'revision',h.revision,
     'action',h.action,'occurredAt',h.occurred_at::text,'actorName',trim(a.first_name||' '||a.last_name),
     'note',h.note,'sourceHash',h.source_hash,'snapshot',h.snapshot) ORDER BY h.revision DESC)
     FROM (SELECT * FROM timecard_revisions WHERE workspace_id=$1 AND employee_id=s.id
       AND start_date=$4::date AND end_date=$5::date ORDER BY revision DESC LIMIT ${TIMECARD_HISTORY_PAGE_SIZE}) h
     JOIN employees a ON a.id=h.actor_employee_id),'[]'::jsonb),
   'historyPaging',jsonb_build_object('total',COALESCE(s.revision,0),'nextBeforeRevision',
-    CASE WHEN s.revision>${TIMECARD_HISTORY_PAGE_SIZE} THEN s.revision-${TIMECARD_HISTORY_PAGE_SIZE}+1 ELSE NULL END)
+    CASE WHEN s.revision>${TIMECARD_HISTORY_PAGE_SIZE} THEN s.revision-${TIMECARD_HISTORY_PAGE_SIZE}+1 ELSE NULL END)` : `  'history','[]'::jsonb`}
 ) ORDER BY s.id) AS cards${includeInternalCapture ? `,
 jsonb_agg(jsonb_build_object('employeeId',s.id,'source',s.current_source,'sourceHash',md5(s.current_source::text),'correctionFootprint',${timecardCorrectionCaptureSql},'historyArchive',COALESCE((SELECT jsonb_agg(jsonb_build_object(
   'revision',h.revision,'occurredAt',h.occurred_at::text,
@@ -130,8 +132,9 @@ SELECT o.at::text AS "observedAt",(SELECT count(*)::integer FROM scope) AS "tota
   COALESCE(p."internalCurrentSources",'[]'::jsonb) AS "internalCurrentSources"` : ''}
 FROM observed o LEFT JOIN pages p ON true ORDER BY p.page_index`;
 export const timecardReadSql=timecardReadSqlFor();
+export const timecardSummaryReadSql=timecardReadSqlFor(false,false);
 
-async function readTimecardsCore(proof:SessionMutationProof,requested:Period,executor:SqlExecutor=neonNotificationExecutor(),capture?: (value: TimecardActionCapture) => void):Promise<TimecardsResult> {
+async function readTimecardsCore(proof:SessionMutationProof,requested:Period,executor:SqlExecutor=neonNotificationExecutor(),capture?: (value: TimecardActionCapture) => void,withHistory=true):Promise<TimecardsResult> {
   try{assertManagementProof(proof,proof?.employee?.id);}catch{return {state:'unavailable',reason:'access_denied'};}
   const period=parsePeriod(requested.startDate,requested.endDate);
   const readRoles=manager(proof)?['OWNER','MANAGER'] as const:['EMPLOYEE','LEAD'] as const;
@@ -141,12 +144,12 @@ async function readTimecardsCore(proof:SessionMutationProof,requested:Period,exe
       {text:'SELECT e.id FROM employees e JOIN locations l ON l.id=e.primary_location_id WHERE l.workspace_id=$1 AND ($2::boolean OR e.id=$3) ORDER BY e.id FOR SHARE OF e',values:[workspace.id,manager(proof),proof.employee.id]},
       ...managementSessionStatements(proof,proof.employee.id,readRoles),
     ];
-    const results=await executor.transaction([...guards,{text:capture ? timecardReadSqlFor(true) : timecardReadSql,values:[workspace.id,manager(proof),proof.employee.id,period.startDate,period.endDate]},
+    const results=await executor.transaction([...guards,{text:capture ? timecardReadSqlFor(true) : withHistory ? timecardReadSql : timecardSummaryReadSql,values:[workspace.id,manager(proof),proof.employee.id,period.startDate,period.endDate]},
       ...managementSessionStatements(proof,proof.employee.id,readRoles)]);
     const pages=results[guards.length];
     const complete=assembleCompleteReadPages(pages,'cards',TIMECARD_READ_PAGE_SIZE);
     const result=parseTimecardsResponse({observedAt:complete.observedAt,cards:complete.rows,
-      ...(complete.rows.length>TIMECARD_READ_PAGE_SIZE?{paging:complete.paging}:{})},period);
+      ...(complete.rows.length>TIMECARD_READ_PAGE_SIZE?{paging:complete.paging}:{})},period,withHistory?{}:{history:'omitted'});
     if(!manager(proof)&&result.cards.some(c=>c.card.employeeId!==proof.employee.id))throw new Error('Incorrect scope');
     const authority=await executor.query<{remaining:number}>({text:`SELECT floor(LEAST(45000,EXTRACT(epoch FROM(s.expires_at-clock_timestamp()))*1000))::integer AS remaining
       FROM employee_sessions s JOIN employees e ON e.id=s.employee_id JOIN locations l ON l.id=e.primary_location_id
@@ -248,6 +251,13 @@ export async function mutateTimecard(proof:SessionMutationProof,input:unknown,ex
 /** Return a session-bounded view; consumers must stop treating it as current after validForMs. */
 export async function readTimecards(proof:SessionMutationProof,requested:Period,executor:SqlExecutor=neonNotificationExecutor()):Promise<TimecardsResult> {
  return readTimecardsCore(proof,requested,executor);
+}
+/** Phase 2 (Dec 2, 2026): the task count's read. The same cards, states, revisions and authority as readTimecards, with
+ * no history page (each card is marked historyOmitted). Things to do and the inbox count read two periods about every
+ * 10 s per open Owner Home; the history pages (up to 100 full snapshots per card) were most of that read's size. Never
+ * use it where history is shown or acted on. */
+export async function readTimecardSummaries(proof:SessionMutationProof,requested:Period,executor:SqlExecutor=neonNotificationExecutor()):Promise<TimecardsResult> {
+ return readTimecardsCore(proof,requested,executor,undefined,false);
 }
 /** Keep action-center source/authority evidence server-side and separate from the public view. */
 export async function readTimecardsWithInternalCapture(proof:SessionMutationProof,requested:Period,executor:SqlExecutor=neonNotificationExecutor()) {

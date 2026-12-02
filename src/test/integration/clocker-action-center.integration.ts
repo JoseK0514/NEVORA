@@ -25,6 +25,20 @@ it('D7 retains previous-week work with exact period links and excludes it after 
   const cards=await readTimecards(proof,period,f.db.executor);if(cards.state!=='ready')throw Error('Expected ready canonical cards');
   const card=cards.cards.find(row=>row.card.employeeId==='c34-a');if(!card)throw Error('Expected prior card');
   expect((await mutateTimecard(proof,{operationId:randomUUID(),employeeId:'c34-a',...period,expectedRevision:card.revision,expectedSourceHash:card.sourceHash,action},f.db.executor)).status).toBe(action==='APPROVE'?'approved':'finalized');
+  if(action==='APPROVE'){
+   const revised=await readTimecards(proof,period,f.db.executor);
+   if(revised.state!=='ready')throw Error('Expected the approved timecard history');
+   expect(revised.cards.find(row=>row.card.employeeId==='c34-a')?.history).toHaveLength(1);
+   const executor:typeof f.db.executor={...f.db.executor,transaction:async(statements,signal)=>{
+    if(statements.some(({text})=>text.includes('nevora_timecard_source')&&text.includes('timecard_revisions'))){
+     throw Error('Action center loaded revision history');
+    }
+    return f.db.executor.transaction(statements,signal);
+   }};
+   const approved=await readActionCenter(proof,'2026-09-21',executor,async()=>[]);
+   if(approved.state!=='ready')throw Error('Expected ready actions with summary timecards');
+   expect(approved.items.find(row=>row.id==='TIMECARD:c34-a:2026-09-14:2026-09-20')?.title).toBe('Approved timecard awaits finalization');
+  }
  }
  const after=await read();expect(after.state).toBe('ready');if(after.state!=='ready')throw Error('Expected ready action center');
  expect(after.items.filter(row=>row.type==='TIMECARD').map(row=>row.id)).toEqual(['TIMECARD:c34-a:2026-09-21:2026-09-27']);

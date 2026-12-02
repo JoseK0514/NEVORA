@@ -8,7 +8,7 @@ import {combineManagerActions,type ActionCenter} from './project';
 import {loadManagerDashboardData} from '../data/manager-dashboard';
 import {readAttendanceReview} from '../data/attendance-review.server';
 import {readManagerTimeCorrections} from '../data/time-corrections.server';
-import {readTimecards} from '../timecards/service';
+import {readTimecardSummaries} from '../timecards/service';
 import {getWorkspace,workspaceReadGuard} from '../data/workspaces';
 import {assertManagementProof,managementSessionStatements,isManagementAuthorizationError} from '../data/management-session';
 import {neonNotificationExecutor} from '../data/notification-transactions';
@@ -29,9 +29,9 @@ async function readActionCenterCore(proof:SessionMutationProof,weekStart:string,
   assertManagementProof(proof,proof?.employee?.id);if(!['OWNER','MANAGER'].includes(proof.employee.role))return {state:'unavailable',reason:'access_denied'};if(!isValidWeekStart(weekStart))throw Error('Invalid week');
   const workspace=await getWorkspace(executor),started=performance.now();
   await executor.transaction([...workspaceReadGuard(workspace),{text:'SELECT id FROM employees WHERE id=$1 FOR SHARE',values:[proof.employee.id]},...managementSessionStatements(proof,proof.employee.id)]);
-  const settled=await Promise.allSettled([readScheduling(proof,weekStart,executor),readAttendanceReview(proof,executor),readManagerTimeCorrections(proof,executor,{allowEmptyWithoutGrant:true}),readTimecards(proof,{startDate:weekStart,endDate:addDays(weekStart,6)},executor),readTimecards(proof,{startDate:addDays(weekStart,-7),endDate:addDays(weekStart,-1)},executor),readLeaveStaffing(proof,{weekStart},executor)]);
+  const settled=await Promise.allSettled([readScheduling(proof,weekStart,executor),readAttendanceReview(proof,executor),readManagerTimeCorrections(proof,executor,{allowEmptyWithoutGrant:true}),readTimecardSummaries(proof,{startDate:weekStart,endDate:addDays(weekStart,6)},executor),readTimecardSummaries(proof,{startDate:addDays(weekStart,-7),endDate:addDays(weekStart,-1)},executor),readLeaveStaffing(proof,{weekStart},executor)]);
   const rejected=settled.find(result=>result.status==='rejected');if(rejected?.status==='rejected')throw rejected.reason;
-  const [scheduling,attendance,corrections,thisWeekCards,lastWeekCards,staffing]=settled.map(result=>result.status==='fulfilled'?result.value:null) as [ManagerActionItem[],Awaited<ReturnType<typeof readAttendanceReview>>,Awaited<ReturnType<typeof readManagerTimeCorrections>>,Awaited<ReturnType<typeof readTimecards>>,Awaited<ReturnType<typeof readTimecards>>,StaffingSnapshot];
+  const [scheduling,attendance,corrections,thisWeekCards,lastWeekCards,staffing]=settled.map(result=>result.status==='fulfilled'?result.value:null) as [ManagerActionItem[],Awaited<ReturnType<typeof readAttendanceReview>>,Awaited<ReturnType<typeof readManagerTimeCorrections>>,Awaited<ReturnType<typeof readTimecardSummaries>>,Awaited<ReturnType<typeof readTimecardSummaries>>,StaffingSnapshot];
   for(const source of [attendance,corrections,thisWeekCards,lastWeekCards,staffing])if(source.state!=='ready'){
    if(source.reason==='read_failed'||source.reason==='schema_missing')reportHandledServerError(new Error('Action source unavailable'),'/app/actions/read');
    return {state:'unavailable',reason:source.reason==='access_denied'?'access_denied':'read_failed'};

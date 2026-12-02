@@ -7,7 +7,9 @@ export type TimecardReviewClassification='awaiting_approval'|'awaiting_finalizat
  * History, assignment outcomes and pending corrections retain zero-time cards for review. */
 export function classifyTimecardReview(item:TimecardItem):TimecardReviewClassification{
  if(item.state==='FINALIZED')return 'finalized';
- if(!item.card.entries.length&&!item.history.length&&!item.card.shiftOutcomes?.length&&!item.card.pendingCorrections)return 'untouched';
+ // Any revision at all (the parser keeps history.length equal to min(revision, page size), so this is the same test as a
+ // non-empty history, and it also holds for a summary read, whose history is not read).
+ if(!item.card.entries.length&&!item.revision&&!item.card.shiftOutcomes?.length&&!item.card.pendingCorrections)return 'untouched';
  return item.state==='APPROVED'?'awaiting_finalization':'awaiting_approval';
 }
 
