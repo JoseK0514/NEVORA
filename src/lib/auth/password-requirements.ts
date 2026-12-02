@@ -14,3 +14,9 @@ const messages:Record<'en'|'es',Record<PasswordRejection,string>>={
  es:{too_short:'Usa al menos 15 caracteres.',too_long:'Usa un máximo de 1,024 caracteres.',common:'Esta contraseña es muy común o predecible. Elige otra frase.',breached:'Esta contraseña aparece en una filtración conocida. Elige otra frase.',employee_id:'Evita tu ID de empleado o una variación predecible.',company_name:'Evita el nombre de la empresa o una variación predecible.',temporary_password:'Elige una contraseña diferente a tu contraseña temporal.'},
 };
 export function passwordRejectionMessage(lang:'en'|'es',reason:PasswordRejection):string{return messages[lang][reason];}
+/** A stored English rejection shown in the page's current language (the sign-in pages switch language in place, Dec 1,
+ * 2026); any other message is returned unchanged. */
+export function localizePasswordMessage(lang:'en'|'es',message:string):string{
+ const reason=(Object.keys(messages.en) as PasswordRejection[]).find(key=>messages.en[key]===message);
+ return reason?messages[lang][reason]:message;
+}

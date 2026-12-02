@@ -1,0 +1,176 @@
+[
+ {
+  "w": 1440,
+  "path": "/login",
+  "mode": "normal",
+  "status": 200,
+  "error": "page.evaluate: Execution context was destroyed, most likely because of a navigation",
+  "pageErrors": []
+ },
+ {
+  "w": 1440,
+  "path": "/login",
+  "mode": "reduced",
+  "status": 200,
+  "error": "page.evaluate: Execution context was destroyed, most likely because of a navigation",
+  "pageErrors": []
+ },
+ {
+  "w": 1440,
+  "path": "/login",
+  "mode": "offline",
+  "status": 200,
+  "opacitySamples": [
+   "n/a",
+   "n/a",
+   "n/a"
+  ],
+  "switchMs": 3223,
+  "reloaded": true,
+  "html": "",
+  "idKept": null,
+  "focus": "BODY",
+  "stuckHidden": 0,
+  "scrollY": 0,
+  "before": {
+   "html": "en",
+   "h1": "Good evening"
+  },
+  "axe": [
+   "document-title",
+   "html-has-lang",
+   "landmark-one-main",
+   "page-has-heading-one"
+  ],
+  "pageErrors": []
+ },
+ {
+  "w": 1440,
+  "path": "/forgot-access",
+  "mode": "normal",
+  "status": 200,
+  "error": "page.evaluate: Execution context was destroyed, most likely because of a navigation",
+  "pageErrors": []
+ },
+ {
+  "w": 1440,
+  "path": "/activate",
+  "mode": "normal",
+  "status": 200,
+  "error": "page.evaluate: Execution context was destroyed, most likely because of a navigation",
+  "pageErrors": []
+ },
+ {
+  "w": 1440,
+  "path": "/no-such-page",
+  "mode": "normal",
+  "status": 404,
+  "opacitySamples": [
+   "n/a",
+   "n/a",
+   "n/a"
+  ],
+  "switchMs": 263,
+  "reloaded": true,
+  "html": "es",
+  "main": "es",
+  "h1": "Página no encontrada",
+  "idKept": null,
+  "focus": "BODY",
+  "stuckHidden": 0,
+  "scrollY": 0,
+  "before": {
+   "html": "en",
+   "h1": "Page not found"
+  },
+  "axe": [],
+  "pageErrors": []
+ },
+ {
+  "w": 390,
+  "path": "/login",
+  "mode": "normal",
+  "status": 200,
+  "error": "page.evaluate: Execution context was destroyed, most likely because of a navigation",
+  "pageErrors": []
+ },
+ {
+  "w": 390,
+  "path": "/login",
+  "mode": "reduced",
+  "status": 200,
+  "error": "page.evaluate: Execution context was destroyed, most likely because of a navigation",
+  "pageErrors": []
+ },
+ {
+  "w": 390,
+  "path": "/login",
+  "mode": "offline",
+  "status": 200,
+  "opacitySamples": [
+   "n/a",
+   "n/a",
+   "n/a"
+  ],
+  "switchMs": 3257,
+  "reloaded": true,
+  "html": "",
+  "idKept": null,
+  "focus": "BODY",
+  "stuckHidden": 0,
+  "scrollY": 0,
+  "before": {
+   "html": "en",
+   "h1": "Good evening"
+  },
+  "axe": [
+   "document-title",
+   "html-has-lang",
+   "landmark-one-main",
+   "page-has-heading-one"
+  ],
+  "pageErrors": []
+ },
+ {
+  "w": 390,
+  "path": "/forgot-access",
+  "mode": "normal",
+  "status": 200,
+  "error": "page.evaluate: Execution context was destroyed, most likely because of a navigation",
+  "pageErrors": []
+ },
+ {
+  "w": 390,
+  "path": "/activate",
+  "mode": "normal",
+  "status": 200,
+  "error": "page.evaluate: Execution context was destroyed, most likely because of a navigation",
+  "pageErrors": []
+ },
+ {
+  "w": 390,
+  "path": "/no-such-page",
+  "mode": "normal",
+  "status": 404,
+  "opacitySamples": [
+   "n/a",
+   "n/a",
+   "n/a"
+  ],
+  "switchMs": 240,
+  "reloaded": true,
+  "html": "es",
+  "main": "es",
+  "h1": "Página no encontrada",
+  "idKept": null,
+  "focus": "BODY",
+  "stuckHidden": 0,
+  "scrollY": 0,
+  "before": {
+   "html": "en",
+   "h1": "Page not found"
+  },
+  "axe": [],
+  "pageErrors": []
+ }
+]

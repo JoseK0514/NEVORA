@@ -3,7 +3,7 @@ import {useCallback,useEffect,useRef,useState,useSyncExternalStore} from 'react'
 import {RecoveryRequest} from './recovery-request';
 import {AssistedRecovery} from './assisted-recovery';
 import {RecoveryReset} from './recovery-reset';
-import {isPasswordRejection,passwordRejectionMessage,passwordLength,MIN_PASSWORD_CHARACTERS,isPasswordTooLong} from '@/lib/auth/password-requirements';
+import {isPasswordRejection,passwordRejectionMessage,localizePasswordMessage,passwordLength,MIN_PASSWORD_CHARACTERS,isPasswordTooLong} from '@/lib/auth/password-requirements';
 import type {AuthLang} from '@/lib/auth-copy';
 import {isPublicAccountProof} from '@/lib/auth/public-proof';
 import {OFFLINE_MESSAGE} from './access-recovery/recovery-guidance';
@@ -56,8 +56,9 @@ export function AccountRecovery({kind,actorId,employeeId,from,timeZone,pins=fals
  async function submit(event:React.FormEvent<HTMLFormElement>){
   event.preventDefault();if(sending.current)return;
   const form=new FormData(event.currentTarget),password=String(form.get('password')??'');
-  if(kind==='reset'&&isPasswordTooLong(password)){setReference(null);setMessage(passwordRejectionMessage(lang,'too_long'));return;}
-  if(kind==='reset'&&passwordLength(password)<MIN_PASSWORD_CHARACTERS){setReference(null);setMessage(passwordRejectionMessage(lang,'too_short'));return;}
+  // Password rejections are kept in English and shown in the page's language, so they follow an in-place switch.
+  if(kind==='reset'&&isPasswordTooLong(password)){setReference(null);setMessage(passwordRejectionMessage('en','too_long'));return;}
+  if(kind==='reset'&&passwordLength(password)<MIN_PASSWORD_CHARACTERS){setReference(null);setMessage(passwordRejectionMessage('en','too_short'));return;}
   if(kind==='reset'&&password!==String(form.get('confirmPassword')??'')){setReference(null);setMessage('Passwords do not match.');return;}
   // U11: with no connection nothing is sent, so nothing is uncertain and the code is not spent.
   if(typeof navigator!=='undefined'&&navigator.onLine===false){setReference(null);setIssued(null);setMessage(OFFLINE_MESSAGE);return;}
@@ -71,13 +72,13 @@ export function AccountRecovery({kind,actorId,employeeId,from,timeZone,pins=fals
    if(kind==='request'&&response.status===202&&data.state==='accepted'){setMessage(data.message);setDone(true);}
    else if(kind==='reset'&&response.ok&&data.state==='reset'){setMessage('Password reset. You’re signed out on every device. Sign in with your new password.');setDone(true);}
    else if(kind==='assisted'&&response.ok&&data.state==='issued'&&isPublicAccountProof(data.proof)&&Number.isFinite(Date.parse(data.expiresAt))&&data.employeeId===(body as {employeeId:string}).employeeId){setIssued(data);}
-   else if(kind==='reset'&&response.status===400&&data.state==='invalid'&&isPasswordRejection(data.passwordReason)){setReference(supportReferenceOf(response));setMessage(passwordRejectionMessage(lang,data.passwordReason));}
+   else if(kind==='reset'&&response.status===400&&data.state==='invalid'&&isPasswordRejection(data.passwordReason)){setReference(supportReferenceOf(response));setMessage(passwordRejectionMessage('en',data.passwordReason));}
    else{setReference(supportReferenceOf(response));setMessage(kind==='reset'&&data.state==='invalid'?'This recovery code has expired, was already used, or cannot be verified. Request a new code or contact your manager.':response.status===401||response.status===403?(kind==='assisted'?words.assistedSessionEnded:'Your access ended. Sign in again.'):kind==='assisted'?assistedUnavailable:'Recovery could not be confirmed. Keep your current access and try again.');}
   }catch{if(current===generation.current)setMessage(kind==='reset'?'The reset outcome could not be confirmed. Try signing in with your new password before requesting another code.':kind==='assisted'?assistedUnavailable:'Recovery is unavailable. Try again or contact your manager for assisted recovery.');}
   finally{clearTimeout(timeout);if(current===generation.current){setBusy(false);sending.current=false;active.current=null;}}
  }
  if(kind==='request')return <RecoveryRequest workspaceName={workspaceName} supportReference={reference} onReview={()=>{setDone(false);setMessage('');setReference(null);}} draft={requestDraft} mobileAccess={mobileAccess} lang={lang} hydrated={hydrated} busy={busy} done={done} message={message} onSubmit={submit}/>;
  if(kind==='assisted')return <AssistedRecovery supportReference={reference} hydrated={hydrated} busy={busy} message={message} issued={issued} employeeId={employeeId} from={from} timeZone={timeZone} pins={pins} onSubmit={submit} onStartAgain={()=>{setIssued(null);setMessage('');setReference(null);}}/>;
- return <RecoveryReset workspaceName={workspaceName} supportReference={reference} mobileAccess={mobileAccess} linkProof={linkProof} onDifferentCode={()=>{retire();incomingProof.current=null;proofInput.current?.form?.reset();setLinkProof(false);if(proofInput.current){proofInput.current.value='';proofInput.current.focus();}}} lang={lang} hydrated={hydrated} busy={busy} done={done} message={message} onSubmit={submit}
+ return <RecoveryReset workspaceName={workspaceName} supportReference={reference} mobileAccess={mobileAccess} linkProof={linkProof} onDifferentCode={()=>{retire();incomingProof.current=null;proofInput.current?.form?.reset();setLinkProof(false);if(proofInput.current){proofInput.current.value='';proofInput.current.focus();}}} lang={lang} hydrated={hydrated} busy={busy} done={done} message={localizePasswordMessage(lang,message)} onSubmit={submit}
   proofRef={input=>{proofInput.current=input;if(input&&incomingProof.current){input.value=incomingProof.current;incomingProof.current=null;}}}/>;
 }

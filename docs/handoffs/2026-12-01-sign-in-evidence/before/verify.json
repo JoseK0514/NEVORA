@@ -1,0 +1,773 @@
+{
+ "layout": [
+  {
+   "name": "layout-320x640",
+   "axe": [],
+   "overflowX": false,
+   "panelVisible": false,
+   "panelScroll": null,
+   "edges": null,
+   "art": null,
+   "support": false,
+   "minFont": 13,
+   "formFold": true,
+   "artRequests": [],
+   "form": {
+    "button": null,
+    "id": {
+     "w": 248,
+     "h": 48,
+     "fontSize": "17px",
+     "borderRadius": "14px",
+     "borderColor": "rgb(17, 20, 19)"
+    },
+    "pw": {
+     "w": 248,
+     "h": 48,
+     "fontSize": "17px",
+     "borderRadius": "14px"
+    },
+    "h1": {
+     "w": 248,
+     "h": 36,
+     "fontSize": "30px",
+     "fontWeight": "700",
+     "letterSpacing": "-0.9px",
+     "fontFamily": "Inter, \"Inter Fallback\", -apple-system, BlinkMacSystemFont, sans-serif"
+    },
+    "label": {
+     "w": 248,
+     "h": 20,
+     "fontSize": "13.5px",
+     "fontWeight": "600"
+    },
+    "card": {
+     "w": 320,
+     "h": 668,
+     "borderRadius": "0px",
+     "boxShadow": "none",
+     "paddingTop": "0px"
+    }
+   }
+  },
+  {
+   "name": "layout-320x640-text200",
+   "axe": [],
+   "overflowX": false,
+   "panelVisible": false,
+   "panelScroll": null,
+   "edges": null,
+   "art": null,
+   "support": false,
+   "minFont": 26,
+   "formFold": true,
+   "artRequests": []
+  },
+  {
+   "name": "layout-390x844",
+   "axe": [],
+   "overflowX": false,
+   "panelVisible": false,
+   "panelScroll": null,
+   "edges": null,
+   "art": null,
+   "support": false,
+   "minFont": 13,
+   "formFold": true,
+   "artRequests": [],
+   "form": {
+    "button": null,
+    "id": {
+     "w": 318,
+     "h": 48,
+     "fontSize": "17px",
+     "borderRadius": "14px",
+     "borderColor": "rgb(17, 20, 19)"
+    },
+    "pw": {
+     "w": 318,
+     "h": 48,
+     "fontSize": "17px",
+     "borderRadius": "14px"
+    },
+    "h1": {
+     "w": 318,
+     "h": 36,
+     "fontSize": "30px",
+     "fontWeight": "700",
+     "letterSpacing": "-0.9px",
+     "fontFamily": "Inter, \"Inter Fallback\", -apple-system, BlinkMacSystemFont, sans-serif"
+    },
+    "label": {
+     "w": 318,
+     "h": 20,
+     "fontSize": "13.5px",
+     "fontWeight": "600"
+    },
+    "card": {
+     "w": 390,
+     "h": 650,
+     "borderRadius": "0px",
+     "boxShadow": "none",
+     "paddingTop": "0px"
+    }
+   }
+  },
+  {
+   "name": "layout-390x844-text200",
+   "axe": [],
+   "overflowX": false,
+   "panelVisible": false,
+   "panelScroll": null,
+   "edges": null,
+   "art": null,
+   "support": false,
+   "minFont": 26,
+   "formFold": true,
+   "artRequests": []
+  },
+  {
+   "name": "layout-768x1024",
+   "axe": [],
+   "overflowX": false,
+   "panelVisible": false,
+   "panelScroll": null,
+   "edges": null,
+   "art": null,
+   "support": false,
+   "minFont": 13,
+   "formFold": true,
+   "artRequests": [],
+   "form": {
+    "button": null,
+    "id": {
+     "w": 358,
+     "h": 48,
+     "fontSize": "17px",
+     "borderRadius": "14px",
+     "borderColor": "rgb(17, 20, 19)"
+    },
+    "pw": {
+     "w": 358,
+     "h": 48,
+     "fontSize": "17px",
+     "borderRadius": "14px"
+    },
+    "h1": {
+     "w": 358,
+     "h": 36,
+     "fontSize": "30px",
+     "fontWeight": "700",
+     "letterSpacing": "-0.9px",
+     "fontFamily": "Inter, \"Inter Fallback\", -apple-system, BlinkMacSystemFont, sans-serif"
+    },
+    "label": {
+     "w": 358,
+     "h": 20,
+     "fontSize": "13.5px",
+     "fontWeight": "600"
+    },
+    "card": {
+     "w": 430,
+     "h": 606,
+     "borderRadius": "0px",
+     "boxShadow": "none",
+     "paddingTop": "0px"
+    }
+   }
+  },
+  {
+   "name": "layout-1024x640",
+   "axe": [],
+   "overflowX": false,
+   "panelVisible": true,
+   "panelScroll": false,
+   "edges": {
+    "mark": 56,
+    "line": 56,
+    "art": null,
+    "proof": 56
+   },
+   "art": null,
+   "support": true,
+   "minFont": 13,
+   "formFold": true,
+   "artRequests": [],
+   "form": {
+    "button": null,
+    "id": {
+     "w": 376,
+     "h": 48,
+     "fontSize": "17px",
+     "borderRadius": "14px",
+     "borderColor": "rgb(17, 20, 19)"
+    },
+    "pw": {
+     "w": 376,
+     "h": 48,
+     "fontSize": "17px",
+     "borderRadius": "14px"
+    },
+    "h1": {
+     "w": 376,
+     "h": 41,
+     "fontSize": "34px",
+     "fontWeight": "700",
+     "letterSpacing": "-0.6px",
+     "fontFamily": "Inter, \"Inter Fallback\", -apple-system, BlinkMacSystemFont, sans-serif"
+    },
+    "label": {
+     "w": 376,
+     "h": 20,
+     "fontSize": "13.5px",
+     "fontWeight": "600"
+    },
+    "card": {
+     "w": 440,
+     "h": 459,
+     "borderRadius": "22px",
+     "boxShadow": "rgba(16, 40, 38, 0.05) 0px 0px 0px 1px, rgba(16, 40, 38, 0.06) 0px 1px 2px 0px, rgba(16, 40, 38, 0.24) 0px 24px 48px -24px",
+     "paddingTop": "32px"
+    }
+   }
+  },
+  {
+   "name": "layout-1024x640-text200",
+   "axe": [
+    "color-contrast(serious)x2"
+   ],
+   "overflowX": false,
+   "panelVisible": true,
+   "panelScroll": true,
+   "edges": {
+    "mark": 56,
+    "line": 56,
+    "art": null,
+    "proof": 56
+   },
+   "art": null,
+   "support": true,
+   "minFont": 26,
+   "formFold": true,
+   "artRequests": []
+  },
+  {
+   "name": "layout-1024x768",
+   "axe": [],
+   "overflowX": false,
+   "panelVisible": true,
+   "panelScroll": false,
+   "edges": {
+    "mark": 56,
+    "line": 56,
+    "art": null,
+    "proof": 56
+   },
+   "art": null,
+   "support": true,
+   "minFont": 13,
+   "formFold": true,
+   "artRequests": [],
+   "form": {
+    "button": null,
+    "id": {
+     "w": 376,
+     "h": 48,
+     "fontSize": "17px",
+     "borderRadius": "14px",
+     "borderColor": "rgb(17, 20, 19)"
+    },
+    "pw": {
+     "w": 376,
+     "h": 48,
+     "fontSize": "17px",
+     "borderRadius": "14px"
+    },
+    "h1": {
+     "w": 376,
+     "h": 41,
+     "fontSize": "34px",
+     "fontWeight": "700",
+     "letterSpacing": "-0.6px",
+     "fontFamily": "Inter, \"Inter Fallback\", -apple-system, BlinkMacSystemFont, sans-serif"
+    },
+    "label": {
+     "w": 376,
+     "h": 20,
+     "fontSize": "13.5px",
+     "fontWeight": "600"
+    },
+    "card": {
+     "w": 440,
+     "h": 459,
+     "borderRadius": "22px",
+     "boxShadow": "rgba(16, 40, 38, 0.05) 0px 0px 0px 1px, rgba(16, 40, 38, 0.06) 0px 1px 2px 0px, rgba(16, 40, 38, 0.24) 0px 24px 48px -24px",
+     "paddingTop": "32px"
+    }
+   }
+  },
+  {
+   "name": "layout-1280x600",
+   "axe": [],
+   "overflowX": false,
+   "panelVisible": true,
+   "panelScroll": false,
+   "edges": {
+    "mark": 56,
+    "line": 56,
+    "art": null,
+    "proof": 56
+   },
+   "art": null,
+   "support": true,
+   "minFont": 13,
+   "formFold": true,
+   "artRequests": [],
+   "form": {
+    "button": null,
+    "id": {
+     "w": 376,
+     "h": 48,
+     "fontSize": "17px",
+     "borderRadius": "14px",
+     "borderColor": "rgb(17, 20, 19)"
+    },
+    "pw": {
+     "w": 376,
+     "h": 48,
+     "fontSize": "17px",
+     "borderRadius": "14px"
+    },
+    "h1": {
+     "w": 376,
+     "h": 41,
+     "fontSize": "34px",
+     "fontWeight": "700",
+     "letterSpacing": "-0.6px",
+     "fontFamily": "Inter, \"Inter Fallback\", -apple-system, BlinkMacSystemFont, sans-serif"
+    },
+    "label": {
+     "w": 376,
+     "h": 20,
+     "fontSize": "13.5px",
+     "fontWeight": "600"
+    },
+    "card": {
+     "w": 440,
+     "h": 459,
+     "borderRadius": "22px",
+     "boxShadow": "rgba(16, 40, 38, 0.05) 0px 0px 0px 1px, rgba(16, 40, 38, 0.06) 0px 1px 2px 0px, rgba(16, 40, 38, 0.24) 0px 24px 48px -24px",
+     "paddingTop": "32px"
+    }
+   }
+  },
+  {
+   "name": "layout-1280x600-text200",
+   "axe": [
+    "color-contrast(serious)x2"
+   ],
+   "overflowX": false,
+   "panelVisible": true,
+   "panelScroll": true,
+   "edges": {
+    "mark": 56,
+    "line": 56,
+    "art": null,
+    "proof": 56
+   },
+   "art": null,
+   "support": true,
+   "minFont": 26,
+   "formFold": true,
+   "artRequests": []
+  },
+  {
+   "name": "layout-1280x720",
+   "axe": [],
+   "overflowX": false,
+   "panelVisible": true,
+   "panelScroll": false,
+   "edges": {
+    "mark": 56,
+    "line": 56,
+    "art": null,
+    "proof": 56
+   },
+   "art": null,
+   "support": true,
+   "minFont": 13,
+   "formFold": true,
+   "artRequests": [],
+   "form": {
+    "button": null,
+    "id": {
+     "w": 376,
+     "h": 48,
+     "fontSize": "17px",
+     "borderRadius": "14px",
+     "borderColor": "rgb(17, 20, 19)"
+    },
+    "pw": {
+     "w": 376,
+     "h": 48,
+     "fontSize": "17px",
+     "borderRadius": "14px"
+    },
+    "h1": {
+     "w": 376,
+     "h": 41,
+     "fontSize": "34px",
+     "fontWeight": "700",
+     "letterSpacing": "-0.6px",
+     "fontFamily": "Inter, \"Inter Fallback\", -apple-system, BlinkMacSystemFont, sans-serif"
+    },
+    "label": {
+     "w": 376,
+     "h": 20,
+     "fontSize": "13.5px",
+     "fontWeight": "600"
+    },
+    "card": {
+     "w": 440,
+     "h": 459,
+     "borderRadius": "22px",
+     "boxShadow": "rgba(16, 40, 38, 0.05) 0px 0px 0px 1px, rgba(16, 40, 38, 0.06) 0px 1px 2px 0px, rgba(16, 40, 38, 0.24) 0px 24px 48px -24px",
+     "paddingTop": "32px"
+    }
+   }
+  },
+  {
+   "name": "layout-1440x900",
+   "axe": [],
+   "overflowX": false,
+   "panelVisible": true,
+   "panelScroll": false,
+   "edges": {
+    "mark": 56,
+    "line": 56,
+    "art": null,
+    "proof": 56
+   },
+   "art": null,
+   "support": true,
+   "minFont": 13,
+   "formFold": true,
+   "artRequests": [],
+   "form": {
+    "button": null,
+    "id": {
+     "w": 376,
+     "h": 48,
+     "fontSize": "17px",
+     "borderRadius": "14px",
+     "borderColor": "rgb(17, 20, 19)"
+    },
+    "pw": {
+     "w": 376,
+     "h": 48,
+     "fontSize": "17px",
+     "borderRadius": "14px"
+    },
+    "h1": {
+     "w": 376,
+     "h": 41,
+     "fontSize": "34px",
+     "fontWeight": "700",
+     "letterSpacing": "-0.6px",
+     "fontFamily": "Inter, \"Inter Fallback\", -apple-system, BlinkMacSystemFont, sans-serif"
+    },
+    "label": {
+     "w": 376,
+     "h": 20,
+     "fontSize": "13.5px",
+     "fontWeight": "600"
+    },
+    "card": {
+     "w": 440,
+     "h": 459,
+     "borderRadius": "22px",
+     "boxShadow": "rgba(16, 40, 38, 0.05) 0px 0px 0px 1px, rgba(16, 40, 38, 0.06) 0px 1px 2px 0px, rgba(16, 40, 38, 0.24) 0px 24px 48px -24px",
+     "paddingTop": "32px"
+    }
+   }
+  },
+  {
+   "name": "layout-1440x900-text200",
+   "axe": [],
+   "overflowX": false,
+   "panelVisible": true,
+   "panelScroll": false,
+   "edges": {
+    "mark": 56,
+    "line": 56,
+    "art": null,
+    "proof": 56
+   },
+   "art": null,
+   "support": true,
+   "minFont": 26,
+   "formFold": true,
+   "artRequests": []
+  },
+  {
+   "name": "layout-1600x900",
+   "axe": [],
+   "overflowX": false,
+   "panelVisible": true,
+   "panelScroll": false,
+   "edges": {
+    "mark": 56,
+    "line": 56,
+    "art": null,
+    "proof": 56
+   },
+   "art": null,
+   "support": true,
+   "minFont": 13,
+   "formFold": true,
+   "artRequests": [],
+   "form": {
+    "button": null,
+    "id": {
+     "w": 376,
+     "h": 48,
+     "fontSize": "17px",
+     "borderRadius": "14px",
+     "borderColor": "rgb(17, 20, 19)"
+    },
+    "pw": {
+     "w": 376,
+     "h": 48,
+     "fontSize": "17px",
+     "borderRadius": "14px"
+    },
+    "h1": {
+     "w": 376,
+     "h": 41,
+     "fontSize": "34px",
+     "fontWeight": "700",
+     "letterSpacing": "-0.6px",
+     "fontFamily": "Inter, \"Inter Fallback\", -apple-system, BlinkMacSystemFont, sans-serif"
+    },
+    "label": {
+     "w": 376,
+     "h": 20,
+     "fontSize": "13.5px",
+     "fontWeight": "600"
+    },
+    "card": {
+     "w": 440,
+     "h": 459,
+     "borderRadius": "22px",
+     "boxShadow": "rgba(16, 40, 38, 0.05) 0px 0px 0px 1px, rgba(16, 40, 38, 0.06) 0px 1px 2px 0px, rgba(16, 40, 38, 0.24) 0px 24px 48px -24px",
+     "paddingTop": "32px"
+    }
+   }
+  },
+  {
+   "name": "layout-1920x1080",
+   "axe": [],
+   "overflowX": false,
+   "panelVisible": true,
+   "panelScroll": false,
+   "edges": {
+    "mark": 56,
+    "line": 56,
+    "art": null,
+    "proof": 56
+   },
+   "art": null,
+   "support": true,
+   "minFont": 13,
+   "formFold": true,
+   "artRequests": [],
+   "form": {
+    "button": null,
+    "id": {
+     "w": 376,
+     "h": 48,
+     "fontSize": "17px",
+     "borderRadius": "14px",
+     "borderColor": "rgb(17, 20, 19)"
+    },
+    "pw": {
+     "w": 376,
+     "h": 48,
+     "fontSize": "17px",
+     "borderRadius": "14px"
+    },
+    "h1": {
+     "w": 376,
+     "h": 41,
+     "fontSize": "34px",
+     "fontWeight": "700",
+     "letterSpacing": "-0.6px",
+     "fontFamily": "Inter, \"Inter Fallback\", -apple-system, BlinkMacSystemFont, sans-serif"
+    },
+    "label": {
+     "w": 376,
+     "h": 20,
+     "fontSize": "13.5px",
+     "fontWeight": "600"
+    },
+    "card": {
+     "w": 440,
+     "h": 459,
+     "borderRadius": "22px",
+     "boxShadow": "rgba(16, 40, 38, 0.05) 0px 0px 0px 1px, rgba(16, 40, 38, 0.06) 0px 1px 2px 0px, rgba(16, 40, 38, 0.24) 0px 24px 48px -24px",
+     "paddingTop": "32px"
+    }
+   }
+  },
+  {
+   "name": "layout-2560x1440",
+   "axe": [],
+   "overflowX": false,
+   "panelVisible": true,
+   "panelScroll": false,
+   "edges": {
+    "mark": 56,
+    "line": 56,
+    "art": null,
+    "proof": 56
+   },
+   "art": null,
+   "support": true,
+   "minFont": 13,
+   "formFold": true,
+   "artRequests": [],
+   "form": {
+    "button": null,
+    "id": {
+     "w": 376,
+     "h": 48,
+     "fontSize": "17px",
+     "borderRadius": "14px",
+     "borderColor": "rgb(17, 20, 19)"
+    },
+    "pw": {
+     "w": 376,
+     "h": 48,
+     "fontSize": "17px",
+     "borderRadius": "14px"
+    },
+    "h1": {
+     "w": 376,
+     "h": 41,
+     "fontSize": "34px",
+     "fontWeight": "700",
+     "letterSpacing": "-0.6px",
+     "fontFamily": "Inter, \"Inter Fallback\", -apple-system, BlinkMacSystemFont, sans-serif"
+    },
+    "label": {
+     "w": 376,
+     "h": 20,
+     "fontSize": "13.5px",
+     "fontWeight": "600"
+    },
+    "card": {
+     "w": 440,
+     "h": 459,
+     "borderRadius": "22px",
+     "boxShadow": "rgba(16, 40, 38, 0.05) 0px 0px 0px 1px, rgba(16, 40, 38, 0.06) 0px 1px 2px 0px, rgba(16, 40, 38, 0.24) 0px 24px 48px -24px",
+     "paddingTop": "32px"
+    }
+   }
+  }
+ ],
+ "interactions": {
+  "390": {
+   "tabOrder": [
+    "button:Language: Español ring=2px rgb(255, 255, 255)",
+    "input:employeeId ring=2px rgb(11, 110, 105)",
+    "input:password ring=2px rgb(11, 110, 105)",
+    "button:Show password ring=2px rgb(11, 110, 105)",
+    "button:Sign inSigning in… ring=2px rgb(11, 110, 105)",
+    "a:Forgot password? ring=2px rgb(11, 110, 105)",
+    "a:New here? Set up your account ring=2px rgb(11, 110, 105)",
+    "a:Privacy ring=2px rgb(11, 110, 105)",
+    "a:Terms ring=2px rgb(11, 110, 105)",
+    "a:Support ring=2px rgb(11, 110, 105)",
+    "body:Your week,in one place.Shifts, ring=NONE",
+    "button:Language: Español ring=2px rgb(255, 255, 255)"
+   ],
+   "buttonRest": "rgb(12, 114, 108) / none",
+   "buttonHover": "rgb(9, 94, 90) / none",
+   "buttonPress": "rgb(9, 94, 90) / matrix(0.97, 0, 0, 0.97, 0, 0)",
+   "eyeBefore": "password / Show password / pressed=false",
+   "eyeAfter": "text / Show password / pressed=true",
+   "eyeBack": "password",
+   "pending": "Sign inSigning in… disabled=false aria-busy=true",
+   "error": {
+    "alert": "Employee ID or password is incorrect.",
+    "invalid": [
+     "employeeId",
+     "password"
+    ],
+    "focus": "password",
+    "idKept": "QAOWNER"
+   }
+  },
+  "1440": {
+   "tabOrder": [
+    "button:Language: Español ring=2px rgb(11, 110, 105)",
+    "input:employeeId ring=2px rgb(11, 110, 105)",
+    "input:password ring=2px rgb(11, 110, 105)",
+    "button:Show password ring=2px rgb(11, 110, 105)",
+    "button:Sign inSigning in… ring=2px rgb(11, 110, 105)",
+    "a:Forgot password? ring=2px rgb(11, 110, 105)",
+    "a:New here? Set up your account ring=2px rgb(11, 110, 105)",
+    "a:Privacy ring=2px rgb(11, 110, 105)",
+    "a:Terms ring=2px rgb(11, 110, 105)",
+    "a:Support ring=2px rgb(11, 110, 105)",
+    "body:Your week,in one place.Shifts, ring=NONE",
+    "button:Language: Español ring=2px rgb(11, 110, 105)"
+   ],
+   "buttonRest": "rgb(12, 114, 108) / none",
+   "buttonHover": "rgb(9, 94, 90) / none",
+   "buttonPress": "rgb(9, 94, 90) / matrix(0.97, 0, 0, 0.97, 0, 0)",
+   "eyeBefore": "password / Show password / pressed=false",
+   "eyeAfter": "text / Show password / pressed=true",
+   "eyeBack": "password",
+   "pending": "Sign inSigning in… disabled=false aria-busy=true",
+   "error": {
+    "alert": "Employee ID or password is incorrect.",
+    "invalid": [
+     "employeeId",
+     "password"
+    ],
+    "focus": "password",
+    "idKept": "QAOWNER"
+   }
+  }
+ },
+ "logic": {
+  "forcedColors": {
+   "img": null,
+   "panelScroll": false
+  },
+  "signIn": "/app",
+  "links": [
+   "Forgot password? -> /forgot-access",
+   "New here? Set up your account -> /activate",
+   "Privacy -> /privacy",
+   "Terms -> /terms",
+   "Support -> /support"
+  ],
+  "linkStatus": [
+   "/forgot-access:200",
+   "/activate:200",
+   "/privacy:200",
+   "/terms:200",
+   "/support:200"
+  ],
+  "spanish": {
+   "lang": "es",
+   "line": "Tu semana,en un solo lugar.",
+   "h1": "Buenas noches",
+   "overflowX": false,
+   "panelScroll": false
+  },
+  "reducedMotion": []
+ }
+}

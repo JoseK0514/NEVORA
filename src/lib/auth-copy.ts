@@ -23,6 +23,8 @@ export function preferredAuthLang(accepted: string | null | undefined): AuthLang
 
 const en = {
   langLabel: "Language",
+  /** Said once by the language switch when the page arrives in English (Dec 1, 2026). */
+  langNow: "The page is in English.",
   accountAccess: "Account access",
   signInHelp: "Get help signing in",
   english: "English",
@@ -199,6 +201,7 @@ export type AuthCopy = typeof en;
 
 const es: AuthCopy = {
   langLabel: "Idioma",
+  langNow: "La página está en español.",
   accountAccess: "Acceso a la cuenta",
   signInHelp: "Ayuda para acceder a tu cuenta",
   english: "English",
