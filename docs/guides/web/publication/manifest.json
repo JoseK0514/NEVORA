@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "date": "2026-12-02",
   "scope": "Development web source only. Module availability and hosted services require separate acceptance. Native and production deployment are separate.",
-  "sourceSha": "076ac69268c6b60c25d0f689df7639fac775e341",
-  "applicationHash": "f29045eae9be07d2470118ec96d0293d7363da604696ed5dbd6e95a94faaf510",
+  "sourceSha": "9c581d5a89c40aa137f5d344848ef1c330dd045f",
+  "applicationHash": "75b10c7829e8eda2041740ef0e559411f08eee27764f028d486dbe6f696b7900",
   "sourceIndex": {
     "path": "docs/guides/web/sources.json",
     "sha256": "11e7e3865b4f123805c664967ef91d2e050caa3e85fe0fbfe6000a7842176b56"
@@ -14,7 +14,7 @@
       "title": "NEVORA Owner web guide",
       "markdown": {
         "path": "docs/guides/web/owner.md",
-        "sha256": "00f5f9c2dbb3be00c0196d424a06a7e01aeb06f2ba49a89d9cd84c01a06127e6"
+        "sha256": "41e53fc07177313eeb77ee6221a27d78ec237b838bdba3e740e4e5e61ec04764"
       },
       "evidence": [
         {
@@ -79,7 +79,7 @@
         },
         {
           "path": "src/app/app/help/page.tsx",
-          "sha256": "d25e428b388e80f8926495b2fb088b516b22a457b82b54bdc8b620b8d8a37e28"
+          "sha256": "f41ac9ca210ed7513b3e64cac27ae1a01862d22a28ee2f6f13b0f84d93c6d5ce"
         },
         {
           "path": "src/lib/onboarding/admission.server.ts",
@@ -207,7 +207,7 @@
         },
         {
           "path": "src/app/onboarding/activate/owner-activation.tsx",
-          "sha256": "7b629c52b3067e5459a8021fe944d0f205fd74bb53f3cf71c8dc7dfb6f62039b"
+          "sha256": "5d1256f7f69cefbf912d2c2dfe23173ee035acec62db506ebea090215e520c71"
         },
         {
           "path": "src/components/team/clocker-location-access-copy.ts",
@@ -264,7 +264,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/owner.pdf",
-        "sha256": "0a037b4c8cd0a61dda97b5286ae7763fdd7072d880c7b87266d5f2ab30139ea0",
+        "sha256": "13121a117d525a0d365118cd8b30b583ca5209facb3d0876c812bfbccb5bebf9",
         "pageCount": 11
       }
     },
@@ -399,7 +399,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/manager-lead.pdf",
-        "sha256": "00250501e685bf8b6b11ab2c288eaf79caec2571e98761d4c09f27f013b9d394",
+        "sha256": "843c50e1a65e592e71d38e0156fa20dd228bed46d8d415b276164785262626f8",
         "pageCount": 5
       }
     },
@@ -477,7 +477,7 @@
         },
         {
           "path": "src/app/app/help/page.tsx",
-          "sha256": "d25e428b388e80f8926495b2fb088b516b22a457b82b54bdc8b620b8d8a37e28"
+          "sha256": "f41ac9ca210ed7513b3e64cac27ae1a01862d22a28ee2f6f13b0f84d93c6d5ce"
         },
         {
           "path": "docs/handoffs/2026-11-16-backend-phase5-claude-contract-index.json",
@@ -518,7 +518,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/employee.pdf",
-        "sha256": "034d3511ffa39ba0e6ab25e310faf529b97996bd40f552a2e124aafc7e3bfd42",
+        "sha256": "bf467c9e20c3717e385e27be6835459fa4688afdea8e2fe188bcac25a34eedac",
         "pageCount": 4
       }
     },
@@ -693,7 +693,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/rondo.pdf",
-        "sha256": "9930f33e3b876caf608e0f84d82c0d72eb4c7a3232cbe693d0d80f9e1a28cfd9",
+        "sha256": "622848a8c174cdcd974cce67598864e67a0494a8c82be6e73906b7896493a1f7",
         "pageCount": 5
       }
     },
@@ -956,7 +956,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/developer.pdf",
-        "sha256": "e0d55b1e34cc607195489edbe4076ff7618062f5de3b3864aa86635260cfaad3",
+        "sha256": "fd2b512047f21bc758c2abb0e22ed45eea93c685a883fc5906eeeef5219d5ba2",
         "pageCount": 7
       }
     },
@@ -1159,7 +1159,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/operations.pdf",
-        "sha256": "904649aa2909e47baf3d34fa1633109f7ef7b024195a478813c031ce42dc2f58",
+        "sha256": "19e65b48aa02bdf0ad6ea72bce995a0835c7cb9992a7f439297ec8f206e532f1",
         "pageCount": 7
       }
     }
