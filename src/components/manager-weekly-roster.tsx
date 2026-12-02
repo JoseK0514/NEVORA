@@ -156,6 +156,8 @@ export type RosterB = {
   notes?: ReactNode;
   /** Nov 9, 2026: the week's coverage minutes (schedule health), null while unknown. */
   coverage?: CoverageMinutes | null;
+  /** Dec 2, 2026: a plain arrival (no result, error or repair note to read first): the phone week opens at today. */
+  openAtToday?: boolean;
 };
 
 export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today, reviewDay, timeZone, locationId, byPerson = false, openShifts = [], absences = { state: "unavailable", reason: "read_failed" }, controls, notices, corp, b, shiftBoard }: {
@@ -207,6 +209,22 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
   const [showUnscheduled, setShowUnscheduled] = useState(false);
   const [repairDay, setRepairDay] = useState<string | null>(null);
   const [moreDay, setMoreDay] = useState<string | null>(null);
+  // Phone week: the days of this week before today, folded until asked for (none on another week).
+  const [showEarlier, setShowEarlier] = useState(false);
+  const earlierDates = dates.includes(today) ? dates.filter(date => date < today) : [];
+  const earlierId = useId();
+  // Arriving on this week's Schedule (no saved shift, result or repair to show first), the phone opens with today's
+  // heading on the first screen: when the band and notes push it below, the page scrolls it to the top, once, at once.
+  const openAtToday = !!b?.openAtToday && focus === "all" && dates.includes(today);
+  const arrived = useRef(false);
+  useEffect(() => {
+    if (arrived.current) return;
+    arrived.current = true;
+    if (!openAtToday) return;
+    const heading = document.getElementById("schedule-agenda-today");
+    if (!heading?.getClientRects().length) return;
+    if (heading.getBoundingClientRect().top > window.innerHeight * 0.6) heading.scrollIntoView({ block: "start" });
+  }, [openAtToday]);
   // Desktop and tablets: the day whose open shifts are listed under the Open shifts row (one at a time; none at first).
   const [openDay, setOpenDay] = useState<string | null>(null);
   const openListId = useId();
@@ -547,24 +565,39 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
   const SHOWN_B = 8;
   const fullWeekControl = reviewDay ? <NavigationLink className="b-add" scroll={false} intent="full" href={weekView} onNavigate={() => setFocus("all")}>{t.fullWeek}</NavigationLink>
     : <button type="button" className="b-add" onClick={() => setFocus("all")}>{t.fullWeek}</button>;
-  const weekAgenda = <BCard id="schedule-week-agenda" title={t.fullWeek}>
-    {dates.map(date => {
-      const rows = phoneRows(date);
-      const leave = employees.map(employee => ({employee, rows: absencesOn(absences, employee.id, date)})).filter(entry => entry.rows.length);
-      return <section className="cm-agenda__day" key={date} aria-label={t.cardDay(date)}>
-        <h3><button type="button" className="cm-agenda__heading" onClick={() => setFocus(date)}>
-          <span>{t.cardDay(date)}</span><span>{t.shifts(rows.length)}<CaretRightIcon size={15} weight="bold" aria-hidden="true" /></span>
-        </button></h3>
-        {rows.length ? <BList label={t.shiftsOn(t.longWeekday(date))}>{rows.map(row => row.node)}</BList> : null}
-        {leave.length ? <BList label={t.approvedTimeOffOn(t.longWeekday(date))}>{leave.map(({employee, rows: off}) =>
-          <BRow key={employee.id} lead={<BAvatar name={employee.name} />} title={employee.name} sub={absenceText(off, t)} />)}</BList> : null}
-      </section>;
-    })}
-    {absences.state === "unavailable" || employees.some(employee => !absenceKnown(employee.id)) ? <p className="b-state" role="status">{t.timeOffUnavailableReload}</p> : null}
-    {corp && <Link className="b-add" href={withRosterReturn(corp.addShiftHref, weekView)}><PlusIcon size={18} weight="bold" aria-hidden="true" />{t.addShift}</Link>}
-  </BCard>;
+  // Phone week (Jose, Dec 2, 2026; findings 10, 37, 44 and 53): the full week opens at today. The days before today fold
+  // into one row that unfolds them, and folded days aren't rendered at all (the list was about seven screens long and the
+  // slowest page). Each day heading sits on the rows' edge in the bolder section style, and today's says "Today".
+  const agendaDay = (date: string) => {
+    const rows = phoneRows(date);
+    const leave = employees.map(employee => ({employee, rows: absencesOn(absences, employee.id, date)})).filter(entry => entry.rows.length);
+    return <section className="cm-agenda__day" key={date} id={date === today ? "schedule-agenda-today" : undefined} aria-label={t.cardDay(date)}>
+      <h3><button type="button" className="cm-agenda__heading" data-today={date === today || undefined} onClick={() => setFocus(date)}>
+        <span className="cm-agenda__date">{t.cardDay(date)}{date === today ? <BChip tone="teal">{t.today}</BChip> : null}</span>
+        <span className="cm-agenda__count">{t.shifts(rows.length)}<CaretRightIcon size={15} weight="bold" aria-hidden="true" /></span>
+      </button></h3>
+      {rows.length ? <BList label={t.shiftsOn(t.longWeekday(date))}>{rows.map(row => row.node)}</BList> : null}
+      {leave.length ? <BList label={t.approvedTimeOffOn(t.longWeekday(date))}>{leave.map(({employee, rows: off}) =>
+        <BRow key={employee.id} lead={<BAvatar name={employee.name} />} title={employee.name} sub={absenceText(off, t)} />)}</BList> : null}
+    </section>;
+  };
+  const renderWeekAgenda = () => {
+    const foldDays = earlierDates.length === 1 ? t.cardDay(earlierDates[0]) : earlierDates.length ? `${t.dayLabel(earlierDates[0]).weekday}–${t.dayLabel(earlierDates[earlierDates.length - 1]).weekday}` : "";
+    const foldCount = earlierDates.reduce((count, date) => count + shiftsOn(date).length + openShifts.filter(open => open.date === date).length, 0);
+    return <BCard id="schedule-week-agenda" title={t.fullWeek}>
+      {earlierDates.length ? <button type="button" className="cm-agenda__fold" aria-expanded={showEarlier} aria-controls={showEarlier ? earlierId : undefined}
+        onClick={() => setShowEarlier(open => !open)}>
+        <span className="cm-agenda__fold-tx"><b>{t.earlierDays}</b><span>{t.earlierDetail(foldDays, foldCount)}</span></span>
+        <CaretDownIcon className="cm-agenda__caret" size={16} weight="bold" aria-hidden="true" />
+      </button> : null}
+      {earlierDates.length && showEarlier ? <div className="cm-agenda__earlier" id={earlierId} role="group" aria-label={t.earlierDays}>{earlierDates.map(agendaDay)}</div> : null}
+      {dates.filter(date => !earlierDates.includes(date)).map(agendaDay)}
+      {absences.state === "unavailable" || employees.some(employee => !absenceKnown(employee.id)) ? <p className="b-state" role="status">{t.timeOffUnavailableReload}</p> : null}
+      {corp && <Link className="b-add" href={withRosterReturn(corp.addShiftHref, weekView)}><PlusIcon size={18} weight="bold" aria-hidden="true" />{t.addShift}</Link>}
+    </BCard>;
+  };
   // The date and Today label wrap independently in the day card.
-  const phoneSchedule = employees.length ? focus === "all" ? weekAgenda : <BCard id="b-schedule-day" title={<BSegs parts={[phoneDay === today ? t.today : null, t.cardDay(phoneDay)]} />} meta={<span className="c-num">{`${t.shifts(bRows.length)}${corpHours ? ` · ${corpHours}` : ""}`}</span>}>
+  const phoneSchedule = employees.length ? focus === "all" ? renderWeekAgenda() : <BCard id="b-schedule-day" title={<BSegs parts={[phoneDay === today ? t.today : null, t.cardDay(phoneDay)]} />} meta={<span className="c-num">{`${t.shifts(bRows.length)}${corpHours ? ` · ${corpHours}` : ""}`}</span>}>
     {fullWeekControl}
     {shiftBoard ? <ShiftDayBoard board={shiftBoard.board} date={phoneDay} returnTo={rosterView} /> : <>
       {bRows.length ? <BList label={t.shiftsOn(t.longWeekday(phoneDay))}>{(showAll ? bRows : bRows.slice(0, SHOWN_B)).map(row => row.node)}</BList> : <p className="b-state">{t.nothingScheduled}</p>}
@@ -628,7 +661,7 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
     <>{controls}</>
     <>{notices}</>
     {employees.length ? <>
-      <div className="cm-sched-phone">{!b && focus === "all" ? weekAgenda : <>{!b && fullWeekControl}{corp ? corpDay : dayList}</>}</div>
+      <div className="cm-sched-phone">{!b && focus === "all" ? renderWeekAgenda() : <>{!b && fullWeekControl}{corp ? corpDay : dayList}</>}</div>
       {/* The desktop people × days grid keeps its v3 styling (cm-sched-slot); Quiet hides it on phones. */}
       <div className="cm-sched-desk cm-sched-slot">{grid}</div>
     </> : <><p className="q-empty" style={{ marginTop: 'var(--b-space-24)' }}>{t.addPeople}</p><Link className="q-btn q-btn--sec" href="/app/employees">{t.goToTeam}</Link></>}

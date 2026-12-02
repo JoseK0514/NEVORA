@@ -70,9 +70,9 @@ it('returns the Clocker detail separately from a confirmed location save in Span
 
 it.each(['en','es'] as const)('gives an actionable %s error when posted open shifts prevent a time-zone change',async(lang)=>{
  m.lang=lang;
- m.workspace.mockRejectedValueOnce(new Error('Time zone cannot change while future open shifts are accepting requests. Resolve or close them in Build week, then change the time zone and repost any remaining openings.'));
+ m.workspace.mockRejectedValueOnce(new Error('Time zone cannot change while future open shifts are accepting requests. Resolve or close them in Set shifts needed (Schedule, ⋯ menu), then change the time zone and repost any remaining openings.'));
  const result=await saveWorkspaceProfileAction(form({name:'Fictional',timeZone:'America/New_York',expectedUpdatedAt:'reviewed'}));
- expect(result.error).toContain(lang==='es'?'Planificar semana':'Build week');
+ expect(result.error).toContain(lang==='es'?'Definir turnos necesarios':'Set shifts needed');
  expect(result.error).toContain(lang==='es'?'vuelve a publicar':'repost');
  expect(result).not.toHaveProperty('success');
 });

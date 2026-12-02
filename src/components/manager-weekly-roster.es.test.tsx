@@ -123,3 +123,16 @@ it("names each location-to-plan row by its visible words, planned or drafted, in
     }
   }
 });
+
+// Dec 2, 2026 (Jose; finding 37): the folded earlier days and today's heading in Spanish.
+it("folds the earlier days in Spanish and names today", () => {
+  const out = render({ corp, b, today: "2026-10-07", absences: { state: "ready", employeeIds: ["ana", "luis"], rows: [] } });
+  const agenda = out.slice(out.indexOf('id="schedule-week-agenda"'));
+  const fold = agenda.match(/<button type="button" class="cm-agenda__fold"[^>]*>[\s\S]*?<\/button>/)?.[0] ?? "";
+  expect(fold).toContain("<b>Días anteriores</b>");
+  // Monday and Tuesday: Ana's two shifts and the three open shifts.
+  expect(fold).toMatch(/<span>[^<]+–[^<]+ · 5 turnos<\/span>/);
+  const today = agenda.slice(agenda.indexOf('id="schedule-agenda-today"'));
+  expect(today.slice(0, today.indexOf("</h3>"))).toContain("Hoy");
+  for (const english of ["Earlier this week", " shifts<", ">Today<"]) expect(agenda, english).not.toContain(english);
+});

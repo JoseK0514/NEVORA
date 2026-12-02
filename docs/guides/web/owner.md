@@ -168,10 +168,10 @@ turns on once something changes.
    confirmation status separately; publication and a queued notification do
    not prove that each person read or accepted the schedule.
 
-Use **Build week** to plan unassigned shifts for one or more locations. Set weekday
+Use **Set shifts needed** (in Schedule's **⋯** menu) to plan unassigned shifts for one or more locations. Set weekday
 or weekend hours, change one day, or apply hours to other locations. Review existing
 assignments and openings before saving. Find saved drafts under **Unassigned** on
-Schedule or **Manage openings** in Build week. Choose **Edit saved draft** to
+Schedule or **Manage openings** in Set shifts needed. Choose **Edit saved draft** to
 change the weekday or weekend rows at the selected location. Review the spots
 you’re adding or removing, then choose **Save changes**. Each row allows up to
 40 unassigned spots. Assign someone under **Manage openings**, or choose

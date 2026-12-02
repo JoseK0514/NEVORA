@@ -326,7 +326,9 @@ it('builds private openings from Schedule and follows an employee request throug
     expect(await back.getAttribute('href')).toBe('/app/schedule?week='+week+'&location=loc-2');
 
     await owner.goto(schedule);
-    await owner.getByRole('link',{name:'Build week',exact:true}).filter({visible:true}).click();
+    // Dec 2, 2026 (Jose; findings 11 and 38): Build week is "Set shifts needed" in the week's options menu.
+    await owner.getByRole('button',{name:'More schedule actions',exact:true}).filter({visible:true}).click();
+    await owner.getByRole('link',{name:'Set shifts needed',exact:true}).filter({visible:true}).click();
     const row=owner.getByRole('group',{name:'Shift 1',exact:true});
     await row.getByLabel('Days',{exact:true}).selectOption('specific');
     await row.getByLabel('Start',{exact:true}).fill('15:00');

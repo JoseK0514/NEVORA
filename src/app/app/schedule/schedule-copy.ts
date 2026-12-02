@@ -26,6 +26,8 @@ const en = {
     more: "More", options: "Schedule options", moreAria: "More schedule actions",
     postedOpenShifts: "Posted open shifts",
     publish: "Publish", publishChanges: "Publish changes", buildDraft: "Build draft",
+    // Dec 2, 2026 (Jose; findings 11 and 38): "Build week" is named for what it makes and lives under "…".
+    setShiftsNeeded: "Set shifts needed", unassignedShifts: (n: number) => `Unassigned shifts · ${n}`,
     addShift: "Add shift",
     withWeek: (label: string, week: string) => `${label}, ${week}`,
     timesIn: (zone: string) => `Times in ${zone}`,
@@ -279,6 +281,7 @@ const es: typeof en = {
     more: "Más", options: "Opciones del horario", moreAria: "Más acciones del horario",
     postedOpenShifts: "Turnos disponibles publicados",
     publish: "Publicar", publishChanges: "Publicar cambios", buildDraft: "Crear borrador",
+    setShiftsNeeded: "Definir turnos necesarios", unassignedShifts: (n: number) => `Turnos sin asignar · ${n}`,
     addShift: "Añadir turno",
     withWeek: (label: string, week: string) => `${label}, ${week}`,
     timesIn: (zone: string) => `Horas en ${zone}`,

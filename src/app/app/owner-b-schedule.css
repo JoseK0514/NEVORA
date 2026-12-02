@@ -585,27 +585,48 @@
   }
 }
 
-.cm-agenda__day + .cm-agenda__day { border-block-start: 1px solid var(--b-line); }
-.cm-agenda__day h3 { margin: 0; }
-.cm-agenda__heading {
+/* Phone week (Jose, Dec 2, 2026; findings 10 and 37). The days before today fold into one row; each day heading starts
+ * on the rows' text edge (the card inset) in the bolder section style, and today's carries the teal "Today" chip. The id
+ * keeps these over the kit's button and heading resets (the old 16px padding never applied, so headings sat 2px left of
+ * the card title and 18px left of the rows). */
+:is(#c-root, html) .app-shell[data-nv-b] #schedule-week-agenda :is(.cm-agenda__fold, .cm-agenda__earlier, .cm-agenda__day) + :is(.cm-agenda__earlier, .cm-agenda__day) { border-block-start: 1px solid var(--b-line); }
+:is(#c-root, html) .app-shell[data-nv-b] #schedule-week-agenda .cm-agenda__day { scroll-margin-block-start: var(--b-space-16); }
+:is(#c-root, html) .app-shell[data-nv-b] #schedule-week-agenda .cm-agenda__day h3 { margin: 0; }
+:is(#c-root, html) .app-shell[data-nv-b] #schedule-week-agenda :is(.cm-agenda__heading, .cm-agenda__fold) {
   appearance: none;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--b-space-12);
   width: 100%;
-  min-height: 44px;
-  padding: var(--b-space-8) var(--b-space-16);
-  color: var(--b-ink);
-  background: transparent;
+  min-height: var(--b-space-48, 48px);
+  margin: 0;
+  padding: var(--b-space-12) var(--b-inset);
   border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--b-ink);
   text-align: start;
   font: inherit;
-  font-size: var(--b-fs-body-sm);
   cursor: pointer;
 }
-.cm-agenda__heading > span:last-child { display: inline-flex; align-items: center; gap: var(--b-space-8); color: var(--b-grey); font-weight: 400; }
-.cm-agenda__heading svg { flex: none; }
+:is(#c-root, html) .app-shell[data-nv-b] #schedule-week-agenda .cm-agenda__heading { padding-block-end: var(--b-space-4); font-size: var(--b-fs-body); line-height: var(--b-lh-body); font-weight: 700; }
+:is(#c-root, html) .app-shell[data-nv-b] #schedule-week-agenda .cm-agenda__date { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--b-space-4) var(--b-space-8); min-width: 0; }
+:is(#c-root, html) .app-shell[data-nv-b] #schedule-week-agenda .cm-agenda__count { display: inline-flex; flex: none; align-items: center; gap: var(--b-space-8); color: var(--b-grey); font-size: var(--b-fs-meta); line-height: var(--b-lh-meta); font-weight: 500; font-variant-numeric: tabular-nums; }
+:is(#c-root, html) .app-shell[data-nv-b] #schedule-week-agenda :is(.cm-agenda__heading, .cm-agenda__fold) svg { flex: none; color: var(--b-grey); }
+:is(#c-root, html) .app-shell[data-nv-b] #schedule-week-agenda .cm-agenda__fold-tx { display: grid; gap: var(--b-space-2); min-width: 0; }
+:is(#c-root, html) .app-shell[data-nv-b] #schedule-week-agenda .cm-agenda__fold-tx > b { font-size: var(--b-fs-body); line-height: var(--b-lh-body); font-weight: 600; }
+:is(#c-root, html) .app-shell[data-nv-b] #schedule-week-agenda .cm-agenda__fold-tx > span { color: var(--b-ink2); font-size: var(--b-fs-meta); line-height: var(--b-lh-meta); font-variant-numeric: tabular-nums; }
+:is(#c-root, html) .app-shell[data-nv-b] #schedule-week-agenda .cm-agenda__fold[aria-expanded="true"] .cm-agenda__caret { rotate: 180deg; }
+:is(#c-root, html) .app-shell[data-nv-b] #schedule-week-agenda :is(.cm-agenda__heading, .cm-agenda__fold):focus-visible { outline: var(--b-focus-width, 2px) solid var(--b-focus, var(--b-teal)); outline-offset: -2px; }
+:is(#c-root, html) .app-shell[data-nv-b] #schedule-week-agenda :is(.cm-agenda__heading, .cm-agenda__fold):active { background: var(--b-teal-50-press, var(--b-teal-50)); }
+@media (hover: hover) {
+  :is(#c-root, html) .app-shell[data-nv-b] #schedule-week-agenda :is(.cm-agenda__heading, .cm-agenda__fold):hover:not(:active) { background: var(--b-teal-50); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(#c-root, html) .app-shell[data-nv-b] #schedule-week-agenda .cm-agenda__caret { transition: rotate var(--b-dur-hover) var(--b-ease-out); }
+}
 
 /* Phase 3 Spanish: keep the approved phone header until its inline space, measured
  * in text-relative units, needs the title/subtitle above Cancelar and Guardar. */

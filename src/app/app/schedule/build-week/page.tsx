@@ -24,14 +24,14 @@ import styles from '@/components/build-week.module.css';
 
 const copy={
   en:{
-    openings:'Unassigned shifts', build:'Build week', edit:'Edit saved draft', back:'Back to Schedule',
+    openings:'Unassigned shifts', build:'Set shifts needed', edit:'Edit saved draft', back:'Back to Schedule',
     changed:'Your schedule access changed', changeLocation:'Go back to Schedule and choose one of your locations.',
     failed:'Couldn’t load the week plan', reload:'Reload week plan', retry:'Try again to load the schedule and unassigned shifts.',
     noDraft:'This location has no private openings to edit. They may have been assigned or opened for requests. A new draft creates private openings for you to review.',
     newDraft:'Start a new draft',
   },
   es:{
-    openings:'Turnos sin asignar', build:'Planificar semana', edit:'Editar borrador guardado', back:'Volver al horario',
+    openings:'Turnos sin asignar', build:'Definir turnos necesarios', edit:'Editar borrador guardado', back:'Volver al horario',
     changed:'Cambió tu acceso al horario', changeLocation:'Vuelve al horario y elige una localidad a la que tengas acceso.',
     failed:'No se pudo cargar el plan', reload:'Volver a cargar el plan', retry:'Vuelve a intentarlo para cargar el horario y los turnos sin asignar.',
     noDraft:'No hay turnos privados para editar en esta localidad. Es posible que ya estén asignados o abiertos para solicitudes. En un borrador nuevo puedes crear y revisar turnos privados.',

@@ -300,3 +300,39 @@ it('counts past open rows in day-strip totals without advertising them as action
  expect(agenda.slice(0,agenda.indexOf('</h3>'))).toContain('2 shifts');
  expect(agenda).not.toContain('href="/fill-ended');
 });
+
+// Dec 2, 2026 (Jose; finding 37): the phone opens on the whole week at today. Earlier days fold into one row that
+// unfolds them, and the folded days are not rendered until asked for (finding 44).
+it('folds the days before today into one row and marks today in the week agenda',()=>{
+ const output=renderToStaticMarkup(createElement(ManagerWeeklyRoster,{
+  employees,dates:weekDates('2026-10-05'),today:'2026-10-07',timeZone:'America/Puerto_Rico',
+  openShifts:[{id:'mon-gap',date:'2026-10-05',startTime:'08:00',endTime:'16:00',location:'Main Office',href:'/fill-mon'}],
+  corp:{weekLabel:'Oct 5 – 11',previousHref:'/p',nextHref:'/n',addShiftHref:'/new'},
+  b:{sub:null,actions:null,location:null,weekState:null,toPlan:[],openAtToday:true},
+ }));
+ const agenda=output.slice(output.indexOf('id="schedule-week-agenda"'));
+ const fold=agenda.match(/<button type="button" class="cm-agenda__fold"[^>]*>[\s\S]*?<\/button>/)?.[0]??'';
+ expect(fold).toContain('aria-expanded="false"');
+ expect(fold).not.toContain('aria-controls');
+ expect(fold).toContain('<b>Earlier this week</b>');
+ // Monday and Tuesday: Avery's two shifts and Monday's open shift.
+ expect(fold).toMatch(/<span>[^<]+–[^<]+ · 3 shifts<\/span>/);
+ // The folded days are not in the page; today and the days after it are, and today is the scroll target.
+ expect(agenda).not.toContain('class="cm-agenda__earlier"');
+ expect(agenda).not.toContain('/fill-mon');
+ expect(agenda.match(/class="cm-agenda__day"/g)).toHaveLength(5);
+ expect(agenda.indexOf('cm-agenda__fold')).toBeLessThan(agenda.indexOf('id="schedule-agenda-today"'));
+ const today=agenda.slice(agenda.indexOf('id="schedule-agenda-today"'));
+ expect(today.slice(0,today.indexOf('</h3>'))).toMatch(/data-today="true"[\s\S]*Today/);
+});
+it('shows the whole week without a fold when today is in another week',()=>{
+ const output=renderToStaticMarkup(createElement(ManagerWeeklyRoster,{
+  employees,dates:weekDates('2026-10-05'),today:'2026-10-20',timeZone:'America/Puerto_Rico',
+  corp:{weekLabel:'Oct 5 – 11',previousHref:'/p',nextHref:'/n',addShiftHref:'/new'},
+  b:{sub:null,actions:null,location:null,weekState:null,toPlan:[]},
+ }));
+ const agenda=output.slice(output.indexOf('id="schedule-week-agenda"'));
+ expect(agenda).not.toContain('cm-agenda__fold');
+ expect(agenda).not.toContain('schedule-agenda-today');
+ expect(agenda.match(/class="cm-agenda__day"/g)).toHaveLength(7);
+});

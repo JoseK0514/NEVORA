@@ -25,5 +25,6 @@
   min-height: var(--b-btn-h);
 }
 
-:is(#c-root, html) .app-shell[data-nv-b] .fw-open.b-btn--glass { min-height: var(--b-btn-h-band); }
+/* On the desktop band Fill the week is glass, or white while it is the week's one main action (nothing planned yet). */
+:is(#c-root, html) .app-shell[data-nv-b] .fw-open:is(.b-btn--glass, .b-btn--white) { min-height: var(--b-btn-h-band); }
 :is(#c-root, html) .app-shell[data-nv-b] .fw-open > svg { flex: none; }
