@@ -1,5 +1,6 @@
 import {expect,it} from '@rstest/core';
-import {combineManagerActions} from './project';
+import {combineManagerActions,parseActionCenter,type ActionItem} from './project';
+import {staffingRepairActions} from '../time-off-staffing/actions';
 import {isOwnReview} from './needs-you';
 import {parseTimecardsResponse} from '../timecards/read-model';
 import type {TimecardSource} from '../timecards/project';
@@ -35,4 +36,30 @@ it('emits explicit independent-review facts and actual period independent of wor
 it('distinguishes correction subject from its independent-review requester restriction',()=>{
  const requests={...corrections,timeZone:'America/Puerto_Rico',requests:[{id:'correction',isSelf:true,concernsActor:false,employeeName:'Fictional person',kind:'MISSING_ENTRY',createdAt:at,originalStartAt:null,originalEndAt:null,proposedStartAt:'2026-11-02T12:00:00Z',proposedEndAt:'2026-11-02T20:00:00Z'}]} as Extract<ManagerTimeCorrections,{state:'ready'}>;
  expect(combineManagerActions([],attendance,requests,{cards:[]},'owner')[0]).toMatchObject({review:{concernsActor:false,actorMayReview:false,independentReviewRequired:true,requiredReviewer:{independentOf:'SUBJECT_AND_REQUESTER'}}});
+});
+
+const weekStart='2026-11-30';
+const coverageRepair=(startTime:string,endTime:string)=>staffingRepairActions([{
+ id:'LEAVE_STAFFING:leave:shift',requestId:'leave',state:'repair_required',employeeId:'employee',
+ employeeName:'Fictional worker',ownerEmployeeId:'owner',reviewedAt:at,employeeInstruction:'approved_leave',
+ publicationId:'published',revisionNumber:1,shiftId:'shift',locationId:'fuel',locationName:'Fuel',
+ date:'2026-12-03',startTime,endTime,overlapMinutes:30,overlapDates:['2026-12-03'],
+}],weekStart)[0];
+const coverageSnapshot=(item:ActionItem)=>({state:'ready',weekStart,observedAt:at,validForMs:10000,
+ items:[item],counts:{total:1,scheduling:1,requests:0,timekeeping:0},limitedAttendance:false});
+
+it.each([['06:00','14:30'],['20:00','24:00'],['22:00','06:00']])(
+ 'loads an approved leave coverage task for a local shift from %s to %s',
+ (start,end)=>{
+  const snapshot=coverageSnapshot(coverageRepair(start,end));
+  expect(parseActionCenter(snapshot,weekStart)).toEqual(snapshot);
+ },
+);
+it('rejects a coverage task with an invalid local time',()=>{
+ const item={...coverageRepair('20:00','24:00'),endDateTime:'2026-12-03T25:00'};
+ expect(()=>parseActionCenter(coverageSnapshot(item),weekStart)).toThrow('Invalid staffing period');
+});
+it('still requires a creation timestamp with an offset on regular time-off requests',()=>{
+ const item={...coverageRepair('06:00','14:30'),id:'TIME_OFF:leave',purpose:undefined};
+ expect(()=>parseActionCenter(coverageSnapshot(item),weekStart)).toThrow('Invalid creation timestamp');
 });

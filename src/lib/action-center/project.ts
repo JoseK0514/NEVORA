@@ -1,5 +1,7 @@
 import {formatCalendarRange} from '../date-utils';
 import {Temporal} from '@js-temporal/polyfill';
+import {shiftPeriod} from '../scheduling/periods';
+import {isStaffingRepair} from '../time-off-staffing/present';
 import {reviewFacts,validateReviewFacts,type ReviewFacts} from './review-facts';
 import {validateRequestFacts} from './request-facts';
 import type {ManagerActionItem} from '../assistance/manager-actions';
@@ -10,6 +12,18 @@ import type {TimecardsResult} from '../timecards/read-model';
 export type ActionItem=Omit<ManagerActionItem,'type'>&{type:ManagerActionItem['type']|'ATTENDANCE'|'TIME_CORRECTION'|'TIMECARD';category:'scheduling'|'requests'|'timekeeping';request?:import('../data/action-request-facts.server').ActionRequestFacts;correction?:{workDate:string;timeZone:string;recordedStartAt:string|null;recordedEndAt:string|null;requestedStartAt:string;requestedEndAt:string};review?:ReviewFacts;purpose?:'STAFFING_REPAIR';ownerEmployeeId?:string|null};
 export type ActionCenter={state:'ready';observedAt:string;validForMs:number;weekStart:string;items:ActionItem[];counts:{total:number;scheduling:number;requests:number;timekeeping:number};limitedAttendance:boolean}|{state:'unavailable';reason:'access_denied'|'read_failed'};
 const validInstant=(v:unknown):v is string=>{if(typeof v!=='string')return false;try{Temporal.Instant.from(v);return true;}catch{return false;}};
+// Coverage actions carry scheduled wall times. A request's creation time is an instant.
+function validStaffingPeriod(start: unknown, end: unknown): boolean {
+ const localMinute=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+ if(typeof start!=='string'||typeof end!=='string'||!localMinute.test(start)||!localMinute.test(end))return false;
+ const [date,startTime]=start.split('T'),[endDate,endTime]=end.split('T');
+ try {
+  const period=shiftPeriod({date,startTime,endDate,endTime});
+  return period.end-period.start<=1440;
+ } catch {
+  return false;
+ }
+}
 function validateCorrection(v:NonNullable<ActionItem['correction']>){
  if(!v||Object.keys(v).sort().join(',')!=='recordedEndAt,recordedStartAt,requestedEndAt,requestedStartAt,timeZone,workDate'||!validInstant(v.requestedStartAt)||!validInstant(v.requestedEndAt)||Temporal.Instant.compare(v.requestedStartAt,v.requestedEndAt)>=0||
   v.recordedStartAt!==null&&!validInstant(v.recordedStartAt)||v.recordedEndAt!==null&&!validInstant(v.recordedEndAt))throw Error('Invalid correction facts');
@@ -42,6 +56,17 @@ export function parseActionCenter(value:unknown,weekStart:string):ActionCenter{
  if(v.state==='unavailable'){if(!['access_denied','read_failed'].includes(v.reason))throw Error('Invalid unavailable state');return v;}
  if(v.state!=='ready'||v.weekStart!==weekStart||!Number.isFinite(Date.parse(v.observedAt))||!Number.isFinite(v.validForMs)||v.validForMs<1||v.validForMs>45000||!Array.isArray(v.items)||v.items.length>1000||typeof v.limitedAttendance!=='boolean')throw Error('Invalid action center');
  const counts={total:v.items.length,scheduling:0,requests:0,timekeeping:0},ids=new Set<string>();
- for(const item of v.items){if(!item||typeof item.id!=='string'||ids.has(item.id)||!['scheduling','requests','timekeeping'].includes(item.category)||!['URGENT','REVIEW','MISSING_INPUT'].includes(item.priority)||typeof item.title!=='string'||!item.title||typeof item.detail!=='string'||typeof item.href!=='string'||!/^\/app(?:\/|\?)/.test(item.href)||item.href.includes('\\')||item.title.length>500||item.detail.length>3000)throw Error('Invalid action item');if(item.request!==undefined)validateRequestFacts(item.request);if(item.review!==undefined)validateReviewFacts(item.review,item.type);if(item.correction!==undefined)validateCorrection(item.correction);if(item.dateTime!==undefined&&['TIME_OFF','EXCHANGE','CALLOUT','TIME_CORRECTION'].includes(item.type)&&!validInstant(item.dateTime))throw Error('Invalid creation timestamp');ids.add(item.id);counts[item.category]++;}
+ for(const item of v.items){
+  if(!item||typeof item.id!=='string'||ids.has(item.id)||!['scheduling','requests','timekeeping'].includes(item.category)||!['URGENT','REVIEW','MISSING_INPUT'].includes(item.priority)||typeof item.title!=='string'||!item.title||typeof item.detail!=='string'||typeof item.href!=='string'||!/^\/app(?:\/|\?)/.test(item.href)||item.href.includes('\\')||item.title.length>500||item.detail.length>3000)throw Error('Invalid action item');
+  if(item.request!==undefined)validateRequestFacts(item.request);
+  if(item.review!==undefined)validateReviewFacts(item.review,item.type);
+  if(item.correction!==undefined)validateCorrection(item.correction);
+  if(isStaffingRepair(item)){
+   if(!validStaffingPeriod(item.dateTime,item.endDateTime))throw Error('Invalid staffing period');
+  }else if(item.dateTime!==undefined&&['TIME_OFF','EXCHANGE','CALLOUT','TIME_CORRECTION'].includes(item.type)&&!validInstant(item.dateTime)){
+   throw Error('Invalid creation timestamp');
+  }
+  ids.add(item.id);counts[item.category]++;
+ }
  if(!v.counts||Object.keys(counts).some(key=>counts[key as keyof typeof counts]!==v.counts[key as keyof typeof counts]))throw Error('Invalid action counts');return v;
 }
