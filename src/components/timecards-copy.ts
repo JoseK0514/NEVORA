@@ -1425,6 +1425,8 @@ const en = {
   downloadApproved: 'Export finalized hours',
   nextStep: 'Next step',
   timecards: 'Timecards', noTimecardsWeek: 'No timecards this week', noOneHasTimecard: 'No one has a timecard in this period.',
+  // Dec 2, 2026 review (#29): Timecards while the Owner is the only person and has no time in the period.
+  firstRunTitle: 'No hours yet', firstRunLine: 'Hours show up here once people clock in on a time clock tablet.', firstRunAction: 'Set up the time clock',
   timeTools: 'Time tools', timeExports: 'Time exports', timeCorrections: 'Time corrections', fixesAsked: 'Fixes people asked for',
   thisPeriod: 'This period', attention: 'Attention',
   attentionShowing: (n: number) => `Attention, ${n}. Showing these only; show everyone`,
@@ -1646,6 +1648,7 @@ const es: typeof en = {
   downloadApproved: copy.es.downloadApprovedHours,
   nextStep: copy.es.nextStep,
   timecards: copy.es.timecards, noTimecardsWeek: copy.es.noTimecardsThisWeek, noOneHasTimecard: copy.es.noOneHasATimecardInThisPeriod,
+  firstRunTitle: 'Aún no hay horas', firstRunLine: 'Las horas aparecen aquí cuando alguien poncha entrada en una tableta de registro de tiempo.', firstRunAction: 'Configurar el registro de tiempo',
   timeTools: copy.es.timeTools, timeExports: copy.es.timeExports, timeCorrections: copy.es.timeCorrections, fixesAsked: copy.es.fixesPeopleAskedFor,
   thisPeriod: copy.es.thisPeriod, attention: copy.es.attention,
   attentionShowing: (n: number) => `Atención, ${n}. Solo se muestran estas; ver todas`,

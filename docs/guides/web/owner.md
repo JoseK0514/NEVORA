@@ -16,7 +16,7 @@ availability.
 A new business that is admitted to signup confirms its email from the link
 NEVORA sends, enters the business, first location and Owner details, waits while
 the workplace is prepared, then chooses the Owner password on the new
-workplace's own address. Sign in there with the sign-in ID shown at the end.
+workplace's own address. Sign in there with the Employee ID shown at the end.
 
 In **Company profile**, save the business time zone or choose the first day of the planning week.
 If a published shift falls in a skipped or repeated hour in the new time zone,

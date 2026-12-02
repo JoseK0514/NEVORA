@@ -49,7 +49,7 @@ const en = {
   employeeId: "Employee ID",
   /** Under the Employee ID field on Sign in, at every width (Phase 5, PB-012). */
   employeeIdHelp: "The ID you got when you set up your account. Ask your manager if you don’t have it.",
-  employeeIdPlaceholder: "Enter your employee ID",
+  employeeIdPlaceholder: "Enter your Employee ID",
   password: "Password",
   passwordPlaceholder: "Enter your password",
   showPassword: "Show password",

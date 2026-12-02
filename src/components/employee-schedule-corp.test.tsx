@@ -102,3 +102,41 @@ it('carries the selected Schedule day through coworker offers, posted work and a
   expect(offers).toContain(`href="/app/exchange/open-shifts?week=${week}&amp;day=${selectedDay}"`);
   expect(offers).toContain(`href="/app/profile/device-alerts?from=schedule&amp;week=${week}&amp;day=${selectedDay}&amp;view=open"`);
 });
+
+it('Wave 3 (finding 22): arriving from Can’t work or Swap shift, the chooser comes first under the week and lists the shifts it applies to', () => {
+  const next = {weekStart: '2026-11-02', shifts: [shift('m', '2026-11-02'), {...shift('t', '2026-11-03'), isCalloutApproved: true}, shift('w', '2026-11-04')]};
+  const callout = html({...next, intent: 'callout', confirmation: createElement('button', null, 'Confirm'), confirmationNeeded: true});
+  // Phone and Employee desktop (B): the card is the stack's first card, before Confirm, with the two shifts that can still be called out.
+  const b = callout.slice(callout.indexOf('class="b-stack"'), callout.indexOf('class="c-title'));
+  expect(b.indexOf('id="b-choose"')).toBeGreaterThan(-1);
+  expect(b.indexOf('id="b-choose"')).toBeLessThan(b.indexOf('id="b-my-review"'));
+  const card = b.slice(b.indexOf('id="b-choose"'), b.indexOf('id="b-my-review"'));
+  expect(card).toContain('Choose the shift you can’t work');
+  expect(card).toContain('Open the shift, then choose “I can’t work this shift”.');
+  expect(card).toContain('shift=m');expect(card).toContain('shift=w');expect(card).not.toContain('shift=t');
+  expect(card).toContain('intent=callout&amp;shift=m');
+  // Corporate layout (a Lead's desktop): the same card right under the week card, its rows opening the same panel.
+  const corp = callout.slice(callout.indexOf('class="c-title'));
+  const corpCard = corp.slice(corp.indexOf('Choose the shift you can’t work'), corp.indexOf('id="my-agenda"'));
+  expect(corpCard).toContain('href="/app/exchange/callout?shiftId=w"');expect(corpCard).not.toContain('shiftId=t');
+  expect(corpCard).toContain('id="choose-c-w-title"');
+  // Swap lists upcoming shifts and the panel's own action.
+  const swap = html({...next, intent: 'swap'});
+  expect(swap).toContain('Open the shift, then choose “Swap with someone”.');
+  expect(swap).toContain('href="/app/exchange/swap?sourceShiftId=w"');
+  // Without an intent there is no chooser.
+  expect(html(next)).not.toContain('id="b-choose"');
+  // No duplicate ids: each row's panel title has its own id.
+  const ids = [...callout.matchAll(/id="([^"]+)"/g)].map(match => match[1]);
+  expect(ids.length).toBe(new Set(ids).size);
+});
+
+it('Wave 3 (finding 23): the Schedule rows about extra work say what each holds, and the second is Extra shifts', () => {
+  const output = html();
+  expect(output).toContain('Shifts posted by management');expect(output).toContain('Open shifts you can pick up');
+  expect(output).toContain('Extra shifts');expect(output).toContain('Ask for shifts in an upcoming week');
+  expect(output).not.toContain('>Shift requests<');
+  const es = html({lang: 'es'});
+  for (const value of ['Turnos publicados por la gerencia', 'Turnos disponibles que puedes tomar', 'Turnos extra', 'Pide turnos para las próximas semanas']) expect(es).toContain(value);
+  expect(es).not.toContain('Solicitudes de turnos<');
+});

@@ -26,6 +26,11 @@ const words = {
     openShifts: 'Open shifts',
     // Phase 8 (review C, copy table): none to pick up is said once, with no sub-line repeating it.
     postedShifts: 'Shifts posted by management',
+    // Wave 3 (finding 23, Jose, Dec 2, 2026): the two Schedule rows about extra work say what each holds. The second was
+    // "Shift requests", the same name as the Requests card for Pick up and swap; it is now "Extra shifts" (migration:
+    // same row, same place and the same /app/schedule/shift-requests page, which takes the new name as its title).
+    postedShiftsSub: 'Open shifts you can pick up',
+    extraShifts: 'Extra shifts', extraShiftsSub: 'Ask for shifts in an upcoming week',
     scheduleChanges: 'Schedule changes',
     // Phase 8 (review C, row 22): the phone's short reason is a whole sentence.
     managerAsked: 'Your manager asked for it',
@@ -126,6 +131,8 @@ const words = {
     openAndChanges: 'Turnos disponibles y cambios',
     openShifts: 'Turnos disponibles',
     postedShifts: 'Turnos publicados por la gerencia',
+    postedShiftsSub: 'Turnos disponibles que puedes tomar',
+    extraShifts: 'Turnos extra', extraShiftsSub: 'Pide turnos para las próximas semanas',
     scheduleChanges: 'Cambios en tu horario',
     managerAsked: 'Lo pidió tu gerente',
     teamNote: 'Tu mensaje llega a todos en el horario publicado de hoy. No tienen que confirmarlo.',

@@ -46,6 +46,13 @@ function Question({ title, detail, blocks, employee, policyLang }: { title: stri
 
 type HowTo = { href: string; title: string; icon?: ReactNode };
 
+/** The Owner's urgent questions: the tablet, a wrong schedule and a missed clock-out, each with the page that fixes it. */
+const ownerQuestions = (t: Words) => [
+  { title: t.tabletQ, answer: t.tabletA, go: t.tabletGo, href: "/app/settings/clocker/pins" },
+  { title: t.wrongScheduleQ, answer: t.wrongScheduleA, go: t.wrongScheduleGo, href: "/app/schedule" },
+  { title: t.noClockOutQ, answer: t.noClockOutA, go: t.noClockOutGo, href: "/app/timecards" },
+];
+
 /** Review Nov 14 (BR-12): "How to", the few jobs each role does most, each one line that opens the page where the job is
  * done (the longer guides are docs/guides/web). Only pages this person can open are listed: the same role, scope, module
  * and payroll reads the menus use. Nothing is granted here; each page still checks its own access. A failed read leaves
@@ -144,6 +151,10 @@ export default async function HelpPage() {
           {/* Review Nov 14 (AR-15): the page is "Help someone sign in" in Team's row, its heading and here. */}
           {manager && signIn ? <Question title={t.teamCantSignIn} employee={false}
             blocks={[{ p: [t.openBefore, { href: "/app/account-recovery", text: t.helpSomeone }, t.openAfter] }]} /> : null}
+          {/* Wave 3 (finding 20, Jose, Dec 2, 2026): the three questions owners hit, Owner only (Clocker PINs is an Owner page).
+            Each answer ends with the page to open. "How to" stays links for now (Jose). */}
+          {session.role === "OWNER" ? ownerQuestions(t).map(item => <Question key={item.href} title={item.title} employee={false}
+            blocks={[{ p: item.answer }, { p: [{ href: item.href, text: item.go }] }]} />) : null}
           {employee && work ? <Question title={t.shiftTimeOffPay} detail={t.askManager} blocks={work.blocks} employee policyLang={lang === "es" ? "en" : undefined} /> : null}
           {reportBlocks.length ? <Question title={t.reportProblem} blocks={reportBlocks} employee={employee} policyLang={lang === "es" ? "en" : undefined} /> : null}
         </ul>

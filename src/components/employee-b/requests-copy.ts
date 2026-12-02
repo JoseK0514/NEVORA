@@ -20,6 +20,8 @@ const en = {
   decided: 'Decided', seeAll: 'See all', seeAllDecided: 'See all decided requests',
   shiftRequests: 'Shift requests', pickUpAndSwap: 'Pick up and swap', pickUpAndSwapSub: 'Open shifts, swaps for you, your requests',
   swapOrGiveAway: 'Swap or give away a shift', chooseOneShift: 'Choose one of your shifts',
+  // Wave 3 (finding 22, Jose, Dec 2, 2026): Requests also starts a can't-work request, on Schedule asking for the shift.
+  cantWorkAShift: 'Can’t work a shift',
   swapsCouldntCheck: 'Swaps for you couldn’t be checked.', openSwapsForYou: 'Open swaps for you',
   swapsNeedAnswer: (n: number) => `${n} swaps need your answer`,
   reviewSwap: 'Review the swap request', reviewSwaps: 'Review swap requests',
@@ -82,6 +84,7 @@ const es: typeof en = {
   decided: 'Decididas', seeAll: 'Ver todas', seeAllDecided: 'Ver todas las solicitudes decididas',
   shiftRequests: 'Cambios de turno', pickUpAndSwap: 'Tomar y cambiar turnos', pickUpAndSwapSub: 'Turnos disponibles, cambios para ti, tus solicitudes',
   swapOrGiveAway: 'Cambiar o ceder un turno', chooseOneShift: 'Elige uno de tus turnos',
+  cantWorkAShift: 'No puedo trabajar un turno',
   swapsCouldntCheck: 'No pudimos verificar los cambios para ti.', openSwapsForYou: 'Abrir cambios para ti',
   swapsNeedAnswer: (n: number) => `${n} cambios necesitan tu respuesta`,
   reviewSwap: 'Revisar la solicitud de cambio', reviewSwaps: 'Revisar solicitudes de cambio',

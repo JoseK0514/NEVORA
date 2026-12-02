@@ -94,10 +94,14 @@ export function EmployeeScheduleCorp(props: EmployeeMyScheduleProps) {
   const dates = weekDates(weekStart);
   const currentWeek = weekStartFor(today);
   const swapIntent = props.intent === 'swap' && modules.marketplace && view === 'mine';
-  const swapCount = swapIntent ? shifts.filter(shift => swappable(shift, today, observedAt, timeZone)).length : 0;
   // Review B6 (NV-290): opened from "Can't work a shift" with no shift chosen, the week asks for one the same way.
   const calloutIntent = props.intent === 'callout' && modules.marketplace && view === 'mine';
-  const calloutCount = calloutIntent ? shifts.filter(shift => !shift.isCalloutApproved && hasNotEnded(shift, observedAt, timeZone)).length : 0;
+  // Wave 3 (finding 22): the shifts the "Choose the shift" card lists, the same ones whose panel offers that action (Swap
+  // with someone on an upcoming shift; I can't work this shift on one that hasn't ended and isn't approved already).
+  const choosable = swapIntent ? shifts.filter(shift => swappable(shift, today, observedAt, timeZone))
+    : calloutIntent ? shifts.filter(shift => !shift.isCalloutApproved && hasNotEnded(shift, observedAt, timeZone)) : [];
+  const swapCount = swapIntent ? choosable.length : 0;
+  const calloutCount = calloutIntent ? choosable.length : 0;
   const keep = swapIntent ? '&intent=swap' : calloutIntent ? '&intent=callout' : '';
   const nameOf = (id: string) => locations.find(location => location.id === id)?.shortName?.trim() ?? '';
   const unpublishedNames = (props.unpublishedLocationIds ?? []).map(nameOf).filter(Boolean);
@@ -180,6 +184,10 @@ export function EmployeeScheduleCorp(props: EmployeeMyScheduleProps) {
   // The shift's length is the day card's trailing value on desktop ("8 h"); other widths leave it out.
   // Gaps G66: both are part of the row's name, as drawn (the day on phones, the length on the desktop day card).
   const bLead = (shift: Shift) => <><BDay date={shift.date} today={shift.date === today} past={shift.date < today} pick={shift.date === wideDay} spoken lang={lang}/><span className="es-len">{hoursLabel(shiftMinutes(shift))}</span></>;
+  // The "Choose the shift" card's rows lead with the day only (no desktop day-card marker, no length).
+  const chooseLead = (shift: Shift) => <BDay date={shift.date} today={shift.date === today} past={shift.date < today} spoken lang={lang}/>;
+  const choosePrompt = swapIntent ? { title: swapCount ? t.swapTitle : t.swapNone, detail: swapCount ? t.swapTap : t.swapOnly }
+    : calloutIntent ? { title: calloutCount ? t.calloutTitle : t.calloutNone, detail: calloutCount ? t.calloutTap : t.calloutOnly } : null;
   // Phase 4 (TB-002): a tablet's day block is too narrow for "Starts in 4 h"; it reads "In 4 h" there, never clipped.
   const weekChip = (shift: Shift) => {
     const soon = soonOf(shift);
@@ -207,8 +215,15 @@ export function EmployeeScheduleCorp(props: EmployeeMyScheduleProps) {
         control: <PhoneOnly fallback={<span className="b-btn b-btn--teal" aria-hidden="true">{t.confirm}</span>}>{confirmation}</PhoneOnly> } : null}
       celebration={review && acknowledged && props.acknowledgedRevisionId ? <PhoneOnly><Celebration kind="SCHEDULE_CONFIRMED" eventKey={`${weekStart}:${props.acknowledgedRevisionId}`} confirmed /></PhoneOnly> : null}
       changes={changes && state !== 'unavailable' ? changes : null}
-      swap={swapIntent ? { title: swapCount ? t.swapTitle : t.swapNone, detail: swapCount ? t.swapTap : t.swapOnly, doneHref: `/app/schedule?week=${weekStart}` }
-        : calloutIntent ? { title: calloutCount ? t.calloutTitle : t.calloutNone, detail: calloutCount ? t.calloutTap : t.calloutOnly, doneHref: `/app/schedule?week=${weekStart}` } : null}
+      swap={choosePrompt ? { ...choosePrompt, doneHref: `/app/schedule?week=${weekStart}`,
+        // Wave 3 (finding 22): each listed shift is the same row and panel as in the list below (its own panel, mounted once
+        // in the layout that shows); a shared ?shift= link still opens the list's panel, so this one starts closed.
+        rows: choosable.length ? choosable.map(shift => <PhoneOnly key={shift.id} fallback={<li className="b-li"><Link className="b-row b-row--link" href={`${listHref}&shift=${encodeURIComponent(shift.id)}`} scroll={false}>
+          {chooseLead(shift)}<span className="b-row__tx"><span className="b-row__t"><span className="b-row__tt">{hours(shift, lang)}</span>{bChip(shift) ?? null}</span><span className="b-row__s">{bSub(shift)}</span><AssignmentAddress address={shift.locationAddress}/></span>
+          <CaretRightIcon className="b-chev" size={18} weight="bold" aria-hidden="true" /></Link></li>}>
+          <ShiftSheetCorpRow idPrefix="choose" shift={sheetShift(shift)} title={hours(shift, lang)} detail={rowDetail(shift)} href={`${listHref}&shift=${encodeURIComponent(shift.id)}`} closeHref={listHref}
+            b={{ lead: chooseLead(shift), chip: bChip(shift), sub: bSub(shift) }} />
+        </PhoneOnly>) : null } : null}
       error={error ? <>{t.confirmFailed} {typeof error === 'string' ? error : t.reviewTryAgain}</> : null}
       receipt={null}
       // Gaps G66: the row is named by what it shows (title, then detail); it had a label of its own that differed.
@@ -289,8 +304,13 @@ export function EmployeeScheduleCorp(props: EmployeeMyScheduleProps) {
       {changes && state !== 'unavailable' ? <div className="c-esched__changes">{changes}</div> : null}
     </CorpCard>
 
-    {swapIntent ? <CorpCard label={<span role="status">{swapCount ? t.swapTitle : t.swapNone}</span>} aside={<CorpLink href={`/app/schedule?week=${weekStart}`}>{t.done}</CorpLink>}>
-      <CorpBody tight><p className="c-esched__state">{swapCount ? t.swapTap : t.swapOnly}</p></CorpBody>
+    {/* Wave 3 (finding 22): the corporate layout (a Lead's desktop, tablets) asks the same question right under the week, for
+      * Swap shift and Can't work alike, with the shifts to choose from inside it. */}
+    {choosePrompt ? <CorpCard label={<span role="status">{choosePrompt.title}</span>} aside={<CorpLink href={`/app/schedule?week=${weekStart}`}>{t.done}</CorpLink>}>
+      <CorpBody tight><p className="c-esched__state">{choosePrompt.detail}</p></CorpBody>
+      {choosable.length ? <CorpRows>{choosable.map(shift => <NotPhone key={shift.id}><ShiftSheetCorpRow idPrefix="choose-c" shift={sheetShift(shift)} lead={keepWhole(`${dayFmt(shift.date, { weekday: 'short' }, lang)} ${Number(shift.date.slice(8))}`)}
+        title={hours(shift, lang)} detail={[shift.positionName, nameOf(shift.locationId) || t.locationUnavailable, overnight(shift) ? endsOf(shift) : null].filter(Boolean).join(' · ')}
+        href={`${listHref}&shift=${encodeURIComponent(shift.id)}`} closeHref={listHref} /></NotPhone>)}</CorpRows> : null}
     </CorpCard> : null}
 
     {error ? <p className="c-error" role="alert">{t.confirmFailed} {typeof error === 'string' ? error : t.reviewTryAgain}</p> : null}
@@ -317,8 +337,8 @@ export function EmployeeScheduleCorp(props: EmployeeMyScheduleProps) {
 
     {modules.marketplace && view === 'mine' ? <CorpCard as="div" ariaLabel={t.openShifts}>
       <CorpRows>
-        <li><CorpRow href={postedHref} title={w.postedShifts}/></li>
-        <li><CorpRow href={requestsHref} title={lang==='es'?'Solicitudes de turnos':'Shift requests'}/></li>
+        <li><CorpRow href={postedHref} title={w.postedShifts} detail={w.postedShiftsSub}/></li>
+        <li><CorpRow href={requestsHref} title={w.extraShifts} detail={w.extraShiftsSub}/></li>
         {coworker ? <li><CorpRow {...coworker}/></li> : null}
       </CorpRows>
     </CorpCard> : null}

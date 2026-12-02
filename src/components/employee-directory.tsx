@@ -1,6 +1,7 @@
 
 import { DEFAULT_WORDS, WORD_PRESETS, lower, type WordSlots } from "@/lib/workspace-presentation/words";
-import { Note, Key, MagnifyingGlass, Plus, Timer, UploadSimple, UserCheck, UserMinus } from "@phosphor-icons/react/dist/ssr";
+import Link from "next/link";
+import { Note, Key, MagnifyingGlass, Plus, Timer, UploadSimple, UserCheck, UserMinus, UsersThree } from "@phosphor-icons/react/dist/ssr";
 import type { Employee, Location, Position } from "@/lib/domain";
 import { memoText, ownerMemos } from "@/lib/employee-memos/model";
 import { employeeInitials } from "@/lib/employee-display";
@@ -13,6 +14,12 @@ import { TeamDeskPeople } from "./team-desk-people";
 import "./employee-directory-corp.css";
 import {DirectoryLocationFilter} from "./team/directory-location-filter";
 import { TeamB, type TeamBPerson } from "./owner-b/team-b";
+import { BState } from "./owner-b/b-kit";
+
+/** Dec 2, 2026 review (#29, W1-E): a brand-new company, where the Owner is the only person, active or not. A search or
+ * filter keeps the everyday page, so its Clear search still shows. */
+export const isTeamFirstRun = (employees: readonly Pick<Employee, "role" | "active">[], filtered: boolean) =>
+  !filtered && employees.length === 1 && employees[0].role === "OWNER" && employees[0].active;
 
 /** How many people the People card shows before "See all" (Jose: don't overwhelm). */
 export const TEAM_SHOWN = 8;
@@ -74,6 +81,12 @@ export function EmployeeDirectory({ employees, visibleEmployees, locations, filt
     return { id: employee.id, name, detail: `${role(employee)} · ${where(employee)}`, href: `/app/employees/${encodeURIComponent(employee.id)}`, active: employee.active };
   };
   const inactiveCount = employees.filter(employee => !employee.active).length;
+  // Dec 2, 2026 review (#29, #31, W1-E): while the Owner is alone, one state card stands in for the status filters, the
+  // search and the tools: Add employee is its one button, and an Owner who can import gets a quiet "Import a staff list".
+  const firstRun = isTeamFirstRun(employees, filtered);
+  const firstRunState = firstRun ? <BState kind="empty" silent icon={<UsersThree weight="bold" />} title={t.firstRunTitle} line={t.firstRunLine}
+    action={{ label: t.addPerson(person), href: "/app/employees/new" }}
+    quiet={canImport ? <Link className="b-link" href="/app/employees/import">{t.importList}</Link> : undefined} /> : null;
   // Gaps G49 (Nov 23, 2026): "See all", without the count, on phones and desktop, as a location Manager's Team says it:
   // the title already says how many (each fact once).
   const seeAll = limit ? { href: "/app/employees?all=1", label: t.seeAll } : undefined;
@@ -93,13 +106,13 @@ export function EmployeeDirectory({ employees, visibleEmployees, locations, filt
     <CorpPage className="c-team c-page--narrow" labelledBy="team-title">
       <TeamB people={active.map(bPerson)} limit={limit} inactive={inactive.length && (all || !active.length) ? inactive.map(bPerson) : []} total={activeCount} query={filters.query} filtered={filtered}
         people_word={words.people} person_word={person} tools={bTools} status={filters.status}
-        seeAll={seeAll}
-        locationFilter={locations.length ? <DirectoryLocationFilter locations={locations} filters={filters} lang={lang} phone/> : undefined}
+        seeAll={seeAll} firstRun={firstRunState}
+        locationFilter={!firstRun && locations.length ? <DirectoryLocationFilter locations={locations} filters={filters} lang={lang} phone/> : undefined}
         searchHidden={<>{filters.role ? <input type="hidden" name="role" value={filters.role} /> : null}{filters.location ? <input type="hidden" name="location" value={filters.location} /> : null}</>} />
       <CorpTitle id="team-title" title={t.team} sub={t.countOf(activeCount, activeCount === 1 ? person : people)}
-        subAside={<DirectoryLocationFilter locations={locations} filters={filters} lang={lang}/>}
+        subAside={firstRun ? undefined : <DirectoryLocationFilter locations={locations} filters={filters} lang={lang}/>}
         actions={<CorpButtonLink href="/app/employees/new" size="md"><Plus className="c-ic c-ic--s" weight="bold" aria-hidden="true" />{t.addPerson(person)}</CorpButtonLink>} />
-      <EmployeeDirectoryFilters className="c-team-search" pendingLabel={t.updatingEmployees}>
+      {firstRun ? null : <EmployeeDirectoryFilters className="c-team-search" pendingLabel={t.updatingEmployees}>
         {/* Without scripts, Enter and this button apply the search; with scripts it applies as you type (IS-35). */}
         <button type="submit" name="status" value={filters.status} className="c-sr" data-apply="" tabIndex={-1}>{t.applySearch}</button>
         {filters.role ? <input type="hidden" name="role" value={filters.role} /> : null}
@@ -110,13 +123,13 @@ export function EmployeeDirectory({ employees, visibleEmployees, locations, filt
           {/* Phase 8 (a.md #30): one placeholder at every width (it was cut to "Search by name or pos" on phones). */}
           <EmployeeSearchInput query={filters.query} placeholder={t.searchPeople} />
         </label>
-      </EmployeeDirectoryFilters>
+      </EmployeeDirectoryFilters>}
       <p className="c-sr" role="status" aria-live="polite" aria-atomic="true">{filtered ? t.filteredCount(visibleEmployees.length, employees.length, employees.length === 1 ? person : people) : ""}</p>
       {/* Owner premium R5: list pages put the group's label above its card (CorpSection), "See all" on its line. */}
       {active.length ? <CorpSection id="team-people" label={filtered ? t.matches(active.length) : t.people}
         aside={seeAll ? <CorpLink href={seeAll.href}>{seeAll.label}</CorpLink> : undefined}>
         {/* Closing F1 (NV-091): the phone's filters and live chips, with a chevron on each row (team-desk-people.tsx). */}
-        <TeamDeskPeople peopleLabel={people} limit={limit} rows={active.map(employee => {
+        <TeamDeskPeople peopleLabel={people} limit={limit} filters={!firstRun} rows={active.map(employee => {
           const name = `${employee.firstName} ${employee.lastName}`;
           return { id: employee.id, name, initials: employeeInitials(employee.firstName, employee.lastName), detail: `${role(employee)} · ${where(employee)}`,
             href: `/app/employees/${encodeURIComponent(employee.id)}` };
@@ -126,7 +139,7 @@ export function EmployeeDirectory({ employees, visibleEmployees, locations, filt
         <CorpButtonLink href={employees.length ? "/app/employees" : "/app/employees/new"} kind={employees.length ? "secondary" : "primary"} size="md">{employees.length ? t.clearSearch : t.addPerson(person)}</CorpButtonLink>
       </CorpBody></CorpCard>}
       {inactive.length && (all || !active.length) ? <CorpSection id="team-inactive" label={t.inactiveCount(inactive.length)}><CorpCard as="div"><CorpRows label={t.inactivePeopleLabel(people)}>{inactive.map(row)}</CorpRows></CorpCard></CorpSection> : null}
-      <CorpCard as="div" ariaLabel={t.teamTools}>
+      {firstRun ? <CorpCard as="div" id="team-first-run">{firstRunState}</CorpCard> : <CorpCard as="div" ariaLabel={t.teamTools}>
         <CorpRows label={t.teamTools}>
           {/* Phase 8 (a.md #39): each tool leads with its circle, as on the phone and in Things to do's rail. */}
           <li><CorpRow href="/app?view=team" bold icon={<Timer className="c-ic" weight="bold" />} title={t.hoursThisWeek} detail={t.hoursThisWeekDetail} chevron /></li>
@@ -137,7 +150,7 @@ export function EmployeeDirectory({ employees, visibleEmployees, locations, filt
           {recovery ? <li><CorpRow href="/app/account-recovery" bold icon={<Key className="c-ic" weight="bold" />} title={t.helpSignIn} detail={clockerRecovery ? t.resetPasswordOrPin : t.resetPasswordOrSignIn} chevron /></li> : null}
           {!all && employees.some(employee => !employee.active) ? <li><CorpRow href="/app/employees?all=1#team-inactive" bold icon={<UserMinus className="c-ic" weight="bold" />} title={t.inactivePeople} detail={t.noLongerActive(employees.filter(employee => !employee.active).length)} chevron /></li> : null}
         </CorpRows>
-      </CorpCard>
+      </CorpCard>}
     </CorpPage>
     </TeamLiveProvider>
   );

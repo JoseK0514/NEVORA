@@ -38,7 +38,9 @@ export type ScheduleBProps = {
     /** Round 2 (S2): the manager asked for it and it isn't done, so the row carries Home's amber "Action needed" chip. */ needed?: boolean} | null;
   celebration: ReactNode;
   changes: ReactNode;
-  swap: {title: string; detail: string; doneHref: string} | null;
+  /** Arriving from "Can't work" or "Swap shift": the card that asks which shift. Wave 3 (finding 22, Jose, Dec 2, 2026):
+   * it comes first under the week and lists the shifts it can be used for; each row opens the same shift panel. */
+  swap: {title: string; detail: string; doneHref: string; rows?: ReactNode} | null;
   error: ReactNode;
   receipt: ReactNode;
   open: {postedHref: string; requestsHref?: string; coworker: {title: string; detail: string; href: string} | null} | null;
@@ -124,6 +126,11 @@ export function ScheduleB(props: ScheduleBProps) {
     </BHero>
     <BStack>
       {weekCard ? <WeekCard days={weekCard.days} summary={weekCard.summary} leadNote={leadNote} lang={lang}/> : null}
+      {/* Wave 3 (finding 22): arriving from Can't work or Swap shift, the question comes first under the week (the strip on a
+        * phone, the week card on desktop), with the shifts to choose from inside it. Confirm and the open-shift rows keep
+        * their places after it. */}
+      {swap ? <BCard id="b-choose" title={<span role="status">{swap.title}</span>} link={{href: swap.doneHref, label: t.done}}>
+        <BCardNote>{swap.detail}</BCardNote>{swap.rows ? <BList>{swap.rows}</BList> : null}</BCard> : null}
       {/* Phase 7 (moments): the confirmed week is the shared done mark in the row where Confirm was. The mark settles only
         * when the confirmation arrived on this visit (BDoneArrival); the celebration is that mark's one ring. */}
       {done && !confirm ? <BCard id="b-my-review" label={done.title}>
@@ -147,9 +154,10 @@ export function ScheduleB(props: ScheduleBProps) {
         {/* Phase 8 (review C, row 9): the card says what it holds; its open shifts can be next week's. */}
         <div className="b-card__h es-tw__h"><h2 id="b-this-week-h">{open && changes ? t.openAndChanges : open ? t.openShifts : t.scheduleChanges}</h2></div>
         <ul className="b-list">
-          {open ? <BRow href={open.postedHref} lead={<BIcon tone="teal"><PlusIcon weight="bold"/></BIcon>} title={t.postedShifts}/> : null}
-          {open?.requestsHref ? <BRow href={open.requestsHref} lead={<BIcon tone="teal"><PlusIcon weight="bold"/></BIcon>}
-            title={lang==='es'?'Solicitudes de turnos':'Shift requests'}/> : null}
+          {/* Wave 3 (finding 23): the two rows about extra work say what each holds; the second is "Extra shifts" (it was a
+            * second "Shift requests", the Requests card's name for Pick up and swap). */}
+          {open ? <BRow href={open.postedHref} lead={<BIcon tone="teal"><PlusIcon weight="bold"/></BIcon>} title={t.postedShifts} sub={t.postedShiftsSub}/> : null}
+          {open?.requestsHref ? <BRow href={open.requestsHref} lead={<BIcon tone="teal"><PlusIcon weight="bold"/></BIcon>} title={t.extraShifts} sub={t.extraShiftsSub}/> : null}
           {open?.coworker ? <BRow href={open.coworker.href} lead={<BIcon tone="teal"><UsersThreeIcon weight="bold"/></BIcon>}
             title={open.coworker.title} sub={open.coworker.detail}/> : null}
           {/* Round 2 (S4): under 360px the row's title reads "What changed" (the long one left a word alone on a second
@@ -157,7 +165,6 @@ export function ScheduleB(props: ScheduleBProps) {
           {changes ? <li className="b-li"><div className="es-chg"><BIcon tone="teal"><ClockCounterClockwiseIcon weight="bold"/></BIcon>{changes}<span className="es-chg__short" aria-hidden="true">{t.whatChanged}</span></div></li> : null}
         </ul>
       </section> : null}
-      {swap ? <BCard title={<span role="status">{swap.title}</span>} link={{href: swap.doneHref, label: t.done}}><BCardNote>{swap.detail}</BCardNote></BCard> : null}
       {error ? <div className="b-card es-error" role="alert">{error}</div> : null}
       {receipt}
       {unavailable ? <BCard title={t.scheduleUnavailable}>
