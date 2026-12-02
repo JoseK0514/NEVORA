@@ -1,6 +1,5 @@
-/* The signed-out pages' language change (Jose, Dec 1, 2026: "make the English / Spanish a smooth switch"). GSAP per the
- * signed-out design: opacity only, with a 0.15s exit and 0.30s enter. The browser animations do not move layout or
- * block input. The words dip out, the server renders the page in the new language
+/* The signed-out pages' language change (Jose, Dec 1, 2026: "make the English / Spanish a smooth switch"). Preserve the
+ * sign-in design: opacity only, with a 0.15s exit and 0.30s enter. Motion does not move layout or block input. The words dip out, the server renders the page in the new language
  * in place (router.refresh: no reload, so typed fields, scroll and focus stay), and the words come back. The fade and
  * the refresh start together; nothing waits for the motion. Under prefers-reduced-motion nothing animates. */
 export const LANG_MOTION = { exit: 0.15, enter: 0.3 } as const;
