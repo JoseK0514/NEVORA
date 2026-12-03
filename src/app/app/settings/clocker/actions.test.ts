@@ -47,7 +47,7 @@ it('rejects duplicate fields and missing/invalid optimistic versions',async()=>{
 });
 it('rejects a mismatched origin before any mutation',async()=>{
  mocks.headers.mockResolvedValue(new Headers({host:'localhost:3000',origin:'https://evil.invalid'}));
- expect(await manageClockerDeviceAction(data({operation:'REGISTER',name:'No',locationId:'loc-1'}))).toMatchObject({ok:false});
+ expect(await manageClockerDeviceAction(data({operation:'REGISTER',name:'No',locationId:'loc-1'}))).toMatchObject({ok:false,error:'Tablet changes can’t be saved from this address. Open NEVORA from its usual address and try again.'});
  expect(mocks.register).not.toHaveBeenCalled();
 });
 it('does not expose internal SQL or credential parameters after a failure',async()=>{

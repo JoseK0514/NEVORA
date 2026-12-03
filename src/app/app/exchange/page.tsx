@@ -1,7 +1,7 @@
 import {isTrackedShiftHistory,shiftHistoryHref} from '@/lib/employee-exchange-navigation';
 import {isEmployeeActivityMonth} from '@/lib/employee-activity-month';
 import type { Metadata } from "next";
-import { firstReleasePathAvailable } from "@/lib/first-release";
+import { firstReleaseEnabled, firstReleasePathAvailable } from "@/lib/first-release";
 import { keepWhole } from "@/lib/keep-whole";
 import {ResponsiveEmployeeRequests} from "@/components/employee-mobile/requests";
 import {ResponsiveEmployeeExchange} from "@/components/employee-mobile/exchange";
@@ -169,7 +169,7 @@ export default async function ExchangePage({
         <QuietNav back={fromRequests ? {href:"/app/requests/hub",label:t.backRequests} : {href:"/app/schedule",label:t.backSchedule}} />
         <QuietHeader title={t.titleShiftRequests} />
         <QuietSegments label={t.views} items={[
-          { href: "/app/exchange?tab=available", label: t.openShiftsTab(claimable.length), current: view === "available" },
+          { href: "/app/exchange?tab=available", label: (firstReleaseEnabled() ? t.coverShiftsTab : t.openShiftsTab)(claimable.length), current: view === "available" },
           { href: "/app/exchange?tab=foryou", label: t.forYouTab(incoming.length), current: view === "foryou" },
           { href: shiftHistoryHref(fromRequests), label: t.yoursTab, current: view === "requests" },
         ]} />

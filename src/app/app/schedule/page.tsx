@@ -67,7 +67,7 @@ import { listCoverageWindows, listEmployeeHourTargets, listLocationStaffingSetti
 import { buildShiftBoard } from "./shift-board-model";
 import { FillWeekMenuItem, FillWeekSheet } from "@/components/fill-week-sheet";
 import { listScheduleTemplates } from "@/lib/data/schedule-templates";
-import { listEmployeeExchangeActivity, listOpenCoverage, type ExchangeRecord } from "@/lib/data/exchanges";
+import { listEmployeeExchangeActivity, listManagementCoverage, listOpenCoverage, type ExchangeRecord } from "@/lib/data/exchanges";
 import { PrintScheduleButton } from "@/components/print-schedule-button";
 import { SchedulePrint } from "./schedule-print";
 import { Celebration } from "@/components/celebration";
@@ -377,7 +377,7 @@ export default async function SchedulePage({
   // Planning requires the generation snapshot only when the planning controls are open.
   const first = firstReleaseEnabled();
   const planningOpen = (!first && params.plan === "1") || !!params.publishCheck;
-  const [positions, capturedPositions, generationReview, scheduleStatuses, hourTargets, weekRead, absences, pendingRead, planningRead, coverageWindows, staffingSettings, weekTemplates] = await Promise.all([
+  const [positions, capturedPositions, generationReview, scheduleStatuses, hourTargets, weekRead, absences, pendingRead, planningRead, coverageWindows, staffingSettings, weekTemplates, openCover] = await Promise.all([
     listPositions({ includeInactive: true }),
     listCapturedShiftPositions({
       weekStart,
@@ -398,6 +398,9 @@ export default async function SchedulePage({
     Promise.resolve().then(() => listCoverageWindows()).catch(() => null),
     Promise.resolve().then(() => listLocationStaffingSettings()).catch(() => null),
     first ? [] : requireSessionMutationProof().then(proof => listScheduleTemplates(proof)).catch(() => []),
+    // Audit F-03 (Dec 3, 2026): shifts whose can't-work report was approved and still need cover (Requests › Open cover).
+    // A failed read leaves the open rows as they were.
+    Promise.resolve().then(() => listManagementCoverage(weekStart)).catch(() => null),
   ]);
   const pending = pendingRead?.state === "ready" && pendingRead.data.hasPendingChanges ? pendingRead.data : null;
   // Every held shift (no list cap), so each edited row says Changed however many there are.
@@ -444,6 +447,18 @@ export default async function SchedulePage({
     if (!dates.includes(date) || !startTime || !endTime || item.openPlaces === 0 || (selectedLocation !== "all" && locationId !== selectedLocation)) return [];
     return [{ id: item.id, date, startTime, endTime, location: locations.find(location => location.id === locationId)?.shortName ?? "", href: item.href, openPlaces: item.openPlaces }];
   });
+  // Audit F-03 (Dec 3, 2026): an approved can't-work shift leaves the person's row, so without this the day reads "0 people"
+  // while the shift still needs cover. Each open cover request is an open shift that links to its request; a shift time the
+  // staffing rows above already count as open is not listed twice.
+  const gapSlots = new Set(openShifts.map(open => `${open.date}|${open.startTime}|${open.endTime}`));
+  const coverSlot = (shift: ExchangeRecord["sourceShift"]) => `${shift.date}|${shift.startTime.slice(0, 5)}|${shift.endTime.slice(0, 5)}`;
+  for (const cover of openCover ?? []) {
+    const shift = cover.sourceShift;
+    if (cover.kind !== "COVERAGE" || cover.status !== "OPEN" || !dates.includes(shift.date) || (selectedLocation !== "all" && shift.locationId !== selectedLocation)) continue;
+    if (gapSlots.has(coverSlot(shift)) || gapSlots.has(`${shift.date}|${shift.startTime}|${shift.endTime}`)) continue;
+    openShifts.push({ id: `cover-${cover.id}`, date: shift.date, startTime: shift.startTime, endTime: shift.endTime,
+      location: locations.find(location => location.id === shift.locationId)?.shortName ?? shift.locationName, href: `/app/exchange?tab=coverage&requestId=${encodeURIComponent(cover.id)}`, openPlaces: 1 });
+  }
 
   const planHref = (locationId: string) => {
     const selected = `/app/schedule?week=${weekStart}&location=${encodeURIComponent(locationId)}`;

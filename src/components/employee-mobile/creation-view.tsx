@@ -11,6 +11,7 @@ import {shiftBoundaryInstants} from '@/lib/business-time';
 import {SHIFT_CHANGE_DEADLINE_NOTICE} from '@/lib/shift-changes/policy';
 import {shiftAvailabilityNotice} from '../shift-availability-copy';
 import {formatTime as clockTime,addDays} from '@/lib/date-utils';
+import {firstReleaseEnabled} from '@/lib/first-release';
 import {dateText,timeText,type MobileLang} from './mobile-format';
 import {useMobileLang} from './mobile-lang';
 import {creationViewCopy} from './copy/creation-view';
@@ -151,7 +152,7 @@ export function CreationView({state,authority,mode,sourceId,draft,operation,onDr
      </fieldset>
      :mode==='cover'?<div className="c-field"><span className="c-field__label">{t.whoCanTake}</span>
       {/* Upscale S10: the read names no one, so the row is text only (no icon tile). */}
-      <div className="c-xs-who"><span className="c-xs-option__main"><b>{t.yourTeamAt(source.location)}</b><span>{t.inOpenShifts}</span></span></div>
+      <div className="c-xs-who"><span className="c-xs-option__main"><b>{t.yourTeamAt(source.location)}</b><span>{firstReleaseEnabled() ? t.inCoverShifts : t.inOpenShifts}</span></span></div>
      </div>
      :<>
       <fieldset className="c-xs-group" aria-describedby={error?errorId:undefined}><legend className="c-field__label">{t.reason}</legend><ul className="c-xs-options">{reasons.map(([value,label])=><li key={value}><label className="c-xs-option c-xs-option--one">

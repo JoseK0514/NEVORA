@@ -35,7 +35,9 @@
 :is(#c-root, html) .c-page .tof-seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 :is(#c-root, html) .c-page .tof-seg > button { min-height: 32px; }
 :is(#c-root, html) .c-page .tof-seg > button:focus-visible { outline: 2px solid var(--c-teal); outline-offset: 0; }
-:is(#c-root, html) .c-page .tof-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+/* From and To sit side by side only while each column can hold a full date ("Wed, Dec 23"). The minimum is in em, so
+ * larger text (200% text size) stacks them instead of cutting the date (audit KI1). */
+:is(#c-root, html) .c-page .tof-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5em), 1fr)); gap: 12px; }
 :is(#c-root, html) .c-page .tof-form .c-in { padding: 0 14px; }
 :is(#c-root, html) .c-page .tof-form .c-field__help { margin: 0; }
 

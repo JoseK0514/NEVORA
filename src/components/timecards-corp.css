@@ -190,7 +190,9 @@
   overflow-wrap: anywhere;
 }
 
-.c-tc-sheet .c-tc-sheet__period-note {
+/* Audit F-14: the page reset (:is(#c-root, html) .c-page :where(p)) zeroed this padding, so the note ran to the card's edge
+ * and its first letters were cut; the same root prefix lets the note keep its inset. */
+:is(#c-root, html) .c-tc-sheet .c-tc-sheet__period-note {
   margin: 0;
   padding: 0 var(--b-inset-card, 18px) var(--b-space-16, 16px);
   color: var(--b-ink2);
