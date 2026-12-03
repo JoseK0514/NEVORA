@@ -4,7 +4,7 @@ export type MessagesRole = 'OWNER' | 'MANAGER' | 'EMPLOYEE' | 'LEAD';
 
 export const teamMessagesCopy = {
   en: {
-    title: 'Team messages', new: 'New conversation', more: 'More', home: 'Home',
+    title: 'Team messages', back: 'Back', new: 'New conversation', more: 'More', home: 'Home',
     loading: 'Loading messages', retry: 'Try again',
     failed: 'Messages didn’t load.', denied: 'You don’t have access to these messages.',
     disabled: 'Team messages are turned off.',
@@ -41,7 +41,7 @@ export const teamMessagesCopy = {
     tooLong: 'Use 2,000 characters or fewer.', timeLocale: 'en-US', you: 'You',
   },
   es: {
-    title: 'Mensajes del equipo', new: 'Nueva conversación', more: 'Más', home: 'Inicio',
+    title: 'Mensajes del equipo', back: 'Volver', new: 'Nueva conversación', more: 'Más', home: 'Inicio',
     loading: 'Cargando mensajes', retry: 'Intentar de nuevo',
     failed: 'No pudimos cargar los mensajes.', denied: 'No tienes acceso a estos mensajes.',
     disabled: 'Los mensajes del equipo están desactivados.',

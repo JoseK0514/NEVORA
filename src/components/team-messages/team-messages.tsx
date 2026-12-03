@@ -395,7 +395,7 @@ export function TeamMessages({ authority, viewer, role, lang, timeZone }: {
     </BCard>;
   }
 
-  return <ManagerMessagesPage className="tm-page" lang={lang} titleId={TITLE_ID} title={title} back={back} deskBack
+  return <ManagerMessagesPage className="tm-page" lang={lang} titleId={TITLE_ID} title={title} back={back} deskBack phoneBackLabel={t.back}
     phoneRight={newButton ? <BButton kind="white" disabled={!!pending} onClick={() => changeView(newView())}><PlusIcon size={17} weight="bold" aria-hidden="true" />{t.new}</BButton> : undefined}
     action={newButton ? <CorpButton type="button" size="md" disabled={!!pending} onClick={() => changeView(newView())}><PlusIcon className="c-ic c-ic--s" weight="bold" aria-hidden="true" />{t.new}</CorpButton> : undefined}
     busy={!data && !requestFailed && !panel.paused} cards={cards} />;

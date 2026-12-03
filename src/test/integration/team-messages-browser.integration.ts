@@ -195,9 +195,6 @@ it('lets an Owner and Employee find Team messages and exchange a private reply o
         await expect.poll(() => history.evaluate((element: HTMLElement) => document.activeElement === element)).toBe(true);
         record('Incoming messages preserve the reading position until the Owner reveals them with the keyboard');
 
-
-
-
         for (const width of [320, 390, 768, 1440]) {
           await employee.setViewportSize({ width, height: 910 });
           expect(await mobile.evaluate((node: HTMLElement) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
@@ -207,6 +204,13 @@ it('lets an Owner and Employee find Team messages and exchange a private reply o
         await employee.setViewportSize({ width: 320, height: 910 });
         await employee.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
         expect(await mobile.evaluate((node: HTMLElement) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+        const back = mobile.getByRole('link', { name: 'Back', exact: true });
+        const actions = employee.locator('.mobile-header-actions:visible').first();
+        const sx = await back.boundingBox();
+        const ax = await actions.boundingBox();
+        expect(sx).not.toBeNull();
+        expect(ax).not.toBeNull();
+        expect(sx!.x + sx!.width).toBeLessThanOrEqual(ax!.x + 1);
         await employee.screenshot({ path: resolve(evidence, engine + '-team-messages-mobile.png'), fullPage: false });
         await employee.evaluate(() => { document.documentElement.style.fontSize = ''; });
         await employee.setViewportSize({ width: 390, height: 910 });
@@ -226,7 +230,7 @@ it('lets an Owner and Employee find Team messages and exchange a private reply o
         }
 
         // The hero's back link returns to the inbox in place.
-        await mobile.getByRole('link', { name: 'Team messages' }).filter({ visible: true }).click();
+        await mobile.getByRole('link', { name: 'Back', exact: true }).click();
         await mobile.getByRole('button', { name: 'New conversation', exact: true }).filter({ visible: true }).click();
         const colleague = mobile.getByRole('radio', { name: 'Fictional Owner', exact: true });
         await colleague.waitFor();
