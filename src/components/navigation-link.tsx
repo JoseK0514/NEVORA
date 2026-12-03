@@ -30,7 +30,7 @@ function Waiting(){
 }
 /** Offline, a press that would load another page stays here (a hash on this page, or a press something else already
  * handled, such as Back going back in history, is left alone). */
-export function holdOffline(event:{defaultPrevented:boolean;preventDefault:()=>void;currentTarget:HTMLAnchorElement}){
+function holdOffline(event:{defaultPrevented:boolean;preventDefault:()=>void;currentTarget:HTMLAnchorElement}){
  if(event.defaultPrevented||typeof navigator==='undefined'||navigator.onLine!==false)return;
  const target=new URL(event.currentTarget.href,window.location.href),here=new URL(window.location.href);
  if(target.origin!==here.origin||!(target.pathname==='/app'||target.pathname.startsWith('/app/')))return;

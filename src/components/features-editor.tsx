@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { toast } from "./toaster";
 import { MODULES, MODULE_IDS, type ModuleBlockers, type ModuleId } from "@/lib/workspace-presentation/modules";
 import { WORD_PRESETS, type WordPresetId } from "@/lib/workspace-presentation/words";
 import { BBusyLabel } from "./owner-b/b-kit";
@@ -26,6 +25,7 @@ export function FeaturesEditor({ revision, preset, disabled, blockers, updatesHe
   const [words, setWords] = useState<WordPresetId>(preset);
   const [off, setOff] = useState<ModuleId[]>(disabled);
   const [busy, setBusy] = useState(false);
+  const [savedHere, setSavedHere] = useState(false);
   const [notice, setNotice] = useState<{ tone: "info" | "error" | "success"; text: string; reviewTimeOff?: boolean } | null>(null);
   const pending = useRef<Command[] | null>(null);
   // Rendering reads these state copies; save() reads the refs so a retry in the same turn sees the latest values.
@@ -70,7 +70,7 @@ export function FeaturesEditor({ revision, preset, disabled, blockers, updatesHe
       }
       hold(commands);
     }
-    setBusy(true); setNotice(null);
+    setBusy(true); setNotice(null); setSavedHere(false);
     try {
       for (const [index, command] of commands.entries()) {
         const response = await fetch("/api/workspace-presentation", { method: "POST", keepalive: true, cache: "no-store", headers: { "content-type": "application/json", "x-nevora-presentation": "1" }, body: JSON.stringify(command) });
@@ -88,7 +88,7 @@ export function FeaturesEditor({ revision, preset, disabled, blockers, updatesHe
       hold(null);
       // Update the shell vocabulary and navigation while keeping this editor and its focus mounted.
       setNotice(null);
-      toast(t.saved);
+      setSavedHere(true);
       router.refresh();
     } catch {
       setNotice({ tone: "error", text: t.mayNotHaveSaved });
@@ -105,7 +105,7 @@ export function FeaturesEditor({ revision, preset, disabled, blockers, updatesHe
   // Settings in Direction B (Nov 23, 2026): two Settings sections, each one white card of rows (a radio row per word set, a
   // switch row per feature), as on Settings itself.
   return <>
-    <p className="c-note features-save-status" role="status"><BBusyLabel busy={busy} busyLabel={t.saving} indicator="dots">{saved.revision > 0 && !changed && !notice ? t.savedLine : ""}</BBusyLabel></p>
+    <p className="c-note features-save-status" role="status"><BBusyLabel busy={busy} busyLabel={t.saving} indicator="dots">{savedHere && !changed && !notice ? t.savedLine : ""}</BBusyLabel></p>
     <CorpSection id="features-words" label={t.wordsLabel}>
       {/* Codex B-03: the group wraps the list, so the list keeps its items and the radios keep their group name. */}
       <div className="c-card" role="radiogroup" aria-labelledby="features-words-label" data-revision={saved.revision}><ul className="c-rows">
@@ -115,7 +115,7 @@ export function FeaturesEditor({ revision, preset, disabled, blockers, updatesHe
     </CorpSection>
 
     <CorpSection id="features" label={t.features}>
-      <div className="c-card"><ul className="c-rows" aria-labelledby="features-label">
+      <div className="c-card"><ul className="c-rows">
         {MODULES.map(m => {
           const on = !off.includes(m.id), waiting = blockers[m.id] ?? 0;
           const held = m.id === "updates" && updatesHeld;

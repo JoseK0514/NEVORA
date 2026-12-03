@@ -258,7 +258,7 @@ it('saves a deadline from Schedule settings without a redirect and preserves inv
   input.set('availabilityDeadline', '2026-10-03T09:00');
   await expect(saveAvailabilityDeadlineInlineAction(input)).resolves.toEqual({ success: 'Availability deadline saved.' });
   expect(setAvailabilityDeadline).toHaveBeenCalledWith(expect.objectContaining({ deadlineIso: '2026-10-03T13:00:00.000Z' }));
-  setAvailabilityDeadline.mockClear();
+  rs.mocked(setAvailabilityDeadline).mockClear();
   input.set('availabilityDeadline', '2026-03-08T02:30');
   input.set('language', 'es');
   const result = await saveAvailabilityDeadlineInlineAction(input);

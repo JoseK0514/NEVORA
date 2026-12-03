@@ -260,8 +260,8 @@ export function CompanyPolicyEditor({history:initialHistory,locations,timeZone,p
         {draft.recoveryFrom?<label className="c-row cp-confirm policy-replacement-confirm"><input type="checkbox" className="cp-check" checked={reviewed} disabled={disabledAll} onChange={event=>setReviewed(event.target.checked)}/><span className="c-row__main"><span className="c-row__title cp-confirm__t">{payTools?t.reviewedConfirm(draft.expectedRevision):t.reviewedAlerts}</span></span></label>:null}
         {payTools?<p className="c-setb-cardnote q-policy-legal">{t.neverChangePay}</p>:null}
         {showSave?<CorpFormFooter><button type="submit" className="c-btn" disabled={busy||conflict||!writable||readState!=="ready"||pending!==null}>{busy?t.saving:t.save}</button></CorpFormFooter>:null}
-        {pending||draft.recoveryFrom?<><CorpFormFooter><button className="c-btn" disabled={busy||conflict||!writable||(!pending&&draft.recoveryFrom!==null&&!reviewed)} type="submit">{busy?"Saving…":pending?"Try saving again":"Save replacement version"}</button></CorpFormFooter>
-          <div className="c-only-phone c-setb-phoneacts"><button className="c-btn" disabled={busy||conflict||!writable||(!pending&&draft.recoveryFrom!==null&&!reviewed)} type="submit">{busy?"Saving…":pending?"Try saving again":"Save replacement version"}</button></div></>:null}
+        {pending||draft.recoveryFrom?<><CorpFormFooter><button className="c-btn" disabled={busy||conflict||!writable||(!pending&&draft.recoveryFrom!==null&&!reviewed)} type="submit">{busy?t.saving:pending?t.trySavingAgain:t.saveReplacement}</button></CorpFormFooter>
+          <div className="c-only-phone c-setb-phoneacts"><button className="c-btn" disabled={busy||conflict||!writable||(!pending&&draft.recoveryFrom!==null&&!reviewed)} type="submit">{busy?t.saving:pending?t.trySavingAgain:t.saveReplacement}</button></div></>:null}
         </form>
       </>:payTools?<p className="c-note q-policy-legal">{t.neverChangePay}</p>:null}
       <section className="c-card" aria-label={t.reviewClockIns}>

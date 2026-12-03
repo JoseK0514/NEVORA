@@ -649,7 +649,7 @@ function AppShellView({
 
       <div className="app-main">
         <header className="mobile-header">
-          <PortalBackLink pathname={pathname ?? ""} label={lang === "es" ? "Volver" : "Back"} />
+          <PortalBackLink pathname={pathname ?? ""} />
           <span className="portal-workspace-name" title={workspaceName}>{workspaceName}</span>
           {/* v3: Notifications has no navigation entry for Owners and Managers, so the trail names it directly. */}
           {!activeItem && !employee && pathname === "/app/notifications" ? <nav className="portal-location-nav" aria-label={W.youAreHere}><ol className="portal-location"><li><span aria-current="page">{W.notifications}</span></li></ol></nav> : null}

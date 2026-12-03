@@ -2,6 +2,7 @@
 
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/ssr/CaretLeft";
 import { NavigationLink } from "./navigation-link";
+import { usePortalLang } from "@/lib/i18n/portal-lang";
 import { leaveWithDiscardGuard } from "./kit/use-discard-guard";
 
 type AppHistory = {
@@ -31,7 +32,8 @@ export function portalBackParent(pathname: string) {
   return "/app";
 }
 
-export function PortalBackLink({ pathname, label }: { pathname: string; label: string }) {
+export function PortalBackLink({ pathname }: { pathname: string }) {
+  const label = usePortalLang() === "es" ? "Volver" : "Back";
   if (!pathname || pathname === "/app" || pathname === "/app/") return null;
   return <NavigationLink className="portal-back-link" href={portalBackParent(pathname)} aria-label={label} title={label}
     onClick={event => {
