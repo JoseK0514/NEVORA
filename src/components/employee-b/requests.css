@@ -130,6 +130,8 @@
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-tof-empty__t { font-size: var(--b-fs-body); line-height: var(--b-lh-body); font-weight: 600; }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-tof-empty__s { font-size: var(--b-fs-meta); line-height: var(--b-lh-meta); color: var(--b-grey); text-wrap: pretty; }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen.b-screen .eb-empty + .b-list > .b-li:first-child .b-add { box-shadow: inset 0 1px 0 var(--b-line); }
+#b-timeoff-request > .b-card__h { flex-wrap: wrap; }
+#b-timeoff-request > .b-card__h > h2 { display: block; min-inline-size: 0; overflow-wrap: anywhere; }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-tof-req { display: flex; flex-direction: column; gap: var(--b-space-4); padding: var(--b-space-2) var(--b-inset) var(--b-space-16); }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-tof-req__d { font-size: var(--b-fs-figure); line-height: var(--b-lh-figure); font-weight: 700; letter-spacing: -0.02em; text-wrap: balance; }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-tof-req__l { font-size: 14px; line-height: 19px; color: var(--b-grey); overflow-wrap: anywhere; text-wrap: pretty; }
