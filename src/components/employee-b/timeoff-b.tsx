@@ -123,7 +123,7 @@ export function TimeOffB({page, filter, state, intakeOpen = true, enabled, earli
       // Review B2 (NV-139): the shared state card, with the way back as a pill.
       : <BCard><BState kind="locked" line={copy.requestNotAvailable} action={{label: copy.backToTimeOff, href: '/app/requests'}}/></BCard>}
   </>);
-  return <BScreen back>
+  return <BScreen back backBelowTools={page === 'detail' && isTimeOffListFilter(filter)}>
     {page === 'new' ? <FormMark/> : null}
     <TimeOffHero page={page} filter={filter} intakeOpen={intakeOpen} tabs={enabled !== false} waiting={waiting}/>
     {stack ? <BStack>{stack}</BStack> : null}
@@ -142,7 +142,7 @@ export function TimeOffStateB({paused, denied, refreshing, onRetry, failed = fal
 export function TimeOffWaitB({selection, filter, intakeOpen = true}: {intakeOpen?: boolean; selection: string; filter: string}) {
   const page: TimeOffPage = selection === 'new' ? 'new' : selection === 'list' ? 'list' : 'detail';
   const copy = requestsCopy(usePortalLang());
-  return <BScreen back>
+  return <BScreen back backBelowTools={page === 'detail' && isTimeOffListFilter(filter)}>
     {page === 'new' ? <FormMark/> : null}
     <TimeOffHero page={page} filter={filter} intakeOpen={intakeOpen} tabs/>
     <BStack><BCard><p className="b-state" role="status">{copy.loadingTimeOff}</p></BCard></BStack>

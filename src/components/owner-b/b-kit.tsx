@@ -30,8 +30,8 @@ import { joinTimeRange } from "@/lib/date-utils";
  * other children, and on tablets and desktop it is not shown, so those layouts are unchanged. Presentation only: callers
  * pass the same authorized, formatted data and the same links and actions as the page around it. */
 
-export function BScreen({ children, ink, back }: { children: ReactNode; ink?: boolean; back?: boolean }) {
-  return <div className={`b-screen${ink ? " b-screen--ink" : ""}${back ? " b-screen--back" : ""}`}>{children}</div>;
+export function BScreen({ children, ink, back, backBelowTools }: { children: ReactNode; ink?: boolean; back?: boolean; backBelowTools?: boolean }) {
+  return <div className={`b-screen${ink ? " b-screen--ink" : ""}${back ? " b-screen--back" : ""}${backBelowTools ? " b-screen--back-below-tools" : ""}`}>{children}</div>;
 }
 
 /** The brand hero: the shell's header floats over its top; the title, one white action and live figures sit on it. */
