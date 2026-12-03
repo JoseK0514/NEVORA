@@ -342,6 +342,8 @@ export async function createOwnedNextApp(evidenceDirectory: string, options: { p
     const signupOrigin = options.portalHttpsOrigin ?? url.replace('127.0.0.1', 'localhost');
     const env: NodeJS.ProcessEnv = {
       PATH: process.env.PATH, HOME: process.env.HOME, NODE_ENV: production ? 'production' : 'development', CI: '1',
+      // Owned release suites exercise the full workload, including routes omitted from the first-release preview.
+      NEXT_PUBLIC_NEVORA_RELEASE_PROFILE: 'full',
       ...isolatedEnvironment,
       ...(production && options.isolatedWorkspaces ? {NEVORA_OWNED_ISOLATED_PRODUCTION:'1'} : {}),
       NEVORA_CLOCKER_PIN_KEY: options.clockerPinKey,
