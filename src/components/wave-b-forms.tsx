@@ -4,7 +4,7 @@ import { copy } from "./wave-b-forms-copy";
 import { usePortalLang, type PortalLang } from "@/lib/i18n/portal-lang";
 import { FormDiscardGuard } from "./kit/discard-dialog";
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, useTransition, type FormEvent, type ReactNode } from "react";
-import { unstable_rethrow, useRouter } from "next/navigation";
+import { unstable_rethrow } from "next/navigation";
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/ssr/WarningCircle";
 import { BDoneMark } from "@/components/owner-b/b-kit";
 import type { ConfigurationResult } from "@/components/configuration-form";
@@ -221,7 +221,7 @@ export function RulesSaveForm({ action, children, bar, lang = "en" }: {
     <fieldset disabled={!hydrated} aria-disabled={pending || undefined} className="configuration-fields">{children}</fieldset>
     {bar ? <>
       <p className="c-sr" role="status">{result === "saved" ? t.schedulingRulesSaved : ""}</p>
-      {hasChanges && !pending && !result ? <p className="c-rf-closed-draft">{t.unsavedChanges}</p> : null}
+      {hasChanges && !result ? <p className="c-rf-closed-draft" aria-hidden={pending || undefined} style={pending ? { visibility: "hidden" } : undefined}>{t.unsavedChanges}</p> : null}
       {hasChanges || pending || result ? <div className="c-rf-savebar">
         {result === "saved"
           ? <p className="c-rf-saved" aria-hidden="true"><SavedMark /><span>{t.schedulingRulesSaved}</span></p>
@@ -235,12 +235,13 @@ export function RulesSaveForm({ action, children, bar, lang = "en" }: {
 }
 
 /** A smaller settings form (add a coverage period, position quantities): pending label and status beside its button. */
-export function InlineConfigForm({ action, children, submit, successText, className, lang = "en" }: {
+export function InlineConfigForm({ action, children, submit, successText, className, afterSubmit, lang = "en" }: {
   action: (data: FormData) => Promise<ConfigurationResult>;
   children: ReactNode;
   submit: { label: string; pendingLabel: string; kind: "primary" | "secondary" };
   successText: string;
   className?: string;
+  afterSubmit?: (pending: boolean) => ReactNode;
   lang?: PortalLang;
 }) {
   const [pending, setPending] = useState(false);
@@ -263,8 +264,9 @@ export function InlineConfigForm({ action, children, submit, successText, classN
     <FormDiscardGuard resetKey={savedCount} lang={lang} />
     <fieldset aria-disabled={pending || undefined} className="configuration-fields">{children}</fieldset>
     <div className="c-rf-actions"><button className={submit.kind === "secondary" ? "c-btn c-btn--secondary" : "c-btn"} type="submit" aria-disabled={pending || undefined} aria-busy={pending || undefined}>{pending ? submit.pendingLabel : submit.label}</button></div>
-    {result === "saved" ? <p className="c-rf-saved" role="status"><SavedMark /><span>{successText}</span></p>
-      : result ? <p className="c-rf-error" role="alert"><WarningCircleIcon size={18} weight="bold" aria-hidden="true" /><span>{result}</span></p> : null}
+    {afterSubmit?.(pending)}
+    <p className={result === "saved" ? "c-rf-saved" : "c-sr"} role="status">{result === "saved" ? <><SavedMark /><span>{successText}</span></> : null}</p>
+    {result && result !== "saved" ? <p className="c-rf-error" role="alert"><WarningCircleIcon size={18} weight="bold" aria-hidden="true" /><span>{result}</span></p> : null}
   </form>;
 }
 
@@ -278,7 +280,7 @@ export function PolicyOrderError() {
 }
 
 /** Trade or coverage policy for one workflow (Owner). Same request as the shared PolicySaveForm (expected
- * revision, then a refresh on save), plus a pending label and IS-B23's check that finishing can't be
+ * revision and one server invalidation), plus a pending label and IS-B23's check that finishing can't be
  * asked earlier than asking. */
 export function PolicyForm({ revision, action, saveLabel, children }: {
   revision: number;
@@ -286,7 +288,6 @@ export function PolicyForm({ revision, action, saveLabel, children }: {
   saveLabel: string;
   children: ReactNode;
 }) {
-  const router = useRouter();
   const lang = usePortalLang();
   const t = copy[lang];
   const [currentRevision, setRevision] = useState(revision);
@@ -317,7 +318,7 @@ export function PolicyForm({ revision, action, saveLabel, children }: {
     setPending(true); setMessage(null);
     try {
       const next = await action(data);
-      if (next.status === "saved") { setRevision(next.revision); setMessage({ tone: "saved", text: t.policySaved }); router.refresh(); }
+      if (next.status === "saved") { setRevision(next.revision); setMessage({ tone: "saved", text: t.policySaved }); }
       else if (next.status === "invalid") setMessage({ tone: "error", text: next.fieldErrors.map(item => plain(item.message, lang)).join(" ") });
       else setMessage({ tone: "conflict", text: t.policyChangedReloadSeeCurrentValues });
     } catch {

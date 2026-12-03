@@ -42,6 +42,7 @@ import type {OperationalAuthorityView} from '@/lib/company-access/model';
 import {useOperationalNavigation} from './company-access/use-operational-navigation';
 import {employeeMobileChrome} from '@/lib/employee-mobile-chrome';
 import {rootChromeClaimed,subscribeRootChrome} from '@/lib/root-chrome';
+import { PortalBackLink } from "./portal-back-link";
 import { recordNavigation } from "./corp/corp-client";
 import { CorpMotion } from "./corp/corp-motion";
 import { SidebarRailTooltip } from "./sidebar-rail-tooltip";
@@ -648,6 +649,7 @@ function AppShellView({
 
       <div className="app-main">
         <header className="mobile-header">
+          <PortalBackLink pathname={pathname ?? ""} />
           <span className="portal-workspace-name" title={workspaceName}>{workspaceName}</span>
           {/* v3: Notifications has no navigation entry for Owners and Managers, so the trail names it directly. */}
           {!activeItem && !employee && pathname === "/app/notifications" ? <nav className="portal-location-nav" aria-label={W.youAreHere}><ol className="portal-location"><li><span aria-current="page">{W.notifications}</span></li></ol></nav> : null}

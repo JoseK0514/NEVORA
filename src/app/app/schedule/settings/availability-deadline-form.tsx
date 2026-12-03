@@ -3,11 +3,11 @@
 import { useRef, useState } from "react";
 import { ClockIcon } from "@phosphor-icons/react/dist/ssr/Clock";
 import { CalendarDatePicker } from "@/components/employment-date-picker";
-import { ActionForm } from "@/components/wave-b-forms";
+import { ActionForm, InlineConfigForm } from "@/components/wave-b-forms";
 import { isValidIsoDate } from "@/lib/date-utils";
 import { zoneAbbreviation } from "@/lib/time-zone-label";
 import { localDateTimeToInstant } from "@/lib/business-time";
-import { setAvailabilityDeadlineAction } from "../actions";
+import { saveAvailabilityDeadlineInlineAction, setAvailabilityDeadlineAction } from "../actions";
 import { scheduleWords, type ScheduleLang } from "../schedule-copy";
 
 export function AvailabilityDeadlineForm({ week, initial, timeZone, lang, rosterReturn, availabilityReturn }: {
@@ -30,9 +30,9 @@ export function AvailabilityDeadlineForm({ week, initial, timeZone, lang, roster
     setCalendarKey(key => key + 1);
     requestAnimationFrame(() => document.getElementById("deadline-date-button")?.focus());
   }
-  return <ActionForm action={setAvailabilityDeadlineAction} className="deadline-form" failure={t.deadlineFailure}
-    submit={{ label: t.saveDeadline, pendingLabel: t.saving, className: "c-btn" }}
-    afterSubmit={day ? <button className="c-link deadline-clear" type="button" onClick={clear}>{t.clearDeadline}</button> : null}>
+  const clearButton = (pending = false) => day ? <button className="c-link deadline-clear" type="button" disabled={pending} onClick={clear}>{t.clearDeadline}</button> : null;
+  const fields = <>
+    <input type="hidden" name="language" value={lang} />
     {rosterReturn ? <input type="hidden" name="rosterReturn" value={rosterReturn} /> : null}
     <input type="hidden" name="returnTo" value={availabilityReturn ? "/app/availability" : "/app/schedule/settings"} />
     {availabilityReturn ? <input type="hidden" name="availabilityReturn" value={availabilityReturn} /> : null}
@@ -50,5 +50,11 @@ export function AvailabilityDeadlineForm({ week, initial, timeZone, lang, roster
         </div>
       </div>
     </div>
-  </ActionForm>;
+  </>;
+  if (availabilityReturn) return <ActionForm action={setAvailabilityDeadlineAction} className="deadline-form" failure={t.deadlineFailure}
+    submit={{ label: t.saveDeadline, pendingLabel: t.saving, className: "c-btn" }} afterSubmit={clearButton()}>{fields}</ActionForm>;
+  return <InlineConfigForm action={saveAvailabilityDeadlineInlineAction} className="deadline-form" lang={lang}
+    submit={{ label: t.saveDeadline, pendingLabel: t.saving, kind: "primary" }} successText={t.deadlineSaved} afterSubmit={clearButton}>
+    {fields}
+  </InlineConfigForm>;
 }

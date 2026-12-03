@@ -384,9 +384,9 @@
 .deadline-time > svg { position: absolute; inset-inline-end: 14px; inset-block-start: 50%; transform: translateY(-50%); color: var(--b-teal); pointer-events: none; }
 :is(#c-root, html) .deadline-time > input.c-in { inline-size: 100%; padding-inline-end: calc(20px + 28px) !important; }
 .deadline-time input::-webkit-calendar-picker-indicator { margin: 0; opacity: 0; position: absolute; inset-inline-end: 0; inline-size: 44px; block-size: 100%; cursor: pointer; }
-.deadline-form > button[type=submit] { grid-column: 1; grid-row: 2; }
+.deadline-form > :is(button[type=submit], .c-rf-actions) { grid-column: 1; grid-row: 2; }
 .deadline-form > .deadline-clear { grid-column: 2; grid-row: 2; justify-self: start; min-block-size: var(--b-target, 44px); }
-.deadline-form > .c-rf-error { grid-column: 1 / -1; }
+.deadline-form > :is(.c-rf-error, .c-rf-saved) { grid-column: 1 / -1; }
 @container schedule-rule (max-width: 15rem) {
   .deadline-form { grid-template-columns: minmax(0, 1fr); }
   .deadline-form > .deadline-clear { grid-column: 1; grid-row: 3; justify-self: center; }

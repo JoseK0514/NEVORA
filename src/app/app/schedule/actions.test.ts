@@ -38,7 +38,7 @@ rs.mock('@/lib/data/employees',()=>({listEmployees:rs.fn()}));
 rs.mock('@/lib/data/schedules',()=>({listScheduleStatuses:m.statuses,insertShiftAtLocation:m.insert,insertShift:m.insert,updateShift:m.update,deleteShift:m.remove,ensureSchedule:async()=> 'a',getShiftValidationContext:async()=>({}),getShiftForManagement:async()=>({reviewVersion:'a'.repeat(64),id:'s',employeeId:'E',locationId:'loc-1',weekStart:m.existingWeek,date:'2030-10-08'}),listWeekShifts:async()=>m.shifts}));
 rs.mock('@/lib/data/schedule-templates',()=>({listTemplateShifts:async()=>[{employeeId:'E',locationId:'loc-1',positionId:'barista',dayOffset:6,startTime:m.templateStart,endTime:'17:00'},{employeeId:'BLOCKED',locationId:'loc-1',dayOffset:1,startTime:'09:00',endTime:'17:00'}],archiveScheduleTemplate:rs.fn(),createTemplateFromWeek:rs.fn()}));
 import { applyTemplateAction } from './templates/actions';
-import { assignCoverSeatAction,createShiftAction,updateShiftAction,deleteShiftAction,publishScheduleAction,publishScheduleChangesAction,copyPreviousWeekAction,setAvailabilityDeadlineAction } from './actions';
+import { assignCoverSeatAction,createShiftAction,updateShiftAction,deleteShiftAction,publishScheduleAction,publishScheduleChangesAction,copyPreviousWeekAction,saveAvailabilityDeadlineInlineAction,setAvailabilityDeadlineAction } from './actions';
 function form(){const data=new FormData();Object.entries({expectedReviewVersion:'a'.repeat(64),operationId:'11111111-1111-4111-8111-111111111111',shiftId:'s',employeeId:'E',locationId:'loc-1',weekStart:'2030-10-07',date:'2030-10-07',startTime:'09:00',endTime:'17:00',confirmWarnings:'yes'}).forEach(([k,v])=>data.set(k,v));return data;}
 beforeEach(()=>{rs.clearAllMocks();m.role='MANAGER';m.existingWeek='2030-10-07';m.templateStart='09:00';});
 it.each([['publish',publishScheduleAction,'&location=loc-1&published=loc-1'],['create',createShiftAction,'&location=loc-1&day=2030-10-07#schedule-employee-E'],['update',updateShiftAction,'&location=loc-1&day=2030-10-07&updated=1#schedule-employee-E'],['delete',deleteShiftAction,'&location=loc-1&day=2030-10-08&deleted=1#schedule-employee-E']] as const)('%s returns without provider contact or blanket acknowledgement invalidation',async(_,action,suffix)=>{
@@ -250,4 +250,18 @@ it('deadline keeps Availability week, location and by-person source on save, cle
 it.each(['https://evil.invalid/app/availability?week=2030-10-07','/app/availability?week=2030-10-14','/app/availability?week=2030-10-07&next=https://evil.invalid'])('deadline rejects mismatched or unapproved Availability context %s',async context=>{
  const data=form();data.set('returnTo','/app/availability');data.set('availabilityReturn',context);
  await expect(setAvailabilityDeadlineAction(data)).rejects.toMatchObject({destination:'/app/schedule?week=2030-10-07&deadlineSaved=1'});
+});
+
+
+it('saves a deadline from Schedule settings without a redirect and preserves invalid input', async () => {
+  const input = form();
+  input.set('availabilityDeadline', '2026-10-03T09:00');
+  await expect(saveAvailabilityDeadlineInlineAction(input)).resolves.toEqual({ success: 'Availability deadline saved.' });
+  expect(setAvailabilityDeadline).toHaveBeenCalledWith(expect.objectContaining({ deadlineIso: '2026-10-03T13:00:00.000Z' }));
+  rs.mocked(setAvailabilityDeadline).mockClear();
+  input.set('availabilityDeadline', '2026-03-08T02:30');
+  input.set('language', 'es');
+  const result = await saveAvailabilityDeadlineInlineAction(input);
+  expect(result).toHaveProperty('error');
+  expect(setAvailabilityDeadline).not.toHaveBeenCalled();
 });

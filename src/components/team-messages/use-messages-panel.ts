@@ -55,11 +55,12 @@ async function loadPanel(view: MessagesView, authority: string, signal: AbortSig
 
 function unavailable(resource: Resource): Panel {
   if (resource.state === 'blocked') return failure('access_denied');
-  return failure(resource.state === 'ready' ? 'read_failed' : resource.reason);
+  if (resource.state === 'ready' || resource.reason === 'conversations_unavailable') return failure('read_failed');
+  return failure(resource.reason);
 }
 
 export function useMessagesPanel(view: MessagesView, authority: string, onClear: (reason: 'paused' | 'access' | 'session' | 'invalid_cursor') => void) {
-  const [current, setCurrent] = useState<{ view: MessagesView; state: PrivatePanelState<Panel> } | null>(null);
+  const [current, setCurrent] = useState<{ view: MessagesView; authority: string; state: PrivatePanelState<Panel> } | null>(null);
   const control = useRef<ReturnType<typeof createPrivateSnapshotController<Panel>> | null>(null);
   const clear = useRef(onClear);
   useEffect(() => { clear.current = onClear; }, [onClear]);
@@ -73,13 +74,13 @@ export function useMessagesPanel(view: MessagesView, authority: string, onClear:
           if (reason === 'invalid_cursor') clear.current(reason);
           else if (reason === 'access_denied' || reason === 'module_off') clear.current('access');
         }
-        setCurrent({ view, state });
+        setCurrent({ view, authority, state });
       },
       signal => loadPanel(view, authority, signal),
       value => value as Panel,
       failure,
       () => 'read_failed',
-      { safetyMarginMs: 2500 },
+      { safetyMarginMs: 2500, retainOnReadFailure: true },
     );
     let ended = false;
     const sync = () => {
@@ -110,6 +111,6 @@ export function useMessagesPanel(view: MessagesView, authority: string, onClear:
     };
   }, [authority, view]);
 
-  const state = current?.view === view ? current.state : emptyPanel;
+  const state = current?.view === view && current.authority === authority ? current.state : emptyPanel;
   return { ...state, refresh: () => control.current?.refresh() };
 }

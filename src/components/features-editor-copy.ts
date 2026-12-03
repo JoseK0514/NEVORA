@@ -12,7 +12,7 @@ export const copy = {
     // src/components/features-editor.tsx:68
     itMayNotHaveSavedSaveAgainToRetry: "It may not have saved. Save again to retry safely, or reload to check.",
     // src/components/features-editor.tsx:82
-    whatToCallPeopleAndPlaces: "What to call people and places",
+    whatToCallPeopleAndPlaces: "Business type",
     // src/components/features-editor.tsx:90
     features: "Features",
     // src/components/features-editor.tsx:97
@@ -54,7 +54,7 @@ export const copy = {
     // src/components/features-editor.tsx:68
     itMayNotHaveSavedSaveAgainToRetry: "Puede que no se haya guardado. Guarda otra vez para reintentar sin riesgo, o vuelve a cargar para verificar.",
     // src/components/features-editor.tsx:82
-    whatToCallPeopleAndPlaces: "Términos para el personal y las localidades",
+    whatToCallPeopleAndPlaces: "Tipo de negocio",
     // src/components/features-editor.tsx:90
     features: "Funciones",
     // src/components/features-editor.tsx:97
@@ -94,7 +94,7 @@ import type { WordPresetId } from '@/lib/workspace-presentation/words';
 
 const en = {
   modules: null as Partial<Record<ModuleId, string>> | null,
-  presets: null as Partial<Record<WordPresetId, string>> | null,
+  presets: { standard: "Other" } as Partial<Record<WordPresetId, string>>,
   blocker: blockerText,
   waiting: (count: number) => `${count === 1 ? "1 open request" : `${count} open requests`}. You can still review existing requests when this feature is off.`,
   reviewShifts: "Review shift requests",
@@ -106,7 +106,7 @@ const en = {
   changedElsewhere: 'Settings changed somewhere else. Reload to see the latest before editing.',
   saved: 'Features saved',
   mayNotHaveSaved: 'It may not have saved. Save again to retry safely, or reload to check.',
-  wordsLabel: 'What to call people and places',
+  wordsLabel: 'Business type',
   features: 'Features',
   comingLater: 'Coming in a later release.',
   payToolsDescription: 'Show pay rates, scheduled pay estimates and available pay statements.',
@@ -123,7 +123,7 @@ const en = {
 };
 const es: typeof en = {
   modules: { timeOff: 'Días libres', marketplace: 'Cambios de turno y cubiertas', updates: 'Avisos y mensajes del equipo', payStatements: 'Herramientas de pago', breaks: 'Descansos en el Clocker' },
-  presets: { standard: 'Estándar', retail: 'Tiendas', restaurant: 'Restaurante', field: 'Servicios de campo', care: 'Cuidado' },
+  presets: { standard: 'Otro', retail: 'Tiendas', restaurant: 'Restaurante', field: 'Servicios de campo', care: 'Cuidado' },
   waiting: (count: number) => `${count === 1 ? '1 solicitud abierta' : `${count} solicitudes abiertas`}. Puedes revisar las solicitudes existentes aunque desactives esta función.`,
   reviewShifts: 'Revisar solicitudes de turno',
   reviewPosts: 'Revisar turnos abiertos publicados',

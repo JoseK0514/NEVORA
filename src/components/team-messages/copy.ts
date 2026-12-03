@@ -4,7 +4,7 @@ export type MessagesRole = 'OWNER' | 'MANAGER' | 'EMPLOYEE' | 'LEAD';
 
 export const teamMessagesCopy = {
   en: {
-    title: 'Team messages', new: 'New conversation', more: 'More', home: 'Home',
+    title: 'Team messages', back: 'Back', new: 'New conversation', more: 'More', home: 'Home',
     loading: 'Loading messages', retry: 'Try again',
     failed: 'Messages didn’t load.', denied: 'You don’t have access to these messages.',
     disabled: 'Team messages are turned off.',
@@ -14,6 +14,7 @@ export const teamMessagesCopy = {
     openFeatures: 'Open Features',
     offline: 'You’re offline. Reconnect to check your messages.',
     paused: 'Paused while you were away',
+    reconnecting: 'Reconnecting to messages…',
     empty: 'No conversations yet', emptyLine: 'Start a conversation with a teammate.',
     noMessages: 'No messages yet. Send the first one.', unavailableName: 'Conversation', unknownAuthor: 'Former member',
     peerGone: 'This person can’t receive messages here anymore.',
@@ -40,7 +41,7 @@ export const teamMessagesCopy = {
     tooLong: 'Use 2,000 characters or fewer.', timeLocale: 'en-US', you: 'You',
   },
   es: {
-    title: 'Mensajes del equipo', new: 'Nueva conversación', more: 'Más', home: 'Inicio',
+    title: 'Mensajes del equipo', back: 'Volver', new: 'Nueva conversación', more: 'Más', home: 'Inicio',
     loading: 'Cargando mensajes', retry: 'Intentar de nuevo',
     failed: 'No pudimos cargar los mensajes.', denied: 'No tienes acceso a estos mensajes.',
     disabled: 'Los mensajes del equipo están desactivados.',
@@ -50,6 +51,7 @@ export const teamMessagesCopy = {
     openFeatures: 'Abrir Funciones',
     offline: 'Estás sin conexión. Vuelve a conectarte para revisar tus mensajes.',
     paused: 'En pausa mientras no estabas',
+    reconnecting: 'Volviendo a conectar con los mensajes…',
     empty: 'Todavía no hay conversaciones', emptyLine: 'Inicia una conversación con alguien del equipo.',
     noMessages: 'Todavía no hay mensajes. Envía el primero.', unavailableName: 'Conversación', unknownAuthor: 'Exintegrante',
     peerGone: 'Esta persona ya no puede recibir mensajes aquí.',
