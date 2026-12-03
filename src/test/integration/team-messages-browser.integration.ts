@@ -167,8 +167,8 @@ it('lets an Owner and Employee find Team messages and exchange a private reply o
         const draftAfterReconnect = 'Draft stays visible during a retry';
         await ownerReply.fill(draftAfterReconnect);
         let droppedRead = false;
-        await owner.route('**/api/conversations/query', async (route: { request(): { postDataJSON(): { kind: string } }; abort(): Promise<void>; continue(): Promise<void> }) => {
-          if (droppedRead || route.request().postDataJSON().kind !== 'HISTORY') {
+        await owner.route('**/api/conversations/history', async (route: { abort(): Promise<void>; continue(): Promise<void> }) => {
+          if (droppedRead) {
             await route.continue();
             return;
           }
@@ -178,6 +178,7 @@ it('lets an Owner and Employee find Team messages and exchange a private reply o
         await owner.evaluate(() => window.dispatchEvent(new Event('focus')));
         const reconnecting = stats().getByText('Reconnecting to messages…', { exact: true });
         await reconnecting.waitFor();
+        expect(droppedRead).toBe(true);
         expect(await history.getByText(newMessage, { exact: true }).isVisible()).toBe(true);
         expect(await ownerReply.inputValue()).toBe(draftAfterReconnect);
         await reconnecting.waitFor({ state: 'hidden' });

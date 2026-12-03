@@ -55,7 +55,8 @@ async function loadPanel(view: MessagesView, authority: string, signal: AbortSig
 
 function unavailable(resource: Resource): Panel {
   if (resource.state === 'blocked') return failure('access_denied');
-  return failure(resource.state === 'ready' ? 'read_failed' : resource.reason);
+  if (resource.state === 'ready' || resource.reason === 'conversations_unavailable') return failure('read_failed');
+  return failure(resource.reason);
 }
 
 export function useMessagesPanel(view: MessagesView, authority: string, onClear: (reason: 'paused' | 'access' | 'session' | 'invalid_cursor') => void) {
