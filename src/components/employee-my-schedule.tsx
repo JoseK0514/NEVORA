@@ -152,11 +152,13 @@ export function EmployeeMySchedule(props: EmployeeMyScheduleProps & { corporate?
   const nameOf = (id: string) => locations.find(location => location.id === id)?.shortName?.trim() ?? '';
   const unpublishedNames = (props.unpublishedLocationIds ?? []).map(nameOf).filter(Boolean);
   const publishedNames = [...new Set(shifts.map(shift => nameOf(shift.locationId)).filter(Boolean))];
-  const total = shifts.reduce((sum, shift) => sum + shiftMinutes(shift), 0);
+  // An approved can't-work shift stays listed but isn't theirs to work: leave it out of the week's count and hours (audit F-04).
+  const working = shifts.filter(shift => !shift.isCalloutApproved);
+  const total = working.reduce((sum, shift) => sum + shiftMinutes(shift), 0);
   const summary = view === 'open'
     ? (openCount ? t.openYouCanPick(openCount) : t.teamOffers)
     : state === 'unavailable' ? t.cantCheckSchedule
-    : <>{weekRange(weekStart, lang)}<span className="nv-sr">{t.zoneTime(weekStart.slice(0, 4), zoneName)}</span> · {shifts.length ? `${t.shiftsNb(shifts.length)} · ${hoursLabel(total)}` : t.noPublished}</>;
+    : <>{weekRange(weekStart, lang)}<span className="nv-sr">{t.zoneTime(weekStart.slice(0, 4), zoneName)}</span> · {shifts.length ? `${t.shiftsNb(working.length)} · ${hoursLabel(total)}` : t.noPublished}</>;
   const review = confirmation && state !== 'unavailable' && view === 'mine';
   // The chosen day: the one asked for, else today in this week, else the week's first day.
   const chosen = selectedDay && dates.includes(selectedDay) ? selectedDay : dates.includes(today) ? today : dates[0];

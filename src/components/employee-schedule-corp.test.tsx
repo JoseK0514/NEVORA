@@ -145,3 +145,15 @@ it('Wave 3 (finding 23): the Schedule rows about extra work say what each holds,
   for (const value of ['Turnos publicados por la gerencia', 'Turnos disponibles que puedes tomar', 'Turnos extra', 'Pide turnos para las próximas semanas']) expect(es).toContain(value);
   expect(es).not.toContain('Solicitudes de turnos<');
 });
+
+it('Audit F-04: an approved can’t-work shift stays listed but leaves the week’s hours and shift count', () => {
+  const week = {weekStart: '2026-11-02', today: '2026-11-02', observedAt: '2026-11-02T12:00:00Z',
+    shifts: [shift('m', '2026-11-02', '09:00', '13:00'), {...shift('f', '2026-11-06', '09:00', '17:00'), isCalloutApproved: true}]};
+  const output = html({...week, confirmation: createElement('button', null, 'Confirm'), confirmationNeeded: true});
+  // Hours labels keep the number and "h" together with a no-break space.
+  expect(output).toMatch(/>4\sh this week</);
+  expect(output).not.toMatch(/12\sh this week/);
+  expect(output).toMatch(/1\sshift(?!s)/);
+  expect(output).not.toMatch(/2\sshifts/);
+  expect(output).toContain('Can’t work · approved');
+});

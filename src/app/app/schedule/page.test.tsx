@@ -1,4 +1,4 @@
-import { createElement } from 'react';
+import { Children, createElement, isValidElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, expect, it, rs } from '@rstest/core';
 import SchedulePage from './page';
@@ -45,8 +45,12 @@ rs.mock('@/lib/data/employee-schedule',()=>({readEmployeeSchedule:async()=>({sta
 rs.mock('@/lib/auth/permissions',()=>({isManagerRole:(role:string)=>['MANAGER','OWNER'].includes(role)}));
 rs.mock('@/lib/data/employees',()=>({listEmployees:async()=>f.employees,listLocations:async()=>f.locations}));
 rs.mock('@/lib/data/schedules',()=>({listWeekShifts:async()=>f.shifts,listScheduleStatuses:async()=>f.statuses}));
-rs.mock('@/lib/data/schedule-health',()=>({listEmployeeHourTargets:async()=>[]}));
-rs.mock('@/lib/data/exchanges',()=>({listOpenCoverage:async()=>[],listEmployeeExchangeActivity:async()=>[]}));
+const boardFixture=rs.hoisted(()=>({windows:[] as Record<string,unknown>[]}));
+beforeEach(()=>{boardFixture.windows=[];});
+rs.mock('@/lib/data/schedule-health',()=>({listEmployeeHourTargets:async()=>[],listCoverageWindows:async()=>boardFixture.windows,listLocationStaffingSettings:async()=>[]}));
+const coverFixture=rs.hoisted(()=>({rows:[] as Record<string,unknown>[],failed:false}));
+beforeEach(()=>{coverFixture.rows=[];coverFixture.failed=false;});
+rs.mock('@/lib/data/exchanges',()=>({listManagementCoverage:async()=>{if(coverFixture.failed)throw new Error('Coverage unavailable');return coverFixture.rows;},listOpenCoverage:async()=>[],listEmployeeExchangeActivity:async()=>[]}));
 
 rs.mock('@/app/app/schedule/actions',()=>({copyPreviousWeekAction:rs.fn(),setAvailabilityDeadlineAction:rs.fn(),publishScheduleAction:rs.fn()}));
 rs.mock('@/lib/data/schedule-publication-review',()=>({getSchedulePublishReadiness:async()=>({locationName:'West Office',coverageGaps:3,missingLeadBlocks:1,positionNeedsSetup:false,staffingNeedsSetup:false,coverageNeedsSetup:false,underTargetCount:2,overTargetCount:1,unconfiguredTargetCount:1,hasWarnings:true})}));
@@ -587,4 +591,103 @@ it('prints the full selected week and location from a one-day review', async () 
   expect(print).toContain('Draft');
   expect(print).not.toContain('<button');
   expect(print).not.toContain('<a ');
+});
+
+function releasedCoverage(locationId='west', id='released', requestId='request') {
+ rs.useFakeTimers({toFake:['Date']});rs.setSystemTime(new Date('2026-10-04T12:00:00Z'));
+ const shift={id,employeeId:'worker',locationId,date:'2026-10-05',startTime:'08:00',endTime:'12:00',scheduleStatus:'PUBLISHED',isCalloutApproved:true};
+ f.shifts.push(shift);
+ coverFixture.rows.push({id:requestId,kind:'COVERAGE',status:'OPEN',sourceShift:{...shift,locationName:locationId}});
+ return shift;
+}
+function staffingGap(locationId='main', openPlaces=1, start='08:00') {
+ return {id:`gap-${locationId}-${start}`,locationId,openPlaces,href:`/app/schedule/coverage?week=2026-10-05&locationId=${locationId}&date=2026-10-05&start=${start}&end=12:00`};
+}
+beforeEach(()=>{rs.useRealTimers();});
+it('released coverage preserves distinct locations and times and the selected location filter',async()=>{
+ twoPublished();f.shifts=[];releasedCoverage();
+ f.dashboard={gaps:[staffingGap()]};
+ const all=await page({by:'person'});
+ expect(renderedLinks(all,'/app/exchange').some(link=>link.searchParams.get('requestId')==='request')).toBe(true);
+ expect(renderedLinks(all,'/app/schedule/coverage').some(link=>link.searchParams.get('locationId')==='main')).toBe(true);
+ expect(renderedLinks(await page({location:'main'}),'/app/exchange')).toHaveLength(0);
+ expect(renderedLinks(await page({location:'west'}),'/app/exchange').length).toBeGreaterThan(0);
+ f.dashboard={gaps:[staffingGap('west',1,'09:00')]};
+ const otherTime=await page({by:'person'});
+ expect(renderedLinks(otherTime,'/app/exchange').length).toBeGreaterThan(0);
+ expect(renderedLinks(otherTime,'/app/schedule/coverage').length).toBeGreaterThan(0);
+});
+function rosterOpenPlaces(node: ReactNode): number | undefined {
+ for (const child of Children.toArray(node)) {
+  if (!isValidElement<{children?:ReactNode;employees?:unknown;openShifts?:{openPlaces?:number}[]}>(child)) continue;
+  if (child.props.employees && child.props.openShifts) return child.props.openShifts.reduce((sum,row)=>sum+(row.openPlaces??1),0);
+  const found=rosterOpenPlaces(child.props.children);
+  if(found!==undefined)return found;
+ }
+}
+it('released coverage replaces only matching staffing places and retains independent releases',async()=>{
+ twoPublished();f.shifts=[];releasedCoverage('main','released-a','request-a');releasedCoverage('main','released-b','request-b');
+ f.dashboard={gaps:[staffingGap('main',3)]};
+ const residualPage=await SchedulePage({searchParams:Promise.resolve({week:'2026-10-05',by:'person'})});
+ expect(rosterOpenPlaces(residualPage)).toBe(3);
+ const residual=renderToStaticMarkup(residualPage);
+ expect(renderedLinks(residual,'/app/schedule/coverage').length).toBeGreaterThan(0);
+ for(const id of ['request-a','request-b'])expect(renderedLinks(residual,'/app/exchange').some(link=>link.searchParams.get('requestId')===id)).toBe(true);
+ f.dashboard={gaps:[staffingGap('main',1)]};
+ const replacedPage=await SchedulePage({searchParams:Promise.resolve({week:'2026-10-05',by:'person'})});
+ expect(rosterOpenPlaces(replacedPage)).toBe(2);
+ const replaced=renderToStaticMarkup(replacedPage);
+ expect(renderedLinks(replaced,'/app/schedule/coverage')).toHaveLength(0);
+ for(const id of ['request-a','request-b'])expect(renderedLinks(replaced,'/app/exchange').some(link=>link.searchParams.get('requestId')===id)).toBe(true);
+});
+it.each(['assigned','draft','employee','location','time','missing'])('does not infer a vacancy from a %s request',async mismatch=>{
+ twoPublished();f.shifts=[];const shift=releasedCoverage();
+ if(mismatch==='assigned')shift.isCalloutApproved=false;
+ if(mismatch==='draft')shift.scheduleStatus='DRAFT';
+ if(mismatch==='employee')shift.employeeId='other';
+ if(mismatch==='location')shift.locationId='main';
+ if(mismatch==='time')shift.startTime='09:00';
+ if(mismatch==='missing')f.shifts=[];
+ expect(renderedLinks(await page({by:'person'}),'/app/exchange')).toHaveLength(0);
+});
+it('coverage read failure retains the roster and reports unavailable in both languages',async()=>{
+ twoPublished();coverFixture.failed=true;
+ const output=await page({});expect(output).toContain('Fictional Worker');
+ const split=output.indexOf('<section class="cm-roster');
+ expect(output.slice(0,split)).toContain('Couldn’t check open shifts');
+ expect(output.slice(split)).toContain('Couldn’t check open shifts');
+ languageFixture.failed=true;languageFixture.cookies.set('nv-portal-lang','es');
+ expect(await page({})).toContain('No pudimos verificar los turnos disponibles');
+});
+it('coverage request links encode identifiers and ignore external staffing links',async()=>{
+ twoPublished();f.shifts=[];releasedCoverage('main','released','request & next');
+ f.dashboard={gaps:[{...staffingGap(),href:'https://example.invalid/app/schedule/coverage?locationId=main&date=2026-10-05&start=08:00&end=12:00'}]};
+ const output=await page({});expect(output).not.toContain('https://example.invalid');
+ expect(renderedLinks(output,'/app/exchange').some(link=>link.searchParams.get('requestId')==='request & next'&&link.searchParams.get('tab')==='coverage'&&!link.searchParams.has('next'))).toBe(true);
+});
+
+function staffingBoardPlaces(node: ReactNode): number | undefined {
+ for (const child of Children.toArray(node)) {
+  if (!isValidElement<{children?:ReactNode;employees?:unknown;shiftBoard?:{board:{open:{open:number}[]}}}>(child)) continue;
+  if (child.props.employees && child.props.shiftBoard) return child.props.shiftBoard.board.open.reduce((sum,row)=>sum+row.open,0);
+  const found=staffingBoardPlaces(child.props.children);
+  if(found!==undefined)return found;
+ }
+}
+it.each(['00:00','08:00'])('default shift board exposes released requests with a %s staffing window',async startTime=>{
+ twoPublished();f.shifts=[];releasedCoverage('main','released','exact-request');
+ boardFixture.windows=[{locationId:'main',dayOfWeek:1,startTime,endTime:startTime==='00:00'?'24:00':'12:00',minimumStaff:1}];
+ for(const params of [{},{day:'2026-10-05'}]) {
+  const result=await SchedulePage({searchParams:Promise.resolve({week:'2026-10-05',...params})});
+  expect(staffingBoardPlaces(result)).toBe(1); // The request never adds another place to the staffing-window count.
+  const output=renderToStaticMarkup(result);
+  const desktop=output.slice(output.indexOf('<div class="cm-grid-wrap"'));
+  expect(desktop).toContain('swb');
+  const requests=renderedLinks(desktop,'/app/exchange').filter(link=>link.searchParams.get('requestId')==='exact-request');
+  expect(requests.length).toBeGreaterThan(0);
+  expect(requests.every(link=>link.searchParams.get('rosterReturn')?.includes('week=2026-10-05'))).toBe(true);
+  const phone=output.slice(0,output.indexOf('<section class="cm-roster'));
+  expect(renderedLinks(phone,'/app/exchange').some(link=>link.searchParams.get('requestId')==='exact-request')).toBe(true);
+ }
+ expect(renderedLinks(await page({location:'west'}),'/app/exchange')).toHaveLength(0);
 });

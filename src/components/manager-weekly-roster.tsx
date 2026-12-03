@@ -47,7 +47,7 @@ import { absencesOn, fullDayAbsence, type WeeklyApprovedAbsences, assignedMinute
  * Both are rendered and the width picks one in CSS (clean-manager/schedule.css), so nothing jumps after hydration. */
 
 /** An uncovered coverage block from the existing coverage read, with its Find cover link. */
-export type RosterOpenShift = { id: string; date: string; startTime: string; endTime: string; location: string; href: string; openPlaces?: number };
+export type RosterOpenShift = { id: string; date: string; startTime: string; endTime: string; location: string; href: string; openPlaces?: number; releasedRequest?: boolean };
 
 /** One time style across the app (TC-25, Owner premium): "8:00 AM", kept whole on one line; midnight reads "12:00 AM" at
  * either end, like every other time (no "midnight"). */
@@ -448,6 +448,18 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
     </tr>;
   };
   // R11: on desktop the week bar (‹ week › and the week's state) is the grid card's head.
+  // The staffing board counts places in configured windows. Released requests can have
+  // different hours, so keep their exact request links visible without adding them to that count.
+  function releasedRequestRows(shownDates: readonly string[]) {
+    const requests = openShifts.filter(open => open.releasedRequest && shownDates.includes(open.date));
+    return requests.length ? <BList label={t.openShifts}>{requests.map(open => {
+      const over = ended(open);
+      return <BRow key={open.id} lead={<BAvatar open />} title={t.openShift}
+        sub={<BSegs parts={[t.cardDay(open.date), t.clock(compactRange(`${clock(open.startTime)} – ${clock(open.endTime)}`)), locationId ? null : open.location]} />}
+        href={over ? undefined : withRosterReturn(open.href, rosterView)}
+        trail={over ? undefined : <BButtonLink href={withRosterReturn(open.href, rosterView)} kind="ghost" label={t.fillAria(t.clock(compactTime(open.startTime)), t.clock(compactTime(open.endTime)))}>{t.fill}</BButtonLink>} />;
+    })}</BList> : null;
+  }
   const grid = <div className="cm-grid-wrap" ref={gridRef}>
     {/* Review B5 (NV-131): the grid's three block looks are explained once, beside the week's state. */}
     {/* Phase 3 (OW-006, TB-018): the bar is one line: the week's coverage (schedule health's required minutes) at the
@@ -463,7 +475,7 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
       {reviewDay ? <NavigationLink className="cm-kbtn" scroll={false} intent="full" href={weekView} onNavigate={() => setFocus("all")}>{t.fullWeek}</NavigationLink>
         : <button type="button" className="cm-kbtn" onClick={() => setFocus("all")}>{t.fullWeek}</button>}
     </div> : null}
-    {shiftBoard ? <ShiftWeekGrid board={shiftBoard.board} dates={visibleDates} today={today} returnTo={shiftBoard.returnTo} byPersonHref={shiftBoard.byPersonHref} weekStart={shiftBoard.weekStart} /> : <div className="cm-grid__scroll">
+    {shiftBoard ? <><ShiftWeekGrid board={shiftBoard.board} dates={visibleDates} today={today} returnTo={shiftBoard.returnTo} byPersonHref={shiftBoard.byPersonHref} weekStart={shiftBoard.weekStart} />{releasedRequestRows(visibleDates)}</> : <div className="cm-grid__scroll">
       <table className="cm-grid" data-days={visibleDates.length}>
         <caption className="sr-only">{t.caption(timeZone.split("/").at(-1)?.replaceAll("_", " ") ?? timeZone)}</caption>
         <thead><tr>
@@ -603,7 +615,7 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
   // The date and Today label wrap independently in the day card.
   const phoneSchedule = employees.length ? focus === "all" ? renderWeekAgenda() : <BCard id="b-schedule-day" title={<BSegs parts={[phoneDay === today ? t.today : null, t.cardDay(phoneDay)]} />} meta={<span className="c-num">{`${t.shifts(shiftsOn(phoneDay).length)}${corpHours ? ` · ${corpHours}` : ""}`}</span>}>
     {fullWeekControl}
-    {shiftBoard ? <ShiftDayBoard board={shiftBoard.board} date={phoneDay} returnTo={rosterView} /> : <>
+    {shiftBoard ? <><ShiftDayBoard board={shiftBoard.board} date={phoneDay} returnTo={rosterView} />{releasedRequestRows([phoneDay])}</> : <>
       {bRows.length ? <BList label={t.shiftsOn(t.longWeekday(phoneDay))}>{(showAll ? bRows : bRows.slice(0, SHOWN_B)).map(row => row.node)}</BList> : <p className="b-state">{t.nothingScheduled}</p>}
       {!showAll && bRows.length > SHOWN_B ? <button type="button" className="b-add" onClick={() => setMoreDay(phoneDay)}>{t.showMore(bRows.length - SHOWN_B)}</button> : null}
     </>}

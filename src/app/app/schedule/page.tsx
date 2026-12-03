@@ -67,7 +67,7 @@ import { listCoverageWindows, listEmployeeHourTargets, listLocationStaffingSetti
 import { buildShiftBoard } from "./shift-board-model";
 import { FillWeekMenuItem, FillWeekSheet } from "@/components/fill-week-sheet";
 import { listScheduleTemplates } from "@/lib/data/schedule-templates";
-import { listEmployeeExchangeActivity, listOpenCoverage, type ExchangeRecord } from "@/lib/data/exchanges";
+import { listEmployeeExchangeActivity, listManagementCoverage, listOpenCoverage, type ExchangeRecord } from "@/lib/data/exchanges";
 import { PrintScheduleButton } from "@/components/print-schedule-button";
 import { SchedulePrint } from "./schedule-print";
 import { Celebration } from "@/components/celebration";
@@ -377,7 +377,7 @@ export default async function SchedulePage({
   // Planning requires the generation snapshot only when the planning controls are open.
   const first = firstReleaseEnabled();
   const planningOpen = (!first && params.plan === "1") || !!params.publishCheck;
-  const [positions, capturedPositions, generationReview, scheduleStatuses, hourTargets, weekRead, absences, pendingRead, planningRead, coverageWindows, staffingSettings, weekTemplates] = await Promise.all([
+  const [positions, capturedPositions, generationReview, scheduleStatuses, hourTargets, weekRead, absences, pendingRead, planningRead, coverageWindows, staffingSettings, weekTemplates, openCover] = await Promise.all([
     listPositions({ includeInactive: true }),
     listCapturedShiftPositions({
       weekStart,
@@ -398,6 +398,9 @@ export default async function SchedulePage({
     Promise.resolve().then(() => listCoverageWindows()).catch(() => null),
     Promise.resolve().then(() => listLocationStaffingSettings()).catch(() => null),
     first ? [] : requireSessionMutationProof().then(proof => listScheduleTemplates(proof)).catch(() => []),
+    // Audit F-03 (Dec 3, 2026): shifts whose can't-work report was approved and still need cover (Requests › Open cover).
+    // A failed read retains the roster and shows an unavailable notice.
+    Promise.resolve().then(() => listManagementCoverage(weekStart)).catch(() => null),
   ]);
   const pending = pendingRead?.state === "ready" && pendingRead.data.hasPendingChanges ? pendingRead.data : null;
   // Every held shift (no list cap), so each edited row says Changed however many there are.
@@ -435,15 +438,41 @@ export default async function SchedulePage({
 
   // Open shifts (Dec 2, 2026: places on a shift time nobody fills, open-shift-rule.ts): the same rows behind Home's and
   // Things to do's counts, each with its existing Find cover link.
+  const gapLocations = new Map<string, string>();
   const openShifts: RosterOpenShift[] = (weekRead?.gaps ?? []).flatMap(item => {
     const link = new URL(item.href, "https://nevora.invalid");
-    if (link.pathname !== "/app/schedule/coverage") return [];
+    if (link.origin !== "https://nevora.invalid" || link.pathname !== "/app/schedule/coverage") return [];
     const date = link.searchParams.get("date") ?? "", startTime = link.searchParams.get("start") ?? "", endTime = link.searchParams.get("end") ?? "";
     const locationId = link.searchParams.get("locationId") ?? item.locationId ?? "";
     // A shift time missing only its Lead or a position is a to-do, not an open shift (Dec 2, 2026).
     if (!dates.includes(date) || !startTime || !endTime || item.openPlaces === 0 || (selectedLocation !== "all" && locationId !== selectedLocation)) return [];
+    gapLocations.set(item.id, locationId);
     return [{ id: item.id, date, startTime, endTime, location: locations.find(location => location.id === locationId)?.shortName ?? "", href: item.href, openPlaces: item.openPlaces }];
   });
+  // Only a current, visible published release proves that an open request is a vacancy.
+  // Replace one staffing place at the exact location/time with its request link, retaining
+  // the remaining staffing demand and every independent released assignment.
+  const released = new Map(visibleShifts.filter(shift => shift.scheduleStatus === "PUBLISHED" && shift.isCalloutApproved).map(shift => [shift.id, shift]));
+  const represented = new Set<string>();
+  for (const cover of openCover ?? []) {
+    const shift = cover.sourceShift;
+    const current = released.get(shift.id);
+    if (cover.kind !== "COVERAGE" || cover.status !== "OPEN" || !current || represented.has(shift.id)
+      || current.employeeId !== shift.employeeId || current.locationId !== shift.locationId || current.date !== shift.date
+      || current.startTime.slice(0, 5) !== shift.startTime.slice(0, 5) || current.endTime.slice(0, 5) !== shift.endTime.slice(0, 5)
+      || !dates.includes(shift.date) || (selectedLocation !== "all" && shift.locationId !== selectedLocation)) continue;
+    represented.add(shift.id);
+    const gap = openShifts.find(open => {
+      const link = new URL(open.href, "https://nevora.invalid");
+      return link.pathname === "/app/schedule/coverage" && gapLocations.get(open.id) === shift.locationId
+        && open.date === shift.date && open.startTime.slice(0, 5) === shift.startTime.slice(0, 5)
+        && open.endTime.slice(0, 5) === shift.endTime.slice(0, 5) && (open.openPlaces ?? 1) > 0;
+    });
+    if (gap) gap.openPlaces = (gap.openPlaces ?? 1) - 1;
+    openShifts.push({ id: `cover-${cover.id}`, date: shift.date, startTime: shift.startTime, endTime: shift.endTime,
+      location: locations.find(location => location.id === shift.locationId)?.shortName ?? shift.locationName, href: `/app/exchange?tab=coverage&requestId=${encodeURIComponent(cover.id)}`, openPlaces: 1, releasedRequest: true });
+  }
+  const remainingOpenShifts = openShifts.filter(open => open.openPlaces !== 0);
 
   const planHref = (locationId: string) => {
     const selected = `/app/schedule?week=${weekStart}&location=${encodeURIComponent(locationId)}`;
@@ -613,6 +642,7 @@ export default async function SchedulePage({
     // A plain arrival on this week (nothing saved, published or repaired to read first) opens the week at today.
     openAtToday: !reviewDay && !params.published && !params.error && !params.warning && !hasResultHint && !leaveRepair && !params.fill,
     notes: <>
+      {openCover === null ? <CorpNote>{t.openShiftsUnchecked}</CorpNote> : null}
       {/* Dec 2, 2026 (Jose): one row with the week's one highlighted action (Fill the week while nothing is planned,
         Publish while drafts or changes wait) and, beside it, the other one quiet. A published week has no row. */}
       {weekPhase === "fill" ? <div className="c-sched-week-tasks">{fillWeek({ className: "b-btn b-btn--teal fw-open" })}</div>
@@ -655,12 +685,13 @@ export default async function SchedulePage({
       {planningOpen ? <FocusOnArrival targetId="schedule-planning" /> : null}
       {planningCard()}
       <ManagerWeeklyRoster key={`${weekStart}:${selectedLocation}:${reviewDay ?? "all"}`} repairEmployeeId={leaveRepair?.employeeId} employees={roster} dates={dates} today={today} reviewDay={reviewDay} timeZone={workspace.timeZone}
-        absences={absences} byPerson={byPerson} locationId={selectedLocation === "all" ? undefined : selectedLocation} openShifts={openShifts}
+        absences={absences} byPerson={byPerson} locationId={selectedLocation === "all" ? undefined : selectedLocation} openShifts={remainingOpenShifts}
         corp={{ weekLabel: compactWeekRange(weekStart), previousHref: `/app/schedule?week=${previousWeek}${locationQuery}${byPerson ? "&by=person" : ""}`, nextHref: `/app/schedule?week=${nextWeek}${locationQuery}${byPerson ? "&by=person" : ""}`, status: weekState, addShiftHref, changedShiftIds,
           todayHref: weekStart === currentWeek ? undefined : rosterHref(currentWeek, selectedLocation === "all" ? undefined : selectedLocation, undefined, byPerson), observedAt: observedAt.toISOString() }}
         b={bSchedule}
         shiftBoard={shiftBoard}
         notices={<>
+          {openCover === null ? <CorpNote>{t.openShiftsUnchecked}</CorpNote> : null}
           {byPerson && windowsInView.length ? <Link className="swb__switch swb__switch--notice" href={viewHref()}>{t.byShift}</Link> : null}
           {/* Review F3 (NV-090): route errors and warnings sit under the band, above the grid, not inside the band. */}
           <ScheduleRouteFeedback lang={lang} error={params.error} warning={params.warning} scoped={!confirmedResult} reviewChange={hasResultHint && !confirmedResult} dismissHref={dismissHref}/>
@@ -702,7 +733,7 @@ export default async function SchedulePage({
       </div> : null}
     </CorpPage>
     <SchedulePrint workspaceName={workspace.name} timeZone={workspace.timeZone} locationName={locationName}
-      dates={dates} lang={lang} roster={roster} board={shiftBoard?.board} shifts={visibleShifts} openShifts={openShifts} changedShiftIds={changedShiftIds} />
+      dates={dates} lang={lang} roster={roster} board={shiftBoard?.board} shifts={visibleShifts} openShifts={remainingOpenShifts} changedShiftIds={changedShiftIds} />
   </>
   );
   }

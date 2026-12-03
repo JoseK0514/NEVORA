@@ -29,6 +29,9 @@ export async function proxy(request: NextRequest) {
     const destination = path.startsWith("/app/settings/") ? "/app/settings" : path.startsWith("/app/") ? "/app" : "/login";
     return NextResponse.redirect(new URL(destination, request.url));
   }
+  // These public pages are matched to enforce the release profile. Company billing
+  // starts on the workplace routes, after visitors have reached these entry pages.
+  if (/^\/(?:onboarding|pages)(?:\/|$)/.test(path)) return passThrough(request);
   // These exact recovery requests retain normal page/session/role checks, but must
   // not depend on the commerce binding whose failure they explain.
   if(!commerceEnabled()||request.nextUrl.pathname.startsWith('/api/billing/')||publicOnboardingPath(request.nextUrl.pathname)||isCommerceRecoveryRequest(request.nextUrl.pathname,request.method)||(request.method==='GET'&&request.nextUrl.pathname===CLOCKER_PAUSED_PATH))return passThrough(request);
