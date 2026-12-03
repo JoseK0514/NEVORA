@@ -415,6 +415,7 @@ const en = {
   historyOther: (shift: string) => `Other shift: ${shift}`,
   // Decline and Approve: what each names for a screen reader, and the question before a Decline.
   publishChanges: 'Publish changes',
+  coverageSettings: 'Coverage settings',
   exchangeWhat: (swap: boolean, name: string) => `${swap ? 'swap' : 'coverage'} request from ${name}`,
   calloutWhat: (name: string) => `the report from ${name}`,
   declineWhat: (what: string) => `Decline ${what}`,
@@ -525,6 +526,7 @@ const es: ShiftRequestsCopy = {
   historyShift: shift => `Turno: ${shift}`,
   historyOther: shift => `Otro turno: ${shift}`,
   publishChanges: 'Publicar cambios',
+  coverageSettings: 'Configuración de cobertura',
   exchangeWhat: (swap, name) => `la solicitud de ${swap ? 'intercambio' : 'reemplazo'} de ${name}`,
   calloutWhat: name => `la solicitud de No puedo trabajar de ${name}`,
   declineWhat: what => `Rechazar ${what}`,

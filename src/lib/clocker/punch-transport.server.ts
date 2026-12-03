@@ -1,4 +1,5 @@
 import 'server-only';
+import {reportHandledServerError,withServerErrorDiagnostics} from '../server-error';
 import { createHmac } from 'node:crypto';
 import type { SqlExecutor } from '../notifications/types';
 import { clockerOriginFailure, clockerCookieNames, type ClockerCookieStore, type ClockerSecurity } from './setup.server';
@@ -35,9 +36,13 @@ function failed(error:unknown){
  const safe=error instanceof ClockerPunchError?error:new ClockerPunchError('UNAVAILABLE');
  const status=safe.code==='INVALID_INPUT'?400:safe.code==='AUTH_REQUIRED'?401:safe.code==='SUBSCRIPTION_REQUIRED'?402:
   ['INTEGRITY','CLOCK_INVALID','UNAVAILABLE'].includes(safe.code)?503:409;
+ if(status===503)reportHandledServerError(error,'/api/clocker/[location]/punch');
  return json({state:status===503?'unavailable':status===401?'identity_required':'rejected',code:safe.code,error:safe.message},status);
 }
 export async function handleClockerPunch(request:Request,locationKey:string,deps:PunchTransportDeps):Promise<Response>{
+ return withServerErrorDiagnostics('/api/clocker/[location]/punch',()=>punchHttp(request,locationKey,deps));
+}
+async function punchHttp(request:Request,locationKey:string,deps:PunchTransportDeps):Promise<Response>{
  if(deps.enabled!==true)return json({state:'disabled',code:'PUNCHES_DISABLED',error:'Time punches are not enabled in this environment.'},503);
  const origin=clockerOriginFailure(request.headers,deps.security);if(origin)return json({state:'unavailable',code:origin.code,error:origin.error},origin.status);
  if(request.method!=='POST'||request.headers.get('x-nevora-clocker')!=='1'||

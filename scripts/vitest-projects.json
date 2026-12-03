@@ -1,4 +1,5 @@
 [
+  {"name": "first-release-contracts", "config": "vitest.first-release-contracts.config.mts"},
   {
     "name": "account-recovery-integration",
     "config": "vitest.account-recovery-integration.config.mts"

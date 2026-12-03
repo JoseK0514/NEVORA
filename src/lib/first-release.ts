@@ -17,7 +17,8 @@ const deferredPaths = [
   "/api/employee/scheduling-restrictions", "/api/manager/scheduling-restrictions",
   "/api/employee/communications", "/api/manager/communications", "/api/manager/reminders",
   "/api/mobile/v1/notifications", "/app/api/push", "/api/compensation", "/api/employee-memos",
-  "/api/workforce/pto-accrual-receipts",
+  "/api/workforce/pto-accrual-receipts", "/api/workforce/pto-accrual", "/api/staff-tasks",
+  "/api/owner/activity", "/api/clocker/photos",
   "/api/onboarding/registrations", "/api/onboarding/verification",
 ] as const;
 
@@ -27,7 +28,9 @@ export function firstReleasePathAvailable(path: string) {
   const pathname = path.split(/[?#]/, 1)[0].replace(/\/+$/, "");
   // An invited company owner still needs to set their initial password.
   if (pathname === "/onboarding/activate") return true;
+  // Keep existing logo asset reads available to retained branded pages.
+  if (pathname === "/api/workspace-presentation" || pathname === "/api/workspace-presentation/logo") return false;
   return !deferredPaths.some(prefix => pathname === prefix || pathname.startsWith(prefix + "/"))
     && !/^\/app\/employees\/[^/]+\/(?:pay|restrictions)(?:\/|$)/.test(pathname)
-    && !/^\/api\/clocker\/(?:[^/]+\/)?face-verification(?:\/|$)/.test(pathname);
+    && !/^\/api\/clocker\/(?:[^/]+\/)?(?:face-verification|photos)(?:\/|$)/.test(pathname);
 }

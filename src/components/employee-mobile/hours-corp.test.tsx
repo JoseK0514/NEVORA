@@ -90,6 +90,7 @@ describe('Fix my time sheet (E-CorrectionSheet)',()=>{
   // Upscale S14: nothing to prefill, so the times say "Choose", and Send stays grey (aria-disabled) until it's complete.
   expect(html).toContain('placeholder="Choose"');expect(html).not.toMatch(/placeholder="(9:00 AM|5:00 PM)"/);
   expect(html).toMatch(/<button type="submit"[^>]*aria-disabled="true"[^>]*>Send<\/button>/);
+  expect(html).toContain('<span class="b-sr" role="status"></span>');
  });
  it('starts an entry fix from its recorded times',()=>{
   const html=render('entry:own-1');

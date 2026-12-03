@@ -277,14 +277,28 @@ it('stops after one retry when Company saves keep changing the workspace version
 it('does not retry a punch across a changed Company time zone',async()=>{
  const {getWorkspace,saveWorkspaceProfile}=await import('../../lib/data/workspaces');
  const c=await command();let attempts=0;
+ let beforeZone:string|undefined,savedZone:string|undefined,readBackZone:string|undefined;
+ let guardFailure:unknown;
  const executor:SqlExecutor={...f.db.executor,transaction:async statements=>{
   if(statements.some(s=>s.text.includes('SELECT clocker_apply_punch('))){
-   attempts++;const workspace=await getWorkspace(f.db.executor);
-   await saveWorkspaceProfile({name:workspace.name,timeZone:workspace.timeZone==='UTC'?'America/Puerto_Rico':'UTC',expectedUpdatedAt:workspace.updatedAt,actorEmployeeId:f.owner.employeeId,proof:{sessionTokenHash:f.owner.sessionTokenHash,employee:{id:f.owner.employeeId,firstName:'Owner',lastName:'QA',role:'OWNER',primaryLocationId:'loc-1'}}},f.db.executor);
+   attempts++;
+   if(attempts===1){
+   const workspace=await getWorkspace(f.db.executor);beforeZone=workspace.timeZone;
+   const changedZone=workspace.timeZone==='America/Chicago'?'America/Puerto_Rico':'America/Chicago';
+   const saved=await saveWorkspaceProfile({name:workspace.name,timeZone:changedZone,expectedUpdatedAt:workspace.updatedAt,actorEmployeeId:f.owner.employeeId,proof:{sessionTokenHash:f.owner.sessionTokenHash,employee:{id:f.owner.employeeId,firstName:'Owner',lastName:'QA',role:'OWNER',primaryLocationId:'loc-1'}}},f.db.executor);
+   savedZone=saved.timeZone;readBackZone=(await getWorkspace(f.db.executor)).timeZone;
+   }
   }
-  return f.db.executor.transaction(statements);
+  try{return await f.db.executor.transaction(statements);}
+  catch(error){guardFailure=error;throw error;}
  }};
  const response=await call({operation:'execute',command:c},{},true,'2',executor);
+ // Assert outside the transport catch: setup/assertion failures cannot impersonate
+ // the intended 503 from the pre-write workspace version guard.
+ expect(savedZone).toBe(beforeZone==='America/Chicago'?'America/Puerto_Rico':'America/Chicago');
+ expect(readBackZone).toBe(savedZone);expect(readBackZone).not.toBe(beforeZone);
+ expect(guardFailure).toMatchObject({code:'22P02',message:'invalid input syntax for type integer: "workspace_version_conflict"'});
  expect(response.status).toBe(503);expect(attempts).toBe(1);
  expect(await f.q('SELECT count(*)::int AS n FROM time_entries')).toEqual([{n:0}]);
+ expect(await f.q('SELECT count(*)::int AS n FROM clocker_command_ledger')).toEqual([{n:0}]);
 });

@@ -271,6 +271,13 @@ export function InlineConfigForm({ action, children, submit, successText, classN
   </form>;
 }
 
+const PolicyReceipts = createContext<{receipts:Record<string,number>;save:(scope:string,revision:number)=>void}|null>(null);
+/** A confirmed policy receipt survives the access frame's required workspace-version renewal. */
+export function PolicyFeedbackProvider({children}:{children:ReactNode}){
+ const [receipts,setReceipts]=useState<Record<string,number>>({});
+ return <PolicyReceipts.Provider value={{receipts,save:(scope,revision)=>setReceipts(previous=>({...previous,[scope]:revision}))}}>{children}</PolicyReceipts.Provider>;
+}
+
 const PolicyOrder = createContext<{ error: boolean; id: string }>({ error: false, id: "" });
 
 /** IS-B28: the trade policy's order message, placed under the finishing-time field it describes. */
@@ -283,20 +290,36 @@ export function PolicyOrderError() {
 /** Trade or coverage policy for one workflow (Owner). Same request as the shared PolicySaveForm (expected
  * revision and one server invalidation), plus a pending label and IS-B23's check that finishing can't be
  * asked earlier than asking. */
-export function PolicyForm({ revision, action, saveLabel, children }: {
+export function PolicyForm({ scope, revision, action, saveLabel, children }: {
+  scope?: string;
   revision: number;
   action: (data: FormData) => Promise<PolicyWriteResult>;
   saveLabel: string;
   children: ReactNode;
 }) {
+  const receipt=useContext(PolicyReceipts);
+  const form=useRef<HTMLFormElement>(null);
+  const submitFocus=useRef<Element|null>(null);
   const lang = usePortalLang();
   const t = copy[lang];
+  const hydrated = useSyncExternalStore(subscribe, () => true, () => false);
+  const [, transition] = useTransition();
   const [currentRevision, setRevision] = useState(revision);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<{ tone: "saved" | "error" | "conflict"; text: string } | null>(null);
+  const [edited,setEdited]=useState(false);
   const [orderError, setOrderError] = useState(false);
   const busy = useRef(false);
   const orderId = useId();
+  const savedReceipt=scope?receipt?.receipts[scope]:undefined;
+  const confirmed=!edited&&!pending&&!message&&savedReceipt!==undefined&&savedReceipt===currentRevision;
+  useEffect(()=>{
+   if(!confirmed&&message?.tone!=='saved')return;
+   const details=form.current?.closest('details');if(details)details.open=true;
+   const active=document.activeElement;
+   if(active===document.body||active===form.current||active===submitFocus.current)form.current?.querySelector<HTMLButtonElement>('button[type="submit"]')?.focus({preventScroll:true});
+   submitFocus.current=null;
+  },[confirmed,message?.tone]);
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy.current) return;
@@ -315,22 +338,25 @@ export function PolicyForm({ revision, action, saveLabel, children }: {
     setOrderError(false);
     data.set("expectedRevision", String(currentRevision));
     busy.current = true;
+    submitFocus.current=document.activeElement;
     const restoreFocus = preservePendingFields(event.currentTarget);
     setPending(true); setMessage(null);
+    transition(async () => {
     try {
       const next = await action(data);
-      if (next.status === "saved") { setRevision(next.revision); setMessage({ tone: "saved", text: t.policySaved }); }
+      if (next.status === "saved") { setRevision(next.revision); setEdited(false); if(scope)receipt?.save(scope,next.revision); setMessage({ tone: "saved", text: t.policySaved }); }
       else if (next.status === "invalid") setMessage({ tone: "error", text: next.fieldErrors.map(item => plain(item.message, lang)).join(" ") });
       else setMessage({ tone: "conflict", text: t.policyChangedReloadSeeCurrentValues });
     } catch {
       setMessage({ tone: "conflict", text: t.couldnSavePolicyReloadSeeCurrent });
     } finally { busy.current = false; setPending(false); restoreFocus(); }
+    });
   }
-  return <form onSubmit={send} className="c-rf" aria-busy={pending || undefined} data-order-error={orderError || undefined}>
+  return <form ref={form} onInput={()=>{setEdited(true);setMessage(null);}} onSubmit={send} className="c-rf" aria-busy={pending || undefined} data-order-error={orderError || undefined}>
     <input type="hidden" name="expectedRevision" value={currentRevision} />
-    <PolicyOrder.Provider value={{ error: orderError, id: orderId }}><fieldset className="configuration-fields c-rf__fields" aria-disabled={pending || undefined}>{children}</fieldset></PolicyOrder.Provider>
-    <div className="c-rf-actions"><button type="submit" className="c-btn c-btn--secondary" aria-disabled={pending || undefined} aria-busy={pending || undefined}>{pending ? t.saving : saveLabel}</button></div>
-    {message?.tone === "saved" ? <p className="c-rf-saved" role="status"><SavedMark /><span>{message.text}</span></p>
+    <PolicyOrder.Provider value={{ error: orderError, id: orderId }}><fieldset disabled={!hydrated} className="configuration-fields c-rf__fields" aria-disabled={pending || undefined}>{children}</fieldset></PolicyOrder.Provider>
+    <div className="c-rf-actions"><button type="submit" disabled={!hydrated} className="c-btn c-btn--secondary" aria-disabled={pending || undefined} aria-busy={pending || undefined}>{pending ? t.saving : saveLabel}</button></div>
+    {message?.tone === "saved" || confirmed ? <p className="c-rf-saved" role="status"><SavedMark /><span>{t.policySaved}</span></p>
       : message ? <><p className="c-rf-error" role="alert"><WarningCircleIcon size={18} weight="bold" aria-hidden="true" /><span>{message.text}</span></p>{message.tone === "conflict" ? <div className="c-rf-actions"><button type="button" className="c-btn c-btn--secondary" onClick={() => window.location.reload()}>{t.reloadCurrentPolicy}</button></div> : null}</> : null}
   </form>;
 }

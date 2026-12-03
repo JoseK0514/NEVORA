@@ -19,6 +19,7 @@ import type { EmploymentDates } from "@/lib/employment-dates";
 import { EmploymentDateFields } from "./employment-date-fields";
 import {usePortalLang} from '@/lib/i18n/portal-lang';
 import {employeeTeamCopy} from './employee-team-copy';
+import {ConfigurationForm, type ConfigurationResult} from './configuration-form';
 
 type EmployeeCoreProfileProps={
  employee:EmployeeManagementProfile;locations:Location[];actorId:string;actorRole:UserRole;
@@ -39,6 +40,28 @@ type EmployeeCoreProfileProps={
 
 export function EmployeeCoreProfileForm(props:EmployeeCoreProfileProps){
  return <EmployeeCoreProfileEditor key={JSON.stringify([props.actorId,props.actorRole,props.employee.id])} {...props}/>;
+}
+
+export function EmployeePositionsForm({title, cancelHref, lang, updatedAt, action, children}: {
+  title: string;
+  cancelHref: string;
+  lang: 'en' | 'es';
+  updatedAt: string;
+  action: (data: FormData) => Promise<ConfigurationResult>;
+  children: ReactNode;
+}) {
+  const [saving, setSaving] = useState(false);
+  const t = employeeTeamCopy(lang);
+  return <>
+    <FormHead titleId="person-edit-title" title={title} left={<FormHeadLink href={cancelHref}>{t.cancel}</FormHeadLink>}
+      right={<button type="submit" form="employee-scheduling" disabled={saving} aria-busy={saving || undefined}>
+        {saving ? t.savingProfile : t.save}
+      </button>} />
+    <ConfigurationForm id="employee-scheduling" action={action} className="c-teamform" reviewedUpdatedAt={updatedAt}
+      pendingFeedback={{label: t.savingProfile, onChange: setSaving, lang}}>
+      {children}
+    </ConfigurationForm>
+  </>;
 }
 
 /** Edit employee (Release 1, board O-EditEmployee): a sheet with Cancel · Edit employee · Save. The same command as before;
