@@ -10,3 +10,10 @@ it('keeps policy inputs disabled until the client draft can capture edits, prese
  expect(html).toContain('value="0"');
  expect(html).toContain('value=""');
 });
+
+import {PolicyCompletionInput} from './wave-b-forms';
+it('keeps a completion field help description when there is no order error',()=>{
+ const html=renderToStaticMarkup(createElement(PolicyCompletionInput,{name:'completionAdvanceMinutes','aria-describedby':'completion-help'}));
+ expect(html).toContain('aria-describedby="completion-help"');
+ expect(html).not.toContain('aria-invalid');
+});

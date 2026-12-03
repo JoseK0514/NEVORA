@@ -58,6 +58,14 @@ it("anchors each request at its keyboard-operable disclosure and bounds eligibil
   expect(peak).toBeLessThanOrEqual(4);
 });
 
+it("opens the matching Done request when a review notification deep-links to it", async () => {
+  f.activity = [{ ...swap, status: "APPROVED" }, { ...cover, status: "DENIED" }];
+  const page = await ManagerShiftRequests({timeZone: "America/Puerto_Rico", tab: "activity", requestId: "cover"});
+  const html = renderToStaticMarkup(<PortalLangProvider lang="en">{page}</PortalLangProvider>);
+  expect(html).toMatch(/<li class="c-shreq__item" data-selected="true"><details[^>]* open=""><summary id="request-cover"/);
+  expect(html.match(/<details[^>]* open=""/g)).toHaveLength(1);
+});
+
 it("renders the waiting requests in Puerto Rico Spanish", async () => {
   f.pending = [swap, cover]; f.callouts = [callout];
   const html = await render("es"), words = text(html);
