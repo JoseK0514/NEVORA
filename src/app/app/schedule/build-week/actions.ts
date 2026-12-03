@@ -43,6 +43,7 @@ export async function saveBuildWeekAction(week:string,rows:unknown,version:strin
 
 export async function movePlanOpeningAction(id:string,state:'REQUESTS'|'CLOSED') {
   const proof=await requireSessionMutationProof();
+  if (firstReleaseEnabled() && state === 'REQUESTS') return {status:'error',code:'disabled'} satisfies Failure;
   if (state!=='REQUESTS'&&state!=='CLOSED') return failure(new Error('INVALID_WEEK_PLAN'));
   try {
     await movePlanOpening(proof,id,state);

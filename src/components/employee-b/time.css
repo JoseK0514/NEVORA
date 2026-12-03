@@ -255,3 +255,6 @@ html:lang(es) .eb-sofar > [aria-hidden="true"] { white-space: nowrap; }
 /* Round 4 review (Dec 1, 2026): the timecard link sits inside a sentence, so it was only as tall as its line. Padding on an
  * inline link grows its touch area to 44px without moving the text around it. */
 .eb-tap-link { padding-block: 14px; }
+
+/* Keep the current-week status on the card when its heading takes the full row. */
+:is(#c-root, html) .app-shell[data-nv-b] #b-hours-week > .b-card__h { flex-wrap: wrap; row-gap: var(--b-space-4); }
