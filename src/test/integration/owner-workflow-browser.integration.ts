@@ -75,6 +75,34 @@ it('keeps recipient confirmation and unsaved Owner settings tied to what was rev
       await visit('/app/settings/workspace');
       expect(await week.inputValue()).toBe('1');
 
+      // The external phone submit must show the same pending state as the form.
+      // Abort only this owned request: failure must keep the editable draft.
+      const companyName = page.locator('#workspace-name');
+      const originalName = await companyName.inputValue();
+      await companyName.fill('Fictional pending save');
+      let releaseSave!: () => void;
+      const heldSave = new Promise<void>(resolve => { releaseSave = resolve; });
+      await page.route('**/app/settings/workspace', async (route: { request(): { method(): string }; abort(): Promise<void>; continue(): Promise<void> }) => {
+        if (route.request().method() === 'POST') { await heldSave; await route.abort(); }
+        else await route.continue();
+      });
+      const companySubmit = width < 768 ? page.locator('.c-setb-save:visible') : page.locator('#company-profile-form button[type=submit]:visible');
+      try {
+        await companySubmit.click();
+        await page.locator('#company-profile-form[aria-busy="true"]').waitFor();
+        expect(await companySubmit.isDisabled()).toBe(true);
+        expect(await companySubmit.getAttribute('aria-busy')).toBe('true');
+        expect(await companySubmit.innerText()).toBe(lang === 'es' ? 'Guardando…' : 'Saving…');
+        await page.screenshot({ path: `${evidence}/${engine}-company-save-pending.png` });
+      } finally { releaseSave(); }
+      await page.locator('.c-setb-result[role=alert]').waitFor();
+      expect(await companyName.inputValue()).toBe('Fictional pending save');
+      expect(await companySubmit.isDisabled()).toBe(false);
+      expect(await companySubmit.getAttribute('aria-busy')).toBeNull();
+      await page.screenshot({ path: `${evidence}/${engine}-company-save-failed.png` });
+      await page.unroute('**/app/settings/workspace');
+      await companyName.fill(originalName);
+
       if (lang === 'es') {
         await page.locator('#workspace-name').fill('Empresa ficticia');
         await settings.click();
