@@ -6,12 +6,23 @@ import {readFeatureFlags} from "./feature-flags";
 import {nativeRoleSupported} from "./native-shell/context";
 import {enabledModules, pathEnabled} from "./workspace-presentation/modules";
 
+const agreementPages = [
+  "/app/availability/agreement",
+  "/app/requests/agreements",
+  "/app/employees/QA-1/restrictions?from=agreement-requests",
+];
+const agreementEndpoints = [
+  "/api/employee/scheduling-restrictions",
+  "/api/manager/scheduling-restrictions",
+];
+
 beforeEach(() => { rs.stubEnv("NEXT_PUBLIC_NEVORA_RELEASE_PROFILE", "first"); });
 afterEach(() => { rs.unstubAllEnvs(); });
 
 it("keeps the adjacent workforce routes and assisted activation available", () => {
   for (const path of [
-    "/app/schedule/coverage", "/app/schedule/templates?week=2026-12-07", "/app/availability/agreement",
+    "/app/schedule/coverage", "/app/schedule/templates?week=2026-12-07", "/app/availability?week=2026-12-07",
+    "/api/employee/planning/availability/normal", "/app/schedule/settings",
     "/app/requests/hub", "/app/exchange", "/app/exchange/swap", "/app/exchange/callout",
     "/api/employee/exchange", "/app/availability", "/app/notifications", "/api/employee/messages/notifications/first",
     "/app/timecards/corrections", "/app/payroll-export", "/api/payroll-export/receipts",
@@ -41,9 +52,22 @@ it("closes deferred pages, writes and native features regardless of workspace op
   expect(exportPage?.headers.get("x-middleware-next")).toBe("1");
 });
 
+it("defers agreement pages and commands without gating Availability", async () => {
+  for (const path of agreementPages) {
+    expect(pathEnabled(path), path).toBe(false);
+    const response = await proxy(new NextRequest(`https://example.test${path}`));
+    expect(response?.headers.get("location"), path).toBe("https://example.test/app");
+  }
+  for (const path of agreementEndpoints) {
+    const response = await proxy(new NextRequest(`https://example.test${path}`, {method:"POST"}));
+    expect(response?.status, path).toBe(404);
+  }
+});
+
 it("keeps the full profile available for qualifying the parent workflows", () => {
   rs.stubEnv("NEXT_PUBLIC_NEVORA_RELEASE_PROFILE", "full");
   expect(enabledModules([], true).payStatements).toBe(true);
   expect(firstReleasePathAvailable("/app/reports")).toBe(true);
+  for (const path of [...agreementPages, ...agreementEndpoints]) expect(pathEnabled(path), path).toBe(true);
   expect(nativeRoleSupported("OWNER")).toBe(true);
 });

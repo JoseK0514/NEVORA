@@ -1,3 +1,4 @@
+import {firstReleaseEnabled} from '@/lib/first-release';
 import type {ReactNode} from 'react';
 import {dateRange} from '@/lib/duration-format';
 import {formatTime} from '@/lib/date-utils';
@@ -71,7 +72,8 @@ function Rows({rows, said}: {rows: CorpRequestRow[]; said?: (row: CorpRequestRow
 export function requestsSubtitle(modules: {timeOff: boolean; marketplace: boolean} | null | undefined, lang: FormatLang = 'en') {
   const t = employeeRequestsCorpCopy[lang];
   if (!modules) return '';
-  return modules.timeOff || modules.marketplace ? t.subAll : t.subClosed;
+  if (!modules.timeOff && !modules.marketplace) return t.subClosed;
+  return firstReleaseEnabled() ? t.subFirst : t.subAll;
 }
 
 export function EmployeeRequestsCorp({sub, newHref, waiting, decided, waitingExtra, notice, after, state, className, b, lang = 'en'}: {

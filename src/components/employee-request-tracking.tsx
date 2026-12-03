@@ -1,3 +1,4 @@
+import { firstReleasePathAvailable } from '@/lib/first-release';
 import { shiftHistoryHref } from '@/lib/employee-exchange-navigation';
 import { BCard, BList, BRow } from './owner-b/b-kit';
 import { CorpCard, CorpRow, CorpRows } from './corp/corp';
@@ -21,7 +22,7 @@ export function EmployeeRequestTracking({ lang, corporate = false }: { lang: Por
     { href: shiftHistoryHref(true), title: t.shifts },
     { href: '/app/my-time?view=corrections', title: t.corrections },
     { href: '/app/availability/agreement', title: t.agreements },
-  ];
+  ].filter(link => firstReleasePathAvailable(link.href));
   return corporate ? <CorpCard label={t.title}><CorpRows>{links.map(link =>
     <li key={link.href}><CorpRow {...link} chevron /></li>)}</CorpRows></CorpCard>
     : <BCard title={t.title}><BList>{links.map(link => <BRow key={link.href} {...link} />)}</BList></BCard>;

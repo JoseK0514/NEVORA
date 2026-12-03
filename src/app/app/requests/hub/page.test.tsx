@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, expect, it, rs } from '@rstest/core';
+import { afterEach, beforeEach, expect, it, rs } from '@rstest/core';
 
 const auth = rs.hoisted(() => ({ role: "EMPLOYEE", proof: rs.fn() }));
 rs.mock("@/lib/auth/session", () => ({
@@ -25,6 +25,19 @@ beforeEach(() => {
   auth.proof.mockReset();
   // A complete proof: the hub binds its view to the employee id and session token hash.
   auth.proof.mockImplementation(async () => ({ employee: { id: 'fictional', firstName: 'Fictional', lastName: 'Employee', role: auth.role, primaryLocationId: 'loc-1' }, sessionTokenHash: 'a'.repeat(64) }));
+});
+
+afterEach(() => { rs.unstubAllEnvs(); });
+
+it.each(["OWNER", "EMPLOYEE", "LEAD"])("keeps first-release tracking focused for %s", async role => {
+  rs.stubEnv("NEXT_PUBLIC_NEVORA_RELEASE_PROFILE", "first");
+  auth.role = role;
+  const html = renderToStaticMarkup(await RequestsHubPage());
+  expect(html).not.toContain("/app/availability/agreement");
+  expect(html).not.toContain("/app/requests/agreements");
+  expect(html).not.toMatch(/agreed hours|agreed availability/i);
+  if (role === "OWNER") expect(html).toContain('href="/app/availability"');
+  else expect(html).toContain("Track time off, shift changes, and time corrections.");
 });
 
 it.each(["EMPLOYEE", "LEAD"])("retains the request destinations for %s", async (role) => {

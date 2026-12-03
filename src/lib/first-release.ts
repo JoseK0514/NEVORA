@@ -5,7 +5,7 @@ export function firstReleaseEnabled() {
 
 const deferredPaths = [
   "/app/ai-manager", "/app/billing", "/app/reports", "/app/updates", "/app/exchange/open-shifts",
-  "/app/schedule/shift-requests",
+  "/app/schedule/shift-requests", "/app/availability/agreement", "/app/requests/agreements",
   "/app/payroll", "/app/my-pay", "/app/payroll-export/paid-time", "/app/profile/device-alerts",
   "/app/settings/activity", "/app/settings/branding", "/app/settings/features", "/app/settings/payroll",
   "/app/settings/clocker/photos", "/app/settings/time-off/accrual",
@@ -14,6 +14,7 @@ const deferredPaths = [
   "/pages/es-facturacion", "/pages/es-pago",
   "/api/billing", "/api/commerce", "/api/conversations", "/api/owner/advisor", "/api/manager/advisor",
   "/api/reports", "/api/payroll", "/api/period-close", "/api/open-shifts",
+  "/api/employee/scheduling-restrictions", "/api/manager/scheduling-restrictions",
   "/api/employee/communications", "/api/manager/communications", "/api/manager/reminders",
   "/api/mobile/v1/notifications", "/app/api/push", "/api/compensation", "/api/employee-memos",
   "/api/workforce/pto-accrual-receipts",
@@ -27,6 +28,6 @@ export function firstReleasePathAvailable(path: string) {
   // An invited company owner still needs to set their initial password.
   if (pathname === "/onboarding/activate") return true;
   return !deferredPaths.some(prefix => pathname === prefix || pathname.startsWith(prefix + "/"))
-    && !/^\/app\/employees\/[^/]+\/pay(?:\/|$)/.test(pathname)
+    && !/^\/app\/employees\/[^/]+\/(?:pay|restrictions)(?:\/|$)/.test(pathname)
     && !/^\/api\/clocker\/(?:[^/]+\/)?face-verification(?:\/|$)/.test(pathname);
 }
