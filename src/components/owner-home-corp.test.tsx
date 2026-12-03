@@ -1,6 +1,6 @@
 import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, rs } from '@rstest/core';
+import { afterEach, describe, expect, it, rs } from '@rstest/core';
 import type { Today, TodayShift } from "@/lib/today/project";
 import type { ClockMonitor } from "@/lib/time-clock";
 import type { ActionItem } from "@/lib/action-center/project";
@@ -48,6 +48,21 @@ const base = {
 };
 // The corporate cards (tablets and desktop); the Direction B phone screen has its own tests (owner-b/owner-b.test.tsx).
 const html = (props: Partial<ComponentProps<typeof OwnerHomeCorp>> = {}) => withoutB(renderToStaticMarkup(<OwnerHomeCorp {...base} {...props} />));
+
+afterEach(() => { rs.unstubAllEnvs(); });
+
+it("omits Today from both Home layouts in the first release", () => {
+  rs.stubEnv("NEXT_PUBLIC_NEVORA_RELEASE_PROFILE", "first");
+  const home = renderToStaticMarkup(<OwnerHomeCorp {...base} nextPay={undefined} week={{
+    role: "OWNER", firstName: "Alex", days: [], people: 0, scheduledHours: 0, thisWeek: false, shortcuts: ["shift"],
+  }} setup={<section>First-week setup</section>} setupCard />);
+  expect(home).not.toContain('id="home-working"');
+  expect(home).not.toContain('id="b-home-on"');
+  expect(onlyB(home)).toContain('id="b-home-needs"');
+  expect(onlyB(home)).toContain("First-week setup");
+  expect(onlyB(home)).toContain("Add shift");
+  expect(onlyB(home)).not.toContain("b-home-col--b");
+});
 
 it("keeps the day and the short action on a Spanish Home coverage row", () => {
   const out = renderToStaticMarkup(<HomeB {...base} timecardsReady lang="es" />);

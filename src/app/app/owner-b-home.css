@@ -70,6 +70,7 @@
     /* OW-031, MG-011: two columns that stack on their own. Things to do and On now at the left; Payday and This week at the right. */
     :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-home-col:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5):not(#p3a6) { display: flex !important; flex-direction: column !important; gap: var(--b-space-20) !important; min-width: 0 !important; grid-row: 1 !important; }
     :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-home-col--a:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { grid-column: 1 !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-home-col--a:only-child:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { grid-column: 1 / -1 !important; }
     :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-home-col--b:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { grid-column: 2 !important; }
     /* OW-031: three one- or two-digit figures don't need the whole grid. */
     :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-hero .b-live:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { max-width: 640px !important; }

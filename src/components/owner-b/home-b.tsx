@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { firstReleaseEnabled } from "@/lib/first-release";
 import { CompactActionLabel } from "../compact-action-label";
 import { Fragment, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { dateRange, durationTotal } from "@/lib/duration-format";
@@ -214,6 +215,8 @@ export function HomeB(props: HomeBProps) {
   const total = value ? needsYouTotal(value, { clockInsUnavailable: today?.state === "unavailable" }) : null;
   const noPayday = !props.nextPay && !props.payrollStatus;
   const dailyOwner = props.week?.role === "OWNER" && noPayday;
+  const showToday = !firstReleaseEnabled();
+  const todayInOwnColumn = dailyOwner && showToday;
   // Dec 2 UX review (Wave 1 F): with no Payday tile (pay tools off), the timecards of an ended pay period are a row under
   // Things to do for the Owner and for a Manager who can approve them, with the number ("Nov 23–29 · 8 timecards", the
   // words Things to do uses). paydayReview counts only the cards this person may approve, so a Manager who can't gets no row.
@@ -246,7 +249,7 @@ export function HomeB(props: HomeBProps) {
   const overduePay = props.payrollStatus?.state === "ready" && !!props.payrollStatus.overdue;
   const holdBelow = (connection === "loading" || connection === "reconnecting") && (!value || !props.timecardsReady);
 
-  const attendanceCard = ready && (value || (connection !== "loading" && connection !== "reconnecting"))
+  const attendanceCard = showToday && ready && (value || (connection !== "loading" && connection !== "reconnecting"))
     ? <OnNow shifts={ready.shifts} open={open} timeZone={ready.timeZone} observedAt={ready.observedAt} waitingListed={!!value} attendanceHref={attendanceHref} w={w} />
     : null;
   const setup = <Fragment key="setup">{props.setupCard ? props.setup
@@ -293,18 +296,18 @@ export function HomeB(props: HomeBProps) {
           people, then drop them and move. A read that failed (or offline) keeps them on Today.
           Dec 2 UX review (finding 3): on phones and tablets Today comes straight after Things to do, then the shortcuts,
           then setup once the first schedule is out. */}
-        {dailyOwner ? null : <>{attendanceCard}{shortcuts}{setupFirst ? null : setup}</>}
+        {todayInOwnColumn ? null : <>{attendanceCard}{shortcuts}{setupFirst ? null : setup}</>}
       </div>
-      <div className="b-home-col b-home-col--b">
-        {dailyOwner ? attendanceCard : holdBelow ? null : <>
+      {!dailyOwner || showToday ? <div className="b-home-col b-home-col--b">
+        {todayInOwnColumn ? attendanceCard : holdBelow ? null : <>
         {overduePay ? <div className="b-home-paylate"><PayrollNotice status={props.payrollStatus} w={w} /></div> : <PayrollNotice status={props.payrollStatus} w={w} />}
         <PaydayTile {...props} w={w} />
         {props.week && props.week.thisWeek !== false ? <ThisWeek week={props.week} today={ready?.today ?? props.businessDay} w={w} /> : null}
         </>}
-      </div>
+      </div> : null}
       {/* The daily Owner's Today is the right column on desktop, so what follows it on a phone is a third wrapper: under
         * Things to do on desktop (owner-b-home.css), after Today in the phone and tablet stack. */}
-      {dailyOwner ? <div className="b-home-col b-home-col--c">{shortcuts}{setupFirst ? null : setup}</div> : null}
+      {todayInOwnColumn ? <div className="b-home-col b-home-col--c">{shortcuts}{setupFirst ? null : setup}</div> : null}
     </BStack>
   </BScreen>;
 }
