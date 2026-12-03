@@ -1,5 +1,6 @@
 import 'server-only';
 import {randomUUID} from 'node:crypto';
+import {firstReleaseEnabled} from '../first-release';
 import type {SessionMutationProof, ShiftChangeCommand} from '../shift-changes/types';
 import type {SqlExecutor, SqlStatement} from '../notifications/types';
 import {
@@ -40,10 +41,12 @@ export async function readEmployeeCreation(
   modeValue: string,
   selection: string,
 ): Promise<EmployeeCreationSnapshot> {
+  const allowCoverOffers = !firstReleaseEnabled();
   try {
     assertEmployeeViewProof(proof);
     if (
       !CREATION_MODES.includes(modeValue as CreationMode) ||
+      (modeValue === 'cover' && !allowCoverOffers) ||
       !employeeRequestId(selection) ||
       selection.length > 128
     )
@@ -138,7 +141,7 @@ export async function readEmployeeCreation(
           sourceTermsFingerprint: reviewed.sourceTermsFingerprint,
         };
         source = {...slot, id: selection, weekStart: shift.weekStart, fields};
-        if (mode !== 'callout') {
+        if (allowCoverOffers && mode !== 'callout') {
           const result = availability({
             kind: 'OFFER_COVERAGE',
             operationId: randomUUID(),

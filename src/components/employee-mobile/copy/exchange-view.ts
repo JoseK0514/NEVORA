@@ -5,6 +5,7 @@
  * shift-change-form-state); Spanish has its own word for each of their English outputs. Some keys keep a leading or
  * trailing space because the screen draws them beside a date, a name or a time. */
 import type {ShiftChangeResult} from '@/lib/shift-changes/types';
+import {firstReleaseEnabled} from '@/lib/first-release';
 import {shiftChangeFeedback} from '../../shift-change-form-state';
 
 const STATUSES=['Recorded history','Released assignment','Previous approval','Approved','Completed','Needs your answer','Waiting for a teammate','Waiting for manager review','Waiting for coverage','Declined','Cancelled','Expired','Open to check status'] as const;
@@ -82,7 +83,7 @@ const en={
  needsAnswer:'Needs your answer',
  recentActivity:'Recent activity',
  noSwaps:'No swaps need your answer right now. A request addressed to you will appear here.',
- noRequests:'No recent shift requests. Start a swap or cover offer from your own schedule.',
+ noRequests:():string=>firstReleaseEnabled()?'No recent shift requests. Open a shift in your schedule to swap it or report that you can’t work it.':'No recent shift requests. Start a swap or cover offer from your own schedule.',
  mySchedule:'My schedule',
 };
 
@@ -173,7 +174,7 @@ const es:typeof en={
  needsAnswer:'Necesita tu respuesta',
  recentActivity:'Actividad reciente',
  noSwaps:'Ningún intercambio necesita tu respuesta ahora. Aquí verás las solicitudes dirigidas a ti.',
- noRequests:'No hay solicitudes de turno recientes. Empieza un intercambio o una oferta para cubrir desde tu horario.',
+ noRequests:()=>firstReleaseEnabled()?'No hay solicitudes de turno recientes. Abre un turno en tu horario para cambiarlo o avisar que no puedes trabajarlo.':'No hay solicitudes de turno recientes. Empieza un intercambio o una oferta para cubrir desde tu horario.',
  mySchedule:'Mi horario',
 };
 

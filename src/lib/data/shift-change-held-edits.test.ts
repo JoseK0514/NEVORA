@@ -7,7 +7,7 @@ import { calloutShiftFromRow } from './exchanges';
 import { matchesCalloutShift } from '../shift-changes/displayed-terms';
 import type { ShiftTerms } from '../shift-changes/types';
 beforeEach(() => { rs.useFakeTimers(); rs.setSystemTime(new Date('2030-10-07T12:00:00Z')); });
-afterEach(() => { try { verifyReadOnlyFences(); } finally { rs.useRealTimers(); } });
+afterEach(() => { try { verifyReadOnlyFences(); } finally { rs.useRealTimers(); rs.unstubAllEnvs(); } });
 
 // Publish changes (Jose, 2026-10-29): people must never consent to, or be
 // approved into, terms they were not shown. A shift whose live row differs from
@@ -38,6 +38,21 @@ it.each([
 const holdTime = (r: ReturnType<typeof fixture>) => { r.state.shifts[0].startTime = '10:00'; };
 const publish = (r: ReturnType<typeof fixture>) => { r.state.revisions[0].shifts[0] = { ...r.state.shifts[0] }; };
 const submit = { shiftId: 's1', employeeId: 'E', reasonCode: 'ILLNESS' };
+it('first release refuses new voluntary offers and still opens coverage for approved reports', async () => {
+  rs.stubEnv('NEXT_PUBLIC_NEVORA_RELEASE_PROFILE', 'first');
+  const offer = fixture('EXCHANGE', 'OPEN');
+  expect(await shiftChangeResult('createCoverageOffer', { sourceShiftId: 's1', requestedByEmployeeId: 'E' }, offer.executor)).toEqual({ status: 'unavailable' });
+  expect(offer.businessBatches).toEqual([]);
+
+  const report = fixture('CALLOUT', 'PENDING');
+  expect(await shiftChangeResult('createCallout', submit, report.executor)).toMatchObject({ status: 'pending' });
+  const approval = fixture('CALLOUT', 'PENDING');
+  expect(await shiftChangeResult('approveCalloutAndOpenCoverage', { calloutId: 'request-1', managerId: 'M' }, approval.executor)).toMatchObject({ status: 'completed' });
+  const opened = approval.businessBatches[0].find(statement => statement.text.includes('INSERT INTO shift_exchanges'));
+  expect(opened?.text).toContain('linked_callout_id');
+  expect(opened?.text).toContain("'OPEN'");
+  expect(opened?.values.at(-1)).toBe('request-1');
+});
 it.each([['notes-only', hold], ['time', holdTime]] as const)('a %s held edit no longer refuses the report and it notifies exactly like a normal report', async (_name, held) => {
   const control = fixture('CALLOUT', 'PENDING');
   expect(await createCallout(submit, control.executor)).toBeTruthy();

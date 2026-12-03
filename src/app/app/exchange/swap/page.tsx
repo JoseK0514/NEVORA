@@ -1,4 +1,5 @@
 import { routeTitle } from "@/app/app/route-titles";
+import { firstReleaseEnabled } from "@/lib/first-release";
 import {ResponsiveEmployeeCreation} from '@/components/employee-mobile/creation';
 import {employeeViewAuthority} from '@/lib/employee-view-authority.server';
 import {randomUUID} from 'node:crypto';
@@ -22,7 +23,7 @@ import {
 } from "@/lib/data/exchanges";
 
 /** Review B1 (NV-022): the page title in the tab and for screen readers. */
-export const generateMetadata = routeTitle("swap");
+export const generateMetadata = () => routeTitle(firstReleaseEnabled() ? "swapOnly" : "swap")();
 
 
 export default async function SwapPage({
@@ -34,17 +35,24 @@ export default async function SwapPage({
   if (moduleOff) return moduleOff;
 
   const session = await requireSelfService("/app/exchange?tab=requests");
-  const workspace = await getWorkspace();
   const params = await searchParams;
+  const allowCoverOffers = !firstReleaseEnabled();
+  const cover = params.mode === 'cover';
 
   // Opened without choosing a shift (a bare link): Schedule asks for the shift to swap (review B6, NV-282, NV-290: never a
   // silent list). Only a chosen shift that is missing, someone else's or past is an error.
   if (!params.sourceShiftId) {
-    redirect("/app/schedule?intent=swap");
+    redirect(cover && !allowCoverOffers ? "/app/schedule" : "/app/schedule?intent=swap");
   }
 
   const source = await getPublishedShift(params.sourceShiftId);
+  if (cover && !allowCoverOffers) {
+    if (!source || source.employeeId !== session.id) redirect('/app/schedule');
+    const schedule = new URLSearchParams({ week: source.weekStart, day: source.date, shift: source.id });
+    redirect(`/app/schedule?${schedule}`);
+  }
 
+  const workspace = await getWorkspace();
   if (
     !source ||
     source.employeeId !== session.id ||
@@ -54,7 +62,6 @@ export default async function SwapPage({
   }
 
   // Offer it for cover (v5 shift sheet): only the coverage check is needed, no swap candidates.
-  const cover = params.mode === 'cover';
   const targets = cover ? [] : await listSwapTargets(source, session.id);
   const proof=await requireSessionMutationProof();
   const reviewed=await readShiftChangeTerms(proof,source.id);if(!reviewed||!matchesDisplayedShift(source,reviewed.source))redirect('/app/exchange?error=EXCHANGE_CHANGED');
@@ -68,6 +75,6 @@ export default async function SwapPage({
   // With no shift to swap into, the fallback is the real coverage offer, checked the same way as on Shift requests.
   // Candidates that changed mid-read withhold every form; candidates the rules refuse still allow the coverage check.
   // G98 (Phase 2): this page's one sentence of its own follows the person's language (read only when it is shown).
-  const coverage=reviewedTargets.length||changedMidRead?null:await readShiftChangeAvailability(proof,{kind:'OFFER_COVERAGE',operationId:randomUUID(),...sourceFields}).catch(async()=>{let lang:'en'|'es'='en';try{lang=(await readPortalLanguage(proof)).language;}catch{/* English */}return {allowed:false,notice:exchangeCopy(lang).policyUnavailable};});
+  const coverage=!allowCoverOffers||reviewedTargets.length||changedMidRead?null:await readShiftChangeAvailability(proof,{kind:'OFFER_COVERAGE',operationId:randomUUID(),...sourceFields}).catch(async()=>{let lang:'en'|'es'='en';try{lang=(await readPortalLanguage(proof)).language;}catch{/* English */}return {allowed:false,notice:exchangeCopy(lang).policyUnavailable};});
   return <ResponsiveEmployeeCreation authority={employeeViewAuthority(proof,'creation')} mode={cover?'cover':'swap'} sourceId={source.id}><SwapPageContent source={reviewedSource} sourceFields={sourceFields} targets={reviewedTargets} coverage={coverage} mode={cover ? 'cover' : 'swap'} /></ResponsiveEmployeeCreation>;
 }

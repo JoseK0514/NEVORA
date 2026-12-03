@@ -3,6 +3,7 @@
  * "solicitud de días libres", "No puedo trabajar", "Turno disponible", "Cambios de turno"). English is the approved text,
  * unchanged. The screens read `requestsCopy(lang)` with the person's language from usePortalLang(). */
 import {esDate, type FormatLang} from './es-format';
+import {firstReleaseEnabled} from '@/lib/first-release';
 
 export type RequestsLang = FormatLang;
 
@@ -130,7 +131,17 @@ const es: typeof en = {
 
 export const REQUESTS_COPY: Record<RequestsLang, typeof en> = {en, es};
 export type RequestsCopy = typeof en;
-export const requestsCopy = (lang: RequestsLang = 'en'): RequestsCopy => REQUESTS_COPY[lang];
+export function requestsCopy(lang: RequestsLang = 'en'): RequestsCopy {
+  const copy = REQUESTS_COPY[lang];
+  if (!firstReleaseEnabled()) return copy;
+  return {
+    ...copy,
+    swapOrGiveAway: lang === 'es' ? 'Cambiar un turno' : 'Swap a shift',
+    noOpenShiftsNow: lang === 'es' ? 'No hay turnos disponibles ahora' : 'No open shifts right now',
+    noOpenShiftsSub: lang === 'es' ? 'Aquí verás los turnos que puedes tomar.' : 'Shifts you can pick up appear here.',
+    noRecentSub: lang === 'es' ? 'Abre un turno en tu horario para cambiarlo o avisar que no puedes trabajarlo.' : 'Open a shift in your schedule to swap it or report that you can’t work it.',
+  };
+}
 
 /** A chip's words in the person's language (unknown words pass through). */
 export const pillIn = (text: string, lang: RequestsLang = 'en') => lang === 'es' ? REQUESTS_COPY.es.pills[text] ?? text : text;
