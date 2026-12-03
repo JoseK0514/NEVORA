@@ -21,6 +21,7 @@ import {addDays} from '@/lib/date-utils';
 import {clockRangeText,instantDateText,weekRangeText,type MobileLang} from './mobile-format';
 import {useMobileLang} from './mobile-lang';
 import {availabilityCopy,zoneText} from './copy/availability';
+import {timeOffNewHref} from './timeoff-model';
 type Day={dayOfWeek:number;available:boolean;periods:{startTime:string;endTime:string}[]};
 type Draft={basis:string;base:PlanningHours[];days:Day[];confirmEmpty:boolean};
 const daysFrom=(windows:PlanningHours[]):Day[]=>[1,2,3,4,5,6,0].map(dayOfWeek=>{const periods=windows.filter(w=>w.dayOfWeek===dayOfWeek).map(w=>({startTime:w.startTime,endTime:w.endTime}));return {dayOfWeek,available:periods.length>0,periods:periods.length?periods:[{startTime:'09:00',endTime:'17:00'}]};});
@@ -31,7 +32,7 @@ type Copy=typeof availabilityCopy.en;
 const daySummary=(day:Day,t:Copy,lang:MobileLang)=>day.available?day.periods.map(p=>clockRangeText(p.startTime,p.endTime,lang)).join(', '):t.notAvailable;
 /** One line per row: the first time, then "+1" for each further time (the row's label has them all). */
 const rowHours=(day:Day,lang:MobileLang)=>clockRangeText(day.periods[0].startTime,day.periods[0].endTime,lang)+(day.periods.length>1?' +'+(day.periods.length-1):'');
-export function EmployeeAvailability({authority,selection}:{authority:string;selection:string}){
+export function EmployeeAvailability({authority,selection,intakeOpen}:{authority:string;selection:string;intakeOpen:boolean}){
  const lang=useMobileLang(),t=availabilityCopy[lang],M=momentsCopy(lang),dayNames=t.dayNames;
  const weekRange=(week:string)=>weekRangeText(week,addDays(week,6),lang);
  const panel=usePlanning(authority,'availability',selection),read=panel.read?.view==='availability'?panel.read:null;
@@ -100,7 +101,16 @@ export function EmployeeAvailability({authority,selection}:{authority:string;sel
      <AvailabilityDayRows days={draft.days.map(day=>({key:day.dayOfWeek,name:dayNames[day.dayOfWeek],hours:day.available?rowHours(day,lang):null,periods:day.periods,label:t.rowLabel(dayNames[day.dayOfWeek],daySummary(day,t,lang)),onOpen:()=>openDay(day.dayOfWeek)}))}/>
     </CorpCard>
     {!hoursFrom(draft.days).length?<label className="c-avail__check"><input type="checkbox" name="confirmEmpty" aria-invalid={!!error&&!hoursFrom(draft.days).length||undefined} aria-describedby={error&&!hoursFrom(draft.days).length?errorId:undefined} checked={draft.confirmEmpty} disabled={blocked} onChange={e=>change(d=>({...d,confirmEmpty:e.target.checked}))}/><span>{t.unavailableAll(isNormal)}</span></label>:null}
-    <p className="c-note c-avail__note">{isNormal?<span><span className="eb-avail-lead">{t.managerUses}</span>{/* Phase 4 (EM-032): "Requests" opens Time off, where a day off is asked for. */}{t.daysOffIn}<Link className="eb-avail-req" href="/app/requests">{t.requests}</Link>.</span>:locked?<span>{t.closedNote}<Link className="c-link" data-discard-skip="" href="/app/availability">{t.usualWeekLink}</Link></span>:<span>{read.data.deadline?t.sendBy(zoneDay(read.data.deadline,true),zoneText(read.timeZone,timeZoneLabel(read.timeZone),lang)):''}{t.weekOnly}<Link className="c-link" data-discard-skip="" href="/app/availability">{t.usualWeekLink}</Link></span>}</p>
+    <p className="c-note c-avail__note">
+      {isNormal ? <span>{t.managerUses}</span> : <span>
+        {locked ? t.closedNote : <>
+          {read.data.deadline ? t.sendBy(zoneDay(read.data.deadline,true),zoneText(read.timeZone,timeZoneLabel(read.timeZone),lang)) : ''}
+          {t.weekOnly}
+        </>}
+        <Link className="c-link" data-discard-skip="" href="/app/availability">{t.usualWeekLink}</Link>.
+      </span>}
+      {intakeOpen ? <>{" "}<span>{t.timeOffLead}<Link className="eb-avail-req" href={timeOffNewHref('waiting')}>{t.requestTimeOff}</Link>.</span></> : null}
+    </p>
     {errorInSheet?null:errorText}<PlanningFeedback operation={currentOperation} onRetry={()=>{void currentOperation.retry(check,send,()=>panel.allowed());}}/>
     {/* Upscale B4, review F3 (NV-102): the usual week's Save appears once something changes (no disabled bar at rest); a
       week's Submit stays available. */}

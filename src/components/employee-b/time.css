@@ -73,7 +73,6 @@
  * nv-b. See DESIGN.MD "CSS layering (review batch B8)". */
 :is(#c-root, html) .c-page > .eb-fix { display: contents; }
 :is(#c-root, html) .c-page .eb-fix-send { display: none; }
-:is(#c-root, html) .c-page .eb-avail-lead { display: inline; }
 :is(#c-root, html) .app-shell[data-nv-b][data-corp-root] .c-page.c-hours--sub > .b-screen .b-back { display: inline-flex; }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen h1[tabindex="-1"]:focus-visible, :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-receipt:focus-visible { outline: none; }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-now { align-items: flex-start; padding: 6px var(--b-inset) var(--b-space-16); }
@@ -186,7 +185,6 @@
 }
 :is(#c-root, html) .app-shell[data-nv-b] .c-page:has(> .b-screen) > .c-avail--phone > .c-avail__form > .c-btn:is(:disabled, [aria-disabled="true"]):not([aria-busy="true"], :has(.b-busy__on:not([data-b-off]), .wc-swap[data-state="pending"])) { background: var(--b-disabled-bg); color: var(--b-disabled-ink); opacity: 1; cursor: not-allowed; } /* Review F3 (NV-232) */
 :is(#c-root, html) .app-shell[data-nv-b] .c-page:has(> .b-screen) > .c-avail--phone > .c-avail__form > .c-avail__note { display: block; font-size: var(--b-fs-meta); line-height: var(--b-lh-meta); color: var(--b-grey); text-align: center; text-wrap: balance; }
-:is(#c-root, html) .app-shell[data-nv-b] .c-page:has(> .b-screen) > .c-avail--phone .eb-avail-lead { display: none; }
 :is(#c-root, html) .app-shell[data-nv-b] .c-page:has(> .b-screen) > .c-avail--phone > .c-avail__form > .c-avail__link { align-self: center; margin-top: var(--b-space-4); }
 :is(#c-root, html) .app-shell[data-nv-b] .c-page:has(> .b-screen) > .c-avail--phone .c-avail__check { min-height: 52px; padding: 0 var(--b-gutter); border-radius: var(--b-radius-field); box-shadow: inset 0 0 0 1px #D5DADC; }
 :is(#c-root, html) .app-shell[data-nv-b] .c-page:has(> .b-screen) > .c-avail--phone .em-planning-feedback { font-size: var(--b-fs-meta); line-height: var(--b-lh-meta); color: var(--b-ink2); }

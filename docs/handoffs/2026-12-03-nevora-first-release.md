@@ -12,7 +12,7 @@ The branch starts at `nevora-release-ready` merge `1fdf2c86cfe20348aed6eb08b8fd6
 | Time | Review missing or incorrect punches, resolve corrections, approve and finalize Timecards. Download the standard recorded-hours CSV, including break totals, and recover prior export receipts. |
 | Requests and notifications | Employee time-off request and decision history, management decisions and coverage follow-up, and in-app schedule and leave notifications. Shift requests keeps swaps, assigned-shift cover, can’t-work reports and decision history. |
 | iPhone | Employee access, next shift and weekly schedule, recorded time, corrections, time off, Notifications, Profile, Help and account deletion. The App Store build and its backend still require separate qualification. |
-| Availability | Employees set their usual hours and can change one week. Managers review availability and set the weekly deadline. |
+| Availability | Employees set their usual hours and can change one week. Managers review availability and set the weekly deadline. Employees use Time off for a specific date they need off. |
 
 ## Owner Settings
 

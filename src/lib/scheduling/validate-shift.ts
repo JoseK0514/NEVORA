@@ -134,12 +134,12 @@ const messages: Record<ValidationIssueCode, string> = {
   LEAD_REQUIREMENT: "This position requires a qualified Lead.",
   SHIFT_OVERLAP: "Employee already has an overlapping shift.",
   APPROVED_TIME_OFF: "Employee has approved time off during this shift.",
-  AVAILABILITY_HOURS_MISSING: "No working hours are on file for this employee. Ask them to propose working hours in Requests, then review their proposal. You can also choose another person.",
+  AVAILABILITY_HOURS_MISSING: "This employee has no hours on file. Ask them to enter their usual hours in Availability, or choose another person.",
   OUTSIDE_AVAILABILITY: "This shift falls outside the employee’s usual hours. Change the shift times or choose another person.",
   WEEKLY_AVAILABILITY_CONFLICT:
-    "This shift conflicts with the employee's availability change.",
+    "This shift falls outside the hours the employee gave for that day.",
   AVAILABILITY_NOT_SUBMITTED:
-    "This week's availability has not been confirmed; normal availability was used.",
+    "No availability was submitted for this week. The employee’s usual hours were used.",
   MULTIPLE_SHIFTS_SAME_DAY:
     "Employee already has a scheduled shift on this day.",
   MAX_WEEKLY_HOURS:
