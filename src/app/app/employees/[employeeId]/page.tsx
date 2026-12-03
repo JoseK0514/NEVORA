@@ -1,3 +1,4 @@
+import { firstReleasePathAvailable } from "@/lib/first-release";
 import { moduleEnabled } from "@/lib/workspace-presentation/current.server";
 import { readOffboardingWork } from "@/lib/company-access/offboarding.server";
 import { OffboardingReview } from "@/components/team/offboarding-review";
@@ -209,8 +210,7 @@ export default async function EmployeeProfilePage({
             <CorpRow href={ownerMemos+"?tab=employees&employee="+encodeURIComponent(employee.id)} title={memoText(lang,"Memo history","Historial de memorandos")} chevron prefetch={false} />
           </li> : null}
           <li><CorpRow href={`/app/availability?employeeId=${encodeURIComponent(employee.id)}`} title={t.availability} chevron /></li>
-          {/* Scheduling restrictions (U02): the times agreed with this person, kept apart from the availability they send. */}
-          <li><CorpRow href={`${base}/restrictions`} title={t.restrictions} chevron /></li>
+          {firstReleasePathAvailable(`${base}/restrictions`) ? <li><CorpRow href={`${base}/restrictions`} title={t.restrictions} chevron /></li> : null}
           {actor.role === "OWNER" && await moduleEnabled("payStatements") ? <li><CorpRow href={`${base}/pay`} title={t.payRate} chevron /></li> : null}
           {actor.role === "OWNER" ? <li><CorpRow href={`${base}/time-off`} title={t.timeOffBalance} chevron /></li> : null}
         </CorpRows>

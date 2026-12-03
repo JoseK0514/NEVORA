@@ -1,3 +1,4 @@
+import { firstReleasePathAvailable } from '@/lib/first-release';
 import { WholeWordHeading } from "@/components/whole-word-heading";
 import './employee-b.css';
 import './time.css';
@@ -17,11 +18,14 @@ export const availabilitySubB=(week:string|null,range?:string,lang:AccountLang='
 
 export function AvailabilityB({sub,change,children,lang='en'}:{sub:string;/** Change one week's link (the usual week only). */change?:string|null;children?:ReactNode;/** The person's language (server-safe: the page passes it). */lang?:AccountLang}){
  const copy=accountCopy(lang),t=copy.availability;
+ const agreementHref = "/app/availability/agreement";
+ const showAgreement = firstReleasePathAvailable(agreementHref);
  return <BScreen back>
   <BHero back={{href:'/app/schedule',label:t.schedule}} title={lang === "es" ? <WholeWordHeading text={t.title} /> : t.title} titleId={AVAILABILITY_B_TITLE_ID} sub={sub}>
-   {/* Scheduling restrictions (U02): the times agreed with the manager are their own page, one tap from here. */}
-   <div className="b-hrow">{change?<span data-discard-skip="" style={{display:'contents'}}><BButtonLink href={change} kind="glass"><CalendarBlankIcon size={16} weight="bold" aria-hidden="true"/>{t.changeWeek}</BButtonLink></span>:null}
-    <BButtonLink href="/app/availability/agreement" kind="glass"><HandshakeIcon size={16} weight="bold" aria-hidden="true"/>{t.agreed}</BButtonLink></div>
+   {change || showAgreement ? <div className="b-hrow">
+    {change ? <span data-discard-skip="" style={{display:'contents'}}><BButtonLink href={change} kind="glass"><CalendarBlankIcon size={16} weight="bold" aria-hidden="true"/>{t.changeWeek}</BButtonLink></span> : null}
+    {showAgreement ? <BButtonLink href={agreementHref} kind="glass"><HandshakeIcon size={16} weight="bold" aria-hidden="true"/>{t.agreed}</BButtonLink> : null}
+   </div> : null}
   </BHero>
   {children?<BStack>{children}</BStack>:null}
  </BScreen>;

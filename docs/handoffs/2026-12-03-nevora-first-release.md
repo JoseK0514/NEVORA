@@ -6,12 +6,13 @@ The branch starts at `nevora-release-ready` merge `1fdf2c86cfe20348aed6eb08b8fd6
 
 | Area | Included |
 | --- | --- |
-| Setup and access | Assisted company setup, First-week setup, Team, add and recover access for staff, roles and locations, working-hours agreements, employee availability and team availability review, and Help. |
+| Setup and access | Assisted company setup, First-week setup, Team, add and recover access for staff, roles and locations, and Help. |
 | Schedule | Create, edit, review and publish, including changes to a published week. Copy the previous week for review. Managers can use the existing manual coverage path after overlapping leave or a missed clock-in. |
 | Clocker | Pair a shared iPad, use employee PINs, record clock-in, breaks and clock-out, and recover access. |
 | Time | Review missing or incorrect punches, resolve corrections, approve and finalize Timecards. Download the standard recorded-hours CSV, including break totals, and recover prior export receipts. |
 | Requests and notifications | Employee time-off request and decision history, management decisions and coverage follow-up, and in-app schedule and leave notifications. Shift requests keeps swaps, assigned-shift cover, can’t-work reports and decision history. |
 | iPhone | Employee access, next shift and weekly schedule, recorded time, corrections, time off, Notifications, Profile, Help and account deletion. The App Store build and its backend still require separate qualification. |
+| Availability | Employees set their usual hours and can change one week. Managers review availability and set the weekly deadline. |
 
 ## Owner Settings
 
@@ -25,7 +26,7 @@ Personal access, password, legal documents and Delete account stay under Profile
 
 ## Later releases
 
-Rondo, automatic schedule generation, saved-week templates, unassigned shift posting and bidding, extra-shift applications, broadcast Updates, employee memos, external workforce alerts, payroll processing and statements, provider-specific export layouts, Insights, photo and face verification, branding and feature switches, paid-time accrual review, public self-serve signup, and billing. The branch uses feature gates and the existing data model. Assisted owner activation remains available for provisioned companies.
+Rondo, automatic schedule generation, saved-week templates, Agreed times and its change requests, unassigned shift posting and bidding, extra-shift applications, broadcast Updates, employee memos, external workforce alerts, payroll processing and statements, provider-specific export layouts, Insights, photo and face verification, branding and feature switches, paid-time accrual review, public self-serve signup, and billing. The branch uses feature gates and the existing data model. Assisted owner activation remains available for provisioned companies. Previously saved scheduling restrictions still apply when validating shifts.
 
 ## Release verification
 

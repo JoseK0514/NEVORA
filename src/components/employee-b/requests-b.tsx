@@ -1,6 +1,7 @@
 'use client';
 
-import {firstReleasePathAvailable} from '@/lib/first-release';
+import {firstReleaseEnabled, firstReleasePathAvailable} from '@/lib/first-release';
+import {employeeRequestsCorpCopy} from '../employee-requests-corp-copy';
 import {shiftHistoryHref} from '@/lib/employee-exchange-navigation';
 import Link from 'next/link';
 import type {ReactNode} from 'react';
@@ -219,9 +220,10 @@ export type BWaitPage = 'hub' | 'open' | 'foryou' | 'mine' | 'detail-foryou' | '
 /** Before the phone's private read starts (server render and hydration), the page's hero and a loading card, so a phone
  * never shows the desktop layout first. Shown on phones only; it carries no private data. */
 export function RequestsWaitB({page, text, month=null, fromRequests=false}: {page: BWaitPage; text: string; month?: string|null; fromRequests?: boolean}) {
-  const copy = requestsCopy(usePortalLang());
+  const lang = usePortalLang();
+  const copy = requestsCopy(lang);
   const creationTitles = {swap: copy.swapShift, cover: copy.offerForCover, callout: copy.cantWorkThisShift};
-  const hero = page === 'hub' ? <BHero title={copy.requests} sub={copy.hubSub}/>
+  const hero = page === 'hub' ? <BHero title={copy.requests} sub={firstReleaseEnabled() ? employeeRequestsCorpCopy[lang].subFirst : copy.hubSub}/>
     : page === 'open' || page === 'foryou' || page === 'mine' ? <ExchangeHeroB tab={page} fromRequests={fromRequests}/>
     : page === 'detail-foryou' || page === 'detail-mine' ? <BHero back={{href: page === 'detail-foryou' ? '/app/exchange?tab=foryou' : shiftHistoryHref(fromRequests,month), label: page === 'detail-foryou' ? copy.forYou : copy.myRequests}} title={copy.requestDetails}/>
     : <BHero back={{href: '/app/schedule', label: copy.cancel, close: true}} title={creationTitles[page]}/>;

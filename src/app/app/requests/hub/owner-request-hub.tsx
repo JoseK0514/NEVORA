@@ -2,6 +2,7 @@ import { CalendarMinusIcon } from "@phosphor-icons/react/dist/ssr/CalendarMinus"
 import { ArrowsLeftRightIcon } from "@phosphor-icons/react/dist/ssr/ArrowsLeftRight";
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/ssr/PencilSimple";
 import { CalendarCheckIcon } from "@phosphor-icons/react/dist/ssr/CalendarCheck";
+import { firstReleasePathAvailable } from "@/lib/first-release";
 import { UsersIcon } from "@phosphor-icons/react/dist/ssr/Users";
 import { CorpCard, CorpNav, CorpPage, CorpRow, CorpRows, CorpSection, CorpTitle } from "@/components/corp/corp";
 import type { EnabledModules } from "@/lib/workspace-presentation/modules";
@@ -13,6 +14,7 @@ import "./request-hub.css";
  * Closed intake does not hide existing requests or their history (modules.ts). */
 export function OwnerRequestHub({ modules, lang }: { modules: EnabledModules; lang: PortalLang }) {
   const t = ownerHubCopy[lang];
+  const agreementsHref = "/app/requests/agreements";
   return <CorpPage className="c-page--narrow owner-request-hub" label={t.title} lang={lang}>
     <CorpNav back={{ href: "/app", label: t.home }} title={t.title} titleId="owner-requests-nav" phoneOnly />
     <CorpTitle id="owner-requests-title" title={t.title} wide />
@@ -33,7 +35,7 @@ export function OwnerRequestHub({ modules, lang }: { modules: EnabledModules; la
     </CorpSection>
     <CorpSection id="owner-request-availability" label={t.availability}>
       <CorpCard><CorpRows label={t.availability}>
-        <li><CorpRow href="/app/requests/agreements" title={t.agreements} detail={t.agreementsDetail} icon={<UsersIcon weight="bold" />} chevron /></li>
+        {firstReleasePathAvailable(agreementsHref) ? <li><CorpRow href={agreementsHref} title={t.agreements} detail={t.agreementsDetail} icon={<UsersIcon weight="bold" />} chevron /></li> : null}
         <li><CorpRow href="/app/availability" title={t.weekly} detail={t.weeklyDetail} icon={<CalendarCheckIcon weight="bold" />} chevron /></li>
       </CorpRows></CorpCard>
     </CorpSection>
