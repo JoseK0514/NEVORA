@@ -142,7 +142,7 @@ const en = {
   availability: {
     schedule: 'Schedule',
     title: 'Availability', changeWeek: 'Change one week', agreed: 'Agreed times',
-    subWeek: (range: string) => `Used for the week of ${range}`, subUsual: 'Your usual week, used to build your schedule',
+    subWeek: (range: string) => `Used for the week of ${range}`, subUsual: 'Hours you can usually work',
   },
   messages: {
     checking: 'Checking…', unconfirmed: 'We couldn’t confirm it was sent. Check its status before sending anything new.', committed: 'Sent. Refresh to see its status.',
@@ -302,7 +302,7 @@ const es: typeof en = {
   availability: {
     schedule: 'Horario',
     title: 'Disponibilidad', changeWeek: 'Cambiar una semana', agreed: 'Horarios acordados',
-    subWeek: (range: string) => `Para la semana del ${range}`, subUsual: 'Tu semana habitual, para preparar tu horario',
+    subWeek: (range: string) => `Para la semana del ${range}`, subUsual: 'Horas en que normalmente puedes trabajar',
   },
   messages: {
     checking: 'Revisando…', unconfirmed: 'No pudimos confirmar que se envió. Revisa su estado antes de enviar algo nuevo.', committed: 'Enviado. Actualiza para ver su estado.',

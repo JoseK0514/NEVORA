@@ -1,7 +1,10 @@
+import { availabilityCopy as employeeAvailabilityCopy } from '@/components/employee-mobile/copy/availability';
 import {ResponsiveEmployeePlanning} from '@/components/employee-mobile/planning';
+import { timeOffNewHref } from '@/components/employee-mobile/timeoff-model';
 import {employeeViewAuthority} from '@/lib/employee-view-authority.server';
 import {requireSessionMutationProof} from '@/lib/auth/session';
 import { getWorkspace } from "@/lib/data/workspaces";
+import { moduleEnabled } from "@/lib/workspace-presentation/current.server";
 import { readPageLang } from "@/lib/i18n/page-lang.server";
 import { availabilityCopy, esBusinessDateTime } from "@/components/availability-copy";
 import { esWeekRange } from "@/components/copy-receipt-copy";
@@ -134,9 +137,10 @@ export default async function AvailabilityPage({
     </CorpPage>;
   }
 
-  const [normalAvailability, upcomingWeek] = await Promise.all([
+  const [normalAvailability, upcomingWeek, intakeOpen] = await Promise.all([
     listAvailability(session.id),
     getUpcomingAvailabilityWeek(currentWeek),
+    moduleEnabled("timeOff"),
   ]);
 
   let initialAvailability = buildState(normalAvailability);
@@ -180,9 +184,13 @@ export default async function AvailabilityPage({
       <Link href={`/app/availability?week=${addDays(selectedWeek, 7)}`} aria-label={t.nextWeek}><CaretRightIcon className="c-ic" weight="bold" aria-hidden="true" /></Link></span></> }
     : { label: t.usualWeek, aside: <CorpLink href={`/app/availability?week=${nextWeek}`}>{t.changeOneWeek}</CorpLink> };
   const upcomingDue = !selectedWeek && upcomingWeek?.availabilityDeadline ? t.sendBy(upcomingWeek.weekStart, (lang === "es" ? esBusinessDateTime : formatBusinessDateTime)(upcomingWeek.availabilityDeadline, workspace.timeZone)) : null;
-  const note = selectedWeek
-    ? <span>{locked ? (submissionCopy?.detail ?? t.deadlinePassed) : deadline ? t.sendItBy(deadline, workspace.timeZone) : t.thisWeekOnly} <Link className="c-link" href="/app/availability">{t.usualWeekLink}</Link></span>
-    : <span>{t.usualNote}</span>;
+  const employeeCopy = employeeAvailabilityCopy[lang];
+  const note = <>
+    {selectedWeek
+      ? <span>{locked ? (submissionCopy?.detail ?? t.deadlinePassed) : deadline ? t.sendItBy(deadline, workspace.timeZone) : t.thisWeekOnly} <Link className="c-link" href="/app/availability">{t.usualWeekLink}</Link>.</span>
+      : <span>{t.usualNote}</span>}
+    {intakeOpen ? <>{" "}<span>{employeeCopy.timeOffLead}<Link className="c-link" href={timeOffNewHref('waiting')}>{employeeCopy.requestTimeOff}</Link>.</span></> : null}
+  </>;
   const sub = selectedWeek ? t.usedForWeek(selectedWeek) : upcomingDue ?? t.usedForFuture;
   const notices = <>
     {params.error ? <p className="c-error" role="alert">
@@ -199,7 +207,7 @@ export default async function AvailabilityPage({
 
   const proof=await requireSessionMutationProof();
   return (
-    <ResponsiveEmployeePlanning authority={employeeViewAuthority(proof,'planning')} view="availability" selection={selectedWeek??'normal'}><CorpPage className="c-avail c-page--narrow" lang={lang === "es" ? "es" : undefined}>
+    <ResponsiveEmployeePlanning authority={employeeViewAuthority(proof,'planning')} view="availability" selection={selectedWeek??'normal'} intakeOpen={intakeOpen}><CorpPage className="c-avail c-page--narrow" lang={lang === "es" ? "es" : undefined}>
       {/* Direction B (phones): the phone page replaces this one once it loads; until then the same hero, not the old layout. */}
       <AvailabilityB lang={lang} sub={availabilitySubB(selectedWeek ?? null, selectedWeek ? formatWeekRange(selectedWeek) : undefined, lang)} change={selectedWeek ? null : `/app/availability?week=${nextWeek}`}>
         <AvailabilityStatusB lang={lang} message={t.loading} />

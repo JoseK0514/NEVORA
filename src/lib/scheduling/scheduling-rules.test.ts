@@ -99,7 +99,7 @@ describe("shared assignment rules", () => {
     expect(result.eligible).toBe(false);
     expect(result.blockers).toContainEqual(expect.objectContaining({
       code: "AVAILABILITY_HOURS_MISSING",
-      message: expect.stringContaining("propose working hours in Requests"),
+      message: expect.stringContaining("enter their usual hours in Availability"),
     }));
     expect(codes(result)).not.toContain("OUTSIDE_AVAILABILITY");
   });
