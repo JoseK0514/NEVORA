@@ -14,7 +14,7 @@ export const attendanceHistoryCopy = {
   es: {
     title: 'Historial de ausencias sin aviso',
     profile: 'Perfil',
-    intro: 'Turnos registrados en las hojas de tiempo como No trabajó y Sin aviso.',
+    intro: 'Turnos registrados en las tarjetas de tiempo como No trabajó y Sin aviso.',
     empty: 'No hay ausencias sin aviso registradas',
     pageEmpty: 'No hay registros anteriores en esta página',
     latest: 'Registros recientes',
