@@ -19,7 +19,7 @@ it.each(['en','es'] as const)('renders reversed approvals distinctly from initia
  f.lang=lang;
  for(const role of ['OWNER','MANAGER']) {
   f.role=role;
-  rs.mocked(listWorkforceLeave).mockResolvedValue({state:'ready',authority:'fixture',observedAt:'2030-10-07T12:00:00Z',validForMs:45000,timeZone:'America/Puerto_Rico',waitingCount:0,data:[
+  rs.mocked(listWorkforceLeave).mockResolvedValue({state:'ready',coverage:{kind:'COMPANY',locationIds:[]},authority:'fixture',observedAt:'2030-10-07T12:00:00Z',validForMs:45000,timeZone:'America/Puerto_Rico',waitingCount:0,data:[
    {...base,id:'reversal',status:'CANCELLED',cancelledAt:'2030-10-06T12:00:00Z',cancelledByName:'Second Reviewer'},
    {...base,id:'decline',status:'DENIED',declineNote:'Fictional decline note'},
   ]});
