@@ -33,7 +33,9 @@ export async function manageClockerDeviceAction(form: FormData): Promise<Clocker
     return { ok: false, error: t.deviceOwnerOnly, refresh: false };
   }
   const originError = clockerOriginFailure(await headers(), await clockerSecurity());
-  if (originError) return { ok: false, error: serverMessage(lang, originError.error), refresh: false };
+  // Audit F-09: on the Owner's settings page, "Open Clocker directly on this site" pointed at the wrong screen; the cause is
+  // the page's address (setup codes are tied to the workspace's configured address), so say that instead.
+  if (originError) return { ok: false, error: originError.code === 'ORIGIN_REJECTED' ? t.deviceWrongAddress : serverMessage(lang, originError.error), refresh: false };
   const proof = { employeeId: session.employee.id, sessionTokenHash: session.sessionTokenHash };
   let operation: string, name = '', locationId = '', deviceId = '', expectedVersion = 0;
   let signInMode: ClockerSignInMode = 'EMPLOYEE_ID';

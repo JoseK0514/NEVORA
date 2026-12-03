@@ -71,6 +71,8 @@ const en = {
   backRequests: "Requests",
   views: "Shift request views",
   openShiftsTab: (n: number) => n ? `Open shifts · ${n}` : "Open shifts",
+  /** First release (audit F-11): open-shift bidding is deferred, so the tab names what it holds, cover from teammates. */
+  coverShiftsTab: (n: number) => n ? `Shifts to cover · ${n}` : "Shifts to cover",
   forYouTab: (n: number) => n ? `For you · ${n}` : "For you",
   yoursTab: "Yours",
   postedOpenShifts: "Posted open shifts",
@@ -222,6 +224,7 @@ const es: typeof en = {
   backRequests: 'Solicitudes',
   views: 'Vistas de solicitudes de turno',
   openShiftsTab: (n: number) => n ? `Disponibles · ${n}` : 'Disponibles',
+  coverShiftsTab: (n: number) => n ? `Por cubrir · ${n}` : 'Por cubrir',
   forYouTab: (n: number) => n ? `Para ti · ${n}` : 'Para ti',
   yoursTab: 'Tuyas',
   postedOpenShifts: 'Turnos disponibles publicados',

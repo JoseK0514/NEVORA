@@ -959,11 +959,12 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
                 end={hours?<b className="c-num c-tc-hours">{hours}</b>:undefined} chevron/>;
             })}</BList>
           </BCard>:null}
-          {/* Phase 8 (a.md #22): rows that open lead with the teal-50 circle, as they do from 768px. */}
-          <BCard label={T.timeTools}><BList label={T.timeTools}>
+          {/* Phase 8 (a.md #22): rows that open lead with the teal-50 circle, as they do from 768px. Audit F-13 (Dec 3, 2026):
+            * while the week is still loading the card waits, so the team card arriving above it never pushes it down the screen. */}
+          {!data&&busy?null:<BCard label={T.timeTools}><BList label={T.timeTools}>
             <BRow href={`/app/payroll-export?start=${period.startDate}&end=${period.endDate}`} lead={<BIcon tone="teal"><DownloadSimpleIcon weight="bold"/></BIcon>} title={T.timeExports} sub={exportsLine}/>
             <BRow href="/app/timecards/corrections" lead={<BIcon tone="teal"><PencilSimpleIcon weight="bold"/></BIcon>} title={T.timeCorrections} sub={T.fixesAsked}/>
-          </BList></BCard>
+          </BList></BCard>}
         </BStack>
       </BScreen>;
       // Jose's review (Nov 23, 2026, "not B2 compliant"): on a phone, Select and the selected set's review are a Direction B

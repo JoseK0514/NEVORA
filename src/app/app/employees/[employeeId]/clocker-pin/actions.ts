@@ -8,6 +8,7 @@ import { setEmployeeClockerPin, ClockerPinError } from '@/lib/clocker/pins.serve
 import {readPageLang} from '@/lib/i18n/page-lang.server';
 import {serverMessage} from '@/lib/i18n/server-messages';
 import {EMPLOYEES_ACTIONS_COPY} from '../../actions-copy';
+import {guessablePin} from '@/lib/clocker/pin-strength';
 export type PinActionResult={ok:true;version:number}|{ok:false;error:string;refresh?:boolean};
 /**
  * Validates matching four-digit PINs and a concurrency version before calling
@@ -24,6 +25,9 @@ export async function saveClockerPinAction(data:FormData):Promise<PinActionResul
  if([...data.keys()].some(name=>!fields.includes(name))||fields.some(name=>data.getAll(name).length!==1||typeof data.get(name)!=='string'))return {ok:false,error:t.pinCheckDetails};
  const pin=data.get('pin') as string,confirmation=data.get('confirmPin'),version=data.get('expectedVersion') as string;
  if(pin.length!==4||!/^[0-9]{4}$/.test(pin)||pin!==confirmation||!/^(0|[1-9][0-9]*)$/.test(version))return {ok:false,error:t.pinTwice};
+ // Audit F-08 (Dec 3, 2026): a shared tablet makes 1111 or 1234 easy to guess, so the same digit four times and a straight
+ // run up or down (0123, 4321) are refused before anything is written.
+ if(guessablePin(pin))return {ok:false,error:t.pinTooEasy};
  const operationId=data.get('operationId') as string;if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(operationId))return {ok:false,error:t.pinReload,refresh:true};
  const expectedVersion=Number(version);if(!Number.isSafeInteger(expectedVersion))return {ok:false,error:t.pinReloadSettings,refresh:true};
  try{
