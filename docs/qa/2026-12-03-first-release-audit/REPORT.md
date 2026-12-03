@@ -2,7 +2,7 @@
 
 - **Date:** December 3, 2026
 - **Target:** protected Vercel preview of `nevora-first-release`, deployment `dpl_HTVAsnX868E9FoSeWssdAPBT85TX`, commit `0294cb0722ab840fbcde5a9de4d84e0f543e6c1a` (verified READY before testing). The Clocker pairing test used the branch alias, which serves the same deployment.
-- **Mode:** read-only inspection. No app code was changed. Test records were created on the preview database with Jose's approval (see [Test data created](#test-data-created)).
+- **Mode:** read-only inspection. No app code was changed during the audit. Fixes for findings that need no product decision were added afterwards in this PR; see [Fixes in this PR](#fixes-in-this-pr). Test records were created on the preview database with Jose's approval (see [Test data created](#test-data-created)).
 - **Viewports:** Desktop 1440×900 and Phone 390×844. The shared-tablet Clocker was tested at tablet size.
 - **Accounts:** the fictional review Owner (`RR-OWNER`) and Employee (`RR-EMPLOYEE`). Credentials are not stored in this repository.
 - **Tools:** Playwright on Chromium (storage state per role and viewport, POST counting, CLS observer, offline emulation, `reducedMotion: 'reduce'`, root font-size zoom), source reads at the audited commit, and Mobbin pattern references.
@@ -204,3 +204,29 @@ No real notifications, emails or SMS were sent. The fictional employee has no em
 
 ## Handoff for fixes
 Suggested order: F-01 → F-03/F-04 → F-05 → F-02 → KI2 (one-line CSS media query) → KI1 → P2 batch. Every fix needs desktop and phone browser evidence plus a re-run of the matching flow above.
+
+---
+
+## Fixes in this PR
+
+Commit `92e3dc0a6` fixes the findings that need no product decision. The audit text above still describes commit `0294cb07` as audited.
+
+| Finding | Status | Change | How it was checked |
+|---|---|---|---|
+| KI1 / F-06. Phone 200% text truncates Time off dates | **Fixed** | `timeoff-corp.css`: the date row uses `repeat(auto-fit, minmax(min(100%, 9.5em), 1fr))`, so it keeps two columns at normal text size and stacks at 200%. This also fixes the clip at 360px. | Rule injected into the live preview at 360, 375 and 390px, at 100% and 200% text: no clipped date. `shots/KI1-timeoff-dates-phone-text200-after.png` |
+| KI2 / F-07. Desktop Add Vacation shows two Cancel buttons | **Fixed** | `settings-b.css`: the phone action stack is limited to `max-width: 767px`. | Patched rule on the live preview: visible Cancel buttons went from 2 to 1 on desktop and stayed at 1 on phone. `shots/KI2-add-vacation-desktop-after.png`, `shots/KI2-add-vacation-phone-after.png` |
+| F-03. Uncovered shift hidden on the Owner schedule | **Partly fixed** | `schedule/page.tsx`: open cover requests for the week now show as open-shift rows on the company schedule, linked to the cover request. Rows are skipped when an open-shift gap already covers the same slot. | Typecheck and the schedule suites. **Not browser-verified.** Not yet covered: the location-scoped manager view, and the Home "Open shifts" tile count, which comes from the server action center. Changing that count changes a data contract, so it is left for a separate decision. |
+| F-04. Employee week header keeps stale hours | **Fixed** | `employee-schedule-corp.tsx`, `employee-my-schedule.tsx`: an approved can't-work shift stays listed but no longer counts toward the week's hours or shift count. | New unit test, which fails without the fix. **Not browser-verified.** |
+| F-08. Owner PIN form accepts trivial PINs | **Fixed** | New `src/lib/clocker/pin-strength.ts`. The PIN action now refuses repeated digits (`1111`) and straight runs (`1234`, `9876`) with "That PIN is easy to guess. Choose 4 digits that don't repeat or run in order." (EN and ES). | Unit tests for the rule and the action. **Not browser-verified.** Existing PINs are not checked again. |
+| F-09. Setup code error blames the wrong thing | **Fixed** | `settings/clocker/actions.ts`: an origin rejection now says "Tablet changes can't be saved from this address. Open NEVORA from its usual address and try again." (EN and ES). Server checks are unchanged. | Unit test. **Not browser-verified.** |
+| F-11. "Open shifts" naming while shift bidding is deferred | **Fixed (first release only)** | With the first-release profile on, the Shift requests tab reads "Shifts to cover · n" ("Por cubrir · n") and the creation hint says "They can request it in Shifts to cover". Other profiles keep "Open shifts". | Typecheck and copy suites. **Not browser-verified.** |
+| F-13. Layout shift on phone Timecards | **Partly fixed** | `timecards.tsx`: the phone Time tools card no longer renders while the first load is in progress, so it stops pushing content down. | Typecheck and the timecards suites. **Not browser-verified.** A 64px top-frame shift remains and needs a separate look. |
+| F-14. Timecard side panel text escapes its card | **Fixed** | `timecards-corp.css`: the period-note rule now targets `.c-tc-sheet .c-tc-sheet__period-note`, so the card padding applies. | Patched rule on the live preview: padding went from 0 to 18px. `shots/F14-timecard-note-desktop-after.png` |
+
+**Waiting on Jose's decision:** F-01 (availability as a warning with "Assign anyway", or an Owner override), F-02 (default the shift-request policy to "Owner approves", or hide Offer for cover until it's set) and F-05 (a default 30-minute Meal break type, an early-end prompt and a timecard flag, with counsel confirming the Puerto Rico thresholds).
+
+**Not started:** the other P2 items (F-10, F-12, F-15 to F-24).
+
+**Checks run on this branch:** `npm run typecheck`, oxlint on the changed files and `npm run format:check` all passed. The affected test suites ran 1,914 tests in 272 files with no failures.
+
+**Before merge:** no preview has been built from this branch. Branch pushes don't create one, and a new deployment needs Jose's approval. The browser checks above patched the audited preview's CSS in place. Every fix still needs a re-run of its flow on a fresh preview at desktop and phone sizes.
