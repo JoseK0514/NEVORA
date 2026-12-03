@@ -106,6 +106,37 @@ it('lets an Owner and Employee find Team messages and exchange a private reply o
           .toEqual([{ count: 1 }]);
         record('Lost send response recovered the original saved message exactly once');
 
+        // Isolate the dropped read from the mark-as-read refresh that follows an incoming message.
+        const ownerDraft = stats().getByLabel('Your message', { exact: true });
+        const draftAfterReconnect = 'Draft stays visible during a retry';
+        await ownerDraft.fill(draftAfterReconnect);
+        let attempts = 0;
+        let allowRetry!: () => void;
+        const retryGate = new Promise<void>(resolve => { allowRetry = resolve; });
+        const historyRoute = '**/api/conversations/history';
+        await owner.route(historyRoute, async (route: { abort(): Promise<void>; continue(): Promise<void> }) => {
+          attempts += 1;
+          if (attempts === 1) await route.abort();
+          else { await retryGate; await route.continue(); }
+        });
+        try {
+          await owner.evaluate(() => window.dispatchEvent(new Event('focus')));
+          await expect.poll(() => attempts, { timeout: 6000 }).toBeGreaterThan(0);
+          const reconnecting = stats().getByText('Reconnecting to messages…', { exact: true });
+          await reconnecting.waitFor({ timeout: 6000 });
+          expect(await stats().getByText(ownerMessage, { exact: true }).isVisible()).toBe(true);
+          expect(await ownerDraft.inputValue()).toBe(draftAfterReconnect);
+          allowRetry();
+          await reconnecting.waitFor({ state: 'hidden' });
+          expect(attempts).toBeGreaterThan(1);
+          expect(await ownerDraft.inputValue()).toBe(draftAfterReconnect);
+          await ownerDraft.fill('');
+        } finally {
+          allowRetry();
+          await owner.unroute(historyRoute);
+        }
+        record('A failed refresh kept the open group and its unsent draft until the retry succeeded');
+
         const employee = await login('TM-ALEX', 390);
         await employee.goto(origin + '/app/more');
         await employee.locator('a[href="/app/team-messages"]:visible').first().click();
@@ -164,27 +195,7 @@ it('lets an Owner and Employee find Team messages and exchange a private reply o
         await expect.poll(() => history.evaluate((element: HTMLElement) => document.activeElement === element)).toBe(true);
         record('Incoming messages preserve the reading position until the Owner reveals them with the keyboard');
 
-        const draftAfterReconnect = 'Draft stays visible during a retry';
-        await ownerReply.fill(draftAfterReconnect);
-        let droppedRead = false;
-        await owner.route('**/api/conversations/history', async (route: { abort(): Promise<void>; continue(): Promise<void> }) => {
-          if (droppedRead) {
-            await route.continue();
-            return;
-          }
-          droppedRead = true;
-          await route.abort();
-        });
-        await owner.evaluate(() => window.dispatchEvent(new Event('focus')));
-        const reconnecting = stats().getByText('Reconnecting to messages…', { exact: true });
-        await reconnecting.waitFor();
-        expect(droppedRead).toBe(true);
-        expect(await history.getByText(newMessage, { exact: true }).isVisible()).toBe(true);
-        expect(await ownerReply.inputValue()).toBe(draftAfterReconnect);
-        await reconnecting.waitFor({ state: 'hidden' });
-        expect(await ownerReply.inputValue()).toBe(draftAfterReconnect);
-        await ownerReply.fill('');
-        record('A failed refresh kept the open group and its unsent draft until the retry succeeded');
+
 
 
         for (const width of [320, 390, 768, 1440]) {
