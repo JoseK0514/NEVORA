@@ -38,7 +38,11 @@ import {
   sameShiftTerms,
   calloutReleasesShift,
 } from '../shift-changes/terms';
-import {COVERAGE_SETUP_NOTICE, evaluateRequestDeadlines, SHIFT_CHANGE_DEADLINE_NOTICE} from '../shift-changes/policy';
+import {
+  COVERAGE_SETUP_NOTICE,
+  evaluateRequestDeadlines,
+  SHIFT_CHANGE_DEADLINE_NOTICE,
+} from '../shift-changes/policy';
 import {shiftBoundaryInstants} from '../business-time';
 import {affectedWorkweeks, shiftPeriod} from '../scheduling/periods';
 import {evaluateShiftChange} from '../scheduling/shift-change-evaluation';
@@ -706,11 +710,21 @@ function planCommand(s: CommandSnapshot, c: ShiftChangeCommand): Plan | ShiftCha
     if (completing && (held(source) || held(target))) return heldRefusal();
     // Older callouts could release a shift before Coverage was configured. Bind the
     // first valid claim to the configured policy in the same guarded write as consent.
-    const claimPolicy = c.kind === 'ACCEPT' && s.request.kind === 'COVERAGE' &&
-      s.request.status === 'OPEN' && !s.request.legacyManual && s.request.releaseAuthorization &&
-      !s.request.recordedApprovalMode && scope?.mode && deadline.status === 'READY'
-      ? {mode: scope.mode, revision: scope.revision, completionDeadline: deadline.completionDeadline}
-      : null;
+    const claimPolicy =
+      c.kind === 'ACCEPT' &&
+      s.request.kind === 'COVERAGE' &&
+      s.request.status === 'OPEN' &&
+      !s.request.legacyManual &&
+      s.request.releaseAuthorization &&
+      !s.request.recordedApprovalMode &&
+      scope?.mode &&
+      deadline.status === 'READY'
+        ? {
+            mode: scope.mode,
+            revision: scope.revision,
+            completionDeadline: deadline.completionDeadline,
+          }
+        : null;
     const evaluation: ShiftChangeEvaluation = completing
       ? evaluateShiftChange(s, c)
       : {
