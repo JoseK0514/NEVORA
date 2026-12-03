@@ -755,10 +755,11 @@ html:is(:root, [data-theme]) body .app-shell[data-nv-corp] .portal-device-settin
 /* Pages with their own return keep it. The shell covers destinations without one. */
 .app-shell .mobile-header > .portal-back-link {
   display: inline-flex;
-  flex: 0 0 var(--b-target, 44px);
+  flex: none;
   align-items: center;
-  justify-content: center;
-  block-size: var(--b-target, 44px);
+  gap: var(--b-space-4);
+  min-block-size: var(--b-target, 44px);
+  padding-inline: var(--b-space-8);
   border-radius: var(--b-radius-pill);
   color: inherit;
 }

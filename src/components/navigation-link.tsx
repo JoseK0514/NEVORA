@@ -60,7 +60,7 @@ function Completion({attempt,coordinator}:{readonly attempt:NavigationAttempt|nu
 export function NavigationLink({children,onNavigate,onClickCapture,intent,waits,onClick,...rest}:Props){
  // The router useRouter() reads, without its throw: outside the app router (static renders, tests) nothing is prefetched.
  const coordinator=useAppNavigation(),destination=useRef<string|null>(null),router=useContext(AppRouterContext);
- const clicked:Props['onClick']=event=>{onClick?.(event);if(event.button===0&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey)holdOffline(event);};
+ const clicked:Props['onClick']=event=>{onClick?.(event);if(event.button<=0&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey)holdOffline(event);};
  const props={...(intent&&typeof rest.href==='string'?{...rest,...intentProps((href,options)=>router?.prefetch(href,options),rest.href,intent,rest)}:rest),onClick:clicked};
  const mark=waits?<Waiting/>:null;
  const [attempt,setAttempt]=useState<NavigationAttempt|null>(null);

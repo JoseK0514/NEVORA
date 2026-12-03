@@ -35,9 +35,9 @@ export function portalBackParent(pathname: string) {
 export function PortalBackLink({ pathname }: { pathname: string }) {
   const label = usePortalLang() === "es" ? "Volver" : "Back";
   if (!pathname || pathname === "/app" || pathname === "/app/") return null;
-  return <NavigationLink className="portal-back-link" href={portalBackParent(pathname)} aria-label={label} title={label}
+  return <NavigationLink className="portal-back-link" href={portalBackParent(pathname)}
     onClick={event => {
-      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !navigator.onLine) return;
+      if (event.button > 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !navigator.onLine) return;
       const history = (window as Window & { navigation?: AppHistory }).navigation;
       const index = history?.currentEntry?.index;
       if (index === undefined || !history || !isPortalHistoryEntry(history.entries()[index - 1]?.url, window.location.origin)) return;
@@ -45,5 +45,6 @@ export function PortalBackLink({ pathname }: { pathname: string }) {
       leaveWithDiscardGuard(() => window.history.back());
     }}>
     <CaretLeftIcon size={20} weight="bold" aria-hidden="true" />
+    <span>{label}</span>
   </NavigationLink>;
 }
