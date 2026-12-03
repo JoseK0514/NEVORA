@@ -60,7 +60,7 @@ it('integrates own mobile time-off and availability with canonical saves, drafts
    await page.evaluate(()=>{
     const scan=()=>{
      if(!new URLSearchParams(location.search).has('requestId'))return;
-     const failed=Array.from(document.querySelectorAll<HTMLElement>('.em-planning .b-state')).find(state=>
+     const failed=Array.from(document.querySelectorAll<HTMLElement>('.em-planning .b-statecard[data-kind="failed"] .b-statecard__s')).find(state=>
       state.getClientRects().length&&/Your time off didn.t load/.test(state.innerText));
      if(failed)void (window as unknown as {reportTimeOffDetailError:(message:string)=>Promise<void>}).reportTimeOffDetailError(failed.innerText);
     };
