@@ -43,7 +43,7 @@ export type ScheduleBProps = {
   swap: {title: string; detail: string; doneHref: string; rows?: ReactNode} | null;
   error: ReactNode;
   receipt: ReactNode;
-  open: {postedHref: string; requestsHref?: string; coworker: {title: string; detail: string; href: string} | null} | null;
+  open: {postedHref?: string; requestsHref?: string; coworker: {title: string; detail: string; href: string} | null} | null;
   unavailable: {retryHref: string} | null;
   list: {label: string; wholeWeekHref: string | null; rows: ReactNode; empty: string | null;
     /** Phase 4 (EM-013): on desktop the card beside "This week" shows one day (today, else the week's first shift day)
@@ -156,7 +156,7 @@ export function ScheduleB(props: ScheduleBProps) {
         <ul className="b-list">
           {/* Wave 3 (finding 23): the two rows about extra work say what each holds; the second is "Extra shifts" (it was a
             * second "Shift requests", the Requests card's name for Pick up and swap). */}
-          {open ? <BRow href={open.postedHref} lead={<BIcon tone="teal"><PlusIcon weight="bold"/></BIcon>} title={t.postedShifts} sub={t.postedShiftsSub}/> : null}
+          {open?.postedHref ? <BRow href={open.postedHref} lead={<BIcon tone="teal"><PlusIcon weight="bold"/></BIcon>} title={t.postedShifts} sub={t.postedShiftsSub}/> : null}
           {open?.requestsHref ? <BRow href={open.requestsHref} lead={<BIcon tone="teal"><PlusIcon weight="bold"/></BIcon>} title={t.extraShifts} sub={t.extraShiftsSub}/> : null}
           {open?.coworker ? <BRow href={open.coworker.href} lead={<BIcon tone="teal"><UsersThreeIcon weight="bold"/></BIcon>}
             title={open.coworker.title} sub={open.coworker.detail}/> : null}

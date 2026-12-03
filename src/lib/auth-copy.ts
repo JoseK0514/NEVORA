@@ -35,6 +35,7 @@ const en = {
   signInSubtitle: "Sign in to see your schedule, time and pay statements.",
   bandLine: "Your week, in one place.",
   panelEyebrow: "NEVORA Workforce",
+  firstReleasePanelSupport: "See your schedule, recorded hours and time off.",
   panelSupport: "Shifts, hours, time off and pay statements, ready the moment you sign in.",
   /** The front door's three proof rows (Phase 5, PB-010 and PB-011): the brand panel's foot on a desktop, under the
    * links on phones and tablets. Each says only what the Privacy Policy and the Support page already say. */
@@ -210,6 +211,7 @@ const es: AuthCopy = {
   signInSubtitle: "Inicia sesión para ver tu horario, tus horas y tus comprobantes de pago.",
   bandLine: "Tu semana, en un solo lugar.",
   panelEyebrow: "NEVORA Workforce",
+  firstReleasePanelSupport: "Consulta tu horario, tus horas registradas y tus días libres.",
   panelSupport: "Turnos, horas, días libres y tus comprobantes de pago, listos al iniciar sesión.",
   proof: { label: "Sobre NEVORA", security: "Inicio de sesión cifrado. Tu empleador controla tus registros.",
     languages: "Inicio de sesión y ayuda con la cuenta en inglés y español.",

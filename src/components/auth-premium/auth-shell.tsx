@@ -1,3 +1,4 @@
+import { firstReleaseEnabled } from '@/lib/first-release';
 import { englishOnlyRelease } from '@/lib/i18n/release-language';
 import {mobileAccessEnabled} from "@/components/mobile-access/config.server";
 import {MobileAccessHeader} from "@/components/mobile-access/chrome";
@@ -65,7 +66,7 @@ export function QuietAuthShell({ lang, t, back, backLabel, helpFrom="login", bra
             ? <div className="q-auth__brandgroup"><div className="q-auth__brandcopy"><p className="q-auth__line"><TwoLines text={t.bandLine} /></p></div>
               <div className="q-auth__brandart q-auth__brandart--card">{brandArt}</div></div>
             : <div className="q-auth__brandart">{brandArt}</div>
-          : <div className="q-auth__brandcopy"><p className="q-auth__line"><TwoLines text={t.bandLine} /></p><p className="q-auth__support">{t.panelSupport}</p></div>}
+          : <div className="q-auth__brandcopy"><p className="q-auth__line"><TwoLines text={t.bandLine} /></p><p className="q-auth__support">{firstReleaseEnabled() ? t.firstReleasePanelSupport : t.panelSupport}</p></div>}
         <AuthProof t={t} />
       </aside>
       <div className="q-auth__col">

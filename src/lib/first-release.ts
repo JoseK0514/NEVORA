@@ -4,7 +4,8 @@ export function firstReleaseEnabled() {
 }
 
 const deferredPaths = [
-  "/app/ai-manager", "/app/billing", "/app/reports", "/app/updates", "/app/exchange",
+  "/app/ai-manager", "/app/billing", "/app/reports", "/app/updates", "/app/exchange/open-shifts",
+  "/app/schedule/shift-requests",
   "/app/payroll", "/app/my-pay", "/app/payroll-export/paid-time", "/app/profile/device-alerts",
   "/app/settings/activity", "/app/settings/branding", "/app/settings/features", "/app/settings/payroll",
   "/app/settings/clocker/photos", "/app/settings/time-off/accrual",
@@ -12,7 +13,7 @@ const deferredPaths = [
   "/onboarding", "/pages/plans", "/pages/nevora-billing", "/pages/nevora-billing-return",
   "/pages/es-facturacion", "/pages/es-pago",
   "/api/billing", "/api/commerce", "/api/conversations", "/api/owner/advisor", "/api/manager/advisor",
-  "/api/reports", "/api/payroll", "/api/period-close", "/api/open-shifts", "/api/employee/exchange",
+  "/api/reports", "/api/payroll", "/api/period-close", "/api/open-shifts",
   "/api/employee/communications", "/api/manager/communications", "/api/manager/reminders",
   "/api/mobile/v1/notifications", "/app/api/push", "/api/compensation", "/api/employee-memos",
   "/api/workforce/pto-accrual-receipts",

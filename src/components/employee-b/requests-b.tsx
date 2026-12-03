@@ -1,5 +1,6 @@
 'use client';
 
+import {firstReleasePathAvailable} from '@/lib/first-release';
 import {shiftHistoryHref} from '@/lib/employee-exchange-navigation';
 import Link from 'next/link';
 import type {ReactNode} from 'react';
@@ -70,7 +71,7 @@ export function OpenShiftsEmptyB({alertsHref = '/app/profile/device-alerts?from=
   // Review B6 (NV-158): the link shows only where this device can get alerts (the workplace has them on and the shell's
   // device read answered); otherwise it would lead to "Your workplace hasn't turned on device alerts".
   const device = useEmployeeDevice()?.snapshot;
-  const alerts = !!device && device.state !== 'unavailable';
+  const alerts = firstReleasePathAvailable(alertsHref) && !!device && device.state !== 'unavailable';
   const copy = requestsCopy(usePortalLang());
   return <><BEmpty icon={<CalendarBlankIcon weight="bold"/>} title={copy.noOpenShiftsNow} sub={copy.noOpenShiftsSub}/>
     {/* Review B2 (NV-158): "device", since it shows on computers too. */}

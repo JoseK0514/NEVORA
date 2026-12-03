@@ -1,6 +1,7 @@
 import {isTrackedShiftHistory,shiftHistoryHref} from '@/lib/employee-exchange-navigation';
 import {isEmployeeActivityMonth} from '@/lib/employee-activity-month';
 import type { Metadata } from "next";
+import { firstReleasePathAvailable } from "@/lib/first-release";
 import { keepWhole } from "@/lib/keep-whole";
 import {ResponsiveEmployeeRequests} from "@/components/employee-mobile/requests";
 import {ResponsiveEmployeeExchange} from "@/components/employee-mobile/exchange";
@@ -176,12 +177,12 @@ export default async function ExchangePage({
         {operation ? <p className="q-help" role="status">{shiftChangeFeedback(operation, lang)}</p> : null}
 
         {view === "available" ? <>
-          <QuietList><QuietRow href="/app/exchange/open-shifts" title={t.postedOpenShifts} /></QuietList>
-          {claimable.length ? <ul className="q-list" style={{ marginTop: 16 }} aria-label={t.claimableList}>{claimable.map(exchange => (
+          {firstReleasePathAvailable("/app/exchange/open-shifts") ? <QuietList><QuietRow href="/app/exchange/open-shifts" title={t.postedOpenShifts} /></QuietList> : null}
+          {claimable.length ? <ul className="q-list" style={{ marginBlockStart: "var(--b-space-16)" }} aria-label={t.claimableList}>{claimable.map(exchange => (
             <SheetRow key={exchange.id} anchor={`request-${exchange.id}`} sheetTitle={t.openShift} title={when(exchange.sourceShift)}
               detail={keepWhole(t.fromPerson(place(exchange.sourceShift), marketplaceDisplayName(exchange.requestedByName)))}>
               <div className="q-hd employee-shift-entry"><h1>{keepWhole(marketplaceDate(exchange.sourceShift.date))}</h1><p>{keepWhole(`${formatTime(exchange.sourceShift.startTime)} – ${formatTime(exchange.sourceShift.endTime)}`)}</p></div>
-              <ul className="q-list" style={{ marginTop: 16 }}>
+              <ul className="q-list" style={{ marginBlockStart: "var(--b-space-16)" }}>
                 <QuietRow one title={t.location} value={place(exchange.sourceShift)} tone="l" />
                 <QuietRow one title={t.offeredBy} value={`${marketplaceDisplayName(exchange.requestedByName)} · ${marketplaceRoleLabel(exchange.requestedByRole)}`} tone="l" />
                 {exchange.targetShift ? <QuietRow title={t.inExchange} detail={when(exchange.targetShift)} /> : null}
@@ -195,13 +196,13 @@ export default async function ExchangePage({
             <div className="q-grp"><h2 id="sr-blocked">{t.notOpenYet}</h2></div>
             <ul className="q-list">{blocked.map(shift => <QuietRow key={shift.id} title={<><span className="nv-sr">{marketplaceDate(shift.date)}, </span>{keepWhole(`${marketplaceDate(shift.date)} · ${formatTime(shift.startTime)} – ${formatTime(shift.endTime)}`)}</>}
               detail={<span aria-label={t.whyNot}>{(shift.reasons ?? []).join(" · ")}</span>} />)}</ul>
-            {session.role === "EMPLOYEE" || session.role === "LEAD" ? <ul className="q-list" style={{ marginTop: 16 }}><QuietRow href="/app/availability" title={workCopy(lang).yourAvailability} detail={workCopy(lang).availabilitySub} /></ul> : null}
+            {session.role === "EMPLOYEE" || session.role === "LEAD" ? <ul className="q-list" style={{ marginBlockStart: "var(--b-space-16)" }}><QuietRow href="/app/availability" title={workCopy(lang).yourAvailability} detail={workCopy(lang).availabilitySub} /></ul> : null}
           </section> : null}
-        </> : view === "foryou" ? (incoming.length ? <ul className="q-list" style={{ marginTop: 16 }} aria-label={t.swapsWaiting}>{incoming.map(exchange => (
+        </> : view === "foryou" ? (incoming.length ? <ul className="q-list" style={{ marginBlockStart: "var(--b-space-16)" }} aria-label={t.swapsWaiting}>{incoming.map(exchange => (
           <SheetRow key={exchange.id} anchor={`request-${exchange.id}`} sheetTitle={t.swapRequest} title={t.wantsToSwap(marketplaceDisplayName(exchange.requestedByName))}
             detail={exchange.targetShift ? keepWhole(t.yourForTheir(marketplaceDate(exchange.targetShift.date), marketplaceDate(exchange.sourceShift.date))) : when(exchange.sourceShift)}>
             <div className="q-hd employee-shift-entry"><h1>{t.swapWith(marketplaceDisplayName(exchange.requestedByName).split(" ")[0])}</h1><p>{marketplaceRoleLabel(exchange.requestedByRole)}</p></div>
-            <ul className="q-list" style={{ marginTop: 16 }}>
+            <ul className="q-list" style={{ marginBlockStart: "var(--b-space-16)" }}>
               {exchange.targetShift ? <QuietRow title={t.youGive} detail={`${when(exchange.targetShift)} · ${place(exchange.targetShift)}`} /> : null}
               <QuietRow title={exchange.targetShift ? t.youGet : t.theirShift} detail={`${when(exchange.sourceShift)} · ${place(exchange.sourceShift)}`} />
             </ul>
@@ -215,13 +216,13 @@ export default async function ExchangePage({
           </SheetRow>))}</ul>
           : <div className="q-emptyblock"><p className="q-emptyblock__title">{t.nothingWaiting}</p><p className="q-help">{t.whenAsked}</p></div>)
         : <>
-          {yours ? <ul className="q-list" style={{ marginTop: 16 }} aria-label={t.yourRequests}>
+          {yours ? <ul className="q-list" style={{ marginBlockStart: "var(--b-space-16)" }} aria-label={t.yourRequests}>
             {visibleActivity.map(exchange => (
               <SheetRow key={exchange.id} anchor={`request-${exchange.id}`} sheetTitle={exchange.kind === "COVERAGE" ? t.coverOffer : t.swap}
                 title={exchange.kind === "COVERAGE" ? t.coverOn(keepWhole(marketplaceDate(exchange.sourceShift.date))) : otherName(exchange) ? t.swapNamed(otherName(exchange)) : t.swap}
                 detail={`${when(exchange.sourceShift)} · ${exchangeWord(exchange.status)}`}>
                 <div className="q-hd employee-shift-entry"><h1>{exchange.kind === "COVERAGE" ? t.offeredForCover : otherName(exchange) ? t.swapWith(otherName(exchange).split(" ")[0]) : t.swap}</h1><p>{exchangeWord(exchange.status)}</p></div>
-                <ul className="q-list" style={{ marginTop: 16 }}>
+                <ul className="q-list" style={{ marginBlockStart: "var(--b-space-16)" }}>
                   <QuietRow title={t.yourShift} detail={`${when(exchange.sourceShift)} · ${place(exchange.sourceShift)}`} />
                   {exchange.targetShift ? <QuietRow title={t.forShift} detail={`${when(exchange.targetShift)} · ${place(exchange.targetShift)}`} /> : null}
                 </ul>
@@ -236,7 +237,7 @@ export default async function ExchangePage({
               <SheetRow key={callout.id} anchor={`request-${callout.id}`} sheetTitle={t.cantWork} title={t.cantWorkOn(keepWhole(marketplaceDate(callout.date)))}
                 detail={`${keepWhole(`${formatTime(callout.startTime)} – ${formatTime(callout.endTime)}`)} · ${calloutWord(callout)}`}>
                 <div className="q-hd employee-shift-entry"><h1>{keepWhole(marketplaceDate(callout.date))}</h1><p>{calloutWord(callout)}</p></div>
-                <ul className="q-list" style={{ marginTop: 16 }}>
+                <ul className="q-list" style={{ marginBlockStart: "var(--b-space-16)" }}>
                   <QuietRow one title={t.shift} value={keepWhole(`${formatTime(callout.startTime)} – ${formatTime(callout.endTime)}`)} tone="l" />
                   <QuietRow one title={t.location} value={callout.locationName} tone="l" />
                   <QuietRow one title={t.reason} value={t.calloutReasons[callout.reasonCode] ?? callout.reasonCode} tone="l" />

@@ -201,7 +201,7 @@ export function ScheduleCopyForm({
       </button>;
   return (
     <div>
-      {!confirming && showContext && details && <p>{r.source}: {details.source}<br />{r.target}: {details.target}<br />{details.locations}</p>}
+      {!confirming && showContext && details && <p className="c-tpl__context">{r.source}: {details.source}<br />{r.target}: {details.target}<br />{details.locations}</p>}
       {!confirming && action}
       {confirming && <div className="c-rf-confirm" role="group" aria-label={r.confirm} ref={confirmation} tabIndex={-1}>
         <p className="c-rf-text"><strong>{r.confirm}</strong></p>

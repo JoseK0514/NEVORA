@@ -1,5 +1,6 @@
 'use client';
 
+import {firstReleasePathAvailable} from '@/lib/first-release';
 import { englishOnlyRelease } from '@/lib/i18n/release-language';
 import Link from 'next/link';
 import {useRef, useState, useSyncExternalStore, type ReactNode, type RefObject} from 'react';
@@ -129,9 +130,9 @@ export function EmployeeProfileB({state, onRetry, lang, passkeys, policies, endi
           </div></li></ul>
         </BCard>}
         {/* Phase 4 (EM-030): the same card for an Employee and a Lead; both use both features. */}
-        <div className="eb-calalerts"><BCard title={t.calendarAlerts} id="b-profile-calendar"><ul className="b-list">
+        <div className="eb-calalerts"><BCard title={firstReleasePathAvailable("/app/profile/device-alerts") ? t.calendarAlerts : t.calendar} id="b-profile-calendar"><ul className="b-list">
           {rowLink('b-profile-calendar-link', '/app/profile/calendar?from=profile', <CalendarPlusIcon weight="bold" />, t.addCalendar, t.calendarSub)}
-          {rowLink('b-profile-alerts-link', '/app/profile/device-alerts?from=profile', <BellIcon weight="bold" />, t.alerts, alertStatus)}
+          {firstReleasePathAvailable('/app/profile/device-alerts') ? rowLink('b-profile-alerts-link', '/app/profile/device-alerts?from=profile', <BellIcon weight="bold" />, t.alerts, alertStatus) : null}
         </ul></BCard></div>
         {memos && !state.paused && !denied ? <BCard id="b-profile-memos"><ul className="b-list">
           {rowLink('b-profile-memos-link', employeeMemos, <EnvelopeSimpleIcon weight="bold" />, memoText(lang, "My memos", "Mis memorandos"), t.memosSub)}

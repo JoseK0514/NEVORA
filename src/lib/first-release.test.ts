@@ -12,7 +12,8 @@ afterEach(() => { rs.unstubAllEnvs(); });
 it("keeps the adjacent workforce routes and assisted activation available", () => {
   for (const path of [
     "/app/schedule/coverage", "/app/schedule/templates?week=2026-12-07", "/app/availability/agreement",
-    "/app/requests/hub", "/app/notifications", "/api/employee/messages/notifications/first",
+    "/app/requests/hub", "/app/exchange", "/app/exchange/swap", "/app/exchange/callout",
+    "/api/employee/exchange", "/app/availability", "/app/notifications", "/api/employee/messages/notifications/first",
     "/app/timecards/corrections", "/app/payroll-export", "/api/payroll-export/receipts",
     "/app/settings/clocker/pins", "/api/clocker/north/punch", "/app/settings/time-off",
     "/app/account/delete", "/onboarding/activate", "/api/onboarding/owner-activation",
@@ -21,15 +22,16 @@ it("keeps the adjacent workforce routes and assisted activation available", () =
 
 it("closes deferred pages, writes and native features regardless of workspace opt-ins", async () => {
   const modules = enabledModules([], true);
-  expect(modules).toEqual({timeOff:true, breaks:true, marketplace:false, updates:false, payStatements:false});
+  expect(modules).toEqual({timeOff:true, breaks:true, marketplace:true, updates:false, payStatements:false});
   expect(enabledModules(["breaks"]).breaks).toBe(false);
+  expect(pathEnabled("/app/exchange", enabledModules(["marketplace"]))).toBe(false);
   expect(readFeatureFlags({
     NEVORA_PAYROLL_ENABLED:"true", NEVORA_COMMERCE_ENABLED:"true", NEVORA_OWNER_ADVISOR_ENABLED:"true",
     NEVORA_CLOCKER_PUNCH_ENABLED:"true", NEVORA_MOBILE_ACCESS_ENABLED:"true",
   })).toMatchObject({payroll:false, commerce:false, ownerAdvisor:false, clockerPunch:true, mobileAccess:true});
   expect(nativeRoleSupported("EMPLOYEE")).toBe(true);
   expect(nativeRoleSupported("OWNER")).toBe(false);
-  for (const path of ["/app/reports", "/app/payroll", "/app/exchange/open-shifts", "/app/settings/features#module-payStatements", "/app/settings/clocker/photos/", "/onboarding", "/api/clocker/north/face-verification"])
+  for (const path of ["/app/reports", "/app/payroll", "/app/exchange/open-shifts", "/api/open-shifts", "/app/schedule/shift-requests", "/app/settings/features#module-payStatements", "/app/settings/clocker/photos/", "/onboarding", "/api/clocker/north/face-verification"])
     expect(pathEnabled(path), path).toBe(false);
   const settings = await proxy(new NextRequest("https://example.test/app/settings/branding"));
   expect(settings?.headers.get("location")).toBe("https://example.test/app/settings");

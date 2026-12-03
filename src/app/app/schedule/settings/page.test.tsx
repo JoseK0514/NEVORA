@@ -20,7 +20,7 @@ rs.mock('@/lib/company-access/operational-scope.server',()=>({withOperationalCom
 rs.mock('@/lib/auth/session',()=>({requireSessionMutationProof:async()=>({employee:{id:'reviewer',role:'MANAGER'},sessionTokenHash:'a'.repeat(64)})}));
 rs.mock("@/lib/data/workspaces",()=>({getWorkspace:rs.fn(async()=>({timeZone:"America/Puerto_Rico"}))}));
 rs.mock("@/lib/data/week-settings",()=>({getWeekSettings:rs.fn(async()=>({availabilityDeadline:"2030-10-04T13:00:00.000Z"}))}));
-rs.mock("../actions",()=>({setAvailabilityDeadlineAction:rs.fn()}));
+rs.mock("../actions",()=>({setAvailabilityDeadlineAction:rs.fn(),saveAvailabilityDeadlineInlineAction:rs.fn()}));
 rs.mock("@/lib/data/positions",()=>({listPositions:async()=>[]}));
 rs.mock("@/lib/data/shift-change-policy",()=>({readShiftChangePolicy:async()=>null}));
 rs.mock("@/lib/data/notification-transactions",()=>({neonNotificationExecutor:()=>({})}));
@@ -364,4 +364,16 @@ it('places both schedule destinations inside semantic list items', async () => {
  expect(list).toMatch(/^<li><a/);
  expect(list).toContain('Shift times');
  expect(list).toContain('Schedule activity');
+});
+
+it("keeps assigned-shift request rules while deferring open-shift claims in the first release", async () => {
+  rs.stubEnv('NEXT_PUBLIC_NEVORA_RELEASE_PROFILE', 'first');
+  try {
+    rs.mocked(requireRoles).mockResolvedValue({ id: 'reviewer', role: 'OWNER', firstName: 'QA', lastName: 'Owner', primaryLocationId: 'loc-1' });
+    const html = renderToStaticMarkup(await ScheduleSettingsPage({ searchParams: Promise.resolve({}) }));
+    expect(html).toContain('id="rules-policy"');
+    expect(html).toContain('name="scope" value="swap"');
+    expect(html).toContain('name="scope" value="coverage"');
+    expect(html).not.toContain('id="rules-open-shift-claims"');
+  } finally { rs.unstubAllEnvs(); }
 });

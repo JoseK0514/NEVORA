@@ -220,17 +220,17 @@ export default async function SchedulePage({
             choices={[{name: t.allYourLocations, href: rosterHref(weekStart, "all", scopedDay), selected: !selected},
               ...data.locations.map(l => ({name: l.shortName || l.name, href: rosterHref(weekStart, l.id, scopedDay), selected: selected?.id === l.id}))]} />;
       const scopedTodayLong = longDay(today, lang);
-      const marketplace = (await currentPresentation()).modules.marketplace;
+      const postedShifts = pathEnabled("/app/exchange/open-shifts", (await currentPresentation()).modules);
       // Dec 2, 2026 (Jose): one highlighted action per week state. Publish leads while the week holds drafts; otherwise
       // the publish review stays one tap away under "…" ("Review published schedule"), and nothing on the band is filled.
       const scopedPublishLead = !!scopedPublish && drafts > 0;
       const scopedReview = scopedPublish && !scopedPublishLead && data.shifts.length ? scopedPublish : undefined;
       // As Elena's: options that aren't the page's one action sit under "…".
-      const scopedMore = (b: boolean) => marketplace || scopedPlanning || scopedReview ? <ActionMenu id={b ? "b-scoped-more" : "scoped-more"} label={t.more} title={t.options} ariaLabel={t.moreAria}
+      const scopedMore = (b: boolean) => postedShifts || scopedPlanning || scopedReview ? <ActionMenu id={b ? "b-scoped-more" : "scoped-more"} label={t.more} title={t.options} ariaLabel={t.moreAria}
         triggerClassName={b ? "b-ib b-glass" : "c-icon-btn c-sched-more"} triggerContent={<DotsThreeIcon size={20} weight="bold" className={b ? undefined : "c-ic"} aria-hidden="true" />}>
         <div className="c-menu-card">
           {scopedPlanning}
-          {marketplace ? <Link className="nevora-action-menu-item" href={withRosterReturn("/app/exchange/open-shifts", rosterHref(weekStart, selected?.id, scopedDay))}><strong>{t.postedOpenShifts}</strong></Link> : null}
+          {postedShifts ? <Link className="nevora-action-menu-item" href={withRosterReturn("/app/exchange/open-shifts", rosterHref(weekStart, selected?.id, scopedDay))}><strong>{t.postedOpenShifts}</strong></Link> : null}
           {scopedReview ? <Link className="nevora-action-menu-item" href={scopedReview}><strong>{t.reviewWeek}</strong></Link> : null}
         </div>
       </ActionMenu> : null;
@@ -575,7 +575,7 @@ export default async function SchedulePage({
     {!first && phone && weekPhase === "settled" ? <FillWeekMenuItem /> : null}
     {buildWeekLinks}
     <Link className="nevora-action-menu-item" href={`/app/availability?week=${weekStart}${locationQuery}&from=schedule${byPerson ? "&by=person" : ""}`}><strong>{t.availability}</strong></Link>
-    {modules.marketplace ? <Link className="nevora-action-menu-item" href={withRosterReturn("/app/exchange/open-shifts", rosterReturn)}><strong>{t.postedOpenShifts}</strong></Link> : null}
+    {pathEnabled("/app/exchange/open-shifts", modules) ? <Link className="nevora-action-menu-item" href={withRosterReturn("/app/exchange/open-shifts", rosterReturn)}><strong>{t.postedOpenShifts}</strong></Link> : null}
     <Link className="nevora-action-menu-item" href={copyWeekHref}><strong>{first ? t.copyPreviousWeek : t.reuseWeek}</strong></Link>
     {!publishLabel && (!counts || counts.published > 0) ? <Link className="nevora-action-menu-item" href={publishHref}><strong>{t.reviewWeek}</strong></Link> : null}
     <PrintScheduleButton />

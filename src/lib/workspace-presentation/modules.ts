@@ -34,7 +34,7 @@ export const ALL_MODULES_ON: EnabledModules = { timeOff: true, marketplace: true
 export const DEFAULT_MODULES: EnabledModules = releaseModules({ ...ALL_MODULES_ON, payStatements: false });
 
 export function releaseModules(modules: EnabledModules): EnabledModules {
-  return firstReleaseEnabled() ? { ...modules, marketplace: false, updates: false, payStatements: false } : modules;
+  return firstReleaseEnabled() ? { ...modules, updates: false, payStatements: false } : modules;
 }
 
 export function enabledModules(disabled: readonly unknown[] | null | undefined, payToolsEnabled = false): EnabledModules {
