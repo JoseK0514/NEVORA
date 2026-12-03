@@ -4,6 +4,7 @@
  * The English is the text these screens already said, moved here unchanged. */
 import { formatDayLabel, formatTime } from '@/lib/date-utils';
 import { esTimes, esWeekday } from '@/components/copy-receipt-copy';
+import { firstReleaseEnabled } from '@/lib/first-release';
 
 export type ExchangeLang = 'en' | 'es';
 
@@ -324,7 +325,17 @@ const es: typeof en = {
 };
 
 export const EXCHANGE_COPY: Record<ExchangeLang, typeof en> = { en, es };
-export const exchangeCopy = (lang: ExchangeLang = 'en') => EXCHANGE_COPY[lang];
+export function exchangeCopy(lang: ExchangeLang = 'en'): typeof en {
+  const copy = EXCHANGE_COPY[lang];
+  if (!firstReleaseEnabled()) return copy;
+  return {
+    ...copy,
+    offeredBy: lang === 'es' ? 'Asignado originalmente a' : 'Originally assigned to',
+    whenOffered: lang === 'es' ? 'Aquí verás los turnos que puedes tomar.' : 'Shifts you can pick up appear here.',
+    requestsShowHere: lang === 'es' ? 'Aquí podrás ver el estado de tus solicitudes.' : 'Check here for updates after you send a request.',
+    openAShift: lang === 'es' ? 'Abre un turno para cambiarlo o avisar que no puedes trabajarlo.' : 'Open a shift to swap it or report that you can’t work it.',
+  };
+}
 
 /** A shift's day: "Mon, Oct 5" in English, "lun, 5 oct" in Spanish (voice.md "Dates, times and numbers"). */
 export function exchangeDay(date: string, lang: ExchangeLang = 'en') {

@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { expect, it, rs } from '@rstest/core';
+import { afterEach, expect, it, rs } from '@rstest/core';
 import { EmployeeMySchedule, type EmployeeMyScheduleProps } from './employee-my-schedule';
 
 rs.mock('next/link',()=>({default:({children,...props}:React.ComponentProps<'a'>)=>createElement('a',props,children)}));
@@ -8,6 +8,7 @@ rs.mock('next/navigation',()=>({useRouter:()=>({push:rs.fn()})}));
 const shift={id:'self-shift',scheduleId:'schedule',employeeId:'self',employeeName:'Fictional Employee',locationId:'north',date:'2026-10-12',startTime:'08:00',endTime:'16:00',isDesignatedLead:false,isCalloutApproved:false,scheduleStatus:'PUBLISHED' as const};
 const base:EmployeeMyScheduleProps={weekStart:'2026-10-12',today:'2026-10-12',observedAt:'2026-10-12T11:00:00Z',timeZone:'America/Puerto_Rico',state:'published',shifts:[shift],locations:[{id:'north',shortName:'North Office'}],acknowledged:false};
 const html=(props:Partial<EmployeeMyScheduleProps>={})=>renderToStaticMarkup(createElement(EmployeeMySchedule,{...base,...props}));
+afterEach(()=>{rs.unstubAllEnvs();});
 
 it('a published empty day is distinguished from an unpublished date',()=>{
  const published=html({selectedDay:'2026-10-13'});
@@ -35,6 +36,16 @@ it('closed and approved-callout shifts do not offer requests while future own sh
  expect(future).toContain('sourceShiftId=source%20%26%20%2F');expect(future).toContain('shiftId=source%20%26%20%2F');
  // v5: Offer it for cover opens the swap route's cover mode for the same shift.
  expect(future).toContain('sourceShiftId=source%20%26%20%2F&amp;mode=cover');
+});
+it('first release keeps swap and can’t-work actions on upcoming shifts',()=>{
+ rs.stubEnv('NEXT_PUBLIC_NEVORA_RELEASE_PROFILE','first');
+ const future=html({shifts:[{...shift,date:'2026-10-13'}]});
+ expect(future).toContain('/app/exchange/swap?sourceShiftId=self-shift');
+ expect(future).toContain('/app/exchange/callout?shiftId=self-shift');
+ expect(future).not.toMatch(/mode=cover|Offer for cover|Offer it for cover/);
+ const openShifts=html({view:'open',openShifts:{available:[],requested:[]}});
+ expect(openShifts).toContain('No open shifts right now');
+ expect(openShifts).not.toContain('No coworker offers right now');
 });
 it('an active overnight shift from yesterday retains callout but does not invent a same-day swap',()=>{
  const output=html({weekStart:'2026-10-05',selectedDay:'2026-10-11',shifts:[{...shift,date:'2026-10-11',startTime:'22:00',endTime:'08:00'}]});
