@@ -9,6 +9,7 @@ const fixture=rs.hoisted(()=>({
  states:[] as unknown[],effects:[] as (()=>void|(()=>void))[],
  start:rs.fn(),pause:rs.fn(),stop:rs.fn(),
  changed:null as null|((state:unknown)=>void),
+ settled:null as null|(()=>void),
  router:{refresh:rs.fn(),replace:rs.fn()},
 }));
 rs.mock('react', ()=>({
@@ -21,7 +22,11 @@ rs.mock('react', ()=>({
  useEffect:(effect:()=>void|(()=>void))=>{fixture.effects.push(effect);},
 }));
 rs.mock('next/navigation',()=>({useRouter:()=>fixture.router}));
-rs.mock('../app-navigation',()=>({useAppNavigation:()=>null}));
+const navigation={
+ pending:()=>false,
+ subscribe:(settled:()=>void)=>{fixture.settled=settled;return ()=>{if(fixture.settled===settled)fixture.settled=null;};},
+};
+rs.mock('../app-navigation',()=>({useAppNavigation:()=>navigation}));
 rs.mock('@/lib/private-snapshot-client',()=>({
  createPrivateSnapshotController:(changed:(state:unknown)=>void)=>{fixture.changed=changed;return {start:fixture.start,pause:fixture.pause,stop:fixture.stop};},
 }));
@@ -30,10 +35,11 @@ import {ScopedReadFrame,resetScopedReadTab} from './scoped-read-frame';
 
 const at=(seconds:number)=>new Date(Date.UTC(2026,9,24,12,0,seconds)).toISOString();
 const disposers:(()=>void)[]=[];
-async function mount(observation:{authority:string;observedAt:string;validForMs:number}){
+async function mount(observation:{authority:string;observedAt:string;validForMs:number},settleDuringCommit=false){
  fixture.states=[];fixture.effects=[];
  ScopedReadFrame({observation,children:'Fictional schedule'});
  const dispose=fixture.effects[0]();if(typeof dispose==='function')disposers.push(dispose);
+ if(settleDuringCommit)fixture.settled?.();
  await Promise.resolve();
 }
 /** The first frame fences: its controller reports a fresh authority read observed at `seconds`. */
@@ -60,6 +66,21 @@ it('a later page rendered after the tab cutoff, same authority, opens without a 
  expect(fixture.router.refresh).not.toHaveBeenCalled();
  expect(fixture.router.replace).not.toHaveBeenCalled();
  expect(fixture.states[1]).toEqual({required:false,view:null});
+});
+
+it('committing a later page can adopt an eligible tab fence before checking again',async()=>{
+ await fenceAt(10);
+ await mount({authority:'fictional-authority-A',observedAt:at(12),validForMs:15000},true);
+ expect(fixture.start).not.toHaveBeenCalled();
+ expect(fixture.router.refresh).not.toHaveBeenCalled();
+ expect(fixture.states[1]).toEqual({required:false,view:null});
+});
+
+it('committing a page with a different authority starts only one check and keeps the barrier',async()=>{
+ await fenceAt(10);
+ await mount({authority:'fictional-authority-B',observedAt:at(12),validForMs:15000},true);
+ expect(fixture.start).toHaveBeenCalledTimes(1);
+ expect(fixture.states[1]).toEqual({required:true,view:null});
 });
 
 it.each(['pagehide','offline','storage','pageshow','online'])('after %s anywhere in the tab, the next page fences again',async event=>{

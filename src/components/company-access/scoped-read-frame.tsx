@@ -215,7 +215,16 @@ export function ScopedReadFrame({observation,children,unavailable,lang}:{observa
    anchor.current=current;required.current=false;controller.pause();setRecovery({required:false,view:null});
   }
   controls.current={recover,pause,complete};
-  const resume=navigation?.subscribe(()=>{if(!active||!visibleAndOnline())return;if(required.current)recover(false);else if(deferredRefresh.current){deferredRefresh.current=false;refreshPage(router);}});
+  let arrivalQueued=false;
+  function checkArrival(){
+   if(arrivalQueued)return;
+   arrivalQueued=true;
+   queueMicrotask(()=>{
+    arrivalQueued=false;
+    if(active&&required.current&&!adoptTabFence())recover(false);
+   });
+  }
+  const resume=navigation?.subscribe(()=>{if(!active||!visibleAndOnline())return;if(required.current)checkArrival();else if(deferredRefresh.current){deferredRefresh.current=false;refreshPage(router);}});
   const visibility=()=>{if(document.visibilityState==='hidden')pause();else recover();};
   document.addEventListener('visibilitychange',visibility);
   window.addEventListener('blur',blur);
@@ -234,7 +243,7 @@ export function ScopedReadFrame({observation,children,unavailable,lang}:{observa
    if(!(page.validForMs>0&&page.validForMs<=15000&&page.validForMs-age>1000))return false;
    foreground=true;complete(fence);return true;
   }
-  queueMicrotask(()=>{if(active&&!adoptTabFence())recover(false);});
+  checkArrival();
   return()=>{active=false;if(offlineExpiry.current)clearTimeout(offlineExpiry.current);resume?.();controller.stop();controls.current=null;document.removeEventListener('visibilitychange',visibility);window.removeEventListener('focus',focus);window.removeEventListener('blur',blur);window.removeEventListener('pagehide',pause);window.removeEventListener('offline',hold);for(const event of ['pageshow','online','storage'])window.removeEventListener(event,recoverTab);};
  },[router,navigation]);
 
@@ -280,8 +289,7 @@ export function ScopedReadFrame({observation,children,unavailable,lang}:{observa
   window.dispatchEvent(new Event(OPERATIONAL_RETRY_EVENT));
  };
  const ready=!recovery.required&&!!observation&&body.phase==='ready'&&body.authority===observation.authority;
- // Every tab tap runs a fresh check (about a second on the hosted preview). It draws the page's own quiet shape; only a
- // check still unresolved after STUCK_MS (or begun while a page change waits) shows its words and Refresh current view.
+ // While access is being checked, show the page's loading shape. A longer check shows Refresh current view.
  const [stuck,setStuck]=useState(false);
  useEffect(()=>{
   if(ready||body.phase==='hidden')return;
@@ -306,7 +314,7 @@ export function ScopedReadFrame({observation,children,unavailable,lang}:{observa
  // each main tab's loaded height (b-foundation.css, keyed by the sidebar entry that is the current page), and tablets and
  // desktop draw it too (owner-b-desktop.css treats the placeholder like Home's B screen). Its hero says "Loading…" to
  // assistive technology; the quiet section below shows only where no B screen does.
- if(checking)return <>{page}<div ref={hold} className="c-page c-page--narrow c-route-state c-route-state--checking" data-corp="">
+ if(checking)return <>{page}<div ref={hold} className="c-page c-page--narrow c-route-state c-route-state--checking" data-corp="" data-mobile-route-pending="">
   <BRouteLoading/>
   {stateSection}
  </div></>;
@@ -317,7 +325,8 @@ export function ScopedReadFrame({observation,children,unavailable,lang}:{observa
  // the older corporate card with a grey Try again; that copy is gone (the wrapper's class lets the desktop layer draw the
  // Direction B screen there, as it does for the placeholder).
  const offlineNow=typeof navigator!=='undefined'&&!navigator.onLine;
- return <>{page}<div ref={hold} className="c-page c-page--narrow c-route-state c-route-state--checking" data-corp="">
+ const waiting=body.phase!=='paused'&&!offlineNow&&!checkFailed;
+ return <>{page}<div ref={hold} className="c-page c-page--narrow c-route-state c-route-state--checking" data-corp="" data-mobile-route-pending={waiting?'':undefined}>
   <FrameStateScreen phase={body.phase} offline={offlineNow} checkFailed={checkFailed} lang={lang} onRetry={refreshCurrent}/>
  </div></>;
 }

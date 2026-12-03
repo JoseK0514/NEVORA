@@ -56,8 +56,6 @@
   html:is(:root, [data-theme]) body .app-shell[data-nv-corp] .mobile-nav .mobile-nav-link.active, html:is(:root, [data-theme]) body .app-shell[data-nv-corp] .mobile-nav .mobile-nav-link.active span { color: var(--b-teal) !important; font-weight: 600 !important; }
   /* Employees (Phase 6): the older phone layers draw a tinted pill behind the current tab; the boards show none. */
   html:is(:root, [data-theme]) body .app-shell[data-nv-corp] .mobile-nav .mobile-nav-link { background: none !important; box-shadow: none !important; }
-  html:is(:root, [data-theme]) body .app-shell[data-nv-corp] .mobile-nav .mobile-nav-link:has(> .mobile-nav-pending), html:is(:root, [data-theme]) body .app-shell[data-nv-corp] .mobile-nav .mobile-nav-link:has(> .mobile-nav-pending) span { color: var(--b-teal) !important; }
-  html:is(:root, [data-theme]) body .app-shell[data-nv-corp] .mobile-nav:has(.mobile-nav-pending) .mobile-nav-link.active:not(:has(> .mobile-nav-pending)), html:is(:root, [data-theme]) body .app-shell[data-nv-corp] .mobile-nav:has(.mobile-nav-pending) .mobile-nav-link.active:not(:has(> .mobile-nav-pending)) span { color: var(--b-grey) !important; font-weight: 500 !important; }
   html:is(:root, [data-theme]) body .app-shell[data-nv-corp] .mobile-nav .u1-tab-badge { top: 2px !important; min-width: 18px !important; height: 18px !important; border-radius: 9px !important; background: #D92D20 !important; box-shadow: 0 0 0 2px #FFFFFF !important; font: 600 11px/18px Inter, sans-serif !important; }
 }
 /* The corporate avatar link lives in the phone header only. */

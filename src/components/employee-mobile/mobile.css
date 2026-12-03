@@ -215,8 +215,6 @@
   html body #employee-mobile.app-shell.nevora-portal[data-employee-mobile="true"]:is([data-employee-mobile-page="home"],[data-employee-mobile-page="schedule"]) .q-weekconf p { font-size:var(--em-size-support); line-height:var(--em-line-body); text-align:start; }
   html body #employee-mobile.app-shell.nevora-portal[data-employee-mobile="true"]:has(.q-page[data-q-sheet]) .mobile-nav { display:none; }
   html body #employee-mobile.app-shell.nevora-portal[data-employee-mobile="true"] .mobile-nav-pending { display:none; }
-  html body #employee-mobile.app-shell.nevora-portal[data-employee-mobile="true"][data-nv-e5] .mobile-nav .mobile-nav-link:has(.mobile-nav-pending) { color:var(--em-teal); background:var(--em-wash); }
-  html body #employee-mobile.app-shell.nevora-portal[data-employee-mobile="true"][data-nv-e5] .mobile-nav:has(.mobile-nav-pending) .mobile-nav-link.active:not(:has(.mobile-nav-pending)) { color:var(--em-muted); background:transparent; }
   html body #employee-mobile.app-shell.nevora-portal[data-employee-mobile="true"] .q-home__clock .employee-time-footer { border-color:var(--em-line); flex-wrap:wrap; gap:var(--em-space-3); }
   html body #employee-mobile.app-shell.nevora-portal[data-employee-mobile="true"] .q-home__clock .employee-time-footer :is(small,time) { color:var(--em-muted); font-size:var(--em-size-support); line-height:var(--em-line-body); }
   html body #employee-mobile.app-shell.nevora-portal[data-employee-mobile="true"] :is(.em-button,.q-bs--go,.q-home__retry .q-btn) { background:var(--em-teal); color:var(--em-on-action) !important; }
