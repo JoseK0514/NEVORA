@@ -9,7 +9,7 @@ import { CorpBody, CorpCard } from "@/components/corp/corp";
 import { PlanningWeekFields } from "@/components/workforce/planning-week";
 import { saveWorkspaceProfileAction } from "../actions";
 import { SettingsPageB } from "../settings-b";
-import { FieldB, SettingsFormB } from "../settings-b-form";
+import { FieldB, SettingsFormB, SettingsFormPendingB, SettingsPhoneSaveB } from "../settings-b-form";
 import { ReturnToNext } from "@/components/team/return-to-next";
 import { readPageLang } from "@/lib/i18n/page-lang.server";
 import { SETTINGS_COPY } from "../settings-copy";
@@ -29,7 +29,7 @@ export default async function WorkspacePage() {
   const otherZones = [...new Set([workspace.timeZone, ...Intl.supportedValuesOf("timeZone")])]
     .filter(zone => !commonZones.some(([common]) => zone === common)).sort();
   return (
-    <SettingsPageB title={t.companyProfile} lang={lang === "es" ? "es" : undefined} phoneRight={<button type="submit" form={FORM} className="c-setb-save">{t.save}</button>}>
+    <SettingsFormPendingB><SettingsPageB title={t.companyProfile} lang={lang === "es" ? "es" : undefined} phoneRight={<SettingsPhoneSaveB form={FORM} />}>
       <SettingsFormB id={FORM} action={saveWorkspaceProfileAction} label={t.companyProfile} successTitle={t.companyProfileSaved} showServerSuccess={false} saveOnChange
         reviewedUpdatedAt={workspace.updatedAt} messages={{ name: { missing: t.enterBusinessName } }}>
         <ReturnToNext />
@@ -47,6 +47,6 @@ export default async function WorkspacePage() {
             : <p className="c-note" role="alert">{words.calendarUnavailable}</p>}
         </CorpBody>
       </CorpCard>
-    </SettingsPageB>
+    </SettingsPageB></SettingsFormPendingB>
   );
 }
