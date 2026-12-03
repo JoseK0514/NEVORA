@@ -1,7 +1,7 @@
 import { createRuntime } from "./runtime";
 import { workerOnce } from "./worker";
 async function main() {
-  const runtime = createRuntime();
+  const runtime = createRuntime(process.env, "worker");
   try {
     if (process.argv[2] === "reconcile") {
       if (!runtime.billing) throw Error("billing_not_configured");
