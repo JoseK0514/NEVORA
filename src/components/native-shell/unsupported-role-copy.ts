@@ -13,7 +13,7 @@ export const unsupportedRoleCopy = {
     signOut: 'Sign out',
   },
   es: {
-    title: 'Usa NEVORA en tu navegador web',
+    title: 'Usa NEVORA en la web',
     firstRelease: {
       iOS: 'La primera versión de la app de NEVORA para iPhone es para empleados.',
       Android: 'La primera versión de la app móvil de NEVORA es para empleados.',
