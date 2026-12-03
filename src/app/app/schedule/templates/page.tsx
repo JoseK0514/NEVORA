@@ -35,8 +35,8 @@ import {
 /** Review B1 (NV-022): the page title in the tab and for screen readers. Review Nov 14 (AR-15): the page's own name, as in
  * the menus and its heading. */
 export const generateMetadata = async () => {
-  const words = reuseCopy[await readPageLang()];
-  return { title: firstReleaseEnabled() ? words.previous : words.title };
+  const lang = await readPageLang();
+  return { title: firstReleaseEnabled() ? scheduleWords(lang).page.copyPreviousWeek : reuseCopy[lang].title };
 };
 
 export default async function ScheduleTemplatesPage({
@@ -63,7 +63,7 @@ export default async function ScheduleTemplatesPage({
   const proof=await requireSessionMutationProof();
   let lang:ScheduleLang='en';try{lang=(await readPortalLanguage(proof)).language;}catch{/* English */}
   const reuse = reuseCopy[lang];
-  const t={...scheduleWords(lang).templates, title:first ? reuse.previous : reuse.title};
+  const t={...scheduleWords(lang).templates, title:first ? scheduleWords(lang).page.copyPreviousWeek : reuse.title};
   const weekLabel = weekRange(weekStart, lang);
   const rosterReturn = rosterReturnHref(params.rosterReturn);
   const schedule = rosterReturn ?? `/app/schedule?week=${weekStart}`;
