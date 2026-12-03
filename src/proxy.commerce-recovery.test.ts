@@ -71,6 +71,17 @@ it('keeps the exact recovery GET independent of commerce binding and avoids redi
   const write=await proxy(request('/app/billing',{accept:'text/html'},'POST'));
   expect(write?.status).toBe(503);expect(write!.headers.has('location')).toBe(false);
 });
+it.each([
+ '/pages/plans', '/pages/nevora-billing', '/pages/nevora-billing-return', '/pages/es-facturacion', '/pages/es-pago',
+ '/onboarding', '/onboarding/activate', '/onboarding/verify',
+])('keeps the public entry page %s available without company billing authority',async path=>{
+ rs.stubEnv('NEXT_PUBLIC_NEVORA_RELEASE_PROFILE','full');
+ const fetcher=authority('unavailable');
+ fixture.bind.mockRejectedValue(new Error('Synthetic binding unavailable'));
+ expect(await proxy(request(path,{accept:'text/html'}))).toBeUndefined();
+ expect(fixture.bind).not.toHaveBeenCalled();
+ expect(fetcher).not.toHaveBeenCalled();
+});
 it('redirects document binding failures as unavailable without exposing query data',async()=>{
   authority('restricted');
   fixture.bind.mockRejectedValue(new Error('Synthetic binding unavailable'));
