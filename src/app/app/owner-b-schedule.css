@@ -279,6 +279,10 @@
     :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b]:not([data-employee-mobile]) .c-sched .b-week .b-week__h > .b-week__label:not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6) { flex-direction: column !important; align-items: flex-start !important; gap: var(--b-space-4) !important; min-width: 0 !important; }
     :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b]:not([data-employee-mobile]) .c-sched .b-week .b-week__h > .b-week__label > .b-chip:not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6) { margin-left: 0 !important; }
   }
+  @media (max-width: 359px) {
+    /* A date range can wrap across months. Reserve both lines at the narrowest widths. */
+    .c-sched .b-week__date { min-block-size: 2lh; }
+  }
   @media (min-width: 768px) {
     :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b]:not([data-employee-mobile]) .c-sched .cm-roster .c-sched-week__nav .c-sched-week__arrow:not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6) { position: relative !important; width: 36px !important; height: 36px !important; }
     :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b]:not([data-employee-mobile]) .c-sched .cm-roster .c-sched-week__nav .c-sched-week__arrow:not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6)::after { content: "" !important; position: absolute !important; inset: -4px !important; border-radius: var(--b-radius-pill) !important; }
