@@ -36,10 +36,11 @@ export class ClockerPunchService {
    proof.device.workspaceId,proof.device.deviceId,proof.device.credentialVersion,
    proof.employeeId,proof.tokenHash,proof.pinVersion,proof.employeeUpdatedAt])).digest('hex');
  }
- private async guarded<T>(proof:ClockerIdentityProof,body:SqlStatement,captureCommandId?:string,photoCommandId?:string,commerce?:{policy:ClockerCommercePolicy;before?:SqlStatement[]}):Promise<T>{
+ private async guarded<T>(proof:ClockerIdentityProof,body:SqlStatement,captureCommandId?:string,photoCommandId?:string,commerce?:{policy:ClockerCommercePolicy;before?:SqlStatement[]},retryWorkspace?:{id:string;timeZone:string}):Promise<T>{
   this.context(proof);
   try{
    const workspace=await getWorkspace(this.executor);
+   if(retryWorkspace&&(workspace.id!==retryWorkspace.id||workspace.timeZone!==retryWorkspace.timeZone))throw new ClockerPunchError('UNAVAILABLE');
    const capture=captureCommandId?await prepareScheduleTransaction(proof,captureCommandId,workspace,this.executor):null;
    const guards=[...workspaceReadGuard(workspace),...(capture?.locks??[]),
     // Serialize this employee BEFORE taking device/session locks, preventing lock-order inversions.
@@ -47,7 +48,8 @@ export class ClockerPunchService {
     ...clockerIdentityWriteGuards(proof),
     ...(commerce?commerceDeadlineGuard(commerce.policy):[]),...(commerce?.before??[]),
    ];
-   const results=await this.executor.transaction([
+   let results:unknown[][];
+   try{results=await this.executor.transaction([
     ...guards,...(capture?.before??[]),body,...(capture?.after??[]),
     ...(this.options.photoEvidence&&photoCommandId&&commerce?.policy.mode!=='finish_shift'?[
      statement("SELECT set_config('nevora.clocker.photo_workspace',$1,true)",[proof.device.workspaceId]),
@@ -55,7 +57,17 @@ export class ClockerPunchService {
     ]:[]),
     // An operation may wait on a deeper time-entry lock. Expiry must roll back all writes.
     ...clockerIdentityWriteGuards(proof),...(commerce?commerceDeadlineGuard(commerce.policy):[]),...(capture?.cleanup??[]),
-   ]);
+   ]);}catch(error){
+    // This exact PostgreSQL guard failure aborts before any punch writes. A
+    // Company rename may race the snapshot; refresh once without changing the
+    // command, identity or commerce deadline. Never replay an uncertain commit.
+    if(!retryWorkspace&&error!==null&&typeof error==='object'&&
+     'code' in error&&error.code==='22P02'&&'message' in error&&
+     error.message==='invalid input syntax for type integer: "workspace_version_conflict"'){
+     return await this.guarded<T>(proof,body,captureCommandId,photoCommandId,commerce,workspace);
+    }
+    throw error;
+   }
    const row=results[guards.length+(capture?.before.length??0)]?.[0] as {value:T}|undefined;
    if(!row||!Object.hasOwn(row,'value'))throw new ClockerPunchError('UNAVAILABLE');
    return row.value;
