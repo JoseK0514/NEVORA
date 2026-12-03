@@ -12,6 +12,7 @@ import {QuietSheet, SheetCancel} from './quiet/quiet-sheet';
 import {AssignmentAddress} from "./employee-b/assignment-address";
 import {Dotted} from './employee-b/parts';
 import {usePortalLang} from '@/lib/i18n/portal-lang';
+import {firstReleaseEnabled} from '@/lib/first-release';
 import {employeeScheduleCopy} from './employee-schedule-copy';
 
 /* v5 Schedule (mockup E03): tapping a shift opens it as a sheet over the week: the shift in full, then the ways to
@@ -67,7 +68,7 @@ export function ShiftSheetRow({shift, href, closeHref, title, detail, initiallyO
         <div className="q-grp"><h2>{t.changeShift}</h2></div>
         <ul className="q-list" onClick={event => { if ((event.target as HTMLElement).closest('a')) setOpen(false); }}>
           {shift.canSwap ? <li><Link className="q-row q-row--one" href={`/app/exchange/swap?sourceShiftId=${id}`}><span className="q-row__ic" aria-hidden="true"><ArrowsLeftRightIcon weight="bold" className="q-ic"/></span><span className="q-rt"><b>{t.swapTeammate}</b></span><CaretRightIcon weight="bold" className="q-chev" aria-hidden="true"/></Link></li> : null}
-          {shift.canSwap ? <li><Link className="q-row q-row--one" href={`/app/exchange/swap?sourceShiftId=${id}&mode=cover`}><span className="q-row__ic" aria-hidden="true"><HandCoinsIcon weight="bold" className="q-ic"/></span><span className="q-rt"><b>{t.offerCover}</b></span><CaretRightIcon weight="bold" className="q-chev" aria-hidden="true"/></Link></li> : null}
+          {shift.canSwap && !firstReleaseEnabled() ? <li><Link className="q-row q-row--one" href={`/app/exchange/swap?sourceShiftId=${id}&mode=cover`}><span className="q-row__ic" aria-hidden="true"><HandCoinsIcon weight="bold" className="q-ic"/></span><span className="q-rt"><b>{t.offerCover}</b></span><CaretRightIcon weight="bold" className="q-chev" aria-hidden="true"/></Link></li> : null}
           {shift.canReport ? <li><Link className="q-row q-row--one q-row--danger" href={`/app/exchange/callout?shiftId=${id}`}><span className="q-row__ic" aria-hidden="true"><UserMinusIcon weight="bold" className="q-ic"/></span><span className="q-rt"><b>{t.cantWorkShift}</b></span><CaretRightIcon weight="bold" className="q-chev" aria-hidden="true"/></Link></li> : null}
         </ul>
         <p className="q-help">{t.staysYours}</p>
@@ -119,7 +120,7 @@ export function ShiftSheetCorpRow({shift, href, closeHref, lead, title, detail, 
         {shift.canSwap || shift.canReport ? <>
           <ul className="c-card c-rows c-sheet__actions" aria-label={t.changeShift} onClick={event => { if ((event.target as HTMLElement).closest('a')) setOpen(false); }}>
             {shift.canSwap ? <li><Link className="c-row c-row--one" href={`/app/exchange/swap?sourceShiftId=${id}`}><span className="c-row__icon" aria-hidden="true"><ArrowsLeftRightIcon className="c-ic" weight="bold"/></span><span className="c-row__main"><span className="c-row__title">{t.swapSomeone}</span></span><CaretRightIcon className="c-chev" weight="bold" aria-hidden="true"/></Link></li> : null}
-            {shift.canSwap ? <li><Link className="c-row c-row--one" href={`/app/exchange/swap?sourceShiftId=${id}&mode=cover`}><span className="c-row__icon" aria-hidden="true"><UserPlusIcon className="c-ic" weight="bold"/></span><span className="c-row__main"><span className="c-row__title">{t.offerForCover}</span></span><CaretRightIcon className="c-chev" weight="bold" aria-hidden="true"/></Link></li> : null}
+            {shift.canSwap && !firstReleaseEnabled() ? <li><Link className="c-row c-row--one" href={`/app/exchange/swap?sourceShiftId=${id}&mode=cover`}><span className="c-row__icon" aria-hidden="true"><UserPlusIcon className="c-ic" weight="bold"/></span><span className="c-row__main"><span className="c-row__title">{t.offerForCover}</span></span><CaretRightIcon className="c-chev" weight="bold" aria-hidden="true"/></Link></li> : null}
             {shift.canReport ? <li><Link className="c-row c-row--danger" href={`/app/exchange/callout?shiftId=${id}`}><span className="c-row__icon" aria-hidden="true"><UserMinusIcon className="c-ic" weight="bold"/></span><span className="c-row__main"><span className="c-row__title">{t.iCantWork}</span><span className="c-row__detail"><span>{t.tellsManager}</span></span></span><CaretRightIcon className="c-chev" weight="bold" aria-hidden="true"/></Link></li> : null}
           </ul>
           {/* Employee desktop (Nov 8, 2026): the panel says what changing it means; shown only there (employee-b-desktop.css). */}

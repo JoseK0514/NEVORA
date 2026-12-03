@@ -1,7 +1,7 @@
 import * as rstestOriginal0 from "@/lib/workspace-presentation/service" with { rstest: 'importActual' };
 import {createElement,type ComponentProps} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {beforeEach,expect,it,rs} from '@rstest/core';
+import {afterEach,beforeEach,expect,it,rs} from '@rstest/core';
 import type {ExchangeShift} from '../../../../lib/data/exchanges';
 import SwapPage from './page';
 import {SwapPageContent} from '../../../../components/swap-page-content';
@@ -24,6 +24,7 @@ rs.mock('@/lib/data/shift-change-snapshot',()=>({readShiftChangeTerms:async(_pro
 function material(s:ExchangeShift){return {timeZone:s.timeZone,termsRevision:s.termsRevision,shiftId:s.id,scheduleId:s.scheduleId,employeeId:s.employeeId,locationId:s.locationId,weekStart:s.weekStart,date:s.date,startTime:s.startTime,endTime:s.endTime,positionId:s.positionId??null,isDesignatedLead:!!s.isDesignatedLead,assignmentEpisodeId:s.assignmentEpisodeId};}
 beforeEach(()=>{state.source={timeZone:'America/Puerto_Rico',termsRevision:1,assignmentEpisodeId:'episode-source',id:'source',scheduleId:'schedule',employeeId:'self',employeeName:'Fictional Employee',locationId:'loc',locationName:'North',weekStart:'2035-10-01',date:'2035-10-03',startTime:'08:00',endTime:'16:00',positionId:'cashier',positionName:'Cashier',isDesignatedLead:true};state.target={...state.source,id:'target',assignmentEpisodeId:'episode-target',employeeId:'other',employeeName:'Fictional Partner',date:'2035-10-04',startTime:'10:00',endTime:'18:00'};state.sourceChange={};state.targetChange={};state.sourceFingerprintChange=false;});
 const render=async(mode?:string)=>renderToStaticMarkup(await SwapPage({searchParams:Promise.resolve({sourceShiftId:'source',...(mode?{mode}:{})})}));
+afterEach(()=>{rs.unstubAllEnvs();});
 it('unchanged displayed assignments are bound to reviewed source and target without a default consent',async()=>{const result=await render();expect(result).toContain('value="v1:source"');expect(result).toContain('Cashier');expect(result).toContain('Fictional Partner');expect(result).toContain('Send swap request');expect(result).not.toContain('name="targetTermsFingerprint"');});
 it.each([{timeZone:'America/New_York'},{termsRevision:2},{assignmentEpisodeId:'new-episode'},{startTime:'12:00',endTime:'20:00'},{locationId:'replacement-location'},{positionId:'replacement-position'},{employeeId:'replacement-owner'}])('source material change refuses the undisplayed assignment: %j',async sourceChange=>{state.sourceChange=sourceChange;await expect(render()).rejects.toThrow('error=EXCHANGE_CHANGED');});
 it.each([{timeZone:'America/New_York'},{termsRevision:2},{assignmentEpisodeId:'new-episode'},{startTime:'12:00',endTime:'20:00'},{locationId:'replacement-location'},{positionId:'replacement-position'},{employeeId:'replacement-owner'}])('target material change excludes that undisplayed replacement: %j',async targetChange=>{state.targetChange=targetChange;const result=await render();expect(result).not.toContain('<form');expect(result).not.toContain('Fictional Partner');expect(result).toContain('No shifts to swap');});
@@ -50,6 +51,16 @@ it('keeps explicit selection and a safe coverage path when there are no targets'
   expect(empty).toContain('value="OFFER_COVERAGE"');
   expect(empty).toContain('Offer for cover');
   expect(empty).not.toContain('/app/exchange/callout');
+});
+
+it('first release redirects an old cover link and shows only the swap path', async () => {
+  rs.stubEnv('NEXT_PUBLIC_NEVORA_RELEASE_PROFILE', 'first');
+  await expect(render('cover')).rejects.toThrow('redirect:/app/schedule?week=2035-10-01&day=2035-10-03&shift=source');
+  expect(await render()).toContain('value="PROPOSE_SWAP"');
+  state.target = null;
+  const empty = await render();
+  expect(empty).toContain('No shifts to swap');
+  expect(empty).not.toMatch(/OFFER_COVERAGE|Offer for cover|mode=cover/);
 });
 
 rs.mock('@/lib/data/shift-changes',()=>({readShiftChangeAvailability:async()=>state.refuse?{allowed:false,notice:state.refuse}:{allowed:true,notice:null}}));

@@ -4,6 +4,7 @@
  * turno, No puedo trabajar). English is word for word what these screens said before the table. */
 import type {EmployeeScheduleState} from '../lib/data/employee-schedule';
 import {unpublishedNote} from '../lib/publication-note';
+import {firstReleaseEnabled} from '../lib/first-release';
 
 export type ScheduleLang = 'en' | 'es';
 
@@ -158,5 +159,16 @@ const es: typeof en = {
 
 export type ScheduleCopy = typeof en;
 export const EMPLOYEE_SCHEDULE_COPY: Record<ScheduleLang, ScheduleCopy> = {en, es};
-export const employeeScheduleCopy = (lang: ScheduleLang = 'en'): ScheduleCopy => EMPLOYEE_SCHEDULE_COPY[lang];
+export function employeeScheduleCopy(lang: ScheduleLang = 'en'): ScheduleCopy {
+  const copy = EMPLOYEE_SCHEDULE_COPY[lang];
+  if (!firstReleaseEnabled()) return copy;
+  const openShiftHint = lang === 'es' ? 'Aquí verás los turnos que puedes tomar.' : 'Shifts you can pick up appear here.';
+  return {
+    ...copy,
+    teamOffers: copy.openShifts,
+    noOpen: lang === 'es' ? 'No hay turnos disponibles ahora' : 'No open shifts right now',
+    offersShow: openShiftHint,
+    offersShowUp: openShiftHint,
+  };
+}
 export const SCHEDULE_LOCALE: Record<ScheduleLang, string> = {en: 'en-US', es: 'es-PR'};

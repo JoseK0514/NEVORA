@@ -1,4 +1,5 @@
 import {approvalAvailability, type ApprovalPolicy} from '../shift-changes/availability-policy';
+import {firstReleaseEnabled} from '../first-release';
 import {
   readShiftChangeCompany,
   shiftChangeCompanyStatements,
@@ -104,6 +105,7 @@ type Plan = {
   sourceType: 'EXCHANGE' | 'CALLOUT';
 };
 function planCommand(s: CommandSnapshot, c: ShiftChangeCommand): Plan | ShiftChangeResult {
+  if (c.kind === 'OFFER_COVERAGE' && firstReleaseEnabled()) return unavailable;
   const actor = s.actor.employee,
     manager = ['OWNER', 'MANAGER'].includes(actor.role),
     w = s.facts.workspace;

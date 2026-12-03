@@ -1,4 +1,5 @@
 import { withSpanishHourArticle } from '@/lib/i18n/spanish-clock-time';
+import { firstReleaseEnabled } from '@/lib/first-release';
 import { copy as approvedTimeB } from './time-b-copy';
 import { copy as approvedPayB } from './pay-b-copy';
 
@@ -209,4 +210,14 @@ const words = {
 } as const;
 export type WorkCopy = {[K in keyof typeof words.en]: (typeof words.en)[K] extends (...args: infer A) => string ? (...args: A) => string : string};
 export const WORK_COPY: Record<WorkLang, WorkCopy> = words;
-export const workCopy = (lang: WorkLang = 'en'): WorkCopy => WORK_COPY[lang];
+export function workCopy(lang: WorkLang = 'en'): WorkCopy {
+  const copy = WORK_COPY[lang];
+  if (!firstReleaseEnabled()) return copy;
+  return {
+    ...copy,
+    openToPickUp: count => lang === 'es'
+      ? `${count} ${count === 1 ? 'turno disponible' : 'turnos disponibles'}`
+      : `${count} open ${count === 1 ? 'shift' : 'shifts'}`,
+    youCanPickUp: lang === 'es' ? 'Turnos disponibles' : 'Open shifts',
+  };
+}

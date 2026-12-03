@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "date": "2026-12-03",
   "scope": "Development web source only. Module availability and hosted services require separate acceptance. Native and production deployment are separate.",
-  "sourceSha": "bfa8075c40a1e1a64e5ee5c104bbb8e803e74917",
-  "applicationHash": "ff9166fb0b40ce437a702c0bb41d11879d2d55ef6b87b7d46897f8c6e3240d0c",
+  "sourceSha": "107bfdba412d4c75bbba0918c09809e94098c127",
+  "applicationHash": "9410c876bdbb9812f9f1c3fec81b124f6d497c01a2367c6c653f19d04718ae3a",
   "sourceIndex": {
     "path": "docs/guides/web/sources.json",
     "sha256": "11e7e3865b4f123805c664967ef91d2e050caa3e85fe0fbfe6000a7842176b56"
@@ -79,7 +79,7 @@
         },
         {
           "path": "src/app/app/help/page.tsx",
-          "sha256": "f41ac9ca210ed7513b3e64cac27ae1a01862d22a28ee2f6f13b0f84d93c6d5ce"
+          "sha256": "8cbaa6d9230ba0e88bfe9679bbc95bc87165439d2e32f5c9993c349fb68877d6"
         },
         {
           "path": "src/lib/onboarding/admission.server.ts",
@@ -264,7 +264,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/owner.pdf",
-        "sha256": "7e12d3b82000d34c4f12177debc72ab87db8da5d84e04e51ee27a2d68397067f",
+        "sha256": "2c00eba62c67200cf7efd1ee77430cb5ea0df37d85c86fc1872da6298a09eedf",
         "pageCount": 11
       }
     },
@@ -399,7 +399,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/manager-lead.pdf",
-        "sha256": "08f735f0f4a2dbe9b782ce3cc41ad18f9890afd169c990e4bb8c755ed7f5a3e5",
+        "sha256": "7ea9b0f0dfcefbc55f2f08aa336c02a9ddb73214bfae424a16c20e483fc93080",
         "pageCount": 5
       }
     },
@@ -429,7 +429,7 @@
         },
         {
           "path": "src/app/app/availability/page.tsx",
-          "sha256": "0fa92cb811251eb20a313157017725e2856722fe34887cebb483c7807cf4ceb9"
+          "sha256": "d8ebe1e2d3f324ed414d7e46bcc3e28b48e5f3ce9765ccc50aad85296e646846"
         },
         {
           "path": "src/app/app/requests/hub/page.tsx",
@@ -445,7 +445,7 @@
         },
         {
           "path": "src/app/app/exchange/swap/page.tsx",
-          "sha256": "f3e0fc3d840c62d4e03f457a8387358896d334d7348bb9bd85ac551465355985"
+          "sha256": "76edb6f965c56c44949d44e8d5148c3de42bfa1d9284842ab870822e6d9760dd"
         },
         {
           "path": "src/app/app/exchange/callout/page.tsx",
@@ -477,7 +477,7 @@
         },
         {
           "path": "src/app/app/help/page.tsx",
-          "sha256": "f41ac9ca210ed7513b3e64cac27ae1a01862d22a28ee2f6f13b0f84d93c6d5ce"
+          "sha256": "8cbaa6d9230ba0e88bfe9679bbc95bc87165439d2e32f5c9993c349fb68877d6"
         },
         {
           "path": "docs/handoffs/2026-11-16-backend-phase5-claude-contract-index.json",
@@ -518,7 +518,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/employee.pdf",
-        "sha256": "423ad4e2246ed8b0e61b69174dcc3e186bc42e99336c03eb78d5463327066b28",
+        "sha256": "e74056062312ca0b3f623160b166f6f29b552f36a0a7eb250424e62a67a2365e",
         "pageCount": 4
       }
     },
@@ -693,7 +693,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/rondo.pdf",
-        "sha256": "9f1cdad5fcd82e5ae3187773739cdbdc1a3f9af2513cb8a5f5a3aacffe54749c",
+        "sha256": "4a15e73700f3cccc3644ef978fc22569017e216dbf6f68a0c261859419e69082",
         "pageCount": 5
       }
     },
@@ -956,7 +956,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/developer.pdf",
-        "sha256": "419bec6695c7373e05c1a6bce5528374d6a68328264a8e96e831dc5d52595454",
+        "sha256": "cc2e6d7077f2f3006372ad2904473a9392c60f6b3886511435e1a17412fedd62",
         "pageCount": 7
       }
     },
@@ -1159,7 +1159,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/operations.pdf",
-        "sha256": "8b9c830eb5bfc15ed970c2fb15f6816751a95502cb100145f893d70f29b4ac69",
+        "sha256": "aabbc89bf9057c16512c6515d09db3c804a4080d790e59ef7d0af106c14f5af4",
         "pageCount": 7
       }
     }

@@ -10,6 +10,7 @@ import { payrollFeatureEnabled, readPayrollCapabilities } from "@/lib/payroll/se
 import { readOperationalAuthority } from "@/lib/company-access/operational-scope.server";
 import { currentBrand } from "@/lib/workspace-presentation/current.server";
 import { pathEnabled } from "@/lib/workspace-presentation/modules";
+import { firstReleaseEnabled } from "@/lib/first-release";
 import { SUPPORT, SUPPORT_EMAIL, policiesVisible, type Block } from "@/lib/legal/policies";
 import { BlockView } from "@/components/legal/legal-document";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/ssr/CaretDown";
@@ -84,7 +85,7 @@ async function howTo(role: UserRole, proof: SessionMutationProof, t: Words): Pro
     return [
       { href: "/app/schedule", title: t.confirmSchedule, icon: <CalendarCheckIcon weight="bold" /> },
       ...(open("/app/requests") ? [{ href: "/app/requests?tab=new", title: t.askTimeOff, icon: <CalendarMinusIcon weight="bold" /> }] : []),
-      ...(open("/app/exchange") ? [{ href: "/app/schedule?intent=swap", title: t.swapShift, icon: <ArrowsLeftRightIcon weight="bold" /> }] : []),
+      ...(open("/app/exchange") ? [{ href: "/app/schedule?intent=swap", title: firstReleaseEnabled() ? t.swapOnly : t.swapShift, icon: <ArrowsLeftRightIcon weight="bold" /> }] : []),
       { href: "/app/my-time?view=corrections&edit=new", title: t.fixPunch, icon: <PencilSimpleIcon weight="bold" /> },
       ...(has.has("/app/my-pay") ? [{ href: "/app/my-pay", title: t.seePay, icon: <ReceiptIcon weight="bold" /> }] : []),
     ];
