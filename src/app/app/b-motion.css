@@ -210,11 +210,11 @@
    * opacity only, no travel, no scale. Exits stay immediate, so nothing ever waits on a fade. A dragged sheet still follows
    * the finger: only opacity transitions here, so its inline transform applies at once. Decided Nov 17, 2026. */
   @media (prefers-reduced-motion: reduce) {
-    html body .app-shell[data-nv-b] :is(dialog:is(.q-sheet, .cm-sheet, .pk-dialog, .wc-dialog, .command-finder)[open]:not([data-closing]), :is(.nevora-action-menu-popover, #manager-more-navigation, .employee-more-navigation, .cm-insights__menu, .portal-device-settings):popover-open),
+    html body .app-shell[data-nv-b] :is(dialog:is(.q-sheet, .cm-sheet, .pk-dialog, .wc-dialog, .command-finder)[open]:not([data-closing]), :is(#manager-more-navigation, .employee-more-navigation, .cm-insights__menu, .portal-device-settings):popover-open),
     html body .app-shell[data-nv-b] :is(dialog:is(.q-sheet, .cm-sheet, .pk-dialog, .wc-dialog, .command-finder)[open]:not([data-closing]), :is(.nevora-action-menu-popover, #manager-more-navigation, .employee-more-navigation):popover-open)::backdrop,
     html body .app-shell[data-nv-b] :is(.nevora-toast, .c-offline, .b-hero .b-offline):not([data-leaving]) { transition: opacity var(--b-dur-hover) linear !important; animation: none !important; }
     @starting-style {
-      html body .app-shell[data-nv-b] :is(dialog:is(.q-sheet, .cm-sheet, .pk-dialog, .wc-dialog, .command-finder)[open]:not([data-closing]), :is(.nevora-action-menu-popover, #manager-more-navigation, .employee-more-navigation, .cm-insights__menu, .portal-device-settings):popover-open),
+      html body .app-shell[data-nv-b] :is(dialog:is(.q-sheet, .cm-sheet, .pk-dialog, .wc-dialog, .command-finder)[open]:not([data-closing]), :is(#manager-more-navigation, .employee-more-navigation, .cm-insights__menu, .portal-device-settings):popover-open),
       html body .app-shell[data-nv-b] :is(dialog:is(.q-sheet, .cm-sheet, .pk-dialog, .wc-dialog, .command-finder)[open]:not([data-closing]), :is(.nevora-action-menu-popover, #manager-more-navigation, .employee-more-navigation):popover-open)::backdrop,
       html body .app-shell[data-nv-b] :is(.nevora-toast, .c-offline, .b-hero .b-offline):not([data-leaving]) { opacity: 0 !important; }
     }
