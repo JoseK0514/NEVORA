@@ -320,9 +320,11 @@ export function CorpFixTime({snapshot,basis,edit,draft,onDraft,operation,isActiv
  const zone=snapshot.timeZone,info=resolveHoursEdit(snapshot,edit),readyDraft=draft??(info?initialHoursDraft(info,basis,zone,snapshot.locations):null);
  const [error,setError]=useState<{field:keyof HoursDraft;message:string}|null>(null),[blank,setBlank]=useState<(keyof HoursDraft)[]>([]),uid=useId(),errorId=uid+'error',formId=uid+'form',whatId=uid+'what',form=useRef<HTMLFormElement>(null),receipt=useRef<HTMLHeadingElement>(null),receiptB=useRef<HTMLHeadingElement>(null);
  const pending=operation.pending,uncertain=operation.uncertain,recorded=isActive&&operation.result?.status==='recorded',locked=pending||uncertain||recorded||otherPending,stale=!!readyDraft&&readyDraft.basis!==basis;
+ const submissionStatus=<span className="b-sr" role="status">{isActive && (pending ? t.sendingRequest : uncertain ? t.couldntConfirm : '')}</span>;
  // The receipt's heading takes focus: the phone screen's when it shows, else the corporate one.
  useEffect(()=>{if(recorded)(receiptB.current?.getClientRects().length?receiptB.current:receipt.current)?.focus();},[recorded]);
  if(recorded&&operation.result?.status==='recorded')return <>
+  {submissionStatus}
   <FixRecordedB requestId={operation.result.requestId} onReset={onReset} heading={receiptB}/>
   <CorpHoursSheetHead cancel={cancel} cancelLabel={t.close}/>
   <CorpCard ariaLabel={t.result}><CorpBody>
@@ -331,15 +333,16 @@ export function CorpFixTime({snapshot,basis,edit,draft,onDraft,operation,isActiv
   </CorpBody></CorpCard>
  </>;
  if(isActive&&(pending||uncertain))return <>
+  {submissionStatus}
   <FixPendingB pending={pending} onRetry={onRetry}/>
   <CorpHoursSheetHead cancel={cancel}/>
   <CorpCard ariaLabel={t.status}><CorpBody>
    <h2 className="c-big">{pending?t.checkingRequest:t.checkEarlier}</h2>
    <span className="c-line2">{pending?t.checkingWhether:t.couldntConfirm}</span>
-   {uncertain?<CorpButton kind="secondary" full onClick={onRetry}>{t.checkStatus}</CorpButton>:<span className="c-line3" role="status">{t.sendingRequest}</span>}
+   {uncertain?<CorpButton kind="secondary" full onClick={onRetry}>{t.checkStatus}</CorpButton>:<span className="c-line3">{t.sendingRequest}</span>}
   </CorpBody></CorpCard>
  </>;
- if(!info||!readyDraft)return <><CorpHoursSheetHead cancel={cancel}/><CorpHoursUnavailable message={t.cantFix} onRefresh={onRefresh}/></>;
+ if(!info||!readyDraft)return <>{submissionStatus}<CorpHoursSheetHead cancel={cancel}/><CorpHoursUnavailable message={t.cantFix} onRefresh={onRefresh}/></>;
  const missing=info.kind==='MISSING_ENTRY',unconfirmed=!missing&&info.context.state!=='confirmed';
  const change=(patch:Partial<HoursDraft>)=>{setError(null);setBlank(current=>current.filter(field=>!(field in patch)));const next={...readyDraft,...patch};
   // One Day field: an end earlier than the start is the next morning (overnight on the start day).
@@ -373,6 +376,7 @@ export function CorpFixTime({snapshot,basis,edit,draft,onDraft,operation,isActiv
  // Upscale S14: Send stays grey (aria-disabled) until the proposal is complete; pressing it then says what is missing.
  const complete=!!buildHoursProposal(readyDraft,info,PROBE_ID,zone).payload&&(!missing||snapshot.locations.some(l=>l.id===readyDraft.locationId));
  return <>
+  {submissionStatus}
   {/* Phones: the hero over one white card holding this same form (time.css), with Send at its foot; the sheet bar is hidden there. */}
   <HoursBScreen sub={options.length>1?null:edit==='new'?t.subMissed:t.subChange}/>
   <CorpHoursSheetHead cancel={cancel} send={<button type="submit" form={formId} disabled={disabled} aria-disabled={!disabled&&!complete?true:undefined}>{pending?t.sending:t.send}</button>}/>

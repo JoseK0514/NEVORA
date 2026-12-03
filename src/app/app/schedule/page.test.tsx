@@ -691,3 +691,30 @@ it.each(['00:00','08:00'])('default shift board exposes released requests with a
  }
  expect(renderedLinks(await page({location:'west'}),'/app/exchange')).toHaveLength(0);
 });
+it('keeps a closed unfilled release visible and opens its exact shift to arrange coverage', async () => {
+ twoPublished();
+ f.shifts = [];
+ releasedCoverage('main', 'closed-release', 'closed-request');
+ // The management coverage read only returns active requests.
+ coverFixture.rows = [];
+ boardFixture.windows = [{locationId:'main', dayOfWeek:1, startTime:'00:00', endTime:'24:00', minimumStaff:1}];
+ f.dashboard = {gaps:[staffingGap('main')]};
+ const cases: Record<string, string>[] = [{}, {by:'person'}, {day:'2026-10-05'}];
+ for (const params of cases) {
+  const output = await page(params);
+  expect(renderedLinks(output,'/app/schedule/edit').some(link=>link.searchParams.get('shiftId')==='closed-release')).toBe(true);
+  expect(renderedLinks(output,'/app/exchange')).toHaveLength(0);
+ }
+ expect(renderedLinks(await page({location:'west'}),'/app/schedule/edit').some(link=>link.searchParams.get('shiftId')==='closed-release')).toBe(false);
+});
+it('links a claimed release to management review while the replacement is pending', async () => {
+ twoPublished();
+ f.shifts = [];
+ releasedCoverage('main', 'claimed-release', 'waiting-request');
+ coverFixture.rows[0].status = 'MANAGER_PENDING';
+ const output = await page({by:'person'});
+ expect(renderedLinks(output,'/app/exchange').some(link=>
+  link.searchParams.get('tab')==='pending' && link.searchParams.get('requestId')==='waiting-request',
+ )).toBe(true);
+ expect(renderedLinks(output,'/app/schedule/edit').some(link=>link.searchParams.get('shiftId')==='claimed-release')).toBe(false);
+});

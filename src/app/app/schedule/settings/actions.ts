@@ -262,5 +262,7 @@ export async function saveShiftChangePolicyAction(data:FormData):Promise<import(
  const input=parseWorkflowPolicyForm(data);if(!input)return {status:'invalid',fieldErrors:[{field:'mode',message:'Review approval mode and whole-number deadlines. Blank is unknown; completion advance must not exceed submission advance.'}]};
  const proof=await requireSessionMutationProof();if(proof.employee.role!=='OWNER')return {status:'invalid',fieldErrors:[{field:'authorization',message:'Only an active Owner can save this policy.'}]};
  const result=await saveShiftChangePolicy({...input,proof},neonNotificationExecutor());
- if(result.status==='saved'){revalidatePath('/app/schedule/settings');revalidatePath('/app/exchange');revalidatePath('/app');}return result;
+ // These session-scoped reads are dynamic. Return the write receipt without invalidating the active form;
+ // its scoped read renewal refreshes the server summary while the client retains the receipt.
+ return result;
 }

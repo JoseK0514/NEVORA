@@ -311,10 +311,10 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
   // ---------- Corporate phone (board G-O-Schedule): a week card, then the chosen day as a card ----------
   // `state` (the grid only): the week's state rides inside the stepper, so it sits beside the week it describes (TB-018).
   const weekNav = (state?: ReactNode) => corp ? <span className="c-sched-week__nav">
-    <NavigationLink scroll={false} intent="full" className="c-sched-week__arrow" href={corp.previousHref} aria-label={t.previousWeek}><CaretLeftIcon className="c-ic c-ic--s" weight="bold" aria-hidden="true" /></NavigationLink>
+    <NavigationLink scroll={false} intent="full" className="c-sched-week__arrow" href={corp.previousHref} data-week-navigation="previous" aria-label={t.previousWeek}><CaretLeftIcon className="c-ic c-ic--s" weight="bold" aria-hidden="true" /></NavigationLink>
     <span className="c-sched-week__label">{corp.weekLabel}</span>
-    <NavigationLink scroll={false} intent="full" className="c-sched-week__arrow" href={corp.nextHref} aria-label={t.nextWeek}><CaretRightIcon className="c-ic c-ic--s" weight="bold" aria-hidden="true" /></NavigationLink>
-    {corp.todayHref ? <NavigationLink scroll={false} intent="full" className="c-sched-week__today" href={corp.todayHref} aria-label={t.goToThisWeek}>{t.today}</NavigationLink> : null}
+    <NavigationLink scroll={false} intent="full" className="c-sched-week__arrow" href={corp.nextHref} data-week-navigation="next" aria-label={t.nextWeek}><CaretRightIcon className="c-ic c-ic--s" weight="bold" aria-hidden="true" /></NavigationLink>
+    {corp.todayHref ? <NavigationLink scroll={false} intent="full" className="c-sched-week__today" href={corp.todayHref} data-week-navigation="today" aria-label={t.goToThisWeek}>{t.today}</NavigationLink> : null}
     {state}
   </span> : null;
   // Phones and tablets: the week card. Desktop (R11) moves the same bar into the grid's card, so this card hides there.
@@ -633,9 +633,9 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
         {/* Premium pass FA (final verification A #11, B #7): the dates and their state are one block, so at 320px "Published"
           * drops under the dates and the arrows keep the dates' row (they fell to a row of their own). */}
         <div className="b-week__h"><span className="b-week__label"><span className="b-week__date">{corp.weekLabel}</span>{b.weekState ? <span className={`b-chip b-chip--${b.weekState.tone}`} data-icon={b.weekState.tone === "ok" ? "check" : undefined}>{b.weekState.tone === "ok" ? <CheckIcon weight="bold" aria-hidden="true" /> : null}{b.weekState.text}</span> : null}</span>
-          <span>{corp.todayHref ? <NavigationLink scroll={false} intent="full" className="b-btn b-btn--glass" href={corp.todayHref} aria-label={t.goToThisWeek}>{t.today}</NavigationLink> : null}
-            <NavigationLink scroll={false} intent="full" className="b-week__arrow" href={corp.previousHref} aria-label={t.previousWeek}><CaretLeftIcon size={18} weight="bold" aria-hidden="true" /></NavigationLink>
-            <NavigationLink scroll={false} intent="full" className="b-week__arrow" href={corp.nextHref} aria-label={t.nextWeek}><CaretRightIcon size={18} weight="bold" aria-hidden="true" /></NavigationLink></span></div>
+          <span>{corp.todayHref ? <NavigationLink scroll={false} intent="full" className="b-btn b-btn--glass" href={corp.todayHref} data-week-navigation="today" aria-label={t.goToThisWeek}>{t.today}</NavigationLink> : null}
+            <NavigationLink scroll={false} intent="full" className="b-week__arrow" href={corp.previousHref} data-week-navigation="previous" aria-label={t.previousWeek}><CaretLeftIcon size={18} weight="bold" aria-hidden="true" /></NavigationLink>
+            <NavigationLink scroll={false} intent="full" className="b-week__arrow" href={corp.nextHref} data-week-navigation="next" aria-label={t.nextWeek}><CaretRightIcon size={18} weight="bold" aria-hidden="true" /></NavigationLink></span></div>
         <div className="b-week__days" role="group" aria-label={t.scheduleDay}>{dates.map(date => {
           // Dec 2, 2026 (Jose): the day's total is the shifts people work; open shifts are the mark and their own count.
           const shifts = shiftsOn(date).length, total = shifts, open = phoneCoverage.reduce((count, row) => count + (row.date === date ? row.open : 0), 0);
@@ -670,7 +670,7 @@ export function ManagerWeeklyRoster({ repairEmployeeId, employees, dates, today,
     </BStack>
   </BScreen> : null;
 
-  return <>{bScreen}<section className="cm-roster manager-issue-target" id={reviewDay ? undefined : "schedule-review"} tabIndex={-1} aria-labelledby="cm-roster-title">
+  return <>{bScreen}<section className="cm-roster manager-issue-target" data-roster-week={dates[0]} id={reviewDay ? undefined : "schedule-review"} tabIndex={-1} aria-labelledby="cm-roster-title">
     <h2 className="sr-only" id="cm-roster-title">{t.teamSchedule}</h2>
     {corp ? corpWeek : <div className="cm-sched-phone">{weekStrip}</div>}
     {/* The page's controls and notices arrive as server-built elements; a fragment each keeps React's list check quiet. */}

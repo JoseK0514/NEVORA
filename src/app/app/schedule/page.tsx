@@ -33,6 +33,7 @@ import { isManagementAuthorizationError } from "@/lib/data/management-session";
 
 import { CorpButtonLink, CorpCard, CorpNote, CorpPage, CorpRow, CorpRows, CorpTitle } from "@/components/corp/corp";
 import { FocusOnArrival } from "@/components/kit/focus-on-arrival";
+import { ScheduleWeekNavigation } from "@/components/schedule-week-navigation";
 import { ManagerWeeklyRoster, type RosterOpenShift } from "@/components/manager-weekly-roster";
 import { LeaveRepairNote, LeaveRepairProvider } from "@/components/leave-staffing/repair-note";
 import { readWeeklyApprovedAbsences } from "@/lib/data/weekly-approved-absences.server";
@@ -400,7 +401,7 @@ export default async function SchedulePage({
     first ? [] : requireSessionMutationProof().then(proof => listScheduleTemplates(proof)).catch(() => []),
     // Audit F-03 (Dec 3, 2026): shifts whose can't-work report was approved and still need cover (Requests › Open cover).
     // A failed read retains the roster and shows an unavailable notice.
-    Promise.resolve().then(() => listManagementCoverage(weekStart)).catch(() => null),
+    Promise.resolve().then(() => listManagementCoverage(weekStart, true)).catch(() => null),
   ]);
   const pending = pendingRead?.state === "ready" && pendingRead.data.hasPendingChanges ? pendingRead.data : null;
   // Every held shift (no list cap), so each edited row says Changed however many there are.
@@ -449,28 +450,34 @@ export default async function SchedulePage({
     gapLocations.set(item.id, locationId);
     return [{ id: item.id, date, startTime, endTime, location: locations.find(location => location.id === locationId)?.shortName ?? "", href: item.href, openPlaces: item.openPlaces }];
   });
-  // Only a current, visible published release proves that an open request is a vacancy.
-  // Replace one staffing place at the exact location/time with its request link, retaining
-  // the remaining staffing demand and every independent released assignment.
-  const released = new Map(visibleShifts.filter(shift => shift.scheduleStatus === "PUBLISHED" && shift.isCalloutApproved).map(shift => [shift.id, shift]));
-  const represented = new Set<string>();
+  // The published release marks a vacancy even when its open-cover request is
+  // closed. Match active requests to the current assignment before linking them.
+  const released = new Map(visibleShifts.filter(shift =>
+    shift.scheduleStatus === "PUBLISHED" && shift.isCalloutApproved && dates.includes(shift.date),
+  ).map(shift => [shift.id, shift]));
+  const activeCoverLinks = new Map<string, string>();
   for (const cover of openCover ?? []) {
     const shift = cover.sourceShift;
     const current = released.get(shift.id);
-    if (cover.kind !== "COVERAGE" || cover.status !== "OPEN" || !current || represented.has(shift.id)
+    if (cover.kind !== "COVERAGE" || !["OPEN", "MANAGER_PENDING"].includes(cover.status) || !current || activeCoverLinks.has(shift.id)
       || current.employeeId !== shift.employeeId || current.locationId !== shift.locationId || current.date !== shift.date
-      || current.startTime.slice(0, 5) !== shift.startTime.slice(0, 5) || current.endTime.slice(0, 5) !== shift.endTime.slice(0, 5)
-      || !dates.includes(shift.date) || (selectedLocation !== "all" && shift.locationId !== selectedLocation)) continue;
-    represented.add(shift.id);
-    const gap = openShifts.find(open => {
-      const link = new URL(open.href, "https://nevora.invalid");
-      return link.pathname === "/app/schedule/coverage" && gapLocations.get(open.id) === shift.locationId
-        && open.date === shift.date && open.startTime.slice(0, 5) === shift.startTime.slice(0, 5)
-        && open.endTime.slice(0, 5) === shift.endTime.slice(0, 5) && (open.openPlaces ?? 1) > 0;
-    });
+      || current.startTime.slice(0, 5) !== shift.startTime.slice(0, 5) || current.endTime.slice(0, 5) !== shift.endTime.slice(0, 5)) continue;
+    const tab = cover.status === "MANAGER_PENDING" ? "pending" : "coverage";
+    activeCoverLinks.set(shift.id, `/app/exchange?tab=${tab}&requestId=${encodeURIComponent(cover.id)}`);
+  }
+  for (const shift of released.values()) {
+    const gap = openShifts.find(open =>
+      gapLocations.get(open.id) === shift.locationId && open.date === shift.date
+      && open.startTime.slice(0, 5) === shift.startTime.slice(0, 5)
+      && open.endTime.slice(0, 5) === shift.endTime.slice(0, 5) && (open.openPlaces ?? 1) > 0,
+    );
     if (gap) gap.openPlaces = (gap.openPlaces ?? 1) - 1;
-    openShifts.push({ id: `cover-${cover.id}`, date: shift.date, startTime: shift.startTime, endTime: shift.endTime,
-      location: locations.find(location => location.id === shift.locationId)?.shortName ?? shift.locationName, href: `/app/exchange?tab=coverage&requestId=${encodeURIComponent(cover.id)}`, openPlaces: 1, releasedRequest: true });
+    openShifts.push({
+      id: `released-${shift.id}`, date: shift.date, startTime: shift.startTime, endTime: shift.endTime,
+      location: locations.find(location => location.id === shift.locationId)?.shortName ?? "",
+      href: activeCoverLinks.get(shift.id) ?? `/app/schedule/edit?shiftId=${encodeURIComponent(shift.id)}`,
+      openPlaces: 1, releasedRequest: true,
+    });
   }
   const remainingOpenShifts = openShifts.filter(open => open.openPlaces !== 0);
 
@@ -740,7 +747,7 @@ export default async function SchedulePage({
   if(!manager)return renderSchedule();
   const source=await withOperationalCompany(await requireSessionMutationProof(),renderSchedule);
   if(source.state==='unavailable')return <OperationalUnavailable lang={lang} title={t.unavailable} reason={source.reason}/>;
-  return <ScopedReadFrame observation={scopedObservation(source)}>{source.data}</ScopedReadFrame>;
+  return <ScheduleWeekNavigation><ScopedReadFrame observation={scopedObservation(source)}>{source.data}</ScopedReadFrame></ScheduleWeekNavigation>;
 }
 
 /** Whether this Manager holds Publish schedules at any location they manage. A refusal means no; other failures surface. */
