@@ -45,7 +45,9 @@ rs.mock('@/lib/data/employee-schedule',()=>({readEmployeeSchedule:async()=>({sta
 rs.mock('@/lib/auth/permissions',()=>({isManagerRole:(role:string)=>['MANAGER','OWNER'].includes(role)}));
 rs.mock('@/lib/data/employees',()=>({listEmployees:async()=>f.employees,listLocations:async()=>f.locations}));
 rs.mock('@/lib/data/schedules',()=>({listWeekShifts:async()=>f.shifts,listScheduleStatuses:async()=>f.statuses}));
-rs.mock('@/lib/data/schedule-health',()=>({listEmployeeHourTargets:async()=>[]}));
+const boardFixture=rs.hoisted(()=>({windows:[] as Record<string,unknown>[]}));
+beforeEach(()=>{boardFixture.windows=[];});
+rs.mock('@/lib/data/schedule-health',()=>({listEmployeeHourTargets:async()=>[],listCoverageWindows:async()=>boardFixture.windows,listLocationStaffingSettings:async()=>[]}));
 const coverFixture=rs.hoisted(()=>({rows:[] as Record<string,unknown>[],failed:false}));
 beforeEach(()=>{coverFixture.rows=[];coverFixture.failed=false;});
 rs.mock('@/lib/data/exchanges',()=>({listManagementCoverage:async()=>{if(coverFixture.failed)throw new Error('Coverage unavailable');return coverFixture.rows;},listOpenCoverage:async()=>[],listEmployeeExchangeActivity:async()=>[]}));
@@ -650,7 +652,10 @@ it.each(['assigned','draft','employee','location','time','missing'])('does not i
 });
 it('coverage read failure retains the roster and reports unavailable in both languages',async()=>{
  twoPublished();coverFixture.failed=true;
- const output=await page({});expect(output).toContain('Fictional Worker');expect(output).toContain('Couldn’t check open shifts');
+ const output=await page({});expect(output).toContain('Fictional Worker');
+ const split=output.indexOf('<section class="cm-roster');
+ expect(output.slice(0,split)).toContain('Couldn’t check open shifts');
+ expect(output.slice(split)).toContain('Couldn’t check open shifts');
  languageFixture.failed=true;languageFixture.cookies.set('nv-portal-lang','es');
  expect(await page({})).toContain('No pudimos verificar los turnos disponibles');
 });
@@ -659,4 +664,30 @@ it('coverage request links encode identifiers and ignore external staffing links
  f.dashboard={gaps:[{...staffingGap(),href:'https://example.invalid/app/schedule/coverage?locationId=main&date=2026-10-05&start=08:00&end=12:00'}]};
  const output=await page({});expect(output).not.toContain('https://example.invalid');
  expect(renderedLinks(output,'/app/exchange').some(link=>link.searchParams.get('requestId')==='request & next'&&link.searchParams.get('tab')==='coverage'&&!link.searchParams.has('next'))).toBe(true);
+});
+
+function staffingBoardPlaces(node: ReactNode): number | undefined {
+ for (const child of Children.toArray(node)) {
+  if (!isValidElement<{children?:ReactNode;employees?:unknown;shiftBoard?:{board:{open:{open:number}[]}}}>(child)) continue;
+  if (child.props.employees && child.props.shiftBoard) return child.props.shiftBoard.board.open.reduce((sum,row)=>sum+row.open,0);
+  const found=staffingBoardPlaces(child.props.children);
+  if(found!==undefined)return found;
+ }
+}
+it.each(['00:00','08:00'])('default shift board exposes released requests with a %s staffing window',async startTime=>{
+ twoPublished();f.shifts=[];releasedCoverage('main','released','exact-request');
+ boardFixture.windows=[{locationId:'main',dayOfWeek:1,startTime,endTime:startTime==='00:00'?'24:00':'12:00',minimumStaff:1}];
+ for(const params of [{},{day:'2026-10-05'}]) {
+  const result=await SchedulePage({searchParams:Promise.resolve({week:'2026-10-05',...params})});
+  expect(staffingBoardPlaces(result)).toBe(1); // The request never adds another place to the staffing-window count.
+  const output=renderToStaticMarkup(result);
+  const desktop=output.slice(output.indexOf('<div class="cm-grid-wrap"'));
+  expect(desktop).toContain('swb');
+  const requests=renderedLinks(desktop,'/app/exchange').filter(link=>link.searchParams.get('requestId')==='exact-request');
+  expect(requests.length).toBeGreaterThan(0);
+  expect(requests.every(link=>link.searchParams.get('rosterReturn')?.includes('week=2026-10-05'))).toBe(true);
+  const phone=output.slice(0,output.indexOf('<section class="cm-roster'));
+  expect(renderedLinks(phone,'/app/exchange').some(link=>link.searchParams.get('requestId')==='exact-request')).toBe(true);
+ }
+ expect(renderedLinks(await page({location:'west'}),'/app/exchange')).toHaveLength(0);
 });

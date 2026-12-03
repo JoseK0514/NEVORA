@@ -470,7 +470,7 @@ export default async function SchedulePage({
     });
     if (gap) gap.openPlaces = (gap.openPlaces ?? 1) - 1;
     openShifts.push({ id: `cover-${cover.id}`, date: shift.date, startTime: shift.startTime, endTime: shift.endTime,
-      location: locations.find(location => location.id === shift.locationId)?.shortName ?? shift.locationName, href: `/app/exchange?tab=coverage&requestId=${encodeURIComponent(cover.id)}`, openPlaces: 1 });
+      location: locations.find(location => location.id === shift.locationId)?.shortName ?? shift.locationName, href: `/app/exchange?tab=coverage&requestId=${encodeURIComponent(cover.id)}`, openPlaces: 1, releasedRequest: true });
   }
   const remainingOpenShifts = openShifts.filter(open => open.openPlaces !== 0);
 
@@ -642,6 +642,7 @@ export default async function SchedulePage({
     // A plain arrival on this week (nothing saved, published or repaired to read first) opens the week at today.
     openAtToday: !reviewDay && !params.published && !params.error && !params.warning && !hasResultHint && !leaveRepair && !params.fill,
     notes: <>
+      {openCover === null ? <CorpNote>{t.openShiftsUnchecked}</CorpNote> : null}
       {/* Dec 2, 2026 (Jose): one row with the week's one highlighted action (Fill the week while nothing is planned,
         Publish while drafts or changes wait) and, beside it, the other one quiet. A published week has no row. */}
       {weekPhase === "fill" ? <div className="c-sched-week-tasks">{fillWeek({ className: "b-btn b-btn--teal fw-open" })}</div>
