@@ -31,40 +31,36 @@ export function FeaturesEditor({ revision, preset, disabled, blockers, updatesHe
   // Rendering reads these state copies; save() reads the refs so a retry in the same turn sees the latest values.
   const [held, setHeld] = useState(false);
   const sending = useRef(false);
-  const committed = useRef({ revision, preset, disabled });
   const [saved, setSaved] = useState({ revision, preset, disabled });
   const hold = (commands: Command[] | null) => { pending.current = commands; setHeld(!!commands); };
-  const commit = (next: typeof committed.current) => { committed.current = next; setSaved(next); };
   const feedback = useRef<HTMLDivElement>(null);
   useEffect(() => { if (notice?.tone === "error") feedback.current?.focus(); }, [notice]);
 
   const wordsChanged = words !== saved.preset;
   const sameOff = (a: ModuleId[], b: ModuleId[]) => a.length === b.length && a.every(id => b.includes(id));
   const modulesChanged = !sameOff(off, saved.disabled);
-  useEffect(() => {
-    if (revision <= committed.current.revision || busy || held) return;
-    const externalChange = wordsChanged || modulesChanged;
-    if (externalChange && notice?.text !== t.changedElsewhere) return;
-    const next = { revision, preset, disabled };
-    committed.current = next;
-    setSaved(next);
+  // A refresh can bring a newer revision from another session. Keep a pending save or draft until it resolves.
+  if (revision > saved.revision && !busy && !held && ((!wordsChanged && !modulesChanged) || notice?.text === t.changedElsewhere)) {
+    setSaved({ revision, preset, disabled });
     setWords(preset);
     setOff(disabled);
     setNotice(null);
-  }, [revision, preset, disabled, busy, held, wordsChanged, modulesChanged, notice, t.changedElsewhere]);
+    setSavedHere(false);
+  }
   const toggle = (id: ModuleId) => { hold(null); setNotice(null); setOff(list => list.includes(id) ? list.filter(x => x !== id) : MODULE_IDS.filter(x => x === id || list.includes(x))); };
 
   async function save() {
     if (sending.current || busy || (!wordsChanged && !modulesChanged)) return;
     sending.current = true;
     // Retries resend the same operations, so a lost response never applies twice.
+    let committed = saved;
     let commands = pending.current;
     if (!commands) {
       commands = [];
-      let expected = committed.current.revision;
+      let expected = committed.revision;
       if (wordsChanged) commands.push({ operationId: crypto.randomUUID(), expectedRevision: expected++, section: "words", preset: words });
       if (modulesChanged) {
-        const payChanged = off.includes("payStatements") !== committed.current.disabled.includes("payStatements");
+        const payChanged = off.includes("payStatements") !== committed.disabled.includes("payStatements");
         commands.push({ operationId: crypto.randomUUID(), expectedRevision: expected, section: "modules",
           disabled: MODULE_IDS.filter(id => off.includes(id)), ...(payChanged ? { payToolsEnabled: !off.includes("payStatements") } : {}) });
       }
@@ -75,15 +71,16 @@ export function FeaturesEditor({ revision, preset, disabled, blockers, updatesHe
       for (const [index, command] of commands.entries()) {
         const response = await fetch("/api/workspace-presentation", { method: "POST", keepalive: true, cache: "no-store", headers: { "content-type": "application/json", "x-nevora-presentation": "1" }, body: JSON.stringify(command) });
         const body = await response.json().catch(() => null) as { state?: string; message?: string; module?: string; count?: number; result?: {operationId?: string; revision?: number} } | null;
-        if (response.status === 401 || response.status === 403) { hold(null); setWords(committed.current.preset); setOff(committed.current.disabled); setNotice({ tone: "error", text: t.signInAgain }); return; }
+        if (response.status === 401 || response.status === 403) { hold(null); setWords(committed.preset); setOff(committed.disabled); setNotice({ tone: "error", text: t.signInAgain }); return; }
         // Branch audit, Nov 26, 2026: nothing was saved, so the switches go back to the saved modules (QA saw Time off left
         // drawn off beside "Not saved"). The server writes its busy sentence in English, so the person's language comes from the
         // reply's module and count (FEATURES_EDITOR_COPY.blocker), with the server's sentence only as a fallback.
-        if (response.status === 409 && body?.state === "busy") { hold(null); setOff(committed.current.disabled); setNotice({ tone: "error", reviewTimeOff: body.module === "timeOff", text: `${index ? t.wordsSaved : ""}${featuresBusyText(lang, body) ?? body.message ?? t.stillWaiting}` }); if (index) router.refresh(); return; }
-        if (response.status === 409) { hold(null); setWords(committed.current.preset); setOff(committed.current.disabled); setNotice({ tone: "error", text: t.changedElsewhere }); return; }
+        if (response.status === 409 && body?.state === "busy") { hold(null); setOff(committed.disabled); setNotice({ tone: "error", reviewTimeOff: body.module === "timeOff", text: `${index ? t.wordsSaved : ""}${featuresBusyText(lang, body) ?? body.message ?? t.stillWaiting}` }); if (index) router.refresh(); return; }
+        if (response.status === 409) { hold(null); setWords(committed.preset); setOff(committed.disabled); setNotice({ tone: "error", text: t.changedElsewhere }); return; }
         if (!response.ok || body?.state !== "saved" || body.result?.operationId !== command.operationId || body.result.revision !== command.expectedRevision + 1) throw Error();
-        commit({ ...committed.current, revision: body.result.revision,
-          ...(command.section === "words" ? { preset: command.preset } : { disabled: command.disabled }) });
+        committed = { ...committed, revision: body.result.revision,
+          ...(command.section === "words" ? { preset: command.preset } : { disabled: command.disabled }) };
+        setSaved(committed);
       }
       hold(null);
       // Update the shell vocabulary and navigation while keeping this editor and its focus mounted.
