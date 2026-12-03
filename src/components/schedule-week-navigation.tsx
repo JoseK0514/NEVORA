@@ -27,17 +27,30 @@ export function ScheduleWeekNavigation({children}:{children:ReactNode}) {
  },[router]);
  useLayoutEffect(()=>{
   const page=marker.current?.closest('main');
-  const surfaces=[...page?.querySelectorAll<HTMLElement>('.b-screen, .cm-roster')??[]];
   if(pending){
+   const heldSurfaces=new Map<HTMLElement,{inert:boolean;busy:string|null}>();
    const hold=()=>{
     const roster=page?.querySelector<HTMLElement>('.cm-roster');
     if(roster?.dataset.rosterWeek===destination.current&&roster.closest('.c-page')?.getClientRects().length){setPending(false);return;}
-    for(const surface of surfaces){surface.inert=true;surface.setAttribute('aria-busy','true');}
+    // The route header can also open actions scoped to the old week.
+    for(const surface of page?.querySelectorAll<HTMLElement>('.c-page.c-sched, .b-screen, .cm-roster')??[]){
+     if(heldSurfaces.has(surface))continue;
+     heldSurfaces.set(surface,{inert:surface.inert,busy:surface.getAttribute('aria-busy')});
+     surface.inert=true;
+     surface.setAttribute('aria-busy','true');
+    }
    };
    hold();
    const observer=new MutationObserver(hold);
    if(page)observer.observe(page,{childList:true,subtree:true,attributes:true,attributeFilter:['data-roster-week','style']});
-   return()=>{observer.disconnect();for(const surface of surfaces){surface.inert=false;surface.removeAttribute('aria-busy');}};
+   return()=>{
+    observer.disconnect();
+    for(const [surface,previous] of heldSurfaces){
+     surface.inert=previous.inert;
+     if(previous.busy===null)surface.removeAttribute('aria-busy');
+     else surface.setAttribute('aria-busy',previous.busy);
+    }
+   };
   }
   if(!focus.current)return;
   if(!page)return;
