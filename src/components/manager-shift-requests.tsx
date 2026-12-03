@@ -295,8 +295,9 @@ export async function ManagerShiftRequests({ tab, error, requestId, timeZone, la
     </ul></CorpCard> : <CorpCard ariaLabel={c.coverageCard}><BState kind="empty" title={c.noCover} line={c.noCoverLine} /></CorpCard>) : null}
 
     {selected.id === "activity" ? (activity.length ? <CorpCard ariaLabel={c.doneCard}><ul className="c-shreq__list c-shreq__list--done">
-      {activity.map(item => <li className="c-shreq__item" key={item.id}>
-        <RequestDetails name={item.name} head={item.head} sent={sent(item.createdAt)} aged={false} open={false} hint={c.showHistory} end={c.status(item.status)}>
+      {activity.map(item => <li className="c-shreq__item" key={item.id} data-selected={requestId === item.id ? "true" : undefined}>
+        <RequestDetails anchor={`request-${item.id}`} name={item.name} head={item.head} sent={sent(item.createdAt)} aged={false}
+          open={requestId === item.id} hint={c.showHistory} end={c.status(item.status)}>
           {item.note ? <p className="c-shreq__help">{item.note}</p> : null}
           {item.fact ? <><Facts rows={[{ label: item.fact.label, value: item.fact.value }]} />{item.fact.help ? <p className="c-shreq__help">{item.fact.help}</p> : null}</> : null}<ManagerHistory events={historyViews.get(item.id)??null} timeZone={timeZone} year={year} line={[...item.head.when, item.head.who].filter(Boolean).join(" · ")} c={c} />
         </RequestDetails>

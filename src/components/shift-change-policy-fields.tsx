@@ -5,7 +5,7 @@ import { SelectField } from "./select-field";
 import { usePortalLang } from "@/lib/i18n/portal-lang";
 import { shiftCopy } from "./shift-copy";
 import type { ShiftChangePolicy } from "../lib/shift-changes/types";
-import { PolicyForm, PolicyOrderError } from "./wave-b-forms";
+import { PolicyForm, PolicyOrderError, PolicyCompletionInput } from "./wave-b-forms";
 import { saveShiftChangePolicyAction } from "../app/app/schedule/settings/actions";
 
 const subscribe=()=>()=>{};
@@ -66,7 +66,7 @@ export function ShiftChangePolicyFields({
             </label>
             <label className="c-field">
               <span className="c-field__label">{t.finishLabel}</span>
-              <input
+              <PolicyCompletionInput
                 disabled={!ready}
                 className="c-in"
                 name="completionAdvanceMinutes"

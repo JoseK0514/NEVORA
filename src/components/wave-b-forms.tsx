@@ -3,7 +3,7 @@
 import { copy } from "./wave-b-forms-copy";
 import { usePortalLang, type PortalLang } from "@/lib/i18n/portal-lang";
 import { FormDiscardGuard } from "./kit/discard-dialog";
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, useTransition, type FormEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, useTransition, type ComponentProps, type FormEvent, type ReactNode } from "react";
 import { unstable_rethrow } from "next/navigation";
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/ssr/WarningCircle";
 import { BDoneMark } from "@/components/owner-b/b-kit";
@@ -280,6 +280,13 @@ export function PolicyFeedbackProvider({children}:{children:ReactNode}){
 
 const PolicyOrder = createContext<{ error: boolean; id: string }>({ error: false, id: "" });
 
+/** The field and its order message share React state, including any existing help description. */
+export function PolicyCompletionInput(props:ComponentProps<'input'>){
+ const {error,id}=useContext(PolicyOrder);
+ const description=[props['aria-describedby'],error?id:undefined].filter(Boolean).join(' ')||undefined;
+ return <input {...props} aria-invalid={error||undefined} aria-describedby={description}/>;
+}
+
 /** IS-B28: the trade policy's order message, placed under the finishing-time field it describes. */
 export function PolicyOrderError() {
   const { error, id } = useContext(PolicyOrder);
@@ -328,13 +335,9 @@ export function PolicyForm({ scope, revision, action, saveLabel, children }: {
     const finishField = event.currentTarget.elements.namedItem("completionAdvanceMinutes") as HTMLInputElement | null;
     if (ask !== "" && finish !== "" && Number(finish) > Number(ask)) {
       setOrderError(true); setMessage(null);
-      finishField?.setAttribute("aria-invalid", "true");
-      finishField?.setAttribute("aria-describedby", orderId);
       finishField?.focus();
       return;
     }
-    finishField?.removeAttribute("aria-invalid");
-    finishField?.removeAttribute("aria-describedby");
     setOrderError(false);
     data.set("expectedRevision", String(currentRevision));
     busy.current = true;
@@ -352,7 +355,7 @@ export function PolicyForm({ scope, revision, action, saveLabel, children }: {
     } finally { busy.current = false; setPending(false); restoreFocus(); }
     });
   }
-  return <form ref={form} onInput={()=>{setEdited(true);setMessage(null);}} onSubmit={send} className="c-rf" aria-busy={pending || undefined} data-order-error={orderError || undefined}>
+  return <form ref={form} onInput={()=>{setEdited(true);setMessage(null);setOrderError(false);}} onSubmit={send} className="c-rf" aria-busy={pending || undefined} data-order-error={orderError || undefined}>
     <input type="hidden" name="expectedRevision" value={currentRevision} />
     <PolicyOrder.Provider value={{ error: orderError, id: orderId }}><fieldset disabled={!hydrated} className="configuration-fields c-rf__fields" aria-disabled={pending || undefined}>{children}</fieldset></PolicyOrder.Provider>
     <div className="c-rf-actions"><button type="submit" disabled={!hydrated} className="c-btn c-btn--secondary" aria-disabled={pending || undefined} aria-busy={pending || undefined}>{pending ? t.saving : saveLabel}</button></div>
