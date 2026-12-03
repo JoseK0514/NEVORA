@@ -64,6 +64,15 @@ it("defers agreement pages and commands without gating Availability", async () =
   }
 });
 
+it("keeps public signup and billing deferred while allowing the assisted activation page", async () => {
+  rs.stubEnv("NEVORA_COMMERCE_ENABLED", "true");
+  for (const path of ["/onboarding", "/onboarding/verify", "/pages/plans", "/pages/nevora-billing-return"]) {
+    const response = await proxy(new NextRequest(`https://example.test${path}`));
+    expect(response?.headers.get("location"), path).toBe("https://example.test/login");
+  }
+  expect(await proxy(new NextRequest("https://example.test/onboarding/activate"))).toBeUndefined();
+});
+
 it("keeps the full profile available for qualifying the parent workflows", () => {
   rs.stubEnv("NEXT_PUBLIC_NEVORA_RELEASE_PROFILE", "full");
   expect(enabledModules([], true).payStatements).toBe(true);
