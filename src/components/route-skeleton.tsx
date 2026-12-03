@@ -15,7 +15,7 @@ export function RouteSkeleton({ label, shape = "list", band, overlap = true, rou
   band?: number; overlap?: boolean;
 }) {
   return <section className="route-skeleton" data-shape={shape} data-route={route} data-band={band ? (overlap ? "overlap" : "flat") : undefined} data-setup={setup || undefined}
-    style={band && !route ? { ["--route-band" as string]: `${band}px` } : undefined} role="status" aria-busy="true">
+    style={band && !route ? { ["--route-band" as string]: `${band}px` } : undefined} role="status" aria-busy="true" data-mobile-route-pending="">
     <RouteLoadingLine label={label} />
     {band ? <div className="route-skeleton-band" aria-hidden="true"><i /><i /><i /></div> : null}
     <div className="route-skeleton-header" aria-hidden="true"><i /><i /></div>

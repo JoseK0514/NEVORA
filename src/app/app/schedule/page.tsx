@@ -262,6 +262,10 @@ export default async function SchedulePage({
   const dayLabel = (date: string) => lang === "es" ? esDayLabel(date) : formatDayLabel(date);
   async function renderSchedule(){
   const dates = weekDates(weekStart);
+  // Company coverage has its own guarded read and only needs the week, so start it alongside the roster.
+  const coverageRead = manager
+    ? requireSessionMutationProof().then(proof => loadScheduleWeekCoverage(weekStart, proof)).catch(() => null)
+    : null;
   const employeeProof=manager?null:await requireSessionMutationProof();
   const employeeSchedule=employeeProof?await readEmployeeWeeklyReview(employeeProof,weekStart):null;
   const [locations, allShifts, employees, employeeAcknowledgement] =
@@ -363,10 +367,17 @@ export default async function SchedulePage({
       changes={publicationChanges.length ? <SchedulePublicationChange changes={publicationChanges} locationNames={Object.fromEntries(locations.map(location => [location.id, location.shortName]))} /> : null}
     />;
   }
+  const byPerson = params.by === "person";
+  const rosterReturn = rosterHref(weekStart, selectedLocation === "all" ? undefined : selectedLocation, reviewDay, byPerson);
+  const inView = selectedLocation === "all" ? locations : locations.filter(location => location.id === selectedLocation);
+  // Read the unassigned count alongside the roster so it doesn't add another round trip after the roster is ready.
+  const planningLinksRead = requireSessionMutationProof().then(proof =>
+    planningLinks(proof, inView.map(location => location.id), selectedLocation === "all" ? null : selectedLocation, rosterReturn),
+  );
   // Status chips and hour targets are optional context: a failed read hides them, never shows zero.
   // Planning requires the generation snapshot only when the planning controls are open.
   const planningOpen = params.plan === "1" || !!params.publishCheck;
-  const [positions, capturedPositions, generationReview, scheduleStatuses, hourTargets, weekRead, absences, pendingRead, planningRead, coverageWindows, staffingSettings, weekTemplates] = await Promise.all([
+  const [positions, capturedPositions, generationReview, scheduleStatuses, hourTargets, weekRead, absences, pendingRead, planningRead, coverageWindows, staffingSettings, weekTemplates, buildWeekLinks] = await Promise.all([
     listPositions({ includeInactive: true }),
     listCapturedShiftPositions({
       weekStart,
@@ -378,7 +389,7 @@ export default async function SchedulePage({
     }).catch((): ScheduleGenerationReview => ({ editable: false, unavailable: true, attempted: 0, needsSetup: 0, coverage: null, exclusions: [] })) : null,
     listScheduleStatuses(weekStart).catch(() => null),
     listEmployeeHourTargets().catch(() => null),
-    requireSessionMutationProof().then(proof => loadScheduleWeekCoverage(weekStart, proof)).catch(() => null),
+    coverageRead,
     requireSessionMutationProof().then(proof => readWeeklyApprovedAbsences(proof, weekStart)),
     // Publish changes: edits to a published week wait for the Owner; a failed read hides the count, never shows zero.
     requireSessionMutationProof().then(proof => readSchedulePendingChanges(proof, { weekStart })).catch(() => null),
@@ -387,6 +398,7 @@ export default async function SchedulePage({
     Promise.resolve().then(() => listCoverageWindows()).catch(() => null),
     Promise.resolve().then(() => listLocationStaffingSettings()).catch(() => null),
     requireSessionMutationProof().then(proof => listScheduleTemplates(proof)).catch(() => []),
+    planningLinksRead,
   ]);
   const pending = pendingRead?.state === "ready" && pendingRead.data.hasPendingChanges ? pendingRead.data : null;
   // Every held shift (no list cap), so each edited row says Changed however many there are.
@@ -434,8 +446,6 @@ export default async function SchedulePage({
 
   const planHref = (locationId: string) => `/app/schedule?week=${weekStart}&location=${encodeURIComponent(locationId)}${statusFor(locationId) === "DRAFT" ? `&publishCheck=${encodeURIComponent(locationId)}` : "&plan=1"}#schedule-planning`;
 
-  const byPerson = params.by === "person";
-  const rosterReturn = rosterHref(weekStart, selectedLocation === "all" ? undefined : selectedLocation, reviewDay, byPerson);
   const addShiftHref = `/app/schedule/new?week=${weekStart}${selectedLocation === "all" ? "" : `&locationId=${encodeURIComponent(selectedLocation)}`}`;
   const addFromRoster = withRosterReturn(addShiftHref, rosterReturn);
   // Phones: one row per location in view that the team can't see yet, with Plan or Review (the old Next up card).
@@ -445,11 +455,8 @@ export default async function SchedulePage({
   // Corporate (Release 1, board G-O-Schedule): the title with Publish, the date and the location control; a week card with
   // the week's state; the chosen day as a card. The "…" menu keeps the week, Templates, Copy, Scheduling rules, Print and
   // the availability deadline one tap away. Desktop keeps the people × days grid.
-  const inView = selectedLocation === "all" ? locations : locations.filter(location => location.id === selectedLocation);
   // Week by shift (Jose, Nov 29, 2026): once the locations in view have shift times, the week shows them as rows with
   // their people and open seats; "By person" keeps the people grid one tap away.
-  const buildWeekLinks=await planningLinks(await requireSessionMutationProof(),inView.map(location=>location.id),
-    selectedLocation==="all"?null:selectedLocation,rosterReturn);
   const windowsInView = (coverageWindows ?? []).filter(window => inView.some(location => location.id === window.locationId));
   const viewHref = (by?: string) => `/app/schedule?week=${weekStart}${locationQuery}${by ? `&by=${by}` : ""}`;
   const shiftBoard = !byPerson && windowsInView.length ? {

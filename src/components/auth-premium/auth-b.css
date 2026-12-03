@@ -331,6 +331,16 @@
   :is(#q-root, html) .q-auth__half { white-space: nowrap; }
   /* Welcome's illustration lives in the brand panel (NV-197). */
   :is(#q-root, html) .q-auth__brandart img { display: block; width: 100%; max-width: 440px; height: auto; margin: 0 auto; }
+  /* Sign in (Dec 1, 2026): the product line and the illustration are one group between the wordmark and the proof rows.
+   * The illustration is a card on the panel's left edge (with the line and the proof rows). On a short screen only the
+   * picture gives way: its height is capped at what the panel has left after the wordmark, padding and gaps (200px) and
+   * the line and proof rows (16rem, so larger text leaves it less), so text never overlaps text. The picture is half
+   * transparent, so the card has the band's glass surface and hairline to read as a tile; elevation 2 keeps its shadow
+   * off the proof rows. Space inside the group (24) is less than around it (40). From 1600px the picture grows to 560. */
+  :is(#q-root, html) .q-auth__brandgroup { display: flex; flex-direction: column; flex: none; margin: var(--b-space-40) 0; }
+  :is(#q-root, html) .q-auth__brandart--card { display: flex; margin-top: var(--b-space-24); }
+  :is(#q-root, html) .q-auth__brandart--card img { align-self: flex-start; width: auto; height: auto; max-width: min(100%, 480px); max-height: max(0px, calc(100dvh - 200px - 16rem)); margin: 0; object-fit: contain; border-radius: var(--b-radius-card); background: var(--b-glass); outline: 1px solid var(--b-glass-edge); outline-offset: -1px; box-shadow: var(--b-elev-2); }
+  @media (min-width: 1600px) { :is(#q-root, html) .q-auth__brandart--card img { max-width: min(100%, 560px); } }
   /* The footer keeps clear of a tall card (NV-315). */
   :is(#q-root, html) :is(#q-root, body) main.q-page.q-auth.q-auth:not(.q-doc) > .q-auth__foot { padding-top: 28px !important; }
 }

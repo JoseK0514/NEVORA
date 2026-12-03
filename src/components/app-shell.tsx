@@ -15,7 +15,7 @@ import { usePathname, useSearchParams, useRouter } from "next/navigation";
 import { AuthBrand } from "./auth-brand";
 import { PlusIcon } from "@phosphor-icons/react/ssr";
 import { NavIcon } from "@/components/nav-icon";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { PortalSignout } from "./portal-signout";
 import { PortalDeviceSetup,NativePortalDeviceSetup } from "./portal-device-setup";
 import {EmployeeDeviceProvider,EmployeeDevicePopover} from './employee-mobile/device-owner';
@@ -266,7 +266,27 @@ function AppShellView({
   const mobileTabs = mobileTabsForRole(user.role, payrollCapabilities, context);
   // Release 1: a few pages are views of another page (Schedule activity, Open shifts), so the query takes part.
   const location = `${pathname ?? ""}${search?.toString() ? `?${search.toString()}` : ""}`;
-  const activeTab = activeMobileTab(user.role, location, payrollCapabilities, context);
+  const nextTab = activeMobileTab(user.role, location, payrollCapabilities, context);
+  const mainRef = useRef<HTMLElement>(null);
+  const [activeTab, setActiveTab] = useState(nextTab);
+  useLayoutEffect(() => {
+    const main = mainRef.current;
+    if (!main || nextTab === activeTab) return;
+    const stillLoading = () => main.querySelector("[data-mobile-route-pending]") !== null;
+    if (!stillLoading()) {
+      setActiveTab(nextTab);
+      return;
+    }
+
+    // Keep the visible tab selected while the route or its access check is loading.
+    const observer = new MutationObserver(() => {
+      if (stillLoading()) return;
+      observer.disconnect();
+      setActiveTab(nextTab);
+    });
+    observer.observe(main, { childList: true, subtree: true, attributeFilter: ["data-mobile-route-pending"] });
+    return () => observer.disconnect();
+  }, [activeTab, nextTab]);
   // P3-ST-22: a single request's review is one task with no section tabs. Deciding it from the URL means the tabs are
   // absent from the first frame, placeholder included, instead of disappearing once the review renders.
   const focusedReview = pathname === "/app/requests" && !!search?.get("requestId");
@@ -662,7 +682,7 @@ function AppShellView({
           * one stays for pages without a band and is hidden when the band's pill is on the page (owner-b-shell.css). */}
         {offlinePill.value ? <div className="c-offline" role="status" data-held={offlineHeldAt ? "" : undefined} data-leaving={offlinePill.leaving ? "" : undefined}>{offlinePill.value}</div> : null}
 
-        <main className="page-frame" id="main-content" tabIndex={-1} data-focused-review={focusedReview || undefined}>{sectionTabs ? <SectionTabs group={sectionTabs} pathname={pathname ?? ""} /> : null}<PresentationProvider modules={context.modules} words={context.words}>{/* Review B2 (NV-032): no separate "Management menu unavailable" card above the hero; the page's own state says it once
+        <main ref={mainRef} className="page-frame" id="main-content" tabIndex={-1} data-focused-review={focusedReview || undefined}>{sectionTabs ? <SectionTabs group={sectionTabs} pathname={pathname ?? ""} /> : null}<PresentationProvider modules={context.modules} words={context.words}>{/* Review B2 (NV-032): no separate "Management menu unavailable" card above the hero; the page's own state says it once
           and its Try again re-checks the menus too. */}<EmployeeMessageReturn/><BOfflineContext.Provider value={offlineLine}>{children}</BOfflineContext.Provider></PresentationProvider></main>
 
         <nav className="mobile-nav" aria-label={W.mobileNavigation} style={{gridTemplateColumns:`repeat(${mobileTabs.length},minmax(0,1fr))`}}>
@@ -677,7 +697,7 @@ function AppShellView({
                   <Link
                     key={item.href}
                     href={item.href}
-                    // Phase 1: the tabs load in full ahead of the tap. The access frame still checks each page when it opens.
+                    // The destination can start loading on intent before the tap.
                     // Gap closure (Nov 23, 2026): on intent (touch start, pointer, focus), not on sight, so the frame's renewals no
                     // longer fetch every tab again (each renewal cleared the router cache: 36 extra reads a minute).
                     intent="full"
