@@ -63,9 +63,7 @@ export default async function ScheduleSettingsPage({ searchParams }: {
   const source=await withOperationalCompany(proof,async()=>{
   let policy = null;
   let policyUnavailable = false;
-  if (!first) {
-    try { policy = await readShiftChangePolicy(neonNotificationExecutor()); } catch { policyUnavailable = true; }
-  }
+  try { policy = await readShiftChangePolicy(neonNotificationExecutor()); } catch { policyUnavailable = true; }
   const workspace = await getWorkspace();
   const weekStart = params.week && isValidWeekStart(params.week) ? params.week : weekStartFor(businessDate(new Date(), workspace.timeZone));
   const weekSettings = await getWeekSettings(weekStart);
@@ -236,17 +234,17 @@ export default async function ScheduleSettingsPage({ searchParams }: {
         <details className="c-rules__rule deadline-rule" open={open.deadline || undefined}>
           <Summary title={t.deadlineTitle} detail={t.weekOf(weekRange(weekStart, lang))} value={deadlineValue} />
           <div className="c-rules__body" id="rules-deadline">
-            <AvailabilityDeadlineForm key={`${weekStart}:${params.availabilityDeadline ?? weekSettings?.availabilityDeadline ?? ""}`}
+            <AvailabilityDeadlineForm key={weekStart}
               week={weekStart} initial={params.availabilityDeadline ?? formatBusinessDateTimeInput(weekSettings?.availabilityDeadline, workspace.timeZone)}
               timeZone={workspace.timeZone} lang={lang} rosterReturn={navigation.context} />
           </div>
         </details>
-        {!first ? <details className="c-rules__rule">
+        <details className="c-rules__rule">
           <Summary title={t.requestsTitle} detail={t.requestsDetail} value={policyValue} />
           <div className="c-rules__body" id="rules-policy" tabIndex={-1}>
             {policyUnavailable ? <p className="c-st__msg c-st__msg--error form-error" role="alert">{t.policyFailed}</p> : <ShiftChangePolicyFields policy={policy} canEdit={session.role === "OWNER"} />}
           </div>
-        </details> : null}
+        </details>
         {!first && session.role === "OWNER" ? <details className="c-rules__rule">
           <Summary title={settings.claimsTitle} value={confirmClaims === null ? t.unavailableValue : confirmClaims ? settings.claimsOwner : settings.claimsAutomatic} />
           <div className="c-rules__body" id="rules-open-shift-claims">

@@ -1,4 +1,5 @@
 "use server";
+import { scheduleWords } from "./schedule-copy";
 
 import { availabilityReturnHref } from '@/lib/scheduling/availability-return';
 
@@ -574,7 +575,7 @@ export async function copyPreviousWeekAction(formData: FormData) {
  * rejects the save instead of silently moving the intended deadline instant.
  * An empty deadline removes the cutoff; return destinations are allowlisted.
  */
-export async function setAvailabilityDeadlineAction(formData: FormData) {
+async function writeAvailabilityDeadline(formData: FormData, inline: boolean) {
   const session = await requireRoles(MANAGER_ROLES);
   const proof = await requireSessionMutationProof();
   const weekStart = String(formData.get("weekStart") ?? "");
@@ -585,11 +586,16 @@ export async function setAvailabilityDeadlineAction(formData: FormData) {
     ? `${availabilityReturn}${suffix.includes("&error=") ? "&edit=deadline" : ""}${suffix}`
     : withRosterReturn(`${returnPath}?week=${encodeURIComponent(weekStart)}${suffix}`, rosterReturnHref(formData.get("rosterReturn")));
   const deadlineLocal = String(formData.get("availabilityDeadline") ?? "").trim();
-  try{await assertOperationalAccess(proof,{kind:'COMPANY'});}catch(error){if(denied(error))redirect('/app/schedule?error=ACCESS_DENIED');throw error;}
+  const t = scheduleWords(formData.get("language") === "es" ? "es" : "en").rules;
+  try { await assertOperationalAccess(proof, {kind:'COMPANY'}); }
+  catch (error) {
+    if (!denied(error)) throw error;
+    if (inline) return { error: t.errors.ACCESS_DENIED };
+    redirect('/app/schedule?error=ACCESS_DENIED');
+  }
 
-  if (
-    !isValidWeekStart(weekStart)
-  ) {
+  if (!isValidWeekStart(weekStart)) {
+    if (inline) return { error: t.errors.INVALID_SHIFT };
     redirect(`${returnPath}?error=INVALID_SHIFT`);
   }
 
@@ -598,7 +604,10 @@ export async function setAvailabilityDeadlineAction(formData: FormData) {
 
   if (deadlineLocal && conversionWorkspace) {
     try { deadlineIso = localDateTimeToInstant(deadlineLocal, conversionWorkspace.timeZone); }
-    catch { redirect(returnUrl(`&error=INVALID_DEADLINE&availabilityDeadline=${encodeURIComponent(deadlineLocal)}`)); }
+    catch {
+      if (inline) return { error: t.errors.INVALID_DEADLINE };
+      redirect(returnUrl(`&error=INVALID_DEADLINE&availabilityDeadline=${encodeURIComponent(deadlineLocal)}`));
+    }
   }
 
   try {
@@ -611,6 +620,7 @@ export async function setAvailabilityDeadlineAction(formData: FormData) {
     });
   } catch (error) {
     if (error instanceof WorkspaceConcurrencyError) {
+      if (inline) return { error: t.errors.DEADLINE_WORKSPACE_CHANGED };
       redirect(returnUrl(`&error=DEADLINE_WORKSPACE_CHANGED&availabilityDeadline=${encodeURIComponent(deadlineLocal)}`));
     }
     throw error;
@@ -619,5 +629,14 @@ export async function setAvailabilityDeadlineAction(formData: FormData) {
   revalidatePath("/app/schedule");
   revalidatePath("/app/availability");
   revalidatePath("/app/schedule/settings");
+  if (inline) return { success: t.deadlineSaved };
   redirect(await rememberScheduleReceipt(proof, returnUrl("&deadlineSaved=1")));
+}
+
+export async function setAvailabilityDeadlineAction(formData: FormData) {
+  await writeAvailabilityDeadline(formData, false);
+}
+
+export async function saveAvailabilityDeadlineInlineAction(formData: FormData) {
+  return await writeAvailabilityDeadline(formData, true);
 }

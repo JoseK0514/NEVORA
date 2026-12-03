@@ -291,10 +291,6 @@
     :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b]:not([data-employee-mobile]) .c-sched .cm-sched-slot .cm-grid .cm-grid__toggle > td:not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6) { padding-left: 0 !important; }
     :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b]:not([data-employee-mobile]) .c-sched .cm-sched-slot .cm-grid .cm-grid__toggle button:not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6) { padding-left: 14px !important; }
   }
-  /* Coordinator note: the week's "Today" pill on the band is the band's glass (it was a 14% white fill, under 4.5:1). */
-  @media (min-width: 768px) {
-    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b]:not([data-employee-mobile]) .c-sched .cm-roster .c-sched-week__nav .c-sched-week__today:not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6) { background: var(--b-glass) !important; }
-  }
   @media (min-width: 1024px) {
     :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b]:not([data-employee-mobile]) .c-sched .cm-sched-slot .cm-grid .cm-grid__toggle button:not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6) { padding-left: var(--b-inset-wide) !important; }
   }

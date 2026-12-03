@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import {firstReleasePathAvailable} from '@/lib/first-release';
 import {ResponsiveEmployeeMessages} from '@/components/employee-mobile/messages';
 import {redirect} from 'next/navigation';
 import {requireSessionMutationProof} from '@/lib/auth/session';
@@ -21,7 +22,7 @@ export default async function NotificationsPage(){
  // Settings (this device's alerts) when the workplace has alerts. Without Mark read (management only); back to Home.
  if(!manager){
   const words=NOTIFICATION_COPY[await readPageLang()];
-  const settingsHref=readNotificationConfig(process.env).featureEnabled?'/app/profile/device-alerts':undefined;
+  const settingsHref=firstReleasePathAvailable('/app/profile/device-alerts')&&readNotificationConfig(process.env).featureEnabled?'/app/profile/device-alerts':undefined;
   return <ResponsiveEmployeeMessages authority={employeeViewAuthority(proof,'communications')} view="notifications" settingsHref={settingsHref}>
    <EmployeeAccountFrame title={words.title} back={{href:'/app',label:words.home}} right={settingsHref?<Link className="c-link c-link--l" href={settingsHref}>{words.settings}</Link>:undefined}>
     <EmployeeAccountPanel key={authority} kind="notifications" authority={authority} endpoint="/api/notifications" corp/>

@@ -32,6 +32,7 @@
 :is(#c-root, html) :is(.c-tpl, .c-rules) .c-rf-error svg { flex: none; width: 1.125rem; height: 1.125rem; margin-top: 0.0625rem; }
 
 /* New template: the name, then Save under it (full width on a phone). */
+:is(#c-root, html) .c-tpl .c-tpl__context { margin: 0 0 var(--b-space-12); overflow-wrap: anywhere; }
 :is(#c-root, html) .c-tpl .c-tpl__save { display: flex; flex-direction: column; gap: 16px; padding: 4px var(--b-inset, 16px) 16px; }
 :is(#c-root, html) .c-tpl .c-tpl__save > .c-btn { width: 100%; }
 :is(#c-root, html) .c-tpl .c-tpl__save .c-in { font-size: 1rem; height: auto; min-height: 48px; }

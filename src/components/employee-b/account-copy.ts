@@ -67,7 +67,7 @@ const en = {
     paused: 'Profile paused. Return to this window while online to refresh.', denied: 'Your access changed. Sign in again to check your current details.',
     checking: 'Checking your current work details…', failed: 'We couldn’t load your details.',
     display: 'Display', language: 'Language',
-    calendarAlerts: 'Calendar and alerts', addCalendar: 'Add shifts to your calendar', calendarSub: 'Apple, Google or Outlook', alerts: 'Alerts on this device',
+    calendar: 'Calendar', calendarAlerts: 'Calendar and alerts', addCalendar: 'Add shifts to your calendar', calendarSub: 'Apple, Google or Outlook', alerts: 'Alerts on this device',
     security: 'Security', account: 'Account', passkeys: 'Passkeys', passkeysSub: 'Sign in with your fingerprint or face', notAdded: 'Not added', unavailable: 'Not available', memosSub: 'Memos your manager sent you', languageBoth: 'Language · Idioma',
   },
   calendar: {
@@ -229,7 +229,7 @@ const es: typeof en = {
     paused: 'Perfil en pausa. Vuelve a esta ventana con conexión para actualizarlo.', denied: 'Tu acceso cambió. Inicia sesión de nuevo para revisar tus datos actuales.',
     checking: 'Revisando tus datos de trabajo actuales…', failed: 'No pudimos cargar tus datos.',
     display: 'Pantalla', language: 'Idioma',
-    calendarAlerts: 'Calendario y alertas', addCalendar: 'Añadir turnos a tu calendario', calendarSub: 'Apple, Google u Outlook', alerts: 'Alertas en este dispositivo',
+    calendar: 'Calendario', calendarAlerts: 'Calendario y alertas', addCalendar: 'Añadir turnos a tu calendario', calendarSub: 'Apple, Google u Outlook', alerts: 'Alertas en este dispositivo',
     security: 'Seguridad', account: 'Cuenta', passkeys: 'Llaves de acceso', passkeysSub: 'Entra con tu huella o tu cara', notAdded: 'Sin añadir', unavailable: 'No disponible', memosSub: 'Memorandos que te envió tu gerente', languageBoth: 'Idioma · Language',
   },
   calendar: {

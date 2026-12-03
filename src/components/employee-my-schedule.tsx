@@ -5,7 +5,7 @@ import {dateRange} from '@/lib/duration-format';
 import {accountToolFromSchedule} from '../lib/employee-account-tool-navigation';
 import {EmployeeMobileWeekPicker} from './employee-mobile/week-picker';
 import { keepWhole } from '@/lib/keep-whole';
-import { DEFAULT_MODULES, type EnabledModules } from '@/lib/workspace-presentation/modules';
+import { DEFAULT_MODULES, pathEnabled, type EnabledModules } from '@/lib/workspace-presentation/modules';
 import type { ReactNode } from 'react';
 import { CalendarCheckIcon } from '@phosphor-icons/react/dist/ssr/CalendarCheck';
 import { CaretLeftIcon } from '@phosphor-icons/react/dist/ssr/CaretLeft';
@@ -198,7 +198,7 @@ export function EmployeeMySchedule(props: EmployeeMyScheduleProps & { corporate?
       { href: offerLinks.offers, label: openCount ? t.openShiftsCount(openCount) : t.openShifts, current: view === 'open' },
     ]} /> : null}
 
-    {modules.marketplace ? <QuietList><QuietRow title={workCopy(lang).postedShifts} href={view === 'open' ? offerLinks.postings : postedShiftsFromSchedule(weekStart, selectedDay && dates.includes(selectedDay) ? selectedDay : null)}/></QuietList> : null}
+    {pathEnabled("/app/exchange/open-shifts", modules) ? <QuietList><QuietRow title={workCopy(lang).postedShifts} href={view === 'open' ? offerLinks.postings : postedShiftsFromSchedule(weekStart, selectedDay && dates.includes(selectedDay) ? selectedDay : null)}/></QuietList> : null}
     {view === 'open' ? <OpenShifts open={props.openShifts} lang={lang} t={t} /> : <>
       <nav className="q-wk" aria-label={t.daysInWeek}>
         {dates.map(date => {

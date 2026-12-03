@@ -1,6 +1,7 @@
 'use server';
 
 import { randomUUID } from 'node:crypto';
+import { firstReleaseEnabled } from '@/lib/first-release';
 import { revalidatePath } from 'next/cache';
 import { getSession, requireSessionMutationProof } from '@/lib/auth/session';
 import { executeOpenShift } from '@/lib/data/open-shifts.server';
@@ -13,7 +14,7 @@ export async function submitOpenShift(
 ): Promise<{result?: OpenShiftResult; postId: string; retry?: OpenShiftCommand}> {
   const session = await getSession();
   const {postId} = previous;
-  if (!session || session.id !== form.get('actorId') || (form.get('kind') === 'post' && !await moduleEnabled('marketplace'))) {
+  if (firstReleaseEnabled() || !session || session.id !== form.get('actorId') || (form.get('kind') === 'post' && !await moduleEnabled('marketplace'))) {
     return {result: {state: 'forbidden'}, postId};
   }
   const proof = await requireSessionMutationProof();

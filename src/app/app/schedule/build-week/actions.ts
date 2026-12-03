@@ -1,6 +1,7 @@
 'use server';
 
 import {revalidatePath} from 'next/cache';
+import {firstReleaseEnabled} from '@/lib/first-release';
 import {requireSessionMutationProof} from '@/lib/auth/session';
 import {isManagementAuthorizationError} from '@/lib/data/management-session';
 import {isOperationalAuthorizationError} from '@/lib/company-access/operational-scope.server';
@@ -62,6 +63,7 @@ export async function assignPlanOpeningAction(id:string,employeeId:string,operat
 
 export async function changePlanRequestAction(openingId:string,action:'REQUEST'|'WITHDRAW') {
   const proof=await requireSessionMutationProof();
+  if (firstReleaseEnabled() && action === 'REQUEST') return {status:'error',code:'disabled'} satisfies Failure;
   if (action!=='REQUEST'&&action!=='WITHDRAW') return failure(new Error('INVALID_WEEK_PLAN'));
   try {
     await changeOwnPlanRequest(proof,openingId,action);

@@ -126,6 +126,7 @@
 
   /* ---------- 2. Menus and popovers ---------- */
   @supports selector(:popover-open) {
+    html body .app-shell[data-nv-b] .nevora-action-menu-popover:popover-open { opacity: 1 !important; }
     @media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
       html body .app-shell[data-nv-b] :is(.nevora-action-menu-popover, .cm-insights__menu, .portal-device-settings) { transform-origin: top right !important; }
       html body .app-shell[data-nv-b] .nevora-action-menu-popover.align-start { transform-origin: top left !important; }

@@ -1,5 +1,6 @@
 'use client';
 
+import {firstReleasePathAvailable} from '@/lib/first-release';
 import { englishOnlyRelease } from '@/lib/i18n/release-language';
 import {useEffect,useState,useSyncExternalStore,type ReactNode} from 'react';
 import Link from 'next/link';
@@ -102,10 +103,10 @@ function ProfileBody({authority,lang,passkeys,policies,ending,lead,name,employee
   {ending?<p className="c-note" role="status">{t.signingOut}</p>:<>
    <ProfileSignInId.Provider value={employeeId}><EmployeeAccountView kind="profile" state={state} onRetry={refresh} quiet employeeMobile/></ProfileSignInId.Provider>
    <EmployeeProfilePreferences lang={lang}/>
-   <CorpCard id="profile-calendar-alerts" label={tools.calendarAlerts}>
+   <CorpCard id="profile-calendar-alerts" label={firstReleasePathAvailable("/app/profile/device-alerts") ? tools.calendarAlerts : tools.calendar}>
     <CorpRows>
      <li><CorpRow id="profile-calendar-link" href="/app/profile/calendar?from=profile" title={tools.addCalendar} detail={tools.calendarSub} chevron onLinkClick={markProfileReturn}/></li>
-     <li><CorpRow id="profile-alerts-link" href="/app/profile/device-alerts?from=profile" title={tools.alerts} detail={alertStatus} chevron onLinkClick={markProfileReturn}/></li>
+     {firstReleasePathAvailable("/app/profile/device-alerts") ? <li><CorpRow id="profile-alerts-link" href="/app/profile/device-alerts?from=profile" title={tools.alerts} detail={alertStatus} chevron onLinkClick={markProfileReturn}/></li> : null}
     </CorpRows>
    </CorpCard>
    {memos?<CorpCard id="profile-memos"><CorpRows><li><CorpRow id="profile-memos-link" href={employeeMemos} title={memoText(lang,"My memos","Mis memorandos")} detail={tools.memosSub} chevron prefetch={false} onLinkClick={markProfileReturn}/></li></CorpRows></CorpCard>:null}

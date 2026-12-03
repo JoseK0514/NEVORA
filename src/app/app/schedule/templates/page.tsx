@@ -13,7 +13,7 @@ import { TemplateFeedback } from "@/components/schedule-template-controls";
 import { ActionForm } from "@/components/wave-b-forms";
 import { readPortalLanguage } from "@/lib/activation/language.server";
 import { scheduleWords, weekRange, type ScheduleLang } from "../schedule-copy";
-import { CorpCard, CorpNav, CorpPage, CorpTitle } from "@/components/corp/corp";
+import { CorpBody, CorpCard, CorpNav, CorpPage, CorpTitle } from "@/components/corp/corp";
 import "../schedule-tools.css";
 import { listLocations } from "@/lib/data/locations";
 import { rosterReturnHref, withRosterReturn } from "@/lib/scheduling/roster-return";
@@ -118,7 +118,7 @@ export default async function ScheduleTemplatesPage({
       </TemplateFeedback> : null}
 
       <CorpCard id="st-previous" label={first ? undefined : reuse.previous}>
-        <ScheduleCopyForm actorId={session.id} rosterReturn={rosterReturn} showContext command={previousCommand} className="c-btn" />
+        <CorpBody><ScheduleCopyForm actorId={session.id} rosterReturn={rosterReturn} showContext command={previousCommand} className="c-btn" /></CorpBody>
       </CorpCard>
 
       {/* Closing F1 (NV-084): no saved weeks is the kit's empty card (a tinted icon, the state and what a template is for). */}

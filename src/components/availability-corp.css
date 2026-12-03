@@ -32,6 +32,7 @@
 :is(#c-root, html) .c-avail .c-avail__note { display: block; }
 :is(#c-root, html) .c-avail .c-avail__link { align-self: center; min-height: 44px; margin: -4px 0; padding: 0 8px; border: 0; background: none; color: var(--b-teal); font: 600 15px/20px Inter, "Inter Fallback", -apple-system, sans-serif; cursor: pointer; }
 :is(#c-root, html) .c-avail .c-avail__check { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 16px; border-radius: 12px; background: #FFFFFF; box-shadow: 0 0 0 1px var(--b-hair); font-size: 15px; line-height: 20px; color: var(--b-ink); cursor: pointer; }
+:is(#c-root, html) .c-avail .c-avail__check > span { min-inline-size: 0; white-space: normal; overflow-wrap: anywhere; padding-block: var(--b-space-8); }
 :is(#c-root, html) .c-avail .c-avail__check input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--b-teal); }
 
 /* A status or recovery card (receipt, changed saved hours, earlier submission). */

@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { keepWhole } from '@/lib/keep-whole';
 import {coworkerOfferLinks, postedShiftsFromSchedule} from '@/lib/employee-posted-shifts-navigation';
 import {withRosterReturn} from '@/lib/scheduling/roster-return';
-import { DEFAULT_MODULES } from '@/lib/workspace-presentation/modules';
+import { DEFAULT_MODULES, pathEnabled } from '@/lib/workspace-presentation/modules';
 import { CaretLeftIcon } from '@phosphor-icons/react/dist/ssr/CaretLeft';
 import { CaretRightIcon } from '@phosphor-icons/react/dist/ssr/CaretRight';
 import { InfoIcon } from '@phosphor-icons/react/dist/ssr/Info';
@@ -67,7 +67,7 @@ function OpenShiftCards({ open, weekStart, day, lang, t }: {day?: string;  open:
     {empty ? <section className="c-card" aria-labelledby="open-empty-title"><div className="c-esched__empty">
       <h2 className="c-esched__empty-title" id="open-empty-title">{t.noOpen}</h2>
       <p className="c-esched__empty-body">{t.offersShow}</p>
-      <Link className="c-link" href={accountToolFromSchedule('device-alerts', {week: weekStart, day, view: 'open'})}>{t.getAlerts}<CaretRightIcon className="c-esched__caret" weight="bold" aria-hidden="true" /></Link>
+      {pathEnabled("/app/profile/device-alerts") ? <Link className="c-link" href={accountToolFromSchedule('device-alerts', {week: weekStart, day, view: 'open'})}>{t.getAlerts}<CaretRightIcon className="c-esched__caret" weight="bold" aria-hidden="true" /></Link> : null}
     </div></section>
       : <p className="c-esched__lede">{open.available.length ? t.atYourLocations : t.yourOpenRequests}</p>}
     {open.requested.map(shift => card(shift, true))}
@@ -120,8 +120,9 @@ export function EmployeeScheduleCorp(props: EmployeeMyScheduleProps) {
   } : null;
   const review = confirmation && state !== 'unavailable';
   // A chosen day (?day=…) narrows the list to that day; otherwise the list is the week (only what's still ahead this week).
-  const requestsHref = withRosterReturn('/app/schedule/shift-requests', offerLinks.schedule);
-  const postedHref = postedShiftsFromSchedule(weekStart, chosen);
+  const requestsHref = pathEnabled('/app/schedule/shift-requests', modules) ? withRosterReturn('/app/schedule/shift-requests', offerLinks.schedule) : undefined;
+  const postedHref = pathEnabled(offerLinks.postings, modules) ? postedShiftsFromSchedule(weekStart, chosen) : undefined;
+  const showOpen = modules.marketplace && view === 'mine' && !!(postedHref || requestsHref || coworker);
   const listed = chosen ? shifts.filter(shift => shift.date === chosen)
     : weekStart === currentWeek ? shifts.filter(shift => hasNotEnded(shift, observedAt, timeZone)) : shifts;
   const dayHref = (date: string) => `/app/schedule?week=${weekStart}&day=${date}${keep}`;
@@ -153,7 +154,7 @@ export function EmployeeScheduleCorp(props: EmployeeMyScheduleProps) {
     <OpenShiftsB weekStart={weekStart} selectedDay={chosen ?? undefined} backHref={offerLinks.schedule} rows={bRows} empty={!!open && !open.available.length && !open.requested.length} unavailableHref="/app/exchange?tab=available"
       blocked={open?.unavailable?.length ? <BlockedOpenShifts shifts={open.unavailable} /> : null} note={t.confirmsNote} lang={lang} />
     <CorpNav back={{ href: offerLinks.schedule, label: t.schedule }} title={t.openShifts} titleId="open-title" />
-    <CorpCard as="div" ariaLabel={w.postedShifts}><CorpRows><li><CorpRow href={offerLinks.postings} title={w.postedShifts}/></li></CorpRows></CorpCard>
+    {postedHref ? <CorpCard as="div" ariaLabel={w.postedShifts}><CorpRows><li><CorpRow href={offerLinks.postings} title={w.postedShifts}/></li></CorpRows></CorpCard> : null}
     <OpenShiftCards open={props.openShifts} weekStart={weekStart} day={chosen ?? undefined} lang={lang} t={t} />
   </CorpPage>;
   }
@@ -230,7 +231,7 @@ export function EmployeeScheduleCorp(props: EmployeeMyScheduleProps) {
       error={error ? <>{t.confirmFailed} {typeof error === 'string' ? error : t.reviewTryAgain}</> : null}
       receipt={null}
       // Gaps G66: the row is named by what it shows (title, then detail); it had a label of its own that differed.
-      open={modules.marketplace && view === 'mine' ? {postedHref, coworker, requestsHref} : null}
+      open={showOpen ? {postedHref, coworker, requestsHref} : null}
       unavailable={state === 'unavailable' ? { retryHref: `/app/schedule?week=${weekStart}` } : null}
       list={{ label: listLabel, wholeWeekHref: chosen ? `/app/schedule?week=${weekStart}${keep}` : null,
         // Phase 4: a week that is partly published and has no shift left ahead says so (it said "Schedule not published
@@ -338,10 +339,10 @@ export function EmployeeScheduleCorp(props: EmployeeMyScheduleProps) {
     {/* A partly published week says what is final and who hasn't published yet, beside the week itself (Jose, 2026-10-18). */}
     {state === 'unpublished' ? <CorpNote>{shifts.length ? t.unpublished(unpublishedNames, publishedNames) : `${t.unpublished(unpublishedNames)} ${t.emptyDayNote}`}</CorpNote> : null}
 
-    {modules.marketplace && view === 'mine' ? <CorpCard as="div" ariaLabel={t.openShifts}>
+    {showOpen ? <CorpCard as="div" ariaLabel={t.openShifts}>
       <CorpRows>
-        <li><CorpRow href={postedHref} title={w.postedShifts} detail={w.postedShiftsSub}/></li>
-        <li><CorpRow href={requestsHref} title={w.extraShifts} detail={w.extraShiftsSub}/></li>
+        {postedHref ? <li><CorpRow href={postedHref} title={w.postedShifts} detail={w.postedShiftsSub}/></li> : null}
+        {requestsHref ? <li><CorpRow href={requestsHref} title={w.extraShifts} detail={w.extraShiftsSub}/></li> : null}
         {coworker ? <li><CorpRow {...coworker}/></li> : null}
       </CorpRows>
     </CorpCard> : null}
