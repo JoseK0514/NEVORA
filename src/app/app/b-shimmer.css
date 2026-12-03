@@ -85,6 +85,10 @@
   html body .app-shell[data-nv-b] .b-screen[data-b-load][data-b-shell="management"][data-b-for="/app/schedule"] { --b-ph-band: 503px; }
   html body .app-shell[data-nv-b] .b-screen[data-b-load][data-b-shell="management"][data-b-for="/app/timecards"] { --b-ph-band: 358px; }
   html body .app-shell[data-nv-b] .b-screen[data-b-load][data-b-shell="management"][data-b-for="/app/inbox"] { --b-ph-band: 251px; }
+  /* Home and Inbox query views have their own measured phone bands, not their parent tab's. */
+  html body .app-shell[data-nv-b] .b-screen[data-b-load][data-b-shell="management"][data-b-for="/app/inbox?view=more"] { --b-ph-band: 170px; }
+  html body .app-shell[data-nv-b] .b-screen[data-b-load][data-b-shell="management"][data-b-for="/app?view=attendance"] { --b-ph-band: 191px; }
+
   :is(#c-root, html) .app-shell[data-nv-b] .b-screen[data-b-load][data-b-shell="employee"][data-b-for="/app/more"] .b-hero .b-skel--strip { height: 132px; border-radius: var(--b-radius-card); }
   :is(#c-root, html) .app-shell[data-nv-b] .b-screen[data-b-load][data-b-for="/app"] .b-hero .b-skel--title { margin-top: 20px; }
   /* The same two pages while their own list is still loading (the state card that follows the placeholder): the band

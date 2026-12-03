@@ -19,6 +19,7 @@
 | --- | --- |
 | Schedule, coverage and waiting requests | `app/schedule/`, `app/exchange/`, `app/requests/` |
 | Manager and employee time | `app/timecards/`, `app/my-time/`, `app/payroll-export/` |
+| Owner’s recorded no-shows by person | `app/employees/[employeeId]/attendance/` |
 | Clocker | `clocker/`, `api/clocker/`, `app/settings/clocker/` |
 | Employee native handoff | `api/mobile/`, `app/profile/`, `src/lib/native-shell/` |
 

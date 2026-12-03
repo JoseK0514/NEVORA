@@ -8,7 +8,7 @@ export const managerTimeOffCopy = {
     // manager-time-off.tsx:35
     declined: "Declined",
     closedHistory: "Withdrawn and cancelled requests", noClosed: "No withdrawn or cancelled requests",
-    cancelledOne: "Cancelled", withdrawnOne: "Withdrawn",
+    approvalWithdrawn: "Approval withdrawn", cancelledOne: "Cancelled", withdrawnOne: "Withdrawn",
     // manager-time-off.tsx:162
     approvedOne: "Approved",
     // manager-time-off.tsx:162
@@ -86,7 +86,7 @@ export const managerTimeOffCopy = {
     // manager-time-off.tsx:263
     approvedEmpty: "Requests you approve show up here.",
     // manager-time-off.tsx:263
-    declinedEmpty: "Requests you decline show up here.",
+    declinedEmpty: "Declined requests and withdrawn approvals show up here.",
     // quiet/quiet.tsx:132
     justNow: "Just now",
     // quiet/quiet.tsx:132
@@ -97,7 +97,7 @@ export const managerTimeOffCopy = {
     approved: "Aprobadas",
     declined: "Rechazadas",
     closedHistory: "Solicitudes retiradas y canceladas", noClosed: "No hay solicitudes retiradas ni canceladas",
-    cancelledOne: "Cancelada", withdrawnOne: "Retirada",
+    approvalWithdrawn: "Aprobación retirada", cancelledOne: "Cancelada", withdrawnOne: "Retirada",
     approvedOne: "Aprobada",
     declinedOne: "Rechazada",
     home: "Inicio",
@@ -138,7 +138,7 @@ export const managerTimeOffCopy = {
     noApproved: "Aún no hay días libres aprobados",
     noDeclined: "Aún no hay días libres rechazados",
     approvedEmpty: "Aquí aparecen las solicitudes que apruebas.",
-    declinedEmpty: "Aquí aparecen las solicitudes que rechazas.",
+    declinedEmpty: "Aquí aparecen las solicitudes rechazadas y las aprobaciones retiradas.",
     justNow: "Ahora mismo",
     ago: "Hace {duration}",
   },

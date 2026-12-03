@@ -53,8 +53,8 @@ it("renders the waiting requests in Puerto Rico Spanish", async () => {
 it("renders open cover, Done with its history and the empty states in Spanish", async () => {
   f.coverage = [{ ...cover, status: "OPEN", targetEmployeeId: undefined, targetEmployeeName: undefined }];
   const open = await render("es", "coverage");
-  for (const w of ["Cerrar solicitud", "Al cerrarla, nadie más puede tomar el turno. El turno sigue siendo de Ana Rivera."]) expect(text(open)).toContain(w);
-  expect(open).toContain('aria-label="Cerrar la solicitud de reemplazo de Ana Rivera. El turno sigue siendo suyo."');
+  for (const w of ["Cerrar solicitud", "Al cerrarla, nadie puede tomar esta solicitud. El horario no cambia."]) expect(text(open)).toContain(w);
+  expect(open).toContain('aria-label="Cerrar la solicitud de reemplazo de Ana Rivera. El horario no cambia."');
   f.activity = [{ ...cover, status: "APPROVED" }]; f.history = [{ ...callout, status: "DENIED", coverage: { state: "not_requested", basis: "linked_request_history_v1" } }];
   const done = text(await render("es", "activity"));
   for (const w of ["Aprobada", "Rechazada", "Resultado", "Reemplazo, según el registro", "No se pidió reemplazo", "Historial de solicitudes", "Completada por un gerente", "4 oct, 8:28 a. m."]) expect(done).toContain(w);
@@ -98,4 +98,17 @@ it.each(["en", "es"] as const)("opens only the addressed Open cover row in %s", 
   expect(html).toMatch(/id="request-cover"[^>]*tabindex="-1"[^>]*data-selected="true"/);
   expect(html.match(/<details[^>]* open=""/g)).toHaveLength(1);
   expect(html).toContain('href="/app/exchange?tab=coverage"');
+});
+
+
+it.each(["en", "es"] as const)("shows unclaimed coverage and safe closure without inventing an assignment in %s", async lang => {
+  f.coverage = [{ ...cover, status: "OPEN", targetEmployeeId: undefined, targetEmployeeName: undefined }, {...cover,id:"expired",status:"EXPIRED"}];
+  const html = await render(lang, "coverage"), words = text(html);
+  expect(words).toContain(lang === "en" ? "Nobody has picked it up yet" : "Nadie la ha tomado todavía");
+  expect(words).toContain(lang === "en" ? "It does not change the schedule." : "El horario no cambia.");
+  expect(words).not.toContain(lang === "en" ? "The shift stays with" : "El turno sigue siendo");
+  expect(html).not.toContain('id="request-expired"');
+  expect(html).not.toContain('value="MANAGER_APPROVE"');
+  expect(html).toContain('value="MANAGER_CLOSE"');
+  expect(html).toContain('href="/app/schedule?week=2026-12-07"');
 });

@@ -101,7 +101,7 @@ function ExchangeFacts({ exchange, year, c }: { exchange: ExchangeRecord; year: 
   return <>
     {/* G87: the row's own line already says the result ("Picked up by …", "Nobody has picked it up yet"). */}
     {source.length ? <Facts rows={source} /> : null}
-    <p className="c-shreq__help">{exchange.targetEmployeeName ? c.givesShift : c.closingStops(exchange.requestedByName)}</p>
+    <p className="c-shreq__help">{exchange.targetEmployeeName ? c.givesShift : <Link href={`/app/schedule?week=${encodeURIComponent(exchange.sourceShift.weekStart)}`}>{c.reviewSchedule}</Link>}</p>
   </>;
 }
 
@@ -261,14 +261,13 @@ export async function ManagerShiftRequests({ tab, error, requestId, timeZone, la
 
     {selected.id === "coverage" ? (liveCoverage.length ? <CorpCard ariaLabel={c.coverageCard}><ul className="c-shreq__list">
       {liveCoverage.map(exchange => <li className="c-shreq__item" id={`request-${exchange.id}`} tabIndex={-1} key={exchange.id} data-selected={requestId === exchange.id ? "true" : undefined}>
-        {/* Each fact once (e67dc07e): every row on Open cover is a cover request nobody has picked up, so the tab says it and
-            the rows carry only who asked and when (and a name, should someone have picked it up). */}
-        <RequestDetails name={exchange.requestedByName} head={{ ...exchangeHead(exchange, year, c), kind: "", who: exchange.targetEmployeeName ? coverResult(exchange, c) : undefined }} sent={sent(exchange.createdAt)} aged={aged(exchange.createdAt)} open={requestId === exchange.id}
+        <RequestDetails name={exchange.requestedByName} head={{ ...exchangeHead(exchange, year, c), kind: "" }} sent={sent(exchange.createdAt)} aged={aged(exchange.createdAt)} open={requestId === exchange.id}
           hint={c.showShift}><ExchangeFacts exchange={exchange} year={year} c={c} /></RequestDetails>
         {exchange.requestRevision ? <ShiftChangeForm fields={{ kind: "MANAGER_CLOSE", requestId: exchange.id, expectedRevision: exchange.requestRevision }} className="c-shreq__form"
-          outcome={{ closed: { tone: "closed", icon: <ArrowsLeftRightIcon weight="bold" />, title: t.requestClosed, line: t.keepsShift(exchange.requestedByName) } }}>
+          outcome={{ closed: { tone: "closed", icon: <ArrowsLeftRightIcon weight="bold" />, title: t.requestClosed, line: c.closedCover } }}>
+          <p className="c-shreq__help">{c.closingStops(exchange.requestedByName)}</p>
           <ShiftRequestDecide declineWords={t.closeRequest} pending={c.closing} declineLabel={c.closeLabel(exchange.requestedByName)}
-            ask={{ question: t.askCloseCover, consequence: t.keepsShift(first(exchange.requestedByName)), keep: t.keepRequest, go: t.closeRequest,
+            ask={{ question: t.askCloseCover, consequence: c.closedCover, keep: t.keepRequest, go: t.closeRequest,
               groupLabel: c.closeAsk(exchange.requestedByName), keepLabel: c.closeKeep(exchange.requestedByName), goLabel: c.closeGo(exchange.requestedByName) }} />
         </ShiftChangeForm> : null}
       </li>)}

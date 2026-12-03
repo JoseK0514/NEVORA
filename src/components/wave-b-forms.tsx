@@ -39,6 +39,7 @@ function preservePendingFields(form: HTMLFormElement) {
 
 /** TC-B-14: the scheduling server actions' messages, said the way these pages say things. Unknown text passes through. */
 const plainMessages: Record<string, keyof typeof copy.en> = {
+  "Choose an approval option or enter a deadline before saving.": "emptyPolicy",
   'For coverage across midnight, add two periods. End the first at 12:00 AM, then start the second at 12:00 AM on the next day.': "splitOvernightCoverage",
   "Staffing requirements must be whole numbers between 1 and 100. Choose whether a designated Lead is required for each unconfigured location.": "minimumStaffMustBeWholeNumber",
   "Targets and maximums must be between 0 and 168 hours.": "targetsMaximumsMustBeFromHours",
