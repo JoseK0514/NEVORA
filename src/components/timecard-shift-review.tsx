@@ -56,6 +56,7 @@ export function TimecardShiftReview({card, actorId, locations, initialShiftId, l
     return `${formatClockTime(scheduled.startAt,scheduled.timeZone,t.locale)} – ${formatClockTime(scheduled.endAt,scheduled.timeZone,t.locale)}`;
   };
   const selectedSchedule = selected?.scheduled;
+  const selectedHours = selected ? shiftHours(selected) : null;
   const inProgress = selectedSchedule && Date.parse(selectedSchedule.endAt)>Date.parse(card.observedAt);
   const dayCounts = new Map<string,number>();
   for (const shift of missing) dayCounts.set(shift.date,(dayCounts.get(shift.date) ?? 0) + 1);
@@ -101,7 +102,10 @@ export function TimecardShiftReview({card, actorId, locations, initialShiftId, l
               </option>;
             })}
           </select>
-        </label> : <strong><time dateTime={selected.date}>{dateLabel(selected)}</time>{shiftHours(selected) && ` · ${shiftHours(selected)}`}</strong>}
+        </label> : <strong className={styles.shiftWhen}>
+          <time dateTime={selected.date}>{dateLabel(selected)}</time>
+          {selectedHours && <span>{selectedHours}</span>}
+        </strong>}
         <span className={styles.site}>{siteLabel(selected)}</span>
       </div>
       {showActions && !inProgress && <div className={styles.actions} hidden={decision === selected.assignmentId}>

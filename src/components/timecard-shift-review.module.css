@@ -1,5 +1,6 @@
 .review {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--b-space-16, 16px);
   padding: var(--b-space-20, 20px) var(--b-inset-card, 18px);
   border-top: 1px solid var(--b-line);
@@ -7,6 +8,14 @@
 }
 .review .intro, .review .shift, .review .picker, .review .actions { display: grid; min-width: 0; }
 .review .intro, .review .shift { gap: var(--b-space-4, 4px); }
+.review .shiftWhen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--b-space-4, 4px) var(--b-space-12, 12px);
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .review .picker { gap: var(--b-space-8, 8px); font-weight: 600; }
 .review .intro h3 { margin: 0; font-size: 1.0625rem; line-height: 1.35; }
 .review p, .site, .history li { margin: 0; font-size: .9375rem; line-height: 1.45; color: var(--b-ink2); overflow-wrap: anywhere; }
