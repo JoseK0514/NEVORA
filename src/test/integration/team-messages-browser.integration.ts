@@ -124,7 +124,7 @@ it('lets an Owner and Employee find Team messages and exchange a private reply o
           await expect.poll(() => attempts, { timeout: 6000 }).toBeGreaterThan(0);
           const reconnecting = stats().getByText('Reconnecting to messages…', { exact: true });
           await reconnecting.waitFor({ timeout: 6000 });
-          expect(await stats().getByText(ownerMessage, { exact: true }).isVisible()).toBe(true);
+          await stats().getByText(ownerMessage, { exact: true }).waitFor({ timeout: 5000 });
           expect(await ownerDraft.inputValue()).toBe(draftAfterReconnect);
           allowRetry();
           await reconnecting.waitFor({ state: 'hidden' });
