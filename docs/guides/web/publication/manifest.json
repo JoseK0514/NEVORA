@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "date": "2026-12-03",
   "scope": "Development web source only. Module availability and hosted services require separate acceptance. Native and production deployment are separate.",
-  "sourceSha": "746972aa34ffcd2821117c422ec6973db7279f15",
-  "applicationHash": "06fc5c5643a63a726a19ec111cf3df3a6f6285bf170e2eff0ea908b52f7ad481",
+  "sourceSha": "e0cf557d4dc05ad8c1b0ed0fbf15c64a33bcb6c6",
+  "applicationHash": "d71fc4c1fb44f0f1ab70ea70aa84a6470bb7557e36ea22ee9c80e26df60e1949",
   "sourceIndex": {
     "path": "docs/guides/web/sources.json",
     "sha256": "11e7e3865b4f123805c664967ef91d2e050caa3e85fe0fbfe6000a7842176b56"
@@ -39,7 +39,7 @@
         },
         {
           "path": "src/app/app/employees/[employeeId]/page.tsx",
-          "sha256": "5e38d288c773a9e6fc73822d43980195f13b223c76efd6ab791d9cf8575faed9"
+          "sha256": "a31079a9aaf6db9a22c468cfa03041caea418bca596eaca0e767a7ec1acd7561"
         },
         {
           "path": "src/components/company-access/employee-invitation-panel.tsx",
@@ -264,7 +264,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/owner.pdf",
-        "sha256": "3c679ba68081c7e69f238135a7d0ec8ede10402943dc69f0f18a46f856c2b1cd",
+        "sha256": "c2d4ddd8032ac247ed6f00d7872e6c8759edf2baa5ed3a387d09d8fd26482315",
         "pageCount": 11
       }
     },
@@ -302,7 +302,7 @@
         },
         {
           "path": "src/app/app/employees/[employeeId]/page.tsx",
-          "sha256": "5e38d288c773a9e6fc73822d43980195f13b223c76efd6ab791d9cf8575faed9"
+          "sha256": "a31079a9aaf6db9a22c468cfa03041caea418bca596eaca0e767a7ec1acd7561"
         },
         {
           "path": "src/app/app/schedule/settings/page.tsx",
@@ -399,7 +399,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/manager-lead.pdf",
-        "sha256": "38a7ba725e20ce6b7ecbd6c7d16eeb9618d3b0e1e32fc6191f52b14d441b6b3a",
+        "sha256": "c2375300a07139018f4fea819a14beec3ad18252e8d2d88d956eee022d6d20ce",
         "pageCount": 5
       }
     },
@@ -518,7 +518,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/employee.pdf",
-        "sha256": "2db123c5074090c62eeb98822d174ae55db476654fd900aff458d8b46c351091",
+        "sha256": "1a73f46deade1e4ed32ba782b6e5904c656cf3113e47f21ff1b7e65c68ed2d62",
         "pageCount": 4
       }
     },
@@ -693,7 +693,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/rondo.pdf",
-        "sha256": "04cd08ec8d7a52e16d7100b6369c123c1345f72937b68be9a944326aea68b514",
+        "sha256": "a0f3fddfde4091a302733718cb44163d6cceada26d10bfb80d9cf8222519230e",
         "pageCount": 5
       }
     },
@@ -956,7 +956,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/developer.pdf",
-        "sha256": "f9b023a57e9ed6f521a1cd301400cffb719c2cdf3a0f778bc8dcaf15e0658dd5",
+        "sha256": "b293bfcca24fc81d4567f676da2b8b353a925aaa86fb3870e69a8202c3e162cd",
         "pageCount": 7
       }
     },
@@ -1159,7 +1159,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/operations.pdf",
-        "sha256": "9aa3078568d848cb7eb62a03bbf55a0cb6d4b043e62545fa062f8310407fa10a",
+        "sha256": "65c7c17bc615e4c38cb649e041ee23e789c854649c7ed351d4dfa37e49dbbfd5",
         "pageCount": 7
       }
     }
