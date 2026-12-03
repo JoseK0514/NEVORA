@@ -262,6 +262,10 @@ export default async function SchedulePage({
   const dayLabel = (date: string) => lang === "es" ? esDayLabel(date) : formatDayLabel(date);
   async function renderSchedule(){
   const dates = weekDates(weekStart);
+  // Company coverage has its own guarded read and only needs the week, so start it alongside the roster.
+  const coverageRead = manager
+    ? requireSessionMutationProof().then(proof => loadScheduleWeekCoverage(weekStart, proof)).catch(() => null)
+    : null;
   const employeeProof=manager?null:await requireSessionMutationProof();
   const employeeSchedule=employeeProof?await readEmployeeWeeklyReview(employeeProof,weekStart):null;
   const [locations, allShifts, employees, employeeAcknowledgement] =
@@ -385,7 +389,7 @@ export default async function SchedulePage({
     }).catch((): ScheduleGenerationReview => ({ editable: false, unavailable: true, attempted: 0, needsSetup: 0, coverage: null, exclusions: [] })) : null,
     listScheduleStatuses(weekStart).catch(() => null),
     listEmployeeHourTargets().catch(() => null),
-    requireSessionMutationProof().then(proof => loadScheduleWeekCoverage(weekStart, proof)).catch(() => null),
+    coverageRead,
     requireSessionMutationProof().then(proof => readWeeklyApprovedAbsences(proof, weekStart)),
     // Publish changes: edits to a published week wait for the Owner; a failed read hides the count, never shows zero.
     requireSessionMutationProof().then(proof => readSchedulePendingChanges(proof, { weekStart })).catch(() => null),

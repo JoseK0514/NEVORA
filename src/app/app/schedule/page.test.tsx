@@ -21,12 +21,14 @@ rs.mock('@/lib/activation/language.server', () => ({
 }));
 
 const receiptCookies = rs.hoisted(() => new Map<string, string>());
+const locationRead = rs.hoisted(() => ({ finished: (() => {}) as () => void }));
 rs.mock('@/lib/workspace-routing/cookies.server', () => ({workspaceCookies: async () => ({
   get: (key: string) => ({value: receiptCookies.get(key)}),
   set: (key: string, value: string) => receiptCookies.set(key, value),
 })}));
 beforeEach(() => {
   receiptCookies.clear();
+  locationRead.finished = () => {};
   languageFixture.failed = false;
   languageFixture.cookies.clear();
 });
@@ -43,7 +45,7 @@ rs.mock('@/lib/auth/session',()=>({requireSession:async()=>({id:'self',role:f.ro
 rs.mock('@/lib/data/employee-weekly-review.server',()=>({readEmployeeWeeklyReview:async()=>{const {ownPublicationChanges}=await import('../../../lib/notifications/device-state');f.reads('coherent');return {state:f.active?'unpublished':'unavailable',shifts:f.active?f.shifts:[],locations:f.locations,displayedRevisionId:f.active?'latest':null,acknowledgement:{latestRevisionId:'latest',acknowledgedRevisionId:'before',needsAcknowledgement:true,acknowledged:false},intent:{operationId:'operation',authority:'authority'},publicationChanges:f.active?ownPublicationChanges(f.before.filter(s=>s.locationId==='2'),f.after.filter(s=>s.locationId==='2'),'self'):[]};}}));
 rs.mock('@/lib/data/employee-schedule',()=>({readEmployeeSchedule:async()=>({state:'unpublished',shifts:f.shifts,locations:f.locations}),emptyScheduleLabel:(state:string)=>state==='published'?'Off — no assignment':state==='unpublished'?'Schedule not published yet':'Schedule unavailable — try again'}));
 rs.mock('@/lib/auth/permissions',()=>({isManagerRole:(role:string)=>['MANAGER','OWNER'].includes(role)}));
-rs.mock('@/lib/data/employees',()=>({listEmployees:async()=>f.employees,listLocations:async()=>f.locations}));
+rs.mock('@/lib/data/employees',()=>({listEmployees:async()=>f.employees,listLocations:async()=>{await Promise.resolve();locationRead.finished();return f.locations;}}));
 rs.mock('@/lib/data/schedules',()=>({listWeekShifts:async()=>f.shifts,listScheduleStatuses:async()=>f.statuses}));
 rs.mock('@/lib/data/schedule-health',()=>({listEmployeeHourTargets:async()=>[]}));
 rs.mock('@/lib/data/exchanges',()=>({listOpenCoverage:async()=>[],listEmployeeExchangeActivity:async()=>[]}));
@@ -143,6 +145,15 @@ rs.mock('@/lib/data/schedule-generation-review',()=>({getScheduleGenerationRevie
 rs.mock('@/app/app/schedule/generation-actions',()=>({generateWeekAction:rs.fn(),clearGenerationExclusionAction:rs.fn()}));
 it('Manager Schedule uses the shared viewport-safe action menu instead of a page-local details dropdown',async()=>{f.role='MANAGER';const output=await html();expect(output).toContain('class="nevora-action-menu"');expect(output).toContain('popover="auto"');expect(output).not.toContain('<details class="schedule-more-menu"');});
 it('Manager renders actual assigned positions and captured published names without invented labels',async()=>{f.role='MANAGER';f.positions=[{id:'cashier',name:'Renamed Cashier'}];f.employees=[{id:'worker',active:true,firstName:'Fictional',lastName:'Worker',role:'EMPLOYEE'}];f.shifts=[{id:'draft',employeeId:'worker',locationId:'north',positionId:'cashier',date:'2026-10-05',startTime:'08:00',endTime:'12:00',scheduleStatus:'DRAFT'},{id:'published',employeeId:'worker',locationId:'north',positionId:'cashier',date:'2026-10-06',startTime:'08:00',endTime:'12:00',scheduleStatus:'PUBLISHED'},{id:'legacy',employeeId:'worker',locationId:'north',date:'2026-10-07',startTime:'08:00',endTime:'12:00',scheduleStatus:'DRAFT'}];f.captured=[{sourceShiftId:'published',positionName:'Captured Cashier'}];const output=await html();expect(output).toContain('Renamed Cashier');expect(output).toContain('Captured Cashier');expect(output.match(/schedule-assigned-position/g)).toHaveLength(2);expect(output).toContain('href="/app/schedule/publish?week=2026-10-05"');expect(renderToStaticMarkup(await SchedulePage({searchParams:Promise.resolve({week:'2026-10-05',plan:'1'})}))).toContain('Build draft');});
+it('starts the guarded coverage read while the Owner roster data loads', async () => {
+  f.role = 'OWNER';
+  let coverageStarted = false;
+  locationRead.finished = () => {
+    coverageStarted = f.managerReads.mock.calls.some(([read]) => read === 'coverage');
+  };
+  await html();
+  expect(coverageStarted).toBe(true);
+});
 it('Employee/Lead do not load Manager review or position catalogs',async()=>{for(const role of ['EMPLOYEE','LEAD']){f.role=role;expect(await html()).not.toContain('Build draft');}expect(f.managerReads).not.toHaveBeenCalled();});
 it('protected generated deletion reports scheduling history truthfully',async()=>{f.role='MANAGER';const output=renderToStaticMarkup(await SchedulePage({searchParams:Promise.resolve({week:'2026-10-05',error:'SHIFT_HAS_EXCHANGE_HISTORY'})}));expect(output).toContain('scheduling history');});
 it('archived historical assignments retain their captured position identity',async()=>{f.role='MANAGER';f.positions=[{id:'cashier',name:'Renamed Cashier'}];f.employees=[{id:'worker',active:true,firstName:'Fictional',lastName:'Worker',role:'EMPLOYEE'}];f.shifts=[{id:'archived',employeeId:'worker',locationId:'north',positionId:'cashier',date:'2026-10-05',startTime:'08:00',endTime:'12:00',scheduleStatus:'ARCHIVED'}];f.captured=[{sourceShiftId:'archived',positionName:'Original Cashier'}];const output=await html();expect(output).toContain('Original Cashier');expect(output).not.toContain('Renamed Cashier');});
