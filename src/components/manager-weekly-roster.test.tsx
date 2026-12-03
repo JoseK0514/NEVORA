@@ -201,7 +201,7 @@ it("corporate: today's open shifts that already ended say Not filled, and anothe
   expect(out).toMatch(/<button type="button" class="sb-openchip" id="[^"]+" aria-expanded="false">/);
   expect(out).not.toContain("sb-openlist");
   expect(out).toContain('<span class="cm-person__sub sb-opencount"><b class="c-num">4</b><span> this day</span></span>');
-  expect(out).toContain('<a class="c-sched-week__today" href="/app/schedule?week=2026-10-12" aria-label="Today, go to this week">Today</a>');
+  expect(out).toContain('<a class="c-sched-week__today" href="/app/schedule?week=2026-10-12" data-week-navigation="today" aria-label="Today, go to this week">Today</a>');
   // Without the read time, today's open shifts all stay open.
   const unknown = renderToStaticMarkup(createElement(ManagerWeeklyRoster, { employees, dates: weekDates("2026-10-05"), today: "2026-10-06", reviewDay: "2026-10-06", timeZone: "America/Puerto_Rico",
     absences: { state: "ready", employeeIds: ["fictional", "unassigned"], rows: [] } as never, openShifts,
