@@ -5,10 +5,10 @@ import {CaretLeftIcon} from "@phosphor-icons/react/dist/ssr/CaretLeft";
 import { NavigationLink } from "../navigation-link";
 import { finderBackLabel, returnToFinder, useFinderReturn } from "../finder-back-link";
 import {AppRouterContext} from "next/dist/shared/lib/app-router-context.shared-runtime";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useSearchParams, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useLayoutEffect, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import { BLoadingScreen, BState } from "../owner-b/b-kit";
-import { BRouteLoading, loadingShape, loadingTitle } from "../owner-b/b-loading";
+import { BRouteLoading, loadingRoute, loadingShape, loadingTitle } from "../owner-b/b-loading";
 import { usePortalLang } from "@/lib/i18n/portal-lang";
 
 /* Owner premium (Oct 31, 2026): the kit's client pieces. Presentation and navigation only; no data is read or written. */
@@ -151,6 +151,7 @@ let remembered: { who: string; titles: Map<string, string> } = { who: "", titles
 
 /** CorpMotion records the title shown on each page (the page's h1); the placeholder shows it next time. */
 export function rememberTitle(path: string, title: string) {
+  path = loadingRoute(path);
   const who = shellName();
   if (remembered.who !== who) remembered = { who, titles: new Map() };
   const { titles } = remembered;
@@ -219,7 +220,9 @@ export function CorpSkeleton({ route, label }: { route?: string; label: string }
   const [slow, setSlow] = useState(false);
   const [offline, setOffline] = useState(false);
   const pathname = usePathname() ?? "";
-  const remembered = useSyncExternalStore(noSubscribe, () => rememberedTitle(pathname), () => null);
+  const search = useSearchParams()?.toString();
+  const address = loadingRoute(pathname + (search ? `?${search}` : ""));
+  const remembered = useSyncExternalStore(noSubscribe, () => rememberedTitle(address), () => null);
   useEffect(() => {
     const timer = window.setTimeout(() => { setOffline(typeof navigator !== "undefined" && navigator.onLine === false); setSlow(true); }, 2500);
     return () => window.clearTimeout(timer);
@@ -232,7 +235,7 @@ export function CorpSkeleton({ route, label }: { route?: string; label: string }
     window.setTimeout(() => root.removeAttribute("data-c-arrived"), 200);
   }, []);
   void label;
-  if (slow) return <CorpSkeletonSlow pathname={pathname || "/app"} title={remembered} offline={offline} />;
+  if (slow) return <CorpSkeletonSlow pathname={address || "/app"} title={remembered} offline={offline} />;
   const owner = (route && OWNER[route]) || null, employee = (route && EMPLOYEE[route]) || null;
   const titleOf = (shape: Shape) => remembered ?? shape.title ?? null;
   // A route both roles open with different pages draws both; the Employee shell (#employee-mobile) shows its own.
@@ -241,7 +244,7 @@ export function CorpSkeleton({ route, label }: { route?: string; label: string }
   // corporate title. The class lets the B layers treat it as that placeholder at every width; the shapes below stay for
   // any surface without a B screen.
   return <div className="c-page c-embed c-skel c-route-state--checking" data-corp="" data-route={route} aria-hidden="true">
-    <BRouteLoading pathname={pathname} title={remembered ?? undefined} />
+    <BRouteLoading pathname={address} title={remembered ?? undefined} />
     {owner && employee ? <>
       <SkelShape shape={owner} title={titleOf(owner)} variant="owner" />
       <SkelShape shape={employee} title={titleOf(employee)} variant="employee" />

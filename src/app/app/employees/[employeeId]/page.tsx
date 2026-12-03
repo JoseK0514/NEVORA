@@ -47,6 +47,7 @@ import { clockerLocationCopy, type ClockerLocationLang } from "@/components/team
 import { clockerLocationSummary, type ClockerLocationBaseline } from "@/components/team/clocker-location-access-model";
 import { ClockerLocationReturnFocus, ClockerLocationSheet } from "@/components/team/clocker-location-access";
 import { readPageLang } from "@/lib/i18n/page-lang.server";
+import { attendanceHistoryCopy } from "./attendance/copy";
 import { EMPLOYEES_COPY, invitedDate } from "../employees-copy";
 import {
   saveEmployeeCoreProfileAction,
@@ -206,6 +207,7 @@ export default async function EmployeeProfilePage({
         <CorpRows label={t.work}>
           <li><CorpRow href={shiftsHref} title={employee.active ? t.shifts : t.teamSchedule} chevron /></li>
           <li><CorpRow href={`/app/timecards#timecard-${encodeURIComponent(employee.id)}`} title={t.timecards} chevron /></li>
+          {actor.role === "OWNER" && !ownAccount ? <li><CorpRow href={`${base}/attendance`} title={attendanceHistoryCopy[lang].title} chevron prefetch={false} /></li> : null}
           {actor.role === "OWNER" && employeeMemosEnabled() && ['EMPLOYEE','LEAD'].includes(employee.role) ? <li>
             <CorpRow href={ownerMemos+"?tab=employees&employee="+encodeURIComponent(employee.id)} title={memoText(lang,"Memo history","Historial de memorandos")} chevron prefetch={false} />
           </li> : null}

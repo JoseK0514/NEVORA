@@ -106,3 +106,25 @@ it.each([{decision:'APPROVED',code:'timeoff-approved'},{decision:'DENIED',code:'
 it.each(['EMPLOYEE','LEAD'] as const)('%s own submission/withdrawal/replay remains identity-based after Manager restriction',async role=>{
  const f=await setup();try{await f.q('UPDATE employees SET role=$1 WHERE id=\'target\'',[role]);f.employee={...f.employee,employee:{...f.employee.employee,role}};await choose(f,'LOCATIONS');const ownRequest=randomUUID();await createTimeOffRequest({requestId:ownRequest,employeeId:'target',proof:f.employee,startDate:'2030-11-04',endDate:'2030-11-05',reason:'Owned self-service submission after restriction'},f.db.executor);const input={requestId:ownRequest,operationId:withdrawalIdentity(ownRequest),employeeId:'target',proof:f.employee};const receipt=await withdrawTimeOffRequest(input,f.db.executor);expect(receipt).toMatchObject({requestId:ownRequest,status:'CANCELLED',reviewedBy:'target'});const before=await snapshot(f);expect(await withdrawTimeOffRequest(input,f.db.executor)).toEqual(receipt);expect(await snapshot(f)).toEqual(before);}finally{await close(f);}
 });
+
+
+it('keeps reversed approvals in Declined, excludes own withdrawals, and sorts the actual latest decision for both reviewers', async () => {
+ const f=await setup();try {
+  const declined=randomUUID(), withdrawn=randomUUID();
+  for(const requestId of [declined,withdrawn]) await createTimeOffRequest({requestId,employeeId:'target',proof:f.employee,startDate:'2030-11-01',endDate:'2030-11-01'},f.db.executor);
+  expect(await reviewTimeOffRequest(command(f),f.db.executor)).toBe(true);
+  const original=await getTimeOffRequest(f.requestId,f.db.executor);
+  expect(await reviewTimeOffRequest({...command(f,f.owner,declined),status:'DENIED',declineNote:'Fictional decline'},f.db.executor)).toBe(true);
+  await withdrawTimeOffRequest({requestId:withdrawn,operationId:withdrawalIdentity(withdrawn),employeeId:'target',proof:f.employee},f.db.executor);
+  expect(await reviewTimeOffRequest({...command(f),status:'CANCELLED'},f.db.executor)).toBe(true);
+  for(const proof of [f.owner,f.manager]) {
+   const result=await listWorkforceLeave(proof,'DECLINED',f.db.executor);
+   expect(result).toMatchObject({state:'ready',waitingCount:0,data:[{id:f.requestId,status:'CANCELLED',reviewedAt:original?.reviewedAt,cancelledAt:expect.any(String)},{id:declined,status:'DENIED',declineNote:'Fictional decline'}]});
+   expect(result.state==='ready'&&result.data.map(r=>r.id)).toEqual([f.requestId,declined]);
+  }
+  expect(await listEmployeeTimeOffRequests('target',f.db.executor,f.requestId)).toMatchObject([{id:f.requestId,status:'CANCELLED',reviewedAt:original?.reviewedAt,cancelledAt:expect.any(String)}]);
+  expect(await listWorkforceLeave(f.owner,'CANCELLED',f.db.executor)).toMatchObject({state:'ready',data:expect.arrayContaining([expect.objectContaining({id:withdrawn,withdrawnByEmployee:true})])});
+  await choose(f,'LOCATIONS');
+  expect(await listWorkforceLeave(f.manager,'DECLINED',f.db.executor)).toMatchObject({state:'ready',data:[]});
+ }finally{await close(f);}
+});

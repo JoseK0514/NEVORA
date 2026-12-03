@@ -39,7 +39,7 @@ import { CalendarMinusIcon } from "@phosphor-icons/react/dist/ssr/CalendarMinus"
 const tabs = [
   { id: "pending", status: "PENDING" },
   { id: "approved", status: "APPROVED" },
-  { id: "declined", status: "DENIED" },
+  { id: "declined", status: "DECLINED" },
 ] as const;
 
 
@@ -166,7 +166,7 @@ function FocusedReview({ request, origin, error, others, timeZone, lang, isOwner
 type ClosedStatus = "APPROVED" | "DENIED" | "CANCELLED";
 function decisionWord(status:ClosedStatus,request:TimeOffListItem,lang:PortalLang){
   const t=managerTimeOffCopy[lang];
-  if(status==="CANCELLED")return employeeLeaveStatus(request)==='WITHDRAWN'?t.withdrawnOne:t.cancelledOne;
+  if(status==="CANCELLED")return employeeLeaveStatus(request)==='WITHDRAWN'?t.withdrawnOne:request.cancelledAt?t.approvalWithdrawn:t.cancelledOne;
   return status==="APPROVED"?t.approvedOne:t.declinedOne;
 }
 function decisionLine(status: ClosedStatus, request: TimeOffListItem, timeZone: string, lang: PortalLang) {
@@ -311,10 +311,10 @@ export async function ManagerTimeOff({ tab, error, reviewed, requestId, from, fi
           aged: sent ? Date.parse(source.observedAt) - Date.parse(sent) >= 86_400_000 : undefined, href: `/app/requests?tab=pending&requestId=${encodeURIComponent(request.id)}` };
       })} />
       : requests.length || result ? <QuietList label={selected.id === "approved" ? t.approvedList : t.declinedList} style={{ marginTop: 16 }}><KeptResultRow result={result} lang={lang} />{requests.map(request => {
-          // Final polish (confirmations A #17): the tab already says Approved or Declined, so no chip repeats it on every
-          // row; the lines wrap whole (BSegs, BWhen).
+          // The actual decision line distinguishes a declined request from a withdrawn approval.
+          // Keep its recorded actor and decision date; do not infer the status from the tab.
           const when = whenLabel(request, lang);
-          const line = decisionLine(selected.id === "approved" ? "APPROVED" : "DENIED", request, zone, lang);
+          const line = decisionLine(request.status as ClosedStatus, request, zone, lang);
           const row = <QuietRow key={request.id} bare={selected.id === "approved"}
             href={selected.id === "approved" ? `/app/requests?tab=pending&requestId=${encodeURIComponent(request.id)}&from=approved` : undefined} avatar={<RequestFace name={request.employeeName} initials={initialsOf(request.employeeName)} />} title={request.employeeName}
             detail={<><WholeParts text={when} /><RequestPaidDetails request={request} lang={lang} compact />{line ? <span className="q-rt__line"><WholeParts text={line} /></span> : null}<DeclineNote note={request.declineNote} lang={lang} /></>} />;

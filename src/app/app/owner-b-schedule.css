@@ -272,8 +272,9 @@
     :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b]:not([data-employee-mobile]) .c-sched .b-week .b-week__arrow:not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6)::after { inset: 0 -1px !important; }
     :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b]:not([data-employee-mobile]) .c-sched .b-week .b-week__h > span:last-child:not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6) { gap: var(--b-space-4) !important; }
   }
-  /* A #11, B #7: at 320px "Published" drops under the dates and the arrows keep the dates' row. */
-  @media (max-width: 359px) {
+  /* Keep the date and state stacked on every phone. Adding Today on another week then keeps the arrows' row and
+   * band height stable, instead of wrapping the entire control row at 390px. */
+  @media (max-width: 767px) {
     :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b]:not([data-employee-mobile]) .c-sched .b-week .b-week__h:not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6) { flex-wrap: nowrap !important; align-items: center !important; }
     :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b]:not([data-employee-mobile]) .c-sched .b-week .b-week__h > .b-week__label:not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6) { flex-direction: column !important; align-items: flex-start !important; gap: var(--b-space-4) !important; min-width: 0 !important; }
     :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b]:not([data-employee-mobile]) .c-sched .b-week .b-week__h > .b-week__label > .b-chip:not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6) { margin-left: 0 !important; }

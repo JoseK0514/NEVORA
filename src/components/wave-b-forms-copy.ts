@@ -1,5 +1,6 @@
 export const copy = {
   en: {
+    emptyPolicy: "Choose an approval option or enter a deadline before saving.",
     // src/components/wave-b-forms.tsx:40
     minimumStaffMustBeWholeNumber: "Minimum staff must be a whole number from 1 to 100, and each new location needs a designated lead choice.",
     // src/components/wave-b-forms.tsx:41
@@ -39,6 +40,7 @@ export const copy = {
     reloadCurrentPolicy: "Reload current policy",
   },
   es: {
+    emptyPolicy: "Elige cómo aprobar las solicitudes o ingresa un plazo antes de guardar.",
     // src/components/wave-b-forms.tsx:40
     minimumStaffMustBeWholeNumber: "El personal mínimo tiene que ser un número entero del 1 al 100, y cada localidad nueva necesita que elijas si requiere un líder designado.",
     // src/components/wave-b-forms.tsx:41

@@ -10,6 +10,7 @@ in the same write model. Use the owning module to project views from those facts
 | Approved leave and staffing | `time-off-staffing/`, `data/manager-dashboard.ts` |
 | Clocker admission and commands | `clocker/`, then `data/notification-transactions.ts` for shared transaction support |
 | Timecard revisions and exports | `timecards/`, `payroll-export/`, `payroll/` |
+| Owner’s recorded no-shows | `timecards/recorded-no-shows.server.ts` reads the safe absence projection and follows undo or conversion; the private note stays in Timecards. |
 | Notifications and delivery | `notifications/`, `data/notification-state.ts` |
 | Company setup and onboarding | `company-bootstrap/`, `onboarding/`, `operations/` |
 

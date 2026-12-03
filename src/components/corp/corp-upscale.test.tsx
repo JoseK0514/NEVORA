@@ -4,8 +4,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, rs } from '@rstest/core';
 
 rs.mock("next/link", () => ({ default: ({ href, children, prefetch: _prefetch, ...props }: ComponentProps<"a"> & { prefetch?: boolean }) => createElement("a", { href, ...props }, children) }));
-const nav = rs.hoisted(() => ({ pathname: "/app/schedule" }));
-rs.mock("next/navigation", () => ({ usePathname: () => nav.pathname, useRouter: () => ({ refresh: () => undefined, push: () => undefined, replace: () => undefined }) }));
+const nav = rs.hoisted(() => ({ pathname: "/app/schedule", search: "" }));
+rs.mock("next/navigation", () => ({ usePathname: () => nav.pathname, useSearchParams: () => new URLSearchParams(nav.search), useRouter: () => ({ refresh: () => undefined, push: () => undefined, replace: () => undefined }) }));
 
 import { CORP_NO_VALUE, CorpCard, CorpEmpty, CorpEmptyRow, CorpLoadFailed, CorpPill, CorpSection, CorpSegments, CorpStats, countLabel } from "./corp";
 import { CorpSkeleton } from "./corp-client";
@@ -117,4 +117,18 @@ describe("Nov 1 upscale: loading placeholders shaped like each page", () => {
     expect(kit).toMatch(/@media \(prefers-reduced-motion: no-preference\) \{\s*html\[data-c-arrived\] main\.page-frame > [^{]*\{ animation: c-arrive 150ms ease-out both; \}/);
     expect(kit).toContain("@keyframes c-arrive { from { opacity: 0; } to { opacity: 1; } }");
   });
+});
+
+// Query-owned pages must reach the shared Direction B skeleton with their own identity.
+it("renders query-specific loading frames through CorpSkeleton", () => {
+  try {
+    nav.pathname = "/app/inbox"; nav.search = "view=more";
+    const later = html(<CorpSkeleton route="inbox" label="Later and done" />);
+    expect(later).toContain('data-b-for="/app/inbox?view=more"');
+    expect(later).toContain('Later and done');
+    nav.pathname = "/app"; nav.search = "location=loc-1&view=attendance";
+    const who = html(<CorpSkeleton route="home" label="Who’s working" />);
+    expect(who).toContain('data-b-for="/app?view=attendance"');
+    expect(who).toContain('Who’s working');
+  } finally { nav.pathname = "/app/schedule"; nav.search = ""; }
 });

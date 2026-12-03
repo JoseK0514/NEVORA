@@ -1,0 +1,26 @@
+export const attendanceHistoryCopy = {
+  en: {
+    title: 'No-show history',
+    profile: 'Profile',
+    intro: 'Shifts recorded in Timecards as Didn’t work with No notice.',
+    empty: 'No no-shows recorded',
+    pageEmpty: 'No older records on this page',
+    latest: 'Latest records',
+    older: 'Older records',
+    review: 'Punch to review',
+    unavailable: 'No-show history unavailable',
+    loading: 'no-show history',
+  },
+  es: {
+    title: 'Historial de ausencias sin aviso',
+    profile: 'Perfil',
+    intro: 'Turnos registrados en las hojas de tiempo como No trabajó y Sin aviso.',
+    empty: 'No hay ausencias sin aviso registradas',
+    pageEmpty: 'No hay registros anteriores en esta página',
+    latest: 'Registros recientes',
+    older: 'Registros anteriores',
+    review: 'Ponche por revisar',
+    unavailable: 'Historial de ausencias sin aviso no disponible',
+    loading: 'historial de ausencias sin aviso',
+  },
+};
