@@ -143,6 +143,29 @@ it('shows the same weekly coverage on desktop and phone alongside the shift boar
           await page.locator('table.cm-grid').waitFor();
           await page.getByRole('link', { name: 'By shift', exact: true }).click();
           await grid.waitFor();
+          // A slow week change must not let the desktop header open an editor for the previous week.
+          const nextWeek = page.locator('.cm-roster [data-week-navigation="next"]:visible');
+          const destination = new URL((await nextWeek.getAttribute('href'))!, OWNED_COLLAB_ORIGIN);
+          const addShift = page.locator('.c-sched > .c-title .c-sched-add-week:visible');
+          const addBox = await addShift.boundingBox();
+          if (!addBox) throw Error('Expected the visible desktop Add shift link');
+          let releaseWeek!: () => void;
+          const heldWeek = new Promise<void>(done => { releaseWeek = done; });
+          const matchesWeek = (url: URL) => url.pathname === destination.pathname && url.searchParams.get('week') === destination.searchParams.get('week');
+          await page.route(matchesWeek, async (route: {request(): {headers(): Record<string, string>}; continue(): Promise<void>}) => {
+            if (route.request().headers().rsc) await heldWeek;
+            await route.continue();
+          });
+          try {
+            await nextWeek.press('Enter', { noWaitAfter: true });
+            await page.locator('[data-week-navigation-status]').getByText('Loading week…').waitFor({ state: 'attached' });
+            expect(await addShift.evaluate((node: HTMLElement) => !!node.closest('[inert]'))).toBe(true);
+            await page.mouse.click(addBox.x + addBox.width / 2, addBox.y + addBox.height / 2);
+            expect(new URL(page.url()).pathname).toBe('/app/schedule');
+          } finally { releaseWeek(); }
+          await page.waitForURL(matchesWeek);
+          await nextWeek.and(page.locator('a:focus')).waitFor();
+          await page.unroute(matchesWeek);
         } else {
           const coverage = page.locator('details.swb-coverage:visible');
           const summary = coverage.locator('summary');
@@ -276,6 +299,27 @@ it('shows the same weekly coverage on desktop and phone alongside the shift boar
         await claims.locator('summary').click();
         expect(await claimSetting.inputValue()).toBe('owner');
         await q('UPDATE workspaces SET owner_confirms_open_shifts=false');
+        if (width < 1000) {
+          await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+          const rules = page.locator('details').filter({ has: page.locator('#rules-policy') });
+          await rules.locator('summary').click();
+          const coveragePolicy = rules.locator('.c-rf-scope').filter({ has: rules.locator('[name=scope][value=coverage]') });
+          const ask = coveragePolicy.locator('[name="submissionAdvanceMinutes"]');
+          await ask.click();
+          await page.keyboard.press('Meta+A');
+          await page.keyboard.insertText('85');
+          expect(await ask.inputValue()).toBe('85');
+          const save = coveragePolicy.getByRole('button', { name: 'Save coverage policy', exact: true });
+          await save.press('Enter');
+          const receipt = coveragePolicy.getByText('Policy saved.', { exact: true });
+          await receipt.waitFor();
+          expect(await receipt.evaluate((element: HTMLElement) => {
+            const bounds = element.getBoundingClientRect();
+            const hit = document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+            return bounds.bottom <= window.innerHeight && !!hit && element.parentElement?.contains(hit);
+          })).toBe(true);
+          await page.screenshot({path: evidence + '/coverage-policy-receipt-webkit-200.png'});
+        }
         expect(errors).toEqual([]);
       } finally { await browser.close(); }
     }
