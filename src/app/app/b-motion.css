@@ -133,7 +133,11 @@
       html body .app-shell[data-nv-b] :is(.nevora-action-menu-popover, .cm-insights__menu, .portal-device-settings):popover-open {
         transition: opacity var(--b-dur-hover) var(--b-ease-out), transform var(--b-dur-hover) var(--b-ease-out) !important; animation: none !important;
       }
-      @starting-style { html body .app-shell[data-nv-b] :is(.nevora-action-menu-popover, .cm-insights__menu, .portal-device-settings):popover-open { opacity: 0 !important; transform: var(--b-m-menu) !important; } }
+      html body .app-shell[data-nv-b] .nevora-action-menu-popover:popover-open { transition: transform var(--b-dur-hover) var(--b-ease-out) !important; }
+      @starting-style {
+        html body .app-shell[data-nv-b] .nevora-action-menu-popover:popover-open { transform: var(--b-m-menu) !important; }
+        html body .app-shell[data-nv-b] :is(.cm-insights__menu, .portal-device-settings):popover-open { opacity: 0 !important; transform: var(--b-m-menu) !important; }
+      }
       @supports (overlay: auto) {
         html body .app-shell[data-nv-b] :is(.nevora-action-menu-popover, .cm-insights__menu, .portal-device-settings):not(:popover-open) {
           opacity: 0 !important; transform: var(--b-m-menu) !important; pointer-events: none !important; animation: none !important;

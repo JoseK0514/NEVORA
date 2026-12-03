@@ -3,6 +3,7 @@ import {MANAGER_ROLES,requireRoles} from '@/lib/auth/permissions';
 import {readPageLang} from '@/lib/i18n/page-lang.server';
 import {businessDate} from '@/lib/business-time';
 import {addDays,isValidWeekStart,weekStartFor} from '@/lib/date-utils';
+import {firstReleaseEnabled} from '@/lib/first-release';
 import {moduleEnabled} from '@/lib/workspace-presentation/current.server';
 import {reportServerError} from '@/lib/server-error';
 import {isManagementAuthorizationError} from '@/lib/data/management-session';
@@ -84,7 +85,7 @@ export default async function BuildWeekPage({searchParams}:{searchParams:Promise
       return {view:'build' as const,snapshot,editLinks,editDraft,savedHours:{},previous:{}};
     }
     if (openingsOnly) {
-      const intake=moduleEnabled('marketplace');
+      const intake=firstReleaseEnabled() ? Promise.resolve(false) : moduleEnabled('marketplace');
       const saturdayNotes=intake.then(enabled=>{
         if(!enabled||proof.employee.role!=='OWNER'||!openSaturdayShifts(week,snapshot.openings).length)return [];
         return readOwnerSaturdayCoverage(proof,week,locations).catch(error=>{
