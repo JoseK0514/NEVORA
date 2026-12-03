@@ -20,6 +20,7 @@ import {formatRecordedHours,recordedClockInCount,overlapNanoseconds,parsePeriod,
 import {type TimecardHistory,type TimecardItem,type TimecardsResult} from '@/lib/timecards/read-model';
 import type {TimecardCommand,TimecardMutation} from '@/lib/timecards/service';
 import {stableExportJson} from '@/lib/payroll-export/json';
+import {firstReleaseEnabled} from '@/lib/first-release';
 import {parseCurrentTimecards,parseTimecardReceipt} from '@/lib/timecards/client';
 import {batchExclusion as policyBatchExclusion,reviewTimecards,reviewIsCurrent,runReviewedBatch,type BatchAction,type ReviewedBatch,type BatchOutcome} from '@/lib/timecards/reviewed-batch';
 import styles from './timecards.module.css';
@@ -643,7 +644,7 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
       &&(openItem.state!=='APPROVED'||allApproved);
     // Bind the handoff to the captured FINALIZE operation, including older receipts after reopening.
     // Require explicit Owner identity; never infer it from payroll capability or an omitted presentation prop.
-    const accrualLink=(revision:TimecardItem['history'][number]|undefined)=>viewerIsOwner===true&&!locked&&revision?.action==='FINALIZE'
+    const accrualLink=(revision:TimecardItem['history'][number]|undefined)=>!firstReleaseEnabled()&&viewerIsOwner===true&&!locked&&revision?.action==='FINALIZE'
       ?<Link className="c-btn c-btn--secondary" href={`/app/settings/time-off/accrual?operation=${encodeURIComponent(revision.operationId)}&from=timecards`}>{T.reviewAccrual}</Link>:null;
     const sheetNode=<QuietSheet open={sheetOpen} modal={!nonModal} labelledBy="cm-tc-sheet-heading cm-tc-sheet-title" onClose={()=>{userClosedSheet.current=true;closeSheet();}}>
       <div className="c-sheet c-tc-sheet" onKeyDown={nonModal?panelKeys:undefined}>
@@ -1216,7 +1217,7 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
           {item.card.issues.length?<div className={styles.issues} data-tone={tone}><NavIcon name={tone==='neutral'?'clock':'alert'} size={20}/><div><h3>{tone==='neutral'?T.periodInformation:T.needsAttention}</h3><ul>{item.card.issues.map(issue=><li key={issue}>{T.issue[issue]}</li>)}</ul><p>{tone==='neutral'?T.totalsChangeUntilEnds(shortDate(period.endDate,T.locale)):T.reviewEntriesResolve}</p></div></div>:null}
           {exclusion&&!item.card.issues.length?<p className={styles.note}>{T.notSelectable(batchAction,T.excluded[exclusion])}</p>:null}
           <Details card={item.card} T={T}/>
-          {item.state==='FINALIZED'&&pending?.employeeId!==id?<div className={styles.actions}><label>{T.reopenReason}<input value={notes[id]??''} maxLength={500} onChange={e=>setNotes({...notes,[id]:e.target.value})}/></label>
+          {item.state==='FINALIZED'&&pending?.employeeId!==id?<div className={styles.actions}><label htmlFor={`reopen-reason-${id}`}>{T.reopenReason}<input id={`reopen-reason-${id}`} value={notes[id]??''} maxLength={500} onChange={e=>setNotes({...notes,[id]:e.target.value})}/></label>
             <button type="button" className="button secondary" disabled={busy||!!pending||!!outcomes||own||!notes[id]?.trim()} onClick={()=>void act(item,'REOPEN')}>{T.reopenPeriod}</button></div>:null}
           {own?<p className={styles.note}>{T.anotherApprovesCard}</p>:null}
           {item.history.length?<details className={styles.history}><summary>{T.historicalRevisions(item.revision)}</summary>
@@ -1241,7 +1242,7 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
       {manager?<label className={styles.selection}><input type="checkbox" aria-label={T.selectPerson(item.card.employeeName)} checked={selected.includes(item.card.employeeId)} disabled={busy||!!pending||!!outcomes||!!batchExclusion(item,actorId,batchAction)||(!selected.includes(item.card.employeeId)&&selected.length>=100)} onChange={e=>{setSelected(ids=>e.target.checked?ids.length<100?[...ids,item.card.employeeId]:ids:ids.filter(id=>id!==item.card.employeeId));setReview(null);setConfirmed(false);}}/>{T.selectFor(batchAction)}{batchExclusion(item,actorId,batchAction)?T.excludedSuffix(T.excluded[batchExclusion(item,actorId,batchAction)!]):''}</label>:null}
       {manager?<div className={styles.actions}>
         {pending?.employeeId===item.card.employeeId?<button type="button" className="button primary" disabled={busy} onClick={()=>void act(item,pending.action)}>{T.retryPending}</button>:
-          item.state==='FINALIZED'?<><label>{T.reopenReason}<input value={notes[item.card.employeeId]??''} maxLength={500} onChange={e=>setNotes({...notes,[item.card.employeeId]:e.target.value})}/></label>
+          item.state==='FINALIZED'?<><label htmlFor={`mobile-reopen-reason-${item.card.employeeId}`}>{T.reopenReason}<input id={`mobile-reopen-reason-${item.card.employeeId}`} value={notes[item.card.employeeId]??''} maxLength={500} onChange={e=>setNotes({...notes,[item.card.employeeId]:e.target.value})}/></label>
             <button type="button" className="button secondary" disabled={busy||!!pending||!!outcomes||actorId===item.card.employeeId||!notes[item.card.employeeId]?.trim()} onClick={()=>void act(item,'REOPEN')}>{T.reopenPeriod}</button></>:
           <><button type="button" className="button primary" disabled={busy||!!pending||!!outcomes||actorId===item.card.employeeId||!!item.card.issues.length} onClick={()=>void act(item,'APPROVE')}>{T.approveTimecard}</button>
             <button type="button" className="button secondary" disabled={busy||!!pending||!!outcomes||actorId===item.card.employeeId||item.state!=='APPROVED'||!!item.card.issues.length} onClick={()=>void act(item,'FINALIZE')}>{T.finalizePeriod}</button></>}

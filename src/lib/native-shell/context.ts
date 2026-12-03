@@ -1,4 +1,5 @@
 import type {UserRole} from '@/lib/domain';
+import {firstReleaseEnabled} from '../first-release';
 
 /** Presentation only. The authenticated server session remains the authority. */
 export function nativeContext(userAgent: string | null): boolean {
@@ -6,5 +7,5 @@ export function nativeContext(userAgent: string | null): boolean {
 }
 
 export function nativeRoleSupported(role: UserRole): boolean {
-  return role === 'EMPLOYEE' || role === 'OWNER';
+  return role === 'EMPLOYEE' || (!firstReleaseEnabled() && role === 'OWNER');
 }

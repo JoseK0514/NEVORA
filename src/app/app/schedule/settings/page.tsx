@@ -37,6 +37,7 @@ import "../schedule-tools.css";
 import { PlanningWeekFields } from "@/components/workforce/planning-week";
 import { WEEKDAYS } from "@/components/workforce/weekdays";
 import { readWorkforceSettings } from "@/lib/workforce/settings.server";
+import { firstReleaseEnabled } from "@/lib/first-release";
 
 /** Review B1 (NV-022): the page title in the tab and for screen readers. */
 export const metadata = { title: "Schedule settings" };
@@ -54,6 +55,7 @@ export default async function ScheduleSettingsPage({ searchParams }: {
   searchParams: Promise<{ error?: string; saved?: string; windowSaved?: string; windowDeleted?: string; week?: string; deadlineSaved?: string; availabilityDeadline?: string; employeeId?: string; open?: string; rosterReturn?: string }>;
 }) {
   const session = await requireRoles(MANAGER_ROLES);
+  const first = firstReleaseEnabled();
   const params=await searchParams;
   const proof=await requireSessionMutationProof();
   let lang:ScheduleLang='en';try{lang=(await readPortalLanguage(proof)).language;}catch{/* English */}
@@ -61,7 +63,9 @@ export default async function ScheduleSettingsPage({ searchParams }: {
   const source=await withOperationalCompany(proof,async()=>{
   let policy = null;
   let policyUnavailable = false;
-  try { policy = await readShiftChangePolicy(neonNotificationExecutor()); } catch { policyUnavailable = true; }
+  if (!first) {
+    try { policy = await readShiftChangePolicy(neonNotificationExecutor()); } catch { policyUnavailable = true; }
+  }
   const workspace = await getWorkspace();
   const weekStart = params.week && isValidWeekStart(params.week) ? params.week : weekStartFor(businessDate(new Date(), workspace.timeZone));
   const weekSettings = await getWeekSettings(weekStart);
@@ -74,7 +78,7 @@ export default async function ScheduleSettingsPage({ searchParams }: {
   if(source.state==='unavailable')return <OperationalUnavailable lang={lang} title={t.unavailable} reason={source.reason}/>;
   // SCRUM-215: the planning calendar, through the same read GET /api/workforce/settings uses. A failed read shows the row as unavailable.
   const calendar=await readWorkforceSettings(proof).then(settings=>settings.calendar).catch(()=>null);
-  const confirmClaims = session.role === "OWNER" ? await readOpenShiftOwnerConfirmation(proof).catch(() => null) : null;
+  const confirmClaims = !first && session.role === "OWNER" ? await readOpenShiftOwnerConfirmation(proof).catch(() => null) : null;
   const {policy,policyUnavailable,staffing,employees,locations,coverageWindows,positions,workspace,weekStart,weekSettings}=source.data;
   const navigation = scheduleSettingsLinks(weekStart, params.rosterReturn);
   const settings = settingsWords[lang];
@@ -192,7 +196,7 @@ export default async function ScheduleSettingsPage({ searchParams }: {
                   <label className="c-field"><span className="c-field__label">{t.end}</span><input className="c-in" type="time" name="endTime" required aria-describedby="rules-end-hint" /><span className="c-field__help" id="rules-end-hint">{t.endHint}</span></label>
                   <div className="c-field c-rf-wide-phone">
                     <label className="c-field__label" htmlFor="rules-period-staff">{t.minimumStaff} <span className="c-rf-optional">{t.optional}</span></label>
-                    <input id="rules-period-staff" className="c-in" type="number" name="minimumStaff" min={1} max={100} step={1} placeholder={t.locationDefault} aria-describedby="rules-staff-hint" />
+                    <input id="rules-period-staff" className="c-in" type="number" name="minimumStaff" min={1} max={100} step={1} aria-describedby="rules-staff-hint" />
                     <span className="c-field__help" id="rules-staff-hint">{t.staffHint}</span>
                   </div>
                 </div>
@@ -237,13 +241,13 @@ export default async function ScheduleSettingsPage({ searchParams }: {
               timeZone={workspace.timeZone} lang={lang} rosterReturn={navigation.context} />
           </div>
         </details>
-        <details className="c-rules__rule">
+        {!first ? <details className="c-rules__rule">
           <Summary title={t.requestsTitle} detail={t.requestsDetail} value={policyValue} />
           <div className="c-rules__body" id="rules-policy" tabIndex={-1}>
             {policyUnavailable ? <p className="c-st__msg c-st__msg--error form-error" role="alert">{t.policyFailed}</p> : <ShiftChangePolicyFields policy={policy} canEdit={session.role === "OWNER"} />}
           </div>
-        </details>
-        {session.role === "OWNER" ? <details className="c-rules__rule">
+        </details> : null}
+        {!first && session.role === "OWNER" ? <details className="c-rules__rule">
           <Summary title={settings.claimsTitle} value={confirmClaims === null ? t.unavailableValue : confirmClaims ? settings.claimsOwner : settings.claimsAutomatic} />
           <div className="c-rules__body" id="rules-open-shift-claims">
             {confirmClaims === null ? <p className="c-st__msg c-st__msg--error" role="alert">{t.settingFailed}</p>

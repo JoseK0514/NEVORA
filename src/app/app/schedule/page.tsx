@@ -14,6 +14,7 @@ import {OperationalUnavailable} from '@/components/company-access/operational-un
 import {ScopedReadFrame} from '@/components/company-access/scoped-read-frame';
 import { currentPresentation } from '@/lib/workspace-presentation/current.server';
 import { pathEnabled } from '@/lib/workspace-presentation/modules';
+import { firstReleaseEnabled } from '@/lib/first-release';
 import { randomUUID } from "node:crypto";
 import { ActionMenu } from "@/components/action-menu";
 import {ManagerIssueFocus} from '@/components/manager-issue-focus';
@@ -374,14 +375,15 @@ export default async function SchedulePage({
   }
   // Status chips and hour targets are optional context: a failed read hides them, never shows zero.
   // Planning requires the generation snapshot only when the planning controls are open.
-  const planningOpen = params.plan === "1" || !!params.publishCheck;
+  const first = firstReleaseEnabled();
+  const planningOpen = (!first && params.plan === "1") || !!params.publishCheck;
   const [positions, capturedPositions, generationReview, scheduleStatuses, hourTargets, weekRead, absences, pendingRead, planningRead, coverageWindows, staffingSettings, weekTemplates] = await Promise.all([
     listPositions({ includeInactive: true }),
     listCapturedShiftPositions({
       weekStart,
       shiftIds: visibleShifts.filter(shift => shift.scheduleStatus !== "DRAFT").map(shift => shift.id),
     }),
-    planningOpen ? getScheduleGenerationReview({
+    !first && planningOpen ? getScheduleGenerationReview({
       workspaceId: workspace.id, actorEmployeeId: session.id, weekStart,
       locationScope: selectedLocation === "all" ? { kind: "ALL" } : { kind: "SELECTED", locationIds: [selectedLocation] },
     }).catch((): ScheduleGenerationReview => ({ editable: false, unavailable: true, attempted: 0, needsSetup: 0, coverage: null, exclusions: [] })) : null,
@@ -395,7 +397,7 @@ export default async function SchedulePage({
     // Week by shift (Nov 29, 2026): a failed read keeps the people grid.
     Promise.resolve().then(() => listCoverageWindows()).catch(() => null),
     Promise.resolve().then(() => listLocationStaffingSettings()).catch(() => null),
-    requireSessionMutationProof().then(proof => listScheduleTemplates(proof)).catch(() => []),
+    first ? [] : requireSessionMutationProof().then(proof => listScheduleTemplates(proof)).catch(() => []),
   ]);
   const pending = pendingRead?.state === "ready" && pendingRead.data.hasPendingChanges ? pendingRead.data : null;
   // Every held shift (no list cap), so each edited row says Changed however many there are.
@@ -443,7 +445,11 @@ export default async function SchedulePage({
     return [{ id: item.id, date, startTime, endTime, location: locations.find(location => location.id === locationId)?.shortName ?? "", href: item.href, openPlaces: item.openPlaces }];
   });
 
-  const planHref = (locationId: string) => `/app/schedule?week=${weekStart}&location=${encodeURIComponent(locationId)}${statusFor(locationId) === "DRAFT" ? `&publishCheck=${encodeURIComponent(locationId)}` : "&plan=1"}#schedule-planning`;
+  const planHref = (locationId: string) => {
+    const selected = `/app/schedule?week=${weekStart}&location=${encodeURIComponent(locationId)}`;
+    if (statusFor(locationId) === "DRAFT") return `${selected}&publishCheck=${encodeURIComponent(locationId)}#schedule-planning`;
+    return first ? selected : `${selected}&plan=1#schedule-planning`;
+  };
 
   const byPerson = params.by === "person";
   const rosterReturn = rosterHref(weekStart, selectedLocation === "all" ? undefined : selectedLocation, reviewDay, byPerson);
@@ -474,7 +480,10 @@ export default async function SchedulePage({
     }),
     byPersonHref: viewHref("person"), returnTo: rosterReturn, weekStart,
   } : undefined;
-  const fillWeek = ({ className, menuId }: { className?: string; menuId?: string }) => <FillWeekSheet weekStart={weekStart} weekLabel={compactWeekRange(weekStart)} previousWeekLabel={compactWeekRange(previousWeek)}
+  const copyWeekHref = withRosterReturn(`/app/schedule/templates?week=${weekStart}`, rosterReturn);
+  const fillWeek = ({ className, menuId }: { className?: string; menuId?: string }) => first
+    ? (menuId ? null : <Link href={copyWeekHref} className={className}>{t.copyPreviousWeek}</Link>)
+    : <FillWeekSheet weekStart={weekStart} weekLabel={compactWeekRange(weekStart)} previousWeekLabel={compactWeekRange(previousWeek)}
     selectedLocation={selectedLocation} rosterReturn={rosterReturn} actorId={session.id} openCopy={params.fill === "copy"} hasShiftTimes={windowsInView.length > 0}
     templates={weekTemplates.map(template => ({ id: template.id, name: template.name }))} triggerClassName={className} menuId={menuId} />;
   const counts = scheduleStatuses ? { published: inView.filter(l => statusFor(l.id) === "PUBLISHED").length, drafts: inView.filter(l => statusFor(l.id) === "DRAFT").length } : null;
@@ -563,11 +572,11 @@ export default async function SchedulePage({
   // Dec 2, 2026: the other ways to start a week live here (Set shifts needed, Reuse a week; on a published phone week, Fill
   // the week too, since the week then has no Fill button of its own).
   const moreItems = (phone: boolean) => <div className="c-menu-card">
-    {phone && weekPhase === "settled" ? <FillWeekMenuItem /> : null}
+    {!first && phone && weekPhase === "settled" ? <FillWeekMenuItem /> : null}
     {buildWeekLinks}
     <Link className="nevora-action-menu-item" href={`/app/availability?week=${weekStart}${locationQuery}&from=schedule${byPerson ? "&by=person" : ""}`}><strong>{t.availability}</strong></Link>
     {modules.marketplace ? <Link className="nevora-action-menu-item" href={withRosterReturn("/app/exchange/open-shifts", rosterReturn)}><strong>{t.postedOpenShifts}</strong></Link> : null}
-    <Link className="nevora-action-menu-item" href={withRosterReturn(`/app/schedule/templates?week=${weekStart}`, rosterReturn)}><strong>{t.reuseWeek}</strong></Link>
+    <Link className="nevora-action-menu-item" href={copyWeekHref}><strong>{first ? t.copyPreviousWeek : t.reuseWeek}</strong></Link>
     {!publishLabel && (!counts || counts.published > 0) ? <Link className="nevora-action-menu-item" href={publishHref}><strong>{t.reviewWeek}</strong></Link> : null}
     <PrintScheduleButton />
     <Link className="nevora-action-menu-item" href={withRosterReturn(`/app/schedule/settings?week=${weekStart}`, rosterReturn)}><strong>{t.scheduleSettings}</strong></Link>
@@ -652,7 +661,7 @@ export default async function SchedulePage({
         b={bSchedule}
         shiftBoard={shiftBoard}
         notices={<>
-          {byPerson && windowsInView.length ? <Link className="swb__switch swb__switch--notice" href={viewHref()}>{lang === "es" ? "Por turno" : "By shift"}</Link> : null}
+          {byPerson && windowsInView.length ? <Link className="swb__switch swb__switch--notice" href={viewHref()}>{t.byShift}</Link> : null}
           {/* Review F3 (NV-090): route errors and warnings sit under the band, above the grid, not inside the band. */}
           <ScheduleRouteFeedback lang={lang} error={params.error} warning={params.warning} scoped={!confirmedResult} reviewChange={hasResultHint && !confirmedResult} dismissHref={dismissHref}/>
           {/* Phase 7 (moments): the published result is the first card under the band, so the band keeps its week stepper and
@@ -677,10 +686,11 @@ export default async function SchedulePage({
                 detail={drafted ? t.teamCantSee : t.nothingScheduled} chevron /></li>;
             })}</CorpRows>
           </CorpCard> : null}
-          {generationReview ? <section className="c-card c-sched-plan mws-planning manager-issue-target" id="schedule-planning" tabIndex={-1} aria-labelledby="schedule-planning-title">
-            <div className="c-card__head"><h2 className="c-card__label" id="schedule-planning-title">{t.buildAndPublish}</h2></div>
-            <div className="c-card__body mws-planning-body"><p className="c-sched-plan__intro">{t.planIntro}</p>
-              <ScheduleGenerationControls key={`${weekStart}:${selectedLocation}`} weekStart={weekStart} selectedLocation={selectedLocation} review={generationReview} />
+          {generationReview || (first && planningOpen) ? <section className="c-card c-sched-plan mws-planning manager-issue-target" id="schedule-planning" tabIndex={-1} aria-labelledby="schedule-planning-title">
+            <div className="c-card__head"><h2 className="c-card__label" id="schedule-planning-title">{first ? t.reviewWeek : t.buildAndPublish}</h2></div>
+            <div className="c-card__body mws-planning-body">
+              {generationReview ? <><p className="c-sched-plan__intro">{t.planIntro}</p>
+                <ScheduleGenerationControls key={`${weekStart}:${selectedLocation}`} weekStart={weekStart} selectedLocation={selectedLocation} review={generationReview} /></> : null}
               <SchedulePublicationControls weekStart={weekStart} locations={inView} review={publicationReview} held={pending ? { count: pending.pendingCount } : undefined}/>
             </div>
           </section> : null}

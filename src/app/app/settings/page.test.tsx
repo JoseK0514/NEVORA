@@ -1,5 +1,5 @@
 import * as rstestOriginal0 from "react";
-import {beforeEach,it,expect,rs} from '@rstest/core';
+import {afterEach,beforeEach,it,expect,rs} from '@rstest/core';
 import {renderToStaticMarkup} from 'react-dom/server';
 const payroll = rs.hoisted(() => ({ enabled: false, canConfigure: false, optedIn: false }));
 rs.mock('@/lib/auth/permissions',()=>({requireRoles:rs.fn()}));
@@ -23,6 +23,19 @@ rs.mock('@/lib/workspace-presentation/current.server',()=>({currentPresentation:
 import SettingsPage from './page';
 import {requireRoles} from '@/lib/auth/permissions';
 beforeEach(()=>{payroll.enabled=false;payroll.canConfigure=false;payroll.optedIn=false;reads.devices=[];reads.breaks=[];reads.pins=null;reads.photos=null;reads.grace=null;});
+afterEach(()=>{rs.unstubAllEnvs();});
+it('first-release Settings shows the company, scheduling and Clocker essentials only',async()=>{
+ rs.stubEnv('NEXT_PUBLIC_NEVORA_RELEASE_PROFILE','first');
+ rs.stubEnv('NEVORA_COMMERCE_ENABLED','true');
+ payroll.enabled=true;payroll.canConfigure=true;payroll.optedIn=true;
+ const html=renderToStaticMarkup(await SettingsPage());
+ const rows=[...html.matchAll(/<a href="([^"]+)" class="c-row c-row--one"/g)].map(match=>match[1]);
+ expect(rows).toEqual([
+  '/app/settings/workspace','/app/settings/locations','/app/settings/company-policies',
+  '/app/settings/positions','/app/settings/breaks','/app/settings/time-off','/app/schedule/settings',
+  '/app/settings/clocker','/app/settings/clocker/pins','/app/settings/clocker/matching','/app/clocker-recovery?from=settings',
+ ]);
+});
 it('Owner settings exposes working workspace, location and position destinations',async()=>{
  const html=renderToStaticMarkup(await SettingsPage());
  for(const path of ['workspace','locations','positions'])expect(html).toContain(`href="/app/settings/${path}"`);
