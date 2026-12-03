@@ -254,7 +254,7 @@ export function TeamMessages({ authority, viewer, role, lang, timeZone }: {
       {pending.phase === 'retry' && <BButton kind="quiet" disabled={!online} onClick={() => { void resolveCommand('sending', pending.command); }}>{creating ? t.resubmitCreate : t.resubmit}</BButton>}
     </div>}>{creating ? t.unknownCreateLine : t.unknownLine}</BCallout> : null;
   const checkingNow = pending?.phase === 'checking';
-  const status = <p className="tm-status" role="status" aria-live="polite">{checkingNow ? t.checking : notice || (panel.retrying ? t.reconnecting : '')}</p>;
+  const status = <p className="tm-status" role="status" aria-live="polite">{checkingNow ? t.checking : panel.retrying ? t.reconnecting : notice}</p>;
 
   const back = view.kind === 'inbox' ? { href: '/app/more', label: t.more } : { href: PAGE, label: t.title };
   const newButton = view.kind === 'inbox' && data;
