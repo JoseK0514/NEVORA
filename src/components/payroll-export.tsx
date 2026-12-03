@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePortalLang } from '@/lib/i18n/portal-lang';
 import { formatPortalCopy } from '@/lib/i18n/format-portal-copy';
 import { copy } from './payroll-export-copy';
+import { firstReleaseEnabled } from '@/lib/first-release';
 import {CompactActionLabel} from './compact-action-label';
 import { copy as receiptCopy } from './payroll-export-receipts-copy';
 import { isPayrollExportDisabled, payrollExportAvailability } from './payroll-export-availability';
@@ -306,7 +307,14 @@ const FILES_READY=wording.filesReadyDownloadTheCSVAndItsTimeRecord;
  // The verified export, for as long as this snapshot holds it (the files were listed under the same condition).
  const shown=ready&&result?result:null;
  // Back to the same form: the result leaves the screen; nothing is requested. Focus goes to the form's heading.
- const anotherExport=()=>{setResult(null);setNotice('');setTimeout(()=>document.getElementById('time-export-send')?.focus(),0);};
+ const returnFocus = useRef(false);
+ const focusExportForm = useCallback((heading: HTMLHeadingElement | null) => {
+  if (heading && returnFocus.current) {
+   returnFocus.current = false;
+   heading.focus();
+  }
+ }, []);
+ const anotherExport=()=>{returnFocus.current=true;setResult(null);setNotice('');};
  const otherDates=<details className="c-exp__item">
     <summary className="c-row"><span className="c-row__main"><span className="c-row__title">{wording.otherDates}</span><span className="c-row__detail"><span>{wording.upTo31Days}</span></span></span><CaretRightIcon className="c-chev" weight="bold" aria-hidden="true"/></summary>
     <form className="c-exp__body" onSubmit={e=>{e.preventDefault();try{const nextPeriod=parsePeriod(draftPeriod.startDate,draftPeriod.endDate);if(nextPeriod.startDate===period.startDate&&nextPeriod.endDate===period.endDate){if(mutating.current){setNotice(wording.finishTheCurrentOperationBeforeRefreshingExportData);return;}reload.current();}else{if(mutating.current||retry!==null||saveRetry.current!==null){setNotice(wording.finishOrRetryTheCurrentExportOrMappingSaveBefore);return;}clearProtected.current(wording.loadingFinalizedTime);setPeriod(nextPeriod);}setNotice('');}catch{setNotice(wording.chooseAPeriodOf1To31Days);}}}>
@@ -353,7 +361,7 @@ const FILES_READY=wording.filesReadyDownloadTheCSVAndItsTimeRecord;
    </div>
   </section>
   :<section className="c-pay__group" aria-labelledby="time-export-send">
-   <div className="c-sec-label c-pay__sec"><h2 id="time-export-send" tabIndex={-1}>{(profiles.length ? wording.sendTo : wording.file)}</h2></div>
+   <div className="c-sec-label c-pay__sec"><h2 id="time-export-send" ref={focusExportForm} tabIndex={-1}>{profiles.length ? wording.sendTo : wording.file}</h2></div>
    <div className="c-card">
    {ready?<>
     <ul className="c-rows" aria-label={(profiles.length ? wording.sendTo : wording.file)}>
@@ -390,11 +398,11 @@ const FILES_READY=wording.filesReadyDownloadTheCSVAndItsTimeRecord;
     </div>
    </details>
    {otherDates}
-   <PayrollExportMapping payToolsEnabled={payToolsEnabled} draft={draft} setDraft={setDraft} cards={cards??[]} reviewed={reviewed} setReviewed={setReviewed} disabled={locked} save={()=>void save()} />
+   {!firstReleaseEnabled() ? <PayrollExportMapping payToolsEnabled={payToolsEnabled} draft={draft} setDraft={setDraft} cards={cards??[]} reviewed={reviewed} setReviewed={setReviewed} disabled={locked} save={()=>void save()} /> : null}
    </div>
   </section>:null}
   {/* QA A3-03 (Nov 21, 2026): past exports stay downloadable after this page clears a result. */}
   {!disabled&&<PayrollExportReceipts actorId={actorId} refreshKey={receiptsKey} onExportsDisabled={onExportsDisabled}/>}
-  <IncludedSection exportsDisabled={disabled} onExportsDisabled={onExportsDisabled} payroll={payroll} period={period} actorId={actorId}/>
+  {!firstReleaseEnabled() ? <IncludedSection exportsDisabled={disabled} onExportsDisabled={onExportsDisabled} payroll={payroll} period={period} actorId={actorId}/> : null}
  </div>;
 }

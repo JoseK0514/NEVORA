@@ -1,4 +1,5 @@
 "use client";
+import { firstReleaseEnabled } from "@/lib/first-release";
 import { DiscardGuard } from "@/components/kit/discard-dialog";
 import { leaveWithDiscardGuard } from "@/components/kit/use-discard-guard";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -196,8 +197,10 @@ export function PoliciesScreen({ lang = "en", initial }: PoliciesScreenProps) {
           : <div className="c-empty c-empty--card"><span className="c-empty__title">{t.emptyTitle}</span><span className="c-empty__body">{t.emptyBody}</span></div>}
         <ul className="c-rows c-setb-adds">{adds.map(add => <li key={add.key}><CorpRow onClick={busy ? undefined : () => open(null, add.kind)} disabled={busy} icon={<PlusIcon weight="bold" />} title={add.label} chevron={false} /></li>)}</ul>
         <p className="c-setb-cardnote">{t.policiesNote} {t.reviewedRules}</p>
-        <p className="c-setb-cardnote">{t.accrualHelp}</p>
-        <CorpRows><li><CorpRow href="/app/settings/time-off/accrual" title={lang === "es" ? "Revisar acumulación de días libres pagados" : "Review paid time accrual"} chevron /></li></CorpRows>
+        {!firstReleaseEnabled() ? <>
+          <p className="c-setb-cardnote">{t.accrualHelp}</p>
+          <CorpRows><li><CorpRow href="/app/settings/time-off/accrual" title={lang === "es" ? "Revisar acumulación de días libres pagados" : "Review paid time accrual"} chevron /></li></CorpRows>
+        </> : null}
       </CorpCard>
     </>;
   }

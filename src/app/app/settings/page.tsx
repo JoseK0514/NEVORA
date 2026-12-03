@@ -1,4 +1,5 @@
 import { currentPresentation } from "@/lib/workspace-presentation/current.server";
+import { firstReleaseEnabled } from "@/lib/first-release";
 import { pathEnabled } from "@/lib/workspace-presentation/modules";
 import { wordPreset } from "@/lib/workspace-presentation/words";
 import { requireRoles } from "@/lib/auth/permissions";
@@ -52,10 +53,13 @@ export default async function SettingsPage() {
   await requireRoles(["OWNER"]);
   const proof = await requireSessionMutationProof();
   const lang = await readPageLang(), t = SETTINGS_COPY[lang];
+  const first = firstReleaseEnabled();
   const presentation = await currentPresentation();
-  const payroll = presentation.modules.payStatements && payrollFeatureEnabled() ? await readPayrollCapabilities(proof) : undefined;
+  const payroll = !first && presentation.modules.payStatements && payrollFeatureEnabled() ? await readPayrollCapabilities(proof) : undefined;
   // The Pay row names the pay schedule ("Weekly"), from the effective pay calendar.
   const pay = payroll?.canConfigure ? await currentPayPeriod().catch(() => null) : null;
+  const payrollLabel = payroll?.canConfigure && readPayrollCalculationMode() === "external"
+    ? hubCopy[lang].externalPayrollRow : hubCopy[lang].payrollRow;
   const frequency = pay?.frequency ? t.frequency[pay.frequency] : undefined;
   const words = wordPreset(presentation.words)[lang];
   // Each value is a fact the page below already holds; a failed read leaves the value out, never a wrong number.
@@ -69,7 +73,7 @@ export default async function SettingsPage() {
     listBreakTypes(owner).then(rows => rows.filter(row => row.active)).catch(() => null),
     listClockerDevices(owner).catch(() => null),
     listOwnerClockerPinStatuses(owner).catch(() => null),
-    readClockerPhotoPolicyAction().then(result => result.state === "available" ? result.policy.enabled : null).catch(() => null),
+    first ? null : readClockerPhotoPolicyAction().then(result => result.state === "available" ? result.policy.enabled : null).catch(() => null),
     readClockerScheduleGrace(owner).catch(() => null),
   ]);
   // Clocker tablets (C2): the same read the page uses. Tablets waiting for setup come first, so the count never says 0
@@ -129,7 +133,7 @@ export default async function SettingsPage() {
       </CorpCard></CorpSection>
       {payroll?.canConfigure ? <CorpSection id="settings-pay" label={t.pay}><CorpCard as="div">
         <CorpRows label={t.pay}>
-          {row("/app/settings/payroll", readPayrollCalculationMode()==='external'?hubCopy[lang].externalPayrollRow:hubCopy[lang].payrollRow, frequency)}
+          {row("/app/settings/payroll", payrollLabel, frequency)}
         </CorpRows>
       </CorpCard></CorpSection> : null}
     </CorpPage>

@@ -1,3 +1,5 @@
+import {firstReleaseEnabled, firstReleasePathAvailable} from "../first-release";
+
 /** Company modules (B2). An Owner can turn off features the company doesn't
  * use. A module that is off disappears from navigation, tabs, the finder,
  * Home shortcuts and new requests. Previously opened requests can still be resolved. Turning
@@ -29,11 +31,15 @@ export const MODULES: ModuleDefinition[] = [
 
 export const ALL_MODULES_ON: EnabledModules = { timeOff: true, marketplace: true, updates: true, payStatements: true, breaks: true };
 
-export const DEFAULT_MODULES: EnabledModules = { ...ALL_MODULES_ON, payStatements: false };
+export const DEFAULT_MODULES: EnabledModules = releaseModules({ ...ALL_MODULES_ON, payStatements: false });
+
+export function releaseModules(modules: EnabledModules): EnabledModules {
+  return firstReleaseEnabled() ? { ...modules, marketplace: false, updates: false, payStatements: false } : modules;
+}
 
 export function enabledModules(disabled: readonly unknown[] | null | undefined, payToolsEnabled = false): EnabledModules {
   const off = new Set((disabled ?? []).filter((id): id is ModuleId => MODULE_IDS.includes(id as ModuleId)));
-  return Object.fromEntries(MODULE_IDS.map(id => [id, !off.has(id) && (id !== "payStatements" || payToolsEnabled)])) as EnabledModules;
+  return releaseModules(Object.fromEntries(MODULE_IDS.map(id => [id, !off.has(id) && (id !== "payStatements" || payToolsEnabled)])) as EnabledModules);
 }
 
 export const disabledList = (modules: EnabledModules): ModuleId[] => MODULE_IDS.filter(id => !modules[id]);
@@ -53,6 +59,7 @@ export function moduleForPath(path: string): ModuleId | null {
 }
 
 export const pathEnabled = (path: string, modules: EnabledModules = DEFAULT_MODULES) => {
+  if (!firstReleasePathAvailable(path)) return false;
   const id = moduleForPath(path);
   return !id || modules[id];
 };

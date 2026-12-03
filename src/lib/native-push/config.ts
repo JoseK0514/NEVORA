@@ -1,6 +1,7 @@
 import 'server-only';
 import {isIP} from 'node:net';
 import {parseNativeMaterialBinding} from './protocol';
+import {firstReleaseEnabled} from '../first-release';
 import type {NativeEnvironment, NativePlatform, NativeProvider} from './types';
 
 export type NativeRegistrationConfig = Readonly<{
@@ -14,7 +15,7 @@ export type NativeRegistrationConfig = Readonly<{
  * Owned loopback execution requires its separate reviewed test context. */
 export function readNativeRegistrationConfig(env: Record<string, string | undefined>): NativeRegistrationConfig | null {
   try {
-    if (env.NATIVE_PUSH_REGISTRATION_ENABLED !== 'true') return null;
+    if (firstReleaseEnabled() || env.NATIVE_PUSH_REGISTRATION_ENABLED !== 'true') return null;
     const environment = env.NATIVE_PUSH_ENVIRONMENT;
     if (environment !== 'test' && environment !== 'production') return null;
     if (environment === 'production' && (process.env.NODE_ENV !== 'production' || env.NODE_ENV !== 'production'

@@ -22,6 +22,7 @@ import { BState } from "@/components/owner-b/b-kit";
 import { CalendarBlankIcon } from "@phosphor-icons/react/dist/ssr/CalendarBlank";
 import { businessDate } from "@/lib/business-time";
 import { MANAGER_ROLES, requireRoles } from "@/lib/auth/permissions";
+import { firstReleaseEnabled } from "@/lib/first-release";
 import { isValidWeekStart, weekStartFor } from "@/lib/date-utils";
 import { SavedTemplate } from "./saved-template";
 import { readTemplateDetail, listScheduleTemplates } from "@/lib/data/schedule-templates";
@@ -33,7 +34,10 @@ import {
 
 /** Review B1 (NV-022): the page title in the tab and for screen readers. Review Nov 14 (AR-15): the page's own name, as in
  * the menus and its heading. */
-export const generateMetadata = async () => ({title: reuseCopy[await readPageLang()].title});
+export const generateMetadata = async () => {
+  const words = reuseCopy[await readPageLang()];
+  return { title: firstReleaseEnabled() ? words.previous : words.title };
+};
 
 export default async function ScheduleTemplatesPage({
   searchParams,
@@ -51,20 +55,21 @@ export default async function ScheduleTemplatesPage({
   }>;
 }) {
   const session=await requireRoles(MANAGER_ROLES);
+  const first = firstReleaseEnabled();
   const workspace = await getWorkspace();
   const params = await searchParams;
   const currentWeek = weekStartFor(businessDate(new Date(), workspace.timeZone));
   const weekStart = params.week && isValidWeekStart(params.week) ? params.week : currentWeek;
   const proof=await requireSessionMutationProof();
   let lang:ScheduleLang='en';try{lang=(await readPortalLanguage(proof)).language;}catch{/* English */}
-  const t={...scheduleWords(lang).templates, title:reuseCopy[lang].title};
   const reuse = reuseCopy[lang];
+  const t={...scheduleWords(lang).templates, title:first ? reuse.previous : reuse.title};
   const weekLabel = weekRange(weekStart, lang);
   const rosterReturn = rosterReturnHref(params.rosterReturn);
   const schedule = rosterReturn ?? `/app/schedule?week=${weekStart}`;
   const library = withRosterReturn(`/app/schedule/templates?week=${weekStart}`, rosterReturn);
   const returnField = rosterReturn ? <input type="hidden" name="rosterReturn" value={rosterReturn} /> : null;
-  if (params.template) {
+  if (!first && params.template) {
     const id = params.template;
     const back = library;
     const source = await withOperationalCompany(proof, () => readTemplateDetail(id, proof));
@@ -78,12 +83,14 @@ export default async function ScheduleTemplatesPage({
       </CorpPage>
     </ScopedReadFrame>;
   }
-  const source=await withOperationalCompany(proof,()=>Promise.all([listScheduleTemplates(proof), listLocations()]));
+  const source=await withOperationalCompany(proof,()=>Promise.all([
+    first ? [] : listScheduleTemplates(proof), first ? [] : listLocations(),
+  ]));
   if(source.state==='unavailable')return <OperationalUnavailable lang={lang} title={t.unavailable} reason={source.reason}/>;
   const [templates, locations]=source.data;
   const incomingLocation = rosterReturn ? new URLSearchParams(rosterReturn.split("?")[1]).get("location") : null;
   const missingLocation = !!incomingLocation && !locations.some(location => location.id === incomingLocation);
-  const hasFeedback = Boolean(params.error || params.saved || params.archived || params.applied !== undefined);
+  const hasFeedback = !first && Boolean(params.error || params.saved || params.archived || params.applied !== undefined);
 
   // Phase 2 (Schedule tools, C7, Nov 23, 2026): Direction B for real. The Corp page the B layer draws as the band and
   // white cards, like Copy receipt. The band names the week once; Saved weeks lists each template (its name and how many
@@ -110,12 +117,12 @@ export default async function ScheduleTemplatesPage({
           {" "}<Link className="c-link" href={schedule}>{t.reviewSchedule}</Link></p> : null}
       </TemplateFeedback> : null}
 
-      <CorpCard id="st-previous" label={reuse.previous}>
+      <CorpCard id="st-previous" label={first ? undefined : reuse.previous}>
         <ScheduleCopyForm actorId={session.id} rosterReturn={rosterReturn} showContext command={previousCommand} className="c-btn" />
       </CorpCard>
 
       {/* Closing F1 (NV-084): no saved weeks is the kit's empty card (a tinted icon, the state and what a template is for). */}
-      {templates.length ? <CorpCard id="st-library" label={t.savedWeeks} count={templates.length}>
+      {!first ? <>{templates.length ? <CorpCard id="st-library" label={t.savedWeeks} count={templates.length}>
         <ul className="c-rows c-tpl__list" aria-labelledby="st-library-label">
           {templates.map((template, index) => <li className="c-tpl__item" key={template.id}>
             <div className="c-tpl__text"><span className="c-tpl__name">{template.name}</span><span className="c-tpl__count"><b>{t.shifts(template.shiftCount)}</b></span>
@@ -149,10 +156,11 @@ export default async function ScheduleTemplatesPage({
           <input type="hidden" name="weekStart" value={weekStart} />
           <div className="c-field">
             <label className="c-field__label" htmlFor="st-template-name">{t.name}</label>
-            <input id="st-template-name" className="c-in" name="name" placeholder={t.namePlaceholder} minLength={3} maxLength={50} required />
+            <input id="st-template-name" className="c-in" name="name" aria-describedby="st-template-name-hint" minLength={3} maxLength={50} required />
+            <span id="st-template-name-hint" className="c-field__help">{t.namePlaceholder}</span>
           </div>
         </ActionForm>
-      </CorpCard>
+      </CorpCard></> : null}
     </CorpPage>
   </ScopedReadFrame>);
 }

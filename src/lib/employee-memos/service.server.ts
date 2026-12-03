@@ -5,11 +5,12 @@ import type { SessionMutationProof } from '../shift-changes/types';
 import type { SqlExecutor, SqlStatement } from '../notifications/types';
 import { neonNotificationExecutor } from '../data/sql-executor';
 import { getWorkspace } from '../data/workspaces';
+import {firstReleaseEnabled} from '../first-release';
 import { isManagementAuthorizationError, managementSessionCheck } from '../data/management-session';
 import { mutationTransaction } from '../data/transaction-composition';
 import { starterMemoTemplates, type MemoAction, type MemoDetail, type MemoDirectoryPerson, type MemoResult, type MemoSummary, type MemoTemplate } from './model';
 
-export const employeeMemosEnabled = () => process.env.NEVORA_EMPLOYEE_MEMOS_ENABLED === '1';
+export const employeeMemosEnabled = () => !firstReleaseEnabled() && process.env.NEVORA_EMPLOYEE_MEMOS_ENABLED === '1';
 const recipientRoles = ['EMPLOYEE', 'LEAD'] as const;
 const personLabel = "btrim(concat_ws(' ',e.first_name,e.last_name))";
 const normalize = (sql: string) => "lower(translate(normalize(" + sql + "),'áéíóúüñàèìòùÁÉÍÓÚÜÑÀÈÌÒÙ','aeiouunaeiouAEIOUUNAEIOU'))";

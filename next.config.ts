@@ -5,6 +5,7 @@ import {nativeContentSecurityPolicy} from './src/lib/native-shell/security';
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   env: {
+    NEXT_PUBLIC_NEVORA_RELEASE_PROFILE: process.env.NEXT_PUBLIC_NEVORA_RELEASE_PROFILE ?? "first",
     NEXT_PUBLIC_NEVORA_ENGLISH_ONLY: process.env.NEXT_PUBLIC_NEVORA_ENGLISH_ONLY ??
       String(process.env.VERCEL_GIT_COMMIT_REF === 'nevora-release-ready'),
   },

@@ -1,5 +1,6 @@
 import { isCopyOperationId, parseCopyCommand } from "@/lib/scheduling/copy-command";
 import { getSession, requireSessionMutationProof } from "@/lib/auth/session";
+import { firstReleaseEnabled } from "@/lib/first-release";
 import {
   executeScheduleCopy,
   readScheduleCopyCommand,
@@ -44,6 +45,8 @@ export async function POST(request: Request) {
         return correctionJson({ state: "invalid", ...(isCopyOperationId(id) ? { operationId: id } : {}) }, 400);
       }
     }
+    if (firstReleaseEnabled() && command.kind !== "PREVIOUS_WEEK")
+      return correctionJson({ state: "unavailable" }, 404);
     operationId = command.operationId;
     const receipt = await executeScheduleCopy(proof, command);
     return correctionJson({
