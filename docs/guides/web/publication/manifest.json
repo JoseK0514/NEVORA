@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "date": "2026-12-03",
   "scope": "Development web source only. Module availability and hosted services require separate acceptance. Native and production deployment are separate.",
-  "sourceSha": "107bfdba412d4c75bbba0918c09809e94098c127",
-  "applicationHash": "9410c876bdbb9812f9f1c3fec81b124f6d497c01a2367c6c653f19d04718ae3a",
+  "sourceSha": "62e7affdace20137173926de27cd34a39cee0c29",
+  "applicationHash": "dd2ef342ac27b87227ad90ebf16e7257c2d475a2adf4747131c7f26199134ec4",
   "sourceIndex": {
     "path": "docs/guides/web/sources.json",
     "sha256": "11e7e3865b4f123805c664967ef91d2e050caa3e85fe0fbfe6000a7842176b56"
@@ -51,7 +51,7 @@
         },
         {
           "path": "src/app/app/schedule/page.tsx",
-          "sha256": "cc10c6f5922e1a72e28f6166a5d1b74affb7948a2ae8c5c28f9de1c0088fff2d"
+          "sha256": "4f0ca421b68b68558405091dea6776c47f501eb9bd64be910cbcfd399e3138d1"
         },
         {
           "path": "src/app/app/schedule/publish/page.tsx",
@@ -264,7 +264,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/owner.pdf",
-        "sha256": "2c00eba62c67200cf7efd1ee77430cb5ea0df37d85c86fc1872da6298a09eedf",
+        "sha256": "bd0f674f4bb6e2a08f759ab369d54e821985f3db43ea3bebac0a1830840ae43f",
         "pageCount": 11
       }
     },
@@ -399,7 +399,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/manager-lead.pdf",
-        "sha256": "7ea9b0f0dfcefbc55f2f08aa336c02a9ddb73214bfae424a16c20e483fc93080",
+        "sha256": "e6d33e75529bb643808833f0881c9d5eb17910c4470e127a61481d9d9476839b",
         "pageCount": 5
       }
     },
@@ -425,7 +425,7 @@
         },
         {
           "path": "src/app/app/schedule/page.tsx",
-          "sha256": "cc10c6f5922e1a72e28f6166a5d1b74affb7948a2ae8c5c28f9de1c0088fff2d"
+          "sha256": "4f0ca421b68b68558405091dea6776c47f501eb9bd64be910cbcfd399e3138d1"
         },
         {
           "path": "src/app/app/availability/page.tsx",
@@ -441,7 +441,7 @@
         },
         {
           "path": "src/app/app/exchange/page.tsx",
-          "sha256": "24accfac9e187973c834daf2dfc35f95187856fcba9684e02aeb7226c1699576"
+          "sha256": "927473919ed7ba85a4544a9abd48820ee5ca59a1f096ce97472e719c84a12691"
         },
         {
           "path": "src/app/app/exchange/swap/page.tsx",
@@ -518,7 +518,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/employee.pdf",
-        "sha256": "e74056062312ca0b3f623160b166f6f29b552f36a0a7eb250424e62a67a2365e",
+        "sha256": "85f373ceb06022822bbf5051c042c795e52466486e872b17ec9126fe25f8c395",
         "pageCount": 4
       }
     },
@@ -693,7 +693,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/rondo.pdf",
-        "sha256": "4a15e73700f3cccc3644ef978fc22569017e216dbf6f68a0c261859419e69082",
+        "sha256": "67dbe9290fbb4fbe6c1624d502fc724a7539027547805f38d0fabdcbf7f443b4",
         "pageCount": 5
       }
     },
@@ -707,7 +707,7 @@
       "evidence": [
         {
           "path": "AGENTS.md",
-          "sha256": "c32b0d44e1ea03dc83102acbcc64a585a5886f545fb0c5d06bab00f807d014d8"
+          "sha256": "41d443ce9218df5fa38a8d65930e759d46b2e7456385f654deb70356aa0370bc"
         },
         {
           "path": "package.json",
@@ -715,7 +715,7 @@
         },
         {
           "path": ".github/workflows/ci.yml",
-          "sha256": "d3bb207f8ee7cbab22a38362a902bae65add28c6b8a06694a48d336bc56b841d"
+          "sha256": "88303dd907d6435f14e081fd308180b70fefddafbf2d427fc07e42da1bd6d84a"
         },
         {
           "path": "docs/development/developer-guide.md",
@@ -956,7 +956,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/developer.pdf",
-        "sha256": "cc2e6d7077f2f3006372ad2904473a9392c60f6b3886511435e1a17412fedd62",
+        "sha256": "f3b75c8ae5680df125014d3d7d43e13e4b6fc6918a1a836223185f1e3dfeee17",
         "pageCount": 7
       }
     },
@@ -1159,7 +1159,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/operations.pdf",
-        "sha256": "aabbc89bf9057c16512c6515d09db3c804a4080d790e59ef7d0af106c14f5af4",
+        "sha256": "ab8206b813c93320c7ebf069bc14a9105141f108115c5d806b38ba3c6e0e8e22",
         "pageCount": 7
       }
     }
