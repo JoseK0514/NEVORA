@@ -71,6 +71,7 @@ it('shows the first-release guidance in Spanish and respects an English-only bui
   state.role = 'OWNER';
   state.language = 'es-PR';
   const spanish = renderToStaticMarkup(await layout());
+  expect(spanish).toContain('Usa NEVORA en la web');
   expect(spanish).toContain('La primera versión de la app de NEVORA para iPhone es para empleados.');
   expect(spanish).toContain('Los dueños, gerentes y líderes de turno deben usar NEVORA en un navegador web.');
   expect(spanish).toContain('Cerrar sesión');
