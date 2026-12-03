@@ -24,7 +24,6 @@ export default async function FeaturesPage() {
   return (
     <SettingsPageB title={t.featuresAndTerms} lang={lang === "es" ? "es" : undefined}>
       <FeaturesEditor
-        key={latest?.revision ?? 0}
         revision={latest?.revision ?? 0}
         preset={settings.words?.preset ?? "standard"}
         disabled={disabledList(enabledModules(settings.modules?.disabled, settings.modules?.payToolsEnabled))}

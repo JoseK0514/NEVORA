@@ -30,10 +30,11 @@ function Waiting(){
 }
 /** Offline, a press that would load another page stays here (a hash on this page, or a press something else already
  * handled, such as Back going back in history, is left alone). */
-function holdOffline(event:{defaultPrevented:boolean;preventDefault:()=>void;currentTarget:HTMLAnchorElement}){
+export function holdOffline(event:{defaultPrevented:boolean;preventDefault:()=>void;currentTarget:HTMLAnchorElement}){
  if(event.defaultPrevented||typeof navigator==='undefined'||navigator.onLine!==false)return;
  const target=new URL(event.currentTarget.href,window.location.href),here=new URL(window.location.href);
- if(target.origin===here.origin&&target.pathname===here.pathname&&target.search===here.search)return;
+ if(target.origin!==here.origin||!(target.pathname==='/app'||target.pathname.startsWith('/app/')))return;
+ if(target.pathname===here.pathname&&target.search===here.search)return;
  event.preventDefault();
  window.dispatchEvent(new CustomEvent(OFFLINE_LINK_EVENT));
 }
@@ -59,7 +60,7 @@ function Completion({attempt,coordinator}:{readonly attempt:NavigationAttempt|nu
 export function NavigationLink({children,onNavigate,onClickCapture,intent,waits,onClick,...rest}:Props){
  // The router useRouter() reads, without its throw: outside the app router (static renders, tests) nothing is prefetched.
  const coordinator=useAppNavigation(),destination=useRef<string|null>(null),router=useContext(AppRouterContext);
- const clicked:Props['onClick']=waits?event=>{onClick?.(event);holdOffline(event);}:onClick;
+ const clicked:Props['onClick']=event=>{onClick?.(event);if(event.button===0&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey)holdOffline(event);};
  const props={...(intent&&typeof rest.href==='string'?{...rest,...intentProps((href,options)=>router?.prefetch(href,options),rest.href,intent,rest)}:rest),onClick:clicked};
  const mark=waits?<Waiting/>:null;
  const [attempt,setAttempt]=useState<NavigationAttempt|null>(null);

@@ -5,7 +5,7 @@ const controllers:ReturnType<typeof createPrivateSnapshotController<PrivateSnaps
 const ready=(validForMs=15000):PrivateSnapshot=>({state:'ready',observedAt:new Date().toISOString(),validForMs});
 const flush=()=>rs.advanceTimersByTimeAsync(0);
 function deferred(){let resolve!:(value:PrivateSnapshot)=>void;const promise=new Promise<PrivateSnapshot>(done=>{resolve=done;});return {promise,resolve};}
-async function mount(request:(signal:AbortSignal)=>Promise<unknown>,expiryFailure?:(budget:number)=>'read_failed'|'access_denied',renewal?:{safetyMarginMs:number}){
+async function mount(request:(signal:AbortSignal)=>Promise<unknown>,expiryFailure?:(budget:number)=>'read_failed'|'access_denied',renewal?:{safetyMarginMs:number;retainOnReadFailure?:boolean}){
  const states:PrivatePanelState<PrivateSnapshot>[]=[];
  const controller=createPrivateSnapshotController<PrivateSnapshot>(state=>states.push(state),request,value=>value as PrivateSnapshot,reason=>({state:'unavailable',reason}),expiryFailure,renewal);
  controllers.push(controller);controller.start();await flush();return {controller,states};
@@ -89,6 +89,33 @@ describe('protected snapshot refresh budgets',()=>{
   expect(request).toHaveBeenCalledTimes(2);controller[method]();expect(signals[1].aborted).toBe(true);
   const publications=states.length;late.resolve(ready());await rs.advanceTimersByTimeAsync(60000);
   expect(states).toHaveLength(publications);expect(request).toHaveBeenCalledTimes(2);
+ });
+
+ it.each(['network','read_failed'] as const)('keeps an authorized thread through a transient %s renewal failure',async reason=>{
+  const previous=ready(),fresh=deferred();let calls=0;
+  const request=rs.fn(async()=>{
+   if(++calls===1)return previous;
+   if(calls>2)return fresh.promise;
+   if(reason==='network')throw Error('Connection lost');
+   return {state:'unavailable',reason};
+  });
+  const {states}=await mount(request,()=> 'read_failed',{safetyMarginMs:2500,retainOnReadFailure:true});
+  await rs.advanceTimersByTimeAsync(12500);
+  expect(states.at(-1)).toMatchObject({snapshot:previous,retrying:true});
+  await rs.advanceTimersByTimeAsync(2499);
+  expect(states.at(-1)?.snapshot).toEqual(previous);
+  await rs.advanceTimersByTimeAsync(1);
+  expect(states.at(-1)?.snapshot).toBeNull();
+  const next=ready();fresh.resolve(next);await flush();
+  expect(states.at(-1)).toEqual({snapshot:next,refreshing:false,paused:false});
+ });
+
+ it('immediately clears a retained thread when renewal denies access',async()=>{
+  const previous=ready();
+  const request=rs.fn(async()=>request.mock.calls.length===1?previous:{state:'unavailable',reason:'access_denied'});
+  const {states}=await mount(request,()=> 'read_failed',{safetyMarginMs:2500,retainOnReadFailure:true});
+  await rs.advanceTimersByTimeAsync(12500);
+  expect(states.at(-1)?.snapshot).toEqual({state:'unavailable',reason:'access_denied'});
  });
 
  it('keeps the existing thirty-second backoff for a failed protected read',async()=>{

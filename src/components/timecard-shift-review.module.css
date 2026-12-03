@@ -103,3 +103,16 @@
 .decision .record :is(dt,dd) { min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .decision .record dt { font-weight: 600; }
 .decision .record dd + dt { margin-top: var(--b-space-8); }
+
+/* All actions in the review share their edge and can wrap at phone sizes. */
+:global(:is(#c-root, html) .app-shell[data-nv-b]) .review .actions > :is(a, button),
+:global(:is(#c-root, html) .app-shell[data-nv-b]) .review .actions :global(.timecard-absence-check) > button {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--b-btn-h, 44px);
+  padding: var(--b-space-8, 8px) var(--b-space-16, 16px);
+  border-radius: var(--b-btn-radius, var(--b-radius-field, 10px));
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

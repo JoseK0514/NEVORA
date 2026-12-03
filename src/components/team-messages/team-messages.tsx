@@ -87,7 +87,7 @@ export function TeamMessages({ authority, viewer, role, lang, timeZone }: {
   const denied = disabled || requestFailed?.reason === 'access_denied';
   const offline = typeof navigator !== 'undefined' && !navigator.onLine;
   const online = !panel.paused && !offline;
-  const canWrite = !!data && online && !pending;
+  const canWrite = !!data && online && !panel.retrying && !pending;
 
   useEffect(() => {
     if (lastView.current !== view.kind) {
@@ -191,7 +191,7 @@ export function TeamMessages({ authority, viewer, role, lang, timeZone }: {
 
   // Opening a thread at its newest messages marks it read, in the background: no status, no not-confirmed card.
   useEffect(() => {
-    if (!thread || currentPages.length || !online || thread.conversation.unread === 0) return;
+    if (!thread || currentPages.length || !online || panel.retrying || thread.conversation.unread === 0) return;
     const through = thread.messages[0]?.sequence;
     const key = `${thread.conversation.id}:${through}`;
     if (!through || reading.current === key) return;
@@ -254,7 +254,7 @@ export function TeamMessages({ authority, viewer, role, lang, timeZone }: {
       {pending.phase === 'retry' && <BButton kind="quiet" disabled={!online} onClick={() => { void resolveCommand('sending', pending.command); }}>{creating ? t.resubmitCreate : t.resubmit}</BButton>}
     </div>}>{creating ? t.unknownCreateLine : t.unknownLine}</BCallout> : null;
   const checkingNow = pending?.phase === 'checking';
-  const status = <p className="tm-status" role="status" aria-live="polite">{checkingNow ? t.checking : notice}</p>;
+  const status = <p className="tm-status" role="status" aria-live="polite">{checkingNow ? t.checking : notice || (panel.retrying ? t.reconnecting : '')}</p>;
 
   const back = view.kind === 'inbox' ? { href: '/app/more', label: t.more } : { href: PAGE, label: t.title };
   const newButton = view.kind === 'inbox' && data;
@@ -395,7 +395,7 @@ export function TeamMessages({ authority, viewer, role, lang, timeZone }: {
     </BCard>;
   }
 
-  return <ManagerMessagesPage className="tm-page" lang={lang} titleId={TITLE_ID} title={title} back={back} deskBack={view.kind !== 'inbox'}
+  return <ManagerMessagesPage className="tm-page" lang={lang} titleId={TITLE_ID} title={title} back={back} deskBack
     phoneRight={newButton ? <BButton kind="white" disabled={!!pending} onClick={() => changeView(newView())}><PlusIcon size={17} weight="bold" aria-hidden="true" />{t.new}</BButton> : undefined}
     action={newButton ? <CorpButton type="button" size="md" disabled={!!pending} onClick={() => changeView(newView())}><PlusIcon className="c-ic c-ic--s" weight="bold" aria-hidden="true" />{t.new}</CorpButton> : undefined}
     busy={!data && !requestFailed && !panel.paused} cards={cards} />;

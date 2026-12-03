@@ -751,3 +751,29 @@ html:is(:root, [data-theme]) body .app-shell[data-nv-corp] .portal-device-settin
 @media (forced-colors: active) {
   :is(#c-root, html) .app-shell[data-nv-corp] .c-progress > i { forced-color-adjust: none; background: Highlight; }
 }
+
+/* Pages with their own return keep it. The shell covers destinations without one. */
+.app-shell .mobile-header > .portal-back-link {
+  display: inline-flex;
+  flex: 0 0 var(--b-target, 44px);
+  align-items: center;
+  justify-content: center;
+  block-size: var(--b-target, 44px);
+  border-radius: var(--b-radius-pill);
+  color: inherit;
+}
+
+@media (max-width: 767px) {
+  .app-main:has(> .page-frame :is(.b-back, .c-nav__back, .q-nav__l)[href]) > .mobile-header > .portal-back-link {
+    display: none;
+  }
+}
+
+@media (min-width: 768px) {
+  .app-main:has(> .page-frame .c-nav__back[href]) > .mobile-header > .portal-back-link {
+    display: none;
+  }
+  .app-main:has(> .page-frame nav.c-pay-tabs) > .mobile-header > .portal-back-link {
+    display: inline-flex;
+  }
+}

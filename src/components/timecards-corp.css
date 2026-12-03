@@ -197,3 +197,27 @@
   font-size: .875rem;
   line-height: 1.45;
 }
+
+/* The narrow inspector uses flexible lines for its totals, labels and actions. */
+:is(#c-root, html) .c-tc-sheet :is(.c-stat__label, .c-stat__value, .c-sheet__title, .c-tc-sheet__state, .c-tc-sheet__note) {
+  min-inline-size: 0;
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
+:is(#c-root, html) .c-tc-sheet .c-tc-sheet__more > summary {
+  height: auto;
+  min-height: var(--b-target, 44px);
+  overflow-wrap: anywhere;
+}
+:is(#c-root, html) .c-tc-sheet :is(.c-tc-sheet__actions, .c-tc-sheet__foot) > :is(a.c-btn, button.c-btn) {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: var(--b-target, 44px);
+  margin-inline: 0;
+  padding: var(--b-space-8) var(--b-space-16);
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

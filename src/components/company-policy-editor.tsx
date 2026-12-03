@@ -74,7 +74,7 @@ export function CurrentPolicyRules({settings,scope,timeZone,lang}: {settings:Com
     }
     const details:Array<[string,string]>=[
       // Final polish (finding 29): plain words for the stored rule (thresholdMinutes, comparison GT/GTE, effectiveFrom).
-      [t.afterMinutes,String(rule.thresholdMinutes)],
+      [t.thresholdLabels[key],String(rule.thresholdMinutes)],
       [t.whenTimeIs,rule.comparison==="GT"?t.moreThan:t.atLeast],
       [t.startsOn,t.when(rule.effectiveFrom,timeZone)],
     ];
@@ -235,7 +235,7 @@ export function CompanyPolicyEditor({history:initialHistory,locations,timeZone,p
                 onChange={on=>setModes(value=>({...value,[key]:on?"configured":scope||rule!==undefined?"none":"inherit"}))}/>
               <input type="hidden" name={`${key}.mode`} value={mode}/>
               <div className="c-setb-fields cp-rule__fields policy-rule-fields" hidden={mode !== "configured"}>
-                {field(key,"threshold",t.afterMinutes,{type:"number",min:"0",max:"525600",fallback:rule?String(rule.thresholdMinutes):""})}
+                {field(key,"threshold",t.thresholdLabels[key],{type:"number",min:"0",max:"525600",fallback:rule?String(rule.thresholdMinutes):""})}
                 {field(key,"comparison",t.whenTimeIs,{kind:"select",fallback:str("comparison","GT"),options:[["GT",t.moreThan],["GTE",t.atLeast]]})}
                 <PolicyDateTimePicker id={effectiveId} label={t.startsOn} timeZone={timeZone} disabled={disabledAll||mode!=="configured"}
                   value={rawFields[effectiveId]??savedEffective} onChange={value=>changeField(effectiveId,value,savedEffective)}/>

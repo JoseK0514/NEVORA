@@ -58,24 +58,26 @@ export default async function ScheduleSettingsPage({ searchParams }: {
   const proof=await requireSessionMutationProof();
   let lang:ScheduleLang='en';try{lang=(await readPortalLanguage(proof)).language;}catch{/* English */}
   const t=scheduleWords(lang).rules,dayNames=t.dayNames,range=(start:string,end:string)=>times(formatTimeRange(start,end),lang);
-  const source=await withOperationalCompany(proof,async()=>{
-  let policy = null;
-  let policyUnavailable = false;
-  try { policy = await readShiftChangePolicy(neonNotificationExecutor()); } catch { policyUnavailable = true; }
-  const workspace = await getWorkspace();
-  const weekStart = params.week && isValidWeekStart(params.week) ? params.week : weekStartFor(businessDate(new Date(), workspace.timeZone));
-  const weekSettings = await getWeekSettings(weekStart);
-  const [staffing, employees, locations, coverageWindows, positions] = await Promise.all([
-    listLocationStaffingSettings(), listEmployeeHourTargets(), listLocations(),
-    listCoverageWindows(), listPositions({ includeInactive: true }),
-  ]);
-    return {policy,policyUnavailable,staffing,employees,locations,coverageWindows,positions,workspace,weekStart,weekSettings};
+  const source = await withOperationalCompany(proof, async () => {
+    const [policyRead, workspace, staffing, employees, locations, coverageWindows, positions, calendar, confirmClaims] = await Promise.all([
+      readShiftChangePolicy(neonNotificationExecutor())
+        .then(policy => ({ policy, policyUnavailable: false }))
+        .catch(() => ({ policy: null, policyUnavailable: true })),
+      getWorkspace(),
+      listLocationStaffingSettings(),
+      listEmployeeHourTargets(),
+      listLocations(),
+      listCoverageWindows(),
+      listPositions({ includeInactive: true }),
+      readWorkforceSettings(proof).then(settings => settings.calendar).catch(() => null),
+      session.role === "OWNER" ? readOpenShiftOwnerConfirmation(proof).catch(() => null) : null,
+    ]);
+    const weekStart = params.week && isValidWeekStart(params.week) ? params.week : weekStartFor(businessDate(new Date(), workspace.timeZone));
+    const weekSettings = await getWeekSettings(weekStart);
+    return { ...policyRead, staffing, employees, locations, coverageWindows, positions, workspace, weekStart, weekSettings, calendar, confirmClaims };
   });
   if(source.state==='unavailable')return <OperationalUnavailable lang={lang} title={t.unavailable} reason={source.reason}/>;
-  // SCRUM-215: the planning calendar, through the same read GET /api/workforce/settings uses. A failed read shows the row as unavailable.
-  const calendar=await readWorkforceSettings(proof).then(settings=>settings.calendar).catch(()=>null);
-  const confirmClaims = session.role === "OWNER" ? await readOpenShiftOwnerConfirmation(proof).catch(() => null) : null;
-  const {policy,policyUnavailable,staffing,employees,locations,coverageWindows,positions,workspace,weekStart,weekSettings}=source.data;
+  const {policy,policyUnavailable,staffing,employees,locations,coverageWindows,positions,workspace,weekStart,weekSettings,calendar,confirmClaims}=source.data;
   const navigation = scheduleSettingsLinks(weekStart, params.rosterReturn);
   const settings = settingsWords[lang];
   const weekOrder = [1, 2, 3, 4, 5, 6, 0];
@@ -232,7 +234,7 @@ export default async function ScheduleSettingsPage({ searchParams }: {
         <details className="c-rules__rule deadline-rule" open={open.deadline || undefined}>
           <Summary title={t.deadlineTitle} detail={t.weekOf(weekRange(weekStart, lang))} value={deadlineValue} />
           <div className="c-rules__body" id="rules-deadline">
-            <AvailabilityDeadlineForm key={`${weekStart}:${params.availabilityDeadline ?? weekSettings?.availabilityDeadline ?? ""}`}
+            <AvailabilityDeadlineForm key={weekStart}
               week={weekStart} initial={params.availabilityDeadline ?? formatBusinessDateTimeInput(weekSettings?.availabilityDeadline, workspace.timeZone)}
               timeZone={workspace.timeZone} lang={lang} rosterReturn={navigation.context} />
           </div>

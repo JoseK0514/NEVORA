@@ -379,3 +379,9 @@
 
 .c-setb #profile-week .c-rf-inline { display: grid; gap: 12px; }
 .c-setb #profile-week .c-rf-inline > button { justify-self: start; }
+
+/* The save line keeps its space as Features moves from saving to saved. */
+.c-setb .features-save-status {
+  min-block-size: 1.5em;
+  margin-block: 0;
+}

@@ -109,3 +109,12 @@ it('holds alert-only repair when the historical version contains unfamiliar priv
  expect(html).not.toContain('Start from version 1');
  expect(html).not.toContain('private labor');
 });
+
+
+it('names early clock-out thresholds relative to the scheduled end in both languages',()=>{
+ const settings={version:1 as const,attendance:{earlyDeparture:{thresholdMinutes:5,comparison:'GTE' as const,effectiveFrom:'2030-10-01T00:00:00Z'}}};
+ for(const [lang,label] of [['en','Minutes before the scheduled end'],['es','Minutos antes del fin del turno']] as const){
+  const html=renderToStaticMarkup(<CurrentPolicyRules settings={settings} scope="" timeZone="America/Puerto_Rico" lang={lang}/>);
+  expect(html).toContain(label);
+ }
+});

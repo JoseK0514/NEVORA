@@ -164,6 +164,28 @@ it('lets an Owner and Employee find Team messages and exchange a private reply o
         await expect.poll(() => history.evaluate((element: HTMLElement) => document.activeElement === element)).toBe(true);
         record('Incoming messages preserve the reading position until the Owner reveals them with the keyboard');
 
+        const draftAfterReconnect = 'Draft stays visible during a retry';
+        await ownerReply.fill(draftAfterReconnect);
+        let droppedRead = false;
+        await owner.route('**/api/conversations/query', async (route: { request(): { postDataJSON(): { kind: string } }; abort(): Promise<void>; continue(): Promise<void> }) => {
+          if (droppedRead || route.request().postDataJSON().kind !== 'HISTORY') {
+            await route.continue();
+            return;
+          }
+          droppedRead = true;
+          await route.abort();
+        });
+        await owner.evaluate(() => window.dispatchEvent(new Event('focus')));
+        const reconnecting = stats().getByText('Reconnecting to messages…', { exact: true });
+        await reconnecting.waitFor();
+        expect(await history.getByText(newMessage, { exact: true }).isVisible()).toBe(true);
+        expect(await ownerReply.inputValue()).toBe(draftAfterReconnect);
+        await reconnecting.waitFor({ state: 'hidden' });
+        expect(await ownerReply.inputValue()).toBe(draftAfterReconnect);
+        await ownerReply.fill('');
+        record('A failed refresh kept the open group and its unsent draft until the retry succeeded');
+
+
         for (const width of [320, 390, 768, 1440]) {
           await employee.setViewportSize({ width, height: 910 });
           expect(await mobile.evaluate((node: HTMLElement) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
