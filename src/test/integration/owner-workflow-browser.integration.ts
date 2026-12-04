@@ -111,7 +111,7 @@ it('keeps recipient confirmation and unsaved Owner settings tied to what was rev
         await discard.click();
         await page.waitForURL(app.url + '/app/settings');
         await visit('/app/settings/positions');
-        await page.locator('#position-add').click();
+        await page.locator('button#position-add').click();
         const position = page.locator('dialog[open]').first();
         await position.locator('input[name=name]').fill('Puesto ficticio');
         await position.getByRole('button', { name: 'Cerrar', exact: true }).click();
