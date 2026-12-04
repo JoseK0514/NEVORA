@@ -149,10 +149,10 @@ export function RulesSaveForm({ action, children, bar, lang = "en" }: {
     // Keep the handoff available across that render until the person moves on.
     const listeners = new AbortController();
     const options = { capture: true, signal: listeners.signal };
-    function clearHandoff() {
+    const clearHandoff = () => {
       summary.removeAttribute("data-rules-save-focus");
       listeners.abort();
-    }
+    };
     function endHandoff() {
       focusAfterSave.current = false;
       clearHandoff();
