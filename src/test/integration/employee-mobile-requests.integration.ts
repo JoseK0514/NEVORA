@@ -175,11 +175,11 @@ it('integrates protected Employee Requests and eligible pickup using actual SQL 
    if(index===0){
     await q("UPDATE workspaces SET shift_change_policy=jsonb_set(shift_change_policy,'{coverage,mode}','\"MANAGER_REVIEW\"')");
     await reread();
-    await page.getByText('Your manager confirms before the shift is yours. You’ll get a notification either way.',{exact:true}).waitFor();
+    await view.getByText('Your manager confirms before the shift is yours. You’ll get a notification either way.',{exact:true}).waitFor();
     await shot('manual-review-terms');
     await q("UPDATE workspaces SET shift_change_policy=jsonb_set(shift_change_policy,'{coverage,mode}','\"AUTOMATIC_WHEN_VALID\"')");
     await reread();
-    await page.getByText('Picking up a shift makes it yours right away if it’s still open and you still meet the rules.',{exact:true}).waitFor();
+    await view.getByText('Picking up a shift makes it yours right away if it’s still open and you still meet the rules.',{exact:true}).waitFor();
     record('Current company review mode changes the explicit pickup consequence without changing the command planner');
     stage='interrupted-read';expectedFailure=true;
     await page.route('**/api/employee/requests',async(route:{abort():Promise<void>})=>route.abort());
@@ -208,7 +208,7 @@ it('integrates protected Employee Requests and eligible pickup using actual SQL 
    if(manualPickup){
     await q("UPDATE workspaces SET shift_change_policy=jsonb_set(shift_change_policy,'{coverage,mode}','\"MANAGER_REVIEW\"')");
     await reread();
-    await page.getByText('Your manager confirms before the shift is yours. You’ll get a notification either way.',{exact:true}).waitFor();
+    await view.getByText('Your manager confirms before the shift is yours. You’ll get a notification either way.',{exact:true}).waitFor();
    }
    stage='lost-pickup-response';expectedFailure=true;await pickup.click();
    await page.getByRole('button',{name:'Check pickup status',exact:true}).waitFor();expect(dropped).toBe(true);
