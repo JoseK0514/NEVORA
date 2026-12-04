@@ -143,21 +143,26 @@ export function RulesSaveForm({ action, children, bar, lang = "en" }: {
       focusAfterSave.current = false;
       return;
     }
+    summary.setAttribute("data-rules-save-focus", "");
     if (active !== summary) summary.focus({ preventScroll: true });
     // The action can refresh the page after the receipt appears and blur its heading.
     // Keep the handoff available across that render until the person moves on.
     const listeners = new AbortController();
     const options = { capture: true, signal: listeners.signal };
+    function clearHandoff() {
+      summary.removeAttribute("data-rules-save-focus");
+      listeners.abort();
+    }
     function endHandoff() {
       focusAfterSave.current = false;
-      listeners.abort();
+      clearHandoff();
     }
     document.addEventListener("keydown", endHandoff, options);
     document.addEventListener("pointerdown", endHandoff, options);
     document.addEventListener("focusin", event => {
       if (event.target !== summary && event.target !== document.body && event.target !== document.documentElement) endHandoff();
     }, options);
-    return () => listeners.abort();
+    return clearHandoff;
   }, [children, pending, result]);
   // Focus captures what this editor saw. Only subsequent edits count, including
   // an unchecked box (absent from FormData). Returning to the start is a no-op.
