@@ -322,7 +322,7 @@ export const toDoSentence = (n: number, exact = true, lang: PortalLang = "en") =
 const groupCount = (group: Group) => group.count ?? group.rows.length;
 
 export function ManagerInboxCorp({ weekStart, actorId, timeZone, coverageFirst = false, view = "today", scoped = false, role }: { weekStart: string; actorId: string; timeZone: string; coverageFirst?: boolean; view?: "today" | "more"; scoped?: boolean; role?: string }) {
-  const { snapshot, connection, refresh } = useActionCenter(weekStart, actorId, true);
+  const { snapshot, connection, refresh } = useActionCenter(weekStart, actorId, true, scoped);
   const { snapshot: today, refresh: refreshToday } = useToday();
   return <ThingsToDoPage snapshot={snapshot} today={today} connection={connection} onRefresh={() => { refresh(); refreshToday(); }} timeZone={timeZone} coverageFirst={coverageFirst} view={view} scoped={scoped} role={role} />;
 }
@@ -349,7 +349,7 @@ const moreCard = (timeOffShown: boolean, scoped: boolean, c: InboxCopy = EN.c) =
   <h2 className="c-section__label" id="todo-more-label">{c.more}</h2>
   <div className="c-card">
     <CorpRows label={c.more}>
-      {timeOffShown ? null : <li><CorpRow href="/app/requests" title={c.timeOffRequests} one chevron /></li>}
+      {!scoped && !timeOffShown ? <li><CorpRow href="/app/requests" title={c.timeOffRequests} one chevron /></li> : null}
       {!scoped && <li><CorpRow href="/app/exchange" title={c.shiftRequests} one chevron /></li>}
       <li><CorpRow href="/app/inbox?view=more" title={c.later} one chevron /></li>
     </CorpRows>
@@ -417,7 +417,7 @@ export function ThingsToDoPage({ snapshot, today = null, connection, onRefresh, 
       <div id="todo-card-waiting" className="c-card c-todo__card" role="group" aria-label={c.waiting}>{[...waiting, ...closed].map(group => kindOf(group, c))}</div></section> : null}{moreCard(timeOffShown, scoped, c)}</>;
   }
   // The request lists stay one tap away while the page loads, fails or has nothing waiting.
-  if (!moreView && (!ready || !shown)) body = <>{body}{moreCard(false, scoped, c)}</>;
+  if (!moreView && connection !== "not_allowed" && (!ready || !shown)) body = <>{body}{moreCard(false, scoped, c)}</>;
   const title = moreView ? c.later : c.title;
   // A7: a single-column page, capped at the kit's narrow width on desktop.
   return <CorpPage className="c-todo c-page--narrow" labelledBy="todo-title">

@@ -271,11 +271,12 @@ export function InlineConfigForm({ action, children, submit, successText, classN
   </form>;
 }
 
-const PolicyReceipts = createContext<{receipts:Record<string,number>;save:(scope:string,revision:number)=>void}|null>(null);
+type PolicySaveReceipt = {revision: number; coverageIncomplete: boolean};
+const PolicyReceipts = createContext<{receipts: Record<string, PolicySaveReceipt>; save: (scope: string, receipt: PolicySaveReceipt) => void} | null>(null);
 /** A confirmed policy receipt survives the access frame's required workspace-version renewal. */
 export function PolicyFeedbackProvider({children}:{children:ReactNode}){
- const [receipts,setReceipts]=useState<Record<string,number>>({});
- return <PolicyReceipts.Provider value={{receipts,save:(scope,revision)=>setReceipts(previous=>({...previous,[scope]:revision}))}}>{children}</PolicyReceipts.Provider>;
+ const [receipts, setReceipts] = useState<Record<string, PolicySaveReceipt>>({});
+ return <PolicyReceipts.Provider value={{receipts, save: (scope, receipt) => setReceipts(previous => ({...previous, [scope]: receipt}))}}>{children}</PolicyReceipts.Provider>;
 }
 
 const PolicyOrder = createContext<{ error: boolean; id: string }>({ error: false, id: "" });
@@ -315,15 +316,15 @@ export function PolicyForm({ scope, revision, action, saveLabel, children }: {
   const [, transition] = useTransition();
   const [currentRevision, setRevision] = useState(revision);
   const [pending, setPending] = useState(false);
-  const [message, setMessage] = useState<{ tone: "saved" | "error" | "conflict"; text: string } | null>(null);
+  const [message, setMessage] = useState<({tone: "saved"} & PolicySaveReceipt) | {tone: "error" | "conflict"; text: string} | null>(null);
   const [edited,setEdited]=useState(false);
   const [orderError, setOrderError] = useState(false);
   const busy = useRef(false);
   const orderId = useId();
   const savedReceipt=scope?receipt?.receipts[scope]:undefined;
-  const confirmed=!edited&&!pending&&!message&&savedReceipt!==undefined&&savedReceipt===currentRevision;
-  const saved=confirmed||message?.tone==='saved';
-  const failure=saved?null:message;
+  const confirmed = !edited && !pending && savedReceipt?.revision === currentRevision ? savedReceipt : null;
+  const saved = message?.tone === "saved" ? message : message ? null : confirmed;
+  const failure = message?.tone === "saved" ? null : message;
   useLayoutEffect(()=>{
    if(!saved&&!failure)return;
    const details=form.current?.closest('details');if(saved&&details)details.open=true;
@@ -361,7 +362,14 @@ export function PolicyForm({ scope, revision, action, saveLabel, children }: {
     transition(async () => {
     try {
       const next = await action(data);
-      if (next.status === "saved") { setRevision(next.revision); setEdited(false); if(scope)receipt?.save(scope,next.revision); setMessage({ tone: "saved", text: t.policySaved }); }
+      if (next.status === "saved") {
+        const coverageIncomplete = scope === "coverage" && (!data.get("mode") || ask === "" || finish === "");
+        const saved = {revision: next.revision, coverageIncomplete};
+        setRevision(next.revision);
+        setEdited(false);
+        if (scope) receipt?.save(scope, saved);
+        setMessage({tone: "saved", ...saved});
+      }
       else if (next.status === "invalid") setMessage({ tone: "error", text: next.fieldErrors.map(item => plain(item.message, lang)).join(" ") });
       else setMessage({ tone: "conflict", text: t.policyChangedReloadSeeCurrentValues });
     } catch {
@@ -373,7 +381,7 @@ export function PolicyForm({ scope, revision, action, saveLabel, children }: {
     <input type="hidden" name="expectedRevision" value={currentRevision} />
     <PolicyOrder.Provider value={{ error: orderError, id: orderId }}><fieldset disabled={!hydrated} className="configuration-fields c-rf__fields" aria-disabled={pending || undefined}>{children}</fieldset></PolicyOrder.Provider>
     <div className="c-rf-actions"><button type="submit" tabIndex={0} disabled={!hydrated} className="c-btn c-btn--secondary" aria-disabled={pending || undefined} aria-busy={pending || undefined}>{pending ? t.saving : saveLabel}</button></div>
-    <p ref={feedback} className={saved ? "c-rf-saved" : "c-sr"} role="status">{saved ? <><SavedMark /><span>{t.policySaved}</span></> : null}</p>
+    <p ref={feedback} className={saved ? "c-rf-saved" : "c-sr"} role="status">{saved ? <><SavedMark /><span>{saved.coverageIncomplete ? t.coverageSavedIncomplete : t.policySaved}</span></> : null}</p>
     {failure ? <><p ref={warning} className="c-rf-error" role="alert"><WarningCircleIcon size={18} weight="bold" aria-hidden="true" /><span>{failure.text}</span></p>{failure.tone === "conflict" ? <div className="c-rf-actions"><button type="button" className="c-btn c-btn--secondary" onClick={() => window.location.reload()}>{t.reloadCurrentPolicy}</button></div> : null}</> : null}
   </form>;
 }

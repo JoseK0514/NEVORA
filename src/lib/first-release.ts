@@ -28,7 +28,7 @@ export function firstReleasePathAvailable(path: string) {
   const pathname = path.split(/[?#]/, 1)[0].replace(/\/+$/, "");
   // An invited company owner still needs to set their initial password.
   if (pathname === "/onboarding/activate") return true;
-  // Keep existing logo asset reads available to retained branded pages.
+  // Defer branding writes. The asset-by-ID route stays available for logo reads.
   if (pathname === "/api/workspace-presentation" || pathname === "/api/workspace-presentation/logo") return false;
   return !deferredPaths.some(prefix => pathname === prefix || pathname.startsWith(prefix + "/"))
     && !/^\/app\/employees\/[^/]+\/(?:pay|restrictions)(?:\/|$)/.test(pathname)

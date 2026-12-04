@@ -166,6 +166,10 @@ it('shows the same weekly coverage on desktop and phone alongside the shift boar
           await page.waitForURL(matchesWeek);
           await nextWeek.and(page.locator('a:focus')).waitFor();
           await page.unroute(matchesWeek);
+          // The next week is unplanned. Return to the seeded draft before testing the secondary Fill action.
+          await page.locator('.cm-roster [data-week-navigation="previous"]:visible').press('Enter');
+          await page.waitForURL((url: URL) => url.searchParams.get('week') === week);
+          await assignment.waitFor();
         } else {
           const coverage = page.locator('details.swb-coverage:visible');
           const summary = coverage.locator('summary');
@@ -306,7 +310,7 @@ it('shows the same weekly coverage on desktop and phone alongside the shift boar
           await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
           const rules = page.locator('details').filter({ has: page.locator('#rules-policy') });
           await rules.locator('summary').click();
-          const coveragePolicy = rules.locator('.c-rf-scope').filter({ has: rules.locator('[name=scope][value=coverage]') });
+          const coveragePolicy = rules.locator('.c-rf-scope').filter({ has: page.locator('[name=scope][value=coverage]') });
           const save = coveragePolicy.getByRole('button', { name: 'Save coverage policy', exact: true }).and(coveragePolicy.locator('button:enabled'));
           const coverageBefore = await q("SELECT shift_change_policy->'coverage' AS coverage FROM workspaces");
           await save.waitFor();
@@ -329,10 +333,16 @@ it('shows the same weekly coverage on desktop and phone alongside the shift boar
           })).toBe(true);
           expect(await q("SELECT shift_change_policy->'coverage' AS coverage FROM workspaces")).toEqual(coverageBefore);
           const ask = coveragePolicy.locator('[name="submissionAdvanceMinutes"]');
-          await ask.click();
-          await page.keyboard.press('Meta+A');
-          await page.keyboard.insertText('85');
-          expect(await ask.inputValue()).toBe('85');
+          await coveragePolicy.locator('[name="mode"]').selectOption('MANAGER_REVIEW');
+          await ask.fill('85');
+          await save.press('Enter');
+          const incomplete = coveragePolicy.getByText('Coverage saved. To release shifts, set the approval option and both deadlines.', {exact: true});
+          await incomplete.waitFor();
+          expect(await coveragePolicy.getByText('Policy saved.', {exact: true}).count()).toBe(0);
+          expect(await q("SELECT shift_change_policy->'coverage' AS coverage FROM workspaces")).toEqual([
+            {coverage: {revision: 2, mode: 'MANAGER_REVIEW', submissionAdvanceMinutes: 85, completionAdvanceMinutes: null}},
+          ]);
+          await coveragePolicy.locator('[name="completionAdvanceMinutes"]').fill('0');
           await save.press('Enter');
           const receipt = coveragePolicy.getByText('Policy saved.', { exact: true });
           await receipt.waitFor();

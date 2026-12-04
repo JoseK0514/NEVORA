@@ -224,6 +224,9 @@ function ShiftCard({snapshot, lead, week, lang}: {snapshot: HomeSnapshot; lead?:
   const where = [shift.positionLabel, shift.locationLabel, shift.designatedLead && !lead ? t.shiftLead : null].filter(Boolean).join(' · ');
   const href = `/app/schedule?week=${encodeURIComponent(shift.weekStart)}&day=${encodeURIComponent(shift.date)}&shift=${encodeURIComponent(shift.shiftId)}`;
   const ends = businessDate(shift.endAt, zone);
+  const startTime = clockL(shift.startAt, zone, lang);
+  const endTime = clockL(shift.endAt, zone, lang);
+  const facts = [today ? null : shortDay(shift.date, lang), where, !today && ends !== shift.date ? t.endsOn(shortDay(ends, lang)) : null].filter(Boolean);
   const clockIn = hours?.current && hours.current.state !== 'CLOCKED_OUT' ? hours.current : null;
   const overrun = clockIn ? endedShiftStillOpen(week ?? null, snapshot, clockIn.clockInAt) : null;
   // Phase 9 (spec 1.4): a time fact ("Until 5 PM", "Tomorrow", "Starts in 2 h") is not a state, so it is the header's
@@ -234,8 +237,11 @@ function ShiftCard({snapshot, lead, week, lang}: {snapshot: HomeSnapshot; lead?:
     <div className="eb-shift">
       {/* Phase 8 (review C, row 14): each time stays whole. Gaps G53 (Nov 23, 2026): where the line is too short (768px at
         * 200% text) the range breaks after its dash, as parts.tsx Range does ("5:30 AM –" over "1:30 PM"); it broke before. */}
-      <p className="eb-shift__time"><span className="eb-nb"><time dateTime={shift.startAt}>{keepWhole(clockL(shift.startAt, zone, lang))}</time><span aria-hidden="true">{'\u00a0–'}</span></span> <span className="eb-nb"><span className="b-sr">{t.rangeTo}</span><time dateTime={shift.endAt}>{keepWhole(clockL(shift.endAt, zone, lang))}</time></span></p>
-      <p className="eb-shift__where"><Dotted lang={lang} text={[today ? null : shortDay(shift.date, lang), where, !today && ends !== shift.date ? t.endsOn(shortDay(ends, lang)) : null].filter(Boolean).join(' · ')}/></p>
+      <p className="eb-shift__time"><span className="b-sr">{startTime} {t.rangeTo.trim()} {endTime}</span>
+        <span className="eb-nb" aria-hidden="true"><time dateTime={shift.startAt}>{keepWhole(startTime)}</time>{'\u00a0–'}</span>{' '}
+        <span className="eb-nb" aria-hidden="true"><time dateTime={shift.endAt}>{keepWhole(endTime)}</time></span></p>
+      <p className="eb-shift__where"><span className="b-sr">{facts.join(' · ').replaceAll(' · ', ', ')}</span>
+        <span aria-hidden="true"><Dotted lang={lang} text={facts.join(' · ')}/></span></p>
       <AssignmentAddress address={shift.locationAddress}/>
       {/* Phase 8 (review C, row 15): the Shift lead chip says it once; no sentence repeats it (as review B6 decided for
         * the On shift now card). */}

@@ -344,6 +344,18 @@ it('offers shift inspection without exposing phone data or changing scoped acces
  expect(restricted).toContain('/app/schedule?week=2026-10-12&amp;location=l1');
 });
 
+it('keeps a scoped inbox free of company-wide shortcuts and permission retries', () => {
+  const scoped = page({snapshot: ready([]), scoped: true});
+  expect(scoped).toContain('/app/inbox?view=more');
+  expect(scoped).not.toContain('href="/app/requests"');
+  expect(scoped).not.toContain('href="/app/exchange"');
+  for (const view of ['today', 'more'] as const) {
+    const denied = page({connection: 'not_allowed', scoped: true, view});
+    expect(denied).not.toContain('Try again');
+    expect(denied).not.toContain('href="/app/requests"');
+  }
+});
+
 it('lets keyboard arrivals from Home focus the named Things to do group', () => {
   const html = onlyB(page({snapshot: ready(items), today: today([shift('s1', 'not_clocked_in')]), coverageFirst: true}));
   for (const id of ['open', 'not-clocked-in', 'more']) {

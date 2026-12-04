@@ -83,8 +83,8 @@ it('integrates protected Employee Requests and eligible pickup using actual SQL 
    await page.getByLabel('Employee ID',{exact:true}).fill(actor);
    await page.getByLabel('Password',{exact:true}).fill(TEST_PASSWORD);
    await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.waitForURL(app.url+'/app');
-   await page.locator('[data-home-state="ready"]:visible,[data-home-state="partial"]:visible').waitFor();
-   await page.locator('#home-shift:visible').waitFor();
+   await page.getByRole('heading',{name:'Welcome back, Alex',exact:true}).waitFor();
+   await page.locator(':is(#b-home-shift,#home-shift):visible').waitFor();
    stage='requests';
    await load('/app/requests/hub');
    expect(await page.getByRole('heading',{name:'Requests',exact:true}).count()).toBe(1);

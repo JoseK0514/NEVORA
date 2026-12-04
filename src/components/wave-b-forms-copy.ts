@@ -30,6 +30,7 @@ export const copy = {
     finishingTimeCanBeMoreMinutes: "Finishing time can’t be more minutes ahead than the time to ask.",
     // src/components/wave-b-forms.tsx:227
     policySaved: "Policy saved.",
+    coverageSavedIncomplete: "Coverage saved. To release shifts, set the approval option and both deadlines.",
     // src/components/wave-b-forms.tsx:229
     policyChangedReloadSeeCurrentValues: "This policy changed. Reload to see the current values, then enter your changes again.",
     // src/components/wave-b-forms.tsx:231
@@ -70,6 +71,7 @@ export const copy = {
     finishingTimeCanBeMoreMinutes: "El tiempo para terminar no puede tener más minutos de anticipación que el tiempo para pedir.",
     // src/components/wave-b-forms.tsx:227
     policySaved: "Política guardada.",
+    coverageSavedIncomplete: "Cobertura guardada. Para liberar turnos, elige cómo aprobar las solicitudes y fija ambos plazos.",
     // src/components/wave-b-forms.tsx:229
     policyChangedReloadSeeCurrentValues: "Esta política cambió. Vuelve a cargarla para ver los valores actuales y luego ingresa tus cambios otra vez.",
     // src/components/wave-b-forms.tsx:231
