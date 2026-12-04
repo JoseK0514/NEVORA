@@ -372,7 +372,7 @@ export function PolicyForm({ scope, revision, action, saveLabel, children }: {
   return <form ref={form} onInput={()=>{setEdited(true);setMessage(null);setOrderError(false);}} onSubmit={send} className="c-rf" aria-busy={pending || undefined} data-order-error={orderError || undefined}>
     <input type="hidden" name="expectedRevision" value={currentRevision} />
     <PolicyOrder.Provider value={{ error: orderError, id: orderId }}><fieldset disabled={!hydrated} className="configuration-fields c-rf__fields" aria-disabled={pending || undefined}>{children}</fieldset></PolicyOrder.Provider>
-    <div className="c-rf-actions"><button type="submit" disabled={!hydrated} className="c-btn c-btn--secondary" aria-disabled={pending || undefined} aria-busy={pending || undefined}>{pending ? t.saving : saveLabel}</button></div>
+    <div className="c-rf-actions"><button type="submit" tabIndex={0} disabled={!hydrated} className="c-btn c-btn--secondary" aria-disabled={pending || undefined} aria-busy={pending || undefined}>{pending ? t.saving : saveLabel}</button></div>
     <p ref={feedback} className={saved ? "c-rf-saved" : "c-sr"} role="status">{saved ? <><SavedMark /><span>{t.policySaved}</span></> : null}</p>
     {failure ? <><p ref={warning} className="c-rf-error" role="alert"><WarningCircleIcon size={18} weight="bold" aria-hidden="true" /><span>{failure.text}</span></p>{failure.tone === "conflict" ? <div className="c-rf-actions"><button type="button" className="c-btn c-btn--secondary" onClick={() => window.location.reload()}>{t.reloadCurrentPolicy}</button></div> : null}</> : null}
   </form>;

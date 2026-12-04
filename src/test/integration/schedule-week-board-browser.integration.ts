@@ -309,7 +309,11 @@ it('shows the same weekly coverage on desktop and phone alongside the shift boar
           const coveragePolicy = rules.locator('.c-rf-scope').filter({ has: rules.locator('[name=scope][value=coverage]') });
           const save = coveragePolicy.getByRole('button', { name: 'Save coverage policy', exact: true }).and(coveragePolicy.locator('button:enabled'));
           const coverageBefore = await q("SELECT shift_change_policy->'coverage' AS coverage FROM workspaces");
-          await save.press('Enter');
+          await save.waitFor();
+          await coveragePolicy.locator('[name="completionAdvanceMinutes"]').focus();
+          await page.keyboard.press('Tab');
+          expect(await save.evaluate((element: HTMLElement) => element === document.activeElement)).toBe(true);
+          await page.keyboard.press('Enter');
           const warning = coveragePolicy.getByRole('alert');
           await warning.waitFor();
           expect(await warning.evaluate((element: HTMLElement) => {
