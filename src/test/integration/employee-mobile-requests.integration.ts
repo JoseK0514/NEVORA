@@ -122,8 +122,8 @@ it('integrates protected Employee Requests and eligible pickup using actual SQL 
    await page.goto(app.url+'/app/schedule?week='+f.week);
    const openHref='/app/schedule?week='+f.week+'&view=open';
    const openRow=page.locator('.b-screen a[href="'+openHref+'"]:visible');
-   await openRow.waitFor();
-   expect(await openRow.count()).toBe(1);
+   // The streamed schedule briefly renders its server frame before the private client read.
+   await expect.poll(()=>openRow.count()).toBe(1);
    expect(await openRow.innerText()).toMatch(/shifts? offered by coworkers?/i);
    expect(await page.getByRole('link',{name:'View open shifts',exact:true}).count()).toBe(0);
    await openRow.click();await page.waitForURL(/\/app\/schedule\?.*view=open/);
@@ -209,7 +209,8 @@ it('integrates protected Employee Requests and eligible pickup using actual SQL 
    await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));await observeState('paused');
    await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')));await ready();
    await page.getByRole('button',{name:'Check pickup status',exact:true}).click();
-   await view.getByText(manualPickup?'Pickup requested. Your assignment is awaiting review.':'Shift pickup completed. Check your current schedule.',{exact:true}).waitFor();
+   await view.getByText(manualPickup?'Pickup requested':'Shift picked up',{exact:true}).waitFor();
+   await view.getByText(manualPickup?'A manager reviews it before the shift is yours.':'It is on your schedule now.',{exact:true}).waitFor();
    await shiftCards.waitFor({state:'hidden'});
    const assigned=await q('SELECT employee_id FROM shifts WHERE id=$1',[f.targetId]);expect(assigned[0].employee_id).toBe(manualPickup?f.actors[1]:actor);
    const receipts=await q("SELECT count(*)::integer AS count FROM shift_change_operations WHERE actor_employee_id=$1",[actor]);
