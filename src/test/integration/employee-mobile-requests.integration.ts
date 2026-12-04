@@ -124,7 +124,7 @@ it('integrates protected Employee Requests and eligible pickup using actual SQL 
    const openRow=page.locator('.b-screen a[href="'+openHref+'"]:visible');
    // The streamed schedule briefly renders its server frame before the private client read.
    await expect.poll(()=>openRow.count()).toBe(1);
-   expect(await openRow.innerText()).toMatch(/shifts? offered by coworkers?/i);
+   expect(await openRow.innerText()).toMatch(/shifts? offered by (?:a coworker|coworkers)/i);
    expect(await page.getByRole('link',{name:'View open shifts',exact:true}).count()).toBe(0);
    await openRow.click();await page.waitForURL(/\/app\/schedule\?.*view=open/);
    const offerHref='/app/exchange?tab=available#request-'+offer.id;
