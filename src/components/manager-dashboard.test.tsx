@@ -63,7 +63,7 @@ it("shows Hours this week on the kit with each person's hours against their targ
 });
 
 it('shows confirmation status for published staff in the selected location and returns there from an employee', () => {
-  const roster = '/app/schedule?week=2026-09-28&location=west';
+  const roster = '/app/schedule?week=2026-09-28&location=west&day=2026-09-30&by=person';
   const confirmations = [
     {employeeId: 'a', name: 'Avery', confirmed: true, shifts: [{locationId: 'east', shiftId: 'first'}]},
     {employeeId: 'b', name: 'Blair', confirmed: false, shifts: [{locationId: 'west', shiftId: 'second'}]},
