@@ -307,6 +307,7 @@ export function PolicyForm({ scope, revision, action, saveLabel, children }: {
   const receipt=useContext(PolicyReceipts);
   const form=useRef<HTMLFormElement>(null);
   const feedback=useRef<HTMLParagraphElement>(null);
+  const warning=useRef<HTMLParagraphElement>(null);
   const submitFocus=useRef<Element|null>(null);
   const lang = usePortalLang();
   const t = copy[lang];
@@ -322,22 +323,24 @@ export function PolicyForm({ scope, revision, action, saveLabel, children }: {
   const savedReceipt=scope?receipt?.receipts[scope]:undefined;
   const confirmed=!edited&&!pending&&!message&&savedReceipt!==undefined&&savedReceipt===currentRevision;
   const saved=confirmed||message?.tone==='saved';
+  const failure=saved?null:message;
   useLayoutEffect(()=>{
-   if(!saved)return;
-   const details=form.current?.closest('details');if(details)details.open=true;
+   if(!saved&&!failure)return;
+   const details=form.current?.closest('details');if(saved&&details)details.open=true;
    const active=document.activeElement;
    const saveButton=form.current?.querySelector<HTMLButtonElement>('button[type="submit"]');
    if(active===document.body||active===form.current||active===submitFocus.current||active===saveButton){
-    saveButton?.focus({preventScroll:true});
-    // The live receipt follows Save and can sit under the fixed tab bar at large text sizes.
+    if(saved)saveButton?.focus({preventScroll:true});
+    // Feedback follows Save and can sit under the fixed tab bar at large text sizes.
     const tabBar=form.current?.closest('.app-shell')?.querySelector('.mobile-nav')?.getBoundingClientRect();
     const padding=parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom)||0;
     const availableBottom=Math.min(window.innerHeight-padding,tabBar?.height ? tabBar.top : window.innerHeight);
-    const excess=(feedback.current?.getBoundingClientRect().bottom??0)-availableBottom;
+    const notice=saved?feedback.current:warning.current;
+    const excess=(notice?.getBoundingClientRect().bottom??0)-availableBottom;
     if(excess>0)window.scrollBy({top:Math.ceil(excess),behavior:'instant'});
    }
    submitFocus.current=null;
-  },[saved]);
+  },[saved,failure]);
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy.current) return;
@@ -371,7 +374,7 @@ export function PolicyForm({ scope, revision, action, saveLabel, children }: {
     <PolicyOrder.Provider value={{ error: orderError, id: orderId }}><fieldset disabled={!hydrated} className="configuration-fields c-rf__fields" aria-disabled={pending || undefined}>{children}</fieldset></PolicyOrder.Provider>
     <div className="c-rf-actions"><button type="submit" disabled={!hydrated} className="c-btn c-btn--secondary" aria-disabled={pending || undefined} aria-busy={pending || undefined}>{pending ? t.saving : saveLabel}</button></div>
     <p ref={feedback} className={saved ? "c-rf-saved" : "c-sr"} role="status">{saved ? <><SavedMark /><span>{t.policySaved}</span></> : null}</p>
-    {!saved && message ? <><p className="c-rf-error" role="alert"><WarningCircleIcon size={18} weight="bold" aria-hidden="true" /><span>{message.text}</span></p>{message.tone === "conflict" ? <div className="c-rf-actions"><button type="button" className="c-btn c-btn--secondary" onClick={() => window.location.reload()}>{t.reloadCurrentPolicy}</button></div> : null}</> : null}
+    {failure ? <><p ref={warning} className="c-rf-error" role="alert"><WarningCircleIcon size={18} weight="bold" aria-hidden="true" /><span>{failure.text}</span></p>{failure.tone === "conflict" ? <div className="c-rf-actions"><button type="button" className="c-btn c-btn--secondary" onClick={() => window.location.reload()}>{t.reloadCurrentPolicy}</button></div> : null}</> : null}
   </form>;
 }
 

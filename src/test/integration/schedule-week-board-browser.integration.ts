@@ -300,16 +300,29 @@ it('shows the same weekly coverage on desktop and phone alongside the shift boar
         expect(await claimSetting.inputValue()).toBe('owner');
         await q('UPDATE workspaces SET owner_confirms_open_shifts=false');
         if (width < 1000) {
+          await q(`UPDATE workspaces SET shift_change_policy=jsonb_set(shift_change_policy,'{coverage}',
+            jsonb_build_object('revision',1,'mode',NULL,'submissionAdvanceMinutes',NULL,'completionAdvanceMinutes',NULL))`);
+          await page.reload();
           await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
           const rules = page.locator('details').filter({ has: page.locator('#rules-policy') });
           await rules.locator('summary').click();
           const coveragePolicy = rules.locator('.c-rf-scope').filter({ has: rules.locator('[name=scope][value=coverage]') });
+          const save = coveragePolicy.getByRole('button', { name: 'Save coverage policy', exact: true });
+          const coverageBefore = await q("SELECT shift_change_policy->'coverage' AS coverage FROM workspaces");
+          await save.press('Enter');
+          const warning = coveragePolicy.getByRole('alert');
+          await warning.waitFor();
+          expect(await warning.evaluate((element: HTMLElement) => {
+            const bounds = element.getBoundingClientRect();
+            const hit = document.elementFromPoint(bounds.x + bounds.width / 2, bounds.bottom - 2);
+            return bounds.bottom <= window.innerHeight && !!hit && element.contains(hit);
+          })).toBe(true);
+          expect(await q("SELECT shift_change_policy->'coverage' AS coverage FROM workspaces")).toEqual(coverageBefore);
           const ask = coveragePolicy.locator('[name="submissionAdvanceMinutes"]');
           await ask.click();
           await page.keyboard.press('Meta+A');
           await page.keyboard.insertText('85');
           expect(await ask.inputValue()).toBe('85');
-          const save = coveragePolicy.getByRole('button', { name: 'Save coverage policy', exact: true });
           await save.press('Enter');
           const receipt = coveragePolicy.getByText('Policy saved.', { exact: true });
           await receipt.waitFor();
