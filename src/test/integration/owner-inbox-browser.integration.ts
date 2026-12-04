@@ -18,7 +18,7 @@ it('keeps real Owner coverage first with matching selection, keyboard return and
  const evidence=process.env.NEVORA_OWNER_INBOX_EVIDENCE;if(!evidence)throw Error('Select explicit external Owner Inbox evidence');await mkdir(evidence,{recursive:true});
  const runtime=createRequire(process.env.NEVORA_PLAYWRIGHT_RUNTIME_PACKAGE??resolve('tools/ci-browser-runtime/package.json'))('playwright');
  const origin=OWNED_COLLAB_ORIGIN;
- const app=await createOwnedNextApp(evidence,{production:true,portalHttpsOrigin:origin}),checks:unknown[]=[],captures:string[]=[],errors:string[]=[],messages:unknown[]=[];
+ const app=await createOwnedNextApp(evidence,{production:true,portalHttpsOrigin:origin}),checks:unknown[]=[],captures:string[]=[],errors:string[]=[],messages:unknown[]=[],failedRequests:unknown[]=[];
  let proxy: Awaited<ReturnType<typeof startOwnedTlsProxy>> | undefined;
  // Keep Node and PostgreSQL on their real clock, but keep the test day at least
  // six hours from midnight in the fictional workspace for the entire run.
@@ -56,7 +56,17 @@ it('keeps real Owner coverage first with matching selection, keyboard return and
    const active=await runtime[engine].launch({headless:true});browser=active;
    for(const actor of ['QAOWNER',manager,scopedManager,reviewer]){
     const context=await active.newContext({viewport:{width:1440,height:1000},reducedMotion:'reduce',serviceWorkers:'block',proxy:{server:proxy.server},ignoreHTTPSErrors:true}),page=await context.newPage();page.setDefaultTimeout(15000);
-    page.on('pageerror',(e:Error)=>errors.push(engine+': '+e.message));page.on('console',(m:{type():string;text():string})=>{if(['error','warning'].includes(m.type()))messages.push({engine,actor,type:m.type(),text:m.text()});});
+    let step='sign-in';
+    const enterInbox=async()=>{
+     step='open Inbox';
+     await page.locator('.sidebar a[href="/app/inbox"]').click();
+     await page.waitForURL(origin+'/app/inbox');
+    };
+    const closeContext=async()=>{step='close test context';await context.close();};
+    page.on('pageerror',(error:Error)=>errors.push(engine+' '+actor+' '+step+': '+error.message));
+    page.on('requestfailed',(request:{url():string;method():string;failure():{errorText:string}|null})=>{
+     failedRequests.push({engine,actor,step,url:request.url(),method:request.method(),failure:request.failure()?.errorText});
+    });page.on('console',(m:{type():string;text():string})=>{if(['error','warning'].includes(m.type()))messages.push({engine,actor,type:m.type(),text:m.text()});});
     // The loopback TLS proxy rejects other destinations. Observe every request without
     // transferring it through Playwright routing while WebKit swaps documents.
     page.on('request',(request:{url():string})=>{
@@ -66,9 +76,9 @@ it('keeps real Owner coverage first with matching selection, keyboard return and
     shotFailure=async()=>{await page.screenshot({path:evidence+'/'+engine+'-'+actor+'-failure.png',fullPage:false});};
     await page.goto(origin+'/login');await page.getByLabel('Employee ID',{exact:true}).fill(actor);await page.getByLabel('Password',{exact:true}).fill(TEST_PASSWORD);await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.waitForURL(origin+'/app');
     if(actor===scopedManager||actor===reviewer){
-     await page.setViewportSize({width:engine==='webkit'?390:1440,height:900});
      const read=page.waitForResponse((response:{url():string})=>new URL(response.url()).pathname==='/api/manager/action-center');
-     await page.goto(origin+'/app/inbox');
+     await enterInbox();
+     await page.setViewportSize({width:engine==='webkit'?390:1440,height:900});
      const response=await read;
      expect(response.status()).toBe(200);
      expect(response.request().headers()['x-nevora-action-center-scope']).toBe('assigned');
@@ -81,6 +91,7 @@ it('keeps real Owner coverage first with matching selection, keyboard return and
      const timeOff=page.locator('main a[href="/app/requests"]:visible');
      expect(await timeOff.count()).toBe(actor===reviewer?1:0);
      if(actor===reviewer){
+      step='open assigned Time off requests';
       await timeOff.click();
       await page.waitForURL(origin+'/app/requests');
       await page.getByRole('heading',{name:'Time off requests',exact:true}).filter({visible:true}).first().waitFor();
@@ -88,11 +99,12 @@ it('keeps real Owner coverage first with matching selection, keyboard return and
      expect(await page.locator('main a[href="/app/exchange"]:visible').count()).toBe(0);
      expect(await page.getByRole('button',{name:'Try again',exact:true}).count()).toBe(0);
      checks.push({engine,actor,name:actor===reviewer?'Location Manager with the leave approval grant opens Time off requests':'Location Manager without the leave approval grant sees no Time off shortcut'});
-     await context.close();
+     await closeContext();
      continue;
     }
     // Things to do (board O-Inbox): one card per kind with its count; each row opens the full review (no inline detail pane).
-    await page.locator('.sidebar a[href="/app/inbox"]').click();await page.waitForURL(origin+'/app/inbox');await page.locator('[data-todo-state="ready"]').waitFor({state:'attached'});await page.locator('#b-todo-not-clocked-in').waitFor();await page.locator('#b-todo-open').waitFor();
+    await enterInbox();
+    await page.locator('[data-todo-state="ready"]').waitFor({state:'attached'});await page.locator('#b-todo-not-clocked-in').waitFor();await page.locator('#b-todo-open').waitFor();
     const ordered=await page.locator('main section[id^="b-todo-"]').evaluateAll((els:HTMLElement[])=>els.map(el=>el.id));expect(ordered.slice(0,2)).toEqual(['b-todo-open','b-todo-not-clocked-in']);
     const first=page.locator('main section[id^="b-todo-"]').first();
     expect(await first.innerText()).toContain('Today');
@@ -109,7 +121,9 @@ it('keeps real Owner coverage first with matching selection, keyboard return and
     expect(await runningShift.evaluate((button:HTMLElement)=>button===document.activeElement)).toBe(true);
     checks.push({engine,actor,name:'Coverage stays first; Enter opens the correct running shift and Escape returns focus to its row'});
     if(actor==='QAOWNER'){
+     step='open shift and return to Inbox';
      const cover=page.locator('#b-todo-open a').first(),target=await cover.getAttribute('href');expect(target).toBeTruthy();await cover.focus();await page.keyboard.press('Enter');await page.waitForURL((url:URL)=>url.pathname+url.search+url.hash===target||url.pathname===new URL(target!,origin).pathname);await page.goBack();await page.waitForURL(origin+'/app/inbox');await page.locator('#b-todo-open a').first().waitFor();checks.push({engine,actor,name:'Keyboard Enter on the first open shift opens its full review; Back returns to Things to do'});
+     step='measure responsive Inbox';
      for(const theme of ['light','dark'])for(const width of [320,390,768,844,1024,1280,1440])for(const scale of [100,200]){
       await page.setViewportSize({width,height:width===844?390:1000});await page.evaluate(({theme,scale}:{theme:string;scale:number})=>{document.documentElement.dataset.theme=theme;document.documentElement.style.fontSize=scale+'%';},{theme,scale});
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),engine+' '+theme+' '+width+' '+scale).toBe(true);
@@ -138,6 +152,7 @@ it('keeps real Owner coverage first with matching selection, keyboard return and
       await route.fulfill({response});
      });
      try {
+      step='reload Inbox for the clock-in waiting state';
       await page.reload({waitUntil:'domcontentloaded'});
       const waiting=page.locator('.b-statecard[data-kind="loading"] .b-statecard__s');
       const checking=spanish?'Verificando los ponches de entrada…':'Checking clock-ins…';
@@ -155,10 +170,10 @@ it('keeps real Owner coverage first with matching selection, keyboard return and
      expect(await page.locator('[data-todo-state="clear"]').count()).toBe(0);
      checks.push({engine,actor,name:'An empty task result stays pending until real clock-ins arrive; the missed punch then appears'});
     }
-    await context.close();
+    await closeContext();
    }
    await active.close();browser=undefined;
   }
   expect(errors).toEqual([]);
- }catch(error){await shotFailure?.().catch(()=>{});throw error;}finally{await browser?.close();await proxy?.close();await app.close();await writeFile(evidence+'/results.json',JSON.stringify({fixtureNow:fixtureNow.toISOString(),timeZone,checks,captures,errors,messages,scope:'Owned real Owner Inbox ordering and shared Manager compatibility, no policy/decision/provider mutation'},null,2));}
+ }catch(error){await shotFailure?.().catch(()=>{});throw error;}finally{await browser?.close();await proxy?.close();await app.close();await writeFile(evidence+'/results.json',JSON.stringify({fixtureNow:fixtureNow.toISOString(),timeZone,checks,captures,errors,messages,failedRequests,scope:'Owned real Owner Inbox ordering and shared Manager compatibility, no policy/decision/provider mutation'},null,2));}
 },600000);
