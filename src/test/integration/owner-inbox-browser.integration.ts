@@ -173,7 +173,11 @@ it('keeps real Owner coverage first with matching selection, keyboard return and
       }
       const filename=evidence+'/'+engine+'-clock-ins-pending.png';
       await waitingPage.screenshot({path:filename,fullPage:false});captures.push(filename);
-     } finally {releaseClockIns();}
+     } finally {
+      releaseClockIns();
+      // Finish any held or renewing requests before disposing their browser context.
+      await waitingPage.unrouteAll({behavior:'wait'});
+     }
      await waitingPage.locator('#b-todo-not-clocked-in').getByRole('button',{name:/QA OWNERINBOX Blair/}).waitFor();
      expect(await waitingPage.locator('[data-todo-state="clear"]').count()).toBe(0);
      checks.push({engine,actor,name:'An empty task result stays pending until real clock-ins arrive; the missed punch then appears'});
