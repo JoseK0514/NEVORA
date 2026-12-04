@@ -8,7 +8,7 @@ import { createOwnedNextApp } from './owned-next-app';
 import { withOwnedTestResources } from './owned-test-resources';
 import { startOwnedTlsProxy } from './owned-tls-proxy';
 import { AUTH_COPY, AUTH_LANG_COOKIE } from '../../lib/auth-copy';
-import { rosterHref } from '../../lib/scheduling/roster-return';
+import { rosterHref, withRosterReturn } from '../../lib/scheduling/roster-return';
 
 it('keeps recipient confirmation and unsaved Owner settings tied to what was reviewed', async () => {
   const evidence = process.env.NEVORA_OWNER_INBOX_EVIDENCE;
@@ -742,11 +742,16 @@ it('keeps all seven dates and the selected location when inspecting shifts on de
           expect(new URL(page.url()).searchParams.get('location')).toBe(location ?? null);
           await page.waitForURL((url: URL) => url.pathname + url.search === roster);
           const menuId = phone ? 'b-schedule-more-actions' : 'schedule-more-actions';
-          await page.locator('button[popovertarget="' + menuId + '"]').click();
+          const menuTrigger = page.locator('button[popovertarget="' + menuId + '"]');
+          const settingsHref = withRosterReturn('/app/schedule/settings?week=' + fixture.week, roster);
+          const settings = page.locator('#' + menuId + ' a[href="' + settingsHref + '"]');
+          // The URL and agenda can update before the replacement menu receives the week context.
+          await settings.waitFor({state: 'attached'});
+          await menuTrigger.click();
           await page.keyboard.press('Escape');
           await page.waitForFunction((id: string) => document.activeElement?.getAttribute('popovertarget') === id, menuId);
-          await page.locator('button[popovertarget="' + menuId + '"]').press('Enter');
-          await page.locator('#' + menuId).getByRole('link', {name: 'Schedule settings', exact: true}).click();
+          await menuTrigger.press('Enter');
+          await settings.click();
           await page.getByRole('link', {name: /Schedule activity/}).click();
           const confirmations = page.locator('#schedule-confirmations');
           await confirmations.waitFor({state: 'visible'});
