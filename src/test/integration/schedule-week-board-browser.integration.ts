@@ -315,7 +315,13 @@ it('shows the same weekly coverage on desktop and phone alongside the shift boar
           expect(await warning.evaluate((element: HTMLElement) => {
             const bounds = element.getBoundingClientRect();
             const hit = document.elementFromPoint(bounds.x + bounds.width / 2, bounds.bottom - 2);
-            return bounds.bottom <= window.innerHeight && !!hit && element.contains(hit);
+            const text = element.querySelector('span');
+            if (!text) return false;
+            const range = document.createRange();
+            range.selectNodeContents(text);
+            const lines = [...range.getClientRects()];
+            return bounds.bottom <= window.innerHeight && !!hit && element.contains(hit) &&
+              lines.length > 0 && lines.every(line => line.left >= bounds.left - 1 && line.right <= bounds.right + 1);
           })).toBe(true);
           expect(await q("SELECT shift_change_policy->'coverage' AS coverage FROM workspaces")).toEqual(coverageBefore);
           const ask = coveragePolicy.locator('[name="submissionAdvanceMinutes"]');

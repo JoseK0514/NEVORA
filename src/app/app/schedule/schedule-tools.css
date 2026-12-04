@@ -212,7 +212,7 @@
 :is(#c-root, html) .c-rules .c-rf-saved > .b-donemark { flex: none; width: 1.5rem; height: 1.5rem; }
 :is(#c-root, html) .c-rules .c-rf-error { align-items: flex-start; flex-wrap: wrap; color: var(--c-red); }
 :is(#c-root, html) .c-rules .c-rf-error > svg { flex: none; width: 1.125rem; height: 1.125rem; margin-top: 0.0625rem; }
-:is(#c-root, html) .c-rules .c-rf-error > span { flex: 1; min-width: 12rem; }
+:is(#c-root, html) .c-rules .c-rf-error > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 :is(#c-root, html) .c-rules .c-rf-actions { display: flex; gap: 8px; }
 /* A form's own button: full width on a phone, its own width from 600px. */
 :is(#c-root, html) .c-rules :is(.c-rf-actions, .c-rf-inline, .c-rf-savebar) .c-btn { width: 100%; }
