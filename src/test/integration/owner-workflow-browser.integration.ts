@@ -8,6 +8,7 @@ import { createOwnedNextApp } from './owned-next-app';
 import { withOwnedTestResources } from './owned-test-resources';
 import { startOwnedTlsProxy } from './owned-tls-proxy';
 import { AUTH_COPY, AUTH_LANG_COOKIE } from '../../lib/auth-copy';
+import { rosterHref } from '../../lib/scheduling/roster-return';
 
 it('keeps recipient confirmation and unsaved Owner settings tied to what was reviewed', async () => {
   const evidence = process.env.NEVORA_OWNER_INBOX_EVIDENCE;
@@ -714,7 +715,9 @@ it('keeps all seven dates and the selected location when inspecting shifts on de
         await page.getByRole('button', {name: 'Sign in', exact: true}).click();
         await page.waitForURL((url: URL) => url.pathname === '/app');
         for (const location of [undefined, 'loc-2']) {
-          const roster = '/app/schedule?week=' + fixture.week + (location ? '&location=' + location : '');
+          // The default desktop view groups by shift. This case inspects the By person roster and its day grid.
+          const roster = rosterHref(fixture.week, location, undefined, true);
+          const selectedDay = rosterHref(fixture.week, location, fixture.targetDate, true);
           await page.goto(OWNED_COLLAB_ORIGIN + roster);
           const fullWeek = page.locator(phone ? '#schedule-week-agenda' : '.cm-grid[data-days="7"]');
           await fullWeek.waitFor({state: 'visible'});
@@ -731,7 +734,7 @@ it('keeps all seven dates and the selected location when inspecting shifts on de
           await timeline.waitFor({state: 'visible'});
           await timeline.locator('a[href*="shiftId=' + fixture.targetId + '"]').first().click();
           await page.waitForURL((url: URL) => url.pathname === '/app/schedule/edit');
-          expect(new URL(page.url()).searchParams.get('rosterReturn')).toBe(roster + '&day=' + fixture.targetDate);
+          expect(new URL(page.url()).searchParams.get('rosterReturn')).toBe(selectedDay);
           await page.getByRole('link', {name: 'Cancel', exact: true}).first().click();
           await timeline.waitFor({state: 'visible'});
           await page.getByRole('link', {name: 'Full week', exact: true}).first().click();
@@ -853,7 +856,9 @@ it('keeps the 40-spot opening limit understandable and lets Owners reduce a lega
           SELECT workspace_id,gen_random_uuid(),location_id,week_start,date,position_id,start_time,end_time,starts_at,time_zone,1,1,created_by
           FROM schedule_plan_openings WHERE week_start=$1 AND location_id='loc-1' LIMIT 1`,[week]);
         await visit(plan+'&view=edit');
-        const spots=page.getByLabel(lang==='es'?'Espacios sin asignar':'Unassigned spots',{exact:true});
+        const spots=page.getByRole('spinbutton',{name:lang==='es'?'Espacios sin asignar':'Unassigned spots',exact:true});
+        await spots.waitFor();
+        expect(await spots.count()).toBe(1);
         expect(await spots.inputValue()).toBe('41');
         expect(await spots.getAttribute('max')).toBe('40');
         await page.screenshot({path:`${evidence}/${engine}-legacy-41-visible-${lang}.png`,fullPage:true});
