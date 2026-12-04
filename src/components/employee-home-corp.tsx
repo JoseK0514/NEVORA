@@ -5,7 +5,7 @@ import type {ReactNode} from 'react';
 import {CorpBody, CorpButton, CorpButtonLink, CorpCard, CorpLink, CorpNote, CorpPage, CorpPill, CorpRow, CorpRows, CorpTitle} from './corp/corp';
 import {HOME_SOURCES} from '../lib/employee-home/project';
 import type {HomeSnapshot, PublishedAssignment} from '../lib/employee-home/types';
-import {homePublishedNames, unpublishedNote} from '../lib/publication-note';
+import {homePublishedNames} from '../lib/publication-note';
 import {keepWhole} from '../lib/keep-whole';
 import {formatTime} from '../lib/date-utils';
 import Link from 'next/link';
@@ -186,7 +186,7 @@ export function EmployeeHomeCorpView({home, status, refreshing, onRetry, intro, 
       <CorpTitle title={name ? c.welcomeBack(name) : c.home} sub={<>{date}{workspaceName ? <> · {workspaceName}</> : null}</>}/>
       {snapshot ? <>
         <ShiftCard snapshot={snapshot} lang={lang}/>
-        {snapshot.publicationState === 'partial' ? <CorpNote>{(lang === 'en' ? unpublishedNote : c.unpublishedNote)(snapshot.unpublishedLocations ?? [], homePublishedNames([snapshot.currentShift, snapshot.nextShift], snapshot.unpublishedLocations))}</CorpNote> : null}
+        {snapshot.publicationState === 'partial' ? <CorpNote>{c.unpublishedNote(snapshot.unpublishedLocations ?? [], homePublishedNames([snapshot.currentShift, snapshot.nextShift], snapshot.unpublishedLocations))}</CorpNote> : null}
       </> : <CorpCard id="home-shift" label={c.todaysShift}>
         <CorpBody>
           <p className="c-ehome__state" role="status">{waiting}</p>

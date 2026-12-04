@@ -356,6 +356,13 @@ it('keeps a scoped inbox free of company-wide shortcuts and permission retries',
   }
 });
 
+it('offers the assigned Time off shortcut on both layouts when the scoped Manager can approve leave', () => {
+  const html = page({snapshot: {...ready([]), canReviewTimeOff: true} as ActionCenter, scoped: true});
+  expect(onlyB(html)).toContain('href="/app/requests"');
+  expect(html.slice(html.indexOf('id="todo-more"'))).toContain('href="/app/requests"');
+  expect(html).not.toContain('href="/app/exchange"');
+});
+
 it('lets keyboard arrivals from Home focus the named Things to do group', () => {
   const html = onlyB(page({snapshot: ready(items), today: today([shift('s1', 'not_clocked_in')]), coverageFirst: true}));
   for (const id of ['open', 'not-clocked-in', 'more']) {

@@ -120,7 +120,7 @@ const HOME_GROUPS: Record<string, string[]> = {
   requests: ["time-off", "swaps", "cant-work", "requests"],
 };
 
-export function InboxB({ ready, families, waiting = [], closed = [], total, exact = true, uncheckedReviews = 0, connection, statusLine, todayFailed, checkingClockIns, onRefresh, back, later, scoped = false, lang: langProp }: {
+export function InboxB({ ready, families, waiting = [], closed = [], total, exact = true, uncheckedReviews = 0, connection, statusLine, todayFailed, checkingClockIns, onRefresh, back, later, scoped = false, showTimeOffLink = !scoped, lang: langProp }: {
   /** Signed-in Spanish: the language to draw in (defaults to the person's, from the app layout). */
   lang?: OwnerBLang;
   /** Phase 4 (U03): false when the count is a lower bound (clock-ins unread, or review facts missing): the band says
@@ -129,7 +129,7 @@ export function InboxB({ ready, families, waiting = [], closed = [], total, exac
   ready: Extract<ActionCenter, { state: "ready" }> | null; families: Family[]; waiting?: Group[];
   /** Phase 3 (MG-005): what can't be decided yet (timecards of a pay period still open): one grey card, no count pill. */
   closed?: Group[]; total: number | null; connection: ActionCenterConnection; statusLine: string;
-  todayFailed: boolean; checkingClockIns?: string; onRefresh: () => void; back: boolean; later?: LaterCounts; scoped?: boolean;
+  todayFailed: boolean; checkingClockIns?: string; onRefresh: () => void; back: boolean; later?: LaterCounts; scoped?: boolean; showTimeOffLink?: boolean;
 }) {
   const [filter, setFilter] = useState<Filter>("all");
   const lang = useViewLang(langProp), c = ownerBCopy(lang).inbox, t: ReviewCopy = reviewCopy(lang), w: Words = { lang, c };
@@ -195,7 +195,7 @@ export function InboxB({ ready, families, waiting = [], closed = [], total, exac
       {holdMore || connection === "not_allowed" ? null : <>
       <BCard label={c.more} id="b-todo-more" tabIndex={-1}>
         <BList label={c.more}>
-          {!scoped && <BRow lead={<BIcon tone="teal"><CalendarMinusIcon weight="bold" /></BIcon>} title={c.timeOff} sub={c.timeOffSub} href="/app/requests" />}
+          {showTimeOffLink && <BRow lead={<BIcon tone="teal"><CalendarMinusIcon weight="bold" /></BIcon>} title={c.timeOff} sub={c.timeOffSub} href="/app/requests" />}
           {!scoped && <BRow lead={<BIcon tone="teal"><ArrowsLeftRightIcon weight="bold" /></BIcon>} title={c.shiftRequests} sub={c.shiftRequestsSub} href="/app/exchange" />}
           {/* Nov 14, 2026 inspection (AR-9): who can work is one tap from the requests it helps decide. */}
           {!scoped && <BRow lead={<BIcon tone="teal"><UserCheckIcon weight="bold" /></BIcon>} title={c.availability} sub={c.availabilitySub} href="/app/availability" />}

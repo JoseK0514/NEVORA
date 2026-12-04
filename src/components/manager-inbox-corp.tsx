@@ -345,11 +345,11 @@ const kindOf = (group: Group, c: InboxCopy = EN.c) => <section key={group.id} id
 
 /** Nov 1 upscale: "More" is its own card under its own label, after the cards: Shift requests and Done and older (what
  * Things to do lists but doesn't count), as plain rows; Time off requests too while no Time off card ends with its link. */
-const moreCard = (timeOffShown: boolean, scoped: boolean, c: InboxCopy = EN.c) => <section key="more" id="todo-more" className="c-section c-todo__more" aria-labelledby="todo-more-label">
+const moreCard = (showTimeOffLink: boolean, scoped: boolean, c: InboxCopy = EN.c) => <section key="more" id="todo-more" className="c-section c-todo__more" aria-labelledby="todo-more-label">
   <h2 className="c-section__label" id="todo-more-label">{c.more}</h2>
   <div className="c-card">
     <CorpRows label={c.more}>
-      {!scoped && !timeOffShown ? <li><CorpRow href="/app/requests" title={c.timeOffRequests} one chevron /></li> : null}
+      {showTimeOffLink ? <li><CorpRow href="/app/requests" title={c.timeOffRequests} one chevron /></li> : null}
       {!scoped && <li><CorpRow href="/app/exchange" title={c.shiftRequests} one chevron /></li>}
       <li><CorpRow href="/app/inbox?view=more" title={c.later} one chevron /></li>
     </CorpRows>
@@ -366,6 +366,7 @@ export function ThingsToDoPage({ snapshot, today = null, connection, onRefresh, 
 }) {
   const lang = usePortalLang(), { c, t } = wordsFor(lang);
   const ready = connection === "ready" && snapshot?.state === "ready" ? snapshot : null;
+  const showTimeOffLink = !scoped || ready?.canReviewTimeOff === true;
   const grouped = ready ? groupThingsToDo(ready, today, timeZone, coverageFirst, scoped, lang, role) : null;
   const value = grouped?.value ?? null, more = grouped?.more ?? [], families = grouped?.families ?? [], waiting = grouped?.waiting ?? [], closed = grouped?.closed ?? [];
   const exact = grouped?.total.exact ?? true;
@@ -414,16 +415,16 @@ export function ThingsToDoPage({ snapshot, today = null, connection, onRefresh, 
     body = <>{families.map(family => <div key={family.id} id={`todo-${family.id}`} className="c-card c-todo__card" role="group" aria-label={family.title}>
       {family.groups.map(group => kindOf(group, c))}
     </div>)}{waiting.length + closed.length ? <section className="c-section" aria-labelledby="todo-waiting-label"><h2 className="c-section__label" id="todo-waiting-label">{c.waiting}</h2>
-      <div id="todo-card-waiting" className="c-card c-todo__card" role="group" aria-label={c.waiting}>{[...waiting, ...closed].map(group => kindOf(group, c))}</div></section> : null}{moreCard(timeOffShown, scoped, c)}</>;
+      <div id="todo-card-waiting" className="c-card c-todo__card" role="group" aria-label={c.waiting}>{[...waiting, ...closed].map(group => kindOf(group, c))}</div></section> : null}{moreCard(showTimeOffLink && !timeOffShown, scoped, c)}</>;
   }
   // The request lists stay one tap away while the page loads, fails or has nothing waiting.
-  if (!moreView && connection !== "not_allowed" && (!ready || !shown)) body = <>{body}{moreCard(false, scoped, c)}</>;
+  if (!moreView && connection !== "not_allowed" && (!ready || !shown)) body = <>{body}{moreCard(showTimeOffLink, scoped, c)}</>;
   const title = moreView ? c.later : c.title;
   // A7: a single-column page, capped at the kit's narrow width on desktop.
   return <CorpPage className="c-todo c-page--narrow" labelledBy="todo-title">
     <div data-todo-state={ready ? pageState : connection} hidden />
     {/* Direction B: the phone screen (phones under data-nv-b); tablets and desktop keep the cards below. */}
-    {moreView ? <LaterB ready={!!ready} groups={more} statusLine={summary} onRefresh={onRefresh} connection={connection} /> : <InboxB ready={ready} families={families} waiting={waiting} closed={closed} later={ready ? laterCounts : undefined} total={value ? value.count : null} exact={exact} uncheckedReviews={grouped?.total.uncheckedReviews ?? 0} connection={connection} statusLine={summary} todayFailed={!!ready && todayFailed} checkingClockIns={checkingClockIns} onRefresh={onRefresh} back scoped={scoped} />}
+    {moreView ? <LaterB ready={!!ready} groups={more} statusLine={summary} onRefresh={onRefresh} connection={connection} /> : <InboxB ready={ready} families={families} waiting={waiting} closed={closed} later={ready ? laterCounts : undefined} total={value ? value.count : null} exact={exact} uncheckedReviews={grouped?.total.uncheckedReviews ?? 0} connection={connection} statusLine={summary} todayFailed={!!ready && todayFailed} checkingClockIns={checkingClockIns} onRefresh={onRefresh} back scoped={scoped} showTimeOffLink={showTimeOffLink} />}
     {/* Phone: "‹ Home" over the page; when Things to do is a tab of its own the shell hides it and the large title shows. */}
     <CorpNav back={moreView ? { href: "/app/inbox", label: c.title } : { href: "/app", label: c.home }} title={title} phoneOnly />
     <CorpTitle id="todo-title" title={title} sub={moreView ? undefined : <span role="status" className="c-sr">{summary}</span>} wide />
