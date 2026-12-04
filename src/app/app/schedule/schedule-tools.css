@@ -189,7 +189,7 @@
 :is(#c-root, html) .c-rules :is(.c-rules__rule, .c-rf-disc) > summary { list-style: none; }
 :is(#c-root, html) .c-rules :is(.c-rules__rule, .c-rf-disc) > summary::-webkit-details-marker { display: none; }
 :is(#c-root, html) .c-rules .c-rules__sum { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 12px var(--b-inset, 16px); cursor: pointer; }
-:is(#c-root, html) .c-rules :is(.c-rules__sum, .c-rf-disc__sum):focus-visible { outline: 2px solid var(--b-teal, #0B6E69); outline-offset: -2px; border-radius: 10px; }
+:is(#c-root, html) .c-rules :is(.c-rules__sum, .c-rf-disc__sum):is(:focus-visible, [data-rules-save-focus]:focus) { outline: 2px solid var(--b-teal, #0B6E69); outline-offset: -2px; border-radius: 10px; }
 :is(#c-root, html) .c-rules .c-rules__tx { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
 :is(#c-root, html) .c-rules .c-rules__t { font-size: 1.0625rem; line-height: 1.375rem; font-weight: 600; color: var(--c-ink); }
 :is(#c-root, html) .c-rules .c-rules__d { font-size: 0.875rem; line-height: 1.25rem; color: var(--c-grey); }
