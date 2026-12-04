@@ -4,6 +4,8 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {createOwnedNextApp} from './owned-next-app';
+import {OWNED_COLLAB_ORIGIN} from './owned-collab-origin';
+import {startOwnedTlsProxy} from './owned-tls-proxy';
 import {seedOwnedApp,seedOwnedScenario,assignOwnedManagerCompanyAccess,TEST_PASSWORD} from './owned-app-fixture';
 import {publishScheduleWithRevision} from './management-api';
 import {businessDate} from '../../lib/business-time';
@@ -15,9 +17,12 @@ import {fixtureProof} from './shift-change-api';
 it('keeps real Owner coverage first with matching selection, keyboard return and preserved Manager order',async()=>{
  const evidence=process.env.NEVORA_OWNER_INBOX_EVIDENCE;if(!evidence)throw Error('Select explicit external Owner Inbox evidence');await mkdir(evidence,{recursive:true});
  const runtime=createRequire(process.env.NEVORA_PLAYWRIGHT_RUNTIME_PACKAGE??resolve('tools/ci-browser-runtime/package.json'))('playwright');
- const app=await createOwnedNextApp(evidence),checks:unknown[]=[],captures:string[]=[],errors:string[]=[],messages:unknown[]=[];
+ const origin=OWNED_COLLAB_ORIGIN;
+ const app=await createOwnedNextApp(evidence,{production:true,portalHttpsOrigin:origin}),checks:unknown[]=[],captures:string[]=[],errors:string[]=[],messages:unknown[]=[];
+ let proxy: Awaited<ReturnType<typeof startOwnedTlsProxy>> | undefined;
  const q=(text:string,values:unknown[]=[])=>app.database.executor.query({text,values});let browser:{close():Promise<void>}|undefined,shotFailure:(()=>Promise<void>)|undefined;
  try{
+  proxy=await startOwnedTlsProxy({[origin]:app.url});
   await seedOwnedApp(app.database.executor);const f=await seedOwnedScenario(app.database.executor,'OWNERINBOX',0),manager=f.actors[0],scopedManager=f.actors[2];
   await q("UPDATE employees SET role='MANAGER' WHERE id=$1",[manager]);await assignOwnedManagerCompanyAccess(app.database.executor,manager);
   await q("UPDATE employees SET role='MANAGER' WHERE id=$1",[scopedManager]);
@@ -39,15 +44,15 @@ it('keeps real Owner coverage first with matching selection, keyboard return and
   for(const engine of ['chromium','webkit','firefox']){
    const active=await runtime[engine].launch({headless:true});browser=active;
    for(const actor of ['QAOWNER',manager,scopedManager]){
-    const context=await active.newContext({viewport:{width:1440,height:1000},reducedMotion:'reduce',serviceWorkers:'block'}),page=await context.newPage();page.setDefaultTimeout(15000);
+    const context=await active.newContext({viewport:{width:1440,height:1000},reducedMotion:'reduce',serviceWorkers:'block',proxy:{server:proxy.server},ignoreHTTPSErrors:true}),page=await context.newPage();page.setDefaultTimeout(15000);
     page.on('pageerror',(e:Error)=>errors.push(engine+': '+e.message));page.on('console',(m:{type():string;text():string})=>{if(['error','warning'].includes(m.type()))messages.push({engine,actor,type:m.type(),text:m.text()});});
-    await context.route('**/*',async(route:{request():{url():string};abort():Promise<void>;continue():Promise<void>})=>{const url=new URL(route.request().url());if(['http:','https:'].includes(url.protocol)&&url.origin!==app.url){errors.push('External origin '+url.origin);await route.abort();}else await route.continue();});
+    await context.route('**/*',async(route:{request():{url():string};abort():Promise<void>;continue():Promise<void>})=>{const url=new URL(route.request().url());if(['http:','https:'].includes(url.protocol)&&url.origin!==origin){errors.push('External origin '+url.origin);await route.abort();}else await route.continue();});
     shotFailure=async()=>{await page.screenshot({path:evidence+'/'+engine+'-'+actor+'-failure.png',fullPage:false});};
-    await page.goto(app.url+'/login');await page.getByLabel('Employee ID',{exact:true}).fill(actor);await page.getByLabel('Password',{exact:true}).fill(TEST_PASSWORD);await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.waitForURL(app.url+'/app');
+    await page.goto(origin+'/login');await page.getByLabel('Employee ID',{exact:true}).fill(actor);await page.getByLabel('Password',{exact:true}).fill(TEST_PASSWORD);await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.waitForURL(origin+'/app');
     if(actor===scopedManager){
      await page.setViewportSize({width:engine==='webkit'?390:1440,height:900});
      const read=page.waitForResponse((response:{url():string})=>new URL(response.url()).pathname==='/api/manager/action-center');
-     await page.goto(app.url+'/app/inbox');
+     await page.goto(origin+'/app/inbox');
      const response=await read;
      expect(response.status()).toBe(200);
      expect(response.request().headers()['x-nevora-action-center-scope']).toBe('assigned');
@@ -63,7 +68,7 @@ it('keeps real Owner coverage first with matching selection, keyboard return and
      continue;
     }
     // Things to do (board O-Inbox): one card per kind with its count; each row opens the full review (no inline detail pane).
-    await page.locator('.sidebar a[href="/app/inbox"]').click();await page.waitForURL(app.url+'/app/inbox');await page.locator('[data-todo-state="ready"]').waitFor({state:'attached'});await page.locator('#b-todo-not-clocked-in').waitFor();await page.locator('#b-todo-open').waitFor();
+    await page.locator('.sidebar a[href="/app/inbox"]').click();await page.waitForURL(origin+'/app/inbox');await page.locator('[data-todo-state="ready"]').waitFor({state:'attached'});await page.locator('#b-todo-not-clocked-in').waitFor();await page.locator('#b-todo-open').waitFor();
     const ordered=await page.locator('main section[id^="b-todo-"]').evaluateAll((els:HTMLElement[])=>els.map(el=>el.id));expect(ordered.slice(0,2)).toEqual(['b-todo-open','b-todo-not-clocked-in']);
     const first=page.locator('main section[id^="b-todo-"]').first();
     expect(await first.innerText()).toContain('Today');
@@ -80,7 +85,7 @@ it('keeps real Owner coverage first with matching selection, keyboard return and
     expect(await runningShift.evaluate((button:HTMLElement)=>button===document.activeElement)).toBe(true);
     checks.push({engine,actor,name:'Coverage stays first; Enter opens the correct running shift and Escape returns focus to its row'});
     if(actor==='QAOWNER'){
-     const cover=page.locator('#b-todo-open a').first(),target=await cover.getAttribute('href');expect(target).toBeTruthy();await cover.focus();await page.keyboard.press('Enter');await page.waitForURL((url:URL)=>url.pathname+url.search+url.hash===target||url.pathname===new URL(target!,app.url).pathname);await page.goBack();await page.waitForURL(app.url+'/app/inbox');await page.locator('#b-todo-open a').first().waitFor();checks.push({engine,actor,name:'Keyboard Enter on the first open shift opens its full review; Back returns to Things to do'});
+     const cover=page.locator('#b-todo-open a').first(),target=await cover.getAttribute('href');expect(target).toBeTruthy();await cover.focus();await page.keyboard.press('Enter');await page.waitForURL((url:URL)=>url.pathname+url.search+url.hash===target||url.pathname===new URL(target!,origin).pathname);await page.goBack();await page.waitForURL(origin+'/app/inbox');await page.locator('#b-todo-open a').first().waitFor();checks.push({engine,actor,name:'Keyboard Enter on the first open shift opens its full review; Back returns to Things to do'});
      for(const theme of ['light','dark'])for(const width of [320,390,768,844,1024,1280,1440])for(const scale of [100,200]){
       await page.setViewportSize({width,height:width===844?390:1000});await page.evaluate(({theme,scale}:{theme:string;scale:number})=>{document.documentElement.dataset.theme=theme;document.documentElement.style.fontSize=scale+'%';},{theme,scale});
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),engine+' '+theme+' '+width+' '+scale).toBe(true);
@@ -93,7 +98,7 @@ it('keeps real Owner coverage first with matching selection, keyboard return and
      // list is emptied for this boundary test; the attendance reply is real.
      const spanish=engine==='webkit';
      await page.setViewportSize({width:spanish?390:1440,height:900});
-     await context.addCookies([{name:AUTH_LANG_COOKIE,value:spanish?'es':'en',url:app.url}]);
+     await context.addCookies([{name:AUTH_LANG_COOKIE,value:spanish?'es':'en',url:origin}]);
      type HeldResponse={json():Promise<Record<string,unknown>>};
      type HeldRoute={fetch():Promise<HeldResponse>;fulfill(value:{response:HeldResponse;json?:unknown}):Promise<void>};
      let releaseClockIns:()=>void=()=>{};
@@ -131,5 +136,5 @@ it('keeps real Owner coverage first with matching selection, keyboard return and
    await active.close();browser=undefined;
   }
   expect(errors).toEqual([]);
- }catch(error){await shotFailure?.().catch(()=>{});throw error;}finally{await browser?.close();await app.close();await writeFile(evidence+'/results.json',JSON.stringify({checks,captures,errors,messages,scope:'Owned real Owner Inbox ordering and shared Manager compatibility, no policy/decision/provider mutation'},null,2));}
+ }catch(error){await shotFailure?.().catch(()=>{});throw error;}finally{await browser?.close();await proxy?.close();await app.close();await writeFile(evidence+'/results.json',JSON.stringify({checks,captures,errors,messages,scope:'Owned real Owner Inbox ordering and shared Manager compatibility, no policy/decision/provider mutation'},null,2));}
 },600000);
