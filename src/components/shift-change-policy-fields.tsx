@@ -90,6 +90,7 @@ export function ShiftChangePolicyFields({
               <PolicyForm
                 scope={scope}
                 revision={current?.revision ?? 0}
+                initiallyIncomplete={!current?.mode || current.submissionAdvanceMinutes === null || current.completionAdvanceMinutes === null}
                 action={saveShiftChangePolicyAction}
                 saveLabel={t.save(scope)}
               >

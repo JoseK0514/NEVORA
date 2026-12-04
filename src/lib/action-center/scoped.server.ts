@@ -63,7 +63,7 @@ export async function readScopedActionCenter(proof: SessionMutationProof, weekSt
     ) - (performance.now() - started));
     if (validForMs < 1) return { state: 'unavailable', reason: 'read_failed' };
     return {
-      state: 'ready', weekStart, observedAt: access.observedAt, validForMs, items, limitedAttendance: false,
+      state: 'ready', weekStart, observedAt: access.observedAt, validForMs, items, limitedAttendance: false, canReviewTimeOff: leaveIds.length > 0,
       counts: { total: items.length, scheduling: coverage.data.length, requests: leaveItems.length, timekeeping: corrections.requests.length },
     };
   } catch (error) {

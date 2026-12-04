@@ -17,7 +17,6 @@ import {WarningCircleIcon} from '@phosphor-icons/react/dist/ssr/WarningCircle';
 import {QuietBar, QuietBarIcon, QuietList, QuietPage, QuietRow, QuietSection} from './quiet/quiet';
 import {HOME_SOURCES} from '../lib/employee-home/project';
 import type {AttentionItem, EmployeeHomeRead, HomeSnapshot, HomeSource, PublishedAssignment} from '../lib/employee-home/types';
-import {unpublishedNote} from '../lib/publication-note';
 import {keepWhole} from '../lib/keep-whole';
 import {usePortalLang} from '@/lib/i18n/portal-lang';
 import {employeeHomeCopy, HOME_LOCALE, type HomeLang} from './employee-home-copy';
@@ -249,7 +248,7 @@ export function EmployeeHomeQuietView({home, status, refreshing, onRetry, ownTim
         <h2 id="employee-reviewed-next-heading" className={mobile ? "em-section-title" : "nv-sr"}>{c.yourShift}</h2>
         <div className="em-day-summary">
         <NextCard snapshot={snapshot} mobile={mobile} lang={lang}/>
-        {snapshot.publicationState === 'partial' ? <p className="q-next__note" role="status">{(lang === 'en' ? unpublishedNote : c.unpublishedNote)(snapshot.unpublishedLocations ?? [])}</p> : null}
+        {snapshot.publicationState === 'partial' ? <p className="q-next__note" role="status">{c.unpublishedNote(snapshot.unpublishedLocations ?? [])}</p> : null}
         {/* The independent recorded-time reader also stays available without a scheduled shift. */}
         {underWay || mobile ? <aside className="q-home__clock" aria-label={c.ownRecordedTime}><h2 className="em-mobile-only em-section-title">{c.yourTimeToday}</h2>{ownTimeSlot}</aside> : null}
         </div>

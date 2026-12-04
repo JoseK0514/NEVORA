@@ -1,7 +1,6 @@
 'use client';
 import type {HomeBExtras} from './employee-b/home-b';
 import Link from 'next/link';
-import {unpublishedNote} from '../lib/publication-note';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {usePathname} from 'next/navigation';
 import {createPrivateSnapshotController,type PrivatePanelState} from '../lib/private-snapshot-client';
@@ -51,7 +50,7 @@ export function EmployeeHomeView({state,timeAuthority,onRetry,authority}:{state:
     {snapshot?<>
      {snapshot.publicationState==='unavailable'?<p>{c.scheduleUnavailable}</p>:snapshot.nextShift?<Assignment shift={snapshot.nextShift} zone={snapshot.timeZone} lang={lang}/>:<><p>{c.noPublishedShift}</p><Link className="employee-home-review" href="/app/schedule">{c.viewSchedule}</Link></>}
      {snapshot.currentShift?<section className="employee-home-scheduled-now" aria-label={c.scheduledNow}><h3>{c.scheduledNow}</h3><p>{c.clockStatusBelowPlain}</p><Assignment shift={snapshot.currentShift} zone={snapshot.timeZone} lang={lang}/></section>:null}
-     {snapshot.publicationState==='partial'?<p className="employee-home-publication" role="status">{(lang==='en'?unpublishedNote:c.unpublishedNote)(snapshot.unpublishedLocations ?? [])}</p>:null}
+     {snapshot.publicationState==='partial'?<p className="employee-home-publication" role="status">{c.unpublishedNote(snapshot.unpublishedLocations ?? [])}</p>:null}
     </>:<div className="employee-home-recovery" role="status"><p>{state.paused?c.homePaused:denied?c.signInToView:loading?c.loadingHome:c.homeUnavailable}</p></div>}
    </section>
    {snapshot?<section className="employee-home-actions" aria-labelledby="employee-actions-heading"><h2 id="employee-actions-heading">{c.needsAttention}</h2>

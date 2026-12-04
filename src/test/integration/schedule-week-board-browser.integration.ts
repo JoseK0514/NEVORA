@@ -338,10 +338,17 @@ it('shows the same weekly coverage on desktop and phone alongside the shift boar
           await save.press('Enter');
           const incomplete = coveragePolicy.getByText('Coverage saved. To release shifts, set the approval option and both deadlines.', {exact: true});
           await incomplete.waitFor();
+          expect(await coveragePolicy.locator('.c-rf-incomplete').innerText()).toContain('Coverage saved.');
+          expect(await coveragePolicy.locator('.c-rf-saved').count()).toBe(0);
           expect(await coveragePolicy.getByText('Policy saved.', {exact: true}).count()).toBe(0);
           expect(await q("SELECT shift_change_policy->'coverage' AS coverage FROM workspaces")).toEqual([
             {coverage: {revision: 2, mode: 'MANAGER_REVIEW', submissionAdvanceMinutes: 85, completionAdvanceMinutes: null}},
           ]);
+          await page.reload();
+          await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+          await rules.locator('summary').click();
+          await coveragePolicy.getByRole('status').filter({hasText:'To release shifts, set the Coverage approval option and both deadlines.'}).waitFor();
+          expect(await incomplete.count()).toBe(0);
           await coveragePolicy.locator('[name="completionAdvanceMinutes"]').fill('0');
           await save.press('Enter');
           const receipt = coveragePolicy.getByText('Policy saved.', { exact: true });
@@ -352,6 +359,24 @@ it('shows the same weekly coverage on desktop and phone alongside the shift boar
             return bounds.bottom <= window.innerHeight && !!hit && element.parentElement?.contains(hit);
           })).toBe(true);
           await page.screenshot({path: evidence + '/coverage-policy-receipt-webkit-200.png'});
+
+          const tradesPolicy = rules.locator('.c-rf-scope').filter({ has: page.locator('[name=scope][value=swap]') });
+          const saveTrades = tradesPolicy.getByRole('button', {name:'Save trade policy',exact:true});
+          const tradesDeadline = tradesPolicy.locator('[name="completionAdvanceMinutes"]');
+          await tradesDeadline.fill('');
+          await saveTrades.press('Enter');
+          await tradesPolicy.locator('.c-rf-incomplete').filter({hasText:'Trades saved. To trade shifts, set the approval option and both deadlines.'}).waitFor();
+          expect(await tradesPolicy.locator('.c-rf-saved').count()).toBe(0);
+          const [partialTrade] = await q("SELECT shift_change_policy->'swap'->'completionAdvanceMinutes' AS deadline FROM workspaces");
+          expect(partialTrade).toEqual({deadline:null});
+          await page.reload();
+          await rules.locator('summary').click();
+          await tradesPolicy.getByRole('status').filter({hasText:'To trade shifts, set the Trades approval option and both deadlines.'}).waitFor();
+          await tradesDeadline.fill('0');
+          await saveTrades.press('Enter');
+          await tradesPolicy.locator('.c-rf-saved').filter({hasText:'Policy saved.'}).waitFor();
+          const [completeTrade] = await q("SELECT shift_change_policy->'swap'->'completionAdvanceMinutes' AS deadline FROM workspaces");
+          expect(completeTrade).toEqual({deadline:0});
         }
         expect(errors).toEqual([]);
       } finally { await browser.close(); }

@@ -6,9 +6,9 @@ import {randomUUID} from 'node:crypto';
 import {createOwnedNextApp} from './owned-next-app';
 import {OWNED_COLLAB_ORIGIN} from './owned-collab-origin';
 import {startOwnedTlsProxy} from './owned-tls-proxy';
-import {seedOwnedApp,seedOwnedScenario,assignOwnedManagerCompanyAccess,TEST_PASSWORD} from './owned-app-fixture';
+import {seedOwnedApp,seedOwnedScenario,assignOwnedManagerCompanyAccess,grantOwnedManagerWorkforcePermission,TEST_PASSWORD} from './owned-app-fixture';
 import {publishScheduleWithRevision} from './management-api';
-import {businessDate} from '../../lib/business-time';
+import {businessDate,businessTime} from '../../lib/business-time';
 import {weekStartFor} from '../../lib/date-utils';
 import {AUTH_LANG_COOKIE} from '../../lib/auth-copy';
 import {assignOperationalScope, readOwnerOperationalScope} from '../../lib/company-access/operational-scope.server';
@@ -20,22 +20,33 @@ it('keeps real Owner coverage first with matching selection, keyboard return and
  const origin=OWNED_COLLAB_ORIGIN;
  const app=await createOwnedNextApp(evidence,{production:true,portalHttpsOrigin:origin}),checks:unknown[]=[],captures:string[]=[],errors:string[]=[],messages:unknown[]=[];
  let proxy: Awaited<ReturnType<typeof startOwnedTlsProxy>> | undefined;
+ // Keep Node and PostgreSQL on their real clock, but keep the test day at least
+ // six hours from midnight in the fictional workspace for the entire run.
+ const fixtureNow = new Date();
+ const puertoRicoHour = Number(businessTime(fixtureNow, 'America/Puerto_Rico').slice(0,2));
+ const timeZone = puertoRicoHour >= 6 && puertoRicoHour < 18 ? 'America/Puerto_Rico' : 'Asia/Singapore';
  const q=(text:string,values:unknown[]=[])=>app.database.executor.query({text,values});let browser:{close():Promise<void>}|undefined,shotFailure:(()=>Promise<void>)|undefined;
  try{
   proxy=await startOwnedTlsProxy({[origin]:app.url});
-  await seedOwnedApp(app.database.executor);const f=await seedOwnedScenario(app.database.executor,'OWNERINBOX',0),manager=f.actors[0],scopedManager=f.actors[2];
+  await q('UPDATE workspaces SET time_zone=$1 WHERE singleton=true',[timeZone]);
+  await seedOwnedApp(app.database.executor);
+  const f=await seedOwnedScenario(app.database.executor,'OWNERINBOX',0),manager=f.actors[0],scopedManager=f.actors[2];
+  const reviewer=(await seedOwnedScenario(app.database.executor,'INBOXREVIEWER',1)).actors[2];
   await q("UPDATE employees SET role='MANAGER' WHERE id=$1",[manager]);await assignOwnedManagerCompanyAccess(app.database.executor,manager);
-  await q("UPDATE employees SET role='MANAGER' WHERE id=$1",[scopedManager]);
   const ownerProof=await fixtureProof(app.database.executor,'QAOWNER');
-  const scopeView=await readOwnerOperationalScope(ownerProof,scopedManager,app.database.executor);
-  if(scopeView.state!=='ready')throw Error('Scoped Manager fixture unavailable');
-  const current=scopeView.data.current;
-  const assigned=await assignOperationalScope(ownerProof,scopedManager,{
-   action:'ASSIGN',operationId:randomUUID(),expectedEmployeeVersion:current.employeeUpdatedAt,
-   expectedRoleGeneration:current.roleGeneration,expectedScopeRevision:current.scopeRevision,scope:{mode:'LOCATIONS',locationIds:['loc-1']},
-  },app.database.executor);
-  expect(assigned.state).toBe('saved');
-  const today=businessDate(new Date(),'America/Puerto_Rico'),week=weekStartFor(today);
+  for(const actor of [scopedManager,reviewer]){
+   await q("UPDATE employees SET role='MANAGER' WHERE id=$1",[actor]);
+   const scopeView=await readOwnerOperationalScope(ownerProof,actor,app.database.executor);
+   if(scopeView.state!=='ready')throw Error('Scoped Manager fixture unavailable');
+   const current=scopeView.data.current;
+   const assigned=await assignOperationalScope(ownerProof,actor,{
+    action:'ASSIGN',operationId:randomUUID(),expectedEmployeeVersion:current.employeeUpdatedAt,
+    expectedRoleGeneration:current.roleGeneration,expectedScopeRevision:current.scopeRevision,scope:{mode:'LOCATIONS',locationIds:['loc-1']},
+   },app.database.executor);
+   expect(assigned.state).toBe('saved');
+  }
+  await grantOwnedManagerWorkforcePermission(app.database.executor,reviewer,'loc-1','APPROVE_LEAVE');
+  const today=businessDate(fixtureNow,timeZone),week=weekStartFor(today);
   for(const [index,locationId]of ['loc-1','loc-2'].entries()){
    const id='owner-inbox-'+index;await q("INSERT INTO schedules(id,location_id,week_start,status,created_by) VALUES($1,$2,$3,'DRAFT','QAOWNER')",[id,locationId,week]);
    if(!index)await q("INSERT INTO shifts(id,schedule_id,employee_id,date,start_time,end_time,position_id) VALUES('owner-inbox-missed',$1,$2,$3,'00:00','24:00','qa-pos')",[id,f.actors[1],today]);
@@ -43,13 +54,18 @@ it('keeps real Owner coverage first with matching selection, keyboard return and
   }
   for(const engine of ['chromium','webkit','firefox']){
    const active=await runtime[engine].launch({headless:true});browser=active;
-   for(const actor of ['QAOWNER',manager,scopedManager]){
+   for(const actor of ['QAOWNER',manager,scopedManager,reviewer]){
     const context=await active.newContext({viewport:{width:1440,height:1000},reducedMotion:'reduce',serviceWorkers:'block',proxy:{server:proxy.server},ignoreHTTPSErrors:true}),page=await context.newPage();page.setDefaultTimeout(15000);
     page.on('pageerror',(e:Error)=>errors.push(engine+': '+e.message));page.on('console',(m:{type():string;text():string})=>{if(['error','warning'].includes(m.type()))messages.push({engine,actor,type:m.type(),text:m.text()});});
-    await context.route('**/*',async(route:{request():{url():string};abort():Promise<void>;continue():Promise<void>})=>{const url=new URL(route.request().url());if(['http:','https:'].includes(url.protocol)&&url.origin!==origin){errors.push('External origin '+url.origin);await route.abort();}else await route.continue();});
+    // The loopback TLS proxy rejects other destinations. Observe every request without
+    // transferring it through Playwright routing while WebKit swaps documents.
+    page.on('request',(request:{url():string})=>{
+     const url=new URL(request.url());
+     if(['http:','https:'].includes(url.protocol)&&url.origin!==origin)errors.push(engine+' '+actor+': External origin '+url.origin);
+    });
     shotFailure=async()=>{await page.screenshot({path:evidence+'/'+engine+'-'+actor+'-failure.png',fullPage:false});};
     await page.goto(origin+'/login');await page.getByLabel('Employee ID',{exact:true}).fill(actor);await page.getByLabel('Password',{exact:true}).fill(TEST_PASSWORD);await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.waitForURL(origin+'/app');
-    if(actor===scopedManager){
+    if(actor===scopedManager||actor===reviewer){
      await page.setViewportSize({width:engine==='webkit'?390:1440,height:900});
      const read=page.waitForResponse((response:{url():string})=>new URL(response.url()).pathname==='/api/manager/action-center');
      await page.goto(origin+'/app/inbox');
@@ -61,9 +77,17 @@ it('keeps real Owner coverage first with matching selection, keyboard return and
      expect(snapshot.items.some((item:{locationId?:string})=>item.locationId==='loc-1')).toBe(true);
      expect(snapshot.items.every((item:{locationId?:string})=>!item.locationId||item.locationId==='loc-1')).toBe(true);
      await page.locator('[data-todo-state="ready"]').waitFor({state:'attached'});
-     expect(await page.locator('main a[href="/app/requests"]:visible').count()).toBe(0);
+     expect(snapshot.canReviewTimeOff).toBe(actor===reviewer);
+     const timeOff=page.locator('main a[href="/app/requests"]:visible');
+     expect(await timeOff.count()).toBe(actor===reviewer?1:0);
+     if(actor===reviewer){
+      await timeOff.click();
+      await page.waitForURL(origin+'/app/requests');
+      await page.getByRole('heading',{name:'Time off requests',exact:true}).filter({visible:true}).first().waitFor();
+     }
+     expect(await page.locator('main a[href="/app/exchange"]:visible').count()).toBe(0);
      expect(await page.getByRole('button',{name:'Try again',exact:true}).count()).toBe(0);
-     checks.push({engine,actor,name:'Location Manager opens assigned Things to do with usable tasks and no company-wide shortcut'});
+     checks.push({engine,actor,name:actor===reviewer?'Location Manager with the leave approval grant opens Time off requests':'Location Manager without the leave approval grant sees no Time off shortcut'});
      await context.close();
      continue;
     }
@@ -136,5 +160,5 @@ it('keeps real Owner coverage first with matching selection, keyboard return and
    await active.close();browser=undefined;
   }
   expect(errors).toEqual([]);
- }catch(error){await shotFailure?.().catch(()=>{});throw error;}finally{await browser?.close();await proxy?.close();await app.close();await writeFile(evidence+'/results.json',JSON.stringify({checks,captures,errors,messages,scope:'Owned real Owner Inbox ordering and shared Manager compatibility, no policy/decision/provider mutation'},null,2));}
+ }catch(error){await shotFailure?.().catch(()=>{});throw error;}finally{await browser?.close();await proxy?.close();await app.close();await writeFile(evidence+'/results.json',JSON.stringify({fixtureNow:fixtureNow.toISOString(),timeZone,checks,captures,errors,messages,scope:'Owned real Owner Inbox ordering and shared Manager compatibility, no policy/decision/provider mutation'},null,2));}
 },600000);
