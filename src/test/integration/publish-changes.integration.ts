@@ -9,6 +9,8 @@ import { readEmployeeWeeklyReview } from '../../lib/data/employee-weekly-review.
 import { getCalloutShift, getPublishedShift, listEmployeePublishedShifts, listSwapTargets } from '../../lib/data/exchanges';
 import { randomUUID } from 'node:crypto';
 import { executeShiftChange, readShiftChangeAvailability, PUBLISH_CHANGES_FIRST } from '../../lib/data/shift-changes';
+import { saveShiftChangePolicy } from '../../lib/data/shift-change-policy';
+import { COVERAGE_SETUP_NOTICE } from '../../lib/shift-changes/policy';
 import { readShiftChangeTerms } from '../../lib/data/shift-change-snapshot';
 import { matchesCalloutShift } from '../../lib/shift-changes/displayed-terms';
 import { getCallout, listEmployeeCallouts, shownCalloutTerms } from '../../lib/data/callouts';
@@ -263,6 +265,13 @@ it('a report on a held shift is accepted, its approval waits for Publish changes
   const [after] = await listEmployeeCallouts('ana', db.executor);
   expect(after).toMatchObject({ startTime: '10:00' });
   expect(after.heldDisplay).toBeUndefined();
+  expect(await readShiftChangeAvailability(owner, approve(), db.executor)).toEqual({
+    allowed: false, notice: COVERAGE_SETUP_NOTICE, refusal: 'review',
+  });
+  expect(await saveShiftChangePolicy({
+    proof: owner, scope: 'coverage', expectedRevision: 0,
+    replacement: { mode: 'MANAGER_REVIEW', submissionAdvanceMinutes: 0, completionAdvanceMinutes: 0 },
+  }, db.executor)).toEqual({ status: 'saved', revision: 1 });
   expect((await readShiftChangeAvailability(owner, approve(), db.executor)).allowed).toBe(true);
   expect((await executeShiftChange(owner, approve(), db.executor)).status).toBe('completed');
   expect(await q('SELECT status FROM shift_callouts WHERE id=$1', [callout.id])).toEqual([{ status: 'APPROVED' }]);
