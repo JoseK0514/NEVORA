@@ -124,10 +124,11 @@ it('runs the actual canonical CLI with a closed payroll gate and retains its str
  const root=await realpath(await mkdtemp(join(tmpdir(),'nevora-managed-')));
  try{
   const c=config(root),p=c.profiles[0];await mkdir(p.stateDirectory,{recursive:true,mode:0o700});
-  const result=await invokeManagedCommand({...p,env:{NEVORA_OPERATIONS_ENABLED:'true',NEVORA_OPERATIONS_SOURCE_SHA:source,NEVORA_OPERATIONS_SCOPE_ID:scope,NEVORA_OPERATIONS_ENVIRONMENT:'test',NEVORA_OPERATIONS_STATE_DIR:p.stateDirectory,NEVORA_OPERATIONS_DEADLINE_SECONDS:'30',NEVORA_PAYROLL_ENABLED:'false'}},'run','payroll',new AbortController().signal);
+  // Allow cold tsx startup and leave time for child shutdown before the test runner times out.
+  const result=await invokeManagedCommand({...p,env:{NEVORA_OPERATIONS_ENABLED:'true',NEVORA_OPERATIONS_SOURCE_SHA:source,NEVORA_OPERATIONS_SCOPE_ID:scope,NEVORA_OPERATIONS_ENVIRONMENT:'test',NEVORA_OPERATIONS_STATE_DIR:p.stateDirectory,NEVORA_OPERATIONS_DEADLINE_SECONDS:'30',NEVORA_PAYROLL_ENABLED:'false'}},'run','payroll',AbortSignal.timeout(35_000));
   expect(result.cleanupConfirmed).toBe(true);expect(result.exitCode).toBe(1);expect(JSON.parse(result.output)).toMatchObject({command:'payroll',scopeId:scope,sourceSha:source,status:'failed',cleanupConfirmed:true});expect(await readdir(p.stateDirectory)).toEqual(['payroll.json']);
  }finally{await rm(root,{recursive:true,force:true});}
-});
+},60_000);
 it('drains the actual failed CLI receipt before removing shutdown handlers after a control database rejection',async()=>{
  const root=await realpath(await mkdtemp(join(tmpdir(),'nevora-managed-quota-')));
  // Reject the real pg startup on an owned loopback socket. No hosted database,
@@ -163,4 +164,5 @@ it('drains the actual failed CLI receipt before removing shutdown handlers after
   await lease.release(cycle.cleanupConfirmed);
   const restarted=await acquireManagedState(c);await restarted.release(true);
  }finally{await lease?.release(false);await new Promise<void>(ok=>database.close(()=>ok()));await rm(root,{recursive:true,force:true});}
-});
+ // The production deadline is 135 s, with up to 20 s for shutdown before fixture cleanup.
+},165_000);
