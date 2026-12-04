@@ -151,7 +151,13 @@ it('integrates protected Employee Requests and eligible pickup using actual SQL 
     const measurement=await pickup.evaluate(measureRenderedContrast);contrast.push({engine,theme,width,ratio:measurement.ratio});expect(measurement.ratio).toBeGreaterThanOrEqual(4.5);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
     expect(await view.isVisible()).toBe(true);
-    const small=await view.locator('a,button,summary').evaluateAll((els:HTMLElement[])=>els.filter(el=>el.getClientRects().length&&(el.getBoundingClientRect().height<43.5)).map(el=>el.textContent));
+    const small=await view.locator('a,button,summary').evaluateAll((elements:HTMLElement[])=>elements.filter(element=>{
+      if(!element.getClientRects().length||element.getBoundingClientRect().height>=43.5)return false;
+      // The segment thumb is 36 px. Its own pseudo-element extends the clickable target into the track.
+      element.scrollIntoView({block:'center',behavior:'instant'});
+      const box=element.getBoundingClientRect(),x=box.left+box.width/2,y=box.top+box.height/2;
+      return ![-21.75,21.75].every(offset=>element.contains(document.elementFromPoint(x,y+offset)));
+    }).map(element=>element.textContent));
     expect(small).toEqual([]);
     await shot('open-options-'+theme+'-'+width);
     await pickup.focus();await shot('open-'+theme+'-'+width);
