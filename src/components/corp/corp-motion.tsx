@@ -135,8 +135,8 @@ export function CorpMotion() {
       resized = false;
       const title = document.querySelector<HTMLElement>("main .c-page[data-nv-page]:not(.c-skel) :is(.c-title h1, h1.c-nav__title)");
       const text = title?.textContent?.trim();
-      const noted = `${window.location.pathname}\n${text}`;
-      if (text && noted !== lastTitle && ready(title!)) { lastTitle = noted; rememberTitle(window.location.pathname, text); }
+      const noted = `${window.location.pathname}${window.location.search}\n${text}`;
+      if (text && noted !== lastTitle && ready(title!)) { lastTitle = noted; rememberTitle(window.location.pathname + window.location.search, text); }
       // Look again while a streamed part waits for hydration, for a few seconds at most (a page change starts over).
       if (waiting && !retry && retries < 40) retry = window.setTimeout(() => { retry = 0; retries += 1; schedule(); }, 150);
     }

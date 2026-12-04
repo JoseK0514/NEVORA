@@ -10,8 +10,8 @@ it('rejects external, noncanonical and different-week return links',()=>{
  for(const value of ['https://evil.invalid','/app/schedule?week=2030-10-07&next=evil','/app/schedule?week=2030-09-30']) expect(scheduleSettingsLinks('2030-10-07',value).context).toBe('/app/schedule?week=2030-10-07');
 });
 it('describes recurring staffing rather than suggesting assignments were made in both languages',()=>{
- expect(settingsWords.en.timesHelp).toContain('do not assign people');
- expect(settingsWords.es.timesHelp).toContain('no asignan personas');
+ expect(settingsWords.en.timesHelp).toContain('Assign people in Schedule');
+ expect(settingsWords.es.timesHelp).toContain('Asigna personas en Horario');
 });
 it('preserves canonical roster context after removing a recurring period without permitting arbitrary redirects',()=>{
  const context='/app/schedule?week=2037-02-02&location=loc-1&day=2037-02-03';

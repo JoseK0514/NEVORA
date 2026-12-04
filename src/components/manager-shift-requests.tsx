@@ -4,9 +4,10 @@ import {withOperationalCompany} from '@/lib/company-access/operational-scope.ser
 import {OperationalUnavailable} from '@/components/company-access/operational-unavailable';
 import {randomUUID} from 'node:crypto';
 import {requireSessionMutationProof} from '@/lib/auth/session';
-import {readShiftChangeAvailability} from '@/lib/data/shift-changes';
+import {readShiftChangeAvailability, type ShiftChangeAvailability} from '@/lib/data/shift-changes';
 import Link from 'next/link';
 import {publishFirstHref} from '@/lib/shift-changes/publish-first';
+import {COVERAGE_SETUP_NOTICE} from '@/lib/shift-changes/policy';
 import {ShiftChangeForm,type ShiftChangeOutcome} from './shift-change-form';
 import {ArrowsLeftRightIcon} from '@phosphor-icons/react/dist/ssr/ArrowsLeftRight';
 import {UserMinusIcon} from '@phosphor-icons/react/dist/ssr/UserMinus';
@@ -101,7 +102,7 @@ function ExchangeFacts({ exchange, year, c }: { exchange: ExchangeRecord; year: 
   return <>
     {/* G87: the row's own line already says the result ("Picked up by …", "Nobody has picked it up yet"). */}
     {source.length ? <Facts rows={source} /> : null}
-    <p className="c-shreq__help">{exchange.targetEmployeeName ? c.givesShift : c.closingStops(exchange.requestedByName)}</p>
+    <p className="c-shreq__help">{exchange.targetEmployeeName ? c.givesShift : <Link href={`/app/schedule?week=${encodeURIComponent(exchange.sourceShift.weekStart)}`}>{c.reviewSchedule}</Link>}</p>
   </>;
 }
 
@@ -119,9 +120,9 @@ function CalloutFacts({ callout, reason, year, c }: { callout: CalloutRecord; re
 /** A request row that opens in place to show its shift in full; the decision stays under it. Phase 2 (C12): the kit's
  * row (face, name over one line of facts, when it was sent) inside the card; the name the row is read by starts with what
  * it draws. Phase 8 (a.md #12, #25), OW-012: a request that carries its own Decline and Approve has no chevron. */
-function RequestDetails({ name, head, sent, aged, hint, open, end, children }: { name: string; head: Head; sent: string; aged: boolean; hint: string; open: boolean; end?: ReactNode; children: ReactNode }) {
+function RequestDetails({ anchor, name, head, sent, aged, hint, open, end, children }: { anchor?: string; name: string; head: Head; sent: string; aged: boolean; hint: string; open: boolean; end?: ReactNode; children: ReactNode }) {
   return <details className="c-shreq__details" open={open}>
-    <summary className="c-shreq__sum">
+    <summary id={anchor} className="c-shreq__sum">
       <BAvatar name={name} size={40} />
       <span className="c-shreq__tx"><span className="c-shreq__head"><span className="c-shreq__name">{name}</span>{head.kind ? <BChip tone={head.tone}>{head.kind}</BChip> : null}</span>
         <span className="c-shreq__line c-shreq__when"><BSegs parts={head.when} /></span>{head.who ? <span className="c-shreq__line c-shreq__who">{head.who}</span> : null}
@@ -174,10 +175,10 @@ function exchangeAsk(exchange: ExchangeRecord, what: string, c: ShiftRequestsCop
     keep: t.keepRequest, go: t.decline, groupLabel: c.askWhat(what), keepLabel: c.keepWhat(what), goLabel: c.goWhat(what) };
 }
 
-function Decision({ id, revision, decline, approve, allowed, notice, noticeHref, what, outcome, ask, c }: { outcome?: ShiftChangeOutcome; id: string; revision?: number; decline: string; approve: string; allowed: boolean; notice?: string; noticeHref?: string | null; what: string; ask: ShiftAsk; c: ShiftRequestsCopy }) {
+function Decision({ id, revision, decline, approve, allowed, notice, noticeHref, noticeLabel, what, outcome, ask, c }: { outcome?: ShiftChangeOutcome; id: string; revision?: number; decline: string; approve: string; allowed: boolean; notice?: string; noticeHref?: string | null; noticeLabel?: string; what: string; ask: ShiftAsk; c: ShiftRequestsCopy }) {
   if (!revision) return <p className="c-shreq__note">{c.requestChanged}</p>;
   return <ShiftChangeForm fields={{ requestId: id, expectedRevision: revision }} className="c-shreq__form" outcome={outcome}>
-    {notice ? <p className="c-shreq__note">{notice}{noticeHref ? <> <Link href={noticeHref}>{c.publishChanges}</Link></> : null}</p> : null}
+    {notice ? <p className="c-shreq__note">{notice}{noticeHref ? <> <Link href={noticeHref}>{noticeLabel ?? c.publishChanges}</Link></> : null}</p> : null}
     <ShiftRequestDecide decline={decline} declineLabel={c.declineWhat(what)} approve={allowed ? approve : undefined} approveLabel={c.approveWhat(what)} ask={ask} />
   </ShiftChangeForm>;
 }
@@ -203,8 +204,23 @@ export async function ManagerShiftRequests({ tab, error, requestId, timeZone, la
   ]);
   const livePending=pending.filter(e=>e.status==='MANAGER_PENDING');
   const liveCoverage=coverage.filter(e=>e.status==='OPEN');
-  const decide=selected.id==='pending';
-  const approvals=new Map(decide?await Promise.all([...livePending.map(e=>({id:e.id,revision:e.requestRevision,kind:'MANAGER_APPROVE' as const})),...callouts.map(e=>({id:e.id,revision:e.requestRevision,kind:'APPROVE_CALLOUT' as const}))].map(async e=>[e.id,e.revision?await readShiftChangeAvailability(proof,{kind:e.kind,requestId:e.id,expectedRevision:e.revision,operationId:randomUUID()}).catch(()=>({allowed:false,notice:c.checkFailed})):{allowed:false,notice:c.requestChanged}] as const)):[]);
+  const approvals = new Map<string, Pick<ShiftChangeAvailability, "allowed" | "notice">>();
+  if (selected.id === "pending") {
+    const candidates = [
+      ...livePending.map(({id, requestRevision}) => ({id, requestRevision, kind: "MANAGER_APPROVE" as const})),
+      ...callouts.map(({id, requestRevision}) => ({id, requestRevision, kind: "APPROVE_CALLOUT" as const})),
+    ];
+    const batchSize = 4;
+    for (let start = 0; start < candidates.length; start += batchSize) {
+      await Promise.all(candidates.slice(start, start + batchSize).map(async ({id, requestRevision, kind}) => {
+        const availability = requestRevision
+          ? await readShiftChangeAvailability(proof, {kind, requestId: id, expectedRevision: requestRevision, operationId: randomUUID()})
+            .catch(() => ({allowed: false, notice: c.checkFailed}))
+          : {allowed: false, notice: c.requestChanged};
+        approvals.set(id, availability);
+      }));
+    }
+  }
   const historyViews=new Map(await Promise.all([...exchanges,...history].map(async e=>[e.id,await readShiftChangeHistoryView(proof,e.id).catch(()=>null)] as const)));
     return {callouts,exchanges,history,livePending,liveCoverage,approvals,historyViews};
   });
@@ -241,17 +257,22 @@ export async function ManagerShiftRequests({ tab, error, requestId, timeZone, la
     {selected.id === "pending" ? (waiting ? <CorpCard ariaLabel={c.waitingCard}><ul className="c-shreq__list">
       {livePending.map(exchange => {
         const what = c.exchangeWhat(exchange.kind === "SWAP", exchange.requestedByName);
-        return <li className="c-shreq__item" id={`request-${exchange.id}`} tabIndex={-1} key={exchange.id} data-selected={requestId === exchange.id ? "true" : undefined}>
-          <RequestDetails name={exchange.requestedByName} head={exchangeHead(exchange, year, c)} sent={sent(exchange.createdAt)} aged={aged(exchange.createdAt)} open={requestId === exchange.id}
+        return <li className="c-shreq__item" key={exchange.id} data-selected={requestId === exchange.id ? "true" : undefined}>
+          <RequestDetails anchor={`request-${exchange.id}`} name={exchange.requestedByName} head={exchangeHead(exchange, year, c)} sent={sent(exchange.createdAt)} aged={aged(exchange.createdAt)} open={requestId === exchange.id}
             hint={exchange.kind === "SWAP" ? c.showBoth : c.showShift}><ExchangeFacts exchange={exchange} year={year} c={c} /></RequestDetails>
           <Decision id={exchange.id} revision={exchange.requestRevision} decline="MANAGER_DECLINE" approve="MANAGER_APPROVE" allowed={!!approvals.get(exchange.id)?.allowed} notice={shiftAvailabilityNotice(approvals.get(exchange.id)?.notice, lang)} what={what} outcome={exchangeOutcome(exchange, t)} ask={exchangeAsk(exchange, what, c)} c={c} />
         </li>;
       })}
       {callouts.map(callout => {
-        return <li className="c-shreq__item" id={`request-${callout.id}`} tabIndex={-1} key={callout.id} data-selected={requestId === callout.id ? "true" : undefined}>
-          <RequestDetails name={callout.employeeName} head={calloutHead(callout, year, c)} sent={sent(callout.createdAt)} aged={aged(callout.createdAt)} open={requestId === callout.id}
+        const approval = approvals.get(callout.id);
+        const needsCoverageSetup = approval?.notice === COVERAGE_SETUP_NOTICE;
+        const settingsHref = needsCoverageSetup && proof.employee.role === "OWNER" ? "/app/schedule/settings?open=policy#rules-policy" : null;
+        return <li className="c-shreq__item" key={callout.id} data-selected={requestId === callout.id ? "true" : undefined}>
+          <RequestDetails anchor={`request-${callout.id}`} name={callout.employeeName} head={calloutHead(callout, year, c)} sent={sent(callout.createdAt)} aged={aged(callout.createdAt)} open={requestId === callout.id}
             hint={c.showShift}><CalloutFacts callout={callout} reason={c.reasons[callout.reasonCode] ?? callout.reasonCode} year={year} c={c} /></RequestDetails>
-          <Decision id={callout.id} revision={callout.requestRevision} decline="DECLINE_CALLOUT" approve="APPROVE_CALLOUT" allowed={!!approvals.get(callout.id)?.allowed} notice={shiftAvailabilityNotice(approvals.get(callout.id)?.notice, lang)} noticeHref={publishFirstHref(approvals.get(callout.id)?.notice, callout.weekStart)} what={c.calloutWhat(callout.employeeName)} c={c}
+          <Decision id={callout.id} revision={callout.requestRevision} decline="DECLINE_CALLOUT" approve="APPROVE_CALLOUT" allowed={!!approval?.allowed}
+            notice={shiftAvailabilityNotice(approval?.notice, lang)} noticeHref={settingsHref ?? publishFirstHref(approval?.notice, callout.weekStart)}
+            noticeLabel={needsCoverageSetup ? c.coverageSettings : undefined} what={c.calloutWhat(callout.employeeName)} c={c}
             ask={{ question: t.askDeclineCallout, consequence: t.staysOnShift(first(callout.employeeName)), keep: t.keepRequest, go: t.decline,
               groupLabel: c.calloutAsk(callout.employeeName), keepLabel: c.calloutKeep(callout.employeeName), goLabel: c.calloutGo(callout.employeeName) }}
             outcome={{ completed: { tone: "done", title: t.calloutApproved, line: t.calloutApprovedLine }, closed: { tone: "closed", icon: <UserMinusIcon weight="bold" />, title: t.calloutDeclined, line: t.keepsShift(callout.employeeName) } }} />
@@ -260,23 +281,23 @@ export async function ManagerShiftRequests({ tab, error, requestId, timeZone, la
     </ul></CorpCard> : <CorpCard ariaLabel={c.waitingCard}><BState kind="empty" title={c.caughtUp} line={c.caughtUpLine} /></CorpCard>) : null}
 
     {selected.id === "coverage" ? (liveCoverage.length ? <CorpCard ariaLabel={c.coverageCard}><ul className="c-shreq__list">
-      {liveCoverage.map(exchange => <li className="c-shreq__item" id={`request-${exchange.id}`} tabIndex={-1} key={exchange.id} data-selected={requestId === exchange.id ? "true" : undefined}>
-        {/* Each fact once (e67dc07e): every row on Open cover is a cover request nobody has picked up, so the tab says it and
-            the rows carry only who asked and when (and a name, should someone have picked it up). */}
-        <RequestDetails name={exchange.requestedByName} head={{ ...exchangeHead(exchange, year, c), kind: "", who: exchange.targetEmployeeName ? coverResult(exchange, c) : undefined }} sent={sent(exchange.createdAt)} aged={aged(exchange.createdAt)} open={requestId === exchange.id}
+      {liveCoverage.map(exchange => <li className="c-shreq__item" key={exchange.id} data-selected={requestId === exchange.id ? "true" : undefined}>
+        <RequestDetails anchor={`request-${exchange.id}`} name={exchange.requestedByName} head={{ ...exchangeHead(exchange, year, c), kind: "" }} sent={sent(exchange.createdAt)} aged={aged(exchange.createdAt)} open={requestId === exchange.id}
           hint={c.showShift}><ExchangeFacts exchange={exchange} year={year} c={c} /></RequestDetails>
         {exchange.requestRevision ? <ShiftChangeForm fields={{ kind: "MANAGER_CLOSE", requestId: exchange.id, expectedRevision: exchange.requestRevision }} className="c-shreq__form"
-          outcome={{ closed: { tone: "closed", icon: <ArrowsLeftRightIcon weight="bold" />, title: t.requestClosed, line: t.keepsShift(exchange.requestedByName) } }}>
+          outcome={{ closed: { tone: "closed", icon: <ArrowsLeftRightIcon weight="bold" />, title: t.requestClosed, line: c.closedCover } }}>
+          <p className="c-shreq__help">{c.closingStops(exchange.requestedByName)}</p>
           <ShiftRequestDecide declineWords={t.closeRequest} pending={c.closing} declineLabel={c.closeLabel(exchange.requestedByName)}
-            ask={{ question: t.askCloseCover, consequence: t.keepsShift(first(exchange.requestedByName)), keep: t.keepRequest, go: t.closeRequest,
+            ask={{ question: t.askCloseCover, consequence: c.closedCover, keep: t.keepRequest, go: t.closeRequest,
               groupLabel: c.closeAsk(exchange.requestedByName), keepLabel: c.closeKeep(exchange.requestedByName), goLabel: c.closeGo(exchange.requestedByName) }} />
         </ShiftChangeForm> : null}
       </li>)}
     </ul></CorpCard> : <CorpCard ariaLabel={c.coverageCard}><BState kind="empty" title={c.noCover} line={c.noCoverLine} /></CorpCard>) : null}
 
     {selected.id === "activity" ? (activity.length ? <CorpCard ariaLabel={c.doneCard}><ul className="c-shreq__list c-shreq__list--done">
-      {activity.map(item => <li className="c-shreq__item" key={item.id}>
-        <RequestDetails name={item.name} head={item.head} sent={sent(item.createdAt)} aged={false} open={false} hint={c.showHistory} end={c.status(item.status)}>
+      {activity.map(item => <li className="c-shreq__item" key={item.id} data-selected={requestId === item.id ? "true" : undefined}>
+        <RequestDetails anchor={`request-${item.id}`} name={item.name} head={item.head} sent={sent(item.createdAt)} aged={false}
+          open={requestId === item.id} hint={c.showHistory} end={c.status(item.status)}>
           {item.note ? <p className="c-shreq__help">{item.note}</p> : null}
           {item.fact ? <><Facts rows={[{ label: item.fact.label, value: item.fact.value }]} />{item.fact.help ? <p className="c-shreq__help">{item.fact.help}</p> : null}</> : null}<ManagerHistory events={historyViews.get(item.id)??null} timeZone={timeZone} year={year} line={[...item.head.when, item.head.who].filter(Boolean).join(" · ")} c={c} />
         </RequestDetails>

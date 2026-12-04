@@ -88,8 +88,9 @@ import { wordPreset } from "@/lib/workspace-presentation/words";
 import {readOperationalAuthority} from '@/lib/company-access/operational-scope.server';
 import {readNativeRegistrationConfig} from '@/lib/native-push/config';
 import { PasskeyOffer } from "@/components/passkeys/passkey-offer";
-import {nativeContext, nativeRoleSupported} from '@/lib/native-shell/context';
+import {nativePlatform, nativeRoleSupported} from '@/lib/native-shell/context';
 import {UnsupportedNativeRole} from '@/components/native-shell/unsupported-role';
+import {firstReleaseEnabled} from '@/lib/first-release';
 import {commerceEnabled} from '@/lib/commerce/access';
 import {isCommerceRecoveryRoute, RECOVERY_ROUTE_HEADER} from '@/lib/commerce/recovery-routes';
 import {CommerceRecoveryBoundary} from '@/lib/commerce/recovery-boundary';
@@ -122,11 +123,12 @@ export default async function PlatformLayout({ children, sheet }: { children: Re
   // Wave C ST-11: fetch Inter with the page, so the first visit doesn't paint in a fallback font and then rewrap.
   preload("/fonts/typeface/inter/variable.woff2", { as: "font", type: "font/woff2", crossOrigin: "anonymous" });
   const session = await requireSession();
-  const nativeApp=nativeContext((await headers()).get('user-agent'));
+  const platform = nativePlatform((await headers()).get('user-agent'));
+  const nativeApp = platform !== null;
   // Presentation qualification only. Every protected reader/command retains its
   // existing server authorization; this marker never grants account privileges.
-  if (nativeContext((await headers()).get('user-agent')) && !nativeRoleSupported(session.role)) {
-    return <UnsupportedNativeRole />;
+  if (platform && !nativeRoleSupported(session.role)) {
+    return <UnsupportedNativeRole platform={platform} firstRelease={firstReleaseEnabled()} lang={await readSignedInLanguageFallback()} />;
   }
   const recoveryEnabled = commerceEnabled();
   if (recoveryEnabled && isCommerceRecoveryRoute((await headers()).get(RECOVERY_ROUTE_HEADER))) {

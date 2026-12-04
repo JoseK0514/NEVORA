@@ -1,4 +1,5 @@
 import { reasonNotice } from '@/lib/shift-changes/eligibility-reasons';
+import { COVERAGE_SETUP_NOTICE } from '@/lib/shift-changes/policy';
 import { copy } from './manager-shift-requests-copy';
 const en = {
   ownerReview: 'Needs Owner rule review',
@@ -7,6 +8,7 @@ const en = {
   rules: copy.en.currentRulesPreventChange as string,
   account: 'Unavailable for your current account.',
   publish: 'Publish the schedule changes for this shift first, then approve.',
+  coverageSetup: COVERAGE_SETUP_NOTICE,
   overtime: 'Projected scheduled overtime needs manager review.',
   managerReview: 'This request was submitted under manager review.',
 };
@@ -17,6 +19,7 @@ const es: typeof en = {
   rules: copy.es.currentRulesPreventChange,
   account: 'No está disponible para tu cuenta actual.',
   publish: 'Publica primero los cambios del horario de este turno y luego aprueba.',
+  coverageSetup: 'El dueño tiene que configurar la aprobación y los plazos de cobertura antes de liberar este turno.',
   overtime: 'Las horas extra proyectadas en el horario necesitan revisión del gerente.',
   managerReview: 'Esta solicitud se envió para revisión del gerente.',
 };

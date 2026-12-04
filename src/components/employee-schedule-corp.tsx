@@ -106,7 +106,10 @@ export function EmployeeScheduleCorp(props: EmployeeMyScheduleProps) {
   const nameOf = (id: string) => locations.find(location => location.id === id)?.shortName?.trim() ?? '';
   const unpublishedNames = (props.unpublishedLocationIds ?? []).map(nameOf).filter(Boolean);
   const publishedNames = [...new Set(shifts.map(shift => nameOf(shift.locationId)).filter(Boolean))];
-  const total = shifts.reduce((sum, shift) => sum + shiftMinutes(shift), 0);
+  // A shift whose can't-work report was approved stays listed (with its chip) but is no longer theirs to work, so the
+  // week's hours and shift count leave it out, the same as Home (audit F-04).
+  const working = shifts.filter(shift => !shift.isCalloutApproved);
+  const total = working.reduce((sum, shift) => sum + shiftMinutes(shift), 0);
   const chosen = selectedDay && dates.includes(selectedDay) ? selectedDay : null;
   const offerLinks = coworkerOfferLinks(weekStart, chosen);
   const offers = props.openShifts;
@@ -214,7 +217,7 @@ export function EmployeeScheduleCorp(props: EmployeeMyScheduleProps) {
       confirm={review && !acknowledged ? { title: confirmationNeeded ? t.confirmWeek : t.scheduleReview,
         // Round 2 (S2): the row says what Home's row for the same job says: the week and how many shifts it holds
         // ("Nov 16–22 · 7 shifts"), with Home's amber chip. One line at every width, so no short form is needed.
-        detail: confirmationNeeded ? (shifts.length ? keepWhole(`${weekRange(weekStart, lang)} · ${t.shifts(shifts.length)}`) : t.noAssignments) : t.reviewAgain,
+        detail: confirmationNeeded ? (working.length ? keepWhole(`${weekRange(weekStart, lang)} · ${t.shifts(working.length)}`) : t.noAssignments) : t.reviewAgain,
         needed: confirmationNeeded,
         control: <PhoneOnly fallback={<span className="b-btn b-btn--teal" aria-hidden="true">{t.confirm}</span>}>{confirmation}</PhoneOnly> } : null}
       celebration={review && acknowledged && props.acknowledgedRevisionId ? <PhoneOnly><Celebration kind="SCHEDULE_CONFIRMED" eventKey={`${weekStart}:${props.acknowledgedRevisionId}`} confirmed /></PhoneOnly> : null}

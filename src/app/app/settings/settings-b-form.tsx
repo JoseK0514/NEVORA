@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type InputHTMLAttributes, type ReactNode, type Ref, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type InputHTMLAttributes, type ReactNode, type Ref, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/ssr/WarningCircle";
 import type { ConfigurationResult } from "@/components/configuration-form";
 import { DiscardGuard, FormDiscardGuard } from "@/components/kit/discard-dialog";
@@ -91,6 +91,21 @@ export function ResultB({ tone, title, children, action, innerRef, details }: { 
   return <div ref={innerRef} tabIndex={-1} className="c-setb-result" role={tone === "urgent" ? "alert" : "status"}><Notice tone={tone} title={title} action={action} details={details}>{children}</Notice></div>;
 }
 
+// Opt in around one settings form and its external phone submit button.
+// Other settings forms keep their own local pending state.
+const SettingsPending = createContext<{ pending: boolean; setPending: (pending: boolean) => void } | null>(null);
+
+export function SettingsFormPendingB({ children }: { children: ReactNode }) {
+  const [pending, setPending] = useState(false);
+  return <SettingsPending.Provider value={{ pending, setPending }}>{children}</SettingsPending.Provider>;
+}
+
+export function SettingsPhoneSaveB({ form }: { form: string }) {
+  const pending = useContext(SettingsPending)?.pending ?? false;
+  const t = SETTINGS_COPY[usePortalLang()];
+  return <button type="submit" form={form} className="c-setb-save" disabled={pending} aria-busy={pending || undefined}>{pending ? t.saving : t.save}</button>;
+}
+
 /** The settings save form, as one white card. Phones save from the band (the page's `phoneRight`, `form={id}`); tablets
  * and desktop from the card's footer. With `saveOnChange` both appear only once an entry differs from what was loaded or
  * last saved. The outcome stands under the card and takes focus. */
@@ -118,7 +133,9 @@ export function SettingsFormB({ id, action, children, messages = {}, submitLabel
   const lang = usePortalLang(), t = SETTINGS_COPY[lang];
   const submitLabel = givenSubmit ?? t.save, pendingLabel = givenPending ?? t.saving, successTitle = givenSuccess ?? t.saved, errorTitle = givenError ?? t.notSaved;
   const [result, setResult] = useState<ConfigurationResult>({});
-  const [pending, setPending] = useState(false);
+  const sharedPending = useContext(SettingsPending);
+  const [localPending, setLocalPending] = useState(false);
+  const { pending, setPending } = sharedPending ?? { pending: localPending, setPending: setLocalPending };
   const [stamp, setStamp] = useState(reviewedUpdatedAt);
   const sending = useRef(false);
   const feedback = useRef<HTMLDivElement>(null);

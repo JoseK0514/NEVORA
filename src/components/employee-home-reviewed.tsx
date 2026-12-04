@@ -9,7 +9,6 @@ import {HOME_SOURCES} from '../lib/employee-home/project';
 import type {AttentionItem, EmployeeHomeRead, HomeSnapshot, HomeSource, PublishedAssignment} from '../lib/employee-home/types';
 import styles from './employee-home-today.module.css';
 import {formatDisplayDate} from '../lib/date-utils';
-import {unpublishedNote} from '../lib/publication-note';
 import {HoldHeight} from './kit/hold-height';
 import {keepWhole} from '../lib/keep-whole';
 import {employeeHomeCopy, HOME_LOCALE, type HomeLang} from './employee-home-copy';
@@ -368,7 +367,7 @@ export function EmployeeHomeReviewedView({home, status, refreshing, onRetry, own
               <span className={styles.h5End}><Chevron/></span>
             </Link></div>
               : <p className={styles.h5Empty}>{laterToday ? c.laterOnSchedule : c.noPublishedShift}</p>}
-            {snapshot.publicationState === 'partial' ? <p className={styles.h5Note} role="status">{(lang === 'en' ? unpublishedNote : c.unpublishedNote)(snapshot.unpublishedLocations ?? [])}</p> : null}
+            {snapshot.publicationState === 'partial' ? <p className={styles.h5Note} role="status">{c.unpublishedNote(snapshot.unpublishedLocations ?? [])}</p> : null}
           </section> : null}
         </section>
       </HoldHeight>

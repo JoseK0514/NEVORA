@@ -4,6 +4,9 @@
  * Tokens from b-tokens.css; the one breakpoint is b-viewport.ts's desktop alias. !important only inside @layer nv-b
  * (B8), and only where a sign-in or Quiet rule has to give way. */
 
+/* Keep the policy date together until enlarged text needs another line. */
+:is(#q-root, html) main.q-doc .q-doc__hd > div { min-inline-size: 0; overflow-wrap: anywhere; }
+
 /* ---------- the reading card ---------- */
 :is(#q-root, html) main.q-doc .pl-body { position: relative; z-index: 1; margin-top: var(--b-space-16); }
 :is(#q-root, html) main.q-doc .pl-card { min-width: 0; padding: var(--b-space-8) var(--b-inset) var(--b-space-12); border-radius: var(--b-radius-card); background: #FFFFFF; box-shadow: var(--b-elev-1); }

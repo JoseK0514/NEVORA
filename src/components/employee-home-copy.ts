@@ -4,7 +4,7 @@
  * exactly what the screens said before the move. Home's row labels come from the server in English; `label` writes the
  * known ones in Spanish and leaves anything else as it came. */
 import type {HomeSource} from '../lib/employee-home/types';
-import {unpublishedNote} from '../lib/publication-note';
+import {homeUnpublishedNote} from '../lib/publication-note';
 import {esDate} from './employee-b/es-format';
 
 export type HomeLang = 'en' | 'es';
@@ -71,7 +71,7 @@ const en = {
   toReview: 'To review', none: 'None', viewScheduleFor: (date: string) => `View schedule, ${date}`, laterOnSchedule: 'Your later shifts are on your schedule.',
   partialWarn: 'Some Home sections could not be fully checked. Counts show known items. Refresh Home below to check again.', refreshHome: 'Refresh home',
   // A location that hasn't published (lib/publication-note's sentence, said in this language).
-  unpublishedNote: unpublishedNote as (unpublished: readonly string[], published?: readonly string[]) => string,
+  unpublishedNote: homeUnpublishedNote,
   /** A server row label in this language (English: as it came). */
   label: (text: string) => text,
 };
@@ -178,7 +178,7 @@ const es: typeof en = {
     const waiting = join(unpublished), ready = join(published);
     const many = new Set(unpublished.map(name => name.trim()).filter(Boolean)).size > 1;
     const pending = waiting ? `${waiting} todavía no ${many ? 'han' : 'ha'} publicado esta semana.` : 'Otra localidad donde trabajas todavía no ha publicado esta semana.';
-    return ready ? `Tus turnos de ${ready} están publicados. ${pending}` : `${pending} Los turnos que ves están publicados.`;
+    return ready ? `Tus turnos de ${ready} están publicados. ${pending}` : pending;
   },
   label: spanishLabel,
 };

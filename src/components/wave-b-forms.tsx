@@ -3,7 +3,7 @@
 import { copy } from "./wave-b-forms-copy";
 import { usePortalLang, type PortalLang } from "@/lib/i18n/portal-lang";
 import { FormDiscardGuard } from "./kit/discard-dialog";
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, useTransition, type FormEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, useTransition, type ComponentProps, type FormEvent, type ReactNode } from "react";
 import { unstable_rethrow } from "next/navigation";
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/ssr/WarningCircle";
 import { BDoneMark } from "@/components/owner-b/b-kit";
@@ -39,6 +39,7 @@ function preservePendingFields(form: HTMLFormElement) {
 
 /** TC-B-14: the scheduling server actions' messages, said the way these pages say things. Unknown text passes through. */
 const plainMessages: Record<string, keyof typeof copy.en> = {
+  "Choose an approval option or enter a deadline before saving.": "emptyPolicy",
   'For coverage across midnight, add two periods. End the first at 12:00 AM, then start the second at 12:00 AM on the next day.': "splitOvernightCoverage",
   "Staffing requirements must be whole numbers between 1 and 100. Choose whether a designated Lead is required for each unconfigured location.": "minimumStaffMustBeWholeNumber",
   "Targets and maximums must be between 0 and 168 hours.": "targetsMaximumsMustBeFromHours",
@@ -142,21 +143,26 @@ export function RulesSaveForm({ action, children, bar, lang = "en" }: {
       focusAfterSave.current = false;
       return;
     }
+    summary.setAttribute("data-rules-save-focus", "");
     if (active !== summary) summary.focus({ preventScroll: true });
     // The action can refresh the page after the receipt appears and blur its heading.
     // Keep the handoff available across that render until the person moves on.
     const listeners = new AbortController();
     const options = { capture: true, signal: listeners.signal };
+    const clearHandoff = () => {
+      summary.removeAttribute("data-rules-save-focus");
+      listeners.abort();
+    };
     function endHandoff() {
       focusAfterSave.current = false;
-      listeners.abort();
+      clearHandoff();
     }
     document.addEventListener("keydown", endHandoff, options);
     document.addEventListener("pointerdown", endHandoff, options);
     document.addEventListener("focusin", event => {
       if (event.target !== summary && event.target !== document.body && event.target !== document.documentElement) endHandoff();
     }, options);
-    return () => listeners.abort();
+    return clearHandoff;
   }, [children, pending, result]);
   // Focus captures what this editor saw. Only subsequent edits count, including
   // an unchecked box (absent from FormData). Returning to the start is a no-op.
@@ -270,7 +276,22 @@ export function InlineConfigForm({ action, children, submit, successText, classN
   </form>;
 }
 
+type PolicySaveReceipt = {revision: number; incomplete: boolean};
+const PolicyReceipts = createContext<{receipts: Record<string, PolicySaveReceipt>; save: (scope: string, receipt: PolicySaveReceipt) => void} | null>(null);
+/** A confirmed policy receipt survives the access frame's required workspace-version renewal. */
+export function PolicyFeedbackProvider({children}:{children:ReactNode}){
+ const [receipts, setReceipts] = useState<Record<string, PolicySaveReceipt>>({});
+ return <PolicyReceipts.Provider value={{receipts, save: (scope, receipt) => setReceipts(previous => ({...previous, [scope]: receipt}))}}>{children}</PolicyReceipts.Provider>;
+}
+
 const PolicyOrder = createContext<{ error: boolean; id: string }>({ error: false, id: "" });
+
+/** The field and its order message share React state, including any existing help description. */
+export function PolicyCompletionInput(props:ComponentProps<'input'>){
+ const {error,id}=useContext(PolicyOrder);
+ const description=[props['aria-describedby'],error?id:undefined].filter(Boolean).join(' ')||undefined;
+ return <input {...props} aria-invalid={error||undefined} aria-describedby={description}/>;
+}
 
 /** IS-B28: the trade policy's order message, placed under the finishing-time field it describes. */
 export function PolicyOrderError() {
@@ -282,20 +303,56 @@ export function PolicyOrderError() {
 /** Trade or coverage policy for one workflow (Owner). Same request as the shared PolicySaveForm (expected
  * revision and one server invalidation), plus a pending label and IS-B23's check that finishing can't be
  * asked earlier than asking. */
-export function PolicyForm({ revision, action, saveLabel, children }: {
+export function PolicyForm({ scope, revision, initiallyIncomplete, action, saveLabel, children }: {
+  scope: "swap" | "coverage";
   revision: number;
+  initiallyIncomplete: boolean;
   action: (data: FormData) => Promise<PolicyWriteResult>;
   saveLabel: string;
   children: ReactNode;
 }) {
+  const receipt=useContext(PolicyReceipts);
+  const form=useRef<HTMLFormElement>(null);
+  const feedback=useRef<HTMLParagraphElement>(null);
+  const warning=useRef<HTMLParagraphElement>(null);
+  const submitFocus=useRef<Element|null>(null);
   const lang = usePortalLang();
   const t = copy[lang];
+  const hydrated = useSyncExternalStore(subscribe, () => true, () => false);
+  const [, transition] = useTransition();
   const [currentRevision, setRevision] = useState(revision);
+  const [incomplete, setIncomplete] = useState(initiallyIncomplete);
   const [pending, setPending] = useState(false);
-  const [message, setMessage] = useState<{ tone: "saved" | "error" | "conflict"; text: string } | null>(null);
+  const [message, setMessage] = useState<({tone: "saved"} & PolicySaveReceipt) | {tone: "error" | "conflict"; text: string} | null>(null);
+  const [edited,setEdited]=useState(false);
   const [orderError, setOrderError] = useState(false);
   const busy = useRef(false);
   const orderId = useId();
+  const savedReceipt=receipt?.receipts[scope];
+  const confirmed = !edited && !pending && savedReceipt?.revision === currentRevision ? savedReceipt : null;
+  const saved = message?.tone === "saved" ? message : message ? null : confirmed;
+  const failure = message?.tone === "saved" ? null : message;
+  const showIncomplete = !pending && !failure && !orderError && (saved?.incomplete ?? incomplete);
+  const incompleteText = scope === "coverage"
+    ? saved ? t.coverageSavedIncomplete : t.coverageIncomplete
+    : saved ? t.tradesSavedIncomplete : t.tradesIncomplete;
+  useLayoutEffect(()=>{
+   if(!saved&&!failure)return;
+   const details=form.current?.closest('details');if(saved&&details)details.open=true;
+   const active=document.activeElement;
+   const saveButton=form.current?.querySelector<HTMLButtonElement>('button[type="submit"]');
+   if(active===document.body||active===form.current||active===submitFocus.current||active===saveButton){
+    if(saved)saveButton?.focus({preventScroll:true});
+    // Feedback follows Save and can sit under the fixed tab bar at large text sizes.
+    const tabBar=form.current?.closest('.app-shell')?.querySelector('.mobile-nav')?.getBoundingClientRect();
+    const padding=parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom)||0;
+    const availableBottom=Math.min(window.innerHeight-padding,tabBar?.height ? tabBar.top : window.innerHeight);
+    const notice=saved?feedback.current:warning.current;
+    const excess=(notice?.getBoundingClientRect().bottom??0)-availableBottom;
+    if(excess>0)window.scrollBy({top:Math.ceil(excess),behavior:'instant'});
+   }
+   submitFocus.current=null;
+  },[saved,failure]);
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy.current) return;
@@ -304,33 +361,42 @@ export function PolicyForm({ revision, action, saveLabel, children }: {
     const finishField = event.currentTarget.elements.namedItem("completionAdvanceMinutes") as HTMLInputElement | null;
     if (ask !== "" && finish !== "" && Number(finish) > Number(ask)) {
       setOrderError(true); setMessage(null);
-      finishField?.setAttribute("aria-invalid", "true");
-      finishField?.setAttribute("aria-describedby", orderId);
       finishField?.focus();
       return;
     }
-    finishField?.removeAttribute("aria-invalid");
-    finishField?.removeAttribute("aria-describedby");
     setOrderError(false);
     data.set("expectedRevision", String(currentRevision));
     busy.current = true;
+    submitFocus.current=document.activeElement;
     const restoreFocus = preservePendingFields(event.currentTarget);
     setPending(true); setMessage(null);
+    transition(async () => {
     try {
       const next = await action(data);
-      if (next.status === "saved") { setRevision(next.revision); setMessage({ tone: "saved", text: t.policySaved }); }
+      if (next.status === "saved") {
+        const incomplete = !data.get("mode") || ask === "" || finish === "";
+        const saved = {revision: next.revision, incomplete};
+        setIncomplete(incomplete);
+        setRevision(next.revision);
+        setEdited(false);
+        receipt?.save(scope, saved);
+        setMessage({tone: "saved", ...saved});
+      }
       else if (next.status === "invalid") setMessage({ tone: "error", text: next.fieldErrors.map(item => plain(item.message, lang)).join(" ") });
       else setMessage({ tone: "conflict", text: t.policyChangedReloadSeeCurrentValues });
     } catch {
       setMessage({ tone: "conflict", text: t.couldnSavePolicyReloadSeeCurrent });
     } finally { busy.current = false; setPending(false); restoreFocus(); }
+    });
   }
-  return <form onSubmit={send} className="c-rf" aria-busy={pending || undefined} data-order-error={orderError || undefined}>
+  return <form ref={form} onInput={()=>{setEdited(true);setMessage(null);setOrderError(false);}} onSubmit={send} className="c-rf" aria-busy={pending || undefined} data-order-error={orderError || undefined}>
     <input type="hidden" name="expectedRevision" value={currentRevision} />
-    <PolicyOrder.Provider value={{ error: orderError, id: orderId }}><fieldset className="configuration-fields c-rf__fields" aria-disabled={pending || undefined}>{children}</fieldset></PolicyOrder.Provider>
-    <div className="c-rf-actions"><button type="submit" className="c-btn c-btn--secondary" aria-disabled={pending || undefined} aria-busy={pending || undefined}>{pending ? t.saving : saveLabel}</button></div>
-    {message?.tone === "saved" ? <p className="c-rf-saved" role="status"><SavedMark /><span>{message.text}</span></p>
-      : message ? <><p className="c-rf-error" role="alert"><WarningCircleIcon size={18} weight="bold" aria-hidden="true" /><span>{message.text}</span></p>{message.tone === "conflict" ? <div className="c-rf-actions"><button type="button" className="c-btn c-btn--secondary" onClick={() => window.location.reload()}>{t.reloadCurrentPolicy}</button></div> : null}</> : null}
+    <PolicyOrder.Provider value={{ error: orderError, id: orderId }}><fieldset disabled={!hydrated} className="configuration-fields c-rf__fields" aria-disabled={pending || undefined}>{children}</fieldset></PolicyOrder.Provider>
+    <div className="c-rf-actions"><button type="submit" tabIndex={0} disabled={!hydrated} className="c-btn c-btn--secondary" aria-disabled={pending || undefined} aria-busy={pending || undefined}>{pending ? t.saving : saveLabel}</button></div>
+    <p ref={feedback} className={showIncomplete ? "c-rf-incomplete" : saved ? "c-rf-saved" : "c-sr"} role="status">
+      {showIncomplete ? <><WarningCircleIcon size={18} weight="bold" aria-hidden="true" /><span>{incompleteText}</span></> : saved ? <><SavedMark /><span>{t.policySaved}</span></> : null}
+    </p>
+    {failure ? <><p ref={warning} className="c-rf-error" role="alert"><WarningCircleIcon size={18} weight="bold" aria-hidden="true" /><span>{failure.text}</span></p>{failure.tone === "conflict" ? <div className="c-rf-actions"><button type="button" className="c-btn c-btn--secondary" onClick={() => window.location.reload()}>{t.reloadCurrentPolicy}</button></div> : null}</> : null}
   </form>;
 }
 

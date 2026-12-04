@@ -172,10 +172,12 @@ type LeaveRead = OperationalRead<TimeOffListItem[]>;
 type LeaveListRead = Extract<LeaveRead, {state: 'unavailable'}>
   | (Extract<LeaveRead, {state: 'ready'}> & {waitingCount: number; timeZone: string});
 
-/** The review queue uses the same complete location footprint as decisions. */
+/** The review queue uses the same complete location footprint as decisions.
+ * DECLINED is a list filter, never a stored status: it also includes recorded
+ * cancellations of approvals by another actor, but not pending self-withdrawals. */
 export async function listWorkforceLeave(
   proof: SessionMutationProof,
-  status: RequestStatus,
+  status: RequestStatus | 'DECLINED',
   executor: SqlExecutor = neonNotificationExecutor(),
 ): Promise<LeaveListRead> {
   try {
@@ -195,7 +197,8 @@ export async function listWorkforceLeave(
           LEFT JOIN employees rv ON rv.id=r.reviewed_by
           LEFT JOIN employees canceller ON canceller.id=r.cancelled_by
           LEFT JOIN employees submitter ON submitter.id=to_jsonb(r)->>'requested_by_employee_id'
-          WHERE home.workspace_id=$1 AND r.status=$2 AND r.employee_id<>$3 AND submitter.id IS DISTINCT FROM $3
+          WHERE home.workspace_id=$1 AND (r.status=$2 OR ($2='DECLINED' AND (r.status='DENIED'
+            OR (r.status='CANCELLED' AND r.cancelled_at IS NOT NULL AND r.cancelled_by IS NOT NULL AND r.cancelled_by<>r.employee_id)))) AND r.employee_id<>$3 AND submitter.id IS DISTINCT FROM $3
             AND ($4::text[] IS NULL OR NOT COALESCE((to_jsonb(r)->>'owner_review_required')::boolean,false))
             AND ($4::text[] IS NULL OR ($4::text[] @> (${workforceLeaveFootprintSql})))`;
     const result = await executor.transaction([
@@ -208,7 +211,8 @@ export async function listWorkforceLeave(
           (${ownLeaveWithdrawalSql}) AS withdrawn_by_employee,
           canceller.first_name || ' ' || canceller.last_name AS cancelled_by_name
           ${visibleRequests}
-          ORDER BY CASE WHEN $2='CANCELLED' THEN COALESCE(r.cancelled_at,
+          ORDER BY CASE WHEN $2='DECLINED' THEN COALESCE(r.cancelled_at,r.reviewed_at) END DESC NULLS LAST,
+            CASE WHEN $2='CANCELLED' THEN COALESCE(r.cancelled_at,
               CASE WHEN ${ownLeaveWithdrawalSql} THEN r.reviewed_at END) END DESC NULLS LAST,
             CASE WHEN $2='PENDING' THEN r.start_date END,
             CASE WHEN $2<>'PENDING' THEN r.start_date END DESC,r.created_at DESC,r.id LIMIT 1001`,

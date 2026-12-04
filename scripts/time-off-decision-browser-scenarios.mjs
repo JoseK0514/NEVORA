@@ -33,6 +33,9 @@ export async function timeOffDecisionScenarios({page,origin,query,employeeId,evi
     if(decision==='DENIED'){await opener().click();await form.locator('textarea').fill('Fictional decline note');}
    }
    const submit=form.locator(`button[type="submit"][value="${decision}"]`);await submit.waitFor();
+   // The seeded date has no overlaps. While the check is pending, an approval
+   // deliberately stays on the request so the reviewer can verify coverage.
+   if(surface==='detail'||surface==='inbox')await page.locator('section.ls-check[data-check="clear"]').waitFor();
    // Two submissions in the same browser turn prove the synchronous guard; pending UI must still disable both paths.
    await submit.evaluate(button=>{button.form.requestSubmit(button);button.form.requestSubmit(button);});
    await page.waitForFunction(()=>[...document.querySelectorAll('button[type="submit"]')].some(button=>button.disabled));

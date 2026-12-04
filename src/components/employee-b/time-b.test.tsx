@@ -34,7 +34,7 @@ describe('Time tab (e-time)',()=>{
  it('shows the week on glass, right now, this week’s days and the way to fix a punch',()=>{
   const b=onlyB(inPage(timeHead,<CorpTimeTab data={ready()}/>)),plain=text(b);
   expect(b).toContain('<h1 id="b-hours-title" tabindex="-1">Time</h1>');expect(plain).toContain('Tue, Oct 27 · Condado');
-  expect(plain).toMatch(/This week 8 h 02 8 h 2 min Breaks 30 min/);
+  expect(plain).toMatch(/Punches this week 8 h 02 8 h 2 min Breaks 30 min/);
   expect(plain).toContain('Right now');expect(plain).toContain('Not clocked in');expect(plain).toContain('Clock in on the Condado tablet');
   expect(plain).toContain('This week · Oct 26–Nov 1');expect(plain).toContain('In progress');
   expect(b).toContain('href="/app/my-time?entry=own-1"');expect(b).toContain('id="b-hours-entry-own-1"');expect(plain).toContain('30 min break');
@@ -83,7 +83,7 @@ describe('Time tab (e-time)',()=>{
   expect(onHtml).toContain('Condado\u00a0· <span class="eb-nb eb-sofar"><span aria-hidden="true">1 h 32</span><span class="b-sr">1 h 32 min</span>\u00a0so\u00a0far</span>');expect(onHtml).not.toContain('1 h 32 min so far');
   expect(on).toContain('Take breaks and clock out on your location’s tablet.');
   const cut=text(onlyB(inPage(timeHead,<CorpTimeTab data={ready({recent:{entries:[done],total:40,limit:20}})}/>)));
-  expect(cut).toMatch(/This week — Breaks —/);
+  expect(cut).toMatch(/Punches this week — Breaks —/);
   const none=onlyB(inPage(timeHead,<CorpTimeTab data={ready({recent:{entries:[],total:0,limit:20}})}/>));
   expect(text(none)).toContain('No time recorded yet this week');expect(none).not.toContain('b-live');
  });

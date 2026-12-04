@@ -39,6 +39,32 @@ isolation, immutable history and release controls.
 | Database bootstrap | `db/migrations/order.ts`, `scripts/setup-company.mts` | Read `db/migrations/AGENTS.md` before selecting a target. |
 | Local role walkthroughs | `scripts/ui-checks/README.md`, `src/test/integration` | Use a source-pinned mirror and a fresh owned database. |
 
+## Repository map
+
+NEVORA Workforce uses Next.js App Router, React, TypeScript and PostgreSQL. The
+employee native clients share server contracts with the web app. The commerce
+service and onboarding control plane have separate runtime and database boundaries.
+
+| Directory | Ownership |
+| --- | --- |
+| `src/app` | Page entry points, server actions and HTTP route adapters. |
+| `src/components` | Shared interface kits and role-specific workflow surfaces. |
+| `src/lib` | Scheduling, attendance, time, leave, access and other shared application rules. |
+| `db` | Company and control-plane migrations with separate canonical order. |
+| `native` | iOS and Android clients, packaged assets and distribution contracts. |
+| `services/commerce` | Billing catalog, webhook receiver, and standalone or scheduled workers. |
+| `scripts`, `src/test/integration` | Source-bound builds, owned database and browser verification, and release receipts. |
+| `docs` | Handoffs, specifications and dated QA evidence. Source and deployment receipts determine current behavior. |
+
+`src/proxy.ts` owns early routing. `src/lib/first-release.ts` owns the narrowed
+release profile. `src/lib/navigation.ts` builds role navigation. Follow their
+consumers in the scoped guides before changing routes or feature availability.
+
+Run pure tests with `npm test`, then typecheck, lint and the relevant owned SQL or
+browser project. `.github/workflows/ci.yml` documents the release gates and emits
+source-bound receipts. Before reporting a preview, verify environment and SHA
+and state which checks were run on that source.
+
 ## Visual system and page assets
 Read [DESIGN.MD](DESIGN.MD) before visual work. Use the defined palette, local
 Inter/JetBrains Mono fonts, Phosphor icon family, and established motion.

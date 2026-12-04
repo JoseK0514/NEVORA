@@ -8,6 +8,7 @@ import { createOwnedNextApp } from './owned-next-app';
 import { withOwnedTestResources } from './owned-test-resources';
 import { startOwnedTlsProxy } from './owned-tls-proxy';
 import { AUTH_COPY, AUTH_LANG_COOKIE } from '../../lib/auth-copy';
+import { rosterHref, withRosterReturn } from '../../lib/scheduling/roster-return';
 
 it('keeps recipient confirmation and unsaved Owner settings tied to what was reviewed', async () => {
   const evidence = process.env.NEVORA_OWNER_INBOX_EVIDENCE;
@@ -75,6 +76,34 @@ it('keeps recipient confirmation and unsaved Owner settings tied to what was rev
       await visit('/app/settings/workspace');
       expect(await week.inputValue()).toBe('1');
 
+      // The external phone submit must show the same pending state as the form.
+      // Abort only this owned request: failure must keep the editable draft.
+      const companyName = page.locator('#workspace-name');
+      const originalName = await companyName.inputValue();
+      await companyName.fill('Fictional pending save');
+      let releaseSave!: () => void;
+      const heldSave = new Promise<void>(resolve => { releaseSave = resolve; });
+      await page.route('**/app/settings/workspace', async (route: { request(): { method(): string }; abort(): Promise<void>; continue(): Promise<void> }) => {
+        if (route.request().method() === 'POST') { await heldSave; await route.abort(); }
+        else await route.continue();
+      });
+      const companySubmit = width < 768 ? page.locator('.c-setb-save:visible') : page.locator('#company-profile-form button[type=submit]:visible');
+      try {
+        await companySubmit.click();
+        await page.locator('#company-profile-form[aria-busy="true"]').waitFor();
+        expect(await companySubmit.isDisabled()).toBe(true);
+        expect(await companySubmit.getAttribute('aria-busy')).toBe('true');
+        expect(await companySubmit.innerText()).toBe(lang === 'es' ? 'Guardando…' : 'Saving…');
+        await page.screenshot({ path: `${evidence}/${engine}-company-save-pending.png` });
+      } finally { releaseSave(); }
+      await page.locator('.c-setb-result[role=alert]').waitFor();
+      expect(await companyName.inputValue()).toBe('Fictional pending save');
+      expect(await companySubmit.isDisabled()).toBe(false);
+      expect(await companySubmit.getAttribute('aria-busy')).toBeNull();
+      await page.screenshot({ path: `${evidence}/${engine}-company-save-failed.png` });
+      await page.unroute('**/app/settings/workspace');
+      await companyName.fill(originalName);
+
       if (lang === 'es') {
         await page.locator('#workspace-name').fill('Empresa ficticia');
         await settings.click();
@@ -82,7 +111,7 @@ it('keeps recipient confirmation and unsaved Owner settings tied to what was rev
         await discard.click();
         await page.waitForURL(app.url + '/app/settings');
         await visit('/app/settings/positions');
-        await page.locator('#position-add').click();
+        await page.locator('button#position-add').click();
         const position = page.locator('dialog[open]').first();
         await position.locator('input[name=name]').fill('Puesto ficticio');
         await position.getByRole('button', { name: 'Cerrar', exact: true }).click();
@@ -304,8 +333,9 @@ it('remembers the Owner pay reminder dismissal and uses the refreshed revision f
         expect(await estimate.count()).toBe(0);
         const setPayTools = async (enabled:boolean) => {
           await page.goto(OWNED_COLLAB_ORIGIN + '/app/settings/features');
-          const toggle=page.locator('#module-payStatements');
+          const toggle=page.getByRole('switch',{name:'Pay tools',exact:true});
           await toggle.waitFor({state:'visible'});
+          expect(await toggle.count()).toBe(1);
           const saved=page.waitForResponse((response: { url():string; request():{method():string} }) =>
             response.url().endsWith('/api/workspace-presentation') && response.request().method()==='POST');
           await toggle.click();
@@ -686,7 +716,9 @@ it('keeps all seven dates and the selected location when inspecting shifts on de
         await page.getByRole('button', {name: 'Sign in', exact: true}).click();
         await page.waitForURL((url: URL) => url.pathname === '/app');
         for (const location of [undefined, 'loc-2']) {
-          const roster = '/app/schedule?week=' + fixture.week + (location ? '&location=' + location : '');
+          // The default desktop view groups by shift. This case inspects the By person roster and its day grid.
+          const roster = rosterHref(fixture.week, location, undefined, true);
+          const selectedDay = rosterHref(fixture.week, location, fixture.targetDate, true);
           await page.goto(OWNED_COLLAB_ORIGIN + roster);
           const fullWeek = page.locator(phone ? '#schedule-week-agenda' : '.cm-grid[data-days="7"]');
           await fullWeek.waitFor({state: 'visible'});
@@ -703,7 +735,7 @@ it('keeps all seven dates and the selected location when inspecting shifts on de
           await timeline.waitFor({state: 'visible'});
           await timeline.locator('a[href*="shiftId=' + fixture.targetId + '"]').first().click();
           await page.waitForURL((url: URL) => url.pathname === '/app/schedule/edit');
-          expect(new URL(page.url()).searchParams.get('rosterReturn')).toBe(roster + '&day=' + fixture.targetDate);
+          expect(new URL(page.url()).searchParams.get('rosterReturn')).toBe(selectedDay);
           await page.getByRole('link', {name: 'Cancel', exact: true}).first().click();
           await timeline.waitFor({state: 'visible'});
           await page.getByRole('link', {name: 'Full week', exact: true}).first().click();
@@ -711,11 +743,16 @@ it('keeps all seven dates and the selected location when inspecting shifts on de
           expect(new URL(page.url()).searchParams.get('location')).toBe(location ?? null);
           await page.waitForURL((url: URL) => url.pathname + url.search === roster);
           const menuId = phone ? 'b-schedule-more-actions' : 'schedule-more-actions';
-          await page.locator('button[popovertarget="' + menuId + '"]').click();
+          const menuTrigger = page.locator('button[popovertarget="' + menuId + '"]');
+          const settingsHref = withRosterReturn('/app/schedule/settings?week=' + fixture.week, roster);
+          const settings = page.locator('#' + menuId + ' a[href="' + settingsHref + '"]');
+          // The URL and agenda can update before the replacement menu receives the week context.
+          await settings.waitFor({state: 'attached'});
+          await menuTrigger.click();
           await page.keyboard.press('Escape');
           await page.waitForFunction((id: string) => document.activeElement?.getAttribute('popovertarget') === id, menuId);
-          await page.locator('button[popovertarget="' + menuId + '"]').press('Enter');
-          await page.locator('#' + menuId).getByRole('link', {name: 'Schedule settings', exact: true}).click();
+          await menuTrigger.press('Enter');
+          await settings.click();
           await page.getByRole('link', {name: /Schedule activity/}).click();
           const confirmations = page.locator('#schedule-confirmations');
           await confirmations.waitFor({state: 'visible'});
@@ -811,7 +848,9 @@ it('keeps the 40-spot opening limit understandable and lets Owners reduce a lega
           const response=page.waitForResponse((reply:{url():string;request():{method():string}})=>
             reply.request().method()==='POST' && reply.url().includes('/app/schedule/new'));
           await saveOne.click();
-          await (await response).finished();
+          await response;
+          // The user-visible validation and unchanged rows determine completion.
+          // A streamed Next.js response may finish after the warning is usable.
           await page.getByText(message,{exact:true}).waitFor();
           expect(await count(),`attempt ${attempt}`).toEqual([{total:40}]);
           expect(await q('SELECT count(*)::integer AS total FROM schedule_plan_receipts')).toEqual(receipts);
@@ -825,7 +864,9 @@ it('keeps the 40-spot opening limit understandable and lets Owners reduce a lega
           SELECT workspace_id,gen_random_uuid(),location_id,week_start,date,position_id,start_time,end_time,starts_at,time_zone,1,1,created_by
           FROM schedule_plan_openings WHERE week_start=$1 AND location_id='loc-1' LIMIT 1`,[week]);
         await visit(plan+'&view=edit');
-        const spots=page.getByLabel(lang==='es'?'Espacios sin asignar':'Unassigned spots',{exact:true});
+        const spots=page.getByRole('spinbutton',{name:lang==='es'?'Espacios sin asignar':'Unassigned spots',exact:true});
+        await spots.waitFor();
+        expect(await spots.count()).toBe(1);
         expect(await spots.inputValue()).toBe('41');
         expect(await spots.getAttribute('max')).toBe('40');
         await page.screenshot({path:`${evidence}/${engine}-legacy-41-visible-${lang}.png`,fullPage:true});

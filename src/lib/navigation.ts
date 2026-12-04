@@ -268,8 +268,9 @@ function baseNavigation(role: UserRole, payroll?: PayrollCapabilities, operation
     const allowed=new Set(['/app','/app/profile',...(scope?.mode==='LOCATIONS'&&scope.locationIds.length?['/app/schedule','/app/employees']:[]),...finance.map(item=>item.href)]);
     if(scope?.mode==='LOCATIONS'&&scope.locationIds.length) {
       allowed.add('/app/inbox');
-      return [...management.filter(item=>allowed.has(item.href)),
-        { href: '/app/timecards/corrections', label: 'Time corrections', icon: 'clock' }, ...rondo];
+      // A location assignment alone does not grant time-exception review.
+      // Authorized correction tasks remain reachable through Things to do.
+      return [...management.filter(item=>allowed.has(item.href)), ...rondo];
     }
     return [...management.filter(item=>allowed.has(item.href)),...rondo];
   }

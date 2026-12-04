@@ -231,3 +231,74 @@ it('trial expiry preserves canonical changed-payload replay rejection after shif
  const bad={...c,expected:{...c.expected,revision:c.expected.revision+1}};const response=await call({operation:'execute',command:bad});expect(response.status).toBe(409);expect(await response.json()).toMatchObject({code:'COMMAND_REUSED'});
  expect(await f.q('SELECT count(*)::int n FROM clocker_command_ledger')).toEqual([{n:2}]);
 });
+
+it('records the same punch once when a Company name save wins the workspace snapshot race',async()=>{
+ const {getWorkspace,saveWorkspaceProfile}=await import('../../lib/data/workspaces');
+ const c=await command();let conflicts=0,attempts=0;
+ const executor:SqlExecutor={...f.db.executor,transaction:async statements=>{
+  if(statements.some(s=>s.text.includes('SELECT clocker_apply_punch('))){
+   attempts++;
+   if(attempts===1){
+    const workspace=await getWorkspace(f.db.executor);
+    await saveWorkspaceProfile({name:'Fictional renamed company',timeZone:workspace.timeZone,expectedUpdatedAt:workspace.updatedAt,actorEmployeeId:f.owner.employeeId,proof:{sessionTokenHash:f.owner.sessionTokenHash,employee:{id:f.owner.employeeId,firstName:'Owner',lastName:'QA',role:'OWNER',primaryLocationId:'loc-1'}}},f.db.executor);
+   }
+  }
+  try{return await f.db.executor.transaction(statements);}catch(error){
+   if(error instanceof Error&&error.message.includes('workspace_version_conflict'))conflicts++;
+   throw error;
+  }
+ }};
+ const response=await call({operation:'execute',command:c},{},true,'2',executor);
+ expect(conflicts).toBe(1);
+ expect(response.status).toBe(200);
+ const committed=await response.json();expect(committed).toMatchObject({state:'committed',receipt:{commandId:c.commandId}});
+ expect(attempts).toBe(2);
+ expect(await (await call({operation:'execute',command:c})).json()).toEqual(committed);
+ expect(await f.q('SELECT count(*)::int AS n FROM time_entries')).toEqual([{n:1}]);
+ expect(await f.q('SELECT count(*)::int AS n FROM clocker_command_ledger')).toEqual([{n:1}]);
+});
+
+it('stops after one retry when Company saves keep changing the workspace version',async()=>{
+ const {getWorkspace,saveWorkspaceProfile}=await import('../../lib/data/workspaces');
+ const c=await command();let attempts=0;
+ const executor:SqlExecutor={...f.db.executor,transaction:async statements=>{
+  if(statements.some(s=>s.text.includes('SELECT clocker_apply_punch('))){
+   attempts++;const workspace=await getWorkspace(f.db.executor);
+   await saveWorkspaceProfile({name:`Fictional company ${attempts}`,timeZone:workspace.timeZone,expectedUpdatedAt:workspace.updatedAt,actorEmployeeId:f.owner.employeeId,proof:{sessionTokenHash:f.owner.sessionTokenHash,employee:{id:f.owner.employeeId,firstName:'Owner',lastName:'QA',role:'OWNER',primaryLocationId:'loc-1'}}},f.db.executor);
+  }
+  return f.db.executor.transaction(statements);
+ }};
+ const response=await call({operation:'execute',command:c},{},true,'2',executor);
+ expect(response.status).toBe(503);expect(attempts).toBe(2);
+ expect(await f.q('SELECT count(*)::int AS n FROM time_entries')).toEqual([{n:0}]);
+ expect(await f.q('SELECT count(*)::int AS n FROM clocker_command_ledger')).toEqual([{n:0}]);
+});
+
+it('does not retry a punch across a changed Company time zone',async()=>{
+ const {getWorkspace,saveWorkspaceProfile}=await import('../../lib/data/workspaces');
+ const c=await command();let attempts=0;
+ let beforeZone:string|undefined,savedZone:string|undefined,readBackZone:string|undefined;
+ let guardFailure:unknown;
+ const executor:SqlExecutor={...f.db.executor,transaction:async statements=>{
+  if(statements.some(s=>s.text.includes('SELECT clocker_apply_punch('))){
+   attempts++;
+   if(attempts===1){
+   const workspace=await getWorkspace(f.db.executor);beforeZone=workspace.timeZone;
+   const changedZone=workspace.timeZone==='America/Chicago'?'America/Puerto_Rico':'America/Chicago';
+   const saved=await saveWorkspaceProfile({name:workspace.name,timeZone:changedZone,expectedUpdatedAt:workspace.updatedAt,actorEmployeeId:f.owner.employeeId,proof:{sessionTokenHash:f.owner.sessionTokenHash,employee:{id:f.owner.employeeId,firstName:'Owner',lastName:'QA',role:'OWNER',primaryLocationId:'loc-1'}}},f.db.executor);
+   savedZone=saved.timeZone;readBackZone=(await getWorkspace(f.db.executor)).timeZone;
+   }
+  }
+  try{return await f.db.executor.transaction(statements);}
+  catch(error){guardFailure=error;throw error;}
+ }};
+ const response=await call({operation:'execute',command:c},{},true,'2',executor);
+ // Assert outside the transport catch: setup/assertion failures cannot impersonate
+ // the intended 503 from the pre-write workspace version guard.
+ expect(savedZone).toBe(beforeZone==='America/Chicago'?'America/Puerto_Rico':'America/Chicago');
+ expect(readBackZone).toBe(savedZone);expect(readBackZone).not.toBe(beforeZone);
+ expect(guardFailure).toMatchObject({code:'22P02',message:'invalid input syntax for type integer: "workspace_version_conflict"'});
+ expect(response.status).toBe(503);expect(attempts).toBe(1);
+ expect(await f.q('SELECT count(*)::int AS n FROM time_entries')).toEqual([{n:0}]);
+ expect(await f.q('SELECT count(*)::int AS n FROM clocker_command_ledger')).toEqual([{n:0}]);
+});

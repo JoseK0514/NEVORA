@@ -136,7 +136,7 @@ export function TimeTabB({data}:{data:Ready}){
  const line:ReactNode=current?m.onBreak?keepWhole(T.placeClockedInAt(current.locationName,clockAtText(current.clockInAt)))
   :<>{current.locationName}{'\u00a0· '}<span className="eb-nb eb-sofar"><Dur value={current.elapsedSeconds}/>{T.soFar}</span></>:T.takeBreaksThere;
  const hint=overrun&&current?W.shiftEnded(keepWhole(compactRange(`${wallTime(overrun.startTime, lang)} – ${wallTime(overrun.endTime, lang)}`)),current.locationName):current?m.onBreak?T.endBreakHint:T.clockOutHint:null;
- return <HoursBScreen hero={m.week.length?<BLive label={T.atAGlance} items={[{label:T.thisWeek,value:figure(m.worked)},{label:T.breaks,value:figure(m.breaks)}]}/>:null}>
+ return <HoursBScreen hero={m.week.length?<BLive label={T.atAGlance} items={[{label:T.punchesThisWeek,value:figure(m.worked)},{label:T.breaks,value:figure(m.breaks)}]}/>:null}>
   <BCard title={T.rightNow} id="b-hours-now" chip={status}>
    {/* Phase 9 (spec 2.2): a punch left open after the shift ended is the kit's amber callout (Warning glyph, a hairline,
      * the 600 title over its lines), as on Home; every other state keeps the plain notice with the teal clock. */}
@@ -342,7 +342,7 @@ export function FixPendingB({pending,onRetry}:{pending:boolean;onRetry:()=>void}
  return <HoursBScreen sub={null}><BCard label={T.submissionStatus}><div className="eb-status">
   <h2 className="eb-receipt">{pending?T.checkingRequest:T.checkEarlier}</h2>
   <p className="b-state">{pending?T.checkingWhether:T.couldntConfirm}</p>
-  {pending?<p className="b-state" role="status">{T.sending}</p>:<BButton kind="quiet" full onClick={onRetry}>{T.checkStatus}</BButton>}
+  {pending?<p className="b-state">{T.sending}</p>:<BButton kind="quiet" full onClick={onRetry}>{T.checkStatus}</BButton>}
  </div></BCard></HoursBScreen>;
 }
 
