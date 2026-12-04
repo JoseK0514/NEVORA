@@ -2,12 +2,15 @@ import {it,expect} from '@rstest/core';
 import {createRequire} from 'node:module';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
+import {randomUUID} from 'node:crypto';
 import {createOwnedNextApp} from './owned-next-app';
 import {seedOwnedApp,seedOwnedScenario,assignOwnedManagerCompanyAccess,TEST_PASSWORD} from './owned-app-fixture';
 import {publishScheduleWithRevision} from './management-api';
 import {businessDate} from '../../lib/business-time';
 import {weekStartFor} from '../../lib/date-utils';
 import {AUTH_LANG_COOKIE} from '../../lib/auth-copy';
+import {assignOperationalScope, readOwnerOperationalScope} from '../../lib/company-access/operational-scope.server';
+import {fixtureProof} from './shift-change-api';
 
 it('keeps real Owner coverage first with matching selection, keyboard return and preserved Manager order',async()=>{
  const evidence=process.env.NEVORA_OWNER_INBOX_EVIDENCE;if(!evidence)throw Error('Select explicit external Owner Inbox evidence');await mkdir(evidence,{recursive:true});
@@ -15,8 +18,18 @@ it('keeps real Owner coverage first with matching selection, keyboard return and
  const app=await createOwnedNextApp(evidence),checks:unknown[]=[],captures:string[]=[],errors:string[]=[],messages:unknown[]=[];
  const q=(text:string,values:unknown[]=[])=>app.database.executor.query({text,values});let browser:{close():Promise<void>}|undefined,shotFailure:(()=>Promise<void>)|undefined;
  try{
-  await seedOwnedApp(app.database.executor);const f=await seedOwnedScenario(app.database.executor,'OWNERINBOX',0),manager=f.actors[0];
+  await seedOwnedApp(app.database.executor);const f=await seedOwnedScenario(app.database.executor,'OWNERINBOX',0),manager=f.actors[0],scopedManager=f.actors[2];
   await q("UPDATE employees SET role='MANAGER' WHERE id=$1",[manager]);await assignOwnedManagerCompanyAccess(app.database.executor,manager);
+  await q("UPDATE employees SET role='MANAGER' WHERE id=$1",[scopedManager]);
+  const ownerProof=await fixtureProof(app.database.executor,'QAOWNER');
+  const scopeView=await readOwnerOperationalScope(ownerProof,scopedManager,app.database.executor);
+  if(scopeView.state!=='ready')throw Error('Scoped Manager fixture unavailable');
+  const current=scopeView.data.current;
+  const assigned=await assignOperationalScope(ownerProof,scopedManager,{
+   action:'ASSIGN',operationId:randomUUID(),expectedEmployeeVersion:current.employeeUpdatedAt,
+   expectedRoleGeneration:current.roleGeneration,expectedScopeRevision:current.scopeRevision,scope:{mode:'LOCATIONS',locationIds:['loc-1']},
+  },app.database.executor);
+  expect(assigned.state).toBe('saved');
   const today=businessDate(new Date(),'America/Puerto_Rico'),week=weekStartFor(today);
   for(const [index,locationId]of ['loc-1','loc-2'].entries()){
    const id='owner-inbox-'+index;await q("INSERT INTO schedules(id,location_id,week_start,status,created_by) VALUES($1,$2,$3,'DRAFT','QAOWNER')",[id,locationId,week]);
@@ -25,12 +38,30 @@ it('keeps real Owner coverage first with matching selection, keyboard return and
   }
   for(const engine of ['chromium','webkit','firefox']){
    const active=await runtime[engine].launch({headless:true});browser=active;
-   for(const actor of ['QAOWNER',manager]){
+   for(const actor of ['QAOWNER',manager,scopedManager]){
     const context=await active.newContext({viewport:{width:1440,height:1000},reducedMotion:'reduce',serviceWorkers:'block'}),page=await context.newPage();page.setDefaultTimeout(15000);
     page.on('pageerror',(e:Error)=>errors.push(engine+': '+e.message));page.on('console',(m:{type():string;text():string})=>{if(['error','warning'].includes(m.type()))messages.push({engine,actor,type:m.type(),text:m.text()});});
     await context.route('**/*',async(route:{request():{url():string};abort():Promise<void>;continue():Promise<void>})=>{const url=new URL(route.request().url());if(['http:','https:'].includes(url.protocol)&&url.origin!==app.url){errors.push('External origin '+url.origin);await route.abort();}else await route.continue();});
     shotFailure=async()=>{await page.screenshot({path:evidence+'/'+engine+'-'+actor+'-failure.png',fullPage:false});};
     await page.goto(app.url+'/login');await page.getByLabel('Employee ID',{exact:true}).fill(actor);await page.getByLabel('Password',{exact:true}).fill(TEST_PASSWORD);await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.waitForURL(app.url+'/app');
+    if(actor===scopedManager){
+     await page.setViewportSize({width:engine==='webkit'?390:1440,height:900});
+     const read=page.waitForResponse((response:{url():string})=>new URL(response.url()).pathname==='/api/manager/action-center');
+     await page.goto(app.url+'/app/inbox');
+     const response=await read;
+     expect(response.status()).toBe(200);
+     expect(response.request().headers()['x-nevora-action-center-scope']).toBe('assigned');
+     const snapshot=await response.json();
+     expect(snapshot.state).toBe('ready');
+     expect(snapshot.items.some((item:{locationId?:string})=>item.locationId==='loc-1')).toBe(true);
+     expect(snapshot.items.every((item:{locationId?:string})=>!item.locationId||item.locationId==='loc-1')).toBe(true);
+     await page.locator('[data-todo-state="ready"]').waitFor({state:'attached'});
+     expect(await page.locator('main a[href="/app/requests"]:visible').count()).toBe(0);
+     expect(await page.getByRole('button',{name:'Try again',exact:true}).count()).toBe(0);
+     checks.push({engine,actor,name:'Location Manager opens assigned Things to do with usable tasks and no company-wide shortcut'});
+     await context.close();
+     continue;
+    }
     // Things to do (board O-Inbox): one card per kind with its count; each row opens the full review (no inline detail pane).
     await page.locator('.sidebar a[href="/app/inbox"]').click();await page.waitForURL(app.url+'/app/inbox');await page.locator('[data-todo-state="ready"]').waitFor({state:'attached'});await page.locator('#b-todo-not-clocked-in').waitFor();await page.locator('#b-todo-open').waitFor();
     const ordered=await page.locator('main section[id^="b-todo-"]').evaluateAll((els:HTMLElement[])=>els.map(el=>el.id));expect(ordered.slice(0,2)).toEqual(['b-todo-open','b-todo-not-clocked-in']);

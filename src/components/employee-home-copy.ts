@@ -178,7 +178,7 @@ const es: typeof en = {
     const waiting = join(unpublished), ready = join(published);
     const many = new Set(unpublished.map(name => name.trim()).filter(Boolean)).size > 1;
     const pending = waiting ? `${waiting} todavía no ${many ? 'han' : 'ha'} publicado esta semana.` : 'Otra localidad donde trabajas todavía no ha publicado esta semana.';
-    return ready ? `Tus turnos de ${ready} están publicados. ${pending}` : `${pending} Los turnos que ves están publicados.`;
+    return ready ? `Tus turnos de ${ready} están publicados. ${pending}` : pending;
   },
   label: spanishLabel,
 };
