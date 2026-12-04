@@ -63,16 +63,19 @@ it('keeps real Owner coverage first with matching selection, keyboard return and
      await page.waitForURL(origin+'/app/inbox');
     };
     const closeContext=async()=>{step='close test context';await context.close();};
-    page.on('pageerror',(error:Error)=>errors.push(engine+' '+actor+' '+step+': '+error.message));
-    page.on('requestfailed',(request:{url():string;method():string;failure():{errorText:string}|null})=>{
-     failedRequests.push({engine,actor,step,url:request.url(),method:request.method(),failure:request.failure()?.errorText});
-    });page.on('console',(m:{type():string;text():string})=>{if(['error','warning'].includes(m.type()))messages.push({engine,actor,type:m.type(),text:m.text()});});
-    // The loopback TLS proxy rejects other destinations. Observe every request without
-    // transferring it through Playwright routing while WebKit swaps documents.
-    page.on('request',(request:{url():string})=>{
-     const url=new URL(request.url());
-     if(['http:','https:'].includes(url.protocol)&&url.origin!==origin)errors.push(engine+' '+actor+': External origin '+url.origin);
-    });
+    const observePage=(observed:typeof page)=>{
+     observed.on('pageerror',(error:Error)=>errors.push(engine+' '+actor+' '+step+': '+error.message));
+     observed.on('requestfailed',(request:{url():string;method():string;failure():{errorText:string}|null})=>{
+      failedRequests.push({engine,actor,step,url:request.url(),method:request.method(),failure:request.failure()?.errorText});
+     });observed.on('console',(m:{type():string;text():string})=>{if(['error','warning'].includes(m.type()))messages.push({engine,actor,type:m.type(),text:m.text()});});
+     // The loopback TLS proxy rejects other destinations. Observe every request without
+     // transferring it through Playwright routing while WebKit swaps documents.
+     observed.on('request',(request:{url():string})=>{
+      const url=new URL(request.url());
+      if(['http:','https:'].includes(url.protocol)&&url.origin!==origin)errors.push(engine+' '+actor+': External origin '+url.origin);
+     });
+    };
+    observePage(page);
     shotFailure=async()=>{await page.screenshot({path:evidence+'/'+engine+'-'+actor+'-failure.png',fullPage:false});};
     await page.goto(origin+'/login');await page.getByLabel('Employee ID',{exact:true}).fill(actor);await page.getByLabel('Password',{exact:true}).fill(TEST_PASSWORD);await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.waitForURL(origin+'/app');
     if(actor===scopedManager||actor===reviewer){
@@ -135,39 +138,44 @@ it('keeps real Owner coverage first with matching selection, keyboard return and
      // Finish the protected task read before the clock-ins read. Only the task
      // list is emptied for this boundary test; the attendance reply is real.
      const spanish=engine==='webkit';
-     await page.setViewportSize({width:spanish?390:1440,height:900});
+     // Start with a fresh document so unloading an existing one cannot cancel
+     // speculative navigation requests while the two authoritative reads are held.
+     const waitingPage=await context.newPage();
+     waitingPage.setDefaultTimeout(15000);
+     observePage(waitingPage);
+     await waitingPage.setViewportSize({width:spanish?390:1440,height:900});
      await context.addCookies([{name:AUTH_LANG_COOKIE,value:spanish?'es':'en',url:origin}]);
      type HeldResponse={json():Promise<Record<string,unknown>>};
      type HeldRoute={fetch():Promise<HeldResponse>;fulfill(value:{response:HeldResponse;json?:unknown}):Promise<void>};
      let releaseClockIns:()=>void=()=>{};
      const clockInsGate=new Promise<void>(resolve=>{releaseClockIns=resolve;});
-     await page.route('**/api/manager/action-center',async(route:HeldRoute)=>{
+     await waitingPage.route('**/api/manager/action-center',async(route:HeldRoute)=>{
       const response=await route.fetch(),data=await response.json();
       await route.fulfill({response,json:data.state==='ready'
        ? {...data,items:[],counts:{total:0,scheduling:0,requests:0,timekeeping:0}} : data});
      });
-     await page.route('**/api/manager/today',async(route:HeldRoute)=>{
+     await waitingPage.route('**/api/manager/today',async(route:HeldRoute)=>{
       const response=await route.fetch();
       await clockInsGate;
       await route.fulfill({response});
      });
      try {
-      step='reload Inbox for the clock-in waiting state';
-      await page.reload({waitUntil:'domcontentloaded'});
-      const waiting=page.locator('.b-statecard[data-kind="loading"] .b-statecard__s');
+      step='open a fresh Inbox for the clock-in waiting state';
+      await waitingPage.goto(origin+'/app/inbox',{waitUntil:'domcontentloaded'});
+      const waiting=waitingPage.locator('.b-statecard[data-kind="loading"] .b-statecard__s');
       const checking=spanish?'Verificando los ponches de entrada…':'Checking clock-ins…';
       await waiting.filter({hasText:checking}).waitFor();
-      expect(await page.getByText(spanish?'Estás al día':'You’re all set',{exact:true}).count()).toBe(0);
-      expect(await page.locator('[data-todo-state="clear"]').count()).toBe(0);
+      expect(await waitingPage.getByText(spanish?'Estás al día':'You’re all set',{exact:true}).count()).toBe(0);
+      expect(await waitingPage.locator('[data-todo-state="clear"]').count()).toBe(0);
       if(spanish){
-       await page.evaluate(()=>{document.documentElement.style.fontSize='200%';});
-       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true);
+       await waitingPage.evaluate(()=>{document.documentElement.style.fontSize='200%';});
+       expect(await waitingPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true);
       }
       const filename=evidence+'/'+engine+'-clock-ins-pending.png';
-      await page.screenshot({path:filename,fullPage:false});captures.push(filename);
+      await waitingPage.screenshot({path:filename,fullPage:false});captures.push(filename);
      } finally {releaseClockIns();}
-     await page.locator('#b-todo-not-clocked-in').getByRole('button',{name:/QA OWNERINBOX Blair/}).waitFor();
-     expect(await page.locator('[data-todo-state="clear"]').count()).toBe(0);
+     await waitingPage.locator('#b-todo-not-clocked-in').getByRole('button',{name:/QA OWNERINBOX Blair/}).waitFor();
+     expect(await waitingPage.locator('[data-todo-state="clear"]').count()).toBe(0);
      checks.push({engine,actor,name:'An empty task result stays pending until real clock-ins arrive; the missed punch then appears'});
     }
     await closeContext();
