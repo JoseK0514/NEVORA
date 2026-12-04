@@ -847,7 +847,9 @@ it('keeps the 40-spot opening limit understandable and lets Owners reduce a lega
           const response=page.waitForResponse((reply:{url():string;request():{method():string}})=>
             reply.request().method()==='POST' && reply.url().includes('/app/schedule/new'));
           await saveOne.click();
-          await (await response).finished();
+          await response;
+          // The user-visible validation and unchanged rows determine completion.
+          // A streamed Next.js response may finish after the warning is usable.
           await page.getByText(message,{exact:true}).waitFor();
           expect(await count(),`attempt ${attempt}`).toEqual([{total:40}]);
           expect(await q('SELECT count(*)::integer AS total FROM schedule_plan_receipts')).toEqual(receipts);
