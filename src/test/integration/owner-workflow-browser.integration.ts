@@ -333,8 +333,9 @@ it('remembers the Owner pay reminder dismissal and uses the refreshed revision f
         expect(await estimate.count()).toBe(0);
         const setPayTools = async (enabled:boolean) => {
           await page.goto(OWNED_COLLAB_ORIGIN + '/app/settings/features');
-          const toggle=page.locator('#module-payStatements');
+          const toggle=page.getByRole('switch',{name:'Pay tools',exact:true});
           await toggle.waitFor({state:'visible'});
+          expect(await toggle.count()).toBe(1);
           const saved=page.waitForResponse((response: { url():string; request():{method():string} }) =>
             response.url().endsWith('/api/workspace-presentation') && response.request().method()==='POST');
           await toggle.click();
