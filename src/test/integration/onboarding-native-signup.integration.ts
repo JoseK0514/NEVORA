@@ -14,6 +14,13 @@ import {resolveWorkspaceBinding} from '@/lib/workspace-routing/resolver.server';
 import {withWorkspaceBinding} from '@/lib/workspace-routing/context.server';
 import {POST as signInRoute} from '@/app/api/mobile/v1/auth/sign-in/route';
 import {GET as ownerMeRoute} from '@/app/api/mobile/v1/owner/me/route';
+import {GET as teamRoute,POST as addRoute} from '@/app/api/mobile/v1/owner/team/route';
+import {GET as personRoute} from '@/app/api/mobile/v1/owner/team/[employeeId]/route';
+import {POST as invitationRoute} from '@/app/api/mobile/v1/owner/team/[employeeId]/invitation/route';
+import {POST as activationRoute} from '@/app/api/mobile/v1/auth/activation/route';
+import {GET as employeeMeRoute} from '@/app/api/mobile/v1/employee/me/route';
+import {fakeInvitationSmtp} from './company-access-smtp.test-support';
+import * as runtimeConfig from '../../lib/workspace-routing/runtime-config.server';
 
 type Fixture=Awaited<ReturnType<typeof onboardingJourneyFixture>>;
 const SIGNUP='https://signup.example.invalid';
@@ -99,6 +106,7 @@ it('creates a company from the iPhone: verify, set up, activate the Owner and si
   // The signup session still reads its state after the company exists, so a relaunch knows setup moved past email.
   const after=await read(await h.current(get(SIGNUP,'signup/current',token)));
   expect(after.status).toBe(200);expect((after.body.snapshot as {registrationState:string}).registrationState).not.toBe('EMAIL_VERIFIED');
+  await teamJourney(origin,binding,bearer);
  }finally{rs.unstubAllEnvs();await f.close();}
 });
 
@@ -134,3 +142,58 @@ it('keeps two companies created from two phones apart, each Owner signed in only
   expect((await withWorkspaceBinding(b.binding,()=>signInRoute(post(b.origin,'auth/sign-in',{employeeId:'OWNER-1',password:'Fictional alpha-cafe passphrase 123!'})))).status).toBe(401);
  }finally{rs.unstubAllEnvs();await f.close();}
 });
+
+type Binding=Awaited<ReturnType<typeof resolveWorkspaceBinding>>;
+/** The new Owner adds their first person and invites them from the phone; the person accepts in the app and signs in. */
+async function teamJourney(origin:string,binding:Binding,bearer:string){
+ const smtp=await fakeInvitationSmtp();
+ try{
+  rs.spyOn(runtimeConfig,'workspaceRuntimeEnvironment').mockResolvedValue({...smtp.env,FUEL_PORTAL_ORIGIN:origin});
+  const owner=(path:string,body?:unknown)=>new Request(origin+'/api/mobile/v1/'+path,body===undefined?{headers:{authorization:'Bearer '+bearer}}:{method:'POST',headers:{authorization:'Bearer '+bearer,'content-type':'application/json'},body:JSON.stringify(body)});
+  const at=<T,>(work:()=>Promise<T>)=>withWorkspaceBinding(binding,work);
+  const team=await read(await at(()=>teamRoute(owner('owner/team'))));
+  expect(team).toMatchObject({status:200,body:{state:'ready',people:[{id:'MARISOL',role:'OWNER',active:true}],locations:[{name:'Main Street'}]}});
+  const locationId=(team.body.locations as {id:string}[])[0].id;
+  const add={operationId:randomUUID(),employee:{id:'1',firstName:'Rosa',lastName:'Fictional',phone:'787-555-0123',email:'rosa@example.invalid',role:'EMPLOYEE',locationId,positionIds:[]}};
+  expect(await read(await at(()=>addRoute(owner('owner/team',add))))).toMatchObject({status:200,body:{state:'done',employeeId:'1'}});
+  // A lost reply: the same operation replays its receipt and adds no one.
+  expect(await read(await at(()=>addRoute(owner('owner/team',add))))).toMatchObject({status:200,body:{state:'done',employeeId:'1'}});
+  // The same Employee ID again is refused by name.
+  expect(await read(await at(()=>addRoute(owner('owner/team',{...add,operationId:randomUUID(),employee:{...add.employee,email:'other@example.invalid'}}))))).toMatchObject({status:400,body:{state:'invalid',reason:'id_or_email_in_use'}});
+  // A Manager can't be added from the phone, because the app doesn't serve that role.
+  expect((await at(()=>addRoute(owner('owner/team',{...add,operationId:randomUUID(),employee:{...add.employee,id:'2',role:'MANAGER'}})))).status).toBe(400);
+  const listed=await read(await at(()=>teamRoute(owner('owner/team'))));
+  expect((listed.body.people as {id:string}[]).map(p=>p.id).sort()).toEqual(['1','MARISOL']);
+
+  const person=await read(await at(()=>personRoute(owner('owner/team/1'),{params:Promise.resolve({employeeId:'1'})})));
+  expect(person).toMatchObject({status:200,body:{state:'ready',person:{id:'1',firstName:'Rosa',locationName:'Main Street'},invitation:{state:'ready',eligibility:'INVITABLE',canSend:true,current:null}}});
+  const inv=person.body.invitation as {employeeVersion:string;revision:number};
+  const issue={action:'ISSUE',operationId:randomUUID(),expectedEmployeeVersion:inv.employeeVersion,expectedInvitationRevision:inv.revision};
+  const sent=await read(await at(()=>invitationRoute(owner('owner/team/1/invitation',issue),{params:Promise.resolve({employeeId:'1'})})));
+  expect(sent).toMatchObject({status:200,body:{state:'done',action:'sent',delivery:'sent'}});
+  expect(smtp.messages).toHaveLength(1);
+  // Replaying the same tap sends no second email.
+  expect((await read(await at(()=>invitationRoute(owner('owner/team/1/invitation',issue),{params:Promise.resolve({employeeId:'1'})})))).body.state).toBe('done');
+  expect(smtp.messages).toHaveLength(1);
+  const after=await read(await at(()=>personRoute(owner('owner/team/1'),{params:Promise.resolve({employeeId:'1'})})));
+  expect(after.body.invitation).toMatchObject({current:{state:'ISSUED'},canCancel:true});
+
+  // The person pastes the link from the email into the app and chooses a password there.
+  const body=smtp.messages[0].replace(/=\r\n/g,'').replace(/=3D/g,'=');
+  const link=new RegExp(origin.replace(/[.]/g,'\\.')+'/activate#proof=([A-Za-z0-9._-]+)').exec(body);
+  expect(link).not.toBeNull();
+  const proof=decodeURIComponent(link![1]);
+  const activate=(password:string)=>at(()=>activationRoute(new Request(origin+'/api/mobile/v1/auth/activation',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({proof,password})})));
+  expect(await read(await activate('short'))).toMatchObject({status:400,body:{state:'invalid',passwordReason:'too_short'}});
+  const password='Fictional Rosa passphrase 456!';
+  expect(await read(await activate(password))).toMatchObject({status:200,body:{state:'activated',employeeId:'1'}});
+  // The link works once.
+  expect((await read(await activate(password))).body.state).toBe('invalid');
+  const signIn=await read(await at(()=>signInRoute(post(origin,'auth/sign-in',{employeeId:'1',password}))));
+  expect(signIn).toMatchObject({status:200,body:{state:'signed_in',employee:{id:'1',role:'EMPLOYEE'}}});
+  const me=await read(await at(()=>employeeMeRoute(new Request(origin+'/api/mobile/v1/employee/me',{headers:{authorization:'Bearer '+(signIn.body.token as string)}}))));
+  expect(me.status).toBe(200);
+  // An Employee's session can't read the Owner's Team.
+  expect((await at(()=>teamRoute(new Request(origin+'/api/mobile/v1/owner/team',{headers:{authorization:'Bearer '+(signIn.body.token as string)}})))).status).toBe(403);
+ }finally{rs.restoreAllMocks();await smtp.close();}
+}

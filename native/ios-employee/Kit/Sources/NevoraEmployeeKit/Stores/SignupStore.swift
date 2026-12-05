@@ -306,7 +306,7 @@ public final class SignupStore {
         return nil
     }
 
-    static func plausibleEmail(_ value: String) -> Bool {
+    nonisolated static func plausibleEmail(_ value: String) -> Bool {
         let parts = value.split(separator: "@", omittingEmptySubsequences: false)
         return value.count <= 254 && parts.count == 2 && !parts[0].isEmpty && parts[1].contains(".") && !parts[1].hasPrefix(".")
             && !parts[1].hasSuffix(".") && !value.contains(where: \.isWhitespace)

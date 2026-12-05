@@ -23,7 +23,12 @@ struct SignInView: View {
     @State private var refusals = 0
     @State private var forgot = false
     @State private var idHelp = false
+    @State private var settingUp = false
+    @State private var replacing: Replacement?
     @State private var reading: LegalDocument.Slug?
+
+    /// A temporary password to replace: who, and the one-time code the server issued for it.
+    struct Replacement: Identifiable { let employeeId: String; let code: String; var id: String { code } }
 
     enum Field: Hashable { case workplace, id, password }
 
@@ -70,6 +75,16 @@ struct SignInView: View {
         }
         .sheet(isPresented: $forgot) { ForgotPasswordView(employeeId: employeeId) }
         .sheet(isPresented: $idHelp) { EmployeeIDHelpView() }
+        .sheet(isPresented: $settingUp, onDismiss: { workplace = app.client.workplace }) { SetUpAccountView() }
+        .sheet(item: $replacing) { replacement in
+            ReplacePasswordView(employeeId: replacement.employeeId, code: replacement.code) { signedIn in
+                password = ""
+                if !signedIn {
+                    show(Message(text: "Your password is set", detail: "Sign in with your new password.", tone: .done))
+                    focus = .password
+                }
+            }
+        }
         .fullScreenCover(isPresented: $trial, onDismiss: pickUpSignup) { SignupView() }
         .onAppear(perform: pickUpSignup)
     }
@@ -198,6 +213,10 @@ struct SignInView: View {
                 .font(NV.Font.bodySmallStrong)
                 .frame(minHeight: NV.target)
                 .accessibilityIdentifier("signIn.idHelp")
+            Button("Got an invitation? Set up your account") { settingUp = true }
+                .font(NV.Font.bodySmallStrong)
+                .frame(minHeight: NV.target)
+                .accessibilityIdentifier("signIn.setUp")
             if app.client.usesWorkplaces {
                 Button(signup.isUnderway && signup.progress.step != .signIn ? "Continue setting up your company" : "New to NEVORA? Start a free trial") { trial = true }
                     .font(NV.Font.bodySmallStrong)
@@ -267,7 +286,10 @@ struct SignInView: View {
             case .invalid: show(Message(text: "Employee ID or password is incorrect.", tone: .stop))
             case .busy: show(Message(text: "Too many attempts", detail: "Try again in 15 minutes, or reset your password.", tone: .wait, webPath: "/forgot-access", webLabel: "Reset password"))
             case .deleting: show(Message(text: "This account is being deleted", detail: "It can’t sign in. For help, email support@thevelani.com with your reference.", tone: .stop))
-            case .passwordSetupRequired: show(Message(text: "Set your password on the web first", detail: "Then sign in here.", tone: .info, webPath: "/login", webLabel: "Open NEVORA on the web"))
+            case .passwordSetupRequired(let code?):
+                replacing = Replacement(employeeId: employeeId.trimmingCharacters(in: .whitespaces), code: code)
+            case .passwordSetupRequired(nil):
+                show(Message(text: "Your password needs to be set", detail: "Ask your Owner to send you an invitation, then use Set up your account below.", tone: .info))
             case .roleUnsupported: show(Message(text: "Managers use NEVORA on the web", detail: "This app is for owners and employees.", tone: .info, webPath: "/login", webLabel: "Open NEVORA on the web"))
             case nil: show(Message(text: "Sign-in didn’t go through", detail: "Check your connection and try again.", tone: .wait))
             }
@@ -370,7 +392,7 @@ struct EmployeeIDHelpView: View {
         SheetScaffold(title: Text("Find your Employee ID"), close: { dismiss() }) {
             VStack(alignment: .leading, spacing: 12) {
                 Text("You get your Employee ID when you set up your account. If you don’t have it, ask your manager or Owner.")
-                Text("If you haven’t set up your account yet, open your invitation first. Your ID appears when you finish.")
+                Text("If you haven’t set up your account yet, use the invitation email from your Owner with Set up your account. Your ID appears when you finish.")
                 if app.client.usesWorkplaces {
                     Text("Your employer also gives you the workplace address to enter above your Employee ID.")
                 }

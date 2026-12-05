@@ -8,10 +8,11 @@ export const NATIVE_PREFIX = '/api/mobile/v1/';
 const SEGMENT = '[A-Za-z0-9_-]+';
 const rule = (method: 'GET' | 'POST', path: string) => ({ method, pattern: new RegExp(`^${NATIVE_PREFIX}${path}$`) });
 
-/** Public routes that never depend on a company's billing: signing in and out, password recovery, the policy pages,
+/** Public routes that never depend on a company's billing: signing in and out, password recovery, accepting an
+ * invitation, the policy pages,
  * company discovery, signup, and the signed-out deletion check. */
 const PUBLIC = [
-  rule('POST', 'auth/sign-in'), rule('POST', 'auth/sign-out'), rule('POST', 'auth/recovery'), rule('POST', 'auth/reset'),
+  rule('POST', 'auth/sign-in'), rule('POST', 'auth/sign-out'), rule('POST', 'auth/recovery'), rule('POST', 'auth/reset'), rule('POST', 'auth/activation'),
   rule('GET', `legal/${SEGMENT}`), rule('POST', 'workspaces/resolve'), rule('POST', 'account/deletion/check'),
   rule('GET', 'signup'), rule('GET', 'signup/current'), rule('POST', `signup/${SEGMENT}`), rule('GET', `signup/operations/${SEGMENT}`),
 ];

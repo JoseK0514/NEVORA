@@ -112,7 +112,7 @@ struct ForgotPasswordView: View {
             VStack(alignment: .leading, spacing: 14) {
                 Text("In the email, press and hold the link, choose Copy Link, then come back and paste it here.")
                     .font(NV.Font.body).foregroundStyle(NV.Color.ink).fixedSize(horizontal: false, vertical: true)
-                PasteButton(supportedContentTypes: [.url, .plainText]) { providers in Task { await pasted(providers) } }
+                PasteButton(payloadType: String.self) { texts in Task { await pasted(texts) } }
                     .buttonBorderShape(.capsule).tint(NV.Color.teal).labelStyle(.titleAndIcon)
                     .frame(maxWidth: .infinity)
                     .accessibilityIdentifier("forgot.paste")
@@ -132,13 +132,11 @@ struct ForgotPasswordView: View {
         }
     }
 
-    private func pasted(_ providers: [NSItemProvider]) async {
-        for provider in providers {
-            if let url = try? await provider.loadItem(forTypeIdentifier: UTType.url.identifier) as? URL { return useLink(url.absoluteString) }
-            if let data = try? await provider.loadItem(forTypeIdentifier: UTType.plainText.identifier) as? Data, let text = String(data: data, encoding: .utf8) { return useLink(text) }
-            if let text = try? await provider.loadItem(forTypeIdentifier: UTType.plainText.identifier) as? String { return useLink(text) }
+    @MainActor private func pasted(_ texts: [String]) async {
+        guard let text = texts.first(where: { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else {
+            return show(String(localized: "That isn’t the reset link. Copy the link from the email and try again."))
         }
-        show(String(localized: "That isn’t the reset link. Copy the link from the email and try again."))
+        useLink(text)
     }
 
     private func useLink(_ text: String) {

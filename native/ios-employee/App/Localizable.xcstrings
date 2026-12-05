@@ -341,6 +341,16 @@
         }
       }
     },
+    "A location or position changed. Check your choices and try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambió una localidad o un puesto. Revisa lo que elegiste e inténtalo de nuevo."
+          }
+        }
+      }
+    },
     "A shift or part of one that didn’t get recorded": {
       "localizations": {
         "es": {
@@ -401,12 +411,32 @@
         }
       }
     },
+    "Account set up": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuenta configurada"
+          }
+        }
+      }
+    },
     "Add a few words about what happened.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Escribe unas palabras sobre lo que pasó."
+          }
+        }
+      }
+    },
+    "Add a person": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir una persona"
           }
         }
       }
@@ -441,12 +471,12 @@
         }
       }
     },
-    "Add people on the web": {
+    "Add person": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Añade personas en la web"
+            "value": "Añadir persona"
           }
         }
       }
@@ -457,6 +487,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Añade a las personas que trabajan contigo. Así puedes darles turnos, y entran aquí con su propio ID de empleado."
+          }
+        }
+      }
+    },
+    "Add your first person": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir tu primera persona"
           }
         }
       }
@@ -507,6 +547,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ya lo pediste"
+          }
+        }
+      }
+    },
+    "An invitation goes to their email, so they need one first.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La invitación llega a su correo, así que primero necesita uno."
           }
         }
       }
@@ -607,6 +657,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pídele al dueño que lo renueve. Tus registros se guardan y todavía puedes administrar tu cuenta aquí."
+          }
+        }
+      }
+    },
+    "Ask your Owner to send you an invitation, then use Set up your account below.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pídele al dueño que te envíe una invitación y luego usa Configura tu cuenta, más abajo."
           }
         }
       }
@@ -757,6 +817,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cancelar"
+          }
+        }
+      }
+    },
+    "Cancel invitation": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelar invitación"
+          }
+        }
+      }
+    },
+    "Cancel the invitation?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Cancelar la invitación?"
           }
         }
       }
@@ -981,12 +1061,32 @@
         }
       }
     },
+    "Choose a location": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige una localidad"
+          }
+        }
+      }
+    },
     "Choose a location.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Elige una localidad."
+          }
+        }
+      }
+    },
+    "Choose a password": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige una contraseña"
           }
         }
       }
@@ -1041,6 +1141,16 @@
         }
       }
     },
+    "Choose your password": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige tu contraseña"
+          }
+        }
+      }
+    },
     "Clock in or out": {
       "localizations": {
         "es": {
@@ -1077,6 +1187,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cerrar"
+          }
+        }
+      }
+    },
+    "Close this and sign in with the temporary password again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cierra esto e inicia sesión otra vez con la contraseña temporal."
           }
         }
       }
@@ -1187,6 +1307,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Conéctate para ver tus solicitudes."
+          }
+        }
+      }
+    },
+    "Connect to see your team.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conéctate para ver tu equipo."
           }
         }
       }
@@ -1501,6 +1631,26 @@
         }
       }
     },
+    "Email (optional)": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Correo (opcional)"
+          }
+        }
+      }
+    },
+    "Email isn’t ready yet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El correo aún no está listo"
+          }
+        }
+      }
+    },
     "Email me a link": {
       "localizations": {
         "es": {
@@ -1547,6 +1697,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Escribe a support@thevelani.com y te ayudamos a terminar."
+          }
+        }
+      }
+    },
+    "Employee": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empleado"
           }
         }
       }
@@ -1641,6 +1801,16 @@
         }
       }
     },
+    "Enter a valid email, or leave it empty": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe un correo válido o déjalo vacío"
+          }
+        }
+      }
+    },
     "Enter a workplace address": {
       "localizations": {
         "es": {
@@ -1661,12 +1831,42 @@
         }
       }
     },
+    "Enter an Employee ID without spaces": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe un ID de empleado sin espacios"
+          }
+        }
+      }
+    },
     "Enter the email on your account.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Escribe el correo de tu cuenta."
+          }
+        }
+      }
+    },
+    "Enter their first name": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe su nombre"
+          }
+        }
+      }
+    },
+    "Enter their last name": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe su apellido"
           }
         }
       }
@@ -1901,12 +2101,12 @@
         }
       }
     },
-    "For now, manage schedules and your team on the web. Each opens in Safari.": {
+    "For now, build and publish the schedule on the web. It opens in Safari.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Por ahora, maneja los horarios y tu equipo en la web. Cada uno se abre en Safari."
+            "value": "Por ahora, prepara y publica el horario en la web. Se abre en Safari."
           }
         }
       }
@@ -1967,6 +2167,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ir a iniciar sesión"
+          }
+        }
+      }
+    },
+    "Got an invitation? Set up your account": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Recibiste una invitación? Configura tu cuenta"
           }
         }
       }
@@ -2111,6 +2321,16 @@
         }
       }
     },
+    "ID %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ID %@"
+          }
+        }
+      }
+    },
     "If the details match an active account, we’ve sent a link.": {
       "localizations": {
         "es": {
@@ -2121,12 +2341,12 @@
         }
       }
     },
-    "If you haven’t set up your account yet, open your invitation first. Your ID appears when you finish.": {
+    "If you haven’t set up your account yet, use the invitation email from your Owner with Set up your account. Your ID appears when you finish.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Si aún no has configurado tu cuenta, abre primero tu invitación. Tu ID aparece cuando terminas."
+            "value": "Si aún no has configurado tu cuenta, usa el correo de invitación del dueño con Configura tu cuenta. Tu ID aparece cuando terminas."
           }
         }
       }
@@ -2181,6 +2401,56 @@
         }
       }
     },
+    "Invitation canceled.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invitación cancelada."
+          }
+        }
+      }
+    },
+    "Invitation canceled. The link no longer works.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invitación cancelada. El enlace ya no funciona."
+          }
+        }
+      }
+    },
+    "Invitation link": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enlace de invitación"
+          }
+        }
+      }
+    },
+    "Invitation sent to %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invitación enviada a %@"
+          }
+        }
+      }
+    },
+    "Invitation sent.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invitación enviada."
+          }
+        }
+      }
+    },
     "It can’t sign in. For help, email support@thevelani.com with your reference.": {
       "localizations": {
         "es": {
@@ -2211,12 +2481,52 @@
         }
       }
     },
+    "It works for a limited time. If it expired, ask your Owner to send a new one.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Funciona por tiempo limitado. Si venció, pídele al dueño que te envíe otra."
+          }
+        }
+      }
+    },
+    "Its link no longer works.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Su enlace ya no funciona."
+          }
+        }
+      }
+    },
+    "Its link no longer works. Send a new one to %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Su enlace ya no funciona. Envía otra a %@."
+          }
+        }
+      }
+    },
     "It’s too close to the shift to change it here. Call your manager.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Falta muy poco para el turno para cambiarlo aquí. Llama a tu gerente."
+          }
+        }
+      }
+    },
+    "Keep it": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dejarla"
           }
         }
       }
@@ -2401,12 +2711,12 @@
         }
       }
     },
-    "Manage on the web": {
+    "Manager": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Administra en la web"
+            "value": "Gerente"
           }
         }
       }
@@ -2467,6 +2777,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Más"
+          }
+        }
+      }
+    },
+    "NEVORA can’t send invitations for your company right now. Try again later.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA no puede enviar invitaciones para tu compañía ahora mismo. Inténtalo más tarde."
+          }
+        }
+      }
+    },
+    "NEVORA couldn’t accept these details. Check each one and try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA no pudo aceptar estos datos. Revisa cada uno e inténtalo de nuevo."
           }
         }
       }
@@ -2661,6 +2991,36 @@
         }
       }
     },
+    "No email on file": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No tiene correo registrado"
+          }
+        }
+      }
+    },
+    "No longer active": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya no están activos"
+          }
+        }
+      }
+    },
+    "No one else yet. Add the people who work for you, and they sign in here with their own Employee ID.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todavía no hay nadie más. Añade a las personas que trabajan contigo e inician sesión aquí con su propio ID de empleado."
+          }
+        }
+      }
+    },
     "No one is clocked in right now.": {
       "localizations": {
         "es": {
@@ -2721,6 +3081,16 @@
         }
       }
     },
+    "Not active": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No activo"
+          }
+        }
+      }
+    },
     "Not approved": {
       "localizations": {
         "es": {
@@ -2777,6 +3147,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No estás en turno. No hay tiempo registrado hoy."
+          }
+        }
+      }
+    },
+    "Not invited yet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aún sin invitación"
           }
         }
       }
@@ -2951,6 +3331,16 @@
         }
       }
     },
+    "On the web": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En la web"
+          }
+        }
+      }
+    },
     "One of these shifts changed. Close and open it again.": {
       "localizations": {
         "es": {
@@ -2967,6 +3357,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Una semana"
+          }
+        }
+      }
+    },
+    "Only the Owner can add people.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo el dueño puede añadir personas."
           }
         }
       }
@@ -3061,6 +3461,16 @@
         }
       }
     },
+    "Owner": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dueño"
+          }
+        }
+      }
+    },
     "Owner · %@": {
       "localizations": {
         "es": {
@@ -3131,12 +3541,32 @@
         }
       }
     },
-    "People, roles and locations": {
+    "People": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Personas, roles y localidades"
+            "value": "Personas"
+          }
+        }
+      }
+    },
+    "People and sign-in invitations": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personas e invitaciones para entrar"
+          }
+        }
+      }
+    },
+    "People who aren’t active can’t get an invitation.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las personas que no están activas no pueden recibir una invitación."
           }
         }
       }
@@ -3187,6 +3617,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lo tomaste. Tu gerente lo confirmará."
+          }
+        }
+      }
+    },
+    "Positions": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puestos"
+          }
+        }
+      }
+    },
+    "Positions (optional)": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puestos (opcional)"
           }
         }
       }
@@ -3471,6 +3921,16 @@
         }
       }
     },
+    "Save and sign in": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar e iniciar sesión"
+          }
+        }
+      }
+    },
     "Save as unavailable": {
       "localizations": {
         "es": {
@@ -3551,6 +4011,16 @@
         }
       }
     },
+    "Send again": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar otra vez"
+          }
+        }
+      }
+    },
     "Send another email": {
       "localizations": {
         "es": {
@@ -3587,6 +4057,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Enviar para revisión"
+          }
+        }
+      }
+    },
+    "Send invitation": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar invitación"
+          }
+        }
+      }
+    },
+    "Send it again. If it keeps failing, check the address %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envíala otra vez. Si sigue fallando, revisa la dirección %@."
           }
         }
       }
@@ -3661,12 +4151,22 @@
         }
       }
     },
-    "Set your password on the web first": {
+    "Set password and sign in": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Primero crea tu contraseña en la web"
+            "value": "Guardar contraseña e iniciar sesión"
+          }
+        }
+      }
+    },
+    "Set up your account": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configura tu cuenta"
           }
         }
       }
@@ -3871,6 +4371,16 @@
         }
       }
     },
+    "Sign in with your new password.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inicia sesión con tu nueva contraseña."
+          }
+        }
+      }
+    },
     "Sign out": {
       "localizations": {
         "es": {
@@ -3897,6 +4407,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No se pudo iniciar sesión"
+          }
+        }
+      }
+    },
+    "Sign-in invitation": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invitación para entrar"
           }
         }
       }
@@ -4101,6 +4621,26 @@
         }
       }
     },
+    "Team didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El equipo no cargó."
+          }
+        }
+      }
+    },
+    "Team didn’t refresh.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El equipo no se actualizó."
+          }
+        }
+      }
+    },
     "Teammate": {
       "localizations": {
         "es": {
@@ -4141,6 +4681,16 @@
         }
       }
     },
+    "That Employee ID or email already belongs to someone at your company.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ese ID de empleado o ese correo ya es de alguien en tu compañía."
+          }
+        }
+      }
+    },
     "That address is in use. Try another.": {
       "localizations": {
         "es": {
@@ -4177,6 +4727,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No se guardó. Inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "That isn’t the invitation link. Copy the link from the email and try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ese no es el enlace de la invitación. Copia el enlace del correo e inténtalo de nuevo."
           }
         }
       }
@@ -4281,6 +4841,16 @@
         }
       }
     },
+    "The email didn’t go out": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El correo no salió"
+          }
+        }
+      }
+    },
     "The end needs to be after the start.": {
       "localizations": {
         "es": {
@@ -4291,12 +4861,92 @@
         }
       }
     },
+    "The invitation changed. Check it, then try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La invitación cambió. Revísala e inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "The invitation didn’t go out. Try again in a moment.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La invitación no salió. Inténtalo de nuevo en un momento."
+          }
+        }
+      }
+    },
+    "The invitation expired": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La invitación venció"
+          }
+        }
+      }
+    },
+    "The invitation is ready, but we couldn’t confirm the email went out. Send it again in a moment.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La invitación está lista, pero no pudimos confirmar que el correo salió. Envíala otra vez en un momento."
+          }
+        }
+      }
+    },
+    "The invitation was canceled": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La invitación se canceló"
+          }
+        }
+      }
+    },
+    "The invitation wasn’t canceled. Try again in a moment.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La invitación no se canceló. Inténtalo de nuevo en un momento."
+          }
+        }
+      }
+    },
+    "The link in the email stops working. You can send a new one later.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El enlace del correo deja de funcionar. Puedes enviar otra más tarde."
+          }
+        }
+      }
+    },
     "The link works for 15 minutes. Check your spam folder too.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "El enlace funciona por 15 minutos. Revisa también la carpeta de spam."
+          }
+        }
+      }
+    },
+    "The link works until %@. They open it on their phone and choose Set up your account in NEVORA.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antes del %@, la persona abre el enlace en su teléfono y elige Configura tu cuenta en NEVORA."
           }
         }
       }
@@ -4321,6 +4971,16 @@
         }
       }
     },
+    "Their details changed. Check them, then send again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sus datos cambiaron. Revísalos y envía otra vez."
+          }
+        }
+      }
+    },
     "Their note": {
       "localizations": {
         "es": {
@@ -4337,16 +4997,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Su razón"
-          }
-        }
-      }
-    },
-    "Then sign in here.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Luego inicia sesión aquí."
           }
         }
       }
@@ -4387,6 +5037,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Estas no cargaron."
+          }
+        }
+      }
+    },
+    "They join as an Employee and use this app with their own Employee ID.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entrará como empleado y usará esta app con su propio ID de empleado."
+          }
+        }
+      }
+    },
+    "They sign in with Employee ID %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta persona inicia sesión con el ID de empleado %@."
+          }
+        }
+      }
+    },
+    "They sign in with this. Letters and numbers, no spaces.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo usa para iniciar sesión. Letras y números, sin espacios."
+          }
+        }
+      }
+    },
+    "They weren’t added. Try again in a moment.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se añadió. Inténtalo de nuevo en un momento."
           }
         }
       }
@@ -4461,6 +5151,26 @@
         }
       }
     },
+    "This didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esto no cargó."
+          }
+        }
+      }
+    },
+    "This didn’t refresh.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esto no se actualizó."
+          }
+        }
+      }
+    },
     "This document is in English.": {
       "localizations": {
         "es": {
@@ -4487,6 +5197,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Esta corrección necesita otra persona que la revise. Pregúntale a tu gerente."
+          }
+        }
+      }
+    },
+    "This invitation expired, was canceled or was already used. Ask your Owner to send a new one. If you already set your password, sign in.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta invitación venció, se canceló o ya se usó. Pídele al dueño que te envíe otra. Si ya pusiste tu contraseña, inicia sesión."
+          }
+        }
+      }
+    },
+    "This is your account": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta es tu cuenta"
           }
         }
       }
@@ -4527,6 +5257,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Esta página no cargó."
+          }
+        }
+      }
+    },
+    "This person isn’t at your company.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta persona no está en tu compañía."
           }
         }
       }
@@ -4657,6 +5397,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Este registro venció."
+          }
+        }
+      }
+    },
+    "This step timed out": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este paso caducó"
           }
         }
       }
@@ -4837,6 +5587,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Demasiados intentos. Inténtalo de nuevo en 15 minutos."
+          }
+        }
+      }
+    },
+    "Too many changes for now. Try again in a minute.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demasiados cambios por ahora. Inténtalo de nuevo en un minuto."
+          }
+        }
+      }
+    },
+    "Too many invitations for now. Try again in %lld minutes.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demasiadas invitaciones por ahora. Inténtalo de nuevo en %lld minutos."
+          }
+        }
+      }
+    },
+    "Too many invitations for now. Try again in a minute.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demasiadas invitaciones por ahora. Inténtalo de nuevo en un minuto."
           }
         }
       }
@@ -5101,6 +5881,26 @@
         }
       }
     },
+    "We couldn’t confirm it was canceled. Pull down to check.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos confirmar que se canceló. Desliza hacia abajo para verificar."
+          }
+        }
+      }
+    },
+    "We couldn’t confirm it was sent. Pull down to check before sending again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos confirmar que se envió. Desliza hacia abajo para verificar antes de enviar otra vez."
+          }
+        }
+      }
+    },
     "We couldn’t confirm it was sent. Send again: it won’t be sent twice.": {
       "localizations": {
         "es": {
@@ -5141,12 +5941,42 @@
         }
       }
     },
+    "We couldn’t confirm the change. Try signing in with your new password.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos confirmar el cambio. Intenta iniciar sesión con tu nueva contraseña."
+          }
+        }
+      }
+    },
+    "We couldn’t confirm they were added. Tap Add person again; they won’t be added twice.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos confirmar que se añadió. Toca Añadir persona otra vez; no se añadirá dos veces."
+          }
+        }
+      }
+    },
     "We couldn’t confirm yet. Try again.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Todavía no pudimos confirmar. Inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "We couldn’t confirm your password. Try signing in with it before asking for a new invitation.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos confirmar tu contraseña. Intenta iniciar sesión con ella antes de pedir otra invitación."
           }
         }
       }
@@ -5167,6 +5997,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No encontramos ese lugar de trabajo"
+          }
+        }
+      }
+    },
+    "We couldn’t read the invitation.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos leer la invitación."
           }
         }
       }
@@ -5197,6 +6037,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Borramos tu cuenta y la información vinculada, como tu perfil y tus datos para iniciar sesión."
+          }
+        }
+      }
+    },
+    "We email a link to %@. They choose a password in this app and see their Employee ID.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviamos un enlace a %@. La persona elige una contraseña en esta app y ve su ID de empleado."
+          }
+        }
+      }
+    },
+    "We send their sign-in invitation here.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aquí enviamos su invitación para entrar."
           }
         }
       }
@@ -5481,12 +6341,52 @@
         }
       }
     },
+    "You signed in with a temporary password. Choose your own to continue.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entraste con una contraseña temporal. Elige la tuya para continuar."
+          }
+        }
+      }
+    },
     "You, the Owner": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Tú, el dueño"
+          }
+        }
+      }
+    },
+    "Your Employee ID": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu ID de empleado"
+          }
+        }
+      }
+    },
+    "Your Owner sends the invitation by email.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El dueño te envía la invitación por correo."
+          }
+        }
+      }
+    },
+    "Your account is ready": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu cuenta está lista"
           }
         }
       }
@@ -5517,6 +6417,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tu empresa"
+          }
+        }
+      }
+    },
+    "Your company has no active location, so no one can be added yet.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu compañía no tiene una localidad activa, así que todavía no se puede añadir a nadie."
           }
         }
       }
@@ -5677,6 +6587,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tu contraseña está lista"
+          }
+        }
+      }
+    },
+    "Your password is set. Sign in with your Employee ID and the password you chose.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu contraseña está lista. Inicia sesión con tu ID de empleado y la contraseña que elegiste."
+          }
+        }
+      }
+    },
+    "Your password needs to be set": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falta poner tu contraseña"
           }
         }
       }
@@ -5881,6 +6811,16 @@
         }
       }
     },
+    "You’re already signed in.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya iniciaste sesión."
+          }
+        }
+      }
+    },
     "You’re offline.": {
       "localizations": {
         "es": {
@@ -5931,6 +6871,16 @@
         }
       }
     },
+    "You’re offline. They weren’t added.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estás sin conexión. No se añadió."
+          }
+        }
+      }
+    },
     "You’re offline. Try again when you’re back online.": {
       "localizations": {
         "es": {
@@ -5947,6 +6897,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No tienes conexión. Tu contraseña no cambió."
+          }
+        }
+      }
+    },
+    "You’re offline. Your password wasn’t set.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estás sin conexión. Tu contraseña no se guardó."
           }
         }
       }

@@ -144,7 +144,7 @@ public actor APIClient {
 
     public func signIn(employeeId: String, password: String) async throws -> SignInOutcome {
         struct Body: Encodable { let employeeId: String; let password: String }
-        struct Reply: Decodable { let state: String; let token: String?; let expiresAt: Date?; let employee: SignedInEmployee? }
+        struct Reply: Decodable { let state: String; let token: String?; let expiresAt: Date?; let employee: SignedInEmployee?; let replacementProof: String? }
         let (data, status) = try await perform("api/mobile/v1/auth/sign-in", method: "POST", body: Body(employeeId: employeeId, password: password), authorized: false)
         let reply = try? JSONDecoder.nevora.decode(Reply.self, from: data)
         switch (status, reply?.state) {
@@ -162,7 +162,7 @@ public actor APIClient {
         case (_, "invalid"): return .invalid
         case (_, "busy"): return .busy
         case (_, "deleting"): return .deleting
-        case (_, "password_setup_required"): return .passwordSetupRequired
+        case (_, "password_setup_required"): return .passwordSetupRequired(replacementCode: reply?.replacementProof)
         case (_, "role_unsupported"): return .roleUnsupported
         default: throw Self.error(status: status, data: data)
         }

@@ -110,6 +110,38 @@ no card or charge is involved.
   fallback works without it); the web `/onboarding/verify` page should offer Copy link on a phone; the release
   portal domain value for company hosting. Reduced motion and VoiceOver are not yet checked on these screens.
 
+### Team and employee activation in the app (implemented, verified locally)
+
+Jose asked for everything in the app, with no web handoff, starting with Team and then activation. Source: branch
+`claude/ios-employee-swiftui`, the commit after debc5d42a. Environment: local only (owned loopback Postgres for the
+integration suite, the local fictional stub API on 127.0.0.1:4610 and :4611, iPhone 17 simulator). Nothing is
+deployed, and invitation emails went only to the stub log.
+
+- Server: `GET/POST /api/mobile/v1/owner/team`, `GET owner/team/{employeeId}`, `POST
+  owner/team/{employeeId}/invitation` to send or cancel (version-checked, rate limited, masked email) and the public
+  `POST /api/mobile/v1/auth/activation` over the existing web invitation and password services. Sign-in now returns
+  `password_setup_required` with a replacement proof for a temporary password, so the person chooses their own in the
+  app. The app adds Employees only, because the native app serves Owners and Employees.
+- App: Team roster (People, No longer active), Add person (field errors, focus on the first problem, ID suggested,
+  location and positions), person page (invitation state: none, sent with expiry, failed, canceled, expired, account
+  set up, not eligible; Send, Send again, Cancel with confirmation). Sign-in gains "Got an invitation? Set up your
+  account": paste the link, choose a password, sign in. A temporary password leads to "Choose your password" and then
+  sign-in. The Team row on Owner Home replaces the web card; "On the web" keeps only Schedule.
+- Tests: Kit 67 (13 new). Backend unit `team.test.ts`, `activation.test.ts`, `session.server.test.ts` 12. Owned-Postgres
+  suite `native-signup` 2, now with a Team journey (add, invite, activate, sign in). `tsc` and `oxlint` clean; strings
+  700 keys, 0 problems.
+- Simulator evidence, English and Spanish (fictional, stub API), in
+  `/Users/josek0514/.codex/nevora-evidence/20261126-first-release-ui/claude-audit/ios-team-activation-20261205/`:
+  roster, add person empty, field errors and filled, new person, invitation sent, cancel confirmation, canceled, set
+  up (paste, not a link, password, used link), activated and signed in, temporary password replaced and signed in.
+  Two Spanish strings were corrected after capture and checked in the catalog only: the expiry line no longer ends in
+  "p. m.." and the set-up status now says "Esta persona inicia sesión…".
+- Known limit: the system Paste button keeps its fixed size (about 34 pt) and ignores size modifiers; the link field
+  under it is the full-size alternative.
+- Still open: edit a person, add an email to someone without one, and deactivate (Team phase B); Schedule, Clocker
+  setup and Owner request history still point to the web; the Managers message on sign-in; universal links (Apple team
+  ID). Large text, VoiceOver and Reduce Motion are not yet checked on these screens.
+
 Release sequence: local verification (done) → Codex independent verification → hosted QA on a Vercel Preview with a
 capped Neon budget (cap and cost reported to Jose first) → Development acceptance → Jose's approval before any main
 merge or production promotion.

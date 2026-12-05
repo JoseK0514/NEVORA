@@ -3,17 +3,18 @@ import NevoraEmployeeKit
 
 enum OwnerTab: Hashable, CaseIterable { case home, requests, more }
 
-/// Owner tabs: Home (Today), Requests and More. Schedule and Team stay on NEVORA on the web for now.
+/// Owner tabs: Home (Today and Team), Requests and More. Building the schedule stays on NEVORA on the web for now.
 struct OwnerTabs: View {
     let owner: OwnerMe
     @Environment(AppModel.self) private var app
     @State private var tab: OwnerTab = .home
     @State private var store: OwnerStore?
+    @State private var team: TeamStore?
     @State private var turn = PageTurn()
 
     var body: some View {
         TabView(selection: $tab) {
-            NavigationStack { if let store { OwnerHomeView(owner: owner, store: store, tab: $tab) } }
+            NavigationStack { if let store, let team { OwnerHomeView(owner: owner, store: store, team: team, tab: $tab) } }
                 .tabItem { tabLabel("Home", icon: "house", selected: tab == .home) }
                 .tag(OwnerTab.home)
             NavigationStack { if let store { OwnerRequestsView(store: store) } }
@@ -24,7 +25,10 @@ struct OwnerTabs: View {
                 .tabItem { tabLabel("More", icon: "more", selected: tab == .more) }
                 .tag(OwnerTab.more)
         }
-        .onAppear { if store == nil { store = OwnerStore(app: app) } }
+        .onAppear {
+            if store == nil { store = OwnerStore(app: app) }
+            if team == nil { team = TeamStore(app: app) }
+        }
         .environment(\.pageTurn, turn)
         .onChange(of: tab) { old, new in
             let order = OwnerTab.allCases
@@ -37,11 +41,12 @@ struct OwnerTabs: View {
     }
 }
 
-/// Owner Home: Today at a glance (who is working, who missed a clock-in, what waits on you), then the company and the
-/// pages that stay on NEVORA on the web. Today is read-only; punches stay on the Clocker.
+/// Owner Home: Today at a glance (who is working, who missed a clock-in, what waits on you), then the company and its
+/// Team, and the schedule, which stays on NEVORA on the web for now. Today is read-only; punches stay on the Clocker.
 struct OwnerHomeView: View {
     let owner: OwnerMe
     let store: OwnerStore
+    let team: TeamStore
     @Binding var tab: OwnerTab
     @Environment(AppModel.self) private var app
     @Environment(\.openURL) private var openURL
@@ -63,6 +68,12 @@ struct OwnerHomeView: View {
             manage.arrive(3)
         }
         .task { await refresh(initial: true) }
+        .navigationDestination(for: TeamRoute.self) { route in
+            switch route {
+            case .roster(let adding): TeamView(store: team, startAdding: adding)
+            case .person(let id): PersonView(store: team, id: id)
+            }
+        }
     }
 
     private func refresh() async { await refresh(initial: false) }
@@ -156,6 +167,14 @@ struct OwnerHomeView: View {
                 CardRow(leading: { RowGlyph(name: "location") }, title: Text("Locations"),
                         detail: Text(verbatim: ListFormatter.localizedString(byJoining: owner.profile.locations)), trailing: { EmptyView() })
             }
+            RowDivider(inset: NV.Space.inset + 48)
+            NavigationLink(value: TeamRoute.roster(adding: false)) {
+                CardRow(leading: { RowGlyph(name: "profile") }, title: Text("Team"), detail: Text("People and sign-in invitations"), trailing: {
+                    Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
+                })
+            }
+            .buttonStyle(RowPressStyle())
+            .accessibilityIdentifier("owner.team")
             if let access = app.access ?? owner.access, access.state == .trial, let ends = access.trialEndsAt {
                 RowDivider(inset: NV.Space.inset + 48)
                 CardRow(leading: { RowGlyph(name: "hourglass") }, title: Text("Free trial"),
@@ -171,7 +190,7 @@ struct OwnerHomeView: View {
 
     private var firstStepKey: String { "\(app.client.webOrigin.url.host ?? "")/\(owner.employee.id);" }
 
-    /// A new company's first step, while the trial runs: add the team, on the web for now.
+    /// A new company's first step, while the trial runs: add the team.
     private var showsFirstStep: Bool {
         (app.access ?? owner.access)?.state == .trial && !firstStepHidden.contains(firstStepKey)
     }
@@ -188,11 +207,10 @@ struct OwnerHomeView: View {
                 }
             }
             VStack(spacing: 4) {
-                Button { openURL(app.client.webOrigin.endpoint("/app/employees")) } label: {
-                    HStack(spacing: 8) { Text("Add people on the web"); Icon("external", size: 15) }
+                NavigationLink(value: TeamRoute.roster(adding: true)) {
+                    HStack(spacing: 8) { Icon("plus", size: 18); Text("Add your first person") }
                 }
                 .buttonStyle(PrimaryButtonStyle())
-                .accessibilityHint(Text("Opens in Safari"))
                 .accessibilityIdentifier("owner.firstStep.team")
                 Button("Not now") { withAnimation(Motion.leave) { firstStepHidden += firstStepKey } }
                     .font(NV.Font.bodySmallStrong).frame(maxWidth: .infinity, minHeight: NV.target)
@@ -206,15 +224,11 @@ struct OwnerHomeView: View {
 
     private var manage: some View {
         VStack(alignment: .leading, spacing: 0) {
-            CardHeader(title: Text("Manage on the web"))
-            Text("For now, manage schedules and your team on the web. Each opens in Safari.")
+            CardHeader(title: Text("On the web"))
+            Text("For now, build and publish the schedule on the web. It opens in Safari.")
                 .font(NV.Font.bodySmall).foregroundStyle(NV.Color.grey)
                 .padding(.horizontal, NV.Space.inset).padding(.bottom, 6)
             webRow("Schedule", detail: "Build and publish the week", icon: "calendar", path: "/app/schedule", id: "owner.web.schedule")
-            if !showsFirstStep {
-                RowDivider(inset: NV.Space.inset + 48)
-                webRow("Team", detail: "People, roles and locations", icon: "profile", path: "/app/employees", id: "owner.web.team")
-            }
         }
         .card(padding: 0)
     }

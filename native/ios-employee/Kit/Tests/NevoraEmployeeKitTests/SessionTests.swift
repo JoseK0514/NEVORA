@@ -59,7 +59,7 @@ struct SessionTests {
     }
 
     @Test(arguments: [("invalid", 401, SignInOutcome.invalid), ("busy", 429, .busy), ("deleting", 403, .deleting),
-                      ("password_setup_required", 409, .passwordSetupRequired), ("role_unsupported", 403, .roleUnsupported)])
+                      ("password_setup_required", 409, .passwordSetupRequired(replacementCode: nil)), ("role_unsupported", 403, .roleUnsupported)])
     func refusalsKeepPersonSignedOut(state: String, status: Int, expected: SignInOutcome) async {
         let (app, transport, tokens) = make()
         transport.on("POST", "/api/mobile/v1/auth/sign-in", status, #"{"apiVersion":1,"state":"\#(state)"}"#)

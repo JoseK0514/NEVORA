@@ -13,7 +13,15 @@ it('passes refusals through without creating a session', async () => {
   for (const state of ['invalid', 'busy', 'deleting'] as const) {
     expect(await nativeSignIn('x', 'y', null, {check: async () => ({state}), executor})).toEqual({state});
   }
-  expect(await nativeSignIn('x', 'y', null, {check: async () => ({state: 'replace', employee: credential() as never}), executor})).toEqual({state: 'password_setup_required'});
+  const replacement = rs.fn(async () => ({state: 'issued' as const, proof: 'p'.repeat(43), expiresAt: '2026-12-05T12:15:00Z'}));
+  const sealRecovery = rs.fn(async (proof: string) => `sealed:${proof.length}`);
+  expect(await nativeSignIn('x', 'y', null, {check: async () => ({state: 'replace', employee: credential() as never}), executor, replacement: replacement as never, sealRecovery}))
+    .toEqual({state: 'password_setup_required', replacementProof: 'sealed:43'});
+  expect(replacement).toHaveBeenCalledWith('AUDIT-E', expect.objectContaining({id: 'AUDIT-E'}));
+  expect(await nativeSignIn('x', 'y', null, {check: async () => ({state: 'replace', employee: credential() as never}), executor, replacement: async () => ({state: 'unavailable'}) as never, sealRecovery}))
+    .toEqual({state: 'password_setup_required', replacementProof: null});
+  expect(await nativeSignIn('x', 'y', null, {check: async () => ({state: 'replace', employee: credential('MANAGER') as never}), executor, replacement: replacement as never, sealRecovery}))
+    .toEqual({state: 'role_unsupported'});
   for (const role of ['MANAGER', 'LEAD'])
     expect(await nativeSignIn('x', 'y', null, {check: async () => ({state: 'verified', employee: credential(role) as never}), executor})).toEqual({state: 'role_unsupported'});
   expect(transaction).not.toHaveBeenCalled();

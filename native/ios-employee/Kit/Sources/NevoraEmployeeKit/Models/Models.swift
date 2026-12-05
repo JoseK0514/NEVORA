@@ -161,7 +161,10 @@ public struct ScheduleWeek: Codable, Equatable, Sendable {
 
 public enum SignInOutcome: Equatable, Sendable {
     case signedIn(SignedInEmployee)
-    case invalid, busy, deleting, passwordSetupRequired, roleUnsupported
+    case invalid, busy, deleting, roleUnsupported
+    /// The person still has the temporary password an Owner set on the web. `replacementCode` lets them choose their
+    /// own here (it works like a recovery code); nil when NEVORA couldn't issue one.
+    case passwordSetupRequired(replacementCode: String?)
 }
 
 /// The server's answer to a write. The app never assumes success: only `done` counts as done.
