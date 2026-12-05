@@ -4,6 +4,7 @@ import NevoraEmployeeKit
 /// More: who you are on the hero, then your details, Help and Sign out.
 struct MoreView: View {
     let me: Me
+    let availability: AvailabilityStore
     @Environment(AppModel.self) private var app
     @Environment(\.openURL) private var openURL
     @State private var confirmSignOut = false
@@ -24,6 +25,14 @@ struct MoreView: View {
             .accessibilityIdentifier("more.profile")
         } content: {
             details
+            NavigationLink { AvailabilityView(store: availability) } label: {
+                CardRow(leading: { RowGlyph(name: "availability") }, title: Text("Availability"), detail: Text("When you can work"), trailing: {
+                    Icon("caretRight", size: 14).foregroundStyle(NV.Color.grey)
+                })
+            }
+            .buttonStyle(RowPressStyle())
+            .card(padding: 0)
+            .accessibilityIdentifier("more.availability")
             Button { openURL(app.client.origin.endpoint("/help")) } label: {
                 CardRow(leading: { RowGlyph(name: "help") }, title: Text("Help"), detail: Text("Opens in Safari"), trailing: {
                     Icon("external", size: 15).foregroundStyle(Color(hex: 0xB5BBBF))

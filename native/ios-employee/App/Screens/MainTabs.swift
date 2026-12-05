@@ -12,6 +12,8 @@ struct MainTabs: View {
     @State private var schedule: ScheduleStore?
     @State private var timeOff: TimeOffStore?
     @State private var shiftChanges: ShiftChangeStore?
+    @State private var hours: HoursStore?
+    @State private var availability: AvailabilityStore?
 
     var body: some View {
         if let shiftChanges { tabs.environment(shiftChanges) } else { tabs }
@@ -25,13 +27,13 @@ struct MainTabs: View {
             NavigationStack { if let schedule { ScheduleView(store: schedule) } }
                 .tabItem { tabLabel("Schedule", icon: "calendar", selected: tab == .schedule) }
                 .tag(AppTab.schedule)
-            NavigationStack { TimePlaceholder() }
+            NavigationStack { if let hours { TimeView(store: hours) } }
                 .tabItem { tabLabel("Time", icon: "clock", selected: tab == .time) }
                 .tag(AppTab.time)
             NavigationStack { if let timeOff, let schedule { RequestsView(store: timeOff, schedule: schedule) } }
                 .tabItem { tabLabel("Requests", icon: "requests", selected: tab == .requests) }
                 .tag(AppTab.requests)
-            NavigationStack { MoreView(me: me) }
+            NavigationStack { if let availability { MoreView(me: me, availability: availability) } }
                 .tabItem { tabLabel("More", icon: "more", selected: tab == .more) }
                 .tag(AppTab.more)
         }
@@ -40,6 +42,8 @@ struct MainTabs: View {
             if schedule == nil { schedule = ScheduleStore(app: app) }
             if timeOff == nil { timeOff = TimeOffStore(app: app) }
             if shiftChanges == nil { shiftChanges = ShiftChangeStore(app: app) }
+            if hours == nil { hours = HoursStore(app: app) }
+            if availability == nil { availability = AvailabilityStore(app: app) }
         }
     }
 
@@ -55,12 +59,6 @@ struct ScreenTitle: View {
         Text(text).font(NV.Font.display).foregroundStyle(NV.Color.ink)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityAddTraits(.isHeader)
-    }
-}
-
-struct TimePlaceholder: View {
-    var body: some View {
-        ComingNext(title: "Time", icon: "clock", what: "Your hours, punches and corrections")
     }
 }
 

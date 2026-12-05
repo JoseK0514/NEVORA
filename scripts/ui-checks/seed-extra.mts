@@ -112,6 +112,18 @@ for (const [id, status, minutes] of [['AUDIT-ON', 'CLOCKED_IN', 120], ['AUDIT-BR
   await q('INSERT INTO clocker_employee_clock_state(employee_id,revision) VALUES($1,1) ON CONFLICT DO NOTHING', [id]);
 }
 
+// Recorded time for AUDIT-E's Time tab: weekdays of the last 12 days (not today), 08:00–16:30 at Main Office with a
+// 30-minute meal break, so the week pager, the totals and Fix this time have finished punches to show.
+for (let d = 1; d <= 12; d++) {
+  const day = new Date(Date.now() - d * 86_400_000);
+  if (day.getUTCDay() === 0 || day.getUTCDay() === 6) continue;
+  const date = day.toISOString().slice(0, 10), entry = `x-time-AUDIT-E-${date}`;
+  const exists = await q('SELECT 1 FROM time_entries WHERE id=$1', [entry]);
+  if (exists.length) continue;
+  await q("INSERT INTO time_entries(id,employee_id,location_id,device_id,clock_in_at,clock_out_at,status,version) VALUES($1,'AUDIT-E','loc-1',$2,($3||' 08:00:00-04')::timestamptz,($3||' 16:30:00-04')::timestamptz,'CLOCKED_OUT',1)", [entry, device.id, date]);
+  await q("INSERT INTO break_entries(id,time_entry_id,break_start_at,break_end_at,version) VALUES($1,$2,($3||' 12:00:00-04')::timestamptz,($3||' 12:30:00-04')::timestamptz,1)", [`${entry}-meal`, entry, date]);
+}
+
 // 4. A lead with pay statements: the payroll fixture's second employee becomes a lead.
 await q("UPDATE employees SET role='LEAD', first_name='Robin' WHERE id='payroll-qa-b'");
 

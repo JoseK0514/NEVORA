@@ -335,4 +335,65 @@ final class FirstFlowUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'being deleted'")).firstMatch.waitForExistence(timeout: 20), "The deleted account can't sign in")
         snapshot("13d-sign-in-refused")
     }
+
+    /// Time and Availability: the week pager turns both ways, a finished punch gets a fix sent for review and listed under
+    /// Your time fixes, and next week's availability saves. Needs recorded time for the employee (seed-extra).
+    func test8TimeAndAvailability() {
+        let app = launch(reset: false)
+        ensureSignedIn(app)
+        app.tabBars.buttons["Time"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["time.now"].waitForExistence(timeout: 30), "Right now card")
+        // The first punch that can still be fixed (one with a fix waiting isn't a button).
+        let entry = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'time.entry.'")).firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: 20), "This week's punches")
+        snapshot("14a-time-week")
+        app.buttons["time.previous"].tap()
+        XCTAssertTrue(app.buttons["time.thisWeek"].waitForExistence(timeout: 10), "Turned to last week")
+        snapshot("14b-time-last-week")
+        app.buttons["time.thisWeek"].tap()
+        XCTAssertTrue(entry.waitForExistence(timeout: 10), "Back on this week")
+
+        entry.tap()
+        let reason = app.textFields["fix.reason"]
+        XCTAssertTrue(reason.waitForExistence(timeout: 10), "Fix this time opened")
+        snapshot("14c-fix-this-time")
+        reason.tap(); reason.typeText("I left at 4:45, the tablet was busy")
+        app.buttons["fix.send"].tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Change the start or the end first.'")).firstMatch.waitForExistence(timeout: 5),
+                      "The same times as recorded aren't sent")
+        // Move the end to 4:45 with the compact time picker's wheels.
+        let ended = app.datePickers["fix.end"]
+        ended.buttons.element(boundBy: ended.buttons.count - 1).tap()
+        let minutes = app.pickerWheels.element(boundBy: 1)
+        XCTAssertTrue(minutes.waitForExistence(timeout: 5), "Time wheels")
+        minutes.adjust(toPickerWheelValue: "45")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
+        snapshot("14c2-fix-edited")
+        app.buttons["fix.send"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["shiftChange.sent"].waitForExistence(timeout: 20), "Sent for review")
+        snapshot("14d-fix-sent")
+        app.buttons["sent.done"].tap()
+        waitForSheetToClose(app, "The fix sheet closes")
+        let fixes = app.buttons["time.fix.0"]
+        app.swipeUp()
+        XCTAssertTrue(fixes.waitForExistence(timeout: 15), "Your time fixes lists it")
+        snapshot("14e-time-fixes")
+
+        app.tabBars.buttons["More"].tap()
+        let availability = app.buttons["more.availability"]
+        XCTAssertTrue(availability.waitForExistence(timeout: 10))
+        availability.tap()
+        let saturday = app.switches["availability.day.6"]
+        XCTAssertTrue(saturday.waitForExistence(timeout: 20), "Availability loaded")
+        snapshot("15a-availability")
+        app.swipeUp()
+        if !saturday.isHittable { app.swipeUp() }
+        saturday.switches.firstMatch.exists ? saturday.switches.firstMatch.tap() : saturday.tap()
+        let save = app.buttons["availability.save"]
+        XCTAssertTrue(save.waitForExistence(timeout: 5) && save.isEnabled, "A change enables Save")
+        snapshot("15b-availability-edited")
+        save.tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Saved.'")).firstMatch.waitForExistence(timeout: 20), "Saved")
+        snapshot("15c-availability-saved")
+    }
 }

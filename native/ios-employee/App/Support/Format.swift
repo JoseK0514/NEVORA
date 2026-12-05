@@ -107,6 +107,46 @@ enum Format {
         let c = calendar.dateComponents([.year, .month, .day], from: .now)
         return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
     }
+    // MARK: Instants in the company's zone
+
+    private static func zone(_ id: String) -> TimeZone { TimeZone(identifier: id) ?? .current }
+
+    /// "7:58 AM" for an instant, in the company's zone.
+    static func clock(_ date: Date, timeZone: String) -> String {
+        var f = Date.FormatStyle(date: .omitted, time: .shortened, locale: locale)
+        f.timeZone = zone(timeZone)
+        return date.formatted(f)
+    }
+
+    /// The business date ("2026-12-02") an instant falls on in the company's zone.
+    static func instantISODay(_ date: Date, timeZone: String) -> String {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = zone(timeZone)
+        let d = c.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", d.year ?? 0, d.month ?? 0, d.day ?? 0)
+    }
+
+    /// "Wed, Dec 2" for an instant, in the company's zone.
+    static func instantDayLong(_ date: Date, timeZone: String) -> String {
+        var f = Date.FormatStyle(locale: locale).weekday(.abbreviated).month(.abbreviated).day()
+        f.timeZone = zone(timeZone)
+        return date.formatted(f)
+    }
+
+    /// "8 h 2 min", "45 min" or "0 min": recorded time as the web shows it.
+    static func duration(seconds: Int) -> String {
+        let minutes = max(0, seconds) / 60, h = minutes / 60, m = minutes % 60
+        if h == 0 { return String(localized: "\(m) min") }
+        return m == 0 ? String(localized: "\(h) h") : String(localized: "\(h) h \(m) min")
+    }
+
+    /// "Monday" for the server's day number (0 = Sunday), in the person's language.
+    static func dayName(_ dayOfWeek: Int) -> String {
+        var c = Calendar(identifier: .gregorian)
+        c.locale = locale
+        let names = c.standaloneWeekdaySymbols
+        return names.indices.contains(dayOfWeek) ? names[dayOfWeek].capitalized(with: locale) : ""
+    }
 }
 
 extension Calendar {
@@ -115,4 +155,5 @@ extension Calendar {
         c.timeZone = TimeZone(identifier: "UTC")!
         return c
     }()
+
 }

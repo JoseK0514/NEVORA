@@ -1,0 +1,185 @@
+import SwiftUI
+import NevoraEmployeeKit
+
+/// Fix this time or Add missed time. The app only asks: the manager reviews, and the server keeps every rule (overlaps,
+/// final weeks, a shift still running). Times are picked in the company's zone, whatever zone the phone is in.
+struct CorrectionSheet: View {
+    let target: CorrectionTarget
+    let store: HoursStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var start = Date()
+    @State private var end = Date()
+    @State private var locationId: String?
+    @State private var reason = ""
+    @State private var phase: CommandPhase = .idle
+    @State private var problem: LocalizedStringKey?
+    @State private var sent = false
+    @State private var lastDraft: CorrectionDraft?
+    @State private var ready = false
+
+    private var timeZoneId: String { store.corrections.value?.timeZone ?? store.now.value?.timeZone ?? "UTC" }
+    private var timeZone: TimeZone { TimeZone(identifier: timeZoneId) ?? .current }
+
+    var body: some View {
+        SheetScaffold(title: title, close: { dismiss() }) {
+            if sent {
+                SentPanel(title: "Sent for review", detail: "Your manager reviews it. The decision shows under Your time fixes.") { dismiss() }
+            } else {
+                if case .entry(let entry) = target { recorded(entry) }
+                form
+                if let problem { StatePanel(tone: .warning, title: Text(problem)).dropIn() }
+                Button { Task { await send() } } label: {
+                    CommandLabel(phase: phase) { Text("Send for review") }
+                }
+                .buttonStyle(PrimaryButtonStyle(busy: phase == .busy))
+                .disabled(phase != .idle || reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || store.corrections.value == nil)
+                .accessibilityIdentifier("fix.send")
+                Text("Your manager sees the times and your reason. Nothing changes on your timecard until they approve it.")
+                    .font(NV.Font.meta).foregroundStyle(NV.Color.grey)
+            }
+        }
+        .animation(Motion.arrive, value: sent)
+        .sensoryFeedback(.warning, trigger: problem != nil) { _, now in now }
+        .task {
+            if store.corrections.value == nil { await store.refresh() }
+            guard !ready else { return }
+            ready = true
+            switch target {
+            case .entry(let entry):
+                start = entry.startAt
+                end = entry.endAt ?? entry.startAt.addingTimeInterval(3600)
+                locationId = entry.locationId
+            case .missing(let day):
+                start = at(day, hour: 9); end = at(day, hour: 17)
+                locationId = store.corrections.value?.locations.first?.id
+            }
+        }
+    }
+
+    private var title: Text {
+        if case .entry = target { return Text("Fix this time") }
+        return Text("Add missed time")
+    }
+
+    private func recorded(_ entry: HoursEntry) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            DetailRow(label: "Recorded", value: Text(verbatim: "\(Format.instantDayLong(entry.startAt, timeZone: timeZoneId)), \(Format.clock(entry.startAt, timeZone: timeZoneId)) – \(entry.endAt.map { Format.clock($0, timeZone: timeZoneId) } ?? "")"))
+            RowDivider()
+            DetailRow(label: "Location", value: Text(verbatim: entry.locationName))
+        }
+        .card(padding: 0)
+    }
+
+    private var form: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(isEntry ? "What it should be" : "When you worked").font(NV.Font.cardTitle).foregroundStyle(NV.Color.ink)
+            if !isEntry, let locations = store.corrections.value?.locations, locations.count > 1 {
+                HStack {
+                    Text("Location").font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.ink)
+                    Spacer()
+                    Picker(selection: $locationId) {
+                        ForEach(locations) { Text(verbatim: $0.name).tag(Optional($0.id)) }
+                    } label: { Text("Location") }
+                    .tint(NV.Color.teal)
+                    .accessibilityIdentifier("fix.location")
+                }
+            }
+            DatePicker(selection: $start, in: ...Date.now) { Text("Started").font(NV.Font.bodySmallStrong) }
+                .accessibilityIdentifier("fix.start")
+            DatePicker(selection: $end, in: start...) { Text("Ended").font(NV.Font.bodySmallStrong) }
+                .accessibilityIdentifier("fix.end")
+            if end > start {
+                Text("\(Format.duration(seconds: Int(end.timeIntervalSince(start)))) in all").font(NV.Font.meta).foregroundStyle(NV.Color.grey)
+                    .monospacedDigit().contentTransition(.numericText())
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("Reason").font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.ink)
+                    Spacer()
+                    Text("\(reason.count)/500").font(NV.Font.meta).monospacedDigit()
+                        .foregroundStyle(reason.count > 500 ? NV.Color.red : NV.Color.grey)
+                        .contentTransition(.numericText(value: Double(reason.count))).animation(.snappy(duration: 0.2), value: reason.count)
+                }
+                TextField(text: $reason, axis: .vertical) { Text("For example, I forgot to clock out") }
+                    .lineLimit(3...6)
+                    .font(NV.Font.body).foregroundStyle(NV.Color.ink)
+                    .padding(14)
+                    .background(NV.Color.card, in: RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous).strokeBorder(NV.Color.fieldEdge))
+                    .accessibilityIdentifier("fix.reason")
+            }
+        }
+        .font(NV.Font.body)
+        .tint(NV.Color.teal)
+        .environment(\.timeZone, timeZone)
+        .card(padding: 18)
+    }
+
+    private var isEntry: Bool { if case .entry = target { true } else { false } }
+
+    /// 09:00 on a business date in the company's zone.
+    private func at(_ day: String, hour: Int) -> Date {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = timeZone
+        let p = day.split(separator: "-").compactMap { Int($0) }
+        return c.date(from: DateComponents(year: p.first, month: p.dropFirst().first, day: p.last, hour: hour)) ?? .now
+    }
+
+    private func draft() -> CorrectionDraft {
+        let make = { (id: UUID) -> CorrectionDraft in
+            switch target {
+            case .entry(let entry): CorrectionDraft(kind: .entry, timeEntryId: entry.id, start: start, end: end, reason: reason, operationId: id)
+            case .missing: CorrectionDraft(kind: .missing, locationId: locationId, start: start, end: end, reason: reason, operationId: id)
+            }
+        }
+        // Resending the same fix reuses its operation ID, so a retry after a lost reply can't file it twice.
+        if let last = lastDraft, let id = UUID(uuidString: last.operationId), make(id) == last { return last }
+        return make(UUID())
+    }
+
+    private func send() async {
+        let d = draft()
+        switch d.problem {
+        case .reasonMissing: problem = "Add a reason."; return
+        case .reasonTooLong: problem = "Keep the reason under 500 characters."; return
+        case .endBeforeStart: problem = "The end needs to be after the start."; return
+        case nil: break
+        }
+        if d.kind == .missing && d.locationId == nil { problem = "Choose a location."; return }
+        if case .entry(let entry) = target, Self.sameMinute(start, entry.startAt), let recordedEnd = entry.endAt, Self.sameMinute(end, recordedEnd) {
+            problem = "Change the start or the end first. These are the times already recorded."; return
+        }
+        problem = nil
+        lastDraft = d
+        withAnimation(Motion.arrive) { phase = .busy }
+        let result = await store.send(d)
+        switch result {
+        case .success(.done):
+            withAnimation(Motion.arrive) { phase = .done }
+            try? await Task.sleep(for: .milliseconds(450))
+            sent = true
+            return
+        case .success(.changed(let reason)) where reason == "conflict":
+            problem = "A fix for this time is already waiting. You’ll see the decision under Your time fixes."
+        case .success(.changed): problem = "Your hours changed while you were fixing them. Check them and send again."; lastDraft = nil
+        case .success(.refused(let reason)): problem = Self.refusal(reason)
+        case .success(.unknown): problem = "NEVORA didn’t confirm it yet. Check Your time fixes before sending again."
+        case .failure(.offline): problem = "You’re offline. Nothing was sent."
+        case .failure: problem = "That didn’t go through. Try again."
+        }
+        withAnimation(Motion.arrive) { phase = .idle }
+    }
+
+    static func sameMinute(_ a: Date, _ b: Date) -> Bool { Int(a.timeIntervalSince1970 / 60) == Int(b.timeIntervalSince1970 / 60) }
+
+    static func refusal(_ reason: String) -> LocalizedStringKey {
+        switch reason {
+        case "overlap": "That time overlaps other recorded time."
+        case "live_state": "That shift is still running. Fix it after you clock out."
+        case "invalid_interval": "Check the start and end times."
+        case "finalized_period": "That week is final, so it can’t change here. Ask your manager."
+        case "self_review": "This fix needs a different reviewer. Ask your manager."
+        default: "You can’t send this fix. Ask your manager."
+        }
+    }
+}
