@@ -1,0 +1,86 @@
+import Foundation
+import Observation
+
+public enum SignedOutReason: Equatable, Sendable {
+    /// The person signed out on this phone.
+    case signedOut
+    /// The server ended the session: signed out elsewhere, access removed, password changed, or expired.
+    case sessionEnded
+}
+
+public enum AppPhase: Equatable, Sendable {
+    case launching
+    case signedOut(SignedOutReason?)
+    case signedIn(Me)
+    /// A saved session exists but the server could not be reached to confirm it.
+    case unreachable
+}
+
+/// App-wide session state. The server is the only authority: the app re-confirms the session at launch and on every
+/// return to the foreground, and any 401 from any screen signs the person out locally.
+@MainActor @Observable
+public final class AppModel {
+    public private(set) var phase: AppPhase = .launching
+    public let client: APIClient
+    private var lastConfirmed: Date?
+
+    public init(client: APIClient) { self.client = client }
+
+    public var me: Me? { if case .signedIn(let me) = phase { return me } else { return nil } }
+
+    public func launch() async {
+        guard await client.hasSession else { phase = .signedOut(nil); return }
+        await confirm()
+    }
+
+    /// Foreground return. Skips a re-check within a few seconds of the last one so quick app-switches stay instant.
+    public func resume(now: Date = .now) async {
+        guard me != nil || phase == .unreachable else { return }
+        if let lastConfirmed, now.timeIntervalSince(lastConfirmed) < 5, phase != .unreachable { return }
+        await confirm()
+    }
+
+    public func confirm() async {
+        do {
+            let me = try await client.me()
+            lastConfirmed = .now
+            phase = .signedIn(me)
+        } catch let error as APIError {
+            handle(error)
+        } catch {
+            phase = .unreachable
+        }
+    }
+
+    public func signIn(employeeId: String, password: String) async -> SignInOutcome? {
+        do {
+            let outcome = try await client.signIn(employeeId: employeeId, password: password)
+            if case .signedIn = outcome { await confirm() }
+            return outcome
+        } catch {
+            return nil
+        }
+    }
+
+    public func signOut() async {
+        await client.signOut()
+        lastConfirmed = nil
+        phase = .signedOut(.signedOut)
+    }
+
+    /// Screens report their API errors here; only session-level failures change the app phase.
+    public func handle(_ error: APIError) {
+        switch error {
+        case .sessionEnded:
+            lastConfirmed = nil
+            phase = .signedOut(.sessionEnded)
+        case .roleUnsupported:
+            Task { await client.signOut() }
+            phase = .signedOut(nil)
+        case .offline where me == nil:
+            phase = .unreachable
+        default:
+            break
+        }
+    }
+}

@@ -1,0 +1,318 @@
+// !$*UTF8*$!
+{
+	"archiveVersion" = 1;
+	"classes" = {
+	};
+	"objectVersion" = 77;
+	"objects" = {
+		"000000000000000000000001" = {
+			"isa" = "PBXFileSystemSynchronizedRootGroup";
+			"path" = "App";
+			"sourceTree" = "<group>";
+			"exceptions" = ();
+		};
+		"000000000000000000000002" = {
+			"isa" = "PBXFileSystemSynchronizedRootGroup";
+			"path" = "UITests";
+			"sourceTree" = "<group>";
+			"exceptions" = ();
+		};
+		"000000000000000000000003" = {
+			"isa" = "PBXFileSystemSynchronizedRootGroup";
+			"path" = "Configuration";
+			"sourceTree" = "<group>";
+			"exceptions" = ();
+		};
+		"000000000000000000000004" = {
+			"isa" = "XCLocalSwiftPackageReference";
+			"relativePath" = "Kit";
+		};
+		"000000000000000000000005" = {
+			"isa" = "XCSwiftPackageProductDependency";
+			"package" = "000000000000000000000004";
+			"productName" = "NevoraEmployeeKit";
+		};
+		"000000000000000000000006" = {
+			"isa" = "PBXFileReference";
+			"explicitFileType" = "wrapper.application";
+			"includeInIndex" = 0;
+			"path" = "NEVORA.app";
+			"sourceTree" = "BUILT_PRODUCTS_DIR";
+		};
+		"000000000000000000000007" = {
+			"isa" = "PBXFileReference";
+			"explicitFileType" = "wrapper.cfbundle";
+			"includeInIndex" = 0;
+			"path" = "NevoraEmployeeUITests.xctest";
+			"sourceTree" = "BUILT_PRODUCTS_DIR";
+		};
+		"000000000000000000000008" = {
+			"isa" = "PBXGroup";
+			"children" = ("000000000000000000000006", "000000000000000000000007");
+			"name" = "Products";
+			"sourceTree" = "<group>";
+		};
+		"000000000000000000000009" = {
+			"isa" = "PBXGroup";
+			"children" = ("000000000000000000000001", "000000000000000000000002", "000000000000000000000003", "000000000000000000000008");
+			"sourceTree" = "<group>";
+		};
+		"00000000000000000000000A" = {
+			"isa" = "XCBuildConfiguration";
+			"name" = "Debug";
+			"buildSettings" = {
+				"SWIFT_VERSION" = "6.0";
+				"SWIFT_STRICT_CONCURRENCY" = "complete";
+				"IPHONEOS_DEPLOYMENT_TARGET" = "17.0";
+				"SDKROOT" = "iphoneos";
+				"TARGETED_DEVICE_FAMILY" = "1";
+				"CODE_SIGN_STYLE" = "Automatic";
+				"DEVELOPMENT_TEAM" = "";
+				"CURRENT_PROJECT_VERSION" = "1";
+				"MARKETING_VERSION" = "1.0.0";
+				"ENABLE_USER_SCRIPT_SANDBOXING" = "YES";
+				"LOCALIZATION_PREFERS_STRING_CATALOGS" = "YES";
+				"SWIFT_EMIT_LOC_STRINGS" = "YES";
+				"PRODUCT_NAME" = "NEVORA";
+				"PRODUCT_MODULE_NAME" = "NevoraEmployee";
+				"PRODUCT_BUNDLE_IDENTIFIER" = "com.velani.nevora.employee.development";
+				"ASSETCATALOG_COMPILER_APPICON_NAME" = "AppIcon";
+				"GENERATE_INFOPLIST_FILE" = "NO";
+				"CODE_SIGN_ENTITLEMENTS" = "Configuration/NevoraEmployee.entitlements";
+				"LD_RUNPATH_SEARCH_PATHS" = "$(inherited) @executable_path/Frameworks";
+				"NEVORA_BACKEND_ORIGIN" = "";
+				"ENABLE_PREVIEWS" = "YES";
+				"SWIFT_OPTIMIZATION_LEVEL" = "-Onone";
+				"SWIFT_ACTIVE_COMPILATION_CONDITIONS" = "DEBUG";
+				"INFOPLIST_FILE" = "Configuration/Debug-Info.plist";
+			};
+		};
+		"00000000000000000000000B" = {
+			"isa" = "XCBuildConfiguration";
+			"name" = "Release";
+			"buildSettings" = {
+				"SWIFT_VERSION" = "6.0";
+				"SWIFT_STRICT_CONCURRENCY" = "complete";
+				"IPHONEOS_DEPLOYMENT_TARGET" = "17.0";
+				"SDKROOT" = "iphoneos";
+				"TARGETED_DEVICE_FAMILY" = "1";
+				"CODE_SIGN_STYLE" = "Automatic";
+				"DEVELOPMENT_TEAM" = "";
+				"CURRENT_PROJECT_VERSION" = "1";
+				"MARKETING_VERSION" = "1.0.0";
+				"ENABLE_USER_SCRIPT_SANDBOXING" = "YES";
+				"LOCALIZATION_PREFERS_STRING_CATALOGS" = "YES";
+				"SWIFT_EMIT_LOC_STRINGS" = "YES";
+				"PRODUCT_NAME" = "NEVORA";
+				"PRODUCT_MODULE_NAME" = "NevoraEmployee";
+				"PRODUCT_BUNDLE_IDENTIFIER" = "com.velani.nevora.employee.development";
+				"ASSETCATALOG_COMPILER_APPICON_NAME" = "AppIcon";
+				"GENERATE_INFOPLIST_FILE" = "NO";
+				"CODE_SIGN_ENTITLEMENTS" = "Configuration/NevoraEmployee.entitlements";
+				"LD_RUNPATH_SEARCH_PATHS" = "$(inherited) @executable_path/Frameworks";
+				"NEVORA_BACKEND_ORIGIN" = "";
+				"ENABLE_PREVIEWS" = "YES";
+				"SWIFT_OPTIMIZATION_LEVEL" = "-O";
+				"SWIFT_ACTIVE_COMPILATION_CONDITIONS" = "";
+				"INFOPLIST_FILE" = "Configuration/Release-Info.plist";
+			};
+		};
+		"00000000000000000000000C" = {
+			"isa" = "XCConfigurationList";
+			"buildConfigurations" = ("00000000000000000000000A", "00000000000000000000000B");
+			"defaultConfigurationIsVisible" = 0;
+			"defaultConfigurationName" = "Release";
+		};
+		"00000000000000000000000D" = {
+			"isa" = "PBXSourcesBuildPhase";
+			"buildActionMask" = 2147483647;
+			"files" = ();
+			"runOnlyForDeploymentPostprocessing" = 0;
+		};
+		"00000000000000000000000E" = {
+			"isa" = "PBXBuildFile";
+			"productRef" = "000000000000000000000005";
+		};
+		"00000000000000000000000F" = {
+			"isa" = "PBXFrameworksBuildPhase";
+			"buildActionMask" = 2147483647;
+			"files" = ("00000000000000000000000E");
+			"runOnlyForDeploymentPostprocessing" = 0;
+		};
+		"000000000000000000000010" = {
+			"isa" = "PBXResourcesBuildPhase";
+			"buildActionMask" = 2147483647;
+			"files" = ();
+			"runOnlyForDeploymentPostprocessing" = 0;
+		};
+		"000000000000000000000011" = {
+			"isa" = "PBXNativeTarget";
+			"name" = "NEVORA";
+			"productName" = "NEVORA";
+			"productReference" = "000000000000000000000006";
+			"productType" = "com.apple.product-type.application";
+			"buildConfigurationList" = "00000000000000000000000C";
+			"buildPhases" = ("00000000000000000000000D", "00000000000000000000000F", "000000000000000000000010");
+			"buildRules" = ();
+			"dependencies" = ();
+			"fileSystemSynchronizedGroups" = ("000000000000000000000001");
+			"packageProductDependencies" = ("000000000000000000000005");
+		};
+		"000000000000000000000012" = {
+			"isa" = "XCBuildConfiguration";
+			"name" = "Debug";
+			"buildSettings" = {
+				"SWIFT_VERSION" = "6.0";
+				"SWIFT_STRICT_CONCURRENCY" = "complete";
+				"IPHONEOS_DEPLOYMENT_TARGET" = "17.0";
+				"SDKROOT" = "iphoneos";
+				"TARGETED_DEVICE_FAMILY" = "1";
+				"CODE_SIGN_STYLE" = "Automatic";
+				"DEVELOPMENT_TEAM" = "";
+				"CURRENT_PROJECT_VERSION" = "1";
+				"MARKETING_VERSION" = "1.0.0";
+				"ENABLE_USER_SCRIPT_SANDBOXING" = "YES";
+				"LOCALIZATION_PREFERS_STRING_CATALOGS" = "YES";
+				"SWIFT_EMIT_LOC_STRINGS" = "YES";
+				"PRODUCT_NAME" = "NevoraEmployeeUITests";
+				"PRODUCT_MODULE_NAME" = "NevoraEmployeeUITests";
+				"PRODUCT_BUNDLE_IDENTIFIER" = "com.velani.nevora.employee.development.uitests";
+				"GENERATE_INFOPLIST_FILE" = "YES";
+				"TEST_TARGET_NAME" = "NEVORA";
+				"LD_RUNPATH_SEARCH_PATHS" = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
+				"SWIFT_OPTIMIZATION_LEVEL" = "-Onone";
+				"SWIFT_ACTIVE_COMPILATION_CONDITIONS" = "DEBUG";
+			};
+		};
+		"000000000000000000000013" = {
+			"isa" = "XCBuildConfiguration";
+			"name" = "Release";
+			"buildSettings" = {
+				"SWIFT_VERSION" = "6.0";
+				"SWIFT_STRICT_CONCURRENCY" = "complete";
+				"IPHONEOS_DEPLOYMENT_TARGET" = "17.0";
+				"SDKROOT" = "iphoneos";
+				"TARGETED_DEVICE_FAMILY" = "1";
+				"CODE_SIGN_STYLE" = "Automatic";
+				"DEVELOPMENT_TEAM" = "";
+				"CURRENT_PROJECT_VERSION" = "1";
+				"MARKETING_VERSION" = "1.0.0";
+				"ENABLE_USER_SCRIPT_SANDBOXING" = "YES";
+				"LOCALIZATION_PREFERS_STRING_CATALOGS" = "YES";
+				"SWIFT_EMIT_LOC_STRINGS" = "YES";
+				"PRODUCT_NAME" = "NevoraEmployeeUITests";
+				"PRODUCT_MODULE_NAME" = "NevoraEmployeeUITests";
+				"PRODUCT_BUNDLE_IDENTIFIER" = "com.velani.nevora.employee.development.uitests";
+				"GENERATE_INFOPLIST_FILE" = "YES";
+				"TEST_TARGET_NAME" = "NEVORA";
+				"LD_RUNPATH_SEARCH_PATHS" = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
+				"SWIFT_OPTIMIZATION_LEVEL" = "-O";
+				"SWIFT_ACTIVE_COMPILATION_CONDITIONS" = "";
+			};
+		};
+		"000000000000000000000014" = {
+			"isa" = "XCConfigurationList";
+			"buildConfigurations" = ("000000000000000000000012", "000000000000000000000013");
+			"defaultConfigurationIsVisible" = 0;
+			"defaultConfigurationName" = "Release";
+		};
+		"000000000000000000000015" = {
+			"isa" = "PBXSourcesBuildPhase";
+			"buildActionMask" = 2147483647;
+			"files" = ();
+			"runOnlyForDeploymentPostprocessing" = 0;
+		};
+		"000000000000000000000016" = {
+			"isa" = "PBXFrameworksBuildPhase";
+			"buildActionMask" = 2147483647;
+			"files" = ();
+			"runOnlyForDeploymentPostprocessing" = 0;
+		};
+		"000000000000000000000017" = {
+			"isa" = "PBXResourcesBuildPhase";
+			"buildActionMask" = 2147483647;
+			"files" = ();
+			"runOnlyForDeploymentPostprocessing" = 0;
+		};
+		"000000000000000000000018" = {
+			"isa" = "PBXNativeTarget";
+			"name" = "NevoraEmployeeUITests";
+			"productName" = "NevoraEmployeeUITests";
+			"productReference" = "000000000000000000000007";
+			"productType" = "com.apple.product-type.bundle.ui-testing";
+			"buildConfigurationList" = "000000000000000000000014";
+			"buildPhases" = ("000000000000000000000015", "000000000000000000000016", "000000000000000000000017");
+			"buildRules" = ();
+			"dependencies" = ("00000000000000000000001E");
+			"fileSystemSynchronizedGroups" = ("000000000000000000000002");
+		};
+		"000000000000000000000019" = {
+			"isa" = "XCBuildConfiguration";
+			"name" = "Debug";
+			"buildSettings" = {
+				"CLANG_ENABLE_MODULES" = "YES";
+				"CLANG_ENABLE_OBJC_ARC" = "YES";
+				"SWIFT_OPTIMIZATION_LEVEL" = "-Onone";
+				"SWIFT_ACTIVE_COMPILATION_CONDITIONS" = "DEBUG";
+			};
+		};
+		"00000000000000000000001A" = {
+			"isa" = "XCBuildConfiguration";
+			"name" = "Release";
+			"buildSettings" = {
+				"CLANG_ENABLE_MODULES" = "YES";
+				"CLANG_ENABLE_OBJC_ARC" = "YES";
+				"SWIFT_OPTIMIZATION_LEVEL" = "-O";
+				"SWIFT_ACTIVE_COMPILATION_CONDITIONS" = "";
+			};
+		};
+		"00000000000000000000001B" = {
+			"isa" = "XCConfigurationList";
+			"buildConfigurations" = ("000000000000000000000019", "00000000000000000000001A");
+			"defaultConfigurationIsVisible" = 0;
+			"defaultConfigurationName" = "Release";
+		};
+		"00000000000000000000001C" = {
+			"isa" = "PBXProject";
+			"attributes" = {
+				"BuildIndependentTargetsInParallel" = "YES";
+				"LastSwiftUpdateCheck" = "2700";
+				"LastUpgradeCheck" = "2700";
+				"TargetAttributes" = {
+					"000000000000000000000011" = {
+						"CreatedOnToolsVersion" = "27.0";
+					};
+					"000000000000000000000018" = {
+						"CreatedOnToolsVersion" = "27.0";
+						"TestTargetID" = "000000000000000000000011";
+					};
+				};
+			};
+			"buildConfigurationList" = "00000000000000000000001B";
+			"developmentRegion" = "en";
+			"hasScannedForEncodings" = 0;
+			"knownRegions" = ("en", "es", "Base");
+			"mainGroup" = "000000000000000000000009";
+			"minimizedProjectReferenceProxies" = 1;
+			"preferredProjectObjectVersion" = 77;
+			"productRefGroup" = "000000000000000000000008";
+			"projectDirPath" = "";
+			"projectRoot" = "";
+			"targets" = ("000000000000000000000011", "000000000000000000000018");
+			"packageReferences" = ("000000000000000000000004");
+		};
+		"00000000000000000000001D" = {
+			"isa" = "PBXContainerItemProxy";
+			"containerPortal" = "00000000000000000000001C";
+			"proxyType" = 1;
+			"remoteGlobalIDString" = "000000000000000000000011";
+			"remoteInfo" = "NEVORA";
+		};
+		"00000000000000000000001E" = {
+			"isa" = "PBXTargetDependency";
+			"target" = "000000000000000000000011";
+			"targetProxy" = "00000000000000000000001D";
+		};
+	};
+	"rootObject" = "00000000000000000000001C";
+}

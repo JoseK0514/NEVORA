@@ -1,0 +1,117 @@
+import Foundation
+
+// Native Employee API v1 contracts. They mirror src/lib/native-api/projections.ts on the backend.
+
+public enum EmployeeRole: String, Codable, Sendable { case employee = "EMPLOYEE", lead = "LEAD", manager = "MANAGER", owner = "OWNER" }
+
+public struct SignedInEmployee: Codable, Equatable, Sendable {
+    public let id: String
+    public let firstName: String
+    public let lastName: String
+    public let role: EmployeeRole
+}
+
+public struct EmployeeProfile: Codable, Equatable, Sendable {
+    public let name: String
+    public let role: String
+    public let workspace: String
+    public let timeZone: String
+    public let locations: [String]
+    public let email: String?
+    public let phone: String?
+}
+
+public struct Features: Codable, Equatable, Sendable {
+    public let timeOff: Bool
+    public let shiftChanges: Bool
+    public let availability: Bool
+    public let companyUpdates: Bool
+    public let pushNotifications: Bool
+}
+
+public struct Me: Codable, Equatable, Sendable {
+    public let employee: SignedInEmployee
+    public let profile: EmployeeProfile
+    public let savedLanguage: String?
+    public let features: Features
+    public let release: String
+}
+
+public struct Shift: Codable, Equatable, Hashable, Sendable, Identifiable {
+    public let id: String
+    public let date: String
+    public let startTime: String
+    public let endTime: String
+    public let locationId: String
+    public let locationName: String
+    public let locationAddress: String?
+    public let positionName: String?
+    public let designatedLead: Bool
+    public let calloutApproved: Bool?
+
+    public init(id: String, date: String, startTime: String, endTime: String, locationId: String, locationName: String,
+                locationAddress: String? = nil, positionName: String? = nil, designatedLead: Bool = false, calloutApproved: Bool? = nil) {
+        self.id = id; self.date = date; self.startTime = startTime; self.endTime = endTime; self.locationId = locationId
+        self.locationName = locationName; self.locationAddress = locationAddress; self.positionName = positionName
+        self.designatedLead = designatedLead; self.calloutApproved = calloutApproved
+    }
+
+    /// Paid length in minutes; an end at or before the start crosses midnight.
+    public var minutes: Int {
+        let start = Self.minutes(startTime), end = Self.minutes(endTime)
+        return end > start ? end - start : end + 24 * 60 - start
+    }
+
+    static func minutes(_ hhmm: String) -> Int {
+        let parts = hhmm.split(separator: ":").compactMap { Int($0) }
+        return parts.count >= 2 ? parts[0] * 60 + parts[1] : 0
+    }
+}
+
+public struct AttentionItem: Codable, Equatable, Sendable, Identifiable {
+    public let kind: String
+    public let id: String
+    public let label: String
+    public let required: Bool
+    public let actionable: Bool
+    public let deadlineAt: Date?
+    public let changedAt: Date
+}
+
+public struct Home: Codable, Equatable, Sendable {
+    public let state: String
+    public let observedAt: Date
+    public let timeZone: String
+    public let publicationState: String
+    public let unpublishedLocations: [String]
+    public let currentShift: Shift?
+    public let nextShift: Shift?
+    public let allSet: Bool
+    public let attention: [AttentionItem]
+}
+
+public struct Acknowledgement: Codable, Equatable, Sendable {
+    public let acknowledged: Bool
+    public let needed: Bool
+}
+
+public struct ScheduleWeek: Codable, Equatable, Sendable {
+    public let state: String
+    public let weekStart: String
+    public let currentWeekStart: String
+    public let timeZone: String
+    public let shifts: [Shift]
+    public let unpublishedLocations: [String]
+    public let acknowledgement: Acknowledgement
+    public let changedShiftCount: Int
+
+    public var isPublished: Bool { state == "published" }
+    /// Shifts that count toward the week: an approved can't-work shift stays listed but is not worked (audit F-04).
+    public var workedShifts: [Shift] { shifts.filter { $0.calloutApproved != true } }
+    public var totalMinutes: Int { workedShifts.reduce(0) { $0 + $1.minutes } }
+}
+
+public enum SignInOutcome: Equatable, Sendable {
+    case signedIn(SignedInEmployee)
+    case invalid, busy, deleting, passwordSetupRequired, roleUnsupported
+}

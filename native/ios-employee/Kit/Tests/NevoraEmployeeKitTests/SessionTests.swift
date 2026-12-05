@@ -1,0 +1,108 @@
+import Foundation
+import Testing
+@testable import NevoraEmployeeKit
+
+@MainActor
+struct SessionTests {
+    let origin = BackendOrigin("http://127.0.0.1:4000", allowDevelopmentHTTP: true)!
+
+    func make(_ tokens: TokenStore = MemoryTokenStore()) -> (AppModel, StubTransport, TokenStore) {
+        let transport = StubTransport()
+        return (AppModel(client: APIClient(origin: origin, transport: transport, tokens: tokens, appVersion: "test")), transport, tokens)
+    }
+
+    @Test func signInStoresTokenAndConfirmsWithBearerOnly() async throws {
+        let (app, transport, tokens) = make()
+        transport.on("POST", "/api/mobile/v1/auth/sign-in", 200, Fixtures.signIn)
+        transport.on("GET", "/api/mobile/v1/employee/me", 200, Fixtures.me)
+        let outcome = await app.signIn(employeeId: "audit-e", password: "pw")
+        #expect(outcome == .signedIn(SignedInEmployee(id: "AUDIT-E", firstName: "Alexandra", lastName: "Rivera", role: .employee)))
+        #expect(tokens.read()?.token == Fixtures.token)
+        #expect(app.me?.profile.workspace == "Northside QA Workforce")
+        let signIn = transport.calls[0]
+        #expect(signIn.headers["Authorization"] == nil)
+        #expect(String(decoding: signIn.body ?? Data(), as: UTF8.self).contains(#""employeeId":"audit-e""#))
+        #expect(transport.calls[1].headers["Authorization"] == "Bearer \(Fixtures.token)")
+        #expect(transport.calls.allSatisfy { $0.headers["Cookie"] == nil })
+    }
+
+    @Test(arguments: [("invalid", 401, SignInOutcome.invalid), ("busy", 429, .busy), ("deleting", 403, .deleting),
+                      ("password_setup_required", 409, .passwordSetupRequired), ("role_unsupported", 403, .roleUnsupported)])
+    func refusalsKeepPersonSignedOut(state: String, status: Int, expected: SignInOutcome) async {
+        let (app, transport, tokens) = make()
+        transport.on("POST", "/api/mobile/v1/auth/sign-in", status, #"{"apiVersion":1,"state":"\#(state)"}"#)
+        #expect(await app.signIn(employeeId: "x", password: "y") == expected)
+        #expect(tokens.read() == nil)
+        #expect(app.me == nil)
+    }
+
+    @Test func launchWithoutTokenGoesStraightToSignIn() async {
+        let (app, transport, _) = make()
+        await app.launch()
+        #expect(app.phase == .signedOut(nil))
+        #expect(transport.calls.isEmpty)
+    }
+
+    @Test func revokedSessionSignsOutOnResumeAndClearsKeychain() async throws {
+        let tokens = MemoryTokenStore(StoredSession(token: Fixtures.token, expiresAt: .distantFuture, employeeId: "AUDIT-E"))
+        let (app, transport, _) = make(tokens)
+        transport.on("GET", "/api/mobile/v1/employee/me", 200, Fixtures.me)
+        await app.launch()
+        #expect(app.me != nil)
+        transport.on("GET", "/api/mobile/v1/employee/me", 401, Fixtures.ended)
+        await app.resume(now: .now.addingTimeInterval(60))
+        #expect(app.phase == .signedOut(.sessionEnded))
+        #expect(tokens.read() == nil)
+    }
+
+    @Test func offlineLaunchKeepsTokenAndReportsUnreachable() async {
+        let tokens = MemoryTokenStore(StoredSession(token: Fixtures.token, expiresAt: .distantFuture, employeeId: "AUDIT-E"))
+        let (app, transport, _) = make(tokens)
+        transport.offline = true
+        await app.launch()
+        #expect(app.phase == .unreachable)
+        #expect(tokens.read() != nil)
+        transport.offline = false
+        transport.on("GET", "/api/mobile/v1/employee/me", 200, Fixtures.me)
+        await app.resume()
+        #expect(app.me != nil)
+    }
+
+    @Test func signOutForgetsTokenEvenWhenServerUnreachable() async {
+        let tokens = MemoryTokenStore(StoredSession(token: Fixtures.token, expiresAt: .distantFuture, employeeId: "AUDIT-E"))
+        let (app, transport, _) = make(tokens)
+        transport.offline = true
+        await app.signOut()
+        #expect(tokens.read() == nil)
+        #expect(app.phase == .signedOut(.signedOut))
+    }
+
+    @Test func screenErrorOtherThanSessionLeavesPersonSignedIn() async {
+        let tokens = MemoryTokenStore(StoredSession(token: Fixtures.token, expiresAt: .distantFuture, employeeId: "AUDIT-E"))
+        let (app, transport, _) = make(tokens)
+        transport.on("GET", "/api/mobile/v1/employee/me", 200, Fixtures.me)
+        await app.launch()
+        app.handle(.unavailable)
+        app.handle(.denied)
+        #expect(app.me != nil)
+    }
+}
+
+struct OriginTests {
+    @Test func releaseAcceptsOnlyHTTPSNamedHosts() {
+        #expect(BackendOrigin("https://app.nevora.example", allowDevelopmentHTTP: false) != nil)
+        for bad in ["http://app.nevora.example", "https://127.0.0.1", "https://localhost", "https://app.nevora.example/path",
+                    "https://user@app.nevora.example", "https://app.nevora.example?x=1", "ftp://app.nevora.example", "https://intranet"] {
+            #expect(BackendOrigin(bad, allowDevelopmentHTTP: false) == nil, "\(bad)")
+        }
+    }
+
+    @Test func debugAcceptsLoopbackAndPrivateLANOnly() {
+        for good in ["http://127.0.0.1:4000", "http://192.168.1.20:4000", "http://10.0.0.5:3000", "http://172.20.1.1:3000"] {
+            #expect(BackendOrigin(good, allowDevelopmentHTTP: true) != nil, "\(good)")
+        }
+        for bad in ["http://8.8.8.8", "http://nevora.example", "http://172.40.0.1"] {
+            #expect(BackendOrigin(bad, allowDevelopmentHTTP: true) == nil, "\(bad)")
+        }
+    }
+}

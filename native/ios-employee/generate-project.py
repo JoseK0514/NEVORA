@@ -1,0 +1,155 @@
+"""Generate the NEVORA Employee SwiftUI Xcode project deterministically (Python stdlib only).
+
+Folders are Xcode 16+ synchronized groups, so adding a Swift file, string catalog or asset under App/ or UITests/
+needs no regeneration. Re-run only when targets or build settings change:  python3 native/ios-employee/generate-project.py
+"""
+from pathlib import Path
+import json
+import plistlib
+
+root = Path(__file__).resolve().parent
+objects = {}
+BUNDLE = 'com.velani.nevora.employee.development'
+TEAM = ''  # Signing team is chosen at build time: DEVELOPMENT_TEAM=XXXXXXXXXX (never committed).
+
+
+def add(kind, **value):
+    key = f'{len(objects) + 1:024X}'
+    objects[key] = dict(isa=kind, **value)
+    return key
+
+
+def configurations(settings, debug_only=None, release_only=None):
+    values = []
+    for name in ['Debug', 'Release']:
+        config = dict(settings)
+        config.update(SWIFT_OPTIMIZATION_LEVEL='-Onone' if name == 'Debug' else '-O')
+        config.update(SWIFT_ACTIVE_COMPILATION_CONDITIONS='DEBUG' if name == 'Debug' else '')
+        config.update((debug_only or {}) if name == 'Debug' else (release_only or {}))
+        values.append(add('XCBuildConfiguration', name=name, buildSettings=config))
+    return add('XCConfigurationList', buildConfigurations=values, defaultConfigurationIsVisible=0, defaultConfigurationName='Release')
+
+
+app_folder = add('PBXFileSystemSynchronizedRootGroup', path='App', sourceTree='<group>',
+                 exceptions=[])
+ui_folder = add('PBXFileSystemSynchronizedRootGroup', path='UITests', sourceTree='<group>', exceptions=[])
+config_folder = add('PBXFileSystemSynchronizedRootGroup', path='Configuration', sourceTree='<group>', exceptions=[])
+kit_package = add('XCLocalSwiftPackageReference', relativePath='Kit')
+kit_product = add('XCSwiftPackageProductDependency', package=kit_package, productName='NevoraEmployeeKit')
+app_product = add('PBXFileReference', explicitFileType='wrapper.application', includeInIndex=0, path='NEVORA.app', sourceTree='BUILT_PRODUCTS_DIR')
+ui_product = add('PBXFileReference', explicitFileType='wrapper.cfbundle', includeInIndex=0, path='NevoraEmployeeUITests.xctest', sourceTree='BUILT_PRODUCTS_DIR')
+products = add('PBXGroup', children=[app_product, ui_product], name='Products', sourceTree='<group>')
+main_group = add('PBXGroup', children=[app_folder, ui_folder, config_folder, products], sourceTree='<group>')
+
+common = dict(
+    SWIFT_VERSION='6.0', SWIFT_STRICT_CONCURRENCY='complete', IPHONEOS_DEPLOYMENT_TARGET='17.0', SDKROOT='iphoneos',
+    TARGETED_DEVICE_FAMILY='1', CODE_SIGN_STYLE='Automatic', DEVELOPMENT_TEAM=TEAM,
+    CURRENT_PROJECT_VERSION='1', MARKETING_VERSION='1.0.0', ENABLE_USER_SCRIPT_SANDBOXING='YES',
+    LOCALIZATION_PREFERS_STRING_CATALOGS='YES', SWIFT_EMIT_LOC_STRINGS='YES',
+)
+app_settings = dict(
+    common, PRODUCT_NAME='NEVORA', PRODUCT_MODULE_NAME='NevoraEmployee', PRODUCT_BUNDLE_IDENTIFIER=BUNDLE,
+    ASSETCATALOG_COMPILER_APPICON_NAME='AppIcon', GENERATE_INFOPLIST_FILE='NO',
+    CODE_SIGN_ENTITLEMENTS='Configuration/NevoraEmployee.entitlements',
+    LD_RUNPATH_SEARCH_PATHS='$(inherited) @executable_path/Frameworks',
+    NEVORA_BACKEND_ORIGIN='', ENABLE_PREVIEWS='YES',
+)
+ui_settings = dict(
+    common, PRODUCT_NAME='NevoraEmployeeUITests', PRODUCT_MODULE_NAME='NevoraEmployeeUITests',
+    PRODUCT_BUNDLE_IDENTIFIER=BUNDLE + '.uitests', GENERATE_INFOPLIST_FILE='YES', TEST_TARGET_NAME='NEVORA',
+    LD_RUNPATH_SEARCH_PATHS='$(inherited) @executable_path/Frameworks @loader_path/Frameworks',
+)
+
+
+def phases(frameworks=()):
+    return [add('PBXSourcesBuildPhase', buildActionMask=2147483647, files=[], runOnlyForDeploymentPostprocessing=0),
+            add('PBXFrameworksBuildPhase', buildActionMask=2147483647,
+                files=[add('PBXBuildFile', productRef=product) for product in frameworks], runOnlyForDeploymentPostprocessing=0),
+            add('PBXResourcesBuildPhase', buildActionMask=2147483647, files=[], runOnlyForDeploymentPostprocessing=0)]
+
+
+app = add('PBXNativeTarget', name='NEVORA', productName='NEVORA', productReference=app_product,
+          productType='com.apple.product-type.application',
+          buildConfigurationList=configurations(app_settings,
+                                                debug_only=dict(INFOPLIST_FILE='Configuration/Debug-Info.plist'),
+                                                release_only=dict(INFOPLIST_FILE='Configuration/Release-Info.plist')),
+          buildPhases=phases([kit_product]), buildRules=[], dependencies=[],
+          fileSystemSynchronizedGroups=[app_folder], packageProductDependencies=[kit_product])
+ui = add('PBXNativeTarget', name='NevoraEmployeeUITests', productName='NevoraEmployeeUITests', productReference=ui_product,
+         productType='com.apple.product-type.bundle.ui-testing', buildConfigurationList=configurations(ui_settings),
+         buildPhases=phases(), buildRules=[], dependencies=[], fileSystemSynchronizedGroups=[ui_folder])
+project = add('PBXProject',
+              attributes={'BuildIndependentTargetsInParallel': 'YES', 'LastSwiftUpdateCheck': '2700', 'LastUpgradeCheck': '2700',
+                          'TargetAttributes': {app: {'CreatedOnToolsVersion': '27.0'},
+                                               ui: {'CreatedOnToolsVersion': '27.0', 'TestTargetID': app}}},
+              buildConfigurationList=configurations(dict(CLANG_ENABLE_MODULES='YES', CLANG_ENABLE_OBJC_ARC='YES')),
+              developmentRegion='en', hasScannedForEncodings=0, knownRegions=['en', 'es', 'Base'],
+              mainGroup=main_group, minimizedProjectReferenceProxies=1, preferredProjectObjectVersion=77,
+              productRefGroup=products, projectDirPath='', projectRoot='', targets=[app, ui],
+              packageReferences=[kit_package])
+proxy = add('PBXContainerItemProxy', containerPortal=project, proxyType=1, remoteGlobalIDString=app, remoteInfo='NEVORA')
+objects[ui]['dependencies'] = [add('PBXTargetDependency', target=app, targetProxy=proxy)]
+
+
+def encode(value, level=0):
+    if isinstance(value, dict):
+        return '{\n' + ''.join('\t' * (level + 1) + json.dumps(key) + ' = ' + encode(item, level + 1) + ';\n'
+                               for key, item in value.items()) + '\t' * level + '}'
+    if isinstance(value, list):
+        return '(' + ', '.join(encode(item, level + 1) for item in value) + ')'
+    return json.dumps(value)
+
+
+project_dir = root / 'NevoraEmployee.xcodeproj'
+project_dir.mkdir(exist_ok=True)
+(project_dir / 'project.pbxproj').write_text(
+    '// !$*UTF8*$!\n' + encode(dict(archiveVersion=1, classes={}, objectVersion=77, objects=objects, rootObject=project)) + '\n')
+
+scheme_dir = project_dir / 'xcshareddata/xcschemes'
+scheme_dir.mkdir(parents=True, exist_ok=True)
+
+
+def ref(target, product, name):
+    return (f'<BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="{target}" BuildableName="{product}" '
+            f'BlueprintName="{name}" ReferencedContainer="container:NevoraEmployee.xcodeproj"/>')
+
+
+app_ref, ui_ref = ref(app, 'NEVORA.app', 'NEVORA'), ref(ui, 'NevoraEmployeeUITests.xctest', 'NevoraEmployeeUITests')
+(scheme_dir / 'NEVORA.xcscheme').write_text(f'''<?xml version="1.0" encoding="UTF-8"?>
+<Scheme LastUpgradeVersion="2700" version="1.7">
+<BuildAction parallelizeBuildables="YES" buildImplicitDependencies="YES"><BuildActionEntries>
+<BuildActionEntry buildForTesting="YES" buildForRunning="YES" buildForProfiling="YES" buildForArchiving="YES" buildForAnalyzing="YES">{app_ref}</BuildActionEntry>
+</BuildActionEntries></BuildAction>
+<TestAction buildConfiguration="Debug" selectedDebuggerIdentifier="Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier="Xcode.IDEFoundation.Launcher.LLDB" shouldUseLaunchSchemeArgsEnv="YES">
+<Testables><TestableReference skipped="NO">{ui_ref}</TestableReference></Testables></TestAction>
+<LaunchAction buildConfiguration="Debug" selectedDebuggerIdentifier="Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier="Xcode.IDEFoundation.Launcher.LLDB" launchStyle="0" useCustomWorkingDirectory="NO" ignoresPersistentStateOnLaunch="NO" debugDocumentVersioning="YES" allowLocationSimulation="NO"><BuildableProductRunnable runnableDebuggingMode="0">{app_ref}</BuildableProductRunnable></LaunchAction>
+<ProfileAction buildConfiguration="Release" shouldUseLaunchSchemeArgsEnv="YES" useCustomWorkingDirectory="NO" debugDocumentVersioning="YES"><BuildableProductRunnable runnableDebuggingMode="0">{app_ref}</BuildableProductRunnable></ProfileAction>
+<AnalyzeAction buildConfiguration="Debug"/><ArchiveAction buildConfiguration="Release" revealArchiveInOrganizer="YES"/>
+</Scheme>
+''')
+
+configuration = root / 'Configuration'
+configuration.mkdir(exist_ok=True)
+for name in ['Debug', 'Release']:
+    info = {
+        'CFBundleDevelopmentRegion': 'en', 'CFBundleLocalizations': ['en', 'es'], 'CFBundleAllowMixedLocalizations': True,
+        'CFBundleExecutable': '$(EXECUTABLE_NAME)', 'CFBundleIdentifier': '$(PRODUCT_BUNDLE_IDENTIFIER)',
+        'CFBundleInfoDictionaryVersion': '6.0', 'CFBundleName': 'NEVORA', 'CFBundleDisplayName': 'NEVORA',
+        'CFBundlePackageType': 'APPL', 'CFBundleShortVersionString': '$(MARKETING_VERSION)', 'CFBundleVersion': '$(CURRENT_PROJECT_VERSION)',
+        'LSRequiresIPhoneOS': True, 'ITSAppUsesNonExemptEncryption': False,
+        'NEVORABackendOrigin': '$(NEVORA_BACKEND_ORIGIN)',
+        'UIAppFonts': ['Inter.ttf'],
+        # DESIGN.MD: light mode only.
+        'UIUserInterfaceStyle': 'Light',
+        'UILaunchScreen': {'UIColorName': 'LaunchBackground'},
+        'UIApplicationSceneManifest': {'UIApplicationSupportsMultipleScenes': False},
+        'UISupportedInterfaceOrientations': ['UIInterfaceOrientationPortrait'],
+        'UIRequiredDeviceCapabilities': ['arm64'],
+    }
+    if name == 'Debug':
+        # Local QA only: loopback (simulator) and the Mac's private LAN address (physical device). Compiled out of Release.
+        info['NSAppTransportSecurity'] = {'NSAllowsLocalNetworking': True}
+        info['NSLocalNetworkUsageDescription'] = 'Connects to the NEVORA test server on this network during development.'
+    (configuration / f'{name}-Info.plist').write_bytes(plistlib.dumps(info, sort_keys=True))
+(configuration / 'NevoraEmployee.entitlements').write_bytes(plistlib.dumps({}, sort_keys=True))
+print('Generated NevoraEmployee.xcodeproj, scheme, Info.plists and entitlements')
