@@ -48,6 +48,13 @@ function shiftHours(shift: { startTime: string; endTime: string }, c: ShiftReque
  * together, each part kept whole, then who else is involved or how it ended. Ported from schedule-tools-2 (42202cd0,
  * e67dc07e) onto this package's C12 rows. */
 type Head = { kind: string; tone: "teal" | "amber"; when: string[]; who?: string };
+
+type WaitingOrder = { shift: { date: string; startTime: string }; createdAt: string };
+/** Jose (Dec 5, 2026): Waiting reads soonest shift first, whatever the kind, so tomorrow's can't-work request no longer
+ * sits under next week's swap. The request sent first breaks a tie. */
+export function soonestShiftFirst(a: WaitingOrder, b: WaitingOrder) {
+  return a.shift.date.localeCompare(b.shift.date) || a.shift.startTime.localeCompare(b.shift.startTime) || a.createdAt.localeCompare(b.createdAt);
+}
 function exchangeHead(exchange: ExchangeRecord, year: string, c: ShiftRequestsCopy): Head {
   const when = [shiftDay(exchange.sourceShift.date, year, c), shiftHours(exchange.sourceShift, c)];
   if (exchange.kind === "SWAP") return { kind: c.swap, tone: "teal", when, who: exchange.targetEmployeeName ? c.withName(exchange.targetEmployeeName) : undefined };
@@ -255,15 +262,15 @@ export async function ManagerShiftRequests({ tab, error, requestId, timeZone, la
     {error ? <p className="c-st__msg c-st__msg--error form-error" role="alert">{c.errors[error] ?? c.errorFallback}</p> : null}
 
     {selected.id === "pending" ? (waiting ? <CorpCard ariaLabel={c.waitingCard}><ul className="c-shreq__list">
-      {livePending.map(exchange => {
+      {[...livePending.map(exchange => ({ shift: exchange.sourceShift, createdAt: exchange.createdAt, node: (() => {
         const what = c.exchangeWhat(exchange.kind === "SWAP", exchange.requestedByName);
         return <li className="c-shreq__item" key={exchange.id} data-selected={requestId === exchange.id ? "true" : undefined}>
           <RequestDetails anchor={`request-${exchange.id}`} name={exchange.requestedByName} head={exchangeHead(exchange, year, c)} sent={sent(exchange.createdAt)} aged={aged(exchange.createdAt)} open={requestId === exchange.id}
             hint={exchange.kind === "SWAP" ? c.showBoth : c.showShift}><ExchangeFacts exchange={exchange} year={year} c={c} /></RequestDetails>
           <Decision id={exchange.id} revision={exchange.requestRevision} decline="MANAGER_DECLINE" approve="MANAGER_APPROVE" allowed={!!approvals.get(exchange.id)?.allowed} notice={shiftAvailabilityNotice(approvals.get(exchange.id)?.notice, lang)} what={what} outcome={exchangeOutcome(exchange, t)} ask={exchangeAsk(exchange, what, c)} c={c} />
         </li>;
-      })}
-      {callouts.map(callout => {
+      })() })),
+      ...callouts.map(callout => ({ shift: callout, createdAt: callout.createdAt, node: (() => {
         const approval = approvals.get(callout.id);
         const needsCoverageSetup = approval?.notice === COVERAGE_SETUP_NOTICE;
         const settingsHref = needsCoverageSetup && proof.employee.role === "OWNER" ? "/app/schedule/settings?open=policy#rules-policy" : null;
@@ -277,7 +284,7 @@ export async function ManagerShiftRequests({ tab, error, requestId, timeZone, la
               groupLabel: c.calloutAsk(callout.employeeName), keepLabel: c.calloutKeep(callout.employeeName), goLabel: c.calloutGo(callout.employeeName) }}
             outcome={{ completed: { tone: "done", title: t.calloutApproved, line: t.calloutApprovedLine }, closed: { tone: "closed", icon: <UserMinusIcon weight="bold" />, title: t.calloutDeclined, line: t.keepsShift(callout.employeeName) } }} />
         </li>;
-      })}
+      })() }))].sort(soonestShiftFirst).map(item => item.node)}
     </ul></CorpCard> : <CorpCard ariaLabel={c.waitingCard}><BState kind="empty" title={c.caughtUp} line={c.caughtUpLine} /></CorpCard>) : null}
 
     {selected.id === "coverage" ? (liveCoverage.length ? <CorpCard ariaLabel={c.coverageCard}><ul className="c-shreq__list">
