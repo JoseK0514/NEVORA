@@ -107,6 +107,10 @@ private struct EmailStep: View {
                 .accessibilityIdentifier("signup.send")
             }
             .card(padding: 18)
+            Text("We use your email to confirm it’s yours and to set up your company. NEVORA doesn’t sell personal information or show ads.")
+                .font(NV.Font.meta).foregroundStyle(NV.Color.grey).fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 4)
+                .accessibilityIdentifier("signup.privacyNote")
             Button("I already have an account") { dismiss() }
                 .font(NV.Font.bodySmallStrong).frame(maxWidth: .infinity, minHeight: NV.target)
         }
@@ -225,6 +229,7 @@ private struct CheckEmailStep: View {
 private struct BusinessStep: View {
     @Environment(AppModel.self) private var app
     @Environment(SignupStore.self) private var signup
+    @State private var readingPrivacy = false
     @State private var details = BusinessDetails(businessName: "", timeZone: BusinessStep.defaultZone, workplaceAddress: "", locationName: "",
                                                  ownerId: "", firstName: "", lastName: "", phone: "")
     @State private var addressEdited = false
@@ -271,6 +276,11 @@ private struct BusinessStep: View {
                     Text("You sign in with this ID.").font(NV.Font.meta).foregroundStyle(NV.Color.grey)
                 }
                 field(.phone, "Mobile phone", text: $details.phone, content: .telephoneNumber, keyboard: .phonePad)
+                Text("These details create your company and your Owner account. Read how we handle them in the [Privacy Policy](nevora-policy:privacy).")
+                    .font(NV.Font.meta).foregroundStyle(NV.Color.grey).tint(NV.Color.teal)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .environment(\.openURL, OpenURLAction { _ in readingPrivacy = true; return .handled })
+                    .accessibilityIdentifier("signup.businessPrivacy")
                 Button { Task { await submit() } } label: {
                     CommandLabel(phase: signup.working ? .busy : .idle) { Text("Create my company") }
                 }
@@ -280,6 +290,7 @@ private struct BusinessStep: View {
             }
             .card(padding: 18)
         }
+        .sheet(isPresented: $readingPrivacy) { LegalSheet(slug: .privacy) }
         .onAppear {
             if let saved = signup.progress.business { details = saved; addressEdited = true; idEdited = true }
         }

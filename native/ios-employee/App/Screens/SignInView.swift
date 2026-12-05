@@ -22,6 +22,8 @@ struct SignInView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var refusals = 0
     @State private var forgot = false
+    @State private var idHelp = false
+    @State private var reading: LegalDocument.Slug?
 
     enum Field: Hashable { case workplace, id, password }
 
@@ -67,6 +69,7 @@ struct SignInView: View {
             }
         }
         .sheet(isPresented: $forgot) { ForgotPasswordView(employeeId: employeeId) }
+        .sheet(isPresented: $idHelp) { EmployeeIDHelpView() }
         .fullScreenCover(isPresented: $trial, onDismiss: pickUpSignup) { SignupView() }
         .onAppear(perform: pickUpSignup)
     }
@@ -183,22 +186,55 @@ struct SignInView: View {
         }
     }
 
+    /// Ways in for people who can't sign in yet, then the Owner's separate trial, then Help and the policies, all
+    /// readable before signing in.
     private var links: some View {
         VStack(spacing: 4) {
             Button("Forgot password?") { forgot = true }
                 .font(NV.Font.bodySmallStrong)
                 .frame(minHeight: NV.target)
                 .accessibilityIdentifier("signIn.forgot")
+            Button("Need your Employee ID?") { idHelp = true }
+                .font(NV.Font.bodySmallStrong)
+                .frame(minHeight: NV.target)
+                .accessibilityIdentifier("signIn.idHelp")
             if app.client.usesWorkplaces {
                 Button(signup.isUnderway && signup.progress.step != .signIn ? "Continue setting up your company" : "New to NEVORA? Start a free trial") { trial = true }
                     .font(NV.Font.bodySmallStrong)
                     .frame(minHeight: NV.target)
+                    .padding(.top, 8)
                     .accessibilityIdentifier("signIn.trial")
             }
-            Text("Managers use NEVORA on the web.")
-                .font(NV.Font.meta).foregroundStyle(NV.Color.grey).multilineTextAlignment(.center)
+            footer.padding(.top, 12)
         }
         .padding(.horizontal, 24).padding(.bottom, 32)
+    }
+
+    private var footer: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 2) { footerLinks(separated: true) }
+            VStack(spacing: 0) { footerLinks(separated: false) }
+        }
+        .sheet(item: $reading) { LegalSheet(slug: $0) }
+    }
+
+    @ViewBuilder private func footerLinks(separated: Bool) -> some View {
+        footerLink("Help", slug: .support, id: "signIn.help")
+        if separated { dot }
+        footerLink("Privacy Policy", slug: .privacy, id: "signIn.privacy")
+        if separated { dot }
+        footerLink("Terms of Use", slug: .terms, id: "signIn.terms")
+    }
+
+    private var dot: some View { Text(verbatim: "·").foregroundStyle(NV.Color.greyOnFill).accessibilityHidden(true) }
+
+    private func footerLink(_ title: LocalizedStringKey, slug: LegalDocument.Slug, id: String) -> some View {
+        Button { reading = slug } label: {
+            Text(title).font(NV.Font.meta).foregroundStyle(NV.Color.grey)
+                .padding(.horizontal, 6).frame(minHeight: NV.target).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(id)
     }
 
     private func submit() {
@@ -322,5 +358,31 @@ struct FieldBox<Content: View>: View {
                 Text(error).font(NV.Font.meta).foregroundStyle(NV.Color.red)
             }
         }
+    }
+}
+
+/// For someone with no Employee ID yet. The words match the web's access help (/access-help/id).
+struct EmployeeIDHelpView: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        SheetScaffold(title: Text("Find your Employee ID"), close: { dismiss() }) {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("You get your Employee ID when you set up your account. If you don’t have it, ask your manager or Owner.")
+                Text("If you haven’t set up your account yet, open your invitation first. Your ID appears when you finish.")
+                if app.client.usesWorkplaces {
+                    Text("Your employer also gives you the workplace address to enter above your Employee ID.")
+                }
+            }
+            .font(NV.Font.body).foregroundStyle(NV.Color.ink2)
+            .fixedSize(horizontal: false, vertical: true)
+            .card(padding: 18)
+            Button("Got it") { dismiss() }
+                .buttonStyle(PrimaryButtonStyle(busy: false))
+                .accessibilityIdentifier("idHelp.done")
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
     }
 }

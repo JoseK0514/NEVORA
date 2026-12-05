@@ -371,6 +371,16 @@
         }
       }
     },
+    "Accessibility": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accesibilidad"
+          }
+        }
+      }
+    },
     "Account deletion": {
       "localizations": {
         "es": {
@@ -731,6 +741,16 @@
         }
       }
     },
+    "Buttons, fields and messages are labeled for VoiceOver.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los botones, los campos y los mensajes tienen etiquetas para VoiceOver."
+          }
+        }
+      }
+    },
     "Cancel": {
       "localizations": {
         "es": {
@@ -887,16 +907,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Revísalos e inténtalo de nuevo."
-          }
-        }
-      }
-    },
-    "Check your connection and try again, or read it on the web.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Revisa tu conexión y vuelve a intentarlo, o léelo en la web."
           }
         }
       }
@@ -1511,6 +1521,16 @@
         }
       }
     },
+    "Email support and tell us which screen and what happened. We use your message to fix the problem.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe a soporte y dinos en qué pantalla pasó y qué ocurrió. Usamos tu mensaje para resolver el problema."
+          }
+        }
+      }
+    },
     "Email support to delete your account. Send it from the email on your account, or include your Employee ID (%@).": {
       "localizations": {
         "es": {
@@ -1771,6 +1791,16 @@
         }
       }
     },
+    "Find your Employee ID": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encuentra tu ID de empleado"
+          }
+        }
+      }
+    },
     "Finish setup": {
       "localizations": {
         "es": {
@@ -1941,6 +1971,16 @@
         }
       }
     },
+    "Got it": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entendido"
+          }
+        }
+      }
+    },
     "Help": {
       "localizations": {
         "es": {
@@ -2077,6 +2117,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Si los datos coinciden con una cuenta activa, te enviamos un enlace."
+          }
+        }
+      }
+    },
+    "If you haven’t set up your account yet, open your invitation first. Your ID appears when you finish.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si aún no has configurado tu cuenta, abre primero tu invitación. Tu ID aparece cuando terminas."
           }
         }
       }
@@ -2221,6 +2271,16 @@
         }
       }
     },
+    "Larger Text": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texto más grande"
+          }
+        }
+      }
+    },
     "Last day": {
       "localizations": {
         "es": {
@@ -2361,16 +2421,6 @@
         }
       }
     },
-    "Managers use NEVORA on the web.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Los gerentes usan NEVORA en la web."
-          }
-        }
-      }
-    },
     "Manager’s note": {
       "localizations": {
         "es": {
@@ -2451,6 +2501,16 @@
         }
       }
     },
+    "NEVORA follows the accessibility settings on your iPhone.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA sigue los ajustes de accesibilidad de tu iPhone."
+          }
+        }
+      }
+    },
     "NEVORA is paused": {
       "localizations": {
         "es": {
@@ -2467,6 +2527,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "NEVORA está en pausa para tu compañía"
+          }
+        }
+      }
+    },
+    "Need your Employee ID?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Necesitas tu ID de empleado?"
           }
         }
       }
@@ -2711,16 +2781,6 @@
         }
       }
     },
-    "Not in the app yet. Use NEVORA on the web for now.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Todavía no está en la app. Por ahora, usa NEVORA en la web."
-          }
-        }
-      }
-    },
     "Not now": {
       "localizations": {
         "es": {
@@ -2927,16 +2987,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Abrir NEVORA en la web"
-          }
-        }
-      }
-    },
-    "Open on the web": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abrir en la web"
           }
         }
       }
@@ -3217,6 +3267,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Registrado"
+          }
+        }
+      }
+    },
+    "Reduce Motion": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reducir movimiento"
           }
         }
       }
@@ -3901,6 +3961,16 @@
         }
       }
     },
+    "Something in your way?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Algo te dificulta usar NEVORA?"
+          }
+        }
+      }
+    },
     "Start again": {
       "localizations": {
         "es": {
@@ -4057,6 +4127,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Términos de uso"
+          }
+        }
+      }
+    },
+    "Text grows with the size you choose in Settings, under Accessibility, then Display & Text Size.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El texto crece con el tamaño que eliges en Configuración, en Accesibilidad y luego en Pantalla y tamaño de texto."
           }
         }
       }
@@ -4287,6 +4367,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Estas ya son las horas registradas. Cambia el inicio o el fin."
+          }
+        }
+      }
+    },
+    "These details create your company and your Owner account. Read how we handle them in the [Privacy Policy](nevora-policy:privacy).": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estos datos crean tu compañía y tu cuenta de dueño. Lee cómo los manejamos en la [Política de privacidad](nevora-policy:privacy)."
           }
         }
       }
@@ -4661,16 +4751,6 @@
         }
       }
     },
-    "Time off, swaps and can’t-work requests": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Días libres, cambios y no puedo trabajar"
-          }
-        }
-      }
-    },
     "Time zone": {
       "localizations": {
         "es": {
@@ -4961,6 +5041,26 @@
         }
       }
     },
+    "VoiceOver": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VoiceOver"
+          }
+        }
+      }
+    },
+    "VoiceOver, Larger Text and Reduce Motion": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VoiceOver, Texto más grande y Reducir movimiento"
+          }
+        }
+      }
+    },
     "Wait a few minutes, then try again.": {
       "localizations": {
         "es": {
@@ -5111,6 +5211,16 @@
         }
       }
     },
+    "We use your email to confirm it’s yours and to set up your company. NEVORA doesn’t sell personal information or show ads.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usamos tu correo para confirmar que es tuyo y para configurar tu compañía. NEVORA no vende información personal ni muestra anuncios."
+          }
+        }
+      }
+    },
     "Week of %@": {
       "localizations": {
         "es": {
@@ -5147,6 +5257,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cuándo"
+          }
+        }
+      }
+    },
+    "When it’s on, screens change with a simple fade instead of sliding.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando está activado, las pantallas cambian con un fundido simple en lugar de deslizarse."
           }
         }
       }
@@ -5341,6 +5461,16 @@
         }
       }
     },
+    "You get your Employee ID when you set up your account. If you don’t have it, ask your manager or Owner.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recibes tu ID de empleado al configurar tu cuenta. Si no lo tienes, pídeselo a tu gerente o al dueño."
+          }
+        }
+      }
+    },
     "You sign in with this ID.": {
       "localizations": {
         "es": {
@@ -5417,6 +5547,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tus datos"
+          }
+        }
+      }
+    },
+    "Your employer also gives you the workplace address to enter above your Employee ID.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu patrono también te da la dirección del lugar de trabajo que escribes encima de tu ID de empleado."
           }
         }
       }

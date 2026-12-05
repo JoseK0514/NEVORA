@@ -123,6 +123,7 @@ struct AccountSections: View {
     @State private var deleting = false
     @State private var copied = false
     @State private var reading: LegalDocument.Slug?
+    @State private var accessibility = false
 
     /// The address on the public Support page (src/lib/legal/policies.ts SUPPORT_EMAIL).
     static let supportEmail = "support@thevelani.com"
@@ -169,6 +170,15 @@ struct AccountSections: View {
             }
             .buttonStyle(RowPressStyle())
             .accessibilityIdentifier("more.help")
+            RowDivider(inset: NV.Space.inset + 48)
+            Button { accessibility = true } label: {
+                CardRow(leading: { RowGlyph(name: "accessibility") }, title: Text("Accessibility"), detail: Text("VoiceOver, Larger Text and Reduce Motion"), trailing: {
+                    Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
+                })
+            }
+            .buttonStyle(RowPressStyle())
+            .accessibilityIdentifier("more.accessibility")
+            .sheet(isPresented: $accessibility) { AccessibilityHelpView() }
             RowDivider(inset: NV.Space.inset + 48)
             Button { emailSupport() } label: {
                 CardRow(leading: { RowGlyph(name: copied ? "check" : "mail", tone: copied ? .success : nil) },
@@ -224,5 +234,48 @@ struct AccountSections: View {
             try? await Task.sleep(for: .seconds(2.4))
             withAnimation(Motion.arrive) { copied = false }
         }
+    }
+}
+
+/// How the app works with the iPhone's accessibility settings, and where to report a barrier. Keep it to what the app
+/// does today; the App Store accessibility answers must match it.
+struct AccessibilityHelpView: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        SheetScaffold(title: Text("Accessibility"), close: { dismiss() }) {
+            Text("NEVORA follows the accessibility settings on your iPhone.")
+                .font(NV.Font.body).foregroundStyle(NV.Color.ink2).fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 16) {
+                item(Text("VoiceOver"), Text("Buttons, fields and messages are labeled for VoiceOver."))
+                item(Text("Larger Text"), Text("Text grows with the size you choose in Settings, under Accessibility, then Display & Text Size."))
+                item(Text("Reduce Motion"), Text("When it’s on, screens change with a simple fade instead of sliding."))
+            }
+            .card(padding: 18)
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Something in your way?").font(NV.Font.titleSmall).foregroundStyle(NV.Color.ink).accessibilityAddTraits(.isHeader)
+                Text("Email support and tell us which screen and what happened. We use your message to fix the problem.")
+                    .font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2).fixedSize(horizontal: false, vertical: true)
+                Button {
+                    if let url = URL(string: "mailto:\(AccountSections.supportEmail)") { openURL(url) }
+                } label: {
+                    HStack(spacing: 8) { Icon("mail", size: 18); Text(verbatim: AccountSections.supportEmail) }
+                }
+                .buttonStyle(SecondaryButtonStyle())
+                .accessibilityLabel(Text("Email support"))
+                .accessibilityIdentifier("accessibility.email")
+            }
+            .card(padding: 18)
+        }
+        .presentationDragIndicator(.visible)
+    }
+
+    private func item(_ title: Text, _ detail: Text) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            title.font(NV.Font.bodyStrong).foregroundStyle(NV.Color.ink)
+            detail.font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2).fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
     }
 }

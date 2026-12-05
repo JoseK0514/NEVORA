@@ -42,14 +42,8 @@ struct LegalPage: View {
                 document(doc)
             } else if state.error != nil {
                 StatePanel(tone: .warning, title: Text("This page didn’t load."),
-                           message: Text("Check your connection and try again, or read it on the web."),
+                           message: Text("Check your connection and try again."),
                            actionTitle: "Try again") { await load() }
-                Button { openURL(app.client.origin.endpoint(slug.webPath)) } label: {
-                    HStack(spacing: 6) { Text("Open on the web"); Icon("external", size: 14) }
-                        .font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.teal)
-                        .frame(maxWidth: .infinity, minHeight: NV.target)
-                }
-                .accessibilityHint(Text("Opens in Safari"))
             } else {
                 skeleton
             }

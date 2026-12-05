@@ -75,32 +75,3 @@ struct ScreenTitle: View {
     }
 }
 
-struct RequestsPlaceholder: View {
-    var body: some View {
-        ComingNext(title: "Requests", icon: "requests", what: "Time off, swaps and can’t-work requests")
-    }
-}
-
-/// Honest placeholder for a tab that is still being built: the hero, then one calm empty state.
-struct ComingNext: View {
-    let title: LocalizedStringKey
-    let icon: String
-    let what: LocalizedStringKey
-    var body: some View {
-        HeroScreen(refresh: {}) {
-            HeroTopBar()
-            HeroTitle(title: Text(title)).padding(.top, 10)
-        } content: {
-            VStack(spacing: 10) {
-                Icon(icon, size: 22).foregroundStyle(NV.Color.ink2)
-                    .frame(width: 48, height: 48).background(Circle().fill(NV.Color.quiet))
-                Text(what).font(NV.Font.rowTitle).foregroundStyle(NV.Color.ink)
-                Text("Not in the app yet. Use NEVORA on the web for now.").font(NV.Font.bodySmall).foregroundStyle(NV.Color.grey)
-            }
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 28).padding(.horizontal, 24)
-            .card(padding: 0)
-        }
-    }
-}
