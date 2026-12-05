@@ -145,7 +145,31 @@ final class FirstFlowUITests: XCTestCase {
         app.tabBars.buttons["More"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["more.profile"].waitForExistence(timeout: 10))
         snapshot("07-more")
-        app.buttons["more.signOut"].tap()
+
+        // Help, the support address, Privacy Policy and Terms of Use are on More, and each public page opens in Safari
+        // with no NEVORA session there.
+        let terms = app.buttons["more.terms"]
+        for _ in 0..<4 where !terms.isHittable { app.swipeUp() }
+        XCTAssertTrue(terms.isHittable, "Terms of Use is visible at the foot of More")
+        XCTAssertTrue(app.buttons["more.privacy"].isHittable, "Privacy Policy is visible at the foot of More")
+        XCTAssertTrue(app.buttons["more.emailSupport"].label.contains("support@thevelani.com"), "The support address is printed on More")
+        snapshot("07b-more-support-legal")
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        for (button, expected, shot) in [("more.help", "support@thevelani.com", "07c-safari-support"),
+                                         ("more.privacy", "Privacy Policy", "07d-safari-privacy"),
+                                         ("more.terms", "Terms of Use", "07e-safari-terms")] {
+            app.buttons[button].tap()
+            XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 20), "\(button) opens Safari")
+            let page = safari.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", expected)).firstMatch
+            XCTAssertTrue(page.waitForExistence(timeout: 30), "\(button) shows \(expected) without signing in")
+            snapshot(shot)
+            app.activate()
+            XCTAssertTrue(app.buttons["more.signOut"].waitForExistence(timeout: 10))
+        }
+
+        let signOutButton = app.buttons["more.signOut"]
+        for _ in 0..<4 where !signOutButton.isHittable { app.swipeDown() }
+        signOutButton.tap()
         let confirm = app.sheets.buttons["Sign out"].exists ? app.sheets.buttons["Sign out"] : app.buttons.matching(identifier: "Sign out").element(boundBy: 1)
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
         confirm.tap()

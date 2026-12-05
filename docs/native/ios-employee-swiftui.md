@@ -101,3 +101,38 @@ unpublished location.
 
 Open: physical-device run, Spanish, larger text, VoiceOver and Reduce Motion passes, the remaining Employee scope, CI,
 signed internal build and the TestFlight handoff.
+
+## App Store compliance, December 5
+
+Backend origin `http://127.0.0.1:49442` (owned preview, first-release profile, fictional data), backend commit
+`5b2d7f558`, iPhone 17 simulator, iOS 27.0.
+
+**Privacy, terms and support (App Review 1.5, 5.1.1).** More ends with visible Privacy Policy and Terms of Use links
+(`/privacy`, `/terms`) above the version. A Help and support card opens the public Support page (`/support`; the
+app previously opened `/help`, which returns 404) and prints `support@thevelani.com`; tapping it opens Mail, or
+copies the address when no mail app is set up. All three pages return 200 without a session and follow the phone's
+language. XCUITest `test3SignOut` opens each one from More in Safari and finds its text with no NEVORA session.
+App Store Connect needs `<production origin>/support` as the Support URL and `<production origin>/privacy` as the
+Privacy Policy URL. Apple's standard licence applies unless a custom EULA is submitted; NEVORA's Terms of Use stay
+linked for parity with the web.
+
+**Account deletion (App Review 5.1.1(v)).** The app files the request through `POST /api/mobile/v1/account/deletion`
+(re-entered password) and checks it at sign-in with `POST /api/mobile/v1/account/deletion/check`. `test7` covers the
+receipt reference and the refused sign-in. Fulfilment is the manual operator runbook
+(`docs/compliance/account-deletion-runbook.md`); there is no automatic purge or completion mailer. Rehearsal on the
+fictional account `AUDIT-LONG`, request `DEL-KXEZ6YDH`:
+
+| Runbook step | Result |
+|---|---|
+| Request filed from the iPhone app | Row `received`, `channel = ios`, policy version `2026-11-18` |
+| Acceptance effects | 0 sessions, 0 passkeys, 0 unrevoked calendar feeds |
+| In-flight work | No open punch, correction, time off or exchange |
+| Claim | Exactly one row moved to `processing` |
+| Remove and de-identify | Credential (1), recovery proofs (2), inbox notifications (3) deleted; employee row kept inactive as "Former team member" with phone, email, contact email and birth date cleared; 12 shifts kept as work records |
+| Verify | All sign-in and recovery material at 0; other people untouched; API sign-in returns `invalid` |
+| Completion notice | Simulated (local file, nothing sent), per the runbook's rehearsal rule |
+| Complete | Exactly one row moved to `completed`, retention note recorded (shifts kept to 2029-12-11) |
+
+Before submission: deploy the native `/api/mobile/v1` endpoints to the backend the signed build points at, set
+`NEVORA_BACKEND_ORIGIN` for Release, and repeat the request on the signed build against that backend with a fictional
+account. Production fulfilment stays manual and needs Jose's authorization and a fresh backup.

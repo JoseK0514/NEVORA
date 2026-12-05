@@ -351,6 +351,16 @@
         }
       }
     },
+    "Address copied": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dirección copiada"
+          }
+        }
+      }
+    },
     "All day": {
       "localizations": {
         "es": {
@@ -367,6 +377,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ya pedido"
+          }
+        }
+      }
+    },
+    "Answers and how to reach support": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Respuestas y cómo contactar a soporte"
           }
         }
       }
@@ -821,6 +841,16 @@
         }
       }
     },
+    "Copy address": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar dirección"
+          }
+        }
+      }
+    },
     "Corrected": {
       "localizations": {
         "es": {
@@ -957,6 +987,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Enviarme un enlace"
+          }
+        }
+      }
+    },
+    "Email support": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escríbenos por correo"
           }
         }
       }
@@ -1187,6 +1227,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ayuda"
+          }
+        }
+      }
+    },
+    "Help and support": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ayuda y soporte"
           }
         }
       }
@@ -2041,6 +2091,16 @@
         }
       }
     },
+    "Privacy Policy": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Política de privacidad"
+          }
+        }
+      }
+    },
     "Profile and settings": {
       "localizations": {
         "es": {
@@ -2707,6 +2767,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Avisa a tu gerente que no puedes ir"
+          }
+        }
+      }
+    },
+    "Terms of Use": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Términos de uso"
           }
         }
       }

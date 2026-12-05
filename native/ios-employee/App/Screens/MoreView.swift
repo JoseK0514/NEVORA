@@ -10,6 +10,10 @@ struct MoreView: View {
     @State private var confirmSignOut = false
     @State private var signingOut = false
     @State private var deleting = false
+    @State private var copied = false
+
+    /// The address on the public Support page (src/lib/legal/policies.ts SUPPORT_EMAIL).
+    static let supportEmail = "support@thevelani.com"
 
     @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
@@ -35,13 +39,7 @@ struct MoreView: View {
             .buttonStyle(RowPressStyle())
             .card(padding: 0)
             .accessibilityIdentifier("more.availability")
-            Button { openURL(app.client.origin.endpoint("/help")) } label: {
-                CardRow(leading: { RowGlyph(name: "help") }, title: Text("Help"), detail: Text("Opens in Safari"), trailing: {
-                    Icon("external", size: 15).foregroundStyle(Color(hex: 0xB5BBBF))
-                })
-            }
-            .buttonStyle(RowPressStyle())
-            .card(padding: 0)
+            support
             Button(role: .destructive) { confirmSignOut = true } label: {
                 HStack(spacing: 8) {
                     if signingOut { ProgressView().tint(NV.Color.red) } else { Icon("signOut", size: 18) }
@@ -57,9 +55,9 @@ struct MoreView: View {
                     .frame(maxWidth: .infinity, minHeight: NV.target)
             }
             .accessibilityIdentifier("more.deleteAccount")
-            Text(verbatim: "NEVORA \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
-                .font(NV.Font.caption).foregroundStyle(NV.Color.greyOnFill).frame(maxWidth: .infinity).padding(.top, 4)
+            legal
         }
+        .sensoryFeedback(.success, trigger: copied) { _, now in now }
         .sheet(isPresented: $deleting) { DeleteAccountView(me: me) }
         .confirmationDialog("Sign out of NEVORA on this iPhone?", isPresented: $confirmSignOut, titleVisibility: .visible) {
             Button("Sign out", role: .destructive) {
@@ -67,6 +65,78 @@ struct MoreView: View {
                 Task { await app.signOut() }
             }
             Button("Cancel", role: .cancel) {}
+        }
+    }
+
+    /// Help opens the public Support page, which needs no sign-in. The address is printed, not hidden behind a tap,
+    /// and copies itself when the phone has no mail app set up.
+    private var support: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            CardHeader(title: Text("Help and support"))
+            Button { openURL(app.client.origin.endpoint("/support")) } label: {
+                CardRow(leading: { RowGlyph(name: "help") }, title: Text("Help"), detail: Text("Answers and how to reach support"), trailing: {
+                    Icon("external", size: 15).foregroundStyle(Color(hex: 0xB5BBBF))
+                })
+            }
+            .buttonStyle(RowPressStyle())
+            .accessibilityHint(Text("Opens in Safari"))
+            .accessibilityIdentifier("more.help")
+            RowDivider(inset: NV.Space.inset + 48)
+            Button { emailSupport() } label: {
+                CardRow(leading: { RowGlyph(name: copied ? "check" : "mail", tone: copied ? .success : nil) },
+                        title: Text("Email support"),
+                        detail: copied ? Text("Address copied") : Text(verbatim: Self.supportEmail),
+                        trailing: { Icon("external", size: 15).foregroundStyle(Color(hex: 0xB5BBBF)) })
+                    .contentTransition(.opacity)
+            }
+            .buttonStyle(RowPressStyle())
+            .contextMenu {
+                Button { copyEmail() } label: { Label { Text("Copy address") } icon: { Icon("mail") } }
+            }
+            .accessibilityIdentifier("more.emailSupport")
+        }
+        .card(padding: 0)
+    }
+
+    /// Privacy Policy and Terms of Use, always visible at the foot of More (App Review 5.1.1), then the version.
+    private var legal: some View {
+        VStack(spacing: 2) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) { privacyLink; Text(verbatim: "·").foregroundStyle(NV.Color.greyOnFill).accessibilityHidden(true); termsLink }
+                VStack(spacing: 0) { privacyLink; termsLink }
+            }
+            Text(verbatim: "NEVORA \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
+                .font(NV.Font.caption).foregroundStyle(NV.Color.greyOnFill)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 4)
+    }
+
+    private var privacyLink: some View { legalLink("Privacy Policy", path: "/privacy", id: "more.privacy") }
+    private var termsLink: some View { legalLink("Terms of Use", path: "/terms", id: "more.terms") }
+
+    private func legalLink(_ title: LocalizedStringKey, path: String, id: String) -> some View {
+        Button { openURL(app.client.origin.endpoint(path)) } label: {
+            Text(title).font(NV.Font.inter(14, .semibold, relativeTo: .footnote)).foregroundStyle(NV.Color.teal)
+                .padding(.horizontal, 6).frame(minHeight: NV.target).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(.isLink)
+        .accessibilityHint(Text("Opens in Safari"))
+        .accessibilityIdentifier(id)
+    }
+
+    private func emailSupport() {
+        guard let url = URL(string: "mailto:\(Self.supportEmail)") else { return }
+        openURL(url) { accepted in if !accepted { copyEmail() } }
+    }
+
+    private func copyEmail() {
+        UIPasteboard.general.string = Self.supportEmail
+        withAnimation(Motion.arrive) { copied = true }
+        Task {
+            try? await Task.sleep(for: .seconds(2.4))
+            withAnimation(Motion.arrive) { copied = false }
         }
     }
 
