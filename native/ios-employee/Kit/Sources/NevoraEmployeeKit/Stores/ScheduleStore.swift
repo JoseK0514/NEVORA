@@ -116,4 +116,14 @@ public enum CalendarMath {
     public static func addWeeks(_ weeks: Int, to iso: String) -> String? { addDays(weeks * 7, to: iso) }
 
     public static func weekDates(_ weekStart: String) -> [String] { (0..<7).compactMap { addDays($0, to: weekStart) } }
+
+    /// The Monday of the week that holds `iso`.
+    public static func weekStart(of iso: String) -> String? {
+        guard let d = date(iso) else { return nil }
+        let weekday = calendar.component(.weekday, from: d) // Sunday = 1
+        return addDays(-((weekday + 5) % 7), to: iso)
+    }
+
+    /// 0 = Sunday … 6 = Saturday, the server's day numbering.
+    public static func dayOfWeek(_ iso: String) -> Int? { date(iso).map { calendar.component(.weekday, from: $0) - 1 } }
 }

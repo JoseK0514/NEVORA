@@ -1,3 +1,4 @@
+import { isoInstant } from './projections';
 import type { CheckResult, DeletionRequest, SubmitResult } from '@/lib/account-deletion/requests.server';
 
 /** Native replies for password recovery and account deletion. Pure, so the status mapping is tested on its own; the
@@ -5,12 +6,7 @@ import type { CheckResult, DeletionRequest, SubmitResult } from '@/lib/account-d
 export type NativeReply = { status: number; body: Record<string, unknown> };
 
 const reply = (status: number, body: Record<string, unknown>): NativeReply => ({ status, body });
-/** confirmed_at arrives as PostgreSQL text ("2026-12-05 05:32:25.222967+00"); the app reads ISO 8601. */
-export function isoInstant(value: string): string {
-  const normalized = value.trim().replace(' ', 'T').replace(/([+-]\d{2})$/, '$1:00');
-  const date = new Date(normalized);
-  return Number.isNaN(date.getTime()) ? value : date.toISOString();
-}
+/** confirmed_at arrives as PostgreSQL text; the app reads ISO 8601. */
 const request = (r: DeletionRequest) => ({ reference: r.reference, status: r.status, confirmedAt: isoInstant(r.confirmedAt) });
 
 /** POST {employeeId, email} and POST {proof, password}: exact keys and sizes, like the web routes. */

@@ -147,6 +147,27 @@ public actor APIClient {
         }
     }
 
+    // MARK: Time and availability
+
+    public func hoursNow() async throws -> HoursNow { try await get("api/mobile/v1/employee/hours") }
+    public func hoursWeek(_ monday: String) async throws -> HoursWeek { try await get("api/mobile/v1/employee/hours/weeks/\(monday)") }
+    public func corrections() async throws -> Corrections { try await get("api/mobile/v1/employee/hours/corrections") }
+
+    /// A time fix, checked against the basis the person saw. The draft's operation ID makes a retry replay, not repeat.
+    public func requestCorrection(_ draft: CorrectionDraft, basis: String) async throws -> CommandOutcome {
+        struct Body: Encodable { let basis: String; let command: CorrectionDraft }
+        return try await command("api/mobile/v1/employee/hours/corrections", body: Body(basis: basis, command: draft))
+    }
+
+    /// "normal" for the usual week, or a Monday.
+    public func availability(_ selection: String) async throws -> Availability { try await get("api/mobile/v1/employee/availability/\(selection)") }
+
+    /// Replaces the hours for that selection. Saving the same hours again is harmless, so a retry needs no operation ID.
+    public func saveAvailability(_ selection: String, basis: String, windows: [AvailabilityWindow], confirmEmpty: Bool) async throws -> CommandOutcome {
+        struct Body: Encodable { let basis: String; let windows: [AvailabilityWindow]; let confirmEmpty: Bool }
+        return try await command("api/mobile/v1/employee/availability/\(selection)", body: Body(basis: basis, windows: windows, confirmEmpty: confirmEmpty))
+    }
+
     // MARK: Account
 
     /// Asks for a recovery email. The server answers the same way whether or not the details match an account.

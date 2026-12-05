@@ -1,0 +1,116 @@
+import Foundation
+import Observation
+
+/// Time: the shift running now, one Monday-to-Sunday timecard per page, and own time fixes. Neighbouring weeks are loaded
+/// ahead, so turning a page shows hours at once.
+@MainActor @Observable
+public final class HoursStore {
+    public private(set) var now: Loadable<HoursNow> = .idle
+    public private(set) var weeks: [String: Loadable<HoursWeek>] = [:]
+    public private(set) var corrections: Loadable<Corrections> = .idle
+    public private(set) var sending = false
+    public var selectedWeek: String?
+    let app: AppModel
+
+    /// How far back the pager goes: this week and the eight before it, like the web's Past timecards.
+    public static let weeksBack = 8
+
+    public init(app: AppModel) { self.app = app }
+
+    public var currentWeekStart: String? { now.value.flatMap { CalendarMath.weekStart(of: $0.date) } }
+
+    /// Oldest first, this week last.
+    public var pages: [String] {
+        guard let current = currentWeekStart else { return [] }
+        return (-Self.weeksBack...0).compactMap { CalendarMath.addWeeks($0, to: current) }
+    }
+
+    public func week(_ start: String) -> Loadable<HoursWeek> { weeks[start] ?? .idle }
+
+    public func start() async {
+        async let a: Void = loadNow()
+        async let b: Void = loadCorrections()
+        _ = await (a, b)
+        if selectedWeek == nil { selectedWeek = currentWeekStart }
+        if let selectedWeek { await show(selectedWeek) }
+    }
+
+    public func refresh() async {
+        async let a: Void = loadNow()
+        async let b: Void = loadCorrections()
+        _ = await (a, b)
+        if let selectedWeek { await load(selectedWeek) }
+    }
+
+    public func show(_ start: String) async {
+        selectedWeek = start
+        await load(start)
+        for offset in [-1, 1] {
+            guard let n = CalendarMath.addWeeks(offset, to: start), pages.contains(n), weeks[n]?.value == nil else { continue }
+            Task { await load(n) }
+        }
+    }
+
+    /// Sends the fix, retrying an unknown outcome with the same operation ID, then reloads what it touches.
+    public func send(_ draft: CorrectionDraft) async -> Result<CommandOutcome, APIError> {
+        guard let basis = corrections.value?.basis, !sending else { return .success(.changed(reason: "stale")) }
+        sending = true
+        defer { sending = false }
+        let result = await Retry.command(app: app) { try await self.app.client.requestCorrection(draft, basis: basis) }
+        await refresh()
+        return result
+    }
+
+    func loadNow() async {
+        now = .loading(previous: now.value)
+        do { now = .loaded(try await app.client.hoursNow()) } catch { now = .failed(fail(error), previous: now.value) }
+    }
+
+    func loadCorrections() async {
+        corrections = .loading(previous: corrections.value)
+        do { corrections = .loaded(try await app.client.corrections()) } catch { corrections = .failed(fail(error), previous: corrections.value) }
+    }
+
+    func load(_ start: String) async {
+        weeks[start] = .loading(previous: weeks[start]?.value)
+        do { weeks[start] = .loaded(try await app.client.hoursWeek(start)) } catch { weeks[start] = .failed(fail(error), previous: weeks[start]?.value) }
+    }
+
+    private func fail(_ error: Error) -> APIError {
+        guard let error = error as? APIError else { return .unavailable }
+        app.handle(error)
+        return error
+    }
+}
+
+/// Availability for the usual week or one specific week. The server keeps the deadline, the lock and the basis check.
+@MainActor @Observable
+public final class AvailabilityStore {
+    public private(set) var reads: [String: Loadable<Availability>] = [:]
+    public private(set) var saving = false
+    let app: AppModel
+
+    public init(app: AppModel) { self.app = app }
+
+    public func read(_ selection: String) -> Loadable<Availability> { reads[selection] ?? .idle }
+
+    public func load(_ selection: String) async {
+        reads[selection] = .loading(previous: reads[selection]?.value)
+        do { reads[selection] = .loaded(try await app.client.availability(selection)) } catch {
+            let e = (error as? APIError) ?? .unavailable
+            app.handle(e)
+            reads[selection] = .failed(e, previous: reads[selection]?.value)
+        }
+    }
+
+    public func save(_ selection: String, windows: [AvailabilityWindow], confirmEmpty: Bool) async -> Result<CommandOutcome, APIError> {
+        guard let basis = read(selection).value?.basis, !saving else { return .success(.changed(reason: "stale")) }
+        saving = true
+        defer { saving = false }
+        let result = await Retry.command(app: app) {
+            try await self.app.client.saveAvailability(selection, basis: basis, windows: windows, confirmEmpty: confirmEmpty)
+        }
+        await load(selection)
+        return result
+    }
+}

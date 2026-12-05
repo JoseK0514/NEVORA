@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
-import { deletionCheckReply, deletionReply, deletionStatus, isoInstant, recoveryBody, resetBody, resetReply } from './account';
+import { deletionCheckReply, deletionReply, deletionStatus, recoveryBody, resetBody, resetReply } from './account';
+import { isoInstant } from './projections';
 
 const open = { reference: 'DEL-ABCDEFGH', status: 'received' as const, confirmedAt: '2026-12-05T05:00:00.000Z' };
 
