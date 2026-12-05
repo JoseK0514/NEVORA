@@ -18,11 +18,15 @@ struct RootView: View {
                 MainTabs(me: me)
                     .id(me.employee.id)
                     .transition(.opacity)
+            case .signedInOwner(let owner):
+                OwnerTabs(owner: owner)
+                    .id(owner.employee.id)
+                    .transition(.opacity)
             case .unreachable:
                 UnreachableView()
             }
             // App-switcher privacy: schedule and request details are covered while the app is not active.
-            if scenePhase != .active, app.me != nil {
+            if scenePhase != .active, app.signedInId != nil {
                 LaunchView().transition(.opacity)
             }
         }
@@ -36,6 +40,7 @@ struct RootView: View {
         case .launching: "launching"
         case .signedOut: "signedOut"
         case .signedIn(let me): "in-\(me.employee.id)"
+        case .signedInOwner(let owner): "in-\(owner.employee.id)"
         case .unreachable: "unreachable"
         }
     }

@@ -2,7 +2,7 @@ import {beforeEach, expect, it, rs} from '@rstest/core';
 
 const auth = rs.hoisted(() => ({bearer: rs.fn()}));
 rs.mock('@/lib/auth/session', () => ({readSessionForBearer: auth.bearer}));
-import {nativeBoundary, withNativeEmployee} from './http.server';
+import {nativeBoundary, withNativeAccount, withNativeEmployee, withNativeOwner} from './http.server';
 
 const token = 'A'.repeat(43);
 const proof = (role: string) => ({sessionTokenHash: 'a'.repeat(64), employee: {id: 'E1', firstName: 'Ana', lastName: 'Rivera', role, primaryLocationId: 'loc-1'}});
@@ -41,13 +41,23 @@ it('separates a missing bearer from an ended session', async () => {
   expect(ok).not.toHaveBeenCalled();
 });
 
-it('admits only roles the first iPhone release serves', async () => {
-  for (const role of ['OWNER', 'MANAGER', 'LEAD']) {
+it('admits only the roles the iPhone app serves, each on its own endpoints', async () => {
+  for (const role of ['MANAGER', 'LEAD']) {
     auth.bearer.mockResolvedValue(proof(role));
     const response = await withNativeEmployee(req({authorization: `Bearer ${token}`}), false, ok);
     expect([response.status, (await response.json()).state]).toEqual([403, 'role_unsupported']);
+    const owner = await withNativeOwner(req({authorization: `Bearer ${token}`}), false, ok);
+    expect([owner.status, (await owner.json()).state]).toEqual([403, 'role_unsupported']);
   }
+  auth.bearer.mockResolvedValue(proof('OWNER'));
+  const ownerOnEmployee = await withNativeEmployee(req({authorization: `Bearer ${token}`}), false, ok);
+  expect([ownerOnEmployee.status, (await ownerOnEmployee.json()).state]).toEqual([403, 'denied']);
+  expect(ok).not.toHaveBeenCalled();
+  expect((await withNativeOwner(req({authorization: `Bearer ${token}`}), false, ok)).status).toBe(200);
+  expect((await withNativeAccount(req({authorization: `Bearer ${token}`}), false, ['EMPLOYEE', 'OWNER'], ok)).status).toBe(200);
   auth.bearer.mockResolvedValue(proof('EMPLOYEE'));
+  const employeeOnOwner = await withNativeOwner(req({authorization: `Bearer ${token}`}), false, ok);
+  expect([employeeOnOwner.status, (await employeeOnOwner.json()).state]).toEqual([403, 'denied']);
   const response = await withNativeEmployee(req({authorization: `Bearer ${token}`}), false, ok);
   expect(response.status).toBe(200);
   expect(ok).toHaveBeenCalledWith(proof('EMPLOYEE'));

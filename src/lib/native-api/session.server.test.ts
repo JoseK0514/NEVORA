@@ -14,7 +14,7 @@ it('passes refusals through without creating a session', async () => {
     expect(await nativeSignIn('x', 'y', null, {check: async () => ({state}), executor})).toEqual({state});
   }
   expect(await nativeSignIn('x', 'y', null, {check: async () => ({state: 'replace', employee: credential() as never}), executor})).toEqual({state: 'password_setup_required'});
-  for (const role of ['OWNER', 'MANAGER', 'LEAD'])
+  for (const role of ['MANAGER', 'LEAD'])
     expect(await nativeSignIn('x', 'y', null, {check: async () => ({state: 'verified', employee: credential(role) as never}), executor})).toEqual({state: 'role_unsupported'});
   expect(transaction).not.toHaveBeenCalled();
 });
@@ -41,4 +41,10 @@ it('signs out by deleting only the presented session digest', async () => {
   const query = rs.fn(async () => []);
   await nativeSignOut('B'.repeat(43), {query, transaction} as never);
   expect(query).toHaveBeenCalledWith({text: 'DELETE FROM employee_sessions WHERE token_hash = $1', values: [createHash('sha256').update('B'.repeat(43)).digest('hex')]});
+});
+
+it('signs an Owner in through the same guarded session as an Employee', async () => {
+  const result = await nativeSignIn('qaowner', 'pw', null, {check: async () => ({state: 'verified', employee: credential('OWNER') as never}), executor});
+  expect(result.state).toBe('signed_in');
+  if (result.state === 'signed_in') expect(result.employee.role).toBe('OWNER');
 });

@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { checkPasswordSignIn } from '@/lib/auth/password-sign-in.server';
 import { prepareSession } from '@/lib/auth/session-issuance';
 import { neonNotificationExecutor } from '@/lib/data/notification-transactions';
-import { nativeRoleSupported } from '@/lib/native-shell/context';
+import { nativeApiRole } from '@/lib/native-api/roles';
 import type { UserRole } from '@/lib/domain';
 import type { SqlExecutor } from '@/lib/notifications/types';
 
@@ -25,7 +25,7 @@ export async function nativeSignIn(employeeId: string, password: string, forward
   if (check.state === 'invalid' || check.state === 'busy' || check.state === 'deleting') return { state: check.state };
   if (check.state === 'replace') return { state: 'password_setup_required' };
   const employee = check.employee;
-  if (!nativeRoleSupported(employee.role)) return { state: 'role_unsupported' };
+  if (!nativeApiRole(employee.role)) return { state: 'role_unsupported' };
   const prepared = prepareSession(employee.id, employee);
   try {
     await deps.executor().transaction([...prepared.guards, prepared.insert]);

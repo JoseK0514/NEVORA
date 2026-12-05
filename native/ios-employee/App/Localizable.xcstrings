@@ -371,6 +371,16 @@
         }
       }
     },
+    "All locations · %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todas las localidades · %@"
+          }
+        }
+      }
+    },
     "Already asked": {
       "localizations": {
         "es": {
@@ -397,6 +407,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Algo que tu gerente deba saber"
+          }
+        }
+      }
+    },
+    "Approvals, schedules and your team are on NEVORA on the web for now. Each opens in Safari.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por ahora, las aprobaciones, los horarios y tu equipo están en NEVORA en la web. Cada uno se abre en Safari."
           }
         }
       }
@@ -517,6 +537,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Descanso"
+          }
+        }
+      }
+    },
+    "Build and publish the week": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prepara y publica la semana"
           }
         }
       }
@@ -1531,6 +1561,16 @@
         }
       }
     },
+    "Manage on the web": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Administra en la web"
+          }
+        }
+      }
+    },
     "Manager’s note": {
       "localizations": {
         "es": {
@@ -1971,6 +2011,26 @@
         }
       }
     },
+    "Owner · %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dueño · %@"
+          }
+        }
+      }
+    },
+    "Owner · %lld locations": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dueño · %lld localidades"
+          }
+        }
+      }
+    },
     "Owners and managers use NEVORA on the web.": {
       "localizations": {
         "es": {
@@ -2027,6 +2087,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Contraseña cambiada"
+          }
+        }
+      }
+    },
+    "People, roles and locations": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personas, roles y localidades"
           }
         }
       }
@@ -2237,6 +2307,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Las solicitudes no se actualizaron."
+          }
+        }
+      }
+    },
+    "Requests to review": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solicitudes por revisar"
           }
         }
       }
@@ -2761,6 +2841,16 @@
         }
       }
     },
+    "Team": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Equipo"
+          }
+        }
+      }
+    },
     "Tell your manager you can’t make it": {
       "localizations": {
         "es": {
@@ -2861,6 +2951,16 @@
         }
       }
     },
+    "The NEVORA iPhone app is for owners and employees. Managers use NEVORA on the web.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La app de NEVORA para iPhone es para dueños y empleados. Los gerentes usan NEVORA en la web."
+          }
+        }
+      }
+    },
     "The email couldn’t be requested. Try again in a moment.": {
       "localizations": {
         "es": {
@@ -2877,16 +2977,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "El fin tiene que ser después del inicio."
-          }
-        }
-      }
-    },
-    "The first version of the NEVORA iPhone app is for employees. Owners and managers use NEVORA on the web.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La primera versión de la app de NEVORA para iPhone es para empleados. Los dueños y gerentes usan NEVORA en la web."
           }
         }
       }
@@ -3147,6 +3237,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Días libres, cambios y no puedo trabajar"
+          }
+        }
+      }
+    },
+    "Time off, swaps and time fixes": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Días libres, intercambios y correcciones de tiempo"
           }
         }
       }
@@ -3587,6 +3687,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tu respuesta"
+          }
+        }
+      }
+    },
+    "Your company": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu compañía"
           }
         }
       }

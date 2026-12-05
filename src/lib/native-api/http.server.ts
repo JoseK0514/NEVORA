@@ -1,7 +1,7 @@
 import 'server-only';
 import { readSessionForBearer } from '@/lib/auth/session';
 import { isManagementAuthorizationError } from '@/lib/data/management-session';
-import { nativeRoleSupported } from '@/lib/native-shell/context';
+import { nativeApiRole, type NativeApiRole } from '@/lib/native-api/roles';
 import { workspaceMode } from '@/lib/workspace-routing/config.server';
 import type { SessionMutationProof } from '@/lib/shift-changes/types';
 
@@ -63,12 +63,14 @@ export async function readNativeJson(request: Request, limit: number): Promise<u
 }
 
 /**
- * Resolve the bearer to the same SessionMutationProof the web pages pass to Employee services. Services keep every
- * permission, scheduling and mutation rule; this layer only admits the transport and the native role.
+ * Resolve the bearer to the same SessionMutationProof the web pages pass to its services. Services keep every
+ * permission, scheduling and mutation rule; this layer only admits the transport and the native roles. A role the app
+ * doesn't serve is role_unsupported (the app signs out); an Owner on an Employee endpoint, or the reverse, is denied.
  */
-export async function withNativeEmployee(
+export async function withNativeAccount(
   request: Request,
   write: boolean,
+  roles: readonly NativeApiRole[],
   handler: (proof: SessionMutationProof) => Promise<Response>,
 ): Promise<Response> {
   const refused = nativeBoundary(request, write);
@@ -78,10 +80,21 @@ export async function withNativeEmployee(
   try {
     const proof = await readSessionForBearer(token);
     if (!proof) return nativeFailure('session_ended', 401);
-    if (!nativeRoleSupported(proof.employee.role)) return nativeFailure('role_unsupported', 403);
+    if (!nativeApiRole(proof.employee.role)) return nativeFailure('role_unsupported', 403);
+    if (!roles.includes(proof.employee.role)) return nativeFailure('denied', 403);
     return await handler(proof);
   } catch (error) {
-    // The SQL guard can't say whether the session ended or the role changed; the app re-reads /employee/me to decide.
+    // The SQL guard can't say whether the session ended or the role changed; the app re-reads its me endpoint to decide.
     return isManagementAuthorizationError(error) ? nativeFailure('denied', 403) : nativeFailure('unavailable', 503);
   }
+}
+
+/** Employee endpoints. */
+export function withNativeEmployee(request: Request, write: boolean, handler: (proof: SessionMutationProof) => Promise<Response>): Promise<Response> {
+  return withNativeAccount(request, write, ['EMPLOYEE'], handler);
+}
+
+/** Owner endpoints. */
+export function withNativeOwner(request: Request, write: boolean, handler: (proof: SessionMutationProof) => Promise<Response>): Promise<Response> {
+  return withNativeAccount(request, write, ['OWNER'], handler);
 }

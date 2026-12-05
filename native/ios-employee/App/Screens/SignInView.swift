@@ -154,7 +154,7 @@ struct SignInView: View {
             case .busy: show(Message(text: "Too many attempts. For your safety, sign-in is paused for 15 minutes. If you forgot your password, you can reset it now.", tone: .wait, webPath: "/forgot-access", webLabel: "Reset password"))
             case .deleting: show(Message(text: "This account is being deleted, so it can’t be used to sign in. Email support@thevelani.com with your deletion reference if you have questions.", tone: .stop))
             case .passwordSetupRequired: show(Message(text: "Set your new password on the web first, then sign in here.", tone: .info, webPath: "/login", webLabel: "Open NEVORA on the web"))
-            case .roleUnsupported: show(Message(text: "The first version of the NEVORA iPhone app is for employees. Owners and managers use NEVORA on the web.", tone: .info, webPath: "/login", webLabel: "Open NEVORA on the web"))
+            case .roleUnsupported: show(Message(text: "The NEVORA iPhone app is for owners and employees. Managers use NEVORA on the web.", tone: .info, webPath: "/login", webLabel: "Open NEVORA on the web"))
             case nil: show(Message(text: "Sign-in didn’t go through. Check your connection, then try again.", tone: .wait))
             }
         }

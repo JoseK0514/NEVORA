@@ -1,10 +1,121 @@
 import SwiftUI
 import NevoraEmployeeKit
 
-/// More: who you are on the hero, then your details, Help and Sign out.
+/// Employee More: who you are on the hero, then your details, Availability, Help and support, Sign out, Delete my
+/// account, and the Privacy Policy and Terms of Use.
 struct MoreView: View {
     let me: Me
     let availability: AvailabilityStore
+
+    var body: some View {
+        HeroScreen(refresh: {}) {
+            HeroTopBar()
+            ProfileHeader(name: me.profile.name, firstName: me.employee.firstName, lastName: me.employee.lastName, sub: role)
+        } content: {
+            ProfileDetails(locations: me.profile.locations, email: me.profile.email, phone: me.profile.phone)
+            NavigationLink { AvailabilityView(store: availability) } label: {
+                CardRow(leading: { RowGlyph(name: "availability") }, title: Text("Availability"), detail: Text("When you can work"), trailing: {
+                    Icon("caretRight", size: 14).foregroundStyle(NV.Color.grey)
+                })
+            }
+            .buttonStyle(RowPressStyle())
+            .card(padding: 0)
+            .accessibilityIdentifier("more.availability")
+            AccountSections(employeeId: me.employee.id)
+        }
+    }
+
+    private var role: Text {
+        me.profile.role == "Lead" ? Text("Lead · \(me.profile.workspace)") : Text("Employee · \(me.profile.workspace)")
+    }
+
+    /// "(787) 555-0101" for a 10-digit North American number; anything else as stored.
+    static func phone(_ raw: String) -> String {
+        let digits = raw.filter(\.isNumber)
+        let d = digits.count == 11 && digits.hasPrefix("1") ? String(digits.dropFirst()) : digits
+        guard d.count == 10 else { return raw }
+        let a = d.prefix(3), b = d.dropFirst(3).prefix(3), c = d.suffix(4)
+        return "(\(a)) \(b)-\(c)"
+    }
+}
+
+/// Owner More: the same account screen as an Employee's, with the locations the Owner oversees.
+struct OwnerMoreView: View {
+    let owner: OwnerMe
+
+    var body: some View {
+        HeroScreen(refresh: {}) {
+            HeroTopBar()
+            ProfileHeader(name: owner.profile.name, firstName: owner.employee.firstName, lastName: owner.employee.lastName,
+                          sub: Text("Owner · \(owner.profile.workspace)"))
+        } content: {
+            ProfileDetails(locations: owner.profile.locations, allLocations: owner.profile.locationScope == "all",
+                           email: owner.profile.email, phone: owner.profile.phone)
+            AccountSections(employeeId: owner.employee.id)
+        }
+    }
+}
+
+/// Initials in a glass circle and the name on the teal band.
+struct ProfileHeader: View {
+    let name: String
+    let firstName: String
+    let lastName: String
+    let sub: Text
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 14))) {
+            Text(verbatim: "\(firstName.prefix(1))\(lastName.prefix(1))".uppercased())
+                .font(NV.Font.inter(20, .bold, relativeTo: .title3)).foregroundStyle(.white)
+                .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                .frame(width: 60, height: 60).heroGlass(Circle())
+                .accessibilityHidden(true)
+            HeroTitle(title: Text(verbatim: name), sub: sub)
+        }
+        .padding(.top, 14)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("more.profile")
+    }
+}
+
+/// Your details: locations, email and phone, selectable for copying.
+struct ProfileDetails: View {
+    let locations: [String]
+    var allLocations = false
+    let email: String?
+    let phone: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            CardHeader(title: Text("Your details"))
+            if allLocations {
+                detail("Locations", Text("All locations · \(ListFormatter.localizedString(byJoining: locations))"))
+            } else {
+                detail("Locations", Text(verbatim: ListFormatter.localizedString(byJoining: locations)))
+            }
+            if let email { RowDivider(); detail("Email", Text(verbatim: email)) }
+            if let phone { RowDivider(); detail("Phone", Text(verbatim: MoreView.phone(phone))) }
+            Spacer().frame(height: 6)
+        }
+        .card(padding: 0)
+    }
+
+    private func detail(_ label: LocalizedStringKey, _ value: Text) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label).font(NV.Font.meta).foregroundStyle(NV.Color.grey)
+            value.font(NV.Font.body).foregroundStyle(NV.Color.ink).textSelection(.enabled)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, NV.Space.inset).padding(.vertical, 12)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The account part of More for every role: Help and support, Sign out, Delete my account, then the Privacy Policy
+/// and Terms of Use links and the version (App Review 1.5 and 5.1.1).
+struct AccountSections: View {
+    let employeeId: String
     @Environment(AppModel.self) private var app
     @Environment(\.openURL) private var openURL
     @State private var confirmSignOut = false
@@ -15,50 +126,18 @@ struct MoreView: View {
     /// The address on the public Support page (src/lib/legal/policies.ts SUPPORT_EMAIL).
     static let supportEmail = "support@thevelani.com"
 
-    @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
-        HeroScreen(refresh: {}) {
-            HeroTopBar()
-            (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 14))) {
-                Text(verbatim: initials).font(NV.Font.inter(20, .bold, relativeTo: .title3)).foregroundStyle(.white)
-                    .dynamicTypeSize(...DynamicTypeSize.xLarge)
-                    .frame(width: 60, height: 60).heroGlass(Circle())
-                    .accessibilityHidden(true)
-                HeroTitle(title: Text(verbatim: me.profile.name), sub: role)
+        support
+        Button(role: .destructive) { confirmSignOut = true } label: {
+            HStack(spacing: 8) {
+                if signingOut { ProgressView().tint(NV.Color.red) } else { Icon("signOut", size: 18) }
+                Text("Sign out")
             }
-            .padding(.top, 14)
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("more.profile")
-        } content: {
-            details
-            NavigationLink { AvailabilityView(store: availability) } label: {
-                CardRow(leading: { RowGlyph(name: "availability") }, title: Text("Availability"), detail: Text("When you can work"), trailing: {
-                    Icon("caretRight", size: 14).foregroundStyle(NV.Color.grey)
-                })
-            }
-            .buttonStyle(RowPressStyle())
-            .card(padding: 0)
-            .accessibilityIdentifier("more.availability")
-            support
-            Button(role: .destructive) { confirmSignOut = true } label: {
-                HStack(spacing: 8) {
-                    if signingOut { ProgressView().tint(NV.Color.red) } else { Icon("signOut", size: 18) }
-                    Text("Sign out")
-                }
-            }
-            .buttonStyle(SecondaryButtonStyle(tint: NV.Color.red, edge: NV.Color.red.opacity(0.22)))
-            .disabled(signingOut)
-            .accessibilityIdentifier("more.signOut")
-            .padding(.top, 4)
-            Button { deleting = true } label: {
-                Text("Delete my account").font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.red)
-                    .frame(maxWidth: .infinity, minHeight: NV.target)
-            }
-            .accessibilityIdentifier("more.deleteAccount")
-            legal
         }
-        .sensoryFeedback(.success, trigger: copied) { _, now in now }
-        .sheet(isPresented: $deleting) { DeleteAccountView(me: me) }
+        .buttonStyle(SecondaryButtonStyle(tint: NV.Color.red, edge: NV.Color.red.opacity(0.22)))
+        .disabled(signingOut)
+        .accessibilityIdentifier("more.signOut")
+        .padding(.top, 4)
         .confirmationDialog("Sign out of NEVORA on this iPhone?", isPresented: $confirmSignOut, titleVisibility: .visible) {
             Button("Sign out", role: .destructive) {
                 signingOut = true
@@ -66,6 +145,14 @@ struct MoreView: View {
             }
             Button("Cancel", role: .cancel) {}
         }
+        Button { deleting = true } label: {
+            Text("Delete my account").font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.red)
+                .frame(maxWidth: .infinity, minHeight: NV.target)
+        }
+        .accessibilityIdentifier("more.deleteAccount")
+        .sheet(isPresented: $deleting) { DeleteAccountView(employeeId: employeeId) }
+        legal
+            .sensoryFeedback(.success, trigger: copied) { _, now in now }
     }
 
     /// Help opens the public Support page, which needs no sign-in. The address is printed, not hidden behind a tap,
@@ -98,7 +185,7 @@ struct MoreView: View {
         .card(padding: 0)
     }
 
-    /// Privacy Policy and Terms of Use, always visible at the foot of More (App Review 5.1.1), then the version.
+    /// Privacy Policy and Terms of Use, always visible at the foot of More, then the version.
     private var legal: some View {
         VStack(spacing: 2) {
             ViewThatFits(in: .horizontal) {
@@ -138,43 +225,5 @@ struct MoreView: View {
             try? await Task.sleep(for: .seconds(2.4))
             withAnimation(Motion.arrive) { copied = false }
         }
-    }
-
-    private var role: Text {
-        me.profile.role == "Lead" ? Text("Lead · \(me.profile.workspace)") : Text("Employee · \(me.profile.workspace)")
-    }
-
-    private var details: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            CardHeader(title: Text("Your details"))
-            detail("Locations", ListFormatter.localizedString(byJoining: me.profile.locations))
-            if let email = me.profile.email { RowDivider(); detail("Email", email) }
-            if let phone = me.profile.phone { RowDivider(); detail("Phone", Self.phone(phone)) }
-            Spacer().frame(height: 6)
-        }
-        .card(padding: 0)
-    }
-
-    /// "(787) 555-0101" for a 10-digit North American number; anything else as stored.
-    static func phone(_ raw: String) -> String {
-        let digits = raw.filter(\.isNumber)
-        let d = digits.count == 11 && digits.hasPrefix("1") ? String(digits.dropFirst()) : digits
-        guard d.count == 10 else { return raw }
-        let a = d.prefix(3), b = d.dropFirst(3).prefix(3), c = d.suffix(4)
-        return "(\(a)) \(b)-\(c)"
-    }
-
-    private var initials: String {
-        "\(me.employee.firstName.prefix(1))\(me.employee.lastName.prefix(1))".uppercased()
-    }
-
-    private func detail(_ label: LocalizedStringKey, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label).font(NV.Font.meta).foregroundStyle(NV.Color.grey)
-            Text(verbatim: value).font(NV.Font.body).foregroundStyle(NV.Color.ink).textSelection(.enabled)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, NV.Space.inset).padding(.vertical, 12)
-        .accessibilityElement(children: .combine)
     }
 }

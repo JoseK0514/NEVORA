@@ -14,6 +14,8 @@ public enum AppPhase: Equatable, Sendable {
     case launching
     case signedOut(SignedOutReason?)
     case signedIn(Me)
+    /// An Owner: their own home and account screens. Owner tools come from the server like everything else.
+    case signedInOwner(OwnerMe)
     /// A saved session exists but the server could not be reached to confirm it.
     case unreachable
 }
@@ -29,6 +31,9 @@ public final class AppModel {
     public init(client: APIClient) { self.client = client }
 
     public var me: Me? { if case .signedIn(let me) = phase { return me } else { return nil } }
+    public var owner: OwnerMe? { if case .signedInOwner(let owner) = phase { return owner } else { return nil } }
+    /// The signed-in person's ID, whichever role.
+    public var signedInId: String? { me?.employee.id ?? owner?.employee.id }
 
     public func launch() async {
         guard await client.hasSession else { phase = .signedOut(nil); return }
@@ -37,20 +42,35 @@ public final class AppModel {
 
     /// Foreground return. Skips a re-check within a few seconds of the last one so quick app-switches stay instant.
     public func resume(now: Date = .now) async {
-        guard me != nil || phase == .unreachable else { return }
+        guard signedInId != nil || phase == .unreachable else { return }
         if let lastConfirmed, now.timeIntervalSince(lastConfirmed) < 5, phase != .unreachable { return }
         await confirm()
     }
 
+    /// Asks the "me" endpoint for the saved role first. A 403 denied there means the role is the other one (a session
+    /// saved before Owners were admitted, or a role changed on the web), so the other endpoint is asked once.
     public func confirm() async {
+        let ownerFirst = await client.savedRole == .owner
         do {
-            let me = try await client.me()
-            lastConfirmed = .now
-            phase = .signedIn(me)
+            try await load(owner: ownerFirst)
+        } catch APIError.denied {
+            do { try await load(owner: !ownerFirst) } catch let error as APIError { handle(error) } catch { phase = .unreachable }
         } catch let error as APIError {
             handle(error)
         } catch {
             phase = .unreachable
+        }
+    }
+
+    private func load(owner: Bool) async throws {
+        if owner {
+            let me = try await client.ownerMe()
+            lastConfirmed = .now
+            phase = .signedInOwner(me)
+        } else {
+            let me = try await client.me()
+            lastConfirmed = .now
+            phase = .signedIn(me)
         }
     }
 
@@ -73,7 +93,7 @@ public final class AppModel {
     /// Delete my account. A request the server accepted has already ended every session, so a lost reply can't be
     /// retried with the same token: the password then proves the person and returns their open request instead.
     public func deleteAccount(password: String) async -> DeletionOutcome {
-        guard let id = me?.employee.id else { return .unknown }
+        guard let id = signedInId else { return .unknown }
         for attempt in 0..<3 {
             if attempt > 0 { try? await Task.sleep(for: .milliseconds(400 * attempt)) }
             do {
@@ -113,7 +133,7 @@ public final class AppModel {
         case .roleUnsupported:
             Task { await client.signOut() }
             phase = .signedOut(nil)
-        case .offline where me == nil:
+        case .offline where signedInId == nil:
             phase = .unreachable
         default:
             break

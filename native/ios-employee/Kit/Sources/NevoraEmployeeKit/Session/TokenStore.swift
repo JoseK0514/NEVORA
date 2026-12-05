@@ -12,11 +12,15 @@ public struct StoredSession: Codable, Equatable, Sendable {
     public let token: String
     public let expiresAt: Date
     public let employeeId: String
+    /// The role at sign-in, so a relaunch asks the right "me" endpoint first. A hint only: the server decides, and a
+    /// session saved before Owners were admitted has none.
+    public let role: EmployeeRole?
 
-    public init(token: String, expiresAt: Date, employeeId: String) {
+    public init(token: String, expiresAt: Date, employeeId: String, role: EmployeeRole? = nil) {
         self.token = token
         self.expiresAt = expiresAt
         self.employeeId = employeeId
+        self.role = role
     }
 }
 

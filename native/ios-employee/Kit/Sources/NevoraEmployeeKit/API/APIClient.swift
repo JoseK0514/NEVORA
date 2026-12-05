@@ -60,6 +60,8 @@ public actor APIClient {
     }
 
     public var hasSession: Bool { tokens.read() != nil }
+    /// The role saved with this phone's session, if any (a hint for which home to load; the server decides).
+    public var savedRole: EmployeeRole? { tokens.read()?.role }
 
     // MARK: Session
 
@@ -72,7 +74,7 @@ public actor APIClient {
         case (200, "signed_in"):
             guard let token = reply?.token, let expiresAt = reply?.expiresAt, let employee = reply?.employee else { throw APIError.unreadable }
             do {
-                try tokens.save(StoredSession(token: token, expiresAt: expiresAt, employeeId: employee.id))
+                try tokens.save(StoredSession(token: token, expiresAt: expiresAt, employeeId: employee.id, role: employee.role))
             } catch {
                 // The Keychain refused the token: end the session just issued, so none is left on the server unused.
                 _ = try? await perform("api/mobile/v1/auth/sign-out", method: "POST", body: Optional<String>.none, authorized: true, bearer: token)
@@ -98,6 +100,7 @@ public actor APIClient {
     // MARK: Reads
 
     public func me() async throws -> Me { try await get("api/mobile/v1/employee/me") }
+    public func ownerMe() async throws -> OwnerMe { try await get("api/mobile/v1/owner/me") }
     public func home() async throws -> Home { try await get("api/mobile/v1/employee/home") }
     public func schedule(week: String?) async throws -> ScheduleWeek {
         try await get("api/mobile/v1/employee/schedule/\(week ?? "current")")

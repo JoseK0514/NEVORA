@@ -37,6 +37,26 @@ public struct Me: Codable, Equatable, Sendable {
     public let release: String
 }
 
+/// The signed-in Owner (GET /api/mobile/v1/owner/me). The profile overlaps EmployeeProfile so More reads the same
+/// fields; locationScope is "all" when the Owner oversees the whole company.
+public struct OwnerProfile: Codable, Equatable, Sendable {
+    public let name: String
+    public let role: String
+    public let workspace: String
+    public let timeZone: String
+    public let locations: [String]
+    public let locationScope: String
+    public let email: String?
+    public let phone: String?
+}
+
+public struct OwnerMe: Codable, Equatable, Sendable {
+    public let employee: SignedInEmployee
+    public let profile: OwnerProfile
+    public let savedLanguage: String?
+    public let release: String
+}
+
 public struct Shift: Codable, Equatable, Hashable, Sendable, Identifiable {
     public let id: String
     public let date: String

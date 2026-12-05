@@ -3,7 +3,7 @@ import { admitLoginAttempt, clientAddress } from '@/lib/auth/login-limits.server
 import { passwordLoginAllowed } from '@/lib/auth/login-limits';
 import { POLICY_VERSION, policiesVisible } from '@/lib/legal/policies';
 import { reportHandledServerError } from '@/lib/server-error';
-import { NATIVE_API_VERSION, nativeFailure, nativeJson, readNativeJson, withNativeEmployee } from '@/lib/native-api/http.server';
+import { NATIVE_API_VERSION, nativeFailure, nativeJson, readNativeJson, withNativeAccount } from '@/lib/native-api/http.server';
 import { deletionReply, deletionStatus } from '@/lib/native-api/account';
 
 export const runtime = 'nodejs';
@@ -13,14 +13,14 @@ const send = (r: { status: number; body: Record<string, unknown> }) => nativeJso
 
 /** GET: whether deletion can be requested here, and the person's open request if there is one. */
 export async function GET(request: Request): Promise<Response> {
-  return withNativeEmployee(request, false, async proof => send(deletionStatus(await activeDeletionRequest(proof.employee.id), policiesVisible())));
+  return withNativeAccount(request, false, ['EMPLOYEE', 'OWNER'], async proof => send(deletionStatus(await activeDeletionRequest(proof.employee.id), policiesVisible())));
 }
 
 /** POST {password}: delete my account, the same request as the web page, from the iOS channel. The password is checked
  * again and counted like sign-in. Accepting it ends every session of the person, this app's included, in the same
  * transaction; a reply lost after that is resolved with /account/deletion/check. */
 export async function POST(request: Request): Promise<Response> {
-  return withNativeEmployee(request, true, async proof => {
+  return withNativeAccount(request, true, ['EMPLOYEE', 'OWNER'], async proof => {
     if (!policiesVisible()) return send({ status: 409, body: { state: 'unavailable' } });
     const body = await readNativeJson(request, 1024);
     if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).join(',') !== 'password') return nativeFailure('invalid', 400);

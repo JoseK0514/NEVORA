@@ -26,6 +26,38 @@ struct SessionTests {
         #expect(transport.calls.allSatisfy { $0.headers["Cookie"] == nil })
     }
 
+    /// An Owner signs in, lands on the Owner home, and a relaunch asks the Owner endpoint first.
+    @Test func ownerSignsInToTheOwnerHome() async throws {
+        let tokens = MemoryTokenStore()
+        let (app, transport, _) = make(tokens)
+        transport.on("POST", "/api/mobile/v1/auth/sign-in", 200, Fixtures.signIn.replacingOccurrences(of: "EMPLOYEE", with: "OWNER"))
+        transport.on("GET", "/api/mobile/v1/owner/me", 200, Fixtures.ownerMe)
+        #expect(await app.signIn(employeeId: "qaowner", password: "pw") == .signedIn(SignedInEmployee(id: "AUDIT-E", firstName: "Alexandra", lastName: "Rivera", role: .owner)))
+        #expect(tokens.read()?.role == .owner)
+        #expect(app.owner?.profile.locationScope == "all")
+        #expect(app.me == nil)
+        #expect(app.signedInId == "QAOWNER")
+        #expect(transport.calls.map(\.path) == ["/api/mobile/v1/auth/sign-in", "/api/mobile/v1/owner/me"])
+        let (relaunched, again, _) = make(tokens)
+        again.on("GET", "/api/mobile/v1/owner/me", 200, Fixtures.ownerMe)
+        await relaunched.launch()
+        #expect(relaunched.owner != nil)
+        #expect(again.calls.map(\.path) == ["/api/mobile/v1/owner/me"])
+    }
+
+    /// A session saved without a role (before Owners were admitted) still reaches the Owner home: the Employee
+    /// endpoint answers denied, and the Owner endpoint is asked once.
+    @Test func roleLessSessionFallsBackToOwner() async {
+        let tokens = MemoryTokenStore()
+        try? tokens.save(StoredSession(token: Fixtures.token, expiresAt: .now.addingTimeInterval(3600), employeeId: "QAOWNER"))
+        let (app, transport, _) = make(tokens)
+        transport.on("GET", "/api/mobile/v1/employee/me", 403, #"{"apiVersion":1,"state":"denied"}"#)
+        transport.on("GET", "/api/mobile/v1/owner/me", 200, Fixtures.ownerMe)
+        await app.launch()
+        #expect(app.owner?.employee.role == .owner)
+        #expect(transport.calls.map(\.path) == ["/api/mobile/v1/employee/me", "/api/mobile/v1/owner/me"])
+    }
+
     @Test(arguments: [("invalid", 401, SignInOutcome.invalid), ("busy", 429, .busy), ("deleting", 403, .deleting),
                       ("password_setup_required", 409, .passwordSetupRequired), ("role_unsupported", 403, .roleUnsupported)])
     func refusalsKeepPersonSignedOut(state: String, status: Int, expected: SignInOutcome) async {

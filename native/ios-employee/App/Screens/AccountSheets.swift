@@ -247,7 +247,8 @@ struct Requirement: View {
 /// Delete my account (App Store Review Guideline 5.1.1(v)): what happens, the password again, and one confirmation.
 /// The server saves the request, ends every session and returns a reference; the app then shows sign-in with it.
 struct DeleteAccountView: View {
-    let me: Me
+    /// The signed-in person's ID, Employee or Owner. The server applies the role rules (an Owner needs another owner).
+    let employeeId: String
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
@@ -341,7 +342,7 @@ struct DeleteAccountView: View {
 
     private var support: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Email support to delete your account. Send it from the email on your account, or include your Employee ID (\(me.employee.id)).")
+            Text("Email support to delete your account. Send it from the email on your account, or include your Employee ID (\(employeeId)).")
                 .font(NV.Font.body).foregroundStyle(NV.Color.ink).fixedSize(horizontal: false, vertical: true)
             Button { if let url = URL(string: "mailto:support@thevelani.com?subject=Delete%20my%20NEVORA%20account") { openURL(url) } } label: {
                 HStack(spacing: 8) { Icon("mail", size: 18); Text(verbatim: "support@thevelani.com") }

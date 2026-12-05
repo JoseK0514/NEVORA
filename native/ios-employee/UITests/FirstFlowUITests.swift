@@ -377,6 +377,51 @@ final class FirstFlowUITests: XCTestCase {
         snapshot("13d-sign-in-refused")
     }
 
+    /// Owner: sign in to the Owner home, then More has the profile, Help and support, Privacy Policy, Terms of Use,
+    /// Sign out and Delete my account. A Manager is refused at sign-in with the message naming the web.
+    func test11OwnerHomeAndAccount() throws {
+        let ownerId = env["NEVORA_OWNER_ID"] ?? "QAOWNER", managerId = env["NEVORA_MANAGER_ID"] ?? "AUDIT-M"
+        let app = launch(reset: true)
+        signIn(app, as: managerId)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Managers use NEVORA on the web'")).firstMatch.waitForExistence(timeout: 20),
+                      "A Manager is refused with the web message")
+        snapshot("14a-manager-refused")
+        let id = app.textFields["signIn.employeeId"]
+        id.tap(); id.press(forDuration: 1.0)
+        if app.menuItems["Select All"].waitForExistence(timeout: 2) { app.menuItems["Select All"].tap() }
+        id.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 20) + ownerId)
+        let password = app.secureTextFields["signIn.password"]
+        password.tap(); password.typeText(env["NEVORA_PASSWORD"]!)
+        app.buttons["signIn.submit"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["owner.company"].waitForExistence(timeout: 30), "Owner home")
+        XCTAssertTrue(app.buttons["owner.web.requests"].exists && app.buttons["owner.web.schedule"].exists && app.buttons["owner.web.team"].exists)
+        XCTAssertFalse(app.tabBars.buttons["Schedule"].exists, "No Employee tabs for an Owner")
+        snapshot("14b-owner-home")
+
+        app.terminate()
+        let relaunched = launch(reset: false)
+        XCTAssertTrue(relaunched.descendants(matching: .any)["owner.company"].waitForExistence(timeout: 30), "Owner session survives a relaunch")
+        relaunched.tabBars.buttons.element(boundBy: 1).tap()
+        XCTAssertTrue(relaunched.descendants(matching: .any)["more.profile"].waitForExistence(timeout: 10))
+        snapshot("14c-owner-more")
+        let terms = relaunched.buttons["more.terms"]
+        for _ in 0..<4 where !terms.isHittable { relaunched.swipeUp() }
+        XCTAssertTrue(terms.isHittable && relaunched.buttons["more.privacy"].isHittable && relaunched.buttons["more.help"].exists)
+        XCTAssertTrue(relaunched.buttons["more.emailSupport"].label.contains("support@thevelani.com"))
+        snapshot("14d-owner-more-legal")
+        relaunched.buttons["more.deleteAccount"].tap()
+        XCTAssertTrue(relaunched.secureTextFields["delete.password"].waitForExistence(timeout: 15), "Owner can start Delete my account")
+        snapshot("14e-owner-delete")
+        relaunched.buttons["sheet.close"].tap()
+        let signOutButton = relaunched.buttons["more.signOut"]
+        XCTAssertTrue(signOutButton.waitForExistence(timeout: 10))
+        signOutButton.tap()
+        let confirm = relaunched.sheets.buttons["Sign out"].exists ? relaunched.sheets.buttons["Sign out"] : relaunched.buttons.matching(identifier: "Sign out").element(boundBy: 1)
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+        XCTAssertTrue(relaunched.textFields["signIn.employeeId"].waitForExistence(timeout: 20), "Owner signed out")
+    }
+
     /// Time and Availability: the week pager turns both ways, a finished punch gets a fix sent for review and listed under
     /// Your time fixes, and next week's availability saves. Needs recorded time for the employee (seed-extra).
     func test8TimeAndAvailability() {
