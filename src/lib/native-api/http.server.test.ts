@@ -2,6 +2,9 @@ import {beforeEach, expect, it, rs} from '@rstest/core';
 
 const auth = rs.hoisted(() => ({bearer: rs.fn()}));
 rs.mock('@/lib/auth/session', () => ({readSessionForBearer: auth.bearer}));
+const routing = rs.hoisted(() => ({binding: rs.fn(), open: rs.fn()}));
+rs.mock('@/lib/workspace-routing/context.server', () => ({currentWorkspaceBinding: routing.binding}));
+rs.mock('@/lib/workspace-routing/token-envelope.server', () => ({privateWorkspaceToken: routing.open}));
 import {nativeBoundary, withNativeAccount, withNativeEmployee, withNativeOwner} from './http.server';
 
 const token = 'A'.repeat(43);
@@ -10,7 +13,7 @@ const req = (headers: Record<string, string> = {}, path = '/api/mobile/v1/employ
   new Request('https://nevora.example' + path, {method, headers});
 const ok = rs.fn(async () => Response.json({fine: true}));
 const env = {...process.env};
-beforeEach(() => { auth.bearer.mockReset(); ok.mockClear(); process.env = {...env, NEXT_PUBLIC_NEVORA_RELEASE_PROFILE: 'first'}; delete process.env.NEVORA_WORKSPACE_MODE; });
+beforeEach(() => { auth.bearer.mockReset(); ok.mockClear(); routing.binding.mockReset(); routing.open.mockReset(); routing.open.mockImplementation(async (_purpose: string, value: string) => value); process.env = {...env, NEXT_PUBLIC_NEVORA_RELEASE_PROFILE: 'first'}; delete process.env.NEVORA_WORKSPACE_MODE; });
 
 it('refuses browser credentials and browser-originated requests before reading any session', async () => {
   for (const headers of <Record<string, string>[]>[{cookie: 'fuel_session=x', authorization: `Bearer ${token}`}, {'sec-fetch-site': 'same-origin', authorization: `Bearer ${token}`}, {'sec-fetch-site': 'cross-site'}]) {
@@ -21,12 +24,35 @@ it('refuses browser credentials and browser-originated requests before reading a
   expect(auth.bearer).not.toHaveBeenCalled();
 });
 
-it('refuses query strings, non-JSON writes and isolated workspace hosting', async () => {
+it('refuses query strings, non-JSON writes and an unknown hosting mode', async () => {
   expect(nativeBoundary(req({}, '/api/mobile/v1/employee/me?x=1'), false)?.status).toBe(400);
   expect(nativeBoundary(req({'content-type': 'text/plain'}, '/x', 'POST'), true)?.status).toBe(415);
   expect(nativeBoundary(req({'content-type': 'application/json'}, '/x', 'POST'), true)).toBeNull();
   process.env.NEVORA_WORKSPACE_MODE = 'isolated';
+  expect(nativeBoundary(req(), false)).toBeNull();
+  process.env.NEVORA_WORKSPACE_MODE = 'shared';
   expect(nativeBoundary(req(), false)?.status).toBe(503);
+});
+
+it('in isolated hosting, opens the sealed token for this host\'s company and refuses other hosts', async () => {
+  process.env.NEVORA_WORKSPACE_MODE = 'isolated';
+  const sealed = 'nw1_v1.' + 'n'.repeat(16) + '.' + 'c'.repeat(80) + '.' + 't'.repeat(22);
+  routing.binding.mockRejectedValueOnce(new Error('Workspace is unavailable'));
+  const elsewhere = await withNativeEmployee(req({authorization: `Bearer ${sealed}`}), false, ok);
+  expect([elsewhere.status, (await elsewhere.json()).state]).toEqual([404, 'not_found']);
+  expect(routing.open).not.toHaveBeenCalled();
+
+  routing.binding.mockResolvedValue({});
+  routing.open.mockResolvedValueOnce(null);
+  const otherCompany = await withNativeEmployee(req({authorization: `Bearer ${sealed}`}), false, ok);
+  expect([otherCompany.status, (await otherCompany.json()).state]).toEqual([401, 'session_ended']);
+  expect(auth.bearer).not.toHaveBeenCalled();
+
+  routing.open.mockResolvedValueOnce(token);
+  auth.bearer.mockResolvedValue(proof('EMPLOYEE'));
+  expect((await withNativeEmployee(req({authorization: `Bearer ${sealed}`}), false, ok)).status).toBe(200);
+  expect(routing.open).toHaveBeenLastCalledWith('SESSION', sealed);
+  expect(auth.bearer).toHaveBeenCalledWith(token);
 });
 
 it('separates a missing bearer from an ended session', async () => {

@@ -27,6 +27,10 @@ public final class AppModel {
     public private(set) var phase: AppPhase = .launching
     public let client: APIClient
     private var lastConfirmed: Date?
+    /// The company's access, from the me endpoint or a paused reply from any screen. The root shows the paused screen.
+    public private(set) var access: WorkspaceAccess?
+    /// The last request couldn't confirm the company's billing; screens keep what they have and say so.
+    public private(set) var billingUnavailable = false
 
     public init(client: APIClient) { self.client = client }
 
@@ -66,10 +70,14 @@ public final class AppModel {
         if owner {
             let me = try await client.ownerMe()
             lastConfirmed = .now
+            access = me.access
+            billingUnavailable = me.access?.state == .unknown
             phase = .signedInOwner(me)
         } else {
             let me = try await client.me()
             lastConfirmed = .now
+            access = me.access
+            billingUnavailable = me.access?.state == .unknown
             phase = .signedIn(me)
         }
     }
@@ -86,7 +94,7 @@ public final class AppModel {
 
     public func signOut() async {
         await client.signOut()
-        lastConfirmed = nil
+        lastConfirmed = nil; access = nil; billingUnavailable = false
         phase = .signedOut(.signedOut)
     }
 
@@ -120,7 +128,7 @@ public final class AppModel {
 
     private func finishDeletion(_ request: DeletionRequest) async {
         await client.forgetSession()
-        lastConfirmed = nil
+        lastConfirmed = nil; access = nil; billingUnavailable = false
         phase = .signedOut(.accountDeletion(request))
     }
 
@@ -128,13 +136,17 @@ public final class AppModel {
     public func handle(_ error: APIError) {
         switch error {
         case .sessionEnded:
-            lastConfirmed = nil
+            lastConfirmed = nil; access = nil; billingUnavailable = false
             phase = .signedOut(.sessionEnded)
         case .roleUnsupported:
             Task { await client.signOut() }
             phase = .signedOut(nil)
         case .offline where signedInId == nil:
             phase = .unreachable
+        case .workspacePaused(let paused):
+            access = paused
+        case .billingUnavailable:
+            billingUnavailable = true
         default:
             break
         }

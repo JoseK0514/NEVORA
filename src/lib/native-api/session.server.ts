@@ -4,6 +4,7 @@ import { checkPasswordSignIn } from '@/lib/auth/password-sign-in.server';
 import { prepareSession } from '@/lib/auth/session-issuance';
 import { neonNotificationExecutor } from '@/lib/data/notification-transactions';
 import { nativeApiRole } from '@/lib/native-api/roles';
+import { privateWorkspaceToken, publicWorkspaceToken } from '@/lib/workspace-routing/token-envelope.server';
 import type { UserRole } from '@/lib/domain';
 import type { SqlExecutor } from '@/lib/notifications/types';
 
@@ -11,8 +12,12 @@ export type NativeSignIn =
   | { state: 'signed_in'; token: string; expiresAt: string; employee: { id: string; firstName: string; lastName: string; role: UserRole } }
   | { state: 'invalid' | 'busy' | 'deleting' | 'password_setup_required' | 'role_unsupported' };
 
-type Deps = { check: typeof checkPasswordSignIn; executor: () => SqlExecutor };
-const defaults: Deps = { check: checkPasswordSignIn, executor: neonNotificationExecutor };
+type Deps = { check: typeof checkPasswordSignIn; executor: () => SqlExecutor; seal: (token: string, expiresAt: number) => Promise<string> };
+const defaults: Deps = {
+  check: checkPasswordSignIn, executor: neonNotificationExecutor,
+  // The raw token in a single-company deployment; sealed to this request's company in isolated hosting.
+  seal: (token, expiresAt) => publicWorkspaceToken('SESSION', token, expiresAt),
+};
 
 /**
  * Password sign-in for the native app. Uses the web's password check, then issues a session row through the same
@@ -20,7 +25,8 @@ const defaults: Deps = { check: checkPasswordSignIn, executor: neonNotificationE
  * No session is created for an account that must replace its password (the app sends that person to the web flow)
  * or for a role the app doesn't serve.
  */
-export async function nativeSignIn(employeeId: string, password: string, forwardedFor: string | null, deps: Deps = defaults): Promise<NativeSignIn> {
+export async function nativeSignIn(employeeId: string, password: string, forwardedFor: string | null, overrides: Partial<Deps> = {}): Promise<NativeSignIn> {
+  const deps: Deps = { ...defaults, ...overrides };
   const check = await deps.check(employeeId, password, forwardedFor);
   if (check.state === 'invalid' || check.state === 'busy' || check.state === 'deleting') return { state: check.state };
   if (check.state === 'replace') return { state: 'password_setup_required' };
@@ -34,13 +40,15 @@ export async function nativeSignIn(employeeId: string, password: string, forward
     throw error;
   }
   return {
-    state: 'signed_in', token: prepared.token, expiresAt: prepared.expiresAt.toISOString(),
+    state: 'signed_in', token: await deps.seal(prepared.token, prepared.expiresAt.getTime()), expiresAt: prepared.expiresAt.toISOString(),
     employee: { id: employee.id, firstName: employee.first_name, lastName: employee.last_name, role: employee.role },
   };
 }
 
 /** Ends exactly the presented session. Idempotent: an already-ended token is not an error. */
-export async function nativeSignOut(token: string, executor: SqlExecutor = neonNotificationExecutor()): Promise<void> {
+export async function nativeSignOut(presented: string, executor: SqlExecutor = neonNotificationExecutor()): Promise<void> {
+  const token = await privateWorkspaceToken('SESSION', presented);
+  if (!token) return;
   const tokenHash = createHash('sha256').update(token).digest('hex');
   await executor.query({ text: 'DELETE FROM employee_sessions WHERE token_hash = $1', values: [tokenHash] });
 }

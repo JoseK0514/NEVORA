@@ -15,15 +15,29 @@ struct RootView: View {
                 SignInView(reason: reason)
                     .transition(.opacity)
             case .signedIn(let me):
-                MainTabs(me: me)
-                    .id(me.employee.id)
-                    .transition(.opacity)
+                if let access = app.access, access.isPaused {
+                    PausedView(access: access, workspace: me.profile.workspace, employeeId: me.employee.id, owner: false)
+                        .transition(.opacity)
+                } else {
+                    MainTabs(me: me)
+                        .id(me.employee.id)
+                        .transition(.opacity)
+                }
             case .signedInOwner(let owner):
-                OwnerTabs(owner: owner)
-                    .id(owner.employee.id)
-                    .transition(.opacity)
+                if let access = app.access, access.isPaused {
+                    PausedView(access: access, workspace: owner.profile.workspace, employeeId: owner.employee.id, owner: true)
+                        .transition(.opacity)
+                } else {
+                    OwnerTabs(owner: owner)
+                        .id(owner.employee.id)
+                        .transition(.opacity)
+                }
             case .unreachable:
                 UnreachableView()
+            }
+            if app.billingUnavailable, app.access?.isPaused != true, app.signedInId != nil {
+                VStack { Spacer(); BillingUnavailableNote().padding(.horizontal, 16).padding(.bottom, 96) }
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
             }
             // App-switcher privacy: schedule and request details are covered while the app is not active.
             if scenePhase != .active, app.signedInId != nil {
@@ -31,6 +45,7 @@ struct RootView: View {
             }
         }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: phaseKey)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: app.billingUnavailable)
         // Signing in lands with a light success tap; resuming a saved session stays quiet.
         .sensoryFeedback(.success, trigger: phaseKey) { old, new in old == "signedOut" && new.hasPrefix("in-") }
     }
@@ -39,8 +54,8 @@ struct RootView: View {
         switch app.phase {
         case .launching: "launching"
         case .signedOut: "signedOut"
-        case .signedIn(let me): "in-\(me.employee.id)"
-        case .signedInOwner(let owner): "in-\(owner.employee.id)"
+        case .signedIn(let me): "in-\(me.employee.id)" + (app.access?.isPaused == true ? "-paused" : "")
+        case .signedInOwner(let owner): "in-\(owner.employee.id)" + (app.access?.isPaused == true ? "-paused" : "")
         case .unreachable: "unreachable"
         }
     }

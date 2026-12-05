@@ -15,6 +15,10 @@ public enum APIError: Error, Equatable, Sendable {
     /// No answer: offline, timeout, TLS or DNS failure.
     case offline
     case unreadable
+    /// The company's workspace is paused (trial ended, payment failed). Only account, hours and billing stay open.
+    case workspacePaused(WorkspaceAccess)
+    /// NEVORA couldn't read the company's billing status, so it didn't open the workspace.
+    case billingUnavailable
 }
 
 /// The transport the API client uses. URLSession in the app; a stub in tests.
@@ -251,7 +255,7 @@ public actor APIClient {
 
     public func send<T: Decodable, B: Encodable>(_ path: String, method: String = "POST", body: B) async throws -> (T, Int) {
         let (data, status) = try await perform(path, method: method, body: body, authorized: true)
-        if status == 401 || status == 403 || status == 503 || status == 400 || status == 404, (try? JSONDecoder.nevora.decode(T.self, from: data)) == nil {
+        if status == 401 || status == 402 || status == 403 || status == 503 || status == 400 || status == 404, (try? JSONDecoder.nevora.decode(T.self, from: data)) == nil {
             throw Self.error(status: status, data: data)
         }
         do { return (try JSONDecoder.nevora.decode(T.self, from: data), status) } catch { throw Self.error(status: status, data: data) }
@@ -277,9 +281,12 @@ public actor APIClient {
     }
 
     static func error(status: Int, data: Data) -> APIError {
-        struct Failure: Decodable { let state: String }
-        let state = (try? JSONDecoder.nevora.decode(Failure.self, from: data))?.state
+        struct Failure: Decodable { let state: String; let access: WorkspaceAccess? }
+        let failure = try? JSONDecoder.nevora.decode(Failure.self, from: data)
+        let state = failure?.state
         switch (status, state) {
+        case (402, _): return .workspacePaused(failure?.access ?? WorkspaceAccess(state: .paused))
+        case (503, "billing_unavailable"): return .billingUnavailable
         case (401, _): return .sessionEnded
         case (403, "role_unsupported"): return .roleUnsupported
         case (403, _): return .denied

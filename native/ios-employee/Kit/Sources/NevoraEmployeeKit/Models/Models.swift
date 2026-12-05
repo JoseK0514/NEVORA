@@ -29,12 +29,37 @@ public struct Features: Codable, Equatable, Sendable {
     public let pushNotifications: Bool
 }
 
+/// The company's access to NEVORA, from the server's billing record. Absent where the deployment has no billing.
+/// `paused` covers a trial that ended, a failed or cancelled payment, and a plan that's too small for the team.
+public struct WorkspaceAccess: Codable, Equatable, Sendable {
+    public enum State: String, Codable, Sendable { case trial, paid, grace, paused, unknown }
+    public let state: State
+    public let reason: String?
+    public let trialEndsAt: Date?
+
+    public init(state: State, reason: String? = nil, trialEndsAt: Date? = nil) {
+        self.state = state; self.reason = reason; self.trialEndsAt = trialEndsAt
+    }
+
+    public init(from decoder: Decoder) throws {
+        enum Keys: String, CodingKey { case state, reason, trialEndsAt }
+        let c = try decoder.container(keyedBy: Keys.self)
+        state = (try? c.decode(State.self, forKey: .state)) ?? .unknown
+        reason = try c.decodeIfPresent(String.self, forKey: .reason)
+        trialEndsAt = try? c.decodeIfPresent(Date.self, forKey: .trialEndsAt)
+    }
+
+    public var isPaused: Bool { state == .paused }
+    public var trialEnded: Bool { state == .paused && reason == "trial_ended" }
+}
+
 public struct Me: Codable, Equatable, Sendable {
     public let employee: SignedInEmployee
     public let profile: EmployeeProfile
     public let savedLanguage: String?
     public let features: Features
     public let release: String
+    public let access: WorkspaceAccess?
 }
 
 /// The signed-in Owner (GET /api/mobile/v1/owner/me). The profile overlaps EmployeeProfile so More reads the same
@@ -55,6 +80,7 @@ public struct OwnerMe: Codable, Equatable, Sendable {
     public let profile: OwnerProfile
     public let savedLanguage: String?
     public let release: String
+    public let access: WorkspaceAccess?
 }
 
 public struct Shift: Codable, Equatable, Hashable, Sendable, Identifiable {

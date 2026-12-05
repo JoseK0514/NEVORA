@@ -2,6 +2,7 @@ import { readPortalLanguage } from '@/lib/activation/language.server';
 import { readManagementProfile } from '@/lib/data/management-profile.server';
 import { getWorkspace } from '@/lib/data/workspaces';
 import { firstReleaseEnabled } from '@/lib/first-release';
+import { readNativeAccess } from '@/lib/native-api/access.server';
 import { NATIVE_API_VERSION, nativeFailure, nativeJson, withNativeOwner } from '@/lib/native-api/http.server';
 
 export const runtime = 'nodejs';
@@ -28,5 +29,6 @@ export const GET = (request: Request) => withNativeOwner(request, false, async p
     },
     savedLanguage: language?.savedLanguage ?? null,
     release: firstReleaseEnabled() ? 'first' : 'full',
+    access: await readNativeAccess(),
   });
 });

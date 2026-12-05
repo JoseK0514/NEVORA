@@ -4,6 +4,7 @@ import {isCommerceRecoveryRequest, RECOVERY_ROUTE_HEADER} from './lib/commerce/r
 import {AUTH_RETURN_TO_HEADER} from './lib/auth/request-destination';
 import {safeReturnTo} from './lib/notifications/destinations';
 import {firstReleasePathAvailable} from './lib/first-release';
+import {isNativePath,nativeCommerceExempt} from './lib/native-api/commerce-paths';
 function passThrough(request: NextRequest) {
   const portal = request.nextUrl.pathname === '/app' || request.nextUrl.pathname.startsWith('/app/');
   if (!portal && !request.headers.has(AUTH_RETURN_TO_HEADER)) return undefined;
@@ -34,7 +35,10 @@ export async function proxy(request: NextRequest) {
   if (/^\/(?:onboarding|pages)(?:\/|$)/.test(path)) return passThrough(request);
   // These exact recovery requests retain normal page/session/role checks, but must
   // not depend on the commerce binding whose failure they explain.
-  if(!commerceEnabled()||request.nextUrl.pathname.startsWith('/api/billing/')||publicOnboardingPath(request.nextUrl.pathname)||isCommerceRecoveryRequest(request.nextUrl.pathname,request.method)||(request.method==='GET'&&request.nextUrl.pathname===CLOCKER_PAUSED_PATH))return passThrough(request);
+  if(!commerceEnabled()||request.nextUrl.pathname.startsWith('/api/billing/')||publicOnboardingPath(request.nextUrl.pathname)||isCommerceRecoveryRequest(request.nextUrl.pathname,request.method)||(request.method==='GET'&&request.nextUrl.pathname===CLOCKER_PAUSED_PATH)
+    // Native sign-in, policies, signup, deletion, the me routes and the Owner's billing step must not depend on the
+    // billing lookup they explain; each route keeps its own session and role checks.
+    ||(isNativePath(request.nextUrl.pathname)&&nativeCommerceExempt(request.nextUrl.pathname,request.method)))return passThrough(request);
   if(process.env.NEVORA_WORKSPACE_MODE==='isolated'){
     if(request.nextUrl.pathname.startsWith('/api/auth/')||request.nextUrl.pathname.startsWith('/api/passkeys/'))return passThrough(request);
     try{return await (await import('./lib/commerce/isolated-connection.server')).withCommerceRequest(request,async()=>await commerceGate(request.nextUrl.pathname,request.method,fetch,request)??passThrough(request));}

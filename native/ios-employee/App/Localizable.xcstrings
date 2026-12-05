@@ -551,6 +551,16 @@
         }
       }
     },
+    "Ask your Owner to renew. Your records are kept, and you can still manage your account here.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pídele a tu Owner que lo renueve. Tus registros se guardan y todavía puedes administrar tu cuenta aquí."
+          }
+        }
+      }
+    },
     "Asked for": {
       "localizations": {
         "es": {
@@ -751,6 +761,16 @@
         }
       }
     },
+    "Check again": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verificar otra vez"
+          }
+        }
+      }
+    },
     "Check the dates and times, then send again.": {
       "localizations": {
         "es": {
@@ -811,12 +831,32 @@
         }
       }
     },
+    "Choose a larger plan, or remove people on the web, to reopen NEVORA.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige un plan más grande, o quita personas en la web, para reabrir NEVORA."
+          }
+        }
+      }
+    },
     "Choose a location.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Elige una localidad."
+          }
+        }
+      }
+    },
+    "Choose a plan to reopen NEVORA for your team. Your records are kept.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige un plan para reabrir NEVORA para tu equipo. Tus registros se guardan."
           }
         }
       }
@@ -1291,6 +1331,16 @@
         }
       }
     },
+    "Ends %@. No card needed until you choose a plan.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Termina el %1$@. No necesitas tarjeta hasta que elijas un plan."
+          }
+        }
+      }
+    },
     "Enter the email on your account.": {
       "localizations": {
         "es": {
@@ -1471,6 +1521,16 @@
         }
       }
     },
+    "Free trial": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prueba gratis"
+          }
+        }
+      }
+    },
     "From": {
       "localizations": {
         "es": {
@@ -1647,6 +1707,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No termina tu empleo. Habla de eso con tu gerente."
+          }
+        }
+      }
+    },
+    "It ended on %@. Choose a plan to reopen NEVORA for your team. Your records are kept.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminó el %1$@. Elige un plan para reabrir NEVORA para tu equipo. Tus registros se guardan."
           }
         }
       }
@@ -1907,6 +1977,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "NEVORA no respondió."
+          }
+        }
+      }
+    },
+    "NEVORA is paused": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA está en pausa"
+          }
+        }
+      }
+    },
+    "NEVORA is paused for your company": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA está en pausa para tu compañía"
           }
         }
       }
@@ -2217,6 +2307,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nada pendiente"
+          }
+        }
+      }
+    },
+    "Nothing you sent was lost. Try again in a moment.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se perdió nada de lo que enviaste. Intenta otra vez en un momento."
           }
         }
       }
@@ -4001,6 +4101,16 @@
         }
       }
     },
+    "Update your payment to reopen NEVORA for your team. Your records are kept.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualiza tu pago para reabrir NEVORA para tu equipo. Tus registros se guardan."
+          }
+        }
+      }
+    },
     "Updated %@": {
       "localizations": {
         "es": {
@@ -4047,6 +4157,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pendiente"
+          }
+        }
+      }
+    },
+    "We couldn’t check your company’s plan": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos verificar el plan de tu compañía"
           }
         }
       }
@@ -4361,6 +4481,16 @@
         }
       }
     },
+    "Your free trial ended": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu prueba gratis terminó"
+          }
+        }
+      }
+    },
     "Your hours": {
       "localizations": {
         "es": {
@@ -4377,6 +4507,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tus horas cambiaron mientras las corregías. Revísalas y envía de nuevo."
+          }
+        }
+      }
+    },
+    "Your last payment didn’t go through": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu último pago no pasó"
           }
         }
       }
@@ -4451,6 +4591,26 @@
         }
       }
     },
+    "Your plan": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu plan"
+          }
+        }
+      }
+    },
+    "Your plan was cancelled": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu plan se canceló"
+          }
+        }
+      }
+    },
     "Your saved hours changed somewhere else. Check them and save again.": {
       "localizations": {
         "es": {
@@ -4511,6 +4671,16 @@
         }
       }
     },
+    "Your team is larger than your plan": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu equipo es más grande que tu plan"
+          }
+        }
+      }
+    },
     "Your teammate needs to accept first.": {
       "localizations": {
         "es": {
@@ -4537,6 +4707,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tus horas usuales aplican a cualquier semana que no configures aparte."
+          }
+        }
+      }
+    },
+    "Your workplace needs to renew its plan": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu trabajo necesita renovar su plan"
           }
         }
       }

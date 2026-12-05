@@ -153,6 +153,14 @@ struct OwnerHomeView: View {
                 CardRow(leading: { RowGlyph(name: "location") }, title: Text("Locations"),
                         detail: Text(verbatim: ListFormatter.localizedString(byJoining: owner.profile.locations)), trailing: { EmptyView() })
             }
+            if let access = app.access ?? owner.access, access.state == .trial, let ends = access.trialEndsAt {
+                RowDivider(inset: NV.Space.inset + 48)
+                CardRow(leading: { RowGlyph(name: "hourglass") }, title: Text("Free trial"),
+                        detail: Text("Ends \(ends.formatted(.dateTime.month(.wide).day().year())). No card needed until you choose a plan."),
+                        trailing: { EmptyView() })
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("owner.trial")
+            }
         }
         .card(padding: 0)
         .accessibilityIdentifier("owner.company")

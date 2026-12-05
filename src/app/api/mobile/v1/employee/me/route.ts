@@ -1,6 +1,7 @@
 import { readPortalLanguage } from '@/lib/activation/language.server';
 import { readEmployeeProfile } from '@/lib/data/employee-profile.server';
 import { firstReleaseEnabled } from '@/lib/first-release';
+import { readNativeAccess } from '@/lib/native-api/access.server';
 import { NATIVE_API_VERSION, nativeFailure, nativeJson, withNativeEmployee } from '@/lib/native-api/http.server';
 import { projectProfile } from '@/lib/native-api/projections';
 import { moduleEnabled } from '@/lib/workspace-presentation/current.server';
@@ -22,5 +23,6 @@ export const GET = (request: Request) => withNativeEmployee(request, false, asyn
     profile, savedLanguage: language?.savedLanguage ?? null,
     features: { timeOff, shiftChanges, availability: true, companyUpdates: false, pushNotifications: false },
     release: firstReleaseEnabled() ? 'first' : 'full',
+    access: await readNativeAccess(),
   });
 });

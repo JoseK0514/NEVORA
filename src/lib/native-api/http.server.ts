@@ -3,6 +3,8 @@ import { readSessionForBearer } from '@/lib/auth/session';
 import { isManagementAuthorizationError } from '@/lib/data/management-session';
 import { nativeApiRole, type NativeApiRole } from '@/lib/native-api/roles';
 import { workspaceMode } from '@/lib/workspace-routing/config.server';
+import { currentWorkspaceBinding } from '@/lib/workspace-routing/context.server';
+import { privateWorkspaceToken } from '@/lib/workspace-routing/token-envelope.server';
 import type { SessionMutationProof } from '@/lib/shift-changes/types';
 
 /** Version of the native Employee API contract. Bump only with a compatible client release. */
@@ -24,7 +26,9 @@ export function nativeFailure(state: NativeFailure, status: number): Response {
   return nativeJson({ apiVersion: NATIVE_API_VERSION, state }, status);
 }
 
-const BEARER = /^Bearer ([A-Za-z0-9_-]{43})$/;
+// A single-company deployment hands out the raw 43-character session token. Isolated hosting seals it to the company
+// (workspace, incarnation and canonical origin), so a token from one company never opens a session at another.
+const BEARER = /^Bearer ([A-Za-z0-9_-]{43}|nw1_v1\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{1,4000}\.[A-Za-z0-9_-]{22})$/;
 const JSON_TYPE = /^application\/json(?:;\s*charset=utf-8)?$/i;
 
 /** The session token the app keeps in its Keychain, or null when absent or malformed. */
@@ -39,14 +43,15 @@ export function bearerToken(request: Request): string | null {
  *   so a web page can't drive these routes even if a token leaked into it;
  * - paths carry every selector, so a query string is refused;
  * - writes must be JSON.
- * Per-workspace isolated hosting seals tokens per host; this v1 contract supports single-company deployments only.
+ * Both single-company and isolated (one company per host) deployments are served. In isolated mode the request's host
+ * selects the company, and withNativeAccount refuses a host that isn't an active company.
  */
 export function nativeBoundary(request: Request, write: boolean): Response | null {
   if (new URL(request.url).search) return nativeFailure('invalid', 400);
   if (request.headers.has('cookie') || request.headers.has('sec-fetch-site')) return nativeFailure('denied', 403);
   if (write && !JSON_TYPE.test(request.headers.get('content-type') ?? '')) return nativeFailure('invalid', 415);
   try {
-    if (workspaceMode() !== 'single_company') return nativeFailure('unsupported', 503);
+    workspaceMode();
   } catch {
     return nativeFailure('unavailable', 503);
   }
@@ -75,9 +80,13 @@ export async function withNativeAccount(
 ): Promise<Response> {
   const refused = nativeBoundary(request, write);
   if (refused) return refused;
-  const token = bearerToken(request);
-  if (!token) return nativeFailure('signed_out', 401);
+  const presented = bearerToken(request);
+  if (!presented) return nativeFailure('signed_out', 401);
   try {
+    const company = await nativeCompany();
+    if (company === 'not_found') return nativeFailure('not_found', 404);
+    const token = await privateWorkspaceToken('SESSION', presented);
+    if (!token) return nativeFailure('session_ended', 401);
     const proof = await readSessionForBearer(token);
     if (!proof) return nativeFailure('session_ended', 401);
     if (!nativeApiRole(proof.employee.role)) return nativeFailure('role_unsupported', 403);
@@ -86,6 +95,17 @@ export async function withNativeAccount(
   } catch (error) {
     // The SQL guard can't say whether the session ended or the role changed; the app re-reads its me endpoint to decide.
     return isManagementAuthorizationError(error) ? nativeFailure('denied', 403) : nativeFailure('unavailable', 503);
+  }
+}
+
+/** In isolated mode, the active company this request's host belongs to; not_found for any other host. */
+export async function nativeCompany(): Promise<'single' | 'bound' | 'not_found'> {
+  if (workspaceMode() === 'single_company') return 'single';
+  try {
+    await currentWorkspaceBinding();
+    return 'bound';
+  } catch {
+    return 'not_found';
   }
 }
 
