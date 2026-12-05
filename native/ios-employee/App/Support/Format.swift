@@ -13,10 +13,16 @@ enum Format {
         guard parts.count >= 2, let date = Calendar.utc.date(from: DateComponents(year: 2026, month: 1, day: 1, hour: parts[0], minute: parts[1])) else { return hhmm }
         var style = Date.FormatStyle(date: .omitted, time: .shortened, locale: locale)
         style.timeZone = utc
-        return date.formatted(style)
+        return unbroken(date.formatted(style))
     }
 
-    static func timeRange(_ start: String, _ end: String) -> String { "\(time(start)) – \(time(end))" }
+    /// The dash between two times, so "1:00 PM – 5:00 PM" never wraps inside the range. Text may break after an en
+    /// dash even before a no-break space, so a word joiner (U+2060) holds the dash to the second time.
+    static let rangeDash = "\u{00A0}–\u{2060}\u{00A0}"
+    /// A time keeps its parts on one line ("5:00 p. m." never leaves "p. m." on the next line).
+    static func unbroken(_ text: String) -> String { text.replacingOccurrences(of: " ", with: "\u{00A0}") }
+
+    static func timeRange(_ start: String, _ end: String) -> String { "\(time(start))\(rangeDash)\(time(end))" }
 
     static func weekday(_ iso: String, style: Date.FormatStyle.Symbol.Weekday = .wide) -> String {
         guard let date = CalendarMath.date(iso) else { return iso }
@@ -115,7 +121,7 @@ enum Format {
     static func clock(_ date: Date, timeZone: String) -> String {
         var f = Date.FormatStyle(date: .omitted, time: .shortened, locale: locale)
         f.timeZone = zone(timeZone)
-        return date.formatted(f)
+        return unbroken(date.formatted(f))
     }
 
     /// The business date ("2026-12-02") an instant falls on in the company's zone.

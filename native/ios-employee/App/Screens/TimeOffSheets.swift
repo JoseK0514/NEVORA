@@ -63,7 +63,7 @@ struct TimeOffDetail: View {
         .feedback(.done, trigger: withdrawn) { _, now in now }
         .feedback(.threshold, trigger: askWithdraw) { _, now in now }
         .motion(Motion.arrive, value: problem)
-        .confirmationDialog(Text("Withdraw this request?"), isPresented: $askWithdraw, titleVisibility: .visible) {
+        .confirmation(Text("Withdraw this request?"), isPresented: $askWithdraw) {
             Button("Withdraw request", role: .destructive) { Task { await withdraw() } }
             Button("Keep request", role: .cancel) {}
         } message: {
@@ -134,14 +134,7 @@ struct TimeOffForm: View {
                     FormDate(label: "Last day", date: $end, minimum: start)
                 }
                 VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        Text("Note for your manager").font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.ink)
-                        Text("Optional").font(NV.Font.meta).foregroundStyle(NV.Color.grey)
-                        Spacer()
-                        Text("\(note.count)/250").font(NV.Font.meta).monospacedDigit()
-                            .foregroundStyle(note.count > 250 ? NV.Color.red : NV.Color.grey)
-                            .contentTransition(.numericText(value: Double(note.count))).animation(.snappy(duration: 0.2), value: note.count)
-                    }
+                    FieldHeader(title: Text("Note for your manager"), tag: Text("Optional"), count: note.count, limit: 250)
                     TextField(text: $note, axis: .vertical) { Text("A short reason") }
                         .lineLimit(3...5)
                         .font(NV.Font.body).foregroundStyle(NV.Color.ink)

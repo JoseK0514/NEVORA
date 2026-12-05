@@ -291,7 +291,7 @@ struct FreshnessLine: View {
                     if offline { Text("Offline · Updated \(updated.formatted(date: .omitted, time: .shortened))") }
                     else { Text("Updated \(updated.formatted(date: .omitted, time: .shortened))") }
                 }
-                .font(NV.Font.caption).foregroundStyle(offline ? NV.Color.amber : NV.Color.grey)
+                .font(NV.Font.caption).foregroundStyle(offline ? NV.Color.amber : NV.Color.greyOnFill) // Sits on the canvas, not a card.
                 .monospacedDigit()
             }
             .transition(.opacity)
@@ -386,4 +386,30 @@ struct DropIn: ViewModifier {
 extension View {
     func stepIn() -> some View { modifier(StepIn()) }
     func dropIn() -> some View { modifier(DropIn()) }
+}
+
+/// A text field's label row: what it's for, "Optional" or "Required", and the character count. It stays on one line
+/// while it fits; at larger text the count moves under the label, then each part takes its own line, so no word breaks.
+struct FieldHeader: View {
+    let title: Text
+    var tag: Text? = nil
+    let count: Int
+    let limit: Int
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { titleText; tagText; Spacer(minLength: 8); counter }
+            VStack(alignment: .leading, spacing: 2) { titleText; HStack(spacing: 8) { tagText; Spacer(minLength: 8); counter } }
+            VStack(alignment: .leading, spacing: 2) { titleText.fixedSize(horizontal: false, vertical: true); tagText; counter }
+        }
+    }
+
+    private var titleText: some View { title.font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.ink) }
+    @ViewBuilder private var tagText: some View { if let tag { tag.font(NV.Font.meta).foregroundStyle(NV.Color.grey) } }
+    private var counter: some View {
+        Text(verbatim: "\(count)/\(limit)").font(NV.Font.meta).monospacedDigit()
+            .foregroundStyle(count > limit ? NV.Color.red : NV.Color.grey)
+            .contentTransition(.numericText(value: Double(count))).animation(.snappy(duration: 0.2), value: count)
+            .accessibilityLabel(Text("\(count) of \(limit) characters"))
+    }
 }

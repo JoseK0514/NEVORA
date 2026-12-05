@@ -140,7 +140,7 @@ struct AccountSections: View {
         .disabled(signingOut)
         .accessibilityIdentifier("more.signOut")
         .padding(.top, 4)
-        .confirmationDialog("Sign out of NEVORA on this iPhone?", isPresented: $confirmSignOut, titleVisibility: .visible) {
+        .confirmation("Sign out of NEVORA on this iPhone?", isPresented: $confirmSignOut) {
             Button("Sign out", role: .destructive) {
                 signingOut = true
                 Task { await app.signOut() }

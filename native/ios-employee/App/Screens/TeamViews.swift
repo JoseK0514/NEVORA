@@ -112,15 +112,19 @@ struct Initials: View {
     var muted = false
     /// The circle grows with the text size, up to a limit that keeps the row's name readable beside it; past that the
     /// letters shrink to fit rather than truncating to "…".
+    /// The person page's header uses the large circle.
+    var large = false
     @ScaledMetric(relativeTo: .subheadline) private var side: CGFloat = 36
+    @ScaledMetric(relativeTo: .title2) private var largeSide: CGFloat = 48
     var body: some View {
+        let diameter = large ? min(largeSide, 80) : min(side, 64)
         Text(verbatim: "\(first.prefix(1))\(last.prefix(1))".uppercased())
-            .font(NV.Font.inter(14, .semibold, relativeTo: .subheadline))
+            .font(large ? NV.Font.inter(18, .semibold, relativeTo: .title2) : NV.Font.inter(14, .semibold, relativeTo: .subheadline))
             .lineLimit(1)
             .minimumScaleFactor(0.5)
             .padding(4)
             .foregroundStyle(muted ? NV.Color.greyOnFill : NV.Color.teal)
-            .frame(width: min(side, 64), height: min(side, 64))
+            .frame(width: diameter, height: diameter)
             .background(Circle().fill(muted ? NV.Color.quiet : NV.Color.teal.opacity(0.1)))
             .accessibilityHidden(true)
     }
@@ -311,6 +315,7 @@ struct PersonView: View {
     @State private var sent = 0
     @State private var editing: EditTarget?
     @State private var savedNote = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// The edit sheet, opened from the toolbar or from "Add their email".
     struct EditTarget: Identifiable { let id = UUID(); let focusEmail: Bool }
@@ -373,8 +378,9 @@ struct PersonView: View {
     }
 
     private func header(_ person: PersonDetail) -> some View {
-        HStack(spacing: 14) {
-            Initials(first: person.firstName, last: person.lastName, muted: !person.active).scaleEffect(1.3).frame(width: 48, height: 48)
+        // At accessibility sizes the circle sits above the name, so the name keeps the width.
+        (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(spacing: 14))) {
+            Initials(first: person.firstName, last: person.lastName, muted: !person.active, large: true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: person.fullName).font(NV.Font.title).foregroundStyle(NV.Color.ink).accessibilityAddTraits(.isHeader)
                 Text(verbatim: Dotted.join([TeamText.role(person.role), person.active ? nil : String(localized: "Not active")]))
@@ -461,7 +467,7 @@ struct PersonView: View {
                             .frame(maxWidth: .infinity, minHeight: NV.target)
                             .disabled(busy)
                             .accessibilityIdentifier("person.cancelInvite")
-                            .confirmationDialog("Cancel the invitation?", isPresented: $confirmCancel, titleVisibility: .visible) {
+                            .confirmation("Cancel the invitation?", isPresented: $confirmCancel) {
                                 Button("Cancel invitation", role: .destructive) { Task { await cancel() } }
                                 Button("Keep it", role: .cancel) {}
                             } message: { Text("The link in the email stops working. You can send a new one later.") }

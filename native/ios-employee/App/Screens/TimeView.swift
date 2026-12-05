@@ -292,7 +292,7 @@ struct EntryRow: View {
                 Text(verbatim: range).font(NV.Font.rowTitle).foregroundStyle(NV.Color.ink).monospacedDigit()
                 Text(verbatim: entry.locationName).font(NV.Font.meta).foregroundStyle(NV.Color.grey)
                 ForEach(entry.breaks) { b in
-                    Text("\(b.name ?? String(localized: "Break")) \(Format.clock(b.startAt, timeZone: timeZone)) – \(b.endAt.map { Format.clock($0, timeZone: timeZone) } ?? String(localized: "now"))")
+                    Text(verbatim: "\(b.name ?? String(localized: "Break")) \(Format.clock(b.startAt, timeZone: timeZone))\(Format.rangeDash)\(b.endAt.map { Format.clock($0, timeZone: timeZone) } ?? String(localized: "now"))")
                         .font(NV.Font.meta).foregroundStyle(NV.Color.ink2).monospacedDigit()
                 }
                 if entry.corrected { StatusChip(text: "Corrected", tone: .info).padding(.top, 2) }
@@ -311,8 +311,8 @@ struct EntryRow: View {
 
     private var range: String {
         let start = Format.clock(entry.startAt, timeZone: timeZone)
-        guard let end = entry.endAt else { return "\(start) – " + String(localized: "now") }
-        return "\(start) – \(Format.clock(end, timeZone: timeZone))"
+        guard let end = entry.endAt else { return "\(start)\(Format.rangeDash)" + String(localized: "now") }
+        return "\(start)\(Format.rangeDash)\(Format.clock(end, timeZone: timeZone))"
     }
 }
 
@@ -329,7 +329,7 @@ struct FixesCard: View {
                     if index > 0 { RowDivider() }
                     Button { open(fix) } label: {
                         CardRow(leading: { RowGlyph(name: "fixTime") }, title: Text(verbatim: Format.instantDayLong(fix.proposedStartAt, timeZone: list.timeZone)),
-                                detail: Text(verbatim: "\(Format.clock(fix.proposedStartAt, timeZone: list.timeZone)) – \(Format.clock(fix.proposedEndAt, timeZone: list.timeZone)) · \(fix.locationName)"),
+                                detail: Text(verbatim: "\(Format.clock(fix.proposedStartAt, timeZone: list.timeZone))\(Format.rangeDash)\(Format.clock(fix.proposedEndAt, timeZone: list.timeZone)) · \(fix.locationName)"),
                                 trailing: { CorrectionChip(status: fix.status) })
                     }
                     .buttonStyle(RowPressStyle())
@@ -384,6 +384,6 @@ struct CorrectionDetailSheet: View {
     }
 
     private func span(_ a: Date, _ b: Date) -> String {
-        "\(Format.instantDayLong(a, timeZone: timeZone)), \(Format.clock(a, timeZone: timeZone)) – \(Format.clock(b, timeZone: timeZone))"
+        "\(Format.instantDayLong(a, timeZone: timeZone)), \(Format.clock(a, timeZone: timeZone))\(Format.rangeDash)\(Format.clock(b, timeZone: timeZone))"
     }
 }

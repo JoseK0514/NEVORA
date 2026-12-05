@@ -220,16 +220,20 @@ struct CardRow<Leading: View, Trailing: View>: View {
     }
     @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
-        let below = stacksTrailing && typeSize.isAccessibilitySize
+        let large = typeSize.isAccessibilitySize
+        let below = stacksTrailing && large
         HStack(spacing: 12) {
-            leading
-            VStack(alignment: .leading, spacing: 2) {
-                title.font(NV.Font.rowTitle).foregroundStyle(NV.Color.ink)
-                if let detail { detail.font(NV.Font.meta).foregroundStyle(NV.Color.grey) }
-                if below { trailing.padding(.top, 8) }
+            // At accessibility sizes the date tile or glyph sits above the text, so names and dates keep the width.
+            (large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))) {
+                leading
+                VStack(alignment: .leading, spacing: 2) {
+                    title.font(NV.Font.rowTitle).foregroundStyle(NV.Color.ink)
+                    if let detail { detail.font(NV.Font.meta).foregroundStyle(NV.Color.grey) }
+                    if below { trailing.padding(.top, 8) }
+                }
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .multilineTextAlignment(.leading)
-            .frame(maxWidth: .infinity, alignment: .leading)
             if !below { trailing }
         }
         .padding(.horizontal, NV.Space.inset).padding(.vertical, 12)

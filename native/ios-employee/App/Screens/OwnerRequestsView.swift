@@ -96,6 +96,8 @@ struct OwnerRequestsView: View {
                     row(item)
                 }
             }
+            // Rows clip to the card's own shape, so a swiped row's action meets the rounded corner cleanly.
+            .clipShape(RoundedRectangle(cornerRadius: NV.Radius.card, style: .continuous))
             .card(padding: 0)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("owner.requests.\(id)")
@@ -156,7 +158,7 @@ struct OwnerItemRow: View {
         switch item {
         case .timeOff(let t): Dotted.join([String(localized: "Time off"), Format.dateRange(t.startDate, t.endDate), OwnerText.span(t)])
         case .change(let c): Dotted.join([OwnerText.kind(c), Format.timeRange(c.shift.startTime, c.shift.endTime)])
-        case .fix(let f): Dotted.join([OwnerText.fixKind(f.kind), "\(Format.clock(f.proposedStartAt, timeZone: timeZone)) – \(Format.clock(f.proposedEndAt, timeZone: timeZone))"])
+        case .fix(let f): Dotted.join([OwnerText.fixKind(f.kind), "\(Format.clock(f.proposedStartAt, timeZone: timeZone))\(Format.rangeDash)\(Format.clock(f.proposedEndAt, timeZone: timeZone))"])
         }
     }
 }
@@ -205,8 +207,8 @@ struct OwnerDecisionSheet: View {
             if approve, canApprove { confirming = true } else if !approve, canDecline { startDecline() }
         }
         .feedback(.threshold, trigger: confirming) { _, now in now != nil }
-        .confirmationDialog(Text(confirming == true ? "Approve this request?" : "Decline this request?"),
-                            isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }), titleVisibility: .visible) {
+        .confirmation(Text(confirming == true ? "Approve this request?" : "Decline this request?"),
+                            isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } })) {
             if let approve = confirming {
                 Button(approve ? "Approve" : "Decline", role: approve ? nil : .destructive) { Task { await decide(approve) } }
                 Button("Not now", role: .cancel) {}
@@ -278,7 +280,7 @@ struct OwnerDecisionSheet: View {
         }
     }
 
-    private func range(_ a: Date, _ b: Date) -> String { "\(Format.clock(a, timeZone: timeZone)) – \(Format.clock(b, timeZone: timeZone))" }
+    private func range(_ a: Date, _ b: Date) -> String { "\(Format.clock(a, timeZone: timeZone))\(Format.rangeDash)\(Format.clock(b, timeZone: timeZone))" }
     private func recorded(_ f: OwnerTimeFix) -> String {
         guard let start = f.originalStartAt, let end = f.originalEndAt else { return String(localized: "Nothing recorded") }
         return range(start, end)
@@ -314,13 +316,7 @@ struct OwnerDecisionSheet: View {
 
     private var noteField: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("Note for \(item.employeeName)").font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.ink)
-                Text("Optional").font(NV.Font.meta).foregroundStyle(NV.Color.grey)
-                Spacer()
-                Text(verbatim: "\(note.count)/\(OwnerDecision.noteLimit)").font(NV.Font.meta).monospacedDigit()
-                    .foregroundStyle(note.count > OwnerDecision.noteLimit ? NV.Color.red : NV.Color.grey)
-            }
+            FieldHeader(title: Text("Note for \(item.employeeName)"), tag: Text("Optional"), count: note.count, limit: OwnerDecision.noteLimit)
             TextField(text: $note, axis: .vertical) { Text("Why it can’t be approved") }
                 .lineLimit(3...5).focused($noteFocused)
                 .font(NV.Font.body).foregroundStyle(NV.Color.ink)

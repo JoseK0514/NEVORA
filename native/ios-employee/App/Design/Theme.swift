@@ -112,6 +112,7 @@ struct PrimaryButtonStyle: ButtonStyle {
         configuration.label
             .font(NV.Font.bodyStrong)
             .foregroundStyle(enabled || busy ? .white : NV.Color.disabledText)
+            .padding(.vertical, 8) // Room above and below the word at large text; 44 pt still governs at default sizes.
             .frame(maxWidth: .infinity, minHeight: NV.touch)
             .padding(.horizontal, 20)
             .background(Capsule().fill(busy ? NV.Color.tealPress : enabled ? (configuration.isPressed ? NV.Color.tealPress : NV.Color.teal) : NV.Color.disabledFill))
@@ -132,6 +133,7 @@ struct SecondaryButtonStyle: ButtonStyle {
         configuration.label
             .font(NV.Font.bodyStrong)
             .foregroundStyle(enabled ? tint : NV.Color.disabledText)
+            .padding(.vertical, 8) // Room above and below the word at large text; 44 pt still governs at default sizes.
             .frame(maxWidth: .infinity, minHeight: NV.touch)
             .padding(.horizontal, 20)
             .background(Capsule().fill(NV.Color.card).overlay(Capsule().fill(tint.opacity(configuration.isPressed ? 0.06 : 0))))

@@ -64,7 +64,7 @@ struct CorrectionSheet: View {
 
     private func recorded(_ entry: HoursEntry) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            DetailRow(label: "Recorded", value: Text(verbatim: "\(Format.instantDayLong(entry.startAt, timeZone: timeZoneId)), \(Format.clock(entry.startAt, timeZone: timeZoneId)) – \(entry.endAt.map { Format.clock($0, timeZone: timeZoneId) } ?? "")"))
+            DetailRow(label: "Recorded", value: Text(verbatim: "\(Format.instantDayLong(entry.startAt, timeZone: timeZoneId)), \(Format.clock(entry.startAt, timeZone: timeZoneId))\(Format.rangeDash)\(entry.endAt.map { Format.clock($0, timeZone: timeZoneId) } ?? "")"))
             RowDivider()
             DetailRow(label: "Location", value: Text(verbatim: entry.locationName))
         }
@@ -94,13 +94,7 @@ struct CorrectionSheet: View {
                     .monospacedDigit().contentTransition(.numericText())
             }
             VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    Text("Reason").font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.ink)
-                    Spacer()
-                    Text("\(reason.count)/500").font(NV.Font.meta).monospacedDigit()
-                        .foregroundStyle(reason.count > 500 ? NV.Color.red : NV.Color.grey)
-                        .contentTransition(.numericText(value: Double(reason.count))).animation(.snappy(duration: 0.2), value: reason.count)
-                }
+                FieldHeader(title: Text("Reason"), count: reason.count, limit: 500)
                 TextField(text: $reason, axis: .vertical) { Text("For example, I forgot to clock out") }
                     .lineLimit(3...6)
                     .font(NV.Font.body).foregroundStyle(NV.Color.ink)

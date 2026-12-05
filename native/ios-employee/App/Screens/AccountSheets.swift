@@ -281,7 +281,7 @@ struct DeleteAccountView: View {
         .motion(Motion.arrive, value: problem)
         .feedback(.refused, trigger: problem) { _, now in now != nil }
         .feedback(.weighty, trigger: confirming) { _, now in now }
-        .confirmationDialog(Text("Delete your NEVORA account?"), isPresented: $confirming, titleVisibility: .visible) {
+        .confirmation(Text("Delete your NEVORA account?"), isPresented: $confirming) {
             Button("Delete my account", role: .destructive) { Task { await delete() } }
             Button("Keep my account", role: .cancel) {}
         } message: {

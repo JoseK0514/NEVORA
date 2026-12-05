@@ -57,7 +57,7 @@ struct AvailabilityView: View {
         .safeAreaInset(edge: .bottom) { if read != nil && !locked { saveBar } }
         .refreshable { await load() }
         .feedback(.done, trigger: saves)
-        .confirmationDialog("Unavailable all week?", isPresented: $confirmEmpty, titleVisibility: .visible) {
+        .confirmation("Unavailable all week?", isPresented: $confirmEmpty) {
             Button("Save as unavailable", role: .destructive) { Task { await save(confirmEmpty: true) } }
             Button("Cancel", role: .cancel) {}
         } message: { Text("Your manager sees that you can’t work any day this week.") }

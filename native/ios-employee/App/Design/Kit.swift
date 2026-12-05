@@ -266,6 +266,44 @@ struct ConfirmSheet<Facts: View>: View {
     }
 }
 
+/// A simple yes-or-no confirmation. At default text sizes it's the system dialog; at accessibility sizes iOS draws that
+/// dialog as a narrow pop-up that splits words and hides its buttons, so it becomes a full-width alert that scrolls.
+/// Every caller supplies its own cancel button ("Keep it", "Not now").
+struct Confirmation<Actions: View, Message: View>: ViewModifier {
+    let title: Text
+    @Binding var isPresented: Bool
+    let actions: Actions
+    let message: Message
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    func body(content: Content) -> some View {
+        if typeSize.isAccessibilitySize {
+            content.alert(title, isPresented: $isPresented) { actions } message: { message }
+        } else {
+            content.confirmationDialog(title, isPresented: $isPresented, titleVisibility: .visible) { actions } message: { message }
+        }
+    }
+}
+
+extension View {
+    func confirmation<A: View, M: View>(_ title: Text, isPresented: Binding<Bool>, @ViewBuilder actions: () -> A, @ViewBuilder message: () -> M) -> some View {
+        modifier(Confirmation(title: title, isPresented: isPresented, actions: actions(), message: message()))
+    }
+    func confirmation<A: View, M: View>(_ title: LocalizedStringKey, isPresented: Binding<Bool>, @ViewBuilder actions: () -> A, @ViewBuilder message: () -> M) -> some View {
+        confirmation(Text(title), isPresented: isPresented, actions: actions, message: message)
+    }
+    func confirmation<A: View>(_ title: LocalizedStringKey, isPresented: Binding<Bool>, @ViewBuilder actions: () -> A) -> some View {
+        confirmation(Text(title), isPresented: isPresented, actions: actions, message: { EmptyView() })
+    }
+}
+
+/// A button with no shape or padding of its own; it dims a little while pressed.
+struct BareButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.opacity(configuration.isPressed ? 0.85 : 1)
+    }
+}
+
 /// Type-erased button style, so a view can choose its style at run time.
 struct AnyButtonStyle: ButtonStyle {
     private let make: (Configuration) -> AnyView
@@ -303,8 +341,11 @@ struct SwipeRow<Content: View>: View {
     @State private var passed = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.layoutDirection) private var direction
+    @Environment(\.dynamicTypeSize) private var typeSize
 
-    private let reveal: CGFloat = 96
+    /// How far a swipe opens: wide enough for the action's word, and wider when text is larger.
+    @ScaledMetric(relativeTo: .caption) private var revealWidth: CGFloat = 96
+    private var reveal: CGFloat { min(revealWidth, 160) }
     private var open: Bool { settledOffset != 0 }
 
     var body: some View {
@@ -319,12 +360,14 @@ struct SwipeRow<Content: View>: View {
             // While open, a tap on the row closes it; this layer moves with the row so it never covers the action.
             .overlay { if open { Color.clear.contentShape(Rectangle()).onTapGesture { close() } } }
             .offset(x: offset)
-            // The revealed actions sit behind the row and take its height; they widen as the row moves.
+            // The text that slides toward the card's edge fades out there instead of being cut mid-letter.
+            .mask(edgeFade)
+            // The action fills the row's full height behind it, a plain block that the card's rounded edge clips.
             .background {
                 HStack(spacing: 0) {
-                    if let leading, offset > 0 { button(leading).frame(width: offset) }
+                    if let leading, offset > 0 { actionBlock(leading, edge: .trailing).frame(width: offset) }
                     Spacer(minLength: 0)
-                    if let trailing, offset < 0 { button(trailing).frame(width: -offset) }
+                    if let trailing, offset < 0 { actionBlock(trailing, edge: .leading).frame(width: -offset) }
                 }
             }
             .clipped()
@@ -332,21 +375,39 @@ struct SwipeRow<Content: View>: View {
             .feedback(.threshold, trigger: passed)
     }
 
-    private func button(_ action: Action) -> some View {
+    private var edgeFade: some View {
+        let fade = min(abs(offset), 72)
+        let stops: [Gradient.Stop] = [.init(color: .clear, location: 0), .init(color: .clear, location: 0.15), .init(color: .black, location: 1)]
+        return HStack(spacing: 0) {
+            if offset < 0 { LinearGradient(stops: stops, startPoint: .leading, endPoint: .trailing).frame(width: fade) }
+            Rectangle()
+            if offset > 0 { LinearGradient(stops: stops, startPoint: .trailing, endPoint: .leading).frame(width: fade) }
+        }
+    }
+
+    /// `edge` keeps the icon and word beside the row while the block widens, so they're revealed, not stretched.
+    private func actionBlock(_ action: Action, edge: Alignment) -> some View {
         Button {
             close()
             action.run()
         } label: {
-            VStack(spacing: 4) {
-                Icon(action.icon, size: 20)
-                Text(action.title).font(NV.Font.caption).lineLimit(1).minimumScaleFactor(0.7)
+            // A row at accessibility sizes runs taller than the screen; the label stays at its top, beside the name.
+            ZStack(alignment: Alignment(horizontal: edge.horizontal, vertical: typeSize.isAccessibilitySize ? .top : .center)) {
+                Rectangle().fill(action.tint)
+                VStack(spacing: 4) {
+                    Icon(action.icon, size: 20)
+                    Text(action.title).font(NV.Font.caption).lineLimit(1).minimumScaleFactor(0.8)
+                }
+                .foregroundStyle(.white)
+                .padding(.horizontal, 8)
+                .padding(.vertical, typeSize.isAccessibilitySize ? 20 : 0)
+                .frame(width: reveal)
             }
-            .foregroundStyle(.white)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(action.tint)
+            .clipped()
         }
-        .buttonStyle(.plain)
-        .accessibilityHidden(true) // Reached through the row's named actions.
+        .buttonStyle(BareButtonStyle())
+        // Shown only while the row is open; VoiceOver reaches the same choice through the row's named actions, and
+        // Voice Control can say the word it sees.
     }
 
     private var drag: some Gesture {

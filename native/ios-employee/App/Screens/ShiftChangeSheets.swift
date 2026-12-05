@@ -134,13 +134,7 @@ struct CalloutForm: View {
         .feedback(.selection, trigger: reason)
 
         VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text("Details").font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.ink)
-                Text(reason == .other ? "Required" : "Optional").font(NV.Font.meta).foregroundStyle(NV.Color.grey)
-                Spacer()
-                Text("\(note.count)/300").font(NV.Font.meta).monospacedDigit().foregroundStyle(note.count > 300 ? NV.Color.red : NV.Color.grey)
-                    .contentTransition(.numericText(value: Double(note.count))).animation(.snappy(duration: 0.2), value: note.count)
-            }
+            FieldHeader(title: Text("Details"), tag: Text(reason == .other ? "Required" : "Optional"), count: note.count, limit: 300)
             TextField(text: $note, axis: .vertical) { Text("Anything your manager should know") }
                 .lineLimit(2...4).font(NV.Font.body).padding(14)
                 .background(NV.Color.card, in: RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous))
@@ -366,7 +360,7 @@ struct ShiftChangeDetailSheet: View {
         .feedback(.done, trigger: finished) { _, now in now != nil }
         .feedback(.refused, trigger: problem) { _, now in now != nil }
         .feedback(.threshold, trigger: confirming?.kind) { _, now in now != nil }
-        .confirmationDialog(Text(confirming.map { ShiftChangeText.action($0.kind) } ?? ""), isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }), titleVisibility: .visible) {
+        .confirmation(Text(confirming.map { ShiftChangeText.action($0.kind) } ?? ""), isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } })) {
             if let action = confirming {
                 Button(ShiftChangeText.action(action.kind), role: ["DECLINE", "CANCEL", "WITHDRAW", "CANCEL_CALLOUT"].contains(action.kind) ? .destructive : nil) { confirmingKind = action.kind; Task { await run(action) } }
                 Button("Not now", role: .cancel) {}

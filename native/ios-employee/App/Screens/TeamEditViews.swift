@@ -270,7 +270,7 @@ struct PersonStatusCard: View {
                     .buttonStyle(SecondaryButtonStyle(tint: NV.Color.red, edge: NV.Color.red.opacity(0.45)))
                     .disabled(busy)
                     .accessibilityIdentifier("person.deactivate")
-                    .confirmationDialog(Text("Deactivate \(person.firstName)?"), isPresented: $confirm, titleVisibility: .visible) {
+                    .confirmation(Text("Deactivate \(person.firstName)?"), isPresented: $confirm) {
                         Button("Deactivate", role: .destructive) { Task { await change(false) } }
                         Button("Keep active", role: .cancel) {}
                     } message: {

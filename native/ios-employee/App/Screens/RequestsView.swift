@@ -80,7 +80,7 @@ struct RequestsView: View {
                 show("Request sent. Your manager will review it.")
             }
         }
-        .confirmationDialog(Text("Pick up this shift?"), isPresented: Binding(get: { pickingUp != nil }, set: { if !$0 { pickingUp = nil } }), titleVisibility: .visible) {
+        .confirmation(Text("Pick up this shift?"), isPresented: Binding(get: { pickingUp != nil }, set: { if !$0 { pickingUp = nil } })) {
             if let shift = pickingUp {
                 Button("Pick up") { Task { await pickUp(shift) } }
                 Button("Not now", role: .cancel) {}

@@ -102,11 +102,55 @@ Other checks:
   hidden swipe buttons had test identifiers nothing could reach.
 - Evidence: `~/.codex/nevora-evidence/20261126-first-release-ui/claude-audit/phase-0a/`.
 
+**Visual pass, December 5, 2026 (second session), after Jose's screenshots of the swiped rows.** The first pass
+checked that things worked, not how they looked. These defects were found and fixed:
+
+| Defect | Fix |
+| --- | --- |
+| Swipe actions were rounded pills, and the card didn't clip the row | Full-height blocks that the card's own corner clips |
+| Text sliding off the card was cut mid-letter | It fades out over the last 72 pt |
+| Time ranges broke after the dash ("1:00 p. m. –" / "5:00 p. m.") | A no-break space before the dash and a word joiner after it |
+| "1 pendientes", "1 fixes are waiting", "Owner · 1 locations" | Plural forms in the catalog for 10 strings, in English and Spanish |
+| At the largest text, a date tile or initials took half the row, so names broke word by word | `CardRow` puts the tile above the text at accessibility sizes, on every list |
+| At the largest text, the swipe label sat mid-row, under the tab bar | It sits at the top of the row, beside the name |
+| At the largest text, field headers broke mid-word ("Santia-go", "Opcio-nal", "0/50-0") | `FieldHeader` stacks its parts when they don't fit. Used in four sheets |
+| At the largest text, confirmations were a narrow pop-up with hyphenated words and no visible way out | `confirmation(…)` switches to a full-width alert at accessibility sizes, on all nine |
+| On the person page at the largest text, the initials circle went off the left edge | A real large size, placed above the name at accessibility sizes |
+| Button words touched the capsule's top and bottom at the largest text | 8 pt of vertical padding inside the 44 pt minimum |
+| "Updated 6:40 PM" was 4.39:1 on the canvas | `greyOnFill`, about 5.2:1 |
+
+New repeatable check: `OwnerRequestsUITests` runs Apple's accessibility audit on these states: the list, each
+swipe, a tap that closes an open row, the decline note step, the approve confirmation, and the sheet after
+cancelling. It covers English, then Spanish at the largest text size, and attaches screenshots. Nothing is decided,
+so the fixture stays as it was.
+
+How the audit was read:
+- Every finding was checked against the screenshot.
+- Contrast flags on high-contrast text were measured from the pixels: red on white 6.4:1, ink on white 18:1. They
+  come from text under the tab bar's glass, the sheet's edge, or the keyboard. Only "Updated" was a real failure.
+- "No description" in the note step is the keyboard's empty suggestion slots.
+- "Dynamic Type partially unsupported" on confirmations points at the system dialog. That is why it's now an alert at
+  large sizes.
+
+Results of that pass:
+- `OwnerRequestsUITests` and `TeamAccessibilityUITests` passed, in both languages, 4 of 4.
+- The password never reached the log. The only "costa-" matches are the fictional email domain.
+- 73 Kit tests passed, and the strings check found 733 keys and 0 problems.
+- Rams.ai scored the changed SwiftUI 94 with no critical issues. Its three serious notes were reviewed and left as
+  they are, with the reasons in the session notes:
+  - an "Online" word in the freshness line;
+  - white text on caller-chosen tints, though only teal and red are used and both exceed 6:1;
+  - an instant snap under Reduce Motion, which an earlier review asked for.
+- Evidence: `phase-0a/visual-pass-2/` (30 screenshots and the audit findings).
+
 Still open:
 - VoiceOver on a device.
 - `FirstFlowUITests`, which needs the QA backend's fixture credentials.
 - A recording that shows Reduce Motion's effect. Still screenshots can't show it.
-- The Spanish subtitle "1 pendientes" needs plural forms in the catalog.
+- Employee Time and Schedule screens weren't photographed this pass. The stub only serves Owner data. They use the
+  same range format that was checked on Owner Requests.
+- Text sliding off a swiped row still shows faded fragments at the card's edge, as iOS Mail does. An overlay drawer
+  would hide them completely. That's a design choice for Jose.
 
 ### 0B. Release blockers
 
