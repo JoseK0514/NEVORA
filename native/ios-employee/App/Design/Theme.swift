@@ -92,17 +92,18 @@ struct PressableStyle: ButtonStyle {
     }
 }
 
-/// Filled teal pill, 48pt high.
+/// Filled teal pill, 48pt high. While busy it keeps its teal fill and width, so the wait reads as progress, not as disabled.
 struct PrimaryButtonStyle: ButtonStyle {
+    var busy = false
     @Environment(\.isEnabled) private var enabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(NV.Font.bodyStrong)
-            .foregroundStyle(enabled ? .white : NV.Color.disabledText)
+            .foregroundStyle(enabled || busy ? .white : NV.Color.disabledText)
             .frame(maxWidth: .infinity, minHeight: NV.touch)
             .padding(.horizontal, 20)
-            .background(Capsule().fill(enabled ? (configuration.isPressed ? NV.Color.tealPress : NV.Color.teal) : NV.Color.disabledFill))
+            .background(Capsule().fill(busy ? NV.Color.tealPress : enabled ? (configuration.isPressed ? NV.Color.tealPress : NV.Color.teal) : NV.Color.disabledFill))
             .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
             .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: configuration.isPressed)
     }

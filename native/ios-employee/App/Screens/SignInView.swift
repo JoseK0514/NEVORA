@@ -13,6 +13,8 @@ struct SignInView: View {
     @State private var fieldError: Field?
     @FocusState private var focus: Field?
     @AccessibilityFocusState private var messageFocused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var refusals = 0
 
     enum Field: Hashable { case id, password }
 
@@ -37,16 +39,19 @@ struct SignInView: View {
             }
         }
         .scrollDismissesKeyboard(.interactively)
+        .disabled(working)
+        .sensoryFeedback(.warning, trigger: refusals)
+        .animation(reduceMotion ? .easeOut(duration: 0.15) : Motion.arrive, value: message?.webPath ?? message.map { "\($0.text)" })
         .background(NV.Color.canvas.ignoresSafeArea())
         .onAppear {
-            if reason == .sessionEnded { show(Message(text: "You were signed out to keep your account safe. Sign in to continue.", tone: .wait)) }
+            if reason == .sessionEnded { message = Message(text: "You were signed out to keep your account safe. Sign in to continue.", tone: .wait); messageFocused = true }
         }
     }
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(verbatim: "NEVORA").font(.custom("Inter", size: 15, relativeTo: .footnote).weight(.bold)).tracking(3).foregroundStyle(.white.opacity(0.86))
-                .accessibilityHidden(true)
+            Wordmark(color: .white, width: 120)
+                .padding(.bottom, 14)
             Text("Sign in").font(NV.Font.display).foregroundStyle(.white).accessibilityAddTraits(.isHeader)
             Text("See your schedule, recorded hours and time off.").font(NV.Font.body).foregroundStyle(.white.opacity(0.86))
         }
@@ -60,6 +65,7 @@ struct SignInView: View {
             if let message {
                 MessageBanner(message: message, open: { path in openWeb(path) })
                     .accessibilityFocused($messageFocused)
+                    .transition(reduceMotion ? .opacity : .asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
             }
             FieldBox(label: "Employee ID", error: fieldError == .id ? "Enter your Employee ID" : nil) {
                 TextField("", text: $employeeId)
@@ -94,14 +100,14 @@ struct SignInView: View {
                 }
             }
             Button(action: submit) {
-                if working {
-                    HStack(spacing: 8) { ProgressView().tint(.white); Text("Signing in…") }
-                } else {
-                    Text("Sign in")
+                ZStack {
+                    Text("Sign in").opacity(working ? 0 : 1)
+                    if working { HStack(spacing: 10) { ProgressView().tint(.white); Text("Signing in…") }.transition(.opacity) }
                 }
+                .animation(.easeOut(duration: 0.15), value: working)
             }
-            .buttonStyle(PrimaryButtonStyle())
-            .disabled(working)
+            .buttonStyle(PrimaryButtonStyle(busy: working))
+            .allowsHitTesting(!working)
             .accessibilityIdentifier("signIn.submit")
         }
     }
@@ -131,14 +137,15 @@ struct SignInView: View {
             case .invalid: show(Message(text: "Employee ID or password is incorrect.", tone: .stop))
             case .busy: show(Message(text: "Too many attempts. For your safety, sign-in is paused for 15 minutes. If you forgot your password, you can reset it now.", tone: .wait, webPath: "/forgot-access", webLabel: "Reset password"))
             case .deleting: show(Message(text: "This account is being deleted, so it can’t be used to sign in. Email support@thevelani.com with your deletion reference if you have questions.", tone: .stop))
-            case .passwordSetupRequired: show(Message(text: "Your password needs to be set up first. Finish it on the web, then sign in here.", tone: .info, webPath: "/login", webLabel: "Open NEVORA on the web"))
+            case .passwordSetupRequired: show(Message(text: "Set your new password on the web first, then sign in here.", tone: .info, webPath: "/login", webLabel: "Open NEVORA on the web"))
             case .roleUnsupported: show(Message(text: "The first version of the NEVORA iPhone app is for employees. Owners and managers use NEVORA on the web.", tone: .info, webPath: "/login", webLabel: "Open NEVORA on the web"))
-            case nil: show(Message(text: "Nothing was changed. Check your connection, then try again.", tone: .wait))
+            case nil: show(Message(text: "Sign-in didn’t go through. Check your connection, then try again.", tone: .wait))
             }
         }
     }
 
     private func show(_ new: Message) {
+        refusals += 1
         message = new
         messageFocused = true
         UIAccessibility.post(notification: .announcement, argument: nil)
@@ -153,16 +160,13 @@ struct MessageBanner: View {
     let message: SignInView.Message
     var open: (String) -> Void
     var body: some View {
-        let (ink, fill): (Color, Color) = switch message.tone {
-        case .stop: (NV.Color.red, NV.Color.red50)
-        case .wait: (NV.Color.amber, NV.Color.amber50)
-        case .done: (NV.Color.green, NV.Color.green50)
-        case .info: (NV.Color.teal, NV.Color.teal50)
-        }
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Icon(message.tone == .stop ? "warning" : "info", size: 18).foregroundStyle(ink)
+        let tone: Tone = switch message.tone { case .stop: .problem; case .wait: .warning; case .done: .success; case .info: .info }
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .top, spacing: 10) {
+                Icon(message.tone == .wait && message.webPath == nil ? "lock" : tone.icon, size: 16).foregroundStyle(tone.ink)
+                    .frame(width: 28, height: 28).background(Circle().fill(.white.opacity(0.7)))
                 Text(message.text).font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink).fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 4)
             }
             if let path = message.webPath, let label = message.webLabel {
                 Button { open(path) } label: {
@@ -170,11 +174,12 @@ struct MessageBanner: View {
                 }
                 .font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.teal)
                 .frame(minHeight: NV.target)
+                .padding(.leading, 38)
             }
         }
-        .padding(14)
+        .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(fill, in: RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous))
+        .background(tone.fill, in: RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }

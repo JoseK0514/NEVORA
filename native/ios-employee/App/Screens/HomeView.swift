@@ -11,35 +11,51 @@ struct HomeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: NV.Space.cardGap) {
                 greeting
-                if let home = store.home.value {
-                    ShiftCard(home: home, open: { tab = .schedule })
-                    if !home.unpublishedLocations.isEmpty {
-                        Notice(icon: "info", text: Text("Not published yet at \(ListFormatter.localizedString(byJoining: home.unpublishedLocations)). Shifts there may still change."))
-                    }
-                    attention(home)
-                } else if store.home.isLoading || store.home == .idle {
-                    SkeletonCard().accessibilityLabel(Text("Loading"))
-                }
-                if let error = store.home.error { LoadFailure(error: error) { await store.load() } }
+                content
                 shortcuts
             }
             .padding(.horizontal, NV.Space.gutter)
-            .padding(.bottom, 24)
+            .padding(.bottom, 28)
+            .animation(Motion.arrive, value: store.home.value == nil)
         }
         .background(NV.Color.canvas)
         .refreshable { await store.load() }
         .task { if store.home == .idle { await store.load() } }
         .toolbar(.hidden, for: .navigationBar)
-        .accessibilityIdentifier("home")
     }
 
     private var greeting: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(verbatim: Format.longDay(Format.today(in: me.profile.timeZone)))
+                .font(NV.Font.metaStrong).foregroundStyle(NV.Color.grey)
             Text("Hi, \(me.employee.firstName)").font(NV.Font.display).foregroundStyle(NV.Color.ink)
                 .accessibilityAddTraits(.isHeader)
-            Text(verbatim: me.profile.workspace).font(NV.Font.meta).foregroundStyle(NV.Color.grey)
+            FreshnessLine(updated: store.updatedAt, offline: store.home.error == .offline)
         }
-        .padding(.top, 12).padding(.bottom, 4)
+        .padding(.top, 14).padding(.bottom, 6)
+    }
+
+    @ViewBuilder private var content: some View {
+        if let home = store.home.value {
+            if let error = store.home.error, error != .offline {
+                StatePanel(tone: .warning, title: Text("Home didn’t refresh."), message: Text("You’re seeing what loaded earlier. Try again."),
+                           actionTitle: "Try again") { await store.load() }
+            }
+            ShiftCard(home: home, open: { tab = .schedule }).arrive(0)
+            if !home.unpublishedLocations.isEmpty {
+                Notice(text: Text("\(ListFormatter.localizedString(byJoining: home.unpublishedLocations)): this week isn’t published yet. Shifts there can still change."))
+                    .arrive(1)
+            }
+            attention(home).arrive(2)
+        } else if let error = store.home.error {
+            StatePanel(tone: error == .offline ? .warning : .problem, icon: error == .offline ? "offline" : nil,
+                       title: error == .offline ? Text("You’re offline.") : Text("Your next shift didn’t load."),
+                       message: error == .offline ? Text("Connect to Wi‑Fi or cellular data, then try again.") : Text("Try again in a moment."),
+                       actionTitle: "Try again") { await store.load() }
+        } else {
+            ShiftCardSkeleton()
+            RowsSkeleton(rows: 2)
+        }
     }
 
     @ViewBuilder private func attention(_ home: Home) -> some View {
@@ -47,27 +63,44 @@ struct HomeView: View {
             if home.allSet {
                 HStack(spacing: 12) {
                     IconBadge(name: "checkCircle", tint: NV.Color.green, fill: NV.Color.green50)
-                    Text("You’re all set.").font(NV.Font.bodyStrong).foregroundStyle(NV.Color.ink)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("You’re all set").font(NV.Font.bodyStrong).foregroundStyle(NV.Color.ink)
+                        Text("Nothing needs you right now.").font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2)
+                    }
                 }
                 .card()
+                .accessibilityElement(children: .combine)
             }
         } else {
             VStack(alignment: .leading, spacing: 0) {
-                Text("Needs your attention").font(NV.Font.titleSmall).foregroundStyle(NV.Color.ink)
-                    .accessibilityAddTraits(.isHeader).padding(.bottom, 8)
+                HStack {
+                    Text("Needs you").font(NV.Font.titleSmall).foregroundStyle(NV.Color.ink).accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    Text(verbatim: "\(home.attention.count)").font(NV.Font.metaStrong).monospacedDigit()
+                        .foregroundStyle(NV.Color.teal).padding(.horizontal, 9).frame(minHeight: 22)
+                        .background(Capsule().fill(NV.Color.teal50)).accessibilityHidden(true)
+                }
+                .padding(.bottom, 6)
                 ForEach(home.attention) { item in
                     Button { tab = item.kind == "schedule" ? .schedule : item.kind == "time_correction" ? .time : .requests } label: {
                         HStack(spacing: 12) {
                             IconBadge(name: icon(item.kind), tint: item.required ? NV.Color.amber : NV.Color.teal, fill: item.required ? NV.Color.amber50 : NV.Color.teal50)
-                            Text(verbatim: item.label).font(NV.Font.body).foregroundStyle(NV.Color.ink).multilineTextAlignment(.leading)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(verbatim: item.label).font(NV.Font.body).foregroundStyle(NV.Color.ink).multilineTextAlignment(.leading)
+                                // Schedule items are keyed by week; name the week so two alerts never read the same.
+                                if item.kind == "schedule", CalendarMath.date(item.id) != nil {
+                                    Text("Week of \(Format.weekRange(item.id))").font(NV.Font.meta).foregroundStyle(NV.Color.grey)
+                                }
+                            }
                             Spacer(minLength: 8)
-                            Icon("caretRight", size: 16).foregroundStyle(NV.Color.grey)
+                            Icon("caretRight", size: 14).foregroundStyle(NV.Color.grey)
                         }
+                        .padding(.vertical, 10)
                         .frame(minHeight: NV.touch)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(PressableStyle())
-                    if item.id != home.attention.last?.id { Divider().overlay(NV.Color.line) }
+                    if item.id != home.attention.last?.id || item.kind != home.attention.last?.kind { Divider().overlay(NV.Color.line).padding(.leading, 48) }
                 }
             }
             .card()
@@ -78,52 +111,70 @@ struct HomeView: View {
         switch kind { case "schedule": "calendar"; case "time_off": "timeOff"; case "time_correction": "fixTime"; default: "swap" }
     }
 
-    /// Four balanced tiles with full labels (iPhone finding): equal 2x2 grid, labels wrap instead of truncating, one
-    /// column at accessibility text sizes.
+    /// Four balanced tiles with full labels (iPhone finding): an equal 2×2 grid whose labels wrap instead of truncating,
+    /// and one column at accessibility text sizes.
     private var shortcuts: some View {
         let items: [(LocalizedStringKey, String, AppTab)] = [
             ("Time off", "timeOff", .requests), ("Can’t work", "cantWork", .requests),
             ("Swap shift", "swap", .requests), ("Fix my time", "fixTime", .time),
         ]
         let columns = typeSize.isAccessibilitySize ? [GridItem(.flexible())] : [GridItem(.flexible(), spacing: NV.Space.cardGap), GridItem(.flexible())]
-        return VStack(alignment: .leading, spacing: 8) {
+        return VStack(alignment: .leading, spacing: 10) {
             Text("Shortcuts").font(NV.Font.titleSmall).foregroundStyle(NV.Color.ink).accessibilityAddTraits(.isHeader)
-                .padding(.top, 8)
+                .padding(.top, 10)
             LazyVGrid(columns: columns, spacing: NV.Space.cardGap) {
-                ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                ForEach(Array(items.enumerated()), id: \.offset) { index, item in
                     Button { tab = item.2 } label: {
-                        VStack(alignment: .leading, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 12) {
                             IconBadge(name: item.1)
+                            Spacer(minLength: 0)
                             Text(item.0).font(NV.Font.bodyStrong).foregroundStyle(NV.Color.ink)
                                 .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                            Spacer(minLength: 0)
                         }
-                        .frame(maxWidth: .infinity, minHeight: typeSize.isAccessibilitySize ? 0 : 104, alignment: .topLeading)
+                        .frame(maxWidth: .infinity, minHeight: typeSize.isAccessibilitySize ? 0 : 96, alignment: .topLeading)
                         .card(padding: 14)
                     }
                     .buttonStyle(PressableStyle())
+                    .sensoryFeedback(.selection, trigger: tab)
+                    .arrive(3 + index)
                 }
             }
         }
     }
 }
 
+/// Next or current shift: when, then a start-to-end line, then where.
 struct ShiftCard: View {
     let home: Home
     var open: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var pulse = false
+
     var body: some View {
         let shift = home.currentShift ?? home.nextShift
+        let live = home.currentShift != nil
         Button(action: open) {
-            VStack(alignment: .leading, spacing: 10) {
-                Text(home.currentShift != nil ? "On shift now" : "Next shift")
-                    .font(NV.Font.metaStrong).foregroundStyle(NV.Color.teal)
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 8) {
+                    if live {
+                        Circle().fill(NV.Color.green).frame(width: 8, height: 8)
+                            .overlay(Circle().stroke(NV.Color.green.opacity(0.35), lineWidth: 6).scaleEffect(pulse ? 1.6 : 0.8).opacity(pulse ? 0 : 1))
+                            .onAppear { if !reduceMotion { withAnimation(.easeOut(duration: 1.6).repeatForever(autoreverses: false)) { pulse = true } } }
+                    }
+                    Text(live ? "On shift now" : "Next shift").font(NV.Font.metaStrong).foregroundStyle(live ? NV.Color.green : NV.Color.teal)
+                    Spacer()
+                    if let shift, let when = Format.relativeDay(shift.date, timeZone: home.timeZone) {
+                        Text(when).font(NV.Font.caption).foregroundStyle(NV.Color.teal)
+                            .padding(.horizontal, 10).frame(minHeight: 24).background(Capsule().fill(NV.Color.teal50))
+                    }
+                }
                 if let shift {
                     Text(verbatim: Format.longDay(shift.date)).font(NV.Font.title).foregroundStyle(NV.Color.ink)
-                    Text(verbatim: Format.timeRange(shift.startTime, shift.endTime)).font(NV.Font.figure).foregroundStyle(NV.Color.ink)
+                    TimeLine(shift: shift)
                     ShiftMeta(shift: shift)
                 } else {
                     Text("No upcoming shifts").font(NV.Font.title).foregroundStyle(NV.Color.ink)
-                    Text("New shifts show here when they’re published.").font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2)
+                    Text("New shifts show up here once they’re published.").font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2)
                 }
             }
             .card()
@@ -135,10 +186,30 @@ struct ShiftCard: View {
     }
 }
 
+/// Start and end joined by a short rail, with the length on the end row.
+struct TimeLine: View {
+    let shift: Shift
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            row(Format.time(shift.startTime), dot: true, detail: nil)
+            Rectangle().fill(NV.Color.tealEdge).frame(width: 2, height: 14).padding(.leading, 4)
+            row(Format.time(shift.endTime), dot: false, detail: Text("\(Format.hours(minutes: shift.minutes)) h"))
+        }
+    }
+    private func row(_ time: String, dot: Bool, detail: Text?) -> some View {
+        HStack(spacing: 12) {
+            Circle().strokeBorder(NV.Color.teal, lineWidth: 2).background(Circle().fill(dot ? NV.Color.teal : NV.Color.card))
+                .frame(width: 10, height: 10)
+            Text(verbatim: time).font(NV.Font.figure).foregroundStyle(NV.Color.ink).monospacedDigit()
+            if let detail { detail.font(NV.Font.meta).foregroundStyle(NV.Color.grey) }
+        }
+    }
+}
+
 struct ShiftMeta: View {
     let shift: Shift
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 6) {
             Label { Text(verbatim: shift.locationName) } icon: { Icon("location", size: 16) }
             if let position = shift.positionName {
                 Label { Text(verbatim: position) } icon: { Icon("position", size: 16) }
@@ -148,32 +219,5 @@ struct ShiftMeta: View {
             }
         }
         .font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2)
-    }
-}
-
-struct Notice: View {
-    let icon: String
-    let text: Text
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Icon(icon, size: 18).foregroundStyle(NV.Color.teal)
-            text.font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink).fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(NV.Color.teal50, in: RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous))
-        .accessibilityElement(children: .combine)
-    }
-}
-
-struct SkeletonCard: View {
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            ForEach([0.35, 0.7, 0.5], id: \.self) { width in
-                RoundedRectangle(cornerRadius: 6).fill(NV.Color.quiet).frame(height: 16)
-                    .containerRelativeFrame(.horizontal) { length, _ in length * width }
-            }
-        }
-        .card()
     }
 }

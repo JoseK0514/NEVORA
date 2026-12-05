@@ -6,6 +6,7 @@ import NevoraEmployeeKit
 struct ScheduleView: View {
     let store: ScheduleStore
     @State private var visible: String?
+    @State private var pageTurns = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -14,8 +15,11 @@ struct ScheduleView: View {
             if store.pages.isEmpty {
                 ScrollView {
                     VStack(spacing: NV.Space.cardGap) {
-                        if let error = store.week(store.selectedWeek ?? "").error { LoadFailure(error: error) { await store.start() } }
-                        else { SkeletonCard(); SkeletonCard() }
+                        if let error = store.lastError {
+                            ScheduleProblem(error: error) { await store.start() }
+                        } else {
+                            WeekSkeleton()
+                        }
                     }
                     .padding(NV.Space.gutter)
                 }
@@ -25,10 +29,12 @@ struct ScheduleView: View {
                         ForEach(store.pages, id: \.self) { start in
                             WeekPage(weekStart: start, store: store)
                                 .containerRelativeFrame(.horizontal)
+                                // Page turn: the outgoing week recedes and tilts slightly away; the incoming one comes forward.
                                 .scrollTransition(.interactive, axis: .horizontal) { content, phase in
                                     content
-                                        .scaleEffect(reduceMotion || phase.isIdentity ? 1 : 0.96)
-                                        .opacity(phase.isIdentity ? 1 : reduceMotion ? 0 : 0.55)
+                                        .scaleEffect(reduceMotion || phase.isIdentity ? 1 : 0.94)
+                                        .rotation3DEffect(.degrees(reduceMotion ? 0 : phase.value * -8), axis: (x: 0, y: 1, z: 0), anchor: phase.value < 0 ? .trailing : .leading, perspective: 0.6)
+                                        .opacity(phase.isIdentity ? 1 : reduceMotion ? 0 : 0.6)
                                 }
                         }
                     }
@@ -40,6 +46,7 @@ struct ScheduleView: View {
             }
         }
         .background(NV.Color.canvas)
+        .sensoryFeedback(.selection, trigger: pageTurns)
         .toolbar(.hidden, for: .navigationBar)
         .task {
             if store.currentWeekStart == nil { await store.start() }
@@ -48,9 +55,9 @@ struct ScheduleView: View {
         .onChange(of: visible) { _, week in
             guard let week, week != store.selectedWeek else { return }
             Task { await store.show(week) }
+            pageTurns += 1
             UIAccessibility.post(notification: .pageScrolled, argument: Format.weekRange(week))
         }
-        .accessibilityIdentifier("schedule")
     }
 
     private var header: some View {
@@ -65,7 +72,9 @@ struct ScheduleView: View {
                     if let visible, visible == store.currentWeekStart {
                         Text("This week").font(NV.Font.caption).foregroundStyle(NV.Color.teal)
                     } else if let current = store.currentWeekStart {
-                        Button("Back to this week") { turn(to: current) }.font(NV.Font.caption).foregroundStyle(NV.Color.teal)
+                        Button { turn(to: current) } label: { Text("Back to this week") }
+                            .font(NV.Font.caption).foregroundStyle(NV.Color.teal)
+                            .accessibilityIdentifier("schedule.thisWeek")
                     }
                 }
                 .frame(maxWidth: .infinity)
@@ -94,7 +103,7 @@ struct ScheduleView: View {
         if reduceMotion {
             visible = week
         } else {
-            withAnimation(.smooth(duration: 0.35)) { visible = week }
+            withAnimation(Motion.page) { visible = week }
         }
     }
 }
@@ -108,20 +117,27 @@ struct WeekPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: NV.Space.cardGap) {
                 if let week = state.value {
-                    summary(week)
+                    if let error = state.error, error != .offline {
+                        StatePanel(tone: .warning, title: Text("This week didn’t refresh."), message: Text("You’re seeing what loaded earlier."),
+                                   actionTitle: "Try again") { await store.show(weekStart) }
+                    }
+                    summary(week).arrive(0)
                     if !week.unpublishedLocations.isEmpty {
-                        Notice(icon: "info", text: Text("Not published yet at \(ListFormatter.localizedString(byJoining: week.unpublishedLocations)). Shifts there may still change."))
+                        Notice(text: Text("\(ListFormatter.localizedString(byJoining: week.unpublishedLocations)): this week isn’t published yet. Shifts there can still change."))
+                            .arrive(1)
                     }
                     if week.acknowledgement.needed && !week.acknowledgement.acknowledged {
-                        Notice(icon: "warning", text: Text("Your schedule changed. Review the shifts below."))
+                        Notice(tone: .warning, icon: "calendar", text: Text("Your schedule changed. Check the days below."))
+                            .arrive(1)
                     }
-                    ForEach(CalendarMath.weekDates(weekStart), id: \.self) { day in
+                    ForEach(Array(CalendarMath.weekDates(weekStart).enumerated()), id: \.element) { index, day in
                         DayRow(day: day, shifts: week.shifts.filter { $0.date == day }, today: day == Format.today(in: week.timeZone))
+                            .arrive(2 + index)
                     }
                 } else if let error = state.error {
-                    LoadFailure(error: error) { await store.show(weekStart) }
+                    ScheduleProblem(error: error) { await store.show(weekStart) }
                 } else {
-                    SkeletonCard(); SkeletonCard()
+                    WeekSkeleton()
                 }
             }
             .padding(.horizontal, NV.Space.gutter)
@@ -170,8 +186,14 @@ struct DayRow: View {
 
             VStack(alignment: .leading, spacing: 8) {
                 if shifts.isEmpty {
-                    Text("Off").font(NV.Font.body).foregroundStyle(NV.Color.grey)
-                        .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+                    HStack {
+                        Text("No shift").font(NV.Font.bodySmall).foregroundStyle(NV.Color.grey)
+                        Spacer()
+                    }
+                    .padding(.horizontal, 14)
+                    .frame(maxWidth: .infinity, minHeight: 56)
+                    .overlay(RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous)
+                        .strokeBorder(NV.Color.line, style: StrokeStyle(lineWidth: 1, dash: [4, 4])))
                 } else {
                     ForEach(shifts) { shift in ShiftTile(shift: shift) }
                 }
@@ -197,5 +219,38 @@ struct ShiftTile: View {
         }
         .card(padding: 14)
         .accessibilityElement(children: .combine)
+    }
+}
+
+
+struct ScheduleProblem: View {
+    let error: APIError
+    var retry: () async -> Void
+    var body: some View {
+        StatePanel(tone: error == .offline ? .warning : .problem, icon: error == .offline ? "offline" : nil,
+                   title: error == .offline ? Text("You’re offline.") : Text("Your schedule didn’t load."),
+                   message: error == .offline ? Text("Connect to Wi‑Fi or cellular data, then try again.") : Text("Try again in a moment."),
+                   actionTitle: "Try again", action: retry)
+    }
+}
+
+/// Placeholder week: summary strip and day rows in their real proportions.
+struct WeekSkeleton: View {
+    var body: some View {
+        VStack(spacing: NV.Space.cardGap) {
+            HStack { VStack(spacing: 6) { Bone(width: 40, height: 22); Bone(width: 48, height: 11) }.frame(maxWidth: .infinity)
+                     VStack(spacing: 6) { Bone(width: 40, height: 22); Bone(width: 48, height: 11) }.frame(maxWidth: .infinity) }
+                .card(padding: 14)
+            ForEach(0..<4, id: \.self) { i in
+                HStack(alignment: .top, spacing: 12) {
+                    RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous).fill(NV.Color.card).frame(width: 52, height: 56)
+                    VStack(alignment: .leading, spacing: 8) { Bone(width: i.isMultiple(of: 2) ? 150 : 110, height: 15); Bone(width: 120, height: 12) }
+                        .frame(maxWidth: .infinity, alignment: .leading).card(padding: 14)
+                }
+            }
+        }
+        .modifier(Shimmer())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Loading"))
     }
 }

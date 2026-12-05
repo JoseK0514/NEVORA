@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import NevoraEmployeeKit
 
 /// Locale-aware formatting of business dates ("yyyy-MM-dd") and wall-clock times ("HH:mm"). Business dates are
@@ -56,6 +57,18 @@ enum Format {
     static func hours(minutes: Int) -> String {
         let value = Double(minutes) / 60
         return value.formatted(.number.precision(.fractionLength(0...1)).locale(locale))
+    }
+
+    /// "Today", "Tomorrow" or "In 3 days" for the next week; nil further out or in the past.
+    static func relativeDay(_ iso: String, timeZone: String) -> LocalizedStringKey? {
+        guard let day = CalendarMath.date(iso), let today = CalendarMath.date(today(in: timeZone)),
+              let days = Calendar.utc.dateComponents([.day], from: today, to: day).day else { return nil }
+        switch days {
+        case 0: return "Today"
+        case 1: return "Tomorrow"
+        case 2...6: return "In \(days) days"
+        default: return nil
+        }
     }
 
     static func today(in timeZone: String) -> String {

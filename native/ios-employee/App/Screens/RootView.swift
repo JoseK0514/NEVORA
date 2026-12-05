@@ -39,39 +39,40 @@ struct RootView: View {
     }
 }
 
+/// Launch and app-switcher cover: the official wordmark on the teal band. The system launch screen is the
+/// same teal, so the hand-off is seamless; the brand settles in once, quietly.
 struct LaunchView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown = false
     var body: some View {
         ZStack {
             NV.Color.band.ignoresSafeArea()
-            Text(verbatim: "NEVORA")
-                .font(.custom("Inter", size: 28).weight(.bold))
-                .tracking(4)
-                .foregroundStyle(.white)
-                .accessibilityLabel(Text(verbatim: "NEVORA"))
+            Wordmark(color: .white, width: 168)
+            .opacity(shown ? 1 : 0)
+            .scaleEffect(shown || reduceMotion ? 1 : 0.96)
         }
+        .onAppear { withAnimation(reduceMotion ? .easeOut(duration: 0.2) : Motion.arrive) { shown = true } }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: "NEVORA"))
     }
 }
 
+/// A saved session exists but NEVORA didn't answer. The person stays signed in; nothing is shown until the server
+/// confirms the session again.
 struct UnreachableView: View {
     @Environment(AppModel.self) private var app
-    @State private var retrying = false
-
     var body: some View {
-        VStack(spacing: 16) {
-            IconBadge(name: "offline", tint: NV.Color.amber, fill: NV.Color.amber50)
-            Text("Can’t reach NEVORA").font(NV.Font.title).foregroundStyle(NV.Color.ink)
-            Text("Check your connection. You’re still signed in.")
-                .font(NV.Font.body).foregroundStyle(NV.Color.ink2).multilineTextAlignment(.center)
-            Button {
-                retrying = true
-                Task { await app.confirm(); retrying = false }
-            } label: {
-                if retrying { ProgressView().tint(.white) } else { Text("Try again") }
+        VStack(spacing: 0) {
+            Spacer()
+            VStack(spacing: 28) {
+                Wordmark(color: NV.Color.ink, width: 112).opacity(0.9)
+                StatePanel(tone: .warning, icon: "offline", title: Text("NEVORA didn’t respond."),
+                           message: Text("Check your connection, then try again. You’re still signed in."),
+                           actionTitle: "Try again") { await app.confirm() }
             }
-            .buttonStyle(PrimaryButtonStyle())
-            .disabled(retrying)
+            .padding(.horizontal, NV.Space.gutter)
+            Spacer()
         }
-        .padding(28)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(NV.Color.canvas)
     }

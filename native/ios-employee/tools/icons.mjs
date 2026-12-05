@@ -38,7 +38,7 @@ function paths(name, weight) {
 function imageset(asset, name, weight) {
   const dir = join(out, `${asset}.imageset`);
   mkdirSync(dir, {recursive: true});
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">${paths(name, weight).map(d => `<path d="${d}"/>`).join('')}</svg>\n`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="24" height="24">${paths(name, weight).map(d => `<path d="${d}"/>`).join('')}</svg>\n`;
   writeFileSync(join(dir, `${asset}.svg`), svg);
   writeFileSync(join(dir, 'Contents.json'), JSON.stringify({
     images: [{filename: `${asset}.svg`, idiom: 'universal'}],

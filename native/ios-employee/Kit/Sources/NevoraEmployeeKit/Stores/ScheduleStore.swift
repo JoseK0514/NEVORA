@@ -8,6 +8,8 @@ public final class ScheduleStore {
     public private(set) var weeks: [String: Loadable<ScheduleWeek>] = [:]
     public private(set) var currentWeekStart: String?
     public var selectedWeek: String?
+    /// The latest failure, including the first load before the current week is known.
+    public private(set) var lastError: APIError?
     let app: AppModel
 
     public init(app: AppModel) { self.app = app }
@@ -50,10 +52,13 @@ public final class ScheduleStore {
             let week = try await app.client.schedule(week: start)
             currentWeekStart = week.currentWeekStart
             weeks[week.weekStart] = .loaded(week)
+            lastError = nil
         } catch let error as APIError {
             app.handle(error)
+            lastError = error
             if let key { weeks[key] = .failed(error, previous: weeks[key]?.value) }
         } catch {
+            lastError = .unavailable
             if let key { weeks[key] = .failed(.unavailable, previous: weeks[key]?.value) }
         }
     }

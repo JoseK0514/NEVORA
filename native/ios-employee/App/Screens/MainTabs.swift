@@ -66,27 +66,3 @@ struct RequestsPlaceholder: View {
     }
 }
 
-/// Loading, failure and retry for any screen section, keeping what is already on screen.
-struct LoadFailure: View {
-    let error: APIError
-    var retry: () async -> Void
-    @State private var retrying = false
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Icon(error == .offline ? "offline" : "warning", size: 18).foregroundStyle(NV.Color.amber)
-                Text(error == .offline ? "You’re offline. Showing what was last loaded." : "This didn’t load. Nothing was changed.")
-                    .font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink)
-            }
-            Button {
-                retrying = true
-                Task { await retry(); retrying = false }
-            } label: { if retrying { ProgressView() } else { Text("Try again") } }
-            .buttonStyle(SecondaryButtonStyle())
-            .disabled(retrying)
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(NV.Color.amber50, in: RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous))
-    }
-}
