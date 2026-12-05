@@ -1,0 +1,64 @@
+import {beforeEach, expect, it, rs} from '@rstest/core';
+
+const auth = rs.hoisted(() => ({bearer: rs.fn()}));
+rs.mock('@/lib/auth/session', () => ({readSessionForBearer: auth.bearer}));
+import {nativeBoundary, withNativeEmployee} from './http.server';
+
+const token = 'A'.repeat(43);
+const proof = (role: string) => ({sessionTokenHash: 'a'.repeat(64), employee: {id: 'E1', firstName: 'Ana', lastName: 'Rivera', role, primaryLocationId: 'loc-1'}});
+const req = (headers: Record<string, string> = {}, path = '/api/mobile/v1/employee/me', method = 'GET') =>
+  new Request('https://nevora.example' + path, {method, headers});
+const ok = rs.fn(async () => Response.json({fine: true}));
+const env = {...process.env};
+beforeEach(() => { auth.bearer.mockReset(); ok.mockClear(); process.env = {...env, NEXT_PUBLIC_NEVORA_RELEASE_PROFILE: 'first'}; delete process.env.NEVORA_WORKSPACE_MODE; });
+
+it('refuses browser credentials and browser-originated requests before reading any session', async () => {
+  for (const headers of [{cookie: 'fuel_session=x', authorization: `Bearer ${token}`}, {'sec-fetch-site': 'same-origin', authorization: `Bearer ${token}`}, {'sec-fetch-site': 'cross-site'}]) {
+    const response = await withNativeEmployee(req(headers), false, ok);
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({apiVersion: 1, state: 'denied'});
+  }
+  expect(auth.bearer).not.toHaveBeenCalled();
+});
+
+it('refuses query strings, non-JSON writes and isolated workspace hosting', async () => {
+  expect(nativeBoundary(req({}, '/api/mobile/v1/employee/me?x=1'), false)?.status).toBe(400);
+  expect(nativeBoundary(req({'content-type': 'text/plain'}, '/x', 'POST'), true)?.status).toBe(415);
+  expect(nativeBoundary(req({'content-type': 'application/json'}, '/x', 'POST'), true)).toBeNull();
+  process.env.NEVORA_WORKSPACE_MODE = 'isolated';
+  expect(nativeBoundary(req(), false)?.status).toBe(503);
+});
+
+it('separates a missing bearer from an ended session', async () => {
+  const missing = await withNativeEmployee(req(), false, ok);
+  expect([missing.status, (await missing.json()).state]).toEqual([401, 'signed_out']);
+  const malformed = await withNativeEmployee(req({authorization: 'Bearer short'}), false, ok);
+  expect([malformed.status, (await malformed.json()).state]).toEqual([401, 'signed_out']);
+  auth.bearer.mockResolvedValue(null);
+  const ended = await withNativeEmployee(req({authorization: `Bearer ${token}`}), false, ok);
+  expect([ended.status, (await ended.json()).state]).toEqual([401, 'session_ended']);
+  expect(auth.bearer).toHaveBeenCalledWith(token);
+  expect(ok).not.toHaveBeenCalled();
+});
+
+it('admits only roles the first iPhone release serves', async () => {
+  for (const role of ['OWNER', 'MANAGER', 'LEAD']) {
+    auth.bearer.mockResolvedValue(proof(role));
+    const response = await withNativeEmployee(req({authorization: `Bearer ${token}`}), false, ok);
+    expect([response.status, (await response.json()).state]).toEqual([403, 'role_unsupported']);
+  }
+  auth.bearer.mockResolvedValue(proof('EMPLOYEE'));
+  const response = await withNativeEmployee(req({authorization: `Bearer ${token}`}), false, ok);
+  expect(response.status).toBe(200);
+  expect(ok).toHaveBeenCalledWith(proof('EMPLOYEE'));
+});
+
+it('reports a lost SQL authority as denied and other failures as unavailable, never leaking detail', async () => {
+  auth.bearer.mockResolvedValue(proof('EMPLOYEE'));
+  const lost = Object.assign(new Error('invalid input syntax for type integer: "management_authorization"'), {code: '22P02'});
+  const denied = await withNativeEmployee(req({authorization: `Bearer ${token}`}), false, async () => { throw lost; });
+  expect([denied.status, await denied.json()]).toEqual([403, {apiVersion: 1, state: 'denied'}]);
+  const broken = await withNativeEmployee(req({authorization: `Bearer ${token}`}), false, async () => { throw new Error('db host 10.0.0.1 down'); });
+  expect([broken.status, await broken.json()]).toEqual([503, {apiVersion: 1, state: 'unavailable'}]);
+  expect(broken.headers.get('cache-control')).toBe('no-store, private');
+});

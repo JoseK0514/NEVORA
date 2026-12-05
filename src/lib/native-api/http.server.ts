@@ -1,0 +1,87 @@
+import 'server-only';
+import { readSessionForBearer } from '@/lib/auth/session';
+import { isManagementAuthorizationError } from '@/lib/data/management-session';
+import { nativeRoleSupported } from '@/lib/native-shell/context';
+import { workspaceMode } from '@/lib/workspace-routing/config.server';
+import type { SessionMutationProof } from '@/lib/shift-changes/types';
+
+/** Version of the native Employee API contract. Bump only with a compatible client release. */
+export const NATIVE_API_VERSION = 1;
+
+const securityHeaders = {
+  'Cache-Control': 'no-store, private',
+  'Referrer-Policy': 'no-referrer',
+  'X-Content-Type-Options': 'nosniff',
+} as const;
+
+export type NativeFailure = 'invalid' | 'denied' | 'signed_out' | 'session_ended' | 'role_unsupported' | 'not_found' | 'unsupported' | 'unavailable';
+
+export function nativeJson(body: unknown, status = 200): Response {
+  return Response.json(body, { status, headers: securityHeaders });
+}
+
+export function nativeFailure(state: NativeFailure, status: number): Response {
+  return nativeJson({ apiVersion: NATIVE_API_VERSION, state }, status);
+}
+
+const BEARER = /^Bearer ([A-Za-z0-9_-]{43})$/;
+const JSON_TYPE = /^application\/json(?:;\s*charset=utf-8)?$/i;
+
+/** The session token the app keeps in its Keychain, or null when absent or malformed. */
+export function bearerToken(request: Request): string | null {
+  return BEARER.exec(request.headers.get('authorization') ?? '')?.[1] ?? null;
+}
+
+/**
+ * Transport rules for every native route. The app sends its session only as an Authorization bearer, so:
+ * - a Cookie header is refused, keeping browser (ambient) credentials and native credentials apart;
+ * - any Sec-Fetch-Site header is refused, because browsers always send it and the native client never does,
+ *   so a web page can't drive these routes even if a token leaked into it;
+ * - paths carry every selector, so a query string is refused;
+ * - writes must be JSON.
+ * Per-workspace isolated hosting seals tokens per host; this v1 contract supports single-company deployments only.
+ */
+export function nativeBoundary(request: Request, write: boolean): Response | null {
+  if (new URL(request.url).search) return nativeFailure('invalid', 400);
+  if (request.headers.has('cookie') || request.headers.has('sec-fetch-site')) return nativeFailure('denied', 403);
+  if (write && !JSON_TYPE.test(request.headers.get('content-type') ?? '')) return nativeFailure('invalid', 415);
+  try {
+    if (workspaceMode() !== 'single_company') return nativeFailure('unsupported', 503);
+  } catch {
+    return nativeFailure('unavailable', 503);
+  }
+  return null;
+}
+
+/** Bounded JSON body; null for oversized or malformed bodies. */
+export async function readNativeJson(request: Request, limit: number): Promise<unknown | null> {
+  const declared = Number(request.headers.get('content-length') ?? '0');
+  if (Number.isFinite(declared) && declared > limit) return null;
+  const text = await request.text();
+  if (Buffer.byteLength(text, 'utf8') > limit) return null;
+  try { return JSON.parse(text); } catch { return null; }
+}
+
+/**
+ * Resolve the bearer to the same SessionMutationProof the web pages pass to Employee services. Services keep every
+ * permission, scheduling and mutation rule; this layer only admits the transport and the native role.
+ */
+export async function withNativeEmployee(
+  request: Request,
+  write: boolean,
+  handler: (proof: SessionMutationProof) => Promise<Response>,
+): Promise<Response> {
+  const refused = nativeBoundary(request, write);
+  if (refused) return refused;
+  const token = bearerToken(request);
+  if (!token) return nativeFailure('signed_out', 401);
+  try {
+    const proof = await readSessionForBearer(token);
+    if (!proof) return nativeFailure('session_ended', 401);
+    if (!nativeRoleSupported(proof.employee.role)) return nativeFailure('role_unsupported', 403);
+    return await handler(proof);
+  } catch (error) {
+    // The SQL guard can't say whether the session ended or the role changed; the app re-reads /employee/me to decide.
+    return isManagementAuthorizationError(error) ? nativeFailure('denied', 403) : nativeFailure('unavailable', 503);
+  }
+}

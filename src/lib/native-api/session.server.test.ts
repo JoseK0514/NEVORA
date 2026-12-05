@@ -1,0 +1,44 @@
+import {beforeEach, expect, it, rs} from '@rstest/core';
+import {createHash} from 'node:crypto';
+import {nativeSignIn, nativeSignOut} from './session.server';
+
+const credential = (role = 'EMPLOYEE') => ({id: 'AUDIT-E', first_name: 'Alexandra', last_name: 'Rivera', role, primary_location_id: 'loc-1', active: true,
+  password_hash: 'hash', must_change_password: false, updated_at: '2026-12-01 10:00:00+00', password_updated_at: '2026-12-01 10:00:00+00'});
+const transaction = rs.fn(async () => [] as unknown[][]);
+const executor = () => ({query: rs.fn(), transaction});
+const env = {...process.env};
+beforeEach(() => { transaction.mockReset(); transaction.mockResolvedValue([]); process.env = {...env, NEXT_PUBLIC_NEVORA_RELEASE_PROFILE: 'first'}; });
+
+it('passes refusals through without creating a session', async () => {
+  for (const state of ['invalid', 'busy', 'deleting'] as const) {
+    expect(await nativeSignIn('x', 'y', null, {check: async () => ({state}), executor})).toEqual({state});
+  }
+  expect(await nativeSignIn('x', 'y', null, {check: async () => ({state: 'replace', employee: credential() as never}), executor})).toEqual({state: 'password_setup_required'});
+  for (const role of ['OWNER', 'MANAGER', 'LEAD'])
+    expect(await nativeSignIn('x', 'y', null, {check: async () => ({state: 'verified', employee: credential(role) as never}), executor})).toEqual({state: 'role_unsupported'});
+  expect(transaction).not.toHaveBeenCalled();
+});
+
+it('commits the guarded session row and returns only the raw token, storing just its digest', async () => {
+  const result = await nativeSignIn('audit-e', 'pw', '203.0.113.9', {check: async (id, pw, ip) => { expect([id, pw, ip]).toEqual(['audit-e', 'pw', '203.0.113.9']); return {state: 'verified', employee: credential() as never}; }, executor});
+  if (result.state !== 'signed_in') throw Error('expected sign-in');
+  expect(result.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+  expect(result.employee).toEqual({id: 'AUDIT-E', firstName: 'Alexandra', lastName: 'Rivera', role: 'EMPLOYEE'});
+  expect(Date.parse(result.expiresAt) - Date.now()).toBeGreaterThan(13.9 * 24 * 3600 * 1000);
+  const statements = transaction.mock.calls[0][0] as {text: string; values: unknown[]}[];
+  const insert = statements.at(-1)!;
+  expect(insert.text).toContain('INSERT INTO employee_sessions');
+  expect(insert.values[0]).toBe(createHash('sha256').update(result.token).digest('hex'));
+  expect(JSON.stringify(statements)).not.toContain(result.token);
+});
+
+it('treats a credential change between check and issue as invalid', async () => {
+  transaction.mockRejectedValue(new Error('invalid input syntax for type integer: "session_login_changed"'));
+  expect(await nativeSignIn('x', 'y', null, {check: async () => ({state: 'verified', employee: credential() as never}), executor})).toEqual({state: 'invalid'});
+});
+
+it('signs out by deleting only the presented session digest', async () => {
+  const query = rs.fn(async () => []);
+  await nativeSignOut('B'.repeat(43), {query, transaction} as never);
+  expect(query).toHaveBeenCalledWith({text: 'DELETE FROM employee_sessions WHERE token_hash = $1', values: [createHash('sha256').update('B'.repeat(43)).digest('hex')]});
+});

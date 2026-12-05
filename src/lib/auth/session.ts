@@ -79,6 +79,13 @@ export async function getSession(): Promise<SessionEmployee | null> {
   return readSessionForToken(token);
 }
 
+/** Native-app transport for the same opaque session: the app presents the token as an Authorization bearer instead of
+ * a cookie. Identical validity rules (unexpired, active employee, no forced password change), so every revocation that
+ * ends a browser session ends the app's session too. Callers outside the native API must keep using getSession(). */
+export async function readSessionForBearer(token: string): Promise<import("../shift-changes/types").SessionMutationProof | null> {
+  return readMutationProofForToken(token);
+}
+
 /** One database read per session token per server render (React cache): the layout, the page and its components
  * share it instead of repeating the query (inspection Oct 24). Keyed on the cookie's token, so a new or removed
  * cookie is never answered from an earlier read. Server Actions run outside the render cache and always read fresh. */
