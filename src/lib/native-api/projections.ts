@@ -73,6 +73,8 @@ export type NativeSchedule = {
   state: 'published' | 'unpublished' | 'unavailable'; weekStart: string; currentWeekStart: string; timeZone: string;
   shifts: (NativeShift & { calloutApproved: boolean })[]; unpublishedLocations: string[];
   acknowledgement: { acknowledged: boolean; needed: boolean }; changedShiftCount: number;
+  /** The published revision shown, named back by POST confirm. A version label, not an authority. */
+  revision: string | null;
 };
 
 /** An approved can't-work shift stays listed (calloutApproved) but the app leaves it out of week totals (audit F-04). */
@@ -90,6 +92,7 @@ export function projectSchedule(review: EmployeeWeeklyReview, weekStart: string,
     unpublishedLocations: (review.unpublishedLocationIds ?? []).map(id => names.get(id) ?? id),
     acknowledgement: { acknowledged: review.acknowledgement.acknowledged, needed: review.acknowledgement.needsAcknowledgement },
     changedShiftCount: review.publicationChanges.length,
+    revision: review.displayedRevisionId,
   };
 }
 

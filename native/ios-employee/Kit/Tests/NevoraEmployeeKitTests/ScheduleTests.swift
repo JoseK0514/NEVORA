@@ -50,4 +50,24 @@ struct ScheduleTests {
         #expect(app.phase == .signedOut(.sessionEnded))
         #expect(tokens.read() == nil)
     }
+
+    @Test func confirmNamesTheShownRevisionAndRetriesWithOneOperationId() async throws {
+        let tokens = MemoryTokenStore(StoredSession(token: Fixtures.token, expiresAt: .distantFuture, employeeId: "AUDIT-E"))
+        let transport = StubTransport()
+        let app = AppModel(client: APIClient(origin: BackendOrigin("http://127.0.0.1:1", allowDevelopmentHTTP: true)!, transport: transport, tokens: tokens, appVersion: "t"))
+        transport.on("GET", "/api/mobile/v1/employee/schedule/current", 200, Fixtures.week("2026-12-07"))
+        transport.on("GET", "/api/mobile/v1/employee/schedule/2026-12-07", 200, Fixtures.week("2026-12-07"))
+        let store = ScheduleStore(app: app)
+        await store.start()
+        transport.on("POST", "/api/mobile/v1/employee/schedule/2026-12-07/confirm", 202, #"{"apiVersion":1,"state":"unknown"}"#)
+        Task { try? await Task.sleep(for: .milliseconds(150)); transport.on("POST", "/api/mobile/v1/employee/schedule/2026-12-07/confirm", 200, #"{"apiVersion":1,"state":"done","id":"2026-12-07"}"#) }
+        let result = await store.confirm("2026-12-07")
+        #expect(result == .success(.done(id: "2026-12-07")))
+        let posts = transport.calls.filter { $0.method == "POST" }
+        #expect(posts.count >= 2)
+        struct Sent: Decodable { let revision: String; let operationId: String }
+        let sent = try posts.map { try JSONDecoder().decode(Sent.self, from: $0.body!) }
+        #expect(Set(sent.map(\.operationId)).count == 1)
+        #expect(sent.allSatisfy { $0.revision == "rev-2026-12-07" })
+    }
 }

@@ -1,5 +1,7 @@
 import Foundation
 
+struct CommandReply: Decodable { let state: String; let id: String?; let reason: String? }
+
 public enum APIError: Error, Equatable, Sendable {
     /// No token, or the server ended the session (signed out elsewhere, deactivated, password reset, expired).
     case sessionEnded
@@ -98,6 +100,28 @@ public actor APIClient {
     public func home() async throws -> Home { try await get("api/mobile/v1/employee/home") }
     public func schedule(week: String?) async throws -> ScheduleWeek {
         try await get("api/mobile/v1/employee/schedule/\(week ?? "current")")
+    }
+
+    // MARK: Writes
+
+    /// Confirm the exact published revision shown for a week.
+    public func confirmWeek(_ weekStart: String, revision: String, operationId: UUID) async throws -> CommandOutcome {
+        struct Body: Encodable { let revision: String; let operationId: String }
+        return try await command("api/mobile/v1/employee/schedule/\(weekStart)/confirm", body: Body(revision: revision, operationId: operationId.uuidString.lowercased()))
+    }
+
+    /// Posts a write that carries its own operation ID. Each tap makes one ID and every retry reuses it, so the server's
+    /// operation ledger replays the first result rather than running the command twice.
+    public func command<B: Encodable>(_ path: String, method: String = "POST", body: B) async throws -> CommandOutcome {
+        let (data, status) = try await perform(path, method: method, body: body, authorized: true)
+        let reply = try? JSONDecoder.nevora.decode(CommandReply.self, from: data)
+        switch (status, reply?.state) {
+        case (200, "done"): return .done(id: reply?.id)
+        case (409, "changed"): return .changed(reason: reply?.reason ?? "")
+        case (422, "refused"): return .refused(reason: reply?.reason ?? "")
+        case (202, "unknown"): return .unknown
+        default: throw Self.error(status: status, data: data)
+        }
     }
 
     // MARK: Plumbing

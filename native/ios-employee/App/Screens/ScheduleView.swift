@@ -49,9 +49,11 @@ struct ScheduleView: View {
         .toolbar(.hidden, for: .navigationBar)
         .task {
             if store.currentWeekStart == nil { await store.start() }
-            if visible == nil { visible = store.selectedWeek ?? store.currentWeekStart }
+            if let selected = store.selectedWeek ?? store.currentWeekStart, selected != visible { visible = selected }
         }
         .onChange(of: store.currentWeekStart) { _, current in if visible == nil { visible = current } }
+        // Home's Review opens the week it names.
+        .onChange(of: store.selectedWeek) { _, week in if let week, week != visible { visible = week } }
         .onChange(of: visible) { _, week in
             guard let week, week != store.selectedWeek else { return }
             Task { await store.show(week) }
@@ -97,6 +99,9 @@ struct WeekPage: View {
     /// Only the page on screen carries the navigation identifiers, so UI tests find exactly one.
     let visible: Bool
     let turn: (String) -> Void
+    @State private var confirmed = false
+    @State private var confirmNote: String?
+    @State private var confirmTaps = 0
 
     var body: some View {
         let state = store.week(weekStart)
@@ -171,17 +176,32 @@ struct WeekPage: View {
         .accessibilityIdentifier(visible ? (icon == "caretLeft" ? "schedule.previous" : "schedule.next") : "")
     }
 
-    /// What changed for you comes before what might still change.
+    /// What changed for you comes before what might still change. A changed week leads with "Confirm this week": the
+    /// server confirms the exact revision on screen, and only its answer changes the row.
     @ViewBuilder private func notes(_ week: ScheduleWeek) -> some View {
-        let changed = week.acknowledgement.needed && !week.acknowledgement.acknowledged
-        if changed || !week.unpublishedLocations.isEmpty {
+        let changed = week.acknowledgement.needed && !week.acknowledgement.acknowledged && week.revision != nil
+        if changed || confirmed || !week.unpublishedLocations.isEmpty {
             VStack(spacing: 0) {
                 if changed {
-                    CardRow(leading: { RowGlyph(name: "calendar", tone: .warning) }, title: Text("Your schedule changed"),
-                            detail: Text("Check the days below."), trailing: { EmptyView() })
+                    let busy = store.confirming.contains(weekStart)
+                    CardRow(leading: { RowGlyph(name: "calendar", tone: .warning) }, title: Text("Confirm this week"),
+                            detail: confirmNote.map { Text(verbatim: $0) } ?? Text("Your schedule changed. Check the days below."), trailing: {
+                        Button { Task { await confirm() } } label: {
+                            RowAction(title: busy ? "Confirming…" : "Confirm").opacity(busy ? 0.7 : 1)
+                        }
+                        .buttonStyle(PressableStyle())
+                        .disabled(busy)
+                        .accessibilityLabel(Text(busy ? "Confirming schedule" : "Confirm schedule"))
+                        .accessibilityIdentifier(visible ? "schedule.confirm" : "")
+                    })
+                } else if confirmed {
+                    CardRow(leading: { RowGlyph(name: "checkCircle", tone: .success) }, title: Text("Confirmed"),
+                            detail: Text("Your manager can see you’ve checked this week."), trailing: { EmptyView() })
                         .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier(visible ? "schedule.confirmed" : "")
+                        .transition(.opacity)
                 }
-                if changed && !week.unpublishedLocations.isEmpty { RowDivider(inset: NV.Space.inset + 48) }
+                if (changed || confirmed) && !week.unpublishedLocations.isEmpty { RowDivider(inset: NV.Space.inset + 48) }
                 if !week.unpublishedLocations.isEmpty {
                     CardRow(leading: { RowGlyph(name: "info") },
                             title: Text("Not published yet at \(ListFormatter.localizedString(byJoining: week.unpublishedLocations))"),
@@ -190,7 +210,29 @@ struct WeekPage: View {
                 }
             }
             .card(padding: 0)
+            .sensoryFeedback(.success, trigger: confirmed) { _, now in now }
+            .sensoryFeedback(.warning, trigger: confirmTaps)
         }
+    }
+
+    private func confirm() async {
+        confirmNote = nil
+        switch await store.confirm(weekStart) {
+        case .success(.done):
+            withAnimation(Motion.arrive) { confirmed = true }
+            UIAccessibility.post(notification: .announcement, argument: String(localized: "Schedule confirmed"))
+        case .success(.changed):
+            confirmNote = String(localized: "Your schedule changed again. Check the days, then confirm."); confirmTaps += 1
+        case .success(.refused):
+            confirmNote = String(localized: "This week can’t be confirmed right now."); confirmTaps += 1
+        case .success(.unknown), .failure(.unavailable):
+            confirmNote = String(localized: "We couldn’t confirm yet. Try again."); confirmTaps += 1
+        case .failure(.offline):
+            confirmNote = String(localized: "You’re offline. Confirm when you’re back online."); confirmTaps += 1
+        case .failure:
+            confirmNote = String(localized: "We couldn’t confirm yet. Try again."); confirmTaps += 1
+        }
+        if let note = confirmNote { UIAccessibility.post(notification: .announcement, argument: note) }
     }
 
     private func title(_ week: ScheduleWeek) -> Text {

@@ -42,7 +42,7 @@ it('projects the published week in time order and keeps approved can\'t-work shi
     unpublishedLocationIds: ['loc-1'], displayedRevisionId: 'rev', acknowledgement: {acknowledged: false, needsAcknowledgement: true}, intent: {secret: 1} as never, readIntent: null, read: false, publicationChanges: [{}, {}] as never},
     '2026-12-07', '2026-12-07', 'America/Puerto_Rico');
   expect(week.shifts.map(s => [s.id, s.startTime, s.calloutApproved])).toEqual([['a', '09:00', false], ['b', '08:00', true]]);
-  expect(week).toMatchObject({unpublishedLocations: ['Main'], acknowledgement: {acknowledged: false, needed: true}, changedShiftCount: 2});
+  expect(week).toMatchObject({unpublishedLocations: ['Main'], acknowledgement: {acknowledged: false, needed: true}, changedShiftCount: 2, revision: 'rev'});
   expect(JSON.stringify(week)).not.toContain('secret');
 });
 

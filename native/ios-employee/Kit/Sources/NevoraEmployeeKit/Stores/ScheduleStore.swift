@@ -38,6 +38,33 @@ public final class ScheduleStore {
         await load(selectedWeek)
     }
 
+    /// Weeks with a confirm in flight, so the button can't send twice.
+    public private(set) var confirming: Set<String> = []
+
+    /// Confirm the revision on screen. One operation ID covers the tap and its retries; any outcome reloads the week, so
+    /// the screen shows the server's state rather than an assumed one.
+    public func confirm(_ weekStart: String) async -> Result<CommandOutcome, APIError> {
+        guard let revision = week(weekStart).value?.revision, !confirming.contains(weekStart) else { return .success(.changed(reason: "stale")) }
+        confirming.insert(weekStart)
+        defer { confirming.remove(weekStart) }
+        let operationId = UUID()
+        var result: Result<CommandOutcome, APIError> = .failure(.unavailable)
+        for attempt in 0..<3 {
+            do {
+                let outcome = try await app.client.confirmWeek(weekStart, revision: revision, operationId: operationId)
+                result = .success(outcome)
+                if outcome != .unknown { break }
+            } catch let error as APIError {
+                app.handle(error)
+                result = .failure(error)
+                if error != .offline && error != .unavailable { break }
+            } catch { result = .failure(.unavailable) }
+            if attempt < 2 { try? await Task.sleep(for: .milliseconds(400 * (attempt + 1))) }
+        }
+        await load(weekStart)
+        return result
+    }
+
     func prefetch(around start: String) {
         for offset in [-1, 1] {
             guard let neighbour = CalendarMath.addWeeks(offset, to: start), weeks[neighbour]?.value == nil else { continue }

@@ -104,6 +104,8 @@ public struct ScheduleWeek: Codable, Equatable, Sendable {
     public let unpublishedLocations: [String]
     public let acknowledgement: Acknowledgement
     public let changedShiftCount: Int
+    /// The published revision shown; Confirm names it back so a newer revision can't be confirmed unseen.
+    public let revision: String?
 
     public var isPublished: Bool { state == "published" }
     /// Shifts that count toward the week: an approved can't-work shift stays listed but is not worked (audit F-04).
@@ -114,4 +116,15 @@ public struct ScheduleWeek: Codable, Equatable, Sendable {
 public enum SignInOutcome: Equatable, Sendable {
     case signedIn(SignedInEmployee)
     case invalid, busy, deleting, passwordSetupRequired, roleUnsupported
+}
+
+/// The server's answer to a write. The app never assumes success: only `done` counts as done.
+public enum CommandOutcome: Equatable, Sendable {
+    case done(id: String?)
+    /// What the person saw is no longer current. Reload and let them look again.
+    case changed(reason: String)
+    /// The rules said no; `reason` picks the copy.
+    case refused(reason: String)
+    /// No answer yet; retrying with the same operation ID is safe.
+    case unknown
 }

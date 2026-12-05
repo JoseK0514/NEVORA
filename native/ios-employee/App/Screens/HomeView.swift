@@ -70,7 +70,7 @@ struct HomeView: View {
                            actionTitle: "Try again") { await store.load() }
             }
             NextShiftCard(home: home, open: { tab = .schedule }).arrive(2)
-            AttentionCard(home: home, tab: $tab).arrive(3)
+            AttentionCard(home: home, tab: $tab, openWeek: { week in Task { await schedule.show(week) } }).arrive(3)
         } else if let error = store.home.error {
             StatePanel(tone: error == .offline ? .warning : .problem, icon: error == .offline ? "offline" : nil,
                        title: error == .offline ? Text("You’re offline.") : Text("Your next shift didn’t load."),
@@ -158,6 +158,7 @@ struct LiveChip: View {
 struct AttentionCard: View {
     let home: Home
     @Binding var tab: AppTab
+    var openWeek: (String) -> Void = { _ in }
 
     var body: some View {
         if home.attention.isEmpty {
@@ -172,7 +173,10 @@ struct AttentionCard: View {
                 CardHeader(title: Text("Needs you")) { CountPill(count: home.attention.count) }
                 ForEach(Array(home.attention.enumerated()), id: \.offset) { index, item in
                     if index > 0 { RowDivider(inset: NV.Space.inset + 48) }
-                    Button { tab = destination(item) } label: {
+                    Button {
+                        if item.kind == "schedule", CalendarMath.date(item.id) != nil { openWeek(item.id) }
+                        tab = destination(item)
+                    } label: {
                         CardRow(leading: { RowGlyph(name: icon(item.kind), tone: item.required ? .warning : nil) },
                                 title: title(item), detail: detail(item), trailing: {
                             if item.required && item.actionable { RowAction(title: "Review") }
