@@ -8,6 +8,7 @@ export const copy = {
     weekOf: "Week of {selectedWeek}",
     // src/components/manager-availability.tsx:70
     thingsToDo: "Things to do",
+    requests: "Requests",
     schedule: "Schedule",
     weeks: "Schedule week",
     previous: "Previous week",
@@ -42,6 +43,7 @@ export const copy = {
     weekOf: "Semana del {selectedWeek}",
     // src/components/manager-availability.tsx:70
     thingsToDo: "Pendientes",
+    requests: "Solicitudes",
     schedule: "Horario",
     weeks: "Semana del horario",
     previous: "Semana anterior",

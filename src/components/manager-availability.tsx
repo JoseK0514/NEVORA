@@ -126,7 +126,7 @@ export async function ManagerAvailability({ week, currentWeek, employeeId, timeZ
   }
   return (<ScopedReadFrame observation={source} lang={lang}>
     <CorpPage className="c-avteam c-page--narrow" labelledBy="avteam-title">
-      <CorpNav back={fromSchedule ? { href: scheduleHref, label: t.schedule } : { href: "/app/inbox", label: t.thingsToDo }} title={lang === "es" ? <WholeWordHeading text={t.availability} /> : t.availability} titleId="avteam-title" phoneOnly />
+      <CorpNav back={fromSchedule ? { href: scheduleHref, label: t.schedule } : proof.employee.role === "OWNER" ? { href: "/app/requests/hub", label: t.requests } : { href: "/app/inbox", label: t.thingsToDo }} title={lang === "es" ? <WholeWordHeading text={t.availability} /> : t.availability} titleId="avteam-title" phoneOnly />
       <p className="c-phone-sub" aria-hidden="true">{weekLine}</p>
       <CorpTitle title={t.availability} sub={weekLine} wide />
       <nav className="c-avteam__context" aria-label={t.weeks}>

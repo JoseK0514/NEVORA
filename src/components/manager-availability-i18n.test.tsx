@@ -2,10 +2,10 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {expect, it, rs} from '@rstest/core';
 import type {ReactNode} from 'react';
 import {PortalLangProvider} from '@/lib/i18n/portal-lang';
-const m=rs.hoisted(()=>({lang:'en' as 'en'|'es', deadline:null as string|null, receipt:false, receiptArgs:[] as unknown[]}));
+const m=rs.hoisted(()=>({role:'OWNER' as 'OWNER'|'MANAGER',lang:'en' as 'en'|'es', deadline:null as string|null, receipt:false, receiptArgs:[] as unknown[]}));
 rs.mock('@/lib/scheduling/route-receipt.server',()=>({hasScheduleReceipt:async(...args:unknown[])=>{m.receiptArgs=args;return m.receipt;}}));
 rs.mock('@/lib/activation/language.server',()=>({readPortalLanguage:async()=>({language:m.lang})}));
-rs.mock('@/lib/auth/session',()=>({requireSessionMutationProof:async()=>({employee:{id:'owner',role:'OWNER'}})}));
+rs.mock('@/lib/auth/session',()=>({requireSessionMutationProof:async()=>({employee:{id:'owner',role:m.role}})}));
 rs.mock('@/lib/auth/permissions',()=>({MANAGER_ROLES:['OWNER','MANAGER'],requireRoles:async()=>({role:'OWNER'})}));
 rs.mock('@/lib/company-access/operational-scope.server',()=>({withOperationalCompany:async(_proof:unknown,load:()=>Promise<unknown>)=>({state:'ready',data:await load()})}));
 rs.mock('@/lib/data/employees',()=>({listEmployees:async()=>[{id:'fixture',active:true,primaryLocationId:'main',eligibleLocationIds:['main','east']},{id:'other',active:true,primaryLocationId:'main',eligibleLocationIds:['main']}],listLocations:async()=>[{id:'main',shortName:'Main'},{id:'east',shortName:'East'}]}));
@@ -128,4 +128,21 @@ it('confirms a saved or removed deadline only when this session holds the receip
     expect(failed).not.toContain('deadline saved.');
     expect(m.receiptArgs).toEqual([]);
   } finally { m.lang = 'en'; m.receipt = false; m.receiptArgs = []; m.deadline = null; }
+});
+
+it('takes an Owner back to Requests, a Manager back to Things to do, and Schedule\'s menu back to Schedule', async () => {
+  try {
+    for (const lang of ['en', 'es'] as const) {
+      m.lang = lang; m.role = 'OWNER';
+      const owner = renderToStaticMarkup(<PortalLangProvider lang={lang}>{await ManagerAvailability({ timeZone: 'America/Puerto_Rico', currentWeek: '2026-12-07' })}</PortalLangProvider>);
+      expect(owner).toMatch(new RegExp(`href="/app/requests/hub"[^>]*>(?:(?!</a>).)*${lang === 'es' ? 'Solicitudes' : 'Requests'}`));
+      expect(owner).not.toContain('href="/app/inbox"');
+      const fromSchedule = renderToStaticMarkup(<PortalLangProvider lang={lang}>{await ManagerAvailability({ timeZone: 'America/Puerto_Rico', currentWeek: '2026-12-07', fromSchedule: true })}</PortalLangProvider>);
+      expect(fromSchedule).not.toContain('href="/app/requests/hub"');
+      m.role = 'MANAGER';
+      const manager = renderToStaticMarkup(<PortalLangProvider lang={lang}>{await ManagerAvailability({ timeZone: 'America/Puerto_Rico', currentWeek: '2026-12-07' })}</PortalLangProvider>);
+      expect(manager).toContain('href="/app/inbox"');
+      expect(manager).not.toContain('href="/app/requests/hub"');
+    }
+  } finally { m.lang = 'en'; m.role = 'OWNER'; }
 });

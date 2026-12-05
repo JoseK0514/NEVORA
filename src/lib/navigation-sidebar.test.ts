@@ -34,7 +34,7 @@ describe("desktop sidebar (D3)", () => {
     expect(sidebarActiveHref("OWNER", "/app/requests", items, payroll, payToolsOn)).toBe("/app/requests/hub");
     expect(sidebarActiveHref("OWNER", "/app/requests?tab=pending&requestId=x", items, payroll, payToolsOn)).toBe("/app/requests/hub");
     expect(sidebarActiveHref("OWNER", "/app/exchange", items, payroll, payToolsOn)).toBe("/app/requests/hub");
-    expect(sidebarActiveHref("OWNER", "/app/availability", items, payroll, payToolsOn)).toBe("/app/schedule");
+    expect(sidebarActiveHref("OWNER", "/app/availability", items, payroll, payToolsOn)).toBe("/app/requests/hub");
     expect(sidebarActiveHref("MANAGER", "/app/requests", sidebarNavigation("MANAGER", navigationForRole("MANAGER", payroll,{operational:company,...payToolsOn})), payroll,{operational:company})).toBe("/app/inbox");
     // Release 1: Time exports and Payroll settings light Payroll (their phone tab); without payroll review, Time.
     expect(sidebarActiveHref("OWNER", "/app/payroll-export", items, payroll, payToolsOn)).toBe("/app/payroll");
