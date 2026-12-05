@@ -61,6 +61,23 @@ final class FirstFlowUITests: XCTestCase {
         snapshot("05-reopened")
     }
 
+    /// Review on Home opens the changed week; Confirm sends the revision on screen and the row turns to Confirmed only
+    /// after the server says done.
+    func test2ReviewConfirmsWeek() {
+        let app = launch(reset: true)
+        signIn(app)
+        let review = app.buttons.matching(identifier: "home.reviewWeek").firstMatch
+        XCTAssertTrue(review.waitForExistence(timeout: 30), "Home lists a changed week to review")
+        review.tap()
+        let confirm = app.buttons["schedule.confirm"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 20), "Schedule opens on the week with Confirm")
+        snapshot("06a-confirm-this-week")
+        confirm.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["schedule.confirmed"].waitForExistence(timeout: 20), "Server confirmed the week")
+        snapshot("06b-confirmed")
+        XCTAssertFalse(app.buttons["schedule.confirm"].exists)
+    }
+
     /// Sign-out ends the server session and clears the Keychain: a relaunch opens sign-in.
     func test3SignOut() {
         let app = launch(reset: true)

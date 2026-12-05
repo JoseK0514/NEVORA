@@ -185,6 +185,7 @@ struct AttentionCard: View {
                     }
                     .buttonStyle(RowPressStyle())
                     .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier(item.kind == "schedule" ? "home.reviewWeek" : "")
                 }
                 Spacer().frame(height: 4)
             }
