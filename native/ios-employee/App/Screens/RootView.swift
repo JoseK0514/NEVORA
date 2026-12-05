@@ -46,7 +46,7 @@ struct LaunchView: View {
     @State private var shown = false
     var body: some View {
         ZStack {
-            NV.Color.band.ignoresSafeArea()
+            HeroBackground().ignoresSafeArea()
             Wordmark(color: .white, width: 168)
             .opacity(shown ? 1 : 0)
             .scaleEffect(shown || reduceMotion ? 1 : 0.96)
@@ -62,18 +62,13 @@ struct LaunchView: View {
 struct UnreachableView: View {
     @Environment(AppModel.self) private var app
     var body: some View {
-        VStack(spacing: 0) {
-            Spacer()
-            VStack(spacing: 28) {
-                Wordmark(color: NV.Color.ink, width: 112).opacity(0.9)
-                StatePanel(tone: .warning, icon: "offline", title: Text("NEVORA didn’t respond."),
-                           message: Text("Check your connection, then try again. You’re still signed in."),
-                           actionTitle: "Try again") { await app.confirm() }
-            }
-            .padding(.horizontal, NV.Space.gutter)
-            Spacer()
+        HeroScreen(refresh: { await app.confirm() }) {
+            HeroTopBar()
+            HeroTitle(title: Text("Can’t reach NEVORA")).padding(.top, 10)
+        } content: {
+            StatePanel(tone: .warning, icon: "offline", title: Text("NEVORA didn’t respond."),
+                       message: Text("Check your connection, then try again. You’re still signed in."),
+                       actionTitle: "Try again") { await app.confirm() }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(NV.Color.canvas)
     }
 }

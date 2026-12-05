@@ -1,6 +1,7 @@
 import SwiftUI
 import NevoraEmployeeKit
 
+/// More: who you are on the hero, then your details, Help and Sign out.
 struct MoreView: View {
     let me: Me
     @Environment(AppModel.self) private var app
@@ -9,30 +10,39 @@ struct MoreView: View {
     @State private var signingOut = false
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: NV.Space.cardGap) {
-                ScreenTitle(text: "More").padding(.top, 12)
-                profile
-                VStack(spacing: 0) {
-                    row(icon: "help", title: "Help") { openURL(app.client.origin.endpoint("/help")) }
-                }
-                .card(padding: 6)
-                Button(role: .destructive) { confirmSignOut = true } label: {
-                    HStack(spacing: 8) {
-                        if signingOut { ProgressView() } else { Icon("signOut", size: 18) }
-                        Text("Sign out")
-                    }
-                }
-                .buttonStyle(SecondaryButtonStyle(tint: NV.Color.red))
-                .disabled(signingOut)
-                .accessibilityIdentifier("more.signOut")
-                Text(verbatim: "NEVORA \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
-                    .font(NV.Font.caption).foregroundStyle(NV.Color.grey).frame(maxWidth: .infinity)
+        HeroScreen(refresh: {}) {
+            HeroTopBar()
+            HStack(spacing: 14) {
+                Text(verbatim: initials).font(NV.Font.inter(20, .bold, relativeTo: .title3)).foregroundStyle(.white)
+                    .frame(width: 60, height: 60).heroGlass(Circle())
+                    .accessibilityHidden(true)
+                HeroTitle(title: Text(verbatim: me.profile.name), sub: role)
             }
-            .padding(.horizontal, NV.Space.gutter).padding(.bottom, 24)
+            .padding(.top, 14)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("more.profile")
+        } content: {
+            details
+            Button { openURL(app.client.origin.endpoint("/help")) } label: {
+                CardRow(leading: { RowGlyph(name: "help") }, title: Text("Help"), detail: Text("Opens in Safari"), trailing: {
+                    Icon("external", size: 15).foregroundStyle(Color(hex: 0xB5BBBF))
+                })
+            }
+            .buttonStyle(RowPressStyle())
+            .card(padding: 0)
+            Button(role: .destructive) { confirmSignOut = true } label: {
+                HStack(spacing: 8) {
+                    if signingOut { ProgressView().tint(NV.Color.red) } else { Icon("signOut", size: 18) }
+                    Text("Sign out")
+                }
+            }
+            .buttonStyle(SecondaryButtonStyle(tint: NV.Color.red, edge: NV.Color.red.opacity(0.22)))
+            .disabled(signingOut)
+            .accessibilityIdentifier("more.signOut")
+            .padding(.top, 4)
+            Text(verbatim: "NEVORA \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
+                .font(NV.Font.caption).foregroundStyle(NV.Color.grey).frame(maxWidth: .infinity).padding(.top, 4)
         }
-        .background(NV.Color.canvas)
-        .toolbar(.hidden, for: .navigationBar)
         .confirmationDialog("Sign out of NEVORA on this iPhone?", isPresented: $confirmSignOut, titleVisibility: .visible) {
             Button("Sign out", role: .destructive) {
                 signingOut = true
@@ -42,25 +52,28 @@ struct MoreView: View {
         }
     }
 
-    private var profile: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 14) {
-                Text(verbatim: initials).font(NV.Font.titleSmall).foregroundStyle(NV.Color.teal)
-                    .frame(width: 52, height: 52).background(Circle().fill(NV.Color.teal50))
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: me.profile.name).font(NV.Font.title).foregroundStyle(NV.Color.ink)
-                    Text(me.profile.role == "Lead" ? "Lead" : "Employee").font(NV.Font.meta).foregroundStyle(NV.Color.grey)
-                }
-            }
-            Divider().overlay(NV.Color.line)
-            detail("Workplace", me.profile.workspace)
+    private var role: Text {
+        me.profile.role == "Lead" ? Text("Lead · \(me.profile.workspace)") : Text("Employee · \(me.profile.workspace)")
+    }
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            CardHeader(title: Text("Your details"))
             detail("Locations", ListFormatter.localizedString(byJoining: me.profile.locations))
-            if let email = me.profile.email { detail("Email", email) }
-            if let phone = me.profile.phone { detail("Phone", phone) }
+            if let email = me.profile.email { RowDivider(); detail("Email", email) }
+            if let phone = me.profile.phone { RowDivider(); detail("Phone", Self.phone(phone)) }
+            Spacer().frame(height: 6)
         }
-        .card()
-        .accessibilityIdentifier("more.profile")
+        .card(padding: 0)
+    }
+
+    /// "(787) 555-0101" for a 10-digit North American number; anything else as stored.
+    static func phone(_ raw: String) -> String {
+        let digits = raw.filter(\.isNumber)
+        let d = digits.count == 11 && digits.hasPrefix("1") ? String(digits.dropFirst()) : digits
+        guard d.count == 10 else { return raw }
+        let a = d.prefix(3), b = d.dropFirst(3).prefix(3), c = d.suffix(4)
+        return "(\(a)) \(b)-\(c)"
     }
 
     private var initials: String {
@@ -72,21 +85,8 @@ struct MoreView: View {
             Text(label).font(NV.Font.meta).foregroundStyle(NV.Color.grey)
             Text(verbatim: value).font(NV.Font.body).foregroundStyle(NV.Color.ink).textSelection(.enabled)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, NV.Space.inset).padding(.vertical, 12)
         .accessibilityElement(children: .combine)
-    }
-
-    private func row(icon: String, title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                IconBadge(name: icon)
-                Text(title).font(NV.Font.body).foregroundStyle(NV.Color.ink)
-                Spacer()
-                Icon("external", size: 16).foregroundStyle(NV.Color.grey)
-            }
-            .padding(.horizontal, 10)
-            .frame(minHeight: NV.touch + 8)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(PressableStyle())
     }
 }

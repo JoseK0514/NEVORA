@@ -26,17 +26,24 @@ struct SignInView: View {
         static func == (a: Message, b: Message) -> Bool { a.webPath == b.webPath && "\(a.text)" == "\(b.text)" }
     }
 
+    @State private var headerHeight: CGFloat = 0
+
     var body: some View {
-        ScrollView {
-            VStack(spacing: 0) {
-                header
-                form
-                    .card(padding: 22)
-                    .padding(.horizontal, NV.Space.gutter)
-                    .offset(y: -40)
-                    .padding(.bottom, -24)
-                links
+        GeometryReader { outer in
+            let top = outer.safeAreaInsets.top
+            ScrollView {
+                VStack(spacing: 0) {
+                    header(top: top)
+                    form
+                        .card(padding: 22)
+                        .padding(.horizontal, NV.Space.gutter)
+                        .offset(y: -40)
+                        .padding(.bottom, -24)
+                    links
+                }
             }
+            .ignoresSafeArea(edges: .top)
+            .heroStatusBand(heroHeight: headerHeight, top: top)
         }
         .scrollDismissesKeyboard(.interactively)
         .disabled(working)
@@ -48,7 +55,7 @@ struct SignInView: View {
         }
     }
 
-    private var header: some View {
+    private func header(top: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Wordmark(color: .white, width: 120)
                 .padding(.bottom, 14)
@@ -56,8 +63,10 @@ struct SignInView: View {
             Text("See your schedule, recorded hours and time off.").font(NV.Font.body).foregroundStyle(.white.opacity(0.86))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 22).padding(.top, 28).padding(.bottom, 64)
-        .background(NV.Color.band.ignoresSafeArea(edges: .top))
+        .padding(.horizontal, 22).padding(.top, top + 28).padding(.bottom, 64)
+        .background(HeroBackground())
+        .background(alignment: .top) { Color(hex: 0x0E7A74).frame(height: 800).offset(y: -800) }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
     }
 
     private var form: some View {

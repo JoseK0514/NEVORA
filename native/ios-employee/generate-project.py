@@ -143,6 +143,8 @@ for name in ['Debug', 'Release']:
         'UIAppFonts': ['Inter.ttf'],
         # DESIGN.MD: light mode only.
         'UIUserInterfaceStyle': 'Light',
+        # Every screen opens on the teal hero or the teal sign-in band, so the status bar is white throughout.
+        'UIStatusBarStyle': 'UIStatusBarStyleLightContent', 'UIViewControllerBasedStatusBarAppearance': False,
         'UILaunchScreen': {'UIColorName': 'LaunchBackground'},
         'UIApplicationSceneManifest': {'UIApplicationSupportsMultipleScenes': False},
         'UISupportedInterfaceOrientations': ['UIInterfaceOrientationPortrait'],

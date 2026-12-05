@@ -44,6 +44,10 @@ enum NV {
             .custom("Inter", size: size, relativeTo: style).weight(weight)
         }
         static let display = inter(30, .bold, relativeTo: .largeTitle)
+        /// Hero title on teal (mock `.big`, 34/40 bold, -0.03em).
+        static let hero = inter(34, .bold, relativeTo: .largeTitle)
+        static let cardTitle = inter(17, .bold, relativeTo: .headline)
+        static let rowTitle = inter(15.5, .semibold, relativeTo: .body)
         static let figure = inter(24, .bold, relativeTo: .title)
         static let title = inter(20, .semibold, relativeTo: .title2)
         static let titleSmall = inter(17, .semibold, relativeTo: .headline)
@@ -112,6 +116,7 @@ struct PrimaryButtonStyle: ButtonStyle {
 /// Outlined pill for secondary actions.
 struct SecondaryButtonStyle: ButtonStyle {
     var tint: Color = NV.Color.teal
+    var edge: Color = NV.Color.tealEdge
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -120,7 +125,7 @@ struct SecondaryButtonStyle: ButtonStyle {
             .frame(maxWidth: .infinity, minHeight: NV.touch)
             .padding(.horizontal, 20)
             .background(Capsule().fill(configuration.isPressed ? NV.Color.teal50 : NV.Color.card))
-            .overlay(Capsule().strokeBorder(NV.Color.tealEdge, lineWidth: 1))
+            .overlay(Capsule().strokeBorder(edge, lineWidth: 1))
             .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
             .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: configuration.isPressed)
     }

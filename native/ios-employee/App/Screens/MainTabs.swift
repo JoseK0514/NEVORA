@@ -13,7 +13,7 @@ struct MainTabs: View {
 
     var body: some View {
         TabView(selection: $tab) {
-            NavigationStack { if let home { HomeView(me: me, store: home, tab: $tab) } }
+            NavigationStack { if let home, let schedule { HomeView(me: me, store: home, schedule: schedule, tab: $tab) } }
                 .tabItem { tabLabel("Home", icon: "house", selected: tab == .home) }
                 .tag(AppTab.home)
             NavigationStack { if let schedule { ScheduleView(store: schedule) } }
@@ -52,17 +52,36 @@ struct ScreenTitle: View {
 
 struct TimePlaceholder: View {
     var body: some View {
-        ScrollView { VStack(alignment: .leading, spacing: 16) { ScreenTitle(text: "Time") }.padding(NV.Space.gutter) }
-            .background(NV.Color.canvas)
-            .toolbar(.hidden, for: .navigationBar)
+        ComingNext(title: "Time", icon: "clock", what: "Your hours, punches and corrections")
     }
 }
 
 struct RequestsPlaceholder: View {
     var body: some View {
-        ScrollView { VStack(alignment: .leading, spacing: 16) { ScreenTitle(text: "Requests") }.padding(NV.Space.gutter) }
-            .background(NV.Color.canvas)
-            .toolbar(.hidden, for: .navigationBar)
+        ComingNext(title: "Requests", icon: "requests", what: "Time off, swaps and can’t-work requests")
     }
 }
 
+/// Honest placeholder for a tab that is still being built: the hero, then one calm empty state.
+struct ComingNext: View {
+    let title: LocalizedStringKey
+    let icon: String
+    let what: LocalizedStringKey
+    var body: some View {
+        HeroScreen(refresh: {}) {
+            HeroTopBar()
+            HeroTitle(title: Text(title)).padding(.top, 10)
+        } content: {
+            VStack(spacing: 10) {
+                Icon(icon, size: 22).foregroundStyle(NV.Color.ink2)
+                    .frame(width: 48, height: 48).background(Circle().fill(NV.Color.quiet))
+                Text(what).font(NV.Font.rowTitle).foregroundStyle(NV.Color.ink)
+                Text("Coming to the app next. Until then, NEVORA on the web has them.").font(NV.Font.bodySmall).foregroundStyle(NV.Color.grey)
+            }
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 28).padding(.horizontal, 24)
+            .card(padding: 0)
+        }
+    }
+}
