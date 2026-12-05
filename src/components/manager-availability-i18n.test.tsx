@@ -2,7 +2,8 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {expect, it, rs} from '@rstest/core';
 import type {ReactNode} from 'react';
 import {PortalLangProvider} from '@/lib/i18n/portal-lang';
-const m=rs.hoisted(()=>({lang:'en' as 'en'|'es', deadline:null as string|null}));
+const m=rs.hoisted(()=>({lang:'en' as 'en'|'es', deadline:null as string|null, receipt:false, receiptArgs:[] as unknown[]}));
+rs.mock('@/lib/scheduling/route-receipt.server',()=>({hasScheduleReceipt:async(...args:unknown[])=>{m.receiptArgs=args;return m.receipt;}}));
 rs.mock('@/lib/activation/language.server',()=>({readPortalLanguage:async()=>({language:m.lang})}));
 rs.mock('@/lib/auth/session',()=>({requireSessionMutationProof:async()=>({employee:{id:'owner',role:'OWNER'}})}));
 rs.mock('@/lib/auth/permissions',()=>({MANAGER_ROLES:['OWNER','MANAGER'],requireRoles:async()=>({role:'OWNER'})}));
@@ -105,4 +106,26 @@ it('restores the selected submission filter after deadline save so the current c
  expect(html).toContain('href="/app/availability?week=2030-10-14&location=east&from=schedule&by=person&edit=deadline&filter=submitted"');
  expect(html).toContain('aria-pressed="true">Sent');
  expect(html).toContain('aria-label="Deadline"');
+});
+
+it('confirms a saved or removed deadline only when this session holds the receipt, in both languages', async () => {
+  const args = { timeZone: 'America/Puerto_Rico', currentWeek: '2026-11-30', week: '2026-12-07', location: 'east', deadlineSaved: '1' };
+  try {
+    for (const lang of ['en', 'es'] as const) {
+      m.lang = lang; m.receipt = true; m.deadline = '2099-01-01T12:00:00Z';
+      const saved = renderToStaticMarkup(<PortalLangProvider lang={lang}>{await ManagerAvailability(args)}</PortalLangProvider>);
+      expect(saved).toMatch(new RegExp(`role="status"><span>${lang === 'es' ? 'Fecha límite de disponibilidad guardada.' : 'Availability deadline saved.'}</span>`));
+      m.deadline = null;
+      const removed = renderToStaticMarkup(<PortalLangProvider lang={lang}>{await ManagerAvailability(args)}</PortalLangProvider>);
+      expect(removed).toMatch(new RegExp(`role="status"><span>${lang === 'es' ? 'Se quitó la fecha límite de disponibilidad.' : 'Availability deadline removed.'}</span>`));
+      expect(m.receiptArgs.slice(1)).toEqual([{ week: '2026-12-07', location: 'east', deadlineSaved: '1' }, '/app/availability']);
+      m.receipt = false;
+      const unconfirmed = renderToStaticMarkup(<PortalLangProvider lang={lang}>{await ManagerAvailability(args)}</PortalLangProvider>);
+      expect(unconfirmed).not.toContain(lang === 'es' ? 'guardada.' : 'deadline saved.');
+    }
+    m.lang = 'en'; m.receipt = true; m.receiptArgs = [];
+    const failed = renderToStaticMarkup(<PortalLangProvider lang="en">{await ManagerAvailability({ ...args, deadlineError: 'INVALID_DEADLINE' })}</PortalLangProvider>);
+    expect(failed).not.toContain('deadline saved.');
+    expect(m.receiptArgs).toEqual([]);
+  } finally { m.lang = 'en'; m.receipt = false; m.receiptArgs = []; m.deadline = null; }
 });

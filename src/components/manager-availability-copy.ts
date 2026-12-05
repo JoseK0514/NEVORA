@@ -23,6 +23,8 @@ export const copy = {
     // src/components/manager-availability.tsx:79
     deadline: "Deadline",
     deadlineTitle: "Availability deadline",
+    deadlineSaved: "Availability deadline saved.",
+    deadlineRemoved: "Availability deadline removed.",
     deadlineScope: "This cutoff applies to everyone at all locations for this week.",
     // src/components/manager-availability.tsx:79
     passedDeadline: "Passed {deadline}",
@@ -55,6 +57,8 @@ export const copy = {
     // src/components/manager-availability.tsx:79
     deadline: "Fecha límite",
     deadlineTitle: "Fecha límite de disponibilidad",
+    deadlineSaved: "Fecha límite de disponibilidad guardada.",
+    deadlineRemoved: "Se quitó la fecha límite de disponibilidad.",
     deadlineScope: "Esta fecha límite aplica a todo el personal de todas las ubicaciones para esta semana.",
     // src/components/manager-availability.tsx:79
     passedDeadline: "Venció el {deadline}",
