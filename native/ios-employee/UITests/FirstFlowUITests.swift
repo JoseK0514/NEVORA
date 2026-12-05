@@ -78,6 +78,45 @@ final class FirstFlowUITests: XCTestCase {
         XCTAssertFalse(app.buttons["schedule.confirm"].exists)
     }
 
+    /// Requests: Waiting and Decided switch from one read; request a day off, open it, withdraw it, and find it decided.
+    func test4TimeOffRequestAndWithdraw() {
+        let app = launch(reset: true)
+        signIn(app)
+        XCTAssertTrue(app.buttons["home.shift"].waitForExistence(timeout: 30))
+        app.tabBars.buttons["Requests"].tap()
+        XCTAssertTrue(app.buttons["requests.newTimeOff"].waitForExistence(timeout: 20), "Requests loaded")
+        snapshot("09a-requests-waiting")
+        let switchStarted = Date()
+        app.buttons["requests.decided"].tap()
+        XCTAssertTrue(app.staticTexts["Decided"].waitForExistence(timeout: 2))
+        let switchSeconds = Date().timeIntervalSince(switchStarted)
+        XCTContext.runActivity(named: "Decided switch took \(String(format: "%.2f", switchSeconds)) s") { _ in }
+        XCTAssertLessThan(switchSeconds, 1.5, "Switching to Decided needs no network round trip")
+        app.buttons["requests.waiting"].tap()
+
+        app.buttons["requests.newTimeOff"].tap()
+        XCTAssertTrue(app.buttons["timeOff.send"].waitForExistence(timeout: 10))
+        let note = app.textFields["timeOff.note"]
+        note.tap(); note.typeText("UI test day")
+        snapshot("09b-request-form")
+        app.buttons["timeOff.send"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["requests.sent"].waitForExistence(timeout: 20), "Server accepted the request")
+        snapshot("09c-request-sent")
+
+        app.buttons["requests.row.0"].tap()
+        let withdraw = app.buttons["timeOff.withdraw"]
+        XCTAssertTrue(withdraw.waitForExistence(timeout: 10))
+        snapshot("09d-request-detail")
+        withdraw.tap()
+        let confirm = app.buttons.matching(identifier: "Withdraw request").allElementsBoundByIndex.last!
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+        XCTAssertTrue(app.buttons["requests.newTimeOff"].waitForExistence(timeout: 20), "Detail closed after the server withdrew it")
+        app.buttons["requests.decided"].tap()
+        XCTAssertTrue(app.staticTexts["Withdrawn"].waitForExistence(timeout: 10), "Withdrawn request is decided")
+        snapshot("09e-decided-withdrawn")
+    }
+
     /// Sign-out ends the server session and clears the Keychain: a relaunch opens sign-in.
     func test3SignOut() {
         let app = launch(reset: true)
