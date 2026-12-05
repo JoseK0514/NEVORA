@@ -82,7 +82,7 @@ struct DayStrip: View {
                 let works = week?.workedShifts.contains { $0.date == day } ?? false
                 VStack(spacing: 3) {
                     Text(verbatim: Format.weekday(day, style: .abbreviated)).font(NV.Font.inter(12, .medium, relativeTo: .caption))
-                        .foregroundStyle(on ? NV.Color.teal : .white.opacity(0.7))
+                        .foregroundStyle(on ? NV.Color.teal : .white)
                     Text(verbatim: Format.dayNumber(day)).font(NV.Font.inter(17, .semibold, relativeTo: .body)).monospacedDigit()
                         .foregroundStyle(on ? Color(hex: 0x0B3B38) : .white)
                     Circle().fill(works ? (on ? NV.Color.teal : Color.white.opacity(0.55)) : .clear).frame(width: 5, height: 5)
@@ -91,7 +91,16 @@ struct DayStrip: View {
                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(on ? Color.white : .clear))
             }
         }
-        .accessibilityHidden(true)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // Seven columns; the list below carries the same days at any size.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+    }
+
+    private var label: Text {
+        let days = CalendarMath.weekDates(weekStart).filter { day in week?.workedShifts.contains { $0.date == day } ?? false }
+        guard week != nil else { return Text("Loading the week") }
+        if days.isEmpty { return Text("No shifts this week") }
+        return Text("Days you work: \(ListFormatter.localizedString(byJoining: days.map { Format.weekday($0) }))")
     }
 }
 
@@ -146,7 +155,7 @@ struct WeekPage: View {
                     Text(verbatim: Format.weekRange(weekStart)).font(NV.Font.inter(15.5, .bold, relativeTo: .headline))
                         .foregroundStyle(.white).monospacedDigit()
                     if weekStart == current {
-                        Text("This week").font(NV.Font.caption).foregroundStyle(.white.opacity(0.72))
+                        Text("This week").font(NV.Font.inter(12.5, .semibold, relativeTo: .caption)).foregroundStyle(.white)
                     } else if let current {
                         Button { turn(current) } label: {
                             HStack(spacing: 3) { Text("Back to this week"); Icon("caretRight", size: 11) }
@@ -189,7 +198,7 @@ struct WeekPage: View {
                 if changed {
                     let busy = store.confirming.contains(weekStart)
                     CardRow(leading: { RowGlyph(name: "calendar", tone: .warning) }, title: Text("Confirm this week"),
-                            detail: confirmNote.map { Text(verbatim: $0) } ?? Text("Your schedule changed. Check the days below."), trailing: {
+                            detail: confirmNote.map { Text(verbatim: $0) } ?? Text("Your schedule changed. Check the days below."), stacksTrailing: true, trailing: {
                         Button { Task { await confirm() } } label: {
                             RowAction(title: busy ? "Confirming…" : "Confirm").opacity(busy ? 0.7 : 1)
                         }
@@ -291,15 +300,17 @@ struct DayKey: View {
     let day: String
     let today: Bool
     var muted = false
+    @ScaledMetric(relativeTo: .title3) private var width: CGFloat = 40
     var body: some View {
         VStack(spacing: 1) {
             Text(verbatim: Format.weekday(day, style: .abbreviated).uppercased())
-                .font(NV.Font.inter(11.5, .semibold, relativeTo: .caption2)).tracking(0.5)
+                .font(NV.Font.inter(11.5, .semibold, relativeTo: .caption))
                 .foregroundStyle(today ? NV.Color.teal : NV.Color.grey)
             Text(verbatim: Format.dayNumber(day)).font(NV.Font.inter(20, .bold, relativeTo: .title3)).tracking(-0.4).monospacedDigit()
                 .foregroundStyle(today ? NV.Color.teal : muted ? NV.Color.grey : NV.Color.ink)
         }
-        .frame(width: 40)
+        .fixedSize()
+        .frame(minWidth: width)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: Format.longDay(day)))
         .accessibilityValue(today ? Text("Today") : Text(verbatim: ""))
@@ -317,7 +328,7 @@ struct ShiftRow: View {
     var body: some View {
         let callout = shift.calloutApproved == true
         HStack(spacing: 14) {
-            if first { DayKey(day: day, today: today) } else { Color.clear.frame(width: 40) }
+            if first { DayKey(day: day, today: today) } else { DayKey(day: day, today: today).hidden() }
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 8) {
                     Text(verbatim: Format.timeRange(shift.startTime, shift.endTime))

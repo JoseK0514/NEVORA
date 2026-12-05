@@ -66,7 +66,7 @@ struct SignInView: View {
             Wordmark(color: .white, width: 120)
                 .padding(.bottom, 14)
             Text("Sign in").font(NV.Font.display).foregroundStyle(.white).accessibilityAddTraits(.isHeader)
-            Text("See your schedule, recorded hours and time off.").font(NV.Font.body).foregroundStyle(.white.opacity(0.86))
+            Text("See your schedule, recorded hours and time off.").font(NV.Font.body).foregroundStyle(NV.Color.onBand)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 22).padding(.top, top + 28).padding(.bottom, 64)

@@ -13,7 +13,7 @@ struct HeroBackground: View {
                                    .init(color: Color(hex: 0x0B6E69), location: 0.4),
                                    .init(color: Color(hex: 0x06403C), location: 1)],
                            startPoint: UnitPoint(x: 0.33, y: 0), endPoint: UnitPoint(x: 0.67, y: 1))
-            RadialGradient(colors: [Color(hex: 0x3FB3A8).opacity(0.42), .clear], center: .topTrailing, startRadius: 0, endRadius: 340)
+            RadialGradient(colors: [Color(hex: 0x3FB3A8).opacity(0.3), .clear], center: .topTrailing, startRadius: 0, endRadius: 340)
             RadialGradient(colors: [Color(hex: 0x05302E).opacity(0.85), .clear], center: .bottomLeading, startRadius: 0, endRadius: 300)
             Rules().stroke(Color.white.opacity(0.05), lineWidth: 1)
                 .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.4), .init(color: .clear, location: 1)],
@@ -58,11 +58,12 @@ struct HeroTopBar: View {
     var openProfile: (() -> Void)? = nil
     var body: some View {
         HStack {
-            Wordmark(color: .white, width: 104)
+            Wordmark(color: .white, width: 104).accessibilityHidden(true) // The brand on every tab is noise to VoiceOver.
             Spacer()
             if let initials {
                 Button { openProfile?() } label: {
                     Text(verbatim: initials).font(NV.Font.inter(13, .bold, relativeTo: .footnote)).foregroundStyle(.white)
+                        .dynamicTypeSize(...DynamicTypeSize.xLarge) // Two letters in a fixed circle; the label carries the meaning.
                         .frame(width: 36, height: 36).heroGlass(Circle())
                         .frame(width: NV.target, height: NV.target).contentShape(Rectangle())
                 }
@@ -81,11 +82,11 @@ struct HeroTitle: View {
     var sub: Text? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            if let eyebrow { eyebrow.font(NV.Font.inter(14, .medium, relativeTo: .subheadline)).foregroundStyle(.white.opacity(0.75)) }
+            if let eyebrow { eyebrow.font(NV.Font.inter(14, .medium, relativeTo: .subheadline)).foregroundStyle(NV.Color.onBand) }
             title.font(NV.Font.hero).tracking(-0.9).foregroundStyle(.white)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-            if let sub { sub.font(NV.Font.inter(14, .regular, relativeTo: .subheadline)).foregroundStyle(.white.opacity(0.75)).monospacedDigit() }
+            if let sub { sub.font(NV.Font.inter(14, .regular, relativeTo: .subheadline)).foregroundStyle(NV.Color.onBand).monospacedDigit() }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -102,10 +103,14 @@ struct HeroFigure: Identifiable {
 
 struct HeroFigures: View {
     let figures: [HeroFigure]
+    @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
-        HStack(spacing: 0) {
+        // Side by side; one under the other at accessibility sizes, so a label is never cut.
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+        layout {
             ForEach(Array(figures.enumerated()), id: \.element.id) { index, figure in
-                if index > 0 { Rectangle().fill(Color.white.opacity(0.14)).frame(width: 1) }
+                if index > 0 { Rectangle().fill(Color.white.opacity(0.14)).frame(width: stacked ? nil : 1, height: stacked ? 1 : nil) }
                 cell(figure)
             }
         }
@@ -115,11 +120,11 @@ struct HeroFigures: View {
 
     @ViewBuilder private func cell(_ figure: HeroFigure) -> some View {
         let content = VStack(alignment: .leading, spacing: 2) {
-            figure.label.font(NV.Font.inter(12.5, .medium, relativeTo: .caption)).foregroundStyle(.white.opacity(0.72)).lineLimit(1)
+            figure.label.font(NV.Font.inter(12.5, .semibold, relativeTo: .caption)).foregroundStyle(.white).lineLimit(typeSize.isAccessibilitySize ? nil : 2).fixedSize(horizontal: false, vertical: true)
             if let value = figure.value {
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
                     value.font(NV.Font.inter(24, .semibold, relativeTo: .title)).tracking(-0.5).foregroundStyle(.white)
-                    if let unit = figure.unit { unit.font(NV.Font.inter(14, .medium, relativeTo: .subheadline)).foregroundStyle(.white.opacity(0.6)) }
+                    if let unit = figure.unit { unit.font(NV.Font.inter(14, .semibold, relativeTo: .subheadline)).foregroundStyle(.white) }
                 }
                 .monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
             } else {
@@ -207,16 +212,24 @@ struct CardRow<Leading: View, Trailing: View>: View {
     let title: Text
     var detail: Text? = nil
     @ViewBuilder var trailing: Trailing
+    /// An action pill moves under the text at accessibility sizes, so the title keeps whole words.
+    var stacksTrailing = false
+    init(@ViewBuilder leading: () -> Leading, title: Text, detail: Text? = nil, stacksTrailing: Bool = false, @ViewBuilder trailing: () -> Trailing) {
+        self.leading = leading(); self.title = title; self.detail = detail; self.stacksTrailing = stacksTrailing; self.trailing = trailing()
+    }
+    @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
+        let below = stacksTrailing && typeSize.isAccessibilitySize
         HStack(spacing: 12) {
             leading
             VStack(alignment: .leading, spacing: 2) {
                 title.font(NV.Font.rowTitle).foregroundStyle(NV.Color.ink)
                 if let detail { detail.font(NV.Font.meta).foregroundStyle(NV.Color.grey) }
+                if below { trailing.padding(.top, 8) }
             }
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
-            trailing
+            if !below { trailing }
         }
         .padding(.horizontal, NV.Space.inset).padding(.vertical, 12)
         .frame(minHeight: 64)

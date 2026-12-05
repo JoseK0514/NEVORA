@@ -14,6 +14,11 @@ enum NV {
         static let grey = SwiftUI.Color(hex: 0x6A7176)
         static let line = SwiftUI.Color(hex: 0xECEEEF)
         static let quiet = SwiftUI.Color(hex: 0xF0F2F3)
+        /// Grey text on a tinted or canvas fill (DESIGN.MD contrast tokens, --b-grey-on-fill).
+        static let greyOnFill = SwiftUI.Color(hex: 0x5E666B)
+        /// Secondary text on the teal band and in its glass tiles: white (--b-on-band-2), so it holds 4.5:1 under the
+        /// band's highlight. Hierarchy comes from size and weight.
+        static let onBand = SwiftUI.Color.white
         static let fieldEdge = SwiftUI.Color(hex: 0x838A8F)
         static let coral = SwiftUI.Color(hex: 0xFF6B5E)
         static let amber = SwiftUI.Color(hex: 0x8A4B00)
@@ -160,7 +165,7 @@ struct IconBadge: View {
     @ScaledMetric(relativeTo: .body) private var side: CGFloat = 36
     var body: some View {
         Icon(name, size: 18).foregroundStyle(tint)
-            .frame(width: side, height: side)
+            .frame(width: min(side, 48), height: min(side, 48)) // Grows a little with text, never crowding the row.
             .background(Circle().fill(fill))
     }
 }

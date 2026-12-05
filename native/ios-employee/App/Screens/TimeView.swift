@@ -128,7 +128,7 @@ struct TimeWeekPage: View {
                 Text(verbatim: Format.weekRange(weekStart)).font(NV.Font.inter(15.5, .bold, relativeTo: .headline))
                     .foregroundStyle(.white).monospacedDigit()
                 if isThisWeek {
-                    Text("This week").font(NV.Font.caption).foregroundStyle(.white.opacity(0.72))
+                    Text("This week").font(NV.Font.inter(12.5, .semibold, relativeTo: .caption)).foregroundStyle(.white)
                 } else if let current {
                     Button { turn(current) } label: { HStack(spacing: 3) { Text("Back to this week"); Icon("caretRight", size: 11) } }
                         .font(NV.Font.inter(12.5, .semibold, relativeTo: .caption)).foregroundStyle(.white)

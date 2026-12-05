@@ -5,6 +5,7 @@ import NevoraEmployeeKit
 /// number of periods. Rows grow with the text instead of cropping (iPhone finding), and the save bar stays reachable.
 /// The server keeps the deadline, the lock and the basis check.
 struct AvailabilityView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let store: AvailabilityStore
     @State private var mode: Mode = .week
     @State private var week: String?
@@ -51,7 +52,7 @@ struct AvailabilityView: View {
         }
         .background(NV.Color.canvas.ignoresSafeArea())
         .navigationTitle(Text("Availability"))
-        .navigationBarTitleDisplayMode(.large)
+        .navigationBarTitleDisplayMode(typeSize.isAccessibilitySize ? .inline : .large) // A large title truncates there.
         .toolbar(.visible, for: .navigationBar)
         .safeAreaInset(edge: .bottom) { if read != nil && !locked { saveBar } }
         .refreshable { await load() }
@@ -254,12 +255,18 @@ struct TimeField: View {
     private static let utc = TimeZone(identifier: "UTC")!
 
     var body: some View {
-        HStack(spacing: 6) {
-            Text(label).font(NV.Font.meta).foregroundStyle(NV.Color.grey)
-            DatePicker(selection: date, displayedComponents: .hourAndMinute) { Text(label) }
-                .labelsHidden()
-                .environment(\.timeZone, Self.utc)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 6) { caption.fixedSize(); picker }
+            VStack(alignment: .leading, spacing: 4) { caption; picker }
         }
+    }
+
+    private var caption: some View { Text(label).font(NV.Font.meta).foregroundStyle(NV.Color.grey) }
+
+    private var picker: some View {
+        DatePicker(selection: date, displayedComponents: .hourAndMinute) { Text(label) }
+            .labelsHidden()
+            .environment(\.timeZone, Self.utc)
     }
 
     private var date: Binding<Date> {

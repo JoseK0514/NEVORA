@@ -11,11 +11,13 @@ struct MoreView: View {
     @State private var signingOut = false
     @State private var deleting = false
 
+    @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
         HeroScreen(refresh: {}) {
             HeroTopBar()
-            HStack(spacing: 14) {
+            (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 14))) {
                 Text(verbatim: initials).font(NV.Font.inter(20, .bold, relativeTo: .title3)).foregroundStyle(.white)
+                    .dynamicTypeSize(...DynamicTypeSize.xLarge)
                     .frame(width: 60, height: 60).heroGlass(Circle())
                     .accessibilityHidden(true)
                 HeroTitle(title: Text(verbatim: me.profile.name), sub: role)
@@ -56,7 +58,7 @@ struct MoreView: View {
             }
             .accessibilityIdentifier("more.deleteAccount")
             Text(verbatim: "NEVORA \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
-                .font(NV.Font.caption).foregroundStyle(NV.Color.grey).frame(maxWidth: .infinity).padding(.top, 4)
+                .font(NV.Font.caption).foregroundStyle(NV.Color.greyOnFill).frame(maxWidth: .infinity).padding(.top, 4)
         }
         .sheet(isPresented: $deleting) { DeleteAccountView(me: me) }
         .confirmationDialog("Sign out of NEVORA on this iPhone?", isPresented: $confirmSignOut, titleVisibility: .visible) {

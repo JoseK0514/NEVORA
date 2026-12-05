@@ -10,9 +10,9 @@ final class FirstFlowUITests: XCTestCase {
         try XCTSkipIf(env["NEVORA_ORIGIN"] == nil, "Set TEST_RUNNER_NEVORA_ORIGIN, _EMPLOYEE_ID and _PASSWORD to run against a QA backend.")
     }
 
-    private func launch(reset: Bool) -> XCUIApplication {
+    private func launch(reset: Bool, extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-nevora-debug-origin", env["NEVORA_ORIGIN"]!] + (reset ? ["-nevora-reset-session"] : [])
+        app.launchArguments = ["-nevora-debug-origin", env["NEVORA_ORIGIN"]!] + (reset ? ["-nevora-reset-session"] : []) + extra
         if let language = env["NEVORA_LANGUAGE"] { app.launchArguments += ["-AppleLanguages", "(\(language))"] }
         app.launch()
         return app
@@ -28,10 +28,21 @@ final class FirstFlowUITests: XCTestCase {
     /// Reuses the saved session when the app opens signed in, so the suite stays under the server's sign-in limit
     /// (10 attempts per ID); only the tests about signing in start from a fresh sign-in.
     private func ensureSignedIn(_ app: XCUIApplication) {
-        let id = app.textFields["signIn.employeeId"], home = app.tabBars.buttons["Home"]
+        let id = app.textFields["signIn.employeeId"], home = app.tabBars.buttons.element(boundBy: 0) // Any language.
         let appeared = NSPredicate { _, _ in id.exists || home.exists }
         wait(for: [expectation(for: appeared, evaluatedWith: nil)], timeout: 30)
         if id.exists { signIn(app) } else { home.tap() }
+    }
+
+    /// The "Delete your NEVORA account?" dialog: waits until its button can take the tap, and taps again only if the
+    /// dialog is still up (the first tap landed while it was still appearing).
+    private func confirmDeletion(_ app: XCUIApplication) {
+        let confirm = app.sheets["Delete your NEVORA account?"].buttons["Delete my account"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 10), "Deletion is confirmed in a dialog")
+        let hittable = NSPredicate(format: "isHittable == true")
+        wait(for: [expectation(for: hittable, evaluatedWith: confirm)], timeout: 5)
+        confirm.tap()
+        if confirm.waitForExistence(timeout: 2), confirm.isHittable { confirm.tap() }
     }
 
     private func signIn(_ app: XCUIApplication, as employee: String? = nil) {
@@ -264,6 +275,12 @@ final class FirstFlowUITests: XCTestCase {
     func test7ForgotPasswordThenDeleteAccount() throws {
         let mailDir = try XCTUnwrap(env["NEVORA_MAIL_DIR"], "Set TEST_RUNNER_NEVORA_MAIL_DIR")
         let person = env["NEVORA_DELETE_ID"] ?? "AUDIT-LONG", email = env["NEVORA_DELETE_EMAIL"] ?? "audit-long@example.invalid"
+        // However this ends, the next test starts signed out rather than as the person being deleted.
+        addTeardownBlock { @MainActor in
+            let app = XCUIApplication(); app.terminate()
+            app.launchArguments = ["-nevora-debug-origin", ProcessInfo.processInfo.environment["NEVORA_ORIGIN"]!, "-nevora-reset-session"]
+            app.launch(); app.terminate()
+        }
         let newPassword = "Fict-" + UUID().uuidString
         let before = Set((try? FileManager.default.contentsOfDirectory(atPath: mailDir)) ?? [])
         let app = launch(reset: true)
@@ -317,14 +334,14 @@ final class FirstFlowUITests: XCTestCase {
         snapshot("13a-delete")
         field.tap(); field.typeText("not-the-password")
         app.buttons["delete.submit"].tap()
-        app.buttons.matching(identifier: "Delete my account").allElementsBoundByIndex.last!.tap()
+        confirmDeletion(app)
         XCTAssertTrue(app.staticTexts["That password isn’t right."].waitForExistence(timeout: 15), "Wrong password is refused")
         snapshot("13b-wrong-password")
         field.tap(); field.press(forDuration: 1.0)
         if app.menuItems["Select All"].waitForExistence(timeout: 2) { app.menuItems["Select All"].tap() }
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 20) + newPassword)
         app.buttons["delete.submit"].tap()
-        app.buttons.matching(identifier: "Delete my account").allElementsBoundByIndex.last!.tap()
+        confirmDeletion(app)
         let received = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'DEL-'")).firstMatch
         XCTAssertTrue(received.waitForExistence(timeout: 20), "Sign-in shows the deletion reference")
         snapshot("13c-deletion-received")
@@ -395,5 +412,53 @@ final class FirstFlowUITests: XCTestCase {
         save.tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Saved.'")).firstMatch.waitForExistence(timeout: 20), "Saved")
         snapshot("15c-availability-saved")
+    }
+
+    /// Every tab in Puerto Rico Spanish at the largest accessibility text size: nothing should crop or overlap.
+    /// The screenshots are the evidence; the test fails only if a screen doesn't load.
+    func test9SpanishAtLargestText() {
+        let app = launch(reset: false, extra: ["-AppleLanguages", "(es)", "-AppleLocale", "es_PR",
+                                               "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        ensureSignedIn(app)
+        XCTAssertTrue(app.tabBars.buttons.element(boundBy: 0).waitForExistence(timeout: 30))
+        for (index, name) in ["home", "schedule", "time", "requests", "more"].enumerated() {
+            app.tabBars.buttons.element(boundBy: index).tap()
+            sleep(3)
+            snapshot("16-es-xxxl-\(index)-\(name)")
+            app.swipeUp(); sleep(1)
+            snapshot("16-es-xxxl-\(index)-\(name)-scrolled")
+        }
+        app.buttons["more.availability"].tap()
+        XCTAssertTrue(app.switches["availability.day.1"].waitForExistence(timeout: 20))
+        snapshot("16-es-xxxl-5-availability")
+    }
+
+    /// Apple's accessibility audit (contrast, element descriptions, hit regions, clipped and dynamic text) on each tab.
+    func test10AccessibilityAudit() throws {
+        let app = launch(reset: false)
+        ensureSignedIn(app)
+        XCTAssertTrue(app.tabBars.buttons.element(boundBy: 0).waitForExistence(timeout: 30))
+        final class Found: @unchecked Sendable { var lines: [String] = [] }
+        let found = Found()
+        for (index, name) in ["Home", "Schedule", "Time", "Requests", "More"].enumerated() {
+            app.tabBars.buttons.element(boundBy: index).tap()
+            sleep(3)
+            let bar = app.tabBars.firstMatch.frame, screen = app.windows.firstMatch.frame
+            try app.performAccessibilityAudit { @Sendable issue in
+                // Rows scrolled under the tab bar's material, or on a neighbouring page, are measured through the blur;
+                // they're listed apart so the real findings stand out.
+                if issue.auditType == .contrast, let frame = issue.element?.frame, frame.maxY > bar.minY || !screen.contains(frame) {
+                    found.lines.append("\(name) (under the bar or off screen): \(issue.compactDescription) · \(issue.element?.label ?? "")")
+                    return true
+                }
+                found.lines.append("\(name): \(issue.auditType) · \(issue.compactDescription) · \(issue.element?.identifier ?? "") \(issue.element?.label ?? "")")
+                return true
+            }
+        }
+        let report = XCTAttachment(string: found.lines.joined(separator: "\n"))
+        report.name = "accessibility-audit"
+        report.lifetime = .keepAlways
+        add(report)
+        print("AUDIT-BEGIN\n" + found.lines.joined(separator: "\n") + "\nAUDIT-END")
     }
 }

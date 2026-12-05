@@ -139,7 +139,7 @@ struct RequestsView: View {
             if reduceMotion { filter = value } else { withAnimation(.snappy(duration: 0.28)) { filter = value } }
         } label: {
             HStack(spacing: 6) {
-                title
+                title.lineLimit(1).minimumScaleFactor(0.6) // Never splits a word across lines.
                 if let count, count > 0 {
                     Text("\(count)").font(NV.Font.inter(12, .bold, relativeTo: .caption)).monospacedDigit()
                         .contentTransition(.numericText(value: Double(count)))
@@ -184,7 +184,7 @@ struct RequestsView: View {
                 if index > 0 { RowDivider(inset: NV.Space.inset + 52) }
                 let busy = shifts.working.contains(shift.id)
                 CardRow(leading: { DateKey(iso: shift.date) }, title: Text(verbatim: Format.timeRange(shift.startTime, shift.endTime)),
-                        detail: Text(verbatim: shift.eligible ? Dotted.join([shift.position, shift.location]) : (shift.notice ?? shift.location)), trailing: {
+                        detail: Text(verbatim: shift.eligible ? Dotted.join([shift.position, shift.location]) : (shift.notice ?? shift.location)), stacksTrailing: shift.eligible, trailing: {
                     if shift.eligible {
                         Button { pickUpProblem = nil; pickingUp = shift } label: {
                             ZStack {
@@ -324,10 +324,12 @@ struct DateKey: View {
     @ScaledMetric(relativeTo: .body) private var side: CGFloat = 40
     var body: some View {
         VStack(spacing: 0) {
-            Text(verbatim: Format.monthShort(iso)).font(NV.Font.inter(10.5, .bold, relativeTo: .caption2)).foregroundStyle(NV.Color.grey).tracking(0.4)
+            Text(verbatim: Format.monthShort(iso)).font(NV.Font.inter(10.5, .bold, relativeTo: .caption)).foregroundStyle(NV.Color.greyOnFill)
             Text(verbatim: Format.dayNumber(iso)).font(NV.Font.inter(17, .bold, relativeTo: .headline)).foregroundStyle(NV.Color.ink).monospacedDigit()
         }
-        .frame(width: side, height: side)
+        .fixedSize()
+        .padding(4)
+        .frame(minWidth: side, minHeight: side)
         .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(NV.Color.quiet))
         .accessibilityHidden(true)
     }

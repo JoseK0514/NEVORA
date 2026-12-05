@@ -180,7 +180,7 @@ struct AttentionCard: View {
                         tab = destination(item)
                     } label: {
                         CardRow(leading: { RowGlyph(name: icon(item.kind), tone: item.required ? .warning : nil) },
-                                title: title(item), detail: detail(item), trailing: {
+                                title: title(item), detail: detail(item), stacksTrailing: item.required && item.actionable, trailing: {
                             if item.required && item.actionable { RowAction(title: "Review") }
                             else { Icon("caretRight", size: 14).foregroundStyle(Color(hex: 0xB5BBBF)) }
                         })
