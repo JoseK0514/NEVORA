@@ -101,6 +101,8 @@ public actor APIClient {
 
     public func me() async throws -> Me { try await get("api/mobile/v1/employee/me") }
     public func ownerMe() async throws -> OwnerMe { try await get("api/mobile/v1/owner/me") }
+    public func ownerToday() async throws -> OwnerToday { try await get("api/mobile/v1/owner/today") }
+    public func ownerRequests() async throws -> OwnerRequests { try await get("api/mobile/v1/owner/requests") }
     public func home() async throws -> Home { try await get("api/mobile/v1/employee/home") }
     public func schedule(week: String?) async throws -> ScheduleWeek {
         try await get("api/mobile/v1/employee/schedule/\(week ?? "current")")
@@ -119,6 +121,10 @@ public actor APIClient {
 
     public func sendShiftChange(_ command: ShiftChangeCommand) async throws -> CommandOutcome {
         try await self.command("api/mobile/v1/employee/shift-changes", body: command)
+    }
+
+    public func decide(_ decision: OwnerDecision) async throws -> CommandOutcome {
+        try await command("api/mobile/v1/owner/requests", body: decision)
     }
 
     public func requestTimeOff(_ draft: TimeOffDraft) async throws -> CommandOutcome {
@@ -211,6 +217,14 @@ public actor APIClient {
 
     /// Forgets this phone's token without calling the server (the server already ended the session).
     public func forgetSession() { tokens.clear() }
+
+    /// A public policy. Sent without the session, like the web page: the sign-in screen opens these too.
+    public func legal(_ slug: LegalDocument.Slug) async throws -> LegalDocument {
+        struct Reply: Decodable { let document: LegalDocument }
+        let (data, status) = try await perform("api/mobile/v1/legal/\(slug.rawValue)", method: "GET", body: Optional<String>.none, authorized: false)
+        guard status == 200 else { throw Self.error(status: status, data: data) }
+        do { return try JSONDecoder.nevora.decode(Reply.self, from: data).document } catch { throw APIError.unreadable }
+    }
 
     private func deletion<B: Encodable>(_ path: String, body: B, authorized: Bool) async throws -> DeletionOutcome {
         let (data, status) = try await perform(path, method: "POST", body: body, authorized: authorized)

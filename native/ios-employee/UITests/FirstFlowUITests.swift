@@ -31,7 +31,14 @@ final class FirstFlowUITests: XCTestCase {
         let id = app.textFields["signIn.employeeId"], home = app.tabBars.buttons.element(boundBy: 0) // Any language.
         let appeared = NSPredicate { _, _ in id.exists || home.exists }
         wait(for: [expectation(for: appeared, evaluatedWith: nil)], timeout: 30)
-        if id.exists { signIn(app) } else { home.tap() }
+        if id.exists {
+            signIn(app)
+            XCTAssertTrue(home.waitForExistence(timeout: 30), "Signed in")
+            return
+        }
+        home.tap()
+        // A saved Owner session (three tabs) from an earlier test: these tests need the Employee.
+        if app.tabBars.buttons.count < 5 { signOut(app); signIn(app) }
     }
 
     /// The "Delete your NEVORA account?" dialog: waits until its button can take the tap, and taps again only if the
@@ -146,24 +153,23 @@ final class FirstFlowUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["more.profile"].waitForExistence(timeout: 10))
         snapshot("07-more")
 
-        // Help, the support address, Privacy Policy and Terms of Use are on More, and each public page opens in Safari
-        // with no NEVORA session there.
+        // Help, the support address, Privacy Policy and Terms of Use are on More, and each page opens inside NEVORA
+        // from the same documents the web serves.
         let terms = app.buttons["more.terms"]
         for _ in 0..<4 where !terms.isHittable { app.swipeUp() }
         XCTAssertTrue(terms.isHittable, "Terms of Use is visible at the foot of More")
         XCTAssertTrue(app.buttons["more.privacy"].isHittable, "Privacy Policy is visible at the foot of More")
         XCTAssertTrue(app.buttons["more.emailSupport"].label.contains("support@thevelani.com"), "The support address is printed on More")
         snapshot("07b-more-support-legal")
-        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
-        for (button, expected, shot) in [("more.help", "support@thevelani.com", "07c-safari-support"),
-                                         ("more.privacy", "Privacy Policy", "07d-safari-privacy"),
-                                         ("more.terms", "Terms of Use", "07e-safari-terms")] {
+        for (button, heading, shot) in [("more.help", "Contact support", "07c-legal-support"),
+                                        ("more.privacy", "Who we are", "07d-legal-privacy"),
+                                        ("more.terms", "Using NEVORA", "07e-legal-terms")] {
             app.buttons[button].tap()
-            XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 20), "\(button) opens Safari")
-            let page = safari.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", expected)).firstMatch
-            XCTAssertTrue(page.waitForExistence(timeout: 30), "\(button) shows \(expected) without signing in")
+            let section = app.staticTexts.matching(NSPredicate(format: "label == %@", heading)).firstMatch
+            XCTAssertTrue(section.waitForExistence(timeout: 20), "\(button) shows \(heading) inside the app")
+            XCTAssertFalse(app.staticTexts["This page didn’t load."].exists, "\(button) loaded its document")
             snapshot(shot)
-            app.activate()
+            app.buttons["sheet.close"].tap()
             XCTAssertTrue(app.buttons["more.signOut"].waitForExistence(timeout: 10))
         }
 
@@ -285,7 +291,7 @@ final class FirstFlowUITests: XCTestCase {
         let cancel = app.buttons["shiftChange.CANCEL_CALLOUT"]
         XCTAssertTrue(cancel.waitForExistence(timeout: 15))
         cancel.tap()
-        let confirm = app.buttons.matching(identifier: "Cancel can’t work").allElementsBoundByIndex.last!
+        let confirm = app.buttons.matching(identifier: "Withdraw request").allElementsBoundByIndex.last!
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
         confirm.tap()
         waitForSheetToClose(app, "Detail closed after the server cancelled it")
@@ -394,14 +400,15 @@ final class FirstFlowUITests: XCTestCase {
         password.tap(); password.typeText(env["NEVORA_PASSWORD"]!)
         app.buttons["signIn.submit"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["owner.company"].waitForExistence(timeout: 30), "Owner home")
-        XCTAssertTrue(app.buttons["owner.web.requests"].exists && app.buttons["owner.web.schedule"].exists && app.buttons["owner.web.team"].exists)
+        for _ in 0..<4 where !app.buttons["owner.web.team"].isHittable { app.swipeUp() }
+        XCTAssertTrue(app.buttons["owner.web.schedule"].exists && app.buttons["owner.web.team"].exists)
         XCTAssertFalse(app.tabBars.buttons["Schedule"].exists, "No Employee tabs for an Owner")
         snapshot("14b-owner-home")
 
         app.terminate()
         let relaunched = launch(reset: false)
         XCTAssertTrue(relaunched.descendants(matching: .any)["owner.company"].waitForExistence(timeout: 30), "Owner session survives a relaunch")
-        relaunched.tabBars.buttons.element(boundBy: 1).tap()
+        relaunched.tabBars.buttons.element(boundBy: 2).tap()
         XCTAssertTrue(relaunched.descendants(matching: .any)["more.profile"].waitForExistence(timeout: 10))
         snapshot("14c-owner-more")
         let terms = relaunched.buttons["more.terms"]
@@ -420,6 +427,118 @@ final class FirstFlowUITests: XCTestCase {
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
         confirm.tap()
         XCTAssertTrue(relaunched.textFields["signIn.employeeId"].waitForExistence(timeout: 20), "Owner signed out")
+    }
+
+    /// Posts to the QA backend's native API as a fictional Employee, to put requests in the Owner's queue.
+    private func employeeAPI(_ method: String, _ path: String, token: String?, body: [String: Any?]? = nil) throws -> [String: Any] {
+        var request = URLRequest(url: URL(string: env["NEVORA_ORIGIN"]! + "/api/mobile/v1/" + path)!)
+        request.httpMethod = method
+        if body != nil { request.setValue("application/json", forHTTPHeaderField: "Content-Type") }
+        request.setValue("NEVORA-Native/iOS/1", forHTTPHeaderField: "User-Agent")
+        if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        if let body { request.httpBody = try JSONSerialization.data(withJSONObject: body.mapValues { $0 ?? NSNull() }) }
+        var result: [String: Any] = [:]
+        let done = expectation(description: path)
+        URLSession.shared.dataTask(with: request) { data, _, _ in
+            result = (data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]) ?? [:]
+            done.fulfill()
+        }.resume()
+        wait(for: [done], timeout: 20)
+        return result
+    }
+
+    /// Each ‹ › tap turns exactly one week, straight after the Schedule opens and on every turn after that. A full run
+    /// once saw one › tap scroll the pager to its last week.
+    func test13SchedulePagerTurnsOneWeek() {
+        let app = launch(reset: false)
+        ensureSignedIn(app)
+        XCTAssertTrue(app.buttons["home.shift"].waitForExistence(timeout: 30))
+        app.tabBars.buttons["Schedule"].tap()
+        // Check the week by its name, so the test holds whoever owns which shift after the other tests. "This week" is
+        // part of the current page's combined header ("Back to this week" elsewhere); "Next week" is the list heading,
+        // matched as text because the › button's label is also "Next week". Neighbouring pages are laid out too, so
+        // onScreen() also asks for hittable.
+        let thisWeek = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'This week'")).firstMatch
+        let nextWeek = app.staticTexts["Next week"]
+        XCTAssertTrue(app.buttons["schedule.next"].waitForExistence(timeout: 20))
+        for turn in 1...6 {
+            app.buttons["schedule.next"].tap()
+            XCTAssertTrue(onScreen(nextWeek), "Turn \(turn): › shows next week")
+            app.buttons["schedule.previous"].tap()
+            XCTAssertTrue(onScreen(thisWeek), "Turn \(turn): ‹ shows this week")
+        }
+    }
+
+    /// On screen, not just in the tree: the pager keeps neighbouring weeks laid out.
+    private func onScreen(_ element: XCUIElement, timeout: TimeInterval = 10) -> Bool {
+        let shown = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND hittable == true"), object: element)
+        return XCTWaiter().wait(for: [shown], timeout: timeout) == .completed
+    }
+
+    /// The Owner's Today and Requests: a fictional Employee asks for two days off, the Owner sees them waiting,
+    /// approves one and declines the other with a note, and the queue updates from the server.
+    func test12OwnerTodayAndRequests() throws {
+        let ownerId = env["NEVORA_OWNER_ID"] ?? "QAOWNER", asker = env["NEVORA_PARTNER_ID"] ?? "AUDIT-SWAP"
+        let signedIn = try employeeAPI("POST", "auth/sign-in", token: nil, body: ["employeeId": asker, "password": env["NEVORA_PASSWORD"]!])
+        let token = try XCTUnwrap(signedIn["token"] as? String, "The fictional Employee signed in to the API")
+        let ids = [UUID().uuidString.lowercased(), UUID().uuidString.lowercased()]
+        for (id, (day, note)) in zip(ids, [("2026-12-30", "UI test approve"), ("2026-12-31", "UI test decline")]) {
+            let sent = try employeeAPI("POST", "employee/time-off", token: token, body: [
+                "requestId": id, "startDate": day, "endDate": day, "startTime": nil, "endTime": nil, "note": note])
+            XCTAssertEqual(sent["state"] as? String, "done", "Time off \(day) sent")
+        }
+
+        let app = launch(reset: true)
+        signIn(app, as: ownerId)
+        XCTAssertTrue(app.descendants(matching: .any)["owner.today.working"].waitForExistence(timeout: 30), "Today loaded")
+        XCTAssertTrue(app.descendants(matching: .any)["owner.today.figures"].exists)
+        snapshot("15a-owner-today")
+        if app.descendants(matching: .any)["owner.today.missed"].exists {
+            app.swipeUp()
+            snapshot("15b-owner-today-missed")
+        }
+
+        app.tabBars.buttons.element(boundBy: 1).tap()
+        let card = app.descendants(matching: .any)["owner.requests.timeOff"]
+        XCTAssertTrue(card.waitForExistence(timeout: 20), "Time off waits on the Owner")
+        snapshot("15c-owner-requests")
+        let approveRow = app.descendants(matching: .any)["owner.request.t-\(ids[0])"]
+        XCTAssertTrue(approveRow.waitForExistence(timeout: 10))
+        approveRow.tap()
+        let approve = app.buttons["owner.decision.approve"]
+        XCTAssertTrue(approve.waitForExistence(timeout: 10))
+        snapshot("15d-owner-decision")
+        approve.tap()
+        let confirmApprove = app.buttons.matching(identifier: "Approve").allElementsBoundByIndex.last!
+        XCTAssertTrue(confirmApprove.waitForExistence(timeout: 5))
+        confirmApprove.tap()
+        waitForSheetToClose(app, "Sheet closed after the server approved")
+        XCTAssertTrue(app.descendants(matching: .any)["owner.requests.decided"].waitForExistence(timeout: 10), "Approval confirmed on the list")
+        XCTAssertFalse(approveRow.exists, "The approved request left the queue")
+        snapshot("15e-owner-approved")
+
+        let declineRow = app.descendants(matching: .any)["owner.request.t-\(ids[1])"]
+        XCTAssertTrue(declineRow.waitForExistence(timeout: 10))
+        declineRow.tap()
+        XCTAssertTrue(app.buttons["owner.decision.decline"].waitForExistence(timeout: 10))
+        app.buttons["owner.decision.decline"].tap()
+        let note = app.textFields["owner.decision.note"]
+        XCTAssertTrue(note.waitForExistence(timeout: 5))
+        note.tap(); note.typeText("UI test: we need you that day")
+        snapshot("15f-owner-decline-note")
+        app.buttons["owner.decision.confirmDecline"].tap()
+        let confirmDecline = app.buttons.matching(identifier: "Decline").allElementsBoundByIndex.last!
+        XCTAssertTrue(confirmDecline.waitForExistence(timeout: 5))
+        confirmDecline.tap()
+        waitForSheetToClose(app, "Sheet closed after the server declined")
+        XCTAssertFalse(declineRow.exists, "The declined request left the queue")
+        snapshot("15g-owner-declined")
+
+        let mine = try employeeAPI("GET", "employee/time-off", token: token)
+        let decided = (mine["decided"] as? [[String: Any]]) ?? []
+        XCTAssertTrue(decided.contains { $0["startDate"] as? String == "2026-12-30" && $0["status"] as? String == "APPROVED" }, "The Employee sees the approval")
+        XCTAssertTrue(decided.contains { $0["startDate"] as? String == "2026-12-31" && $0["status"] as? String == "DENIED" && $0["declineNote"] as? String == "UI test: we need you that day" }, "The Employee sees the decline and its note")
+        signOut(app)
     }
 
     /// Time and Availability: the week pager turns both ways, a finished punch gets a fix sent for review and listed under
@@ -445,7 +564,7 @@ final class FirstFlowUITests: XCTestCase {
         snapshot("14c-fix-this-time")
         reason.tap(); reason.typeText("I left at 4:45, the tablet was busy")
         app.buttons["fix.send"].tap()
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Change the start or the end first.'")).firstMatch.waitForExistence(timeout: 5),
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'These are already the recorded times.'")).firstMatch.waitForExistence(timeout: 5),
                       "The same times as recorded aren't sent")
         // Move the end to 4:45 with the compact time picker's wheels.
         let ended = app.datePickers["fix.end"]

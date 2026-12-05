@@ -22,6 +22,14 @@ export const ICONS = {
   checkCircle: ['CheckCircle'], warning: ['WarningCircle'], info: ['Info'], refresh: ['ArrowClockwise'], offline: ['WifiSlash'],
   location: ['MapPin'], position: ['Briefcase'], lead: ['Medal'], hourglass: ['Hourglass'], signOut: ['SignOut'], trash: ['Trash'],
   external: ['ArrowSquareOut'], lock: ['LockSimple'], eye: ['Eye'], eyeSlash: ['EyeSlash'], timer: ['Timer'], prohibit: ['Prohibit'],
+  briefcase: ['Briefcase'], mail: ['Envelope'],
+};
+
+// A notice's mark sits in a tinted circle, so it is Phosphor's duotone cut (DESIGN.MD premium pass, "Icons in
+// circles"): one glyph per meaning. Written as "<asset>.duo"; the 20% layer keeps its opacity in the template image.
+export const MARKS = {
+  info: 'Info', warning: 'Warning', stop: 'WarningCircle', wait: 'HourglassMedium', lock: 'LockSimple',
+  offline: 'WifiSlash', help: 'Question', privacy: 'ShieldCheck', check: 'CheckCircle', mail: 'Envelope',
 };
 
 function paths(name, weight) {
@@ -30,7 +38,8 @@ function paths(name, weight) {
   if (start < 0) throw Error(`${name} has no ${weight} weight`);
   const end = source.indexOf('\n  ]', start);
   const block = source.slice(start, end);
-  const found = [...block.matchAll(/"path",\s*\{\s*d:\s*"([^"]+)"/g)].map(m => m[1]);
+  const found = [...block.matchAll(/"path",\s*\{\s*d:\s*"([^"]+)"(?:,\s*opacity:\s*"([^"]+)")?/g)]
+    .map(m => (m[2] ? `<path d="${m[1]}" opacity="${m[2]}"/>` : `<path d="${m[1]}"/>`));
   if (!found.length) throw Error(`${name} ${weight}: no path data`);
   return found;
 }
@@ -38,7 +47,7 @@ function paths(name, weight) {
 function imageset(asset, name, weight) {
   const dir = join(out, `${asset}.imageset`);
   mkdirSync(dir, {recursive: true});
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="24" height="24">${paths(name, weight).map(d => `<path d="${d}"/>`).join('')}</svg>\n`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="24" height="24">${paths(name, weight).join('')}</svg>\n`;
   writeFileSync(join(dir, `${asset}.svg`), svg);
   writeFileSync(join(dir, 'Contents.json'), JSON.stringify({
     images: [{filename: `${asset}.svg`, idiom: 'universal'}],
@@ -54,4 +63,5 @@ for (const [asset, [name, withFill]] of Object.entries(ICONS)) {
   imageset(asset, name, 'bold');
   if (withFill) imageset(`${asset}.fill`, name, 'fill');
 }
-console.log(`Wrote ${Object.keys(ICONS).length} Phosphor icons to ${out}`);
+for (const [asset, name] of Object.entries(MARKS)) imageset(`${asset}.duo`, name, 'duotone');
+console.log(`Wrote ${Object.keys(ICONS).length} Phosphor icons and ${Object.keys(MARKS).length} duotone marks to ${out}`);

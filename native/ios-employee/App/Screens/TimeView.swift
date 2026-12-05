@@ -18,6 +18,7 @@ struct TimeView: View {
                 HeroScreen(refresh: { await store.start() }) {
                     HeroTopBar()
                     HeroTitle(title: Text("Time"), sub: Text(verbatim: " ")).padding(.top, 10)
+                    WeekCardPlaceholder().padding(.top, 16)
                 } content: {
                     if let error = store.now.error { ScheduleProblem(error: error) { await store.start() } } else { WeekSkeleton() }
                 }
@@ -68,6 +69,23 @@ struct TimeView: View {
     }
 }
 
+/// The week card's footprint while the first week loads, so the page below doesn't move when it arrives.
+struct WeekCardPlaceholder: View {
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 6) {
+                Capsule().fill(.white.opacity(0.22)).frame(width: 110, height: 13)
+                Capsule().fill(.white.opacity(0.14)).frame(width: 64, height: 10)
+            }
+            Spacer()
+            Color.clear.frame(width: NV.target, height: NV.target)
+        }
+        .padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 10)
+        .heroGlass(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .accessibilityHidden(true)
+    }
+}
+
 /// What a fix is for: a recorded punch, or time that was never recorded.
 enum CorrectionTarget: Identifiable, Hashable {
     case entry(HoursEntry)
@@ -112,7 +130,7 @@ struct TimeWeekPage: View {
             }
             if isThisWeek && visible { FixesCard(store: store, open: open).arrive(3) }
         }
-        .task { if state == .idle { await store.show(weekStart) } }
+        .task { await store.ensure(weekStart) }
     }
 
     private func summary(_ week: HoursWeek) -> Text {

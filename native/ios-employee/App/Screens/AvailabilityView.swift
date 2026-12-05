@@ -105,7 +105,7 @@ struct AvailabilityView: View {
     @ViewBuilder private func status(_ read: Availability) -> some View {
         HStack(spacing: 8) {
             if mode == .usual {
-                Text("Your usual hours apply to every week you don’t set on its own.").font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2)
+                Text("Your usual hours apply to any week you don’t set separately.").font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2)
             } else if read.locked {
                 StatusChip(text: "Closed", tone: .stop)
                 Text("This week can’t change now. Ask your manager.").font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2)
@@ -130,7 +130,7 @@ struct AvailabilityView: View {
             Button { if draft.isEmpty { confirmEmpty = true } else { Task { await save(confirmEmpty: false) } } } label: {
                 CommandLabel(phase: phase) { Text("Save availability") }
             }
-            .buttonStyle(PrimaryButtonStyle(busy: phase == .busy))
+            .buttonStyle(PrimaryButtonStyle(busy: phase != .idle))
             .disabled(!changed || problem != nil || phase != .idle)
             .accessibilityIdentifier("availability.save")
         }
@@ -154,7 +154,7 @@ struct AvailabilityView: View {
             loadedBasis = nil
             adopt()
         case .success(.refused(let reason)):
-            message = (.warning, reason == "locked" ? "This week closed before you saved. Ask your manager." : reason == "disabled" ? "Availability is turned off for your workplace." : "You can’t change these hours.")
+            message = (.warning, reason == "locked" ? "This week closed before you saved. Ask your manager." : reason == "disabled" ? "Availability is turned off at your workplace." : "You can’t change these hours.")
         case .success(.unknown):
             message = (.warning, "NEVORA didn’t confirm the save yet. Pull to refresh before saving again.")
         case .failure(.offline):

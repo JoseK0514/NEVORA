@@ -136,7 +136,7 @@ struct WeekPage: View {
                 WeekSkeleton()
             }
         }
-        .task { if state == .idle { await store.show(weekStart) } }
+        .task { await store.ensure(weekStart) }
     }
 
     private func summary(_ week: ScheduleWeek) -> Text {
@@ -209,7 +209,7 @@ struct WeekPage: View {
                     })
                 } else if confirmed {
                     CardRow(leading: { RowGlyph(name: "checkCircle", tone: .success) }, title: Text("Confirmed"),
-                            detail: Text("Your manager can see you’ve checked this week."), trailing: { EmptyView() })
+                            detail: Text("Your manager can see you confirmed this week."), trailing: { EmptyView() })
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier(visible ? "schedule.confirmed" : "")
                         .transition(.opacity)
@@ -283,7 +283,7 @@ struct DayList: View {
                         if let open, row.openable {
                             Button { open(shift) } label: { row }
                                 .buttonStyle(RowPressStyle())
-                                .accessibilityHint(Text("Can’t work or swap"))
+                                .accessibilityHint(Text("Opens Swap and Can’t work"))
                                 .accessibilityIdentifier("schedule.shift.\(shift.id)")
                         } else { row }
                     }
@@ -341,7 +341,7 @@ struct ShiftRow: View {
                 if callout { StatusChip(text: "Can’t work approved", tone: .done).padding(.top, 4) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if openable { Icon("caretRight", size: 14).foregroundStyle(Color(hex: 0xB5BBBF)) }
+            if openable { Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron) }
         }
         .contentShape(Rectangle())
         .padding(.horizontal, NV.Space.inset).padding(.vertical, 10)
@@ -360,9 +360,10 @@ struct ShiftRow: View {
         }
     }
 
+    /// A word in the row's colour, no tint behind it (DESIGN.MD: no tint behind words).
     private func chip(_ text: LocalizedStringKey, ink: Color, fill: Color) -> some View {
-        Text(text).font(NV.Font.inter(12, .semibold, relativeTo: .caption)).foregroundStyle(ink)
-            .padding(.horizontal, 8).frame(minHeight: 22).background(Capsule().fill(fill))
+        Text(text).font(NV.Font.inter(12.5, .semibold, relativeTo: .caption)).foregroundStyle(ink)
+            .frame(minHeight: 22)
     }
 }
 

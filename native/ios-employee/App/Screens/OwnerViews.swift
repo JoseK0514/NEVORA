@@ -1,21 +1,34 @@
 import SwiftUI
 import NevoraEmployeeKit
 
-enum OwnerTab: Hashable { case home, more }
+enum OwnerTab: Hashable, CaseIterable { case home, requests, more }
 
-/// Owner tabs: Home and More. Owner tools join Home as they are confirmed; until then the web has them.
+/// Owner tabs: Home (Today), Requests and More. Schedule and Team stay on NEVORA on the web for now.
 struct OwnerTabs: View {
     let owner: OwnerMe
+    @Environment(AppModel.self) private var app
     @State private var tab: OwnerTab = .home
+    @State private var store: OwnerStore?
+    @State private var turn = PageTurn()
 
     var body: some View {
         TabView(selection: $tab) {
-            NavigationStack { OwnerHomeView(owner: owner, tab: $tab) }
+            NavigationStack { if let store { OwnerHomeView(owner: owner, store: store, tab: $tab) } }
                 .tabItem { tabLabel("Home", icon: "house", selected: tab == .home) }
                 .tag(OwnerTab.home)
+            NavigationStack { if let store { OwnerRequestsView(store: store) } }
+                .tabItem { tabLabel("Requests", icon: "requests", selected: tab == .requests) }
+                .badge(store?.requests.value?.waitingCount ?? 0)
+                .tag(OwnerTab.requests)
             NavigationStack { OwnerMoreView(owner: owner) }
                 .tabItem { tabLabel("More", icon: "more", selected: tab == .more) }
                 .tag(OwnerTab.more)
+        }
+        .onAppear { if store == nil { store = OwnerStore(app: app) } }
+        .environment(\.pageTurn, turn)
+        .onChange(of: tab) { old, new in
+            let order = OwnerTab.allCases
+            turn = PageTurn(count: turn.count + 1, forward: (order.firstIndex(of: new) ?? 0) > (order.firstIndex(of: old) ?? 0), at: .now)
         }
     }
 
@@ -24,23 +37,107 @@ struct OwnerTabs: View {
     }
 }
 
-/// Owner Home: the company at a glance, then the management pages on NEVORA on the web. Every page opens in Safari,
-/// where the web's own sign-in and Owner permissions apply.
+/// Owner Home: Today at a glance (who is working, who missed a clock-in, what waits on you), then the company and the
+/// pages that stay on NEVORA on the web. Today is read-only; punches stay on the Clocker.
 struct OwnerHomeView: View {
     let owner: OwnerMe
+    let store: OwnerStore
     @Binding var tab: OwnerTab
     @Environment(AppModel.self) private var app
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        HeroScreen(refresh: { await app.confirm() }) {
+        HeroScreen(refresh: refresh) {
             HeroTopBar(initials: initials) { tab = .more }
             HeroTitle(eyebrow: Text(verbatim: Format.longDay(Format.today(in: owner.profile.timeZone))),
                       title: Text("Hi, \(owner.employee.firstName)"), sub: Text(verbatim: owner.profile.workspace))
                 .padding(.top, 14).arrive(0)
+            HeroFigures(figures: figures).padding(.top, 18).arrive(1)
+                .accessibilityIdentifier("owner.today.figures")
         } content: {
-            company.arrive(1)
-            manage.arrive(2)
+            today.arrive(1)
+            company.arrive(2)
+            manage.arrive(3)
+        }
+        .task { await refresh(initial: true) }
+    }
+
+    private func refresh() async { await refresh(initial: false) }
+    private func refresh(initial: Bool) async {
+        if initial && store.today.value != nil { return }
+        async let t: Void = store.loadToday()
+        async let r: Void = store.loadRequests()
+        if !initial { await app.confirm() }
+        _ = await (t, r)
+    }
+
+    private var figures: [HeroFigure] {
+        let t = store.today.value
+        return [
+            HeroFigure(id: "working", label: Text("Clocked in"), value: t.map { Text(verbatim: "\($0.counts.clockedIn)") }),
+            HeroFigure(id: "missed", label: Text("Not clocked in"), value: t.map { Text(verbatim: "\($0.missed.count)") }),
+            HeroFigure(id: "waiting", label: Text("Requests"), value: store.requests.value.map { Text(verbatim: "\($0.waitingCount)") }) { tab = .requests },
+        ]
+    }
+
+    @ViewBuilder private var today: some View {
+        if let t = store.today.value {
+            if let error = store.today.error {
+                StatePanel(tone: error == .offline ? .info : .warning, icon: error == .offline ? "offline" : nil,
+                           title: Text(error == .offline ? "You’re offline." : "Today didn’t refresh."),
+                           message: Text("You’re seeing what loaded earlier."), actionTitle: "Try again") { await store.loadToday() }
+            }
+            if t.clockerRegistered == false {
+                Notice(tone: .info, icon: "clock", text: Text("No Clocker is set up yet, so punches won’t show here. Set it up on the web."))
+            }
+            if !t.missed.isEmpty {
+                VStack(alignment: .leading, spacing: 0) {
+                    CardHeader(title: Text("Not clocked in")) { CountPill(count: t.missed.count) }
+                    ForEach(Array(t.missed.enumerated()), id: \.element.id) { index, shift in
+                        if index > 0 { RowDivider(inset: NV.Space.inset + 48) }
+                        CardRow(leading: { RowGlyph(name: "warning", tone: .warning) }, title: Text(verbatim: shift.employeeName),
+                                detail: Text("Shift started \(Format.clock(shift.startAt, timeZone: t.timeZone)) · \(shift.locationName)"), trailing: { EmptyView() })
+                            .accessibilityElement(children: .combine)
+                    }
+                }
+                .card(padding: 0)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("owner.today.missed")
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                CardHeader(title: Text("Clocked in now")) { if !t.working.isEmpty { CountPill(count: t.working.count) } }
+                let unscheduled = max(0, t.counts.clockedIn - t.working.count)
+                if t.working.isEmpty && unscheduled == 0 {
+                    Text(t.shifts.isEmpty ? "No shifts are scheduled today." : "No one is clocked in right now.")
+                        .font(NV.Font.bodySmall).foregroundStyle(NV.Color.grey)
+                        .padding(.horizontal, NV.Space.inset).padding(.bottom, 16)
+                }
+                ForEach(Array(t.working.enumerated()), id: \.element.id) { index, shift in
+                    if index > 0 { RowDivider(inset: NV.Space.inset + 48) }
+                    CardRow(leading: { RowGlyph(name: "clock", tone: .success) }, title: Text(verbatim: shift.employeeName),
+                            detail: Text(verbatim: Dotted.join([shift.firstClockInAt.map { String(localized: "Since \(Format.clock($0, timeZone: t.timeZone))") }, shift.locationName])),
+                            trailing: { if shift.status == "on_break" { StatusChip(text: "On break", tone: .wait) } })
+                        .accessibilityElement(children: .combine)
+                }
+                if unscheduled > 0 {
+                    if !t.working.isEmpty { RowDivider(inset: NV.Space.inset) }
+                    Text(unscheduled == 1 ? "1 more person is clocked in without a shift today." : "\(unscheduled) more people are clocked in without a shift today.")
+                        .font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2)
+                        .padding(.horizontal, NV.Space.inset).padding(.vertical, 14)
+                        .accessibilityIdentifier("owner.today.unscheduled")
+                }
+            }
+            .card(padding: 0)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("owner.today.working")
+            FreshnessLine(updated: t.observedAt, offline: store.today.error == .offline).frame(maxWidth: .infinity)
+        } else if let error = store.today.error {
+            StatePanel(tone: error == .offline ? .info : .warning, icon: error == .offline ? "offline" : nil,
+                       title: Text(error == .offline ? "You’re offline." : "Today didn’t load."),
+                       message: Text(error == .offline ? "Connect to see who’s clocked in." : "Try again in a moment."),
+                       actionTitle: "Try again") { await store.loadToday() }
+        } else {
+            RowsSkeleton(rows: 3)
         }
     }
 
@@ -50,7 +147,7 @@ struct OwnerHomeView: View {
         VStack(alignment: .leading, spacing: 0) {
             CardHeader(title: Text("Your company"))
             CardRow(leading: { RowGlyph(name: "briefcase") }, title: Text(verbatim: owner.profile.workspace),
-                    detail: Text("Owner · \(owner.profile.locations.count) locations"), trailing: { EmptyView() })
+                    detail: owner.profile.locations.count == 1 ? Text("Owner · 1 location") : Text("Owner · \(owner.profile.locations.count) locations"), trailing: { EmptyView() })
             if !owner.profile.locations.isEmpty {
                 RowDivider(inset: NV.Space.inset + 48)
                 CardRow(leading: { RowGlyph(name: "location") }, title: Text("Locations"),
@@ -64,11 +161,9 @@ struct OwnerHomeView: View {
     private var manage: some View {
         VStack(alignment: .leading, spacing: 0) {
             CardHeader(title: Text("Manage on the web"))
-            Text("Approvals, schedules and your team are on NEVORA on the web for now. Each opens in Safari.")
+            Text("For now, manage schedules and your team on the web. Each opens in Safari.")
                 .font(NV.Font.bodySmall).foregroundStyle(NV.Color.grey)
                 .padding(.horizontal, NV.Space.inset).padding(.bottom, 6)
-            webRow("Requests to review", detail: "Time off, swaps and time fixes", icon: "requests", path: "/app/requests/hub", id: "owner.web.requests")
-            RowDivider(inset: NV.Space.inset + 48)
             webRow("Schedule", detail: "Build and publish the week", icon: "calendar", path: "/app/schedule", id: "owner.web.schedule")
             RowDivider(inset: NV.Space.inset + 48)
             webRow("Team", detail: "People, roles and locations", icon: "profile", path: "/app/employees", id: "owner.web.team")
@@ -79,7 +174,7 @@ struct OwnerHomeView: View {
     private func webRow(_ title: LocalizedStringKey, detail: LocalizedStringKey, icon: String, path: String, id: String) -> some View {
         Button { openURL(app.client.origin.endpoint(path)) } label: {
             CardRow(leading: { RowGlyph(name: icon) }, title: Text(title), detail: Text(detail), trailing: {
-                Icon("external", size: 15).foregroundStyle(Color(hex: 0xB5BBBF))
+                Icon("external", size: 15).foregroundStyle(NV.Color.chevron)
             })
         }
         .buttonStyle(RowPressStyle())

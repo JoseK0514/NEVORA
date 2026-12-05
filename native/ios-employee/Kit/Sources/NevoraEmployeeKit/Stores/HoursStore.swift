@@ -27,12 +27,21 @@ public final class HoursStore {
 
     public func week(_ start: String) -> Loadable<HoursWeek> { weeks[start] ?? .idle }
 
+    /// The app starts Time ahead of its first visit; a visit that comes while that's still running waits for it.
+    private var starting: Task<Void, Never>?
+
     public func start() async {
-        async let a: Void = loadNow()
-        async let b: Void = loadCorrections()
-        _ = await (a, b)
-        if selectedWeek == nil { selectedWeek = currentWeekStart }
-        if let selectedWeek { await show(selectedWeek) }
+        if let starting { return await starting.value }
+        let task = Task {
+            async let a: Void = loadNow()
+            async let b: Void = loadCorrections()
+            _ = await (a, b)
+            if selectedWeek == nil { selectedWeek = currentWeekStart }
+            if let selectedWeek { await show(selectedWeek) }
+        }
+        starting = task
+        await task.value
+        starting = nil
     }
 
     public func refresh() async {
@@ -42,11 +51,18 @@ public final class HoursStore {
         if let selectedWeek { await load(selectedWeek) }
     }
 
+    /// Loads a week a page needs without selecting it. The pager lays out neighbouring pages before they are on screen,
+    /// so a page that selected itself here would turn the pager to it, and its neighbour would do the same.
+    public func ensure(_ start: String) async {
+        guard weeks[start] == nil else { return }
+        await load(start)
+    }
+
     public func show(_ start: String) async {
         selectedWeek = start
         await load(start)
         for offset in [-1, 1] {
-            guard let n = CalendarMath.addWeeks(offset, to: start), pages.contains(n), weeks[n]?.value == nil else { continue }
+            guard let n = CalendarMath.addWeeks(offset, to: start), pages.contains(n), weeks[n]?.value == nil, weeks[n]?.isLoading != true else { continue }
             Task { await load(n) }
         }
     }

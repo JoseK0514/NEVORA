@@ -38,6 +38,13 @@ public final class ScheduleStore {
         await load(selectedWeek)
     }
 
+    /// Loads a week a page needs without selecting it. The pager lays out neighbouring pages before they are on screen,
+    /// so a page that selected itself here would turn the pager to it, and its neighbour would do the same.
+    public func ensure(_ start: String) async {
+        guard weeks[start] == nil else { return }
+        await load(start)
+    }
+
     /// Weeks with a confirm in flight, so the button can't send twice.
     public private(set) var confirming: Set<String> = []
 
@@ -63,7 +70,8 @@ public final class ScheduleStore {
 
     func prefetch(around start: String) {
         for offset in [-1, 1] {
-            guard let neighbour = CalendarMath.addWeeks(offset, to: start), weeks[neighbour]?.value == nil else { continue }
+            guard let neighbour = CalendarMath.addWeeks(offset, to: start), weeks[neighbour]?.value == nil,
+                  weeks[neighbour]?.isLoading != true else { continue }
             Task { await load(neighbour) }
         }
     }

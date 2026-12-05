@@ -99,8 +99,8 @@ struct NextShiftCard: View {
                 if live {
                     LiveChip()
                 } else if let shift, let when = Format.relativeDay(shift.date, timeZone: home.timeZone) {
-                    Text(when).font(NV.Font.caption).foregroundStyle(NV.Color.teal)
-                        .padding(.horizontal, 10).frame(minHeight: 24).background(Capsule().fill(NV.Color.teal50))
+                    Text(when).font(NV.Font.inter(12.5, .semibold, relativeTo: .caption)).foregroundStyle(NV.Color.teal)
+                        .frame(minHeight: 24)
                 }
             }
             VStack(alignment: .leading, spacing: 16) {
@@ -141,7 +141,7 @@ struct NextShiftCard: View {
     }
 }
 
-/// Green "Now" chip with a slow pulse (none under Reduce Motion).
+/// "Now": a live green dot with a slow pulse and the word in ink2, no pill (DESIGN.MD status rule). No pulse under Reduce Motion.
 struct LiveChip: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pulse = false
@@ -149,9 +149,9 @@ struct LiveChip: View {
         HStack(spacing: 6) {
             Circle().fill(NV.Color.green).frame(width: 7, height: 7)
                 .overlay(Circle().stroke(NV.Color.green.opacity(0.35), lineWidth: 5).scaleEffect(pulse ? 1.7 : 0.8).opacity(pulse ? 0 : 1))
-            Text("Now").font(NV.Font.caption).foregroundStyle(NV.Color.green)
+            Text("Now").font(NV.Font.inter(12.5, .semibold, relativeTo: .caption)).foregroundStyle(NV.Color.ink2)
         }
-        .padding(.horizontal, 10).frame(minHeight: 24).background(Capsule().fill(NV.Color.green50))
+        .frame(minHeight: 24)
         .onAppear { if !reduceMotion { withAnimation(.easeOut(duration: 1.6).repeatForever(autoreverses: false)) { pulse = true } } }
     }
 }
@@ -165,7 +165,7 @@ struct AttentionCard: View {
     var body: some View {
         if home.attention.isEmpty {
             if home.allSet {
-                CardRow(leading: { RowGlyph(name: "checkCircle", tone: .success) }, title: Text("You’re all set"),
+                CardRow(leading: { RowGlyph(name: "checkCircle", tone: .success) }, title: Text("You’re all caught up"),
                         detail: Text("Nothing needs you right now."), trailing: { EmptyView() })
                     .card(padding: 0)
                     .accessibilityElement(children: .combine)
@@ -182,7 +182,7 @@ struct AttentionCard: View {
                         CardRow(leading: { RowGlyph(name: icon(item.kind), tone: item.required ? .warning : nil) },
                                 title: title(item), detail: detail(item), stacksTrailing: item.required && item.actionable, trailing: {
                             if item.required && item.actionable { RowAction(title: "Review") }
-                            else { Icon("caretRight", size: 14).foregroundStyle(Color(hex: 0xB5BBBF)) }
+                            else { Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron) }
                         })
                     }
                     .buttonStyle(RowPressStyle())
@@ -247,7 +247,7 @@ struct QuickActions: View {
                     if index > 0 { RowDivider(inset: NV.Space.inset + 48) }
                     Button { go(item) } label: {
                         CardRow(leading: { RowGlyph(name: item.icon, tone: .info) }, title: Text(item.title), trailing: {
-                            Icon("caretRight", size: 14).foregroundStyle(Color(hex: 0xB5BBBF))
+                            Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
                         })
                     }
                     .buttonStyle(RowPressStyle())

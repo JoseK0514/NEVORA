@@ -19,12 +19,14 @@ struct SignInView: View {
 
     enum Field: Hashable { case id, password }
 
+    /// What happened (the title), then what to do (the detail), and at most one way on.
     struct Message: Equatable {
         let text: LocalizedStringKey
+        var detail: LocalizedStringKey? = nil
         let tone: StatusChip.Tone
         var webPath: String?
         var webLabel: LocalizedStringKey?
-        static func == (a: Message, b: Message) -> Bool { a.webPath == b.webPath && "\(a.text)" == "\(b.text)" }
+        static func == (a: Message, b: Message) -> Bool { a.webPath == b.webPath && "\(a.text)" == "\(b.text)" && "\(String(describing: a.detail))" == "\(String(describing: b.detail))" }
     }
 
     @State private var headerHeight: CGFloat = 0
@@ -52,9 +54,9 @@ struct SignInView: View {
         .animation(reduceMotion ? .easeOut(duration: 0.15) : Motion.arrive, value: message?.webPath ?? message.map { "\($0.text)" })
         .background(NV.Color.canvas.ignoresSafeArea())
         .onAppear {
-            if reason == .sessionEnded { message = Message(text: "You were signed out to keep your account safe. Sign in to continue.", tone: .wait); messageFocused = true }
+            if reason == .sessionEnded { message = Message(text: "You’re signed out", detail: "Sign in again to continue.", tone: .wait); messageFocused = true }
             if case .accountDeletion(let request) = reason {
-                message = Message(text: "We received your request to delete your account. Your reference is \(request.reference). Quote it to support@thevelani.com if you have questions.", tone: .done)
+                message = Message(text: "Account deletion requested", detail: "You’re signed out on every device. Reference \(request.reference)", tone: .done)
                 messageFocused = true
             }
         }
@@ -91,6 +93,7 @@ struct SignInView: View {
                     .focused($focus, equals: .id)
                     .onSubmit { focus = .password }
                     .accessibilityLabel(Text("Employee ID"))
+                    .accessibilityHint(fieldError == .id ? Text("Enter your Employee ID") : Text(verbatim: ""))
                     .accessibilityIdentifier("signIn.employeeId")
             }
             FieldBox(label: "Password", error: fieldError == .password ? "Enter your password" : nil) {
@@ -105,13 +108,13 @@ struct SignInView: View {
                     .focused($focus, equals: .password)
                     .onSubmit(submit)
                     .accessibilityLabel(Text("Password"))
+                    .accessibilityHint(fieldError == .password ? Text("Enter your password") : Text(verbatim: ""))
                     .accessibilityIdentifier("signIn.password")
                     Button { showPassword.toggle() } label: {
                         Icon(showPassword ? "eyeSlash" : "eye", size: 20).foregroundStyle(NV.Color.grey)
                             .frame(width: NV.target, height: NV.target)
                     }
-                    .accessibilityLabel(Text("Show password"))
-                    .accessibilityValue(Text(showPassword ? "On" : "Off"))
+                    .accessibilityLabel(showPassword ? Text("Hide password") : Text("Show password"))
                 }
             }
             Button(action: submit) {
@@ -141,7 +144,11 @@ struct SignInView: View {
 
     private func submit() {
         fieldError = employeeId.trimmingCharacters(in: .whitespaces).isEmpty ? .id : password.isEmpty ? .password : nil
-        if let fieldError { focus = fieldError; return }
+        if let fieldError {
+            focus = fieldError
+            UIAccessibility.post(notification: .announcement, argument: fieldError == .id ? String(localized: "Enter your Employee ID") : String(localized: "Enter your password"))
+            return
+        }
         working = true
         message = nil
         focus = nil
@@ -151,11 +158,11 @@ struct SignInView: View {
             switch outcome {
             case .signedIn: password = ""
             case .invalid: show(Message(text: "Employee ID or password is incorrect.", tone: .stop))
-            case .busy: show(Message(text: "Too many attempts. For your safety, sign-in is paused for 15 minutes. If you forgot your password, you can reset it now.", tone: .wait, webPath: "/forgot-access", webLabel: "Reset password"))
-            case .deleting: show(Message(text: "This account is being deleted, so it can’t be used to sign in. Email support@thevelani.com with your deletion reference if you have questions.", tone: .stop))
-            case .passwordSetupRequired: show(Message(text: "Set your new password on the web first, then sign in here.", tone: .info, webPath: "/login", webLabel: "Open NEVORA on the web"))
-            case .roleUnsupported: show(Message(text: "The NEVORA iPhone app is for owners and employees. Managers use NEVORA on the web.", tone: .info, webPath: "/login", webLabel: "Open NEVORA on the web"))
-            case nil: show(Message(text: "Sign-in didn’t go through. Check your connection, then try again.", tone: .wait))
+            case .busy: show(Message(text: "Too many attempts", detail: "Try again in 15 minutes, or reset your password.", tone: .wait, webPath: "/forgot-access", webLabel: "Reset password"))
+            case .deleting: show(Message(text: "This account is being deleted", detail: "It can’t sign in. For help, email support@thevelani.com with your reference.", tone: .stop))
+            case .passwordSetupRequired: show(Message(text: "Set your password on the web first", detail: "Then sign in here.", tone: .info, webPath: "/login", webLabel: "Open NEVORA on the web"))
+            case .roleUnsupported: show(Message(text: "Managers use NEVORA on the web", detail: "This app is for owners and employees.", tone: .info, webPath: "/login", webLabel: "Open NEVORA on the web"))
+            case nil: show(Message(text: "Sign-in didn’t go through", detail: "Check your connection and try again.", tone: .wait))
             }
         }
     }
@@ -173,30 +180,30 @@ struct SignInView: View {
     }
 }
 
+/// A sign-in message as the kit's note: the mark, what happened, what to do. No tint behind the words; a hairline
+/// sets it apart from the fields below.
 struct MessageBanner: View {
     let message: SignInView.Message
     var open: (String) -> Void
     var body: some View {
         let tone: Tone = switch message.tone { case .stop: .problem; case .wait: .warning; case .done: .success; case .info: .info }
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .top, spacing: 10) {
-                Icon(message.tone == .wait && message.webPath == nil ? "lock" : tone.icon, size: 16).foregroundStyle(tone.ink)
-                    .frame(width: 28, height: 28).background(Circle().fill(.white.opacity(0.7)))
-                Text(message.text).font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink).fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 4)
-            }
+        VStack(alignment: .leading, spacing: 4) {
+            Note(tone: tone, glyph: message.tone == .wait && message.webPath == nil && message.detail == nil ? "lock" : nil,
+                 title: Text(message.text), detail: message.detail.map { Text($0) })
             if let path = message.webPath, let label = message.webLabel {
+                // Reset password stays in the app (›); NEVORA on the web leaves it (the external arrow).
+                let staysInApp = path == "/forgot-access"
                 Button { open(path) } label: {
-                    HStack(spacing: 6) { Text(label); Icon("external", size: 14) }
+                    HStack(spacing: 5) { Text(label); Icon(staysInApp ? "caretRight" : "external", size: 13) }
                 }
                 .font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.teal)
                 .frame(minHeight: NV.target)
-                .padding(.leading, 38)
+                .padding(.leading, 48)
+                .accessibilityHint(staysInApp ? Text("") : Text("Opens in Safari"))
             }
+            Rectangle().fill(NV.Color.line).frame(height: 1).padding(.top, 8).accessibilityHidden(true)
         }
-        .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(tone.fill, in: RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }

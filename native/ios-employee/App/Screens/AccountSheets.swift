@@ -99,7 +99,7 @@ struct ForgotPasswordView: View {
         } catch APIError.offline {
             show(String(localized: "You’re offline. Connect, then try again."))
         } catch {
-            show(String(localized: "The email couldn’t be requested. Try again in a moment."))
+            show(String(localized: "We couldn’t send the email. Try again in a moment."))
         }
     }
 
@@ -108,7 +108,7 @@ struct ForgotPasswordView: View {
     private var paste: some View {
         VStack(alignment: .leading, spacing: 16) {
             InsetNote(icon: "mail", title: Text("If the details match an active account, we’ve sent a link."),
-                      detail: Text("It works for 15 minutes. Check your spam folder too.")).card(padding: 0)
+                      detail: Text("The link works for 15 minutes. Check your spam folder too.")).card(padding: 0)
             VStack(alignment: .leading, spacing: 14) {
                 Text("In the email, press and hold the link, choose Copy Link, then come back and paste it here.")
                     .font(NV.Font.body).foregroundStyle(NV.Color.ink).fixedSize(horizontal: false, vertical: true)
@@ -264,7 +264,8 @@ struct DeleteAccountView: View {
         SheetScaffold(title: Text("Delete my account"), close: { dismiss() }) {
             if let status = status.value {
                 if let open = status.request {
-                    InsetNote(icon: "info", title: Text("Your deletion request is open."), detail: Text("Reference \(open.reference). Quote it to support@thevelani.com.")).card(padding: 0)
+                    InsetNote(icon: "check", tone: .success, title: Text("Account deletion requested"),
+                              detail: Text("Quote reference \(open.reference) when you email support@thevelani.com.")).card(padding: 0)
                 } else if !status.enabled {
                     support
                 } else {
@@ -365,9 +366,9 @@ struct DeleteAccountView: View {
         switch await app.deleteAccount(password: password) {
         case .received: password = "" // The app is now on sign-in with the reference.
         case .wrongPassword: show(String(localized: "That password isn’t right."))
-        case .busy: show(String(localized: "Too many attempts. For your safety, this is paused for 15 minutes."))
-        case .unavailable(let reason?) where reason == "LAST_OWNER": show(String(localized: "Your company needs another owner first. Email support@thevelani.com."))
-        case .unavailable: show(String(localized: "Account deletion isn’t available here right now. Email support@thevelani.com."))
+        case .busy: show(String(localized: "Too many attempts. Try again in 15 minutes."))
+        case .unavailable(let reason?) where reason == "LAST_OWNER": show(String(localized: "Your company needs another Owner before you can delete this account. Email support@thevelani.com."))
+        case .unavailable: show(String(localized: "You can’t delete your account in the app right now. Email support@thevelani.com."))
         case .unknown: show(String(localized: "We couldn’t confirm your request. Try again: it won’t be sent twice."))
         }
     }

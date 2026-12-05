@@ -122,6 +122,7 @@ struct AccountSections: View {
     @State private var signingOut = false
     @State private var deleting = false
     @State private var copied = false
+    @State private var reading: LegalDocument.Slug?
 
     /// The address on the public Support page (src/lib/legal/policies.ts SUPPORT_EMAIL).
     static let supportEmail = "support@thevelani.com"
@@ -153,27 +154,27 @@ struct AccountSections: View {
         .sheet(isPresented: $deleting) { DeleteAccountView(employeeId: employeeId) }
         legal
             .sensoryFeedback(.success, trigger: copied) { _, now in now }
+            .sheet(item: $reading) { LegalSheet(slug: $0) }
     }
 
-    /// Help opens the public Support page, which needs no sign-in. The address is printed, not hidden behind a tap,
-    /// and copies itself when the phone has no mail app set up.
+    /// Help opens the Support page inside the app (the same words as the public page). The address is printed, not
+    /// hidden behind a tap, and copies itself when the phone has no mail app set up.
     private var support: some View {
         VStack(alignment: .leading, spacing: 0) {
             CardHeader(title: Text("Help and support"))
-            Button { openURL(app.client.origin.endpoint("/support")) } label: {
+            Button { reading = .support } label: {
                 CardRow(leading: { RowGlyph(name: "help") }, title: Text("Help"), detail: Text("Answers and how to reach support"), trailing: {
-                    Icon("external", size: 15).foregroundStyle(Color(hex: 0xB5BBBF))
+                    Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
                 })
             }
             .buttonStyle(RowPressStyle())
-            .accessibilityHint(Text("Opens in Safari"))
             .accessibilityIdentifier("more.help")
             RowDivider(inset: NV.Space.inset + 48)
             Button { emailSupport() } label: {
                 CardRow(leading: { RowGlyph(name: copied ? "check" : "mail", tone: copied ? .success : nil) },
                         title: Text("Email support"),
                         detail: copied ? Text("Address copied") : Text(verbatim: Self.supportEmail),
-                        trailing: { Icon("external", size: 15).foregroundStyle(Color(hex: 0xB5BBBF)) })
+                        trailing: { Icon("external", size: 15).foregroundStyle(NV.Color.chevron) })
                     .contentTransition(.opacity)
             }
             .buttonStyle(RowPressStyle())
@@ -199,17 +200,15 @@ struct AccountSections: View {
         .padding(.top, 4)
     }
 
-    private var privacyLink: some View { legalLink("Privacy Policy", path: "/privacy", id: "more.privacy") }
-    private var termsLink: some View { legalLink("Terms of Use", path: "/terms", id: "more.terms") }
+    private var privacyLink: some View { legalLink("Privacy Policy", slug: .privacy, id: "more.privacy") }
+    private var termsLink: some View { legalLink("Terms of Use", slug: .terms, id: "more.terms") }
 
-    private func legalLink(_ title: LocalizedStringKey, path: String, id: String) -> some View {
-        Button { openURL(app.client.origin.endpoint(path)) } label: {
+    private func legalLink(_ title: LocalizedStringKey, slug: LegalDocument.Slug, id: String) -> some View {
+        Button { reading = slug } label: {
             Text(title).font(NV.Font.inter(14, .semibold, relativeTo: .footnote)).foregroundStyle(NV.Color.teal)
                 .padding(.horizontal, 6).frame(minHeight: NV.target).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityAddTraits(.isLink)
-        .accessibilityHint(Text("Opens in Safari"))
         .accessibilityIdentifier(id)
     }
 

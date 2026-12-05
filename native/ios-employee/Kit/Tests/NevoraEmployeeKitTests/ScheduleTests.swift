@@ -70,4 +70,23 @@ struct ScheduleTests {
         #expect(Set(sent.map(\.operationId)).count == 1)
         #expect(sent.allSatisfy { $0.revision == "rev-2026-12-07" })
     }
+
+    /// A page the pager lays out off screen loads its week but never selects it: selecting would turn the pager to it.
+    @Test func offScreenPageLoadsWithoutSelecting() async throws {
+        let tokens = MemoryTokenStore(StoredSession(token: Fixtures.token, expiresAt: .distantFuture, employeeId: "AUDIT-E"))
+        let transport = StubTransport()
+        let app = AppModel(client: APIClient(origin: BackendOrigin("http://127.0.0.1:1", allowDevelopmentHTTP: true)!, transport: transport, tokens: tokens, appVersion: "t"))
+        transport.on("GET", "/api/mobile/v1/employee/schedule/current", 200, Fixtures.week("2026-12-07"))
+        for week in ["2026-11-30", "2026-12-07", "2026-12-14", "2026-12-21"] {
+            transport.on("GET", "/api/mobile/v1/employee/schedule/\(week)", 200, Fixtures.week(week))
+        }
+        let store = ScheduleStore(app: app)
+        await store.start()
+        await store.ensure("2026-12-21")
+        #expect(store.selectedWeek == "2026-12-07")
+        #expect(store.week("2026-12-21").value?.weekStart == "2026-12-21")
+        let calls = transport.calls.count
+        await store.ensure("2026-12-21")
+        #expect(transport.calls.count == calls)
+    }
 }

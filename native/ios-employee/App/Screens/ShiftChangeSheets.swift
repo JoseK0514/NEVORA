@@ -56,7 +56,7 @@ struct ShiftFlow: View {
         Button { Task { await open(mode) } } label: {
             CardRow(leading: { RowGlyph(name: icon, tone: .info) }, title: Text(title), detail: Text(detail), trailing: {
                 if loading == mode { ProgressView().controlSize(.small).tint(NV.Color.teal) }
-                else { Icon("caretRight", size: 14).foregroundStyle(Color(hex: 0xB5BBBF)) }
+                else { Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron) }
             })
         }
         .buttonStyle(RowPressStyle())
@@ -347,7 +347,7 @@ struct ShiftChangeDetailSheet: View {
                     Button { confirming = action } label: {
                         CommandLabel(phase: phase, tint: action.kind == "ACCEPT" ? .white : NV.Color.red) { Text(ShiftChangeText.action(action.kind)) }
                     }
-                    .buttonStyle(ActionStyle(kind: action.kind))
+                    .buttonStyle(ActionStyle(kind: action.kind, busy: phase != .idle))
                     .disabled(busy || finished != nil)
                     .opacity(finished != nil && finished != action.kind ? 0.4 : 1)
                     .accessibilityIdentifier("shiftChange.\(action.kind)")
@@ -394,16 +394,18 @@ struct ShiftChangeDetailSheet: View {
         case .success(.changed): problem = String(localized: "This request changed. Check it again."); await load()
         case .success(.refused(let code)): problem = ShiftChangeText.refusal(code); await load()
         case .failure(.offline): problem = String(localized: "You’re offline. Nothing was sent.")
-        default: problem = String(localized: "We couldn’t confirm it. Try again: it won’t run twice.")
+        default: problem = String(localized: "We couldn’t confirm it. Try again. It won’t go through twice.")
         }
     }
 }
 
 struct ActionStyle: ButtonStyle {
     let kind: String
+    /// Sending or done: Accept keeps its teal so the white spinner and check stay visible while the button is disabled.
+    var busy = false
     func makeBody(configuration: Configuration) -> some View {
         Group {
-            if kind == "ACCEPT" { PrimaryButtonStyle().makeBody(configuration: configuration) }
+            if kind == "ACCEPT" { PrimaryButtonStyle(busy: busy).makeBody(configuration: configuration) }
             else { SecondaryButtonStyle(tint: NV.Color.red, edge: NV.Color.red.opacity(0.22)).makeBody(configuration: configuration) }
         }
     }
@@ -438,8 +440,7 @@ enum ShiftChangeText {
         case "ACCEPT": String(localized: "Accept")
         case "DECLINE": String(localized: "Decline")
         case "WITHDRAW": String(localized: "Withdraw my answer")
-        case "CANCEL_CALLOUT": String(localized: "Cancel can’t work")
-        default: String(localized: "Cancel request")
+        default: String(localized: "Withdraw request")
         }
     }
 
@@ -481,7 +482,7 @@ struct ShiftPicker: View {
                                 CardRow(leading: { DateKey(iso: shift.date) }, title: Text(verbatim: Format.timeRange(shift.startTime, shift.endTime)),
                                         detail: Text(verbatim: Dotted.join([Format.longDay(shift.date), shift.positionName, shift.locationName])), trailing: {
                                     if asked { StatusChip(text: "Already asked", tone: .wait) }
-                                    else { Icon("caretRight", size: 14).foregroundStyle(Color(hex: 0xB5BBBF)) }
+                                    else { Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron) }
                                 })
                                 .opacity(asked ? 0.6 : 1)
                             }

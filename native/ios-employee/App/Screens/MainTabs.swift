@@ -1,7 +1,7 @@
 import SwiftUI
 import NevoraEmployeeKit
 
-enum AppTab: Hashable { case home, schedule, time, requests, more }
+enum AppTab: Hashable, CaseIterable { case home, schedule, time, requests, more }
 
 /// Employee tabs (DESIGN.MD U1): Home, Schedule, Time, Requests, More.
 struct MainTabs: View {
@@ -14,6 +14,7 @@ struct MainTabs: View {
     @State private var shiftChanges: ShiftChangeStore?
     @State private var hours: HoursStore?
     @State private var availability: AvailabilityStore?
+    @State private var turn = PageTurn()
 
     var body: some View {
         if let shiftChanges { tabs.environment(shiftChanges) } else { tabs }
@@ -44,6 +45,18 @@ struct MainTabs: View {
             if shiftChanges == nil { shiftChanges = ShiftChangeStore(app: app) }
             if hours == nil { hours = HoursStore(app: app) }
             if availability == nil { availability = AvailabilityStore(app: app) }
+        }
+        .environment(\.pageTurn, turn)
+        .onChange(of: tab) { old, new in
+            let order = AppTab.allCases
+            turn = PageTurn(count: turn.count + 1, forward: (order.firstIndex(of: new) ?? 0) > (order.firstIndex(of: old) ?? 0), at: .now)
+        }
+        // Time opens ready: its first week loads quietly once Home has had its turn, so the first visit doesn't build itself
+        // on screen piece by piece.
+        .task(id: hours == nil) {
+            guard let hours, hours.currentWeekStart == nil else { return }
+            try? await Task.sleep(for: .milliseconds(800))
+            if hours.currentWeekStart == nil { await hours.start() }
         }
     }
 
@@ -82,7 +95,7 @@ struct ComingNext: View {
                 Icon(icon, size: 22).foregroundStyle(NV.Color.ink2)
                     .frame(width: 48, height: 48).background(Circle().fill(NV.Color.quiet))
                 Text(what).font(NV.Font.rowTitle).foregroundStyle(NV.Color.ink)
-                Text("Coming to the app next. Until then, NEVORA on the web has them.").font(NV.Font.bodySmall).foregroundStyle(NV.Color.grey)
+                Text("Not in the app yet. Use NEVORA on the web for now.").font(NV.Font.bodySmall).foregroundStyle(NV.Color.grey)
             }
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)

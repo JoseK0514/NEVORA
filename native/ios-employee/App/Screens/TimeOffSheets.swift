@@ -65,7 +65,7 @@ struct TimeOffDetail: View {
         .animation(Motion.arrive, value: problem)
         .confirmationDialog(Text("Withdraw this request?"), isPresented: $askWithdraw, titleVisibility: .visible) {
             Button("Withdraw request", role: .destructive) { Task { await withdraw() } }
-            Button("Keep it", role: .cancel) {}
+            Button("Keep request", role: .cancel) {}
         } message: {
             Text(verbatim: Format.dateRange(request.startDate, request.endDate))
         }
@@ -190,7 +190,7 @@ struct TimeOffForm: View {
         let draft = draft
         switch draft.problem {
         case .endBeforeStart?: return refuse(String(localized: partOfDay ? "End after the start time." : "Pick a last day on or after the first day."))
-        case .partialDayNeedsOneDate?: return refuse(String(localized: "Part of a day covers one day."))
+        case .partialDayNeedsOneDate?: return refuse(String(localized: "For part of a day, pick a single day."))
         case .noteTooLong?: return refuse(String(localized: "Keep the note to 250 characters."))
         case nil: break
         }
@@ -206,7 +206,7 @@ struct TimeOffForm: View {
             refuse(String(localized: "Something changed. Check the dates and send again."))
             requestId = UUID()
         case .success(.refused(let reason)):
-            refuse(reason == "disabled" ? String(localized: "Time off requests are turned off at your workplace.") : String(localized: "This request can’t be sent. Check the dates."))
+            refuse(reason == "disabled" ? String(localized: "Time-off requests are turned off at your workplace.") : String(localized: "This request can’t be sent. Check the dates."))
         case .failure(.offline):
             refuse(String(localized: "You’re offline. Your request wasn’t sent."))
         case .failure(.invalid):
@@ -236,6 +236,7 @@ struct TimeOffForm: View {
 struct DayKindToggle: View {
     @Binding var partOfDay: Bool
     @Namespace private var thumb
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         HStack(spacing: 0) {
             option(false, "All day")
@@ -248,7 +249,7 @@ struct DayKindToggle: View {
 
     private func option(_ value: Bool, _ title: LocalizedStringKey) -> some View {
         let selected = partOfDay == value
-        return Button { withAnimation(.snappy(duration: 0.25)) { partOfDay = value } } label: {
+        return Button { withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .snappy(duration: 0.25)) { partOfDay = value } } label: {
             Text(title).font(NV.Font.bodySmallStrong)
                 .foregroundStyle(selected ? NV.Color.ink : NV.Color.grey)
                 .frame(maxWidth: .infinity, minHeight: 36)
@@ -323,6 +324,7 @@ struct SheetScaffold<Content: View>: View {
                         Icon("close", size: 16).foregroundStyle(NV.Color.ink2)
                             .frame(width: 34, height: 34).background(Circle().fill(NV.Color.quiet))
                             .frame(width: NV.target, height: NV.target)
+                            .contentShape(Rectangle())
                     }
                     .accessibilityLabel(Text("Close"))
                     .accessibilityIdentifier("sheet.close")

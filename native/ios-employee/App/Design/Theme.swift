@@ -14,6 +14,8 @@ enum NV {
         static let grey = SwiftUI.Color(hex: 0x6A7176)
         static let line = SwiftUI.Color(hex: 0xECEEEF)
         static let quiet = SwiftUI.Color(hex: 0xF0F2F3)
+        /// Row chevrons and the outbound-link glyph: present without competing with the row's text.
+        static let chevron = SwiftUI.Color(hex: 0xB5BBBF)
         /// Grey text on a tinted or canvas fill (DESIGN.MD contrast tokens, --b-grey-on-fill).
         static let greyOnFill = SwiftUI.Color(hex: 0x5E666B)
         /// Secondary text on the teal band and in its glass tiles: white (--b-on-band-2), so it holds 4.5:1 under the
@@ -101,11 +103,11 @@ struct PressableStyle: ButtonStyle {
     }
 }
 
-/// Filled teal pill, 48pt high. While busy it keeps its teal fill and width, so the wait reads as progress, not as disabled.
+/// Filled teal pill, 48pt high. Pass busy while a command sends and after it is done: the pill keeps its teal fill and
+/// width under the white spinner and check, so the wait reads as progress, not as disabled.
 struct PrimaryButtonStyle: ButtonStyle {
     var busy = false
     @Environment(\.isEnabled) private var enabled
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(NV.Font.bodyStrong)
@@ -113,24 +115,44 @@ struct PrimaryButtonStyle: ButtonStyle {
             .frame(maxWidth: .infinity, minHeight: NV.touch)
             .padding(.horizontal, 20)
             .background(Capsule().fill(busy ? NV.Color.tealPress : enabled ? (configuration.isPressed ? NV.Color.tealPress : NV.Color.teal) : NV.Color.disabledFill))
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: configuration.isPressed)
+            // A light top edge and the teal glow (DESIGN.MD 1A). Full width, so it darkens on press and never scales.
+            .overlay(Capsule().strokeBorder(LinearGradient(colors: [.white.opacity(enabled ? 0.28 : 0), .clear], startPoint: .top, endPoint: .center), lineWidth: 1))
+            .shadow(color: NV.Color.teal.opacity(enabled && !configuration.isPressed ? 0.28 : 0), radius: 10, y: 6)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
 
-/// Outlined pill for secondary actions.
+/// Secondary action (DESIGN.MD 1A): white, one hairline and a soft lift, ink words. A destructive one passes red words
+/// and a red hairline. Full width, so the press tints at once (4% of its words' colour) and never scales.
 struct SecondaryButtonStyle: ButtonStyle {
-    var tint: Color = NV.Color.teal
-    var edge: Color = NV.Color.tealEdge
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var tint: Color = NV.Color.ink
+    var edge: Color = NV.Color.shadow.opacity(0.14)
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(NV.Font.bodyStrong)
             .foregroundStyle(tint)
             .frame(maxWidth: .infinity, minHeight: NV.touch)
             .padding(.horizontal, 20)
-            .background(Capsule().fill(configuration.isPressed ? NV.Color.teal50 : NV.Color.card))
+            .background(Capsule().fill(NV.Color.card).overlay(Capsule().fill(tint.opacity(configuration.isPressed ? 0.06 : 0))))
             .overlay(Capsule().strokeBorder(edge, lineWidth: 1))
+            .shadow(color: NV.Color.shadow.opacity(configuration.isPressed ? 0.03 : 0.07), radius: 6, y: 3)
+    }
+}
+
+/// The same white surface sized to its words: a note's action, a row's action. Compact, so it scales to 0.96.
+struct SurfaceButtonStyle: ButtonStyle {
+    var compact = true
+    var tint: Color = NV.Color.ink
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(NV.Font.bodySmallStrong)
+            .foregroundStyle(tint)
+            .padding(.horizontal, 18)
+            .frame(minHeight: NV.target)
+            .background(Capsule().fill(NV.Color.card).overlay(Capsule().fill(tint.opacity(configuration.isPressed ? 0.06 : 0))))
+            .overlay(Capsule().strokeBorder(NV.Color.shadow.opacity(0.14), lineWidth: 1))
+            .shadow(color: NV.Color.shadow.opacity(configuration.isPressed ? 0.03 : 0.07), radius: 6, y: 3)
             .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
             .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: configuration.isPressed)
     }
@@ -170,23 +192,22 @@ struct IconBadge: View {
     }
 }
 
-/// Status chip: 22pt pill with a 6pt dot.
+/// Status label (DESIGN.MD premium pass): one 6pt dot in the tone's colour, then the words in ink2 600. No pill.
 struct StatusChip: View {
     enum Tone { case info, wait, done, stop }
     let text: LocalizedStringKey
     let tone: Tone
     var body: some View {
-        let (ink, fill): (Color, Color) = switch tone {
-        case .info: (NV.Color.teal, NV.Color.teal50)
-        case .wait: (NV.Color.amber, NV.Color.amber50)
-        case .done: (NV.Color.green, NV.Color.green50)
-        case .stop: (NV.Color.red, NV.Color.red50)
+        let ink: Color = switch tone {
+        case .info: NV.Color.teal
+        case .wait: NV.Color.amber
+        case .done: NV.Color.green
+        case .stop: NV.Color.red
         }
         HStack(spacing: 6) {
             Circle().fill(ink).frame(width: 6, height: 6).accessibilityHidden(true)
-            Text(text).font(NV.Font.caption).foregroundStyle(ink)
+            Text(text).font(NV.Font.inter(12.5, .semibold, relativeTo: .caption)).foregroundStyle(NV.Color.ink2)
         }
-        .padding(.horizontal, 9).frame(minHeight: 22)
-        .background(Capsule().fill(fill))
+        .frame(minHeight: 22)
     }
 }

@@ -81,7 +81,7 @@ struct RequestsView: View {
         .sheet(isPresented: $composing) {
             TimeOffForm(store: store, timeZone: store.list.value?.timeZone ?? TimeZone.current.identifier) {
                 filter = .waiting
-                show("Request sent. Your manager will see it.")
+                show("Request sent. Your manager will review it.")
             }
         }
         .confirmationDialog(Text("Pick up this shift?"), isPresented: Binding(get: { pickingUp != nil }, set: { if !$0 { pickingUp = nil } }), titleVisibility: .visible) {
@@ -211,7 +211,7 @@ struct RequestsView: View {
         case .success(.changed): pickUpProblem = String(localized: "This shift changed or was taken. The list is up to date now.")
         case .success(.refused(let code)): pickUpProblem = ShiftChangeText.refusal(code)
         case .failure(.offline): pickUpProblem = String(localized: "You’re offline. Nothing was sent.")
-        default: pickUpProblem = String(localized: "We couldn’t confirm it. Try again: it won’t run twice.")
+        default: pickUpProblem = String(localized: "We couldn’t confirm it. Try again. It won’t go through twice.")
         }
     }
 
@@ -354,10 +354,9 @@ struct NeutralChip: View {
     var body: some View {
         HStack(spacing: 6) {
             Circle().fill(NV.Color.grey).frame(width: 6, height: 6).accessibilityHidden(true)
-            Text(text).font(NV.Font.caption).foregroundStyle(NV.Color.ink2)
+            Text(text).font(NV.Font.inter(12.5, .semibold, relativeTo: .caption)).foregroundStyle(NV.Color.ink2)
         }
-        .padding(.horizontal, 9).frame(minHeight: 22)
-        .background(Capsule().fill(NV.Color.quiet))
+        .frame(minHeight: 22)
     }
 }
 

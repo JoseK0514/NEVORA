@@ -60,6 +60,7 @@ First-release limits stay in force: Company Updates and push notifications are d
 | `GET employee/me` | Employee, profile, saved language, feature flags, release profile |
 | `GET employee/home` | Next or current shift, unpublished locations, attention items (Company Updates excluded) |
 | `GET employee/schedule/{current or Monday}` | One week of shifts, unpublished locations, acknowledgement state |
+| `GET legal/{privacy, terms, support, account-deletion}` | The web's policy documents as sections and text runs, with their version. Public like the web pages; `not_found` wherever the web hides the policies. Commit `41a9b86a1` |
 
 Transport rules for every route: a Cookie header or any `Sec-Fetch-Site` header is refused (403), so browser
 credentials and browser pages can't drive the API. Query strings are refused, writes must be JSON, and only
@@ -111,7 +112,12 @@ Backend origin `http://127.0.0.1:49442` (owned preview, first-release profile, f
 (`/privacy`, `/terms`) above the version. A Help and support card opens the public Support page (`/support`; the
 app previously opened `/help`, which returns 404) and prints `support@thevelani.com`; tapping it opens Mail, or
 copies the address when no mail app is set up. All three pages return 200 without a session and follow the phone's
-language. XCUITest `test3SignOut` opens each one from More in Safari and finds its text with no NEVORA session.
+language.
+
+Update, same day: the three pages now open inside NEVORA. The app reads them from `GET /api/mobile/v1/legal/{slug}`,
+which projects the same documents the web pages render, and shows them in a sheet. Links between policies stay in
+the sheet, and if a page doesn't load the sheet offers Try again and Open on the web. XCUITest `test3SignOut` opens
+Help, Privacy Policy and Terms of Use from More and finds each document's first section heading in the app.
 App Store Connect needs `<production origin>/support` as the Support URL and `<production origin>/privacy` as the
 Privacy Policy URL. Apple's standard licence applies unless a custom EULA is submitted; NEVORA's Terms of Use stay
 linked for parity with the web.
@@ -165,5 +171,90 @@ sign-in refusal now reads "The NEVORA iPhone app is for owners and employees. Ma
 | Kit tests | 29 passed |
 | Backend native API unit tests | 69 passed |
 
-Open: the first set of native Owner actions (Jose to confirm), physical iPhone, CI, signed build, deploying the native
-API to the signed build's backend, and fictional App Review sign-ins for both roles.
+Open: physical iPhone, CI, signed build, deploying the native API to the signed build's backend, and fictional App
+Review sign-ins for both roles. Jose chose the first Owner actions on December 5 (next section).
+
+## Owner Requests and Today, December 5
+
+Jose chose Requests and Today as the first native Owner actions. Schedule and Team stay as links to the web. Backend
+origin `http://127.0.0.1:55339` (owned preview, first-release profile, fictional data plus `seed-extra`, database
+`nevora_exchange_test_audit_77a3fdb60280`), backend commit `64d11ce46`, iPhone 17 simulator, iOS 27.0.
+
+**Backend.** Two Owner-only routes reuse the web's services; nothing here decides who may act.
+
+- `GET /api/mobile/v1/owner/today` is the web Today read (`withOperationalCompany` + `readToday`): counts, today's
+  shifts with their punch status, and missed clock-ins.
+- `GET /api/mobile/v1/owner/requests` lists waiting time off (`listWorkforceLeave`), swaps and can't-work reports
+  (`listManagerPendingExchanges`, `listPendingCallouts`, with the web's `readShiftChangeAvailability` per revision) and
+  time fixes (`readManagerTimeCorrections`). Each kind is `ready` or `unavailable`, so a failed read never looks empty.
+- `POST /api/mobile/v1/owner/requests` takes one decision: time off through `reviewTimeOffRequest` with the web's
+  `readTimeOffDecision` readback, swaps and can't-work through `executeShiftChange` (operation ID and expected
+  revision), time fixes through `reviewTimeCorrection`. Replies: `done` 200, `refused` 422 with the service's reason,
+  `changed` 409, `unknown` 202.
+
+**App.** Owners get Home, Requests and More. Home shows Clocked in, Missed clock-in and Requests in the hero, then who
+missed a clock-in and who is working now. Clocked in is the server's count. People punched in without a scheduled
+shift are counted in a line, not hidden. Requests lists each kind with a count, opens a sheet to approve or decline
+(an optional note when declining time off or a time fix), and reloads from the server after each decision. A row the
+server won't let the Owner approve says why. Decided requests open the web's Requests page.
+
+| Check | Result |
+|---|---|
+| `test12OwnerTodayAndRequests`: Employee `AUDIT-SWAP` asks for two days off via the API; the Owner sees Today, approves one and declines the other with a note in the app | Passed; the Employee reads `APPROVED` and `DENIED` with the note |
+| API: time off approve, approve again after a lost reply, decline with note | `done approved`, `done approved` (readback), `done declined` |
+| API: can't-work decline with a stale revision, then the real revision, then the same operation again | `409 changed`, `done closed`, `done closed` (replayed) |
+| API: approve a time fix that overlaps recorded time, then decline it with a note | `422 refused overlap`; `done declined`, Employee sees `REJECTED` with the note |
+| API: an Employee token on the Owner endpoints | `403 denied` |
+| `test13SchedulePagerTurnsOneWeek`: six › ‹ round trips straight after the Schedule opens, checked by the week's name | Passed 3 runs in a row (18 round trips) after other tests had changed the shifts |
+| Full UI suite, 13 tests, one run on the backend at `41a9b86a1` | 12 passed. `test8` failed on an assertion still looking for the old wording of the "same times" message; the test now matches the new copy and `test8` passed on its own. `test12` passed again after the button fix below |
+| Kit tests | 37 passed |
+| Backend native API unit tests | 65 passed (`src/lib/native-api`, `src/app/api/mobile/v1`) |
+| Strings | 473 keys, 0 problems (Spanish included) |
+
+Two bugs found and fixed on the way:
+
+- **Today didn't load.** Some reads hand back Postgres timestamp text, which the app's ISO 8601 decoder rejects, so the whole Today payload failed. The server now sends every Today and time-fix instant
+  as ISO 8601 (`instant()` in `src/lib/native-api/owner.ts`, with a unit test), commit `64d11ce46`.
+- **The week pager ran away.** The Schedule and Time pagers lay out the neighbouring weeks before they're on screen.
+  Each of those pages loaded its week with `show()`, which also selected it, and the pager follows the selected week,
+  so one › tap could walk the pager to its last week. Pages now call `ensure()`, which loads a week without selecting
+  it, and a neighbour that is already loading isn't fetched twice (Kit test `offScreenPageLoadsWithoutSelecting`,
+  UI test `test13`).
+
+**A swap that waits on a manager**, checked on the same backend. The workspace's swap policy was switched to
+`MANAGER_REVIEW` (revision 2) for this check and back to `AUTOMATIC_WHEN_VALID` (revision 3) afterwards.
+
+| Step | Result |
+|---|---|
+| Alexandra Rivera (`AUDIT-E`) proposes trading her Dec 9 shift for Riley Rivera's (`AUDIT-SWAP`) Dec 13 shift; Riley accepts | Both shifts stay where they were; the request waits on a manager |
+| The Owner (`QAOWNER`) opens Requests in the app | Shift changes lists "Alexandra Rivera · Swap · 8:00 AM – 4:00 PM", Dec 9; the sheet shows what each person gives |
+| The Owner approves in the app | "Approved" confirmation; the queue drops from 3 to 2 |
+| Database after approval | Dec 9 belongs to `AUDIT-SWAP`, Dec 13 to `AUDIT-E`; `SWAP_APPROVED` went to both people |
+
+The server notifies both people on a swap approval, so the confirmation now names both ("Alexandra Rivera and Riley
+Rivera get a notification"). Declines still name the requester, because this run didn't record who a decline reaches.
+
+Still open: physical iPhone, and VoiceOver and Reduce Motion checks by hand.
+
+## Premium pass, December 5
+
+- **Tabs turn like pages.** The tab bar stays put; on a tab change the hero slides 12 pt in from the side of the tab it
+  came from and the page follows 0.04 s later, over about 0.32 s (`TurnWithTab` in `Design/Components.swift`). With
+  Reduce Motion on it fades only. Time opens complete on first visit: `HoursStore.start()` coalesces concurrent calls,
+  and an empty week shows a placeholder card instead of an empty hero.
+- **Calmer chrome.** Status pills became plain text (Home's live "Now" dot, counts as grey numerals, Owner Today's
+  "Not clocked in 4" and "Clocked in now 2").
+- **Copy.** Every English and Spanish string was audited against `docs/design/voice.md` with the stop-slop rules.
+  Messages now say what happened, then what to do, for example "Account deletion requested" with the reference to quote
+  to support, "Too many attempts. Try again in 15 minutes.", "You’re all caught up".
+- **rams.ai.** Two reviews: design kit and core screens scored 93, request and Owner screens scored 49. Applied: the
+  password toggle reads Show or Hide password; empty sign-in fields announce their error to VoiceOver; the full-day and
+  part-of-day toggle respects Reduce Motion; the sheet close button takes taps across its 44 pt frame; the shift hint
+  says what it opens; the chevron grey is a token (`NV.Color.chevron`). Not applied: a tone prefix on status chips
+  (each chip's text already names its state) and a separate label for cancelled shifts (the row already reads "Can’t
+  work approved"). rams.ai `verify_fixes` reported all six fixed, from excerpts of the files, and each fix was checked in
+  source.
+- **Command buttons stay teal until they finish.** Approve, Accept (swap), Save availability and Send for review were
+  disabled while sending and after success, which turned them grey under a white spinner and a white check, so the
+  result couldn't be seen. They now keep their teal fill through the spinner and the check (`PrimaryButtonStyle(busy:)`);
+  a recording of `test12` shows teal with the spinner, teal with the check, then the "Approved" message.

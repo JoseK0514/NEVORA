@@ -48,6 +48,44 @@ extension View {
     func arrive(_ index: Int = 0) -> some View { modifier(Arrive(index: index)) }
 }
 
+/// A tab change, so the new tab's page can turn in from the side it lies on (DESIGN.MD: navigation reads like a book).
+/// The tab bar stays put, like a binding; the hero and the page under it turn, the page a beat after the hero.
+struct PageTurn: Equatable {
+    var count = 0
+    var forward = true
+    var at = Date.distantPast
+}
+
+extension EnvironmentValues {
+    @Entry var pageTurn = PageTurn()
+}
+
+/// Plays the turn when the tab's page comes on screen: a 12 pt slide from the side the tab came from, with a fade.
+/// It starts on appear, not on the tap, because the tab view shows the new page a beat after the selection changes.
+/// Pages that appear later, such as the next week in a pager, don't turn. Fade only under Reduce Motion.
+struct TurnWithTab: ViewModifier {
+    var order = 0
+    @Environment(\.pageTurn) private var turn
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var plays = 0
+    func body(content: Content) -> some View {
+        let reduce = reduceMotion, forward = turn.forward, delay = Double(order) * 0.04
+        content
+            .keyframeAnimator(initialValue: 1.0, trigger: plays) { view, p in
+                view.opacity(p).offset(x: reduce ? 0 : (1 - p) * (forward ? 12 : -12))
+            } keyframes: { _ in
+                MoveKeyframe(0)
+                LinearKeyframe(0, duration: reduce ? 0.001 : delay + 0.001)
+                if reduce { CubicKeyframe(1, duration: 0.18) } else { SpringKeyframe(1, duration: 0.32, spring: .smooth(duration: 0.32)) }
+            }
+            .onAppear { if Date().timeIntervalSince(turn.at) < 0.6 { plays += 1 } }
+    }
+}
+
+extension View {
+    func turnsWithTab(_ order: Int = 0) -> some View { modifier(TurnWithTab(order: order)) }
+}
+
 // MARK: Loading
 
 /// A soft light band that sweeps across placeholders while content loads. Off under Reduce Motion.
@@ -131,13 +169,64 @@ enum Tone {
     var fill: Color {
         switch self { case .info: NV.Color.teal50; case .warning: NV.Color.amber50; case .problem: NV.Color.red50; case .success: NV.Color.green50 }
     }
+    /// Bold glyph, for a bare icon beside words.
     var icon: String {
         switch self { case .info: "info"; case .warning: "warning"; case .problem: "warning"; case .success: "checkCircle" }
     }
+    /// Duotone glyph for a mark in a circle: one glyph per meaning (DESIGN.MD premium pass).
+    var mark: String {
+        switch self { case .info: "info.duo"; case .warning: "warning.duo"; case .problem: "stop.duo"; case .success: "check.duo" }
+    }
 }
 
-/// One calm shape for every problem and notice: tinted glyph, what happened, what to do, and at most one action.
-/// The action keeps its width while it works, and the panel announces itself to VoiceOver.
+/// A notice's mark: the meaning's duotone glyph in a 36pt circle of its tone's tint. It settles once when it arrives
+/// (a slight scale and fade, 300ms); still under Reduce Motion.
+struct NoteMark: View {
+    let tone: Tone
+    var glyph: String? = nil
+    var side: CGFloat = 36
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var settled = false
+    /// A caller's bold glyph becomes its duotone cut when tools/icons.mjs made one.
+    private var name: String {
+        guard let glyph, glyph != tone.icon, glyph != "warning" else { return tone.mark } // The tone's own meaning glyph.
+        return UIImage(named: "Icons/\(glyph).duo") != nil ? "\(glyph).duo" : glyph
+    }
+    var body: some View {
+        Icon(name, size: side * 0.55).foregroundStyle(tone.ink)
+            .frame(width: side, height: side)
+            .background(Circle().fill(tone.fill))
+            .scaleEffect(settled || reduceMotion ? 1 : 0.82)
+            .opacity(settled || reduceMotion ? 1 : 0)
+            .onAppear { withAnimation(.spring(response: 0.3, dampingFraction: 0.72)) { settled = true } }
+            .accessibilityHidden(true)
+    }
+}
+
+/// The kit's note (DESIGN.MD 3A): no box and no tint behind the words. The mark, the title in ink 600, the body in
+/// ink2, at most one action. Whatever holds it (a card, a sheet) places it.
+struct Note: View {
+    let tone: Tone
+    var glyph: String? = nil
+    let title: Text
+    var detail: Text? = nil
+    var body: some View {
+        HStack(alignment: detail == nil ? .center : .top, spacing: 12) {
+            NoteMark(tone: tone, glyph: glyph)
+            VStack(alignment: .leading, spacing: 3) {
+                title.font(NV.Font.bodyStrong).foregroundStyle(NV.Color.ink)
+                if let detail { detail.font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2) }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, detail == nil ? 0 : 7)
+            Spacer(minLength: 0)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// One calm shape for every problem and state: the note on a plain card, what happened, what to do, and at most one
+/// action. The action keeps its width while it works, and the panel announces itself to VoiceOver.
 struct StatePanel: View {
     let tone: Tone
     var icon: String? = nil
@@ -149,18 +238,7 @@ struct StatePanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 12) {
-                Icon(icon ?? tone.icon, size: 18).foregroundStyle(tone.ink)
-                    .frame(width: 34, height: 34)
-                    .background(Circle().fill(tone.fill))
-                VStack(alignment: .leading, spacing: 3) {
-                    title.font(NV.Font.bodyStrong).foregroundStyle(NV.Color.ink)
-                    if let message { message.font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2) }
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 6)
-            }
-            .accessibilityElement(children: .combine)
+            Note(tone: tone, glyph: icon, title: title, detail: message)
             if let actionTitle, let action {
                 Button {
                     working = true
@@ -168,34 +246,21 @@ struct StatePanel: View {
                 } label: {
                     ZStack {
                         Text(actionTitle).opacity(working ? 0 : 1)
-                        if working { ProgressView().controlSize(.small).tint(NV.Color.teal) }
+                        if working { ProgressView().controlSize(.small).tint(NV.Color.ink) }
                     }
-                    .font(NV.Font.bodySmallStrong)
-                    .foregroundStyle(NV.Color.teal)
-                    .padding(.horizontal, 18)
-                    .frame(minHeight: NV.target)
-                    .background(Capsule().fill(NV.Color.card))
-                    .overlay(Capsule().strokeBorder(NV.Color.tealEdge))
                 }
-                .buttonStyle(PressableStyle())
+                .buttonStyle(SurfaceButtonStyle(compact: true))
                 .disabled(working)
-                .padding(.leading, 46)
+                .padding(.leading, 48)
                 .accessibilityLabel(Text(actionTitle))
             }
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(NV.Color.card, in: RoundedRectangle(cornerRadius: NV.Radius.card, style: .continuous))
-        .overlay(alignment: .leading) {
-            RoundedRectangle(cornerRadius: 2).fill(tone.ink.opacity(0.85)).frame(width: 3).padding(.vertical, 16)
-        }
-        .overlay(RoundedRectangle(cornerRadius: NV.Radius.card, style: .continuous).strokeBorder(NV.Color.shadow.opacity(0.06)))
-        .shadow(color: NV.Color.shadow.opacity(0.05), radius: 10, y: 6)
+        .card(padding: 16)
         .onAppear { UIAccessibility.post(notification: .announcement, argument: nil) }
     }
 }
 
-/// Compact notice for facts about the data (unpublished locations, a changed schedule).
+/// A fact about the data (unpublished locations, a changed schedule): the bold glyph and words, no tint behind them.
 struct Notice: View {
     var tone: Tone = .info
     var icon: String? = nil
@@ -203,11 +268,10 @@ struct Notice: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Icon(icon ?? tone.icon, size: 16).foregroundStyle(tone.ink).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 3 }
-            text.font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink).fixedSize(horizontal: false, vertical: true)
+            text.font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2).fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.horizontal, 14).padding(.vertical, 12)
+        .padding(.vertical, 4)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(tone.fill, in: RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }

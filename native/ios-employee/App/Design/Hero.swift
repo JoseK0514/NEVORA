@@ -156,7 +156,7 @@ struct HeroScreen<Hero: View, Content: View>: View {
             let top = outer.safeAreaInsets.top
             ScrollView {
                 VStack(spacing: 0) {
-                    VStack(alignment: .leading, spacing: 0) { hero }
+                    VStack(alignment: .leading, spacing: 0) { hero }.turnsWithTab(0)
                         .padding(.horizontal, 20).padding(.top, top).padding(.bottom, 56)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(HeroBackground())
@@ -164,6 +164,7 @@ struct HeroScreen<Hero: View, Content: View>: View {
                         .background(alignment: .top) { Color(hex: 0x0E7A74).frame(height: 800).offset(y: -800) }
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heroHeight = $0 }
                     VStack(alignment: .leading, spacing: NV.Space.cardGap) { content }
+                        .turnsWithTab(1)
                         .padding(.horizontal, NV.Space.gutter).padding(.top, -40).padding(.bottom, 28)
                 }
             }
@@ -200,9 +201,9 @@ extension CardHeader where Trailing == EmptyView {
 struct CountPill: View {
     let count: Int
     var body: some View {
-        Text(verbatim: "\(count)").font(NV.Font.inter(12.5, .bold, relativeTo: .caption)).monospacedDigit()
-            .foregroundStyle(NV.Color.teal).padding(.horizontal, 8).frame(minWidth: 24, minHeight: 22)
-            .background(Capsule().fill(NV.Color.teal50)).accessibilityHidden(true)
+        // A grey numeral beside the title, no circle (DESIGN.MD premium pass).
+        Text(verbatim: "\(count)").font(NV.Font.inter(15, .semibold, relativeTo: .subheadline)).monospacedDigit()
+            .foregroundStyle(NV.Color.grey).accessibilityHidden(true)
     }
 }
 
@@ -263,37 +264,22 @@ struct RowAction: View {
     }
 }
 
-/// Grey inset note inside a card (mock `.notice`).
+/// A note inside a card: the duotone mark in its tinted circle, the title in ink 600, the detail in ink2. No grey panel
+/// behind the words (DESIGN.MD "facts between hairlines"); the card's inset places it.
 struct InsetNote: View {
     let icon: String
     var tone: Tone? = nil
     let title: Text
     var detail: Text? = nil
     var body: some View {
-        HStack(spacing: 12) {
-            IconBadge(name: icon, tint: tone?.ink ?? NV.Color.teal, fill: .white)
-            VStack(alignment: .leading, spacing: 1) {
-                title.font(NV.Font.inter(14.5, .semibold, relativeTo: .subheadline)).foregroundStyle(NV.Color.ink)
-                if let detail { detail.font(NV.Font.meta).foregroundStyle(NV.Color.grey) }
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 14).padding(.vertical, 12)
-        .background(Color(hex: 0xF4F7F6), in: RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous))
-        .accessibilityElement(children: .combine)
+        Note(tone: tone ?? .info, glyph: icon, title: title, detail: detail)
+            .padding(.horizontal, 14).padding(.vertical, 12)
     }
 }
 
-/// Quiet full-width button inside a card (mock `.bigbtn.quiet`).
+/// The quiet way on (Done, Not now): the white surface with ink words. Grey fill belongs to disabled controls only.
 struct QuietButtonStyle: ButtonStyle {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(NV.Font.bodyStrong).foregroundStyle(NV.Color.ink)
-            .frame(maxWidth: .infinity, minHeight: NV.touch)
-            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(configuration.isPressed ? NV.Color.line : NV.Color.quiet))
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.98 : 1)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: configuration.isPressed)
+        SecondaryButtonStyle().makeBody(configuration: configuration)
     }
 }

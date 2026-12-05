@@ -31,7 +31,7 @@ struct CorrectionSheet: View {
                 Button { Task { await send() } } label: {
                     CommandLabel(phase: phase) { Text("Send for review") }
                 }
-                .buttonStyle(PrimaryButtonStyle(busy: phase == .busy))
+                .buttonStyle(PrimaryButtonStyle(busy: phase != .idle))
                 .disabled(phase != .idle || reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || store.corrections.value == nil)
                 .accessibilityIdentifier("fix.send")
                 Text("Your manager sees the times and your reason. Nothing changes on your timecard until they approve it.")
@@ -141,13 +141,13 @@ struct CorrectionSheet: View {
         let d = draft()
         switch d.problem {
         case .reasonMissing: problem = "Add a reason."; return
-        case .reasonTooLong: problem = "Keep the reason under 500 characters."; return
+        case .reasonTooLong: problem = "Keep the reason to 500 characters."; return
         case .endBeforeStart: problem = "The end needs to be after the start."; return
         case nil: break
         }
         if d.kind == .missing && d.locationId == nil { problem = "Choose a location."; return }
         if case .entry(let entry) = target, Self.sameMinute(start, entry.startAt), let recordedEnd = entry.endAt, Self.sameMinute(end, recordedEnd) {
-            problem = "Change the start or the end first. These are the times already recorded."; return
+            problem = "These are already the recorded times. Change the start or the end."; return
         }
         problem = nil
         lastDraft = d
