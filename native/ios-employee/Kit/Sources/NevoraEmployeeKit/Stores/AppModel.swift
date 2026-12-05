@@ -6,6 +6,8 @@ public enum SignedOutReason: Equatable, Sendable {
     case signedOut
     /// The server ended the session: signed out elsewhere, access removed, password changed, or expired.
     case sessionEnded
+    /// The person asked to delete their account; the reference is what support asks for.
+    case accountDeletion(DeletionRequest)
 }
 
 public enum AppPhase: Equatable, Sendable {
@@ -66,6 +68,40 @@ public final class AppModel {
         await client.signOut()
         lastConfirmed = nil
         phase = .signedOut(.signedOut)
+    }
+
+    /// Delete my account. A request the server accepted has already ended every session, so a lost reply can't be
+    /// retried with the same token: the password then proves the person and returns their open request instead.
+    public func deleteAccount(password: String) async -> DeletionOutcome {
+        guard let id = me?.employee.id else { return .unknown }
+        for attempt in 0..<3 {
+            if attempt > 0 { try? await Task.sleep(for: .milliseconds(400 * attempt)) }
+            do {
+                let outcome = try await client.requestDeletion(password: password)
+                if case .unknown = outcome { continue }
+                if case .received(let request) = outcome { await finishDeletion(request) }
+                return outcome
+            } catch APIError.sessionEnded {
+                let checked: DeletionOutcome?
+                do { checked = try await client.checkDeletion(employeeId: id, password: password) } catch { continue }
+                switch checked {
+                case .received(let request)?: await finishDeletion(request); return .received(request)
+                case let other?: return other
+                case nil: handle(.sessionEnded); return .unknown // The session ended for another reason.
+                }
+            } catch APIError.offline, APIError.unavailable, APIError.unreadable {
+                continue
+            } catch {
+                return .unknown
+            }
+        }
+        return .unknown
+    }
+
+    private func finishDeletion(_ request: DeletionRequest) async {
+        await client.forgetSession()
+        lastConfirmed = nil
+        phase = .signedOut(.accountDeletion(request))
     }
 
     /// Screens report their API errors here; only session-level failures change the app phase.

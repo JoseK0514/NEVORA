@@ -8,6 +8,7 @@ struct MoreView: View {
     @Environment(\.openURL) private var openURL
     @State private var confirmSignOut = false
     @State private var signingOut = false
+    @State private var deleting = false
 
     var body: some View {
         HeroScreen(refresh: {}) {
@@ -40,9 +41,15 @@ struct MoreView: View {
             .disabled(signingOut)
             .accessibilityIdentifier("more.signOut")
             .padding(.top, 4)
+            Button { deleting = true } label: {
+                Text("Delete my account").font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.red)
+                    .frame(maxWidth: .infinity, minHeight: NV.target)
+            }
+            .accessibilityIdentifier("more.deleteAccount")
             Text(verbatim: "NEVORA \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
                 .font(NV.Font.caption).foregroundStyle(NV.Color.grey).frame(maxWidth: .infinity).padding(.top, 4)
         }
+        .sheet(isPresented: $deleting) { DeleteAccountView(me: me) }
         .confirmationDialog("Sign out of NEVORA on this iPhone?", isPresented: $confirmSignOut, titleVisibility: .visible) {
             Button("Sign out", role: .destructive) {
                 signingOut = true

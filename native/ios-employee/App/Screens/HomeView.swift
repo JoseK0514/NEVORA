@@ -227,6 +227,7 @@ struct QuickActions: View {
     @Binding var tab: AppTab
     let stacked: Bool
     var pick: (String) -> Void = { _ in }
+    @State private var taps = 0
 
     private let items: [(title: LocalizedStringKey, icon: String, tab: AppTab, mode: String?)] = [
         ("Time off", "timeOff", .requests, nil), ("Can’t work", "cantWork", .requests, "callout"),
@@ -234,6 +235,7 @@ struct QuickActions: View {
     ]
 
     private func go(_ item: (title: LocalizedStringKey, icon: String, tab: AppTab, mode: String?)) {
+        taps += 1
         if let mode = item.mode { pick(mode) } else { tab = item.tab }
     }
 
@@ -249,10 +251,11 @@ struct QuickActions: View {
                         })
                     }
                     .buttonStyle(RowPressStyle())
+                    .accessibilityIdentifier("home.quick.\(index)")
                 }
             } else {
                 HStack(alignment: .top, spacing: 0) {
-                    ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                    ForEach(Array(items.enumerated()), id: \.offset) { index, item in
                         Button { go(item) } label: {
                             VStack(spacing: 8) {
                                 Icon(item.icon, size: 22).foregroundStyle(NV.Color.teal)
@@ -263,13 +266,14 @@ struct QuickActions: View {
                             .frame(maxWidth: .infinity).padding(.vertical, 6).contentShape(Rectangle())
                         }
                         .buttonStyle(PressableStyle())
+                        .accessibilityIdentifier("home.quick.\(index)")
                     }
                 }
                 .padding(.horizontal, 8).padding(.top, 6).padding(.bottom, 14)
             }
         }
         .card(padding: 0)
-        .sensoryFeedback(.selection, trigger: tab)
+        .sensoryFeedback(.selection, trigger: taps)
     }
 }
 

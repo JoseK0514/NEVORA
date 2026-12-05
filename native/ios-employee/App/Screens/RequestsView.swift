@@ -15,6 +15,7 @@ struct RequestsView: View {
     @State private var composing = false
     @State private var sentNote: LocalizedStringKey?
     @State private var pickUpProblem: String?
+    @State private var successes = 0
     @Namespace private var switcher
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -38,7 +39,7 @@ struct RequestsView: View {
                 CardRow(leading: { RowGlyph(name: "checkCircle", tone: .success) }, title: Text(sentNote), detail: nil, trailing: { EmptyView() })
                     .card(padding: 0)
                     .accessibilityElement(children: .combine)
-                    .transition(.opacity.combined(with: .move(edge: .top)))
+                    .dropIn()
                     .accessibilityIdentifier("requests.sent")
             }
             if let list = store.list.value {
@@ -47,10 +48,10 @@ struct RequestsView: View {
                                actionTitle: "Try again") { await reload() }
                 }
                 let changes = shifts.list.value
-                if !(changes?.incoming.isEmpty ?? true) { incomingCard(changes!).arrive(0) }
+                if !(changes?.incoming.isEmpty ?? true) { incomingCard(changes!).arrive(0).dropIn() }
                 AskCard(timeOff: list.enabled, shiftChanges: changes.map { $0.enabled && $0.intakeOpen } ?? false,
                         newTimeOff: { composing = true }, pick: { picking = PickMode(id: $0) }).arrive(0)
-                if let changes, changes.enabled, !changes.pickUp.isEmpty { pickUpCard(changes).arrive(1) }
+                if let changes, changes.enabled, !changes.pickUp.isEmpty { pickUpCard(changes).arrive(1).dropIn() }
                 listCard(items(list, changes)).arrive(1)
             } else if let error = store.list.error {
                 StatePanel(tone: error == .offline ? .info : .warning, icon: error == .offline ? "offline" : nil,
@@ -61,6 +62,12 @@ struct RequestsView: View {
                 RequestsSkeleton()
             }
         }
+        .animation(reduceMotion ? .easeOut(duration: 0.15) : Motion.arrive, value: shifts.list.value)
+        .animation(reduceMotion ? .easeOut(duration: 0.15) : Motion.arrive, value: store.list.value)
+        .animation(Motion.arrive, value: pickUpProblem)
+        .sensoryFeedback(.success, trigger: successes)
+        .sensoryFeedback(.warning, trigger: pickUpProblem) { _, now in now != nil }
+        .sensoryFeedback(.impact(weight: .light), trigger: pickingUp) { _, now in now != nil }
         .task {
             async let a: Void = store.list == .idle ? store.load() : ()
             async let b: Void = shifts.list == .idle ? shifts.load() : ()
@@ -109,6 +116,9 @@ struct RequestsView: View {
 
     private var subtitle: Text {
         guard store.list.value != nil else { return Text(verbatim: " ") }
+        let answers = shifts.list.value?.incoming.count ?? 0
+        if answers == 1 { return Text("1 needs your answer") }
+        if answers > 1 { return Text("\(answers) need your answer") }
         let n = waitingCount
         return n == 0 ? Text("Nothing waiting") : n == 1 ? Text("1 waiting for a decision") : Text("\(n) waiting for a decision")
     }
@@ -132,6 +142,7 @@ struct RequestsView: View {
                 title
                 if let count, count > 0 {
                     Text("\(count)").font(NV.Font.inter(12, .bold, relativeTo: .caption)).monospacedDigit()
+                        .contentTransition(.numericText(value: Double(count)))
                         .padding(.horizontal, 6).frame(minHeight: 18)
                         .background(Capsule().fill(selected ? NV.Color.teal50 : Color.white.opacity(0.18)))
                 }
@@ -176,7 +187,11 @@ struct RequestsView: View {
                         detail: Text(verbatim: shift.eligible ? Dotted.join([shift.position, shift.location]) : (shift.notice ?? shift.location)), trailing: {
                     if shift.eligible {
                         Button { pickUpProblem = nil; pickingUp = shift } label: {
-                            ZStack { RowAction(title: "Pick up").opacity(busy ? 0.4 : 1); if busy { ProgressView().controlSize(.small).tint(.white) } }
+                            ZStack {
+                                RowAction(title: "Pick up").opacity(busy ? 0.55 : 1)
+                                if busy { ProgressView().controlSize(.small).tint(.white).transition(.opacity) }
+                            }
+                            .animation(.easeOut(duration: 0.15), value: busy)
                         }
                         .buttonStyle(PressableStyle())
                         .disabled(busy)
@@ -184,7 +199,7 @@ struct RequestsView: View {
                     }
                 })
             }
-            if let pickUpProblem { InsetNote(icon: "warning", tone: .warning, title: Text(verbatim: pickUpProblem)).padding(.horizontal, 12).padding(.bottom, 12) }
+            if let pickUpProblem { InsetNote(icon: "warning", tone: .warning, title: Text(verbatim: pickUpProblem)).padding(.horizontal, 12).padding(.bottom, 12).dropIn() }
             Spacer().frame(height: 4)
         }
         .card(padding: 0)
@@ -236,6 +251,7 @@ struct RequestsView: View {
     }
 
     private func show(_ note: LocalizedStringKey) {
+        successes += 1
         withAnimation(Motion.arrive) { sentNote = note }
         UIAccessibility.post(notification: .announcement, argument: String(localized: "Request sent"))
         Task {

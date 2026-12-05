@@ -10,6 +10,7 @@ struct TimeOffDetail: View {
     @State private var askWithdraw = false
     @State private var problem: String?
     @State private var withdrawTaps = 0
+    @State private var withdrawn = false
 
     var body: some View {
         SheetScaffold(title: Text(verbatim: Format.dateRange(request.startDate, request.endDate)), close: { dismiss() }) {
@@ -41,26 +42,27 @@ struct TimeOffDetail: View {
             }
 
             if let problem {
-                StatePanel(tone: .warning, title: Text(verbatim: problem))
-                    .transition(.opacity)
+                StatePanel(tone: .warning, title: Text(verbatim: problem)).dropIn()
             }
 
             if request.canWithdraw {
                 let busy = store.working.contains(request.id)
                 Button { askWithdraw = true } label: {
-                    ZStack {
-                        HStack(spacing: 8) { Icon("trash", size: 17); Text("Withdraw request") }.opacity(busy ? 0 : 1)
-                        if busy { ProgressView().controlSize(.small).tint(NV.Color.red) }
+                    CommandLabel(phase: withdrawn ? .done : busy ? .busy : .idle, tint: NV.Color.red) {
+                        HStack(spacing: 8) { Icon("trash", size: 17); Text("Withdraw request") }
                     }
                 }
                 .buttonStyle(SecondaryButtonStyle(tint: NV.Color.red, edge: NV.Color.red.opacity(0.22)))
-                .disabled(busy)
+                .disabled(busy || withdrawn)
                 .accessibilityIdentifier("timeOff.withdraw")
                 Text("Your manager won’t need to decide it.").font(NV.Font.meta).foregroundStyle(NV.Color.grey)
                     .frame(maxWidth: .infinity)
             }
         }
         .sensoryFeedback(.warning, trigger: withdrawTaps)
+        .sensoryFeedback(.success, trigger: withdrawn) { _, now in now }
+        .sensoryFeedback(.impact(weight: .light), trigger: askWithdraw) { _, now in now }
+        .animation(Motion.arrive, value: problem)
         .confirmationDialog(Text("Withdraw this request?"), isPresented: $askWithdraw, titleVisibility: .visible) {
             Button("Withdraw request", role: .destructive) { Task { await withdraw() } }
             Button("Keep it", role: .cancel) {}
@@ -83,6 +85,8 @@ struct TimeOffDetail: View {
         switch await store.withdraw(request) {
         case .success(.done):
             UIAccessibility.post(notification: .announcement, argument: String(localized: "Request withdrawn"))
+            withdrawn = true
+            try? await Task.sleep(for: .milliseconds(650))
             dismiss()
         case .success(.changed):
             problem = String(localized: "This request changed. Check it again."); withdrawTaps += 1
@@ -112,6 +116,7 @@ struct TimeOffForm: View {
     @State private var requestId = UUID()
     @State private var problem: String?
     @State private var sending = false
+    @State private var delivered = false
     @State private var refusals = 0
 
     var body: some View {
@@ -135,6 +140,7 @@ struct TimeOffForm: View {
                         Spacer()
                         Text("\(note.count)/250").font(NV.Font.meta).monospacedDigit()
                             .foregroundStyle(note.count > 250 ? NV.Color.red : NV.Color.grey)
+                            .contentTransition(.numericText(value: Double(note.count))).animation(.snappy(duration: 0.2), value: note.count)
                     }
                     TextField(text: $note, axis: .vertical) { Text("A short reason") }
                         .lineLimit(3...5)
@@ -146,25 +152,25 @@ struct TimeOffForm: View {
                 }
             }
             .card(padding: 18)
+            .animation(Motion.arrive, value: partOfDay)
 
             if let problem {
-                StatePanel(tone: .warning, title: Text(verbatim: problem)).transition(.opacity)
+                StatePanel(tone: .warning, title: Text(verbatim: problem)).dropIn()
             }
 
             Button { Task { await send() } } label: {
-                ZStack {
-                    Text("Send request").opacity(sending ? 0 : 1)
-                    if sending { ProgressView().controlSize(.small).tint(.white) }
-                }
+                CommandLabel(phase: delivered ? .done : sending ? .busy : .idle) { Text("Send request") }
             }
-            .buttonStyle(PrimaryButtonStyle())
-            .disabled(sending)
+            .buttonStyle(PrimaryButtonStyle(busy: sending || delivered))
+            .disabled(sending || delivered)
             .accessibilityLabel(Text(sending ? "Sending request" : "Send request"))
             .accessibilityIdentifier("timeOff.send")
         }
         .interactiveDismissDisabled(sending)
         .onAppear { start = today; end = today }
         .sensoryFeedback(.warning, trigger: refusals)
+        .sensoryFeedback(.selection, trigger: partOfDay)
+        .animation(Motion.arrive, value: problem)
         .onChange(of: start) { _, value in if end < value { end = value } }
         .onChange(of: draftKey) { _, _ in requestId = UUID(); problem = nil }
     }
@@ -192,6 +198,8 @@ struct TimeOffForm: View {
         defer { sending = false }
         switch await store.submit(draft) {
         case .success(.done):
+            delivered = true
+            try? await Task.sleep(for: .milliseconds(450))
             sent()
             dismiss()
         case .success(.changed):

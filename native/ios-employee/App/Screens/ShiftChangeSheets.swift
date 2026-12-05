@@ -19,17 +19,19 @@ struct ShiftFlow: View {
             ShiftSummaryCard(date: shift.date, start: shift.startTime, end: shift.endTime, detail: Dotted.join([shift.positionName, shift.locationName]))
             switch step {
             case .menu:
-                menu
+                menu.stepIn()
             case .callout(let start):
-                CalloutForm(start: start) { step = .sent("Sent to your manager", "They’ll find cover or let you know.") }
+                CalloutForm(start: start) { step = .sent("Sent to your manager", "They’ll find cover or let you know.") }.stepIn()
             case .swap(let start):
-                SwapForm(start: start) { person in step = .sent("Swap request sent", "\(person) will see it first, then your manager.") }
+                SwapForm(start: start) { person in step = .sent("Swap request sent", "\(person) will see it first, then your manager.") }.stepIn()
             case .sent(let title, let detail):
-                SentPanel(title: title, detail: detail) { dismiss() }
+                SentPanel(title: title, detail: detail) { dismiss() }.stepIn()
             }
-            if let problem { StatePanel(tone: .warning, title: Text(verbatim: problem)).transition(.opacity) }
+            if let problem { StatePanel(tone: .warning, title: Text(verbatim: problem)).dropIn() }
         }
         .animation(Motion.arrive, value: step)
+        .animation(Motion.arrive, value: problem)
+        .sensoryFeedback(.warning, trigger: problem) { _, now in now != nil }
         .task { if let mode, step == .menu { await open(mode) } }
     }
 
@@ -118,8 +120,7 @@ struct CalloutForm: View {
                     HStack {
                         Text(label(item)).font(NV.Font.body).foregroundStyle(NV.Color.ink)
                         Spacer()
-                        Circle().strokeBorder(reason == item ? NV.Color.teal : NV.Color.fieldEdge, lineWidth: reason == item ? 6 : 1.5)
-                            .frame(width: 22, height: 22)
+                        RadioMark(selected: reason == item)
                     }
                     .padding(.horizontal, NV.Space.inset).frame(minHeight: NV.touch).contentShape(Rectangle())
                 }
@@ -138,6 +139,7 @@ struct CalloutForm: View {
                 Text(reason == .other ? "Required" : "Optional").font(NV.Font.meta).foregroundStyle(NV.Color.grey)
                 Spacer()
                 Text("\(note.count)/300").font(NV.Font.meta).monospacedDigit().foregroundStyle(note.count > 300 ? NV.Color.red : NV.Color.grey)
+                    .contentTransition(.numericText(value: Double(note.count))).animation(.snappy(duration: 0.2), value: note.count)
             }
             TextField(text: $note, axis: .vertical) { Text("Anything your manager should know") }
                 .lineLimit(2...4).font(NV.Font.body).padding(14)
@@ -146,12 +148,12 @@ struct CalloutForm: View {
                 .onChange(of: note) { _, _ in operationId = UUID() }
         }
 
-        if let problem { StatePanel(tone: .warning, title: Text(verbatim: problem)).transition(.opacity) }
+        if let problem { StatePanel(tone: .warning, title: Text(verbatim: problem)).dropIn() }
 
         Button { Task { await send() } } label: {
-            ZStack { Text("Send to your manager").opacity(busy ? 0 : 1); if busy { ProgressView().controlSize(.small).tint(.white) } }
+            CommandLabel(phase: busy ? .busy : .idle) { Text("Send to your manager") }
         }
-        .buttonStyle(PrimaryButtonStyle())
+        .buttonStyle(PrimaryButtonStyle(busy: busy))
         .disabled(busy)
         .accessibilityIdentifier("callout.send")
         .sensoryFeedback(.warning, trigger: refusals)
@@ -214,7 +216,7 @@ struct SwapForm: View {
                 Button { chosen = target; operationId = UUID() } label: {
                     CardRow(leading: { DateKey(iso: target.date) }, title: Text(verbatim: target.person ?? ""),
                             detail: Text(verbatim: Dotted.join([Format.timeRange(target.startTime, target.endTime), target.location])), trailing: {
-                        Circle().strokeBorder(chosen == target ? NV.Color.teal : NV.Color.fieldEdge, lineWidth: chosen == target ? 6 : 1.5).frame(width: 22, height: 22)
+                        RadioMark(selected: chosen == target)
                     })
                 }
                 .buttonStyle(RowPressStyle())
@@ -227,16 +229,16 @@ struct SwapForm: View {
         .card(padding: 0)
         .sensoryFeedback(.selection, trigger: chosen)
 
-        if let problem { StatePanel(tone: .warning, title: Text(verbatim: problem)).transition(.opacity) }
+        if let problem { StatePanel(tone: .warning, title: Text(verbatim: problem)).dropIn() }
 
         if !start.targets.isEmpty {
             Button { Task { await send() } } label: {
-                ZStack {
-                    Group { if let chosen { Text("Ask \(chosen.person ?? "") to swap") } else { Text("Choose a shift") } }.opacity(busy ? 0 : 1)
-                    if busy { ProgressView().controlSize(.small).tint(.white) }
+                CommandLabel(phase: busy ? .busy : .idle) {
+                    Group { if let chosen { Text("Ask \(chosen.person ?? "") to swap") } else { Text("Choose a shift") } }
+                        .contentTransition(.opacity)
                 }
             }
-            .buttonStyle(PrimaryButtonStyle())
+            .buttonStyle(PrimaryButtonStyle(busy: busy))
             .disabled(busy || chosen == nil)
             .accessibilityIdentifier("swap.send")
             .sensoryFeedback(.warning, trigger: refusals)
@@ -268,12 +270,19 @@ struct SentPanel: View {
     let detail: LocalizedStringKey
     let done: () -> Void
     @State private var shown = false
+    @State private var halo = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(spacing: 12) {
             Icon("check", size: 28).foregroundStyle(.white)
                 .frame(width: 64, height: 64).background(Circle().fill(NV.Color.green))
+                .background {
+                    if !reduceMotion {
+                        Circle().stroke(NV.Color.green.opacity(0.4), lineWidth: 2)
+                            .scaleEffect(halo ? 1.7 : 1).opacity(halo ? 0 : 1)
+                    }
+                }
                 .scaleEffect(shown || reduceMotion ? 1 : 0.6).opacity(shown ? 1 : 0)
             Text(title).font(NV.Font.title).foregroundStyle(NV.Color.ink)
             Text(detail).font(NV.Font.bodySmall).foregroundStyle(NV.Color.grey).multilineTextAlignment(.center)
@@ -286,6 +295,7 @@ struct SentPanel: View {
         .sensoryFeedback(.success, trigger: shown)
         .onAppear {
             withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.45, dampingFraction: 0.62)) { shown = true }
+            if !reduceMotion { withAnimation(.easeOut(duration: 0.9).delay(0.18)) { halo = true } }
             UIAccessibility.post(notification: .announcement, argument: String(localized: "Sent"))
         }
     }
@@ -299,6 +309,8 @@ struct ShiftChangeDetailSheet: View {
     @State private var detail: Loadable<ShiftChangeDetail> = .idle
     @State private var problem: String?
     @State private var confirming: ShiftChangeDetail.Action?
+    @State private var finished: String?
+    @State private var confirmingKind: String?
 
     var body: some View {
         SheetScaffold(title: Text(ShiftChangeText.title(summary)), close: { dismiss() }) {
@@ -328,14 +340,16 @@ struct ShiftChangeDetailSheet: View {
                     }
                     .card(padding: 0)
                 }
-                if let problem { StatePanel(tone: .warning, title: Text(verbatim: problem)).transition(.opacity) }
+                if let problem { StatePanel(tone: .warning, title: Text(verbatim: problem)).dropIn() }
                 ForEach(d.actions.filter(\.allowed), id: \.kind) { action in
                     let busy = store.working.contains(summary.id)
+                    let phase: CommandPhase = finished == action.kind ? .done : busy && confirmingKind == action.kind ? .busy : .idle
                     Button { confirming = action } label: {
-                        ZStack { Text(ShiftChangeText.action(action.kind)).opacity(busy ? 0 : 1); if busy { ProgressView().controlSize(.small) } }
+                        CommandLabel(phase: phase, tint: action.kind == "ACCEPT" ? .white : NV.Color.red) { Text(ShiftChangeText.action(action.kind)) }
                     }
                     .buttonStyle(ActionStyle(kind: action.kind))
-                    .disabled(busy)
+                    .disabled(busy || finished != nil)
+                    .opacity(finished != nil && finished != action.kind ? 0.4 : 1)
                     .accessibilityIdentifier("shiftChange.\(action.kind)")
                 }
             } else if detail.error != nil {
@@ -345,9 +359,14 @@ struct ShiftChangeDetailSheet: View {
             }
         }
         .task { await load() }
+        .animation(Motion.arrive, value: problem)
+        .animation(Motion.arrive, value: finished)
+        .sensoryFeedback(.success, trigger: finished) { _, now in now != nil }
+        .sensoryFeedback(.warning, trigger: problem) { _, now in now != nil }
+        .sensoryFeedback(.impact(weight: .light), trigger: confirming?.kind) { _, now in now != nil }
         .confirmationDialog(Text(confirming.map { ShiftChangeText.action($0.kind) } ?? ""), isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }), titleVisibility: .visible) {
             if let action = confirming {
-                Button(ShiftChangeText.action(action.kind), role: ["DECLINE", "CANCEL", "WITHDRAW", "CANCEL_CALLOUT"].contains(action.kind) ? .destructive : nil) { Task { await run(action) } }
+                Button(ShiftChangeText.action(action.kind), role: ["DECLINE", "CANCEL", "WITHDRAW", "CANCEL_CALLOUT"].contains(action.kind) ? .destructive : nil) { confirmingKind = action.kind; Task { await run(action) } }
                 Button("Not now", role: .cancel) {}
             }
         } message: {
@@ -367,7 +386,11 @@ struct ShiftChangeDetailSheet: View {
         guard let revision = detail.value?.request.revision else { return }
         problem = nil
         switch await store.send(.respond(action.kind, requestId: summary.id, revision: revision), key: summary.id) {
-        case .success(.done): dismiss()
+        case .success(.done):
+            finished = action.kind
+            UIAccessibility.post(notification: .announcement, argument: String(localized: "Done"))
+            try? await Task.sleep(for: .milliseconds(650))
+            dismiss()
         case .success(.changed): problem = String(localized: "This request changed. Check it again."); await load()
         case .success(.refused(let code)): problem = ShiftChangeText.refusal(code); await load()
         case .failure(.offline): problem = String(localized: "You’re offline. Nothing was sent.")
@@ -437,12 +460,14 @@ enum ShiftChangeText {
 struct ShiftPicker: View {
     let schedule: ScheduleStore
     let mode: String
+    @Environment(ShiftChangeStore.self) private var changes
     @Environment(\.dismiss) private var dismiss
     @State private var chosen: Shift?
 
     var body: some View {
+        Group {
         if let chosen {
-            ShiftFlow(shift: chosen, mode: mode)
+            ShiftFlow(shift: chosen, mode: mode).stepIn()
         } else {
             SheetScaffold(title: Text(mode == "swap" ? "Swap a shift" : "Can’t work a shift"), close: { dismiss() }) {
                 Text("Choose the shift.").font(NV.Font.body).foregroundStyle(NV.Color.grey)
@@ -451,13 +476,17 @@ struct ShiftPicker: View {
                     VStack(spacing: 0) {
                         ForEach(Array(shifts.enumerated()), id: \.element.id) { index, shift in
                             if index > 0 { RowDivider(inset: NV.Space.inset + 54) }
-                            Button { withAnimation(Motion.arrive) { chosen = shift } } label: {
+                            let asked = waiting.contains(shift.date)
+                            Button { chosen = shift } label: {
                                 CardRow(leading: { DateKey(iso: shift.date) }, title: Text(verbatim: Format.timeRange(shift.startTime, shift.endTime)),
                                         detail: Text(verbatim: Dotted.join([Format.longDay(shift.date), shift.positionName, shift.locationName])), trailing: {
-                                    Icon("caretRight", size: 14).foregroundStyle(Color(hex: 0xB5BBBF))
+                                    if asked { StatusChip(text: "Already asked", tone: .wait) }
+                                    else { Icon("caretRight", size: 14).foregroundStyle(Color(hex: 0xB5BBBF)) }
                                 })
+                                .opacity(asked ? 0.6 : 1)
                             }
                             .buttonStyle(RowPressStyle())
+                            .disabled(asked)
                             .accessibilityElement(children: .combine)
                             .accessibilityIdentifier("picker.shift.\(index)")
                         }
@@ -476,8 +505,21 @@ struct ShiftPicker: View {
                     .accessibilityElement(children: .combine)
                 }
             }
-            .task { await schedule.ensureUpcoming() }
+            .task {
+                async let weeks: Void = schedule.ensureUpcoming()
+                async let list: Void = changes.list == .idle ? changes.load() : ()
+                _ = await (weeks, list)
+            }
         }
+        }
+        .animation(Motion.arrive, value: chosen)
+        .sensoryFeedback(.selection, trigger: chosen)
+    }
+
+    /// Days that already have a request of this kind waiting, so the picker says so instead of letting the server refuse.
+    private var waiting: Set<String> {
+        let kind = mode == "swap" ? "swap" : "callout"
+        return Set((changes.list.value?.activity ?? []).filter { $0.kind == kind && $0.isWaiting && $0.role == "requester" }.map(\.date))
     }
 
     private var weeks: [ScheduleWeek] {

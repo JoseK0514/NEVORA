@@ -1,6 +1,7 @@
 import Foundation
 
 struct CommandReply: Decodable { let state: String; let id: String?; let reason: String? }
+struct DeletionReply: Decodable { let state: String; let reason: String?; let request: DeletionRequest? }
 
 public enum APIError: Error, Equatable, Sendable {
     /// No token, or the server ended the session (signed out elsewhere, deactivated, password reset, expired).
@@ -141,6 +142,62 @@ public actor APIClient {
         case (200, "done"): return .done(id: reply?.id)
         case (409, "changed"): return .changed(reason: reply?.reason ?? "")
         case (422, "refused"): return .refused(reason: reply?.reason ?? "")
+        case (202, "unknown"): return .unknown
+        default: throw Self.error(status: status, data: data)
+        }
+    }
+
+    // MARK: Account
+
+    /// Asks for a recovery email. The server answers the same way whether or not the details match an account.
+    public func requestRecovery(employeeId: String, email: String) async throws {
+        struct Body: Encodable { let employeeId: String; let email: String }
+        let (data, status) = try await perform("api/mobile/v1/auth/recovery", method: "POST", body: Body(employeeId: employeeId, email: email), authorized: false)
+        guard status == 202 else { throw Self.error(status: status, data: data) }
+    }
+
+    /// Sets a new password with the code from the recovery email. Every session ends, this phone's included.
+    public func resetPassword(code: String, password: String) async throws -> ResetOutcome {
+        struct Body: Encodable { let proof: String; let password: String }
+        struct Reply: Decodable { let state: String; let passwordReason: String? }
+        let (data, status) = try await perform("api/mobile/v1/auth/reset", method: "POST", body: Body(proof: code, password: password), authorized: false)
+        let reply = try? JSONDecoder.nevora.decode(Reply.self, from: data)
+        switch (status, reply?.state) {
+        case (200, "reset"): tokens.clear(); return .reset
+        case (400, "invalid"): return .invalid(passwordReason: reply?.passwordReason)
+        case (503, _): return .unavailable
+        default: throw Self.error(status: status, data: data)
+        }
+    }
+
+    public func deletionStatus() async throws -> DeletionStatus { try await get("api/mobile/v1/account/deletion") }
+
+    /// Delete my account with the password again. On success the server has already ended every session.
+    public func requestDeletion(password: String) async throws -> DeletionOutcome {
+        struct Body: Encodable { let password: String }
+        return try await deletion("api/mobile/v1/account/deletion", body: Body(password: password), authorized: true)
+    }
+
+    /// After a lost reply, with the session gone: the person's open request, if the password matches.
+    public func checkDeletion(employeeId: String, password: String) async throws -> DeletionOutcome? {
+        struct Body: Encodable { let employeeId: String; let password: String }
+        do { return try await deletion("api/mobile/v1/account/deletion/check", body: Body(employeeId: employeeId, password: password), authorized: false) }
+        catch APIError.notFound { return nil }
+    }
+
+    /// Forgets this phone's token without calling the server (the server already ended the session).
+    public func forgetSession() { tokens.clear() }
+
+    private func deletion<B: Encodable>(_ path: String, body: B, authorized: Bool) async throws -> DeletionOutcome {
+        let (data, status) = try await perform(path, method: "POST", body: body, authorized: authorized)
+        let reply = try? JSONDecoder.nevora.decode(DeletionReply.self, from: data)
+        switch (status, reply?.state) {
+        case (200, "received"):
+            guard let request = reply?.request else { throw APIError.unreadable }
+            return .received(request)
+        case (422, "wrong_password"): return .wrongPassword
+        case (429, "busy"): return .busy
+        case (409, "unavailable"): return .unavailable(reason: reply?.reason)
         case (202, "unknown"): return .unknown
         default: throw Self.error(status: status, data: data)
         }

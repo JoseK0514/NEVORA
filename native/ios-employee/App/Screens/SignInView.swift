@@ -15,6 +15,7 @@ struct SignInView: View {
     @AccessibilityFocusState private var messageFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var refusals = 0
+    @State private var forgot = false
 
     enum Field: Hashable { case id, password }
 
@@ -52,7 +53,12 @@ struct SignInView: View {
         .background(NV.Color.canvas.ignoresSafeArea())
         .onAppear {
             if reason == .sessionEnded { message = Message(text: "You were signed out to keep your account safe. Sign in to continue.", tone: .wait); messageFocused = true }
+            if case .accountDeletion(let request) = reason {
+                message = Message(text: "We received your request to delete your account. Your reference is \(request.reference). Quote it to support@thevelani.com if you have questions.", tone: .done)
+                messageFocused = true
+            }
         }
+        .sheet(isPresented: $forgot) { ForgotPasswordView(employeeId: employeeId) }
     }
 
     private func header(top: CGFloat) -> some View {
@@ -123,9 +129,10 @@ struct SignInView: View {
 
     private var links: some View {
         VStack(spacing: 4) {
-            Button("Forgot password?") { openWeb("/forgot-access") }
+            Button("Forgot password?") { forgot = true }
                 .font(NV.Font.bodySmallStrong)
                 .frame(minHeight: NV.target)
+                .accessibilityIdentifier("signIn.forgot")
             Text("Owners and managers use NEVORA on the web.")
                 .font(NV.Font.meta).foregroundStyle(NV.Color.grey).multilineTextAlignment(.center)
         }
@@ -161,6 +168,7 @@ struct SignInView: View {
     }
 
     private func openWeb(_ path: String) {
+        if path == "/forgot-access" { forgot = true; return }
         openURL(app.client.origin.endpoint(path))
     }
 }

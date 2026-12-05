@@ -49,6 +49,7 @@ struct ScheduleView: View {
         .sensoryFeedback(.selection, trigger: pageTurns)
         .toolbar(.hidden, for: .navigationBar)
         .sheet(item: $openedShift, onDismiss: { Task { await store.refresh() } }) { shift in ShiftFlow(shift: shift) }
+        .sensoryFeedback(.selection, trigger: openedShift) { _, now in now != nil }
         .task {
             if store.currentWeekStart == nil { await store.start() }
             if let selected = store.selectedWeek ?? store.currentWeekStart, selected != visible { visible = selected }

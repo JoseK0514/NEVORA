@@ -231,3 +231,64 @@ struct FreshnessLine: View {
         }
     }
 }
+
+/// Radio dot: the ring firms up and the centre springs in. A plain fade under Reduce Motion.
+struct RadioMark: View {
+    let selected: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var body: some View {
+        ZStack {
+            Circle().strokeBorder(selected ? NV.Color.teal : NV.Color.fieldEdge, lineWidth: selected ? 2 : 1.5)
+            Circle().fill(NV.Color.teal).padding(5)
+                .scaleEffect(selected || reduceMotion ? 1 : 0.2).opacity(selected ? 1 : 0)
+        }
+        .frame(width: 22, height: 22)
+        .animation(reduceMotion ? .easeOut(duration: 0.12) : .spring(response: 0.3, dampingFraction: 0.6), value: selected)
+        .accessibilityHidden(true)
+    }
+}
+
+/// What a command button shows: its label, a spinner while the server works, then a check once the server says done.
+/// The button keeps its size throughout, so nothing jumps.
+enum CommandPhase: Equatable { case idle, busy, done }
+
+struct CommandLabel<Label: View>: View {
+    let phase: CommandPhase
+    var tint: Color = .white
+    @ViewBuilder var label: Label
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var body: some View {
+        ZStack {
+            label.opacity(phase == .idle ? 1 : 0).scaleEffect(phase == .idle || reduceMotion ? 1 : 0.94)
+            if phase == .busy {
+                ProgressView().controlSize(.small).tint(tint).transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.6)))
+            }
+            if phase == .done {
+                Icon("check", size: 20).foregroundStyle(tint).transition(reduceMotion ? .opacity : .scale(scale: 0.3).combined(with: .opacity))
+                    .accessibilityLabel(Text("Done"))
+            }
+        }
+        .animation(reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.32, dampingFraction: 0.68), value: phase)
+    }
+}
+
+/// A step inside a sheet slides in from the trailing edge, like a page turning forward. Fade only under Reduce Motion.
+struct StepIn: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    func body(content: Content) -> some View {
+        content.transition(reduceMotion ? .opacity : .asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
+    }
+}
+
+/// Messages and new cards drop in from just above and fade; fade only under Reduce Motion.
+struct DropIn: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    func body(content: Content) -> some View {
+        content.transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
+    }
+}
+
+extension View {
+    func stepIn() -> some View { modifier(StepIn()) }
+    func dropIn() -> some View { modifier(DropIn()) }
+}

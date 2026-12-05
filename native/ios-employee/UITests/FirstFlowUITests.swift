@@ -25,11 +25,20 @@ final class FirstFlowUITests: XCTestCase {
         add(attachment)
     }
 
-    private func signIn(_ app: XCUIApplication) {
+    /// Reuses the saved session when the app opens signed in, so the suite stays under the server's sign-in limit
+    /// (10 attempts per ID); only the tests about signing in start from a fresh sign-in.
+    private func ensureSignedIn(_ app: XCUIApplication) {
+        let id = app.textFields["signIn.employeeId"], home = app.tabBars.buttons["Home"]
+        let appeared = NSPredicate { _, _ in id.exists || home.exists }
+        wait(for: [expectation(for: appeared, evaluatedWith: nil)], timeout: 30)
+        if id.exists { signIn(app) } else { home.tap() }
+    }
+
+    private func signIn(_ app: XCUIApplication, as employee: String? = nil) {
         let id = app.textFields["signIn.employeeId"]
         XCTAssertTrue(id.waitForExistence(timeout: 20))
         snapshot("01-sign-in")
-        id.tap(); id.typeText(env["NEVORA_EMPLOYEE_ID"]!)
+        id.tap(); id.typeText(employee ?? env["NEVORA_EMPLOYEE_ID"]!)
         let password = app.secureTextFields["signIn.password"]
         password.tap(); password.typeText(env["NEVORA_PASSWORD"]!)
         app.buttons["signIn.submit"].tap()
@@ -64,8 +73,8 @@ final class FirstFlowUITests: XCTestCase {
     /// Review on Home opens the changed week; Confirm sends the revision on screen and the row turns to Confirmed only
     /// after the server says done.
     func test2ReviewConfirmsWeek() {
-        let app = launch(reset: true)
-        signIn(app)
+        let app = launch(reset: false)
+        ensureSignedIn(app)
         let review = app.buttons.matching(identifier: "home.reviewWeek").firstMatch
         XCTAssertTrue(review.waitForExistence(timeout: 30), "Home lists a changed week to review")
         review.tap()
@@ -80,8 +89,8 @@ final class FirstFlowUITests: XCTestCase {
 
     /// Requests: Waiting and Decided switch from one read; request a day off, open it, withdraw it, and find it decided.
     func test4TimeOffRequestAndWithdraw() {
-        let app = launch(reset: true)
-        signIn(app)
+        let app = launch(reset: false)
+        ensureSignedIn(app)
         XCTAssertTrue(app.buttons["home.shift"].waitForExistence(timeout: 30))
         app.tabBars.buttons["Requests"].tap()
         XCTAssertTrue(app.buttons["requests.newTimeOff"].waitForExistence(timeout: 20), "Requests loaded")
@@ -111,7 +120,7 @@ final class FirstFlowUITests: XCTestCase {
         let confirm = app.buttons.matching(identifier: "Withdraw request").allElementsBoundByIndex.last!
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
         confirm.tap()
-        XCTAssertTrue(app.buttons["requests.newTimeOff"].waitForExistence(timeout: 20), "Detail closed after the server withdrew it")
+        waitForSheetToClose(app, "Detail closed after the server withdrew it")
         app.buttons["requests.decided"].tap()
         XCTAssertTrue(app.staticTexts["Withdrawn"].waitForExistence(timeout: 10), "Withdrawn request is decided")
         snapshot("09e-decided-withdrawn")
@@ -134,5 +143,118 @@ final class FirstFlowUITests: XCTestCase {
         app.terminate()
         let relaunched = launch(reset: false)
         XCTAssertTrue(relaunched.textFields["signIn.employeeId"].waitForExistence(timeout: 20), "No session survives sign-out")
+    }
+
+    /// Sheets now hold a moment on their success check before closing, so wait for the sheet itself to go.
+    private func waitForSheetToClose(_ app: XCUIApplication, _ message: String) {
+        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.buttons["sheet.close"])
+        wait(for: [gone], timeout: 20)
+        XCTAssertFalse(app.buttons["sheet.close"].exists, message)
+    }
+
+    private func signOut(_ app: XCUIApplication) {
+        app.tabBars.buttons["More"].tap()
+        XCTAssertTrue(app.buttons["more.signOut"].waitForExistence(timeout: 10))
+        app.buttons["more.signOut"].tap()
+        let confirm = app.sheets.buttons["Sign out"].exists ? app.sheets.buttons["Sign out"] : app.buttons.matching(identifier: "Sign out").element(boundBy: 1)
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+        XCTAssertTrue(app.textFields["signIn.employeeId"].waitForExistence(timeout: 20))
+    }
+
+    /// Swap across two people in the app: AUDIT-E offers a next-week shift from Schedule, the partner accepts it from
+    /// Requests, and AUDIT-E finds it decided. Needs TEST_RUNNER_NEVORA_PARTNER_ID and the fixture's swap partner.
+    func test5SwapAcrossTwoPeople() throws {
+        let partner = try XCTUnwrap(env["NEVORA_PARTNER_ID"], "Set TEST_RUNNER_NEVORA_PARTNER_ID")
+        let shiftId = env["NEVORA_SWAP_SHIFT"] ?? "audit-next-1-1"
+        let app = launch(reset: true)
+        signIn(app)
+        XCTAssertTrue(app.buttons["home.shift"].waitForExistence(timeout: 30))
+        app.tabBars.buttons["Schedule"].tap()
+        XCTAssertTrue(app.buttons["schedule.next"].waitForExistence(timeout: 20))
+        app.buttons["schedule.next"].tap()
+        let shift = app.buttons["schedule.shift.\(shiftId)"]
+        XCTAssertTrue(shift.waitForExistence(timeout: 20), "Next week's shift is tappable")
+        shift.tap()
+        XCTAssertTrue(app.buttons["shift.swap"].waitForExistence(timeout: 10))
+        snapshot("10a-shift-menu")
+        app.buttons["shift.swap"].tap()
+        let target = app.buttons["swap.target.0"]
+        XCTAssertTrue(target.waitForExistence(timeout: 15), "Server offered a swap partner")
+        target.tap()
+        snapshot("10b-swap-form")
+        app.buttons["swap.send"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["shiftChange.sent"].waitForExistence(timeout: 20), "Server took the swap")
+        snapshot("10c-swap-sent")
+        app.buttons["sent.done"].tap()
+        app.tabBars.buttons["Requests"].tap()
+        XCTAssertTrue(app.staticTexts["With teammate"].waitForExistence(timeout: 20), "The swap waits on the teammate")
+        snapshot("10d-requests-with-teammate")
+        signOut(app)
+
+        signIn(app, as: partner)
+        XCTAssertTrue(app.tabBars.buttons["Requests"].waitForExistence(timeout: 30))
+        app.tabBars.buttons["Requests"].tap()
+        let incoming = app.buttons["requests.incoming.0"]
+        XCTAssertTrue(incoming.waitForExistence(timeout: 20), "Partner sees the swap under Needs your answer")
+        snapshot("10e-partner-needs-answer")
+        incoming.tap()
+        let accept = app.buttons["shiftChange.ACCEPT"]
+        XCTAssertTrue(accept.waitForExistence(timeout: 15))
+        snapshot("10f-partner-detail")
+        accept.tap()
+        let confirm = app.buttons.matching(identifier: "Accept").allElementsBoundByIndex.last!
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+        waitForSheetToClose(app, "Detail closed after the server accepted")
+        XCTAssertFalse(app.buttons["requests.incoming.0"].exists, "Nothing left to answer")
+        signOut(app)
+
+        signIn(app)
+        XCTAssertTrue(app.tabBars.buttons["Requests"].waitForExistence(timeout: 30))
+        app.tabBars.buttons["Requests"].tap()
+        XCTAssertTrue(app.buttons["requests.decided"].waitForExistence(timeout: 20))
+        app.buttons["requests.decided"].tap()
+        XCTAssertTrue(app.staticTexts["Swap with Riley R."].waitForExistence(timeout: 10), "The swap is decided")
+        snapshot("10g-decided-swap")
+    }
+
+    /// Can't work from the Home quick action: choose a shift, give a reason, send, then cancel it from Requests.
+    func test6CantWorkFromHome() {
+        let app = launch(reset: false)
+        ensureSignedIn(app)
+        XCTAssertTrue(app.buttons["home.shift"].waitForExistence(timeout: 30))
+        app.buttons["home.quick.1"].tap()
+        let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'picker.shift.'"))
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 20), "Picker lists upcoming shifts")
+        sleep(1) // Let the waiting requests mark their days.
+        snapshot("11a-picker")
+        let open = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'picker.shift.' AND isEnabled == true"))
+        let chosen = open.element(boundBy: open.count - 1)
+        // "8:00 AM – 4:00 PM, Saturday, Dec 12 · …" → "Dec 12", to find the same request in Requests later.
+        let day = chosen.label.components(separatedBy: ", ").dropFirst(2).first?.components(separatedBy: " ·").first ?? ""
+        XCTAssertFalse(day.isEmpty)
+        chosen.tap()
+        XCTAssertTrue(app.buttons["callout.reason.ILLNESS"].waitForExistence(timeout: 15))
+        app.buttons["callout.reason.ILLNESS"].tap()
+        snapshot("11b-callout-form")
+        app.buttons["callout.send"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["shiftChange.sent"].waitForExistence(timeout: 20), "Server took the request")
+        snapshot("11c-callout-sent")
+        app.buttons["sent.done"].tap()
+        app.tabBars.buttons["Requests"].tap()
+        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'requests.row.' AND label CONTAINS 'Can’t work' AND label CONTAINS %@", day)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 20), "Can't work waits in Requests")
+        snapshot("11d-requests-cant-work")
+        row.tap()
+        let cancel = app.buttons["shiftChange.CANCEL_CALLOUT"]
+        XCTAssertTrue(cancel.waitForExistence(timeout: 15))
+        cancel.tap()
+        let confirm = app.buttons.matching(identifier: "Cancel can’t work").allElementsBoundByIndex.last!
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+        waitForSheetToClose(app, "Detail closed after the server cancelled it")
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'requests.row.' AND label CONTAINS %@", day)).firstMatch.exists, "The cancelled request left Waiting")
+        snapshot("11e-cancelled")
     }
 }
