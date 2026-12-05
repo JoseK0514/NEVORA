@@ -13,15 +13,25 @@ import type { Today, TodayShift } from '@/lib/today/project';
 
 export type Section<T> = { state: 'ready'; items: T[] } | { state: 'unavailable' };
 
+/** Instants go to the phone as ISO 8601. Some reads carry Postgres text (`2026-12-05 11:55:47.354+00`), which the
+ * web's Date.parse accepts and Swift's ISO 8601 decoder doesn't. */
+function instant(value: string): string;
+function instant(value: string | null | undefined): string | null;
+function instant(value: string | null | undefined): string | null {
+  if (value === null || value === undefined) return null;
+  const ms = Date.parse(value);
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : value;
+}
+
 /** Today: who is working now and who missed a clock-in, from the same read as the web's Today. */
 export function projectOwnerToday(today: Extract<Today, { state: 'ready' }>) {
   const shift = (s: TodayShift) => ({
     id: s.id, employeeId: s.employeeId, employeeName: s.employeeName, locationName: s.locationName,
-    positionName: s.positionName ?? null, startAt: s.startAt, endAt: s.endAt, status: s.status,
-    firstClockInAt: s.firstClockInAt ?? null, late: s.late, lateMinutes: s.lateMinutes ?? null,
+    positionName: s.positionName ?? null, startAt: instant(s.startAt), endAt: instant(s.endAt), status: s.status,
+    firstClockInAt: instant(s.firstClockInAt), late: s.late, lateMinutes: s.lateMinutes ?? null,
   });
   return {
-    state: 'ready' as const, observedAt: today.observedAt, today: today.today, timeZone: today.timeZone,
+    state: 'ready' as const, observedAt: instant(today.observedAt), today: today.today, timeZone: today.timeZone,
     clockerRegistered: today.clockerRegistered ?? null,
     counts: today.counts,
     shifts: today.shifts.map(shift),
@@ -70,8 +80,8 @@ export function projectShiftChanges(exchanges: ExchangeRecord[], callouts: Callo
 export function projectTimeFixes(items: ManagerCorrectionItem[]) {
   return items.filter(item => item.status === 'PENDING').map(item => ({
     id: item.id, revision: item.revision, kind: item.kind, employeeName: item.employeeName, locationName: item.locationName,
-    originalStartAt: item.originalStartAt, originalEndAt: item.originalEndAt,
-    proposedStartAt: item.proposedStartAt, proposedEndAt: item.proposedEndAt,
+    originalStartAt: instant(item.originalStartAt), originalEndAt: instant(item.originalEndAt),
+    proposedStartAt: instant(item.proposedStartAt), proposedEndAt: instant(item.proposedEndAt),
     breakName: item.breakName, reason: item.reason, createdAt: item.createdAt,
     canDecide: !item.isSelf && !item.baseChanged, baseChanged: item.baseChanged,
   }));

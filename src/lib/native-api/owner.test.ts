@@ -36,3 +36,11 @@ it('keeps Today to who is working and who missed a clock-in, without punch detai
   expect(today.shifts[0]).toEqual({id: 'a', employeeId: 'e', employeeName: 'Ana', locationName: 'San Juan', positionName: null, startAt: 'x', endAt: 'y', status: 'clocked_in', firstClockInAt: 'x', late: false, lateMinutes: null});
   expect(today.missed[0].status).toBe('not_clocked_in');
 });
+
+it('sends instants as ISO 8601, including the Postgres text some reads carry', () => {
+  const s = {id: 'a', employeeId: 'e', employeeName: 'Ana', locationName: 'San Juan', startAt: '2026-12-05T13:00:00+00:00', endAt: '2026-12-05T21:00:00+00:00', status: 'clocked_in', firstClockInAt: '2026-12-05 11:55:47.354+00', late: false, lateMinutes: 0};
+  const today = projectOwnerToday({state: 'ready', observedAt: '2026-12-05T14:05:05.571Z', validForMs: 1, timeZone: 'America/Puerto_Rico', today: '2026-12-05', counts: {scheduled: 1, clockedIn: 1, late: 0, notClockedIn: 0}, shifts: [s], missed: []} as never);
+  expect(today.shifts[0]).toMatchObject({startAt: '2026-12-05T13:00:00.000Z', endAt: '2026-12-05T21:00:00.000Z', firstClockInAt: '2026-12-05T11:55:47.354Z'});
+  const [fix] = projectTimeFixes([{id: 'f', status: 'PENDING', revision: 1, isSelf: false, baseChanged: false, originalStartAt: null, originalEndAt: '2026-12-04 21:00:00+00', proposedStartAt: '2026-12-04 13:00:00+00', proposedEndAt: '2026-12-04T21:30:00Z'}] as never[]);
+  expect(fix).toMatchObject({originalStartAt: null, originalEndAt: '2026-12-04T21:00:00.000Z', proposedStartAt: '2026-12-04T13:00:00.000Z', proposedEndAt: '2026-12-04T21:30:00.000Z'});
+});

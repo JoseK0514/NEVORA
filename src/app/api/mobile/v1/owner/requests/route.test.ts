@@ -76,6 +76,10 @@ it('decides swaps and can\'t-work reports with the web\'s command and outcome ma
   expect(m.execute).toHaveBeenCalledWith(owner, command);
   m.execute.mockResolvedValue({status: 'conflict'});
   expect((await post({type: 'shiftChange', command})).status).toBe(409);
+  const swap = {kind: 'MANAGER_DECLINE', operationId: op, requestId: req, expectedRevision: 5};
+  m.execute.mockResolvedValue({status: 'closed', operationId: op, requestId: req, revision: 6});
+  expect((await reply(await post({type: 'shiftChange', command: swap})))[1]).toEqual({apiVersion: 1, state: 'done', id: req, outcome: 'closed'});
+  expect(m.execute).toHaveBeenLastCalledWith(owner, swap);
   m.execute.mockResolvedValue({status: 'blocked', issues: [{code: 'overlap'}]});
   expect(await reply(await post({type: 'shiftChange', command}))).toEqual([422, {apiVersion: 1, state: 'refused', reason: 'overlap'}]);
 });
