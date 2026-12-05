@@ -36,6 +36,24 @@ struct SessionTests {
         #expect(app.me == nil)
     }
 
+    /// A Keychain refusal must not leave an unused session on the server: the client ends the issued session itself.
+    @Test func keychainRefusalEndsTheIssuedSession() async {
+        struct RefusingStore: TokenStore {
+            struct Refused: Error {}
+            func read() -> StoredSession? { nil }
+            func save(_ session: StoredSession) throws { throw Refused() }
+            func clear() {}
+        }
+        let (app, transport, _) = make(RefusingStore())
+        transport.on("POST", "/api/mobile/v1/auth/sign-in", 200, Fixtures.signIn)
+        transport.on("POST", "/api/mobile/v1/auth/sign-out", 204, "")
+        #expect(await app.signIn(employeeId: "x", password: "y") == nil)
+        #expect(app.me == nil)
+        let signOut = transport.calls.last
+        #expect(signOut?.path == "/api/mobile/v1/auth/sign-out")
+        #expect(signOut?.headers["Authorization"] == "Bearer \(Fixtures.token)")
+    }
+
     @Test func launchWithoutTokenGoesStraightToSignIn() async {
         let (app, transport, _) = make()
         await app.launch()

@@ -68,7 +68,13 @@ public actor APIClient {
         switch (status, reply?.state) {
         case (200, "signed_in"):
             guard let token = reply?.token, let expiresAt = reply?.expiresAt, let employee = reply?.employee else { throw APIError.unreadable }
-            try tokens.save(StoredSession(token: token, expiresAt: expiresAt, employeeId: employee.id))
+            do {
+                try tokens.save(StoredSession(token: token, expiresAt: expiresAt, employeeId: employee.id))
+            } catch {
+                // The Keychain refused the token: end the session just issued, so none is left on the server unused.
+                _ = try? await perform("api/mobile/v1/auth/sign-out", method: "POST", body: Optional<String>.none, authorized: true, bearer: token)
+                throw APIError.unavailable
+            }
             return .signedIn(employee)
         case (_, "invalid"): return .invalid
         case (_, "busy"): return .busy
@@ -110,14 +116,14 @@ public actor APIClient {
         do { return (try JSONDecoder.nevora.decode(T.self, from: data), status) } catch { throw Self.error(status: status, data: data) }
     }
 
-    func perform<B: Encodable>(_ path: String, method: String, body: B?, authorized: Bool) async throws -> (Data, Int) {
+    func perform<B: Encodable>(_ path: String, method: String, body: B?, authorized: Bool, bearer: String? = nil) async throws -> (Data, Int) {
         var request = URLRequest(url: origin.endpoint(path))
         request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         if authorized {
-            guard let session = tokens.read() else { throw APIError.sessionEnded }
-            request.setValue("Bearer \(session.token)", forHTTPHeaderField: "Authorization")
+            guard let token = bearer ?? tokens.read()?.token else { throw APIError.sessionEnded }
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
         if let body {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -125,7 +131,7 @@ public actor APIClient {
         }
         let data: Data, response: HTTPURLResponse
         do { (data, response) = try await transport.send(request) } catch { throw APIError.offline }
-        if authorized, response.statusCode == 401 { tokens.clear() }
+        if authorized, bearer == nil, response.statusCode == 401 { tokens.clear() }
         return (data, response.statusCode)
     }
 

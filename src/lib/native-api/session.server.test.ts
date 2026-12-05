@@ -25,7 +25,7 @@ it('commits the guarded session row and returns only the raw token, storing just
   expect(result.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
   expect(result.employee).toEqual({id: 'AUDIT-E', firstName: 'Alexandra', lastName: 'Rivera', role: 'EMPLOYEE'});
   expect(Date.parse(result.expiresAt) - Date.now()).toBeGreaterThan(13.9 * 24 * 3600 * 1000);
-  const statements = transaction.mock.calls[0][0] as {text: string; values: unknown[]}[];
+  const statements = (transaction.mock.calls[0] as unknown[])[0] as {text: string; values: unknown[]}[];
   const insert = statements.at(-1)!;
   expect(insert.text).toContain('INSERT INTO employee_sessions');
   expect(insert.values[0]).toBe(createHash('sha256').update(result.token).digest('hex'));

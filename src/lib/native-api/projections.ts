@@ -17,18 +17,33 @@ export type NativeAssignment = NativeShift & { startAt: string; endAt: string; w
 
 /** Wall-clock HH:mm in the company's time zone, whatever offset the instant was written with. */
 export function wallTime(at: string, timeZone: string): string {
-  const parts = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(at));
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(isoInstant(at)));
   return `${parts.find(p => p.type === 'hour')?.value ?? '00'}:${parts.find(p => p.type === 'minute')?.value ?? '00'}`;
 }
 
 export function projectAssignment(a: PublishedAssignment | null, timeZone: string): NativeAssignment | null {
   if (!a) return null;
   return {
-    id: a.shiftId, date: a.date, weekStart: a.weekStart, startAt: a.startAt, endAt: a.endAt,
+    id: a.shiftId, date: a.date, weekStart: a.weekStart, startAt: isoInstant(a.startAt), endAt: isoInstant(a.endAt),
     startTime: wallTime(a.startAt, timeZone), endTime: wallTime(a.endAt, timeZone),
     locationId: a.locationId, locationName: a.locationLabel, locationAddress: a.locationAddress ?? null,
     positionName: a.positionLabel, designatedLead: a.designatedLead,
   };
+}
+
+/**
+ * Every instant in the contract is ISO 8601 with an explicit offset. Service rows can carry Postgres text
+ * ("2026-12-05 02:03:24.199+00") or Date objects; both are normalized here so the app never sees a raw database format.
+ */
+export function isoInstant(value: string | Date): string;
+export function isoInstant(value: string | Date | null | undefined): string | null;
+export function isoInstant(value: string | Date | null | undefined): string | null {
+  if (value == null) return null;
+  if (value instanceof Date) return value.toISOString();
+  const pg = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2}(?:\.\d+)?)([+-]\d{2})(?::?(\d{2}))?$/.exec(value.trim());
+  const date = new Date(pg ? `${pg[1]}T${pg[2]}${pg[3]}:${pg[4] ?? '00'}` : value);
+  if (Number.isNaN(date.getTime())) throw new Error('native_api_unreadable_instant');
+  return date.toISOString();
 }
 
 const ATTENTION_KINDS = { SCHEDULE: 'schedule', EXCHANGE: 'shift_change', TIME_OFF: 'time_off', TIME_CORRECTION: 'time_correction' } as const;
@@ -44,12 +59,12 @@ export function projectHome(read: EmployeeHomeRead): NativeHome {
   if (read.state !== 'ready' && read.state !== 'partial') return { state: 'unavailable' };
   const s = read.snapshot;
   return {
-    state: read.state, observedAt: s.observedAt, timeZone: s.timeZone, publicationState: s.publicationState,
+    state: read.state, observedAt: isoInstant(s.observedAt), timeZone: s.timeZone, publicationState: s.publicationState,
     unpublishedLocations: s.unpublishedLocations ?? [],
     currentShift: projectAssignment(s.currentShift, s.timeZone), nextShift: projectAssignment(s.nextShift, s.timeZone), allSet: read.allSet,
     attention: s.attention.flatMap(item => {
       const kind = ATTENTION_KINDS[item.ref.kind as keyof typeof ATTENTION_KINDS];
-      return kind ? [{ kind, id: item.ref.id, label: item.label, required: item.required, actionable: item.actionable, deadlineAt: item.deadlineAt, changedAt: item.changedAt }] : [];
+      return kind ? [{ kind, id: item.ref.id, label: item.label, required: item.required, actionable: item.actionable, deadlineAt: isoInstant(item.deadlineAt), changedAt: isoInstant(item.changedAt) }] : [];
     }),
   };
 }

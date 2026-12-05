@@ -13,7 +13,7 @@ const env = {...process.env};
 beforeEach(() => { auth.bearer.mockReset(); ok.mockClear(); process.env = {...env, NEXT_PUBLIC_NEVORA_RELEASE_PROFILE: 'first'}; delete process.env.NEVORA_WORKSPACE_MODE; });
 
 it('refuses browser credentials and browser-originated requests before reading any session', async () => {
-  for (const headers of [{cookie: 'fuel_session=x', authorization: `Bearer ${token}`}, {'sec-fetch-site': 'same-origin', authorization: `Bearer ${token}`}, {'sec-fetch-site': 'cross-site'}]) {
+  for (const headers of <Record<string, string>[]>[{cookie: 'fuel_session=x', authorization: `Bearer ${token}`}, {'sec-fetch-site': 'same-origin', authorization: `Bearer ${token}`}, {'sec-fetch-site': 'cross-site'}]) {
     const response = await withNativeEmployee(req(headers), false, ok);
     expect(response.status).toBe(403);
     expect(await response.json()).toEqual({apiVersion: 1, state: 'denied'});

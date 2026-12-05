@@ -1,9 +1,20 @@
 import {expect, it} from '@rstest/core';
-import {projectHome, projectProfile, projectSchedule, wallTime} from './projections';
+import {isoInstant, projectHome, projectProfile, projectSchedule, wallTime} from './projections';
 
 const assignment = {shiftId: 's1', assignmentEpisodeId: 'ep', termsRevision: 3, weekStart: '2026-12-07', date: '2026-12-08',
   startAt: '2026-12-08T13:00:00.000Z', endAt: '2026-12-08T21:30:00.000Z', locationId: 'loc-1', locationLabel: 'Main Office',
   locationAddress: null, positionLabel: 'Barista', designatedLead: false, publicationRevisionId: 'rev-secret'};
+
+it('normalizes database and Date instants to ISO 8601', () => {
+  expect(isoInstant('2026-12-05 02:03:24.199+00')).toBe('2026-12-05T02:03:24.199Z');
+  expect(isoInstant('2026-12-05 02:03:24.363318+00')).toBe('2026-12-05T02:03:24.363Z');
+  expect(isoInstant('2026-12-05T02:45:14.994083+00:00')).toBe('2026-12-05T02:45:14.994Z');
+  expect(isoInstant('2026-12-05 08:00:00-04')).toBe('2026-12-05T12:00:00.000Z');
+  expect(isoInstant(new Date('2026-12-05T12:00:00Z'))).toBe('2026-12-05T12:00:00.000Z');
+  expect(isoInstant(null)).toBeNull();
+  expect(() => isoInstant('not a time')).toThrow('native_api_unreadable_instant');
+  expect(wallTime('2026-12-05 12:00:00+00', 'America/Puerto_Rico')).toBe('08:00');
+});
 
 it('converts shift instants to the company wall clock', () => {
   expect(wallTime('2026-12-08T13:00:00.000Z', 'America/Puerto_Rico')).toBe('09:00');
@@ -20,7 +31,7 @@ it('projects Home without authorities, revisions or Company Updates', () => {
   expect(JSON.stringify(home)).not.toMatch(/secret|rev-secret|\/app\//);
   if (home.state === 'unavailable') throw Error('expected ready');
   expect(home.nextShift).toMatchObject({id: 's1', startTime: '09:00', endTime: '17:30', locationName: 'Main Office', positionName: 'Barista'});
-  expect(home.attention).toEqual([{kind: 'time_off', id: 'r1', label: 'Time off approved', required: false, actionable: false, deadlineAt: null, changedAt: '2026-12-07T10:00:00Z'}]);
+  expect(home.attention).toEqual([{kind: 'time_off', id: 'r1', label: 'Time off approved', required: false, actionable: false, deadlineAt: null, changedAt: '2026-12-07T10:00:00.000Z'}]);
   expect(projectHome({state: 'unavailable', reason: 'x'})).toEqual({state: 'unavailable'});
 });
 

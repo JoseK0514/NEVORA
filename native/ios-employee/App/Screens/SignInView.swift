@@ -69,6 +69,7 @@ struct SignInView: View {
                     .submitLabel(.next)
                     .focused($focus, equals: .id)
                     .onSubmit { focus = .password }
+                    .accessibilityLabel(Text("Employee ID"))
                     .accessibilityIdentifier("signIn.employeeId")
             }
             FieldBox(label: "Password", error: fieldError == .password ? "Enter your password" : nil) {
@@ -82,6 +83,7 @@ struct SignInView: View {
                     .submitLabel(.go)
                     .focused($focus, equals: .password)
                     .onSubmit(submit)
+                    .accessibilityLabel(Text("Password"))
                     .accessibilityIdentifier("signIn.password")
                     Button { showPassword.toggle() } label: {
                         Icon(showPassword ? "eyeSlash" : "eye", size: 20).foregroundStyle(NV.Color.grey)
@@ -195,7 +197,6 @@ struct FieldBox<Content: View>: View {
                 .background(NV.Color.card, in: RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous)
                     .strokeBorder(error != nil ? NV.Color.red : NV.Color.fieldEdge, lineWidth: error != nil ? 2 : 1))
-                .accessibilityLabel(Text(label))
             if let error {
                 Text(error).font(NV.Font.meta).foregroundStyle(NV.Color.red)
             }
