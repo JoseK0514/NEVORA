@@ -211,7 +211,7 @@ export async function listWorkforceLeave(
           (${ownLeaveWithdrawalSql}) AS withdrawn_by_employee,
           canceller.first_name || ' ' || canceller.last_name AS cancelled_by_name
           ${visibleRequests}
-          ORDER BY CASE WHEN $2='DECLINED' THEN COALESCE(r.cancelled_at,r.reviewed_at) END DESC NULLS LAST,
+          ORDER BY CASE WHEN $2 IN ('DECLINED','DENIED') THEN COALESCE(r.cancelled_at,r.reviewed_at) END DESC NULLS LAST,
             CASE WHEN $2='CANCELLED' THEN COALESCE(r.cancelled_at,
               CASE WHEN ${ownLeaveWithdrawalSql} THEN r.reviewed_at END) END DESC NULLS LAST,
             CASE WHEN $2='PENDING' THEN r.start_date END,

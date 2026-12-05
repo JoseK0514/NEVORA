@@ -58,7 +58,7 @@ it.each(["OWNER","MANAGER"] as const)("gives %s operational Time Off views and r
   expect(pending).toContain("Waiting"); expect(pending).not.toMatch(/New Request|My Requests|startDate/);
   const approved = renderToStaticMarkup(await ManagerTimeOff({tab:"approved"}));
   expect(listWorkforceLeave).toHaveBeenCalledWith(expect.any(Object), "APPROVED"); expect(approved).not.toContain("<form");
-  await ManagerTimeOff({tab:"declined"}); expect(listWorkforceLeave).toHaveBeenCalledWith(expect.any(Object), "DECLINED");
+  await ManagerTimeOff({tab:"declined"}); expect(listWorkforceLeave).toHaveBeenCalledWith(expect.any(Object), "DENIED");
   expect(listWorkforceLeave).toHaveBeenCalledTimes(3);
 });
 it("distinguishes missing, intentionally unavailable and submitted windows without treating seeded hours as a submission", async () => {
