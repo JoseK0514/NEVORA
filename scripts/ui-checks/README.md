@@ -25,6 +25,7 @@ Use [the collab QA instructions](../../docs/product/page-inventory/claude-cloud.
 | `PLAYWRIGHT_RUNTIME_ROOT` | if Playwright isn't in this repo's `node_modules` | A `node_modules` folder that has `playwright`, with Chromium and WebKit installed (`npx playwright install chromium webkit`). |
 | `PG_BIN` | if `pg_config` isn't on `PATH` | Folder with `initdb`, `pg_ctl` and `postgres` (PostgreSQL 16 or later). |
 | `PREVIEW_SOURCE` | no | The checkout to preview. Defaults to this repository, which must have no uncommitted changes. |
+| `PREVIEW_RELEASE_PROFILE` | no | `first` serves the first-release scope (Company Updates, pay and push off), `full` (default) the parent workflows. The first profile skips the Update the full bootstrap publishes. |
 | `NEVORA_PREVIEW_TMP` | no | Where the database cluster goes. Defaults to `/private/tmp` on a Mac and the system temp folder elsewhere. `seed-extra.mts` must see the same value. |
 
 ## Run

@@ -16,6 +16,8 @@ import {publishScheduleWithRevision} from '../../src/test/integration/management
 // Shared NEVORA preview for parallel sessions. PREVIEW_OUT = your own scratch folder (required).
 // Source: PREVIEW_SOURCE, or this repository (it must have no uncommitted changes). Later edits reach the running mirror with sync.sh.
 if(!process.env.PREVIEW_OUT)throw Error('Set PREVIEW_OUT to a folder in your own scratchpad');
+// PREVIEW_RELEASE_PROFILE=first serves the shipping first-release scope (src/lib/first-release.ts); default full.
+const releaseProfile=process.env.PREVIEW_RELEASE_PROFILE==='first'?'first':'full';
 const root=resolve(process.env.PREVIEW_OUT),source=resolve(process.env.PREVIEW_SOURCE??resolve(import.meta.dirname,'../..')),evidence=join(root,'evidence-'+new Date().toISOString().replace(/[:.]/g,'-'));
 await mkdir(root,{recursive:true});
 process.chdir(source);
@@ -67,7 +69,7 @@ try{
  delete process.env.DATABASE_URL;
  process.env.FUEL_TEST_DATABASE_URL=`postgresql://nevora_audit@127.0.0.1:${port}/nevora_exchange_test_audit_${marker.slice(0,12)}`;
  process.env.FUEL_TEST_ALLOW_DESTRUCTIVE_TEARDOWN='yes';process.env.NEVORA_PAYROLL_ENABLED='true';
- app=await createOwnedNextApp(evidence,{payrollEnabled:true,pinDevTypeReferences:true,clockerPinKey:randomBytes(32).toString('hex'),clockerPunchEnabled:true});
+ app=await createOwnedNextApp(evidence,{releaseProfile,payrollEnabled:true,pinDevTypeReferences:true,clockerPinKey:randomBytes(32).toString('hex'),clockerPunchEnabled:true});
  report.sourceManifest=join(app.root,'source-manifest.json');await writeFile(join(evidence,'runtime.json'),JSON.stringify({url:app.url,root:app.root,checkpoint:report.checkpoint},null,2));console.log('READY '+app.url);
  await seedOwnedApp(app.database.executor,{adoptCompanyAccess:false});
  const password=await hashPassword(TEST_PASSWORD);
@@ -103,7 +105,8 @@ try{
  await q(await readFile(join(source,'db/migrations/0031_native_payroll.sql'),'utf8'));
  const [native]=await q("SELECT to_regclass('native_payroll_ledger') IS NOT NULL AS present");
  assert.equal(native?.present,true,'Native payroll schema must be present for full-chain parity');report.nativePayrollSchema=true;
- const boot=await pw.chromium.launch({headless:true});browsers.push(boot);const bc=await context(boot,1440);await login(bc,'QAOWNER');const bp=await bc.newPage();
+ // The first-release profile turns Company Updates off, so its preview has no Update to publish.
+ if(releaseProfile==='full'){const boot=await pw.chromium.launch({headless:true});browsers.push(boot);const bc=await context(boot,1440);await login(bc,'QAOWNER');const bp=await bc.newPage();
  const updateTitle='This week’s team schedule',updateBody='Please review your upcoming shifts and contact your manager if you need a change. This is fictional audit content.';
  await bp.goto(app.url+'/app/updates/compose');await bp.getByLabel('Title',{exact:true}).fill(updateTitle);await bp.getByRole('textbox',{name:'Message',exact:true}).fill(updateBody);await bp.getByRole('switch',{name:'Ask them to confirm',exact:true}).check();await bp.getByRole('button',{name:'Next',exact:true}).click();
  const publication=bp.waitForResponse(r=>new URL(r.url()).pathname==='/api/manager/communications'&&r.request().method()==='POST');await bp.getByRole('button',{name:'Publish update',exact:true}).click();const publicationResponse=await publication;const publicationResult=await publicationResponse.json();report.publicationAttempt={httpStatus:publicationResponse.status(),status:publicationResult.status,reason:publicationResult.reason};
@@ -112,6 +115,7 @@ try{
  const updateId=new URL(bp.url()).pathname.split('/').at(-1);
  report.checks.push({name:'Real publication through browser form',passed:true,notificationRows:(await q('SELECT id FROM notifications WHERE source_id=$1',[updateId])).length,acknowledgementRows:(await q('SELECT * FROM communication_receipts')).length});
  await bc.close();await boot.close();
+ }else report.checks.push({name:'Company Updates deferred in the first-release profile',passed:true});
  report.demoAccounts={owner:'QAOWNER',manager:'AUDIT-M',lead:'AUDIT-LEAD',employee:'AUDIT-E',payrollOwner:payroll.ids.owner,payrollEmployee:payroll.ids.a};
  const demoPassword=process.env.PREVIEW_PASSWORD||('Review-'+randomBytes(9).toString('base64url')+'!');
  const demoHash=await hashPassword(demoPassword);
