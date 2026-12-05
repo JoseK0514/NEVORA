@@ -115,11 +115,17 @@ struct Initials: View {
     let first: String
     let last: String
     var muted = false
+    /// The circle grows with the text size, up to a limit that keeps the row's name readable beside it; past that the
+    /// letters shrink to fit rather than truncating to "…".
+    @ScaledMetric(relativeTo: .subheadline) private var side: CGFloat = 36
     var body: some View {
         Text(verbatim: "\(first.prefix(1))\(last.prefix(1))".uppercased())
             .font(NV.Font.inter(14, .semibold, relativeTo: .subheadline))
-            .foregroundStyle(muted ? NV.Color.grey : NV.Color.teal)
-            .frame(width: 36, height: 36)
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .padding(4)
+            .foregroundStyle(muted ? NV.Color.greyOnFill : NV.Color.teal)
+            .frame(width: min(side, 64), height: min(side, 64))
             .background(Circle().fill(muted ? NV.Color.quiet : NV.Color.teal.opacity(0.1)))
             .accessibilityHidden(true)
     }
@@ -233,63 +239,15 @@ struct AddPersonSheet: View {
         }
     }
 
-    @ViewBuilder private var location: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Location").font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.ink)
-            if team.locations.count == 1 {
-                Text(verbatim: team.locations[0].name).font(NV.Font.body).foregroundStyle(NV.Color.ink)
-                    .frame(minHeight: NV.target, alignment: .leading)
-            } else {
-                Menu {
-                    Picker(selection: $draft.locationId) {
-                        ForEach(team.locations) { Text(verbatim: $0.name).tag($0.id) }
-                    } label: { Text("Location") }
-                } label: {
-                    HStack {
-                        Text(verbatim: team.locations.first { $0.id == draft.locationId }?.name ?? String(localized: "Choose a location"))
-                            .foregroundStyle(draft.locationId.isEmpty ? NV.Color.grey : NV.Color.ink)
-                        Spacer()
-                        Icon("caretDown", size: 14).foregroundStyle(NV.Color.grey)
-                    }
-                    .font(NV.Font.body)
-                    .padding(.horizontal, 14)
-                    .frame(minHeight: NV.touch)
-                    .background(NV.Color.card, in: RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous)
-                        .strokeBorder(fieldProblems.contains(.location) ? NV.Color.red : NV.Color.fieldEdge, lineWidth: fieldProblems.contains(.location) ? 2 : 1))
-                }
-                .accessibilityLabel(Text("Location"))
-                .accessibilityIdentifier("addPerson.location")
-                if fieldProblems.contains(.location) { Text(Self.message(.location)).font(NV.Font.meta).foregroundStyle(NV.Color.red) }
-            }
-        }
+    private var location: some View {
+        LocationChoice(locations: team.locations, selection: $draft.locationId,
+                       error: fieldProblems.contains(.location) ? Self.message(.location) : nil, identifier: "addPerson.location")
     }
 
     private var positions: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Positions (optional)").font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.ink)
-            ForEach(team.positions) { position in
-                let on = draft.positionIds.contains(position.id)
-                Button {
-                    if on { draft.positionIds.removeAll { $0 == position.id } } else { draft.positionIds.append(position.id) }
-                } label: {
-                    HStack(spacing: 10) {
-                        RoundedRectangle(cornerRadius: 5, style: .continuous)
-                            .fill(on ? NV.Color.teal : NV.Color.card)
-                            .strokeBorder(on ? NV.Color.teal : NV.Color.fieldEdge, lineWidth: 1.5)
-                            .overlay { if on { Icon("check", size: 12).foregroundStyle(.white) } }
-                            .frame(width: 22, height: 22)
-                            .accessibilityHidden(true)
-                        Text(verbatim: position.name).font(NV.Font.body).foregroundStyle(NV.Color.ink)
-                        Spacer()
-                    }
-                    .frame(minHeight: NV.target).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(on ? .isSelected : [])
-                .accessibilityIdentifier("addPerson.position.\(position.id)")
-            }
-        }
+        PositionChoice(positions: team.positions, isOn: { draft.positionIds.contains($0) }, toggle: { id in
+            if draft.positionIds.contains(id) { draft.positionIds.removeAll { $0 == id } } else { draft.positionIds.append(id) }
+        }, identifier: "addPerson.position")
     }
 
     private func add() async {
@@ -355,6 +313,11 @@ struct PersonView: View {
     @State private var result: (tone: Tone, text: LocalizedStringKey)?
     @State private var confirmCancel = false
     @State private var sent = 0
+    @State private var editing: EditTarget?
+    @State private var savedNote = false
+
+    /// The edit sheet, opened from the toolbar or from "Add their email".
+    struct EditTarget: Identifiable { let id = UUID(); let focusEmail: Bool }
 
     var body: some View {
         ScrollView {
@@ -367,8 +330,10 @@ struct PersonView: View {
                                    title: Text(error == .offline ? "You’re offline." : "This didn’t refresh."),
                                    message: Text("You’re seeing what loaded earlier."), actionTitle: "Try again") { await store.loadPerson(id) }
                     }
+                    if savedNote { Notice(tone: .success, text: Text("Their details are saved.")).dropIn() }
                     invitation(detail).arrive(1)
                     details(detail.person).arrive(2)
+                    if !detail.person.isSelf { PersonStatusCard(store: store, person: detail.person, team: store.team.value).arrive(3) }
                 } else if let error = read.error {
                     StatePanel(tone: error == .offline ? .info : .warning, icon: error == .offline ? "offline" : nil,
                                title: Text(error == .notFound ? "This person isn’t at your company." : error == .offline ? "You’re offline." : "This didn’t load."),
@@ -384,9 +349,32 @@ struct PersonView: View {
         .navigationTitle(Text(verbatim: store.person(id).value?.person.fullName ?? ""))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
+        .toolbar {
+            if let person = store.person(id).value?.person, person.canEdit, store.team.value != nil {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Edit") { editing = EditTarget(focusEmail: false) }
+                        .font(NV.Font.bodyStrong).foregroundStyle(NV.Color.teal)
+                        .frame(minWidth: NV.target, minHeight: NV.target)
+                        .accessibilityLabel(Text("Edit details"))
+                        .accessibilityIdentifier("person.edit")
+                }
+            }
+        }
+        .sheet(item: $editing) { target in
+            if let person = store.person(id).value?.person, let team = store.team.value {
+                EditPersonSheet(store: store, person: person, team: team, focusEmail: target.focusEmail) {
+                    withAnimation(Motion.arrive) { savedNote = true }
+                    UIAccessibility.post(notification: .announcement, argument: String(localized: "Their details are saved."))
+                }
+            }
+        }
         .refreshable { await store.loadPerson(id) }
         .sensoryFeedback(.success, trigger: sent)
-        .task { await store.loadPerson(id) }
+        .sensoryFeedback(.success, trigger: savedNote) { _, new in new }
+        .task {
+            await store.loadPerson(id)
+            if store.team.value == nil { await store.load() }
+        }
     }
 
     private func header(_ person: PersonDetail) -> some View {
@@ -413,6 +401,7 @@ struct PersonView: View {
             Spacer().frame(height: 6)
         }
         .card(padding: 0)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("person.details")
     }
 
@@ -441,6 +430,12 @@ struct PersonView: View {
                                   detail: Text("They sign in with Employee ID \(detail.person.id)."))
                     case .noEmail?:
                         InsetNote(icon: "mail", title: Text("No email on file"), detail: Text("An invitation goes to their email, so they need one first."))
+                        if detail.person.canEdit && store.team.value != nil {
+                            Button { editing = EditTarget(focusEmail: true) } label: { Text("Add their email") }
+                                .buttonStyle(SecondaryButtonStyle())
+                                .padding(.horizontal, NV.Space.inset).padding(.top, 4)
+                                .accessibilityIdentifier("person.addEmail")
+                        }
                     case .inactive?:
                         InsetNote(icon: "prohibit", title: Text("Not active"), detail: Text("People who aren’t active can’t get an invitation."))
                     case .selfIssueDenied?:

@@ -127,10 +127,11 @@ struct PrimaryButtonStyle: ButtonStyle {
 struct SecondaryButtonStyle: ButtonStyle {
     var tint: Color = NV.Color.ink
     var edge: Color = NV.Color.shadow.opacity(0.14)
+    @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(NV.Font.bodyStrong)
-            .foregroundStyle(tint)
+            .foregroundStyle(enabled ? tint : NV.Color.disabledText)
             .frame(maxWidth: .infinity, minHeight: NV.touch)
             .padding(.horizontal, 20)
             .background(Capsule().fill(NV.Color.card).overlay(Capsule().fill(tint.opacity(configuration.isPressed ? 0.06 : 0))))

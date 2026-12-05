@@ -120,8 +120,141 @@ public struct PersonDetail: Decodable, Equatable, Sendable {
     public let email: String?
     public let locationName: String?
     public let positions: [String]
+    /// The person's active location, or nil when it was closed (reactivating then asks for one).
+    public let locationId: String?
+    public let positionIds: [String]
+    /// The signed-in Owner's own record: details can change, status can't.
+    public let isSelf: Bool
+    /// False for the Owner's own record and for reactivating a Manager, which needs their management access chosen.
+    public let canChangeStatus: Bool
+    /// For someone deactivated: future shifts, open time and corrections still to review.
+    public let followUp: [FollowUpItem]
+    /// The record version the edit and status commands are checked against.
+    let version: String?
 
     public var fullName: String { "\(firstName) \(lastName)" }
+
+    enum CodingKeys: String, CodingKey {
+        case id, firstName, lastName, role, active, phone, email, locationName, positions, locationId, positionIds
+        case isSelf = "self", canChangeStatus, followUp, version
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        firstName = try c.decode(String.self, forKey: .firstName)
+        lastName = try c.decode(String.self, forKey: .lastName)
+        role = try c.decode(EmployeeRole.self, forKey: .role)
+        active = try c.decode(Bool.self, forKey: .active)
+        phone = try c.decodeIfPresent(String.self, forKey: .phone)
+        email = try c.decodeIfPresent(String.self, forKey: .email)
+        locationName = try c.decodeIfPresent(String.self, forKey: .locationName)
+        positions = try c.decodeIfPresent([String].self, forKey: .positions) ?? []
+        locationId = try c.decodeIfPresent(String.self, forKey: .locationId)
+        positionIds = try c.decodeIfPresent([String].self, forKey: .positionIds) ?? []
+        isSelf = try c.decodeIfPresent(Bool.self, forKey: .isSelf) ?? false
+        canChangeStatus = try c.decodeIfPresent(Bool.self, forKey: .canChangeStatus) ?? false
+        followUp = try c.decodeIfPresent([FollowUpItem].self, forKey: .followUp) ?? []
+        version = try c.decodeIfPresent(String.self, forKey: .version)
+    }
+
+    /// Editing needs the record version; without it the screen offers no Edit.
+    public var canEdit: Bool { version != nil }
+}
+
+/// Something a deactivated person still has on the books.
+public struct FollowUpItem: Decodable, Equatable, Hashable, Sendable {
+    public enum Kind: String, Decodable, Sendable { case shift, entry, correction }
+    public let kind: Kind
+    /// The business day, `YYYY-MM-DD`.
+    public let date: String
+    public let location: String?
+}
+
+/// The Owner's changes to someone's details and positions. Role and status stay as they are.
+public struct PersonEdit: Equatable, Sendable {
+    public var firstName: String
+    public var lastName: String
+    public var phone: String
+    public var email: String
+    public var locationId: String
+    public var positionIds: Set<String>
+    /// The phone as stored, sent back unchanged when the Owner didn't touch it (an older record may not be 10 digits).
+    let originalPhone: String
+
+    public init(_ person: PersonDetail) {
+        firstName = person.firstName; lastName = person.lastName
+        phone = person.phone ?? ""; originalPhone = person.phone ?? ""
+        email = person.email ?? ""; locationId = person.locationId ?? ""
+        positionIds = Set(person.positionIds)
+    }
+
+    public enum Field: String, Sendable, CaseIterable { case firstName, lastName, phone, email, location }
+
+    public func problems() -> Set<Field> {
+        let draft = NewPerson(id: "x", firstName: firstName, lastName: lastName, phone: phone == originalPhone && !phone.isEmpty ? "7875550100" : phone,
+                              email: email, locationId: locationId)
+        var out = Set<Field>()
+        for problem in draft.problems() {
+            switch problem {
+            case .firstName: out.insert(.firstName)
+            case .lastName: out.insert(.lastName)
+            case .phone: out.insert(.phone)
+            case .email: out.insert(.email)
+            case .location: out.insert(.location)
+            case .id: break
+            }
+        }
+        return out
+    }
+
+    /// The body the server reads: `{operationId, expectedVersion, person}`.
+    func body(operationId: UUID, expectedVersion: String) -> some Encodable {
+        struct Person: Encodable {
+            let firstName, lastName, phone: String
+            let email: String?
+            let locationId: String
+            let positionIds: [String]
+            func encode(to encoder: Encoder) throws {
+                var c = encoder.container(keyedBy: CodingKeys.self)
+                try c.encode(firstName, forKey: .firstName); try c.encode(lastName, forKey: .lastName); try c.encode(phone, forKey: .phone)
+                try c.encode(email, forKey: .email); try c.encode(locationId, forKey: .locationId); try c.encode(positionIds, forKey: .positionIds)
+            }
+            enum CodingKeys: String, CodingKey { case firstName, lastName, phone, email, locationId, positionIds }
+        }
+        struct Body: Encodable { let operationId: String; let expectedVersion: String; let person: Person }
+        let mail = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        let sentPhone = phone == originalPhone ? originalPhone : (BusinessDetails.phoneDigits(phone) ?? phone)
+        return Body(operationId: operationId.lowercased, expectedVersion: expectedVersion, person: Person(
+            firstName: firstName.trimmingCharacters(in: .whitespacesAndNewlines),
+            lastName: lastName.trimmingCharacters(in: .whitespacesAndNewlines),
+            phone: sentPhone, email: mail.isEmpty ? nil : mail, locationId: locationId, positionIds: positionIds.sorted()))
+    }
+}
+
+public enum EditPersonOutcome: Equatable, Sendable {
+    case saved
+    /// Someone changed this person since the form opened; reload and edit again.
+    case changed
+    /// That email already belongs to someone at this company.
+    case inUse
+    /// The location or a position was changed or removed.
+    case optionsChanged
+    case invalid
+    /// The details were saved but the positions weren't; sending the same edit again finishes it.
+    case positionsNotSaved
+    case unknown
+}
+
+public enum StatusOutcome: Equatable, Sendable {
+    case done
+    case changed
+    /// Their location was closed: reactivating needs an active one.
+    case needsLocation
+    /// Reactivating a Manager needs their management access chosen, which the app doesn't do.
+    case managerAccess
+    case invalid
+    case unknown
 }
 
 public struct InvitationStatus: Decodable, Equatable, Sendable {
@@ -304,6 +437,50 @@ extension APIClient {
         case (400, "invalid"): return .invalid(passwordReason: reply?.passwordReason)
         case (202, "unknown"): return .unknown
         case (503, _): return .unavailable
+        default: throw Self.error(status: status, data: data)
+        }
+    }
+
+    /// Saves the Owner's changes to someone's details and positions, checked against the version the form opened with.
+    /// The same operation ID replays the first answer, and finishes the positions if only they failed.
+    public func editPerson(_ id: String, _ edit: PersonEdit, expectedVersion: String, operationId: UUID) async throws -> EditPersonOutcome {
+        struct Reply: Decodable { let state: String; let reason: String? }
+        let (data, status) = try await perform("api/mobile/v1/owner/team/\(Self.pathSegment(id))", method: "POST",
+                                               body: edit.body(operationId: operationId, expectedVersion: expectedVersion), authorized: true)
+        let reply = try? JSONDecoder.nevora.decode(Reply.self, from: data)
+        switch (status, reply?.state) {
+        case (200, "done"): return .saved
+        case (400, "invalid"):
+            switch reply?.reason {
+            case "id_or_email_in_use": return .inUse
+            case "location_changed": return .optionsChanged
+            default: return .invalid
+            }
+        case (409, "changed"): return .changed
+        case (202, "unknown"): return .unknown
+        case (503, "positions_failed"): return .positionsNotSaved
+        default: throw Self.error(status: status, data: data)
+        }
+    }
+
+    /// Deactivates or reactivates someone. `locationId` only when reactivating someone whose location was closed.
+    public func setActive(_ id: String, _ active: Bool, expectedVersion: String, locationId: String?, operationId: UUID) async throws -> StatusOutcome {
+        struct Body: Encodable { let operationId: String; let expectedVersion: String; let active: Bool; let locationId: String? }
+        struct Reply: Decodable { let state: String; let reason: String? }
+        let (data, status) = try await perform("api/mobile/v1/owner/team/\(Self.pathSegment(id))/status", method: "POST",
+                                               body: Body(operationId: operationId.lowercased, expectedVersion: expectedVersion, active: active, locationId: locationId),
+                                               authorized: true)
+        let reply = try? JSONDecoder.nevora.decode(Reply.self, from: data)
+        switch (status, reply?.state) {
+        case (200, "done"): return .done
+        case (400, "invalid"):
+            switch reply?.reason {
+            case "location_needed", "location_changed": return .needsLocation
+            case "manager_access": return .managerAccess
+            default: return .invalid
+            }
+        case (409, "changed"): return .changed
+        case (202, "unknown"): return .unknown
         default: throw Self.error(status: status, data: data)
         }
     }

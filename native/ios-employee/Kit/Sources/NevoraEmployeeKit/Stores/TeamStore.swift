@@ -14,6 +14,11 @@ public final class TeamStore {
     /// The add form's operation: kept while the details stay the same, so a second tap after a lost reply replays
     /// the first request instead of adding the person twice.
     private var addOperation: (person: NewPerson, id: UUID)?
+    private var editOperation: (id: String, edit: PersonEdit, version: String, operation: UUID)?
+    /// An edit is on its way.
+    public private(set) var saving = false
+    /// The person being deactivated or reactivated.
+    public private(set) var changingStatus: String?
     let app: AppModel
     let pause: @Sendable (Duration) async -> Void
 
@@ -55,7 +60,37 @@ public final class TeamStore {
     }
 
     /// The Owner closed the form; the next one starts a new operation.
-    public func discardDraft() { addOperation = nil }
+    public func discardDraft() { addOperation = nil; editOperation = nil }
+
+    /// Saves an edit. The operation stays the same while the edit does, so a second tap after a lost reply (or after
+    /// only the positions failed) finishes the first request instead of making a new one.
+    public func edit(_ id: String, _ edit: PersonEdit) async -> Result<EditPersonOutcome, APIError> {
+        guard !saving, let version = people[id]?.value?.person.version else { return .failure(.invalid) }
+        saving = true
+        defer { saving = false }
+        if editOperation?.id != id || editOperation?.edit != edit || editOperation?.version != version { editOperation = (id, edit, version, UUID()) }
+        let operationId = editOperation!.operation
+        let result = await retrying(until: { $0 != .unknown && $0 != .positionsNotSaved }) { [client = app.client] in
+            try await client.editPerson(id, edit, expectedVersion: version, operationId: operationId)
+        }
+        if case .success(.saved) = result { editOperation = nil }
+        if case .success(let outcome) = result, outcome == .saved || outcome == .changed { await loadPerson(id); await load() }
+        return result
+    }
+
+    /// Deactivates or reactivates someone, checked against the version the screen showed.
+    public func setActive(_ id: String, _ active: Bool, locationId: String? = nil) async -> Result<StatusOutcome, APIError> {
+        guard changingStatus == nil, let version = people[id]?.value?.person.version else { return .failure(.invalid) }
+        changingStatus = id
+        defer { changingStatus = nil }
+        let operationId = UUID()
+        let result = await retrying(until: { $0 != .unknown }) { [client = app.client] in
+            try await client.setActive(id, active, expectedVersion: version, locationId: locationId, operationId: operationId)
+        }
+        await loadPerson(id)
+        if case .success(.done) = result { await load() }
+        return result
+    }
 
     public func sendInvitation(to id: String) async -> Result<InvitationOutcome, APIError> {
         await invitationWrite(id) { client, status, operationId in try await client.sendInvitation(to: id, status: status, operationId: operationId) }

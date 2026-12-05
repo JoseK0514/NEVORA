@@ -2,6 +2,7 @@ import type { CreateEmployeeWithAccessCommand, EmployeeCoreAccessResult, Invitat
 import type { InvitationCommand } from '@/lib/auth/invitations/model';
 import type { Employee, Location, Position, UserRole } from '@/lib/domain';
 import type { EmployeeManagementProfile } from '@/lib/data/employees';
+import type { OffboardingItem } from '@/lib/company-access/offboarding.server';
 
 /**
  * The Owner's Team on the iPhone, over the web's own services. Adding a person sends the web's create command
@@ -76,15 +77,28 @@ export function teamWriteReply(result: EmployeeCoreAccessResult): { status: numb
   }
 }
 
-/** One person: their details and where their invitation stands, with the versions an invitation command needs. */
-export function projectPerson(profile: EmployeeManagementProfile, locations: Location[], positions: Position[], invitation: InvitationStatusResult) {
+/** What the person page offers besides the details: the edit and status commands, and, once someone is deactivated,
+ * the web's offboarding read (future shifts, open time, corrections) for the Owner to review. */
+export type PersonContext = { self: boolean; followUp: OffboardingItem[] | null };
+
+/** One person: their details and where their invitation stands, with the versions the edit, status and invitation
+ * commands need. */
+export function projectPerson(profile: EmployeeManagementProfile, locations: Location[], positions: Position[], invitation: InvitationStatusResult,
+  context: PersonContext = { self: false, followUp: null }) {
   const names = new Map(locations.map(l => [l.id, l.name]));
   const positionNames = new Map(positions.map(p => [p.id, p.name]));
+  const primaryActive = locations.some(l => l.id === profile.primaryLocationId && l.active);
   return {
     person: {
       id: profile.id, firstName: profile.firstName, lastName: profile.lastName, role: profile.role, active: profile.active,
       phone: profile.phone, email: profile.email ?? null, locationName: names.get(profile.primaryLocationId) ?? null,
       positions: profile.positionIds.map(id => positionNames.get(id)).filter((n): n is string => Boolean(n)),
+      version: profile.updatedAt,
+      locationId: primaryActive ? profile.primaryLocationId : null,
+      positionIds: profile.positionIds,
+      self: context.self,
+      canChangeStatus: !context.self && (profile.active || profile.role !== 'MANAGER'),
+      followUp: context.followUp?.map(item => ({ kind: item.kind, date: item.date, location: item.location })) ?? [],
     },
     invitation: invitation.state === 'ready' ? {
       state: 'ready',
@@ -130,4 +144,61 @@ export function invitationReply(result: InvitationResult): { status: number; bod
     case 'outcome_unknown': return { status: 202, body: { state: 'unknown' } };
     default: return { status: 503, body: { state: 'unavailable', reason: result.reason === 'delivery_unavailable' ? 'email_unavailable' : 'unavailable' } };
   }
+}
+
+/**
+ * POST /owner/team/{id} body: {operationId, expectedVersion, person:{firstName, lastName, phone, email|null, locationId,
+ * positionIds}}. The details go through the web's core profile command (role and status as they are); the positions
+ * through the web's scheduling profile command. The services check every value again.
+ */
+export type TeamEdit = {
+  operationId: string; expectedVersion: string;
+  person: { firstName: string; lastName: string; phone: string; email: string | null; locationId: string; positionIds: string[] };
+};
+export function parseTeamEdit(value: unknown): TeamEdit | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const body = value as Record<string, unknown>;
+  if (Object.keys(body).some(k => !['operationId', 'expectedVersion', 'person'].includes(k))) return null;
+  if (typeof body.operationId !== 'string' || !UUID.test(body.operationId) || !isText(body.expectedVersion, 100)) return null;
+  const p = body.person;
+  if (!p || typeof p !== 'object' || Array.isArray(p)) return null;
+  const f = p as Record<string, unknown>;
+  if (Object.keys(f).some(k => !['firstName', 'lastName', 'phone', 'email', 'locationId', 'positionIds'].includes(k))) return null;
+  if (!isText(f.firstName, 160) || !isText(f.lastName, 160) || !isText(f.phone, 2048) || !isText(f.locationId, 200)) return null;
+  if (f.email !== null && !isText(f.email, 254)) return null;
+  if (!Array.isArray(f.positionIds) || f.positionIds.length > 100 || !f.positionIds.every(id => isText(id, 200))) return null;
+  return {
+    operationId: body.operationId.toLowerCase(), expectedVersion: body.expectedVersion,
+    person: { firstName: f.firstName.trim(), lastName: f.lastName.trim(), phone: f.phone, email: typeof f.email === 'string' ? f.email.trim() : null,
+      locationId: f.locationId.trim(), positionIds: [...new Set(f.positionIds as string[])].sort() },
+  };
+}
+
+/** The positions to save: the ones picked in the app (active positions only) plus any retired ones the person still
+ * holds, which the app doesn't show and the web keeps. Null when nothing changes. */
+export function nextPositions(picked: readonly string[], current: readonly string[], activeIds: ReadonlySet<string>): string[] | null {
+  const next = [...new Set([...picked.filter(id => activeIds.has(id)), ...current.filter(id => !activeIds.has(id))])].sort();
+  const now = [...new Set(current)].sort();
+  return next.length === now.length && next.every((id, i) => id === now[i]) ? null : next;
+}
+
+/** POST /owner/team/{id}/status body: {operationId, expectedVersion, active, locationId?}. locationId only when
+ * reactivating someone whose location was closed. */
+export type TeamStatus = { operationId: string; expectedVersion: string; active: boolean; locationId: string | null };
+export function parseTeamStatus(value: unknown): TeamStatus | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const v = value as Record<string, unknown>;
+  if (Object.keys(v).some(k => !['operationId', 'expectedVersion', 'active', 'locationId'].includes(k))) return null;
+  if (typeof v.operationId !== 'string' || !UUID.test(v.operationId) || !isText(v.expectedVersion, 100) || typeof v.active !== 'boolean') return null;
+  if (v.locationId !== undefined && v.locationId !== null && !isText(v.locationId, 200)) return null;
+  return { operationId: v.operationId.toLowerCase(), expectedVersion: v.expectedVersion, active: v.active,
+    locationId: typeof v.locationId === 'string' && v.active ? v.locationId.trim() : null };
+}
+
+/** The scheduling profile save's errors (thrown by the web data layer) in the app's vocabulary. */
+export function positionsFailure(error: unknown): { status: number; body: Record<string, unknown> } {
+  const message = error instanceof Error ? error.message : '';
+  if (message.includes('profile_stale')) return { status: 409, body: { state: 'changed', reason: 'employee_changed' } };
+  if (message.includes('profile_position_invalid') || message.includes('profile_location_invalid')) return { status: 400, body: { state: 'invalid', reason: 'location_changed' } };
+  return { status: 503, body: { state: 'positions_failed' } };
 }

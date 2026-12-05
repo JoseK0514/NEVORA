@@ -15,9 +15,12 @@ import {withWorkspaceBinding} from '@/lib/workspace-routing/context.server';
 import {POST as signInRoute} from '@/app/api/mobile/v1/auth/sign-in/route';
 import {GET as ownerMeRoute} from '@/app/api/mobile/v1/owner/me/route';
 import {GET as teamRoute,POST as addRoute} from '@/app/api/mobile/v1/owner/team/route';
-import {GET as personRoute} from '@/app/api/mobile/v1/owner/team/[employeeId]/route';
+import {GET as personRoute,POST as editRoute} from '@/app/api/mobile/v1/owner/team/[employeeId]/route';
+import {POST as statusRoute} from '@/app/api/mobile/v1/owner/team/[employeeId]/status/route';
 import {POST as invitationRoute} from '@/app/api/mobile/v1/owner/team/[employeeId]/invitation/route';
 import {POST as activationRoute} from '@/app/api/mobile/v1/auth/activation/route';
+import {neonNotificationExecutor} from '@/lib/data/notification-transactions';
+import {getWorkspace} from '@/lib/data/workspaces';
 import {GET as employeeMeRoute} from '@/app/api/mobile/v1/employee/me/route';
 import {fakeInvitationSmtp} from './company-access-smtp.test-support';
 import * as runtimeConfig from '../../lib/workspace-routing/runtime-config.server';
@@ -151,6 +154,10 @@ async function teamJourney(origin:string,binding:Binding,bearer:string){
   rs.spyOn(runtimeConfig,'workspaceRuntimeEnvironment').mockResolvedValue({...smtp.env,FUEL_PORTAL_ORIGIN:origin});
   const owner=(path:string,body?:unknown)=>new Request(origin+'/api/mobile/v1/'+path,body===undefined?{headers:{authorization:'Bearer '+bearer}}:{method:'POST',headers:{authorization:'Bearer '+bearer,'content-type':'application/json'},body:JSON.stringify(body)});
   const at=<T,>(work:()=>Promise<T>)=>withWorkspaceBinding(binding,work);
+  // Two fictional positions: one in use, one retired (the app shows only the first; the web keeps the second).
+  const sql=(text:string,values:unknown[])=>at(async()=>neonNotificationExecutor().query({text,values}));
+  const workspaceId=(await at(()=>getWorkspace(neonNotificationExecutor()))).id;
+  await sql("INSERT INTO positions(id,workspace_id,name,active) VALUES('pos-barista',$1,'Barista',true),('pos-retired',$1,'Retired',false)",[workspaceId]);
   const team=await read(await at(()=>teamRoute(owner('owner/team'))));
   expect(team).toMatchObject({status:200,body:{state:'ready',people:[{id:'MARISOL',role:'OWNER',active:true}],locations:[{name:'Main Street'}]}});
   const locationId=(team.body.locations as {id:string}[])[0].id;
@@ -195,5 +202,37 @@ async function teamJourney(origin:string,binding:Binding,bearer:string){
   expect(me.status).toBe(200);
   // An Employee's session can't read the Owner's Team.
   expect((await at(()=>teamRoute(new Request(origin+'/api/mobile/v1/owner/team',{headers:{authorization:'Bearer '+(signIn.body.token as string)}})))).status).toBe(403);
+
+  // The Owner edits Rosa's details and positions from the phone.
+  const one={params:Promise.resolve({employeeId:'1'})},rosa=async()=>(await read(await at(()=>personRoute(owner('owner/team/1'),{params:Promise.resolve({employeeId:'1'})})))).body.person as Record<string,unknown>;
+  expect(team.body.positions).toEqual([{id:'pos-barista',name:'Barista'}]);
+  await sql("INSERT INTO employee_positions(employee_id,position_id) VALUES('1','pos-retired')",[]);
+  const positionIds=['pos-barista'];
+  const opened=await rosa();
+  expect(opened).toMatchObject({active:true,self:false,canChangeStatus:true,locationId,followUp:[]});
+  const edit={operationId:randomUUID(),expectedVersion:opened.version,person:{firstName:'Rosa',lastName:'Fictional-Edited',phone:'787-555-0124',email:'rosa.edited@example.invalid',locationId,positionIds}};
+  expect(await read(await at(()=>editRoute(owner('owner/team/1',edit),one)))).toMatchObject({status:200,body:{state:'done',employeeId:'1'}});
+  // A lost reply: the same edit replays and changes nothing more.
+  expect(await read(await at(()=>editRoute(owner('owner/team/1',edit),{params:Promise.resolve({employeeId:'1'})})))).toMatchObject({status:200,body:{state:'done'}});
+  const edited=await rosa();
+  expect(edited).toMatchObject({lastName:'Fictional-Edited',email:'rosa.edited@example.invalid',positionIds:['pos-barista','pos-retired'],positions:['Barista','Retired']});
+  expect(edited.version).not.toBe(opened.version);
+  // An edit made against the old version is refused instead of overwriting the newer details.
+  expect(await read(await at(()=>editRoute(owner('owner/team/1',{...edit,operationId:randomUUID(),person:{...edit.person,lastName:'Stale'}}),{params:Promise.resolve({employeeId:'1'})})))).toMatchObject({status:409,body:{state:'changed'}});
+
+  // Deactivate: Rosa is signed out right away and her page lists what's left to review.
+  const off={operationId:randomUUID(),expectedVersion:edited.version,active:false};
+  expect(await read(await at(()=>statusRoute(owner('owner/team/1/status',off),{params:Promise.resolve({employeeId:'1'})})))).toMatchObject({status:200,body:{state:'done'}});
+  expect((await at(()=>employeeMeRoute(new Request(origin+'/api/mobile/v1/employee/me',{headers:{authorization:'Bearer '+(signIn.body.token as string)}})))).status).not.toBe(200);
+  expect((await at(()=>signInRoute(post(origin,'auth/sign-in',{employeeId:'1',password})))).status).not.toBe(200);
+  const deactivated=await rosa();
+  expect(deactivated).toMatchObject({active:false,canChangeStatus:true});
+  expect(Array.isArray(deactivated.followUp)).toBe(true);
+  // The Owner can't deactivate their own account here.
+  expect(await read(await at(()=>statusRoute(owner('owner/team/MARISOL/status',{...off,operationId:randomUUID()}),{params:Promise.resolve({employeeId:'MARISOL'})})))).toMatchObject({status:400,body:{state:'invalid',reason:'self'}});
+  // Reactivate, and Rosa signs in again with her password.
+  expect(await read(await at(()=>statusRoute(owner('owner/team/1/status',{operationId:randomUUID(),expectedVersion:deactivated.version,active:true}),{params:Promise.resolve({employeeId:'1'})})))).toMatchObject({status:200,body:{state:'done'}});
+  expect((await rosa()).active).toBe(true);
+  expect((await at(()=>signInRoute(post(origin,'auth/sign-in',{employeeId:'1',password})))).status).toBe(200);
  }finally{rs.restoreAllMocks();await smtp.close();}
 }

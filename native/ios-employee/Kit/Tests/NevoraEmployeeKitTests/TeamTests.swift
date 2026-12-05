@@ -174,3 +174,112 @@ struct TeamTests {
         #expect(tokens.read() == nil)
     }
 }
+
+// MARK: - Edit, deactivate, reactivate
+
+extension TeamTests {
+    static let editable = #"{"apiVersion":1,"person":{"id":"8","firstName":"Rosa","lastName":"Diaz","role":"EMPLOYEE","active":true,"phone":"(787) 555-0101","email":null,"locationName":"Main Street","positions":["Barista","Retired"],"locationId":"loc-1","positionIds":["pos-1","pos-old"],"self":false,"canChangeStatus":true,"followUp":[],"version":"v9"},"invitation":{"state":"unavailable"}}"#
+    static let deactivated = #"{"apiVersion":1,"person":{"id":"8","firstName":"Rosa","lastName":"Diaz","role":"EMPLOYEE","active":false,"phone":"7875550101","email":null,"locationName":"Closed","positions":[],"locationId":null,"positionIds":[],"self":false,"canChangeStatus":true,"followUp":[{"kind":"shift","date":"2026-12-08","location":"OSJ"},{"kind":"entry","date":"2026-12-04","location":null}],"version":"v10"},"invitation":{"state":"unavailable"}}"#
+
+    func opened(_ body: String = Self.editable) async -> (TeamStore, StubTransport, PersonDetail) {
+        let (_, store, transport) = signedIn()
+        transport.on("GET", "/api/mobile/v1/owner/team/8", 200, body)
+        await store.loadPerson("8")
+        return (store, transport, store.person("8").value!.person)
+    }
+
+    @Test func readsWhatTheEditAndStatusCommandsNeed() async {
+        let (_, _, person) = await opened(Self.deactivated)
+        #expect(person.version == "v10")
+        #expect(person.locationId == nil)
+        #expect(person.canChangeStatus)
+        #expect(!person.isSelf)
+        #expect(person.followUp == [FollowUpItem(kind: .shift, date: "2026-12-08", location: "OSJ"), FollowUpItem(kind: .entry, date: "2026-12-04", location: nil)])
+        // An older server without these fields: the screen offers no Edit and no status change.
+        let older = PersonDetail.self
+        let plain = try? JSONDecoder.nevora.decode(older, from: Data(#"{"id":"8","firstName":"R","lastName":"D","role":"EMPLOYEE","active":true,"positions":[]}"#.utf8))
+        #expect(plain?.canEdit == false)
+        #expect(plain?.canChangeStatus == false)
+    }
+
+    @Test func editSendsTheServersFieldNamesAndTheUntouchedPhoneAsStored() async {
+        let (store, transport, person) = await opened()
+        transport.on("POST", "/api/mobile/v1/owner/team/8", 200, #"{"apiVersion":1,"state":"done","employeeId":"8"}"#)
+        transport.on("GET", "/api/mobile/v1/owner/team", 200, Self.team)
+        var edit = PersonEdit(person)
+        edit.lastName = " Diaz Cruz "
+        edit.email = "rosa@example.invalid"
+        edit.positionIds = ["pos-1"]
+        #expect(edit.problems().isEmpty)
+        #expect(await store.edit("8", edit) == .success(.saved))
+        let post = transport.calls.first { $0.method == "POST" }!
+        let body = json(post)
+        let sent = body["person"] as? [String: Any]
+        #expect(Set(body.keys) == ["operationId", "expectedVersion", "person"])
+        #expect(body["expectedVersion"] as? String == "v9")
+        #expect(sent?["lastName"] as? String == "Diaz Cruz")
+        #expect(sent?["phone"] as? String == "(787) 555-0101")
+        #expect(sent?["email"] as? String == "rosa@example.invalid")
+        #expect(sent?["positionIds"] as? [String] == ["pos-1"])
+        #expect(sent?["role"] == nil && sent?["active"] == nil)
+        // Person and roster reload, so the screen shows the server's record.
+        #expect(transport.calls.map(\.path).suffix(2) == ["/api/mobile/v1/owner/team/8", "/api/mobile/v1/owner/team"])
+    }
+
+    @Test func aChangedPhoneIsSentAsTenDigitsAndAnEmptyEmailAsNull() async {
+        let (_, _, person) = await opened()
+        var edit = PersonEdit(person)
+        edit.phone = "787 555 0199"
+        edit.email = "  "
+        let body = try! JSONSerialization.jsonObject(with: JSONEncoder().encode(edit.body(operationId: UUID(), expectedVersion: "v9"))) as! [String: Any]
+        let sent = body["person"] as! [String: Any]
+        #expect(sent["phone"] as? String == "7875550199")
+        #expect(sent["email"] is NSNull)
+        edit.phone = "555"
+        edit.firstName = " "
+        edit.locationId = ""
+        #expect(edit.problems() == [.phone, .firstName, .location])
+    }
+
+    @Test func onlyPositionsFailingIsFinishedWithTheSameOperation() async {
+        let (store, transport, person) = await opened()
+        transport.then("POST", "/api/mobile/v1/owner/team/8", 503, #"{"apiVersion":1,"state":"positions_failed"}"#)
+        transport.on("POST", "/api/mobile/v1/owner/team/8", 200, #"{"apiVersion":1,"state":"done","employeeId":"8"}"#)
+        transport.on("GET", "/api/mobile/v1/owner/team", 200, Self.team)
+        var edit = PersonEdit(person)
+        edit.positionIds = []
+        #expect(await store.edit("8", edit) == .success(.saved))
+        let posts = transport.calls.filter { $0.method == "POST" }
+        #expect(posts.count == 2)
+        #expect(json(posts[0])["operationId"] as? String == json(posts[1])["operationId"] as? String)
+    }
+
+    @Test func anEditAgainstAnOlderVersionIsReportedAndReloads() async {
+        let (store, transport, person) = await opened()
+        transport.on("POST", "/api/mobile/v1/owner/team/8", 409, #"{"apiVersion":1,"state":"changed","reason":"employee_changed"}"#)
+        transport.on("GET", "/api/mobile/v1/owner/team", 200, Self.team)
+        var edit = PersonEdit(person)
+        edit.firstName = "Rosalia"
+        #expect(await store.edit("8", edit) == .success(.changed))
+        #expect(transport.calls.filter { $0.method == "GET" && $0.path == "/api/mobile/v1/owner/team/8" }.count == 2)
+        transport.on("POST", "/api/mobile/v1/owner/team/8", 400, #"{"apiVersion":1,"state":"invalid","reason":"id_or_email_in_use"}"#)
+        #expect(await store.edit("8", edit) == .success(.inUse))
+    }
+
+    @Test func deactivatesAndReactivatesWithTheVersionShown() async {
+        let (store, transport, _) = await opened()
+        transport.on("POST", "/api/mobile/v1/owner/team/8/status", 200, #"{"apiVersion":1,"state":"done","employeeId":"8"}"#)
+        transport.on("GET", "/api/mobile/v1/owner/team", 200, Self.team)
+        #expect(await store.setActive("8", false) == .success(.done))
+        let body = json(transport.calls.first { $0.method == "POST" }!)
+        #expect(body["active"] as? Bool == false)
+        #expect(body["expectedVersion"] as? String == "v9")
+        #expect(body["locationId"] == nil)
+        transport.on("POST", "/api/mobile/v1/owner/team/8/status", 400, #"{"apiVersion":1,"state":"invalid","reason":"location_needed"}"#)
+        #expect(await store.setActive("8", true) == .success(.needsLocation))
+        transport.on("POST", "/api/mobile/v1/owner/team/8/status", 400, #"{"apiVersion":1,"state":"invalid","reason":"manager_access"}"#)
+        #expect(await store.setActive("8", true, locationId: "loc-1") == .success(.managerAccess))
+        let last = json(transport.calls.last { $0.method == "POST" }!)
+        #expect(last["locationId"] as? String == "loc-1")
+    }
+}

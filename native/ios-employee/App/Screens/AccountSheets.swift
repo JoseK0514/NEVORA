@@ -112,10 +112,7 @@ struct ForgotPasswordView: View {
             VStack(alignment: .leading, spacing: 14) {
                 Text("In the email, press and hold the link, choose Copy Link, then come back and paste it here.")
                     .font(NV.Font.body).foregroundStyle(NV.Color.ink).fixedSize(horizontal: false, vertical: true)
-                PasteButton(payloadType: String.self) { texts in Task { await pasted(texts) } }
-                    .buttonBorderShape(.capsule).tint(NV.Color.teal).labelStyle(.titleAndIcon)
-                    .frame(maxWidth: .infinity)
-                    .accessibilityIdentifier("forgot.paste")
+                PasteLinkButton(identifier: "forgot.paste") { texts in Task { await pasted(texts) } }
                 FieldBox(label: "Or paste the link here") {
                     TextField("", text: $link, axis: .vertical).lineLimit(1...3).textInputAutocapitalization(.never).autocorrectionDisabled()
                         .focused($focus, equals: .link).submitLabel(.next).onSubmit { useLink(link) }

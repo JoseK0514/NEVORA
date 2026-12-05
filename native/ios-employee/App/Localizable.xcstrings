@@ -61,6 +61,26 @@
         }
       }
     },
+    "%@ is active again. They sign in again to start.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reactivaste a %@. Ya puede iniciar sesión otra vez."
+          }
+        }
+      }
+    },
+    "%@ is deactivated and signed out. Their history is kept.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desactivaste a %@ y se cerró su sesión. Su historial se conserva."
+          }
+        }
+      }
+    },
     "%@ will see it first, then your manager.": {
       "localizations": {
         "es": {
@@ -391,6 +411,16 @@
         }
       }
     },
+    "Account": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuenta"
+          }
+        }
+      }
+    },
     "Account deletion": {
       "localizations": {
         "es": {
@@ -491,6 +521,16 @@
         }
       }
     },
+    "Add their email": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir su correo"
+          }
+        }
+      }
+    },
     "Add your first person": {
       "localizations": {
         "es": {
@@ -547,6 +587,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ya lo pediste"
+          }
+        }
+      }
+    },
+    "An active location is needed before you can reactivate them.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Necesitas una localidad activa para reactivar a esta persona."
           }
         }
       }
@@ -1131,6 +1181,16 @@
         }
       }
     },
+    "Choose an active location first.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primero elige una localidad activa."
+          }
+        }
+      }
+    },
     "Choose the shift.": {
       "localizations": {
         "es": {
@@ -1461,6 +1521,46 @@
         }
       }
     },
+    "Deactivate": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desactivar"
+          }
+        }
+      }
+    },
+    "Deactivate %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desactivar a %@"
+          }
+        }
+      }
+    },
+    "Deactivate %@?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Desactivar a %@?"
+          }
+        }
+      }
+    },
+    "Deactivating signs %@ out right away and keeps their history. Their future shifts, open time and final pay still need a look.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Al desactivar a %@, su sesión se cierra de inmediato y su historial se conserva. Quedan por revisar sus próximos turnos, los ponches abiertos y el pago final."
+          }
+        }
+      }
+    },
     "Decided": {
       "localizations": {
         "es": {
@@ -1607,6 +1707,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cada registro crea una sola compañía. Inicia sesión para abrirla."
+          }
+        }
+      }
+    },
+    "Edit": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editar"
+          }
+        }
+      }
+    },
+    "Edit details": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editar datos"
           }
         }
       }
@@ -2521,6 +2641,16 @@
         }
       }
     },
+    "Keep active": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantener activo"
+          }
+        }
+      }
+    },
     "Keep it": {
       "localizations": {
         "es": {
@@ -3001,6 +3131,16 @@
         }
       }
     },
+    "No future shifts, open time or corrections.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No tiene turnos próximos, ponches abiertos ni correcciones."
+          }
+        }
+      }
+    },
     "No longer active": {
       "localizations": {
         "es": {
@@ -3231,6 +3371,26 @@
         }
       }
     },
+    "Nothing changed. Try again in a moment.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No cambió nada. Inténtalo de nuevo en un momento."
+          }
+        }
+      }
+    },
+    "Nothing left on the schedule": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No queda nada pendiente"
+          }
+        }
+      }
+    },
     "Nothing needs you right now.": {
       "localizations": {
         "es": {
@@ -3371,6 +3531,16 @@
         }
       }
     },
+    "Only the Owner can change these details.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo el dueño puede cambiar estos datos."
+          }
+        }
+      }
+    },
     "Open": {
       "localizations": {
         "es": {
@@ -3387,6 +3557,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Abrir NEVORA en la web"
+          }
+        }
+      }
+    },
+    "Open time from %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ponche abierto desde el %@"
           }
         }
       }
@@ -3701,6 +3881,26 @@
         }
       }
     },
+    "Reactivate %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reactivar a %@"
+          }
+        }
+      }
+    },
+    "Reactivating a Manager isn’t available in the app yet.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todavía no puedes reactivar a un gerente desde la app."
+          }
+        }
+      }
+    },
     "Reason": {
       "localizations": {
         "es": {
@@ -3947,6 +4147,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Guardar disponibilidad"
+          }
+        }
+      }
+    },
+    "Save changes": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar cambios"
           }
         }
       }
@@ -4237,6 +4447,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Turno ofrecido"
+          }
+        }
+      }
+    },
+    "Shift on %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turno del %@"
           }
         }
       }
@@ -4541,6 +4761,16 @@
         }
       }
     },
+    "Still to review": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pendientes por revisar"
+          }
+        }
+      }
+    },
     "Submitted": {
       "localizations": {
         "es": {
@@ -4731,6 +4961,16 @@
         }
       }
     },
+    "That email already belongs to someone at your company.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ese correo ya pertenece a otra persona de tu empresa."
+          }
+        }
+      }
+    },
     "That isn’t the invitation link. Copy the link from the email and try again.": {
       "localizations": {
         "es": {
@@ -4837,6 +5077,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Esa semana está cerrada y no se puede cambiar aquí. Pregúntale a tu gerente."
+          }
+        }
+      }
+    },
+    "The changes weren’t saved. Try again in a moment.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los cambios no se guardaron. Inténtalo de nuevo en un momento."
           }
         }
       }
@@ -4971,12 +5221,62 @@
         }
       }
     },
+    "Their details are saved.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sus datos se guardaron."
+          }
+        }
+      }
+    },
     "Their details changed. Check them, then send again.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Sus datos cambiaron. Revísalos y envía otra vez."
+          }
+        }
+      }
+    },
+    "Their details changed. Check them, then try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sus datos cambiaron. Revísalos e inténtalo otra vez."
+          }
+        }
+      }
+    },
+    "Their details were saved, but the positions weren’t. Tap Save changes again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sus datos se guardaron, pero sus puestos no. Toca Guardar cambios otra vez."
+          }
+        }
+      }
+    },
+    "Their location was closed. Choose an active one first.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Su localidad se cerró. Primero elige una activa."
+          }
+        }
+      }
+    },
+    "Their location was closed. Choose an active one.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Su localidad se cerró. Elige una activa."
           }
         }
       }
@@ -5021,6 +5321,16 @@
         }
       }
     },
+    "These details changed while you were editing. The latest are shown; make your changes again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estos datos cambiaron mientras editabas. Ahora ves los más recientes; haz tus cambios otra vez."
+          }
+        }
+      }
+    },
     "These details create your company and your Owner account. Read how we handle them in the [Privacy Policy](nevora-policy:privacy).": {
       "localizations": {
         "es": {
@@ -5047,6 +5357,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Entrará como empleado y usará esta app con su propio ID de empleado."
+          }
+        }
+      }
+    },
+    "They sign in again after this. Their history is kept.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Después de esto, puede iniciar sesión otra vez. Su historial se conserva."
           }
         }
       }
@@ -5081,12 +5401,42 @@
         }
       }
     },
+    "They weren’t deactivated. Your company needs at least one active Owner.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se desactivó. Tu empresa necesita al menos un dueño activo."
+          }
+        }
+      }
+    },
+    "They weren’t reactivated. Check their details and try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se reactivó. Revisa sus datos e inténtalo otra vez."
+          }
+        }
+      }
+    },
     "They’ll find cover or let you know.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Buscará quien te cubra o te avisará."
+          }
+        }
+      }
+    },
+    "They’re signed out right away. Their history stays. You still need to review future shifts, open time and final pay.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Su sesión se cierra de inmediato. Su historial se conserva. Quedan por revisar sus próximos turnos, los ponches abiertos y el pago final."
           }
         }
       }
@@ -5467,6 +5817,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tiempo"
+          }
+        }
+      }
+    },
+    "Time correction for %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corrección de ponche del %@"
           }
         }
       }
@@ -5931,6 +6291,16 @@
         }
       }
     },
+    "We couldn’t confirm the change. Pull down to check before trying again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos confirmar el cambio. Desliza hacia abajo para verificar antes de intentarlo otra vez."
+          }
+        }
+      }
+    },
     "We couldn’t confirm the change. Try signing in with your new password before asking for another link.": {
       "localizations": {
         "es": {
@@ -5947,6 +6317,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No pudimos confirmar el cambio. Intenta iniciar sesión con tu nueva contraseña."
+          }
+        }
+      }
+    },
+    "We couldn’t confirm the changes were saved. Tap Save changes again; nothing is saved twice.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos confirmar que los cambios se guardaron. Toca Guardar cambios otra vez; nada se guarda dos veces."
           }
         }
       }
@@ -6847,6 +7227,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No tienes conexión. Conéctate e inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "You’re offline. Nothing changed.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No tienes conexión. No cambió nada."
           }
         }
       }

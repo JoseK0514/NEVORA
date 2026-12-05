@@ -1,0 +1,153 @@
+import UIKit
+import XCTest
+
+/// Team and account-setup screens against a local fictional stand-in: Apple's accessibility audit on each screen, and
+/// screenshots at the largest accessibility text size. The runner passes the backend and the Owner's password file
+/// through TEST_RUNNER_ environment variables, so no credential is stored in the project or printed.
+///
+/// Expected fixture: person 3 active with an email, person 4 deactivated with follow-up work, person 5 a deactivated
+/// Manager.
+final class TeamAccessibilityUITests: XCTestCase {
+    private var env: [String: String] { ProcessInfo.processInfo.environment }
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        try XCTSkipIf(env["NEVORA_ORIGIN"] == nil || env["NEVORA_OWNER_PASSWORD_FILE"] == nil,
+                      "Set TEST_RUNNER_NEVORA_ORIGIN and _OWNER_PASSWORD_FILE to run against a fictional backend.")
+    }
+
+    private func launch(_ extra: [String] = []) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-nevora-debug-origin", env["NEVORA_ORIGIN"]!] + extra
+        app.launch()
+        return app
+    }
+
+    /// Any element with this identifier: SwiftUI rows and links aren't always reported as buttons.
+    private func el(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: id).firstMatch
+    }
+
+    private func snapshot(_ name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    private func signInAsOwner(_ app: XCUIApplication) throws {
+        let id = app.textFields["signIn.employeeId"], team = el(app, "owner.team")
+        let appeared = NSPredicate { _, _ in id.exists || team.exists }
+        wait(for: [expectation(for: appeared, evaluatedWith: nil)], timeout: 30)
+        guard id.exists else { return }
+        id.tap(); id.typeText("ANA")
+        // Pasted, not typed: XCTest writes typed text into the log, and some keyboards change punctuation.
+        UIPasteboard.general.string = try String(contentsOfFile: env["NEVORA_OWNER_PASSWORD_FILE"]!, encoding: .utf8)
+        defer { UIPasteboard.general.string = "" }
+        let field = app.secureTextFields["signIn.password"]
+        field.tap(); field.press(forDuration: 1.0)
+        let paste = app.menuItems.matching(NSPredicate(format: "label IN {'Paste', 'Pegar'}")).firstMatch
+        XCTAssertTrue(paste.waitForExistence(timeout: 5), "Paste menu")
+        paste.tap()
+        el(app, "signIn.submit").tap()
+        XCTAssertTrue(team.waitForExistence(timeout: 30), "Owner Home")
+    }
+
+    private func openTeam(_ app: XCUIApplication) {
+        let team = el(app, "owner.team")
+        XCTAssertTrue(team.waitForExistence(timeout: 20))
+        team.tap()
+        XCTAssertTrue(el(app, "team.add").waitForExistence(timeout: 20))
+    }
+
+    private func openPerson(_ app: XCUIApplication, _ id: String) {
+        let row = el(app, "team.person.\(id)")
+        XCTAssertTrue(row.waitForExistence(timeout: 20))
+        row.tap()
+        XCTAssertTrue(el(app, "person.details").waitForExistence(timeout: 20))
+        sleep(1)
+    }
+
+    private func back(_ app: XCUIApplication) { app.navigationBars.buttons.element(boundBy: 0).tap(); sleep(1) }
+
+    final class Found: @unchecked Sendable { var lines: [String] = [] }
+
+    private func audit(_ app: XCUIApplication, _ name: String, into found: Found) throws {
+        sleep(1)
+        let screen = app.windows.firstMatch.frame
+        let bar = app.tabBars.firstMatch.exists ? app.tabBars.firstMatch.frame.minY : screen.maxY
+        try app.performAccessibilityAudit { @Sendable issue in
+            // Rows scrolled under the tab bar's material are measured through the blur; they're listed apart.
+            if issue.auditType == .contrast, let frame = issue.element?.frame, frame.maxY > bar || !screen.contains(frame) {
+                found.lines.append("\(name) (under the bar or off screen): \(issue.compactDescription) · \(issue.element?.label ?? "")")
+                return true
+            }
+            found.lines.append("\(name): \(issue.auditType) · \(issue.compactDescription) · \(issue.element?.identifier ?? "") \(issue.element?.label ?? "")")
+            return true
+        }
+        found.lines.append("\(name): audited")
+    }
+
+    private func report(_ found: Found, _ name: String) {
+        let attachment = XCTAttachment(string: found.lines.joined(separator: "\n"))
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        print("AUDIT-BEGIN \(name)\n" + found.lines.joined(separator: "\n") + "\nAUDIT-END")
+    }
+
+    /// Set up your account (the full-size Paste control), then Team, a person, Edit details, and the deactivated states.
+    func test1Audit() throws {
+        let found = Found()
+        var app = launch(["-nevora-reset-session", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"])
+        let setUp = el(app, "signIn.setUp")
+        XCTAssertTrue(setUp.waitForExistence(timeout: 30))
+        setUp.tap()
+        XCTAssertTrue(el(app, "setup.paste").waitForExistence(timeout: 10))
+        snapshot("a11y-setup-paste")
+        try audit(app, "Set up your account", into: found)
+        app.terminate()
+
+        app = launch(["-AppleLanguages", "(en)", "-AppleLocale", "en_US"])
+        try signInAsOwner(app)
+        openTeam(app)
+        try audit(app, "Team", into: found)
+
+        openPerson(app, "3")
+        try audit(app, "Person (active)", into: found)
+        app.swipeUp(); try audit(app, "Person (active), scrolled", into: found)
+        el(app, "person.edit").tap()
+        XCTAssertTrue(el(app, "editPerson.submit").waitForExistence(timeout: 10))
+        try audit(app, "Edit details", into: found)
+        el(app, "sheet.close").tap(); sleep(1)
+        back(app)
+
+        openPerson(app, "4")
+        app.swipeUp(); try audit(app, "Person (deactivated, follow-up)", into: found)
+        back(app)
+        openPerson(app, "5")
+        app.swipeUp(); try audit(app, "Person (deactivated Manager)", into: found)
+        report(found, "team-accessibility-audit")
+    }
+
+    /// The same screens at the largest accessibility text size, in Puerto Rico Spanish (the longer copy). Screenshots
+    /// are the evidence; the test fails only if a screen doesn't load.
+    func test2LargestTextSpanish() throws {
+        let app = launch(["-AppleLanguages", "(es)", "-AppleLocale", "es_PR",
+                          "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        try signInAsOwner(app)
+        openTeam(app)
+        snapshot("xxxl-es-01-team")
+        openPerson(app, "3")
+        snapshot("xxxl-es-02-person")
+        for step in 1...4 { app.swipeUp(); snapshot("xxxl-es-02-person-scrolled-\(step)") }
+        el(app, "person.edit").tap()
+        XCTAssertTrue(el(app, "editPerson.submit").waitForExistence(timeout: 10))
+        snapshot("xxxl-es-03-edit")
+        for step in 1...3 { app.swipeUp(); snapshot("xxxl-es-03-edit-scrolled-\(step)") }
+        el(app, "sheet.close").tap(); sleep(1)
+        back(app)
+        openPerson(app, "4")
+        for step in 1...4 { app.swipeUp(); snapshot("xxxl-es-04-deactivated-scrolled-\(step)") }
+    }
+}

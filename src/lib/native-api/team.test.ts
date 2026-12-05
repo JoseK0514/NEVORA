@@ -1,5 +1,5 @@
 import {expect, it} from '@rstest/core';
-import {invitationReply, parseInvitation, parseTeamCreate, projectPerson, projectTeam, teamWriteReply} from './team';
+import {invitationReply, nextPositions, parseInvitation, parseTeamCreate, parseTeamEdit, parseTeamStatus, positionsFailure, projectPerson, projectTeam, teamWriteReply} from './team';
 
 const op = '3f1c2b9a-1d2e-4f5a-8b6c-7d8e9f0a1b2c';
 const person = {id: '7', firstName: 'Rosa', lastName: 'Diaz', phone: '7875550101', email: 'rosa@cafe.example', role: 'EMPLOYEE', locationId: 'loc-1', positionIds: ['pos-1']};
@@ -57,4 +57,49 @@ it('accepts the web invitation command as is and reports whether the email left'
   expect(invitationReply({state: 'saved', receipt: {...receipt, delivery: 'FAILED'}}).body.delivery).toBe('failed');
   expect(invitationReply({state: 'limited', retryAfterMs: 1500})).toEqual({status: 429, body: {state: 'limited', retryAfterSeconds: 2}});
   expect(invitationReply({state: 'unavailable', reason: 'delivery_unavailable'}).body).toEqual({state: 'unavailable', reason: 'email_unavailable'});
+});
+
+it('adds the versions and choices the edit and status commands need, and the offboarding review once deactivated', () => {
+  const profile = {id: '7', firstName: 'Rosa', lastName: 'Diaz', phone: '7875550101', email: undefined, role: 'EMPLOYEE', primaryLocationId: 'loc-2', eligibleLocationIds: ['loc-2'], positionIds: ['pos-1'], active: false, updatedAt: 'v9'};
+  const locations = [{id: 'loc-1', name: 'Old San Juan', active: true}, {id: 'loc-2', name: 'Closed', active: false}] as never[];
+  const out = projectPerson(profile as never, locations, [], {state: 'unavailable', reason: 'read_failed'},
+    {self: false, followUp: [{kind: 'shift', id: 's1', date: '2026-12-08', location: 'OSJ', publishWeek: null}]});
+  expect(out.person).toMatchObject({version: 'v9', locationId: null, positionIds: ['pos-1'], email: null, self: false, canChangeStatus: true,
+    followUp: [{kind: 'shift', date: '2026-12-08', location: 'OSJ'}]});
+  expect(projectPerson({...profile, role: 'MANAGER'} as never, locations, [], {state: 'unavailable', reason: 'read_failed'}).person.canChangeStatus).toBe(false);
+  expect(projectPerson({...profile, active: true} as never, locations, [], {state: 'unavailable', reason: 'read_failed'}, {self: true, followUp: null}).person)
+    .toMatchObject({canChangeStatus: false, followUp: []});
+});
+
+it('builds an edit from the app and refuses other shapes', () => {
+  const edit = {operationId: op.toUpperCase(), expectedVersion: 'v9', person: {firstName: ' Rosa ', lastName: 'Diaz', phone: '7875550101', email: ' r@cafe.example ', locationId: 'loc-1', positionIds: ['b', 'a', 'a']}};
+  expect(parseTeamEdit(edit)).toEqual({operationId: op, expectedVersion: 'v9',
+    person: {firstName: 'Rosa', lastName: 'Diaz', phone: '7875550101', email: 'r@cafe.example', locationId: 'loc-1', positionIds: ['a', 'b']}});
+  expect(parseTeamEdit({...edit, person: {...edit.person, email: null}})?.person.email).toBeNull();
+  expect(parseTeamEdit({...edit, person: {...edit.person, role: 'OWNER'}})).toBeNull();
+  expect(parseTeamEdit({...edit, person: {...edit.person, active: false}})).toBeNull();
+  expect(parseTeamEdit({...edit, expectedVersion: ''})).toBeNull();
+  expect(parseTeamEdit({...edit, operationId: 'x'})).toBeNull();
+});
+
+it('keeps retired positions the app doesn’t show, and saves positions only when they change', () => {
+  const active = new Set(['bar', 'caja']);
+  expect(nextPositions(['caja'], ['bar', 'old'], active)).toEqual(['caja', 'old']);
+  expect(nextPositions(['bar'], ['bar', 'old'], active)).toBeNull();
+  expect(nextPositions(['bar', 'gone'], ['bar'], active)).toBeNull();
+  expect(nextPositions([], ['bar'], active)).toEqual([]);
+});
+
+it('builds a status change, with a location only when reactivating', () => {
+  expect(parseTeamStatus({operationId: op, expectedVersion: 'v9', active: false})).toEqual({operationId: op, expectedVersion: 'v9', active: false, locationId: null});
+  expect(parseTeamStatus({operationId: op, expectedVersion: 'v9', active: true, locationId: 'loc-1'})?.locationId).toBe('loc-1');
+  expect(parseTeamStatus({operationId: op, expectedVersion: 'v9', active: false, locationId: 'loc-1'})?.locationId).toBeNull();
+  expect(parseTeamStatus({operationId: op, expectedVersion: 'v9', active: 'no'})).toBeNull();
+  expect(parseTeamStatus({operationId: op, expectedVersion: 'v9', active: true, role: 'OWNER'})).toBeNull();
+});
+
+it('names a failed positions save so the app can retry the same edit', () => {
+  expect(positionsFailure(new Error('profile_stale')).body).toEqual({state: 'changed', reason: 'employee_changed'});
+  expect(positionsFailure(new Error('x profile_position_invalid')).body).toEqual({state: 'invalid', reason: 'location_changed'});
+  expect(positionsFailure(new Error('network')).body).toEqual({state: 'positions_failed'});
 });

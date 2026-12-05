@@ -60,6 +60,7 @@ struct OwnerHomeView: View {
                       title: Text("Hi, \(owner.employee.firstName)"), sub: Text(verbatim: owner.profile.workspace))
                 .padding(.top, 14).arrive(0)
             HeroFigures(figures: figures).padding(.top, 18).arrive(1)
+                .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("owner.today.figures")
         } content: {
             if showsFirstStep { firstStep.arrive(1) }
@@ -102,7 +103,11 @@ struct OwnerHomeView: View {
                            message: Text("You’re seeing what loaded earlier."), actionTitle: "Try again") { await store.loadToday() }
             }
             if t.clockerRegistered == false {
+                // On its own card: the first item under the hero sits on the band's teal, where bare grey text vanishes.
                 Notice(tone: .info, icon: "clock", text: Text("No Clocker is set up yet, so punches won’t show here. Set it up on the web."))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .card(padding: 16)
+                    .accessibilityIdentifier("owner.today.noClocker")
             }
             if !t.missed.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
@@ -185,6 +190,7 @@ struct OwnerHomeView: View {
             }
         }
         .card(padding: 0)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("owner.company")
     }
 

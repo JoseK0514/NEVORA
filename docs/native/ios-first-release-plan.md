@@ -136,11 +136,46 @@ deployed, and invitation emails went only to the stub log.
   up (paste, not a link, password, used link), activated and signed in, temporary password replaced and signed in.
   Two Spanish strings were corrected after capture and checked in the catalog only: the expiry line no longer ends in
   "p. m.." and the set-up status now says "Esta persona inicia sesión…".
-- Known limit: the system Paste button keeps its fixed size (about 34 pt) and ignores size modifiers; the link field
-  under it is the full-size alternative.
-- Still open: edit a person, add an email to someone without one, and deactivate (Team phase B); Schedule, Clocker
-  setup and Owner request history still point to the web; the Managers message on sign-in; universal links (Apple team
-  ID). Large text, VoiceOver and Reduce Motion are not yet checked on these screens.
+- The Paste size limit and the open Team items are resolved in the next section.
+- Still open: Schedule, Clocker setup and Owner request history still point to the web; the Managers message on
+  sign-in; universal links (Apple team ID).
+
+### Team edits, deactivate, Paste control and accessibility checks (implemented, verified locally)
+
+Source: branch `claude/ios-employee-swiftui`, the commit after a5edd9c87. Environment: local only (owned loopback
+Postgres for the integration suite, the fictional stub API on 127.0.0.1:4610 and :4611, iPhone 17 simulator, iOS
+Spanish and English). Nothing is deployed and no notification left the machine.
+
+- Server: `POST /api/mobile/v1/owner/team/{employeeId}` edits name, email, phone, location and positions;
+  `POST owner/team/{employeeId}/status` deactivates or reactivates. Both are checked against the person's version and
+  replay by operation ID, over the web's own person and offboarding rules. The person read adds the version, the
+  choices the edit needs, whether the Owner may change status, and the offboarding review once deactivated. A Manager
+  can't be reactivated from the app, matching the roles the app serves.
+- App: Edit details (Save stays off until something changes; field errors; email focus when opened from "Add their
+  email"), "Add their email" under the no-email note, Account card with Deactivate (confirmation) and Reactivate (asks
+  for a location when theirs is closed), and "Still to review" with the person's next shifts, open punches and
+  corrections after deactivation. Add person and Edit share the location and position pickers.
+- Paste: the three paste screens (Set up your account, Forgot password, Owner signup) use `UIPasteControl` at full
+  width and 48 pt, with no "Allow Paste" prompt.
+- Owner Home: the "No Clocker is set up yet" note moved off the teal band onto its own card, where it was hard to read.
+- Tests: Kit 73. Backend unit `team.test.ts` 10. Owned-Postgres suite `native-signup` 2. `tsc` and `oxlint` clean;
+  strings 739 keys, 0 problems. New UI test `TeamAccessibilityUITests` passes both cases against the stub.
+- Accessibility evidence: Apple's `performAccessibilityAudit` on Set up your account, Team, an active person (top and
+  scrolled), Edit details, a deactivated person with follow-up and a deactivated Manager. It reports no missing labels,
+  hit-region, trait, clipping or Dynamic Type issues. It still lists contrast flags on text whose colours measure 4.5:1
+  or better (teal on its tint 5.37, grey on white 4.96, ink on white 18:1); these are measured during scroll settling
+  or through the tab bar material. Two real issues it found were fixed: muted initials (now 5.2:1) and initials capped
+  at a fixed text size (now grow with the text, then shrink the letters instead of truncating). Largest accessibility
+  text size (XXXL, Spanish) screenshots: Team, person, Edit details, deactivated person; nothing truncates and the
+  follow-up icons align to the first line.
+- Reduce Motion: Spanish edit, email error, deactivate, confirmation and reactivate run with Reduce Motion on. The new
+  views use the app's motion helpers, which drop movement when it's on. `withAnimation(Motion.arrive)` in shared code
+  is a spring that ignores the setting; it's app-wide and left for a separate pass.
+- Evidence: `/Users/josek0514/.codex/nevora-evidence/20261126-first-release-ui/claude-audit/ios-team-edit-20261205/`
+  (English and Spanish screens, `xxxl/`, `audit/`).
+- Known limits: VoiceOver wasn't used on a device; the audit covers labels and traits, not spoken order or rotor
+  behaviour. Reduce Motion was checked by setting and code path, without frame capture. Reactivating a Manager stays on
+  the web. The Clocker note still says "Set it up on the web".
 
 Release sequence: local verification (done) → Codex independent verification → hosted QA on a Vercel Preview with a
 capped Neon budget (cap and cost reported to Jose first) → Development acceptance → Jose's approval before any main
