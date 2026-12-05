@@ -9,6 +9,7 @@ struct HomeView: View {
     let schedule: ScheduleStore
     @Binding var tab: AppTab
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var picking: RequestsView.PickMode?
 
     var body: some View {
         HeroScreen(refresh: { await reload() }) {
@@ -19,7 +20,7 @@ struct HomeView: View {
         } content: {
             content
             if store.home.value != nil || store.home.error != nil {
-                QuickActions(tab: $tab, stacked: typeSize.isAccessibilitySize).arrive(4)
+                QuickActions(tab: $tab, stacked: typeSize.isAccessibilitySize, pick: { picking = RequestsView.PickMode(id: $0) }).arrive(4)
                 FreshnessLine(updated: store.updatedAt, offline: store.home.error == .offline)
                     .frame(maxWidth: .infinity).padding(.top, 6)
             }
@@ -30,6 +31,7 @@ struct HomeView: View {
             async let week: Void = schedule.currentWeekStart == nil ? schedule.start() : ()
             _ = await (home, week)
         }
+        .sheet(item: $picking, onDismiss: { Task { await reload() } }) { ShiftPicker(schedule: schedule, mode: $0.id) }
     }
 
     private func reload() async {
@@ -224,11 +226,16 @@ struct AttentionCard: View {
 struct QuickActions: View {
     @Binding var tab: AppTab
     let stacked: Bool
+    var pick: (String) -> Void = { _ in }
 
-    private let items: [(title: LocalizedStringKey, icon: String, tab: AppTab)] = [
-        ("Time off", "timeOff", .requests), ("Can’t work", "cantWork", .requests),
-        ("Swap shift", "swap", .requests), ("Fix my time", "fixTime", .time),
+    private let items: [(title: LocalizedStringKey, icon: String, tab: AppTab, mode: String?)] = [
+        ("Time off", "timeOff", .requests, nil), ("Can’t work", "cantWork", .requests, "callout"),
+        ("Swap shift", "swap", .requests, "swap"), ("Fix my time", "fixTime", .time, nil),
     ]
+
+    private func go(_ item: (title: LocalizedStringKey, icon: String, tab: AppTab, mode: String?)) {
+        if let mode = item.mode { pick(mode) } else { tab = item.tab }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -236,7 +243,7 @@ struct QuickActions: View {
             if stacked {
                 ForEach(Array(items.enumerated()), id: \.offset) { index, item in
                     if index > 0 { RowDivider(inset: NV.Space.inset + 48) }
-                    Button { tab = item.tab } label: {
+                    Button { go(item) } label: {
                         CardRow(leading: { RowGlyph(name: item.icon, tone: .info) }, title: Text(item.title), trailing: {
                             Icon("caretRight", size: 14).foregroundStyle(Color(hex: 0xB5BBBF))
                         })
@@ -246,7 +253,7 @@ struct QuickActions: View {
             } else {
                 HStack(alignment: .top, spacing: 0) {
                     ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                        Button { tab = item.tab } label: {
+                        Button { go(item) } label: {
                             VStack(spacing: 8) {
                                 Icon(item.icon, size: 22).foregroundStyle(NV.Color.teal)
                                     .frame(width: 52, height: 52).background(Circle().fill(NV.Color.teal50))

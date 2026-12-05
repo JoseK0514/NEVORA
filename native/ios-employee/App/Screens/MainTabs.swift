@@ -11,8 +11,13 @@ struct MainTabs: View {
     @State private var home: HomeStore?
     @State private var schedule: ScheduleStore?
     @State private var timeOff: TimeOffStore?
+    @State private var shiftChanges: ShiftChangeStore?
 
     var body: some View {
+        if let shiftChanges { tabs.environment(shiftChanges) } else { tabs }
+    }
+
+    private var tabs: some View {
         TabView(selection: $tab) {
             NavigationStack { if let home, let schedule { HomeView(me: me, store: home, schedule: schedule, tab: $tab) } }
                 .tabItem { tabLabel("Home", icon: "house", selected: tab == .home) }
@@ -23,7 +28,7 @@ struct MainTabs: View {
             NavigationStack { TimePlaceholder() }
                 .tabItem { tabLabel("Time", icon: "clock", selected: tab == .time) }
                 .tag(AppTab.time)
-            NavigationStack { if let timeOff { RequestsView(store: timeOff) } }
+            NavigationStack { if let timeOff, let schedule { RequestsView(store: timeOff, schedule: schedule) } }
                 .tabItem { tabLabel("Requests", icon: "requests", selected: tab == .requests) }
                 .tag(AppTab.requests)
             NavigationStack { MoreView(me: me) }
@@ -34,6 +39,7 @@ struct MainTabs: View {
             if home == nil { home = HomeStore(app: app) }
             if schedule == nil { schedule = ScheduleStore(app: app) }
             if timeOff == nil { timeOff = TimeOffStore(app: app) }
+            if shiftChanges == nil { shiftChanges = ShiftChangeStore(app: app) }
         }
     }
 

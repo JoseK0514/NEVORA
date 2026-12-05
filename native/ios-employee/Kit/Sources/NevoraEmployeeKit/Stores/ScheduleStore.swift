@@ -53,6 +53,14 @@ public final class ScheduleStore {
         return result
     }
 
+    /// Loads the current week (when needed) and the week after it, without moving the pager. Used by the shift picker.
+    public func ensureUpcoming() async {
+        if currentWeekStart == nil { await load(nil) }
+        guard let current = currentWeekStart else { return }
+        if weeks[current]?.value == nil { await load(current) }
+        if let next = CalendarMath.addWeeks(1, to: current), weeks[next]?.value == nil { await load(next) }
+    }
+
     func prefetch(around start: String) {
         for offset in [-1, 1] {
             guard let neighbour = CalendarMath.addWeeks(offset, to: start), weeks[neighbour]?.value == nil else { continue }

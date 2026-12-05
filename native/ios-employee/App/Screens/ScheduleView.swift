@@ -8,6 +8,7 @@ struct ScheduleView: View {
     let store: ScheduleStore
     @State private var visible: String?
     @State private var pageTurns = 0
+    @State private var openedShift: Shift?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -23,7 +24,7 @@ struct ScheduleView: View {
                 ScrollView(.horizontal) {
                     LazyHStack(spacing: 0) {
                         ForEach(store.pages, id: \.self) { start in
-                            WeekPage(weekStart: start, store: store, visible: start == visible, turn: turn)
+                            WeekPage(weekStart: start, store: store, visible: start == visible, turn: turn, open: { openedShift = $0 })
                                 .containerRelativeFrame(.horizontal)
                                 // Page turn: the outgoing week recedes and tilts slightly away; the incoming one comes forward.
                                 .scrollTransition(.interactive, axis: .horizontal) { content, phase in
@@ -47,6 +48,7 @@ struct ScheduleView: View {
         }
         .sensoryFeedback(.selection, trigger: pageTurns)
         .toolbar(.hidden, for: .navigationBar)
+        .sheet(item: $openedShift, onDismiss: { Task { await store.refresh() } }) { shift in ShiftFlow(shift: shift) }
         .task {
             if store.currentWeekStart == nil { await store.start() }
             if let selected = store.selectedWeek ?? store.currentWeekStart, selected != visible { visible = selected }
@@ -99,6 +101,7 @@ struct WeekPage: View {
     /// Only the page on screen carries the navigation identifiers, so UI tests find exactly one.
     let visible: Bool
     let turn: (String) -> Void
+    let open: (Shift) -> Void
     @State private var confirmed = false
     @State private var confirmNote: String?
     @State private var confirmTaps = 0
@@ -116,7 +119,7 @@ struct WeekPage: View {
                                actionTitle: "Try again") { await store.show(weekStart) }
                 }
                 notes(week).arrive(0)
-                DayList(week: week, title: title(week)).arrive(1)
+                DayList(week: week, title: title(week), open: open).arrive(1)
             } else if let error = state.error {
                 ScheduleProblem(error: error) { await store.show(weekStart) }
             } else {
@@ -247,6 +250,7 @@ struct WeekPage: View {
 struct DayList: View {
     let week: ScheduleWeek
     let title: Text
+    var open: ((Shift) -> Void)? = nil
 
     var body: some View {
         let today = Format.today(in: week.timeZone)
@@ -265,7 +269,13 @@ struct DayList: View {
                     .accessibilityElement(children: .combine)
                 } else {
                     ForEach(Array(shifts.enumerated()), id: \.element.id) { i, shift in
-                        ShiftRow(day: day, shift: shift, first: i == 0, today: day == today, timeZone: week.timeZone)
+                        let row = ShiftRow(day: day, shift: shift, first: i == 0, today: day == today, timeZone: week.timeZone, openable: open != nil && day >= today && shift.calloutApproved != true)
+                        if let open, row.openable {
+                            Button { open(shift) } label: { row }
+                                .buttonStyle(RowPressStyle())
+                                .accessibilityHint(Text("Can’t work or swap"))
+                                .accessibilityIdentifier("schedule.shift.\(shift.id)")
+                        } else { row }
                     }
                 }
             }
@@ -301,6 +311,7 @@ struct ShiftRow: View {
     let first: Bool
     let today: Bool
     let timeZone: String
+    var openable = false
 
     var body: some View {
         let callout = shift.calloutApproved == true
@@ -318,7 +329,9 @@ struct ShiftRow: View {
                 if callout { StatusChip(text: "Can’t work approved", tone: .done).padding(.top, 4) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            if openable { Icon("caretRight", size: 14).foregroundStyle(Color(hex: 0xB5BBBF)) }
         }
+        .contentShape(Rectangle())
         .padding(.horizontal, NV.Space.inset).padding(.vertical, 10)
         .frame(minHeight: 60)
         .accessibilityElement(children: .combine)

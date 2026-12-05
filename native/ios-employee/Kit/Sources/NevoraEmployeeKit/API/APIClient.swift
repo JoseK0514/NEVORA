@@ -104,7 +104,18 @@ public actor APIClient {
 
     public func timeOff() async throws -> TimeOffList { try await get("api/mobile/v1/employee/time-off") }
 
+    public func shiftChanges() async throws -> ShiftChanges { try await get("api/mobile/v1/employee/shift-changes") }
+    public func shiftChange(_ id: String) async throws -> ShiftChangeDetail { try await get("api/mobile/v1/employee/shift-changes/\(id)") }
+    /// mode: "callout" or "swap".
+    public func startShiftChange(shiftId: String, mode: String) async throws -> ShiftChangeStart {
+        try await get("api/mobile/v1/employee/shifts/\(shiftId)/\(mode)")
+    }
+
     // MARK: Writes
+
+    public func sendShiftChange(_ command: ShiftChangeCommand) async throws -> CommandOutcome {
+        try await self.command("api/mobile/v1/employee/shift-changes", body: command)
+    }
 
     public func requestTimeOff(_ draft: TimeOffDraft) async throws -> CommandOutcome {
         try await command("api/mobile/v1/employee/time-off", body: draft)
