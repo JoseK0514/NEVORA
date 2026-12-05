@@ -59,3 +59,22 @@ Local QA runs isolated mode with the existing `OwnedProvisioningProvider` fixtur
 - **Workspace closure:** stops at once. The workspace suspends, employees and the Clocker lose access immediately,
   and records stay under the retention policy for operator removal.
 - **Signing:** Jose adds Claude's build to his Apple Developer team and connects his iPhone for the walkthrough.
+
+## Progress
+
+### Phase 1: typed paused states and company binding (implemented, verified locally)
+
+Source: branch `claude/ios-employee-swiftui`, commits 80ba45ed5 and the isolation-test commit after it. Environment:
+local only (owned loopback Postgres, a local fictional stub API, iPhone 17 simulator). Nothing is deployed.
+
+- Native routes answer a paused company with `402 workspace_paused` (reason, trial end) and unreadable billing with
+  `503 billing_unavailable`. Sign-in, policies, signup, deletion, profile, recorded hours and the Owner billing step
+  stay open and skip the billing lookup. `employee/me` and `owner/me` carry `access`.
+- Isolated hosting: the host selects the company, native sessions are sealed to it (`nw1_v1` envelope), and a token
+  from another company, a raw single-company token, an unknown host or a changed incarnation is refused.
+- App: paused screen for Owners (what ended, when) and Employees (ask your Owner), with Help, policies, Delete my
+  account and Sign out; a billing-unavailable note; the free trial end on Owner Home. English and Spanish.
+- Tests: Kit 43 (6 new). Backend unit 280 (native API, mobile routes, commerce, proxy). Owned-Postgres suites:
+  `isolation-native` 4 (new), `isolation-auth` 14, `isolation-routing` 32. `tsc` and `oxlint` clean.
+- Simulator evidence (stub API, fictional): Employee paused, Owner trial ended (December 1, 2026), Owner Home trial row
+  (ends December 31, 2026). The plan purchase itself arrives in phase 3; until then the Owner's action is Check again.
