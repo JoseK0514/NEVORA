@@ -10,6 +10,7 @@ struct MainTabs: View {
     @State private var tab: AppTab = .home
     @State private var home: HomeStore?
     @State private var schedule: ScheduleStore?
+    @State private var timeOff: TimeOffStore?
 
     var body: some View {
         TabView(selection: $tab) {
@@ -22,7 +23,7 @@ struct MainTabs: View {
             NavigationStack { TimePlaceholder() }
                 .tabItem { tabLabel("Time", icon: "clock", selected: tab == .time) }
                 .tag(AppTab.time)
-            NavigationStack { RequestsPlaceholder() }
+            NavigationStack { if let timeOff { RequestsView(store: timeOff) } }
                 .tabItem { tabLabel("Requests", icon: "requests", selected: tab == .requests) }
                 .tag(AppTab.requests)
             NavigationStack { MoreView(me: me) }
@@ -32,6 +33,7 @@ struct MainTabs: View {
         .onAppear {
             if home == nil { home = HomeStore(app: app) }
             if schedule == nil { schedule = ScheduleStore(app: app) }
+            if timeOff == nil { timeOff = TimeOffStore(app: app) }
         }
     }
 

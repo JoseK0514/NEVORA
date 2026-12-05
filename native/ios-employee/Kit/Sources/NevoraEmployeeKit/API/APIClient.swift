@@ -102,7 +102,18 @@ public actor APIClient {
         try await get("api/mobile/v1/employee/schedule/\(week ?? "current")")
     }
 
+    public func timeOff() async throws -> TimeOffList { try await get("api/mobile/v1/employee/time-off") }
+
     // MARK: Writes
+
+    public func requestTimeOff(_ draft: TimeOffDraft) async throws -> CommandOutcome {
+        try await command("api/mobile/v1/employee/time-off", body: draft)
+    }
+
+    public func withdrawTimeOff(_ requestId: String) async throws -> CommandOutcome {
+        struct Empty: Encodable {}
+        return try await command("api/mobile/v1/employee/time-off/\(requestId)/withdraw", body: Empty())
+    }
 
     /// Confirm the exact published revision shown for a week.
     public func confirmWeek(_ weekStart: String, revision: String, operationId: UUID) async throws -> CommandOutcome {

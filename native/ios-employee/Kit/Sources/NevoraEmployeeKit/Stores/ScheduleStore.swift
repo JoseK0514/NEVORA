@@ -48,19 +48,7 @@ public final class ScheduleStore {
         confirming.insert(weekStart)
         defer { confirming.remove(weekStart) }
         let operationId = UUID()
-        var result: Result<CommandOutcome, APIError> = .failure(.unavailable)
-        for attempt in 0..<3 {
-            do {
-                let outcome = try await app.client.confirmWeek(weekStart, revision: revision, operationId: operationId)
-                result = .success(outcome)
-                if outcome != .unknown { break }
-            } catch let error as APIError {
-                app.handle(error)
-                result = .failure(error)
-                if error != .offline && error != .unavailable { break }
-            } catch { result = .failure(.unavailable) }
-            if attempt < 2 { try? await Task.sleep(for: .milliseconds(400 * (attempt + 1))) }
-        }
+        let result = await Retry.command(app: app) { try await self.app.client.confirmWeek(weekStart, revision: revision, operationId: operationId) }
         await load(weekStart)
         return result
     }

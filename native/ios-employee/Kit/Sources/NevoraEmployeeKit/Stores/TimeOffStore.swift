@@ -1,0 +1,67 @@
+import Foundation
+import Observation
+
+@MainActor @Observable
+public final class TimeOffStore {
+    public private(set) var list: Loadable<TimeOffList> = .idle
+    /// Time from asking to having the list, for the Waiting/Decided performance finding.
+    public private(set) var lastLoadDuration: Duration?
+    public private(set) var working: Set<String> = []
+    let app: AppModel
+
+    public init(app: AppModel) { self.app = app }
+
+    public func load() async {
+        list = .loading(previous: list.value)
+        let clock = ContinuousClock(), started = clock.now
+        do {
+            list = .loaded(try await app.client.timeOff())
+            lastLoadDuration = clock.now - started
+        } catch let error as APIError {
+            app.handle(error)
+            list = .failed(error, previous: list.value)
+        } catch {
+            list = .failed(.unavailable, previous: list.value)
+        }
+    }
+
+    /// Sends the draft, retrying an unknown outcome with the same request ID, then reloads so the list shows the
+    /// server's record rather than an assumed one.
+    public func submit(_ draft: TimeOffDraft) async -> Result<CommandOutcome, APIError> {
+        await run(key: draft.requestId) { try await self.app.client.requestTimeOff(draft) }
+    }
+
+    public func withdraw(_ request: TimeOffRequest) async -> Result<CommandOutcome, APIError> {
+        await run(key: request.id) { try await self.app.client.withdrawTimeOff(request.id) }
+    }
+
+    func run(key: String, _ send: @escaping () async throws -> CommandOutcome) async -> Result<CommandOutcome, APIError> {
+        guard !working.contains(key) else { return .failure(.invalid) }
+        working.insert(key)
+        defer { working.remove(key) }
+        let result = await Retry.command(app: app, send)
+        await load()
+        return result
+    }
+}
+
+/// One tap, up to three sends of the identical command: an unknown outcome or a dropped connection is retried, and the
+/// server's operation ledger guarantees the command runs once.
+enum Retry {
+    @MainActor static func command(app: AppModel, _ send: () async throws -> CommandOutcome) async -> Result<CommandOutcome, APIError> {
+        var result: Result<CommandOutcome, APIError> = .failure(.unavailable)
+        for attempt in 0..<3 {
+            do {
+                let outcome = try await send()
+                result = .success(outcome)
+                if outcome != .unknown { break }
+            } catch let error as APIError {
+                app.handle(error)
+                result = .failure(error)
+                if error != .offline && error != .unavailable { break }
+            } catch { result = .failure(.unavailable) }
+            if attempt < 2 { try? await Task.sleep(for: .milliseconds(400 * (attempt + 1))) }
+        }
+        return result
+    }
+}

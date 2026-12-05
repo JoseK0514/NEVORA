@@ -53,6 +53,36 @@ enum Format {
         return text.prefix(1).uppercased(with: locale) + text.dropFirst()
     }
 
+    /// "Dec 20 – 22", "Dec 30 – Jan 2" or one day as "Thu, Dec 10".
+    static func dateRange(_ start: String, _ end: String) -> String {
+        guard let a = CalendarMath.date(start), let b = CalendarMath.date(end) else { return start }
+        if start == end {
+            var f = Date.FormatStyle(locale: locale).weekday(.abbreviated).month(.abbreviated).day()
+            f.timeZone = utc
+            return a.formatted(f)
+        }
+        let f = DateIntervalFormatter()
+        f.locale = locale
+        f.timeZone = utc
+        f.dateTemplate = "MMMd"
+        return f.string(from: a, to: b)
+    }
+
+    /// Month abbreviation for a date key ("DEC").
+    static func monthShort(_ iso: String) -> String {
+        guard let date = CalendarMath.date(iso) else { return "" }
+        var f = Date.FormatStyle(locale: locale).month(.abbreviated)
+        f.timeZone = utc
+        return date.formatted(f).replacingOccurrences(of: ".", with: "").uppercased(with: locale)
+    }
+
+    /// An instant as a date in the company's zone ("Dec 3").
+    static func instantDay(_ date: Date, timeZone: String) -> String {
+        var f = Date.FormatStyle(locale: locale).month(.abbreviated).day()
+        f.timeZone = TimeZone(identifier: timeZone) ?? .current
+        return date.formatted(f)
+    }
+
     /// Hours as "7.5 h" with locale decimal.
     static func hours(minutes: Int) -> String {
         let value = Double(minutes) / 60
