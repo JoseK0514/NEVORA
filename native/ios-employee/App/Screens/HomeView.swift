@@ -25,7 +25,7 @@ struct HomeView: View {
                     .frame(maxWidth: .infinity).padding(.top, 6)
             }
         }
-        .animation(Motion.arrive, value: store.home.value == nil)
+        .motion(Motion.arrive, value: store.home.value == nil)
         .task {
             async let home: Void = store.home == .idle ? store.load() : ()
             async let week: Void = schedule.currentWeekStart == nil ? schedule.start() : ()
@@ -68,16 +68,12 @@ struct HomeView: View {
     @ViewBuilder private var content: some View {
         if let home = store.home.value {
             if let error = store.home.error, error != .offline {
-                StatePanel(tone: .warning, title: Text("Home didn’t refresh."), message: Text("You’re seeing what loaded earlier."),
-                           actionTitle: "Try again") { await store.load() }
+                StaleNote(error: error, stale: Text("Home didn’t refresh.")) { await store.load() }
             }
             NextShiftCard(home: home, open: { tab = .schedule }).arrive(2)
             AttentionCard(home: home, tab: $tab, openWeek: { week in Task { await schedule.show(week) } }).arrive(3)
         } else if let error = store.home.error {
-            StatePanel(tone: error == .offline ? .warning : .problem, icon: error == .offline ? "offline" : nil,
-                       title: error == .offline ? Text("You’re offline.") : Text("Your next shift didn’t load."),
-                       message: error == .offline ? Text("Connect to Wi‑Fi or cellular data, then try again.") : Text("Try again in a moment."),
-                       actionTitle: "Try again") { await store.load() }
+            LoadProblem(error: error, failed: Text("Your next shift didn’t load.")) { await store.load() }
         } else {
             ShiftCardSkeleton()
             RowsSkeleton(rows: 2)
@@ -273,7 +269,7 @@ struct QuickActions: View {
             }
         }
         .card(padding: 0)
-        .sensoryFeedback(.selection, trigger: taps)
+        .feedback(.selection, trigger: taps)
     }
 }
 

@@ -31,9 +31,9 @@ struct SetUpAccountView: View {
             }
             if let problem { StatePanel(tone: .warning, title: Text(verbatim: problem)).dropIn() }
         }
-        .animation(Motion.arrive, value: step)
-        .animation(Motion.arrive, value: problem)
-        .sensoryFeedback(.warning, trigger: problem) { _, now in now != nil }
+        .motion(Motion.arrive, value: step)
+        .motion(Motion.arrive, value: problem)
+        .feedback(.refused, trigger: problem) { _, now in now != nil }
         .interactiveDismissDisabled(working)
     }
 
@@ -133,7 +133,7 @@ struct SetUpAccountView: View {
     }
 
     private func show(_ message: String) {
-        withAnimation(Motion.arrive) { problem = message }
+        withMotion(Motion.arrive) { problem = message }
         UIAccessibility.post(notification: .announcement, argument: message)
     }
 }
@@ -164,9 +164,9 @@ struct ReplacePasswordView: View {
                 if let problem { StatePanel(tone: .warning, title: Text(verbatim: problem)).dropIn() }
             }
         }
-        .animation(Motion.arrive, value: problem)
-        .animation(Motion.arrive, value: expired)
-        .sensoryFeedback(.warning, trigger: problem) { _, now in now != nil }
+        .motion(Motion.arrive, value: problem)
+        .motion(Motion.arrive, value: expired)
+        .feedback(.refused, trigger: problem) { _, now in now != nil }
         .interactiveDismissDisabled(working)
     }
 
@@ -198,7 +198,7 @@ struct ReplacePasswordView: View {
     }
 
     private func show(_ message: String) {
-        withAnimation(Motion.arrive) { problem = message }
+        withMotion(Motion.arrive) { problem = message }
         UIAccessibility.post(notification: .announcement, argument: message)
     }
 }
@@ -234,6 +234,7 @@ struct NewPasswordForm: View {
                 .buttonStyle(PrimaryButtonStyle(busy: working))
                 .disabled(working || !long || !same)
                 .accessibilityIdentifier("\(id).submit")
+            StillWorking(busy: working)
         }
         .card(padding: 18)
         .onAppear { focus = .password }

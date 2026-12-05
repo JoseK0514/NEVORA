@@ -319,23 +319,51 @@ struct RadioMark: View {
 /// The button keeps its size throughout, so nothing jumps.
 enum CommandPhase: Equatable { case idle, busy, done }
 
+///
+/// Timing (docs/native/ios-app-roadmap.md, micro-interaction 1): a reply within 300 ms shows no spinner at all; once
+/// the spinner shows it stays at least 600 ms, so it never flickers; the check follows the server's answer.
 struct CommandLabel<Label: View>: View {
     let phase: CommandPhase
     var tint: Color = .white
     @ViewBuilder var label: Label
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// What the button shows, which trails `phase` by the timing rules above.
+    @State private var shown: CommandPhase = .idle
+    @State private var spinnerSince: Date?
+
     var body: some View {
         ZStack {
-            label.opacity(phase == .idle ? 1 : 0).scaleEffect(phase == .idle || reduceMotion ? 1 : 0.94)
-            if phase == .busy {
+            label.opacity(shown == .idle ? 1 : 0).scaleEffect(shown == .idle || reduceMotion ? 1 : 0.94)
+            if shown == .busy {
                 ProgressView().controlSize(.small).tint(tint).transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.6)))
+                    .accessibilityLabel(Text("Sending"))
             }
-            if phase == .done {
+            if shown == .done {
                 Icon("check", size: 20).foregroundStyle(tint).transition(reduceMotion ? .opacity : .scale(scale: 0.3).combined(with: .opacity))
                     .accessibilityLabel(Text("Done"))
             }
         }
-        .animation(reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.32, dampingFraction: 0.68), value: phase)
+        .animation(reduceMotion ? Motion.reduced : .spring(response: 0.32, dampingFraction: 0.68), value: shown)
+        .task(id: phase) { await follow(phase) }
+    }
+
+    private func follow(_ phase: CommandPhase) async {
+        switch phase {
+        case .busy:
+            guard shown != .busy else { return }
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            spinnerSince = .now
+            shown = .busy
+        case .idle, .done:
+            if let since = spinnerSince {
+                let left = 0.6 - Date.now.timeIntervalSince(since)
+                if left > 0 { try? await Task.sleep(for: .seconds(left)) }
+                guard !Task.isCancelled else { return }
+            }
+            spinnerSince = nil
+            shown = phase
+        }
     }
 }
 

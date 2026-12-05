@@ -46,10 +46,10 @@ struct ScheduleView: View {
                 .background(Color(hex: 0x06403C).ignoresSafeArea())
             }
         }
-        .sensoryFeedback(.selection, trigger: pageTurns)
+        .feedback(.selection, trigger: pageTurns)
         .toolbar(.hidden, for: .navigationBar)
         .sheet(item: $openedShift, onDismiss: { Task { await store.refresh() } }) { shift in ShiftFlow(shift: shift) }
-        .sensoryFeedback(.selection, trigger: openedShift) { _, now in now != nil }
+        .feedback(.selection, trigger: openedShift) { _, now in now != nil }
         .task {
             if store.currentWeekStart == nil { await store.start() }
             if let selected = store.selectedWeek ?? store.currentWeekStart, selected != visible { visible = selected }
@@ -66,7 +66,7 @@ struct ScheduleView: View {
     }
 
     private func turn(to week: String) {
-        if reduceMotion { visible = week } else { withAnimation(Motion.page) { visible = week } }
+        if reduceMotion { visible = week } else { withMotion(Motion.page) { visible = week } }
     }
 }
 
@@ -125,8 +125,7 @@ struct WeekPage: View {
         } content: {
             if let week = state.value {
                 if let error = state.error, error != .offline {
-                    StatePanel(tone: .warning, title: Text("This week didn’t refresh."), message: Text("You’re seeing what loaded earlier."),
-                               actionTitle: "Try again") { await store.show(weekStart) }
+                    StaleNote(error: error, stale: Text("This week didn’t refresh.")) { await store.show(weekStart) }
                 }
                 notes(week).arrive(0)
                 DayList(week: week, title: title(week), open: open).arrive(1)
@@ -223,8 +222,8 @@ struct WeekPage: View {
                 }
             }
             .card(padding: 0)
-            .sensoryFeedback(.success, trigger: confirmed) { _, now in now }
-            .sensoryFeedback(.warning, trigger: confirmTaps)
+            .feedback(.done, trigger: confirmed) { _, now in now }
+            .feedback(.refused, trigger: confirmTaps)
         }
     }
 
@@ -232,7 +231,7 @@ struct WeekPage: View {
         confirmNote = nil
         switch await store.confirm(weekStart) {
         case .success(.done):
-            withAnimation(Motion.arrive) { confirmed = true }
+            withMotion(Motion.arrive) { confirmed = true }
             UIAccessibility.post(notification: .announcement, argument: String(localized: "Schedule confirmed"))
         case .success(.changed):
             confirmNote = String(localized: "Your schedule changed again. Check the days, then confirm."); confirmTaps += 1
@@ -371,10 +370,7 @@ struct ScheduleProblem: View {
     let error: APIError
     var retry: () async -> Void
     var body: some View {
-        StatePanel(tone: error == .offline ? .warning : .problem, icon: error == .offline ? "offline" : nil,
-                   title: error == .offline ? Text("You’re offline.") : Text("Your schedule didn’t load."),
-                   message: error == .offline ? Text("Connect to Wi‑Fi or cellular data, then try again.") : Text("Try again in a moment."),
-                   actionTitle: "Try again", action: retry)
+        LoadProblem(error: error, failed: Text("Your schedule didn’t load."), retry: retry)
     }
 }
 

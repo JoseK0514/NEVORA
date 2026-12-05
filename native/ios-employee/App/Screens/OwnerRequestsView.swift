@@ -10,6 +10,10 @@ enum OwnerItem: Identifiable, Equatable {
     var employeeName: String {
         switch self { case .timeOff(let t): t.employeeName; case .change(let c): c.employeeName; case .fix(let f): f.employeeName }
     }
+    /// The server's own check says this can't be decided as it stands.
+    var blocked: Bool {
+        switch self { case .timeOff: false; case .change(let c): !c.canApprove; case .fix(let f): !f.canDecide }
+    }
 }
 
 /// Owner Requests: what waits on the Owner, by kind, each opened to decide. The server keeps every rule and checks the
@@ -18,7 +22,7 @@ struct OwnerRequestsView: View {
     let store: OwnerStore
     @Environment(AppModel.self) private var app
     @Environment(\.openURL) private var openURL
-    @State private var opened: OwnerItem?
+    @State private var opened: Opened?
     @State private var decided: LocalizedStringKey?
 
     var body: some View {
@@ -33,9 +37,7 @@ struct OwnerRequestsView: View {
             }
             if let requests = store.requests.value {
                 if let error = store.requests.error {
-                    StatePanel(tone: error == .offline ? .info : .warning, icon: error == .offline ? "offline" : nil,
-                               title: Text(error == .offline ? "You’re offline." : "Requests didn’t refresh."),
-                               message: Text("You’re seeing what loaded earlier."), actionTitle: "Try again") { await store.loadRequests() }
+                    StaleNote(error: error, stale: Text("Requests didn’t refresh.")) { await store.loadRequests() }
                 }
                 if requests.waitingCount == 0 && !hasUnavailable(requests) {
                     StatePanel(tone: .success, title: Text("You’re all caught up"), message: Text("New requests show up here."))
@@ -48,23 +50,27 @@ struct OwnerRequestsView: View {
                 history.arrive(3)
                 FreshnessLine(updated: requests.observedAt, offline: store.requests.error == .offline).frame(maxWidth: .infinity)
             } else if let error = store.requests.error {
-                StatePanel(tone: error == .offline ? .info : .warning, icon: error == .offline ? "offline" : nil,
-                           title: Text(error == .offline ? "You’re offline." : "Requests didn’t load."),
-                           message: Text(error == .offline ? "Connect to see what’s waiting." : "Try again in a moment."),
-                           actionTitle: "Try again") { await store.loadRequests() }
+                LoadProblem(error: error, failed: Text("Requests didn’t load.")) { await store.loadRequests() }
             } else {
                 RequestsSkeleton()
             }
         }
         .task { if store.requests.value == nil { await store.loadRequests() } }
-        .animation(Motion.arrive, value: store.requests.value)
-        .animation(Motion.arrive, value: decided)
-        .sheet(item: $opened) { item in
-            OwnerDecisionSheet(item: item, timeZone: store.requests.value?.timeZone ?? "UTC", store: store) { outcome in
+        .motion(Motion.arrive, value: store.requests.value)
+        .motion(Motion.arrive, value: decided)
+        .sheet(item: $opened) { open in
+            OwnerDecisionSheet(item: open.item, timeZone: store.requests.value?.timeZone ?? "UTC", store: store, initialDecision: open.intent) { outcome in
                 decided = outcome
-                Task { try? await Task.sleep(for: .seconds(4)); withAnimation(Motion.arrive) { decided = nil } }
+                Task { try? await Task.sleep(for: .seconds(4)); withMotion(Motion.arrive) { decided = nil } }
             }
         }
+    }
+
+    /// A request opened to decide. A swipe opens it on Approve (true) or Decline (false) instead of the details alone.
+    struct Opened: Identifiable {
+        let item: OwnerItem
+        var intent: Bool? = nil
+        var id: String { item.id }
     }
 
     private var subtitle: Text {
@@ -87,14 +93,30 @@ struct OwnerRequestsView: View {
                 }
                 ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                     if index > 0 { RowDivider(inset: NV.Space.inset + 52) }
-                    Button { opened = item } label: { OwnerItemRow(item: item, timeZone: store.requests.value?.timeZone ?? "UTC") }
-                        .buttonStyle(RowPressStyle())
-                        .accessibilityIdentifier("owner.request.\(item.id)")
+                    row(item)
                 }
             }
             .card(padding: 0)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("owner.requests.\(id)")
+        }
+    }
+
+    /// Requests the server lets the Owner decide can be swiped: right to approve, left to decline. Either swipe opens
+    /// the request on that decision, so the Owner still sees what they're deciding and confirms it.
+    @ViewBuilder private func row(_ item: OwnerItem) -> some View {
+        let label = OwnerItemRow(item: item, timeZone: store.requests.value?.timeZone ?? "UTC")
+        if item.blocked {
+            Button { opened = Opened(item: item) } label: { label }
+                .buttonStyle(RowPressStyle())
+                .accessibilityIdentifier("owner.request.\(item.id)")
+        } else {
+            SwipeRow(
+                leading: .init(title: "Approve", icon: "check", tint: NV.Color.teal) { opened = Opened(item: item, intent: true) },
+                trailing: .init(title: "Decline", icon: "close", tint: NV.Color.red) { opened = Opened(item: item, intent: false) },
+                tap: { opened = Opened(item: item) },
+                identifier: "owner.request.\(item.id)"
+            ) { label }
         }
     }
 
@@ -117,7 +139,7 @@ struct OwnerItemRow: View {
     let timeZone: String
     var body: some View {
         CardRow(leading: { DateKey(iso: date) }, title: Text(verbatim: item.employeeName), detail: Text(verbatim: detail), trailing: {
-            if blocked { StatusChip(text: "Check", tone: .wait) } else { Icon("caretRight", size: 14).foregroundStyle(NV.Color.grey) }
+            if item.blocked { StatusChip(text: "Check", tone: .wait) } else { Icon("caretRight", size: 14).foregroundStyle(NV.Color.grey) }
         })
         .accessibilityElement(children: .combine)
     }
@@ -128,10 +150,6 @@ struct OwnerItemRow: View {
         case .change(let c): c.shift.date
         case .fix(let f): Format.instantISODay(f.proposedStartAt, timeZone: timeZone)
         }
-    }
-
-    private var blocked: Bool {
-        switch item { case .timeOff: false; case .change(let c): !c.canApprove; case .fix(let f): !f.canDecide }
     }
 
     private var detail: String {
@@ -149,12 +167,14 @@ struct OwnerDecisionSheet: View {
     let item: OwnerItem
     let timeZone: String
     let store: OwnerStore
+    /// Opened by a swipe: go straight to Approve (true) or Decline (false).
+    var initialDecision: Bool? = nil
     let decided: (LocalizedStringKey) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var confirming: Bool?
     @State private var declining = false
     @State private var note = ""
-    @State private var problem: String?
+    @State private var problem: Problem?
     @State private var finished: Bool?
     /// The decision in flight: true for Approve, false for Decline.
     @State private var sending: Bool?
@@ -169,15 +189,22 @@ struct OwnerDecisionSheet: View {
                 InsetNote(icon: "warning", tone: .warning, title: Text(verbatim: notice)).card(padding: 0)
             }
             if declining { noteField.stepIn() }
-            if let problem { StatePanel(tone: .warning, title: Text(verbatim: problem)).dropIn() }
+            if let problem { ProblemNote(problem: problem).dropIn() }
             actions
+            StillWorking(busy: sending != nil)
         }
-        .animation(Motion.arrive, value: declining)
-        .animation(Motion.arrive, value: problem)
-        .animation(Motion.arrive, value: finished)
-        .sensoryFeedback(.success, trigger: finished) { _, now in now != nil }
-        .sensoryFeedback(.warning, trigger: problem) { _, now in now != nil }
-        .sensoryFeedback(.impact(weight: .light), trigger: confirming) { _, now in now != nil }
+        .motion(Motion.arrive, value: declining)
+        .motion(Motion.arrive, value: problem)
+        .motion(Motion.arrive, value: finished)
+        .feedback(.done, trigger: finished) { _, now in now != nil }
+        .problemFeedback(problem)
+        .task {
+            // A swipe opened this sheet on a decision: let the sheet settle, then ask.
+            guard let approve = initialDecision else { return }
+            try? await Task.sleep(for: .milliseconds(650))
+            if approve, canApprove { confirming = true } else if !approve, canDecline { startDecline() }
+        }
+        .feedback(.threshold, trigger: confirming) { _, now in now != nil }
         .confirmationDialog(Text(confirming == true ? "Approve this request?" : "Decline this request?"),
                             isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }), titleVisibility: .visible) {
             if let approve = confirming {
@@ -308,7 +335,7 @@ struct OwnerDecisionSheet: View {
     @ViewBuilder private var actions: some View {
         let busy = store.working.contains(requestId)
         if declining {
-            Button { confirming = false } label: {
+            Button { noteFocused = false; confirming = false } label: {
                 CommandLabel(phase: finished == false ? .done : sending == false ? .busy : .idle, tint: NV.Color.red) { Text("Decline request") }
             }
             .buttonStyle(SecondaryButtonStyle(tint: NV.Color.red, edge: NV.Color.red.opacity(0.35)))
@@ -326,9 +353,7 @@ struct OwnerDecisionSheet: View {
                 .accessibilityIdentifier("owner.decision.approve")
             }
             if canDecline {
-                Button {
-                    if takesNote { declining = true; noteFocused = true } else { confirming = false }
-                } label: {
+                Button { startDecline() } label: {
                     CommandLabel(phase: finished == false ? .done : sending == false ? .busy : .idle, tint: NV.Color.red) { Text("Decline") }
                 }
                 .buttonStyle(SecondaryButtonStyle(tint: NV.Color.red, edge: NV.Color.red.opacity(0.22)))
@@ -336,6 +361,10 @@ struct OwnerDecisionSheet: View {
                 .accessibilityIdentifier("owner.decision.decline")
             }
         }
+    }
+
+    private func startDecline() {
+        if takesNote { declining = true; noteFocused = true } else { confirming = false }
     }
 
     private var requestId: String {
@@ -364,14 +393,14 @@ struct OwnerDecisionSheet: View {
             dismiss()
         case .success(.changed):
             operation = UUID()
-            problem = String(localized: "This request changed. Close it and check it again.")
+            problem = .refused(String(localized: "This request changed. Close it and check it again."))
         case .success(.refused(let code)):
             operation = UUID()
-            problem = OwnerText.refusal(code)
+            problem = .refused(OwnerText.refusal(code))
         case .failure(.offline):
-            problem = String(localized: "You’re offline. Nothing was sent.")
+            problem = .offline(String(localized: "You’re offline. Nothing was sent."))
         default:
-            problem = String(localized: "We couldn’t confirm it. Try again. It won’t go through twice.")
+            problem = .unconfirmed(String(localized: "We couldn’t confirm it. Try again. It won’t go through twice."))
         }
     }
 }

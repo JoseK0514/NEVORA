@@ -59,10 +59,10 @@ struct TimeOffDetail: View {
                     .frame(maxWidth: .infinity)
             }
         }
-        .sensoryFeedback(.warning, trigger: withdrawTaps)
-        .sensoryFeedback(.success, trigger: withdrawn) { _, now in now }
-        .sensoryFeedback(.impact(weight: .light), trigger: askWithdraw) { _, now in now }
-        .animation(Motion.arrive, value: problem)
+        .feedback(.refused, trigger: withdrawTaps)
+        .feedback(.done, trigger: withdrawn) { _, now in now }
+        .feedback(.threshold, trigger: askWithdraw) { _, now in now }
+        .motion(Motion.arrive, value: problem)
         .confirmationDialog(Text("Withdraw this request?"), isPresented: $askWithdraw, titleVisibility: .visible) {
             Button("Withdraw request", role: .destructive) { Task { await withdraw() } }
             Button("Keep request", role: .cancel) {}
@@ -152,7 +152,7 @@ struct TimeOffForm: View {
                 }
             }
             .card(padding: 18)
-            .animation(Motion.arrive, value: partOfDay)
+            .motion(Motion.arrive, value: partOfDay)
 
             if let problem {
                 StatePanel(tone: .warning, title: Text(verbatim: problem)).dropIn()
@@ -165,12 +165,13 @@ struct TimeOffForm: View {
             .disabled(sending || delivered)
             .accessibilityLabel(Text(sending ? "Sending request" : "Send request"))
             .accessibilityIdentifier("timeOff.send")
+            StillWorking(busy: sending)
         }
         .interactiveDismissDisabled(sending)
         .onAppear { start = today; end = today }
-        .sensoryFeedback(.warning, trigger: refusals)
-        .sensoryFeedback(.selection, trigger: partOfDay)
-        .animation(Motion.arrive, value: problem)
+        .feedback(.refused, trigger: refusals)
+        .feedback(.selection, trigger: partOfDay)
+        .motion(Motion.arrive, value: problem)
         .onChange(of: start) { _, value in if end < value { end = value } }
         .onChange(of: draftKey) { _, _ in requestId = UUID(); problem = nil }
     }
@@ -217,7 +218,7 @@ struct TimeOffForm: View {
     }
 
     private func refuse(_ message: String) {
-        withAnimation(Motion.arrive) { problem = message }
+        withMotion(Motion.arrive) { problem = message }
         refusals += 1
         UIAccessibility.post(notification: .announcement, argument: message)
     }

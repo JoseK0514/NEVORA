@@ -29,9 +29,9 @@ struct ShiftFlow: View {
             }
             if let problem { StatePanel(tone: .warning, title: Text(verbatim: problem)).dropIn() }
         }
-        .animation(Motion.arrive, value: step)
-        .animation(Motion.arrive, value: problem)
-        .sensoryFeedback(.warning, trigger: problem) { _, now in now != nil }
+        .motion(Motion.arrive, value: step)
+        .motion(Motion.arrive, value: problem)
+        .feedback(.refused, trigger: problem) { _, now in now != nil }
         .task { if let mode, step == .menu { await open(mode) } }
     }
 
@@ -131,7 +131,7 @@ struct CalloutForm: View {
             Spacer().frame(height: 6)
         }
         .card(padding: 0)
-        .sensoryFeedback(.selection, trigger: reason)
+        .feedback(.selection, trigger: reason)
 
         VStack(alignment: .leading, spacing: 6) {
             HStack {
@@ -156,7 +156,8 @@ struct CalloutForm: View {
         .buttonStyle(PrimaryButtonStyle(busy: busy))
         .disabled(busy)
         .accessibilityIdentifier("callout.send")
-        .sensoryFeedback(.warning, trigger: refusals)
+        .feedback(.refused, trigger: refusals)
+        StillWorking(busy: busy)
     }
 
     private func label(_ r: CalloutReason) -> LocalizedStringKey {
@@ -187,7 +188,7 @@ struct CalloutForm: View {
     }
 
     private func refuse(_ message: String) {
-        withAnimation(Motion.arrive) { problem = message }
+        withMotion(Motion.arrive) { problem = message }
         refusals += 1
         UIAccessibility.post(notification: .announcement, argument: message)
     }
@@ -227,7 +228,7 @@ struct SwapForm: View {
             Spacer().frame(height: 4)
         }
         .card(padding: 0)
-        .sensoryFeedback(.selection, trigger: chosen)
+        .feedback(.selection, trigger: chosen)
 
         if let problem { StatePanel(tone: .warning, title: Text(verbatim: problem)).dropIn() }
 
@@ -241,7 +242,8 @@ struct SwapForm: View {
             .buttonStyle(PrimaryButtonStyle(busy: busy))
             .disabled(busy || chosen == nil)
             .accessibilityIdentifier("swap.send")
-            .sensoryFeedback(.warning, trigger: refusals)
+            .feedback(.refused, trigger: refusals)
+            StillWorking(busy: busy)
         }
     }
 
@@ -258,7 +260,7 @@ struct SwapForm: View {
     }
 
     private func refuse(_ message: String) {
-        withAnimation(Motion.arrive) { problem = message }
+        withMotion(Motion.arrive) { problem = message }
         refusals += 1
         UIAccessibility.post(notification: .announcement, argument: message)
     }
@@ -292,7 +294,7 @@ struct SentPanel: View {
         .card(padding: 24)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("shiftChange.sent")
-        .sensoryFeedback(.success, trigger: shown)
+        .feedback(.done, trigger: shown)
         .onAppear {
             withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.45, dampingFraction: 0.62)) { shown = true }
             if !reduceMotion { withAnimation(.easeOut(duration: 0.9).delay(0.18)) { halo = true } }
@@ -359,11 +361,11 @@ struct ShiftChangeDetailSheet: View {
             }
         }
         .task { await load() }
-        .animation(Motion.arrive, value: problem)
-        .animation(Motion.arrive, value: finished)
-        .sensoryFeedback(.success, trigger: finished) { _, now in now != nil }
-        .sensoryFeedback(.warning, trigger: problem) { _, now in now != nil }
-        .sensoryFeedback(.impact(weight: .light), trigger: confirming?.kind) { _, now in now != nil }
+        .motion(Motion.arrive, value: problem)
+        .motion(Motion.arrive, value: finished)
+        .feedback(.done, trigger: finished) { _, now in now != nil }
+        .feedback(.refused, trigger: problem) { _, now in now != nil }
+        .feedback(.threshold, trigger: confirming?.kind) { _, now in now != nil }
         .confirmationDialog(Text(confirming.map { ShiftChangeText.action($0.kind) } ?? ""), isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }), titleVisibility: .visible) {
             if let action = confirming {
                 Button(ShiftChangeText.action(action.kind), role: ["DECLINE", "CANCEL", "WITHDRAW", "CANCEL_CALLOUT"].contains(action.kind) ? .destructive : nil) { confirmingKind = action.kind; Task { await run(action) } }
@@ -513,8 +515,8 @@ struct ShiftPicker: View {
             }
         }
         }
-        .animation(Motion.arrive, value: chosen)
-        .sensoryFeedback(.selection, trigger: chosen)
+        .motion(Motion.arrive, value: chosen)
+        .feedback(.selection, trigger: chosen)
     }
 
     /// Days that already have a request of this kind waiting, so the picker says so instead of letting the server refuse.

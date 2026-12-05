@@ -44,8 +44,7 @@ struct RequestsView: View {
             }
             if let list = store.list.value {
                 if let error = store.list.error ?? shifts.list.error, error != .offline {
-                    StatePanel(tone: .warning, title: Text("Requests didn’t refresh."), message: Text("You’re seeing what loaded earlier."),
-                               actionTitle: "Try again") { await reload() }
+                    StaleNote(error: error, stale: Text("Requests didn’t refresh.")) { await reload() }
                 }
                 let changes = shifts.list.value
                 if !(changes?.incoming.isEmpty ?? true) { incomingCard(changes!).arrive(0).dropIn() }
@@ -54,20 +53,17 @@ struct RequestsView: View {
                 if let changes, changes.enabled, !changes.pickUp.isEmpty { pickUpCard(changes).arrive(1).dropIn() }
                 listCard(items(list, changes)).arrive(1)
             } else if let error = store.list.error {
-                StatePanel(tone: error == .offline ? .info : .warning, icon: error == .offline ? "offline" : nil,
-                           title: Text(error == .offline ? "You’re offline." : "Requests didn’t load."),
-                           message: Text(error == .offline ? "Connect to see your requests." : "Try again in a moment."),
-                           actionTitle: "Try again") { await reload() }
+                LoadProblem(error: error, failed: Text("Requests didn’t load.")) { await reload() }
             } else {
                 RequestsSkeleton()
             }
         }
-        .animation(reduceMotion ? .easeOut(duration: 0.15) : Motion.arrive, value: shifts.list.value)
-        .animation(reduceMotion ? .easeOut(duration: 0.15) : Motion.arrive, value: store.list.value)
-        .animation(Motion.arrive, value: pickUpProblem)
-        .sensoryFeedback(.success, trigger: successes)
-        .sensoryFeedback(.warning, trigger: pickUpProblem) { _, now in now != nil }
-        .sensoryFeedback(.impact(weight: .light), trigger: pickingUp) { _, now in now != nil }
+        .motion(Motion.arrive, value: shifts.list.value)
+        .motion(Motion.arrive, value: store.list.value)
+        .motion(Motion.arrive, value: pickUpProblem)
+        .feedback(.done, trigger: successes)
+        .feedback(.refused, trigger: pickUpProblem) { _, now in now != nil }
+        .feedback(.threshold, trigger: pickingUp) { _, now in now != nil }
         .task {
             async let a: Void = store.list == .idle ? store.load() : ()
             async let b: Void = shifts.list == .idle ? shifts.load() : ()
@@ -158,7 +154,7 @@ struct RequestsView: View {
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? [.isSelected] : [])
         .accessibilityIdentifier(value == .waiting ? "requests.waiting" : "requests.decided")
-        .sensoryFeedback(.selection, trigger: filter)
+        .feedback(.selection, trigger: filter)
     }
 
     /// Swaps a teammate asked you about. These come first: someone is waiting on your answer.
@@ -252,11 +248,11 @@ struct RequestsView: View {
 
     private func show(_ note: LocalizedStringKey) {
         successes += 1
-        withAnimation(Motion.arrive) { sentNote = note }
+        withMotion(Motion.arrive) { sentNote = note }
         UIAccessibility.post(notification: .announcement, argument: String(localized: "Request sent"))
         Task {
             try? await Task.sleep(for: .seconds(5))
-            withAnimation(Motion.leave) { sentNote = nil }
+            withMotion(Motion.leave) { sentNote = nil }
         }
     }
 }

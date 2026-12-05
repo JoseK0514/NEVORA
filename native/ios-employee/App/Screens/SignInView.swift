@@ -63,8 +63,8 @@ struct SignInView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .disabled(working)
-        .sensoryFeedback(.warning, trigger: refusals)
-        .animation(reduceMotion ? .easeOut(duration: 0.15) : Motion.arrive, value: message?.webPath ?? message.map { "\($0.text)" })
+        .feedback(.refused, trigger: refusals)
+        .motion(Motion.arrive, value: message?.webPath ?? message.map { "\($0.text)" })
         .background(NV.Color.canvas.ignoresSafeArea())
         .onAppear {
             if reason == .sessionEnded { message = Message(text: "You’re signed out", detail: "Sign in again to continue.", tone: .wait); messageFocused = true }
@@ -95,7 +95,7 @@ struct SignInView: View {
         if signup.progress.step == .signIn, let id = signup.progress.ownerId {
             employeeId = id
             focus = .password
-            message = Message(text: "Your company is ready", detail: "Sign in with the password you just set.", tone: .done)
+            message = Message(text: "Your company is ready", detail: "Sign in with your new password.", tone: .done)
         }
     }
 

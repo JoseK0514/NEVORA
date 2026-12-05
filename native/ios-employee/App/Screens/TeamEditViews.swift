@@ -132,9 +132,10 @@ struct EditPersonSheet: View {
             .buttonStyle(PrimaryButtonStyle(busy: store.saving))
             .disabled(store.saving || draft == opened)
             .accessibilityIdentifier("editPerson.submit")
+            StillWorking(busy: store.saving)
         }
-        .animation(Motion.arrive, value: problem.map { "\($0.text)" })
-        .sensoryFeedback(.warning, trigger: refusals)
+        .motion(Motion.arrive, value: problem.map { "\($0.text)" })
+        .feedback(.refused, trigger: refusals)
         .interactiveDismissDisabled(store.saving || draft != opened)
         .onAppear { focus = focusEmail ? .email : nil }
         .onChange(of: draft) { old, new in
@@ -223,7 +224,7 @@ struct EditPersonSheet: View {
 
     private func refuse(_ message: LocalizedStringKey?, tone: Tone = .warning) {
         refusals += 1
-        withAnimation(Motion.arrive) { problem = message.map { (tone, $0) } }
+        withMotion(Motion.arrive) { problem = message.map { (tone, $0) } }
         if message != nil { UIAccessibility.post(notification: .announcement, argument: nil) }
     }
 }
@@ -299,8 +300,8 @@ struct PersonStatusCard: View {
         .card(padding: 0)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("person.status")
-        .sensoryFeedback(.success, trigger: changed)
-        .animation(Motion.arrive, value: person.active)
+        .feedback(.done, trigger: changed)
+        .motion(Motion.arrive, value: person.active)
     }
 
     private func followUpRow(_ item: FollowUpItem) -> some View {
@@ -358,7 +359,7 @@ struct PersonStatusCard: View {
     }
 
     private func show(_ tone: Tone, _ text: LocalizedStringKey) {
-        withAnimation(Motion.arrive) { result = (tone, text) }
+        withMotion(Motion.arrive) { result = (tone, text) }
         UIAccessibility.post(notification: .announcement, argument: nil)
     }
 }

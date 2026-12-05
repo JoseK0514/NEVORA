@@ -56,7 +56,7 @@ struct AvailabilityView: View {
         .toolbar(.visible, for: .navigationBar)
         .safeAreaInset(edge: .bottom) { if read != nil && !locked { saveBar } }
         .refreshable { await load() }
-        .sensoryFeedback(.success, trigger: saves)
+        .feedback(.done, trigger: saves)
         .confirmationDialog("Unavailable all week?", isPresented: $confirmEmpty, titleVisibility: .visible) {
             Button("Save as unavailable", role: .destructive) { Task { await save(confirmEmpty: true) } }
             Button("Cancel", role: .cancel) {}
@@ -133,6 +133,7 @@ struct AvailabilityView: View {
             .buttonStyle(PrimaryButtonStyle(busy: phase != .idle))
             .disabled(!changed || problem != nil || phase != .idle)
             .accessibilityIdentifier("availability.save")
+            StillWorking(busy: phase == .busy)
         }
         .padding(.horizontal, NV.Space.gutter + 4).padding(.top, 10).padding(.bottom, 6)
         .background(.regularMaterial)
@@ -140,11 +141,11 @@ struct AvailabilityView: View {
 
     private func save(confirmEmpty: Bool) async {
         guard let selection else { return }
-        withAnimation(Motion.arrive) { phase = .busy }
+        withMotion(Motion.arrive) { phase = .busy }
         let result = await store.save(selection, windows: draft, confirmEmpty: confirmEmpty)
         switch result {
         case .success(.done):
-            withAnimation(Motion.arrive) { phase = .done }
+            withMotion(Motion.arrive) { phase = .done }
             saves += 1
             message = (.success, "Saved. Your manager sees these hours.")
             if let read { draft = read.windows; loadedBasis = read.basis }
@@ -162,7 +163,7 @@ struct AvailabilityView: View {
         case .failure:
             message = (.warning, "That didn’t save. Try again.")
         }
-        withAnimation(Motion.arrive) { phase = .idle }
+        withMotion(Motion.arrive) { phase = .idle }
     }
 
     static func problemText(_ p: AvailabilityProblem) -> LocalizedStringKey {
@@ -183,7 +184,7 @@ struct DayHours: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Toggle(isOn: Binding(get: { !windows.isEmpty }, set: { on in
-                withAnimation(Motion.arrive) { windows = on ? [AvailabilityWindow(dayOfWeek: day, startTime: "09:00", endTime: "17:00")] : [] }
+                withMotion(Motion.arrive) { windows = on ? [AvailabilityWindow(dayOfWeek: day, startTime: "09:00", endTime: "17:00")] : [] }
             })) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: Format.dayName(day)).font(NV.Font.rowTitle).foregroundStyle(NV.Color.ink)
@@ -200,7 +201,7 @@ struct DayHours: View {
                 Button {
                     let last = windows.last?.endTime ?? "09:00"
                     let start = last >= "23:00" ? "09:00" : last
-                    withAnimation(Motion.arrive) { windows.append(AvailabilityWindow(dayOfWeek: day, startTime: start, endTime: Self.later(start))) }
+                    withMotion(Motion.arrive) { windows.append(AvailabilityWindow(dayOfWeek: day, startTime: start, endTime: Self.later(start))) }
                 } label: { HStack(spacing: 6) { Icon("plus", size: 14); Text("Add another period") } }
                 .font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.teal)
                 .frame(minHeight: NV.target)
@@ -233,7 +234,7 @@ struct DayHours: View {
     }
 
     private func remove(_ i: Int) -> some View {
-        Button { withAnimation(Motion.arrive) { _ = windows.remove(at: i) } } label: {
+        Button { withMotion(Motion.arrive) { _ = windows.remove(at: i) } } label: {
             Icon("trash", size: 15).foregroundStyle(NV.Color.grey).frame(width: NV.target, height: NV.target)
         }
         .accessibilityLabel(Text("Remove this period"))

@@ -49,7 +49,7 @@ struct LegalPage: View {
             }
         }
         .task { await load() }
-        .animation(Motion.arrive, value: state.value == nil)
+        .motion(Motion.arrive, value: state.value == nil)
         .accessibilityIdentifier("legal.\(slug.rawValue)")
     }
 

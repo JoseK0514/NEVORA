@@ -6,6 +6,7 @@ usage: strings.py DERIVED_DATA [--merge TRANSLATIONS.py]
 Reads every NEVORA *.stringsdata under DERIVED_DATA, then:
   - reports keys missing from App/Localizable.xcstrings or without a Spanish value,
   - reports Spanish values whose placeholders differ from the key's,
+  - reports copy that breaks docs/design/voice.md: hype and filler words, exclamation marks, emoji and em dashes,
   - with --merge, adds Spanish values from a Python file defining ES = {key: value} and drops keys no longer used.
 Exit status 1 when anything is missing or mismatched, so CI can run it after a build.
 """
@@ -14,6 +15,14 @@ import glob, json, re, runpy, sys, pathlib
 root = pathlib.Path(__file__).resolve().parent.parent
 catalog_path = root / 'App' / 'Localizable.xcstrings'
 spec = re.compile(r'%(?:\d+\$)?(?:lld|ld|d|@|f|\.\d+f)')
+
+# Words and marks the voice rules ban in either language (docs/native/ios-app-roadmap.md, "Words we don't use").
+banned = re.compile(r"\b(?:oops|uh-oh|whoops|seamless(?:ly)?|effortless(?:ly)?|unlock|supercharge|elevate|boost|streamline|"
+                    r"hassle-free|awesome|simply|just|great job|all set|ups|fácilmente|genial)\b|^something went wrong\.?$|[!¡—]|"
+                    r"[\U0001F300-\U0001FAFF\u2600-\u27BF]", re.IGNORECASE)
+
+def wording(s):
+    return sorted({m.group(0) for m in banned.finditer(s)})
 
 def specifiers(s):
     return sorted(re.sub(r'\d+\$', '', m) for m in spec.findall(s))
@@ -43,6 +52,9 @@ def main():
             print(f'missing es: {k!r}'); problems += 1
         elif specifiers(value) != specifiers(k):
             print(f'placeholders differ: {k!r} -> {value!r}'); problems += 1
+        for text in (k, value or ''):
+            if found := wording(text):
+                print(f'wording {found}: {text!r}'); problems += 1
     print(f'{len(keys)} keys, {problems} problems')
     sys.exit(1 if problems else 0)
 

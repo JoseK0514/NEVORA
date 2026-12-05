@@ -68,6 +68,46 @@ sheets. They're used unevenly. 0A makes them the only way to build a state:
 - Error taxonomy (field, offline, unavailable, unknown outcome, stale version, refused, paused) with one view each.
 - Strings lint added to `tools/strings.py` (see the anti-slop rules).
 
+**Status, December 5, 2026: built in one session, committed locally on `claude/ios-employee-swiftui`, not pushed.**
+The parts live in `native/ios-employee/App/Design/Kit.swift`, under these names:
+
+- Motion: `withMotion` and `.motion(_:value:)` replace every `withAnimation(Motion…)` and `.animation(Motion…)` in
+  the app, and both read Reduce Motion. New tokens: `settle`, `swap`, `emphasis` and `reduced`. Press stays in the
+  existing button styles.
+- Haptics: `Feedback` (`selection`, `threshold`, `done`, `refused`, `failed`, `weighty`) replaces every raw
+  `sensoryFeedback`. `problemFeedback` picks `refused` or `failed` from the problem's kind.
+- Loading: `LoadableContent`, `LoadProblem` and `StaleNote` (in place of `AsyncContent`). All 14 load and refresh
+  sites use them. Offline is now the info tone with the offline mark on every screen. It used to be info on some
+  screens and warning or problem on others.
+- Waiting: `CommandLabel` waits 300 ms before the spinner and keeps it at least 600 ms. `StillWorking` appears under
+  16 send buttons after 8 seconds: "Still working. There’s no need to tap again." VoiceOver announces it.
+- Problems after a write: `Problem` (offline, unconfirmed, refused, unavailable) and `ProblemNote`. Owner decisions
+  use them. The other write sheets keep their own strings for now.
+- `ConfirmSheet` is built. It's adopted in 0B with full deletion and the sole-Owner closure.
+- `SwipeRow` is on Owner Requests. Swipe right to approve, left to decline. Either swipe opens the request on that
+  decision, so the Owner still sees the details and confirms. The visible buttons and the VoiceOver actions stay.
+- `tools/strings.py` fails the build check on hype words, exclamation marks, emoji and em dashes in either language.
+  It found one string, which now reads "Sign in with your new password."
+
+Checked on the iPhone 17 simulator against the local fictional stub:
+- English: swipe approve, confirm, the waiting line at 8 seconds, and the outcome.
+- Spanish: swipe decline with the note step, and the outcome banner.
+- Offline: the stale refresh note and an offline write.
+- Reduce Motion on, then off again.
+
+Other checks:
+- `TeamAccessibilityUITests` passed: the accessibility audit and Spanish at the largest text size.
+- 73 Kit tests passed, and the strings check found 736 keys and 0 problems.
+- Rams.ai scored the kit 96. Both serious findings are fixed and verified: the row moved under Reduce Motion, and the
+  hidden swipe buttons had test identifiers nothing could reach.
+- Evidence: `~/.codex/nevora-evidence/20261126-first-release-ui/claude-audit/phase-0a/`.
+
+Still open:
+- VoiceOver on a device.
+- `FirstFlowUITests`, which needs the QA backend's fixture credentials.
+- A recording that shows Reduce Motion's effect. Still screenshots can't show it.
+- The Spanish subtitle "1 pendientes" needs plural forms in the catalog.
+
 ### 0B. Release blockers
 
 | Item | Owner | Employee | iOS | Server |

@@ -38,9 +38,9 @@ struct ForgotPasswordView: View {
             }
             if let problem { StatePanel(tone: .warning, title: Text(verbatim: problem)).dropIn() }
         }
-        .animation(Motion.arrive, value: step)
-        .animation(Motion.arrive, value: problem)
-        .sensoryFeedback(.warning, trigger: problem) { _, now in now != nil }
+        .motion(Motion.arrive, value: step)
+        .motion(Motion.arrive, value: problem)
+        .feedback(.refused, trigger: problem) { _, now in now != nil }
         .interactiveDismissDisabled(working)
         .onAppear { if id.isEmpty { id = employeeId } }
     }
@@ -77,6 +77,7 @@ struct ForgotPasswordView: View {
                 .buttonStyle(PrimaryButtonStyle(busy: working))
                 .disabled(working)
                 .accessibilityIdentifier("forgot.send")
+                StillWorking(busy: working)
             }
             .card(padding: 18)
             Button("I already have a link") { problem = nil; step = .paste }
@@ -173,6 +174,7 @@ struct ForgotPasswordView: View {
                 .buttonStyle(PrimaryButtonStyle(busy: working))
                 .disabled(working || !long || !same)
                 .accessibilityIdentifier("forgot.reset")
+                StillWorking(busy: working)
             }
             .card(padding: 18)
             Text("Setting a new password signs you out on every device.").font(NV.Font.meta).foregroundStyle(NV.Color.grey)
@@ -214,7 +216,7 @@ struct ForgotPasswordView: View {
     }
 
     private func show(_ message: String) {
-        withAnimation(Motion.arrive) { problem = message }
+        withMotion(Motion.arrive) { problem = message }
         UIAccessibility.post(notification: .announcement, argument: message)
     }
 }
@@ -233,7 +235,7 @@ struct Requirement: View {
             text.font(NV.Font.bodySmall).foregroundStyle(met ? NV.Color.ink : NV.Color.grey)
         }
         .animation(reduceMotion ? .easeOut(duration: 0.12) : .spring(response: 0.3, dampingFraction: 0.6), value: met)
-        .sensoryFeedback(.selection, trigger: met) { _, now in now }
+        .feedback(.selection, trigger: met) { _, now in now }
         .accessibilityElement(children: .combine)
         .accessibilityValue(Text(met ? "Done" : "Not yet"))
     }
@@ -276,9 +278,9 @@ struct DeleteAccountView: View {
         }
         .task { await load() }
         .interactiveDismissDisabled(working)
-        .animation(Motion.arrive, value: problem)
-        .sensoryFeedback(.warning, trigger: problem) { _, now in now != nil }
-        .sensoryFeedback(.impact(weight: .medium), trigger: confirming) { _, now in now }
+        .motion(Motion.arrive, value: problem)
+        .feedback(.refused, trigger: problem) { _, now in now != nil }
+        .feedback(.weighty, trigger: confirming) { _, now in now }
         .confirmationDialog(Text("Delete your NEVORA account?"), isPresented: $confirming, titleVisibility: .visible) {
             Button("Delete my account", role: .destructive) { Task { await delete() } }
             Button("Keep my account", role: .cancel) {}
@@ -332,6 +334,7 @@ struct DeleteAccountView: View {
             .buttonStyle(DangerButtonStyle(busy: working))
             .disabled(working || password.isEmpty)
             .accessibilityIdentifier("delete.submit")
+            StillWorking(busy: working)
         }
         .card(padding: 18)
     }
@@ -369,7 +372,7 @@ struct DeleteAccountView: View {
     }
 
     private func show(_ message: String) {
-        withAnimation(Motion.arrive) { problem = message }
+        withMotion(Motion.arrive) { problem = message }
         UIAccessibility.post(notification: .announcement, argument: message)
     }
 }

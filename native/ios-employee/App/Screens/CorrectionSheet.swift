@@ -34,12 +34,13 @@ struct CorrectionSheet: View {
                 .buttonStyle(PrimaryButtonStyle(busy: phase != .idle))
                 .disabled(phase != .idle || reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || store.corrections.value == nil)
                 .accessibilityIdentifier("fix.send")
+                StillWorking(busy: phase == .busy)
                 Text("Your manager sees the times and your reason. Nothing changes on your timecard until they approve it.")
                     .font(NV.Font.meta).foregroundStyle(NV.Color.grey)
             }
         }
-        .animation(Motion.arrive, value: sent)
-        .sensoryFeedback(.warning, trigger: problem != nil) { _, now in now }
+        .motion(Motion.arrive, value: sent)
+        .feedback(.refused, trigger: problem != nil) { _, now in now }
         .task {
             if store.corrections.value == nil { await store.refresh() }
             guard !ready else { return }
@@ -151,11 +152,11 @@ struct CorrectionSheet: View {
         }
         problem = nil
         lastDraft = d
-        withAnimation(Motion.arrive) { phase = .busy }
+        withMotion(Motion.arrive) { phase = .busy }
         let result = await store.send(d)
         switch result {
         case .success(.done):
-            withAnimation(Motion.arrive) { phase = .done }
+            withMotion(Motion.arrive) { phase = .done }
             try? await Task.sleep(for: .milliseconds(450))
             sent = true
             return
@@ -167,7 +168,7 @@ struct CorrectionSheet: View {
         case .failure(.offline): problem = "You’re offline. Nothing was sent."
         case .failure: problem = "That didn’t go through. Try again."
         }
-        withAnimation(Motion.arrive) { phase = .idle }
+        withMotion(Motion.arrive) { phase = .idle }
     }
 
     static func sameMinute(_ a: Date, _ b: Date) -> Bool { Int(a.timeIntervalSince1970 / 60) == Int(b.timeIntervalSince1970 / 60) }

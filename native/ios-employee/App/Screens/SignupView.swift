@@ -33,9 +33,9 @@ struct SignupView: View {
                 ProblemPanel(problem: problem, step: signup.progress.step).dropIn()
             }
         }
-        .animation(reduceMotion ? .easeOut(duration: 0.15) : Motion.arrive, value: signup.progress.step)
-        .animation(reduceMotion ? .easeOut(duration: 0.15) : Motion.arrive, value: signup.problem)
-        .sensoryFeedback(.warning, trigger: signup.problem) { _, now in now != nil }
+        .motion(Motion.arrive, value: signup.progress.step)
+        .motion(Motion.arrive, value: signup.problem)
+        .feedback(.refused, trigger: signup.problem) { _, now in now != nil }
         .interactiveDismissDisabled(signup.working)
     }
 
@@ -105,6 +105,7 @@ private struct EmailStep: View {
                 .buttonStyle(PrimaryButtonStyle(busy: signup.working))
                 .disabled(signup.working)
                 .accessibilityIdentifier("signup.send")
+                StillWorking(busy: signup.working)
             }
             .card(padding: 18)
             Text("We use your email to confirm it’s yours and to set up your company. NEVORA doesn’t sell personal information or show ads.")
@@ -192,6 +193,7 @@ private struct CheckEmailStep: View {
                 .buttonStyle(PrimaryButtonStyle(busy: signup.working))
                 .disabled(signup.working || link.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .accessibilityIdentifier("signup.verify")
+                StillWorking(busy: signup.working)
             }
             .card(padding: 18)
             VStack(spacing: 0) {
@@ -284,6 +286,7 @@ private struct BusinessStep: View {
                 .buttonStyle(PrimaryButtonStyle(busy: signup.working))
                 .disabled(signup.working)
                 .accessibilityIdentifier("signup.create")
+                StillWorking(busy: signup.working)
             }
             .card(padding: 18)
         }
@@ -454,6 +457,7 @@ private struct PasswordStep: View {
                 .buttonStyle(PrimaryButtonStyle(busy: signup.working))
                 .disabled(signup.working || !long || !same)
                 .accessibilityIdentifier("signup.finish")
+                StillWorking(busy: signup.working)
             }
             .card(padding: 18)
         }

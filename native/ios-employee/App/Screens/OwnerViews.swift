@@ -98,9 +98,7 @@ struct OwnerHomeView: View {
     @ViewBuilder private var today: some View {
         if let t = store.today.value {
             if let error = store.today.error {
-                StatePanel(tone: error == .offline ? .info : .warning, icon: error == .offline ? "offline" : nil,
-                           title: Text(error == .offline ? "You’re offline." : "Today didn’t refresh."),
-                           message: Text("You’re seeing what loaded earlier."), actionTitle: "Try again") { await store.loadToday() }
+                StaleNote(error: error, stale: Text("Today didn’t refresh.")) { await store.loadToday() }
             }
             if t.clockerRegistered == false {
                 // On its own card: the first item under the hero sits on the band's teal, where bare grey text vanishes.
@@ -151,10 +149,7 @@ struct OwnerHomeView: View {
             .accessibilityIdentifier("owner.today.working")
             FreshnessLine(updated: t.observedAt, offline: store.today.error == .offline).frame(maxWidth: .infinity)
         } else if let error = store.today.error {
-            StatePanel(tone: error == .offline ? .info : .warning, icon: error == .offline ? "offline" : nil,
-                       title: Text(error == .offline ? "You’re offline." : "Today didn’t load."),
-                       message: Text(error == .offline ? "Connect to see who’s clocked in." : "Try again in a moment."),
-                       actionTitle: "Try again") { await store.loadToday() }
+            LoadProblem(error: error, failed: Text("Today didn’t load.")) { await store.loadToday() }
         } else {
             RowsSkeleton(rows: 3)
         }
@@ -218,7 +213,7 @@ struct OwnerHomeView: View {
                 }
                 .buttonStyle(PrimaryButtonStyle())
                 .accessibilityIdentifier("owner.firstStep.team")
-                Button("Not now") { withAnimation(Motion.leave) { firstStepHidden += firstStepKey } }
+                Button("Not now") { withMotion(Motion.leave) { firstStepHidden += firstStepKey } }
                     .font(NV.Font.bodySmallStrong).frame(maxWidth: .infinity, minHeight: NV.target)
                     .accessibilityIdentifier("owner.firstStep.hide")
             }

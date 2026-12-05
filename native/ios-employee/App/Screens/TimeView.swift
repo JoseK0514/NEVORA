@@ -47,7 +47,7 @@ struct TimeView: View {
                 .background(Color(hex: 0x06403C).ignoresSafeArea())
             }
         }
-        .sensoryFeedback(.selection, trigger: pageTurns)
+        .feedback(.selection, trigger: pageTurns)
         .toolbar(.hidden, for: .navigationBar)
         .sheet(item: $fixing) { target in CorrectionSheet(target: target, store: store) }
         .sheet(item: $openedFix) { fix in CorrectionDetailSheet(fix: fix, timeZone: store.corrections.value?.timeZone ?? "UTC") }
@@ -65,7 +65,7 @@ struct TimeView: View {
     }
 
     private func turn(to week: String) {
-        if reduceMotion { visible = week } else { withAnimation(Motion.page) { visible = week } }
+        if reduceMotion { visible = week } else { withMotion(Motion.page) { visible = week } }
     }
 }
 
@@ -118,8 +118,7 @@ struct TimeWeekPage: View {
             if isThisWeek, let now = store.now.value { NowCard(now: now).arrive(0).accessibilityIdentifier(visible ? "time.now" : "") }
             if let week = state.value {
                 if let error = state.error, error != .offline {
-                    StatePanel(tone: .warning, title: Text("This week didn’t refresh."), message: Text("You’re seeing what loaded earlier."),
-                               actionTitle: "Try again") { await store.show(weekStart) }
+                    StaleNote(error: error, stale: Text("This week didn’t refresh.")) { await store.show(weekStart) }
                 }
                 WeekHours(week: week, waiting: store.corrections.value?.waiting ?? [], visible: visible, fix: fix).arrive(1)
                 fixCard(week).arrive(2)

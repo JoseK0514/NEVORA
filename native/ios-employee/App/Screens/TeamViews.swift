@@ -23,17 +23,12 @@ struct TeamView: View {
             VStack(alignment: .leading, spacing: NV.Space.cardGap) {
                 if let team = store.team.value {
                     if let error = store.team.error {
-                        StatePanel(tone: error == .offline ? .info : .warning, icon: error == .offline ? "offline" : nil,
-                                   title: Text(error == .offline ? "You’re offline." : "Team didn’t refresh."),
-                                   message: Text("You’re seeing what loaded earlier."), actionTitle: "Try again") { await store.load() }
+                        StaleNote(error: error, stale: Text("Team didn’t refresh.")) { await store.load() }
                     }
                     addButton(team).arrive(0)
                     roster(team)
                 } else if let error = store.team.error {
-                    StatePanel(tone: error == .offline ? .info : .warning, icon: error == .offline ? "offline" : nil,
-                               title: Text(error == .offline ? "You’re offline." : "Team didn’t load."),
-                               message: Text(error == .offline ? "Connect to see your team." : "Try again in a moment."),
-                               actionTitle: "Try again") { await store.load() }
+                    LoadProblem(error: error, failed: Text("Team didn’t load.")) { await store.load() }
                 } else {
                     RowsSkeleton(rows: 4)
                 }
@@ -183,9 +178,10 @@ struct AddPersonSheet: View {
             .buttonStyle(PrimaryButtonStyle(busy: store.adding))
             .disabled(store.adding)
             .accessibilityIdentifier("addPerson.submit")
+            StillWorking(busy: store.adding)
         }
-        .animation(Motion.arrive, value: problem.map { "\($0)" })
-        .sensoryFeedback(.warning, trigger: refusals)
+        .motion(Motion.arrive, value: problem.map { "\($0)" })
+        .feedback(.refused, trigger: refusals)
         .interactiveDismissDisabled(store.adding)
         .onAppear {
             if draft.id.isEmpty { draft.id = team.suggestedId ?? "" }
@@ -298,7 +294,7 @@ struct AddPersonSheet: View {
 
     private func refuse(_ message: LocalizedStringKey?) {
         refusals += 1
-        withAnimation(Motion.arrive) { problem = message }
+        withMotion(Motion.arrive) { problem = message }
         if message != nil { UIAccessibility.post(notification: .announcement, argument: nil) }
     }
 }
@@ -326,19 +322,18 @@ struct PersonView: View {
                 if let detail = read.value {
                     header(detail.person).arrive(0)
                     if let error = read.error {
-                        StatePanel(tone: error == .offline ? .info : .warning, icon: error == .offline ? "offline" : nil,
-                                   title: Text(error == .offline ? "You’re offline." : "This didn’t refresh."),
-                                   message: Text("You’re seeing what loaded earlier."), actionTitle: "Try again") { await store.loadPerson(id) }
+                        StaleNote(error: error, stale: Text("This didn’t refresh.")) { await store.loadPerson(id) }
                     }
                     if savedNote { Notice(tone: .success, text: Text("Their details are saved.")).dropIn() }
                     invitation(detail).arrive(1)
                     details(detail.person).arrive(2)
                     if !detail.person.isSelf { PersonStatusCard(store: store, person: detail.person, team: store.team.value).arrive(3) }
                 } else if let error = read.error {
-                    StatePanel(tone: error == .offline ? .info : .warning, icon: error == .offline ? "offline" : nil,
-                               title: Text(error == .notFound ? "This person isn’t at your company." : error == .offline ? "You’re offline." : "This didn’t load."),
-                               message: error == .notFound ? nil : Text("Try again in a moment."),
-                               actionTitle: error == .notFound ? nil : "Try again") { await store.loadPerson(id) }
+                    if error == .notFound {
+                        StatePanel(tone: .warning, title: Text("This person isn’t at your company."))
+                    } else {
+                        LoadProblem(error: error, failed: Text("This didn’t load.")) { await store.loadPerson(id) }
+                    }
                 } else {
                     RowsSkeleton(rows: 4)
                 }
@@ -363,14 +358,14 @@ struct PersonView: View {
         .sheet(item: $editing) { target in
             if let person = store.person(id).value?.person, let team = store.team.value {
                 EditPersonSheet(store: store, person: person, team: team, focusEmail: target.focusEmail) {
-                    withAnimation(Motion.arrive) { savedNote = true }
+                    withMotion(Motion.arrive) { savedNote = true }
                     UIAccessibility.post(notification: .announcement, argument: String(localized: "Their details are saved."))
                 }
             }
         }
         .refreshable { await store.loadPerson(id) }
-        .sensoryFeedback(.success, trigger: sent)
-        .sensoryFeedback(.success, trigger: savedNote) { _, new in new }
+        .feedback(.done, trigger: sent)
+        .feedback(.done, trigger: savedNote) { _, new in new }
         .task {
             await store.loadPerson(id)
             if store.team.value == nil { await store.load() }
@@ -479,7 +474,7 @@ struct PersonView: View {
         .card(padding: 0)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("person.invitation")
-        .animation(Motion.arrive, value: status)
+        .motion(Motion.arrive, value: status)
     }
 
     @ViewBuilder private func invitable(_ status: InvitationStatus, person: PersonDetail) -> some View {
@@ -546,7 +541,7 @@ struct PersonView: View {
     }
 
     private func show(_ tone: Tone, _ text: LocalizedStringKey) {
-        withAnimation(Motion.arrive) { result = (tone, text) }
+        withMotion(Motion.arrive) { result = (tone, text) }
         UIAccessibility.post(notification: .announcement, argument: nil)
     }
 }

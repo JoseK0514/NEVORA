@@ -154,7 +154,7 @@ struct AccountSections: View {
         .accessibilityIdentifier("more.deleteAccount")
         .sheet(isPresented: $deleting) { DeleteAccountView(employeeId: employeeId) }
         legal
-            .sensoryFeedback(.success, trigger: copied) { _, now in now }
+            .feedback(.done, trigger: copied) { _, now in now }
             .sheet(item: $reading) { LegalSheet(slug: $0) }
     }
 
@@ -229,10 +229,10 @@ struct AccountSections: View {
 
     private func copyEmail() {
         UIPasteboard.general.string = Self.supportEmail
-        withAnimation(Motion.arrive) { copied = true }
+        withMotion(Motion.arrive) { copied = true }
         Task {
             try? await Task.sleep(for: .seconds(2.4))
-            withAnimation(Motion.arrive) { copied = false }
+            withMotion(Motion.arrive) { copied = false }
         }
     }
 }

@@ -1341,46 +1341,6 @@
         }
       }
     },
-    "Connect to see what’s waiting.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Conéctate para ver lo pendiente."
-          }
-        }
-      }
-    },
-    "Connect to see who’s clocked in.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Conéctate para ver quién está en turno."
-          }
-        }
-      }
-    },
-    "Connect to see your requests.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Conéctate para ver tus solicitudes."
-          }
-        }
-      }
-    },
-    "Connect to see your team.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Conéctate para ver tu equipo."
-          }
-        }
-      }
-    },
     "Connect, then try again.": {
       "localizations": {
         "es": {
@@ -4311,6 +4271,16 @@
         }
       }
     },
+    "Sending": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviando"
+          }
+        }
+      }
+    },
     "Sending request": {
       "localizations": {
         "es": {
@@ -4581,16 +4551,6 @@
         }
       }
     },
-    "Sign in with the password you just set.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Inicia sesión con la contraseña que acabas de crear."
-          }
-        }
-      }
-    },
     "Sign in with your new password.": {
       "localizations": {
         "es": {
@@ -4767,6 +4727,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pendientes por revisar"
+          }
+        }
+      }
+    },
+    "Still working. There’s no need to tap again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seguimos en eso. No tienes que tocar otra vez."
           }
         }
       }

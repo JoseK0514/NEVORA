@@ -47,7 +47,7 @@ struct RootView: View {
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: phaseKey)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: app.billingUnavailable)
         // Signing in lands with a light success tap; resuming a saved session stays quiet.
-        .sensoryFeedback(.success, trigger: phaseKey) { old, new in old == "signedOut" && new.hasPrefix("in-") }
+        .feedback(.done, trigger: phaseKey) { old, new in old == "signedOut" && new.hasPrefix("in-") }
     }
 
     private var phaseKey: String {
