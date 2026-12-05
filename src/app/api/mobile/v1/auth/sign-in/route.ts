@@ -1,4 +1,4 @@
-import { NATIVE_API_VERSION, nativeBoundary, nativeFailure, nativeJson, readNativeJson } from '@/lib/native-api/http.server';
+import { NATIVE_API_VERSION, nativeBoundary, nativeCompany, nativeFailure, nativeJson, readNativeJson } from '@/lib/native-api/http.server';
 import { nativeSignIn } from '@/lib/native-api/session.server';
 
 export const runtime = 'nodejs';
@@ -17,6 +17,8 @@ export async function POST(request: Request): Promise<Response> {
   if (typeof employeeId !== 'string' || typeof password !== 'string' || employeeId.length > 100 || password.length > 256
     || Object.keys(body).length !== 2) return nativeFailure('invalid', 400);
   try {
+    // In isolated hosting the host selects the company; a host that isn't an active company has no one to sign in.
+    if (await nativeCompany() === 'not_found') return nativeFailure('not_found', 404);
     const result = await nativeSignIn(employeeId, password, request.headers.get('x-forwarded-for'));
     return nativeJson({ apiVersion: NATIVE_API_VERSION, ...result }, status[result.state]);
   } catch {

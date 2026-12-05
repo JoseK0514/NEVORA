@@ -24,6 +24,13 @@ export async function onboardingJourneyFixture(options:{restrictedControl?:boole
   try{await client.query('BEGIN ISOLATION LEVEL READ COMMITTED');const results=[];for(const q of queries){const r=await client.query({text:q.query,values:q.params??[],rowMode:'array',types:{getTypeParser:()=>((x:string)=>x)}});results.push({command:r.command,rowCount:r.rowCount,fields:r.fields.map(f=>({name:f.name,dataTypeID:f.dataTypeID})),rows:r.rows,rowAsArray:true});}await client.query('COMMIT');if(loseNextRuntimeCommit&&queries.some((q:{query:string;params:unknown[]})=>(q.query.includes('onboarding_owner_claim')&&q.params?.[6])||q.query.startsWith('INSERT INTO onboarding_commands'))){loseNextRuntimeCommit=false;throw Error('Owned runtime commit reply lost');}return new Response(JSON.stringify(body.queries?{results}:results[0]),{status:200});}
   catch(error){await client.query('ROLLBACK');if(error instanceof Error&&error.message==='Owned runtime commit reply lost')throw error;const e=error as {message:string;code:string};errors.push(e.code+':'+e.message);return new Response(JSON.stringify({message:e.message,code:e.code}),{status:400});}finally{client.release();}
  };
+ /** Route the provisioned company's runtime principals (APP, BOOTSTRAP, WORKER) to its owned database. Returns the APP pool. */
+ async function connectCompany(workspaceId:string,connectionUrl:string):Promise<Pool>{
+  const secrets=(await db.pool.query('SELECT * FROM nevora_onboarding.workspace_secrets WHERE workspace_id=$1',[workspaceId])).rows;
+  let appPool:Pool|undefined;
+  for(const s of secrets){const uri=openOnboardingValue(s.ciphertext,'workspace-secret:test:'+workspaceId+':1:'+s.role_kind+':'+s.id,config.encryptionKey);if(!uri)throw Error('Owned runtime URI unavailable');const url=new URL(connectionUrl);url.username=new URL(uri).username;url.password=new URL(uri).password;const pool=new Pool({connectionString:url.href,max:4});pools.push(pool);map.set(uri,pool);if(s.role_kind==='APP')appPool=pool;}
+  if(!appPool)throw Error('Owned APP principal unavailable');return appPool;
+ }
  async function createCompany(slug='fictional-north',email='fictional-owner@example.invalid'){
   let proof='';await requestRegistration({schemaVersion:1,operationId:randomUUID(),email,locale:'en',termsVersion:config.termsVersion,privacyVersion:config.privacyVersion},store,{async send(m){proof=m.proof;return {providerAccepted:true};}},config,'127.0.0.1');
   const actor=await verifyRegistration({operationId:randomUUID(),proof},store,config);if(actor.state!=='verified')throw Error('Owned verification failed');const signupSession=actor.session;
@@ -32,9 +39,7 @@ export async function onboardingJourneyFixture(options:{restrictedControl?:boole
   if((await runProvisioningJob((await claimProvisioningJob(provisionerStore,config))!,{store:provisionerStore,config,provider,connect:provider.connect,commerce:options.commerce})).state!=='complete')throw Error('Owned bootstrap failed');
   const until=Date.now()+5000;while((await db.pool.query('SELECT state FROM nevora_onboarding.provisioning_operations WHERE operation_id=$1',[c.operationId])).rows[0]?.state!=='OWNER_ACTIVATION_REQUIRED'){if(Date.now()>until)throw Error('Owned concurrent bootstrap did not publish its operation');await new Promise(r=>setTimeout(r,10));}
   const row=(await db.pool.query('SELECT * FROM nevora_onboarding.provisioning_operations WHERE operation_id=$1',[c.operationId])).rows[0],resource=provider.resources.get(row.resource.projectId)!;
-  const secrets=(await db.pool.query('SELECT * FROM nevora_onboarding.workspace_secrets WHERE workspace_id=$1',[row.workspace_id])).rows;
-  let appPool:Pool|undefined;
-  for(const s of secrets){const uri=openOnboardingValue(s.ciphertext,'workspace-secret:test:'+row.workspace_id+':1:'+s.role_kind+':'+s.id,config.encryptionKey);if(!uri)throw Error('Owned runtime URI unavailable');const url=new URL(resource.db.connectionUrl);url.username=new URL(uri).username;url.password=new URL(uri).password;const pool=new Pool({connectionString:url.href,max:4});pools.push(pool);map.set(uri,pool);if(s.role_kind==='APP')appPool=pool;}
+  const appPool=await connectCompany(row.workspace_id,resource.db.connectionUrl);
   const origin='https://'+slug+'.'+config.portalBaseDomain,binding=await resolveWorkspaceBinding({origin},store,routing,'BOOTSTRAP');
   const grantCommand={schemaVersion:1,operationId:randomUUID()};
   async function work(){
@@ -42,7 +47,7 @@ export async function onboardingJourneyFixture(options:{restrictedControl?:boole
    throw Error('Owned fair activation worker did not reach requested company');
   }
   async function grant(){const requested=await requestOwnerBootstrapGrant(signupSession,grantCommand,store,config);if(!['pending','ready'].includes(requested.state))throw Error('Owned grant request failed:'+requested.state);await work();const ready=await requestOwnerBootstrapGrant(signupSession,grantCommand,store,config);if(ready.state!=='ready')throw Error('Owned grant publication failed:'+ready.state);return {ready,proof:new URLSearchParams(new URL(ready.url).hash.slice(1)).get('proof')!};}
-  return {actor,command:c,row,resource,origin,binding,grantCommand,work,grant,appPool:appPool!};
+  return {actor,command:c,row,resource,origin,binding,grantCommand,work,grant,appPool};
  }
  async function activateCompany(c:Awaited<ReturnType<typeof createCompany>>){
   const {proof}=await c.grant();const result=await activateInitialOwner(c.binding,{schemaVersion:1,operationId:randomUUID(),proof,password:'Fictional owner password 123!'});if(result.state!=='activated')throw Error('Owned Owner activation failed');await c.work();
@@ -51,5 +56,5 @@ export async function onboardingJourneyFixture(options:{restrictedControl?:boole
   const actor:SessionMutationProof={sessionTokenHash:hash,employee:{id:row.id,firstName:row.first_name,lastName:row.last_name,role:row.role,primaryLocationId:row.primary_location_id}};
   return {c,binding,actor};
  }
- return {db,store,provisionerStore,principals,provider,config,routing,errors,createCompany,activateCompany,loseRuntimeCommit(){loseNextRuntimeCommit=true;},async close(){neonConfig.fetchFunction=original;for(const p of pools)await p.end();await provider.close();await principals?.close();await db.close();}};
+ return {db,store,provisionerStore,principals,provider,config,routing,errors,connectCompany,createCompany,activateCompany,loseRuntimeCommit(){loseNextRuntimeCommit=true;},async close(){neonConfig.fetchFunction=original;for(const p of pools)await p.end();await provider.close();await principals?.close();await db.close();}};
 }

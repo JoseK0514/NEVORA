@@ -13,7 +13,7 @@ const rule = (method: 'GET' | 'POST', path: string) => ({ method, pattern: new R
 const PUBLIC = [
   rule('POST', 'auth/sign-in'), rule('POST', 'auth/sign-out'), rule('POST', 'auth/recovery'), rule('POST', 'auth/reset'),
   rule('GET', `legal/${SEGMENT}`), rule('POST', 'workspaces/resolve'), rule('POST', 'account/deletion/check'),
-  rule('GET', 'signup'), rule('POST', `signup/${SEGMENT}`), rule('GET', `signup/operations/${SEGMENT}`),
+  rule('GET', 'signup'), rule('GET', 'signup/current'), rule('POST', `signup/${SEGMENT}`), rule('GET', `signup/operations/${SEGMENT}`),
 ];
 
 /** Signed-in routes a person still needs while the workspace is paused: who they are and the company's access state,
