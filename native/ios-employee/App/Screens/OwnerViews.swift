@@ -67,7 +67,7 @@ struct OwnerHomeView: View {
             Text("Approvals, schedules and your team are on NEVORA on the web for now. Each opens in Safari.")
                 .font(NV.Font.bodySmall).foregroundStyle(NV.Color.grey)
                 .padding(.horizontal, NV.Space.inset).padding(.bottom, 6)
-            webRow("Requests to review", detail: "Time off, swaps and time fixes", icon: "requests", path: "/app/requests", id: "owner.web.requests")
+            webRow("Requests to review", detail: "Time off, swaps and time fixes", icon: "requests", path: "/app/requests/hub", id: "owner.web.requests")
             RowDivider(inset: NV.Space.inset + 48)
             webRow("Schedule", detail: "Build and publish the week", icon: "calendar", path: "/app/schedule", id: "owner.web.schedule")
             RowDivider(inset: NV.Space.inset + 48)

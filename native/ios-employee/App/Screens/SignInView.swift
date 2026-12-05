@@ -133,7 +133,7 @@ struct SignInView: View {
                 .font(NV.Font.bodySmallStrong)
                 .frame(minHeight: NV.target)
                 .accessibilityIdentifier("signIn.forgot")
-            Text("Owners and managers use NEVORA on the web.")
+            Text("Managers use NEVORA on the web.")
                 .font(NV.Font.meta).foregroundStyle(NV.Color.grey).multilineTextAlignment(.center)
         }
         .padding(.horizontal, 24).padding(.bottom, 32)

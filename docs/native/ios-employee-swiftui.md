@@ -136,3 +136,34 @@ fictional account `AUDIT-LONG`, request `DEL-KXEZ6YDH`:
 Before submission: deploy the native `/api/mobile/v1` endpoints to the backend the signed build points at, set
 `NEVORA_BACKEND_ORIGIN` for Release, and repeat the request on the signed build against that backend with a fictional
 account. Production fulfilment stays manual and needs Jose's authorization and a fresh backup.
+
+## Owners and Employees, December 5
+
+Jose's checklist (`docs/native/ios-first-release-checklist.md`) makes the first iPhone release for Owners and Employees;
+Managers and Leads stay on the web. Backend origin `http://127.0.0.1:63394` (owned preview, first-release profile,
+fictional data), backend commit `c1eeaf825`, iPhone 17 simulator, iOS 27.0.
+
+**Backend.** `src/lib/native-api/roles.ts` admits `EMPLOYEE` and `OWNER` to the native API. It is separate from
+`nativeRoleSupported`, which still decides who may use the web app inside the older native shell (Employees only in
+first release). `withNativeAccount` answers `role_unsupported` for a role the app doesn't serve and `denied` for an
+Owner on an Employee endpoint or the reverse. Employee endpoints stay Employee-only. `GET /api/mobile/v1/owner/me`
+reads the web's management profile (role, scope and session rechecked). Account deletion accepts both roles.
+
+**App.** The role is saved with the Keychain session as a hint; a relaunch asks `/owner/me` or `/employee/me` first,
+and falls back once on `denied`. Owners get Home (company, locations, and the web's Requests, Schedule and Team pages
+in Safari) and More (profile, Help and support, Sign out, Delete my account, Privacy Policy, Terms of Use). The
+sign-in refusal now reads "The NEVORA iPhone app is for owners and employees. Managers use NEVORA on the web."
+
+| Check | Result |
+|---|---|
+| All 11 UI tests on a fresh backend, including `test11OwnerHomeAndAccount` | Passed |
+| Manager `AUDIT-M` at sign-in | Refused with the web message, no session |
+| Owner `QAOWNER` sign-in, Owner home, relaunch, More, Delete my account sheet, sign-out | Passed |
+| Owner on an Employee endpoint | `403 denied` |
+| Owner deletion with another activated Owner (`payroll-qa-owner`) | `received`, channel `ios`, session ended, sign-in then `deleting` |
+| Owner deletion as the last Owner (`QAOWNER`) | `409 unavailable`, reason `LAST_OWNER`; the session and access stay |
+| Kit tests | 29 passed |
+| Backend native API unit tests | 69 passed |
+
+Open: the first set of native Owner actions (Jose to confirm), physical iPhone, CI, signed build, deploying the native
+API to the signed build's backend, and fictional App Review sign-ins for both roles.
