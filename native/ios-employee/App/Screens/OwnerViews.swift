@@ -45,6 +45,8 @@ struct OwnerHomeView: View {
     @Binding var tab: OwnerTab
     @Environment(AppModel.self) private var app
     @Environment(\.openURL) private var openURL
+    /// Companies (by host and Owner) whose first-step card the Owner put away.
+    @AppStorage("nevora.firstStep.hidden") private var firstStepHidden = ""
 
     var body: some View {
         HeroScreen(refresh: refresh) {
@@ -55,6 +57,7 @@ struct OwnerHomeView: View {
             HeroFigures(figures: figures).padding(.top, 18).arrive(1)
                 .accessibilityIdentifier("owner.today.figures")
         } content: {
+            if showsFirstStep { firstStep.arrive(1) }
             today.arrive(1)
             company.arrive(2)
             manage.arrive(3)
@@ -166,6 +169,41 @@ struct OwnerHomeView: View {
         .accessibilityIdentifier("owner.company")
     }
 
+    private var firstStepKey: String { "\(app.client.webOrigin.url.host ?? "")/\(owner.employee.id);" }
+
+    /// A new company's first step, while the trial runs: add the team, on the web for now.
+    private var showsFirstStep: Bool {
+        (app.access ?? owner.access)?.state == .trial && !firstStepHidden.contains(firstStepKey)
+    }
+
+    private var firstStep: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 12) {
+                RowGlyph(name: "profile")
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("First step: add your team").font(NV.Font.cardTitle).tracking(-0.2).foregroundStyle(NV.Color.ink)
+                        .accessibilityAddTraits(.isHeader)
+                    Text("Add the people who work for you. Then you can schedule them, and they sign in here with their own Employee ID.")
+                        .font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            VStack(spacing: 4) {
+                Button { openURL(app.client.webOrigin.endpoint("/app/employees")) } label: {
+                    HStack(spacing: 8) { Text("Add people on the web"); Icon("external", size: 15) }
+                }
+                .buttonStyle(PrimaryButtonStyle())
+                .accessibilityHint(Text("Opens in Safari"))
+                .accessibilityIdentifier("owner.firstStep.team")
+                Button("Not now") { withAnimation(Motion.leave) { firstStepHidden += firstStepKey } }
+                    .font(NV.Font.bodySmallStrong).frame(maxWidth: .infinity, minHeight: NV.target)
+                    .accessibilityIdentifier("owner.firstStep.hide")
+            }
+        }
+        .card(padding: 18)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("owner.firstStep")
+    }
+
     private var manage: some View {
         VStack(alignment: .leading, spacing: 0) {
             CardHeader(title: Text("Manage on the web"))
@@ -173,14 +211,16 @@ struct OwnerHomeView: View {
                 .font(NV.Font.bodySmall).foregroundStyle(NV.Color.grey)
                 .padding(.horizontal, NV.Space.inset).padding(.bottom, 6)
             webRow("Schedule", detail: "Build and publish the week", icon: "calendar", path: "/app/schedule", id: "owner.web.schedule")
-            RowDivider(inset: NV.Space.inset + 48)
-            webRow("Team", detail: "People, roles and locations", icon: "profile", path: "/app/employees", id: "owner.web.team")
+            if !showsFirstStep {
+                RowDivider(inset: NV.Space.inset + 48)
+                webRow("Team", detail: "People, roles and locations", icon: "profile", path: "/app/employees", id: "owner.web.team")
+            }
         }
         .card(padding: 0)
     }
 
     private func webRow(_ title: LocalizedStringKey, detail: LocalizedStringKey, icon: String, path: String, id: String) -> some View {
-        Button { openURL(app.client.origin.endpoint(path)) } label: {
+        Button { openURL(app.client.webOrigin.endpoint(path)) } label: {
             CardRow(leading: { RowGlyph(name: icon) }, title: Text(title), detail: Text(detail), trailing: {
                 Icon("external", size: 15).foregroundStyle(NV.Color.chevron)
             })

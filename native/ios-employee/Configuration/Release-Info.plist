@@ -33,6 +33,8 @@
 	<true/>
 	<key>NEVORABackendOrigin</key>
 	<string>$(NEVORA_BACKEND_ORIGIN)</string>
+	<key>NEVORAPortalDomain</key>
+	<string>$(NEVORA_PORTAL_DOMAIN)</string>
 	<key>UIAppFonts</key>
 	<array>
 		<string>Inter.ttf</string>

@@ -4,17 +4,26 @@ import NevoraEmployeeKit
 @main
 struct NevoraEmployeeApp: App {
     @State private var app: AppModel?
+    @State private var signup: SignupStore?
     @State private var configurationProblem = false
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
         if let origin = Self.backendOrigin() {
             let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
-            let tokens = KeychainTokenStore(service: (Bundle.main.bundleIdentifier ?? "nevora") + ".session")
+            let service = Bundle.main.bundleIdentifier ?? "nevora"
+            let tokens = KeychainTokenStore(service: service + ".session"), vault = KeychainSignupVault(service: service + ".signup")
+            let workplaces = DefaultsWorkplaceMemory()
             #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("-nevora-reset-session") { tokens.clear() }
+            let development = true
+            if ProcessInfo.processInfo.arguments.contains("-nevora-reset-session") { tokens.clear(); vault.clear(); workplaces.save(nil) }
+            #else
+            let development = false
             #endif
-            _app = State(initialValue: AppModel(client: APIClient(origin: origin, tokens: tokens, appVersion: version)))
+            let client = APIClient(origin: origin, hosting: Self.hosting(), tokens: tokens, workplaces: workplaces,
+                                   allowsDevelopmentHTTP: development, appVersion: version)
+            _app = State(initialValue: AppModel(client: client))
+            _signup = State(initialValue: SignupStore(client: client, vault: vault))
         } else {
             _configurationProblem = State(initialValue: true)
         }
@@ -40,12 +49,23 @@ struct NevoraEmployeeApp: App {
         #endif
     }
 
+    /// Company hosting when the build names a portal domain (each company at `https://<workplace>.<domain>`), else the
+    /// one configured server. Debug QA may pass `-nevora-companies` to accept local company origins from a stub.
+    static func hosting() -> Hosting {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-nevora-companies") { return .companies(portalDomain: nil) }
+        #endif
+        let domain = (Bundle.main.object(forInfoDictionaryKey: "NEVORAPortalDomain") as? String ?? "").trimmingCharacters(in: .whitespaces)
+        return domain.isEmpty ? .single : .companies(portalDomain: domain)
+    }
+
     var body: some Scene {
         WindowGroup {
             Group {
-                if let app {
+                if let app, let signup {
                     RootView()
                         .environment(app)
+                        .environment(signup)
                         .task { await app.launch() }
                         .onChange(of: scenePhase) { _, phase in
                             if phase == .active { Task { await app.resume() } }

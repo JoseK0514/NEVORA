@@ -152,11 +152,12 @@ export function nativeSignupHandlers(make: () => Handlers = runtimeHandlers) {
       return relay(await admitted.handlers.provisioning.request(forward(request, admitted.origin, '/api/onboarding/workspaces', { method: 'POST', body, session: token })));
     },
 
-    /** GET signup/operations/:id: setup progress. */
+    /** GET signup/operations/:id: setup progress. `current` reads this signup's one company, so an app that lost the
+     * operation ID (a relaunch mid-way) still finds it. */
     async operation(request: Request, operationId: string): Promise<Response> {
       const admitted = admit(request, false);
       if (admitted instanceof Response) return admitted;
-      if (!isOperationId(operationId)) return nativeFailure('invalid', 400);
+      if (operationId !== 'current' && !isOperationId(operationId)) return nativeFailure('invalid', 400);
       const token = session(request);
       if (!token) return noSession();
       return relay(await admitted.handlers.provisioning.read(forward(request, admitted.origin, '/api/onboarding/operations/' + operationId.toLowerCase(), { method: 'GET', session: token }), operationId));

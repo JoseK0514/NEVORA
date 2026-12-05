@@ -33,6 +33,8 @@
 	<true/>
 	<key>NEVORABackendOrigin</key>
 	<string>$(NEVORA_BACKEND_ORIGIN)</string>
+	<key>NEVORAPortalDomain</key>
+	<string>$(NEVORA_PORTAL_DOMAIN)</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>

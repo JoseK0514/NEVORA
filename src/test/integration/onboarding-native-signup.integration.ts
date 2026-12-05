@@ -70,6 +70,8 @@ it('creates a company from the iPhone: verify, set up, activate the Owner and si
   await f.connectCompany(op.workspace_id,f.provider.resources.get(op.resource.projectId)!.db.connectionUrl);
   const progress=await read(await h.operation(get(SIGNUP,'signup/operations/'+workspace.operationId,token),workspace.operationId));
   expect(progress).toMatchObject({status:202,body:{state:'pending',stage:'OWNER_ACTIVATION_REQUIRED'}});
+  // A relaunch that lost the operation ID reads the same progress as `current`.
+  expect(await read(await h.operation(get(SIGNUP,'signup/operations/current',token),'current'))).toMatchObject({status:202,body:{operationId:workspace.operationId,stage:'OWNER_ACTIVATION_REQUIRED'}});
 
   const grantCommand={schemaVersion:1,operationId:randomUUID()};
   const work=async()=>{for(let i=0;i<20;i++){await f.db.pool.query('UPDATE nevora_onboarding.provisioning_operations SET not_before=clock_timestamp()');const r=await runOwnerActivationWorker({store:f.provisionerStore,config:f.config,connect:f.provider.connect});if(r.state==='idle'||r.operationId===workspace.operationId)return;}};

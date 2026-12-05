@@ -49,21 +49,94 @@ public struct URLSessionTransport: HTTPTransport {
     }
 }
 
+/// How companies are hosted.
+public enum Hosting: Sendable, Equatable {
+    /// One server answers for one company: the configured origin.
+    case single
+    /// Each company has its own origin, `https://<workplace>.<portalDomain>`. The configured origin is the platform:
+    /// signup, the workplace lookup and the policies. With no portal domain (Debug QA only) any development origin is
+    /// accepted; a Release build without one accepts no company origin at all.
+    case companies(portalDomain: String?)
+}
+
+/// Where a request goes.
+enum Target: Sendable {
+    /// The configured server: signup, workplace lookup, policies.
+    case platform
+    /// The signed-in session's company, or before sign-in the chosen workplace.
+    case company
+    /// One company origin, given by the server during signup.
+    case origin(BackendOrigin)
+}
+
 /// Native Employee API v1 client. It never decides permissions: every rule comes back from the server as a status.
 public actor APIClient {
     public let origin: BackendOrigin
+    public let hosting: Hosting
     let transport: HTTPTransport
     let tokens: TokenStore
+    let workplaces: WorkplaceMemory
+    let allowsDevelopmentHTTP: Bool
     let userAgent: String
 
-    public init(origin: BackendOrigin, transport: HTTPTransport = URLSessionTransport(), tokens: TokenStore, appVersion: String) {
+    public init(origin: BackendOrigin, hosting: Hosting = .single, transport: HTTPTransport = URLSessionTransport(), tokens: TokenStore,
+                workplaces: WorkplaceMemory = MemoryWorkplaceMemory(), allowsDevelopmentHTTP: Bool = false, appVersion: String) {
         self.origin = origin
+        self.hosting = hosting
         self.transport = transport
         self.tokens = tokens
+        self.workplaces = workplaces
+        self.allowsDevelopmentHTTP = allowsDevelopmentHTTP
         self.userAgent = "NEVORA-Employee-iOS/\(appVersion)"
     }
 
     public var hasSession: Bool { tokens.read() != nil }
+    /// Each company has its own address, so sign-in first needs to know which one.
+    public nonisolated var usesWorkplaces: Bool { hosting != .single }
+
+    /// The company to sign in to, chosen on the sign-in screen or reached by signup. Remembered across sign-outs.
+    public nonisolated var workplace: BackendOrigin? { workplaces.read().flatMap(companyOrigin) }
+
+    /// Where this person's NEVORA web pages are: the signed-in company, else the chosen workplace, else the server.
+    public nonisolated var webOrigin: BackendOrigin {
+        guard usesWorkplaces else { return origin }
+        return tokens.read()?.origin.flatMap(companyOrigin) ?? workplace ?? origin
+    }
+
+    // MARK: Workplace
+
+    /// A company origin the app will talk to: HTTPS, and in Release exactly one label under the portal domain.
+    public nonisolated func companyOrigin(_ url: URL) -> BackendOrigin? { Self.company(url, hosting: hosting, development: allowsDevelopmentHTTP) }
+
+    static func company(_ url: URL, hosting: Hosting, development: Bool) -> BackendOrigin? {
+        guard case .companies(let portal) = hosting, let candidate = BackendOrigin(url.absoluteString, allowDevelopmentHTTP: development) else { return nil }
+        guard let portal = portal?.lowercased(), !portal.isEmpty else { return development ? candidate : nil }
+        guard candidate.url.scheme == "https", candidate.url.port == nil, let host = candidate.url.host?.lowercased(), host.hasSuffix("." + portal) else { return nil }
+        let label = host.dropLast(portal.count + 1)
+        return !label.isEmpty && !label.contains(".") ? candidate : nil
+    }
+
+    /// Chooses (or with nil forgets) the company to sign in to.
+    public nonisolated func setWorkplace(_ origin: BackendOrigin?) { workplaces.save(origin?.url) }
+
+    /// Finds a company by its workplace address. Says only whether one exists, never who works there.
+    public func findWorkplace(_ address: String) async throws -> WorkplaceLookup {
+        struct Body: Encodable { let schemaVersion = 1; let slug: String }
+        struct Reply: Decodable { let status: String; let origin: URL? }
+        let slug = address.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard Workplace.validAddress(slug) else { return .notFound }
+        let (data, status) = try await perform("api/mobile/v1/workspaces/resolve", method: "POST", body: Body(slug: slug), authorized: false,
+                                               to: .platform, headers: ["X-Nevora-Workspace": "1"])
+        let reply = try? JSONDecoder.nevora.decode(Reply.self, from: data)
+        switch (status, reply?.status) {
+        case (200, "ready"):
+            guard let url = reply?.origin, let found = companyOrigin(url) else { throw APIError.unreadable }
+            return .found(found)
+        case (404, _), (400, _): return .notFound
+        case (429, _): return .busy
+        default: throw APIError.unavailable
+        }
+    }
     /// The role saved with this phone's session, if any (a hint for which home to load; the server decides).
     public var savedRole: EmployeeRole? { tokens.read()?.role }
 
@@ -78,7 +151,8 @@ public actor APIClient {
         case (200, "signed_in"):
             guard let token = reply?.token, let expiresAt = reply?.expiresAt, let employee = reply?.employee else { throw APIError.unreadable }
             do {
-                try tokens.save(StoredSession(token: token, expiresAt: expiresAt, employeeId: employee.id, role: employee.role))
+                let issuer = usesWorkplaces ? base(.company, authorized: false).url : nil
+                try tokens.save(StoredSession(token: token, expiresAt: expiresAt, employeeId: employee.id, role: employee.role, origin: issuer))
             } catch {
                 // The Keychain refused the token: end the session just issued, so none is left on the server unused.
                 _ = try? await perform("api/mobile/v1/auth/sign-out", method: "POST", body: Optional<String>.none, authorized: true, bearer: token)
@@ -225,7 +299,7 @@ public actor APIClient {
     /// A public policy. Sent without the session, like the web page: the sign-in screen opens these too.
     public func legal(_ slug: LegalDocument.Slug) async throws -> LegalDocument {
         struct Reply: Decodable { let document: LegalDocument }
-        let (data, status) = try await perform("api/mobile/v1/legal/\(slug.rawValue)", method: "GET", body: Optional<String>.none, authorized: false)
+        let (data, status) = try await perform("api/mobile/v1/legal/\(slug.rawValue)", method: "GET", body: Optional<String>.none, authorized: false, to: .platform)
         guard status == 200 else { throw Self.error(status: status, data: data) }
         do { return try JSONDecoder.nevora.decode(Reply.self, from: data).document } catch { throw APIError.unreadable }
     }
@@ -261,11 +335,25 @@ public actor APIClient {
         do { return (try JSONDecoder.nevora.decode(T.self, from: data), status) } catch { throw Self.error(status: status, data: data) }
     }
 
-    func perform<B: Encodable>(_ path: String, method: String, body: B?, authorized: Bool, bearer: String? = nil) async throws -> (Data, Int) {
-        var request = URLRequest(url: origin.endpoint(path))
+    /// The origin a request goes to. A signed-in request goes back to the company that issued the session.
+    func base(_ target: Target, authorized: Bool) -> BackendOrigin {
+        switch target {
+        case .origin(let origin): return origin
+        case .platform: return origin
+        case .company:
+            guard usesWorkplaces else { return origin }
+            if authorized, let issuer = tokens.read()?.origin, let company = companyOrigin(issuer) { return company }
+            return workplace ?? origin
+        }
+    }
+
+    func perform<B: Encodable>(_ path: String, method: String, body: B?, authorized: Bool, bearer: String? = nil,
+                               to target: Target = .company, headers: [String: String] = [:]) async throws -> (Data, Int) {
+        var request = URLRequest(url: base(target, authorized: authorized).endpoint(path))
         request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+        for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
         if authorized {
             guard let token = bearer ?? tokens.read()?.token else { throw APIError.sessionEnded }
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")

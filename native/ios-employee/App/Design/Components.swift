@@ -190,8 +190,11 @@ struct NoteMark: View {
     /// A caller's bold glyph becomes its duotone cut when tools/icons.mjs made one.
     private var name: String {
         guard let glyph, glyph != tone.icon, glyph != "warning" else { return tone.mark } // The tone's own meaning glyph.
-        return UIImage(named: "Icons/\(glyph).duo") != nil ? "\(glyph).duo" : glyph
+        return Self.duotone.contains(glyph) ? "\(glyph).duo" : glyph
     }
+    /// Glyphs with a duotone cut in Assets.xcassets/Icons. A set, not a UIImage lookup: UIImage(named:) reads ".duo"
+    /// as a file extension and can answer for an asset that doesn't exist, which left the mark empty.
+    static let duotone: Set<String> = ["check", "help", "info", "lock", "mail", "offline", "privacy", "stop", "wait", "warning"]
     var body: some View {
         Icon(name, size: side * 0.55).foregroundStyle(tone.ink)
             .frame(width: side, height: side)

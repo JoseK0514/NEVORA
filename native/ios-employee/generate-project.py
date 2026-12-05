@@ -52,7 +52,7 @@ app_settings = dict(
     ASSETCATALOG_COMPILER_APPICON_NAME='AppIcon', GENERATE_INFOPLIST_FILE='NO',
     CODE_SIGN_ENTITLEMENTS='Configuration/NevoraEmployee.entitlements',
     LD_RUNPATH_SEARCH_PATHS='$(inherited) @executable_path/Frameworks',
-    NEVORA_BACKEND_ORIGIN='', ENABLE_PREVIEWS='YES',
+    NEVORA_BACKEND_ORIGIN='', NEVORA_PORTAL_DOMAIN='', ENABLE_PREVIEWS='YES',
 )
 ui_settings = dict(
     common, PRODUCT_NAME='NevoraEmployeeUITests', PRODUCT_MODULE_NAME='NevoraEmployeeUITests',
@@ -140,6 +140,7 @@ for name in ['Debug', 'Release']:
         'CFBundlePackageType': 'APPL', 'CFBundleShortVersionString': '$(MARKETING_VERSION)', 'CFBundleVersion': '$(CURRENT_PROJECT_VERSION)',
         'LSRequiresIPhoneOS': True, 'ITSAppUsesNonExemptEncryption': False,
         'NEVORABackendOrigin': '$(NEVORA_BACKEND_ORIGIN)',
+        'NEVORAPortalDomain': '$(NEVORA_PORTAL_DOMAIN)',
         'UIAppFonts': ['Inter.ttf'],
         # DESIGN.MD: light mode only.
         'UIUserInterfaceStyle': 'Light',

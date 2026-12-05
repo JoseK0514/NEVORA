@@ -81,6 +81,7 @@
 				"CODE_SIGN_ENTITLEMENTS" = "Configuration/NevoraEmployee.entitlements";
 				"LD_RUNPATH_SEARCH_PATHS" = "$(inherited) @executable_path/Frameworks";
 				"NEVORA_BACKEND_ORIGIN" = "";
+				"NEVORA_PORTAL_DOMAIN" = "";
 				"ENABLE_PREVIEWS" = "YES";
 				"SWIFT_OPTIMIZATION_LEVEL" = "-Onone";
 				"SWIFT_ACTIVE_COMPILATION_CONDITIONS" = "DEBUG";
@@ -111,6 +112,7 @@
 				"CODE_SIGN_ENTITLEMENTS" = "Configuration/NevoraEmployee.entitlements";
 				"LD_RUNPATH_SEARCH_PATHS" = "$(inherited) @executable_path/Frameworks";
 				"NEVORA_BACKEND_ORIGIN" = "";
+				"NEVORA_PORTAL_DOMAIN" = "";
 				"ENABLE_PREVIEWS" = "YES";
 				"SWIFT_OPTIMIZATION_LEVEL" = "-O";
 				"SWIFT_ACTIVE_COMPILATION_CONDITIONS" = "";

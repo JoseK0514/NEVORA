@@ -311,6 +311,16 @@
         }
       }
     },
+    "30 days free": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "30 días gratis"
+          }
+        }
+      }
+    },
     "A day, several days or part of a day": {
       "localizations": {
         "es": {
@@ -421,12 +431,42 @@
         }
       }
     },
+    "Add people on the web": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añade personas en la web"
+          }
+        }
+      }
+    },
+    "Add the people who work for you. Then you can schedule them, and they sign in here with their own Employee ID.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añade a las personas que trabajan contigo. Así puedes darles turnos, y entran aquí con su propio ID de empleado."
+          }
+        }
+      }
+    },
     "Address copied": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Dirección copiada"
+          }
+        }
+      }
+    },
+    "Agree to the terms to continue": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acepta los términos para continuar"
           }
         }
       }
@@ -556,7 +596,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pídele a tu Owner que lo renueve. Tus registros se guardan y todavía puedes administrar tu cuenta aquí."
+            "value": "Pídele al dueño que lo renueve. Tus registros se guardan y todavía puedes administrar tu cuenta aquí."
           }
         }
       }
@@ -681,6 +721,16 @@
         }
       }
     },
+    "Business name": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nombre del negocio"
+          }
+        }
+      }
+    },
     "Cancel": {
       "localizations": {
         "es": {
@@ -716,7 +766,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "¿No puedes usar ese email? Pídele a tu gerente o al dueño que restablezca tu contraseña."
+            "value": "¿No puedes usar ese correo? Pídele a tu gerente o al dueño que restablezca tu contraseña."
           }
         }
       }
@@ -751,6 +801,26 @@
         }
       }
     },
+    "Change": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiar"
+          }
+        }
+      }
+    },
+    "Change workplace": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiar lugar de trabajo"
+          }
+        }
+      }
+    },
     "Check": {
       "localizations": {
         "es": {
@@ -771,6 +841,16 @@
         }
       }
     },
+    "Check the address with your Owner and try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirma la dirección con el dueño e inténtalo de nuevo."
+          }
+        }
+      }
+    },
     "Check the dates and times, then send again.": {
       "localizations": {
         "es": {
@@ -781,12 +861,32 @@
         }
       }
     },
+    "Check the highlighted fields": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisa los campos marcados"
+          }
+        }
+      }
+    },
     "Check the start and end times.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Revisa la hora de inicio y la de fin."
+          }
+        }
+      }
+    },
+    "Check them and try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revísalos e inténtalo de nuevo."
           }
         }
       }
@@ -826,7 +926,37 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Revisa tu email"
+            "value": "Revisa tu correo"
+          }
+        }
+      }
+    },
+    "Check your spam folder if it isn’t there.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si no está, revisa la carpeta de correo no deseado."
+          }
+        }
+      }
+    },
+    "Checked": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marcado"
+          }
+        }
+      }
+    },
+    "Choose a different password.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige otra contraseña."
           }
         }
       }
@@ -877,6 +1007,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Elige un turno"
+          }
+        }
+      }
+    },
+    "Choose a time zone": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige una zona horaria"
           }
         }
       }
@@ -1041,6 +1181,16 @@
         }
       }
     },
+    "Connect, then try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conéctate e inténtalo de nuevo."
+          }
+        }
+      }
+    },
     "Continue": {
       "localizations": {
         "es": {
@@ -1051,12 +1201,32 @@
         }
       }
     },
+    "Continue setting up your company": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sigue configurando tu compañía"
+          }
+        }
+      }
+    },
     "Copy address": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Copiar dirección"
+          }
+        }
+      }
+    },
+    "Copy the link from the email and try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copia el enlace del correo e inténtalo de nuevo."
           }
         }
       }
@@ -1087,6 +1257,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lo cubre"
+          }
+        }
+      }
+    },
+    "Create my company": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crear mi compañía"
+          }
+        }
+      }
+    },
+    "Create your password": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crea tu contraseña"
+          }
+        }
+      }
+    },
+    "Creating %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Creando %@"
           }
         }
       }
@@ -1231,12 +1431,42 @@
         }
       }
     },
+    "Don’t include your Employee ID in your password.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No incluyas tu ID de empleado en la contraseña."
+          }
+        }
+      }
+    },
+    "Don’t include your business name or NEVORA in your password.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No incluyas el nombre de tu negocio ni NEVORA en la contraseña."
+          }
+        }
+      }
+    },
     "Due %@.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Vence el %@."
+          }
+        }
+      }
+    },
+    "Each signup creates one company. Sign in to open it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cada registro crea una sola compañía. Inicia sesión para abrirla."
           }
         }
       }
@@ -1256,7 +1486,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Email"
+            "value": "Correo"
           }
         }
       }
@@ -1286,7 +1516,17 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Escribe a soporte para borrar tu cuenta. Envíalo desde el email de tu cuenta o incluye tu ID de empleado (%@)."
+            "value": "Escribe a soporte para borrar tu cuenta. Envíalo desde el correo de tu cuenta o incluye tu ID de empleado (%@)."
+          }
+        }
+      }
+    },
+    "Email support@thevelani.com and we’ll help you finish.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe a support@thevelani.com y te ayudamos a terminar."
           }
         }
       }
@@ -1341,12 +1581,72 @@
         }
       }
     },
+    "Enter a 10-digit phone number": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe un número de teléfono de 10 dígitos"
+          }
+        }
+      }
+    },
+    "Enter a name for this location": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe un nombre para esta localidad"
+          }
+        }
+      }
+    },
+    "Enter a valid email address": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe un correo válido"
+          }
+        }
+      }
+    },
+    "Enter a valid email address.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe un correo válido."
+          }
+        }
+      }
+    },
+    "Enter a workplace address": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe la dirección del lugar de trabajo"
+          }
+        }
+      }
+    },
+    "Enter an Employee ID": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe un ID de empleado"
+          }
+        }
+      }
+    },
     "Enter the email on your account.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Escribe el email de tu cuenta."
+            "value": "Escribe el correo de tu cuenta."
           }
         }
       }
@@ -1366,7 +1666,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Escribe tu ID de empleado y el email de tu cuenta. Te enviaremos un enlace para restablecer tu contraseña."
+            "value": "Escribe tu ID de empleado y el correo de tu cuenta. Te enviaremos un enlace para restablecer tu contraseña."
           }
         }
       }
@@ -1377,6 +1677,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Escribe tu ID de empleado."
+          }
+        }
+      }
+    },
+    "Enter your business name": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe el nombre de tu negocio"
+          }
+        }
+      }
+    },
+    "Enter your first name": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe tu nombre"
+          }
+        }
+      }
+    },
+    "Enter your last name": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe tu apellido"
           }
         }
       }
@@ -1397,6 +1727,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Escribe tu contraseña para confirmar"
+          }
+        }
+      }
+    },
+    "Enter your workplace address": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe la dirección de tu lugar de trabajo"
           }
         }
       }
@@ -1431,12 +1771,52 @@
         }
       }
     },
+    "Finish setup": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminar"
+          }
+        }
+      }
+    },
     "First day": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Primer día"
+          }
+        }
+      }
+    },
+    "First location": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primera localidad"
+          }
+        }
+      }
+    },
+    "First name": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nombre"
+          }
+        }
+      }
+    },
+    "First step: add your team": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primer paso: añade a tu equipo"
           }
         }
       }
@@ -1541,6 +1921,26 @@
         }
       }
     },
+    "Getting your Owner account ready": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparando tu cuenta de dueño"
+          }
+        }
+      }
+    },
+    "Go to sign in": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ir a iniciar sesión"
+          }
+        }
+      }
+    },
     "Help": {
       "localizations": {
         "es": {
@@ -1631,12 +2031,42 @@
         }
       }
     },
+    "I agree to the Terms of Use and the Privacy Policy": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acepto los Términos de uso y la Política de privacidad"
+          }
+        }
+      }
+    },
+    "I agree to the [Terms of Use](nevora-policy:terms) and the [Privacy Policy](nevora-policy:privacy).": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acepto los [Términos de uso](nevora-policy:terms) y la [Política de privacidad](nevora-policy:privacy)."
+          }
+        }
+      }
+    },
     "I already have a link": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Ya tengo un enlace"
+          }
+        }
+      }
+    },
+    "I already have an account": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya tengo una cuenta"
           }
         }
       }
@@ -1671,12 +2101,22 @@
         }
       }
     },
+    "In progress": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En proceso"
+          }
+        }
+      }
+    },
     "In the email, press and hold the link, choose Copy Link, then come back and paste it here.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "En el email, mantén presionado el enlace, elige Copiar enlace y vuelve para pegarlo aquí."
+            "value": "En el correo, mantén presionado el enlace, elige Copiar enlace y vuelve para pegarlo aquí."
           }
         }
       }
@@ -1791,6 +2231,16 @@
         }
       }
     },
+    "Last name": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apellido"
+          }
+        }
+      }
+    },
     "Last week": {
       "localizations": {
         "es": {
@@ -1827,6 +2277,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Líder · %@"
+          }
+        }
+      }
+    },
+    "Link from the email": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enlace del correo"
           }
         }
       }
@@ -1941,6 +2401,16 @@
         }
       }
     },
+    "Mobile phone": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Celular"
+          }
+        }
+      }
+    },
     "More": {
       "localizations": {
         "es": {
@@ -2051,6 +2521,26 @@
         }
       }
     },
+    "New to NEVORA? Start a free trial": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Nuevo en NEVORA? Empieza una prueba gratis"
+          }
+        }
+      }
+    },
+    "New trials aren’t open right now.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las pruebas nuevas no están abiertas ahora."
+          }
+        }
+      }
+    },
     "Next shift": {
       "localizations": {
         "es": {
@@ -2077,6 +2567,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Todavía no hay un Clocker configurado, así que los ponches no aparecen aquí. Configúralo en la web."
+          }
+        }
+      }
+    },
+    "No card needed. Choose a plan any time before the trial ends.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No necesitas tarjeta. Elige un plan cuando quieras antes de que termine la prueba."
           }
         }
       }
@@ -2167,6 +2667,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No disponible"
+          }
+        }
+      }
+    },
+    "Not checked": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin marcar"
           }
         }
       }
@@ -2487,6 +2997,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Otra"
+          }
+        }
+      }
+    },
+    "Our terms changed.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuestros términos cambiaron."
           }
         }
       }
@@ -2821,6 +3341,16 @@
         }
       }
     },
+    "Reserving %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reservando %@"
+          }
+        }
+      }
+    },
     "Reset link": {
       "localizations": {
         "es": {
@@ -2857,6 +3387,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Revisar"
+          }
+        }
+      }
+    },
+    "Review them and agree again to continue.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revísalos y acéptalos otra vez para continuar."
           }
         }
       }
@@ -2956,7 +3496,27 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enviar otro email"
+            "value": "Enviar otro correo"
+          }
+        }
+      }
+    },
+    "Send another email and use the newest link.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envía otro correo y usa el enlace más reciente."
+          }
+        }
+      }
+    },
+    "Send another email in %llds": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar otro correo en %lld s"
           }
         }
       }
@@ -3057,6 +3617,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Al guardar una contraseña nueva se cierra tu sesión en todos los dispositivos."
+          }
+        }
+      }
+    },
+    "Setting up your company": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configurando tu compañía"
+          }
+        }
+      }
+    },
+    "Setup is paused for a check.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La configuración está en pausa para una revisión."
           }
         }
       }
@@ -3211,6 +3791,26 @@
         }
       }
     },
+    "Sign in as %@ to open %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inicia sesión como %1$@ para abrir %2$@."
+          }
+        }
+      }
+    },
+    "Sign in with the password you just set.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inicia sesión con la contraseña que acabas de crear."
+          }
+        }
+      }
+    },
     "Sign out": {
       "localizations": {
         "es": {
@@ -3281,6 +3881,16 @@
         }
       }
     },
+    "Some details weren’t accepted.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algunos datos no se aceptaron."
+          }
+        }
+      }
+    },
     "Something changed. Check the dates and send again.": {
       "localizations": {
         "es": {
@@ -3291,12 +3901,52 @@
         }
       }
     },
+    "Start again": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empezar de nuevo"
+          }
+        }
+      }
+    },
+    "Start again with your email. Nothing was created yet.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empieza de nuevo con tu correo. Todavía no se creó nada."
+          }
+        }
+      }
+    },
+    "Start your free trial": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empieza tu prueba gratis"
+          }
+        }
+      }
+    },
     "Started": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Empezó"
+          }
+        }
+      }
+    },
+    "Step %lld of 5": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paso %lld de 5"
           }
         }
       }
@@ -3411,6 +4061,26 @@
         }
       }
     },
+    "That address is in use. Try another.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esa dirección ya está en uso. Prueba otra."
+          }
+        }
+      }
+    },
+    "That didn’t go through.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eso no pasó."
+          }
+        }
+      }
+    },
     "That didn’t go through. Try again.": {
       "localizations": {
         "es": {
@@ -3431,12 +4101,42 @@
         }
       }
     },
+    "That isn’t the link from the email.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ese no es el enlace del correo."
+          }
+        }
+      }
+    },
     "That isn’t the reset link. Copy the link from the email and try again.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ese no es el enlace para restablecer. Copia el enlace del email e inténtalo de nuevo."
+            "value": "Ese no es el enlace para restablecer. Copia el enlace del correo e inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "That password appeared in a data breach. Choose a different one.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esa contraseña apareció en una filtración de datos. Elige otra."
+          }
+        }
+      }
+    },
+    "That password is too easy to guess. Try a longer phrase.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esa contraseña es muy fácil de adivinar. Prueba una frase más larga."
           }
         }
       }
@@ -3701,12 +4401,22 @@
         }
       }
     },
+    "This link expired or was already used.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este enlace venció o ya se usó."
+          }
+        }
+      }
+    },
     "This link expired, was already used, or can’t be checked. Ask for a new email.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Este enlace venció, ya se usó o no se puede verificar. Pide un email nuevo."
+            "value": "Este enlace venció, ya se usó o no se puede verificar. Pide un correo nuevo."
           }
         }
       }
@@ -3841,6 +4551,26 @@
         }
       }
     },
+    "This signup already has a company.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este registro ya tiene una compañía."
+          }
+        }
+      }
+    },
+    "This signup expired.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este registro venció."
+          }
+        }
+      }
+    },
     "This week": {
       "localizations": {
         "es": {
@@ -3941,6 +4671,16 @@
         }
       }
     },
+    "Time zone": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zona horaria"
+          }
+        }
+      }
+    },
     "Time-off requests are turned off at your workplace.": {
       "localizations": {
         "es": {
@@ -4021,6 +4761,26 @@
         }
       }
     },
+    "Too many tries for now": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demasiados intentos por ahora"
+          }
+        }
+      }
+    },
+    "Too many tries for now.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demasiados intentos por ahora."
+          }
+        }
+      }
+    },
     "Trade a shift with a teammate": {
       "localizations": {
         "es": {
@@ -4081,6 +4841,26 @@
         }
       }
     },
+    "Try again later, or email support@thevelani.com.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inténtalo más tarde o escribe a support@thevelani.com."
+          }
+        }
+      }
+    },
+    "Try again. It won’t be done twice.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inténtalo de nuevo. No se hará dos veces."
+          }
+        }
+      }
+    },
     "Type it again": {
       "localizations": {
         "es": {
@@ -4121,12 +4901,42 @@
         }
       }
     },
+    "Use a different email": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar otro correo"
+          }
+        }
+      }
+    },
     "Use at least %lld characters.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Usa al menos %lld caracteres."
+          }
+        }
+      }
+    },
+    "Use at least 15 characters.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa al menos 15 caracteres."
+          }
+        }
+      }
+    },
+    "Use lowercase letters, numbers and hyphens": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa letras minúsculas, números y guiones"
           }
         }
       }
@@ -4147,6 +4957,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ver horario"
+          }
+        }
+      }
+    },
+    "Wait a few minutes, then try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Espera unos minutos e inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "Wait a minute, then try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Espera un minuto e inténtalo de nuevo."
           }
         }
       }
@@ -4191,6 +5021,16 @@
         }
       }
     },
+    "We couldn’t confirm that step.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos confirmar ese paso."
+          }
+        }
+      }
+    },
     "We couldn’t confirm the change. Try signing in with your new password before asking for another link.": {
       "localizations": {
         "es": {
@@ -4221,12 +5061,22 @@
         }
       }
     },
+    "We couldn’t find that workplace": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No encontramos ese lugar de trabajo"
+          }
+        }
+      }
+    },
     "We couldn’t send the email. Try again in a moment.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "No pudimos enviar el email. Inténtalo de nuevo en un momento."
+            "value": "No pudimos enviar el correo. Inténtalo de nuevo en un momento."
           }
         }
       }
@@ -4247,6 +5097,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Borramos tu cuenta y la información vinculada, como tu perfil y tus datos para iniciar sesión."
+          }
+        }
+      }
+    },
+    "We sent a link to %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviamos un enlace a %@"
           }
         }
       }
@@ -4401,12 +5261,52 @@
         }
       }
     },
+    "Work email": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Correo del trabajo"
+          }
+        }
+      }
+    },
+    "Workplace": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lugar de trabajo"
+          }
+        }
+      }
+    },
+    "Workplace address": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dirección del lugar de trabajo"
+          }
+        }
+      }
+    },
     "You can change it until %@.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Puedes cambiarla hasta el %@."
+          }
+        }
+      }
+    },
+    "You can leave the app. Setup keeps going, and you’ll pick up here.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puedes salir de la app. La configuración sigue y continuarás aquí."
           }
         }
       }
@@ -4441,6 +5341,26 @@
         }
       }
     },
+    "You sign in with this ID.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inicias sesión con este ID."
+          }
+        }
+      }
+    },
+    "You, the Owner": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tú, el dueño"
+          }
+        }
+      }
+    },
     "Your answer": {
       "localizations": {
         "es": {
@@ -4451,12 +5371,32 @@
         }
       }
     },
+    "Your business": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu negocio"
+          }
+        }
+      }
+    },
     "Your company": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Tu empresa"
+          }
+        }
+      }
+    },
+    "Your company is ready": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu compañía está lista"
           }
         }
       }
@@ -4591,6 +5531,16 @@
         }
       }
     },
+    "Your password is set": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu contraseña está lista"
+          }
+        }
+      }
+    },
     "Your plan": {
       "localizations": {
         "es": {
@@ -4671,12 +5621,32 @@
         }
       }
     },
+    "Your team enters %@ when they sign in.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu equipo escribe %@ al iniciar sesión."
+          }
+        }
+      }
+    },
     "Your team is larger than your plan": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Tu equipo es más grande que tu plan"
+          }
+        }
+      }
+    },
+    "Your team signs in at %@.%@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu equipo inicia sesión en %1$@.%2$@"
           }
         }
       }
@@ -4747,6 +5717,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Se cerrará tu sesión en todos los dispositivos y no podrás volver a entrar."
+          }
+        }
+      }
+    },
+    "You’ll sign in as %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Iniciarás sesión como %@."
           }
         }
       }
@@ -4907,6 +5887,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "ahora"
+          }
+        }
+      }
+    },
+    "your-business": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tu-negocio"
           }
         }
       }

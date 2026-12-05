@@ -83,6 +83,8 @@ it('hands only a well-formed signup session to the web handler, as its cookie', 
   expect((await handlers.operation(get(SIGNUP, '/operations/nope', { 'x-nevora-signup': token }), 'nope')).status).toBe(400);
   await handlers.operation(get(SIGNUP, '/operations/' + operationId.toUpperCase(), { 'x-nevora-signup': token }), operationId.toUpperCase());
   expect(seen[2].url).toBe(SIGNUP + '/api/onboarding/operations/' + operationId);
+  await handlers.operation(get(SIGNUP, '/operations/current', { 'x-nevora-signup': token }), 'current');
+  expect(seen[3].url).toBe(SIGNUP + '/api/onboarding/operations/current');
 });
 
 it('turns the activation URL into the company origin and proof, and refuses any other destination', async () => {

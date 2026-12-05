@@ -78,3 +78,38 @@ local only (owned loopback Postgres, a local fictional stub API, iPhone 17 simul
   `isolation-native` 4 (new), `isolation-auth` 14, `isolation-routing` 32. `tsc` and `oxlint` clean.
 - Simulator evidence (stub API, fictional): Employee paused, Owner trial ended (December 1, 2026), Owner Home trial row
   (ends December 31, 2026). The plan purchase itself arrives in phase 3; until then the Owner's action is Check again.
+
+### Phase 2: native Owner signup with the 30-day trial (implemented, verified locally)
+
+Source: branch `claude/ios-employee-swiftui`, commit a18a8984c (server adapters over the web onboarding) and the app
+commit after it. Environment: local only (owned loopback Postgres for the integration suite, a local fictional stub
+API on 127.0.0.1:4610 and :4611 for the simulator, iPhone 17 simulator). Nothing is deployed, no email was sent, and
+no card or charge is involved.
+
+- Server: `/api/mobile/v1/signup/*` relays to the existing registration, verification, provisioning and owner-grant
+  services with no new rules. `signup/operations/current` reads the signup's one company, so a relaunch that lost the
+  operation ID still finds the setup. One company per registration, enforced by the web service.
+- Routing: signup, discovery and policies go to the platform; activation, sign-in and every signed-in call go to the
+  company that issued the session (checked in the stub log: activation and Owner calls on :4611, signup on :4610).
+- App, five steps: email and consent; check email (Paste button or pasted link, resend after 60 s, use another
+  email); business and Owner details (field errors under each field, Return moves to the next field, the workplace
+  address is typed as lowercase letters, numbers and hyphens, "address in use" under that field); setting up (live
+  stage); password (requirements shown, mismatch, then activation and sign-in). Owner Home shows the trial end and a
+  first-step card to Team, with Not now.
+- Resume: every step saves what the server accepted. Closing the app on check email or business details reopens the
+  same step with the details filled; a lost reply replays the same operation ID; an expired signup session keeps the
+  email and starts again. Sign-in offers "Continue setting up your company" while a signup is under way.
+- Tests: Kit 55 (12 new for signup). Backend unit `signup.server.test.ts` 8. Owned-Postgres suite `native-signup` 2:
+  one phone creates a company, verifies, sets up, activates and signs in at the new company; two phones create two
+  companies and each Owner signs in only at their own. `tsc` and `oxlint` clean; strings 590 keys, 0 problems.
+- Simulator evidence (fictional, stub API): sign-in with the workplace field, email step, consent missing, check
+  email, resume after relaunch, business field errors, address in use, business restored after relaunch, setting up,
+  password mismatch and ready, Owner Home with the first-step card and trial row, card dismissed. Spanish: sign-in,
+  email step, invalid email, check email, business field errors.
+- Still open for this phase: universal links need the Apple team ID for `apple-app-site-association` (the paste
+  fallback works without it); the web `/onboarding/verify` page should offer Copy link on a phone; the release
+  portal domain value for company hosting. Reduced motion and VoiceOver are not yet checked on these screens.
+
+Release sequence: local verification (done) → Codex independent verification → hosted QA on a Vercel Preview with a
+capped Neon budget (cap and cost reported to Jose first) → Development acceptance → Jose's approval before any main
+merge or production promotion.

@@ -4,7 +4,13 @@ import NevoraEmployeeKit
 struct SignInView: View {
     let reason: SignedOutReason?
     @Environment(AppModel.self) private var app
+    @Environment(SignupStore.self) private var signup
     @Environment(\.openURL) private var openURL
+    /// Company hosting: the company this phone signs in to, and the address typed to find another.
+    @State private var workplace: BackendOrigin?
+    @State private var workplaceAddress = ""
+    @State private var changingWorkplace = false
+    @State private var trial = false
     @State private var employeeId = ""
     @State private var password = ""
     @State private var showPassword = false
@@ -17,7 +23,7 @@ struct SignInView: View {
     @State private var refusals = 0
     @State private var forgot = false
 
-    enum Field: Hashable { case id, password }
+    enum Field: Hashable { case workplace, id, password }
 
     /// What happened (the title), then what to do (the detail), and at most one way on.
     struct Message: Equatable {
@@ -61,6 +67,52 @@ struct SignInView: View {
             }
         }
         .sheet(isPresented: $forgot) { ForgotPasswordView(employeeId: employeeId) }
+        .fullScreenCover(isPresented: $trial, onDismiss: pickUpSignup) { SignupView() }
+        .onAppear(perform: pickUpSignup)
+    }
+
+    /// The chosen workplace, and after a signup whose sign-in didn't finish, the new Owner's ID.
+    private func pickUpSignup() {
+        workplace = app.client.workplace
+        if signup.progress.step == .signIn, let id = signup.progress.ownerId {
+            employeeId = id
+            focus = .password
+            message = Message(text: "Your company is ready", detail: "Sign in with the password you just set.", tone: .done)
+        }
+    }
+
+    private var needsWorkplace: Bool { app.client.usesWorkplaces && (workplace == nil || changingWorkplace) }
+
+    @ViewBuilder private var workplaceField: some View {
+        if app.client.usesWorkplaces {
+            if let workplace, !changingWorkplace {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Workplace").font(NV.Font.meta).foregroundStyle(NV.Color.grey)
+                        Text(verbatim: Workplace.name(workplace)).font(NV.Font.bodyStrong).foregroundStyle(NV.Color.ink)
+                    }
+                    Spacer(minLength: 8)
+                    Button("Change") { workplaceAddress = ""; changingWorkplace = true; focus = .workplace }
+                        .font(NV.Font.bodySmallStrong).frame(minHeight: NV.target)
+                        .accessibilityLabel(Text("Change workplace"))
+                        .accessibilityIdentifier("signIn.changeWorkplace")
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("signIn.workplace")
+            } else {
+                FieldBox(label: "Workplace address", error: fieldError == .workplace ? "Enter your workplace address" : nil) {
+                    TextField("", text: $workplaceAddress)
+                        .textContentType(.organizationName)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .submitLabel(.next)
+                        .focused($focus, equals: .workplace)
+                        .onSubmit { focus = .id }
+                        .accessibilityLabel(Text("Workplace address"))
+                        .accessibilityIdentifier("signIn.workplaceAddress")
+                }
+            }
+        }
     }
 
     private func header(top: CGFloat) -> some View {
@@ -84,6 +136,7 @@ struct SignInView: View {
                     .accessibilityFocused($messageFocused)
                     .transition(reduceMotion ? .opacity : .asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
             }
+            workplaceField
             FieldBox(label: "Employee ID", error: fieldError == .id ? "Enter your Employee ID" : nil) {
                 TextField("", text: $employeeId)
                     .textContentType(.username)
@@ -136,6 +189,12 @@ struct SignInView: View {
                 .font(NV.Font.bodySmallStrong)
                 .frame(minHeight: NV.target)
                 .accessibilityIdentifier("signIn.forgot")
+            if app.client.usesWorkplaces {
+                Button(signup.isUnderway && signup.progress.step != .signIn ? "Continue setting up your company" : "New to NEVORA? Start a free trial") { trial = true }
+                    .font(NV.Font.bodySmallStrong)
+                    .frame(minHeight: NV.target)
+                    .accessibilityIdentifier("signIn.trial")
+            }
             Text("Managers use NEVORA on the web.")
                 .font(NV.Font.meta).foregroundStyle(NV.Color.grey).multilineTextAlignment(.center)
         }
@@ -143,20 +202,32 @@ struct SignInView: View {
     }
 
     private func submit() {
-        fieldError = employeeId.trimmingCharacters(in: .whitespaces).isEmpty ? .id : password.isEmpty ? .password : nil
+        let address = workplaceAddress.trimmingCharacters(in: .whitespaces)
+        fieldError = needsWorkplace && address.isEmpty ? .workplace
+            : employeeId.trimmingCharacters(in: .whitespaces).isEmpty ? .id : password.isEmpty ? .password : nil
         if let fieldError {
             focus = fieldError
-            UIAccessibility.post(notification: .announcement, argument: fieldError == .id ? String(localized: "Enter your Employee ID") : String(localized: "Enter your password"))
+            let words = switch fieldError {
+            case .workplace: String(localized: "Enter your workplace address")
+            case .id: String(localized: "Enter your Employee ID")
+            case .password: String(localized: "Enter your password")
+            }
+            UIAccessibility.post(notification: .announcement, argument: words)
             return
         }
         working = true
         message = nil
         focus = nil
         Task {
+            if needsWorkplace {
+                guard await findWorkplace(address) else { working = false; return }
+            }
             let outcome = await app.signIn(employeeId: employeeId, password: password)
             working = false
             switch outcome {
-            case .signedIn: password = ""
+            case .signedIn:
+                password = ""
+                if signup.progress.step == .signIn { signup.finish() }
             case .invalid: show(Message(text: "Employee ID or password is incorrect.", tone: .stop))
             case .busy: show(Message(text: "Too many attempts", detail: "Try again in 15 minutes, or reset your password.", tone: .wait, webPath: "/forgot-access", webLabel: "Reset password"))
             case .deleting: show(Message(text: "This account is being deleted", detail: "It can’t sign in. For help, email support@thevelani.com with your reference.", tone: .stop))
@@ -165,6 +236,27 @@ struct SignInView: View {
             case nil: show(Message(text: "Sign-in didn’t go through", detail: "Check your connection and try again.", tone: .wait))
             }
         }
+    }
+
+    /// Finds the company by its address and remembers it. Says only whether it exists.
+    private func findWorkplace(_ address: String) async -> Bool {
+        do {
+            switch try await app.client.findWorkplace(address) {
+            case .found(let origin):
+                app.client.setWorkplace(origin)
+                workplace = origin
+                changingWorkplace = false
+                return true
+            case .notFound:
+                fieldError = .workplace
+                show(Message(text: "We couldn’t find that workplace", detail: "Check the address with your Owner and try again.", tone: .stop))
+            case .busy:
+                show(Message(text: "Too many tries for now", detail: "Wait a minute, then try again.", tone: .wait))
+            }
+        } catch {
+            show(Message(text: "Sign-in didn’t go through", detail: "Check your connection and try again.", tone: .wait))
+        }
+        return false
     }
 
     private func show(_ new: Message) {
@@ -176,7 +268,7 @@ struct SignInView: View {
 
     private func openWeb(_ path: String) {
         if path == "/forgot-access" { forgot = true; return }
-        openURL(app.client.origin.endpoint(path))
+        openURL(app.client.webOrigin.endpoint(path))
     }
 }
 

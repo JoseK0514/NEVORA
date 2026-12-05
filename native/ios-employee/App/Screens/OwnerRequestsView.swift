@@ -99,7 +99,7 @@ struct OwnerRequestsView: View {
     }
 
     private var history: some View {
-        Button { openURL(app.client.origin.endpoint("/app/requests/hub")) } label: {
+        Button { openURL(app.client.webOrigin.endpoint("/app/requests/hub")) } label: {
             CardRow(leading: { RowGlyph(name: "requests") }, title: Text("Decided requests"), detail: Text("History and every request on the web"), trailing: {
                 Icon("external", size: 15).foregroundStyle(NV.Color.chevron)
             })

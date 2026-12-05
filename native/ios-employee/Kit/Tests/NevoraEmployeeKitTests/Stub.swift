@@ -2,21 +2,36 @@ import Foundation
 @testable import NevoraEmployeeKit
 
 final class StubTransport: HTTPTransport, @unchecked Sendable {
-    struct Call { let method: String; let path: String; let headers: [String: String]; let body: Data? }
+    struct Call {
+        let method: String; let path: String; let headers: [String: String]; let body: Data?; var host: String = ""
+        var json: [String: Any] { body.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:] }
+    }
     private let lock = NSLock()
     private var routes: [String: (Int, String)] = [:]
+    /// Replies given once each, in order, before the route's standing reply.
+    private var queued: [String: [(Int, String)]] = [:]
+    /// Paths that fail as if the connection dropped, once each.
+    private var drops: [String: Int] = [:]
     private(set) var calls: [Call] = []
     var offline = false
 
     func on(_ method: String, _ path: String, _ status: Int, _ json: String) { lock.withLock { routes["\(method) \(path)"] = (status, json) } }
+    func then(_ method: String, _ path: String, _ status: Int, _ json: String) { lock.withLock { queued["\(method) \(path)", default: []].append((status, json)) } }
+    func drop(_ method: String, _ path: String, times: Int = 1) { lock.withLock { drops["\(method) \(path)"] = times } }
+    func calls(_ path: String) -> [Call] { lock.withLock { calls.filter { $0.path == path } } }
 
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         if offline { throw URLError(.notConnectedToInternet) }
         let key = "\(request.httpMethod ?? "GET") \(request.url!.path)"
-        let (status, json): (Int, String) = lock.withLock {
-            calls.append(Call(method: request.httpMethod ?? "GET", path: request.url!.path, headers: request.allHTTPHeaderFields ?? [:], body: request.httpBody))
+        let reply: (Int, String)? = lock.withLock {
+            let host = (request.url!.host ?? "") + (request.url!.port.map { ":\($0)" } ?? "")
+            calls.append(Call(method: request.httpMethod ?? "GET", path: request.url!.path, headers: request.allHTTPHeaderFields ?? [:], body: request.httpBody, host: host))
+            if let left = drops[key], left > 0 { drops[key] = left - 1; return nil }
+            if var list = queued[key], !list.isEmpty { let first = list.removeFirst(); queued[key] = list; return first }
             return routes[key] ?? (404, #"{"state":"not_found"}"#)
         }
+        guard let reply else { throw URLError(.networkConnectionLost) }
+        let (status, json) = reply
         return (Data(json.utf8), HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!)
     }
 }
