@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
-import { deletionCheckReply, deletionReply, deletionStatus, recoveryBody, resetBody, resetReply } from './account';
+import { deletionCheckReply, deletionReply, deletionStatus, isoInstant, recoveryBody, resetBody, resetReply } from './account';
 
-const open = { reference: 'DEL-ABCDEFGH', status: 'received' as const, confirmedAt: '2026-12-05T05:00:00Z' };
+const open = { reference: 'DEL-ABCDEFGH', status: 'received' as const, confirmedAt: '2026-12-05T05:00:00.000Z' };
 
 describe('native account replies', () => {
   it('accepts only the exact recovery and reset shapes', () => {
@@ -31,5 +31,12 @@ describe('native account replies', () => {
     expect(deletionCheckReply({ outcome: 'found', request: open }).body.request).toEqual(open);
     expect(deletionCheckReply({ outcome: 'none' }).status).toBe(404);
     expect(deletionStatus(null, true)).toEqual({ status: 200, body: { state: 'ready', enabled: true, request: null } });
+  });
+
+  it('turns PostgreSQL timestamp text into ISO 8601 for the app', () => {
+    expect(isoInstant('2026-12-05 05:32:25.222967+00')).toBe('2026-12-05T05:32:25.222Z');
+    expect(isoInstant('2026-12-05 01:32:25-04')).toBe('2026-12-05T05:32:25.000Z');
+    expect(isoInstant('2026-12-05T05:00:00.000Z')).toBe('2026-12-05T05:00:00.000Z');
+    expect(deletionReply({ outcome: 'received', request: { ...open, confirmedAt: '2026-12-05 05:32:25.222967+00' } }).body.request).toEqual({ ...open, confirmedAt: '2026-12-05T05:32:25.222Z' });
   });
 });

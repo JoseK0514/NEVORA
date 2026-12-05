@@ -5,7 +5,13 @@ import type { CheckResult, DeletionRequest, SubmitResult } from '@/lib/account-d
 export type NativeReply = { status: number; body: Record<string, unknown> };
 
 const reply = (status: number, body: Record<string, unknown>): NativeReply => ({ status, body });
-const request = (r: DeletionRequest) => ({ reference: r.reference, status: r.status, confirmedAt: r.confirmedAt });
+/** confirmed_at arrives as PostgreSQL text ("2026-12-05 05:32:25.222967+00"); the app reads ISO 8601. */
+export function isoInstant(value: string): string {
+  const normalized = value.trim().replace(' ', 'T').replace(/([+-]\d{2})$/, '$1:00');
+  const date = new Date(normalized);
+  return Number.isNaN(date.getTime()) ? value : date.toISOString();
+}
+const request = (r: DeletionRequest) => ({ reference: r.reference, status: r.status, confirmedAt: isoInstant(r.confirmedAt) });
 
 /** POST {employeeId, email} and POST {proof, password}: exact keys and sizes, like the web routes. */
 export function recoveryBody(body: unknown): { employeeId: string; email: string } | null {

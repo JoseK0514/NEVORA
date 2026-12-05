@@ -257,4 +257,82 @@ final class FirstFlowUITests: XCTestCase {
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'requests.row.' AND label CONTAINS %@", day)).firstMatch.exists, "The cancelled request left Waiting")
         snapshot("11e-cancelled")
     }
+
+    /// Forgot password with the real recovery email (captured locally by the QA backend), sign in with the new
+    /// password, then Delete my account: a wrong password first, then the real request, then sign-in is refused.
+    /// Needs TEST_RUNNER_NEVORA_MAIL_DIR and a fictional person who may be deleted (default AUDIT-LONG).
+    func test7ForgotPasswordThenDeleteAccount() throws {
+        let mailDir = try XCTUnwrap(env["NEVORA_MAIL_DIR"], "Set TEST_RUNNER_NEVORA_MAIL_DIR")
+        let person = env["NEVORA_DELETE_ID"] ?? "AUDIT-LONG", email = env["NEVORA_DELETE_EMAIL"] ?? "audit-long@example.invalid"
+        let newPassword = "Fict-" + UUID().uuidString
+        let before = Set((try? FileManager.default.contentsOfDirectory(atPath: mailDir)) ?? [])
+        let app = launch(reset: true)
+        XCTAssertTrue(app.buttons["signIn.forgot"].waitForExistence(timeout: 20))
+        app.buttons["signIn.forgot"].tap()
+        let id = app.textFields["forgot.employeeId"]
+        XCTAssertTrue(id.waitForExistence(timeout: 10))
+        id.tap(); id.typeText(person)
+        app.textFields["forgot.email"].tap(); app.textFields["forgot.email"].typeText(email)
+        snapshot("12a-forgot")
+        app.buttons["forgot.send"].tap()
+        let link = app.textFields["forgot.link"]
+        XCTAssertTrue(link.waitForExistence(timeout: 20), "Check your email step")
+        snapshot("12b-check-email")
+
+        var proofLink: String?
+        for _ in 0..<30 where proofLink == nil {
+            let files = Set((try? FileManager.default.contentsOfDirectory(atPath: mailDir)) ?? []).subtracting(before)
+            for file in files.sorted() {
+                let raw = (try? String(contentsOfFile: mailDir + "/" + file, encoding: .utf8)) ?? ""
+                let body = raw.replacingOccurrences(of: "=\r\n", with: "").replacingOccurrences(of: "=\n", with: "").replacingOccurrences(of: "=3D", with: "=")
+                if body.contains(email), let r = body.range(of: #"https?://[^\s"<>]*reset-access#proof=[A-Za-z0-9_.-]+"#, options: .regularExpression) { proofLink = String(body[r]) }
+            }
+            if proofLink == nil { sleep(1) }
+        }
+        let url = try XCTUnwrap(proofLink, "The recovery email arrived")
+        link.tap(); link.typeText(url)
+        app.buttons["forgot.continue"].tap()
+        let password = app.secureTextFields["forgot.password"]
+        XCTAssertTrue(password.waitForExistence(timeout: 10), "New password step")
+        password.tap(); password.typeText(newPassword)
+        app.secureTextFields["forgot.again"].tap(); app.secureTextFields["forgot.again"].typeText(newPassword)
+        snapshot("12c-new-password")
+        app.buttons["forgot.reset"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["shiftChange.sent"].waitForExistence(timeout: 20), "Password changed")
+        snapshot("12d-password-changed")
+        app.buttons["sent.done"].tap()
+
+        let signInId = app.textFields["signIn.employeeId"]
+        XCTAssertTrue(signInId.waitForExistence(timeout: 10))
+        signInId.tap(); signInId.typeText(person)
+        app.secureTextFields["signIn.password"].tap(); app.secureTextFields["signIn.password"].typeText(newPassword)
+        app.buttons["signIn.submit"].tap()
+        XCTAssertTrue(app.tabBars.buttons["More"].waitForExistence(timeout: 30), "Signed in with the new password")
+        app.tabBars.buttons["More"].tap()
+        let delete = app.buttons["more.deleteAccount"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 10))
+        delete.tap()
+        let field = app.secureTextFields["delete.password"]
+        XCTAssertTrue(field.waitForExistence(timeout: 15), "Delete my account loaded")
+        snapshot("13a-delete")
+        field.tap(); field.typeText("not-the-password")
+        app.buttons["delete.submit"].tap()
+        app.buttons.matching(identifier: "Delete my account").allElementsBoundByIndex.last!.tap()
+        XCTAssertTrue(app.staticTexts["That password isn’t right."].waitForExistence(timeout: 15), "Wrong password is refused")
+        snapshot("13b-wrong-password")
+        field.tap(); field.press(forDuration: 1.0)
+        if app.menuItems["Select All"].waitForExistence(timeout: 2) { app.menuItems["Select All"].tap() }
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 20) + newPassword)
+        app.buttons["delete.submit"].tap()
+        app.buttons.matching(identifier: "Delete my account").allElementsBoundByIndex.last!.tap()
+        let received = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'DEL-'")).firstMatch
+        XCTAssertTrue(received.waitForExistence(timeout: 20), "Sign-in shows the deletion reference")
+        snapshot("13c-deletion-received")
+
+        signInId.tap(); signInId.typeText(person)
+        app.secureTextFields["signIn.password"].tap(); app.secureTextFields["signIn.password"].typeText(newPassword)
+        app.buttons["signIn.submit"].tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'being deleted'")).firstMatch.waitForExistence(timeout: 20), "The deleted account can't sign in")
+        snapshot("13d-sign-in-refused")
+    }
 }
