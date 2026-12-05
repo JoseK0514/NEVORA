@@ -35,7 +35,7 @@ await writeFile(join(cluster,'owner'),marker,{mode:0o600});
 const pg=(name,args)=>{const r=spawnSync(join(pgBin,name),args,{encoding:'utf8',timeout:45000});if(r.error||r.status!==0)throw Error(name+': '+(r.error?.message??r.stderr));};
 const port=await new Promise((res,rej)=>{const s=createServer();s.once('error',rej);s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>res(p));});});
 const report={checkpoint,tree:execFileSync('git',['rev-parse','HEAD^{tree}'],{encoding:'utf8'}).trim(),startedAt:new Date().toISOString(),screens:[],errors:[],checks:[],limitations:['Owned local Next/PostgreSQL with fictional data; only DB adapter and generated development type references substituted.','Viewport emulation is not physical iPhone/iPad testing.','Automated axe and keyboard checks do not certify a screen-reader audit.','Route visual inspection is not complete business workflow regression or production verification.']};
-let app,started=false;const browsers=[];
+let app,smtp=null,started=false;const browsers=[];
 let saveChain=Promise.resolve();
 const save=()=>{const snapshot=JSON.stringify(report,null,2);saveChain=saveChain.then(()=>writeFile(join(evidence,'audit.json'),snapshot));return saveChain;};
 const q=(text,values=[])=>app.database.executor.query({text,values});
@@ -69,7 +69,11 @@ try{
  delete process.env.DATABASE_URL;
  process.env.FUEL_TEST_DATABASE_URL=`postgresql://nevora_audit@127.0.0.1:${port}/nevora_exchange_test_audit_${marker.slice(0,12)}`;
  process.env.FUEL_TEST_ALLOW_DESTRUCTIVE_TEARDOWN='yes';process.env.NEVORA_PAYROLL_ENABLED='true';
- app=await createOwnedNextApp(evidence,{releaseProfile,payrollEnabled:true,pinDevTypeReferences:true,clockerPinKey:randomBytes(32).toString('hex'),clockerPunchEnabled:true});
+ // Opt-in (PREVIEW_RECOVERY_CAPTURE=1): recovery emails go to an in-process loopback SMTP sink and are written to
+ // <evidence>/recovery-mail/ as .eml files, so a native or browser reset can be tested end to end. Nothing leaves this machine.
+ if(process.env.PREVIEW_RECOVERY_CAPTURE==='1'){const {createOwnedSmtp}=await import('../../src/test/integration/owned-smtp.ts');const mail=join(evidence,'recovery-mail');await mkdir(mail,{recursive:true});let count=0;
+  smtp=await createOwnedSmtp(body=>{count+=1;void writeFile(join(mail,String(count).padStart(3,'0')+'.eml'),body,{mode:0o600});});report.recoveryCapture=mail;}
+ app=await createOwnedNextApp(evidence,{releaseProfile,payrollEnabled:true,pinDevTypeReferences:true,clockerPinKey:randomBytes(32).toString('hex'),clockerPunchEnabled:true,...(smtp?{recoverySmtpPort:smtp.port}:{})});
  report.sourceManifest=join(app.root,'source-manifest.json');await writeFile(join(evidence,'runtime.json'),JSON.stringify({url:app.url,root:app.root,checkpoint:report.checkpoint},null,2));console.log('READY '+app.url);
  await seedOwnedApp(app.database.executor,{adoptCompanyAccess:false});
  const password=await hashPassword(TEST_PASSWORD);
@@ -126,5 +130,5 @@ try{
  await new Promise(resolveStop=>{process.once('SIGTERM',resolveStop);process.once('SIGINT',resolveStop);});
  report.completedAt=new Date().toISOString();
 }catch(e){report.errors.push(e.stack);console.error('AUDIT ERROR '+e.stack);process.exitCode=1;}
-finally{for(const b of browsers)await b.close().catch(()=>{});if(app){try{await app.close();report.sourceAndMirrorVerified=true;}catch(e){report.errors.push('Close: '+e.message);}}if(started){pg('pg_ctl',['-D',data,'-m','fast','-w','stop']);report.postgresStopped=true;await writeFile(join(evidence,'postgres.log'),await readFile(join(cluster,'postgres.log')));}await save();}
+finally{for(const b of browsers)await b.close().catch(()=>{});if(smtp)await smtp.close().catch(()=>{});if(app){try{await app.close();report.sourceAndMirrorVerified=true;}catch(e){report.errors.push('Close: '+e.message);}}if(started){pg('pg_ctl',['-D',data,'-m','fast','-w','stop']);report.postgresStopped=true;await writeFile(join(evidence,'postgres.log'),await readFile(join(cluster,'postgres.log')));}await save();}
 
