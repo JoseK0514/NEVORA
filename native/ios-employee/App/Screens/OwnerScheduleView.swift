@@ -1,0 +1,670 @@
+import SwiftUI
+import NevoraEmployeeKit
+
+/// The Owner's Schedule (docs/native/ios-app-roadmap.md, Phase 1): the week on glass in the hero (range, ‹ ›, the seven
+/// days), the week's state and its one next step, then the shifts by day, for one day, or by person. Drafts and changes
+/// people haven't seen carry a dashed edge and a word, never colour alone. Every rule stays on the server: the editor
+/// shows the web's conflicts before saving, and each write is checked against the version this screen showed.
+struct OwnerScheduleView: View {
+    let owner: OwnerMe
+    let store: OwnerScheduleStore
+    @Binding var tab: OwnerTab
+    /// A week to open, from a notification.
+    @Binding var openWeek: String?
+    @State private var week: String?
+    @State private var mode: ScheduleMode = .week
+    @State private var day: String?
+    /// nil: every location.
+    @State private var locationId: String?
+    @State private var editor: EditorRequest?
+    @State private var copying = false
+    @State private var reviewing = false
+    @State private var deleting: OwnerShift?
+    @State private var confirmingDelete = false
+    /// A delete asked for from inside the editor, confirmed once the editor has closed.
+    @State private var deleteAfterEditor: OwnerShift?
+    @State private var outcome: Outcome?
+    @State private var turns = 0
+
+    var body: some View {
+        let monday = week ?? store.currentWeek
+        let state: Loadable<OwnerWeek> = monday.map { store.week($0) } ?? .idle
+        HeroScreen(refresh: refresh) {
+            HeroTopBar(initials: initials, openProfile: { tab = .more })
+            HeroTitle(title: Text("Schedule"), sub: state.value.map(summary) ?? Text(verbatim: " ")).padding(.top, 10)
+            if let monday { weekCard(monday, state.value).padding(.top, 16) }
+        } content: {
+            if let monday, let value = state.value {
+                if let error = state.error {
+                    StaleNote(error: error, stale: Text("This week didn’t refresh.")) { await store.load(monday) }
+                }
+                if let outcome { outcomeView(outcome).dropIn().accessibilityIdentifier("owner.schedule.outcome") }
+                statusCard(value).arrive(0)
+                controls(value).arrive(1)
+                Group {
+                    switch mode {
+                    case .week: weekList(value)
+                    case .day: dayCard(value, day: selectedDay(value))
+                    case .people: peopleCard(value)
+                    }
+                }
+                .arrive(2)
+                .id("\(monday)-\(mode)")
+            } else if let monday, let error = state.error {
+                LoadProblem(error: error, failed: Text("The schedule didn’t load.")) { await store.load(monday) }
+            } else if monday == nil, let error = store.firstLoadError {
+                LoadProblem(error: error, failed: Text("The schedule didn’t load.")) { await start() }
+            } else {
+                RowsSkeleton(rows: 2)
+                WeekSkeleton()
+            }
+        }
+        .motion(Motion.arrive, value: outcome)
+        .feedback(.selection, trigger: turns)
+        .feedback(.selection, trigger: mode)
+        .task { await start() }
+        .onChange(of: openWeek, initial: true) { _, target in
+            guard let target, let monday = OwnerScheduleStore.monday(of: target) else { return }
+            openWeek = nil
+            if monday != week { go(to: monday) }
+        }
+        .task(id: week) {
+            guard let week, store.week(week).value == nil else { return }
+            await store.load(week)
+        }
+        .sheet(item: $editor, onDismiss: {
+            store.discardDraft()
+            if let shift = deleteAfterEditor { deleteAfterEditor = nil; deleting = shift; confirmingDelete = true }
+        }) { request in
+            if let monday, let value = store.week(monday).value {
+                ShiftEditorSheet(request: request, week: value, store: store, report: { outcome = $0 },
+                                 delete: { deleteAfterEditor = $0 })
+            }
+        }
+        .sheet(isPresented: $copying) {
+            if let monday { CopyWeekSheet(weekStart: monday, store: store, report: { outcome = $0 }) }
+        }
+        .sheet(isPresented: $reviewing) {
+            if let monday { PublishReviewSheet(weekStart: monday, store: store, report: { outcome = $0 }) }
+        }
+        .confirmation(Text("Delete this shift?"), isPresented: $confirmingDelete) {
+            Button("Delete shift", role: .destructive) { if let shift = deleting { Task { await delete(shift) } } }
+            Button("Keep the shift", role: .cancel) { deleting = nil }
+        } message: {
+            if deleting?.state == .draft {
+                Text("No one has seen this draft.")
+            } else {
+                Text("People keep seeing this shift until you publish the week.")
+            }
+        }
+    }
+
+    // MARK: Loading and navigation
+
+    private func start() async {
+        if week == nil { week = await store.loadCurrent() }
+    }
+
+    private func refresh() async {
+        if let monday = week ?? store.currentWeek { await store.load(monday) } else { await start() }
+    }
+
+    private func go(to target: String?) {
+        guard let target else { return }
+        withMotion(Motion.page) { week = target; outcome = nil; day = nil }
+        turns += 1
+        UIAccessibility.post(notification: .pageScrolled, argument: Format.weekRange(target))
+    }
+
+    private func selectedDay(_ value: OwnerWeek) -> String {
+        if let day, CalendarMath.weekDates(value.weekStart).contains(day) { return day }
+        return CalendarMath.weekDates(value.weekStart).contains(value.today) ? value.today : value.weekStart
+    }
+
+    private var initials: String { "\(owner.employee.firstName.prefix(1))\(owner.employee.lastName.prefix(1))".uppercased() }
+
+    private func visibleShifts(_ value: OwnerWeek) -> [OwnerShift] {
+        value.shifts(at: locationId).sorted { ($0.date, $0.startTime, $0.employeeName) < ($1.date, $1.startTime, $1.employeeName) }
+    }
+
+    private func summary(_ value: OwnerWeek) -> Text {
+        let shifts = visibleShifts(value)
+        let hours = Format.hours(minutes: shifts.reduce(0) { $0 + $1.minutes })
+        return shifts.count == 1 ? Text("1 shift · \(hours) h") : Text("\(shifts.count) shifts · \(hours) h")
+    }
+
+    // MARK: Hero
+
+    private func weekCard(_ monday: String, _ value: OwnerWeek?) -> some View {
+        let current = store.currentWeek
+        return VStack(spacing: 6) {
+            HStack(spacing: 4) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(verbatim: Format.weekRange(monday)).font(NV.Font.inter(15.5, .bold, relativeTo: .headline))
+                        .foregroundStyle(.white).monospacedDigit()
+                    if monday == current {
+                        Text("This week").font(NV.Font.inter(12.5, .semibold, relativeTo: .caption)).foregroundStyle(.white)
+                    } else if let current {
+                        Button { go(to: current) } label: {
+                            HStack(spacing: 3) { Text("Back to this week"); Icon("caretRight", size: 11) }
+                                .frame(minHeight: 28).contentShape(Rectangle())
+                        }
+                        .font(NV.Font.inter(12.5, .semibold, relativeTo: .caption)).foregroundStyle(.white)
+                        .accessibilityIdentifier("owner.schedule.thisWeek")
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 8)
+                pageButton("caretLeft", label: "Previous week", id: "owner.schedule.previous") { go(to: CalendarMath.addWeeks(-1, to: monday)) }
+                pageButton("caretRight", label: "Next week", id: "owner.schedule.next") { go(to: CalendarMath.addWeeks(1, to: monday)) }
+            }
+            .padding(.leading, 8)
+            OwnerDayStrip(weekStart: monday, week: value, locationId: locationId,
+                          selected: mode == .day ? value.map(selectedDay) : nil) { picked in
+                withMotion(Motion.swap) { mode = .day; day = picked }
+            }
+        }
+        .padding(.horizontal, 8).padding(.vertical, 10)
+        .heroGlass(RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+
+    private func pageButton(_ icon: String, label: LocalizedStringKey, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Icon(icon, size: 16).foregroundStyle(.white)
+                .frame(width: 34, height: 34).background(Circle().fill(Color.white.opacity(0.12)))
+                .frame(width: NV.target, height: NV.target).contentShape(Rectangle())
+        }
+        .buttonStyle(PressableStyle())
+        .accessibilityLabel(Text(label))
+        .accessibilityIdentifier(id)
+    }
+
+    // MARK: The week's state and its next step
+
+    @ViewBuilder private func statusCard(_ value: OwnerWeek) -> some View {
+        let busy = store.writing != nil
+        if value.isEmpty {
+            VStack(alignment: .leading, spacing: 14) {
+                Note(tone: .info, glyph: "calendar", title: Text("Nothing is scheduled this week"),
+                     detail: Text("Start from last week’s shifts, or add shifts one at a time."))
+                VStack(spacing: 10) {
+                    Button { copying = true } label: { HStack(spacing: 8) { Icon("swap", size: 18); Text("Copy last week") } }
+                        .buttonStyle(PrimaryButtonStyle())
+                        .disabled(busy)
+                        .accessibilityIdentifier("owner.schedule.copy")
+                    Button { editor = EditorRequest(.add(date: mode == .day ? selectedDay(value) : nil, locationId: locationId)) } label: {
+                        HStack(spacing: 8) { Icon("plus", size: 18); Text("Add shift") }
+                    }
+                    .buttonStyle(SecondaryButtonStyle())
+                    .disabled(busy)
+                    .accessibilityIdentifier("owner.schedule.addEmpty")
+                }
+            }
+            .card(padding: 18)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("owner.schedule.status")
+        } else if value.publish.needed {
+            let held = value.publish.heldChanges
+            VStack(alignment: .leading, spacing: 14) {
+                if value.publish.draftLocations > 0 {
+                    Note(tone: .warning, glyph: "eyeSlash", title: Text("This week is a draft"),
+                         detail: Text("People don’t see draft shifts until you publish."))
+                } else {
+                    Note(tone: .warning, glyph: "eyeSlash",
+                         title: held == 1 ? Text("1 change isn’t published") : Text("\(held) changes aren’t published"),
+                         detail: Text("People still see the schedule you published last."))
+                }
+                VStack(spacing: 10) {
+                    Button { reviewing = true } label: { Text("Review and publish") }
+                        .buttonStyle(PrimaryButtonStyle())
+                        .disabled(busy)
+                        .accessibilityIdentifier("owner.schedule.review")
+                    if value.publish.draftLocations > 0 {
+                        Button { copying = true } label: { Text("Copy last week") }
+                            .buttonStyle(QuietButtonStyle())
+                            .disabled(busy)
+                            .accessibilityIdentifier("owner.schedule.copy")
+                    }
+                }
+            }
+            .card(padding: 18)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("owner.schedule.status")
+        } else {
+            Notice(tone: .success, icon: "checkCircle", text: Text("Published. Everyone on the schedule sees this week."))
+                .padding(.horizontal, 6)
+                .accessibilityIdentifier("owner.schedule.status")
+        }
+    }
+
+    @ViewBuilder private func outcomeView(_ outcome: Outcome) -> some View {
+        switch outcome {
+        case .done(let text): StatePanel(tone: .success, title: Text(verbatim: text))
+        case .problem(let problem): ProblemNote(problem: problem)
+        }
+    }
+
+    // MARK: Controls
+
+    private func controls(_ value: OwnerWeek) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ModePicker(mode: $mode)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { locationMenu(value); Spacer(minLength: 0); addButton(value) }
+                VStack(alignment: .leading, spacing: 10) { locationMenu(value); addButton(value) }
+            }
+        }
+        .card(padding: 14)
+        .accessibilityElement(children: .contain)
+    }
+
+    @ViewBuilder private func locationMenu(_ value: OwnerWeek) -> some View {
+        if value.locations.count > 1 {
+            Menu {
+                Picker(selection: $locationId) {
+                    Text("All locations").tag(String?.none)
+                    ForEach(value.locations) { location in Text(verbatim: location.name).tag(Optional(location.id)) }
+                } label: { EmptyView() }
+            } label: {
+                HStack(spacing: 6) {
+                    Icon("location", size: 16)
+                    Text(verbatim: locationId.flatMap { value.location($0)?.name } ?? String(localized: "All locations"))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Icon("caretDown", size: 12)
+                }
+                .font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.ink)
+                .padding(.horizontal, 14).frame(minHeight: NV.target)
+                .background(Capsule().fill(NV.Color.quiet))
+            }
+            .accessibilityLabel(Text("Location"))
+            .accessibilityValue(Text(verbatim: locationId.flatMap { value.location($0)?.name } ?? String(localized: "All locations")))
+            .accessibilityIdentifier("owner.schedule.location")
+        } else if let only = value.locations.first {
+            HStack(spacing: 6) {
+                Icon("location", size: 16).foregroundStyle(NV.Color.grey)
+                Text(verbatim: only.name).font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.ink2)
+            }
+            .frame(minHeight: NV.target)
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    private func addButton(_ value: OwnerWeek) -> some View {
+        Button { editor = EditorRequest(.add(date: mode == .day ? selectedDay(value) : nil, locationId: locationId)) } label: {
+            HStack(spacing: 6) { Icon("plus", size: 16); Text("Add shift") }
+        }
+        .buttonStyle(SurfaceButtonStyle(compact: true, tint: NV.Color.teal))
+        .disabled(store.writing != nil)
+        .accessibilityIdentifier("owner.schedule.add")
+    }
+
+    // MARK: Week, Day and People
+
+    private func weekList(_ value: OwnerWeek) -> some View {
+        let shifts = visibleShifts(value)
+        let removed = value.removed.filter { locationId == nil || $0.locationId == locationId }
+        return VStack(alignment: .leading, spacing: 0) {
+            CardHeader(title: Text("Week of \(Format.weekRange(value.weekStart))"))
+            ForEach(Array(CalendarMath.weekDates(value.weekStart).enumerated()), id: \.element) { index, date in
+                if index > 0 { RowDivider() }
+                DaySection(date: date, today: date == value.today) {
+                    let onDay = shifts.filter { $0.date == date }
+                    let gone = removed.filter { $0.date == date }
+                    if onDay.isEmpty && gone.isEmpty {
+                        Text("No shifts").font(NV.Font.body).foregroundStyle(NV.Color.grey).frame(minHeight: 40)
+                    }
+                    ForEach(onDay) { shift in shiftButton(shift, value: value, who: true) }
+                    ForEach(Array(gone.enumerated()), id: \.offset) { _, shift in RemovedRow(shift: shift, who: true) }
+                }
+            }
+            Spacer().frame(height: 6)
+        }
+        .card(padding: 0)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("owner.schedule.week")
+    }
+
+    private func dayCard(_ value: OwnerWeek, day: String) -> some View {
+        let shifts = visibleShifts(value).filter { $0.date == day }
+        let gone = value.removed.filter { $0.date == day && (locationId == nil || $0.locationId == locationId) }
+        return VStack(alignment: .leading, spacing: 0) {
+            CardHeader(title: Text(verbatim: Format.longDay(day))) { CountPill(count: shifts.count) }
+            VStack(alignment: .leading, spacing: 8) {
+                if shifts.isEmpty && gone.isEmpty {
+                    Text("No shifts on this day.").font(NV.Font.body).foregroundStyle(NV.Color.grey).padding(.vertical, 6)
+                }
+                ForEach(shifts) { shift in shiftButton(shift, value: value, who: true) }
+                ForEach(Array(gone.enumerated()), id: \.offset) { _, shift in RemovedRow(shift: shift, who: true) }
+            }
+            .padding(.horizontal, 12).padding(.bottom, 14)
+        }
+        .card(padding: 0)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("owner.schedule.day")
+    }
+
+    private func peopleCard(_ value: OwnerWeek) -> some View {
+        let shifts = visibleShifts(value)
+        let people = value.people.filter { person in locationId.map { person.locationIds.contains($0) } ?? true || shifts.contains { $0.employeeId == person.id } }
+        return VStack(alignment: .leading, spacing: 0) {
+            CardHeader(title: Text("People")) { CountPill(count: people.count) }
+            if people.isEmpty {
+                Text("No one works at this location yet.").font(NV.Font.body).foregroundStyle(NV.Color.grey)
+                    .padding(.horizontal, NV.Space.inset).padding(.bottom, 16)
+            }
+            ForEach(Array(people.enumerated()), id: \.element.id) { index, person in
+                if index > 0 { RowDivider() }
+                let theirs = shifts.filter { $0.employeeId == person.id }
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(verbatim: person.name).font(NV.Font.rowTitle).foregroundStyle(NV.Color.ink)
+                        Spacer(minLength: 8)
+                        Text("\(Format.hours(minutes: theirs.reduce(0) { $0 + $1.minutes })) h")
+                            .font(NV.Font.metaStrong).foregroundStyle(NV.Color.grey).monospacedDigit()
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(.isHeader)
+                    if theirs.isEmpty {
+                        Text("No shifts this week").font(NV.Font.meta).foregroundStyle(NV.Color.grey)
+                    }
+                    ForEach(theirs) { shift in shiftButton(shift, value: value, who: false) }
+                    ForEach(Array(value.removed.filter { $0.employeeId == person.id && (locationId == nil || $0.locationId == locationId) }.enumerated()), id: \.offset) { _, shift in
+                        RemovedRow(shift: shift, who: false)
+                    }
+                }
+                .padding(.horizontal, 12).padding(.vertical, 12)
+            }
+        }
+        .card(padding: 0)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("owner.schedule.people")
+    }
+
+    /// A shift: a tap edits it; a long press offers Edit, Duplicate, Move and Delete, which are also named actions for
+    /// VoiceOver and Voice Control.
+    private func shiftButton(_ shift: OwnerShift, value: OwnerWeek, who: Bool) -> some View {
+        let location = value.locations.count > 1 ? value.location(shift.locationId)?.shortName : nil
+        let deletingThis = store.writing == .deleting(shift.id)
+        return Button { editor = EditorRequest(.edit(shift)) } label: {
+            OwnerShiftRow(shift: shift, who: who, location: location, busy: deletingThis)
+        }
+        .buttonStyle(PressableStyle())
+        .disabled(store.writing != nil)
+        .contextMenu {
+            Button { editor = EditorRequest(.edit(shift)) } label: { Label { Text("Edit") } icon: { Image("Icons/fixTime") } }
+            Button { editor = EditorRequest(.duplicate(shift)) } label: { Label { Text("Duplicate") } icon: { Image("Icons/plus") } }
+            Button { editor = EditorRequest(.move(shift)) } label: { Label { Text("Move") } icon: { Image("Icons/calendar") } }
+            Button(role: .destructive) { deleting = shift; confirmingDelete = true } label: { Label { Text("Delete") } icon: { Image("Icons/trash") } }
+        }
+        .accessibilityAction(named: Text("Duplicate")) { editor = EditorRequest(.duplicate(shift)) }
+        .accessibilityAction(named: Text("Move")) { editor = EditorRequest(.move(shift)) }
+        .accessibilityAction(named: Text("Delete")) { deleting = shift; confirmingDelete = true }
+        .accessibilityHint(Text("Opens the shift to edit it"))
+        .accessibilityIdentifier("owner.schedule.shift.\(shift.id)")
+    }
+
+    private func delete(_ shift: OwnerShift) async {
+        guard let monday = week ?? store.currentWeek else { return }
+        deleting = nil
+        let wasDraft = shift.state == .draft
+        switch await store.delete(shift, week: monday) {
+        case .success(.saved):
+            withMotion { outcome = .done(wasDraft ? String(localized: "Shift deleted.") : String(localized: "Shift removed. People see it gone after you publish.")) }
+        case .success(.changed):
+            withMotion { outcome = .problem(.refused(String(localized: "Someone changed this shift since it loaded. Nothing was deleted. Here’s the latest."))) }
+        case .success(.refused(let reason)):
+            withMotion { outcome = .problem(.refused(ShiftWords.reason(reason))) }
+        case .success(.unknown):
+            withMotion { outcome = .problem(.unconfirmed(String(localized: "We couldn’t confirm the delete. Pull to refresh to see if the shift is gone."))) }
+        case .failure(let error):
+            withMotion { outcome = .problem(ShiftWords.writeProblem(error, nothing: String(localized: "Nothing was deleted."))) }
+        }
+    }
+}
+
+// MARK: - Parts
+
+enum ScheduleMode: Hashable, CaseIterable { case day, week, people }
+
+/// What a write left on the screen: one calm line saying what happened.
+enum Outcome: Equatable {
+    case done(String)
+    case problem(Problem)
+}
+
+/// What the editor opens for.
+struct EditorRequest: Identifiable {
+    enum Kind { case add(date: String?, locationId: String?), edit(OwnerShift), duplicate(OwnerShift), move(OwnerShift) }
+    let id = UUID()
+    let kind: Kind
+    init(_ kind: Kind) { self.kind = kind }
+}
+
+/// Day, Week, People. Three words in a row; one under another when they don't fit.
+struct ModePicker: View {
+    @Binding var mode: ScheduleMode
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 4) { segments }
+            VStack(spacing: 4) { segments }
+        }
+        .padding(4)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(NV.Color.quiet))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text("View"))
+    }
+
+    @ViewBuilder private var segments: some View {
+        segment(.day, "Day", id: "owner.schedule.mode.day")
+        segment(.week, "Week", id: "owner.schedule.mode.week")
+        segment(.people, "People", id: "owner.schedule.mode.people")
+    }
+
+    private func segment(_ value: ScheduleMode, _ title: LocalizedStringKey, id: String) -> some View {
+        let on = mode == value
+        return Button { withMotion(Motion.swap) { mode = value } } label: {
+            Text(title).font(NV.Font.bodySmallStrong).foregroundStyle(on ? NV.Color.ink : NV.Color.ink2)
+                .lineLimit(1).fixedSize()
+                .padding(.horizontal, 12)
+                .frame(maxWidth: .infinity, minHeight: 40)
+                .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(on ? Color.white : .clear)
+                    .shadow(color: NV.Color.shadow.opacity(on ? 0.10 : 0), radius: 3, y: 1))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(BareButtonStyle())
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityIdentifier(id)
+    }
+}
+
+/// The seven days on glass. A dot marks a day with shifts; the chosen day (in Day view) is the white chip. Each day is
+/// a button that opens it in Day view.
+struct OwnerDayStrip: View {
+    let weekStart: String
+    let week: OwnerWeek?
+    let locationId: String?
+    let selected: String?
+    let pick: (String) -> Void
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(CalendarMath.weekDates(weekStart), id: \.self) { day in
+                let count = week?.shifts(at: locationId).filter { $0.date == day }.count ?? 0
+                let on = day == selected
+                let today = day == week?.today
+                Button { pick(day) } label: {
+                    VStack(spacing: 3) {
+                        Text(verbatim: Format.weekday(day, style: .abbreviated)).font(NV.Font.inter(12, .medium, relativeTo: .caption))
+                            .foregroundStyle(on ? NV.Color.teal : .white)
+                        Text(verbatim: Format.dayNumber(day)).font(NV.Font.inter(17, today ? .heavy : .semibold, relativeTo: .body)).monospacedDigit()
+                            .foregroundStyle(on ? Color(hex: 0x0B3B38) : .white)
+                            .underline(today && !on, color: .white)
+                        Circle().fill(count > 0 ? (on ? NV.Color.teal : Color.white.opacity(0.7)) : .clear).frame(width: 5, height: 5)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: NV.target).padding(.vertical, 4)
+                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(on ? Color.white : .clear))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(PressableStyle())
+                .accessibilityLabel(Text(verbatim: Format.longDay(day)))
+                .accessibilityValue(dayValue(count: count, today: today))
+                .accessibilityAddTraits(on ? .isSelected : [])
+                .accessibilityIdentifier("owner.schedule.day.\(day)")
+            }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // Seven columns; the lists below carry the same days at any size.
+    }
+
+    private func dayValue(count: Int, today: Bool) -> Text {
+        let shifts = count == 1 ? Text("1 shift") : Text("\(count) shifts")
+        return today ? Text("Today") + Text(verbatim: ", ") + shifts : shifts
+    }
+}
+
+/// A day in the week list: its key on the left, its shifts beside it; the key goes above at the largest text sizes.
+struct DaySection<Content: View>: View {
+    let date: String
+    let today: Bool
+    @ViewBuilder var content: Content
+    @Environment(\.dynamicTypeSize) private var typeSize
+    var body: some View {
+        (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))) {
+            DayKey(day: date, today: today).padding(.top, 8)
+            VStack(alignment: .leading, spacing: 8) { content }.frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, 12).padding(.vertical, 10)
+    }
+}
+
+/// One shift. A draft or a change people haven't seen has a dashed edge and says so in words.
+struct OwnerShiftRow: View {
+    let shift: OwnerShift
+    /// Show the person (Week and Day); People view shows the day instead.
+    let who: Bool
+    let location: String?
+    var busy = false
+
+    var body: some View {
+        let pending = shift.state != .published
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(verbatim: who ? Format.timeRange(shift.startTime, shift.endTime)
+                                   : "\(Format.weekday(shift.date, style: .abbreviated)) \(Format.timeRange(shift.startTime, shift.endTime))")
+                    .font(NV.Font.rowTitle).foregroundStyle(NV.Color.ink).monospacedDigit()
+                    .strikethrough(shift.calledOut, color: NV.Color.grey)
+                if who { Text(verbatim: shift.employeeName).font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.ink2) }
+                let detail = Dotted.join([shift.positionName, location])
+                if !detail.isEmpty { Text(verbatim: detail).font(NV.Font.meta).foregroundStyle(NV.Color.grey) }
+                chips
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if busy { ProgressView().controlSize(.small).tint(NV.Color.ink2) }
+            else { Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron) }
+        }
+        .padding(.horizontal, 12).padding(.vertical, 10)
+        .frame(minHeight: NV.touch)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(pending ? Color.white : NV.Color.canvas.opacity(0.6)))
+        .overlay {
+            if pending {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(shift.state == .draft ? NV.Color.fieldEdge : NV.Color.amber,
+                                  style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
+            }
+        }
+        .opacity(busy ? 0.6 : 1)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var chips: some View {
+        let words = chipWords
+        if !words.isEmpty {
+            HStack(spacing: 12) {
+                ForEach(Array(words.enumerated()), id: \.offset) { _, chip in StatusChip(text: chip.0, tone: chip.1) }
+            }
+            .padding(.top, 2)
+        }
+    }
+
+    private var chipWords: [(LocalizedStringKey, StatusChip.Tone)] {
+        var words: [(LocalizedStringKey, StatusChip.Tone)] = []
+        switch shift.state {
+        case .draft: words.append(("Draft", .info))
+        case .changed: words.append(("Changed", .wait))
+        case .published: break
+        }
+        if shift.isLead { words.append(("Lead", .done)) }
+        if shift.calledOut { words.append(("Approved: can’t work", .stop)) }
+        return words
+    }
+}
+
+/// A shift removed from a published week: people see it gone once the week is published again.
+struct RemovedRow: View {
+    let shift: RemovedShift
+    let who: Bool
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(verbatim: who ? Format.timeRange(shift.startTime, shift.endTime)
+                               : "\(Format.weekday(shift.date, style: .abbreviated)) \(Format.timeRange(shift.startTime, shift.endTime))")
+                .font(NV.Font.rowTitle).foregroundStyle(NV.Color.grey).monospacedDigit()
+                .strikethrough(true, color: NV.Color.grey)
+            if who { Text(verbatim: shift.employeeName).font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.grey) }
+            StatusChip(text: "Removed, not published yet", tone: .wait).padding(.top, 2)
+        }
+        .padding(.horizontal, 12).padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(NV.Color.amber, style: StrokeStyle(lineWidth: 1.5, dash: [6, 4])))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: - Words for the web's codes
+
+/// The web's reason codes in plain words (src/components/copy-receipt-copy.ts, with the Owner's write reasons).
+enum ShiftWords {
+    static func reason(_ code: String) -> String {
+        switch code {
+        case "SHIFT_OVERLAP": String(localized: "Overlaps another shift")
+        case "MULTIPLE_SHIFTS_SAME_DAY": String(localized: "Already has a shift that day")
+        case "APPROVED_TIME_OFF": String(localized: "Approved time off")
+        case "AVAILABILITY_HOURS_MISSING": String(localized: "No working hours on file")
+        case "OUTSIDE_AVAILABILITY": String(localized: "Outside their availability")
+        case "WEEKLY_AVAILABILITY_CONFLICT": String(localized: "Conflicts with an availability change")
+        case "AGREED_RESTRICTION": String(localized: "Conflicts with an agreed restriction")
+        case "MAX_WEEKLY_HOURS": String(localized: "Over their weekly hours limit")
+        case "MAX_DAILY_HOURS": String(localized: "Over the daily hours limit")
+        case "MAX_SHIFT_HOURS": String(localized: "Longer than the shift length limit")
+        case "MIN_REST": String(localized: "Not enough rest between shifts")
+        case "BREAK_REQUIREMENT": String(localized: "Missing a required break")
+        case "EMPLOYEE_INACTIVE": String(localized: "The person isn’t active")
+        case "LOCATION_INACTIVE": String(localized: "The location isn’t active")
+        case "LOCATION_NOT_ELIGIBLE": String(localized: "Not set up for this location")
+        case "POSITION_INELIGIBLE": String(localized: "Not qualified for the position")
+        case "POSITION_INACTIVE": String(localized: "The position isn’t active")
+        case "ROLE_INELIGIBLE": String(localized: "Their role can’t take this shift")
+        case "LEAD_REQUIREMENT": String(localized: "Needs a qualified lead")
+        case "RULE_UNVERIFIABLE": String(localized: "A scheduling rule couldn’t be checked")
+        case "AVAILABILITY_NOT_SUBMITTED": String(localized: "Availability not confirmed")
+        case "TARGET_HOURS_EXCEEDED": String(localized: "Goes over their weekly target")
+        case "PREFERENCE_NOT_MET": String(localized: "Outside their preferred hours")
+        case "PROJECTED_OVERTIME_REVIEW": String(localized: "May go into overtime")
+        case "INVALID_LOCAL_TIME", "INVALID_SHIFT_TIMES": String(localized: "The time doesn’t exist that day (clock change)")
+        case "EMPLOYEE_NOT_FOUND", "ASSIGNMENT_UNAVAILABLE": String(localized: "The person or location isn’t available anymore")
+        case "EMPLOYEE_UNAVAILABLE": String(localized: "Open shifts aren’t copied")
+        case "DESTINATION_ARCHIVED": String(localized: "This location’s week is archived. Choose another week.")
+        case "MOVE_NEEDS_PUBLICATION": String(localized: "Publish this week before moving a shift to another location.")
+        case "SHIFT_HAS_EXCHANGE_HISTORY": String(localized: "This shift was part of a swap or a pickup, so it stays. Change it instead.")
+        case "NOTHING_TO_PUBLISH": String(localized: "There’s nothing new to publish.")
+        case "OPEN_SHIFT_CONFIRMATION": String(localized: "An open shift needs your confirmation on the web before this week can be published.")
+        case "INVALID_SHIFT": String(localized: "This shift can’t be saved as it is. Check the day and times.")
+        default: String(localized: "Didn’t pass the schedule checks")
+        }
+    }
+
+    /// A write that failed before the server answered.
+    static func writeProblem(_ error: APIError, nothing: String) -> Problem {
+        if error == .offline { return .offline(String(localized: "You’re offline. \(nothing) Connect, then try again.")) }
+        return .unavailable(String(localized: "NEVORA couldn’t do this right now. \(nothing) Try again in a moment."))
+    }
+}

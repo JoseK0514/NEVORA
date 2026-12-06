@@ -1,9 +1,9 @@
 import SwiftUI
 import NevoraEmployeeKit
 
-enum OwnerTab: Hashable, CaseIterable { case home, requests, more }
+enum OwnerTab: Hashable, CaseIterable { case home, schedule, requests, more }
 
-/// Owner tabs: Home (Today and Team), Requests and More. Building the schedule stays on NEVORA on the web for now.
+/// Owner tabs: Home (Today and Team), Schedule (build and publish the week), Requests and More.
 struct OwnerTabs: View {
     let owner: OwnerMe
     @Environment(AppModel.self) private var app
@@ -11,6 +11,9 @@ struct OwnerTabs: View {
     @State private var store: OwnerStore?
     @State private var team: TeamStore?
     @State private var inbox: InboxStore?
+    @State private var schedule: OwnerScheduleStore?
+    /// A week a notification asked to open.
+    @State private var openWeek: String?
     @State private var showingInbox = false
     @State private var turn = PageTurn()
 
@@ -19,6 +22,9 @@ struct OwnerTabs: View {
             NavigationStack { if let store, let team, let inbox { OwnerHomeView(owner: owner, store: store, team: team, tab: $tab, inbox: inbox, openInbox: { showingInbox = true }) } }
                 .tabItem { tabLabel("Home", icon: "house", selected: tab == .home) }
                 .tag(OwnerTab.home)
+            NavigationStack { if let schedule { OwnerScheduleView(owner: owner, store: schedule, tab: $tab, openWeek: $openWeek) } }
+                .tabItem { tabLabel("Schedule", icon: "calendar", selected: tab == .schedule) }
+                .tag(OwnerTab.schedule)
             NavigationStack { if let store { OwnerRequestsView(store: store) } }
                 .tabItem { tabLabel("Requests", icon: "requests", selected: tab == .requests) }
                 .badge(store?.requests.value?.waitingCount ?? 0)
@@ -31,6 +37,7 @@ struct OwnerTabs: View {
             if store == nil { store = OwnerStore(app: app) }
             if team == nil { team = TeamStore(app: app) }
             if inbox == nil { inbox = InboxStore(app: app, owner: true) }
+            if schedule == nil { schedule = OwnerScheduleStore(app: app) }
         }
         .sheet(isPresented: $showingInbox) {
             if let inbox {
@@ -38,7 +45,8 @@ struct OwnerTabs: View {
                     switch destination {
                     case .requests: tab = .requests
                     case .home: tab = .home
-                    case .schedule, .availability, .none: break
+                    case .schedule(let week): openWeek = week; tab = .schedule
+                    case .availability, .none: break
                     }
                 }
             }
@@ -56,7 +64,7 @@ struct OwnerTabs: View {
 }
 
 /// Owner Home: Today at a glance (who is working, who missed a clock-in, what waits on you), then the company and its
-/// Team, and the schedule, which stays on NEVORA on the web for now. Today is read-only; punches stay on the Clocker.
+/// Team. The schedule has its own tab. Today is read-only; punches stay on the Clocker.
 struct OwnerHomeView: View {
     let owner: OwnerMe
     let store: OwnerStore
@@ -83,7 +91,6 @@ struct OwnerHomeView: View {
             today.arrive(1)
             PushPrompt(owner: true).arrive(2)
             company.arrive(2)
-            manage.arrive(3)
         }
         .task { await refresh(initial: true) }
         .navigationDestination(for: TeamRoute.self) { route in
@@ -249,17 +256,6 @@ struct OwnerHomeView: View {
         .card(padding: 18)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("owner.firstStep")
-    }
-
-    private var manage: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            CardHeader(title: Text("On the web"))
-            Text("For now, build and publish the schedule on the web. It opens in Safari.")
-                .font(NV.Font.bodySmall).foregroundStyle(NV.Color.grey)
-                .padding(.horizontal, NV.Space.inset).padding(.bottom, 6)
-            webRow("Schedule", detail: "Build and publish the week", icon: "calendar", path: "/app/schedule", id: "owner.web.schedule")
-        }
-        .card(padding: 0)
     }
 
     private func webRow(_ title: LocalizedStringKey, detail: LocalizedStringKey, icon: String, path: String, id: String) -> some View {

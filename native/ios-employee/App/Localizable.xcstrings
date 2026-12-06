@@ -91,6 +91,16 @@
         }
       }
     },
+    "%@ h · ends the next day": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ h · termina al día siguiente"
+          }
+        }
+      }
+    },
     "%@ has another Owner now, so you can delete your own account.": {
       "localizations": {
         "es": {
@@ -267,6 +277,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld empleados activos. Tú no cuentas."
+          }
+        }
+      }
+    },
+    "%lld changes aren’t published": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld cambios sin publicar"
           }
         }
       }
@@ -471,12 +491,62 @@
         }
       }
     },
+    "%lld people": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld personas"
+          }
+        }
+      }
+    },
+    "%lld people over their weekly target": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld personas pasan de su meta semanal"
+          }
+        }
+      }
+    },
+    "%lld people see changes in their schedule when you publish.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld personas verán cambios en su horario cuando publiques."
+          }
+        }
+      }
+    },
+    "%lld people under their weekly target": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld personas por debajo de su meta semanal"
+          }
+        }
+      }
+    },
     "%lld shifts": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "%lld turnos"
+          }
+        }
+      }
+    },
+    "%lld shifts are already in this week and aren’t copied again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld turnos ya están en esta semana y no se copian otra vez."
           }
         }
       }
@@ -537,6 +607,26 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "%lld times without a lead": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld momentos sin líder"
+          }
+        }
+      }
+    },
+    "%lld times without enough people": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld momentos sin suficiente personal"
           }
         }
       }
@@ -631,6 +721,16 @@
         }
       }
     },
+    "1 change isn’t published": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 cambio sin publicar"
+          }
+        }
+      }
+    },
     "1 fix is waiting for review.": {
       "localizations": {
         "es": {
@@ -661,6 +761,46 @@
         }
       }
     },
+    "1 person": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 persona"
+          }
+        }
+      }
+    },
+    "1 person over their weekly target": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 persona pasa de su meta semanal"
+          }
+        }
+      }
+    },
+    "1 person sees changes in their schedule when you publish.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 persona verá cambios en su horario cuando publiques."
+          }
+        }
+      }
+    },
+    "1 person under their weekly target": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 persona por debajo de su meta semanal"
+          }
+        }
+      }
+    },
     "1 shift": {
       "localizations": {
         "es": {
@@ -671,12 +811,42 @@
         }
       }
     },
+    "1 shift is already in this week and isn’t copied again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 turno ya está en esta semana y no se copia otra vez."
+          }
+        }
+      }
+    },
     "1 shift · %@ h": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "1 turno · %@ h"
+          }
+        }
+      }
+    },
+    "1 time without a lead": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 momento sin líder"
+          }
+        }
+      }
+    },
+    "1 time without enough people": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 momento sin suficiente personal"
           }
         }
       }
@@ -767,6 +937,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hay una foto de ponche por revisar"
+          }
+        }
+      }
+    },
+    "A scheduling rule couldn’t be checked": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos verificar una regla del horario"
           }
         }
       }
@@ -991,6 +1171,16 @@
         }
       }
     },
+    "Add shift": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir turno"
+          }
+        }
+      }
+    },
     "Add the people who work for you. Then you can schedule them, and they sign in here with their own Employee ID.": {
       "localizations": {
         "es": {
@@ -1017,6 +1207,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Añadir tu primera persona"
+          }
+        }
+      }
+    },
+    "Added": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadido"
           }
         }
       }
@@ -1061,6 +1261,16 @@
         }
       }
     },
+    "All locations": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todas las localidades"
+          }
+        }
+      }
+    },
     "All locations · %@": {
       "localizations": {
         "es": {
@@ -1077,6 +1287,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ya lo pediste"
+          }
+        }
+      }
+    },
+    "Already has a shift that day": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya tiene un turno ese día"
           }
         }
       }
@@ -1101,12 +1321,32 @@
         }
       }
     },
+    "An open shift needs your confirmation on the web before this week can be published.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un turno disponible necesita tu confirmación en la web antes de publicar esta semana."
+          }
+        }
+      }
+    },
     "Answers and how to reach support": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Respuestas y cómo contactar a soporte"
+          }
+        }
+      }
+    },
+    "Anything the person should know": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algo que la persona deba saber"
           }
         }
       }
@@ -1201,6 +1441,16 @@
         }
       }
     },
+    "Approved time off": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Días libres aprobados"
+          }
+        }
+      }
+    },
     "Approved. %@ and %@ get a notification.": {
       "localizations": {
         "es": {
@@ -1217,6 +1467,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aprobada. %@ recibe una notificación."
+          }
+        }
+      }
+    },
+    "Approved: can’t work": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aprobado: no puede trabajar"
           }
         }
       }
@@ -1311,6 +1571,16 @@
         }
       }
     },
+    "Availability not confirmed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disponibilidad sin confirmar"
+          }
+        }
+      }
+    },
     "Available": {
       "localizations": {
         "es": {
@@ -1347,6 +1617,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Antes de borrar tu cuenta, decide qué pasa con %@."
+          }
+        }
+      }
+    },
+    "Before you publish": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antes de publicar"
           }
         }
       }
@@ -1407,16 +1687,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tiempo de descanso"
-          }
-        }
-      }
-    },
-    "Build and publish the week": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prepara y publica la semana"
           }
         }
       }
@@ -1501,6 +1771,16 @@
         }
       }
     },
+    "Can’t save while this is true": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se puede guardar mientras esto siga así"
+          }
+        }
+      }
+    },
     "Can’t use that email? Ask your manager or Owner to reset your password.": {
       "localizations": {
         "es": {
@@ -1577,6 +1857,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cambiar lugar de trabajo"
+          }
+        }
+      }
+    },
+    "Changed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiado"
           }
         }
       }
@@ -1721,6 +2011,36 @@
         }
       }
     },
+    "Checking the schedule": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisando el horario"
+          }
+        }
+      }
+    },
+    "Choose a day": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige un día"
+          }
+        }
+      }
+    },
+    "Choose a day to check this shift.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige un día para revisar este turno."
+          }
+        }
+      }
+    },
     "Choose a different password.": {
       "localizations": {
         "es": {
@@ -1767,6 +2087,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Escoge a una persona"
+          }
+        }
+      }
+    },
+    "Choose a person and a day to check this shift.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige una persona y un día para revisar este turno."
           }
         }
       }
@@ -1837,6 +2167,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Primero elige una localidad activa."
+          }
+        }
+      }
+    },
+    "Choose the new day or person. The times stay the same unless you change them.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige el nuevo día o la nueva persona. Las horas se mantienen a menos que las cambies."
           }
         }
       }
@@ -2081,6 +2421,26 @@
         }
       }
     },
+    "Conflicts with an agreed restriction": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choca con una restricción acordada"
+          }
+        }
+      }
+    },
+    "Conflicts with an availability change": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choca con un cambio de disponibilidad"
+          }
+        }
+      }
+    },
     "Connect to Wi‑Fi or cellular data, then try again.": {
       "localizations": {
         "es": {
@@ -2121,12 +2481,82 @@
         }
       }
     },
+    "Copied %lld shifts as drafts. Publish when the week is ready.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se copiaron %lld turnos como borradores. Publica cuando la semana esté lista."
+          }
+        }
+      }
+    },
+    "Copied 1 shift as a draft. Publish when the week is ready.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se copió 1 turno como borrador. Publica cuando la semana esté lista."
+          }
+        }
+      }
+    },
+    "Copies the shifts from %@ into %@ as drafts. No one sees them until you publish.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copia los turnos de %@ a %@ como borradores. Nadie los ve hasta que publiques."
+          }
+        }
+      }
+    },
+    "Copies with warnings": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se copian con advertencias"
+          }
+        }
+      }
+    },
+    "Copy %lld shifts": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar %lld turnos"
+          }
+        }
+      }
+    },
+    "Copy 1 shift": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar 1 turno"
+          }
+        }
+      }
+    },
     "Copy address": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Copiar dirección"
+          }
+        }
+      }
+    },
+    "Copy last week": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar la semana pasada"
           }
         }
       }
@@ -2157,6 +2587,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cubrir turno"
+          }
+        }
+      }
+    },
+    "Coverage isn’t set up for this location, so gaps can’t be checked.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La cobertura no está configurada para esta localidad, así que no podemos revisar los huecos."
           }
         }
       }
@@ -2351,12 +2791,42 @@
         }
       }
     },
+    "Delete": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Borrar"
+          }
+        }
+      }
+    },
     "Delete my account": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Borrar mi cuenta"
+          }
+        }
+      }
+    },
+    "Delete shift": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Borrar turno"
+          }
+        }
+      }
+    },
+    "Delete this shift?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Borrar este turno?"
           }
         }
       }
@@ -2377,6 +2847,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Detalles"
+          }
+        }
+      }
+    },
+    "Didn’t pass the schedule checks": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pasó las revisiones del horario"
           }
         }
       }
@@ -2411,12 +2891,42 @@
         }
       }
     },
+    "Draft": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Borrador"
+          }
+        }
+      }
+    },
     "Due %@.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Vence el %@."
+          }
+        }
+      }
+    },
+    "Duplicate": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Duplicar"
+          }
+        }
+      }
+    },
+    "Duplicate shift": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Duplicar turno"
           }
         }
       }
@@ -2467,6 +2977,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Editar datos"
+          }
+        }
+      }
+    },
+    "Edit shift": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editar turno"
           }
         }
       }
@@ -2617,6 +3137,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Terminó"
+          }
+        }
+      }
+    },
+    "Ends": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Termina"
           }
         }
       }
@@ -3061,16 +3591,6 @@
         }
       }
     },
-    "For now, build and publish the schedule on the web. It opens in Safari.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Por ahora, prepara y publica el horario en la web. Se abre en Safari."
-          }
-        }
-      }
-    },
     "For part of a day, pick a single day.": {
       "localizations": {
         "es": {
@@ -3127,6 +3647,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ir a iniciar sesión"
+          }
+        }
+      }
+    },
+    "Goes over their weekly target": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pasa de su meta semanal"
           }
         }
       }
@@ -3371,6 +3901,16 @@
         }
       }
     },
+    "In charge during this shift": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A cargo durante este turno"
+          }
+        }
+      }
+    },
     "In progress": {
       "localizations": {
         "es": {
@@ -3611,6 +4151,16 @@
         }
       }
     },
+    "Keep the shift": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conservar el turno"
+          }
+        }
+      }
+    },
     "Know when your schedule changes": {
       "localizations": {
         "es": {
@@ -3667,6 +4217,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Semana pasada"
+          }
+        }
+      }
+    },
+    "Last week has no shifts to copy.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La semana pasada no tiene turnos para copiar."
+          }
+        }
+      }
+    },
+    "Last week’s shifts are already in this week.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los turnos de la semana pasada ya están en esta semana."
           }
         }
       }
@@ -3761,6 +4331,16 @@
         }
       }
     },
+    "Longer than the shift length limit": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pasa del límite de duración del turno"
+          }
+        }
+      }
+    },
     "Make %@ Owner": {
       "localizations": {
         "es": {
@@ -3851,12 +4431,32 @@
         }
       }
     },
+    "May go into overtime": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Podría generar horas extra"
+          }
+        }
+      }
+    },
     "Missed time": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Tiempo no registrado"
+          }
+        }
+      }
+    },
+    "Missing a required break": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le falta un descanso requerido"
           }
         }
       }
@@ -3901,6 +4501,26 @@
         }
       }
     },
+    "Move": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mover"
+          }
+        }
+      }
+    },
+    "Move shift": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mover turno"
+          }
+        }
+      }
+    },
     "NEVORA can’t send invitations for your company right now. Try again later.": {
       "localizations": {
         "es": {
@@ -3927,6 +4547,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "NEVORA no pudo aceptar estos datos. Revisa cada uno e inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "NEVORA couldn’t do this right now. %@ Try again in a moment.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA no pudo hacer esto ahora. %@ Intenta de nuevo en un momento."
           }
         }
       }
@@ -4037,6 +4667,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "¿Necesitas tu ID de empleado?"
+          }
+        }
+      }
+    },
+    "Needs a qualified lead": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Necesita un líder que cumpla los requisitos"
           }
         }
       }
@@ -4161,6 +4801,16 @@
         }
       }
     },
+    "No conflicts with this week’s schedule.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No choca con el horario de esta semana."
+          }
+        }
+      }
+    },
     "No decisions yet": {
       "localizations": {
         "es": {
@@ -4221,6 +4871,16 @@
         }
       }
     },
+    "No one has seen this draft.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nadie ha visto este borrador."
+          }
+        }
+      }
+    },
     "No one is clocked in right now.": {
       "localizations": {
         "es": {
@@ -4231,12 +4891,52 @@
         }
       }
     },
+    "No one works at this location yet.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todavía nadie trabaja en esta localidad."
+          }
+        }
+      }
+    },
+    "No one’s shifts change.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No cambia el turno de nadie."
+          }
+        }
+      }
+    },
     "No plan": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Sin plan"
+          }
+        }
+      }
+    },
+    "No position": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin puesto"
+          }
+        }
+      }
+    },
+    "No shifts": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin turnos"
           }
         }
       }
@@ -4257,6 +4957,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sin turnos para ti"
+          }
+        }
+      }
+    },
+    "No shifts on this day.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay turnos este día."
           }
         }
       }
@@ -4297,6 +5007,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No tienes turnos próximos"
+          }
+        }
+      }
+    },
+    "No working hours on file": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin horas de disponibilidad registradas"
           }
         }
       }
@@ -4391,6 +5111,16 @@
         }
       }
     },
+    "Not enough rest between shifts": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No tiene descanso suficiente entre turnos"
+          }
+        }
+      }
+    },
     "Not invited yet": {
       "localizations": {
         "es": {
@@ -4417,6 +5147,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Todavía no publicado en %@"
+          }
+        }
+      }
+    },
+    "Not qualified for the position": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No cumple los requisitos del puesto"
+          }
+        }
+      }
+    },
+    "Not set up for this location": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No está configurado para esta localidad"
           }
         }
       }
@@ -4491,6 +5241,16 @@
         }
       }
     },
+    "Nothing is scheduled this week": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay nada programado esta semana"
+          }
+        }
+      }
+    },
     "Nothing left on the schedule": {
       "localizations": {
         "es": {
@@ -4511,12 +5271,32 @@
         }
       }
     },
+    "Nothing new to copy. This week already has last week’s shifts.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay nada nuevo que copiar. Esta semana ya tiene los turnos de la semana pasada."
+          }
+        }
+      }
+    },
     "Nothing recorded": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Nada registrado"
+          }
+        }
+      }
+    },
+    "Nothing to copy": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada que copiar"
           }
         }
       }
@@ -4537,6 +5317,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nada pendiente"
+          }
+        }
+      }
+    },
+    "Nothing was copied.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se copió nada."
+          }
+        }
+      }
+    },
+    "Nothing was deleted.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se borró nada."
+          }
+        }
+      }
+    },
+    "Nothing was published.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se publicó nada."
+          }
+        }
+      }
+    },
+    "Nothing was saved.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se guardó nada."
           }
         }
       }
@@ -4801,16 +5621,6 @@
         }
       }
     },
-    "On the web": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "En la web"
-          }
-        }
-      }
-    },
     "One of these shifts changed. Close and open it again.": {
       "localizations": {
         "es": {
@@ -4881,6 +5691,26 @@
         }
       }
     },
+    "Open shift": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turno disponible"
+          }
+        }
+      }
+    },
+    "Open shifts aren’t copied": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los turnos disponibles no se copian"
+          }
+        }
+      }
+    },
     "Open time from %@": {
       "localizations": {
         "es": {
@@ -4917,6 +5747,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Se abre en Safari"
+          }
+        }
+      }
+    },
+    "Opens the shift to edit it": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre el turno para editarlo"
           }
         }
       }
@@ -4967,6 +5807,56 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nuestros términos cambiaron."
+          }
+        }
+      }
+    },
+    "Outside their availability": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fuera de su disponibilidad"
+          }
+        }
+      }
+    },
+    "Outside their preferred hours": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fuera de su horario preferido"
+          }
+        }
+      }
+    },
+    "Over the daily hours limit": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pasa del límite de horas por día"
+          }
+        }
+      }
+    },
+    "Over their weekly hours limit": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pasa de su límite de horas semanales"
+          }
+        }
+      }
+    },
+    "Overlaps another shift": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se solapa con otro turno"
           }
         }
       }
@@ -5121,12 +6011,62 @@
         }
       }
     },
+    "People don’t see draft shifts until you publish.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las personas no ven los turnos en borrador hasta que publiques."
+          }
+        }
+      }
+    },
+    "People keep seeing this shift until you publish the week.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las personas siguen viendo este turno hasta que publiques la semana."
+          }
+        }
+      }
+    },
+    "People see this change after you publish the week.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las personas ven este cambio cuando publiques la semana."
+          }
+        }
+      }
+    },
+    "People still see the schedule you published last.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las personas todavía ven el último horario que publicaste."
+          }
+        }
+      }
+    },
     "People who aren’t active can’t get an invitation.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Las personas que no están activas no pueden recibir una invitación."
+          }
+        }
+      }
+    },
+    "Person": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Persona"
           }
         }
       }
@@ -5211,6 +6151,16 @@
         }
       }
     },
+    "Position": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puesto"
+          }
+        }
+      }
+    },
     "Positions": {
       "localizations": {
         "es": {
@@ -5267,6 +6217,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Perfil y ajustes"
+          }
+        }
+      }
+    },
+    "Publish": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publicar"
+          }
+        }
+      }
+    },
+    "Publish this week before moving a shift to another location.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publica esta semana antes de mover un turno a otra localidad."
+          }
+        }
+      }
+    },
+    "Publish week of %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publicar la semana del %@"
+          }
+        }
+      }
+    },
+    "Published. Everyone on the schedule sees this week.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publicado. Todas las personas en el horario ven esta semana."
           }
         }
       }
@@ -5377,6 +6367,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Quitar este periodo"
+          }
+        }
+      }
+    },
+    "Removed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitado"
+          }
+        }
+      }
+    },
+    "Removed, not published yet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitado, sin publicar"
           }
         }
       }
@@ -5561,6 +6571,16 @@
         }
       }
     },
+    "Review and publish": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisar y publicar"
+          }
+        }
+      }
+    },
     "Review them and agree again to continue.": {
       "localizations": {
         "es": {
@@ -5641,12 +6661,52 @@
         }
       }
     },
+    "Schedule checks": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisiones del horario"
+          }
+        }
+      }
+    },
     "Schedule confirmed": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Horario confirmado"
+          }
+        }
+      }
+    },
+    "Schedule published.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Horario publicado."
+          }
+        }
+      }
+    },
+    "Schedule published. %lld people can see their changes in their schedule.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Horario publicado. %lld personas pueden ver sus cambios en su horario."
+          }
+        }
+      }
+    },
+    "Schedule published. 1 person can see their changes in their schedule.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Horario publicado. 1 persona puede ver sus cambios en su horario."
           }
         }
       }
@@ -5941,6 +7001,16 @@
         }
       }
     },
+    "Shift deleted.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turno borrado."
+          }
+        }
+      }
+    },
     "Shift offered": {
       "localizations": {
         "es": {
@@ -5971,12 +7041,42 @@
         }
       }
     },
+    "Shift removed. People see it gone after you publish.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turno quitado. Las personas dejan de verlo cuando publiques."
+          }
+        }
+      }
+    },
     "Shift request": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Solicitud de turno"
+          }
+        }
+      }
+    },
+    "Shift saved as a draft.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turno guardado como borrador."
+          }
+        }
+      }
+    },
+    "Shift saved. People see the change after you publish.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turno guardado. Las personas ven el cambio cuando publiques."
           }
         }
       }
@@ -6221,6 +7321,46 @@
         }
       }
     },
+    "Someone changed this shift since it loaded. Nothing was deleted. Here’s the latest.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alguien cambió este turno después de que cargó. No se borró nada. Aquí tienes lo más reciente."
+          }
+        }
+      }
+    },
+    "Someone changed this shift while you were editing. Close this and open it again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alguien cambió este turno mientras lo editabas. Cierra esto y ábrelo otra vez."
+          }
+        }
+      }
+    },
+    "Someone changed this shift while you were editing. Here’s the latest.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alguien cambió este turno mientras lo editabas. Aquí tienes lo más reciente."
+          }
+        }
+      }
+    },
+    "Someone deleted this shift while you were editing.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alguien borró este turno mientras lo editabas."
+          }
+        }
+      }
+    },
     "Someone hasn’t clocked in": {
       "localizations": {
         "es": {
@@ -6281,6 +7421,16 @@
         }
       }
     },
+    "Start from last week’s shifts, or add shifts one at a time.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empieza con los turnos de la semana pasada o añade turnos uno a uno."
+          }
+        }
+      }
+    },
     "Start your free trial": {
       "localizations": {
         "es": {
@@ -6297,6 +7447,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Empezó"
+          }
+        }
+      }
+    },
+    "Starts": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empieza"
           }
         }
       }
@@ -6731,12 +7891,32 @@
         }
       }
     },
+    "The checks didn’t run. They run again when you save.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las revisiones no corrieron. Corren otra vez cuando guardes."
+          }
+        }
+      }
+    },
     "The closing date has passed, so %@ can’t stay open.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "La fecha de cierre ya pasó, así que %@ no puede seguir abierta."
+          }
+        }
+      }
+    },
+    "The copy preview didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La vista previa de la copia no cargó."
           }
         }
       }
@@ -6851,6 +8031,46 @@
         }
       }
     },
+    "The location isn’t active": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La localidad no está activa"
+          }
+        }
+      }
+    },
+    "The person isn’t active": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La persona no está activa"
+          }
+        }
+      }
+    },
+    "The person or location isn’t available anymore": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La persona o la localidad ya no está disponible"
+          }
+        }
+      }
+    },
+    "The position isn’t active": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El puesto no está activo"
+          }
+        }
+      }
+    },
     "The recorded time changed after this was sent, so it can’t be approved as it is. Decline it, and %@ can send a new fix from Time.": {
       "localizations": {
         "es": {
@@ -6871,12 +8091,52 @@
         }
       }
     },
+    "The review didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La revisión no cargó."
+          }
+        }
+      }
+    },
     "The schedule changed": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Cambió el horario"
+          }
+        }
+      }
+    },
+    "The schedule didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El horario no cargó."
+          }
+        }
+      }
+    },
+    "The time doesn’t exist that day (clock change)": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esa hora no existe ese día (cambio de hora)"
+          }
+        }
+      }
+    },
+    "The week changed after this review opened. Nothing was published. Here’s the latest, so check it and publish again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La semana cambió después de abrir esta revisión. No se publicó nada. Aquí tienes lo más reciente: revísalo y publica otra vez."
           }
         }
       }
@@ -6971,6 +8231,16 @@
         }
       }
     },
+    "Their role can’t take this shift": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Su rol no puede tomar este turno"
+          }
+        }
+      }
+    },
     "There isn’t enough paid time off left for this request.": {
       "localizations": {
         "es": {
@@ -7007,6 +8277,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No hay suscripción que cancelar."
+          }
+        }
+      }
+    },
+    "There’s nothing new to publish.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay nada nuevo que publicar."
           }
         }
       }
@@ -7341,6 +8621,16 @@
         }
       }
     },
+    "This location’s week is archived. Choose another week.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La semana de esta localidad está archivada. Elige otra semana."
+          }
+        }
+      }
+    },
     "This notice has no screen in the app yet. It’s marked as read.": {
       "localizations": {
         "es": {
@@ -7461,6 +8751,16 @@
         }
       }
     },
+    "This shift can’t be saved as it is. Check the day and times.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este turno no se puede guardar así. Revisa el día y las horas."
+          }
+        }
+      }
+    },
     "This shift changed or was taken. The list is up to date now.": {
       "localizations": {
         "es": {
@@ -7487,6 +8787,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No se pudo verificar este turno. Inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "This shift was part of a swap or a pickup, so it stays. Change it instead.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este turno fue parte de un cambio o de un turno tomado, así que se queda. Cámbialo en vez de borrarlo."
           }
         }
       }
@@ -7577,6 +8887,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Esta semana no se actualizó."
+          }
+        }
+      }
+    },
+    "This week is a draft": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta semana es un borrador"
           }
         }
       }
@@ -8101,6 +9421,16 @@
         }
       }
     },
+    "View": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vista"
+          }
+        }
+      }
+    },
     "View schedule": {
       "localizations": {
         "es": {
@@ -8301,6 +9631,46 @@
         }
       }
     },
+    "We couldn’t confirm the copy. Copying again is safe: it never adds a shift twice.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos confirmar la copia. Puedes copiar otra vez sin problema: nunca añade un turno dos veces."
+          }
+        }
+      }
+    },
+    "We couldn’t confirm the delete. Pull to refresh to see if the shift is gone.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos confirmar que se borró. Desliza hacia abajo para actualizar y ver si el turno ya no está."
+          }
+        }
+      }
+    },
+    "We couldn’t confirm the publish. Publishing again is safe: it never publishes twice.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos confirmar la publicación. Puedes publicar otra vez sin problema: nunca publica dos veces."
+          }
+        }
+      }
+    },
+    "We couldn’t confirm the save. Saving again is safe: it never adds the shift twice.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos confirmar que se guardó. Puedes guardar otra vez sin problema: nunca añade el turno dos veces."
+          }
+        }
+      }
+    },
     "We couldn’t confirm they were added. Tap Add person again; they won’t be added twice.": {
       "localizations": {
         "es": {
@@ -8471,12 +9841,32 @@
         }
       }
     },
+    "Week": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semana"
+          }
+        }
+      }
+    },
     "Week of %@": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Semana del %@"
+          }
+        }
+      }
+    },
+    "What changes": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qué cambia"
           }
         }
       }
@@ -8671,6 +10061,16 @@
         }
       }
     },
+    "Won’t copy": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se copian"
+          }
+        }
+      }
+    },
     "Work email": {
       "localizations": {
         "es": {
@@ -8737,6 +10137,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Puedes responder a una solicitud de turno"
+          }
+        }
+      }
+    },
+    "You can still publish. People see the week as it is.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puedes publicar de todos modos. Las personas ven la semana tal como está."
+          }
+        }
+      }
+    },
+    "You can still save": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puedes guardar de todos modos"
           }
         }
       }
@@ -9577,6 +10997,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No tienes conexión."
+          }
+        }
+      }
+    },
+    "You’re offline. %@ Connect, then try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No tienes conexión. %@ Conéctate e intenta de nuevo."
           }
         }
       }
