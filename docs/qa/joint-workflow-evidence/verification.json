@@ -1,0 +1,61 @@
+{
+  "source": "6787c68b7097e71d6d908e83d8ad9c77250caa45",
+  "fullUnit": {
+    "passed": 17223,
+    "failed": 1,
+    "skipped": 1000
+  },
+  "postgres": {
+    "leave": 18,
+    "agreements": 24,
+    "postings": 57,
+    "published-attendance": 69,
+    "publish": 15,
+    "profile": 6
+  },
+  "staticChecks": [
+    {
+      "key": "type",
+      "code": 0,
+      "sha": "6787c68b7097e71d6d908e83d8ad9c77250caa45",
+      "seconds": 61.83
+    },
+    {
+      "key": "lint",
+      "code": 0,
+      "sha": "6787c68b7097e71d6d908e83d8ad9c77250caa45",
+      "seconds": 6.57
+    },
+    {
+      "key": "inventory",
+      "code": 0,
+      "sha": "6787c68b7097e71d6d908e83d8ad9c77250caa45",
+      "seconds": 5.21
+    },
+    {
+      "key": "guides",
+      "code": 0,
+      "sha": "6787c68b7097e71d6d908e83d8ad9c77250caa45",
+      "seconds": 4.73
+    }
+  ],
+  "calendarBrowser": {
+    "source": "a1f8067330d374122f20e87851e406ff2ca3d54d",
+    "scenarios": 45,
+    "browsers": [
+      "Chromium",
+      "WebKit",
+      "Firefox"
+    ]
+  },
+  "isolatedProcessRerun": {
+    "passed": 13,
+    "failed": 0,
+    "skipped": 0
+  },
+  "quietFullRerun": {
+    "passed": 17224,
+    "failed": 0,
+    "skipped": 1000
+  }
+}

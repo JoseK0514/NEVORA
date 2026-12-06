@@ -1,0 +1,45 @@
+/* Delete my account for Owners and Managers (Phase 2, Nov 23, 2026): the Employee's Direction B screen
+ * (employee-mobile/deletion.tsx) under the Owner and Manager shell. The employee shell's rules are keyed to
+ * [data-employee-mobile]; these give the same layout to `.em-delete--team`. Layered like account.css (nv-b), so the
+ * layered !important declarations there are matched here with a stronger selector. */
+@layer nv-b {
+  html body .app-shell[data-nv-b] .eb-delete-keep .c-error {
+    white-space: normal;
+  }
+  html body .app-shell[data-nv-b] .eb-delete-keep label[for="deletion-password"] {
+    line-height: var(--b-lh-meta) !important;
+  }
+  html body .app-shell[data-nv-b] .eb-delete-keep #deletion-password-error {
+    display: block;
+    margin-block-start: var(--b-space-8) !important;
+  }
+  html body .app-shell[data-nv-b] .eb-delete-keep #deletion-password:focus-visible {
+    outline: var(--b-focus-width) solid var(--b-focus) !important;
+    outline-offset: var(--b-focus-offset) !important;
+  }
+  @media (min-width: 768px) and (orientation: landscape) and (pointer: coarse) {
+    /* On a touch tablet or sideways phone, the Profile link itself fills the tap target. */
+    html body .app-shell[data-nv-b][data-employee-mobile] .em-delete .b-screen .b-back {
+      min-height: var(--b-btn-h) !important;
+    }
+    html body .app-shell[data-nv-b][data-employee-mobile] .em-delete .b-screen .b-back::after {
+      inset: 0;
+    }
+  }
+  /* The confirm card: the red button and "This can't be undone." are one piece under the consent line. */
+  html body .app-shell[data-nv-b] .c-page.em-delete--team .eb-delete-keep .eb-delete-go { display: flex !important; flex-direction: column !important; gap: var(--b-space-16) !important; }
+  html body .app-shell[data-nv-b] .c-page.em-delete--team .eb-delete-keep .em-delete-check > span { flex: 1 1 auto !important; min-width: 0 !important; text-wrap: pretty !important; }
+  html body .app-shell[data-nv-b] .c-page.em-delete--team .em-account-stack { min-width: 0 !important; max-width: 100% !important; }
+  /* End sweep (Nov 23, 2026): at 200% text the field label wraps inside the card (it ran past the screen's edge at 390). */
+  html body .app-shell[data-nv-b] .c-page.em-delete--team .eb-delete-keep .c-field { min-width: 0 !important; max-width: 100% !important; }
+  html body .app-shell[data-nv-b] .c-page.em-delete--team .eb-delete-keep .c-field__label { display: block !important; max-width: 100% !important; white-space: normal !important; overflow-wrap: anywhere !important; }
+  @media (min-width: 768px) {
+    /* Tablets and desktop don't show the phone screen, so the form's own "What we delete" and "What … keeps" cards show. */
+    html body .app-shell[data-nv-b] .c-page.em-delete--team .eb-delete-keep .eb-desk { display: block !important; }
+    html body .app-shell[data-nv-b] .c-page.em-delete--team > .b-keep.eb-delete-keep { padding: 0 !important; margin: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; }
+    /* The button ends on the card's right edge at its own width, with the note centred under it (as on an Employee's tablet). */
+    html body .app-shell[data-nv-b] .c-page.em-delete--team .eb-delete-keep .eb-delete-go { display: grid !important; justify-content: end !important; justify-items: center !important; row-gap: var(--b-space-16) !important; }
+    html body .app-shell[data-nv-b] .c-page.em-delete--team .eb-delete-keep .eb-delete-go > .em-delete-confirm { width: auto !important; padding-left: var(--b-space-32) !important; padding-right: var(--b-space-32) !important; }
+    html body .app-shell[data-nv-b] .c-page.em-delete--team .eb-delete-keep .eb-confirm { padding: 0 var(--b-inset-wide) 22px !important; }
+  }
+}

@@ -1,4 +1,12 @@
-import { getDb, queryRows } from "../db";
+import type {SessionMutationProof} from '../shift-changes/types';
+import type {CommandResult} from '../employee-attention/types';
+import {isValidWeekStart} from '../date-utils';
+import {assertEmployeeViewProof} from './employee-profile.server';
+import {commitAttention} from './employee-attention-receipts.server';
+import {queryRows} from "../db";
+import {applicationSql} from "@/lib/data/app-sql";
+import { neonNotificationExecutor } from "./notification-transactions";
+import type { SqlExecutor } from "../notifications/types";
 import {
   buildAcknowledgementState,
   type EmployeeAcknowledgementState,
@@ -13,50 +21,14 @@ export type AcknowledgementSummary = {
   acknowledgedEmployees: number;
 };
 
-export async function acknowledgeScheduleWeek(input: {
-  weekStart: string;
-  employeeId: string;
-}) {
-  const sql = getDb();
-  const rows = queryRows<{ employee_id: string; publication_revision_id: string }>(
-    await sql.query(
-      `WITH latest_revision AS (
-         SELECT id
-         FROM schedule_publication_revisions
-         WHERE week_start = $1
-         ORDER BY revision_number DESC
-         LIMIT 1
-       )
-       INSERT INTO schedule_acknowledgements (
-         week_start,
-         employee_id,
-         publication_revision_id,
-         acknowledged_at
-       )
-       SELECT
-         $1,
-         $2,
-         r.id,
-         now()
-       FROM latest_revision r
-       WHERE EXISTS (
-         SELECT 1
-         FROM schedule_publication_revision_shifts rs
-         WHERE rs.revision_id = r.id
-           AND rs.employee_id = $2
-       )
-       ON CONFLICT (week_start, employee_id)
-       DO UPDATE SET
-         publication_revision_id = EXCLUDED.publication_revision_id,
-         acknowledged_at = now()
-       RETURNING employee_id, publication_revision_id`,
-      [input.weekStart, input.employeeId],
-    ),
-  );
-
-  return Boolean(rows[0]);
+/** Confirm the displayed publication through the canonical attention command; opening a schedule never acknowledges it. */
+export async function acknowledgeScheduleWeek(input:{proof:SessionMutationProof;weekStart:string;expectedRevisionId:string;operationId:string;authority:string},executor:SqlExecutor=neonNotificationExecutor()):Promise<CommandResult>{
+  try { assertEmployeeViewProof(input.proof); } catch { return {status:'blocked',reason:'session_unavailable'}; }
+  if(!isValidWeekStart(input.weekStart))return {status:'blocked',reason:'invalid_week'};
+  return commitAttention(input.proof,'CONFIRM_WEEK',{operationId:input.operationId,authority:input.authority,ref:{kind:'SCHEDULE',id:input.weekStart,version:input.expectedRevisionId}},executor);
 }
 
+/** An older global revision can remain acknowledged when this employee's own material assignments have not changed. */
 export async function getEmployeeAcknowledgementState(
   weekStart: string,
   employeeId: string,
@@ -67,10 +39,10 @@ export async function getEmployeeAcknowledgementState(
     return buildAcknowledgementState({ employeeId });
   }
 
-  const sql = getDb();
-  const rows = queryRows<{ publication_revision_id: string | null }>(
+  const sql = applicationSql();
+  const rows = queryRows<{ publication_revision_id: string | null; acknowledged_at:string }>(
     await sql.query(
-      `SELECT publication_revision_id
+      `SELECT publication_revision_id,acknowledged_at::text
        FROM schedule_acknowledgements
        WHERE week_start = $1
          AND employee_id = $2
@@ -79,16 +51,19 @@ export async function getEmployeeAcknowledgementState(
     ),
   );
   const acknowledgedRevisionId = rows[0]?.publication_revision_id ?? undefined;
+  const withTime=(state:EmployeeAcknowledgementState):EmployeeAcknowledgementState=>({
+    ...state,...(acknowledgedRevisionId&&rows[0]?.acknowledged_at?{acknowledgedAt:new Date(rows[0].acknowledged_at).toISOString()}:{})
+  });
 
   if (
     !acknowledgedRevisionId ||
     acknowledgedRevisionId === latest.id
   ) {
-    return buildAcknowledgementState({
+    return withTime(buildAcknowledgementState({
       employeeId,
       acknowledgementRevisionId: acknowledgedRevisionId,
       latestRevisionId: latest.id,
-    });
+    }));
   }
 
   const [acknowledgedRevisionShifts, latestRevisionShifts] = await Promise.all([
@@ -96,13 +71,13 @@ export async function getEmployeeAcknowledgementState(
     listRevisionShifts(latest.id),
   ]);
 
-  return buildAcknowledgementState({
+  return withTime(buildAcknowledgementState({
     employeeId,
     acknowledgementRevisionId: acknowledgedRevisionId,
     latestRevisionId: latest.id,
     acknowledgedRevisionShifts,
     latestRevisionShifts,
-  });
+  }));
 }
 
 export async function hasAcknowledgedScheduleWeek(
@@ -113,24 +88,33 @@ export async function hasAcknowledgedScheduleWeek(
   return state.acknowledged;
 }
 
-export async function getAcknowledgementSummary(
-  weekStart: string,
-): Promise<AcknowledgementSummary> {
+async function selfServiceScheduledIds(employeeIds: string[]) {
+  if (!employeeIds.length) return [];
+  const sql = applicationSql();
+  const rows = queryRows<{ id: string }>(await sql.query(
+    `SELECT id FROM employees WHERE id = ANY($1::text[]) AND role IN ('EMPLOYEE', 'LEAD')`,
+    [employeeIds],
+  ));
+  return rows.map(row => row.id);
+}
+
+/** The locations and assignments come from the publication each person was asked to confirm. */
+export async function getWeekConfirmationReview(weekStart: string) {
   const latest = await getLatestPublicationRevision(weekStart);
   if (!latest) {
-    return { scheduledEmployees: 0, acknowledgedEmployees: 0 };
+    return [];
   }
 
   const latestShifts = await listRevisionShifts(latest.id);
-  const scheduledEmployeeIds = Array.from(
+  const scheduledEmployeeIds = await selfServiceScheduledIds(Array.from(
     new Set(latestShifts.map((shift) => shift.employeeId)),
-  );
+  ));
 
   if (!scheduledEmployeeIds.length) {
-    return { scheduledEmployees: 0, acknowledgedEmployees: 0 };
+    return [];
   }
 
-  const sql = getDb();
+  const sql = applicationSql();
   const acknowledgementRows = queryRows<{
     employee_id: string;
     publication_revision_id: string | null;
@@ -167,15 +151,17 @@ export async function getAcknowledgementSummary(
   );
   const priorShiftsByRevision = new Map(priorShiftEntries);
 
-  let acknowledgedEmployees = 0;
+  const assignments = new Map<string, typeof latestShifts>();
+  for (const shift of latestShifts) {
+    const own = assignments.get(shift.employeeId);
+    if (own) own.push(shift);
+    else assignments.set(shift.employeeId, [shift]);
+  }
 
-  for (const employeeId of scheduledEmployeeIds) {
+  return scheduledEmployeeIds.map(employeeId => {
     const acknowledgedRevisionId = acknowledgementMap.get(employeeId);
 
-    if (!acknowledgedRevisionId) continue;
-
-    const state =
-      acknowledgedRevisionId === latest.id
+    const state = !acknowledgedRevisionId ? undefined : acknowledgedRevisionId === latest.id
         ? buildAcknowledgementState({
             employeeId,
             acknowledgementRevisionId: acknowledgedRevisionId,
@@ -190,17 +176,18 @@ export async function getAcknowledgementSummary(
             latestRevisionShifts: latestShifts,
           });
 
-    if (state.acknowledged) acknowledgedEmployees += 1;
-  }
+    return { employeeId, confirmed: state?.acknowledged ?? false,
+      shifts: (assignments.get(employeeId) ?? []).map(shift => ({id: shift.sourceShiftId, locationId: shift.locationId})) };
+  });
+}
 
-  return {
-    scheduledEmployees: scheduledEmployeeIds.length,
-    acknowledgedEmployees,
-  };
+export async function getAcknowledgementSummary(weekStart: string): Promise<AcknowledgementSummary> {
+  const employees = await getWeekConfirmationReview(weekStart);
+  return { scheduledEmployees: employees.length, acknowledgedEmployees: employees.filter(person => person.confirmed).length };
 }
 
 export async function clearWeekAcknowledgements(weekStart: string) {
-  const sql = getDb();
+  const sql = applicationSql();
   await sql.query(
     `DELETE FROM schedule_acknowledgements
      WHERE week_start = $1`,
@@ -213,9 +200,9 @@ export async function listUnacknowledgedEmployeeIds(weekStart: string) {
   if (!latest) return [];
 
   const latestShifts = await listRevisionShifts(latest.id);
-  const employeeIds = Array.from(
+  const employeeIds = await selfServiceScheduledIds(Array.from(
     new Set(latestShifts.map((shift) => shift.employeeId)),
-  );
+  ));
 
   const states = await Promise.all(
     employeeIds.map(async (employeeId) => ({

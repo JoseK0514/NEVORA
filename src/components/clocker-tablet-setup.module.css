@@ -1,0 +1,43 @@
+/* The kiosk's setup screen (Phase 6): the three steps, a shorter code field and the wider help line. Everything else is
+ * the kiosk's own sheet (clocker.module.css), whose tokens (--ck-*) these rules read. The name is not
+ * "clocker-setup.module.css": that file was retired with the Signature look and a governance test keeps it gone. */
+.steps { display: grid; gap: 10px; width: 100%; margin: var(--b-space-16) 0 0; padding: 14px var(--b-space-16); list-style: none; border-radius: var(--b-radius-field); background: var(--ck-canvas); text-align: left; }
+.steps > li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: var(--b-space-12); align-items: start; font-size: .9375rem; line-height: 1.4; color: var(--ck-ink2); text-wrap: pretty; }
+.n { display: grid; place-items: center; width: 26px; height: 26px; margin-top: -2px; border-radius: 50%; background: var(--ck-card); color: var(--ck-focus); font-size: .8125rem; font-weight: 700; font-variant-numeric: tabular-nums; box-shadow: inset 0 0 0 1.5px var(--ck-teal-ring); }
+.field.field { margin-top: var(--b-space-16); }
+.field.field textarea { min-height: 72px; }
+.center { justify-content: center; text-align: center; margin: 0; }
+/* The help line under the form reads at its full width beside the language switch. */
+.meta.meta p { max-width: 34ch; }
+/* Small tablets: the first-time screen gives its height to the steps, the field and the button, so the whole card stays
+ * in view. The eyebrow goes; nothing else is removed. */
+@media (orientation: landscape) and (max-height: 700px) and (min-width: 700px), (orientation: portrait) and (max-width: 699px) {
+  .eyebrow.eyebrow { display: none; }
+  .lead.lead { margin-top: var(--b-space-4); font-size: .9375rem; line-height: 1.4; }
+  .steps { gap: var(--b-space-4); margin-top: 10px; padding: var(--b-space-8) var(--b-space-12); }
+  .steps > li { grid-template-columns: 22px minmax(0, 1fr); gap: 10px; font-size: .8125rem; line-height: 1.35; }
+  .n { width: 22px; height: 22px; margin-top: -1px; font-size: .75rem; }
+  .field.field { margin-top: 10px; gap: 6px; }
+  .field.field textarea { min-height: 48px; padding: var(--b-space-8) var(--b-space-12); }
+  .go.go.go { margin-top: var(--b-space-12); }
+  .meta.meta { margin-top: var(--b-space-8); }
+}
+/* On a short landscape screen (800x600) a refusal under the field takes the steps' place: the person has read them and
+ * is trying again, and the refusal, the field and the button stay in view together. */
+@media (orientation: landscape) and (max-height: 700px) and (min-width: 700px) {
+  .root[data-refused] .steps { display: none; }
+}
+.root:not(.nv-any-lang)[data-clocker-setup="type"] { container: setup-content / inline-size; }
+@container setup-content (max-width: 10rem) {
+  .meta.meta { flex-wrap: wrap; }
+  .meta > [data-clocker-language] { margin-inline-start: auto; }
+}
+
+/* Scale the number's circle and its grid track together with the text. */
+.root:not(.nv-any-lang) .steps > li { grid-template-columns: max-content minmax(0, 1fr); }
+.root:not(.nv-any-lang) .steps .n { min-inline-size: 1.85em; min-block-size: 1.85em; align-self: start; line-height: 1; margin-block-start: 0; }
+
+/* English flag B5 follow-up (Nov 26, 2026): a step's text stays inside its row at 320 with 200% text (a long settings
+ * path could run 7px past it; Spanish ran 24px). English carries a soft hyphen in "tab-lets" (clocker-setup.tsx), so
+ * it breaks there with a hyphen rather than at an arbitrary letter. */
+.root .steps > li > :last-child { min-inline-size: 0; overflow-wrap: break-word; hyphens: auto; }

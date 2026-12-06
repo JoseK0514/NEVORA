@@ -1,0 +1,685 @@
+/* Direction B, Phase 3 (Nov 15, 2026): Owner and Manager Home and Things to do, at every width.
+ * One area per sheet, loaded after b-foundation.css. Rules follow the B8 layering rule: !important only inside
+ * @layer nv-b; media queries only the aliases in src/lib/b-viewport.ts; values from src/app/b-tokens.css.
+ * Every rule here is !important because the kit's base rules (owner-b.css) are unlayered, and each carries the
+ * :not(#p3a…) tail so it wins over the shared desktop sheet without editing it. */
+@layer nv-b {
+  /* ---------- Home, every width ---------- */
+  /* The two column wrappers have no box below desktop: their cards are the stack's own items, in source order. */
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-home-col:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { display: contents !important; }
+  /* OW-031: the Payday line stacks its detail under the count when the card is too narrow for both. */
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-ink__r2:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { flex-wrap: wrap !important; row-gap: var(--b-space-2) !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-ink__own:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { margin-top: -6px !important; }
+  /* OW-006: coverage is one line: "Staffing 58%", a 6px bar, "193 h 30 min of 336 h". No tile. */
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-cov:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { display: flex !important; flex-wrap: wrap !important; align-items: center !important; gap: var(--b-space-4) var(--b-space-12) !important; margin: 0 !important; padding: 0 var(--b-inset) var(--b-space-16) !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-cov__k:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { font-size: var(--b-fs-body) !important; line-height: var(--b-lh-body) !important; font-weight: 600 !important; color: var(--b-ink) !important; white-space: nowrap !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-cov__k[data-short] > b:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { color: var(--b-ink) !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-cov__k > b:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { font-weight: 700 !important; color: var(--b-ink) !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-cov__bar:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { flex: 0 1 160px !important; min-width: 72px !important; height: 6px !important; border-radius: 3px !important; overflow: hidden !important; background: var(--b-line) !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-cov__bar > i:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { display: block !important; height: 100% !important; border-radius: 3px !important; background: var(--b-green-solid) !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-cov__bar > i[data-short]:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { background: var(--b-amber-solid) !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-cov__d:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { font-size: var(--b-fs-meta) !important; line-height: var(--b-lh-meta) !important; color: var(--b-grey) !important; white-space: nowrap !important; }
+  /* MG-011: On now's "+2 more" line. */
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-on-more:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { margin: 0 !important; padding: var(--b-space-4) var(--b-inset) var(--b-gutter) !important; font-size: var(--b-fs-meta) !important; line-height: var(--b-lh-meta) !important; color: var(--b-grey) !important; }
+
+  @media (max-width: 1023px) {
+    /* The wrappers have no box here, so their cards take the stack's entrance themselves (On now arrives with Today's
+     * read, after the entrance, so it has none). */
+    @media (prefers-reduced-motion: no-preference) {
+      :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-home-col > :not(#b-home-on):not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { animation: b-enter var(--b-dur-enter) var(--b-ease-out) 200ms both !important; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-home-col > :not(#b-home-on):not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { animation: b-fade 200ms linear both !important; }
+    }
+  }
+
+  /* MG-011 (superseded Nov 20, 2026): Today shows on phones too, as its chart and one row of faces (end of this sheet). */
+
+  @media (min-width: 768px) and (max-width: 1023px) {
+    /* TB-005: every Home card spans the page; Payday is one horizontal card and This week sets its figures beside its bars. */
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-home-col > *:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { grid-column: 1 / -1 !important; grid-row: auto !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-ink:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) {
+      display: grid !important; grid-template-columns: minmax(0, 1fr) auto auto !important; grid-template-areas: "k due btn" "big r2 btn" "m r2 btn" !important;
+      align-items: center !important; column-gap: var(--b-space-32) !important; row-gap: var(--b-space-2) !important; padding: var(--b-space-16) var(--b-inset-wide) !important;
+      /* On a constrained Spanish tablet, let the details wrap before a payday breaks apart. */
+      &:lang(es):has(> [data-scheduled-payday]) { grid-template-columns: minmax(min-content, 1fr) minmax(0, max-content) auto !important; }
+      /* Keep the approval count and its explanation together. The action gets its own row
+       * when the enlarged text leaves too little width for three tablet columns. */
+      @container not style(--nv-rem: 16px) {
+        &:has(> [data-timecard-review]) {
+          display: flex !important;
+          flex-direction: column !important;
+          align-items: stretch !important;
+          gap: var(--b-space-12) !important;
+        }
+        & > [data-timecard-review].b-ink__top { display: flex !important; }
+      }
+    }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-ink > .b-ink__top:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { display: contents !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-ink .b-ink__k:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { grid-area: k !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-ink .b-ink__due:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { grid-area: due !important; justify-self: start !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-ink > .b-ink__big:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { grid-area: big !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-ink > .b-ink__m:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { grid-area: m !important; margin-top: 0 !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-ink > .b-ink__r2:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { grid-area: r2 !important; flex-direction: column !important; flex-wrap: nowrap !important; align-items: flex-start !important; justify-content: center !important; gap: var(--b-space-2) !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-ink > .b-ink__r2 > :first-child:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { color: var(--b-on-band) !important; font-weight: 600 !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-ink > .b-btn:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { grid-area: btn !important; display: inline-flex !important; width: auto !important; min-height: 48px !important; height: 48px !important; padding: 0 var(--b-space-24) !important; font-size: var(--b-fs-body) !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-wk:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { display: grid !important; grid-template-columns: 320px minmax(0, 1fr) !important; column-gap: var(--b-space-24) !important; align-items: end !important; }
+  }
+
+  @media (min-width: 1024px) {
+    /* OW-031, MG-011: two columns that stack on their own. Things to do and On now at the left; Payday and This week at the right. */
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-home-col:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5):not(#p3a6) { display: flex !important; flex-direction: column !important; gap: var(--b-space-20) !important; min-width: 0 !important; grid-row: 1 !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-home-col--a:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { grid-column: 1 !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-home-col--a:only-child:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { grid-column: 1 / -1 !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-home-col--b:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { grid-column: 2 !important; }
+    /* OW-031: three one- or two-digit figures don't need the whole grid. */
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-hero .b-live:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { max-width: 640px !important; }
+  }
+
+  @media (max-width: 359px) {
+    /* At 320px "Not clocked in" ran into the next tile's edge: the three tiles give their labels 8px more room. */
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-live__i > .b-live__a:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5), :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-live__i:not(:has(> .b-live__a)):not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { padding-left: 6px !important; padding-right: 6px !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-live__l:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { gap: var(--b-space-4) !important; letter-spacing: -0.01em !important; }
+  }
+
+  /* ---------- Things to do ---------- */
+  /* Jose (Nov 15, 2026): the "Pay period still open" card says the day approval opens on one grey line under its heading. */
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-todo > .b-screen .b-card__note:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { margin: 0 !important; padding: 0 var(--b-inset) var(--b-space-8) !important; font-size: var(--b-fs-meta) !important; line-height: var(--b-lh-meta) !important; color: var(--b-grey) !important; }
+  @media (min-width: 768px) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-todo > .b-screen .b-card__note:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { padding-left: var(--b-inset-wide) !important; padding-right: var(--b-inset-wide) !important; }
+  }
+  @media (max-width: 767px) {
+    /* MG-012: on a phone a swap's or a can't-work request's Review pill sits under the text, at the right, as Decline and
+     * Approve do under a time off request, so the names and the shift keep the row's width. */
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-todo > .b-screen :is(#b-todo-swaps, #b-todo-cant-work) .b-row:has(> .b-row__trail):not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { flex-wrap: wrap !important; row-gap: var(--b-space-8) !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-todo > .b-screen :is(#b-todo-swaps, #b-todo-cant-work) .b-row > .b-row__trail:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { flex-basis: 100% !important; justify-content: flex-end !important; padding-left: 0 !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-todo > .b-screen :is(#b-todo-swaps, #b-todo-cant-work) .b-row > .b-row__trail > .b-btn:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { min-width: 96px !important; min-height: var(--b-btn-h) !important; }
+  }
+  @media (max-width: 359px) {
+    /* Phase 9: a row's pill is the row-action height (44px) on the narrowest phones too, as at every other width. */
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page:is(.c-todo, .c-home) > .b-screen .b-row__trail > .b-btn:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { min-height: var(--b-btn-h) !important; }
+  }
+  @media (min-width: 768px) {
+    /* OW-012: the row's positive pill (Approve, Review, Find cover, Fill) has one width, so the buttons before it share an edge. */
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-todo > .b-screen :is(.b-decide, .b-row__trail) > .b-btn--ghost:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { min-width: 96px !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-todo > .b-screen .b-decide:not(.b-decide--confirm) > .b-btn--ghost:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { width: 96px !important; padding: 0 !important; }
+    /* OW-012: the schedule note under a time off request stays on one line. */
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-todo > .b-screen .b-leave-note:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { display: block !important; overflow: hidden !important; white-space: nowrap !important; text-overflow: ellipsis !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-todo > .b-screen .b-leave-note > svg:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { display: inline-block !important; vertical-align: -2px !important; margin-right: 6px !important; }
+  }
+
+  /* ---------- Phase 8 (Nov 17, 2026): the final review's Home, Things to do and Team rows ---------- */
+  /* a.md #5: what Payroll says in red leads Home's right column; its Prepare sits under the words, on the text's edge. */
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-home-paygo:not(#p8a):not(#p8b):not(#p8c):not(#p8d):not(#p8e) { display: flex !important; margin: 0 !important; padding: 0 var(--b-space-16) var(--b-space-16) var(--b-space-64) !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-home-paygo > .b-btn:not(#p8a):not(#p8b):not(#p8c):not(#p8d):not(#p8e) { min-height: var(--b-btn-h-full) !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-ink > .b-btn--glass:not(#p8a):not(#p8b):not(#p8c):not(#p8d):not(#p8e) { color: #FFFFFF !important; }
+  /* a.md #16: on narrow phones the three tiles keep their labels on one line, so each status dot moves beside its figure
+   * (the label row has no room for it at 320px); the dots keep their colours and nothing is said by the dot alone. */
+  @media (max-width: 359px) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-live__l > .b-dot:not(#p8a):not(#p8b):not(#p8c):not(#p8d):not(#p8e) { display: none !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-live__i:has(.b-dot) .b-live__v:not(#p8a):not(#p8b):not(#p8c):not(#p8d):not(#p8e) { display: flex !important; align-items: center !important; gap: 0 !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-live__i:has(.b-dot) .b-live__v:not(#p8a):not(#p8b):not(#p8c):not(#p8d):not(#p8e)::before { content: "" !important; flex: none !important; margin-right: 6px !important; width: 7px !important; height: 7px !important; border-radius: 4px !important; background: #FFC46B !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-live__i:has(.b-dot--live) .b-live__v:not(#p8a):not(#p8b):not(#p8c):not(#p8d):not(#p8e)::before { background: #7EF0C7 !important; box-shadow: 0 0 0 3px rgb(126 240 199 / 0.25) !important; }
+  }
+  /* a.md #37: on narrow phones a row's button that moves under its text sits at the row's right edge on Home and Things
+   * to do, as Review, Decline and Approve already do (Find cover and Fill were at the text's left edge). */
+  @media (max-width: 359px) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page:is(.c-home, .c-todo) > .b-screen .b-row:has(> .b-row__trail .b-btn) > .b-row__trail:not(#p8a):not(#p8b):not(#p8c):not(#p8d):not(#p8e) { justify-content: flex-end !important; }
+  }
+
+  /* ---------- Team and a person's page (Team uses Home's grid) ---------- */
+  /* a.md #30, b.md #12: the filter strip scrolls on phones; its last visible item fades out over 40px so the cut reads
+   * as "more to the right", not as a clipped label. */
+  @media (max-width: 767px) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-team .b-filters:not(#p8a):not(#p8b):not(#p8c):not(#p8d):not(#p8e) { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent) !important; mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent) !important; }
+  }
+  /* a.md #40: a person's Call and Message are 44px circles on phones, as they are from 768px. */
+  @media (max-width: 767px) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b]:not([data-employee-mobile]) .c-person .c-person__act:not(#p8a):not(#p8b):not(#p8c):not(#p8d):not(#p8e) { width: 44px !important; height: 44px !important; border-radius: var(--b-radius-pill) !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b]:not([data-employee-mobile]) .c-person .c-person__act:not(#p8a):not(#p8b):not(#p8c):not(#p8d):not(#p8e)::before { inset: 0 !important; border-radius: var(--b-radius-pill) !important; }
+  }
+  /* a.md #24: Add employee's unchosen select is grey on phones, as it is from 768px. */
+  @media (max-width: 767px) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-addemp select:has(> option[value=""][disabled]:checked):not(#p8a):not(#p8b):not(#p8c):not(#p8d):not(#p8e) { color: var(--b-grey) !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-addemp select:has(> option[value=""][disabled]:checked) option:not([value=""]):not(#p8a):not(#p8b):not(#p8c):not(#p8d):not(#p8e) { color: var(--b-ink) !important; }
+  }
+  /* a.md #27: the setup card's line never leaves one word alone ("targets" at 320px). */
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-setup :is(p, span):not(#p8a):not(#p8b):not(#p8c):not(#p8d):not(#p8e) { text-wrap: pretty !important; }
+
+  /* ---------- Phase 9 (Nov 18, 2026, spec 3.1): time facts are meta, not chips ---------- */
+  /* The payday tile's "In 9 days" (and when timecard approval opens) is grey header text beside the kicker, on its line. */
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-ink .b-ink__due--when:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { padding: 0 !important; border-radius: 0 !important; background: none !important; color: var(--b-on-band-2) !important; font-size: var(--b-fs-meta) !important; line-height: var(--b-lh-meta) !important; font-weight: 500 !important; letter-spacing: 0 !important; font-variant-numeric: tabular-nums !important; }
+
+  /* ---------- Phase 9 follow-up (Nov 18, 2026): a status on a phone row's name line ---------- */
+  /* A status sits on the name's line when it fits and wraps under the name when it doesn't (the title line's flex-wrap);
+   * the name and its time are never squeezed. The live dot made an exception chip 12px wider, so on Team at 390 "Carlos
+   * Vega" and "James Ortiz" lost their one-line rows by 8px where nothing was squeezed. On a phone the row's avatar ring
+   * already marks the live state (amber: late or not clocked in), so a chip on the name's line leaves the dot out and keeps
+   * the chip's look; the tablet and desktop chips at a row's end keep it, and so does the quiet "● Clocked in". */
+  @media (max-width: 767px) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page:is(.c-home, .c-todo, .c-team) .b-row__t > .b-chip[data-dot]:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { padding-left: var(--b-chip-px) !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page:is(.c-home, .c-todo, .c-team) .b-row__t > .b-chip[data-dot] > .b-ldot:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { display: none !important; }
+  }
+
+  /* ---------- Premium pass FA (Nov 18, 2026): final verification A #1 and #29, a person's header ---------- */
+  /* The state follows the phone on its line at every width ("555-0199 · Off today"): never pushed to the card's right
+   * edge, never glued to the number. A quiet state takes a "·"; a chip or a live dot already separates itself. The line
+   * starts 13px left of the text column and that strip is cut off, so a state that wraps starts on the text edge with no
+   * dot. Positions are one grey line of facts under the place (BSegs). */
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b]:not([data-employee-mobile]) .c-person .c-person__who .c-row__detail:not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6) { display: flex !important; flex-wrap: wrap !important; justify-content: flex-start !important; align-items: center !important; column-gap: 0 !important; row-gap: var(--b-space-2) !important; margin-left: -13px !important; clip-path: inset(-16px -16px -16px 13px) !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b]:not([data-employee-mobile]) .c-person .c-person__who .c-person__bits > :first-child:not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6) { padding-left: 13px !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b]:not([data-employee-mobile]) .c-person .c-person__who .c-person__state:not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6) { display: inline-flex !important; flex: none !important; align-items: center !important; min-width: 0 !important; margin: 0 !important; padding-left: 13px !important; white-space: nowrap !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b]:not([data-employee-mobile]) .c-person .c-person__who .c-person__state:has(> :is(.b-status:not([data-dot]), .c-meta)):not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6) { padding-left: 0 !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b]:not([data-employee-mobile]) .c-person .c-person__who .c-person__state:has(> :is(.b-status:not([data-dot]), .c-meta)):not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6)::before { content: "·"; content: "·" / ""; display: inline-block; width: 13px; text-align: center; color: var(--b-grey); }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b]:not([data-employee-mobile]) .c-person .c-person__who .c-person__state > :is(.b-status, .c-meta):not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6) { margin: 0 !important; font-size: var(--b-fs-meta) !important; line-height: var(--b-lh-meta) !important; color: var(--b-grey) !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b]:not([data-employee-mobile]) .c-person .c-person__who .c-person__state > .c-meta:not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6)::before { content: none !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b]:not([data-employee-mobile]) .c-person .c-person__who .c-person__roles:not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6) { display: block !important; margin: var(--b-space-2) 0 0 !important; padding: 0 !important; font-size: var(--b-fs-meta) !important; line-height: var(--b-lh-meta) !important; font-weight: 500 !important; color: var(--b-grey) !important; }
+  /* At 320px the two 44px circles leave the text a 100px column: they move under the text, on its edge. */
+  @media (max-width: 359px) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b]:not([data-employee-mobile]) .c-person .c-person__who:not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6) { flex-wrap: wrap !important; row-gap: var(--b-space-12) !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b]:not([data-employee-mobile]) .c-person .c-person__who > .c-row__main:not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6) { flex: 1 1 calc(100% - 48px) !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b]:not([data-employee-mobile]) .c-person .c-person__who > .c-row__main + .c-person__act:not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6) { margin-left: 48px !important; }
+  }
+
+  /* ---------- Premium pass FA (Nov 18, 2026): final verification A #5, #19, #22, #26, #27 and B #17, #25 (Home) ---------- */
+  /* A #26: the payday tile's kicker is sentence case, as every other label in the Owner app ("Scheduled payday"). */
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-ink .b-ink__k:not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6) { text-transform: none !important; letter-spacing: 0 !important; }
+  /* A #22, B #25: "See 1 more" is a teal action to everyone working today, on the card's inset (the avatars' edge). */
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen #b-home-on > a.b-on-more:not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6) { display: inline-flex !important; align-items: center !important; min-height: var(--b-btn-h) !important; margin: 0 0 var(--b-space-4) !important; padding: 0 var(--b-inset) !important; color: var(--b-teal) !important; font-size: var(--b-fs-body-sm) !important; line-height: var(--b-lh-body-sm) !important; font-weight: 600 !important; text-decoration: none !important; border-radius: var(--b-radius-small) !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen #b-home-on > a.b-on-more:focus-visible:not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6) { outline: var(--b-focus-width) solid var(--b-focus) !important; outline-offset: calc(-1 * var(--b-focus-width)) !important; }
+  @media (min-width: 768px) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen #b-home-on > a.b-on-more:not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6) { padding: 0 var(--b-inset-wide) !important; }
+  }
+  /* A #27: on phones the band's three tiles keep an equal 12px inset at both ends; the labels take the caption size, so
+   * "Not clocked in" no longer runs into the next tile's divider. */
+  @media (max-width: 767px) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-hero .b-live__i > .b-live__a:not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6), :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-hero .b-live__i:not(:has(> .b-live__a)):not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6) { padding-left: var(--b-space-12) !important; padding-right: var(--b-space-12) !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-hero .b-live__l:not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6) { font-size: var(--b-fs-caption) !important; line-height: var(--b-lh-caption) !important; }
+  }
+  /* B #17: This week's figures, staffing line and bars share the card's 22px inset with its title from 768px. */
+  @media (min-width: 768px) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen #b-home-week :is(.b-kv, .b-cov, .b-days-cap, .b-days-v, .b-days, .b-days-l):not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6) { padding-left: var(--b-inset-wide) !important; padding-right: var(--b-inset-wide) !important; }
+  }
+  /* A #5: the "has no payroll" card. Phones: the full-width 52px button with equal 16px sides. Tablets: one row, the
+   * notice and a 44px pill at the right, as Payroll draws its alert. The desktop rail is narrow: the 44px pill sits under
+   * the words, on their edge, its own width (it was a 682px pill 17px off the right edge). */
+  @media (max-width: 767px) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-card > .b-home-paygo:not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6) { padding: 0 var(--b-space-16) var(--b-space-16) !important; }
+  }
+  @media (min-width: 768px) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-card > .b-home-paygo > .b-btn:not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6) { display: inline-flex !important; width: auto !important; min-height: var(--b-btn-h) !important; padding: 0 18px !important; font-size: var(--b-fs-body-sm) !important; line-height: var(--b-lh-body-sm) !important; }
+  }
+  @media (min-width: 768px) and (max-width: 1023px) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-card:has(> .b-home-paygo):not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6) { display: flex !important; align-items: center !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-card:has(> .b-home-paygo) > .b-notice:not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6) { flex: 1 1 auto !important; min-width: 0 !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-card > .b-home-paygo:not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6) { flex: none !important; padding: 0 var(--b-inset-wide) 0 0 !important; }
+  }
+  /* B #27: in Shift requests and Can't work the lead sits on the name's line, as Time off's faces do, not in the middle of a
+   * four-line block. */
+  @media (max-width: 767px) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-todo > .b-screen :is(#b-todo-swaps, #b-todo-cant-work) .b-row__hit > :first-child:not(.b-row__tx):not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6), :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-todo > .b-screen :is(#b-todo-swaps, #b-todo-cant-work) .b-row > :first-child:not(.b-row__tx, .b-row__hit):not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6) { align-self: flex-start !important; }
+  }
+
+  /* A #28, B #15: Team's filters need about 400px in one row and a phone's card gives them 326 (256 at 320), so the row
+   * was cut mid-word under a fade. Gaps G24 (Nov 23, 2026): on phones, for every role, they are one wrapping row of pills
+   * sized to their labels in the same quiet track (the 2×2 grid left an empty slot when there were three, and at 200% text
+   * "Not clocked in" ran past its half). Each pill grows with its text and its label wraps inside it only when a pill alone
+   * is wider than the card; the 44px hit area stays. From 768px they stay one row. */
+  @media (max-width: 767px) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-team .b-filters:not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6) { display: flex !important; flex-wrap: wrap !important; gap: var(--b-space-8) var(--b-space-4) !important; width: auto !important; max-width: none !important; height: auto !important; min-height: 0 !important; padding: var(--b-seg-pad) !important; overflow: visible !important; border-radius: var(--b-radius-field) !important; -webkit-mask-image: none !important; mask-image: none !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-team .b-filters > button:not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6) { flex: 1 1 auto !important; justify-content: center !important; min-width: 0 !important; max-width: 100% !important; height: auto !important; min-height: var(--b-seg-item-h) !important; line-height: 1.25 !important; padding-left: var(--b-space-12) !important; padding-right: var(--b-space-12) !important; white-space: normal !important; text-align: center !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-team .b-filters > button:not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6)::after { inset: -4px 0 !important; }
+    /* DEC2 / G68 (Jose, Nov 23, 2026): four filters are two rows of two equal pills while the card is at least 21rem wide, so
+     * "Off today" isn't alone on a row at 390px. The width is in rem, so at 320px or with 200% text the pills keep
+     * wrapping to their labels as today. */
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-team .b-card:has(> .b-filters) { container: g68 / inline-size; }
+    @container g68 (min-width: 21rem) {
+      :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-team .b-filters:has(> :nth-child(4)):not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6):not(#g68) { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+    }
+  }
+  /* B #19: a person's face in a list row is the one 36px lead (Team, Timecards and Availability drew 32px). */
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b]:not([data-employee-mobile]) :is(.c-page, .q-page) :is(.c-row, .c-tc-person) > .c-av:not(.c-av--l):not(.c-sched-av--open):not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6) { width: 36px !important; height: 36px !important; border-radius: 18px !important; }
+  /* Final regression review #7: Availability draws its faces as the quiet list's .q-av (32px); they take the same 36px lead. */
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b]:not([data-employee-mobile]) #availability-people .q-row--av > .q-av:not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6) { flex: none !important; width: 36px !important; height: 36px !important; border-radius: 18px !important; }
+}
+
+/* SCRUM-218 (Nov 19, 2026): first-week setup, the Owner's setup slot. A five-part track under the heading, then the five
+ * steps as the kit's rows, each opening its workflow: a done step is a green check with its "Complete" label, the next
+ * step a teal ring named "Next step", later steps a grey ring with "To do".
+ * Gaps G56 (Nov 23, 2026): Home draws the card only once its read says setup applies. While the read checks, the card isn't
+ * drawn (it was a skeleton titled "First-week setup" that vanished for a finished workspace, moving Things to do and Today
+ * up), so a finished workspace never sees it and nothing under it moves. */
+:is(#c-root, html) :is(#c-root, body) .app-shell[data-nv-b] .b-card#fw-setup:has(> .fw-skel) { display: none !important; }
+:is(#c-root, html) .app-shell[data-nv-b] #fw-setup .fw-completed > summary {
+  box-sizing: border-box;
+  min-block-size: 44px;
+  padding: 12px var(--b-inset);
+  color: var(--b-teal);
+  border-block-start: 1px solid var(--b-line);
+  font-weight: 600;
+  cursor: pointer;
+}
+:is(#c-root, html) .app-shell[data-nv-b] #fw-setup .fw-count { font-variant-numeric: tabular-nums; white-space: nowrap; }
+:is(#c-root, html) .app-shell[data-nv-b] #fw-setup .fw-track { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--b-space-4); margin: 0 var(--b-inset) var(--b-space-8); height: 6px; }
+:is(#c-root, html) .app-shell[data-nv-b] #fw-setup .fw-track__seg { border-radius: var(--b-radius-pill); background: var(--b-line); }
+:is(#c-root, html) .app-shell[data-nv-b] #fw-setup .fw-track__seg[data-done] { background: var(--b-green); }
+:is(#c-root, html) .app-shell[data-nv-b] #fw-setup .fw-mark { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; background: var(--b-line); color: var(--b-grey); font-size: 16px; }
+:is(#c-root, html) .app-shell[data-nv-b] #fw-setup .fw-mark[data-next] { background: var(--b-teal-50, var(--b-line)); color: var(--b-teal); }
+:is(#c-root, html) .app-shell[data-nv-b] #fw-setup .fw-mark svg { width: 16px; height: 16px; }
+@media (min-width: 768px) {
+  :is(#c-root, html) .app-shell[data-nv-b] #fw-setup .fw-track { margin-left: var(--b-inset-wide); margin-right: var(--b-inset-wide); }
+}
+
+/* ---------- Final polish (Nov 20, 2026): Home's Today card and shortcuts ---------- */
+/* Today: three figures and one bar per hour of today's published schedule (people working in that hour). Past hours are
+ * grey, the current hour is teal and is labelled "Now". From 768px the people on now keep their rows under the chart; on
+ * a phone they are one row of faces that opens the list of everyone.
+ * Shortcuts: four links. On desktop they are glass pills on the band, in the rail's column beside the live figures; on
+ * phones and tablets they are white tiles under Things to do. Only one of the two is displayed at a width. */
+@layer nv-b {
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-tdy:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { display:block !important; margin:0 !important; padding:0 !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-tdy-bars:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { display:grid !important; grid-template-columns:repeat(var(--n), minmax(0, 1fr)) !important; align-items:end !important; gap:3px !important; height:72px !important; margin:0 !important; padding:0 var(--b-inset) !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-tdy-bars > i:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { display:block !important; min-height:4px !important; border-radius:3px 3px 1px 1px !important; background:#D3E9E5 !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-tdy-bars > i[data-state="past"]:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { background:#DFE5E4 !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-tdy-bars > i[data-state="now"]:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { background:var(--b-teal) !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-tdy-l:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { display:grid !important; grid-template-columns:repeat(var(--n), minmax(0, 1fr)) !important; gap:3px !important; margin:0 !important; padding:6px var(--b-inset) var(--b-space-16) !important; font-size:0.75rem !important; line-height:1rem !important; /* Round 4 review: grows with the text size */ color:var(--b-grey) !important; font-variant-numeric:tabular-nums !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-tdy-l > span:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { min-width:0 !important; overflow:visible !important; white-space:nowrap !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-tdy-l > span[data-state="now"]:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { color:var(--b-teal) !important; font-weight:700 !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen #b-home-on .b-kv > div:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { min-width:0 !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-tdy-faces:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { display:none !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-tdy-faces .b-faces:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { margin-right:var(--b-space-2) !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-tdy ~ .b-list:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6), :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-tdy ~ .b-tdy-faces:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6), :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-tdy ~ .b-state:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { border-top:1px solid var(--b-line) !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { display:block !important; margin:0 !important; padding:0 !important; background:none !important; box-shadow:none !important; border-radius:0 !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa > ul:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { display:grid !important; grid-template-columns:repeat(2, minmax(0, 1fr)) !important; margin:0 !important; padding:0 !important; list-style:none !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa__a:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { position:relative !important; display:flex !important; align-items:center !important; min-width:0 !important; text-decoration:none !important; font-weight:600 !important; white-space:nowrap !important; transition-property:background-color, scale !important; transition-duration:var(--b-dur-press) !important; transition-timing-function:var(--b-ease-out) !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa__l:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { min-width:0 !important; overflow:hidden !important; text-overflow:ellipsis !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa__ic:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { display:grid !important; place-items:center !important; flex:none !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa--stack > ul:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { gap:var(--b-space-12) !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa--stack .b-qa__a:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { gap:var(--b-space-12) !important; min-height:56px !important; padding:0 var(--b-gutter) 0 10px !important; border-radius:18px !important; background:#FFFFFF !important; box-shadow:var(--b-elev-1) !important; color:var(--b-ink) !important; font-size:var(--b-fs-body-sm) !important; line-height:var(--b-lh-body-sm) !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa--stack .b-qa__a:active:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { background:color-mix(in srgb, #FFFFFF 96%, var(--b-ink)) !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa--stack .b-qa__a:focus-visible:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { outline:var(--b-focus-width) solid var(--b-focus) !important; outline-offset:2px !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa--stack .b-qa__ic:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { width:36px !important; height:36px !important; border-radius:18px !important; background:var(--b-teal-50) !important; color:var(--b-teal) !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa--stack .b-qa__ic > svg:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { width:18px !important; height:18px !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa--band:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { display:none !important; }
+  @media (max-width: 767px) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-tdy-faces:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { display:block !important; }
+  }
+  @media (max-width: 359px) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa--stack > ul:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { gap:var(--b-space-8) !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa--stack .b-qa__a:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { gap:6px !important; padding:0 10px !important; font-size:var(--b-fs-meta) !important; letter-spacing:-0.01em !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa--stack .b-qa__ic:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { width:20px !important; height:20px !important; border-radius:0 !important; background:none !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen #b-home-on .b-kv:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { gap:var(--b-space-16) !important; }
+  }
+  @media (min-width: 768px) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen #b-home-on :is(.b-kv, .b-days-cap, .b-tdy-bars, .b-tdy-l):not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { padding-left:var(--b-inset-wide) !important; padding-right:var(--b-inset-wide) !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-tdy-bars:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { height:88px !important; gap:4px !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-tdy-l:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { gap:4px !important; }
+  }
+  @media (min-width: 768px) and (max-width: 1023px) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa--stack > ul:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { grid-template-columns:repeat(4, minmax(0, 1fr)) !important; }
+  }
+  @media (min-width: 1024px) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa--stack:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { display:none !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa--band:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { display:block !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-hero .b-home-strip:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { display:grid !important; grid-template-columns:minmax(0, 2fr) minmax(0, 1fr) !important; column-gap:var(--b-space-20) !important; align-items:end !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-hero .b-home-strip > .b-live:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { max-width:none !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa--band > ul:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { gap:var(--b-space-8) !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa--band .b-qa__a:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { gap:var(--b-space-8) !important; height:36px !important; padding:0 var(--b-gutter) 0 var(--b-space-12) !important; border-radius:var(--b-radius-pill) !important; background:var(--b-glass) !important; box-shadow:inset 0 0 0 1px var(--b-glass-edge) !important; color:var(--b-on-band) !important; font-size:var(--b-fs-meta) !important; line-height:var(--b-lh-meta) !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa--band .b-qa__a:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6)::after { content:"" !important; position:absolute !important; inset:-4px 0 !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa--band .b-qa__a:active:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { background:rgb(255 255 255 / 0.16) !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa--band .b-qa__a:focus-visible:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { outline:var(--b-focus-width) solid var(--b-focus-on-band) !important; outline-offset:2px !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa--band .b-qa__ic > svg:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { width:16px !important; height:16px !important; }
+  }
+  @media (hover: hover) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa--band .b-qa__a:hover:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { background:rgb(255 255 255 / 0.16) !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa--stack .b-qa__a:hover:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { background:var(--b-hover) !important; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa--band .b-qa__a:active:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { scale:var(--b-press-scale) !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-tdy-bars > i:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { transform-origin:50% 100% !important; animation:b-home-bar var(--b-dur-enter) var(--b-ease-out) calc(var(--i) * 14ms) both !important; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-tdy-bars > i:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { animation:none !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa__a:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6) { transition-property:background-color !important; }
+  }
+}
+@keyframes b-home-bar { from { opacity: 0; transform: scaleY(0.4); } to { opacity: 1; transform: scaleY(1); } }
+
+/* A4-02 (QA Nov 21, 2026; WCAG 1.4.4): the band's shortcuts at 200% text on desktop. They stay two across while two fit
+ * (every default-size width from 1024px does) and stack one per row when the larger text needs the band's whole width, so
+ * "Add employee" and "Send update" keep their whole label. A pill grows with its text instead of clipping it. */
+@layer nv-b {
+  @media (min-width: 1024px) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa--band > ul:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6):not(#a4b) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr)) !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa--band .b-qa__a:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6):not(#a4b) { height: auto !important; min-height: 36px !important; padding-block: var(--b-space-4) !important; }
+  }
+}
+
+/* Home: alignment, buttons and large text (Jose, Nov 22, 2026: "buttons and text alignment are critical"; WCAG 1.4.4).
+ * - Phones: the band's title, date and figures start on the cards' left edge (the 14px gutter) and the figures end on
+ *   their right edge, as they already do from 768px.
+ * - Shortcut tiles: the icon is centred on the label's first line; a label never wraps or ends in "…": once two tiles
+ *   no longer fit their labels side by side, they stack one per row at full width.
+ * - Band shortcuts (desktop) and the location menu (phones): 44px, the height of every other button on Home.
+ * - Card and row titles wrap in balanced lines, so a title never leaves one word alone.
+ * - Large text only: the band's figures and their labels ("Not set up", "Not clocked in") wrap between words instead of
+ *   running into the next figure, and Today's three figures move to a second line. The band, the shortcuts and the Today
+ *   card are size containers measured in rem, which follow the reader's text size; every threshold is below a 320px
+ *   phone at the default size, so default layouts don't change. */
+@layer nv-b {
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa--stack .b-qa__a:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6):not(#t2x) { align-items: flex-start !important; white-space: nowrap !important; padding-block: max(var(--b-space-8), calc((56px - 1lh) / 2)) !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa--stack .b-qa__ic:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6):not(#t2x) { margin-block: calc((1lh - 36px) / 2) !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa--stack .b-qa__l:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6):not(#t2x) { overflow: visible !important; text-overflow: clip !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen :is(.b-card__h h2, .b-row__tt):not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6):not(#t2x) { text-wrap: balance !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-hero .b-live:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6):not(#t2x), :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen #b-home-on:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6):not(#t2x), :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa--stack:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6):not(#t2x) { container-type: inline-size; }
+  @container (max-width: 30rem) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa--stack > ul:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6):not(#t2x) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  }
+  @container (max-width: 18rem) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa--stack > ul:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6):not(#t2x) { grid-template-columns: minmax(0, 1fr) !important; }
+  }
+  @container (max-width: 16rem) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-hero .b-live :is(.b-live__v, .b-live__l):not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6):not(#t2x) { white-space: normal !important; overflow-wrap: normal !important; text-wrap: balance !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-hero .b-live .b-live__l:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6):not(#t2x) { align-items: baseline !important; }
+  }
+  @container (max-width: 15rem) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen #b-home-on .b-kv:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6):not(#t2x) { flex-wrap: wrap !important; row-gap: var(--b-space-12) !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen #b-home-on .b-kv > div:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6):not(#t2x) { min-width: min-content !important; }
+  }
+  @media (max-width: 767px) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-hero :is(.b-title, .b-hrow):not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6):not(#t2x) { padding-left: var(--b-gutter) !important; padding-right: var(--b-gutter) !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-hero .b-live:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6):not(#t2x) { margin-left: var(--b-gutter) !important; margin-right: var(--b-gutter) !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-hero .b-hrow .b-btn--glass:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6):not(#t2x) { min-height: 44px !important; }
+  }
+  @media (max-width: 359px) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa--stack .b-qa__ic:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6):not(#t2x) { margin-block: calc((1lh - 20px) / 2) !important; }
+  }
+  @media (min-width: 1024px) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa--band .b-qa__a:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6):not(#t2x) { min-height: 44px !important; }
+  }
+}
+
+
+@layer nv-b {
+  /* Gaps G13 (Nov 23, 2026): Team's empty search on phones and tablets: Clear search under the sentence, on the card's
+   * inset, as the desktop card offers it. */
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-team .b-card > .b-team-clear:not(#g13a):not(#g13b) { margin: 0 !important; padding: 0 var(--b-inset) var(--b-space-16) !important; }
+  /* Gaps G40 (Nov 23, 2026): the band's figures (Clocked in, Not clocked in, Open shifts) draw their focus ring as a real
+   * 2px white outline inside the tile. The transparent outline with an inset shadow read as no ring where the tile's
+   * own rules drop the shadow. */
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-hero .b-live__a:focus-visible:not(#g40a):not(#g40b) { outline: var(--b-focus-width) solid var(--b-focus-on-band) !important; outline-offset: calc(-1 * var(--b-focus-width)) !important; box-shadow: none !important; }
+}
+
+/* QA A5-01 (Nov 23, 2026): an overdue payroll's card is drawn twice on Home; phones show the copy first under the band,
+ * 768 and up the one that leads the right column (its place before). The wrappers have no box of their own. */
+@layer nv-b {
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen :is(.b-home-payfirst, .b-home-paylate):not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5):not(#p3a6) { display: contents !important; }
+  @media (max-width: 767px) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-home-paylate:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5):not(#p3a6):not(#p3a7) { display: none !important; }
+  }
+  @media (min-width: 768px) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-home-payfirst:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5):not(#p3a6):not(#p3a7) { display: none !important; }
+  }
+  /* The wrapped card keeps what every other Home card gets from its column: the phone entrance and, from 768 to 1023px,
+   * the full width. */
+  @media (max-width: 1023px) {
+    @media (prefers-reduced-motion: no-preference) { :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-home-col > :is(.b-home-payfirst, .b-home-paylate) > *:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { animation: b-enter var(--b-dur-enter) var(--b-ease-out) 200ms both !important; } }
+    @media (prefers-reduced-motion: reduce) { :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-home-col > :is(.b-home-payfirst, .b-home-paylate) > *:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { animation: b-fade 200ms linear both !important; } }
+  }
+  @media (min-width: 768px) and (max-width: 1023px) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-home-col > :is(.b-home-payfirst, .b-home-paylate) > *:not(#p3a):not(#p3a2):not(#p3a3):not(#p3a4):not(#p3a5) { grid-column: 1 / -1 !important; grid-row: auto !important; }
+  }
+}
+
+/* Team's filters at large text on tablets and desktop (DS-17, Nov 23). From 768px they are one row; with 200% text the
+ * four labels don't fit and "Off today" ran under the control's edge. Once the reader enlarges text (--nv-rem, set in
+ * owner-b-pages.css), they wrap as the phone's pills do (G24 above). At the default size nothing changes. */
+@layer nv-b {
+  @container not style(--nv-rem: 16px) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-team .b-filters:not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6):not(#ds1) { display: flex !important; flex-wrap: wrap !important; gap: var(--b-space-8) var(--b-space-4) !important; width: auto !important; max-width: none !important; height: auto !important; min-height: 0 !important; padding: var(--b-seg-pad) !important; overflow: visible !important; border-radius: var(--b-radius-field) !important; -webkit-mask-image: none !important; mask-image: none !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-team .b-filters > button:not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6):not(#ds1) { flex: 1 1 auto !important; justify-content: center !important; min-width: 0 !important; max-width: 100% !important; height: auto !important; min-height: var(--b-seg-item-h) !important; line-height: 1.25 !important; padding-left: var(--b-space-12) !important; padding-right: var(--b-space-12) !important; white-space: normal !important; text-align: center !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-team .b-filters > button:not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6):not(#ds1)::after { inset: -4px 0 !important; }
+  }
+}
+
+/* Target size (release, Nov 23): Team's four filters are two rows of two with an 8px row gap. Each pill's 4px ring meets
+ * the other row's at the gap's midline, and the second row, later in the page, won that boundary, so the first row reached
+ * a sub-pixel under 44px below its centre. The first row sits above the second (z-index only), so each pill's ring is its
+ * own: 36 + 2 × 4 = 44 for both rows. Nothing drawn moves. */
+@layer nv-b {
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-team .b-filters:has(> :nth-child(4)) > button:nth-child(-n+2):not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6):not(#ds2) { position: relative !important; z-index: 1 !important; }
+}
+
+/* Let the setup count follow the heading when the two cannot share a line at the reader's text size. */
+@layer nv-b {
+  html:not(.nv-any-lang) #fw-setup .b-card__h { flex-wrap: wrap !important; row-gap: var(--b-space-2) !important; }
+  html:not(.nv-any-lang) #fw-setup .b-card__h h2 { flex: 1 1 max-content !important; min-inline-size: 0; max-inline-size: 100%; white-space: normal !important; hyphens: none !important; }
+  html:not(.nv-any-lang) #fw-setup .b-card__meta { max-inline-size: 100%; margin-inline-start: auto; white-space: normal !important; }
+  html:not(.nv-any-lang) #fw-setup .fw-count { white-space: normal !important; }
+  html:not(.nv-any-lang) #fw-setup .b-row__tt { hyphens: none !important; }
+}
+
+@layer nv-b {
+  html:not(.nv-any-lang) #b-home-needs { container: home-needs / inline-size; }
+  @container home-needs (max-width: 10rem) {
+    html:not(.nv-any-lang) #b-home-needs .b-row[href$="#todo-corrections"] {
+      display: grid !important;
+      grid-template-columns: auto minmax(0, 1fr) auto !important;
+      grid-template-areas: "icon title title" "icon detail arrow";
+      row-gap: var(--b-space-2) !important;
+      & > .b-ico { grid-area: icon; }
+      & > .b-row__tx { display: contents !important; }
+      & .b-row__t { grid-area: title; }
+      & .b-row__tt { hyphens: none !important; }
+      & .b-row__s { grid-area: detail; }
+      & > .b-chev { grid-area: arrow; }
+    }
+  }
+}
+
+@layer nv-b {
+  html:not(.nv-any-lang) .c-home .b-title__text { min-inline-size: 0 !important; max-inline-size: 100%; }
+}
+
+@layer nv-b {
+  html:lang(es) .b-home-open-label { hyphens: none !important; }
+  html:not(.nv-any-lang) .b-tdy-l > [data-collides-with-now] { visibility: hidden; }
+  /* Leave room for the longest whole word in the attendance figure. */
+  html:lang(es) .b-home-strip .b-live:has(.b-home-attendance-label) {
+    grid-template-columns: minmax(0, 1fr) minmax(min-content, 1fr) minmax(0, 1fr);
+  }
+  html:lang(es) .b-home-strip .b-live:has(.b-home-attendance-label[data-wrap]) .b-live__a { height: 100%; }
+  html:lang(es) .b-home-strip .b-live:has(.b-home-attendance-label[data-wrap]) .b-live__v { margin-block-start: auto; }
+  html:lang(es) .b-home-attendance-label {
+    min-inline-size: 0;
+    white-space: normal;
+    word-break: normal;
+    overflow-wrap: normal;
+    hyphens: none;
+  }
+}
+
+@layer nv-b {
+  @container home-needs (max-width: 12rem) {
+    html:not(.nv-any-lang) #b-home-needs .b-row__s {
+      display: block !important;
+      overflow: visible !important;
+      -webkit-line-clamp: unset !important;
+      line-clamp: unset !important;
+    }
+    html:not(.nv-any-lang) #b-home-needs .b-card__h { flex-wrap: wrap !important; row-gap: var(--b-space-2) !important; }
+    html:not(.nv-any-lang) #b-home-needs .b-card__a { margin-inline-start: auto !important; }
+  }
+  html:not(.nv-any-lang) #b-home-week .b-kv { flex-wrap: wrap !important; row-gap: var(--b-space-8) !important; }
+}
+
+@layer nv-b {
+  html:not(.nv-any-lang) body .app-shell[data-nv-b] .c-home .b-screen .b-ink__r2 > span:last-child:not(:first-child) {
+    max-inline-size: 100%;
+    white-space: normal !important;
+  }
+}
+
+@layer nv-b {
+  html:not(.nv-any-lang) #b-home-week .b-wk__b { container: home-week-plot / inline-size; }
+  html:not(.nv-any-lang) #b-home-week .b-days-l > span {
+    min-inline-size: 0;
+    display: flex;
+    justify-content: center;
+  }
+  /* Keep each full weekday centred on its bar. In a narrow plot, adjacent labels
+   * use alternating baselines so all seven labels remain visible. */
+  @container home-week-plot (max-width: 12.5rem) {
+    html:not(.nv-any-lang) #b-home-week .b-days-l > span:nth-child(even) {
+      padding-block-start: var(--b-lh-caption);
+    }
+  }
+}
+
+@layer nv-b {
+  @media (min-width: 768px) {
+    /* An attendance exception can move to the next line before it squeezes a clock time. */
+    #b-home-on:not(.nv-any-lang) .b-row:has(> .b-row__end > .b-chip) {
+      flex-wrap: wrap;
+      row-gap: var(--b-space-4);
+    }
+    #b-home-on:not(.nv-any-lang) .b-row:has(> .b-row__end > .b-chip) > .b-row__tx {
+      flex-basis: min-content;
+      min-inline-size: min-content;
+    }
+    #b-home-on:not(.nv-any-lang) .b-row:has(> .b-row__end > .b-chip) .b-row__s {
+      overflow-wrap: normal;
+      word-break: normal;
+    }
+    #b-home-on:not(.nv-any-lang) .b-row:has(> .b-row__end > .b-chip) > .b-row__end {
+      margin-inline-start: auto;
+      max-inline-size: 100%;
+    }
+  }
+}
+
+/* Dec 2 UX review, Wave 1 C: wherever the Today card is narrow (every phone, and the Owner's 353px desktop column), a
+ * person's status drops under the name and its line, as on Team (DESIGN.MD premium pass: "On phones a status drops under
+ * the name and its sub-line"). Beside the name, an amber "Clocked in late · 14 min" split "Elena / Santos" over two lines
+ * and the shift time over three (a 123px row against Team's 64px). The card is an inline-size container measured in rem,
+ * so enlarged text stacks the rows sooner; the Manager's wide column keeps the status beside the name. */
+@layer nv-b {
+  @container (max-width: 30rem) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen #b-home-on .b-row:has(> .b-row__end > :is(.b-chip, .b-status)):not(#wc1):not(#wc2):not(#wc3) { display: grid !important; grid-template-columns: auto minmax(0, 1fr) auto !important; column-gap: var(--b-space-12) !important; row-gap: var(--b-space-4) !important; align-items: center !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen #b-home-on .b-row:has(> .b-row__end > :is(.b-chip, .b-status)) > :not(.b-row__tx, .b-row__end, .b-chev):not(#wc1):not(#wc2):not(#wc3) { grid-column: 1 !important; grid-row: 1 / 3 !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen #b-home-on .b-row:has(> .b-row__end > :is(.b-chip, .b-status)) > .b-row__tx:not(#wc1):not(#wc2):not(#wc3) { grid-column: 2 !important; grid-row: 1 !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen #b-home-on .b-row:has(> .b-row__end > :is(.b-chip, .b-status)) > .b-row__end:not(#wc1):not(#wc2):not(#wc3) { grid-column: 2 !important; grid-row: 2 !important; justify-self: start !important; align-items: flex-start !important; margin-inline-start: 0 !important; max-inline-size: 100% !important; text-align: start !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen #b-home-on .b-row:has(> .b-row__end > :is(.b-chip, .b-status)) > .b-chev:not(#wc1):not(#wc2):not(#wc3) { grid-column: 3 !important; grid-row: 1 / 3 !important; margin-left: 0 !important; }
+  }
+}
+
+/* English flag B9 (Nov 26, 2026): at 1024 the band's "Add employee" shortcut was cut to "Add empl…" (13px hidden). A band
+ * shortcut's label wraps to a second line instead of ending in an ellipsis. Spanish uses a shorter word, so it fits. */
+@layer nv-b {
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa--band .b-qa__a:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6):not(#b9) { white-space: normal !important; height: auto !important; min-height: 44px !important; padding-block: var(--b-space-4) !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa--band .b-qa__l:not(#fp1):not(#fp2):not(#fp3):not(#fp4):not(#fp5):not(#fp6):not(#b9) { overflow: visible !important; text-overflow: clip !important; overflow-wrap: normal !important; text-wrap: balance; }
+}
+
+
+/* English flag B16 (Nov 26, 2026): at enlarged text on a narrow phone "Not clocked in" ran about 2px past its tile. Only
+ * at enlarged text, the strip's labels may take a second line instead (default text keeps one line, as before). Spanish
+ * measures its own label (HomeFitLabel) and is unchanged. */
+@layer nv-b {
+  @media (max-width: 359px) {
+    /* QA, Nov 27, 2026: a single word ("Clocked", 91px at 200%) is wider than a third of a 320px strip, so wrapping alone
+     * can't keep it inside its tile. At enlarged text on a narrow phone the three figures stack, one per row. */
+    html:is([data-text-step="150"], [data-text-step="200"]):not(:lang(es)) :is(#c-root, body) .b-home-strip > .b-live:not(#b16-none):not(#b16-n2):not(#b16-n3):not(#b16-n4):not(#b16-n5):not(#b16-n6):not(#b16-n7):not(#b16-n8) { grid-auto-flow: row !important; grid-template-columns: minmax(0, 1fr) !important; grid-auto-columns: auto !important; }
+    html:is([data-text-step="150"], [data-text-step="200"]):not(:lang(es)) .b-home-strip .b-live__l:not(#b16-none) { white-space: normal !important; overflow-wrap: normal !important; min-inline-size: 0 !important; }
+  }
+}
+
+/* QA on fdda95dd and 54216ce0 (Nov 27, 2026), person page at enlarged text. Every language. The status's dot slot keeps
+ * its width when the status wraps, so the first letters aren't cut, and the status itself shrinks to the column (it is
+ * flex: none in the kit), so it wraps as soon as it doesn't fit.
+ * - The header's clock chip ("Not clocked in · 3") and shift status ("Empieza 1:00 p. m.") couldn't wrap, so they ran
+ *   past their column and under the call and message buttons. They now wrap inside it.
+ * - A row's detail line ("The whole schedule couldn't be read") ended in an ellipsis; it now wraps.
+ * - On phones, a long single word in a row title ("Programado", "Employee") ran into the value beside it in WebKit, which
+ *   doesn't break the word. On phones the value moves under the title instead, in rows without an icon or avatar. */
+@layer nv-b {
+  html:is([data-text-step="150"], [data-text-step="200"]) :is(#c-root, body) .app-shell[data-nv-b] .c-page.c-person .c-person__who .c-person__state:not(#pp1):not(#pp2):not(#pp3):not(#pp4):not(#pp5):not(#pp6):not(#pp7):not(#pp8) { flex: 0 1 auto !important; max-width: 100% !important; white-space: normal !important; }
+  html:is([data-text-step="150"], [data-text-step="200"]) :is(#c-root, body) .app-shell[data-nv-b] .c-page.c-person .c-person__who .c-person__state > *:not(#pp1):not(#pp2):not(#pp3):not(#pp4):not(#pp5):not(#pp6):not(#pp7):not(#pp8) { flex: 0 1 auto !important; min-width: 0 !important; max-width: 100% !important; height: auto !important; white-space: normal !important; overflow-wrap: break-word !important; }
+  html:is([data-text-step="150"], [data-text-step="200"]) :is(#c-root, body) .app-shell[data-nv-b] .c-page.c-person .c-person__who .c-person__state:not(#pp1):not(#pp2):not(#pp3):not(#pp4):not(#pp5):not(#pp6):not(#pp7):not(#pp8)::before { flex: none !important; }
+  /* Home at 320 with 200% text (QA on 54216ce0): "See everyone" ran past the Today card and the coverage line
+   * ("101 h 30 min of 336 h") was cut at the right. The card head lets its link wrap under the title, and the line wraps. */
+  @media (max-width: 767px) {
+    html:is([data-text-step="150"], [data-text-step="200"]) :is(#c-root, body) .app-shell[data-nv-b] .c-page.c-home #b-home-on > .b-card__h:not(#pp1):not(#pp2):not(#pp3):not(#pp4):not(#pp5):not(#pp6):not(#pp7):not(#pp8) { flex-wrap: wrap !important; row-gap: 0 !important; }
+    html:is([data-text-step="150"], [data-text-step="200"]) :is(#c-root, body) .app-shell[data-nv-b] .c-page.c-home #b-home-on > .b-card__h > .b-card__a:not(#pp1):not(#pp2):not(#pp3):not(#pp4):not(#pp5):not(#pp6):not(#pp7):not(#pp8) { margin-inline-start: auto !important; white-space: normal !important; }
+    html:is([data-text-step="150"], [data-text-step="200"]) :is(#c-root, body) .app-shell[data-nv-b] .c-page.c-home .b-cov__d:not(#pp1):not(#pp2):not(#pp3):not(#pp4):not(#pp5):not(#pp6):not(#pp7):not(#pp8) { min-width: 0 !important; max-width: 100% !important; white-space: normal !important; overflow-wrap: break-word !important; }
+  }
+  html:is([data-text-step="150"], [data-text-step="200"]) :is(#c-root, body) .app-shell[data-nv-b] .c-page.c-person .c-row:not(.c-person__who) .c-row__detail > span:first-child:not(#pp1):not(#pp2):not(#pp3):not(#pp4):not(#pp5):not(#pp6):not(#pp7):not(#pp8) { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
+  @media (max-width: 767px) {
+    html:is([data-text-step="150"], [data-text-step="200"]) :is(#c-root, body) .app-shell[data-nv-b] .c-page.c-person .c-row:not(.c-person__who):has(> .c-row__value):not(:has(> :is(.c-row__icon, .c-row__lead, .c-avatar))):not(#pp1):not(#pp2):not(#pp3):not(#pp4):not(#pp5):not(#pp6):not(#pp7):not(#pp8) { flex-wrap: wrap !important; row-gap: var(--b-space-2) !important; }
+    html:is([data-text-step="150"], [data-text-step="200"]) :is(#c-root, body) .app-shell[data-nv-b] .c-page.c-person .c-row:not(.c-person__who):has(> .c-row__value):not(:has(> :is(.c-row__icon, .c-row__lead, .c-avatar))) > .c-row__main:not(#pp1):not(#pp2):not(#pp3):not(#pp4):not(#pp5):not(#pp6):not(#pp7):not(#pp8) { flex: 1 1 100% !important; }
+    html:is([data-text-step="150"], [data-text-step="200"]) :is(#c-root, body) .app-shell[data-nv-b] .c-page.c-person .c-row:not(.c-person__who):not(:has(> :is(.c-row__icon, .c-row__lead, .c-avatar))) > .c-row__value:not(#pp1):not(#pp2):not(#pp3):not(#pp4):not(#pp5):not(#pp6):not(#pp7):not(#pp8) { max-width: 100% !important; margin-left: 0 !important; text-align: left !important; }
+  }
+}
+
+/* QA on ad25175f: the person page's call and message buttons were the only icon buttons with no mouse hover. */
+@layer nv-b {
+  @media (hover: hover) and (pointer: fine) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b]:not([data-employee-mobile]) .c-person a.c-person__act[href]:hover:not(:active, :focus-visible):not(#p8a):not(#p8b):not(#p8c):not(#p8d):not(#p8e) { background: var(--b-btn-surface-hover) !important; outline: 1px solid currentColor !important; outline-offset: -1px !important; }
+  }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b]:not([data-employee-mobile]) .c-person a.c-person__act[href]:active:not(#p8a):not(#p8b):not(#p8c):not(#p8d):not(#p8e) { background: var(--b-btn-surface-press) !important; }
+}
+
+/* Dec 2 UX review, Wave 2 (Home "on plan"; findings 2, 3 and 7; Jose's Dec 2 decisions).
+ * - Band: "2 of 3 on shift now". On a narrow tile "on shift now" takes a second line under "2 of 3" (each part stays whole).
+ * - Today: the people rows lead the card and the day's plan (two figures, then two-hour bars) follows under a hairline.
+ * - Things to do: a card that leaves rows out ends with "See N more", a teal action on the rows' text edge (Today's "See
+ *   N more"). Below 1024px the card draws three rows and from 1024px six, so each width shows its own foot.
+ * - Shortcut tiles: the label is the whole action ("Review time off", "Añadir empleado"); on a phone it takes a second
+ *   line instead of being shortened, and the icon centres on the label.
+ * - The daily Owner's third wrapper (shortcuts and setup after Today on phones) sits under Things to do on desktop.
+ * - First-week setup on a phone, once started: one row (title, count and next step) that opens to the steps. */
+@layer nv-b {
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-home-strip .b-live__v small:has(> .b-home-of):not(#w2a):not(#w2b):not(#w2c):not(#w2d):not(#w2e):not(#w2f):not(#w2g) { white-space: normal !important; line-height: var(--b-lh-meta) !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-home-strip .b-live__v:has(> small > .b-home-of):not(#w2a):not(#w2b):not(#w2c):not(#w2d):not(#w2e):not(#w2f):not(#w2g) { white-space: normal !important; }
+
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen #b-home-on > .b-tdy:not(:first-child):not(#w2a):not(#w2b):not(#w2c):not(#w2d):not(#w2e):not(#w2f):not(#w2g) { margin-top: var(--b-space-4) !important; padding-top: var(--b-space-16) !important; border-top: 1px solid var(--b-line) !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen #b-home-on > .b-tdy ~ :is(.b-list, .b-state):not(#w2a):not(#w2b):not(#w2c):not(#w2d):not(#w2e):not(#w2f):not(#w2g) { border-top: 0 !important; }
+
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen #b-home-needs > a.b-needs-more:not(#w2a):not(#w2b):not(#w2c):not(#w2d):not(#w2e):not(#w2f):not(#w2g) { display: inline-flex !important; align-items: center !important; min-height: var(--b-btn-h) !important; margin: 0 0 var(--b-space-4) !important; padding: 0 var(--b-inset) !important; color: var(--b-teal) !important; font-size: var(--b-fs-body-sm) !important; line-height: var(--b-lh-body-sm) !important; font-weight: 600 !important; text-decoration: none !important; border-radius: var(--b-radius-small) !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen #b-home-needs > a.b-needs-more:focus-visible:not(#w2a):not(#w2b):not(#w2c):not(#w2d):not(#w2e):not(#w2f):not(#w2g) { outline: var(--b-focus-width) solid var(--b-focus) !important; outline-offset: calc(-1 * var(--b-focus-width)) !important; }
+  @media (min-width: 768px) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen #b-home-needs > a.b-needs-more:not(#w2a):not(#w2b):not(#w2c):not(#w2d):not(#w2e):not(#w2f):not(#w2g) { padding: 0 var(--b-inset-wide) !important; }
+  }
+  @media (max-width: 1023px) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen #b-home-needs > a.b-needs-more[data-width="wide"]:not(#w2a):not(#w2b):not(#w2c):not(#w2d):not(#w2e):not(#w2f):not(#w2g) { display: none !important; }
+  }
+  @media (min-width: 1024px) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen #b-home-needs > a.b-needs-more[data-width="narrow"]:not(#w2a):not(#w2b):not(#w2c):not(#w2d):not(#w2e):not(#w2f):not(#w2g) { display: none !important; }
+  }
+
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa--stack .b-qa__a:not(#w2a):not(#w2b):not(#w2c):not(#w2d):not(#w2e):not(#w2f):not(#w2g) { align-items: center !important; white-space: normal !important; box-sizing: border-box !important; height: 100% !important; } /* a two-line name grows its row; the tile beside it matches */
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa--stack .b-qa__ic:not(#w2a):not(#w2b):not(#w2c):not(#w2d):not(#w2e):not(#w2f):not(#w2g) { margin-block: 0 !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa--stack .b-qa__l:not(#w2a):not(#w2b):not(#w2c):not(#w2d):not(#w2e):not(#w2f):not(#w2g) { overflow-wrap: normal !important; word-break: normal !important; hyphens: none !important; text-wrap: balance !important; }
+
+  @media (min-width: 1024px) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-stack:has(> .b-home-col--c #fw-setup):not(#w2a):not(#w2b):not(#w2c):not(#w2d):not(#w2e):not(#w2f):not(#w2g) { grid-template-rows: auto 1fr !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-stack:has(> .b-home-col--c #fw-setup) > .b-home-col--b:not(#w2a):not(#w2b):not(#w2c):not(#w2d):not(#w2e):not(#w2f):not(#w2g) { grid-row: 1 / span 2 !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-home-col--c:not(#w2a):not(#w2b):not(#w2c):not(#w2d):not(#w2e):not(#w2f):not(#w2g) { grid-column: 1 !important; grid-row: 2 !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-home-col--c:not(:has(#fw-setup)):not(#w2a):not(#w2b):not(#w2c):not(#w2d):not(#w2e):not(#w2f):not(#w2g) { display: none !important; }
+  }
+}
+
+:is(#c-root, html) .app-shell[data-nv-b] #fw-setup .fw-fold > .fw-fold__s { display: flex; align-items: center; gap: var(--b-space-12); box-sizing: border-box; min-block-size: 64px; padding: var(--b-space-12) var(--b-inset); list-style: none; cursor: pointer; border-radius: inherit; }
+:is(#c-root, html) .app-shell[data-nv-b] #fw-setup .fw-fold > .fw-fold__s::-webkit-details-marker { display: none; }
+:is(#c-root, html) .app-shell[data-nv-b] #fw-setup .fw-fold > .fw-fold__s:focus-visible { outline: var(--b-focus-width) solid var(--b-focus); outline-offset: calc(-1 * var(--b-focus-width)); }
+:is(#c-root, html) .app-shell[data-nv-b] #fw-setup .fw-fold__tx { display: flex; flex: 1 1 auto; flex-direction: column; min-inline-size: 0; }
+:is(#c-root, html) .app-shell[data-nv-b] #fw-setup .fw-fold__t { color: var(--b-ink); font-weight: 600; }
+:is(#c-root, html) .app-shell[data-nv-b] #fw-setup .fw-fold__d { color: var(--b-grey); font-size: var(--b-fs-meta); line-height: var(--b-lh-meta); text-wrap: pretty; }
+:is(#c-root, html) .app-shell[data-nv-b] #fw-setup .fw-fold__caret { flex: none; color: var(--b-grey); }
+:is(#c-root, html) .app-shell[data-nv-b] #fw-setup .fw-fold[open] > .fw-fold__s { border-block-end: 1px solid var(--b-line); margin-block-end: var(--b-space-12); }
+:is(#c-root, html) .app-shell[data-nv-b] #fw-setup .fw-fold[open] > .fw-fold__s .fw-fold__caret { rotate: 180deg; }
+@media (prefers-reduced-motion: no-preference) {
+  :is(#c-root, html) .app-shell[data-nv-b] #fw-setup .fw-fold__caret { transition: rotate var(--b-dur-hover) var(--b-ease-out); }
+}
+@media (hover: hover) and (pointer: fine) {
+  :is(#c-root, html) .app-shell[data-nv-b] #fw-setup .fw-fold > .fw-fold__s:hover { background: var(--b-hover); }
+}

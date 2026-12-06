@@ -1,0 +1,84 @@
+{
+  "sha": "f1ee4e54bd18c8c3926d70e1449d0c54f7a331b2",
+  "environment": "Owned Chromium, disposable loopback PostgreSQL, fictional sessions",
+  "steps": [
+    {
+      "stage": "owner-reviewed-exact-employee-callout",
+      "employee": "QA-HIST-B",
+      "owner": "QAOWNER",
+      "id": "812c6feb-21ad-4678-9283-fa8d0eb48b29",
+      "outcome": "DENIED"
+    },
+    {
+      "stage": "employee-opens-own-history-with-intake-closed",
+      "employee": "QA-HIST-B",
+      "hubLabel": "Shift changes and callouts",
+      "historyPath": "/app/exchange?tab=requests&from=requests",
+      "disabled": [
+        "timeOff",
+        "marketplace"
+      ]
+    },
+    {
+      "stage": "archive-shell-uses-requests",
+      "parent": "/app/requests/hub",
+      "sidebar": "Requests",
+      "heroBack": "Requests"
+    },
+    {
+      "stage": "employee-february-month",
+      "month": "2025-02",
+      "rows": 22,
+      "januaryCalloutVisible": false
+    },
+    {
+      "stage": "employee-january-mixed",
+      "month": "2025-01",
+      "rows": [
+        "Can’t work\n·\nWed, Dec 9\nDeclined",
+        "Swap request\n·\nWith QA A.\n·\n,\nWed, Dec 9\nDeclined"
+      ],
+      "foreignVisible": false
+    },
+    {
+      "stage": "open-and-return-callout",
+      "id": "812c6feb-21ad-4678-9283-fa8d0eb48b29",
+      "label": "Can’t work\n·\nWed, Dec 9\nDeclined",
+      "detailPath": "/app/exchange?tab=requests&from=requests&month=2025-01&requestId=812c6feb-21ad-4678-9283-fa8d0eb48b29",
+      "detailText": "My requests\nCan’t work\nDeclined\n·\nSubmitted Jan 31, 11:59 PM\nReported shift\nWED\n9\n8:00 AM – 4:00 PM\nWest Office\nYour reported reason\n\nIllness / sick\n\nRequest history",
+      "backLabel": "My requests",
+      "backPath": "/app/exchange?tab=requests&from=requests&month=2025-01#exchange-request-812c6feb-21ad-4678-9283-fa8d0eb48b29",
+      "restoredMonth": "2025-01",
+      "restoredRows": 2
+    },
+    {
+      "stage": "open-and-return-swap",
+      "id": "09ba96d6-84b9-4191-acf1-427a2ab37665",
+      "label": "Swap request\n·\nWith QA A.\n·\n,\nWed, Dec 9\nDeclined",
+      "detailPath": "/app/exchange?tab=requests&from=requests&month=2025-01&requestId=09ba96d6-84b9-4191-acf1-427a2ab37665",
+      "detailText": "My requests\nSwap request\nDeclined\n·\nWith QA A.\n·\n,\nSubmitted Jan 31, 11:55 PM\nOffered shift\nWED\n9\n8:00 AM – 4:00 PM\nWest Office · Operations\nRequested shift\nTUE\n8\n8:00 AM – 4:00 PM\nMain Office · Customer Support\nRequest history",
+      "backLabel": "My requests",
+      "backPath": "/app/exchange?tab=requests&from=requests&month=2025-01#exchange-request-09ba96d6-84b9-4191-acf1-427a2ab37665",
+      "restoredMonth": "2025-01",
+      "restoredRows": 2
+    },
+    {
+      "stage": "archive-back-to-originating-requests",
+      "path": "/app/requests/hub",
+      "trackingLink": "Shift changes and callouts"
+    },
+    {
+      "stage": "direct-entry-retains-schedule",
+      "path": "/app/schedule",
+      "sidebar": "Schedule",
+      "archiveMonth": "2025-01"
+    },
+    {
+      "stage": "phone-restores-month-and-returns-to-requests",
+      "width": 390,
+      "month": "2025-01",
+      "activeTab": "Requests",
+      "path": "/app/requests/hub"
+    }
+  ]
+}

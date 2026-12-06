@@ -1,0 +1,42 @@
+[
+  {
+    "role": "Employee",
+    "route": "/app/requests/hub",
+    "destination": "/app/my-time?view=corrections",
+    "status": 200
+  },
+  {
+    "role": "Employee",
+    "week": "2026-12-14",
+    "direction": "Next",
+    "sameDocument": true,
+    "clickToRenderedNavMs": 145
+  },
+  {
+    "role": "Employee",
+    "week": "2026-12-07",
+    "direction": "Previous",
+    "sameDocument": true,
+    "clickToRenderedNavMs": 85
+  },
+  {
+    "role": "Owner",
+    "route": "/app/requests/hub",
+    "destination": "/app/requests?tab=pending",
+    "status": 200
+  },
+  {
+    "role": "Owner",
+    "week": "2026-12-14",
+    "direction": "Next",
+    "sameDocument": true,
+    "clickToRenderedNavMs": 253
+  },
+  {
+    "role": "Owner",
+    "week": "2026-12-07",
+    "direction": "Previous",
+    "sameDocument": true,
+    "clickToRenderedNavMs": 158
+  }
+]

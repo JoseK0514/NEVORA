@@ -1,0 +1,10 @@
+{
+  "searched": "previous week",
+  "separateAfterReload": [
+    "Passed",
+    "Issue"
+  ],
+  "followUpPersisted": true,
+  "noMatch": true,
+  "isolatedBrowserProfile": true
+}

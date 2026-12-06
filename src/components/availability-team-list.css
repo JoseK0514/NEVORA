@@ -1,0 +1,42 @@
+/* Closing F1 (NV-104): Availability's sent rows open in place, so their disclosure is a CaretDown that turns when open
+   (Direction B foundation: CaretRight only for rows that navigate). */
+:is(#c-root, html) .q-avail-list .q-details > summary .q-chev--disc { transition: rotate 150ms ease-out; }
+:is(#c-root, html) .q-avail-list .q-details[open] > summary .q-chev--disc { transform: none; rotate: 180deg; }
+@media (prefers-reduced-motion: reduce) { :is(#c-root, html) .q-avail-list .q-details > summary .q-chev--disc { transition: none; } }
+/* Closing F1 (NV-261): with the segments in the band, the deadline card and the people card follow each other; keep the
+   cards' 12px gap between them. */
+@layer nv-b {
+:is(#c-root, html) .app-shell .q-page.q-availability .q-avail-list { margin-top: 12px !important; } }
+
+.c-avteam__context, .c-avteam__week-links {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.c-avteam__context {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin: 12px 0;
+}
+.c-avteam__context a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--b-teal, #0b6e69);
+}
+.c-avteam__week-links a {
+  width: 44px;
+  justify-content: center;
+}
+
+@media (max-width: 767px) {
+  :is(#c-root, html) .app-shell[data-nv-b] .c-avteam .c-card > .b-filters {
+    --b-seg-fs: 0.9375rem;
+    --b-seg-count-fs: 0.9375rem;
+    flex-wrap: wrap;
+    mask-image: none;
+  }
+  :is(#c-root, html) .app-shell[data-nv-b] .c-avteam :is(.c-avteam__line, .c-avteam__hours dt, .c-row__detail > span) {
+    font-size: max(0.9375rem, var(--b-fs-body));
+  }
+}

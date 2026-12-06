@@ -1,0 +1,56 @@
+[
+  {
+    "stage": "Repeated next day, changing the employee cleared inherited times",
+    "lang": "en-US",
+    "width": 1440
+  },
+  {
+    "stage": "New row defaults",
+    "lang": "en-US",
+    "width": 1440,
+    "week": "2026-12-14",
+    "secondDate": "2026-12-14",
+    "secondStart": "",
+    "secondEnd": ""
+  },
+  {
+    "stage": "Split day persisted with a status message",
+    "lang": "en-US",
+    "width": 1440,
+    "receipt": "Changes saved. This employee has more than one shift on the same day.",
+    "warning": "MULTIPLE_SHIFTS_SAME_DAY"
+  },
+  {
+    "stage": "Overlap kept original two shifts and blocked the third",
+    "lang": "en-US",
+    "width": 1440,
+    "text": "These hours overlap another shift for this person. Change the hours or choose someone else."
+  },
+  {
+    "stage": "Repeated next day, changing the employee cleared inherited times",
+    "lang": "es-PR",
+    "width": 390
+  },
+  {
+    "stage": "New row defaults",
+    "lang": "es-PR",
+    "width": 390,
+    "week": "2026-12-21",
+    "secondDate": "2026-12-21",
+    "secondStart": "",
+    "secondEnd": ""
+  },
+  {
+    "stage": "Split day persisted with a status message",
+    "lang": "es-PR",
+    "width": 390,
+    "receipt": "Cambios guardados. Esta persona tiene más de un turno el mismo día.",
+    "warning": "MULTIPLE_SHIFTS_SAME_DAY"
+  },
+  {
+    "stage": "Overlap kept original two shifts and blocked the third",
+    "lang": "es-PR",
+    "width": 390,
+    "text": "Estas horas coinciden con otro turno de esta persona. Cambia las horas o elige a otra persona."
+  }
+]

@@ -1,0 +1,10 @@
+.context { display:grid;gap:var(--b-space-8,8px);min-width:0; }
+.context p { margin:0;overflow-wrap:anywhere; }
+.context strong,.context span { display:block; }
+.times { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:var(--b-space-16,16px);min-width:0; }
+.times input,.endDate input { width:100%;min-width:0; }
+.endDate { min-width:0; }
+.endDate summary { min-height:44px;align-content:center;cursor:pointer;overflow-wrap:anywhere; }
+.endDate summary:focus-visible { outline:2px solid var(--b-teal);outline-offset:3px;border-radius:var(--b-radius-8,8px); }
+.endDate[open] summary { margin-bottom:var(--b-space-8,8px); }
+@media(max-width:360px) { .times { grid-template-columns:minmax(0,1fr); } }
