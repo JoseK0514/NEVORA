@@ -324,7 +324,9 @@ type ManualShiftInput = {
   employeeId: string; locationId: string; date: string; startTime: string; endTime: string;
   notes?: string; positionId?: string | null; isDesignatedLead?: boolean;
 };
-type ManualShiftSession = { weekStart: string; actorEmployeeId: string; proof: SessionMutationProof };
+/** ids: optional caller-chosen shift ids, one per shift (the native app sends its operationId so a retried create
+ * finds the shift it already made instead of making a second one). */
+type ManualShiftSession = { weekStart: string; actorEmployeeId: string; proof: SessionMutationProof; ids?: readonly string[] };
 
 /** The parent schedules, shifts and any held publication edits commit together.
  * The guarded writer validates the complete proposed ledger on every attempt. */
@@ -337,7 +339,7 @@ export async function insertManualShifts(input: ManualShiftSession, shifts: read
   const batch = shifts.length > 1;
   if (batch && proof.employee.role !== "OWNER") throw new OperationalAuthorizationError();
   await assertOperationalAccess(proof, batch ? { kind: "COMPANY" } : { kind: "LOCATIONS", locationIds: [shifts[0].locationId] }, executor);
-  const ids = shifts.map(() => randomUUID());
+  const ids = input.ids?.length === shifts.length ? [...input.ids] : shifts.map(() => randomUUID());
   const result = await commitPublishedWeekChange({ weekStarts: [weekStart], actorEmployeeId, proof,
     sourceType: "MANAGER_MUTATION", sourceId: ids[0], reviewManualAssignment:plan?.review, build: state => {
       const afterSchedules = [...state.schedules], afterShifts = [...state.shifts];

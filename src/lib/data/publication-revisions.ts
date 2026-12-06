@@ -24,7 +24,7 @@ export type PublicationRevision = {
   createdAt: string;
 };
 
-import { commitPublishedWeekChange, pendingPublicationChanges } from "./notification-transactions";
+import { commitPublishedWeekChange, pendingPublicationChanges, type GuardedWeekState } from "./notification-transactions";
 import type { SqlExecutor } from "../notifications/types";
 import type { SessionMutationProof } from "../shift-changes/types";
 
@@ -155,13 +155,18 @@ export async function publishScheduleWithRevision(input: {
 /** Release held edits for one authorized location, or use the Owner's whole-week command. */
 export async function publishScheduleChanges(input: {
   weekStart: string; managerId: string; proof: SessionMutationProof; locationId?: string; draftLocationIds?: readonly string[]; strictLocation?: boolean;
+  /** Recorded as the revision's source, so a retried publish can find the revision it already made. */
+  sourceId?: string;
+  /** Runs on the guarded week state the publish commits against; throw to refuse (for example, the reviewed week changed). */
+  assertState?: (state: GuardedWeekState) => void;
 }, executor?: SqlExecutor): Promise<{ published: boolean; revision?: PublicationRevision }> {
   const selectedDrafts = new Set(input.draftLocationIds);
   if (selectedDrafts.size && (input.proof.employee.role !== 'OWNER' || input.locationId)) throw new OperationalAuthorizationError();
   const result = await commitPublishedWeekChange({
     weekStarts:[input.weekStart],actorEmployeeId:input.managerId,proof:input.proof,sourceType:'PUBLISH',
-    publicationLocationId:input.locationId,
+    publicationLocationId:input.locationId,...(input.sourceId?{sourceId:input.sourceId}:{}),
     build: state => {
+      input.assertState?.(state);
       const pending = pendingPublicationChanges(state, input.weekStart);
       const locationId = input.locationId;
       const eligible = locationId
