@@ -14,9 +14,14 @@ it("draws one grey track around both segments, each half the track, no scroll fa
 
 it("keeps each segment a 44px target and the chosen one a white pill inside the track", () => {
   expect(block).toMatch(/\.b-filters > button:not[^{]*\{[^}]*min-height: 44px !important;[^}]*margin: 0 !important;[^}]*white-space: normal !important;/);
-  expect(block).toMatch(/\.b-filters > button\[aria-pressed="true"\]:not[^{]*\{[^}]*background: #FFFFFF !important;/);
+  expect(block).toMatch(/\.b-filters > button\[aria-pressed="true"\]:not[^{]*\{[^}]*background: var\(--b-btn-surface\) !important;/);
 });
 
 it("draws each count as the kit's count: a grey numeral", () => {
   expect(block).toMatch(/\.b-filters > button > b:not[^{]*\{[^}]*color: var\(--b-grey, #5E666B\) !important;[^}]*tabular-nums/);
+});
+
+it("stacks the segments at enlarged phone text sizes and reserves room for the counts", () => {
+  expect(block).toMatch(/\.b-filters > button > b:not[^{]*\{[^}]*flex: none;/);
+  expect(block).toMatch(/@media \(max-width: 767px\) \{\s*@container not style\(--nv-rem: 16px\) \{\s*[^{}]*\.b-filters:not[^{]*\{[^}]*grid-auto-flow: row !important;/);
 });

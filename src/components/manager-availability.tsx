@@ -15,6 +15,7 @@ import {ScopedReadFrame} from '@/components/company-access/scoped-read-frame';
 import {withOperationalCompany} from '@/lib/company-access/operational-scope.server';
 import {OperationalUnavailable} from '@/components/company-access/operational-unavailable';
 import {requireSessionMutationProof} from '@/lib/auth/session';
+import { hasScheduleReceipt } from '@/lib/scheduling/route-receipt.server';
 import { formatBusinessDateTime, formatBusinessDateTimeInput } from "@/lib/business-time";
 import { AvailabilityTeamList } from "@/components/availability-team-list";
 import { MANAGER_ROLES, requireRoles } from "@/lib/auth/permissions";
@@ -26,13 +27,14 @@ import { addDays, isValidWeekStart } from "@/lib/date-utils";
 import { keepWhole } from "@/lib/keep-whole";
 import { readNotificationConfig } from "@/lib/notifications/config";
 import { communicationAuthority } from "@/lib/communications/service.server";
+import { firstReleasePathAvailable } from "@/lib/first-release";
 import { dateRange } from "@/lib/duration-format";
 import { weekLabel } from "./quiet/quiet";
-import { CorpBody, CorpCard, CorpNav, CorpPage, CorpTitle } from "./corp/corp";
+import { CorpBody, CorpCard, CorpNav, CorpNote, CorpPage, CorpTitle } from "./corp/corp";
 import "@/app/app/schedule/schedule-tools.css";
 
-export async function ManagerAvailability({ week, currentWeek, employeeId, timeZone, location, fromSchedule = false, byPerson = false, editDeadline = false, deadlineError, deadlineInput, initialFilter }: {
-  timeZone: string; week?: string; currentWeek: string; employeeId?: string; location?: string; fromSchedule?: boolean; byPerson?: boolean; editDeadline?: boolean; deadlineError?: string; deadlineInput?: string; initialFilter?: AvailabilityFilter;
+export async function ManagerAvailability({ week, currentWeek, employeeId, timeZone, location, fromSchedule = false, byPerson = false, editDeadline = false, deadlineError, deadlineInput, deadlineSaved, initialFilter }: {
+  timeZone: string; week?: string; currentWeek: string; employeeId?: string; location?: string; fromSchedule?: boolean; byPerson?: boolean; editDeadline?: boolean; deadlineError?: string; deadlineInput?: string; deadlineSaved?: string; initialFilter?: AvailabilityFilter;
 }) {
   await requireRoles(MANAGER_ROLES);
   const validWeek = week !== undefined && isValidWeekStart(week);
@@ -95,13 +97,21 @@ export async function ManagerAvailability({ week, currentWeek, employeeId, timeZ
   let authority: string | undefined;
   try { authority = communicationAuthority(proof); } catch { authority = undefined; }
   const deadlineAt = settings?.availabilityDeadline ? new Date(settings.availabilityDeadline) : null;
-  const remind = authority && deadlineAt && Number.isFinite(deadlineAt.getTime()) && !locked && (proof.employee.role === "OWNER" || proof.employee.role === "MANAGER")
+  // Codex review of 36042a715: the first release profile removes the reminder routes, so this page offers no reminder,
+  // no "couldn't check" retry and no "set a deadline to send reminders" note when they are off.
+  const remindersAvailable = firstReleasePathAvailable("/api/manager/reminders");
+  const remind = remindersAvailable && authority && deadlineAt && Number.isFinite(deadlineAt.getTime()) && !locked && (proof.employee.role === "OWNER" || proof.employee.role === "MANAGER")
     ? { authority, timeZone, actor: proof.employee.role, weekStart: selectedWeek, expectedDeadline: deadlineAt.toISOString(), week: lang === "es" ? dateRange(selectedWeek, selectedWeek, { year: "never", locale: "es-PR" }) : keepWhole(dateRange(selectedWeek, selectedWeek, { year: "never" })) } : null;
   // Phase 2 (Schedule tools, C10, Nov 23, 2026): Direction B for real. The Corp page the B layer draws as the band (the
   // title and the week); then the deadline row and one card of people with Not sent and Sent as its filter chips, as on
   // Team. Same reads, links, reminders and deep link as before.
   const selectedWeekLabel = lang === "es" ? dateRange(selectedWeek, addDays(selectedWeek, 6), { year: "never", locale: "es-PR" }) : weekLabel(selectedWeek);
   const weekLine = keepWhole(t.weekOf.replace("{selectedWeek}", selectedWeekLabel));
+  // Gap 1 (Owner pass 4, Dec 5, 2026): the deadline editor returns here with ?deadlineSaved=1, after a save or a clear.
+  // Say so only when this session's signed receipt confirms it, so a bookmarked or shared link never claims a save that
+  // didn't happen. The week's deadline as read now tells a save from a removal.
+  const deadlineConfirmed = !editDeadline && !deadlineError && Boolean(deadlineSaved) && validWeek
+    && await hasScheduleReceipt(proof, { week, location, deadlineSaved }, '/app/availability');
   if (editDeadline) {
     const rules = scheduleWords(lang).rules;
     return <ScopedReadFrame observation={source} lang={lang}>
@@ -120,7 +130,7 @@ export async function ManagerAvailability({ week, currentWeek, employeeId, timeZ
   }
   return (<ScopedReadFrame observation={source} lang={lang}>
     <CorpPage className="c-avteam c-page--narrow" labelledBy="avteam-title">
-      <CorpNav back={fromSchedule ? { href: scheduleHref, label: t.schedule } : { href: "/app/inbox", label: t.thingsToDo }} title={lang === "es" ? <WholeWordHeading text={t.availability} /> : t.availability} titleId="avteam-title" phoneOnly />
+      <CorpNav back={fromSchedule ? { href: scheduleHref, label: t.schedule } : proof.employee.role === "OWNER" ? { href: "/app/requests/hub", label: t.requests } : { href: "/app/inbox", label: t.thingsToDo }} title={lang === "es" ? <WholeWordHeading text={t.availability} /> : t.availability} titleId="avteam-title" phoneOnly />
       <p className="c-phone-sub" aria-hidden="true">{weekLine}</p>
       <CorpTitle title={t.availability} sub={weekLine} wide />
       <nav className="c-avteam__context" aria-label={t.weeks}>
@@ -135,10 +145,11 @@ export async function ManagerAvailability({ week, currentWeek, employeeId, timeZ
         </span>
       </nav>
       {invalidWeek ? <p className="c-st__msg c-st__msg--error form-error" role="alert">{t.thatWeekIsnTValidSoThisIs}</p> : null}
+      {deadlineConfirmed ? <CorpNote announce>{settings?.availabilityDeadline ? t.deadlineSaved : t.deadlineRemoved}</CorpNote> : null}
       {unknownLocation ? <p role="status">{t.unknownLocation}</p> :
       <AvailabilityTeamList key={`${selectedWeek}:${location ?? "all"}:${fromSchedule}`} planning={fromSchedule} locationScoped={scoped}
         emptyLabel={scoped ? t.noLocationStaff : undefined} employees={reviewEmployees} employeeId={employeeId} remind={remind}
-        initialFilter={initialFilter} missingDeadlineHref={deadlineAt ? undefined : deadlineHref}
+        initialFilter={initialFilter} missingDeadlineHref={deadlineAt || !remindersAvailable ? undefined : deadlineHref}
         deadline={{ title: t.deadline, detail: locked ? t.passedDeadline.replace("{deadline}", deadline ?? "") : remindersOn && deadline ? t.peopleAreRemindedTheDayBefore : undefined,
           value: deadlineDay ?? t.notSet, href: deadlineHref }} />}
     </CorpPage>

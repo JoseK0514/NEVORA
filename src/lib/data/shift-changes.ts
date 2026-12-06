@@ -38,7 +38,11 @@ import {
   sameShiftTerms,
   calloutReleasesShift,
 } from '../shift-changes/terms';
-import {evaluateRequestDeadlines, SHIFT_CHANGE_DEADLINE_NOTICE} from '../shift-changes/policy';
+import {
+  COVERAGE_SETUP_NOTICE,
+  evaluateRequestDeadlines,
+  SHIFT_CHANGE_DEADLINE_NOTICE,
+} from '../shift-changes/policy';
 import {shiftBoundaryInstants} from '../business-time';
 import {affectedWorkweeks, shiftPeriod} from '../scheduling/periods';
 import {evaluateShiftChange} from '../scheduling/shift-change-evaluation';
@@ -542,6 +546,8 @@ function planCommand(s: CommandSnapshot, c: ShiftChangeCommand): Plan | ShiftCha
     if (approved && (!fresh() || r.assignment_episode_id !== source.assignmentEpisodeId))
       return blocked('STALE_TERMS', 'Review the current assignment before approving absence.');
     if (approved && held(source)) return blocked('STALE_TERMS', PUBLISH_CHANGES_FIRST);
+    if (approved && (!scope?.mode || deadline.status !== 'READY'))
+      return blocked('POLICY_UNKNOWN', COVERAGE_SETUP_NOTICE);
     status = approved ? 'completed' : 'closed';
     mode = c.kind === 'CANCEL_CALLOUT' ? undefined : 'MANAGER';
     const linked = approved ? randomUUID() : null;
@@ -702,6 +708,23 @@ function planCommand(s: CommandSnapshot, c: ShiftChangeCommand): Plan | ShiftCha
     const completing = c.kind === 'ACCEPT' || c.kind === 'MANAGER_APPROVE';
     if (completing && !fresh()) return blocked('STALE_TERMS', 'The reviewed assignment changed.');
     if (completing && (held(source) || held(target))) return heldRefusal();
+    // Older callouts could release a shift before Coverage was configured. Bind the
+    // first valid claim to the configured policy in the same guarded write as consent.
+    const claimPolicy =
+      c.kind === 'ACCEPT' &&
+      s.request.kind === 'COVERAGE' &&
+      s.request.status === 'OPEN' &&
+      !s.request.legacyManual &&
+      s.request.releaseAuthorization &&
+      !s.request.recordedApprovalMode &&
+      scope?.mode &&
+      deadline.status === 'READY'
+        ? {
+            mode: scope.mode,
+            revision: scope.revision,
+            completionDeadline: deadline.completionDeadline,
+          }
+        : null;
     const evaluation: ShiftChangeEvaluation = completing
       ? evaluateShiftChange(s, c)
       : {
@@ -718,7 +741,7 @@ function planCommand(s: CommandSnapshot, c: ShiftChangeCommand): Plan | ShiftCha
         s.request.kind === 'SWAP' ? 'swap' : 'coverage',
       );
     const transition = decideShiftChangeTransition({
-      request: s.request,
+      request: claimPolicy ? {...s.request, recordedApprovalMode: claimPolicy.mode} : s.request,
       command: c,
       actor,
       evaluation,
@@ -753,7 +776,13 @@ function planCommand(s: CommandSnapshot, c: ShiftChangeCommand): Plan | ShiftCha
     const nextTarget = c.kind === 'ACCEPT' ? actor.id : (r.target_employee_id ?? null);
     statements.push(
       guardedRequestMutation({
-        text: `UPDATE shift_exchanges SET status=$2,target_employee_id=$3,target_consent=$4,resolved_by=$5,resolved_at=CASE WHEN $6::boolean THEN clock_timestamp() ELSE resolved_at END,outcome_mode=$7 WHERE id=$1 AND request_revision=$8 RETURNING id`,
+        text: `UPDATE shift_exchanges
+          SET status=$2,target_employee_id=$3,target_consent=$4,resolved_by=$5,
+              resolved_at=CASE WHEN $6::boolean THEN clock_timestamp() ELSE resolved_at END,outcome_mode=$7,
+              recorded_approval_mode=COALESCE($9,recorded_approval_mode),
+              policy_revision=CASE WHEN $9::text IS NOT NULL THEN $10 ELSE policy_revision END,
+              completion_deadline=COALESCE($11,completion_deadline)
+          WHERE id=$1 AND request_revision=$8 RETURNING id`,
         values: [
           id,
           transition.nextStatus,
@@ -769,6 +798,9 @@ function planCommand(s: CommandSnapshot, c: ShiftChangeCommand): Plan | ShiftCha
           status !== 'pending',
           mode ?? null,
           c.expectedRevision,
+          claimPolicy?.mode ?? null,
+          claimPolicy?.revision || null,
+          claimPolicy?.completionDeadline ?? null,
         ],
       }),
     );
@@ -1030,6 +1062,8 @@ function projectShiftChangeAvailability(
     // Reloading cannot clear a held edit; the Owner is told the step that does.
     if (result.status === 'blocked' && result.issues.some(i => i.message === PUBLISH_CHANGES_FIRST))
       return {allowed: false, notice: PUBLISH_CHANGES_FIRST, refusal: 'other'};
+    if (result.status === 'blocked' && result.issues.some(i => i.message === COVERAGE_SETUP_NOTICE))
+      return {allowed: false, notice: COVERAGE_SETUP_NOTICE, refusal: 'review'};
     const scope =
       snapshot.policy?.[
         snapshot.request?.kind === 'SWAP' || command.kind === 'PROPOSE_SWAP' ? 'swap' : 'coverage'

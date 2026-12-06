@@ -79,17 +79,17 @@ function ReadState({ connection, statusLine, onRefresh, c }: { connection: Actio
   // card for the loading one, so its button stays on screen, busy and focused, until the answer arrives.
   const [last, setLast] = useState(connection);
   if (connection !== "loading" && connection !== "reconnecting" && connection !== last) setLast(connection);
-  const failedBefore = last === "unavailable" || last === "not_allowed";
+  const failedBefore = last === "unavailable";
   const lang = usePortalLang();
   if ((connection === "loading" || connection === "reconnecting") && failedBefore)
-    return <BState kind={last === "not_allowed" ? "locked" : "failed"} title={last === "not_allowed" ? c.deniedTitle : c.failedTitle} line={last === "not_allowed" ? c.deniedLine : c.failedLine}
+    return <BState kind="failed" title={c.failedTitle} line={c.failedLine}
       action={{ label: c.tryAgain, onClick: onRefresh, busy: true, busyLabel: ERROR_SCREENS_COPY[lang].tryingAgain }} />;
   if (connection === "loading" || connection === "reconnecting") return <BState kind="loading" line={statusLine} />;
   if (connection === "offline") return <BState kind="offline" title={c.offlineTitle} line={c.offlineLine} />;
   if (connection === "paused") return <BState kind="paused" title={c.pausedTitle} line={c.pausedLine} />;
   if (connection === "access_lost") return <BState kind="locked" title={c.endedTitle} line={c.endedLine} action={{ label: c.signIn, href: "/login" }} />;
   // QA A3-06 (Nov 21, 2026): signed in, but without access to these tasks. Not a sign-out, so no Sign in button.
-  if (connection === "not_allowed") return <BState kind="locked" title={c.deniedTitle} line={c.deniedLine} action={{ label: c.tryAgain, onClick: onRefresh, busy: false, busyLabel: ERROR_SCREENS_COPY[lang].tryingAgain }} />;
+  if (connection === "not_allowed") return <BState kind="locked" title={c.deniedTitle} line={c.deniedLine} />;
   return <BState kind="failed" title={c.failedTitle} line={c.failedLine} action={{ label: c.tryAgain, onClick: onRefresh, busy: false, busyLabel: ERROR_SCREENS_COPY[lang].tryingAgain }} />;
 }
 
@@ -120,7 +120,7 @@ const HOME_GROUPS: Record<string, string[]> = {
   requests: ["time-off", "swaps", "cant-work", "requests"],
 };
 
-export function InboxB({ ready, families, waiting = [], closed = [], total, exact = true, uncheckedReviews = 0, connection, statusLine, todayFailed, checkingClockIns, onRefresh, back, later, scoped = false, lang: langProp }: {
+export function InboxB({ ready, families, waiting = [], closed = [], total, exact = true, uncheckedReviews = 0, connection, statusLine, todayFailed, checkingClockIns, onRefresh, back, later, scoped = false, showTimeOffLink = !scoped, lang: langProp }: {
   /** Signed-in Spanish: the language to draw in (defaults to the person's, from the app layout). */
   lang?: OwnerBLang;
   /** Phase 4 (U03): false when the count is a lower bound (clock-ins unread, or review facts missing): the band says
@@ -129,7 +129,7 @@ export function InboxB({ ready, families, waiting = [], closed = [], total, exac
   ready: Extract<ActionCenter, { state: "ready" }> | null; families: Family[]; waiting?: Group[];
   /** Phase 3 (MG-005): what can't be decided yet (timecards of a pay period still open): one grey card, no count pill. */
   closed?: Group[]; total: number | null; connection: ActionCenterConnection; statusLine: string;
-  todayFailed: boolean; checkingClockIns?: string; onRefresh: () => void; back: boolean; later?: LaterCounts; scoped?: boolean;
+  todayFailed: boolean; checkingClockIns?: string; onRefresh: () => void; back: boolean; later?: LaterCounts; scoped?: boolean; showTimeOffLink?: boolean;
 }) {
   const [filter, setFilter] = useState<Filter>("all");
   const lang = useViewLang(langProp), c = ownerBCopy(lang).inbox, t: ReviewCopy = reviewCopy(lang), w: Words = { lang, c };
@@ -192,10 +192,10 @@ export function InboxB({ ready, families, waiting = [], closed = [], total, exac
         Phase 9 (spec 3.2): these rows open pages, so their circles are teal, as every row that opens is. */}
       {/* Recapture R (Nov 23, 2026), as Home does for G73: while the list is still being read, the More card waits, so
         * on phones the cards arriving above it don't push it down (layout shift 0.38 at 390). A failed read releases it. */}
-      {holdMore ? null : <>
+      {holdMore || connection === "not_allowed" ? null : <>
       <BCard label={c.more} id="b-todo-more" tabIndex={-1}>
         <BList label={c.more}>
-          <BRow lead={<BIcon tone="teal"><CalendarMinusIcon weight="bold" /></BIcon>} title={c.timeOff} sub={c.timeOffSub} href="/app/requests" />
+          {showTimeOffLink && <BRow lead={<BIcon tone="teal"><CalendarMinusIcon weight="bold" /></BIcon>} title={c.timeOff} sub={c.timeOffSub} href="/app/requests" />}
           {!scoped && <BRow lead={<BIcon tone="teal"><ArrowsLeftRightIcon weight="bold" /></BIcon>} title={c.shiftRequests} sub={c.shiftRequestsSub} href="/app/exchange" />}
           {/* Nov 14, 2026 inspection (AR-9): who can work is one tap from the requests it helps decide. */}
           {!scoped && <BRow lead={<BIcon tone="teal"><UserCheckIcon weight="bold" /></BIcon>} title={c.availability} sub={c.availabilitySub} href="/app/availability" />}

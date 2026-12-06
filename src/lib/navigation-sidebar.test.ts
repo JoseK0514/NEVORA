@@ -34,7 +34,7 @@ describe("desktop sidebar (D3)", () => {
     expect(sidebarActiveHref("OWNER", "/app/requests", items, payroll, payToolsOn)).toBe("/app/requests/hub");
     expect(sidebarActiveHref("OWNER", "/app/requests?tab=pending&requestId=x", items, payroll, payToolsOn)).toBe("/app/requests/hub");
     expect(sidebarActiveHref("OWNER", "/app/exchange", items, payroll, payToolsOn)).toBe("/app/requests/hub");
-    expect(sidebarActiveHref("OWNER", "/app/availability", items, payroll, payToolsOn)).toBe("/app/schedule");
+    expect(sidebarActiveHref("OWNER", "/app/availability", items, payroll, payToolsOn)).toBe("/app/requests/hub");
     expect(sidebarActiveHref("MANAGER", "/app/requests", sidebarNavigation("MANAGER", navigationForRole("MANAGER", payroll,{operational:company,...payToolsOn})), payroll,{operational:company})).toBe("/app/inbox");
     // Release 1: Time exports and Payroll settings light Payroll (their phone tab); without payroll review, Time.
     expect(sidebarActiveHref("OWNER", "/app/payroll-export", items, payroll, payToolsOn)).toBe("/app/payroll");
@@ -64,7 +64,8 @@ describe("desktop sidebar (D3)", () => {
     // A Manager without those destinations gets no entry for them: no pay with payroll off, no rules without company scope.
     expect(sidebarNavigation("MANAGER", navigationForRole("MANAGER", undefined, { operational: company, ...payToolsOn })).map(item => item.href)).not.toContain("/app/my-pay");
     const scoped = { ...company, scope: { mode: "LOCATIONS" as const, locationIds: ["L1"] } };
-    expect(sidebarNavigation("MANAGER", navigationForRole("MANAGER", own, { operational: scoped as never, ...payToolsOn })).map(item => item.href)).toEqual(["/app", "/app/inbox", "/app/schedule", "/app/employees", "/app/my-pay", "/app/timecards/corrections"]);
+    // Location scope retains Things to do without offering the company corrections route.
+    expect(sidebarNavigation("MANAGER", navigationForRole("MANAGER", own, { operational: scoped as never, ...payToolsOn })).map(item => item.href)).toEqual(["/app", "/app/inbox", "/app/schedule", "/app/employees", "/app/my-pay"]);
     // Owner Requests joins the main group; rules and personal pay remain one step away.
     const owner = managementNavigationGroups(sidebarNavigation("OWNER", navigationForRole("OWNER", payroll, payToolsOn)));
     expect(owner.map(group => group.label)).toEqual(["", "Business tools"]);

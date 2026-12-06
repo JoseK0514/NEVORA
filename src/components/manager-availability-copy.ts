@@ -8,6 +8,7 @@ export const copy = {
     weekOf: "Week of {selectedWeek}",
     // src/components/manager-availability.tsx:70
     thingsToDo: "Things to do",
+    requests: "Requests",
     schedule: "Schedule",
     weeks: "Schedule week",
     previous: "Previous week",
@@ -23,6 +24,8 @@ export const copy = {
     // src/components/manager-availability.tsx:79
     deadline: "Deadline",
     deadlineTitle: "Availability deadline",
+    deadlineSaved: "Availability deadline saved.",
+    deadlineRemoved: "Availability deadline removed.",
     deadlineScope: "This cutoff applies to everyone at all locations for this week.",
     // src/components/manager-availability.tsx:79
     passedDeadline: "Passed {deadline}",
@@ -40,6 +43,7 @@ export const copy = {
     weekOf: "Semana del {selectedWeek}",
     // src/components/manager-availability.tsx:70
     thingsToDo: "Pendientes",
+    requests: "Solicitudes",
     schedule: "Horario",
     weeks: "Semana del horario",
     previous: "Semana anterior",
@@ -55,6 +59,8 @@ export const copy = {
     // src/components/manager-availability.tsx:79
     deadline: "Fecha límite",
     deadlineTitle: "Fecha límite de disponibilidad",
+    deadlineSaved: "Fecha límite de disponibilidad guardada.",
+    deadlineRemoved: "Se quitó la fecha límite de disponibilidad.",
     deadlineScope: "Esta fecha límite aplica a todo el personal de todas las ubicaciones para esta semana.",
     // src/components/manager-availability.tsx:79
     passedDeadline: "Venció el {deadline}",

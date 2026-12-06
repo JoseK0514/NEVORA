@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, expect, it, rs } from '@rstest/core';
+import * as actualProfileForm from "@/components/employee-core-profile-form" with { rstest: 'importActual' };
 
 const m = rs.hoisted(() => ({
   actorId: "actor", actorRole: "MANAGER", active: true, offboarding: rs.fn(),
@@ -46,6 +47,7 @@ rs.mock("@/lib/data/employees", () => {
     lastName: "Rivera",
     phone: "787-555-0101",
     email: "sam@example.invalid",
+    contactEmail: "sam+work@example.invalid",
     role: m.employeeRole,
     primaryLocationId: "loc",
     eligibleLocationIds: ["loc"],
@@ -69,6 +71,7 @@ rs.mock("@/lib/employee-display", () => ({
 }));
 rs.mock("@/lib/phone", () => ({ formatPhoneNumber: (value: string) => value, normalizePhoneNumber: (value: string) => value }));
 rs.mock("@/components/employee-core-profile-form", () => ({
+  EmployeePositionsForm: actualProfileForm.EmployeePositionsForm,
   EmployeeCoreProfileForm: ({ownerScope,more,employmentDates}:{ownerScope?:{scopeRevision:number};more?:React.ReactNode;employmentDates?:{hireDate:string|null;birthDate:string|null}}) => createElement("div", { "data-testid": "employee-core-form", "data-scope-revision":ownerScope?.scopeRevision??"none", "data-hire":employmentDates?.hireDate, "data-birth":employmentDates?.birthDate }, "Employee details", more),
   EmployeeStatusForm: ({employee}:{employee:{firstName:string}}) => createElement("button", { "data-testid": "employee-status-form" }, `Deactivate ${employee.firstName}`),
   SheetField: ({label,href}:{label:string;href:string}) => createElement("a", { href }, label),
@@ -99,6 +102,7 @@ it('shows the person’s hours, opens their own availability and their own weekl
   const overview = async () => renderToStaticMarkup(await EmployeeProfilePage({ params: Promise.resolve({ employeeId: "worker" }) }));
   // A Manager's page reads no invitation, so it says nothing about sign-in rather than guess.
   const manager = await overview();
+  expect(manager).toContain('href="mailto:sam%2Bwork@example.invalid"');
   expect(manager).toMatch(/Scheduled today<\/span><\/span><span class="c-row__value c-row__value--soft">8 h</);
   expect(manager).toMatch(/Scheduled this week<\/span><\/span><span class="c-row__value c-row__value--soft">32 h</);
   // A figure the read couldn't work out is the grey dash, and worked time says it includes breaks.
@@ -133,7 +137,13 @@ it('draws the person, Access and sign-in and the sheets in Puerto Rico Spanish w
     expect(overview).toContain(words);
   for (const english of ['Scheduled today', 'Timecards', 'Pay rate', 'Access and sign-in', '>Edit<', 'Invited']) expect(overview).not.toContain(english);
   const access = await page({ view: 'access' });
-  for (const words of ['Rol', 'Cuenta', 'ID de empleado', 'Restablecer contraseña']) expect(access).toContain(words);
+  for (const words of ['Rol', 'Cuenta', 'ID de empleado']) expect(access).toContain(words);
+  expect(access).not.toContain('Restablecer contraseña');
+  expect(access).not.toContain('/app/account-recovery?employee=worker');
+  m.invitation.mockResolvedValue({state:'ready',employeeId:'worker',employeeVersion:'v',eligibility:'ALREADY_ACTIVATED',registeredEmailMasked:null,invitationRevision:1,invitation:null,delivery:'UNAVAILABLE',allowedCommands:[],retryAfterMs:null});
+  const activated = await page({ view: 'access' });
+  expect(activated).toContain('Restablecer contraseña');
+  expect(activated).toContain('/app/account-recovery?employee=worker');
   expect(await page({ edit: 'positions' })).toContain('Localidades donde puede trabajar');
   expect(await page({ edit: 'rules' })).toContain('Horas y reglas');
 });

@@ -10,7 +10,7 @@ import { TemplateFeedback } from "@/components/schedule-template-controls";
 import { keepWhole } from "@/lib/keep-whole";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/ssr/CaretDown";
 import { PlusIcon } from "@phosphor-icons/react/dist/ssr/Plus";
-import { ActionForm, InlineConfigForm, KeepFocusClear, RulesSaveForm } from "@/components/wave-b-forms";
+import { ActionForm, InlineConfigForm, KeepFocusClear, RulesSaveForm, PolicyFeedbackProvider } from "@/components/wave-b-forms";
 import { PositionQuotaFields } from "@/components/position-quota-fields";
 import { ShiftChangePolicyFields } from "@/components/shift-change-policy-fields";
 import { ManagerIssueFocus } from "@/components/manager-issue-focus";
@@ -122,7 +122,7 @@ export default async function ScheduleSettingsPage({ searchParams }: {
   // one white card of rules; each row says the rule's current value and opens its settings in place. The settings are
   // the kit's outlined fields and buttons, each label once (columns name Target and Maximum once, not on every row).
   // Same reads, forms, actions, focus targets and deep links as before.
-  return (<ScopedReadFrame observation={scopedObservation(source)}><ScheduleFormKeys>
+  return (<PolicyFeedbackProvider><ScopedReadFrame observation={scopedObservation(source)}><ScheduleFormKeys>
     <CorpPage className="c-rules c-page--narrow" labelledBy="rules-title" lang={lang === "es" ? "es" : undefined}>
       <CorpNav back={{ href: navigation.context, label: t.schedule }} title={settings.title} titleId="rules-title" phoneOnly />
       <CorpTitle title={settings.title} wide />
@@ -239,7 +239,7 @@ export default async function ScheduleSettingsPage({ searchParams }: {
               timeZone={workspace.timeZone} lang={lang} rosterReturn={navigation.context} />
           </div>
         </details>
-        <details className="c-rules__rule">
+        <details className="c-rules__rule" open={params.open === "policy"}>
           <Summary title={t.requestsTitle} detail={t.requestsDetail} value={policyValue} />
           <div className="c-rules__body" id="rules-policy" tabIndex={-1}>
             {policyUnavailable ? <p className="c-st__msg c-st__msg--error form-error" role="alert">{t.policyFailed}</p> : <ShiftChangePolicyFields policy={policy} canEdit={session.role === "OWNER"} />}
@@ -264,5 +264,5 @@ export default async function ScheduleSettingsPage({ searchParams }: {
         </details> : null}
       </CorpCard>
     </CorpPage></ScheduleFormKeys>
-  </ScopedReadFrame>);
+  </ScopedReadFrame></PolicyFeedbackProvider>);
 }

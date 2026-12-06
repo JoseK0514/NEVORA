@@ -184,7 +184,9 @@ function ActivityCorp(props: Props) {
   const requestedLocation = origin?.searchParams.get("location");
   const locationId = requestedLocation === "all" ? undefined : requestedLocation ?? undefined;
   const selectedLocation = props.locations.find(location => location.locationId === locationId);
-  const schedule = rosterHref(props.weekStart, locationId, origin?.searchParams.get("week") === props.weekStart ? origin.searchParams.get("day") ?? undefined : undefined);
+  const sameWeek = origin?.searchParams.get("week") === props.weekStart;
+  const schedule = (sameWeek ? props.rosterReturn : undefined)
+    ?? rosterHref(props.weekStart, locationId, undefined, origin?.searchParams.get("by") === "person");
   const people = (props.confirmations ?? []).map(person => ({...person, shifts: person.shifts.filter(shift => !locationId || shift.locationId === locationId)}))
     .filter(person => person.shifts.length).sort((a, b) => Number(a.confirmed) - Number(b.confirmed) || a.name.localeCompare(b.name, lang));
   const revisionLabels: Readonly<Record<string, string>> = t.revision;

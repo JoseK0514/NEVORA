@@ -4,6 +4,7 @@
  * receipt keeps its own table (src/components/copy-receipt-copy.ts). */
 import { dateRange } from "@/lib/duration-format";
 import { addDays } from "@/lib/date-utils";
+import { firstReleaseEnabled } from "@/lib/first-release";
 import { copy as publishCopy } from "./publish/page-copy";
 
 export type ScheduleLang = "en" | "es";
@@ -70,8 +71,8 @@ const en = {
     published: "Published", draft: "Draft", notStarted: "Not started",
     drafts: (n: number) => plural(n, "draft", "drafts"), changes: (n: number) => plural(n, "change", "changes"),
     shifts: (n: number) => plural(n, "shift", "shifts"),
-    notified: "Your team is notified when you publish.",
-    notifiedWithChanges: "Your team is notified when you publish. Changes to published days go out too.",
+    notified: "Your team can see the schedule after you publish. Notifications may be delayed during quiet hours.",
+    notifiedWithChanges: "Your team can see the new shifts and changes after you publish. Notifications may be delayed during quiet hours.",
     cancel: "Cancel", done: "Done", title: "Review and publish",
     startFrom: "Start from", availability: "Availability",
     fillLead: "Fill the draft from who can work and your scheduling rules.",
@@ -103,7 +104,7 @@ const en = {
     draftsUnconfirmed: "Check which locations were published before trying again.",
     locationUnconfirmed: (name: string) => `Publishing ${name} could not be confirmed. It may already be published; check the schedule before you publish again.`,
     checkSchedule: "Check the schedule",
-    eachNotified: "Each person with a change is notified once when you publish.",
+    eachNotified: "Each person with a change gets one notification. It may be delayed during quiet hours.",
     backToSchedule: "Back to schedule", publishing: "Publishing…",
     publishAnywayShort: shortPublishWarning("en"),
     publishChanges: (anyway: boolean) => `Publish changes${anyway ? " anyway" : ""}`,
@@ -324,8 +325,8 @@ const es: typeof en = {
     published: "Publicado", draft: "Borrador", notStarted: "Sin empezar",
     drafts: (n: number) => plural(n, "borrador", "borradores"), changes: (n: number) => plural(n, "cambio", "cambios"),
     shifts: (n: number) => plural(n, "turno", "turnos"),
-    notified: "Tu equipo recibe un aviso cuando publicas.",
-    notifiedWithChanges: "Tu equipo recibe un aviso cuando publicas. Los cambios a días publicados también salen.",
+    notified: "Tu equipo puede ver el horario después de publicarlo. Los avisos pueden demorarse durante las horas de silencio.",
+    notifiedWithChanges: "Tu equipo puede ver los turnos nuevos y los cambios después de publicarlos. Los avisos pueden demorarse durante las horas de silencio.",
     cancel: "Cancelar", done: "Listo", title: "Revisar y publicar",
     startFrom: "Empezar desde", availability: "Disponibilidad",
     fillLead: "Llena el borrador según quién puede trabajar y tus reglas de horarios.",
@@ -357,7 +358,7 @@ const es: typeof en = {
     draftsUnconfirmed: "Revisa qué ubicaciones se publicaron antes de volver a intentarlo.",
     locationUnconfirmed: (name: string) => `No pudimos confirmar la publicación de ${name}. Puede que ya esté publicado; revisa el horario antes de publicar otra vez.`,
     checkSchedule: "Revisar el horario",
-    eachNotified: "Cada persona con un cambio recibe un solo aviso cuando publicas.",
+    eachNotified: "Cada persona con un cambio recibe un solo aviso. Puede demorarse durante las horas de silencio.",
     backToSchedule: "Volver al horario", publishing: "Publicando…",
     publishAnywayShort: shortPublishWarning("es"),
     publishChanges: (anyway: boolean) => anyway ? "Publicar cambios de todos modos" : "Publicar",
@@ -522,7 +523,24 @@ const es: typeof en = {
 
 export const SCHEDULE_WORDS: Record<ScheduleLang, typeof en> = { en, es };
 export type ScheduleWords = typeof en;
-export const scheduleWords = (lang: ScheduleLang = "en"): ScheduleWords => SCHEDULE_WORDS[lang];
+
+const FIRST_RELEASE_PUBLISH_WORDS = {
+  en: {
+    notified: "Your team can see the schedule after you publish. People with new shifts can see an in-app notification.",
+    notifiedWithChanges: "After you publish, people with new or changed shifts can see an in-app notification.",
+    eachNotified: "After you publish, each person with a change can see an in-app notification.",
+  },
+  es: {
+    notified: "Tu equipo puede ver el horario después de publicarlo. Las personas con turnos nuevos pueden ver un aviso en la aplicación.",
+    notifiedWithChanges: "Después de publicar, las personas con turnos nuevos o modificados pueden ver un aviso en la aplicación.",
+    eachNotified: "Después de publicar, cada persona con un cambio puede ver un aviso en la aplicación.",
+  },
+};
+
+export function scheduleWords(lang: ScheduleLang = "en"): ScheduleWords {
+  const words = SCHEDULE_WORDS[lang];
+  return firstReleaseEnabled() ? { ...words, publish: { ...words.publish, ...FIRST_RELEASE_PUBLISH_WORDS[lang] } } : words;
+}
 
 /* Dates and times (voice.md "Dates, times and numbers"). English keeps the forms the pages already drew; Spanish writes
  * "7–13 dic", "lun, 7 dic", "lunes, 7 de diciembre" and "6:00 a. m. – 2:00 p. m.". */

@@ -1,3 +1,4 @@
+import {readRecordedNoShows} from '../../lib/timecards/recorded-no-shows.server';
 import {readTimecardHistory} from '../../lib/timecards/history.server';
 import {prepareTimecardActionRows} from '../../lib/action-center/canonical-source';
 import {parseCurrentTimecards} from '../../lib/timecards/client';
@@ -65,6 +66,44 @@ const absenceSelection = {employeeId:'c34-a', assignmentId:'BL20-ASSIGNMENT',loc
 const missed = {action:'RECORD',notice:'NONE',noticeAt:null,reason:'Owner confirmed the shift was missed.'} as const;
 const absenceCommand = (item: Awaited<ReturnType<typeof card>>, decision: AbsenceDecision, operationId = randomUUID()) =>
   ({...absenceSelection,operationId,expectedRevision:item.revision,expectedSourceHash:item.sourceHash,decision});
+
+it('shows only the current recorded no-show, keeps notes private, and identifies a later punch', async () => {
+  const history = () => readRecordedNoShows(owner, 'c34-a', undefined, f.db.executor);
+  await publishMissingShift();
+  expect(await history()).toMatchObject({state: 'ready', data: {records: []}});
+  expect(await readRecordedNoShows(employee, 'c34-a', undefined, f.db.executor)).toEqual({state:'unavailable', reason:'access_denied'});
+  expect(await readRecordedNoShows(owner, 'c34-owner', undefined, f.db.executor)).toEqual({state:'unavailable', reason:'access_denied'});
+  const recorded = await recordShiftAbsence(owner, absenceCommand(await card(), missed), f.db.executor);
+  expect(recorded.status).toBe('saved');
+  const first = await history();
+  expect(first).toMatchObject({state:'ready', data:{records:[{date:'2026-09-22', punchNeedsReview:false}], next:null}});
+  expect(JSON.stringify(first)).not.toContain(missed.reason);
+  const removed = await recordShiftAbsence(owner, absenceCommand(await card(), {action:'UNDO'}), f.db.executor);
+  expect(removed.status).toBe('saved');
+  expect(await history()).toMatchObject({state:'ready', data:{records:[]}});
+  expect((await recordShiftAbsence(owner, absenceCommand(await card(), {...missed, notice:'UNKNOWN'}), f.db.executor)).status).toBe('saved');
+  expect(await history()).toMatchObject({state:'ready', data:{records:[]}});
+  expect((await recordShiftAbsence(owner, absenceCommand(await card(), missed), f.db.executor)).status).toBe('saved');
+  await f.q(`INSERT INTO time_entries(id,employee_id,location_id,device_id,clock_in_at,clock_out_at,status,version)
+    VALUES('D3-LATE','c34-a','loc-1',$1,'2026-09-22T12:00:00Z','2026-09-22T14:00:00Z','CLOCKED_OUT',1)`, [f.devices[0].device.id]);
+  expect(await history()).toMatchObject({state:'ready', data:{records:[{date:'2026-09-22', punchNeedsReview:true}]}});
+});
+
+it('pages through recorded no-shows without dropping or repeating a same-day record', async () => {
+  await f.q(`INSERT INTO shift_absence_events(operation_id,command_hash,workspace_id,employee_id,assignment_id,shift_key,location_id,
+      shift_date,starts_at,ends_at,action,notice,reason,actor_id)
+    SELECT gen_random_uuid(),'synthetic',workspace.id,'c34-a','synthetic-'||n,'key-'||n,'loc-1','2026-09-22',
+      '2026-09-22T12:00:00Z','2026-09-22T20:00:00Z','RECORD','NONE','Fictional note','c34-owner'
+    FROM workspaces workspace CROSS JOIN generate_series(1,21) n WHERE workspace.singleton`);
+  const first = await readRecordedNoShows(owner, 'c34-a', undefined, f.db.executor);
+  if(first.state!=='ready' || !first.data?.next) throw Error('Expected more recorded no-shows');
+  expect(first.data.records).toHaveLength(20);
+  const second = await readRecordedNoShows(owner, 'c34-a', first.data.next, f.db.executor);
+  if(second.state!=='ready' || !second.data) throw Error('Expected older no-shows');
+  expect(second.data.records).toHaveLength(1);
+  expect(second.data).toMatchObject({next:null,hasNewer:true});
+  expect(new Set([...first.data.records,...second.data.records].map(record=>record.sequence)).size).toBe(21);
+});
 
 it('keeps time clock setup guidance off an empty week once the solo Owner has recorded time', async () => {
   await f.db.dispose();

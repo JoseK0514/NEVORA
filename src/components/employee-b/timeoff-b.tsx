@@ -81,7 +81,7 @@ function RequestCardB({request, zone}: {request: TimeOffView; zone: string}) {
   const sent = request.createdAt ? sentDay(request.createdAt, zone, lang) : '';
   const {by, title, detail} = timeOffDecision(request, zone, lang);
   const pill = timeOffPill(employeeLeaveStatus(request), lang);
-  return <BCard id="b-timeoff-request" title={keepWhole(timeOffDates(request, lang))} chip={<BChip tone={bTone(pill.tone)}>{pill.text}</BChip>}>
+  return <BCard id="b-timeoff-request" title={timeOffDates(request, lang)} chip={<BChip tone={bTone(pill.tone)}>{pill.text}</BChip>}>
     <div className="eb-tof-req">
       <RequestPaidDetails request={request} lang={lang}/>
       <p className="eb-tof-req__l"><Dotted text={[keepWhole(timeOffLength(request, lang)), sent ? keepWhole(copy.sent(sent)) : null, request.note || null].filter(Boolean).join(' · ')}/></p>
@@ -123,7 +123,7 @@ export function TimeOffB({page, filter, state, intakeOpen = true, enabled, earli
       // Review B2 (NV-139): the shared state card, with the way back as a pill.
       : <BCard><BState kind="locked" line={copy.requestNotAvailable} action={{label: copy.backToTimeOff, href: '/app/requests'}}/></BCard>}
   </>);
-  return <BScreen back>
+  return <BScreen back backBelowTools={page === 'detail' && isTimeOffListFilter(filter)}>
     {page === 'new' ? <FormMark/> : null}
     <TimeOffHero page={page} filter={filter} intakeOpen={intakeOpen} tabs={enabled !== false} waiting={waiting}/>
     {stack ? <BStack>{stack}</BStack> : null}
@@ -142,7 +142,7 @@ export function TimeOffStateB({paused, denied, refreshing, onRetry, failed = fal
 export function TimeOffWaitB({selection, filter, intakeOpen = true}: {intakeOpen?: boolean; selection: string; filter: string}) {
   const page: TimeOffPage = selection === 'new' ? 'new' : selection === 'list' ? 'list' : 'detail';
   const copy = requestsCopy(usePortalLang());
-  return <BScreen back>
+  return <BScreen back backBelowTools={page === 'detail' && isTimeOffListFilter(filter)}>
     {page === 'new' ? <FormMark/> : null}
     <TimeOffHero page={page} filter={filter} intakeOpen={intakeOpen} tabs/>
     <BStack><BCard><p className="b-state" role="status">{copy.loadingTimeOff}</p></BCard></BStack>

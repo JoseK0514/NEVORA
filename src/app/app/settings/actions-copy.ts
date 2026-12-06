@@ -22,6 +22,7 @@ const en = {
   // settings/clocker/actions.ts
   deviceInvalid: 'Check the device details and try again.',
   deviceOwnerOnly: 'Only an active Owner may manage Clocker devices.',
+  deviceWrongAddress: 'Tablet changes can’t be saved from this address. Open NEVORA from its usual address and try again.',
   deviceUnconfirmed: 'We could not confirm the update. Refresh Devices before trying again.',
   // settings/clocker/matching/actions.ts
   matchingOwnerOnly: 'Only an active Owner may change shift matching.',
@@ -52,6 +53,7 @@ const es: SettingsActionsCopy = {
   breaksUnconfirmed: 'No pudimos confirmar los cambios del descanso. Recarga antes de intentarlo de nuevo.',
   deviceInvalid: 'Revisa los datos de la tableta e inténtalo de nuevo.',
   deviceOwnerOnly: 'Solo un dueño activo puede administrar las tabletas Clocker.',
+  deviceWrongAddress: 'Los cambios de tabletas no se pueden guardar desde esta dirección. Abre NEVORA desde su dirección habitual e inténtalo de nuevo.',
   deviceUnconfirmed: 'No pudimos confirmar el cambio. Actualiza las tabletas antes de intentarlo de nuevo.',
   matchingOwnerOnly: 'Solo un dueño activo puede cambiar la coincidencia de turnos.',
   matchingInvalid: 'Escribe un número entero de minutos, de 0 a 30.',

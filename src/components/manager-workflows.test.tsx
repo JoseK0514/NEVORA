@@ -280,7 +280,7 @@ it('opens read-only cancelled and withdrawn history through the existing managem
  ],coverage:{kind:'COMPANY',locationIds:[]},authority:'fixture',observedAt:'2026-10-14T12:00:00Z',timeZone:'America/Puerto_Rico',waitingCount:0,validForMs:15000} as never);
  const html=renderToStaticMarkup(await ManagerTimeOff({tab:'closed'})).replace(/ /g,' ');
  expect(listWorkforceLeave).toHaveBeenCalledWith(expect.any(Object),'CANCELLED');
- expect(html).toContain('Cancelled by Fictional Owner');expect(html).toContain('Withdrawn by Fictional Staff');
+ expect(html).toContain('Approval withdrawn by Fictional Owner');expect(html).toContain('Withdrawn by Fictional Staff');
  expect(html).not.toContain('Previous Approver');expect(html).not.toContain('<form');
 });
 
@@ -333,7 +333,7 @@ describe('Owner time-off decision receipts', () => {
     for (let i=0;i<3;i++) read.mockResolvedValueOnce(leaveObservation as never);
     read.mockResolvedValueOnce({...leaveObservation,data:[{...receiptLeave,status:'CANCELLED',cancelledAt:'2026-10-11T14:00:00Z',cancelledByName:'Fictional Owner'}]} as never);
     const html = renderToStaticMarkup(await ManagerTimeOff({requestId:receiptLeave.id,from:'approved'})).replace(/<[^>]+>/g,' ').replace(/\s+/g,' ');
-    expect(html).toContain('Cancelled by Fictional Owner');
+    expect(html).toContain('Approval withdrawn by Fictional Owner');
     expect(html).toContain('Approved time off');
   });
 
@@ -363,6 +363,6 @@ describe('Owner time-off decision receipts', () => {
       .mockResolvedValueOnce(leaveObservation as never)
       .mockResolvedValueOnce({...leaveObservation,data:[{...receiptLeave,status:'CANCELLED',cancelledAt:'2026-10-11T14:00:00Z',cancelledByName:'Fictional Owner'}]} as never);
     const html = renderToStaticMarkup(await ManagerTimeOff({requestId:receiptLeave.id,from:'approved'})).replace(/<[^>]+>/g,' ').replace(/\s+/g,' ');
-    expect(html).toContain('Cancelled by Fictional Owner');
+    expect(html).toContain('Approval withdrawn by Fictional Owner');
   });
 });

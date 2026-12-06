@@ -2,9 +2,10 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {expect, it, rs} from '@rstest/core';
 import type {ReactNode} from 'react';
 import {PortalLangProvider} from '@/lib/i18n/portal-lang';
-const m=rs.hoisted(()=>({lang:'en' as 'en'|'es', deadline:null as string|null}));
+const m=rs.hoisted(()=>({role:'OWNER' as 'OWNER'|'MANAGER',lang:'en' as 'en'|'es', deadline:null as string|null, receipt:false, receiptArgs:[] as unknown[]}));
+rs.mock('@/lib/scheduling/route-receipt.server',()=>({hasScheduleReceipt:async(...args:unknown[])=>{m.receiptArgs=args;return m.receipt;}}));
 rs.mock('@/lib/activation/language.server',()=>({readPortalLanguage:async()=>({language:m.lang})}));
-rs.mock('@/lib/auth/session',()=>({requireSessionMutationProof:async()=>({employee:{id:'owner',role:'OWNER'}})}));
+rs.mock('@/lib/auth/session',()=>({requireSessionMutationProof:async()=>({employee:{id:'owner',role:m.role}})}));
 rs.mock('@/lib/auth/permissions',()=>({MANAGER_ROLES:['OWNER','MANAGER'],requireRoles:async()=>({role:'OWNER'})}));
 rs.mock('@/lib/company-access/operational-scope.server',()=>({withOperationalCompany:async(_proof:unknown,load:()=>Promise<unknown>)=>({state:'ready',data:await load()})}));
 rs.mock('@/lib/data/employees',()=>({listEmployees:async()=>[{id:'fixture',active:true,primaryLocationId:'main',eligibleLocationIds:['main','east']},{id:'other',active:true,primaryLocationId:'main',eligibleLocationIds:['main']}],listLocations:async()=>[{id:'main',shortName:'Main'},{id:'east',shortName:'East'}]}));
@@ -105,4 +106,63 @@ it('restores the selected submission filter after deadline save so the current c
  expect(html).toContain('href="/app/availability?week=2030-10-14&location=east&from=schedule&by=person&edit=deadline&filter=submitted"');
  expect(html).toContain('aria-pressed="true">Sent');
  expect(html).toContain('aria-label="Deadline"');
+});
+
+it('confirms a saved or removed deadline only when this session holds the receipt, in both languages', async () => {
+  const args = { timeZone: 'America/Puerto_Rico', currentWeek: '2026-11-30', week: '2026-12-07', location: 'east', deadlineSaved: '1' };
+  try {
+    for (const lang of ['en', 'es'] as const) {
+      m.lang = lang; m.receipt = true; m.deadline = '2099-01-01T12:00:00Z';
+      const saved = renderToStaticMarkup(<PortalLangProvider lang={lang}>{await ManagerAvailability(args)}</PortalLangProvider>);
+      expect(saved).toMatch(new RegExp(`role="status"><span>${lang === 'es' ? 'Fecha límite de disponibilidad guardada.' : 'Availability deadline saved.'}</span>`));
+      m.deadline = null;
+      const removed = renderToStaticMarkup(<PortalLangProvider lang={lang}>{await ManagerAvailability(args)}</PortalLangProvider>);
+      expect(removed).toMatch(new RegExp(`role="status"><span>${lang === 'es' ? 'Se quitó la fecha límite de disponibilidad.' : 'Availability deadline removed.'}</span>`));
+      expect(m.receiptArgs.slice(1)).toEqual([{ week: '2026-12-07', location: 'east', deadlineSaved: '1' }, '/app/availability']);
+      m.receipt = false;
+      const unconfirmed = renderToStaticMarkup(<PortalLangProvider lang={lang}>{await ManagerAvailability(args)}</PortalLangProvider>);
+      expect(unconfirmed).not.toContain(lang === 'es' ? 'guardada.' : 'deadline saved.');
+    }
+    m.lang = 'en'; m.receipt = true; m.receiptArgs = [];
+    const failed = renderToStaticMarkup(<PortalLangProvider lang="en">{await ManagerAvailability({ ...args, deadlineError: 'INVALID_DEADLINE' })}</PortalLangProvider>);
+    expect(failed).not.toContain('deadline saved.');
+    expect(m.receiptArgs).toEqual([]);
+  } finally { m.lang = 'en'; m.receipt = false; m.receiptArgs = []; m.deadline = null; }
+});
+
+it('takes an Owner back to Requests, a Manager back to Things to do, and Schedule\'s menu back to Schedule', async () => {
+  try {
+    for (const lang of ['en', 'es'] as const) {
+      m.lang = lang; m.role = 'OWNER';
+      const owner = renderToStaticMarkup(<PortalLangProvider lang={lang}>{await ManagerAvailability({ timeZone: 'America/Puerto_Rico', currentWeek: '2026-12-07' })}</PortalLangProvider>);
+      expect(owner).toMatch(new RegExp(`href="/app/requests/hub"[^>]*>(?:(?!</a>).)*${lang === 'es' ? 'Solicitudes' : 'Requests'}`));
+      expect(owner).not.toContain('href="/app/inbox"');
+      const fromSchedule = renderToStaticMarkup(<PortalLangProvider lang={lang}>{await ManagerAvailability({ timeZone: 'America/Puerto_Rico', currentWeek: '2026-12-07', fromSchedule: true })}</PortalLangProvider>);
+      expect(fromSchedule).not.toContain('href="/app/requests/hub"');
+      m.role = 'MANAGER';
+      const manager = renderToStaticMarkup(<PortalLangProvider lang={lang}>{await ManagerAvailability({ timeZone: 'America/Puerto_Rico', currentWeek: '2026-12-07' })}</PortalLangProvider>);
+      expect(manager).toContain('href="/app/inbox"');
+      expect(manager).not.toContain('href="/app/requests/hub"');
+    }
+  } finally { m.lang = 'en'; m.role = 'OWNER'; }
+});
+
+it('offers no reminder, retry or reminder note when the first release profile removes the reminder routes', async () => {
+  const previous = process.env.NEXT_PUBLIC_NEVORA_RELEASE_PROFILE;
+  try {
+    for (const deadline of ['2099-01-01T12:00:00Z', null]) {
+      m.deadline = deadline;
+      process.env.NEXT_PUBLIC_NEVORA_RELEASE_PROFILE = 'first';
+      const off = renderToStaticMarkup(<PortalLangProvider lang="en">{await ManagerAvailability({ timeZone: 'America/Puerto_Rico', currentWeek: '2026-12-07', initialFilter: 'missing' })}</PortalLangProvider>);
+      expect(off).not.toContain('Remind Fictional worker');
+      expect(off).not.toContain('b-rem-need');
+      expect(off).not.toContain('Couldn’t check if a reminder can go.');
+      delete process.env.NEXT_PUBLIC_NEVORA_RELEASE_PROFILE;
+      const on = renderToStaticMarkup(<PortalLangProvider lang="en">{await ManagerAvailability({ timeZone: 'America/Puerto_Rico', currentWeek: '2026-12-07', initialFilter: 'missing' })}</PortalLangProvider>);
+      expect(on).toContain(deadline ? 'Remind Fictional worker' : 'b-rem-need');
+    }
+  } finally {
+    m.deadline = null;
+    if (previous === undefined) delete process.env.NEXT_PUBLIC_NEVORA_RELEASE_PROFILE; else process.env.NEXT_PUBLIC_NEVORA_RELEASE_PROFILE = previous;
+  }
 });

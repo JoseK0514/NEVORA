@@ -916,7 +916,7 @@
 
 /* Row 21. The policy pages' language pill grows with the reader's text size, as Sign in's does (its words were 15px
  * fixed); at the default size it is unchanged: 15px words in a 36px pill. */
-:is(#q-root, html) :is(#q-root, body) main.q-page.q-auth.q-auth.q-doc .q-auth__lang:not(#fd1):not(#fd2):not(#fd3):not(#fd4):not(#fd5):not(#fd6) { height: auto !important; min-height: 2.25rem !important; font-size: 0.9375rem !important; line-height: 1.25rem !important; }
+:is(#q-root, html) :is(#q-root, body) main.q-page.q-auth.q-auth.q-doc .q-auth__lang:not(#fd1):not(#fd2):not(#fd3):not(#fd4):not(#fd5):not(#fd6) { height: auto !important; min-height: 2.25rem !important; display: inline-flex !important; align-items: center !important; justify-content: center !important; font-size: 0.9375rem !important; line-height: 1.25rem !important; }
 
 /* Row 6. Tablets with Mobile Access (and the phone help pages): when the content itself is the card, it overlaps the band
  * by 40px as Sign in's card does, instead of hanging off the band's edge (the card rule's `margin: 0` had cancelled the

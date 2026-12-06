@@ -7,19 +7,16 @@ import {hours} from '../employee-my-schedule';
 import {rosterCopy} from '../manager-weekly-roster-copy';
 rs.mock('next/link', () => ({default: ({children, prefetch: _p, scroll: _s, ...props}: ComponentProps<'a'> & {prefetch?: boolean; scroll?: boolean}) => createElement('a', props, children)}));
 
-it('Spanish request links take their accessible name from the visible row and English retains its original label', () => {
+it('request links are named with the words the row shows, in both languages', () => {
   for (const lang of ['en', 'es'] as const) {
     const item: ExchangeRowB = {row: {id: 'fictional-request', kind: 'swap', viewer: 'requester', status: 'EMPLOYEE_PENDING', date: '2026-11-24', createdAt: '2026-11-23T15:00:00Z', counterparty: 'Ana R.', revision: 1, releaseApplies: null}, href: '/app/exchange?requestId=fictional-request', title: lang === 'es' ? 'Cambio de turno' : 'Swap request', sub: 'Tue, Nov 24', status: 'Waiting on teammate', chip: {tone: 'grey', text: 'With teammate'}};
     const html = renderToStaticMarkup(<PortalLangProvider lang={lang}><ExchangeListB mode="mine" state={null} enabled recoveries={null} rows={[item]}/></PortalLangProvider>);
     const row = html.match(/<a[^>]*id="b-exchange-request-fictional-request"[^>]*>[\s\S]*?<\/a>/)?.[0];
     expect(row).toBeDefined();
-    if (lang === 'es') {
-      expect(row).not.toMatch(/^<a[^>]*aria-label=/);
-      expect(row).toContain(item.title);
-      expect(row).toContain('Con compañero');
-    } else {
-      expect(row).toContain('aria-label="Swap request, Tue, Nov 24, Waiting on teammate"');
-    }
+    expect(row).not.toMatch(/^<a[^>]*aria-label(?:ledby)?=/);
+    expect(row).toContain(item.title);
+    expect(row).toContain(lang === 'es' ? '>Con compañero<' : '>With teammate<');
+    expect(row).not.toContain('Waiting on teammate');
   }
 });
 

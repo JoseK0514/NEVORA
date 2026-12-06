@@ -81,6 +81,8 @@ it('draws one request with its decision, and keeps the withdraw step once in the
   const html = plain(renderToStaticMarkup(<EmployeeTimeOff authority="a" selection={PENDING} filter="hub"/>)), b = onlyB(html);
   const fromWaiting = onlyB(renderToStaticMarkup(<EmployeeTimeOff authority="a" selection={PENDING} filter="waiting"/>));
   expect(fromWaiting).toContain('href="/app/requests"');
+  expect(fromWaiting).toContain('b-screen--back-below-tools');
+  expect(b).not.toContain('b-screen--back-below-tools');
   expect(b).toContain('Sent Mon, Nov 2');expect(b).toContain('Thu, Nov 12 – Sat, Nov 14');expect(b).toContain('Waiting for your manager');expect(b).toContain('href="/app/requests/hub"');
   expect(b).not.toContain('Withdraw request');expect(html.match(/>Withdraw request</g)).toHaveLength(1);expect(html).toContain('class="c-card tof-withdraw b-keep"');
 });

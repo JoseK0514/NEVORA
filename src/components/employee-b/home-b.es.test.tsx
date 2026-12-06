@@ -37,6 +37,19 @@ it('Employee Home in Spanish: greeting, figures, the next shift, shortcuts and Y
   expect(words).toMatch(/mié, 18 nov/);expect(home(false)).toMatch(/<span>jue\.?<\/span>/);
 });
 
+it('speaks one separator per shift fact and explains partial publication without repeating the shift state', () => {
+  const html = renderToStaticMarkup(<PortalLangProvider lang="es"><EmployeeHomeB {...homeProps(false)}
+    snapshot={{...snapshot, nextShift: null, publicationState: 'partial', unpublishedLocations: ['Condado']}} /></PortalLangProvider>);
+  expect(text(html)).toContain('Condado todavía no ha publicado esta semana.');
+  expect(text(html)).not.toContain('Los turnos que ves están publicados.');
+  const shift = home(false).match(/<p class="eb-shift__where">([\s\S]*?)<\/p>/)?.[1];
+  expect(shift).toBeTruthy();
+  expect(shift).toContain('<span class="b-sr">mié, 18 nov, Barista, Calle Loíza, Líder de turno</span>');
+  expect(shift).toContain('<span aria-hidden="true"><span class="eb-dots">');
+  const spokenTimes = home(false).match(/<p class="eb-shift__time"><span class="b-sr">([^<]+)<\/span>/)?.[1] ?? '';
+  expect(spokenTimes.replace(/[  ]/g, ' ')).toBe('9:00 a. m. a 5:00 p. m.');
+});
+
 it('Lead Home in Spanish: Today’s team and the shift lead marker', () => {
   const words = text(home(true));
   for (const es of ['Equipo de hoy', 'Enviar mensaje al equipo de hoy', 'Todos los que trabajan hoy', 'Líder de turno']) expect(words, es).toContain(es);

@@ -24,14 +24,15 @@ import { QuestionIcon } from "@phosphor-icons/react/dist/ssr/Question";
 import { faceTint } from "@/lib/face-tint";
 import { keepWhole } from "@/lib/keep-whole";
 import { joinTimeRange } from "@/lib/date-utils";
+import { BackFit } from "./back-fit";
 
 /* Direction B (Jose approved Nov 5, 2026; mock "NEVORA mobile, Direction B"): the Owner and Manager phone screens. Each page
  * renders one `BScreen` as the first child of its CorpPage; on a phone under the shell's data-nv-b it replaces the page's
  * other children, and on tablets and desktop it is not shown, so those layouts are unchanged. Presentation only: callers
  * pass the same authorized, formatted data and the same links and actions as the page around it. */
 
-export function BScreen({ children, ink, back }: { children: ReactNode; ink?: boolean; back?: boolean }) {
-  return <div className={`b-screen${ink ? " b-screen--ink" : ""}${back ? " b-screen--back" : ""}`}>{children}</div>;
+export function BScreen({ children, ink, back, backBelowTools }: { children: ReactNode; ink?: boolean; back?: boolean; backBelowTools?: boolean }) {
+  return <div className={`b-screen${ink ? " b-screen--ink" : ""}${back ? " b-screen--back" : ""}${backBelowTools ? " b-screen--back-below-tools" : ""}`}>{children}{backBelowTools ? null : <BackFit />}</div>;
 }
 
 /** The brand hero: the shell's header floats over its top; the title, one white action and live figures sit on it. */

@@ -1,8 +1,10 @@
 /* Shift times (Jose, Nov 29, 2026): the location cards use the Corp card and rows; this file only draws the add button,
  * the "Same as" link and the sheet's form (two time pickers, the people stepper and the day toggles). */
 @layer nv-b {
-  :is(#c-root, html) .c-st .c-st__empty { margin: 0; padding: var(--b-space-8, 8px) var(--b-inset, 18px) var(--b-space-12, 12px); color: var(--b-grey, #6A7176); }
+  :is(#c-root, html) .c-st > .c-rf-help { margin: 0 !important; max-width: 60ch; font-size: var(--b-fs-body-sm) !important; line-height: var(--b-lh-body-sm) !important; color: var(--b-grey) !important; text-wrap: pretty !important; }
+  :is(#c-root, html) .c-st .c-st__empty { margin: 0 !important; padding: var(--b-space-8) var(--b-inset) var(--b-space-12) !important; color: var(--b-grey) !important; }
   :is(#c-root, html) .c-st .c-st__add { padding: var(--b-space-4, 4px) var(--b-inset, 18px) var(--b-space-12, 12px); border-top: 1px solid var(--b-line, #ECEEEF); }
+  @media (min-width: 768px) { :is(#c-root, html) .c-st :is(.c-st__empty, .c-st__add) { padding-left: var(--b-inset-wide) !important; padding-right: var(--b-inset-wide) !important; } }
   :is(#c-root, html) .c-st :is(.c-st__addbtn, .c-st__copy) { display: inline-flex; align-items: center; gap: var(--b-space-8, 8px); min-height: 44px; padding: 0; border: 0; background: none; color: var(--b-teal, #0B6E69); font: inherit; font-weight: 600; cursor: pointer; }
   :is(#c-root, html) .c-st :is(.c-st__addbtn, .c-st__copy):disabled { opacity: .6; cursor: default; }
   :is(#c-root, html) .c-st :is(.c-st__addbtn, .c-st__copy):focus-visible { outline: var(--b-focus-width, 2px) solid var(--b-teal, #0B6E69); outline-offset: 2px; border-radius: 6px; }

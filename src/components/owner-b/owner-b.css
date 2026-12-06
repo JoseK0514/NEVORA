@@ -113,6 +113,27 @@
 :is(#c-root, html) .app-shell[data-nv-b] .b-back { position: absolute; top: calc(var(--q-safe-top, env(safe-area-inset-top, 0px)) + 4px); z-index: 31; display: inline-flex; align-items: center; gap: var(--b-space-8); min-height: 44px;
   font-size: var(--b-fs-body); font-weight: 600; color: var(--b-on-band); }
 :is(#c-root, html) .app-shell[data-nv-b] .b-back__ic { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--b-radius-pill); color: var(--b-on-band); }
+@media (max-width: 767px) {
+  /* A long destination needs its own row below the shell's header controls. BackFit adds --back-fit when large text or a
+   * narrow screen would put the back label under those controls (Codex review of 36042a715). */
+  :is(#c-root, html) .app-shell[data-nv-b] :is(.b-screen--back-below-tools, .b-screen--back-fit) .b-back {
+    position: static;
+    margin-inline: var(--b-gutter);
+    max-inline-size: calc(100% - 2 * var(--b-gutter));
+    white-space: normal;
+  }
+  :is(#c-root, html) .app-shell[data-nv-b] :is(.b-screen--back-below-tools, .b-screen--back-fit) .b-back__ic { flex: none; }
+  /* Reserve the Back row at large text sizes before the page hydrates. The fit check still handles long labels at regular size. */
+  @container not style(--nv-rem: 16px) {
+    :is(#c-root, html) .app-shell[data-nv-b] .b-screen--back .b-back {
+      position: static;
+      margin-inline: var(--b-gutter);
+      max-inline-size: calc(100% - 2 * var(--b-gutter));
+      white-space: normal;
+    }
+    :is(#c-root, html) .app-shell[data-nv-b] .b-screen--back .b-back__ic { flex: none; }
+  }
+}
 :is(#c-root, html) .app-shell[data-nv-b] .b-title { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--b-space-12); padding: 14px var(--b-space-20) 0; }
 :is(#c-root, html) .app-shell[data-nv-b] .b-title__text { min-width: 0; }
 /* The permission notice keeps the full Settings heading and the display type at large text sizes. */

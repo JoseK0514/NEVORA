@@ -591,12 +591,13 @@ export function exchangeShiftFromGuarded(shift: GuardedShift): ExchangeShift {
   return { id: shift.sourceShiftId, scheduleId: shift.scheduleId, employeeId: shift.employeeId, employeeName: '', locationId: shift.locationId, locationName: '', weekStart: shift.weekStart, date: shift.date, startTime: shift.startTime, endTime: shift.endTime, positionId:shift.positionId || undefined, isDesignatedLead: shift.isDesignatedLead };
 }
 
-export async function listManagementCoverage(fromDate: string): Promise<ExchangeRecord[]> {
+export async function listManagementCoverage(fromDate: string, includePendingClaims = false): Promise<ExchangeRecord[]> {
   const sql = applicationSql();
   return queryRows(await sql.query(`${EXCHANGE_SELECT}
-    WHERE x.kind = 'COVERAGE' AND x.status = 'OPEN'
+    WHERE x.kind = 'COVERAGE'
+      AND (x.status = 'OPEN' OR ($2::boolean AND x.linked_callout_id IS NOT NULL AND x.status = 'MANAGER_PENDING'))
       AND source.date >= $1 AND source_schedule.status = 'PUBLISHED'
-    ORDER BY source.date, source.start_time`, [fromDate])).map(mapExchange);
+    ORDER BY source.date, source.start_time`, [fromDate, includePendingClaims])).map(mapExchange);
 }
 
 export async function listTeamExchangeActivity(completedOnly = false): Promise<ExchangeRecord[]> {

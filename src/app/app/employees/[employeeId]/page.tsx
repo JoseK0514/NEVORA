@@ -21,8 +21,7 @@ import {ManagerOperationalScopePanel} from '@/components/company-access/manager-
 import {ManagerActionGrants} from '@/components/workforce/manager-action-grants';
 import {readPortalLanguage} from '@/lib/activation/language.server';
 import {ScopedReadFrame} from '@/components/company-access/scoped-read-frame';
-import { EmployeeCoreProfileForm, EmployeeStatusForm, SheetField } from "@/components/employee-core-profile-form";
-import { ConfigurationForm } from "@/components/configuration-form";
+import { EmployeeCoreProfileForm, EmployeePositionsForm, EmployeeStatusForm, SheetField } from "@/components/employee-core-profile-form";
 import { OperationalRuleFields } from "@/components/operational-rule-fields";
 import { ChoiceField, FormHead, FormHeadLink, SheetMarker } from "@/components/team/team-forms";
 import { phoneDisplay } from "@/components/team/phone";
@@ -47,6 +46,7 @@ import { clockerLocationCopy, type ClockerLocationLang } from "@/components/team
 import { clockerLocationSummary, type ClockerLocationBaseline } from "@/components/team/clocker-location-access-model";
 import { ClockerLocationReturnFocus, ClockerLocationSheet } from "@/components/team/clocker-location-access";
 import { readPageLang } from "@/lib/i18n/page-lang.server";
+import { attendanceHistoryCopy } from "./attendance/copy";
 import { EMPLOYEES_COPY, invitedDate } from "../employees-copy";
 import {
   saveEmployeeCoreProfileAction,
@@ -107,7 +107,9 @@ export default async function EmployeeProfilePage({
   const positionNames = positionList.join(", ");
   const name = `${employee.firstName} ${employee.lastName}`;
   const base = `/app/employees/${encodeURIComponent(employee.id)}`;
-  const recoverable = employee.id !== actor.id && (actor.role === "OWNER" || employee.role === "EMPLOYEE" || employee.role === "LEAD");
+  const recoverable = employee.id !== actor.id
+    && (actor.role === "OWNER" || employee.role === "EMPLOYEE" || employee.role === "LEAD")
+    && (invitation?.state !== "ready" || invitation.eligibility === "ALREADY_ACTIVATED");
   const dial = employee.phone ? employee.phone.replace(/(?!^\+)[^\d]/g, "") : "";
   const pinShown = canManageCore && employee.active && actor.role === 'OWNER' && employee.role !== 'OWNER';
   const pinValue = pin ? (pin.configured ? t.pinSet : t.pinNotSet) : t.unavailable;
@@ -188,7 +190,8 @@ export default async function EmployeeProfilePage({
           {dial ? <a className="c-person__act" href={`sms:${dial}`} aria-label={t.message(name)}><ChatTextIcon weight="bold" className="c-ic" aria-hidden="true" /></a> : null}
         </div>
         {employee.contactEmail ? <CorpRows>
-          <li><CorpRow title={lang === 'es' ? 'Correo de contacto' : 'Contact email'} detail={employee.contactEmail}/></li>
+          <li><CorpRow title={lang === 'es' ? 'Correo de contacto' : 'Contact email'} detail={employee.contactEmail}
+            href={`mailto:${encodeURIComponent(employee.contactEmail).replace('%40', '@')}`} native chevron={false} /></li>
         </CorpRows> : null}
       </CorpCard>
       {offboarding !== undefined ? <OffboardingReview employeeId={employee.id} work={offboarding?.state === "ready" ? offboarding.data : null} lang={lang} /> : null}
@@ -206,6 +209,7 @@ export default async function EmployeeProfilePage({
         <CorpRows label={t.work}>
           <li><CorpRow href={shiftsHref} title={employee.active ? t.shifts : t.teamSchedule} chevron /></li>
           <li><CorpRow href={`/app/timecards#timecard-${encodeURIComponent(employee.id)}`} title={t.timecards} chevron /></li>
+          {actor.role === "OWNER" && !ownAccount ? <li><CorpRow href={`${base}/attendance`} title={attendanceHistoryCopy[lang].title} chevron prefetch={false} /></li> : null}
           {actor.role === "OWNER" && employeeMemosEnabled() && ['EMPLOYEE','LEAD'].includes(employee.role) ? <li>
             <CorpRow href={ownerMemos+"?tab=employees&employee="+encodeURIComponent(employee.id)} title={memoText(lang,"Memo history","Historial de memorandos")} chevron prefetch={false} />
           </li> : null}
@@ -275,8 +279,8 @@ export default async function EmployeeProfilePage({
   if (editing === "positions") return (<ScopedReadFrame observation={scopedObservation(source)}>
     <CorpPage className="c-sheetpage c-editpos" labelledBy="person-edit-title">
       <SheetMarker />
-      <FormHead titleId="person-edit-title" title={t.positions} left={<FormHeadLink href={`${base}?edit=1`}>{t.cancel}</FormHeadLink>} right={<button type="submit" form="employee-scheduling">{t.save}</button>} />
-      <ConfigurationForm id="employee-scheduling" action={saveEmployeeSchedulingProfileAction} className="c-teamform" reviewedUpdatedAt={employee.updatedAt}>
+      <EmployeePositionsForm title={t.positions} cancelHref={`${base}?edit=1`} lang={lang}
+        updatedAt={employee.updatedAt} action={saveEmployeeSchedulingProfileAction}>
         <input type="hidden" name="employeeId" value={employee.id} />
         <ChoiceField listed label={t.positions} name="positionIds" empty={t.noPositions}
           choices={positions.filter(position => position.active || employee.positionIds.includes(position.id)).map(position => ({ value: position.id, label: position.name, checked: employee.positionIds.includes(position.id), help: position.active ? undefined : t.inactiveQualification }))} />
@@ -284,7 +288,7 @@ export default async function EmployeeProfilePage({
           choices={locations.filter(location => location.active || employee.eligibleLocationIds.includes(location.id) || employee.primaryLocationId === location.id).map(location => ({
             value: location.id, label: location.shortName, checked: employee.eligibleLocationIds.includes(location.id) || employee.primaryLocationId === location.id, disabled: employee.primaryLocationId === location.id,
             help: [!location.active ? t.inactive : null, employee.primaryLocationId === location.id ? t.theirLocation : null].filter(Boolean).join(" · ") || undefined }))} />
-      </ConfigurationForm>
+      </EmployeePositionsForm>
     </CorpPage>
   </ScopedReadFrame>);
 
