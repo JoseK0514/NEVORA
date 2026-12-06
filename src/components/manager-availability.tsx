@@ -27,6 +27,7 @@ import { addDays, isValidWeekStart } from "@/lib/date-utils";
 import { keepWhole } from "@/lib/keep-whole";
 import { readNotificationConfig } from "@/lib/notifications/config";
 import { communicationAuthority } from "@/lib/communications/service.server";
+import { firstReleasePathAvailable } from "@/lib/first-release";
 import { dateRange } from "@/lib/duration-format";
 import { weekLabel } from "./quiet/quiet";
 import { CorpBody, CorpCard, CorpNav, CorpNote, CorpPage, CorpTitle } from "./corp/corp";
@@ -96,7 +97,10 @@ export async function ManagerAvailability({ week, currentWeek, employeeId, timeZ
   let authority: string | undefined;
   try { authority = communicationAuthority(proof); } catch { authority = undefined; }
   const deadlineAt = settings?.availabilityDeadline ? new Date(settings.availabilityDeadline) : null;
-  const remind = authority && deadlineAt && Number.isFinite(deadlineAt.getTime()) && !locked && (proof.employee.role === "OWNER" || proof.employee.role === "MANAGER")
+  // Codex review of 36042a715: the first release profile removes the reminder routes, so this page offers no reminder,
+  // no "couldn't check" retry and no "set a deadline to send reminders" note when they are off.
+  const remindersAvailable = firstReleasePathAvailable("/api/manager/reminders");
+  const remind = remindersAvailable && authority && deadlineAt && Number.isFinite(deadlineAt.getTime()) && !locked && (proof.employee.role === "OWNER" || proof.employee.role === "MANAGER")
     ? { authority, timeZone, actor: proof.employee.role, weekStart: selectedWeek, expectedDeadline: deadlineAt.toISOString(), week: lang === "es" ? dateRange(selectedWeek, selectedWeek, { year: "never", locale: "es-PR" }) : keepWhole(dateRange(selectedWeek, selectedWeek, { year: "never" })) } : null;
   // Phase 2 (Schedule tools, C10, Nov 23, 2026): Direction B for real. The Corp page the B layer draws as the band (the
   // title and the week); then the deadline row and one card of people with Not sent and Sent as its filter chips, as on
@@ -145,7 +149,7 @@ export async function ManagerAvailability({ week, currentWeek, employeeId, timeZ
       {unknownLocation ? <p role="status">{t.unknownLocation}</p> :
       <AvailabilityTeamList key={`${selectedWeek}:${location ?? "all"}:${fromSchedule}`} planning={fromSchedule} locationScoped={scoped}
         emptyLabel={scoped ? t.noLocationStaff : undefined} employees={reviewEmployees} employeeId={employeeId} remind={remind}
-        initialFilter={initialFilter} missingDeadlineHref={deadlineAt ? undefined : deadlineHref}
+        initialFilter={initialFilter} missingDeadlineHref={deadlineAt || !remindersAvailable ? undefined : deadlineHref}
         deadline={{ title: t.deadline, detail: locked ? t.passedDeadline.replace("{deadline}", deadline ?? "") : remindersOn && deadline ? t.peopleAreRemindedTheDayBefore : undefined,
           value: deadlineDay ?? t.notSet, href: deadlineHref }} />}
     </CorpPage>

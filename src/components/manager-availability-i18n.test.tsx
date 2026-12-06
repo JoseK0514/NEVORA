@@ -146,3 +146,23 @@ it('takes an Owner back to Requests, a Manager back to Things to do, and Schedul
     }
   } finally { m.lang = 'en'; m.role = 'OWNER'; }
 });
+
+it('offers no reminder, retry or reminder note when the first release profile removes the reminder routes', async () => {
+  const previous = process.env.NEXT_PUBLIC_NEVORA_RELEASE_PROFILE;
+  try {
+    for (const deadline of ['2099-01-01T12:00:00Z', null]) {
+      m.deadline = deadline;
+      process.env.NEXT_PUBLIC_NEVORA_RELEASE_PROFILE = 'first';
+      const off = renderToStaticMarkup(<PortalLangProvider lang="en">{await ManagerAvailability({ timeZone: 'America/Puerto_Rico', currentWeek: '2026-12-07', initialFilter: 'missing' })}</PortalLangProvider>);
+      expect(off).not.toContain('Remind Fictional worker');
+      expect(off).not.toContain('b-rem-need');
+      expect(off).not.toContain('Couldn’t check if a reminder can go.');
+      delete process.env.NEXT_PUBLIC_NEVORA_RELEASE_PROFILE;
+      const on = renderToStaticMarkup(<PortalLangProvider lang="en">{await ManagerAvailability({ timeZone: 'America/Puerto_Rico', currentWeek: '2026-12-07', initialFilter: 'missing' })}</PortalLangProvider>);
+      expect(on).toContain(deadline ? 'Remind Fictional worker' : 'b-rem-need');
+    }
+  } finally {
+    m.deadline = null;
+    if (previous === undefined) delete process.env.NEXT_PUBLIC_NEVORA_RELEASE_PROFILE; else process.env.NEXT_PUBLIC_NEVORA_RELEASE_PROFILE = previous;
+  }
+});
