@@ -120,7 +120,12 @@ it('removal metadata is omitted after 60 days while canonical history is retaine
 it('workspace daylight saving overnight conversion emits full absolute boundaries without payroll inference',async()=>{
  const {token,week}=await seed('2026-10-31');await q("UPDATE workspaces SET time_zone='America/New_York';UPDATE shifts SET start_time='22:00',end_time='06:00' WHERE id='calendar-shift'");
  await publishScheduleWithRevision({locationId:'loc-1',weekStart:week,managerId:owner.employee.id,proof:owner},db.executor); // Publish changes: the retimed shift reaches calendars once published.
- const result=await readCalendarFeed(token,db.executor);if(result.state!=='ready')throw Error('No feed');expect(result.events[0]).toMatchObject({startAt:'2026-11-01T02:00:00.000Z',endAt:'2026-11-01T11:00:00.000Z'});expect(result.events[0]).not.toHaveProperty('paidMinutes');
+ // Anchor the feed's observation window to the fixed daylight-saving fixture.
+ const observedOnTransition={...db.executor,transaction:(statements:Parameters<typeof db.executor.transaction>[0],signal?:AbortSignal)=>
+  db.executor.transaction(statements.map(statement=>statement.text.includes('calendar_feed_observation')
+   ? {...statement,text:statement.text.replace('SELECT clock_timestamp() at',"SELECT timestamptz '2026-11-01T12:00:00Z' at")}
+   : statement),signal)};
+ const result=await readCalendarFeed(token,observedOnTransition);if(result.state!=='ready')throw Error('No feed');expect(result.events).toHaveLength(1);expect(result.events[0]).toMatchObject({startAt:'2026-11-01T02:00:00.000Z',endAt:'2026-11-01T11:00:00.000Z'});expect(result.events[0]).not.toHaveProperty('paidMinutes');
 });
 
 it('move into newly added location cancels original scoped event until deliberate rotation includes the new scope',async()=>{
