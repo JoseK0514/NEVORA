@@ -1,9 +1,10 @@
 import 'server-only';
 import { commerceEnabled, currentCommerceConnection, fetchCommerceAuthority } from './access';
 
-/** What closing has to stop, for the Owner's screen. `periodEnd` is the end of the paid period (Stripe) or of the
- * trial; null when there is no period to wait for, so only "close now" is offered. */
-export type ClosureBilling = { source: 'stripe' | 'trial' | 'none'; periodEnd: string | null };
+/** What closing has to stop, for the Owner's screen. `periodEnd` is the end of the paid period (Stripe or Apple) or
+ * of the trial; null when there is no period to wait for, so only "close now" is offered. NEVORA can't cancel an
+ * Apple subscription: with `apple` the app sends the Owner to iPhone Settings to turn off renewal. */
+export type ClosureBilling = { source: 'stripe' | 'apple' | 'trial' | 'none'; periodEnd: string | null };
 export type ClosureBillingMode = 'now' | 'period_end' | 'resume';
 
 const instant = (value: unknown): string | null => {
@@ -18,6 +19,7 @@ export async function readClosureBilling(fetcher: typeof fetch = fetch): Promise
   if (!commerceEnabled()) return { source: 'none', periodEnd: null };
   const authority = await fetchCommerceAuthority(await currentCommerceConnection(), fetcher);
   const paidThrough = instant(authority.paidThrough), trialEndsAt = instant(authority.trialEndsAt);
+  if (authority.billingSource === 'apple' && authority.state === 'paid' && paidThrough) return { source: 'apple', periodEnd: paidThrough };
   if (authority.state === 'paid' && paidThrough) return { source: 'stripe', periodEnd: paidThrough };
   // A failed renewal still has a live subscription to stop, but no paid period left to wait for.
   if (authority.state === 'grace' || authority.reason === 'payment_failed') return { source: 'stripe', periodEnd: null };

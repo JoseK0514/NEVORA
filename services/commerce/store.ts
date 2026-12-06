@@ -24,6 +24,9 @@ export type Business = {
   customerId: string | null;
   subscriptionId: string | null;
   planKey: PlanKey | null;
+  /** Which store bills the company (docs/native/pricing-and-subscription-contract.md). Absent in older fixtures. */
+  billingSource?: "stripe" | "apple" | null;
+  appleOriginalTransactionId?: string | null;
   employeeCount: number;
   enrollmentSource:"slots"|"onboarding";
   incarnation:string|null;
@@ -258,6 +261,8 @@ export class CommerceStore {
       customerId: b.stripe_customer_id,
       subscriptionId: b.stripe_subscription_id,
       planKey: b.plan_key,
+      billingSource: b.billing_source ?? null,
+      appleOriginalTransactionId: b.apple_original_transaction_id ?? null,
       employeeCount: b.employee_count,
       enrollmentSource:b.enrollment_source,
       incarnation:b.installation_incarnation,

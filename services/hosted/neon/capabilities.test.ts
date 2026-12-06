@@ -6,7 +6,7 @@ const inert={PGDATABASE:'disabled',PGHOST:'disabled.invalid',PGHOST_UNPOOLED:'di
 const env={...inert,NEVORA_PROVISIONER_CONTROL_DATABASE_URL:`postgresql://${worker}:fictional@ep-fixture.us-east-1.aws.neon.tech/control?sslmode=verify-full`,NEVORA_PROVISIONER_CONTROL_APP_PRINCIPAL:app};
 describe('hosted provisioning control credentials',()=>{
  it('grants plan confirmation configuration names only to the browser commerce API role',()=>{
-  const patch={STRIPE_PORTAL_SMALL_CONFIG:'bpc_small',STRIPE_PORTAL_TEAM_CONFIG:'bpc_team'};
+  const patch={STRIPE_PORTAL_UP30_CONFIG:'bpc_up30',STRIPE_PORTAL_UP50_CONFIG:'bpc_up50',STRIPE_PORTAL_UP100_CONFIG:'bpc_up100',NEVORA_APPLE_BUNDLE_ID:'com.velani.nevora.employee',NEVORA_APPLE_ENVIRONMENTS:'Sandbox'};
   expect(roleCapabilitiesAllowed('commerceapi',{...inert,...patch})).toBe(true);
   for(const role of ['stripewebhook','commercequeue','commercereconcile','provisioner','commerceauthority','workforcemonitor'] as const)expect(roleCapabilitiesAllowed(role,{...inert,...patch})).toBe(false);
  });

@@ -1,4 +1,5 @@
 import SwiftUI
+import StoreKit
 import NevoraEmployeeKit
 
 /// The only Owner's way out (Phase 0B, Jose Dec 5, 2026; docs/native/company-closure-contract.md): make someone else
@@ -208,6 +209,7 @@ struct CloseCompanyForm: View {
     let reload: () async -> Void
     @Environment(AppModel.self) private var app
     @State private var mode: ClosureMode = .now
+    @State private var managing = false
     @State private var password = ""
     @State private var confirming = false
     @State private var working = false
@@ -233,6 +235,7 @@ struct CloseCompanyForm: View {
                     Spacer().frame(height: 6)
                 }
                 .card(padding: 0)
+                if billing.source == .apple { appStore }
                 happens
                 VStack(alignment: .leading, spacing: 16) {
                     PasswordAgain(password: $password, id: "close.password")
@@ -265,11 +268,25 @@ struct CloseCompanyForm: View {
         }
     }
 
+    /// NEVORA can't cancel an App Store subscription, so the Owner does it here before or after closing.
+    private var appStore: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Note(tone: .warning, title: Text("Cancel your App Store subscription"),
+                 detail: Text("Apple bills it, so closing \(company) doesn’t stop it. Cancel it here or in iPhone Settings, under your name, then Subscriptions."))
+            Button { managing = true } label: { Text("Manage subscription") }
+                .buttonStyle(SecondaryButtonStyle())
+                .accessibilityIdentifier("close.manageSubscription")
+        }
+        .card(padding: 18)
+        .manageSubscriptionsSheet(isPresented: $managing)
+    }
+
     private func pick(_ new: ClosureMode) { if mode != new { mode = new; operation = UUID() } }
 
     private func nowDetail(_ source: ClosureBilling.Source) -> Text {
         switch source {
         case .stripe: Text("Your subscription ends today. Unused days aren’t refunded.")
+        case .apple: Text("NEVORA closes today. Cancel your App Store subscription too, or it keeps renewing.")
         case .trial: Text("Your free trial ends today. Nothing is charged.")
         case .none: Text("There’s no subscription to cancel.")
         }
@@ -278,6 +295,7 @@ struct CloseCompanyForm: View {
     private func laterDetail(_ source: ClosureBilling.Source) -> Text {
         switch source {
         case .trial: Text("When your free trial ends. Nothing is charged.")
+        case .apple: Text("When your paid period ends. Cancel your App Store subscription so it doesn’t renew.")
         default: Text("When your paid period ends. It won’t renew.")
         }
     }

@@ -2,13 +2,15 @@ import {parseBillingOwner,type BillingOwner} from "./owner-authority";
 import {verifyInstallationOwner} from "./installation";
 import { businessAccess } from "./access";
 import { hashPassword } from "../../src/lib/auth/password";
-import { CommerceError, parseSignup, parseEmail, planFor,type PlanKey } from "./model";
+import { CommerceError, parseSignup, parseEmail, planFor, PLANS, SALE_PLANS, isSalePlan, type PlanKey } from "./model";
 import { token } from "./security";
 import { CommerceStore, type Business } from "./store";
 import {commerceLanguage,type CommerceLanguage} from './language';
 import type {PoolClient} from 'pg';
 import {billingActorHash,type BillingOperationContext} from './billing-operations';
 import {terminalSubscription} from './stripe-identity';
+import {appleAccountToken,appleProductId,recordAppleTransaction,verifyAppleJws,type AppleConfig} from './apple';
+import {applyInstallationCapacity} from './installation';
 export interface BillingPort {
   checkout(business: Business, operation: string,owner?:BillingOwner|null,lang?:CommerceLanguage,context?:BillingOperationContext): Promise<string>;
   portal(business: Business, operation: string,owner?:BillingOwner|null,lang?:CommerceLanguage,context?:BillingOperationContext): Promise<string>;
@@ -33,7 +35,13 @@ export type CommerceOptions = {
   provisioningMode?: "onboarding"|"slots";
   now?: () => number;
   headcount?: (business: Business) => Promise<number>;
+  /** Apple subscriptions; absent until the App Store bundle is configured. */
+  apple?: AppleConfig;
+  /** Tests replace how a plan's limit reaches the company database. */
+  capacity?: (business: Business, limit: number, client: PoolClient) => Promise<void>;
 };
+/** During the trial the Owner can subscribe in the app this long before it ends (Apple charges on the day). */
+export const APPLE_SUBSCRIBE_WINDOW = 7 * 86_400_000;
 async function body(request: Request, maximum = 16384) {
   const reader = request.body?.getReader();
   if (!reader) return "";
@@ -80,7 +88,7 @@ export function createCommerce(options: CommerceOptions) {
         return answer({ state: "alive" });
       if (path === "/ready" && request.method === "GET") {
         const schema = await store.pool.query(
-          "SELECT CASE WHEN to_regclass('commerce.accounts') IS NOT NULL AND to_regclass('commerce.external_installations') IS NOT NULL AND to_regclass('commerce.billing_operations') IS NOT NULL AND to_regclass('commerce.billing_operation_stages') IS NOT NULL AND EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='commerce' AND table_name='checkout_intents' AND column_name='reconciled_expired_at') AND EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='commerce' AND table_name='tokens' AND column_name='owner_binding') AND EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='commerce' AND table_name='external_installations' AND column_name='worker_secret_hash') THEN true ELSE false END installed",
+          "SELECT CASE WHEN to_regclass('commerce.accounts') IS NOT NULL AND to_regclass('commerce.external_installations') IS NOT NULL AND to_regclass('commerce.billing_operations') IS NOT NULL AND to_regclass('commerce.billing_operation_stages') IS NOT NULL AND EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='commerce' AND table_name='checkout_intents' AND column_name='reconciled_expired_at') AND EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='commerce' AND table_name='tokens' AND column_name='owner_binding') AND EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='commerce' AND table_name='external_installations' AND column_name='worker_secret_hash') AND to_regclass('commerce.apple_notifications') IS NOT NULL AND EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='commerce' AND table_name='businesses' AND column_name='billing_source') THEN true ELSE false END installed",
         );
         if (!schema.rows[0].installed)
           throw new CommerceError("catalog_not_ready", 503);
@@ -90,7 +98,7 @@ export function createCommerce(options: CommerceOptions) {
         return answer({
           currency: "usd",
           trialDays: 30,
-          plans: [planFor(1), planFor(16)],
+          plans: SALE_PLANS.map(key => planFor(PLANS[key].employees)),
         });
       if(options.provisioningMode==='onboarding'&&['/v1/signup','/v1/setup','/v1/login-link','/v1/verify'].includes(path))throw new CommerceError('use_onboarding',409);
       const now = options.now?.() ?? Date.now();
@@ -103,6 +111,35 @@ export function createCommerce(options: CommerceOptions) {
           await body(request, 262144),
           request.headers.get("stripe-signature") ?? "",
         );
+        return answer({ received: true });
+      }
+      if (path === "/v1/apple/notifications" && request.method === "POST") {
+        if (!options.apple) throw new CommerceError("apple_unavailable", 503);
+        let input: unknown;
+        try { input = JSON.parse(await body(request, 65536)); } catch { throw new CommerceError("invalid_json"); }
+        const signed = (input && typeof input === "object" && !Array.isArray(input) ? input : {}) as Record<string, unknown>;
+        const notification = verifyAppleJws(signed.signedPayload, { rootFingerprint: options.apple.rootFingerprint, now });
+        const data = notification.data as Record<string, unknown> | undefined, uuid = notification.notificationUUID;
+        const type = typeof notification.notificationType === "string" ? notification.notificationType : "";
+        if (typeof uuid !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(uuid) ||
+            !/^[A-Z_]{1,64}$/.test(type) || !data || typeof data !== "object" || data.bundleId !== options.apple.bundleId)
+          throw new CommerceError("apple_notification_invalid");
+        if (!(options.apple.environments as readonly string[]).includes(String(data.environment)))
+          return answer({ received: true });
+        if ((await store.pool.query("SELECT 1 FROM commerce.apple_notifications WHERE notification_uuid=$1", [uuid])).rowCount)
+          return answer({ received: true });
+        if (typeof data.signedTransactionInfo === "string") {
+          const transaction = verifyAppleJws(data.signedTransactionInfo, { rootFingerprint: options.apple.rootFingerprint, now });
+          const original = typeof transaction.originalTransactionId === "string" ? transaction.originalTransactionId : "";
+          const holder = /^[0-9]{1,32}$/.test(original)
+            ? (await store.pool.query("SELECT id FROM commerce.businesses WHERE apple_original_transaction_id=$1", [original])).rows[0]
+            : undefined;
+          // A subscription no company holds yet arrives through the app first; the notification changes nothing.
+          if (holder)
+            await recordAppleTransaction(store, options.apple, holder.id, data.signedTransactionInfo, data.signedRenewalInfo ?? null,
+              (client, business, limit) => (options.capacity ?? ((b, l, c) => applyInstallationCapacity(store, b, l, c)))(business, limit, client), now);
+        }
+        await store.pool.query("INSERT INTO commerce.apple_notifications(notification_uuid,notification_type) VALUES($1,$2) ON CONFLICT DO NOTHING", [uuid, type]);
         return answer({ received: true });
       }
       if (path.startsWith("/internal/")) {
@@ -142,6 +179,41 @@ export function createCommerce(options: CommerceOptions) {
             url: `${options.uiOrigin ?? options.origin}/pages/plans#handoff=${proof}`,
             expiresIn: 120,
           });
+        }
+        if (path === "/internal/plans" && request.method === "GET") {
+          // The Owner's plan screen in the app. Prices come from the one plan table; nothing about Stripe leaves here.
+          const access = await businessAccess(store, business, now, options.headcount);
+          const appleLive = business.billingSource === "apple" && !!business.paidThrough && business.paidThrough > now;
+          const webLive = !!business.subscriptionId && !!business.subscriptionStatus && !terminalSubscription(business.subscriptionStatus) && !appleLive;
+          const trialing = !appleLive && !webLive && !!business.trialEnd && business.trialEnd > now;
+          return answer({
+            currency: "usd",
+            plans: SALE_PLANS.map(key => ({ key, employees: PLANS[key].employees, amount: PLANS[key].amount,
+              ...(options.apple ? { appleProductId: appleProductId(options.apple.bundleId, key) } : {}) })),
+            plan: business.planKey,
+            billingSource: appleLive ? "apple" : webLive ? "stripe" : null,
+            paidThrough: business.paidThrough ? new Date(business.paidThrough).toISOString() : null,
+            trialEndsAt: business.trialEnd ? new Date(business.trialEnd).toISOString() : null,
+            activeEmployees: access.activeEmployees,
+            employeeLimit: access.employeeLimit,
+            apple: options.apple ? {
+              accountToken: appleAccountToken(store.key, business.id),
+              subscribeOpensAt: trialing ? new Date(business.trialEnd! - APPLE_SUBSCRIBE_WINDOW).toISOString() : null,
+            } : null,
+          });
+        }
+        if (path === "/internal/apple" && request.method === "POST") {
+          if (!options.apple) throw new CommerceError("apple_unavailable", 503);
+          let input: unknown;
+          try { input = JSON.parse(await body(request, 65536)); } catch { throw new CommerceError("invalid_json"); }
+          const fields = (input && typeof input === "object" && !Array.isArray(input) ? input : {}) as Record<string, unknown>;
+          if (typeof fields.signedTransaction !== "string" || Object.keys(fields).some(k => k !== "signedTransaction" && k !== "signedRenewalInfo") ||
+              (fields.signedRenewalInfo !== undefined && typeof fields.signedRenewalInfo !== "string"))
+            throw new CommerceError("invalid_apple_transaction");
+          await store.rate(`apple:${business.id}`, 60, 3600, now);
+          const result = await recordAppleTransaction(store, options.apple, business.id, fields.signedTransaction, fields.signedRenewalInfo ?? null,
+            (client, current, limit) => (options.capacity ?? ((b, l, c) => applyInstallationCapacity(store, b, l, c)))(current, limit, client), now);
+          return answer(result);
         }
         if (path === "/internal/closure" && request.method === "POST") {
           if (!options.billing?.closure) throw new CommerceError("billing_unavailable", 503);
@@ -254,8 +326,10 @@ export function createCommerce(options: CommerceOptions) {
         // Paid access can outlive a terminal subscription. This is presentation
         // guidance from the catalog; Checkout still verifies the live provider,
         // original coverage and durable operation fences before any mutation.
-        const billingAction = !options.billing || business.state !== 'ready' ? null
-          : !business.subscriptionId ? business.subscriptionStatus === null ? 'checkout' : null
+        // An Apple subscription that hasn't lapsed is managed in iPhone Settings; once it lapses, the web can sell again.
+        const appleLive = business.billingSource === 'apple' && !!business.paidThrough && business.paidThrough > now;
+        const billingAction = !options.billing || business.state !== 'ready' || appleLive ? null
+          : !business.subscriptionId ? business.subscriptionStatus === null || business.billingSource === 'apple' ? 'checkout' : null
           : terminalSubscription(business.subscriptionStatus ?? '') ? 'checkout'
           : ['active','trialing','past_due','unpaid','incomplete','paused'].includes(business.subscriptionStatus ?? '') ? 'portal' : null;
         await assertCurrentBilling();
@@ -292,7 +366,7 @@ export function createCommerce(options: CommerceOptions) {
           expectedCustomer=customerId;
         }};
         if(path==='/v1/plan-change'){
-          if(input.plan!=='small'&&input.plan!=='team')throw new CommerceError('invalid_plan');
+          if(!isSalePlan(input.plan))throw new CommerceError('invalid_plan');
           if(!options.billing.planChange)throw new CommerceError('plan_changes_unavailable',503);
           const result=await options.billing.planChange(business,operation,input.plan,owner,lang,context);
           await assertCurrentBilling();

@@ -1,0 +1,111 @@
+{
+  "appPolicies": {
+    "eula": "",
+    "policies": []
+  },
+  "identifier": "8C1E5A2F",
+  "nonRenewingSubscriptions": [],
+  "products": [],
+  "settings": {
+    "_applicationInternalID": "6500000000",
+    "_developerTeamID": "",
+    "_failTransactionsEnabled": false,
+    "_locale": "en_US",
+    "_storefront": "USA",
+    "_storeKitErrors": []
+  },
+  "subscriptionGroups": [
+    {
+      "id": "21000001",
+      "localizations": [],
+      "name": "NEVORA plans",
+      "subscriptions": [
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "17.00",
+          "familyShareable": false,
+          "groupNumber": 3,
+          "internalID": "6500000001",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "NEVORA for up to 30 employees. The Owner isn't counted.",
+              "displayName": "Up to 30 employees",
+              "locale": "en_US"
+            },
+            {
+              "description": "NEVORA para hasta 30 empleados. El due\u00f1o no cuenta.",
+              "displayName": "Hasta 30 empleados",
+              "locale": "es_419"
+            }
+          ],
+          "productID": "com.velani.nevora.employee.development.plan.up30",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Up to 30 employees",
+          "subscriptionGroupID": "21000001",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "27.00",
+          "familyShareable": false,
+          "groupNumber": 2,
+          "internalID": "6500000002",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "NEVORA for up to 50 employees. The Owner isn't counted.",
+              "displayName": "Up to 50 employees",
+              "locale": "en_US"
+            },
+            {
+              "description": "NEVORA para hasta 50 empleados. El due\u00f1o no cuenta.",
+              "displayName": "Hasta 50 empleados",
+              "locale": "es_419"
+            }
+          ],
+          "productID": "com.velani.nevora.employee.development.plan.up50",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Up to 50 employees",
+          "subscriptionGroupID": "21000001",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "45.00",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "6500000003",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "NEVORA for up to 100 employees. The Owner isn't counted.",
+              "displayName": "Up to 100 employees",
+              "locale": "en_US"
+            },
+            {
+              "description": "NEVORA para hasta 100 empleados. El due\u00f1o no cuenta.",
+              "displayName": "Hasta 100 empleados",
+              "locale": "es_419"
+            }
+          ],
+          "productID": "com.velani.nevora.employee.development.plan.up100",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Up to 100 employees",
+          "subscriptionGroupID": "21000001",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        }
+      ]
+    }
+  ],
+  "version": {
+    "major": 4,
+    "minor": 0
+  }
+}

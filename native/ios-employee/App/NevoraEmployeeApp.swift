@@ -5,6 +5,7 @@ import NevoraEmployeeKit
 struct NevoraEmployeeApp: App {
     @State private var app: AppModel?
     @State private var signup: SignupStore?
+    @State private var billing: BillingStore?
     @State private var configurationProblem = false
     @Environment(\.scenePhase) private var scenePhase
 
@@ -22,7 +23,9 @@ struct NevoraEmployeeApp: App {
             #endif
             let client = APIClient(origin: origin, hosting: Self.hosting(), tokens: tokens, workplaces: workplaces,
                                    allowsDevelopmentHTTP: development, appVersion: version)
-            _app = State(initialValue: AppModel(client: client))
+            let model = AppModel(client: client)
+            _app = State(initialValue: model)
+            _billing = State(initialValue: BillingStore(app: model, store: Self.appStore()))
             _signup = State(initialValue: SignupStore(client: client, vault: vault))
         } else {
             _configurationProblem = State(initialValue: true)
@@ -49,6 +52,14 @@ struct NevoraEmployeeApp: App {
         #endif
     }
 
+    /// StoreKit, or in Debug UI tests (`-nevora-test-store`) a stand-in App Store with fixed prices.
+    @MainActor static func appStore() -> AppStoreClient {
+        #if DEBUG
+        if TestAppStore.enabled { return TestAppStore() }
+        #endif
+        return StoreKitClient()
+    }
+
     /// Company hosting when the build names a portal domain (each company at `https://<workplace>.<domain>`), else the
     /// one configured server. Debug QA may pass `-nevora-companies` to accept local company origins from a stub.
     static func hosting() -> Hosting {
@@ -62,10 +73,11 @@ struct NevoraEmployeeApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
-                if let app, let signup {
+                if let app, let signup, let billing {
                     RootView()
                         .environment(app)
                         .environment(signup)
+                        .environment(billing)
                         .task { await app.launch() }
                         .onChange(of: scenePhase) { _, phase in
                             if phase == .active { Task { await app.resume() } }

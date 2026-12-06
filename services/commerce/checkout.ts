@@ -3,13 +3,13 @@ import {createHmac,randomBytes} from 'node:crypto';
 import type Stripe from 'stripe';
 import type {PoolClient} from 'pg';
 import {CommerceStore,type Business} from './store';
-import {CommerceError,planFor,type PlanKey} from './model';
+import {CommerceError,planFor,PLANS,type PlanKey} from './model';
 import {seal,unseal} from './security';
 import {billingPage,type CommerceLanguage} from './language';
 import type {StripeTaxConfig} from './stripe-config';
 import {assertTaxPrice,readTaxTerms,taxTerms} from './stripe-tax';
 import {assertOwnedSubscription,terminalSubscription,stripeObjectId} from './stripe-identity';
-export type CheckoutPorts={store:CommerceStore;stripe:Stripe;origin:string;now:()=>number;prices:Record<PlanKey,string>;live:boolean;tax?:StripeTaxConfig;headcount:(business:Business,client:PoolClient)=>Promise<number>;assertCurrent?:(client:PoolClient)=>Promise<void>};
+export type CheckoutPorts={store:CommerceStore;stripe:Stripe;origin:string;now:()=>number;prices:Partial<Record<PlanKey,string>>;live:boolean;tax?:StripeTaxConfig;headcount:(business:Business,client:PoolClient)=>Promise<number>;assertCurrent?:(client:PoolClient)=>Promise<void>};
 type Ports=CheckoutPorts;
 type Intent={business_id:string;operation:string;previous_subscription_id:string|null;params_secret:string;employee_count:number;plan_key:PlanKey;expires_at:Date;session_id:string|null;result_secret:string|null;reconciled_expired_at:Date|null};
 type CustomerPlan={kind:'existing';id:string}|{kind:'create';params:Stripe.CustomerCreateParams};
@@ -35,10 +35,13 @@ export async function prepareCheckoutPlan(ports:Ports,client:PoolClient,business
  if(exact.rowCount)throw new CommerceError('legacy_operation_reconciliation_required',409);
  const open=await client.query('SELECT operation FROM commerce.checkout_intents WHERE business_id=$1 AND previous_subscription_id IS NOT DISTINCT FROM $2 AND reconciled_expired_at IS NULL AND expires_at>clock_timestamp() ORDER BY created_at DESC LIMIT 1',[business.id,business.subscriptionId]);
  if(open.rowCount)throw new CommerceError('checkout_pending',409);
+ // One store at a time: an Apple subscription that hasn't lapsed is managed in iPhone Settings.
+ if(business.billingSource==='apple'&&business.paidThrough&&business.paidThrough>ports.now())throw new CommerceError('billed_by_apple',409);
  if(business.subscriptionId){const current=await ports.stripe.subscriptions.retrieve(business.subscriptionId);assertOwnedSubscription(current,business);if(!terminalSubscription(current.status))throw new CommerceError('use_billing_portal',409);}
  const count=Math.max(1,await ports.headcount(business,client)),plan=planFor(count);
  await ports.assertCurrent?.(client);
- const price=await ports.stripe.prices.retrieve(ports.prices[plan.key]);
+ const priceId=ports.prices[plan.key];if(!priceId)throw new CommerceError('catalog_not_ready',503);
+ const price=await ports.stripe.prices.retrieve(priceId);
  if(!price.active||price.livemode!==ports.live||price.currency!=='usd'||price.unit_amount!==plan.amount||price.recurring?.interval!=='month'||price.recurring.interval_count!==1)throw new CommerceError('invalid_billing_price',503);
  if(ports.tax)await assertTaxPrice(ports.stripe,price,ports.tax);
  const customer=await planCustomer(ports,business);
@@ -149,9 +152,9 @@ export async function executePreparedCheckout(ports:Ports,client:PoolClient,busi
  const tax=readTaxTerms(params);
  if(tax){
   const savedPrice=typeof params.metadata==='object'?params.metadata?.nevora_price:undefined;
-  if(savedPrice!==ports.prices[intent.plan_key])throw new CommerceError('invalid_billing_price',503);
+  if(!savedPrice||savedPrice!==ports.prices[intent.plan_key])throw new CommerceError('invalid_billing_price',503);
   const price=await ports.stripe.prices.retrieve(savedPrice);
-  if(!price.active||price.livemode!==ports.live||price.currency!=='usd'||price.unit_amount!==(intent.plan_key==='small'?1900:2900)||price.recurring?.interval!=='month'||price.recurring.interval_count!==1)throw new CommerceError('invalid_billing_price',503);
+  if(!price.active||price.livemode!==ports.live||price.currency!=='usd'||price.unit_amount!==PLANS[intent.plan_key].amount||price.recurring?.interval!=='month'||price.recurring.interval_count!==1)throw new CommerceError('invalid_billing_price',503);
   await assertTaxPrice(ports.stripe,price,tax);
  }
  await ports.assertCurrent?.(client);

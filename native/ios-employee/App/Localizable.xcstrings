@@ -1,6 +1,16 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@ a month": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ al mes"
+          }
+        }
+      }
+    },
     "%@ already has a closing date.": {
       "localizations": {
         "es": {
@@ -201,6 +211,26 @@
         }
       }
     },
+    "%@ · Your plan": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · Tu plan"
+          }
+        }
+      }
+    },
+    "%@ · Your team has %lld people": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · Tu equipo tiene %2$lld personas"
+          }
+        }
+      }
+    },
     "%@: each period needs to end after it starts.": {
       "localizations": {
         "es": {
@@ -227,6 +257,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld"
+          }
+        }
+      }
+    },
+    "%lld active employees. You aren’t counted.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld empleados activos. Tú no cuentas."
           }
         }
       }
@@ -577,6 +617,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "1 active employee. You aren’t counted.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 empleado activo. Tú no cuentas."
           }
         }
       }
@@ -1071,6 +1121,36 @@
         }
       }
     },
+    "Apple bills it, so closing %@ doesn’t stop it. Cancel it here or in iPhone Settings, under your name, then Subscriptions.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple la cobra, así que cerrar %@ no la detiene. Cancélala aquí o en Configuración del iPhone: toca tu nombre y luego Suscripciones."
+          }
+        }
+      }
+    },
+    "Apple has it, and NEVORA checks again the next time you open the app. You don’t need to buy again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple la tiene, y NEVORA vuelve a revisar la próxima vez que abras la app. No tienes que comprar de nuevo."
+          }
+        }
+      }
+    },
+    "Apple is finishing your purchase": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple está terminando tu compra"
+          }
+        }
+      }
+    },
     "Approve": {
       "localizations": {
         "es": {
@@ -1281,6 +1361,26 @@
         }
       }
     },
+    "Billed outside the App Store.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se cobra fuera de App Store."
+          }
+        }
+      }
+    },
+    "Billed outside the App Store. Paid through %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se cobra fuera de App Store. Pagado hasta el %@."
+          }
+        }
+      }
+    },
     "Both passwords match": {
       "localizations": {
         "es": {
@@ -1371,6 +1471,16 @@
         }
       }
     },
+    "Cancel your App Store subscription": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancela tu suscripción de App Store"
+          }
+        }
+      }
+    },
     "Cancelled": {
       "localizations": {
         "es": {
@@ -1451,12 +1561,32 @@
         }
       }
     },
+    "Change plan": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiar de plan"
+          }
+        }
+      }
+    },
     "Change workplace": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Cambiar lugar de trabajo"
+          }
+        }
+      }
+    },
+    "Changes to it are made there too. Your team and records stay the same in the app.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los cambios también se hacen allí. Tu equipo y tus registros siguen igual en la app."
           }
         }
       }
@@ -1541,6 +1671,16 @@
         }
       }
     },
+    "Check your connection, then try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisa tu conexión y vuelve a intentarlo."
+          }
+        }
+      }
+    },
     "Check your connection, then try again. You’re still signed in.": {
       "localizations": {
         "es": {
@@ -1591,16 +1731,6 @@
         }
       }
     },
-    "Choose a larger plan, or remove people on the web, to reopen NEVORA.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Elige un plan más grande, o quita personas en la web, para reabrir NEVORA."
-          }
-        }
-      }
-    },
     "Choose a location": {
       "localizations": {
         "es": {
@@ -1641,12 +1771,32 @@
         }
       }
     },
-    "Choose a plan to reopen NEVORA for your team. Your records are kept.": {
+    "Choose a plan": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Elige un plan para reabrir NEVORA para tu equipo. Tus registros se guardan."
+            "value": "Elige un plan"
+          }
+        }
+      }
+    },
+    "Choose a plan below that covers your whole team to reopen NEVORA. Your records are kept.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige abajo un plan que cubra a todo tu equipo para reabrir NEVORA. Tus registros se conservan."
+          }
+        }
+      }
+    },
+    "Choose a plan below to reopen NEVORA for your team. Your records are kept.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige un plan abajo para reabrir NEVORA para tu equipo. Tus registros se conservan."
           }
         }
       }
@@ -2341,6 +2491,16 @@
         }
       }
     },
+    "Email %@ and we’ll help. Your records are kept.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe a %@ y te ayudamos. Tus registros se conservan."
+          }
+        }
+      }
+    },
     "Email (optional)": {
       "localizations": {
         "es": {
@@ -2461,12 +2621,32 @@
         }
       }
     },
-    "Ends %@. No card needed until you choose a plan.": {
+    "Ends %@. Choose a plan to keep NEVORA open.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Termina el %1$@. No necesitas tarjeta hasta que elijas un plan."
+            "value": "Termina el %@. Elige un plan para que NEVORA siga abierto."
+          }
+        }
+      }
+    },
+    "Ends %@. Covers up to 100 employees.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Termina el %@. Cubre hasta 100 empleados."
+          }
+        }
+      }
+    },
+    "Ends %@. No payment until you choose a plan.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Termina el %@. No pagas nada hasta que elijas un plan."
           }
         }
       }
@@ -2821,6 +3001,16 @@
         }
       }
     },
+    "Fits your team": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cubre tu equipo"
+          }
+        }
+      }
+    },
     "Fix": {
       "localizations": {
         "es": {
@@ -3121,6 +3311,16 @@
         }
       }
     },
+    "If you subscribed with another Apple Account, sign in with it in iPhone Settings, then try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si te suscribiste con otra Cuenta de Apple, inicia sesión con ella en Configuración del iPhone y vuelve a intentarlo."
+          }
+        }
+      }
+    },
     "Illness": {
       "localizations": {
         "es": {
@@ -3271,12 +3471,12 @@
         }
       }
     },
-    "It ended on %@. Choose a plan to reopen NEVORA for your team. Your records are kept.": {
+    "It ended on %@. Choose a plan below to reopen NEVORA for your team. Your records are kept.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Terminó el %1$@. Elige un plan para reabrir NEVORA para tu equipo. Tus registros se guardan."
+            "value": "Terminó el %@. Elige un plan abajo para reabrir NEVORA para tu equipo. Tus registros se conservan."
           }
         }
       }
@@ -3307,6 +3507,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Su enlace ya no funciona. Envía otra a %@."
+          }
+        }
+      }
+    },
+    "It’s billed outside the App Store. To avoid paying twice, cancel the App Store subscription. %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se cobra fuera de App Store. Para no pagar dos veces, cancela la suscripción de App Store. %@"
           }
         }
       }
@@ -3571,6 +3781,26 @@
         }
       }
     },
+    "Manage it in iPhone Settings, under your name, then Subscriptions.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adminístrala en Configuración del iPhone: toca tu nombre y luego Suscripciones."
+          }
+        }
+      }
+    },
+    "Manage subscription": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Administrar suscripción"
+          }
+        }
+      }
+    },
     "Manager": {
       "localizations": {
         "es": {
@@ -3631,6 +3861,16 @@
         }
       }
     },
+    "Monthly subscription. Apple charges your Apple Account when you confirm. It renews each month at the same price until you cancel at least 24 hours before the renewal date, in iPhone Settings, under your name, then Subscriptions.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suscripción mensual. Apple cobra a tu Cuenta de Apple cuando confirmas. Se renueva cada mes al mismo precio hasta que la canceles al menos 24 horas antes de la fecha de renovación, en Configuración del iPhone: toca tu nombre y luego Suscripciones."
+          }
+        }
+      }
+    },
     "More": {
       "localizations": {
         "es": {
@@ -3647,6 +3887,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "NEVORA no puede enviar invitaciones para tu compañía ahora mismo. Inténtalo más tarde."
+          }
+        }
+      }
+    },
+    "NEVORA closes today. Cancel your App Store subscription too, or it keeps renewing.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA cierra hoy. Cancela también tu suscripción de App Store, o seguirá renovándose."
           }
         }
       }
@@ -3701,6 +3951,16 @@
         }
       }
     },
+    "NEVORA is open for your team.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA está abierto para tu equipo."
+          }
+        }
+      }
+    },
     "NEVORA is paused": {
       "localizations": {
         "es": {
@@ -3717,6 +3977,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "NEVORA está en pausa para tu compañía"
+          }
+        }
+      }
+    },
+    "NEVORA opens once Apple confirms it. You don’t need to buy again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA abre cuando Apple la confirme. No tienes que comprar de nuevo."
           }
         }
       }
@@ -3841,6 +4111,16 @@
         }
       }
     },
+    "No NEVORA subscription on this Apple Account": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta Cuenta de Apple no tiene una suscripción de NEVORA"
+          }
+        }
+      }
+    },
     "No card needed. Choose a plan any time before the trial ends.": {
       "localizations": {
         "es": {
@@ -3917,6 +4197,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ahora mismo nadie está en turno."
+          }
+        }
+      }
+    },
+    "No plan": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin plan"
           }
         }
       }
@@ -4147,6 +4437,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No cambió nada. Inténtalo de nuevo en un momento."
+          }
+        }
+      }
+    },
+    "Nothing is charged until you subscribe.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se cobra nada hasta que te suscribas."
           }
         }
       }
@@ -4731,6 +5031,16 @@
         }
       }
     },
+    "Pick another plan to switch.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige otro plan para cambiar."
+          }
+        }
+      }
+    },
     "Pick up": {
       "localizations": {
         "es": {
@@ -4761,6 +5071,26 @@
         }
       }
     },
+    "Plan": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan"
+          }
+        }
+      }
+    },
+    "Plans in the app cover up to 100. Email %@ and we’ll set up a plan that fits.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los planes de la app cubren hasta 100. Escribe a %@ y preparamos un plan a tu medida."
+          }
+        }
+      }
+    },
     "Positions": {
       "localizations": {
         "es": {
@@ -4787,6 +5117,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Semana anterior"
+          }
+        }
+      }
+    },
+    "Price loading": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cargando el precio"
           }
         }
       }
@@ -5067,6 +5407,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Restablece tu contraseña"
+          }
+        }
+      }
+    },
+    "Restore purchases": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restaurar compras"
           }
         }
       }
@@ -5691,6 +6041,16 @@
         }
       }
     },
+    "Small": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pequeño"
+          }
+        }
+      }
+    },
     "Some attendance and pay records may have to be kept for your employer’s legal obligations.": {
       "localizations": {
         "es": {
@@ -5727,6 +6087,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Alguien no ha ponchado entrada"
+          }
+        }
+      }
+    },
+    "Someone subscribed with another Apple Account. To avoid paying twice, cancel this one. %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alguien se suscribió con otra Cuenta de Apple. Para no pagar dos veces, cancela esta. %@"
           }
         }
       }
@@ -5831,6 +6201,26 @@
         }
       }
     },
+    "Subscribe": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suscribirme"
+          }
+        }
+      }
+    },
+    "Subscribe for %@ a month": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suscribirme por %@ al mes"
+          }
+        }
+      }
+    },
     "Swap": {
       "localizations": {
         "es": {
@@ -5887,6 +6277,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cambiar con %@"
+          }
+        }
+      }
+    },
+    "Switch to this plan": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiar a este plan"
+          }
+        }
+      }
+    },
+    "Tap Restore purchases to try again. If it keeps happening, email %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca Restaurar compras para intentarlo de nuevo. Si sigue pasando, escribe a %@."
           }
         }
       }
@@ -6431,6 +6841,16 @@
         }
       }
     },
+    "There’s no plan to manage for this workplace.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este negocio no tiene un plan que administrar."
+          }
+        }
+      }
+    },
     "There’s no subscription to cancel.": {
       "localizations": {
         "es": {
@@ -6941,6 +7361,16 @@
         }
       }
     },
+    "This subscription belongs to another workplace": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta suscripción es de otro negocio"
+          }
+        }
+      }
+    },
     "This week": {
       "localizations": {
         "es": {
@@ -6987,6 +7417,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Esta semana no se actualizó."
+          }
+        }
+      }
+    },
+    "Through the App Store.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A través de App Store."
+          }
+        }
+      }
+    },
+    "Through the App Store. Renews %@ unless you cancel.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A través de App Store. Se renueva el %@, a menos que la canceles."
           }
         }
       }
@@ -7351,12 +7801,42 @@
         }
       }
     },
-    "Update your payment to reopen NEVORA for your team. Your records are kept.": {
+    "Up to 100 employees": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Actualiza tu pago para reabrir NEVORA para tu equipo. Tus registros se guardan."
+            "value": "Hasta 100 empleados"
+          }
+        }
+      }
+    },
+    "Up to 30 employees": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hasta 30 empleados"
+          }
+        }
+      }
+    },
+    "Up to 50 employees": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hasta 50 empleados"
+          }
+        }
+      }
+    },
+    "Update your payment method, or choose a plan below, to reopen NEVORA. Your records are kept.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualiza tu método de pago, o elige un plan abajo, para reabrir NEVORA. Tus registros se conservan."
           }
         }
       }
@@ -7621,6 +8101,16 @@
         }
       }
     },
+    "We couldn’t confirm this purchase": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos confirmar esta compra"
+          }
+        }
+      }
+    },
     "We couldn’t confirm yet. Try again.": {
       "localizations": {
         "es": {
@@ -7637,6 +8127,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No pudimos confirmar tu contraseña. Intenta iniciar sesión con ella antes de pedir otra invitación."
+          }
+        }
+      }
+    },
+    "We couldn’t confirm your purchase yet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todavía no pudimos confirmar tu compra"
           }
         }
       }
@@ -7667,6 +8167,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No pudimos comunicarnos con facturación, así que nada cambió. Inténtalo en un momento."
+          }
+        }
+      }
+    },
+    "We couldn’t reach the App Store": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos conectar con App Store"
           }
         }
       }
@@ -7827,6 +8337,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cuando termine tu prueba gratis. No se cobra nada."
+          }
+        }
+      }
+    },
+    "When your paid period ends. Cancel your App Store subscription so it doesn’t renew.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando termine tu período pagado. Cancela tu suscripción de App Store para que no se renueve."
           }
         }
       }
@@ -8011,6 +8531,16 @@
         }
       }
     },
+    "You can subscribe from %@, 7 days before your trial ends. Apple charges the day you subscribe.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puedes suscribirte desde el %@, 7 días antes de que termine tu prueba. Apple cobra el día que te suscribas."
+          }
+        }
+      }
+    },
     "You can’t change these hours.": {
       "localizations": {
         "es": {
@@ -8051,6 +8581,16 @@
         }
       }
     },
+    "You can’t subscribe in the app right now": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora no puedes suscribirte en la app"
+          }
+        }
+      }
+    },
     "You get your Employee ID when you set up your account. If you don’t have it, ask your manager or Owner.": {
       "localizations": {
         "es": {
@@ -8087,6 +8627,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tú, el dueño"
+          }
+        }
+      }
+    },
+    "Your Apple Account already pays for another NEVORA workplace. %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu Cuenta de Apple ya paga por otro negocio en NEVORA. %@"
           }
         }
       }
@@ -8421,6 +8971,46 @@
         }
       }
     },
+    "Your plan and the App Store subscription": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu plan y la suscripción de App Store"
+          }
+        }
+      }
+    },
+    "Your plan didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu plan no cargó."
+          }
+        }
+      }
+    },
+    "Your plan didn’t refresh.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu plan no se actualizó."
+          }
+        }
+      }
+    },
+    "Your plan is billed outside the App Store": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu plan se cobra fuera de App Store"
+          }
+        }
+      }
+    },
     "Your plan was cancelled": {
       "localizations": {
         "es": {
@@ -8521,12 +9111,42 @@
         }
       }
     },
+    "Your subscription is up to date": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu suscripción está al día"
+          }
+        }
+      }
+    },
+    "Your team": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu equipo"
+          }
+        }
+      }
+    },
     "Your team enters %@ when they sign in.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Tu equipo escribe %@ al iniciar sesión."
+          }
+        }
+      }
+    },
+    "Your team has %lld people": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu equipo tiene %lld personas"
           }
         }
       }
@@ -8607,6 +9227,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tus horas usuales aplican a cualquier semana que no configures aparte."
+          }
+        }
+      }
+    },
+    "Your workplace already has a plan": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu negocio ya tiene un plan"
+          }
+        }
+      }
+    },
+    "Your workplace already has an App Store subscription": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu negocio ya tiene una suscripción de App Store"
           }
         }
       }
@@ -8867,6 +9507,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tu sesión se cerró en todos los dispositivos. Inicia sesión con tu contraseña nueva."
+          }
+        }
+      }
+    },
+    "You’re subscribed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya tienes tu suscripción"
           }
         }
       }

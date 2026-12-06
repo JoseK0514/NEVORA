@@ -20,7 +20,8 @@ public struct WorkspaceClosureStatus: Decodable, Equatable, Sendable {
 
 /// What closing has to stop. `periodEnd` is the end of the paid period or the trial; nil means only "now" is offered.
 public struct ClosureBilling: Decodable, Equatable, Sendable {
-    public enum Source: String, Decodable, Sendable { case stripe, trial, none }
+    /// `apple`: NEVORA can't cancel an App Store subscription; the Owner cancels it in iPhone Settings.
+    public enum Source: String, Decodable, Sendable { case stripe, apple, trial, none }
     public let source: Source
     public let periodEnd: Date?
     public init(source: Source, periodEnd: Date?) { self.source = source; self.periodEnd = periodEnd }

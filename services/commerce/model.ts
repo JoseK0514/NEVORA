@@ -13,13 +13,32 @@ export class CommerceError extends Error {
     super(code);
   }
 }
-export type PlanKey = "small" | "team";
+/** Every plan NEVORA bills. `sale` plans are the ones anyone can start (docs/native/pricing-and-subscription-contract.md);
+ * `small` and `team` stay only for subscriptions that started on them. `employees` counts active people who aren't the
+ * Owner; `amount` is the monthly price in US cents. */
+export const PLANS = {
+  small: { employees: 15, amount: 1900, sale: false },
+  team: { employees: 30, amount: 2900, sale: false },
+  up30: { employees: 30, amount: 1700, sale: true },
+  up50: { employees: 50, amount: 2700, sale: true },
+  up100: { employees: 100, amount: 4500, sale: true },
+} as const;
+export type PlanKey = keyof typeof PLANS;
+export const PLAN_KEYS = Object.keys(PLANS) as PlanKey[];
+export const SALE_PLANS = PLAN_KEYS.filter(key => PLANS[key].sale);
+/** The largest team anyone can buy for themselves; also the trial's limit. Larger teams get a quote. */
+export const MAX_EMPLOYEES = 100;
+export const isPlanKey = (value: unknown): value is PlanKey =>
+  typeof value === "string" && Object.prototype.hasOwnProperty.call(PLANS, value);
+export const isSalePlan = (value: unknown): value is PlanKey => isPlanKey(value) && PLANS[value].sale;
+/** The employee limit a company has: its plan's, or the trial's when it has no plan yet. */
+export const planLimit = (key: PlanKey | null) => (key ? PLANS[key].employees : MAX_EMPLOYEES);
+/** The smallest plan on sale that covers `count` active employees. */
 export function planFor(count: number) {
-  if (!Number.isInteger(count) || count < 1 || count > 30)
+  if (!Number.isInteger(count) || count < 1 || count > MAX_EMPLOYEES)
     throw new CommerceError("assisted_quote_required");
-  return count <= 15
-    ? { key: "small" as const, employees: 15, amount: 1900 }
-    : { key: "team" as const, employees: 30, amount: 2900 };
+  const key = SALE_PLANS.find(plan => count <= PLANS[plan].employees)!;
+  return { key, employees: PLANS[key].employees, amount: PLANS[key].amount };
 }
 export type AccessRecord = {
   trialEnd: number | null;

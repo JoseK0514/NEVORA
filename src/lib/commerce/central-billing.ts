@@ -3,20 +3,24 @@ export {publicBillingApiOrigin} from './central-billing-config';
 import {parseCommerceStatus,type CommerceStatus} from './status';
 
 export type BillingLanguage='en'|'es';
-export type BillingAction='checkout'|'portal'|'small'|'team';
-export type BillingCatalog={currency:'usd';trialDays:30;plans:{key:'small'|'team';employees:number;amount:number}[]};
+/** Plans anyone can start (docs/native/pricing-and-subscription-contract.md); the legacy small and team are not. */
+export type SalePlan='up30'|'up50'|'up100';
+export const SALE_PLANS:readonly SalePlan[]=['up30','up50','up100'];
+const SALE_LIMITS:Record<SalePlan,number>={up30:30,up50:50,up100:100};
+export type BillingAction='checkout'|'portal'|SalePlan;
+export type BillingCatalog={currency:'usd';trialDays:30;plans:{key:SalePlan;employees:number;amount:number}[]};
 export type CentralStatus=CommerceStatus&{subscriptionStatus?:string|null;businessName:string|null;applicationUrl:string|null;timeZone:string|null;billingAction:'checkout'|'portal'|null};
 export type CentralRead={state:'ready';observedAt:string;validForMs:number;status:CentralStatus;catalog:BillingCatalog}|{state:'unavailable';reason:'read_failed'|'access_denied'};
 /** Refusals the Owner can act on. The codes are the commerce service's; the page holds the words
  * (services/commerce/README.md, "Consumer error copy"). Every other code keeps the general refusal. */
-export type BillingRefusal='changed'|'pending'|'review'|'expired'|'quote'|'employees'|'manage'|'syncing';
+export type BillingRefusal='changed'|'pending'|'review'|'expired'|'quote'|'employees'|'manage'|'syncing'|'apple';
 /** `retired`: the service refused this operation for good and the client let go of its key (a new attempt is new). */
 export type BillingResult={kind:'navigate';url:string}|{kind:'unknown'|'denied'|'busy'}|{kind:'refused'|'conflict';refusal?:BillingRefusal;retired?:boolean};
 const refusals=new Map<string,BillingRefusal>([['idempotency_conflict','changed'],['billing_operation_pending','pending'],['checkout_pending','pending'],
  ['billing_operation_reconciliation_required','review'],['legacy_operation_reconciliation_required','review'],['checkout_expired','expired'],['billing_operation_expired','expired'],
- ['assisted_quote_required','quote'],['plan_employee_limit','employees'],['use_billing_portal','manage'],['subscription_sync_pending','syncing']]);
+ ['assisted_quote_required','quote'],['plan_employee_limit','employees'],['use_billing_portal','manage'],['subscription_sync_pending','syncing'],['billed_by_apple','apple']]);
 type Transport=(input:string,init:RequestInit)=>Promise<Response>;
-type Intent={action:BillingAction;lang:BillingLanguage;key:string;path:string;body:Readonly<{lang:BillingLanguage;plan?:'small'|'team'}>};
+type Intent={action:BillingAction;lang:BillingLanguage;key:string;path:string;body:Readonly<{lang:BillingLanguage;plan?:SalePlan}>};
 const object=(value:unknown):value is Record<string,unknown>=>!!value&&typeof value==='object'&&!Array.isArray(value);
 /** Reads only the bounded error code of a refusal; nothing else in the body is kept or shown. */
 export function billingRefusal(value:unknown):BillingRefusal|null{
@@ -38,9 +42,9 @@ export function stripeBillingDestination(value:unknown):string{
  return u.href;
 }
 export function parseBillingCatalog(value:unknown):BillingCatalog{
- if(!object(value)||value.currency!=='usd'||value.trialDays!==30||!Array.isArray(value.plans)||value.plans.length!==2)throw Error('Invalid plans');
- const plans=value.plans.map(row=>{if(!object(row)||!['small','team'].includes(String(row.key))||row.employees!==(row.key==='small'?15:30)||!Number.isSafeInteger(row.amount)||Number(row.amount)<=0||Number(row.amount)>10000000)throw Error('Invalid plan');return {key:row.key as 'small'|'team',employees:Number(row.employees),amount:Number(row.amount)};});
- if(new Set(plans.map(p=>p.key)).size!==2)throw Error('Duplicate plans');return {currency:'usd',trialDays:30,plans};
+ if(!object(value)||value.currency!=='usd'||value.trialDays!==30||!Array.isArray(value.plans)||value.plans.length!==SALE_PLANS.length)throw Error('Invalid plans');
+ const plans=value.plans.map((row,index)=>{const key=SALE_PLANS[index];if(!object(row)||row.key!==key||row.employees!==SALE_LIMITS[key]||!Number.isSafeInteger(row.amount)||Number(row.amount)<=0||Number(row.amount)>10000000)throw Error('Invalid plan');return {key,employees:Number(row.employees),amount:Number(row.amount)};});
+ return {currency:'usd',trialDays:30,plans};
 }
 export function parseCentralStatus(value:unknown):CentralStatus{
  const status=parseCommerceStatus(value);if(!object(value))throw Error('Invalid status');
@@ -117,10 +121,10 @@ export function createCentralBillingClient(origin:string|null,transport:Transpor
   },
   action(action:BillingAction,lang:BillingLanguage,signal?:AbortSignal):Promise<BillingResult>{
    if(!current())return Promise.resolve({kind:'denied'});
-   if(!['checkout','portal','small','team'].includes(action)||!['en','es'].includes(lang))return Promise.resolve({kind:'refused'});
+   if(!(action==='checkout'||action==='portal'||SALE_PLANS.includes(action as SalePlan))||!['en','es'].includes(lang))return Promise.resolve({kind:'refused'});
    if(intent&&(intent.action!==action||intent.lang!==lang))return Promise.resolve({kind:'conflict'});
    if(!intent){const operation=key();if(!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(operation))return Promise.resolve({kind:'refused'});
-    intent=Object.freeze({action,lang,key:operation,path:action==='small'||action==='team'?'/v1/plan-change':'/v1/'+action,body:Object.freeze({lang,...(action==='small'||action==='team'?{plan:action}:{})})});
+    intent=Object.freeze({action,lang,key:operation,path:action==='checkout'||action==='portal'?'/v1/'+action:'/v1/plan-change',body:Object.freeze({lang,...(action==='checkout'||action==='portal'?{}:{plan:action})})});
    }
    return issue(signal);
   },

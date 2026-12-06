@@ -1,5 +1,5 @@
 import type { Business, CommerceStore } from "./store";
-import { accessAt, CommerceError } from "./model";
+import { accessAt, CommerceError, planLimit } from "./model";
 import { readInstallationFacts } from "./installation";
 export async function businessAccess(
   store: CommerceStore,
@@ -8,11 +8,12 @@ export async function businessAccess(
   headcount?: (business: Business) => Promise<number>,
 ) {
   const access = accessAt(business, now),
-    employeeLimit = business.planKey === "small" ? 15 : 30;
+    employeeLimit = planLimit(business.planKey);
   const dates = {
     trialEndsAt: business.trialEnd ? new Date(business.trialEnd).toISOString() : null,
     paidThrough: business.paidThrough ? new Date(business.paidThrough).toISOString() : null,
     plan: business.planKey,
+    billingSource: business.billingSource ?? null,
   };
   if (business.state !== "ready")
     return { ...access, ...dates, employeeLimit, activeEmployees: 0, timeZone:null,

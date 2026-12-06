@@ -1,5 +1,7 @@
 """Generate the NEVORA Employee SwiftUI Xcode project deterministically (Python stdlib only).
 
+Configuration/NEVORA.storekit is the local App Store for Run in Xcode: the three plans at their prices, signed by
+Xcode, so NEVORA's server refuses them (only Apple's own chain is accepted). Use it to try the purchase sheet.
 Folders are Xcode 16+ synchronized groups, so adding a Swift file, string catalog or asset under App/ or UITests/
 needs no regeneration. Re-run only when targets or build settings change:  python3 native/ios-employee/generate-project.py
 """
@@ -124,7 +126,7 @@ app_ref, ui_ref = ref(app, 'NEVORA.app', 'NEVORA'), ref(ui, 'NevoraEmployeeUITes
 </BuildActionEntries></BuildAction>
 <TestAction buildConfiguration="Debug" selectedDebuggerIdentifier="Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier="Xcode.IDEFoundation.Launcher.LLDB" shouldUseLaunchSchemeArgsEnv="YES">
 <Testables><TestableReference skipped="NO">{ui_ref}</TestableReference></Testables></TestAction>
-<LaunchAction buildConfiguration="Debug" selectedDebuggerIdentifier="Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier="Xcode.IDEFoundation.Launcher.LLDB" launchStyle="0" useCustomWorkingDirectory="NO" ignoresPersistentStateOnLaunch="NO" debugDocumentVersioning="YES" allowLocationSimulation="NO"><BuildableProductRunnable runnableDebuggingMode="0">{app_ref}</BuildableProductRunnable></LaunchAction>
+<LaunchAction buildConfiguration="Debug" selectedDebuggerIdentifier="Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier="Xcode.IDEFoundation.Launcher.LLDB" launchStyle="0" useCustomWorkingDirectory="NO" ignoresPersistentStateOnLaunch="NO" debugDocumentVersioning="YES" allowLocationSimulation="NO"><BuildableProductRunnable runnableDebuggingMode="0">{app_ref}</BuildableProductRunnable><StoreKitConfigurationFileReference identifier="../../Configuration/NEVORA.storekit"/></LaunchAction>
 <ProfileAction buildConfiguration="Release" shouldUseLaunchSchemeArgsEnv="YES" useCustomWorkingDirectory="NO" debugDocumentVersioning="YES"><BuildableProductRunnable runnableDebuggingMode="0">{app_ref}</BuildableProductRunnable></ProfileAction>
 <AnalyzeAction buildConfiguration="Debug"/><ArchiveAction buildConfiguration="Release" revealArchiveInOrganizer="YES"/>
 </Scheme>

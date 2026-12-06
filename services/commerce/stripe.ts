@@ -4,7 +4,7 @@ import Stripe from "stripe";
 import type { PoolClient } from "pg";
 import type { BillingPort,PlanChangeResult,ClosureMode,ClosureResult } from "./service";
 import { CommerceStore, type Business } from "./store";
-import { CommerceError, type PlanKey } from "./model";
+import { CommerceError, PLANS, type PlanKey } from "./model";
 import {prepareCheckoutPlan,executeCheckoutCustomer,prepareCheckoutIntent,executePreparedCheckout,recoverCheckouts,type CheckoutPlan,type PreparedCheckout,type KnownCheckout} from "./checkout";
 import {preparePlanChange,validatePreparedPlanChange,type PreparedPlanChange} from './plan-change';
 import {openBillingOperation,billingActorHash,type BillingOperationContext,type BillingAction} from './billing-operations';
@@ -26,8 +26,8 @@ import {
 } from "./stripe-identity";
 type BillingOptions = {
   origin: string;
-  prices: Record<PlanKey, string>;
-  portalConfigurations?:Record<PlanKey,string>;
+  prices: Partial<Record<PlanKey, string>>;
+  portalConfigurations?:Partial<Record<PlanKey,string>>;
   webhookSecret?: string;
   live: boolean;
   expectedAccountId?: string;
@@ -290,9 +290,11 @@ export class StripeBilling implements BillingPort {
           const originalParams = JSON.parse(unseal(intent.params_secret, this.store.key, `intent:${businessId}:${intent.operation}`)) as Stripe.Checkout.SessionCreateParams;
           const tax = readTaxTerms(originalParams);
           if (tax) {
-            const price = await this.stripe.prices.retrieve(this.options.prices[intent.plan_key as PlanKey]);
+            const priceId = this.options.prices[intent.plan_key as PlanKey];
+            if (!priceId) throw new CommerceError("invalid_billing_price", 503);
+            const price = await this.stripe.prices.retrieve(priceId);
             if (!price.active || price.livemode !== this.options.live || price.currency !== "usd" ||
-                price.unit_amount !== (intent.plan_key === "small" ? 1900 : 2900) ||
+                price.unit_amount !== PLANS[intent.plan_key as PlanKey].amount ||
                 price.recurring?.interval !== "month" || price.recurring.interval_count !== 1)
               throw new CommerceError("invalid_billing_price", 503);
             await assertTaxPrice(this.stripe, price, tax);
@@ -302,7 +304,7 @@ export class StripeBilling implements BillingPort {
               customer: business.customerId!,
               items: [
                 {
-                  price: this.options.prices[intent.plan_key as PlanKey],
+                  price: this.options.prices[intent.plan_key as PlanKey]!,
                   quantity: 1,
                 },
               ],
@@ -336,6 +338,13 @@ export class StripeBilling implements BillingPort {
         expand: ["latest_invoice"],
       });
       assertOwnedSubscription(subscription, business);
+      // An Apple subscription bills this company (docs/native/pricing-and-subscription-contract.md). A web subscription
+      // that ended changes nothing; one that is live despite the guards means two stores bill, which an operator reviews.
+      if (business.billingSource === "apple" && business.paidThrough && business.paidThrough > this.now()) {
+        if (terminalSubscription(subscription.status)) return false;
+        const receipt = await client.query("INSERT INTO commerce.webhooks(id) VALUES($1) ON CONFLICT DO NOTHING RETURNING id", [`double-billing:${businessId}:${id}`]);
+        if (receipt.rowCount) await client.query("INSERT INTO commerce.audit(business_id,event) VALUES($1,$2)", [businessId, `double_billing_review:${id.slice(0, 100)}`]);
+      }
       if (business.subscriptionId !== id) {
         if (
           business.subscriptionId &&
@@ -371,7 +380,7 @@ export class StripeBilling implements BillingPort {
         item?.price.livemode !== this.options.live ||
         !key ||
         item.quantity !== 1 ||
-        item.price.unit_amount !== (key === "small" ? 1900 : 2900) ||
+        item.price.unit_amount !== PLANS[key].amount ||
         item.price.currency !== "usd" ||
         item.price.recurring?.interval !== "month" ||
         item.price.recurring.interval_count !== 1
@@ -434,17 +443,17 @@ export class StripeBilling implements BillingPort {
       if (this.options.policy)
         await this.options.policy(
           business,
-          confirmedPlan === "small" ? 15 : 30,
+          PLANS[confirmedPlan].employees,
         );
       else
         await applyInstallationCapacity(
           this.store,
           business,
-          confirmedPlan === "small" ? 15 : 30,
+          PLANS[confirmedPlan].employees,
           client,
         );
       await client.query(
-        "UPDATE commerce.businesses SET stripe_subscription_id=$2,subscription_status=$3,paid_through=$4,past_due_since=$5,plan_key=$6,sync_at=clock_timestamp() WHERE id=$1",
+        "UPDATE commerce.businesses SET stripe_subscription_id=$2,subscription_status=$3,paid_through=$4,past_due_since=$5,plan_key=$6,billing_source='stripe',sync_at=clock_timestamp() WHERE id=$1",
         [
           businessId,
           id,

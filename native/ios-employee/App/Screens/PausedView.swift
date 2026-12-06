@@ -2,8 +2,8 @@ import SwiftUI
 import NevoraEmployeeKit
 
 /// The company's workspace is paused: the free trial ended, a payment failed, or the plan was cancelled. The server
-/// keeps every record and refuses everyday work; this screen says what happened and what to do. Owners get the plan
-/// step; Employees are told to ask their Owner. Both keep Help, the policies, Delete my account and Sign out.
+/// keeps every record and refuses everyday work; this screen says what happened and what to do. Owners choose a plan
+/// right here; Employees are told to ask their Owner. Both keep Help, the policies, Delete my account and Sign out.
 struct PausedView: View {
     let access: WorkspaceAccess
     let workspace: String
@@ -14,12 +14,13 @@ struct PausedView: View {
     var body: some View {
         HeroScreen(refresh: { await app.confirm() }) {
             HeroTopBar()
-            HeroTitle(eyebrow: Text(verbatim: workspace), title: owner ? Text("Your plan") : Text("NEVORA is paused"))
+            HeroTitle(eyebrow: Text(verbatim: workspace), title: Text("NEVORA is paused"))
                 .padding(.top, 10)
         } content: {
             StatePanel(tone: .info, icon: owner ? "lock" : "info", title: headline, message: detail,
                        actionTitle: "Check again") { await app.confirm() }
                 .accessibilityIdentifier("paused.note")
+            if owner { PlanContent() }
             AccountSections(employeeId: employeeId)
         }
         .accessibilityIdentifier("paused")
@@ -41,12 +42,12 @@ struct PausedView: View {
         switch access.reason {
         case "trial_ended":
             if let ended = access.trialEndsAt?.formatted(.dateTime.month(.wide).day().year()) {
-                return Text("It ended on \(ended). Choose a plan to reopen NEVORA for your team. Your records are kept.")
+                return Text("It ended on \(ended). Choose a plan below to reopen NEVORA for your team. Your records are kept.")
             }
-            return Text("Choose a plan to reopen NEVORA for your team. Your records are kept.")
-        case "payment_failed": return Text("Update your payment to reopen NEVORA for your team. Your records are kept.")
-        case "employee_limit_exceeded": return Text("Choose a larger plan, or remove people on the web, to reopen NEVORA.")
-        default: return Text("Choose a plan to reopen NEVORA for your team. Your records are kept.")
+            return Text("Choose a plan below to reopen NEVORA for your team. Your records are kept.")
+        case "payment_failed": return Text("Update your payment method, or choose a plan below, to reopen NEVORA. Your records are kept.")
+        case "employee_limit_exceeded": return Text("Choose a plan below that covers your whole team to reopen NEVORA. Your records are kept.")
+        default: return Text("Choose a plan below to reopen NEVORA for your team. Your records are kept.")
         }
     }
 }

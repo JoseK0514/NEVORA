@@ -192,18 +192,28 @@ struct OwnerHomeView: View {
             }
             .buttonStyle(RowPressStyle())
             .accessibilityIdentifier("owner.team")
-            if let access = app.access ?? owner.access, access.state == .trial, let ends = access.trialEndsAt {
+            if let access = app.access ?? owner.access, access.state != .unknown {
                 RowDivider(inset: NV.Space.inset + 48)
-                CardRow(leading: { RowGlyph(name: "hourglass") }, title: Text("Free trial"),
-                        detail: Text("Ends \(ends.formatted(.dateTime.month(.wide).day().year())). No card needed until you choose a plan."),
-                        trailing: { EmptyView() })
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("owner.trial")
+                NavigationLink { PlanView() } label: {
+                    CardRow(leading: { RowGlyph(name: access.state == .trial ? "hourglass" : "checkCircle") },
+                            title: access.state == .trial ? Text("Free trial") : Text("Plan"),
+                            detail: planDetail(access), trailing: { Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron) })
+                }
+                .buttonStyle(RowPressStyle())
+                .accessibilityIdentifier(access.state == .trial ? "owner.trial" : "owner.plan")
             }
         }
         .card(padding: 0)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("owner.company")
+    }
+
+    /// The trial's end, and once it's close, the nudge to choose a plan.
+    private func planDetail(_ access: WorkspaceAccess) -> Text {
+        guard access.state == .trial, let ends = access.trialEndsAt else { return Text("Your plan and the App Store subscription") }
+        let day = ends.formatted(.dateTime.month(.wide).day().year())
+        if ends.timeIntervalSinceNow < 7 * 86_400 { return Text("Ends \(day). Choose a plan to keep NEVORA open.") }
+        return Text("Ends \(day). No payment until you choose a plan.")
     }
 
     private var firstStepKey: String { "\(app.client.webOrigin.url.host ?? "")/\(owner.employee.id);" }

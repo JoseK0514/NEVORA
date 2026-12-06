@@ -3,6 +3,7 @@ import NevoraEmployeeKit
 
 struct RootView: View {
     @Environment(AppModel.self) private var app
+    @Environment(BillingStore.self) private var billing
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -44,10 +45,14 @@ struct RootView: View {
                 LaunchView().transition(.opacity)
             }
         }
+        // While an Owner is signed in, App Store purchases and renewals reach NEVORA; sign-out ends it.
+        .task(id: app.owner?.employee.id) { if app.owner != nil { await billing.watch() } }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: phaseKey)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: app.billingUnavailable)
         // Signing in lands with a light success tap; resuming a saved session stays quiet.
         .feedback(.done, trigger: phaseKey) { old, new in old == "signedOut" && new.hasPrefix("in-") }
+        // A purchase or a plan change reopens a paused company: the same light tap as NEVORA opens.
+        .feedback(.done, trigger: phaseKey) { old, new in old.hasSuffix("-paused") && new.hasPrefix("in-") && !new.hasSuffix("-paused") }
     }
 
     private var phaseKey: String {

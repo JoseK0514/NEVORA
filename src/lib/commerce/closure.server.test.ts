@@ -16,6 +16,9 @@ beforeEach(() => { state.enabled = true; state.authority = {}; });
 it('reads what billing closing has to stop, and when the paid period or trial ends', async () => {
   state.authority = { state: 'paid', paidThrough: later };
   expect(await readClosureBilling()).toEqual({ source: 'stripe', periodEnd: later });
+  // NEVORA can't cancel an Apple subscription; the app sends the Owner to iPhone Settings instead.
+  state.authority = { state: 'paid', paidThrough: later, billingSource: 'apple' };
+  expect(await readClosureBilling()).toEqual({ source: 'apple', periodEnd: later });
   state.authority = { state: 'grace', paidThrough: earlier, reason: 'payment_failed' };
   expect(await readClosureBilling()).toEqual({ source: 'stripe', periodEnd: null });
   state.authority = { state: 'trial', trialEndsAt: later };
