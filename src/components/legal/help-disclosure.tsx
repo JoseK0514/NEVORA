@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState, type ReactNode } from "react";
+import styles from "./help-disclosure.module.css";
 
 export function HelpDisclosure({ className, rowClassName, label, children }: {
   className: string;
@@ -10,10 +11,11 @@ export function HelpDisclosure({ className, rowClassName, label, children }: {
 }) {
   const id = useId();
   const [expanded, setExpanded] = useState(false);
-  return <details className={className} onToggle={event => setExpanded(event.currentTarget.open)}>
-    <summary className={rowClassName} role="button" aria-expanded={expanded} aria-controls={id}>
+  return <div className={className}>
+    <button type="button" className={`${rowClassName} ${styles.toggle}`} aria-expanded={expanded}
+      aria-controls={id} onClick={() => setExpanded(value => !value)}>
       {label}
-    </summary>
-    <div id={id}>{children}</div>
-  </details>;
+    </button>
+    <div id={id} hidden={!expanded}>{children}</div>
+  </div>;
 }

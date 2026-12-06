@@ -18,6 +18,7 @@
 }
 
 .panel label {
+  font-size: var(--b-fs-body-sm);
   font-weight: 600;
 }
 
@@ -87,12 +88,23 @@
   margin-block: 0 var(--b-space-8);
 }
 
-.answer a {
+.panel a {
   color: var(--b-teal);
   text-decoration: underline;
 }
 
-.answer > a {
+.contact {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--b-space-8);
+}
+
+.contact p {
+  margin: 0;
+}
+
+.contact a {
   display: inline-flex;
   align-items: center;
   min-block-size: var(--b-space-48);

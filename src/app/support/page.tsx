@@ -32,9 +32,9 @@ export default async function Page() {
   const contact = section("Contact support"), work = section("Questions about your work"), signIn = section("Signing in"), report = section("Reporting content");
   const answers = es ? { signIn: SUPPORT_ES.signIn, work: SUPPORT_ES.work, report: SUPPORT_ES.report }
     : { signIn: signIn?.blocks, work: work?.blocks, report: [...(contact?.blocks.slice(1) ?? []), ...(report?.blocks ?? [])] };
-  const question = (title: string, detail: string | null, blocks: Block[]) => <li>
-    <HelpDisclosure className="q-details" rowClassName={detail ? "q-row" : "q-row q-row--one"}
-      label={<><span className="q-rt"><b>{title}</b>{detail ? <i>{detail}</i> : null}</span><CaretDownIcon className="q-chev" weight="bold" aria-hidden="true" /></>}>
+  const question = (title: string, blocks: Block[]) => <li>
+    <HelpDisclosure className="q-details" rowClassName="q-row q-row--one"
+      label={<><span className="q-rt"><b>{title}</b></span><CaretDownIcon className="q-chev" weight="bold" aria-hidden="true" /></>}>
       <div className="q-doc__body">{blocks.map((block, index) => <BlockView key={index} block={block} />)}</div>
     </HelpDisclosure>
   </li>;
@@ -54,9 +54,9 @@ export default async function Page() {
       <SupportAssistantPanel language={lang} />
       <h2 className="pl-grp" id="support-common">{t.common}</h2>
       <ul className="q-list" aria-labelledby="support-common">
-        {answers.signIn ? question(t.cantSignIn, null, answers.signIn) : null}
-        {answers.work ? question(t.work, null, answers.work) : null}
-        {answers.report.length ? question(t.report, null, answers.report) : null}
+        {answers.signIn ? question(t.cantSignIn, answers.signIn) : null}
+        {answers.work ? question(t.work, answers.work) : null}
+        {answers.report.length ? question(t.report, answers.report) : null}
       </ul>
       <h2 className="pl-grp">{t.mail}</h2>
       <p className="q-body q-doc__address">{POLICY_FACTS.BUSINESS_CONTACT_DETAILS}</p>

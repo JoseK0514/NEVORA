@@ -43,6 +43,8 @@ export const supportAssistantCopy = {
     source: "From NEVORA Help",
     handoff: "Email NEVORA Support for help with this question.",
     contact: "Email support",
+    copyEmail: "Copy email address",
+    copied: "Email address copied",
     topics: { "sign-in": "I can’t sign in", work: "Shifts, time or pay", report: "Report a problem" },
   },
   es: {
@@ -54,9 +56,11 @@ export const supportAssistantCopy = {
     source: "De la ayuda de NEVORA",
     handoff: "Escríbele al equipo de ayuda de NEVORA para esta consulta.",
     contact: "Escríbenos por correo",
+    copyEmail: "Copiar correo electrónico",
+    copied: "Correo electrónico copiado",
     topics: { "sign-in": "No puedo iniciar sesión", work: "Turnos, ponches o pago", report: "Reportar un problema" },
   },
 } satisfies Record<AuthLang, {
   title: string; label: string; hint: string; submit: string; pending: string; source: string;
-  handoff: string; contact: string; topics: Record<SupportTopic, string>;
+  handoff: string; contact: string; copyEmail: string; copied: string; topics: Record<SupportTopic, string>;
 }>;

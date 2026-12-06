@@ -1,0 +1,19 @@
+.toggle {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  text-align: start;
+  width: 100%;
+}
+
+.toggle[aria-expanded="true"] :is(:global(.q-chev), :global(.c-chev)) {
+  transform: rotate(90deg);
+}
+
+:is(#q-root, html) :global(.q-list) > li:last-child > :global(.q-details) > .toggle::after,
+:is(#q-root, html) .toggle[aria-expanded="true"]:global(.q-row)::after {
+  display: none;
+}

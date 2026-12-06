@@ -27,11 +27,13 @@ export function SupportAssistantPanel({
   const topics = management ? supportTopics.filter(topic => topic !== "work") : supportTopics;
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState<SupportTopic | "handoff" | null>(null);
+  const [copyStatus, setCopyStatus] = useState("");
   const [working, setWorking] = useState(false);
   const active = useRef(false);
 
   async function choose(topic: SupportTopic | null) {
     if (active.current) return;
+    setCopyStatus("");
     if (!topic) {
       setAnswer("handoff");
       return;
@@ -65,12 +67,21 @@ export function SupportAssistantPanel({
     if (question.trim()) void choose(identifySupportTopic(question, topics));
   }
 
+  async function copyEmail() {
+    try {
+      await navigator.clipboard.writeText(SUPPORT_EMAIL);
+      setCopyStatus(copy.copied);
+    } catch {
+      setCopyStatus(SUPPORT_EMAIL);
+    }
+  }
+
   return <section className={styles.panel} aria-labelledby={titleId} lang={language}>
     <h2 id={titleId}>{copy.title}</h2>
     <form onSubmit={submit}>
       <label htmlFor={questionId}>{copy.label}</label>
       <input id={questionId} value={question} onChange={event => setQuestion(event.target.value)}
-        required pattern={".*\\S.*"} maxLength={300} aria-describedby={hintId} autoComplete="off" />
+        required pattern={".*\\S.*"} maxLength={300} aria-describedby={hintId} />
       <p id={hintId} className={styles.hint}>{copy.hint}</p>
       <button type="submit" className={styles.primary} disabled={working}>{copy.submit}</button>
     </form>
@@ -86,7 +97,11 @@ export function SupportAssistantPanel({
         <p className={styles.hint}>{copy.source}</p>
         {supportArticle(answer, language).map((block, index) => <BlockView key={index} block={block} />)}
       </> : null}
-      {answer ? <a href={`mailto:${SUPPORT_EMAIL}`}>{copy.contact}</a> : null}
     </div>
+    {answer ? <div className={styles.contact}>
+      <a href={`mailto:${SUPPORT_EMAIL}`}>{copy.contact}</a>
+      <button type="button" onClick={() => void copyEmail()}>{copy.copyEmail}</button>
+      <p role="status">{copyStatus}</p>
+    </div> : null}
   </section>;
 }
