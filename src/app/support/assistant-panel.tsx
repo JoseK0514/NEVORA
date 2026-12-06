@@ -100,8 +100,10 @@ export function SupportAssistantPanel({
     </div>
     {answer ? <div className={styles.contact}>
       <a href={`mailto:${SUPPORT_EMAIL}`}>{copy.contact}</a>
-      <button type="button" onClick={() => void copyEmail()}>{copy.copyEmail}</button>
-      <p role="status">{copyStatus}</p>
+      <button type="button" onClick={() => void copyEmail()}>
+        <span aria-live="polite">{copyStatus === copy.copied ? copy.copied : copy.copyEmail}</span>
+      </button>
+      <p role="status">{copyStatus === SUPPORT_EMAIL ? copyStatus : ""}</p>
     </div> : null}
   </section>;
 }

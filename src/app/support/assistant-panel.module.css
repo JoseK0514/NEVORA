@@ -104,6 +104,11 @@
   margin: 0;
 }
 
+.contact button:is(:hover, :active) {
+  background: var(--b-teal-50);
+  color: var(--b-teal);
+}
+
 .contact a {
   display: inline-flex;
   align-items: center;

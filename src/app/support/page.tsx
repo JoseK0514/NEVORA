@@ -33,7 +33,7 @@ export default async function Page() {
   const answers = es ? { signIn: SUPPORT_ES.signIn, work: SUPPORT_ES.work, report: SUPPORT_ES.report }
     : { signIn: signIn?.blocks, work: work?.blocks, report: [...(contact?.blocks.slice(1) ?? []), ...(report?.blocks ?? [])] };
   const question = (title: string, blocks: Block[]) => <li>
-    <HelpDisclosure className="q-details" rowClassName="q-row q-row--one"
+    <HelpDisclosure className="q-details" rowClassName="q-row q-row--one" title={title}
       label={<><span className="q-rt"><b>{title}</b></span><CaretDownIcon className="q-chev" weight="bold" aria-hidden="true" /></>}>
       <div className="q-doc__body">{blocks.map((block, index) => <BlockView key={index} block={block} />)}</div>
     </HelpDisclosure>
@@ -48,7 +48,7 @@ export default async function Page() {
       <h2 className="q-sr">{t.contact}</h2>
       <div className="q-doc__card">
         <BCallout tone="teal" icon="privacy" title={t.safetyTitle}>{keepPairs(t.safety)}</BCallout>
-        <ul className="q-list"><li><a className="q-row" href={`mailto:${SUPPORT_EMAIL}`} aria-label={`${t.emailSupport}, ${SUPPORT_EMAIL}`}><span className="q-rt"><b>{t.emailSupport}</b><i>{SUPPORT_EMAIL}</i></span><CaretRightIcon className="q-chev" weight="bold" aria-hidden="true" /></a></li></ul>
+        <ul className="q-list"><li><a className="q-row" href={`mailto:${SUPPORT_EMAIL}`}><span className="q-rt"><b>{t.emailSupport}</b>{" "}<i>{SUPPORT_EMAIL}</i></span><CaretRightIcon className="q-chev" weight="bold" aria-hidden="true" /></a></li></ul>
       </div>
       <p className="q-help q-doc__promise">{es ? SUPPORT_ES.promise : POLICY_FACTS.SUPPORT_RESPONSE_TIME}</p>
       <SupportAssistantPanel language={lang} />

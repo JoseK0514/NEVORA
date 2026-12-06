@@ -32,7 +32,8 @@ const section = (heading: string) => SUPPORT.sections.find(item => item.heading 
 
 /** One question that opens its answer in place: a kit row (title, chevron that turns) over the answer. */
 function Question({ title, detail, blocks, employee }: { title: string; detail?: string; blocks: Block[]; employee: boolean }) {
-  return <li><HelpDisclosure className="c-help__q" rowClassName={detail ? "c-row" : "c-row c-row--one"} label={<>
+  return <li><HelpDisclosure className="c-help__q" rowClassName={detail ? "c-row" : "c-row c-row--one"}
+    title={detail ? `${title}, ${detail}` : title} label={<>
       <span className="c-row__main"><span className="c-row__title">{title}</span>{detail ? <span className="c-row__detail"><span>{detail}</span></span> : null}</span>
       <CaretDownIcon className="c-chev c-chev--down" weight="bold" size={16} aria-hidden="true" />
     </>}>
