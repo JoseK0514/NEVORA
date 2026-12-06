@@ -98,6 +98,16 @@ in-memory keys and fictional tokens; golden files contain only public tuples.
 
 ## HTTP and configuration
 
+The iPhone app uses bearer twins of status and challenge at
+`/api/mobile/v1/{employee|owner}/notifications/device/{status|challenge}` (Dec 6, 2026). `withNativeEmployee` or
+`withNativeOwner` checks the app session first; the same handlers then refuse a cookie, a browser Origin or
+`Sec-Fetch-Site` other than `none`, and a path that isn't the caller's role. Body rules, binding and SQL are the
+browser's. Completion stays the cookie-free route below. The app's Turn on sends `reconcile`, never a plain
+`enroll`: a registration turned off, ended by sign-out or made by another person on the same iPhone keeps its row
+under the key, and a plain `enroll` (expected generation `null`) would conflict every time. The app signs the
+`enroll` that `reconcile` returns, with whatever generation the server captured; `rotate` and `detach` must echo the
+generation the app sent.
+
 All three `/api/mobile/v1/notifications/{status,challenge,complete}` endpoints
 use POST, reject query/path selectors and return private no-store JSON. Bodies
 are flat, closed JSON objects: at most16KiB of actual UTF8 bytes and a two-second

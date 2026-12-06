@@ -81,6 +81,7 @@ struct OwnerHomeView: View {
         } content: {
             if showsFirstStep { firstStep.arrive(1) }
             today.arrive(1)
+            PushPrompt(owner: true).arrive(2)
             company.arrive(2)
             manage.arrive(3)
         }
@@ -118,11 +119,11 @@ struct OwnerHomeView: View {
                 StaleNote(error: error, stale: Text("Today didn’t refresh.")) { await store.loadToday() }
             }
             if t.clockerRegistered == false {
-                // On its own card: the first item under the hero sits on the band's teal, where bare grey text vanishes.
-                Notice(tone: .info, icon: "clock", text: Text("No Clocker is set up yet, so punches won’t show here. Set it up on the web."))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .card(padding: 16)
-                    .accessibilityIdentifier("owner.today.noClocker")
+                // A setup step, not a warning: what the Clocker is for and where to add the tablet. Adding a tablet
+                // gives it a one-use code, which the tablet's own browser asks for, so this step opens Safari.
+                webRow("Set up the Clocker", detail: "Punches show here once a tablet is set up. Add it in Settings, then Clocker tablets.",
+                       icon: "clock", path: "/app/settings/clocker", id: "owner.today.noClocker")
+                    .card(padding: 0)
             }
             if !t.missed.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {

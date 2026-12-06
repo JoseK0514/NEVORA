@@ -113,7 +113,7 @@ struct InboxSheet: View {
         case .success(.gone):
             note = Message(tone: .info, text: "That notice is no longer available, so it left the list.")
         case .success(.opened(.none)):
-            note = Message(tone: .info, text: "This one opens on NEVORA on the web for now.")
+            note = Message(tone: .info, text: "This notice has no screen in the app yet. It’s marked as read.")
         case .success(.opened(let destination)):
             dismiss()
             go(destination)

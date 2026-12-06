@@ -11,8 +11,9 @@ replaces, for the Employee iPhone app only, the November 1 shared-interface desi
 WKWebView (`docs/superpowers/specs/2026-11-01-native-employee-owner-design.md`, `native/ios`). The WebView shell in
 `native/ios` is left untouched. Owner and Manager stay on the web, and the shared-iPad Clocker stays in Safari.
 
-First-release limits stay in force: Company Updates and push notifications are deferred (`features.companyUpdates` and
-`features.pushNotifications` are false, and the app has no notification permission prompt).
+Company Updates stay deferred (`features.companyUpdates` is false). Push sign-up is in (Dec 6, 2026; roadmap Phase 0B
+step 2): `features.pushNotifications` is true only where every `NATIVE_PUSH_*` registration setting is present, and the
+permission card comes after the first schedule view, never at launch. Nothing is sent until delivery (step 3).
 
 ## Source
 

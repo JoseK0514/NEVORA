@@ -2,7 +2,9 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!-- NEVORA: no tracking, no ads, no third-party SDKs. The app sends only what a person types: their employee ID to
      sign in, the reasons and hours in their requests, and, when an Owner starts a trial, their email, name and mobile
-     number to create the company and the Owner account. Keep this in step with the App Store Connect privacy answers. -->
+     number to create the company and the Owner account. An Owner's App Store subscription reaches NEVORA as Apple's signed
+     transaction (purchase history), and a person who turns on notifications sends this iPhone's push token (declared as
+     a device ID). Keep this in step with the App Store Connect privacy answers (docs/native/app-store-review.md). -->
 <plist version="1.0">
 <dict>
 	<key>NSPrivacyTracking</key>
@@ -62,6 +64,30 @@
 		<dict>
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypeOtherUserContent</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypePurchaseHistory</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeDeviceID</string>
 			<key>NSPrivacyCollectedDataTypeLinked</key>
 			<true/>
 			<key>NSPrivacyCollectedDataTypeTracking</key>

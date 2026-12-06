@@ -13,12 +13,16 @@ final class StubTransport: HTTPTransport, @unchecked Sendable {
     /// Paths that fail as if the connection dropped, once each.
     private var drops: [String: Int] = [:]
     private(set) var calls: [Call] = []
+    /// Routes whose replies wait until `release`, to put a request in flight while something else happens.
+    private var holding: Set<String> = []
     var offline = false
 
     func on(_ method: String, _ path: String, _ status: Int, _ json: String) { lock.withLock { routes["\(method) \(path)"] = (status, json) } }
     func then(_ method: String, _ path: String, _ status: Int, _ json: String) { lock.withLock { queued["\(method) \(path)", default: []].append((status, json)) } }
     func drop(_ method: String, _ path: String, times: Int = 1) { lock.withLock { drops["\(method) \(path)"] = times } }
     func calls(_ path: String) -> [Call] { lock.withLock { calls.filter { $0.path == path } } }
+    func hold(_ method: String, _ path: String) { _ = lock.withLock { holding.insert("\(method) \(path)") } }
+    func release(_ method: String, _ path: String) { _ = lock.withLock { holding.remove("\(method) \(path)") } }
 
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         if offline { throw URLError(.notConnectedToInternet) }
@@ -30,6 +34,7 @@ final class StubTransport: HTTPTransport, @unchecked Sendable {
             if var list = queued[key], !list.isEmpty { let first = list.removeFirst(); queued[key] = list; return first }
             return routes[key] ?? (404, #"{"state":"not_found"}"#)
         }
+        while lock.withLock({ holding.contains(key) }) { try await Task.sleep(for: .milliseconds(5)) }
         guard let reply else { throw URLError(.networkConnectionLost) }
         let (status, json) = reply
         return (Data(json.utf8), HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!)

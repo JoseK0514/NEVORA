@@ -121,7 +121,12 @@ public struct OwnerTimeFix: Codable, Equatable, Hashable, Sendable, Identifiable
     public let createdAt: String
     /// False for a fix about the Owner, or one whose recorded time changed since it was asked.
     public let canDecide: Bool
+    /// False for a fix about the Owner. A changed recorded time blocks approval only.
+    public let canDecline: Bool?
     public let baseChanged: Bool
+
+    /// A server without `canDecline` gets the cautious answer: decline only what the Owner could also approve.
+    public var declinable: Bool { canDecline ?? canDecide }
 }
 
 public struct OwnerRequests: Codable, Equatable, Sendable {

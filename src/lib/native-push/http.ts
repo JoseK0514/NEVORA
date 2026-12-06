@@ -80,18 +80,22 @@ const statuses = {denied: 403, conflict: 409, unavailable: 503, throttled: 429, 
  * Native completion/maintenance accepts no cookies and never reads a session.
  * All current authorization and replay/generation checks remain in SQL. */
 export function createNativeRegistrationHandlers(deps: Deps) {
-  async function handle(request: Request, action: 'status' | 'challenge' | 'complete'): Promise<Response> {
+  /** `bearer`: the iPhone app's own session (withNativeEmployee/withNativeOwner already checked it), on
+   * `/api/mobile/v1/{employee|owner}/notifications/device/{status|challenge}`. Those requests carry no cookie and no
+   * browser Origin; the same SQL checks, limits and storage apply as for the browser. */
+  async function handle(request: Request, action: 'status' | 'challenge' | 'complete', bearer?: {proof: SessionMutationProof; path: string}): Promise<Response> {
     try {
       const config = deps.config;
       if (!config) return reply({state: 'unavailable'}, 503);
       if (request.method !== 'POST') return reject(405);
       const url = new URL(request.url);
       if (url.origin !== config.origin) return reject(403);
-      if (url.search || url.pathname !== `/api/mobile/v1/notifications/${action}`) return reject();
+      if (url.search || url.pathname !== (bearer ? bearer.path : `/api/mobile/v1/notifications/${action}`)) return reject();
       const origin = request.headers.get('origin'), site = request.headers.get('sec-fetch-site');
+      if (bearer && (origin !== null || request.headers.has('cookie') || (site !== null && site !== 'none'))) return reject(403);
       if ((origin !== null && origin !== config.origin) || (site !== null && site !== 'same-origin' && site !== 'none')) return reject(403);
       // Status has no unauthenticated mode. Do this before reading its body.
-      if (action === 'status' && (origin !== config.origin || (site !== null && site !== 'same-origin'))) return reject(403);
+      if (!bearer && action === 'status' && (origin !== config.origin || (site !== null && site !== 'same-origin'))) return reject(403);
       if (action === 'complete' && request.headers.has('cookie')) return reject(403);
       const body = await readBody(request);
       let result;
@@ -107,12 +111,12 @@ export function createNativeRegistrationHandlers(deps: Deps) {
         result = await deps.repository().issueMaintenance({operation: body.operation, keyFingerprint: text(body.keyFingerprint, fingerprint, 64),
           expectedGeneration: text(body.expectedGeneration, uuid, 36), operationId: text(body.operationId, uuid, 36)});
       } else {
-        if (origin !== config.origin || (site !== null && site !== 'same-origin')) return reject(403);
+        if (!bearer && (origin !== config.origin || (site !== null && site !== 'same-origin'))) return reject(403);
         if (action === 'status') fields(body, ['keyFingerprint']);
         else fields(body, ['operation', 'platform', 'spki', 'operationId', 'expectedGeneration']);
         if (action === 'challenge' && ((!['enroll','reconcile'].includes(body.operation ?? '')) || (body.platform !== 'ios' && body.platform !== 'android')
           || body.operation === 'reconcile' && body.expectedGeneration !== null)) return reject();
-        const proof = await deps.session();
+        const proof = bearer ? bearer.proof : await deps.session();
         if (!proof || !['EMPLOYEE', 'OWNER'].includes(proof.employee.role)) return reject(403);
         if (action === 'status') result = await deps.repository().status({proof, keyFingerprint: text(body.keyFingerprint, fingerprint, 64)});
         else {
@@ -130,5 +134,12 @@ export function createNativeRegistrationHandlers(deps: Deps) {
       return error instanceof RequestError ? reply({state: 'denied'}, error.status) : reply({state: 'unavailable'}, 503);
     }
   }
-  return {status: (request: Request) => handle(request, 'status'), challenge: (request: Request) => handle(request, 'challenge'), complete: (request: Request) => handle(request, 'complete')};
+  return {status: (request: Request) => handle(request, 'status'), challenge: (request: Request) => handle(request, 'challenge'), complete: (request: Request) => handle(request, 'complete'),
+    /** The app's bearer session in place of the browser cookie; see `handle`. */
+    deviceStatus: (request: Request, proof: SessionMutationProof) => handle(request, 'status', {proof, path: devicePath(proof, 'status')}),
+    deviceChallenge: (request: Request, proof: SessionMutationProof) => handle(request, 'challenge', {proof, path: devicePath(proof, 'challenge')})};
+}
+
+function devicePath(proof: SessionMutationProof, action: 'status' | 'challenge') {
+  return `/api/mobile/v1/${proof.employee.role === 'OWNER' ? 'owner' : 'employee'}/notifications/device/${action}`;
 }

@@ -4,6 +4,7 @@ import NevoraEmployeeKit
 struct RootView: View {
     @Environment(AppModel.self) private var app
     @Environment(BillingStore.self) private var billing
+    @Environment(PushStore.self) private var push
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -47,6 +48,9 @@ struct RootView: View {
         }
         // While an Owner is signed in, App Store purchases and renewals reach NEVORA; sign-out ends it.
         .task(id: app.owner?.employee.id) { if app.owner != nil { await billing.watch() } }
+        // Whether this iPhone gets notifications, read at sign-in and on every return; sign-out forgets what it showed.
+        .task(id: app.signedInId) { if app.signedInId != nil { await push.refresh() } else { push.reset() } }
+        .onChange(of: scenePhase) { _, now in if now == .active, app.signedInId != nil { Task { await push.refresh() } } }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: phaseKey)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: app.billingUnavailable)
         // Signing in lands with a light success tap; resuming a saved session stays quiet.

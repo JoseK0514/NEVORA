@@ -128,6 +128,8 @@ struct WeekPage: View {
                     StaleNote(error: error, stale: Text("This week didn’t refresh.")) { await store.show(weekStart) }
                 }
                 notes(week).arrive(0)
+                // After the first week loads, not at launch: the card says what notifications are for before iOS asks.
+                if visible, weekStart == store.currentWeekStart { PushPrompt(owner: false).arrive(1) }
                 DayList(week: week, title: title(week), open: open).arrive(1)
             } else if let error = state.error {
                 ScheduleProblem(error: error) { await store.show(weekStart) }

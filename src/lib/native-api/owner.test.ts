@@ -25,8 +25,11 @@ it('lists pending time off and time fixes, and never offers a decision on a fix 
     {id: 'f1', status: 'PENDING', revision: 1, isSelf: false, baseChanged: false},
     {id: 'f2', status: 'PENDING', revision: 1, isSelf: true, baseChanged: false},
     {id: 'f3', status: 'APPROVED', revision: 2, isSelf: false, baseChanged: false},
+    {id: 'f4', status: 'PENDING', revision: 1, isSelf: false, baseChanged: true},
+    {id: 'f5', status: 'PENDING', revision: 1, isSelf: true, baseChanged: true},
   ] as never[]);
-  expect(fixes.map(f => [f.id, f.canDecide])).toEqual([['f1', true], ['f2', false]]);
+  // A changed time blocks approval only; the Owner's own fix is never theirs to decide either way.
+  expect(fixes.map(f => [f.id, f.canDecide, f.canDecline])).toEqual([['f1', true, true], ['f2', false, false], ['f4', false, true], ['f5', false, false]]);
 });
 
 it('keeps Today to who is working and who missed a clock-in, without punch details', () => {

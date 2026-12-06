@@ -83,7 +83,8 @@ export function projectTimeFixes(items: ManagerCorrectionItem[]) {
     originalStartAt: instant(item.originalStartAt), originalEndAt: instant(item.originalEndAt),
     proposedStartAt: instant(item.proposedStartAt), proposedEndAt: instant(item.proposedEndAt),
     breakName: item.breakName, reason: item.reason, createdAt: item.createdAt,
-    canDecide: !item.isSelf && !item.baseChanged, baseChanged: item.baseChanged,
+    // Declining stays open after the recorded time changed (the review rejects before checking it), never on the Owner's own fix.
+    canDecide: !item.isSelf && !item.baseChanged, canDecline: !item.isSelf, baseChanged: item.baseChanged,
   }));
 }
 

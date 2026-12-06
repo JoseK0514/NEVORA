@@ -31,6 +31,20 @@ struct OwnerTests {
         #expect(requests.shiftChanges.items.first?.isCantWork == true)
     }
 
+    /// A changed recorded time leaves Decline open; the Owner's own fix never is. An older server without the field
+    /// gets the cautious answer.
+    @Test func declineFollowsTheServerAndStaysShutOnTheOwnersOwnFix() throws {
+        func fix(_ extra: String) throws -> OwnerTimeFix {
+            try JSONDecoder.nevora.decode(OwnerTimeFix.self, from: Data(("""
+            {"id":"f","revision":1,"kind":"ENTRY_BOUNDARY","employeeName":"Luis","locationName":"Main Office","originalStartAt":null,"originalEndAt":null,"proposedStartAt":"2026-12-04T13:00:00.000Z","proposedEndAt":"2026-12-04T21:00:00.000Z","breakName":null,"reason":"Forgot","createdAt":"t",
+            """ + extra + "}").utf8))
+        }
+        #expect(try fix(#""canDecide":false,"canDecline":true,"baseChanged":true"#).declinable)
+        #expect(try !fix(#""canDecide":false,"canDecline":false,"baseChanged":true"#).declinable)
+        #expect(try !fix(#""canDecide":false,"baseChanged":true"#).declinable)
+        #expect(try fix(#""canDecide":true,"baseChanged":false"#).declinable)
+    }
+
     @Test func decisionsSendTheWebsCommands() throws {
         let off = try json(.timeOff(requestId: "TO-1", approve: false, note: "  Short staffed  "))
         #expect(off as NSDictionary == ["type": "timeOff", "requestId": "TO-1", "decision": "decline", "note": "Short staffed"])

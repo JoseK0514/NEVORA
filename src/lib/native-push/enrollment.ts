@@ -15,3 +15,8 @@ export async function nativeRegistrationHandlers() {
     return sqlNativeInstallationRepository({...config, executor: neonNotificationExecutor()});
   }});
 }
+
+/** Whether this deployment can register a phone for notifications at all (every setting present). Sends nothing. */
+export async function nativePushAvailable(): Promise<boolean> {
+  try { return readNativeRegistrationConfig(await workspaceRuntimeEnvironment()) !== null; } catch { return false; }
+}

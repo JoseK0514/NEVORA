@@ -121,3 +121,34 @@ it('returns status without identity/material and sanitizes uncertain database fa
   const failed = await f.handlers.complete(request('complete', completion(), {}));
   expect(failed.status).toBe(503); expect(await failed.json()).toEqual({state: 'unavailable'});
 });
+function device(role: 'employee' | 'owner', action: string, body: unknown, headers: Record<string, string> = {}) {
+  return new Request(origin + `/api/mobile/v1/${role}/notifications/device/${action}`, {method: 'POST', headers: {'content-type': 'application/json', ...headers}, body: JSON.stringify(body)});
+}
+const employeeProof: SessionMutationProof = {...proof, employee: {...proof.employee, role: 'EMPLOYEE'}};
+it('enrolls and reads status with the app session on the role path, never reading a browser session', async () => {
+  const f = await setup(), body = enrollment();
+  const response = await f.handlers.deviceChallenge(device('owner', 'challenge', body), proof);
+  expect(response.status).toBe(200); expect(response.headers.get('cache-control')).toContain('no-store');
+  expect(f.repository.issueEnrollment).toHaveBeenCalledWith({proof, spki, operationId: body.operationId, expectedGeneration: null,
+    binding: {origin, environment: 'test', platform: 'ios', appId, provider: 'apns-sandbox', keyFingerprint}});
+  expect(await (await f.handlers.deviceStatus(device('employee', 'status', {keyFingerprint}), employeeProof)).json()).toEqual({state: 'active', generation});
+  expect(f.repository.status).toHaveBeenCalledWith({proof: employeeProof, keyFingerprint});
+  expect(f.session).not.toHaveBeenCalled();
+});
+it('refuses the app session on the other role path, the browser path, with cookies or a browser Origin, and for other roles', async () => {
+  const f = await setup();
+  expect((await f.handlers.deviceChallenge(device('employee', 'challenge', enrollment()), proof)).status).toBe(400);
+  expect((await f.handlers.deviceStatus(device('owner', 'status', {keyFingerprint}), employeeProof)).status).toBe(400);
+  expect((await f.handlers.deviceStatus(request('status', {keyFingerprint}, {}), proof)).status).toBe(400);
+  for (const headers of [{cookie: 'fictional=opaque'}, {origin}, {'sec-fetch-site': 'same-origin'}] as Record<string, string>[]) {
+    expect((await f.handlers.deviceChallenge(device('owner', 'challenge', enrollment(), headers), proof)).status).toBe(403);
+  }
+  for (const role of ['MANAGER', 'LEAD'] as const) {
+    expect((await f.handlers.deviceChallenge(device('employee', 'challenge', enrollment()), {...proof, employee: {...proof.employee, role}})).status).toBe(403);
+  }
+  for (const field of ['employeeId', 'origin', 'environment', 'provider', 'appId']) {
+    expect((await f.handlers.deviceChallenge(device('owner', 'challenge', {...enrollment(), [field]: 'foreign'}), proof)).status).toBe(400);
+  }
+  expect((await (await f.make(null)).deviceStatus(device('owner', 'status', {keyFingerprint}), proof)).status).toBe(503);
+  expect(f.factory).not.toHaveBeenCalled(); expect(f.session).not.toHaveBeenCalled();
+});

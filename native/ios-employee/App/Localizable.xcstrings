@@ -3611,6 +3611,26 @@
         }
       }
     },
+    "Know when your schedule changes": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entérate cuando cambie tu horario"
+          }
+        }
+      }
+    },
+    "Know when your team needs you": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entérate cuando tu equipo te necesite"
+          }
+        }
+      }
+    },
     "Larger Text": {
       "localizations": {
         "es": {
@@ -3991,6 +4011,26 @@
         }
       }
     },
+    "NEVORA tells you when someone on your team asks for time off, a swap or cover.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA te avisa cuando alguien de tu equipo pide días libres, un intercambio o que lo cubran."
+          }
+        }
+      }
+    },
+    "NEVORA tells you when your schedule is published or changes, and when a request gets an answer.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA te avisa cuando publican o cambian tu horario, y cuando responden una solicitud tuya."
+          }
+        }
+      }
+    },
     "Need your Employee ID?": {
       "localizations": {
         "es": {
@@ -4097,16 +4137,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Próxima semana"
-          }
-        }
-      }
-    },
-    "No Clocker is set up yet, so punches won’t show here. Set it up on the web.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Todavía no hay un Clocker configurado, así que los ponches no aparecen aquí. Configúralo en la web."
           }
         }
       }
@@ -4307,6 +4337,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No disponible"
+          }
+        }
+      }
+    },
+    "Not available yet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todavía no está disponible"
           }
         }
       }
@@ -4531,6 +4571,36 @@
         }
       }
     },
+    "Notifications are off for this iPhone": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las notificaciones están desactivadas en este iPhone"
+          }
+        }
+      }
+    },
+    "Notifications are on": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las notificaciones están activadas"
+          }
+        }
+      }
+    },
+    "Notifications didn’t change": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las notificaciones no cambiaron"
+          }
+        }
+      }
+    },
     "Notifications didn’t refresh.": {
       "localizations": {
         "es": {
@@ -4641,6 +4711,26 @@
         }
       }
     },
+    "Off for this iPhone": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desactivadas en este iPhone"
+          }
+        }
+      }
+    },
+    "Off in iPhone Settings": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desactivadas en Configuración del iPhone"
+          }
+        }
+      }
+    },
     "Offline · Updated %@": {
       "localizations": {
         "es": {
@@ -4687,6 +4777,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "En descanso"
+          }
+        }
+      }
+    },
+    "On for this iPhone": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activadas en este iPhone"
           }
         }
       }
@@ -4767,6 +4867,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Abrir NEVORA en la web"
+          }
+        }
+      }
+    },
+    "Open Settings": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir Configuración"
           }
         }
       }
@@ -4971,6 +5081,16 @@
         }
       }
     },
+    "Payroll for that week is approved, so its time can’t change.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La nómina de esa semana está aprobada, así que su tiempo no puede cambiar."
+          }
+        }
+      }
+    },
     "Payroll preparation changed": {
       "localizations": {
         "es": {
@@ -5157,6 +5277,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Desliza hacia abajo para intentar de nuevo."
+          }
+        }
+      }
+    },
+    "Punches show here once a tablet is set up. Add it in Settings, then Clocker tablets.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los ponches aparecen aquí cuando haya una tableta configurada. Añádela en Configuración y luego en Tabletas de Clocker."
           }
         }
       }
@@ -5727,6 +5857,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Guardar contraseña e iniciar sesión"
+          }
+        }
+      }
+    },
+    "Set up the Clocker": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configura el Clocker"
           }
         }
       }
@@ -6551,22 +6691,32 @@
         }
       }
     },
-    "That week is final, so it can’t change here.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Esa semana está cerrada y no se puede cambiar aquí."
-          }
-        }
-      }
-    },
     "That week is final, so it can’t change here. Ask your manager.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Esa semana está cerrada y no se puede cambiar aquí. Pregúntale a tu gerente."
+          }
+        }
+      }
+    },
+    "That week is final, so its time can’t change.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esa semana es final, así que su tiempo no puede cambiar."
+          }
+        }
+      }
+    },
+    "The bell on Home keeps all your notifications either way. Signing out turns them off for this iPhone.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La campana en Inicio guarda todas tus notificaciones, estén activadas o no. Al cerrar sesión se desactivan en este iPhone."
           }
         }
       }
@@ -6701,12 +6851,12 @@
         }
       }
     },
-    "The recorded time changed after this request was sent. Check it on the web.": {
+    "The recorded time changed after this was sent, so it can’t be approved as it is. Decline it, and %@ can send a new fix from Time.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "El tiempo registrado cambió después de enviarse esta solicitud. Revísalo en la web."
+            "value": "El tiempo registrado cambió después de que se envió, así que no se puede aprobar como está. Recházala, y %@ puede enviar una corrección nueva desde Tiempo."
           }
         }
       }
@@ -7001,6 +7151,16 @@
         }
       }
     },
+    "They’re clocked in right now. Decide this after they clock out.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Está ponchado ahora mismo. Decide esto cuando ponche la salida."
+          }
+        }
+      }
+    },
     "They’re signed out right away. Their history stays. You still need to review future shifts, open time and final pay.": {
       "localizations": {
         "es": {
@@ -7051,26 +7211,6 @@
         }
       }
     },
-    "This can’t be approved right now. Open it on the web to see why.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ahora mismo no se puede aprobar. Ábrela en la web para ver por qué."
-          }
-        }
-      }
-    },
-    "This can’t be decided here right now. Open it on the web to see why.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ahora mismo no se puede decidir aquí. Ábrela en la web para ver por qué."
-          }
-        }
-      }
-    },
     "This change isn’t allowed right now.": {
       "localizations": {
         "es": {
@@ -7087,6 +7227,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Esta compañía cerró su cuenta de NEVORA"
+          }
+        }
+      }
+    },
+    "This couldn’t be decided right now. Try again in a moment.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo decidir ahora mismo. Inténtalo de nuevo en un momento."
           }
         }
       }
@@ -7141,6 +7291,16 @@
         }
       }
     },
+    "This iPhone couldn’t set up notifications": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este iPhone no pudo activar las notificaciones"
+          }
+        }
+      }
+    },
     "This invitation expired, was canceled or was already used. Ask your Owner to send a new one. If you already set your password, sign in.": {
       "localizations": {
         "es": {
@@ -7181,12 +7341,12 @@
         }
       }
     },
-    "This one opens on NEVORA on the web for now.": {
+    "This notice has no screen in the app yet. It’s marked as read.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Por ahora, este se abre en NEVORA en la web."
+            "value": "Este aviso todavía no tiene pantalla en la app. Quedó marcado como leído."
           }
         }
       }
@@ -7421,6 +7581,16 @@
         }
       }
     },
+    "Those times don’t make a valid shift. Decline it and ask for a new fix.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esas horas no forman un turno válido. Recházala y pide una corrección nueva."
+          }
+        }
+      }
+    },
     "Through the App Store.": {
       "localizations": {
         "es": {
@@ -7527,6 +7697,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hasta"
+          }
+        }
+      }
+    },
+    "To get them, open Settings, tap Notifications, then turn on Allow Notifications.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para recibirlas, abre Configuración, toca Notificaciones y luego activa Permitir notificaciones."
           }
         }
       }
@@ -7651,6 +7831,16 @@
         }
       }
     },
+    "Too many tries": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demasiados intentos"
+          }
+        }
+      }
+    },
     "Too many tries for now": {
       "localizations": {
         "es": {
@@ -7741,12 +7931,42 @@
         }
       }
     },
+    "Try again later. If it keeps happening, email %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inténtalo más tarde. Si sigue pasando, escribe a %@."
+          }
+        }
+      }
+    },
     "Try again. It won’t be done twice.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Inténtalo de nuevo. No se hará dos veces."
+          }
+        }
+      }
+    },
+    "Turn off for this iPhone": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desactivar en este iPhone"
+          }
+        }
+      }
+    },
+    "Turn on notifications": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activar notificaciones"
           }
         }
       }
@@ -7957,6 +8177,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pendiente"
+          }
+        }
+      }
+    },
+    "We couldn’t check this request. Close this and pull down on Requests to check again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos revisar esta solicitud. Cierra esto y desliza hacia abajo en Solicitudes para revisarla de nuevo."
           }
         }
       }
@@ -9251,6 +9481,16 @@
         }
       }
     },
+    "Your workplace can’t send notifications to iPhones yet. The bell on Home has them all.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu lugar de trabajo todavía no puede enviar notificaciones a iPhone. La campana en Inicio las tiene todas."
+          }
+        }
+      }
+    },
     "Your workplace needs to renew its plan": {
       "localizations": {
         "es": {
@@ -9337,6 +9577,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ahora eres el único dueño. Primero decide qué pasa con tu compañía."
+          }
+        }
+      }
+    },
+    "You’re offline": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No tienes conexión"
           }
         }
       }

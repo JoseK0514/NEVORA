@@ -23,6 +23,7 @@ struct MoreView: View {
             .buttonStyle(RowPressStyle())
             .card(padding: 0)
             .accessibilityIdentifier("more.availability")
+            NotificationsRow(owner: false)
             AccountSections(employeeId: me.employee.id)
         }
         .navigationDestination(isPresented: $showAvailability) { AvailabilityView(store: availability) }
@@ -65,6 +66,7 @@ struct OwnerMoreView: View {
                 .card(padding: 0)
                 .accessibilityIdentifier("more.plan")
             }
+            NotificationsRow(owner: true)
             AccountSections(employeeId: owner.employee.id)
         }
     }

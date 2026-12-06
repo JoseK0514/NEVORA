@@ -321,8 +321,9 @@ struct OwnerDecisionSheet: View {
     private var blockedNotice: String? {
         switch item {
         case .timeOff: nil
-        case .change(let c): c.canApprove ? nil : (c.notice ?? String(localized: "This can’t be approved right now. Open it on the web to see why."))
-        case .fix(let f): f.canDecide ? nil : f.baseChanged ? String(localized: "The recorded time changed after this request was sent. Check it on the web.")
+        // No notice means the server couldn't run its check just now, not that the request is refused.
+        case .change(let c): c.canApprove ? nil : (c.notice ?? String(localized: "We couldn’t check this request. Close this and pull down on Requests to check again."))
+        case .fix(let f): f.canDecide ? nil : f.baseChanged && f.declinable ? String(localized: "The recorded time changed after this was sent, so it can’t be approved as it is. Decline it, and \(f.employeeName) can send a new fix from Time.")
             : String(localized: "This fix is about you, so someone else decides it.")
         }
     }
@@ -331,7 +332,8 @@ struct OwnerDecisionSheet: View {
         switch item { case .timeOff: true; case .change(let c): c.canApprove; case .fix(let f): f.canDecide }
     }
     private var canDecline: Bool {
-        switch item { case .timeOff, .change: true; case .fix(let f): f.canDecide }
+        // A fix whose recorded time changed can still be declined (only approval checks the time); the Owner's own fix can't.
+        switch item { case .timeOff, .change: true; case .fix(let f): f.declinable }
     }
     private var takesNote: Bool { if case .change = item { false } else { true } }
 
@@ -467,9 +469,12 @@ enum OwnerText {
         case "self_review": String(localized: "This request is about you, so someone else decides it.")
         case "stale_source": String(localized: "The recorded time changed. Close it and check it again.")
         case "overlap": String(localized: "That time overlaps other recorded time.")
-        case "finalized_period": String(localized: "That week is final, so it can’t change here.")
+        case "finalized_period": String(localized: "That week is final, so its time can’t change.")
+        case "payroll_approved": String(localized: "Payroll for that week is approved, so its time can’t change.")
+        case "live_state": String(localized: "They’re clocked in right now. Decide this after they clock out.")
+        case "invalid_interval": String(localized: "Those times don’t make a valid shift. Decline it and ask for a new fix.")
         case "TERMINAL": String(localized: "This request is already closed.")
-        default: String(localized: "This can’t be decided here right now. Open it on the web to see why.")
+        default: String(localized: "This couldn’t be decided right now. Try again in a moment.")
         }
     }
 }

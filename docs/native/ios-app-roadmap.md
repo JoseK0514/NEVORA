@@ -269,15 +269,32 @@ The contract is in `docs/native/notifications-inbox-contract.md`. Step 1 is the 
 - **Not covered.** No screen reader pass. The stand-in has no schedule data, so the Schedule tab after a tap shows
   its load problem; the app did ask for the notice's week (December 7) and its neighbours. Not run against
   development: the routes need deploying first.
-- **Step 2, push sign-up (next).** The web enrollment (`src/lib/native-push/`, protocol in
-  `docs/native/native-enrollment-protocol.md`) takes its session from the browser cookie for the challenge and
-  status calls; completion is already cookie-free. Step 2 adds bearer versions of challenge and status under
-  `/api/mobile/v1/{employee|owner}/notifications/device`, passing `withNativeEmployee`/`withNativeOwner`'s proof to
-  the same `createNativeRegistrationHandlers`, so the checks and storage stay the web's. In the app: a P-256 key in
-  the Secure Enclave, the APNs device token from `registerForRemoteNotifications`, the signed challenge sent to the
-  existing completion route, and the permission asked after the first schedule view with a sentence on what it's
-  for. Tested on the local stand-in and a disposable PostgreSQL; nothing is sent, and the simulator's token never
-  reaches development.
+- **Step 2, push sign-up (done Dec 6, 2026; sends nothing).** Bearer versions of status and challenge live at
+  `/api/mobile/v1/{employee|owner}/notifications/device/{status|challenge}`. They pass `withNativeEmployee`/
+  `withNativeOwner`'s proof to the same `createNativeRegistrationHandlers` (`deviceStatus`/`deviceChallenge`), which
+  accept no cookie, no browser Origin and only the caller's role path; the SQL checks, limits and storage are the
+  web's. `features.pushNotifications` on Employee `me` now reports whether every `NATIVE_PUSH_*` setting is present.
+  The app keeps a P-256 key in the Secure Enclave (software in the simulator), gets Apple's device token, signs the
+  challenge and posts it to the existing cookie-free completion route. The permission card appears on Schedule after
+  the week loads (Employee) or on Home (Owner), never at launch; Not now hides it for good, and More › Notifications
+  turns them on or off and sends a person who declined in iOS to iPhone Settings. A changed device token is renewed
+  with `rotate` under the same key; Turn off signs a `detach`, and Turn on uses `reconcile` so it works again after a
+  turn-off, a sign-out or another person on the same iPhone. A status read that was out while the person turned
+  notifications on or off is dropped, and the wait for Apple's device token ends after 20 seconds even when iOS never
+  answers.
+  - **Evidence.** Server: 172 push unit tests, including the bearer cases (wrong role path, cookie, browser Origin,
+    Manager and Lead refused, selectors refused, unconfigured 503). Kit: 110 tests, including turning on again after
+    a turn-off and a stale read that must not undo a turn-off; the signed bytes match the
+    server's `nativeProofBytes` byte for byte, and the server's `verifyNativeProof` accepts a signature made by the
+    app's key. Simulator: 4 UI tests against a local fictional stand-in whose completion calls the server's own
+    verifier (turn on, turn off and turn on again, each `verified=true`), with a fixed fictional device token; Owner Not now and declined;
+    nothing shown where push isn't configured; Puerto Rico Spanish at the largest size, where the card's buttons
+    stack full width.
+  - **Needs Jose and Codex before a real device registers.** Push Notifications on for the app ID, then
+    `aps-environment` added to `Configuration/NevoraEmployee.entitlements` (left out so signing doesn't change
+    before the account step); without it iOS refuses to register and the app says "This iPhone couldn’t set up
+    notifications". On development, the `NATIVE_PUSH_*` registration settings. `NATIVE_PUSH_ORIGIN` is one origin,
+    so company hosting with an origin per company needs a hosting decision.
 - **Step 3, delivery.** Needs Jose and Codex: Push Notifications turned on for the app ID, the APNs key in Apple
   Developer (`NATIVE_APNS_*` on development), a schedule for the native dispatch worker, and Jose's approval before a
   first controlled send to his own iPhone.

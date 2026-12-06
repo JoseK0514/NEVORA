@@ -2,11 +2,11 @@ import UIKit
 import XCTest
 
 /// Notifications (Phase 0B, Dec 5, 2026) against a local fictional stand-in: the bell's unread count, the list grouped
-/// by day, opening a notice that leads to a tab, one that stays on the web, and one that's gone. The Owner runs in
+/// by day, opening a notice that leads to a tab, one with no screen in the app yet, and one that's gone. The Owner runs in
 /// English; the Employee in Puerto Rico Spanish at the largest accessibility text size. Apple's accessibility audit runs
 /// on every state. The stand-in resets before each test.
 ///
-/// Expected fixture (inbox_stub.py): Ana, the Owner, has three unread notices (a missed clock-in that stays on the web,
+/// Expected fixture (inbox_stub.py): Ana, the Owner, has three unread notices (a missed clock-in with no screen in the app yet,
 /// a summary that leads Home, Pedro's time-off request that leads to Requests) and a read punch photo that's gone. Luis,
 /// an Employee, has a week to confirm (Schedule), Pedro's swap ask (Requests), a cancelled time off and a team update.
 final class InboxUITests: XCTestCase {
@@ -169,7 +169,7 @@ final class InboxUITests: XCTestCase {
         try audit(app, "owner-2-list", into: found)
 
         tap(app, "inbox.row.o-1")
-        XCTAssertTrue(text(app, containing: "opens on NEVORA on the web").waitForExistence(timeout: 10), "Stays on the web, says so")
+        XCTAssertTrue(text(app, containing: "has no screen in the app yet").waitForExistence(timeout: 10), "No screen yet, says so and marks it read")
         XCTAssertFalse(row(app, "o-1").label.contains("Unread"), "An Owner's opened notice reads as read")
         try audit(app, "owner-3-web-only", into: found)
 
@@ -209,7 +209,7 @@ final class InboxUITests: XCTestCase {
         try audit(app, "employee-3-list-lower", into: found)
 
         tap(app, "inbox.row.e-4")
-        XCTAssertTrue(text(app, containing: "en NEVORA en la web").waitForExistence(timeout: 10), "A team update stays on the web")
+        XCTAssertTrue(text(app, containing: "todavía no tiene pantalla en la app").waitForExistence(timeout: 10), "A team update has no screen yet, says so")
         try audit(app, "employee-4-web-only", into: found)
 
         app.swipeDown(velocity: .fast) // back to the top of the list

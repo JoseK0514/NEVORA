@@ -6,6 +6,8 @@ struct NevoraEmployeeApp: App {
     @State private var app: AppModel?
     @State private var signup: SignupStore?
     @State private var billing: BillingStore?
+    @State private var push: PushStore?
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var configurationProblem = false
     @Environment(\.scenePhase) private var scenePhase
 
@@ -17,7 +19,10 @@ struct NevoraEmployeeApp: App {
             let workplaces = DefaultsWorkplaceMemory()
             #if DEBUG
             let development = true
-            if ProcessInfo.processInfo.arguments.contains("-nevora-reset-session") { tokens.clear(); vault.clear(); workplaces.save(nil) }
+            if ProcessInfo.processInfo.arguments.contains("-nevora-reset-session") {
+                tokens.clear(); vault.clear(); workplaces.save(nil)
+                for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasPrefix("nevora.push.") { UserDefaults.standard.removeObject(forKey: key) }
+            }
             #else
             let development = false
             #endif
@@ -26,6 +31,8 @@ struct NevoraEmployeeApp: App {
             let model = AppModel(client: client)
             _app = State(initialValue: model)
             _billing = State(initialValue: BillingStore(app: model, store: Self.appStore()))
+            _push = State(initialValue: PushStore(app: model, system: Self.pushSystem(), keys: KeychainPushKeyStore(service: service + ".push"),
+                                                  memory: DefaultsPushMemory()))
             _signup = State(initialValue: SignupStore(client: client, vault: vault))
         } else {
             _configurationProblem = State(initialValue: true)
@@ -60,6 +67,14 @@ struct NevoraEmployeeApp: App {
         return StoreKitClient()
     }
 
+    /// iOS notifications, or in Debug UI tests (`-nevora-test-push`) a stand-in that never contacts Apple.
+    static func pushSystem() -> PushSystem {
+        #if DEBUG
+        if TestPushSystem.enabled { return TestPushSystem() }
+        #endif
+        return PushSystemClient()
+    }
+
     /// Company hosting when the build names a portal domain (each company at `https://<workplace>.<domain>`), else the
     /// one configured server. Debug QA may pass `-nevora-companies` to accept local company origins from a stub.
     static func hosting() -> Hosting {
@@ -73,11 +88,12 @@ struct NevoraEmployeeApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
-                if let app, let signup, let billing {
+                if let app, let signup, let billing, let push {
                     RootView()
                         .environment(app)
                         .environment(signup)
                         .environment(billing)
+                        .environment(push)
                         .task { await app.launch() }
                         .onChange(of: scenePhase) { _, phase in
                             if phase == .active { Task { await app.resume() } }
