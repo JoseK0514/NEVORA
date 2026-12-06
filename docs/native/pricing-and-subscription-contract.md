@@ -48,8 +48,12 @@ bought), `stripe` or `apple`.
 - Only the Owner sees plans or prices. Employees never do.
 - No Apple free trial or introductory offer. The NEVORA trial is the only trial.
 - Apple charges on the day of purchase, and StoreKit can't move the start date. So during the trial, Subscribe
-  opens 7 days before the trial ends. Before that, the plan screen shows the date it opens. After the trial ends,
-  Subscribe is open at once.
+  opens 7 days before the trial ends (Jose kept this window on Dec 6, 2026). Before that, the plan screen shows the
+  date it opens and says that subscribing before the trial ends starts billing that day. Inside the window, a notice
+  above Subscribe says billing starts today: Apple charges today, the first month starts today, and the trial days
+  left aren't added on. After the trial ends, Subscribe is open at once.
+- The web differs: Stripe Checkout during the trial sets `trial_end` to the trial's end, so the first charge waits
+  for day 31.
 - The app passes an `appAccountToken` with every purchase. It is a UUID the server derives from the company
   (HMAC of the business id with the catalog key), so Apple never sees NEVORA's internal ids.
 - After a purchase, and on every launch for current entitlements and `Transaction.updates`, the app sends the signed
