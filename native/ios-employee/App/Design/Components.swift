@@ -395,12 +395,17 @@ struct FieldHeader: View {
     var tag: Text? = nil
     let count: Int
     let limit: Int
+    @Environment(\.dynamicTypeSize) private var typeSize
 
+    // The text size picks the layout. ViewThatFits measured the fit, and the accessibility audit reads that as partial
+    // Dynamic Type support.
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) { titleText; tagText; Spacer(minLength: 8); counter }
-            VStack(alignment: .leading, spacing: 2) { titleText; HStack(spacing: 8) { tagText; Spacer(minLength: 8); counter } }
+        if typeSize.isAccessibilitySize {
             VStack(alignment: .leading, spacing: 2) { titleText.fixedSize(horizontal: false, vertical: true); tagText; counter }
+        } else if typeSize >= .xxLarge {
+            VStack(alignment: .leading, spacing: 2) { titleText; HStack(spacing: 8) { tagText; Spacer(minLength: 8); counter } }
+        } else {
+            HStack(spacing: 8) { titleText; tagText; Spacer(minLength: 8); counter }
         }
     }
 

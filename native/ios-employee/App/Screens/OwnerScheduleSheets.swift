@@ -11,6 +11,7 @@ struct ShiftEditorSheet: View {
     let store: OwnerScheduleStore
     let report: (Outcome) -> Void
     let delete: (OwnerShift) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.dismiss) private var dismiss
     @State private var week: OwnerWeek
     @State private var base: OwnerShift?
@@ -188,9 +189,9 @@ struct ShiftEditorSheet: View {
 
     private var timeRow: some View {
         VStack(alignment: .leading, spacing: 6) {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 12) { timePicker("Starts", \.startTime, id: "owner.schedule.editor.start"); timePicker("Ends", \.endTime, id: "owner.schedule.editor.end") }
-                VStack(alignment: .leading, spacing: 8) { timePicker("Starts", \.startTime, id: "owner.schedule.editor.start"); timePicker("Ends", \.endTime, id: "owner.schedule.editor.end") }
+            (typeSize >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))) {
+                timePicker("Starts", \.startTime, id: "owner.schedule.editor.start")
+                timePicker("Ends", \.endTime, id: "owner.schedule.editor.end")
             }
             let hours = Format.hours(minutes: draft.minutes)
             Group {
@@ -302,7 +303,7 @@ struct ShiftEditorSheet: View {
                 if let base, let fresh = latest.shifts.first(where: { $0.id == base.id }) {
                     self.base = fresh
                     draft = fresh.draft
-                    problem = .refused(String(localized: "Someone changed this shift while you were editing. Here’s the latest."))
+                    problem = .refused(String(localized: "Someone changed this shift while you were editing. The editor now shows their version."))
                 } else {
                     gone = true
                     problem = .refused(String(localized: "Someone deleted this shift while you were editing."))
@@ -357,7 +358,6 @@ struct CopyWeekSheet: View {
                     .disabled(summary.shifts == 0 || phase != .idle)
                     .accessibilityIdentifier("owner.schedule.copy.confirm")
                     StillWorking(busy: phase == .busy)
-                    Button("Not now") { dismiss() }.buttonStyle(QuietButtonStyle()).disabled(phase != .idle)
                 }
                 .padding(.top, 4)
             } else if let error = preview.error {
@@ -480,13 +480,11 @@ struct PublishReviewSheet: View {
                 people(changing, week: week)
                 if let problem { ProblemNote(problem: problem).dropIn().accessibilityIdentifier("owner.schedule.publish.problem") }
                 VStack(spacing: 10) {
-                    Button { Task { await publish(value) } } label: { CommandLabel(phase: phase) { Text("Publish") } }
+                    Button { Task { await publish(value) } } label: { CommandLabel(phase: phase) { Text("Publish schedule") } }
                         .buttonStyle(PrimaryButtonStyle(busy: phase != .idle))
                         .disabled((!value.hasChanges && value.draftLocationIds.isEmpty) || phase != .idle)
                         .accessibilityIdentifier("owner.schedule.publish.confirm")
                     StillWorking(busy: phase == .busy)
-                    Button("Not now") { dismiss() }.buttonStyle(QuietButtonStyle()).disabled(phase != .idle)
-                        .accessibilityIdentifier("owner.schedule.publish.cancel")
                 }
                 .padding(.top, 4)
             } else if let error = review.error {
@@ -591,13 +589,13 @@ struct PublishReviewSheet: View {
             phase = .done
             try? await Task.sleep(for: .milliseconds(600))
             report(.done(people == 0 ? String(localized: "Schedule published.")
-                         : people == 1 ? String(localized: "Schedule published. 1 person can see their changes in their schedule.")
-                         : String(localized: "Schedule published. \(people) people can see their changes in their schedule.")))
+                         : people == 1 ? String(localized: "Schedule published. 1 person can see their changes.")
+                         : String(localized: "Schedule published. \(people) people can see their changes.")))
             dismiss()
         case .success(.changed):
             phase = .idle
             await load()
-            problem = .refused(String(localized: "The week changed after this review opened. Nothing was published. Here’s the latest, so check it and publish again."))
+            problem = .refused(String(localized: "The week changed after this review opened. Nothing was published. Check the updated review, then publish again."))
         case .success(.refused(let reason)):
             phase = .idle
             problem = .refused(ShiftWords.reason(reason))

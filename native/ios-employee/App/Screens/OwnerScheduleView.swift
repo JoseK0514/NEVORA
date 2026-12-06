@@ -25,6 +25,7 @@ struct OwnerScheduleView: View {
     @State private var deleteAfterEditor: OwnerShift?
     @State private var outcome: Outcome?
     @State private var turns = 0
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let monday = week ?? store.currentWeek
@@ -39,17 +40,21 @@ struct OwnerScheduleView: View {
                     StaleNote(error: error, stale: Text("This week didn’t refresh.")) { await store.load(monday) }
                 }
                 if let outcome { outcomeView(outcome).dropIn().accessibilityIdentifier("owner.schedule.outcome") }
-                statusCard(value).arrive(0)
-                controls(value).arrive(1)
-                Group {
-                    switch mode {
-                    case .week: weekList(value)
-                    case .day: dayCard(value, day: selectedDay(value))
-                    case .people: peopleCard(value)
+                // Right after a publish, the result line already says the week is published; the card would repeat it.
+                if !(justSucceeded && !value.isEmpty && !value.publish.needed) { statusCard(value).arrive(0) }
+                // An empty week says so once, with its two next steps; views and filters arrive with the first shift.
+                if !value.isEmpty {
+                    controls(value).arrive(1)
+                    Group {
+                        switch mode {
+                        case .week: weekList(value)
+                        case .day: dayCard(value, day: selectedDay(value))
+                        case .people: peopleCard(value)
+                        }
                     }
+                    .arrive(2)
+                    .id("\(monday)-\(mode)")
                 }
-                .arrive(2)
-                .id("\(monday)-\(mode)")
             } else if let monday, let error = state.error {
                 LoadProblem(error: error, failed: Text("The schedule didn’t load.")) { await store.load(monday) }
             } else if monday == nil, let error = store.firstLoadError {
@@ -101,6 +106,8 @@ struct OwnerScheduleView: View {
 
     // MARK: Loading and navigation
 
+    private var justSucceeded: Bool { if case .done = outcome { return true } else { return false } }
+
     private func start() async {
         if week == nil { week = await store.loadCurrent() }
     }
@@ -142,19 +149,20 @@ struct OwnerScheduleView: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(verbatim: Format.weekRange(monday)).font(NV.Font.inter(15.5, .bold, relativeTo: .headline))
                         .foregroundStyle(.white).monospacedDigit()
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
                     if monday == current {
                         Text("This week").font(NV.Font.inter(12.5, .semibold, relativeTo: .caption)).foregroundStyle(.white)
                     } else if let current {
                         Button { go(to: current) } label: {
                             HStack(spacing: 3) { Text("Back to this week"); Icon("caretRight", size: 11) }
-                                .frame(minHeight: 28).contentShape(Rectangle())
+                                .frame(minHeight: 28)
+                                .padding(.vertical, 8).contentShape(Rectangle()).padding(.vertical, -8)
                         }
                         .font(NV.Font.inter(12.5, .semibold, relativeTo: .caption)).foregroundStyle(.white)
                         .accessibilityIdentifier("owner.schedule.thisWeek")
                     }
                 }
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
                 pageButton("caretLeft", label: "Previous week", id: "owner.schedule.previous") { go(to: CalendarMath.addWeeks(-1, to: monday)) }
                 pageButton("caretRight", label: "Next week", id: "owner.schedule.next") { go(to: CalendarMath.addWeeks(1, to: monday)) }
@@ -221,8 +229,9 @@ struct OwnerScheduleView: View {
                         .disabled(busy)
                         .accessibilityIdentifier("owner.schedule.review")
                     if value.publish.draftLocations > 0 {
-                        Button { copying = true } label: { Text("Copy last week") }
-                            .buttonStyle(QuietButtonStyle())
+                        // The card's one main action is Review and publish; copying is the quieter surface action.
+                        Button { copying = true } label: { HStack(spacing: 6) { Icon("swap", size: 16); Text("Copy last week").fixedSize(horizontal: false, vertical: true) } }
+                            .buttonStyle(SurfaceButtonStyle(compact: true, tint: NV.Color.teal))
                             .disabled(busy)
                             .accessibilityIdentifier("owner.schedule.copy")
                     }
@@ -232,8 +241,8 @@ struct OwnerScheduleView: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("owner.schedule.status")
         } else {
-            Notice(tone: .success, icon: "checkCircle", text: Text("Published. Everyone on the schedule sees this week."))
-                .padding(.horizontal, 6)
+            Note(tone: .success, glyph: "checkCircle", title: Text("Published"), detail: Text("Everyone on the schedule sees this week."))
+                .card(padding: 16)
                 .accessibilityIdentifier("owner.schedule.status")
         }
     }
@@ -248,11 +257,13 @@ struct OwnerScheduleView: View {
     // MARK: Controls
 
     private func controls(_ value: OwnerWeek) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        let stacked = typeSize >= .xxLarge
+        return VStack(alignment: .leading, spacing: 12) {
             ModePicker(mode: $mode)
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 10) { locationMenu(value); Spacer(minLength: 0); addButton(value) }
-                VStack(alignment: .leading, spacing: 10) { locationMenu(value); addButton(value) }
+            (stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))) {
+                locationMenu(value)
+                if !stacked { Spacer(minLength: 0) }
+                addButton(value)
             }
         }
         .card(padding: 14)
@@ -305,7 +316,6 @@ struct OwnerScheduleView: View {
         let shifts = visibleShifts(value)
         let removed = value.removed.filter { locationId == nil || $0.locationId == locationId }
         return VStack(alignment: .leading, spacing: 0) {
-            CardHeader(title: Text("Week of \(Format.weekRange(value.weekStart))"))
             ForEach(Array(CalendarMath.weekDates(value.weekStart).enumerated()), id: \.element) { index, date in
                 if index > 0 { RowDivider() }
                 DaySection(date: date, today: date == value.today) {
@@ -410,9 +420,9 @@ struct OwnerScheduleView: View {
         let wasDraft = shift.state == .draft
         switch await store.delete(shift, week: monday) {
         case .success(.saved):
-            withMotion { outcome = .done(wasDraft ? String(localized: "Shift deleted.") : String(localized: "Shift removed. People see it gone after you publish.")) }
+            withMotion { outcome = .done(wasDraft ? String(localized: "Shift deleted.") : String(localized: "Shift removed. It leaves people’s schedules when you publish.")) }
         case .success(.changed):
-            withMotion { outcome = .problem(.refused(String(localized: "Someone changed this shift since it loaded. Nothing was deleted. Here’s the latest."))) }
+            withMotion { outcome = .problem(.refused(String(localized: "Someone changed this shift after it loaded. Nothing was deleted. The schedule now shows their change."))) }
         case .success(.refused(let reason)):
             withMotion { outcome = .problem(.refused(ShiftWords.reason(reason))) }
         case .success(.unknown):
@@ -444,10 +454,10 @@ struct EditorRequest: Identifiable {
 /// Day, Week, People. Three words in a row; one under another when they don't fit.
 struct ModePicker: View {
     @Binding var mode: ScheduleMode
+    @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 4) { segments }
-            VStack(spacing: 4) { segments }
+        (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 4))) {
+            segments
         }
         .padding(4)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(NV.Color.quiet))
@@ -465,8 +475,8 @@ struct ModePicker: View {
         let on = mode == value
         return Button { withMotion(Motion.swap) { mode = value } } label: {
             Text(title).font(NV.Font.bodySmallStrong).foregroundStyle(on ? NV.Color.ink : NV.Color.ink2)
-                .lineLimit(1).fixedSize()
-                .padding(.horizontal, 12)
+                .fixedSize()
+                .padding(.horizontal, 8)
                 .frame(maxWidth: .infinity, minHeight: 40)
                 .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(on ? Color.white : .clear)
                     .shadow(color: NV.Color.shadow.opacity(on ? 0.10 : 0), radius: 3, y: 1))
@@ -486,33 +496,48 @@ struct OwnerDayStrip: View {
     let locationId: String?
     let selected: String?
     let pick: (String) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
-        HStack(spacing: 2) {
-            ForEach(CalendarMath.weekDates(weekStart), id: \.self) { day in
-                let count = week?.shifts(at: locationId).filter { $0.date == day }.count ?? 0
-                let on = day == selected
-                let today = day == week?.today
-                Button { pick(day) } label: {
-                    VStack(spacing: 3) {
-                        Text(verbatim: Format.weekday(day, style: .abbreviated)).font(NV.Font.inter(12, .medium, relativeTo: .caption))
-                            .foregroundStyle(on ? NV.Color.teal : .white)
-                        Text(verbatim: Format.dayNumber(day)).font(NV.Font.inter(17, today ? .heavy : .semibold, relativeTo: .body)).monospacedDigit()
-                            .foregroundStyle(on ? Color(hex: 0x0B3B38) : .white)
-                            .underline(today && !on, color: .white)
-                        Circle().fill(count > 0 ? (on ? NV.Color.teal : Color.white.opacity(0.7)) : .clear).frame(width: 5, height: 5)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: NV.target).padding(.vertical, 4)
-                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(on ? Color.white : .clear))
-                    .contentShape(Rectangle())
+        // Seven across. At accessibility sizes the row scrolls sideways, so each day grows with the text and nothing is
+        // capped or clipped.
+        if typeSize.isAccessibilitySize {
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 4) { days(fill: false) }.padding(.horizontal, 2)
                 }
-                .buttonStyle(PressableStyle())
-                .accessibilityLabel(Text(verbatim: Format.longDay(day)))
-                .accessibilityValue(dayValue(count: count, today: today))
-                .accessibilityAddTraits(on ? .isSelected : [])
-                .accessibilityIdentifier("owner.schedule.day.\(day)")
+                .onAppear { if let focus = selected ?? week?.today { proxy.scrollTo(focus, anchor: .center) } }
             }
+        } else {
+            HStack(spacing: 2) { days(fill: true) }
         }
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // Seven columns; the lists below carry the same days at any size.
+    }
+
+    @ViewBuilder private func days(fill: Bool) -> some View {
+        ForEach(CalendarMath.weekDates(weekStart), id: \.self) { day in
+            let count = week?.shifts(at: locationId).filter { $0.date == day }.count ?? 0
+            let on = day == selected
+            let today = day == week?.today
+            Button { pick(day) } label: {
+                VStack(spacing: 3) {
+                    Text(verbatim: Format.weekday(day, style: .abbreviated)).font(NV.Font.inter(12, .medium, relativeTo: .caption))
+                        .foregroundStyle(on ? NV.Color.teal : .white)
+                    Text(verbatim: Format.dayNumber(day)).font(NV.Font.inter(17, today ? .heavy : .semibold, relativeTo: .body)).monospacedDigit()
+                        .foregroundStyle(on ? Color(hex: 0x0B3B38) : .white)
+                        .underline(today && !on, color: .white)
+                    Circle().fill(count > 0 ? (on ? NV.Color.teal : Color.white.opacity(0.7)) : .clear).frame(width: 5, height: 5)
+                }
+                .fixedSize()
+                .padding(.horizontal, fill ? 0 : 12)
+                .frame(maxWidth: fill ? .infinity : nil, minHeight: NV.target).padding(.vertical, 4)
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(on ? Color.white : .clear))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(PressableStyle())
+            .accessibilityLabel(Text(verbatim: Format.longDay(day)))
+            .accessibilityValue(dayValue(count: count, today: today))
+            .accessibilityAddTraits(on ? .isSelected : [])
+            .accessibilityIdentifier("owner.schedule.day.\(day)")
+        }
     }
 
     private func dayValue(count: Int, today: Bool) -> Text {
@@ -563,12 +588,14 @@ struct OwnerShiftRow: View {
         }
         .padding(.horizontal, 12).padding(.vertical, 10)
         .frame(minHeight: NV.touch)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(pending ? Color.white : NV.Color.canvas.opacity(0.6)))
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white))
         .overlay {
             if pending {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .strokeBorder(shift.state == .draft ? NV.Color.fieldEdge : NV.Color.amber,
                                   style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
+            } else {
+                RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(NV.Color.shadow.opacity(0.12), lineWidth: 1)
             }
         }
         .opacity(busy ? 0.6 : 1)
@@ -599,7 +626,7 @@ struct OwnerShiftRow: View {
     }
 }
 
-/// A shift removed from a published week: people see it gone once the week is published again.
+/// A shift removed from a published week: it leaves people’s schedules once the week is published again.
 struct RemovedRow: View {
     let shift: RemovedShift
     let who: Bool

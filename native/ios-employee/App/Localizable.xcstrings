@@ -3431,6 +3431,16 @@
         }
       }
     },
+    "Everyone on the schedule sees this week.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todas las personas en el horario ven esta semana."
+          }
+        }
+      }
+    },
     "Everything works until then. After that, everyone is signed out and your account is deleted. Reference %@": {
       "localizations": {
         "es": {
@@ -4556,7 +4566,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "NEVORA no pudo hacer esto ahora. %@ Intenta de nuevo en un momento."
+            "value": "NEVORA no pudo hacer esto ahora. %@ Inténtalo de nuevo en un momento."
           }
         }
       }
@@ -6221,12 +6231,12 @@
         }
       }
     },
-    "Publish": {
+    "Publish schedule": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Publicar"
+            "value": "Publicar horario"
           }
         }
       }
@@ -6251,12 +6261,12 @@
         }
       }
     },
-    "Published. Everyone on the schedule sees this week.": {
+    "Published": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Publicado. Todas las personas en el horario ven esta semana."
+            "value": "Publicado"
           }
         }
       }
@@ -6691,22 +6701,22 @@
         }
       }
     },
-    "Schedule published. %lld people can see their changes in their schedule.": {
+    "Schedule published. %lld people can see their changes.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Horario publicado. %lld personas pueden ver sus cambios en su horario."
+            "value": "Horario publicado. %lld personas pueden ver sus cambios."
           }
         }
       }
     },
-    "Schedule published. 1 person can see their changes in their schedule.": {
+    "Schedule published. 1 person can see their changes.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Horario publicado. 1 persona puede ver sus cambios en su horario."
+            "value": "Horario publicado. 1 persona puede ver sus cambios."
           }
         }
       }
@@ -7041,12 +7051,12 @@
         }
       }
     },
-    "Shift removed. People see it gone after you publish.": {
+    "Shift removed. It leaves people’s schedules when you publish.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Turno quitado. Las personas dejan de verlo cuando publiques."
+            "value": "Turno quitado. Sale del horario de las personas cuando publiques."
           }
         }
       }
@@ -7321,12 +7331,12 @@
         }
       }
     },
-    "Someone changed this shift since it loaded. Nothing was deleted. Here’s the latest.": {
+    "Someone changed this shift after it loaded. Nothing was deleted. The schedule now shows their change.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alguien cambió este turno después de que cargó. No se borró nada. Aquí tienes lo más reciente."
+            "value": "Alguien cambió este turno después de que cargó. No se borró nada. El horario ya muestra su cambio."
           }
         }
       }
@@ -7341,12 +7351,12 @@
         }
       }
     },
-    "Someone changed this shift while you were editing. Here’s the latest.": {
+    "Someone changed this shift while you were editing. The editor now shows their version.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alguien cambió este turno mientras lo editabas. Aquí tienes lo más reciente."
+            "value": "Alguien cambió este turno mientras lo editabas. El editor ya muestra su versión."
           }
         }
       }
@@ -7896,7 +7906,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Las revisiones no corrieron. Corren otra vez cuando guardes."
+            "value": "Las revisiones no se completaron. Se repiten cuando guardes."
           }
         }
       }
@@ -8131,12 +8141,12 @@
         }
       }
     },
-    "The week changed after this review opened. Nothing was published. Here’s the latest, so check it and publish again.": {
+    "The week changed after this review opened. Nothing was published. Check the updated review, then publish again.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "La semana cambió después de abrir esta revisión. No se publicó nada. Aquí tienes lo más reciente: revísalo y publica otra vez."
+            "value": "La semana cambió después de abrir esta revisión. No se publicó nada. Revisa la versión actualizada y publica otra vez."
           }
         }
       }
@@ -11006,7 +11016,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "No tienes conexión. %@ Conéctate e intenta de nuevo."
+            "value": "No tienes conexión. %@ Conéctate e inténtalo de nuevo."
           }
         }
       }
