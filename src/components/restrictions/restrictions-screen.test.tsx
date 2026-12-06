@@ -69,9 +69,11 @@ describe("the words", () => {
     }
   });
   it("writes clock times and dates the same way everywhere", () => {
-    expect(clockText(480, en)).toBe("8:00 AM"); expect(clockText(1350, en)).toBe("10:30 PM"); expect(clockText(0, en)).toBe("midnight"); expect(clockText(1440, en)).toBe("midnight");
-    expect(spanText({ start: 1320, end: 1440 }, en)).toBe("10:00 PM – midnight");
-    expect(clockText(480, es)).toBe("8:00 a. m."); expect(spanText({ start: 0, end: 360 }, es)).toBe("medianoche – 6:00 a. m.");
+    expect(clockText(480, en)).toBe("8:00 AM"); expect(clockText(1350, en)).toBe("10:30 PM"); expect(clockText(0, en)).toBe("12:00 AM"); expect(clockText(1440, en)).toBe("12:00 AM");
+    expect(spanText({ start: 1320, end: 1440 }, en)).toBe("10:00 PM – 12:00 AM");
+    expect(clockText(480, es)).toBe("8:00 a.\u00a0m.");
+    expect(spanText({ start: 1320, end: 1440 }, es)).toBe("10:00 p.\u00a0m. – 12:00 a.\u00a0m.");
+    expect(spanText({ start: 0, end: 360 }, es)).toBe("12:00 a.\u00a0m. – 6:00 a.\u00a0m.");
     expect(dayText("2030-10-21", en)).toBe("Mon, Oct 21");
     expect(dayText("2030-10-21", es)).toMatch(/lun, 21 (de )?oct/);
     // 03:30 UTC on the 14th is still the 13th at the workplace.
@@ -100,7 +102,8 @@ describe("management side (Owner, Manager)", () => {
     // Nothing is shown as agreed, and exactly one filled teal button is on the screen.
     expect(words).not.toContain("In effect");
     expect(markup.split("b-btn--teal").length - 1).toBe(1);
-    expect(words).toContain("Weekly availability is separate.");
+    // Phase 2 gate (Nov 23): the note above already names Availability, so the separate note is left out here.
+    expect(words).not.toContain("Weekly availability is separate.");
   });
   it("the agreement in effect is a week, Monday first, with the Monday it started", () => {
     const markup = html({ ...management, initial: { load: ready(IN_EFFECT) } }), words = text(markup);
@@ -127,8 +130,8 @@ describe("management side (Owner, Manager)", () => {
     expect(words).toContain("The first agreement starts Mon, Oct 21.");
     expect(words).toContain("Starts later");
     expect(words).toContain("Starts Mon, Oct 21");
-    expect(words).toContain("10:00 PM – midnight continues into Tuesday");
-    expect(words).toContain("midnight – 6:00 AM from Monday night");
+    expect(words).toContain("10:00 PM – 12:00 AM continues into Tuesday");
+    expect(words).toContain("12:00 AM – 6:00 AM from Monday night");
     expect(words).not.toContain("In effect since");
   });
   it("a waiting request shows what it changes against the agreement, with Approve tinted and Decline quiet", () => {
@@ -144,6 +147,56 @@ describe("management side (Owner, Manager)", () => {
     expect(words).toContain("The other days stay as they are.");
     expect(markup).toMatch(/<button[^>]*class="b-btn b-btn--ghost rs-act"[^>]*aria-label="Approve the request Maria sent Oct 12"[^>]*>Approve<\/button>/);
     expect(markup).toMatch(/<button[^>]*class="b-btn b-btn--quiet b-rowact b-rowact--quiet"[^>]*aria-label="Decline the request Maria sent Oct 12"[^>]*>Decline<\/button>/);
+  });
+  it("opens the waiting decisions first and returns to the queue only for a Requests entry", () => {
+    const fromQueue = html({ ...management, backHref: "/app/requests/agreements", reviewQueueLabel: "Agreed availability changes", initial: { load: ready(WAITING) } });
+    expect(fromQueue.match(/href="\/app\/requests\/agreements"/g)).toHaveLength(1);
+    expect(fromQueue.indexOf('id="rs-requests"')).toBeLessThan(fromQueue.indexOf('id="rs-now"'));
+    const fromTeam = html({ ...management, initial: { load: ready(WAITING) } });
+    expect(fromTeam).toContain('href="/app/employees/EMP-1"');
+    expect(fromTeam.indexOf('id="rs-now"')).toBeLessThan(fromTeam.indexOf('id="rs-requests"'));
+  });
+  it.each([own, management])("dates a matching future agreement until Monday starts in the workplace ($scope)", props => {
+    const load = ready(snapshot(build([set(1, "2030-09-30", []), set(2, "2030-10-21", weekend),
+      ask(3, "2030-10-28", weekend)]), "2030-10-28"));
+    for (const lang of ["en", "es"] as const) {
+      const before = text(html({ ...props, lang, now: new Date("2030-10-21T03:59:59Z"), initial: { load } }));
+      const after = text(html({ ...props, lang, now: new Date("2030-10-21T04:00:00Z"), initial: { load } }));
+      expect(before).toContain(lang === "en" ? "Same times as the agreement starting Mon, Oct 21" : "Las mismas horas que el acuerdo que empieza el lun, 21 oct");
+      expect(before).not.toContain(restrictionsCopy(lang).noDaysChange);
+      expect(after).toContain(restrictionsCopy(lang).noDaysChange);
+    }
+  });
+  it("compares a pending request at its requested start and an approval at its selected start", () => {
+    const load = ready(snapshot(build([set(1, "2030-09-30", []), ask(2, "2030-10-21", weekend),
+      set(3, "2030-10-28", weekend)]), "2030-11-04"));
+    const requested = text(html({ ...own, initial: { load } }));
+    expect(requested).toContain("For the week of Mon, Oct 21 · 2 days change");
+    expect(requested).toContain("Saturday Changed Not this day Now: Any time");
+    const approval = text(html({ ...management, initial: { load, deciding: { requestId: OP(2), decision: "APPROVE", week: "2030-11-04", note: "" } } }));
+    expect(approval).toContain("For the week of Mon, Nov 4 · Same times as the agreement starting Mon, Oct 28");
+    expect(approval).toContain("Approve from Mon, Nov 4");
+  });
+  it("shows a dated comparison for a changed future agreement and no comparison before the first agreement", () => {
+    const load = ready(snapshot(build([ask(1, "2030-10-21", weekend), set(2, "2030-10-28", [...weekdays, ...weekend]),
+      ask(3, "2030-11-04", weekend)]), "2030-11-04"));
+    const requests = text(html({ ...own, initial: { load } }));
+    expect(requests).toContain("For the week of Mon, Oct 21 Note:");
+    expect(requests).toContain("For the week of Mon, Nov 4 · 5 days change");
+    expect(requests).toContain("Compared with the agreement starting Mon, Oct 28.");
+    expect(requests).toContain("Agreed: 8:00 AM – 4:00 PM");
+    expect(requests).not.toContain("Now:");
+  });
+  it.each([own, management])("identifies the already approved future agreement when reviewing a draft ($scope)", props => {
+    const load = ready(FUTURE_ONLY);
+    const kind = props.scope === "employee" ? "REQUEST" : "SET";
+    const draft = { kind, plan: planFromUnavailable(overnight), week: "2030-10-28", note: "" } as const;
+    for (const lang of ["en", "es"] as const) {
+      const words = text(html({ ...props, lang, initial: { load, step: "review", draft } }));
+      expect(words).toContain(lang === "en" ? "Compared with the agreement starting Mon, Oct 21." : "Se compara con el acuerdo que empieza el lun, 21 oct.");
+      expect(words).not.toContain(lang === "en" ? "the agreement in effect" : "al acuerdo vigente");
+      if (props.scope === "employee") expect(words).toContain(restrictionsCopy(lang).send);
+    }
   });
   it("approving asks for the Monday it starts, offering only admissible ones, and says why", () => {
     const markup = html({ ...management, initial: { load: ready(snapshot(WAITING.document, "2030-10-28")), deciding: { requestId: OP(2), decision: "APPROVE", week: "2030-10-28", note: "" } } }), words = text(markup);
@@ -181,7 +234,8 @@ describe("management side (Owner, Manager)", () => {
     expect(markup).toContain('type="time" step="300" aria-label="Monday, range 1, from" value="08:00"');
     expect(markup).toContain('aria-label="Remove range 1 on Monday"');
     expect(markup).toContain('aria-label="Add a time range on Monday"');
-    expect(markup).toContain('aria-label="Copy Monday to other days"');
+    // English flag B11 (Nov 26, 2026): named by its visible words plus the day, as in Spanish (no label/name mismatch).
+    expect(markup).toMatch(/id="([^"]+)-copy-1"[^>]*aria-labelledby="\1-copy-1 \1-n-1"/);
     // Saturday 10 PM to 6 AM says where it ends, and Sunday says what Saturday brings into it.
     expect(words).toContain("Ends Sunday at 6:00 AM");
     expect(words).toContain("Also Saturday night until 6:00 AM");
@@ -378,7 +432,13 @@ describe("Spanish (Puerto Rico): every state renders with no English left and no
   it.each(states)("%s", (_name, props) => {
     const markup = html({ ...props, lang: "es" });
     expect(leaks(markup)).toEqual([]);
+    expect(text(markup)).not.toMatch(/\busted(?:es)?\b/i);
     expect(text(markup).trim().length).toBeGreaterThan(20);
+  });
+  it("names the Spanish copy action with its visible label and weekday", () => {
+    const markup = html({ ...own, lang: "es", initial: { load: ready(IN_EFFECT), step: "edit", draft: { kind: "REQUEST", plan, week: "2030-10-21", note: "" } } });
+    expect(markup).toMatch(/id="([^"]+)-copy-1"[^>]*aria-labelledby="\1-copy-1 \1-n-1"/);
+    expect(markup).toContain("Copiar a otros días");
   });
   it("says the main states in Spanish", () => {
     const words = text(html({ ...management, lang: "es", initial: { load: ready(IN_EFFECT) } }));

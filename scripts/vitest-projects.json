@@ -1,4 +1,5 @@
 [
+  {"name": "first-release-contracts", "config": "vitest.first-release-contracts.config.mts"},
   {
     "name": "account-recovery-integration",
     "config": "vitest.account-recovery-integration.config.mts"
@@ -172,6 +173,10 @@
     "config": "vitest.management-profile-integration.config.mts"
   },
   {
+    "name": "missed-clock-in-integration",
+    "config": "vitest.missed-clock-in-integration.config.mts"
+  },
+  {
     "name": "mobile-access-browser",
     "config": "vitest.mobile-access-browser.config.mts"
   },
@@ -296,6 +301,10 @@
     "config": "vitest.rondo-management-anthropic.config.mts"
   },
   {
+    "name": "schedule-shift-times-browser",
+    "config": "vitest.schedule-shift-times-browser.config.mts"
+  },
+  {
     "name": "six-findings",
     "config": "vitest.six-findings.config.mts"
   },
@@ -306,6 +315,10 @@
   {
     "name": "step4-local",
     "config": "vitest.step4-local.config.mts"
+  },
+  {
+    "name": "timecard-absence-check-integration",
+    "config": "vitest.timecard-absence-check-integration.config.mts"
   },
   {
     "name": "timecards-integration",
@@ -322,5 +335,17 @@
   {
     "name": "rehearsal-fixture-diagnostics",
     "config": "scripts/rehearsal/vitest.fixture-diagnostics.config.mts"
+  },
+  {
+    "name": "employee-memos",
+    "config": "vitest.employee-memos.config.mts"
+  },
+  {
+    "name": "employee-memos-browser",
+    "config": "vitest.employee-memos-browser.config.mts"
+  },
+  {
+    "name": "external-payroll-settings-browser",
+    "config": "vitest.external-payroll-settings-browser.config.mts"
   }
 ]

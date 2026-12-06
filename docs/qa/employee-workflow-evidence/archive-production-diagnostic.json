@@ -1,0 +1,1046 @@
+{
+  "sha": "f1ee4e54bd18c8c3926d70e1449d0c54f7a331b2",
+  "completedCheckpoints": 10,
+  "failedSteps": [],
+  "destinationStreamErrors": 0,
+  "serverRequestErrors": [],
+  "responseStatuses": {
+    "200": 827
+  },
+  "routeResponseStatuses": {
+    "GET /api/company-access/operational-authority": {
+      "200": 5
+    },
+    "GET /api/employee/exchange": {
+      "200": 10
+    },
+    "GET /api/employee/exchange/1e82f8b1-059a-4a22-96ff-b2d2906ed9f1": {
+      "200": 1
+    },
+    "GET /api/employee/exchange/68d7e58a-f751-4bf1-a418-3e9bc30b7dcf": {
+      "200": 1
+    },
+    "GET /api/employee/home": {
+      "200": 1
+    },
+    "GET /api/employee/hours/records/overview": {
+      "200": 1
+    },
+    "GET /api/employee/requests": {
+      "200": 3
+    },
+    "GET /api/manager/inbox-count": {
+      "200": 1
+    },
+    "GET /api/notifications": {
+      "200": 5
+    },
+    "GET /app": {
+      "200": 11
+    },
+    "GET /app/availability": {
+      "200": 2
+    },
+    "GET /app/availability/agreement": {
+      "200": 4
+    },
+    "GET /app/exchange": {
+      "200": 87
+    },
+    "GET /app/help": {
+      "200": 13
+    },
+    "GET /app/more": {
+      "200": 3
+    },
+    "GET /app/my-time": {
+      "200": 8
+    },
+    "GET /app/requests": {
+      "200": 6
+    },
+    "GET /app/requests/hub": {
+      "200": 4
+    },
+    "GET /app/schedule": {
+      "200": 14
+    },
+    "GET /login": {
+      "200": 2
+    },
+    "POST /app/exchange": {
+      "200": 1
+    },
+    "POST /login": {
+      "200": 2
+    }
+  },
+  "browserFailedRequests": [
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/support",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "POST",
+      "type": "fetch",
+      "path": "/login",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/help",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/help",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QAOWNER",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/forgot-access",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QAOWNER",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/terms",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QAOWNER",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/support",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/my-time",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/schedule",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/schedule",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/schedule",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/my-time",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/schedule",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QAOWNER",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/help",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/schedule",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QAOWNER",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/help",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QAOWNER",
+      "method": "POST",
+      "type": "fetch",
+      "path": "/login",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QAOWNER",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QAOWNER",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/help",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QAOWNER",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QAOWNER",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/help",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QAOWNER",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QAOWNER",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/help",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QAOWNER",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QAOWNER",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QAOWNER",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QAOWNER",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QAOWNER",
+      "method": "POST",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QAOWNER",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QAOWNER",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QAOWNER",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/help",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QAOWNER",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QAOWNER",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QAOWNER",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QAOWNER",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QAOWNER",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/help",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/help",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/requests",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/requests",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/availability/agreement",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/my-time",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/requests/hub",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/requests/hub",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/help",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/help",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/schedule",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/schedule",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/availability",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/schedule",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/schedule",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/schedule",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/more",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/more",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/requests",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/my-time",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/availability/agreement",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/availability/agreement",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/requests",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/my-time",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/app/exchange",
+      "message": "net::ERR_ABORTED"
+    },
+    {
+      "actor": "QA-HIST-B",
+      "method": "GET",
+      "type": "fetch",
+      "path": "/api/employee/exchange/68d7e58a-f751-4bf1-a418-3e9bc30b7dcf",
+      "message": "net::ERR_ABORTED"
+    }
+  ],
+  "browserPageErrors": [],
+  "ownedHarness": {
+    "runtime": "Next production build/start + owned PostgreSQL; substituted DB transport",
+    "closed": true,
+    "sourceVerified": true,
+    "mirrorVerified": true
+  }
+}

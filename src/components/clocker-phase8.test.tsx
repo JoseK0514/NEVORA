@@ -16,7 +16,7 @@ const help=(lang:'en'|'es',state:ClockerReviewRequest['state']='idle',id:string|
 it.each(['en','es'] as const)('shows saved-punch help as its own card in %s: the references only behind Reference, a quiet ask and Back',lang=>{
  const html=help(lang);
  // Premium pass (#8): the title names the fact, not the button's words (two references here, so the plural).
- expect(html).toContain(lang==='en'?'Your punches are kept on this tablet':'Tus marcaciones están guardadas en esta tableta');
+ expect(html).toContain(lang==='en'?'Your punches are kept on this tablet':'Tus ponches están guardados en esta tableta');
  expect(html).not.toContain(lang==='en'?'Ask your Owner to check':'Pide al dueño que lo revise');
  // Every reference sits inside the one disclosure; nothing raw in the body and no "Show N more".
  const [body,disclosure='']=html.split('<details');
@@ -34,9 +34,9 @@ it('keeps one request: its reference joins the disclosure, and the status says w
  // Premium pass (#8): once saved, the result stands in the button's place, a teal information line with no done mark.
  expect(sent).toContain('Request sent. Your Owner will see it under Clocker recovery.');expect(sent).toContain('data-tone="teal"');
  expect(sent).not.toMatch(/>(Ask Owner to check|Request sent|Ask again)<\/button>/);expect(sent).not.toContain('disabled');
- expect(help('es','saved','5f0c').replace(/<[^>]+>/g,'')).toContain('Solicitud enviada. El dueño la verá en Clocker recovery.');
- // The Owner's pages name the place "Clocker recovery" in both languages, so the Spanish sentence does too (#10).
- expect(Object.values(CLOCKER_COPY).join(' ')).not.toContain('Recuperación de Clocker');
+ expect(help('es','saved','5f0c').replace(/<[^>]+>/g,'')).toContain('Solicitud enviada. El dueño la verá en Recuperación de Clocker.');
+ // The Spanish status uses the destination name shown on the Owner’s signed-in screen.
+ expect(CLOCKER_COPY['Your Owner can find this in Clocker recovery.']).toContain('Recuperación de Clocker');
  expect(sent.split('<details')[1]).toContain('5f0c0000-aaaa-4bbb-8ccc-000000000001');expect(sent.split('<details')[0]).not.toContain('5f0c0000');
  expect(help('en','unknown','5f0c').replace(/ /g,' ')).toContain('We couldn’t confirm the request. Ask again; it won’t send twice.');
  expect(help('en','idle',null,0)).not.toContain('data-clocker-others-saved');

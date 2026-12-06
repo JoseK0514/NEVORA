@@ -1,5 +1,6 @@
 import {describe,expect,it} from '@rstest/core';
 import {adpRunColumns,canonicalPayrollExport,mappedPayrollCsv,neutralPaidProfile,neutralProfile} from './model';
+import {projectPaidPayrollExport} from './paid-time';
 import type {TimecardEntry,Period} from '../timecards/project';
 
 const period={startDate:'2026-09-21',endDate:'2026-09-27'};
@@ -23,6 +24,25 @@ describe('explicit recorded-break paid time projection',()=>{
   expect(model.rows[0]).toMatchObject({recordedNanoseconds:'30600000000000',breakNanoseconds:'2400000000000',paidNanoseconds:'28800000000000',unpaidBreakNanoseconds:'1800000000000',paidRestNanoseconds:'600000000000'});
   expect(model.rows[0].days).toEqual([{businessDate:'2026-09-22',recordedNanoseconds:'30600000000000',breakNanoseconds:'2400000000000',paidNanoseconds:'28800000000000',unpaidBreakNanoseconds:'1800000000000',paidRestNanoseconds:'600000000000'}]);
   expect(JSON.stringify(input)).toBe(before);
+ });
+ it('keeps a reviewed worked-through interval paid without counting it as rest',()=>{
+  const input=shift();
+  const model=projection([input],[classification('rest','PAID_REST'),
+   {employeeId:'E',entryId:'T',breakId:'meal',treatment:'PAID_AS_WORKED'}]);
+  const expected={paidNanoseconds:'30600000000000',unpaidBreakNanoseconds:'0',
+   paidRestNanoseconds:'600000000000',workedDuringBreakNanoseconds:'1800000000000'};
+  expect(model.rows[0]).toMatchObject(expected);
+  expect(model.rows[0].days?.[0]).toMatchObject(expected);
+  expect(model.rows[0].entries[0].breaks).toEqual(input.breaks.slice().reverse());
+ });
+ it('recomputes worked-through provenance when a fresh review changes the classification',()=>{
+  const model=projection([shift()],[classification('rest','PAID_REST'),
+   {employeeId:'E',entryId:'T',breakId:'meal',treatment:'PAID_AS_WORKED'}]);
+  const revised=projectPaidPayrollExport(model,{version:1,breakTreatments:[
+   classification('rest','PAID_REST'),classification('meal','UNPAID_RELIEVED_MEAL'),
+  ]});
+  expect(revised.rows[0].paidNanoseconds).toBe('28800000000000');
+  expect(revised.rows[0]).not.toHaveProperty('workedDuringBreakNanoseconds');
  });
  it.each([
   [],[classification('meal','UNPAID_RELIEVED_MEAL')],
@@ -91,4 +111,27 @@ describe('explicit recorded-break paid time projection',()=>{
   const legacy={...neutralProfile(),format:'ADP_RUN_GENERIC_V1' as const,dateFormat:'US' as const,hourDecimals:2,columns:adpRunColumns('FICTIONAL','W','TEST','TEST').map(c=>c.header==='Pay Hours'?{...c,source:'recordedHours' as const}:c),employeeMappings:[{employeeId:'E',providerEmployeeId:'001'}]};
   expect(()=>mappedPayrollCsv(raw,legacy)).toThrow(/review/i);
  });
+});
+
+it('uses the frozen midnight for each business day and classifies breaks in the extended last day',()=>{
+ const timeZone='America/Puerto_Rico',closing='America/Los_Angeles';
+ const period={startDate:'2026-11-13',endDate:'2026-11-15'};
+ const periodBoundaries=[
+  {date:'2026-11-13',timeZone,at:'2026-11-13T04:00:00Z'},
+  {date:'2026-11-14',timeZone:closing,at:'2026-11-14T08:00:00Z'},
+  {date:'2026-11-15',timeZone:closing,at:'2026-11-15T08:00:00Z'},
+  {date:'2026-11-16',timeZone:closing,at:'2026-11-16T08:00:00Z'},
+ ];
+ const source={...period,timeZone,periodEndTimeZone:closing,periodBoundaries,employeeId:'E',employeeName:'Fictional employee',pendingCorrections:0,corrections:[],entries:[
+  entry('2026-11-14T07:30:00Z','2026-11-14T09:00:00Z'),
+  {...entry('2026-11-16T07:00:00Z','2026-11-16T09:00:00Z',[{id:'meal',startAt:'2026-11-16T07:45:00Z',endAt:'2026-11-16T08:15:00Z'}]),id:'last'},
+ ]};
+ const hash='a'.repeat(32),date='2026-12-01T00:00:00Z';
+ const card={source,sourceHash:hash,revision:1,state:'FINALIZED',history:[{operationId:'11111111-1111-4111-8111-111111111111',revision:1,action:'FINALIZE',occurredAt:date,actorName:'Owner',note:null,sourceHash:hash,snapshot:source}]};
+ const model=canonicalPayrollExport('workspace',date,period,[card],['E'],undefined,{version:1,breakTreatments:[{employeeId:'E',entryId:'last',breakId:'meal',treatment:'UNPAID_RELIEVED_MEAL'}]});
+ expect(model.rows[0]).toMatchObject({recordedNanoseconds:'9000000000000',paidNanoseconds:'8100000000000',breakNanoseconds:'900000000000',periodEndTimeZone:closing});
+ expect(model.rows[0].days?.map(day=>[day.businessDate,day.paidNanoseconds])).toEqual([
+  ['2026-11-13','1800000000000'],['2026-11-14','3600000000000'],['2026-11-15','2700000000000'],
+ ]);
+ expect(projectPaidPayrollExport(model,model.paidTime)).toEqual(model);
 });

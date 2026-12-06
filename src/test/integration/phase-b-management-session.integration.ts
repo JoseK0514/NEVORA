@@ -20,7 +20,8 @@ import * as actions from '../../app/app/settings/actions';
 import { createShiftAction, setAvailabilityDeadlineAction } from '../../app/app/schedule/actions';
 import type { GenerationSource } from '../../lib/data/generation-guards';
 
-const businessMutation = (statements: readonly SqlStatement[]) => statements.some(statement => /^\s*(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\b/.test(statement.text));
+// A guarded business write can also appear on its own line inside a CTE.
+const businessMutation = (statements: readonly SqlStatement[]) => statements.some(statement => /^\s*(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\b/m.test(statement.text));
 
 const cases = [
   { key: 'createLocation', action: actions.createLocationAction, form: { name: 'Revoked Location', shortName: 'Revoked', clockerKey: 'revoked-location' }, sql: "SELECT id FROM locations WHERE clocker_key='revoked-location'" },
@@ -42,7 +43,9 @@ it.each(cases)('actual $key action rejects a session revoked after entry authori
       ? (await db.executor.query<{ updatedAt: string }>({ text: "SELECT updated_at::text AS \"updatedAt\" FROM locations WHERE id='loc-1'", values: [] }))[0].updatedAt
       : test.key === 'updatePosition'
         ? (await db.executor.query<{ updatedAt: string }>({ text: "SELECT updated_at::text AS \"updatedAt\" FROM positions WHERE id='p1'", values: [] }))[0].updatedAt
-        : undefined;
+        : test.key === 'saveWorkspace'
+          ? (await db.executor.query<{ updatedAt: string }>({ text: 'SELECT updated_at::text AS "updatedAt" FROM workspaces WHERE singleton=true', values: [] }))[0].updatedAt
+          : undefined;
     let revoked = false, mutationAttempts = 0, sqlDenial: unknown;
     context.executor = { query: db.executor.query, transaction: async (statements, signal) => {
       const mutation = businessMutation(statements);

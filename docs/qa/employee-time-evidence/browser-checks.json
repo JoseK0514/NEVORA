@@ -1,0 +1,39 @@
+{
+  "sha": "f1ee4e54bd18c8c3926d70e1449d0c54f7a331b2",
+  "mode": "receipt",
+  "checks": [
+    {
+      "step": "Employee sees two hours and 15 minutes of break in Monday week",
+      "text": "This week · Nov 23–29\nIn progress\nMON\n23\nMonday, November 23,\n12:00 AM – 2:00 AM\n15 min break\n2 h\n2 h\nFix a missed punch\n\nHours include breaks. View timecard with approved corrections",
+      "viewport": 390
+    },
+    {
+      "step": "The selected timecard returned to Employee Home"
+    },
+    {
+      "step": "Home day chart and keyboard timecard link preserve the employee and the Monday–Sunday period",
+      "monday": "2026-11-23",
+      "end": "2026-11-29"
+    },
+    {
+      "step": "Employee submitted a correction for 2:15 AM and reopened its exact receipt",
+      "id": "34a3fc30-1c58-4781-996c-7a7a9905ad78"
+    },
+    {
+      "step": "Owner found the pending correction in Requests, approved it, and the row left the queue",
+      "id": "34a3fc30-1c58-4781-996c-7a7a9905ad78",
+      "viewport": 1440
+    },
+    {
+      "step": "Current approval displays as the effective time without a stale warning; read action sits inside the card gutter."
+    },
+    {
+      "step": "Employee followed Requests to Decided corrections, opened the exact approved record and marked revision 2 as read. Reload preserved its one receipt."
+    },
+    {
+      "step": "Employee reopened Approved history and confirmed 2 h 15 on the adjusted timecard. Owner saw the same 2 h 15 with 15 min of breaks. Original clock-out was 2 AM.",
+      "employee": "EMPLOYEE",
+      "reviewer": "OWNER"
+    }
+  ]
+}

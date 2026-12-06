@@ -66,7 +66,7 @@ export async function listLocationStaffingSettings(): Promise<LocationStaffingSe
   });
 }
 
-export async function listEmployeeHourTargets(): Promise<EmployeeHourTarget[]> {
+export async function listEmployeeHourTargets(employeeId?: string): Promise<EmployeeHourTarget[]> {
   const sql = applicationSql();
   const rows = queryRows(
     await sql.query(
@@ -82,7 +82,7 @@ export async function listEmployeeHourTargets(): Promise<EmployeeHourTarget[]> {
        FROM employees e
        LEFT JOIN employee_scheduling_settings s
          ON s.employee_id = e.id
-       WHERE e.active = true
+       WHERE e.active = true ${employeeId ? "AND e.id = $1" : ""}
        ORDER BY
          CASE e.role
            WHEN 'OWNER' THEN 1
@@ -92,6 +92,7 @@ export async function listEmployeeHourTargets(): Promise<EmployeeHourTarget[]> {
          END,
          e.first_name,
          e.last_name`,
+      employeeId ? [employeeId] : [],
     ),
   );
 
@@ -113,23 +114,31 @@ export async function listEmployeeHourTargets(): Promise<EmployeeHourTarget[]> {
   });
 }
 
-type StaffingInput = { locationId: string; minimumStaffPerShift: number; requiresDesignatedLead: boolean };
-type HourTargetInput = { employeeId: string; targetWeeklyHours?: number; maximumWeeklyHours: number };
+type StaffingInput = { locationId: string; minimumStaffPerShift: number; requiresDesignatedLead: boolean; only?: "minimum" | "lead" };
+type HourTargetInput = { employeeId: string; targetWeeklyHours?: number; maximumWeeklyHours: number; only?: "target" | "maximum" };
 
 function staffingWriteStatements(settings: readonly StaffingInput[]): SqlStatement[] {
   return [...settings].sort((a, b) => a.locationId.localeCompare(b.locationId)).map(setting => ({
     text: `INSERT INTO location_staffing_settings(location_id,minimum_staff_per_shift,requires_designated_lead,updated_at)
       VALUES($1,$2,$3,now()) ON CONFLICT(location_id) DO UPDATE SET
-      minimum_staff_per_shift=EXCLUDED.minimum_staff_per_shift,requires_designated_lead=EXCLUDED.requires_designated_lead,updated_at=now()`,
-    values: [setting.locationId, setting.minimumStaffPerShift, setting.requiresDesignatedLead],
+      minimum_staff_per_shift=CASE WHEN $4 THEN EXCLUDED.minimum_staff_per_shift ELSE location_staffing_settings.minimum_staff_per_shift END,
+      requires_designated_lead=CASE WHEN $5 THEN EXCLUDED.requires_designated_lead ELSE location_staffing_settings.requires_designated_lead END,
+      updated_at=now()
+      WHERE ($4 AND location_staffing_settings.minimum_staff_per_shift IS DISTINCT FROM EXCLUDED.minimum_staff_per_shift)
+         OR ($5 AND location_staffing_settings.requires_designated_lead IS DISTINCT FROM EXCLUDED.requires_designated_lead)`,
+    values: [setting.locationId, setting.minimumStaffPerShift, setting.requiresDesignatedLead, setting.only !== "lead", setting.only !== "minimum"],
   }));
 }
 function hourTargetWriteStatements(targets: readonly HourTargetInput[]): SqlStatement[] {
   return [...targets].sort((a, b) => a.employeeId.localeCompare(b.employeeId)).map(target => ({
     text: `INSERT INTO employee_scheduling_settings(employee_id,target_weekly_hours,maximum_weekly_hours,updated_at)
       VALUES($1,$2,$3,now()) ON CONFLICT(employee_id) DO UPDATE SET
-      target_weekly_hours=EXCLUDED.target_weekly_hours,maximum_weekly_hours=EXCLUDED.maximum_weekly_hours,updated_at=now()`,
-    values: [target.employeeId, target.targetWeeklyHours ?? null, target.maximumWeeklyHours],
+      target_weekly_hours=CASE WHEN $4 THEN EXCLUDED.target_weekly_hours ELSE employee_scheduling_settings.target_weekly_hours END,
+      maximum_weekly_hours=CASE WHEN $5 THEN EXCLUDED.maximum_weekly_hours ELSE employee_scheduling_settings.maximum_weekly_hours END,
+      updated_at=now()
+      WHERE ($4 AND employee_scheduling_settings.target_weekly_hours IS DISTINCT FROM EXCLUDED.target_weekly_hours)
+         OR ($5 AND employee_scheduling_settings.maximum_weekly_hours IS DISTINCT FROM EXCLUDED.maximum_weekly_hours)`,
+    values: [target.employeeId, target.targetWeeklyHours ?? null, target.maximumWeeklyHours, target.only !== "maximum", target.only !== "target"],
   }));
 }
 
@@ -348,6 +357,74 @@ export async function deleteCoverageWindow(windowId: string, proof: SessionMutat
   const index = statements.findIndex(s => s.text.startsWith('DELETE FROM location_coverage_windows'));
   const result = await mutationTransaction(executor,statements);
   return Boolean(result[index]?.[0]);
+}
+
+/** Shift times (Jose, Nov 29, 2026): one shift time at one location (start, end, people) on the chosen weekdays, saved
+ * as the same per-day coverage windows in one transaction under the same company authority as createCoverageWindow.
+ * Editing (`previous`) keeps each kept day's row and its position requirements, removes unchosen days and adds new
+ * ones; `days: []` with `previous` removes the shift time. A time that already exists on a chosen day is updated, not
+ * duplicated; moving onto another shift time's exact hours on the same day is refused by the window's unique key. */
+export type ShiftTimeInput = {
+  previous?: { startTime: string; endTime: string } | null;
+  startTime: string; endTime: string; minimumStaff: number; days: number[];
+};
+
+export async function saveShiftTime(
+  input: ShiftTimeInput & { locationId: string; actorEmployeeId: string; proof: SessionMutationProof },
+  executor?: SqlExecutor,
+) {
+  return saveShiftTimes({ ...input, shifts: [input] }, executor);
+}
+
+/** Copy the reviewed shift times atomically. A retry of the same times updates the same daily rows. */
+export async function saveShiftTimes(
+  input: { locationId: string; shifts: ShiftTimeInput[]; actorEmployeeId: string; proof: SessionMutationProof },
+  executor?: SqlExecutor,
+) {
+  assertManagementProof(input.proof, input.actorEmployeeId);
+  if (!Array.isArray(input.shifts) || !input.shifts.length || input.shifts.length > 200)
+    throw new Error("Enter a valid coverage period and staffing minimum.");
+  const writes = input.shifts.flatMap(shift => shiftTimeWrites(input.locationId, shift));
+  const sql = executor ?? neonNotificationExecutor();
+  const { workspace } = await assertOperationalAccess(input.proof, { kind: 'COMPANY' }, sql);
+  await mutationTransaction(sql, [
+    ...workspaceReadGuard(workspace),
+    { text: 'SELECT id FROM employees WHERE id=$1 ORDER BY id FOR SHARE', values: [input.actorEmployeeId] },
+    { text: 'SELECT id FROM locations WHERE id=$1 ORDER BY id FOR UPDATE', values: [input.locationId] },
+    { text: "SELECT (CASE WHEN EXISTS(SELECT 1 FROM locations WHERE id=$1 AND workspace_id=$2 AND active=true) THEN '1' ELSE 'coverage_location_invalid' END)::integer",
+      values: [input.locationId, workspace.id] },
+    { text: 'SELECT id FROM location_coverage_windows WHERE location_id=$1 ORDER BY id FOR UPDATE', values: [input.locationId] },
+    ...operationalScopeStatements(input.proof, workspace, { kind: 'COMPANY' }),
+    ...writes,
+    ...operationalScopeStatements(input.proof, workspace, { kind: 'COMPANY' }),
+  ]);
+}
+
+function shiftTimeWrites(locationId: string, input: ShiftTimeInput): SqlStatement[] {
+  const days = [...new Set(input.days)].sort((a, b) => a - b);
+  const period = (start: string, end: string) => /^\d{2}:\d{2}$/.test(start) && /^\d{2}:\d{2}$/.test(end) && timeMinutes(start) < timeMinutes(end, true);
+  if (days.some(day => !Number.isInteger(day) || day < 0 || day > 6) || (!days.length && !input.previous) ||
+    !period(input.startTime, input.endTime) || (input.previous && !period(input.previous.startTime, input.previous.endTime)) ||
+    !Number.isInteger(input.minimumStaff) || input.minimumStaff < 1 || input.minimumStaff > 100)
+    throw new Error("Enter a valid coverage period and staffing minimum.");
+  const prev = input.previous ?? null;
+  const writes: SqlStatement[] = [];
+  if (prev) {
+    writes.push({ text: 'DELETE FROM location_coverage_windows WHERE location_id=$1 AND start_time=$2 AND end_time=$3 AND NOT (day_of_week = ANY($4::smallint[]))',
+      values: [locationId, prev.startTime, prev.endTime, days] });
+    if (prev.startTime !== input.startTime || prev.endTime !== input.endTime)
+      writes.push({ text: 'UPDATE location_coverage_windows SET start_time=$4, end_time=$5, updated_at=now() WHERE location_id=$1 AND start_time=$2 AND end_time=$3',
+        values: [locationId, prev.startTime, prev.endTime, input.startTime, input.endTime] });
+  }
+  if (days.length) {
+    writes.push({ text: 'UPDATE location_coverage_windows SET minimum_staff=$4, updated_at=now() WHERE location_id=$1 AND start_time=$2 AND end_time=$3 AND day_of_week = ANY($5::smallint[])',
+      values: [locationId, input.startTime, input.endTime, input.minimumStaff, days] });
+    writes.push({ text: `INSERT INTO location_coverage_windows(id,location_id,day_of_week,start_time,end_time,minimum_staff)
+      SELECT $6||'-'||d, $1, d, $2, $3, $4 FROM unnest($5::smallint[]) AS d
+      WHERE NOT EXISTS (SELECT 1 FROM location_coverage_windows w WHERE w.location_id=$1 AND w.day_of_week=d AND w.start_time=$2 AND w.end_time=$3)`,
+      values: [locationId, input.startTime, input.endTime, input.minimumStaff, days, randomUUID()] });
+  }
+  return writes;
 }
 
 /** Replace the full requirement set; an inactive position can remain only with its already-held unchanged quantity. */

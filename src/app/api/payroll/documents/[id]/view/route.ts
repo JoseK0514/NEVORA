@@ -24,8 +24,7 @@ export async function GET(
         401,
       );
     role = session.role;
-    // Same rule as the download route: with Pay statements turned off, employees can't open them by URL either.
-    if (["EMPLOYEE", "LEAD"].includes(session.role) && !(await moduleEnabled("payStatements")))
+    if (!(await moduleEnabled("payStatements")))
       return navigationFailure(request, "unavailable", role) ?? json({ error: "MODULE_OFF", message: "Pay statements are turned off." }, 404);
     const d = await document(
       await requireSessionMutationProof(),

@@ -1,10 +1,13 @@
 'use client';
+import {markNotificationRead} from '@/lib/notification-read-client';
+import { offlineListener, visibleWindowBlur } from '@/lib/offline-hold';
 import {timeZoneLabel} from '../lib/time-zone-label';
 import {ArrowClockwiseIcon} from '@phosphor-icons/react/dist/ssr/ArrowClockwise';
 import Link from 'next/link';
 import {useEffect,useRef,useState} from 'react';
 import {createPrivateSnapshotController,type PrivatePanelState} from '../lib/private-snapshot-client';
 import {parseEmployeeView,type EmployeeViewKind,type EmployeeViewSnapshot} from '../lib/employee-view';
+import {shareNotificationRead} from '../lib/notification-read-share';
 import {NotificationInbox} from './notification-inbox';
 import {NotificationInboxSignature} from './notification-inbox-signature';
 import {EmployeeProfileDetails} from './employee-profile-details';
@@ -53,18 +56,24 @@ export function useEmployeeAccountRead(kind:EmployeeViewKind,authority:string,en
   // A short snapshot may reflect a source deadline, not lost session access.
   // Notifications can take several seconds to read. Give renewal a fixed head start
   // while keeping the original snapshot's expiry. Only a server refusal denies.
-  const controller=createPrivateSnapshotController<EmployeeViewSnapshot>(setState,async signal=>{
+  // Review Dec 2, 2026 (finding 21): the Notifications page shares this read with the header bell, which follows it
+  // instead of asking for the same list on its own (notification-read-share.ts).
+  const share=kind==='notifications'&&endpoint==='/api/notifications'?shareNotificationRead(authority,()=>control.current?.refresh()):undefined;
+  const changed=(next:PrivatePanelState<EmployeeViewSnapshot>)=>{setState(next);share?.publish(next);};
+  const controller=createPrivateSnapshotController<EmployeeViewSnapshot>(changed,async signal=>{
    const response=await fetch(endpoint ?? `/api/employee/${kind}`,{cache:'no-store',credentials:'same-origin',redirect:'error',signal,headers:{Accept:'application/json','X-Nevora-Employee-View':authority}});
    if(response.status===401||response.status===403){
     // Denial needs no response body. Release the fetch before its controller
     // completes; a failed cancellation must never turn denial into a retry.
     void response.body?.cancel().catch(()=>undefined);
+    share?.denied(response.status===401);
     return {state:'unavailable',reason:'access_denied'};
    }
    if(!response.ok)throw Error('View unavailable');return response.json();
   },value=>parseEmployeeView(value,kind),reason=>({state:'unavailable',reason}),()=> 'read_failed',kind==='notifications'?{safetyMarginMs:6000}:undefined);
   control.current=controller;let mounted=true,ending=false;
-  const pause=()=>controller.pause();
+  share?.publish({snapshot:null,paused:false,refreshing:true});
+  const pause=(event?:Event)=>{if(!visibleWindowBlur(event))controller.pause();};
   const signout=()=>{ending=true;controller.pause();};
   // Clear before every re-entry. Old replies are generation-fenced by the
   // shared controller, including browsers that finish an aborted fetch.
@@ -72,10 +81,14 @@ export function useEmployeeAccountRead(kind:EmployeeViewKind,authority:string,en
   document.addEventListener('visibilitychange',sync);
   window.addEventListener('nevora:signout',signout);
   if(kind==='notifications')window.addEventListener('nevora:notifications-changed',sync);
-  for(const event of ['blur','pagehide','offline'])window.addEventListener(event,pause);
-  for(const event of ['focus','pageshow','online','storage'])window.addEventListener(event,sync);
+  // Employee Profile fixes (Dec 1, 2026): losing the connection holds what was loaded, read-only, within its server
+  // validity (as Requests and Home do); stepping away still clears it.
+  const offline=offlineListener({pause:()=>controller.pause(),hold:()=>controller.hold()});
+  for(const event of ['blur','pagehide'])window.addEventListener(event,pause);
+  window.addEventListener('offline',offline);
+  for(const event of ['pageshow','online','storage'])window.addEventListener(event,sync);
   void Promise.resolve().then(()=>{if(mounted)sync();});
-  return ()=>{mounted=false;controller.stop();control.current=null;document.removeEventListener('visibilitychange',sync);window.removeEventListener('nevora:signout',signout);if(kind==='notifications')window.removeEventListener('nevora:notifications-changed',sync);for(const event of ['blur','pagehide','offline'])window.removeEventListener(event,pause);for(const event of ['focus','pageshow','online','storage'])window.removeEventListener(event,sync);};
+  return ()=>{mounted=false;controller.stop();control.current=null;share?.withdraw();document.removeEventListener('visibilitychange',sync);window.removeEventListener('nevora:signout',signout);if(kind==='notifications')window.removeEventListener('nevora:notifications-changed',sync);for(const event of ['blur','pagehide'])window.removeEventListener(event,pause);window.removeEventListener('offline',offline);for(const event of ['pageshow','online','storage'])window.removeEventListener(event,sync);};
  },[authority,kind,endpoint]);
  return {state,refresh:()=>control.current?.refresh()};
 }
@@ -86,7 +99,6 @@ export function EmployeeAccountPanel({kind,authority,notificationsEnabled=false,
  signature?:boolean}){
  const {state,refresh}=useEmployeeAccountRead(kind,authority,endpoint);
  return <EmployeeAccountView kind={kind} state={state} onRetry={refresh} notificationsEnabled={notificationsEnabled} signature={signature} quiet={quiet} employeeMobile={employeeMobile} corp={corp} onMarkRead={markReadAllowed?async id=>{
- const response=await fetch('/api/notifications/read',{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(8000),headers:{'Content-Type':'application/json','X-Nevora-Notification-Read':'1','X-Nevora-Employee-View':authority},body:JSON.stringify({notificationId:id})});
- if(!response.ok)throw Error('Read not confirmed');refresh();window.dispatchEvent(new Event('nevora:notifications-changed'));
+ await markNotificationRead(authority,id);refresh();
  }:undefined}/>;
 }

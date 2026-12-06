@@ -38,8 +38,9 @@ describe('policies', () => {
   it('lists policies with what they mean, on or off, and adds what is missing', () => {
     const html = renderToStaticMarkup(<PoliciesScreen initial={{ load: { state: 'ready', policies: [vacation, sick] } }} />);
     expect(html).toContain('Time off policies');
-    expect(html).toContain('8 h a day · earns 4 h 37 min per 100 h worked · carries over up to 120 h');
-    expect(html).toContain('not earned from hours worked · no carryover');
+    expect(html).toContain('8 h a day · company rate of 4 h 37 min per 100 h worked · company carryover limit of 120 h');
+    expect(html).toContain('no company accrual rate · no company carryover allowance');
+    expect(html).toContain('Reviewed timecards and sick carryover use separate rules.');
     expect(html.indexOf('>On<')).toBeLessThan(html.indexOf('>Off<'));
     expect(html).toContain('Add another policy');
     expect(html).not.toContain('Add Vacation');
@@ -48,14 +49,25 @@ describe('policies', () => {
     const html = renderToStaticMarkup(<PoliciesScreen initial={{ load: { state: 'ready', policies: [] } }} />);
     expect(html).toContain('No time off policies yet'); expect(html).toContain('Add Vacation'); expect(html).toContain('Add Sick');
     const es = renderToStaticMarkup(<PoliciesScreen lang="es" initial={{ load: { state: 'ready', policies: [vacation] } }} />);
-    expect(es).toContain('Políticas de tiempo libre'); expect(es).toContain('8 h al día'); expect(es).toContain('lang="es"');
+    expect(es).toContain('Políticas de días libres'); expect(es).toContain('8 h al día'); expect(es).toContain('lang="es"');
   });
   it('edits with every field, the code fixed after creation, and an unconfirmed save kept', () => {
     const html = renderToStaticMarkup(<PoliciesScreen initial={{ load: { state: 'ready', policies: [vacation] }, draft: policyDraft(vacation, 'OTHER', t) }} />);
     for (const text of ['Edit policy', 'Hours in a full day', 'Hours earned per 100 hours worked', 'Most hours carried into a new year', 'People can use it', 'role="switch"']) expect(html, text).toContain(text);
     expect(html).toMatch(/id="pto-code"[^>]*disabled=""/);
     const command = { kind: 'PTO_POLICY' as const, operationId: '00000000-0000-4000-8000-000000000001', code: 'VACATION', label: 'Vacation', enabled: true, fullDayMinutes: 480, earnedMinutesPer100Hours: 0, carryoverCapMinutes: 0, expectedRevision: 2 };
-    expect(renderToStaticMarkup(<PoliciesScreen initial={{ load: { state: 'ready', policies: [vacation] }, draft: policyDraft(vacation, 'OTHER', t), custody: { command, status: 'unknown' } }} />)).toContain('Check again');
+    const unknown = renderToStaticMarkup(<PoliciesScreen initial={{ load: { state: 'ready', policies: [vacation] }, draft: policyDraft(vacation, 'OTHER', t), custody: { command, status: 'unknown' } }} />);
+    expect(unknown).toContain('Check again');
+    expect(unknown).toMatch(/id="pto-rate"[^>]*disabled=""/);
+    expect(unknown).toMatch(/<input id="pto-enabled"[^>]*role="switch"[^>]*disabled=""/);
+
+  });
+  it('explains calendar-day charging without promising automatic accrual', () => {
+    for (const lang of ['en', 'es'] as const) {
+      const html = renderToStaticMarkup(<PoliciesScreen lang={lang} initial={{ load: { state: 'ready', policies: [vacation] }, draft: policyDraft(vacation, 'OTHER', ptoCopy(lang)) }} />);
+      expect(html).toContain(lang === 'en' ? 'including weekends and holidays' : 'incluidos fines de semana y feriados');
+      expect(html).toContain(lang === 'en' ? 'Existing requests keep their recorded charge' : 'Las solicitudes existentes conservan el descuento registrado');
+    }
   });
   it('has loading, failed and closed states', () => {
     expect(renderToStaticMarkup(<PoliciesScreen initial={{ load: { state: 'loading' } }} />)).toContain('aria-busy="true"');
@@ -85,6 +97,15 @@ describe('balance', () => {
     expect(entryDetail(account.entries[2], t, base.actors, base.actorId)).toBe('Nov 1, 2026 · by Jose Natal');
     const html = renderToStaticMarkup(<AccountScreen {...base} initial={{ load: ready }} />);
     for (const text of ['Time off balance', 'Ana Torres', '32 h', 'Earned · Vacation', '+4 h', 'Time off approved · Vacation', '−8 h', 'Opening balance · Vacation', 'Balance from paper records', 'Adjust balance']) expect(html, text).toContain(text);
+  });
+  it('labels the preserved request return distinctly from the employee profile in both languages', () => {
+    const backHref = '/app/requests?tab=pending&requestId=request-42&from=requests&filter=all';
+    for (const lang of ['en', 'es'] as const) {
+      const html = renderToStaticMarkup(<AccountScreen {...base} lang={lang} backHref={backHref} backLabel={ptoCopy(lang).backToRequest} initial={{ load: ready }} />);
+      expect(html).toContain(lang === 'en' ? 'Back to request' : 'Volver a la solicitud');
+      expect(html).toContain('requestId=request-42');
+      expect(html).toContain('id="pto-balances"');
+    }
   });
   it('validates an adjustment and refuses a negative balance before sending', () => {
     const d = { code: 'VACATION', mode: 'remove' as const, amount: '40', date: '2026-11-20', note: 'Payout' };

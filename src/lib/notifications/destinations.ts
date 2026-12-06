@@ -1,3 +1,5 @@
+import {isEmployeeActivityMonth} from '../employee-activity-month';
+import {isTrackedShiftHistory} from '../employee-exchange-navigation';
 import {parseCoverageRepairLocator,coverageRepairUrl} from '../scheduling/coverage-repair';
 import type { SourceSnapshot, RecipientAccess } from './types';
 import { diffPublishedShifts, type PublishedShiftSnapshot } from '../assistance/publication-diff';
@@ -12,11 +14,12 @@ export function canAccessPublishedAssignment(recipient: RecipientAccess, shift: 
 }
 const ROUTE_PARAMS: Record<string, readonly string[]> = {
   '/app': [],
+  '/app/inbox': [],
   '/app/billing': [],
   '/app/account/delete': [],
   '/app/payroll': [],
   '/app/my-pay': ['statement'], '/app/schedule': ['week','employeeId'], '/app/availability': ['week','employeeId'],
-  '/app/requests': ['tab','requestId'], '/app/exchange': ['tab','requestId'],
+  '/app/requests': ['tab','requestId'], '/app/exchange': ['tab','requestId','month','from'],
   '/app/schedule/coverage': ['week','date','locationId','start','end','lead','repair','positionId','refresh'],
   '/app/notifications/open': ['notificationId'],
 };
@@ -51,9 +54,11 @@ export function safeReturnTo(candidate: string | undefined): string | null {
     else if (key === 'repair') { /* Validated as a bounded canonical locator below. */ }
     else if (key === 'refresh') { if (value !== '1') return null; }
     else if (key === 'lead') { if (value !== '1') return null; }
+    else if (key === 'from') { if (!isTrackedShiftHistory(url.searchParams.get('tab'),value)) return null; }
+    else if (key === 'month') { if (url.searchParams.get('tab') !== 'requests' || !isEmployeeActivityMonth(value)) return null; }
     else if (key === 'statement') { if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value)) return null; }
     else if (key === 'tab') {
-      if (!(rawPath === '/app/requests' ? ['new','my','team','pending','approved','declined'] : ['available','requests','my','history','pending','coverage','activity']).includes(value)) return null;
+      if (!(rawPath === '/app/requests' ? ['new','my','team','pending','approved','declined','closed'] : ['available','requests','my','history','pending','coverage','activity']).includes(value)) return null;
     } else if (!safeId(value)) return null;
   }
   if (rawPath === '/app/schedule/coverage') {
@@ -132,13 +137,18 @@ export function destinationForSource(source: SourceSnapshot, recipient: Recipien
       return isSelfServiceRecipient(recipient) && source.recipientIds.includes(recipient.employeeId) ? safeReturnTo('/app/updates/'+source.source.id) : null;
     case 'SELF_TEST':
       return source.employeeId === recipient.employeeId ? '/app' : null;
+    case 'MISSED_CLOCK_IN':
+      // Things to do, where the person's not-clocked-in row opens their panel. Owners and Managers only.
+      return isReviewRole(recipient) ? safeReturnTo('/app/inbox') : null;
   }
 }
 
-/** Append only a derived fragment after the existing route/query validation. */
+/** Append only a derived fragment after the existing route/query validation. Things to do opens on its
+ * "Not clocked in" card, as Home's link does (finding 50). */
 export function withRequestFragment(candidate: string): string | null {
   const safe = safeReturnTo(candidate);
   if (!safe) return null;
+  if (safe === '/app/inbox') return '/app/inbox#todo-not-clocked-in';
   const url = new URL(safe, 'https://fuel.invalid');
   const id = url.searchParams.get('requestId');
   return id && ['/app/requests', '/app/exchange'].includes(url.pathname) ? `${safe}#request-${encodeURIComponent(id)}` : safe;

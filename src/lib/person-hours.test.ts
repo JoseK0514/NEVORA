@@ -16,3 +16,9 @@ it('uses effective elapsed week clipping including breaks and excludes other loc
  expect(projectPersonHours(source,['a']).workedWeekMinutes).toBe(60);
  expect(projectPersonHours(source,null).workedWeekMinutes).toBe(120);
 });
+
+it('distinguishes unpublished schedules from unavailable publication history without inventing zero',()=>{
+ expect(projectPersonHours({...base,scheduledComplete:false,scheduledPublished:false},null)).toMatchObject({scheduleState:'unpublished',scheduledWeekMinutes:null});
+ expect(projectPersonHours({...base,scheduledComplete:false,scheduledPublished:true},null)).toMatchObject({scheduleState:'incomplete',scheduledWeekMinutes:null});
+ expect(projectPersonHours(base,null)).toMatchObject({scheduleState:'complete',scheduledWeekMinutes:600});
+});

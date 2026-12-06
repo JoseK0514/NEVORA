@@ -2,8 +2,7 @@ import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, rs } from '@rstest/core';
 import { withoutB } from "./owner-b/test-support";
-import { ManagerDashboard, homeWeek } from "./manager-dashboard";
-import { WeekSummary } from "./clean/week-summary";
+import { ManagerDashboard, homeDateLabel } from "./manager-dashboard";
 rs.mock("next/link", () => ({ default: ({href,children,...props}: ComponentProps<"a">) => createElement("a",{href,...props},children) }));
 
 
@@ -11,6 +10,14 @@ rs.mock("next/link", () => ({ default: ({href,children,...props}: ComponentProps
 const dashboardProps: ComponentProps<typeof ManagerDashboard> = {
     workspaceName:"Northside Services",timeZone:"America/Puerto_Rico",firstName:"Alex",weekStart:"2026-09-28",weekLabel:"Sep 28 – Oct 4",previousWeek:"2026-09-21",nextWeek:"2026-10-05",view:"overview",readyLocationCount:0,totalLocations:2,availabilitySubmitted:2,availabilityEligible:3,activeEmployees:10,unavailableAllWeek:0,coverageIssueCount:0,coverageConfigured:true,pendingRequestCount:7,managerActions:[],locations:[],days:[],hours:[],latestRevision:null,
 };
+
+it("shows the full Spanish Owner Home date in the workplace time zone", () => {
+  const timeZone = "America/Puerto_Rico";
+  const evening = new Date("2026-11-25T02:00:00Z");
+  expect(homeDateLabel(timeZone, "es", evening)).toBe("Martes, 24 Noviembre");
+  expect(homeDateLabel(timeZone, "en", evening)).toBe("Tuesday, November 24");
+  expect(homeDateLabel(timeZone, "es", new Date("2026-11-25T04:00:00Z"))).toBe("Miércoles, 25 Noviembre");
+});
 
 it("loads the current Action Center without exposing unverified server-provided request names or counts", () => {
   const props: ComponentProps<typeof ManagerDashboard> = {
@@ -35,30 +42,6 @@ it("loads the current Action Center without exposing unverified server-provided 
 
 
 
-it("summarizes the selected planning week and counts only explicitly published schedules", () => {
-  // The summary moved from Home to Schedule (clean Manager v3); it is built from the same dashboard read.
-  const html = renderToStaticMarkup(<WeekSummary week={homeWeek({...dashboardProps,
-    readyLocationCount: 3,
-    days: [
-      {date:"2026-09-28",weekday:"Mon",day:"28",shiftCount:3,gapCount:0},
-      {date:"2026-09-29",weekday:"Tue",day:"29",shiftCount:4,gapCount:0},
-    ],
-    locations: [
-      {locationId:"published",locationName:"North",state:"PUBLISHED",scheduleStatus:"PUBLISHED",totalBlocks:1,coveredBlocks:1,uncoveredBlocks:0},
-      {locationId:"draft",locationName:"South",state:"READY",scheduleStatus:"DRAFT",totalBlocks:1,coveredBlocks:1,uncoveredBlocks:0},
-      {locationId:"unspecified",locationName:"West",state:"PUBLISHED",totalBlocks:1,coveredBlocks:1,uncoveredBlocks:0},
-    ],
-  })} />);
-  const week = (html.split('id="home-week"')[1] ?? '').replace(/\u00a0/g, ' ');
-  expect(week).toContain('7 shifts planned, drafts included');
-  // O2: the denominator is the people asked for availability, not every active role.
-  expect(week).toContain('>2 of 3 people<');
-  expect(week).toContain('Employees and leads only');
-  expect(week).not.toContain('of 10');
-  // Only an explicit PUBLISHED status counts; the others are named as drafts.
-  expect(week).toContain('1 of 3 locations');
-  expect(week).toContain('2 locations aren’t published yet.');
-});
 
 it("offers Home's own views only; Schedule and Requests live in one place each (R1)", () => {
   // The views' pills are on the display-only composition (Hours this week and Activity are kit pages when live).
@@ -77,4 +60,50 @@ it("shows Hours this week on the kit with each person's hours against their targ
   expect(html).toContain('Hours this week');
   expect(html).toContain('href="/app/schedule/settings"');
   expect(html).not.toContain('class="nv-avatar');
+});
+
+it('shows confirmation status for published staff in the selected location and returns there from an employee', () => {
+  const roster = '/app/schedule?week=2026-09-28&location=west&day=2026-09-30&by=person';
+  const confirmations = [
+    {employeeId: 'a', name: 'Avery', confirmed: true, shifts: [{locationId: 'east', shiftId: 'first'}]},
+    {employeeId: 'b', name: 'Blair', confirmed: false, shifts: [{locationId: 'west', shiftId: 'second'}]},
+    {employeeId: 'c', name: 'Casey', confirmed: true, shifts: [{locationId: 'west', shiftId: null}]},
+  ];
+  const render = (rosterReturn?: string) => renderToStaticMarkup(createElement(ManagerDashboard, {
+    ...dashboardProps, view: 'activity', confirmations, rosterReturn,
+    locations: [{locationId: 'west', locationName: 'West office', state: 'PUBLISHED', totalBlocks: 0, coveredBlocks: 0, uncoveredBlocks: 0}],
+  }));
+  expect(render()).toContain('2 of 3 confirmed');
+  const west = render(roster);
+  expect(west).toContain('1 of 2 confirmed');
+  expect(west).not.toContain('Avery');
+  expect(west).toContain('Casey');
+  expect(west).toContain('id="schedule-confirmation-b"');
+  expect(west).not.toContain('id="schedule-confirmation-a"');
+  expect(west).toContain('View shift');
+  const detailLinks = [...west.matchAll(/href="([^"]*shiftId=[^"]*)"/g)];
+  expect(detailLinks).toHaveLength(1);
+  expect(new URL(detailLinks[0][1].replaceAll('&amp;', '&'), 'https://nevora.invalid').searchParams.get('rosterReturn')).toBe(roster);
+  expect(render('/app/schedule?week=2026-09-28&location=removed')).toContain('No published shifts to confirm this week.');
+});
+
+it('chooses the eight most recent elapsed actions before truncating the Activity timeline', () => {
+  const actions = Array.from({length: 10}, (_, index) => ({
+    id: String(index), type: 'TIME_OFF' as const, priority: 'REVIEW' as const,
+    title: 'Time off', detail: '', dateTime: `2020-01-${String(index + 1).padStart(2, '0')}T10:00:00Z`, href: `/app/requests?id=${index}`,
+  }));
+  const html = renderToStaticMarkup(<ManagerDashboard {...dashboardProps} view="activity" managerActions={actions}/>);
+  const links = [...html.matchAll(/href="\/app\/requests\?id=(\d+)"/g)].map(match => Number(match[1]));
+  expect(links).toEqual([9, 8, 7, 6, 5, 4, 3, 2]);
+});
+
+it('orders past and upcoming actions by their workplace time across mixed timestamp formats', () => {
+  const dates = ['2020-01-04T14:00:00Z', '2020-01-04T11:00', '2099-01-04T11:00', '2099-01-04T14:00:00Z'];
+  const actions = dates.map((dateTime, index) => ({
+    id: String(index), type: 'TIME_OFF' as const, priority: 'REVIEW' as const,
+    title: 'Time off', detail: '', dateTime, href: `/app/requests?id=${index}`,
+  }));
+  const html = renderToStaticMarkup(<ManagerDashboard {...dashboardProps} view="activity" managerActions={actions}/>);
+  const links = [...html.matchAll(/href="\/app\/requests\?id=(\d+)"/g)].map(match => Number(match[1]));
+  expect(links).toEqual([1, 0, 3, 2]);
 });

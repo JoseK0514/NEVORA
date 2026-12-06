@@ -13,13 +13,17 @@ import CalloutPage from "./exchange/callout/page";
 import { requireSelfService, TIME_OFF_REVIEW_ROLES, SELF_SERVICE_ROLES } from "@/lib/auth/permissions";
 import { requestTimeOffAction, reviewTimeOffAction } from "./requests/actions";
 import { saveScheduleHealthSettingsAction } from "./schedule/settings/actions";
-import { createTimeOffRequest, reviewTimeOffRequest } from "@/lib/data/requests";
+import { createTimeOffRequest, readTimeOffDecision, reviewTimeOffRequest } from "@/lib/data/requests";
 rs.mock('@/lib/workspace-presentation/service',  () => ({ ...(rstestOriginal0), readActivePresentation: async () => ({ style: undefined, tokens: null, logoAssetId: null, revision: 0, words: 'standard' as const, modules: (await import('@/lib/workspace-presentation/modules')).ALL_MODULES_ON }) })); // no saved settings: every module on
 
 rs.mock("@/lib/auth/session", () => ({ requireSession: rs.fn(), requireSessionMutationProof:async()=>{const viewer=await requireSession();return managementProof(viewer.id,viewer.role);} }));
 rs.mock("next/navigation", () => ({ redirect: (path: string) => { throw new Error(`redirect:${path}`); } }));
 rs.mock("next/cache", () => ({ revalidatePath: rs.fn() }));
-rs.mock("@/lib/data/requests", () => ({ createTimeOffRequest: rs.fn(), reviewTimeOffRequest: rs.fn() }));
+rs.mock("@/lib/data/requests", () => ({
+  createTimeOffRequest: rs.fn(),
+  readTimeOffDecision: rs.fn<typeof readTimeOffDecision>(),
+  reviewTimeOffRequest: rs.fn(),
+}));
 rs.mock("@/lib/db", () => ({ getDb: rs.fn(() => { throw new Error("Unexpected database access"); }), queryRows: (rows: unknown) => rows }));
 
 beforeEach(() => {
@@ -78,9 +82,11 @@ it.each(["OWNER", "MANAGER"] as const)("%s can review team Time Off", async role
 });
 it("does not report an already changed Time Off request as a successful review", async () => {
   rs.mocked(requireSession).mockResolvedValue({ id: "reviewer", firstName: "Alex", lastName: "Rivera", role: "MANAGER", primaryLocationId: "loc-1" });
-  rs.mocked(reviewTimeOffRequest).mockResolvedValue(false);
+  rs.mocked(reviewTimeOffRequest).mockResolvedValueOnce(false);
+  rs.mocked(readTimeOffDecision).mockResolvedValueOnce("changed");
   const data = new FormData(); data.set("requestId", "request-1"); data.set("decision", "APPROVED");
   await expect(reviewTimeOffAction(data)).rejects.toThrow("redirect:/app/requests?tab=pending&error=review");
+  expect(readTimeOffDecision).toHaveBeenCalledWith(managementProof("reviewer", "MANAGER"), "request-1", "APPROVED", null);
 });
 
 rs.mock("@/lib/data/workspaces",()=>({getWorkspace:async()=>({timeZone:"America/Puerto_Rico"})}));

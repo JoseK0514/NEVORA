@@ -33,7 +33,7 @@ export function parseWageRequest(v: unknown) {
     return {action: 'READ_WAGES' as const, employeeId, beforeRevision: v.beforeRevision ?? null};
   }
   if (v.action !== 'SAVE_WAGES' || Object.keys(v).length !== 6 || !uuid(v.operationId) || !text(v.reason, 300) ||
-    !revision(v.expectedRevision) || !Array.isArray(v.wages) || !v.wages.length || v.wages.length > 100) return invalid();
+    !revision(v.expectedRevision) || !Array.isArray(v.wages) || (!v.wages.length && v.expectedRevision === 0) || v.wages.length > 100) return invalid();
   try {
     const wages = v.wages.map(terms);
     checkWageIntervals(wages);

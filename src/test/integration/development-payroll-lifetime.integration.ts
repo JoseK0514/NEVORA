@@ -18,7 +18,7 @@ it.each(['chromium','webkit'])('%s retires payroll drafts and late artifacts whi
  const checks:{name:string;passed:boolean}[]=[],errors:string[]=[];let complete=false,downloads=0;
  const check=(name:string,passed:boolean)=>checks.push({name,passed});
  try{
-  rs.stubEnv('NEVORA_PAYROLL_ENABLED','true');await seedOwnedApp(app.database.executor);const fixture=await seedPayrollFixture(app.database.executor,{breaks:true,automaticPublish:false});
+  rs.stubEnv('NEVORA_PAYROLL_ENABLED','true');await seedOwnedApp(app.database.executor,{payToolsEnabled:true});const fixture=await seedPayrollFixture(app.database.executor,{breaks:true,automaticPublish:false});
   const observe=(page:ObservedPage)=>{page.setDefaultTimeout(20000);page.on('pageerror',(error:Error)=>errors.push((error.stack??error.message).split('\n').slice(0,5).join('\n')));page.on('download',()=>downloads++);page.on('dialog',(dialog:{accept():Promise<void>})=>dialog.accept());};observe(page);
   const q=<T=Record<string,unknown>>(text:string,values:unknown[]=[])=>app.database.executor.query<T>({text,values});
   await context.addInitScript(()=>{

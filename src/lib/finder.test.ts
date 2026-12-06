@@ -1,5 +1,6 @@
+import { ALL_MODULES_ON } from './workspace-presentation/modules';
 import { describe, expect, it } from '@rstest/core';
-import { finderItems, rankFinder } from './finder';
+import { finderItemHref, finderItems, rankFinder } from './finder';
 
 const data = { people: [{ id: 'E1', name: 'Alexandra Rivera', role: 'Employee' }, { id: 'E2', name: 'Morgan Rivera', role: 'Manager' }, { id: 'AR-9', name: 'Taylor Brooks', role: 'Lead' }], locations: [{ id: 'l1', name: 'Main Office' }] };
 
@@ -53,7 +54,8 @@ describe('finder', () => {
   // Review Nov 14 (AR-14, AR-15): Search lists Clocker PINs, Punch photos and Payroll settings, named as the Settings hub names them.
   it('finds Clocker PINs, Punch photos and Payroll settings by their Settings names, for the roles that can open them', () => {
     const payroll = { enabled: true, canConfigure: true, canReview: true, canApprove: true, internalCalculatorAvailable: false, bankCompatibility: 'UNVERIFIED' as const };
-    const owner = finderItems('OWNER', payroll, null);
+    const owner = finderItems('OWNER', payroll, null, { modules: ALL_MODULES_ON });
+    expect(finderItems('OWNER', payroll, null).some(i => ['/app/my-pay','/app/payroll','/app/settings/payroll'].includes(i.href))).toBe(false);
     expect(owner.find(i => i.href === '/app/settings/features')?.label).toBe('Features and team terms');
     expect(rankFinder(owner, 'clocker pins')[0]).toMatchObject({ href: '/app/settings/clocker/pins', label: 'Clocker PINs', detail: 'Settings' });
     expect(rankFinder(owner, 'punch photos')[0]).toMatchObject({ href: '/app/settings/clocker/photos', label: 'Punch photos', detail: 'Settings' });
@@ -63,8 +65,27 @@ describe('finder', () => {
     expect(rankFinder(owner, '').some(i => i.href.startsWith('/app/settings/'))).toBe(false);
     // Payroll settings follows payroll setup access; Settings pages stay with Owners.
     expect(finderItems('OWNER', undefined, null).some(i => i.href === '/app/settings/payroll')).toBe(false);
-    expect(finderItems('OWNER', { ...payroll, canConfigure: false }, null).some(i => i.href === '/app/settings/payroll')).toBe(false);
+    expect(finderItems('OWNER', { ...payroll, canConfigure: false }, null, {modules:ALL_MODULES_ON}).some(i => i.href === '/app/settings/payroll')).toBe(false);
     expect(finderItems('MANAGER', payroll, null).some(i => i.href.startsWith('/app/settings/'))).toBe(false);
     for (const role of ['EMPLOYEE', 'LEAD'] as const) expect(finderItems(role, payroll, null).some(i => i.href.startsWith('/app/settings/'))).toBe(false);
   });
+});
+
+
+it('keeps disabled intake and updates out of Owner search while retaining the Requests overview',()=>{
+ const items=finderItems('OWNER',undefined,data,{modules:{timeOff:false,marketplace:false,updates:false,payStatements:false,breaks:false}});
+ expect(items.some(item=>item.href==='/app/requests/hub')).toBe(true);
+ expect(items.some(item=>item.href==='/app/requests'||item.href.startsWith('/app/exchange')||item.href.startsWith('/app/updates'))).toBe(false);
+ expect(rankFinder(items,'Alexandra')[0]?.href).toBe('/app/employees/E1');
+ expect(rankFinder(items,'timecards').every(item=>!item.href.startsWith('/app/employees/'))).toBe(true);
+});
+
+
+it('opens the current reuse sheet with only canonical roster fields',()=>{
+ const copy=finderItems('OWNER',undefined,null).find(item=>item.id==='action:copy')!;
+ expect(copy).toMatchObject({href:'/app/schedule?fill=copy',detail:'Schedule › Fill the week'});
+ expect(finderItemHref(copy,'/app/schedule','week=2037-05-11&location=loc-1&day=2037-05-12&by=person&published=1&operation=secret')).toBe('/app/schedule?week=2037-05-11&location=loc-1&day=2037-05-12&by=person&fill=copy');
+ expect(finderItemHref(copy,'/app','week=2037-05-11')).toBe(copy.href);
+ expect(finderItemHref(copy,'/app/schedule','week=bad&location=loc-1')).toBe(copy.href);
+ expect(finderItemHref(copy,'/app/schedule','week=2037-05-11&week=2037-05-18')).toBe(copy.href);
 });

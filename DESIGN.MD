@@ -372,6 +372,132 @@ Inter throughout, ink `#111517`, grey `#6A7176`, Phosphor bold icons in tinted c
 48px+ targets, light only. Status colours: red stops you, amber means wait or check, green is done, teal is information.
 The screenshot harness for checking it is in `tools/ui-scan/`.
 
+## Product decisions, Dec 2, 2026 (Jose)
+
+From the Dec 2 UX review (`docs/product/ux-review-2026-12-02.md`, 55 findings, all approved). These supersede the older
+rules they name; anything not named stays as approved. Delivered in four waves; the tracker shows what has shipped.
+
+- **Early clock-in (supersedes "A clock-in up to 90 minutes early is allowed" in the attendance rules below, the
+  Dec 1 "nothing is inferred from an early punch" behaviour for display, and the Nov 18 zero-minute default for new
+  businesses).** Anyone on the clock at the shift's location while their shift is running is shown as clocked in on
+  Home, Things to do, Schedule and Team, with the real clock-in time, and is never listed as "Not clocked in". New
+  businesses start with a 10-minute early clock-in allowance, changeable in time clock setup. Recorded and paid time
+  stay exactly as punched. Which shift a punch shows on: a punch the tablet matched to a shift shows on that shift only;
+  any other punch shows on each shift it overlaps that starts at most 90 minutes after the clock-in, and carries on to
+  a later shift that starts at most 90 minutes after the earlier one ends (one punch through a split shift covers
+  both). A forgotten punch from an earlier shift or day never marks today's shift clocked in, and an open punch never
+  touches a shift that hasn't started.
+- **Home.** The band reads "2 of 3 on shift now" (people on shift at this moment), not clocked-in over everyone
+  scheduled today. In the Today card, people rows (late and not clocked in first) come above the hour chart; "Peak" is
+  dropped; the chart uses two-hour bars. On phones, Today sits directly under Things to do, First-week setup folds to
+  one row once started, and a cut list ends with a "See N more" row. The Owner's phone Home tab may carry one count.
+- **Schedule on phones.** Opens on the full week scrolled to today, earlier days folded. One highlighted action per week
+  state (nothing planned: "Fill the week"; draft: "Publish"; published: none). "Build week" is renamed "Set shifts
+  needed" and moves to the ⋯ menu. Supersedes the Nov 28 "always from Monday" opening.
+- **Open shift** means a place on a shift time that nobody fills, on every screen. Leftover uncovered minutes are a note
+  on the day ("15 min uncovered at close"), never a to-do or a shift count. One name: "Open shift" / "Turno disponible".
+- **Insights.** A published week always shows its scheduled hours. One line compares recorded with planned time
+  ("83 h 42 min recorded · 6 h under plan"); the late clock-ins count returns only after the early clock-in rule ships.
+- **Adding an employee.** The finish screen lists Send invitation, Set Clocker PIN and Add a shift; the person's page
+  shows a missing Clocker PIN near the top; the next Employee ID is suggested when existing IDs are numbers.
+- **Employee app.** Arriving from "Can't work" or "Swap shift" shows the shift chooser first; Requests has a "Can't work
+  a shift" row; the Schedule tab's second "Shift requests" is "Extra shifts".
+- **New owners.** First-week setup leads Home until the first schedule is published, and open shifts aren't counted
+  before there is a team. Setup steps carry a one-line reason. Spanish uses "Localidad" for a location; the sign-in ID
+  is "Employee ID" everywhere.
+- **Kept as they are.** Clock-in stays on the tablet only; staff don't see coworkers' names (Nov 8 rule); the example
+  week for trial owners and the Home "This week" card are later work.
+
+### As built in Wave 2 (Dec 2, 2026)
+
+- **Home.** The band's first figure reads "Clocked in 2 of 3 on shift now" (people on shift at this moment and how many
+  of them have clocked in, from Today; no extra read). Today lists people first (not clocked in, late and still on the
+  clock at the top), then the People and Scheduled figures, then the chart; "Peak" is dropped. Each chart bar covers two
+  hours, is at least 24px wide with a mouse or trackpad and 44px on touch, and choosing one lists everyone scheduled in
+  that block. Things to do keeps its 3-row cap on phones (6 on desktop) and ends with "See N more" / "Ver N más" when
+  rows are hidden. Shortcuts read "Add shift", "Add employee", "Send update", "Review time off" ("Añadir turno",
+  "Añadir empleado", "Enviar aviso", "Revisar días libres"); phone tiles wrap to two lines instead of using short names
+  (replaces the Nov 20 one-line tile rule). Phone order: First-week setup, Things to do, Today, shortcuts until the first
+  schedule is published; then Things to do, Today, shortcuts, setup. Once a step is done, setup folds on phones to one
+  row, "N of 5 complete · Next: step".
+- **Schedule week actions.** One highlighted action per week state. Nothing planned: Fill the week (teal in the phone
+  row, white on the desktop band). Drafts or held changes: Publish (or Publish changes), with Fill the week beside it as
+  a quiet button. Everything published: nothing highlighted; on phones Fill the week moves into the ⋯ menu. "Set shifts
+  needed" (formerly Build week; "Definir turnos necesarios") and "Unassigned shifts · N" live in the ⋯ menu. An empty
+  week offers no Review schedule.
+- **Phone Schedule.** A plain visit opens the full week scrolled to today. Days before today fold into one "Earlier this
+  week" row ("Mon–Tue · N shifts"; "Días anteriores") that unfolds them in place; folded days aren't rendered until
+  opened. Today's heading carries a teal Today chip.
+- **Desktop week by shift.** Row labels read "Needs N" ("Se necesitan N"). A tile shows its own hours as a second grey
+  line on All day and Other shifts rows, and wherever the person's hours differ from the row's. The tile is still named
+  by its visible words first.
+- **Adding an employee.** The finish shows "<Name> added", "Next, get them ready to work." and the next steps as kit rows,
+  each opening its existing flow: Send invitation (Owner, email given), Set Clocker PIN (Owner, the person isn't an
+  Owner), Add a shift (person and location chosen). Open profile and Add another are quiet links under the rows; this
+  finish has no filled button. The person's page says "No Clocker PIN yet" in the line under their name, from the page's
+  own PIN read; a failed read says nothing. Add employee suggests the next Employee ID, editable, only when every
+  existing non-Owner ID is a number (zero-padding kept).
+- **Settings values.** Clocker PINs shows "N need a PIN" as an amber chip, or "Everyone has one"; Punch photos shows On
+  or Off; Shift matching shows "10 min early". Each comes from the linked page's own read; a failed read leaves the value
+  out. The Clocker group heading reads "Clocker, your time clock" ("Clocker, tu reloj de ponche").
+- **Team search.** Changing the location or opening See all keeps the search; only Clear search drops it.
+- **Insights.** The first card reads "{recorded} recorded · {gap} under/over plan" (no chip, no bar, no plus sign),
+  compared day by day: a finished period whole, a period that runs to today only through yesterday ("… through
+  yesterday"). With no published or readable plan it says why ("Not compared with the plan: …"), never 0 or a
+  difference. A closed "By person" row lists each person's recorded time and plan difference. On phones the period
+  switch is the band's glass track with a white thumb. Late clock-ins stay off.
+- **Employee Requests (desktop).** Decided and Shift requests share one right-column box; Waiting spans no rows.
+
+### As built in Wave 3 (Dec 2, 2026)
+
+- **New owners.** While the Owner is alone (Today's team size is 1 or less), open shifts are not counted anywhere: the
+  Home headline, the Open shifts figure, Things to do and the nav badge agree, and the shifts are listed under Later and
+  done as "Open shifts this week" ("Turnos disponibles esta semana"). First-week setup is the first card and stays open
+  on phones until the first schedule is published (replaces Wave 2's fold-after-one-step). Every setup step has a
+  one-line reason. Spanish uses "localidad" for a location in setup copy (voice.md glossary).
+- **Team and Timecards on day one.** While the Owner is the only person, Team shows one state card, "It's just you so
+  far", with Add employee and, when import is on, a quiet "Import a staff list" link; search, location control, status
+  filters and tools are hidden. Timecards for an Owner alone with no time shows "No hours yet" with "Set up the time
+  clock"; the figures strip and approve cards are hidden. Established businesses are unchanged.
+- **Employee "Can't work" and "Swap shift".** Arriving with that intent puts the "Choose the shift" card first under the
+  week (phone and desktop), listing this week's shifts the action applies to; each row opens the existing shift panel.
+  The prompt names the panel's row in quotes and says "Open the shift, then choose …". Requests has a "Can't work a
+  shift" row. The Schedule tab's rows read "Shifts posted by management" (second line "Open shifts you can pick up") and
+  "Extra shifts" ("Turnos extra"; "Ask for shifts in an upcoming week"); the page it opens has the same title.
+- **Switched-off features.** One Direction B page for every switched-off feature and role: band title, one white card
+  with the existing sentences and one "Back to Home" link (Owners also get "Turn it on in Settings").
+- **Time off with no paid option.** No menu; one sentence: "Your workplace doesn't track paid time off in NEVORA. This
+  request won't use a paid balance." The request sends what it sent before.
+- **Help and sign-in.** Common questions add the tablet, wrong-schedule and forgot-to-clock-out answers (Owner only),
+  each ending with a link to the page that fixes it. The owner's activation finish opens /login?activated=1; sign-in
+  focuses the first empty field. Signup calls the ID "Employee ID" ("ID de empleado").
+
+### As built in Wave 4 (Dec 2, 2026)
+
+- **Open shift.** One rule on every screen and on the server: an open shift is a place on a shift time that nobody
+  fills (people needed minus people assigned, per shift time per day; `src/lib/scheduling/open-shift-rule.ts`). Home's
+  Open shifts figure, Things to do, the nav badge, the desktop week, the phone strip and Full week, and "A shift needs
+  cover" reminders all read it. A shift time missing only its Lead or a position fills every place: it stays a to-do
+  ("No lead scheduled at …"), not an open shift. Day totals count shifts people work. One name: "Open shift" / "Turno
+  disponible".
+- **Uncovered minutes.** Time inside a filled shift time that nobody works is a quiet grey caption on that day, not an
+  open shift, a count, a to-do or a reminder: "15 min uncovered at close", "… at opening", "… , 2:00 PM–3:00 PM" or
+  "… at N times" ("sin cubrir al cierre / al abrir / en N momentos"). Stretches under 15 minutes get no note. Publish
+  checks still use the minute-based health (to align later).
+- **Week tiles.** A tile's hours wrap only after the dash, which stays with the start time ("8:00 AM –" / "2:00 PM"),
+  inside the tile; they don't use the no-wrap number style.
+- **Not clocked in.** The person's sheet leads with "Find someone to cover" ("Buscar a alguien que cubra"), then Call.
+  It opens the who-can-cover list inside the sheet for the rest of the shift (from now, rounded to 5 minutes, or the
+  start; same location and position), with "Back to {name}". The person's own shift stays on the schedule ("{name}'s
+  shift stays on the schedule."); nothing is recorded as an absence. No cover is offered with under 15 minutes left. A
+  location-scoped Manager goes to the Find cover page.
+- **Hasn't clocked in alert.** Owners and company-wide Managers get "Someone hasn't clocked in" 10 minutes after a
+  published shift starts with no clock-in by the early clock-in rule: once per person per shift, on the urgent path
+  (not held for quiet hours), withdrawn if they clock in or the absence is approved, expiring at shift end. Each scan
+  takes the newest starts first and skips shifts already alerted. No names on
+  the lock screen. A sixth alert switch, "Hasn't clocked in", default on. Tapping it opens Things to do › Not clocked in.
+- **Notifications.** While the Notifications page is open, the bell uses the page's read instead of its own.
+
 ## Inspection fixes (November 15, 2026)
 
 Source: the Nov 14 inspection, [docs/product/review-2026-11-14](docs/product/review-2026-11-14/README.md), and its fix
@@ -386,6 +512,9 @@ item names the lines it supersedes; line numbers are from the file before this s
 - **Buttons.** Every button class under Direction B is a pill, including `nv-btn`, `c-btn`, `q-btn`, `q-bs` and
   `wc-btn`. A kit button's hit area is at least 44px at any drawn height. Row actions use the tinted pill for Approve
   and Review and a quiet text button for Decline; a filled teal pill is the page's one primary.
+- **Arrows in controls.** Keep each arrow fully visible with clear space on both sides. Reserve its width and a text
+  gutter in selects, number fields and disclosure rows. Let long labels wrap or move controls onto another line.
+  Check narrow layouts and enlarged text in both languages. Native numeric steppers must respond to pointer and keyboard input.
 - **Contrast tokens.** `--b-field-edge` is `#838A8F` and also colours the row chevron. Grey text on any tinted fill
   uses `--b-grey-on-fill`. New `--b-amber-solid` `#B8760F` and `--b-green-solid` `#239A6D` for rings, bars and dashed
   edges. The bell's coral dot has a white ring. `--b-on-band-2` resolves to white inside glass tiles. Supersedes the
@@ -589,6 +718,14 @@ item names the lines it supersedes; line numbers are from the file before this s
 - **Signed-out pages (Phase 5, built Nov 17, 2026; see `docs/product/review-2026-11-14/fixes/phase-5/README.md`).**
   - *Front door.* The bare domain goes to sign-in. The panel carries the wordmark, the headline and three proof rows
     at its foot; no eyebrow.
+  - *Sign-in illustration (Jose, Dec 1, 2026).* On a desktop (1024px and up) the sign-in panel shows Welcome's
+    illustration (`/assets/illustrations/mobile-access-welcome.png`) under the headline, in a 22px card on the band's
+    glass (`--b-glass` fill, `--b-glass-edge` hairline, `--b-elev-2`), on the same left edge as the headline and the proof
+    rows; 480px wide, 560px from 1600px. The headline and card are one group (24px inside, 40px around) that shrinks the
+    card on short screens. It replaces the support sentence: people signing in already know the product, and Welcome explains
+    it (density rule 5). It is decorative (`alt=""`) and loads eagerly on desktop. Below 1024px (phones, tablets in
+    portrait) the layout is unchanged; 1024px-wide tablets in landscape get the panel, as before. Other signed-out pages
+    keep the headline and support sentence; Welcome keeps the illustration alone.
   - *One card rule.* On all six pages the card holds the form and its one filled button. Alternatives are text links
     24px under the card (`nav.q-auth__links`), never a second button inside it.
   - *Phone band.* Row 1: wordmark and language pill. Row 2: the back link. Hit areas 48px.
@@ -800,7 +937,8 @@ item names the lines it supersedes; line numbers are from the file before this s
     schedule shows the planning week as two parts, each with its schedule week's own label and a way to open it;
     publishing and history keep their Monday weeks.
   - *First-week setup.* Owner Home's setup slot is the five server-confirmed steps with a five-part track: a done step is
-    a green check and "Complete", the next one a teal ring named "Next step", later ones "To do". It reads again when the
+    a green check and "Complete", the next one a teal ring and a teal "Next step" chip, later ones "To do"; each row
+    carries its one-line reason under the title (Wave 3, Dec 2, 2026). It reads again when the
     Owner comes back to the tab. A failed read is "unavailable right now" with Try again, never "nothing to do"; a
     finished setup leaves Home. The older coverage and hour-target items stay in Things to do.
   - *Pay rate.* An Owner-only page under each person (Team › person › Pay rate): rates now by location ("No rate" is
@@ -828,8 +966,10 @@ item names the lines it supersedes; line numbers are from the file before this s
   - *Today.* Home's "On now" card is "Today": three figures (people scheduled today, their scheduled hours, the most
     people on at once and its hour), then one bar per hour of today's published schedule, its height the people working
     in that hour. Past hours are grey, the current hour is teal and labelled "Now", later hours teal-tint. Everything is
-    counted from Today's shifts; a day with no shifts draws no chart. From 768px the people on now keep their rows under
-    it. On phones the card shows too (it was hidden): one row of faces, "5 clocked in", opens the list of everyone. The
+    counted from Today's shifts; a day with no shifts draws no chart. The people on now have their rows in the card at
+    every width, phones included (it was hidden there, then one row of faces; rows since Nov 28). Wherever the card is
+    narrow (phones and the Owner's desktop column, below 30rem), a row's status sits on its own line under the name and
+    shift time, as on Team (Dec 2, 2026). "See everyone" opens the list of everyone. The
     bars rise once when the read arrives (300ms, 14ms apart) and are still under reduced motion.
   - *Shortcuts.* Four links: Add shift, Add employee, Send update, Time off (the last two only while their module is
     on). On desktop they are 36px glass pills on the band, in the rail's column beside the live figures, which now
@@ -1648,7 +1788,7 @@ The visible text of every page, for owner, employee and both payroll roles, was 
   - The route is read-only, for Owners and managers, and needs the `X-Nevora-Today` header. Responses are private and uncached.
   - One SQL snapshot compares today's published shifts with the punches actually recorded.
   - Published shifts come from the latest publication revision of each week, so they match what employees were shown. Approved callouts are left out, and yesterday's overnight shifts count only while still running.
-- **Matching:** a punch belongs to a shift when it is the same person at the same place and overlaps the shift. A clock-in up to 90 minutes early is allowed. Nothing is inferred.
+- **Matching:** a punch belongs to a shift when it is the same person at the same place and overlaps the shift. A clock-in up to 90 minutes early is allowed. Nothing is inferred. *(Superseded for display by "Product decisions, Dec 2, 2026".)*
 - **States, worded factually:**
   - Starts later, and Starting now (the first 5 minutes).
   - Started, not clocked in (more than 5 minutes after start, no punch).

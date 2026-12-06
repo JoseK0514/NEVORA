@@ -28,6 +28,7 @@ import {notificationPolicyFor} from '../notifications/policy';
 import {buildNotificationIntents} from '../notifications/recipients';
 import {notificationIntentStatements} from '../data/notifications';
 import {currentCalloutReleaseSql,currentShiftFingerprintSql} from '../data/shift-change-release';
+import {pendingOpenShiftConfirmationSql} from '../data/held-edits-sql';
 
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i,hex=/^[a-f0-9]{64}$/;
 const blocked:CommandResult={status:'blocked',reason:'access_denied'};
@@ -96,7 +97,7 @@ function snapshot(proof:SessionMutationProof,w:CommunicationWorkspace,draft:Comm
   AND (e.primary_location_id=$3 OR EXISTS(SELECT 1 FROM employee_location_eligibility el WHERE el.employee_id=e.id AND el.location_id=$3)) ORDER BY e.id LIMIT 1001)m),'[]'::jsonb),
  'assignments',COALESCE((SELECT jsonb_agg(row_to_json(a) ORDER BY "sourceShiftId") FROM (SELECT sh.employee_id AS "employeeId",sh.id AS "sourceShiftId",sh.assignment_episode_id::text AS "assignmentEpisodeId",${currentShiftFingerprintSql()} AS "termsFingerprint",
   sh.date::text AS date,left(sh.start_time::text,5) AS "startTime",left(sh.end_time::text,5) AS "endTime",
-  (s.status='PUBLISHED' AND EXISTS(SELECT 1 FROM schedule_publication_revisions r WHERE r.week_start=s.week_start)) AS published,
+  (s.status='PUBLISHED' AND NOT ${pendingOpenShiftConfirmationSql()} AND EXISTS(SELECT 1 FROM schedule_publication_revisions r WHERE r.week_start=s.week_start)) AS published,
   EXISTS(SELECT 1 FROM shift_callouts c WHERE ${currentCalloutReleaseSql()}) AS released
   FROM shifts sh JOIN schedules s ON s.id=sh.schedule_id WHERE s.location_id=$3
    AND (($4='TODAYS_TEAM' AND sh.date BETWEEN $5::date-1 AND $5::date) OR ($4='SHIFT' AND sh.id=$6)) ORDER BY sh.id LIMIT 1001)a),'[]'::jsonb)) AS value)
@@ -325,12 +326,12 @@ export async function readCommunicationContext(proof:SessionMutationProof,execut
     -- Today's team eligibility, the send check's own facts (own shift, published week, not released) for display only;
     -- the send transaction still decides. Today, or yesterday's overnight shift that runs past midnight.
     EXISTS(SELECT 1 FROM shifts sh JOIN schedules s ON s.id=sh.schedule_id WHERE s.location_id=l.id AND sh.employee_id=$2
-     AND s.status='PUBLISHED' AND EXISTS(SELECT 1 FROM schedule_publication_revisions r WHERE r.week_start=s.week_start)
+     AND s.status='PUBLISHED' AND NOT ${pendingOpenShiftConfirmationSql()} AND EXISTS(SELECT 1 FROM schedule_publication_revisions r WHERE r.week_start=s.week_start)
      AND NOT EXISTS(SELECT 1 FROM shift_callouts c WHERE ${currentCalloutReleaseSql()})
      AND (sh.date=(clock_timestamp() AT TIME ZONE $4)::date OR (sh.date=(clock_timestamp() AT TIME ZONE $4)::date-1 AND sh.end_time<=sh.start_time AND sh.end_time>'00:00'::time))) AS "todayTeam"
     FROM locations l WHERE l.workspace_id=$1 AND l.active AND ($3 IN('OWNER','MANAGER') OR EXISTS(SELECT 1 FROM employees e WHERE e.id=$2 AND (e.primary_location_id=l.id OR EXISTS(SELECT 1 FROM employee_location_eligibility el WHERE el.employee_id=e.id AND el.location_id=l.id)))) ORDER BY l.id LIMIT 101`,values:[w.id,proof.employee.id,proof.employee.role,w.timeZone]},
    {text:`SELECT sh.id,s.location_id AS "locationId",sh.date::text,left(sh.start_time::text,5) AS "startTime",left(sh.end_time::text,5) AS "endTime",sh.assignment_episode_id::text AS "assignmentEpisodeId",${currentShiftFingerprintSql()} AS "termsFingerprint",e.first_name || ' ' || e.last_name AS "assigneeLabel",published.position_name AS "positionLabel" FROM shifts sh JOIN employees e ON e.id=sh.employee_id JOIN schedules s ON s.id=sh.schedule_id
-    LEFT JOIN LATERAL (SELECT rs.position_name FROM schedule_publication_revision_shifts rs JOIN schedule_publication_revisions pr ON pr.id=rs.revision_id WHERE pr.week_start=s.week_start AND rs.source_shift_id=sh.id AND rs.employee_id=sh.employee_id AND rs.position_id IS NOT DISTINCT FROM sh.position_id ORDER BY pr.revision_number DESC LIMIT 1) published ON true JOIN locations l ON l.id=s.location_id WHERE $2 IN('OWNER','MANAGER') AND l.workspace_id=$1 AND l.active AND s.status='PUBLISHED' AND sh.date BETWEEN (clock_timestamp() AT TIME ZONE $3)::date-1 AND (clock_timestamp() AT TIME ZONE $3)::date+28 AND EXISTS(SELECT 1 FROM schedule_publication_revisions pr WHERE pr.week_start=s.week_start) AND NOT EXISTS(SELECT 1 FROM shift_callouts callout WHERE ${currentCalloutReleaseSql('callout')}) ORDER BY sh.date,sh.id LIMIT 501`,values:[w.id,proof.employee.role,w.timeZone]},lifetimeStatement(proof),...currentAuthority(proof,w)],signal);
+    LEFT JOIN LATERAL (SELECT rs.position_name FROM schedule_publication_revision_shifts rs JOIN schedule_publication_revisions pr ON pr.id=rs.revision_id WHERE pr.week_start=s.week_start AND rs.source_shift_id=sh.id AND rs.employee_id=sh.employee_id AND rs.position_id IS NOT DISTINCT FROM sh.position_id ORDER BY pr.revision_number DESC LIMIT 1) published ON true JOIN locations l ON l.id=s.location_id WHERE $2 IN('OWNER','MANAGER') AND l.workspace_id=$1 AND l.active AND s.status='PUBLISHED' AND NOT ${pendingOpenShiftConfirmationSql()} AND sh.date BETWEEN (clock_timestamp() AT TIME ZONE $3)::date-1 AND (clock_timestamp() AT TIME ZONE $3)::date+28 AND EXISTS(SELECT 1 FROM schedule_publication_revisions pr WHERE pr.week_start=s.week_start) AND NOT EXISTS(SELECT 1 FROM shift_callouts callout WHERE ${currentCalloutReleaseSql('callout')}) ORDER BY sh.date,sh.id LIMIT 501`,values:[w.id,proof.employee.role,w.timeZone]},lifetimeStatement(proof),...currentAuthority(proof,w)],signal);
   const locations=r[prefix.length] as Extract<CommunicationContext,{state:'ready'}>['locations'],shifts=r[prefix.length+1] as Extract<CommunicationContext,{state:'ready'}>['shifts'],lifetime=r[prefix.length+2]?.[0] as {observedAt:string;validForMs:number};if(!lifetime||lifetime.validForMs<=0||locations.length>100||shifts.length>500)return {state:'unavailable',reason:'context_unavailable'};
   await responseFence(proof,w,executor,signal);
   return {state:'ready',...limitedLifetime(lifetime,w,observationStarted),authority:communicationAuthority(proof),management,businessDate:businessDate(new Date(lifetime.observedAt),w.timeZone),timeZone:w.timeZone,locations,shifts};

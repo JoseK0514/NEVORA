@@ -6,9 +6,10 @@ import {assertManagementProof} from '../data/management-session';
 import {workspaceReadGuard} from '../data/workspaces';
 import {neonNotificationExecutor} from '../data/notification-transactions';
 import {readTimecards} from '../timecards/service';
-import {assertReviewedPaidProfile,canonicalPayrollExport,mappedPayrollCsv,neutralPaidProfile,neutralProfile,parseExportProfile,requiresPaidTimeReview,type ExportProfile,type CanonicalPayrollExport} from './model';
+import {assertReviewedPaidProfile,canonicalPayrollExport,mappedPayrollCsv,neutralPaidProfile,recordedHoursProfile,parseExportProfile,requiresPaidTimeReview,type ExportProfile,type CanonicalPayrollExport} from './model';
 import {projectPaidPayrollExport} from './paid-time';
 import {parseExportCommand,type ExportCommand} from './command';
+import {PayrollExportReviewError} from './errors';
 export {parseExportCommand,type ExportCommand} from './command';
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const uuid=(v:unknown):v is string=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(v);
@@ -69,9 +70,24 @@ export async function createPayrollExport(proof:SessionMutationProof,input:unkno
  let generated:PayrollExportPayload;
  try{
  const cards=await readTimecards(proof,command,executor);if(cards.state!=='ready')throw new Error('Timecards unavailable');
- const model=canonicalPayrollExport(workspace.id,cards.observedAt,command,cards.cards,command.cards.map(c=>c.employeeId),cards.paging,command.paidTime);
+ let model=canonicalPayrollExport(workspace.id,cards.observedAt,command,cards.cards,command.cards.map(c=>c.employeeId),cards.paging);
+ // Old snapshots lack PostgreSQL's daily boundary ledger. Compare the original frozen
+ // zones and projected instants before trusting a midnight with more than one interpretation.
+ const legacy=model.rows.filter(row=>!row.periodBoundaries).map(row=>({
+  startZone:model.timeZone,endZone:row.periodEndTimeZone??model.timeZone,startAt:row.startAt,endAt:row.endAt,
+ }));
+ if(legacy.length){
+  const [boundary]=await executor.query<{aligned:boolean}>({
+   text:`SELECT bool_and(($1::date::timestamp AT TIME ZONE dates."startZone")=dates."startAt"
+     AND (($2::date+1)::timestamp AT TIME ZONE dates."endZone")=dates."endAt") AS aligned
+     FROM jsonb_to_recordset($3::jsonb) AS dates("startZone" text,"endZone" text,"startAt" timestamptz,"endAt" timestamptz)`,
+   values:[command.startDate,command.endDate,JSON.stringify(legacy)],
+  });
+  if(!boundary?.aligned)throw new PayrollExportReviewError('PERIOD_BOUNDARY_MISMATCH');
+ }
  if(model.rows.some(r=>{const expected=command.cards.find(c=>c.employeeId===r.employeeId)!;return r.revision!==expected.revision||r.sourceHash!==expected.sourceHash||r.finalizationOperationId!==expected.finalizationOperationId;}))throw new Error('nevora_export_CONFLICT');
- let profile=command.paidTime?neutralPaidProfile():neutralProfile();if(command.profileId){const available=await readExportProfiles(proof,executor),selected=available.find(p=>p.id===command.profileId);if(!selected||selected.revision!==command.profileRevision)throw new Error('nevora_export_CONFLICT');profile=selected.profile;}
+ if(command.paidTime)model=projectPaidPayrollExport(model,command.paidTime);
+ let profile=command.paidTime?neutralPaidProfile():recordedHoursProfile();if(command.profileId){const available=await readExportProfiles(proof,executor),selected=available.find(p=>p.id===command.profileId);if(!selected||selected.revision!==command.profileRevision)throw new Error('nevora_export_CONFLICT');profile=selected.profile;}
  const csv=mappedPayrollCsv(model,profile);generated={operationId:command.operationId,model,profile,profileId:command.profileId,profileRevision:command.profileRevision,csv,csvSha256:createHash('sha256').update(csv).digest('hex'),canonicalSha256:digest(model)};
  }catch(error){
   // An overlapping identical call can have committed since the initial lookup.
@@ -89,7 +105,7 @@ export async function createPayrollExport(proof:SessionMutationProof,input:unkno
  * only the person's own receipts, under current company access before and after the read, never regenerated, and only
  * when the stored CSV still matches its recorded SHA-256. */
 const RECEIPT_ID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export type PayrollExportReceiptSummary={operationId:string;createdAt:string;period:{startDate:string;endDate:string};people:number;csvSha256:string};
+export type PayrollExportReceiptSummary={operationId:string;createdAt:string;period:{startDate:string;endDate:string};people:number;csvSha256:string;sourceState:'current'|'changed'|'unavailable'};
 function storedPayload(value:unknown,operationId:string):PayrollExportPayload{
  if(!object(value)||value.operationId!==operationId||typeof value.csv!=='string'||typeof value.csvSha256!=='string'||!object(value.model)||value.model.version!==1||!Array.isArray(value.model.rows))
   throw new Error('Export receipt could not be verified');
@@ -109,8 +125,31 @@ export async function readOwnPayrollExportReceipt(proof:SessionMutationProof,ope
  const verified=rows[0]?storedPayload(rows[0].payload,operationId):null;await recheck();return verified;
 }
 export async function listOwnPayrollExportReceipts(proof:SessionMutationProof,executor:SqlExecutor=neonNotificationExecutor()):Promise<PayrollExportReceiptSummary[]>{
- const {rows,recheck}=await ownReceipts(proof,{text:'SELECT operation_id,created_at,payload FROM payroll_export_receipts WHERE workspace_id=$1 AND actor_employee_id=$2 ORDER BY created_at DESC LIMIT 10',values:[]},executor);
- const summaries=rows.flatMap(row=>{try{const p=storedPayload(row.payload,String(row.operation_id));const model=p.model as CanonicalPayrollExport;
-  return [{operationId:String(row.operation_id),createdAt:new Date(row.created_at).toISOString(),period:{startDate:model.period.startDate,endDate:model.period.endDate},people:model.rows.length,csvSha256:p.csvSha256}];}catch{return [];}});
- await recheck();return summaries;
+ return (await listOwnPayrollExportReceiptPage(proof,null,executor)).receipts;
+}
+export async function listOwnPayrollExportReceiptPage(proof:SessionMutationProof,before:string|null=null,executor:SqlExecutor=neonNotificationExecutor()):Promise<{receipts:PayrollExportReceiptSummary[];nextBefore:string|null}>{
+ if(before!==null&&!RECEIPT_ID.test(before))throw new Error('nevora_export_INVALID_RECEIPT');
+ const {rows,recheck}=await ownReceipts(proof,{text:`SELECT operation_id,created_at,payload FROM payroll_export_receipts
+ WHERE workspace_id=$1 AND actor_employee_id=$2
+ AND ($3::uuid IS NULL OR (created_at,operation_id) < (SELECT created_at,operation_id FROM payroll_export_receipts WHERE workspace_id=$1 AND actor_employee_id=$2 AND operation_id=$3::uuid))
+ ORDER BY created_at DESC,operation_id DESC LIMIT 11`,values:[before]},executor);
+ const page=rows.slice(0,10);
+ const summaries:PayrollExportReceiptSummary[]=[];
+ const periods=new Map<string,Awaited<ReturnType<typeof readTimecards>>>();
+ for(const row of page){
+  let p:PayrollExportPayload;
+  try{p=storedPayload(row.payload,String(row.operation_id));}catch{continue;}
+  const model=p.model,key=`${model.period.startDate}:${model.period.endDate}`;
+  let sourceState:PayrollExportReceiptSummary['sourceState']='unavailable';
+  try{
+   let current=periods.get(key);
+   if(!current){current=await readTimecards(proof,model.period,executor);periods.set(key,current);}
+   if(current.state==='ready')sourceState=model.rows.every(saved=>{
+    const card=current.cards.find(item=>item.source.employeeId===saved.employeeId);
+    return card?.state==='FINALIZED'&&card.revision===saved.revision&&card.sourceHash===saved.sourceHash&&card.history.some(event=>event.action==='FINALIZE'&&event.operationId===saved.finalizationOperationId);
+   })?'current':'changed';
+  }catch{/* Unchecked history stays downloadable; never label a failed source check current. */}
+  summaries.push({operationId:String(row.operation_id),createdAt:new Date(row.created_at).toISOString(),period:{startDate:model.period.startDate,endDate:model.period.endDate},people:model.rows.length,csvSha256:p.csvSha256,sourceState});
+ }
+ await recheck();return {receipts:summaries,nextBefore:rows.length>10?String(page[page.length-1].operation_id):null};
 }

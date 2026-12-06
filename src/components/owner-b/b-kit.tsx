@@ -1,9 +1,12 @@
+import { esTime } from '../employee-b/es-format';
 import "./owner-b.css";
 import { OfflineGlyph } from "./b-glyphs";
 import Link from "next/link";
+import {FinderBackLink} from "../finder-back-link";
 import { isValidElement, cloneElement } from "react";
-import type { ReactNode, CSSProperties, Ref } from "react";
+import type { ReactNode, CSSProperties, Ref, MouseEventHandler } from "react";
 import { BOffline } from "./b-offline";
+import { BRetryButton } from "./b-retry-button";
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/ssr/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/ssr/CaretRight";
 import { XIcon } from "@phosphor-icons/react/dist/ssr/X";
@@ -20,14 +23,16 @@ import { HourglassMediumIcon } from "@phosphor-icons/react/dist/ssr/HourglassMed
 import { QuestionIcon } from "@phosphor-icons/react/dist/ssr/Question";
 import { faceTint } from "@/lib/face-tint";
 import { keepWhole } from "@/lib/keep-whole";
+import { joinTimeRange } from "@/lib/date-utils";
+import { BackFit } from "./back-fit";
 
 /* Direction B (Jose approved Nov 5, 2026; mock "NEVORA mobile, Direction B"): the Owner and Manager phone screens. Each page
  * renders one `BScreen` as the first child of its CorpPage; on a phone under the shell's data-nv-b it replaces the page's
  * other children, and on tablets and desktop it is not shown, so those layouts are unchanged. Presentation only: callers
  * pass the same authorized, formatted data and the same links and actions as the page around it. */
 
-export function BScreen({ children, ink, back }: { children: ReactNode; ink?: boolean; back?: boolean }) {
-  return <div className={`b-screen${ink ? " b-screen--ink" : ""}${back ? " b-screen--back" : ""}`}>{children}</div>;
+export function BScreen({ children, ink, back, backBelowTools }: { children: ReactNode; ink?: boolean; back?: boolean; backBelowTools?: boolean }) {
+  return <div className={`b-screen${ink ? " b-screen--ink" : ""}${back ? " b-screen--back" : ""}${backBelowTools ? " b-screen--back-below-tools" : ""}`}>{children}{backBelowTools ? null : <BackFit />}</div>;
 }
 
 /** The brand hero: the shell's header floats over its top; the title, one white action and live figures sit on it. */
@@ -41,7 +46,7 @@ export function BHero({ title, titleId, eyebrow, sub, right, back, children, big
   offlineInTitle?: boolean;
 }) {
   return <header className="b-hero">
-    {back ? <Link className="b-back" href={back.href}><span className="b-back__ic b-glass" aria-hidden="true">{back.close ? <XIcon size={20} weight="bold" /> : <CaretLeftIcon size={20} weight="bold" />}</span>{back.label}</Link> : null}
+    <FinderBackLink className="b-back" href={back?.href}>{back ? <><span className="b-back__ic b-glass" aria-hidden="true">{back.close ? <XIcon size={20} weight="bold" /> : <CaretLeftIcon size={20} weight="bold" />}</span>{back.label}</> : null}</FinderBackLink>
     <div className={big ? "b-title b-title--big" : "b-title"}>
       <div className="b-title__text">
         {eyebrow ? <p className="b-eyebrow">{eyebrow}</p> : null}
@@ -55,7 +60,7 @@ export function BHero({ title, titleId, eyebrow, sub, right, back, children, big
   </header>;
 }
 
-export type BLiveItem = { label: ReactNode; value: ReactNode; small?: ReactNode; dot?: "live" | "warn"; href?: string; aria?: string;
+export type BLiveItem = { label: ReactNode; value: ReactNode; small?: ReactNode; dot?: "live" | "warn"; href?: string;
   /** Closing F1 (NV-006): a figure that filters the list below it (a toggle; `pressed` while the filter is on). */
   onSelect?: () => void; pressed?: boolean;
   /** A short line under the figure; Employee desktop shows it (employee-b-desktop.css), phones don't. */
@@ -64,13 +69,18 @@ export type BLiveItem = { label: ReactNode; value: ReactNode; small?: ReactNode;
  * of tiles (a link may not sit between a <dl>'s group and its term), each label read before its value. */
 export function BLive({ items, label }: { items: BLiveItem[]; label: string }) {
   return <ul className="b-live b-glass" aria-label={label}>{items.map((item, index) => {
+    // Gaps G45 (Nov 23, 2026): a space between the label, the figure and its line, so a tile's name reads "Not clocked in 0",
+    // never "Not clocked in0". Final fixes K7: a bare space between flex items is dropped from the layout and from the name,
+    // so the space is screen-reader text (a no-break space, which nothing collapses); it draws nothing.
+    // The tile's name is its visible words (label in name), so a tile takes no aria-label.
+    const gap = <span className="b-sr">{"\u00a0"}</span>;
     const body = <>
-      <span className="b-live__l">{item.dot ? <span className={`b-dot b-dot--${item.dot}`} aria-hidden="true" /> : null}{item.label}</span>
+      <span className="b-live__l">{item.dot ? <span className={`b-dot b-dot--${item.dot}`} aria-hidden="true" /> : null}{item.label}</span>{gap}
       <span className="b-live__v">{item.value}{item.small ? <small>{item.small}</small> : null}</span>
-      {item.meta ? <span className="b-live__m">{item.meta}</span> : null}
+      {item.meta ? <>{gap}<span className="b-live__m">{item.meta}</span></> : null}
     </>;
-    return item.href ? <li key={index} className="b-live__i"><Link className="b-live__a" href={item.href} aria-label={item.aria}>{body}</Link></li>
-      : item.onSelect ? <li key={index} className="b-live__i"><button type="button" className="b-live__a b-live__btn" aria-pressed={item.pressed ? "true" : "false"} aria-label={item.aria} onClick={item.onSelect}>{body}</button></li>
+    return item.href ? <li key={index} className="b-live__i"><Link className="b-live__a" href={item.href}>{body}</Link></li>
+      : item.onSelect ? <li key={index} className="b-live__i"><button type="button" className="b-live__a b-live__btn" aria-pressed={item.pressed ? "true" : "false"} onClick={item.onSelect}>{body}</button></li>
       : <li key={index} className="b-live__i">{body}</li>;
   })}</ul>;
 }
@@ -89,9 +99,9 @@ export function BStack({ children }: { children: ReactNode }) {
   return <div className="b-stack">{children}</div>;
 }
 
-export function BCard({ title, count, link, meta, children, id, label, chip }: { title?: ReactNode; count?: ReactNode; link?: { href: string; label: ReactNode; aria?: string }; meta?: ReactNode; children?: ReactNode; id?: string; label?: string; chip?: ReactNode }) {
+export function BCard({ title, count, link, meta, children, id, label, chip, tabIndex }: { title?: ReactNode; count?: ReactNode; link?: { href: string; label: ReactNode; aria?: string }; meta?: ReactNode; children?: ReactNode; id?: string; label?: string; chip?: ReactNode; tabIndex?: -1 }) {
   const headId = id && title ? `${id}-h` : undefined;
-  return <section className="b-card" id={id} aria-labelledby={headId} aria-label={headId ? undefined : label}>
+  return <section className="b-card" id={id} tabIndex={tabIndex} aria-labelledby={headId} aria-label={headId ? undefined : label}>
     {title ? <div className="b-card__h"><h2 id={headId}>{title}{count !== undefined && count !== null ? <span className="b-pill">{count}</span> : null}</h2>
       {link ? <Link className="b-card__a" href={link.href} aria-label={link.aria}>{link.label}</Link> : meta ? <span className="b-card__meta">{meta}</span> : chip ?? null}</div> : null}
     {children}
@@ -104,9 +114,9 @@ export function BList({ children, label }: { children: ReactNode; label?: string
 
 /** One row: lead (avatar, icon or day), a title (with an optional chip beside it) over a 13.5px line, then a trailing value,
  * button or chevron. `wrap` puts `actions` on their own line under the text. */
-export function BRow({ lead, title, chip, sub, end, trail, href, onClick, chevron, label, actions, extra }: {
-  lead?: ReactNode; title: ReactNode; chip?: ReactNode; sub?: ReactNode; end?: ReactNode; trail?: ReactNode; href?: string; onClick?: () => void; chevron?: boolean; label?: string;
-  actions?: ReactNode; extra?: ReactNode;
+export function BRow({ id, lead, title, chip, sub, end, trail, href, onLinkClick, onClick, chevron, label, actions, extra }: {
+  id?: string; lead?: ReactNode; title: ReactNode; chip?: ReactNode; sub?: ReactNode; end?: ReactNode; trail?: ReactNode; href?: string; onClick?: () => void; chevron?: boolean; label?: string;
+  actions?: ReactNode; extra?: ReactNode; onLinkClick?: MouseEventHandler<HTMLAnchorElement>;
 }) {
   const showChev = chevron ?? (!!(href || onClick) && !trail);
   const body = <>
@@ -122,14 +132,14 @@ export function BRow({ lead, title, chip, sub, end, trail, href, onClick, chevro
   </>;
   const cls = actions ? "b-row b-row--wrap" : "b-row";
   // A row with its own buttons keeps them outside the row's link, so each control is its own target.
-  if (trail || actions) return <li className="b-li"><div className={cls}>
+  if (trail || actions) return <li id={id} tabIndex={id ? -1 : undefined} className="b-li"><div className={cls}>
     {href ? <Link className="b-row__hit" href={href} aria-label={label}>{body}</Link> : <div className="b-row__hit">{body}</div>}
     {trail ? <span className="b-row__trail">{trail}</span> : null}
     {actions ? <span className="b-row__acts">{actions}</span> : null}
   </div></li>;
-  if (href) return <li className="b-li"><Link className={`${cls} b-row--link`} href={href} aria-label={label}>{body}</Link></li>;
-  if (onClick) return <li className="b-li"><button type="button" className={`${cls} b-row--link`} aria-label={label} onClick={onClick}>{body}</button></li>;
-  return <li className="b-li"><div className={cls} role={label ? "group" : undefined} aria-label={label}>{body}</div></li>;
+  if (href) return <li id={id} tabIndex={id ? -1 : undefined} className="b-li"><Link className={`${cls} b-row--link`} href={href} aria-label={label} onClick={onLinkClick}>{body}</Link></li>;
+  if (onClick) return <li id={id} tabIndex={id ? -1 : undefined} className="b-li"><button type="button" className={`${cls} b-row--link`} aria-label={label} onClick={onClick}>{body}</button></li>;
+  return <li id={id} tabIndex={id ? -1 : undefined} className="b-li"><div className={cls} role={label ? "group" : undefined} aria-label={label}>{body}</div></li>;
 }
 
 export type BTone = "grey" | "amber" | "red" | "green" | "teal";
@@ -245,7 +255,7 @@ export function BIcon({ tone = "teal", children, size }: { tone?: BTone; childre
   return <span className={`b-ico b-ico--${tone}`} data-size={size && size !== 36 ? size : undefined} aria-hidden="true">{glyph}</span>;
 }
 
-type BtnKind = "teal" | "ghost" | "quiet" | "white" | "glass" | "danger";
+export type BtnKind = "teal" | "ghost" | "quiet" | "white" | "glass" | "danger";
 const btn = (kind: BtnKind, full?: boolean, big?: boolean) => `b-btn b-btn--${kind}${full ? " b-btn--full" : ""}${big ? " b-btn--big" : ""}`;
 export function BButtonLink({ href, kind = "teal", full, big, children, label, prefetch }: { href: string; kind?: BtnKind; full?: boolean; big?: boolean; children: ReactNode; label?: string; prefetch?: boolean }) {
   return <Link className={btn(kind, full, big)} href={href} aria-label={label} prefetch={prefetch}>{children}</Link>;
@@ -258,18 +268,21 @@ export function BSpin({ small }: { small?: boolean }) {
 }
 /** Phase 7 (package C): a busy control's words. The label and the busy words share one grid cell (b-shimmer.css), so the
  * control is as wide as the longer of the two before, during and after: nothing shifts. The hidden one is
- * visibility:hidden, which also keeps it out of the accessible name. The spinner exists only while busy. */
-export function BBusyLabel({ busy, busyLabel, children }: { busy: boolean; busyLabel?: ReactNode; children: ReactNode }) {
+ * visibility:hidden, which also keeps it out of the accessible name. The indicator exists only while busy; saves can opt into sequential dots. */
+export function BBusyLabel({ busy, busyLabel, children, indicator = "spin" }: { busy: boolean; busyLabel?: ReactNode; children: ReactNode; indicator?: "spin" | "dots" }) {
   return <span className="b-busy">
     <span className="b-busy__idle" data-b-off={busy ? "" : undefined}>{children}</span>
-    <span className="b-busy__on" data-b-off={busy ? undefined : ""} aria-hidden={busy ? undefined : true}>{busy ? <BSpin small /> : <span className="b-spin-slot" aria-hidden="true" />}{busyLabel ?? children}</span>
+    <span className="b-busy__on" data-b-off={busy ? undefined : ""} aria-hidden={busy ? undefined : true}>{indicator === "dots" ? (busy ? <span className="b-save-dots" aria-hidden="true"><i /><i /><i /></span> : <span className="b-save-dots-slot" aria-hidden="true" />) : (busy ? <BSpin small /> : <span className="b-spin-slot" aria-hidden="true" />)}{busyLabel ?? children}</span>
   </span>;
 }
 /** `busy` (Phase 7, package C): the button is working. It keeps its width and shows the spinner with `busyLabel` (its own
  * label when none is given), sets aria-busy and takes no second press. Leave `busy` out for a button that never waits. */
-export function BButton({ kind = "teal", full, big, children, label, onClick, disabled, type = "button", name, value, busy, busyLabel }: { kind?: BtnKind; full?: boolean; big?: boolean; children: ReactNode; label?: string; onClick?: () => void; disabled?: boolean; type?: "button" | "submit"; name?: string; value?: string; busy?: boolean; busyLabel?: ReactNode }) {
-  return <button className={btn(kind, full, big)} type={type} aria-label={label} aria-busy={busy || undefined} onClick={onClick} disabled={disabled || busy || undefined} name={name} value={value}>
-    {busy === undefined ? children : <BBusyLabel busy={busy} busyLabel={busyLabel}>{children}</BBusyLabel>}</button>;
+/** `keepFocus` (Nov 26, 2026): while busy the button stays focusable (aria-disabled, and presses are ignored) instead of
+ * `disabled`, which would drop keyboard focus to the page; for Try again, where focus must stay put if it fails again. */
+export function BButton({ kind = "teal", full, big, children, label, describedBy, onClick, disabled, type = "button", name, value, busy, busyLabel, busyIndicator, keepFocus }: { kind?: BtnKind; full?: boolean; big?: boolean; children: ReactNode; label?: string; describedBy?: string; onClick?: () => void; disabled?: boolean; type?: "button" | "submit"; name?: string; value?: string; busy?: boolean; busyLabel?: ReactNode; busyIndicator?: "spin" | "dots"; keepFocus?: boolean }) {
+  const held = keepFocus && busy;
+  return <button className={btn(kind, full, big)} type={type} aria-label={label} aria-describedby={describedBy} aria-busy={busy || undefined} aria-disabled={held || undefined} onClick={held ? undefined : onClick} disabled={disabled || (busy && !keepFocus) || undefined} name={name} value={value}>
+    {busy === undefined ? children : <BBusyLabel busy={busy} busyLabel={busyLabel} indicator={busyIndicator}>{children}</BBusyLabel>}</button>;
 }
 
 /** The dark ink tile for money moments (Home's Payday). */
@@ -290,34 +303,51 @@ export function BFilters({ label, items }: { label: string; items: { key: string
     <button key={item.key} type="button" aria-pressed={item.current ? "true" : "false"} onClick={item.onSelect}>{item.label}{item.count !== undefined ? <b>{item.count}</b> : null}</button>)}</div>;
 }
 
-/** "12:00 AM – 7:00 AM" reads "12–7 AM"; "3:30 PM – 11:00 PM" reads "3:30–11 PM"; "9:00 AM – 5:00 PM" reads "9 AM – 5 PM".
- * Anything it can't read is returned as it is. */
+/** Jose (Nov 23, 2026): one time format everywhere. A range of two times reads in full, "7:00 AM – 3:00 PM": minutes on
+ * both ends, AM or PM on both ends and a spaced en dash, whatever form it arrives in ("7–3 PM", "9 AM – 5 PM",
+ * "12:00 AM–7:00 AM"). A position before the times ("Barista 1:00 PM – 3:00 PM") stays. Anything it can't read is
+ * returned as it is. Text that came kept whole (keepWhole) goes back kept whole. (The name is older: until Nov 23 this
+ * wrote the short phone form "7–3 PM".) */
 export function compactRange(text: string) {
-  const times = [...text.matchAll(/(\d{1,2})(?::(\d{2}))?[\s\u00a0\u202f]*([AP]M)/g)];
-  if (times.length !== 2) return text;
-  const short = (match: RegExpMatchArray) => `${match[1]}${match[2] && match[2] !== "00" ? `:${match[2]}` : ""}`;
-  const [a, b] = times;
-  const compact = a[3] === b[3] ? `${short(a)}–${short(b)}\u00a0${b[3]}` : `${short(a)}\u00a0${a[3]} – ${short(b)}\u00a0${b[3]}`;
-  // Only the two times change: a position before them ("Barista 1:00 PM – 3:00 PM") stays.
-  return text.slice(0, a.index) + compact + text.slice((b.index ?? 0) + b[0].length);
+  const out = fullRange(text);
+  return out !== text && /[\u00a0\u202f]/.test(text) ? keepWhole(out) : out;
+}
+function fullRange(text: string) {
+  const times = [...text.matchAll(/(\d{1,2})(?::(\d{2}))?[\s\u00a0\u2009\u202f]*([AP]M)/g)];
+  if (times.length === 2) {
+    const [a, b] = times;
+    const full = (match: RegExpMatchArray) => `${Number(match[1])}:${match[2] ?? "00"} ${match[3]}`;
+    return text.slice(0, a.index) + joinTimeRange(full(a), full(b)) + text.slice((b.index ?? 0) + b[0].length);
+  }
+  // "7–3 PM", "3:30–11 PM": one AM/PM written for both ends.
+  const shared = text.match(/(\d{1,2})(?::(\d{2}))?[\s\u00a0\u2009\u202f]*[\u2013-][\s\u00a0\u2009\u202f]*(\d{1,2})(?::(\d{2}))?[\s\u00a0\u2009\u202f]*([AP]M)/);
+  if (times.length === 1 && shared && shared.index !== undefined && (shared.index === 0 || !/[\d:]/.test(text[shared.index - 1]))) {
+    const [, h1, m1, h2, m2, mark] = shared;
+    return text.slice(0, shared.index) + joinTimeRange(`${Number(h1)}:${m1 ?? "00"} ${mark}`, `${Number(h2)}:${m2 ?? "00"} ${mark}`) + text.slice(shared.index + shared[0].length);
+  }
+  return text;
 }
 
-/** Jose (Nov 15, 2026, item 5): a time range is short on a phone ("3–4:30 PM") and full from 768px ("3:00 PM – 4:30 PM").
- * Both forms are rendered and the B sheets show one (b-foundation.css), so nothing shifts after hydration. */
-export function BWhen({ text }: { text: string }) {
-  // Phase 8 (b.md #26, #39): the full form always has the spaced en dash ("11:30 PM – 12:00 AM", never "PM–12"), and
-  // both forms keep each time whole and break only after the dash, so no line starts with "– 12 AM" or ends "5:00".
-  const full = keepWhole(text.replace(/([AP]M)[\s   ]*–[\s   ]*(?=\d)/g, "$1 – "));
-  const short = compactRange(text);
-  if (short === text) return <>{full}</>;
-  return <><span className="b-when-s">{keepWhole(short)}</span><span className="b-when-f">{full}</span></>;
+/** A time range in a row or a title: the full form at every width ("3:00 PM – 4:30 PM"; Jose, Nov 23, 2026, replacing
+ * the Nov 15 short phone form). Each time stays whole and the line breaks only after the dash, so a narrow line shows
+ * "11:30 PM –" over "12:00 AM", never "11:30" over "PM" or a line that starts with the dash. */
+export function BWhen({ text, lang = "en" }: { text: string; lang?: "en" | "es" }) {
+  const range = compactRange(text);
+  return <>{lang === "es" ? esTime(range) : keepWhole(range)}</>;
 }
 
 /** Final polish (Nov 20, 2026): the two people of a swap in a row title, "Ana Colon ⇄ James Ortiz" with the glyph the
  * Shift requests rows lead with (Phosphor ArrowsLeftRight, bold, the 16px inline size) in place of a thin text arrow.
  * It is read "Ana Colon and James Ortiz". Each name stays whole; the glyph stays with the first name. */
-export function BSwapNames({ a, b }: { a: string; b: string }) {
-  return <span className="b-swapnames"><span className="b-swapnames__a">{a.replace(/ /g, "\u00a0")}<ArrowsLeftRightIcon className="b-swapnames__ic" size={16} weight="bold" aria-hidden="true" /></span><span className="b-sr"> and </span><span>{b.replace(/ /g, "\u00a0")}</span></span>;
+export function BSwapNames({ a, b, lang = "en" }: { a: string; b: string; lang?: "en" | "es" }) {
+  const spanish = lang === "es";
+  const separator = spanish
+    ? new Intl.ListFormat("es-PR").formatToParts([a, b]).find(part => part.type === "literal")?.value
+    : " and ";
+  return <span className="b-swapnames">
+    <span className="b-swapnames__a">{spanish ? a : a.replace(/ /g, "\u00a0")}<ArrowsLeftRightIcon className="b-swapnames__ic" size={16} weight="bold" aria-hidden="true" /></span>
+    <span className="b-sr">{separator}</span><span>{spanish ? b : b.replace(/ /g, "\u00a0")}</span>
+  </span>;
 }
 
 /** Premium pass FA (final verification A #10, B #8): a line of facts joined by "·" ("Tue, Nov 24 · 12:00 PM – 8:00 PM ·
@@ -398,14 +428,15 @@ export type BLoadingShape = { title?: ReactNode; back?: boolean; sub?: boolean; 
   route?: string };
 const LOADING_CARDS: BLoadingCard[] = [{ head: true, lines: 3 }, { head: true, lines: 3 }];
 const SKEL_WIDTHS = ["52%", "40%", "60%", "46%", "36%", "56%", "44%", "50%"];
-export function BLoadingScreen({ title, back, sub, strip, action, band, frame = "rail", lift = true, cards = LOADING_CARDS, state, shell, route }: BLoadingShape = {}) {
+export function BLoadingScreen({ title, back, sub, strip, action, band, frame = "rail", lift = true, cards = LOADING_CARDS, state, shell, route, loadingText = "Loading…" }: BLoadingShape & {
+  /** Signed-in Spanish: the spoken loading word ("Cargando…"); English when left out. */ loadingText?: string } = {}) {
   return <div className={back ? "b-screen b-screen--back" : "b-screen"} data-b-load="" data-b-shell={shell} data-b-for={route} data-b-band={typeof band === "number" ? "own" : band}
     style={typeof band === "number" ? { ["--b-band-own" as string]: `${band}px` } : undefined} data-b-frame={state ? "state" : frame} data-b-lift={lift && !state ? "" : undefined} data-b-under={lift ? undefined : ""}>
     <header className="b-hero">
       {back ? <span className="b-skel b-skel--back" aria-hidden="true" /> : null}
       <div className="b-title">
         <div className="b-title__text">
-          <h1>{title ?? <span className="b-skel b-skel--title" aria-hidden="true" />}{state ? null : <span className="b-sr">{title ? " " : ""}Loading…</span>}</h1>
+          <h1>{title ?? <span className="b-skel b-skel--title" aria-hidden="true" />}{state ? null : <span className="b-sr">{title ? " " : ""}{loadingText}</span>}</h1>
           {sub ? <span className="b-skel b-skel--sub" aria-hidden="true" /> : null}
         </div>
         {action ? <span className="b-skel b-skel--action" aria-hidden="true" /> : null}
@@ -439,7 +470,9 @@ export function BStateScreen({ title, titleId, sub, back, children, after, offli
 
 export function BState({ kind, title, line, action, children, icon, alert, silent, size, titleRef, heading, quiet, extra }: { kind: BStateKind; title?: ReactNode; line?: ReactNode;
   /** `busy`: the retry is running; the button keeps its place and shows the spinner with `busyLabel` ("Checking…" when none is given). */
-  action?: { label: ReactNode; onClick?: () => void; href?: string; busy?: boolean; busyLabel?: ReactNode; aria?: string }; children?: ReactNode; icon?: ReactNode; alert?: boolean;
+  /** `retry` (English flag A6, Nov 26, 2026): the action is a "Try again"; it shows "Trying again…" while its onClick runs
+   * (until a returned promise settles, and at least 600 ms) and ignores a second press. Not used with `busy`. */
+  action?: { label: ReactNode; onClick?: () => unknown; href?: string; busy?: boolean; busyLabel?: ReactNode; aria?: string; retry?: boolean }; children?: ReactNode; icon?: ReactNode; alert?: boolean;
   /** No live region here: the screen says its message once in its own alert (the route error pages), and this card is
    * the visible copy. */
   silent?: boolean;
@@ -466,8 +499,9 @@ export function BState({ kind, title, line, action, children, icon, alert, silen
       {line ? <p className="b-statecard__s">{line}</p> : null}
       {children}
       {action ? action.href ? <BButtonLink href={action.href} kind={go} label={action.aria}>{action.label}</BButtonLink>
-        : action.busy === undefined ? <BButton kind={go} onClick={action.onClick} label={action.aria}>{action.label}</BButton>
-        : <BButton kind={go} onClick={action.onClick} busy={action.busy} busyLabel={action.busyLabel ?? (action.busy ? "Checking…" : undefined)} label={action.aria}>{action.label}</BButton> : null}
+        : action.retry && action.busy === undefined ? <BRetryButton kind={go} onClick={action.onClick} label={action.aria}>{action.label}</BRetryButton>
+        : action.busy === undefined ? <BButton kind={go} onClick={action.onClick as (() => void) | undefined} label={action.aria}>{action.label}</BButton>
+        : <BButton kind={go} onClick={action.onClick as (() => void) | undefined} busy={action.busy} busyLabel={action.busyLabel ?? (action.busy ? "Checking…" : undefined)} keepFocus label={action.aria}>{action.label}</BButton> : null}
       {quiet ?? null}
     </div>
   </div>;

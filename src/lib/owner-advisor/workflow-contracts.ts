@@ -16,14 +16,20 @@ export type PeriodReview = {
     ruleRevision: number | null; superseded: boolean; coverageComplete: boolean; codes: string[];
   }[] };
 };
+export const attendanceReviewSummary = {
+  en: "Open Timecards to review attendance for this period.",
+  es: "Abre las tarjetas de tiempo para revisar la asistencia de este período.",
+};
+
 export type WorkflowEvidence = { legalResearch?: import("./legal-research").LegalResearch; proposals?: CoverageProposal[]; periodReview?: PeriodReview; coveragePlans?: import("./coverage-plan-contracts").CoveragePlans;
   businessEvidence?: import('./business/model-contracts').BusinessModelEvidence[]; weeklyPlans?: import('./weekly-contracts').WeeklyModelComparison };
 export const issueLabels: Record<string, [string, string]> = {
   period_open: ["The period has not ended.", "El período no ha terminado."],
-  open_entry: ["A recorded entry has no clock-out.", "Un registro no tiene salida marcada."],
+  open_entry: ["A recorded entry has no clock-out.", "Un registro no tiene ponche de salida."],
   open_break: ["A recorded break has no end.", "Un descanso registrado no tiene fin."],
   pending_correction: ["A time correction awaits review.", "Una corrección de tiempo espera revisión."],
   overlapping_time: ["Recorded entries overlap.", "Hay registros de tiempo superpuestos."],
+  missing_shift_disposition: ["A published shift needs a time review.", "Un turno publicado necesita una revisión de horas."],
   no_records: ["No recorded time; review the period population. This does not establish absence.", "Sin tiempo registrado; revise la población del período. Esto no establece una ausencia."],
   review_required: ["The timecard has not been finalized.", "La tarjeta de tiempo no está finalizada."],
   RULE_ACCEPTANCE_REQUIRED: ["Payroll rule acceptance is required.", "Se requiere aceptar las reglas de nómina."],

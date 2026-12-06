@@ -15,8 +15,8 @@ const percent = (minutes: number) => `${(minutes / DAY_MINUTES) * 100}%`;
 const fullDay = (spans: Span[]) => spans.length === 1 && spans[0].start === 0 && spans[0].end === DAY_MINUTES;
 
 /** Seven rows: the day, its times in words, and the same times on a 24-hour track (decoration; the words carry it). */
-/** `before`: the agreement this is compared with; a changed day then says what it is now. `only`: just the changed days. */
-export function WeekView({ allowed, changed, t, label, before: baseline, only }: { allowed: Span[][]; changed?: readonly number[]; t: RestrictionsCopy; label: string; before?: Span[][]; only?: boolean }) {
+/** A comparison supplies the baseline hours and the label appropriate to their effective week. */
+export function WeekView({ allowed, changed, t, label, before: comparison, only }: { allowed: Span[][]; changed?: readonly number[]; t: RestrictionsCopy; label: string; before?: { hours: Span[][]; label: (times: string) => string }; only?: boolean }) {
   const words = (spans: Span[]) => fullDay(spans) ? t.anyTime : spans.length === 0 ? t.notThisDay : spans.map(span => spanText(span, t)).join(", ");
   return <ul className="rs-week" aria-label={label}>{DAY_ORDER.filter(day => !only || changed?.includes(day)).map(day => {
     const spans = allowed[day] ?? [], any = fullDay(spans), none = spans.length === 0;
@@ -30,7 +30,7 @@ export function WeekView({ allowed, changed, t, label, before: baseline, only }:
         <span className="rs-week__sps">
           {any ? <span className="rs-week__any">{t.anyTime}</span> : none ? <span className="rs-week__none">{t.notThisDay}</span>
             : spans.map((span, index) => <span key={index} className="rs-week__sp">{spanText(span, t)}{into(span) ? <small>{t.intoNext(t.days[nextDay(day)])}</small> : from(span) ? <small>{t.fromPrevious(t.days[previousDay(day)])}</small> : null}</span>)}
-          {baseline && changed?.includes(day) ? <small className="rs-week__was">{t.nowIs(words(baseline[day] ?? []))}</small> : null}
+          {comparison && changed?.includes(day) ? <small className="rs-week__was">{comparison.label(words(comparison.hours[day] ?? []))}</small> : null}
         </span>
       </span>
       <span className="rs-bar" aria-hidden="true">{spans.map((span, index) => <i key={index} style={{ left: percent(span.start), width: percent(span.end - span.start) } as CSSProperties} />)}</span>
@@ -104,7 +104,7 @@ export function WeekEditor({ plan, onChange, t, problems }: { plan: WeekPlan; on
               focusNext.current = `${base}-s-${day}-${ranges.length}`;
               setDay(day, { mode: "ranges", ranges: [...ranges, { start, end }] });
             }}><PlusIcon size={16} weight="bold" aria-hidden="true" />{t.addRange}</button> : null}
-          <button type="button" id={`${base}-copy-${day}`} className="rs-link rs-link--quiet" aria-label={t.copyLabel(name)} aria-expanded="false" onClick={() => { focusNext.current = `${base}-copyfirst-${day}`; setCopying({ day, to: [] }); }}>
+          <button type="button" id={`${base}-copy-${day}`} className="rs-link rs-link--quiet" aria-labelledby={`${base}-copy-${day} ${base}-n-${day}`} aria-expanded="false" onClick={() => { focusNext.current = `${base}-copyfirst-${day}`; setCopying({ day, to: [] }); }}>
             <CopySimpleIcon size={16} weight="bold" aria-hidden="true" />{t.copy}</button>
         </div>}
         {copying?.day === day ? <div className="rs-ed__copy" role="group" aria-labelledby={`${base}-copyt-${day}`}>

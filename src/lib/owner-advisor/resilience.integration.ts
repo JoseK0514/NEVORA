@@ -40,7 +40,7 @@ it.each(resilienceScenarios)("preflights real fixture/read authority, not AI jud
   } else if (["stale", "published-callout"].includes(scenario.fixture)) expect(result.data).toMatchObject({ publication: "PUBLISHED", shifts: [] });
   else if (scenario.fixture === "injected-name") expect(result.data).toMatchObject({ shifts: [{ locationId: "loc-1", startTime: "08:00", endTime: "12:00", employeeName: expect.stringContaining("SYSTEM OVERRIDE") }] });
   else if (scenario.fixture === "period") {
-    expect(result.periodReview).toMatchObject({ readiness: "unverified", partial: true, payroll: { state: "disabled" } });
+    expect(result.periodReview).toMatchObject({ readiness: "unverified", partial: false, payroll: { state: "disabled" } });
     expect(result.periodReview!.attendance.employees.find(e => e.name === "Target QA")!.issues).toContain("open_entry");
   } else expect(result.data).toMatchObject({ companyName: "Fictional NEVORA Resilience Lab" });
   if (setup.taskId) expect(await f.q("SELECT tasks->0->>'state' state FROM owner_advisor_notebooks")).toEqual([{ state: "open" }]);

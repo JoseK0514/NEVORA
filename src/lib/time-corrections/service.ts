@@ -1,4 +1,5 @@
-import {assertIndependentReview,assertWorkforcePermission,listWorkforcePermissions,workforcePermissionStatements} from '../workforce/authority.server';
+import {listCorrectionReviewPermissions,assertCorrectionReviewPermission,correctionReviewStatements} from './review-authority.server';
+import {assertIndependentReview} from '../workforce/authority.server';
 import {correctionFootprintGuard,correctionReviewSubjectSql,type CorrectionReviewSubject} from './footprint.server';
 import {assertOperationalAccess,operationalScopeStatements,isOperationalAuthorizationError} from '../company-access/operational-scope.server';
 import { createHash } from 'node:crypto';
@@ -113,6 +114,7 @@ async function transactResult(
       const index = statements.findIndex((statement) =>
         statement.text.includes('nevora_submit_time_correction') ||
         statement.text.includes('nevora_submit_delegated_time_correction') ||
+        statement.text.includes('nevora_submit_assigned_time_correction') ||
         statement.text.includes('nevora_review_time_correction'));
       const row = result[index]?.[0] as { result?: unknown } | undefined;
       return parseDatabaseResult(row?.result);
@@ -146,6 +148,7 @@ export async function submitTimeCorrection(
     return { status: 'unavailable' };
   }
   const command = parseCorrectionRequestCommand(input);
+  if(command.kind==='MISSING_ENTRY'&&command.assignmentId)throw new Error('Invalid self correction assignment');
   let workspace;
   try {
     workspace = await getWorkspace(executor);
@@ -202,12 +205,22 @@ export async function submitDelegatedTimeCorrection(
   let access:Awaited<ReturnType<typeof assertOperationalAccess>>;
   try{access=await assertOperationalAccess(proof,{kind:'COMPANY'},executor);}catch{return {status:'unavailable'};}
   const supersession=command.kind==='MISSING_ENTRY'&&command.targetAdjustmentId!==undefined;
+  const assigned=command.kind==='MISSING_ENTRY'?command.assignmentId:undefined;
   const call:SqlStatement={
     text:supersession?'SELECT nevora_submit_delegated_time_correction($1::uuid,$2,$3,$4,$5,$6,$7,$8,$9::timestamptz,$10::timestamptz,$11,$12,$13::uuid,$14::integer) AS result':'SELECT nevora_submit_delegated_time_correction($1::uuid,$2,$3,$4,$5,$6,$7,$8,$9::timestamptz,$10::timestamptz,$11,$12) AS result',
     values:[command.operationId,access.workspace.id,employeeId,proof.employee.id,command.kind,command.kind==='MISSING_ENTRY'?null:command.timeEntryId,command.kind==='BREAK_BOUNDARY'?command.breakEntryId:null,command.kind==='MISSING_ENTRY'?command.locationId:null,command.proposedStartAt,command.proposedEndAt,command.reason,fingerprint({mode:'delegated',employeeId,command}),...(supersession?[command.targetAdjustmentId,command.expectedBaseRevision]:[])],
   };
+  if(command.kind==='MISSING_ENTRY'&&assigned){
+    call.text='SELECT nevora_submit_assigned_time_correction($1::uuid,$2,$3,$4,$5,$6,$7::timestamptz,$8::timestamptz,$9,$10) AS result';
+    call.values=[command.operationId,access.workspace.id,employeeId,proof.employee.id,command.locationId,assigned,command.proposedStartAt,command.proposedEndAt,command.reason,fingerprint({mode:'delegated',employeeId,command})];
+  }
+  const assignmentLocks:SqlStatement[]=assigned?[{text:`WITH weeks AS (
+    SELECT r.week_start FROM schedule_publication_revision_shifts sh JOIN schedule_publication_revisions r ON r.id=sh.revision_id WHERE sh.id=$1
+    UNION SELECT s.week_start FROM shifts sh JOIN schedules s ON s.id=sh.schedule_id WHERE left($1,7)='legacy:' AND sh.id=substr($1,8)
+    UNION SELECT e.week_start FROM schedule_pending_edits e WHERE left($1,7)='legacy:' AND e.shift_id=substr($1,8)
+  ) SELECT pg_advisory_xact_lock_shared(hashtextextended('schedule-week:'||week_start::text,0)) FROM weeks ORDER BY week_start`,values:[assigned]}]:[];
   const guards=operationalScopeStatements(proof,access.workspace,{kind:'COMPANY'},access.authority);
-  return transactResult([...workspaceReadGuard(access.workspace),{text:'SELECT id FROM employees WHERE id=ANY($1::text[]) ORDER BY id FOR UPDATE',values:[[...new Set([proof.employee.id,employeeId])].sort()]},...guards,call,...guards],command.operationId,executor);
+  return transactResult([...workspaceReadGuard(access.workspace),...assignmentLocks,{text:'SELECT id FROM employees WHERE id=ANY($1::text[]) ORDER BY id FOR UPDATE',values:[[...new Set([proof.employee.id,employeeId])].sort()]},...guards,call,...guards],command.operationId,executor);
 }
 
 /**
@@ -230,10 +243,10 @@ export async function reviewTimeCorrection(
   const command = parseCorrectionReviewCommand(input);
 
   const actor = proof.employee.id;
-  let access: Awaited<ReturnType<typeof assertWorkforcePermission>>;
+  let access: Awaited<ReturnType<typeof assertCorrectionReviewPermission>>;
   let source: CorrectionReviewSubject;
   try {
-    const admission = await listWorkforcePermissions(proof, executor);
+    const admission = await listCorrectionReviewPermissions(proof, executor);
     if (proof.employee.role !== 'OWNER' && !admission.permissions.some(g => g.permission === 'REVIEW_TIME_EXCEPTION')) {
       return { status: 'unavailable', reason: 'permission_required' };
     }
@@ -242,7 +255,7 @@ export async function reviewTimeCorrection(
     });
     if (!subject) return { status: 'unavailable' };
     source = subject;
-    access = await assertWorkforcePermission(proof, 'REVIEW_TIME_EXCEPTION', source.locationIds, executor, admission.access);
+    access = await assertCorrectionReviewPermission(proof, source.locationIds, executor, admission, command.requestId);
     // The canonical SQL also enforces independent review.
     try { assertIndependentReview(actor, subject.employeeId, subject.requestedByEmployeeId); }
     catch { return { status: 'blocked', reason: 'self_review' }; }
@@ -266,7 +279,7 @@ export async function reviewTimeCorrection(
   };
   const scope = [
     correctionFootprintGuard(command.requestId, workspace.id, source),
-    ...workforcePermissionStatements(proof, workspace, 'REVIEW_TIME_EXCEPTION', source.locationIds, authority),
+    ...correctionReviewStatements(proof, workspace, source.locationIds, authority, access.historical, command.requestId),
   ];
   const statements: SqlStatement[] = [
     ...workspaceReadGuard(workspace),

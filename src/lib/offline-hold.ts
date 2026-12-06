@@ -19,3 +19,8 @@ export function steppedAway(){
 export function offlineListener(handlers:{pause:()=>void;hold:()=>void}){
  return ()=>{if(steppedAway())handlers.pause();else handlers.hold();};
 }
+
+/** An online page can remain visible on a second screen without keyboard focus. */
+export function visibleWindowBlur(event?: Event) {
+ return event?.type === 'blur' && (event.target !== window || (navigator.onLine && document.visibilityState !== 'hidden'));
+}

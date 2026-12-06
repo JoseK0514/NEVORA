@@ -30,6 +30,17 @@
   /* Delete account: "Confirm it's you" as one card under the screen's two. */
   html body .app-shell[data-nv-b] .eb-delete-keep .eb-desk { display: none !important; }
   html body .app-shell[data-nv-b] .eb-delete-keep .c-field__label { font-size: var(--b-fs-meta) !important; color: var(--b-grey) !important; }
+  /* Prodcheck (Nov 23, 2026): the card is a .b-keep (nowrap), so at 200% text on a phone the field label ran past the card
+   * and the screen for Employees and Leads (account-deletion.css fixed it only for `.em-delete--team`). It wraps here for
+   * every role. */
+  html body .app-shell[data-nv-b] .eb-delete-keep .c-field { min-width: 0 !important; max-width: 100% !important; }
+  /* Employee Profile fixes (Dec 1, 2026): Edit contact details and Change password are .b-keep cards too, so their help and
+   * error lines ran past the card ("…Password re", "…3 or 4 words you'll remember"). The kit's .b-keep rule (b-foundation.css,
+   * three ids) outranks any rule on the card itself, so the card's children reset it and everything inside inherits. */
+  html body .app-shell[data-nv-b] :is(.em-contact, .password-change__keep) > * { white-space: normal !important; }
+  html body .app-shell[data-nv-b] :is(.em-contact, .password-change__keep) .c-field { min-width: 0 !important; max-width: 100% !important; }
+  html body .app-shell[data-nv-b] :is(.em-contact, .password-change__keep) :is(.c-field__label, .c-field__help, .c-error, .c-note) { max-width: 100% !important; overflow-wrap: break-word !important; }
+  html body .app-shell[data-nv-b] .eb-delete-keep .c-field__label { display: block !important; max-width: 100% !important; white-space: normal !important; overflow-wrap: break-word !important; }
   html body .app-shell[data-nv-b] .eb-delete-keep .em-delete-confirm { background: var(--b-red-50) !important; box-shadow: none !important; color: rgb(180 35 24 / 0.5) !important; }
   html body .app-shell[data-nv-b] .eb-delete-keep .em-delete-confirm[data-armed]:not(:disabled) { background: var(--b-red) !important; color: #FFFFFF !important; }
   /* Write an update: its form as one lifted card under the screen's hero (the page's own header is the hero). */
@@ -45,7 +56,7 @@
 
   /* Inspection round 1 (Account). */
   /* The language switch keeps the mock's 34px thumbs (the app's 44px button floor doesn't apply inside a segment). */
-  html body .app-shell[data-nv-b] .b-screen .eb-lseg button { min-height: 34px !important; height: 34px !important; }
+  html body .app-shell[data-nv-b] .b-screen .eb-lseg button { min-height: 2.5rem !important; height: auto !important; }
   /* Label-over-value rows are 63px like the mock. */
   /* The search field ends in an ellipsis instead of cutting a word. */
   /* Delete account: the "I understand" box. Final review C (row 11): the kit's one checkbox (spec 3.5): 20px, 6px
@@ -88,7 +99,7 @@
   /* NV-286: Help's Contact: one reply-time line, then the warning as a tinted note with the lock. */
   /* Phase 8 (review C, rows 4, 5 and 36). The red button and "This can't be undone." are one piece under the consent line. */
   :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-employee-mobile] .eb-delete-keep .eb-delete-go:not(#f8a):not(#f8b):not(#f8c):not(#f8d):not(#f8e):not(#f8f):not(#f8g) { display: flex !important; flex-direction: column !important; gap: var(--b-space-16) !important; }
-  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-employee-mobile] .eb-delete-keep .em-delete-check > span:not(#f8a):not(#f8b):not(#f8c):not(#f8d):not(#f8e):not(#f8f):not(#f8g) { text-wrap: pretty !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-employee-mobile] .eb-delete-keep .em-delete-check > span:not(#f8a):not(#f8b):not(#f8c):not(#f8d):not(#f8e):not(#f8f):not(#f8g) { white-space: normal !important; text-wrap: pretty !important; }
   @media (max-width: 767px) {
     /* A form's screen hides the bell and the avatar as well as the tab bar (the shell's rule drew them back). */
     :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-employee-mobile]:has(.c-page > .b-screen > .eb-form) .mobile-header .mobile-header-actions:not(#f8a):not(#f8b):not(#f8c):not(#f8d) { display: none !important; }
@@ -143,7 +154,7 @@
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-btn-outline-danger { background: #FFFFFF; color: var(--b-red); box-shadow: inset 0 0 0 1.5px var(--b-red); }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-textbtn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 var(--b-space-12); font-size: var(--b-fs-body); font-weight: 600; color: var(--b-ink2); }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-textbtn--danger { color: var(--b-red); }
-:is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-textlink { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 600; color: var(--b-teal); }
+:is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-textlink { display: inline-flex; align-items: center; min-height: 44px; font-size: 0.875rem; font-weight: 600; color: var(--b-teal); }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-status .eb-textlink { min-height: 0; }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 22px var(--b-inset) var(--b-space-20); text-align: center; }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-empty b { font-size: 16px; line-height: 21px; font-weight: 600; color: var(--b-ink); }
@@ -172,7 +183,9 @@
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-ref__v { font-size: var(--b-fs-title); line-height: var(--b-lh-title); font-weight: 600; letter-spacing: 0.01em; color: var(--b-ink); overflow-wrap: anywhere; }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-ref > .b-btn { margin-top: 10px; }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-ref > .eb-copied { padding: var(--b-space-4) 0 0; }
-:is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-ref > .eb-copied:empty { display: none; }
+/* Dec 1, 2026 (Profile E2E): the empty "Copied" region stays in the accessibility tree (visually hidden, not display:none),
+ * so the words it receives are announced. */
+:is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-ref > .eb-copied:empty { position: absolute; inline-size: 1px; block-size: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen :is(.eb-cardnote, .eb-para) a { color: var(--b-teal); font-weight: 600; overflow-wrap: anywhere; }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-list-top { box-shadow: inset 0 1px 0 var(--b-line); }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-row-plain { min-height: 56px; }
@@ -196,7 +209,7 @@
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-upd__head { min-height: 0; padding-bottom: var(--b-space-8); }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-upd__body { padding: 0 var(--b-inset) var(--b-space-12) 66px; font-size: var(--b-fs-body-sm); line-height: var(--b-lh-body-sm); color: var(--b-ink2); white-space: pre-line; overflow-wrap: break-word; text-wrap: pretty; }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-upd__acts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--b-space-8); padding: 0 var(--b-inset) var(--b-space-16) 66px; }
-:is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-upd__acts > .b-btn { width: 100%; min-height: 40px; border-radius: var(--b-radius-pill); }
+:is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-upd__acts > .b-btn { width: 100%; min-height: 44px; border-radius: var(--b-radius-pill); }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-upd__acts > .b-btn svg { flex: none; }
 /* On the narrowest phones (320px) two equal halves left "✓ Acknowledge" wider than its pill. Open takes only its own
  * width there and Acknowledge the rest, so each label stays inside its button. */
@@ -224,8 +237,25 @@
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-steps ol { margin: 0; padding: 0 0 0 var(--b-space-20); list-style: decimal; }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-steps li { font-size: var(--b-fs-body-sm); line-height: var(--b-lh-body-sm); color: var(--b-ink2); text-wrap: pretty; }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-steps li + li { margin-top: 6px; }
-:is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-manage { display: flex; flex-direction: column; align-items: center; gap: 0; padding: var(--b-space-2) 0 0; text-align: center; }
-:is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-manage .b-note { margin-top: -6px; padding-bottom: var(--b-space-4); }
+/* Add shifts to your calendar and Alerts on this device (inspection Dec 1, 2026, build 1320). */
+/* A card's status line is in the page from the first render, so its first message is announced; empty, it takes no room. */
+:is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-live { outline: none; }
+:is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-body > .eb-live:empty:not(:first-child) { margin-top: calc(-1 * var(--eb-gap, var(--b-space-12))); }
+/* The one-time link shows whole: the field grows to its content (field-sizing, or calendar-parts.tsx where unsupported)
+ * and the address breaks anywhere, so no line is cut in half. */
+:is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-cal-link { field-sizing: content; min-height: 48px; overflow: hidden; font-size: 1rem; line-height: 1.375; word-break: break-all; overflow-wrap: anywhere; }
+/* Manage link: rows on the card's text edge; Get a new link reads as a row, Turn off link is the one red. */
+:is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-manage-row { width: 100%; text-align: left; }
+:is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-manage-row--danger .b-row__tt { color: var(--b-red); }
+:is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-manage-row[aria-disabled="true"] { cursor: default; }
+/* Alerts: the card's actions stack on its text edge; Turn off alerts and Not now are quiet text rows, not outlines. */
+:is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-alerts-acts { --eb-gap: var(--b-space-8); gap: var(--eb-gap); }
+:is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-alerts-acts:has(> .eb-live:only-child:empty) { padding: 0; }
+:is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-alerts-acts > .eb-textbtn { align-self: flex-start; margin-left: calc(-1 * var(--b-space-12)); }
+:is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-alerts-acts > .eb-live { display: flex; flex-direction: column; gap: var(--b-space-8); }
+@media (prefers-reduced-motion: reduce) {
+  :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-expand__caret { transition: none; }
+}
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-help-note { padding: var(--b-space-12) var(--b-inset) var(--b-space-16); box-shadow: inset 0 1px 0 var(--b-line); font-size: var(--b-fs-meta); line-height: 1.5; color: var(--b-grey); text-wrap: pretty; }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-help-note b { font-weight: 600; color: var(--b-ink2); }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen :is(.eb-q, .eb-doc__first, .eb-doc__sec) > summary { list-style: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -249,6 +279,11 @@
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-doc__first > .eb-read { margin-top: var(--b-space-8); }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-doc__caret { transition-property: rotate; transition-duration: var(--b-dur-hover); transition-timing-function: var(--b-ease-out); }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen :is(.eb-doc__first, .eb-doc__sec)[open] > summary .eb-doc__caret { rotate: 180deg; }
+:is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-doc__h { margin: 0; font: inherit; color: inherit; letter-spacing: inherit; text-wrap: balance; }
+/* Profile E2E (Dec 1, 2026): with reduced motion the policy caret flips to its open position without turning. */
+@media (prefers-reduced-motion: reduce) {
+  :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-doc__caret { transition: none; }
+}
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-doc__sec > summary { min-height: 56px; padding: 10px var(--b-inset); }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-doc__body { padding: 0 var(--b-inset) 18px; }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-doc__links { display: flex; flex-wrap: wrap; gap: 0 18px; padding: 0 var(--b-inset); font-size: var(--b-fs-meta); line-height: var(--b-lh-meta); font-weight: 600; }
@@ -267,7 +302,8 @@
 :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .eb-delete-keep .c-in { height: 48px; padding: 0 52px 0 var(--b-gutter); border-radius: var(--b-radius-field); box-shadow: inset 0 0 0 1px var(--b-field-edge, #8C9397); font-size: 16px; }
 :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .eb-delete-keep .c-in:focus { box-shadow: inset 0 0 0 2px var(--b-teal); }
 :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .eb-delete-keep .c-in[aria-invalid="true"] { box-shadow: inset 0 0 0 2px var(--b-red); }
-:is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .eb-delete-keep .em-delete-eye { width: 40px; height: 40px; border-radius: var(--b-radius-pill); color: var(--b-grey); }
+:is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .eb-delete-keep .em-delete-eye { width: var(--b-btn-h); height: var(--b-btn-h); border-radius: var(--b-radius-pill); color: var(--b-grey); }
+/* Target size (Dec 1, 2026, Profile E2E): the eye itself is 44px (it was drawn 40px with a ring that measured short). */
 :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .eb-delete-keep .em-delete-check { gap: var(--b-space-12); font-size: var(--b-fs-body); line-height: 1.45; color: var(--b-ink); }
 :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .eb-delete-keep .em-delete-check input { margin-top: 1px; accent-color: var(--b-teal); }
 :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .eb-delete-keep .c-error { margin-top: -10px; font-size: var(--b-fs-meta); line-height: var(--b-lh-meta); color: var(--b-red); }
@@ -282,7 +318,7 @@
 :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .b-keep.eb-keep .c-card { border: 0; border-radius: var(--b-radius-card); box-shadow: var(--b-elev-1); }
 :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .b-keep.eb-keep .c-card__head { min-height: 44px; padding: var(--b-space-12) var(--b-inset) var(--b-space-2); box-shadow: none; }
 :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .b-keep.eb-keep .c-card__label { font-size: var(--b-fs-title-sm); line-height: var(--b-lh-title-sm); font-weight: 700; letter-spacing: -0.01em; color: var(--b-ink); }
-:is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .b-keep.eb-keep .c-btn:not(.c-btn--secondary):not(.c-btn--danger) { min-height: 52px; border-radius: var(--b-radius-pill); background: var(--b-teal); color: #FFFFFF; font-size: 16px; font-weight: 600; }
+:is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .b-keep.eb-keep .c-btn:not(.c-btn--secondary):not(.c-btn--danger) { min-height: 52px; border-radius: var(--b-radius-pill); background: var(--b-teal); color: #FFFFFF; font-size: 1rem; font-weight: 600; }
 :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .b-keep.eb-keep .c-btn:is(.c-btn--secondary, .c-btn--danger) { border-radius: var(--b-radius-card); background: var(--b-quiet); box-shadow: none; }
 :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .b-keep.eb-keep > .em-account-stack > .c-note { padding: 0 6px; font-size: var(--b-fs-meta); line-height: var(--b-lh-meta); color: var(--b-grey); }
 @media (max-width: 359px) {
@@ -310,7 +346,8 @@
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-doc__links > * { margin: -7px 0; }
 /* Final polish, round 2 (M5): on phones each policy link is a 44px line box (they were 32px drawn 18px apart, so two
  * rows of links shared one finger). The words keep their size and colour; the rows sit 44px apart. */
-@media (max-width: 767px) {
+/* Batch 1 (Nov 23): tablets and desktop too (they were 32px there). */
+@media (min-width: 0) {
   :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-doc__links { row-gap: 0; margin: -4px 0 -8px; }
   :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-doc__links > * { min-height: 44px; margin: 0; }
 }
@@ -335,4 +372,112 @@
 @media (max-width: 767px), (min-width: 768px) {
   :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-doc__foot { display: flex; margin-top: 18px; padding-top: 18px; box-shadow: inset 0 1px 0 var(--b-line); }
   :is(#c-root, html) :is(#c-root, body) .app-shell[data-nv-b][data-nv-b] .b-screen .eb-doc__foot .b-btn--white { min-height: 44px; padding: 0 var(--b-space-20); box-shadow: inset 0 0 0 1px var(--b-field-edge, #8C9397), 0 1px 2px rgb(16 40 38 / .08); }
+}
+
+/* Batch 1 (Nov 23, item 15): the reading card holds only the summary and/or the deletion action now that every section
+ * is a row of one list; the last piece ends the card and an action on its own has no rule above it. */
+:is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-doc > .eb-doc__intro:last-child { margin-bottom: 0; }
+:is(#c-root, html) :is(#c-root, body) .app-shell[data-nv-b] .b-screen .eb-doc > .eb-doc__foot:first-child { margin-top: 0; padding-top: 0; box-shadow: none; }
+
+/* Batch 1 (Nov 23, item 18): Passkeys' kept panel is a stack of cards, not a card itself. On tablets and desktop the
+ * shared "kept panel" frame (employee-b-desktop.css) drew it as a white card, so Saved passkeys sat in a second card
+ * 13-14px inside the column; the panel keeps that frame's width and place without its surface or padding. The card's
+ * body text starts on the header's inset. In the nv-b layer, where the frame's !important rule is. */
+@layer nv-b { @media (min-width: 768px) {
+  html body .app-shell[data-nv-b][data-employee-mobile] .c-page:has(> .b-screen--back) > .b-keep.eb-keep { padding: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; }
+} }
+:is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .b-keep.eb-keep .c-card__body { padding-inline: var(--b-inset); font-size: 0.875rem; line-height: 1.25rem; }
+/* B8 Write an update at 1440 with 200% text (Phase 2 gate, Nov 23): the intro line ("Send an update to today's team…")
+ * stayed on one line and ran 578px past the card, so the page scrolled sideways. It wraps inside the form now. Same layer
+ * and weight as the shared compose rules in employee-b-desktop.css, which set it with layered !important. */
+@layer nv-b {
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-employee-mobile] :is(.em-message-compose, .em-message-preview) :is(p, h2, .em-message-information):not(#e-none):not(#e-none2):not(#e-none3):not(#e-none4):not(#e-none5):not(#e-none6):not(#eb-wrap) { min-width: 0 !important; max-width: 100% !important; white-space: normal !important; overflow-wrap: break-word !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-employee-mobile] .em-message-compose:not(#e-none):not(#e-none2):not(#e-none3):not(#e-none4):not(#e-none5):not(#e-none6):not(#eb-wrap) { min-width: 0 !important; max-width: min(100%, var(--b-frame-form, 100%)) !important; }
+}
+
+/* Forced colours (Z3, A4-05, Nov 23, 2026): the language switch shows its choice with a white thumb and a shadow, both
+ * dropped under Windows contrast themes, so "English" and "Español" looked the same. The track keeps an edge and the
+ * chosen language is the Highlight pair. */
+@media (forced-colors: active) {
+  :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-lseg { border: 1px solid ButtonText; }
+  :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-lseg button[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+}
+
+/* At large text the search needs enough room for its placeholder and icon. */
+:is(#c-root, html):not(.nv-any-lang):is([data-text-step="150"], [data-text-step="200"]) .eb-tools:has(#b-updates-search) {
+  flex-wrap: wrap;
+}
+:is(#c-root, html):not(.nv-any-lang):is([data-text-step="150"], [data-text-step="200"]) .eb-tools:has(#b-updates-search) > .eb-tools__search {
+  flex-basis: min(100%, calc(6.25 * var(--b-fs-body) + 56px));
+}
+
+@layer nv-b {
+  @media (max-width: 767px) {
+    @container not style(--nv-rem: 16px) {
+      html:not(.nv-any-lang) #b-updates-confirm .eb-upd__acts {
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr)) !important;
+      }
+    }
+  }
+}
+
+/* The drawn checkbox stays 20px. The transparent hit area belongs to the native input. */
+@layer nv-b {
+  html:not(.nv-any-lang) .em-delete .em-delete-check input {
+    position: relative;
+  }
+
+  html:not(.nv-any-lang) .em-delete .em-delete-check input::after {
+    content: "";
+    position: absolute;
+    width: var(--b-btn-h);
+    height: var(--b-btn-h);
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+  }
+
+  /* A single link box also gives a wrapped address a continuous tap target. */
+  html:not(.nv-any-lang) .em-delete .em-delete-link {
+    position: relative;
+    display: inline-block;
+    max-inline-size: 100%;
+  }
+
+  html:not(.nv-any-lang) .em-delete .em-delete-link::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    inset-block: min(0px, calc((100% - var(--b-btn-h)) / 2));
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .app-shell[data-nv-b] .eb-textbtn:enabled:not([aria-disabled="true"], [aria-busy="true"]):hover {
+    text-decoration: underline;
+    text-underline-offset: var(--b-space-2);
+  }
+}
+
+/* QA on 5b8dce75 (Nov 28, 2026): at 1024 a long update put "Confirm I read it" at the window's bottom edge when
+ * keyboard focus scrolled to it, 0.34 px past the edge, so the bottom of its focus ring was cut. The reading-status
+ * actions keep a 16px gap from the edges when focus brings them into view. */
+.app-shell[data-nv-b] #b-update-status .eb-status :is(button, a[href]) { scroll-margin-block: var(--b-space-16); }
+
+/* ---------- Employee Profile fixes (Dec 1, 2026) ---------- */
+/* The language switch grows with the text (it was 14px in a fixed 34px track), its hit area reaches 44px, the chosen
+ * language has an edge as well as its white thumb (about 1.1:1 against the track alone), and a failure reads in red. */
+:is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-lseg button { height: auto; min-height: 2.5rem; padding-block: 0.375rem; font-size: 0.9375rem; line-height: 1.25rem; }
+:is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-lseg button[aria-pressed="true"] { box-shadow: var(--b-shadow-thumb), inset 0 0 0 1px var(--b-grey); }
+:is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-lseg[aria-busy="true"] > button { opacity: .6; cursor: progress; }
+:is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-pref .eb-lang-failed { color: var(--b-red); }
+:is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-pref .b-row__s:empty { height: 0; margin: 0; overflow: hidden; } /* collapsed, not display:none, so the status region stays announced */
+/* Inspection Dec 1, 2026 (build 1320): from 768px the calendar and alerts pages' way back is a 44px target where it is
+ * drawn on every Employee sub-page (Profile E2E fixes; it was 32px with a larger invisible hit area), in the same place: 6px up and 6px less below keep the title where
+ * it was. The alerts card's buttons are sized to their words, as the calendar card's are (employee-b-account.css). */
+@layer nv-b {
+  @media (min-width: 768px) {
+    html body .app-shell[data-nv-b][data-employee-mobile] .b-screen .b-back { height: var(--b-target) !important; min-height: var(--b-target) !important; margin-top: -6px !important; margin-bottom: 4px !important; }
+    :is(#c-root, html) body .app-shell[data-nv-b][data-employee-mobile] .b-screen section.b-card[aria-labelledby="b-device-card-title"] .eb-alerts-acts > .b-btn { display: flex !important; width: fit-content !important; min-width: 96px !important; min-height: var(--b-btn-h) !important; height: var(--b-btn-h) !important; padding: 0 var(--b-inset) !important; font-size: var(--b-fs-body-sm) !important; line-height: var(--b-lh-body-sm) !important; font-weight: 600 !important; }
+  }
 }

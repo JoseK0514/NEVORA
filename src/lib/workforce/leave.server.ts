@@ -46,14 +46,15 @@ export async function submitManagedLeave(
     return { state: 'invalid' } as const;
   }
   const workspace = await getWorkspace(executor);
-  const admission = await planningModuleAdmission(workspace.id, executor);
+
   if (command.kind === 'withdraw') {
     const receipt = await withdrawTimeOffRequest({
       requestId: command.requestId, operationId: withdrawalIdentity(command.requestId),
-      employeeId: proof.employee.id, proof, admission,
+      employeeId: proof.employee.id, proof,
     }, executor);
     return receipt ? { state: 'saved', requestId: command.requestId } as const : { state: 'conflict' } as const;
   }
+  const admission = await planningModuleAdmission(workspace.id, executor);
   await createTimeOffRequest({
     requestId: command.requestId, employeeId: employeeId ?? proof.employee.id, proof, admission,
     startDate: command.startDate, endDate: command.endDate, startTime: command.startTime ?? undefined,

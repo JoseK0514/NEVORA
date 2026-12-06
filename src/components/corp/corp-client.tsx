@@ -1,16 +1,23 @@
 "use client";
 
 import "./corp.css";
-import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useLayoutEffect, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
+import {CaretLeftIcon} from "@phosphor-icons/react/dist/ssr/CaretLeft";
+import { NavigationLink } from "../navigation-link";
+import { finderBackLabel, returnToFinder, useFinderReturn } from "../finder-back-link";
+import {AppRouterContext} from "next/dist/shared/lib/app-router-context.shared-runtime";
+import { usePathname, useSearchParams, useRouter } from "next/navigation";
+import { createContext, useContext, useEffect, useLayoutEffect, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import { BLoadingScreen, BState } from "../owner-b/b-kit";
-import { BRouteLoading, loadingShape } from "../owner-b/b-loading";
+import { BRouteLoading, loadingRoute, loadingShape, loadingTitle } from "../owner-b/b-loading";
+import { usePortalLang } from "@/lib/i18n/portal-lang";
 
 /* Owner premium (Oct 31, 2026): the kit's client pieces. Presentation and navigation only; no data is read or written. */
 
 const PREV = "nv:nav:prev";
 const CUR = "nv:nav:cur";
+
+/** A directory may know which row opened a profile, including a filtered history entry. */
+export const BackLinkHistoryMatch = createContext<((href: string) => boolean) | null>(null);
 
 /** The shell records each in-app location, so a back link can tell whether the page it names is the one just before
  * this one (P6). Session storage only; a private window without it simply falls back to an ordinary link. */
@@ -32,16 +39,21 @@ function samePlace(a: string, b: string) {
 
 /** A back link that behaves like Back (P6): when the page it names is the previous entry, it goes back in history, so no
  * new entry is added (no swipe-back loop) and the browser restores that page's scroll. Otherwise it is an ordinary link. */
-export function CorpBackLink({ href, className, children, label }: { href: string; className?: string; children: ReactNode; label?: string }) {
+export function CorpBackLink({ href, className, children, label, waits }: { href: string; className?: string; children: ReactNode; label?: string; waits?: boolean }) {
+  const matchesVisit = useContext(BackLinkHistoryMatch);
+  const finderVisit = useFinderReturn(), lang = usePortalLang(), router = useContext(AppRouterContext);
   const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (finderVisit) { returnToFinder(event, router?.replace); return; }
     let previous: string | null = null;
     try { previous = sessionStorage.getItem(PREV); } catch { previous = null; }
-    if (!previous || window.history.length < 2 || !samePlace(previous, href)) return;
+    if (window.history.length < 2 || (!matchesVisit?.(href) && (!previous || !samePlace(previous, href)))) return;
     event.preventDefault();
     window.history.back();
   };
-  return <Link className={className} href={href} aria-label={label} onClick={onClick}>{children}</Link>;
+  // Gap closure (Nov 23, 2026): the back link sits in every page's title bar, so it prefetches on intent; on sight it fetched
+  // the parent page again after each access renewal (6 reads a minute on Payroll export).
+  return <NavigationLink className={className} href={finderVisit?.origin ?? href} aria-label={finderVisit ? finderBackLabel(lang) : label} onClick={onClick} intent="auto" waits={waits}>{finderVisit ? <><CaretLeftIcon className="c-ic" size={20} weight="bold" aria-hidden="true" />{finderBackLabel(lang)}</> : children}</NavigationLink>;
 }
 
 /** The error card's "Try again": refreshes the current page's server data. */
@@ -99,6 +111,9 @@ const OWNER: Record<string, Shape> = {
   updates: { title: "Updates", parts: [SEG, card({ rows: 3 })] },
   exports: { title: "Time exports", narrow: true, parts: [card({ head: true, lines: [20, 13], button: true }), card({ rows: 3 })] },
   profile: { parts: [card({ rows: 2, avatar: true }), card({ rows: 4, one: true })] },
+  // Owner Profile waiting states (Dec 1, 2026): Edit profile and Change password, each a single narrow card of fields.
+  "profile-edit": { narrow: true, parts: [card({ rows: 5, one: true })] },
+  password: { narrow: true, parts: [card({ rows: 3, one: true, button: true })] },
   // An Owner's or Manager's own pay statements.
   mypay: { parts: [card({ head: true, lines: [20, 13] }), card({ head: true, rows: 2 })] },
 };
@@ -117,7 +132,12 @@ const EMPLOYEE: Record<string, Shape> = {
   review: { title: "Time off", parts: [SEG, card({ rows: 3 })] },
   availability: { title: "Availability", sub: true, parts: [card({ head: true, rows: 7, one: true })] },
   exchange: { title: "Shift requests", parts: [SEG, card({ rows: 3 })] },
-  profile: { parts: [card({ rows: 1, avatar: true }), card({ rows: 4, one: true })] },
+  // Employee Profile fixes (Dec 1, 2026): Personal info's label-over-value rows, then the settings rows (no avatar rows,
+  // which Profile doesn't have, so nothing jumps when it arrives).
+  profile: { parts: [card({ head: true, rows: 6 }), card({ rows: 2, one: true }), card({ head: true, rows: 2, one: true })] },
+  // An Employee's own contact details (Edit) and password.
+  "profile-edit": { narrow: true, parts: [card({ rows: 2, one: true, button: true })] },
+  password: { narrow: true, parts: [card({ rows: 3, one: true, button: true })] },
 };
 const FALLBACK: Shape = { parts: [card({ head: true, lines: [20, 13] }), card({ rows: 4 })] };
 
@@ -131,6 +151,7 @@ let remembered: { who: string; titles: Map<string, string> } = { who: "", titles
 
 /** CorpMotion records the title shown on each page (the page's h1); the placeholder shows it next time. */
 export function rememberTitle(path: string, title: string) {
+  path = loadingRoute(path);
   const who = shellName();
   if (remembered.who !== who) remembered = { who, titles: new Map() };
   const { titles } = remembered;
@@ -183,12 +204,13 @@ function SkelShape({ shape, title, variant }: { shape: Shape; title: string | nu
  * older white card, which dropped the band). Offline is the amber card; slow is the grey one, still loading. It is drawn
  * only after the timer, so the shell is there to ask whose it is. */
 function CorpSkeletonSlow({ pathname, title, offline }: { pathname: string; title: string | null; offline: boolean }) {
-  const router = useRouter();
+  const router = useRouter(), lang = usePortalLang(), es = lang === "es";
   const shape = loadingShape(pathname, document.querySelector(".app-shell[data-employee-mobile]") !== null);
   return <div className="c-page c-embed c-skel c-skel--slow c-route-state--checking" data-corp="">
-    <BLoadingScreen {...shape} title={title ?? shape.title} state={<BState alert kind={offline ? "offline" : "loading"}
-      title={offline ? "You’re offline" : "This is taking longer than usual"} line={offline ? "Reconnect, then try again." : "Check your connection, then try again."}
-      action={{ label: "Try again", onClick: () => router.refresh() }} />} />
+    <BLoadingScreen {...shape} title={title ?? (typeof shape.title === "string" ? loadingTitle(shape.title, lang) : shape.title)} loadingText={es ? "Cargando…" : "Loading…"} state={<BState alert kind={offline ? "offline" : "loading"}
+      title={es ? offline ? "Estás sin conexión" : "Esto está tardando más de lo normal" : offline ? "You’re offline" : "This is taking longer than usual"}
+      line={es ? offline ? "Vuelve a conectarte y vuelve a intentarlo." : "Revisa tu conexión y vuelve a intentarlo." : offline ? "Reconnect, then try again." : "Check your connection, then try again."}
+      action={{ retry: true, label: es ? "Intentar de nuevo" : "Try again", onClick: () => router.refresh() }} />} />
   </div>;
 }
 
@@ -198,7 +220,9 @@ export function CorpSkeleton({ route, label }: { route?: string; label: string }
   const [slow, setSlow] = useState(false);
   const [offline, setOffline] = useState(false);
   const pathname = usePathname() ?? "";
-  const remembered = useSyncExternalStore(noSubscribe, () => rememberedTitle(pathname), () => null);
+  const search = useSearchParams()?.toString();
+  const address = loadingRoute(pathname + (search ? `?${search}` : ""));
+  const remembered = useSyncExternalStore(noSubscribe, () => rememberedTitle(address), () => null);
   useEffect(() => {
     const timer = window.setTimeout(() => { setOffline(typeof navigator !== "undefined" && navigator.onLine === false); setSlow(true); }, 2500);
     return () => window.clearTimeout(timer);
@@ -211,7 +235,7 @@ export function CorpSkeleton({ route, label }: { route?: string; label: string }
     window.setTimeout(() => root.removeAttribute("data-c-arrived"), 200);
   }, []);
   void label;
-  if (slow) return <CorpSkeletonSlow pathname={pathname || "/app"} title={remembered} offline={offline} />;
+  if (slow) return <CorpSkeletonSlow pathname={address || "/app"} title={remembered} offline={offline} />;
   const owner = (route && OWNER[route]) || null, employee = (route && EMPLOYEE[route]) || null;
   const titleOf = (shape: Shape) => remembered ?? shape.title ?? null;
   // A route both roles open with different pages draws both; the Employee shell (#employee-mobile) shows its own.
@@ -220,7 +244,7 @@ export function CorpSkeleton({ route, label }: { route?: string; label: string }
   // corporate title. The class lets the B layers treat it as that placeholder at every width; the shapes below stay for
   // any surface without a B screen.
   return <div className="c-page c-embed c-skel c-route-state--checking" data-corp="" data-route={route} aria-hidden="true">
-    <BRouteLoading pathname={pathname} title={remembered ?? undefined} />
+    <BRouteLoading pathname={address} title={remembered ?? undefined} />
     {owner && employee ? <>
       <SkelShape shape={owner} title={titleOf(owner)} variant="owner" />
       <SkelShape shape={employee} title={titleOf(employee)} variant="employee" />

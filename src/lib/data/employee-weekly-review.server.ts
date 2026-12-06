@@ -37,14 +37,14 @@ export async function readEmployeeWeeklyReview(proof:SessionMutationProof,weekSt
    own AS (SELECT rs.source_shift_id AS id,rs.schedule_id AS "scheduleId",rs.employee_id AS "employeeId",''::text AS "employeeName",
     rs.location_id AS "locationId",l.address AS "locationAddress",rs.date::text AS date,left(rs.start_time::text,5) AS "startTime",left(rs.end_time::text,5) AS "endTime",
     rs.position_id AS "positionId",rs.position_name AS "positionName",rs.is_designated_lead AS "isDesignatedLead",rs.is_callout_approved AS "isCalloutApproved",'PUBLISHED'::text AS "scheduleStatus"
-    FROM schedule_publication_revision_shifts rs JOIN allowed l ON l.id=rs.location_id WHERE rs.employee_id=$2 AND rs.revision_id=(SELECT id FROM latest)
+    FROM nevora_current_published_assignments($1,$3::date,$3::date) rs JOIN allowed l ON l.id=rs.location_id WHERE rs.employee_id=$2
     ORDER BY rs.date,rs.start_time,rs.source_shift_id LIMIT 501)
    SELECT EXISTS(SELECT 1 FROM schedule_publication_revision_shifts rs JOIN schedule_publication_revisions r ON r.id=rs.revision_id JOIN allowed l ON l.id=rs.location_id WHERE rs.employee_id=$2 AND r.week_start=$3::date) AS relevant,
     EXISTS(SELECT 1 FROM employee_attention_receipts WHERE workspace_id=$1 AND employee_id=$2 AND source_kind='SCHEDULE' AND source_id=$3::text AND source_version=(SELECT id FROM latest)) AS read,(SELECT id FROM latest) AS "revisionId",(SELECT id FROM ack) AS "acknowledgedRevisionId",
     (SELECT at FROM ack) AS "acknowledgedAt",EXISTS(SELECT 1 FROM confirmed_review) AS "historyAvailable",
     COALESCE((SELECT jsonb_agg(to_jsonb(history_before)) FROM history_before),'[]'::jsonb) AS "historyBefore",
     (SELECT count(*)>0 AND bool_and(EXISTS(SELECT 1 FROM schedules s WHERE s.location_id=l.id AND s.week_start=$3::date AND s.status='PUBLISHED')) FROM allowed l) AS complete,
-    COALESCE((SELECT jsonb_agg(to_jsonb(own)) FROM own),'[]'::jsonb) AS shifts,
+    COALESCE((SELECT jsonb_agg(to_jsonb(own) ORDER BY date,"startTime",id) FROM own),'[]'::jsonb) AS shifts,
     COALESCE((SELECT jsonb_agg(jsonb_build_object('id',id,'shortName',short_name) ORDER BY id) FROM allowed),'[]'::jsonb) AS locations,
     COALESCE((SELECT jsonb_agg(l.id ORDER BY l.id) FROM allowed l WHERE NOT EXISTS(SELECT 1 FROM schedules s WHERE s.location_id=l.id AND s.week_start=$3::date AND s.status='PUBLISHED')),'[]'::jsonb) AS unpublished,
     COALESCE((SELECT jsonb_agg(to_jsonb(before)) FROM before),'[]'::jsonb) AS before,

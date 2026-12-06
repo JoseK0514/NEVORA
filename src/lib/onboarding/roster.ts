@@ -13,6 +13,7 @@ const invalid=(code:string):RosterTableResult=>({state:'invalid',fieldErrors:[{f
 const headerKey=(s:string)=>s.trim().normalize('NFD').replace(/\p{M}/gu,'').replace(/[\s_-]/g,'').toLowerCase();
 const aliases:Record<string,string>={id:'id',employeeid:'id',idempleado:'id',firstname:'firstName',nombre:'firstName',lastname:'lastName',apellido:'lastName',phone:'phone',telefono:'phone',email:'email',correo:'email',role:'role',roldeacceso:'role',primarylocationid:'primaryLocationId',eligiblelocationids:'eligibleLocationIds',positionids:'positionIds'};
 const ids=(v:unknown):v is string[]=>Array.isArray(v)&&v.length<=100&&v.every(id=>readableText(id,200));
+const localizedRoles=new Map([['empleado','EMPLOYEE'],['líder','LEAD'],['lider','LEAD'],['gerente','MANAGER'],['dueño','OWNER']]);
 function readDefaults(v:unknown):Defaults|null{
  if(v===undefined)return {};
  if(!isClosedRecord(v,[],['primaryLocationId','eligibleLocationIds','positionIds','initialManagerScope']))return null;
@@ -59,7 +60,8 @@ export function parseRosterTable(value:unknown):RosterTableResult{
   if(email&&(!readableText(email,254)||/\s/.test(email)||!/^[^@]+@[^@]+$/.test(email)))issue('email','INVALID_EMAIL');
   if(id&&seenIds.has(id))issue('id','DUPLICATE_ID');seenIds.add(id);
   if(email&&seenEmails.has(email.toLowerCase()))issue('email','DUPLICATE_EMAIL');if(email)seenEmails.add(email.toLowerCase());
-  const role=(values.role||'EMPLOYEE').toUpperCase();
+  const enteredRole=(values.role||'EMPLOYEE').normalize('NFC');
+  const role=localizedRoles.get(enteredRole.toLowerCase())??enteredRole.toUpperCase();
   if(role==='OWNER')issue('role','OWNER_NOT_IMPORTABLE');else if(!['EMPLOYEE','LEAD','MANAGER'].includes(role))issue('role','INVALID_ROLE');
   if(role==='MANAGER'&&!defaults.initialManagerScope)issue('initialManagerScope','MANAGER_SCOPE_REQUIRED');
   const primaryLocationId=values.primaryLocationId||defaults.primaryLocationId||'';

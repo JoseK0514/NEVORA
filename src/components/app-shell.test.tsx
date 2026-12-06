@@ -1,9 +1,12 @@
+import { ALL_MODULES_ON } from '@/lib/workspace-presentation/modules';
 import { readFileSync } from "node:fs";
 import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, rs } from '@rstest/core';
+import { PortalLangProvider } from "@/lib/i18n/portal-lang";
 import { AppShell } from "./app-shell";
 import { NavIcon } from "./nav-icon";
+import { NotificationPreviewItems } from "./notification-preview";
 
 const navigationMock = rs.hoisted(() => ({ pathname: "/app/my-time" }));
 rs.mock("next/navigation", () => ({ usePathname: () => navigationMock.pathname, useRouter: () => ({ push: () => {}, replace: () => {}, refresh: () => {} }), useSearchParams: () => new URLSearchParams() }));
@@ -42,6 +45,18 @@ function render(role: "EMPLOYEE" | "LEAD" | "MANAGER" | "OWNER", pathname = "/ap
   );
   return { html, mobile: html.split('aria-label="Mobile navigation"')[1].split("</nav>")[0] };
 }
+
+it.each([['en', 'NEVORA Workforce home'], ['es', 'Inicio de NEVORA Workforce']] as const)(
+  'names the desktop and mobile logo links in %s', (lang, label) => {
+    navigationMock.pathname = '/app/schedule';
+    const html = renderToStaticMarkup(<PortalLangProvider lang={lang}>
+      <AppShell workspaceName="Northside Services" operationalAuthority={company} user={{id: 'actor', firstName: 'Sam', lastName: 'Cruz', role: 'OWNER'}}>
+        <h1>Schedule</h1>
+      </AppShell>
+    </PortalLangProvider>);
+    expect(html.match(new RegExp('aria-label="' + label + '"', 'g'))).toHaveLength(2);
+  },
+);
 
 // P3-WR-09 (Oct 19): Leads use the Employee app, so they get the same My time and Timecards presentation.
 it.each(['/app/my-time', '/app/timecards'])('enables the approved employee presentation on %s for Employees and Leads', pathname => {
@@ -94,11 +109,11 @@ it.each(["LEAD"] as const)("gives %s the Employee tabs, with More on the avatar"
 // Corporate (Release 1, approved Oct 26): five tabs and no More tab; More opens from the header avatar. Without payroll
 // review, Inbox takes Payroll's place.
 // Phase 3 (MG-006): a Manager's To do tab is second, as in the Manager's sidebar; the Owner's order is unchanged.
-it.each(["MANAGER", "OWNER"] as const)("gives %s Home, Schedule, Time, Inbox and Team tabs without payroll review", (role) => {
+it.each(["MANAGER", "OWNER"] as const)("renders %s authorized primary tabs without payroll review", (role) => {
   const { html, mobile } = render(role);
   expect([...mobile.matchAll(/href="([^"]+)"/g)].map((match) => match[1])).toEqual(role === "MANAGER"
     ? ["/app", "/app/inbox", "/app/schedule", "/app/timecards", "/app/employees"]
-    : ["/app", "/app/schedule", "/app/timecards", "/app/inbox", "/app/employees"]);
+    : ["/app", "/app/schedule", "/app/requests/hub", "/app/timecards", "/app/employees"]);
   expect(mobile).toContain('<span>Time</span>');
   expect(mobile).not.toContain('<span>More</span>');
   expect(mobile).not.toContain('manager-more-navigation');
@@ -148,8 +163,8 @@ it.each(["EMPLOYEE", "MANAGER"] as const)("offers a top-right account menu with 
   expect(html).not.toContain('Signed in as ');
   expect(html).toContain('portal-account-signout');
   if (role === "EMPLOYEE") expect(html).toContain('>Your profile</a>');
-  // Desktop has no More page; the account menu is the Employee's way to the calendar link page.
-  if (role === "EMPLOYEE") expect(html.split('id="portal-account-menu"')[1]).toContain('href="/app/profile/calendar" class="nevora-action-menu-item">Add shifts to your calendar</a>');
+  // The Employee can open Calendar from the account menu and return to Time.
+  if (role === "EMPLOYEE") expect(html.split('id="portal-account-menu"')[1]).toContain('href="/app/profile/calendar?from=time" class="nevora-action-menu-item">Add shifts to your calendar</a>');
   else expect(html).not.toContain('href="/app/profile/calendar"');
 });
 
@@ -160,25 +175,26 @@ it("preserves configured Fuel customer identity in the sidebar", () => {
 
 // Corporate (Release 1): the desktop sidebar mirrors the phone. Home, Schedule, Time, Payroll and Team, then Things to do,
 // then More; Time and Things to do carry the phone's names.
-it('groups authorized owner destinations like the phone and provides an accessible sidebar control', () => {
+it('puts daily Owner decisions first and keeps an accessible sidebar control', () => {
  const {html}=render('OWNER','/app/schedule');
  const sidebar=html.split('aria-label="Primary navigation"')[1].split('</nav>')[0];
- expect([...sidebar.matchAll(/class="nav-label">([^<]+)</g)].map(match=>match[1]).slice(0,4)).toEqual(['Home','Schedule','Time','Team']);
+ expect([...sidebar.matchAll(/class="nav-label">([^<]+)</g)].map(match=>match[1]).slice(0,6)).toEqual(['Home','Things to do','Schedule','Requests','Timecards','Team']);
  expect(sidebar).toContain('<span class="nav-label">Things to do</span>');
  // Release 1 ("don't overwhelm"): no Team tools group; each tool opens from Home, Team or Schedule.
- expect(sidebar).toContain('<h2 class="sidebar-group-label">More</h2>');
+ expect(sidebar).toContain('<h2 class="sidebar-group-label">Business tools</h2>');
  expect(sidebar).not.toContain('>Team tools</h2>');
  for(const label of ['Plan','People','Time and pay','Workspace']) expect(sidebar).not.toContain(`>${label}</h2>`);
  expect(html).toContain('aria-label="Collapse sidebar"');
  expect(html).toContain('aria-expanded="true"');
 });
 
-it.each(['MANAGER','OWNER'] as const)('gives %s Home, Schedule, Time, Payroll and Team tabs with payroll review', role=>{
+it.each(['MANAGER','OWNER'] as const)('renders %s authorized primary tabs with payroll review', role=>{
  navigationMock.pathname='/app/payroll-export';
- const html=renderToStaticMarkup(<AppShell workspaceName="QA" operationalAuthority={company} payrollCapabilities={{enabled:true,canConfigure:true,canReview:true,canApprove:true,internalCalculatorAvailable:false,bankCompatibility:'UNVERIFIED'}} user={{id:'actor',firstName:'Sam',lastName:'Cruz',role}}>Content</AppShell>);
+ const html=renderToStaticMarkup(<AppShell workspaceName="QA" operationalAuthority={company} presentation={{modules:ALL_MODULES_ON}} payrollCapabilities={{enabled:true,canConfigure:true,canReview:true,canApprove:true,internalCalculatorAvailable:false,bankCompatibility:'UNVERIFIED'}} user={{id:'actor',firstName:'Sam',lastName:'Cruz',role}}>Content</AppShell>);
  const mobile=html.split('aria-label="Mobile navigation"')[1].split('</nav>')[0];
- expect([...mobile.matchAll(/href="([^"]+)"/g)].map(match=>match[1])).toEqual(['/app','/app/schedule','/app/timecards','/app/payroll','/app/employees']);
- expect(mobile).toContain('href="/app/payroll" class="mobile-nav-link active" aria-current="page"');
+ expect([...mobile.matchAll(/href="([^"]+)"/g)].map(match=>match[1])).toEqual(role === 'OWNER' ? ['/app','/app/schedule','/app/requests/hub','/app/timecards','/app/employees'] : ['/app','/app/schedule','/app/timecards','/app/payroll','/app/employees']);
+ if (role === 'MANAGER') expect(mobile).toContain('href="/app/payroll" class="mobile-nav-link active" aria-current="page"');
+ else expect(mobile).not.toContain('aria-current="page"');
 });
 
 it.each(['MANAGER','OWNER'] as const)('opens %s More from the header avatar and keeps Profile out of the sidebar', role=>{
@@ -195,14 +211,29 @@ it.each(['MANAGER','OWNER'] as const)('opens %s More from the header avatar and 
  expect(html.split('id="portal-account-menu"')[1]).toContain('href="/app/profile" class="nevora-action-menu-item"');
 });
 
+// The popover is portalled after hydration; the shell owns one accessible trigger and its content keeps See all.
+function expectNotificationAccess(html: string) {
+ const buttons=html.match(/<button[^>]*class="portal-notification-bell"[^>]*>/g) ?? [];
+ expect(buttons).toHaveLength(1);
+ const button=buttons[0] ?? "";
+ expect(button).toContain('type="button"');
+ expect(button).toContain('aria-haspopup="dialog"');
+ expect(button).toContain('aria-expanded="false"');
+ const target=button.match(/popoverTarget="([^"]+)"/i)?.[1];
+ expect(target).toBeTruthy();
+ expect(button).toContain(`aria-controls="${target}"`);
+ const preview=renderToStaticMarkup(<NotificationPreviewItems ready={null} refreshing={false} close={()=>{}} />);
+ expect(preview).toContain('href="/app/notifications"');
+ expect(preview).toContain('See all');
+}
+
 it.each(['EMPLOYEE','LEAD'] as const)('push_disabled_profile_and_inbox_accessible shell affordances for %s',role=>{
  const {html}=render(role);expect(html).toContain('href="/app/profile"');expect(html).not.toContain('portal-device-settings');
  // Jose (Nov 15, 2026, item 12): Notifications is reached from the one top-bar bell (the layout always passes its
  // authority), not from a sidebar or rail entry, as for Owners and Managers.
  navigationMock.pathname='/app/my-time';
  const withBell=renderToStaticMarkup(<AppShell workspaceName="Northside Services" notificationAuthority="fictional-view-authority" operationalAuthority={company} user={{id:'actor',firstName:'Sam',lastName:'Cruz',role}}>Content</AppShell>);
- expect(withBell.match(/href="\/app\/notifications"/g)).toHaveLength(1);
- expect(withBell).toMatch(/<a href="\/app\/notifications" class="portal-notification-bell"/);
+ expectNotificationAccess(withBell);
  expect(withBell.split('aria-label="Primary navigation"')[1].split('</nav>')[0]).not.toContain('/app/notifications');
 });
 
@@ -222,7 +253,7 @@ it.each(['MANAGER','OWNER'] as const)('gives %s one More link (the header avatar
  const html=renderToStaticMarkup(<AppShell workspaceName="QA" notificationAuthority="fictional-view-authority" operationalAuthority={company} user={{id:'actor',firstName:'Sam',lastName:'Cruz',role}}>Content</AppShell>);
  const header=html.split('<header class="mobile-header">')[1].split('</header>')[0];
  const mobile=html.split('aria-label="Mobile navigation"')[1].split('</nav>')[0];
- expect(header.match(/href="\/app\/notifications"/g)).toHaveLength(1);
+ expectNotificationAccess(header);
  expect(html.match(/href="\/app\/more"/g)).toHaveLength(1);
  expect(mobile).not.toContain('href="/app/more"');
  expect(mobile).not.toContain('nevora-action-menu-chevron');
@@ -230,7 +261,7 @@ it.each(['MANAGER','OWNER'] as const)('gives %s one More link (the header avatar
  expect(header).not.toContain('role-chip');
 });
 
-it.each([['MANAGER','/app/exchange','/app/inbox'],['OWNER','/app/availability','/app/inbox'],['MANAGER','/app/inbox','/app/inbox'],['OWNER','/app/requests','/app/inbox'],['MANAGER','/app/employees/AUDIT-E','/app/employees'],['EMPLOYEE','/app/exchange','/app/schedule'],['EMPLOYEE','/app/requests','/app/requests/hub'],['LEAD','/app/availability','/app/schedule']] as const)('lights the %s tab that owns %s',(role,pathname,tab)=>{
+it.each([['MANAGER','/app/exchange','/app/schedule'],['OWNER','/app/availability','/app/requests/hub'],['OWNER','/app/exchange/open-shifts','/app/schedule'],['MANAGER','/app/inbox','/app/inbox'],['OWNER','/app/requests','/app/requests/hub'],['MANAGER','/app/employees/AUDIT-E','/app/employees'],['EMPLOYEE','/app/exchange','/app/schedule'],['EMPLOYEE','/app/requests','/app/requests/hub'],['LEAD','/app/availability','/app/schedule']] as const)('lights the %s tab that owns %s',(role,pathname,tab)=>{
  const {mobile}=render(role,pathname);
  expect(mobile).toContain(`href="${tab}" class="mobile-nav-link active" aria-current="page"`);
 });
@@ -266,8 +297,8 @@ it.each(['/app/more','/app/reports','/app/settings','/app/settings/locations','/
 });
 it('D1: the desktop top bar shows workspace and page; a primary section has no group name',()=>{
  const {html}=render('OWNER','/app/timecards');
- expect(html).toContain('<ol class="portal-location"><li class="portal-location-workspace" title="Northside Services">Northside Services</li><li><span aria-current="page">Time</span></li></ol>');
- expect(html).toContain('data-group="More"');
+ expect(html).toContain('<ol class="portal-location"><li class="portal-location-workspace" title="Northside Services">Northside Services</li><li><span aria-current="page">Timecards</span></li></ol>');
+ expect(html).toContain('data-group="Business tools"');
 });
 it('D-4: Time off, Shift requests and Availability light Inbox, and the trail still names the page', () => {
  for (const [pathname, label] of [['/app/requests', 'Time off'], ['/app/exchange', 'Shift requests'], ['/app/availability', 'Availability']] as const) {
@@ -279,12 +310,19 @@ it('D-4: Time off, Shift requests and Availability light Inbox, and the trail st
   expect(html).toContain(`<li><a href="/app/inbox">Things to do</a></li><li><span aria-current="page">${label}</span></li></ol>`);
  }
  const {html} = render('OWNER', '/app/payroll-export');
- expect(html).toContain('<li><a href="/app/timecards">Time</a></li><li><span aria-current="page">Time exports</span></li></ol>');
+ expect(html).toContain('<li><a href="/app/timecards">Timecards</a></li><li><span aria-current="page">Time exports</span></li></ol>');
  expect(html).toContain('<span class="nav-label">Team</span>');
 });
 it('IS-P4-09 and IS-P4-14: Home\'s views end the trail with their own name, and a skip link comes first', () => {
  const {html} = render('MANAGER', '/app');
  expect(html.indexOf('class="portal-skip-link" href="#main-content"')).toBeLessThan(html.indexOf('<aside'));
+});
+// G64 (Nov 23, 2026): unfocused, the skip link is moved above the window and also transparent, so a full-page capture of a
+// scrolled page (which paints above the window) never draws it; with keyboard focus it shows as before.
+it('G64: the skip link draws only with keyboard focus', () => {
+ const css = readFileSync(new URL('../app/app/premium-desktop.css', import.meta.url), 'utf8');
+ expect(css).toContain('html body .app-shell.nevora-portal.nevora-portal .portal-skip-link:not(:focus-visible) { opacity: 0; pointer-events: none; }');
+ expect(css).toContain('html body .app-shell.nevora-portal.nevora-portal .portal-skip-link:focus-visible { transform: none;');
 });
 
 it.each(['EMPLOYEE','LEAD'] as const)('scopes the teal mobile foundation to %s with current navigation ownership',role=>{
@@ -375,7 +413,7 @@ it.each(['EMPLOYEE','LEAD','OWNER','MANAGER'] as const)('lights no %s tab or sid
 const ownPay={enabled:true,canConfigure:false,canReview:false,canApprove:false,internalCalculatorAvailable:false,bankCompatibility:'UNVERIFIED'} as const;
 function shell(role:'OWNER'|'MANAGER'|'EMPLOYEE',pathname:string,payroll:ComponentProps<typeof AppShell>['payrollCapabilities']=ownPay){
  navigationMock.pathname=pathname;
- const html=renderToStaticMarkup(<AppShell workspaceName="Northside Café &amp; Bakery" operationalAuthority={company} payrollCapabilities={payroll} user={{id:'actor',firstName:'Sam',lastName:'Cruz',role}}>Content</AppShell>);
+ const html=renderToStaticMarkup(<AppShell workspaceName="Northside Café &amp; Bakery" operationalAuthority={company} presentation={{modules:ALL_MODULES_ON}} payrollCapabilities={payroll} user={{id:'actor',firstName:'Sam',lastName:'Cruz',role}}>Content</AppShell>);
  return {html,sidebar:html.split('aria-label="Primary navigation"')[1].split('</nav>')[0],mobile:html.split('aria-label="Mobile navigation"')[1].split('</nav>')[0],pill:html.split('class="portal-account-menu"')[1].split('</button>')[0],menu:html.split('id="portal-account-menu"')[1].split('</header>')[0]};
 }
 it('MG-006, MG-007: a Manager\'s sidebar reads Home, Things to do, Schedule, Time, Team, then an unnamed group with Scheduling rules and My pay',()=>{
@@ -387,7 +425,7 @@ it('MG-006, MG-007: a Manager\'s sidebar reads Home, Things to do, Schedule, Tim
  expect(menu).not.toContain('href="/app/my-pay"');
  // The Owner keeps the "More" heading and My pay in the account menu.
  const owner=shell('OWNER','/app');
- expect(owner.sidebar).toContain('<h2 class="sidebar-group-label">More</h2>');
+ expect(owner.sidebar).toContain('<h2 class="sidebar-group-label">Business tools</h2>');
  expect(owner.sidebar).not.toContain('href="/app/my-pay"');
  expect(owner.menu).toContain('href="/app/my-pay"');
 });
@@ -455,4 +493,13 @@ it.each(['OWNER','MANAGER','EMPLOYEE'] as const)('gives the %s sidebar its scrol
  expect(sidebar).not.toContain('data-more-');
  expect(sidebar.indexOf('sidebar-more--top')).toBeLessThan(sidebar.indexOf('class="nav-link'));
  expect(sidebar.lastIndexOf('class="nav-link')).toBeLessThan(sidebar.indexOf('sidebar-more--bottom'));
+});
+
+// Owner review keeps the same parent and page names in both shell languages.
+it.each([['en', 'Requests', 'Time off'], ['es', 'Solicitudes', 'Días libres']] as const)('Owner request shell is coherent in %s', (lang, parent, page) => {
+ navigationMock.pathname = '/app/requests';
+ const html = renderToStaticMarkup(<PortalLangProvider lang={lang}><AppShell workspaceName="QA" user={{id:'actor',firstName:'Sam',lastName:'Cruz',role:'OWNER'}}>Content</AppShell></PortalLangProvider>);
+ const sidebar = html.split('aria-label="' + (lang === 'es' ? 'Navegación principal' : 'Primary navigation') + '"')[1]?.split('</nav>')[0];
+ expect(sidebar).toContain('href="/app/requests/hub" class="nav-link active" aria-current="true"');
+ expect(html).toContain(`<li><a href="/app/requests/hub">${parent}</a></li><li><span aria-current="page">${page}</span></li></ol>`);
 });

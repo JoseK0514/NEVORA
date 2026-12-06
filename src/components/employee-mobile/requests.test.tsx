@@ -1,3 +1,5 @@
+import type {EmployeeRequestsSnapshot} from '@/lib/employee-requests';
+import {EmployeeRequestsOverview} from './requests';
 
 import {expect,it,rs} from '@rstest/core';
 import {renderToStaticMarkup} from 'react-dom/server';
@@ -39,4 +41,39 @@ it('draws the same pickup operation for the phone screen: a teal Pick up, then i
  const operation=new PickupOperation('old-request',1);operation.state.result={status:'conflict'};
  const stale=renderToStaticMarkup(<Pickup look="b" effects={false} operation={operation} onRefresh={()=>{}} canSubmit={false}/>);
  expect(stale).not.toContain('>Pick up<');expect(stale).toContain('Refresh shift options');expect(stale).toContain('b-btn--quiet');
+});
+
+const requestSnapshot: Extract<EmployeeRequestsSnapshot,{state:'ready'}> = {
+ state:'ready',kind:'requests',authority:'a'.repeat(64),observedAt:'2032-10-01T12:00:00Z',validForMs:45000,
+ timeZone:'America/Puerto_Rico',modules:{timeOff:true,marketplace:true},recent:[],open:[],incoming:0,
+};
+const overview=(snapshot:typeof requestSnapshot) => onlyB(renderToStaticMarkup(<EmployeeRequestsOverview
+ lang="en" snapshot={snapshot} viewState="ready" refreshing={false} refresh={()=>{}} stateB={null} unavailable={null}/>));
+
+it('keeps a fourth mixed decision reachable and names the four record destinations',()=>{
+ const recent=(['shift','timeOff','timeOff','callout'] as const).map((kind,n)=>({
+  id:'own-'+n,kind,status:'DENIED',date:'2032-10-02',endDate:kind==='timeOff'?'2032-10-02':null,
+  startTime:null,endTime:null,createdAt:'2032-10-01T12:00:00Z',
+ }));
+ const html=overview({...requestSnapshot,recent});
+ expect(html).toContain('requestId=own-3');
+ expect(html).not.toContain('See all decided requests');
+ for(const href of ['/app/requests?filter=all','/app/exchange?tab=requests&amp;from=requests','/app/availability/agreement','/app/my-time?view=corrections'])
+  expect(html).toContain('href="'+href+'"');
+});
+
+it.each([[true,true],[true,false],[false,true],[false,false]])('keeps tracking useful with time off=%s and shift changes=%s',(timeOff,marketplace)=>{
+ const html=overview({...requestSnapshot,modules:{timeOff,marketplace}});
+ expect(html.includes('href="/app/requests?tab=new"')).toBe(timeOff);
+ expect(html.includes('href="/app/schedule?intent=swap"')).toBe(marketplace);
+ expect(html).toContain('Track a request');
+ expect(html.includes('New time-off and shift requests are turned off.')).toBe(!timeOff&&!marketplace);
+ expect(html.includes('Nothing waiting right now')).toBe(timeOff||marketplace);
+});
+it('keeps a partial history error distinct from a zero and retains incoming review',()=>{
+ const html=overview({...requestSnapshot,recent:null,incoming:2});
+ expect(html).toContain('Your request history couldn’t be checked.');
+ expect(html).toContain('2 swaps need your answer');
+ expect(html).not.toContain('Nothing waiting right now');
+ expect(html).not.toContain('Your requests at a glance');
 });

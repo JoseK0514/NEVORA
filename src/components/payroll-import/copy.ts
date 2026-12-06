@@ -214,25 +214,32 @@ const en = {
       },
       line: (hold: Hold): string => {
         switch (hold.kind) {
-          case "peopleNotReviewed": return "Go through everyone on the team for this period on Time exports, then come back.";
-          case "peopleChanged": return "Review who’s included again on Time exports. The export uses exactly that list.";
+          case "peopleNotReviewed": return "Go through everyone on the team for this period, then come back.";
+          case "peopleChanged": return "The export uses exactly the list of who’s included.";
           case "tooManyPeople": return "A paid time export covers up to 300 people.";
           case "notFinalized": return `Still open: ${list(hold.names, "and", n => `${n} more`)}. Paid time is exported only from finalized timecards.`;
-          case "alreadyComplete": return "The server already has a complete record of this period. Its files are on Time exports.";
+          case "alreadyComplete": return "The server already has a complete record of this period.";
         }
       },
-      action: (hold: Hold): string => hold.kind === "notFinalized" ? "Open Timecards" : hold.kind === "tooManyPeople" ? "Go to Payroll" : "Open Time exports",
+      action: (hold: Hold): string => hold.kind === "notFinalized" ? "Open Timecards" : hold.kind === "tooManyPeople" ? "Go to Payroll" : hold.kind === "alreadyComplete" ? "See the files" : "Review who’s included",
     },
     breaks: {
       heading: "Decide every recorded break",
       lead: "Recorded time doesn’t say what is paid. Choose how each break is paid. NEVORA doesn’t choose for you and doesn’t decide what the law requires.",
       attest: "Choosing “Unpaid meal” is your statement that the person was fully relieved of duty for that break.",
+      workedThrough: "Choose “Worked through break” if the person worked the entire break. The full interval counts toward paid hours.",
+      partialWork: "If they worked only part of a break, request a break correction before exporting.",
+      correction: "Request a break correction",
+      correctionCompact: "Request a fix",
+      correctionFor: (name: string) => `Request a break correction for ${name}`,
+      originalPunch: (when: string) => `Original break punch · ${when}`,
+      originalOpenPunch: (when: string) => `Original break punch · ${when} · No end punch`,
       progress: (decided: number, total: number) => `${num(decided)} of ${count(total, "break", "breaks")} decided`,
       undecided: (n: number) => `${num(n)} to decide`,
       personBreaks: (n: number) => count(n, "break", "breaks"), personNone: "No breaks recorded", personDone: "All decided",
       recordedAs: (label: string, place: string) => `Recorded as ${label} · ${place}`,
       choiceFor: (name: string, when: string) => `How the break of ${name} on ${when} is paid`,
-      treatment: { PAID_REST: "Paid rest", UNPAID_RELIEVED_MEAL: "Unpaid meal" } satisfies Record<Treatment, string>,
+      treatment: { PAID_REST: "Paid rest", UNPAID_RELIEVED_MEAL: "Unpaid meal", PAID_AS_WORKED: "Worked through break" } satisfies Record<Treatment, string>,
       noneTitle: "No breaks were recorded in this period", noneLine: "The export says so. Paid time equals recorded time for everyone.",
       nobodyTitle: "Nobody is included in this period", nobodyLine: "There are no hours to export. You can still confirm the period at the last step.",
       next: "Plan the export",
@@ -258,8 +265,8 @@ const en = {
       lead: "Batches go one at a time. Each one is saved only when the server’s reply is checked against what was sent.",
       status: { waiting: "Waiting", sending: "Sending…", saved: "Saved", unknown: "Not confirmed", refused: "Not accepted", blocked: "Stopped" } satisfies Record<RunStatus, string>,
       sendAll: "Send batches", sendRest: "Continue sending", sending: "Sending…",
-      checkBatch: "Check this batch", checkBatchFor: (index: number) => `Check batch ${index}`,
-      download: "Download CSV", downloadFor: (index: number) => `Download the CSV for batch ${index}`,
+      checkBatch: "Check this batch", checkBatchFor: (index: number) => `Check this batch, batch ${index}`,
+      download: "Download CSV", downloadFor: (index: number) => `Download CSV, batch ${index}`,
       unknownLine: "The reply didn’t arrive or couldn’t be verified. Checking sends the exact same file again, so it can’t be saved twice. A changed file is never sent under the same receipt.",
       conflictLine: "The timecards, the people or the file format changed after this plan was made, and the server has no record of this batch. This plan stops here. Start a new export from Time exports.",
       duplicateLine: "These hours were already exported under a different receipt, which can’t stand in for this batch. This plan stops here. Open Time exports to see the files that were sent.",
@@ -424,7 +431,7 @@ const es: PayrollImportCopy = {
       savedCorrectionTitle: "Corrección guardada", savedCorrectionLine: period => `Hay una nómina corregida para ${period} lista para revisar. No se ha compartido ni pagado nada.`,
       review: "Revisar nómina",
       refusedTitle: "Las cantidades no se guardaron", refusedNothing: "No se guardó nada. Tu trabajo sigue aquí.",
-      fix: { amounts: "Volver a las cantidades", match: "Volver a emparejar", file: "Volver al archivo", included: "Elegir quién está incluido", timecards: "Abrir Hojas de tiempo", settings: "Abrir ajustes de nómina", payroll: "Ir a Nómina" },
+      fix: { amounts: "Volver a las cantidades", match: "Volver a emparejar", file: "Volver al archivo", included: "Elegir quién está incluido", timecards: "Abrir Tarjetas de tiempo", settings: "Abrir ajustes de nómina", payroll: "Ir a Nómina" },
       unknownTitle: "No pudimos confirmar que se guardó",
       unknownLine: "Puede que las cantidades se hayan guardado o no. Verifica antes de hacer otra cosa. Esta página guarda las cantidades exactas que enviaste.",
       noReceipt: "Todavía no hay constancia. Aún puede llegar. Verifica otra vez, o envía las mismas cantidades otra vez: enviarlas de nuevo no puede guardarlas dos veces.",
@@ -445,9 +452,9 @@ const es: PayrollImportCopy = {
           case "RUN_STATE_CONFLICT": return "Esta nómina se aprobó o cambió mientras trabajabas, así que ya no acepta esta importación.";
           case "IMPORT_PERIOD_CONFLICT": return "El período de pago o el día de pago del archivo no es el de esta nómina.";
           case "POPULATION_REVIEW_REQUIRED": return "Primero elige quién está incluido en este período de pago. Eso se hace en Exportar horas.";
-          case "POPULATION_SOURCE_CONFLICT": return "El equipo o las hojas de tiempo cambiaron después de que elegiste quién está incluido. Revisa otra vez quién está incluido.";
-          case "SOURCE_CONFLICT": case "REVIEW_CONFLICT": return "Las hojas de tiempo o el equipo cambiaron mientras esto se guardaba. Revisa la nómina y guarda otra vez.";
-          case "FINALIZED_TIME_REQUIRED": return "Finaliza las hojas de tiempo de las personas incluidas antes de aprobar la nómina.";
+          case "POPULATION_SOURCE_CONFLICT": return "El equipo o las tarjetas de tiempo cambiaron después de que elegiste quién está incluido. Revisa otra vez quién está incluido.";
+          case "SOURCE_CONFLICT": case "REVIEW_CONFLICT": return "Las tarjetas de tiempo o el equipo cambiaron mientras esto se guardaba. Revisa la nómina y guarda otra vez.";
+          case "FINALIZED_TIME_REQUIRED": return "Finaliza las tarjetas de tiempo de las personas incluidas antes de aprobar la nómina.";
           case "SETTINGS_REQUIRED": return "Guarda los ajustes de nómina de la empresa antes de preparar esta nómina.";
           case "NATIVE_AMOUNT_INPUT_FORBIDDEN": return "Esta nómina se calcula en NEVORA con el tiempo registrado, así que no acepta cantidades importadas.";
           case "RUN_UNAVAILABLE": return "Esta nómina no está disponible. Puede que una revisión más reciente la haya reemplazado.";
@@ -477,39 +484,46 @@ const es: PayrollImportCopy = {
     },
   },
   exp: {
-    title: "Exportar tiempo pagado",
+    title: "Tiempo pagado",
     steps: ["Revisa los descansos", "Planifica", "Envía", "Termina"],
     hold: {
       title: (hold): string => {
         switch (hold.kind) {
           case "peopleNotReviewed": return "Primero elige quién está incluido";
-          case "peopleChanged": return "El equipo o las hojas de tiempo cambiaron";
+          case "peopleChanged": return "El equipo o las tarjetas de tiempo cambiaron";
           case "tooManyPeople": return "Este equipo pasa del límite de exportación";
-          case "notFinalized": return `Primero finaliza ${count(hold.names.length, "hoja de tiempo", "hojas de tiempo")}`;
+          case "notFinalized": return `Primero finaliza ${count(hold.names.length, "tarjeta de tiempo", "tarjetas de tiempo")}`;
           case "alreadyComplete": return "Este período ya está completo";
         }
       },
       line: (hold): string => {
         switch (hold.kind) {
-          case "peopleNotReviewed": return "Repasa a todas las personas del equipo para este período en Exportar horas y vuelve aquí.";
-          case "peopleChanged": return "Revisa otra vez quién está incluido en Exportar horas. La exportación usa exactamente esa lista.";
+          case "peopleNotReviewed": return "Repasa a todas las personas del equipo para este período y vuelve aquí.";
+          case "peopleChanged": return "La exportación usa exactamente la lista de quién está incluido.";
           case "tooManyPeople": return "Una exportación de tiempo pagado cubre hasta 300 personas.";
-          case "notFinalized": return `Siguen abiertas: ${list(hold.names, "y", n => `${n} más`)}. El tiempo pagado se exporta solo de hojas de tiempo finalizadas.`;
-          case "alreadyComplete": return "El servidor ya tiene un registro completo de este período. Sus archivos están en Exportar horas.";
+          case "notFinalized": return `Siguen abiertas: ${list(hold.names, "y", n => `${n} más`)}. El tiempo pagado se exporta solo de tarjetas de tiempo finalizadas.`;
+          case "alreadyComplete": return "El servidor ya tiene un registro completo de este período.";
         }
       },
-      action: (hold): string => hold.kind === "notFinalized" ? "Abrir Hojas de tiempo" : hold.kind === "tooManyPeople" ? "Ir a Nómina" : "Abrir Exportar horas",
+      action: (hold): string => hold.kind === "notFinalized" ? "Abrir Tarjetas de tiempo" : hold.kind === "tooManyPeople" ? "Ir a Nómina" : hold.kind === "alreadyComplete" ? "Ver los archivos" : "Revisar quién está incluido",
     },
     breaks: {
       heading: "Decide cada descanso registrado",
       lead: "El tiempo registrado no dice qué se paga. Elige cómo se paga cada descanso. NEVORA no elige por ti y no decide lo que exige la ley.",
       attest: "Elegir «Comida sin paga» es tu declaración de que la persona quedó totalmente relevada de sus tareas durante ese descanso.",
+      workedThrough: "Elige «Trabajó durante el descanso» si la persona trabajó durante todo el descanso. El intervalo completo cuenta como horas pagadas.",
+      partialWork: "Si solo trabajó durante parte del descanso, solicita una corrección antes de exportar.",
+      correction: "Solicitar una corrección de descanso",
+      correctionCompact: "Pedir corrección",
+      correctionFor: name => `Solicitar una corrección de descanso para ${name}`,
+      originalPunch: when => `Ponche original del descanso · ${when}`,
+      originalOpenPunch: when => `Ponche original del descanso · ${when} · Sin ponche de regreso`,
       progress: (decided, total) => `${num(decided)} de ${count(total, "descanso decidido", "descansos decididos")}`,
       undecided: n => `${num(n)} por decidir`,
       personBreaks: n => count(n, "descanso", "descansos"), personNone: "Sin descansos registrados", personDone: "Todos decididos",
       recordedAs: (label, place) => `Registrado como ${label} · ${place}`,
       choiceFor: (name, when) => `Cómo se paga el descanso de ${name} del ${when}`,
-      treatment: { PAID_REST: "Descanso pagado", UNPAID_RELIEVED_MEAL: "Comida sin paga" },
+      treatment: { PAID_REST: "Descanso pagado", UNPAID_RELIEVED_MEAL: "Comida sin paga", PAID_AS_WORKED: "Trabajó durante el descanso" },
       noneTitle: "No se registraron descansos en este período", noneLine: "La exportación lo indica. El tiempo pagado es igual al tiempo registrado para todas las personas.",
       nobodyTitle: "No hay nadie incluido en este período", nobodyLine: "No hay horas que exportar. Aun así puedes confirmar el período en el último paso.",
       next: "Planificar la exportación",
@@ -535,10 +549,10 @@ const es: PayrollImportCopy = {
       lead: "Los lotes van uno a la vez. Cada uno queda guardado solo cuando la respuesta del servidor se compara con lo que se envió.",
       status: { waiting: "En espera", sending: "Enviando…", saved: "Guardado", unknown: "Sin confirmar", refused: "No aceptado", blocked: "Detenido" },
       sendAll: "Enviar lotes", sendRest: "Seguir enviando", sending: "Enviando…",
-      checkBatch: "Verificar este lote", checkBatchFor: index => `Verificar el lote ${index}`,
-      download: "Descargar CSV", downloadFor: index => `Descargar el CSV del lote ${index}`,
+      checkBatch: "Verificar este lote", checkBatchFor: index => `Verificar este lote, lote ${index}`,
+      download: "Descargar CSV", downloadFor: index => `Descargar CSV, lote ${index}`,
       unknownLine: "La respuesta no llegó o no se pudo verificar. Verificar envía exactamente el mismo archivo otra vez, así que no puede guardarse dos veces. Un archivo cambiado nunca se envía con el mismo recibo.",
-      conflictLine: "Las hojas de tiempo, las personas o el formato del archivo cambiaron después de hacer este plan, y el servidor no tiene constancia de este lote. Este plan se detiene aquí. Empieza una exportación nueva desde Exportar horas.",
+      conflictLine: "Las tarjetas de tiempo, las personas o el formato del archivo cambiaron después de hacer este plan, y el servidor no tiene constancia de este lote. Este plan se detiene aquí. Empieza una exportación nueva desde Exportar horas.",
       duplicateLine: "Estas horas ya se exportaron con otro recibo, que no puede sustituir a este lote. Este plan se detiene aquí. Abre Exportar horas para ver los archivos que se enviaron.",
       refusal: {
         LEGACY_MAPPING_REVIEW_REQUIRED: "El formato de archivo guardado necesita una revisión en Exportar horas antes de usarse.",
@@ -546,7 +560,7 @@ const es: PayrollImportCopy = {
         PAID_TIME_REVIEW_REQUIRED: "Hacen falta las decisiones de los descansos para las horas pagadas. Empieza una exportación nueva.",
         INEXACT_HOURS: "Algunas horas no se pueden escribir exactas con los decimales del archivo, y NEVORA no redondea por ti. Elige una regla de redondeo en el formato de archivo en Exportar horas.",
         PROVIDER_EMPLOYEE_MAPPING_REQUIRED: "Alguien de este lote no tiene ID para tu sistema de nómina. Añádelo en el formato de archivo en Exportar horas.",
-        FINALIZED_TIMECARDS_REQUIRED: "Una hoja de tiempo de este lote ya no está finalizada. Finalízala y empieza una exportación nueva.",
+        FINALIZED_TIMECARDS_REQUIRED: "Una tarjeta de tiempo de este lote ya no está finalizada. Finalízala y empieza una exportación nueva.",
         INVALID: "El servidor no aceptó este lote. Empieza una exportación nueva desde Exportar horas.",
       },
       next: "Ir a terminar", allSaved: "Todos los lotes están guardados.",
@@ -568,7 +582,7 @@ const es: PayrollImportCopy = {
       scope: "Esto es un registro de horas. No demuestra que un archivo se cargó en tu sistema de nómina, y NEVORA no le paga a nadie.",
       openExports: "Abrir Exportar horas",
     },
-    changed: { title: "Las hojas de tiempo o las personas cambiaron", line: dropped => dropped ? `Tus decisiones se conservan, menos ${count(dropped, "descanso que ya no está", "descansos que ya no están")}.` : "Tus decisiones de descansos se conservan.", dismiss: "Entendido" },
+    changed: { title: "Las tarjetas de tiempo o las personas cambiaron", line: dropped => dropped ? `Tus decisiones se conservan, menos ${count(dropped, "descanso que ya no está", "descansos que ya no están")}.` : "Tus decisiones de descansos se conservan.", dismiss: "Entendido" },
     entry: { title: "Exportar tiempo pagado", line: "Decide cada descanso registrado y envía las horas por lotes." },
   },
 };

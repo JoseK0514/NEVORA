@@ -58,15 +58,15 @@ const en = {
   assisted: {
     /* Phase 5 (PB-008, PB-014): the helper hands over a one-time reset link, as a QR code the other person scans or a
      * link the helper copies. The code itself stays behind "Show code". One word for the task: reset. */
-    summary: "Give someone a one-time link to reset their password.",
+    summary: "Give someone a link to set a new password.",
     howLabel: "How this works",
     how: [
       "You check who they are, using details you already have.",
-      "You get a one-time reset link: a QR code they scan, or a link you copy.",
+      "You get a reset link: a QR code they scan, or a link you copy.",
       "They open it on their own phone and choose a new password.",
     ],
     lasts: "The link works once and lasts 15 minutes.",
-    limits: "You can’t do this for yourself. A Manager can’t do it for an Owner; another Owner must.",
+    limits: "You can’t do this for yourself. A Manager can help Employees and Leads. An Owner can help another Manager or Owner.",
     readyTitle: "Reset link ready",
     readyFor: "For {id} · works once, until",
     scan: "Have them scan this with their phone camera. It works once, until {time}.",
@@ -205,7 +205,7 @@ const es: AccessCopy = {
       "La persona lo abre en su propio teléfono y elige una contraseña nueva.",
     ],
     lasts: "El enlace funciona una sola vez y dura 15 minutos.",
-    limits: "No puedes hacerlo para tu propia cuenta. Un gerente no puede hacerlo para un dueño; tiene que hacerlo otro dueño.",
+    limits: "No puedes hacerlo para tu propia cuenta. Un gerente puede ayudar a empleados y líderes. Un dueño puede ayudar a otro gerente o dueño.",
     readyTitle: "Enlace listo",
     readyFor: "Para {id} · funciona una sola vez, hasta las",
     scan: "Pídele que lo escanee con la cámara de su teléfono. Funciona una sola vez, hasta las {time}.",

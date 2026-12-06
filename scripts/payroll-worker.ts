@@ -5,11 +5,10 @@ import {withWorkerWorkspace} from '../src/lib/workspace-routing/worker.server';
  * This entry point does not register a daemon/scheduler. It can create jobs and
  * documents in the configured database, so it is not a read-only health check.
  */
-import { schedulePayroll } from "../src/lib/payroll/schedule";
-import { workerOnce } from "../src/lib/payroll/worker";
+import { runScheduledPayroll } from "../src/lib/payroll/worker";
 if (process.env.NEVORA_PAYROLL_ENABLED !== "true")
   throw Error("PAYROLL_DISABLED");
-withWorkerWorkspace(process.env.NEVORA_WORKER_WORKSPACE_ORIGIN,async()=>{await requireOperationalCommerce();await schedulePayroll();return workerOnce();})
+withWorkerWorkspace(process.env.NEVORA_WORKER_WORKSPACE_ORIGIN,async()=>{await requireOperationalCommerce();return runScheduledPayroll();})
   .then((result) => console.log(JSON.stringify(result)))
   .catch(() => {
     console.error("Payroll worker failed; inspect private job status.");

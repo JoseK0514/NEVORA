@@ -1,25 +1,27 @@
 "use client";
 import {DiscardGuard} from "./kit/discard-dialog";
+import {PolicyDateTimePicker} from "./policy-date-time-picker";
 import {useState,useRef,useEffect} from "react";
 import {ArrowCounterClockwiseIcon} from "@phosphor-icons/react/dist/ssr/ArrowCounterClockwise";
 import {ShieldWarningIcon} from "@phosphor-icons/react/dist/ssr/ShieldWarning";
 import {CaretRightIcon} from "@phosphor-icons/react/dist/ssr/CaretRight";
-import {QuietHeader,QuietNav} from "./quiet/quiet";
-import {formatBusinessDateTimeInput,formatBusinessTimestamp,policyEffectiveInstant} from "@/lib/business-time";
+import {BState} from "./owner-b/b-kit";
+import {CorpFormFooter,CorpRow} from "./corp/corp";
+import {FieldB,ResultB,SwitchRowB} from "@/app/app/settings/settings-b-form";
+import {formatBusinessDateTimeInput,policyEffectiveInstant} from "@/lib/business-time";
+import {alertSettings} from "@/lib/business-improvements/company-policies/alerts";
 import type {CompanyPolicyHistory,PolicyScopeHistory,PolicyHistoryRevision} from "@/lib/business-improvements/company-policies/history";
 import type {CompanyPolicySettings,CompanyPolicyCommand} from "@/lib/business-improvements/company-policies/model";
+import {usePortalLang} from "@/lib/i18n/portal-lang";
+import {COMPANY_POLICY_COPY,type CompanyPolicyCopy} from "./company-policy-copy";
 const fields = [
   ["lateness", "Lateness"], ["earlyDeparture", "Early departure"],
   ["missingClockIn", "Missing clock-in"], ["missingClockOut", "Missing clock-out"],
   ["overtimeRisk", "Actual-time overtime risk"], ["longEntry", "Unusually long entry"],
 ] as const;
-/** Quiet (v4): the switch rows' names, from the approved mockup ("Alert me about"). */
-const rowNames: Record<(typeof fields)[number][0], string> = {
-  lateness: "Late arrivals", earlyDeparture: "Early departures", missingClockIn: "Missed clock-ins",
-  missingClockOut: "Missed clock-outs", overtimeRisk: "Close to overtime", longEntry: "Very long shifts",
-};
 type ValidRevision=Extract<PolicyHistoryRevision,{state:"valid"}>;
 type Draft={settings:CompanyPolicySettings;expectedRevision:number;recoveryFrom:ValidRevision|null};
+type PolicySubmission=CompanyPolicyCommand & { fields: "all"|"alerts" };
 type ReadState="ready"|"loading"|"unavailable"|"unauthorized";
 function selectedScope(history:CompanyPolicyHistory,locationId:string|null):PolicyScopeHistory {
   return history.scopes.find(item=>item.locationId===locationId)??{locationId,expectedRevision:0,state:"not_configured",selected:null};
@@ -48,324 +50,231 @@ export function buildPolicySettings(data:FormData,base:CompanyPolicySettings,tim
   }
   return {version:1,...(base.attendance!==undefined||Object.keys(attendance).length?{attendance}:{}),...(base.labor!==undefined||Object.keys(labor).length?{labor}:{})} as CompanyPolicySettings;
 }
-function PrivateLaborReview({settings,scope,timeZone,open=false}:{settings:CompanyPolicySettings;scope:string;timeZone:string;open?:boolean}) {
-  const labor=settings.labor;
-  const absent=(value:unknown)=>value===undefined?(scope?"Inherit company default":"Not set"):value===null?"Explicitly not configured":null;
-  const location=(id:string|null)=>id?`Location ${id}`:"All locations";
+function PrivateLaborReview({settings,scope,timeZone,open=false,t}:{settings:CompanyPolicySettings;scope:string;timeZone:string;open?:boolean;t:CompanyPolicyCopy}) {
+  const labor=settings.labor,when=(iso:string)=>t.when(iso,timeZone);
+  const absent=(value:unknown)=>value===undefined?(scope?t.inheritDefault:t.notSet):value===null?t.explicitlyNotConfigured:null;
+  const location=(id:string|null)=>id?t.locationId(id):t.allLocations;
   // Release 1: a row like its siblings ("Policy history"); the values open under it. Editing alerts never changes them.
-  return <details className="policy-private-review q-details" open={open}>
-    <summary className="q-row q-row--one"><span className="q-rt"><b>Labor settings</b></span><span className="q-rv q-rv--l">Owner only</span><CaretRightIcon weight="bold" className="q-chev" aria-hidden="true"/></summary>
-    <div className="q-rule__body"><p>Pay rates, budgets and pay rules saved with these policies. Changing an alert keeps them as they are.</p>
-    <dl><div><dt>Compensation reference</dt><dd>{absent(labor?.compensation)??<>{labor!.compensation!.ruleReference}<br/>{labor!.compensation!.breakTreatment==="INCLUDE_ALL_RECORDED_BREAKS"?"Include all recorded breaks":`Exclude break types: ${labor!.compensation!.excludedBreakTypeIds.join(", ")||"None"}`}<br/>Effective {formatBusinessTimestamp(labor!.compensation!.effectiveFrom,timeZone)}</>}</dd></div>
-    <div><dt>Employee rates</dt><dd>{absent(labor?.rates)??(labor!.rates!.length?<ul>{labor!.rates!.map(rate=><li key={rate.id}><strong>{rate.rate} {rate.currency}</strong> · {rate.rateUnit==="HOUR"?"per hour":rate.rateUnit==="SHIFT"?"per shift":"per salary period"}<br/>Employee {rate.employeeId} · {location(rate.locationId)} · Reference {rate.id}<br/>{formatBusinessTimestamp(rate.validFrom,timeZone)} — {rate.validUntil?formatBusinessTimestamp(rate.validUntil,timeZone):"No end date"}</li>)}</ul>:"Empty rate override — no explicit rates")}</dd></div>
-    <div><dt>Labor budgets</dt><dd>{absent(labor?.budgets)??(labor!.budgets!.length?<ul>{labor!.budgets!.map(budget=><li key={budget.id}><strong>{budget.amount} {budget.currency}</strong> · {location(budget.locationId)} · Reference {budget.id}<br/>{formatBusinessTimestamp(budget.startAt,timeZone)} — {formatBusinessTimestamp(budget.endAt,timeZone)}</li>)}</ul>:"Empty budget override — no explicit budgets")}</dd></div>
-    <div><dt>Calculation method reference</dt><dd>{absent(labor?.calculationMethod)??<>{labor!.calculationMethod!.id} · revision {labor!.calculationMethod!.revision}</>}</dd></div></dl></div>
+  return <details className="policy-private-review cp-details" open={open}>
+    <summary className="c-row c-row--one"><span className="c-row__main"><span className="c-row__title">{t.laborSettings}</span></span><span className="c-row__value c-row__value--soft">{t.ownerOnly}</span><CaretRightIcon weight="bold" className="c-chev" aria-hidden="true"/></summary>
+    <div className="cp-details__body"><p>{t.laborIntro}</p>
+    <dl><div><dt>{t.compensationReference}</dt><dd>{absent(labor?.compensation)??<>{labor!.compensation!.ruleReference}<br/>{labor!.compensation!.breakTreatment==="INCLUDE_ALL_RECORDED_BREAKS"?t.includeAllBreaks:t.excludeBreakTypes(labor!.compensation!.excludedBreakTypeIds.join(", "))}<br/>{t.effective} {when(labor!.compensation!.effectiveFrom)}</>}</dd></div>
+    <div><dt>{t.employeeRates}</dt><dd>{absent(labor?.rates)??(labor!.rates!.length?<ul>{labor!.rates!.map(rate=><li key={rate.id}><strong>{rate.rate} {rate.currency}</strong> · {rate.rateUnit==="HOUR"?t.perHour:rate.rateUnit==="SHIFT"?t.perShift:t.perSalaryPeriod}<br/>{t.employee} {rate.employeeId} · {location(rate.locationId)} · {t.reference} {rate.id}<br/>{when(rate.validFrom)} — {rate.validUntil?when(rate.validUntil):t.noEndDate}</li>)}</ul>:t.emptyRates)}</dd></div>
+    <div><dt>{t.laborBudgets}</dt><dd>{absent(labor?.budgets)??(labor!.budgets!.length?<ul>{labor!.budgets!.map(budget=><li key={budget.id}><strong>{budget.amount} {budget.currency}</strong> · {location(budget.locationId)} · {t.reference} {budget.id}<br/>{when(budget.startAt)} — {when(budget.endAt)}</li>)}</ul>:t.emptyBudgets)}</dd></div>
+    <div><dt>{t.calculationReference}</dt><dd>{absent(labor?.calculationMethod)??<>{labor!.calculationMethod!.id} · {t.revisionWord} {labor!.calculationMethod!.revision}</>}</dd></div></dl></div>
   </details>;
 }
-export function CurrentPolicyRules({settings,scope,timeZone}: {settings:CompanyPolicySettings;scope:string;timeZone:string}) {
-  return <ul className="policy-current-rules">{fields.map(([key,label])=>{
+export function CurrentPolicyRules({settings,scope,timeZone,lang}: {settings:CompanyPolicySettings;scope:string;timeZone:string;lang?:"en"|"es"}) {
+  const portal=usePortalLang(),t=COMPANY_POLICY_COPY[lang??portal];
+  return <ul className="policy-current-rules">{fields.map(([key])=>{
+    const label=t.fields[key];
     const rule=key==="overtimeRisk"?settings.labor?.overtimeRisk:settings.attendance?.[key];
     if(rule===undefined||rule===null) {
-      return <li key={key}><strong>{label}</strong><p>{rule===null?"Disabled":scope?"Inherit company default":"Disabled by default"}</p></li>;
+      return <li key={key}><strong>{label}</strong><p>{rule===null?t.disabled:scope?t.inheritDefault:t.disabledByDefault}</p></li>;
     }
     const details:Array<[string,string]>=[
       // Final polish (finding 29): plain words for the stored rule (thresholdMinutes, comparison GT/GTE, effectiveFrom).
-      ["After how many minutes",String(rule.thresholdMinutes)],
-      ["When time is",rule.comparison==="GT"?"More than":"At least"],
-      ["Starts on",formatBusinessTimestamp(rule.effectiveFrom,timeZone)],
+      [t.afterMinutes,String(rule.thresholdMinutes)],
+      [t.whenTimeIs,rule.comparison==="GT"?t.moreThan:t.atLeast],
+      [t.startsOn,t.when(rule.effectiveFrom,timeZone)],
     ];
     const longEntry=key==="longEntry"?settings.attendance?.longEntry:null;
     if(longEntry) {
-      details.push(["Time basis",longEntry.basis==="RECORDED_ELAPSED"?"Recorded elapsed":"Effective elapsed after corrections"]);
-      details.push(["Entries",longEntry.appliesTo==="OPEN"?"Currently open":longEntry.appliesTo==="CLOSED"?"Completed":"Open and completed"]);
+      details.push([t.timeBasis,longEntry.basis==="RECORDED_ELAPSED"?t.recordedElapsed:t.effectiveAfterCorrections]);
+      details.push([t.entries,longEntry.appliesTo==="OPEN"?t.currentlyOpen:longEntry.appliesTo==="CLOSED"?t.completed:t.openAndCompleted]);
     }
     const missing=key==="missingClockIn"?settings.attendance?.missingClockIn:key==="missingClockOut"?settings.attendance?.missingClockOut:null;
     if(missing) {
-      details.push(["Schedule association","Captured published shift"]);
-      details.push(["Check-in window ends",missing.cutoff==="AFTER_SCHEDULE_START"?"After published start":"After published end"]);
+      details.push([t.scheduleAssociation,t.capturedShift]);
+      details.push([t.checkInEnds,missing.cutoff==="AFTER_SCHEDULE_START"?t.afterStart:t.afterEnd]);
     }
     const overtime=key==="overtimeRisk"?settings.labor?.overtimeRisk:null;
     if(overtime) {
-      details.push(["Time basis",overtime.basis==="RECORDED_ELAPSED_INCLUDING_BREAKS"?"Recorded elapsed including breaks":"Effective elapsed including breaks"]);
-      details.push(["Window",overtime.window==="BUSINESS_DAY"?"Business day":"Business week"]);
-      details.push(["Aggregation",overtime.aggregation==="COMPANY"?"Across the company":"At this location"]);
-      details.push(["Business day starts",overtime.dayBoundaryTime]);
+      details.push([t.timeBasis,overtime.basis==="RECORDED_ELAPSED_INCLUDING_BREAKS"?t.recordedWithBreaks:t.effectiveWithBreaks]);
+      details.push([t.window,overtime.window==="BUSINESS_DAY"?t.businessDay:t.businessWeek]);
+      details.push([t.aggregation,overtime.aggregation==="COMPANY"?t.acrossCompany:t.atThisLocation]);
+      details.push([t.dayStarts,overtime.dayBoundaryTime]);
       if(overtime.window==="BUSINESS_WEEK") {
-        const days=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
-        details.push(["Week starts on",overtime.weekStartsOn===undefined?"Not set":days[overtime.weekStartsOn]]);
+        details.push([t.weekStartsOn,overtime.weekStartsOn===undefined?t.notSet:t.days[overtime.weekStartsOn]]);
       }
     }
     return <li key={key}><strong>{label}</strong><dl>{details.map(([name,value])=><div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl></li>;
   })}</ul>;
 }
-export function CompanyPolicyEditor({history:initialHistory,locations,timeZone}:{history:CompanyPolicyHistory;locations:{id:string;name:string;active:boolean}[];timeZone:string}) {
+export function CompanyPolicyEditor({history:initialHistory,locations,timeZone,payTools:initialPayTools=false}:{payTools?:boolean;history:CompanyPolicyHistory;locations:{id:string;name:string;active:boolean}[];timeZone:string}) {
+  const t=COMPANY_POLICY_COPY[usePortalLang()],when=(iso:string)=>t.when(iso,timeZone);
   const submitGate=useRef(false),readGate=useRef(false),noticeRef=useRef<HTMLDivElement>(null);
   const confirmedReceipt=useRef<number|null>(null);
+  const [payTools,setPayTools]=useState(initialPayTools);
   const [history,setHistory]=useState(initialHistory),[scope,setScope]=useState("");
   const [draft,setDraft]=useState<Draft|null>(()=>currentDraft(initialHistory,null));
   const [draftEpoch,setDraftEpoch]=useState(0),[modes,setModes]=useState<Record<string,string>>({});
   const [rawFields,setRawFields]=useState<Record<string,string>>({});
   const [notice,setNotice]=useState(""),[busy,setBusy]=useState(false),[readState,setReadState]=useState<ReadState>("ready");
-  const [pending,setPending]=useState<CompanyPolicyCommand|null>(null),[conflict,setConflict]=useState(false),[reviewed,setReviewed]=useState(false);
-  // Final polish (Nov 20, 2026): Save appears after a change (DESIGN.MD Forms), as on Company profile. A draft is changed
-  // once a switch or a field in this scope's form was touched; a fresh draft (another scope, a reload, a save) is not.
+  const [pending,setPending]=useState<PolicySubmission|null>(null),[conflict,setConflict]=useState(false),[reviewed,setReviewed]=useState(false);
   const formKey=`${scope}:${draftEpoch}`;
-  const [touched,setTouched]=useState<string|null>(null);
-  const dirty=touched===formKey||Object.keys(modes).length>0;
+  const dirty=reviewed||Object.keys(rawFields).length>0||Object.keys(modes).length>0;
   const current=selectedScope(history,scope||null),company=selectedScope(history,null);
   const writable=!scope||locations.some(item=>item.id===scope&&item.active);
   const editableSettings=draft?.settings;
+  const canRepairAlerts = current.state !== "unavailable" || !current.selected.alertsRepairBlocked;
   const previousValid=history.revisions.filter((item):item is ValidRevision=>item.locationId===(scope||null)&&item.state==="valid"&&item.revision<current.expectedRevision).sort((a,b)=>b.revision-a.revision)[0];
-  const scopeOptions=[...locations,...history.scopes.filter(item=>item.locationId&&!locations.some(location=>location.id===item.locationId)).map(item=>({id:item.locationId!,name:`Historical location · ${item.locationId}`,active:false}))];
+  const scopeOptions=[...locations,...history.scopes.filter(item=>item.locationId&&!locations.some(location=>location.id===item.locationId)).map(item=>({id:item.locationId!,name:t.historicalLocation(item.locationId!),active:false}))];
   function announce(message:string){setNotice(message);requestAnimationFrame(()=>noticeRef.current?.focus({preventScroll:false}));}
   function adoptCurrent(next:CompanyPolicyHistory){confirmedReceipt.current=null;setDraft(currentDraft(next,scope||null));setDraftEpoch(value=>value+1);setModes({});setRawFields({});setReviewed(false);setConflict(false);}
-  function denyAccess(){confirmedReceipt.current=null;setPending(null);setDraft(null);setRawFields({});setHistory({revisions:[],scopes:[]});setReadState("unauthorized");announce("Your access ended. Sign in again to view or edit company policies.");}
+  function denyAccess(){confirmedReceipt.current=null;setPending(null);setDraft(null);setRawFields({});setHistory({revisions:[],scopes:[]});setReadState("unauthorized");announce(t.accessEnded);}
   useEffect(()=>{
     if(!pending)return;
     const protect=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue="";};
     window.addEventListener("beforeunload",protect);return()=>window.removeEventListener("beforeunload",protect);
   },[pending]);
-  async function refresh({receipt=confirmedReceipt.current??undefined,replaceDraft=false,retained=pending,conflicted=conflict}:{receipt?:number;replaceDraft?:boolean;retained?:CompanyPolicyCommand|null;conflicted?:boolean}={}){
+  async function refresh({receipt=confirmedReceipt.current??undefined,replaceDraft=false,retained=pending,conflicted=conflict}:{receipt?:number;replaceDraft?:boolean;retained?:PolicySubmission|null;conflicted?:boolean}={}){
     if(readGate.current)return;
     readGate.current=true;setReadState("loading");
     try{
       const response=await fetch("/api/company-policies",{cache:"no-store",credentials:"same-origin",headers:{"x-nevora-company-policies":"1"}});
       if(response.status===401||response.status===403){denyAccess();return;}
       if(!response.ok)throw Error();
-      const body=await response.json() as {state?:string;history?:CompanyPolicyHistory};
+      const body=await response.json() as {state?:string;history?:CompanyPolicyHistory;payTools?:boolean};
       if(body.state!=="ready"||!Array.isArray(body.history?.scopes)||!Array.isArray(body.history?.revisions))throw Error();
       const next=body.history!,latest=selectedScope(next,scope||null);
+      const showPay=body.payTools===true;
+      setPayTools(showPay);
+      if (!showPay) setDraft(prior=>prior ? {...prior,settings:alertSettings(prior.settings),recoveryFrom:prior.recoveryFrom?{...prior.recoveryFrom,settings:alertSettings(prior.recoveryFrom.settings)}:null}:null);
       setHistory(next);setReadState("ready");
+      if (payTools!==showPay && draft?.recoveryFrom && !retained) {
+        adoptCurrent(next);announce(t.versionLoaded(latest.expectedRevision));return;
+      }
       const reconciled=retained?next.revisions.find(item=>item.operationId===retained.operationId):undefined;
-      if(reconciled){setPending(null);adoptCurrent(next);announce(`Your earlier save went through as version ${reconciled.revision}. You’re now viewing version ${latest.expectedRevision}.`);}
-      else if(receipt!==undefined){adoptCurrent(next);announce(`Version ${receipt} saved. You’re now viewing version ${latest.expectedRevision}.`);}
-      else if(retained){announce(`Version ${latest.expectedRevision} loaded. We still couldn’t confirm your earlier save. Try saving again; it won’t save twice.`);}
-      else if(conflicted||(draft&&latest.expectedRevision!==draft.expectedRevision)){setConflict(true);announce(`Your draft wasn’t saved. Version ${latest.expectedRevision} is loaded so you can compare. Start from it before making another change.`);}
-      else if(replaceDraft||!draft){adoptCurrent(next);announce(`Version ${latest.expectedRevision} loaded. Check it before saving.`);}
-      else{announce(`Policy history refreshed. You’re viewing version ${latest.expectedRevision}.`);}
-    }catch{setReadState("unavailable");announce(receipt!==undefined?`Version ${receipt} was saved, but policies didn’t load. Refresh before editing.`:"Policies didn’t load. Your draft is kept, and editing is paused until you refresh.");}
+      if(reconciled){setPending(null);adoptCurrent(next);announce(t.earlierSaveWent(reconciled.revision,latest.expectedRevision));}
+      else if(receipt!==undefined){adoptCurrent(next);announce(t.versionSaved(receipt,latest.expectedRevision));}
+      else if(retained){announce(t.stillUnconfirmed(latest.expectedRevision));}
+      else if(conflicted||(draft&&latest.expectedRevision!==draft.expectedRevision)){setConflict(true);announce(t.draftNotSaved(latest.expectedRevision));}
+      else if(replaceDraft||!draft){adoptCurrent(next);announce(t.versionLoaded(latest.expectedRevision));}
+      else{announce(t.historyRefreshed(latest.expectedRevision));}
+    }catch{setReadState("unavailable");announce(receipt!==undefined?t.savedButNotLoaded(receipt):t.didntLoad);}
     finally{readGate.current=false;}
   }
   async function submit(form:HTMLFormElement){
     if(submitGate.current||readState!=="ready"||!writable||conflict||!draft||(!pending&&draft.recoveryFrom&&!reviewed))return;
-    const command=pending??{operationId:crypto.randomUUID(),expectedRevision:draft.expectedRevision,locationId:scope||null,settings:buildPolicySettings(new FormData(form),draft.settings,timeZone)};
-    setDraft({...draft,settings:command.settings});setPending(command);submitGate.current=true;setBusy(true);setNotice("Saving…");
+    const fullReplacement=payTools && !!draft.recoveryFrom;
+    const submission:PolicySubmission=pending??{fields:fullReplacement?"all":"alerts",operationId:crypto.randomUUID(),expectedRevision:draft.expectedRevision,locationId:scope||null,
+      settings:buildPolicySettings(new FormData(form),fullReplacement?draft.settings:alertSettings(draft.settings),timeZone)};
+    const {fields:submittedFields,...command}=submission;
+    setPending(submission);submitGate.current=true;setBusy(true);setNotice(t.saving);
     try{
-      const response=await fetch("/api/company-policies",{method:"POST",cache:"no-store",credentials:"same-origin",headers:{"content-type":"application/json","x-nevora-company-policies":"1"},body:JSON.stringify(command)});
+      const response=await fetch("/api/company-policies",{method:"POST",cache:"no-store",credentials:"same-origin",headers:{"content-type":"application/json","x-nevora-company-policies":"1",...(submittedFields==="alerts"?{"x-nevora-policy-fields":"alerts"}:{})},body:JSON.stringify(command)});
       if(response.status===401||response.status===403){denyAccess();return;}
-      if(response.status===400){setPending(null);announce("Check the minutes and start dates. Your draft is kept; fix it, then save again.");return;}
-      if(response.status===409){setPending(null);setConflict(true);announce("Policies changed. Your draft is kept so you can compare; refresh before editing again.");await refresh({retained:null,conflicted:true});return;}
+      if(response.status===400){setPending(null);announce(t.checkMinutes);return;}
+      if(response.status===409){setPending(null);setConflict(true);announce(t.policiesChanged);await refresh({retained:null,conflicted:true});return;}
       if(!response.ok)throw Error();
       const body=await response.json() as {state?:string;result?:{revision?:number}};
       if(body.state!=="saved"||!Number.isSafeInteger(body.result?.revision)||body.result!.revision!<1)throw Error();
       confirmedReceipt.current=body.result!.revision!;
       setPending(null);await refresh({receipt:confirmedReceipt.current,retained:null});
-    }catch{announce("We couldn’t confirm your changes were saved. Your values are locked. Try saving again (it won’t save twice), or refresh the history to check.");}
+    }catch{announce(t.saveUnconfirmed);}
     finally{submitGate.current=false;setBusy(false);}
   }
-  function startRecovery(){if(!previousValid||!writable||pending||busy||readState!=="ready")return;setDraft({settings:previousValid.settings,expectedRevision:current.expectedRevision,recoveryFrom:previousValid});setDraftEpoch(value=>value+1);setModes({});setRawFields({});setReviewed(false);setConflict(false);announce(`Draft started from version ${previousValid.revision}. Version ${current.expectedRevision} can’t be used until you save a corrected version.`);}
+  function startRecovery(){if(!previousValid||!canRepairAlerts||!writable||pending||busy||readState!=="ready")return;setDraft({settings:previousValid.settings,expectedRevision:current.expectedRevision,recoveryFrom:previousValid});setDraftEpoch(value=>value+1);setModes({});setRawFields({});setReviewed(false);setConflict(false);announce(t.draftStarted(previousValid.revision,current.expectedRevision));}
   // Quiet (v4): at a location, a rule that follows the company is on when the company's rule is on.
   const inheritedOn=(key:(typeof fields)[number][0])=>{const settings=company.state==="valid"?company.selected.settings:null;const rule=key==="overtimeRisk"?settings?.labor?.overtimeRisk:settings?.attendance?.[key];return rule!==undefined&&rule!==null;};
-  return <div className="company-policy-editor q-page q-policies" data-nv-page="" data-wc-save="card">
-    <QuietNav back={{href:"/app/settings",label:"Settings"}} title="Company policies" right={draft&&(dirty||busy||pending!==null)?<button type="submit" form="policy-form" className="q-nav__r q-nav__r--b" aria-label="Save policies"
-      disabled={!draft||busy||conflict||!writable||readState!=="ready"||pending!==null||draft.recoveryFrom!==null}>{busy?"Saving…":"Save"}</button>:undefined}/>
-    <QuietHeader title="Company policies"/>
-    <ul className="q-list" style={{marginTop:16}}><li><label className="q-row q-row--one q-select-row"><span className="q-rt"><b id="company-policy-scope-label">Applies to</b></span>
-      <select className="q-select-row__control" aria-labelledby="company-policy-scope-label" value={scope} disabled={busy||pending!==null||conflict||readState!=="ready"} onChange={event=>{const next=event.target.value;setScope(next);setDraft(currentDraft(history,next||null));setDraftEpoch(value=>value+1);setModes({});setRawFields({});setReviewed(false);setNotice("");}}><option value="">All locations</option>{scopeOptions.map(item=><option key={item.id} value={item.id}>{item.name}{item.active?"":" · inactive"}</option>)}</select>
-      <CaretRightIcon weight="bold" className="q-chev" aria-hidden="true"/></label></li></ul>
-    <div ref={noticeRef} tabIndex={-1} className="policy-notice" role="status" aria-live="polite">{notice}</div>
-    {readState!=="ready"?<section className="policy-state" aria-busy={readState==="loading"}><h2>{readState==="loading"?"Reading current policies":readState==="unauthorized"?"Policy access ended":"Policies unavailable"}</h2><p>{readState==="loading"?"Editing is paused while the current history is checked.":readState==="unauthorized"?"Sign in with current Owner access to continue.":"Editing is paused. Retry the read to verify current policies; your draft remains in memory."}</p>{readState==="unauthorized"?<a className="button secondary" href="/login">Sign in again</a>:<button className="button secondary" type="button" disabled={readState==="loading"||busy} onClick={()=>void refresh()}><ArrowCounterClockwiseIcon size={18} weight="bold" aria-hidden="true"/>Retry read</button>}</section>:<>
-      {scope&&company.state==="unavailable"?<section className="policy-state policy-warning"><h2>Company defaults need a correction</h2><p>Company version {company.expectedRevision} can’t be used. This location’s own rules don’t confirm the attendance rules it inherits. Check the company default separately.</p></section>:null}
-      {!writable?<section className="policy-state"><h2>Historical location</h2><p>This location is inactive or was removed. You can still see its policy history, but you can’t change it.</p></section>:null}
-      {current.state==="unavailable"?<section className="policy-state policy-warning"><div className="policy-state-heading"><ShieldWarningIcon size={24} weight="bold" aria-hidden="true"/><h2>Version {current.expectedRevision} can’t be used</h2></div><p>Attendance rules are off until you save a corrected version. The history is kept, and earlier versions weren’t turned back on.</p>{previousValid&&writable?<><p>Version {previousValid.revision} from {formatBusinessTimestamp(previousValid.changedAt,timeZone)} can be used to start a full replacement.</p><button className="button secondary" type="button" disabled={busy||pending!==null} onClick={startRecovery}>Start from version {previousValid.revision}</button></>:<p>Correction is held until a complete replacement can be reviewed, including attendance and private labor settings.</p>}</section>:null}
-      {conflict?<section className="policy-state policy-warning"><h2>Your draft needs a fresh review</h2><p>The draft below wasn’t saved. You’re viewing version {current.expectedRevision}. Nothing was merged or overwritten.</p>{current.state==="valid"?<details className="policy-current-comparison"><summary>Compare current saved rules</summary><CurrentPolicyRules settings={current.selected.settings} scope={scope} timeZone={timeZone}/><PrivateLaborReview settings={current.selected.settings} scope={scope} timeZone={timeZone}/></details>:null}<button className="button secondary" type="button" disabled={busy||pending!==null} onClick={()=>{adoptCurrent(history);announce(`Retained draft discarded. Current revision ${current.expectedRevision} loaded.`);}}>Discard draft and use the current version</button></section>:null}
+  const disabledAll=busy||pending!==null||conflict||!writable;
+  const showSave=(dirty||busy||pending!==null)&&!!draft&&!draft.recoveryFrom;
+  function changeField(id:string,value:string,savedValue:string) {
+    setRawFields(previous=>{
+      if(value!==savedValue)return {...previous,[id]:value};
+      if(!(id in previous))return previous;
+      const next={...previous};
+      delete next[id];
+      return next;
+    });
+  }
+  const field=(key:string,name:string,label:string,control:{kind?:"select";type?:string;min?:string;max?:string;fallback:string;options?:[string,string][]})=>{
+    const id=`${key}.${name}`;
+    const value=rawFields[id]??control.fallback;
+    const onChange=(event:{target:{value:string}})=>changeField(id,event.target.value,control.fallback);
+    return control.kind==="select"
+      ?<FieldB kind="select" id={`cp-${key}-${name}`} name={id} label={label} value={value} onChange={onChange}>{control.options!.map(([v,l])=><option key={v} value={v}>{l}</option>)}</FieldB>
+      :<FieldB id={`cp-${key}-${name}`} name={id} label={label} type={control.type} min={control.min} max={control.max} value={value} onChange={onChange}/>;
+  };
+  // Settings in Direction B (Nov 23, 2026): the page's frame (band, ‹ Settings, the title and the phone's Save) is
+  // SettingsPageB in page.tsx; this editor draws the cards, each a direct child of the page. Wording is unchanged.
+  return <>
+    <section className="c-card" aria-labelledby="company-policy-scope-label"><div className="c-setb-fields cp-scope">
+      <div className="c-field c-setb-field"><label className="c-field__label" id="company-policy-scope-label" htmlFor="company-policy-scope">{t.appliesTo}</label>
+      <select id="company-policy-scope" className="c-in" value={scope} disabled={busy||pending!==null||conflict||readState!=="ready"} onChange={event=>{const next=event.target.value;setScope(next);setDraft(currentDraft(history,next||null));setDraftEpoch(value=>value+1);setModes({});setRawFields({});setReviewed(false);setNotice("");}}><option value="">{t.allLocations}</option>{scopeOptions.map(item=><option key={item.id} value={item.id}>{item.name}{item.active?"":t.inactiveSuffix}</option>)}</select></div>
+    </div></section>
+    {notice?<ResultB innerRef={noticeRef} tone="info">{notice}</ResultB>:<div ref={noticeRef} tabIndex={-1} className="c-sr" role="status" aria-live="polite"/>}
+    {readState!=="ready"?<section className="c-card policy-state" aria-busy={readState==="loading"}><BState silent kind={readState==="loading"?"loading":readState==="unauthorized"?"locked":"failed"} title={readState==="loading"?t.readingPolicies:readState==="unauthorized"?t.accessEndedTitle:t.unavailableTitle} line={readState==="loading"?t.readingLine:readState==="unauthorized"?t.signInLine:t.unavailableLine}><span className="cp-acts">{readState==="unauthorized"?<a className="c-btn c-btn--secondary" href="/login">{t.signInAgain}</a>:<button className="c-btn c-btn--secondary" type="button" disabled={readState==="loading"||busy} onClick={()=>void refresh()}><ArrowCounterClockwiseIcon weight="bold" className="c-ic" aria-hidden="true"/>{t.retryRead}</button>}</span></BState></section>:<>
+      {scope&&company.state==="unavailable"?<section className="c-card policy-state"><BState silent kind="paused" title={t.defaultsNeedCorrection} line={t.companyVersionUnusable(company.expectedRevision)}/></section>:null}
+      {!writable?<section className="c-card policy-state"><BState silent kind="locked" title={t.historicalTitle} line={t.historicalLine}/></section>:null}
+      {current.state==="unavailable"?<section className="c-card policy-state"><BState silent kind="paused" icon={<ShieldWarningIcon weight="bold"/>} title={t.versionUnusable(current.expectedRevision)} line={t.attendanceOff}>{previousValid&&canRepairAlerts&&writable?<><p className="cp-more">{payTools?t.canStartFrom(previousValid.revision,when(previousValid.changedAt)):t.replacementAlerts(previousValid.revision)}</p><span className="cp-acts"><button className="c-btn c-btn--secondary" type="button" disabled={busy||pending!==null} onClick={startRecovery}>{t.startFrom(previousValid.revision)}</button></span></>:<p className="cp-more">{payTools?t.correctionHeld:t.alertsRepairHeld}</p>}</BState></section>:null}
+      {conflict?<section className="c-card policy-state"><BState silent kind="paused" title={t.freshReview} line={t.draftBelowNotSaved(current.expectedRevision)}>{current.state==="valid"?<details className="policy-current-comparison cp-details"><summary className="c-row c-row--one"><span className="c-row__main"><span className="c-row__title">{t.compareCurrent}</span></span><CaretRightIcon weight="bold" className="c-chev" aria-hidden="true"/></summary><div className="cp-details__body"><CurrentPolicyRules settings={current.selected.settings} scope={scope} timeZone={timeZone}/>{payTools?<PrivateLaborReview settings={current.selected.settings} scope={scope} timeZone={timeZone} t={t}/>:null}</div></details>:null}<span className="cp-acts"><button className="c-btn c-btn--secondary" type="button" disabled={busy||pending!==null} onClick={()=>{adoptCurrent(history);announce(t.draftDiscarded(current.expectedRevision));}}>{t.discardDraft}</button></span></BState></section>:null}
       {draft?<>
-        {draft.recoveryFrom?<section className="policy-replacement-review"><h2>Review the complete replacement</h2><p>Started from version {draft.recoveryFrom.revision} · {formatBusinessTimestamp(draft.recoveryFrom.changedAt,timeZone)}. This draft replaces version {draft.expectedRevision} in full. Values in the unusable version can’t be checked.</p><p>Check every attendance rule and the private labor settings below before saving. Saving adds a new version and keeps the history.</p></section>:null}
-        <form id="policy-form" key={formKey} className="employee-form policy-form" aria-busy={busy} onInput={()=>setTouched(formKey)} onChange={()=>setTouched(formKey)} onSubmit={event=>{event.preventDefault();void submit(event.currentTarget).catch(()=>announce("Enter the minutes and a valid start date in the company time zone. Times skipped or repeated by daylight saving time need a different selection."));}}>
-        <div className="q-grp"><h2>Tell me about</h2></div>
-        {/* Tablets and desktop: the rules are one card whose footer holds Save (b-foundation.css, .wc-savecard); phones keep
-            the top bar's Save. Same form, same submit. */}
-        <div className="wc-savecard">
-        <ul className="q-list q-policy-list">{fields.map(([key, label]) => {
-          const rule = (
-            key === "overtimeRisk"
-              ? editableSettings?.labor?.overtimeRisk
-              : editableSettings?.attendance?.[key]
-          ) as Record<string, unknown> | null | undefined;
+        {draft.recoveryFrom?<section className="c-card policy-state"><BState silent kind="paused" title={payTools?t.reviewReplacement:t.repairAlerts} line={payTools?t.startedFrom(draft.recoveryFrom.revision,when(draft.recoveryFrom.changedAt),draft.expectedRevision):t.replacementAlerts(draft.recoveryFrom.revision)}><p className="cp-more">{payTools?t.checkEveryRule:t.checkAlerts}</p></BState></section>:null}
+        {/* The rules are one card: the switch rows, each rule's fields under its row, the legal line as the card's note and
+            Save in its footer (tablets and desktop) or on the band (phones), shown once something changed. */}
+        <form id="policy-form" key={formKey} className="c-card c-setb-form policy-form" aria-labelledby="policy-form-label" aria-busy={busy}
+          data-save-on-change="" data-dirty={showSave?"":undefined}
+          onSubmit={event=>{event.preventDefault();void submit(event.currentTarget).catch(()=>announce(t.enterMinutes));}}>
+        <div className="c-card__head"><h2 className="c-card__label" id="policy-form-label">{t.tellMeAbout}</h2></div>
+        <ul className="c-rows q-policy-list">{fields.map(([key]) => {
+          const label = t.fields[key];
+          const rule = (key === "overtimeRisk" ? editableSettings?.labor?.overtimeRisk : editableSettings?.attendance?.[key]) as Record<string, unknown> | null | undefined;
           const mode=modes[key] ?? (rule === undefined ? "inherit" : rule === null ? "none" : "configured");
+          const str=(name:string,fallback:string)=>rule?.[name]!==undefined&&rule?.[name]!==null?String(rule[name]):fallback;
+          const effectiveId=`${key}.effective`;
+          const savedEffective=formatBusinessDateTimeInput(typeof rule?.effectiveFrom==="string"?rule.effectiveFrom:undefined,timeZone);
           return (
-            <li key={key} className="q-policy"><fieldset disabled={busy || pending !== null || conflict || !writable}>
-              <legend className="q-sr">{label}</legend>
+            <li key={key} className="cp-rule"><fieldset disabled={disabledAll} className="c-setb-fieldset">
+              <legend className="c-sr">{label}</legend>
               {/* Quiet (v4): on is a custom threshold; off disables the rule (or keeps the default when nothing was saved).
                   At a location, a rule that follows the company shows the company's state and says so. */}
-              <label className="q-row q-row--one q-policy__row">
-                <span className="q-rt"><b>{rowNames[key]}</b>{scope && mode === "inherit" ? <i>Company default</i> : null}</span>
-                <input type="checkbox" role="switch" className="q-tog" aria-label={rowNames[key]}
-                  checked={mode === "configured" || (mode === "inherit" && !!scope && inheritedOn(key))}
-                  onChange={event=>setModes(value=>({...value,[key]:event.target.checked?"configured":scope||rule!==undefined?"none":"inherit"}))}/>
-              </label>
+              <SwitchRowB id={`cp-${key}`} label={t.rowNames[key]} description={scope && mode === "inherit" ? t.companyDefault : undefined} disabled={disabledAll}
+                checked={mode === "configured" || (mode === "inherit" && !!scope && inheritedOn(key))}
+                onChange={on=>setModes(value=>({...value,[key]:on?"configured":scope||rule!==undefined?"none":"inherit"}))}/>
               <input type="hidden" name={`${key}.mode`} value={mode}/>
-              <div className="policy-rule-fields q-rule__body" hidden={mode !== "configured"}><label>
-                After how many minutes{" "}
-                <input
-                  name={`${key}.threshold`}
-                  type="number"
-                  min="0"
-                  max="525600"
-                  value={rawFields[`${key}.threshold`] ?? (rule ? String(rule.thresholdMinutes) : "")}
-                  onChange={event=>setRawFields(values=>({...values,[event.target.name]:event.target.value}))}
-                />
-              </label>
-              <label>
-                <span id={`${key}.comparison-label`}> When time is </span>
-                <select
-                  aria-labelledby={`${key}.comparison-label`}
-                  name={`${key}.comparison`}
-                  value={rawFields[`${key}.comparison`] ?? (String(rule?.comparison ?? "GT"))}
-                  onChange={event=>setRawFields(values=>({...values,[event.target.name]:event.target.value}))}
-                >
-                  <option value="GT">More than</option>
-                  <option value="GTE">At least</option>
-                </select>
-              </label>
-              <label>
-                Starts on{" "}
-                <input
-                  name={`${key}.effective`}
-                  type="datetime-local"
-                  value={rawFields[`${key}.effective`] ?? (formatBusinessDateTimeInput(rule?.effectiveFrom ? String(rule.effectiveFrom) : undefined,timeZone))}
-                  onChange={event=>setRawFields(values=>({...values,[event.target.name]:event.target.value}))}
-                />
-              </label>
-              {key === "longEntry" && (
-                <>
-                  <label>
-                <span id={`${key}.basis-label`}> Time basis </span>
-                <select
-                      aria-labelledby={`${key}.basis-label`}
-                  name={`${key}.basis`}
-                      value={rawFields[`${key}.basis`] ?? (String(rule?.basis ?? "RECORDED_ELAPSED"))}
-                  onChange={event=>setRawFields(values=>({...values,[event.target.name]:event.target.value}))}
-                    >
-                      <option value="RECORDED_ELAPSED">Recorded elapsed</option>
-                      <option value="EFFECTIVE_ELAPSED">
-                        Effective elapsed after corrections
-                      </option>
-                    </select>
-                  </label>
-                  <label>
-                <span id={`${key}.appliesTo-label`}> Entries </span>
-                <select
-                      aria-labelledby={`${key}.appliesTo-label`}
-                  name={`${key}.appliesTo`}
-                      value={rawFields[`${key}.appliesTo`] ?? (String(rule?.appliesTo ?? "BOTH"))}
-                  onChange={event=>setRawFields(values=>({...values,[event.target.name]:event.target.value}))}
-                    >
-                      <option value="OPEN">Currently open</option>
-                      <option value="CLOSED">Completed</option>
-                      <option value="BOTH">Open and completed</option>
-                    </select>
-                  </label>
-                </>
-              )}
-              {key === "missingClockIn" && (
-                <label>
-                <span id={`${key}.cutoff-label`}> Check-in window ends </span>
-                <select
-                    aria-labelledby={`${key}.cutoff-label`}
-                  name={`${key}.cutoff`}
-                    value={rawFields[`${key}.cutoff`] ?? (String(rule?.cutoff ?? "AFTER_SCHEDULE_END"))}
-                  onChange={event=>setRawFields(values=>({...values,[event.target.name]:event.target.value}))}
-                  >
-                    <option value="AFTER_SCHEDULE_START">
-                      After published start
-                    </option>
-                    <option value="AFTER_SCHEDULE_END">
-                      After published end
-                    </option>
-                  </select>
-                </label>
-              )}
-              {key === "overtimeRisk" && (
-                <>
-                  <label>
-                <span id={`${key}.basis-label`}> Time basis </span>
-                <select
-                      aria-labelledby={`${key}.basis-label`}
-                  name={`${key}.basis`}
-                      value={rawFields[`${key}.basis`] ?? (String(
-                        rule?.basis ?? "EFFECTIVE_ELAPSED_INCLUDING_BREAKS",
-                      ))}
-                  onChange={event=>setRawFields(values=>({...values,[event.target.name]:event.target.value}))}
-                    >
-                      <option value="RECORDED_ELAPSED_INCLUDING_BREAKS">
-                        Recorded elapsed including breaks
-                      </option>
-                      <option value="EFFECTIVE_ELAPSED_INCLUDING_BREAKS">
-                        Effective elapsed including breaks
-                      </option>
-                    </select>
-                  </label>
-                  <label>
-                <span id={`${key}.window-label`}> Window </span>
-                <select
-                      aria-labelledby={`${key}.window-label`}
-                  name={`${key}.window`}
-                      value={rawFields[`${key}.window`] ?? (String(rule?.window ?? "BUSINESS_WEEK"))}
-                  onChange={event=>setRawFields(values=>({...values,[event.target.name]:event.target.value}))}
-                    >
-                      <option value="BUSINESS_DAY">Business day</option>
-                      <option value="BUSINESS_WEEK">Business week</option>
-                    </select>
-                  </label>
-                  <label>
-                <span id={`${key}.aggregation-label`}> Aggregation </span>
-                <select
-                      aria-labelledby={`${key}.aggregation-label`}
-                  name={`${key}.aggregation`}
-                      value={rawFields[`${key}.aggregation`] ?? (String(rule?.aggregation ?? "COMPANY"))}
-                  onChange={event=>setRawFields(values=>({...values,[event.target.name]:event.target.value}))}
-                    >
-                      <option value="COMPANY">Across the company</option>
-                      <option value="LOCATION">At this location</option>
-                    </select>
-                  </label>
-                  <label>
-                    Business day starts{" "}
-                    <input
-                      type="time"
-                      name={`${key}.boundary`}
-                      value={rawFields[`${key}.boundary`] ?? (String(rule?.dayBoundaryTime ?? "00:00"))}
-                  onChange={event=>setRawFields(values=>({...values,[event.target.name]:event.target.value}))}
-                    />
-                  </label>
-                  <label>
-                <span id={`${key}.weekStart-label`}> Week starts on </span>
-                <select
-                      aria-labelledby={`${key}.weekStart-label`}
-                  name={`${key}.weekStart`}
-                      value={rawFields[`${key}.weekStart`] ?? (String(rule?.weekStartsOn ?? 1))}
-                  onChange={event=>setRawFields(values=>({...values,[event.target.name]:event.target.value}))}
-                    >{["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"].map((day,i)=><option key={day} value={i}>{day}</option>)}</select>
-                  </label>
-                </>
-              )}
-              {scope ? <button type="button" className="q-link q-policy__default" onClick={()=>setModes(value=>({...value,[key]:"inherit"}))}>Use company default</button> : null}
-            </div>{scope && mode !== "configured" && mode !== "inherit" ? <p className="q-help q-policy__note">Off at this location. <button type="button" className="q-link" onClick={()=>setModes(value=>({...value,[key]:"inherit"}))}>Use company default</button></p> : null}</fieldset></li>
+              <div className="c-setb-fields cp-rule__fields policy-rule-fields" hidden={mode !== "configured"}>
+                {field(key,"threshold",t.afterMinutes,{type:"number",min:"0",max:"525600",fallback:rule?String(rule.thresholdMinutes):""})}
+                {field(key,"comparison",t.whenTimeIs,{kind:"select",fallback:str("comparison","GT"),options:[["GT",t.moreThan],["GTE",t.atLeast]]})}
+                <PolicyDateTimePicker id={effectiveId} label={t.startsOn} timeZone={timeZone} disabled={disabledAll||mode!=="configured"}
+                  value={rawFields[effectiveId]??savedEffective} onChange={value=>changeField(effectiveId,value,savedEffective)}/>
+                {key === "longEntry" ? <>
+                  {field(key,"basis",t.timeBasis,{kind:"select",fallback:str("basis","RECORDED_ELAPSED"),options:[["RECORDED_ELAPSED",t.recordedElapsed],["EFFECTIVE_ELAPSED",t.effectiveAfterCorrections]]})}
+                  {field(key,"appliesTo",t.entries,{kind:"select",fallback:str("appliesTo","BOTH"),options:[["OPEN",t.currentlyOpen],["CLOSED",t.completed],["BOTH",t.openAndCompleted]]})}
+                </> : null}
+                {key === "missingClockIn" ? field(key,"cutoff",t.checkInEnds,{kind:"select",fallback:str("cutoff","AFTER_SCHEDULE_END"),options:[["AFTER_SCHEDULE_START",t.afterStart],["AFTER_SCHEDULE_END",t.afterEnd]]}) : null}
+                {key === "overtimeRisk" ? <>
+                  {field(key,"basis",t.timeBasis,{kind:"select",fallback:str("basis","EFFECTIVE_ELAPSED_INCLUDING_BREAKS"),options:[["RECORDED_ELAPSED_INCLUDING_BREAKS",t.recordedWithBreaks],["EFFECTIVE_ELAPSED_INCLUDING_BREAKS",t.effectiveWithBreaks]]})}
+                  {field(key,"window",t.window,{kind:"select",fallback:str("window","BUSINESS_WEEK"),options:[["BUSINESS_DAY",t.businessDay],["BUSINESS_WEEK",t.businessWeek]]})}
+                  {field(key,"aggregation",t.aggregation,{kind:"select",fallback:str("aggregation","COMPANY"),options:[["COMPANY",t.acrossCompany],["LOCATION",t.atThisLocation]]})}
+                  {field(key,"boundary",t.dayStarts,{type:"time",fallback:str("dayBoundaryTime","00:00")})}
+                  {field(key,"weekStart",t.weekStartsOn,{kind:"select",fallback:str("weekStartsOn","1"),options:t.days.map((day,i)=>[String(i),day] as [string,string])})}
+                </> : null}
+                {scope ? <span><button type="button" className="c-link cp-default" onClick={()=>setModes(value=>({...value,[key]:"inherit"}))}>{t.useCompanyDefault}</button></span> : null}
+              </div>
+              {scope && mode !== "configured" && mode !== "inherit" ? <p className="cp-note">{t.offHere} <button type="button" className="c-link cp-default" onClick={()=>setModes(value=>({...value,[key]:"inherit"}))}>{t.useCompanyDefault}</button></p> : null}
+            </fieldset></li>
           );
         })}</ul>
-        {(dirty||busy||pending!==null)&&!draft.recoveryFrom?<div className="wc-savefoot wc-savefoot--wide"><button type="submit" className="q-btn" aria-label="Save policies" disabled={busy||conflict||!writable||readState!=="ready"||pending!==null}>{busy?"Saving…":"Save"}</button></div>:null}
-        </div>
-          {draft.recoveryFrom?<label className="policy-replacement-confirm"><input type="checkbox" checked={reviewed} disabled={busy||pending!==null||conflict||!writable} onChange={event=>setReviewed(event.target.checked)}/><span>I reviewed the complete replacement, including attendance and private labor settings. It replaces version {draft.expectedRevision} in full.</span></label>:null}
-          {pending||draft.recoveryFrom?<div className="policy-actions"><button className="q-btn" disabled={busy||conflict||!writable||(!pending&&draft.recoveryFrom!==null&&!reviewed)} type="submit">{busy?"Saving…":pending?"Try saving again":"Save replacement version"}</button></div>:null}
+        {draft.recoveryFrom?<label className="c-row cp-confirm policy-replacement-confirm"><input type="checkbox" className="cp-check" checked={reviewed} disabled={disabledAll} onChange={event=>setReviewed(event.target.checked)}/><span className="c-row__main"><span className="c-row__title cp-confirm__t">{payTools?t.reviewedConfirm(draft.expectedRevision):t.reviewedAlerts}</span></span></label>:null}
+        {payTools?<p className="c-setb-cardnote q-policy-legal">{t.neverChangePay}</p>:null}
+        {showSave?<CorpFormFooter><button type="submit" className="c-btn" disabled={busy||conflict||!writable||readState!=="ready"||pending!==null}>{busy?t.saving:t.save}</button></CorpFormFooter>:null}
+        {pending||draft.recoveryFrom?<><CorpFormFooter><button className="c-btn" disabled={busy||conflict||!writable||(!pending&&draft.recoveryFrom!==null&&!reviewed)} type="submit">{busy?"Saving…":pending?"Try saving again":"Save replacement version"}</button></CorpFormFooter>
+          <div className="c-only-phone c-setb-phoneacts"><button className="c-btn" disabled={busy||conflict||!writable||(!pending&&draft.recoveryFrom!==null&&!reviewed)} type="submit">{busy?"Saving…":pending?"Try saving again":"Save replacement version"}</button></div></>:null}
         </form>
-      </>:null}
-      <p className="q-help q-policy-legal">Alerts only flag times for you to check, from each rule’s start date. They never change pay.</p>
-      <div className="q-grp"><h2>Records</h2></div>
-      <ul className="q-list">{draft?<li className="q-policy-private"><PrivateLaborReview settings={draft.settings} scope={scope} timeZone={timeZone} open={draft.recoveryFrom!==null}/></li>:null}<li><details className="q-details"><summary className="q-row q-row--one"><span className="q-rt"><b>History</b></span><span className="q-rv q-rv--l">{current.state==="not_configured"?"No changes yet":`Revision ${current.expectedRevision}`}</span><CaretRightIcon weight="bold" className="q-chev" aria-hidden="true"/></summary><div className="q-rule__body"><section className="policy-history"><h2>Policy history</h2><p>Saved versions for this location. A version marked unusable stays in the history but isn’t applied.</p><ul>{history.revisions.filter(item=>item.locationId===(scope||null)).sort((a,b)=>b.revision-a.revision).map(item=><li key={item.operationId}><strong>Revision {item.revision}</strong> · {formatBusinessTimestamp(item.changedAt,timeZone)}<br/>{item.state==="unavailable"?<span className="policy-history-unavailable">This version can’t be used. It stays in the history.</span>:item.revision===current.expectedRevision?"Current saved revision":"Earlier valid revision"}<br/>{item.changedKeys===null?"Change details unavailable":item.changedKeys.map(key=>fields.find(([name])=>key.includes(name))?.[1]??({"labor.compensation":"Compensation reference","labor.rates":"Employee rates","labor.budgets":"Labor budgets","labor.calculationMethod":"Calculation method reference"}[key]??"Policy setting")).join(", ")||"No rule changes"}</li>)}</ul>{!history.revisions.some(item=>item.locationId===(scope||null))?<p>No saved policy changes here yet.</p>:null}</section>
-        <button className="q-btn q-btn--sec" type="button" disabled={busy} onClick={()=>void refresh()}>Refresh policy history</button></div></details></li></ul>
+      </>:payTools?<p className="c-note q-policy-legal">{t.neverChangePay}</p>:null}
+      <section className="c-card" aria-label={t.reviewClockIns}>
+        <p className="c-setb-cardnote">{t.reminderScope}</p>
+        <ul className="c-rows"><li><CorpRow href="/app?view=attendance" title={t.reviewClockIns} chevron /></li></ul>
+      </section>
+      <section className="c-card" aria-labelledby="policy-records-label">
+        <div className="c-card__head"><h2 className="c-card__label" id="policy-records-label">{t.records}</h2></div>
+        <ul className="c-rows">{payTools&&draft?<li className="q-policy-private"><PrivateLaborReview settings={current.state==="valid"?current.selected.settings:previousValid?.settings??draft.settings} scope={scope} timeZone={timeZone} open={draft.recoveryFrom!==null} t={t}/></li>:null}<li><details className="cp-details"><summary className="c-row c-row--one"><span className="c-row__main"><span className="c-row__title">{t.history}</span></span><span className="c-row__value c-row__value--soft">{current.state==="not_configured"?t.noChangesYet:t.revision(current.expectedRevision)}</span><CaretRightIcon weight="bold" className="c-chev" aria-hidden="true"/></summary><div className="cp-details__body policy-history"><p>{t.historyIntro}</p><ul>{history.revisions.filter(item=>item.locationId===(scope||null)).sort((a,b)=>b.revision-a.revision).map(item=><li key={item.operationId}><strong>{t.revision(item.revision)}</strong> · {when(item.changedAt)}<br/>{item.state==="unavailable"?<span className="policy-history-unavailable">{t.unusableInHistory}</span>:item.revision===current.expectedRevision?t.currentRevision:t.earlierRevision}<br/>{item.changedKeys===null?t.changeDetailsUnavailable:item.changedKeys.map(key=>{const rule=fields.find(([name])=>key.includes(name));return rule?t.fields[rule[0]]:({"labor.compensation":t.compensationReference,"labor.rates":t.employeeRates,"labor.budgets":t.laborBudgets,"labor.calculationMethod":t.calculationReference}[key]??t.policySetting);}).join(", ")||t.noRuleChanges}</li>)}</ul>{!history.revisions.some(item=>item.locationId===(scope||null))?<p>{t.noSavedChanges}</p>:null}
+        <span className="cp-acts"><button className="c-btn c-btn--secondary" type="button" disabled={busy} onClick={()=>void refresh()}>{t.refreshHistory}</button></span></div></details></li></ul>
+      </section>
     </>}
     {/* Leaving with rule changes that are not saved asks first (Nov 21, 2026). Not once access has ended or the draft is gone. */}
     <DiscardGuard dirty={dirty&&draft!==null&&readState!=="unauthorized"}/>
-  </div>;
+  </>;
 }

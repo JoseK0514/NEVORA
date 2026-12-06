@@ -1,6 +1,9 @@
 import {providerRunCoverage} from './source-coverage';
 import {assertWorkerWorkspace} from '../workspace-routing/worker.server';
-import {readPayrollCalculationMode} from './calculation-mode';
+import { schedulePayroll } from './schedule';
+import {readPayrollCalculationMode,assertNativeRunMutationEnabled} from './calculation-mode';
+import {assertIndependentPayrollApproval} from './approval-policy';
+import {PayrollError} from './model';
 /**
  * Leased payroll outbox processor. External preparation/rendering runs outside the
  * final transaction; workspace, source and lease guards fence the resulting writes.
@@ -109,6 +112,7 @@ export async function processJob(job: ClaimedJob, ex: SqlExecutor = neonNotifica
         if (!row || row.payload.status !== "APPROVED")
             throw Error("APPROVAL_REQUIRED");
         const { payload: run, snapshot } = row;
+        assertNativeRunMutationEnabled(run.sourceAuthority, job.kind);
         let stmts: SqlStatement[] = [];
         if (job.kind === "PDF") {
             const docs = await generatePdfs(run, snapshot, async () => {
@@ -121,16 +125,18 @@ export async function processJob(job: ClaimedJob, ex: SqlExecutor = neonNotifica
                 const { nativeDocumentManifestStatements } = await import("./native/document-manifest.server");
                 stmts.push(...nativeDocumentManifestStatements(run, docs));
             }
-            if (run.sourceAuthority === "NATIVE_RECORDED_TIME" || snapshot.settings.preferences.automation.publish)
+            if (readPayrollCalculationMode()!=='external' && (run.sourceAuthority === "NATIVE_RECORDED_TIME" || snapshot.settings.preferences.automation.publish))
                 stmts.push(enqueue(run.id, "PUBLISH", `publish:${run.id}`));
         }
         else if (job.kind === "PUBLISH") {
+            // Jobs already in the queue must still respect the approved revision.
+            assertIndependentPayrollApproval(run);
             const nativeGuard = run.sourceAuthority === "NATIVE_RECORDED_TIME" ? (await import("./native/document-manifest.server")).nativePublicationGuard(run) : null;
             stmts = [
                 nativeGuard ?? q(`SELECT (CASE WHEN (SELECT count(*) FROM payroll_documents WHERE workspace_id=$1 AND run_id=$2::uuid AND kind IN('EMPLOYEE_STATEMENT','COMPANY_SUMMARY'))=$3 THEN '1' ELSE 'PDF_NOT_READY' END)::integer`, job.workspace_id, run.id, run.rows!.length + 1),
                 q("INSERT INTO payroll_publications(workspace_id,run_id) VALUES($1,$2::uuid) ON CONFLICT DO NOTHING", job.workspace_id, run.id),
             ];
-            if (snapshot.settings.preferences.automation.reminders)
+            if (readPayrollCalculationMode()!=='external' && snapshot.settings.preferences.automation.reminders)
                 stmts.push(enqueue(run.id, "REMINDER", `notice:${run.id}`, {
                     privatePath: "/app/my-pay",
                     delivery: "DISABLED",
@@ -139,7 +145,10 @@ export async function processJob(job: ClaimedJob, ex: SqlExecutor = neonNotifica
         await finishJob(job, stmts, ex);
     }
     catch (error) {
-        await ex.query(q(`UPDATE payroll_jobs SET status=CASE WHEN attempts>=5 OR $3 IN('SCHEDULE_CHANGED','PAYDAY_CONFLICT','UNSUPPORTED_DOCUMENT_GLYPH') THEN 'FAILED' ELSE 'PENDING' END,error=$3,available_at=clock_timestamp()+make_interval(secs=>LEAST(3600,30*attempts)),lease_token=NULL,lease_until=NULL WHERE id=$1::uuid AND lease_token=$2::uuid AND status='RUNNING'`, job.id, job.lease_token, error instanceof Error &&
+        await ex.query(q(`UPDATE payroll_jobs SET status=CASE WHEN attempts>=5 OR $3 IN('SCHEDULE_CHANGED','PAYDAY_CONFLICT','UNSUPPORTED_DOCUMENT_GLYPH','INDEPENDENT_PAYROLL_APPROVAL_REQUIRED','NATIVE_CALCULATION_DISABLED') THEN 'FAILED' ELSE 'PENDING' END,error=$3,available_at=clock_timestamp()+make_interval(secs=>LEAST(3600,30*attempts)),lease_token=NULL,lease_until=NULL WHERE id=$1::uuid AND lease_token=$2::uuid AND status='RUNNING'`, job.id, job.lease_token,
+            error instanceof PayrollError && ['INDEPENDENT_PAYROLL_APPROVAL_REQUIRED','NATIVE_CALCULATION_DISABLED'].includes(error.code)
+            ? error.code
+            : error instanceof Error &&
             error.message.includes("UNSUPPORTED_DOCUMENT_GLYPH")
             ? "UNSUPPORTED_DOCUMENT_GLYPH"
             : error instanceof Error && error.message.includes("SCHEDULE_CHANGED")
@@ -162,4 +171,12 @@ export async function workerOnce(ex: SqlExecutor = neonNotificationExecutor()) {
         return { processed: false };
     await processJob(job, ex);
     return { processed: true, jobId: job.id };
+}
+
+/** The deployed worker only claims jobs for a workspace running the payroll workflow. */
+export async function runScheduledPayroll(ex: SqlExecutor = neonNotificationExecutor()) {
+    enabled();
+    if (readPayrollCalculationMode() === 'external') return { processed: false };
+    await schedulePayroll(ex);
+    return workerOnce(ex);
 }

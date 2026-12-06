@@ -124,10 +124,11 @@ it('runs the actual canonical CLI with a closed payroll gate and retains its str
  const root=await realpath(await mkdtemp(join(tmpdir(),'nevora-managed-')));
  try{
   const c=config(root),p=c.profiles[0];await mkdir(p.stateDirectory,{recursive:true,mode:0o700});
-  const result=await invokeManagedCommand({...p,env:{NEVORA_OPERATIONS_ENABLED:'true',NEVORA_OPERATIONS_SOURCE_SHA:source,NEVORA_OPERATIONS_SCOPE_ID:scope,NEVORA_OPERATIONS_ENVIRONMENT:'test',NEVORA_OPERATIONS_STATE_DIR:p.stateDirectory,NEVORA_OPERATIONS_DEADLINE_SECONDS:'30',NEVORA_PAYROLL_ENABLED:'false'}},'run','payroll',new AbortController().signal);
+  // Allow cold tsx startup and leave time for child shutdown before the test runner times out.
+  const result=await invokeManagedCommand({...p,env:{NEVORA_OPERATIONS_ENABLED:'true',NEVORA_OPERATIONS_SOURCE_SHA:source,NEVORA_OPERATIONS_SCOPE_ID:scope,NEVORA_OPERATIONS_ENVIRONMENT:'test',NEVORA_OPERATIONS_STATE_DIR:p.stateDirectory,NEVORA_OPERATIONS_DEADLINE_SECONDS:'30',NEVORA_PAYROLL_ENABLED:'false'}},'run','payroll',AbortSignal.timeout(35_000));
   expect(result.cleanupConfirmed).toBe(true);expect(result.exitCode).toBe(1);expect(JSON.parse(result.output)).toMatchObject({command:'payroll',scopeId:scope,sourceSha:source,status:'failed',cleanupConfirmed:true});expect(await readdir(p.stateDirectory)).toEqual(['payroll.json']);
  }finally{await rm(root,{recursive:true,force:true});}
-});
+},60_000);
 it('drains the actual failed CLI receipt before removing shutdown handlers after a control database rejection',async()=>{
  const root=await realpath(await mkdtemp(join(tmpdir(),'nevora-managed-quota-')));
  // Reject the real pg startup on an owned loopback socket. No hosted database,
@@ -147,9 +148,13 @@ it('drains the actual failed CLI receipt before removing shutdown handlers after
   // console.log while its durable failed receipt has already been committed.
   const preload=join(root,'pending-stdout.mjs');await writeFile(preload,`const write=process.stdout.write.bind(process.stdout);process.stdout.write=(chunk,encoding,callback)=>{if(typeof chunk==='string'&&chunk.includes('"cleanupConfirmed":true')){setTimeout(()=>process.kill(process.pid,'SIGTERM'),10);setTimeout(()=>write(chunk,...(typeof encoding==='function'?[encoding]:encoding===undefined?[]:[encoding,callback])),100);return true;}return write(chunk,encoding,callback);};`);
   lease=await acquireManagedState(c);
+  // The SIGTERM and the held write are timed from the receipt, not from startup, so the outcome doesn't depend on
+  // load. The parent's deadline is the production run deadline (135 s): a 3 s budget raced the cold tsx start under a
+  // loaded full suite and stopped the child mid-drain. With the drain removed this test still fails at
+  // cleanupConfirmed.
   const cycle=await runManagedCycle(c,new AbortController().signal,async(_profile,mode,command,signal)=>{
    expect(mode).toBe('run');
-   return runManagedProcess({file:process.execPath,args:['--conditions=react-server','--import','./scripts/node-server-context.mjs','--import','tsx','--import',preload,'scripts/workforce-operations.mts',mode,command],env:{PATH:process.env.PATH,NODE_ENV:'test',...env}},signal,3000);
+   return runManagedProcess({file:process.execPath,args:['--conditions=react-server','--import','./scripts/node-server-context.mjs','--import','tsx','--import',preload,'scripts/workforce-operations.mts',mode,command],env:{PATH:process.env.PATH,NODE_ENV:'test',...env}},signal,135000);
   });
   const receipt=JSON.parse(await readFile(join(p.stateDirectory,'payroll.json'),'utf8'));
   expect(receipt).toMatchObject({command:'payroll',scopeId:scope,sourceSha:source,status:'failed',exitCode:1,cleanupConfirmed:true});
@@ -159,4 +164,5 @@ it('drains the actual failed CLI receipt before removing shutdown handlers after
   await lease.release(cycle.cleanupConfirmed);
   const restarted=await acquireManagedState(c);await restarted.release(true);
  }finally{await lease?.release(false);await new Promise<void>(ok=>database.close(()=>ok()));await rm(root,{recursive:true,force:true});}
-});
+ // The production deadline is 135 s, with up to 20 s for shutdown before fixture cleanup.
+},165_000);

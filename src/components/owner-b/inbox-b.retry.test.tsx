@@ -9,7 +9,8 @@ rs.mock("./owner-b.css", () => ({}));
 
 import { InboxB } from "./inbox-b";
 
-const retries = (html: string) => html.split(">Try again</button>").length - 1;
+// English flag A6: a retry button now draws its label in the busy-label cell.
+const retries = (html: string) => html.split(/>Try again<\/(?:button|span)>/).length - 1;
 const base = { families: [], total: null, statusLine: "", onRefresh: () => {}, back: false };
 
 it("says both failures and offers one Try again when the list and the clock-ins both failed", () => {
@@ -21,4 +22,9 @@ it("says both failures and offers one Try again when the list and the clock-ins 
 it("keeps the clock-ins retry while the list is only loading, and has none offline", () => {
   expect(retries(renderToStaticMarkup(<InboxB {...base} ready={null} connection="loading" todayFailed />))).toBe(1);
   expect(retries(renderToStaticMarkup(<InboxB {...base} ready={null} connection="unavailable" todayFailed={false} />))).toBe(1);
+});
+it("holds the More card while the list is loading, so arriving cards don't push it down; a failed read shows it", () => {
+  expect(renderToStaticMarkup(<InboxB {...base} ready={null} connection="loading" todayFailed={false} />)).not.toContain('id="b-todo-more"');
+  expect(renderToStaticMarkup(<InboxB {...base} ready={null} connection="reconnecting" todayFailed={false} />)).not.toContain('id="b-todo-more"');
+  expect(renderToStaticMarkup(<InboxB {...base} ready={null} connection="unavailable" todayFailed={false} />)).toContain('id="b-todo-more"');
 });

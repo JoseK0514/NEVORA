@@ -30,7 +30,8 @@ it('gives the band the card’s tone: a setup with no connection is the red stop
  const shell=(status:'offline'|'unconfirmed'|'connected',locale:'en'|'es'='en')=>renderToStaticMarkup(<ClockerPresentation initialLocale={locale}><ClockerShell locationLabel="Office" timeZone="UTC" status={status}>Task</ClockerShell></ClockerPresentation>);
  expect(shell('offline')).toMatch(/data-tone="stop"[^>]*>.*No connection/);
  expect(shell('offline','es')).toContain('Sin conexión');
- expect(shell('unconfirmed')).toMatch(/data-tone="attn"[^>]*>.*Setup not confirmed/);
+ // Gate check (Nov 23): the card's heading says "Setup not confirmed"; the band's pill doesn't repeat it.
+ expect(shell('unconfirmed')).toMatch(/data-tone="attn"[^>]*>.*Check needed/);
  expect(shell('connected')).toContain('data-tone="ok"');
  const source=readFileSync(new URL('./clocker-shell.tsx',import.meta.url),'utf8');
  // No connection, NEVORA not reached, a tablet to set up again and punches that can't be saved stop every punch; a pause waits.
@@ -45,11 +46,11 @@ it('names the screens in both languages without the words the review found wrong
  expect(keys).not.toContain('Return to PIN');expect(values.join(' ')).not.toContain('Volver al PIN');
  expect(clockerText('es','Start over')).toBe('Empezar de nuevo');
  // The Owner's pages show "Clocker recovery"; Spanish names the place as the Owner sees it.
- expect(clockerText('es','Request sent. Your Owner will see it under Clocker recovery.')).toBe('Solicitud enviada. El dueño la verá en Clocker recovery.');
- expect(clockerText('es','Your Owner can find this in Clocker recovery.')).toBe('El dueño puede encontrarla en Clocker recovery.');
+ expect(clockerText('es','Request sent. Your Owner will see it under Clocker recovery.')).toBe('Solicitud enviada. El dueño la verá en Recuperación de Clocker.');
+ expect(clockerText('es','Your Owner can find this in Clocker recovery.')).toBe('El dueño puede encontrarla en Recuperación de Clocker.');
  // One Spanish name for the product, and "personal" for the people who clock in.
  expect(values.join(' ')).not.toContain('reloj de asistencia');
- expect(clockerText('es','{device} is ready. Your team can clock in now.')).toContain('Tu personal ya puede marcar.');
+ expect(clockerText('es','{device} is ready. Your team can clock in now.')).toContain('Tu personal ya puede ponchar.');
  // One verb for a set-up tablet.
  expect(clockerText('es','This shift was started at another location. Use the connected tablet at that location.')).toBe('Este turno comenzó en otra ubicación. Usa la tableta conectada de esa ubicación.');
  for(const value of values)expect(value).not.toMatch(/tableta[^.]*registrada/);expect(keys.join(' ')).not.toContain('registered Clocker');
@@ -57,7 +58,7 @@ it('names the screens in both languages without the words the review found wrong
  expect(keys).not.toContain('We couldn’t load your time, so nothing was recorded. Tell a manager if you need your time recorded now.');
  expect(clockerText('es','Nothing was recorded. Tell a manager if you need your time recorded now.')).toBe('No se registró nada. Avísale a un gerente si necesitas que registre tu tiempo ahora.');
  // The setup step's menu path never breaks at its arrow.
- expect(keys).toContain('On another device, the Owner opens Settings → Clocker tablets.');
+ expect(keys).toContain('On another device, the Owner opens Settings → Clocker tablets.');
  // The photo path's plain words.
  for(const key of ['Use this photo','Check if the photo saved','Send the photo again'])expect(CLOCKER_COPY[key],key).toBeTruthy();
  expect(keys).not.toContain('Use photo & continue');

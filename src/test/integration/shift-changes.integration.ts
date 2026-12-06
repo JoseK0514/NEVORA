@@ -5,7 +5,8 @@ import {reviewedFixtureSource} from './shift-change-api';
 import { randomUUID } from 'node:crypto';
 import { beforeAll, afterAll, expect, it } from '@rstest/core';
 import { createDisposableExchangeDatabase } from './local-postgres';
-import { executeShiftChange,findShiftChangeOperation } from '../../lib/data/shift-changes';
+import { executeShiftChange,findShiftChangeOperation,readShiftChangeAvailability } from '../../lib/data/shift-changes';
+import { COVERAGE_SETUP_NOTICE } from '../../lib/shift-changes/policy';
 import { proof,seedShiftChanges,fixtureShift,publishFixtureWeek } from './shift-change-fixture';
 
 import type { ShiftChangeCommand } from '../../lib/shift-changes/types';
@@ -51,6 +52,59 @@ it('A019 approved callout release keeps private provenance and supports voluntar
  expect(JSON.stringify(await q('SELECT * FROM notifications WHERE source_id=$1 OR source_id=$2',[submitted.requestId,offer.id]))).not.toContain('Private detail');
  expect(await executeShiftChange(proof('e2'),{kind:'ACCEPT',operationId:randomUUID(),requestId:String(offer.id),expectedRevision:1},db.executor)).toMatchObject({status:'completed'});
  expect((await q("SELECT employee_id FROM shifts WHERE id='callout'"))[0].employee_id).toBe('e2');
+});
+it('requires configured Coverage before releasing a callout and leaves the pending request intact', async () => {
+ const terms = await shift('callout-needs-coverage', 'e1', '2036-05-01');
+ const report = await executeShiftChange(proof('e1'), {kind:'SUBMIT_CALLOUT', operationId:randomUUID(), ...terms, reasonCode:'ILLNESS'}, db.executor);
+ if (report.status !== 'pending') throw new Error('Expected a pending callout');
+ const command = {kind:'APPROVE_CALLOUT' as const, operationId:randomUUID(), requestId:report.requestId, expectedRevision:report.revision};
+ const [original] = await q('SELECT shift_change_policy FROM workspaces WHERE singleton');
+ try {
+  await q('UPDATE workspaces SET shift_change_policy=NULL WHERE singleton');
+  expect(await readShiftChangeAvailability(proof('owner'), command, db.executor))
+   .toMatchObject({allowed:false, notice:COVERAGE_SETUP_NOTICE});
+  expect(await executeShiftChange(proof('owner'), command, db.executor)).toMatchObject({status:'blocked', issues:[{code:'POLICY_UNKNOWN'}]});
+  expect(await q('SELECT status,request_revision FROM shift_callouts WHERE id=$1', [report.requestId])).toEqual([{status:'PENDING', request_revision:1}]);
+  expect(await q('SELECT id FROM shift_exchanges WHERE linked_callout_id=$1', [report.requestId])).toEqual([]);
+  expect(await findShiftChangeOperation(proof('owner'), command.operationId, db.executor)).toBeNull();
+ } finally {
+  await q('UPDATE workspaces SET shift_change_policy=$1::jsonb WHERE singleton', [JSON.stringify(original.shift_change_policy)]);
+ }
+ expect(await executeShiftChange(proof('owner'), command, db.executor)).toMatchObject({status:'completed'});
+ const [offer] = await q('SELECT id,request_revision,recorded_approval_mode FROM shift_exchanges WHERE linked_callout_id=$1', [report.requestId]);
+ expect(offer.recorded_approval_mode).toBe('AUTOMATIC_WHEN_VALID');
+ expect(await executeShiftChange(proof('e2'), {kind:'ACCEPT', operationId:randomUUID(), requestId:String(offer.id), expectedRevision:Number(offer.request_revision)}, db.executor)).toMatchObject({status:'completed'});
+ expect(await q('SELECT employee_id FROM shifts WHERE id=$1', [terms.sourceShiftId])).toEqual([{employee_id:'e2'}]);
+});
+
+it('binds the first eligible claim of an earlier unconfigured release to the saved Coverage rule', async () => {
+ const terms = await shift('callout-older-unconfigured', 'e1', '2036-05-02');
+ const report = await executeShiftChange(proof('e1'), {kind:'SUBMIT_CALLOUT', operationId:randomUUID(), ...terms, reasonCode:'ILLNESS'}, db.executor);
+ if (report.status !== 'pending') throw new Error('Expected a pending callout');
+ expect(await executeShiftChange(proof('owner'), {kind:'APPROVE_CALLOUT', operationId:randomUUID(), requestId:report.requestId, expectedRevision:report.revision}, db.executor)).toMatchObject({status:'completed'});
+ const [offer] = await q('UPDATE shift_exchanges SET recorded_approval_mode=NULL,policy_revision=NULL,completion_deadline=NULL WHERE linked_callout_id=$1 RETURNING id,request_revision', [report.requestId]);
+ const requestId = String(offer.id);
+ const claim = {kind:'ACCEPT' as const, operationId:randomUUID(), requestId, expectedRevision:Number(offer.request_revision)};
+ const [original] = await q('SELECT shift_change_policy FROM workspaces WHERE singleton');
+ let claimRevision: number;
+ try {
+  await q('UPDATE workspaces SET shift_change_policy=NULL WHERE singleton');
+  expect(await executeShiftChange(proof('e2'), claim, db.executor)).toMatchObject({status:'blocked'});
+  expect(await q('SELECT status,recorded_approval_mode FROM shift_exchanges WHERE id=$1', [requestId])).toEqual([{status:'OPEN', recorded_approval_mode:null}]);
+  await q("UPDATE workspaces SET shift_change_policy=jsonb_set($1::jsonb,'{coverage,mode}',to_jsonb('MANAGER_REVIEW'::text)) WHERE singleton", [JSON.stringify(original.shift_change_policy)]);
+  const accepted = await executeShiftChange(proof('e2'), claim, db.executor);
+  if (accepted.status !== 'pending') throw new Error(`Expected a claim pending management review, received ${accepted.status}`);
+  claimRevision = accepted.revision;
+  expect(await executeShiftChange(proof('e2'), claim, db.executor)).toEqual(accepted);
+  const [recorded] = await q('SELECT recorded_approval_mode,policy_revision,completion_deadline,target_employee_id,requester_consent FROM shift_exchanges WHERE id=$1', [requestId]);
+  expect(recorded).toMatchObject({recorded_approval_mode:'MANAGER_REVIEW', policy_revision:1, target_employee_id:'e2', requester_consent:null});
+  expect(recorded.completion_deadline).toBeTruthy();
+  expect(await q('SELECT employee_id FROM shifts WHERE id=$1', [terms.sourceShiftId])).toEqual([{employee_id:'e1'}]);
+ } finally {
+  await q('UPDATE workspaces SET shift_change_policy=$1::jsonb WHERE singleton', [JSON.stringify(original.shift_change_policy)]);
+ }
+ expect(await executeShiftChange(proof('owner'), {kind:'MANAGER_APPROVE', operationId:randomUUID(), requestId, expectedRevision:claimRevision}, db.executor)).toMatchObject({status:'completed'});
+ expect(await q('SELECT employee_id FROM shifts WHERE id=$1', [terms.sourceShiftId])).toEqual([{employee_id:'e2'}]);
 });
 it('A019/A020/A051 callout release reads reject material edits, timezone changes, wrong fingerprints and a returning owner',async()=>{
  const {readNotificationWeekState}=await import('../../lib/data/notification-transactions');

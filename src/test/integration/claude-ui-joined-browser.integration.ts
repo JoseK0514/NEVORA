@@ -1,3 +1,4 @@
+import {randomUUID} from 'node:crypto';
 import {expect,it,rs} from '@rstest/core';
 import {createRequire} from 'node:module';
 import {mkdir,writeFile} from 'node:fs/promises';
@@ -9,29 +10,80 @@ import {workerOnce} from '../../lib/payroll/worker';
 
 const runtime=createRequire(resolve('tools/ci-browser-runtime/package.json'))('playwright');
 
-it.each(['chromium','webkit'])('%s joins the delivered payroll UI to real imports, paid breaks and a reconciled manifest',async engine=>{
+it.each(['chromium','webkit'].flatMap(engine => ['external','native_provisional'].map(mode => ({engine,mode}))))('$engine $mode preserves release read-only records or explicitly isolated provisional import evidence',async ({engine,mode})=>{
   if(!process.env.NEVORA_ALL_UI_BROWSER_EVIDENCE)throw Error('External evidence required');
-  const evidence=resolve(process.env.NEVORA_ALL_UI_BROWSER_EVIDENCE,'claude-joined-'+engine);await mkdir(evidence,{recursive:true});
-  const app=await createOwnedNextApp(evidence,{payrollEnabled:true});
+  const evidence=resolve(process.env.NEVORA_ALL_UI_BROWSER_EVIDENCE,'claude-joined-'+engine+'-'+mode);await mkdir(evidence,{recursive:true});
+  const app=await createOwnedNextApp(evidence,{payrollEnabled:true,nativePayrollEnabled:mode==='native_provisional'});
   const browser=await runtime[engine].launch({headless:true}),context=await browser.newContext({viewport:{width:1440,height:1000},serviceWorkers:'block',reducedMotion:'reduce'});
   let page=await context.newPage();
   const errors:string[]=[],external:string[]=[],checks:string[]=[],network:{event:string;url:string;failure?:string}[]=[];
   let complete=false,leaseControl:Record<string,unknown>|null=null;
   try{
     rs.stubEnv('NEVORA_PAYROLL_ENABLED','true');
-    await seedOwnedApp(app.database.executor);const fixture=await seedPayrollFixture(app.database.executor,{breaks:true,automaticPublish:false});
+    await seedOwnedApp(app.database.executor,{payToolsEnabled:true});const fixture=await seedPayrollFixture(app.database.executor,{breaks:true,automaticPublish:false});
     const observe=(view:any)=>{view.setDefaultTimeout(20000);view.on('pageerror',(e:Error)=>errors.push(view.url()+' '+e.stack));view.on('requestfailed',(r:any)=>network.push({event:'failed',url:r.url(),failure:r.failure()?.errorText}));};observe(page);
     await context.route('**/*',async(route:{request():{url():string};abort():Promise<void>;continue():Promise<void>})=>{const url=new URL(route.request().url());if(['http:','https:'].includes(url.protocol)&&url.origin!==app.url){external.push(url.origin);await route.abort();}else await route.continue();});
     // Each workflow opens in an authenticated tab. Existing navigation suites cover route transitions; no page error is filtered.
     const visit=async(path:string)=>{if(page.url()!=='about:blank'){page=await context.newPage();observe(page);}await page.goto(app.url+path,{waitUntil:'domcontentloaded'});};
     await visit('/login');await page.getByLabel('Employee ID',{exact:true}).fill(fixture.ids.owner);await page.getByLabel('Password',{exact:true}).fill(fixture.password);await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.waitForURL(app.url+'/app');
+    await visit('/app/help');
+    const helpQuestions = page.locator('details.c-help__q').filter({has: page.locator('a[href]')});
+    await helpQuestions.first().waitFor({state:'visible'});
+    expect(await helpQuestions.count()).toBeGreaterThan(0);
+    for (const question of await helpQuestions.all()) {
+      const summary=question.locator('summary');await summary.focus();
+      await expect.poll(()=>summary.evaluate((element:HTMLElement)=>element===document.activeElement)).toBe(true);
+      await page.keyboard.press('Enter');
+      await question.locator('a[href]').first().waitFor({state:'visible'});
+      await page.keyboard.press(engine==='webkit'&&process.platform==='darwin'?'Alt+Tab':'Tab');
+      expect(await question.locator('a[href]').first().evaluate((link: HTMLElement) => link === document.activeElement)).toBe(true);
+    }
     const q=<T=Record<string,unknown>>(text:string,values:unknown[]=[])=>app.database.executor.query<T>({text,values});
     const roster=await q<{id:string}>('SELECT id FROM employees ORDER BY id');
+    if(mode==='external'){
+      const before=await q('SELECT run_id,revision,payload,snapshot FROM payroll_run_revisions ORDER BY run_id,revision');
+      for(const route of ['import','fix']){
+        await visit('/app/payroll/'+route+'?run='+fixture.runId);
+        await page.waitForURL(app.url+'/app/payroll/review?run='+fixture.runId+'&from=history');
+        await page.getByText('This earlier record is read-only. Download existing statements or export approved hours.',{exact:true}).waitFor();
+        expect(await page.getByRole('button',{name:'Save amounts',exact:true}).count()).toBe(0);
+        expect(await page.getByRole('button',{name:'Choose a file',exact:true}).count()).toBe(0);
+        expect(await page.getByRole('link',{name:'Open time exports',exact:true}).getAttribute('href')).toBe('/app/payroll-export');
+      }
+      const refused=await context.request.post(app.url+'/api/payroll/runs',{headers:{origin:app.url,'x-nevora-payroll':'1'},data:{action:'IMPORT',operationId:randomUUID(),runId:fixture.runId}});
+      expect(refused.status()).toBe(409);expect((await refused.json()).error).toBe('PAY_STATEMENTS_ONLY');
+      expect(await q('SELECT run_id,revision,payload,snapshot FROM payroll_run_revisions ORDER BY run_id,revision')).toEqual(before);
+      checks.push('Release external mode: saved import/fix links restore read-only history; no upload controls; server rejects legacy write; persisted runs unchanged');
+      expect(errors).toEqual([]);expect(external).toEqual([]);complete=true;return;
+    }
     const csv='employeeId,gross,employeeDeductions,employerContributions,net\r\n'+roster.map(p=>p.id+','+(p.id===fixture.ids.a?'1000,123.40,70,876.60':'0,0,0,0')).join('\r\n')+'\r\n';
     await visit('/app/payroll/import?run='+fixture.runId);await page.getByRole('heading',{name:'Add the file from your payroll system',exact:true}).waitFor();
     const fileChooser=page.waitForEvent('filechooser');await page.getByRole('button',{name:'Choose a file',exact:true}).click();await (await fileChooser).setFiles({name:'fictional-payroll.csv',mimeType:'text/csv',buffer:Buffer.from(csv)});
     await page.getByLabel('Payroll system',{exact:true}).fill('Fictional accountant');await page.getByLabel('Report or reference',{exact:true}).fill('JOINED-'+engine);
     await page.getByRole('button',{name:'Match people',exact:true}).click();await page.getByRole('button',{name:'Review amounts',exact:true}).click();
+    const hasFocus = (target: typeof page) => target.evaluate((element: HTMLElement) => element === document.activeElement);
+    const waitForAmountsHeading = () => expect.poll(() => hasFocus(page.getByRole('heading', { name: 'Check each amount', exact: true }))).toBe(true);
+    const enterAmount = async (value: string) => {
+      const amountInput = page.locator('input.pim-amt__in');
+      await amountInput.fill(value);
+      await expect.poll(() => hasFocus(amountInput)).toBe(true);
+      // React replaces the field with the amount button as soon as Enter commits.
+      await page.keyboard.press('Enter');
+      await amountInput.waitFor({ state: 'detached' });
+    };
+    await waitForAmountsHeading();
+    const amount = page.locator('button.pim-amt__btn').first();
+    const initialAmount = await amount.innerText();
+    await amount.focus();
+    await page.keyboard.press('Enter');
+    await enterAmount('12.34');
+    await expect.poll(() => hasFocus(amount)).toBe(true);
+    const undo = page.getByRole('button', { name: /undo/i });
+    await undo.focus();
+    await page.keyboard.press('Enter');
+    await undo.waitFor({ state: 'hidden' });
+    expect(await amount.innerText()).toBe(initialAmount);
+    await expect.poll(() => hasFocus(amount)).toBe(true);
     await page.getByRole('button',{name:'Check and save',exact:true}).click();
     const imported=page.waitForResponse((r:any)=>r.url()===app.url+'/api/payroll/runs'&&r.request().method()==='POST');
     await page.getByRole('button',{name:'Save amounts',exact:true}).click();const saved=await imported;expect(saved.status(),await saved.text()).toBe(200);
@@ -53,7 +105,8 @@ it.each(['chromium','webkit'])('%s joins the delivered payroll UI to real import
     await page.getByRole('option',{name:new RegExp(fixture.ids.a)}).waitFor();await expect.poll(()=>page.getByRole('option').count()).toBe(1);await personPicker.press('Enter');await expect.poll(()=>personPicker.inputValue()).toBe('María José Fictional QA');
     const zeroChoices=page.getByRole('radio',{name:'Not paid this period',exact:true});expect(await zeroChoices.count()).toBe(roster.length-1);for(const choice of await zeroChoices.all())await choice.check();
     await page.getByRole('button',{name:'Review amounts',exact:true}).click();
-    for(const [field,amount] of [['gross','1001.00'],['net','877.60']]){await page.getByRole('button',{name:new RegExp('^Correct '+field+' for')}).click();await page.locator('.pim-amt__in').fill(amount);await page.locator('.pim-amt__in').press('Enter');}
+    await waitForAmountsHeading();
+    for(const [field,amount] of [['gross','1001.00'],['net','877.60']]){await page.getByRole('button',{name:new RegExp('^Correct '+field+' for')}).click();await enterAmount(amount);}
     await page.getByRole('button',{name:'Check and save',exact:true}).click();
     const rematched=page.waitForResponse((r:any)=>r.url()===app.url+'/api/payroll/runs'&&r.request().method()==='POST');await page.getByRole('button',{name:'Save amounts',exact:true}).click();const revised=await rematched;expect(revised.status(),await revised.text()).toBe(200);
     const reviewed=revised.request().postDataJSON().amounts;expect(reviewed.schema).toBe('NEVORA_PAYROLL_IMPORT_V1');expect(reviewed.sourceDocument).toBeUndefined();expect(reviewed.rows.find((r:{employeeId:string})=>r.employeeId===fixture.ids.a)).toMatchObject({grossMinor:'100100',netMinor:'87760'});
@@ -69,24 +122,33 @@ it.each(['chromium','webkit'])('%s joins the delivered payroll UI to real import
       await leasePage.clock.install();await leasePage.goto(app.url+exportPath,{waitUntil:'domcontentloaded'});await leasePage.locator('.pim-person').first().waitFor();
       await leasePage.clock.pauseAt(Date.now()+1000);
       await leaseContext.route('**/api/timecards',async(route:any)=>{const actual=await route.fetch(),body=await actual.json();if(body.state==='ready')body.validForMs=1000;await route.fulfill({response:actual,json:body});});
-      // A focus refresh while already foreground renews this read without retiring its operational parent.
+      // A pageshow refresh renews the real paired reads; focus alone preserves a visible online window.
       // Await both actual response bodies, then let the rendered read commit before advancing its deadline.
       const timeRead=leasePage.waitForResponse((r:any)=>new URL(r.url()).pathname==='/api/timecards'&&r.request().method()==='POST');
       const closeRead=leasePage.waitForResponse((r:any)=>new URL(r.url()).pathname==='/api/period-close'&&r.request().method()==='POST');
-      await leasePage.evaluate(()=>window.dispatchEvent(new Event('focus')));
+      await leasePage.evaluate(()=>window.dispatchEvent(new Event('pageshow')));
       const reads=await Promise.all([timeRead,closeRead]);for(const response of reads){expect(response.status(),await response.text()).toBe(200);await response.finished();}
       await leasePage.clock.runFor(20);
+      // pageshow also revalidates the operational frame; await its real rendered read, not just child response bodies.
+      await leasePage.locator('.pim-person').first().waitFor();
       const shown=await leasePage.locator('.pim-person').count();expect(shown).toBeGreaterThan(0);
       await leasePage.clock.runFor(1001);await expect.poll(()=>leasePage.locator('.pim-person').count()).toBe(0);expect(await leasePage.locator('.pim').count()).toBe(1);
       leaseControl={realApiRows:true,separateContext:true,controlledClock:true,validForMs:1000,warmupMs:20,advancedMs:1001,shown,retired:0};
     }finally{await leaseContext.unrouteAll({behavior:'wait'});await leaseContext.close();}
     checks.push('A shortened real data observation expires under controlled time while its operational frame remains current; genuine write journey has an unmodified clock');
     await visit(exportPath);await page.locator('.pim-person').first().waitFor();
-    // Private timecards must leave the DOM immediately on loss of focus; a pending refresh cannot extend the lease.
+    // Visible online windows stay current; leaving the page retires private timecards until fresh paired reads complete.
+    const visiblePeople=await page.locator('.pim-person').count();expect(visiblePeople).toBeGreaterThan(0);
     await page.evaluate(()=>window.dispatchEvent(new Event('blur')));
+    expect(await page.locator('.pim-person').count()).toBe(visiblePeople);
+    await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
     await expect.poll(()=>page.locator('.pim-person').count()).toBe(0);
-    await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await page.locator('.pim-person').first().waitFor();
-    checks.push('Private break review clears on blur and requires a fresh server read');
+    const resumedTime=page.waitForResponse((r:any)=>new URL(r.url()).pathname==='/api/timecards'&&r.request().method()==='POST');
+    const resumedClose=page.waitForResponse((r:any)=>new URL(r.url()).pathname==='/api/period-close'&&r.request().method()==='POST');
+    await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')));
+    for(const response of await Promise.all([resumedTime,resumedClose])){expect(response.status(),await response.text()).toBe(200);await response.finished();}
+    await page.locator('.pim-person').first().waitFor();
+    checks.push('Visible online blur retains break review; pagehide clears it and pageshow requires fresh paired server reads');
     const groups=page.locator('.pim-choice');expect(await groups.count()).toBe(2);
     for(let i=0;i<2;i++)await groups.nth(i).getByRole('radio',{name:i===0?'Paid rest':'Unpaid meal',exact:true}).check();
     for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:1000});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+2)).toBe(true);}
@@ -125,5 +187,5 @@ it.each(['chromium','webkit'])('%s joins the delivered payroll UI to real import
     const pdf=await context.request.get(app.url+'/api/payroll/documents/'+statements[0].id,{headers:{'x-nevora-payroll':'1'}});expect(pdf.status()).toBe(200);expect((await pdf.body()).subarray(0,4).toString()).toBe('%PDF');
     checks.push('Actual reviewed approval, local PDF worker and separately confirmed statement publication; no delivery worker');
     expect(errors).toEqual([]);expect(external).toEqual([]);complete=true;
-  }finally{rs.unstubAllEnvs();if(!complete)await page.screenshot({path:resolve(evidence,'failure.png'),fullPage:true}).catch(()=>{});await context.close();await browser.close();await app.close();await writeFile(resolve(evidence,'joined-report.json'),JSON.stringify({complete,checks,errors,external,network,leaseControl,source:app.sourceHashes,data:'Owned fictional PostgreSQL only; real save/export/manifest, no forced success'},null,2));}
+  }finally{rs.unstubAllEnvs();if(!complete)await page.screenshot({path:resolve(evidence,'failure.png'),fullPage:true}).catch(()=>{});await context.close();await browser.close();await app.close();await writeFile(resolve(evidence,'joined-report.json'),JSON.stringify({complete,mode,checks,errors,external,network,leaseControl,source:app.sourceHashes,data:'Owned fictional PostgreSQL only; real save/export/manifest, no forced success'},null,2));}
 });

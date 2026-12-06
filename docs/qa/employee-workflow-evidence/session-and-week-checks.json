@@ -1,0 +1,64 @@
+{
+  "sha": "f1ee4e54bd18c8c3926d70e1449d0c54f7a331b2",
+  "viewport": 1440,
+  "browser": "Chromium",
+  "checks": [
+    {
+      "stage": "confirmed-exact-published-revision",
+      "result": "passed",
+      "week": "2026-12-07",
+      "revision": "3fea832e-bfa8-421b-9c25-f1319fa41542",
+      "controlName": "Confirm schedule"
+    },
+    {
+      "stage": "changed-personal-shift-requires-new-confirmation",
+      "result": "passed",
+      "week": "2026-12-07",
+      "previousRevision": "3fea832e-bfa8-421b-9c25-f1319fa41542",
+      "currentRevision": "86ab578c-8c9a-4625-81c3-fa45b81f145c",
+      "controlName": "Confirm schedule"
+    },
+    {
+      "stage": "offline-clears-private-contact-and-reconnect-restores",
+      "result": "passed",
+      "privateContactWhileOffline": false,
+      "contactRestored": true
+    },
+    {
+      "stage": "first-employee-signs-out-on-device",
+      "result": "passed",
+      "activeSessions": 0
+    },
+    {
+      "stage": "same-device-second-employee-sees-only-own-contact",
+      "result": "passed",
+      "sameBrowserContext": true,
+      "privateContactSwitched": true
+    },
+    {
+      "stage": "empty-employee-no-schedule-or-punches",
+      "result": "passed",
+      "assignments": 0,
+      "published": 0,
+      "punches": 0,
+      "scheduleText": "Schedule\n\nNo published shifts\n\nAvailability\nDec 7–13\n, 2026\nToday\nYour week\nMon\n7\nTue\n8\nWed\n9\nThu\n10\nFri\n11\nSat\n12\nSun\n13\n\nNo published shifts\n\nOpen shifts\nOpen shifts\nShifts posted by management\nShifts\n\nDay off all week.",
+      "timeText": "No time recorded yet this week"
+    },
+    {
+      "stage": "expired-session-requires-fresh-sign-in",
+      "result": "passed",
+      "route": "/login"
+    },
+    {
+      "stage": "revoked-active-session-no-longer-opens-own-details",
+      "result": "passed",
+      "route": "/login"
+    },
+    {
+      "stage": "newly-inactive-employee-loses-current-session-access",
+      "result": "passed",
+      "active": false,
+      "redirect": "/login"
+    }
+  ]
+}

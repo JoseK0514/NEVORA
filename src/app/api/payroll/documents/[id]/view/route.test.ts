@@ -16,9 +16,9 @@ beforeEach(() => {
   state.document.mockResolvedValue({ bytes: Buffer.from("%PDF-fictional"), contentType: "application/pdf", filename: "statement.pdf", sha256: "a".repeat(64) });
 });
 
-it.each([["view", view], ["download", download]] as const)("P4 %s: with Pay statements off, an employee or lead can't open a statement by URL", async (_name, handler) => {
+it.each([["view", view], ["download", download]] as const)("P4 %s: with Pay statements off, no role can open the stored statement by URL", async (_name, handler) => {
   state.enabled = false;
-  for (const role of ["EMPLOYEE", "LEAD"]) {
+  for (const role of ["OWNER", "MANAGER", "LEAD", "EMPLOYEE"]) {
     state.role = role;
     const response = await call(handler);
     expect(response.status).toBe(404);
@@ -26,8 +26,8 @@ it.each([["view", view], ["download", download]] as const)("P4 %s: with Pay stat
   }
   expect(state.document).not.toHaveBeenCalled();
 });
-it.each([["view", view], ["download", download]] as const)("P4 %s: with it on, the statement opens; owners are never blocked by the toggle", async (_name, handler) => {
+it.each([["view", view], ["download", download]] as const)("P4 %s: with it on, the document reader still decides access for each role", async (_name, handler) => {
   expect((await call(handler)).status).toBe(200);
-  state.enabled = false; state.role = "OWNER";
+  state.role = "OWNER";
   expect((await call(handler)).status).toBe(200);
 });

@@ -9,8 +9,14 @@ import {assertManagementProof,managementSessionStatements,isManagementAuthorizat
 const selfRoles=['EMPLOYEE','LEAD'] as const;
 // Single observation and MVCC snapshot; never derive actual time from a schedule.
 // Keep all of today plus the current entry and explicitly bounded earlier history.
-const timeSql=`WITH observed AS MATERIALIZED (SELECT clock_timestamp() AS at), day AS (
- SELECT at,((at AT TIME ZONE $4)::date::timestamp AT TIME ZONE $4) AS start FROM observed
+const timeSql=`WITH observed AS MATERIALIZED (SELECT clock_timestamp() AS at), calendar AS MATERIALIZED (
+ SELECT business_date, day_zone, business_date::timestamp AT TIME ZONE day_zone AS boundary FROM (
+  SELECT business_date, workspace_zone_for_midnight($2,business_date) AS day_zone FROM (
+   SELECT date_trunc('week',at AT TIME ZONE $4)::date+n AS business_date FROM observed CROSS JOIN generate_series(0,7) n
+  ) dates
+ ) zones
+), day AS (
+ SELECT at,c.boundary AS start FROM observed JOIN calendar c ON c.business_date=(at AT TIME ZONE $4)::date
 ), own AS (
  SELECT t.*,l.short_name AS location_name FROM time_entries t JOIN locations l ON l.id=t.location_id
  WHERE t.employee_id=$1 AND l.workspace_id=$2
@@ -31,7 +37,8 @@ const timeSql=`WITH observed AS MATERIALIZED (SELECT clock_timestamp() AS at), d
  FROM selected t
 )
 SELECT jsonb_build_object('observedAt',d.at,'expiresAt',(SELECT expires_at FROM employee_sessions WHERE token_hash=$3),
- 'timeZone',$4::text,'recentCount',(SELECT count(*)::integer FROM own t WHERE t.clock_out_at<=d.start),
+ 'timeZone',$4::text,'weekBoundaries',(SELECT jsonb_agg(jsonb_build_object('date',business_date::text,'timeZone',day_zone,'at',boundary)
+    ORDER BY business_date) FROM calendar),'recentCount',(SELECT count(*)::integer FROM own t WHERE t.clock_out_at<=d.start),
  'entries',COALESCE((SELECT jsonb_agg(r ORDER BY r.clock_in_at::timestamptz,r.id) FROM rows r),'[]'::jsonb)) AS snapshot FROM day d`;
 
 /** Caller derives proof from the real portal cookie. Client IDs cannot select an employee. */

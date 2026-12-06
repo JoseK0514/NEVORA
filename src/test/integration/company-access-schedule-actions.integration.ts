@@ -14,7 +14,10 @@ rs.mock('@/lib/db',()=>{
 });
 
 rs.mock('../../lib/auth/session',()=>({requireSessionMutationProof:async()=>ctx.proof}));
-rs.mock('../../lib/auth/permissions',()=>({MANAGER_ROLES:['OWNER','MANAGER'],requireRoles:async()=>ctx.proof!.employee}));
+rs.mock('../../lib/auth/permissions',()=>({
+ ...rs.requireActual<typeof import('../../lib/auth/permissions')>('../../lib/auth/permissions'),
+ requireRoles:async()=>ctx.proof!.employee,
+}));
 rs.mock('next/cache',()=>({revalidatePath:()=>{}}));
 rs.mock('next/navigation',()=>({redirect:(destination:string)=>{throw Object.assign(new Error('Owned redirect'),{destination});}}));
 rs.mock('../../lib/data/notification-transactions', ()=>({...rs.requireActual<typeof import('../../lib/data/notification-transactions')>('../../lib/data/notification-transactions'),neonNotificationExecutor:()=>ctx.ex!}));
@@ -57,6 +60,49 @@ async function reviewedForm(f:Awaited<ReturnType<typeof setup>>,shiftId:string,f
  return form({shiftId,expectedReviewVersion:review.data.shift.reviewVersion,...fields});
 }
 async function close(f:Awaited<ReturnType<typeof setup>>){ctx.proof=null;ctx.ex=null;await f.db.dispose();}
+it('saves the owner’s shifts together and keeps a rejected batch out of the schedule', async () => {
+ const f = await setup();
+ try {
+  const data = form({ shiftCount: '2', 'shift-1-employeeId': 'TARGET', 'shift-1-locationId': 'loc-1',
+   'shift-1-date': '2026-10-13', 'shift-1-startTime': '14:00', 'shift-1-endTime': '18:00',
+   'shift-1-notes': 'Close the shop' });
+  const additions = () => f.q("SELECT date::text, notes FROM shifts WHERE employee_id='TARGET' ORDER BY date");
+  expect(await createShiftAction(data)).toMatchObject({issueCode:'ACCESS_DENIED'});
+  ctx.proof = f.owner;
+  data.set('endTime', '15:00');
+  data.set('shift-1-date', '2026-10-12');
+  expect(await createShiftAction(data)).toMatchObject({issueCode:'SHIFT_OVERLAP'});
+  expect(await additions()).toEqual([]);
+  data.set('shift-1-date', '2026-10-13');
+  await f.q(`CREATE FUNCTION reject_second_shift() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+    IF NEW.date=date '2026-10-13' THEN RAISE EXCEPTION 'second shift failed'; END IF; RETURN NEW; END $$;
+    CREATE TRIGGER reject_second BEFORE INSERT ON shifts FOR EACH ROW EXECUTE FUNCTION reject_second_shift()`);
+  await expect(createShiftAction(data)).rejects.toThrow('second shift failed');
+  expect(await additions()).toEqual([]);
+  expect(await f.q("SELECT id FROM schedules WHERE location_id='loc-1'")).toEqual([]);
+  await f.q('DROP TRIGGER reject_second ON shifts');
+  await expect(createShiftAction(data)).rejects.toMatchObject({ destination: expect.stringMatching(/^\/app\/schedule\?week=2026-10-12/) });
+  expect(await additions()).toEqual([{date:'2026-10-12',notes:null},{date:'2026-10-13',notes:'Close the shop'}]);
+  expect(await createShiftAction(data)).toMatchObject({issueCode:'SHIFT_OVERLAP'});
+  expect(await additions()).toHaveLength(2);
+ } finally { await close(f); }
+});
+
+it('holds the published location’s addition while saving the draft location in the same owner batch', async () => {
+ const f = await setup();
+ try {
+  ctx.proof = f.owner;
+  await f.q("UPDATE schedules SET status='PUBLISHED' WHERE id='action-b'");
+  const data = form({ shiftCount: '2', 'shift-1-employeeId': 'FOREIGN', 'shift-1-locationId': 'loc-2',
+    'shift-1-date': '2026-10-13', 'shift-1-startTime': '10:00', 'shift-1-endTime': '11:00' });
+  await expect(createShiftAction(data)).rejects.toMatchObject({ destination: expect.stringContaining('/app/schedule?week=') });
+  expect(await f.q("SELECT count(*)::int AS count FROM shifts WHERE employee_id='TARGET'")).toEqual([{count:1}]);
+  expect(await f.q("SELECT kind FROM schedule_pending_edits")).toEqual([{kind:'CREATE'}]);
+  expect(await f.q('SELECT id FROM schedule_publication_revisions')).toEqual([]);
+  expect(await f.q('SELECT id FROM notifications')).toEqual([]);
+ } finally { await close(f); }
+});
+
 it('normal create action rolls its new parent back when assignment creation fails',async()=>{
  const f=await setup();try{
   await f.q(`CREATE FUNCTION test_owned_action_failure() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.employee_id='TARGET' THEN RAISE EXCEPTION 'Owned action failure';END IF;RETURN NEW;END $$;CREATE TRIGGER test_owned_action_failure BEFORE INSERT ON shifts FOR EACH ROW EXECUTE FUNCTION test_owned_action_failure()`);
@@ -252,4 +298,32 @@ for(const path of ['action','service'] as const)for(const loss of ['STABLE','LOC
  if(path==='action'){const result=await generateWeekAction({status:'idle',message:''},generationForm());if(loss==='STABLE'){expect(result.status).toBe('success');expect(result.result?.summary).toMatchObject({added:1,attempted:1,coverage:{requiredMinutes:240,coveredMinutes:240,percentage:100}});}else expect(result).toEqual({status:'error',message:'Your scheduling permission changed. Reload and try again.'});}
  else{let result:unknown,error:unknown;try{result=await generateWeekDraft({proof:f.manager,workspaceId:(await getWorkspace(f.db.executor)).id,actorEmployeeId:'manager',weekStart:'2026-10-12',mode:'BUILD_WEEK',locationScope:{kind:'SELECTED',locationIds:['loc-1']}},ex);}catch(actual){error=actual;}if(loss==='STABLE'){expect(error).toBeUndefined();expect(result).toBeDefined();}else expect(isOperationalAuthorizationError(error)).toBe(true);}expect(hit).toBe(true);expect(await business(f)).toEqual(committed);
  }finally{await close(f);}
+});
+
+it.each(['single', 'batch', 'update'] as const)('rejects %s overlapping another location and accepts a touching boundary under the fixture rules', async method => {
+ const f = await setup();
+ try {
+  ctx.proof = f.owner;
+  await f.q(`UPDATE locations SET name='Condado',short_name='Condado' WHERE id='loc-1';
+   UPDATE locations SET name='Isla Verde',short_name='Isla Verde' WHERE id='loc-2';
+   INSERT INTO employee_location_eligibility(employee_id,location_id) VALUES('TARGET','loc-2');
+   INSERT INTO schedules(id,location_id,week_start,status,created_by) VALUES('condado-existing','loc-1','2026-10-12','DRAFT','owner');
+   INSERT INTO shifts(id,schedule_id,employee_id,date,start_time,end_time) VALUES('condado-shift','condado-existing','TARGET','2026-10-12','08:00','12:00')`);
+  if (method === 'update') await f.q("INSERT INTO shifts(id,schedule_id,employee_id,date,start_time,end_time) VALUES('editing-other-site','action-b','TARGET','2026-10-12','14:00','15:00')");
+  const data = form({locationId: 'loc-2', startTime: '11:00', endTime: '13:00'});
+  if (method === 'update') {
+   const review = await readOperationalShiftEditor(f.owner, {shiftId: 'editing-other-site'}, f.db.executor);
+   if (review.state !== 'ready' || !review.data.shift) throw Error('Owner review unavailable');
+   data.set('shiftId', 'editing-other-site');data.set('expectedReviewVersion', review.data.shift.reviewVersion);
+  }
+  if (method === 'batch') for (const [key,value] of Object.entries({shiftCount: '2', 'shift-1-employeeId': 'TARGET', 'shift-1-locationId': 'loc-2', 'shift-1-date': '2026-10-13', 'shift-1-startTime': '14:00', 'shift-1-endTime': '15:00'})) data.set(key,value);
+  const action = method === 'update' ? updateShiftAction : createShiftAction;
+  const before = await business(f);
+  expect(await action(data)).toMatchObject({issueCode: 'SHIFT_OVERLAP'});
+  expect(await business(f)).toEqual(before);
+  data.set('startTime', '12:00');
+  await expect(action(data)).rejects.toMatchObject({destination: expect.stringContaining('/app/schedule?week=2026-10-12')});
+  expect(await f.q("SELECT s.start_time::text AS start, s.end_time::text AS end FROM shifts s JOIN schedules p ON p.id=s.schedule_id WHERE s.employee_id='TARGET' AND p.location_id='loc-2' AND s.date='2026-10-12' ORDER BY s.start_time")).toEqual([{start: '12:00:00', end: '13:00:00'}]);
+  expect(await f.q("SELECT start_time::text AS start,end_time::text AS end FROM shifts WHERE id='condado-shift'")).toEqual([{start: '08:00:00', end: '12:00:00'}]);
+ } finally { await close(f); }
 });

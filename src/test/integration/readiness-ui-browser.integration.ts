@@ -3,7 +3,9 @@ import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
-import { createOwnedNextApp } from './owned-next-app';
+import { createOwnedNextApp, ownedProductionRequested } from './owned-next-app';
+import { OWNED_COLLAB_ORIGIN } from './owned-collab-origin';
+import { startOwnedTlsProxy } from './owned-tls-proxy';
 import { seedOwnedApp, assignOwnedManagerCompanyAccess, TEST_PASSWORD } from './owned-app-fixture';
 import { fixtureProof } from './shift-change-api';
 import { hashPassword } from '../../lib/auth/password';
@@ -18,7 +20,14 @@ it('connects original shift reviews and explicit period history in owned Chromiu
   if (!evidence) throw Error('Choose an external readiness UI evidence directory');
   await mkdir(evidence, { recursive: true });
   const runtime = createRequire(process.env.NEVORA_PLAYWRIGHT_RUNTIME_PACKAGE ?? resolve('tools/ci-browser-runtime/package.json'))('playwright');
-  const app = await createOwnedNextApp(evidence, { payrollEnabled: true });
+  // A production build sets the session cookie `secure`, which WebKit keeps only over https. Production runs therefore
+  // serve the app at the owned test origin through the owned loopback TLS proxy (a throwaway certificate made at run
+  // time), as the Clocker production run does; development keeps plain http on 127.0.0.1.
+  const production = ownedProductionRequested();
+  const app = await createOwnedNextApp(evidence, { payrollEnabled: true, ...(production ? { portalHttpsOrigin: OWNED_COLLAB_ORIGIN } : {}) });
+  const tls = production ? await startOwnedTlsProxy({ [OWNED_COLLAB_ORIGIN]: app.url }).catch(async error => { await app.close(); throw error; }) : null;
+  const base = production ? OWNED_COLLAB_ORIGIN : app.url;
+  const network = tls ? { proxy: { server: tls.server }, ignoreHTTPSErrors: true } : {};
   const q = <T = Record<string, unknown>>(text: string, values: unknown[] = []) => app.database.executor.query<T>({ text, values });
   const checks: string[] = [], errors: string[] = [];
   const browsers: { close(): Promise<void> }[] = [];
@@ -58,36 +67,48 @@ it('connects original shift reviews and explicit period history in owned Chromiu
     for (const engine of ['chromium', 'webkit']) {
       const browser = await runtime[engine].launch({ headless: true }); browsers.push(browser);
       for (const actor of ['UI-COMPANY', 'UI-LOCAL']) {
-        const context = await browser.newContext({ viewport: { width: 390, height: 1000 }, serviceWorkers: 'block', reducedMotion: 'reduce' });
+        const context = await browser.newContext({ viewport: { width: 390, height: 1000 }, serviceWorkers: 'block', reducedMotion: 'reduce', ...network });
         const page = await context.newPage(); page.setDefaultTimeout(20000);
+        // G69 (Nov 23, 2026): `networkidle` belongs to the last document load, so after a client-side move (sign-in lands on
+        // Home that way) it is already met while Home's shell is still reading (inbox count, notifications, access check).
+        // Leaving then cancels those reads, which WebKit reports as page errors. Wait until this page's own fetches have
+        // finished for a quiet half second before leaving; the error check below stays exactly as strict.
+        const reads = new Set<unknown>();
+        page.on('request', (request: { resourceType(): string }) => { if (['fetch', 'xhr'].includes(request.resourceType())) reads.add(request); });
+        for (const done of ['requestfinished', 'requestfailed']) page.on(done, (request: unknown) => { reads.delete(request); });
+        const settled = async () => {
+          const deadline = Date.now() + 20000; let quietSince = Date.now();
+          while (Date.now() < deadline) { if (reads.size) quietSince = Date.now(); else if (Date.now() - quietSince >= 500) return; await page.waitForTimeout(100); }
+          throw Error(`Page reads never settled: ${[...reads].map(request => (request as { url(): string }).url()).join(', ')}`);
+        };
+        // Development (b5a42125, a3c91e4a, 3e8fd30a, f9126a48, 456646c5, ed0a33b6): also wait for this page's own router
+        // reads and Server Actions to finish, and for a named read's full response body.
         const waitForRead = (path: string) => page.waitForResponse((response: { url(): string; status(): number }) =>
-          response.url() === app.url + path && response.status() === 200)
+          response.url() === base + path && response.status() === 200)
           .then((response: { finished(): Promise<unknown> }) => response.finished());
         const pendingRouterRequests = new Set<object>();
         page.on('request', (request: { url(): string; headers(): Record<string, string> }) => {
-          const headers = request.headers();
-          const url = new URL(request.url());
-          if (url.origin === app.url && (headers.rsc === '1' || headers['next-action'])) {
-            pendingRouterRequests.add(request);
-          }
+          const headers = request.headers(), url = new URL(request.url());
+          if (url.origin === base && (headers.rsc === '1' || headers['next-action'])) pendingRouterRequests.add(request);
         });
-        for (const event of ['requestfinished', 'requestfailed']) {
-          page.on(event, (request: object) => pendingRouterRequests.delete(request));
-        }
+        for (const event of ['requestfinished', 'requestfailed']) page.on(event, (request: object) => pendingRouterRequests.delete(request));
         const pause = async () => {
-          await expect.poll(() => pendingRouterRequests.size, { timeout: 20000 }).toBe(0);
-          await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+          await settled(); await expect.poll(() => pendingRouterRequests.size, { timeout: 20000 }).toBe(0);
+          await page.evaluate(() => window.dispatchEvent(new Event('pagehide'))); await page.waitForLoadState('networkidle'); await settled();
         };
-        const visit = async (path: string) => { if (page.url() !== 'about:blank') await pause(); return page.goto(app.url + path); };
+        const visit = async (path: string) => { if (page.url() !== 'about:blank') await pause(); return page.goto(base + path); };
         failureShot = () => page.screenshot({ path: resolve(evidence, `${engine}-${actor}-failure.png`), fullPage: true });
         page.on('pageerror', (error: Error) => errors.push(`${engine} ${actor}: ${error.message}`));
-        await context.route((url: URL) => ['http:', 'https:'].includes(url.protocol) && url.origin !== app.url,
+        // Development (6496df41): only foreign requests are routed (and aborted); the app's own stay on the browser's
+        // native transport.
+        await context.route((url: URL) => ['http:', 'https:'].includes(url.protocol) && url.origin !== base,
           (route: { abort(): Promise<void> }) => route.abort());
         await visit('/login');
         await page.getByLabel('Employee ID', { exact: true }).fill(actor);
         await page.getByLabel('Password', { exact: true }).fill(TEST_PASSWORD);
+        // Development (456646c5, ed0a33b6, 2f77ad7e, 598c3dd6): Home's own data read finished and its heading drawn.
         const homeReady = waitForRead(actor === 'UI-COMPANY' ? '/api/manager/today' : '/api/manager/clock-monitor');
-        await page.getByRole('button', { name: 'Sign in', exact: true }).click(); await page.waitForURL(app.url + '/app');
+        await page.getByRole('button', { name: 'Sign in', exact: true }).click(); await page.waitForURL(base + '/app');
         await homeReady;
         await page.getByRole('main').getByRole('heading', { level: 1 }).filter({ visible: true }).first().waitFor();
         await page.waitForLoadState('load');
@@ -106,8 +127,8 @@ it('connects original shift reviews and explicit period history in owned Chromiu
         await form.getByText('Unsaved changes to copy', { exact: true }).click();
         expect(await form.getByLabel('Submitted shift changes').inputValue()).toContain('Retained fictional draft');
         expect(await q('SELECT notes FROM shifts WHERE id=$1', [id])).toEqual([{ notes: 'Concurrent edit' }]);
-        await page.getByRole('button', { name: actor === 'UI-LOCAL' ? 'Review deletion' : 'Delete shift', exact: true }).click();
-        const deleteButton = page.getByRole('button', { name: actor === 'UI-LOCAL' ? 'Delete this draft shift' : 'Delete this shift', exact: true });
+        await page.getByRole('button', { name: 'Delete shift', exact: true }).click();
+        const deleteButton = page.getByRole('button', { name: 'Delete', exact: true });
         await deleteButton.focus(); await page.keyboard.press('Enter');
         await page.getByText('This shift changed since you opened it.', { exact: false }).last().waitFor();
         expect(await q('SELECT count(*)::int n FROM shifts WHERE id=$1', [id])).toEqual([{ n: 1 }]);
@@ -117,10 +138,13 @@ it('connects original shift reviews and explicit period history in owned Chromiu
         }
         await page.screenshot({ path: resolve(evidence, `${engine}-${actor}-conflict.png`), fullPage: true });
         checks.push(`${engine} ${actor}: edit/delete reject original stale review, keep draft, keyboard confirmation, 320/390/768/1440`);
-        await Promise.all([
-          page.waitForNavigation({ waitUntil: 'load' }),
-          page.getByRole('button', { name: 'Reload current shift', exact: true }).first().click(),
-        ]);
+        await page.waitForLoadState('networkidle');
+        // "Reload current shift" is window.location.reload(). The old document still has [name="notes"] with the retained
+        // draft, and WebKit can start the reload after the click resolves, so wait for the new document's load before
+        // reading the field (QA, Nov 23, 2026: 3 of 13 WebKit runs read the old page).
+        await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Reload current shift', exact: true }).first().click()]);
+        await form.locator('[name="notes"]').waitFor();
+        // Development (f24e2002): the reloaded value, polled until it arrives.
         await expect.poll(() => form.locator('[name="notes"]').inputValue(), { timeout: 20000 }).toBe('Concurrent edit');
         await form.locator('[name="notes"]').fill('Fresh reviewed edit');
         const savedScheduleReady = waitForRead('/api/manager/today');
@@ -130,26 +154,24 @@ it('connects original shift reviews and explicit period history in owned Chromiu
         expect(await q('SELECT notes FROM shifts WHERE id=$1', [id])).toEqual([{ notes: 'Fresh reviewed edit' }]);
         checks.push(`${engine} ${actor}: explicit reload and valid review save`);
         await visit('/app/schedule/edit?shiftId=' + id);
-        await page.getByRole('button', { name: actor === 'UI-LOCAL' ? 'Review deletion' : 'Delete shift', exact: true }).click();
+        await page.getByRole('button', { name: 'Delete shift', exact: true }).click();
         const deletedScheduleReady = waitForRead('/api/manager/today');
-        await page.getByRole('button', { name: actor === 'UI-LOCAL' ? 'Delete this draft shift' : 'Delete this shift', exact: true }).click();
+        await page.getByRole('button', { name: 'Delete', exact: true }).click();
         await page.waitForURL(/\/app\/schedule\?/);
         await deletedScheduleReady;
         expect(await q('SELECT count(*)::int n FROM shifts WHERE id=$1', [id])).toEqual([{ n: 0 }]);
         checks.push(`${engine} ${actor}: fresh original-review delete`);
 
         if (actor === 'UI-COMPANY') {
+          // Development (119f680f, 7cf538fb, 275f2646): phone width first, and the page's payroll reads finished.
           await page.setViewportSize({ width: 390, height: 1000 });
-          const payrollReady = Promise.all([
-            waitForRead('/api/timecards'),
-            waitForRead('/api/payroll-export/profiles'),
-            waitForRead('/api/period-close'),
-          ]);
+          const payrollReady = Promise.all([waitForRead('/api/timecards'), waitForRead('/api/payroll-export/profiles'), waitForRead('/api/period-close')]);
           await visit('/app/payroll-export?start=' + period.startDate + '&end=' + period.endDate);
           await page.getByRole('heading', { name: 'Time exports', exact: true }).filter({ visible: true }).waitFor();
           await payrollReady;
+          await page.waitForLoadState('networkidle');
           await expect.poll(() => pendingRouterRequests.size, { timeout: 20000 }).toBe(0);
-          await page.getByText(/^(Who’s included and sent files|Export history)$/).filter({ visible: true }).click();
+          await page.getByText(/^(People and export history|Export history)$/).filter({ visible: true }).click();
           const mobile = page.getByRole('button', { name: 'Choose who’s included', exact: true });
           await mobile.click();
           const history = page.getByRole('region', { name: 'Period artifact and handoff history' });
@@ -157,30 +179,40 @@ it('connects original shift reviews and explicit period history in owned Chromiu
           await history.getByRole('button', { name: 'Load history', exact: true }).click();
           await history.getByText('More events are available.', { exact: true }).waitFor();
           expect(await history.locator('li').count()).toBe(50);
-          await history.getByRole('button', { name: 'Load older events', exact: true }).and(page.locator(':enabled')).press('Enter');
+          await history.getByRole('button', { name: 'Load older events', exact: true }).focus(); await page.keyboard.press('Enter');
           await history.getByText(/100 of 1001 events loaded/).waitFor();
+          // Development (119f680f, 7cf538fb): each page's exact count; ours: the refresh control and aria-busy settle.
           for (let i = 0; i < 19; i++) {
             await history.getByRole('button', { name: 'Load older events', exact: true }).and(page.locator(':enabled')).press('Enter');
             await expect.poll(() => history.locator('li').count(), { timeout: 20000 }).toBe(Math.min(150 + i * 50, 1001));
+            await history.getByRole('button', { name: 'Refresh history', exact: true }).waitFor({ state: 'visible' });
+            await page.waitForFunction(() => document.querySelector('[aria-label="Period artifact and handoff history"]')?.getAttribute('aria-busy') === 'false');
           }
           await history.getByText('All events in this history snapshot are loaded.', { exact: true }).waitFor();
           expect(await history.locator('li').count()).toBe(1001);
           expect(await history.getByRole('button', { name: 'Load older events', exact: true }).count()).toBe(0);
+          await history.getByRole('heading', { name: 'Full period history', exact: true }).scrollIntoViewIfNeeded();
           expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 2)).toBe(true);
           await page.screenshot({ path: resolve(evidence, `${engine}-history.png`), fullPage: false });
           await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+          expect(await history.locator('li').count()).toBe(1001);
+          await page.evaluate(() => {
+            Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+            Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+            document.dispatchEvent(new Event('visibilitychange'));
+          });
           await history.waitFor({ state: 'detached' });
           expect(await q('SELECT manifest_hash FROM payroll_period_manifests WHERE id=$1', [manifest.id])).toEqual(originalArtifact);
-          checks.push(`${engine}: 1001 real events, explicit 50-row pages, complete traversal, unchanged artifact hash, blur retirement`);
+          checks.push(`${engine}: 1001 real events, explicit 50-row pages, complete traversal, unchanged artifact hash, visible blur retains history and hidden document retires it`);
         }
-        await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
-        await context.unrouteAll({behavior:'wait'}); await context.close();
+        await pause(); await context.unrouteAll({behavior:'wait'}); await context.close();
       }
     }
     expect(errors).toEqual([]); complete = true;
   } catch (error) { await failureShot?.().catch(() => {}); throw error; }
   finally {
     await Promise.all(browsers.map(browser => browser.close()));
+    await tls?.close();
     await app.close();
     await writeFile(resolve(evidence, 'report.json'), JSON.stringify({ complete, checks, errors, fictionalOnly: true, source: app.sourceHashes }, null, 2));
   }

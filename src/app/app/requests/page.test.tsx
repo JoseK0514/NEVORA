@@ -9,18 +9,17 @@ rs.mock('@/lib/auth/session', () => ({ requireSession: async () => ({ id: 'ficti
   requireSessionMutationProof: async () => ({ employee: { id: 'fictional', firstName: 'Fictional', lastName: 'Employee', role: 'EMPLOYEE', primaryLocationId: 'loc-1' }, sessionTokenHash: 'a'.repeat(64) }) }));
 rs.mock('@/lib/auth/permissions', () => ({ isTimeOffReviewerRole: () => false }));
 rs.mock('@/components/manager-time-off', () => ({ ManagerTimeOff: () => null }));
-rs.mock('@/app/app/requests/time-off-form', () => ({ TimeOffForm: () => null }));
 rs.mock('@/lib/data/requests', () => ({ listEmployeeTimeOffRequests: async () => [
   { id: 'pending', employeeId: 'fictional', status: 'PENDING', startDate: '2030-10-07', endDate: '2030-10-08', allDay: true, reason: 'Fictional pending request' },
   { id: 'approved', status: 'APPROVED', startDate: '2030-10-09', endDate: '2030-10-10', allDay: true, reason: 'Fictional approved request', createdAt: '2030-10-01T15:00:00.000Z', reviewedAt: '2030-10-02T15:00:00.000Z', reviewerName: 'Fictional Manager' },
-  { id: 'withdrawn', status: 'CANCELLED', startDate: '2030-10-11', endDate: '2030-10-11', allDay: true, createdAt: '2030-10-01T15:00:00.000Z', reviewedAt: '2030-10-03T15:00:00.000Z' },
+  { id: 'withdrawn', status: 'CANCELLED', withdrawnByEmployee: true, startDate: '2030-10-11', endDate: '2030-10-11', allDay: true, createdAt: '2030-10-01T15:00:00.000Z', reviewedAt: '2030-10-03T15:00:00.000Z' },
 ] }));
 
 it('lists waiting and decided requests with their state in grey text, each opening its own page', async () => {
   const html = withoutB(renderToStaticMarkup(await RequestsPage({ searchParams: Promise.resolve({ tab: 'my' }) })));
   // Upscale S4: Waiting lists the waiting request with its state in grey (no amber pill); the row opens its page.
   expect(html).toContain('data-employee-status="PENDING"');expect(html).toContain('c-meta">Waiting<');expect(html).not.toMatch(/c-pill--(amber|blue)/);
-  expect(html).toContain('href="/app/requests?requestId=pending"');expect(html).not.toContain('Waiting for approval');
+  expect(html).toContain('href="/app/requests?requestId=pending&amp;filter=waiting"');expect(html).not.toContain('Waiting for approval');
   const decided = withoutB(renderToStaticMarkup(await RequestsPage({ searchParams: Promise.resolve({ filter: 'decided' }) })));
   expect(decided).toContain('c-meta">Approved<');expect(decided).toContain('data-employee-status="APPROVED"');expect(decided).toContain('c-meta">Withdrawn<');
   const detail = withoutB(renderToStaticMarkup(await RequestsPage({ searchParams: Promise.resolve({ requestId: 'pending' }) })));
@@ -46,4 +45,21 @@ it('draws the phone’s first frame as the page’s Direction B hero, checking, 
   /* B7 wording (NV-148) */expect(list).toContain('Loading your time off…'); expect(list).not.toContain('requestId=pending'); expect(list).not.toContain('Fictional');
   const form = onlyB(renderToStaticMarkup(await RequestsPage({ searchParams: Promise.resolve({ tab: 'new' }) })));
   expect(form).toContain('>Request time off</h1>'); expect(form).toContain('>Cancel</a>'); expect(form).toContain('class="eb-form"'); expect(form).not.toContain('<form');
+});
+
+it('tracks pending and completed leave together and returns from the record to All', async () => {
+  const html = withoutB(renderToStaticMarkup(await RequestsPage({searchParams: Promise.resolve({filter:'all'})})));
+  const links = ['pending', 'withdrawn', 'approved'].map(id => `href="/app/requests?requestId=${id}&amp;filter=all"`);
+  for (const link of links) expect(html).toContain(link);
+  expect(html.indexOf(links[0])).toBeLessThan(html.indexOf(links[1]));
+  expect(html.indexOf(links[1])).toBeLessThan(html.indexOf(links[2]));
+  const detail = withoutB(renderToStaticMarkup(await RequestsPage({searchParams: Promise.resolve({requestId:'withdrawn',filter:'all'})})));
+  expect(detail).toContain('href="/app/requests?filter=all"');
+});
+
+it('keeps every explicit list origin and leaves a direct record link returning to Requests', async () => {
+  for (const [filter, href] of [['waiting','/app/requests'],['all','/app/requests?filter=all'],['decided','/app/requests?filter=decided'],[undefined,'/app/requests/hub']] as const) {
+    const html=renderToStaticMarkup(await RequestsPage({searchParams:Promise.resolve({filter,requestId:'pending'})}));
+    for (const layout of [onlyB(html),withoutB(html)]) expect(layout).toContain('href="'+href+'"');
+  }
 });

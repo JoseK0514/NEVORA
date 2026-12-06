@@ -1,4 +1,6 @@
 "use client";
+import { AllLocationsCheckbox } from "@/components/team/all-locations-checkbox";
+import { useViewLang } from "@/components/owner-b/use-owner-lang";
 import { DiscardGuard } from "@/components/kit/discard-dialog";
 import { leaveWithDiscardGuard } from "@/components/kit/use-discard-guard";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -51,7 +53,8 @@ function Skeleton({ t }: { t: WagesCopy }) {
 }
 
 export function WagesScreen(props: WagesScreenProps) {
-  const { employeeId, name, firstName, backHref, timeZone, today, locations, defaultLocationIds, actors, actorId, lang = "en", initial } = props;
+  const { employeeId, name, firstName, backHref, timeZone, today, locations, defaultLocationIds, actors, actorId, lang: langProp, initial } = props;
+  const lang = useViewLang(langProp);
   const t = wagesCopy(lang);
   const now = useMemo(() => props.now ?? new Date(), [props.now]);
   const [load, setLoad] = useState<Load>(initial?.load ?? { state: "loading" });
@@ -239,11 +242,12 @@ export function WagesScreen(props: WagesScreenProps) {
   if (load.state === "loading") body = <Skeleton t={t} />;
   else if (load.state !== "ready") {
     body = <div className="rs-state"><CorpCard label={t.title}>{
-      load.state === "failed" ? <BState alert kind="failed" title={t.failedTitle} line={t.failedBody} action={{ label: t.tryAgain, onClick: () => { setLoad({ state: "loading" }); void reload(); } }} />
+      load.state === "failed" ? <BState alert kind="failed" title={t.failedTitle} line={t.failedBody} action={{ retry: true, label: t.tryAgain, onClick: () => reload() }} />
       : load.state === "signed_out" ? <BState alert kind="locked" title={t.signedOutTitle} line={t.signedOutBody} action={{ label: t.signIn, href: "/login" }} />
       : <BState kind="locked" title={t.deniedTitle} line={t.deniedBody} action={{ label: firstName, href: backHref }} />
     }</CorpCard></div>;
   } else if (step === "edit" && draft) {
+    const choices = locations.filter(location => location.active || draft.locationIds.includes(location.id));
     const set = (patch: Partial<Draft>) => { const next = { ...draft, ...patch }; setDraft(next); if (problems.length) setProblems(check(next)); };
     const err = (problem: Problem, id: string, text: string) => problems.includes(problem) ? <p className="rs-err" id={id}><WarningCircleIcon size={16} weight="bold" aria-hidden="true" />{text}</p> : null;
     body = <>
@@ -256,7 +260,9 @@ export function WagesScreen(props: WagesScreenProps) {
               { key: "stop", label: t.modeStop, current: draft.mode === "stop", onSelect: () => set({ mode: "stop" }) }]} /></div>
           <fieldset className="rs-field wg-locs" aria-describedby="wg-locs-h">
             <legend className="rs-field__l">{t.locations}</legend>
-            {locations.filter(l => l.active || draft.locationIds.includes(l.id)).map(location => <label key={location.id} className="rs-check wg-check">
+            <AllLocationsCheckbox lang={lang} ids={choices.map(location => location.id)} selected={draft.locationIds} className="rs-check wg-check" disabled={busy}
+              onToggle={all => set({ locationIds: all ? choices.map(location => location.id) : [] })} />
+            {choices.map(location => <label key={location.id} className="rs-check wg-check">
               <input type="checkbox" checked={draft.locationIds.includes(location.id)} disabled={busy} aria-invalid={problems.includes("locations") || undefined}
                 onChange={event => set({ locationIds: event.target.checked ? [...draft.locationIds, location.id] : draft.locationIds.filter(id => id !== location.id) })} />
               <span>{location.name}</span></label>)}

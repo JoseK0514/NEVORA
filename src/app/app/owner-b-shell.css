@@ -28,13 +28,13 @@
     html:is(:root, [data-theme]) body .app-shell[data-nv-corp][data-nv-b]:has(.c-page > .b-screen) .mobile-header .login-brand-lockup .brand-wordmark { display: block !important; width: auto !important; height: 13px !important; max-width: none !important; filter: brightness(0) invert(1) !important; }
     html:is(:root, [data-theme]) body .app-shell[data-nv-corp][data-nv-b]:has(.c-page > .b-screen) .mobile-header .login-brand-module { display: none !important; }
     html:is(:root, [data-theme]) body .app-shell[data-nv-corp][data-nv-b][data-nv-b]:has(.c-page > .b-screen) .mobile-header .mobile-header-actions { display: flex !important; align-items: center !important; gap: var(--b-space-4) !important; margin: 0 !important; padding: 0 !important; }
-    html:is(:root, [data-theme]) body .app-shell[data-nv-corp][data-nv-b]:has(.c-page > .b-screen) .mobile-header .mobile-header-actions > :is(.cm-add-shift, .command-finder-trigger, .e5-new, .portal-account-menu) { display: none !important; }
-    html:is(:root, [data-theme]) body .app-shell[data-nv-corp][data-nv-b][data-nv-b]:has(.c-page > .b-screen) .mobile-header :is(.portal-notification-bell, .c-top-avatar) {
+    html:is(:root, [data-theme]) body .app-shell[data-nv-corp][data-nv-b]:has(.c-page > .b-screen) .mobile-header .mobile-header-actions > :is(.cm-add-shift, .e5-new, .portal-account-menu) { display: none !important; }
+    html:is(:root, [data-theme]) body .app-shell[data-nv-corp][data-nv-b][data-nv-b]:has(.c-page > .b-screen) .mobile-header :is(.portal-notification-bell, .c-top-avatar, .command-finder-trigger) {
       position: relative !important; display: grid !important; place-items: center !important; width: 44px !important; height: 44px !important; min-width: 44px !important; margin: 0 !important; padding: 0 !important;
       border: 0 !important; border-radius: var(--b-radius-pill) !important; color: var(--b-on-band) !important; text-decoration: none !important;
       background: radial-gradient(circle closest-side, rgb(255 255 255 / 0.12) 19px, rgb(255 255 255 / 0.24) 19.5px 20px, transparent 20.5px) !important; box-shadow: none !important;
     }
-    html:is(:root, [data-theme]) body .app-shell[data-nv-corp][data-nv-b]:has(.c-page > .b-screen) .mobile-header .portal-notification-bell svg { position: static !important; width: 20px !important; height: 20px !important; color: var(--b-on-band) !important; }
+    html:is(:root, [data-theme]) body .app-shell[data-nv-corp][data-nv-b]:has(.c-page > .b-screen) .mobile-header :is(.portal-notification-bell, .command-finder-trigger) svg { position: static !important; width: 20px !important; height: 20px !important; color: var(--b-on-band) !important; }
     html:is(:root, [data-theme]) body .app-shell[data-nv-corp][data-nv-b]:has(.c-page > .b-screen) .mobile-header .portal-notification-bell::before, html:is(:root, [data-theme]) body .app-shell[data-nv-corp][data-nv-b]:has(.c-page > .b-screen) .mobile-header .portal-notification-bell::after { content: none !important; display: none !important; }
     /* Unread: a coral dot ringed in white (the count stays in the bell's label). Nov 14 inspection (SY-008, RA-14): the
      * ring was teal; coral alone is 2.1:1 on the band, the white ring 5.8:1. One band (EM-011), so no ink ring either. */
@@ -42,15 +42,24 @@
       position: absolute !important; margin: 0 !important;
     }
     html:is(:root, [data-theme]) body .app-shell[data-nv-corp][data-nv-b]:has(.c-page > .b-screen) .mobile-header .portal-notification-unavailable { display: none !important; }
-    html:is(:root, [data-theme]) body .app-shell[data-nv-corp][data-nv-b]:has(.c-page > .b-screen) .mobile-header .c-top-avatar > span { display: contents !important; background: none !important; color: var(--b-on-band) !important; font: 700 var(--b-fs-meta)/1 Inter, "Inter Fallback", -apple-system, sans-serif !important; }
-    html:is(:root, [data-theme]) body .app-shell[data-nv-corp][data-nv-b]:has(.c-page > .b-screen) .mobile-header :is(.portal-notification-bell, .c-top-avatar):focus-visible { outline: 2px solid var(--b-focus-on-band) !important; outline-offset: -2px !important; }
+    html:is(:root, [data-theme]) body .app-shell[data-nv-corp][data-nv-b]:has(.c-page > .b-screen) .mobile-header .c-top-avatar > span { display: contents !important; background: none !important; color: var(--b-on-band) !important; font: 700 min(var(--b-fs-meta), 13.5px)/1 Inter, "Inter Fallback", -apple-system, sans-serif !important; }
+    html:is(:root, [data-theme]) body .app-shell[data-nv-corp][data-nv-b]:has(.c-page > .b-screen) .mobile-header :is(.portal-notification-bell, .c-top-avatar, .command-finder-trigger):focus-visible { outline: 2px solid var(--b-focus-on-band) !important; outline-offset: -2px !important; }
+    html:is(:root, [data-theme]) body .app-shell[data-nv-corp][data-nv-b]:has(.c-page > .b-screen) .mobile-header .command-finder-trigger > :is(span, kbd) { display: none !important; }
     html:is(:root, [data-theme]) body .app-shell[data-nv-corp][data-nv-b]:has(.c-page > .b-screen) .mobile-header :is(.brand, .login-brand-lockup):focus-visible { outline: 2px solid var(--b-focus-on-band) !important; outline-offset: 2px !important; }
     html:is(:root, [data-theme]) body .app-shell[data-nv-corp][data-nv-b]:has(.c-page > .b-screen) .c-progress { z-index: 32 !important; }
 
     /* Tab bar: frosted white, a 56×30 teal pill behind the current tab's icon, 10.5px labels, a visible count (teal: a
      * count is not an alarm; Phase 3, OW-028 and MG-006). */
     html body .app-shell[data-nv-corp][data-nv-b] .mobile-nav { background: rgb(255 255 255 / 0.96) !important; -webkit-backdrop-filter: blur(24px) saturate(1.4) !important; backdrop-filter: blur(24px) saturate(1.4) !important; box-shadow: 0 -1px 0 rgb(0 0 0 / 0.06) !important; }
-    html body .app-shell[data-nv-corp][data-nv-b] .mobile-nav .mobile-nav-link { position: relative !important; gap: 3px !important; padding-top: var(--b-space-8) !important; color: var(--b-grey) !important; font: 500 10.5px/13px Inter, "Inter Fallback", -apple-system, BlinkMacSystemFont, sans-serif !important; }
+    html body .app-shell[data-nv-corp][data-nv-b] .mobile-nav .mobile-nav-link { position: relative !important; gap: 3px !important; padding-top: var(--b-space-8) !important; color: var(--b-grey) !important; font: 500 min(0.65625rem, 13px)/min(0.8125rem, 16px) Inter, "Inter Fallback", -apple-system, BlinkMacSystemFont, sans-serif !important; }
+    /* Final fixes K (release follow-ups, Nov 24): the labels are rem (10.5/13px at the default size) and grow with the
+     * reader's text up to 13/16px. A tab is 64px wide at 320 and a one-word label ("Schedule", "Requests") can't wrap, so
+     * it stops where the widest still fits, as a tab bar's labels do (Apple HIG). Once text is enlarged a label may take two
+     * lines and the bar grows with it: nothing is cut. */
+    @container not style(--nv-rem: 16px) {
+      html:is(:root, [data-theme]) body .app-shell[data-nv-corp][data-nv-b] .mobile-nav .mobile-nav-link:not(#tb1):not(#tb2) { height: auto !important; min-height: 56px !important; padding-bottom: var(--b-space-4) !important; }
+      html:is(:root, [data-theme]) body .app-shell[data-nv-corp][data-nv-b] .mobile-nav .mobile-nav-link:not(#tb1):not(#tb2) > span:not(.b-tab-badge) { max-width: 100% !important; white-space: normal !important; text-align: center !important; overflow: visible !important; text-overflow: clip !important; }
+    }
     html body .app-shell[data-nv-corp][data-nv-b] .mobile-nav .mobile-nav-link::before { content: "" !important; display: block !important; position: absolute !important; top: 5px !important; left: 50% !important; width: 56px !important; height: 30px !important; margin-left: -28px !important; border-radius: var(--b-radius-pill) !important; background: transparent !important; z-index: 0 !important; }
     html body .app-shell[data-nv-corp][data-nv-b] .mobile-nav .mobile-nav-link.active::before { background: var(--b-teal-50) !important; }
     html body .app-shell[data-nv-corp][data-nv-b] .mobile-nav .mobile-nav-link > :not(.b-tab-badge) { position: relative !important; z-index: 1 !important; }
@@ -137,6 +146,13 @@
    * week arrows (32px) and its Add shift pill (42px), a form's back link (32px) and the Decline and Approve pair in the
    * request lists (40px). Underline tabs (.c-tabs, .c-tc-tabs), card-header links (.b-card__a) and a card's lone
    * link already measure 44px here (b-foundation.css, owner-b.css), and the segments have their own 44px hit area. */
+  /* Release follow-ups (Nov 24): with a mouse, a quiet page's back link from 768px ("‹ Things to do" over the time-off
+   * list) stayed static, so its 44px ::after (owner-b-pages.css, target size) was placed against an ancestor and a press
+   * just above the 32px link landed on the page frame. It is made relative at every pointer, as the touch rule below
+   * does; inset auto keeps it where the static link was drawn. */
+  @media (min-width: 768px) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b]:not([data-employee-mobile]):not(#p3f):not(#p3f2) main.page-frame .q-nav > .q-nav__l { position: relative !important; inset: auto !important; }
+  }
   @media (min-width: 768px) and (pointer: coarse) {
     /* Phase 8 (Nov 17, 2026): a control that the frame places absolutely (the band action of a Quiet page with a title,
      * New update) stays absolute (an absolute box holds its ::after too), and a back link made relative here drops the
@@ -146,6 +162,12 @@
     :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b]:not([data-employee-mobile]):not(#p3f):not(#p3f2) main.page-frame :is(.c-nav__back, .q-nav > .q-nav__l, .q-nav > :is(a, button).q-nav__r, nav.c-pay-tabs > a, .c-sched-week__arrow, .c-sched-actions > .c-btn, .c-title__actions > :is(a, button).c-btn, .c-formhead__up, .q-acts > .q-bs)::after {
       content: "" !important; display: block !important; position: absolute !important; inset: auto !important; top: 50% !important; left: 50% !important; width: max(100%, 44px) !important; height: max(100%, 44px) !important;
       translate: -50% -50% !important; transform: none !important; border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important;
+    }
+    /* Keep the 44px target centered even when reduced motion removes translations. */
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b]:not([data-employee-mobile]):not(#p3f):not(#p3f2) main.page-frame nav.c-pay-tabs:not(.nv-any-lang) > a.c-pay-tabs__tab::after {
+      top: min(0px, calc(50% - 22px)) !important;
+      left: 0 !important;
+      translate: none !important;
     }
   }
   /* ================= end of Phase 3, package F ================= */
@@ -215,6 +237,12 @@
     html body .app-shell[data-nv-b][data-nv-b] aside.sidebar #desktop-primary-navigation[data-more-below] > .sidebar-more--bottom {
       height: var(--bs-cover-below, 36px) !important; margin-top: calc(-1 * var(--bs-cover-below, 36px)) !important; background: #FBFCFC !important;
     }
+  }
+  /* Owner Profile waiting states (Dec 1, 2026): Profile, Edit profile and Change password draw their own top (the band's
+   * More and Edit, or a sheet's Cancel). Their placeholders draw a B band too, which the rule above answers with the
+   * shell's header, so the top switched from the wordmark to the page's own when the page arrived. */
+  @media (max-width: 767px) {
+    html:is(:root, [data-theme]) body .app-shell[data-nv-corp][data-nv-b][data-nv-b][data-nv-b]:not([data-corp-root]):has(.route-skeleton:is([data-route="profile"], [data-route="profile-edit"], [data-route="password"])) .mobile-header { display: none !important; }
   }
   /* ================= end of Phase 9, package P4 ================= */
 }

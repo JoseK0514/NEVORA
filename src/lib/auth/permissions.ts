@@ -20,6 +20,10 @@ export async function requireSelfService(destination = "/app") {
   return session;
 }
 
+export function canCreateAssignedShiftBatch(role: UserRole) {
+  return role === "OWNER";
+}
+
 export function isManagerRole(role: UserRole) {
   return MANAGER_ROLES.includes(role);
 }

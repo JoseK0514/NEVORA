@@ -9,11 +9,13 @@ import * as passwords from '@/lib/auth/password';
 import {ControlCommitUnknown,type ControlStore} from '@/lib/onboarding/control-store.server';
 const password='Fictional owner chooses a password 123!';
 const command=(proof:string)=>({schemaVersion:1,operationId:randomUUID(),proof,password});
+// Dec 2, 2026: the first active Owner's company gets the 10-minute early clock-in allowance, audited as version 1 (0 -> 10).
+const grace=async(c:Awaited<ReturnType<Awaited<ReturnType<typeof onboardingJourneyFixture>>['createCompany']>>)=>(await c.resource.db.pool.query('SELECT p.version,p.early_clock_in_grace_minutes,p.updated_by,r.previous_grace_minutes FROM clocker_schedule_match_policy p JOIN clocker_schedule_match_policy_revisions r USING(workspace_id,version)')).rows;
 it('issues only a verified-signup-owned redirect, installs one real credential and finalizes both durable stores',async()=>{
  const f=await onboardingJourneyFixture();try{const c=await f.createCompany();expect((await requestOwnerBootstrapGrant({} as never,c.grantCommand,f.store,f.config)).state).toBe('unavailable');
   const {proof,ready}=await c.grant();expect(new URL(ready.url).origin).toBe(c.origin);expect(ready.url).not.toMatch(/password|postgres|OWNER-1/);
   await expect(c.appPool.query('SELECT * FROM onboarding_owner_grants')).rejects.toMatchObject({code:'42501'});
-  const activation=await activateInitialOwner(c.binding,command(proof));expect(activation,JSON.stringify(f.errors)).toEqual({state:'activated',employeeId:'OWNER-1',nextAction:'SIGN_IN'});
+  const activation=await activateInitialOwner(c.binding,command(proof));expect(activation,JSON.stringify(f.errors)).toEqual({state:'activated',employeeId:'OWNER-1',nextAction:'SIGN_IN'});expect(await grace(c)).toEqual([{version:1,early_clock_in_grace_minutes:10,updated_by:'OWNER-1',previous_grace_minutes:0}]);
   const rows=(await c.resource.db.pool.query('SELECT * FROM employee_credentials')).rows;expect(rows).toHaveLength(1);expect(await verifyPassword(password,rows[0].password_hash)).toBe(true);
   expect((await c.resource.db.pool.query('SELECT count(*)::int n FROM employee_sessions')).rows[0].n).toBe(0);
   await expect(resolveWorkspaceBinding({origin:c.origin},f.store,f.routing)).rejects.toThrow();
@@ -35,7 +37,7 @@ it('refuses the other actual company host, restored incarnation and fabricated b
  }finally{await f.close();}
 });
 it('recovers lost credential commit acknowledgement by original receipt without issuing a session or changing the password',async()=>{
- const f=await onboardingJourneyFixture();try{const c=await f.createCompany(),{proof}=await c.grant(),cmd=command(proof);f.loseRuntimeCommit();expect((await activateInitialOwner(c.binding,cmd)).state).toBe('outcome_unknown');const hash=(await c.resource.db.pool.query('SELECT password_hash FROM employee_credentials')).rows[0].password_hash;expect((await activateInitialOwner(c.binding,cmd)).state).toBe('activated');expect((await c.resource.db.pool.query('SELECT password_hash FROM employee_credentials')).rows[0].password_hash).toBe(hash);expect((await c.resource.db.pool.query('SELECT count(*)::int n FROM employee_sessions')).rows[0].n).toBe(0);
+ const f=await onboardingJourneyFixture();try{const c=await f.createCompany(),{proof}=await c.grant(),cmd=command(proof);f.loseRuntimeCommit();expect((await activateInitialOwner(c.binding,cmd)).state).toBe('outcome_unknown');expect(await grace(c)).toEqual([]);const hash=(await c.resource.db.pool.query('SELECT password_hash FROM employee_credentials')).rows[0].password_hash;expect((await activateInitialOwner(c.binding,cmd)).state).toBe('activated');expect((await c.resource.db.pool.query('SELECT password_hash FROM employee_credentials')).rows[0].password_hash).toBe(hash);expect((await c.resource.db.pool.query('SELECT count(*)::int n FROM employee_sessions')).rows[0].n).toBe(0);expect(await grace(c)).toEqual([{version:1,early_clock_in_grace_minutes:10,updated_by:'OWNER-1',previous_grace_minutes:0}]);
  }finally{await f.close();}
 });
 it('recovers a lost company grant commit and a lost final control commit from their durable receipts',async()=>{

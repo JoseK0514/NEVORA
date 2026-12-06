@@ -1,7 +1,7 @@
 /* Insights (board O-Insights) at every width, in the kit's column. The full report is rendered for print only. */
 :is(#c-root, html) .c-ins .c-ins-print { display: none; }
 @media print {
-  :is(#c-root, html) .c-page.c-ins { display: block; max-width: none; padding: 0; background: #FFFFFF; }
+  :is(#c-root, html) .c-page.c-ins { display: block; max-width: none; padding: 0; background: var(--c-card); }
   :is(#c-root, html) .c-page.c-ins > :not(.c-ins-print) { display: none !important; }
   :is(#c-root, html) .c-ins .c-ins-print { display: block; }
 }
@@ -11,81 +11,98 @@
 @media (min-width: 768px) {
   :is(#c-root, html) .c-ins .c-ins__seg { display: none; }
   :is(#c-root, html) .c-ins .c-ins__tools { display: flex; align-items: center; gap: 8px; }
-  :is(#c-root, html) .c-ins .c-ins__tools .cm-insights__button { display: inline-flex; align-items: center; gap: 8px; height: 40px; min-height: 40px; padding: 0 14px 0 16px;
-    border: 0; border-radius: 8px; background: #FFFFFF; box-shadow: inset 0 0 0 1px var(--c-field); color: var(--c-ink); font: 500 15px/20px Inter, "Inter Fallback", -apple-system, sans-serif;
+  :is(#c-root, html) .c-ins .c-ins__tools .cm-insights__button { display: inline-flex; align-items: center; gap: 8px; height: auto; min-height: 2.75rem; padding: 0 14px 0 16px;
+    border: 0; border-radius: 8px; background: var(--c-card); box-shadow: inset 0 0 0 1px var(--c-field); color: var(--c-ink); font: 500 0.9375rem/1.25rem Inter, "Inter Fallback", -apple-system, sans-serif;
     letter-spacing: 0; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color var(--c-dur-press, 120ms) ease-out; }
   :is(#c-root, html) .c-ins .c-ins__tools .cm-insights__export { padding: 0 16px 0 14px; }
   :is(#c-root, html) .c-ins .c-ins__tools .cm-insights__button::after { content: none; }
   :is(#c-root, html) .c-ins .c-ins__tools .cm-insights__button > svg { flex: none; color: var(--c-grey); }
   :is(#c-root, html) .c-ins .c-ins__tools .cm-insights__export-text { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
   @media (hover: hover) and (pointer: fine) { :is(#c-root, html) .c-ins .c-ins__tools .cm-insights__button:hover { background: var(--b-hover); } }
-  :is(#c-root, html) .c-ins .c-ins__tools .cm-insights__button:active { background: #EDEEEF; transition: none; }
+  :is(#c-root, html) .c-ins .c-ins__tools .cm-insights__button:active { background: var(--c-neutral-bg); transition: none; }
   :is(#c-root, html) .c-ins .c-ins__tools .cm-insights__button:focus-visible { outline: 2px solid var(--c-teal); outline-offset: 2px; }
   /* The menus: cool greys, the kit's 8px radius inside a 12px panel, opening under their button towards the page. */
-  :is(#c-root, html) .c-ins .c-ins__tools .cm-insights__menu { border: 0; border-radius: 12px; box-shadow: 0 0 0 1px rgb(16 24 32 / .06), 0 8px 24px -4px rgb(16 24 32 / .14); color: var(--c-ink); }
-  :is(#c-root, html) .c-ins .c-ins__tools .cm-insights__menu-item { min-height: 40px; border-radius: 8px; color: var(--c-ink); font: 400 15px/20px Inter, "Inter Fallback", -apple-system, sans-serif; }
-  :is(#c-root, html) .c-ins .c-ins__tools .cm-insights__menu-item[aria-pressed="true"] { font-weight: 500; }
-  :is(#c-root, html) .c-ins .c-ins__tools .cm-insights__menu-item > svg { color: var(--c-teal); }
-  @media (hover: hover) { :is(#c-root, html) .c-ins .c-ins__tools .cm-insights__menu-item:not(:disabled):hover { background: var(--b-hover); } }
-  :is(#c-root, html) .c-ins .c-ins__tools .cm-insights__menu-note { border-top: 1px solid var(--c-line); font: 400 13px/18px Inter, "Inter Fallback", -apple-system, sans-serif; color: var(--c-grey); }
+  :is(#c-root, html) .c-ins .cm-insights__menu { border: 0; border-radius: 12px; box-shadow: 0 0 0 1px rgb(16 24 32 / .06), 0 8px 24px -4px rgb(16 24 32 / .14); color: var(--c-ink); }
+  :is(#c-root, html) .c-ins .cm-insights__menu-item { min-height: 2.75rem; border-radius: 8px; color: var(--c-ink); font: 400 0.9375rem/1.25rem Inter, "Inter Fallback", -apple-system, sans-serif; }
+  :is(#c-root, html) .c-ins .cm-insights__menu-item[aria-pressed="true"] { font-weight: 500; }
+  :is(#c-root, html) .c-ins .cm-insights__menu-item > svg { color: var(--c-teal); }
+  @media (hover: hover) { :is(#c-root, html) .c-ins .cm-insights__menu-item:not(:disabled):hover { background: var(--b-hover); } }
+  :is(#c-root, html) .c-ins .cm-insights__menu-note { border-top: 1px solid var(--c-line); font: 400 0.8125rem/1.125rem Inter, "Inter Fallback", -apple-system, sans-serif; color: var(--c-grey); }
   @supports (anchor-name: --c-ins-a) {
-    :is(#c-root, html) .c-ins .c-ins__tools .cm-insights__menu { position-area: bottom span-left; margin-top: 6px; position-try-fallbacks: flip-block; }
+    :is(#c-root, html) .c-ins .cm-insights__menu { position-area: bottom span-left; margin-top: 6px; position-try-fallbacks: flip-block; }
   }
 }
 :is(#c-root, html) .c-ins .c-ins__custom { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px 16px; }
-:is(#c-root, html) .c-ins .c-ins__applied { display: flex; flex-wrap: wrap; gap: 4px 8px; margin: 0; font-size: 13px; line-height: 18px; color: var(--c-grey); }
+:is(#c-root, html) .c-ins .c-ins__applied { display: flex; flex-wrap: wrap; gap: 4px 8px; margin: 0; font-size: 0.8125rem; line-height: 1.125rem; color: var(--c-grey); }
 :is(#c-root, html) .c-ins .c-ins__applied > span { font-weight: 600; color: var(--c-ink2); }
 :is(#c-root, html) .c-ins .c-ins__applied > strong { flex-basis: 100%; font-weight: 600; color: var(--c-amber); }
 :is(#c-root, html) .c-ins #ins-days .c-ins__counted { border-radius: 0; box-shadow: inset 0 1px 0 var(--c-line); }
-:is(#c-root, html) .c-ins .c-ins__range { margin: 0; font-size: 13px; line-height: 18px; color: var(--c-grey); }
-:is(#c-root, html) .c-ins .c-ins__error { margin: 0; font-size: 13px; line-height: 18px; color: var(--c-red); }
+:is(#c-root, html) .c-ins .c-ins__range { margin: 0; font-size: 0.8125rem; line-height: 1.125rem; color: var(--c-grey); }
+:is(#c-root, html) .c-ins .c-ins__error { margin: 0; font-size: 0.8125rem; line-height: 1.125rem; color: var(--c-red); }
 :is(#c-root, html) .c-ins .c-ins__body { display: flex; flex-direction: column; gap: 12px; }
-:is(#c-root, html) .c-ins .c-ins__title { font-size: 17px; line-height: 22px; font-weight: 600; }
-:is(#c-root, html) .c-ins .c-ins__state { margin: 4px 0 0; font-size: 15px; line-height: 20px; color: var(--c-ink2); }
+:is(#c-root, html) .c-ins .c-ins__title { font-size: 1.0625rem; line-height: 1.375rem; font-weight: 600; }
+:is(#c-root, html) .c-ins .c-ins__state { margin: 4px 0 0; font-size: 0.9375rem; line-height: 1.25rem; color: var(--c-ink2); }
 :is(#c-root, html) .c-ins [role="status"] + .c-btn { margin-top: 12px; }
-:is(#c-root, html) .c-ins .c-ins__labor { display: flex; align-items: baseline; gap: 8px; padding: 14px 16px 0; }
-/* Rule 4: the number and its context at one size ("24 h 7 min", "24 h 7 min of 30 h planned"). */
-:is(#c-root, html) .c-ins .c-ins__labor { flex-wrap: wrap; gap: 0 6px; }
-:is(#c-root, html) .c-ins .c-ins__labor :is(b, span) { font-size: 20px; line-height: 26px; font-weight: 600; letter-spacing: -0.36px; color: var(--c-ink); }
-/* R1: the key figure is 20/26 600; its context sits at the same size, quieter (rule 4: never a big number and a small one). */
-:is(#c-root, html) .c-ins .c-ins__labor span { font-weight: 400; color: var(--c-ink2); }
-:is(#c-root, html) .c-ins .c-ins__labor:last-child { padding-bottom: 14px; }
-:is(#c-root, html) .c-ins .c-ins__bar { display: block; height: 6px; margin: 10px 16px 16px; overflow: hidden; border-radius: 3px; background: var(--c-neutral-bg); }
-:is(#c-root, html) .c-ins .c-ins__bar > span { display: block; height: 100%; border-radius: 3px; background: var(--c-teal); }
-:is(#c-root, html) .c-ins .c-ins__link { display: flex; align-items: center; justify-content: space-between; height: 48px; padding: 0 16px; box-shadow: inset 0 1px 0 var(--c-line); color: var(--c-teal); font-size: 15px; line-height: 20px; font-weight: 600; }
-:is(#c-root, html) .c-ins .c-ins__aside { font-size: 13px; line-height: 18px; color: var(--c-grey); }
+/* Wave 2 (Dec 2, 2026; findings 18, 40): the answer line, "83 h 42 min recorded · 6 h under plan". The figure and its
+ * context at one size (rule 4: never a big number beside a small one); the context is quieter and wraps as a whole. */
+:is(#c-root, html) .c-ins .c-ins__labor { margin: 0; padding: 14px 16px; font-size: 1.25rem; line-height: 1.625rem; }
+:is(#c-root, html) .c-ins .c-ins__labor b { font-size: 1.25rem; line-height: 1.625rem; font-weight: 600; letter-spacing: -0.36px; color: var(--c-ink); }
+:is(#c-root, html) .c-ins .c-ins__labor span { font-size: 1.25rem; line-height: 1.625rem; font-weight: 400; color: var(--b-ink2, var(--c-ink2)); }
+/* "By person" opens under the answer, on the card's own line, like the request counts. */
+:is(#c-root, html) .c-ins .c-ins__labor + .c-ins__by-person { border-top: 1px solid var(--b-line, var(--c-line)); }
+:is(#c-root, html) .c-ins .c-ins__by-person .c-row__value { white-space: normal; text-align: end; }
+:is(#c-root, html) .c-ins .c-ins__link { display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: 0 16px; box-shadow: inset 0 1px 0 var(--c-line); color: var(--c-teal); font-size: 0.9375rem; line-height: 1.25rem; font-weight: 600; }
+:is(#c-root, html) .c-ins .c-ins__aside { font-size: 0.8125rem; line-height: 1.125rem; color: var(--c-grey); }
 :is(#c-root, html) .c-ins .c-ins__chart { display: grid; grid-template-columns: repeat(var(--c-bars, 7), minmax(0, 1fr)); gap: 8px; align-items: end; height: 176px; padding: 16px 16px 12px; }
 :is(#c-root, html) .c-ins .c-ins__chart[data-dense] { gap: 2px; height: 140px; }
 :is(#c-root, html) .c-ins .c-ins__col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; height: 100%; min-width: 0; }
-:is(#c-root, html) .c-ins .c-ins__col small { font-size: 13px; line-height: 16px; color: var(--c-ink2); }
+:is(#c-root, html) .c-ins .c-ins__col small { font-size: 0.8125rem; line-height: 1rem; color: var(--c-ink2); }
 :is(#c-root, html) .c-ins .c-ins__col i { display: block; width: 100%; max-width: 32px; min-height: 2px; border-radius: 4px 4px 0 0; background: var(--c-teal); }
-:is(#c-root, html) .c-ins .c-ins__col i.c-ins__zero { min-height: 0; height: 2px; border-radius: 1px; background: #EDEEEF; }
-:is(#c-root, html) .c-ins .c-ins__col em { min-height: 16px; font-style: normal; font-size: 13px; line-height: 16px; color: var(--c-grey); }
-:is(#c-root, html) .c-ins .c-ins__counted { border-radius: 12px; background: #FFFFFF; box-shadow: 0 0 0 1px var(--c-ring); }
-:is(#c-root, html) .c-ins .c-ins__counted summary { display: flex; align-items: center; justify-content: space-between; height: 52px; padding: 0 16px; color: var(--c-teal); font-size: 15px; line-height: 20px; font-weight: 600; list-style: none; cursor: pointer; }
+:is(#c-root, html) .c-ins .c-ins__col i.c-ins__zero { min-height: 0; height: 2px; border-radius: 1px; background: var(--c-neutral-bg); }
+:is(#c-root, html) .c-ins .c-ins__col em { min-height: 16px; font-style: normal; font-size: 0.8125rem; line-height: 1rem; color: var(--c-grey); }
+:is(#c-root, html) .c-ins .c-ins__counted { border-radius: 12px; background: var(--c-card); box-shadow: 0 0 0 1px var(--c-ring); }
+:is(#c-root, html) .c-ins .c-ins__counted summary { display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 0 16px; color: var(--c-teal); font-size: 0.9375rem; line-height: 1.25rem; font-weight: 600; list-style: none; cursor: pointer; }
 :is(#c-root, html) .c-ins .c-ins__counted summary::-webkit-details-marker { display: none; }
 :is(#c-root, html) .c-ins .c-ins__counted[open] summary .c-ic { transform: rotate(180deg); }
-:is(#c-root, html) .c-ins .c-ins__counted ul { margin: 0; padding: 0 16px 0 32px; list-style: disc; font-size: 13px; line-height: 18px; color: var(--c-ink2); }
+:is(#c-root, html) .c-ins .c-ins__counted ul { margin: 0; padding: 0 16px 0 32px; list-style: disc; font-size: 0.8125rem; line-height: 1.125rem; color: var(--c-ink2); }
 :is(#c-root, html) .c-ins .c-ins__counted li + li { margin-top: 6px; }
-:is(#c-root, html) .c-ins .c-ins__counted p { margin: 10px 16px 14px; font-size: 13px; line-height: 18px; color: var(--c-grey); }
+:is(#c-root, html) .c-ins .c-ins__counted p { margin: 10px 16px 14px; font-size: 0.8125rem; line-height: 1.125rem; color: var(--c-grey); }
+:is(#c-root, html) .c-ins .c-ins__request-count { --ins-request-inset: var(--b-inset); }
+:is(#c-root, html) .c-ins .c-ins__request-count + .c-ins__request-count { border-top: 1px solid var(--b-line); }
+:is(#c-root, html) .c-ins .c-ins__request-count summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 3.25rem;
+  padding: 8px var(--ins-request-inset);
+  color: var(--b-teal);
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+:is(#c-root, html) .c-ins .c-ins__request-count summary::-webkit-details-marker { display: none; }
+:is(#c-root, html) .c-ins .c-ins__request-count summary:focus-visible { outline: var(--b-focus-width) solid var(--b-focus); outline-offset: calc(-1 * var(--b-focus-width)); }
+:is(#c-root, html) .c-ins .c-ins__request-count summary:active { background: var(--b-press-tint); }
+:is(#c-root, html) .c-ins .c-ins__request-count[open] summary .c-ic { transform: rotate(180deg); }
+:is(#c-root, html) .c-ins .c-ins__request-count summary strong { color: var(--b-ink); }
+:is(#c-root, html) .c-ins .c-ins__request-count p { margin: 0; padding: 0 var(--ins-request-inset) 12px; color: var(--b-grey); }
+:is(#c-root, html) .c-ins .c-ins__request-count :is(.c-row__title, .c-row__detail) { white-space: normal; overflow-wrap: anywhere; }
+@media (min-width: 768px) {
+  :is(#c-root, html) .c-ins .c-ins__request-count { --ins-request-inset: var(--b-inset-wide); }
+}
+@media (hover: hover) and (pointer: fine) {
+  :is(#c-root, html) .c-ins .c-ins__request-count summary:hover { background: var(--b-hover); }
+}
 :is(#c-root, html) .c-ins .c-card__aside button.c-link { min-height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
 /* Hours by person names the person whose hours these are: a long name wraps rather than being cut off (reflow). */
 :is(#c-root, html) .c-ins #ins-people .c-row__title { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
-/* A stat's label wraps on a narrow phone rather than running into the next column. Nov 1 upscale: figures are numbers or
- * the kit's grey "—"; why a figure is missing is one 13px line under the figures. */
-:is(#c-root, html) .c-ins #ins-attendance :is(.c-stat__label, .c-stat__value) { white-space: normal; overflow: visible; }
-:is(#c-root, html) .c-ins #ins-attendance .c-ins__reason { margin: 0; padding: 0 16px 14px; font-size: 13px; line-height: 18px; color: var(--c-grey); }
-/* A narrow phone: the attendance labels may take two lines; the numbers stay on one baseline. */
-@media (max-width: 359px) {
-  :is(#c-root, html) .c-ins #ins-attendance .c-stat { display: flex; flex-direction: column; justify-content: space-between; }
-}
 /* Every tap answers (phone P4). */
-:is(#c-root, html) .c-ins .c-ins__counted summary { -webkit-tap-highlight-color: transparent; transition: opacity 150ms ease-out; }
+:is(#c-root, html) .c-ins .c-ins__counted summary { -webkit-tap-highlight-color: transparent; }
+@media (prefers-reduced-motion: no-preference) {
+  :is(#c-root, html) .c-ins .c-ins__counted summary { transition: opacity var(--b-dur-press) var(--b-ease-out); }
+}
 :is(#c-root, html) .c-ins .c-ins__counted summary:active { opacity: .55; transition: none; }
-/* Review B5 (NV-072): over plan, the planned part (teal) then the excess (amber), side by side. */
-:is(#c-root, html) .c-ins .c-ins__bar[data-over] { display: flex; }
-:is(#c-root, html) .c-ins .c-ins__bar[data-over] > span { flex: none; border-radius: 3px 0 0 3px; }
-:is(#c-root, html) .c-ins .c-ins__bar[data-over] > .c-ins__bar-over { flex: 1 1 auto; border-radius: 0 3px 3px 0; background: #E9A23B; }
 /* Phase 7 (Nov 17, 2026; UI-7, RA-21): reduced motion. The feedback above still shows; it no longer fades. */
 @media (prefers-reduced-motion: reduce) {
   :is(#c-root, html) .c-ins .c-ins__tools .cm-insights__button, :is(#c-root, html) .c-ins .c-ins__counted summary { transition: none; }
@@ -98,18 +115,161 @@
 :is(#c-root, html) .c-ins .c-ins__chart { --c-ins-gap: 8px; gap: var(--c-ins-gap); }
 :is(#c-root, html) .c-ins .c-ins__chart[data-dense] { --c-ins-gap: 2px; }
 :is(#c-root, html) .c-ins .c-ins__pair { position: relative; }
-:is(#c-root, html) .c-ins .c-ins__pair::after { content: ""; position: absolute; left: calc(var(--c-ins-gap) / -2); right: calc(var(--c-ins-gap) / -2); bottom: -1px; height: 1px; background: var(--b-line, #E3E5E6); pointer-events: none; }
-:is(#c-root, html) .c-ins .c-ins__keys .c-ins__keynote { color: var(--b-grey, #6A7176); }
-:is(#c-root, html) .c-ins #ins-attendance .c-ins__check { padding: 0 16px 14px; }
-:is(#c-root, html) .c-ins #ins-attendance .c-ins__check:last-child { padding-bottom: 16px; }
+:is(#c-root, html) .c-ins .c-ins__pair::after { content: ""; position: absolute; left: calc(var(--c-ins-gap) / -2); right: calc(var(--c-ins-gap) / -2); bottom: -1px; height: 1px; background: var(--b-line, var(--c-line)); pointer-events: none; }
+:is(#c-root, html) .c-ins .c-ins__keys .c-ins__keynote { color: var(--b-grey, var(--c-grey)); }
 @layer nv-b {
-  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-ins #ins-attendance .c-stat:not(#pc1):not(#pc2):not(#pc3):not(#pc4):not(#pc5):not(#pc6):not(#pc7) { padding-top: 0 !important; }
   @media (max-width: 767px) {
-    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-ins :is(.c-ins__labor, .c-ins__chart, .c-ins__counted summary, .c-stats, #ins-attendance .c-ins__check):not(#pc1):not(#pc2):not(#pc3):not(#pc4):not(#pc5):not(#pc6):not(#pc7) { padding-left: var(--b-inset) !important; padding-right: var(--b-inset) !important; }
-    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-ins .c-ins__bar:not(#pc1):not(#pc2):not(#pc3):not(#pc4):not(#pc5):not(#pc6):not(#pc7) { margin-left: var(--b-inset) !important; margin-right: var(--b-inset) !important; }
-    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-ins .c-stats > .c-stat:first-child:not(#pc1):not(#pc2):not(#pc3):not(#pc4):not(#pc5):not(#pc6):not(#pc7) { padding-left: 0 !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-ins :is(.c-ins__labor, .c-ins__chart, .c-ins__counted summary):not(#pc1):not(#pc2):not(#pc3):not(#pc4):not(#pc5):not(#pc6):not(#pc7) { padding-left: var(--b-inset) !important; padding-right: var(--b-inset) !important; }
   }
-  @media (min-width: 768px) {
-    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-ins #ins-attendance .c-ins__check:not(#pc1):not(#pc2):not(#pc3):not(#pc4):not(#pc5):not(#pc6):not(#pc7) { padding-left: var(--b-inset-wide) !important; padding-right: var(--b-inset-wide) !important; }
+}
+
+/* Rondo and Insights fixes (Nov 23, 2026): the phone's period segments are 44px tap targets (they were 36px). */
+@media (max-width: 767px) { :is(#c-root, html) .c-ins .c-ins__seg { --b-seg-item-h: 2.75rem; height: auto; } }
+
+/* Rondo follow-up (Nov 23, 2026): the kit labels on this page in rem at their current sizes, so 200% text keeps the
+ * hierarchy (section labels, stat labels and figures, field labels and help, buttons, empty rows, row values). Same px
+ * at 100%. Inside nv-b so it outranks the B layers' fixed sizes. */
+@layer nv-b {
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-ins :is(.c-section__label, .c-stat__label, .c-field__label, .c-field__help, .c-card__sub, .c-empty__body):not(#rz1):not(#rz2):not(#rz3):not(#rz4):not(#rz5):not(#rz6):not(#rz7):not(#rz8):not(#rz9):not(#rz10) { font-size: 0.8125rem !important; line-height: 1.125rem !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-ins .c-stat__label:not(#rz1):not(#rz2):not(#rz3):not(#rz4):not(#rz5):not(#rz6):not(#rz7):not(#rz8):not(#rz9):not(#rz10) { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-ins .c-stat__value:not(#rz1):not(#rz2):not(#rz3):not(#rz4):not(#rz5):not(#rz6):not(#rz7):not(#rz8):not(#rz9):not(#rz10) { font-size: 1.25rem !important; line-height: 1.625rem !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-ins :is(.c-row__value, .c-empty--row, .c-empty__title):not(#rz1):not(#rz2):not(#rz3):not(#rz4):not(#rz5):not(#rz6):not(#rz7):not(#rz8):not(#rz9):not(#rz10) { font-size: 0.9375rem !important; line-height: 1.25rem !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-ins .c-btn:is(.c-btn--md, .c-btn--sm, .c-btn--xs):not(#rz1):not(#rz2):not(#rz3):not(#rz4):not(#rz5):not(#rz6):not(#rz7):not(#rz8):not(#rz9):not(#rz10) { font-size: 0.9375rem !important; line-height: 1.25rem !important; height: auto !important; min-height: 2.75rem !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-ins .c-ins__range:not(#rz1):not(#rz2):not(#rz3):not(#rz4):not(#rz5):not(#rz6):not(#rz7):not(#rz8):not(#rz9):not(#rz10) { font-size: 0.875rem !important; line-height: 1.25rem !important; white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
+  /* At large text the period segments wrap to rows instead of squeezing each label onto two lines (a tall circle). */
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-ins .c-ins__seg:not(#rz1):not(#rz2):not(#rz3):not(#rz4):not(#rz5):not(#rz6):not(#rz7):not(#rz8):not(#rz9):not(#rz10) { flex-wrap: wrap !important; height: auto !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-ins .c-ins__seg > button:not(#rz1):not(#rz2):not(#rz3):not(#rz4):not(#rz5):not(#rz6):not(#rz7):not(#rz8):not(#rz9):not(#rz10) { flex: 1 1 auto !important; white-space: nowrap !important; }
+  /* Final fixes K (Nov 23, 2026): the period labels grow with text without the kit's 20px cap (14px, 12.5px under 360px at the
+   * default size); the four tabs wrap to rows at 200%, which is fine here. */
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-ins .c-ins__seg:not(#rz1):not(#rz2):not(#rz3):not(#rz4):not(#rz5):not(#rz6):not(#rz7):not(#rz8):not(#rz9):not(#rz10) { --b-seg-fs: 0.875rem; }
+  @media (max-width: 359px) { :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-ins .c-ins__seg:not(#rz1):not(#rz2):not(#rz3):not(#rz4):not(#rz5):not(#rz6):not(#rz7):not(#rz8):not(#rz9):not(#rz10) { --b-seg-fs: 0.78125rem; } }
+}
+
+/* Rondo follow-up (Nov 23, 2026): the phone band title in rem at its current 28/34px (the shell sets px), so it grows with
+ * 200% text like the rest of the page. */
+@layer nv-b {
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-ins.c-page .c-nav--phone .c-nav__title:not(#rz1):not(#rz2):not(#rz3):not(#rz4):not(#rz5):not(#rz6):not(#rz7):not(#rz8):not(#rz9):not(#rz10) { font-size: 1.75rem !important; line-height: 2.125rem !important; }
+}
+
+/* Make room for the complete hours and bonus description as Spanish text grows. */
+html:lang(es):is([data-text-step="150"], [data-text-step="200"]) #ins-labor .c-card__head {
+  flex-wrap: wrap;
+  row-gap: var(--b-space-8);
+}
+html:lang(es):is([data-text-step="150"], [data-text-step="200"]) #ins-labor :is(.c-card__aside, .c-pill, .c-card__label, .c-ins__labor > .c-num) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  white-space: normal;
+}
+html:lang(es):is([data-text-step="150"], [data-text-step="200"]) #ins-labor :is(.c-card__label, .c-pill),
+html:lang(es):is([data-text-step="150"], [data-text-step="200"]) #ins-more .c-row__detail > span:first-child {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+html:lang(es):is([data-text-step="150"], [data-text-step="200"]) .c-ins :is(.c-card__label, .c-ins__keynote) {
+  -webkit-hyphens: none;
+  hyphens: none;
+}
+
+/* When the filters wrap, leave room for both rows' expanded touch targets. */
+@layer nv-b {
+  @media (max-width: 767px) {
+    :is(#c-root, html):lang(es)[data-text-step="100"] :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-ins > .c-seg.c-ins__seg {
+      row-gap: var(--b-space-8) !important;
+    }
+  }
+}
+
+.c-ins__chart .c-ins__day-short {
+  display: inline-block;
+  white-space: nowrap;
+}
+.c-ins__chart .c-ins__day-initial {
+  display: none;
+}
+.c-ins__chart[data-initials] .c-ins__col em {
+  position: relative;
+}
+.c-ins__chart[data-initials] .c-ins__day-short {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  visibility: hidden;
+}
+.c-ins__chart[data-initials] .c-ins__day-initial {
+  display: inline;
+}
+
+/* The same Export menu serves the phone header and wide title controls. */
+:is(#c-root, html) .c-ins #report-export-menu {
+ max-inline-size: calc(100vw - 2 * var(--b-gutter));
+ box-sizing: border-box;
+ padding: var(--b-space-8);
+ border: 0;
+ border-radius: var(--b-radius-menu);
+ background: var(--c-card);
+ color: var(--b-ink);
+ box-shadow: var(--b-elev-2);
+}
+:is(#c-root, html) .c-ins #report-export-menu:popover-open {
+ display: flex;
+ flex-direction: column;
+ gap: var(--b-space-4);
+}
+@media (max-width: 767px) {
+ :is(#c-root, html) .c-ins #report-export-menu {
+   position: fixed;
+   position-anchor: none;
+   position-area: none;
+   inset: auto var(--b-gutter) calc(var(--b-space-64) + env(safe-area-inset-bottom)) var(--b-gutter);
+   inline-size: calc(100vw - 2 * var(--b-gutter));
+   min-inline-size: 0;
+   max-inline-size: calc(100vw - 2 * var(--b-gutter));
+   max-block-size: calc(100dvh - 2 * var(--b-space-64));
+   margin: 0;
+   overflow-y: auto;
+ }
+}
+:is(#c-root, html) .c-ins #report-export-menu .cm-insights__menu-item {
+ min-block-size: var(--b-target);
+ white-space: normal;
+ overflow-wrap: anywhere;
+ height: auto;
+ display: flex;
+ align-items: center;
+ gap: var(--b-space-8);
+ padding: var(--b-space-8) var(--b-space-12);
+ border: 0;
+ border-radius: var(--b-radius-small);
+ background: transparent;
+ color: var(--b-ink);
+ font: inherit;
+ text-align: start;
+ cursor: pointer;
+}
+:is(#c-root, html) .c-ins #report-export-menu .cm-insights__menu-item svg { flex: none; }
+:is(#c-root, html) .c-ins #report-export-menu .cm-insights__menu-item:focus-visible { outline: var(--b-focus-width) solid var(--b-focus); outline-offset: calc(-1 * var(--b-focus-width)); }
+:is(#c-root, html) .c-ins #report-export-menu .cm-insights__menu-item:disabled { opacity: 1; color: var(--b-grey); cursor: default; }
+:is(#c-root, html) .c-ins #report-export-menu .cm-insights__menu-note { margin: 0; padding: var(--b-space-8) var(--b-space-12); font-size: var(--b-fs-meta); line-height: var(--b-lh-meta); color: var(--b-grey); }
+@media (hover: hover) and (pointer: fine) {
+ :is(#c-root, html) .c-ins #report-export-menu .cm-insights__menu-item:not(:disabled):hover { background: var(--b-hover); }
+}
+
+:is(#c-root, html) .c-ins #report-export-menu .cm-insights__menu-item:not(:disabled):active { background: var(--b-press-tint); }
+
+/* Wave 2 (Dec 2, 2026; finding 40): on phones the period switch sits on the band (its track is the band's glass
+ * painted solid, rgb(31 125 120), so contrast checkers can read the white words: 5.0:1), so it is the band's glass track with a
+ * white thumb, as on Timecards and Things to do (DESIGN.MD "One segmented control"). The shared hero rules reach it only
+ * when it follows the bar directly; the Export menu sits between them here, so the same look is set for this switch. */
+@layer nv-b {
+  @media (max-width: 767px) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b]:not([data-employee-mobile]):not(#ig1):not(#ig2):not(#ig3):not(#ig4):not(#ig5):not(#ig6):not(#ig7):not(#ig8):not(#ig9):not(#ig10) .c-page.c-ins > .c-seg.c-ins__seg { border: 0 !important; border-image: none !important; outline: 0 !important; background: var(--b-glass) !important; background-color: rgb(31 125 120) !important; box-shadow: inset 0 0 0 1px var(--b-glass-edge) !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b]:not([data-employee-mobile]):not(#ig1):not(#ig2):not(#ig3):not(#ig4):not(#ig5):not(#ig6):not(#ig7):not(#ig8):not(#ig9):not(#ig10) .c-page.c-ins > .c-seg.c-ins__seg::before { display: none !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b]:not([data-employee-mobile]):not(#ig1):not(#ig2):not(#ig3):not(#ig4):not(#ig5):not(#ig6):not(#ig7):not(#ig8):not(#ig9):not(#ig10) .c-page.c-ins > .c-seg.c-ins__seg > button { border: 0 !important; color: var(--b-on-band) !important; background: transparent !important; box-shadow: none !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b]:not([data-employee-mobile]):not(#ig1):not(#ig2):not(#ig3):not(#ig4):not(#ig5):not(#ig6):not(#ig7):not(#ig8):not(#ig9):not(#ig10) .c-page.c-ins > .c-seg.c-ins__seg > button::before { display: none !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b]:not([data-employee-mobile]):not(#ig1):not(#ig2):not(#ig3):not(#ig4):not(#ig5):not(#ig6):not(#ig7):not(#ig8):not(#ig9):not(#ig10) .c-page.c-ins > .c-seg.c-ins__seg > button[aria-pressed="true"] { color: #0B3B38 !important; background: #FFFFFF !important; box-shadow: var(--b-shadow-thumb) !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b]:not([data-employee-mobile]):not(#ig1):not(#ig2):not(#ig3):not(#ig4):not(#ig5):not(#ig6):not(#ig7):not(#ig8):not(#ig9):not(#ig10) .c-page.c-ins > .c-seg.c-ins__seg > button:disabled:not([aria-pressed="true"]) { color: var(--b-on-band) !important; opacity: .6 !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b]:not([data-employee-mobile]):not(#ig1):not(#ig2):not(#ig3):not(#ig4):not(#ig5):not(#ig6):not(#ig7):not(#ig8):not(#ig9):not(#ig10) .c-page.c-ins > .c-seg.c-ins__seg > button:focus-visible { outline: 2px solid var(--b-focus-on-band) !important; outline-offset: 2px !important; }
   }
 }

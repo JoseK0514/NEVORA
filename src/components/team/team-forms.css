@@ -5,7 +5,7 @@
 :is(#c-root, html) .c-formhead__l { justify-self: start; display: flex; align-items: center; min-width: 0; }
 :is(#c-root, html) .c-formhead__t { display: flex; flex-direction: column; align-items: center; min-width: 0; }
 :is(#c-root, html) .c-formhead__step { font-size: 13px; line-height: 16px; color: var(--c-grey); white-space: nowrap; }
-:is(#c-root, html) .c-formhead__link { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; margin: 0 0 0 -4px; padding: 0 4px; border: 0; background: none; color: var(--c-teal); font-size: 15px; line-height: 20px; font-weight: 400; white-space: nowrap; cursor: pointer; }
+:is(#c-root, html) .c-formhead__link { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; margin: 0 0 0 -4px; padding: 0 4px; border: 0; background: none; color: var(--c-teal); font-size: 0.9375rem; line-height: 20px; font-weight: 400; white-space: nowrap; cursor: pointer; }
 :is(#c-root, html) .c-formhead__back { font-weight: 400; }
 :is(#c-root, html) .c-formhead__back .c-ic { width: 18px; height: 18px; }
 :is(#c-root, html) .c-formhead .c-nav__right :is(a, button):disabled { color: var(--c-faint); cursor: default; }
@@ -37,6 +37,8 @@
 :is(#c-root, html) .c-check__box { flex: none; position: relative; width: 22px; height: 22px; margin: 0; border: 0; border-radius: 6px; background: #FFFFFF; box-shadow: inset 0 0 0 1.5px var(--c-field); appearance: none; -webkit-appearance: none; cursor: pointer; }
 :is(#c-root, html) .c-check__box:checked { background: var(--c-teal); box-shadow: none; }
 :is(#c-root, html) .c-check__box:checked::after { content: ""; position: absolute; left: 8px; top: 4px; width: 5px; height: 10px; border: solid #FFFFFF; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+:is(#c-root, html) .c-check__box:indeterminate { background: var(--c-teal); box-shadow: none; }
+:is(#c-root, html) .c-check__box:indeterminate::after { content: ""; position: absolute; inset: 45% 22%; background: white; }
 :is(#c-root, html) .c-check__box:disabled { opacity: .55; cursor: default; }
 :is(#c-root, html) .c-check__box:focus-visible { outline: 2px solid var(--c-teal); outline-offset: 2px; }
 :is(#c-root, html) .c-check__text { display: flex; flex-direction: column; min-width: 0; font-size: 15px; line-height: 20px; color: var(--c-ink); }
@@ -74,6 +76,8 @@
 :is(#c-root, html) .c-page.c-sheetpage { background: #FFFFFF; }
 :is(#c-root, html) .c-formhead .c-nav__right :is(a, button) { min-width: 44px; justify-content: flex-end; }
 :is(#c-root, html) .c-formhead .c-formhead__link { min-width: 44px; }
+/* Owner Profile waiting states (Dec 1, 2026): Cancel while a save is on its way. */
+:is(#c-root, html) .c-formhead__link[aria-disabled="true"] { opacity: .45; cursor: default; }
 @media (max-width: 767px) { :is(#c-root, html) .c-page.c-sheetpage { min-height: 100dvh; } }
 :is(#c-root, html) .c-page.c-access { min-height: 100%; }
 /* Narrow phones: a long back label ("‹ Alexandra") and the title share the row instead of overlapping. */
@@ -115,7 +119,7 @@
  * the Call and Message buttons; the state (Working, Inactive) stays on the right of its first line. */
 :is(#c-root, html) .c-person .c-person__who .c-row__detail { align-items: flex-start; }
 :is(#c-root, html) .c-person .c-person__who .c-row__detail > span:first-child { white-space: normal; overflow: visible; }
-:is(#c-root, html) .c-person .c-person__who .c-person__bit { white-space: nowrap; }
+:is(#c-root, html) .c-person .c-person__who .c-person__bit { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 
 /* Review B6 (NV-092): positions as chips under the place; Call and Message are 44px tinted circles with 48px targets. */
 :is(#c-root, html) .c-person .c-person__chips { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 4px 0 2px; }
@@ -132,3 +136,44 @@
   :is(#c-root, html) .c-formhead .c-formhead__up .c-ic { width: 16px; height: 16px; }
   :is(#c-root, html) .app-shell[data-nv-b] .c-formhead .c-formhead__up { color: #FFFFFF; }
 }
+
+/* Forced colours (Z3, A4-05, Nov 23, 2026): the step dots are drawn with a shadow and a fill, both dropped under Windows
+ * contrast themes, so the dots vanished. They keep a border, and the current step stays filled. */
+@media (forced-colors: active) {
+  :is(#c-root, html) .c-formhead .c-formhead__dots > i { border: 1.5px solid CanvasText; box-shadow: none; }
+  :is(#c-root, html) .c-formhead .c-formhead__dots > i[data-on] { forced-color-adjust: none; background: CanvasText; }
+}
+:is(#c-root, html) .app-shell[data-nv-b] .c-status-form .c-btn {
+  font-size: var(--b-fs-body);
+  line-height: var(--b-lh-body);
+  height: auto;
+  min-height: var(--b-btn-h);
+  white-space: normal;
+}
+:is(#c-root, html) .app-shell[data-nv-b] .c-status-form .c-note {
+  font-size: var(--b-fs-meta);
+  line-height: var(--b-lh-meta);
+}
+@layer nv-b {
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page form.c-status-form .c-btn.c-btn--full {
+    min-height: var(--b-btn-h) !important;
+  }
+}
+
+/* Preserve full access instructions and their words when text grows. */
+@layer nv-b {
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] .c-page.c-access a:is([href$="/clocker-pin"], [href^="/app/account-recovery?employee="]) .c-row__detail > span:first-child {
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    overflow-wrap: normal !important;
+  }
+  /* A 9rem text basis fits the original compact row, then moves the trailing
+     action below when enlarged copy needs the full card width. */
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] .c-page.c-access a[href$="/clocker-pin"]:has(.c-row__detail) { flex-wrap: wrap !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] .c-page.c-access a[href$="/clocker-pin"]:has(.c-row__detail) .c-row__main { flex: 1 1 9rem !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] .c-page.c-access a[href$="/clocker-pin"]:has(.c-row__detail) .c-row__value { max-width: none !important; margin-left: auto !important; overflow-wrap: normal !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] .c-page.c-access #person-access .c-rows > li:first-child .c-row__value { max-width: none !important; overflow-wrap: normal !important; }
+}
+
+.c-addemp .c-step > a.employment-import-link { display: inline-flex; align-self: flex-start; align-items: center; gap: 8px; min-height: 44px; color: var(--b-teal); font-weight: 600; }

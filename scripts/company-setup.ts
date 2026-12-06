@@ -8,6 +8,7 @@ import {passwordRejectionMessage} from '../src/lib/auth/password-requirements';
 import { hashPassword } from '../src/lib/auth/password';
 import { normalizePhoneNumber } from '../src/lib/phone';
 import { validateWorkspaceProfile } from '../src/lib/workspace/validation';
+import { newCompanyEarlyGraceStatement } from '../src/lib/clocker/new-company-grace';
 
 type Environment = Record<string, string | undefined>;
 export type OwnerInput = {
@@ -156,6 +157,9 @@ export async function setupCompanyWithCredential(client: Client, input: Credenti
     await insertOwner(client, input.owner, passwordHash, locationId, [locationId],passwordOrigin);
     // Immutable access adoption must bind the configured company and real employees.
     await installCompanyFinal(client,manifest);
+    // Dec 2, 2026: a new company starts with the 10-minute early clock-in allowance, recorded as the Owner's version 1.
+    const grace = newCompanyEarlyGraceStatement(workspaceId, input.owner.id);
+    await client.query(grace.text, grace.values);
     if (afterInstall) await afterInstall(client,{workspaceId,locationId});
     await client.query('COMMIT');
     return { workspaceId, locationId };

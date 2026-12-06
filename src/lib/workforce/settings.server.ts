@@ -75,8 +75,9 @@ export async function readPtoAccount(proof: SessionMutationProof, employeeId = p
   const result = await readTransaction(executor, [
     ...guards,
     {
-      text: `SELECT e.id FROM employees e JOIN locations l ON l.id=e.primary_location_id
-        WHERE e.id=$1 AND l.workspace_id=$2`, values: [employeeId, workspace.id],
+      text: `SELECT e.id,(statement_timestamp() AT TIME ZONE $3)::date::text AS "checkedOn"
+        FROM employees e JOIN locations l ON l.id=e.primary_location_id
+        WHERE e.id=$1 AND l.workspace_id=$2`, values: [employeeId, workspace.id, workspace.timeZone],
     },
     {
       text: `SELECT p.code,p.label,p.enabled,COALESCE((SELECT sum(j.minutes)::integer FROM pto_ledger j
@@ -110,7 +111,7 @@ export async function readPtoAccount(proof: SessionMutationProof, employeeId = p
   ]);
   const [subject, balances, ledger] = result.slice(guards.length);
   if (!subject.length || balances.length > 100) return null;
-  return { employeeId, balances, entries: ledger.slice(0, 100), historyTruncated: ledger.length > 100 };
+  return { employeeId, checkedOn: (subject[0] as {checkedOn:string}).checkedOn, balances, entries: ledger.slice(0, 100), historyTruncated: ledger.length > 100 };
 }
 
 type Outcome = { state: 'saved'; receipt: WorkforceReceipt } | { state: 'conflict' | 'invalid' | 'unknown' }

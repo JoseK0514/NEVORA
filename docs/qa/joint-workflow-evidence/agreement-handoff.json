@@ -1,0 +1,49 @@
+{
+  "sha": "cdea20394b32bdfe8e370893416bb8a0b9727205",
+  "checks": [
+    {
+      "stage": "employee-submitted-real-agreement-change",
+      "width": 390
+    },
+    {
+      "stage": "employee-denied-owner-queue"
+    },
+    {
+      "stage": "owner-queue-identifies-employee",
+      "width": 1440,
+      "lang": "en"
+    },
+    {
+      "stage": "opens-existing-team-decision-first",
+      "width": 1440
+    },
+    {
+      "stage": "receipt-visible-and-focused",
+      "width": 390
+    },
+    {
+      "stage": "owner-approved-canonical-change",
+      "width": 390,
+      "lang": "es-PR"
+    },
+    {
+      "stage": "back-returns-to-current-empty-queue",
+      "width": 390
+    },
+    {
+      "stage": "employee-sees-owner-decision"
+    },
+    {
+      "stage": "unreadable-source-shows-error",
+      "width": 390
+    },
+    {
+      "stage": "retry-refetches-restored-queue",
+      "width": 390
+    },
+    {
+      "stage": "revoked-owner-session-no-longer-reads-queue",
+      "width": 390
+    }
+  ]
+}

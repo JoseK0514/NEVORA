@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, expect, it, rs } from '@rstest/core';
 import { randomUUID } from "node:crypto";
 import { companyAccessFixture } from "@/test/integration/company-access-fixture";
+import { saveWorkspacePresentation } from "@/lib/workspace-presentation/service";
 import { ownerDecision } from "@/test/fixtures/owner-decision";
 import { advisorService } from "./service.server";
 import { parseAnswer } from "@/components/owner-advisor/public-response";
@@ -157,4 +158,42 @@ it("resumes a period task in English, rereads changed records in Spanish and rej
   expect(answer.text).toContain("E3");
   expect(await f.q("SELECT clock_out_at FROM time_entries WHERE id='intelligence-time'")).toEqual([{ clock_out_at: null }]);
   expect(await f.q("SELECT count(*)::int n FROM timecard_revisions")).toEqual([{ n: 0 }]);
+});
+
+it.each(["replay", "settlement"])("rechecks the Owner's pay setting at %s without publishing financial history", async stage => {
+  rs.stubEnv("NEVORA_PAYROLL_ENABLED", "true");
+  const setPay = (enabled: boolean, revision: number) => saveWorkspacePresentation(f.owner, {
+    section: "modules", payToolsEnabled: enabled, disabled: enabled ? [] : ["payStatements"],
+    operationId: randomUUID(), expectedRevision: revision,
+  }, f.db.executor);
+  await setPay(true, 0);
+  const request = command();
+  let calls = 0;
+  const transport: Transport = async () => {
+    if (++calls === 1) return chat({ id: "period", name: "attendance_payroll_review", args: { startDate: "2026-10-01", endDate: "2026-10-02", language: "en" } });
+    if (stage === "settlement") await setPay(false, 1);
+    const decision = ownerDecision();
+    decision.summary = "Review the financial records for this period.";
+    decision.observations[0].evidenceIds = ["E2"]; decision.options[0].evidenceIds = ["E2"];
+    return chat({ id: "decision", name: "review_decision", args: decision });
+  };
+  const ask = () => advisorService(f.owner, f.db.executor, env, signal(), request, transport);
+  if (stage === "settlement") {
+    await expect(ask()).rejects.toThrow("conflict");
+    expect(await f.q("SELECT state,result FROM owner_advisor_requests WHERE kind='ask'")).toEqual([{ state: "failed", result: null }]);
+    expect(await f.q("SELECT history FROM owner_advisor_profiles")).toEqual([]);
+  } else {
+    const answer = parseAnswer(await ask()).answer;
+    expect(answer.sources.some(source => source.href === "/app/payroll")).toBe(true);
+    // An older build used the ordinary conversation to store the text of opted-in answers.
+    const older = [{role: "user", content: "Unrelated"}, {role: "assistant", content: "Review the schedule."},
+      {role: "user", content: request.message}, {role: "assistant", content: answer.text}];
+    await f.q("UPDATE owner_advisor_profiles SET history=$1::jsonb", [JSON.stringify(older)]);
+    await setPay(false, 1);
+    await expect(ask()).rejects.toThrow("conflict");
+    const snapshot = await advisorService(f.owner, f.db.executor, env, signal());
+    expect(snapshot).toMatchObject({ history: older.slice(0, 2) });
+    expect(await f.q("SELECT history FROM owner_advisor_profiles")).toEqual([{history: older}]);
+  }
+  expect(calls).toBe(2);
 });

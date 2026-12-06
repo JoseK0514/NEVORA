@@ -1,6 +1,8 @@
 import type { ValidationIssueCode } from './validate-shift';
 
 export type OpenShiftState = 'open' | 'filled' | 'expired' | 'withdrawn';
+export type ClaimVisibility = 'published' | 'draft' | 'pending';
+export class OpenShiftOwnerConfirmationError extends Error {}
 export type OpenShiftCommand =
   | { kind: 'post'; id: string; locationId: string; positionId: string; date: string; startTime: string; endTime: string }
   | { kind: 'claim'; id: string }
@@ -8,8 +10,8 @@ export type OpenShiftCommand =
 
 export type OpenShiftResult =
   | { state: 'posted' | 'withdrawn' | 'filled' | 'expired' | 'conflict' | 'outcome_unknown'; id: string }
-  | { state: 'claimed'; id: string; assignmentId: string; visibility: 'published' | 'draft' }
-  | { state: 'ineligible'; id: string; reason: ValidationIssueCode | 'SCHEDULE_ARCHIVED' | 'POSTING_TIME_CHANGED' }
+  | { state: 'claimed'; id: string; assignmentId: string; visibility: ClaimVisibility }
+  | { state: 'ineligible'; id: string; reason: ValidationIssueCode | 'SCHEDULE_ARCHIVED' | 'POSTING_TIME_CHANGED' | 'PUBLICATION_REVIEW_REQUIRED' }
   | { state: 'invalid' | 'forbidden' | 'unavailable' };
 
 export type OpenShiftView = {
@@ -22,6 +24,7 @@ export type OpenShiftView = {
   startTime: string;
   endTime: string;
   state: OpenShiftState;
+  pendingOwnerConfirmation?: boolean;
 };
 
 const idPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;

@@ -41,10 +41,12 @@ describe('first paint', () => {
   const editor = (version: number, lang: 'en' | 'es' = 'en', origin: 'person' | 'pins' = 'person') => renderToStaticMarkup(createElement(ClockerPinEditor, {employeeId: 'QA-1', name: 'Maria Rivera', initialVersion: version, action: rs.fn(), checkStatus: rs.fn(), lang, origin}));
   it('set: who it is for, two masked four-digit fields that are never password fields, and one filled Save', () => {
     const html = editor(0);
-    expect(html).toContain('Set a PIN for Maria Rivera'); expect(html).toContain('4 digits. Each person needs their own.');
+    expect(html).toContain('Set a PIN for Maria Rivera'); expect(html).toContain('Each person needs their own.'); expect(html).not.toContain('4 digits. Each');
+    // Phase 2 gate: the name is said by the heading (and the back link), not again under the title.
+    expect(html).not.toMatch(/<div class="q-hd"><h1[^>]*>Clocker PIN<\/h1><p>/);
     expect(html).not.toContain('type="password"'); expect(html.match(/type="text" inputMode="numeric" autoComplete="off"/g)).toHaveLength(2);
     expect(html.match(/<label class="ck-field__l" for="(new|confirm)-clocker-pin">/g)).toHaveLength(2);
-    expect(html.match(/b-btn b-btn--teal/g)).toHaveLength(1); expect(html).toMatch(/disabled="">Save PIN</);
+    expect(html.match(/b-btn b-btn--teal/g)).toHaveLength(1); expect(html).toMatch(/disabled=""><span class="b-busy">/); expect(html).toContain('class="b-busy__idle">Save PIN</span>');
   });
   it('reset says the old PIN stops working, and never shows it', () => {
     const html = editor(4);
@@ -89,6 +91,30 @@ describe('saving, driven through the form’s handlers', () => {
     rs.stubGlobal('FormData', FakeFormData); rs.stubGlobal('crypto', {randomUUID: () => '4a9c7ed1-9b42-4dc0-8847-324d7ade7832'});
   });
   afterEach(() => { hooks.on = false; rs.unstubAllGlobals(); });
+
+  it.each(['en', 'es'] as const)('shows three decorative saving dots only while the %s save is outstanding', async (language) => {
+    lang = language;
+    let finish!: (result: PinActionResult) => void;
+    action.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+    const nodes = draw();
+    const dots = () => all(tree).filter(node => node.props.className === 'b-save-dots');
+    expect(dots()).toHaveLength(0);
+    const form = nodes.find(node => node.type === 'form')!;
+    const event = {preventDefault() {}, currentTarget: {fields: {employeeId: 'QA-1', expectedVersion: '0', pin: '2468', confirmPin: '2468'}, reset}};
+    const saving = (form.props.onSubmit as (event: unknown) => Promise<void>)(event);
+    draw();
+    const save = all(tree).find(node => node.type === 'button' && node.props.type === 'submit')!;
+    expect(save.props['aria-busy']).toBe(true); expect(save.props.disabled).toBe(true);
+    expect(dots()).toHaveLength(1); expect(dots()[0].props['aria-hidden']).toBe('true');
+    expect(all(dots()[0]).filter(node => node.type === 'i')).toHaveLength(3);
+    expect(text(all(tree).find(node => node.props.role === 'status'))).toBe(language === 'en' ? 'Saving the PIN.' : 'Guardando el PIN.');
+    expect(words()).not.toContain('2468'); expect(reset).toHaveBeenCalledTimes(1);
+    await (form.props.onSubmit as (event: unknown) => Promise<void>)(event);
+    expect(action).toHaveBeenCalledTimes(1);
+    finish({ok: false, error: 'Try again'}); await saving; draw();
+    expect(dots()).toHaveLength(0);
+    expect(all(tree).find(node => node.type === 'button' && node.props.type === 'submit')?.props['aria-busy']).toBeUndefined();
+  });
 
   it('two different PINs send nothing: the one error style under the second field, which is cleared', async () => {
     draw(); hooks.refs[2] = {current: confirmField};
@@ -151,7 +177,7 @@ describe('saving, driven through the form’s handlers', () => {
     lang = 'es'; draw(); hooks.refs[2] = {current: confirmField};
     await submit('2468', '2469'); expect(words()).toContain('Los dos PIN no coinciden');
     hooks.states = []; hooks.refs = []; (action as unknown as {result: PinActionResult}).result = {ok: true, version: 1};
-    await submit('2468', '2468'); expect(words()).toContain('PIN creado para Maria Rivera. Dígaselo en persona.'); expect(englishIn(`<p>${words()}</p>`)).toEqual([]);
+    await submit('2468', '2468'); expect(words()).toContain('PIN creado para Maria Rivera. Díselo en persona.'); expect(englishIn(`<p>${words()}</p>`)).toEqual([]);
     hooks.states = []; hooks.refs = []; (action as unknown as {result: PinActionResult}).result = {ok: false, error: 'x', refresh: true};
     await submit('2468', '2468'); expect(words()).toContain('PIN sin confirmar'); expect(words()).toContain('Verificar si se guardó');
   });

@@ -130,6 +130,7 @@ function progress(value: unknown): WeeklyProgress {
     assignmentsPresent: count(value.assignmentsPresent), assignmentsTotal: count(value.assignmentsTotal), publishedAssignments: count(value.publishedAssignments),
     coverage: value.coverage === null ? null : measure(value.coverage) };
   if (result.assignmentsPresent > result.assignmentsTotal || result.publishedAssignments > result.assignmentsPresent) fail();
+  if (value.weekStart !== undefined) result.weekStart = weeklyMonday(value.weekStart) ? value.weekStart : fail();
   // Optional (Codex, Nov 16, 2026): coverage counts only the locations the reviewed comparison included. Older answers
   // without it stay readable. A changed scope always comes with the "changed" state.
   if (value.coverageScope !== undefined) {
@@ -193,24 +194,42 @@ export type WeeklyFailure = "invalid" | "forbidden" | "conflict" | "limit" | "di
 /** `uncertain`: the request may or may not have taken effect (dropped connection, 503 other than disabled, unreadable). */
 export type WeeklyOutcome = { kind: "result"; result: WeeklyResult; receivedAt: number } | { kind: WeeklyFailure } | { kind: "uncertain"; code: string };
 type Fetcher = (input: string, init: RequestInit) => Promise<Response>;
-export function createWeeklyClient(fetcher: Fetcher = (input, init) => fetch(input, init)) {
+/** Allow the server's 20 s budget plus transport overhead. A deadline is an
+ * unknown outcome, never proof that a command failed or permission for a new ID. */
+export const WEEKLY_REQUEST_DEADLINE_MS = 25000;
+export function createWeeklyClient(fetcher: Fetcher = (input, init) => fetch(input, init), deadlineMs = WEEKLY_REQUEST_DEADLINE_MS) {
   return async function send(command: WeeklyCommand, signal?: AbortSignal): Promise<WeeklyOutcome> {
-    const started = Date.now();
-    let response: Response;
-    try {
-      response = await fetcher(WEEKLY_ENDPOINT, { method: "POST", credentials: "same-origin", cache: "no-store", redirect: "error", signal,
-        headers: { [WEEKLY_HEADER]: "1", "content-type": "application/json" }, body: JSON.stringify(command) });
-    } catch { return { kind: "uncertain", code: "network" }; }
-    if (response.status === 401 || response.status === 403) return { kind: "forbidden" };
-    if (response.status === 400) return { kind: "invalid" };
-    if (response.status === 409) return { kind: "conflict" };
-    if (response.status === 429) return { kind: "limit" };
-    if (!response.ok) {
-      const body = await response.json().catch(() => null) as { code?: unknown } | null;
-      return body?.code === "disabled" ? { kind: "disabled" } : { kind: "uncertain", code: typeof body?.code === "string" ? body.code.slice(0, 40) : "unavailable" };
-    }
-    try { return { kind: "result", result: parseWeeklyResult(await response.json()), receivedAt: started }; }
-    catch { return { kind: "uncertain", code: "unreadable" }; }
+    if (signal?.aborted) return { kind: "uncertain", code: "cancelled" };
+    const started = Date.now(), controller = new AbortController();
+    let timedOut = false;
+    const cancel = () => controller.abort();
+    signal?.addEventListener("abort", cancel, { once: true });
+    const timer = setTimeout(() => { timedOut = true; controller.abort(); }, deadlineMs);
+    let aborted: () => void = () => {};
+    const cancelled = new Promise<WeeklyOutcome>(resolve => {
+      aborted = () => resolve({ kind: "uncertain", code: timedOut ? "timeout" : "cancelled" });
+      controller.signal.addEventListener("abort", aborted, { once: true });
+    });
+    const request = async (): Promise<WeeklyOutcome> => {
+      let response: Response;
+      try {
+        response = await fetcher(WEEKLY_ENDPOINT, { method: "POST", credentials: "same-origin", cache: "no-store", redirect: "error", signal: controller.signal,
+          headers: { [WEEKLY_HEADER]: "1", "content-type": "application/json" }, body: JSON.stringify(command) });
+      } catch { return { kind: "uncertain", code: "network" }; }
+      if (response.status === 401 || response.status === 403) return { kind: "forbidden" };
+      if (response.status === 400) return { kind: "invalid" };
+      if (response.status === 409) return { kind: "conflict" };
+      if (response.status === 429) return { kind: "limit" };
+      if (!response.ok) {
+        const body = await response.json().catch(() => null) as { code?: unknown } | null;
+        return body?.code === "disabled" ? { kind: "disabled" } : { kind: "uncertain", code: typeof body?.code === "string" ? body.code.slice(0, 40) : "unavailable" };
+      }
+      try { return { kind: "result", result: parseWeeklyResult(await response.json()), receivedAt: started }; }
+      catch { return { kind: "uncertain", code: "unreadable" }; }
+    };
+    // Race the complete response, including JSON, even if an adapter ignores abort.
+    try { return await Promise.race([cancelled, request()]); }
+    finally { clearTimeout(timer); signal?.removeEventListener("abort", cancel); controller.signal.removeEventListener("abort", aborted); }
   };
 }
 export type WeeklySend = ReturnType<typeof createWeeklyClient>;

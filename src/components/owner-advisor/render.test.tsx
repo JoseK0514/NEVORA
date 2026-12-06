@@ -1,5 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { renderToStaticMarkup } from "react-dom/server";
+import { PresentationProvider } from "@/components/presentation-context";
+import { ALL_MODULES_ON, DEFAULT_MODULES } from "@/lib/workspace-presentation/modules";
 import { AdvisorScreen } from "./advisor";
 import { initialView } from "./controller";
 import { parseSnapshot } from "./public-response";
@@ -29,12 +31,24 @@ const snapshot = parseSnapshot({
   observedAt: "2026-10-22T12:00:00Z",
   validForMs: 15000,
 });
+it("puts the Owner's question ahead of optional tools and a long conversation", () => {
+  const html = renderToStaticMarkup(<AdvisorScreen tools={{ weekly: true, knowledge: true, business: true }}
+    view={{ ...initialView, loading: false, snapshot }} actions={actions} />);
+  const question = html.indexOf('id="oa-question"');
+  expect(question).toBeGreaterThan(0);
+  for (const later of ['id="oa-briefing"', 'class="oa-tools"', 'id="oa-priorities"']) {
+    expect(html.indexOf(later)).toBeGreaterThan(question);
+  }
+  expect(html).toContain('<summary>Tools and saved work</summary>');
+  expect(html).not.toMatch(/<details[^>]*id="oa-extra"[^>]* open/);
+  expect(html).not.toMatch(/<details[^>]*class="oa-fold oa-history"[^>]* open/);
+});
 it("offers both explicit workflows without a provider and renders server-owned exact proposals", () => {
   const html = renderToStaticMarkup(<AdvisorScreen tools={{ weekly: true, knowledge: true, business: true }} view={{ ...initialView, loading: false, snapshot, answer: {
     text: "Prepared options", sources: [], proposals: [{ employeeName: "Fictional Ana", locationId: "L1", locationName: "North", date: "2026-10-22", startTime: "08:00", endTime: "12:00", positionName: "Barista", isDesignatedLead: false, scheduledHours: 12, targetHours: 20, publication: "DRAFT", review: "abc123" }],
   } }} actions={actions} />);
   expect(html).toContain("Prepare coverage options");
-  expect(html).toContain("Review attendance and payroll");
+  expect(html).toContain(">Review attendance<");
   expect(html).toContain("Fictional Ana");
   expect(html).toContain('/app/schedule/new?review=abc123');
   expect(html).toContain("Draft assignment");
@@ -62,6 +76,7 @@ it("renders disconnected disabled Ask, escaped historical text and labeled edita
     />,
   );
   expect(html).toContain("Answers to typed questions are off");
+  expect(html).not.toContain("Starter questions");
   expect(html).toContain("They need an AI service that you approve. The checks on this page work without it.");
   expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Ask</);
   expect(html).toContain("&lt;script&gt;bad&lt;/script&gt;");
@@ -188,9 +203,59 @@ describe("a business citation in an answer", async () => {
   });
   it("renders the card in Spanish with no English label", () => {
     const html = open([uiEvidence("SALES"), uiEvidence("SALES", { state: "unavailable", reason: "MISSING_MAP", sales: null, queryHash: "7".repeat(64) })], later, "es");
-    for (const text of ["Ventas netas", "Ingresos netos", "no es ganancia", "Todos los locales", "Solo este registro", "Verificado antes. Pregunte de nuevo para cifras vigentes", "Abrir registro",
+    for (const text of ["Ventas netas", "Ingresos netos", "no es ganancia", "Todas las localidades", "Solo este registro", "Verificado antes. Pregunta de nuevo para ver cifras vigentes", "Abrir registro",
       "Abrir como texto sin formato", "Cifras no disponibles. Los registros principales no están configurados.", 'aria-label="Cerrar"', "9–15 nov 2026"]) expect(html, text).toContain(text);
     const text = html.replace(/<time[^>]*>[^<]*<\/time>/g, " ").replace(/<[^>]+>/g, " ").replace(/Square sales — Owner import \(USD\)|Square sales|Observed/g, " ");
     for (const word of ["Net sales", "Collected", "Refunds", "Fees", "Net receipts", "Tax recorded", "Locations", "Counts", "Checked", "Open record", "Record", "Figures", "not profit", "Sales"]) expect(text, word).not.toContain(word);
+  });
+});
+
+// ---------- Spanish (G98 signed-in Spanish, Nov 23, 2026) ----------
+describe("the page in Spanish", async () => {
+  const { AdvisorLangProvider } = await import("./lang");
+  const strip = (html: string) => html.replace(/<time[^>]*>[^<]*<\/time>/g, " ").replace(/<[^>]+>/g, " ");
+  it("speaks Spanish from the language provider: tools, briefing, checks, conversation and priorities", () => {
+    const html = renderToStaticMarkup(<AdvisorLangProvider lang="es"><AdvisorScreen tools={{ weekly: true, knowledge: true, business: true }} view={{ ...initialView, loading: false, snapshot, answer: {
+      text: "Prepared options", sources: [], proposals: [{ employeeName: "Fictional Ana", locationId: "L1", locationName: "North", date: "2026-10-22", startTime: "08:00", endTime: "12:00", positionName: null, isDesignatedLead: true, scheduledHours: 12, targetHours: null, publication: "DRAFT", review: "abc123" }],
+    } }} actions={actions} /></AdvisorLangProvider>);
+    for (const text of ["Plan semanal", "Conocimiento de la empresa", "Registros del negocio", "Resumen en vivo", "Actualizar historial", "Prepara tu próximo paso", "Preparar opciones de cobertura",
+      ">Revisar asistencia<", "Idioma de la revisión", '<option value="es" selected="">Español</option>', "Las respuestas a preguntas escritas están desactivadas", "Conversación anterior",
+      "Tu pregunta", "0/2000 caracteres", ">Preguntar<", "Prioridades del dueño", "Guardar prioridades",
+      "Propuestas de cobertura", "jue, 22 oct", "Personal", "Líder de turno", "meta: sin definir", "Asignación en borrador", "Revisar el reemplazo exacto",
+      "El resumen operativo actual no está disponible."]) expect(html, text).toContain(text);
+    const text = strip(html);
+    for (const word of ["Weekly plan", "Company knowledge", "Business records", "Live briefing", "Refresh history", "Prepare coverage options", "Starter questions", "Your question",
+      "characters", "Owner priorities", "Save priorities", "Coverage proposals", "Staffing", "Shift lead", "Draft assignment", "Observed", " AM", " PM"]) expect(text, word).not.toContain(word);
+    expect(html).toMatch(/8:00\u00a0a\.\u00a0m\.\s–\s12:00\u00a0p\.\u00a0m\./);
+    expect(html).toContain("Prepared options");   // the answer itself is shown as it came
+  });
+  it("offers Spanish starters when the owner can send the question", () => {
+    const html = renderToStaticMarkup(<AdvisorScreen lang="es" tools={{ weekly: false, knowledge: false, business: false }}
+      view={{ ...initialView, loading: false, snapshot: { ...snapshot, connection: "available" } }} actions={actions} />);
+    expect(html).toContain("Preguntas para empezar");
+    expect(html).toContain("¿Qué necesita mi atención hoy?");
+  });
+  it("lets the lang prop win over the provider, and says loading in Spanish", () => {
+    expect(renderToStaticMarkup(<AdvisorScreen lang="es" tools={{ weekly: true, knowledge: true, business: true }} view={initialView} actions={actions} />)).toContain("Cargando tu resumen y la conversación…");
+    const english = renderToStaticMarkup(<AdvisorLangProvider lang="es"><AdvisorScreen lang="en" tools={{ weekly: true, knowledge: true, business: true }} view={initialView} actions={actions} /></AdvisorLangProvider>);
+    expect(english).toContain("Loading your briefing and conversation…");
+  });
+  it("keeps a period review in its own language: an English review on a Spanish page, a Spanish one with tú and localidad", () => {
+    const period = (language: "en" | "es") => ({ startDate: "2026-10-01", endDate: "2026-10-07", language, observedAt: "2026-10-22T12:00:00Z", readiness: "unverified" as const, partial: false,
+      attendance: { state: "ready" as const, total: 1, employees: [{ name: "Fictional Luis", state: "NEEDS_REVIEW", revision: 2, locations: [], issues: ["no_records", "missing_shift_disposition"], historical: false }] },
+      payroll: { state: "ready" as const, runs: [{ id: "r1", revision: 1, startDate: "2026-10-01", endDate: "2026-10-07", status: "BLOCKED", ruleRevision: null, superseded: false, coverageComplete: false, codes: ["SETTINGS_REQUIRED"] }] } });
+    const render = (language: "en" | "es", payEnabled = true) => renderToStaticMarkup(<PresentationProvider modules={payEnabled ? ALL_MODULES_ON : DEFAULT_MODULES}><AdvisorScreen lang="es" tools={{ weekly: true, knowledge: true, business: true, payroll: true }}
+      view={{ ...initialView, snapshot, answer: { text: "x", sources: [{ label: "Payroll", href: "/app/payroll", observedAt: "2026-10-22T12:00:00Z" }], periodReview: period(language) } }} actions={actions} /></PresentationProvider>);
+    const off = render("es", false);
+    expect(off).toContain("Fictional Luis");
+    expect(off).toContain("Un turno publicado necesita una revisión de horas.");
+    expect(off).not.toMatch(/nómina|payroll|Bloqueado/i);
+    const es = render("es");
+    for (const text of ["Excepciones del período", "1–7 oct", "Sin localidad registrada en el período", "Necesita revisión", "revisa la población del período", "Estado registrado: Bloqueado",
+      "La cobertura de localidades está incompleta.", "Revisa las correcciones", "No se infieren ponches", "Visto"]) expect(es, text).toContain(text);
+    for (const word of ["Revise ", "ubicación", "NEEDS_REVIEW", "BLOCKED"]) expect(strip(es), word).not.toContain(word);
+    const en = render("en");
+    for (const text of ['lang="en"', "Period exceptions", "No recorded location in the period", "Needs review", "Recorded status: Blocked", "Location coverage is incomplete."]) expect(en, text).toContain(text);
+    expect(en).toMatch(/Oct\s1–7/);
   });
 });

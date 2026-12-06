@@ -22,7 +22,7 @@ it('renders actual recovery routes with current sessions, bounded status reads a
    if(!ownership?.closed)throw Error('Owned recovery app closure unverified');
   });
   defer(()=>app.close());
-  await seedOwnedApp(app.database.executor);
+  await seedOwnedApp(app.database.executor,{payToolsEnabled:true});
   await app.database.executor.query({text:"INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id) VALUES('QA-RECOVERY-EMP','Fictional','Employee','555-0123','EMPLOYEE','loc-1')",values:[]});
   await app.database.executor.query({text:'INSERT INTO employee_credentials(employee_id,password_hash,must_change_password) VALUES($1,$2,false)',values:['QA-RECOVERY-EMP',await hashPassword(TEST_PASSWORD)]});
   const origin=app.url.replace('127.0.0.1','localhost');

@@ -3,6 +3,18 @@ import {parseRosterTable} from './roster';
 
 const defaults={primaryLocationId:'cafe',eligibleLocationIds:['cafe'],positionIds:['barista']};
 const header='id,firstName,lastName,phone,email';
+it.each([
+ ['Empleado','EMPLOYEE'],['Líder','LEAD'],['Gerente','MANAGER'],
+])('imports the Spanish role printed in the roster instructions: %s', (input,role)=>{
+ const result=parseRosterTable({format:'csv',text:'ID empleado,Nombre,Apellido,Teléfono,Rol de acceso\nE1,Ana,Pérez,7875550101,'+input,defaults:{...defaults,initialManagerScope:{mode:'LOCATIONS',locationIds:['cafe']}}});
+ expect(result.state).toBe('ready');
+ if(result.state==='ready')expect(result.rows[0].person?.employee.role).toBe(role);
+});
+it.each([['Gerente','MANAGER_SCOPE_REQUIRED'],['Dueño','OWNER_NOT_IMPORTABLE'],['Supervisor','INVALID_ROLE']])('keeps the same access checks for %s', (input,code)=>{
+ const result=parseRosterTable({format:'csv',text:header+',role\nE1,Ana,Pérez,7875550101,,'+input,defaults});
+ expect(result.state).toBe('ready');
+ if(result.state==='ready'){expect(result.rows[0].person).toBeNull();expect(result.rows[0].fieldErrors.map(issue=>issue.code)).toContain(code);}
+});
 describe('reviewing a roster before creating people',()=>{
  it('reads quoted CSV, keeps Spanish names and applies explicitly chosen assignments',()=>{
   const r=parseRosterTable({format:'csv',text:'\ufeff'+header+'\r\nemp-01,"Ana, María",Pérez,787-555-0101,ana@example.invalid\r\n',defaults});

@@ -1,4 +1,5 @@
 "use client";
+import { useViewLang } from "@/components/owner-b/use-owner-lang";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CalendarXIcon } from "@phosphor-icons/react/dist/ssr/CalendarX";
@@ -15,6 +16,7 @@ import {
   versionInEffect, versionsAhead, waitingRequests, workplaceWeek, type PlanProblem, type WeekPlan,
 } from "@/lib/scheduling/restrictions-week";
 import { dayText, instantText, restrictionsCopy, type RestrictionsCopy, type RestrictionsLang } from "./copy";
+import { revealFeedback } from "@/lib/reveal-feedback";
 import { WeekEditor, WeekView } from "./week";
 import { DiscardDialog } from "@/components/kit/discard-dialog";
 import { useDiscardGuard } from "@/components/kit/use-discard-guard";
@@ -31,6 +33,7 @@ type Kit = "corp" | "b";
 type Load = { state: "loading" } | { state: "ready"; snapshot: RestrictionsSnapshot } | { state: "failed" | "offline" | "signed_out" | "access" | "denied" };
 type Step = "view" | "edit" | "review";
 type Draft = { kind: "SET" | "REQUEST"; plan: WeekPlan; week: string; note: string };
+type RevisionedDraft = Draft & { expectedRevision: number };
 type Deciding = { requestId: string; decision: "APPROVE" | "DENY"; week: string; note: string };
 type Custody = { command: RestrictionsCommand; status: "sending" | "unknown" | "checking" | "not_saved" | "still_unknown" | "unsent" };
 type Issue = { kind: "conflict"; decision: boolean } | { kind: "locked"; asked: string; next: string | null; decision: boolean } | { kind: "invalid" | "capacity" | "denied" };
@@ -41,6 +44,8 @@ export type RestrictionsScreenProps = {
   name: string; firstName: string;
   /** Where the page's back link goes: the person's page (its label is their first name) or Availability. */
   backHref: string;
+  /** Present only when the Owner opened a waiting request from the company list. */
+  reviewQueueLabel?: string;
   /** Management only: where the hours the person entered are shown, and whether this is an Owner's record. */
   availabilityHref?: string; ownerRecord?: boolean;
   lang?: RestrictionsLang; client?: RestrictionsClient; now?: Date;
@@ -80,13 +85,17 @@ function Skeleton({ kit, t }: { kit: Kit; t: RestrictionsCopy }) {
 }
 
 export function RestrictionsScreen(props: RestrictionsScreenProps) {
-  const { scope, employeeId, actorId, view, timeZone, name, firstName, backHref, availabilityHref, ownerRecord, lang = "en", initial } = props;
+  const { scope, employeeId, actorId, view, timeZone, name, firstName, backHref, availabilityHref, ownerRecord, lang: langProp, initial } = props;
+  const lang = useViewLang(langProp);
   const t = restrictionsCopy(lang), kit: Kit = scope === "employee" ? "b" : "corp", management = scope === "management";
-  const back = { href: backHref, label: management ? firstName : t.backAvailability };
+  const back = { href: backHref, label: management ? props.reviewQueueLabel ?? firstName : t.backAvailability };
   const client = useMemo(() => props.client ?? createRestrictionsClient({ scope, actorId, view }), [props.client, scope, actorId, view]);
   const [load, setLoad] = useState<Load>(initial?.load ?? { state: "loading" });
   const [step, setStep] = useState<Step>(initial?.step ?? "view");
-  const [draft, setDraft] = useState<Draft | null>(initial?.draft ?? null);
+  const [draft, setDraft] = useState<RevisionedDraft | null>(() => {
+    if (!initial?.draft || initial.load?.state !== "ready") return null;
+    return { ...initial.draft, expectedRevision: initial.load.snapshot.document.revision };
+  });
   const [deciding, setDeciding] = useState<Deciding | null>(initial?.deciding ?? null);
   const [custody, setCustody] = useState<Custody | null>(initial?.custody ?? null);
   const [issue, setIssue] = useState<Issue | null>(initial?.issue ?? null);
@@ -144,6 +153,11 @@ export function RestrictionsScreen(props: RestrictionsScreenProps) {
     card?.focus({ preventScroll: true });
   }, [trouble]);
 
+  const receiptTitle = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (landed && props.reviewQueueLabel && receiptTitle.current) revealFeedback(receiptTitle.current);
+  }, [landed, props.reviewQueueLabel]);
+
   const snapshot = load.state === "ready" ? load.snapshot : null;
   const document_ = snapshot?.document ?? null;
   const latest = document_?.versions.at(-1) ?? null;
@@ -153,11 +167,11 @@ export function RestrictionsScreen(props: RestrictionsScreenProps) {
     setLoad(old => ({ state: "ready", snapshot: { document: outcome.snapshot.document, legacyUnconfirmed: outcome.snapshot.legacyUnconfirmed, earliestWeek: old.state === "ready" ? old.snapshot.earliestWeek : week } }));
     setStep("view");
     const message = command.kind === "DECIDE" ? (command.decision === "APPROVE" ? t.approvedToast : t.declinedToast) : command.kind === "SET" ? t.savedToast : t.sentToast;
-    setSaid(checked ? `${t.confirmedSaved} ${message}` : message);
+    if (!props.reviewQueueLabel) setSaid(checked ? `${t.confirmedSaved} ${message}` : message);
     setLanded({ title: message, checked });
     // The first Monday a next version may start moved with this save: read it again rather than work it out here.
     await reload();
-  }, [reload, t, week]);
+  }, [reload, t, week, props.reviewQueueLabel]);
 
   const settle = useCallback(async (command: RestrictionsCommand, outcome: CommandOutcome) => {
     const decision = command.kind === "DECIDE";
@@ -208,7 +222,7 @@ export function RestrictionsScreen(props: RestrictionsScreenProps) {
   const startEdit = (plan?: WeekPlan) => {
     if (!snapshot) return;
     setIssue(null); setProblems([]); setDeciding(null);
-    const fresh: Draft = { kind: management ? "SET" : "REQUEST", plan: plan ?? (latest ? planFromUnavailable(latest.unavailable) : openPlan()), week: snapshot.earliestWeek, note: "" };
+    const fresh: RevisionedDraft = { kind: management ? "SET" : "REQUEST", expectedRevision: snapshot.document.revision, plan: plan ?? (latest ? planFromUnavailable(latest.unavailable) : openPlan()), week: snapshot.earliestWeek, note: "" };
     setDraftStart(JSON.stringify(fresh));
     setDraft(fresh);
     setLanded(null); setStep("edit");
@@ -222,7 +236,9 @@ export function RestrictionsScreen(props: RestrictionsScreenProps) {
   };
   const confirmDraft = () => {
     if (!draft || !snapshot || custody) return;
-    void send({ kind: draft.kind, operationId: newOperationId(), expectedRevision: snapshot.document.revision, effectiveWeek: firstAdmissible(draft.week, snapshot.earliestWeek), unavailable: unavailableFromPlan(draft.plan),
+    // A management edit replaces the whole agreed week. Reconnecting must not grant an old plan a newer revision.
+    const expectedRevision = draft.kind === "SET" ? draft.expectedRevision : snapshot.document.revision;
+    void send({ kind: draft.kind, operationId: newOperationId(), expectedRevision, effectiveWeek: firstAdmissible(draft.week, snapshot.earliestWeek), unavailable: unavailableFromPlan(draft.plan),
       reason: cleanNote(draft.note) || (draft.kind === "SET" ? t.defaultReasonSet : t.defaultReasonRequest) });
   };
   const confirmDecision = () => {
@@ -258,7 +274,7 @@ export function RestrictionsScreen(props: RestrictionsScreenProps) {
         action={{ label: status === "checking" ? t.checking : t.checkNow, onClick: () => void check(), busy: status === "checking" }} />;
   } else if (issue) {
     attention = issue.kind === "conflict" ? <BState alert kind="paused" icon={<WarningIcon weight="bold" />} title={t.conflictTitle} line={issue.decision ? t.conflictDecisionBody : t.conflictBody}>
-        <span className="rs-acts">{!issue.decision && draft ? <Act kind="ghost" onClick={() => { if (snapshot) setDraft({ ...draft, week: firstAdmissible(draft.week, snapshot.earliestWeek) }); setIssue(null); setStep("edit"); }}>{t.reviewAgain}</Act> : null}
+        <span className="rs-acts">{!issue.decision && draft ? <Act kind="ghost" onClick={() => { if (snapshot) setDraft({ ...draft, expectedRevision: snapshot.document.revision, week: firstAdmissible(draft.week, snapshot.earliestWeek) }); setIssue(null); setStep("edit"); }}>{t.reviewAgain}</Act> : null}
           <Act kind="text" onClick={() => { setIssue(null); if (!issue.decision) setDraft(null); }}>{!issue.decision && draft ? t.discard : t.close}</Act></span></BState>
       : issue.kind === "locked" ? <BState alert kind="paused" icon={<CalendarXIcon weight="bold" />} title={t.lockedTitle} line={issue.next ? t.lockedBody(dayText(issue.asked, t), dayText(issue.next, t)) : t.lockedBodyUnknown(dayText(issue.asked, t))}>
         <span className="rs-acts">{issue.next && !issue.decision && draft ? <Act kind="ghost" onClick={() => { setDraft({ ...draft, week: issue.next as string }); setIssue(null); setStep("review"); }}>{t.useWeek(dayText(issue.next, t))}</Act> : null}
@@ -266,7 +282,7 @@ export function RestrictionsScreen(props: RestrictionsScreenProps) {
       : issue.kind === "denied" ? <BState alert kind="locked" title={t.deniedCommandTitle} line={t.deniedCommandBody}><span className="rs-acts"><Act kind="text" onClick={() => setIssue(null)}>{t.close}</Act></span></BState>
       : <BState alert kind="failed" title={issue.kind === "capacity" ? t.capacityTitle : t.invalidTitle} line={issue.kind === "capacity" ? t.capacityBody : t.invalidBody}><span className="rs-acts"><Act kind="text" onClick={() => setIssue(null)}>{t.close}</Act></span></BState>;
   }
-  const landedCard = landed && !attention ? <div className="rs-landed"><Card kit={kit} label={landed.title}><BState silent kind="done" title={landed.title}>
+  const landedCard = landed && !attention ? <div className="rs-landed"><Card kit={kit} label={landed.title}><BState silent kind="done" title={landed.title} heading={!!props.reviewQueueLabel} titleRef={props.reviewQueueLabel ? receiptTitle : undefined}>
     {landed.checked ? <p className="b-done__fact">{t.confirmedSaved}</p> : null}</BState></Card></div> : null;
   const attentionCard = attention ? <div className="rs-issue" ref={issueRef} tabIndex={-1}><Card kit={kit} label={t.unknownTitle}>{attention}</Card></div> : null;
 
@@ -276,8 +292,8 @@ export function RestrictionsScreen(props: RestrictionsScreenProps) {
   else if (load.state !== "ready") {
     const state = load.state;
     body = <div className="rs-state"><Card kit={kit} label={title}>{
-      state === "offline" ? <BState alert kind="offline" title={t.offlineTitle} line={t.offlineBody} action={{ label: t.tryAgain, onClick: () => { setLoad({ state: "loading" }); void reload(); } }} />
-      : state === "failed" ? <BState alert kind="failed" title={t.failedTitle} line={t.failedBody} action={{ label: t.tryAgain, onClick: () => { setLoad({ state: "loading" }); void reload(); } }} />
+      state === "offline" ? <BState alert kind="offline" title={t.offlineTitle} line={t.offlineBody} action={{ retry: true, label: t.tryAgain, onClick: () => reload() }} />
+      : state === "failed" ? <BState alert kind="failed" title={t.failedTitle} line={t.failedBody} action={{ retry: true, label: t.tryAgain, onClick: () => reload() }} />
       : state === "signed_out" ? <BState alert kind="locked" title={t.signedOutTitle} line={t.signedOutBody} action={{ label: t.signIn, href: "/login" }} />
       : state === "access" ? <BState alert kind="locked" title={t.accessTitle} line={t.accessBody} action={{ label: t.reload, onClick: () => window.location.reload() }} />
       : management ? <BState kind="locked" title={ownerRecord ? t.deniedOwnerTitle : t.deniedLocationsTitle} line={ownerRecord ? t.deniedOwnerBody : t.deniedLocationsBody(firstName)} action={{ label: t.backToPerson(firstName), href: back.href }} />
@@ -309,6 +325,9 @@ export function RestrictionsScreen(props: RestrictionsScreenProps) {
   } else if (step === "review" && draft) {
     const unavailable = unavailableFromPlan(draft.plan), date = dayText(draftWeek, t);
     const changed = latest ? changedDays(latest.unavailable, unavailable) : [], dayNames = changed.map(day => t.days[day]);
+    const comparisonNote = latest && latest.effectiveWeek > week
+      ? t.comparedWith(dayText(latest.effectiveWeek, t))
+      : management ? t.reviewUntil : null;
     const open = unavailable.length === 0;
     const sentence = !management ? t.reviewRequest(date) : open ? t.reviewOpen(firstName, date) : !latest ? t.reviewFirst(firstName, date) : changed.length ? t.reviewChange(firstName, date, dayNames) : t.reviewSame(date);
     const sending = custody?.status === "sending";
@@ -318,7 +337,7 @@ export function RestrictionsScreen(props: RestrictionsScreenProps) {
         <div className="rs-review">
           <p className="rs-review__p">{sentence}</p>
           {!management && latest && changed.length ? <p className="rs-review__p rs-review__p--2">{t.reviewRequestDays(dayNames)}</p> : null}
-          {management ? <p className="rs-review__p rs-review__p--2">{t.reviewUntil}</p> : null}
+          {comparisonNote ? <p className="rs-review__p rs-review__p--2">{comparisonNote}</p> : null}
         </div>
         <WeekView allowed={planAllowed(draft.plan)} changed={latest ? changed : undefined} t={t} label={weekLabel} />
         {cleanNote(draft.note) ? <p className="rs-note rs-note--in">{t.note(cleanNote(draft.note))}</p> : null}
@@ -332,19 +351,28 @@ export function RestrictionsScreen(props: RestrictionsScreenProps) {
     const waiting = waitingRequests(document_!), decided = decidedRequests(document_!).slice(0, 5);
     const mainKind: ActKind = attention || deciding ? "ghost" : "teal";
     const requestRow = (request: RestrictionRequest) => {
-      const changed = latest ? changedDays(latest.unavailable, request.unavailable) : [];
-      const asked = instantText(request.requestedAt, timeZone, t), open = request.unavailable.length === 0;
-      const what = open ? t.asksOpen : !latest ? null : changed.length ? t.daysChange(changed.length) : t.noDaysChange;
       const mine = deciding?.requestId === request.id ? deciding : null;
+      const comparisonWeek = mine?.decision === "APPROVE" ? mine.week : request.effectiveWeek;
+      const baseline = versionInEffect(document_!.versions, comparisonWeek);
+      const baselineDate = baseline && baseline.id !== current?.id ? dayText(baseline.effectiveWeek, t) : null;
+      const changed = baseline ? changedDays(baseline.unavailable, request.unavailable) : [];
+      const asked = instantText(request.requestedAt, timeZone, t), open = request.unavailable.length === 0;
+      let what = null;
+      if (open) what = t.asksOpen;
+      else if (changed.length) what = t.daysChange(changed.length);
+      else if (baseline) what = baselineDate ? t.sameAsStarting(baselineDate) : t.noDaysChange;
       const offered = firstAdmissible(request.effectiveWeek, snapshot!.earliestWeek);
       const mondays = admissibleMondays(snapshot!.earliestWeek);
       const sending = custody?.status === "sending" && custody.command.kind === "DECIDE" && custody.command.requestId === request.id;
       return <li key={request.id} className="rs-req">
         <div className="rs-req__h"><span className="rs-req__t">{management ? t.askedOn(asked) : t.sentOn(asked)}</span><BChip tone="amber">{t.waiting}</BChip></div>
-        <p className="rs-req__s">{[t.forWeek(dayText(request.effectiveWeek, t)), what].filter(Boolean).join(" · ")}</p>
+        <p className="rs-req__s">{[t.forWeek(dayText(comparisonWeek, t)), what].filter(Boolean).join(" · ")}</p>
         {noteLine(request.reason)}
-        {latest && changed.length ? <><WeekView allowed={allowedByDay(request.unavailable)} changed={changed} before={allowedByDay(latest.unavailable)} only t={t} label={weekLabel} /><p className="rs-req__w rs-req__w--same">{t.otherDaysSame}</p></>
-          : open && latest ? null : <WeekView allowed={allowedByDay(request.unavailable)} t={t} label={weekLabel} />}
+        {baseline && changed.length ? <>
+          {baselineDate ? <p className="rs-req__w">{t.comparedWith(baselineDate)}</p> : null}
+          <WeekView allowed={allowedByDay(request.unavailable)} changed={changed} before={{ hours: allowedByDay(baseline.unavailable), label: baselineDate ? t.agreedTimes : t.nowIs }} only t={t} label={weekLabel} />
+          <p className="rs-req__w rs-req__w--same">{t.otherDaysSame}</p></>
+          : open && baseline ? null : <WeekView allowed={allowedByDay(request.unavailable)} t={t} label={weekLabel} />}
         {!management ? <p className="rs-req__w">{t.waitingEmployee}</p> : mine ? <div className="rs-decide" role="group" aria-labelledby={`rs-decide-${request.id}`}>
           <p className="rs-decide__t" id={`rs-decide-${request.id}`} tabIndex={-1}>{mine.decision === "APPROVE" ? t.decideApproveTitle : t.decideDeclineTitle}</p>
           <div className="rs-fields">
@@ -366,9 +394,11 @@ export function RestrictionsScreen(props: RestrictionsScreenProps) {
     // Phase 8 (review C, row 7): an Employee's note on the agreement is that card's footer, on its text edge (EM-018).
     const separateNote = management ? null : <p className="eb-cardnote rs-separate">{t.separateEmployee}</p>;
     const main = <div className="rs-main"><Act kind={mainKind} id="rs-main-action" disabled={busy} onClick={() => startEdit()}>{management ? t.changeAgreement : latest ? t.askChange : t.askFirst}</Act></div>;
+    const waitingCard = waiting.length ? <Card kit={kit} id="rs-requests" title={management ? t.requestsManagement : t.requestsEmployee}><ul className="rs-reqs">{waiting.map(requestRow)}</ul></Card> : null;
     body = <>
       {attentionCard}
       {landedCard}
+      {props.reviewQueueLabel ? waitingCard : null}
       {snapshot!.legacyUnconfirmed ? (management
         // Phase 8 (a.md #23, b.md #31): the heading says the state ("Not confirmed yet"), so no chip says it again.
         // Premium pass FA (fin A #13, B #3): the state is the kit's "not confirmed" note (amber, the Question glyph, its
@@ -382,7 +412,7 @@ export function RestrictionsScreen(props: RestrictionsScreenProps) {
             </BCallout>
             <div className="rs-legacy__acts">
               <Act kind={mainKind} id="rs-main-action" disabled={busy} onClick={() => startEdit(openPlan())}>{t.legacySet}</Act>
-              <Act kind="quiet" disabled={busy} onClick={() => { if (!snapshot) return; setIssue(null); setProblems([]); setDraft({ kind: "SET", plan: openPlan(), week: snapshot.earliestWeek, note: "" }); setStep("review"); }}>{t.legacyOpen}</Act>
+              <Act kind="quiet" disabled={busy} onClick={() => { if (!snapshot) return; setIssue(null); setProblems([]); setDraft({ kind: "SET", expectedRevision: snapshot.document.revision, plan: openPlan(), week: snapshot.earliestWeek, note: "" }); setStep("review"); }}>{t.legacyOpen}</Act>
             </div>
           </div>
         </Card>
@@ -402,7 +432,7 @@ export function RestrictionsScreen(props: RestrictionsScreenProps) {
         : <Card kit={kit} id="rs-now" title={t.notYetTitle}>
           <div className="rs-legacy"><p className="rs-legacy__p">{t.notYetBody(dayText(ahead[0]?.effectiveWeek ?? week, t))}</p></div>{main}{separateNote}
         </Card>}
-      {waiting.length ? <Card kit={kit} id="rs-requests" title={management ? t.requestsManagement : t.requestsEmployee}><ul className="rs-reqs">{waiting.map(requestRow)}</ul></Card> : null}
+      {!props.reviewQueueLabel ? waitingCard : null}
       {ahead.length ? <Card kit={kit} id="rs-later" title={t.later}><ul className="rs-reqs">{ahead.map((version, index) => { const prior = index ? ahead[index - 1] : current; return <li key={version.id} className="rs-req">
         <div className="rs-req__h"><span className="rs-req__t">{t.starts(dayText(version.effectiveWeek, t))}</span></div>
         {version.unavailable.length === 0 ? <p className="rs-req__s">{management ? t.unrestrictedManagement(firstName) : t.unrestrictedEmployee}</p>
@@ -421,7 +451,9 @@ export function RestrictionsScreen(props: RestrictionsScreenProps) {
       })}</ul></Card> : null}
       {/* Phase 8 (review C, row 7): for an Employee the note is the agreement card's footer (above); the management
         * screens keep their note under the cards. */}
-      {management ? <BNote>{t.separateManagement}</BNote> : null}
+      {/* Phase 2 gate (Nov 23): the "Not confirmed yet" note already says the schedule follows their Availability, so the
+        * separate note is left out there, as it is on the Employee's empty state. */}
+      {management && !snapshot!.legacyUnconfirmed ? <BNote>{t.separateManagement}</BNote> : null}
     </>;
   }
 

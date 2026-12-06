@@ -6,9 +6,11 @@ import {readFile,readdir} from 'node:fs/promises';
 import {join} from 'node:path';
 import {Client} from 'pg';
 import {calendarAuthority,manageEmployeeCalendarSubscription,readCalendarFeed} from '../../lib/calendar/service.server';
+import {serializeCalendar} from '../../lib/calendar/ical';
 import {publishScheduleWithRevision} from '../../lib/data/publication-revisions';
 import {commitPublishedWeekChange} from '../../lib/data/notification-transactions';
-import {businessDate} from '../../lib/business-time';
+import {getWorkspace,saveWorkspaceProfile} from '../../lib/data/workspaces';
+import {businessDate,shiftBoundaryInstants} from '../../lib/business-time';
 import {addDays,weekStartFor} from '../../lib/date-utils';
 import type {SessionMutationProof} from '../../lib/shift-changes/types';
 let db:Awaited<ReturnType<typeof createDisposableFoundationDatabase>>;
@@ -36,10 +38,10 @@ async function capture(ids:string[]){
 }
 async function seed(requestedDate?:string,includeSecondLocation=true){
  await q("UPDATE locations SET name='Fictional main office',short_name='Main Office' WHERE id='loc-1'");
- await q("INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id) VALUES('calendar-owner','Fictional','Owner','555-0100','OWNER','loc-1'),('calendar-self','Fictional','Self','555-0101','EMPLOYEE','loc-1'),('calendar-other','Fictional','Other','555-0102','EMPLOYEE','loc-1')");
+ await q("INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id) VALUES('calendar-owner','Fictional','Owner','555-0100','OWNER','loc-1'),('calendar-self','Fictional','Self','555-0101','EMPLOYEE','loc-1'),('calendar-other','Fictional','Other','555-0102','EMPLOYEE','loc-1'),('calendar-cover','Fictional','Cover','555-0103','EMPLOYEE','loc-1')");
  await q("INSERT INTO employee_location_eligibility VALUES('calendar-self','loc-1')");if(includeSecondLocation)await q("INSERT INTO employee_location_eligibility VALUES('calendar-self','loc-2')");
- // Every newly published commitment must be eligible, including the private coworker.
- await q("INSERT INTO employee_location_eligibility VALUES('calendar-other','loc-1')");
+ // The overlapping coworker stays private; the replacement must be free to take the shift.
+ await q("INSERT INTO employee_location_eligibility VALUES('calendar-other','loc-1'),('calendar-cover','loc-1')");
  await q("INSERT INTO employee_sessions(token_hash,employee_id,expires_at) VALUES(repeat('a',64),'calendar-owner',now()+interval '1 day'),(repeat('b',64),'calendar-self',now()+interval '1 day')");
  await installFixtureCompanyAccess(db.executor);
  const date=requestedDate??addDays(businessDate(new Date(),'America/Puerto_Rico'),1),week=weekStartFor(date);
@@ -48,6 +50,77 @@ async function seed(requestedDate?:string,includeSecondLocation=true){
  await publishScheduleWithRevision({locationId:'loc-1',weekStart:week,managerId:owner.employee.id,proof:owner},db.executor);
  const created=await manageEmployeeCalendarSubscription(proof,{kind:'ISSUE',operationId:randomUUID(),authority:calendarAuthority(proof),expectedGeneration:null},db.executor);expect(created.status).toBe('created');if(created.status!=='created')throw Error('No capability');return {token:created.url.split('/')[3],date,week,created};
 }
+async function changeZone(timeZone:string) {
+ const workspace=await getWorkspace(db.executor);
+ return saveWorkspaceProfile({name:workspace.name,timeZone,expectedUpdatedAt:workspace.updatedAt,actorEmployeeId:owner.employee.id,proof:owner},db.executor);
+}
+function nextEasternTransition(month: number, nthSunday: number) {
+ const today=businessDate(new Date(),'America/Puerto_Rico');
+ function dateFor(year:number) {
+  const first=new Date(Date.UTC(year,month-1,1));
+  return new Date(Date.UTC(year,month-1,1+(7-first.getUTCDay())%7+(nthSunday-1)*7)).toISOString().slice(0,10);
+ }
+ const thisYear=dateFor(Number(today.slice(0,4)));
+ return thisYear>today?thisYear:dateFor(Number(today.slice(0,4))+1);
+}
+
+it.each([
+ [3,2,'02:30','04:30'],
+ [11,1,'01:30','04:30'],
+] as const)('returns specific published shifts when a zone would make their time invalid or ambiguous (month %s)',async(month,sunday,start,end)=>{
+ const date=nextEasternTransition(month,sunday),{token,week}=await seed(date);
+ await q('UPDATE shifts SET start_time=$1,end_time=$2 WHERE id=\'calendar-shift\'',[start,end]);
+ await q("INSERT INTO shifts(id,schedule_id,employee_id,date,start_time,end_time) VALUES('calendar-valid','calendar-schedule','calendar-self',$1,'12:00','16:00')",[addDays(date,-1)]);
+ await publishScheduleWithRevision({locationId:'loc-1',weekStart:week,managerId:owner.employee.id,proof:owner},db.executor);
+ const before=await getWorkspace(db.executor),clock=await q('SELECT * FROM calendar_clock');
+ await expect(changeZone('America/New_York')).rejects.toMatchObject({
+  shifts:[expect.objectContaining({id:'calendar-shift',date,startTime:start,endTime:end,location:'Main Office'})],
+ });
+ expect(await getWorkspace(db.executor)).toEqual(before);
+ expect(await q('SELECT * FROM calendar_clock')).toEqual(clock);
+ expect((await readCalendarFeed(token,db.executor)).state).toBe('ready');
+ await q("UPDATE shifts SET start_time='03:30' WHERE id='calendar-shift'");
+ await publishScheduleWithRevision({locationId:'loc-1',weekStart:week,managerId:owner.employee.id,proof:owner},db.executor);
+ await expect(changeZone('America/New_York')).resolves.toMatchObject({timeZone:'America/New_York'});
+ expect((await readCalendarFeed(token,db.executor)).state).toBe('ready');
+});
+
+it('changes event instants and revision together while preserving the calendar UID',async()=>{
+ const {token,date}=await seed();
+ const original=await readCalendarFeed(token,db.executor);
+ if(original.state!=='ready')throw Error('Original feed unavailable');
+ await changeZone('America/New_York');
+ const updated=await readCalendarFeed(token,db.executor);
+ if(updated.state!=='ready')throw Error('Updated feed unavailable');
+ const [before]=original.events,[after]=updated.events;
+ expect(after.uid).toBe(before.uid);
+ expect(after.startAt).toBe(shiftBoundaryInstants({date,startTime:'08:00',endTime:'16:00'},'America/New_York').startAt);
+ expect(after.sequence).toBeGreaterThan(before.sequence);
+ expect(Date.parse(after.lastModified)).toBeGreaterThan(Date.parse(before.lastModified));
+ const modified=(calendar:typeof original)=>serializeCalendar(calendar.events).match(/^LAST-MODIFIED:(.*)$/m)?.[1];
+ expect(modified(updated)).not.toBe(modified(original));
+ const workspace=await getWorkspace(db.executor);
+ await saveWorkspaceProfile({name:'Only the name changed',timeZone:workspace.timeZone,expectedUpdatedAt:workspace.updatedAt,actorEmployeeId:owner.employee.id,proof:owner},db.executor);
+ const renamed=await readCalendarFeed(token,db.executor);
+ expect(renamed).toMatchObject({events:updated.events});
+});
+
+it('keeps the prior zone on a cancellation when the business zone changes',async()=>{
+ const {token,week,date}=await seed();
+ await q("INSERT INTO shifts(id,schedule_id,employee_id,date,start_time,end_time) VALUES('calendar-valid','calendar-schedule','calendar-self',$1,'17:00','19:00')",[date]);
+ await publishScheduleWithRevision({locationId:'loc-1',weekStart:week,managerId:owner.employee.id,proof:owner},db.executor);
+ await q("DELETE FROM shifts WHERE id='calendar-shift'");
+ await publishScheduleWithRevision({locationId:'loc-1',weekStart:week,managerId:owner.employee.id,proof:owner},db.executor);
+ const first=await readCalendarFeed(token,db.executor);
+ if(first.state!=='ready')throw Error('Original feed unavailable');
+ const cancelled=first.events.find(e=>e.status==='CANCELLED');
+ expect(cancelled?.startAt).toBe(date+'T12:00:00.000Z');
+ await changeZone('America/New_York');
+ const second=await readCalendarFeed(token,db.executor);
+ if(second.state!=='ready')throw Error('Updated feed unavailable');
+ expect(second.events.find(e=>e.status==='CANCELLED')).toEqual(cancelled);
+ expect(second.events.find(e=>e.status==='CONFIRMED')?.sequence).toBeGreaterThan(first.events.find(e=>e.status==='CONFIRMED')!.sequence);
+});
 it('own published events carry opaque stable identity committed serial and no private fields',async()=>{
  const {token,date}=await seed();const result=await readCalendarFeed(token,db.executor);expect(result.state).toBe('ready');if(result.state!=='ready')throw Error('No feed');expect(result.events).toHaveLength(1);expect(result.events[0]).toMatchObject({summary:'Work shift',location:'Main Office',startAt:date+'T12:00:00.000Z',endAt:date+'T20:00:00.000Z'});expect(result.events[0].sequence).toBeGreaterThan(0);expect(JSON.stringify(result)).not.toMatch(/PRIVATE|calendar-self|calendar-other|calendar-shift/);expect((await readCalendarFeed(token,db.executor))).toMatchObject({events:result.events});
 });
@@ -59,8 +132,8 @@ it('label rename and republish increase sequence while preserving UID and origin
 });
 it('reassignment cancellation references former own boundaries without recipient or location disclosure and own return suppresses it',async()=>{
  const {token,week}=await seed();const initial=await readCalendarFeed(token,db.executor);if(initial.state!=='ready')throw Error('No feed');
- await q("UPDATE shifts SET employee_id='calendar-other' WHERE id='calendar-shift'");await publishScheduleWithRevision({locationId:'loc-1',weekStart:week,managerId:owner.employee.id,proof:owner},db.executor);
- const removed=await readCalendarFeed(token,db.executor);if(removed.state!=='ready')throw Error('No feed');expect(removed.events).toHaveLength(1);expect(removed.events[0]).toMatchObject({uid:initial.events[0].uid,status:'CANCELLED',location:null,startAt:initial.events[0].startAt});expect(removed.events[0].sequence).toBeGreaterThan(initial.events[0].sequence);expect(JSON.stringify(removed)).not.toContain('calendar-other');expect((await q('SELECT count(*)::integer AS n FROM calendar_removals'))[0].n).toBe(1);
+ await q("UPDATE shifts SET employee_id='calendar-cover' WHERE id='calendar-shift'");await publishScheduleWithRevision({locationId:'loc-1',weekStart:week,managerId:owner.employee.id,proof:owner},db.executor);
+ const removed=await readCalendarFeed(token,db.executor);if(removed.state!=='ready')throw Error('No feed');expect(removed.events).toHaveLength(1);expect(removed.events[0]).toMatchObject({uid:initial.events[0].uid,status:'CANCELLED',location:null,startAt:initial.events[0].startAt});expect(removed.events[0].sequence).toBeGreaterThan(initial.events[0].sequence);expect(JSON.stringify(removed)).not.toMatch(/calendar-(other|cover)|Fictional Cover/);expect((await q('SELECT count(*)::integer AS n FROM calendar_removals'))[0].n).toBe(1);
  await q("UPDATE shifts SET employee_id='calendar-self' WHERE id='calendar-shift'");await publishScheduleWithRevision({locationId:'loc-1',weekStart:week,managerId:owner.employee.id,proof:owner},db.executor);const returned=await readCalendarFeed(token,db.executor);if(returned.state!=='ready')throw Error('No feed');expect(returned.events).toHaveLength(1);expect(returned.events[0].status).toBe('CONFIRMED');expect(returned.events[0].uid).toBe(initial.events[0].uid);
 });
 it('callout release produces canonical cancellation in the same published batch',async()=>{
@@ -112,7 +185,7 @@ it('disjoint source writers serialize their commits through the shared clock and
  }finally{await first.query('ROLLBACK');await second.query('ROLLBACK');await first.end();await second.end();}
 });
 it('removal metadata is omitted after 60 days while canonical history is retained',async()=>{
- const {token,week}=await seed(addDays(businessDate(new Date(),'America/Puerto_Rico'),90));await q("UPDATE shifts SET employee_id='calendar-other' WHERE id='calendar-shift'");await publishScheduleWithRevision({locationId:'loc-1',weekStart:week,managerId:owner.employee.id,proof:owner},db.executor);const history=await q('SELECT * FROM schedule_publication_revision_shifts ORDER BY id');
+ const {token,week}=await seed(addDays(businessDate(new Date(),'America/Puerto_Rico'),90));await q("UPDATE shifts SET employee_id='calendar-cover' WHERE id='calendar-shift'");await publishScheduleWithRevision({locationId:'loc-1',weekStart:week,managerId:owner.employee.id,proof:owner},db.executor);const history=await q('SELECT * FROM schedule_publication_revision_shifts ORDER BY id');
  const clockErrors:string[]=[];
  const at=(days:number)=>({...db.executor,transaction:(statements:Parameters<typeof db.executor.transaction>[0],signal?:AbortSignal)=>db.executor.transaction(statements.map(s=>s.text.includes('calendar_feed_observation')?{...s,text:s.text.replace('SELECT clock_timestamp() at',`SELECT (clock_timestamp()+interval '${days} days') AS at`)}:s),signal).catch(error=>{clockErrors.push(String(error.message));throw error;})});
  const retained=await readCalendarFeed(token,at(59));expect(clockErrors).toEqual([]);if(retained.state!=='ready')throw Error('No feed');expect(retained.events).toHaveLength(1);expect(retained.events[0].status).toBe('CANCELLED');const expired=await readCalendarFeed(token,at(61));expect(clockErrors).toEqual([]);if(expired.state!=='ready')throw Error('No feed');expect(expired.events).toEqual([]);expect(await q('SELECT * FROM schedule_publication_revision_shifts ORDER BY id')).toEqual(history);expect(await q('SELECT * FROM calendar_removals')).toHaveLength(1);
@@ -120,7 +193,11 @@ it('removal metadata is omitted after 60 days while canonical history is retaine
 it('workspace daylight saving overnight conversion emits full absolute boundaries without payroll inference',async()=>{
  const {token,week}=await seed('2026-10-31');await q("UPDATE workspaces SET time_zone='America/New_York';UPDATE shifts SET start_time='22:00',end_time='06:00' WHERE id='calendar-shift'");
  await publishScheduleWithRevision({locationId:'loc-1',weekStart:week,managerId:owner.employee.id,proof:owner},db.executor); // Publish changes: the retimed shift reaches calendars once published.
- const result=await readCalendarFeed(token,db.executor);if(result.state!=='ready')throw Error('No feed');expect(result.events[0]).toMatchObject({startAt:'2026-11-01T02:00:00.000Z',endAt:'2026-11-01T11:00:00.000Z'});expect(result.events[0]).not.toHaveProperty('paidMinutes');
+ // Keep the fixture in the feed window when this test runs after the 2026 transition.
+ const transitionDay={...db.executor,transaction:(statements:Parameters<typeof db.executor.transaction>[0],signal?:AbortSignal)=>db.executor.transaction(statements.map(statement=>
+  statement.text.includes('calendar_feed_observation')?{...statement,text:statement.text.replace('SELECT clock_timestamp() at',"SELECT timestamptz '2026-11-01 12:00:00+00' AS at")}:statement
+ ),signal)};
+ const result=await readCalendarFeed(token,transitionDay);if(result.state!=='ready')throw Error('No feed');expect(result.events[0]).toMatchObject({startAt:'2026-11-01T02:00:00.000Z',endAt:'2026-11-01T11:00:00.000Z'});expect(result.events[0]).not.toHaveProperty('paidMinutes');
 });
 
 it('move into newly added location cancels original scoped event until deliberate rotation includes the new scope',async()=>{

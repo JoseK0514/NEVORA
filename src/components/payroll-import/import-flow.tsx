@@ -5,6 +5,7 @@
  * /api/payroll/runs; the amounts go to POST /api/payroll/runs (IMPORT, or CORRECT once the payroll is approved), and an
  * unconfirmed save is looked up at GET /api/payroll/receipts before anything else. The work lives in this tab's memory
  * (flow-kit.tsx useHeld), never in browser storage. */
+import { visibleWindowBlur } from '@/lib/offline-hold';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {readOperationalNavigation} from "@/components/company-access/commands";
 import type { PayrollRun } from "@/lib/payroll/contracts";
@@ -16,7 +17,7 @@ import { correct, freezeImport, initialMatches, isCorrection, periodMismatch, pl
 import { AddFileStep, ChangedNotice, ConfirmStep, MatchStep, ResultStep, ReviewStep } from "./import-views";
 import { IDLE, retireWrite, classifyPayrollAnswer, classifyReceiptLook, holdsCustody, writeReducer, type PayrollReceiptLike, type WriteEvent, type WriteState } from "./recovery";
 
-const foreground=()=>document.visibilityState!=="hidden"&&navigator.onLine&&document.hasFocus();
+const foreground=()=>document.visibilityState!=="hidden"&&navigator.onLine;
 const TITLE_ID = "payroll-import-title", HEADING_ID = "payroll-import-step";
 type Work = {
   step: 1 | 2 | 3 | 4 | 5; draft: ImportDraft | null; problem: FileProblem | null; source: ImportSource; reason: string;
@@ -49,6 +50,7 @@ export function PayrollImportFlow({ lang = "en", runId, recoveryScope, actorId }
   // A finished import has nothing to come back to.
   useEffect(() => () => { if (latest.current.write.phase === "saved") dropWork(); }, [dropWork]);
 
+  const fileSelection = useRef(0);
   const active=useRef(false),focused=useRef(true),generation=useRef(0),readSequence=useRef(0),validUntil=useRef(0);
   const timers=useRef<{end?:ReturnType<typeof setTimeout>;renew?:ReturnType<typeof setTimeout>}>({});
   const hasLease=()=>active.current&&focused.current&&foreground()&&performance.now()<validUntil.current;
@@ -83,11 +85,11 @@ export function PayrollImportFlow({ lang = "en", runId, recoveryScope, actorId }
   },[actorId,runId,retire,setWork]);
   useEffect(()=>{
     active.current=true;focused.current=foreground();queueMicrotask(()=>{if(active.current)void load();});
-    const away=()=>{focused.current=false;retire();};
+    const away=(event?:Event)=>{if(visibleWindowBlur(event))return;focused.current=false;retire();};
     const back=()=>{if(foreground()){focused.current=true;void load();}};
     const visible=()=>document.visibilityState==="hidden"?away():back();
-    window.addEventListener("blur",away);window.addEventListener("offline",away);window.addEventListener("pagehide",away);window.addEventListener("focus",back);window.addEventListener("online",back);window.addEventListener("pageshow",back);document.addEventListener("visibilitychange",visible);
-    return()=>{active.current=false;cancelRead();window.removeEventListener("blur",away);window.removeEventListener("offline",away);window.removeEventListener("pagehide",away);window.removeEventListener("focus",back);window.removeEventListener("online",back);window.removeEventListener("pageshow",back);document.removeEventListener("visibilitychange",visible);};
+    window.addEventListener("blur",away);window.addEventListener("offline",away);window.addEventListener("pagehide",away);window.addEventListener("online",back);window.addEventListener("pageshow",back);document.addEventListener("visibilitychange",visible);
+    return()=>{active.current=false;cancelRead();window.removeEventListener("blur",away);window.removeEventListener("offline",away);window.removeEventListener("pagehide",away);window.removeEventListener("online",back);window.removeEventListener("pageshow",back);document.removeEventListener("visibilitychange",visible);};
   },[load,retire,cancelRead]);
   // Another payroll action whose result is still unknown (recorded by Review payroll) comes first.
   useEffect(() => {
@@ -107,18 +109,31 @@ export function PayrollImportFlow({ lang = "en", runId, recoveryScope, actorId }
   const release = (key: string) => { try { if (localStorage.getItem(referenceKey) === key) localStorage.removeItem(referenceKey); } catch { /* nothing to release */ } };
 
   async function chooseFile(file: File) {
-    if(!hasLease()){retire();return;}const current=generation.current;
-    setReading(true); setTouched(false);
+    if (!hasLease()) { retire(); return; }
+    const selection = ++fileSelection.current, authority = generation.current;
+    const isCurrent = () => selection === fileSelection.current && authority === generation.current && hasLease();
+    setWork(value => ({
+      ...emptyWork(), snapshot: value.snapshot, changes: value.changes,
+      reason: value.draft ? "" : value.reason,
+    }));
+    setReading(true);
+    setTouched(false);
     let text = "";
     const known = /\.(csv|json)$/i.test(file.name), small = file.size <= 524_288;
     try { if (known && small) text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(await file.arrayBuffer()); }
-    catch { if(current!==generation.current||!hasLease())return;setReading(false); setWork(value => ({ ...value, problem: { code: "unreadable" } })); focusError(); return; }
-    if(current!==generation.current||!hasLease())return;
+    catch {
+      if (!isCurrent()) return;
+      setReading(false);
+      setWork(value => ({ ...value, problem: { code: "unreadable" } }));
+      focusError();
+      return;
+    }
+    if (!isCurrent()) return;
     const result = readImportFile({ name: file.name, size: file.size, text });
     setReading(false);
     if (!result.ok) { setWork(value => ({ ...value, problem: result.problem })); focusError(); return; }
     const next = result.draft;
-    setWork(value => ({ ...value, draft: next, problem: null, matches: initialMatches(next.rows, roster), corrections: {},
+    setWork(value => ({ ...value, draft: next, matches: initialMatches(next.rows, roster),
       source: next.json ? { sourceName: next.json.sourceName, sourceReference: next.json.sourceReference } : value.source }));
   }
   const focusError = () => requestAnimationFrame(() => document.querySelector<HTMLElement>(".pim [data-pim-error]")?.focus());
@@ -169,7 +184,7 @@ export function PayrollImportFlow({ lang = "en", runId, recoveryScope, actorId }
 
   if (loaded.state === "loading") return frame(0, null, <Skeleton label={copy.common.loading} />);
   if (loaded.state === "failed") return frame(0, null, loaded.why === "network"
-    ? <StopCard kind={offline ? "offline" : "failed"} alert title={offline ? copy.common.offlineTitle : copy.common.loadFailedTitle} line={offline ? copy.common.offlineLine : copy.common.loadFailedLine} action={{ label: copy.common.tryAgain, onClick: () => { setLoaded({ state: "loading" }); void load(); } }} />
+    ? <StopCard kind={offline ? "offline" : "failed"} alert title={offline ? copy.common.offlineTitle : copy.common.loadFailedTitle} line={offline ? copy.common.offlineLine : copy.common.loadFailedLine} action={{ retry: true, label: copy.common.tryAgain, onClick: () => { setLoaded({ state: "loading" }); void load(); } }} />
     : <StopCard title={loaded.why === "denied" ? copy.common.deniedTitle : copy.common.signedOutTitle} line={loaded.why === "denied" ? copy.common.deniedLine : copy.common.signedOutLine} action={loaded.why === "denied" ? { label: copy.imp.hold.missing.action, href: "/app/payroll" } : { label: copy.common.signIn, href: "/login" }} />);
   const custody = holdsCustody(work.write) || work.write.phase === "saved";
   const hold = custody ? null : !runId ? { ...copy.imp.hold.noRun, href: "/app/payroll" } : !run ? { ...copy.imp.hold.missing, href: "/app/payroll" } : run.sourceAuthority === "NATIVE_RECORDED_TIME" ? { ...copy.imp.hold.native, href: back.href }
@@ -180,7 +195,7 @@ export function PayrollImportFlow({ lang = "en", runId, recoveryScope, actorId }
   const step = work.step, a = copy.imp.add;
   const sourceBad = { sourceName: !validSourceText(work.source.sourceName), sourceReference: !validSourceText(work.source.sourceReference) };
   const mismatch = draft && run && periodMismatch(draft, run) ? a.periodMismatch(periodLabel, paydayLabel) : null;
-  const why1 = !draft ? a.needFile : mismatch ? mismatch : draft.kind === "csv" && (sourceBad.sourceName || sourceBad.sourceReference) ? a.needSource : correction && !validReason(work.reason) ? a.needReason : null;
+  const why1 = reading ? a.reading : !draft ? a.needFile : mismatch ? mismatch : draft.kind === "csv" && (sourceBad.sourceName || sourceBad.sourceReference) ? a.needSource : correction && !validReason(work.reason) ? a.needReason : null;
   const notices = <>
     <p className="c-sr" role="status" aria-live="polite">{copy.common.stepOf(step, copy.imp.steps.length, copy.imp.steps[step - 1])}</p>
     {offline && step < 5 ? <OfflineNote copy={copy} /> : null}

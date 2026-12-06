@@ -12,3 +12,7 @@
 @layer nv-b {
   :global(html body .app-shell[data-nv-b] .rs) select.pick:invalid { color: var(--b-grey) !important; }
 }
+
+.compose { margin-block: var(--b-space-16); }
+.compose > summary { width: fit-content; min-height: var(--b-target) !important; cursor: pointer; }
+.compose[open] > summary { margin-bottom: var(--b-space-12); }

@@ -1,3 +1,4 @@
+import { policyHref, type PolicyReturnTo } from "@/lib/legal/policy-navigation";
 import Link from "next/link";
 import { NUVORA_BRAND } from "@/lib/brand";
 import { policiesVisible } from "@/lib/legal/policies";
@@ -21,7 +22,7 @@ export const SIGNED_OUT_LINK_NAMES = { en: WORDS.en.links, es: WORDS.es.links } 
 
 /** `deletion` adds Account deletion (the policy pages); `current` marks the page the person is on. `links` is false where
  * the page cannot know whether the policies are published (it then shows the owner only). */
-export function SignedOutFooter({ lang, current, deletion = false, links = true }: { lang: AuthLang; current?: SignedOutLink; deletion?: boolean; links?: boolean }) {
+export function SignedOutFooter({ lang, current, deletion = false, links = true, policyReturnTo }: { policyReturnTo?: PolicyReturnTo; lang: AuthLang; current?: SignedOutLink; deletion?: boolean; links?: boolean }) {
   const t = WORDS[lang];
   const items: SignedOutLink[] = deletion ? ["privacy", "terms", "support", "account-deletion"] : ["privacy", "terms", "support"];
   return <div className="so-foot">
@@ -29,8 +30,9 @@ export function SignedOutFooter({ lang, current, deletion = false, links = true 
     {links && policiesVisible() ? <nav className="so-foot__links" aria-label={t.label}>
       {items.map(slug => <span className="so-foot__item" key={slug}><span className="so-foot__dot" aria-hidden="true">·</span>{slug === current
         ? <span aria-current="page">{t.links[slug]}</span>
-        : <Link href={`/${slug}`}>{t.links[slug]}</Link>}</span>)}
+        : <Link href={policyHref(`/${slug}`, policyReturnTo, lang)}>{t.links[slug]}</Link>}</span>)}
     </nav> : null}
-    <span className="q-sr">{` ${NUVORA_BRAND.ownership}`}</span>
+    {/* Z3 (A4-07): the ownership line is English in both languages, so a Spanish page marks it (as brand-legal.tsx does). */}
+    <span className="q-sr" lang="en">{` ${NUVORA_BRAND.ownership}`}</span>
   </div>;
 }

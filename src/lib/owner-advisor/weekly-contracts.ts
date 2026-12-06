@@ -55,6 +55,7 @@ export type WeeklyInspectionReference = { comparisonId: string; occurrence: numb
 export type WeeklyReceipt = { operationId: string; reviewId: string; termsDigest: string; savedAt: string;
   added: number; removed: number; preservedAssignments: number; createdParentIds: string[] };
 export type WeeklyProgress = { state: 'draft' | 'published' | 'mixed' | 'changed' | 'unavailable'; observedAt: string;
+  weekStart?: string;
   assignmentsPresent: number; assignmentsTotal: number; publishedAssignments: number; coverage: CoverageMeasure | null;
   coverageScope?: { includedLocationIds: string[]; changed: boolean } };
 export type WeeklyResult = { state: 'ready' | 'stale' | 'saved' | 'declined' | 'not_saved' | 'unavailable';

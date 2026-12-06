@@ -81,11 +81,14 @@ export type PayrollSettingsResponse = {
     capabilities: PayrollCapabilities;
     revisions: PayrollSettingsRevision[];
     exceptions: PayrollExceptionRevision[];
-    grants: PayrollGrant[];
+    grants: (PayrollGrant & {locationIds?: string[]})[];
+    /** A list uses finite location scopes. Null denotes the legacy Manager grant. */
+    grantLocations?: {id: string; name: string; active: boolean}[] | null;
     employees: {
         id: string;
         name: string;
         active: boolean;
+        role?: import('../domain').UserRole;
     }[];
     futureDraftImpact: {
         runId: string;

@@ -1,3 +1,8 @@
+import { ManagerIssueFocus } from './manager-issue-focus';
+import { teamHoursHref } from '@/lib/scheduling/team-hours';
+import { rosterHref, withRosterReturn } from "@/lib/scheduling/roster-return";
+import { DASHBOARD_COPY } from "./manager-dashboard-copy";
+import { esDate, esTime } from "./employee-b/es-format";
 import { ManagerAttendanceReview } from "./manager-attendance-review";
 import type { HomeShortcut } from './owner-b/home-b';
 import type { CoverageMinutes } from '@/lib/scheduling/coverage-minutes';
@@ -8,6 +13,7 @@ import { ManagerTimeCorrections } from "./manager-time-corrections";
 import {HomeActionCenterProvider} from './manager-action-center';
 import {FirstWeekSetupCard} from './first-week-setup';
 import {OwnerBillingNotice} from './owner-b/billing-notice-card';
+import { Temporal } from '@js-temporal/polyfill';
 import { formatBusinessTimestamp } from "@/lib/business-time";
 import { durationSentence } from "@/lib/duration-format";
 import Link from "next/link";
@@ -23,7 +29,7 @@ import type { NextPay } from './payroll/my-pay';
 import { Avatar, Card, CardBody, FilterPills, KitLink, PageBand, Row, Rows, StatGrid, Status } from './kit/kit';
 import { presentItem } from '@/lib/action-center/present';
 import { ArrowsLeftRightIcon, CalendarBlankIcon, CalendarMinusIcon, PaperPlaneTiltIcon, UserMinusIcon } from '@phosphor-icons/react/ssr';
-import { CorpBody, CorpCard, CorpLink, CorpNav, CorpPage, CorpRows, CorpTitle } from './corp/corp';
+import { CorpBody, CorpCard, CorpLink, CorpNav, CorpPage, CorpRow, CorpRows, CorpTitle } from './corp/corp';
 import { BSegs, BSegsText } from './owner-b/b-kit';
 import './schedule-activity.css';
 import type { Today } from '@/lib/today/project';
@@ -71,8 +77,13 @@ export type DashboardRevisionItem = {
 } | null;
 
 type Props = {
+  rosterReturn?: string;
+  confirmations?: { employeeId: string; name: string; confirmed: boolean; shifts: { locationId: string; shiftId: string | null }[] }[];
   /** SCRUM-218: the language of the Owner's first-week setup card (the rest of Home is English today). */
+  billingNoticeEnabled?: boolean;
   setupLang?: 'en' | 'es';
+  /** Signed-in Spanish (second release): the person's language, for the dates this component writes (app/page.tsx). */
+  lang?: 'en' | 'es';
   /** Final polish (Nov 20, 2026): which optional modules are on, so Home's shortcuts only name pages that open. */
   shortcutModules?: { updates: boolean; timeOff: boolean };
   /** MK1: the next payday from My pay's pay schedule, for Home's Coming up row. */
@@ -82,6 +93,8 @@ type Props = {
   overviewSlots?: { actions: ReactNode; activity: ReactNode; today?: ReactNode; setup?: ReactNode; /** Fictional snapshots for the premium Home preview. */ snapshots?: { today: Today; actions: ActionCenter; monitor?: ClockMonitor } };
   /** Workspace date for the Home band, e.g. "Sunday, October 18". */
   dateLabel?: string;
+  /** Signed-in Spanish: Home's greeting in the person's language (app/page.tsx); English when left out. */
+  greeting?: string;
   role?: "OWNER" | "MANAGER";
   actorId?: string;
   correctionAuthority?:string;
@@ -128,15 +141,6 @@ function dashboardHref(
     : `/app?week=${encodeURIComponent(weekStart)}&view=${view}`;
 }
 
-function revisionSourceLabel(sourceType: string) {
-  if (sourceType === "PUBLISH") return "Schedule published";
-  if (sourceType === "OPEN_SHIFT") return "Open shift claimed";
-  if (sourceType === "EXCHANGE") return "Shift request applied";
-  if (sourceType === "CALLOUT") return "Can’t-work request applied";
-  return "Published schedule updated";
-}
-
-
 /** Team overview (Phase 7 rebuild): kit stats and rows from the dashboard's existing read. */
 function TeamTab(props: Props) {
   const targetMissing = props.hours.filter(item => item.status === "TARGET_MISSING").length;
@@ -175,28 +179,47 @@ const ACTIVITY_ICON: Partial<Record<ManagerActionItem["type"], typeof CalendarBl
 };
 const ACTIVITY_SHOWN = 8;
 function ActivityCorp(props: Props) {
-  const dated = props.managerActions.filter(item => Boolean(item.dateTime));
+  const lang = props.lang ?? props.setupLang ?? "en", t = DASHBOARD_COPY[lang];
+  const origin = props.rosterReturn ? new URL(props.rosterReturn, "https://nevora.invalid") : undefined;
+  const requestedLocation = origin?.searchParams.get("location");
+  const locationId = requestedLocation === "all" ? undefined : requestedLocation ?? undefined;
+  const selectedLocation = props.locations.find(location => location.locationId === locationId);
+  const sameWeek = origin?.searchParams.get("week") === props.weekStart;
+  const schedule = (sameWeek ? props.rosterReturn : undefined)
+    ?? rosterHref(props.weekStart, locationId, undefined, origin?.searchParams.get("by") === "person");
+  const people = (props.confirmations ?? []).map(person => ({...person, shifts: person.shifts.filter(shift => !locationId || shift.locationId === locationId)}))
+    .filter(person => person.shifts.length).sort((a, b) => Number(a.confirmed) - Number(b.confirmed) || a.name.localeCompare(b.name, lang));
+  const revisionLabels: Readonly<Record<string, string>> = t.revision;
   // A coverage window's time is workspace-local with no zone ("2026-11-03T00:00"): its day is its own date, never
   // re-read as UTC (that moved a midnight shift onto the previous day). Instants (with Z or an offset) convert.
   const local = (iso: string) => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(iso);
   const dayKey = (iso: string) => { if (local(iso)) return iso.slice(0, 10); try { return new Intl.DateTimeFormat("en-CA", { timeZone: props.timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso)); } catch { return iso.slice(0, 10); } };
   const clock = (iso: string) => { if (local(iso)) { const [h, m] = iso.slice(11, 16).split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; } try { return new Intl.DateTimeFormat("en-US", { timeZone: props.timeZone, hour: "numeric", minute: "2-digit" }).format(new Date(iso)); } catch { return ""; } };
   const today = dayKey(new Date().toISOString());
-  type Event = { key: string; at: string; title: string; detail: ReactNode; href?: string; label?: string; Icon: typeof CalendarBlankIcon; tint?: boolean };
+  const instant = (at: string) => local(at)
+    ? Temporal.PlainDateTime.from(at).toZonedDateTime(props.timeZone).epochMilliseconds
+    : Date.parse(at);
+  // The inbox prioritizes work; Activity shows recent dates first, with upcoming dates in forward order.
+  const dated = props.managerActions.flatMap(item => {
+    if (!item.dateTime) return [];
+    const at = item.dateTime;
+    return [{item, at, time: instant(at), upcoming: dayKey(at) > today}];
+  }).sort((a, b) => Number(a.upcoming) - Number(b.upcoming) || (a.upcoming ? a.time - b.time : b.time - a.time));
+  type Event = { key: string; at: string; time: number; title: string; detail: ReactNode; href?: string; label?: string; Icon: typeof CalendarBlankIcon; tint?: boolean };
   const events: Event[] = [
-    ...(props.latestRevision ? [{ key: "revision", at: props.latestRevision.createdAt, title: revisionSourceLabel(props.latestRevision.sourceType),
-      detail: <BSegs parts={[props.weekLabel, clock(props.latestRevision.createdAt)]} />, Icon: PaperPlaneTiltIcon, tint: true }] : []),
-    ...dated.slice(0, ACTIVITY_SHOWN).map((item): Event => {
-      const shown = presentItem({ ...item, category: item.type === "TIME_OFF" || item.type === "EXCHANGE" || item.type === "CALLOUT" ? "requests" : "scheduling" }, "Open");
-      return { key: item.id, at: item.dateTime!, title: shown.title, detail: <BSegsText text={shown.detail} />, href: item.href,
+    ...(props.latestRevision ? [{ key: "revision", at: props.latestRevision.createdAt, time: instant(props.latestRevision.createdAt), title: revisionLabels[props.latestRevision.sourceType] ?? t.revision.other,
+      detail: <BSegs parts={[esDate(props.weekLabel, lang), esTime(clock(props.latestRevision.createdAt), lang)]} />, Icon: PaperPlaneTiltIcon, tint: true }] : []),
+    ...dated.slice(0, ACTIVITY_SHOWN).map(({item, at, time}): Event => {
+      const shown = presentItem({ ...item, category: item.type === "TIME_OFF" || item.type === "EXCHANGE" || item.type === "CALLOUT" ? "requests" : "scheduling" }, "Open", "UTC", lang);
+      return { key: item.id, at, time, title: shown.title, detail: <BSegsText text={shown.detail} />, href: item.href,
         label: `${shown.title}, ${shown.detail.replace(/\u00a0/g, " ")}`, Icon: ACTIVITY_ICON[item.type] ?? CalendarBlankIcon };
     }),
   ];
   // Review B5 (NV-109): what happened reads newest first with Today on top; anything dated after today (coverage gaps are
   // things to do, not events) is one "Coming up" card at the end, amber, with one link to Things to do.
   const days = [...new Set(events.map(event => dayKey(event.at)).filter(key => key <= today))].sort().reverse();
-  const upcoming = events.filter(event => dayKey(event.at) > today).sort((a, b) => a.at.localeCompare(b.at));
-  const dayLabel = (key: string) => { const text = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${key}T12:00:00Z`)); return key === today ? `Today · ${text}` : text; };
+  const upcoming = events.filter(event => dayKey(event.at) > today).sort((a, b) => a.time - b.time);
+  const dayLabel = (key: string) => { const text = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${key}T12:00:00Z`)); const localized = esDate(text, lang); return key === today ? `${t.today} · ${localized}` : localized; };
   const row = (event: Event) => {
     const body = <>
       <span className={event.tint ? "c-act__icon c-act__icon--tint" : dayKey(event.at) > today ? "c-act__icon c-act__icon--amber" : "c-act__icon"} aria-hidden="true"><event.Icon weight="bold" className="c-ic c-ic--s" /></span>
@@ -205,21 +228,36 @@ function ActivityCorp(props: Props) {
     return <li key={event.key}>{event.href ? <Link className="c-row c-act__row" href={event.href} aria-label={event.label}>{body}</Link> : <div className="c-row c-act__row">{body}</div>}</li>;
   };
   return <CorpPage className="c-act" labelledBy="activity-title">
-    <CorpNav back={{ href: `/app/schedule?week=${encodeURIComponent(props.weekStart)}`, label: "Schedule" }} title="Activity" titleId="activity-title" phoneOnly />
-    <CorpTitle title="Activity" wide />
+    <CorpNav back={{ href: props.rosterReturn ?? `/app/schedule?week=${encodeURIComponent(props.weekStart)}`, label: t.schedule }} title={t.activity} titleId="activity-title" phoneOnly />
+    <CorpTitle title={t.activity} wide actions={<CorpLink href={props.rosterReturn ?? schedule}>{t.schedule}</CorpLink>} />
     <div className="c-act__sub">
-      <span>{`${props.weekLabel} · All locations`}</span>
+      <span>{`${esDate(props.weekLabel, lang)} · ${t.allLocations}`}</span>
       <span className="c-act__weeks">
-        <Link className="c-act__arrow" href={dashboardHref(props.previousWeek, "activity")} aria-label="Previous week"><CaretLeftIcon className="c-ic c-ic--s" weight="bold" aria-hidden="true" /></Link>
-        <Link className="c-act__arrow" href={dashboardHref(props.nextWeek, "activity")} aria-label="Next week"><CaretRightIcon className="c-ic c-ic--s" weight="bold" aria-hidden="true" /></Link>
+        <Link className="c-act__arrow" href={withRosterReturn(dashboardHref(props.previousWeek, "activity"), props.rosterReturn)} aria-label={t.previousWeek}><CaretLeftIcon className="c-ic c-ic--s" weight="bold" aria-hidden="true" /></Link>
+        <Link className="c-act__arrow" href={withRosterReturn(dashboardHref(props.nextWeek, "activity"), props.rosterReturn)} aria-label={t.nextWeek}><CaretRightIcon className="c-ic c-ic--s" weight="bold" aria-hidden="true" /></Link>
       </span>
     </div>
+    {props.confirmations && <ManagerIssueFocus prefix="schedule-confirmation-" />}
+    {props.confirmations ? <CorpCard id="schedule-confirmations" label={t.confirmations}
+      aside={people.length ? t.confirmedCount(people.filter(person => person.confirmed).length, people.length) : undefined}>
+      {selectedLocation && <CorpBody><p>{selectedLocation.locationName}</p></CorpBody>}
+      {people.length ? <CorpRows label={t.confirmations}>{people.map(person => {
+        const single = person.shifts.length === 1 ? person.shifts[0].shiftId : null;
+        const href = single ? withRosterReturn(`/app/schedule/edit?shiftId=${encodeURIComponent(single)}`, schedule)
+          : person.shifts.some(shift => shift.shiftId) ? teamHoursHref(props.weekStart, person.employeeId) : undefined;
+        const action = single ? t.viewShift : t.viewWeek;
+        return <li key={person.employeeId} id={`schedule-confirmation-${person.employeeId}`} tabIndex={-1} className="manager-issue-target">
+          <CorpRow title={person.name} detail={person.confirmed ? t.confirmed : t.pendingConfirmation}
+            trail={href && <CorpLink href={href} prefetch={false} label={`${action}, ${person.name}`}>{action}</CorpLink>} />
+        </li>;
+      })}</CorpRows> : <CorpBody><p>{t.noConfirmations}</p></CorpBody>}
+    </CorpCard> : null}
     {days.length ? days.map((key, index) => <CorpCard key={key} id={`activity-${key}`} label={dayLabel(key)}
-      footer={index === days.length - 1 && dated.length > ACTIVITY_SHOWN ? <CorpLink href="/app/inbox" large>{`Show ${dated.length - ACTIVITY_SHOWN} more in Things to do`}</CorpLink> : undefined}>
-      <CorpRows label={dayLabel(key)}>{events.filter(event => dayKey(event.at) === key).sort((a, b) => b.at.localeCompare(a.at)).map(row)}</CorpRows>
-    </CorpCard>) : upcoming.length ? null : <CorpCard id="activity-list"><CorpBody><p className="c-act__empty">Schedule publications and requests show up here.</p></CorpBody></CorpCard>}
-    {upcoming.length ? <CorpCard id="activity-upcoming" label="Coming up" footer={<CorpLink href="/app/inbox" large>Open Things to do</CorpLink>}>
-      <CorpRows label="Coming up">{upcoming.map(row)}</CorpRows>
+      footer={index === days.length - 1 && dated.length > ACTIVITY_SHOWN ? <CorpLink href="/app/inbox" large>{t.showMore(dated.length - ACTIVITY_SHOWN)}</CorpLink> : undefined}>
+      <CorpRows label={dayLabel(key)}>{events.filter(event => dayKey(event.at) === key).sort((a, b) => b.time - a.time).map(row)}</CorpRows>
+    </CorpCard>) : upcoming.length ? null : <CorpCard id="activity-list"><CorpBody><p className="c-act__empty">{t.empty}</p></CorpBody></CorpCard>}
+    {upcoming.length ? <CorpCard id="activity-upcoming" label={t.comingUp} footer={<CorpLink href="/app/inbox" large>{t.openInbox}</CorpLink>}>
+      <CorpRows label={t.comingUp}>{upcoming.map(row)}</CorpRows>
     </CorpCard> : null}
   </CorpPage>;
 }
@@ -236,31 +274,70 @@ export function homeWeek(props: Props): PremiumHomeWeek {
     plannedShifts: props.days.reduce((total, day) => total + day.shiftCount, 0),
     availabilitySubmitted: props.availabilitySubmitted, availabilityEligible: props.availabilityEligible,
     locations: props.locations.map(location => ({ name: location.locationName, state: location.scheduleStatus === 'PUBLISHED' ? 'published' as const : location.scheduleStatus === 'DRAFT' ? 'draft' as const : 'not_started' as const })),
-    lastPublished: props.latestRevision ? formatBusinessTimestamp(props.latestRevision.createdAt, props.timeZone) : null,
+    lastPublished: props.latestRevision ? formatBusinessTimestamp(props.latestRevision.createdAt, props.timeZone, props.lang ?? props.setupLang ?? 'en') : null,
   };
 }
 
-function homeDateLabel(timeZone: string) {
-  try { return new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'long', month: 'long', day: 'numeric' }).format(new Date()); }
-  catch { return ''; }
+export function homeDateLabel(timeZone: string, lang: 'en' | 'es' = 'en', now = new Date()) {
+  const options = { timeZone, weekday: 'long', month: 'long', day: 'numeric' } as const;
+  try {
+    if (lang === 'en') return new Intl.DateTimeFormat('en-US', options).format(now);
+    const parts = new Intl.DateTimeFormat('es-PR', options).formatToParts(now);
+    const weekday = parts.find(part => part.type === 'weekday')?.value ?? '';
+    const month = parts.find(part => part.type === 'month')?.value ?? '';
+    const day = parts.find(part => part.type === 'day')?.value ?? '';
+    const capitalize = (word: string) => word.charAt(0).toLocaleUpperCase('es-PR') + word.slice(1);
+    return `${capitalize(weekday)}, ${day} ${capitalize(month)}`;
+  } catch { return ''; }
+}
+
+type DailyOwnerHomeProps = {
+  actorId: string;
+  firstName: string;
+  greeting: string;
+  dateLabel: string;
+  weekStart: string;
+  timeZone: string;
+  workspaceName: string;
+  lang: "en" | "es";
+  shortcutModules: { updates: boolean; timeOff: boolean };
+  billingNoticeEnabled: boolean;
+};
+
+function companyHomeShortcuts(modules: { updates: boolean; timeOff: boolean }): HomeShortcut[] {
+  const shortcuts: HomeShortcut[] = ["shift", "employee"];
+  if (modules.updates) shortcuts.push("update");
+  if (modules.timeOff) shortcuts.push("timeOff");
+  return shortcuts;
+}
+
+/** Daily staffing work comes from the live, authorized worklist and attendance readers. */
+export function DailyOwnerHome(props: DailyOwnerHomeProps) {
+  const {actorId, weekStart, firstName, lang, timeZone, workspaceName, greeting, dateLabel} = props;
+  return <HomeActionCenterProvider key={`${actorId}:${weekStart}`} weekStart={weekStart} actorId={actorId} owner>
+    <PremiumHomeLive corporate greeting={greeting} dateLabel={lang === 'es' ? homeDateLabel(timeZone, 'es') : dateLabel} timeZone={timeZone} workspaceName={workspaceName}
+      homeB={{role: "OWNER", firstName, weekStart, thisWeek: false, shortcuts: companyHomeShortcuts(props.shortcutModules)}}
+      setup={<FirstWeekSetupCard lang={lang}/>} setupCard setupHoldsItems={false}
+      billing={props.billingNoticeEnabled ? <OwnerBillingNotice timeZone={timeZone}/> : null} />
+  </HomeActionCenterProvider>;
 }
 
 /** Manager and Owner Home (premium direction, phase 2): band, Today, Next up, This week. */
 function PremiumOverview(props: Props) {
   // Corporate (Release 1, board C-Owner): "Welcome back, Carmen".
   // Direction B (phones): This week's hours, shifts per day and people come from this page's own reads; nothing is estimated.
-  const homeB = { firstName: props.firstName, days: props.days.map(day => ({ date: day.date, weekday: day.weekday, shiftCount: day.shiftCount })),
+  const homeB = { role: props.role, firstName: props.firstName, weekStart: props.weekStart, days: props.days.map(day => ({ date: day.date, weekday: day.weekday, shiftCount: day.shiftCount })),
     scheduledHours: props.hours.reduce((total, row) => total + row.scheduledHours, 0), people: props.hours.filter(row => row.scheduledHours > 0).length,
     payrollHref: props.role === 'OWNER' && props.nextPay ? '/app/payroll' : undefined, coverage: props.coverage,
-    shortcuts: props.shortcutModules ? (['shift', 'employee', ...(props.shortcutModules.updates ? ['update' as const] : []), ...(props.shortcutModules.timeOff ? ['timeOff' as const] : [])] as HomeShortcut[]) : undefined };
-  const common = { greeting: `Welcome back, ${props.firstName}`, dateLabel: props.dateLabel ?? homeDateLabel(props.timeZone), timeZone: props.timeZone, week: homeWeek(props), workspaceName: props.workspaceName, homeB };
+    shortcuts: props.shortcutModules ? companyHomeShortcuts(props.shortcutModules) : undefined };
+  const common = { greeting: props.greeting ?? `Welcome back, ${props.firstName}`, dateLabel: props.role === 'OWNER' && (props.lang ?? props.setupLang) === 'es' ? homeDateLabel(props.timeZone, 'es') : props.dateLabel ?? homeDateLabel(props.timeZone), timeZone: props.timeZone, week: homeWeek(props), workspaceName: props.workspaceName, homeB };
   const slots = props.overviewSlots;
   if (slots?.snapshots) return <PremiumHomeSurface {...common} corporate nextPay={props.nextPay ?? null} payrollStatus={props.payrollStatus} setup={slots.setup ?? null} setupHoldsItems={!!slots.setup}
     today={slots.snapshots.today} monitor={slots.snapshots.monitor ?? null} actions={slots.snapshots.actions} actionsConnection="ready" />;
   return <SharedHomeRead key={`${props.actorId}:${props.weekStart}`} live weekStart={props.weekStart} actorId={props.actorId ?? ''}
     owner={props.role === 'OWNER'} initialItems={props.managerActions}>
     <PremiumHomeLive {...common} corporate nextPay={props.nextPay ?? null} payrollStatus={props.payrollStatus} setup={props.role === 'OWNER' ? <FirstWeekSetupCard lang={props.setupLang}/> : null} setupCard setupHoldsItems={false}
-      billing={props.role === 'OWNER' ? <OwnerBillingNotice timeZone={props.timeZone}/> : null} />
+      billing={props.role === 'OWNER' && props.billingNoticeEnabled ? <OwnerBillingNotice timeZone={props.timeZone}/> : null} />
   </SharedHomeRead>;
 }
 
@@ -286,7 +363,7 @@ function PremiumHomeView(props: Props & { view: Exclude<ManagerDashboardView, 'o
       {props.view === 'attendance' ? <div className="manager-attendance-stack">
         <ManagerAttendanceReview />
         <ManagerTimeCorrections key={props.correctionAuthority??props.actorId} actorId={props.actorId} authority={props.correctionAuthority}/>
-        {props.role==='OWNER' ? <Link className="nv-link" href="/app/clocker-recovery">Clocker recovery</Link> : null}
+        {props.role==='OWNER' ? <Link className="nv-link" href="/app/clocker-recovery">{DASHBOARD_COPY[props.lang ?? props.setupLang ?? "en"].clockerRecovery}</Link> : null}
       </div> : props.view === 'team' ? <TeamTab {...props} /> : <ActivityCorp {...props} />}
     </div>
   </div>;
@@ -296,13 +373,13 @@ export function ManagerDashboard(props: Props) {
   // Clean Manager (v3): Home is "Today"; its views keep their addresses. The old Home layout is gone (deleted, not restyled).
   if (props.view === 'overview') return <PremiumOverview {...props} />;
   // Release 1 (Team → Hours this week): the kit page, from the same read.
-  if (props.view === 'team' && !props.overviewSlots) return <TeamOverviewCorp weekStart={props.weekStart} weekLabel={props.weekLabel} previousWeek={props.previousWeek}
-    nextWeek={props.nextWeek} hours={props.hours} activeEmployees={props.activeEmployees} availabilitySubmitted={props.availabilitySubmitted} availabilityEligible={props.availabilityEligible} viewerId={props.actorId} />;
+  if (props.view === 'team' && !props.overviewSlots) return <TeamOverviewCorp weekStart={props.weekStart} weekLabel={esDate(props.weekLabel, props.lang ?? props.setupLang ?? "en")} previousWeek={props.previousWeek}
+    nextWeek={props.nextWeek} hours={props.hours} activeEmployees={props.activeEmployees} availabilitySubmitted={props.availabilitySubmitted} availabilityEligible={props.availabilityEligible} viewerId={props.actorId} lang={props.lang ?? props.setupLang} />;
   // Release 1 (board O-OnShift): Who's working, then the attendance review. Closing F1 (NV-240): time corrections are
   // reviewed under Time (Time corrections), not here.
   if (props.view === 'attendance' && !props.overviewSlots) return <WhosWorkingCorp homeHref={`/app?week=${encodeURIComponent(props.weekStart)}`}>
     <ManagerAttendanceReview />
-    {props.role==='OWNER' ? <Link className="c-link c-link--l" href="/app/clocker-recovery">Clocker recovery</Link> : null}
+    {props.role==='OWNER' ? <Link className="c-link c-link--l" href="/app/clocker-recovery">{DASHBOARD_COPY[props.lang ?? props.setupLang ?? "en"].clockerRecovery}</Link> : null}
   </WhosWorkingCorp>;
   // Release 1 (board O-Activity): Schedule activity is its own page under Schedule.
   if (props.view === 'activity') return <ActivityCorp {...props} />;

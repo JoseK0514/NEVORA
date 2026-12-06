@@ -70,9 +70,10 @@ function defaultsFor(locationId: string, scopeChoice: string): RosterDefaults {
       : scopeChoice.startsWith("LOCATION:") ? { initialManagerScope: { mode: "LOCATIONS" as const, locationIds: [scopeChoice.slice("LOCATION:".length)] } } : {}),
   };
 }
-/** The server's `valid`, a review of the list as it stands, and no row the import itself refused. */
+/** An open editor can hold unsaved values that the server has never checked. */
 export function confirmable(state: ImportState): boolean {
-  return !!state.preview && !state.stale && canConfirm(state.preview) && state.rowErrors.size === 0;
+  return state.phase === "review" && state.editing === null && !state.stale
+    && !!state.preview && canConfirm(state.preview) && state.rowErrors.size === 0;
 }
 
 export type ImportStore = ReturnType<typeof createImportStore>;
@@ -131,9 +132,10 @@ export function createImportStore(deps: ImportDeps) {
 
   async function send(ctx: ImportContext) {
     const { copy } = ctx, preview = state.preview, recovering = state.phase === "unknown";
-    if (!preview || state.busy || (!recovering && state.stale)) return;
+    if (!preview || state.busy || (!recovering && !confirmable(state))) return;
     if (!command) {
-      const body = confirmable(state) ? importBody(preview, deps.newOperationId()) : null;
+      if (recovering) return;
+      const body = importBody(preview, deps.newOperationId());
       if (!body) return;
       command = { body, people: preview.rows.length, withoutEmail: summarizePreview(preview).withoutEmail };
     }

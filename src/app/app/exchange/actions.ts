@@ -16,9 +16,9 @@ function refreshShiftChangeResult(result:ShiftChangeResult){if(['completed','pen
  */
 async function perform(form:FormData,kinds:ShiftChangeCommand['kind'][],manager=false):Promise<ShiftChangeResult> {
  if(manager)await requireRoles(MANAGER_ROLES);else await requireSelfService('/app/exchange?tab=requests');
- if(!(await moduleEnabled('marketplace')))return {status:'unavailable'}; // turned off by the company (B2)
  const command=parseShiftChangeCommand(form);
  if(!command||!kinds.includes(command.kind))return {status:'unavailable'};
+ if(!('requestId' in command)&&!(await moduleEnabled('marketplace')))return {status:'unavailable'};
  const proof=await requireSessionMutationProof();
  const result=await executeShiftChange(proof,command);
  refreshShiftChangeResult(result);

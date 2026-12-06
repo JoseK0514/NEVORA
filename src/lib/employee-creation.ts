@@ -7,7 +7,7 @@ export type CreationMode=typeof CREATION_MODES[number];
 export const CALLOUT_REASONS=[['ILLNESS','Illness / sick'],['FAMILY_EMERGENCY','Family emergency'],['TRANSPORTATION','Transportation issue'],['SCHOOL','School conflict'],['PERSONAL_EMERGENCY','Personal emergency'],['OTHER','Other']] as const;
 export type CreationSource=RequestSlot&{id:string;weekStart:string;fields:ReviewedSource};
 export type CreationTarget=RequestSlot&{id:string;person:string;fields:ReviewedTarget};
-export type CreationCheck={allowed:boolean;notice:string|null};
+export type CreationCheck={allowed:boolean;notice:string|null;reportId?:string};
 export type EmployeeCreationSnapshot={state:'ready';kind:'creation';authority:string;observedAt:string;validForMs:number;timeZone:string;enabled:boolean;mode:CreationMode;selection:string;source:CreationSource|null;targets:CreationTarget[]|null;partial:boolean;check:CreationCheck;coverage:CreationCheck}|{state:'unavailable';reason:'read_failed'|'access_denied'};
 export type CreationDraft={sourceKey:string|null;targetKey:string|null;reason:string;note:string};
 export function creationKey(fields:ReviewedSource|ReviewedTarget):string{return 'sourceShiftId'in fields?[fields.sourceShiftId,fields.sourceEpisodeId,fields.sourceTermsFingerprint].join('|'):[fields.targetShiftId,fields.targetEpisodeId,fields.targetTermsFingerprint].join('|');}
@@ -38,12 +38,14 @@ function fields(v:unknown,kind:'source'|'target'){
 function slot(v:unknown,kind:'source'|'target'){
  return object(v)&&keys(v,['id','date','startTime','endTime','location','position','lead','fields',kind==='source'?'weekStart':'person'])&&id(v.id)&&date(v.date)&&time(v.startTime)&&time(v.endTime)&&text(v.location,300)&&(v.position===null||text(v.position,300))&&(v.lead===null||typeof v.lead==='boolean')&&fields(v.fields,kind)&&(v.fields as Record<string,unknown>)[kind+'ShiftId']===v.id&&(kind==='source'?date(v.weekStart):text(v.person,200));
 }
-const check=(v:unknown)=>object(v)&&keys(v,['allowed','notice'])&&typeof v.allowed==='boolean'&&(v.notice===null||text(v.notice));
+const check=(v:unknown,allowReport=false)=>object(v)&&typeof v.allowed==='boolean'&&(v.notice===null||text(v.notice))&&(
+ keys(v,['allowed','notice'])||(allowReport&&keys(v,['allowed','notice','reportId'])&&!v.allowed&&v.notice===null&&id(v.reportId))
+);
 const failed=():EmployeeCreationSnapshot=>({state:'unavailable',reason:'read_failed'});
 export function parseEmployeeCreation(v:unknown):EmployeeCreationSnapshot{
  if(!object(v))return failed();
  if(v.state==='unavailable')return keys(v,['state','reason'])&&['read_failed','access_denied'].includes(String(v.reason))?v as Extract<EmployeeCreationSnapshot,{state:'unavailable'}>:failed();
- if(!keys(v,['state','kind','authority','observedAt','validForMs','timeZone','enabled','mode','selection','source','targets','partial','check','coverage'])||v.state!=='ready'||v.kind!=='creation'||typeof v.authority!=='string'||!/^[a-f0-9]{64}$/.test(v.authority)||typeof v.observedAt!=='string'||Number.isNaN(Date.parse(v.observedAt))||!Number.isSafeInteger(v.validForMs)||Number(v.validForMs)<=0||Number(v.validForMs)>45000||!text(v.timeZone,100)||typeof v.enabled!=='boolean'||!CREATION_MODES.includes(v.mode as CreationMode)||!id(v.selection)||typeof v.partial!=='boolean'||!check(v.check)||!check(v.coverage))return failed();
+ if(!keys(v,['state','kind','authority','observedAt','validForMs','timeZone','enabled','mode','selection','source','targets','partial','check','coverage'])||v.state!=='ready'||v.kind!=='creation'||typeof v.authority!=='string'||!/^[a-f0-9]{64}$/.test(v.authority)||typeof v.observedAt!=='string'||Number.isNaN(Date.parse(v.observedAt))||!Number.isSafeInteger(v.validForMs)||Number(v.validForMs)<=0||Number(v.validForMs)>45000||!text(v.timeZone,100)||typeof v.enabled!=='boolean'||!CREATION_MODES.includes(v.mode as CreationMode)||!id(v.selection)||typeof v.partial!=='boolean'||!check(v.check,v.mode==='callout'&&v.enabled===true&&v.source!==null)||!check(v.coverage))return failed();
  try{new Intl.DateTimeFormat('en-US',{timeZone:v.timeZone});}catch{return failed();}
  if(v.source!==null&&(!slot(v.source,'source')||(v.source as CreationSource).id!==v.selection)||v.targets!==null&&(!Array.isArray(v.targets)||!v.targets.every(t=>slot(t,'target'))))return failed();
  if(v.mode!=='swap'&&(v.targets===null||(v.targets as unknown[]).length||v.partial))return failed();

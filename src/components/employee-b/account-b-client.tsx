@@ -1,7 +1,9 @@
 'use client';
 
+import {firstReleasePathAvailable} from '@/lib/first-release';
+import { englishOnlyRelease } from '@/lib/i18n/release-language';
 import Link from 'next/link';
-import {useState, type ReactNode, type RefObject} from 'react';
+import {useRef, useState, useSyncExternalStore, type ReactNode, type RefObject} from 'react';
 import {KeyIcon} from '@phosphor-icons/react/dist/ssr/Key';
 import {TrashIcon} from '@phosphor-icons/react/dist/ssr/Trash';
 import {CaretRightIcon} from '@phosphor-icons/react/dist/ssr/CaretRight';
@@ -11,35 +13,67 @@ import {CalendarPlusIcon} from '@phosphor-icons/react/dist/ssr/CalendarPlus';
 import {SignOutIcon} from '@phosphor-icons/react/dist/ssr/SignOut';
 import {ClockIcon} from '@phosphor-icons/react/dist/ssr/Clock';
 import {BriefcaseIcon} from '@phosphor-icons/react/dist/ssr/Briefcase';
+import {LockKeyIcon} from '@phosphor-icons/react/dist/ssr/LockKey';
+import {EnvelopeSimpleIcon} from '@phosphor-icons/react/dist/ssr/EnvelopeSimple';
 import {BButton, BButtonLink, BCallout, BCard, BChip, BHero, BIcon, BScreen, BStack} from '../owner-b/b-kit';
 import {BCardNote} from './parts';
-import {accountCopy} from './account-copy';
+import {ACCOUNT_LOCALE, accountCopy} from './account-copy';
+import {usePortalLang} from '@/lib/i18n/portal-lang';
 import type {PrivatePanelState} from '../../lib/private-snapshot-client';
 import type {EmployeeViewSnapshot} from '../../lib/employee-view';
 import {timeZoneLabel} from '../../lib/time-zone-label';
 import type {AuthLang} from '../../lib/auth-copy';
-import {switchTo} from '../auth-premium/lang-switch';
+import {useProfileLanguageChange} from '../employee-mobile/use-profile-language-change';
+import {profileCopy} from '../employee-mobile/profile-copy';
+import {EMPLOYEE_CONTACT_PATH} from '../../lib/employee-contact';
+import {PASSWORD_CHANGE_PATH} from '../../lib/auth/password-change';
+import {passwordChangeCopy} from '../../app/app/profile/password/copy';
 import type {CalendarCommand} from '../../lib/calendar/types';
 import type {CalendarClientState} from '../../lib/calendar/client';
-import {DEVICE_TURN_OFF_PENDING_MESSAGE, type DeviceSnapshot} from '../../lib/notifications/device-client';
+import type {DeviceSnapshot} from '../../lib/notifications/device-client';
+import {useAccountBack} from '../employee-mobile/account-back';
+import {deviceAlertsCopy} from '../employee-mobile/device-alerts-copy';
+import {deviceFeedback} from '../employee-mobile/device-feedback-copy';
 import type {DeletionFormState} from '@/app/app/account/delete/actions';
 import {logout} from '@/app/login/actions';
+import {PortalSignout} from '../portal-signout';
 import './account.css';
+import { BRetryButton } from "../owner-b/b-retry-button";
+import {CalendarLinkField, CalendarManageCard} from './calendar-parts';
 
 /* Employee phones, Direction B, the Account group (mock e-profile, e-calendar, e-alerts, e-delete). Each screen draws the
  * read, state and commands its page already owns; the corporate layout beside it is what tablets and desktop show. */
 
 const Chev = () => <CaretRightIcon className="b-chev" size={18} weight="bold" aria-hidden="true" />;
 
-/** A read-only field: a small grey label over its value, and an optional grey line saying what the value is for. */
-function Field({label, value, help}: {label: string; value: string; help?: string}) {
+/** A read-only field: a small grey label over its value, and an optional grey line saying what the value is for. With
+ * `href` the row opens the place to change it (contact details), and names itself in the address first so Back returns
+ * to it (Employee Profile fixes, Dec 1, 2026). */
+function Field({label, value, help, href, id}: {label: string; value: string; help?: string; href?: string; id?: string}) {
   // Phase 8 (review C, row 13): the hint belongs to the value; from 768px it sits under the value, not in the label column.
-  return <li className="b-li"><div className="b-row eb-field"><span className="b-row__tx"><span className="b-row__s">{label}</span><span className="b-row__t">{value}</span>{help ? <span className="b-row__s eb-field__help">{help}</span> : null}</span></div></li>;
+  const body = <span className="b-row__tx"><span className="b-row__s">{label}</span><span className="b-row__t">{value}</span>{help ? <span className="b-row__s eb-field__help">{help}</span> : null}</span>;
+  return <li className="b-li">{href
+    ? <Link id={id} className="b-row b-row--link eb-field" href={href} onClick={markProfileReturn}>{body}<Chev /></Link>
+    : <div className="b-row eb-field">{body}</div>}</li>;
 }
 
-/** Profile and settings (board E-Profile): Personal info as label-over-value rows, Display with the language switch,
- * Security. The read is the page's own (one controller for both presentations). */
-export function EmployeeProfileB({state, onRetry, lang, passkeys, policies, ending, name, employeeId}: {
+/** Employee Profile fixes (Dec 1, 2026): a Profile row that opens another page names itself in Profile's address before
+ * leaving, so the browser's Back (as well as the page's own back link) returns focus to it. */
+export function markProfileReturn(event: {currentTarget: HTMLElement}) {
+  const id = event.currentTarget.id.replace(/^b-/, '');
+  try { if (id) window.history.replaceState(window.history.state, '', `#${id}`); } catch { /* Back still returns to Profile. */ }
+}
+
+/** The device's own time zone, or null before hydration (so the row shows until it can be compared). */
+const subscribeNone = () => () => {};
+const deviceZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return null; } };
+const serverZone = () => null;
+
+/** Profile and settings (board E-Profile): Personal info as label-over-value rows, Language, Calendar and alerts,
+ * Security, then Account. The read is the page's own (one controller for both presentations). */
+import { employeeMemos,memoText } from "@/lib/employee-memos/model";
+
+export function EmployeeProfileB({state, onRetry, lang, passkeys, policies, ending, name, employeeId, memos, alertStatus}: {
   state: PrivatePanelState<EmployeeViewSnapshot>; onRetry: () => void; lang: AuthLang; passkeys: boolean; policies: boolean; ending: boolean;
   /** Kept for callers; since Phase 4 (EM-030) the Calendar and alerts card shows for an Employee and a Lead alike. */
   lead?: boolean;
@@ -47,136 +81,154 @@ export function EmployeeProfileB({state, onRetry, lang, passkeys, policies, endi
   name?: string;
   /** The Employee ID this person signs in with, from the page's session (inspection Nov 14, BR-13). Hidden while paused, like Name. */
   employeeId?: string;
+  memos?: boolean;
+  alertStatus: string;
 }) {
   const ready = !state.paused && state.snapshot?.state === 'ready' && state.snapshot.kind === 'profile' ? state.snapshot : null;
   const denied = state.snapshot?.state === 'unavailable' && state.snapshot.reason === 'access_denied';
   const phase = state.paused ? 'paused' : ready ? 'ready' : denied ? 'denied' : state.refreshing ? 'loading' : 'unavailable';
-  const value = (text: string | undefined) => text ?? '–';
-  const copy = accountCopy();
+  const portalLang = usePortalLang(), copy = accountCopy(portalLang), t = copy.profile, c = copy.common;
+  // A value that can't be shown is said in words ("–" reads as nothing, or "en dash", to a screen reader).
+  const value = (text: string | undefined) => text ?? t.unavailable;
+  const languageCopy = profileCopy[portalLang], {pick, busy, failed} = useProfileLanguageChange();
+  const zone = useSyncExternalStore(subscribeNone, deviceZone, serverZone);
+  // Time zone earns its row only when it isn't the zone this phone is already in.
+  const showZone = !ready || zone === null || zone !== ready.profile.timeZone;
+  const contactHref = (field: 'phone' | 'email') => `${EMPLOYEE_CONTACT_PATH}?field=${field}`;
+  const rowLink = (id: string, href: string, icon: ReactNode, title: string, sub?: string, tone: 'grey' | 'red' = 'grey') =>
+    <li className="b-li"><Link id={id} className="b-row b-row--link" href={href} onClick={markProfileReturn}><BIcon tone={tone}>{icon}</BIcon>
+      <span className="b-row__tx"><span className="b-row__t"><span className="b-row__tt">{title}</span></span>{sub ? <span className="b-row__s">{sub}</span> : null}</span><Chev /></Link></li>;
   return <BScreen back>
-    <BHero back={{href: '/app/more', label: 'More'}} title="Profile and settings" titleId="b-profile-title" />
+    <BHero back={{href: '/app/more', label: c.more}} title={t.title} titleId="b-profile-title" />
     <BStack>
-      {ending ? <BCard><p className="b-state eb-pad" role="status">Signing out…</p></BCard> : <>
-        <BCard title="Personal info" id="b-profile-personal">
-          <ul className="b-list" aria-label="Your work profile">
-            <Field label="Name" value={value(ready?.profile.name ?? (state.paused ? undefined : name))} />
-            <Field label="Employee ID" value={value(state.paused ? undefined : employeeId)} help="You sign in with this ID." />
-            <Field label="Locations" value={value(ready?.profile.locations.join(' · '))} />
-            <Field label="Time zone" value={value(ready ? timeZoneLabel(ready.profile.timeZone).replace(/ time$/, '') : undefined)} />
+      {ending ? <BCard><p className="b-state eb-pad" role="status">{c.signingOut}</p></BCard> : <>
+        <BCard title={t.personal} id="b-profile-personal">
+          <ul className="b-list" aria-label={t.listLabel}>
+            <Field label={t.name} value={value(ready?.profile.name ?? (state.paused ? undefined : name))} />
+            <Field label={t.employeeId} value={value(state.paused ? undefined : employeeId)} help={t.idHelp} />
+            {/* Both contact rows always show (an empty one says so), and each opens the edit page at its own field. */}
+            {ready ? <Field id="b-profile-phone" label={t.contactPhone} value={ready.profile.phone || t.notAdded} href={contactHref('phone')} /> : null}
+            {ready ? <Field id="b-profile-email" label={t.contactEmail} value={ready.profile.email || t.notAdded} href={contactHref('email')} /> : null}
+            <Field label={t.locations} value={ready ? ready.profile.locations.join(' · ') || t.noLocations : value(undefined)} />
+            {showZone ? <Field label={t.timeZone} value={value(ready ? timeZoneLabel(ready.profile.timeZone).replace(/ time$/, '') : undefined)} /> : null}
           </ul>
-          {/* Phase 4 (EM-029): the values can't be changed here, so the card says who changes them. */}
+          {/* Employment details still come from the team record. */}
           {ready ? <BCardNote>{copy.personalNote}</BCardNote> : null}
           {ready ? null : <div className="eb-status">
-            <p className="b-state" role="status">{state.paused ? 'Profile paused. Return to this window while online to refresh.' : denied ? 'Your access changed. Sign in again to check your current details.' : state.refreshing ? 'Checking your current work details…' : 'We couldn’t load your details.'}</p>
-            {denied ? <BButtonLink href="/login" kind="teal" full>Sign in</BButtonLink> : phase === 'unavailable' ? <BButton kind="quiet" full onClick={onRetry}>Try again</BButton> : null}
+            <p className="b-state" role="status">{state.paused ? t.paused : denied ? t.denied : state.refreshing ? t.checking : t.failed}</p>
+            {denied ? <BButtonLink href="/login" kind="teal" full>{c.signIn}</BButtonLink> : phase === 'unavailable' ? <BRetryButton kind="quiet" full onClick={onRetry}>{c.tryAgain}</BRetryButton> : null}
           </div>}
         </BCard>
-        <BCard title="Display" id="b-profile-display">
+        {!englishOnlyRelease() && <BCard id="b-profile-display">
           <ul className="b-list"><li className="b-li"><div className="b-row eb-pref">
-            <span className="b-row__tx"><span className="b-row__t" id="b-profile-language">Language</span><span className="b-row__s" id="b-profile-language-hint">Sign-in pages only. The rest of NEVORA is in English for now.</span></span>
-            <div className="eb-lseg" role="group" aria-labelledby="b-profile-language" aria-describedby="b-profile-language-hint">
-              {([['en', 'English'], ['es', 'Español']] as const).map(([code, name]) => <button key={code} type="button" lang={code} aria-pressed={lang === code} onClick={() => { if (code !== lang) switchTo(code); }}>{name}</button>)}
+            {/* The title is in both languages, so someone stuck in the wrong one can still find it. The hint speaks only
+              * while a change is saving or after it failed; its status region is always there, so both are announced. */}
+            <span className="b-row__tx"><span className="b-row__t" id="b-profile-language">{t.languageBoth}</span><span className={failed ? 'b-row__s eb-lang-failed' : 'b-row__s'} id="b-profile-language-hint" role="status">{busy ? languageCopy.languageSaving : failed ? languageCopy.languageFailed : ''}</span></span>
+            <div className="eb-lseg" role="group" aria-labelledby="b-profile-language" aria-describedby="b-profile-language-hint" aria-busy={busy || undefined}>
+              {([['en', 'English'], ['es', 'Español']] as const).map(([code, name]) => <button key={code} type="button" lang={code} aria-pressed={lang === code} aria-disabled={busy || undefined} onClick={() => { if (!busy) void pick(code, lang); }}>{name}</button>)}
             </div>
           </div></li></ul>
-        </BCard>
+        </BCard>}
         {/* Phase 4 (EM-030): the same card for an Employee and a Lead; both use both features. */}
-        <div className="eb-desk eb-calalerts"><BCard title="Calendar and alerts" id="b-profile-calendar"><ul className="b-list">
-          <li className="b-li"><Link className="b-row b-row--link" href="/app/profile/calendar"><BIcon tone="grey"><CalendarPlusIcon weight="bold" /></BIcon>
-            <span className="b-row__tx"><span className="b-row__t"><span className="b-row__tt">Add to calendar</span></span><span className="b-row__s">Apple, Google or Outlook</span></span><Chev /></Link></li>
-          <li className="b-li"><Link className="b-row b-row--link" href="/app/profile/device-alerts"><BIcon tone="grey"><BellIcon weight="bold" /></BIcon>
-            <span className="b-row__tx"><span className="b-row__t"><span className="b-row__tt">Alerts on this device</span></span><span className="b-row__s">{copy.alertsSub}</span></span><Chev /></Link></li>
+        <div className="eb-calalerts"><BCard title={firstReleasePathAvailable("/app/profile/device-alerts") ? t.calendarAlerts : t.calendar} id="b-profile-calendar"><ul className="b-list">
+          {rowLink('b-profile-calendar-link', '/app/profile/calendar?from=profile', <CalendarPlusIcon weight="bold" />, t.addCalendar, t.calendarSub)}
+          {firstReleasePathAvailable('/app/profile/device-alerts') ? rowLink('b-profile-alerts-link', '/app/profile/device-alerts?from=profile', <BellIcon weight="bold" />, t.alerts, alertStatus) : null}
         </ul></BCard></div>
-        {/* Review B6 (NV-293): "Security" when it holds passkeys; "Account" when deletion is all it holds. */}
-        {passkeys || policies ? <BCard title={passkeys ? 'Security' : 'Account'} id="b-profile-security">
+        {memos && !state.paused && !denied ? <BCard id="b-profile-memos"><ul className="b-list">
+          {rowLink('b-profile-memos-link', employeeMemos, <EnvelopeSimpleIcon weight="bold" />, memoText(lang, "My memos", "Mis memorandos"), t.memosSub)}
+        </ul></BCard> : null}
+        <BCard title={t.security} id="b-profile-security">
           <ul className="b-list">
-            {passkeys ? <li className="b-li"><Link id="b-profile-passkeys" className="b-row b-row--link" href="/app/profile/passkeys"><BIcon tone="grey"><KeyIcon weight="bold" /></BIcon>
-              <span className="b-row__tx"><span className="b-row__t"><span className="b-row__tt">Passkeys</span></span></span><Chev /></Link></li> : null}
-            {policies ? <li className="b-li"><Link id="b-profile-account-deletion" className="b-row b-row--link" href="/app/account/delete"><BIcon tone="red"><TrashIcon weight="bold" /></BIcon>
-              <span className="b-row__tx"><span className="b-row__t"><span className="b-row__tt">{copy.deleteTitle}</span></span><span className="b-row__s">{copy.deleteSub}</span></span><Chev /></Link></li> : null}
+            {rowLink('b-profile-password', PASSWORD_CHANGE_PATH, <LockKeyIcon weight="bold" />, passwordChangeCopy[portalLang].title)}
+            {passkeys ? rowLink('b-profile-passkeys', '/app/profile/passkeys', <KeyIcon weight="bold" />, t.passkeys, t.passkeysSub) : null}
           </ul>
-        </BCard> : null}
+        </BCard>
+        {/* Deleting the account stays separate from routine security actions. */}
+        {policies ? <BCard title={t.account} id="b-profile-account"><ul className="b-list">
+          {rowLink('b-profile-account-deletion', '/app/account/delete', <TrashIcon weight="bold" />, copy.deleteTitle, copy.deleteSub, 'red')}
+        </ul></BCard> : null}
+        <PortalSignout className="eb-signout"><button type="submit" className="eb-signout__btn"><SignOutIcon size={18} weight="bold" aria-hidden="true" />{copy.signOut}</button></PortalSignout>
       </>}
     </BStack>
   </BScreen>;
 }
 
+/** The calendar apps (English, for callers that list them); the screen reads each app's words in the person's language. */
+const providerEn = accountCopy('en').calendar.provider;
 export const CALENDAR_PROVIDERS = [
-  {id: 'apple', name: 'Apple Calendar', detail: 'iPhone, iPad and Mac', steps: ['Copy your private link from NEVORA.', 'On iPhone or iPad, open Calendar, then Calendars and Add Calendar. Choose Add Subscription Calendar.', 'Paste the link and follow the setup prompts. On Mac, choose File, then New Calendar Subscription.'], guide: ['Apple setup guide', 'https://support.apple.com/en-us/102301']},
-  {id: 'google', name: 'Google Calendar', detail: 'Set up on a computer', steps: ['Copy your private link from NEVORA.', 'On a computer, open Google Calendar. Beside Other calendars, choose Add other calendars, then From URL.', 'Paste the link and choose Add calendar. The Google Calendar phone app can’t add a link.'], guide: ['Google setup guide', 'https://support.google.com/calendar/answer/37100?hl=en']},
-  {id: 'outlook', name: 'Outlook', detail: 'Set up on the web', steps: ['Copy your private link from NEVORA.', 'In Outlook on the web, open Calendar, then Add calendar and Subscribe from web.', 'Paste the link and choose Import.'], guide: ['Outlook setup guide', 'https://support.microsoft.com/en-us/outlook/import-or-subscribe-to-a-calendar-in-outlook-com-or-outlook-on-the-web']},
+  {id: 'apple', name: 'Apple Calendar', detail: providerEn.apple.detail, steps: providerEn.apple.steps, guide: [providerEn.apple.guide, 'https://support.apple.com/en-us/102301']},
+  {id: 'google', name: 'Google Calendar', detail: providerEn.google.detail, steps: providerEn.google.steps, guide: [providerEn.google.guide, 'https://support.google.com/calendar/answer/37100?hl=en']},
+  {id: 'outlook', name: 'Outlook', detail: providerEn.outlook.detail, steps: providerEn.outlook.steps, guide: [providerEn.outlook.guide, 'https://support.microsoft.com/en-us/outlook/import-or-subscribe-to-a-calendar-in-outlook-com-or-outlook-on-the-web']},
 ] as const;
 
 type CalendarBProps = Omit<CalendarClientState, 'pendingKind'> & {pendingKind?: CalendarCommand['kind'] | null; onCommand: (kind: CalendarCommand['kind']) => void; onCopy: () => void; onRetry: () => void;
   confirmation: {kind: 'ROTATE' | 'REVOKE'; generation: string | null} | null; open: string | null; onOpen: (id: string | null) => void;
   onAsk: (kind: 'ROTATE' | 'REVOKE', button: HTMLButtonElement) => void; onCancel: () => void; onConfirm: () => void;
-  feedbackRef?: RefObject<HTMLDivElement | null>; confirmRef?: RefObject<HTMLDivElement | null>; resetRef?: RefObject<HTMLButtonElement | null>; revokeRef?: RefObject<HTMLButtonElement | null>};
+  feedbackRef?: RefObject<HTMLParagraphElement | null>; confirmRef?: RefObject<HTMLDivElement | null>; resetRef?: RefObject<HTMLButtonElement | null>; revokeRef?: RefObject<HTMLButtonElement | null>};
 
-/** Add to calendar (board E-Calendar): the link card with its status chip, what it does, the keep-it-private note and the
- * one primary action; the setup steps per calendar app; Reset and Revoke, each reviewed first. Same client owner. */
+/** Add shifts to your calendar (board E-Calendar): "Your calendar link" with its status chip, the keep-it-private note,
+ * the one-time link and the card's one main action; the setup steps per calendar app; Manage link (Get a new link, Turn off
+ * link), each reviewed first. Every message about the link is the card's own status line, present from the first render.
+ * Same client owner: the last status stays on screen while a check or a command runs. */
 export function EmployeeCalendarB({status, url, paused, busy, notice, pendingKind, onCommand, onCopy, onRetry, confirmation, open, onOpen, onAsk, onCancel, onConfirm, feedbackRef, confirmRef, resetRef, revokeRef}: CalendarBProps) {
-  const available = !paused && status && 'authority' in status, active = available && status.state === 'active', unknown = !!pendingKind;
-  const currentUrl = active ? url : null, confirmationCurrent = active && !busy && !unknown && confirmation && confirmation.generation === status.generation;
+  const available = !paused && status && 'authority' in status, active = available && status.state === 'active';
+  // A request whose result is unknown, once nothing is running: only Retry original request is offered.
+  const recovering = !!pendingKind && !busy;
+  const copy = accountCopy(usePortalLang()), t = copy.calendar, c = copy.common;
+  const back = useAccountBack({href: '/app/more', label: c.more});
+  // The button pressed last keeps its place and focus while its command runs (aria-disabled, no second press).
+  const [pressed, setPressed] = useState<string | null>(null);
+  const currentUrl = active ? url : null, confirmationCurrent = active && !busy && !recovering && confirmation && confirmation.generation === status.generation;
   // Final polish, round 2 (M2): a setting's state in a card header has one look, the chip: teal while it is on ("Active",
   // "On"), grey while it is off or unavailable, as on Alerts on this device. (Final review C, row 16, drew "Off" as words.)
-  const chip = !available ? null : active ? <BChip tone="teal">Active</BChip> : <BChip>{status.state === 'revoked' ? 'Turned off' : 'Off'}</BChip>;
+  const chip = !available ? null : active ? <BChip tone="teal">{t.active}</BChip> : <BChip>{status.state === 'revoked' ? t.turnedOff : t.off}</BChip>;
+  // One line for every message: the state while there is no status to show, else the latest event (one per event).
+  const line = paused ? t.paused : busy && !notice ? t.saving : !status ? t.checking : !available ? status.state === 'unauthorized' ? t.unauthorized : t.failed : notice;
+  // The card's standing explanation, while no event message says it already.
+  const standing = !available || notice ? null : recovering ? t.unknown : active ? currentUrl ? null : t.shownOnce : status.state === 'revoked' ? t.revoked : null;
+  const main = !available ? null : busy ? pressed ? {label: pressed, run: () => {}} : null
+    : recovering ? {label: t.retry, run: onRetry}
+    : active ? currentUrl ? {label: t.copy, run: onCopy} : null
+    : status.canIssue ? {label: t.create, run: () => onCommand('ISSUE')} : null;
   return <BScreen back>
-    <BHero back={{href: '/app/more', label: 'More'}} title="Add to calendar" titleId="b-calendar-title" sub="Keep your shifts in the calendar you already use" />
+    <BHero back={back} title={t.title} titleId="b-calendar-title" sub={t.sub} />
     <BStack>
-      <section className="b-card" aria-labelledby="b-calendar-heading" aria-busy={busy}>
-        <div className="b-card__h"><h2 id="b-calendar-heading">Your calendar link</h2>{chip}</div>
+      <section className="b-card" aria-labelledby="b-calendar-heading">
+        <div className="b-card__h"><h2 id="b-calendar-heading">{t.subscription}</h2>{chip}</div>
         <div className="eb-body">
-          {paused ? <p className="b-state" role="status">Calendar settings paused. Return to this window to check your link.</p> : busy ? <p className="b-state" role="status">Saving your calendar request…</p> : !status ? <p className="b-state" role="status">Checking your calendar link…</p> : !available ? <>
-            <p className="b-state" role="status">{status.state === 'unauthorized' ? 'Your access could not be confirmed. Sign in again to manage your link.' : 'Calendar settings could not be checked. Try again to see the current status.'}</p>
-            {status.state === 'unauthorized' ? <BButtonLink href="/login" kind="teal" full>Sign in</BButtonLink> : <BButton kind="quiet" full onClick={onRetry}>Try again</BButton>}
-          </> : <>
-            <p className="eb-para eb-para--even">Your calendar app picks up schedule changes the next time it refreshes, which can take a while.</p>
-            {/* Phase 9 (spec 2.2): privacy information is the kit's teal callout with ShieldCheck (no circle in a tint). */}
-            <BCallout tone="teal" icon="privacy" title="Keep the link to yourself">Anyone with it can see your shift times and locations.</BCallout>
-            {unknown ? <p className="eb-para">Your previous request still needs to be checked before you can change this link.</p>
-              : active ? currentUrl ? <div className="eb-in">
-                <label className="eb-label" htmlFor="b-calendar-link">Your private calendar link</label>
-                <textarea className="eb-input eb-input--area" id="b-calendar-link" readOnly spellCheck={false} autoComplete="off" value={currentUrl} rows={3} aria-describedby="b-calendar-link-hint" onFocus={event => {
-                  const field = event.currentTarget; field.select();
-                  requestAnimationFrame(() => { if (document.activeElement === field) field.select(); });
-                }} />
-                <p className="eb-hint" id="b-calendar-link-hint">Shown once. Copy it now, or reset it later to get a new link.</p>
-              </div> : <p className="eb-para">For your privacy the link is shown only once. Get a new link if you need to copy it again.</p>
-              : status.state === 'revoked' ? <p className="eb-para">Future access through the previous link has stopped.</p> : null}
-            {!status.canIssue && !active ? <p className="eb-para">No eligible work location is currently available. Ask your manager to review your access.</p> : null}
-          </>}
-          {available && !busy && !unknown ? active ? currentUrl ? <BButton kind="teal" big full onClick={onCopy}>Copy calendar link</BButton> : null
-            : status.canIssue ? <BButton kind="teal" big full onClick={() => onCommand('ISSUE')}>Create calendar link</BButton> : null : null}
+          {/* Phase 9 (spec 2.2): privacy information is the kit's teal callout with ShieldCheck (no circle in a tint). */}
+          {available ? <BCallout tone="teal" icon="privacy" title={t.privateTitle}>{t.privateText}</BCallout> : null}
+          {currentUrl ? <CalendarLinkField id="b-calendar-link" label={t.linkLabel} hint={t.linkHint} url={currentUrl} /> : null}
+          {standing ? <p className="eb-para">{standing}</p> : null}
+          {available && !status.canIssue && !active ? <p className="eb-para">{t.noLocation}</p> : null}
+          <p ref={feedbackRef} id="b-calendar-status" className="eb-para eb-live" role="status" tabIndex={-1}>{line}</p>
+          {main ? <BButton kind="teal" big full keepFocus busy={busy} busyLabel={t.saving} onClick={() => { setPressed(main.label); main.run(); }}>{main.label}</BButton>
+            : status && !paused && !available ? status.state === 'unauthorized' ? <BButtonLink href="/login" kind="teal" full>{c.signIn}</BButtonLink> : <BRetryButton kind="teal" full onClick={onRetry}>{c.tryAgain}</BRetryButton> : null}
         </div>
+        {active ? <p className="eb-help-note">{t.calendarDelay} <Link className="eb-help-note__a" href="/app/schedule">{t.currentSchedule}</Link></p> : null}
       </section>
-      <div ref={feedbackRef} tabIndex={-1} className={notice && !paused ? 'eb-feedback' : 'eb-feedback eb-feedback--empty'}>
-        {notice && !paused ? <BCallout tone="teal" role="status">{notice}</BCallout> : null}
-        {unknown && !paused && !busy && available ? <BButton kind="quiet" full onClick={onRetry}>Retry original request</BButton> : null}
-      </div>
-      {available && !busy ? <>
-        <BCard title="Or add it straight to" id="b-calendar-providers">
+      {available ? <>
+        <BCard title={t.providers} id="b-calendar-providers">
           <ul className="b-list">{CALENDAR_PROVIDERS.map(provider => {
-            const expanded = open === provider.id;
+            const expanded = open === provider.id, said = t.provider[provider.id];
             return <li className="b-li" key={provider.id}>
               <button type="button" className="b-row b-row--link eb-expand" aria-expanded={expanded} aria-controls={'b-calendar-steps-' + provider.id} onClick={() => onOpen(expanded ? null : provider.id)}>
                 {/* Phase 4 (EM-017): each calendar's row leads with the calendar glyph, as every row that opens does. */}
                 <BIcon tone="grey"><CalendarPlusIcon weight="bold" /></BIcon>
-                <span className="b-row__tx"><span className="b-row__t"><span className="b-row__tt">{provider.name}</span></span><span className="b-row__s">{provider.detail}</span></span>
+                <span className="b-row__tx"><span className="b-row__t"><span className="b-row__tt">{provider.name}</span></span><span className="b-row__s">{said.detail}</span></span>
                 <CaretDownIcon className="b-chev eb-expand__caret" size={18} weight="bold" aria-hidden="true" />
               </button>
-              {expanded ? <div className="eb-steps" id={'b-calendar-steps-' + provider.id}><ol>{provider.steps.map(step => <li key={step}>{step}</li>)}</ol>
-                <a className="eb-textlink" href={provider.guide[1]} target="_blank" rel="noreferrer">{provider.guide[0]}<span className="b-sr"> (opens a new tab)</span></a></div> : null}
+              {expanded ? <div className="eb-steps" id={'b-calendar-steps-' + provider.id}><ol>{said.steps.map(step => <li key={step}>{step}</li>)}</ol>
+                <a className="eb-textlink" href={provider.guide[1]} target="_blank" rel="noreferrer">{said.guide}{c.opensNewTab}</a></div> : null}
             </li>;
           })}</ul>
         </BCard>
         {confirmationCurrent ? <div ref={confirmRef} id="b-calendar-link-confirmation" className="b-card" role="group" aria-labelledby="b-calendar-confirm-title" tabIndex={-1}>
-          <div className="b-card__h"><h2 id="b-calendar-confirm-title">{confirmation.kind === 'ROTATE' ? 'Get a new calendar link?' : 'Turn off your calendar link?'}</h2></div>
-          <div className="eb-body"><p className="eb-para">{confirmation.kind === 'ROTATE' ? 'The old link stops working right away. Copy the new link and add it to your calendar app again.' : 'Your calendar app will no longer receive shifts through this link. Events already copied may remain in the app.'}</p>
-            <div className="eb-btns"><BButton kind="quiet" onClick={onCancel}>Keep current link</BButton><button type="button" className="b-btn eb-btn-danger" onClick={onConfirm}>{confirmation.kind === 'ROTATE' ? 'Get a new link' : 'Turn off link'}</button></div></div>
-        </div> : active && !unknown ? <div className="eb-manage">
-          {status.canIssue ? <button ref={resetRef} type="button" className="eb-textbtn eb-textbtn--danger" aria-controls="b-calendar-link-confirmation" aria-expanded={false} onClick={event => onAsk('ROTATE', event.currentTarget)}>Get a new link</button> : null}
-          {status.canIssue ? <p className="b-note">The old link stops working right away.</p> : null}
-          <button ref={revokeRef} type="button" className="eb-textbtn" aria-controls="b-calendar-link-confirmation" aria-expanded={false} onClick={event => onAsk('REVOKE', event.currentTarget)}>Turn off link</button>
-        </div> : null}
+          <div className="b-card__h"><h2 id="b-calendar-confirm-title">{confirmation.kind === 'ROTATE' ? t.rotateTitle : t.revokeTitle}</h2></div>
+          <div className="eb-body"><p className="eb-para">{confirmation.kind === 'ROTATE' ? t.rotateText : t.revokeText}</p>
+            <div className="eb-btns"><BButton kind="quiet" onClick={onCancel}>{t.keep}</BButton><button type="button" className="b-btn eb-btn-danger" onClick={() => { setPressed(null); onConfirm(); }}>{confirmation.kind === 'ROTATE' ? t.newLink : t.turnOff}</button></div></div>
+        </div> : active && !recovering ? <CalendarManageCard title={t.manage} newLink={t.newLink} newLinkSub={t.newLinkSub} turnOff={t.turnOff} canIssue={status.canIssue} busy={busy}
+          onAsk={onAsk} resetRef={resetRef} revokeRef={revokeRef} /> : null}
       </> : null}
     </BStack>
   </BScreen>;
@@ -186,50 +238,61 @@ type AlertsBProps = {snapshot: DeviceSnapshot | null; paused: boolean; enabled: 
   onReview(): void; onKeep(): void; onTurnOff(): void; onTest(): void; installMessage?: string; ending?: boolean;
   confirmationRef?: RefObject<HTMLDivElement | null>; feedbackRef?: RefObject<HTMLDivElement | null>; turnOffRef?: RefObject<HTMLButtonElement | null>};
 
-/** Alerts on this device (board E-NotificationSettings): one card with the state chip, what it means and its actions;
- * turning off is reviewed first. The device owner and its commands are the page's own. */
+/** Alerts on this device (board E-NotificationSettings): one card with the state chip, what it means, its messages and
+ * its actions: one solid teal main action (Turn on, Review setup, Add to Home Screen or Check again), Test notification as
+ * a quiet button, Turn off alerts as a quiet red text row; turning off is reviewed first. The state line and the message
+ * line are status regions from the first render. The device owner and its commands are the page's own. */
 export function EmployeeAlertsB({confirmationRef, feedbackRef, turnOffRef, ending, ...p}: AlertsBProps) {
   const s = p.snapshot, allowed = p.enabled && !p.paused && !s?.accessChanged, state = allowed ? s?.state : null, busy = state === 'loading' || state === 'pending', cleanup = !!s?.cleanupPending;
-  const title = !p.enabled ? 'Your workplace hasn’t turned on device alerts' : p.paused ? 'Device settings paused' : s?.accessChanged ? 'Your access changed' : !s ? 'Checking this device…' : cleanup ? 'Alerts may still be on' : state === 'enabled' ? 'Alerts are on' : state === 'denied' ? 'Permission is blocked' : state === 'revoked' ? 'Device access changed' : state === 'install' ? 'Open from your Home Screen' : state === 'unavailable' ? 'Alerts are unavailable' : state === 'error' ? 'Setup needs a check' : busy ? 'Checking this device…' : 'Alerts are off';
-  const chip = !p.enabled ? <BChip>Unavailable</BChip> : !allowed || !s || busy ? null : cleanup ? <BChip tone="amber">Check</BChip> : state === 'enabled' ? <BChip tone="teal">On</BChip> : state === 'denied' ? <BChip tone="red">Blocked</BChip> : state === 'error' || state === 'revoked' ? <BChip tone="amber">Check</BChip> : <BChip>Off</BChip>;
+  const lang = usePortalLang(), copy = accountCopy(lang), t = copy.alerts, c = copy.common;
+  const back = useAccountBack({href: '/app/notifications', label: c.notifications});
+  // The main button pressed last keeps its place and focus while its request runs (aria-disabled, no second press).
+  const [pressed, setPressed] = useState<string | null>(null);
+  const title = !p.enabled ? t.tNotEnabled : p.paused ? t.tPaused : s?.accessChanged ? t.tAccess : !s ? t.tChecking : cleanup ? t.tCleanup : state === 'enabled' ? t.tOn : state === 'denied' ? t.tDenied : state === 'revoked' ? t.tRevoked : state === 'install' ? t.tInstall : state === 'unavailable' ? t.tUnavailable : state === 'error' ? t.tError : busy ? t.tChecking : t.tOff;
+  const chip = !p.enabled ? <BChip>{c.unavailable}</BChip> : !allowed || !s || busy ? null : cleanup ? <BChip tone="amber">{c.check}</BChip> : state === 'enabled' ? <BChip tone="teal">{t.on}</BChip> : state === 'denied' ? <BChip tone="red">{t.blocked}</BChip> : state === 'error' || state === 'revoked' ? <BChip tone="amber">{c.check}</BChip> : <BChip>{t.off}</BChip>;
   const settled = allowed && s && !busy && !p.confirm;
-  const primary = settled && (state === 'ready' || state === 'dismissed') ? <BButton kind="teal" big full onClick={p.onEnable}>{state === 'dismissed' ? 'Review setup' : 'Turn on alerts'}</BButton>
-    : settled && state === 'install' && p.canInstall ? <BButton kind="teal" big full onClick={p.onInstall}>Add to Home Screen</BButton> : null;
   const recheck = settled && (state === 'error' || state === 'denied' || state === 'unavailable' || cleanup);
+  const main = allowed && s && busy ? pressed ? {label: pressed, run: () => {}} : null
+    : settled && (state === 'ready' || state === 'dismissed') ? {label: state === 'dismissed' ? t.reviewSetup : t.turnOn, run: p.onEnable}
+    : settled && state === 'install' && p.canInstall ? {label: t.addHome, run: p.onInstall}
+    : recheck ? {label: t.checkAgain, run: p.onRefresh} : null;
   const turnOff = settled && (state === 'enabled' || state === 'revoked' || state === 'error' || state === 'denied' && s.server.enabled);
   const test = settled && !cleanup && state === 'enabled' && s.server.localOwned && s.server.testAllowed;
-  const text = !p.enabled ? 'Your notifications always stay in NEVORA, and your phone’s settings can turn off every alert.'
-    : p.paused ? 'Return to this window to check the current status. No new setup will start automatically.'
-    : s?.accessChanged ? <><Link className="eb-textlink" href="/login">Sign in again</Link> to check this account and device.</>
-    : !s || busy ? state === 'pending' ? 'Finishing your device request…' : 'Checking permission and this device’s enrollment…'
-    : cleanup ? 'Check again asks NEVORA for the latest status. Retry turn off sends your earlier turn-off request again.' : state === 'enabled' ? 'This browser is set up for your account. Alerts also depend on your workplace and device settings.' : state === 'denied' ? 'Allow notifications in your browser or device settings, then check again here. NEVORA cannot change that permission for you.' : state === 'revoked' ? 'Permission or this browser’s setup changed. Turn off the previous setup before starting again.' : state === 'install' ? 'Add NEVORA to your Home Screen, then open it from that icon to set up alerts.' : state === 'unavailable' ? 'This browser or the current configuration cannot set up alerts. You can keep using your notifications in NEVORA.' : state === 'error' ? 'We could not verify this device. Check again before starting a new request. You can also turn off a previous setup.' : state === 'dismissed' ? 'Setup is postponed. You can return whenever you are ready.' : 'Get schedule changes, request answers and updates on this device. If permission is needed, your browser will ask.';
-  const checking = p.enabled && !p.paused && !s?.accessChanged && (!s || busy);
+  const text = !p.enabled ? t.xNotEnabled
+    : p.paused ? t.xPaused
+    : s?.accessChanged ? <><Link className="eb-textlink" href="/login">{t.xSignInAgain}</Link>{t.xAccessRest}</>
+    : !s || busy ? state === 'pending' ? t.xPending : t.xChecking
+    : cleanup ? t.xCleanup : state === 'enabled' ? t.xOn : state === 'denied' ? t.xDenied : state === 'revoked' ? t.xRevoked : state === 'install' ? t.xInstall : state === 'unavailable' ? t.xUnavailable : state === 'error' ? t.xError : state === 'dismissed' ? t.xDismissed : t.xReady;
+  // "Your notifications always stay in NEVORA…" only while alerts are off here (unavailable says it in its own words).
+  const offNote = settled && !cleanup && (state === 'ready' || state === 'dismissed' || state === 'denied' || state === 'install');
+  // Phase 9 (spec 2.2): a message's tone follows the card's chip: amber where it says Check (setup could not finish,
+  // turn-off pending), teal information otherwise. It is the card's own line now, not a callout under the card.
+  const message = allowed && s?.message ? <BCallout tone={cleanup || state === 'error' ? 'amber' : 'teal'}>{cleanup ? deviceAlertsCopy[lang].turnOffPending : state === 'error' ? t.setupFailed : deviceFeedback(s.message, lang)}</BCallout> : null;
+  const installed = allowed && p.installMessage ? <BCallout tone="teal">{deviceFeedback(p.installMessage, lang)}</BCallout> : null;
   return <BScreen back>
-    <BHero back={{href: '/app/notifications', label: 'Notifications'}} title="Alerts on this device" titleId="b-alerts-title" sub="Settings for this browser only" />
+    <BHero back={back} title={t.title} titleId="b-alerts-title" sub={t.sub} />
     <BStack>
-      {ending ? <BCard><p className="b-state eb-pad" role="status">Signing out…</p></BCard> : <>
-        <section className="b-card" aria-labelledby="b-device-status-title" aria-busy={allowed && (busy || !s)}>
-          <div className="b-card__h"><h2 id="b-device-card-title">This device</h2>{chip}</div>
+      {ending ? <BCard><p className="b-state eb-pad" role="status">{c.signingOut}</p></BCard> : <>
+        <section className="b-card" id="b-device-card" tabIndex={-1} aria-labelledby="b-device-card-title"
+          data-device-state={!p.enabled ? 'disabled' : p.paused ? 'paused' : s?.accessChanged ? 'denied' : state ?? 'loading'}>
+          <div className="b-card__h"><h2 id="b-device-card-title">{t.device}</h2>{chip}</div>
           <div className="b-notice eb-notice"><BIcon tone="grey"><BellIcon weight="bold" /></BIcon><span className="b-notice__tx">
-            <span className="b-notice__t" id="b-device-status-title">{title}</span><span className="b-notice__s" role={checking ? 'status' : undefined}>{text}</span></span></div>
-          {state === 'install' && s ? <p className="eb-para eb-pad">{s.capabilities.requiresStandalone ? 'In Safari, open Share, then Add to Home Screen. Turn on Open as Web App if offered. Open NEVORA from the new icon.' : 'Open your browser menu and choose Install app or Add to Home Screen if offered. Open NEVORA from the new icon.'}</p> : null}
-          {primary || recheck || test || turnOff || settled && state === 'ready' ? <div className="eb-body eb-body--acts">
-            {primary}
-            {recheck || test ? <div className="eb-btns">{recheck ? <BButton kind="quiet" onClick={p.onRefresh}>Check again</BButton> : null}{test ? <BButton kind="quiet" onClick={p.onTest}>Test notification</BButton> : null}</div> : null}
-            {turnOff ? <button type="button" ref={turnOffRef} className="b-btn b-btn--full eb-btn-outline-danger" onClick={cleanup ? p.onTurnOff : p.onReview}>{cleanup ? 'Retry turn off' : 'Turn off alerts'}</button> : null}
-            {settled && state === 'ready' ? <button type="button" className="eb-textbtn" onClick={p.onPostpone}>Not now</button> : null}
-          </div> : null}
-          {p.enabled ? <BCardNote>Your notifications always stay in NEVORA, and your phone’s settings can turn off every alert.</BCardNote> : null}
+            <span className="b-notice__t">{title}</span><span className="b-notice__s" role="status">{text}</span></span></div>
+          {state === 'install' && s ? <p className="eb-para eb-pad">{s.capabilities.requiresStandalone ? t.installSafari : t.installOther}</p> : null}
+          <div className="eb-body eb-body--acts eb-alerts-acts">
+            {main ? <BButton kind="teal" big full keepFocus busy={busy} onClick={() => { setPressed(main.label); main.run(); }}>{main.label}</BButton> : null}
+            {test ? <BButton kind="quiet" full onClick={p.onTest}>{t.test}</BButton> : null}
+            {turnOff ? <button type="button" ref={turnOffRef} className="eb-textbtn eb-textbtn--danger" onClick={cleanup ? p.onTurnOff : p.onReview}>{cleanup ? t.retryTurnOff : t.turnOff}</button> : null}
+            {settled && state === 'ready' ? <button type="button" className="eb-textbtn" onClick={p.onPostpone}>{t.notNow}</button> : null}
+            <div ref={feedbackRef} tabIndex={-1} className="eb-live" role="status">{message}{installed}</div>
+          </div>
+          {offNote ? <BCardNote>{t.xNotEnabled}</BCardNote> : null}
         </section>
         {allowed && p.confirm && !busy ? <div ref={confirmationRef} className="b-card" tabIndex={-1} role="group" aria-labelledby="b-device-turnoff-title">
-          <div className="b-card__h"><h2 id="b-device-turnoff-title">Turn off alerts here?</h2></div>
-          <div className="eb-body"><p className="eb-para">NEVORA will try to stop alerts for this account in this browser. We’ll check the result before confirming they’re off.</p><p className="eb-para">Your browser permission, other devices, and notifications in NEVORA stay the same. An alert already queued by your device may still appear.</p>
-            <div className="eb-btns"><BButton kind="quiet" onClick={p.onKeep}>Keep current setup</BButton><button type="button" className="b-btn eb-btn-danger" onClick={p.onTurnOff}>Turn off alerts</button></div></div>
+          <div className="b-card__h"><h2 id="b-device-turnoff-title">{t.confirmTitle}</h2></div>
+          <div className="eb-body"><p className="eb-para">{t.confirmText}</p>
+            <div className="eb-btns"><BButton kind="quiet" onClick={p.onKeep}>{t.keep}</BButton><button type="button" className="b-btn eb-btn-danger" onClick={() => { setPressed(null); p.onTurnOff(); }}>{t.turnOff}</button></div></div>
         </div> : null}
-        <div ref={feedbackRef} tabIndex={-1} className="eb-feedback">{/* Phase 9 (spec 2.2): the note's tone follows the card's chip: amber
-          * where it says Check (setup could not finish, turn-off pending), teal information otherwise. */}
-          {allowed && s?.message ? <BCallout tone={cleanup || state === 'error' ? 'amber' : 'teal'} role="status">{cleanup ? DEVICE_TURN_OFF_PENDING_MESSAGE : state === 'error' ? 'Setup could not finish. Check again before starting a new request. You can ask your manager for help.' : s.message}</BCallout> : null}
-          {allowed && p.installMessage ? <BCallout tone="teal" role="status">{p.installMessage}</BCallout> : null}</div>
       </>}
     </BStack>
   </BScreen>;
@@ -237,48 +300,53 @@ export function EmployeeAlertsB({confirmationRef, feedbackRef, turnOffRef, endin
 
 /** Delete account (board E-DeleteAccount), the parts that aren't the form: what we delete and what your workplace keeps
  * (the form follows this screen, b-keep); the receipt; or the signed-out and changed-account outcomes. */
-export function EmployeeDeleteB({state, period, workplace, outcomeRef, missingPeriod, support}: {
+export function EmployeeDeleteB({state, period, workplace, outcomeRef, missingPeriod, support, keptHref = '/app/profile/account-deletion', profileHref = '/app/profile#profile-account-deletion', owner = false, lastOwner = false}: {
   state: DeletionFormState; period: string | null; workplace?: string | null; outcomeRef?: RefObject<HTMLDivElement | null>;
+  /** Owners and Managers (Phase 2): where "What may be kept" opens, the Owner's workspace sentence, and the LAST_OWNER card. */
+  keptHref?: string; profileHref?: string; owner?: boolean;
+  /** The LAST_OWNER card shows under this band, drawn once by the page (deletion.tsx). */ lastOwner?: boolean;
   /** The unresolved-fact marker the page shows for a missing period. */
   missingPeriod: ReactNode; support: (reference?: string) => ReactNode;
 }) {
-  const receipt = state.kind === 'received' || state.kind === 'duplicate', ended = state.kind === 'signed_out' || state.kind === 'changed';
+  const receipt = state.kind === 'received' || state.kind === 'duplicate', ended = state.kind === 'signed_out' || state.kind === 'changed' || lastOwner;
   const within = period ?? missingPeriod;
+  const copy = accountCopy(usePortalLang()), t = copy.deletion;
   return <BScreen back={!receipt && !ended}>
     {/* Review B6 (NV-159): a form's screen hides the tab bar, the bell and the avatar (account.css). */}
     {!receipt && !ended ? <span className="eb-form" hidden /> : null}
-    <BHero back={!receipt && !ended ? {href: '/app/profile#profile-account-deletion', label: 'Profile'} : undefined} title={receipt ? 'Deletion requested' : 'Delete account'} titleId="b-deletion-title"
-      sub={receipt || ended ? undefined : 'Your NEVORA sign-in, not your job'} />
+    <BHero back={!receipt && !ended ? {href: profileHref, label: copy.common.profile} : undefined} title={receipt ? t.requested : t.title} titleId="b-deletion-title"
+      sub={receipt || ended ? undefined : t.sub} />
     <BStack>
-      {receipt ? <>
-        <div className="b-card" ref={outcomeRef} tabIndex={-1} role="status" aria-labelledby="b-deletion-done-title">
-          <div className="b-card__h"><h2>Your request</h2><BChip tone="teal">Received</BChip></div>
-          <div className="eb-body"><p className="eb-lead" id="b-deletion-done-title">{state.kind === 'received' ? 'Your deletion request was received' : 'A deletion request is already in progress'}</p><p className="eb-para">Keep your reference until it’s done.</p>
-            <Reference reference={state.reference} confirmedAt={state.confirmedAt} /></div>
+      {lastOwner ? null : receipt ? <>
+        <div className="b-card" ref={outcomeRef} tabIndex={-1} role="group" aria-labelledby="b-deletion-done-title">
+          <div className="b-card__h"><h2>{t.yourRequest}</h2><BChip tone="teal">{t.received}</BChip></div>
+          <div className="eb-body"><p className="eb-lead" id="b-deletion-done-title">{state.kind === 'received' ? t.receivedLead : t.duplicateLead}</p><p className="eb-para">{t.keepReference}</p>
+            <Reference key={state.reference} reference={state.reference} confirmedAt={state.confirmedAt} /></div>
         </div>
-        <BCard title="What happens next" id="b-deletion-next">
+        <BCard title={t.next} id="b-deletion-next">
           <ul className="b-list">
-            <Point icon={<SignOutIcon weight="bold" />} tone="red" title="You’re signed out everywhere" text="You can’t sign in again with your password or a passkey. Calendar feed links and device alerts have stopped." />
-            <Point icon={<ClockIcon weight="bold" />} title="We delete your account" text={<>We aim to finish within {within}. If we have your email address, we’ll email you when it’s done.</>} />
-            <Point icon={<BriefcaseIcon weight="bold" />} title="Your job doesn’t change" text="Deleting your NEVORA account doesn’t end your employment or remove records your employer has to keep." />
+            <Point icon={<SignOutIcon weight="bold" />} tone="red" title={t.signedOutTitle} text={t.signedOutText} />
+            <Point icon={<ClockIcon weight="bold" />} title={t.deleteTitle} text={<>{t.aimBefore}{within}{t.aimAfter}</>} />
+            <Point icon={<BriefcaseIcon weight="bold" />} title={t.jobTitle} text={t.jobText} />
           </ul>
-          <BCardNote>To ask about it, email {support(state.reference)} with your reference. We’ll never ask for your password. Changed your mind? Contact support before the request is processed.</BCardNote>
+          <BCardNote>{t.askBefore}{support(state.reference)}{t.askAfter}</BCardNote>
         </BCard>
-        <form action={logout}><BButton type="submit" kind="teal" big full>Done</BButton></form>
-      </> : ended ? <div className="b-card" ref={outcomeRef} tabIndex={-1} role="alert" aria-labelledby="b-deletion-ended-title">
-        <div className="eb-body"><h2 className="eb-lead" id="b-deletion-ended-title">{state.kind === 'signed_out' ? 'You’re signed out' : 'A different account is signed in'}</h2>
-          <p className="eb-para">{state.kind === 'signed_out' ? 'We didn’t find a deletion request for this account, so nothing was deleted. Sign in again to continue.' : 'Nothing was sent. Go to Profile to see the account that’s signed in now.'}</p>
-          <BButtonLink href={state.kind === 'signed_out' ? '/login' : '/app/profile'} kind="teal" full>{state.kind === 'signed_out' ? 'Sign in' : 'Go to Profile'}</BButtonLink></div>
+        <form action={logout}><BButton type="submit" kind="teal" big full>{t.done}</BButton></form>
+      </> : ended ? <div className="b-card" ref={outcomeRef} tabIndex={-1} role="group" aria-labelledby="b-deletion-ended-title">
+        <div className="eb-body"><h2 className="eb-lead" id="b-deletion-ended-title">{state.kind === 'signed_out' ? t.endedSignedOut : t.endedChanged}</h2>
+          <p className="eb-para">{state.kind === 'signed_out' ? t.endedSignedOutText : t.endedChangedText}</p>
+          <BButtonLink href={state.kind === 'signed_out' ? '/login' : '/app/profile'} kind="teal" full>{state.kind === 'signed_out' ? copy.common.signIn : t.goProfile}</BButtonLink></div>
       </div> : <>
-        <BCard title="What we delete" id="b-deletion-effects">
+        <BCard title={t.effects} id="b-deletion-effects">
           <ul className="b-list">
-            <Point icon={<SignOutIcon weight="bold" />} tone="red" title="Your access ends right away" text="You’re signed out on every device and can’t sign in again with your password or a passkey. Calendar feed links and device alerts stop." />
-            <Point icon={<ClockIcon weight="bold" />} title={<>Deleted within {within}</>} text="We aim to delete your profile, sign-in details, notification subscriptions, calendar links and the content you contributed. After you confirm, you can’t cancel it in the app." />
+            <Point icon={<SignOutIcon weight="bold" />} tone="red" title={t.accessTitle} text={t.accessText} />
+            <Point icon={<ClockIcon weight="bold" />} title={<>{t.within}{within}</>} text={t.contentText} />
           </ul>
         </BCard>
-        <BCard title={`What ${workplace ?? 'your employer'} keeps`} id="b-deletion-kept">
-          <p className="eb-para eb-para--lg eb-pad">Deleting your NEVORA account doesn’t end your employment or remove records your employer has to keep.</p>
-          <ul className="b-list eb-list-top"><li className="b-li"><Link className="b-row b-row--link" href="/app/profile/account-deletion"><span className="b-row__tx"><span className="b-row__t"><span className="b-row__tt">What may be kept</span></span></span><Chev /></Link></li></ul>
+        <BCard title={t.kept(workplace ?? null)} id="b-deletion-kept">
+          <p className="eb-para eb-para--lg eb-pad">{t.jobText}</p>
+          {owner ? <p className="eb-para eb-pad">{t.workspaceBefore}{support()}{t.workspaceAfter}</p> : null}
+          <ul className="b-list eb-list-top"><li className="b-li"><Link className="b-row b-row--link" href={keptHref}><span className="b-row__tx"><span className="b-row__t"><span className="b-row__tt">{t.mayBeKept}</span></span></span><Chev /></Link></li></ul>
         </BCard>
       </>}
     </BStack>
@@ -291,19 +359,35 @@ function Point({icon, tone = 'grey', title, text}: {icon: ReactNode; tone?: 'gre
 
 /** The deletion reference with Copy (the receipt's own; its copied note is local to the button). */
 function Reference({reference, confirmedAt}: {reference: string; confirmedAt: string}) {
-  const [copied, setCopied] = useState<'yes' | 'no' | null>(null), at = receivedAt(confirmedAt);
+  const lang = usePortalLang(), t = accountCopy(lang).deletion;
+  const [copied, setCopied] = useState<'pending' | 'yes' | 'no' | null>(null);
+  const writing = useRef(false);
+  const at = receivedAt(confirmedAt, ACCOUNT_LOCALE[lang]);
+  async function copyReference() {
+    if (writing.current) return;
+    writing.current = true;
+    setCopied('pending');
+    try {
+      await navigator.clipboard.writeText(reference);
+      setCopied('yes');
+    } catch {
+      setCopied('no');
+    } finally {
+      writing.current = false;
+    }
+  }
   return <div className="eb-ref">
-    <span className="eb-label">Reference</span>
+    <span className="eb-label">{t.reference}</span>
     <strong className="eb-ref__v ad-reference">{reference}</strong>
-    {at ? <span className="b-row__s">Received {at}</span> : null}
-    <BButton kind="quiet" full onClick={() => { navigator.clipboard?.writeText(reference).then(() => setCopied('yes'), () => setCopied('no')) ?? setCopied('no'); }}>Copy reference</BButton>
-    <p className="b-note eb-copied" role="status">{copied === 'yes' ? 'Reference copied.' : copied === 'no' ? 'Couldn’t copy. Write the reference down instead.' : ''}</p>
+    {at ? <span className="b-row__s">{t.receivedAt(at)}</span> : null}
+    <BButton kind="quiet" full keepFocus busy={copied === 'pending'} busyLabel={t.copying} onClick={copyReference}>{t.copyReference}</BButton>
+    <p className="b-note eb-copied" role="status">{copied === 'yes' ? t.copied : copied === 'no' ? t.copyFailed : ''}</p>
   </div>;
 }
 
 /** Postgres timestamptz text ("2026-10-27 23:45:01.123456-04") as a local date and time, or null. */
-export function receivedAt(text: string) {
+export function receivedAt(text: string, locale = 'en-US') {
   const iso = text.trim().replace(' ', 'T').replace(/(\.\d{3})\d+/, '$1').replace(/([+-]\d\d)$/, '$1:00');
   const time = Date.parse(iso);
-  return Number.isFinite(time) ? new Intl.DateTimeFormat('en-US', {month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit'}).format(time) : null;
+  return Number.isFinite(time) ? new Intl.DateTimeFormat(locale, {month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit'}).format(time) : null;
 }

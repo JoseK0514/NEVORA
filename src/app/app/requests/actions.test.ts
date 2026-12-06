@@ -7,7 +7,7 @@ import { LeaveReviewRefusal } from '@/lib/workforce/leave-authority.server';
 import { managementProof } from '../../../test/fixtures/management';
 rs.mock('@/lib/auth/session',()=>({requireSessionMutationProof:rs.fn(async()=>({employee:{id:'M',role:'MANAGER'},sessionTokenHash:'a'.repeat(64)}))}));
 rs.mock('@/lib/auth/permissions',()=>({ TIME_OFF_REVIEW_ROLES:['OWNER','MANAGER'],requireRoles:rs.fn(),requireSelfService:rs.fn() }));
-rs.mock('@/lib/data/requests',()=>({ createTimeOffRequest:rs.fn(), reviewTimeOffRequest:rs.fn() }));
+rs.mock('@/lib/data/requests',()=>({ createTimeOffRequest:rs.fn(), readTimeOffDecision:rs.fn(async()=> 'changed'), reviewTimeOffRequest:rs.fn() }));
 rs.mock('next/navigation',()=>({ redirect:(path:string)=>{throw new Error(`redirect:${path}`);} }));
 rs.mock('next/cache',()=>({ revalidatePath:rs.fn() }));
 beforeEach(()=>{rs.clearAllMocks();rs.mocked(requireRoles).mockResolvedValue({id:'M',role:'MANAGER',firstName:'Manager',lastName:'Test',primaryLocationId:'L'});rs.mocked(requireSelfService).mockResolvedValue({id:'E',role:'EMPLOYEE',firstName:'Employee',lastName:'Test',primaryLocationId:'L'});});
@@ -21,10 +21,30 @@ it('time_off_decision_returns_without_provider_contact using session manager ide
  const data=new FormData();data.set('requestId','r1');data.set('decision','APPROVED');data.set('managerId','other');
  try{await expect(reviewTimeOffAction(data)).rejects.toThrow('reviewed=1&decided=timeoff-approved');expect(reviewTimeOffRequest).toHaveBeenCalledWith({requestId:'r1',managerId:'M',status:'APPROVED',proof:{employee:{id:'M',role:'MANAGER'},sessionTokenHash:'a'.repeat(64)}});expect(requireRoles).toHaveBeenCalledWith(['OWNER','MANAGER']);expect(provider).not.toHaveBeenCalled();}finally{rs.unstubAllGlobals();}
 });
+it('keeps the original waiting request in focus when approved paid time overlaps',async()=>{
+  rs.mocked(reviewTimeOffRequest).mockRejectedValueOnce(new Error('pto_overlapping_approval'));
+  const form = new FormData();
+  for (const [key,value] of Object.entries({requestId:'request1',decision:'APPROVED',returnTo:'inbox',returnFilter:'planning'})) form.set(key,value);
+  await expect(reviewTimeOffAction(form)).rejects.toThrow('redirect:/app/requests?tab=pending&error=pto-overlap&requestId=request1&from=inbox&filter=planning');
+});
 it.each([false,'outbox failure'] as const)('failed_decision_has_no_success_intent: %s',async result=>{
  if(result===false)rs.mocked(reviewTimeOffRequest).mockResolvedValue(false);else rs.mocked(reviewTimeOffRequest).mockRejectedValue(new Error(result));
  const data=new FormData();data.set('requestId','r1');data.set('decision','APPROVED');await expect(reviewTimeOffAction(data)).rejects.toThrow(result===false?'error=review':result);
 });
+it.each(['', '   ', '  Minimum staffing that afternoon  '])('allows an optional employee-facing decline note', async value => {
+  rs.mocked(reviewTimeOffRequest).mockResolvedValue(true);
+  const form = new FormData();
+  form.set('requestId', 'r1'); form.set('decision', 'DENIED'); form.set('declineNote', value);
+  await expect(reviewTimeOffAction(form)).rejects.toThrow('decided=timeoff-declined');
+  expect(rs.mocked(reviewTimeOffRequest).mock.calls[0][0].declineNote).toBe(value.trim() || undefined);
+});
+it('rejects an oversized decline note before making a decision', async () => {
+  const form = new FormData();
+  form.set('requestId', 'r1'); form.set('decision', 'DENIED'); form.set('declineNote', 'a'.repeat(501));
+  await expect(reviewTimeOffAction(form)).rejects.toThrow('error=review');
+  expect(reviewTimeOffRequest).not.toHaveBeenCalled();
+});
+
 it('denies review before persistence when role authorization fails',async()=>{
  rs.mocked(requireRoles).mockRejectedValue(new Error('forbidden'));await expect(reviewTimeOffAction(new FormData())).rejects.toThrow('forbidden');expect(reviewTimeOffRequest).not.toHaveBeenCalled();
 });
@@ -79,4 +99,20 @@ it('keeps confirmed and refused cancellations on the Approved tab with distinct 
 
   rs.mocked(reviewTimeOffRequest).mockRejectedValueOnce(new LeaveReviewRefusal('leave_scope'));
   await expect(reviewTimeOffAction(data)).rejects.toThrow('redirect:/app/requests?tab=approved&error=leave_scope');
+});
+
+
+it("keeps a decision opened through Owner Requests on the canonical leave list with its result", async () => {
+  rs.mocked(reviewTimeOffRequest).mockResolvedValueOnce(true);
+  const form = new FormData();
+  form.set("requestId", "hub-request"); form.set("decision", "APPROVED"); form.set("returnTo", "requests");
+  await expect(reviewTimeOffAction(form)).rejects.toThrow("redirect:/app/requests?tab=pending&reviewed=1&decided=timeoff-approved");
+  expect(reviewTimeOffRequest).toHaveBeenCalledOnce();
+});
+
+it('keeps the pending request and the originating Home view when a paid leave balance is insufficient', async()=>{
+  rs.mocked(reviewTimeOffRequest).mockRejectedValueOnce(new Error('pto_insufficient_balance'));
+  const form=new FormData();
+  for(const [k,v] of Object.entries({requestId:'request1',decision:'APPROVED',returnTo:'home',returnFilter:'requests'}))form.set(k,v);
+  await expect(reviewTimeOffAction(form)).rejects.toThrow('redirect:/app/requests?tab=pending&error=pto-balance&requestId=request1&from=home&filter=requests');
 });

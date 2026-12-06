@@ -1,7 +1,7 @@
 import 'server-only';
 import type {SessionMutationProof} from '../shift-changes/types';
 import type {SqlExecutor} from '../notifications/types';
-import {parsePlanningCommand,sameHours,type PlanningCommand,type PlanningResult} from '../employee-planning';
+import {parsePlanningCommand,planningRequestId,sameHours,type PlanningCommand,type PlanningResult} from '../employee-planning';
 import {assertEmployeeViewProof} from './employee-profile.server';
 import {neonNotificationExecutor} from './notification-transactions';
 import {readEmployeePlanning,planningContext,planningModuleAdmission} from './employee-planning.server';
@@ -13,6 +13,16 @@ import {planningBasis} from './employee-planning-basis';
 import {workspaceReadGuard} from './workspaces';
 import {managementSessionStatements,isManagementAuthorizationError} from './management-session';
 const result=(state:PlanningResult['state'],command?:PlanningCommand):PlanningResult=>({state,requestId:command&&command.kind!=='availability'?command.requestId:null});
+/** A reload recovers the original request by its opaque ID. The browser
+ * doesn't have to retain the dates, policy or private note to ask for status. */
+export async function checkOwnTimeOffSubmission(proof:SessionMutationProof,requestId:unknown,executor:SqlExecutor=neonNotificationExecutor()):Promise<PlanningResult>{
+ if(!planningRequestId(requestId))return result('invalid');
+ const read=await readEmployeePlanning(proof,executor,'timeoff',requestId);
+ if(read.state!=='ready')return {state:read.reason==='access_denied'?'denied':'unknown',requestId};
+ if(read.view!=='timeoff')return {state:'unknown',requestId};
+ const ownRequest=read.data.requests.find(row=>row.id===requestId&&!row.enteredBy);
+ return {state:ownRequest?'complete':read.enabled?'missing':'disabled',requestId};
+}
 /** Protected canonical readback. Matching saved availability proves current state, never a unique operation receipt. */
 export async function reconcileEmployeePlanning(proof:SessionMutationProof,input:unknown,executor:SqlExecutor=neonNotificationExecutor()):Promise<PlanningResult>{
  const command=parsePlanningCommand(input);if(!command)return result('invalid');
@@ -49,7 +59,7 @@ export async function mutateEmployeePlanning(proof:SessionMutationProof,input:un
    if(command.selection==='normal')await replaceAvailability(proof.employee.id,command.windows,proof,executor,guardedBasis);
    else await replaceWeeklyAvailability(proof.employee.id,command.selection,command.windows,command.changedDays,proof,executor,guardedBasis);
   }else{
-   const moduleAdmission=await planningModuleAdmission(workspace.id,guarded);
+   const moduleAdmission=command.kind==='request'?await planningModuleAdmission(workspace.id,guarded):[];
    if(command.kind==='request')await createTimeOffRequest({employeeId:proof.employee.id,proof,requestId:command.requestId,startDate:command.startDate,endDate:command.endDate,startTime:command.startTime??undefined,endTime:command.endTime??undefined,reason:command.note||undefined,ptoPolicyId:command.ptoPolicyId,admission:[...admission,...moduleAdmission]},executor);
    else{
     const receipt=await withdrawTimeOffRequest({requestId:command.requestId,operationId:withdrawalIdentity(command.requestId),employeeId:proof.employee.id,proof,admission:[...admission,...moduleAdmission]},executor);
@@ -63,7 +73,7 @@ export async function mutateEmployeePlanning(proof:SessionMutationProof,input:un
   if(isManagementAuthorizationError(error))return result('denied',command);
   if(error instanceof AvailabilityDeadlineError)return result('locked',command);
   if(error instanceof AvailabilityConcurrencyError||String(error).includes('planning_basis_conflict'))return result('conflict',command);
-  if(String(error).includes('planning_module_disabled'))return result('disabled',command);
+  if(/planning_module_disabled|feature_intake_closed:timeOff/.test(String(error)))return result('disabled',command);
   if(error instanceof Error && ['pto_policy_changed','pto_request_minutes_changed'].includes(error.message))return result('conflict',command);
   if(String(error).includes('Time off request changed'))return result('conflict',command);
   return result('unknown',command);

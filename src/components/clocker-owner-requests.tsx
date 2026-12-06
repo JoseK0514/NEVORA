@@ -1,4 +1,5 @@
 'use client';
+import { visibleWindowBlur } from '@/lib/offline-hold';
 import {useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
 import {BAvatar,BCard,BList,BRow,BState} from './owner-b/b-kit';
@@ -18,9 +19,9 @@ export function ClockerOwnerRequests({actorId,timeZone,onSelect,lang='en'}:{acto
    const response=await fetch('/api/owner/clocker-recovery',{method:'POST',credentials:'same-origin',cache:'no-store',signal,headers:{'content-type':'application/json','x-nevora-clocker-recovery':'1','x-nevora-actor':actorId},body:JSON.stringify({operation:'requests',limit:50,...(cursor.current?{cursor:cursor.current}:{})})});
    if(response.status===401||response.status===403)return {state:'unavailable',reason:'access_denied'};if(!response.ok)throw Error();return response.json();
   },value=>{const v=value as OwnerReviewRequestsResult;if(v?.state==='unavailable')return v;if(v?.state!=='ready'||!Array.isArray(v.requests)||v.requests.length>100||!Number.isFinite(v.validForMs)||v.validForMs<1||v.validForMs>15000||!Number.isFinite(Date.parse(v.observedAt))||v.nextCursor!==null&&typeof v.nextCursor!=='string'||v.requests.some(r=>!r||typeof r.requestId!=='string'||typeof r.requesterName!=='string'||typeof r.deviceName!=='string'||typeof r.locationName!=='string'||typeof r.requestedAt!=='string'||!Number.isFinite(Date.parse(r.requestedAt))||r.commandId!==null&&typeof r.commandId!=='string'))throw Error();return v;},reason=>({state:'unavailable',reason}),()=> 'read_failed');
-  controller.current=c;const active=()=>{if(document.visibilityState==='visible'&&navigator.onLine)c.start();else c.pause();},pause=()=>c.pause();
-  for(const name of ['focus','pageshow','online'])window.addEventListener(name,active);for(const name of ['blur','pagehide','offline'])window.addEventListener(name,pause);document.addEventListener('visibilitychange',active);active();
-  return()=>{c.stop();controller.current=null;for(const name of ['focus','pageshow','online'])window.removeEventListener(name,active);for(const name of ['blur','pagehide','offline'])window.removeEventListener(name,pause);document.removeEventListener('visibilitychange',active);};
+  controller.current=c;const active=()=>{if(document.visibilityState==='visible'&&navigator.onLine)c.start();else c.pause();},pause=(event?:Event)=>{if(!visibleWindowBlur(event))c.pause();};
+  for(const name of ['pageshow','online'])window.addEventListener(name,active);for(const name of ['blur','pagehide','offline'])window.addEventListener(name,pause);document.addEventListener('visibilitychange',active);active();
+  return()=>{c.stop();controller.current=null;for(const name of ['pageshow','online'])window.removeEventListener(name,active);for(const name of ['blur','pagehide','offline'])window.removeEventListener(name,pause);document.removeEventListener('visibilitychange',active);};
  },[actorId]);
  const ready=state?.state==='ready'?state:null;
  const offline=state?.state==='unavailable'&&state.reason==='offline';

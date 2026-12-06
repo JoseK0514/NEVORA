@@ -1,4 +1,4 @@
-import type {StaffingConflict,StaffingSnapshot} from './model';
+import {validStaffingRevision,type StaffingConflict,type StaffingSnapshot} from './model';
 import {privateReadBody} from '../http/nevora-failure';
 import {addDays,isValidWeekStart,weekStartFor} from '../date-utils';
 
@@ -34,7 +34,7 @@ export function parseStaffingSnapshot(value:unknown,weekStart:string):StaffingSn
  const ids=new Set<string>();
  for(const item of v.items as StaffingConflict[]){
   if(!item||!text(item.id,600)||!item.id.startsWith('LEAVE_STAFFING:')||ids.has(item.id)||!text(item.requestId)||!text(item.employeeId)||!text(item.employeeName)||!text(item.shiftId)||!text(item.locationId)||!text(item.locationName)
-   ||!text(item.publicationId)||!Number.isSafeInteger(item.revisionNumber)||!date(item.date)||!clock(item.startTime)||!clock(item.endTime)||!Number.isSafeInteger(item.overlapMinutes)||item.overlapMinutes<1
+   ||!validStaffingRevision(item.publicationId,item.revisionNumber)||!date(item.date)||!clock(item.startTime)||!clock(item.endTime)||!Number.isSafeInteger(item.overlapMinutes)||item.overlapMinutes<1
    ||!Array.isArray(item.overlapDates)||!item.overlapDates.every(date)
    ||!(item.state==='approval_conflict'&&item.employeeInstruction==='awaiting_decision'||item.state==='repair_required'&&item.employeeInstruction==='approved_leave')
    ||!(item.ownerEmployeeId===null||text(item.ownerEmployeeId)))throw Error('Invalid staffing item');

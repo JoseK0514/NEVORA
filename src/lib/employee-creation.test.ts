@@ -20,3 +20,10 @@ it('strictly decodes the own private transport and rejects extra peer/policy dat
  for(const value of [{...read,employeeId:'peer'},{...read,targets:[{...target,employeeId:'peer'}]},{...read,enabled:false},{...read,source:{...read.source,fields:{...fields,targetShiftId:'peer'}}},{...read,source:{...read.source,fields:{...fields,sourceShiftId:'different'}}}])expect(parseEmployeeCreation(value)).toEqual({state:'unavailable',reason:'read_failed'});
  expect(parseEmployeeCreation({...read,targets:null,partial:true,check:{allowed:false,notice:'Unavailable'}}).state).toBe('ready');
 });
+
+it('accepts a request link only for an own, readable callout whose form is closed',()=>{
+ const check={allowed:false,notice:null,reportId:'existing-own-report'};
+ const report={...read,mode:'callout',targets:[],check};
+ expect(parseEmployeeCreation(report)).toEqual(report);
+ for(const invalid of [{...report,source:null},{...report,enabled:false},{...report,mode:'cover'},{...report,check:{...check,allowed:true}},{...report,coverage:check}])expect(parseEmployeeCreation(invalid).state).toBe('unavailable');
+});

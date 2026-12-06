@@ -1,3 +1,4 @@
+import {rosterHref,rosterReturnHref} from './scheduling/roster-return';
 import type { UserRole } from './domain';
 import type { PayrollCapabilities } from './payroll/contracts';
 import { navigationForRole, teamToolsForRole, type NavContext } from './navigation';
@@ -18,6 +19,7 @@ const PAGE_KEYWORDS: Record<string, string> = {
   '/app/payroll-export': 'payroll export exports csv',
   // UX7: the words people type for each page.
   '/app/inbox': 'requests decisions approve decline',
+  '/app/requests/hub': 'requests decisions approve decline time off shift swaps cover corrections',
   '/app/schedule': 'roster week shifts plan',
   '/app/employees': 'people staff employees directory',
   '/app/timecards': 'hours punches time sheets timesheets approve',
@@ -92,7 +94,7 @@ export function finderItems(role: UserRole, payroll: PayrollCapabilities | undef
     { id: 'action:update', group: 'Actions', label: 'Write an update', href: '/app/updates/compose', keywords: 'send message announcement compose post' },
     // UX7: verbs that live inside a page open that page where the action is.
     { id: 'action:publish', group: 'Actions', label: 'Build and publish', detail: 'Schedule', href: '/app/schedule?plan=1#schedule-planning', keywords: 'publish build schedule week send', searchOnly: true },
-    { id: 'action:copy', group: 'Actions', label: 'Copy previous week', detail: 'Schedule › More', href: '/app/schedule', keywords: 'copy duplicate repeat last previous week schedule', searchOnly: true },
+    { id: 'action:copy', group: 'Actions', label: 'Copy previous week', detail: 'Schedule › Fill the week', href: '/app/schedule?fill=copy', keywords: 'copy duplicate repeat last previous week schedule', searchOnly: true },
     { id: 'action:time-off', group: 'Actions', label: 'Review time-off requests', detail: 'Time off', href: '/app/requests', keywords: 'approve decline time off vacation leave requests pto', searchOnly: true },
     { id: 'action:timecards', group: 'Actions', label: 'Approve timecards', detail: 'Timecards', href: '/app/timecards', keywords: 'approve finalize timecards hours time sheets', searchOnly: true },
     { id: 'action:pin', group: 'Actions', label: 'Set a Clocker PIN', detail: 'Open the person on Team', href: '/app/employees', keywords: 'pin clocker code reset person', searchOnly: true },
@@ -103,7 +105,7 @@ export function finderItems(role: UserRole, payroll: PayrollCapabilities | undef
   const settings: FinderItem[] = known.has('/app/settings') ? SETTINGS_PAGES.filter(page => !known.has(page.href) && pathEnabled(page.href, context.modules))
     .map(page => ({ id: `page:${page.href}`, group: 'Pages' as const, label: page.label, detail: 'Settings', href: page.href, keywords: page.keywords, searchOnly: true })) : [];
   // Every Settings page is closed to everyone but Owners (settings/layout.tsx), Payroll settings included.
-  if (known.has('/app/settings') && payroll?.enabled && payroll.canConfigure)
+  if (known.has('/app/settings') && payroll?.enabled && payroll.canConfigure && pathEnabled(PAYROLL_SETTINGS.href, context.modules))
     settings.push({ id: `page:${PAYROLL_SETTINGS.href}`, group: 'Pages' as const, label: PAYROLL_SETTINGS.label, detail: 'Payroll', href: PAYROLL_SETTINGS.href, keywords: PAYROLL_SETTINGS.keywords, searchOnly: true });
   const people = (data?.people ?? []).map(person => ({ id: `person:${person.id}`, group: 'People' as const, label: person.name, detail: person.role, href: `/app/employees/${encodeURIComponent(person.id)}`, keywords: person.id }));
   const locations = (data?.locations ?? []).map(location => ({ id: `location:${location.id}`, group: 'Locations' as const, label: location.name, detail: 'Schedule', href: `/app/schedule?location=${encodeURIComponent(location.id)}` }));
@@ -148,4 +150,13 @@ export function finderOverflow(items: FinderItem[], rawQuery: string, perGroup =
   const matched = matchFinder(items, rawQuery);
   return GROUP_ORDER.map(group => ({ group, total: matched.filter(item => item.group === group).length }))
     .filter(entry => entry.total > perGroup).map(entry => ({ ...entry, shown: perGroup }));
+}
+
+/** Reuse only the validated roster view, never decision/write or recovery query fields. */
+export function finderItemHref(item:FinderItem,pathname:string,search:string):string {
+ if(item.id!=='action:copy'||pathname!=='/app/schedule')return item.href;
+ const query=new URLSearchParams(search),keys=['week','location','day','by'];
+ if(keys.some(key=>query.getAll(key).length>1))return item.href;
+ const context=rosterReturnHref(rosterHref(query.get('week')??'',query.get('location')??undefined,query.get('day')??undefined,query.get('by')==='person'));
+ return context?`${context}&fill=copy`:item.href;
 }

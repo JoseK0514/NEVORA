@@ -16,7 +16,6 @@ export async function GET(request: Request) {
   try {
     const session = await getSession();
     if (!session) return correctionJson({state: 'unavailable'}, 401);
-    if (!await moduleEnabled('marketplace')) return correctionJson({state: 'forbidden'}, 403);
     const proof = await requireSessionMutationProof();
     if (proof.employee.id !== session.id || proof.employee.role !== session.role) {
       return correctionJson({state: 'forbidden'}, 403);
@@ -39,7 +38,7 @@ export async function POST(request: Request) {
   try {
     const session = await getSession();
     if (!session) return correctionJson({state: 'unavailable'}, 401);
-    if (request.headers.get('x-nevora-actor') !== session.id || !await moduleEnabled('marketplace')) {
+    if (request.headers.get('x-nevora-actor') !== session.id) {
       return correctionJson({state: 'forbidden'}, 403);
     }
     const proof = await requireSessionMutationProof();
@@ -49,6 +48,9 @@ export async function POST(request: Request) {
     let input: unknown;
     try { input = await readCorrectionJson(request, limit); }
     catch { return correctionJson({state: 'invalid'}, 400); }
+    if (input && typeof input === 'object' && 'kind' in input && input.kind === 'post' && !await moduleEnabled('marketplace')) {
+      return correctionJson({state: 'forbidden'}, 403);
+    }
     const result = await executeOpenShift(proof, input);
     const statuses = {
       posted: 200, claimed: 200, withdrawn: 200, filled: 409, expired: 410,

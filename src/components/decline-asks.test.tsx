@@ -1,3 +1,4 @@
+rs.mock('@/lib/i18n/portal-lang', () => ({ usePortalLang: () => 'en' }));
 import * as actualReact from "react" with { rstest: 'importActual' };
 import type {ReactElement,ReactNode} from 'react';
 import {afterEach,beforeEach,expect,it,rs} from '@rstest/core';
@@ -21,12 +22,16 @@ rs.mock('react',()=>({...actualReact,
  useTransition:()=>[false,(run:()=>void)=>run()],
  useEffect:(run:()=>void|(()=>void),deps?:unknown[])=>{const s=slot<Effect>(()=>({}));const changed=!deps||!s.deps||deps.some((d,i)=>d!==s.deps![i]);if(changed){s.deps=deps;host.pending.push(()=>{s.cleanup?.();s.cleanup=run();});}},
 }));
+// This custom hook renderer has no React context dispatcher; its established scenario is English.
+rs.mock('@/lib/i18n/portal-lang',()=>({usePortalLang:()=> 'en'}));
+rs.mock('next/link', () => ({default: (props: {href: string; children?: ReactNode}) => <a {...props} />}));
 const sends=rs.hoisted(()=>({shift:[] as Record<string,string>[],leave:[] as Record<string,string>[]}));
+rs.mock('@/lib/i18n/portal-lang',()=>({usePortalLang:()=> 'en'}));
 rs.mock('react-dom',()=>({useFormStatus:()=>({pending:false,data:null})}));
 rs.mock('next/navigation',()=>({useRouter:()=>({refresh:()=>{},push:()=>{}})}));
 rs.mock('next/dist/client/components/is-next-router-error',()=>({isNextRouterError:()=>false}));
 rs.mock('@/app/app/exchange/actions',()=>({shiftChangeAction:async(data:FormData)=>{sends.shift.push(Object.fromEntries([...data].map(([k,v])=>[k,String(v)])));return {status:'closed'};},reconcileShiftChangeAction:async()=>null}));
-rs.mock('@/app/app/requests/actions',()=>({reviewTimeOffAction:async(data:FormData)=>{sends.leave.push(Object.fromEntries([...data].map(([k,v])=>[k,String(v)])));}}));
+rs.mock('@/app/app/requests/actions',()=>({reviewTimeOffAction:async(data:FormData)=>{sends.leave.push(Object.fromEntries([...data].map(([k,v])=>[k,String(v)])));if(data.get("requestId")==="lost-cancel")throw Error("response lost");},checkTimeOffDecision:async()=>"saved"}));
 rs.mock('./time-off-decision-form.css',()=>({}));
 
 const {ShiftChangeForm}=await import('./shift-change-form');
@@ -124,7 +129,7 @@ it('one question at a time: opening the question on another request closes the f
   ask={{question:t.askDeclineCallout,consequence:t.staysOnShift(id),keep:t.keepRequest,go:t.decline,groupLabel:`Decline ${id}?`,keepLabel:`Keep ${id}`,goLabel:`Decline ${id}`}}/></ShiftChangeForm></li>)}</ul>;
  render();tap('Decline the report r1');expect(asks().map(n=>n.props['aria-label'])).toEqual(['Decline r1?']);
  tap('Decline the report r2');expect(asks().map(n=>n.props['aria-label'])).toEqual(['Decline r2?']);
- expect(text()).toContain('Decline this call-out?');expect(text()).toContain('r2 stays on the shift.');expect(sends.shift).toHaveLength(0);
+ expect(text()).toContain('Decline this can’t-work request?');expect(text()).toContain('r2 stays on the shift.');expect(sends.shift).toHaveLength(0);
 });
 
 it('time off request page: Decline asks first; the commit is the same decision=DENIED submit, Approve stays one tap',async()=>{
@@ -135,6 +140,8 @@ it('time off request page: Decline asks first; the commit is the same decision=D
  expect(button(named('Approve time off for Ana Colon')).props).toMatchObject({type:'submit',name:'decision',value:'APPROVED'});
  tap('Decline time off for Ana Colon');
  expect(text()).toContain('Decline this request?');expect(text()).toContain('Ana is told it was declined.');expect(sends.leave).toHaveLength(0);
+ expect(all().find(n=>n.type==='textarea')?.props).toMatchObject({name:'declineNote',maxLength:500});
+ expect(text()).toContain('Note for the employee (optional)');
  expect(focused.at(-1)).toBe('Decline this request?');expect(buttons().map(n=>words(n))).toEqual(['Keep request','Decline']);
  tap('Keep time off request for Ana Colon');
  expect(asks()).toHaveLength(0);expect(sends.leave).toHaveLength(0);expect(focused.at(-1)).toBe('Decline time off for Ana Colon');
@@ -178,4 +185,40 @@ it('Rondo weekly plan: Decline asks first, Keep plan sends nothing, the commit d
  tap('Keep plan');expect(asks()).toHaveLength(0);expect(onDecline).not.toHaveBeenCalled();
  tap('Decline');const commit=all(asks()[0]).filter(n=>n.type==='button').at(-1)!;(commit.props.onClick as ()=>void)();render();
  expect(onDecline).toHaveBeenCalledOnce();expect(asks()).toHaveLength(0);
+});
+
+it('time-off submits only an explicit decision once before pending renders, and unlocks after the action settles',async()=>{
+ root=()=><TimeOffDecisionForm><input type="hidden" name="requestId" value="req-guard"/><TimeOffReviewActions corp/></TimeOffDecisionForm>;
+ render();
+ const form=all().find(node=>node.type==='form')!;
+ const currentTarget={};
+ class Button {constructor(public name:string,public value:string,public form:unknown=currentTarget,public disabled=false){}}
+ rs.stubGlobal('HTMLButtonElement',Button);
+ const onSubmit=form.props.onSubmit as (event:unknown)=>void;
+ const submit=(submitter:unknown)=>{const preventDefault=rs.fn();onSubmit({currentTarget,nativeEvent:{submitter},preventDefault});return preventDefault;};
+ for(const button of [null,new Button('decision',''),new Button('decision','APPROVED',{}),new Button('decision','APPROVED',currentTarget,true)])
+  expect(submit(button)).toHaveBeenCalledOnce();
+ expect(submit(new Button('decision','APPROVED'))).not.toHaveBeenCalled();
+ expect(submit(new Button('decision','APPROVED'))).toHaveBeenCalledOnce();
+ const data=new FormData();data.set('requestId','req-guard');data.set('decision','APPROVED');
+ await (form.props.action as (data:FormData)=>Promise<void>)(data);
+ expect(sends.leave).toEqual([{requestId:'req-guard',decision:'APPROVED'}]);
+ expect(submit(new Button('decision','DENIED'))).not.toHaveBeenCalled();
+});
+
+it('opens the exact request after confirming a cancellation whose response was lost', async () => {
+  root = () => <TimeOffDecisionForm><button type="submit" name="decision" value="CANCELLED">Cancel approval</button></TimeOffDecisionForm>;
+  render();
+  const form = all().find(node => node.type === 'form')!;
+  const data = new FormData();
+  data.set('requestId', 'lost-cancel');
+  data.set('decision', 'CANCELLED');
+  await (form.props.action as (data: FormData) => Promise<void>)(data);
+  render();
+  const href = all().map(node => node.props.href).find(value => typeof value === 'string' && value.includes('confirmation=checked'));
+  expect(href).toBeTruthy();
+  const params = new URL(String(href), 'https://fixture.invalid').searchParams;
+  expect(params.get('requestId')).toBe('lost-cancel');
+  expect(params.get('tab')).toBe('pending');
+  expect(params.get('from')).toBe('approved');
 });

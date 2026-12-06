@@ -100,10 +100,10 @@ async function manage(proof:SessionMutationProof,employeeId:string,command:Calen
 export function manageEmployeeCalendarSubscription(proof:SessionMutationProof,command:CalendarCommand,executor:SqlExecutor=neonNotificationExecutor()){return manage(proof,proof?.employee?.id,command,false,executor);}
 export function revokeEmployeeCalendarSubscription(proof:SessionMutationProof,employeeId:string,command:CalendarCommand,executor:SqlExecutor=neonNotificationExecutor()){return manage(proof,employeeId,command,true,executor);}
 
-type FeedRow={sourceShiftId:string;date:string;startTime:string;endTime:string;sequence:number;modifiedAt:string;status:'CONFIRMED'|'CANCELLED';location:string|null};
-const event=(row:FeedRow,workspaceId:string,employeeId:string,timeZone:string):CalendarEvent=>{
+type FeedRow={sourceShiftId:string;date:string;startTime:string;endTime:string;timeZone:string;sequence:number;modifiedAt:string;status:'CONFIRMED'|'CANCELLED';location:string|null};
+const event=(row:FeedRow,workspaceId:string,employeeId:string):CalendarEvent=>{
  if(!row.sourceShiftId||!Number.isInteger(row.sequence)||row.sequence<1||row.sequence>2147483647||!Number.isFinite(Date.parse(row.modifiedAt)))throw Error('Calendar source unavailable');
- const boundaries=shiftBoundaryInstants(row,timeZone);
+ const boundaries=shiftBoundaryInstants(row,row.timeZone);
  return {uid:calendarDigest(JSON.stringify(['nevora-calendar-v1',workspaceId,employeeId,row.sourceShiftId]))+'@nevora.calendar',sequence:row.sequence,stamp:new Date(row.modifiedAt).toISOString(),lastModified:new Date(row.modifiedAt).toISOString(),status:row.status,...boundaries,summary:'Work shift',location:row.status==='CANCELLED'?null:row.location};
 };
 /**
@@ -130,10 +130,11 @@ export async function readCalendarFeed(token:string,executor:SqlExecutor=neonNot
    latest AS (SELECT DISTINCT ON (pr.week_start) pr.* FROM schedule_publication_revisions pr
     WHERE pr.week_start BETWEEN (((SELECT at FROM clock) AT TIME ZONE $4)::date-38) AND (((SELECT at FROM clock) AT TIME ZONE $4)::date+180)
     ORDER BY pr.week_start,pr.revision_number DESC,pr.id),
-   active AS (SELECT rs.source_shift_id AS "sourceShiftId",rs.date::text AS date,left(rs.start_time::text,5) AS "startTime",left(rs.end_time::text,5) AS "endTime",
-    CASE WHEN r.calendar_serial IS NULL THEN NULL ELSE GREATEST(r.calendar_serial,l.calendar_serial) END AS sequence,CASE WHEN r.calendar_serial>=l.calendar_serial THEN r.calendar_modified_at ELSE l.calendar_modified_at END::text AS "modifiedAt",'CONFIRMED'::text AS status,l.short_name AS location
+   active AS (SELECT rs.source_shift_id AS "sourceShiftId",rs.date::text AS date,left(rs.start_time::text,5) AS "startTime",left(rs.end_time::text,5) AS "endTime",w.time_zone AS "timeZone",
+    CASE WHEN r.calendar_serial IS NULL THEN NULL ELSE GREATEST(r.calendar_serial,l.calendar_serial,w.calendar_serial) END AS sequence,
+    GREATEST(r.calendar_modified_at,l.calendar_modified_at,w.calendar_modified_at)::text AS "modifiedAt",'CONFIRMED'::text AS status,l.short_name AS location
     FROM latest r JOIN schedule_publication_revision_shifts rs ON rs.revision_id=r.id JOIN schedules s ON s.id=rs.schedule_id AND s.status='PUBLISHED'
-    JOIN locations l ON l.id=rs.location_id JOIN allowed a ON a.id=l.id
+    JOIN locations l ON l.id=rs.location_id JOIN allowed a ON a.id=l.id JOIN workspaces w ON w.id=$1 AND w.id=l.workspace_id
     WHERE rs.employee_id=$2 AND rs.source_shift_id IS NOT NULL AND l.id=ANY($3::text[]) AND rs.date BETWEEN (((SELECT at FROM clock) AT TIME ZONE $4)::date-31) AND (((SELECT at FROM clock) AT TIME ZONE $4)::date+180)
     AND NOT rs.is_callout_approved ORDER BY rs.source_shift_id LIMIT 501),
    -- An own published assignment in a week that was never captured has no
@@ -141,7 +142,7 @@ export async function readCalendarFeed(token:string,executor:SqlExecutor=neonNot
    uncaptured AS (SELECT EXISTS(SELECT 1 FROM shifts sh JOIN schedules s ON s.id=sh.schedule_id JOIN allowed a ON a.id=s.location_id
     WHERE sh.employee_id=$2 AND s.status='PUBLISHED' AND s.location_id=ANY($3::text[]) AND sh.date BETWEEN (((SELECT at FROM clock) AT TIME ZONE $4)::date-31) AND (((SELECT at FROM clock) AT TIME ZONE $4)::date+180)
     AND NOT EXISTS(SELECT 1 FROM schedule_publication_revisions pr WHERE pr.week_start=s.week_start)) AS missing),
-   removed AS (SELECT DISTINCT ON(m.source_shift_id) m.source_shift_id AS "sourceShiftId",old.date::text AS date,left(old.start_time::text,5) AS "startTime",left(old.end_time::text,5) AS "endTime",m.calendar_serial AS sequence,m.removed_at::text AS "modifiedAt",'CANCELLED'::text AS status,NULL::text AS location
+   removed AS (SELECT DISTINCT ON(m.source_shift_id) m.source_shift_id AS "sourceShiftId",old.date::text AS date,left(old.start_time::text,5) AS "startTime",left(old.end_time::text,5) AS "endTime",m.time_zone AS "timeZone",m.calendar_serial AS sequence,m.removed_at::text AS "modifiedAt",'CANCELLED'::text AS status,NULL::text AS location
     FROM calendar_removals m JOIN schedule_publication_revision_shifts old ON old.id=m.previous_publication_shift_id JOIN allowed a ON a.id=old.location_id
     WHERE m.workspace_id=$1 AND m.employee_id=$2 AND m.removed_at>(SELECT at FROM clock)-interval '60 days' AND old.employee_id=$2 AND old.source_shift_id=m.source_shift_id AND old.location_id=ANY($3::text[])
     ORDER BY m.source_shift_id,m.calendar_serial DESC LIMIT 501)
@@ -153,10 +154,10 @@ export async function readCalendarFeed(token:string,executor:SqlExecutor=neonNot
   const midnight=(date:string)=>Date.parse(shiftBoundaryInstants({date,startTime:'00:00',endTime:'00:01'},workspace.timeZone).startAt);
   const from=midnight(addDays(today,-30)),until=midnight(addDays(today,181));
   const overlaps=(row:CalendarEvent)=>Date.parse(row.endAt)>from&&Date.parse(row.startAt)<until;
-  const activeEvents=observation.active.map(row=>event(row,workspace.id,subscription.employee_id,workspace.timeZone)).filter(overlaps),activeUids=new Set(activeEvents.map(row=>row.uid));
+  const activeEvents=observation.active.map(row=>event(row,workspace.id,subscription.employee_id)).filter(overlaps),activeUids=new Set(activeEvents.map(row=>row.uid));
   // Only an event actually emitted in this capability's scope/window replaces a
   // former-own cancellation. A newly eligible location needs deliberate rotation.
-  const events=[...activeEvents,...observation.removed.map(row=>event(row,workspace.id,subscription.employee_id,workspace.timeZone)).filter(row=>overlaps(row)&&!activeUids.has(row.uid))];
+  const events=[...activeEvents,...observation.removed.map(row=>event(row,workspace.id,subscription.employee_id)).filter(row=>overlaps(row)&&!activeUids.has(row.uid))];
   if(Buffer.byteLength(serializeCalendar(events))>1024*1024)throw Error('Calendar resource unavailable');
   // Linearization point: after source conversion, no newly authorized read can
   // pass once revoke/account/location loss completed. Earlier in-flight responses

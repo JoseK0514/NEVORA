@@ -6,15 +6,16 @@ import {listManagerPendingExchanges} from './exchanges';
 import {listPendingCallouts} from './callouts';
 import {listCoverageWindows,listEmployeeHourTargets,listLocationStaffingSettings} from './schedule-health';
 import {listScheduleStatuses,listWeekShifts} from './schedules';
-import {getAcknowledgementSummary,listUnacknowledgedEmployeeIds} from './acknowledgements';
+import {getWeekConfirmationReview} from './acknowledgements';
 import {getAvailabilitySubmissionSummary} from './availability-submissions';
 import {getWeekSettings} from './week-settings';
 import {listEmployees,listLocations} from './employees';
 import {getLatestPublicationRevision} from './publication-revisions';
 import {calculateScheduleHealth} from '../scheduling/schedule-health';
+import {calculateOpenShifts} from '../scheduling/open-shift-rule';
 import {buildManagerDashboardStatus} from '../dashboard-status';
 import {businessDate} from '../business-time';
-import {buildManagerActionItems,markUpcomingCoverage} from '../assistance/manager-actions';
+import {buildManagerActionItems,buildCoverageActions,markUpcomingCoverage} from '../assistance/manager-actions';
 import {getWorkspace,workspaceReadGuard} from './workspaces';
 import {managementSessionStatements} from './management-session';
 import {neonNotificationExecutor} from './notification-transactions';
@@ -22,46 +23,128 @@ import type {SessionMutationProof} from '../shift-changes/types';
 import type {SqlExecutor} from '../notifications/types';
 import type { SchedulingActionCapture } from '../action-center/canonical-source';
 
-async function loadManagerDashboardDataCore(weekStart:string,proof:SessionMutationProof,executor:SqlExecutor=neonNotificationExecutor(), capture?: (value: SchedulingActionCapture) => void){
- if(process.env.NODE_ENV!=='production')await (await import('../dev/inspection.server')).forceInspectionError('home-read');
- if(!isValidWeekStart(weekStart))throw Error('Invalid dashboard week');
- const workspace=await getWorkspace(executor);
- const guards=[...workspaceReadGuard(workspace),{text:'SELECT id FROM employees WHERE id=$1 FOR SHARE',values:[proof.employee.id]},...managementSessionStatements(proof,proof.employee.id)];
- await executor.transaction(guards);
-  const [
-    shifts,
-    scheduleStatuses,
-    staffingSettings,
-    employeeTargets,
-    coverageWindows,
-    pendingTimeOff,
-    pendingExchanges,
-    pendingCallouts,
-    acknowledgements,
-    weekSettings,
-    availabilitySubmissionSummary,
-    unacknowledgedEmployeeIds,
-    employees,
-    locations,
-    latestRevision,
-    healthShifts,
-  ] = await Promise.all([
-    listWeekShifts({ weekStart }),
-    listScheduleStatuses(weekStart),
+async function admitScheduleRead(weekStart: string, proof: SessionMutationProof, executor: SqlExecutor) {
+  if (!isValidWeekStart(weekStart)) throw Error('Invalid dashboard week');
+  const workspace = await getWorkspace(executor);
+  const guards = [
+    ...workspaceReadGuard(workspace),
+    {text: 'SELECT id FROM employees WHERE id=$1 FOR SHARE', values: [proof.employee.id]},
+    ...managementSessionStatements(proof, proof.employee.id),
+  ];
+  await executor.transaction(guards);
+  return { workspace, guards };
+}
+
+async function readWeekHealth(weekStart: string) {
+  const [staffingSettings, employeeTargets, coverageWindows, healthShifts, positions] = await Promise.all([
     listLocationStaffingSettings(),
     listEmployeeHourTargets(),
     listCoverageWindows(),
+    listWeekShifts({ weekStart, byBusinessWorkweek: true }),
+    listPositions({ includeInactive: true }),
+  ]);
+  const healthInput: Parameters<typeof calculateScheduleHealth>[0] & {weekDates: string[]} = {
+    positions,
+    shifts: healthShifts.filter(shift => !shift.isCalloutApproved).map((shift) => ({
+      id: shift.id,
+      employeeId: shift.employeeId,
+      employeeName: shift.employeeName,
+      locationId: shift.locationId,
+      date: shift.date,
+      startTime: shift.startTime,
+      endTime: shift.endTime,
+      positionId: shift.positionId,
+      isDesignatedLead: shift.isDesignatedLead,
+    })),
+    locations: staffingSettings.map((location) => ({
+      id: location.locationId,
+      name: location.locationName,
+      minimumStaffPerShift: location.minimumStaffPerShift,
+      requiresDesignatedLead: location.requiresDesignatedLead,
+    })),
+    employees: employeeTargets.map((employee) => ({
+      id: employee.employeeId,
+      name: employee.employeeName,
+      eligibleLocationIds: employee.eligibleLocationIds,
+      positionIds: employee.positionIds,
+      role: employee.role,
+      active: true,
+      targetWeeklyHours: employee.targetWeeklyHours,
+    })),
+    coverageWindows,
+    weekDates: weekDates(weekStart),
+  };
+  const health = calculateScheduleHealth(healthInput);
+  // One meaning of open shift (Jose, Dec 2, 2026): places on a shift time nobody fills, the Schedule board's count.
+  const openShifts = calculateOpenShifts(healthInput);
+  return { health, openShifts, healthShifts, positions, employeeTargets, staffingSettings, coverageWindows };
+}
+
+type WeekHealth = ReturnType<typeof calculateScheduleHealth>;
+type OpenShiftBlocks = ReturnType<typeof calculateOpenShifts>;
+
+/** Open shifts (and a missing Lead or position on a shift time) for Home, Things to do, Schedule and reminders. */
+function gapInputs(openShifts: OpenShiftBlocks) {
+  return openShifts
+      .filter((block) => !block.covered)
+      .map((block) => ({
+        key: block.key,
+        locationId: block.locationId,
+        locationName: block.locationName,
+        date: block.date,
+        startTime: block.startTime,
+        endTime: block.endTime,
+        gap: block.gap,
+        positionCoverage: block.positionCoverage,
+        requiresLead: block.requiresLead && !block.leadCovered,
+      }));
+}
+
+function coverageTotals(health: WeekHealth) {
+  return {
+    all: health.coverageMinutes,
+    byLocation: Object.fromEntries(health.locationCoverage.map(location => [location.locationId, location.coverageMinutes])),
+  };
+}
+
+/** The Schedule grid consumes only staffing coverage. Use the dashboard's same business-week shifts, requirements and destinations. */
+export async function loadScheduleWeekCoverage(weekStart: string, proof: SessionMutationProof, executor: SqlExecutor = neonNotificationExecutor()) {
+  const { guards } = await admitScheduleRead(weekStart, proof, executor);
+  const { health, openShifts } = await readWeekHealth(weekStart);
+  const gaps = buildCoverageActions(weekStart, gapInputs(openShifts));
+  await executor.transaction(guards);
+  return { gaps, coverageMinutes: coverageTotals(health) };
+}
+
+async function loadManagerDashboardDataCore(weekStart:string,proof:SessionMutationProof,executor:SqlExecutor=neonNotificationExecutor(), capture?: (value: SchedulingActionCapture) => void){
+ if(process.env.NODE_ENV!=='production')await (await import('../dev/inspection.server')).forceInspectionError('home-read');
+ const {workspace, guards} = await admitScheduleRead(weekStart, proof, executor);
+  const [
+    shifts,
+    scheduleStatuses,
+    pendingTimeOff,
+    pendingExchanges,
+    pendingCallouts,
+    confirmations,
+    weekSettings,
+    availabilitySubmissionSummary,
+    employees,
+    locations,
+    latestRevision,
+    { health, openShifts, healthShifts, positions, employeeTargets, staffingSettings, coverageWindows },
+  ] = await Promise.all([
+    listWeekShifts({ weekStart }),
+    listScheduleStatuses(weekStart),
     listPendingTimeOffRequests(),
     listManagerPendingExchanges(),
     listPendingCallouts(),
-    getAcknowledgementSummary(weekStart),
+    getWeekConfirmationReview(weekStart),
     getWeekSettings(weekStart),
     getAvailabilitySubmissionSummary(weekStart),
-    listUnacknowledgedEmployeeIds(weekStart),
     listEmployees(),
     listLocations(),
     getLatestPublicationRevision(weekStart),
-    listWeekShifts({ weekStart, byBusinessWorkweek: true }),
+    readWeekHealth(weekStart),
   ]);
 
   const effectiveShifts = shifts.filter((shift) => !shift.isCalloutApproved);
@@ -90,46 +173,6 @@ async function loadManagerDashboardDataCore(weekStart:string,proof:SessionMutati
       })),
     }));
 
-  const targetMap = new Map(
-    employeeTargets.map((target) => [
-      target.employeeId,
-      target.targetWeeklyHours,
-    ]),
-  );
-
-  const positions = await listPositions({includeInactive:true});
-  const health = calculateScheduleHealth({
-      positions,
-    shifts: healthShifts.filter(shift => !shift.isCalloutApproved).map((shift) => ({
-      id: shift.id,
-      employeeId: shift.employeeId,
-      employeeName: shift.employeeName,
-      locationId: shift.locationId,
-      date: shift.date,
-      startTime: shift.startTime,
-      endTime: shift.endTime,
-      positionId: shift.positionId,
-      isDesignatedLead: shift.isDesignatedLead,
-    })),
-    locations: staffingSettings.map((location) => ({
-      id: location.locationId,
-      name: location.locationName,
-      minimumStaffPerShift: location.minimumStaffPerShift,
-      requiresDesignatedLead: location.requiresDesignatedLead,
-    })),
-    employees: employeeTargets.map((employee) => ({
-      id: employee.employeeId,
-      name: employee.employeeName,
-      eligibleLocationIds: employee.eligibleLocationIds,
-      positionIds: employee.positionIds,
-      role: employee.role,
-      active: true,
-      targetWeeklyHours: targetMap.get(employee.employeeId),
-    })),
-    coverageWindows,
-    weekDates: weekDates(weekStart),
-  });
-
   const coverageRulesConfigured =
     staffingSettings.length > 0 &&
     staffingSettings.every((location) =>
@@ -150,19 +193,7 @@ async function loadManagerDashboardDataCore(weekStart:string,proof:SessionMutati
 
   const actionInput: Parameters<typeof buildManagerActionItems>[0] = {
     weekStart,
-    coverageGaps: health.coverageBlocks
-      .filter((block) => !block.covered)
-      .map((block) => ({
-        key: block.key,
-        locationId: block.locationId,
-        locationName: block.locationName,
-        date: block.date,
-        startTime: block.startTime,
-        endTime: block.endTime,
-        gap: block.gap,
-        positionCoverage: block.positionCoverage,
-        requiresLead: block.requiresLead && !block.leadCovered,
-      })),
+    coverageGaps: gapInputs(openShifts),
     hourIssues: [
       ...health.hourBalances.flatMap((balance) =>
         balance.status === "ON_TARGET"
@@ -211,7 +242,7 @@ async function loadManagerDashboardDataCore(weekStart:string,proof:SessionMutati
         employeeName: employeeNameMap.get(employeeId) ?? employeeId,
       }),
     ),
-    unacknowledgedEmployees: unacknowledgedEmployeeIds.map((employeeId) => ({
+    unacknowledgedEmployees: confirmations.filter(person => !person.confirmed).map(({employeeId}) => ({
       employeeId,
       employeeName: employeeNameMap.get(employeeId) ?? employeeId,
     })),
@@ -229,8 +260,8 @@ async function loadManagerDashboardDataCore(weekStart:string,proof:SessionMutati
     pendingTimeOffCount: pendingTimeOff.length,
     pendingExchangeCount: pendingExchanges.length,
     pendingCalloutCount: pendingCallouts.length,
-    scheduledEmployees: acknowledgements.scheduledEmployees,
-    acknowledgedEmployees: acknowledgements.acknowledgedEmployees,
+    scheduledEmployees: confirmations.length,
+    acknowledgedEmployees: confirmations.filter(person => person.confirmed).length,
     hasPublishedSchedule,
     availabilityDeadlineSet: Boolean(weekSettings?.availabilityDeadline),
     coverageRulesConfigured,
@@ -238,7 +269,7 @@ async function loadManagerDashboardDataCore(weekStart:string,proof:SessionMutati
   });
 
   const dates = weekDates(weekStart);
-  const coverageGaps = health.coverageBlocks.filter((block) => !block.covered);
+  const coverageGaps = openShifts.filter((block) => !block.covered);
   const daySummaries = dates.map((date) => ({
     date,
     weekday: new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", {
@@ -287,8 +318,17 @@ async function loadManagerDashboardDataCore(weekStart:string,proof:SessionMutati
    positions, employeeTargets, staffingSettings, coverageWindows, pendingTimeOff, pendingExchanges, pendingCallouts,
    availabilityDeadline: weekSettings?.availabilityDeadline ?? null });
  // Nov 9, 2026: canonical coverage minutes (staffing, positions and lead apart), for the whole week and per location.
- const coverageMinutes={all:health.coverageMinutes,byLocation:Object.fromEntries(health.locationCoverage.map(location=>[location.locationId,location.coverageMinutes]))};
- return {dashboard,locations,availabilitySubmissionSummary,coverageRulesConfigured,managerActions,scheduleRoster,daySummaries,hourRows,pendingTimeOff,pendingExchanges,pendingCallouts,latestRevision,coverageMinutes};
+ const coverageMinutes=coverageTotals(health);
+ const currentShifts = new Map(effectiveShifts.map(shift => [shift.id, shift]));
+ const confirmationRows = confirmations.map(person => ({
+   employeeId: person.employeeId, name: employeeNameMap.get(person.employeeId) ?? person.employeeId, confirmed: person.confirmed,
+   shifts: person.shifts.map(shift => {
+     const current = shift.id ? currentShifts.get(shift.id) : undefined;
+     const sameAssignment = current?.employeeId === person.employeeId && current.locationId === shift.locationId;
+     return { locationId: shift.locationId, shiftId: sameAssignment ? current.id : null };
+   }),
+ }));
+ return {dashboard,locations,availabilitySubmissionSummary,coverageRulesConfigured,managerActions,scheduleRoster,daySummaries,hourRows,pendingTimeOff,pendingExchanges,pendingCallouts,latestRevision,coverageMinutes,confirmationRows};
 }
 
 // Internal only: not a protected F10 reader and not a public DTO extension.

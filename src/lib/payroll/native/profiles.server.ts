@@ -5,6 +5,7 @@ import type { SessionMutationProof } from "../../shift-changes/types";
 import { neonNotificationExecutor } from "../../data/notification-transactions";
 import { guarded, locks, authority, hash, statement as q, workspaceSql as ws } from "../store";
 import { PayrollError } from "../model";
+import { effectiveScopePayloadSql, hasPayrollLocationScopes } from "./scope";
 import { parseNativeProfileCommand } from "./model";
 import type { NativeProfileReceipt, NativeProfilesResponse, NativeConfigurationRevision } from "./contracts";
 const check = (condition: string, ...values: unknown[]): SqlStatement => q(`SELECT (CASE WHEN ${condition} THEN '1' ELSE 'NATIVE_PROFILE_CONFLICT' END)::integer`, ...values);
@@ -22,7 +23,7 @@ async function saved(proof: SessionMutationProof, input: {
     return row?.payload;
 }
 export async function nativeProfiles(proof: SessionMutationProof, ex: SqlExecutor = neonNotificationExecutor()): Promise<NativeProfilesResponse> {
-    const [row] = await guarded<Omit<NativeProfilesResponse, "version">>(proof, "OWNER", q(`SELECT COALESCE((SELECT jsonb_agg(payload ORDER BY employee_id) FROM native_payroll_profiles_current WHERE workspace_id=${ws}),'[]') AS configurations,COALESCE((SELECT jsonb_agg(jsonb_build_object('employeeId',employee_id,'ytd',payload) ORDER BY employee_id,tax_year) FROM native_payroll_opening_ytd_current WHERE workspace_id=${ws}),'[]') AS "openingYtd",COALESCE((SELECT jsonb_agg(payload ORDER BY employee_id) FROM native_payroll_manager_scopes_current WHERE workspace_id=${ws}),'[]') AS "managerScopes"`), ex);
+    const [row] = await guarded<Omit<NativeProfilesResponse, "version">>(proof, "OWNER", q(`SELECT COALESCE((SELECT jsonb_agg(payload ORDER BY employee_id) FROM native_payroll_profiles_current WHERE workspace_id=${ws}),'[]') AS configurations,COALESCE((SELECT jsonb_agg(jsonb_build_object('employeeId',employee_id,'ytd',payload) ORDER BY employee_id,tax_year) FROM native_payroll_opening_ytd_current WHERE workspace_id=${ws}),'[]') AS "openingYtd",COALESCE((SELECT jsonb_agg(${effectiveScopePayloadSql()} ORDER BY grant_row.employee_id) FROM native_payroll_manager_scopes_current grant_row WHERE grant_row.workspace_id=${ws}),'[]') AS "managerScopes"`), ex);
     return { ...row, version: "PAYROLL_NATIVE_PROFILES_V1" };
 }
 /** Owner-only append of configuration, opening-YTD attestation or Manager scope.
@@ -33,7 +34,12 @@ export async function saveNativeProfile(proof: SessionMutationProof, value: unkn
     const prior = await saved(proof, c, ex);
     if (prior)
         return prior;
-    if(c.action!=='SET_MANAGER_SCOPE')assertNativeCalculationEnabled();
+    if (c.action === "SET_MANAGER_SCOPE") {
+        const [schema] = await guarded<{scoped: boolean}>(proof, "OWNER", q(`SELECT ${hasPayrollLocationScopes} AS scoped`), ex);
+        if (!schema.scoped) throw new PayrollError("PAYROLL_CONFLICT", 409);
+    } else {
+        assertNativeCalculationEnabled();
+    }
     const employeeId = c.action === "SAVE_NATIVE_PROFILE" ? c.configuration.employeeId : c.employeeId, revision = c.expectedRevision + 1;
     const receipt: NativeProfileReceipt = { operationId: c.operationId, action: c.action, employeeId, revision };
     const mutations: SqlStatement[] = [member(employeeId)];

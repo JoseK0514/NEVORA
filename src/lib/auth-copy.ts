@@ -23,6 +23,10 @@ export function preferredAuthLang(accepted: string | null | undefined): AuthLang
 
 const en = {
   langLabel: "Language",
+  /** Said once by the language switch when the page arrives in English (Dec 1, 2026). */
+  langNow: "The page is in English.",
+  accountAccess: "Account access",
+  signInHelp: "Get help signing in",
   english: "English",
   spanish: "Español",
   /** `eveningFrom` is the hour the evening greeting starts: 5 PM in English, 7 PM in Spanish (Puerto Rico usage, PB-019). */
@@ -31,6 +35,7 @@ const en = {
   signInSubtitle: "Sign in to see your schedule, time and pay statements.",
   bandLine: "Your week, in one place.",
   panelEyebrow: "NEVORA Workforce",
+  firstReleasePanelSupport: "See your schedule, recorded hours and time off.",
   panelSupport: "Shifts, hours, time off and pay statements, ready the moment you sign in.",
   /** The front door's three proof rows (Phase 5, PB-010 and PB-011): the brand panel's foot on a desktop, under the
    * links on phones and tablets. Each says only what the Privacy Policy and the Support page already say. */
@@ -45,7 +50,7 @@ const en = {
   employeeId: "Employee ID",
   /** Under the Employee ID field on Sign in, at every width (Phase 5, PB-012). */
   employeeIdHelp: "The ID you got when you set up your account. Ask your manager if you don’t have it.",
-  employeeIdPlaceholder: "Enter your employee ID",
+  employeeIdPlaceholder: "Enter your Employee ID",
   password: "Password",
   passwordPlaceholder: "Enter your password",
   showPassword: "Show password",
@@ -55,8 +60,6 @@ const en = {
   forgotAccess: "Forgot password?",
   /** The second link under the sign-in card (Phase 5, PB-012): who it is for, then what it does. */
   setUpAccount: "New here? Set up your account",
-  /** Spanish only (Phase 5, PB-009): the app after sign-in is in English for now, said before the person signs in. */
-  appLanguageNote: "",
   signIn: "Sign in",
   accountHelp: "Account help",
   signingIn: "Signing in…",
@@ -80,6 +83,7 @@ const en = {
   loginReplace: "We couldn’t start setting your new password. Try again in a minute.",
   loginDeleting: "This account is being deleted, so it can’t be used to sign in. Email support@thevelani.com with your deletion reference if you have questions.",
   /** After "Continue to sign in" on the setup finish (?activated=1): one step, one name ("set up", Phase 8). */
+  passwordUpdated: "Password updated. Sign in with your new password.",
   activated: "Your account is set up. Sign in to continue.",
   /** A session that ended (Phase 5, PB-005). The second sentence promises the way back only when there is one. */
   sessionEnded: "You were signed out to keep your account safe. Sign in to continue.",
@@ -190,7 +194,7 @@ const en = {
   errorScreen: {
     title: "This page didn’t load", eyebrow: "Something went wrong",
     server: "Something went wrong on our side. Try again.", offline: "Nothing was changed. Check your connection, then try again.",
-    reference: "Reference: {reference}", retry: "Try again", signIn: "Go to sign in",
+    reference: "Reference: {reference}", retry: "Try again", retrying: "Trying again…", signIn: "Go to sign in",
   },
 };
 
@@ -198,18 +202,22 @@ export type AuthCopy = typeof en;
 
 const es: AuthCopy = {
   langLabel: "Idioma",
+  langNow: "La página está en español.",
+  accountAccess: "Acceso a la cuenta",
+  signInHelp: "Ayuda para acceder a tu cuenta",
   english: "English",
   spanish: "Español",
   greeting: { welcome: "Hola de nuevo", first: "Te damos la bienvenida", morning: "Buenos días", afternoon: "Buenas tardes", evening: "Buenas noches", eveningFrom: 19 },
   signInSubtitle: "Inicia sesión para ver tu horario, tus horas y tus comprobantes de pago.",
   bandLine: "Tu semana, en un solo lugar.",
   panelEyebrow: "NEVORA Workforce",
+  firstReleasePanelSupport: "Consulta tu horario, tus horas registradas y tus días libres.",
   panelSupport: "Turnos, horas, días libres y tus comprobantes de pago, listos al iniciar sesión.",
   proof: { label: "Sobre NEVORA", security: "Inicio de sesión cifrado. Tu empleador controla tus registros.",
     languages: "Inicio de sesión y ayuda con la cuenta en inglés y español.",
     helpBefore: "Ayuda en ", helpAfter: ". Nuestra meta es responder en dos días laborables." },
   device: { date: "Martes, 20 de octubre", greeting: "Buenos días, Alex", nextShift: "Próximo turno", inMinutes: "En 22 min", time: "8:00 AM – 4:00 PM",
-    place: "Recepción · Oficina principal", clockIn: "Marcar entrada", thisWeek: "Esta semana", scheduled: "Programadas", worked: "Trabajadas", nextPayday: "Día de pago programado",
+    place: "Recepción · Oficina principal", clockIn: "Ponchar entrada", thisWeek: "Esta semana", scheduled: "Programadas", worked: "Trabajadas", nextPayday: "Día de pago programado",
     payday: "vie, 23 oct", timeOff: "Días libres · 26 oct", approvedBy: "Aprobado por Morgan", approved: "Aprobado", tabs: ["Inicio", "Horario", "Solicitudes", "Pago"] },
   workspaceUnavailable: "No pudimos cargar tu lugar de trabajo",
   employeeId: "ID de empleado",
@@ -223,12 +231,11 @@ const es: AuthCopy = {
   hidePasswords: "Ocultar contraseñas",
   forgotAccess: "¿Olvidaste tu contraseña?",
   setUpAccount: "¿Primera vez? Configura tu cuenta",
-  appLanguageNote: "Por ahora, la aplicación se muestra en inglés después de iniciar sesión.",
   signIn: "Iniciar sesión",
   accountHelp: "Ayuda con la cuenta",
   signingIn: "Iniciando sesión…",
   newEmployee: "¿Primera vez aquí?",
-  passkeyDesktop: "Iniciar sesión con una llave de acceso",
+  passkeyDesktop: "Usar llave de acceso",
   passkeyPhone: "Iniciar sesión con Face ID",
   passkeyBusyPhone: "Esperando Face ID…",
   passkeyBusyDesktop: "Esperando tu llave de acceso…",
@@ -246,6 +253,7 @@ const es: AuthCopy = {
   loginBusy: "Demasiados intentos. Por seguridad, pausamos el inicio de sesión durante 15 minutos. Si olvidaste tu contraseña, puedes restablecerla ahora.",
   loginReplace: "No pudimos empezar a crear tu nueva contraseña. Inténtalo de nuevo en un minuto.",
   loginDeleting: "Esta cuenta se está eliminando, así que no se puede usar para iniciar sesión. Si tienes preguntas, escribe a support@thevelani.com con tu referencia de eliminación.",
+  passwordUpdated: "Contraseña actualizada. Inicia sesión con tu contraseña nueva.",
   activated: "Tu cuenta está configurada. Inicia sesión para continuar.",
   sessionEnded: "Cerramos tu sesión para proteger tu cuenta. Inicia sesión para continuar.",
   sessionEndedReturn: "Cerramos tu sesión para proteger tu cuenta. Inicia sesión para continuar donde estabas.",
@@ -345,7 +353,7 @@ const es: AuthCopy = {
   errorScreen: {
     title: "Esta página no cargó", eyebrow: "Algo salió mal",
     server: "Algo salió mal de nuestro lado. Inténtalo de nuevo.", offline: "No se cambió nada. Revisa tu conexión e inténtalo de nuevo.",
-    reference: "Referencia: {reference}", retry: "Intentar de nuevo", signIn: "Ir a iniciar sesión",
+    reference: "Referencia: {reference}", retry: "Intentar de nuevo", retrying: "Intentando de nuevo…", signIn: "Ir a iniciar sesión",
   },
 };
 

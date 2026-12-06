@@ -6,7 +6,7 @@ import {OperationalAuthorizationError} from '@/lib/company-access/operational-sc
 // person's file; the service's database behavior is covered by clocker-payroll-export.integration.ts.
 const f=rs.hoisted(()=>({session:null as SessionEmployee|null,read:rs.fn(),list:rs.fn()}));
 rs.mock('@/lib/auth/session',()=>({getSession:async()=>f.session,requireSessionMutationProof:async()=>({employee:f.session,sessionTokenHash:'a'.repeat(64)})}));
-rs.mock('@/lib/payroll-export/service',()=>({readOwnPayrollExportReceipt:f.read,listOwnPayrollExportReceipts:f.list}));
+rs.mock('@/lib/payroll-export/service',()=>({readOwnPayrollExportReceipt:f.read,listOwnPayrollExportReceiptPage:f.list}));
 import {GET,POST} from './route';
 
 const operationId='22222222-2222-4222-8222-222222222222';
@@ -16,7 +16,7 @@ const get=(extra?:Record<string,string>)=>new Request('https://example.test/api/
 beforeEach(()=>{
  f.session={id:'M',role:'MANAGER',firstName:'Fictional',lastName:'Manager',primaryLocationId:'L'};
  f.read.mockReset().mockResolvedValue({operationId,csv:'a,b\n',csvSha256:'x'});
- f.list.mockReset().mockResolvedValue([]);
+ f.list.mockReset().mockResolvedValue({receipts:[],nextBefore:null});
 });
 
 it('returns the stored file for the signed-in person',async()=>{
@@ -50,8 +50,18 @@ it('a missing receipt is 404, a malformed one 400, and lost company access 403 (
 });
 
 it('lists the person\'s recent exports',async()=>{
- f.list.mockResolvedValueOnce([{operationId,createdAt:'2026-11-21T12:00:00.000Z',period:{startDate:'2026-11-09',endDate:'2026-11-15'},people:4,csvSha256:'x'}]);
+ f.list.mockResolvedValueOnce({receipts:[{operationId,createdAt:'2026-11-21T12:00:00.000Z',period:{startDate:'2026-11-09',endDate:'2026-11-15'},people:4,csvSha256:'x'}],nextBefore:operationId});
  const response=await GET(get());
  expect(response.status).toBe(200);
  expect(await response.json()).toMatchObject({state:'ready',receipts:[{operationId,people:4}]});
 });
+
+ it('passes a validated continuation to the actor-scoped receipt history',async()=>{
+  const response=await GET(new Request('https://example.test/api/payroll-export/receipts',{headers:headers({'x-nevora-export-before':operationId})}));
+  expect(response.status).toBe(200);
+  expect(f.list).toHaveBeenCalledWith(expect.objectContaining({employee:expect.objectContaining({id:'M'})}),operationId);
+ });
+ it('rejects malformed history cursors without reading history',async()=>{
+  const response=await GET(new Request('https://example.test/api/payroll-export/receipts',{headers:headers({'x-nevora-export-before':'invalid'})}));
+  expect(response.status).toBe(400);expect(f.list).not.toHaveBeenCalled();
+ });

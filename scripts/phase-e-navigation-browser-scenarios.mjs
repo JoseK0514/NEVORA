@@ -7,9 +7,11 @@ import {interceptedInboxResponse,refreshInboxAndWaitForRows,withActorRole} from 
 import {waitForSheetEntrance,restoreSheetMotion,waitForPortalReady} from './browser-render-readiness.mjs';
 import {finishResponseByDeadline,runBeforeRecoveryDeadline} from './browser-response-deadline.mjs';
 import {waitForMobileAvailabilityForm} from './availability-form-readiness.mjs';
+import {createNavigationTouchObserver,waitForEmployeeNavigationRead} from './employee-navigation-readiness.mjs';
 
 export async function runScenario({app,context,page,engine,width,evidenceDirectory,axeFile,runtimeErrors:cellRuntimeErrors}){
  let stage='seed';cellRuntimeErrors.setStageReader(()=>stage);
+ const observeNativeTouch=await createNavigationTouchObserver(page),nativeTouchEvidence=[];
  const tabKey=process.platform==='darwin'&&engine==='webkit'?'Alt+Tab':'Tab',backTabKey=process.platform==='darwin'&&engine==='webkit'?'Alt+Shift+Tab':'Shift+Tab';
  const checks=[],contrast=[],focusTrace=[],expiryRecovery=[],runtimeErrors=[],loginAttempts=[],navigationAttempts=[],prefix=`navigation-${engine}-${width}`,headers={};
  let badgeBounds=null,retainedOverflowFailure=false,expectedRoleLabel;
@@ -102,8 +104,11 @@ export async function runScenario({app,context,page,engine,width,evidenceDirecto
    await page.waitForFunction(({mobile,sectionOwner})=>!document.querySelector('.section-tabs')&&(mobile?document.querySelector('.mobile-nav a[aria-current="page"]')?.getAttribute('href')===sectionOwner:document.querySelector('nav[aria-label="Primary navigation"] a[aria-current]')?.getAttribute('href')===sectionOwner),{mobile,sectionOwner});return;
   }
   if(!mobile&&href==='/app/notifications'){
-   const bell=page.locator('.portal-notification-bell[href="/app/notifications"]:visible').first();
+   const bell=page.locator('.portal-notification-bell:visible').first();
    if(keyboard){await bell.focus();await page.keyboard.press('Enter');}else await bell.click();
+   const preview=page.locator('[data-notification-preview]');await preview.waitFor();
+   const all=preview.getByRole('link',{name:'See all',exact:true});
+   if(keyboard){await all.focus();await page.keyboard.press('Enter');}else await all.click();
    await page.waitForURL(u=>u.pathname===href);await settle();assert.equal(await bell.getAttribute('aria-current'),'page');assert.equal(await page.locator('nav[aria-label="Primary navigation"] a[aria-current]').count(),0,'The account notification page selects no unrelated section');return;
   }
   if(!mobile&&href==='/app/profile'){
@@ -123,7 +128,7 @@ export async function runScenario({app,context,page,engine,width,evidenceDirecto
    if(!await page.locator('.mobile-header a.c-top-avatar[href="/app/more"]').isVisible()){await page.locator('.mobile-nav a[href="/app"]').tap();await page.waitForURL(u=>u.pathname==='/app');await settle();}
    const more=page.locator('.mobile-header a.c-top-avatar[href="/app/more"]');await more.tap();await page.waitForURL(u=>u.pathname==='/app/more');await settle();}
   const root=mobile?(primary?page.locator('.mobile-nav'):page.locator('main')):page.locator('nav[aria-label="Primary navigation"]');
-  const destination=root.locator('a[href="'+href+'"]:visible').first();if(mobile){const rect=await destination.boundingBox();assert(rect);await destination.evaluate(e=>e.addEventListener('touchstart',()=>{window.__employeeNavigationTouch=true;},{once:true}));await page.evaluate(()=>{window.__employeeNavigationTouch=false;});await destination.tap({position:{x:rect.width-8,y:rect.height/2}});assert(await page.evaluate(()=>window.__employeeNavigationTouch),'Native mobile navigation dispatched touchstart');}else await destination.click();await page.waitForURL(u=>u.pathname===href);await settle();
+  const destination=root.locator('a[href="'+href+'"]:visible').first();if(mobile){const rect=await destination.boundingBox();assert(rect);nativeTouchEvidence.push(await observeNativeTouch(destination,()=>destination.tap({position:{x:rect.width-8,y:rect.height/2}})));}else await destination.click();await page.waitForURL(u=>u.pathname===href);await settle();
   // Both roles keep account pages outside primary section selection. Availability returned above to Schedule.
   const lit=null;
   await page.waitForFunction(({mobile,primary,href,lit})=>mobile?(primary?document.querySelector('.mobile-nav a[aria-current="page"]')?.getAttribute('href')===href:lit===null?!!document.querySelector('.mobile-nav a')&&!document.querySelector('.mobile-nav a.active,.mobile-nav a[aria-current]'):document.querySelector('.mobile-nav a[href="'+lit+'"]')?.classList.contains('active')):primary?document.querySelector('nav[aria-label="Primary navigation"] a[aria-current="page"]')?.getAttribute('href')===href:!document.querySelector('nav[aria-label="Primary navigation"] a[aria-current]'),{mobile,primary,href,lit});
@@ -141,7 +146,7 @@ export async function runScenario({app,context,page,engine,width,evidenceDirecto
  const refreshNotifications=()=>page.evaluate(()=>window.dispatchEvent(new Event('storage')));
  const refreshProfile=()=>page.evaluate(()=>window.dispatchEvent(new Event('storage')));
  async function screenshot(name){await page.screenshot({path:join(evidenceDirectory,`${prefix}-${name}.png`),fullPage:true});}
- async function accessibility(name){
+ async function accessibility(name, decidedHref){
   const expectedTitle={'Requests hub':'Requests · NEVORA',Profile:'Profile · NEVORA',Notifications:'Notifications · NEVORA'}[name];
   assert(expectedTitle,'Known page title contract');
   await page.waitForFunction(title=>document.title===title,expectedTitle);
@@ -149,7 +154,7 @@ export async function runScenario({app,context,page,engine,width,evidenceDirecto
    // The live employee view replaces the server placeholder on tablets and desktops as well as phones.
    await page.locator('[data-requests-state="ready"]').waitFor({state:'attached'});
    await page.locator('#b-requests-title').waitFor();
-   await page.locator('#b-requests-decided').getByRole('link',{name:'See all decided requests',exact:true}).waitFor();
+   await page.locator(`#b-requests-decided a[href="${decidedHref}"]`).filter({hasText:'Approved'}).waitFor();
    await page.waitForFunction(()=>!document.documentElement.hasAttribute('data-c-arrived'));
   }
   const entrance=name==='Requests hub'?await waitForSheetEntrance(page):undefined;
@@ -229,20 +234,19 @@ export async function runScenario({app,context,page,engine,width,evidenceDirecto
   assert.equal(await page.evaluate(()=>matchMedia('(pointer: coarse)').matches),width<768,'Emulated touch pointer matches required context');assert.equal(await page.evaluate(()=>innerWidth),width);checks.push(`Actual authenticated ${actualRole} role`);checks.push('Required CSS width and mobile touch emulation verified; native taps used on mobile navigation');
   for(const href of ['/app/schedule','/app/my-time','/app']){await nav(href);const current=await page.locator('.mobile-nav').isVisible()?page.locator('.mobile-nav a[aria-current="page"]'):page.locator('nav[aria-label="Primary navigation"] a[aria-current="page"]');assert.equal(await current.getAttribute('href'),href);}
   checks.push('Home_Schedule_MyTime_More_all_routes_reachable through authenticated navigation');
-  await nav('/app/requests/hub');await bounds();await screenshot('requests');await accessibility('Requests hub');
-  // Board G-E-Requests (Release 1, every width; Nov 1 upscale S7): Request time off opens the time-off form and the Decided card's See all opens
-  // the decided time-off list; wider layouts add a Shift requests row. Phones have no fixed shift-requests link (each
-  // request row opens its own page), so that canonical page is opened directly to verify its ownership and Back.
+  const decidedHref = '/app/requests?requestId=' + encodeURIComponent(requestId);
+  await nav('/app/requests/hub');await bounds();await screenshot('requests');await accessibility('Requests hub', decidedHref);
+  // The Decided card links directly to the employee's own underlying records.
   const newRequest=page.locator('main').getByRole('link',{name:'Request time off',exact:true});assert.equal(await newRequest.getAttribute('href'),'/app/requests?tab=new');assert.equal(await page.locator('main').getByRole('link',{name:'New request',exact:true}).count(),0,'The primary names what it opens');
   // Both roles keep the new-request action in Requests, without a duplicate header action.
   const headerNew=await page.getByRole('link',{name:'New request',exact:true}).evaluateAll(links=>links.map(link=>link.matches('header .e5-new')?link.getAttribute('href'):'outside header: '+link.getAttribute('href')));
   assert.deepEqual(headerNew,[],'Employee and Lead headers keep New request in the Requests workflow');
-  const decided=page.locator('main').getByRole('link',{name:'See all decided requests',exact:true});assert.equal(await decided.getAttribute('href'),'/app/requests?filter=decided');
+  const decided=page.locator('#b-requests-decided').getByRole('link',{name:/Approved/});assert.equal(await decided.getAttribute('href'),decidedHref);
   const shifts=page.locator('main').getByRole('link',{name:/^Pick up and swap\b/});assert.equal(await shifts.count(),1);assert.equal(await shifts.getAttribute('href'),'/app/exchange');
   // Requests owns time-off history; Schedule owns Exchange, on phone and in the sidebar.
   const backToSection=href=>'main a:is(.b-back,.c-nav__back,.q-nav__l,.em-request-back)[href="'+href+'"]:visible';
   for(const [link,path,section] of [[decided,'/app/requests','/app/requests/hub'],[phone?'/app/exchange?tab=requests':shifts,'/app/exchange','/app/schedule']]){
-   if(typeof link==='string')await page.goto(app.url+link);else await link.click();await page.waitForURL(u=>u.pathname===path);await settle();if(path==='/app/requests')assert.equal(new URL(page.url()).searchParams.get('filter'),'decided');if(phone&&path==='/app/exchange'){assert.equal(new URL(page.url()).searchParams.get('tab'),'requests');assert.equal(await page.locator('main a[href="/app/exchange?tab=requests"]:visible').getAttribute('aria-current'),'page');}
+   if(typeof link==='string')await page.goto(app.url+link);else await link.click();await page.waitForURL(u=>u.pathname===path);await settle();if(path==='/app/requests')assert.equal(new URL(page.url()).searchParams.get('requestId'),requestId);if(phone&&path==='/app/exchange'){assert.equal(new URL(page.url()).searchParams.get('tab'),'requests');assert.equal(await page.locator('main a[href="/app/exchange?tab=requests"]:visible').getAttribute('aria-current'),'page');}
    assert.equal(await page.locator('.section-tabs').count(),0);
    if(await page.locator('.mobile-nav').isVisible()){
     await page.locator(backToSection(section)).waitFor();assert.equal(await page.locator(backToSection(section)).count(),1,'Exactly one Back link to the canonical workflow section');
@@ -250,7 +254,8 @@ export async function runScenario({app,context,page,engine,width,evidenceDirecto
     // The avatar owns More; neither role has an extra More tab.
     assert.equal(await page.locator('.mobile-nav a[href="/app/more"]').count(),0,'Employee and Lead open More from the avatar');assert.equal(await page.locator('.mobile-header a.c-top-avatar[href="/app/more"]').getAttribute('aria-current'),null);
    }else assert.equal(await page.locator('nav[aria-label="Primary navigation"] a[aria-current]').getAttribute('href'),section,'The actual parent workflow stays selected');
-   await page.goBack();await settle();
+   if(path==='/app/exchange')await waitForEmployeeNavigationRead(page,phone?'exchange':'openShifts');
+   await page.goBack();await waitForEmployeeNavigationRead(page,'hub');await decided.waitFor();await settle();
   }
   checks.push('Requests_hub_preserves_TimeOff_ShiftRequests canonical URLs and selected ownership');
   await nav('/app/availability');assert.equal(new URL(page.url()).pathname,'/app/availability');
@@ -270,8 +275,9 @@ export async function runScenario({app,context,page,engine,width,evidenceDirecto
    assert.equal(await trigger.getAttribute('aria-current'),'page');assert.equal(await page.locator('.mobile-nav a[aria-current="page"]').count(),0,'More lights no tab');assert.equal(await page.locator('.mobile-nav a.active').count(),0,'More lights no tab');
    await page.goBack();await page.waitForURL(u=>u.pathname===moreFrom);await settle();
    checks.push('More page reached by native Enter with explicit row order; Back returns');
-  }else{await nav('/app/profile',true);checks.push('Native keyboard desktop account-menu Profile navigation and focus handoff');}
-  stage='layout';await nav('/app/profile');await ready('profile');assert.equal(await page.locator('#portal-device-settings').count(),0);const profileAlerts=page.locator('main a[href="/app/profile/device-alerts"]');assert.equal(await profileAlerts.count(),1,'Employee and Lead profiles supply the Calendar and alerts entry');assert.equal(await profileAlerts.filter({visible:true}).count(),width>=768?1:0,'The entry is visible only in the desktop/tablet card; its destination still reports disabled workplace alerts');await bounds();await screenshot('profile');await accessibility('Profile');
+  }else{await nav('/app/profile',true);await ready('profile');checks.push('Native keyboard desktop account-menu Profile navigation and focus handoff');}
+  await page.goto(app.url+'/app/more');await settle();const calendarEntry=page.locator('main a[href="/app/profile/calendar"]:visible');assert.equal(await calendarEntry.count(),1,'More exposes one reachable Calendar entry');await calendarEntry.click();await page.waitForURL(u=>u.pathname==='/app/profile/calendar');await settle();await page.locator('#b-calendar-heading:visible, #employee-calendar-heading:visible').waitFor();assert.equal(await page.locator('#b-calendar-heading:visible, #employee-calendar-heading:visible').count(),1,'Calendar destination renders one visible subscription heading');await page.goBack();await page.waitForURL(u=>u.pathname==='/app/more');await settle();checks.push('More Calendar entry opens subscription settings and Back returns');
+  stage='layout';await nav('/app/profile');await ready('profile');assert.equal(await page.locator('#portal-device-settings').count(),0);const profileAlerts=page.locator('main a[href="/app/profile/device-alerts"]');assert.equal(await profileAlerts.count(),0,'Profile keeps device-alert enrollment out of the account settings; the disabled destination remains guarded below');await bounds();await screenshot('profile');await accessibility('Profile');
   // Board E-Profile: device alerts are their own page (opened from Notifications' Settings when the workplace has alerts).
   // With push off it says so and keeps notifications in NEVORA.
   await page.goto(app.url+'/app/profile/device-alerts');await settle();
@@ -296,7 +302,7 @@ export async function runScenario({app,context,page,engine,width,evidenceDirecto
   await page.waitForFunction(()=>document.querySelector('.portal-notification-bell')?.getAttribute('data-state')==='ready');await settle();
   const opened=new URL(page.url());assert.equal(opened.searchParams.get('requestId'),requestId);assert.equal(opened.searchParams.get('tab'),'my');assert.equal(opened.hash,'#request-'+requestId);assert.deepEqual(await q('SELECT read_at FROM notifications WHERE id=$1',[noticeId]),before);await page.goBack();await ready('notifications');await settle();
   checks.push('push_disabled_profile_and_inbox_accessible persisted own source, guarded open preserves request ID/tab and causes no read mutation');
-  stage='private-lifetime';for(const event of ['blur','pagehide']){await page.evaluate(e=>window.dispatchEvent(new Event(e)),event);await page.waitForFunction(selector=>!document.querySelector(selector),inboxRows);assert.equal(await page.locator(inboxRows).count(),0);await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await ready('notifications');}
+  stage='private-lifetime';await page.evaluate(()=>window.dispatchEvent(new Event('blur')));assert.equal(await page.locator(inboxLinks).count(),1,'Visible online window blur preserves the current own notice');for(const event of ['hidden','pagehide']){await page.evaluate(e=>{if(e==='hidden'){Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'});document.dispatchEvent(new Event('visibilitychange'));}else window.dispatchEvent(new Event(e));},event);await page.waitForFunction(selector=>!document.querySelector(selector),inboxRows);assert.equal(await page.locator(inboxRows).count(),0);await page.evaluate(()=>{delete document.visibilityState;document.dispatchEvent(new Event('visibilitychange'));window.dispatchEvent(new Event('pageshow'));});await ready('notifications');}
   await context.setOffline(true);await page.waitForFunction(selector=>!document.querySelector(selector),inboxRows);await context.setOffline(false);await ready('notifications');
   // Observe the real abort boundary and React commit separately. Keep an actual
   // authorized old response held: clearing cannot depend on another successful read.
@@ -356,7 +362,7 @@ export async function runScenario({app,context,page,engine,width,evidenceDirecto
    page.off('request',onStarted);page.off('requestfailed',onFailed);page.off('requestfinished',onFinished);
    await writeFile(join(evidenceDirectory,`navigation-visibility-${engine}-${width}-report.json`),JSON.stringify(visibilityEvidence,null,2));
   }
-  checks.push('Bound blur/hide/pagehide handlers and browser offline clear private rows; hidden abort is synchronous, paused commit clears with no new read, held old response cannot resurrect rows, and re-entry reads current authorized source exclusion');
+  checks.push('Visible blur retention and bound hide/pagehide handlers and browser offline clear private rows; hidden abort is synchronous, paused commit clears with no new read, held old response cannot resurrect rows, and re-entry reads current authorized source exclusion');
   if(width===390){
    const session=await q("SELECT count(*)::integer AS count,bool_and(expires_at>clock_timestamp()+interval '1 day') AS long_lived FROM employee_sessions WHERE employee_id=$1",[actor]);assert.equal(session[0].count,1);assert.equal(session[0].long_lived,true);
    const nextInbox=()=>page.waitForResponse(response=>isInboxRead(new URL(response.url()).pathname)&&response.request().method()==='GET');
@@ -385,17 +391,17 @@ export async function runScenario({app,context,page,engine,width,evidenceDirecto
      const refused=await interceptedInboxResponse(page,()=>refreshNotifications(),requestHeaders=>status===403?{...requestHeaders,'x-nevora-employee-view':profileBinding}:requestHeaders,inboxGlob);
      assert.equal(refused.status(),status);await inboxDenied().waitFor();assert.equal(await page.locator(inboxRows).count(),0);assert.equal(await page.locator(inboxRoot).getByRole('button',{name:'Try again',exact:true}).count(),0);expiryRecovery.push({actualRefusalStatus:status,requestCorrelated:true,privateRowsCleared:true,signInRequired:true});
     }finally{if(status===401)await context.addCookies(cookies);}
-    await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await ready('notifications');
+    await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')));await ready('notifications');
    }
    checks.push('Long-lived actual session plus near-expiry persisted source clears stale rows without false Sign in; Retry reauthorizes current empty state; allowed management role retains only own items; actual missing-cookie 401 and cross-view-binding 403 still clear and deny');
    const lock=new Client({connectionString:app.database.connectionString});await lock.connect();
    try{await lock.query('BEGIN');await lock.query('LOCK TABLE notifications IN ACCESS EXCLUSIVE MODE');await refreshNotifications();await inboxUnavailable().waitFor();assert.equal(await page.locator(inboxRows).count(),0);}
    finally{await lock.query('ROLLBACK');await lock.end();}
    await inboxTryAgain().click();await ready('notifications');
-   await q("INSERT INTO notifications(id,employee_id,type,title,body) VALUES($1,$2,'LEGACY','PRIVATE','PRIVATE')",['legacy-'+label,actor]);await refreshNotifications();await inboxPartial().waitFor();assert.equal(await page.locator(inboxLinks).count(),1);
+   await q("INSERT INTO notifications(id,employee_id,type,title,body,environment,purpose,due_at,expires_at) VALUES($1,$2,'LEGACY','PRIVATE','PRIVATE','test','EVENT',now()-interval '1 hour',now()+interval '1 day')",['legacy-'+label,actor]);await refreshNotifications();await inboxPartial().waitFor();assert.equal(await page.locator(inboxLinks).count(),1);
    await q('DELETE FROM notifications WHERE id=$1',['legacy-'+label]);await q("UPDATE time_off_requests SET status='DENIED' WHERE id=$1",[requestId]);await refreshNotifications();await inboxEmpty().waitFor();
    await q("UPDATE time_off_requests SET status='APPROVED' WHERE id=$1",[requestId]);await refreshInboxAndWaitForRows(page,refreshNotifications,[noticeId],undefined,inboxOptions);await ready('notifications');
-   checks.push('Actual PostgreSQL lock timeout renders unavailable+Retry; legacy source renders partial; authorized source exclusion renders empty; recovery reauthorizes');
+   checks.push('Actual PostgreSQL lock timeout renders unavailable+Retry; unreadable current source renders partial; authorized source exclusion renders empty; recovery reauthorizes');
   }
   stage='api';await nav('/app/profile');await ready('profile');
   if(width===390){
@@ -406,14 +412,16 @@ export async function runScenario({app,context,page,engine,width,evidenceDirecto
    checks.push('Actual cookie API rejects missing session, cross-view binding, other-employee query and changed management role');
    let release,reached;const gate=new Promise(r=>release=r),seen=new Promise(r=>reached=r);let held=false;
    await context.route('**/api/employee/profile',async route=>{if(held)return route.continue();held=true;const response=await route.fetch();assert.equal(response.status(),200);reached();await gate;await route.fulfill({response});});
-   await refreshProfile();await seen;await page.evaluate(()=>window.dispatchEvent(new Event('blur')));release();await page.waitForTimeout(100);
+   await refreshProfile();await seen;await page.evaluate(()=>{Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'});document.dispatchEvent(new Event('visibilitychange'));});release();await page.waitForTimeout(100);
    await page.locator('[data-private-view="profile"][data-profile-state="paused"]').waitFor({state:'attached'});
-   const privateLabels=['Name','Employee ID','Locations','Time zone'],placeholders=privateLabels.map(label=>({label,value:'–'}));
+   const privateLabels=['Name','Employee ID','Locations','Time zone'],placeholders=privateLabels.map(label=>({label,value:'Not available'}));
    const legacyRows=await page.locator('[data-private-view="profile"] #profile-personal .c-row').evaluateAll(rows=>rows.map(row=>({label:row.querySelector('.c-row__title')?.textContent,value:row.querySelector('.c-row__value')?.textContent})));
    assert.deepEqual(legacyRows,placeholders,'Paused profile clears all four fields, including the sign-in Employee ID');
    const visibleRows=await page.locator('.b-screen:has(#b-profile-title):visible #b-profile-personal .eb-field').evaluateAll(rows=>rows.map(row=>({label:row.querySelector('.b-row__s')?.textContent,value:row.querySelector('.b-row__t')?.textContent})));
-   assert.deepEqual(visibleRows,placeholders,'The visible profile also retains only the four labeled static placeholders');await context.unroute('**/api/employee/profile');await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await ready('profile');
-   checks.push('Delayed real authenticated GET cannot repaint after blur (transport held; no fixture response content)');
+   assert.deepEqual(visibleRows,placeholders,'The visible profile also retains only the four labeled static placeholders');
+   assert.equal(await page.locator('#profile-personal a[href^="/app/profile/edit"], #b-profile-personal a[href^="/app/profile/edit"]').count(),0,'A hidden Profile cannot show Phone or Email edit links');
+   await context.unroute('**/api/employee/profile');await page.evaluate(()=>{delete document.visibilityState;document.dispatchEvent(new Event('visibilitychange'));});await ready('profile');
+   checks.push('Delayed real authenticated GET cannot repaint after hiding (transport held; no fixture response content)');
    // Actual session replacement through login binds the old mounted view out.
    stage='replacement';await login(scenario.actors[1]);assert.equal((await get(endpoint,binding)).status(),403);await login(actor);await nav('/app/profile');await ready('profile');checks.push('Actual account/session replacement rejects former mounted-view binding');
   }
@@ -456,7 +464,7 @@ export async function runScenario({app,context,page,engine,width,evidenceDirecto
    const submitTimeOff=async(replay)=>{await openTimeOffForm();await timeOffForm().locator('[name="startDate"]').fill(scenario.sourceDate);await timeOffForm().locator('[name="endDate"]').fill(scenario.sourceDate);await timeOffForm().locator('p[aria-live="polite"]').filter({hasText:/^1 full day$/}).waitFor();if(replay)await timeOffForm().locator('[name="requestId"]').evaluate((field,id)=>{field.value=id;},replay);const id=await timeOffForm().locator('[name="requestId"]').inputValue();await timeOffForm().getByRole('button',{name:'Send',exact:true}).click();await page.waitForURL(u=>u.searchParams.get('submitted')==='1');await settle();return id;};
    created=await submitTimeOff();const pending=await q('SELECT id,employee_id,status FROM time_off_requests WHERE id=$1',[created]);assert.deepEqual(pending,[{id:created,employee_id:actor,status:'PENDING'}]);const intents=await q("SELECT id FROM notifications WHERE source_kind='TIME_OFF' AND source_id=$1 ORDER BY id",[created]);assert(intents.length>0,'Actual canonical notifications outbox exists before replay');assert.equal(await submitTimeOff(created),created);assert.deepEqual(await q('SELECT id,employee_id,status FROM time_off_requests WHERE id=$1',[created]),pending);assert.deepEqual(await q("SELECT id FROM notifications WHERE source_kind='TIME_OFF' AND source_id=$1 ORDER BY id",[created]),intents);
    }
-   stage='owner-login';await login(await seedOwnedScenarioOwner(app.database.executor,label),'/app/requests?tab=pending');stage='owner-timeoff-review';/* The seeded full-day request overlaps its published shift: the waiting row offers Decline and a guarded Review, then the focused form owns this decision. */const reviewRow=page.locator('[id="request-'+created+'"]');await reviewRow.locator('.b-leave-note[data-tone="amber"]').waitFor();assert.equal(await reviewRow.getByRole('button',{name:/^Decline time off for /}).count(),1);assert.equal(await reviewRow.getByRole('button',{name:/^Approve time off for /}).count(),0,'A published conflict requires focused review');const reviewHref='/app/requests?tab=pending&requestId='+encodeURIComponent(created);assert.equal(await reviewRow.getByRole('link',{name:/^Review time off for /}).getAttribute('href'),reviewHref);const primaryReview=reviewRow.locator('a.q-row[href="'+reviewHref+'"]:visible');assert.equal(await primaryReview.count(),1);await primaryReview.click();await page.waitForURL(u=>u.pathname==='/app/requests'&&u.searchParams.get('requestId')===created);await settle();const reviewForm=page.locator('form[aria-label^="Review time off for "]');assert.equal(await reviewForm.locator('input[name="requestId"]').inputValue(),created);await reviewForm.getByRole('button',{name:/^Approve time off for /}).click();await page.waitForURL(u=>u.pathname==='/app/inbox');await page.locator('.nevora-toast').filter({hasText:/* Final polish: one fact, no name */'Time off approved'}).waitFor({state:'visible'});await settle();await page.goto(app.url+'/app/requests?tab=pending');await settle();await page.locator('.q-timeoff').waitFor();assert.equal(await page.locator('[id="request-'+created+'"]').count(),0);assert.deepEqual(await q('SELECT status FROM time_off_requests WHERE id=$1',[created]),[{status:'APPROVED'}]);stage='employee-decision';await login(actor);await page.goto(app.url+'/app/requests?filter=decided');await settle();const approvedRow=page.locator('.b-screen:has(#b-timeoff-title):visible a.b-row[href="/app/requests?requestId='+encodeURIComponent(created)+'&filter=decided"]');await approvedRow.waitFor();assert.equal(await approvedRow.count(),1);assert(await approvedRow.locator('.b-chip').getByText('Approved',{exact:true}).isVisible());checks.push(phone?'Phone time-off form: native end-date minimum plus announced validation blocks invalid submissions without a server call or persistence; submit and a lost-response stable-ID replay preserve one request/outbox; actual Owner approval and employee decision readback':'Native time-off date constraint blocks invalid submissions without persistence; native submit and explicit stable-ID replay preserve one request/outbox; actual Owner approval and employee decision readback');
+   stage='owner-login';await login(await seedOwnedScenarioOwner(app.database.executor,label),'/app/requests?tab=pending');stage='owner-timeoff-review';/* The seeded full-day request overlaps its published shift: the waiting row offers Decline and a guarded Review, then the focused form owns this decision. */const reviewRow=page.locator('[id="request-'+created+'"]');await reviewRow.locator('.b-leave-note[data-tone="amber"]').waitFor();assert.equal(await reviewRow.getByRole('button',{name:/^Decline time off for /}).count(),1);assert.equal(await reviewRow.getByRole('button',{name:/^Approve time off for /}).count(),0,'A published conflict requires focused review');const reviewHref='/app/requests?tab=pending&requestId='+encodeURIComponent(created);assert.equal(await reviewRow.getByRole('link',{name:/^Review time off for /}).getAttribute('href'),reviewHref);const primaryReview=reviewRow.locator('a.q-row[href="'+reviewHref+'"]:visible');assert.equal(await primaryReview.count(),1);await primaryReview.click();await page.waitForURL(u=>u.pathname==='/app/requests'&&u.searchParams.get('requestId')===created);await settle();const reviewForm=page.locator('form[aria-label^="Review time off for "]');assert.equal(await reviewForm.locator('input[name="requestId"]').inputValue(),created);await reviewForm.getByRole('button',{name:/^Approve time off for /}).click();await page.waitForURL(u=>u.pathname==='/app/requests'&&u.searchParams.get('requestId')===created);await page.getByRole('heading',{name:'Already approved',exact:true}).waitFor();assert(await page.getByRole('heading',{name:'Shift coverage',exact:true}).isVisible(),'Approved conflicting leave preserves its staffing follow-up');await settle();await page.goto(app.url+'/app/requests?tab=pending');await settle();await page.locator('.q-timeoff').waitFor();assert.equal(await page.locator('[id="request-'+created+'"]').count(),0);assert.deepEqual(await q('SELECT status FROM time_off_requests WHERE id=$1',[created]),[{status:'APPROVED'}]);stage='employee-decision';await login(actor);await page.goto(app.url+'/app/requests?filter=decided');await settle();const approvedRow=page.locator('.b-screen:has(#b-timeoff-title):visible a.b-row[href="/app/requests?requestId='+encodeURIComponent(created)+'&filter=decided"]');await approvedRow.waitFor();assert.equal(await approvedRow.count(),1);assert(await approvedRow.locator('.b-chip').getByText('Approved',{exact:true}).isVisible());checks.push(phone?'Phone time-off form: native end-date minimum plus announced validation blocks invalid submissions without a server call or persistence; submit and a lost-response stable-ID replay preserve one request/outbox; actual Owner approval and employee decision readback':'Native time-off date constraint blocks invalid submissions without persistence; native submit and explicit stable-ID replay preserve one request/outbox; actual Owner approval and employee decision readback');
    if(phone){
     // Phones (board E-Availability): one "Your usual week" card; each day opens a sheet (Available switch, From, Until,
     // Done); Save, or Submit this week for one week; a passed deadline closes the week read only.
@@ -494,7 +502,7 @@ export async function runScenario({app,context,page,engine,width,evidenceDirecto
   }
   checks.push('long_content_safe_area_keyboard: real long identity, 200% root-font text reflow, bounds, reduced-motion and mobile bottom clearance');
   await screenshot('final');
-  await writeFile(join(evidenceDirectory,prefix+'-report.json'),JSON.stringify({engine,width,status:'passed',checks,contrast,focusTrace,expiryRecovery,runtimeErrors,loginAttempts,navigationAttempts,badgeBounds,settleFailure,kind:'actual authenticated owned Next/PostgreSQL; synthetic lifecycle events labeled in checks'},null,2));
+  await writeFile(join(evidenceDirectory,prefix+'-report.json'),JSON.stringify({engine,width,status:'passed',checks,contrast,focusTrace,expiryRecovery,runtimeErrors,loginAttempts,navigationAttempts,nativeTouchEvidence,badgeBounds,settleFailure,kind:'actual authenticated owned Next/PostgreSQL; synthetic lifecycle events labeled in checks'},null,2));
   return {checks};
- }catch(error){await screenshot('failure').catch(()=>{});await writeFile(join(evidenceDirectory,prefix+'-report.json'),JSON.stringify({engine,width,status:'failed',checks,contrast,focusTrace,expiryRecovery,runtimeErrors,loginAttempts,navigationAttempts,badgeBounds,settleFailure,error:String(error)},null,2));throw error;}
+ }catch(error){await screenshot('failure').catch(()=>{});await writeFile(join(evidenceDirectory,prefix+'-report.json'),JSON.stringify({engine,width,status:'failed',checks,contrast,focusTrace,expiryRecovery,runtimeErrors,loginAttempts,navigationAttempts,nativeTouchEvidence,badgeBounds,settleFailure,error:String(error)},null,2));throw error;}
 }

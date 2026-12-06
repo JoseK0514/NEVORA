@@ -188,7 +188,7 @@ export function reviewDecision(args: unknown, evidence: readonly DecisionEvidenc
   lines.push(`${es ? "Recomendación" : "Recommendation"}: ${d.recommendation.optionId ? d.recommendation.optionId + ". " : ""}${d.recommendation.rationale}`);
   if (d.uncertainties.length) lines.push(`${es ? "Por confirmar" : "Unknowns"}: ${d.uncertainties.join(" ")}`);
   for (const e of incomplete) lines.push(es ? `${e.id} es parcial; los datos omitidos o no disponibles siguen sin verificar.` : `${e.id} is partial; omitted or unavailable facts remain unverified.`);
-  if ([...used].some(id => byId.get(id)?.result.periodReview)) lines.push(es ? "La preparación financiera de nómina sigue sin verificar." : "Payroll financial readiness remains unverified.");
+  if ([...used].some(id => { const review = byId.get(id)?.result.periodReview; return review && review.payroll.state !== "disabled"; })) lines.push(es ? "La preparación financiera de nómina sigue sin verificar." : "Payroll financial readiness remains unverified.");
   if (periods.length > 1) lines.push(es ? "Se compararon varios períodos; no se adjunta un único período como elegido. Abra las fuentes del período que desea revisar." : "Multiple periods were compared; no single period is attached as chosen. Open the sources for the period you want to review.");
   if (proposals.length > 1) lines.push(es ? "Se compararon varios conjuntos de propuestas; no se adjunta uno como elegido. Revise un conjunto exacto antes de cambiarlo." : "Multiple proposal sets were compared; no single set is attached as chosen. Review one exact set before making a change.");
   lines.push(`${es ? "Siguiente paso" : "Next step"}: ${d.nextStep}`, `${es ? "Comprobar resultado" : "Check outcome"}: ${d.outcomeCheck}`);

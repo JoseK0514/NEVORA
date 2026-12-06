@@ -10,7 +10,7 @@ import type { CoverageRepairLocator } from '../../../../lib/scheduling/coverage-
 const m = rs.hoisted(() => ({ source: undefined as GenerationSource | undefined, role: 'MANAGER', calls: [] as Record<string, unknown>[],denied:false,companyLoads:rs.fn() }));
 rs.mock('next/link', () => ({ default: ({ children, ...props }: ComponentProps<'a'>) => createElement('a', props, children), useLinkStatus:()=>({pending:false}) }));
 rs.mock('next/navigation', () => ({ redirect: (destination: string) => { throw { destination }; } }));
-rs.mock('@/lib/auth/permissions', () => ({ MANAGER_ROLES: ['MANAGER','OWNER'], requireRoles: async () => { if (m.role !== 'MANAGER') throw { destination: '/app' }; return { id: 'M' }; } }));
+rs.mock('@/lib/auth/permissions', () => ({ MANAGER_ROLES: ['MANAGER','OWNER'], canCreateAssignedShiftBatch: (role: string) => role === 'OWNER', requireRoles: async () => { if (m.role !== 'MANAGER') throw { destination: '/app' }; return { id: 'M' }; } }));
 rs.mock('@/lib/auth/session', () => ({ requireSessionMutationProof: async () => managementProof('M') }));
 // Page/coverage composition only. Current authorization is a mocked server
 // boundary; production Frame lifetime is exercised by the mounted browser suite.
@@ -33,7 +33,9 @@ rs.mock('@/lib/data/coverage-repair.server',  () => {
 });
 rs.mock('@/app/app/schedule/actions', () => ({ createShiftAction: rs.fn() }));
 rs.mock('@/lib/data/workspaces', () => ({ getWorkspace: async () => ({ timeZone: 'America/Puerto_Rico' }) }));
-rs.mock('@/lib/data/employees', () => ({ listEmployees: async () => m.source!.employees.map(e => ({ id: e.id, firstName: e.first_name, lastName: e.last_name, role: e.role, active: e.active, positionIds: m.source!.employee_positions.filter(p => p.employee_id === e.id).map(p => p.position_id) })), listLocations: async () => [{ id: 'loc-1', shortName: 'Fictional South' }] }));
+rs.mock('@/lib/data/employees', () => ({ listEmployees: async () => m.source!.employees.map(e => ({ id: e.id, firstName: e.first_name, lastName: e.last_name, role: e.role, active: e.active,
+  eligibleLocationIds: m.source!.employee_location_eligibility.filter(location => location.employee_id === e.id).map(location => location.location_id),
+  positionIds: m.source!.employee_positions.filter(p => p.employee_id === e.id).map(p => p.position_id) })), listLocations: async () => [{ id: 'loc-1', shortName: 'Fictional South' }] }));
 rs.mock('@/lib/data/positions', () => ({ listPositions: async () => assignmentFacts().positions }));
 rs.mock('@/lib/data/hour-fairness', () => ({ listHourFairness: async () => [] }));
 rs.mock('@/lib/data/schedules', () => ({ getShiftValidationContext: async (input: Record<string, unknown>) => {
@@ -105,7 +107,12 @@ it('a generic position-specific suggestion also carries the position through can
   const html = renderToStaticMarkup(await CoveragePage({ searchParams: Promise.resolve(p) }));
   expect(m.calls.every(c => c.positionId === 'barista')).toBe(true); expect(html).not.toContain('Fictional Unqualified');
   expect(html).toContain('positionId=barista');
-  const form = renderToStaticMarkup(await NewShiftPage({ searchParams: Promise.resolve({ ...p, employeeId: 'E' }) }));
+  const candidateLink = html.match(/href="([^"]*employeeId=E[^"]*)"/)?.[1];
+  expect(candidateLink).toBeDefined();
+  const prefill = params(candidateLink!.replaceAll('&amp;', '&'));
+  expect(prefill.start).toBe('08:00');
+  expect(prefill.end).toBeUndefined();
+  const form = renderToStaticMarkup(await NewShiftPage({ searchParams: Promise.resolve(prefill) }));
   expect(form).toContain('<option value="barista" selected="">');
 });
 

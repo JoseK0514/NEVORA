@@ -60,7 +60,6 @@ export function KitHomeSample() {
               meta="Time off · Oct 28–29"
               status={<Status tone="review">Waiting</Status>}
               href={sample}
-              label="Alexandra Rivera, time off Oct 28 to 29, waiting"
             />
             <Row
               leading={<Tile tone="urgent"><TimerIcon size={20} weight="bold" /></Tile>}
@@ -68,7 +67,6 @@ export function KitHomeSample() {
               meta="Thursday · Main Office"
               status={<Status tone="urgent">Fix</Status>}
               href={sample}
-              label="Jordan Pérez has no clock-out on Thursday, fix"
             />
           </Rows>
         </Card>
@@ -97,7 +95,7 @@ export function KitReviewSample() {
         <Card title="Shifts that week" meta="Oct 26–Nov 1">
           <Rows label="Scheduled shifts">
             <Row leading={<Tile><CalendarCheckIcon size={20} weight="bold" /></Tile>} title="Tue · 9:00 AM – 5:00 PM" meta="Main Office" trailing={<Duration minutes={480} />} />
-            <Row leading={<Tile><ArrowsLeftRightIcon size={20} weight="bold" /></Tile>} title="Thu · 4:00 PM – midnight" meta="Main Office" trailing={<Duration minutes={480} />} />
+            <Row leading={<Tile><ArrowsLeftRightIcon size={20} weight="bold" /></Tile>} title="Thu · 4:00 PM – 12:00 AM" meta="Main Office" trailing={<Duration minutes={480} />} />
           </Rows>
         </Card>
         <ActionBar label="Decision">

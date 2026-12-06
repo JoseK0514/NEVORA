@@ -69,7 +69,7 @@ try{
  process.env.FUEL_TEST_ALLOW_DESTRUCTIVE_TEARDOWN='yes';process.env.NEVORA_PAYROLL_ENABLED='true';
  app=await createOwnedNextApp(evidence,{payrollEnabled:true,pinDevTypeReferences:true,clockerPinKey:randomBytes(32).toString('hex'),clockerPunchEnabled:true});
  report.sourceManifest=join(app.root,'source-manifest.json');await writeFile(join(evidence,'runtime.json'),JSON.stringify({url:app.url,root:app.root,checkpoint:report.checkpoint},null,2));console.log('READY '+app.url);
- await seedOwnedApp(app.database.executor);
+ await seedOwnedApp(app.database.executor,{adoptCompanyAccess:false});
  const password=await hashPassword(TEST_PASSWORD);
  for(const [id,first,last,role] of [['AUDIT-LEAD','Taylor','Rivera','LEAD'],['AUDIT-M','Morgan','Rivera','MANAGER'],['AUDIT-E','Alexandra','Rivera','EMPLOYEE'],['AUDIT-LONG','María José','Rivera Santiago With A Long Name','EMPLOYEE']]){
  await q("INSERT INTO employees(id,first_name,last_name,phone,email,role,primary_location_id) VALUES($1,$2,$3,'7875550101',$4,$5,'loc-1')",[id,first,last,id.toLowerCase()+'@example.invalid',role]);
@@ -105,7 +105,7 @@ try{
  assert.equal(native?.present,true,'Native payroll schema must be present for full-chain parity');report.nativePayrollSchema=true;
  const boot=await pw.chromium.launch({headless:true});browsers.push(boot);const bc=await context(boot,1440);await login(bc,'QAOWNER');const bp=await bc.newPage();
  const updateTitle='This week’s team schedule',updateBody='Please review your upcoming shifts and contact your manager if you need a change. This is fictional audit content.';
- await bp.goto(app.url+'/app/updates/compose');await bp.getByLabel('Title',{exact:true}).fill(updateTitle);await bp.getByLabel('Message',{exact:true}).fill(updateBody);await bp.getByLabel('Review requirement',{exact:true}).selectOption('REQUIRED');await bp.getByRole('button',{name:'Preview audience',exact:true}).click();
+ await bp.goto(app.url+'/app/updates/compose');await bp.getByLabel('Title',{exact:true}).fill(updateTitle);await bp.getByRole('textbox',{name:'Message',exact:true}).fill(updateBody);await bp.getByRole('switch',{name:'Ask them to confirm',exact:true}).check();await bp.getByRole('button',{name:'Next',exact:true}).click();
  const publication=bp.waitForResponse(r=>new URL(r.url()).pathname==='/api/manager/communications'&&r.request().method()==='POST');await bp.getByRole('button',{name:'Publish update',exact:true}).click();const publicationResponse=await publication;const publicationResult=await publicationResponse.json();report.publicationAttempt={httpStatus:publicationResponse.status(),status:publicationResult.status,reason:publicationResult.reason};
  assert.equal(publicationResponse.status(),200,'Publishing must succeed against the full migration chain');assert.equal(publicationResult.status,'committed');
  await bp.waitForURL(u=>/^\/app\/updates\/[a-f0-9-]{36}$/.test(u.pathname));

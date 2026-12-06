@@ -1,6 +1,6 @@
 import type { MetadataRoute } from 'next';
 import { NUVORA_BRAND } from '../brand';
-import { ALL_MODULES_ON, pathEnabled, type EnabledModules } from '../workspace-presentation/modules';
+import { DEFAULT_MODULES, pathEnabled, type EnabledModules } from '../workspace-presentation/modules';
 
 /** Android launcher shortcuts (long press on the installed app). One manifest serves
  * every person on the device, so only pages every role can open. iOS ignores them. */
@@ -13,7 +13,7 @@ const SHORTCUTS = [
 /** Owner premium P2 (Oct 31): the corporate header is white for every company, so the installed app's chrome is white
  * (`themeColor`, default #FFFFFF) and its icon is the NEVORA wordmark tile (public/icons/nevora-app-icon.svg renders every
  * PNG). A module the company turned off (B2) drops its shortcut. */
-export function manifest(themeColor = '#FFFFFF', modules: EnabledModules = ALL_MODULES_ON): MetadataRoute.Manifest {
+export function manifest(themeColor = '#FFFFFF', modules: EnabledModules = DEFAULT_MODULES): MetadataRoute.Manifest {
   return {
     id: '/app', start_url: '/app', scope: '/app',
     name: NUVORA_BRAND.platformLabel, short_name: NUVORA_BRAND.platformLabel,

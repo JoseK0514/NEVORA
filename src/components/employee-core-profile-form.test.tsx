@@ -1,14 +1,10 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, rs } from '@rstest/core';
 
 const cssPath = fileURLToPath(new URL("../app/globals.css", import.meta.url));
 
-rs.mock("@/components/phone-input", () => ({
-  PhoneInput: (props: Record<string, unknown>) => createElement("input", props),
-}));
 
 
 import { EmployeeCoreProfileForm, EmployeeStatusForm } from "./employee-core-profile-form";
@@ -120,4 +116,26 @@ it("shows the optional employment dates only when they were read for this editor
   // Deactivate and Reactivate never carry dates, so they can't clear them.
   const status = renderToStaticMarkup(<EmployeeStatusForm employee={{ ...employee, active: true }} locations={locations} actorId="OWNER1" actorRole="OWNER" action={rs.fn()} />);
   expect(status).not.toMatch(/hireDate|terminationDate|birthDate/);
+});
+
+it("can deactivate with the retired primary site and requires an active replacement before reactivation", () => {
+  const status = (active: boolean) => renderToStaticMarkup(<EmployeeStatusForm employee={{...employee,active}} locations={locations}
+    actorId="OWNER1" actorRole="OWNER" action={rs.fn()} />);
+  expect(status(true)).toContain('name="primaryLocationId" value="old"');
+  expect(status(true)).toContain("future shifts, open time and final pay");
+  const reactivation = status(false);
+  expect(reactivation).toMatch(/<select[^>]*id="reactivate-primary"[^>]*required=""/);
+  expect(reactivation).toContain('<option value="active">Active</option>');
+  expect(reactivation).not.toContain('value="old"');
+  expect(reactivation).not.toContain('value="other-old"');
+});
+
+it('keeps personal editing to name and contact information; Team cannot edit its own role or status',()=>{
+ const props={employee:{...employee,role:'OWNER' as const,active:true},locations,actorId:employee.id,actorRole:'OWNER' as const,action:rs.fn()};
+ const own=renderToStaticMarkup(<EmployeeCoreProfileForm {...props} personal cancelHref="/app/profile" />);
+ expect(own).toContain('Edit profile');expect(own).toContain('name="phone"');expect(own).toContain('name="email"');
+ expect(own).not.toContain('id="edit-role"');expect(own).not.toContain('id="edit-location"');
+ const team=renderToStaticMarkup(<EmployeeCoreProfileForm {...props} />);
+ expect(team).toMatch(/id="edit-role"[^>]*readOnly/i);
+ expect(renderToStaticMarkup(<EmployeeStatusForm {...props} />)).toBe('');
 });

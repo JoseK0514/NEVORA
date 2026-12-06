@@ -98,12 +98,11 @@ async function selfServiceScheduledIds(employeeIds: string[]) {
   return rows.map(row => row.id);
 }
 
-export async function getAcknowledgementSummary(
-  weekStart: string,
-): Promise<AcknowledgementSummary> {
+/** The locations and assignments come from the publication each person was asked to confirm. */
+export async function getWeekConfirmationReview(weekStart: string) {
   const latest = await getLatestPublicationRevision(weekStart);
   if (!latest) {
-    return { scheduledEmployees: 0, acknowledgedEmployees: 0 };
+    return [];
   }
 
   const latestShifts = await listRevisionShifts(latest.id);
@@ -112,7 +111,7 @@ export async function getAcknowledgementSummary(
   ));
 
   if (!scheduledEmployeeIds.length) {
-    return { scheduledEmployees: 0, acknowledgedEmployees: 0 };
+    return [];
   }
 
   const sql = applicationSql();
@@ -152,15 +151,17 @@ export async function getAcknowledgementSummary(
   );
   const priorShiftsByRevision = new Map(priorShiftEntries);
 
-  let acknowledgedEmployees = 0;
+  const assignments = new Map<string, typeof latestShifts>();
+  for (const shift of latestShifts) {
+    const own = assignments.get(shift.employeeId);
+    if (own) own.push(shift);
+    else assignments.set(shift.employeeId, [shift]);
+  }
 
-  for (const employeeId of scheduledEmployeeIds) {
+  return scheduledEmployeeIds.map(employeeId => {
     const acknowledgedRevisionId = acknowledgementMap.get(employeeId);
 
-    if (!acknowledgedRevisionId) continue;
-
-    const state =
-      acknowledgedRevisionId === latest.id
+    const state = !acknowledgedRevisionId ? undefined : acknowledgedRevisionId === latest.id
         ? buildAcknowledgementState({
             employeeId,
             acknowledgementRevisionId: acknowledgedRevisionId,
@@ -175,13 +176,14 @@ export async function getAcknowledgementSummary(
             latestRevisionShifts: latestShifts,
           });
 
-    if (state.acknowledged) acknowledgedEmployees += 1;
-  }
+    return { employeeId, confirmed: state?.acknowledged ?? false,
+      shifts: (assignments.get(employeeId) ?? []).map(shift => ({id: shift.sourceShiftId, locationId: shift.locationId})) };
+  });
+}
 
-  return {
-    scheduledEmployees: scheduledEmployeeIds.length,
-    acknowledgedEmployees,
-  };
+export async function getAcknowledgementSummary(weekStart: string): Promise<AcknowledgementSummary> {
+  const employees = await getWeekConfirmationReview(weekStart);
+  return { scheduledEmployees: employees.length, acknowledgedEmployees: employees.filter(person => person.confirmed).length };
 }
 
 export async function clearWeekAcknowledgements(weekStart: string) {

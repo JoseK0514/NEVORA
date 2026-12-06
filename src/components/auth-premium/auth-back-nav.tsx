@@ -27,7 +27,7 @@ export function AuthBackNav({ href, label, lang, t }: { href: string; label: str
 
 /** The policy pages' white wordmark on the band, back to sign in (NV-200). With `lang` (Support and Account deletion,
  * inspection Nov 14, 2026, PB-001) the language switch sits on the same row, as on the sign-in pages. */
-export function DocBrand({ lang, langLabel }: { lang?: AuthLang; langLabel?: string }) {
-  return <header className="q-auth__top q-doc__top"><Link href="/login" className="q-auth__wordmark" aria-label={lang === "es" ? "NEVORA, iniciar sesión" : "NEVORA sign in"}><BrandWordmark /></Link>
-    {lang && langLabel ? <LangSwitch lang={lang} label={langLabel} quiet /> : null}</header>;
+export function DocBrand({ lang, langLabel, home, languageHref }: { lang?: AuthLang; langLabel?: string; home?: { href: string; label: string }; languageHref?: string }) {
+  return <header className="q-auth__top q-doc__top"><Link href={home?.href ?? "/login"} className="q-auth__wordmark" aria-label={home?.label ?? (lang === "es" ? "NEVORA, iniciar sesión" : "NEVORA sign in")}><BrandWordmark /></Link>
+    {lang && langLabel ? languageHref ? <Link className="q-auth__lang" href={languageHref} lang={lang === 'es' ? 'en' : 'es'} aria-label={`${langLabel}: ${lang === 'es' ? 'English' : 'Español'}`}>{lang === 'es' ? 'English' : 'Español'}</Link> : <LangSwitch lang={lang} label={langLabel} quiet /> : null}</header>;
 }

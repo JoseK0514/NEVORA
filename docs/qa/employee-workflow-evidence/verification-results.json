@@ -1,0 +1,96 @@
+{
+  "historicalBaseline": "8b7286bb2bffe3e46be7eae8a2aba49f6f5da659",
+  "incomingGithub": "6bf395aa7839457df8c1e2f80a8882be0d388095",
+  "finalApplication": "f1ee4e54bd18c8c3926d70e1449d0c54f7a331b2",
+  "fullUnit": {
+    "revision": "aa26ae3d1b65c6677c84c77bec700ae153f75c08",
+    "passed": 17196,
+    "skipped": 1000,
+    "failed": 0,
+    "filesPassed": 1447,
+    "filesSkipped": 35,
+    "duration": "9m 33s"
+  },
+  "databaseGroups": [
+    {
+      "name": "posted-coverage-callouts",
+      "sha": "f1ee4e54bd18c8c3926d70e1449d0c54f7a331b2",
+      "code": 0,
+      "seconds": 24.6,
+      "passed": 57
+    },
+    {
+      "name": "attendance-schedule-home",
+      "sha": "f1ee4e54bd18c8c3926d70e1449d0c54f7a331b2",
+      "code": 0,
+      "seconds": 187.5,
+      "passed": 69
+    },
+    {
+      "name": "publication-deadline",
+      "sha": "f1ee4e54bd18c8c3926d70e1449d0c54f7a331b2",
+      "code": 0,
+      "seconds": 18.8,
+      "passed": 15
+    },
+    {
+      "name": "personal-planning",
+      "sha": "f1ee4e54bd18c8c3926d70e1449d0c54f7a331b2",
+      "code": 0,
+      "seconds": 10.8,
+      "passed": 9
+    },
+    {
+      "name": "agreed-restrictions",
+      "sha": "f1ee4e54bd18c8c3926d70e1449d0c54f7a331b2",
+      "code": 0,
+      "seconds": 25.3,
+      "passed": 21
+    },
+    {
+      "name": "messages",
+      "sha": "f1ee4e54bd18c8c3926d70e1449d0c54f7a331b2",
+      "code": 0,
+      "seconds": 107.2,
+      "passed": 80
+    },
+    {
+      "name": "owner-leave",
+      "sha": "f1ee4e54bd18c8c3926d70e1449d0c54f7a331b2",
+      "code": 0,
+      "seconds": 18.1,
+      "passed": 18
+    },
+    {
+      "name": "personal-profile",
+      "sha": "f1ee4e54bd18c8c3926d70e1449d0c54f7a331b2",
+      "code": 0,
+      "seconds": 4.1,
+      "passed": 6
+    }
+  ],
+  "staticGates": [
+    {
+      "name": "typecheck",
+      "sha": "f1ee4e54bd18c8c3926d70e1449d0c54f7a331b2",
+      "code": 0,
+      "seconds": 217.4
+    },
+    {
+      "name": "lint",
+      "sha": "f1ee4e54bd18c8c3926d70e1449d0c54f7a331b2",
+      "code": 0,
+      "seconds": 10.2
+    },
+    {
+      "name": "inventory",
+      "sha": "f1ee4e54bd18c8c3926d70e1449d0c54f7a331b2",
+      "code": 0,
+      "seconds": 9.1
+    }
+  ],
+  "guides": {
+    "source": "f3231d19e3137d81c662fe3a26c2fb3c5b922426",
+    "qualifiedPdfCount": 6
+  }
+}

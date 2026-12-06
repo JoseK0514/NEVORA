@@ -1,3 +1,4 @@
+import {saveWorkspacePresentation} from '../../lib/workspace-presentation/service';
 import {createECDH,createHash,randomUUID} from 'node:crypto';
 import {PDFDocument} from 'pdf-lib';
 import {saveSettings,newRun} from '../../lib/payroll/service';
@@ -113,6 +114,7 @@ it('Company operational scope cannot authorize a financial notice and scope loss
 });
 
 async function financialSettings(f:Fixture){
+ await saveWorkspacePresentation(f.owner,{section:'modules',disabled:[],payToolsEnabled:true,expectedRevision:0,operationId:randomUUID()},f.db.executor);
  expect((await saveSettings(f.owner,{action:'SAVE_SETTINGS',operationId:randomUUID(),expectedRevision:0,effectiveFrom:'2026-01-01',reason:'Owned notice-domain fixture',preferences:{companyName:'Fictional Domain QA',language:'es',currency:'USD',schedule:{frequency:'WEEKLY',anchorDate:'2026-09-21',paydayOffsetDays:2},rules:[],automation:{prepare:true,publish:true,reminders:true,reminderLeadDays:[1]},bankProfile:'NEUTRAL_UNVERIFIED'}},f.db.executor)).revision).toBe(1);
 }
 it('native financial-B grant and own published statement notice survive operational-A restriction and revocation through bell/read/open/fake delivery',async()=>{
@@ -137,5 +139,10 @@ it('Owner preparation notice retains its actual native-era financial metadata bo
   await financialSettings(f);const id=randomUUID();await f.q("INSERT INTO payroll_notice_sources(id,workspace_id,kind,version,payload) SELECT $1,id,'PAYROLL_PREPARATION','owned-preparation',jsonb_build_object('workspaceVersion',updated_at::text,'settingsRevision',1,'period',jsonb_build_object('startDate','2026-10-12','endDate','2026-10-18')) FROM workspaces WHERE singleton",[id]);
   const notice:NotificationIntent={...f.intent,id:randomUUID(),employeeId:'owner',eventKey:randomUUID(),type:'PAYROLL_PREPARATION',source:{kind:'PAYROLL_PREPARATION',id,version:'owned-preparation'},effectiveVersion:'owned-preparation',purpose:'REMINDER'};await f.db.executor.transaction(notificationIntentStatements([notice]));
   const repo=sqlNotificationStateRepository(f.db.executor);expect(await repo.check(notice,'owner',new Date(),'open')).toMatchObject({deliverable:true,destination:'/app/payroll'});expect((await repo.check({...notice,employeeId:'manager'},'manager',new Date(),'open')).deliverable).toBe(false);const view=await readPortalNotificationList(f.owner,'test',f.db.executor);expect(view.state).toBe('ready');if(view.state!=='ready'||view.kind!=='notifications')throw Error('Owned preparation view');expect(view.items.some(item=>item.id===notice.id)).toBe(true);expect(await markManagementNotificationRead(f.owner,notice.id,'test',f.db.executor)).toBe(true);
+  await saveWorkspacePresentation(f.owner,{section:'modules',disabled:['payStatements'],payToolsEnabled:false,expectedRevision:1,operationId:randomUUID()},f.db.executor);
+  expect((await repo.check(notice,'owner',new Date(),'open')).deliverable).toBe(false);
+  expect((await repo.check(notice,'owner',new Date(),'delivery')).deliverable).toBe(false);
+  const hidden=await readPortalNotificationList(f.owner,'test',f.db.executor);
+  expect(hidden.state==='ready' && hidden.kind==='notifications' && hidden.items.some(item=>item.id===notice.id)).toBe(false);
  }finally{if(previous===undefined)delete process.env.NEVORA_PAYROLL_ENABLED;else process.env.NEVORA_PAYROLL_ENABLED=previous;await close(f);}
 });

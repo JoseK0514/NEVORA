@@ -61,7 +61,8 @@ type DatabaseFacts = {
     }[];
 };
 export function nativeDatabaseFactsQuery(workspaceId: string, run: PayrollRun, ids: string[]): SqlStatement {
-    return q(`SELECT (SELECT time_zone FROM workspaces WHERE id=$1 AND active AND singleton) AS "timeZone",
+    return q(`SELECT (SELECT workspace_zone_for_interval(id,$4::date::timestamp AT TIME ZONE 'America/Puerto_Rico',
+   ($5::date+1)::timestamp AT TIME ZONE 'America/Puerto_Rico') FROM workspaces WHERE id=$1 AND active AND singleton) AS "timeZone",
  COALESCE((SELECT jsonb_agg(payload ORDER BY employee_id) FROM native_payroll_profiles_current WHERE workspace_id=$1 AND employee_id=ANY($2::text[])),'[]'::jsonb) AS profiles,
  COALESCE((SELECT jsonb_agg(jsonb_build_object('employeeId',employee_id,'revision',revision,'ytd',payload) ORDER BY employee_id) FROM native_payroll_opening_ytd_current WHERE workspace_id=$1 AND employee_id=ANY($2::text[]) AND tax_year=EXTRACT(YEAR FROM $3::date)),'[]'::jsonb) AS openings,
  COALESCE((SELECT jsonb_agg(value ORDER BY sequence) FROM (SELECT sequence,jsonb_build_object('runId',run_id::text,'correctionOf',correction_of::text,'employeeId',employee_id,'period',jsonb_build_object('startDate',start_date::text,'endDate',end_date::text),'payday',payday::text,'sequence',sequence,'result',payload->'result','locationCoverage',(SELECT approved.snapshot#>ARRAY['native','employeeCoverage',native_payroll_ledger.employee_id] FROM payroll_runs_current approved WHERE approved.workspace_id=native_payroll_ledger.workspace_id AND approved.run_id=native_payroll_ledger.run_id),'deductionSources',COALESCE((SELECT item->'deductions' FROM payroll_runs_current approved CROSS JOIN LATERAL jsonb_array_elements(approved.snapshot#>'{native,facts,inputs}') item WHERE approved.workspace_id=native_payroll_ledger.workspace_id AND approved.run_id=native_payroll_ledger.run_id AND item->>'employeeId'=native_payroll_ledger.employee_id),'[]'::jsonb)) AS value FROM native_payroll_ledger WHERE workspace_id=$1 AND employee_id=ANY($2::text[]) AND tax_year=EXTRACT(YEAR FROM $3::date) ORDER BY sequence LIMIT 5001) selected),'[]'::jsonb) AS ledger,
@@ -144,7 +145,7 @@ export async function captureNativePayroll(seed: {
             continue;
         try {
             const revision = database.profiles.find(e => e.employeeId === member.employeeId);
-            if (!revision)
+            if (!revision?.wages.length)
                 throw Error('WAGE_PROFILE_REQUIRED');
             if (revision.wages.some(w => w.standardContextAttested === false))
                 throw Error('WAGE_CONTEXT_ATTESTATION_REQUIRED');

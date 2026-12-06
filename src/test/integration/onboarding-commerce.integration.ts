@@ -1,5 +1,7 @@
 import {readFile} from 'node:fs/promises';
-import {afterEach,beforeEach,expect,it} from '@rstest/core';
+import {afterEach,beforeEach,expect,it,rs} from '@rstest/core';
+import {getWorkspaceDb} from '@/lib/workspace-routing/transport.server';
+import {saveWorkspacePresentation} from '@/lib/workspace-presentation/service';
 import {freshOnboardingDatabase} from './onboarding-fixture';
 import {onboardingJourneyFixture} from './onboarding-journey-fixture';
 import {CommerceStore} from '../../../services/commerce/store';
@@ -15,14 +17,20 @@ beforeEach(async()=>{
  store=new CommerceStore(catalog.pool,Buffer.alloc(32,19));
  f=await onboardingJourneyFixture({commerce:{key:Buffer.alloc(32,23).toString('base64url'),workerKey:Buffer.alloc(32,24).toString('base64url'),async enroll(input){enrolled.push(input);await store.enrollWorkspace(input);}}});
 });
-afterEach(async()=>{await f?.close();await catalog?.close();});
+afterEach(async()=>{rs.unstubAllEnvs();await f?.close();await catalog?.close();});
 it('preserves the original provisioning trial receipt through activation, setup, refresh and optional skips',async()=>{
  const {readOnboardingSetup,saveOnboardingStep}=await import('@/lib/onboarding/setup.server');
  const {randomUUID}=await import('node:crypto');
  const c=await f.createCompany('trial-setup'),original=(await catalog.pool.query('SELECT trial_started_at,trial_ends_at FROM commerce.businesses WHERE id=$1',[c.row.workspace_id])).rows[0];
  const provisioned=(await c.resource.db.pool.query('SELECT provisioned_at FROM nevora_commerce_installation')).rows[0].provisioned_at;
  expect(original.trial_started_at).toEqual(provisioned);
+ rs.stubEnv('NEVORA_PAYROLL_ENABLED','true');
  const a=await f.activateCompany(c);let state=await readOnboardingSetup(a.actor,a.binding);
+ expect(state.snapshot.sections.some(section=>section.id==='PAYROLL')).toBe(false);
+ expect(state.destinations.PAYROLL).toBeUndefined();
+ await saveWorkspacePresentation(a.actor,{operationId:randomUUID(),expectedRevision:0,section:'modules',disabled:[],payToolsEnabled:true},getWorkspaceDb(a.binding));
+ state=await readOnboardingSetup(a.actor,a.binding);
+ expect(state.destinations.PAYROLL).toBe('/app/settings/payroll');
  for(const step of ['TIME_TRACKING','PAYROLL','OPTIONAL_FEATURES']){
   const cmd={schemaVersion:1,operationId:randomUUID(),expectedVersion:state.snapshot.version,payload:{action:'SKIP'}};
   expect((await saveOnboardingStep(a.actor,a.binding,step,cmd)).state).toBe('saved');

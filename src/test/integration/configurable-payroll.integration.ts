@@ -1,13 +1,18 @@
+import { saveWorkspacePresentation } from '../../lib/workspace-presentation/service';
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { beforeEach, afterEach, it, expect } from '@rstest/core';
 import { createPunchFixture } from "./clocker-punch-fixture";
 import {
   settings,
+  readPayrollCapabilities,
   saveSettings,
   runs,
   command,
   receipt,
+  readRun,
+  enqueue,
+  insertRevision,
 } from "../../lib/payroll/service";
 import type { SessionMutationProof } from "../../lib/shift-changes/types";
 const proof: SessionMutationProof = {
@@ -39,9 +44,12 @@ const preferences = {
   bankProfile: "NEUTRAL_UNVERIFIED",
 };
 const period = { startDate: "2026-09-21", endDate: "2026-09-27" };
+const originalCalculationMode=process.env.NEVORA_PAYROLL_CALCULATION_MODE;
 let f: Awaited<ReturnType<typeof createPunchFixture>>;
 beforeEach(async () => {
   process.env.NEVORA_PAYROLL_ENABLED = "true";
+  // This suite exercises legacy automation explicitly in the development-only opt-in mode.
+  process.env.NEVORA_PAYROLL_CALCULATION_MODE = "native_provisional";
   f = await createPunchFixture();
   // Timecard and period-close writes require the company_access_adoption row
   // since the Company Access integration. Apply 0032 after the fixture roster
@@ -51,10 +59,12 @@ beforeEach(async () => {
   await f.q(
     await readFile("db/migrations/0032_company_access_invitations.sql", "utf8"),
   );
+  await saveWorkspacePresentation(proof, { section: 'modules', disabled: [], payToolsEnabled: true, expectedRevision: 0, operationId: randomUUID() }, f.db.executor);
 });
 afterEach(async () => {
   await f?.db.dispose();
   delete process.env.NEVORA_PAYROLL_ENABLED;
+  if(originalCalculationMode===undefined)delete process.env.NEVORA_PAYROLL_CALCULATION_MODE;else process.env.NEVORA_PAYROLL_CALCULATION_MODE=originalCalculationMode;
 });
 it("persists settings, replays identical lost responses, rejects changed payload and immutable ledger edits", async () => {
   const c = {
@@ -221,6 +231,105 @@ async function approve() {
   );
   return (await runs(proof, f.db.executor)).runs[0];
 }
+it.each(['OWNER', 'MANAGER'] as const)('requires an independent payroll approver and publisher when a %s has imported pay', async role => {
+  const ex = f.db.executor;
+  const seeded = await seedPayrollFixture(ex, { automaticPublish: false });
+  const employeeId = seeded.ids.a;
+  const paidActor: SessionMutationProof = {
+    employee: { ...seeded.proof.employee, id: employeeId, role },
+    sessionTokenHash: 'e'.repeat(64),
+  };
+  await f.q('UPDATE employees SET role=$2 WHERE id=$1', [employeeId, role]);
+  await f.q("INSERT INTO employee_sessions(token_hash,employee_id,expires_at) VALUES($1,$2,clock_timestamp()+interval '1 day')", [paidActor.sessionTokenHash, employeeId]);
+  if (role === 'MANAGER') {
+    await saveSettings(seeded.proof, {
+      action: 'SET_GRANT', operationId: randomUUID(), expectedRevision: 0,
+      reason: 'Fictional approve and review grant', grant: { employeeId, approve: true, review: true },
+    }, ex);
+  }
+  const before = await readRun(seeded.proof, seeded.runId, ex);
+  expect(before.payload.status).toBe('REVIEW_REQUIRED');
+  const approveInput = {
+    action: 'APPROVE', operationId: randomUUID(), runId: seeded.runId,
+    expectedRevision: before.payload.revision, reviewToken: before.payload.reviewToken,
+  };
+  await expect(command(paidActor, approveInput, ex)).rejects.toMatchObject({ code: 'PAYROLL_SELF_REVIEW', status: 409 });
+  expect(await readRun(seeded.proof, seeded.runId, ex)).toEqual(before);
+  expect(await receipt(paidActor, approveInput.operationId, ex)).toBeNull();
+  expect(await f.q('SELECT kind FROM payroll_jobs WHERE run_id=$1', [seeded.runId])).toEqual([]);
+
+  const independentApproval = { ...approveInput, operationId: randomUUID() };
+  const approved = await command(seeded.proof, independentApproval, ex);
+  expect(await command(seeded.proof, independentApproval, ex)).toEqual(approved);
+  const approvedRun = await readRun(seeded.proof, seeded.runId, ex);
+  expect(approvedRun.payload).toMatchObject({ status: 'APPROVED', approvedBy: seeded.proof.employee.id });
+  const publishInput = { action: 'PUBLISH', operationId: randomUUID(), runId: seeded.runId, expectedRevision: approved.revision };
+  await expect(command(paidActor, publishInput, ex)).rejects.toMatchObject({ code: 'PAYROLL_SELF_REVIEW', status: 409 });
+  expect(await readRun(seeded.proof, seeded.runId, ex)).toEqual(approvedRun);
+  expect(await receipt(paidActor, publishInput.operationId, ex)).toBeNull();
+  expect(await f.q('SELECT kind FROM payroll_jobs WHERE run_id=$1', [seeded.runId])).toEqual([{ kind: 'PDF' }]);
+
+  const independentPublish = { ...publishInput, operationId: randomUUID() };
+  const published = await command(seeded.proof, independentPublish, ex);
+  expect(await command(seeded.proof, independentPublish, ex)).toEqual(published);
+  await workerOnce(ex);
+  await workerOnce(ex);
+  expect(await f.q('SELECT count(*)::int AS n FROM payroll_publications WHERE run_id=$1', [seeded.runId])).toEqual([{ n: 1 }]);
+  expect(await f.q('SELECT kind FROM payroll_jobs WHERE run_id=$1 ORDER BY kind', [seeded.runId])).toEqual([{ kind: 'PDF' }, { kind: 'PUBLISH' }, { kind: 'REMINDER' }]);
+});
+
+it('holds a historical self-approved statement from new manual and queued publication', async () => {
+  const ex = f.db.executor;
+  const seeded = await seedPayrollFixture(ex, { automaticPublish: false });
+  const { payload, snapshot } = await readRun(seeded.proof, seeded.runId, ex);
+  const historical = {
+    ...payload, revision: payload.revision + 1, status: 'APPROVED' as const,
+    approvedBy: seeded.ids.a, approvedAt: new Date().toISOString(),
+  };
+  // Seed a pre-policy approved revision and pending publication as historical data.
+  await ex.transaction([insertRevision(historical, snapshot), enqueue(historical.id, 'PUBLISH', `publish:${historical.id}`)]);
+  const input = { action: 'PUBLISH', operationId: randomUUID(), runId: historical.id, expectedRevision: historical.revision };
+  await expect(command(seeded.proof, input, ex)).rejects.toMatchObject({ code: 'INDEPENDENT_PAYROLL_APPROVAL_REQUIRED', status: 409 });
+  expect(await receipt(seeded.proof, input.operationId, ex)).toBeNull();
+  await expect(workerOnce(ex)).rejects.toMatchObject({ code: 'INDEPENDENT_PAYROLL_APPROVAL_REQUIRED' });
+  expect(await f.q('SELECT status,error FROM payroll_jobs WHERE run_id=$1', [historical.id])).toEqual([
+    { status: 'FAILED', error: 'INDEPENDENT_PAYROLL_APPROVAL_REQUIRED' },
+  ]);
+  expect(await f.q('SELECT count(*)::int AS n FROM payroll_publications WHERE run_id=$1', [historical.id])).toEqual([{ n: 0 }]);
+  expect(await readRun(seeded.proof, historical.id, ex)).toEqual({ payload: historical, snapshot });
+});
+
+it('preserves approved payroll custody without locking an unrelated employee or disjoint period', async () => {
+  const { readTimecards, mutateTimecard } = await import('../../lib/timecards/service');
+  const ex = f.db.executor;
+  const seeded = await seedPayrollFixture(ex, { published: true });
+  const approved = await readRun(seeded.proof, seeded.runId, ex);
+  const unrelatedId = 'fictional-unrelated-to-approved-payroll';
+  await f.q(`INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id)
+    VALUES($1,'Unrelated','Fictional','$000','EMPLOYEE','loc-1')`, [unrelatedId]);
+  const mutate = async (employeeId: string, cardPeriod: typeof period, action: 'APPROVE' | 'FINALIZE' | 'REOPEN') => {
+    const view = await readTimecards(seeded.proof, cardPeriod, ex);
+    if (view.state !== 'ready') throw Error('Fictional timecard unavailable');
+    const card = view.cards.find(item => item.card.employeeId === employeeId)!;
+    return mutateTimecard(seeded.proof, {
+      ...cardPeriod, operationId: randomUUID(), employeeId, action,
+      expectedRevision: card.revision, expectedSourceHash: card.sourceHash,
+      ...(action === 'REOPEN' ? { note: 'Fictional separate timecard review' } : {}),
+    }, ex);
+  };
+  expect(await mutate(seeded.ids.a, seeded.period, 'REOPEN')).toEqual({status:'blocked',reason:'payroll_approved'});
+  for (const [employeeId, cardPeriod] of [
+    [unrelatedId, seeded.period],
+    [seeded.ids.a, { startDate: '2026-09-14', endDate: '2026-09-20' }],
+  ] as const) {
+    expect((await mutate(employeeId, cardPeriod, 'APPROVE')).status).toBe('approved');
+    expect((await mutate(employeeId, cardPeriod, 'FINALIZE')).status).toBe('finalized');
+    expect((await mutate(employeeId, cardPeriod, 'REOPEN')).status).toBe('reopened');
+  }
+  expect(await readRun(seeded.proof, seeded.runId, ex)).toEqual(approved);
+  expect(await f.q('SELECT count(*)::int AS n FROM payroll_publications WHERE run_id=$1', [seeded.runId])).toEqual([{n:1}]);
+});
+
 it("freezes approved inputs, generates and publishes real private PDFs, keeps employees isolated and exact payment retries", async () => {
   const r = await approve();
   await expect(
@@ -1566,6 +1675,7 @@ it("history extraction returns bounded rows and explicit unknown counts on overf
 });
 
 it('imports and publishes exact external statements for a 2027 payday even with native tables present',async()=>{
+ process.env.NEVORA_PAYROLL_CALCULATION_MODE='external';
  await f.q(await readFile('db/migrations/0031_native_payroll.sql','utf8'));
  const seeded=await seedPayrollFixture(f.db.executor,{published:true,payday:'2027-01-01'});
  const run=(await runs(seeded.proof,f.db.executor)).runs.find(r=>r.id===seeded.runId)!;
@@ -1583,4 +1693,29 @@ it('keeps exact correction differences when the authorized parent is outside the
  await f.db.executor.transaction(batch);
  const corrected=await command(owner,{action:'CORRECT',operationId:randomUUID(),runId:original.id,expectedRevision:original.revision,reason:'Owned older-parent correction',amounts:{...seeded.amounts,sourceReference:'owned-older-parent'}},f.db.executor);
  const result=await runs(owner,f.db.executor);expect(result.runs).toHaveLength(300);expect(result.runs.some(r=>r.id===original.id)).toBe(false);expect(result.runs.find(r=>r.id===corrected.runId)?.correctionDelta?.totalNetMinor).toBe('0');
+});
+
+it('payroll delegation uses only active Managers before location scope adoption and retains a revoked revision', async () => {
+  const ex = f.db.executor;
+  const grant = (employeeId: string, review: boolean, expectedRevision = 0) => ({
+    action: 'SET_GRANT', operationId: randomUUID(), reason: 'Fictional delegation',
+    expectedRevision, grant: {employeeId, review, approve: false},
+  });
+  await expect(saveSettings(proof, grant('c34-a', true), ex)).rejects.toThrow();
+  await f.q("UPDATE employees SET role='MANAGER' WHERE id='c34-b'");
+  await f.q("INSERT INTO employee_sessions VALUES(repeat('b',64),'c34-b',clock_timestamp()+interval '1 day',clock_timestamp())");
+  const manager: SessionMutationProof = {employee:{...proof.employee,id:'c34-b',role:'MANAGER'},sessionTokenHash:'b'.repeat(64)};
+  const first = grant('c34-b',true);
+  const saved = await saveSettings(proof, first, ex);
+  expect(await saveSettings(proof, first, ex)).toEqual(saved);
+  const active = await settings(proof, ex);
+  expect(active.grantLocations).toBeNull();
+  expect(active.employees.find(person => person.id==='c34-b')?.role).toBe('MANAGER');
+  expect(active.grants.filter(item=>item.review)).toHaveLength(1);
+  expect((await readPayrollCapabilities(manager, ex)).canReview).toBe(true);
+  await saveSettings(proof, grant('c34-b',false,1), ex);
+  expect((await settings(proof, ex)).grants).toContainEqual(expect.objectContaining({employeeId:'c34-b',review:false,revision:2}));
+  expect((await readPayrollCapabilities(manager, ex)).canReview).toBe(false);
+  await f.q("UPDATE employees SET active=false WHERE id='c34-b'");
+  await expect(saveSettings(proof, grant('c34-b',true,2), ex)).rejects.toThrow();
 });

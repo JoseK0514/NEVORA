@@ -21,23 +21,22 @@ import {
 import { loadWorkspaceNotificationConfig } from "../notifications/config";
 import { mapSchedulingSourceFacts } from "./scheduling-source-facts";
 import { validateShift } from "../scheduling/validate-shift";
-import { addDays, isValidWeekStart } from "../date-utils";
+import { parseCopyCommand, type CopyCommand } from "../scheduling/copy-command";
+export { parseCopyCommand, type CopyCommand } from "../scheduling/copy-command";
+import { addDays } from "../date-utils";
 import { shiftBoundaryInstants } from "../business-time";
 import { stableExportJson } from "../payroll-export/json";
 const digest = (v: unknown) =>
   createHash("sha256").update(stableExportJson(v)).digest("hex");
-export type CopyCommand = {
-  operationId: string;
-  weekStart: string;
-  kind: "PREVIOUS_WEEK" | "TEMPLATE";
-  templateId?: string;
-};
 export type CopyOutcome = {
   sourceId: string;
   status: "COMMITTED" | "SKIPPED";
   reason: string | null;
   warnings: { code: string; message: string }[];
   shiftId: string | null;
+  /** An existing destination assignment to inspect. No shift was inserted for this row. */
+  existingShiftId?: string;
+  locationId?: string;
   /** Optional for receipts persisted before this additive display projection. */
   employeeName?: string|null;date?: string;startTime?: string;endTime?: string;locationName?: string|null;
 };
@@ -61,7 +60,7 @@ type SourceRow = {
 type CopySource = { version: unknown; rows: SourceRow[] };
 export function describeCopyRow(row:Pick<SourceRow,'employeeId'|'locationId'|'dayOffset'|'startTime'|'endTime'>,weekStart:string,source:Pick<GenerationSource,'employees'|'locations'>) {
   const employee=source.employees.find(e=>e.id===row.employeeId),location=source.locations.find(l=>l.id===row.locationId);
-  return {employeeName:employee?[employee.first_name,employee.last_name].filter(Boolean).join(' ')||null:null,
+  return {locationId:row.locationId,employeeName:employee?[employee.first_name,employee.last_name].filter(Boolean).join(' ')||null:null,
     locationName:typeof location?.short_name==='string'?location.short_name:typeof location?.name==='string'?location.name:null,date:addDays(weekStart,row.dayOffset),startTime:row.startTime,endTime:row.endTime};
 }
 type Operation = {
@@ -69,37 +68,6 @@ type Operation = {
   command: CopyCommand;
   source: CopySource;
 };
-export function parseCopyCommand(value: unknown): CopyCommand {
-  if (!value || typeof value !== "object") throw Error("Invalid copy command");
-  const v = value as Record<string, unknown>;
-  if (
-    typeof v.operationId !== "string" ||
-    !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-      v.operationId,
-    ) ||
-    typeof v.weekStart !== "string" ||
-    !isValidWeekStart(v.weekStart) ||
-    !["PREVIOUS_WEEK", "TEMPLATE"].includes(String(v.kind)) ||
-    Object.keys(v).some(
-      (k) => !["operationId", "weekStart", "kind", "templateId"].includes(k),
-    )
-  )
-    throw Error("Invalid copy command");
-  if (
-    (v.kind === "TEMPLATE" &&
-      (typeof v.templateId !== "string" ||
-        !v.templateId ||
-        v.templateId.length > 200)) ||
-    (v.kind === "PREVIOUS_WEEK" && v.templateId !== undefined)
-  )
-    throw Error("Invalid template");
-  return {
-    operationId: v.operationId.toLowerCase(),
-    weekStart: v.weekStart,
-    kind: v.kind as CopyCommand["kind"],
-    ...(v.kind === "TEMPLATE" ? { templateId: String(v.templateId) } : {}),
-  };
-}
 const templateSql = `jsonb_build_object('parent',(SELECT to_jsonb(t) FROM schedule_templates t WHERE id=$1 AND workspace_id=$2),'children',COALESCE((SELECT jsonb_agg(to_jsonb(s) ORDER BY id COLLATE "C") FROM schedule_template_shifts s WHERE template_id=$1 AND workspace_id=$2),'[]'::jsonb))`;
 async function capture(
   command: CopyCommand,
@@ -324,6 +292,7 @@ export async function executeScheduleCopy(
         endDate: addDays(command.weekStart, 7),
         retainAdjacentCommitments: true,
       });
+      const archivedSchedules = new Set(afterSchedules.filter(s => s.status === "ARCHIVED").map(s => s.id));
       for (const row of operation.source.rows) {
         const outcome: CopyOutcome = {
           ...describeCopyRow(row,command.weekStart,read.source),
@@ -340,6 +309,13 @@ export async function executeScheduleCopy(
         }
         if (drift) {
           outcome.reason = "SOURCE_CHANGED";
+          continue;
+        }
+        // generationMutationGuards rechecks this exact source after acquiring
+        // the destination write locks. A concurrent archive rebuilds the receipt.
+        if (afterSchedules.some(schedule => schedule.weekStart === command.weekStart &&
+          schedule.locationId === row.locationId && schedule.status === "ARCHIVED")) {
+          outcome.reason = "DESTINATION_ARCHIVED";
           continue;
         }
         if (!row.employeeId) {
@@ -365,6 +341,18 @@ export async function executeScheduleCopy(
           positionId: row.positionId || undefined,
           date,
         };
+        const existing = afterShifts.find(shift =>
+          !archivedSchedules.has(shift.scheduleId) && !shift.isCalloutApproved && shift.employeeId === row.employeeId &&
+          shift.locationId === row.locationId && shift.date === date &&
+          shift.startTime === row.startTime && shift.endTime === row.endTime &&
+          (shift.positionId ?? null) === row.positionId && (shift.notes || null) === row.notes &&
+          shift.isDesignatedLead === row.isDesignatedLead
+        );
+        if (existing) {
+          outcome.reason = "ALREADY_SCHEDULED";
+          outcome.existingShiftId = existing.sourceShiftId;
+          continue;
+        }
         const validation = validateShift({
           candidate,
           workspace: facts.workspace,
@@ -380,7 +368,7 @@ export async function executeScheduleCopy(
                     (old) => old.sourceShiftId === s.sourceShiftId,
                   ),
               )
-              .map((s) => ({ ...s, positionId: s.positionId || undefined })),
+              .map((s) => ({ ...s, id: s.sourceShiftId, positionId: s.positionId || undefined })),
           ],
           availability: employee.availability,
           managementRestrictions: employee.managementRestrictions,
@@ -395,7 +383,11 @@ export async function executeScheduleCopy(
           .filter((i) => i.severity === "warning")
           .map((i) => ({ code: i.code, message: i.message }));
         if (validation.blockers.length) {
-          outcome.reason = validation.blockers[0].code;
+          const blocker = validation.blockers[0];
+          outcome.reason = blocker.code;
+          if (blocker.code === "SHIFT_OVERLAP" && typeof blocker.details?.shiftId === "string" && blocker.details.shiftId) {
+            outcome.existingShiftId = blocker.details.shiftId;
+          }
           continue;
         }
         let schedule = afterSchedules.find(

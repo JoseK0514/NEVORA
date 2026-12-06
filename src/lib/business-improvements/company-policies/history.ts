@@ -1,4 +1,5 @@
-import { parseCompanyPolicySettings, type CompanyPolicySettings } from "./model";
+import { alertSettings, isAlertChange } from "./alerts";
+import { parseCompanyPolicySettings, privatePolicyInputs, type CompanyPolicySettings } from "./model";
 import type { PolicyRevision } from "./service";
 
 export type StoredPolicyRevision = Omit<PolicyRevision, "settings" | "changedKeys"> & {
@@ -9,7 +10,7 @@ export type PolicyHistoryRevision = Omit<PolicyRevision, "settings" | "changedKe
   changedKeys: string[] | null;
 } & (
   | { state: "valid"; settings: CompanyPolicySettings }
-  | { state: "unavailable"; reason: "invalid_settings" }
+  | { state: "unavailable"; reason: "invalid_settings"; alertsRepairBlocked?: true }
 );
 export type PolicyScopeHistory = { locationId: string | null; expectedRevision: number } & (
   | { state: "not_configured"; selected: null }
@@ -36,7 +37,7 @@ const changedKeys = new Set([
   "labor.budgets",
   "labor.calculationMethod",
 ]);
-function projectRevision(row: StoredPolicyRevision): PolicyHistoryRevision {
+function projectRevision(row: StoredPolicyRevision, includePay: boolean): PolicyHistoryRevision {
   // Select metadata explicitly. Never spread an unvalidated settings payload or
   // reflect parser messages/unknown changed-key content into the Owner view.
   const metadata = {
@@ -47,21 +48,22 @@ function projectRevision(row: StoredPolicyRevision): PolicyHistoryRevision {
     changedKeys:
       Array.isArray(row.changedKeys) && row.changedKeys.length <= changedKeys.size &&
       row.changedKeys.every((key) => typeof key === "string" && changedKeys.has(key))
-        ? [...row.changedKeys] as string[]
+        ? row.changedKeys.filter(key => includePay || isAlertChange(key)) as string[]
         : null,
   };
   let settings: CompanyPolicySettings;
   try {
     settings = parseCompanyPolicySettings(row.settings);
   } catch {
-    return { ...metadata, state: "unavailable", reason: "invalid_settings" };
+    return { ...metadata, state: "unavailable", reason: "invalid_settings",
+      ...(!includePay && !privatePolicyInputs(row.settings) ? { alertsRepairBlocked: true as const } : {}) };
   }
-  return { ...metadata, state: "valid", settings };
+  return { ...metadata, state: "valid", settings: includePay ? settings : alertSettings(settings) };
 }
 /** Owner-only recovery display. This does not supply effective policies or
  * convert an invalid latest revision into an absent/unconfigured scope. */
-export function projectCompanyPolicyHistory(rows: StoredPolicyRevision[]): CompanyPolicyHistory {
-  const revisions = rows.map(projectRevision);
+export function projectCompanyPolicyHistory(rows: StoredPolicyRevision[], includePay = true): CompanyPolicyHistory {
+  const revisions = rows.map(row => projectRevision(row, includePay));
   const latest = new Map<string | null, PolicyHistoryRevision>();
   for (const row of revisions) {
     const previous = latest.get(row.locationId);

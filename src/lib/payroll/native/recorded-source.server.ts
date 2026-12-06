@@ -144,6 +144,7 @@ function source(v: unknown, observedAt: string): TimecardSource {
   integer(r.pendingCorrections);
   const c = projectTimecard(v, observedAt);
   if (c.issues.length) fail('unresolved_time');
+  if (c.periodBoundaries?.some(boundary => boundary.timeZone !== c.timeZone)) fail('identity_mismatch');
   return { startDate: c.startDate, endDate: c.endDate, employeeId: c.employeeId, employeeName: c.employeeName,
     timeZone: c.timeZone, pendingCorrections: c.pendingCorrections, entries: c.entries, corrections: c.corrections };
 }
@@ -465,7 +466,9 @@ SELECT jsonb_build_object(
   'limitExceeded',(SELECT count(*) FROM selected_entries)>${limits.entries} OR (SELECT count(*) FROM selected_breaks)>${limits.breaks}
     OR (SELECT count(*) FROM requests)>${limits.requests} OR (SELECT count(*) FROM adjustments)>${limits.adjustments}
     OR (SELECT count(*) FROM events)>${limits.events} OR (SELECT count(*) FROM locations_capture)>${limits.locations},
-  'workspace',(SELECT jsonb_build_object('id',id,'timeZone',time_zone,'active',active) FROM workspaces WHERE id=$1),
+  'workspace',(SELECT jsonb_build_object('id',id,'timeZone',
+    workspace_zone_for_interval(id,(SELECT min("startAt") FROM contexts),(SELECT max("endAt") FROM contexts)),
+    'active',active) FROM workspaces WHERE id=$1),
   'employee',(SELECT jsonb_build_object('id',id,'workspaceId',workspace_id) FROM identity),
   'cards',COALESCE((SELECT jsonb_agg(jsonb_build_object('period',jsonb_build_object('startDate',"startDate"::text,'endDate',"endDate"::text),
     'operationId',operation_id,'revision',revision,'action',action,'occurredAt',occurred_at::text,'approvalOccurredAt',approval_occurred_at::text,'actorEmployeeId',actor_employee_id,'sourceHash',source_hash,

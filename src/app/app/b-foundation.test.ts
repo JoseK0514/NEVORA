@@ -52,6 +52,10 @@ describe('Direction B foundation (Nov 14 inspection)', () => {
     expect(text).toMatch(/\.nv-btn\[data-kind="primary"\] \{ background: var\(--b-teal\) !important; color: #FFFFFF !important; \}/);
     expect(text).toMatch(/:is\(\.c-btn, \.q-btn, \.q-bs, \.wc-btn\) \{ border-radius: var\(--b-radius-pill\) !important; \}/);
   });
+  it('paints the sidebar keyboard outline on the link itself, inside the clipped rail, in both languages (English flag D1)', () => {
+    const foundation = css('app/app/b-foundation.css');
+    expect(foundation).toMatch(/html body \.app-shell\[data-nv-b\] aside\.sidebar \.nav-link:focus-visible:not\(#d1-none\) \{\s*outline: var\(--b-focus-width\) solid var\(--b-focus\) !important;\s*outline-offset: calc\(-1 \* var\(--b-focus-width\)\) !important;/);
+  });
   it('keeps a paintable outline beside each shadow-only focus ring (RA-17)', () => {
     const foundation = css('app/app/b-foundation.css');
     expect(foundation).toMatch(/\.b-live__a:focus-visible \{ outline: var\(--b-focus-width\) solid transparent;/);
@@ -63,4 +67,89 @@ describe('Direction B foundation (Nov 14 inspection)', () => {
   it('makes menu items concentric with the 16px menu (SY-010)', () => {
     expect(css('app/app/b-foundation.css')).toMatch(/:is\(\.nevora-action-menu-item, \.cm-insights__menu-item\) \{ min-height: 44px !important; border-radius: var\(--b-radius-small\) !important; \}/);
   });
+  // Gaps round 1, package C (Nov 23, 2026).
+  it('gives the band back link a 44px hit area from 768px with any pointer, inside nv-b (G5)', () => {
+    const sheet = css('app/app/b-foundation.css');
+    const rule = /\.c-page > \.c-nav--phone > \.c-nav__back::after \{([^}]*)\}/.exec(sheet);
+    expect(rule?.[1]).toMatch(/content: "" !important;[\s\S]*position: absolute !important;[\s\S]*height: max\(100%, 44px\) !important;/);
+    expect(sheet).toMatch(/\.c-page > \.c-nav--phone > \.c-nav__back \{ position: relative !important; inset: auto !important; \}/);
+    const where = contexts(sheet, '.c-page > .c-nav--phone > .c-nav__back::after');
+    expect(where).toEqual([['@layer nv-b', '@media (min-width: 768px)']]);
+  });
+  it("draws the kit filters' counts in the grey for fills at full strength (G15)", () => {
+    const sheet = css('app/app/b-foundation.css');
+    expect(sheet).toMatch(/\.b-filters > button\[type="button"\] b \{ color: var\(--b-grey-on-fill\) !important; opacity: 1 !important; \}/);
+    expect(contexts(sheet, '.b-filters > button[type="button"] b')).toEqual([['@layer nv-b']]);
+  });
+  it("draws Timecards' table counts in the grey for fills and paints the band under the week strip (G11)", () => {
+    const sheet = css('app/app/owner-b-time-pay.css');
+    expect(sheet).toMatch(/\.c-tc-desk \.c-tc-tabs button em \{[^}]*color: var\(--b-grey-on-fill\) !important; opacity: 1 !important;/);
+    expect(sheet).toMatch(/\.c-tc-desk \.c-tc-tabs button\[aria-pressed="true"\] em \{ background: none !important; color: var\(--b-grey-on-fill\) !important; opacity: 1 !important; \}/);
+    expect(sheet).toMatch(/\.c-page\.c-tc-desk > header\.c-title ~ \.c-tc-seg \{ background: color-mix\(in srgb, var\(--b-on-band\) 8%, color-mix\(in srgb, var\(--b-band-solid\) 84%, black\)\) !important; \}/);
+  });
+  // Gaps round 2, package R (Nov 23, 2026).
+  it('paints the band under every other glass strip on the title band, from 768px, inside nv-b (G48)', () => {
+    const sheet = css('app/app/b-foundation.css');
+    const high = '.c-page > header.c-title ~ :is(nav.c-pay-tabs, form.c-team-search .c-team-search__field):not(#g48a):not(#g48b)';
+    const low = '.c-page > header.c-title ~ :is(nav.c-seg, nav.c-week):not(#g48a):not(#g48b)';
+    expect(sheet).toContain(`${high} {\n      background: color-mix(in srgb, var(--b-on-band) 8%, color-mix(in srgb, var(--b-band-solid) 84%, black)) !important; }`);
+    expect(sheet).toContain(`${low} {\n      background: color-mix(in srgb, var(--b-on-band) 8%, color-mix(in srgb, var(--b-band-solid) 79%, black)) !important; }`);
+    expect(contexts(sheet, high)).toEqual([['@layer nv-b', '@media (min-width: 768px)']]);
+    expect(contexts(sheet, low)).toEqual([['@layer nv-b', '@media (min-width: 768px)']]);
+    // Final fixes K2 (G-ST7): the quiet pages' section tabs (Time off requests) take the same paint.
+    const quiet = '.q-page > .q-hd ~ nav.c-seg:not(#g48a):not(#g48b)';
+    expect(sheet).toContain(`${quiet} {\n      background: color-mix(in srgb, var(--b-on-band) 8%, color-mix(in srgb, var(--b-band-solid) 79%, black)) !important; }`);
+    expect(contexts(sheet, quiet)).toEqual([['@layer nv-b', '@media (min-width: 768px)']]);
+    // Final fixes K (Insights): the date range line under the title paints the band at its height (no glass).
+    const range = '.c-page > header.c-title ~ p.c-ins__range:not(#g48a):not(#g48b)';
+    expect(sheet).toContain(`${range} {\n      background: color-mix(in srgb, var(--b-band-solid) 84%, black) !important; -webkit-background-clip: text !important; background-clip: text !important; }`);
+    expect(contexts(sheet, range)).toEqual([['@layer nv-b', '@media (min-width: 768px)']]);
+    // Four id steps: over the desktop layer's search field rule (three :is() ids and :not(#nvd-none)).
+    expect(css('app/app/owner-b-desktop.css')).toContain('form.c-team-search .c-team-search__field:not(#nvd-none) {');
+  });
+});
+
+it('gives Spanish attendance details enough room for a whole time beside a status', () => {
+  const home = css('app/app/owner-b-home.css');
+  expect(home).toMatch(/#b-home-on:not\(\.nv-any-lang\) \.b-row:has\([^)]+\.b-chip\) \{[^}]*flex-wrap: wrap/);
+  expect(home).toMatch(/#b-home-on:not\(\.nv-any-lang\)[^{]*> \.b-row__tx \{[^}]*flex-basis: min-content/);
+});
+
+it('keeps the enlarged two-row Spanish Pendientes filters inside their own bounds', () => {
+  expect(css('components/owner-b/owner-b.css')).toMatch(/#b-todo-title\) \.b-seg:has\(> :nth-child\(4\)\) > button::after \{[^}]*inset: 0/);
+});
+
+it('lets the Spanish request counts keep each caption in its own column', () => {
+  expect(css('components/employee-b/requests.css')).toMatch(/html:lang\(es\) \.b-screen:has\(#b-requests-title\) \.b-live__m \{[^}]*white-space: normal !important;/);
+});
+
+it('wraps the Spanish no-shift notice inside the update composer', () => {
+  const work = css('app/app/employee-b-work.css');
+  expect(work).toMatch(/\.eb-compose \.em-request-notice\[aria-labelledby="compose-unavailable-title"\] > p:not\(#b20-none\) \{[^}]*white-space: normal/);
+});
+
+it('keeps the Spanish partial updates notice legible where the list rises over the teal header', () => {
+  const work = css('app/app/employee-b-work.css');
+  const notice = '.b-screen:has(#b-updates-title) .b-stack > .b-note[role="status"]:first-child:not(#d5-none)';
+  expect(contexts(work, notice).some(stack => stack.every(atRule => !atRule.startsWith('@media')))).toBe(true);
+  expect(work).toMatch(/#b-updates-title\) \.b-stack > \.b-note\[role="status"\]:first-child:not\(#d5-none\) \{[^}]*background-color: var\(--b-canvas\)/);
+});
+
+it('gives the update form fields the kit keyboard outline on phones, in both languages (English flag D4)', () => {
+  const work = css('app/app/employee-b-work.css');
+  const fields = '.eb-compose .em-message-field > :is(input, select, textarea):focus-visible:not(#d4-none)';
+  const rule = work.slice(work.indexOf(fields)).split('}')[0];
+  expect(rule).toContain('outline: var(--b-focus-width) solid var(--b-focus) !important');
+  expect(rule).toContain('outline-offset: var(--b-focus-offset)');
+});
+
+
+it('keeps the bottom edge of the Spanish directory link above the first person', () => {
+  expect(css('components/employee-directory-corp.css')).toMatch(/#team-people:not\(\.nv-any-lang\) > \.c-section__head \.c-link \{[^}]*position: relative;[^}]*z-index: 2;/);
+});
+
+
+it('centers the Spanish Payroll tabs’ hit areas without relying on motion transforms', () => {
+  const shell = css('app/app/owner-b-shell.css');
+  expect(shell).toMatch(/nav\.c-pay-tabs:not\(\.nv-any-lang\) > a\.c-pay-tabs__tab::after \{[^}]*top: min\(0px, calc\(50% - 22px\)\)[^}]*translate: none/);
 });

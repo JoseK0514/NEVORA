@@ -1,7 +1,9 @@
+import { ALL_MODULES_ON } from './workspace-presentation/modules';
 import { describe, expect, it } from "@rstest/core";
-import { activeMobileTab, activeNavigationHref, managementNavigationGroups, mobileMoreForRole, mobileTabsForRole, navigationForRole, sectionTabsFor, teamToolsForRole } from "./navigation";
+import { activeMobileTab, activeNavigationHref, managementNavigationGroups, mobileMoreForRole, mobileTabsForRole, navigationForRole, needsYouTabHref, sectionTabsFor, teamToolsForRole } from "./navigation";
 import type { PayrollCapabilities } from './payroll/contracts';
 
+const payToolsOn = { modules: ALL_MODULES_ON };
 const payroll: PayrollCapabilities = { enabled: true, canConfigure: false, canReview: false, canApprove: false, internalCalculatorAvailable: false, bankCompatibility: 'UNVERIFIED' };
 
 const company = {state:'ready' as const,employeeId:'M1',role:'MANAGER' as const,source:'LEGACY_ADOPTION' as const,scope:{mode:'COMPANY' as const,locationIds:[] as []},scopeRevision:1,authority:'fictional',locations:[],observedAt:'2026-10-14T12:00:00Z',validForMs:15000};
@@ -24,19 +26,29 @@ describe("role navigation", () => {
   it('keeps the feature-off navigation unchanged for every role', () => {
     for (const role of ['OWNER', 'MANAGER', 'LEAD', 'EMPLOYEE'] as const) expect(navigationForRole(role, { ...payroll, enabled: false, canReview: true })).toEqual(navigationForRole(role));
   });
+  it.each(['OWNER','MANAGER','EMPLOYEE','LEAD'] as const)('keeps pay out of desktop and phone navigation until the Owner opts in for %s', role => {
+    const finance = { ...payroll, canReview: true, canConfigure: true };
+    for (const href of ['/app/payroll', '/app/my-pay', '/app/settings/payroll']) {
+      expect(navigationForRole(role, finance, { operational: company }).map(item => item.href)).not.toContain(href);
+      expect(mobileTabsForRole(role, finance, { operational: company }).map(item => item.href)).not.toContain(href);
+    }
+    const available = navigationForRole(role, finance, { operational: company, ...payToolsOn }).map(item => item.href);
+    expect(available).toContain('/app/my-pay');
+    if (role === 'OWNER' || role === 'MANAGER') expect(available).toContain('/app/payroll');
+  });
   it('uses current finance capabilities instead of Manager role', () => {
-    expect(navigationForRole('MANAGER', payroll).map(item => item.href)).not.toContain('/app/payroll');
-    expect(navigationForRole('MANAGER', { ...payroll, canReview: true }).map(item => item.href)).toContain('/app/payroll');
-    expect(navigationForRole('OWNER', payroll).map(item => item.href)).not.toContain('/app/payroll');
+    expect(navigationForRole('MANAGER', payroll, payToolsOn).map(item => item.href)).not.toContain('/app/payroll');
+    expect(navigationForRole('MANAGER', { ...payroll, canReview: true }, payToolsOn).map(item => item.href)).toContain('/app/payroll');
+    expect(navigationForRole('OWNER', payroll, payToolsOn).map(item => item.href)).not.toContain('/app/payroll');
   });
   it('makes self statements available without a finance grant', () => {
-    for (const role of ['OWNER', 'MANAGER', 'LEAD', 'EMPLOYEE'] as const) expect(navigationForRole(role, payroll).map(item => item.href)).toContain('/app/my-pay');
+    for (const role of ['OWNER', 'MANAGER', 'LEAD', 'EMPLOYEE'] as const) expect(navigationForRole(role, payroll, payToolsOn).map(item => item.href)).toContain('/app/my-pay');
   });
   it('marks only authorized payroll destinations active without changing request ownership', () => {
-    expect(activeNavigationHref('MANAGER','/app/payroll',payroll)).toBeUndefined();
-    expect(activeNavigationHref('MANAGER','/app/payroll',{...payroll,canReview:true})).toBe('/app/payroll');
-    expect(activeNavigationHref('EMPLOYEE','/app/my-pay',payroll)).toBe('/app/my-pay');
-    expect(activeNavigationHref('EMPLOYEE','/app/my-pay',{...payroll,enabled:false})).toBeUndefined();
+    expect(activeNavigationHref('MANAGER','/app/payroll',payroll,payToolsOn)).toBeUndefined();
+    expect(activeNavigationHref('MANAGER','/app/payroll',{...payroll,canReview:true},payToolsOn)).toBe('/app/payroll');
+    expect(activeNavigationHref('EMPLOYEE','/app/my-pay',payroll,payToolsOn)).toBe('/app/my-pay');
+    expect(activeNavigationHref('EMPLOYEE','/app/my-pay',{...payroll,enabled:false},payToolsOn)).toBeUndefined();
     // Review F2 (NV-070): every shift request page goes back to Schedule, so Schedule lights at every width.
     expect(activeNavigationHref('EMPLOYEE','/app/exchange?tab=mine',payroll)).toBe('/app/schedule');
     expect(activeNavigationHref('EMPLOYEE','/app/requests',payroll)).toBe('/app/requests/hub');
@@ -55,16 +67,16 @@ describe('phone tabs', () => {
   // More, Updates, Profile and Notifications open from the header avatar or bell; on phones they go back to Home.
   it('gives EMPLOYEE Home, Schedule, Time, Pay and Requests, with Pay only while payroll is on', () => {
     expect(mobileTabsForRole('EMPLOYEE').map(tab => tab.label)).toEqual(['Home','Schedule','Time','Requests']);
-    expect(mobileTabsForRole('EMPLOYEE', payroll).map(tab => [tab.label, tab.href])).toEqual([['Home','/app'],['Schedule','/app/schedule'],['Time','/app/my-time'],['Pay','/app/my-pay'],['Requests','/app/requests/hub']]);
+    expect(mobileTabsForRole('EMPLOYEE', payroll, payToolsOn).map(tab => [tab.label, tab.href])).toEqual([['Home','/app'],['Schedule','/app/schedule'],['Time','/app/my-time'],['Pay','/app/my-pay'],['Requests','/app/requests/hub']]);
     expect(activeMobileTab('EMPLOYEE', '/app/my-time', payroll)).toBe('/app/my-time');
     expect(activeMobileTab('EMPLOYEE', '/app/timecards', payroll)).toBe('/app/my-time');
-    const tabs = mobileTabsForRole('EMPLOYEE', payroll).map(tab => tab.href);
+    const tabs = mobileTabsForRole('EMPLOYEE', payroll, payToolsOn).map(tab => tab.href);
     // Review Nov 14 (BR-4): More and the pages it opens are not tabs, so they light none (not Home); an unknown address too.
     for (const path of ['/app/notifications', '/app/more', '/app/updates', '/app/updates/own-update', '/app/profile', '/app/profile/calendar', '/app/help', '/app/account/delete']) {
       expect(tabs).not.toContain(activeMobileTab('EMPLOYEE', path, payroll));
     }
     expect(tabs).not.toContain(activeMobileTab('EMPLOYEE', '/app/no-such-page', payroll));
-    expect(mobileTabsForRole('EMPLOYEE', payroll)[0].owns).toEqual(['/app']);
+    expect(mobileTabsForRole('EMPLOYEE', payroll, payToolsOn)[0].owns).toEqual(['/app']);
     expect(activeMobileTab('EMPLOYEE', '/app', payroll)).toBe('/app');
     // Direction B (Nov 6, 2026): Pick up and swap (all its tabs), swaps, can't work and Availability go back to Schedule, so
     // they light Schedule; time off stays on Requests.
@@ -81,34 +93,34 @@ describe('phone tabs', () => {
   // are on, Requests; More opens from the avatar) and the same current-tab rules; the v5 Hours tab and More tab are gone.
   it('gives LEAD the Employee tabs and current-tab rules', () => {
     expect(mobileTabsForRole('LEAD').map(tab => tab.label)).toEqual(['Home','Schedule','Time','Requests']);
-    expect(mobileTabsForRole('LEAD', payroll)).toEqual(mobileTabsForRole('EMPLOYEE', payroll));
+    expect(mobileTabsForRole('LEAD', payroll, payToolsOn)).toEqual(mobileTabsForRole('EMPLOYEE', payroll, payToolsOn));
     for (const path of ['/app/my-time', '/app/notifications', '/app/exchange', '/app/availability', '/app/account/delete', '/app/account-recovery', '/app/help', '/app/updates'])
       expect(activeMobileTab('LEAD', path, payroll)).toBe(activeMobileTab('EMPLOYEE', path, payroll));
     expect(mobileMoreForRole('LEAD', payroll).map(item => item.href)).toEqual(mobileMoreForRole('EMPLOYEE', payroll).map(item => item.href));
   });
   // Corporate (Release 1, approved Oct 26): Owner and company-wide Manager tabs are Home, Schedule, Time, Payroll and Team.
   // Things to do (Inbox) opens from Home, which stays lit there. Without payroll review, Inbox takes Payroll's place.
-  it.each(['MANAGER','OWNER'] as const)('gives %s Home, Schedule, Time, Payroll and Team when payroll review is on', role => {
-    const context={operational:company}, review={...payroll,canReview:true};
-    expect(mobileTabsForRole(role,review,context).map(tab => [tab.label, tab.href])).toEqual([['Home','/app'],['Schedule','/app/schedule'],['Time','/app/timecards'],['Payroll','/app/payroll'],['Team','/app/employees']]);
+  it.each(['MANAGER','OWNER'] as const)('keeps %s authorized primary tabs when payroll review is on', role => {
+    const context={operational:company, ...payToolsOn}, review={...payroll,canReview:true};
+    expect(mobileTabsForRole(role,review,context).map(tab => [tab.label, tab.href])).toEqual(role === 'OWNER' ? [['Home','/app'],['Schedule','/app/schedule'],['Requests','/app/requests/hub'],['Time','/app/timecards'],['Team','/app/employees']] : [['Home','/app'],['Schedule','/app/schedule'],['Time','/app/timecards'],['Pay statements','/app/payroll'],['Team','/app/employees']]);
     expect(activeMobileTab(role,'/app/inbox',review,context)).toBe('/app');
-    expect(activeMobileTab(role,'/app/requests',review,context)).toBe('/app');
-    expect(activeMobileTab(role,'/app/payroll-export',review,context)).toBe('/app/payroll');
+    expect(activeMobileTab(role,'/app/requests',review,context)).toBe(role === 'OWNER' ? '/app/requests/hub' : '/app');
+    expect(activeMobileTab(role,'/app/payroll-export',review,context)).toBe(role === 'OWNER' ? 'more' : '/app/payroll');
     expect(activeMobileTab(role,'/app/timecards',review,context)).toBe('/app/timecards');
     // Review Nov 14 (BR-4): More, Insights, Settings and its pages, Profile, Notifications, Help and Updates light no tab.
     const tabs = mobileTabsForRole(role,review,context).map(tab => tab.href);
     for (const path of ['/app/more', '/app/reports', '/app/settings', '/app/settings/locations', '/app/profile', '/app/notifications', '/app/help', '/app/updates', '/app/my-pay'])
       expect(tabs).not.toContain(activeMobileTab(role,path,review,context));
     // Payroll settings belongs to Payroll, and Help someone sign in to Team (with or without a prefilled person).
-    expect(activeMobileTab(role,'/app/settings/payroll',{...review,canConfigure:true},context)).toBe('/app/payroll');
+    expect(activeMobileTab(role,'/app/settings/payroll',{...review,canConfigure:true},context)).toBe(role === 'OWNER' ? 'more' : '/app/payroll');
     expect(activeMobileTab(role,'/app/account-recovery?employee=E-1',review,context)).toBe('/app/employees');
     const reachable = [...mobileTabsForRole(role,review,context).flatMap(tab => tab.owns), ...mobileMoreForRole(role,review,context).map(item => item.href)];
     for (const item of navigationForRole(role,review,context)) expect(reachable).toContain(item.href);
   });
-  it.each(['MANAGER','OWNER'] as const)('gives %s Home, Schedule, Time, Inbox and Team without payroll review, with every other destination in More', role => {
+  it.each(['MANAGER','OWNER'] as const)('keeps %s primary tabs without payroll review and every other destination reachable', role => {
     const context={operational:company};
     // Phase 3 (MG-006): a Manager's To do tab is second (Home, To do, Schedule, Time, Team); the Owner's stays fourth.
-    expect(mobileTabsForRole(role,undefined,context).map(tab => tab.href)).toEqual(role==='MANAGER'?['/app','/app/inbox','/app/schedule','/app/timecards','/app/employees']:['/app','/app/schedule','/app/timecards','/app/inbox','/app/employees']);
+    expect(mobileTabsForRole(role,undefined,context).map(tab => tab.href)).toEqual(role==='MANAGER'?['/app','/app/inbox','/app/schedule','/app/timecards','/app/employees']:['/app','/app/schedule','/app/requests/hub','/app/timecards','/app/employees']);
     expect(navigationForRole(role,undefined,context).map(item => item.href).slice(0, 3)).toEqual(['/app','/app/inbox','/app/schedule']);
     const reachable = [...mobileTabsForRole(role,undefined,context).flatMap(tab => tab.owns), ...mobileMoreForRole(role,undefined,context).map(item => item.href)];
     for (const item of navigationForRole(role,undefined,context)) expect(reachable).toContain(item.href);
@@ -154,7 +166,7 @@ describe('More sheet groups (MG3)', () => {
     // Clean Manager (v3): Home's team tools get their own group, before Account.
     const {teamToolsForRole} = await import('./navigation');
     const withTools = moreNavigationGroups(mobileMoreForRole('MANAGER', {enabled: true} as never, {operational:company}), teamToolsForRole('MANAGER', {operational:company}));
-    expect(withTools.map(group => group.label)).toEqual(['Time and pay', 'Planning', 'Team tools', 'Account']);
+    expect(withTools.map(group => group.label)).toEqual(['Time', 'Planning', 'Team tools', 'Account']);
     expect(withTools.find(group => group.label === 'Team tools')?.items.map(item => item.label)).toEqual(['Who’s working', 'Hours this week', 'Activity', 'Help someone sign in']);
     expect(teamToolsForRole('EMPLOYEE')).toEqual([]);
     expect(teamToolsForRole('LEAD')).toEqual([]);
@@ -171,7 +183,7 @@ describe('More sheet groups (MG3)', () => {
       for (const tab of mobileTabsForRole(role, review, context)) expect(tab.icon, tab.href).toBe(items.find(item => item.href === tab.href)?.icon);
     }
     expect(navigationForRole('OWNER', review, { billingEnabled: true }).find(item => item.href === '/app/billing')?.icon).toBe('billing');
-    for (const role of ['OWNER', 'MANAGER', 'EMPLOYEE', 'LEAD'] as const) expect(navigationForRole(role, review, { operational: company }).find(item => item.href === '/app/my-pay')?.icon, role).toBe('statement');
+    for (const role of ['OWNER', 'MANAGER', 'EMPLOYEE', 'LEAD'] as const) expect(navigationForRole(role, review, { operational: company, ...payToolsOn }).find(item => item.href === '/app/my-pay')?.icon, role).toBe('statement');
   });
 });
 
@@ -202,5 +214,46 @@ describe('Rondo AI in the navigation', () => {
     const groups = managementNavigationGroups(navigationForRole('MANAGER', undefined, context), [], 'MANAGER');
     expect(groups[1].items[0].href).toBe('/app/ai-manager');
     expect(mobileMoreForRole('MANAGER', undefined, context).some(item => item.href === '/app/ai-manager')).toBe(true);
+  });
+});
+
+// Final fixes K (Nov 23, 2026): every page of the Schedule family lights Schedule on a phone, for every role (an Owner's
+// Availability lights Requests since Dec 5, 2026); Payroll's
+// exports and settings light Payroll; time off and Things to do stay with Home.
+describe("phone tab for each section's pages", () => {
+  const full: PayrollCapabilities = { ...payroll, canConfigure: true, canReview: true, canApprove: true };
+  const schedulePages = ["/app/availability", "/app/availability/agreement", "/app/exchange", "/app/exchange/swap", "/app/exchange/callout", "/app/exchange/open-shifts", "/app/schedule/templates", "/app/schedule/settings", "/app/schedule/publish"];
+  it.each([["OWNER", full, {}], ["MANAGER", payroll, { operational: company }], ["LEAD", payroll, {}], ["EMPLOYEE", payroll, {}]] as const)("%s", (role, caps, context) => {
+    for (const path of schedulePages) expect([path, activeMobileTab(role, path, caps, context as never)]).toEqual([path, role === "OWNER" && ["/app/exchange", "/app/exchange/swap", "/app/exchange/callout", "/app/availability", "/app/availability/agreement"].includes(path) ? "/app/requests/hub" : "/app/schedule"]);
+  });
+  it("Owner Payroll opens from More, requests from Requests, and Things to do from Home", () => {
+    for (const path of ["/app/payroll-export", "/app/payroll-export/paid-time", "/app/settings/payroll"]) expect(activeMobileTab("OWNER", path, full, payToolsOn)).toBe("more");
+    expect(activeMobileTab("OWNER", "/app/requests", full)).toBe("/app/requests/hub");
+    expect(activeMobileTab("OWNER", "/app/inbox", full)).toBe("/app");
+  });
+});
+
+it('names external payroll destinations for the statement workflow', () => {
+ const external = {...payroll, canReview:true, canConfigure:true};
+ expect(navigationForRole('OWNER', external, payToolsOn).find(item => item.href === '/app/payroll')?.label).toBe('Pay statements');
+ expect(navigationForRole('OWNER', {...external, internalCalculatorAvailable:true}, payToolsOn).find(item => item.href === '/app/payroll')?.label).toBe('Payroll');
+});
+
+// Dec 2 UX review (Wave 1 F, Jose approved Dec 2, 2026): one tab carries the Things to do count.
+describe("the phone tab with the Things to do count", () => {
+  it("is To do where the bar has one, Home on the Owner's bar, and nothing for Employees and Leads", () => {
+    expect(needsYouTabHref("OWNER", mobileTabsForRole("OWNER", undefined, payToolsOn))).toBe("/app");
+    expect(needsYouTabHref("MANAGER", mobileTabsForRole("MANAGER", undefined, { operational: company }))).toBe("/app/inbox");
+    for (const role of ["EMPLOYEE", "LEAD"] as const) expect(needsYouTabHref(role, mobileTabsForRole(role))).toBeNull();
+    // A Manager's bar without To do (Payroll in its place) is unchanged: no count moves to Home without Jose's say.
+    expect(needsYouTabHref("MANAGER", [{ href: "/app" }, { href: "/app/payroll" }])).toBeNull();
+  });
+});
+
+describe("Owner Availability belongs to Requests (Jose, Dec 5, 2026)", () => {
+  it("lights Requests, or Schedule when Schedule's menu opened it", () => {
+    expect(activeMobileTab("OWNER", "/app/availability")).toBe("/app/requests/hub");
+    expect(activeMobileTab("OWNER", "/app/availability?week=2026-12-07&filter=missing")).toBe("/app/requests/hub");
+    expect(activeMobileTab("OWNER", "/app/availability?week=2026-12-07&from=schedule")).toBe("/app/schedule");
   });
 });

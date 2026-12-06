@@ -20,7 +20,7 @@ rs.mock('@/lib/company-access/operational-scope.server',()=>({withOperationalCom
 rs.mock('@/lib/auth/session',()=>({requireSessionMutationProof:async()=>({employee:{id:'reviewer',role:'MANAGER'},sessionTokenHash:'a'.repeat(64)})}));
 rs.mock("@/lib/data/workspaces",()=>({getWorkspace:rs.fn(async()=>({timeZone:"America/Puerto_Rico"}))}));
 rs.mock("@/lib/data/week-settings",()=>({getWeekSettings:rs.fn(async()=>({availabilityDeadline:"2030-10-04T13:00:00.000Z"}))}));
-rs.mock("../actions",()=>({setAvailabilityDeadlineAction:rs.fn()}));
+rs.mock("../actions",()=>({setAvailabilityDeadlineAction:rs.fn(),saveAvailabilityDeadlineInlineAction:rs.fn()}));
 rs.mock("@/lib/data/positions",()=>({listPositions:async()=>[]}));
 rs.mock("@/lib/data/shift-change-policy",()=>({readShiftChangePolicy:async()=>null}));
 rs.mock("@/lib/data/notification-transactions",()=>({neonNotificationExecutor:()=>({})}));
@@ -65,11 +65,17 @@ beforeEach(() => {
   );
 });
 
+it("opens weekly hour targets from the copy receipt", async () => {
+  const html = renderToStaticMarkup(await ScheduleSettingsPage({searchParams: Promise.resolve({week: "2026-12-07", open: "hours"})}));
+  const hours = html.split("<details").find(group => group.includes('id="target-hours"'));
+  expect(hours?.split(">")[0]).toContain('open=""');
+});
+
 it("keeps every rule group and native fragment destination available from section navigation", async () => {
   const html = renderToStaticMarkup(await ScheduleSettingsPage({searchParams: Promise.resolve({})}));
-  expect(html).toMatch(/<h1[^>]*>Scheduling rules<\/h1>/);
-  // Release 1 (board O-ScheduleRules): five rows that open in place, in the board's order, each with what it means.
-  const order = ["Weekly hour targets", "Staffing per location", "Recurring coverage", "Availability deadline", "Shift requests"].map(name => html.indexOf(`<b>${name}</b>`));
+  expect(html).toMatch(/<h1[^>]*>Schedule settings<\/h1>/);
+  // Release 1 (board O-ScheduleRules): rows that open in place, in the board's order, each with what it means.
+  const order = ["Weekly hour targets", "Staffing per location", "Recurring coverage", "Availability deadline", "Shift requests"].map(name => html.indexOf(`<span class="c-rules__t">${name}</span>`));
   expect(order.every(index => index > 0)).toBe(true);
   expect([...order].sort((a, b) => a - b)).toEqual(order);
   for (const id of ["rules-deadline", "rules-policy"]) {
@@ -78,7 +84,9 @@ it("keeps every rule group and native fragment destination available from sectio
   // Sections keep the ids other pages link to (Owner setup, Team member detail).
   for (const id of ["coverage-staffing", "target-hours", "coverage-windows"]) expect(html).toContain(`id="${id}"`);
   expect(html).toContain('id="staffing-loc-1"');
-  expect(html).toContain('Save staffing and hours');
+  // Phase 2 (C9): Direction B for real, so the rules carry no older-kit parts (Quiet, Wave B).
+  expect(html).not.toMatch(/class="[^"]*\b(?:q-(?!sheet|page q-sheet|sr")|wb-|wc-|wa-|sig-|nv-)/);
+  expect(html).not.toContain('Save staffing and hours');
   expect(html).toMatch(/href="\/app\/schedule\?week=\d{4}-\d{2}-\d{2}"/);
 });
 
@@ -97,7 +105,7 @@ it("gives empty staffing and employee groups actionable setup paths without crea
   const html = renderToStaticMarkup(await ScheduleSettingsPage({searchParams: Promise.resolve({})}));
   expect(html).toContain('href="/app/settings/locations"');
   expect(html).toContain('href="/app/employees"');
-  expect(html).toContain('Add a location first. <a href="/app/settings/locations" class="q-link">Locations</a>');
+  expect(html).toContain('Add a location first. <a href="/app/settings/locations" class="c-link">Locations</a>');
   expect(html).not.toContain('name="locationId"');
 });
 
@@ -122,7 +130,9 @@ it("exposes route validation and success feedback with alert/status semantics", 
 
 it("retains Owner policy editing and Manager read-only policy access", async () => {
   const manager = renderToStaticMarkup(await ScheduleSettingsPage({searchParams: Promise.resolve({})}));
-  expect(manager).toContain('How trades and coverage work');
+  // Phase 2 (C9): the Manager reads the policy under the rule's own row, with who sets it.
+  expect(manager).toContain('An Owner sets these.');
+  expect(manager).toContain('How requests are approved');
   expect(manager).not.toContain('Save trade policy');
   rs.mocked(requireRoles).mockResolvedValue({id:"reviewer",role:"OWNER",firstName:"QA",lastName:"Reviewer",primaryLocationId:"loc-1"});
   const owner = renderToStaticMarkup(await ScheduleSettingsPage({searchParams: Promise.resolve({})}));
@@ -320,7 +330,50 @@ it("renders the selected week's deadline with workspace-local input and safe ret
  const html=renderToStaticMarkup(await ScheduleSettingsPage({searchParams:Promise.resolve({week:"2030-10-07",deadlineSaved:"1"})}));
  expect(html).toContain('name="weekStart" value="2030-10-07"');
  expect(html).toContain('name="returnTo" value="/app/schedule/settings"');
- expect(html).toContain('value="2030-10-04T09:00"');
+ expect(html).toContain('name="availabilityDeadline" value="2030-10-04T09:00"');
+ expect(html).toContain('id="deadline-date-button"');
+ expect(html).toContain('type="time" step="60" required=""');
+ expect(html).toContain('class="deadline-zone">AST</span>');
+ expect(html).not.toContain('type="datetime-local"');
  expect(html).toContain('role="status">Availability deadline saved.');
  expect(html).toContain('href="/app/schedule?week=2030-10-07"');
+});
+
+it('groups schedule tools and preserves the reviewed roster context', async () => {
+  const context = '/app/schedule?week=2030-09-30&location=loc-1&day=2030-10-02';
+  const html = renderToStaticMarkup(await ScheduleSettingsPage({searchParams:Promise.resolve({week:'2030-09-30',rosterReturn:context})}));
+  expect(html).toMatch(/<h1[^>]*>Schedule settings<\/h1>/);
+  expect(html).toContain('Recurring hours and staffing for each location');
+  expect(html).toContain('/app/schedule/shift-times?week=2030-09-30&amp;rosterReturn=');
+  expect(html).toContain('/app?week=2030-09-30&amp;view=activity&amp;rosterReturn=');
+  expect(html).toContain('name="rosterReturn" value="/app/schedule?week=2030-09-30&amp;location=loc-1&amp;day=2030-10-02"');
+});
+
+it('carries the selected planner context on each recurring-period removal', async () => {
+  const context = '/app/schedule?week=2037-02-02&location=loc-1&day=2037-02-03';
+  const html = renderToStaticMarkup(await ScheduleSettingsPage({ searchParams: Promise.resolve({ week: '2037-02-02', rosterReturn: context }) }));
+  const removals = html.match(/<form[^>]*c-rf-remove-form[^>]*>[\s\S]*?<\/form>/g) ?? [];
+  expect(removals.length).toBeGreaterThan(0);
+  for (const form of removals) expect(form).toContain('name="rosterReturn" value="/app/schedule?week=2037-02-02&amp;location=loc-1&amp;day=2037-02-03"');
+});
+
+it('places both schedule destinations inside semantic list items', async () => {
+ const html=renderToStaticMarkup(await ScheduleSettingsPage({searchParams:Promise.resolve({week:'2030-10-07'})}));
+ const list=html.match(/<ul class="c-rows"[^>]*>([\s\S]*?)<\/ul>/)?.[1]??'';
+ expect(list.match(/<li>/g)).toHaveLength(2);
+ expect(list).toMatch(/^<li><a/);
+ expect(list).toContain('Shift times');
+ expect(list).toContain('Schedule activity');
+});
+
+it("keeps assigned-shift request rules while deferring open-shift claims in the first release", async () => {
+  rs.stubEnv('NEXT_PUBLIC_NEVORA_RELEASE_PROFILE', 'first');
+  try {
+    rs.mocked(requireRoles).mockResolvedValue({ id: 'reviewer', role: 'OWNER', firstName: 'QA', lastName: 'Owner', primaryLocationId: 'loc-1' });
+    const html = renderToStaticMarkup(await ScheduleSettingsPage({ searchParams: Promise.resolve({}) }));
+    expect(html).toContain('id="rules-policy"');
+    expect(html).toContain('name="scope" value="swap"');
+    expect(html).toContain('name="scope" value="coverage"');
+    expect(html).not.toContain('id="rules-open-shift-claims"');
+  } finally { rs.unstubAllEnvs(); }
 });

@@ -570,6 +570,15 @@
       "isolatedBehavior": "BOUND_APPLICATION"
     },
     {
+      "path": "src/app/api/auth/change-password/route.ts",
+      "tags": [
+        "request-entrypoint"
+      ],
+      "status": "CONVERTED",
+      "reason": "The bound workspace and signed-in Owner determine the credential. A same-origin change verifies the current password before revoking sessions and recovery proofs in the company database.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
       "path": "src/app/api/auth/passkey/login/options/route.ts",
       "tags": [
         "request-entrypoint"
@@ -630,6 +639,15 @@
       ],
       "status": "CONVERTED",
       "reason": "Business data uses shared scoped SQL/applicationSql; auth/device cookie transports use company/incarnation/purpose envelopes. Public presentation reads remain registered-host scoped; caches are per render, private or disabled. Existing domain authorization remains required.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/auth/confirm-email/route.ts",
+      "tags": [
+        "request-entrypoint"
+      ],
+      "status": "CONVERTED",
+      "reason": "Employee contact email confirmation (Nov 30, 2026). Public same-origin POST of the link sent to a new contact address. The bearer arrives in a company/incarnation/purpose (EMAIL_CHANGE) envelope and is matched by its SHA-256 hash to one open, unexpired request on the shared scoped executor; it changes only that employee's contact_email, never the registered sign-in and recovery email. Existing domain authorization remains required.",
       "isolatedBehavior": "BOUND_APPLICATION"
     },
     {
@@ -926,6 +944,24 @@
       ],
       "status": "CONVERTED",
       "reason": "Business data uses shared scoped SQL/applicationSql; auth/device cookie transports use company/incarnation/purpose envelopes. Public presentation reads remain registered-host scoped; caches are per render, private or disabled. Existing domain authorization remains required.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/employee-memos/[memoId]/route.ts",
+      "tags": [
+        "request-entrypoint"
+      ],
+      "status": "CONVERTED",
+      "reason": "Uses the request-bound memo read and current session. Only an authorized Owner or the recipient can download an issued memo. Responses are private and never cached.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/lib/employee-memos/actions.ts",
+      "tags": [
+        "server-action"
+      ],
+      "status": "CONVERTED",
+      "reason": "Uses the bound company database and current session. Mutations require an Owner or the authorized recipient, plus an intent bound to the action, memo, operation and revision.",
       "isolatedBehavior": "BOUND_APPLICATION"
     },
     {
@@ -1235,6 +1271,15 @@
       "isolatedBehavior": "BOUND_APPLICATION"
     },
     {
+      "path": "src/app/api/manager/staff-contact/[employeeId]/route.ts",
+      "tags": [
+        "request-entrypoint"
+      ],
+      "status": "CONVERTED",
+      "reason": "The private contact read requires a live Owner or Manager session, checks company and employee scope, and returns the permitted contact value from the bound application.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
       "path": "src/app/api/manager/time-corrections/route.ts",
       "tags": [
         "request-entrypoint"
@@ -1470,14 +1515,20 @@
     },
     {
       "path": "src/app/api/open-shifts/route.ts",
-      "tags": ["shared-executor", "request-entrypoint"],
+      "tags": [
+        "shared-executor",
+        "request-entrypoint"
+      ],
       "status": "CONVERTED",
       "reason": "Open shift requests use host-bound application SQL, the marketplace gate and current session proof. Posting and claiming enforce workspace, grant and employee eligibility in the shared service.",
       "isolatedBehavior": "BOUND_APPLICATION"
     },
     {
       "path": "src/app/api/owner/activity/route.ts",
-      "tags": ["shared-executor", "request-entrypoint"],
+      "tags": [
+        "shared-executor",
+        "request-entrypoint"
+      ],
       "status": "CONVERTED",
       "reason": "Private Owner history uses host-bound application SQL, a current Owner session, a workspace fence, and a limited metadata projection.",
       "isolatedBehavior": "BOUND_APPLICATION"
@@ -1592,6 +1643,33 @@
       "isolatedBehavior": "BOUND_APPLICATION"
     },
     {
+      "path": "src/app/api/payroll/issued-statements/[id]/route.ts",
+      "tags": [
+        "request-entrypoint"
+      ],
+      "status": "CONVERTED",
+      "reason": "Reads immutable PDF bytes from the current workspace through the scoped SQL executor. Requires the current Owner or the employee to whom the statement was issued. Responses are private attachments.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/payroll/issued-statements/company/route.ts",
+      "tags": [
+        "request-entrypoint"
+      ],
+      "status": "CONVERTED",
+      "reason": "The paged company statement list uses the scoped SQL executor and revalidates current Owner authority. The pay statements module must be enabled.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/payroll/issued-statements/route.ts",
+      "tags": [
+        "request-entrypoint"
+      ],
+      "status": "CONVERTED",
+      "reason": "The personal list reads only the current employee through the scoped SQL executor. Sharing an original requires current Owner authority and a recipient belonging to the current workspace. Repeated operation IDs recover the original result.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
       "path": "src/app/api/payroll/statements/route.ts",
       "tags": [
         "request-entrypoint"
@@ -1646,6 +1724,36 @@
       "isolatedBehavior": "BOUND_APPLICATION"
     },
     {
+      "path": "src/app/api/timecards/absence-check/route.ts",
+      "tags": [
+        "shared-executor",
+        "request-entrypoint"
+      ],
+      "status": "CONVERTED",
+      "reason": "The company-bound application executor checks the signed-in manager's authority and matches the employee, period and published assignment before returning a pending callout. The response is private and uncached.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/timecards/history/route.ts",
+      "tags": [
+        "shared-executor",
+        "request-entrypoint"
+      ],
+      "status": "CONVERTED",
+      "reason": "The company-bound executor verifies current management authority or employee self-access and pins history to the selected timecard revision. The same-origin response is private and uncached.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/timecards/shift-absence/route.ts",
+      "tags": [
+        "shared-executor",
+        "request-entrypoint"
+      ],
+      "status": "CONVERTED",
+      "reason": "The company-bound application executor and database check current Owner authority and the exact published assignment. Private detail and versioned decisions use uncached same-origin requests.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
       "path": "src/app/api/timecards/route.ts",
       "tags": [
         "shared-executor",
@@ -1662,6 +1770,15 @@
       ],
       "status": "CONVERTED",
       "reason": "The same-origin workforce endpoint uses the host-bound workspace session and scoped application executor. Settings mutations require a current Owner. Leave, publication hints, and ledger reads verify the relevant management or employee authority.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/workforce/pto-accrual-receipts/route.ts",
+      "tags": [
+        "request-entrypoint"
+      ],
+      "status": "CONVERTED",
+      "reason": "Private same-origin bounded accrual receipt read. Current Owner session and host-bound workspace guards surround the scoped application read transaction; no mutation or statutory recalculation.",
       "isolatedBehavior": "BOUND_APPLICATION"
     },
     {
@@ -1844,6 +1961,15 @@
       "isolatedBehavior": "BOUND_APPLICATION"
     },
     {
+      "path": "src/app/app/employee-attention/actions.ts",
+      "tags": [
+        "server-action"
+      ],
+      "status": "CONVERTED",
+      "reason": "Requires a current Employee or Lead session. The company-scoped receipt writer validates the employee, source version and authority before recording a read on their own leave or time correction.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
       "path": "src/app/app/employee-hours/actions.ts",
       "tags": [
         "server-action"
@@ -1927,7 +2053,9 @@
     },
     {
       "path": "src/app/app/exchange/open-shifts/actions.ts",
-      "tags": ["server-action"],
+      "tags": [
+        "server-action"
+      ],
       "status": "CONVERTED",
       "reason": "The open shift form uses current session proof and the same host-bound service and marketplace gate as the API.",
       "isolatedBehavior": "BOUND_APPLICATION"
@@ -2230,6 +2358,15 @@
       "isolatedBehavior": "BOUND_APPLICATION"
     },
     {
+      "path": "src/app/app/schedule/build-week/actions.ts",
+      "tags": [
+        "server-action"
+      ],
+      "status": "CONVERTED",
+      "reason": "Build week and shift request actions require session mutation proof. Their data functions run on the bound application database and enforce location management or employee self-service authority.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
       "path": "src/app/app/schedule/copy-receipt/page.tsx",
       "tags": [
         "request-entrypoint"
@@ -2303,6 +2440,26 @@
     },
     {
       "path": "src/app/app/schedule/settings/actions.ts",
+      "tags": [
+        "shared-executor",
+        "server-action"
+      ],
+      "status": "CONVERTED",
+      "reason": "Business data uses shared scoped SQL/applicationSql; auth/device cookie transports use company/incarnation/purpose envelopes. Public presentation reads remain registered-host scoped; caches are per render, private or disabled. Existing domain authorization remains required.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/app/schedule/shift-times/actions.ts",
+      "tags": [
+        "shared-executor",
+        "server-action"
+      ],
+      "status": "CONVERTED",
+      "reason": "Business data uses shared scoped SQL/applicationSql; auth/device cookie transports use company/incarnation/purpose envelopes. Public presentation reads remain registered-host scoped; caches are per render, private or disabled. Existing domain authorization remains required.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/app/schedule/cover-actions.ts",
       "tags": [
         "shared-executor",
         "server-action"
@@ -2490,6 +2647,15 @@
       ],
       "status": "CONVERTED",
       "reason": "Business data uses shared scoped SQL/applicationSql; auth/device cookie transports use company/incarnation/purpose envelopes. Public presentation reads remain registered-host scoped; caches are per render, private or disabled. Existing domain authorization remains required.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/app/settings/locations/[locationId]/read-current.ts",
+      "tags": [
+        "server-action"
+      ],
+      "status": "CONVERTED",
+      "reason": "The location edit recovery read requires Owner access and selects from the bound workspace catalog, including inactive locations.",
       "isolatedBehavior": "BOUND_APPLICATION"
     },
     {

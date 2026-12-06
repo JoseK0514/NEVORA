@@ -1,3 +1,5 @@
+import {waitingStatus} from '../employee-requests';
+import type { ActivityPeriod } from '../employee-activity-month';
 import { databaseDate as dateValue } from './database-date';
 import { heldShiftEditSql } from './held-edits-sql';
 import {projectShiftChangeState} from '../shift-changes/maintenance';
@@ -255,8 +257,10 @@ export async function getPublishedShift(shiftId: string, executor?: SqlExecutor)
  * capture does not show it to the same employee (added or reassigned and not
  * yet published) was never shown to them, so it is not offered.
  */
-export function calloutShiftFromRow(row: Record<string, unknown>): (ExchangeShift & {held: boolean}) | null {
-  const live = mapShift(row, 'source');
+type CalloutShift = ExchangeShift & {held: boolean; reportId?: string};
+
+export function calloutShiftFromRow(row: Record<string, unknown>): CalloutShift | null {
+  const live = {...mapShift(row, 'source'), ...(typeof row.current_report_id === 'string' ? {reportId: row.current_report_id} : {})};
   if (row.held !== true) return {...live, held: false};
   if (row.published_employee_id == null || String(row.published_employee_id) !== live.employeeId || row.published_is_callout_approved === true) return null;
   return {
@@ -273,7 +277,7 @@ export function calloutShiftFromRow(row: Record<string, unknown>): (ExchangeShif
   };
 }
 
-export async function getCalloutShift(shiftId: string, executor?: SqlExecutor): Promise<(ExchangeShift & {held: boolean}) | null> {
+export async function getCalloutShift(shiftId: string, executor?: SqlExecutor): Promise<CalloutShift | null> {
   const sql = executor ? {query:(text:string,values:unknown[]=[])=>executor.query({text,values})} : applicationSql();
   const rows = queryRows(
     await sql.query(
@@ -294,6 +298,11 @@ export async function getCalloutShift(shiftId: string, executor?: SqlExecutor): 
        sh.position_id AS source_position_id,
        (SELECT name FROM positions WHERE id=sh.position_id) AS source_position_name,
        sh.is_designated_lead AS source_is_designated_lead,
+       (SELECT c.id FROM shift_callouts c
+        WHERE c.shift_id=sh.id AND c.employee_id=sh.employee_id
+        AND ((c.status='PENDING' AND (c.legacy_manual OR c.source_terms IS NULL OR c.source_terms=${currentShiftTermsSql()}))
+          OR (${currentCalloutReleaseSql()}))
+        ORDER BY c.created_at DESC,c.id DESC LIMIT 1) AS current_report_id,
        ${heldShiftEditSql('sh', 's')} AS held,
        pub.employee_id AS published_employee_id,
        pub.location_id AS published_location_id,
@@ -475,16 +484,17 @@ export async function listIncomingSwaps(employeeId: string, executor?: SqlExecut
 export async function listEmployeeExchangeActivity(
   employeeId: string,
   executor?: SqlExecutor,
+  period?: ActivityPeriod,
 ): Promise<ExchangeRecord[]> {
   const sql = executor ? {query:(text:string,values:unknown[]=[])=>executor.query({text,values})} : applicationSql();
   const rows = queryRows(
     await sql.query(
     `${EXCHANGE_SELECT}
-     WHERE x.requested_by_employee_id = $1
-        OR x.target_employee_id = $1
-     ORDER BY x.created_at DESC
-     LIMIT 20`,
-    [employeeId],
+     WHERE (x.requested_by_employee_id = $1 OR x.target_employee_id = $1)
+       ${period ? "AND x.created_at >= ($2::date::timestamp AT TIME ZONE $3) AND x.created_at < (($2::date + interval '1 month') AT TIME ZONE $3)" : ""}
+       ORDER BY x.created_at DESC, x.id DESC
+       ${period ? "" : "LIMIT 20"}`,
+      period ? [employeeId, period.month + '-01', period.timeZone] : [employeeId],
     ),
   );
 
@@ -496,10 +506,9 @@ export const ownShiftActivity=(row:{requestedByEmployeeId?:string|null;targetEmp
  row.requestedByEmployeeId===own||row.targetEmployeeId===own&&row.status!=='EMPLOYEE_PENDING';
 
 /** Requests needs both projections from one SQL snapshot and one effective-status
- * clock. Include all potentially incoming rows (some may have effectively expired)
- * plus the latest 20 other participant rows, then apply the history limit after
- * canonical projection. Existing marketplace readers and their limits stay separate. */
-export async function listEmployeeRequestExchanges(employeeId:string,executor:SqlExecutor):Promise<{incoming:number;recent:ExchangeRecord[]}> {
+ * clock. Include every potentially waiting row plus the latest 20 participant rows.
+ * Apply scope and effective status before projecting recent and waiting requests. */
+export async function listEmployeeRequestExchanges(employeeId:string,executor:SqlExecutor,allowed:ReadonlySet<string>):Promise<{incoming:number;recent:ExchangeRecord[]}> {
  const rows=await executor.query({text:`WITH request_candidates AS (
    (SELECT x.id FROM shift_exchanges x
     WHERE x.requested_by_employee_id = $1
@@ -507,15 +516,16 @@ export async function listEmployeeRequestExchanges(employeeId:string,executor:Sq
     ORDER BY x.created_at DESC,x.id DESC LIMIT 20)
    UNION
    SELECT x.id FROM shift_exchanges x
-    WHERE x.target_employee_id = $1 AND x.status = 'EMPLOYEE_PENDING'
+    WHERE (x.target_employee_id = $1 OR x.requested_by_employee_id = $1)
+      AND x.status IN ('OPEN','EMPLOYEE_PENDING','MANAGER_PENDING')
   )
   ${exchangeSelect('statement_timestamp()')}
   WHERE x.id IN (SELECT id FROM request_candidates)
   ORDER BY x.created_at DESC,x.id DESC`,values:[employeeId]});
- const activity=rows.map(mapExchange);
+ const activity=rows.map(mapExchange).filter(row=>allowed.has(row.sourceShift.locationId)&&(!row.targetShift||allowed.has(row.targetShift.locationId)));
  return {
   incoming:activity.filter(row=>row.kind==='SWAP'&&row.targetEmployeeId===employeeId&&row.status==='EMPLOYEE_PENDING').length,
-  recent:activity.filter(row=>ownShiftActivity(row,employeeId)).slice(0,20),
+  recent:activity.filter(row=>ownShiftActivity(row,employeeId)).filter((row,index)=>index<20||waitingStatus(row.status)),
  };
 }
 
@@ -581,12 +591,13 @@ export function exchangeShiftFromGuarded(shift: GuardedShift): ExchangeShift {
   return { id: shift.sourceShiftId, scheduleId: shift.scheduleId, employeeId: shift.employeeId, employeeName: '', locationId: shift.locationId, locationName: '', weekStart: shift.weekStart, date: shift.date, startTime: shift.startTime, endTime: shift.endTime, positionId:shift.positionId || undefined, isDesignatedLead: shift.isDesignatedLead };
 }
 
-export async function listManagementCoverage(fromDate: string): Promise<ExchangeRecord[]> {
+export async function listManagementCoverage(fromDate: string, includePendingClaims = false): Promise<ExchangeRecord[]> {
   const sql = applicationSql();
   return queryRows(await sql.query(`${EXCHANGE_SELECT}
-    WHERE x.kind = 'COVERAGE' AND x.status = 'OPEN'
+    WHERE x.kind = 'COVERAGE'
+      AND (x.status = 'OPEN' OR ($2::boolean AND x.linked_callout_id IS NOT NULL AND x.status = 'MANAGER_PENDING'))
       AND source.date >= $1 AND source_schedule.status = 'PUBLISHED'
-    ORDER BY source.date, source.start_time`, [fromDate])).map(mapExchange);
+    ORDER BY source.date, source.start_time`, [fromDate, includePendingClaims])).map(mapExchange);
 }
 
 export async function listTeamExchangeActivity(completedOnly = false): Promise<ExchangeRecord[]> {

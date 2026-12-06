@@ -294,6 +294,18 @@ export function parseCompanyPolicySettings(
   }
   return output;
 }
+/** An alert repair must preserve the private inputs of the exact version being replaced,
+ * even when that version contains a malformed attendance or overtime rule. */
+export function privatePolicyInputs(raw: unknown): CompanyPolicySettings | null {
+  if (!object(raw) || raw.version !== 1) return null;
+  if (Object.keys(raw).some(key => !["version", "attendance", "labor"].includes(key))) return null;
+  if (raw.labor === undefined) return { version: 1 };
+  if (!object(raw.labor)) return null;
+  const { overtimeRisk: _alert, ...inputs } = raw.labor;
+  try { return parseCompanyPolicySettings({ version: 1, labor: inputs }); }
+  catch { return null; }
+}
+
 /** Normalize the operation UUID and validate a complete scope revision. null location
  * selects company defaults; a location ID selects that override stream. This shape
  * validation does not establish current Owner rights or referenced-subject ownership. */

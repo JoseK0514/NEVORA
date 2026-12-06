@@ -19,7 +19,7 @@
  #mobile-access-page.q-auth .ma-desktop{display:none}
  #mobile-access-page.q-auth .q-auth__col{width:100%;max-width:none;padding:0 var(--ma-inset);flex:1;min-width:0}
  #mobile-access-page.q-auth .ma-header{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:76px;padding:16px 0 8px}
- #mobile-access-page.q-auth .ma-brand{display:flex;align-items:center;min-height:44px;min-width:104px;color:#0a1e44}
+ #mobile-access-page.q-auth .ma-brand{display:flex;align-items:center;min-height:44px;min-width:104px;border-radius:var(--b-radius-btn-sm);color:#0a1e44}
  #mobile-access-page.q-auth .ma-brand .brand-wordmark{width:88px;height:auto}
  #mobile-access-page.q-auth .ma-language{min-height:44px;border:0;background:transparent;color:var(--ma-teal);font:inherit;font-size:.875rem;font-weight:620;padding:10px 0 10px 12px}
  #mobile-access-page.q-auth .ma-back{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin:16px 0 16px -8px;padding:8px;color:var(--ma-teal);font-size:.875rem;font-weight:620;text-decoration:none;border-radius:8px}
@@ -40,7 +40,6 @@
  #mobile-access-page.q-auth :is(input,textarea):focus{outline:2px solid var(--ma-focus);outline-offset:2px;border-color:var(--ma-teal);box-shadow:none}
  #mobile-access-page.q-auth .q-btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:auto;min-height:48px;margin:24px 0 0;padding:12px 18px;border:1px solid transparent;border-radius:12px;background:var(--ma-teal);color:#fff;font:inherit;font-weight:620;font-size:1rem;line-height:1.4;text-align:center;white-space:normal;letter-spacing:-.01em;text-decoration:none;overflow-wrap:anywhere}
  #mobile-access-page.q-auth :is(.q-auth__form,.q-passkey) .q-btn{width:100%;margin-left:0;margin-right:0}
- #mobile-access-page.q-auth .q-btn:hover{background:var(--ma-press)}
  #mobile-access-page.q-auth .q-btn:active:not(:disabled){transform:translateY(1px)}
  #mobile-access-page.q-auth .q-btn:disabled,#mobile-access-page.q-auth .q-btn[aria-disabled=true]{opacity:.65;cursor:wait}
  #mobile-access-page.q-auth .q-btn--sec,#mobile-access-page.q-auth .ma-secondary{background:#fff;color:var(--ma-teal)!important;border-color:var(--ma-border)}
@@ -102,15 +101,14 @@
 }
 
 /* Access v1 refinements (Jose approved October 27, 2026; mockups in docs/handoffs/2026-10-27-access-refinements.md). */
-#mobile-access-page.q-auth .q-btn.q-btn--sec:hover{background:var(--ma-wash,#eaf4f1)!important;border-color:var(--ma-teal,#0b6e69)!important}
 #mobile-access-page.q-auth .ma-text + .ma-text{margin-left:24px}
 #mobile-access-page.q-auth .q-in[aria-invalid="true"]{border-color:#b42318!important;box-shadow:inset 0 0 0 1px #b42318}
-#mobile-access-page.q-auth .q-auth__alert h2{font-size:15px!important;line-height:20px!important;font-weight:620!important;margin:0 0 4px!important;color:#8f1c13;letter-spacing:0}
+#mobile-access-page.q-auth .q-auth__alert h2{font-size:0.9375rem!important;line-height:1.25rem!important;font-weight:620!important;margin:0 0 4px!important;color:#8f1c13;letter-spacing:0}
 #mobile-access-page.q-auth .q-auth__alert p{margin:0;color:var(--ma-ink,#172622)}
 #mobile-access-page.q-auth .q-auth__links{gap:4px 16px;margin-top:16px}
 #mobile-access-page.q-auth .q-auth__links a{height:auto!important;text-align:left}
-#mobile-access-page.q-auth .ma-copy{font-size:15px;line-height:1.55}
-#mobile-access-page.q-auth .ma-copy h2{color:var(--ma-ink,#172622)!important;font-size:17px!important;line-height:1.35!important;font-weight:650!important;margin:24px 0 8px!important;letter-spacing:-.01em!important}
+#mobile-access-page.q-auth .ma-copy{font-size:0.9375rem;line-height:1.55}
+#mobile-access-page.q-auth .ma-copy h2{color:var(--ma-ink,#172622)!important;font-size:1.0625rem!important;line-height:1.35!important;font-weight:650!important;margin:24px 0 8px!important;letter-spacing:-.01em!important}
 #mobile-access-page.q-auth .q-help{margin:8px 0 0!important}
 #mobile-access-page.q-auth .ma-summary{margin:0 0 24px;padding:16px 20px;border-radius:16px;background:#f4f7f6}
 #mobile-access-page.q-auth :is(.ma-note,.q-help,.ma-copy,.q-auth__links a,.ma-text,.ma-details summary,.q-legal,.ma-footer-help){letter-spacing:0}
@@ -126,15 +124,15 @@
  :where(#mobile-access-page).q-auth :is(.ma-text,.ma-more a){color:var(--q-teal)!important;font-weight:600}
  :where(#mobile-access-page).q-auth :is(.ma-note,.ma-choices,.ma-more,.ma-summary,.ma-details,.ma-copy){margin-inline:20px}
  :where(#mobile-access-page).q-auth .ma-welcome-art{margin-inline:20px;width:calc(100% - 40px)}
- :where(#mobile-access-page).q-auth .ma-more h2{font-size:17px;line-height:22px;margin:0 0 4px}
+ :where(#mobile-access-page).q-auth .ma-more h2{font-size:1.0625rem;line-height:1.375rem;margin:0 0 4px}
  :where(#mobile-access-page).q-auth .ma-more{margin-top:40px}
  :where(#mobile-access-page).q-auth .ma-welcome-art{margin-block:24px 8px}
  :where(#mobile-access-page).q-auth .q-hd p{margin-top:8px}
  :where(#mobile-access-page).q-auth .ma-actions{display:flex;flex-direction:column;gap:12px;margin-top:24px}
  :where(#mobile-access-page).q-auth .ma-actions>.q-btn{margin:0}
- :where(#mobile-access-page).q-auth .ma-note{color:var(--q-grey);font-size:15px;line-height:20px;margin-top:16px}
+ :where(#mobile-access-page).q-auth .ma-note{color:var(--q-grey);font-size:0.9375rem;line-height:1.25rem;margin-top:16px}
  :where(#mobile-access-page).q-auth .ma-copy p{color:var(--q-body)}
- :where(#mobile-access-page).q-auth .ma-footer-help{display:inline-block;margin-bottom:4px;font-size:15px;color:var(--q-grey)}
+ :where(#mobile-access-page).q-auth .ma-footer-help{display:inline-block;margin-bottom:4px;font-size:0.9375rem;color:var(--q-grey)}
 }
 
 /* Access form card, closer to Gusto's sign-in (Jose approved October 27, 2026; mockup:
@@ -159,7 +157,7 @@
  #mobile-access-page.q-auth .ma-card .q-fl:has(.q-in[aria-invalid="true"]) > label{color:#b42318}
  #mobile-access-page.q-auth .ma-card .q-in{height:3.5rem!important;padding:1.5rem 14px .5rem!important}
  #mobile-access-page.q-auth .ma-card .q-in::placeholder{color:transparent}
- #mobile-access-page.q-auth .ma-card .q-in:focus::placeholder{color:#8a958f}
+ #mobile-access-page.q-auth .ma-card .q-in:focus::placeholder{color:#6B7075}
  #mobile-access-page.q-auth .ma-card .q-auth__fields{gap:16px}
  #mobile-access-page.q-auth .ma-card .q-auth__form .q-btn{margin-top:20px}
  #mobile-access-page.q-auth .ma-card .ma-actions{margin-top:12px}
@@ -180,3 +178,10 @@
 @media (max-height:500px) and (orientation:landscape) and (pointer:coarse) {
  #mobile-access-page.q-auth .ma-welcome-art{display:none}
 }
+
+/* The signed-out header wordmark links to Welcome. The existing on-band
+ * glass tint gives it a visible pointer and touch response without motion. */
+@media (hover: hover) and (pointer: fine) {
+  #mobile-access-page .ma-brand[href]:hover { background-color: var(--b-glass); }
+}
+#mobile-access-page .ma-brand[href]:active { background-color: var(--b-glass-edge); }

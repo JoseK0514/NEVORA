@@ -9,6 +9,7 @@ import {
   seedOwnedApp,
   TEST_PASSWORD,
 } from "./owned-app-fixture";
+import { waitForAdvisorReadBeforeReload } from "./owner-advisor-readiness";
 import { hashPassword } from "../../lib/auth/password";
 import { fictionalProfile } from "../fixtures/shift-changes";
 // Each engine owns its fixture and the unchanged per-test budget, including cleanup.
@@ -215,7 +216,7 @@ it.sequential.each(["chromium", "webkit"] as const)("checks Owner Rondo AI again
                 .locator("#desktop-primary-navigation")
                 .getByRole("link", { name: "Rondo AI", exact: true })
                 .click();
-              await page.waitForURL(origin + "/app/ai-manager");
+              await page.waitForURL(origin + "/app/ai-manager"); await page.getByText('Tools and saved work', {exact: true}).click();
               await page
                 .getByText("Answers to typed questions are off", {
                   exact: true,
@@ -238,12 +239,12 @@ it.sequential.each(["chromium", "webkit"] as const)("checks Owner Rondo AI again
               expect(await page.locator('input[name="publicationConsent"]').count()).toBe(0);
               await page.getByRole('button', { name: 'Save draft', exact: true }).click();
               await page.waitForURL(/saved=1/);
-              await page.getByText(/^Replacement saved\. /).waitFor();
+              await page.getByText('Replacement saved.', { exact: true }).waitFor();
               expect(await app.database.executor.query({ text: "SELECT count(*)::int n FROM shifts WHERE date=$1", values: [coverageDate] })).toEqual([{ n: 1 }]);
               expect(await app.database.executor.query({ text: "SELECT status FROM schedules WHERE week_start=$1", values: [coverageDate] })).toEqual([{ status: 'DRAFT' }]);
               expect(await app.database.executor.query({ text: "SELECT count(*)::int n FROM notifications", values: [] })).toEqual(beforeNotifications);
               checks.push(engine + ': real proposal preview and canonical draft confirmation; no publication or notifications');
-              await page.goto(origin + '/app/ai-manager');
+              await page.goto(origin + '/app/ai-manager'); await page.getByText('Tools and saved work', {exact: true}).click();
               const publishedDate = engine === 'chromium' ? '2030-10-21' : '2030-10-28';
               await app.database.executor.query({ text: "INSERT INTO schedules(id,location_id,week_start,status,created_by) VALUES($1,'loc-1',$2,'PUBLISHED','QAOWNER')", values: ['oa-published-' + engine, publishedDate] });
               await page.getByLabel('Coverage date', { exact: true }).fill(publishedDate);
@@ -258,17 +259,17 @@ it.sequential.each(["chromium", "webkit"] as const)("checks Owner Rondo AI again
               expect(await app.database.executor.query({ text: "SELECT count(*)::int n FROM schedule_publication_revisions WHERE week_start=$1", values: [publishedDate] })).toEqual([{ n: 0 }]);
               await publish.focus(); await page.keyboard.press('Enter');
               await page.waitForURL(/saved=1/);
-              await page.getByText(/^Replacement saved\. /).waitFor();
+              await page.getByText('Replacement saved.', { exact: true }).waitFor();
               expect(await app.database.executor.query({ text: "SELECT count(*)::int n FROM schedule_publication_revisions WHERE week_start=$1", values: [publishedDate] })).toEqual([{ n: 1 }]);
               checks.push(engine + ': published replacement waits for explicit Publish change confirmation with notification disclosure; keyboard confirmation and canonical revision receipt');
-              await page.goto(origin + '/app/ai-manager');
+              await page.goto(origin + '/app/ai-manager'); await page.getByText('Tools and saved work', {exact: true}).click();
               await page.getByLabel('Period start', { exact: true }).fill('2026-10-01');
               await page.getByLabel('Period end', { exact: true }).fill('2026-10-07');
               await page.getByLabel('Review language', { exact: true }).selectOption('es');
-              await page.getByRole('button', { name: 'Review attendance and payroll', exact: true }).click();
+              await page.getByRole('button', { name: 'Review attendance', exact: true }).click();
               const periodReview = page.getByRole('region', { name: 'Excepciones del período', exact: true });
-              await periodReview.getByText(/Preparación de nómina sin verificar/).waitFor();
-              await periodReview.getByText('Nómina desactivada.', { exact: true }).waitFor();
+              await periodReview.getByRole('heading', { name: 'Tiempo registrado' }).waitFor();
+              expect(await periodReview.innerText()).not.toMatch(/nómina|payroll/i);
               for (const width of [320, 390, 1440]) {
                 await page.setViewportSize({ width, height: 1000 });
                 expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -282,18 +283,52 @@ it.sequential.each(["chromium", "webkit"] as const)("checks Owner Rondo AI again
               // The briefing scenario mutates loc-1. Keep that owned fixture current at every business-local hour,
               // independently of the earlier 08:00–12:00 proposal fixture and the ordering of loc-2 issues.
               await app.database.executor.query({ text: "UPDATE location_coverage_windows SET start_time='00:00',end_time='24:00' WHERE location_id='loc-1'", values: [] });
-              await page.reload();
+              // A poll fired during the outgoing reload in Linux WebKit. Establish a
+              // completed, UI-applied real read before this deliberate settled-page reload.
+              let releaseReloadRead!: () => void;
+              let observedReloadRead!: () => void;
+              const releaseBody = new Promise<void>(resolve => { releaseReloadRead = resolve; });
+              const bodyHeld = new Promise<void>(resolve => { observedReloadRead = resolve; });
+              let reloadReadApplied = false;
+              const holdReloadRead = async (route: {request(): {method(): string}; fetch(): Promise<unknown>; fulfill(options: unknown): Promise<void>; continue(): Promise<void>}) => {
+                if (route.request().method() !== 'GET') return route.continue();
+                const response = await route.fetch();
+                observedReloadRead();
+                await releaseBody;
+                await route.fulfill({response});
+              };
+              await page.route('**/api/owner/advisor', holdReloadRead);
+              const reloadReady = waitForAdvisorReadBeforeReload(page, origin).then(receipt => {reloadReadApplied = true; return receipt;});
+              try {
+                await Promise.race([
+                  bodyHeld,
+                  reloadReady.then(() => {throw Error('Reload readiness completed before the held response');}),
+                ]);
+                await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))));
+                expect(reloadReadApplied, 'real protected response is held, so reload must not start').toBe(false);
+                releaseReloadRead();
+                const reloadRead = await reloadReady;
+                record('reload-read-applied', '/api/owner/advisor', JSON.stringify({...reloadRead, realResponseHeld: true}));
+              } finally {
+                releaseReloadRead();
+                await page.unroute('**/api/owner/advisor', holdReloadRead);
+              }
+              await page.reload(); await page.getByText('Tools and saved work', {exact: true}).click();
               await page.getByText('Answers to typed questions are off', { exact: true }).waitFor();
               const attention = page.getByRole("region", { name: "Needs your attention", exact: true });
               await attention.getByRole("heading", { name: "Needs your attention", exact: true }).waitFor();
-              const firstIssue = attention.locator("ol > li").filter({ hasText: "Main Office" });
-              expect(await firstIssue.count()).toBe(1);
-              expect(await firstIssue.getByRole("heading", { name: "Review today's planning gaps", exact: true }).count()).toBe(1);
+              const issueGroup = attention.locator("ol > li").filter({ hasText: "Main Office" });
+              expect(await issueGroup.count()).toBe(1);
+              expect(await issueGroup.getByRole("heading", { name: "Review today's planning gaps", exact: true }).count()).toBe(1);
+              // When another place has the same issue (Main Office and West Office both have planning gaps at some
+              // business-local hours), the briefing groups them under one title and each place keeps its own actions.
+              const firstIssue = issueGroup.locator(".oa-subitem").filter({ has: page.getByRole("heading", { name: "Main Office", exact: true }) })
+                .or(issueGroup.filter({ hasNot: page.locator(".oa-subitem") }));
               await firstIssue.getByRole("button", { name: "Track this issue", exact: true }).click();
               await page.getByText("Briefing choice saved. Current records were checked again.", { exact: true }).waitFor();
               await firstIssue.getByRole("button", { name: "Later · 1 hour", exact: true }).click();
               await page.getByText("Briefing choice saved. Current records were checked again.", { exact: true }).waitFor();
-              await page.reload();
+              await page.reload(); await page.getByText('Tools and saved work', {exact: true}).click();
               await attention.getByRole("button", { name: "Restore to briefing", exact: true }).first().click();
               await page.getByText("Briefing choice saved. Current records were checked again.", { exact: true }).waitFor();
               expect(await firstIssue.getByRole("button", { name: "Tracking", exact: true }).count()).toBe(1);
@@ -302,7 +337,8 @@ it.sequential.each(["chromium", "webkit"] as const)("checks Owner Rondo AI again
               await app.database.executor.query({ text: "UPDATE location_staffing_settings SET minimum_staff_per_shift=2 WHERE location_id='loc-1'", values: [] });
               await attention.getByRole("button", { name: "Check again", exact: true }).click();
               await attention.getByText("Evidence changed. This issue is shown for review again.", { exact: true }).waitFor();
-              expect(await attention.locator("ol > li").count()).toBe(2);
+              // One entry per place: a lone item, or each place inside a grouped item.
+              expect(await attention.locator("ol.oa-items > li:not(:has(.oa-subitem)), ol.oa-items .oa-subitem").count()).toBe(2);
               await attention.getByRole("button", { name: "Restore to briefing", exact: true }).first().click();
               await page.getByText("Briefing choice saved. Current records were checked again.", { exact: true }).waitFor();
               await app.database.executor.query({ text: "UPDATE location_staffing_settings SET minimum_staff_per_shift=1 WHERE location_id='loc-1'; DELETE FROM location_coverage_windows WHERE location_id='loc-1'", values: [] });
@@ -314,17 +350,7 @@ it.sequential.each(["chromium", "webkit"] as const)("checks Owner Rondo AI again
               await attention.getByRole("button", { name: "Check again", exact: true }).click();
               await attention.getByText("Coverage rules are now configured.", { exact: true }).waitFor();
               checks.push(engine + ": actual briefing track/defer/reload/restore, changed-evidence reappearance and canonical setup resolution");
-              await page
-                .getByRole("button", {
-                  name: "What needs my attention today?",
-                  exact: true,
-                })
-                .click();
-              expect(
-                await page
-                  .getByLabel("Your question", { exact: true })
-                  .inputValue(),
-              ).toBe("What needs my attention today?");
+              expect(await page.getByText("Starter questions", {exact: true}).count()).toBe(0);
               for (const width of [320, 390, 1440]) {
                 await page.setViewportSize({ width, height: 1000 });
                 expect(
@@ -344,14 +370,28 @@ it.sequential.each(["chromium", "webkit"] as const)("checks Owner Rondo AI again
                       (el: HTMLElement) => el === document.activeElement,
                     ),
                 ).toBe(true);
-                await page.keyboard.press("Tab");
-                expect(
-                  await page
-                    .getByLabel("Your priorities", { exact: true })
-                    .evaluate(
-                      (el: HTMLElement) => el === document.activeElement,
-                    ),
-                ).toBe(true);
+                const nativeTab = engine === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+                const tools = page.locator("#oa-extra");
+                const toolsSummary = tools.locator(":scope > summary");
+                await page.keyboard.press(nativeTab);
+                expect(await toolsSummary.evaluate((el: HTMLElement) => el === document.activeElement)).toBe(true);
+                await page.keyboard.press("Enter");
+                expect(await tools.evaluate((el: HTMLDetailsElement) => el.open)).toBe(false);
+                // The native disclosure retains its closing contents until the kit's
+                // discrete transition finishes; assert the settled visible state.
+                await page.getByLabel("Your priorities", { exact: true }).waitFor({ state: "hidden" });
+                await page.keyboard.press("Enter");
+                expect(await tools.evaluate((el: HTMLDetailsElement) => el.open)).toBe(true);
+                await page.getByLabel("Your priorities", { exact: true }).waitFor({ state: "visible" });
+                // Priorities follow the expanded briefing and workflow controls. Reach
+                // them through native keyboard navigation instead of assuming adjacency
+                // to the conversation or programmatically focusing the field.
+                const priorities = page.getByLabel("Your priorities", { exact: true });
+                for (let step = 0; step < 60; step++) {
+                  if (await priorities.evaluate((el: HTMLElement) => el === document.activeElement)) break;
+                  await page.keyboard.press(nativeTab);
+                }
+                expect(await priorities.evaluate((el: HTMLElement) => el === document.activeElement)).toBe(true);
                 await page.evaluate(() => window.scrollTo(0, 0));
                 await page.screenshot({
                   path: resolve(evidence, engine + "-" + width + ".png"),
@@ -374,7 +414,7 @@ it.sequential.each(["chromium", "webkit"] as const)("checks Owner Rondo AI again
               await page
                 .getByText("Priorities saved.", { exact: true })
                 .waitFor();
-              await page.reload();
+              await page.reload(); await page.getByText('Tools and saved work', {exact: true}).click();
               await page
                 .getByText("Answers to typed questions are off", {
                   exact: true,
@@ -386,10 +426,18 @@ it.sequential.each(["chromium", "webkit"] as const)("checks Owner Rondo AI again
                   .inputValue(),
               ).toBe(value);
               checks.push(engine + ": real priority save and reload");
-              await page
-                .getByLabel("Your priorities", { exact: true })
-                .fill("Unsaved review");
-              await page.waitForTimeout(10000);
+              const priorities = page.getByLabel("Your priorities", { exact: true });
+              await priorities.focus();
+              await priorities.press("ControlOrMeta+a");
+              await priorities.pressSequentially("Unsaved review");
+              expect(await priorities.inputValue()).toBe("Unsaved review");
+              // A settled authority read is the boundary under test. First establish that
+              // the browser actually entered the draft, then wait for the next real GET.
+              const renewal = await page.waitForResponse((reply: {url():string;request():{method():string}}) =>
+                reply.url() === origin + "/api/owner/advisor" && reply.request().method() === "GET");
+              expect(renewal.status()).toBe(200);
+              expect(await renewal.finished()).toBeNull();
+              await page.waitForFunction(() => new Promise(resolve => requestAnimationFrame(() => resolve(true))));
               expect(
                 await page
                   .getByLabel("Your priorities", { exact: true })
@@ -502,6 +550,10 @@ it.sequential.each(["chromium", "webkit"] as const)("checks Owner Rondo AI again
               await page.evaluate(() =>
                 window.dispatchEvent(new Event("blur")),
               );
+              // A visible online second window remains usable. The existing
+              // lifecycle retires on pagehide, not merely loss of focus.
+              expect(await page.getByLabel("Your priorities", { exact: true }).inputValue()).toBe("Unsaved review");
+              await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
               await page
                 .getByText(
                   "Current information is hidden until access is refreshed.",
@@ -513,9 +565,11 @@ it.sequential.each(["chromium", "webkit"] as const)("checks Owner Rondo AI again
                   .getByLabel("Your priorities", { exact: true })
                   .count(),
               ).toBe(0);
+              const resumedRead = page.waitForResponse((response: {url(): string; request(): {method(): string}}) => response.url().endsWith("/api/owner/advisor") && response.request().method() === "GET");
               await page.evaluate(() =>
-                window.dispatchEvent(new Event("focus")),
+                window.dispatchEvent(new Event("pageshow")),
               );
+              expect((await resumedRead).status()).toBe(200);
               await page
                 .getByText("Answers to typed questions are off", {
                   exact: true,
@@ -523,7 +577,7 @@ it.sequential.each(["chromium", "webkit"] as const)("checks Owner Rondo AI again
                 .waitFor();
               checks.push(
                 engine +
-                  ": blur retires private data; focus performs fresh read",
+                  ": simulated visible blur preserves data; pagehide retires private data; pageshow performs a real fresh read",
               );
               const api = await context.request.get(
                 origin + "/api/owner/advisor",
@@ -585,6 +639,9 @@ it.sequential.each(["chromium", "webkit"] as const)("checks Owner Rondo AI again
               await page
                 .getByRole("button", { name: "Refresh history", exact: true })
                 .click();
+              await page.getByText("Starter questions", {exact: true}).click();
+              await page.getByRole("button", {name: "What needs my attention today?", exact: true}).click();
+              expect(await page.getByLabel("Your question", {exact: true}).inputValue()).toBe("What needs my attention today?");
               await page
                 .getByLabel("Your question", { exact: true })
                 .fill("Fixture question");
@@ -677,7 +734,7 @@ it.sequential.each(["chromium", "webkit"] as const)("checks Owner Rondo AI again
           source: app.sourceHashes,
           providerConfigured: false,
           fixtureScope:
-            "answer/error/cancel UI interception only; workflows, priority and access use real owned database; no provider configured",
+            "answer/error/cancel UI interception and simulated blur/pagehide/pageshow lifecycle events; workflows, priority and access use real owned database; no provider configured",
         },
         null,
         2,

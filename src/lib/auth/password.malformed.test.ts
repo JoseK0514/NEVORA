@@ -82,3 +82,25 @@ describe('malformed password wire rejects without throwing', () => {
     await expect(verifyPassword(fixture.suppliedPassword ?? password, fixture.encoded())).resolves.toBe(false);
   });
 });
+
+describe('password encoding compatibility', () => {
+  const composed = 'Fictional Caf\u00e9  password';
+  const decomposed = composed.normalize('NFD');
+
+  it('only an NFC credential matches either accent encoding and preserves spaces', async () => {
+    const key = scryptSync(composed, salt, 64).toString('hex');
+    const encoded = ['scrypt-nfc', salt.toString('hex'), key].join('$');
+    await expect(verifyPassword(composed, encoded)).resolves.toBe(true);
+    await expect(verifyPassword(decomposed, encoded)).resolves.toBe(true);
+    await expect(verifyPassword(composed.replace('  ', ' '), encoded)).resolves.toBe(false);
+    await expect(verifyPassword(composed, encoded.replace('scrypt-nfc', 'scrypt-nfc-other'))).resolves.toBe(false);
+  });
+
+  it('keeps existing decomposed passwords and their surrounding spaces valid as entered', async () => {
+    const legacy = decomposed + ' ';
+    const encoded = await hashPassword(legacy);
+    await expect(verifyPassword(legacy, encoded)).resolves.toBe(true);
+    await expect(verifyPassword(composed + ' ', encoded)).resolves.toBe(false);
+    await expect(verifyPassword(legacy.trimEnd(), encoded)).resolves.toBe(false);
+  });
+});

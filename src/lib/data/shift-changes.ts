@@ -1,4 +1,5 @@
 import {approvalAvailability, type ApprovalPolicy} from '../shift-changes/availability-policy';
+import {firstReleaseEnabled} from '../first-release';
 import {
   readShiftChangeCompany,
   shiftChangeCompanyStatements,
@@ -37,7 +38,11 @@ import {
   sameShiftTerms,
   calloutReleasesShift,
 } from '../shift-changes/terms';
-import {evaluateRequestDeadlines} from '../shift-changes/policy';
+import {
+  COVERAGE_SETUP_NOTICE,
+  evaluateRequestDeadlines,
+  SHIFT_CHANGE_DEADLINE_NOTICE,
+} from '../shift-changes/policy';
 import {shiftBoundaryInstants} from '../business-time';
 import {affectedWorkweeks, shiftPeriod} from '../scheduling/periods';
 import {evaluateShiftChange} from '../scheduling/shift-change-evaluation';
@@ -104,6 +109,7 @@ type Plan = {
   sourceType: 'EXCHANGE' | 'CALLOUT';
 };
 function planCommand(s: CommandSnapshot, c: ShiftChangeCommand): Plan | ShiftChangeResult {
+  if (c.kind === 'OFFER_COVERAGE' && firstReleaseEnabled()) return unavailable;
   const actor = s.actor.employee,
     manager = ['OWNER', 'MANAGER'].includes(actor.role),
     w = s.facts.workspace;
@@ -540,6 +546,8 @@ function planCommand(s: CommandSnapshot, c: ShiftChangeCommand): Plan | ShiftCha
     if (approved && (!fresh() || r.assignment_episode_id !== source.assignmentEpisodeId))
       return blocked('STALE_TERMS', 'Review the current assignment before approving absence.');
     if (approved && held(source)) return blocked('STALE_TERMS', PUBLISH_CHANGES_FIRST);
+    if (approved && (!scope?.mode || deadline.status !== 'READY'))
+      return blocked('POLICY_UNKNOWN', COVERAGE_SETUP_NOTICE);
     status = approved ? 'completed' : 'closed';
     mode = c.kind === 'CANCEL_CALLOUT' ? undefined : 'MANAGER';
     const linked = approved ? randomUUID() : null;
@@ -700,6 +708,23 @@ function planCommand(s: CommandSnapshot, c: ShiftChangeCommand): Plan | ShiftCha
     const completing = c.kind === 'ACCEPT' || c.kind === 'MANAGER_APPROVE';
     if (completing && !fresh()) return blocked('STALE_TERMS', 'The reviewed assignment changed.');
     if (completing && (held(source) || held(target))) return heldRefusal();
+    // Older callouts could release a shift before Coverage was configured. Bind the
+    // first valid claim to the configured policy in the same guarded write as consent.
+    const claimPolicy =
+      c.kind === 'ACCEPT' &&
+      s.request.kind === 'COVERAGE' &&
+      s.request.status === 'OPEN' &&
+      !s.request.legacyManual &&
+      s.request.releaseAuthorization &&
+      !s.request.recordedApprovalMode &&
+      scope?.mode &&
+      deadline.status === 'READY'
+        ? {
+            mode: scope.mode,
+            revision: scope.revision,
+            completionDeadline: deadline.completionDeadline,
+          }
+        : null;
     const evaluation: ShiftChangeEvaluation = completing
       ? evaluateShiftChange(s, c)
       : {
@@ -716,7 +741,7 @@ function planCommand(s: CommandSnapshot, c: ShiftChangeCommand): Plan | ShiftCha
         s.request.kind === 'SWAP' ? 'swap' : 'coverage',
       );
     const transition = decideShiftChangeTransition({
-      request: s.request,
+      request: claimPolicy ? {...s.request, recordedApprovalMode: claimPolicy.mode} : s.request,
       command: c,
       actor,
       evaluation,
@@ -751,7 +776,13 @@ function planCommand(s: CommandSnapshot, c: ShiftChangeCommand): Plan | ShiftCha
     const nextTarget = c.kind === 'ACCEPT' ? actor.id : (r.target_employee_id ?? null);
     statements.push(
       guardedRequestMutation({
-        text: `UPDATE shift_exchanges SET status=$2,target_employee_id=$3,target_consent=$4,resolved_by=$5,resolved_at=CASE WHEN $6::boolean THEN clock_timestamp() ELSE resolved_at END,outcome_mode=$7 WHERE id=$1 AND request_revision=$8 RETURNING id`,
+        text: `UPDATE shift_exchanges
+          SET status=$2,target_employee_id=$3,target_consent=$4,resolved_by=$5,
+              resolved_at=CASE WHEN $6::boolean THEN clock_timestamp() ELSE resolved_at END,outcome_mode=$7,
+              recorded_approval_mode=COALESCE($9,recorded_approval_mode),
+              policy_revision=CASE WHEN $9::text IS NOT NULL THEN $10 ELSE policy_revision END,
+              completion_deadline=COALESCE($11,completion_deadline)
+          WHERE id=$1 AND request_revision=$8 RETURNING id`,
         values: [
           id,
           transition.nextStatus,
@@ -767,6 +798,9 @@ function planCommand(s: CommandSnapshot, c: ShiftChangeCommand): Plan | ShiftCha
           status !== 'pending',
           mode ?? null,
           c.expectedRevision,
+          claimPolicy?.mode ?? null,
+          claimPolicy?.revision || null,
+          claimPolicy?.completionDeadline ?? null,
         ],
       }),
     );
@@ -951,7 +985,11 @@ export async function executeShiftChange(
     } catch (error) {
       const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
       const message = error instanceof Error ? error.message : '';
-      if (isShiftChangeAuthorizationError(error)) return unavailable;
+      if (
+        isShiftChangeAuthorizationError(error) ||
+        message.includes('feature_intake_closed:marketplace')
+      )
+        return unavailable;
       if (message.includes('shift_change_deadline'))
         return blocked('DEADLINE_PASSED', 'The completion deadline has passed.');
       if (code === '23505') return conflict;
@@ -1024,6 +1062,8 @@ function projectShiftChangeAvailability(
     // Reloading cannot clear a held edit; the Owner is told the step that does.
     if (result.status === 'blocked' && result.issues.some(i => i.message === PUBLISH_CHANGES_FIRST))
       return {allowed: false, notice: PUBLISH_CHANGES_FIRST, refusal: 'other'};
+    if (result.status === 'blocked' && result.issues.some(i => i.message === COVERAGE_SETUP_NOTICE))
+      return {allowed: false, notice: COVERAGE_SETUP_NOTICE, refusal: 'review'};
     const scope =
       snapshot.policy?.[
         snapshot.request?.kind === 'SWAP' || command.kind === 'PROPOSE_SWAP' ? 'swap' : 'coverage'
@@ -1044,6 +1084,17 @@ function projectShiftChangeAvailability(
     // A rule that blocks is named even when other rules still need the Owner's review.
     // Reasons are worded for the person claiming ("You already work then"), so only a claim gets them;
     // a manager approving someone else's claim keeps the general notices.
+    // A swap checks both employees. A definite conflict rules out this candidate without
+    // revealing which employee has the conflicting assignment or restriction.
+    if (
+      command.kind === 'PROPOSE_SWAP' &&
+      result.status === 'blocked' &&
+      !stale &&
+      !late &&
+      eligibilityReasons(result.issues).some(reason => reason !== 'unconfirmed')
+    ) {
+      return {allowed: false, notice: 'Not available under the current rules.', refusal: 'rules'};
+    }
     const reasons =
       stale || late || command.kind !== 'ACCEPT'
         ? []
@@ -1063,7 +1114,7 @@ function projectShiftChangeAvailability(
       notice: unknown
         ? 'Needs Owner rule review'
         : late
-          ? 'The deadline for changes to this shift has passed.'
+          ? SHIFT_CHANGE_DEADLINE_NOTICE
           : stale
             ? 'This shift changed. Reload to see the latest.'
             : 'Not available under the current rules.',

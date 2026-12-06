@@ -1,0 +1,43 @@
+.pto-accrual-fields { border: 0; padding: var(--b-space-16) var(--b-inset); margin: 0; min-width: 0; display: grid; gap: var(--b-space-16); }
+.pto-accrual-fields > label { display: flex; align-items: center; gap: var(--b-space-12); min-height: 44px; }
+.pto-accrual-fields input[type="checkbox"] { width: 20px; height: 20px; flex-shrink: 0; }
+
+.pto-accrual-actions {
+  display: flex;
+  justify-content: flex-end;
+  border-top: 1px solid var(--c-line);
+  padding-top: var(--b-space-16, 16px);
+}
+@media (max-width: 767px) {
+  .pto-accrual-actions > .c-btn { width: 100%; }
+}
+
+/* Receipt facts use the same card inset as the fields. Narrow screens stack facts and keep links touchable. */
+:is(#c-root, html) .app-shell[data-nv-b] .pto-accrual :is(.pto-accrual-selection, .pto-accrual-evidence, .pto-accrual-links) {
+  padding: var(--b-space-16) var(--b-inset);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+:is(#c-root, html) .app-shell[data-nv-b] .pto-accrual .pto-accrual-selection :is(.q-fl, .q-in__wrap, select) { min-width: 0; max-width: 100%; }
+:is(#c-root, html) .app-shell[data-nv-b] .pto-accrual .pto-accrual-selection select { width: 100%; }
+:is(#c-root, html) .app-shell[data-nv-b] .pto-accrual :is(.pto-accrual-amounts, .pto-accrual-evidence dl) { margin: var(--b-space-12) 0 0; }
+:is(#c-root, html) .app-shell[data-nv-b] .pto-accrual :is(.pto-accrual-amounts, .pto-accrual-evidence dl) > div { display: grid; gap: var(--b-space-4); padding: var(--b-space-8) 0; min-width: 0; }
+:is(#c-root, html) .app-shell[data-nv-b] .pto-accrual :is(.pto-accrual-amounts, .pto-accrual-evidence dl) dt { color: var(--b-ink2); font-size: var(--b-fs-body-sm); line-height: var(--b-lh-body-sm); }
+:is(#c-root, html) .app-shell[data-nv-b] .pto-accrual :is(.pto-accrual-amounts, .pto-accrual-evidence dl) dd { margin: 0; color: var(--b-ink); font-size: var(--b-fs-body); line-height: var(--b-lh-body); overflow-wrap: anywhere; }
+:is(#c-root, html) .app-shell[data-nv-b] .pto-accrual .pto-accrual-amounts dd { font-weight: 600; font-variant-numeric: tabular-nums; }
+:is(#c-root, html) .app-shell[data-nv-b] .pto-accrual .pto-accrual-evidence { border-top: 1px solid var(--b-line); }
+:is(#c-root, html) .app-shell[data-nv-b] .pto-accrual .pto-accrual-evidence > summary { min-height: 44px; padding: var(--b-space-12) 0; cursor: pointer; color: var(--b-teal); font-weight: 600; }
+:is(#c-root, html) .app-shell[data-nv-b] .pto-accrual .pto-accrual-evidence__item { padding: var(--b-space-16) 0; }
+:is(#c-root, html) .app-shell[data-nv-b] .pto-accrual .pto-accrual-evidence__item + .pto-accrual-evidence__item { border-top: 1px solid var(--b-line); }
+:is(#c-root, html) .app-shell[data-nv-b] .pto-accrual .pto-accrual-evidence__item h3 { margin: 0; font-size: var(--b-fs-body); line-height: var(--b-lh-body); font-weight: 600; }
+:is(#c-root, html) .app-shell[data-nv-b] .pto-accrual .pto-accrual-stamp { margin: var(--b-space-4) 0 0; color: var(--b-ink2); font-size: var(--b-fs-body-sm); line-height: var(--b-lh-body-sm); }
+:is(#c-root, html) .app-shell[data-nv-b] .pto-accrual .pto-accrual-links { display: flex; flex-wrap: wrap; gap: var(--b-space-8) var(--b-space-24); margin: 0; border-top: 1px solid var(--b-line); }
+:is(#c-root, html) .app-shell[data-nv-b] .pto-accrual .pto-accrual-links a { display: inline-flex; align-items: center; min-height: 44px; white-space: normal; color: var(--b-teal); text-decoration: underline; text-underline-offset: var(--b-space-4); }
+@media (min-width: 768px) {
+  :is(#c-root, html) .app-shell[data-nv-b] .pto-accrual :is(.pto-accrual-fields, .pto-accrual-selection, .pto-accrual-evidence, .pto-accrual-links) { padding-left: var(--b-inset-wide); padding-right: var(--b-inset-wide); }
+  :is(#c-root, html) .app-shell[data-nv-b] .pto-accrual .pto-accrual-amounts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--b-space-16); }
+  :is(#c-root, html) .app-shell[data-nv-b] .pto-accrual .pto-accrual-evidence dl > div { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--b-space-24); }
+}
+@media (max-width: 767px) {
+  :is(#c-root, html) .app-shell[data-nv-b] .pto-accrual .pto-accrual-links a { width: 100%; }
+}

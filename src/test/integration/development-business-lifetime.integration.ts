@@ -67,12 +67,14 @@ it.each(['chromium','webkit'])('%s fences business observations and preserves su
   const release=()=>page.evaluate(()=>{const wire=window.__businessWire!;wire.mode='normal';wire.held.splice(0).forEach((done:()=>void)=>done());});
   const settle=()=>page.evaluate(()=>new Promise<void>(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
   await visit(library);await privateName().first().waitFor();
-  const beforeUnfocused=await page.evaluate(()=>window.__businessWire!.catalogReads);
-  await page.evaluate(()=>{Object.defineProperty(document,'hasFocus',{configurable:true,value:()=>false});window.dispatchEvent(new Event('blur'));window.dispatchEvent(new Event('online'));window.dispatchEvent(new Event('pageshow'));});await settle();
-  check('visible unfocused reconnect/pageshow cannot admit a private catalog read',(await page.evaluate(()=>window.__businessWire!.catalogReads))===beforeUnfocused);
-  await page.evaluate(()=>{Reflect.deleteProperty(document,'hasFocus');window.dispatchEvent(new Event('focus'));});await privateName().first().waitFor();
-  await wire('hold-catalog','blur');await settle();check('blur clears catalog',await privateName().count()===0);
-  await wire('hold-catalog','online');await page.waitForFunction(()=>window.__businessWire!.held.length>0);await wire('hold-catalog','blur');await release();await settle();check('late catalog cannot revive retired generation',await privateName().count()===0);
+  // Visible window blur deliberately keeps usable content. Exercise hidden-page
+  // retirement explicitly; headless foreground APIs do not hide the document.
+  const beforeHidden=await page.evaluate(()=>window.__businessWire!.catalogReads);
+  await page.evaluate(()=>{Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'});document.dispatchEvent(new Event('visibilitychange'));window.dispatchEvent(new Event('online'));window.dispatchEvent(new Event('pageshow'));});await settle();
+  check('hidden reconnect/pageshow cannot admit a private catalog read',(await page.evaluate(()=>window.__businessWire!.catalogReads))===beforeHidden);
+  await page.evaluate(()=>{Reflect.deleteProperty(document,'visibilityState');document.dispatchEvent(new Event('visibilitychange'));});await privateName().first().waitFor();
+  await wire('hold-catalog','pagehide');await settle();check('pagehide clears catalog',await privateName().count()===0);
+  await wire('hold-catalog','online');await page.waitForFunction(()=>window.__businessWire!.held.length>0);await wire('hold-catalog','pagehide');await release();await settle();check('late catalog cannot revive retired generation',await privateName().count()===0);
   await visit(library);await privateName().first().waitFor();await wire('fail-catalog','online');await settle();check('failed catalog refresh clears old private catalog',await privateName().count()===0);
   await visit(library);await privateName().first().waitFor();
   const shortened=page.waitForResponse((response:{url():string;request():{method():string}})=>new URL(response.url()).pathname==='/api/owner/advisor/business'&&response.request().method()==='GET');

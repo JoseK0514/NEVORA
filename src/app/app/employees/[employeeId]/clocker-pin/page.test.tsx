@@ -2,12 +2,13 @@ import { createElement, type ComponentProps } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, expect, it, rs } from '@rstest/core';
 
-const m = rs.hoisted(() => ({ role: 'OWNER', targetRole: 'EMPLOYEE', active: true, version: 0, unavailable: false, denied: false, missing: false, read: rs.fn(), profile:rs.fn() }));
+const m = rs.hoisted(() => ({ lang: 'en' as 'en' | 'es', role: 'OWNER', targetRole: 'EMPLOYEE', active: true, version: 0, unavailable: false, denied: false, missing: false, read: rs.fn(), profile:rs.fn() }));
 rs.mock('@/lib/company-access/operational-scope.server',()=>({withOperationalCompany:async(_proof:unknown,load:()=>Promise<unknown>)=>m.denied?{state:'unavailable',reason:'access_denied'}:{state:'ready',data:await load()}}));
 rs.mock('next/link', () => ({ default: ({ href, children, ...props }: ComponentProps<'a'>) => createElement('a', { href, ...props }, children) }));
 rs.mock('next/navigation', () => ({ notFound: () => { throw Error('notFound'); } }));
 rs.mock('@/lib/auth/permissions', () => ({ MANAGER_ROLES: ['OWNER', 'MANAGER'], requireRoles: async (roles:string[]) => {if(!roles.includes(m.role))throw Error('role_denied');return {role:m.role};} }));
 rs.mock('@/lib/auth/session', () => ({ requireSessionMutationProof: async () => ({ employee: { id: 'actor' }, sessionTokenHash: 'proof' }) }));
+rs.mock('@/lib/i18n/page-lang.server', () => ({readPageLang: async () => m.lang}));
 rs.mock('@/lib/data/employees', () => ({ getEmployeeManagementProfile: m.profile }));
 rs.mock('@/lib/clocker/pin-crypto.server', () => ({ readPinKey: () => { if (m.unavailable) throw Error('private infrastructure error'); return Buffer.alloc(32); } }));
 rs.mock('@/lib/clocker/pins.server', () => ({ readEmployeeClockerPin: m.read }));
@@ -15,7 +16,7 @@ rs.mock('./actions', () => ({ saveClockerPinAction: rs.fn(),checkClockerPinSaveA
 import EmployeeClockerPinPage from './page';
 
 beforeEach(() => {
-  Object.assign(m, { role: 'OWNER', targetRole: 'EMPLOYEE', active: true, version: 0, unavailable: false, denied:false, missing: false });
+  Object.assign(m, { lang: 'en', role: 'OWNER', targetRole: 'EMPLOYEE', active: true, version: 0, unavailable: false, denied:false, missing: false });
   m.profile.mockReset();m.profile.mockImplementation(async()=>m.missing?null:({firstName:'Avery',lastName:'Lane',role:m.targetRole,active:m.active}));
   m.read.mockReset();
   m.read.mockImplementation(async () => ({ employeeId: 'worker', version: m.version, configured: m.version > 0 }));
@@ -25,7 +26,7 @@ const render = async (from?: string) => renderToStaticMarkup(await EmployeeClock
 it('renders separate masked four-digit setup inputs with employee context and authoritative version', async () => {
   const html = await render();
   // Phase 6: the Settings frame (back names the person, the title, the person's name under it), then one form card.
-  expect(html).toContain('<h1>Clocker PIN</h1><p>Avery Lane</p>'); expect(html).toContain('<span class="q-nav__t">Clocker PIN</span>');
+  expect(html).toContain('<div class="q-hd"><h1>Clocker PIN</h1></div>'); expect(html).toContain('Set a PIN for Avery Lane'); expect(html).not.toContain('<p>Avery Lane</p>'); expect(html).toContain('<span class="q-nav__t">Clocker PIN</span>');
   expect(html).toMatch(/<a href="\/app\/employees\/worker" class="q-nav__l">.*Avery Lane<\/a>/);
   expect(html).toContain('Set a PIN for Avery Lane'); expect(html).toContain('They type it on the tablet after their Employee ID.');
   expect(html).toContain('name="expectedVersion" value="0"');
@@ -54,7 +55,7 @@ it('withholds PIN controls and reads for an inactive employee with profile navig
   m.active = false;
   const html = await render();
   expect(html).toContain('Avery Lane is inactive'); expect(html).toContain('Make them active again before you set a PIN.'); expect(html).not.toContain('<form');
-  expect(html).toMatch(/<a class="b-btn b-btn--ghost" href="\/app\/employees\/worker">View their profile<\/a>/); expect(m.read).not.toHaveBeenCalled();
+  expect(html).toMatch(/<a (?=[^>]*class="b-btn b-btn--ghost")(?=[^>]*href="\/app\/employees\/worker")[^>]*>View their profile<\/a>/); expect(m.read).not.toHaveBeenCalled();
 });
 it('does not expose private infrastructure failures and offers retry', async () => {
   m.unavailable = true;
@@ -73,13 +74,30 @@ it('uses notFound for missing employees', async () => {
   await expect(render()).rejects.toThrow('notFound'); expect(m.read).not.toHaveBeenCalled();
 });
 it('withholds company PIN and profile reads when current scope denies the page',async()=>{
- m.denied=true;const html=await render();expect(html).toContain('This page needs company-wide management access. An Owner can give it to you.');expect(html).not.toContain('<form');expect(m.profile).not.toHaveBeenCalled();expect(m.read).not.toHaveBeenCalled();
+ m.denied=true;const html=await render();expect(html).toContain('Company-wide access needed');expect(html).not.toContain('<form');expect(m.profile).not.toHaveBeenCalled();expect(m.read).not.toHaveBeenCalled();
 });
 
 // This suite checks server-page composition. Mounted lifetime behavior has its own browser harness.
 rs.mock('@/components/company-access/scoped-read-frame',()=>({ScopedReadFrame:({children,unavailable}:{children?:React.ReactNode;unavailable?:React.ReactNode})=>children??unavailable??null}));
-it('keeps Save unavailable until complete PIN input is present',async()=>{const html=await render();expect(html).toMatch(/<button type="submit" class="b-btn b-btn--teal" disabled="">Save PIN<\/button>/);});
+it('keeps Save unavailable until complete PIN input is present',async()=>{
+ const html=await render();
+ expect(html).toMatch(/<button type="submit" class="b-btn b-btn--teal" disabled=""><span class="b-busy"><span class="b-busy__idle">Save PIN<\/span>/);
+ expect(html).not.toContain('class="b-save-dots"');
+});
 it('opened from the list of PINs, Back returns to the list; any other value returns to the person',async()=>{
  expect(await render('pins')).toMatch(/<a href="\/app\/settings\/clocker\/pins" class="q-nav__l">.*Clocker PINs<\/a>/);
  expect(await render('https://elsewhere.example')).toMatch(/<a href="\/app\/employees\/worker" class="q-nav__l">/);
+});
+
+it("passes the signed-in Spanish language into both PIN form and closed state", async () => {
+ m.lang = "es";
+ let html = await render();
+ expect(html).toContain("Crear un PIN para Avery Lane");
+ expect(html).toContain("Elige 4 dígitos.");
+ expect(html).toContain("Guardar PIN");
+ expect(html).not.toContain("Set a PIN for Avery Lane");
+ m.active = false;
+ html = await render();
+ expect(html).toContain("Avery Lane está inactiva");
+ expect(html).not.toContain("Avery Lane is inactive");
 });

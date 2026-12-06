@@ -1,0 +1,26 @@
+export const ownerHubCopy = {
+  en: {
+    title: "Requests", home: "Home", review: "Review", history: "History",
+    timeOff: "Time off", timeOffDetail: "Review dates, balances and schedule conflicts",
+    timeOffClosed: "New requests are off. Review existing requests.",
+    shifts: "Shift requests", shiftsDetail: "Swaps, coverage and can’t-work requests",
+    shiftsClosed: "New swaps and coverage are off. Review existing requests.",
+    corrections: "Time corrections", correctionsDetail: "Review changes to recorded hours",
+    approved: "Approved time off", declined: "Declined time off", closedTimeOff: "Withdrawn and cancelled time off", shiftHistory: "Past shift requests",
+    availability: "Availability", agreements: "Agreed availability changes",
+    agreementsDetail: "Review requests to change when someone can be scheduled",
+    weekly: "Weekly submissions", weeklyDetail: "Review submitted preferences and missing responses",
+  },
+  es: {
+    title: "Solicitudes", home: "Inicio", review: "Revisar", history: "Historial",
+    timeOff: "Días libres", timeOffDetail: "Revisar fechas, balances y conflictos con el horario",
+    timeOffClosed: "Las solicitudes nuevas están desactivadas. Revisar las existentes.",
+    shifts: "Solicitudes de turno", shiftsDetail: "Intercambios, cobertura y avisos de que no pueden trabajar",
+    shiftsClosed: "Los intercambios y la cobertura nuevos están desactivados. Revisar las solicitudes existentes.",
+    corrections: "Correcciones de tiempo", correctionsDetail: "Revisar cambios a las horas registradas",
+    approved: "Días libres aprobados", declined: "Días libres rechazados", closedTimeOff: "Días libres retirados y cancelados", shiftHistory: "Solicitudes de turno anteriores",
+    availability: "Disponibilidad", agreements: "Cambios a la disponibilidad acordada",
+    agreementsDetail: "Revisar solicitudes para cambiar cuándo se le pueden asignar turnos a una persona",
+    weekly: "Disponibilidad semanal", weeklyDetail: "Revisar preferencias enviadas y respuestas pendientes",
+  },
+} as const;

@@ -13,6 +13,8 @@ import { requireSessionMutationProof } from "@/lib/auth/session";
 import { TIME_OFF_REVIEW_ROLES, requireRoles, requireSelfService } from "@/lib/auth/permissions";
 import {
   createTimeOffRequest,
+  readTimeOffDecision,
+  type DecisionReadback,
   reviewTimeOffRequest,
   withdrawTimeOffRequest,
 } from "@/lib/data/requests";
@@ -63,6 +65,7 @@ export async function requestTimeOffAction(formData: FormData) {
     reason: reason || undefined,
     ...(ptoPolicyId ? { ptoPolicyId } : {}),
   }); } catch (error) {
+    if (String(error).includes("feature_intake_closed:timeOff")) redirect("/app/requests?tab=new");
     if (error instanceof Error && ['pto_policy_changed','pto_request_minutes_changed'].includes(error.message)) {
       redirect("/app/requests?error=pto-policy");
     }
@@ -73,6 +76,21 @@ export async function requestTimeOffAction(formData: FormData) {
   redirect("/app/requests?tab=my&submitted=1");
 }
 
+/** Lost-response recovery reads only the original request under the current reviewer's authority. */
+export async function checkTimeOffDecision(requestId:string, decision:string, declineNote:string|null):Promise<DecisionReadback>{
+  const session=await requireRoles(TIME_OFF_REVIEW_ROLES);
+  if(typeof requestId!=='string'||!requestId.length||requestId.length>200||requestId.includes('\0')
+    || (decision!=='APPROVED'&&decision!=='DENIED'&&decision!=='CANCELLED')
+    || (declineNote!==null&&(typeof declineNote!=='string'||declineNote.length>500||declineNote.includes('\0'))))return 'unavailable';
+  try{
+    const proof=await requireSessionMutationProof();
+    if(proof.employee.id!==session.id)return 'denied';
+    return await readTimeOffDecision(proof,requestId,decision,decision==='DENIED'?declineNote?.trim()||null:null);
+  }catch(error){
+    return error instanceof LeaveReviewRefusal || isOperationalAuthorizationError(error) || isManagementAuthorizationError(error) ? 'denied':'unavailable';
+  }
+}
+
 /**
  * Routes an authorized approve/deny decision to the guarded writer, then returns
  * to an allowlisted list/home/inbox context. A false write result means no review
@@ -80,7 +98,6 @@ export async function requestTimeOffAction(formData: FormData) {
  */
 export async function reviewTimeOffAction(formData: FormData) {
   const session = await requireRoles(TIME_OFF_REVIEW_ROLES);
-  if (!(await moduleEnabled("timeOff"))) redirect("/app/requests");
   const proof = await requireSessionMutationProof();
   const requestId = String(formData.get("requestId") ?? "");
   const decision = String(formData.get("decision") ?? "");
@@ -89,11 +106,24 @@ export async function reviewTimeOffAction(formData: FormData) {
     redirect("/app/requests?tab=pending&error=review");
   }
 
+  const note = decision === "DENIED" ? formData.get("declineNote") : null;
+  if (note !== null && (typeof note !== "string" || note.trim().length > 500 || note.includes("\0"))) {
+    redirect("/app/requests?tab=pending&error=review");
+  }
   let reviewed:boolean;
   try {
-    reviewed=await reviewTimeOffRequest({requestId,managerId:session.id,proof,status:decision});
+    reviewed=await reviewTimeOffRequest({requestId,managerId:session.id,proof,status:decision,...(note?.trim() ? {declineNote:note.trim()} : {})});
+    if (!reviewed) reviewed = await readTimeOffDecision(proof, requestId, decision, note?.trim() || null) === 'saved';
   } catch(error) {
-    if (error instanceof Error && error.message === "pto_insufficient_balance") redirect("/app/requests?tab=pending&error=pto-balance");
+    if (error instanceof Error && (error.message === "pto_overlapping_approval" || error.message === "pto_insufficient_balance")) {
+      const problem = error.message === "pto_insufficient_balance" ? "pto-balance" : "pto-overlap";
+      const query = new URLSearchParams({tab:"pending", error:problem, requestId});
+      const origin = formData.get("returnTo");
+      if (origin === "inbox" || origin === "home") query.set("from",origin);
+      const filter = formData.get("returnFilter");
+      if (filter === "now" || filter === "requests" || filter === "planning" || filter === "all") query.set("filter",filter);
+      redirect(`/app/requests?${query}`);
+    }
     const reviewTab = decision === "CANCELLED" ? "approved" : "team";
     if (error instanceof LeaveReviewRefusal) redirect(`/app/requests?tab=${reviewTab}&error=${error.reason}`);
     if (isOperationalAuthorizationError(error) || isManagementAuthorizationError(error)) {
@@ -112,6 +142,13 @@ export async function reviewTimeOffAction(formData: FormData) {
   revalidatePath("/app/requests");
   // PTO screens: a cancelled approval returns to the Approved list, which says the time went back to the balance.
   if (decision === "CANCELLED") redirect("/app/requests?tab=approved&cancelled=1");
+  if (decision === "APPROVED" && formData.get("reviewStaffing") === "yes") {
+    const query = new URLSearchParams({tab:"pending",requestId});
+    if(origin)query.set("from",origin);
+    const filter=formData.get("returnFilter");
+    if(filter==="all"||filter==="requests"||filter==="now"||filter==="planning")query.set("filter",filter);
+    redirect(`/app/requests?${query}`);
+  }
   if (origin) {
     revalidatePath("/app/inbox");
     const outcome = decision === "APPROVED" ? "approved" : "declined";
@@ -134,7 +171,6 @@ import { isManagementAuthorizationError } from '@/lib/data/management-session';
  */
 export async function withdrawTimeOffAction(_previous:WithdrawalActionState, formData:FormData):Promise<WithdrawalActionState> {
   const session=await requireSelfService('/app/requests');
-  if(!(await moduleEnabled('timeOff')))return {outcome:'unavailable'};
   const proof=await requireSessionMutationProof();
   let command;
   try{

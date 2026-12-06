@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { expect, it, rs } from '@rstest/core';
+import { afterEach, expect, it, rs } from '@rstest/core';
 import { EmployeeMySchedule, type EmployeeMyScheduleProps } from './employee-my-schedule';
 
 rs.mock('next/link',()=>({default:({children,...props}:React.ComponentProps<'a'>)=>createElement('a',props,children)}));
@@ -8,6 +8,7 @@ rs.mock('next/navigation',()=>({useRouter:()=>({push:rs.fn()})}));
 const shift={id:'self-shift',scheduleId:'schedule',employeeId:'self',employeeName:'Fictional Employee',locationId:'north',date:'2026-10-12',startTime:'08:00',endTime:'16:00',isDesignatedLead:false,isCalloutApproved:false,scheduleStatus:'PUBLISHED' as const};
 const base:EmployeeMyScheduleProps={weekStart:'2026-10-12',today:'2026-10-12',observedAt:'2026-10-12T11:00:00Z',timeZone:'America/Puerto_Rico',state:'published',shifts:[shift],locations:[{id:'north',shortName:'North Office'}],acknowledged:false};
 const html=(props:Partial<EmployeeMyScheduleProps>={})=>renderToStaticMarkup(createElement(EmployeeMySchedule,{...base,...props}));
+afterEach(()=>{rs.unstubAllEnvs();});
 
 it('a published empty day is distinguished from an unpublished date',()=>{
  const published=html({selectedDay:'2026-10-13'});
@@ -36,13 +37,23 @@ it('closed and approved-callout shifts do not offer requests while future own sh
  // v5: Offer it for cover opens the swap route's cover mode for the same shift.
  expect(future).toContain('sourceShiftId=source%20%26%20%2F&amp;mode=cover');
 });
+it('first release keeps swap and can’t-work actions on upcoming shifts',()=>{
+ rs.stubEnv('NEXT_PUBLIC_NEVORA_RELEASE_PROFILE','first');
+ const future=html({shifts:[{...shift,date:'2026-10-13'}]});
+ expect(future).toContain('/app/exchange/swap?sourceShiftId=self-shift');
+ expect(future).toContain('/app/exchange/callout?shiftId=self-shift');
+ expect(future).not.toMatch(/mode=cover|Offer for cover|Offer it for cover/);
+ const openShifts=html({view:'open',openShifts:{available:[],requested:[]}});
+ expect(openShifts).toContain('No open shifts right now');
+ expect(openShifts).not.toContain('No coworker offers right now');
+});
 it('an active overnight shift from yesterday retains callout but does not invent a same-day swap',()=>{
  const output=html({weekStart:'2026-10-05',selectedDay:'2026-10-11',shifts:[{...shift,date:'2026-10-11',startTime:'22:00',endTime:'08:00'}]});
  expect(output).toContain('Ends Mon, Oct 12');expect(output).toContain('Can’t work this shift');expect(output).not.toContain('Swap with a teammate');
 });
 it('midnight end, real position names, lead and approved-callout labels remain explicit',()=>{
  const output=html({shifts:[{...shift,startTime:'16:00',endTime:'24:00',positionName:'Customer Support',isDesignatedLead:true,isCalloutApproved:true}]});
- for(const value of ['Ends Tue, Oct 13','Customer Support','Shift lead','Call-out approved']) expect(output).toContain(value);
+ for(const value of ['Ends Tue, Oct 13','Customer Support','Shift lead','Can’t work · approved']) expect(output).toContain(value);
 });
 it('selected day, today, current-week return and calendar destination retain native URLs',()=>{
  const output=html({selectedDay:'2026-10-14'});
@@ -51,7 +62,7 @@ it('selected day, today, current-week return and calendar destination retain nat
  // On the current week the arrows are enough; another week offers Today back to the current one.
  expect(output).not.toContain('>Today</a>');
  expect(html({weekStart:'2026-10-19'})).toContain('href="/app/schedule?week=2026-10-12&amp;day=2026-10-12">Today</a>');
- expect(output).toContain('/app/profile#employee-calendar-title');
+ expect(output).toContain('href="/app/profile/calendar?from=schedule&amp;week=2026-10-12&amp;day=2026-10-14"');
 });
 
 const open={id:'open-1',date:'2026-10-14',startTime:'09:00',endTime:'17:00',location:'North Office',position:'Barista',href:'/app/exchange?tab=available#request-open-1'};
@@ -69,9 +80,9 @@ it('Open shifts lists claimable shifts and own claims waiting for approval witho
  expect(output).not.toContain('id="my-day"');
 });
 it('Open shifts shows a calm empty state and an honest unavailable state',()=>{
- expect(html({view:'open',openShifts:{available:[],requested:[]}})).toContain('No open shifts right now');
+ expect(html({view:'open',openShifts:{available:[],requested:[]}})).toContain('No coworker offers right now');
  const failed=html({view:'open',openShifts:null});
- expect(failed).toContain('Open shifts unavailable');expect(failed).not.toContain('No open shifts right now');
+ expect(failed).toContain('Open shifts unavailable');expect(failed).not.toContain('No coworker offers right now');
 });
 it('B3: shifts the claim rules refuse sit collapsed below the claimable ones, with plain reasons and no claim action',()=>{
  const refused={...open,id:'blocked-1',href:'/app/exchange?tab=available#request-blocked-1',reasons:['You have approved time off then','It’s outside your availability']};
@@ -81,7 +92,7 @@ it('B3: shifts the claim rules refuse sit collapsed below the claimable ones, wi
  expect(output.split('blocked-open-shifts')[1]).not.toContain('View and claim');
  expect(output).not.toContain('#request-blocked-1');
  const onlyRefused=html({view:'open',openShifts:{available:[],requested:[],unavailable:[{...refused,reasons:['It needs a position you’re not set up for']}]}});
- expect(onlyRefused).toContain('No open shifts fit your schedule right now');expect(onlyRefused).not.toContain('No open shifts right now');expect(onlyRefused).not.toContain('Update your availability');
+ expect(onlyRefused).toContain('No open shifts fit your schedule right now');expect(onlyRefused).not.toContain('No coworker offers right now');expect(onlyRefused).not.toContain('Update your availability');
 });
 
 it('opens swap choosing from Home: a note, swap on upcoming shifts from their sheet, and the mode kept across weeks (Codex F1)', () => {
@@ -119,4 +130,15 @@ it('v5: the chosen day, then what is coming up later this week; earlier days sta
   expect(markup).not.toContain('shift=past');
   expect(markup).toContain('href="/app/schedule?week=2026-10-12&amp;day=2026-10-12"');
   expect(markup.match(/class="q-wk"/g)).toHaveLength(1);
+});
+
+it('keeps Open shifts selected when moving to the previous or next week',()=>{
+ const output=html({view:'open',openShifts:{available:[open],requested:[]}});
+ expect(output).toContain('href="/app/schedule?week=2026-10-05&amp;view=open"');
+ expect(output).toContain('href="/app/schedule?week=2026-10-19&amp;view=open"');
+});
+
+it('keeps Open shifts when returning to Today',()=>{
+ const output=renderToStaticMarkup(createElement(EmployeeMySchedule,{...base,weekStart:'2026-10-19',view:'open',openShifts:{available:[],requested:[]}}));
+ expect(output).toContain('href="/app/schedule?week=2026-10-12&amp;day=2026-10-12&amp;view=open"');
 });

@@ -15,3 +15,12 @@ export function readPayrollCalculationMode(env: Environment = process.env): 'ext
 export function assertNativeCalculationEnabled(env: Environment = process.env): void {
   if (readPayrollCalculationMode(env) !== 'native_provisional') throw new PayrollError('NATIVE_CALCULATION_DISABLED',409);
 }
+
+/** Existing native records remain readable; external-only processes cannot
+ * advance them or execute financial document jobs left in the queue. */
+export function assertNativeRunMutationEnabled(sourceAuthority: string, action: string, env: Environment = process.env): void {
+  if (sourceAuthority === 'NATIVE_RECORDED_TIME' &&
+      ['RECALCULATE', 'CORRECT_NATIVE', 'APPROVE', 'PUBLISH', 'PAYMENT_EXPORT', 'PDF'].includes(action)) {
+    assertNativeCalculationEnabled(env);
+  }
+}

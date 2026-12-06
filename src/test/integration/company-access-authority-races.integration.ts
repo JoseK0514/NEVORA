@@ -128,3 +128,63 @@ it('Owner expiry at the blocked scope receipt rolls revision and operation back 
   expect(await f.q('SELECT count(*)::integer AS count FROM operational_scope_revisions')).toEqual([{count:1}]);expect(await f.q('SELECT operation_id FROM company_access_operations')).toEqual([]);
  }finally{await barrier.query('SELECT pg_advisory_unlock_all()').catch(()=>{});await pending;await close(f,barrier);}
 });
+
+
+it('authority display reads coexist while another real authority read holds its guards before commit', async () => {
+ const f=await companyAccessFixture(),barrier=new Client({connectionString:f.db.connectionString,statement_timeout:5000});
+ let held:ReturnType<typeof readOperationalAuthority>|undefined;
+ try {
+  await barrier.connect();await barrier.query('SELECT pg_advisory_lock(321037)');
+  held=readOperationalAuthority(f.manager,{...f.db.executor,async transaction(statements,signal){
+   const rows=await f.db.executor.transaction([...statements,{text:'SELECT pg_advisory_xact_lock(321037)',values:[]}],signal);
+   return rows.slice(0,-1);
+  }});
+  await waitLock(f,'%SELECT pg_advisory_xact_lock(321037)%');
+  // This is an admission check, not a timer benchmark: a conflicting row lock must fail the read.
+  const concurrent=await readOperationalAuthority(f.manager,{...f.db.executor,async transaction(statements,signal){
+   const rows=await f.db.executor.transaction([{text:"SET LOCAL lock_timeout='250ms'",values:[]},...statements],signal);
+   return rows.slice(1);
+  }});
+  expect(concurrent).toMatchObject({state:'ready',scope:{mode:'COMPANY'}});
+  // An ordinary guarded business read can also proceed while both displays remain protected.
+  const workspace=await getWorkspace(f.db.executor);
+  await f.db.executor.transaction([{text:"SET LOCAL lock_timeout='250ms'",values:[]},...workspaceReadGuard(workspace)]);
+  await barrier.query('SELECT pg_advisory_unlock(321037)');
+  expect(await held).toMatchObject({state:'ready',scope:{mode:'COMPANY'}});
+ } finally {
+  await barrier.query('SELECT pg_advisory_unlock_all()').catch(()=>{});
+  await held;await close(f,barrier);
+ }
+});
+
+
+it.each([
+ {name:'role retirement',reason:'access_denied',lock:"SELECT id FROM employees WHERE id='manager' FOR UPDATE",change:"UPDATE employees SET active=false WHERE id='manager'",pattern:'%SELECT id FROM employees WHERE id=ANY%'},
+ {name:'logout',reason:'access_denied',lock:"SELECT token_hash FROM employee_sessions WHERE employee_id='manager' FOR UPDATE",change:"DELETE FROM employee_sessions WHERE employee_id='manager'",pattern:'%SELECT token_hash FROM employee_sessions%'},
+ {name:'workspace deactivation',reason:'read_failed',lock:'SELECT id FROM workspaces WHERE singleton FOR NO KEY UPDATE',change:'UPDATE workspaces SET active=false WHERE singleton',pattern:'%SELECT id FROM workspaces WHERE singleton ORDER BY id FOR SHARE%'}
+])('a shared authority display read waiting behind $name still denies after commit',async c=>{
+ const f=await companyAccessFixture(),writer=new Client({connectionString:f.db.connectionString,statement_timeout:5000});
+ let pending:ReturnType<typeof readOperationalAuthority>|undefined;
+ try{
+  await writer.connect();await writer.query('BEGIN');await writer.query(c.lock);
+  pending=readOperationalAuthority(f.manager,f.db.executor);await waitLock(f,c.pattern);
+  await writer.query(c.change);await writer.query('COMMIT');
+  // A changed workspace snapshot retains the existing read_failed classification; no private view escapes.
+  expect(await pending).toMatchObject({state:'unavailable',reason:c.reason});
+ }finally{await writer.query('ROLLBACK').catch(()=>{});await pending;await close(f,writer);}
+});
+
+it('a shared authority display read waits for a scope revocation and observes the revoked scope',async()=>{
+ const f=await companyAccessFixture(),barrier=new Client({connectionString:f.db.connectionString,statement_timeout:5000});
+ let revoking:ReturnType<typeof assignOperationalScope>|undefined,reading:ReturnType<typeof readOperationalAuthority>|undefined;
+ try{
+  const c=await command(f);await barrier.connect();await barrier.query('SELECT pg_advisory_lock(321038)');
+  await f.q(`CREATE FUNCTION test_owned_display_revoke_wait() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.action='REVOKE' THEN PERFORM pg_advisory_xact_lock(321038);END IF;RETURN NEW;END $$;
+   CREATE TRIGGER test_owned_display_revoke_wait BEFORE INSERT ON operational_scope_revisions FOR EACH ROW EXECUTE FUNCTION test_owned_display_revoke_wait()`);
+  revoking=assignOperationalScope(f.owner,'manager',c,f.db.executor);await waitLock(f,'%INSERT INTO operational_scope_revisions%');
+  reading=readOperationalAuthority(f.manager,f.db.executor);await waitLock(f,'%SELECT id FROM workspaces WHERE singleton ORDER BY id FOR SHARE%');
+  await barrier.query('SELECT pg_advisory_unlock(321038)');
+  expect((await revoking).state).toBe('saved');
+  expect(await reading).toMatchObject({state:'ready',scope:null,source:'REVOKED'});
+ }finally{await barrier.query('SELECT pg_advisory_unlock_all()').catch(()=>{});await Promise.allSettled([revoking,reading]);await close(f,barrier);}
+});

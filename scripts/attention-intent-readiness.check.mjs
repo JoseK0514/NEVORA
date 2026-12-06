@@ -29,17 +29,21 @@ export async function runAttentionIntentReadinessControl(){
  assert.equal(runtime('playwright/package.json').version,'1.62.1');
  const component=await readFile('src/components/employee-weekly-confirmation.tsx');
  const {build}=project('esbuild');
- const bundle=await build({stdin:{contents:"import React from 'react';import{createRoot}from'react-dom/client';import{EmployeeWeeklyConfirmation}from'./src/components/employee-weekly-confirmation';createRoot(document.getElementById('root')).render(<EmployeeWeeklyConfirmation weekStart='2026-10-26' expectedRevisionId='fictional-revision' intent={{operationId:'fictional-operation',authority:'fictional-authority'}}/>);",resolveDir:source,loader:'tsx'},bundle:true,write:false,platform:'browser',format:'iife',jsx:'automatic',loader:{'.css':'empty'},define:{'process.env.NODE_ENV':'"development"','process.env':'{}'},plugins:[{name:'fictional-framework-boundaries',setup(b){
+ const bundle=await build({stdin:{contents:"import React from 'react';import{createRoot}from'react-dom/client';import{EmployeeWeeklyConfirmation}from'./src/components/employee-weekly-confirmation';createRoot(document.getElementById('root')).render(<EmployeeWeeklyConfirmation weekStart='2026-10-26' expectedRevisionId='fictional-revision' intent={{operationId:'fictional-operation',authority:'fictional-authority'}}/>);",resolveDir:source,loader:'tsx'},bundle:true,write:false,outdir:join(source,'.attention-fixture'),platform:'browser',format:'iife',jsx:'automatic',loader:{'.css':'empty','.module.css':'local-css'},define:{'process.env.NODE_ENV':'"development"','process.env':'{}'},plugins:[{name:'fictional-framework-boundaries',setup(b){
   b.onResolve({filter:/^next\/navigation$/},()=>({path:'router',namespace:'fixture'}));
   b.onResolve({filter:/^@\/app\/app\/schedule\/acknowledge-actions$/},()=>({path:'action',namespace:'fixture'}));
   b.onLoad({filter:/.*/,namespace:'fixture'},args=>({contents:args.path==='router'
-   ?'const router={refresh(){window.fictionalRefreshes=(window.fictionalRefreshes??0)+1;}};export function useRouter(){return router;}'
+   ?'export const usePathname=()=>"/app/schedule";export const useSearchParams=()=>new URLSearchParams();const router={refresh(){window.fictionalRefreshes=(window.fictionalRefreshes??0)+1;}};export function useRouter(){return router;}'
    :'export function acknowledgeScheduleAction(){return new Promise(resolve=>{window.resolveFictionalAction=resolve;}).then(value=>{window.fictionalActionSettled=true;return value;});}',loader:'js',resolveDir:source}));
  }}]});
+ const javascript = bundle.outputFiles.find(file => file.path.endsWith('.js'));
+ const styles = bundle.outputFiles.find(file => file.path.endsWith('.css'));
+ assert(javascript?.contents.length && styles?.contents.length, 'Fixture must serve the application script and CSS modules');
  const server=createServer((req,res)=>{
+  if(req.url==='/fixture.css'){res.setHeader('Content-Type','text/css');res.end(styles.contents);return;}
   res.setHeader('Cache-Control','no-store');
-  if(req.url==='/bundle.js'){res.setHeader('Content-Type','text/javascript');res.end(bundle.outputFiles[0].contents);return;}
-  res.setHeader('Content-Type','text/html');res.end('<!doctype html><html lang="en"><head><title>Fictional private intent rendering control</title><script>'+schedulerControl+'</script></head><body><main id="root"></main><script src="/bundle.js"></script></body></html>');
+  if(req.url==='/bundle.js'){res.setHeader('Content-Type','text/javascript');res.end(javascript.contents);return;}
+  res.setHeader('Content-Type','text/html');res.end('<!doctype html><html lang="en"><head><link rel="stylesheet" href="/fixture.css"><title>Fictional private intent rendering control</title><script>'+schedulerControl+'</script></head><body><main id="root"></main><script src="/bundle.js"></script></body></html>');
  });
  await new Promise(ready=>server.listen(0,'127.0.0.1',ready));
  const origin=`http://127.0.0.1:${server.address().port}`,results=[];

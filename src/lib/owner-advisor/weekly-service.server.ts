@@ -229,7 +229,7 @@ export async function weeklyService(proof: SessionMutationProof, raw: SqlExecuto
       progress = { state: scopeChanged || present.length !== saved.created_assignments.length || !removedAbsent || input.workspace.timeZone !== saved.payload.review.timeZone ? 'changed' :
         published === present.length ? 'published' : published ? 'mixed' : 'draft', observedAt: observed.observedAt,
         assignmentsPresent: present.length, assignmentsTotal: saved.created_assignments.length, publishedAssignments: published,
-        coverageScope: { includedLocationIds, changed: scopeChanged },
+        weekStart: saved.payload.review.weekStart, coverageScope: { includedLocationIds, changed: scopeChanged },
         coverage: measurable ? { requiredMinutes: demand.coverage.requiredMinutes, coveredMinutes: demand.coverage.coveredMinutes,
           requiredObligationMinutes: demand.score.requiredObligationMinutes, fulfilledObligationMinutes: demand.score.fulfilledObligationMinutes, remainingBlocks: demand.blocks.filter(b => !b.covered).length } : null };
     } catch (error) {

@@ -14,7 +14,7 @@ export function businessFailure(error: unknown): never {
   const e = error as { message?: string; code?: string };
   if (/advisor_business_limit/.test(e?.message ?? '')) throw new AdvisorError('limit');
   if (/advisor_business_forbidden/.test(e?.message ?? '')) throw new AdvisorError('forbidden');
-  if (/advisor_business_|advisor_weekly_|advisor_knowledge_changed|generation_source_conflict/.test(e?.message ?? '') || ['23505', '40001', '40P01'].includes(e?.code ?? '')) throw new AdvisorError('conflict');
+  if (/advisor_business_|advisor_weekly_|advisor_knowledge_changed|advisor_pay_tools_disabled|generation_source_conflict/.test(e?.message ?? '') || ['23505', '40001', '40P01'].includes(e?.code ?? '')) throw new AdvisorError('conflict');
   if (['55P03', '57014'].includes(e?.code ?? '')) throw new AdvisorError('busy');
   if (['42P01', '42883'].includes(e?.code ?? '')) throw new AdvisorError('unavailable');
   throw error;

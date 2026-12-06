@@ -26,6 +26,11 @@ describe('fresh company setup for the assembled application',()=>{
    .toEqual([{workspace_id:result.workspaceId,state:'ENFORCED',legacy_manager_census:[]}]);
   expect((await client.query('SELECT workspace_id,employee_id,generation::text FROM operational_subject_versions')).rows)
    .toEqual([{workspace_id:result.workspaceId,employee_id:config.BOOTSTRAP_EMPLOYEE_ID,generation:'1'}]);
+  // Dec 2, 2026: a new company starts with the 10-minute early clock-in allowance, as the Owner's audited version 1.
+  expect((await client.query('SELECT workspace_id,version,early_clock_in_grace_minutes,updated_by FROM clocker_schedule_match_policy')).rows)
+   .toEqual([{workspace_id:result.workspaceId,version:1,early_clock_in_grace_minutes:10,updated_by:config.BOOTSTRAP_EMPLOYEE_ID}]);
+  expect((await client.query('SELECT version,actor_employee_id,previous_grace_minutes,early_clock_in_grace_minutes FROM clocker_schedule_match_policy_revisions')).rows)
+   .toEqual([{version:1,actor_employee_id:config.BOOTSTRAP_EMPLOYEE_ID,previous_grace_minutes:0,early_clock_in_grace_minutes:10}]);
   for(const table of ['native_payroll_ledger','native_payroll_document_manifests','native_payroll_profile_revisions','native_payroll_manager_scope_revisions','company_invitations','operational_scope_revisions']){
    expect((await client.query('SELECT count(*)::int AS count FROM '+table)).rows[0].count).toBe(0);
   }

@@ -170,3 +170,14 @@ it('an empty non-Draft identity batch performs no history read or writes',async(
 // These business/unit fixtures do not execute SQL. Current scope admission and
 // rollback are exercised by company-access-schedule-*.integration.ts.
 rs.mock('@/lib/company-access/operational-scope.server', ()=>({...rstestOriginal0,assertOperationalAccess:async()=>({scope:{mode:'COMPANY',locationIds:[]},workspace:{id:'test-workspace',name:'Fictional',active:true,timeZone:'America/Puerto_Rico',createdAt:'',updatedAt:'2030-01-01 00:00:00.123456+00'}})}));
+
+it('a stale draft submission leaves an already-published location and its held changes alone', async () => {
+  const existing = published();
+  existing.shifts[0] = { ...existing.shifts[0], startTime: '10:00' };
+  const { executor, batches } = recorder(existing);
+  const result = await publishScheduleWithRevision({
+    proof: managementProof('M'), locationId: 'loc-1', weekStart: week, managerId: 'M', draftOnly: true,
+  }, executor);
+  expect(result.published).toBe(false);
+  expect(batches).toHaveLength(0);
+});

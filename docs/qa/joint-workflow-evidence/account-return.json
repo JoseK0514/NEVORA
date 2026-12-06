@@ -1,0 +1,177 @@
+{
+  "sha": "a68074974036e6cf16b14212736cc3e0d7202f5a",
+  "checks": [
+    {
+      "tag": "profile-calendar",
+      "width": 1440,
+      "lang": "en-US",
+      "href": "/app/profile",
+      "label": "Profile",
+      "keyboardReturned": true
+    },
+    {
+      "tag": "profile-alerts",
+      "width": 1440,
+      "lang": "en-US",
+      "href": "/app/profile",
+      "label": "Profile",
+      "keyboardReturned": true
+    },
+    {
+      "tag": "more-calendar",
+      "width": 1440,
+      "lang": "en-US",
+      "href": "/app/more",
+      "label": "More",
+      "keyboardReturned": true
+    },
+    {
+      "tag": "notifications-alerts",
+      "width": 1440,
+      "lang": "en-US",
+      "href": "/app/notifications",
+      "label": "Notifications",
+      "keyboardReturned": true
+    },
+    {
+      "tag": "account-menu-from-selected-schedule",
+      "width": 1440,
+      "lang": "en-US",
+      "href": "/app/schedule?week=2026-12-07&day=2026-12-07"
+    },
+    {
+      "tag": "direct-or-contextual",
+      "target": "calendar",
+      "query": "",
+      "width": 1440,
+      "lang": "en-US",
+      "href": "/app/more"
+    },
+    {
+      "tag": "direct-or-contextual",
+      "target": "device-alerts",
+      "query": "",
+      "width": 1440,
+      "lang": "en-US",
+      "href": "/app/notifications"
+    },
+    {
+      "tag": "direct-or-contextual",
+      "target": "calendar",
+      "query": "?from=https://invalid.example",
+      "width": 1440,
+      "lang": "en-US",
+      "href": "/app/more"
+    },
+    {
+      "tag": "direct-or-contextual",
+      "target": "device-alerts",
+      "query": "?from=profile&from=more",
+      "width": 1440,
+      "lang": "en-US",
+      "href": "/app/notifications"
+    },
+    {
+      "tag": "direct-or-contextual",
+      "target": "calendar",
+      "query": "?from=schedule&week=2026-12-07&day=2026-12-07",
+      "width": 1440,
+      "lang": "en-US",
+      "href": "/app/schedule?week=2026-12-07&day=2026-12-07"
+    },
+    {
+      "tag": "direct-or-contextual",
+      "target": "device-alerts",
+      "query": "?from=exchange",
+      "width": 1440,
+      "lang": "en-US",
+      "href": "/app/exchange?tab=available"
+    },
+    {
+      "tag": "profile-calendar",
+      "width": 390,
+      "lang": "es-PR",
+      "href": "/app/profile",
+      "label": "Perfil",
+      "keyboardReturned": true
+    },
+    {
+      "tag": "profile-alerts",
+      "width": 390,
+      "lang": "es-PR",
+      "href": "/app/profile",
+      "label": "Perfil",
+      "keyboardReturned": true
+    },
+    {
+      "tag": "more-calendar",
+      "width": 390,
+      "lang": "es-PR",
+      "href": "/app/more",
+      "label": "Más",
+      "keyboardReturned": true
+    },
+    {
+      "tag": "notifications-alerts",
+      "width": 390,
+      "lang": "es-PR",
+      "href": "/app/notifications",
+      "label": "Notificaciones",
+      "keyboardReturned": true
+    },
+    {
+      "tag": "direct-or-contextual",
+      "target": "calendar",
+      "query": "",
+      "width": 390,
+      "lang": "es-PR",
+      "href": "/app/more"
+    },
+    {
+      "tag": "direct-or-contextual",
+      "target": "device-alerts",
+      "query": "",
+      "width": 390,
+      "lang": "es-PR",
+      "href": "/app/notifications"
+    },
+    {
+      "tag": "direct-or-contextual",
+      "target": "calendar",
+      "query": "?from=https://invalid.example",
+      "width": 390,
+      "lang": "es-PR",
+      "href": "/app/more"
+    },
+    {
+      "tag": "direct-or-contextual",
+      "target": "device-alerts",
+      "query": "?from=profile&from=more",
+      "width": 390,
+      "lang": "es-PR",
+      "href": "/app/notifications"
+    },
+    {
+      "tag": "direct-or-contextual",
+      "target": "calendar",
+      "query": "?from=schedule&week=2026-12-07&day=2026-12-07",
+      "width": 390,
+      "lang": "es-PR",
+      "href": "/app/schedule?week=2026-12-07&day=2026-12-07"
+    },
+    {
+      "tag": "direct-or-contextual",
+      "target": "device-alerts",
+      "query": "?from=exchange",
+      "width": 390,
+      "lang": "es-PR",
+      "href": "/app/exchange?tab=available"
+    },
+    {
+      "tag": "native-presentation-disabled-alerts-back",
+      "lang": "es-PR",
+      "width": 390,
+      "href": "/app/profile"
+    }
+  ]
+}

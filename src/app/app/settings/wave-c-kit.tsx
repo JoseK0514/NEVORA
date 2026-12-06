@@ -66,17 +66,20 @@ const noticeLook: Record<NoticeTone, { tone: BTone; meaning: BMeaning }> = {
 };
 
 /** Feedback after an action: a short title and the sentence, in words (red only when something failed). */
-export function Notice({ tone, title, children, action }: { tone: NoticeTone; title?: ReactNode; children?: ReactNode; action?: ReactNode }) {
+export function Notice({ tone, title, children, action, details }: {
+  tone: NoticeTone; title?: ReactNode; children?: ReactNode; action?: ReactNode; details?: ReactNode;
+}) {
   const look = noticeLook[tone];
   return (
     <div className="b-card wc-note" data-tone={tone}>
       <div className="b-notice">
         {tone === "done" ? <BDoneMark /> : <BIcon tone={look.tone}><BGlyph meaning={look.meaning} /></BIcon>}
-        <span className="b-notice__tx">
+        <div className="b-notice__tx">
           {title ? <span className="b-notice__t">{title}</span> : null}
           {children ? <span className="b-notice__s">{children}</span> : null}
           {action ? <span className="wc-note__act">{action}</span> : null}
-        </span>
+          {details}
+        </div>
       </div>
     </div>
   );

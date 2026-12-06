@@ -60,7 +60,8 @@ it.each(['chromium', 'webkit'])('%s reviews full weekly changes, rejects stale a
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
   const { observeBrowserCell } = await import(pathToFileURL(resolve('scripts/phase-e-browser-qa.mjs')).href);
   const { verifyReloadFetchDiagnostic } = await import(pathToFileURL(resolve('scripts/browser-reload-diagnostic.mjs')).href);
-  const diagnostics = { engine, navigationDiagnostics: [] };
+  const documentVisits: {phase:string;path:string;time:number}[] = [];
+  const diagnostics = { engine, navigationDiagnostics: [], documentVisits };
   const runtimeErrors: unknown[] = [];
   const controls: Record<string, {verified: boolean}> = {};
   let observer: ReturnType<typeof observeBrowserCell>;
@@ -72,8 +73,10 @@ it.each(['chromium', 'webkit'])('%s reviews full weekly changes, rejects stale a
   let phase = 'login', dropSave = false, dropCheck = false, committedBeforeLoss = false, applyPosts = 0;
   const observed: { op: string; status: number; state?: string }[] = [];
   const pendingRouterReads = new Set<object>(), pendingShellReads = new Set<object>();
+  const pendingRequests = new Set<ReadRequest>();
   let navigationAttempts = 0;
-  type ReadRequest = {url():string;method():string;headers():Record<string,string>};
+  let weekRouterInput: {url:string;headers:Record<string,string>} | undefined;
+  type ReadRequest = {url():string;method():string;headers():Record<string,string>;isNavigationRequest():boolean};
   const beforeHardNavigation = async () => {
     navigationAttempts++;
     // The old document can already have emitted networkidle while a later RSC
@@ -82,7 +85,8 @@ it.each(['chromium', 'webkit'])('%s reviews full weekly changes, rejects stale a
     await expect.poll(() => pendingRouterReads.size, {timeout:20000}).toBe(0);
     await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
     await expect.poll(() => pendingShellReads.size, {timeout:20000}).toBe(0);
-    await page.waitForLoadState('networkidle');
+    // Unrelated commerce reads can remain pending; the navigation fence owns
+    // router and shell reads, whose requestfinished events follow their bodies.
   };
 
   try {
@@ -102,8 +106,23 @@ it.each(['chromium', 'webkit'])('%s reviews full weekly changes, rejects stale a
     observer = cell;
     await cell.observeContext(context, 'primary');
     page = await context.newPage();
-  page.on('request', (request: ReadRequest) => {const url=new URL(request.url());if(url.origin!==origin||request.method()!=='GET')return;if(request.headers().rsc==='1')pendingRouterReads.add(request);if(['/api/company-access/operational-authority','/api/notifications'].includes(url.pathname))pendingShellReads.add(request);});
-  for(const event of ['requestfinished','requestfailed'])page.on(event,(request:object)=>{pendingRouterReads.delete(request);pendingShellReads.delete(request);});
+  page.on('request', (request: ReadRequest) => {
+    pendingRequests.add(request);
+    const url = new URL(request.url());
+    if (url.origin !== origin) return;
+    if (request.isNavigationRequest()) documentVisits.push({phase,path:url.pathname,time:Date.now()});
+    if (request.method() !== 'GET') return;
+    const headers = request.headers();
+    if (headers.rsc === '1') {
+      pendingRouterReads.add(request);
+      if (url.pathname === '/app/ai-manager/weekly' && headers['next-router-state-tree']) {
+        const keys = ['rsc','next-router-state-tree','next-url','next-router-prefetch','next-router-segment-prefetch'];
+        weekRouterInput = {url:url.href,headers:Object.fromEntries(Object.entries(headers).filter(([key])=>keys.includes(key)))};
+      }
+    }
+    if (['/api/company-access/operational-authority','/api/notifications'].includes(url.pathname)) pendingShellReads.add(request);
+  });
+  for(const event of ['requestfinished','requestfailed'])page.on(event,(request:ReadRequest)=>{pendingRequests.delete(request);pendingRouterReads.delete(request);pendingShellReads.delete(request);});
 
     await context.route('**/*', async (route: Route) => {
       const req = route.request(), url = new URL(req.url());
@@ -147,29 +166,34 @@ it.each(['chromium', 'webkit'])('%s reviews full weekly changes, rejects stale a
       if (!enteredFromManager) {
         await page.setViewportSize({ width: 1440, height: 900 });
         await page.locator('#desktop-primary-navigation').getByRole('link', { name: 'Rondo AI', exact: true }).click();
-        await page.waitForURL(origin + '/app/ai-manager');
+        await page.waitForURL(origin + '/app/ai-manager'); await page.getByText('Tools and saved work', {exact: true}).click();
         await page.setViewportSize({ width: 390, height: 844 });
         await page.locator('main').getByRole('link', { name: 'Weekly plan', exact: true }).click();
         await page.waitForURL(origin + '/app/ai-manager/weekly'); enteredFromManager = true;
       } else {await beforeHardNavigation();await page.goto(origin + '/app/ai-manager/weekly');}
       await page.getByRole('button', { name: 'Compare options', exact: true }).waitFor();
       if(!navigationControlCompleted){
-    // An earlier document-idle event cannot prove a later real RSC read ended.
+    // Drained shell reads cannot prove a later real RSC read ended.
     // Hold that read and require the navigation barrier to wait for its body.
-    const priorPhase=phase;phase='hard navigation read-drain control';await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));await expect.poll(()=>pendingShellReads.size,{timeout:20000}).toBe(0);await page.waitForLoadState('networkidle');
+    const priorPhase=phase;phase='hard navigation read-drain control';await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));await expect.poll(()=>pendingRouterReads.size,{timeout:20000}).toBe(0);await expect.poll(()=>pendingShellReads.size,{timeout:20000}).toBe(0);
     let releaseProbe:()=>void=()=>{},probeArrived:()=>void=()=>{},holdProbe=true;
     const probeGate=new Promise<void>(resolve=>{releaseProbe=resolve;}),probeSeen=new Promise<void>(resolve=>{probeArrived=resolve;});
-    const probePattern='**/app/ai-manager/weekly?__qa_drain=1';
+    const probeInput=weekRouterInput;
+    if(!probeInput)throw Error('The Weekly plan link did not produce a router request');
+    const probePattern=(url:URL)=>url.href===probeInput.url;
     await page.route(probePattern,async(route:{request():{headers():Record<string,string>};continue():Promise<void>})=>{if(holdProbe&&route.request().headers().rsc==='1'){probeArrived();await probeGate;}await route.continue();});
     let waiting:Promise<void>|undefined,settled=false;
     try{
-      await page.evaluate(()=>{void fetch('/app/ai-manager/weekly?__qa_drain=1',{cache:'no-store',headers:{RSC:'1'}}).then(response=>response.text()).catch(()=>{});});
-      await runBeforeRecoveryDeadline(()=>probeSeen,performance.now()+20000);await page.waitForLoadState('networkidle');expect(pendingRouterReads.size).toBeGreaterThan(0);
-      waiting=beforeHardNavigation().then(()=>{settled=true;});await expect.poll(()=>navigationAttempts).toBe(1);
+      await page.evaluate((input:{url:string;headers:Record<string,string>})=>{void fetch(input.url,{cache:'no-store',headers:input.headers}).then(response=>response.text()).catch(()=>{});},probeInput);
+      await runBeforeRecoveryDeadline(()=>probeSeen,performance.now()+20000);await expect.poll(()=>pendingShellReads.size,{timeout:20000}).toBe(0);expect(pendingRouterReads.size).toBeGreaterThan(0);
+      waiting=beforeHardNavigation().then(()=>{settled=true;});
+      // The attempt is recorded synchronously. A nested expect.poll would contend
+      // with the intentional poll waiting on this same held server response.
+      expect(navigationAttempts).toBe(1);
       await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
       expect(settled).toBe(false);const heldReads=pendingRouterReads.size;expect(heldReads).toBeGreaterThan(0);
       holdProbe=false;releaseProbe();await waiting;expect(pendingRouterReads.size).toBe(0);
-      navigationControls.push({engine,previousIdleWithPendingReads:heldReads,navigationWaitedForRealBody:true,remaining:pendingRouterReads.size});
+      navigationControls.push({engine,shellDrainedWithPendingRouterReads:heldReads,navigationWaitedForRealBody:true,remaining:pendingRouterReads.size});
     }finally{holdProbe=false;releaseProbe();await waiting?.catch(()=>{});await page.unroute(probePattern);}
     await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')));phase=priorPhase;
       navigationControlCompleted=true;
@@ -284,7 +308,7 @@ it.each(['chromium', 'webkit'])('%s reviews full weekly changes, rejects stale a
     if (engine === 'webkit') for (const control of Object.values(controls)) expect(control.verified).toBe(true);
     expect(runtimeErrors).toEqual([]); expect(visualFailures).toEqual([]); expect(responseWaitErrors).toEqual([]); expect(external).toEqual([]); expect(errors).toEqual([]); completedEngines++;
   } catch (error) {
-    await writeFile(resolve(evidence, `${engine}-failure.json`), JSON.stringify({ phase, message: String(error), observed }, null, 2));
+    await writeFile(resolve(evidence, `${engine}-failure.json`), JSON.stringify({ phase, message: String(error), observed, pendingRequests:[...pendingRequests].map(request=>({url:request.url().replace(origin,'[owned-origin]'),method:request.method()})), pendingRouterReads:pendingRouterReads.size, pendingShellReads:pendingShellReads.size }, null, 2));
     await page?.screenshot({ path: resolve(evidence, `${engine}-failed.png`), fullPage: true, timeout: 5000 }).catch(() => {}); throw error;
   } finally {
     observer?.setPhase('context-close');

@@ -21,7 +21,7 @@ rs.mock("@/app/app/requests/actions", () => ({ reviewTimeOffAction: async () => 
 rs.mock("@/components/leave-staffing/use-leave-staffing", () => ({ useLeaveStaffing: () => ({ state: { status: "loading" } }) }));
 const { OwnerHomeCorp } = await import("../owner-home-corp");
 const { ThingsToDoPage } = await import("../manager-inbox-corp");
-const { CorpReportsView } = await import("../reports");
+const { CorpReportsView, ReportsView } = await import("../reports");
 const { ScheduleCoverageLine } = await import("../schedule-coverage-line");
 const { CoverageFigures } = await import("../coverage-minutes/coverage-minutes");
 
@@ -51,7 +51,9 @@ describe("U03: Payday counts the same two timecards on every Home", () => {
   it("Manager frame (Direction B, every width): 2 to approve of 3, and the other card stays visible", () => {
     const out = text(onlyB(home()));
     expect(out).toContain("2 to approve");
-    expect(out).toContain("2 of 3 timecards · Pay period ended");
+    // Core check (Nov 23, 2026), each fact once: the count is the big line; the detail says when.
+    expect(out).toContain("Pay period ended");
+    expect(out).not.toContain("2 of 3 timecards");
     expect(out).toContain("Another reviewer approves your timecard");
     expect(out).not.toMatch(/3 to approve|3 timecards to review|An Owner approves/);
   });
@@ -77,7 +79,7 @@ describe("U03: Payday counts the same two timecards on every Home", () => {
   it("another person's card that needs another reviewer is counted apart, and no name or date is invented", () => {
     const delegated = [card("a", "Ana Colón"), { ...card("x", "Luis Ortiz"), review: reviewFacts(false, false, "TIMECARD", { startDate: "2026-10-19", endDate: "2026-10-25" }) }, card("me", "Carmen Ruiz", true), card("me2", "Elena Ruiz", true)];
     const out = text(onlyB(home({ timecards: delegated, value: needsYou(delegated, "2026-10-30", []) })));
-    expect(out).toContain("2 of 4 timecards");
+    expect(out).toContain("2 to approve");
     expect(out).toContain("Another reviewer approves 2 timecards");
     expect(out).not.toMatch(/by (Mon|Tue|Wed|Thu|Fri|Sat|Sun)|approves by|due/i);
   });
@@ -99,7 +101,8 @@ describe("U03: totals say how complete they are", () => {
     const items = [request("r1", "Ana Colón"), request("r2", "Luis Ortiz")];
     const out = onlyB(home({ today: unavailable, value: needsYou(items, "2026-10-30", []), timecards: [] }));
     expect(text(out)).toContain("At least 2 things need you");
-    expect(out).toContain('<span class="b-pill">At least 2</span>');
+    // The band's title carries the lower bound; the card repeats no count (Jose, Nov 22, 2026: no fact twice).
+    expect(out).not.toContain('<span class="b-pill">At least 2</span>');
     expect(text(out)).toContain(t.clockInsUnchecked);
     expect(text(out)).not.toContain("You’re all set");
   });
@@ -172,7 +175,9 @@ describe("U03: the item another reviewer approves stays visible in Things to do"
     // The reviewer's own correction and one they sent for someone else: listed, each with whose it is.
     expect(out).toContain("Your time correction");
     expect(out).toContain("James Ortiz");
-    expect(html).toMatch(/aria-label="Your timecard, Oct 19–25\. Another reviewer approves this one\. It needs an Owner or a Manager with company access\."/);
+    // Label in name (Nov 23, 2026): a Direction B row is named by its visible text; the older card keeps its label.
+    if (name === "Direction B") expect(html).not.toMatch(/aria-label="Your timecard, /);
+    else expect(html).toMatch(/aria-label="Your timecard, Oct 19–25\. Another reviewer approves this one\. It needs an Owner or a Manager with company access\."/);
     expect(out).not.toMatch(/approves it by|due /i);
   });
   it("the band counts what this person can decide, and says the timecards apart", () => {
@@ -271,23 +276,49 @@ describe("U09: Reports, scheduled against recorded by day", () => {
     expect(html.match(/class="c-ins__plan"/g)).toHaveLength(4);
     expect(html.match(/data-plan="none"/g)).toHaveLength(3);
     expect(out).toContain("Recorded Scheduled");
-    expect(out).toContain("No published schedule: Wed, Sep 23, Sat, Sep 26, Sun, Sep 27");
+    expect(out).toContain("Nothing scheduled: Wed, Sep 23, Sat, Sep 26, Sun, Sep 27");
+    expect(out).not.toContain("No published schedule");
     // Read aloud, each day says both figures; a missing day is not "0 h scheduled".
     expect(out).toContain("Mon, Sep 21: 8 h recorded, 8 h scheduled");
     expect(out).toContain("Thu, Sep 24: 8 h recorded, 2 h scheduled");
     expect(out).toContain("Fri, Sep 25: no hours recorded, 6 h scheduled");
-    expect(out).toContain("Wed, Sep 23: no hours recorded, no published schedule");
+    expect(out).toContain("Wed, Sep 23: no hours recorded, nothing scheduled");
     expect(out).not.toMatch(/0 min scheduled|0 h scheduled/);
     expect(out).toContain(t.scheduledExplain);
   });
-  it("partial: an unpublished week has no scheduled figures, and the card says why", () => {
-    const report = projectReports(source([plan("S1", "2026-09-21"), plan("S2", "2026-09-22")], ["2026-09-14"]));
+  it("partial: an unpublished week has no scheduled figures, and the card names that week", () => {
+    const report = projectReports(source([], ["2026-09-14"]));
     expect(report.scheduledByDay?.state).toBe("unpublished");
     const html = view(report), out = text(html);
     expect(html).not.toContain('class="c-ins__plan"');
-    expect(out).toContain("Scheduled time not available: Mon, Sep 21, Tue, Sep 22");
-    expect(out).toContain(t.scheduleIncomplete);
-    expect(out).toContain("Mon, Sep 21: 8 h recorded, scheduled time not available");
+    expect(out).toContain("No published schedule for Sep 21–27");
+    expect(out).not.toMatch(/Scheduled time not available|Nothing scheduled|Part of this period/);
+    expect(out).toContain("Mon, Sep 21: 8 h recorded, no published schedule");
+    // No light bar is drawn, so the legend has no "Scheduled" key.
+    expect(out).toContain("Recorded Numbers above the bars");
+    expect(html).not.toContain('data-key="plan"');
+  });
+  it("W1-B: a published week shows its scheduled bars though the week before has no schedule", () => {
+    const report = projectReports(source([plan("S1", "2026-09-21"), plan("S2", "2026-09-22")], ["2026-09-21"]));
+    expect(report.scheduledByDay?.state).toBe("complete");
+    const html = view(report), out = text(html);
+    expect(html.match(/class="c-ins__plan"/g)).toHaveLength(2);
+    expect(html).toContain('data-key="plan"');
+    expect(out).not.toMatch(/No published schedule|Scheduled time not available|Part of this period/);
+    expect(out).toContain("Mon, Sep 21: 8 h recorded, 8 h scheduled");
+  });
+  it("W1-B: two weeks, one with no schedule: the published week keeps its bars and only the missing week is named", () => {
+    const period = { startDate: "2026-09-14", endDate: "2026-09-27" };
+    const base = source([plan("S1", "2026-09-21"), plan("S2", "2026-09-22")], ["2026-09-21"]);
+    const cards = base.cards.map(card => ({ ...card, source: { ...card.source, ...period, entries: [entry("T0", "2026-09-15"), ...card.source.entries] } }));
+    const report = projectReports({ ...base, period, cards });
+    expect(report.planCoverage.unpublishedWeeks).toEqual(["2026-09-14"]);
+    const html = renderToStaticMarkup(<CorpReportsView report={report} state="ready" />), out = text(html);
+    expect(html.match(/class="c-ins__plan"/g)).toHaveLength(2);
+    expect(html).toContain('data-key="plan"');
+    expect(out).toContain("No published schedule for Sep 14–20");
+    expect(out).not.toMatch(/Scheduled time not available|Part of this period/);
+    expect(out).not.toMatch(/No published schedule for Sep 21/);
   });
   it("an older report without the daily schedule draws no light bars and claims nothing about the schedule", () => {
     const report = projectReports(source([plan("S1", "2026-09-21")])); delete report.scheduledByDay;
@@ -296,14 +327,22 @@ describe("U09: Reports, scheduled against recorded by day", () => {
     expect(text(html)).not.toMatch(/published schedule|Scheduled time not available/);
     expect(text(html)).toContain("Mon, Sep 21: 8 h recorded Tue");
   });
-  it("cover requests are a history of what was seen, with the empty and the unread cases told apart", () => {
-    const seen = text(view(projectReports(source([]))));
-    expect(seen).toContain("Cover requests filled 1 of 3 seen");
-    expect(seen).toContain(t.coverSeenExplain);
-    const noneSeen = text(view(projectReports(source([], undefined, []))));
+  it("the full report distinguishes observed coverage requests from empty and unclassified history", () => {
+    const full = (report: ReturnType<typeof projectReports>) =>
+      text(renderToStaticMarkup(<ReportsView report={report} state="ready" />));
+
+    const observed = projectReports(source([]));
+    expect(observed.coverageReliability).toMatchObject({ observedCoverageRequests: 3, completedCoverageRequests: 1 });
+    expect(full(observed)).toContain("1 of 3 coverage requests seen in this period were filled.");
+    expect(full(observed)).toContain(observed.coverageReliability.definition);
+    expect(view(observed)).not.toContain("coverage requests seen in this period were filled");
+
+    const noneSeen = full(projectReports(source([], undefined, [])));
     expect(noneSeen).toContain("No one asked for cover this period.");
-    expect(noneSeen).not.toContain("Cover requests filled 0");
-    const unread = text(view(projectReports(source([], undefined, [{ ...change("C9", "X9", "CREATED"), kind: "UNKNOWN" }]))));
-    expect(unread).toContain("1 older shift change could not be read, so there may be more.");
+    expect(noneSeen).not.toContain("0 of 0 coverage requests");
+
+    const unread = projectReports(source([], undefined, [{ ...change("C9", "X9", "CREATED"), kind: "UNKNOWN" }]));
+    expect(unread.coverageReliability.unclassifiedEvents).toBe(1);
+    expect(full(unread)).toContain("1 older change couldn’t be classified.");
   });
 });

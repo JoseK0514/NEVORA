@@ -1,28 +1,64 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type MouseEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type MouseEvent, type RefObject } from 'react';
 import { DeviceTabletIcon } from '@phosphor-icons/react/dist/ssr/DeviceTablet';
 import { WarningCircleIcon } from '@phosphor-icons/react/dist/ssr/WarningCircle';
 import { QuestionIcon } from '@phosphor-icons/react/dist/ssr/Question';
 import { CaretRightIcon } from '@phosphor-icons/react/dist/ssr/CaretRight';
+import { PlusIcon } from '@phosphor-icons/react/dist/ssr/Plus';
 import type { ClockerDeviceView, ClockerLocationView, ClockerOwnerResult } from '../lib/clocker/views';
 import { toast } from './toaster';
-import { SettingsFrame } from '../app/app/settings/wave-c-kit';
+import { SettingsPageB } from '../app/app/settings/settings-b';
+import './clocker-owner-page.css';
 import { ButtonLabel, Field, FieldErrors, lockPageScroll, useFieldErrors } from '../app/app/settings/wave-c-form';
 import { CorpButton } from './corp/corp';
 import { QuietSheet } from './quiet/quiet-sheet';
-import { BCard, BChip, BIcon, BList, BNote, BSegsText, BState } from './owner-b/b-kit';
+import { BBusyLabel, BCallout, BCard, BChip, BIcon, BList, BSegsText, BState } from './owner-b/b-kit';
 import { encodeQr, qrPath } from './access-recovery/qr';
 import { setupLink } from './clocker-setup-link';
-import { clockerOwnerCopy, clockerOwnerWhen, type ClockerOwnerCopy, type ClockerOwnerLang } from './clocker-owner-copy';
+import { CLOCKER_DEVICE_UNCONFIRMED, clockerDeviceServerText, clockerOwnerCopy, clockerOwnerWhen, type ClockerOwnerCopy, type ClockerOwnerLang } from './clocker-owner-copy';
+import { copy as tabletWords } from './clocker-device-manager-copy';
 import './clocker-device-manager.css';
 import './clocker-owner-b.css';
+// Clocker UI step 2: the Inline radio rows are step 1's (clk-choice), so the two sheets draw the same choice.
+import './team/clocker-location-access.css';
 
 type Operation = 'REGISTER' | 'RENAME' | 'ROTATE' | 'REVOKE';
 type Selection = { operation: Operation; device?: ClockerDeviceView };
 type Ticket = { code: string; expiresAt: string; device: ClockerDeviceView; added: boolean };
 const subscribe = () => () => {};
 const needsSetup = (device: ClockerDeviceView) => device.state === 'UNREGISTERED' || device.state === 'PENDING' || device.state === 'EXPIRED';
+
+/** Measure the complete label against the row's action column, even while its shorter label is visible. */
+function SetupCodeLabel({ full, compact }: { full: string; compact: string }) {
+  const fullText = useRef<HTMLSpanElement>(null);
+  const [shortened, setShortened] = useState(false);
+
+  useLayoutEffect(() => {
+    const label = fullText.current;
+    const button = label?.closest('button');
+    const column = button?.parentElement;
+    if (!label || !button || !column) return;
+
+    const measure = () => {
+      const insets = (style: CSSStyleDeclaration) => parseFloat(style.paddingInlineStart) + parseFloat(style.paddingInlineEnd);
+      const style = getComputedStyle(button);
+      const available = column.clientWidth - insets(getComputedStyle(column)) - insets(style)
+        - parseFloat(style.borderInlineStartWidth) - parseFloat(style.borderInlineEndWidth);
+      setShortened(label.getBoundingClientRect().width > available);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(column);
+    observer.observe(label);
+    return () => observer.disconnect();
+  }, [full]);
+
+  return <span className="ck-code-label" data-compact={shortened || undefined}>
+    <span className="ck-code-label__full" ref={fullText}>{full}</span>
+    {shortened && <span>{compact}</span>}
+  </span>;
+}
 
 /** What one tablet's row says: the exception as a chip (the normal state is plain grey words), then what and when.
  * Exported for its tests. The states are the server's: connected (ACTIVE), not set up yet (no code, a code that is still
@@ -33,7 +69,9 @@ export function tabletLine(device: ClockerDeviceView, options: { place?: string;
   const place = options.place ?? t.locationUnavailable;
   if (device.state === 'REVOKED') return { tone: 'grey' as const, chip: null, sub: `${place} · ${t.removed}` };
   if (!options.locationActive) return { tone: 'amber' as const, chip: t.chipLocationInactive, sub: `${place} · ${t.locationOff}` };
-  if (device.state === 'ACTIVE') return { tone: 'grey' as const, chip: null, sub: `${place} · ${t.connected} · ${device.lastSeenAt ? t.lastSeen(when(device.lastSeenAt)) : t.notUsedYet}` };
+  // Clocker UI step 2 (Option A, Jose, Nov 25): a connected tablet's line says how staff sign in on it, in place of
+  // "Connected" (the row has no chip, so it is connected; the hidden count above the list still says it).
+  if (device.state === 'ACTIVE') return { tone: 'grey' as const, chip: null, sub: `${place} · ${device.signInMode === 'NAME_PICKER' ? t.signInPicker : t.signInId} · ${device.lastSeenAt ? t.lastSeen(when(device.lastSeenAt)) : t.notUsedYet}` };
   if (device.state === 'PENDING') return { tone: 'amber' as const, chip: t.chipNotSetUp, sub: `${place} · ${device.enrollmentExpiresAt ? t.codeGoodUntil(when(device.enrollmentExpiresAt)) : t.noCodeYet}` };
   if (device.state === 'EXPIRED') return { tone: 'amber' as const, chip: t.chipCodeExpired, sub: `${place} · ${device.enrollmentExpiresAt ? t.codeExpired(when(device.enrollmentExpiresAt)) : t.codeExpiredPlain}` };
   return { tone: 'amber' as const, chip: t.chipNotSetUp, sub: `${place} · ${t.noCodeYet}` };
@@ -94,6 +132,98 @@ export function ClockerSetupTicket({ name, place, clockerKey, code, expiresAt, t
     </div>
     <p role="status" className="ck-ticket__said">{said}</p>
   </div>;
+}
+
+type SignInMode = ClockerDeviceView['signInMode'];
+export type SignInStatus = { kind: 'idle' } | { kind: 'saving' } | { kind: 'saved'; mode: SignInMode } | { kind: 'failed'; message: string; refresh: boolean };
+/** The form id the sign-in controls belong to: an empty form beside the tablet's options form, so a rename never carries
+ * the sign-in fields and a sign-in save never carries the name. */
+export const signInFormId = (deviceId: string) => `ck-signin-${deviceId}`;
+/** The one request a sign-in change sends: exactly these four fields (the action refuses any other). */
+export function signInModeForm(device: Pick<ClockerDeviceView, 'id' | 'version'>, mode: SignInMode) {
+  const form = new FormData();
+  form.set('operation', 'SET_SIGN_IN_MODE'); form.set('deviceId', device.id); form.set('expectedVersion', String(device.version)); form.set('signInMode', mode);
+  return form;
+}
+
+/** Clocker UI step 2, Option A (Jose, Nov 25, 2026): "How staff sign in" in a tablet's options. Two Inline radio choices
+ * (the step-1 look). Choosing the name picker shows the staff-only warning (amber BCallout) and turns the one teal action
+ * into "Turn on name picker"; going back to Employee ID is a plain Save, with no warning. Only a connected tablet at an
+ * active location can change; any other shows its sign-in read-only with one reason. The answer decides: the returned
+ * tablet (its new version) replaces the old one in the list and in the sheet. A stale or unconfirmed answer locks the
+ * choice behind one neutral title, the server's sentence and Reload (the screen reads `refresh`, never the words). */
+/** One sign-in save: the four fields, the action's answer, and what the screen shows next. A refusal keeps the server's
+ * sentence and whether a reload is needed; a request that never answered is not confirmed (never saved, never failed). */
+export async function saveSignInMode(action: (form: FormData) => Promise<ClockerOwnerResult>, device: ClockerDeviceView, mode: SignInMode)
+  : Promise<{ status: SignInStatus; device?: ClockerDeviceView }> {
+  try {
+    const result = await action(signInModeForm(device, mode));
+    if (!result.ok) return { status: { kind: 'failed', message: result.error, refresh: result.refresh } };
+    return { status: { kind: 'saved', mode: result.device.signInMode }, device: result.device };
+  } catch { return { status: { kind: 'failed', message: CLOCKER_DEVICE_UNCONFIRMED, refresh: true } }; }
+}
+
+/** What the section draws for a given choice and status (exported for its tests). */
+export function ClockerSignInView({ device, eligible, reason, t, lang, choice, status, onPick, onSave, resultRef }: {
+  device: ClockerDeviceView; eligible: boolean; reason?: string; t: ClockerOwnerCopy; lang: ClockerOwnerLang;
+  choice: SignInMode; status: SignInStatus; onPick(mode: SignInMode): void; onSave(): void; resultRef?: RefObject<HTMLDivElement | null>;
+}) {
+  const formId = signInFormId(device.id), saving = status.kind === 'saving', locked = status.kind === 'failed' && status.refresh;
+  const changed = choice !== device.signInMode;
+  const label = (mode: SignInMode) => mode === 'NAME_PICKER' ? t.signInPicker : t.signInId;
+  if (!eligible) return <div className="clk ck-signin" data-readonly="">
+    <p className="ck-signin__legend">{t.signInLegend}</p>
+    <p className="ck-signin__now">{label(device.signInMode)}</p>
+    {reason ? <p className="clk-hint">{reason}</p> : null}
+  </div>;
+  const choiceRow = (mode: SignInMode, line: string) => <label className="clk-choice">
+    <input type="radio" form={formId} name="signInMode" value={mode} checked={choice === mode} onChange={() => onPick(mode)} />
+    <span className="clk-choice__text">{label(mode)}<small>{line}</small></span>
+  </label>;
+  const warn = choice === 'NAME_PICKER' && changed && !locked;
+  return <div className="clk ck-signin">
+    <fieldset disabled={saving || locked} aria-describedby={warn ? `${formId}-warn` : undefined}>
+      <legend className="ck-signin__legend">{t.signInLegend}</legend>
+      {choiceRow('EMPLOYEE_ID', t.signInIdLine)}
+      {choiceRow('NAME_PICKER', t.signInPickerLine)}
+    </fieldset>
+    {warn ? <BCallout tone="amber" icon="check" id={`${formId}-warn`} title={t.signInWarnTitle}>{t.signInWarnBody}</BCallout> : null}
+    <div ref={resultRef} tabIndex={-1} className="clk-result">
+      {status.kind === 'saved' ? <BCallout tone="green" title={t.signInSavedTitle} role="status">{status.mode === 'NAME_PICKER' ? t.signInSavedPicker(device.name) : t.signInSavedId(device.name)}</BCallout> : null}
+      {status.kind === 'failed' ? <BCallout tone="amber" icon="unknown" title={t.signInCheckTitle} role="alert">{clockerDeviceServerText(status.message, lang)}</BCallout> : null}
+    </div>
+    {locked ? <button type="button" className="b-btn b-btn--teal b-btn--full ck-signin__go" onClick={() => window.location.reload()}>{t.signInReload}</button>
+      : changed || saving ? <button type="button" className="b-btn b-btn--teal b-btn--full ck-signin__go" aria-busy={saving || undefined} onClick={onSave}>
+        <BBusyLabel busy={saving} busyLabel={t.saving} indicator="dots">{choice === 'NAME_PICKER' ? t.signInTurnOn : t.signInSave}</BBusyLabel></button> : null}
+  </div>;
+}
+
+/** Clocker UI step 2, Option A (Jose, Nov 25, 2026): "How staff sign in" in a tablet's options. Two Inline radio choices
+ * (the step-1 look). Choosing the name picker shows the staff-only warning (amber BCallout) and turns the one teal action
+ * into "Turn on name picker"; going back to Employee ID is a plain Save, with no warning. Only a connected tablet at an
+ * active location can change; any other shows its sign-in read-only with one reason. The answer decides: the returned
+ * tablet (its new version) replaces the old one in the list and in the sheet. A stale or unconfirmed answer locks the
+ * choice behind one neutral title, the server's sentence and Reload (the screen reads `refresh`, never the words). */
+export function ClockerSignIn({ device, eligible, reason, t, lang, action, onSaved }: {
+  device: ClockerDeviceView; eligible: boolean; reason?: string; t: ClockerOwnerCopy; lang: ClockerOwnerLang;
+  action(form: FormData): Promise<ClockerOwnerResult>; onSaved(device: ClockerDeviceView): void;
+}) {
+  const [choice, setChoice] = useState<SignInMode>(device.signInMode);
+  const [status, setStatus] = useState<SignInStatus>({ kind: 'idle' });
+  const busy = useRef(false);
+  const resultRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (status.kind === 'saved' || status.kind === 'failed') resultRef.current?.focus({ preventScroll: false }); }, [status]);
+  const locked = status.kind === 'failed' && status.refresh;
+  async function save() {
+    if (busy.current || choice === device.signInMode || locked) return;
+    busy.current = true; setStatus({ kind: 'saving' });
+    const next = await saveSignInMode(action, device, choice);
+    busy.current = false;
+    if (next.device) { onSaved(next.device); setChoice(next.device.signInMode); }
+    setStatus(next.status);
+  }
+  const pick = (mode: SignInMode) => { if (status.kind === 'saving' || locked) return; setChoice(mode); if (status.kind !== 'idle') setStatus({ kind: 'idle' }); };
+  return <ClockerSignInView device={device} eligible={eligible} reason={reason} t={t} lang={lang} choice={choice} status={status} onPick={pick} onSave={() => void save()} resultRef={resultRef} />;
 }
 
 /** Clocker tablets (Phase 6). The list of tablets with honest states, one tinted action and one quiet action per row,
@@ -218,6 +348,8 @@ export function ClockerDeviceManager({ initialDevices, locations, timeZone, acti
     : rotateKind === 'replace' ? t.replaceSubmit : t.getCode;
   const rotate = () => { setError(null); setSelection({ operation: 'ROTATE', device: selection!.device }); };
 
+  // Phase 2 (Settings part 2): the row's name is what it shows (its name and line), no aria-label that differs from it;
+  // each action's name starts with its visible words ("Get setup code, Patio tablet").
   // One row per tablet (confirmations B; Jose: "organised"): a 36px lead, the name with its exception as the kit's status
   // label, the facts line, then ONE action in a fixed column (the white button) and the chevron. The row itself opens
   // the tablet's options (Manage): its button stretches over the row, and the action sits above it as its own target.
@@ -225,18 +357,21 @@ export function ClockerDeviceManager({ initialDevices, locations, timeZone, acti
   const row = (item: ClockerDeviceView) => {
     const active = locationActive(item), line = tabletLine(item, { place: place(item.locationId), locationActive: active, timeZone, lang });
     const removedRow = item.state === 'REVOKED';
+    // English flag B3 (Nov 26, 2026): at 768 with 200% text "Get setup code" ran 27px past its button; English now falls
+    // back to "Get code" there, as Spanish falls back to its shorter label.
+    const setupLabel = <SetupCodeLabel full={t.getCode} compact={tabletWords[lang].compactGetCode} />;
     const go = removedRow
       ? <button type="button" className="b-btn b-btn--ghost ck-trow__go" data-clocker-device={item.id} aria-label={t.setUpAgainFor(item.name)} disabled={!hydrated || !active} onClick={event => open({ operation: 'ROTATE', device: item }, event)}>{t.setUpAgain}</button>
       : !active ? null : needsSetup(item)
-        ? <button type="button" className="b-btn b-btn--ghost ck-trow__go" data-clocker-code={item.id} aria-label={item.state === 'UNREGISTERED' ? t.getCodeFor(item.name) : t.newCodeFor(item.name)} disabled={!hydrated} onClick={event => open({ operation: 'ROTATE', device: item }, event)}>{item.state === 'UNREGISTERED' ? t.getCode : t.newCode}</button> : null;
+        ? <button type="button" className="b-btn b-btn--ghost ck-trow__go" data-clocker-code={item.id} aria-label={item.state === 'UNREGISTERED' ? t.getCodeFor(item.name) : t.newCodeFor(item.name)} disabled={!hydrated} onClick={event => open({ operation: 'ROTATE', device: item }, event)}>{item.state === 'UNREGISTERED' ? setupLabel : t.newCode}</button> : null;
     const text = <span className="b-row__tx">
       <span className="b-row__t"><span className="b-row__tt">{item.name}</span>{line.chip ? <BChip tone="amber">{line.chip}</BChip> : null}</span>
       <span className="b-row__s"><BSegsText text={line.sub} /></span>
     </span>;
     const lead = <BIcon tone={line.tone === 'amber' ? 'amber' : item.state === 'ACTIVE' ? 'teal' : 'grey'}><DeviceTabletIcon weight="bold" /></BIcon>;
-    return <li className="b-li" key={item.id}><div className="b-row ck-trow" data-open={removedRow ? undefined : ''} data-act={go ? '' : undefined}>
+    return <li className="b-li" key={item.id}><div className="b-row ck-trow" data-open={removedRow ? undefined : ''} data-act={go ? '' : undefined} data-new-code={lang === 'es' && item.state !== 'UNREGISTERED' && !removedRow && active && needsSetup(item) || undefined}>
       {removedRow ? <div className="ck-trow__main">{lead}{text}</div>
-        : <button type="button" className="ck-trow__main ck-trow__open" data-clocker-device={item.id} aria-label={t.manageFor(item.name)} aria-haspopup="dialog" disabled={!hydrated} onClick={event => open({ operation: 'RENAME', device: item }, event)}>{lead}{text}</button>}
+        : <button type="button" className="ck-trow__main ck-trow__open" data-clocker-device={item.id} aria-haspopup="dialog" disabled={!hydrated} onClick={event => open({ operation: 'RENAME', device: item }, event)}>{lead}{text}</button>}
       <span className="ck-trow__act">{go}</span>
       {removedRow ? <span className="ck-trow__chev" aria-hidden="true" /> : <CaretRightIcon className="b-chev ck-trow__chev" size={16} weight="bold" aria-hidden="true" />}
     </div></li>;
@@ -245,7 +380,9 @@ export function ClockerDeviceManager({ initialDevices, locations, timeZone, acti
   const current = devices.filter(item => item.state !== 'REVOKED');
   const removed = devices.filter(item => item.state === 'REVOKED');
   const canAdd = hydrated && activeLocations.length > 0;
-  return <SettingsFrame className="ck-owner ck-tablets" back={{ href: '/app/settings', label: t.settings }} title={t.tabletsTitle} summary={t.tabletsSub}>
+  // Phase 2 (Settings part 2): the Direction B page frame. The band is the title alone: what the tablets are for and that one
+  // per location works best were lines shown on every visit (density rule 5); the list and its states say the rest.
+  return <SettingsPageB className="ck-owner ck-frame ck-tablets" back={{ href: '/app/settings', label: t.settings }} title={t.tabletsTitle} titleId="clocker-tablets-title">
     <div className="ck-stack">
       <p className="b-sr" role="status">{t.tabletsCount(connected, waiting, revoked)}</p>
       {notice ? <p className="ck-notice" role="status">{notice}</p> : null}
@@ -254,16 +391,25 @@ export function ClockerDeviceManager({ initialDevices, locations, timeZone, acti
       </section> : null}
       {!activeLocations.length ? <BCard label={t.noLocationTitle}><BState kind="paused" title={t.noLocationTitle} line={t.noLocationBody} action={{ label: t.goToLocations, href: '/app/settings/locations' }} /></BCard> : null}
       {current.length ? <BCard id="clocker-tablets" title={t.tabletsCard} count={current.length}>
-        <BList label={t.tabletsList}>{current.map(row)}</BList>
-        <div className="ck-foot"><button type="button" className="b-btn b-btn--teal" data-clocker-add="" disabled={!canAdd} onClick={event => open({ operation: 'REGISTER' }, event)}>{t.addTablet}</button></div>
+        {/* Final fixes S2 (G85): adding is the "+ Add …" row every Settings list ends with (Locations, Positions, Breaks). */}
+        <BList label={t.tabletsList}>{current.map(row)}
+          <li className="b-li"><div className="b-row ck-trow ck-trow--add" data-open="">
+            <button type="button" className="ck-trow__main ck-trow__open" data-clocker-add="" disabled={!canAdd} onClick={event => open({ operation: 'REGISTER' }, event)}>
+              <BIcon tone="teal"><PlusIcon weight="bold" /></BIcon><span className="b-row__tx"><span className="b-row__t"><span className="b-row__tt">{t.addTablet}</span></span></span>
+            </button>
+            <span className="ck-trow__act" /><span className="ck-trow__chev" aria-hidden="true" />
+          </div></li>
+        </BList>
       </BCard> : activeLocations.length ? <BCard label={t.emptyTitle}>
         <BState kind="empty" icon={<DeviceTabletIcon weight="bold" />} title={t.emptyTitle} line={t.emptyBody}>
           <button type="button" className="b-btn b-btn--teal" data-clocker-add="" disabled={!canAdd} onClick={event => open({ operation: 'REGISTER' }, event)}>{t.addFirstTablet}</button>
         </BState>
       </BCard> : null}
       {removed.length ? <BCard id="clocker-removed" title={t.removedCard} count={removed.length}><BList label={t.removedList}>{removed.map(row)}</BList></BCard> : null}
-      {current.length ? <BNote>{t.tabletsNote}</BNote> : null}
     </div>
+    {/* The sheet keeps the Settings form styles it was built with (fields, the busy label swap), which are scoped to the
+      Settings frame's class; the host draws no box of its own. */}
+    <div className="wc-page ck-sheethost" style={{ display: 'contents' }}>
     <QuietSheet open={!!selection} onClose={close} labelledBy="clocker-dialog-title">
       {selection ? <form ref={sheetForm} noValidate onSubmit={submit} key={`${selection.operation}-${selection.device?.id ?? 'new'}`} aria-busy={pending} aria-describedby="clocker-dialog-text" className={`c-sheet c-tablet-sheet ck-sheet${selection.operation === 'REVOKE' ? ' ck-confirm' : ''}`} {...handlers}>
         {/* A tablet's options: its name centred, Done on the right (a changed name saves). A confirm (add, new code,
@@ -278,6 +424,7 @@ export function ClockerDeviceManager({ initialDevices, locations, timeZone, acti
         </div>
         {selection.operation === 'REGISTER' ? <p className="ck-step ck-step--sheet">{t.addStep}</p> : null}
         <p className="c-tablet-sheet__text" id="clocker-dialog-text">{body}</p>
+        {selection.operation === 'ROTATE' && rotateKind === 'replace' ? <p className="c-tablet-sheet__text ck-sheet__signin">{t.replaceSignIn}</p> : null}
         <fieldset disabled={pending || Boolean(error?.refresh)} className="wc-fieldset c-tablet-sheet__fields">
           <FieldErrors errors={errors}>
             {selection.operation === 'REGISTER' || options ? <div className="wc-fields">
@@ -290,6 +437,10 @@ export function ClockerDeviceManager({ initialDevices, locations, timeZone, acti
             </div> : null}
           </FieldErrors>
         </fieldset>
+        {options && device && device.state !== 'REVOKED' ? <ClockerSignIn key={device.id} device={device} t={t} lang={lang} action={action}
+          eligible={device.state === 'ACTIVE' && locationActive(device)}
+          reason={needsSetup(device) ? t.signInNotSetUp : !locationActive(device) ? t.signInLocationOff : undefined}
+          onSaved={saved => { setDevices(current => current.map(item => item.id === saved.id ? saved : item)); setSelection(current => current?.device?.id === saved.id ? { ...current, device: saved } : current); }} /> : null}
         {error ? <div ref={errorBox} role="alert" tabIndex={-1} className="ck-alert" data-tone={error.refresh ? 'amber' : 'red'}>
           {error.refresh ? <QuestionIcon size={18} weight="bold" aria-hidden="true" /> : <WarningCircleIcon size={18} weight="bold" aria-hidden="true" />}
           <span><b>{error.refresh ? t.notConfirmedTitle : t.notSavedTitle}</b>{error.refresh ? t.notConfirmedBody : error.message}</span>
@@ -309,14 +460,16 @@ export function ClockerDeviceManager({ initialDevices, locations, timeZone, acti
             onClick={() => { setError(null); setSelection({ operation: 'REVOKE', device }); }}>{t.removeTablet}</button><p className="ck-sheet__help">{t.pauseNote}</p></> : null}
         </div>
       </form> : null}
+      {selection && options && device ? <form id={signInFormId(device.id)} className="ck-signin-form" noValidate onSubmit={event => event.preventDefault()} /> : null}
     </QuietSheet>
-  </SettingsFrame>;
+    </div>
+  </SettingsPageB>;
 }
 
 /** The page when the tablets could not be read: the band, one state card, one retry. */
 export function ClockerDevicesUnavailable({ lang = 'en' }: { lang?: ClockerOwnerLang }) {
   const t = clockerOwnerCopy[lang];
-  return <SettingsFrame className="ck-owner ck-tablets" back={{ href: '/app/settings', label: t.settings }} title={t.tabletsTitle}>
+  return <SettingsPageB className="ck-owner ck-frame ck-tablets" back={{ href: '/app/settings', label: t.settings }} title={t.tabletsTitle} titleId="clocker-tablets-title">
     <div className="ck-stack"><BCard label={t.loadFailedTitle}>
       <BState kind="failed" alert title={t.loadFailedTitle} line={t.loadFailedBody}>
         {/* A retry after a failed server read reloads the whole document so every read runs again, with or without JavaScript. */}
@@ -324,5 +477,5 @@ export function ClockerDevicesUnavailable({ lang = 'en' }: { lang?: ClockerOwner
         <a className="b-btn b-btn--teal" href="/app/settings/clocker">{t.tryAgain}</a>
       </BState>
     </BCard></div>
-  </SettingsFrame>;
+  </SettingsPageB>;
 }

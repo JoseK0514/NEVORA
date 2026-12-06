@@ -9,13 +9,13 @@ import { getWorkspace, workspaceReadGuard } from '../data/workspaces';
 import { parsePeriod, type Period } from './project';
 import type { TimecardActionCapture } from '../action-center/canonical-source';
 import { assembleCompleteReadPages } from '../complete-read-pages';
-import { parseTimecardsResponse, TIMECARD_READ_PAGE_SIZE, type TimecardsResult } from './read-model';
+import { parseTimecardsResponse, TIMECARD_HISTORY_PAGE_SIZE, TIMECARD_READ_PAGE_SIZE, type TimecardsResult } from './read-model';
 export type { TimecardsResult } from './read-model';
 
 export type TimecardCommand = Period & { operationId:string;employeeId:string;expectedRevision:number;
   expectedSourceHash:string;action:'APPROVE'|'FINALIZE'|'REOPEN';note?:string };
 export type TimecardMutation = { status:'approved'|'finalized'|'reopened';operationId:string;revision:number } |
-  {status:'blocked';reason:'self_review'|'unresolved_time'|'approval_required'|'period_state'|'overlapping_period'|'payroll_approved'} |
+  {status:'blocked';reason:'self_review'|'unresolved_time'|'missing_shift_disposition'|'approval_required'|'period_state'|'overlapping_period'|'payroll_approved'} |
   {status:'conflict'|'unavailable'} | {status:'outcome-unknown';operationId:string};
 const object = (v:unknown):v is Record<string,unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const uuid = (v:unknown):v is string => typeof v==='string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
@@ -109,10 +109,20 @@ SELECT s.page_index,jsonb_agg(jsonb_build_object(
   'history',COALESCE((SELECT jsonb_agg(jsonb_build_object('operationId',h.operation_id,'revision',h.revision,
     'action',h.action,'occurredAt',h.occurred_at::text,'actorName',trim(a.first_name||' '||a.last_name),
     'note',h.note,'sourceHash',h.source_hash,'snapshot',h.snapshot) ORDER BY h.revision DESC)
-    FROM timecard_revisions h JOIN employees a ON a.id=h.actor_employee_id
-    WHERE h.workspace_id=$1 AND h.employee_id=s.id AND h.start_date=$4::date AND h.end_date=$5::date),'[]'::jsonb)
+    FROM (SELECT * FROM timecard_revisions WHERE workspace_id=$1 AND employee_id=s.id
+      AND start_date=$4::date AND end_date=$5::date ORDER BY revision DESC LIMIT ${TIMECARD_HISTORY_PAGE_SIZE}) h
+    JOIN employees a ON a.id=h.actor_employee_id),'[]'::jsonb),
+  'historyPaging',jsonb_build_object('total',COALESCE(s.revision,0),'nextBeforeRevision',
+    CASE WHEN s.revision>${TIMECARD_HISTORY_PAGE_SIZE} THEN s.revision-${TIMECARD_HISTORY_PAGE_SIZE}+1 ELSE NULL END)
 ) ORDER BY s.id) AS cards${includeInternalCapture ? `,
-jsonb_agg(jsonb_build_object('employeeId',s.id,'source',s.current_source,'sourceHash',md5(s.current_source::text),'correctionFootprint',${timecardCorrectionCaptureSql}) ORDER BY s.id) AS "internalCurrentSources"` : ''}
+jsonb_agg(jsonb_build_object('employeeId',s.id,'source',s.current_source,'sourceHash',md5(s.current_source::text),'correctionFootprint',${timecardCorrectionCaptureSql},'historyArchive',COALESCE((SELECT jsonb_agg(jsonb_build_object(
+  'revision',h.revision,'occurredAt',h.occurred_at::text,
+  'correctionIds',COALESCE((SELECT jsonb_agg(c->>'id') FROM jsonb_array_elements(h.snapshot->'corrections') c),'[]'::jsonb),
+  'locationIds',COALESCE((SELECT jsonb_agg(l.id) FROM (
+    SELECT e->>'locationId' AS id FROM jsonb_array_elements(h.snapshot->'entries') e
+    UNION SELECT o->>'locationId' FROM jsonb_array_elements(COALESCE(h.snapshot->'shiftOutcomes','[]'::jsonb)||COALESCE(h.snapshot->'resolvedShiftOutcomes','[]'::jsonb)) o
+  ) l),'[]'::jsonb)) ORDER BY h.revision DESC) FROM timecard_revisions h
+  WHERE h.workspace_id=$1 AND h.employee_id=s.id AND h.start_date=$4::date AND h.end_date=$5::date),'[]'::jsonb)) ORDER BY s.id) AS "internalCurrentSources"` : ''}
 FROM sources s GROUP BY s.page_index
 )
 SELECT o.at::text AS "observedAt",(SELECT count(*)::integer FROM scope) AS "totalRows",
@@ -120,6 +130,26 @@ SELECT o.at::text AS "observedAt",(SELECT count(*)::integer FROM scope) AS "tota
   COALESCE(p."internalCurrentSources",'[]'::jsonb) AS "internalCurrentSources"` : ''}
 FROM observed o LEFT JOIN pages p ON true ORDER BY p.page_index`;
 export const timecardReadSql=timecardReadSqlFor();
+
+// The selected period can be empty even after a solo Owner has recorded time.
+// This Owner-only fact comes from the same authorized transaction as the cards.
+const timeClockSetupSql = `SELECT CASE WHEN EXISTS(SELECT 1 FROM employees WHERE id=$2 AND role='OWNER') AND NOT EXISTS(
+    SELECT 1 FROM employees e JOIN locations l ON l.id=e.primary_location_id
+    WHERE l.workspace_id=$1 AND e.id<>$2
+  ) THEN NOT EXISTS(
+    SELECT 1 FROM time_entries t JOIN locations l ON l.id=t.location_id
+    WHERE l.workspace_id=$1 AND t.employee_id=$2
+  ) AND NOT EXISTS(
+    SELECT 1 FROM time_correction_adjustments a
+    WHERE a.workspace_id=$1 AND a.employee_id=$2 AND a.kind='MISSING_ENTRY'
+  ) AND NOT EXISTS(
+    SELECT 1 FROM timecard_revisions r
+    WHERE r.workspace_id=$1 AND r.employee_id=$2 AND r.snapshot->'entries'->0 IS NOT NULL
+  ) AND NOT EXISTS(
+    SELECT 1 FROM clocker_devices d JOIN locations l ON l.id=d.location_id
+    WHERE l.workspace_id=$1 AND d.enrolled_at IS NOT NULL
+  ) ELSE false END AS "timeClockSetupNeeded"`;
+
 
 async function readTimecardsCore(proof:SessionMutationProof,requested:Period,executor:SqlExecutor=neonNotificationExecutor(),capture?: (value: TimecardActionCapture) => void):Promise<TimecardsResult> {
   try{assertManagementProof(proof,proof?.employee?.id);}catch{return {state:'unavailable',reason:'access_denied'};}
@@ -131,11 +161,15 @@ async function readTimecardsCore(proof:SessionMutationProof,requested:Period,exe
       {text:'SELECT e.id FROM employees e JOIN locations l ON l.id=e.primary_location_id WHERE l.workspace_id=$1 AND ($2::boolean OR e.id=$3) ORDER BY e.id FOR SHARE OF e',values:[workspace.id,manager(proof),proof.employee.id]},
       ...managementSessionStatements(proof,proof.employee.id,readRoles),
     ];
+    const readSetup=proof.employee.role==='OWNER'&&!capture;
     const results=await executor.transaction([...guards,{text:capture ? timecardReadSqlFor(true) : timecardReadSql,values:[workspace.id,manager(proof),proof.employee.id,period.startDate,period.endDate]},
+      ...(readSetup?[{text:timeClockSetupSql,values:[workspace.id,proof.employee.id]}]:[]),
       ...managementSessionStatements(proof,proof.employee.id,readRoles)]);
     const pages=results[guards.length];
     const complete=assembleCompleteReadPages(pages,'cards',TIMECARD_READ_PAGE_SIZE);
+    const setup=readSetup?results[guards.length+1]?.[0]:undefined;
     const result=parseTimecardsResponse({observedAt:complete.observedAt,cards:complete.rows,
+      ...(object(setup)&&setup.timeClockSetupNeeded===true?{timeClockSetupNeeded:true}:{}),
       ...(complete.rows.length>TIMECARD_READ_PAGE_SIZE?{paging:complete.paging}:{})},period);
     if(!manager(proof)&&result.cards.some(c=>c.card.employeeId!==proof.employee.id))throw new Error('Incorrect scope');
     const authority=await executor.query<{remaining:number}>({text:`SELECT floor(LEAST(45000,EXTRACT(epoch FROM(s.expires_at-clock_timestamp()))*1000))::integer AS remaining
@@ -155,22 +189,23 @@ async function readTimecardsCore(proof:SessionMutationProof,requested:Period,exe
     const message=error instanceof Error?error.message:'';
     const code=object(error)?String(error.code):'';
     if(!/SOURCE_LIMIT|source limit|Timecards expired/.test(message))reportHandledServerError(error,'/app/timecards/read');
+    const dateConflict=message.match(/CALENDAR_DATE_RECONCILIATION_REQUIRED:(\d{4}-\d{2}-\d{2})/);
+    if(dateConflict)return {state:'unavailable',reason:'calendar_date_reconciliation',affectedDate:dateConflict[1]};
+    const reconciliation=message.match(/CALENDAR_RECONCILIATION_REQUIRED:(\d{4}-\d{2}-\d{2}):(\d{4}-\d{2}-\d{2})/);
+    if(reconciliation)return {state:'unavailable',reason:'calendar_reconciliation',reviewedPeriod:{startDate:reconciliation[1],endDate:reconciliation[2]}};
     return {state:'unavailable',reason:/SOURCE_LIMIT|source limit/.test(message)?'source_limit':['42P01','42883'].includes(code)?'schema_missing':'read_failed'};
   }
 }
 
-/** Reopening hours that an approved payroll already paid would leave the run, YTD and published pay statements on
- * the old hours with nothing flagging it. While the latest payroll run for an overlapping period is APPROVED and pays
- * this person, reopen is refused; starting a payroll correction for that period (which recalculates from current
- * hours until it's approved) lifts the block. Runs list people in rows (provider import) or nativeCalculation. */
+/** Each immutable approved revision protects its own employees and dates. A
+ * correction run has its own evidence and supplies no timecard reopen authority. */
 export function payrollApprovedGuard(workspaceId:string,employeeId:string,startDate:string,endDate:string,operationId:string,actorId:string){
   // Existing operations go to the immutable SQL receipt authority, which checks
   // actor/workspace/command hash before replay or conflict. Current access guards
   // still surround this transaction; only new writes face the paid-hours veto.
   return {text:`SELECT (CASE WHEN NOT EXISTS(SELECT 1 FROM timecard_revisions WHERE operation_id=$5::uuid AND workspace_id=$1 AND actor_employee_id=$6)
-    AND EXISTS(SELECT 1 FROM payroll_runs r JOIN payroll_runs_current c ON c.workspace_id=r.workspace_id AND c.run_id=r.id
+    AND EXISTS(SELECT 1 FROM payroll_runs r JOIN payroll_run_revisions c ON c.workspace_id=r.workspace_id AND c.run_id=r.id
     WHERE r.workspace_id=$1 AND r.start_date<=$4::date AND r.end_date>=$3::date AND c.payload->>'status'='APPROVED'
-     AND NOT EXISTS(SELECT 1 FROM payroll_runs child WHERE child.workspace_id=r.workspace_id AND child.correction_of=r.id)
      AND (EXISTS(SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(c.payload->'rows')='array' THEN c.payload->'rows' ELSE '[]'::jsonb END) x WHERE x->>'employeeId'=$2)
       OR EXISTS(SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(c.payload->'nativeCalculation'->'employees')='array' THEN c.payload->'nativeCalculation'->'employees' ELSE '[]'::jsonb END) x WHERE x->>'employeeId'=$2)))
     THEN 'nevora_timecard_PAYROLL_APPROVED' ELSE '1' END)::integer`,values:[workspaceId,employeeId,startDate,endDate,operationId,actorId]};
@@ -192,6 +227,17 @@ export async function mutateTimecard(proof:SessionMutationProof,input:unknown,ex
   try{const access=await assertOperationalAccess(proof,{kind:'COMPANY'},executor);workspace=access.workspace;authority=access.authority;}catch(error){if(!isManagementAuthorizationError(error)&&!isOperationalAuthorizationError(error))reportHandledServerError(error,'/app/timecards/command');return {status:'unavailable'};}
   const actor=proof.employee.id;
   const statements=[...workspaceReadGuard(workspace),
+    // Publication takes these locks exclusively before employee locks. Include
+    // the week of a prior-day assignment that crosses the period boundary.
+    ...(command.action==='REOPEN'?[]:[{text:`WITH weeks AS (
+      SELECT day::date AS week FROM generate_series(date_trunc('week',($1::date-1)::timestamp),
+        date_trunc('week',$2::date::timestamp),interval '7 days') AS boundaries(day)
+      UNION SELECT r.week_start FROM schedule_publication_revision_shifts sh JOIN schedule_publication_revisions r ON r.id=sh.revision_id
+      WHERE sh.employee_id=$3 AND sh.date BETWEEN $1::date-1 AND $2::date
+      UNION SELECT s.week_start FROM shifts sh JOIN schedules s ON s.id=sh.schedule_id AND s.status='PUBLISHED'
+      WHERE sh.employee_id=$3 AND sh.date BETWEEN $1::date-1 AND $2::date
+      ) SELECT pg_advisory_xact_lock_shared(hashtextextended('schedule-week:'||week::text,0)) FROM weeks ORDER BY week`,
+      values:[command.startDate,command.endDate,command.employeeId]}]),
     {text:'SELECT id FROM employees WHERE id=ANY($1::text[]) ORDER BY id FOR UPDATE',values:[[...new Set([actor,command.employeeId])].sort()]},
     ...operationalScopeStatements(proof,workspace,{kind:'COMPANY'},authority),
     ...(command.action==='REOPEN'?[payrollApprovedGuard(workspace.id,command.employeeId,command.startDate,command.endDate,command.operationId,actor)]:[]),
@@ -211,7 +257,7 @@ export async function mutateTimecard(proof:SessionMutationProof,input:unknown,ex
       if(isManagementAuthorizationError(error)||isOperationalAuthorizationError(error))return {status:'unavailable'};
       const message=error instanceof Error?error.message:'';const code=object(error)?String(error.code??''):'';
       if(/nevora_timecard_CONFLICT/.test(message)||code==='23505')return {status:'conflict'};
-      const reasons=[['SELF_REVIEW','self_review'],['UNRESOLVED','unresolved_time'],['APPROVAL_REQUIRED','approval_required'],['PAYROLL_APPROVED','payroll_approved'],['STATE','period_state'],['OVERLAPPING_PERIOD','overlapping_period']] as const;
+      const reasons=[['SELF_REVIEW','self_review'],['UNRESOLVED','unresolved_time'],['MISSING_SHIFT_DISPOSITION','missing_shift_disposition'],['APPROVAL_REQUIRED','approval_required'],['PAYROLL_APPROVED','payroll_approved'],['STATE','period_state'],['OVERLAPPING_PERIOD','overlapping_period']] as const;
       for(const [pattern,reason] of reasons)if(message.includes('nevora_timecard_'+pattern))return {status:'blocked',reason};
       if(['40001','40P01','55P03'].includes(code)){if(attempt<2)continue;return {status:'conflict'};}
       if(/AUTH_REQUIRED|SOURCE_LIMIT|INVALID/.test(message)||['23503','23514'].includes(code))return {status:'unavailable'};

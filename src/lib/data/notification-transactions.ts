@@ -5,6 +5,8 @@ import {assertOperationalAccess,operationalScopeStatements,OperationalAuthorizat
 import type {OperationalFootprint} from '../company-access/model';
 import { currentCalloutReleaseSql } from './shift-change-release';
 import type { AssignmentOrigin } from '../domain';
+import { PublicationLocationMoveError } from '../scheduling/pending-changes';
+import { OpenShiftOwnerConfirmationError } from '../scheduling/open-shifts';
 import type { GenerationClaims } from '../scheduling/generation-claims';
 import { workspaceReadGuard } from './workspaces';
 import type { NotificationConfig } from '../notifications/types';
@@ -13,6 +15,7 @@ import { randomUUID } from 'node:crypto';
 import { assignmentCapabilityIssues, workspaceLocationAvailable } from '../scheduling/capabilities';
 import { schedulingIssueMessage } from '../scheduling/validate-shift';
 import { shiftBoundaryInstants } from '../business-time';
+import { addDays } from '../date-utils';
 import type { Position, Workspace, Location } from '../domain';
 import type { ScheduleStatus } from '../domain';
 import type { PublicationRevision } from './publication-revisions';
@@ -24,10 +27,11 @@ import { buildNotificationIntents } from '../notifications/recipients';
 import { loadWorkspaceNotificationConfig } from '../notifications/config';
 import { notificationIntentStatements } from './notifications';
 import type { SessionMutationProof } from '../shift-changes/types';
-import { assertManagementProof, managementSessionStatements } from './management-session';
+import { assertManagementProof, managementSessionCheck, managementSessionStatements } from './management-session';
 import { generationSourceSql, generationMutationGuards, type GenerationSource } from './generation-guards';
-import { ManualAssignmentConflictError, validateManualAssignments } from './manual-assignment-validation';
-import {validatePublicationRestrictions} from './publication-restrictions';
+import { ManualAssignmentConflictError, validateManualAssignments, type ManualAssignmentReview } from './manual-assignment-validation';
+import {publicationCommitmentGuard, validatePublicationRestrictions} from './publication-restrictions';
+import { sourceTableLock } from './source-table-lock';
 import { assertCoverageRepairReview } from './coverage-repair.server';
 import { CoverageRepairConflictError } from '../scheduling/coverage-repair';
 import type { EmployeePublicationProjection, RecipientAccess, ScheduleSourceSnapshot } from '../notifications/types';
@@ -43,6 +47,7 @@ export type GuardedShift = PublishedShiftSnapshot & {
     generatedClaims?: GenerationClaims | null;
     hasCalloutHistory?: boolean;
     hasPublicationHistory?: boolean;
+    requiresOwnerConfirmation?: boolean;
     positionId?: string | null;
     sourceShiftId: string;
     scheduleId: string;
@@ -83,6 +88,7 @@ export type WeekMutationBatch = {
     revisionSourceId?: string;
     affectedLocationId?: string;
     publicationLocationId?: string;
+    strictPublicationLocation?: boolean;
     /** Publish changes (Jose, 2026-10-29): manual edits to a published week write
      * the live rows plus held-edit history only. No revision, calendar capture,
      * supersede or notification until the Owner taps Publish changes. Draft-only
@@ -100,7 +106,16 @@ type WeekProjection = { latest?: GuardedWeekState['revisions'][number]; previous
 function weekProjection(state: GuardedWeekState, batch: WeekMutationBatch, week: string, ownerPublication = false): WeekProjection {
     const latest = state.revisions.filter(r => r.weekStart === week).at(-1);
     const previous = latest?.shifts ?? [];
+    const pendingOwnerIds = new Set(batch.afterShifts
+        .filter(shift => shift.weekStart === week && shift.requiresOwnerConfirmation && !shift.hasPublicationHistory)
+        .map(shift => shift.sourceShiftId));
     const live = publishedShifts(batch.afterSchedules, batch.afterShifts, week);
+    if (!ownerPublication && batch.publishWeekStarts?.includes(week) && live.some(shift =>
+        shift.sourceShiftId && pendingOwnerIds.has(shift.sourceShiftId) &&
+        (!batch.publicationLocationId || shift.locationId === batch.publicationLocationId))) {
+        throw new OpenShiftOwnerConfirmationError();
+    }
+    const visible = ownerPublication ? live : live.filter(shift => !shift.sourceShiftId || !pendingOwnerIds.has(shift.sourceShiftId));
     if (batch.publishWeekStarts?.includes(week) && batch.publicationLocationId) {
         const locationId = batch.publicationLocationId;
         const captured = new Map(previous.map(shift => [shift.sourceShiftId, shift]));
@@ -109,7 +124,8 @@ function weekProjection(state: GuardedWeekState, batch: WeekMutationBatch, week:
             return shift.weekStart === week && before && before.locationId !== shift.locationId &&
                 (before.locationId === locationId || shift.locationId === locationId);
         }).map(shift => shift.sourceShiftId));
-        const liveIds = new Set(live.map(shift => shift.sourceShiftId));
+        const liveIds = new Set(visible.map(shift => shift.sourceShiftId));
+        if (movedShiftIds.size && batch.strictPublicationLocation) throw new PublicationLocationMoveError();
         // An Owner publishes both ends of a move together. When the destination
         // is a draft, publishing that location makes its replacement available.
         if ((movedShiftIds.size && (!ownerPublication || [...movedShiftIds].some(id => !liveIds.has(id)))) ||
@@ -118,15 +134,23 @@ function weekProjection(state: GuardedWeekState, batch: WeekMutationBatch, week:
         }
         const current = [
             ...previous.filter(shift => shift.locationId !== locationId && (!shift.sourceShiftId || !movedShiftIds.has(shift.sourceShiftId))),
-            ...live.filter(shift => shift.locationId === locationId || (shift.sourceShiftId && movedShiftIds.has(shift.sourceShiftId))).map(shift => {
+            ...visible.filter(shift => shift.locationId === locationId || (shift.sourceShiftId && movedShiftIds.has(shift.sourceShiftId))).map(shift => {
                 const before = captured.get(shift.sourceShiftId);
                 return before && canonicalKey(before) === canonicalKey(shift) ? before : shift;
             }),
         ];
         return { latest, previous, current, mode: 'PATCH', movedShiftIds };
     }
-    if (!latest || batch.publishWeekStarts?.includes(week)) return { latest, previous, current: live, mode: 'SNAPSHOT' };
-    return { latest, previous, current: patchPublishedProjection(previous, publishedShifts(state.schedules, state.shifts, week), live), mode: 'PATCH' };
+    if (batch.publishWeekStarts?.includes(week)) {
+        const afterById = new Map(batch.afterShifts.filter(shift => shift.weekStart === week).map(shift => [shift.sourceShiftId, shift]));
+        const liveIds = new Set(live.map(shift => shift.sourceShiftId));
+        if (previous.some(before => {
+            const after = before.sourceShiftId ? afterById.get(before.sourceShiftId) : undefined;
+            return after && after.locationId !== before.locationId && !liveIds.has(after.sourceShiftId);
+        })) throw new PublicationLocationMoveError();
+    }
+    if (!latest || batch.publishWeekStarts?.includes(week)) return { latest, previous, current: visible, mode: 'SNAPSHOT' };
+    return { latest, previous, current: patchPublishedProjection(previous, publishedShifts(state.schedules, state.shifts, week), visible), mode: 'PATCH' };
 }
 const identity = (s: PublishedShiftSnapshot) => s.sourceShiftId ?? null;
 const canonicalKey = (s: PublishedShiftSnapshot | undefined) => s ? JSON.stringify(canonicalShifts([s])[0]) : null;
@@ -148,7 +172,10 @@ export function patchPublishedProjection(latest: readonly PublishedShiftSnapshot
 export function pendingPublicationChanges(state: Pick<GuardedWeekState, 'schedules' | 'shifts' | 'revisions'>, week: string) {
     const latest = state.revisions.filter(r => r.weekStart === week).at(-1);
     const previous = latest?.shifts ?? [];
-    const current = publishedShifts(state.schedules, state.shifts, week);
+    const previousLocations = new Map(previous.map(shift => [shift.sourceShiftId, shift.locationId]));
+    const draftIds = new Set(state.schedules.filter(schedule => schedule.weekStart === week && schedule.status === 'DRAFT').map(schedule => schedule.id));
+    const current = [...publishedShifts(state.schedules, state.shifts, week), ...state.shifts.filter(shift =>
+        draftIds.has(shift.scheduleId) && previousLocations.has(shift.sourceShiftId) && previousLocations.get(shift.sourceShiftId) !== shift.locationId)];
     const key = (s: PublishedShiftSnapshot) => identity(s) ?? `fallback:${s.locationId}:${s.employeeId}:${s.date}:${s.startTime}:${s.endTime}`;
     const beforeMap = new Map(previous.map(s => [key(s), s] as const)), afterMap = new Map(current.map(s => [key(s), s] as const));
     const changes = [...new Set([...beforeMap.keys(), ...afterMap.keys()])].sort()
@@ -232,6 +259,7 @@ const currentShiftsSql = (weeks="$1") => `SELECT sh.id AS "sourceShiftId", sh.sc
   s.week_start::text AS "weekStart", s.location_id AS "locationId", sh.employee_id AS "employeeId",
   sh.date::text AS date, left(sh.start_time::text,5) AS "startTime", left(sh.end_time::text,5) AS "endTime",
   sh.assignment_origin AS "assignmentOrigin", sh.generated_claims AS "generatedClaims",
+  sh.requires_owner_confirmation AS "requiresOwnerConfirmation",
   EXISTS (SELECT 1 FROM shift_callouts c WHERE c.shift_id=sh.id) AS "hasCalloutHistory",
   EXISTS (SELECT 1 FROM schedule_publication_revision_shifts r WHERE r.source_shift_id=sh.id) AS "hasPublicationHistory",
   sh.position_id AS "positionId", NULLIF(sh.notes,'') AS notes, sh.is_designated_lead AS "isDesignatedLead",
@@ -355,6 +383,7 @@ export async function commitPublishedWeekChange(input: ManagementWeekAuthority &
     actorEmployeeId: string;
     sourceId?: string;
     coverageRepairReview?: string;
+    reviewManualAssignment?:ManualAssignmentReview;
     build: (snapshot: GuardedWeekState, config: NotificationConfig) => WeekMutationBatch;
 }, executor: SqlExecutor = neonNotificationExecutor()): Promise<WeekMutationResult> {
     if (input.sourceType === 'MANAGER_MUTATION' || input.sourceType === 'PUBLISH') assertManagementProof(input.proof, input.actorEmployeeId);
@@ -402,6 +431,14 @@ export async function commitPublishedWeekChange(input: ManagementWeekAuthority &
         }
         catch (error) {
             const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
+            if (code === '22P02' && error instanceof Error) {
+                if (error.message.includes('schedule_publication_overlap')) {
+                    throw new ManualAssignmentConflictError('SHIFT_OVERLAP', schedulingIssueMessage('SHIFT_OVERLAP'));
+                }
+                if (error.message.includes('schedule_publication_approved_leave')) {
+                    throw new ManualAssignmentConflictError('APPROVED_TIME_OFF', schedulingIssueMessage('APPROVED_TIME_OFF'));
+                }
+            }
             const conflict = code === '22P02' && error instanceof Error && /schedule_week_version_conflict|generation_source_conflict/.test(error.message);
             if (input.coverageRepairReview !== undefined && (conflict || code === '40001' || code === '40P01' || code === '55P03' || code === '57014'))
                 throw new CoverageRepairConflictError();
@@ -416,6 +453,7 @@ export type PublishedChangePlanInput = ManagementWeekAuthority & {
     weekStarts: readonly string[]; actorEmployeeId: string; sourceId?: string;
     suppressPublicationEventEmployeeIds?:readonly string[]; revisionWeekStarts?:readonly string[]; state: GuardedWeekState; batch: WeekMutationBatch; config: NotificationConfig; observedAt: string;
     schedulingSource?: GenerationSource;
+    reviewManualAssignment?:ManualAssignmentReview;
     coverageRepairReview?: string;
     publicationAuthority?: string;
 };
@@ -446,10 +484,22 @@ export function preparePublishedWeekChange(input: PublishedChangePlanInput): Pre
         // with its last immutable publication, as well as live before/after edits.
         // Unchanged captured history and request-status-only writes stay intact.
         const newlyPublished = new Set<string>();
+        const projected: PublishedShiftSnapshot[] = [];
         if (!batch.deferPublication) for (const week of weeks) {
-            if (input.revisionWeekStarts && !input.revisionWeekStarts.includes(week)) continue;
+            if (input.revisionWeekStarts && !input.revisionWeekStarts.includes(week)) {
+                projected.push(...(state.revisions.filter(r => r.weekStart === week).at(-1)?.shifts ?? []));
+                continue;
+            }
             const {previous,current} = weekProjection(state,batch,week,ownerPublication);
-            for (const next of current) if (next.sourceShiftId && assignmentDiffers(previous.find(s=>s.sourceShiftId===next.sourceShiftId),next)) newlyPublished.add(next.sourceShiftId);
+            projected.push(...current);
+            const before = new Map(previous.map(shift => [shift.sourceShiftId, shift]));
+            for (const next of current) {
+                const prior = before.get(next.sourceShiftId);
+                if (next.sourceShiftId && (assignmentDiffers(prior,next) ||
+                    input.sourceType === 'PUBLISH' && prior?.isCalloutApproved && !next.isCalloutApproved)) {
+                    newlyPublished.add(next.sourceShiftId);
+                }
+            }
         }
         validatePublicationRestrictions(state,batch,newlyPublished);
         const assignments = batch.afterShifts.filter(next => {
@@ -469,7 +519,7 @@ export function preparePublishedWeekChange(input: PublishedChangePlanInput): Pre
             shiftBoundaryInstants(shift,facts.workspace.timeZone);
         }
         const validateManual = input.sourceType === 'MANAGER_MUTATION' && assignments.length > 0;
-        if (validateManual) validateManualAssignments(input.schedulingSource, assignments);
+        if (validateManual) validateManualAssignments(input.schedulingSource, assignments,input.reviewManualAssignment);
         const relevantIds = [...new Set([input.actorEmployeeId, ...state.shifts.map(s => s.employeeId), ...batch.afterShifts.map(s => s.employeeId), ...(batch.recipientEmployeeIds ?? [])])].sort();
         const newSchedules=batch.afterSchedules.filter(s=>!state.schedules.some(before=>before.id===s.id));
         for (const schedule of newSchedules) {
@@ -481,6 +531,8 @@ export function preparePublishedWeekChange(input: PublishedChangePlanInput): Pre
         }
         const locationIds=[...new Set([...assignments.map(s=>s.locationId),...newSchedules.map(s=>s.locationId)])].sort();
         const positionIds=[...new Set(assignments.flatMap(s=>s.positionId?[s.positionId]:[]))].sort();
+        const checkPublication = input.sourceType === 'PUBLISH' && newlyPublished.size > 0;
+        const adjacentWeeks = checkPublication ? [...new Set(weeks.flatMap(week => [addDays(week,-7),addDays(week,7)]))].filter(week => !weeks.includes(week)) : [];
         const guards: SqlStatement[] = validateManual ? [
             // Established global protocol FIRST: never upgrade workspace SHARE
             // after taking week/employee locks. It pins the complete dated ledger,
@@ -489,7 +541,7 @@ export function preparePublishedWeekChange(input: PublishedChangePlanInput): Pre
             ...managementSessionStatements(input.proof!, input.actorEmployeeId),
         ] : [
             ...workspaceReadGuard(config.workspace!),
-            ...scheduleWeekLockStatements(weeks),
+            ...scheduleWeekLockStatements([...weeks,...adjacentWeeks]),
             // Compatible SHARE locks allow publications on unrelated weeks concurrently.
             // Existing employee creation inserts employees before eligibility; it cannot
             // reference an uncommitted new employee from an existing schedule shift.
@@ -503,6 +555,7 @@ export function preparePublishedWeekChange(input: PublishedChangePlanInput): Pre
             {
                 text: 'LOCK TABLE employee_location_eligibility IN SHARE MODE', values: []
             },
+            ...(checkPublication ? [sourceTableLock(['time_off_requests'],'SHARE')] : []),
             ...((input.sourceType === 'MANAGER_MUTATION' || input.sourceType === 'PUBLISH') ? managementSessionStatements(input.proof, input.actorEmployeeId) : []),
         ];
         const stamp:SqlStatement=locationId ? {text:`UPDATE schedules SET updated_at=GREATEST(clock_timestamp(),updated_at+interval '1 microsecond') WHERE week_start=ANY($1::date[]) AND location_id=$2`,values:[weeks,locationId]} : (input.sourceType==='MANAGER_MUTATION'||input.sourceType==='OPEN_SHIFT')?{text:`UPDATE schedules SET updated_at=GREATEST(clock_timestamp(),updated_at+interval '1 microsecond') WHERE id=ANY($1::text[])`,values:[operational.scheduleIds]}:{text:`UPDATE schedules SET updated_at=GREATEST(clock_timestamp(),updated_at+interval '1 microsecond') WHERE week_start=ANY($1::date[])`,values:[weeks]};
@@ -510,6 +563,7 @@ export function preparePublishedWeekChange(input: PublishedChangePlanInput): Pre
             {
                 text: `SELECT (CASE WHEN ${notificationStateSql} = $2::jsonb THEN '1' ELSE 'schedule_week_version_conflict' END)::integer AS guarded`, values: [weeks, JSON.stringify(state)]
             },
+            ...(checkPublication ? [publicationCommitmentGuard(projected,newlyPublished,adjacentWeeks)] : []),
             ...batch.statements,
             // Monotonic even for writers whose transactions began before a lock wait.
             stamp,
@@ -522,7 +576,7 @@ export function preparePublishedWeekChange(input: PublishedChangePlanInput): Pre
       AND COALESCE((SELECT jsonb_agg(t ORDER BY t.id COLLATE "C") FROM (
         SELECT id,location_id AS "locationId",week_start::text AS "weekStart",status FROM schedules WHERE week_start=ANY($1::date[])) t),'[]'::jsonb)=$3::jsonb
       THEN '1' ELSE 'schedule_week_version_conflict' END)::integer AS guarded_after`,
-            values: [weeks, JSON.stringify(canonicalShifts(batch.afterShifts).map(shift=>{const actual=batch.afterShifts.find(s=>s.sourceShiftId===shift.sourceShiftId)!;return {...shift,assignmentOrigin:actual.assignmentOrigin??'MANAGER',generatedClaims:actual.generatedClaims??null};})), JSON.stringify([...batch.afterSchedules].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0).map(s => ({
+            values: [weeks, JSON.stringify(canonicalShifts(batch.afterShifts).map(shift=>{const actual=batch.afterShifts.find(s=>s.sourceShiftId===shift.sourceShiftId)!;return {...shift,assignmentOrigin:actual.assignmentOrigin??'MANAGER',generatedClaims:actual.generatedClaims??null,requiresOwnerConfirmation:actual.requiresOwnerConfirmation??false};})), JSON.stringify([...batch.afterSchedules].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0).map(s => ({
                     id: s.id, locationId: s.locationId, weekStart: s.weekStart, status: s.status
                 })))]
         });
@@ -561,7 +615,8 @@ export function preparePublishedWeekChange(input: PublishedChangePlanInput): Pre
                 text: `INSERT INTO schedule_publication_revision_shifts (id,revision_id,source_shift_id,schedule_id,location_id,employee_id,date,start_time,end_time,notes,is_designated_lead,is_callout_approved,position_id,position_name)
         SELECT $1 || ':' || sh.id,$1,sh.id,sh.schedule_id,s.location_id,sh.employee_id,sh.date,sh.start_time,sh.end_time,sh.notes,sh.is_designated_lead,
         EXISTS(SELECT 1 FROM shift_callouts c WHERE ${currentCalloutReleaseSql()}),sh.position_id,(SELECT p.name FROM positions p WHERE p.id=sh.position_id)
-        FROM shifts sh JOIN schedules s ON s.id=sh.schedule_id WHERE s.week_start=$2 AND s.status='PUBLISHED'`, values: [revision.id, week]
+        FROM shifts sh JOIN schedules s ON s.id=sh.schedule_id WHERE s.week_start=$2 AND s.status='PUBLISHED'
+          AND sh.id=ANY($3::text[])`, values: [revision.id, week, current.map(shift => shift.sourceShiftId)]
             });
             } else {
             // Built from values: the latest captured week plus only this batch's
@@ -610,6 +665,7 @@ export function preparePublishedWeekChange(input: PublishedChangePlanInput): Pre
  if (input.sourceType === 'PUBLISH') {
   const scope = workforcePermissionStatements(input.proof, config.workspace!, 'PUBLISH_SCHEDULE',
     locationId && !crossLocationPublication ? [locationId] : null, input.publicationAuthority);
+  if (ownerPublication) scope.push(managementSessionCheck(input.proof,input.actorEmployeeId,['OWNER']));
   guards.push(...scope);
   statements.push(...scope);
  } else if (input.sourceType === 'MANAGER_MUTATION') {

@@ -2,7 +2,10 @@
 
 /* Paid time and export by batch: what each of the four steps shows. Presentation only: export-flow.tsx holds the work and
  * makes the requests. Every sentence comes from copy.ts. */
-import { memo, useId, useState } from "react";
+import type { Period } from '@/lib/timecards/project';
+import { DelegatedTimeCorrectionLink } from '../delegated-time-correction-link';
+import { memo, useEffect, useId, useState } from "react";
+import { CompactActionLabel } from "@/components/compact-action-label";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/ssr/CaretDown";
 import { BButton, BButtonLink, BCallout, BChip, BGlyph, BState, type BTone } from "@/components/owner-b/b-kit";
 import type { PayrollImportCopy } from "./copy";
@@ -15,8 +18,8 @@ import type { ExportRefusal, WriteState } from "./recovery";
 /** Up to this many breaks in the period, every person's list starts open. */
 const OPEN_ALL_UP_TO = 40;
 
-export function BreaksStep({ copy, headingId, people, decisions, gate, timeZone, locked, onDecide }: {
-  copy: PayrollImportCopy; headingId: string; people: readonly PersonBreaks[]; decisions: Decisions; gate: BreakGate; timeZone: string; locked?: boolean;
+export function BreaksStep({ copy, period, headingId, people, decisions, gate, timeZone, locked, onDecide }: {
+  copy: PayrollImportCopy; period: Period; headingId: string; people: readonly PersonBreaks[]; decisions: Decisions; gate: BreakGate; timeZone: string; locked?: boolean;
   onDecide: (key: string, treatment: Treatment) => void;
 }) {
   const b = copy.exp.breaks, base = useId();
@@ -24,6 +27,16 @@ export function BreaksStep({ copy, headingId, people, decisions, gate, timeZone,
   // the rest are one press away, each with its own count, so the page stays a list of people rather than a wall.
   const [opened] = useState(() => { const all = people.reduce((total, person) => total + person.breaks.length, 0), first = people.find(person => person.breaks.some(item => !decisions[item.key])) ?? people[0];
     return new Set(all <= OPEN_ALL_UP_TO ? people.map(person => person.employeeId) : first ? [first.employeeId] : []); });
+  useEffect(() => {
+    let id: string;
+    try { id = decodeURIComponent(window.location.hash.slice(1)); } catch { return; }
+    if (!id.startsWith('breaks-')) return;
+    const row = document.getElementById(id);
+    if (!(row instanceof HTMLDetailsElement)) return;
+    row.open = true;
+    row.querySelector('summary')?.focus({preventScroll: true});
+    row.scrollIntoView({block: 'center'});
+  }, []);
   return <>
     <StepHeading id={headingId}>{b.heading}</StepHeading>
     <p className="pim-p">{b.lead}</p>
@@ -31,10 +44,14 @@ export function BreaksStep({ copy, headingId, people, decisions, gate, timeZone,
       : !gate.total ? <BState kind="empty" title={b.noneTitle} line={b.noneLine} />
       : <>
         {/* Phase 9: the statement a choice makes is the kit's information note (teal, Info glyph, a hairline edge). */}
-        <BCallout tone="teal">{b.attest}</BCallout>
+        <BCallout tone="teal">
+          <p>{b.attest}</p>
+          <p id={`${base}-worked`}>{b.workedThrough}</p>
+          <p>{b.partialWork}</p>
+        </BCallout>
         <div className="pim-sec__h pim-progress" role="status"><span className="pim-meta">{b.progress(gate.decided, gate.total)}</span>{gate.undecided ? <BChip tone="amber">{b.undecided(gate.undecided)}</BChip> : null}</div>
         {locked ? <p className="pim-p">{b.lockedLine}</p> : null}
-        {people.map(person => <PersonSection key={person.employeeId} copy={copy} base={base} person={person} open={opened.has(person.employeeId)} locked={!!locked} timeZone={timeZone} onDecide={onDecide}
+        {people.map(person => <PersonSection key={person.employeeId} period={period} copy={copy} base={base} person={person} open={opened.has(person.employeeId)} locked={!!locked} timeZone={timeZone} onDecide={onDecide}
           chosen={person.breaks.map(item => decisions[item.key] ?? "").join(",")} />)}
       </>}
     {gate.overLimit ? <p className="c-error" role="alert"><ErrorText>{b.overLimit}</ErrorText></p> : null}
@@ -43,26 +60,40 @@ export function BreaksStep({ copy, headingId, people, decisions, gate, timeZone,
 
 /** One person's breaks. Drawn again only when one of that person's own choices changes, so a choice in a long period
  * does not redraw everyone else's list. `chosen` is that person's choices in break order. */
-const PersonSection = memo(function PersonSection({ copy, base, person, open, locked, timeZone, chosen, onDecide }: {
-  copy: PayrollImportCopy; base: string; person: PersonBreaks; open: boolean; locked: boolean; timeZone: string; chosen: string; onDecide: (key: string, treatment: Treatment) => void;
+const PersonSection = memo(function PersonSection({ copy, period, base, person, open, locked, timeZone, chosen, onDecide }: {
+  copy: PayrollImportCopy; period: Period; base: string; person: PersonBreaks; open: boolean; locked: boolean; timeZone: string; chosen: string; onDecide: (key: string, treatment: Treatment) => void;
 }) {
   const b = copy.exp.breaks, choices = chosen.split(","), left = person.breaks.filter((_, index) => !choices[index]).length;
-  return <details className="pim-sec pim-person" open={open || undefined} data-state={left ? "open" : "ok"}>
+  return <details id={`breaks-${person.employeeId}`} className="pim-sec pim-person" open={open || undefined} data-state={left ? "open" : "ok"}>
     <summary className="pim-person__sum"><span className="pim-h3">{person.name}</span>
       <span className="pim-meta">{person.breaks.length ? b.personBreaks(person.breaks.length) : b.personNone}</span>
       {left ? <BChip tone="amber">{b.undecided(left)}</BChip> : person.breaks.length ? <span className="pim-meta pim-person__done">{b.personDone}</span> : null}
       <CaretDownIcon className="pim-person__caret" weight="bold" aria-hidden="true" /></summary>
-    {person.breaks.length ? <ul className="pim-rows">{person.breaks.map((item, index) => {
-      const at = breakWhen(item.startAt, item.endAt, timeZone, copy.locale), choice = choices[index];
-      return <li key={item.key} className="pim-break" data-state={choice ? "ok" : "open"}>
-        <fieldset className="pim-choice" disabled={locked}>
-          <legend className="pim-choice__l"><span className="pim-match__t">{at.when}</span><span className="pim-match__s">{at.length} · {b.recordedAs(item.label, item.place)}</span><span className="c-sr">{b.choiceFor(person.name, at.day)}</span></legend>
-          <div className="pim-choice__opts">{TREATMENTS.map(option => <label key={option} className="pim-opt">
-            <input type="radio" name={`${base}-${item.key}`} checked={choice === option} onChange={() => onDecide(item.key, option)} /><span>{b.treatment[option]}</span>
-          </label>)}</div>
-        </fieldset>
-      </li>;
-    })}</ul> : null}
+    {person.breaks.length ? <>
+      <div className="pim-break-action">
+        <DelegatedTimeCorrectionLink className="b-btn b-btn--ghost" employeeId={person.employeeId} period={period} origin="paid-time">
+          <CompactActionLabel full={b.correction} short={b.correctionCompact} fullName={b.correctionFor(person.name)} />
+        </DelegatedTimeCorrectionLink>
+      </div>
+      <ul className="pim-rows">{person.breaks.map((item, index) => {
+        const at = breakWhen(item.startAt, item.endAt, timeZone, copy.locale), choice = choices[index];
+        const original = item.original && breakWhen(item.original.startAt, item.original.endAt, timeZone, copy.locale);
+        return <li key={item.key} className="pim-break" data-state={choice ? "ok" : "open"}>
+          <fieldset className="pim-choice" disabled={locked}>
+            <legend className="pim-choice__l">
+              <span className="pim-match__t">{at.when}</span>
+              <span className="pim-match__s">{at.length} · {b.recordedAs(item.label, item.place)}</span>
+              {original ? <span className="pim-match__s">{item.original?.endAt ? b.originalPunch(original.when) : b.originalOpenPunch(original.when)}</span> : null}
+              <span className="c-sr">{b.choiceFor(person.name, at.day)}</span>
+            </legend>
+            <div className="pim-choice__opts">{TREATMENTS.map(option => <label key={option} className="pim-opt">
+              <input type="radio" name={`${base}-${item.key}`} value={option} checked={choice === option} aria-describedby={option === "PAID_AS_WORKED" ? `${base}-worked` : undefined}
+                onChange={() => onDecide(item.key, option)} /><span>{b.treatment[option]}</span>
+            </label>)}</div>
+          </fieldset>
+        </li>;
+      })}</ul>
+    </> : null}
   </details>;
 }, (before, after) => before.person === after.person && before.chosen === after.chosen && before.open === after.open && before.locked === after.locked && before.copy === after.copy && before.timeZone === after.timeZone);
 

@@ -1,4 +1,4 @@
-import { newRun, command, readPayrollCapabilities } from "../../lib/payroll/service";
+import { newRun, command, settings, readPayrollCapabilities } from "../../lib/payroll/service";
 import type { SqlExecutor } from "../../lib/notifications/types";
 import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -292,6 +292,26 @@ async function nativeFixture(options: {
 }
 async function nativeCapture() { const seed = await source(proof, nativePeriod, f.db.executor); return captureNativePayroll(seed, newRun(randomUUID(), nativePeriod, nativePayday), f.db.executor, authority(proof, 'REVIEW')); }
 it('captures finalized recorded facts and exact-only native gross/taxes/net with complete retained context', async () => { await nativeFixture(); const c = await nativeCapture(); expect(c.run.exceptions).toEqual([]); expect(c.run.status).toBe('REVIEW_REQUIRED'); expect(c.run.totals).toMatchObject({ grossMinor: '100000', netMinor: '82085' }); expect(c.run.nativeCalculation?.employees[0].row.employeeDeductions.reduce((n, d) => n + Number(d.amountMinor), 0)).toBe(17915); expect(c.snapshot?.native?.recordedSources?.[0].entries).toHaveLength(5); expect(c.run.coverage).toEqual({ complete: true, locationIds: ['loc-1'] }); });
+it('prepares and approves historical Puerto Rico payroll after the company changes time zone', async () => {
+    await nativeFixture();
+    const before = await nativeCapture();
+    expect(before.run.status).toBe('REVIEW_REQUIRED');
+    const { getWorkspace, saveWorkspaceProfile } = await import('../../lib/data/workspaces');
+    const current = await getWorkspace(f.db.executor);
+    await saveWorkspaceProfile({ name: current.name, timeZone: 'America/New_York', actorEmployeeId: proof.employee.id,
+        expectedUpdatedAt: current.updatedAt, proof }, f.db.executor);
+    const reviewed = await preparedNative();
+    expect(reviewed.payload.exceptions).toEqual([]);
+    expect(reviewed.payload.totals).toEqual(before.run.totals);
+    const approved = await command(proof, { action: 'APPROVE', operationId: randomUUID(), runId: reviewed.payload.id,
+        expectedRevision: reviewed.payload.revision, reviewToken: reviewed.payload.reviewToken }, f.db.executor);
+    expect((await readRun(proof, approved.runId!, f.db.executor)).payload.status).toBe('APPROVED');
+    const zones = await f.q(`SELECT workspace_zone_for_interval(w.id, z.effective_at - interval '1 day', z.effective_at) AS prior,
+        workspace_zone_for_interval(w.id, z.effective_at, z.effective_at + interval '1 day') AS current,
+        workspace_zone_for_interval(w.id, z.effective_at - interval '1 day', z.effective_at + interval '1 day') AS mixed
+        FROM workspaces w JOIN workspace_time_zone_history z ON z.workspace_id=w.id AND z.time_zone='America/New_York'`);
+    expect(zones).toEqual([{ prior: 'America/Puerto_Rico', current: 'America/New_York', mixed: null }]);
+});
 it('blocks missing employee facts and unfinalized context without creating invented zero amounts', async () => { await nativeFixture({ profile: false, finalize: false }); const c = await nativeCapture(); expect(c.run.status).toBe('BLOCKED'); expect(c.run.rows).toBeNull(); expect(c.run.totals).toBeNull(); expect(c.run.exceptions).toContain('WAGE_PROFILE_REQUIRED:c34-a'); });
 it('PREPARE persists a server-calculated native review and exact retry rather than requesting provider amounts', async () => { await nativeFixture(); const c = { action: 'PREPARE', operationId: randomUUID(), period: nativePeriod, payday: nativePayday }; const r = await command(proof, c, f.db.executor); expect(await command(proof, c, f.db.executor)).toEqual(r); const read = await readRun(proof, r.runId!, f.db.executor); expect(read.payload.sourceAuthority).toBe('NATIVE_RECORDED_TIME'); expect(read.payload.status).toBe('REVIEW_REQUIRED'); expect(read.payload.totals?.grossMinor).toBe('100000'); expect(read.snapshot?.native?.recordedSources).toHaveLength(1); });
 async function preparedNative() { const r = await command(proof, { action: 'PREPARE', operationId: randomUUID(), period: nativePeriod, payday: nativePayday }, f.db.executor); return readRun(proof, r.runId!, f.db.executor); }
@@ -580,6 +600,23 @@ it('saves a first planning rate without tax or wage-policy attestations and seri
   expect(row.payload.wages).not.toHaveProperty('[0].minimumWageCoverage');
 });
 
+it('withdraws the only future planning rate, preserving its history and receipt', async () => {
+  const command = {action:'SAVE_WAGES', employeeId:'c34-b', reason:'Fictional correction'};
+  const rate = {id:'future', effectiveFrom:'2099-01-05T04:00:00Z', effectiveTo:null, locationIds:['loc-1'], hourlyRateMinor:'1825'};
+  const write = (expectedRevision:number, wages:unknown[], operationId=randomUUID()) =>
+    employeeWages(proof,{...command,expectedRevision,wages,operationId},f.db.executor);
+  await expect(write(0,[])).rejects.toThrow('INVALID_INPUT');
+  await write(0,[rate]);
+  const id=randomUUID();
+  const cancelled=await write(1,[],id);
+  expect(await write(1,[],id)).toEqual(cancelled);
+  expect(await employeeWages(proof,{action:'READ_WAGES',employeeId:command.employeeId},f.db.executor))
+    .toMatchObject({history:[{revision:2,wages:[]},{revision:1,wages:[rate]}]});
+  await expect(write(2,[])).rejects.toThrow('WAGE_REVISION_CONFLICT');
+  await write(2,[{...rate,effectiveFrom:'2000-01-01T04:00:00Z'}]);
+  await expect(write(3,[])).rejects.toThrow('WAGE_REVISION_CONFLICT');
+});
+
 import {draftLaborCost} from '../../lib/compensation/labor-cost.server';
 
 it('estimates edits against the scoped saved schedule without persisting them or disclosing rates', async () => {
@@ -633,4 +670,118 @@ it('capability reads take no payroll writer lock and finish exactly while a writ
   expect(refused).toContain('management_authorization');
   expect(held).toEqual([]);
  }finally{clearTimeout(timer);await writer.query('ROLLBACK').catch(()=>{});await writer.end();}
+});
+
+it.each(['external','native_provisional'])('payroll delegation follows the installed location authority in %s mode', async mode => {
+  process.env.NEVORA_PAYROLL_CALCULATION_MODE=mode;
+  const ex=f.db.executor;
+  await f.q("UPDATE employees SET role='MANAGER' WHERE id='c34-b'");
+  await f.q("INSERT INTO employee_sessions VALUES(repeat('b',64),'c34-b',clock_timestamp()+interval '1 day',clock_timestamp())");
+  const manager: SessionMutationProof={employee:{...proof.employee,id:'c34-b',role:'MANAGER'},sessionTokenHash:'b'.repeat(64)};
+  const coarse={action:'SET_GRANT',operationId:randomUUID(),reason:'Fictional provider review',expectedRevision:0,grant:{employeeId:'c34-b',review:true,approve:false}};
+  await expect(saveSettings(proof,coarse,ex)).rejects.toThrow();
+  const scope={action:'SET_MANAGER_SCOPE',operationId:randomUUID(),reason:'Fictional scoped review',expectedRevision:0,employeeId:'c34-b',review:true,approve:false,locationIds:['loc-1']};
+  await expect(saveNativeProfile(proof,{...scope,employeeId:'c34-a'},ex)).rejects.toThrow();
+  const saved=await saveSettings(proof,scope,ex);
+  expect(await saveNativeProfile(proof,scope,ex)).toEqual(saved);
+  const active=await settings(proof,ex);
+  expect(active.grantLocations).toContainEqual(expect.objectContaining({id:'loc-1'}));
+  expect(active.grants).toContainEqual(expect.objectContaining({employeeId:'c34-b',review:true,locationIds:['loc-1'],revision:1}));
+  expect((await readPayrollCapabilities(manager,ex)).canReview).toBe(true);
+  await f.q("UPDATE employees SET updated_at=clock_timestamp() WHERE id='c34-b'");
+  expect((await readPayrollCapabilities(manager,ex)).canReview).toBe(false);
+  expect((await settings(proof,ex)).grants).toContainEqual(expect.objectContaining({employeeId:'c34-b',review:false,locationIds:[],revision:1}));
+  expect((await nativeProfiles(proof,ex)).managerScopes).toContainEqual(expect.objectContaining({employeeId:'c34-b',review:false,locationIds:[],revision:1}));
+  await saveNativeProfile(proof,{...scope,operationId:randomUUID(),expectedRevision:1,review:false,locationIds:[]},ex);
+  expect((await settings(proof,ex)).grants).toContainEqual(expect.objectContaining({employeeId:'c34-b',review:false,revision:2}));
+  expect(await f.q('SELECT count(*)::int AS n FROM payroll_grant_revisions')).toEqual([{n:0}]);
+});
+
+it.each(['PDF', 'PUBLISH'])('external mode refuses queued native %s without creating or publishing statements', async kind => {
+ await nativeFixture();
+ const prepared = await preparedNative();
+ await command(proof, {action:'APPROVE', operationId:randomUUID(), runId:prepared.payload.id, expectedRevision:prepared.payload.revision, reviewToken:prepared.payload.reviewToken}, f.db.executor);
+ if (kind === 'PUBLISH') await workerOnce(f.db.executor);
+ process.env.NEVORA_PAYROLL_CALCULATION_MODE = 'external';
+ await expect(command(proof, {action:'PUBLISH', operationId:randomUUID(), runId:prepared.payload.id, expectedRevision:prepared.payload.revision + 1}, f.db.executor)).rejects.toThrow('NATIVE_CALCULATION_DISABLED');
+ await expect(workerOnce(f.db.executor)).rejects.toThrow('NATIVE_CALCULATION_DISABLED');
+ expect(await f.q("SELECT status,error FROM payroll_jobs WHERE kind=$1", [kind])).toEqual([{status:'FAILED',error:'NATIVE_CALCULATION_DISABLED'}]);
+ expect(await f.q('SELECT count(*)::int n FROM payroll_publications')).toEqual([{n:0}]);
+ if (kind === 'PDF') expect(await f.q('SELECT count(*)::int n FROM payroll_documents')).toEqual([{n:0}]);
+ else {
+  const [stored] = await f.q<{id:string}>("SELECT id::text FROM payroll_documents WHERE run_id=$1::uuid AND kind='EMPLOYEE_STATEMENT' LIMIT 1", [prepared.payload.id]);
+  expect((await document(proof, stored.id, f.db.executor)).bytes.subarray(0,5).toString()).toBe('%PDF-');
+ }
+});
+
+import {uploadIssuedStatement,listIssuedStatements,issuedStatementDocument,issuedCursor} from '../../lib/payroll/issued-statements';
+import {PDFDocument} from 'pdf-lib';
+it('stores original issued PDFs immutably, replays upload, and enforces current Owner/self download authority', async () => {
+ const pdf=await PDFDocument.create();pdf.addPage();const bytes=Buffer.from(await pdf.save({useObjectStreams:false}));
+ const input={operationId:randomUUID(),employeeId:'c34-a',issuer:'Fictional payroll provider',reference:'F-001',startDate:'2026-10-05',endDate:'2026-10-11',payday:'2026-10-16',pdf:bytes.toString('base64')};
+ const [a,b]=await Promise.all([uploadIssuedStatement(proof,input,f.db.executor),uploadIssuedStatement(proof,input,f.db.executor)]);
+ expect(a).toEqual(b);
+ expect((await listIssuedStatements(proof,f.db.executor)).statements).toEqual([]);
+ expect((await listIssuedStatements(proof,f.db.executor,true)).statements).toEqual([a.statement]);
+ expect(await f.q('SELECT count(*)::int n FROM issued_pay_statements')).toEqual([{n:1}]);
+ await expect(uploadIssuedStatement(proof,{...input,reference:'different'},f.db.executor)).rejects.toThrow('PAYROLL_CONFLICT');
+ await expect(uploadIssuedStatement(proof,{...input,operationId:randomUUID(),employeeId:'missing'},f.db.executor)).rejects.toThrow('payroll_authorization');
+ for(const dates of [{startDate:'2026-02-30'},{startDate:'2026-10-12'},{endDate:'2028-10-11'}])await expect(uploadIssuedStatement(proof,{...input,operationId:randomUUID(),...dates},f.db.executor)).rejects.toThrow('INVALID_INPUT');
+ await f.q("INSERT INTO employee_sessions VALUES(repeat('b',64),'c34-a',clock_timestamp()+interval '1 day',clock_timestamp()),(repeat('c',64),'c34-b',clock_timestamp()+interval '1 day',clock_timestamp())");
+ const employee={employee:{...proof.employee,id:'c34-a',role:'EMPLOYEE' as const},sessionTokenHash:'b'.repeat(64)};
+ const other={employee:{...proof.employee,id:'c34-b',role:'EMPLOYEE' as const},sessionTokenHash:'c'.repeat(64)};
+ expect((await listIssuedStatements(employee,f.db.executor)).statements).toEqual([a.statement]);
+ expect((await issuedStatementDocument(employee,a.statement.id,f.db.executor)).bytes).toEqual(bytes);
+ expect((await listIssuedStatements(other,f.db.executor)).statements).toEqual([]);
+ await expect(issuedStatementDocument(other,a.statement.id,f.db.executor)).rejects.toThrow('DOCUMENT_UNAVAILABLE');
+ await expect(uploadIssuedStatement(employee,input,f.db.executor)).rejects.toThrow('ACCESS_DENIED');
+ await expect(listIssuedStatements(employee,f.db.executor,true)).rejects.toThrow('payroll_authorization');
+ await f.q("UPDATE employees SET role='EMPLOYEE' WHERE id='c34-owner'");
+ await expect(issuedStatementDocument(proof,a.statement.id,f.db.executor)).rejects.toThrow('payroll_authorization');
+ await expect(f.q("UPDATE issued_pay_statements SET reference='changed'")).rejects.toThrow('immutable');
+ await expect(f.q('DELETE FROM issued_pay_statements')).rejects.toThrow('immutable');
+ expect((await issuedStatementDocument(employee,a.statement.id,f.db.executor)).bytes).toEqual(bytes);
+ await f.q("DELETE FROM employee_sessions WHERE employee_id='c34-a'");
+ await expect(issuedStatementDocument(employee,a.statement.id,f.db.executor)).rejects.toThrow();
+});
+
+it('paginates issued history without losing or repeating older immutable documents',async()=>{
+ const pdf=await PDFDocument.create();pdf.addPage();const bytes=Buffer.from(await pdf.save({useObjectStreams:false}));
+ await uploadIssuedStatement(proof,{operationId:randomUUID(),employeeId:'c34-a',issuer:'Fictional provider',reference:'History fixture',startDate:'2026-10-05',endDate:'2026-10-11',payday:'2026-10-16',pdf:bytes.toString('base64')},f.db.executor);
+ await f.q(`INSERT INTO issued_pay_statements(workspace_id,id,employee_id,actor_employee_id,operation_id,command_hash,issuer,reference,start_date,end_date,payday,sha256,content)
+ SELECT workspace_id,gen_random_uuid(),employee_id,actor_employee_id,gen_random_uuid(),command_hash,issuer,reference,start_date,end_date,payday,sha256,content FROM issued_pay_statements CROSS JOIN generate_series(1,101)`);
+ const first=await listIssuedStatements(proof,f.db.executor,true);
+ expect(first.statements).toHaveLength(100);expect(first.nextCursor).not.toBeNull();
+ const older=await listIssuedStatements(proof,f.db.executor,true,issuedCursor(first.nextCursor));
+ expect(older.statements).toHaveLength(2);expect(older.nextCursor).toBeNull();
+ expect(new Set([...first.statements,...older.statements].map(row=>row.id)).size).toBe(102);
+});
+
+it('shares recipient and dates only, deduplicates PDF retries and retains immutable operation receipts',async()=>{
+ const pdf=await PDFDocument.create();pdf.addPage();const bytes=Buffer.from(await pdf.save({useObjectStreams:false}));
+ const input={operationId:randomUUID(),employeeId:'c34-a',startDate:'2026-10-05',endDate:'2026-10-11',payday:'2026-10-16',pdf:bytes.toString('base64')};
+ const first=await uploadIssuedStatement(proof,input,f.db.executor);
+ expect(first.statement.issuer).toBe('');expect(first.statement.reference).toBe('');
+ const duplicate={...input,operationId:randomUUID(),issuer:'',reference:''};
+ const [a,b]=await Promise.all([uploadIssuedStatement(proof,duplicate,f.db.executor),uploadIssuedStatement(proof,{...input,operationId:randomUUID()},f.db.executor)]);
+ expect(a).toEqual(first);expect(b).toEqual(first);
+ expect(await uploadIssuedStatement(proof,duplicate,f.db.executor)).toEqual(first);
+ expect(await f.q('SELECT count(*)::int n FROM issued_pay_statements')).toEqual([{n:1}]);
+ expect(await f.q('SELECT count(*)::int n FROM issued_statement_upload_receipts')).toEqual([{n:3}]);
+ await expect(uploadIssuedStatement(proof,{...duplicate,payday:'2026-10-17'},f.db.executor)).rejects.toThrow('PAYROLL_CONFLICT');
+ await expect(uploadIssuedStatement(proof,{...input,operationId:randomUUID(),startDate:'2026-10-06'},f.db.executor)).rejects.toThrow('PAYROLL_CONFLICT');
+ expect((await issuedStatementDocument(proof,first.statement.id,f.db.executor)).bytes).toEqual(bytes);
+ await expect(f.q('DELETE FROM issued_statement_upload_receipts')).rejects.toThrow('immutable');
+ await expect(f.q("UPDATE issued_statement_upload_receipts SET command_hash=repeat('a',64)")).rejects.toThrow('immutable');
+});
+
+it('adopts an original command written by the previous application without changing its document',async()=>{
+ const pdf=await PDFDocument.create();pdf.addPage();const bytes=Buffer.from(await pdf.save({useObjectStreams:false})),sha=createHash('sha256').update(bytes).digest('hex');
+ const input={operationId:randomUUID(),employeeId:'c34-a',issuer:'Original issuer',reference:'Original reference',startDate:'2026-10-05',endDate:'2026-10-11',payday:'2026-10-16',pdf:bytes.toString('base64')};
+ const {stableExportJson}=await import('../../lib/payroll-export/json');const hash=createHash('sha256').update(stableExportJson({...input,pdf:sha})).digest('hex'),id=randomUUID();
+ await f.q(`INSERT INTO issued_pay_statements(workspace_id,id,employee_id,actor_employee_id,operation_id,command_hash,issuer,reference,start_date,end_date,payday,sha256,content) SELECT id,$1::uuid,$2,'c34-owner',$3::uuid,$4,$5,$6,$7::date,$8::date,$9::date,$10,$11 FROM workspaces WHERE singleton`,[id,input.employeeId,input.operationId,hash,input.issuer,input.reference,input.startDate,input.endDate,input.payday,sha,bytes]);
+ await expect(uploadIssuedStatement(proof,{...input,reference:'changed'},f.db.executor)).rejects.toThrow('PAYROLL_CONFLICT');
+ expect((await uploadIssuedStatement(proof,input,f.db.executor)).statement.id).toBe(id);
+ expect((await issuedStatementDocument(proof,id,f.db.executor)).bytes).toEqual(bytes);
+ expect(await f.q('SELECT count(*)::int n FROM issued_statement_upload_receipts')).toEqual([{n:1}]);
 });

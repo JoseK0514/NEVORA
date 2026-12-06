@@ -89,7 +89,7 @@ try {
   process.env.FUEL_TEST_ALLOW_DESTRUCTIVE_TEARDOWN = 'yes';
   process.env.NEVORA_PAYROLL_ENABLED = 'true';
   app = await createOwnedNextApp(evidence, { payrollEnabled: true });
-  await seedOwnedApp(app.database.executor);
+  await seedOwnedApp(app.database.executor, { payToolsEnabled: true });
   const fixture = await seedPayrollFixture(app.database.executor);
   for (const engine of ['chromium', 'webkit']) {
     const browser = await playwright[engine].launch({ headless: true }); browsers.push(browser);

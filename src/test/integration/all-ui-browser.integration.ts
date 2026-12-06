@@ -20,7 +20,7 @@ it('verifies the combined auth, policy, employee and passkey UI in owned browser
     await q("INSERT INTO employees(id,first_name,last_name,email,phone,role,primary_location_id) VALUES('UI-EMPLOYEE','Fictional','Employee','employee@example.invalid','2025550141','EMPLOYEE','loc-1'),('UI-LEAD','Fictional','Lead','lead@example.invalid','2025550142','LEAD','loc-1')");
     const password = await hashPassword(TEST_PASSWORD);
     await q("INSERT INTO employee_credentials(employee_id,password_hash,must_change_password) VALUES('UI-EMPLOYEE',$1,false),('UI-LEAD',$1,false)",[password]);
-    await seedOwnedApp(app.database.executor);
+    await seedOwnedApp(app.database.executor,{payToolsEnabled:true});
     const origin = app.url.replace('127.0.0.1','localhost');
     for (const engine of ['chromium','webkit']) {
       const browser = await runtime[engine].launch({headless:true}); browsers.push(browser);
@@ -43,6 +43,18 @@ it('verifies the combined auth, policy, employee and passkey UI in owned browser
         for (const width of [320,390,768,1440]) {
           await page.setViewportSize({width,height:900});
           expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+2),engine+' '+path+' '+width).toBe(true);
+        }
+        if (path === '/support') {
+          const question = page.locator('ul[aria-labelledby="support-common"] details').first();
+          await question.locator('summary').click();
+          // macOS Safari uses Option-Tab to visit links with its default keyboard preferences.
+          await page.keyboard.press(engine === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab');
+          expect(await question.locator('a').first().evaluate((link: Element) => link === document.activeElement)).toBe(true);
+          // The language pill's extended touch target must leave the wordmark clickable.
+          await page.locator('.q-doc__top a[href="/login"]').click();
+          await page.waitForURL(origin + '/login');
+          await page.getByRole('heading', { level: 1 }).first().waitFor();
+          await page.getByRole('button', { name: 'Sign in', exact: true }).waitFor();
         }
         checks.push(engine+': public '+path+' at 320/390/768/1440');
       }
@@ -72,10 +84,25 @@ it('verifies the combined auth, policy, employee and passkey UI in owned browser
       await page.locator('[data-profile-state="ready"]').waitFor({state:'attached'});
       const personal=page.locator('#b-profile-personal');
       expect(await personal.innerText()).toContain(engine==='chromium'?'Fictional Employee':'Fictional Lead');
-      await page.evaluate(()=>window.dispatchEvent(new Event('blur')));
+      await page.evaluate(async()=>{
+        window.dispatchEvent(new Event('blur'));
+        await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
+      });
+      expect(await page.locator('[data-profile-state="ready"]').count()).toBe(1);
+      expect(await personal.innerText()).toContain(engine==='chromium'?'Fictional Employee':'Fictional Lead');
+      await page.evaluate(()=>{
+        Object.defineProperty(document,'visibilityState',{configurable:true,get:()=>'hidden'});
+        Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
       await page.locator('[data-profile-state="paused"]').waitFor({state:'attached'});
       expect(await personal.innerText()).not.toContain(engine==='chromium'?'UI-EMPLOYEE':'UI-LEAD');
-      await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+      await page.evaluate(()=>{
+        Reflect.deleteProperty(document,'visibilityState');
+        Reflect.deleteProperty(document,'hidden');
+        document.dispatchEvent(new Event('visibilitychange'));
+        window.dispatchEvent(new Event('focus'));
+      });
       await page.locator('[data-profile-state="ready"]').waitFor({state:'attached'});
       const profileGeometry=await personal.evaluate((element:HTMLElement)=>({
         details:element.getBoundingClientRect().width,
@@ -84,7 +111,7 @@ it('verifies the combined auth, policy, employee and passkey UI in owned browser
       expect(profileGeometry.details).toBeGreaterThanOrEqual(profileGeometry.settings-32);
       expect(await page.locator('.em-passkeys').count()).toBe(0);
       expect(await page.locator('#b-profile-passkeys').getAttribute('href')).toBe('/app/profile/passkeys');
-      checks.push(engine+': actual profile values, blur retirement, focus refresh and dedicated passkeys entry');
+      checks.push(engine+': actual profile values, visible blur, hidden retirement, foreground refresh and dedicated passkeys entry');
       await page.screenshot({path:evidence+'/'+engine+'-profile-1440.png',fullPage:true});
       if (engine==='chromium') {
         await page.setViewportSize({width:1440,height:1000});

@@ -1,10 +1,13 @@
 "use client";
+import { AllLocationsCheckbox } from "@/components/team/all-locations-checkbox";
 import "./team-forms.css";
 import Link from "next/link";
-import { useId, useState, type ReactNode } from "react";
+import { usePortalLang } from "@/lib/i18n/portal-lang";
+import { TEAM_COPY } from "@/components/team-copy";
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/ssr/CaretDown";
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/ssr/CaretLeft";
-import { phoneTyping } from "./phone";
+import { phoneCaret, phoneEdit, phoneTyping } from "./phone";
 import { normalizePhoneNumber } from "@/lib/phone";
 
 /* Team forms on the corporate kit (boards O-AddEmployee, O-AddEmployeePay, O-EditEmployee). Presentation only: every
@@ -33,18 +36,29 @@ export function FormHeadBack({ onClick, children }: { onClick: () => void; child
 export function PhoneField({ id, name, defaultValue = "", required, autoComplete, enterKeyHint, missing, preserveLegacy = false }: { id: string; name: string; defaultValue?: string; required?: boolean; autoComplete?: string; enterKeyHint?: "next" | "done";
   /** The sentence shown when it is left empty (form-validation.tsx reads data-missing). */
   missing?: string; preserveLegacy?: boolean }) {
-  const [legacy] = useState(() => preserveLegacy && normalizePhoneNumber(defaultValue) === null ? defaultValue : null);
+  // An empty field is never a legacy value: it stays required (dev integration B3, Nov 23).
+  const t = TEAM_COPY[usePortalLang()];
+  const [legacy] = useState(() => preserveLegacy && defaultValue.trim() !== "" && normalizePhoneNumber(defaultValue) === null ? defaultValue : null);
   const [value, setValue] = useState(() => legacy ?? phoneTyping(defaultValue));
   const unchangedLegacy = legacy !== null && value === legacy;
-  return <input id={id} className="c-in" name={name} type="tel" inputMode="tel" autoComplete={autoComplete} enterKeyHint={enterKeyHint} value={value} required={required && !unchangedLegacy}
-    placeholder="(787) 555-0123" maxLength={14} pattern={unchangedLegacy ? undefined : String.raw`\(\d{3}\) \d{3}-\d{4}`} title="Enter all 10 digits of the phone number" data-missing={missing}
+  // Owner Profile inspection (Dec 1, 2026): reformatting replaces the whole value, which sends the caret to the end; put it
+  // back after the same digit, so a correction in the middle of a number stays in the middle.
+  const input = useRef<HTMLInputElement>(null), caretDigits = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const field = input.current, digits = caretDigits.current;
+    caretDigits.current = null;
+    if (!field || digits === null || document.activeElement !== field) return;
+    const at = phoneCaret(field.value, digits);
+    field.setSelectionRange(at, at);
+  }, [value]);
+  return <input ref={input} id={id} className="c-in" name={name} type="tel" inputMode="tel" autoComplete={autoComplete} enterKeyHint={enterKeyHint} value={value} required={required && !unchangedLegacy}
+    placeholder="(787) 555-0123" maxLength={14} pattern={unchangedLegacy ? undefined : String.raw`\(\d{3}\) \d{3}-\d{4}`} title={t.phoneTitle} data-missing={missing}
     onChange={event => {
       const next = event.target.value;
-      const digits = (text: string) => text.replace(/\D/g, "");
-      // Deleting a bracket, space or dash removes the digit before it, so Backspace never sticks.
-      const deleted = next.length < value.length && digits(next) === digits(value);
-      const typed = deleted ? digits(next).slice(0, -1) : next;
-      const formatted = phoneTyping(typed);
+      // Only a real deletion may remove an adjacent digit; pasting the same raw number keeps every digit.
+      const edit = phoneEdit(next, value, (event.nativeEvent as InputEvent).inputType, event.target.selectionStart);
+      const formatted = edit.value;
+      caretDigits.current = edit.digitsBefore;
       const restoredLegacy = legacy !== null && formatted !== "" && formatted === phoneTyping(legacy);
       setValue(restoredLegacy ? legacy : formatted);
     }} />;
@@ -54,8 +68,10 @@ export type Choice = { value: string; label: string; help?: string; checked?: bo
 
 /** A field that opens a checklist ("Positions › Cashier, Barista"). The checkboxes stay in the form while it's closed. */
 /** `listed`: the checklist is the page (its own sheet), so it shows without the picker button. */
-export function ChoiceField({ label, name, choices, empty, none = "None", listed = false }: { label: string; name: string; choices: Choice[]; empty?: string; none?: string; listed?: boolean }) {
+export function ChoiceField({ label, name, choices, empty, none: noneWord, listed = false, allLocations = false }: { label: string; name: string; choices: Choice[]; empty?: string; none?: string; listed?: boolean; allLocations?: boolean }) {
   const id = useId().replace(/:/g, "");
+  const lang = usePortalLang();
+  const none = noneWord ?? TEAM_COPY[lang].none;
   const [open, setOpen] = useState(listed);
   const [chosen, setChosen] = useState(() => new Set(choices.filter(choice => choice.checked).map(choice => choice.value)));
   const names = choices.filter(choice => chosen.has(choice.value)).map(choice => choice.label);
@@ -67,9 +83,15 @@ export function ChoiceField({ label, name, choices, empty, none = "None", listed
       <CaretDownIcon className="c-ic c-ic--s c-pick__caret" weight="bold" aria-hidden="true" />
     </button>}
     <fieldset className="c-checks" id={`${id}-list`} hidden={!open} aria-labelledby={`${id}-label`}>
+      {allLocations && <AllLocationsCheckbox lang={lang} ids={choices.filter(choice => !choice.disabled || chosen.has(choice.value)).map(choice => choice.value)}
+        selected={[...chosen]} className="c-check" inputClassName="c-check__box" disabled={choices.every(choice => choice.disabled)}
+        onToggle={all => setChosen(new Set(choices.filter(choice => choice.disabled ? chosen.has(choice.value) : all).map(choice => choice.value)))} />}
       {choices.map(choice => <label key={choice.value} className="c-check">
-        <input type="checkbox" className="c-check__box" name={name} value={choice.value} defaultChecked={choice.checked} disabled={choice.disabled}
-          onChange={event => setChosen(current => { const next = new Set(current); if (event.target.checked) next.add(choice.value); else next.delete(choice.value); return next; })} />
+        <input type="checkbox" className="c-check__box" name={name} value={choice.value} {...(allLocations ? { checked: chosen.has(choice.value) } : { defaultChecked: choice.checked })} disabled={choice.disabled}
+          onChange={event => {
+            const checked = event.currentTarget.checked;
+            setChosen(current => { const next = new Set(current); if (checked) next.add(choice.value); else next.delete(choice.value); return next; });
+          }} />
         <span className="c-check__text"><span>{choice.label}</span>{choice.help ? <small>{choice.help}</small> : null}</span>
       </label>)}
     </fieldset>

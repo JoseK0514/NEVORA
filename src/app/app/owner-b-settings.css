@@ -87,14 +87,35 @@
     /* MG-013: on a phone an address sits under its label with the row's whole width, so it is not broken in two; the
      * Access row keeps its value beside the label and gives its sentence the whole width under them. Phase 8 (B #33): a
      * locked address (a Manager's) is laid out as the locked Phone above it is. */
-    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .premium-manager-profile .q-row.pmp-email:not(.pmp-fixed):not(#s-none):not(#s-none2):not(#s-none3):not(#s-none4):not(#s-none5):not(#s-none6) { display: grid !important; grid-template-columns: minmax(0, 1fr) !important; row-gap: var(--b-space-2) !important; align-content: center !important; min-height: 64px !important; padding-top: 10px !important; padding-bottom: 10px !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .premium-manager-profile .q-row.pmp-email:not(.pmp-fixed):not(#s-none):not(#s-none2):not(#s-none3):not(#s-none4):not(#s-none5):not(#s-none6) { display: grid !important; grid-template-columns: minmax(0, 1fr) auto !important; column-gap: var(--b-space-12) !important; row-gap: var(--b-space-2) !important; align-content: center !important; min-height: 64px !important; padding-top: 10px !important; padding-bottom: 10px !important; }
     :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .premium-manager-profile .q-row.pmp-email:not(.pmp-fixed) > .q-rv:not(#s-none):not(#s-none2):not(#s-none3):not(#s-none4):not(#s-none5):not(#s-none6) { max-width: none !important; justify-self: start !important; justify-items: start !important; text-align: left !important; }
+    /* Round 4 review (Dec 1, 2026): the Owner's editable address kept its label and value stacked, but its arrow fell to a
+     * third line under the value. The arrow now sits at the right, centred on both lines, as on Phone above it. */
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .premium-manager-profile .q-row.pmp-email:not(.pmp-fixed) > .q-rt:not(#s-none):not(#s-none2):not(#s-none3):not(#s-none4):not(#s-none5):not(#s-none6) { grid-column: 1 !important; grid-row: 1 !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .premium-manager-profile .q-row.pmp-email:not(.pmp-fixed) > .q-rv:not(#s-none):not(#s-none2):not(#s-none3):not(#s-none4):not(#s-none5):not(#s-none6) { grid-column: 1 !important; grid-row: 2 !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .premium-manager-profile .q-row.pmp-email:not(.pmp-fixed) > .q-chev:not(#s-none):not(#s-none2):not(#s-none3):not(#s-none4):not(#s-none5):not(#s-none6) { grid-column: 2 !important; grid-row: 1 / span 2 !important; align-self: center !important; }
     :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .premium-manager-profile .q-row.pmp-access:not(#s-none):not(#s-none2):not(#s-none3):not(#s-none4):not(#s-none5):not(#s-none6) { display: grid !important; grid-template-columns: auto minmax(0, 1fr) !important; column-gap: var(--b-space-12) !important; row-gap: var(--b-space-2) !important; align-items: baseline !important; align-content: center !important; padding-top: 10px !important; padding-bottom: 10px !important; }
     :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .premium-manager-profile .q-row.pmp-access > .q-rt:not(#s-none):not(#s-none2):not(#s-none3):not(#s-none4):not(#s-none5):not(#s-none6) { display: contents !important; }
     :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .premium-manager-profile .q-row.pmp-access > .q-rt > b:not(#s-none):not(#s-none2):not(#s-none3):not(#s-none4):not(#s-none5):not(#s-none6) { grid-column: 1 !important; grid-row: 1 !important; }
     :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .premium-manager-profile .q-row.pmp-access > .q-rv:not(#s-none):not(#s-none2):not(#s-none3):not(#s-none4):not(#s-none5):not(#s-none6) { grid-column: 2 !important; grid-row: 1 !important; max-width: none !important; justify-self: end !important; }
     :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .premium-manager-profile .q-row.pmp-access > .q-rt > i:not(#s-none):not(#s-none2):not(#s-none3):not(#s-none4):not(#s-none5):not(#s-none6) { grid-column: 1 / -1 !important; grid-row: 2 !important; margin-top: 0 !important; }
   }
+  /* Phase 2 Z2 (Nov 23, 2026): below 360px a value beside its label had about 100px ("Every / location / you /
+   * manage", one word a line, beside "Review time exceptions"). There the value goes under its label, as Phone and
+   * Email do; from 360px it stays beside the label as approved. */
+  @media (max-width: 359px) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .premium-manager-profile .q-row.pmp-access:not(#s-none):not(#s-none2):not(#s-none3):not(#s-none4):not(#s-none5):not(#s-none6):not(#z2) { grid-template-columns: minmax(0, 1fr) !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .premium-manager-profile .q-row.pmp-access:not(#s-none):not(#s-none2):not(#s-none3):not(#s-none4):not(#s-none5):not(#s-none6):not(#z2) > .q-rv { grid-column: 1 !important; grid-row: 2 !important; justify-self: start !important; text-align: left !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .premium-manager-profile .q-row.pmp-access:not(#s-none):not(#s-none2):not(#s-none3):not(#s-none4):not(#s-none5):not(#s-none6):not(#z2) > .q-rt > i { grid-row: 3 !important; }
+  }
+  /* Final fixes K (release sweep, Nov 23): at enlarged text on a phone, "Publish schedules" ran into its value
+   * ("Condado") at 200%. Once the reader enlarges text (--nv-rem, owner-b-pages.css) the value goes under its label,
+   * as below 360px. At the default size nothing changes. */
+  @media (max-width: 767px) { @container not style(--nv-rem: 16px) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .premium-manager-profile .q-row.pmp-access:not(#s-none):not(#s-none2):not(#s-none3):not(#s-none4):not(#s-none5):not(#s-none6):not(#z2t) { grid-template-columns: minmax(0, 1fr) !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .premium-manager-profile .q-row.pmp-access:not(#s-none):not(#s-none2):not(#s-none3):not(#s-none4):not(#s-none5):not(#s-none6):not(#z2t) > .q-rv { grid-column: 1 !important; grid-row: 2 !important; justify-self: start !important; text-align: left !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .premium-manager-profile .q-row.pmp-access:not(#s-none):not(#s-none2):not(#s-none3):not(#s-none4):not(#s-none5):not(#s-none6):not(#z2t) > .q-rt > i { grid-row: 3 !important; }
+  } }
 
   @media (min-width: 768px) {
     /* ---------- More on tablets and desktop (OW-032, TB-016; polish Nov 20, 2026): the groups read as one card in the
@@ -372,5 +393,93 @@
   :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] .c-page > .c-teamform-done.c-status-done:not(#pg1):not(#pg2):not(#pg3):not(#pg4):not(#pg5):not(#pg6):not(#pg7) { margin-left:0 !important; margin-right:0 !important; max-width:none !important; }
   @media (min-width: 768px) {
     :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] .c-status-form .b-ask.c-status-ask:not(#pg1):not(#pg2):not(#pg3):not(#pg4):not(#pg5):not(#pg6):not(#pg7) { padding:var(--b-space-20) var(--b-inset-wide) !important; }
+  }
+}
+
+@layer nv-b {
+  @media (max-width: 767px) {
+    html:not(.nv-any-lang)[data-text-step="200"] :is(#profile-details-list > li > .q-row:has(.q-rv):not(.pmp-email), #profile-notifications > summary, #profile-passkeys > summary) {
+      display: grid !important;
+      grid-template-columns: minmax(0, 1fr) auto !important;
+      gap: var(--b-space-2) var(--b-space-8) !important;
+      & > .q-rt, & > .q-rv { grid-column: 1 !important; width: auto !important; max-width: none !important; justify-self: stretch; text-align: start !important; }
+      & > .q-rt { grid-row: 1 !important; }
+      & > .q-rv { grid-row: 2 !important; }
+      & > .q-chev { grid-column: 2 !important; grid-row: 1 / 3 !important; }
+    }
+  }
+}
+@layer nv-b {
+  @media (max-width: 767px) {
+    html:not(.nv-any-lang)[data-text-step="200"] .c-more a.c-row[href="/app/reports"] {
+      display: grid !important;
+      grid-template-columns: auto minmax(0, 1fr) auto !important;
+      grid-template-areas: "icon title chevron" "icon hours chevron";
+      gap: var(--b-space-2) var(--b-space-12) !important;
+      & > .c-row__icon { grid-area: icon !important; }
+      & > .c-row__main { grid-area: title !important; }
+      & > .c-row__value {
+        grid-area: hours !important;
+        justify-self: stretch;
+        max-width: none !important;
+        margin: 0 !important;
+        font-size: var(--b-fs-meta) !important;
+        line-height: var(--b-lh-meta) !important;
+        text-align: start !important;
+      }
+      & > .c-chev { grid-area: chevron !important; }
+    }
+  }
+}
+
+
+/* Phase 3 Spanish Team shortcuts: remove the narrow-screen description clamp
+ * at enlarged text and give long product titles the card's full text width. */
+@layer nv-b {
+:is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] .c-team:not(.nv-any-lang) .b-row:has(> .b-ico) .b-row__s { display: block !important; -webkit-line-clamp: unset !important; overflow: visible !important; white-space: normal !important; text-overflow: clip !important; }
+  @container not style(--nv-rem: 16px) {
+    @media (max-width: 359px) {
+      :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] .c-team:not(.nv-any-lang) .b-row:has(> .b-ico) { display: grid !important; grid-template-columns: minmax(0, 1fr) auto !important; gap: var(--b-space-8) !important; }
+      :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] .c-team:not(.nv-any-lang) .b-row:has(> .b-ico) > .b-ico { grid-column: 1 !important; grid-row: 1 !important; }
+      :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] .c-team:not(.nv-any-lang) .b-row:has(> .b-ico) > .b-row__tx { grid-column: 1 / -1 !important; grid-row: 2 !important; }
+      :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] .c-team:not(.nv-any-lang) .b-row:has(> .b-ico) > .b-chev { grid-column: 2 !important; grid-row: 1 !important; justify-self: end !important; }
+      :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] .c-team:not(.nv-any-lang) .b-row:has(> .b-ico) .b-row__tt { overflow-wrap: normal !important; }
+    }
+  }
+}
+
+/* Spanish Team: the third filter precedes the fourth at enlarged text. Keep its transparent
+ * 44px target above the following row at their fractional hit-test boundary, as for rows 1–2. */
+@layer nv-b {
+  @container not style(--nv-rem: 16px) {
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-team:not(.nv-any-lang) .b-filters:has(> :nth-child(4)) > button:nth-child(3):not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6):not(#ds2) { position: relative !important; z-index: 1 !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-team:not(.nv-any-lang) .b-filters:has(> :nth-child(4)) > button:nth-child(2):not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6):not(#ds2) { position: relative !important; z-index: 2 !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-team:not(.nv-any-lang) .b-filters:has(> :nth-child(4)) > button:first-child:not(#fa1):not(#fa2):not(#fa3):not(#fa4):not(#fa5):not(#fa6):not(#ds2) { position: relative !important; z-index: 3 !important; }
+  }
+}
+
+/* Spanish Team at enlarged text: a live status belongs beneath the person's details when
+ * its long translated label would take the name column's space. The avatar and chevron stay. */
+@layer nv-b {
+  @media (min-width: 768px) {
+    @container not style(--nv-rem: 16px) {
+      :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-team:not(.nv-any-lang) .c-row:has(> .c-av):has(> .c-row__trail) { display: grid !important; grid-template-columns: auto minmax(0, 1fr) auto !important; column-gap: var(--b-space-12) !important; row-gap: var(--b-space-4) !important; }
+      :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-team:not(.nv-any-lang) .c-row:has(> .c-row__trail) > .c-av { grid-column: 1 !important; grid-row: 1 / span 2 !important; }
+      :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-team:not(.nv-any-lang) .c-row:has(> .c-av):has(> .c-row__trail) > .c-row__main { grid-column: 2 !important; grid-row: 1 !important; }
+      :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-team:not(.nv-any-lang) .c-row:has(> .c-av) > .c-row__trail { grid-column: 2 !important; grid-row: 2 !important; justify-self: start !important; max-width: 100% !important; }
+      :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-team:not(.nv-any-lang) .c-row:has(> .c-av):has(> .c-row__trail) > .c-chev { grid-column: 3 !important; grid-row: 1 / span 2 !important; }
+    }
+  }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .wc-recovery:not(.nv-any-lang) .wc-recovery__pins .q-rt > i { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
+}
+
+/* Recovery uses the narrow-phone arrangement when enlarged Spanish labels need a second row. */
+@layer nv-b {
+  @media (max-width: 767px) {
+    @container not style(--nv-rem: 16px) {
+      :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .q-page.wc-recovery:not(.nv-any-lang) .q-select-row:not(#s-none):not(#s-none2):not(#s-none3):not(#s-none4):not(#s-none5):not(#s-none6) { flex-wrap: wrap !important; row-gap: 0 !important; padding-top: 10px !important; padding-bottom: 6px !important; }
+      :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .q-page.wc-recovery:not(.nv-any-lang) .q-select-row > .q-rt:not(#s-none):not(#s-none2):not(#s-none3):not(#s-none4):not(#s-none5):not(#s-none6) { flex: 1 0 100% !important; }
+      :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .q-page.wc-recovery:not(.nv-any-lang) .q-select-row > .q-select-row__control:not(#s-none):not(#s-none2):not(#s-none3):not(#s-none4):not(#s-none5):not(#s-none6) { flex: 1 1 0 !important; max-width: none !important; height: 40px !important; text-align: left !important; text-align-last: left !important; }
+    }
   }
 }

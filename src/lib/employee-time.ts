@@ -1,9 +1,11 @@
+import {weekStartFor, addDays} from './date-utils';
+import {timecardDayBoundaries, type TimecardDayBoundary} from './timecards/project';
 import {durationText} from './duration-text';
 import {Temporal} from '@js-temporal/polyfill';
 
 export type EmployeeBreak={id:string;startAt:string;endAt:string|null;name:string|null;elapsedSeconds:number};
 export type EmployeeTimeEntry={id:string;locationName:string;clockInAt:string;clockOutAt:string|null;state:'CLOCKED_IN'|'ON_BREAK'|'CLOCKED_OUT';elapsedSeconds:number;breakSeconds:number;breaks:EmployeeBreak[]};
-export type EmployeeTimeReady={state:'ready';observedAt:string;validForMs:number;timeZone:string;date:string;current:EmployeeTimeEntry|null;today:{entries:EmployeeTimeEntry[];recordedSeconds:number;breakSeconds:number};recent:{entries:EmployeeTimeEntry[];total:number;limit:20}};
+export type EmployeeTimeReady={state:'ready';observedAt:string;validForMs:number;timeZone:string;date:string;weekBoundaries?:TimecardDayBoundary[];current:EmployeeTimeEntry|null;today:{entries:EmployeeTimeEntry[];recordedSeconds:number;breakSeconds:number};recent:{entries:EmployeeTimeEntry[];total:number;limit:20}};
 export type EmployeeTime=EmployeeTimeReady|{state:'unavailable';reason:'access_denied'|'read_failed'|'schema_missing'|'not_configured'};
 const object=(v:unknown):v is Record<string,unknown>=>Boolean(v)&&typeof v==='object'&&!Array.isArray(v);
 const text=(v:unknown,max=1000):v is string=>typeof v==='string'&&v.trim().length>0&&v.length<=max&&!/[\u0000-\u001f\u007f]/.test(v);
@@ -44,7 +46,15 @@ function projectEntry(row:unknown,employeeId:string,at:bigint):EmployeeTimeEntry
 export function projectEmployeeTime(source:unknown,employeeId:string):EmployeeTimeReady{
  if(!text(employeeId)||!object(source)||!Array.isArray(source.entries)||!text(source.timeZone,100)||!integer(source.recentCount))return fail();
  const at=ns(source.observedAt),expiry=ns(source.expiresAt),zone=Temporal.Instant.from(source.observedAt as string).toZonedDateTimeISO(source.timeZone);
- const start=zone.startOfDay().epochNanoseconds,validForMs=Math.min(45000,Number((expiry-at)/BigInt(1_000_000)));
+ const date=zone.toPlainDate().toString(),weekStart=weekStartFor(date);
+ let weekBoundaries:TimecardDayBoundary[]|undefined;
+ if(source.weekBoundaries!==undefined){
+  const points=source.weekBoundaries;
+  if(!Array.isArray(points)||!object(points[0])||!text(points[0].timeZone,100))return fail();
+  weekBoundaries=timecardDayBoundaries({startDate:weekStart,endDate:addDays(weekStart,6)},points[0].timeZone,points);
+ }
+ const dayStart=weekBoundaries?.find(point=>point.date===date);
+ const start=dayStart?ns(dayStart.at):zone.startOfDay().epochNanoseconds,validForMs=Math.min(45000,Number((expiry-at)/BigInt(1_000_000)));
  if(validForMs<=0)return fail();
  const rows=source.entries.map(r=>projectEntry(r,employeeId,at)).sort((a,b)=>ns(a.clockInAt)<ns(b.clockInAt)?-1:ns(a.clockInAt)>ns(b.clockInAt)?1:a.id.localeCompare(b.id));
  const seen=new Set<string>();let last:bigint|undefined;const current=rows.filter(r=>r.clockOutAt===null);
@@ -55,7 +65,7 @@ export function projectEmployeeTime(source:unknown,employeeId:string):EmployeeTi
  if(recent.length!==Math.min(source.recentCount,20))return fail();
  let recorded=BigInt(0),breaks=BigInt(0);
  for(const row of today){recorded+=clipped(row.clockInAt,row.clockOutAt,at,start);for(const b of row.breaks)breaks+=clipped(b.startAt,b.endAt,at,start);}
- return {state:'ready',observedAt:source.observedAt as string,validForMs,timeZone:source.timeZone,date:zone.toPlainDate().toString(),
+ return {state:'ready',observedAt:source.observedAt as string,validForMs,timeZone:source.timeZone,date,...(weekBoundaries?{weekBoundaries}:{}),
   current:current[0]??null,today:{entries:today,recordedSeconds:seconds(recorded),breakSeconds:seconds(breaks)},recent:{entries:recent,total:source.recentCount,limit:20}};
 }
 function publicEntry(value:unknown):EmployeeTimeEntry{
@@ -76,7 +86,7 @@ export function parseEmployeeTime(source:unknown):EmployeeTime{
  const current=source.current===null?null:publicEntry(source.current),today=source.today.entries.map(publicEntry),recent=source.recent.entries.map(publicEntry);
  const unique=new Map<string,EmployeeTimeEntry>();
  for(const e of [...(current?[current]:[]),...today,...recent]){const old=unique.get(e.id);if(old&&JSON.stringify(old)!==JSON.stringify(e))return fail();unique.set(e.id,e);}
- const calculated=projectEmployeeTime({observedAt:source.observedAt,timeZone:source.timeZone,
+ const calculated=projectEmployeeTime({observedAt:source.observedAt,timeZone:source.timeZone,weekBoundaries:source.weekBoundaries,
   expiresAt:Temporal.Instant.from(source.observedAt as string).add({milliseconds:source.validForMs}).toString(),
   recentCount:source.recent.total,entries:[...unique.values()].map(rawEntry)},'self');
  if(source.date!==calculated.date||JSON.stringify(current)!==JSON.stringify(calculated.current)||JSON.stringify(today)!==JSON.stringify(calculated.today.entries)||

@@ -47,8 +47,15 @@ it('says what still works when a swap has no one to choose (Nov 21, 2026)',()=>{
  expect(unchecked).not.toContain('Send swap request');expect(unchecked).not.toContain('No one to swap with');expect(unchecked).not.toContain('Some shift options');
 });
 it('names no one it cannot name: the can’t-work and cover rows are text only, with no icon tile (upscale S10)',()=>{
- const callout=render();expect(callout).toContain('Your manager gets this right away');expect(callout).not.toMatch(/class="c-av/);
+ const callout=render();expect(callout).toContain('Your manager reviews this report');expect(callout).toContain('You keep the shift unless your manager approves');expect(callout).not.toMatch(/class="c-av/);
  const snapshot={...read,mode:'cover' as const,check:{allowed:true,notice:null}};
  const cover=renderToStaticMarkup(<CreationView state={{snapshot,paused:false,refreshing:false}} authority={read.authority} mode="cover" sourceId="own" draft={draft} operation={new EmployeeCreationOperation()} onDraft={()=>{}} onReview={()=>{}} onRefresh={()=>{}} onSubmit={()=>{}} onRetry={()=>{}}/>);
  expect(cover).toContain('Your team at Main');expect(cover).not.toMatch(/class="c-av/);
+});
+
+it('links an existing absence to its own record and removes the duplicate report form',()=>{
+ const html=render({...read,check:{allowed:false,notice:null,reportId:'own-report'}});
+ expect(html).toContain('You already reported this shift');
+ expect(html).toContain('href="/app/exchange?tab=requests&amp;requestId=own-report"');
+ expect(html).not.toContain('Send to manager');expect(html).not.toContain('Unsaved private note');
 });

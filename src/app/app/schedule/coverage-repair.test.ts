@@ -14,11 +14,14 @@ function form() { const f = new FormData(); Object.entries({ coverageRepairRevie
 beforeEach(() => { rs.clearAllMocks(); m.role = 'MANAGER'; m.repair.mockResolvedValue({ id: 'saved', locator }); });
 
 it('save invokes only the atomic repair writer with current server actor/proof and returns the exact gap', async () => {
-  const outcome = await createShiftAction(form()).then(value => ({ value, error: undefined }), error => ({ value: undefined, error }));
+  const data = form(), origin = "/app/schedule?week=2030-10-07&location=loc-1";
+  data.set("rosterReturn", origin);
+  const outcome = await createShiftAction(data).then(value => ({ value, error: undefined }), error => ({ value: undefined, error }));
   expect(outcome.error).toMatchObject({ destination: expect.stringContaining('/app/schedule/coverage?') });
   const url = new URL(outcome.error.destination, 'http://localhost');
   expect(url.pathname).toBe('/app/schedule/coverage'); expect(url.searchParams.get('saved')).toBe('1'); expect(url.searchParams.get('refresh')).toBe('1');
   expect(JSON.parse(url.searchParams.get('repair')!)).toEqual(locator);
+  expect(url.searchParams.get("rosterReturn")).toBe(origin);
   expect(m.repair).toHaveBeenCalledWith(expect.objectContaining({ actorEmployeeId: 'M', proof: managementProof('M'), positionId: 'barista', isDesignatedLead: true, startTime: '08:00', endTime: '12:00' }));
   expect(m.ensure).not.toHaveBeenCalled(); expect(m.ordinary).not.toHaveBeenCalled();
 });

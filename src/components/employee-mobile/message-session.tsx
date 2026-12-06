@@ -1,4 +1,5 @@
 'use client';
+import { visibleWindowBlur } from '@/lib/offline-hold';
 import {createContext,useCallback,useContext,useEffect,useRef,useState,type ReactNode} from 'react';
 import {usePathname,useRouter} from 'next/navigation';
 import Link from 'next/link';
@@ -10,6 +11,8 @@ import type {CommandResult,CommunicationDraft} from '@/lib/communications/types'
 import type {CommunicationRecoveryState} from '@/lib/communications/recovery';
 import type {MessageFilter} from './messages-view';
 import {useEmployeeMobile} from './use-mobile';
+import {useMobileCopy} from './mobile-lang';
+import {messageSessionCopy} from './copy/message-session';
 export type MessageMemory={search:string;filter:MessageFilter;cursors:string[]};
 export type MessageDraft={title:string;body:string;locationId:string;businessDate:string;expiresAt:string};
 export type MessageOrigin={source:'/app/notifications'|'/app/updates';id:string;target:string};
@@ -22,7 +25,7 @@ export function EmployeeMessageProvider({authority,core,children}:{authority:str
  const allowed=()=>!!admission.current?.read()&&document.visibilityState!=='hidden'&&document.hasFocus()&&navigator.onLine;
  useEffect(()=>{
   const control=createCommunicationRecovery((path,body,signal)=>communicationRequest('employee',core,path,body,signal),setState,result=>{setCommit(result);admission.current?.refresh();router.refresh();},()=>{admission.current?.invalidate();router.refresh();});recovery.current=control;
-  const pause=()=>control.authorize(false);for(const event of ['blur','pagehide','offline'])window.addEventListener(event,pause);const visible=()=>{if(document.visibilityState==='hidden')pause();};document.addEventListener('visibilitychange',visible);
+  const pause=(event?:Event)=>{if(!visibleWindowBlur(event))control.authorize(false);};for(const event of ['blur','pagehide','offline'])window.addEventListener(event,pause);const visible=()=>{if(document.visibilityState==='hidden')pause();};document.addEventListener('visibilitychange',visible);
   return()=>{control.stop();if(recovery.current===control)recovery.current=null;for(const event of ['blur','pagehide','offline'])window.removeEventListener(event,pause);document.removeEventListener('visibilitychange',visible);};
  },[core,router]);
  const register=useCallback((read:()=>boolean,refresh:()=>void,invalidate:()=>void)=>{const entry={read,refresh,invalidate};admission.current=entry;return()=>{if(admission.current===entry){admission.current=null;recovery.current?.authorize(false);}};},[]);
@@ -34,9 +37,9 @@ export function EmployeeMessageProvider({authority,core,children}:{authority:str
 }
 /** Presentation-only return context. Source pages still enforce their own access. */
 export function EmployeeMessageReturn(){
- const session=useMessageSession(),pathname=usePathname(),mobile=useEmployeeMobile(),origin=session?.origin;
+ const session=useMessageSession(),pathname=usePathname(),mobile=useEmployeeMobile(),origin=session?.origin,t=useMobileCopy(messageSessionCopy);
  if(!mobile||!origin||pathname!==origin.target.split(/[?#]/)[0]||pathname.startsWith('/app/updates/'))return null;
- return <div className="em-message-return"><Link href={origin.source+'#message-'+encodeURIComponent(origin.id)}>Back to {origin.source==='/app/notifications'?'notifications':'updates'}</Link></div>;
+ return <div className="em-message-return"><Link href={origin.source+'#message-'+encodeURIComponent(origin.id)}>{t.back[origin.source==='/app/notifications'?'notifications':'updates']}</Link></div>;
 }
 // A draft is never reconstructed from an outcome-unknown command or a new day.
 export function todayMessageDraft(draft:MessageDraft,source:{businessDate:string;timeZone:string}):CommunicationDraft|null{

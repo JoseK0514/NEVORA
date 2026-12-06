@@ -1,4 +1,6 @@
 import {parseExchangeCounts,type ExchangeCounts} from './exchange-counts';
+export const waitingStatus = (status: string) => ['PENDING', 'EMPLOYEE_PENDING', 'MANAGER_PENDING', 'OPEN'].includes(status);
+
 export type OpenEmployeeShift = {
  id:string;revision:number;date:string;startTime:string;endTime:string;location:string;position:string|null;
  check:'eligible'|'refused'|'unavailable';notice:string|null;outcome:'completed'|'pending'|null;
