@@ -114,14 +114,15 @@
   font-size: var(--b-fs-body); font-weight: 600; color: var(--b-on-band); }
 :is(#c-root, html) .app-shell[data-nv-b] .b-back__ic { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--b-radius-pill); color: var(--b-on-band); }
 @media (max-width: 767px) {
-  /* A long destination needs its own row below the shell's header controls. */
-  :is(#c-root, html) .app-shell[data-nv-b] .b-screen--back-below-tools .b-back {
+  /* A long destination needs its own row below the shell's header controls. BackFit adds --back-fit when large text or a
+   * narrow screen would put the back label under those controls (Codex review of 36042a715). */
+  :is(#c-root, html) .app-shell[data-nv-b] :is(.b-screen--back-below-tools, .b-screen--back-fit) .b-back {
     position: static;
     margin-inline: var(--b-gutter);
     max-inline-size: calc(100% - 2 * var(--b-gutter));
     white-space: normal;
   }
-  :is(#c-root, html) .app-shell[data-nv-b] .b-screen--back-below-tools .b-back__ic { flex: none; }
+  :is(#c-root, html) .app-shell[data-nv-b] :is(.b-screen--back-below-tools, .b-screen--back-fit) .b-back__ic { flex: none; }
 }
 :is(#c-root, html) .app-shell[data-nv-b] .b-title { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--b-space-12); padding: 14px var(--b-space-20) 0; }
 :is(#c-root, html) .app-shell[data-nv-b] .b-title__text { min-width: 0; }
