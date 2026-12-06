@@ -1,0 +1,322 @@
+[
+ {
+  "w": 1440,
+  "path": "/login",
+  "mode": "normal",
+  "status": 200,
+  "errorBefore": "Enter your Employee ID",
+  "opacitySamples": [
+   "0.18",
+   "0.62",
+   "0.95"
+  ],
+  "switchMs": 245,
+  "reloaded": false,
+  "html": "es",
+  "main": "es",
+  "h1": "Buenas noches",
+  "idKept": "",
+  "focus": "Idioma: English",
+  "announced": "La página está en español.",
+  "errorAfter": "Escribe tu ID de empleado",
+  "lostPage": false,
+  "stuckHidden": 0,
+  "scrollY": 0,
+  "before": {
+   "html": "en",
+   "h1": "Good evening"
+  },
+  "axe": [],
+  "back": {
+   "reloaded": false,
+   "html": "en",
+   "h1": "Good evening",
+   "idKept": ""
+  },
+  "pageErrors": []
+ },
+ {
+  "w": 1440,
+  "path": "/login",
+  "mode": "reduced",
+  "status": 200,
+  "opacitySamples": [
+   "1.00",
+   "1.00",
+   "1.00"
+  ],
+  "switchMs": 226,
+  "reloaded": false,
+  "html": "es",
+  "main": "es",
+  "h1": "Buenas noches",
+  "idKept": "QAOWNER",
+  "focus": "Idioma: English",
+  "announced": "La página está en español.",
+  "errorAfter": "|",
+  "lostPage": false,
+  "stuckHidden": 0,
+  "scrollY": 0,
+  "before": {
+   "html": "en",
+   "h1": "Good evening"
+  },
+  "axe": [],
+  "pageErrors": []
+ },
+ {
+  "w": 1440,
+  "path": "/login",
+  "mode": "offline",
+  "status": 200,
+  "opacitySamples": [
+   "1.00",
+   "1.00",
+   "1.00"
+  ],
+  "switchMs": 3215,
+  "reloaded": false,
+  "html": "en",
+  "main": "en",
+  "h1": "Good evening",
+  "idKept": "QAOWNER",
+  "focus": "Language: Español",
+  "announced": "",
+  "errorAfter": "|",
+  "lostPage": false,
+  "stuckHidden": 0,
+  "scrollY": 0,
+  "before": {
+   "html": "en",
+   "h1": "Good evening"
+  },
+  "axe": [],
+  "pageErrors": []
+ },
+ {
+  "w": 1440,
+  "path": "/forgot-access",
+  "mode": "normal",
+  "status": 200,
+  "opacitySamples": [
+   "0.22",
+   "0.67",
+   "0.96"
+  ],
+  "switchMs": 236,
+  "reloaded": false,
+  "html": "es",
+  "main": "es",
+  "h1": "Restablece tu contraseña",
+  "idKept": "QAOWNER",
+  "focus": "Idioma: English",
+  "announced": "La página está en español.",
+  "errorAfter": "|",
+  "lostPage": false,
+  "stuckHidden": 0,
+  "scrollY": 0,
+  "before": {
+   "html": "en",
+   "h1": "Reset your password"
+  },
+  "axe": [],
+  "pageErrors": []
+ },
+ {
+  "w": 1440,
+  "path": "/activate",
+  "mode": "normal",
+  "status": 200,
+  "opacitySamples": [
+   "0.15",
+   "0.64",
+   "0.95"
+  ],
+  "switchMs": 232,
+  "reloaded": false,
+  "html": "es",
+  "main": "es",
+  "h1": "Configura tu cuenta",
+  "idKept": null,
+  "focus": "Idioma: English",
+  "announced": "La página está en español.",
+  "errorAfter": "",
+  "lostPage": false,
+  "stuckHidden": 0,
+  "scrollY": 0,
+  "before": {
+   "html": "en",
+   "h1": "Set up your account"
+  },
+  "axe": [],
+  "pageErrors": []
+ },
+ {
+  "w": 1440,
+  "path": "/no-such-page",
+  "mode": "normal",
+  "status": 404,
+  "error": "page.evaluate: Execution context was destroyed, most likely because of a navigation",
+  "pageErrors": []
+ },
+ {
+  "w": 390,
+  "path": "/login",
+  "mode": "normal",
+  "status": 200,
+  "errorBefore": "Enter your Employee ID",
+  "opacitySamples": [
+   "0.15",
+   "0.45",
+   "0.92"
+  ],
+  "switchMs": 229,
+  "reloaded": false,
+  "html": "es",
+  "main": "es",
+  "h1": "Buenas noches",
+  "idKept": "",
+  "focus": "Idioma: English",
+  "announced": "La página está en español.",
+  "errorAfter": "Escribe tu ID de empleado",
+  "lostPage": false,
+  "stuckHidden": 0,
+  "scrollY": 0,
+  "before": {
+   "html": "en",
+   "h1": "Good evening"
+  },
+  "axe": [],
+  "back": {
+   "reloaded": false,
+   "html": "en",
+   "h1": "Good evening",
+   "idKept": ""
+  },
+  "pageErrors": []
+ },
+ {
+  "w": 390,
+  "path": "/login",
+  "mode": "reduced",
+  "status": 200,
+  "opacitySamples": [
+   "1.00",
+   "1.00",
+   "1.00"
+  ],
+  "switchMs": 229,
+  "reloaded": false,
+  "html": "es",
+  "main": "es",
+  "h1": "Buenas noches",
+  "idKept": "QAOWNER",
+  "focus": "Idioma: English",
+  "announced": "La página está en español.",
+  "errorAfter": "|",
+  "lostPage": false,
+  "stuckHidden": 0,
+  "scrollY": 0,
+  "before": {
+   "html": "en",
+   "h1": "Good evening"
+  },
+  "axe": [],
+  "pageErrors": []
+ },
+ {
+  "w": 390,
+  "path": "/login",
+  "mode": "offline",
+  "status": 200,
+  "opacitySamples": [
+   "1.00",
+   "1.00",
+   "1.00"
+  ],
+  "switchMs": 3216,
+  "reloaded": false,
+  "html": "en",
+  "main": "en",
+  "h1": "Good evening",
+  "idKept": "QAOWNER",
+  "focus": "Language: Español",
+  "announced": "",
+  "errorAfter": "|",
+  "lostPage": false,
+  "stuckHidden": 0,
+  "scrollY": 0,
+  "before": {
+   "html": "en",
+   "h1": "Good evening"
+  },
+  "axe": [],
+  "pageErrors": []
+ },
+ {
+  "w": 390,
+  "path": "/forgot-access",
+  "mode": "normal",
+  "status": 200,
+  "opacitySamples": [
+   "0.14",
+   "0.62",
+   "0.95"
+  ],
+  "switchMs": 232,
+  "reloaded": false,
+  "html": "es",
+  "main": "es",
+  "h1": "Restablece tu contraseña",
+  "idKept": "QAOWNER",
+  "focus": "Idioma: English",
+  "announced": "La página está en español.",
+  "errorAfter": "|",
+  "lostPage": false,
+  "stuckHidden": 0,
+  "scrollY": 0,
+  "before": {
+   "html": "en",
+   "h1": "Reset your password"
+  },
+  "axe": [],
+  "pageErrors": []
+ },
+ {
+  "w": 390,
+  "path": "/activate",
+  "mode": "normal",
+  "status": 200,
+  "opacitySamples": [
+   "0.20",
+   "0.67",
+   "0.96"
+  ],
+  "switchMs": 230,
+  "reloaded": false,
+  "html": "es",
+  "main": "es",
+  "h1": "Configura tu cuenta",
+  "idKept": null,
+  "focus": "Idioma: English",
+  "announced": "La página está en español.",
+  "errorAfter": "",
+  "lostPage": false,
+  "stuckHidden": 0,
+  "scrollY": 0,
+  "before": {
+   "html": "en",
+   "h1": "Set up your account"
+  },
+  "axe": [],
+  "pageErrors": []
+ },
+ {
+  "w": 390,
+  "path": "/no-such-page",
+  "mode": "normal",
+  "status": 404,
+  "error": "page.evaluate: Execution context was destroyed, most likely because of a navigation",
+  "pageErrors": []
+ }
+]

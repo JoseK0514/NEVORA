@@ -1,0 +1,66 @@
+[
+  {
+    "stage": "owner-closed-history-link",
+    "present": 1
+  },
+  {
+    "stage": "correct-single-date",
+    "enteredDay": "2026-12-15",
+    "displayedEnd": "2026-12-15"
+  },
+  {
+    "stage": "keep-explicit-multiday-end",
+    "end": "2026-12-18"
+  },
+  {
+    "stage": "employee-created-one-paid-day",
+    "minutes": 480,
+    "start": "2026-12-15",
+    "end": "2026-12-15"
+  },
+  {
+    "stage": "waiting-back-preserves-filter",
+    "actual": "/app/requests"
+  },
+  {
+    "stage": "direct-request-returns-to-hub"
+  },
+  {
+    "stage": "owner-approved-and-cancelled-employee-saw-result",
+    "sameRecord": "2b1df66c-af02-41a4-ae6f-52215b919219"
+  },
+  {
+    "stage": "employee-tracks-open-and-closed-and-returns-to-all",
+    "visibleStatuses": [
+      "PENDING",
+      "CANCELLED"
+    ]
+  },
+  {
+    "stage": "decided-back-preserves-filter"
+  },
+  {
+    "stage": "one-step-history-and-back",
+    "destination": "/app/requests/hub"
+  },
+  {
+    "stage": "closed-history-back-to-pending"
+  },
+  {
+    "stage": "closed-history-back-to-approved"
+  },
+  {
+    "stage": "closed-history-back-to-declined"
+  },
+  {
+    "stage": "closed-intake-retains-pending-and-cancelled-in-spanish",
+    "newActions": 0,
+    "visibleStatuses": [
+      "En espera",
+      "Cancelada"
+    ]
+  },
+  {
+    "stage": "owner-history-in-spanish"
+  }
+]

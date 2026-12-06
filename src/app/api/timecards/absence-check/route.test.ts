@@ -1,0 +1,14 @@
+import {beforeEach,expect,it,rs} from '@rstest/core';
+const state=rs.hoisted(()=>({session:{id:'OWNER',role:'OWNER'} as {id:string;role:string}|null,read:rs.fn()}));
+rs.mock('@/lib/auth/session',()=>({getSession:async()=>state.session,requireSessionMutationProof:async()=>({employee:state.session,sessionTokenHash:'a'.repeat(64)})}));
+rs.mock('@/lib/timecards/absence-check.server',()=>({readAbsenceCheck:state.read}));
+import {GET} from './route';
+const query='employeeId=E&assignmentId=revision%3Ashift&locationId=L&startDate=2026-09-21&endDate=2026-09-27';
+const request=(headers:Record<string,string>={},suffix=query)=>new Request(`https://example.test/api/timecards/absence-check?${suffix}`,{headers:{'x-nevora-timecards':'1','x-nevora-actor':'OWNER',...headers}});
+beforeEach(()=>{state.session={id:'OWNER',role:'OWNER'};state.read.mockReset();state.read.mockResolvedValue({state:'ready',requestId:null,validForMs:45000});});
+it('reads exact selected assignment with no-store response',async()=>{const r=await GET(request());expect(r.status).toBe(200);expect(r.headers.get('cache-control')).toContain('no-store');expect(state.read.mock.calls[0][1]).toEqual({employeeId:'E',assignmentId:'revision:shift',locationId:'L',startDate:'2026-09-21',endDate:'2026-09-27'});});
+it.each(['EMPLOYEE','LEAD'])('denies %s before lookup',async role=>{state.session={id:'OWNER',role};expect((await GET(request())).status).toBe(403);expect(state.read).not.toHaveBeenCalled();});
+it('requires login',async()=>{state.session=null;expect((await GET(request())).status).toBe(401);expect(state.read).not.toHaveBeenCalled();});
+it.each<Record<string,string>>([{'x-nevora-timecards':''},{'x-nevora-actor':'OTHER'},{'sec-fetch-site':'cross-site'}])('denies wrong browser/actor intent %j',async headers=>{expect((await GET(request(headers))).status).toBe(403);expect(state.read).not.toHaveBeenCalled();});
+it.each([query+'&employeeId=OTHER',query+'&unexpected=x',query.replace('2026-09-21','2026-02-30')])('rejects malformed and duplicate parameters',async q=>{expect((await GET(request({},q))).status).toBe(400);expect(state.read).not.toHaveBeenCalled();});
+it('preserves a failed check as unavailable, never absent',async()=>{state.read.mockResolvedValue({state:'unavailable'});const response=await GET(request());expect(response.status).toBe(503);expect(await response.json()).toEqual({state:'unavailable'});});

@@ -1,85 +1,60 @@
-import Link from "next/link";
-import "./employees-premium.css";
-import { NavIcon } from "@/components/nav-icon";
-import { EmployeesDirectory } from "@/components/employees-directory";
+import {employeeMemosEnabled} from "@/lib/employee-memos/service.server";
+import { readPageLang } from "@/lib/i18n/page-lang.server";
+import { EMPLOYEES_COPY } from "./employees-copy";
+import {scopedObservation} from '@/lib/company-access/observation';
+import {readOperationalDirectory} from '@/lib/company-access/operational-read.server';
+import {ScopedTeam} from '@/components/company-access/scoped-team';
+import {OperationalUnavailable} from '@/components/company-access/operational-unavailable';
+import {ScopedReadFrame} from '@/components/company-access/scoped-read-frame';
+import {requireSessionMutationProof} from '@/lib/auth/session';
+import { EmployeeDirectory } from "@/components/employee-directory";
+import {rosterImportAvailable} from '@/lib/onboarding/roster-import-available.server';
+import { currentPresentation } from "@/lib/workspace-presentation/current.server";
+import { wordPreset } from "@/lib/workspace-presentation/words";
 import { MANAGER_ROLES, requireRoles } from "@/lib/auth/permissions";
-import { listEmployees, listLocations } from "@/lib/data/employees";
+import { filterDirectoryEmployees, readDirectoryFilters, type DirectorySearchParams } from "@/lib/employee-directory";
+import { listPositions } from "@/lib/data/positions";
 
-export default async function EmployeesPage() {
-  await requireRoles(MANAGER_ROLES);
+export async function generateMetadata() { return { title: EMPLOYEES_COPY[await readPageLang()].team }; }
 
-  const [employees, locations] = await Promise.all([
-    listEmployees(),
-    listLocations(),
-  ]);
-
-  const activeCount = employees.filter((employee) => employee.active).length;
-  const inactiveCount = employees.length - activeCount;
-  const missingSetupCount = employees.filter(
-    (employee) => !employee.primaryLocationId || !employee.phone,
-  ).length;
-
+export default async function EmployeesPage({ searchParams }: {
+  searchParams?: Promise<DirectorySearchParams>;
+} = {}) {
+  const actor=await requireRoles(MANAGER_ROLES);
+  const params=await(searchParams??Promise.resolve({}));
+  const source=await readOperationalDirectory(await requireSessionMutationProof());
+  const lang=await readPageLang(),t=EMPLOYEES_COPY[lang];
+  if(source.state==='unavailable')return <OperationalUnavailable lang={lang} title={t.employeesUnavailable} reason={source.reason}/>;
+  // Phase 2 (Nov 22, 2026): a location Manager's Team is the company Manager's Team with the scoped read's people. The
+  // search and the place filter only choose among those people; the place must be one of the Manager's own.
+  if(source.data.mode==='LOCATIONS'){
+    const search=params as DirectorySearchParams,one=(value:string|string[]|undefined)=>typeof value==='string'?value:'';
+    const location=one(search.location),place=source.data.locations.length>1?source.data.locations.find(item=>item.id===location)?.id:undefined;
+    return <ScopedReadFrame observation={scopedObservation(source)}><ScopedTeam data={source.data} query={one(search.q).trim().slice(0,128)} locationId={place}
+      showAll={one(search.all)==='1'} lang={lang} words={wordPreset((await currentPresentation()).words)[lang]}/></ScopedReadFrame>;
+  }
+  const {employees,locations}=source.data;
+  const filters = readDirectoryFilters(params, locations);
+  // Position names drive both the detail line and search. A failed source must
+  // not become an empty catalogue and silently substitute access roles.
+  let positions: Awaited<ReturnType<typeof listPositions>>;
+  try { positions = await listPositions({ includeInactive: true }); }
+  catch { return <OperationalUnavailable lang={lang} title={t.employeesUnavailable} reason="read_failed"/>; }
   return (
-    <div className="employees-page">
-      <section className="employees-hero">
-        <div className="employees-hero-copy">
-          <p>Team</p>
-          <h1>Your Team</h1>
-          <span>Manage employee profiles, roles, locations, and scheduling details.</span>
-        </div>
-        <Link className="button primary employees-add-button" href="/app/employees/new">
-          <span aria-hidden="true">+</span>
-          Add Employee
-        </Link>
-      </section>
-
-      <section className="employees-summary" aria-label="Team summary">
-        <div>
-          <span className="employees-summary-icon employees">
-            <NavIcon name="employees" size={21} />
-          </span>
-          <span>
-            <strong>{activeCount}</strong>
-            <small>Active employees</small>
-          </span>
-        </div>
-        <div>
-          <span className="employees-summary-icon inactive">
-            <NavIcon name="employee" size={21} />
-          </span>
-          <span>
-            <strong>{inactiveCount}</strong>
-            <small>Inactive employees</small>
-          </span>
-        </div>
-        <div>
-          <span className="employees-summary-icon locations">
-            <NavIcon name="location" size={21} />
-          </span>
-          <span>
-            <strong>{locations.length}</strong>
-            <small>Locations</small>
-          </span>
-        </div>
-        <div>
-          <span className="employees-summary-icon setup">
-            <NavIcon name="templates" size={21} />
-          </span>
-          <span>
-            <strong>{missingSetupCount}</strong>
-            <small>Missing setup</small>
-          </span>
-        </div>
-      </section>
-
-      <EmployeesDirectory employees={employees} locations={locations} />
-
-      <section className="employees-brand-card" aria-label="Fuel Coffee Drive">
-        <div>
-          <strong>Great teams<br />start with great people.</strong>
-          <small>People Fuel Possibility.</small>
-        </div>
-      </section>
-    </div>
+    <ScopedReadFrame observation={scopedObservation(source)}>
+      <EmployeeDirectory
+        memos={actor.role==='OWNER' && employeeMemosEnabled()}
+        clockerRecovery={actor.role==='OWNER'}
+        canImport={actor.role==='OWNER' && rosterImportAvailable()}
+        positions={positions}
+        lang={lang}
+        words={wordPreset((await currentPresentation()).words)[lang]}
+        employees={employees}
+        locations={locations}
+        filters={filters}
+        visibleEmployees={filterDirectoryEmployees(employees, filters, new Map(positions.map(position => [position.id, position.name])))}
+        showAll={(params as DirectorySearchParams).all === '1'}
+      />
+    </ScopedReadFrame>
   );
 }

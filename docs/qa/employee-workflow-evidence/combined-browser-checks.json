@@ -1,0 +1,111 @@
+[
+  {
+    "mode": "after",
+    "width": 1440,
+    "locale": "en-US",
+    "stage": "schedule",
+    "eligiblePosting": true,
+    "hasDiscovery": 1,
+    "text": "Open shifts and changes\nOpen shifts\nShifts posted by management\nWhat changed in your schedule"
+  },
+  {
+    "mode": "after",
+    "width": 1440,
+    "stage": "schedule-open",
+    "postingBoardLinks": 1
+  },
+  {
+    "stage": "owner-posting-visible",
+    "width": 1440
+  },
+  {
+    "stage": "paid-request-submitted",
+    "charge": 480
+  },
+  {
+    "stage": "owner-approved-from-requests"
+  },
+  {
+    "stage": "employee-saw-management-cancellation"
+  },
+  {
+    "stage": "employee-withdrew-partial-request"
+  },
+  {
+    "stage": "employee-notified-and-marked-read"
+  },
+  {
+    "stage": "owner-closed-history"
+  },
+  {
+    "stage": "own-readonly-profile",
+    "width": 1440
+  },
+  {
+    "stage": "tracking-destinations-and-overflow",
+    "width": 1440
+  },
+  {
+    "mode": "after",
+    "width": 390,
+    "locale": "es-PR",
+    "stage": "schedule",
+    "eligiblePosting": true,
+    "hasDiscovery": 1,
+    "text": "Turnos disponibles y cambios\nTurnos disponibles\nTurnos publicados por la gerencia\nQué cambió en tu horario"
+  },
+  {
+    "mode": "after",
+    "width": 390,
+    "stage": "schedule-open",
+    "postingBoardLinks": 1
+  },
+  {
+    "stage": "owner-posting-visible",
+    "width": 390
+  },
+  {
+    "stage": "own-readonly-profile",
+    "width": 390
+  },
+  {
+    "stage": "tracking-destinations-and-overflow",
+    "width": 390
+  },
+  {
+    "stage": "enlarged-text",
+    "width": 390,
+    "overflow": false
+  },
+  {
+    "mode": "after",
+    "width": 768,
+    "locale": "en-US",
+    "stage": "schedule",
+    "eligiblePosting": true,
+    "hasDiscovery": 1,
+    "text": "Open shifts and changes\nOpen shifts\nShifts posted by management\nWhat changed in your schedule"
+  },
+  {
+    "mode": "after",
+    "width": 768,
+    "stage": "schedule-open",
+    "postingBoardLinks": 1
+  },
+  {
+    "width": 768,
+    "stage": "employee-claim-owner-filled"
+  },
+  {
+    "stage": "owner-posting-visible",
+    "width": 768
+  },
+  {
+    "stage": "own-readonly-profile",
+    "width": 768
+  },
+  {
+    "stage": "tracking-destinations-and-overflow",
+    "width": 768
+  }
+]

@@ -1,0 +1,48 @@
+{
+  "sha": "cbaa005a09c1fde203c15e6eddc8e1a5689689f1",
+  "checks": [
+    {
+      "stage": "owner-posted-eligible-shift"
+    },
+    {
+      "stage": "employee-reached-owner-posting",
+      "width": 1440,
+      "lang": "en-US",
+      "selections": 1,
+      "target": "/app/exchange/open-shifts?week=2026-12-07&from=schedule&day=2026-12-11"
+    },
+    {
+      "stage": "back-restored-week-day",
+      "width": 1440,
+      "lang": "en-US"
+    },
+    {
+      "stage": "employee-reached-owner-posting",
+      "width": 390,
+      "lang": "es-PR",
+      "selections": 1,
+      "target": "/app/exchange/open-shifts?week=2026-12-07&from=schedule&day=2026-12-11"
+    },
+    {
+      "stage": "back-restored-week-day",
+      "width": 390,
+      "lang": "es-PR"
+    },
+    {
+      "stage": "employee-reached-owner-posting",
+      "width": 768,
+      "lang": "en-US",
+      "selections": 1,
+      "target": "/app/exchange/open-shifts?week=2026-12-07&from=schedule&day=2026-12-11"
+    },
+    {
+      "stage": "back-restored-week-day",
+      "width": 768,
+      "lang": "en-US"
+    },
+    {
+      "stage": "employee-claimed-owner-confirmed-assignment",
+      "width": 768
+    }
+  ]
+}

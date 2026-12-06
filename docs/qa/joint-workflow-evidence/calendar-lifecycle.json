@@ -1,0 +1,383 @@
+{
+  "status": "passed",
+  "checks": [
+    {
+      "engine": "chromium",
+      "name": "More opens the Add to calendar page; the older Profile calendar link redirects there; one current Calendar owner"
+    },
+    {
+      "engine": "chromium",
+      "name": "HTTP rejects an employee selector; no peer link or data exposed"
+    },
+    {
+      "engine": "chromium",
+      "name": "Actual own issue and peer isolation; controlled clipboard failure/success, focusing the link selects all of it; evidence redacts the secret"
+    },
+    {
+      "engine": "chromium",
+      "name": "Native Tab traversal uses visible focus: the link, Copy calendar link, then the calendar apps"
+    },
+    {
+      "engine": "chromium",
+      "name": "Calendar app steps, light 320/390/430 and200% text plus coarse landscape; no overflow,44px targets and sampled text contrast"
+    },
+    {
+      "engine": "chromium",
+      "name": "Visible window blur keeps status, controls and the copy receipt, and conceals the one-time link (trusted blur)"
+    },
+    {
+      "engine": "chromium",
+      "name": "A hidden document pauses and cannot redisplay the secret when visible again"
+    },
+    {
+      "engine": "chromium",
+      "name": "Pause releases the URL; resume reads actual active state without reconstructing its one-time credential"
+    },
+    {
+      "engine": "chromium",
+      "name": "Reset requires explicit consequence review; Keep returns exact focus, confirmed rotation invalidates the former feed"
+    },
+    {
+      "engine": "chromium",
+      "name": "Lost actual committed rotation reply times out; media resize keeps owner/original; unrelated theme storage does not lose it; exact replay creates no second credential"
+    },
+    {
+      "engine": "chromium",
+      "name": "Confirmed own revoke stops future feed access and leaves truthful copied-event limits"
+    },
+    {
+      "engine": "chromium",
+      "name": "Read failure removes all source actions and recovers only through an actual canonical read"
+    },
+    {
+      "engine": "chromium",
+      "name": "Actual DB session budget expires before polling; no stale actions; recovery requires current canonical session"
+    },
+    {
+      "engine": "chromium",
+      "name": "Actual session loss clears private facts and denies all Calendar actions"
+    },
+    {
+      "engine": "chromium",
+      "name": "Native signout ends the mounted Calendar owner and removes the portal cookie"
+    },
+    {
+      "engine": "webkit",
+      "name": "More opens the Add to calendar page; the older Profile calendar link redirects there; one current Calendar owner"
+    },
+    {
+      "engine": "webkit",
+      "name": "HTTP rejects an employee selector; no peer link or data exposed"
+    },
+    {
+      "engine": "webkit",
+      "name": "Actual own issue and peer isolation; controlled clipboard failure/success, focusing the link selects all of it; evidence redacts the secret"
+    },
+    {
+      "engine": "webkit",
+      "name": "Native Alt+Tab traversal uses visible focus: the link, Copy calendar link, then the calendar apps"
+    },
+    {
+      "engine": "webkit",
+      "name": "Calendar app steps, light 320/390/430 and200% text plus coarse landscape; no overflow,44px targets and sampled text contrast"
+    },
+    {
+      "engine": "webkit",
+      "name": "Visible window blur keeps status, controls and the copy receipt, and conceals the one-time link (trusted blur)"
+    },
+    {
+      "engine": "webkit",
+      "name": "A hidden document pauses and cannot redisplay the secret when visible again"
+    },
+    {
+      "engine": "webkit",
+      "name": "Pause releases the URL; resume reads actual active state without reconstructing its one-time credential"
+    },
+    {
+      "engine": "webkit",
+      "name": "Reset requires explicit consequence review; Keep returns exact focus, confirmed rotation invalidates the former feed"
+    },
+    {
+      "engine": "webkit",
+      "name": "Lost actual committed rotation reply times out; media resize keeps owner/original; unrelated theme storage does not lose it; exact replay creates no second credential"
+    },
+    {
+      "engine": "webkit",
+      "name": "Confirmed own revoke stops future feed access and leaves truthful copied-event limits"
+    },
+    {
+      "engine": "webkit",
+      "name": "Read failure removes all source actions and recovers only through an actual canonical read"
+    },
+    {
+      "engine": "webkit",
+      "name": "Actual DB session budget expires before polling; no stale actions; recovery requires current canonical session"
+    },
+    {
+      "engine": "webkit",
+      "name": "Actual session loss clears private facts and denies all Calendar actions"
+    },
+    {
+      "engine": "webkit",
+      "name": "Native signout ends the mounted Calendar owner and removes the portal cookie"
+    },
+    {
+      "engine": "firefox",
+      "name": "More opens the Add to calendar page; the older Profile calendar link redirects there; one current Calendar owner"
+    },
+    {
+      "engine": "firefox",
+      "name": "HTTP rejects an employee selector; no peer link or data exposed"
+    },
+    {
+      "engine": "firefox",
+      "name": "Actual own issue and peer isolation; controlled clipboard failure/success, focusing the link selects all of it; evidence redacts the secret"
+    },
+    {
+      "engine": "firefox",
+      "name": "Native Tab traversal uses visible focus: the link, Copy calendar link, then the calendar apps"
+    },
+    {
+      "engine": "firefox",
+      "name": "Calendar app steps, light 320/390/430 and200% text plus coarse landscape; no overflow,44px targets and sampled text contrast"
+    },
+    {
+      "engine": "firefox",
+      "name": "Visible window blur keeps status, controls and the copy receipt, and conceals the one-time link (simulated blur)"
+    },
+    {
+      "engine": "firefox",
+      "name": "A hidden document pauses and cannot redisplay the secret when visible again"
+    },
+    {
+      "engine": "firefox",
+      "name": "Pause releases the URL; resume reads actual active state without reconstructing its one-time credential"
+    },
+    {
+      "engine": "firefox",
+      "name": "Reset requires explicit consequence review; Keep returns exact focus, confirmed rotation invalidates the former feed"
+    },
+    {
+      "engine": "firefox",
+      "name": "Lost actual committed rotation reply times out; media resize keeps owner/original; unrelated theme storage does not lose it; exact replay creates no second credential"
+    },
+    {
+      "engine": "firefox",
+      "name": "Confirmed own revoke stops future feed access and leaves truthful copied-event limits"
+    },
+    {
+      "engine": "firefox",
+      "name": "Read failure removes all source actions and recovers only through an actual canonical read"
+    },
+    {
+      "engine": "firefox",
+      "name": "Actual DB session budget expires before polling; no stale actions; recovery requires current canonical session"
+    },
+    {
+      "engine": "firefox",
+      "name": "Actual session loss clears private facts and denies all Calendar actions"
+    },
+    {
+      "engine": "firefox",
+      "name": "Native signout ends the mounted Calendar owner and removes the portal cookie"
+    }
+  ],
+  "contrasts": [
+    {
+      "engine": "chromium",
+      "theme": "light",
+      "width": 320,
+      "subject": "support",
+      "ratio": 9.593352162269788
+    },
+    {
+      "engine": "chromium",
+      "theme": "light",
+      "width": 320,
+      "subject": "status",
+      "ratio": 8.744908307377399
+    },
+    {
+      "engine": "chromium",
+      "theme": "light",
+      "width": 320,
+      "subject": "privacy",
+      "ratio": 4.956937974024611
+    },
+    {
+      "engine": "chromium",
+      "theme": "light",
+      "width": 390,
+      "subject": "support",
+      "ratio": 9.593352162269788
+    },
+    {
+      "engine": "chromium",
+      "theme": "light",
+      "width": 390,
+      "subject": "status",
+      "ratio": 8.744908307377399
+    },
+    {
+      "engine": "chromium",
+      "theme": "light",
+      "width": 390,
+      "subject": "privacy",
+      "ratio": 4.956937974024611
+    },
+    {
+      "engine": "chromium",
+      "theme": "light",
+      "width": 430,
+      "subject": "support",
+      "ratio": 9.593352162269788
+    },
+    {
+      "engine": "chromium",
+      "theme": "light",
+      "width": 430,
+      "subject": "status",
+      "ratio": 8.744908307377399
+    },
+    {
+      "engine": "chromium",
+      "theme": "light",
+      "width": 430,
+      "subject": "privacy",
+      "ratio": 4.956937974024611
+    },
+    {
+      "engine": "webkit",
+      "theme": "light",
+      "width": 320,
+      "subject": "support",
+      "ratio": 9.593352162269788
+    },
+    {
+      "engine": "webkit",
+      "theme": "light",
+      "width": 320,
+      "subject": "status",
+      "ratio": 8.744908307377399
+    },
+    {
+      "engine": "webkit",
+      "theme": "light",
+      "width": 320,
+      "subject": "privacy",
+      "ratio": 4.956937974024611
+    },
+    {
+      "engine": "webkit",
+      "theme": "light",
+      "width": 390,
+      "subject": "support",
+      "ratio": 9.593352162269788
+    },
+    {
+      "engine": "webkit",
+      "theme": "light",
+      "width": 390,
+      "subject": "status",
+      "ratio": 8.744908307377399
+    },
+    {
+      "engine": "webkit",
+      "theme": "light",
+      "width": 390,
+      "subject": "privacy",
+      "ratio": 4.956937974024611
+    },
+    {
+      "engine": "webkit",
+      "theme": "light",
+      "width": 430,
+      "subject": "support",
+      "ratio": 9.593352162269788
+    },
+    {
+      "engine": "webkit",
+      "theme": "light",
+      "width": 430,
+      "subject": "status",
+      "ratio": 8.744908307377399
+    },
+    {
+      "engine": "webkit",
+      "theme": "light",
+      "width": 430,
+      "subject": "privacy",
+      "ratio": 4.956937974024611
+    },
+    {
+      "engine": "firefox",
+      "theme": "light",
+      "width": 320,
+      "subject": "support",
+      "ratio": 9.593352162269788
+    },
+    {
+      "engine": "firefox",
+      "theme": "light",
+      "width": 320,
+      "subject": "status",
+      "ratio": 8.744908307377399
+    },
+    {
+      "engine": "firefox",
+      "theme": "light",
+      "width": 320,
+      "subject": "privacy",
+      "ratio": 4.956937974024611
+    },
+    {
+      "engine": "firefox",
+      "theme": "light",
+      "width": 390,
+      "subject": "support",
+      "ratio": 9.593352162269788
+    },
+    {
+      "engine": "firefox",
+      "theme": "light",
+      "width": 390,
+      "subject": "status",
+      "ratio": 8.744908307377399
+    },
+    {
+      "engine": "firefox",
+      "theme": "light",
+      "width": 390,
+      "subject": "privacy",
+      "ratio": 4.956937974024611
+    },
+    {
+      "engine": "firefox",
+      "theme": "light",
+      "width": 430,
+      "subject": "support",
+      "ratio": 9.593352162269788
+    },
+    {
+      "engine": "firefox",
+      "theme": "light",
+      "width": 430,
+      "subject": "status",
+      "ratio": 8.744908307377399
+    },
+    {
+      "engine": "firefox",
+      "theme": "light",
+      "width": 430,
+      "subject": "privacy",
+      "ratio": 4.956937974024611
+    }
+  ],
+  "limits": [
+    "Owned Next development with fictional disposable PostgreSQL; no provider subscription/native clipboard or physical-device certification.",
+    "Network fault injection holds a real committed POST response; held-body deadline also tested at the actual component transport boundary in unit tests."
+  ],
+  "sha": "a1f8067330d374122f20e87851e406ff2ca3d54d",
+  "maskedCaptureCount": 72,
+  "unexpectedErrors": 0
+}

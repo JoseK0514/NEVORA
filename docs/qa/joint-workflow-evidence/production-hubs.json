@@ -1,0 +1,14 @@
+[
+  {
+    "role": "Employee",
+    "route": "/app/requests/hub",
+    "destination": "/app/my-time?view=corrections",
+    "status": 200
+  },
+  {
+    "role": "Owner",
+    "route": "/app/requests/hub",
+    "destination": "/app/requests?tab=pending",
+    "status": 200
+  }
+]
