@@ -4737,6 +4737,16 @@
       "isolatedBehavior": "BOUND_APPLICATION"
     },
     {
+      "path": "src/app/api/support/assistant/route.ts",
+      "tags": [
+        "shared-executor",
+        "request-entrypoint"
+      ],
+      "status": "CONVERTED",
+      "reason": "Same-origin POST requires an active session from the current workspace and uses its bound executor for rate limits. The model receives only a predefined question and a public Help article. The endpoint returns an article or escalation decision.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
       "path": "src/lib/owner-advisor/company-knowledge.integration.ts",
       "tags": [
         "direct-transport"
