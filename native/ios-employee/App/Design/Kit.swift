@@ -375,9 +375,11 @@ struct SwipeRow<Content: View>: View {
             .feedback(.threshold, trigger: passed)
     }
 
+    /// The fade spans the whole distance the row has moved, and its outer third is fully clear, so words have faded out
+    /// before they reach the card's edge and nothing reads as cut off.
     private var edgeFade: some View {
-        let fade = min(abs(offset), 72)
-        let stops: [Gradient.Stop] = [.init(color: .clear, location: 0), .init(color: .clear, location: 0.15), .init(color: .black, location: 1)]
+        let fade = min(abs(offset), reveal)
+        let stops: [Gradient.Stop] = [.init(color: .clear, location: 0), .init(color: .clear, location: 0.35), .init(color: .black, location: 1)]
         return HStack(spacing: 0) {
             if offset < 0 { LinearGradient(stops: stops, startPoint: .leading, endPoint: .trailing).frame(width: fade) }
             Rectangle()

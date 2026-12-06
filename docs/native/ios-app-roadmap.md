@@ -149,8 +149,14 @@ Still open:
 - A recording that shows Reduce Motion's effect. Still screenshots can't show it.
 - Employee Time and Schedule screens weren't photographed this pass. The stub only serves Owner data. They use the
   same range format that was checked on Owner Requests.
-- Text sliding off a swiped row still shows faded fragments at the card's edge, as iOS Mail does. An overlay drawer
-  would hide them completely. That's a design choice for Jose.
+- At the largest text size, a swiped row's 160 pt action leaves room for only part of the name ("Luis Or…" fades
+  out). The sheet and the confirmation that open next show the full name. Decision: Jose chose keeping the slide
+  with a wider fade over an overlay drawer, on December 5, 2026.
+
+Swipe edge, after Jose's decision: the row still slides with the finger. The fade now spans the whole distance the
+row has moved, and its outer third is fully clear, so words fade out before the card's edge instead of showing cut
+fragments. `OwnerRequestsUITests` passed again in both languages. Screenshots are in
+`phase-0a/visual-pass-2/wide-fade-*`.
 
 ### 0B. Release blockers
 
